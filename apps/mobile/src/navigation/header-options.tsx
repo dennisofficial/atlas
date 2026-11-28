@@ -5,13 +5,9 @@ import type { ReactNode } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 
 import { AccountButton } from './account-button'
-import { GlassSurface } from './glass-surface'
-import { leadingTitleWidthOf } from './header-leading'
+import { FillBarTitle } from './fill-bar-title'
+import { LEAD_GAP, leadingTitleWidthOf } from './header-leading'
 import { NewSessionButton } from './new-session-button'
-
-export const LEAD_GAP = 10
-
-const BAR_PILL_HEIGHT = 44
 
 export const TabHeaderTitle = ({ title }: { title: string }) => (
   <Text size={ETextRole.Base} weight={EFontWeight.Semibold} numberOfLines={1}>
@@ -61,20 +57,7 @@ export const leadingHeaderOptionsOf = ({
   )
   if (fillsBar && Platform.OS === 'ios') {
     return {
-      headerTitle: () => (
-        <GlassSurface
-          style={[
-            styles.title,
-            styles.glassTitle,
-            styles.barPill,
-            iosLead === undefined ? null : styles.glassTitleWithLead,
-            { width: titleWidth },
-          ]}
-        >
-          {iosLead}
-          <View style={styles.fillText}>{title}</View>
-        </GlassSurface>
-      ),
+      headerTitle: () => <FillBarTitle lead={iosLead} title={title} estimatedWidth={titleWidth} />,
       unstable_headerLeftItems: () => [...leading],
     }
   }
@@ -147,13 +130,5 @@ const styles = StyleSheet.create({
   },
   glassTitleWithLead: {
     paddingLeft: 4,
-  },
-  barPill: {
-    borderRadius: BAR_PILL_HEIGHT / 2,
-    minHeight: BAR_PILL_HEIGHT,
-    paddingVertical: 1,
-  },
-  fillText: {
-    flex: 1,
   },
 })

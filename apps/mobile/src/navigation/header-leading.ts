@@ -4,6 +4,7 @@ export enum EHeaderLeadingItem {
   Sessions = 'sessions',
 }
 
+export const LEAD_GAP = 10
 export const HEADER_BUTTON_SLOT = 52
 export const HEADER_EDGE_SLACK = 48
 export const HEADER_TITLE_MIN_WIDTH = 120

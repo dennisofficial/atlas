@@ -31,6 +31,13 @@ web spinner), never `ActivityIndicator`.
 - **Bar buttons:** use native bar button items (`unstable_headerLeftItems`,
   `unstable_headerRightItems`) with SF Symbols. Then iOS 26+ gives them the glass style. Use a
   React Native button in the bar only as the non-iOS fallback.
+- **Full-width session pill:** the session header's glass pill is the bar's `titleView`, whose
+  width only JS sets, so JS cannot know where the iPhone Duo status cluster sits in open portrait
+  (the window insets report no right inset there). `FillBarTitle`
+  (`src/navigation/fill-bar-title.tsx`) mounts the local Expo module `modules/bar-title-slot`,
+  which reads the enclosing `UINavigationBar` (margins, safe area, a corner status bar and
+  `UIView.ReservedRegion` occlusions) and reports the free slot on every bar layout. The pill
+  fills that slot; `leadingTitleWidthOf` is only the estimate before the first report.
 - **Leading title:** give the title item `visibilityPriority: 'high'`. On iOS 27 a bar that runs out
   of room moves low-priority items into a "…" overflow menu, and a custom view shows nothing there.
   expo-router 58 drops the prop for a `custom` item, so `patches/expo-router@58.0.30.patch` passes
