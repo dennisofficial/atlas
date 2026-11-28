@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 
-import { EMdBlock, EMdSpan, isMermaidBlock, parseMarkdown } from '../markdown/parse'
+import { EMdBlock, EMdSpan, type MdSpan, isMermaidBlock, parseMarkdown } from '../markdown/parse'
 
 const text = (value: string) => ({ type: EMdSpan.Text, value }) as const
+
+const spansOf = (source: string) => {
+  const [block] = parseMarkdown(source)
+  return block?.type === EMdBlock.Paragraph ? block.spans : []
+}
 
 describe('parseMarkdown blocks', () => {
   test('plain text stays a single unchanged paragraph', () => {
@@ -119,11 +124,6 @@ describe('parseMarkdown blocks', () => {
 })
 
 describe('parseMarkdown inline', () => {
-  const spansOf = (source: string) => {
-    const [block] = parseMarkdown(source)
-    return block?.type === EMdBlock.Paragraph ? block.spans : []
-  }
-
   test('strong, emphasis, strike and code', () => {
     expect(spansOf('a **b** *c* ~~d~~ `e`')).toEqual([
       text('a '),
@@ -157,6 +157,75 @@ describe('parseMarkdown inline', () => {
 
   test('code spans do not parse inner emphasis', () => {
     expect(spansOf('`**x**`')).toEqual([{ type: EMdSpan.Code, value: '**x**' }])
+  })
+})
+
+describe('parseMarkdown autolinks', () => {
+  const link = (href: string, label = href): MdSpan => ({
+    type: EMdSpan.Link,
+    href,
+    children: [text(label)],
+  })
+
+  test('a bare url becomes a link and leaves trailing punctuation outside', () => {
+    expect(spansOf('Open https://3010-a.byatlas.dev, workspace')).toEqual([
+      text('Open '),
+      link('https://3010-a.byatlas.dev'),
+      text(', workspace'),
+    ])
+  })
+
+  test('a bare url keeps its path, query and balanced parentheses', () => {
+    expect(spansOf('(see https://en.wikipedia.org/wiki/Foo_(bar)?a=1#x).')).toEqual([
+      text('(see '),
+      link('https://en.wikipedia.org/wiki/Foo_(bar)?a=1#x'),
+      text(').'),
+    ])
+  })
+
+  test('a www url links over http', () => {
+    expect(spansOf('go to www.example.com.')).toEqual([
+      text('go to '),
+      link('http://www.example.com', 'www.example.com'),
+      text('.'),
+    ])
+  })
+
+  test('angle autolinks drop their brackets', () => {
+    expect(spansOf('<https://example.com/a> and <me@example.com>')).toEqual([
+      link('https://example.com/a'),
+      text(' and '),
+      link('mailto:me@example.com', 'me@example.com'),
+    ])
+  })
+
+  test('a bare email links as mailto', () => {
+    expect(spansOf('mail dev@byatlas.io.')).toEqual([
+      text('mail '),
+      link('mailto:dev@byatlas.io', 'dev@byatlas.io'),
+      text('.'),
+    ])
+  })
+
+  test('a url inside emphasis and a table cell links', () => {
+    expect(spansOf('**https://x.dev**')).toEqual([
+      { type: EMdSpan.Strong, children: [link('https://x.dev')] },
+    ])
+    expect(parseMarkdown('| a |\n|---|\n| https://x.dev |')).toEqual([
+      { type: EMdBlock.Table, header: [[text('a')]], rows: [[[link('https://x.dev')]]] },
+    ])
+  })
+
+  test('a url glued to a word, inside code or inside a link label stays as it is', () => {
+    expect(spansOf('xhttps://x.dev')).toEqual([text('xhttps://x.dev')])
+    expect(spansOf('`https://x.dev`')).toEqual([{ type: EMdSpan.Code, value: 'https://x.dev' }])
+    expect(spansOf('[https://a.dev](https://b.dev)')).toEqual([
+      link('https://b.dev', 'https://a.dev'),
+    ])
+  })
+
+  test('an unsafe angle scheme shows its text without a link', () => {
+    expect(spansOf('<javascript:alert(1)>')).toEqual([text('javascript:alert(1)')])
   })
 })
 

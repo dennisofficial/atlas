@@ -330,7 +330,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
       >
         <ThreadPanelProvider value={panel}>
           <SessionCheckoutScope>
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="relative flex min-h-0 flex-1 flex-col">
               <SessionHeader
                 sessionId={sessionId}
                 state={headerStateOfSession(snapshot.status)}
@@ -390,6 +390,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                           queued={{ ...queuedTranscript.queued, waitLabel: blocking?.copy.queued }}
                           onLoadOlder={loadOlder}
                           lastSentClientId={composer.lastSentClientId}
+                          topInset="3.5rem"
                         />
                       </SessionDiagramRepairProvider>
                     </div>

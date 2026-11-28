@@ -101,6 +101,7 @@ export function ThreadTranscript({
   boot: sessionBoot,
   queued,
   onLoadOlder,
+  topInset,
   onOpenPodSize,
   lastSentClientId,
 }: {
@@ -123,6 +124,7 @@ export function ThreadTranscript({
   queued?: QueuedTranscript
   onLoadOlder?: () => Promise<number>
   lastSentClientId?: string | null
+  topInset?: string
 }) {
   const { user } = useSessionUser()
   const now = useNow(working || anySpawnRunning(items))
@@ -156,6 +158,7 @@ export function ThreadTranscript({
   return (
     <ToolPictureSessionProvider value={sessionId}>
       <Chat
+        topInset={topInset}
         jumpKey={lastSentClientId}
         fixedItemCount={fixedItemCount}
         {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
