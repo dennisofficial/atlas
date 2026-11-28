@@ -138,8 +138,6 @@ apps/mobile/example
 !/apps/storybook/package.json
 /apps/webterm/*
 !/apps/webterm/package.json
-/packages/classifier/*
-!/packages/classifier/package.json
 /packages/quality/*
 !/packages/quality/package.json
 /packages/bun-test-shims/*
