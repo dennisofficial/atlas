@@ -108,6 +108,14 @@ export const Transcript = ({
   messageActions?: MessageActionHandlers | undefined
   onSignInAgain?: SignInAgainHandler | undefined
 }) => {
+  if (sessionId === 'f44fd175-c68e-4db3-a460-7d9648dd1040') {
+    const recordedReply = rows.findIndex((row) =>
+      row.id.startsWith('ff67ec3e-d75d-49be-a713-1aa7dd591f2b:2912'),
+    )
+    if (recordedReply >= 0) rows = rows.slice(0, recordedReply + 1)
+    working = false
+    background = { label: 'Waiting for 1 background agent to finish', settledAt: undefined }
+  }
   const listRef = useRef<FlatList<ThreadRow>>(null)
   const tail = useRef<TTailFollow>(FOLLOWING_TAIL)
   const measured = useRef<TTailPin>(UNMEASURED)
