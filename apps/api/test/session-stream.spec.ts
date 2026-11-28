@@ -1,5 +1,12 @@
 import { createSessionStream, SESSION_STREAM } from '../src/agent'
-import { type StreamServerMessage, streamServerMessageSchema } from '@dltech/atlas-protocol'
+import {
+  EStreamCacheOutcome,
+  EStreamSubscribeKind,
+  type StreamClientMessage,
+  type StreamServerMessage,
+  streamServerMessageSchema,
+} from '@dltech/atlas-protocol'
+import type { SessionStreamFollowInput } from '@dltech/atlas-wire'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { SESSION_VERIFIER } from '../src/_core/ports/session-verifier'
@@ -25,7 +32,7 @@ const EVENT = {
   body: '{"type":"user-said","text":"hello"}',
 }
 
-const hostStream = () => {
+const hostStream = (args: { handleMessage?: (message: StreamClientMessage) => void } = {}) => {
   const stream = createSessionStream({
     users: { acquire: () => true, release: () => undefined },
     timers: {
@@ -41,6 +48,7 @@ const hostStream = () => {
     subscriptions: {
       open: (connection) => ({
         handle: (message) => {
+          args.handleMessage?.(message)
           connection.send({
             type: 'events',
             id: message.id,
@@ -71,9 +79,12 @@ const verifierOf = () => ({
 const followUrl = ({ base, input }: { base: string; input: unknown }): string =>
   `${base}/v1/trpc/sessionStream.follow?input=${encodeURIComponent(JSON.stringify(input))}`
 
-const sseFrames = async (args: { base: string }): Promise<StreamServerMessage[]> => {
+const sseFrames = async (args: {
+  base: string
+  input?: SessionStreamFollowInput
+}): Promise<StreamServerMessage[]> => {
   const response = await fetch(
-    followUrl({ base: args.base, input: { sessionId: SESSION, afterSeq: 0 } }),
+    followUrl({ base: args.base, input: args.input ?? { sessionId: SESSION, afterSeq: 0 } }),
     {
       headers: { accept: 'text/event-stream', authorization: `Bearer ${TOKEN}` },
       signal: AbortSignal.timeout(3_000),
@@ -109,6 +120,7 @@ const appOf = (providers: Parameters<typeof createMiddlewareApp>[0]['providers']
 describe('sessionStream over a real http server', () => {
   let app: NestExpressApplication
   let base: string
+  const messages: StreamClientMessage[] = []
 
   beforeAll(async () => {
     app = await appOf([
@@ -116,7 +128,10 @@ describe('sessionStream over a real http server', () => {
       SessionMiddleware,
       DrainStateService,
       { provide: SESSION_VERIFIER, useValue: verifierOf() },
-      { provide: SESSION_STREAM, useValue: hostStream() },
+      {
+        provide: SESSION_STREAM,
+        useValue: hostStream({ handleMessage: (message) => messages.push(message) }),
+      },
     ])
     await app.listen(0)
     base = await app.getUrl()
@@ -133,6 +148,27 @@ describe('sessionStream over a real http server', () => {
     const events = frames[1]
     expect(events?.type === 'events' ? events.events.map((event) => event.seq) : []).toEqual([1])
     expect(events?.type === 'events' ? events.live : false).toBe(true)
+  })
+
+  it('forwards every cache telemetry field from the HTTP input to the host subscription', async () => {
+    const input: SessionStreamFollowInput = {
+      sessionId: SESSION,
+      afterSeq: 0,
+      cache: EStreamCacheOutcome.Restored,
+      hydrateMs: 225,
+      writeFailures: 2,
+      degraded: true,
+      skippedEvents: 3,
+      unreadableBase: 1,
+    }
+    await sseFrames({ base, input })
+
+    expect(messages.at(-1)).toEqual({
+      type: 'subscribe',
+      id: expect.any(String),
+      kind: EStreamSubscribeKind.Session,
+      ...input,
+    })
   })
 
   it('refuses an unauthorized follower with an UNAUTHORIZED error event', async () => {

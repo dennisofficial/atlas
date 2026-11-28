@@ -18,10 +18,15 @@ type Submission = {
   onSent: (text: string) => void
 }
 
-export function useSessionComposer(args: { sessionId: string; working: boolean }) {
+export function useSessionComposer(args: {
+  sessionId: string
+  working: boolean
+  api?: Pick<typeof sessionsApi, 'post'>
+}) {
   const { sessionId, working } = args
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const [lastSentClientId, setLastSentClientId] = useState<string | null>(null)
   const retryClientId = useRef<string | undefined>(undefined)
   const files = useComposerAttachments()
   const attachments = useSessionAttachments({ files })
@@ -34,7 +39,7 @@ export function useSessionComposer(args: { sessionId: string; working: boolean }
     const at = new Date().toISOString()
     setSending(true)
     try {
-      await sessionsApi.post({
+      await (args.api ?? sessionsApi).post({
         ...postInputOf({ sessionId, text: submission.text, clientId, media, uploads }),
         sentAt: at,
       })
@@ -45,6 +50,7 @@ export function useSessionComposer(args: { sessionId: string; working: boolean }
         placement: placementOf({ working }),
         at,
       })
+      setLastSentClientId(clientId)
       retryClientId.current = undefined
       setDraft('')
       attachments.clear()
@@ -57,5 +63,5 @@ export function useSessionComposer(args: { sessionId: string; working: boolean }
     }
   }
 
-  return { draft, setDraft, sending, handleSubmit, attachments }
+  return { draft, setDraft, sending, lastSentClientId, handleSubmit, attachments }
 }

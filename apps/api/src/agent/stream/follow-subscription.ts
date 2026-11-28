@@ -46,7 +46,6 @@ export class FollowSubscription implements FollowTarget {
     this.id = args.id
     this.sessionId = args.sessionId
   }
-
   async begin(): Promise<void> {
     const startedAt = this.args.deps.timers.now()
     try {
@@ -86,6 +85,10 @@ export class FollowSubscription implements FollowTarget {
         startedAt,
         cache: this.args.request.cache,
         hydrateMs: this.args.request.hydrateMs,
+        writeFailures: this.args.request.writeFailures,
+        degraded: this.args.request.degraded,
+        skippedEvents: this.args.request.skippedEvents,
+        unreadableBase: this.args.request.unreadableBase,
         hadCursor: this.args.request.afterSeq !== undefined,
         now: () => this.args.deps.timers.now(),
         analytics: this.args.deps.analytics,
@@ -105,7 +108,6 @@ export class FollowSubscription implements FollowTarget {
   get threadId(): string | undefined {
     return this.thread
   }
-
   get isMainThread(): boolean {
     return this.main
   }

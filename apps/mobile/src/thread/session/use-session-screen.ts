@@ -3,7 +3,6 @@ import {
   type BlockingCommand,
   canReconnectOf,
   ESessionConnection,
-  sessionStateLineOf,
   startFailureOf,
 } from '@dltech/atlas-client/stream'
 import {
@@ -26,8 +25,9 @@ import { stagedRowsOf, type ThreadView } from './rows'
 import { sessionHeaderOf, type SessionHeader } from './session-header'
 import { sessionStream } from './session-stream'
 import { handledQuickStopsOf, rememberHandledQuickStops } from './handled-quick-stops'
-import { clientIdOfSend, settlementOf, type StagedSend } from './staged-send'
+import { clientIdOfSend, postStagedSend, settlementOf, type StagedSend } from './staged-send'
 import { useSession } from './use-session'
+import { useSessionSyncStatus } from './use-session-sync-status'
 import { useSessionNameOf } from './use-session-name-of'
 import { useSessionRows } from './use-session-rows'
 import { useThreadView } from './use-thread-view'
@@ -80,6 +80,7 @@ export function useSessionScreen(args: {
   const { sessionId, fallbackTitle } = args
   const { api } = useAuth()
   const { snapshot, loadOlder } = useSession({ sessionId, api })
+  const syncStatus = useSessionSyncStatus({ sessionId, snapshot })
   const sessionRows = useSessionRows()
   const summary = useMemo(
     () => sessionRows?.find((row) => row.sessionId === sessionId),
@@ -220,20 +221,20 @@ export function useSessionScreen(args: {
       })
       retryClientId.current = clientId
       try {
-        await api.sessions.post.mutate({
+        await postStagedSend({
           sessionId,
-          text,
-          clientId,
-          sentAt: new Date().toISOString(),
-          ...(attachments.length === 0 ? {} : { attachments }),
+          message: { clientId, text, attachments },
+          post: (input) => api.sessions.post.mutate(input),
+          onPosted: (entry) => {
+            retryClientId.current = undefined
+            sent.current = new Set([...sent.current, clientId])
+            setNotice(undefined)
+            setStaged((current) => [...current, entry])
+          },
         })
       } catch {
         return false
       }
-      retryClientId.current = undefined
-      sent.current = new Set([...sent.current, clientId])
-      setNotice(undefined)
-      setStaged((current) => [...current, { clientId, text, attachments }])
       return true
     },
     [api, sessionId],
@@ -258,7 +259,6 @@ export function useSessionScreen(args: {
 
   const loaded = snapshot.cursor !== undefined || snapshot.status !== undefined
   const head = snapshot.events.at(-1)?.seq
-
   useEffect(() => {
     if (api === undefined || !loaded || view.working) return
     if (head === undefined || head <= 0) return
@@ -269,7 +269,7 @@ export function useSessionScreen(args: {
     ...view,
     now,
     boot,
-    stateLine: sessionStateLineOf(snapshot),
+    stateLine: syncStatus.line,
     canReconnect: canReconnectOf(snapshot),
     header,
     queued,
@@ -279,7 +279,7 @@ export function useSessionScreen(args: {
     loaded,
     agentLinks,
     fromCache: snapshot.fromCache,
-    catchingUp: snapshot.fromCache && snapshot.connection !== ESessionConnection.Live,
+    catchingUp: syncStatus.catchingUp,
     failedToLoad: snapshot.error !== undefined,
     stale: snapshot.skipped > 0,
     context: snapshot.view?.context ?? null,

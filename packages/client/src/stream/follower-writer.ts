@@ -5,7 +5,7 @@ import type { StreamScheduler } from './stream-ports'
 
 const SAVE_INTERVAL_MS = 1_000
 
-export type FollowerLogWriter = Pick<SessionLogWriter, 'append' | 'drop'> & {
+export type FollowerLogWriter = Pick<SessionLogWriter, 'append' | 'drop' | 'takeHealth'> & {
   saveThrottled(): void
   checkpoint(): void
 }
@@ -42,5 +42,11 @@ export const createFollowerLogWriter = (args: {
     save()
   }
 
-  return { append: writer.append, drop: writer.drop, saveThrottled, checkpoint }
+  return {
+    append: writer.append,
+    drop: writer.drop,
+    takeHealth: writer.takeHealth,
+    saveThrottled,
+    checkpoint,
+  }
 }

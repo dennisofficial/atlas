@@ -51,6 +51,12 @@ export class SessionStreamRouter {
       afterSeq: input.afterSeq,
       afterHash: input.afterHash,
       tailViewVersion: input.tailViewVersion,
+      cache: input.cache,
+      hydrateMs: input.hydrateMs,
+      writeFailures: input.writeFailures,
+      degraded: input.degraded,
+      skippedEvents: input.skippedEvents,
+      unreadableBase: input.unreadableBase,
       signal: opts.signal,
     })
   }

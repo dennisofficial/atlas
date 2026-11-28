@@ -83,6 +83,10 @@ describe('session stream adapters', () => {
       afterHash: rig.hashAt(page.events, 5),
       cache: EStreamCacheOutcome.Restored,
       hydrateMs: 225,
+      writeFailures: 2,
+      degraded: true,
+      skippedEvents: 3,
+      unreadableBase: 1,
     })
 
     const ready = await pull(generator)
@@ -95,6 +99,10 @@ describe('session stream adapters', () => {
     expect(rig.analytics.eventsOf('session_catchup')[0]?.properties).toMatchObject({
       cache: EStreamCacheOutcome.Restored,
       hydrate_ms: 225,
+      cache_write_failures: 2,
+      cache_degraded: true,
+      skipped_events: 3,
+      unreadable_base: 1,
       had_cursor: true,
       reset_reason: null,
       behind_events: 5,
