@@ -94,7 +94,7 @@ export function SessionSplit(props: SessionSplitProps) {
         inert={collapsed}
       >
         <PanelCollapsedProvider value={collapsed}>
-          <div className="h-full min-h-0 p-2 pl-0">
+          <div className="h-full min-h-0 p-2 pt-16 pl-0">
             <div
               data-details-morph={collapsed ? undefined : EDetailsMorphSurface.Pane}
               className={`flex h-full min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border ${collapsed ? '' : DETAILS_MORPH_CLASS}`}

@@ -21,6 +21,7 @@ import { cn } from '#lib/utils'
 
 import { readingClasses } from '../tokens'
 import { useLoadOlder } from './chat-load-older'
+import { ChatSpacer } from './chat-internals/spacer'
 import {
   EChatFollow,
   EFollowEvent,
@@ -38,15 +39,12 @@ export interface ChatProps {
   jumpKey?: string | null
   className?: string
   onLoadOlder?: () => Promise<number>
+  topInset?: string
 }
 
 export interface ChatItemProps {
   id: string
   children: ReactNode
-}
-
-function Spacer() {
-  return <div className="h-3" />
 }
 
 function isEditableTarget(target: EventTarget): boolean {
@@ -56,7 +54,7 @@ function isEditableTarget(target: EventTarget): boolean {
   )
 }
 
-export function Chat({ children, jumpKey, className, onLoadOlder }: ChatProps) {
+export function Chat({ children, jumpKey, className, onLoadOlder, topInset }: ChatProps) {
   const listRef = useRef<VListHandle>(null)
   const loadOlderIfNearTop = useLoadOlder({ onLoadOlder })
   const followRef = useRef(EChatFollow.Attached)
@@ -66,9 +64,9 @@ export function Chat({ children, jumpKey, className, onLoadOlder }: ChatProps) {
   const previousJumpKey = useRef(jumpKey)
   const [detached, setDetached] = useState(false)
   const items = [
-    <Spacer key="chat-top" />,
+    <ChatSpacer key="chat-top" inset={topInset} />,
     ...Children.toArray(children),
-    <Spacer key="chat-end" />,
+    <ChatSpacer key="chat-end" />,
   ]
 
   const scrollToEnd = useCallback(() => {
