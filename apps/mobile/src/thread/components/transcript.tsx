@@ -125,7 +125,12 @@ export const Transcript = ({
   const showWorking = working && !isStreamingMessage(rows.at(-1)) && !hasRunningWork(rows)
   const renderRow = useCallback<ListRenderItem<ThreadRow>>(
     ({ item }) => (
-      <View style={styles.item}>
+      <View
+        style={styles.item}
+        onLayout={(event) =>
+          console.log('FLICKER_ROW', Date.now(), item.id, event.nativeEvent.layout)
+        }
+      >
         <ThreadRowView
           row={item}
           threadId={threadId}
@@ -142,6 +147,7 @@ export const Transcript = ({
   )
 
   const pinToTail = () => {
+    console.log('FLICKER_PIN', Date.now(), tail.current.following, measured.current)
     if (!tail.current.following) return
     const offset = pinOffsetOf({ ...measured.current, nativeBottom })
     if (offset === undefined) return
@@ -162,6 +168,7 @@ export const Transcript = ({
   }
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    console.log('FLICKER_SCROLL', Date.now(), event.nativeEvent.contentOffset.y)
     measured.current = { ...measured.current, offset: event.nativeEvent.contentOffset.y }
     if (tail.current.following) return
     if (onLoadOlder === undefined || loadingOlder.current) return
@@ -173,6 +180,7 @@ export const Transcript = ({
   }
 
   const handleContentSizeChange = (_width: number, contentHeight: number) => {
+    console.log('FLICKER_SIZE', Date.now(), contentHeight)
     measured.current = { ...measured.current, contentHeight }
     pinToTail()
   }
