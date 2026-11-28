@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'bun:test'
+
+import { memorySessionLog } from '../session-log'
+import { createSessionLogWriter } from '../session-log-writer'
+import { applyPage, EMPTY_WINDOW } from '../session-window'
+import { headOf, mintUserEvents, settle } from './support'
+
+const SESSION = 'session-1'
+const events = mintUserEvents({ count: 1 })
+const head = headOf(events)
+const window = applyPage({ window: EMPTY_WINDOW, page: { events, head } })
+
+describe('session log writer health', () => {
+  it('counts a failed append attempt and resets the count after reading it', async () => {
+    const log = memorySessionLog()
+    let attempts = 0
+    const writer = createSessionLogWriter({
+      sessionId: SESSION,
+      log: {
+        ...log,
+        appendPage: async (args) => {
+          attempts += 1
+          if (attempts === 1) throw new Error('quota exceeded')
+          await log.appendPage(args)
+        },
+      },
+    })
+    writer.append({ events, head })
+    await settle()
+    await settle()
+
+    expect(attempts).toBe(2)
+    expect(writer.takeHealth()).toEqual({ writeFailures: 1, degraded: false })
+    expect(writer.takeHealth()).toEqual({ writeFailures: 0, degraded: false })
+  })
+
+  it('counts both failed snapshot attempts and stays degraded without more writes', async () => {
+    let attempts = 0
+    const writer = createSessionLogWriter({
+      sessionId: SESSION,
+      log: {
+        ...memorySessionLog(),
+        saveSnapshot: async () => {
+          attempts += 1
+          throw new Error('storage unavailable')
+        },
+      },
+    })
+    writer.save(window)
+    await settle()
+    await settle()
+
+    expect(writer.takeHealth()).toEqual({ writeFailures: 2, degraded: true })
+    writer.save(window)
+    await settle()
+    expect(attempts).toBe(2)
+    expect(writer.takeHealth()).toEqual({ writeFailures: 0, degraded: true })
+  })
+})

@@ -116,7 +116,15 @@ describe('sessionStreamTransport', () => {
       surface: EStreamSurface.Desktop,
     })
     const subscription = transport.follow(
-      { sessionId: 'ses_1', cache: EStreamCacheOutcome.Restored, hydrateMs: 225 },
+      {
+        sessionId: 'ses_1',
+        cache: EStreamCacheOutcome.Restored,
+        hydrateMs: 225,
+        writeFailures: 2,
+        degraded: true,
+        skippedEvents: 3,
+        unreadableBase: 1,
+      },
       collected().handlers,
     )
     const source = await opened()
@@ -128,6 +136,10 @@ describe('sessionStreamTransport', () => {
       surface: 'desktop',
       cache: 'restored',
       hydrateMs: 225,
+      writeFailures: 2,
+      degraded: true,
+      skippedEvents: 3,
+      unreadableBase: 1,
     })
   })
 

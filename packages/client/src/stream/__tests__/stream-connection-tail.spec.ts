@@ -95,6 +95,7 @@ describe('the stream connection tail opt-in', () => {
     expect(follows[1]?.input).toEqual({
       sessionId: 'session-1',
       cache: EStreamCacheOutcome.Resumed,
+      unreadableBase: 1,
     })
   })
 

@@ -24,14 +24,11 @@ import { applyPageOutcome, EMPTY_WINDOW, RENDER_LIMIT, type SessionCursor } from
 import { defaultKnownEventTypes } from './known-event-types'
 import { logHeadOf } from './log-head'
 import type { OlderFetch } from './session-older'
-import type { StreamScheduler } from './stream-ports'
+import type { CacheHealth, StreamScheduler } from './stream-ports'
 
 export { HYDRATE_TIMEOUT_MS } from './follower-hydrate'
-
 const SETUP_OUTPUT_TAIL_CHARS = 16_000
-
 export { ESessionConnection, type SessionSnapshot }
-
 export type SessionFollower = {
   getSnapshot(): SessionSnapshot
   subscribe(listener: () => void): () => void
@@ -42,6 +39,7 @@ export type SessionFollower = {
   loadOlder(): Promise<number>
   cursor(): SessionCursor | undefined
   checkpoint(): void
+  takeHealth(): CacheHealth
   hydrated: Promise<FollowerHydration>
 }
 export type SessionFollowerArgs = {
@@ -56,9 +54,7 @@ export type SessionFollowerArgs = {
   fetchOlder?: OlderFetch | undefined
   onTailUnsupported?: (() => void) | undefined
 }
-
 type Inner = FollowedState
-
 export const createSessionFollower = (args: SessionFollowerArgs): SessionFollower => {
   const { sessionId, log, scheduler } = args
   const knownEventTypes = args.knownEventTypes ?? defaultKnownEventTypes
@@ -87,6 +83,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
   })
   let retryTimer: unknown
   let logHasEvents = false
+  let health = { skippedEvents: 0, unreadableBase: 0 }
 
   const apply = (next: Inner): void => {
     inner = {
@@ -102,9 +99,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
   }
 
   const commit = (next: Inner): void => settle(next, render.flush)
-
   const deferCommit = (next: Inner): void => settle(next, render.defer)
-
   const scheduleRetryWake = (): void => {
     if (retryTimer !== undefined) {
       scheduler.clearTimeout(retryTimer)
@@ -132,6 +127,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
       writer.append({ events: fresh, head: logHeadOf({ message, fresh }) })
     }
     const overlay = closeOverlayForEvents({ state: inner.overlay, events: window.events })
+    health.skippedEvents += skipped
     if (skipped > 0) {
       console.warn(
         `session ${sessionId}: skipped ${skipped} event(s) this client cannot read: ${issue ?? 'unreadable event'}`,
@@ -161,11 +157,9 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     const shells = applyShellOutput({ shells: inner.shells, frame })
     if (shells !== inner.shells) commit({ ...inner, shells })
   }
-
   const handleSetupOutput = (text: string): void => {
     commit({ ...inner, setupOutput: (inner.setupOutput + text).slice(-SETUP_OUTPUT_TAIL_CHARS) })
   }
-
   const handleView = (message: Extract<StreamServerMessage, { type: 'view' }>): void => {
     if (message.name !== 'session') return
     const frame: FrameFacts = frameFactsOf(message.value)
@@ -208,6 +202,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
   const handleBase = (message: Extract<StreamServerMessage, { type: 'base' }>): void => {
     const next = basedStateOf({ inner, message, eventSchema: args.eventSchema })
     if (next === undefined) {
+      health.unreadableBase += 1
       console.warn(`session ${sessionId}: unreadable tail base, replaying the log`)
       handleReset()
       args.onTailUnsupported?.()
@@ -295,6 +290,11 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     loadOlder,
     cursor: () => inner.window.cursor,
     checkpoint: writer.checkpoint,
+    takeHealth: () => {
+      const result = { ...writer.takeHealth(), ...health }
+      health = { skippedEvents: 0, unreadableBase: 0 }
+      return result
+    },
     hydrated,
   }
 }

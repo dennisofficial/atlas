@@ -2,11 +2,13 @@ import type { RecordEvent } from '@dltech/atlas-core'
 
 import { SESSION_LOG_STRUCTURE_VERSION, type SessionLog } from './session-log'
 import type { SessionCursor, SessionWindow } from './session-window'
+import type { CacheHealth } from './stream-ports'
 
 export type SessionLogWriter = {
   append(args: { events: readonly RecordEvent[]; head: SessionCursor }): void
   save(window: SessionWindow): void
   drop(): void
+  takeHealth(): Pick<CacheHealth, 'writeFailures' | 'degraded'>
 }
 
 export const createSessionLogWriter = (args: {
@@ -15,6 +17,7 @@ export const createSessionLogWriter = (args: {
 }): SessionLogWriter => {
   const { log, sessionId } = args
   let degraded = false
+  let writeFailures = 0
   let chain: Promise<void> = Promise.resolve()
 
   const evictOthers = async (): Promise<void> => {
@@ -33,8 +36,10 @@ export const createSessionLogWriter = (args: {
       () => true,
     )
     if (!failed) return
+    writeFailures += 1
     await evictOthers()
     await run().catch(() => {
+      writeFailures += 1
       degraded = true
     })
   }
@@ -44,6 +49,11 @@ export const createSessionLogWriter = (args: {
   }
 
   return {
+    takeHealth: () => {
+      const health = { writeFailures, degraded }
+      writeFailures = 0
+      return health
+    },
     append: ({ events, head }) => enqueue(() => log.appendPage({ sessionId, events, head })),
     save: (window) => {
       const {

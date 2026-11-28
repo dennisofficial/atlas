@@ -20,6 +20,10 @@ export type CatchupMeterArgs = {
   start: ECatchupStart
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
+  writeFailures?: number | undefined
+  degraded?: boolean | undefined
+  skippedEvents?: number | undefined
+  unreadableBase?: number | undefined
   hadCursor: boolean
   startedAt: number
   now: () => number
@@ -95,6 +99,10 @@ export class CatchupMeter {
         start: this.start,
         cache: this.args.cache ?? 'unknown',
         hydrate_ms: this.args.hydrateMs ?? null,
+        cache_write_failures: this.args.writeFailures ?? 0,
+        cache_degraded: this.args.degraded ?? false,
+        skipped_events: this.args.skippedEvents ?? 0,
+        unreadable_base: this.args.unreadableBase ?? 0,
         had_cursor: this.args.hadCursor,
         reset_reason: this.resetReason ?? null,
         client: this.args.client,

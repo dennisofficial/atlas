@@ -48,6 +48,10 @@ export type SessionStreamFollowArgs = {
   tailViewVersion?: number | undefined
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
+  writeFailures?: number | undefined
+  degraded?: boolean | undefined
+  skippedEvents?: number | undefined
+  unreadableBase?: number | undefined
   signal?: AbortSignal | undefined
 }
 
@@ -172,6 +176,10 @@ export const createSessionStream = (deps: SessionStreamDeps): SessionStream => {
           sessionId: args.sessionId,
           ...(args.cache === undefined ? {} : { cache: args.cache }),
           ...(args.hydrateMs === undefined ? {} : { hydrateMs: args.hydrateMs }),
+          ...(args.writeFailures === undefined ? {} : { writeFailures: args.writeFailures }),
+          ...(args.degraded === undefined ? {} : { degraded: args.degraded }),
+          ...(args.skippedEvents === undefined ? {} : { skippedEvents: args.skippedEvents }),
+          ...(args.unreadableBase === undefined ? {} : { unreadableBase: args.unreadableBase }),
           ...(args.threadId === undefined ? {} : { threadId: args.threadId }),
           ...(args.afterSeq === undefined ? {} : { afterSeq: args.afterSeq }),
           ...(args.afterHash === undefined ? {} : { afterHash: args.afterHash }),

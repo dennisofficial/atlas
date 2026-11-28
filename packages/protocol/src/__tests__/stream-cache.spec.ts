@@ -16,6 +16,32 @@ describe('stream cache telemetry', () => {
     expect(streamClientMessageSchema.parse(input)).toEqual(input)
   })
 
+  it('accepts cache health telemetry including explicit zero values', () => {
+    for (const count of [0, 2]) {
+      const input = {
+        ...subscribe,
+        writeFailures: count,
+        degraded: count > 0,
+        skippedEvents: count,
+        unreadableBase: count,
+      }
+      expect(streamClientMessageSchema.parse(input)).toEqual(input)
+    }
+  })
+
+  for (const field of ['writeFailures', 'skippedEvents', 'unreadableBase']) {
+    it.each([-1, 0.5, Number.POSITIVE_INFINITY])(`rejects ${field} %s`, (value) => {
+      expect(streamClientMessageSchema.safeParse({ ...subscribe, [field]: value }).success).toBe(
+        false,
+      )
+    })
+  }
+
+  it('rejects a non-boolean degraded flag and unknown fields', () => {
+    expect(streamClientMessageSchema.safeParse({ ...subscribe, degraded: 1 }).success).toBe(false)
+    expect(streamClientMessageSchema.safeParse({ ...subscribe, unknown: 1 }).success).toBe(false)
+  })
+
   it('keeps cache telemetry optional', () => {
     expect(streamClientMessageSchema.parse(subscribe)).toEqual(subscribe)
   })

@@ -59,13 +59,15 @@ type MountArgs = {
   onLoadOlder?: () => Promise<number>
   boot?: BootView | null
   onRetryBoot?: () => void
+  lastSentClientId?: string | null
   onOpenPodSize?: () => void
 }
 
-const treeOf = (args: MountArgs) => (
+export const treeOf = (args: MountArgs) => (
   <TestQueryProvider client={args.client ?? createTestQueryClient()}>
     <ThreadPanelProvider value={panel}>
       <ThreadTranscript
+        sessionId="ses-transcript"
         items={args.rows ?? items}
         failureCard={args.failureCard ?? null}
         failedLabel={args.failedLabel ?? null}
@@ -75,6 +77,9 @@ const treeOf = (args: MountArgs) => (
         onRetryBoot={args.onRetryBoot ?? (() => undefined)}
         rewind={args.rewind}
         summarise={args.summarise ?? null}
+        {...(args.lastSentClientId === undefined
+          ? {}
+          : { lastSentClientId: args.lastSentClientId })}
         {...(args.boot === undefined ? {} : { boot: args.boot })}
         {...(args.queued === undefined ? {} : { queued: args.queued })}
         {...(args.onLoadOlder === undefined ? {} : { onLoadOlder: args.onLoadOlder })}
@@ -104,7 +109,13 @@ export const mountLive = async (args: MountArgs) => {
     await act(async () => root.render(treeOf(next)))
   }
   await render(args)
-  return { render }
+  return {
+    render,
+    done: async () => {
+      await act(async () => root.unmount())
+      container.remove()
+    },
+  }
 }
 
 export const rewindButton = () => document.body.querySelector('button[aria-label="Rewind to here"]')

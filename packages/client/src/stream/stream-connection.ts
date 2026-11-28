@@ -16,7 +16,7 @@ import { fetchOlderOf } from './session-older'
 import { createSessionsList, sessionsListFrameHandler, type SessionsList } from './sessions-list'
 import { createStreamHandlers } from './stream-handlers'
 import type { StreamConnection, StreamConnectionArgs } from './stream-connection-types'
-import { followInputOf, followWithTailFallback } from './stream-follow'
+import { createFollowHealth, followInputOf, followWithTailFallback } from './stream-follow'
 import { createWarmFollows } from './warm-follows'
 import { browserNetworkSignal, type FollowArgs, type StreamSubscription } from './stream-ports'
 
@@ -35,6 +35,7 @@ type Followed = Held & {
   follower: SessionFollower
   cache: EStreamCacheOutcome | undefined
   hydrateMs: number | undefined
+  health: ReturnType<typeof createFollowHealth>
 }
 
 type Listed = Held & { list: SessionsList; retry: ListRetry; stop(): void }
@@ -81,6 +82,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
 
   const subscribeFollow = (entry: Followed): void => {
     stopSubscription(entry)
+    const epoch = entry.epoch
     let opened = false
     const handlers = handlersOf(entry, (frame) => entry.follower.handleMessage(frame))
     const cache = entry.cache ?? EStreamCacheOutcome.Empty
@@ -95,10 +97,13 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
         cursor: entry.follower.cursor(),
         cache,
         hydrateMs,
+        health: entry.health.take(),
       }),
       handlers: {
         ...handlers,
         handleFrame: (frame) => {
+          if (entry.epoch !== epoch) return
+          entry.health.accept()
           opened = true
           handlers.handleFrame(frame)
         },
@@ -226,6 +231,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
       }),
       cache: undefined,
       hydrateMs: undefined,
+      health: createFollowHealth(() => entry.follower.takeHealth()),
       subscription: undefined,
       epoch: 0,
       watchdog: undefined,

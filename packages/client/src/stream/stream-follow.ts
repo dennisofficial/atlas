@@ -3,6 +3,7 @@ import type { EStreamCacheOutcome } from '@dltech/atlas-protocol'
 
 import type { SessionCursor } from './session-window'
 import type {
+  CacheHealth,
   StreamFollowInput,
   StreamSubscription,
   StreamSubscriptionHandlers,
@@ -11,15 +12,39 @@ import type {
 
 export const TAIL_REJECTED_STATUS = 400
 
+export const createFollowHealth = (takeHealth: () => CacheHealth) => {
+  let pending: CacheHealth | undefined
+  return {
+    take: (): CacheHealth => {
+      const health = takeHealth()
+      pending = {
+        writeFailures: (pending?.writeFailures ?? 0) + health.writeFailures,
+        degraded: (pending?.degraded ?? false) || health.degraded,
+        skippedEvents: (pending?.skippedEvents ?? 0) + health.skippedEvents,
+        unreadableBase: (pending?.unreadableBase ?? 0) + health.unreadableBase,
+      }
+      return pending
+    },
+    accept: (): void => {
+      pending = undefined
+    },
+  }
+}
+
 export const followInputOf = (args: {
   sessionId: string
   threadId: string | undefined
   cursor: SessionCursor | undefined
   cache: EStreamCacheOutcome
   hydrateMs: number | undefined
+  health: CacheHealth
 }): StreamFollowInput => ({
   sessionId: args.sessionId,
   cache: args.cache,
+  ...(args.health.writeFailures === 0 ? {} : { writeFailures: args.health.writeFailures }),
+  ...(args.health.degraded ? { degraded: true } : {}),
+  ...(args.health.skippedEvents === 0 ? {} : { skippedEvents: args.health.skippedEvents }),
+  ...(args.health.unreadableBase === 0 ? {} : { unreadableBase: args.health.unreadableBase }),
   ...(args.hydrateMs === undefined ? {} : { hydrateMs: args.hydrateMs }),
   ...(args.threadId === undefined ? {} : { threadId: args.threadId }),
   ...(args.cursor === undefined ? {} : { afterSeq: args.cursor.seq, afterHash: args.cursor.hash }),

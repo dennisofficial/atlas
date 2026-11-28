@@ -14,6 +14,10 @@ export type StartRequest = {
   tailViewVersion?: number | undefined
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
+  writeFailures?: number | undefined
+  degraded?: boolean | undefined
+  skippedEvents?: number | undefined
+  unreadableBase?: number | undefined
 }
 
 export type StartPosition = {

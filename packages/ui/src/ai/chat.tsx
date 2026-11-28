@@ -2,6 +2,7 @@
 
 import {
   Children,
+  isValidElement,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -39,6 +40,7 @@ export interface ChatProps {
   jumpKey?: string | null
   className?: string
   onLoadOlder?: () => Promise<number>
+  fixedItemCount?: number
   topInset?: string
 }
 
@@ -54,7 +56,33 @@ function isEditableTarget(target: EventTarget): boolean {
   )
 }
 
-export function Chat({ children, jumpKey, className, onLoadOlder, topInset }: ChatProps) {
+const keyOf = (child: ReactNode) => (isValidElement(child) ? child.key : null)
+
+function prependUpdateOf(args: {
+  previous: ReactNode[]
+  content: ReactNode[]
+  fixedItemCount: number
+}) {
+  const { previous, content, fixedItemCount } = args
+  const firstKey = keyOf(previous[fixedItemCount])
+  const index = content.findIndex((child) => keyOf(child) === firstKey)
+  const added = index - fixedItemCount
+  const unchanged = previous.every((child, position) => {
+    const nextPosition = position < fixedItemCount ? position : position + added
+    return keyOf(child) === keyOf(content[nextPosition])
+  })
+  if (firstKey === null || added <= 0 || !unchanged) return { content, shift: false }
+  return { content: content.slice(0, previous.length + added), shift: true }
+}
+
+export function Chat({
+  children,
+  jumpKey,
+  className,
+  onLoadOlder,
+  fixedItemCount = 0,
+  topInset,
+}: ChatProps) {
   const listRef = useRef<VListHandle>(null)
   const loadOlderIfNearTop = useLoadOlder({ onLoadOlder })
   const followRef = useRef(EChatFollow.Attached)
@@ -63,9 +91,20 @@ export function Chat({ children, jumpKey, className, onLoadOlder, topInset }: Ch
   const pointerHeldRef = useRef(false)
   const previousJumpKey = useRef(jumpKey)
   const [detached, setDetached] = useState(false)
+  const content = Children.toArray(children)
+  const previousContent = useRef<ReactNode[]>(content)
+  const [, commitAppend] = useState(0)
+  const update =
+    onLoadOlder === undefined
+      ? { content, shift: false }
+      : prependUpdateOf({ previous: previousContent.current, content, fixedItemCount })
+  useLayoutEffect(() => {
+    previousContent.current = update.content
+    if (update.content.length < content.length) commitAppend((version) => version + 1)
+  })
   const items = [
     <ChatSpacer key="chat-top" inset={topInset} />,
-    ...Children.toArray(children),
+    ...update.content,
     <ChatSpacer key="chat-end" />,
   ]
 
@@ -202,7 +241,7 @@ export function Chat({ children, jumpKey, className, onLoadOlder, topInset }: Ch
         onTouchCancel={handleTouchEnd}
         onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
-        shift={onLoadOlder !== undefined}
+        shift={update.shift}
       >
         {items}
       </VList>

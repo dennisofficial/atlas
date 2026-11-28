@@ -389,6 +389,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                           boot={boot}
                           queued={{ ...queuedTranscript.queued, waitLabel: blocking?.copy.queued }}
                           onLoadOlder={loadOlder}
+                          lastSentClientId={composer.lastSentClientId}
                           topInset="3.5rem"
                         />
                       </SessionDiagramRepairProvider>

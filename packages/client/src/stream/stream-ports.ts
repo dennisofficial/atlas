@@ -2,6 +2,13 @@ import type { EStreamCacheOutcome, StreamServerMessage } from '@dltech/atlas-pro
 
 import type { SessionLog } from './session-log'
 
+export type CacheHealth = {
+  writeFailures: number
+  degraded: boolean
+  skippedEvents: number
+  unreadableBase: number
+}
+
 export type StreamFollowInput = {
   sessionId: string
   threadId?: string | undefined
@@ -10,6 +17,10 @@ export type StreamFollowInput = {
   tailViewVersion?: number | undefined
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
+  writeFailures?: number | undefined
+  degraded?: boolean | undefined
+  skippedEvents?: number | undefined
+  unreadableBase?: number | undefined
 }
 
 export type OlderEventsInput = {

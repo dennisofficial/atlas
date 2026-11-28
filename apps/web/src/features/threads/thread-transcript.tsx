@@ -103,6 +103,7 @@ export function ThreadTranscript({
   onLoadOlder,
   topInset,
   onOpenPodSize,
+  lastSentClientId,
 }: {
   sessionId: string
   items: readonly TranscriptRow[]
@@ -122,6 +123,7 @@ export function ThreadTranscript({
   boot?: BootView | null
   queued?: QueuedTranscript
   onLoadOlder?: () => Promise<number>
+  lastSentClientId?: string | null
   topInset?: string
 }) {
   const { user } = useSessionUser()
@@ -151,17 +153,18 @@ export function ThreadTranscript({
     boot
       .filter((entry) => entry.afterIndex === index)
       .map((entry) => <BootEntryItem key={entry.id} entry={entry} onRetry={onRetryBoot} />)
-  const lastUserTurn = turns.findLast((turn) => turn.kind === ETurnKind.User)
-  const lastUserTurnId = lastUserTurn === undefined ? null : chatKeyOf(lastUserTurn)
+  const fixedItemCount =
+    (sessionBoot == null ? 0 : 1) + boot.filter((entry) => entry.afterIndex === -1).length
   return (
     <ToolPictureSessionProvider value={sessionId}>
       <Chat
         topInset={topInset}
-        jumpKey={lastUserTurnId}
+        jumpKey={lastSentClientId}
+        fixedItemCount={fixedItemCount}
         {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
       >
         {sessionBoot === undefined || sessionBoot === null ? null : (
-          <ChatItem id="session-boot">
+          <ChatItem key="session-boot" id="session-boot">
             <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
           </ChatItem>
         )}
