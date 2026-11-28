@@ -108,14 +108,6 @@ export const Transcript = ({
   messageActions?: MessageActionHandlers | undefined
   onSignInAgain?: SignInAgainHandler | undefined
 }) => {
-  if (sessionId === 'f44fd175-c68e-4db3-a460-7d9648dd1040') {
-    const recordedReply = rows.findIndex((row) =>
-      row.id.startsWith('ff67ec3e-d75d-49be-a713-1aa7dd591f2b:2912'),
-    )
-    if (recordedReply >= 0) rows = rows.slice(0, recordedReply + 1)
-    working = false
-    background = { label: 'Waiting for 1 background agent to finish', settledAt: undefined }
-  }
   const listRef = useRef<FlatList<ThreadRow>>(null)
   const tail = useRef<TTailFollow>(FOLLOWING_TAIL)
   const measured = useRef<TTailPin>(UNMEASURED)
@@ -133,12 +125,7 @@ export const Transcript = ({
   const showWorking = working && !isStreamingMessage(rows.at(-1)) && !hasRunningWork(rows)
   const renderRow = useCallback<ListRenderItem<ThreadRow>>(
     ({ item }) => (
-      <View
-        style={styles.item}
-        onLayout={(event) =>
-          console.log('FLICKER_ROW', Date.now(), item.id, event.nativeEvent.layout)
-        }
-      >
+      <View style={styles.item}>
         <ThreadRowView
           row={item}
           threadId={threadId}
@@ -155,7 +142,6 @@ export const Transcript = ({
   )
 
   const pinToTail = () => {
-    console.log('FLICKER_PIN', Date.now(), tail.current.following, measured.current)
     if (!tail.current.following) return
     const offset = pinOffsetOf({ ...measured.current, nativeBottom })
     if (offset === undefined) return
@@ -176,7 +162,6 @@ export const Transcript = ({
   }
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    console.log('FLICKER_SCROLL', Date.now(), event.nativeEvent.contentOffset.y)
     measured.current = { ...measured.current, offset: event.nativeEvent.contentOffset.y }
     if (tail.current.following) return
     if (onLoadOlder === undefined || loadingOlder.current) return
@@ -188,7 +173,6 @@ export const Transcript = ({
   }
 
   const handleContentSizeChange = (_width: number, contentHeight: number) => {
-    console.log('FLICKER_SIZE', Date.now(), contentHeight)
     measured.current = { ...measured.current, contentHeight }
     pinToTail()
   }
