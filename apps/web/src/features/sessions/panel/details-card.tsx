@@ -27,7 +27,7 @@ export function SessionDetailsCard({ open, onOpenChanges }: SessionDetailsCardPr
   return (
     <div
       data-session-details-card
-      className="pointer-events-none absolute inset-y-3 right-3 z-10 hidden w-80 flex-col @min-[64rem]:flex"
+      className="pointer-events-none absolute right-3 bottom-3 top-17 z-10 hidden w-80 flex-col @min-[64rem]:flex"
     >
       <div
         data-details-morph={EDetailsMorphSurface.Card}
