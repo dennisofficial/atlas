@@ -187,7 +187,7 @@ export function SessionHeader({
   return (
     <header
       data-chrome="titlebar"
-      className="flex h-14 shrink-0 items-center justify-between gap-3 px-2 md:px-4"
+      className="absolute inset-x-0 top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/70 px-2 backdrop-blur-md md:px-4"
     >
       <div className="flex min-w-0 items-center gap-2">
         <SidebarTrigger aria-label="Open navigation" />

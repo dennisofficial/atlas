@@ -101,6 +101,7 @@ export function ThreadTranscript({
   boot: sessionBoot,
   queued,
   onLoadOlder,
+  topInset,
   onOpenPodSize,
 }: {
   sessionId: string
@@ -121,6 +122,7 @@ export function ThreadTranscript({
   boot?: BootView | null
   queued?: QueuedTranscript
   onLoadOlder?: () => Promise<number>
+  topInset?: string
 }) {
   const { user } = useSessionUser()
   const now = useNow(working || anySpawnRunning(items))
@@ -153,7 +155,11 @@ export function ThreadTranscript({
   const lastUserTurnId = lastUserTurn === undefined ? null : chatKeyOf(lastUserTurn)
   return (
     <ToolPictureSessionProvider value={sessionId}>
-      <Chat jumpKey={lastUserTurnId} {...(onLoadOlder === undefined ? {} : { onLoadOlder })}>
+      <Chat
+        topInset={topInset}
+        jumpKey={lastUserTurnId}
+        {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
+      >
         {sessionBoot === undefined || sessionBoot === null ? null : (
           <ChatItem id="session-boot">
             <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />

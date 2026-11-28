@@ -56,6 +56,16 @@ describe('SessionHeader chrome', () => {
     const header = headerOf(EHeaderState.Idle).querySelector('header')
     expect(header?.classList.contains('h-14')).toBe(true)
     expect(header?.classList.contains('border-b')).toBe(false)
+    for (const className of [
+      'absolute',
+      'inset-x-0',
+      'top-0',
+      'z-20',
+      'bg-background/70',
+      'backdrop-blur-md',
+    ]) {
+      expect(header?.classList.contains(className)).toBe(true)
+    }
   })
 
   it('shows branch and pull request metadata as soft, muted pills', () => {
