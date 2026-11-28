@@ -72,6 +72,7 @@ public final class BarTitleSlotView: ExpoView {
       return
     }
     lastSlot = slot
+    accessibilityIdentifier = "bar-title-slot \(slot.sources)"
     onSlotChange(slot.payload)
   }
 }
