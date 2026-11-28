@@ -1,3 +1,5 @@
+import { readAutolink } from './autolink'
+
 export enum EMdSpan {
   Text = 'text',
   Code = 'code',
@@ -24,6 +26,7 @@ interface IInlineArgs {
   text: string
   index: number
   depth: number
+  inLink: boolean
 }
 
 const ESCAPABLE = '\\`*_{}[]()#+-.!|~>'
@@ -70,7 +73,7 @@ const findClose = ({ text, from, marker }: { text: string; from: number; marker:
       continue
     }
     if (current === '`') {
-      const code = tryCode({ text, index: cursor, depth: 0 })
+      const code = tryCode({ text, index: cursor, depth: 0, inLink: false })
       cursor = code ? code.next : cursor + runLength({ text, index: cursor })
       continue
     }
@@ -105,7 +108,7 @@ const wrapPaired = ({
   return { type: EMdSpan.Em, children: [{ type: EMdSpan.Strong, children }] }
 }
 
-const tryPaired = ({ text, index, depth }: IInlineArgs): IInline | null => {
+const tryPaired = ({ text, index, depth, inLink }: IInlineArgs): IInline | null => {
   const char = text.charAt(index)
   if (depth >= MAX_EMPHASIS_DEPTH || (char !== '*' && char !== '_' && char !== '~')) return null
   const run = runLength({ text, index })
@@ -115,7 +118,7 @@ const tryPaired = ({ text, index, depth }: IInlineArgs): IInline | null => {
   if (char === '_' && isWord(text[index - 1])) return null
   const close = findClose({ text, from: start, marker: char.repeat(run) })
   if (close < 0) return null
-  const children = parseInline({ text: text.slice(start, close), depth: depth + 1 })
+  const children = parseInline({ text: text.slice(start, close), depth: depth + 1, inLink })
   return { spans: [wrapPaired({ char, run, children })], next: close + run }
 }
 
@@ -143,7 +146,7 @@ const tryLink = ({ text, index, depth }: IInlineArgs): IInline | null => {
       .split(/\s+/)[0] ?? ''
   ).replace(/^<|>$/g, '')
   const label = text.slice(index + 1, labelEnd)
-  const parsed = parseInline({ text: label, depth: depth + 1 })
+  const parsed = parseInline({ text: label, depth: depth + 1, inLink: true })
   const children = parsed.length > 0 ? parsed : [{ type: EMdSpan.Text as const, value: target }]
   const spans: MdSpan[] = SAFE_HREF.test(target)
     ? [{ type: EMdSpan.Link, href: target, children }]
@@ -151,7 +154,26 @@ const tryLink = ({ text, index, depth }: IInlineArgs): IInline | null => {
   return { spans, next: end + 1 }
 }
 
-export const parseInline = ({ text, depth }: { text: string; depth: number }): MdSpan[] => {
+const tryAutolink = ({ text, index, inLink }: IInlineArgs): IInline | null => {
+  if (inLink) return null
+  const autolink = readAutolink({ text, index })
+  if (!autolink) return null
+  const label: MdSpan = { type: EMdSpan.Text, value: autolink.label }
+  const spans: MdSpan[] = SAFE_HREF.test(autolink.href)
+    ? [{ type: EMdSpan.Link, href: autolink.href, children: [label] }]
+    : [label]
+  return { spans, next: autolink.next }
+}
+
+export const parseInline = ({
+  text,
+  depth,
+  inLink = false,
+}: {
+  text: string
+  depth: number
+  inLink?: boolean
+}): MdSpan[] => {
   const spans: MdSpan[] = []
   const push = (span: MdSpan) => {
     const last = spans[spans.length - 1]
@@ -167,8 +189,8 @@ export const parseInline = ({ text, depth }: { text: string; depth: number }): M
       index += 2
       continue
     }
-    const args = { text, index, depth }
-    const found = tryCode(args) ?? tryLink(args) ?? tryPaired(args)
+    const args = { text, index, depth, inLink }
+    const found = tryCode(args) ?? tryLink(args) ?? tryAutolink(args) ?? tryPaired(args)
     if (found) {
       found.spans.forEach(push)
       index = found.next
