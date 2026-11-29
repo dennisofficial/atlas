@@ -16,10 +16,8 @@ import {
   settingsModel,
   type ShadowedAgentTypeSource,
 } from '../settings-model'
-import { NARROW, WIDE, page, rowsOf, rowWith } from './settings-render-fixture'
+import { NARROW, ORIGIN, WIDE, page, rowsOf, rowWith } from './settings-render-fixture'
 
-const PROJECT_FILE = 'this repository'
-const USER_FILE = 'your account'
 const REPO_AGENT = '/work/repo/.atlas/agents/reviewer.md'
 const GLOBAL_AGENT = '/home/me/.atlas/agents/reviewer.md'
 const COMPAT_AGENT = '/work/repo/.claude/agents/reviewer.md'
@@ -58,18 +56,12 @@ const definitions = [
   ...agentTypeDefinitions({ effortRungsOf: () => undefined, types }),
 ]
 
-const writeOriginOf = (id: string): string | undefined =>
-  definitions.find((definition) => definition.id === id)?.writeLayer === 'project'
-    ? PROJECT_FILE
-    : USER_FILE
-
-const modelPage = (withShadows = true) => {
+const modelPage = () => {
   const resolution = resolveSettings({ definitions, layers: [] })
   const model = settingsModel({
     definitions,
     resolution,
-    ...(withShadows ? { shadowedAgentTypes: shadowed } : {}),
-    writeOriginOf,
+    shadowedAgentTypes: shadowed,
   })
   const held = model.pages.find((entry) => entry.page.id === ESettingPage.Models)
   if (held === undefined) throw new Error('no models page')
@@ -156,15 +148,6 @@ describe('the models page agent sections', () => {
     ).toHaveLength(1)
   })
 
-  it('carries each row its own save destination', () => {
-    const { held } = modelPage(false)
-    const byLabel = (label: string) => held.rows.find((row) => nameOf(row) === label)
-
-    expect(byLabel('reviewer agents')?.writeOrigin).toBe(PROJECT_FILE)
-    expect(byLabel('writer agents')?.writeOrigin).toBe(USER_FILE)
-    expect(byLabel('Teammates')?.writeOrigin).toBe(USER_FILE)
-  })
-
   it('lets the cursor walk every row including shadows', () => {
     const { model, held } = modelPage()
     let state = { pageIndex: model.pages.findIndex((entry) => entry === held), rowIndex: 0 }
@@ -188,7 +171,7 @@ describe('the models page agent rows on screen', () => {
     (row) => !isOverriddenSetting(row) && nameOf(row) === 'reviewer agents',
   )
   const shown = (state: { pageIndex: number; rowIndex: number }, width = WIDE) =>
-    rowsOf(page({ definitions, shadowedAgentTypes: shadowed, writeOriginOf, state, width }), width)
+    rowsOf(page({ definitions, shadowedAgentTypes: shadowed, state, width }), width)
 
   it('headings the three sections', async () => {
     const sections = [
@@ -253,45 +236,19 @@ describe('the models page agent rows on screen', () => {
     expect(frame).toContain('Overridden by the repository')
   })
 
-  it('names the repository file an active repository agent saves to', async () => {
-    const frame = (await shown(modelsState(activeProjectIndex))).join('\n')
-
-    expect(frame).toContain('SAVES TO')
-    expect(frame).toContain('Saves to project settings')
-    expect(frame).toContain('this repository')
-    expect(frame).toContain(`edits write to ${PROJECT_FILE}`)
-  })
-
-  it('keeps overridden status and the honest destination in the footer when the sidebar is folded', async () => {
+  it('keeps overridden status and the account destination in the footer when the sidebar is folded', async () => {
     const onShadow = (await shown(modelsState(shadowIndex), NARROW)).join('\n')
     const onProject = (await shown(modelsState(activeProjectIndex), NARROW)).join('\n')
 
     expect(onShadow).toContain('overridden   read only')
     expect(onShadow).not.toContain('edits write to')
-    expect(onProject).toContain(`edits write to ${PROJECT_FILE}`)
-  })
-
-  it('says project settings are unavailable instead of claiming a global save', async () => {
-    const rows = await rowsOf(
-      page({
-        definitions,
-        shadowedAgentTypes: shadowed,
-        writeOriginOf: (id) => (writeOriginOf(id) === PROJECT_FILE ? undefined : USER_FILE),
-        state: modelsState(activeProjectIndex),
-        width: NARROW,
-      }),
-      NARROW,
-    )
-    const frame = rows.join('\n')
-
-    expect(frame).toContain('project settings unavailable')
-    expect(frame).not.toContain(`edits write to ${USER_FILE}`)
+    expect(onProject).toContain(`edits write to ${ORIGIN}`)
   })
 
   it('leaves default rows and the teammate row as they were', async () => {
     const rows = await shown(modelsState(3))
 
     expect(rowWith(rows, 'Teammates')).toContain('follow main agent')
-    expect(rows.join('\n')).toContain(`edits write to ${USER_FILE}`)
+    expect(rows.join('\n')).toContain(`edits write to ${ORIGIN}`)
   })
 })

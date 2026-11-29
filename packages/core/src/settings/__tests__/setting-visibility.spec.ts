@@ -9,7 +9,7 @@ import { toggle } from './fixture'
 const resolutionOf = (values: Record<string, unknown> = {}) =>
   resolveSettings({
     definitions: ATLAS_SETTINGS,
-    layers: [{ layer: ESettingsLayer.User, origin: 'user', values }],
+    layers: [{ layer: ESettingsLayer.Cloud, origin: 'user', values }],
   })
 
 describe('isSettingVisible', () => {

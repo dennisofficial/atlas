@@ -12,7 +12,6 @@ import {
   type SettingPage,
 } from './definition'
 import { EFFORT_OPTIONS_WITH_INHERIT, INHERIT_EFFORT } from './effort-rows'
-import { ESettingsLayer } from './layers'
 import { EImageModelWire } from './cloud/setting-enums'
 import { compactionRoleRows, quickRoleRows, subagentFastRow } from './model-role-rows'
 import { ESettingKind, type SettingOption } from './value'
@@ -475,7 +474,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Muted edit authors',
     description:
       'Edits to pull request comments by these authors never reach a subscribed thread. Comma-separated GitHub logins; a bot\u2019s [bot] suffix is optional. Status bots that rewrite one comment on every deploy belong here.',
-    writeLayer: ESettingsLayer.Project,
     kind: ESettingKind.Text,
     fallback: PR_EDIT_MUTED_AUTHORS_FALLBACK,
   },
@@ -486,7 +484,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Urgent edit authors',
     description:
       'Edits to pull request comments by these authors wake a subscribed thread at once instead of arriving with the next batch of routine updates. Use it for review bots that report by editing one comment, such as chatgpt-codex-connector.',
-    writeLayer: ESettingsLayer.Project,
     kind: ESettingKind.Text,
     fallback: PR_EDIT_URGENT_AUTHORS_FALLBACK,
   },

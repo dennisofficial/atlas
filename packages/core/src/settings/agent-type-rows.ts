@@ -10,7 +10,6 @@ import {
   type ToggleDefinition,
 } from './definition'
 import { EFFORT_OPTIONS_WITH_INHERIT, INHERIT_EFFORT, withInherit } from './effort-rows'
-import { ESettingsLayer } from './layers'
 import { ESettingId } from './registry'
 import { textValueOf, type SettingsResolution } from './resolve'
 import { ESettingKind, type SettingOption } from './value'
@@ -34,7 +33,6 @@ export const agentTypeModelGroup = (origin: EDefinitionOrigin): string =>
 
 type AgentTypeRowParts = {
   group: string
-  writeLayer: ESettingsLayer.User | ESettingsLayer.Project
   teammate: boolean
 }
 
@@ -42,8 +40,6 @@ const rowParts = (type: AgentTypeModelSource): AgentTypeRowParts => {
   const teammate = isTeammateType(type.name)
   return {
     group: teammate ? 'Model' : agentTypeModelGroup(type.origin),
-    writeLayer:
-      type.origin === EDefinitionOrigin.Project ? ESettingsLayer.Project : ESettingsLayer.User,
     teammate,
   }
 }
@@ -67,7 +63,6 @@ const modelRow = (type: AgentTypeModelSource, parts: AgentTypeRowParts): ModelDe
   kind: ESettingKind.Model,
   fallback: '',
   unsetLabel: parts.teammate ? 'follow main agent' : 'follow sub-agents',
-  writeLayer: parts.writeLayer,
   agentType: type,
 })
 
@@ -104,7 +99,6 @@ const effortRow = (args: {
       const rungs = rungsIn(resolution)
       return rungs === undefined || rungs.length > 0
     },
-    writeLayer: parts.writeLayer,
     agentType: type,
   }
 }
@@ -122,7 +116,6 @@ const fastRow = (type: AgentTypeModelSource, parts: AgentTypeRowParts): ToggleDe
   description: fastDescription(type, parts.teammate),
   kind: ESettingKind.Toggle,
   fallback: false,
-  writeLayer: parts.writeLayer,
   agentType: type,
 })
 

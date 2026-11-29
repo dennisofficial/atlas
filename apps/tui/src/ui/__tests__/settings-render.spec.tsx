@@ -79,10 +79,9 @@ describe('the settings page', () => {
       page({
         layers: [
           {
-            layer: ESettingsLayer.Environment,
-            origin: 'environment',
+            layer: ESettingsLayer.Cloud,
+            origin: 'your account',
             values: { [ESettingId.ImageRows]: 30 },
-            origins: { [ESettingId.ImageRows]: 'ATLAS_IMAGE_ROWS' },
           },
         ],
       }),
@@ -92,7 +91,7 @@ describe('the settings page', () => {
     expect(rowWith(rows, 'TALLEST IMAGE')).not.toBe('')
     expect(rowWith(rows, 'How many rows a picture')).not.toBe('')
     expect(rowWith(rows, 'SET BY')).not.toBe('')
-    expect(rowWith(rows, 'environment   ATLAS_IMAGE_ROWS')).not.toBe('')
+    expect(rowWith(rows, 'cloud   your account')).not.toBe('')
   })
 
   it('says where edits land, and says instead what went wrong', async () => {

@@ -265,7 +265,7 @@ export function Settings(props: {
             cells={cells}
             hints={hints}
             status={status}
-            failing={props.problem !== undefined || destination.failing}
+            failing={props.problem !== undefined}
             onDismiss={props.onDismiss}
           />
         </box>

@@ -46,7 +46,7 @@ describe('teammate model settings', () => {
         state,
         layers: [
           {
-            layer: ESettingsLayer.User,
+            layer: ESettingsLayer.Cloud,
             origin: 'your account',
             values: { [agentTypeSettingId('teammate')]: 'openai/gpt-5' },
           },

@@ -44,7 +44,7 @@ const narrowedResolution = (narrow: boolean) =>
     definitions: [narrowed, narrowable],
     layers: [
       {
-        layer: ESettingsLayer.User,
+        layer: ESettingsLayer.Cloud,
         origin: 'spec',
         values: { 'demo.narrowable': narrow },
       },

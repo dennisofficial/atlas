@@ -17,7 +17,7 @@ import {
   type SettingsResolution,
 } from '@dltech/atlas-core'
 
-export type SettingsRow = ResolvedSetting & { writeOrigin?: string | undefined }
+export type SettingsRow = ResolvedSetting
 
 export type ShadowedAgentTypeSource = {
   name: string
@@ -129,7 +129,6 @@ const groupsOf = (rows: readonly SettingsRow[]): readonly SettingsGroup[] => {
 const resolvedOf = (args: {
   definitions: readonly SettingDefinition[]
   resolution: SettingsResolution
-  writeOriginOf?: ((id: string) => string | undefined) | undefined
 }): readonly SettingsRow[] => {
   const rows: SettingsRow[] = []
   for (const definition of args.definitions) {
@@ -137,11 +136,7 @@ const resolvedOf = (args: {
     const held = args.resolution.settings.get(definition.id)
     if (held === undefined) continue
     if (!isSettingVisible({ definition, resolution: args.resolution })) continue
-    rows.push(
-      args.writeOriginOf === undefined
-        ? held
-        : { ...held, writeOrigin: args.writeOriginOf(definition.id) },
-    )
+    rows.push(held)
   }
   return rows
 }
@@ -153,7 +148,6 @@ export function settingsModel(args: {
   resolution: SettingsResolution
   pages?: readonly SettingPage[]
   shadowedAgentTypes?: readonly ShadowedAgentTypeSource[]
-  writeOriginOf?: (id: string) => string | undefined
 }): SettingsModel {
   const pages: SettingsPageModel[] = []
 
@@ -162,7 +156,6 @@ export function settingsModel(args: {
       ...resolvedOf({
         definitions: definitionsOfPage({ definitions: args.definitions, page: page.id }),
         resolution: args.resolution,
-        writeOriginOf: args.writeOriginOf,
       }),
       ...(page.id === ESettingPage.Models ? shadowRowsOf(args.shadowedAgentTypes ?? []) : []),
     ]

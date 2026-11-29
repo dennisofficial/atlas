@@ -16,7 +16,7 @@ const definition = (): ChoiceDefinition => {
 const resolutionOf = (values: Record<string, unknown>) =>
   resolveSettings({
     definitions: ATLAS_SETTINGS,
-    layers: [{ layer: ESettingsLayer.User, origin: 'your account', values }],
+    layers: [{ layer: ESettingsLayer.Cloud, origin: 'your account', values }],
   })
 
 describe('the logo setting', () => {

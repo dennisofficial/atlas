@@ -19,19 +19,14 @@ describe('a secret setting', () => {
     expect(coerced.ok ? '' : coerced.reason).toBe('a secret is not read from settings')
   })
 
-  it('resolves to nothing however many layers try to set it', () => {
+  it('resolves to nothing however a layer tries to set it', () => {
     const resolution = resolveSettings({
       definitions: [secret, toggle],
       layers: [
         {
-          layer: ESettingsLayer.User,
+          layer: ESettingsLayer.Cloud,
           origin: 'your account',
-          values: { 'demo.secret': 'tvly-from-user' },
-        },
-        {
-          layer: ESettingsLayer.Environment,
-          origin: 'the environment',
-          values: { 'demo.secret': 'tvly-from-env' },
+          values: { 'demo.secret': 'tvly-from-cloud' },
         },
       ],
     })
@@ -39,8 +34,7 @@ describe('a secret setting', () => {
     expect(resolution.settings.get('demo.secret')?.value).toBe('')
     expect(resolution.settings.get('demo.secret')?.layer).toBe(ESettingsLayer.Default)
     expect(resolution.rejected.map((held) => [held.id, held.layer])).toEqual([
-      ['demo.secret', ESettingsLayer.User],
-      ['demo.secret', ESettingsLayer.Environment],
+      ['demo.secret', ESettingsLayer.Cloud],
     ])
   })
 
