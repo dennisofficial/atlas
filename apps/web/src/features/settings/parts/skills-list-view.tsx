@@ -166,7 +166,7 @@ export function SkillsTable({
               </EmptyTitle>
               <EmptyDescription>
                 {skills.length === 0
-                  ? 'Create one with the New skill button — it starts as an empty SKILL.md.'
+                  ? 'Create one with the New skill button. It starts as an empty SKILL.md.'
                   : 'Try a different search.'}
               </EmptyDescription>
             </EmptyHeader>
@@ -242,7 +242,10 @@ export function SkillsTable({
                           <Badge variant="outline">Overrides built-in</Badge>
                         ) : null}
                       </div>
-                      <span className="truncate text-xs text-muted-foreground">
+                      <span
+                        className="truncate text-xs text-muted-foreground"
+                        title={skill.description || undefined}
+                      >
                         {skill.description || 'No description yet.'}
                       </span>
                     </div>

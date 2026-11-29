@@ -56,7 +56,9 @@ export function MemoryRow({
       }
       description={
         <>
-          <span className="line-clamp-2">{entry.description}</span>
+          <span className="line-clamp-2" title={entry.description}>
+            {entry.description}
+          </span>
           <Mono className="mt-1 block truncate text-muted-foreground/80">
             rev {entry.revision}, updated {formatMemoryDate(entry.updatedAt)}
           </Mono>

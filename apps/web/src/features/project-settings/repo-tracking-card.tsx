@@ -7,7 +7,7 @@ import { SettingsRow } from '@/features/settings/settings-layout'
 const TRACKING_LABELS: Record<ERepoTracking, string> = {
   [ERepoTracking.App]: 'App webhook',
   [ERepoTracking.User]: 'User webhook',
-  [ERepoTracking.Polled]: 'Polled — refreshes every 60s while open',
+  [ERepoTracking.Polled]: 'Polled, refreshes every 60s while open',
 }
 
 export function RepoTrackingRows({ repos }: { repos: readonly ProjectRepoTracking[] }) {

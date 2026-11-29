@@ -22,7 +22,7 @@ describe('RepoTrackingRows', () => {
     expect(html).toContain('App webhook')
     expect(html).toContain('compai/hooked')
     expect(html).toContain('User webhook')
-    expect(html).toContain('Polled — refreshes every 60s while open')
+    expect(html).toContain('Polled, refreshes every 60s while open')
   })
 
   it('reports the state without offering a control', () => {
