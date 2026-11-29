@@ -6,7 +6,7 @@ export const PROJECT_SECTION_STATUS: Record<EProjectSettingsSection, PageStatusI
   [EProjectSettingsSection.Overview]: {
     status: EPageStatus.Partial,
     detail:
-      'Repository, base branch and additional repositories reach sandboxes; name, description and ship behavior are saved only.',
+      'Repository, base branch and additional repositories reach sandboxes. Name, description and ship behavior are saved without effect.',
   },
   [EProjectSettingsSection.Sandbox]: {
     status: EPageStatus.Live,

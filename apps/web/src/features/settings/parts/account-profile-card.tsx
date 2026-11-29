@@ -126,9 +126,6 @@ export function AccountProfileCard({
         <ProfileField label="GitHub">
           <Mono>{githubLogin ?? 'Not connected'}</Mono>
         </ProfileField>
-        <ProfileField label="Threads">
-          <Mono>{NOT_AVAILABLE}</Mono>
-        </ProfileField>
         <ProfileField label="Member since">{memberSince ?? NOT_AVAILABLE}</ProfileField>
       </div>
       <EditProfileDialog profile={profile} saving={saving} onSave={onSave} />

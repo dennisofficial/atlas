@@ -12,7 +12,7 @@ describe('PageStatusCard', () => {
   it('explains preview-only pages', () => {
     const html = renderToStaticMarkup(<PageStatusCard status={EPageStatus.Mock} />)
     expect(html).toContain('Preview only')
-    expect(html).toContain('aren&#x27;t hooked up to Atlas Cloud yet')
+    expect(html).toContain('Changes aren&#x27;t saved')
   })
 
   it('explains stored pages and shows detail', () => {
