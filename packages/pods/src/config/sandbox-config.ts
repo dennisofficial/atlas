@@ -11,6 +11,7 @@ import type { PodsEnv } from '../env'
 import { BYOK_RETIRED_GAP } from '../runtime/sandbox-not-configured-error'
 import type { SandboxCredentials } from '../sandbox/sandbox-provider'
 import { platformCredentialsOf } from './platform-credentials'
+import { resolveSandboxValues, type SandboxLayerValues } from './sandbox-layers'
 
 export type SandboxConfig =
   | {
@@ -39,6 +40,12 @@ export class SessionNotFoundError extends Error {
 const SANDBOX_VCPUS_KEY = 'sandbox.vcpus'
 const SANDBOX_MEMORY_GB_KEY = 'sandbox.memoryGb'
 const SANDBOX_DISK_GB_KEY = 'sandbox.diskGb'
+
+const EMPTY_LAYER: SandboxLayerValues = {
+  vcpus: undefined,
+  memoryGb: undefined,
+  diskGb: undefined,
+}
 
 const sandboxProviderOf = (pinned: string | null | undefined): ESandboxProvider => {
   const value = pinned?.trim() ?? ''
@@ -71,22 +78,57 @@ const sandboxOf = (args: {
   }
 }
 
-const personalNumberSettingOf = async (args: {
-  db: Db
-  userId: string
-  key: string
-}): Promise<number | undefined> => {
-  const row = await args.db.orm.public.UserSetting.where({
-    userId: args.userId,
-    key: args.key,
-  })
-    .select('value')
-    .first()
-  if (row === null) return undefined
-  if (!validateCloudSetting({ key: args.key, stored: row.value }).ok) return undefined
-  const value = decodeSettingValue(row.value)
+const numberOfStoredSetting = (args: { key: string; stored: string }): number | undefined => {
+  if (!validateCloudSetting({ key: args.key, stored: args.stored }).ok) return undefined
+  const value = decodeSettingValue(args.stored)
   return typeof value === 'number' ? value : undefined
 }
+
+const sandboxValuesOf = async (
+  read: (key: string) => Promise<string | undefined>,
+): Promise<SandboxLayerValues> => {
+  const numberAt = async (key: string): Promise<number | undefined> => {
+    const stored = await read(key)
+    return stored === undefined ? undefined : numberOfStoredSetting({ key, stored })
+  }
+  const [vcpus, memoryGb, diskGb] = await Promise.all([
+    numberAt(SANDBOX_VCPUS_KEY),
+    numberAt(SANDBOX_MEMORY_GB_KEY),
+    numberAt(SANDBOX_DISK_GB_KEY),
+  ])
+  return { vcpus, memoryGb, diskGb }
+}
+
+const personalSandboxValuesOf = (args: { db: Db; userId: string }) =>
+  sandboxValuesOf(async (key) => {
+    const row = await args.db.orm.public.UserSetting.where({ userId: args.userId, key })
+      .select('value')
+      .first()
+    return row?.value
+  })
+
+const groupSandboxValuesOf = (args: { db: Db; groupId: string | null }) => {
+  const { groupId } = args
+  if (groupId === null) return Promise.resolve(EMPTY_LAYER)
+  return sandboxValuesOf(async (key) => {
+    const row = await args.db.orm.public.GroupSetting.where({ groupId, key })
+      .select('value')
+      .first()
+    return row?.value
+  })
+}
+
+const projectSandboxValuesOf = (
+  project: {
+    sandboxVcpus: number | null
+    sandboxMemoryGb: number | null
+    sandboxDiskGb: number | null
+  } | null,
+): SandboxLayerValues => ({
+  vcpus: project?.sandboxVcpus ?? undefined,
+  memoryGb: project?.sandboxMemoryGb ?? undefined,
+  diskGb: project?.sandboxDiskGb ?? undefined,
+})
 
 export const readSandboxConfig = async (args: {
   db: Db
@@ -99,18 +141,15 @@ export const readSandboxConfig = async (args: {
     session.projectId === null
       ? null
       : await args.db.orm.public.Project.first({ id: session.projectId })
-  const [personalVcpus, personalMemoryGb, personalDiskGb] = await Promise.all([
-    personalNumberSettingOf({ db: args.db, userId: session.userId, key: SANDBOX_VCPUS_KEY }),
-    personalNumberSettingOf({ db: args.db, userId: session.userId, key: SANDBOX_MEMORY_GB_KEY }),
-    personalNumberSettingOf({ db: args.db, userId: session.userId, key: SANDBOX_DISK_GB_KEY }),
+  const [group, personal] = await Promise.all([
+    groupSandboxValuesOf({ db: args.db, groupId: project?.groupId ?? null }),
+    personalSandboxValuesOf({ db: args.db, userId: session.userId }),
   ])
-  const projectVcpus = project?.sandboxVcpus ?? null
+  const resolved = resolveSandboxValues([projectSandboxValuesOf(project), group, personal])
   return sandboxOf({
     provider: sandboxProviderOf(session.sandboxProvider),
     credentialSource: session.credentialSource,
-    vcpus: projectVcpus ?? personalVcpus,
-    memoryGb: projectVcpus === null ? personalMemoryGb : (project?.sandboxMemoryGb ?? undefined),
-    diskGb: project?.sandboxDiskGb ?? personalDiskGb,
+    ...resolved,
     platform: args.platform,
   })
 }

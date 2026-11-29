@@ -25,6 +25,7 @@ describe('settings pages', () => {
     ])
     const library = filterNav({ groups: SETTINGS_NAV, query: 'library' })
     expect(library.flatMap((group) => group.items.map((item) => item.page))).toEqual([
+      ESettingsPage.Sandbox,
       ESettingsPage.Access,
       ESettingsPage.Groups,
     ])

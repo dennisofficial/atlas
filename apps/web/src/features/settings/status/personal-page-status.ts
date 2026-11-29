@@ -29,6 +29,11 @@ export const PERSONAL_PAGE_STATUS = {
     status: EPageStatus.Live,
     detail: 'Saved to your account and read by every new session.',
   },
+  [ESettingsPage.Sandbox]: {
+    status: EPageStatus.Live,
+    detail:
+      'Saved to your account and applied when a sandbox is created. A group or project value wins.',
+  },
   [ESettingsPage.Access]: {
     status: EPageStatus.Live,
     detail: 'Delivered to every cloud thread at the start of its next turn.',

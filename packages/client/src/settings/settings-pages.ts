@@ -7,6 +7,7 @@ export enum ESettingsPage {
   ModelsEffort = 'models-effort',
   Providers = 'providers',
   Classifier = 'classifier',
+  Sandbox = 'sandbox',
   Access = 'access',
   Groups = 'groups',
   Appearance = 'appearance',
@@ -51,6 +52,7 @@ export const SETTINGS_NAV: INavGroup<ISettingsPageItem>[] = [
   {
     label: 'Library',
     items: [
+      { page: ESettingsPage.Sandbox, label: 'Sandbox' },
       { page: ESettingsPage.Access, label: 'Access' },
       { page: ESettingsPage.Groups, label: 'Groups' },
     ],
