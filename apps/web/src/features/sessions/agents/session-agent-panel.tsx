@@ -26,7 +26,7 @@ import { crewStatusLabelOf } from '../data/crew-status-label'
 import { requestResume, resumePendingOf } from '../data/session-commands'
 import { sessionsApi } from '../data/sessions-api'
 import { sessionStateLineOf } from '../data/session-state'
-import { sessionTranscriptOf } from '../data/session-transcript'
+import { useSessionTranscript } from '../data/use-session-transcript'
 import { useDiagramRepairedTranscript } from '../data/use-session-diagram-transcript'
 import { useSessionPaneValue } from '../panel/pane-value'
 import { EAgentPanelState, agentPanelStateOf } from './agent-panel-state'
@@ -133,11 +133,7 @@ function AgentPanelBody({
   const { sessionId, status } = useSessionPaneValue()
   const panel = useThreadPanel()
   const { snapshot, loadOlder } = useAgentStream({ sessionId, agentId })
-  const transcript = sessionTranscriptOf({
-    events: snapshot.events,
-    foldable: snapshot.foldable,
-    overlay: snapshot.overlay,
-  })
+  const transcript = useSessionTranscript({ snapshot })
   const { items: transcriptItems, repairDiagram } = useDiagramRepairedTranscript({
     sessionId,
     items: transcript.items,

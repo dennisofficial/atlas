@@ -21,7 +21,7 @@ import { Button } from '#components/button'
 import { cn } from '#lib/utils'
 
 import { readingClasses } from '../tokens'
-import { useLoadOlder } from './chat-load-older'
+import { LOAD_OLDER_THRESHOLD_PX, useLoadOlder } from './chat-load-older'
 import { ChatSpacer } from './chat-internals/spacer'
 import { useSettleAtEnd } from './chat-internals/use-settle-at-end'
 import {
@@ -125,10 +125,21 @@ export function Chat({
     scrollToEnd()
   }, [scrollToEnd])
 
+  const loadOlderIfShort = useCallback(() => {
+    const list = listRef.current
+    if (!list || list.scrollSize - list.viewportSize > LOAD_OLDER_THRESHOLD_PX) return
+    loadOlderIfNearTop(list.scrollOffset)
+  }, [loadOlderIfNearTop])
+
   const handleResize = () => {
     noteResize()
     followIfAttached()
+    loadOlderIfShort()
   }
+
+  useEffect(() => {
+    loadOlderIfShort()
+  }, [content.length, loadOlderIfShort])
 
   useLayoutEffect(() => {
     scrollToEnd()
