@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'dc8f82e08197fd319c48a2f04dddac1644faf434a71a81d78b4212b7c6e80a8b'>;
+  StorageHashBase<'a59421f464d9b852aea094a46d1e9fa454a65818d8bdcbad998c1ab93583069f'>;
 export type ExecutionHash =
   ExecutionHashBase<'0e6f989bb6c7c489039e329d87ab4c7469f87c12c726c4dcf40ed6296bf343c1'>;
 export type ProfileHash =
@@ -247,9 +247,6 @@ type FieldTypeOverrides = {
           readonly input: 'head' | 'pull-request';
         };
       };
-      readonly McpServer: {
-        readonly source: { readonly output: 'cloud' | 'repo'; readonly input: 'cloud' | 'repo' };
-      };
       readonly Terminal: {
         readonly state: {
           readonly output: 'opening' | 'open' | 'ended';
@@ -280,9 +277,6 @@ type ColumnTypeOverrides = {
         readonly output: 'head' | 'pull-request';
         readonly input: 'head' | 'pull-request';
       };
-    };
-    readonly McpServer: {
-      readonly source: { readonly output: 'cloud' | 'repo'; readonly input: 'cloud' | 'repo' };
     };
     readonly Terminal: {
       readonly state: {
@@ -815,7 +809,6 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['McpServer']['createdAt'];
     groupId: FieldOutputTypes['public']['McpServer']['groupId'];
     id: FieldOutputTypes['public']['McpServer']['id'];
-    lastSeenAt: FieldOutputTypes['public']['McpServer']['lastSeenAt'];
     name: FieldOutputTypes['public']['McpServer']['name'];
     oauthGeneration: FieldOutputTypes['public']['McpServer']['oauthGeneration'];
     oauthRefreshAttempt: FieldOutputTypes['public']['McpServer']['oauthRefreshAttempt'];
@@ -827,9 +820,7 @@ export namespace Models {
     oauthStatus: FieldOutputTypes['public']['McpServer']['oauthStatus'];
     oauthUpdatedAt: FieldOutputTypes['public']['McpServer']['oauthUpdatedAt'];
     projectId: FieldOutputTypes['public']['McpServer']['projectId'];
-    repoUrl: FieldOutputTypes['public']['McpServer']['repoUrl'];
     sealedSpec: FieldOutputTypes['public']['McpServer']['sealedSpec'];
-    source: FieldOutputTypes['public']['McpServer']['source'];
     updatedAt: FieldOutputTypes['public']['McpServer']['updatedAt'];
     userId: FieldOutputTypes['public']['McpServer']['userId'];
     group: public_ProjectGroup | null;
@@ -5066,13 +5057,6 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly lastSeenAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
                 readonly name: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -5146,26 +5130,10 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
-                readonly repoUrl: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
                 readonly sealedSpec: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly source: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/text@1', 'cloud'>;
-                  };
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -5189,33 +5157,15 @@ type ContractBase = Omit<
                   readonly name: 'McpServer_groupId_name_key';
                 },
                 {
-                  readonly columns: readonly ['groupId', 'source', 'name'];
-                  readonly name: 'McpServer_groupId_source_name_key';
-                },
-                {
                   readonly columns: readonly ['projectId', 'name'];
                   readonly name: 'McpServer_projectId_name_key';
-                },
-                {
-                  readonly columns: readonly ['projectId', 'source', 'name'];
-                  readonly name: 'McpServer_projectId_source_name_key';
                 },
                 {
                   readonly columns: readonly ['userId', 'name'];
                   readonly name: 'McpServer_userId_name_key';
                 },
-                {
-                  readonly columns: readonly ['userId', 'source', 'name'];
-                  readonly name: 'McpServer_userId_source_name_key';
-                },
               ];
-              indexes: readonly [
-                {
-                  readonly name: 'McpServer_source_lastSeenAt_idx';
-                  readonly columns: readonly ['source', 'lastSeenAt'];
-                  readonly unique: false;
-                },
-              ];
+              indexes: readonly [];
               foreignKeys: readonly [
                 {
                   readonly source: {
@@ -8491,10 +8441,6 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['opening', 'open', 'ended'];
             };
-            readonly McpServerSource: {
-              readonly kind: 'valueSet';
-              readonly values: readonly ['cloud', 'repo'];
-            };
           };
         };
       };
@@ -11750,14 +11696,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly lastSeenAt: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
               readonly name: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -11814,15 +11752,7 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly repoUrl: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
               readonly sealedSpec: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly source: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -11892,7 +11822,6 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly groupId: { readonly column: 'groupId' };
                 readonly id: { readonly column: 'id' };
-                readonly lastSeenAt: { readonly column: 'lastSeenAt' };
                 readonly name: { readonly column: 'name' };
                 readonly oauthGeneration: { readonly column: 'oauthGeneration' };
                 readonly oauthRefreshAttempt: { readonly column: 'oauthRefreshAttempt' };
@@ -11904,9 +11833,7 @@ type ContractBase = Omit<
                 readonly oauthStatus: { readonly column: 'oauthStatus' };
                 readonly oauthUpdatedAt: { readonly column: 'oauthUpdatedAt' };
                 readonly projectId: { readonly column: 'projectId' };
-                readonly repoUrl: { readonly column: 'repoUrl' };
                 readonly sealedSpec: { readonly column: 'sealedSpec' };
-                readonly source: { readonly column: 'source' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
               };
@@ -15428,13 +15355,6 @@ type ContractBase = Omit<
               { readonly name: 'Ended'; readonly value: 'ended' },
             ];
           };
-          readonly McpServerSource: {
-            readonly codecId: 'pg/text@1';
-            readonly members: readonly [
-              { readonly name: 'cloud'; readonly value: 'cloud' },
-              { readonly name: 'repo'; readonly value: 'repo' },
-            ];
-          };
         };
         readonly enumMemberTypes?: {
           readonly EGithubTargetKind: readonly [
@@ -15445,10 +15365,6 @@ type ContractBase = Omit<
             { readonly name: 'Opening'; readonly value: 'opening' },
             { readonly name: 'Open'; readonly value: 'open' },
             { readonly name: 'Ended'; readonly value: 'ended' },
-          ];
-          readonly McpServerSource: readonly [
-            { readonly name: 'cloud'; readonly value: 'cloud' },
-            { readonly name: 'repo'; readonly value: 'repo' },
           ];
         };
       };
