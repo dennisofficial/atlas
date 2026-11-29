@@ -57,15 +57,20 @@ describe('sameRect', () => {
 })
 
 describe('samplePointsOf', () => {
-  it('probes the centre and each corner, inside the pane', () => {
-    const points = samplePointsOf({ x: 10, y: 20, width: 100, height: 50 })
+  it('probes the centre and each corner, clear of a rounded card that clips the pane', () => {
+    const points = samplePointsOf({ x: 10, y: 20, width: 100, height: 80 })
     expect(points).toEqual([
-      { x: 60, y: 45 },
-      { x: 11, y: 21 },
-      { x: 109, y: 21 },
-      { x: 11, y: 69 },
-      { x: 109, y: 69 },
+      { x: 60, y: 60 },
+      { x: 34, y: 44 },
+      { x: 86, y: 44 },
+      { x: 34, y: 76 },
+      { x: 86, y: 76 },
     ])
+  })
+
+  it('pulls the corner probes to the centre line of a narrow pane', () => {
+    const points = samplePointsOf({ x: 0, y: 0, width: 20, height: 400 })
+    expect(points.slice(1).every((point) => point.x === 10)).toBe(true)
   })
 
   it('has nothing to probe when the pane is too small to hold an inset', () => {

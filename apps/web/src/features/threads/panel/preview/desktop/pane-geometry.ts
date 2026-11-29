@@ -2,6 +2,8 @@ import type { PaneRect } from './pane-command'
 
 const SAMPLE_INSET = 1
 
+const CORNER_CLEARANCE = 24
+
 // getBoundingClientRect is already in window coordinates, top-left origin with y growing down, so a scrolled panel needs no scroll offset added.
 export function windowRectOf(element: Element): PaneRect {
   const { left, top, width, height } = element.getBoundingClientRect()
@@ -17,10 +19,12 @@ export type SamplePoint = { x: number; y: number }
 
 export function samplePointsOf(rect: PaneRect): SamplePoint[] {
   if (rect.width <= SAMPLE_INSET * 2 || rect.height <= SAMPLE_INSET * 2) return []
-  const left = rect.x + SAMPLE_INSET
-  const right = rect.x + rect.width - SAMPLE_INSET
-  const top = rect.y + SAMPLE_INSET
-  const bottom = rect.y + rect.height - SAMPLE_INSET
+  const insetX = Math.min(CORNER_CLEARANCE, rect.width / 2)
+  const insetY = Math.min(CORNER_CLEARANCE, rect.height / 2)
+  const left = rect.x + insetX
+  const right = rect.x + rect.width - insetX
+  const top = rect.y + insetY
+  const bottom = rect.y + rect.height - insetY
   return [
     { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
     { x: left, y: top },
