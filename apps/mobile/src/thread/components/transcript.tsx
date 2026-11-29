@@ -1,6 +1,5 @@
 import type { BootView } from '@dltech/atlas-client/session'
 import { space } from '@dltech/atlas-ui/tokens'
-import { EFontWeight, ETextRole, ETextTone, Spinner, Text, useTheme } from '@dltech/atlas-ui-native'
 import { type ReactElement, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -20,7 +19,9 @@ import { listBottomPaddingOf, nativeBottomInsetOf } from '../../layout/transcrip
 import { useKeyboard } from '../../layout/use-keyboard'
 import {
   EScrollSignal,
+  fillsViewport,
   FOLLOWING_TAIL,
+  hasMeasuredLayout,
   pinOffsetOf,
   tailFollowAfter,
   type TTailFollow,
@@ -30,9 +31,14 @@ import type { AgentLinks } from '../session/agent-links'
 import type { BackgroundWait } from '../session/background-wait'
 import { BackgroundWaitRow } from './background-wait-row'
 import { BootRowView } from './boot-row'
+import { useLoadOlder } from './use-load-older'
 import { QueuedTurns, type QueuedTurnsProps } from './queued-turns'
+import { EmptyTranscript, WorkingFooter } from './transcript-placeholders'
 import { ThreadRowView } from './thread-row'
+import { useFirstReveal } from './use-first-reveal'
+import { useTailWindow } from './use-tail-window'
 import type { SignInAgainHandler } from './sign-in-row'
+import { TAIL_WINDOW_ROWS } from '../tail-window'
 
 const NEAR_TOP_PX = 400
 
@@ -48,31 +54,8 @@ const isStreamingMessage = (row: ThreadRow | undefined): boolean =>
 const hasRunningWork = (rows: readonly ThreadRow[]): boolean =>
   rows.some((row) => row.kind === ERowKind.Work && row.running)
 
-const WorkingFooter = () => {
-  const theme = useTheme()
-  return (
-    <View style={styles.working}>
-      <Spinner color={theme.mutedForeground} />
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        Working…
-      </Text>
-    </View>
-  )
-}
-
-const EmptyTranscript = () => (
-  <View style={styles.empty}>
-    <Text size={ETextRole.Sm} weight={EFontWeight.Medium}>
-      Nothing here yet
-    </Text>
-    <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-      Send a message to start.
-    </Text>
-  </View>
-)
-
 export const Transcript = ({
-  rows,
+  rows: allRows,
   working,
   placeholder,
   now,
@@ -108,10 +91,15 @@ export const Transcript = ({
   messageActions?: MessageActionHandlers | undefined
   onSignInAgain?: SignInAgainHandler | undefined
 }) => {
+  const { rows, hasEarlier, showEarlier, revealPrepended } = useTailWindow({
+    rows: allRows,
+    threadId,
+  })
+  const awaitingFirstReveal = rows.length > 0
+  const { revealed, reveal } = useFirstReveal({ threadId, waiting: awaitingFirstReveal })
   const listRef = useRef<FlatList<ThreadRow>>(null)
   const tail = useRef<TTailFollow>(FOLLOWING_TAIL)
   const measured = useRef<TTailPin>(UNMEASURED)
-  const loadingOlder = useRef(false)
   const keyboardVisible = useKeyboard().inset > 0
   const safeArea = useSafeAreaInsets()
   const nativeBottom = nativeBottomInsetOf({ platform: Platform.OS, safeBottom: safeArea.bottom })
@@ -149,6 +137,16 @@ export const Transcript = ({
     listRef.current?.scrollToOffset({ offset, animated: false })
   }
 
+  const settleAtTail = () => {
+    pinToTail()
+    if (!awaitingFirstReveal || !hasMeasuredLayout(measured.current)) return
+    if (hasEarlier && !fillsViewport(measured.current)) {
+      showEarlier()
+      return
+    }
+    reveal()
+  }
+
   useEffect(() => {
     tail.current = FOLLOWING_TAIL
   }, [threadId])
@@ -161,25 +159,34 @@ export const Transcript = ({
     tail.current = tailFollowAfter({ state: tail.current, signal, metrics: event.nativeEvent })
   }
 
+  const isNearTop = () => !tail.current.following && measured.current.offset <= NEAR_TOP_PX
+
+  const loadOlder = useLoadOlder({
+    onLoadOlder,
+    firstRowId: allRows[0]?.id,
+    isNearTop,
+    reveal: revealPrepended,
+  })
+
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     measured.current = { ...measured.current, offset: event.nativeEvent.contentOffset.y }
     if (tail.current.following) return
-    if (onLoadOlder === undefined || loadingOlder.current) return
     if (event.nativeEvent.contentOffset.y > NEAR_TOP_PX) return
-    loadingOlder.current = true
-    void onLoadOlder().finally(() => {
-      loadingOlder.current = false
-    })
+    if (hasEarlier) {
+      showEarlier()
+      return
+    }
+    loadOlder()
   }
 
   const handleContentSizeChange = (_width: number, contentHeight: number) => {
     measured.current = { ...measured.current, contentHeight }
-    pinToTail()
+    settleAtTail()
   }
 
   const handleLayout = (event: LayoutChangeEvent) => {
     measured.current = { ...measured.current, viewportHeight: event.nativeEvent.layout.height }
-    pinToTail()
+    settleAtTail()
   }
 
   const header =
@@ -225,6 +232,7 @@ export const Transcript = ({
       renderItem={renderRow}
       contentInsetAdjustmentBehavior="automatic"
       scrollToOverflowEnabled
+      style={awaitingFirstReveal && !revealed ? styles.unrevealed : undefined}
       contentContainerStyle={insets.content}
       scrollIndicatorInsets={insets.indicator}
       keyboardDismissMode="interactive"
@@ -235,6 +243,7 @@ export const Transcript = ({
       onMomentumScrollBegin={signalOf(EScrollSignal.BeginMomentum)}
       onMomentumScrollEnd={signalOf(EScrollSignal.EndMomentum)}
       scrollEventThrottle={16}
+      initialNumToRender={TAIL_WINDOW_ROWS}
       maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
       onContentSizeChange={handleContentSizeChange}
       onLayout={handleLayout}
@@ -246,24 +255,14 @@ export const Transcript = ({
 }
 
 const styles = StyleSheet.create({
+  unrevealed: {
+    opacity: 0,
+  },
   content: {
     paddingHorizontal: space(4),
     paddingTop: space(1),
   },
   item: {
     paddingVertical: space(1.5),
-  },
-  empty: {
-    alignItems: 'center',
-    flex: 1,
-    gap: space(1),
-    justifyContent: 'center',
-    padding: space(6),
-  },
-  working: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: space(2),
-    paddingVertical: space(3),
   },
 })

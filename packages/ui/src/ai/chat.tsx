@@ -23,6 +23,7 @@ import { cn } from '#lib/utils'
 import { readingClasses } from '../tokens'
 import { useLoadOlder } from './chat-load-older'
 import { ChatSpacer } from './chat-internals/spacer'
+import { useSettleAtEnd } from './chat-internals/use-settle-at-end'
 import {
   EChatFollow,
   EFollowEvent,
@@ -94,6 +95,7 @@ export function Chat({
   const content = Children.toArray(children)
   const previousContent = useRef<ReactNode[]>(content)
   const [, commitAppend] = useState(0)
+  const { rootRef, noteResize } = useSettleAtEnd({ hasContent: content.length > fixedItemCount })
   const update =
     onLoadOlder === undefined
       ? { content, shift: false }
@@ -122,6 +124,11 @@ export function Chat({
     if (followRef.current !== EChatFollow.Attached) return
     scrollToEnd()
   }, [scrollToEnd])
+
+  const handleResize = () => {
+    noteResize()
+    followIfAttached()
+  }
 
   useLayoutEffect(() => {
     scrollToEnd()
@@ -223,17 +230,21 @@ export function Chat({
 
   return (
     <div
+      ref={rootRef}
       data-slot="chat"
       role="log"
       aria-label="Messages"
-      className={cn('relative flex size-full min-h-0 flex-col overflow-hidden', className)}
+      className={cn(
+        'relative flex size-full min-h-0 flex-col overflow-hidden data-settling:invisible',
+        className,
+      )}
     >
       <VList
         ref={listRef}
         data-slot="chat-viewport"
         className="size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overscroll-contain"
         onScroll={handleScroll}
-        onResize={followIfAttached}
+        onResize={handleResize}
         onWheel={handleWheel}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}

@@ -4,8 +4,10 @@ import {
   distanceFromBottom,
   EScrollGesture,
   EScrollSignal,
+  fillsViewport,
   FOLLOWING_TAIL,
   followsTailAfterUserScroll,
+  hasMeasuredLayout,
   NEAR_BOTTOM_PX,
   pinOffsetOf,
   tailFollowAfter,
@@ -139,5 +141,18 @@ describe('pinning the transcript to its tail', () => {
     expect(
       pinOffsetOf({ offset: 0, contentHeight: 500, viewportHeight: 800, nativeBottom: 0 }),
     ).toBeUndefined()
+  })
+})
+
+describe('first layout of the transcript', () => {
+  it('waits until both the content and the viewport are measured', () => {
+    expect(hasMeasuredLayout({ contentHeight: 0, viewportHeight: 800 })).toBe(false)
+    expect(hasMeasuredLayout({ contentHeight: 900, viewportHeight: 0 })).toBe(false)
+    expect(hasMeasuredLayout({ contentHeight: 900, viewportHeight: 800 })).toBe(true)
+  })
+
+  it('asks for earlier rows while the content is shorter than the viewport', () => {
+    expect(fillsViewport({ contentHeight: 700, viewportHeight: 800 })).toBe(false)
+    expect(fillsViewport({ contentHeight: 800, viewportHeight: 800 })).toBe(true)
   })
 })

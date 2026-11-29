@@ -1,5 +1,5 @@
 import { MODEL_PICKER_KEY } from '@/lib/cloud-keys'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { z } from 'zod'
 
 import { decodeModelFavourites, encodeModelFavourites } from '@dltech/atlas-wire/web'
@@ -8,8 +8,9 @@ import { fetchAccounts } from '@/features/settings/data/personal/accounts-api'
 import { useCloudSettings } from '@/lib/cloud-settings'
 import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
-import { modelOptionsOfSource, type ModelOptions } from './model-options'
+import { modelOptionsOfSource, type ModelOptions, type ModelsSource } from './model-options'
 import { fetchModels, loadModelsSource } from './models-api'
+import { readModelsCache, writeModelsCache } from './models-source-cache'
 
 const loadSource = () => loadModelsSource({ loadModels: fetchModels, loadAccounts: fetchAccounts })
 
@@ -32,15 +33,24 @@ export function useModelPicker(
   })
   const settings = useCloudSettings()
   const [localPinned, setLocalPinned] = useState<string[] | null>(null)
+  const [cachedSource, setCachedSource] = useState<ModelsSource | undefined>(undefined)
+  const liveResponse = source.data?.kind === 'live' ? source.data.response : undefined
+  useLayoutEffect(() => {
+    const response = readModelsCache()
+    if (response !== undefined) setCachedSource({ kind: 'live', response })
+  }, [])
+  useEffect(() => {
+    if (liveResponse !== undefined) writeModelsCache(liveResponse)
+  }, [liveResponse])
   const { save, read } = settings
 
   const options = useMemo(
     () =>
       modelOptionsOfSource({
-        source: source.data,
+        source: source.data ?? cachedSource,
         ...(args.currentIds === undefined ? {} : { currentIds: args.currentIds }),
       }),
-    [source.data, args.currentIds],
+    [source.data, cachedSource, args.currentIds],
   )
 
   const stored = decodeModelFavourites(read({ key: 'model.favourites', schema: z.string() }))
