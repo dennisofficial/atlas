@@ -25,11 +25,17 @@ const writeTree = async (args: { root: string; files: readonly string[] }): Prom
   }
 }
 
-const search = async (args: { cwd: string; query: string; limit?: number }) =>
+const search = async (args: {
+  cwd: string
+  query: string
+  limit?: number
+  walkEntryLimit?: number
+}) =>
   await searchFiles({
     op: { op: 'searchFiles', cwd: args.cwd, query: args.query, limit: args.limit ?? 50 },
     env: process.env,
     signal: new AbortController().signal,
+    ...(args.walkEntryLimit === undefined ? {} : { walkEntryLimit: args.walkEntryLimit }),
   })
 
 describe('searchFiles', () => {
@@ -102,6 +108,18 @@ describe('searchFiles', () => {
     expect(found[0]).toBe('.env')
     expect(found).toContain('.env.example')
     expect(found).not.toContain('node_modules/x/.env')
+  })
+
+  it('stops the directory walk at the entry limit and reports truncation', async () => {
+    await writeTree({ root, files: ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt'] })
+
+    const capped = await search({ cwd: root, query: 'txt', walkEntryLimit: 3 })
+    const whole = await search({ cwd: root, query: 'txt' })
+
+    expect(capped.paths).toHaveLength(3)
+    expect(capped.truncated).toBe(true)
+    expect(whole.paths).toHaveLength(5)
+    expect(whole.truncated).toBe(false)
   })
 
   it('fails when the directory is missing', async () => {

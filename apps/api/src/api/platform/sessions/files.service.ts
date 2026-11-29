@@ -68,8 +68,8 @@ export class FilesService {
     sessionId: string
     checkoutId: string | undefined
   }): Promise<WorktreeChangesRead | undefined> {
-    if (args.checkoutId === undefined) return undefined
     const checkouts = await this.plane.readChanges({ sessionId: args.sessionId })
+    if (args.checkoutId === undefined) return latestPerWorktree(checkouts)[0]
     return checkoutIn({ checkouts, checkoutId: args.checkoutId })
   }
 
