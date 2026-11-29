@@ -6,7 +6,7 @@ import {
 import type { Project } from '@dltech/atlas-wire/web'
 import { Button, Card, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { type Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -16,7 +16,7 @@ import { EResourceState } from '../../../../settings/api-resource-state'
 import { NavRow, Row, Section, StatusRows } from '../../../../settings/settings-parts'
 import { SettingsScroll } from '../../../../settings/settings-scroll'
 
-const projectSettingsHrefOf = ({ projectId }: { projectId: string }) =>
+const projectSettingsHrefOf = ({ projectId }: { projectId: string }): Href =>
   `/project-settings/${encodeURIComponent(projectId)}/overview`
 
 const GroupNameForm = ({

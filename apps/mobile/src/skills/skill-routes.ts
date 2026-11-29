@@ -17,7 +17,16 @@ export const skillDetailRouteOf = ({
 }: {
   target: SkillScopeTarget
   skill: string
-}): Href => `${skillsRouteOf(target)}/${encodeURIComponent(skill)}`
+}): Href => {
+  const name = encodeURIComponent(skill)
+  if (target.projectId !== undefined) {
+    return `/project-settings/${encodeURIComponent(target.projectId)}/skills/${name}`
+  }
+  if (target.groupId !== undefined) {
+    return `/group-settings/${encodeURIComponent(target.groupId)}/skills/${name}`
+  }
+  return `/settings/skills/${name}`
+}
 
 export const skillFileFormRouteOf = ({
   target,
