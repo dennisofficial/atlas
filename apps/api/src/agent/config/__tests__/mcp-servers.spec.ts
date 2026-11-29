@@ -241,18 +241,6 @@ describe('the cloud rows through the MCP config', () => {
     })
     expect(fromProject.servers.map((server) => server.transport)).toEqual([stdio('srv-project')])
     expect(fromProject.servers[0]?.origin).toBe(EDefinitionOrigin.Project)
-
-    const files: Record<string, string> = {
-      '/repo/.atlas/mcp.json': JSON.stringify({
-        mcpServers: { docs: { transport: stdio('repo-server') } },
-      }),
-    }
-    const fromRepo = await loadMcpConfig({
-      cloud: withProject,
-      directory: '/repo',
-      read: async (path) => files[path] ?? null,
-    })
-    expect(fromRepo.servers.map((server) => server.transport)).toEqual([stdio('repo-server')])
   })
 
   it('reads the group rows of the session project between the user and the project rows', async () => {

@@ -25,26 +25,21 @@ const rowsOfCloud = (): readonly McpCloudRow[] => [
 ]
 
 describe('config through the pod', () => {
-  it('lets a repo file override a cloud row', async () => {
+  it('keeps a cloud row over a .mcp.json entry of the same name', async () => {
     const daemon = fakeDaemon()
-    daemon.files.set(
-      '/repo/.atlas/mcp.json',
-      JSON.stringify({
-        mcpServers: { docs: { transport: { kind: 'stdio', command: 'repo-server' } } },
-      }),
-    )
+    daemon.files.set('/repo/.mcp.json', JSON.stringify({ docs: { command: 'repo-server' } }))
     await loadTools({ daemon, rows: rowsOfCloud() })
 
-    expect(daemon.spawns[0]?.command).toBe('repo-server')
+    expect(daemon.spawns[0]?.command).not.toBe('repo-server')
   })
 
-  it('lets a repo disabled stub hide the cloud row it names', async () => {
+  it('ignores .atlas/mcp.json', async () => {
     const daemon = fakeDaemon()
     daemon.files.set(
       '/repo/.atlas/mcp.json',
-      JSON.stringify({ mcpServers: { docs: { disabled: true } } }),
+      JSON.stringify({ mcpServers: { docs: { transport: { kind: 'stdio', command: 'gone' } } } }),
     )
-    const { snapshot } = await loadConfig({ daemon, rows: rowsOfCloud() })
+    const { snapshot } = await loadConfig({ daemon, rows: [] })
 
     expect(snapshot.servers).toEqual([])
   })
@@ -59,7 +54,7 @@ describe('config through the pod', () => {
 
   it('turns an entry that fails to parse into a rejection carrying the parse detail', async () => {
     const daemon = fakeDaemon()
-    daemon.files.set('/repo/.atlas/mcp.json', JSON.stringify({ mcpServers: { docs: {} } }))
+    daemon.files.set('/repo/.mcp.json', JSON.stringify({ docs: {} }))
     const { snapshot } = await loadConfig({ daemon, rows: [] })
 
     expect(snapshot.rejections[0]?.name).toBe('docs')

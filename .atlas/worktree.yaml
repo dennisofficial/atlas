@@ -1,3 +1,0 @@
-copy:
-  - apps/api/.env.keys
-  - apps/api/.env.personal

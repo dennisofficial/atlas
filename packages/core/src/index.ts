@@ -130,7 +130,6 @@ export * from './assembly/rules/system-prompt'
 
 export * from './context/envelope'
 export * from './context/slot'
-export * from './context/instruction-files'
 export * from './context/render'
 export * from './context/supersede'
 

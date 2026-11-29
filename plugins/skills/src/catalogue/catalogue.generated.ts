@@ -7,14 +7,14 @@ export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
     name: "atlas",
     description: "Handbook to the Atlas harness: set up a repo or home for Atlas, configure and troubleshoot settings.json, ATLAS_HOME, repo instructions (AGENTS.md) and Cloud personal instructions, skills and agent types under .agents, MCP servers (mcp.json, .mcp.json), .atlas/services.yaml (service_start, needs, preview URLs, PORT), plugins, worktrees, Atlas Cloud sandboxes and their project setup script and secrets, /container, parked sessions, cloud logs, and OAuth sign-in callbacks from a preview through callback.byatlas.dev.",
     updatedAt: "1970-01-01T00:00:00.000Z",
-    entry: { path: 'SKILL.md', digest: "4fe6b8499fdaae06e5f98692ca16124c0c783bef4274aaff2403df99385045f6", sizeBytes: 5334 },
+    entry: { path: 'SKILL.md', digest: "3730505e5ca062cde2daede68ef696885c0458196ef953fd1017d115cc9581ab", sizeBytes: 5259 },
     files: [
       { path: "references/cloud-config.md", digest: "922e72608ee87f2931afebc1875bffdf10ad64de5823c31e3135dbfa27541199", sizeBytes: 3418, isText: true },
-      { path: "references/cloud.md", digest: "088b8a0cb808a668c8d6d8c5f23b1d040938a332c68bee8cfe081936f4e50a6f", sizeBytes: 8514, isText: true },
-      { path: "references/config.md", digest: "771e0b5c242e0f6cd3b61d96a901f4fc2d86ad9a70055048991bccd293beb720", sizeBytes: 9630, isText: true },
+      { path: "references/cloud.md", digest: "6d60acb1e31fe82c047c188f24f4716124d7838b433b9ff9abfd2311a67b1a4e", sizeBytes: 8405, isText: true },
+      { path: "references/config.md", digest: "18b2ff075a23f69eb74eb6cac985afe31047228b44b82d04e3d2dfbd5acb922a", sizeBytes: 9702, isText: true },
       { path: "references/plugins.md", digest: "7a57a8aedc026c845e3a3898fa913daa31c82e0de513f3563f68dd6c4c23fdf9", sizeBytes: 8489, isText: true },
       { path: "references/services.md", digest: "7bd259fe4f48b8454bd48957315eac3b1ac0c7f6383d49b460e74aed399cb170", sizeBytes: 12639, isText: true },
-      { path: "references/worktrees.md", digest: "58c10032395e8c1bed56feb3a8004cae6af6b671176c2b2992057e64026d624d", sizeBytes: 9796, isText: true },
+      { path: "references/worktrees.md", digest: "df3005a00c01d62d7091d94db58043400a33177404f321ced324e127b65c4925", sizeBytes: 6391, isText: true },
     ],
   },
   {

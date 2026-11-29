@@ -13,7 +13,7 @@ environment. Use current workspace reminders; do not assume the repository's mai
 | Kind         | User                                                    | Project                                                                   |
 | ------------ | ------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Settings     | `<atlas-home>/settings.json`                            | `<project>/.atlas/settings.json`                                          |
-| MCP          | `<atlas-home>/mcp.json`                                 | `<project>/.atlas/mcp.json`, `<project>/.mcp.json`                        |
+| MCP          | Atlas Cloud user and group MCP servers                  | Atlas Cloud project MCP servers, `<project>/.mcp.json`                    |
 | Instructions | Atlas Cloud personal instructions (Settings → Instructions) | `AGENTS.md` from the repo root down to the project directory, plus nested |
 | Skills       | Atlas Cloud user skills                                 | Atlas Cloud group and project skills, `<project>/.agents/skills`          |
 | Agent types  | built-in types                                          | `<project>/.agents/agents`                                                |
@@ -105,16 +105,17 @@ read-only or shell-less agent is a briefing rather than an enforced limit.
 
 ## MCP servers
 
-Native user and project `mcp.json` files accept a server-name map, optionally wrapped in `mcpServers`:
+MCP servers come from Atlas Cloud (user, group and project layers) and from the repo's root `.mcp.json`.
+Cloud entries use the native shape, a server-name map:
 
 HTTP example: `{"docs": {"transport": {"kind": "http", "url": "https://example.com/mcp"}}}`.
 Stdio example: `{"local": {"transport": {"kind": "stdio", "command": "my-mcp-server", "args": [], "env": {}}}}`.
 
 Entries support `transport` and optional `disabled`; a disabled stub may omit transport. HTTP accepts
 `headers`; stdio accepts `args` and `env`. Names contain letters, digits, `_`, or `-`.
-Group native entries override user native entries, and project native entries override group ones. Project-root `.mcp.json` accepts Claude-compatible
-`command`/`args`/`env` or `type`/`url`/`headers` entries, only for names no valid native file defines.
-It is a compatibility fallback, not an override of native configuration.
+Group entries override user entries, and project entries override group ones. Project-root `.mcp.json` accepts Claude-compatible
+`command`/`args`/`env` or `type`/`url`/`headers` entries, only for names no Cloud layer defines.
+It is a compatibility fallback, not an override of Cloud configuration. Atlas reads no `mcp.json` under `.atlas/`.
 
 Values are literal: `${VAR}` is not expanded. Stdio inherits only `PATH`, `HOME`, and its explicit
 `env`. Keep credentials out of committed files. `/mcp signin <name>` handles HTTP OAuth.
