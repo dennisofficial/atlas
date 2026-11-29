@@ -6,6 +6,7 @@ import { MessageResponse, type MessageResponseProps } from '@dltech/atlas-ui/ai/
 
 import { ELinkClickTarget, previewLinkRouteOf } from '../data/preview-link'
 import { usePreviewsContext } from '../panel/previews-context'
+import { TranscriptLocalImage } from './transcript-local-image'
 
 const isAppLink = (href: string): boolean => {
   try {
@@ -36,5 +37,7 @@ export function TranscriptMarkdown(props: Omit<MessageResponseProps, 'onLinkClic
     },
     [],
   )
-  return <MessageResponse {...props} onLinkClick={handleLinkClick} />
+  return (
+    <MessageResponse {...props} onLinkClick={handleLinkClick} localImage={TranscriptLocalImage} />
+  )
 }

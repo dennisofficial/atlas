@@ -79,6 +79,7 @@ The package ships TypeScript source with no build step.
 - `ai/diagram-repair`: `DiagramRepairProvider` gives every `ai/message-response` below it a repair
   handler, and each message hands over its own text, so a broken chart repairs wherever it renders.
   `repairDiagrams={false}` opts one message out, as a streaming reply does.
+- `ai/message-response` `localImage`: a `ComponentType<LocalImageProps>` that renders a markdown image whose source is not a web URL (a sandbox path such as `/atlas/home/...` or `$ATLAS_CONTEXT_DIR/...`). It gets the raw `path` and `alt`. Without it, such images fall back to Streamdown's "Image not available".
 
 ### Show a file type icon
 
