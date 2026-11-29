@@ -87,6 +87,17 @@ describe('WorkSummary', () => {
     expect(html).toContain('**:data-[slot=tool-line]:-ml-2')
   })
 
+  it('spaces every step by the tool row inset alone, with no extra gap', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="2m" running>
+        <span>child step</span>
+      </WorkSummary>,
+    )
+
+    expect(html).not.toContain('flex flex-col gap-2 contain-inline-size')
+    expect(html).toContain('*:not-has-[&gt;[data-slot=tool-line]]:py-1.5')
+  })
+
   it('singularises a single step', () => {
     const html = renderToStaticMarkup(
       <WorkSummary duration="1m" stepCount={1}>
@@ -94,6 +105,17 @@ describe('WorkSummary', () => {
       </WorkSummary>,
     )
 
-    expect(html).toContain('1 step<')
+    expect(html).toContain('>1 step<')
+  })
+
+  it('separates the step count from the title without a middle dot', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="1m" stepCount={6}>
+        <span>only</span>
+      </WorkSummary>,
+    )
+
+    expect(html).toContain('>6 steps<')
+    expect(html).not.toContain('·')
   })
 })
