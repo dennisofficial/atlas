@@ -23,7 +23,7 @@ export function workSummaryTitle({ duration, running }: TitleInput): string {
 
 function stepCountLabel(stepCount: number | undefined): string | undefined {
   if (stepCount === undefined) return undefined
-  return stepCount === 1 ? '· 1 step' : `· ${stepCount} steps`
+  return stepCount === 1 ? '1 step' : `${stepCount} steps`
 }
 
 export function WorkSummary({
@@ -50,7 +50,7 @@ export function WorkSummary({
             status={running ? 'running' : undefined}
             autoOpen={defaultOpen === undefined ? running : undefined}
             defaultOpen={defaultOpen}
-            contentClassName="flex flex-col gap-2 contain-inline-size **:data-[slot=tool-line]:-ml-2"
+            contentClassName="flex flex-col contain-inline-size *:not-has-[>[data-slot=tool-line]]:py-1.5 **:data-[slot=tool-line]:-ml-2"
           >
             {Children.count(children) > 0 ? children : undefined}
           </Step>
