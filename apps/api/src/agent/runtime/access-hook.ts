@@ -4,11 +4,13 @@ import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import type { AccessSource } from '../config/access-rows'
 import { ACCESS_KEY, ACCESS_SLOT, accessNoticeOf } from './access-notice'
+import type { ProjectFileOutcome } from './project-files'
 
 export const accessHook = (args: {
   source: AccessSource
   userId: string
   projectId: string | null
+  mounted?: (() => readonly ProjectFileOutcome[]) | undefined
   log?: LogPort | undefined
 }): RegisteredHook<BeforeTurn> => ({
   name: 'access',
@@ -26,7 +28,7 @@ export const accessHook = (args: {
             type: 'context-loaded',
             slot: ACCESS_SLOT,
             key: ACCESS_KEY,
-            content: accessNoticeOf(rows),
+            content: accessNoticeOf({ rows, mounted: args.mounted?.() }),
           },
         ],
       }

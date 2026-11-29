@@ -69,6 +69,7 @@ describe('ensureWorkspace project file mounts', () => {
   it('writes the mounts after the clone and before the setup script', async () => {
     const log: string[] = []
     const files = new OrderedFiles(log)
+    const reported: string[][] = []
 
     const result = await ensureWorkspace({
       calls: { ackScope: async () => undefined },
@@ -84,6 +85,7 @@ describe('ensureWorkspace project file mounts', () => {
       launchDirectory: LAUNCH,
       sandboxName: 'sandbox-a',
       mounts: [{ path: '.env.keys', contents: 'KEY=1', mode: 0o600 }],
+      onMounted: (outcomes) => reported.push(outcomes.map((outcome) => outcome.path)),
     })
     await new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -98,6 +100,7 @@ describe('ensureWorkspace project file mounts', () => {
     expect(setup).toBeGreaterThan(mounted)
     expect(files.contents.get(`${LAUNCH}/.env.keys`)).toBe('KEY=1')
     expect(result.ok).toBe(true)
-    expect(result.ok ? result.notices?.length : 0).toBe(1)
+    expect(reported).toEqual([['.env.keys']])
+    expect(result.ok ? (result.notices ?? []) : null).toEqual([])
   })
 })

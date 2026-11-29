@@ -1,5 +1,7 @@
 import type { AccessGrantRow, AccessRows } from '../config/access-rows'
+import { accessFilesNoticeOf } from './access-files-notice'
 import { isExportedSecretName } from './env-secrets'
+import type { ProjectFileOutcome } from './project-files'
 
 export const ACCESS_SLOT = 'access'
 export const ACCESS_KEY = 'current'
@@ -133,10 +135,15 @@ const withGroupHeading = (args: {
   return [...args.sections.slice(0, split), heading, ...args.sections.slice(split)]
 }
 
-export const accessNoticeOf = (rows: AccessRows): string => {
+export const accessNoticeOf = (args: {
+  rows: AccessRows
+  mounted?: readonly ProjectFileOutcome[] | undefined
+}): string => {
+  const { rows } = args
   const grants = grantsOf(rows)
   const secrets = effectiveSecretsOf(rows)
-  const members = membersOf({ grants, secrets, files: effectiveFilesOf(rows) })
+  const files = effectiveFilesOf(rows)
+  const members = membersOf({ grants, secrets, files })
 
   const sections = grants.map((grant) => {
     const key = grantKeyOf(grant)
@@ -152,6 +159,7 @@ export const accessNoticeOf = (rows: AccessRows): string => {
     INTRO,
     ...withGroupHeading({ rows, sections }),
     ...(secrets.length === 0 ? [] : [SECRET_USE]),
+    ...(members.paths.size === 0 ? [] : [accessFilesNoticeOf(args.mounted ?? [])]),
     SETTINGS,
   ].join('\n\n')
 }

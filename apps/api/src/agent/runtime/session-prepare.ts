@@ -21,7 +21,7 @@ import type { SigningKeyReader } from '../tokens/signing-key-reader'
 import { abortable } from './abortable'
 import type { PrepareSteps } from './prepare-steps'
 import { EPrepareWork, PrepareTimings } from './prepare-timings'
-import type { ScopedFileMount } from './project-files'
+import type { ProjectFileOutcome, ScopedFileMount } from './project-files'
 import { shellEnvironmentOf, type SessionPaths } from './session-paths'
 import type { ShellEnvCell } from './shell-env'
 import { prepareSigning } from './signing-setup'
@@ -50,6 +50,7 @@ export const prepareControllerOf = (args: {
   steps: PrepareSteps
   shellEnv: ShellEnvCell
   refreshSecrets: (signal: AbortSignal) => Promise<void>
+  onFilesMounted?: ((outcomes: readonly ProjectFileOutcome[]) => void) | undefined
   projectFiles: ProjectFilesSource | undefined
   projectId: string | null
   github: Pick<GithubTokenReader, 'read'>
@@ -118,6 +119,7 @@ export const prepareControllerOf = (args: {
             setupListener?.(lifecycle)
           },
           onCheckedOut: ({ path, branch }) => checkedOutBranches.set(path, branch),
+          onMounted: args.onFilesMounted,
           ...(args.log === undefined ? {} : { log: args.log }),
         })
         return prepared.ok ? { ...prepared, timings: timings.values() } : prepared

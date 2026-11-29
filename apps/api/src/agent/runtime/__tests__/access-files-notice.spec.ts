@@ -1,25 +1,26 @@
 import { describe, expect, it } from 'bun:test'
 
-import { projectFileNoticeOf } from '../project-file-notice'
+import { accessFilesNoticeOf } from '../access-files-notice'
 import { EProjectFileState } from '../project-files'
 
-describe('projectFileNoticeOf', () => {
-  it('names the files it wrote', () => {
-    const notice = projectFileNoticeOf([
+describe('accessFilesNoticeOf', () => {
+  it('only says the files are rewritten when every file was written', () => {
+    const notice = accessFilesNoticeOf([
       { path: 'apps/api/.env.keys', state: EProjectFileState.Written },
       { path: '~/notes.md', state: EProjectFileState.Written },
     ])
 
-    expect(notice).toContain('Atlas wrote the Cloud files: apps/api/.env.keys, ~/notes.md.')
-    expect(notice).toContain('every sandbox start')
+    expect(notice).toBe(
+      'Atlas writes the Cloud files again on every sandbox start, so a change you make to them during a session is lost.',
+    )
   })
 
-  it('has nothing to say about no mounts', () => {
-    expect(projectFileNoticeOf([])).toBeNull()
+  it('still says the files are rewritten before the first mount reports', () => {
+    expect(accessFilesNoticeOf([])).toContain('every sandbox start')
   })
 
   it('tells the model a tracked file was left alone', () => {
-    const notice = projectFileNoticeOf([
+    const notice = accessFilesNoticeOf([
       { path: 'README.md', state: EProjectFileState.SkippedTracked },
     ])
 
@@ -27,7 +28,7 @@ describe('projectFileNoticeOf', () => {
   })
 
   it('carries the reason a file could not be written', () => {
-    const notice = projectFileNoticeOf([
+    const notice = accessFilesNoticeOf([
       { path: 'a.txt', state: EProjectFileState.Failed, reason: 'the path leaves its folder' },
     ])
 
@@ -37,7 +38,7 @@ describe('projectFileNoticeOf', () => {
   })
 
   it('warns about files git shows as untracked', () => {
-    const notice = projectFileNoticeOf([
+    const notice = accessFilesNoticeOf([
       { path: '.env.keys', state: EProjectFileState.WrittenNotExcluded, reason: 'git failed' },
     ])
 

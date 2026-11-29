@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import type { AccessRows } from '../../config/access-rows'
 import { accessNoticeOf } from '../access-notice'
+import { EProjectFileState } from '../project-files'
 
 const rowsOf = (overrides: Partial<AccessRows> = {}): AccessRows => ({
   group: null,
@@ -17,6 +18,8 @@ const rowsOf = (overrides: Partial<AccessRows> = {}): AccessRows => ({
   ...overrides,
 })
 
+const noticeOf = (rows: AccessRows): string => accessNoticeOf({ rows })
+
 const EMPTY_NOTICE =
   'Atlas Cloud gives you no secrets or access grants in this session. When the operator approves an access change, it appears here.'
 
@@ -30,7 +33,7 @@ const SETTINGS =
 
 describe('accessNoticeOf', () => {
   it('groups project secrets and project files under their grant', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         projectGrants: [
           {
@@ -57,13 +60,14 @@ describe('accessNoticeOf', () => {
           'Use it for database work.',
         ].join('\n'),
         SECRET_USE,
+        'Atlas writes the Cloud files again on every sandbox start, so a change you make to them during a session is lost.',
         SETTINGS,
       ].join('\n\n'),
     )
   })
 
   it('lists the group grants under the group heading between the project and the personal ones', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         group: { id: 'group-1', name: 'Comp AI' },
         projectGrants: [{ id: 'grant-project', name: 'Project', instruction: '' }],
@@ -85,7 +89,7 @@ describe('accessNoticeOf', () => {
   })
 
   it('lists personal files under their personal grant', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         userGrants: [{ id: 'grant-notes', name: 'Notes', instruction: 'Read them once.' }],
         userFiles: [{ path: '~/notes.md', grantId: 'grant-notes' }],
@@ -97,7 +101,7 @@ describe('accessNoticeOf', () => {
   })
 
   it('hides a personal file behind a project file of the same path, because the project file wins', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         userGrants: [{ id: 'grant-personal', name: 'Personal', instruction: '' }],
         projectGrants: [{ id: 'grant-project', name: 'Project', instruction: '' }],
@@ -115,7 +119,7 @@ describe('accessNoticeOf', () => {
   })
 
   it('lets the project secret of a name win and attributes it to the project grant', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         userGrants: [{ id: 'grant-personal', name: 'Personal', instruction: '' }],
         projectGrants: [{ id: 'grant-shared', name: 'Shared', instruction: '' }],
@@ -130,7 +134,7 @@ describe('accessNoticeOf', () => {
   })
 
   it('drops names an env var cannot hold and Atlas-owned names', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         userGrants: [{ id: 'grant-mixed', name: 'Mixed', instruction: '' }],
         userSecrets: [
@@ -149,7 +153,7 @@ describe('accessNoticeOf', () => {
   })
 
   it('shows a grant that has no members', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         projectGrants: [{ id: 'grant-gh', name: 'GitHub CLI', instruction: 'gh is signed in.' }],
       }),
@@ -161,7 +165,7 @@ describe('accessNoticeOf', () => {
   })
 
   it('sorts the members of a grant by name and path, and trims its instruction', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         projectGrants: [{ id: 'grant-files', name: 'Files', instruction: '  Read them.  ' }],
         projectSecrets: [
@@ -186,7 +190,7 @@ describe('accessNoticeOf', () => {
   })
 
   it('leaves out a member whose grant is not in the rows', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({ projectFiles: [{ path: 'apps/api/.env.keys', grantId: 'grant-gone' }] }),
     )
 
@@ -194,7 +198,7 @@ describe('accessNoticeOf', () => {
   })
 
   it('lists project grants before personal grants, each sorted by name', () => {
-    const notice = accessNoticeOf(
+    const notice = noticeOf(
       rowsOf({
         userGrants: [
           { id: 'user-b', name: 'Personal B', instruction: '' },
@@ -213,8 +217,38 @@ describe('accessNoticeOf', () => {
     expect(order).toEqual([...order].sort((left, right) => left - right))
   })
 
+  it('says how the files are written, with the mount problems, before the settings line', () => {
+    const notice = accessNoticeOf({
+      rows: rowsOf({
+        projectGrants: [{ id: 'grant-keys', name: 'Keys', instruction: '' }],
+        projectFiles: [{ path: 'README.md', grantId: 'grant-keys' }],
+      }),
+      mounted: [{ path: 'README.md', state: EProjectFileState.SkippedTracked }],
+    })
+
+    const tracked = notice.indexOf('because git tracks them: README.md')
+    const rewritten = notice.indexOf('again on every sandbox start')
+    expect(tracked).toBeGreaterThan(notice.indexOf('Files: README.md'))
+    expect(rewritten).toBeGreaterThan(tracked)
+    expect(notice.indexOf(SETTINGS)).toBeGreaterThan(rewritten)
+  })
+
+  it('says nothing about file writes when no grant shows a file', () => {
+    const notice = accessNoticeOf({
+      rows: rowsOf({
+        projectGrants: [{ id: 'grant-keys', name: 'Keys', instruction: '' }],
+        projectSecrets: [{ name: 'KEY', grantId: 'grant-keys' }],
+        projectFiles: [{ path: 'README.md', grantId: 'grant-gone' }],
+      }),
+      mounted: [{ path: 'README.md', state: EProjectFileState.SkippedTracked }],
+    })
+
+    expect(notice).not.toContain('README.md')
+    expect(notice).not.toContain('every sandbox start')
+  })
+
   it('says there is no access rather than staying empty', () => {
-    expect(accessNoticeOf(rowsOf())).toBe(EMPTY_NOTICE)
+    expect(noticeOf(rowsOf())).toBe(EMPTY_NOTICE)
   })
 
   it('produces the same text for the same rows in any input order', () => {
@@ -229,11 +263,9 @@ describe('accessNoticeOf', () => {
     ]
 
     expect(
-      accessNoticeOf(
-        rowsOf({ projectGrants: [grant], projectSecrets: secrets, projectFiles: files }),
-      ),
+      noticeOf(rowsOf({ projectGrants: [grant], projectSecrets: secrets, projectFiles: files })),
     ).toBe(
-      accessNoticeOf(
+      noticeOf(
         rowsOf({
           projectGrants: [grant],
           projectSecrets: [...secrets].reverse(),
