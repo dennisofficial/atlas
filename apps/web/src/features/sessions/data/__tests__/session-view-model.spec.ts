@@ -180,6 +180,7 @@ describe('sessionViewModelOf', () => {
       serviceRows: [],
       crew: { running: 0, total: 0 },
       crewRows: [],
+      agentRows: [],
       previews: [],
       plan: [],
       context: null,
