@@ -60,7 +60,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `beginRevealRequest`, `cancelRevealRequest`, `revealRequestPending` and `acceptRevealRequest`: the reveal request state machine. Cancelled or superseded results cannot be accepted.
 
 - `ESettingsPage`, `SETTINGS_NAV`, `labelOfPage(page)`, `filterNav({ groups, query })`: the user-level
-  settings pages, in nav groups, labelled and searchable. `filterNav` keeps whatever a surface adds
+  settings pages, in nav groups, labelled and searchable by label or keyword. `filterNav` keeps whatever a surface adds
   to an item, such as its icon.
 - `EProjectSettingsSection`, `PROJECT_SECTIONS`: the project settings sections in web order.
 - `EGroupSettingsSection`, `GROUP_SECTIONS`: the group settings sections, which inherit the project
@@ -68,7 +68,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `ESettingFieldKind`, `ISettingField`, `fieldValuesFrom({ fields, values })`, `fieldChanges({ saved, draft })`:
   the toggle, choice, range and text rows a settings page renders, read from and diffed into flat
   setting keys. `CONTEXT_FIELDS`, `EXPERIMENTAL_FIELDS`, `QUALITY_FIELDS` and
-  `qualityFieldsOf(policies)` are the field lists the Agent, Experimental and Code Quality pages share.
+  `qualityFieldsOf(policies)` are the field lists the Behaviour and Experimental pages share.
 - `appearanceFrom(values)`, `appearanceChanges({ saved, draft })`, `colorSchemeOf(theme)`:
   the `web.appearance.*` settings, the changes to write, and the colour scheme a theme asks for.
   `THEMES`, `DENSITIES` and `CODE_FONT_SIZES` are their options.
