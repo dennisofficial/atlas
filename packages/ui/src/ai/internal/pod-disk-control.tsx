@@ -2,6 +2,8 @@
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#components/select'
 
+import { InlineSpinner } from './status-dot'
+
 export const POD_DISK_GROW_SIZES: readonly number[] = [30, 40, 60, 80, 100]
 
 export function podDiskGrowOptionsOf(args: { limitGb: number }): number[] {
@@ -9,8 +11,17 @@ export function podDiskGrowOptionsOf(args: { limitGb: number }): number[] {
   return POD_DISK_GROW_SIZES.filter((size) => size > currentGb)
 }
 
+export function podDiskGrowingGbOf(args: {
+  limitGb: number | undefined
+  pendingGb: number | undefined
+}): number | undefined {
+  if (args.limitGb === undefined || args.pendingGb === undefined) return undefined
+  return Math.round(args.pendingGb) > Math.round(args.limitGb) ? args.pendingGb : undefined
+}
+
 export interface PodDiskControlProps {
   limitGb: number | undefined
+  growingGb?: number | undefined
   disabled?: boolean | undefined
   onGrow?: ((diskGb: number) => void) | undefined
 }
@@ -19,7 +30,8 @@ export function PodDiskSelect(props: PodDiskControlProps) {
   const limitGb = props.limitGb
   const known = limitGb !== undefined
   const options = limitGb === undefined ? [] : podDiskGrowOptionsOf({ limitGb })
-  if (known && options.length === 0) return null
+  const growingGb = props.growingGb === undefined ? undefined : Math.round(props.growingGb)
+  if (known && options.length === 0 && growingGb === undefined) return null
 
   const handleValueChange = (next: unknown) => {
     const picked = options.find((size) => size === next)
@@ -28,16 +40,19 @@ export function PodDiskSelect(props: PodDiskControlProps) {
   }
 
   const currentGb = limitGb === undefined ? undefined : Math.round(limitGb)
-  const sizes = currentGb === undefined ? [] : [currentGb, ...options]
+  const offered = currentGb === undefined ? [] : [currentGb, ...options]
+  const sizes =
+    growingGb === undefined || offered.includes(growingGb) ? offered : [...offered, growingGb]
 
   return (
     <Select
       items={sizes.map((size) => ({ value: size, label: `${size} GB` }))}
-      value={currentGb ?? null}
+      value={growingGb ?? currentGb ?? null}
       onValueChange={handleValueChange}
-      disabled={props.disabled === true || !known}
+      disabled={props.disabled === true || !known || growingGb !== undefined}
     >
       <SelectTrigger size="sm" aria-label="Disk size" className="shrink-0 text-xs">
+        {growingGb === undefined ? null : <InlineSpinner />}
         <SelectValue placeholder="Disk" />
       </SelectTrigger>
       <SelectContent align="end" className="w-auto min-w-(--anchor-width)">

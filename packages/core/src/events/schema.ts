@@ -183,6 +183,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     type: z.literal('pod-resized'),
     vcpus: z.number().int().positive(),
     memoryGb: z.number().int().positive(),
+    diskGb: z.number().int().positive().optional(),
     generation: z.number().int().nonnegative(),
     outcome: z.enum(EPodResizeNotice),
     error: z.string().optional(),

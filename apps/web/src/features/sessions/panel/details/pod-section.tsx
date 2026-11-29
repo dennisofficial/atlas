@@ -75,6 +75,7 @@ export type PodSectionView = {
   unavailable: readonly UnavailablePodShape[]
   agent37: boolean
   diskGb?: number
+  pendingDiskGb?: number
   pendingShape?: PodShape
   resizeWaiting?: true
   resizeError?: string
@@ -110,6 +111,7 @@ export const podSectionViewOf = (args: {
     unavailable: pod?.sizing?.unavailable ?? [],
     agent37: sandboxProvider === ESandboxProvider.Agent37,
     ...(pod?.diskGb === undefined ? {} : { diskGb: pod.diskGb }),
+    ...(pod?.diskGb === undefined || pod.phase === 'steady' ? {} : { pendingDiskGb: pod.diskGb }),
     ...(pendingShape === undefined ? {} : { pendingShape }),
     ...(pod?.phase === 'waiting' ? { resizeWaiting: true as const } : {}),
     ...(pod?.error === undefined ? {} : { resizeError: pod.error }),
@@ -151,6 +153,7 @@ const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
     oomEvents: latest?.oomEvents,
     commandRamLimitGb: latest?.commandRamLimitGb,
     diskLimitGb: props.diskGb,
+    pendingDiskGb: props.pendingDiskGb,
     sizeMenuOpen: props.sizeMenuOpen,
     onSizeMenuOpenChange: props.onSizeMenuOpenChange,
     stopping:

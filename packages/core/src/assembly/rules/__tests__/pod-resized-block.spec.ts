@@ -36,4 +36,23 @@ describe('a pod-resized event', () => {
       'Resizing the pod to 16 vCPU / 64 GB failed: sandbox refused the resize. The pod keeps its previous size.',
     )
   })
+
+  it('names the disk when the resize grew the disk', () => {
+    const text = podResizedBlock(event({ diskGb: 40 }))
+
+    expect(text).toContain(
+      'The pod disk was grown to 40 GB. The pod runs at 16 vCPU / 64 GB of memory.',
+    )
+    expect(text).not.toContain('The pod was resized to')
+  })
+
+  it('names the disk when growing it failed', () => {
+    const text = podResizedBlock(
+      event({ diskGb: 40, outcome: EPodResizeNotice.Failed, error: 'no capacity' }),
+    )
+
+    expect(text).toContain(
+      'Growing the pod disk to 40 GB failed: no capacity. The pod keeps its previous size.',
+    )
+  })
 })

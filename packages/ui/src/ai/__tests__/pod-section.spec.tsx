@@ -64,6 +64,14 @@ function growButtonOf(html: string): string {
   return button
 }
 
+function controlOf(args: { html: string; label: string }): string {
+  const control = args.html.match(
+    new RegExp(`<button[^>]*aria-label="${args.label}"[^>]*>[\\s\\S]*?</button>`),
+  )?.[0]
+  if (control === undefined) throw new Error(`the ${args.label} control did not render`)
+  return control
+}
+
 function sizeTriggerOf(html: string): string {
   const trigger = html.match(/<button[^>]*aria-label="Pod size"[^>]*>/)?.[0]
   if (trigger === undefined) throw new Error('the size control did not render')
@@ -286,6 +294,35 @@ describe('pod disk row', () => {
     const html = htmlOf({ series: POD_SERIES_DISK_FULL, diskGrow: true })
     expect(html).toContain('/ 100 GB')
     expect(html).not.toContain('aria-label="Disk size"')
+  })
+
+  it('spins on the disk control, locked at the new size, while the disk grows', () => {
+    const grow = controlOf({
+      html: htmlOf({ series: POD_SERIES_WITH_DISK, diskGrow: true, pendingDiskGb: 40 }),
+      label: 'Disk size',
+    })
+    expect(grow).toContain('data-slot="spinner"')
+    expect(grow).toContain('40 GB')
+    expect(grow).toContain('disabled=""')
+  })
+
+  it('keeps the disk control still when the pending disk is the size the pod has', () => {
+    const grow = controlOf({
+      html: htmlOf({ series: POD_SERIES_WITH_DISK, diskGrow: true, pendingDiskGb: 20 }),
+      label: 'Disk size',
+    })
+    expect(grow).not.toContain('data-slot="spinner"')
+  })
+
+  it('keeps the shape control still while only the disk grows', () => {
+    const html = htmlOf({
+      series: POD_SERIES_WITH_DISK,
+      diskGrow: true,
+      pendingShape: POD_SECTION_SHAPE,
+      pendingDiskGb: 40,
+    })
+    expect(html).toContain('Resizing…')
+    expect(controlOf({ html, label: 'Pod size' })).not.toContain('data-slot="spinner"')
   })
 })
 

@@ -4,7 +4,7 @@ import { AlertDialog } from '#components/alert-dialog'
 import { MoonIcon, TriangleAlertIcon, ZapIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { PodDiskSelect } from './internal/pod-disk-control'
+import { PodDiskSelect, podDiskGrowingGbOf } from './internal/pod-disk-control'
 import { EPodAction, PodActionConfirm } from './internal/pod-action-confirm'
 import { PodSectionHeader } from './internal/pod-section-header'
 import { PodSizeSelect, PodSizeStatus, type PodSizeControlProps } from './internal/pod-size-control'
@@ -43,6 +43,7 @@ export interface PodSectionProps {
   oomEvents?: number | undefined
   commandRamLimitGb?: number | undefined
   diskLimitGb?: number | undefined
+  pendingDiskGb?: number | undefined
   starting?: boolean | undefined
   stopping?: boolean | undefined
   powerError?: string | undefined
@@ -198,6 +199,7 @@ export function PodSection(props: PodSectionProps) {
   const diskValue = diskValueOf({ disk, limitGb: diskLimitGb, running })
   const sampling = running && props.usageUnavailable !== true && props.series.length > 0
   const diskGrow = props.diskGrow === true
+  const growingDiskGb = podDiskGrowingGbOf({ limitGb: diskLimitGb, pendingGb: props.pendingDiskGb })
 
   return (
     <div className="flex flex-col gap-2">
@@ -240,6 +242,7 @@ export function PodSection(props: PodSectionProps) {
           {diskGrow ? (
             <PodDiskSelect
               limitGb={diskLimitGb}
+              growingGb={props.resizeError === undefined ? growingDiskGb : undefined}
               disabled={sizeProps.disabled}
               onGrow={props.onGrowDisk}
             />

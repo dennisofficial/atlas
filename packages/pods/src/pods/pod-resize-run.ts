@@ -112,7 +112,12 @@ export const runPodResize = async (args: {
     postNotices({
       deps,
       targets: targets.filter((target) => target.archivedAt === null),
-      notice: { ...shape, generation: payload.generation, ...args },
+      notice: {
+        ...shape,
+        ...(payload.diskGb === undefined ? {} : { diskGb: payload.diskGb }),
+        generation: payload.generation,
+        ...args,
+      },
     })
   let resized: PodResizeOutcome
   try {
