@@ -28,3 +28,26 @@ it('orders the session crew through the shared plugin ordering', () => {
   expect(model.crewRows.map((row) => row.agentId)).toEqual(['running', 'blocked', 'ended'])
   expect(model.crew).toEqual({ running: 1, total: 3 })
 })
+
+it('lists only sub-agents in the crew and keeps teammates for agent identity', () => {
+  const row = {
+    intent: 'Work the slice',
+    turns: 0,
+    toolCalls: 0,
+    startedAt: '2026-11-28T10:00:00.000Z',
+    status: EAgentStatus.Running,
+  }
+  const view = sessionViewOutputSchema.parse({
+    ...realSession,
+    pluginViews: {
+      crew: [
+        { ...row, agentId: 'mate', agentType: 'teammate' },
+        { ...row, agentId: 'sub', agentType: 'explore' },
+      ],
+    },
+  })
+  const model = sessionViewModelOf(view)
+  expect(model.crewRows.map((row) => row.agentId)).toEqual(['sub'])
+  expect(model.crew).toEqual({ running: 1, total: 1 })
+  expect(model.agentRows.map((row) => row.agentId).sort()).toEqual(['mate', 'sub'])
+})

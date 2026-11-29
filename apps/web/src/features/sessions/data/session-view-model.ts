@@ -1,7 +1,6 @@
-import type { PlanTask, SpendTally } from '@dltech/atlas-core'
+import { EAgentStatus, isTeammateType, type PlanTask, type SpendTally } from '@dltech/atlas-core'
 import {
   crewOfView,
-  crewRosterOf,
   orderedCrewRows,
   type CrewRoster,
   type CrewRow,
@@ -39,6 +38,7 @@ export type SessionViewModel = {
   serviceRows: readonly ServiceRow[]
   crew: CrewRoster
   crewRows: readonly CrewRow[]
+  agentRows: readonly CrewRow[]
   previews: readonly PreviewItem[]
   plan: readonly PlanTask[]
   context: SessionContextModel | null
@@ -127,6 +127,11 @@ export const groupedServiceRows = (rows: readonly ServiceRow[]): readonly Servic
   return [...kept.values()]
 }
 
+const subagentRosterOf = (rows: readonly CrewRow[]): CrewRoster => ({
+  running: rows.filter((row) => row.status === EAgentStatus.Running).length,
+  total: rows.length,
+})
+
 export const shellTailTextOf = (
   shells: Readonly<Record<string, { text: string }>>,
 ): Record<string, string> =>
@@ -143,6 +148,7 @@ export const sessionViewModelOf = (view: SessionViewOutput | undefined): Session
       serviceRows: [],
       crew: { running: 0, total: 0 },
       crewRows: [],
+      agentRows: [],
       previews: [],
       plan: [],
       context: null,
@@ -153,6 +159,8 @@ export const sessionViewModelOf = (view: SessionViewOutput | undefined): Session
   const entries = view.pullRequests.map((pullRequest) =>
     pullRequestEntryOf({ pullRequest, primaryBranch }),
   )
+  const agentRows = orderedCrewRows(crewOfView(view.pluginViews))
+  const subagentRows = agentRows.filter((row) => !isTeammateType(row.agentType))
   return {
     branch: primaryBranch,
     entries,
@@ -163,8 +171,9 @@ export const sessionViewModelOf = (view: SessionViewOutput | undefined): Session
     shells: shellRosterOf(view.pluginViews),
     shellRows: orderedShellRows(shellsOfView(view.pluginViews)),
     serviceRows: groupedServiceRows(servicesOfView(view.pluginViews)),
-    crew: crewRosterOf(view.pluginViews),
-    crewRows: orderedCrewRows(crewOfView(view.pluginViews)),
+    crew: subagentRosterOf(subagentRows),
+    crewRows: subagentRows,
+    agentRows,
     previews: previewsOfView(view.pluginViews),
     plan: planOfView(view.pluginViews),
     context: contextOfView(view),

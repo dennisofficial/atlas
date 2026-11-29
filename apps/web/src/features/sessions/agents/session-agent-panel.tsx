@@ -95,7 +95,7 @@ export function AgentPanelHeader({
 
 function useMainAgentIdentity(agentId: string): AgentIdentity {
   const { view } = useSessionPaneValue()
-  const row = view.crewRows.find((candidate) => candidate.agentId === agentId)
+  const row = view.agentRows.find((candidate) => candidate.agentId === agentId)
   return {
     agentType: row?.agentType,
     intent: row?.intent,
