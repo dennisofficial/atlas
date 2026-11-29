@@ -95,7 +95,7 @@ export function PodSectionHeader({
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+        <span className="flex shrink-0 items-center">
           <Tooltip>
             <TooltipTrigger
               render={
