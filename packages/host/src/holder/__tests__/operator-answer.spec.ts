@@ -10,6 +10,7 @@ import {
   inputRequest,
   OTHER,
   PATH,
+  shellRequest,
   VALUE,
 } from './operator-answer-rig'
 
@@ -163,6 +164,38 @@ describe('the operator answer intake', () => {
     expect(rig.appended).toHaveLength(2)
     expect(rig.appended[1]).toMatchObject({ type: 'tool-result', callId: OTHER })
     expect(rig.calls.map((op) => op.op)).toEqual(['mkdir', 'writeFile', 'mkdir', 'writeFile'])
+    expect(rig.calls[3]).toMatchObject({ op: 'writeFile', content: 'second-value' })
+    expect(rig.unacked()).toEqual([])
+  })
+
+  it('types a second answer into its shell instead of replaying the first write', async () => {
+    const rig = answerRigOf({ kind: 'shell' })
+    await rig.park(OTHER, shellRequest)
+
+    await rig.intake.handle(entryOf())
+    await rig.intake.handle(entryOf({ callId: OTHER, value: 'second-value' }))
+
+    expect(rig.calls).toMatchObject([
+      { op: 'shells.write', data: VALUE },
+      { op: 'shells.write', data: 'second-value' },
+    ])
+    expect(rig.unacked()).toEqual([])
+  })
+
+  it('acks each pod call only after the closing result is recorded', async () => {
+    const rig = answerRigOf()
+    const ackedBeforeAppend: string[][] = []
+    const append = rig.draftLog.push.bind(rig.draftLog)
+    rig.draftLog.push = (...added) => {
+      ackedBeforeAppend.push([...rig.acked])
+      return append(...added)
+    }
+
+    await rig.intake.handle(entryOf())
+
+    expect(ackedBeforeAppend).toEqual([[]])
+    expect(rig.acked).toHaveLength(2)
+    expect(rig.unacked()).toEqual([])
   })
 
   it('ignores an answer for a parked call that carried no request', async () => {

@@ -76,8 +76,19 @@ const fileNameOf = (callId: string): string =>
   CALL_ID_PATTERN.test(callId) ? callId : createHash('sha256').update(callId).digest('hex')
 
 export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerIntake => {
-  const invoke = (op: CallOp): Promise<CallResult> =>
-    args.calls.invoke({ key: `${args.sessionId}:${op.op}`, op })
+  const invoke = async (params: {
+    call: OpenCall
+    op: CallOp
+    keys: string[]
+  }): Promise<CallResult> => {
+    const key = `operator:${args.sessionId}:${fileNameOf(params.call.callId)}:${params.op.op}`
+    params.keys.push(key)
+    return args.calls.invoke({ key, op: params.op })
+  }
+
+  const ackAll = async (keys: readonly string[]): Promise<void> => {
+    await Promise.all(keys.map((key) => args.calls.ack({ key }).catch(() => undefined)))
+  }
 
   const openCalls = () => openParkedCallsOf(args.record.eventCache().visibleLoopEvents())
 
@@ -113,11 +124,20 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
         : { error: { message: refusalTextOf(params.refusal) } }),
     })
 
-  const deliver = async (params: { call: OpenCall; value: string }): Promise<Delivery> => {
+  const deliver = async (params: {
+    call: OpenCall
+    value: string
+    keys: string[]
+  }): Promise<Delivery> => {
     const bytes = Buffer.byteLength(params.value, 'utf8')
-    if (params.call.request.kind === EOperatorRequestKind.Shell) {
-      const shellId = params.call.request.shellId
-      const written = await invoke({ op: 'shells.write', shellId, data: params.value, end: false })
+    const { call, keys } = params
+    if (call.request.kind === EOperatorRequestKind.Shell) {
+      const shellId = call.request.shellId
+      const written = await invoke({
+        call,
+        keys,
+        op: { op: 'shells.write', shellId, data: params.value, end: false },
+      })
       if (written.status === ECallStatus.Failed)
         return {
           ok: false,
@@ -127,17 +147,16 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     }
     const directory = join(args.sessionDir, REQUESTS_DIRECTORY)
     const path = join(directory, fileNameOf(params.call.callId))
-    const made = await invoke({ op: 'mkdir', path: directory })
+    const made = await invoke({ call, keys, op: { op: 'mkdir', path: directory } })
     if (made.status === ECallStatus.Failed && made.error.code !== ECallFailure.AlreadyExists)
       return {
         ok: false,
         reason: `the requests directory could not be created: ${made.error.message}`,
       }
     const written = await invoke({
-      op: 'writeFile',
-      path,
-      content: params.value,
-      mode: REQUESTS_FILE_MODE,
+      call,
+      keys,
+      op: { op: 'writeFile', path, content: params.value, mode: REQUESTS_FILE_MODE },
     })
     if (written.status === ECallStatus.Failed)
       return { ok: false, reason: `the value could not be written: ${written.error.message}` }
@@ -173,7 +192,10 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     }
 
     const opened = openOf(payload.sealedValue)
-    const delivery: Delivery = opened.ok ? await deliver({ call, value: opened.value }) : opened
+    const keys: string[] = []
+    const delivery: Delivery = opened.ok
+      ? await deliver({ call, value: opened.value, keys })
+      : opened
     const output: JsonValue = delivery.ok
       ? {
           outcome: EOperatorRequestOutcome.Delivered,
@@ -194,6 +216,7 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
         })
       : closingDraft({ call, output, refusal: delivery.reason })
     await append([closing])
+    await ackAll(keys)
     return { wakesTurn: true }
   }
 
