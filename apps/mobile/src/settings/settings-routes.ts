@@ -22,6 +22,7 @@ export type TRouteOfId = (args: { id: string }) => Href
 
 export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
   { name: 'settings/index', title: 'Settings' },
+  { name: 'settings/scope-switcher', title: 'Switch scope', sheet: { detents: [0.7, 1] } },
   { name: 'settings/integrations', title: 'Integrations & MCP' },
   { name: 'settings/mcp-add', title: 'Add MCP server', sheet: { detents: [0.9, 1] } },
   { name: 'settings/access', title: 'Access', titleButtons: 2 },

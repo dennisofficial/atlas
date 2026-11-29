@@ -9,6 +9,7 @@ import { barHeaderOptionsOf, usesGlassHeader } from '../../navigation/glass-head
 import { pushedHeaderOptionsOf } from '../../navigation/header-options'
 import { InAppNoticesProvider } from '../../notifications/in-app-notices-provider'
 import { SessionsDrawerProvider } from '../../sessions/sessions-drawer-state'
+import { ScopeDirectoryProvider } from '../../settings/scope-directory-provider'
 import { SETTINGS_STACK_SCREENS } from '../../settings/settings-routes'
 import { sessionIdOfPathname } from '../../thread/session/presence-state'
 import { usePresenceReport } from '../../thread/session/use-presence-report'
@@ -130,7 +131,9 @@ export default function AppLayout() {
       <SessionsDrawerProvider>
         <InAppNoticesProvider>
           <WindowInsetsProvider>
-            <AppStack />
+            <ScopeDirectoryProvider>
+              <AppStack />
+            </ScopeDirectoryProvider>
           </WindowInsetsProvider>
         </InAppNoticesProvider>
       </SessionsDrawerProvider>

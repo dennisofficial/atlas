@@ -3,7 +3,9 @@ import { space } from '@dltech/atlas-ui/tokens'
 import type { ReactNode } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
 
-export const SettingsScroll = ({ children }: { children: ReactNode }) => {
+import { SettingsPageHeader } from './settings-page-header'
+
+export const SettingsScroll = ({ children, top }: { children: ReactNode; top?: ReactNode }) => {
   const theme = useTheme()
   return (
     <ScrollView
@@ -13,6 +15,8 @@ export const SettingsScroll = ({ children }: { children: ReactNode }) => {
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.scroll}
     >
+      {top}
+      <SettingsPageHeader />
       {children}
     </ScrollView>
   )
