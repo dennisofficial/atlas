@@ -79,7 +79,6 @@ const rig = (
   sessions: PodSessions,
   messages: PodMessages = EMPTY_MESSAGES,
   files: Readonly<Record<string, string>> | undefined = undefined,
-  daemon: { notUtf8?: readonly string[] } = {},
 ) => {
   const ctx: PluginPodContext = {
     sessionId: 's1',
@@ -125,13 +124,8 @@ const rig = (
           value: { size: text.length, mode: 0o644, mtimeMs: 0, isFile: true, isDirectory: false },
         }
       }
-      if (text !== undefined && op.op === 'readTextForEdit') {
-        const broken = daemon.notUtf8?.includes(path) === true
-        return {
-          status: ECallStatus.Ok,
-          op: 'readTextForEdit',
-          value: { text, strict: broken ? null : text },
-        }
+      if (text !== undefined && op.op === 'readBytes') {
+        return { status: ECallStatus.Ok, op: 'readBytes', value: btoa(text) }
       }
       if (text !== undefined && op.op === 'readFile') {
         return { status: ECallStatus.Ok, op: 'readFile', value: text }
@@ -351,8 +345,8 @@ describe('spawn_teammate', () => {
           brief: 'do the work',
           nested: true,
           files: [
-            { path: 'plan.md', text: 'the plan' },
-            { path: 'sections/03-auth.md', text: 'the auth section' },
+            { path: 'plan.md', base64: btoa('the plan') },
+            { path: 'sections/03-auth.md', base64: btoa('the auth section') },
           ],
         },
       },
@@ -431,33 +425,192 @@ describe('spawn_teammate', () => {
     })
     expect(outcome.ok).toBe(true)
     expect(sessions.calls[0]?.args).toMatchObject({
-      files: [{ path: 'specs/auth.md', text: 'the linked spec' }],
+      files: [{ path: 'specs/auth.md', base64: btoa('the linked spec') }],
     })
   })
 
-  it('refuses a file that is not UTF-8 text, and spawns nothing', async () => {
+  it('attaches a binary file byte for byte', async () => {
     const sessions = fakeSessions()
-    const { ctx } = rig(
-      sessions.port,
-      EMPTY_MESSAGES,
-      { [`${CONTEXT_DIRECTORY}/bad.md`]: 'caf\uFFFD' },
-      { notUtf8: [`${CONTEXT_DIRECTORY}/bad.md`] },
-    )
-    const outcome = await invoke({ ctx, name: 'spawn_teammate', input: { files: ['bad.md'] } })
-    expect(outcome.ok).toBe(false)
-    expect(textOf(outcome)).toContain('not UTF-8 text')
-    expect(sessions.calls).toEqual([])
+    const png = '\u0089PNG\r\n\u001a\n\u0000\u00ff'
+    const { ctx } = rig(sessions.port, EMPTY_MESSAGES, {
+      [`${CONTEXT_DIRECTORY}/shots/sign-in.png`]: png,
+    })
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_teammate',
+      input: { files: ['shots/sign-in.png'] },
+    })
+    expect(outcome.ok).toBe(true)
+    expect(sessions.calls[0]?.args).toMatchObject({
+      files: [{ path: 'shots/sign-in.png', base64: btoa(png) }],
+    })
   })
 
-  it('refuses a binary file holding a NUL byte, and spawns nothing', async () => {
+  it('reports files with no brief as started, not waiting', async () => {
     const sessions = fakeSessions()
     const { ctx } = rig(sessions.port, EMPTY_MESSAGES, {
-      [`${CONTEXT_DIRECTORY}/binary.md`]: 'ab\u0000cd',
+      [`${CONTEXT_DIRECTORY}/plan.md`]: 'the plan',
     })
-    const outcome = await invoke({ ctx, name: 'spawn_teammate', input: { files: ['binary.md'] } })
+    const outcome = await invoke({ ctx, name: 'spawn_session', input: { files: ['plan.md'] } })
+    expect(outcome.ok).toBe(true)
+    expect(textOf(outcome)).toContain('plan.md')
+    expect(textOf(outcome)).toContain('first message')
+    expect(textOf(outcome)).not.toContain('waits for a message')
+  })
+
+  it('refuses to place a top-level session under the caller', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port)
+    const outcome = await invoke({ ctx, name: 'spawn_session', input: { nested: true } })
     expect(outcome.ok).toBe(false)
-    expect(textOf(outcome)).toContain('NUL')
     expect(sessions.calls).toEqual([])
+  })
+
+  it('refuses a field that would place the session on another pod', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port)
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_session',
+      input: { brief: 'pair with me', intoPod: true },
+    })
+    expect(outcome.ok).toBe(false)
+    expect(sessions.calls).toEqual([])
+  })
+})
+
+describe('spawn_teammate', () => {
+  it('spawns a nested session by default and names it as a teammate', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port)
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_teammate',
+      input: { title: 'the parser', brief: 'take the parser and report' },
+    })
+    expect(sessions.calls).toEqual([
+      {
+        method: 'spawn',
+        args: { title: 'the parser', brief: 'take the parser and report', nested: true },
+      },
+    ])
+    expect(outcome.ok).toBe(true)
+    expect(outcome.ok && outcome.output).toEqual({ sessionId: 'p1', mainThreadId: 't1' })
+    expect(textOf(outcome)).toContain('teammate')
+    expect(textOf(outcome)).toContain('first message')
+  })
+
+  it('spawns a teammate without a brief when none is given', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port)
+    const outcome = await invoke({ ctx, name: 'spawn_teammate', input: {} })
+    expect(sessions.calls).toEqual([
+      { method: 'spawn', args: { title: undefined, brief: undefined, nested: true } },
+    ])
+    expect(textOf(outcome)).toContain('no brief')
+  })
+
+  it('reads the attached files under the context folder and spawns with them', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port, EMPTY_MESSAGES, {
+      [`${CONTEXT_DIRECTORY}/plan.md`]: 'the plan',
+      [`${CONTEXT_DIRECTORY}/sections/03-auth.md`]: 'the auth section',
+    })
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_teammate',
+      input: { brief: 'do the work', files: ['plan.md', 'sections/03-auth.md'] },
+    })
+    expect(sessions.calls).toEqual([
+      {
+        method: 'spawn',
+        args: {
+          title: undefined,
+          brief: 'do the work',
+          nested: true,
+          files: [
+            { path: 'plan.md', base64: btoa('the plan') },
+            { path: 'sections/03-auth.md', base64: btoa('the auth section') },
+          ],
+        },
+      },
+    ])
+    expect(outcome.ok).toBe(true)
+    expect(textOf(outcome)).toContain('plan.md, sections/03-auth.md')
+  })
+
+  it('refuses a file path that climbs out of the context folder, and spawns nothing', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port, EMPTY_MESSAGES, {
+      '/atlas/home/sessions/s1/x.md': 'the sibling',
+    })
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_teammate',
+      input: { brief: 'do the work', files: ['../x.md'] },
+    })
+    expect(outcome.ok).toBe(false)
+    expect(textOf(outcome)).toContain('../x.md')
+    expect(sessions.calls).toEqual([])
+  })
+
+  it('refuses an absolute file path, and spawns nothing', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port, EMPTY_MESSAGES, { '/etc/hosts': 'local host' })
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_teammate',
+      input: { files: ['/etc/hosts'] },
+    })
+    expect(outcome.ok).toBe(false)
+    expect(textOf(outcome)).toContain('/etc/hosts')
+    expect(sessions.calls).toEqual([])
+  })
+
+  it('refuses a file it cannot read, and spawns nothing', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port, EMPTY_MESSAGES, {
+      [`${CONTEXT_DIRECTORY}/plan.md`]: 'the plan',
+    })
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_teammate',
+      input: { files: ['plan.md', 'missing.md'] },
+    })
+    expect(outcome.ok).toBe(false)
+    expect(textOf(outcome)).toContain('could not read missing.md')
+    expect(sessions.calls).toEqual([])
+  })
+
+  it('refuses files over the size cap, and spawns nothing', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port, EMPTY_MESSAGES, {
+      [`${CONTEXT_DIRECTORY}/big.md`]: 'x'.repeat(SPAWN_FILE_MAX_BYTES + 1),
+    })
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_teammate',
+      input: { files: ['big.md'] },
+    })
+    expect(outcome.ok).toBe(false)
+    expect(textOf(outcome)).toContain('big.md')
+    expect(sessions.calls).toEqual([])
+  })
+
+  it('attaches a file behind a linked folder by the content it reads', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port, EMPTY_MESSAGES, {
+      [`${CONTEXT_DIRECTORY}/specs/auth.md`]: 'the linked spec',
+    })
+    const outcome = await invoke({
+      ctx,
+      name: 'spawn_teammate',
+      input: { files: ['specs/auth.md'] },
+    })
+    expect(outcome.ok).toBe(true)
+    expect(sessions.calls[0]?.args).toMatchObject({
+      files: [{ path: 'specs/auth.md', base64: btoa('the linked spec') }],
+    })
   })
 
   it('reports files with no brief as started, not waiting', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import type { InboxEntry, SpawnFile } from '@dltech/atlas-core'
+import { spawnFileOfText, type InboxEntry, type SpawnFile } from '@dltech/atlas-core'
 
 import { seedContextFiles } from '../context-seed'
 import type { HeldSessionDeps } from '../held-session-deps'
@@ -10,9 +10,9 @@ import type { SessionRecord } from '../record/record-adapter'
 const SESSION = 'session-seed'
 const AT = '2026-11-25T00:00:00.000Z'
 const INBOX_ID = 7
-const FILES: readonly SpawnFile[] = [{ path: 'plan.md', text: 'the plan' }]
+const FILES: readonly SpawnFile[] = [spawnFileOfText({ path: 'plan.md', text: 'the plan' })]
 
-const entryOf = (): InboxEntry => ({
+const entryOf = (files: readonly unknown[] = FILES): InboxEntry => ({
   sessionId: SESSION,
   inboxId: INBOX_ID,
   kind: 'message',
@@ -20,7 +20,7 @@ const entryOf = (): InboxEntry => ({
   senderSessionId: null,
   postedAt: AT,
   consumedSeq: null,
-  payload: JSON.stringify({ text: 'read the plan', files: FILES }),
+  payload: JSON.stringify({ text: 'read the plan', files }),
 })
 
 const seedWith = async (
@@ -77,5 +77,10 @@ describe('seeding the first message context files', () => {
 
     expect(placed).toEqual([FILES])
     expect(reads).toEqual([INBOX_ID])
+  })
+  it('places nothing for text files of a spawn stored before files were base64, as they were placed then', async () => {
+    const { placed } = await seedWith([entryOf([{ path: 'plan.md', text: 'the plan' }])])
+
+    expect(placed).toEqual([])
   })
 })

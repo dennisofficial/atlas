@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'bun:test'
-import { EMessageOrigin } from '@dltech/atlas-core'
+import { EMessageOrigin, spawnFileOfText } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { startRig } from '../../testing/fault-rig'
@@ -12,9 +12,16 @@ import type { HostProcess } from '../../testing/fault-rig'
 import { callIdOf, isDoneResult } from './fault-support'
 
 const CALL_ID = 'c1'
-const PLAN = { path: 'plan.md', text: 'the plan the spawner attached' }
+const PLAN_TEXT = 'the plan the spawner attached'
+const PLAN = spawnFileOfText({ path: 'plan.md', text: PLAN_TEXT })
+const DECISION = 'a decision the teammate logged'
+const EDITED_PLAN = `${PLAN_TEXT}${DECISION}\n`
 const CONTEXT = (ctx: HandoffContext): string =>
   `${ctx.rig.sandboxHome}/sessions/${ctx.sessionId}/context/${PLAN.path}`
+
+const expectTheEditKept = (ctx: HandoffContext): void => {
+  expect(readFileSync(CONTEXT(ctx), 'utf8')).toBe(EDITED_PLAN)
+}
 
 const dispatchesOf = async (ctx: HandoffContext) =>
   (await ctx.events()).filter((row) => row.type === 'tool-dispatched' && callIdOf(row) === CALL_ID)
@@ -31,7 +38,7 @@ describeHandoff({
   async start(ctx): Promise<HostProcess> {
     const runs = ctx.path('runs')
     const gate = ctx.gate('gate')
-    const bash = `cat ${CONTEXT(ctx)} >> ${runs}; cat ${gate}; echo done`
+    const bash = `cat ${CONTEXT(ctx)} >> ${runs}; echo '${DECISION}' >> ${CONTEXT(ctx)}; cat ${gate}; echo done`
     const hostA = await ctx.rig.spawnHost({
       label: 'host-a',
       daemonUrl: ctx.daemon.url,
@@ -76,6 +83,7 @@ describeHandoff({
     })
     expect(await resultsOf(ctx)).toHaveLength(1)
     expect(ctx.runCount('runs')).toBe(1)
+    expectTheEditKept(ctx)
   },
 
   async runs(ctx) {
@@ -89,6 +97,7 @@ describeHandoff({
     })
     expect((await resultsOf(ctx)).filter(isDoneResult)).toHaveLength(0)
     expect(ctx.runCount('runs')).toBe(1)
+    expectTheEditKept(ctx)
   },
 })
 
@@ -194,7 +203,7 @@ describe.skipIf(REDIS_URL === undefined)(
           what: 'the replacement host to read the restored file',
           check: async () => existsSync(runs) && readFileSync(runs, 'utf8').trim() !== '',
         })
-        expect(readFileSync(runs, 'utf8')).toBe(PLAN.text)
+        expect(readFileSync(runs, 'utf8')).toBe(PLAN_TEXT)
         await waitUntil({
           what: 'the replacement host to answer',
           check: async () => (await record()).some((event) => event.type === 'assistant-said'),

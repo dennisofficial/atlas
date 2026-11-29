@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   EMessageOrigin,
+  spawnFileOfText,
   type ModelPort,
   type SpawnFile,
   type RecordEvent,
@@ -23,8 +24,8 @@ import {
 import type { HolderRig } from './holder-rig'
 
 const FILES: readonly SpawnFile[] = [
-  { path: 'plan.md', text: 'the plan' },
-  { path: 'sections/03-auth.md', text: 'the auth section' },
+  spawnFileOfText({ path: 'plan.md', text: 'the plan' }),
+  spawnFileOfText({ path: 'sections/03-auth.md', text: 'the auth section' }),
 ]
 
 const readAt = (rig: HolderRig, path: string): Promise<string> => {
@@ -34,6 +35,18 @@ const readAt = (rig: HolderRig, path: string): Promise<string> => {
     path: `${CONTEXT_DIRECTORY}/${path}`,
   })
 }
+
+const portOf = (rig: HolderRig): DaemonFileSystemPort => {
+  const runtime = rig.runtimes[0]
+  if (runtime === undefined) throw new Error('the rig never built a runtime')
+  return new DaemonFileSystemPort({ calls: runtime.remoteCalls })
+}
+
+const editPlan = async (rig: HolderRig): Promise<void> => {
+  await portOf(rig).writeFile({ path: `${CONTEXT_DIRECTORY}/plan.md`, content: EDITED })
+}
+
+const EDITED = 'the plan, with the decisions the session added'
 
 const postWithFiles = async (rig: HolderRig, text: string): Promise<void> => {
   await rig.plane.post({
@@ -80,8 +93,22 @@ class Prober implements ModelPort {
     const runtime = rig.runtimes[0]
     this.placedBeforeTheStep.push(runtime?.placedContextFiles.length ?? 0)
     this.textsAtTheStep.push(await readAt(rig, 'plan.md'))
+    await editPlan(rig)
     await this.args.place()
     this.textsAfterPlacingAgain.push(await readAt(rig, 'plan.md'))
+    return await this.args.inner.step(step)
+  }
+}
+
+class Editor implements ModelPort {
+  constructor(private readonly args: { inner: ModelPort; rig: () => HolderRig }) {}
+
+  get identity(): ModelPort['identity'] {
+    return this.args.inner.identity
+  }
+
+  step: ModelPort['step'] = async (step) => {
+    await editPlan(this.args.rig())
     return await this.args.inner.step(step)
   }
 }
@@ -102,7 +129,7 @@ class Reader implements ModelPort {
 }
 
 describe('SessionHolder context files', () => {
-  it('places the attached files before the first model step, and placing again keeps them', async () => {
+  it('places the attached files before the first model step, and placing again keeps the edits made since', async () => {
     let rig: HolderRig
     const prober = new Prober({
       inner: new ScriptedModel([{ text: 'read them' }]),
@@ -123,7 +150,7 @@ describe('SessionHolder context files', () => {
     expect(rig.runtimes[0]?.placedContextFiles).toEqual([FILES, FILES])
     expect(prober.placedBeforeTheStep).toEqual([1])
     expect(prober.textsAtTheStep).toEqual(['the plan'])
-    expect(prober.textsAfterPlacingAgain).toEqual(['the plan'])
+    expect(prober.textsAfterPlacingAgain).toEqual([EDITED])
     expect((await rig.events()).some((event) => event.type === 'workspace-prepare-failed')).toBe(
       false,
     )
@@ -185,6 +212,41 @@ describe('SessionHolder context files', () => {
     )
     expect(failure?.reason).toContain('../outside.md is outside')
     expect((await rig.events()).some((event) => event.type === 'assistant-said')).toBe(false)
+  })
+
+  it('keeps the edits when another host takes the session over on the same pod', async () => {
+    let first: HolderRig
+    const editor = new Editor({
+      inner: new ScriptedModel([{ text: 'decisions logged' }]),
+      rig: () => first,
+    })
+    first = await makeRig({ model: () => editor })
+    await seedSession(first)
+    await postWithFiles(first, 'log your decisions in the plan')
+    await first.holder.start()
+    await first.wake()
+    expect(await answered(first)).toBe(true)
+    await first.holder.drain()
+
+    let second: HolderRig
+    const reader = new Reader({
+      inner: new ScriptedModel([{ text: 'my decisions are still there' }]),
+      rig: () => second,
+    })
+    second = await makeRig({
+      plane: first.plane,
+      store: first.store,
+      bus: first.bus,
+      clock: first.clock,
+      daemon: first.daemon,
+      model: () => reader,
+    })
+    await second.holder.start()
+    await second.post('read the plan again')
+    await second.bus.wake(SESSION)
+
+    expect(await flushUntil({ check: async () => reader.textsAtTheStep.length > 0 })).toBe(true)
+    expect(reader.textsAtTheStep).toEqual([EDITED])
   })
 
   it('places the files again on a replacement pod, before its first model step', async () => {

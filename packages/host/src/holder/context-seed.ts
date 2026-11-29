@@ -29,7 +29,9 @@ const filesOf = (entry: InboxEntry | undefined): readonly SpawnFile[] => {
   if (entry === undefined) return []
   const parsed = inboxMessageSchema.safeParse(payloadOf(entry))
   if (!parsed.success) return []
-  return (parsed.data.files ?? []).map((file) => ({ path: file.path, text: file.text }))
+  return (parsed.data.files ?? []).flatMap((file) =>
+    'base64' in file ? [{ path: file.path, base64: file.base64 }] : [],
+  )
 }
 
 const messageOf = (error: unknown): string =>
