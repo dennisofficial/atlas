@@ -83,6 +83,7 @@ export const styles = StyleSheet.create({
   em: { fontStyle: 'italic' },
   strike: { textDecorationLine: 'line-through' },
   uppercase: { textTransform: 'uppercase' },
+  blockGap: { fontSize: 1, lineHeight: BLOCK_GAP },
   list: {
     gap: LIST_GAP,
     paddingLeft: LIST_INDENT,

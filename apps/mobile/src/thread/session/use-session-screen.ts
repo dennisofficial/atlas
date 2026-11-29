@@ -19,6 +19,7 @@ import { dismissPresentedForSession } from '../../push/notification-handler'
 import type { MessageActionHandlers } from '../message-actions'
 import type { SessionNameOf, ThreadRow } from '../rows'
 import { agentLinksOf, type AgentLinks } from './agent-links'
+import { sameAgentLinks, useStable } from './stable-values'
 import type { ContextMeter } from '../composer/context-reading'
 import { queuedTranscriptOf, type QueuedTranscript } from './queued-transcript'
 import { stagedRowsOf, type ThreadView } from './rows'
@@ -110,7 +111,10 @@ export function useSessionScreen(args: {
     [snapshot.foldable, snapshot.status, snapshot.setupOutput, snapshot.connection],
   )
   const [staged, setStaged] = useState<readonly StagedSend[]>([])
-  const agentLinks = useMemo(() => agentLinksOf({ events: snapshot.events }), [snapshot.events])
+  const agentLinks = useStable({
+    value: useMemo(() => agentLinksOf({ events: snapshot.events }), [snapshot.events]),
+    same: sameAgentLinks,
+  })
   const { restored, restore } = useRestoredDraft()
   const retryClientId = useRef<string | undefined>(undefined)
   const sent = useRef<ReadonlySet<string>>(new Set())

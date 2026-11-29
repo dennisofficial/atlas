@@ -10,11 +10,12 @@ import {
   type RewoundMessage,
 } from '@dltech/atlas-client/session'
 import { eventIdOfEntryKey } from '@dltech/atlas-client/transcript'
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { Alert } from 'react-native'
 
 import { rewindConfirmOf } from '../message-actions'
 import type { MessageRow } from '../rows'
+import { sameSet, useStable, useStableCallback } from './stable-values'
 
 type Pending = { message: RewoundMessage; inboxId: number | undefined }
 
@@ -52,7 +53,10 @@ export const useMessageRewind = (args: {
 } => {
   const { sessionId, events, api, onRestore, onNotice } = args
   const pending = useRef<Pending | undefined>(undefined)
-  const rewindPoints = useMemo(() => new Set(seqByEventIdOf(events).keys()), [events])
+  const rewindPoints = useStable({
+    value: useMemo(() => new Set(seqByEventIdOf(events).keys()), [events]),
+    same: sameSet,
+  })
 
   useEffect(() => {
     const waiting = pending.current
@@ -67,23 +71,20 @@ export const useMessageRewind = (args: {
     onRestore({ text: waiting.message.text, attachments: waiting.message.attachments })
   }, [events, onNotice, onRestore])
 
-  const handleRewind = useCallback(
-    (row: MessageRow) => {
-      if (api === undefined) return
-      const message = rewoundMessageOf({ events, eventId: eventIdOfEntryKey(row.id) })
-      if (message === undefined) return
-      const confirm = rewindConfirmOf(rewindKillsOf({ events, toSeq: message.toSeq }))
-      Alert.alert(confirm.title, confirm.message, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Rewind',
-          style: 'destructive',
-          onPress: () => void applyRewind({ api, sessionId, message, pending, onNotice }),
-        },
-      ])
-    },
-    [api, events, sessionId, onNotice],
-  )
+  const handleRewind = useStableCallback((row: MessageRow) => {
+    if (api === undefined) return
+    const message = rewoundMessageOf({ events, eventId: eventIdOfEntryKey(row.id) })
+    if (message === undefined) return
+    const confirm = rewindConfirmOf(rewindKillsOf({ events, toSeq: message.toSeq }))
+    Alert.alert(confirm.title, confirm.message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Rewind',
+        style: 'destructive',
+        onPress: () => void applyRewind({ api, sessionId, message, pending, onNotice }),
+      },
+    ])
+  })
 
   return { rewindPoints, handleRewind }
 }
