@@ -25,8 +25,9 @@ const description = [
   'Create a teammate nested under this session in the sidebar. It is the shape for a workstream',
   'that you are responsible for. You write its brief, so `brief` is its first message and the whole',
   'of what it knows of this session. It reaches you with `send_message` to "parent".',
-  '`files` names files under $ATLAS_CONTEXT_DIR, and they are copied into its own context folder',
-  'before its first turn, so it can open them by name.',
+  '`files` names files under $ATLAS_CONTEXT_DIR, text or binary such as screenshots. They are',
+  'copied once into its own context folder before its first turn, so it can open them by name,',
+  'and they stay its own copies to edit.',
 ].join(' ')
 
 const modelTextOf = (args: {

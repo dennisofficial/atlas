@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'bun:test'
 import type { GithubService } from '@dltech/atlas-github'
 import type { ProjectSave } from '@dltech/atlas-wire'
 import { ERepoTracking } from '@dltech/atlas-wire'
-import { EShipBehavior } from '@dltech/atlas-wire/web'
 import { ProjectsService } from './projects.service'
 
 const USER_A = 'user-a'
@@ -158,15 +157,13 @@ describe('ProjectsService', () => {
   it('falls back on malformed stored columns', async () => {
     const created = await service.create({
       userId: USER_A,
-      input: input({ description: 'project description', shipBehavior: EShipBehavior.Push }),
+      input: input({ description: 'project description' }),
     })
     await db.orm.public.Project.where({ id: created.id }).update({
       additionalRepos: { malformed: true },
-      shipBehavior: 'unknown',
     })
     const { repos, ...read } = await service.read({ userId: USER_A, projectId: created.id })
     expect(read.additionalRepos).toEqual([])
-    expect(read.shipBehavior).toBe(EShipBehavior.OpenPullRequest)
     expect(repos).toEqual([
       { repo: 'dennisofficial/atlas', branch: 'main', tracking: ERepoTracking.Polled },
     ])

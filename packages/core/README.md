@@ -127,10 +127,11 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Name a file a spawn attaches
 
-- `SpawnFile`: one file a spawn hands to the child, `{path, text}`.
+- `SpawnFile`: one file a spawn hands to the child, `{path, base64}`: any bytes, text or binary.
+- `spawnFileOfText({path, text})`, `spawnFileByteLengthOf(file)`: carry a text file, and count the bytes a file decodes to.
 - `contextFilePathOf({directory, relativePath})`: resolve a name under the context folder, or the reason to refuse it: absolute, `.`, `..`, an empty segment, or more than 200 characters.
-- `spawnFilesRefusalOf(files)`: the reason a payload is unusable, or `null`. Text only: a NUL byte is refused.
-- `SPAWN_FILES_MAX_COUNT` (32), `SPAWN_FILE_MAX_BYTES` (256 KB), `SPAWN_FILES_MAX_BYTES` (1 MB), `ATLAS_CONTEXT_DIR_ENV`: the limits and the folder variable.
+- `spawnFilesRefusalOf(files)`: the reason a payload is unusable, or `null`: a bad path, content that is not base64, or a file over the limits.
+- `SPAWN_FILES_MAX_COUNT` (32), `SPAWN_FILE_MAX_BYTES` (2 MB), `SPAWN_FILES_MAX_BYTES` (4 MB), `ATLAS_CONTEXT_DIR_ENV`: the limits and the folder variable.
 - `attachedFilesLineOf(files)`, `spawnBriefOf({brief, files})`: the line that names the attached paths. `contextFileKindOf({path, head})`, `contextMediaKindOf(path)`, `contextMimeOf(path)`, `EContextFileKind`: whether a context file is text, an image, bytes, video or audio, and its media type. A mirrored file has no size limit.
 
 ### Return a browser sign-in to the surface that started it

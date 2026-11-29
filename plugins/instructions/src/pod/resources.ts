@@ -15,6 +15,7 @@ const SKIP = new Set(['node_modules', '.git'])
 export type InstructionsPodOptions = {
   personal(ctx: PluginPodContext): Promise<string | null>
   group(ctx: PluginPodContext): Promise<string | null>
+  project(ctx: PluginPodContext): Promise<string | null>
 }
 
 export type InstructionsSnapshot = {
@@ -22,6 +23,7 @@ export type InstructionsSnapshot = {
   directory: string
   personal: string | null
   group: string | null
+  project: string | null
   files: Record<string, string>
 }
 
@@ -30,6 +32,7 @@ const snapshotSchema: z.ZodType<InstructionsSnapshot> = z.object({
   directory: z.string(),
   personal: z.string().nullable(),
   group: z.string().nullable(),
+  project: z.string().nullable(),
   files: z.record(z.string(), z.string()),
 })
 
@@ -102,16 +105,18 @@ export const instructionsResource = (
   watch: (directory) => ({ roots: [directory], basenames: [INSTRUCTION_FILE] }),
   cloud: [ECloudSetting.PersonalInstructions],
   load: async ({ ctx, directory }) => {
-    const [root, personal, group] = await Promise.all([
+    const [root, personal, group, project] = await Promise.all([
       repoRootOf({ ctx, directory }),
       textOfOption({ ctx, label: 'personal instructions', read: options.personal }),
       textOfOption({ ctx, label: 'group instructions', read: options.group }),
+      textOfOption({ ctx, label: 'project instructions', read: options.project }),
     ])
     return {
       root,
       directory,
       personal,
       group,
+      project,
       files: await filesUnder({ ctx, root }),
     }
   },

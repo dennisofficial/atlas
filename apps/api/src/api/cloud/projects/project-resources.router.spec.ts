@@ -37,32 +37,54 @@ describe('project resources router', () => {
 
   afterEach(() => app.close())
 
-  it('creates with description and shipBehavior defaults and leaves them alone on update', async () => {
+  it('creates with a description default and leaves it alone on update', async () => {
     const created = await create(PROJECT_BODY).expect(200)
-    expect(dataOf(created.body)).toMatchObject({ description: '', shipBehavior: 'open-pr' })
+    expect(dataOf(created.body)).toMatchObject({ description: '' })
     const projectId = (dataOf(created.body) as { id: string }).id
 
     const detailed = await update({
       ...PROJECT_BODY,
       projectId,
       description: 'the harness',
-      shipBehavior: 'merge',
     }).expect(200)
-    expect(dataOf(detailed.body)).toMatchObject({
-      description: 'the harness',
-      shipBehavior: 'merge',
-    })
+    expect(dataOf(detailed.body)).toMatchObject({ description: 'the harness' })
 
     const renamed = await update({ ...PROJECT_BODY, projectId, name: 'renamed' }).expect(200)
-    expect(dataOf(renamed.body)).toMatchObject({
-      description: 'the harness',
-      shipBehavior: 'merge',
-    })
+    expect(dataOf(renamed.body)).toMatchObject({ description: 'the harness' })
   })
 
-  it('validates description length and shipBehavior', async () => {
+  it('validates description length and rejects the removed shipBehavior field', async () => {
     await create({ ...PROJECT_BODY, description: 'x'.repeat(501) }).expect(400)
-    await create({ ...PROJECT_BODY, shipBehavior: 'yolo' }).expect(400)
+    await create({ ...PROJECT_BODY, shipBehavior: 'merge' }).expect(400)
+  })
+
+  it('saves and reads the project instructions, and a stranger gets 404', async () => {
+    const projectId = await createProjectAs({ app, token: 'session-a' })
+    const empty = await query({ path: 'readInstructions', input: { projectId } }).expect(200)
+    expect(dataOf(empty.body)).toEqual({ content: '', updatedAt: null })
+
+    await mutate({
+      path: 'saveInstructions',
+      input: { projectId, content: 'use the staging database' },
+    }).expect(200)
+    await mutate({
+      path: 'saveInstructions',
+      input: { projectId, content: 'use the staging database, never prod' },
+    }).expect(200)
+    const saved = await query({ path: 'readInstructions', input: { projectId } }).expect(200)
+    expect(dataOf(saved.body)).toMatchObject({ content: 'use the staging database, never prod' })
+
+    await query({ path: 'readInstructions', input: { projectId: 'missing' } }).expect(404)
+    await query({ path: 'readInstructions', input: { projectId }, token: 'session-b' }).expect(404)
+    await mutate({
+      path: 'saveInstructions',
+      input: { projectId, content: 'hijacked' },
+      token: 'session-b',
+    }).expect(404)
+    await mutate({
+      path: 'saveInstructions',
+      input: { projectId, content: 'x'.repeat(8001) },
+    }).expect(400)
   })
 
   it('reads and writes the sandbox, validating vcpus, memory and diskGb', async () => {

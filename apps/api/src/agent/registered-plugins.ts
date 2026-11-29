@@ -67,6 +67,7 @@ const personalInstructions = instructionsPort()
 const instructionsPod = instructionsPodOf({
   personal: async (ctx) => await personalInstructions.personal(ctx.sessionId),
   group: async (ctx) => await personalInstructions.group(ctx.sessionId),
+  project: async (ctx) => await personalInstructions.project(ctx.sessionId),
 })
 
 const skillsPod = skillsPodOf({

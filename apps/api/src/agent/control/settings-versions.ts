@@ -18,7 +18,9 @@ const statementOf = (args: { db: Db; userId: string; projectId: string }) =>
       file."count" AS "instructionsCount",
       file."touchedAt" AS "instructionsTouchedAt",
       grp."count" AS "groupInstructionsCount",
-      grp."touchedAt" AS "groupInstructionsTouchedAt"
+      grp."touchedAt" AS "groupInstructionsTouchedAt",
+      prj."count" AS "projectInstructionsCount",
+      prj."touchedAt" AS "projectInstructionsTouchedAt"
     FROM
       (SELECT count(*)::int AS "count",
               max(GREATEST("updatedAt", COALESCE("oauthUpdatedAt", "updatedAt"))) AS "touchedAt"
@@ -41,7 +43,11 @@ const statementOf = (args: { db: Db; userId: string; projectId: string }) =>
       (SELECT count(*)::int AS "count",
               max("updatedAt") AS "touchedAt"
          FROM "GroupInstruction"
-        WHERE "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = ${args.projectId})) grp`
+        WHERE "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = ${args.projectId})) grp,
+      (SELECT count(*)::int AS "count",
+              max("updatedAt") AS "touchedAt"
+         FROM "ProjectInstruction"
+        WHERE "projectId" = ${args.projectId}) prj`
 
 const versionOf = (args: { count: number; touchedAt: Date | null }): string =>
   `${args.count}:${args.touchedAt?.getTime() ?? 0}`
@@ -71,6 +77,8 @@ export const settingsVersionsOf = async (args: {
       instructionsTouchedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
       groupInstructionsCount: 'pg/int4@1',
       groupInstructionsTouchedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
+      projectInstructionsCount: 'pg/int4@1',
+      projectInstructionsTouchedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
     })
     .build()
   const [row] = await args.db.query(statement)
@@ -79,8 +87,11 @@ export const settingsVersionsOf = async (args: {
     [ECloudSetting.McpServers]: versionOf({ count: row.mcpCount, touchedAt: row.mcpTouchedAt }),
     [ECloudSetting.Skills]: versionOf({ count: row.skillCount, touchedAt: row.skillTouchedAt }),
     [ECloudSetting.PersonalInstructions]: versionOf({
-      count: row.instructionsCount + row.groupInstructionsCount,
-      touchedAt: latestOf(row.instructionsTouchedAt, row.groupInstructionsTouchedAt),
+      count: row.instructionsCount + row.groupInstructionsCount + row.projectInstructionsCount,
+      touchedAt: latestOf(
+        latestOf(row.instructionsTouchedAt, row.groupInstructionsTouchedAt),
+        row.projectInstructionsTouchedAt,
+      ),
     }),
   }
 }

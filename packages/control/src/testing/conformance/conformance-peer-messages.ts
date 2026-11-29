@@ -48,8 +48,8 @@ export function describeControlPlanePeerMessages(params: ConformanceParams): voi
         sessionId: 'peer-1',
         brief: 'Take the parser.',
         files: [
-          { path: 'plan.md', text: 'the plan' },
-          { path: 'sections/03-auth.md', text: 'the auth section' },
+          { path: 'plan.md', base64: btoa('the plan') },
+          { path: 'sections/03-auth.md', base64: btoa('the auth section') },
         ],
       })
       expect(inboxId).toBe(1)
@@ -59,8 +59,8 @@ export function describeControlPlanePeerMessages(params: ConformanceParams): voi
         via: EMessageOrigin.PeerAgent,
         clientId: spawnBriefClientIdOf('peer-1'),
         files: [
-          { path: 'plan.md', text: 'the plan' },
-          { path: 'sections/03-auth.md', text: 'the auth section' },
+          { path: 'plan.md', base64: btoa('the plan') },
+          { path: 'sections/03-auth.md', base64: btoa('the auth section') },
         ],
       })
     })
@@ -68,13 +68,13 @@ export function describeControlPlanePeerMessages(params: ConformanceParams): voi
     it('posts the attached files alone when the spawn has no brief', async () => {
       const { inboxId } = await spawn({
         sessionId: 'peer-1',
-        files: [{ path: 'plan.md', text: 'the plan' }],
+        files: [{ path: 'plan.md', base64: btoa('the plan') }],
       })
       expect(inboxId).toBe(1)
       const inbox = await plane.readInbox({ sessionId: 'peer-1', afterId: 0, limit: 10 })
       expect(JSON.parse(inbox[0]?.payload ?? '{}')).toMatchObject({
         text: 'Attached to $ATLAS_CONTEXT_DIR: plan.md',
-        files: [{ path: 'plan.md', text: 'the plan' }],
+        files: [{ path: 'plan.md', base64: btoa('the plan') }],
       })
     })
 
@@ -83,14 +83,14 @@ export function describeControlPlanePeerMessages(params: ConformanceParams): voi
         spawnerSessionId: SESSION,
         sessionId: 'peer-1',
         mainThreadId: 'peer-thread-1',
-        files: [{ path: '../x.md', text: 'x' }],
+        files: [{ path: '../x.md', base64: btoa('x') }],
       })
       expect(escaping).toMatchObject({ refused: expect.stringContaining('../x.md') })
       const oversized = await plane.spawnPeer({
         spawnerSessionId: SESSION,
         sessionId: 'peer-2',
         mainThreadId: 'peer-thread-2',
-        files: [{ path: 'big.md', text: 'x'.repeat(SPAWN_FILE_MAX_BYTES + 1) }],
+        files: [{ path: 'big.md', base64: btoa('x'.repeat(SPAWN_FILE_MAX_BYTES + 1)) }],
       })
       expect(oversized).toMatchObject({ refused: expect.stringContaining('big.md') })
       const tooMany = await plane.spawnPeer({
@@ -99,7 +99,7 @@ export function describeControlPlanePeerMessages(params: ConformanceParams): voi
         mainThreadId: 'peer-thread-3',
         files: Array.from({ length: SPAWN_FILES_MAX_COUNT + 1 }, (_unused, index) => ({
           path: `note-${index}.md`,
-          text: 'x',
+          base64: btoa('x'),
         })),
       })
       expect(tooMany).toMatchObject({

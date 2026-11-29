@@ -207,9 +207,11 @@ export const nestedKeysOf = (drafts: readonly EventDraft[]): readonly string[] =
 export const personal = (
   text: string | null,
   group: string | null = null,
+  project: string | null = null,
 ): InstructionsPodOptions => ({
   personal: async () => text,
   group: async () => group,
+  project: async () => project,
 })
 
 export const file = (text: string, size?: number): FakeNode => ({ kind: 'file', text, size })

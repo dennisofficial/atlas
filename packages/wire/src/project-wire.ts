@@ -7,8 +7,6 @@ import {
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { EShipBehavior } from './web/project-settings-wire'
-
 export { ERepoTracking, GIT_BRANCH_PATTERN, GITHUB_REPO_PATTERN, gitBranchSchema, githubRepoSchema }
 export const MAX_ADDITIONAL_REPOS = 10
 export const MAX_PROJECT_NAME_LENGTH = 100
@@ -34,7 +32,6 @@ export const projectSchema = z.object({
   groupId: z.string().nullable(),
   repos: z.array(projectRepoTrackingSchema).optional(),
   description: z.string().default(''),
-  shipBehavior: z.enum(EShipBehavior).default(EShipBehavior.OpenPullRequest),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -63,7 +60,6 @@ export const projectSaveSchema = z.strictObject({
   baseBranch: gitBranchSchema.nullable(),
   additionalRepos: z.array(projectRepoInputSchema).max(MAX_ADDITIONAL_REPOS),
   description: z.string().max(MAX_PROJECT_DESCRIPTION_LENGTH).optional(),
-  shipBehavior: z.enum(EShipBehavior).optional(),
 })
 export type ProjectSave = z.infer<typeof projectSaveSchema>
 

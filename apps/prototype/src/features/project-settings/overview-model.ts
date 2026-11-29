@@ -1,7 +1,6 @@
 import {
   GITHUB_REPOS,
   PROJECT_BRANCHES,
-  EShipBehavior,
   type GithubRepo,
   type ProjectFixture,
 } from './fixtures/project-settings'
@@ -11,10 +10,7 @@ export enum EOverviewPicker {
   Repository = 'repository',
 }
 
-export type OverviewDraft = Pick<
-  ProjectFixture,
-  'baseBranch' | 'shipBehavior' | 'additionalRepositories'
->
+export type OverviewDraft = Pick<ProjectFixture, 'baseBranch' | 'additionalRepositories'>
 
 export function repoSlug(repo: Pick<GithubRepo, 'owner' | 'name'>): string {
   return `${repo.owner}/${repo.name}`
@@ -63,11 +59,6 @@ export function draftsEqual({
 }): boolean {
   return (
     left.baseBranch === right.baseBranch &&
-    left.shipBehavior === right.shipBehavior &&
     left.additionalRepositories.join('\n') === right.additionalRepositories.join('\n')
   )
-}
-
-export function isShipBehavior(value: unknown): value is EShipBehavior {
-  return Object.values(EShipBehavior).some((behavior) => behavior === value)
 }

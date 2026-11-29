@@ -29,7 +29,6 @@ import {
   SettingsSection,
   UnsavedHint,
 } from '@/features/settings/settings-layout'
-import { ShipRow } from './ship-row'
 
 export function OverviewPage() {
   const { project, identity, save, reload } = useProjectContext()
@@ -141,7 +140,6 @@ export function OverviewPage() {
             />
           }
         />
-        <ShipRow value={draft.shipBehavior} onChange={(shipBehavior) => update({ shipBehavior })} />
         <SettingsRow
           title="Additional repositories"
           description="Cloned next to the main repository, for threads that span repos."

@@ -7,6 +7,8 @@ import {
   SPAWN_FILES_MAX_BYTES,
   SPAWN_FILES_MAX_COUNT,
   spawnBriefOf,
+  spawnFileByteLengthOf,
+  spawnFileOfText,
   spawnFilesRefusalOf,
 } from '../context-files'
 
@@ -79,8 +81,8 @@ describe('spawnFilesRefusalOf', () => {
   it('accepts the files of a spawn that stays under every limit', () => {
     expect(
       spawnFilesRefusalOf([
-        { path: 'plan.md', text: 'one' },
-        { path: 'sections/03-auth.md', text: 'two' },
+        spawnFileOfText({ path: 'plan.md', text: 'one' }),
+        spawnFileOfText({ path: 'sections/03-auth.md', text: 'two' }),
       ]),
     ).toBeNull()
   })
@@ -90,39 +92,48 @@ describe('spawnFilesRefusalOf', () => {
     expect(spawnFilesRefusalOf([])).toBeNull()
   })
 
-  it('refuses a file that holds a NUL byte, because it is not text', () => {
-    expect(spawnFilesRefusalOf([{ path: 'binary.md', text: 'ab\u0000cd' }])).toContain('NUL')
+  it('accepts a binary file, NUL bytes included', () => {
+    const png = { path: 'shots/sign-in.png', base64: btoa('\u0089PNG\r\n\u001a\n\u0000\u0000') }
+    expect(spawnFilesRefusalOf([png])).toBeNull()
+  })
+
+  it('refuses content that is not base64', () => {
+    expect(spawnFilesRefusalOf([{ path: 'plan.md', base64: 'not base64!' }])).toContain('plan.md')
   })
 
   it('refuses more files than the cap', () => {
-    const files = Array.from({ length: SPAWN_FILES_MAX_COUNT + 1 }, (_unused, index) => ({
-      path: `note-${index}.md`,
-      text: 'x',
-    }))
+    const files = Array.from({ length: SPAWN_FILES_MAX_COUNT + 1 }, (_unused, index) =>
+      spawnFileOfText({ path: `note-${index}.md`, text: 'x' }),
+    )
     expect(spawnFilesRefusalOf(files)).toContain(`${SPAWN_FILES_MAX_COUNT}`)
   })
 
   it('names the file that is too big on its own', () => {
     expect(
-      spawnFilesRefusalOf([{ path: 'big.md', text: textOfBytes(SPAWN_FILE_MAX_BYTES + 1) }]),
+      spawnFilesRefusalOf([
+        spawnFileOfText({ path: 'big.md', text: textOfBytes(SPAWN_FILE_MAX_BYTES + 1) }),
+      ]),
     ).toContain('big.md')
   })
 
   it('refuses files too big together', () => {
-    const files = Array.from({ length: 5 }, (_unused, index) => ({
-      path: `note-${index}.md`,
-      text: textOfBytes(SPAWN_FILE_MAX_BYTES),
-    }))
+    const files = Array.from({ length: 3 }, (_unused, index) =>
+      spawnFileOfText({ path: `note-${index}.md`, text: textOfBytes(SPAWN_FILE_MAX_BYTES) }),
+    )
     expect(spawnFilesRefusalOf(files)).toContain(`${SPAWN_FILES_MAX_BYTES}`)
   })
 
   it('refuses a file whose path leaves the context folder', () => {
-    expect(spawnFilesRefusalOf([{ path: '../x.md', text: 'x' }])).toContain('../x.md')
+    expect(spawnFilesRefusalOf([spawnFileOfText({ path: '../x.md', text: 'x' })])).toContain(
+      '../x.md',
+    )
   })
 
-  it('measures bytes, not characters', () => {
-    const text = 'é'.repeat(Math.ceil(SPAWN_FILE_MAX_BYTES / 2) + 1)
-    expect(spawnFilesRefusalOf([{ path: 'accented.md', text }])).toContain('accented.md')
+  it('measures decoded bytes', () => {
+    for (const text of ['', 'a', 'ab', 'abc', 'é']) {
+      const file = spawnFileOfText({ path: 'a.md', text })
+      expect(spawnFileByteLengthOf(file)).toBe(new TextEncoder().encode(text).length)
+    }
   })
 })
 
@@ -132,15 +143,15 @@ describe('the brief of a spawn that attaches files', () => {
       spawnBriefOf({
         brief: 'Take the parser.',
         files: [
-          { path: 'plan.md', text: 'one' },
-          { path: 'sections/03-auth.md', text: 'two' },
+          { path: 'plan.md', base64: '' },
+          { path: 'sections/03-auth.md', base64: '' },
         ],
       }),
     ).toBe('Take the parser.\n\nAttached to $ATLAS_CONTEXT_DIR: plan.md, sections/03-auth.md')
   })
 
   it('is the attached line alone when there is no brief', () => {
-    expect(spawnBriefOf({ brief: undefined, files: [{ path: 'plan.md', text: 'one' }] })).toBe(
+    expect(spawnBriefOf({ brief: undefined, files: [{ path: 'plan.md', base64: '' }] })).toBe(
       'Attached to $ATLAS_CONTEXT_DIR: plan.md',
     )
   })
@@ -151,7 +162,7 @@ describe('the brief of a spawn that attaches files', () => {
   })
 
   it('writes the same line the helper hands back', () => {
-    const files = [{ path: 'a.md', text: 'one' }]
+    const files = [{ path: 'a.md', base64: '' }]
     expect(attachedFilesLineOf(files)).toBe('Attached to $ATLAS_CONTEXT_DIR: a.md')
   })
 })

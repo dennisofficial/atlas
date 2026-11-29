@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { GithubModule } from '../github/github.module'
 import { ProjectFileMountsService } from './project-file-mounts.service'
+import { ProjectInstructionsService } from './project-instructions.service'
 import { ProjectResourcesRouter } from './project-resources.router'
 import { ProjectResourcesService } from './project-resources.service'
 import { ProjectSettingsService } from './project-settings.service'
@@ -13,6 +14,7 @@ import { ProjectsService } from './projects.service'
     ProjectsService,
     ProjectResourcesService,
     ProjectFileMountsService,
+    ProjectInstructionsService,
     ProjectSettingsService,
     ProjectsRouter,
     ProjectResourcesRouter,

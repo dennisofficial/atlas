@@ -60,6 +60,7 @@ export {
 } from './holder/pod-route/pod-call-responder'
 export { EPodReach, type PodFollowClose, type PodReach } from './holder/pod-route/pod-reach'
 export {
+  CONTEXT_FILES_PLACED_MARKER,
   contextFilesPlacerOf,
   placeContextFiles,
   type ContextFileWrites,

@@ -50,7 +50,9 @@ const GROUP: TDescriptions = {
 }
 
 const PROJECT: TDescriptions = {
-  overview: 'How Atlas names, clones, and ships this project.',
+  overview: 'How Atlas names and clones this project.',
+  instructions:
+    'Loaded in every thread of this project, after your personal and group instructions.',
   'pull-requests': 'How GitHub events and comment edits for this project reach Atlas.',
   skills: skillsDescriptionOf(projectSkillTarget({ projectId: '' })),
   sandbox:

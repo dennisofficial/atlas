@@ -6,7 +6,6 @@ model Project {
   baseBranch      String?
   additionalRepos Jsonb                @default(json`[]`)
   description     String               @default("")
-  shipBehavior    String               @default("open-pr")
   sandboxVcpus    Int?
   sandboxMemoryGb Int?
   sandboxDiskGb   Int?
@@ -22,6 +21,7 @@ model Project {
   accessGrants    ProjectAccessGrant[]
   settings        ProjectSetting[]
   skills          Skill[]
+  instruction     ProjectInstruction?
   group           ProjectGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   owner           User                 @relation(name: "Project_owner", fields: [ownerUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   createdBy       User?                @relation(name: "Project_createdBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)

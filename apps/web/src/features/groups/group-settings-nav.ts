@@ -1,5 +1,4 @@
 import {
-  EGroupSettingsSection,
   EProjectSettingsSection,
   GROUP_NAV_GROUPS,
   type INavGroup,
@@ -15,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-export { EGroupSettingsSection, type TGroupSection as GroupSection }
+export type { TGroupSection as GroupSection }
 
 export type GroupNavItem = {
   section: TGroupSection
@@ -25,7 +24,7 @@ export type GroupNavItem = {
 
 const ICONS: Record<TGroupSection, LucideIcon> = {
   [EProjectSettingsSection.Overview]: LayoutDashboardIcon,
-  [EGroupSettingsSection.Instructions]: BookOpenTextIcon,
+  [EProjectSettingsSection.Instructions]: BookOpenTextIcon,
   [EProjectSettingsSection.Sandbox]: BoxIcon,
   [EProjectSettingsSection.Access]: LockKeyholeIcon,
   [EProjectSettingsSection.Skills]: SparklesIcon,

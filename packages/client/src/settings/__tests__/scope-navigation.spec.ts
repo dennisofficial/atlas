@@ -58,11 +58,12 @@ describe('settingsHrefAtScope', () => {
     expect(at('/groups/grp%201/settings/mcp', personal)).toBe('/settings/integrations')
   })
 
-  it('keeps instructions between personal and group only', () => {
+  it('keeps instructions across personal, group and project', () => {
     expect(at('/settings/instructions', group)).toBe('/groups/grp%201/settings/instructions')
     expect(at('/groups/grp%201/settings/instructions', project)).toBe(
-      '/projects/prj_1/settings/overview',
+      '/projects/prj_1/settings/instructions',
     )
+    expect(at('/projects/prj_1/settings/instructions', personal)).toBe('/settings/instructions')
   })
 
   it('falls back to the first page of the target scope', () => {

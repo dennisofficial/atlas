@@ -43,7 +43,7 @@ describe('navGroupsOf', () => {
   it('groups the project pages', () => {
     expect(layoutOf(project)).toEqual([
       ['Project', ['Overview', 'Pull requests']],
-      ['Agent', ['Skills']],
+      ['Agent', ['Instructions', 'Skills']],
       ['Environment', ['Sandbox', 'Access', 'MCP']],
     ])
   })

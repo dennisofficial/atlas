@@ -77,3 +77,17 @@ export const groupInstructionSaveSchema = z.strictObject({
   content: z.string().max(GROUP_INSTRUCTION_CHAR_LIMIT),
 })
 export type GroupInstructionSave = z.infer<typeof groupInstructionSaveSchema>
+
+export const PROJECT_INSTRUCTION_CHAR_LIMIT = 8000
+
+export const projectInstructionSchema = z.object({
+  content: z.string(),
+  updatedAt: z.string().nullable(),
+})
+export type ProjectInstruction = z.infer<typeof projectInstructionSchema>
+
+export const projectInstructionSaveSchema = z.strictObject({
+  projectId: z.string().min(1),
+  content: z.string().max(PROJECT_INSTRUCTION_CHAR_LIMIT),
+})
+export type ProjectInstructionSave = z.infer<typeof projectInstructionSaveSchema>

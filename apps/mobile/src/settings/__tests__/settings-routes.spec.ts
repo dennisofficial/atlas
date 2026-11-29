@@ -1,5 +1,4 @@
 import {
-  EGroupSettingsSection,
   EProjectSettingsSection,
   ESettingsPage,
   GROUP_SECTIONS,
@@ -98,10 +97,11 @@ describe('ios project sections', () => {
     }
   })
 
-  it('routes overview, pull requests, skills, sandbox, access and mcp in nav order', () => {
+  it('routes overview, pull requests, instructions, skills, sandbox, access and mcp in nav order', () => {
     expect(routedProjectSections().map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
       EProjectSettingsSection.PullRequests,
+      EProjectSettingsSection.Instructions,
       EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,
@@ -119,10 +119,10 @@ describe('ios group sections', () => {
   })
 
   it('routes group overview, instructions, skills, sandbox, access and mcp in nav order', () => {
-    expect(IOS_PENDING_GROUP_SECTIONS.has(EGroupSettingsSection.Instructions)).toBe(false)
+    expect(IOS_PENDING_GROUP_SECTIONS.has(EProjectSettingsSection.Instructions)).toBe(false)
     expect(routedGroupSections().map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
-      EGroupSettingsSection.Instructions,
+      EProjectSettingsSection.Instructions,
       EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,

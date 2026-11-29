@@ -154,8 +154,10 @@ export type SessionStatusInput = z.infer<typeof sessionStatusInputSchema>
 export {
   inboxFileSchema,
   inboxMessageSchema,
+  inboxTextFileSchema,
   type InboxFile,
   type InboxMessage,
+  type InboxTextFile,
 } from './inbox-message'
 
 export const INBOX_KIND_MESSAGE = 'message'

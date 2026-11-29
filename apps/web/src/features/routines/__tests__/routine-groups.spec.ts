@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { Routine } from '@dltech/atlas-protocol'
-import { EShipBehavior, type Project } from '@dltech/atlas-wire/web'
+import type { Project } from '@dltech/atlas-wire/web'
 
 import { routineGroupsOf } from '../routine-groups'
 
@@ -13,7 +13,6 @@ const project = (id: string, name: string): Project => ({
   additionalRepos: [],
   groupId: null,
   description: '',
-  shipBehavior: EShipBehavior.OpenPullRequest,
   createdAt: '2026-11-01T00:00:00Z',
   updatedAt: '2026-11-01T00:00:00Z',
 })
