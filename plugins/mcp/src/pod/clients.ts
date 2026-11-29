@@ -56,7 +56,6 @@ const tokenOf = async (args: {
   try {
     return await args.ctx.control.mcp.token({
       name: args.entry.name,
-      source: args.entry.source,
       url: args.url,
     })
   } catch (error) {

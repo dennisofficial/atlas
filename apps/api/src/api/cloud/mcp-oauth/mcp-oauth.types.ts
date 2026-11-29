@@ -1,4 +1,3 @@
-import { EMcpServerSource } from '@dltech/atlas-wire'
 import type { HostResolver } from '../../../agent'
 
 export enum EGrantRowStatus {
@@ -12,7 +11,6 @@ export interface ServerGrantRow {
   projectId: string | null
   groupId: string | null
   name: string
-  source: EMcpServerSource
   sealedSpec: string | null
   oauthServerUrl: string | null
   oauthSealed: string | null

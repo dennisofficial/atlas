@@ -9,10 +9,11 @@ import { GroupsService } from '../project-groups/project-groups.service'
 import { ProjectsService } from '../projects/projects.service'
 import { McpServersRouter } from './mcp-servers.router'
 import { McpServersService } from './mcp-servers.service'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 describe('McpServersRouter', () => {
   useTestDatabase()
-  const servers = () => db.orm.public.McpServer.where({ source: 'cloud' }).all()
+  const servers = () => db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).all()
   let app: INestApplication
   const put = (input: object, token = 'session-a') =>
     trpcMutate({ app, procedure: 'mcpServers.put', token, input })
@@ -155,18 +156,9 @@ describe('McpServersRouter', () => {
     ).expect(404)
   })
 
-  it('lays personal, group and project servers in order, marks the shadowed ones and leaves out a leftover repo row', async () => {
+  it('lays personal, group and project servers in order, and marks the shadowed ones', async () => {
     await createGroup({ id: 'grp-a', userId: 'user-a', name: 'Comp AI' })
     await createProject({ id: 'prj-1', ownerUserId: 'user-a', groupId: 'grp-a' })
-    await db.orm.public.McpServer.create({
-      id: 'mcp_repo',
-      projectId: 'prj-1',
-      source: 'repo',
-      name: 'from-repo',
-      repoUrl: 'https://github.com/o/r',
-      lastSeenAt: new Date(),
-    })
-
     await put({ name: 'docs', transport: { kind: 'http', url: 'https://a.example.com' } }).expect(
       200,
     )

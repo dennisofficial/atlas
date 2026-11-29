@@ -9,6 +9,7 @@ import {
 import type { McpCloudRead, McpConfigPort } from '@dltech/atlas-plugin-mcp/pod'
 import { z } from 'zod'
 
+import { MCP_SERVER_COLUMNS } from '../../_lib/mcp-server-columns'
 import { sameServerUrl } from '../mcp-oauth/seal'
 import { databaseUrlWithTls } from './database-url'
 import { readAgentHostEnv } from './env'
@@ -136,11 +137,11 @@ export class McpServerReader {
     const session = await this.args.db.orm.public.Session.first({ id: sessionId })
     if (session === null) return { rows: [], rejections: [] }
     const groupId = await this.groupIdOf(session.projectId)
-    const servers = this.args.db.orm.public.McpServer
+    const servers = this.args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS)
     const [user, group, project] = await Promise.all([
-      servers.where({ userId: session.userId, source: 'cloud' }).all(),
-      groupId === null ? Promise.resolve([]) : servers.where({ groupId, source: 'cloud' }).all(),
-      servers.where({ projectId: session.projectId, source: 'cloud' }).all(),
+      servers.where({ userId: session.userId }).all(),
+      groupId === null ? Promise.resolve([]) : servers.where({ groupId }).all(),
+      servers.where({ projectId: session.projectId }).all(),
     ])
     const reads = [
       readScope({ cipher: this.args.cipher, scope: 'user', rows: user }),

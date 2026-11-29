@@ -14,6 +14,7 @@ import {
   seedCloudServer,
   stubFetch,
 } from './fixtures'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 
@@ -31,7 +32,6 @@ const gatewayOver = (db = testDb().db) =>
 const ARGS = {
   userId: 'user-1',
   projectId: 'proj-1',
-  source: 'cloud' as const,
   name: 'posthog',
   url: SERVER_URL,
 }
@@ -113,7 +113,9 @@ describe('refresh', () => {
     if (!a.ok || !b.ok) throw new Error('a refresh failed')
     expect(a.accessToken).toBe('at-new')
     expect(b).toEqual(a)
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthGeneration).toBe(1)
     expect(row?.oauthRefreshAttempt).toBeNull()
     const grant = JSON.parse(cipher.decrypt(row?.oauthSealed ?? '')) as {
@@ -139,7 +141,9 @@ describe('refresh', () => {
     const grant = await gatewayOver(db).refresh(ARGS)
 
     expect(grant.ok).toBe(false)
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthStatus).toBe('expired')
     expect(row?.oauthRefreshAttempt).toBeNull()
   })
@@ -157,7 +161,9 @@ describe('refresh', () => {
 
     expect(grant.ok).toBe(false)
     expect(calls).toEqual([])
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthStatus).toBe('expired')
   })
 
@@ -175,7 +181,9 @@ describe('refresh', () => {
     const grant = await gatewayOver(db).refresh(ARGS)
 
     expect(grant.ok).toBe(true)
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthGeneration).toBe(1)
     expect(row?.oauthUpdatedAt).toEqual(SIGNED_IN_AT)
     expect(await settingsVersionsOf({ db, threadId: 't-1' })).toEqual(before)
@@ -208,13 +216,14 @@ describe('refresh', () => {
     const grant = await gatewayOver(db).refresh({
       userId: 'user-1',
       groupId: 'grp-1',
-      source: 'cloud',
       name: 'posthog',
       url: SERVER_URL,
     })
 
     expect(grant).toEqual({ ok: true, accessToken: 'at-new', expiresAt: expect.any(String) })
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.groupId).toBe('grp-1')
   })
 })

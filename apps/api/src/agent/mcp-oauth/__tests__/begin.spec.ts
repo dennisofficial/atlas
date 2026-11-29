@@ -21,6 +21,7 @@ import {
   seedCloudServer,
   stubFetch,
 } from './fixtures'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 
@@ -55,7 +56,6 @@ const RETURN_TARGET = {
 const cloudArgs = {
   userId: 'user-1',
   projectId: 'proj-1',
-  source: 'cloud' as const,
   name: 'posthog',
   url: SERVER_URL,
   returnTarget: RETURN_TARGET,
@@ -197,33 +197,6 @@ describe('begin', () => {
     expect(result).toEqual({ ok: false, reason: 'mcp server not found' })
   })
 
-  it('refuses a leftover repo row and writes nothing for it', async () => {
-    const { db } = testDb()
-    await seedOwner(db)
-    stubFetch(discoveryFetch())
-    await db.orm.public.McpServer.create({
-      id: 'rmcp_1',
-      projectId: 'proj-1',
-      source: 'repo',
-      name: 'swept',
-      repoUrl: SERVER_URL,
-      lastSeenAt: new Date(),
-    })
-
-    const result = await gatewayOver(db).begin({
-      userId: 'user-1',
-      projectId: 'proj-1',
-      source: 'cloud',
-      name: 'swept',
-      url: SERVER_URL,
-      returnTarget: RETURN_TARGET,
-    })
-
-    expect(result).toEqual({ ok: false, reason: 'mcp server not found' })
-    expect(await db.orm.public.McpServer.where({ projectId: 'proj-1' }).all()).toHaveLength(1)
-    expect(await db.orm.public.McpOauthPending.all()).toEqual([])
-  })
-
   it('finds a group server by the group it belongs to', async () => {
     const { db } = testDb()
     await seedOwner(db)
@@ -234,7 +207,6 @@ describe('begin', () => {
     const result = await gatewayOver(db).begin({
       userId: 'user-1',
       groupId: 'grp-1',
-      source: 'cloud',
       name: 'posthog',
       url: SERVER_URL,
       returnTarget: RETURN_TARGET,
@@ -257,7 +229,9 @@ describe('begin', () => {
 
     expect((await gatewayOver(db).begin(cloudArgs)).ok).toBe(true)
 
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthRefusal).toBeNull()
     expect(row?.oauthRefusedAt).toBeNull()
   })

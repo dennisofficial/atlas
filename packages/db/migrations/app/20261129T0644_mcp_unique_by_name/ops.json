@@ -1,0 +1,187 @@
+[
+  {
+    "id": "data.delete-repo-mcp-servers",
+    "label": "Delete the repo-defined MCP servers before the owner and name unique constraints are added",
+    "operationClass": "data",
+    "target": {
+      "id": "table.McpServer",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "McpServer"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Delete the repo-defined MCP servers before the owner and name unique constraints are added",
+        "sql": "DELETE FROM \"public\".\"McpServer\" WHERE \"source\" = 'repo'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "setDefault.McpServer.source",
+    "label": "Set default on \"McpServer\".\"source\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "source",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"source\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "source"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"source\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" ALTER COLUMN \"source\" SET DEFAULT 'cloud'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "unique.McpServer.McpServer_groupId_name_key",
+    "label": "Add unique constraint on \"McpServer\" (groupId, name)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "McpServer_groupId_name_key",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"McpServer_groupId_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_groupId_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"McpServer_groupId_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" ADD CONSTRAINT \"McpServer_groupId_name_key\" UNIQUE (\"groupId\", \"name\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"McpServer_groupId_name_key\" exists on (groupId, name)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "McpServer_groupId_name_key",
+          "public",
+          "\"public\".\"McpServer\"",
+          "u",
+          "[\"groupId\",\"name\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.McpServer.McpServer_projectId_name_key",
+    "label": "Add unique constraint on \"McpServer\" (projectId, name)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "McpServer_projectId_name_key",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"McpServer_projectId_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_projectId_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"McpServer_projectId_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" ADD CONSTRAINT \"McpServer_projectId_name_key\" UNIQUE (\"projectId\", \"name\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"McpServer_projectId_name_key\" exists on (projectId, name)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "McpServer_projectId_name_key",
+          "public",
+          "\"public\".\"McpServer\"",
+          "u",
+          "[\"projectId\",\"name\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.McpServer.McpServer_userId_name_key",
+    "label": "Add unique constraint on \"McpServer\" (userId, name)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "McpServer_userId_name_key",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"McpServer_userId_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_userId_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"McpServer_userId_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" ADD CONSTRAINT \"McpServer_userId_name_key\" UNIQUE (\"userId\", \"name\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"McpServer_userId_name_key\" exists on (userId, name)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "McpServer_userId_name_key",
+          "public",
+          "\"public\".\"McpServer\"",
+          "u",
+          "[\"userId\",\"name\"]"
+        ]
+      }
+    ]
+  }
+]

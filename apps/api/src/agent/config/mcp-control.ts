@@ -2,7 +2,6 @@ import { createDb, createPool, type Db } from '@dltech/atlas-db'
 import {
   EMcpToken,
   MacOfflineError,
-  type McpServerSource,
   type McpToken,
   type PodMcpControl,
   type PodMcpProxyTransport,
@@ -14,6 +13,7 @@ import {
   type MacChannel,
   type MacLink,
 } from '../mac-link/port'
+import { MCP_SERVER_COLUMNS } from '../../_lib/mcp-server-columns'
 import { browserReturnsOf } from '../browser-return/from-env'
 import { mcpOauthGatewayOf, type McpOauthGateway } from '../mcp-oauth'
 import { sameServerUrl } from '../mcp-oauth/seal'
@@ -38,7 +38,6 @@ type Owner = {
 
 type ServerRow = {
   name: string
-  source: string
   sealedSpec: string | null
   oauthStatus: string | null
   oauthSealed: string | null
@@ -109,25 +108,15 @@ export const mcpControlOf = (args: {
     return await read
   }
 
-  const rowsFor = async (args2: {
-    owner: Owner
-    source: McpServerSource
-    name: string
-  }): Promise<readonly ServerRow[]> => {
-    const servers = args.db.orm.public.McpServer
-    const user = await servers
-      .where({ userId: args2.owner.userId, source: args2.source, name: args2.name })
-      .all()
+  const rowsFor = async (args2: { owner: Owner; name: string }): Promise<readonly ServerRow[]> => {
+    const servers = args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS)
+    const user = await servers.where({ userId: args2.owner.userId, name: args2.name }).all()
     if (args2.owner.projectId === null) return user
     const [group, project] = await Promise.all([
       args2.owner.groupId === null
         ? Promise.resolve([])
-        : servers
-            .where({ groupId: args2.owner.groupId, source: args2.source, name: args2.name })
-            .all(),
-      servers
-        .where({ projectId: args2.owner.projectId, source: args2.source, name: args2.name })
-        .all(),
+        : servers.where({ groupId: args2.owner.groupId, name: args2.name }).all(),
+      servers.where({ projectId: args2.owner.projectId, name: args2.name }).all(),
     ])
     return [...user, ...group, ...project]
   }
@@ -144,12 +133,7 @@ export const mcpControlOf = (args: {
     return matched?.oauthRefusal ?? null
   }
 
-  const tokenOf = async (args2: {
-    owner: Owner
-    name: string
-    source: McpServerSource
-    url: string
-  }): Promise<McpToken> => {
+  const tokenOf = async (args2: { owner: Owner; name: string; url: string }): Promise<McpToken> => {
     const rows = await rowsFor(args2)
     const row = rows.find((candidate) => sameServerUrl(candidate.oauthServerUrl, args2.url))
     const refusal = refusalAtUrl({ rows, url: args2.url })
@@ -162,7 +146,6 @@ export const mcpControlOf = (args: {
       userId: args2.owner.userId,
       ...(args2.owner.projectId === null ? {} : { projectId: args2.owner.projectId }),
       ...(args2.owner.groupId === null ? {} : { groupId: args2.owner.groupId }),
-      source: args2.source,
       name: args2.name,
       url: args2.url,
     })
@@ -191,7 +174,6 @@ export const mcpControlOf = (args: {
         userId: owner.userId,
         ...(owner.projectId === null ? {} : { projectId: owner.projectId }),
         ...(owner.groupId === null ? {} : { groupId: owner.groupId }),
-        source: request.source,
         name: request.name,
         url: request.url,
         returnTarget: { surface: 'web', screen: { kind: 'session', id: sessionId } },

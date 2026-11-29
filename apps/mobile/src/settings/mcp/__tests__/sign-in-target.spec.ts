@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EMcpOauthGrantStatus, EMcpServerSource, type McpOauthServer } from '@dltech/atlas-wire/web'
+import { EMcpOauthGrantStatus, type McpOauthServer } from '@dltech/atlas-wire/web'
 
 import { signInTargetOf } from '../sign-in-target'
 
 const server: McpOauthServer = {
   id: 'mcps_row_1',
   name: 'linear',
-  source: EMcpServerSource.Cloud,
   url: 'https://mcp.linear.app/mcp',
   status: EMcpOauthGrantStatus.None,
 }

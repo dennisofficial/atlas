@@ -15279,6 +15279,10 @@
                 "source": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "cloud"
+                  },
                   "nullable": false,
                   "valueSet": {
                     "entityKind": "valueSet",
@@ -15306,7 +15310,6 @@
                   "index": {
                     "unique": [
                       "userId",
-                      "source",
                       "name"
                     ]
                   },
@@ -15331,7 +15334,6 @@
                   "index": {
                     "unique": [
                       "projectId",
-                      "source",
                       "name"
                     ]
                   },
@@ -15356,7 +15358,6 @@
                   "index": {
                     "unique": [
                       "groupId",
-                      "source",
                       "name"
                     ]
                   },
@@ -15397,6 +15398,13 @@
                 {
                   "columns": [
                     "groupId",
+                    "name"
+                  ],
+                  "name": "McpServer_groupId_name_key"
+                },
+                {
+                  "columns": [
+                    "groupId",
                     "source",
                     "name"
                   ],
@@ -15405,10 +15413,24 @@
                 {
                   "columns": [
                     "projectId",
+                    "name"
+                  ],
+                  "name": "McpServer_projectId_name_key"
+                },
+                {
+                  "columns": [
+                    "projectId",
                     "source",
                     "name"
                   ],
                   "name": "McpServer_projectId_source_name_key"
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "name"
+                  ],
+                  "name": "McpServer_userId_name_key"
                 },
                 {
                   "columns": [
@@ -19280,7 +19302,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4b0efa032438b801aabe2792310769aac79b16a4c84805813929e9c776dbfc1a"
+    "storageHash": "dc8f82e08197fd319c48a2f04dddac1644faf434a71a81d78b4212b7c6e80a8b"
   },
   "execution": {
     "executionHash": "0e6f989bb6c7c489039e329d87ab4c7469f87c12c726c4dcf40ed6296bf343c1",

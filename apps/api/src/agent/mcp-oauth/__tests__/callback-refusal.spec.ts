@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { seedOwner } from '../../config/__tests__/config-reader.fixture'
 import { callOf, failingReason, seedPending, tokenFetch } from './callback.fixture'
 import { TOKEN_ENDPOINT, json, restoreFetch, seedCloudServer, stubFetch } from './fixtures'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 
@@ -12,7 +13,8 @@ afterEach(restoreFetch)
 
 const REFUSED_AT = new Date('2026-11-20T12:00:00.000Z')
 
-const refusalOf = async (db: Db) => await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+const refusalOf = async (db: Db) =>
+  await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({ id: 'srv-posthog' })
 
 describe('a sign-in the provider refused', () => {
   it('reports a moved server url before the provider error and writes no refusal', async () => {

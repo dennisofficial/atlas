@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { dataOf, trpcMutation, trpcQuery } from '../session-trpc-test-app'
 import { seedSessionUsers } from '../../../test/web-settings.fake-db'
 import { buildProjectsApp, createProjectAs, PROJECT_BODY } from './projects.router.fixture'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 describe('project resources router', () => {
   useTestDatabase()
@@ -200,7 +201,7 @@ describe('project resources router', () => {
     await mutate({ path: 'removeMcpServer', token, input: { projectId, name: 'x' } }).expect(404)
     await query({ path: 'getSandbox', input: { projectId: 'missing' } }).expect(404)
     expect(await db.orm.public.ProjectSecret.where((row) => row.id.neq('')).all()).toHaveLength(0)
-    expect(await db.orm.public.McpServer.where({ source: 'cloud' }).all()).toHaveLength(0)
+    expect(await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).all()).toHaveLength(0)
   })
 
   it('rejects an unknown property with 400', async () => {

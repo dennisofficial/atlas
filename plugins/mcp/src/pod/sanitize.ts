@@ -37,7 +37,6 @@ export const specHashOf = (entry: LoadedMcpEntry): string =>
 export const configuredServerOf = (entry: LoadedMcpEntry): McpConfiguredServer => ({
   name: entry.name,
   origin: entry.origin,
-  source: entry.source,
   definedIn: entry.definedIn,
   transport: configuredTransportOf(entry),
   proxy: entry.proxy === true,

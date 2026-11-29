@@ -102,7 +102,6 @@ describe('the mcp panel', () => {
           {
             id: 'mcp_1',
             name: 'linear',
-            source: 'cloud',
             url: 'https://mcp.example.test',
             status: 'none',
           } as McpOauthServer,

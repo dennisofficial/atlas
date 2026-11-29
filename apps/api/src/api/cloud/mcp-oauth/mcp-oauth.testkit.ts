@@ -1,4 +1,3 @@
-import { EMcpServerSource } from '@dltech/atlas-wire'
 import { EnvService } from '../../../_core/config/env/env.service'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { InProcessRefreshLock } from '../../../_lib/refresh-lock/refresh-lock'
@@ -79,7 +78,6 @@ export const addCloudServer = async (
     projectId: projectId ?? null,
     groupId: groupId ?? null,
     name,
-    source: EMcpServerSource.Cloud,
     sealedSpec,
     oauthServerUrl: null,
     oauthSealed: null,
@@ -125,7 +123,6 @@ export const accessArgs = (
 ) => ({
   userId: args.userId ?? 'user-a',
   name: server.name,
-  source: server.source,
   url: args.url ?? SERVER,
   ...(args.rejectedAccessToken === undefined
     ? {}

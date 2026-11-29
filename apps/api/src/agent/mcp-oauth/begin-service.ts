@@ -70,7 +70,6 @@ export class McpOauthBeginService {
       userId: input.userId,
       ...(row.projectId === null ? {} : { projectId: row.projectId }),
       ...(row.groupId === null ? {} : { groupId: row.groupId }),
-      source: 'cloud',
       name: row.name,
       url: serverUrl,
       returnTarget: { surface: body.surface, screen: body.screen },
