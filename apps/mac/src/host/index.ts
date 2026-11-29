@@ -15,7 +15,7 @@ import { createDeviceId } from './mac-link/device-id'
 import type { IPanePort } from './pane-routes'
 import { defaultDesktopHome } from './desktop-home'
 import { createHostHandler } from './router'
-import { HOST_TLS_PORT_FILE, startOnStablePort, startOnStablePortAsync } from './stable-port'
+import { HOST_PORT_FILE, HOST_TLS_PORT_FILE, startOnStablePort } from './stable-port'
 import { serveHttp2 } from './http2-server'
 import { createSelfSignedCert } from './tls/self-signed'
 import type { IDesktopUpdatesPort } from './update-routes'
@@ -164,12 +164,12 @@ export async function createDesktopHost({
     })
     boundPort = started.port as number
     selfHost = `127.0.0.1:${boundPort}`
-    return started
+    return { server: started, port: boundPort }
   }
-  const server =
+  const { server } =
     stablePortHome === undefined
       ? serveOn(port ?? 0)
-      : startOnStablePort({ home: stablePortHome, start: serveOn })
+      : await startOnStablePort({ home: stablePortHome, file: HOST_PORT_FILE, start: serveOn })
 
   const tls = createSelfSignedCert({ now: Date.now() })
   let secureSelfHost = ''
@@ -183,7 +183,7 @@ export async function createDesktopHost({
   const secure =
     stablePortHome === undefined
       ? await serveSecure(0)
-      : await startOnStablePortAsync({
+      : await startOnStablePort({
           home: stablePortHome,
           file: HOST_TLS_PORT_FILE,
           start: serveSecure,

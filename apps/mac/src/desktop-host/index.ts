@@ -66,5 +66,5 @@ const stop = async () => {
   await nextServer.stop()
 }
 
-process.on('SIGTERM', () => void stop())
-process.on('SIGINT', () => void stop())
+process.on('SIGTERM', () => void stop().finally(() => process.exit(0)))
+process.on('SIGINT', () => void stop().finally(() => process.exit(0)))

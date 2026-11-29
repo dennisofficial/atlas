@@ -39,3 +39,17 @@ export function startHost({ script, bun, environment, timeoutMs = START_TIMEOUT_
   })
   return { child, host, output: () => output }
 }
+
+const STOP_TIMEOUT_MS = 5_000
+
+export function stopHost({ child, timeoutMs = STOP_TIMEOUT_MS }) {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve()
+    })
+    child.kill('SIGTERM')
+  })
+}
