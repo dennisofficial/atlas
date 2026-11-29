@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Children, type ReactNode } from 'react'
 import { LoaderCircleIcon } from 'lucide-react'
 
 import { Trace } from '#components/trace'
@@ -46,9 +46,9 @@ export function WorkSummary({
           status={running ? 'running' : undefined}
           autoOpen={defaultOpen === undefined ? running : undefined}
           defaultOpen={defaultOpen}
-          contentClassName="flex flex-col gap-2"
+          contentClassName="mb-0 flex flex-col gap-2"
         >
-          {children}
+          {Children.count(children) > 0 ? children : undefined}
         </Step>
       </Trace>
     </div>

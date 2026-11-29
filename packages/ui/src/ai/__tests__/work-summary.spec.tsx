@@ -52,6 +52,29 @@ describe('WorkSummary', () => {
     expect(html).toContain('child step')
   })
 
+  it('renders no empty panel while running with no steps yet', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="2s" running stepCount={0}>
+        {[]}
+      </WorkSummary>,
+    )
+
+    expect(html).toContain('Working for 2s')
+    expect(html).not.toContain('trace-collapsible-content')
+    expect(html).not.toContain('aria-expanded="')
+  })
+
+  it('pads the open panel evenly at the bottom', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="2m" running>
+        <span>child step</span>
+      </WorkSummary>,
+    )
+
+    expect(html).toContain('mb-0')
+    expect(html).not.toContain('mb-1')
+  })
+
   it('singularises a single step', () => {
     const html = renderToStaticMarkup(
       <WorkSummary duration="1m" stepCount={1}>
