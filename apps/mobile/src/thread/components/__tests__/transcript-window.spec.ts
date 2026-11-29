@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 
-const WINDOW_PROPS = ['windowSize', 'maxToRenderPerBatch', 'initialNumToRender']
+const WINDOW_PROPS = ['windowSize', 'maxToRenderPerBatch']
 
 const windowPropsOf = (source: string): string[] => {
   const file = ts.createSourceFile(

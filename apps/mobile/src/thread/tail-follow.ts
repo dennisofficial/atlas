@@ -65,3 +65,14 @@ export const pinOffsetOf = ({
   const bottom = scrollable - viewportHeight
   return Math.abs(bottom - offset) < PIN_SLOP_PX ? undefined : bottom
 }
+
+export const hasMeasuredLayout = ({
+  contentHeight,
+  viewportHeight,
+}: Pick<TTailPin, 'contentHeight' | 'viewportHeight'>): boolean =>
+  contentHeight > 0 && viewportHeight > 0
+
+export const fillsViewport = ({
+  contentHeight,
+  viewportHeight,
+}: Pick<TTailPin, 'contentHeight' | 'viewportHeight'>): boolean => contentHeight >= viewportHeight

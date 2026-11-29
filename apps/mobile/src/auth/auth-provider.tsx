@@ -21,6 +21,7 @@ import { fetchSession, revokeSession, signInWithPassword } from './session'
 import { EHandoffResult, runHandoffSignIn } from './sign-in-flow'
 import { createPendingRevokeStorage, createTokenStore } from './token-store'
 import { clearSettingsCache } from '../settings/settings-storage'
+import { clearWarmCaches } from '../storage/clear-warm-caches'
 import { selectedSessionStore } from '../sessions/selected-session'
 import { clearSessionLog } from '../thread/session/session-cache'
 import { XhrEventSource } from '../thread/session/xhr-event-source'
@@ -191,6 +192,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     dispatch({ type: EAuthEvent.SignOut })
     await store.clear()
     selectedSessionStore().select(null)
+    clearWarmCaches()
     await Promise.all([clearSessionLog(), clearSettingsCache()])
     if (bearer === undefined) return
     if (pushDeviceId !== undefined) {
