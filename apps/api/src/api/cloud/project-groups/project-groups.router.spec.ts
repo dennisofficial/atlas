@@ -2,7 +2,8 @@ import type { INestApplication, Provider } from '@nestjs/common'
 import { GithubService } from '@dltech/atlas-github'
 import { db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
-import type { ProjectGroup, ProjectGroupList } from '@dltech/atlas-wire'
+import { encodeSettingValue } from '@dltech/atlas-wire/web'
+import type { ProjectGroup, ProjectGroupList, SandboxUsage } from '@dltech/atlas-wire'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { seedProject, seedSessionUsers } from '../../../test/web-settings.fake-db'
 import { ProjectsService } from '../projects/projects.service'
@@ -112,5 +113,37 @@ describe('projectGroups router', () => {
     await save('session-a', { name: '   ' }).expect(400)
     await save('session-a', { name: 'x'.repeat(81) }).expect(400)
     expect(await list()).toEqual({ groups: [] })
+  })
+
+  it('reports the sandbox values each group and project of the user sets', async () => {
+    await seedProject({ id: 'prj_1', ownerUserId: 'user-a' })
+    await seedProject({ id: 'prj_2', ownerUserId: 'user-a' })
+    await seedProject({ id: 'prj_other', ownerUserId: 'user-b' })
+    const group = await createGroup()
+    await assign('session-a', { projectId: 'prj_1', groupId: group.id }).expect(200)
+    await db.orm.public.GroupSetting.create({
+      id: 'gset_1',
+      groupId: group.id,
+      key: 'sandbox.vcpus',
+      value: encodeSettingValue(2),
+    })
+    await db.orm.public.GroupSetting.create({
+      id: 'gset_2',
+      groupId: group.id,
+      key: 'sandbox.memoryGb',
+      value: encodeSettingValue(4),
+    })
+    await db.orm.public.Project.where({ id: 'prj_1' }).update({ sandboxDiskGb: 40 })
+
+    const usage = await trpcQuery({ app, path: 'projectGroups.sandboxUsage', token: 'session-a' })
+    const body = dataOf(usage.body) as SandboxUsage
+
+    expect(body.groups).toEqual([
+      { id: group.id, name: 'Comp AI', vcpus: 2, memoryGb: 4, diskGb: null },
+    ])
+    expect(body.projects).toEqual([
+      { id: 'prj_1', name: 'prj_1', groupId: group.id, vcpus: null, memoryGb: null, diskGb: 40 },
+      { id: 'prj_2', name: 'prj_2', groupId: null, vcpus: null, memoryGb: null, diskGb: null },
+    ])
   })
 })
