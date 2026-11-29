@@ -9,14 +9,14 @@ import {
   orderSkills,
 } from '../skill-list-order'
 
-function summary(name: string, usedCount30d: number): SkillSummary {
+function summary(name: string, usedCount: number): SkillSummary {
   return {
     name,
     description: '',
     fileCount: 1,
     sizeBytes: 10,
     updatedAt: '2026-11-01T00:00:00Z',
-    usage: { usedCount30d, lastUsedAt: null },
+    usage: { usedCount, lastUsedAt: null },
     origin: ESkillOrigin.Personal,
     overridesBuiltIn: false,
   }

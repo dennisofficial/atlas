@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:
 import { act, type ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
 import type { SkillSummary } from '@dltech/atlas-wire/web'
-import { ESkillScope } from '@dltech/atlas-wire/web'
+import { DEFAULT_SKILL_USAGE_PERIOD, ESkillScope, ESkillUsagePeriod } from '@dltech/atlas-wire/web'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
 const pushed: string[] = []
@@ -15,18 +15,14 @@ mock.module('next/navigation', () => ({
 const { SkillsTable, SkillsListPage } = await import('../skills-list-view')
 const originalFetch = globalThis.fetch
 
-function summary(
-  name: string,
-  usedCount30d: number,
-  extra: Partial<SkillSummary> = {},
-): SkillSummary {
+function summary(name: string, usedCount: number, extra: Partial<SkillSummary> = {}): SkillSummary {
   return {
     name,
     description: '',
     fileCount: 1,
     sizeBytes: 10,
     updatedAt: '2026-11-01T00:00:00Z',
-    usage: { usedCount30d, lastUsedAt: null },
+    usage: { usedCount, lastUsedAt: null },
     origin: 'personal',
     overridesBuiltIn: false,
     ...extra,
@@ -62,11 +58,16 @@ afterEach(async () => {
   globalThis.fetch = originalFetch
 })
 
-async function renderTable(skills: SkillSummary[] = SKILLS): Promise<HTMLDivElement> {
+async function renderTable(
+  skills: SkillSummary[] = SKILLS,
+  period: ESkillUsagePeriod = DEFAULT_SKILL_USAGE_PERIOD,
+): Promise<HTMLDivElement> {
   const node: ReactNode = (
     <SkillsTable
       skills={skills}
       now={Date.now()}
+      period={period}
+      onPeriodChange={() => {}}
       title="Skills"
       description="desc"
       detailHref={DETAIL_HREF}
@@ -145,12 +146,44 @@ describe('Skills page separate usage', () => {
     await act(async () =>
       usage.resolve(
         Response.json({
-          result: { data: { usage: { review: { usedCount30d: 9, lastUsedAt: null } } } },
+          result: { data: { usage: { review: { usedCount: 9, lastUsedAt: null } } } },
         }),
       ),
     )
     await act(async () => new Promise((done) => setTimeout(done, 20)))
-    expect(rowNamed(element, 'review').textContent).toContain('Used 9×')
+    expect(rowNamed(element, 'review').textContent).toContain('Used 9 times')
+    client.clear()
+  })
+
+  it('refetches only usage when the period changes and labels the options', async () => {
+    const { element, usage, calls, client } = await renderPage()
+    await act(async () =>
+      usage.resolve(
+        Response.json({
+          result: { data: { usage: { review: { usedCount: 9, lastUsedAt: null } } } },
+        }),
+      ),
+    )
+    await act(async () => new Promise((done) => setTimeout(done, 20)))
+    const group = element.querySelector('[aria-label="Usage period"]')
+    const labels = [...(group?.querySelectorAll('button') ?? [])].map((item) => item.textContent)
+    expect(labels).toEqual(['7 days', '30 days', 'All time'])
+    const week = [...(group?.querySelectorAll('button') ?? [])].find(
+      (item) => item.textContent === '7 days',
+    )
+    if (week === undefined) throw new Error('no 7 days option')
+    await click(week)
+    await act(async () => new Promise((done) => setTimeout(done, 20)))
+    const usageCalls = calls.filter((url) => url.includes('skills.usage'))
+    expect(usageCalls).toHaveLength(2)
+    expect(
+      JSON.parse(new URL(usageCalls[0] ?? '', 'http://test').searchParams.get('input') ?? '{}'),
+    ).toMatchObject({ period: '30d' })
+    expect(
+      JSON.parse(new URL(usageCalls[1] ?? '', 'http://test').searchParams.get('input') ?? '{}'),
+    ).toMatchObject({ period: '7d' })
+    expect(calls.filter((url) => url.includes('skills.list'))).toHaveLength(1)
+    expect(rowNamed(element, 'review').textContent).toContain('—')
     client.clear()
   })
 
@@ -225,6 +258,15 @@ describe('SkillsTable sort headers', () => {
       (row) => row.querySelector('a')?.textContent,
     )
     expect(names).toEqual(['memory', 'tdd', 'stale'])
+  })
+})
+
+describe('SkillsTable usage period', () => {
+  it('words an empty usage by the period without naming a period in the cell', async () => {
+    const week = await renderTable([summary('stale', 0)], ESkillUsagePeriod.Week)
+    expect(rowNamed(week, 'stale').textContent).toContain('Not used')
+    const all = await renderTable([summary('stale', 0)], ESkillUsagePeriod.All)
+    expect(rowNamed(all, 'stale').textContent).toContain('Never used')
   })
 })
 

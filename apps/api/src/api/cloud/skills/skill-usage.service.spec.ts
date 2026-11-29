@@ -1,16 +1,55 @@
 import { useTestDatabase } from '@dltech/atlas-db/testing'
-import { ESkillScope, type SkillUsage } from '@dltech/atlas-wire'
+import { ESkillScope, ESkillUsagePeriod, type SkillUsage } from '@dltech/atlas-wire'
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { legacyUsageSql, NOW, seedUsageFixture, USER } from './skill-usage.fixture'
+import {
+  DAY_MS,
+  legacyUsageSql,
+  MONTHLY_AGE_DAYS,
+  NOW,
+  seedUsageFixture,
+  USER,
+} from './skill-usage.fixture'
 import { SkillUsageService, usageStatement } from './skill-usage.service'
 
-type UsageRow = { key: string | null; usedCount30d: number; lastUsedAt: Date | null }
+type UsageRow = { key: string | null; usedCount: number; lastUsedAt: Date | null }
 
 const scopes = [
   { scope: ESkillScope.Personal, multiplier: 4 },
   { scope: ESkillScope.Project, projectId: 'project-a', multiplier: 1 },
   { scope: ESkillScope.Group, groupId: 'group-a', multiplier: 2 },
 ] as const
+
+const periods = [
+  { period: ESkillUsagePeriod.Week, days: 7, extraSkills: [] },
+  { period: ESkillUsagePeriod.Month, days: 30, extraSkills: ['monthly'] },
+  { period: ESkillUsagePeriod.All, days: null, extraSkills: ['monthly', 'expired'] },
+] as const
+
+const SKILL_NAMES = ['review', 'escaped', 'monthly', 'expired']
+
+const lastUsedOf = (skill: string): string => {
+  if (skill === 'review') return NOW.toISOString()
+  if (skill === 'escaped') return new Date(NOW.getTime() - 8 * 60_000).toISOString()
+  if (skill === 'monthly') return new Date(NOW.getTime() - MONTHLY_AGE_DAYS * DAY_MS).toISOString()
+  return new Date(NOW.getTime() - 31 * DAY_MS).toISOString()
+}
+
+const expectedUsageOf = ({
+  skills,
+  multiplier,
+}: {
+  skills: readonly string[]
+  multiplier: number
+}) =>
+  new Map<string, SkillUsage>(
+    skills.map((skill) => [
+      skill,
+      {
+        usedCount: (skill === 'review' || skill === 'escaped' ? 2 : 1) * multiplier,
+        lastUsedAt: lastUsedOf(skill),
+      },
+    ]),
+  )
 
 const normalize = (rows: UsageRow[]) =>
   new Map<string, SkillUsage>(
@@ -20,7 +59,7 @@ const normalize = (rows: UsageRow[]) =>
         : [
             [
               row.key,
-              { usedCount30d: row.usedCount30d, lastUsedAt: row.lastUsedAt?.toISOString() ?? null },
+              { usedCount: row.usedCount, lastUsedAt: row.lastUsedAt?.toISOString() ?? null },
             ],
           ],
     ),
@@ -31,32 +70,44 @@ describe('SkillUsageService candidate scan', () => {
   const usage = new SkillUsageService()
   beforeEach(seedUsageFixture)
 
-  for (const scope of scopes) {
-    it(`preserves legacy counts and timestamps for ${scope.scope} scope`, async () => {
-      const { pool } = testDb()
-      const projectId = 'projectId' in scope ? scope.projectId : undefined
-      const groupId = 'groupId' in scope ? scope.groupId : undefined
-      const baseline = await pool.query<UsageRow>(legacyUsageSql, [USER, projectId, groupId])
-      const actual = await usage.usageFor({
-        userId: USER,
-        ...scope,
-        skillNames: ['review', 'escaped', 'expired'],
+  for (const { period, days, extraSkills } of periods) {
+    for (const scope of scopes) {
+      it(`preserves legacy counts and timestamps for ${scope.scope} scope over ${period}`, async () => {
+        const { pool } = testDb()
+        const projectId = 'projectId' in scope ? scope.projectId : undefined
+        const groupId = 'groupId' in scope ? scope.groupId : undefined
+        const baseline = await pool.query<UsageRow>(legacyUsageSql, [
+          USER,
+          projectId,
+          groupId,
+          days,
+        ])
+        const actual = await usage.usageFor({
+          userId: USER,
+          ...scope,
+          period,
+          skillNames: SKILL_NAMES,
+        })
+        expect(actual).toEqual(normalize(baseline.rows))
+        expect(actual).toEqual(
+          expectedUsageOf({
+            skills: ['review', 'escaped', ...extraSkills],
+            multiplier: scope.multiplier,
+          }),
+        )
       })
-      expect(actual).toEqual(normalize(baseline.rows))
-      expect(actual).toEqual(
-        new Map([
-          ['review', { usedCount30d: 2 * scope.multiplier, lastUsedAt: NOW.toISOString() }],
-          [
-            'escaped',
-            {
-              usedCount30d: 2 * scope.multiplier,
-              lastUsedAt: new Date(NOW.getTime() - 8 * 60_000).toISOString(),
-            },
-          ],
-        ]),
-      )
-    })
+    }
   }
+
+  it('counts the last 30 days when no period is given', async () => {
+    const actual = await usage.usageFor({
+      userId: USER,
+      scope: ESkillScope.Project,
+      projectId: 'project-a',
+      skillNames: SKILL_NAMES,
+    })
+    expect([...actual.keys()].sort()).toEqual(['escaped', 'monthly', 'review'])
+  })
 
   it('does not scan when no skills are requested', async () => {
     expect(
@@ -64,7 +115,7 @@ describe('SkillUsageService candidate scan', () => {
     ).toEqual(new Map())
   })
 
-  it('uses the partial candidate index for every scope', async () => {
+  it('uses the partial candidate index for every scope and period', async () => {
     const { pool } = testDb()
     await pool.query(`INSERT INTO "Event" ("threadId", seq, id, epoch, type, "runId", at, "prevHash", hash, canonical)
       SELECT 'thread-a', n, 'noise-' || n, 1, 'tool-called', 'run', now(), 'h', 'h',
@@ -76,9 +127,12 @@ describe('SkillUsageService candidate scan', () => {
     )
     const indexName = indexes.rows[0]?.indexname
     expect(indexName).toBeDefined()
-    for (const scope of scopes) {
+    for (const { period, scope } of periods.flatMap(({ period }) =>
+      scopes.map((scope) => ({ period, scope })),
+    )) {
       const args = {
         userId: USER,
+        period,
         ...('projectId' in scope ? { projectId: scope.projectId } : {}),
         ...('groupId' in scope ? { groupId: scope.groupId } : {}),
       }
@@ -89,6 +143,7 @@ describe('SkillUsageService candidate scan', () => {
           USER,
           'projectId' in scope ? scope.projectId : null,
           'groupId' in scope ? scope.groupId : null,
+          30,
         ],
       )
       const result = await pool.query<{ 'QUERY PLAN': string }>(

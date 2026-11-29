@@ -147,7 +147,7 @@ describe('SkillsRouter', () => {
         name: 'review',
         description: 'review code',
         fileCount: 2,
-        usage: { usedCount30d: 0, lastUsedAt: null },
+        usage: { usedCount: 0, lastUsedAt: null },
         origin: 'personal',
         overridesBuiltIn: false,
       },
@@ -340,6 +340,12 @@ describe('SkillsRouter', () => {
       path: 'SKILL.md',
       ...fileOf(skillMd({ name: 'review', description: 'r' })),
     }).expect(200)
+    await put('session-a', {
+      scope: 'personal',
+      skill: 'stale',
+      path: 'SKILL.md',
+      ...fileOf(skillMd({ name: 'stale', description: 's' })),
+    }).expect(200)
     await createProject({ ownerUserId: USER_A, id: 'proj-a' })
     await put('session-a', {
       scope: 'project',
@@ -406,7 +412,7 @@ describe('SkillsRouter', () => {
       input: { scope: 'personal' },
     }).expect(200)
     expect(dataOf(personal.body)).toMatchObject({
-      usage: { review: { usedCount30d: 2, lastUsedAt: recent.toISOString() } },
+      usage: { review: { usedCount: 2, lastUsedAt: recent.toISOString() } },
     })
 
     const project = await trpcQuery({
@@ -416,8 +422,32 @@ describe('SkillsRouter', () => {
       input: { scope: 'project', projectId: 'proj-a' },
     }).expect(200)
     expect(dataOf(project.body)).toMatchObject({
-      usage: { deploy: { usedCount30d: 1, lastUsedAt: recent.toISOString() } },
+      usage: { deploy: { usedCount: 1, lastUsedAt: recent.toISOString() } },
     })
+
+    const usageOf = async (period: string) =>
+      dataOf(
+        (
+          await trpcQuery({
+            app,
+            path: 'skills.usage',
+            token: 'session-a',
+            input: { scope: 'personal', period },
+          }).expect(200)
+        ).body,
+      ) as { usage: Record<string, { usedCount: number }> }
+    expect((await usageOf('30d')).usage.stale?.usedCount).toBe(0)
+    expect((await usageOf('7d')).usage.review?.usedCount).toBe(2)
+    expect((await usageOf('all')).usage.stale).toMatchObject({
+      usedCount: 1,
+      lastUsedAt: old.toISOString(),
+    })
+    await trpcQuery({
+      app,
+      path: 'skills.usage',
+      token: 'session-a',
+      input: { scope: 'personal', period: '90d' },
+    }).expect(400)
   })
 
   it('derives and persists an empty description from SKILL.md on list', async () => {

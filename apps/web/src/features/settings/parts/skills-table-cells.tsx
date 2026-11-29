@@ -1,7 +1,7 @@
 'use client'
 
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
-import type { SkillSummary } from '@dltech/atlas-wire/web'
+import type { ESkillUsagePeriod, SkillSummary } from '@dltech/atlas-wire/web'
 
 import { TableHead } from '@dltech/atlas-ui/components/table'
 
@@ -43,9 +43,17 @@ export function SortableHead({
   )
 }
 
-export function UsageCell({ skill, now }: { skill: SkillSummary; now: number }) {
-  const { usageLabel, lastUsedLabel } = skillUsageViewOf({ skill, now })
-  if (skill.usagePending || skill.usage.usedCount30d === 0) {
+export function UsageCell({
+  skill,
+  now,
+  period,
+}: {
+  skill: SkillSummary
+  now: number
+  period: ESkillUsagePeriod
+}) {
+  const { usageLabel, lastUsedLabel } = skillUsageViewOf({ skill, now, period })
+  if (skill.usagePending || skill.usage.usedCount === 0) {
     return <span className="text-xs text-muted-foreground">{usageLabel}</span>
   }
   return (

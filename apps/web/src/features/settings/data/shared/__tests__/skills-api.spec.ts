@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 
-import { ESkillScope } from '@dltech/atlas-wire/web'
+import { ESkillScope, ESkillUsagePeriod } from '@dltech/atlas-wire/web'
 
 import { trpcBodyOf } from '@/lib/__tests__/trpc-body'
 
@@ -77,24 +77,28 @@ describe('skills api', () => {
             fileCount: 1,
             sizeBytes: 120,
             updatedAt: '2026-11-01T00:00:00Z',
-            usage: { usedCount30d: 4, lastUsedAt: '2026-11-02T00:00:00Z' },
+            usage: { usedCount: 4, lastUsedAt: '2026-11-02T00:00:00Z' },
           },
         ],
       })
     const skills = await listSkills({ scope: ESkillScope.Personal })
-    expect(skills[0]?.usage.usedCount30d).toBe(4)
+    expect(skills[0]?.usage.usedCount).toBe(4)
     expect(calls[0]?.url).toContain('/v1/trpc/skills.list')
   })
 
   it('loads usage separately for the same scope', async () => {
-    reply = () => ok({ usage: { atlas: { usedCount30d: 6, lastUsedAt: null } } })
-    const result = await listSkillUsage({ scope: ESkillScope.Group, groupId: 'group-1' })
-    expect(result.usage.atlas?.usedCount30d).toBe(6)
+    reply = () => ok({ usage: { atlas: { usedCount: 6, lastUsedAt: null } } })
+    const result = await listSkillUsage({
+      target: { scope: ESkillScope.Group, groupId: 'group-1' },
+      period: ESkillUsagePeriod.All,
+    })
+    expect(result.usage.atlas?.usedCount).toBe(6)
     const url = new URL(calls[0]?.url ?? '', 'http://test')
     expect(url.pathname).toContain('/v1/trpc/skills.usage')
     expect(JSON.parse(url.searchParams.get('input') ?? '{}')).toEqual({
       scope: 'group',
       groupId: 'group-1',
+      period: 'all',
     })
   })
 

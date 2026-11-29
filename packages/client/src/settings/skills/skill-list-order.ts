@@ -55,5 +55,5 @@ export function orderSkills({
   if (sort.key === ESkillSortKey.Name) {
     return ordered.sort((a, b) => a.name.localeCompare(b.name) * sign)
   }
-  return ordered.sort((a, b) => (a.usage.usedCount30d - b.usage.usedCount30d) * sign)
+  return ordered.sort((a, b) => (a.usage.usedCount - b.usage.usedCount) * sign)
 }

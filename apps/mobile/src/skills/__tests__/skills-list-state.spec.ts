@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { ESkillSortKey, ESortDirection } from '@dltech/atlas-client/settings'
 import { EConfigLayer } from '@dltech/atlas-core'
-import { ESkillOrigin, ESkillScope, type SkillSummary } from '@dltech/atlas-wire/web'
+import {
+  ESkillOrigin,
+  ESkillScope,
+  ESkillUsagePeriod,
+  type SkillSummary,
+} from '@dltech/atlas-wire/web'
 
 import {
   deleteConfirmCopyOf,
@@ -14,18 +19,14 @@ import {
   toggleSelected,
 } from '../skills-list-state'
 
-function summary(
-  name: string,
-  usedCount30d: number,
-  extra: Partial<SkillSummary> = {},
-): SkillSummary {
+function summary(name: string, usedCount: number, extra: Partial<SkillSummary> = {}): SkillSummary {
   return {
     name,
     description: '',
     fileCount: 1,
     sizeBytes: 2048,
     updatedAt: '2026-11-01T00:00:00Z',
-    usage: { usedCount30d, lastUsedAt: null },
+    usage: { usedCount, lastUsedAt: null },
     origin: ESkillOrigin.Personal,
     overridesBuiltIn: false,
     ...extra,
@@ -67,10 +68,20 @@ describe('skillMetaLineOf', () => {
 
   it('reads usage, files, size and updated date', () => {
     expect(skillMetaLineOf({ skill: summary('tdd', 5), now: NOW })).toBe(
-      'Used 5× in 30d, 1 file, 2.0 KB, Nov 1',
+      'Used 5 times, 1 file, 2.0 KB, Nov 1',
     )
     expect(skillMetaLineOf({ skill: summary('tdd', 5), now: NOW })).not.toContain('\u00b7')
-    expect(skillMetaLineOf({ skill: summary('tdd', 0), now: NOW })).toStartWith('Never used')
+    expect(skillMetaLineOf({ skill: summary('tdd', 0), now: NOW })).toStartWith('Not used')
+  })
+
+  it('words an unused skill by the period', () => {
+    const skill = summary('tdd', 0)
+    expect(skillMetaLineOf({ skill, now: NOW, period: ESkillUsagePeriod.All })).toStartWith(
+      'Never used',
+    )
+    expect(skillMetaLineOf({ skill, now: NOW, period: ESkillUsagePeriod.Week })).toStartWith(
+      'Not used',
+    )
   })
 
   it('keeps file metadata visible while usage is pending or failed', () => {
@@ -83,11 +94,11 @@ describe('skillMetaLineOf', () => {
     expect(
       skillMetaLineOf({
         skill: summary('tdd', 5, {
-          usage: { usedCount30d: 5, lastUsedAt: '2026-11-27T09:00:00Z' },
+          usage: { usedCount: 5, lastUsedAt: '2026-11-27T09:00:00Z' },
         }),
         now: NOW,
       }),
-    ).toBe('Used 5× in 30d, last used 3h ago, 1 file, 2.0 KB, Nov 1')
+    ).toBe('Used 5 times, last used 3h ago, 1 file, 2.0 KB, Nov 1')
   })
 })
 

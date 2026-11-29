@@ -5,6 +5,8 @@ import {
   skillListFilesRequestSchema,
   skillListReplySchema,
   skillUsageReplySchema,
+  skillUsageRequestSchema,
+  type SkillUsageRequest,
   skillListRequestSchema,
   skillFileContentSchema,
   skillLayersSchema,
@@ -44,10 +46,10 @@ export class SkillsRouter {
   }
 
   @Query({
-    input: skillListRequestSchema,
+    input: skillUsageRequestSchema,
     output: skillUsageReplySchema,
   })
-  usage(@Input() input: SkillScopeArgs, @Ctx() ctx: SessionTrpcCtx) {
+  usage(@Input() input: SkillUsageRequest, @Ctx() ctx: SessionTrpcCtx) {
     return this.skills.usageFor({ userId: ctx.auth.userId, ...input })
   }
 

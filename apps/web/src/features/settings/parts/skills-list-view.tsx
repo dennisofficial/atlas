@@ -3,8 +3,13 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { FolderTreeIcon, SearchIcon } from 'lucide-react'
-import { ESkillOrigin, type SkillSummary } from '@dltech/atlas-wire/web'
+import { FolderTreeIcon } from 'lucide-react'
+import {
+  DEFAULT_SKILL_USAGE_PERIOD,
+  ESkillOrigin,
+  type ESkillUsagePeriod,
+  type SkillSummary,
+} from '@dltech/atlas-wire/web'
 
 import { Badge } from '@dltech/atlas-ui/components/badge'
 import { Checkbox } from '@dltech/atlas-ui/components/checkbox'
@@ -21,11 +26,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@dltech/atlas-ui/components/empty'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '@dltech/atlas-ui/components/input-group'
 import {
   Table,
   TableBody,
@@ -53,6 +53,7 @@ import {
   visibleSkillsOf,
 } from '@dltech/atlas-client/settings'
 import { SortableHead, UsageCell } from './skills-table-cells'
+import { SkillsToolbar } from './skills-toolbar'
 import { SettingsPage } from '../settings-layout'
 import { SkillsTableSkeleton } from '../skeletons/skill-skeletons'
 
@@ -67,7 +68,8 @@ export function SkillsListPage({
   description: string
   detailHref: (name: string) => string
 }) {
-  const skills = useSkills(target)
+  const [period, setPeriod] = useState(DEFAULT_SKILL_USAGE_PERIOD)
+  const skills = useSkills({ target, period })
   return (
     <QueryPage
       query={skills.query}
@@ -79,6 +81,8 @@ export function SkillsListPage({
         <SkillsTable
           skills={snapshot.skills}
           now={snapshot.fetchedAt}
+          period={period}
+          onPeriodChange={setPeriod}
           title={title}
           description={description}
           detailHref={detailHref}
@@ -93,6 +97,8 @@ export function SkillsListPage({
 export function SkillsTable({
   skills,
   now,
+  period,
+  onPeriodChange,
   title,
   description,
   detailHref,
@@ -101,6 +107,8 @@ export function SkillsTable({
 }: {
   skills: SkillSummary[]
   now: number
+  period: ESkillUsagePeriod
+  onPeriodChange: (period: ESkillUsagePeriod) => void
   title: string
   description: string
   detailHref: (name: string) => string
@@ -113,7 +121,6 @@ export function SkillsTable({
   const [selected, setSelected] = useState<string[]>([])
   const [pendingDelete, setPendingDelete] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
-
   const visible = visibleSkillsOf({ skills, query: search, sort })
   const liveSelected = liveSelectedOf({ selected, visible })
 
@@ -151,17 +158,12 @@ export function SkillsTable({
       actions={<NewSkillDialog onCreate={handleCreate} busy={busy} />}
     >
       <div className="flex flex-col gap-3">
-        <InputGroup className="w-56">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Search skills"
-            placeholder="Search skills…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </InputGroup>
+        <SkillsToolbar
+          search={search}
+          onSearchChange={setSearch}
+          period={period}
+          onPeriodChange={onPeriodChange}
+        />
         {liveSelected.length > 0 ? (
           <MemorySelectionBar
             count={liveSelected.length}
@@ -203,7 +205,7 @@ export function SkillsTable({
                   sortKey={ESkillSortKey.Usage}
                   sort={sort}
                   onSort={handleSort}
-                  className="w-28"
+                  className="w-32"
                 />
                 <TableHead className="w-16">Files</TableHead>
                 <TableHead className="w-20">Size</TableHead>
@@ -262,7 +264,7 @@ export function SkillsTable({
                     </div>
                   </TableCell>
                   <TableCell>
-                    <UsageCell skill={skill} now={now} />
+                    <UsageCell skill={skill} now={now} period={period} />
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                     {skill.fileCount}

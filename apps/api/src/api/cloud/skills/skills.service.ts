@@ -16,6 +16,7 @@ import {
 import {
   ESkillOrigin,
   ESkillScope,
+  type ESkillUsagePeriod,
   SKILL_TEXT_EXTENSIONS,
   type SkillFileContent,
   type SkillFileMeta,
@@ -201,7 +202,9 @@ export class SkillsService {
     return derived
   }
 
-  async usageFor(args: Scope & { userId: string }): Promise<SkillUsageReply> {
+  async usageFor(
+    args: Scope & { userId: string; period?: ESkillUsagePeriod | undefined },
+  ): Promise<SkillUsageReply> {
     const skills = await db.orm.public.Skill.where(await this.ownerOf(args)).all()
     const names = new Set(skills.map((skill) => skill.name))
     if (args.scope === ESkillScope.Personal) {
@@ -210,7 +213,7 @@ export class SkillsService {
     const usage = await this.usage.usageFor({ ...args, skillNames: [...names] })
     return {
       usage: Object.fromEntries(
-        [...names].map((name) => [name, usage.get(name) ?? { usedCount30d: 0, lastUsedAt: null }]),
+        [...names].map((name) => [name, usage.get(name) ?? { usedCount: 0, lastUsedAt: null }]),
       ),
     }
   }
@@ -243,7 +246,7 @@ export class SkillsService {
         fileCount: own.length,
         sizeBytes: own.reduce((total, file) => total + file.size, 0),
         updatedAt: skill.updatedAt.toISOString(),
-        usage: { usedCount30d: 0, lastUsedAt: null },
+        usage: { usedCount: 0, lastUsedAt: null },
         usagePending: true,
         origin,
         overridesBuiltIn: isBuiltInSkillName(skill.name),
@@ -317,7 +320,7 @@ export class SkillsService {
       sizeBytes:
         skill.entry.sizeBytes + skill.files.reduce((total, file) => total + file.sizeBytes, 0),
       updatedAt: skill.updatedAt,
-      usage: { usedCount30d: 0, lastUsedAt: null },
+      usage: { usedCount: 0, lastUsedAt: null },
       usagePending: true,
       origin: ESkillOrigin.BuiltIn,
       overridesBuiltIn: false,

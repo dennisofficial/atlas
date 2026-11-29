@@ -1,6 +1,7 @@
 import { createApiClient } from '@dltech/atlas-api-router'
 import type {
   ESkillScope,
+  ESkillUsagePeriod,
   SkillFileContent,
   SkillFileMeta,
   SkillSummary,
@@ -19,8 +20,14 @@ const usageApi = createApiClient({
   queryDeadlineMs: 30_000,
 })
 
-export async function listSkillUsage(target: SkillScopeTarget): Promise<SkillUsageReply> {
-  return cloudCall(usageApi.skills.usage.query(target))
+export async function listSkillUsage({
+  target,
+  period,
+}: {
+  target: SkillScopeTarget
+  period: ESkillUsagePeriod
+}): Promise<SkillUsageReply> {
+  return cloudCall(usageApi.skills.usage.query({ ...target, period }))
 }
 
 export type SkillScopeTarget = { scope: ESkillScope; projectId?: string; groupId?: string }

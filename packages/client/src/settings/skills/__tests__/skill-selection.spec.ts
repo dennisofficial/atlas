@@ -4,18 +4,14 @@ import { ESkillOrigin, type SkillSummary } from '@dltech/atlas-wire/web'
 import { ESkillSortKey, ESortDirection, type SkillSort } from '../skill-list-order'
 import { liveSelectedOf, skillIsSelectable, visibleSkillsOf } from '../skill-selection'
 
-function summary(
-  name: string,
-  usedCount30d: number,
-  extra: Partial<SkillSummary> = {},
-): SkillSummary {
+function summary(name: string, usedCount: number, extra: Partial<SkillSummary> = {}): SkillSummary {
   return {
     name,
     description: '',
     fileCount: 1,
     sizeBytes: 10,
     updatedAt: '2026-11-01T00:00:00Z',
-    usage: { usedCount30d, lastUsedAt: null },
+    usage: { usedCount, lastUsedAt: null },
     origin: ESkillOrigin.Personal,
     overridesBuiltIn: false,
     ...extra,

@@ -6,7 +6,7 @@ import {
   type SkillScopeTarget,
   withSkillUsage,
 } from '@dltech/atlas-client/settings'
-import type { SkillLayer, SkillSummary } from '@dltech/atlas-wire/web'
+import type { ESkillUsagePeriod, SkillLayer, SkillSummary } from '@dltech/atlas-wire/web'
 import { useCallback } from 'react'
 
 import { EResourceState } from '../settings/api-resource-state'
@@ -31,10 +31,12 @@ export type ISkillLayersResource = {
 export const useSkills = ({
   api,
   target,
+  period,
   onMutated,
 }: {
   api: ApiClient | undefined
   target: SkillScopeTarget
+  period?: ESkillUsagePeriod | undefined
   onMutated?: () => void
 }): ISkillsResource => {
   const scope = target.scope
@@ -51,6 +53,7 @@ export const useSkills = ({
   const usage = useSkillUsage({
     targets: resource.state === EResourceState.Ready ? [input] : [],
     revision: resource.data,
+    period,
   })
 
   const create = useCallback(
@@ -92,9 +95,11 @@ export const useSkills = ({
 export const useSkillLayers = ({
   api,
   target,
+  period,
 }: {
   api: ApiClient | undefined
   target: SkillScopeTarget
+  period?: ESkillUsagePeriod | undefined
 }): ISkillLayersResource => {
   const scope = target.scope
   const projectId = target.projectId
@@ -117,6 +122,7 @@ export const useSkillLayers = ({
               : [target]
           }),
     revision: resource.data,
+    period,
   })
   const layers = (resource.data ?? []).map((layer) => {
     const target = skillUsageTargetOf(layer)

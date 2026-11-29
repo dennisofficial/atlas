@@ -9,7 +9,7 @@ const SKILL: SkillSummary = {
   fileCount: 2,
   sizeBytes: 120,
   updatedAt: '2026-11-01T00:00:00Z',
-  usage: { usedCount30d: 0, lastUsedAt: null },
+  usage: { usedCount: 0, lastUsedAt: null },
   origin: ESkillOrigin.Personal,
   overridesBuiltIn: false,
 }

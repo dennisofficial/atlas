@@ -47,7 +47,7 @@ export function useSkillLayers(target: SkillScopeTarget): CloudQuery<SkillLayer[
     const target = skillUsageTargetOf(layer)
     return target === undefined ? [] : [target]
   })
-  const usage = useSkillUsage(targets)
+  const usage = useSkillUsage({ targets })
   if (query.state !== EQueryState.Ready) return query
   return {
     ...query,
