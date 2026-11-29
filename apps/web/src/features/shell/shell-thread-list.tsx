@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { SidebarGroup } from '@dltech/atlas-ui/components/sidebar'
 import type { SessionBucketCounts } from '@dltech/atlas-wire/web'
@@ -7,6 +7,7 @@ import type { SessionBucketCounts } from '@dltech/atlas-wire/web'
 import type { ApiPrStatesSubscribe } from '@/features/threads/data/api-pr-states-source'
 import { useApiPrStates } from '@/features/threads/data/use-api-pr-states'
 
+import { useCollapsedProjects } from './collapsed-projects'
 import { SidebarPrStatesProvider } from './shell-sidebar-pr-states'
 import { ThreadFamilyProvider } from './shell-thread-family'
 import { Bucket } from './shell-bucket'
@@ -70,18 +71,12 @@ const bucketTotalOf = (args: {
     : args.streamCount + countSessionRows(args.entries)
 
 function ThreadListContent({ entries, counts, activeThreadId }: ThreadListProps) {
-  const [collapsed, setCollapsed] = useState<string[]>([])
+  const projects = useCollapsedProjects()
   const partition = useMemo(() => partitionThreads({ entries }), [entries])
   const archivedTotal = bucketTotalOf({
     streamCount: counts?.archived,
     entries: partition.archived,
   })
-
-  const handleOpenChange = (projectId: string, open: boolean) => {
-    setCollapsed((current) =>
-      open ? current.filter((id) => id !== projectId) : [...current, projectId],
-    )
-  }
 
   if (entries.every((entry) => entry.project === null && entry.sessions.length === 0)) {
     return (
@@ -100,8 +95,8 @@ function ThreadListContent({ entries, counts, activeThreadId }: ThreadListProps)
             <ProjectGroup
               key={key}
               entry={entry}
-              open={!collapsed.includes(key)}
-              onOpenChange={(open) => handleOpenChange(key, open)}
+              open={projects.isOpen(key)}
+              onOpenChange={(open) => projects.setOpen({ projectKey: key, open })}
               activeThreadId={activeThreadId}
             />
           )
