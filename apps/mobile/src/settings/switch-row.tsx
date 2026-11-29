@@ -1,6 +1,7 @@
-import { CardRow, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
-import { StyleSheet, Switch, View } from 'react-native'
+import { CardRow } from '@dltech/atlas-ui-native'
+import { Switch } from 'react-native'
+
+import { RowCopy } from './row-copy'
 
 export const SwitchRow = ({
   label,
@@ -16,14 +17,7 @@ export const SwitchRow = ({
   disabled?: boolean
 }) => (
   <CardRow>
-    <View style={styles.copy}>
-      <Text size={ETextRole.Sm}>{label}</Text>
-      {detail === undefined ? null : (
-        <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-          {detail}
-        </Text>
-      )}
-    </View>
+    <RowCopy label={label} detail={detail} />
     <Switch
       accessibilityLabel={label}
       value={value}
@@ -32,10 +26,3 @@ export const SwitchRow = ({
     />
   </CardRow>
 )
-
-const styles = StyleSheet.create({
-  copy: {
-    flexShrink: 1,
-    gap: space(1),
-  },
-})

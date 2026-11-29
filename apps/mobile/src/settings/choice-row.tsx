@@ -1,8 +1,8 @@
 import { CardRow, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet } from 'react-native'
 
 import type { IChoiceRowProps } from './choice-row-props'
+import { RowCopy } from './row-copy'
 
 export const ChoiceRow = <T,>({ label, detail, value, options, onChange }: IChoiceRowProps<T>) => {
   const index = options.findIndex((option) => option.value === value)
@@ -21,15 +21,8 @@ export const ChoiceRow = <T,>({ label, detail, value, options, onChange }: IChoi
       onPress={handlePress}
     >
       <CardRow>
-        <View style={styles.copy}>
-          <Text size={ETextRole.Sm}>{label}</Text>
-          {detail === undefined ? null : (
-            <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-              {detail}
-            </Text>
-          )}
-        </View>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
+        <RowCopy label={label} detail={detail} />
+        <Text size={ETextRole.Base} tone={ETextTone.Muted} numberOfLines={1} style={styles.value}>
           {current?.label ?? 'None'}
         </Text>
       </CardRow>
@@ -38,8 +31,9 @@ export const ChoiceRow = <T,>({ label, detail, value, options, onChange }: IChoi
 }
 
 const styles = StyleSheet.create({
-  copy: {
-    flexShrink: 1,
-    gap: space(1),
+  value: {
+    flexShrink: 0,
+    maxWidth: '45%',
+    textAlign: 'right',
   },
 })

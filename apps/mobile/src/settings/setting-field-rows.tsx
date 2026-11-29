@@ -3,20 +3,18 @@ import {
   type IFieldValues,
   type ISettingField,
 } from '@dltech/atlas-client/settings'
-import { CardRow, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
 import type { SettingScalar } from '@dltech/atlas-wire/web'
-import { StyleSheet, View } from 'react-native'
 
 import { ChoiceRow } from './choice-row'
 import { SwitchRow } from './switch-row'
+import { TextFieldRow } from './text-field-row'
 
 type RangeField = Extract<ISettingField, { kind: ESettingFieldKind.Range }>
 
 const rangeOptionsOf = (field: RangeField) =>
   Array.from({ length: Math.floor((field.max - field.min) / field.step) + 1 }, (_, index) => {
     const value = field.min + index * field.step
-    return { value, label: `${value} ${field.unit}` }
+    return { value, label: `${value}${field.unit === '%' ? '' : ' '}${field.unit}` }
   })
 
 export const SettingFieldRows = ({
@@ -68,32 +66,15 @@ export const SettingFieldRows = ({
       }
       const stored = value[field.key]
       return (
-        <CardRow key={field.key}>
-          <View style={styles.copy}>
-            <Text size={ETextRole.Sm}>{field.title}</Text>
-            <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-              {field.description}
-            </Text>
-          </View>
-          <Input
-            accessibilityLabel={field.title}
-            value={typeof stored === 'string' ? stored : field.fallback}
-            placeholder={field.placeholder}
-            onChangeText={(next) => onChange({ key: field.key, next })}
-            style={styles.input}
-          />
-        </CardRow>
+        <TextFieldRow
+          key={field.key}
+          label={field.title}
+          detail={field.description}
+          saved={typeof stored === 'string' ? stored : field.fallback}
+          placeholder={field.placeholder}
+          onSave={(next) => Promise.resolve(onChange({ key: field.key, next }))}
+        />
       )
     })}
   </>
 )
-
-const styles = StyleSheet.create({
-  copy: {
-    flexShrink: 1,
-    gap: space(1),
-  },
-  input: {
-    minWidth: 120,
-  },
-})

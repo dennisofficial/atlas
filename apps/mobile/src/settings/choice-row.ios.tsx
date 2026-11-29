@@ -1,10 +1,8 @@
-import { CardRow, ETextRole, ETextTone, Text, useIsDark } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
+import { CardRow, useIsDark } from '@dltech/atlas-ui-native'
 import { Button, Host, Menu } from '@expo/ui/swift-ui'
 import { buttonStyle, menuIndicator } from '@expo/ui/swift-ui/modifiers'
-import { StyleSheet, View } from 'react-native'
-
 import type { IChoiceRowProps } from './choice-row-props'
+import { RowCopy } from './row-copy'
 
 export const ChoiceRow = <T,>({ label, detail, value, options, onChange }: IChoiceRowProps<T>) => {
   const dark = useIsDark()
@@ -12,14 +10,7 @@ export const ChoiceRow = <T,>({ label, detail, value, options, onChange }: IChoi
 
   return (
     <CardRow>
-      <View style={styles.copy}>
-        <Text size={ETextRole.Sm}>{label}</Text>
-        {detail === undefined ? null : (
-          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-            {detail}
-          </Text>
-        )}
-      </View>
+      <RowCopy label={label} detail={detail} />
       <Host colorScheme={dark ? 'dark' : 'light'} matchContents alignment="trailing">
         <Menu
           label={current?.label ?? 'None'}
@@ -37,10 +28,3 @@ export const ChoiceRow = <T,>({ label, detail, value, options, onChange }: IChoi
     </CardRow>
   )
 }
-
-const styles = StyleSheet.create({
-  copy: {
-    flexShrink: 1,
-    gap: space(1),
-  },
-})

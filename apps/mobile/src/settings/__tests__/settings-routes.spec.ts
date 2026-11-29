@@ -55,11 +55,12 @@ describe('ios settings pages', () => {
     }
   })
 
-  it('reaches the classifier and code quality screens through the behaviour screens', () => {
+  it('folds the classifier and code quality screens into Behaviour', () => {
     expect(IOS_SETTINGS_ROUTES[ESettingsPage.Behaviour]).toBe('/settings/agent')
-    for (const name of ['settings/agent', 'settings/classifier', 'settings/quality']) {
-      expect(SETTINGS_STACK_SCREENS.some((screen) => screen.name === name)).toBe(true)
-    }
+    const names = SETTINGS_STACK_SCREENS.map((screen) => screen.name)
+    expect(names).toContain('settings/agent')
+    expect(names).not.toContain('settings/classifier')
+    expect(names).not.toContain('settings/quality')
   })
 
   it('routes Access at all scopes and the personal sandbox page', () => {
