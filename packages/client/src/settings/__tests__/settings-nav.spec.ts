@@ -29,10 +29,12 @@ describe('settings pages', () => {
       ESettingsPage.Access,
       ESettingsPage.Integrations,
     ])
-    const qual = filterNav({ groups: SETTINGS_NAV, query: 'qual' })
-    expect(qual.flatMap((group) => group.items.map((item) => item.page))).toEqual([
-      ESettingsPage.Quality,
-    ])
+    for (const query of ['qual', 'classifier', 'agent', 'routines']) {
+      const found = filterNav({ groups: SETTINGS_NAV, query })
+      expect(found.flatMap((group) => group.items.map((item) => item.page))).toContain(
+        ESettingsPage.Behaviour,
+      )
+    }
     expect(filterNav({ groups: SETTINGS_NAV, query: 'zzz' })).toEqual([])
     expect(filterNav({ groups: SETTINGS_NAV, query: '  ' })).toEqual(SETTINGS_NAV)
   })

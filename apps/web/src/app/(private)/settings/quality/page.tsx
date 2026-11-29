@@ -1,5 +1,5 @@
-import { QualityPage } from '@/features/settings/pages/quality'
+import { redirect } from 'next/navigation'
 
 export default function Page() {
-  return <QualityPage />
+  redirect('/settings/behaviour')
 }

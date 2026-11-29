@@ -1,5 +1,5 @@
-import { ClassifierPage } from '@/features/settings/pages/classifier'
+import { redirect } from 'next/navigation'
 
 export default function Page() {
-  return <ClassifierPage />
+  redirect('/settings/behaviour')
 }

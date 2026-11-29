@@ -80,10 +80,9 @@ const Card = ({
   stored,
   accounts,
   lastTest = null,
-  dirty = false,
+  saving = false,
   onPickModel = () => {},
   onTest = () => {},
-  onSave = () => {},
 }: {
   stored: string
   accounts: readonly Account[]
@@ -91,10 +90,9 @@ const Card = ({
     | { ok: true; model: string; ms: number }
     | { ok: false; fault: string; detail: string }
     | null
-  dirty?: boolean
+  saving?: boolean
   onPickModel?: (model: string) => void
   onTest?: () => void
-  onSave?: () => void
 }) => (
   <ClassifierCard
     stored={stored}
@@ -102,14 +100,11 @@ const Card = ({
     lastTest={lastTest}
     skillsSuggest
     qualityEnabled={false}
-    dirty={dirty}
-    saving={false}
+    saving={saving}
     testing={false}
     credentialRow={null}
     onPickModel={onPickModel}
     onTest={onTest}
-    onSave={onSave}
-    onDiscard={() => {}}
   />
 )
 
@@ -131,14 +126,14 @@ describe('ClassifierCard states', () => {
     )
 
     expect(element.textContent).toContain('Vercel AI Gateway is connected.')
-    expect(element.textContent).toContain('● Working — typesafe-ai/jev, 210 ms')
+    expect(element.textContent).toContain('● Working: typesafe-ai/jev, 210 ms')
     expect(buttonNamed('Use Jev through Vercel AI Gateway')).toBeUndefined()
   })
 
   it('reads a missing credential', async () => {
     const element = await render(<Card stored={TYPESAFE_DIRECT} accounts={[]} />)
 
-    expect(element.textContent).toContain('Off — TypeSafe AI is not connected.')
+    expect(element.textContent).toContain('Off: TypeSafe AI is not connected.')
   })
 
   it('reads a provider error from the last test', async () => {
@@ -150,13 +145,12 @@ describe('ClassifierCard states', () => {
       />,
     )
 
-    expect(element.textContent).toContain('Off — the provider refused the key (401).')
+    expect(element.textContent).toContain('Off: the provider refused the key (401).')
   })
 
-  it('disables Test until the draft is saved', async () => {
-    const element = await render(<Card stored={GATEWAY_KEY} accounts={gatewayKey} dirty />)
+  it('disables Test while the model is saving', async () => {
+    const element = await render(<Card stored={GATEWAY_KEY} accounts={gatewayKey} saving />)
 
-    expect(element.textContent).toContain('Save first')
     const test = [...element.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Test',
     )
@@ -165,19 +159,17 @@ describe('ClassifierCard states', () => {
   })
 })
 
-describe('ClassifierCard draft', () => {
-  it('writes nothing until Save when the suggestion is used', async () => {
+describe('ClassifierCard model', () => {
+  it('picks the suggested model as soon as it is used', async () => {
     const onPickModel = mock(() => {})
-    const onSave = mock(() => {})
-    await render(<Card stored="" accounts={gatewayKey} onPickModel={onPickModel} onSave={onSave} />)
+    await render(<Card stored="" accounts={gatewayKey} onPickModel={onPickModel} />)
 
     await click(buttonNamed('Use Jev through Vercel AI Gateway'))
 
     expect(onPickModel).toHaveBeenCalledWith(GATEWAY_KEY)
-    expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('sets the draft to the ref when a model is picked', async () => {
+  it('picks the ref when a model is chosen', async () => {
     const picked: string[] = []
     const Harness = () => {
       const [model, setModel] = useState('')

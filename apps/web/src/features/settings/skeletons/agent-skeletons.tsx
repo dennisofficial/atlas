@@ -8,7 +8,7 @@ import { CardRow } from '@dltech/atlas-ui/components/card'
 
 import { CONTEXT_FIELDS, EXPERIMENTAL_FIELDS, QUALITY_FIELDS } from '../fixtures/settings-fields'
 import { ROLE_GROUPS } from '../parts/models/role-groups'
-import { SettingsSection } from '../settings-layout'
+import { SettingsSection, SettingsStack } from '../settings-layout'
 import { SettingFieldRowsSkeleton } from './field-rows'
 import {
   ERowControl,
@@ -17,45 +17,17 @@ import {
   SettingsRowSkeleton,
 } from './primitives'
 
-export function AgentSkeleton() {
-  return (
-    <>
-      <SettingsSection
-        title="Decisions"
-        description="Typed decisions answer the yes-or-no questions behind the tool-call judge, skill suggestion and code-quality review."
-      >
-        <RowCardSkeleton controls={[ERowControl.Select, ERowControl.Key]} lines={2} />
-      </SettingsSection>
-      <SettingsSection
-        title="Nudges"
-        description="A cheaper model looks at a call that trips a deterministic probe and decides whether to interrupt you."
-      >
-        <RowCardSkeleton controls={[ERowControl.Select]} lines={3} />
-      </SettingsSection>
-      <SettingsSection title="Web search" description="Which service the web_search tool asks.">
-        <RowCardSkeleton controls={[ERowControl.Select]} lines={2} />
-      </SettingsSection>
-      <SettingsSection
-        title="Context and skills"
-        description="What the agent reads before each turn, when it compacts, and where it works."
-      >
-        <SettingFieldRowsSkeleton fields={CONTEXT_FIELDS} />
-      </SettingsSection>
-    </>
-  )
-}
-
 function FieldsEditorSkeleton({
   title,
   description,
   children,
 }: {
   title: string
-  description: string
+  description?: string
   children: ReactNode
 }) {
   return (
-    <SettingsSection title={title} description={description}>
+    <SettingsSection title={title} {...(description === undefined ? {} : { description })}>
       {children}
     </SettingsSection>
   )
@@ -65,7 +37,7 @@ export function ExperimentalSkeleton() {
   return (
     <FieldsEditorSkeleton
       title="Planning and pull requests"
-      description="Opt-in planning and CI behavior."
+      description="Opt-in planning and CI behaviour."
     >
       <SettingFieldRowsSkeleton fields={EXPERIMENTAL_FIELDS} />
     </FieldsEditorSkeleton>
@@ -81,6 +53,32 @@ export function QualitySkeleton() {
       <SettingFieldRowsSkeleton fields={QUALITY_FIELDS} />
       <SettingsRowSkeleton control={ERowControl.Switch} lines={2} />
     </FieldsEditorSkeleton>
+  )
+}
+
+export function BehaviourSkeleton() {
+  return (
+    <>
+      <SettingsStack title="Agent">
+        <FieldsEditorSkeleton title="Images">
+          <SettingsRowSkeleton control={ERowControl.Select} lines={2} />
+        </FieldsEditorSkeleton>
+        <FieldsEditorSkeleton title="Context and skills">
+          <SettingFieldRowsSkeleton fields={CONTEXT_FIELDS} />
+        </FieldsEditorSkeleton>
+        <FieldsEditorSkeleton title="Routines">
+          <SettingsRowSkeleton control={ERowControl.Input} lines={2} />
+        </FieldsEditorSkeleton>
+      </SettingsStack>
+      <SettingsStack title="Classifier">
+        <FieldsEditorSkeleton title="Model">
+          <SettingsRowSkeleton control={ERowControl.Buttons} lines={2} />
+        </FieldsEditorSkeleton>
+      </SettingsStack>
+      <SettingsStack title="Code quality">
+        <QualitySkeleton />
+      </SettingsStack>
+    </>
   )
 }
 

@@ -40,11 +40,10 @@ describe('ios settings pages', () => {
     })
   })
 
-  it('keeps the model, agent and appearance pages routed beside notifications', () => {
+  it('keeps the model, behaviour and appearance pages routed beside notifications', () => {
     const pages = [
       ESettingsPage.ModelsEffort,
-      ESettingsPage.Agent,
-      ESettingsPage.Quality,
+      ESettingsPage.Behaviour,
       ESettingsPage.Experimental,
       ESettingsPage.Appearance,
       ESettingsPage.Notifications,
@@ -54,6 +53,13 @@ describe('ios settings pages', () => {
       expect(route).toBeDefined()
       expect(IOS_PENDING_PAGES.has(page)).toBe(false)
       expect(SETTINGS_STACK_SCREENS.some((screen) => `/${screen.name}` === route)).toBe(true)
+    }
+  })
+
+  it('reaches the classifier and code quality screens through the behaviour screens', () => {
+    expect(IOS_SETTINGS_ROUTES[ESettingsPage.Behaviour]).toBe('/settings/agent')
+    for (const name of ['settings/agent', 'settings/classifier', 'settings/quality']) {
+      expect(SETTINGS_STACK_SCREENS.some((screen) => screen.name === name)).toBe(true)
     }
   })
 

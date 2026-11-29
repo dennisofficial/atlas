@@ -7,7 +7,7 @@ import { cn } from '@dltech/atlas-ui/lib/utils'
 import Link from 'next/link'
 
 import type { Account } from '../../data/personal/accounts-api'
-import { SaveFooter, SettingsRow, SettingsSection } from '../../settings-layout'
+import { SettingsRow, SettingsSection } from '../../settings-layout'
 import { ChoiceSelect } from '../agent-choice-select'
 import {
   classifierAvailabilityIn,
@@ -25,28 +25,22 @@ export function ClassifierCard({
   lastTest,
   skillsSuggest,
   qualityEnabled,
-  dirty,
   saving,
   testing,
   credentialRow,
   onPickModel,
   onTest,
-  onSave,
-  onDiscard,
 }: {
   stored: string
   accounts: readonly Account[]
   lastTest: ClassifierTestLine | null
   skillsSuggest: boolean
   qualityEnabled: boolean
-  dirty: boolean
   saving: boolean
   testing: boolean
   credentialRow: ReactNode
   onPickModel: (model: string) => void
   onTest: () => void
-  onSave: () => void
-  onDiscard: () => void
 }) {
   const availability = classifierAvailabilityIn({ stored, accounts })
   const status = classifierStatusOf(availability)
@@ -56,12 +50,7 @@ export function ClassifierCard({
 
   return (
     <>
-      <SettingsSection
-        title="Model"
-        footer={
-          dirty ? <SaveFooter dirty={!saving} onDiscard={onDiscard} onSave={onSave} /> : undefined
-        }
-      >
+      <SettingsSection title="Model">
         <SettingsRow
           title="Classifier"
           description={
@@ -84,7 +73,6 @@ export function ClassifierCard({
               {testLine === undefined ? null : (
                 <span className="text-xs text-muted-foreground">{testLine}</span>
               )}
-              {dirty ? <span className="text-xs text-muted-foreground">Save first</span> : null}
             </span>
           }
           control={
@@ -95,12 +83,7 @@ export function ClassifierCard({
                 value={stored}
                 onChange={onPickModel}
               />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={dirty || testing || saving}
-                onClick={onTest}
-              >
+              <Button variant="outline" size="sm" disabled={testing || saving} onClick={onTest}>
                 {testing ? 'Testing…' : 'Test'}
               </Button>
             </>

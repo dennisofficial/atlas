@@ -17,6 +17,7 @@ export type ShellNavItem = {
   label: string
   icon: LucideIcon
   href: string
+  keywords?: readonly string[]
 }
 
 export type ShellNavGroup = INavGroup<ShellNavItem>
@@ -25,7 +26,12 @@ const withHrefs = ({
   groups,
   scope,
 }: {
-  groups: INavGroup<{ page: string; label: string; icon: LucideIcon }>[]
+  groups: INavGroup<{
+    page: string
+    label: string
+    icon: LucideIcon
+    keywords?: readonly string[]
+  }>[]
   scope: TSettingsScopeRef
 }): ShellNavGroup[] =>
   groups.map((group) => ({

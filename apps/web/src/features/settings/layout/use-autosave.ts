@@ -13,12 +13,14 @@ export enum ESaveState {
 
 export type AutosaveStatus = { state: ESaveState; message: string | null }
 
+export type AutosaveRun = (work: () => Promise<unknown>) => Promise<boolean>
+
 const SAVED_VISIBLE_MS = 2000
 const IDLE: AutosaveStatus = { state: ESaveState.Idle, message: null }
 
 export function useAutosave(): {
   status: AutosaveStatus
-  run: (work: () => Promise<unknown>) => Promise<boolean>
+  run: AutosaveRun
 } {
   const [status, setStatus] = useState<AutosaveStatus>(IDLE)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)

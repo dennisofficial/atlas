@@ -40,6 +40,27 @@ describe('settingsPageDescriptionOf', () => {
     expect(personal).not.toBe(project)
   })
 
+  it('keeps every description to one short sentence without dashes or middle dots', () => {
+    const descriptions = [
+      ...SETTINGS_NAV.flatMap((group) => group.items).map((item) => ({
+        kind: ESettingsScopeKind.Personal,
+        page: item.page as string,
+      })),
+      ...GROUP_SECTIONS.map((item) => ({
+        kind: ESettingsScopeKind.Group,
+        page: item.section as string,
+      })),
+      ...PROJECT_SECTIONS.map((item) => ({
+        kind: ESettingsScopeKind.Project,
+        page: item.section as string,
+      })),
+    ].map((entry) => ({ ...entry, text: settingsPageDescriptionOf(entry) ?? '' }))
+    const offenders = descriptions
+      .filter((entry) => entry.text.length > 110 || /[—·]/.test(entry.text))
+      .map((entry) => `${entry.kind}:${entry.page}:${entry.text}`)
+    expect(offenders).toEqual([])
+  })
+
   it('returns null for an unknown page', () => {
     expect(
       settingsPageDescriptionOf({ kind: ESettingsScopeKind.Personal, page: 'nope' }),
