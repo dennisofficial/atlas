@@ -1,6 +1,4 @@
 import { groupSkillTarget, type SkillScopeTarget } from '@dltech/atlas-client/settings'
-import { EConfigLayer } from '@dltech/atlas-core'
-import type { ConfigLayerOwner } from '@dltech/atlas-wire/web'
 import type { Href } from 'expo-router'
 
 export const skillsRouteOf = (target: SkillScopeTarget): Href => {
@@ -55,18 +53,4 @@ export const newSkillRouteOf = (target: SkillScopeTarget): Href => {
     return `/group-settings/${encodeURIComponent(target.groupId)}/skills-new`
   }
   return '/settings/skills-new'
-}
-
-export const layerSkillsRouteOf = ({
-  layer,
-  owner,
-}: {
-  layer: EConfigLayer
-  owner: ConfigLayerOwner
-}): Href | null => {
-  if (layer === EConfigLayer.Personal) return '/settings/skills'
-  if (layer === EConfigLayer.Group && owner.id !== null) {
-    return groupSkillsRouteOf({ groupId: owner.id })
-  }
-  return null
 }

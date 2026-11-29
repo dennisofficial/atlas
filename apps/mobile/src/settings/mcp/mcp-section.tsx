@@ -1,12 +1,12 @@
-import { CardRow, EFontFamily, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
+import { EFontFamily, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import type { McpScope } from '@dltech/atlas-client/settings'
 import { EConfigLayer, type McpServerLayer } from '@dltech/atlas-wire/web'
 import { router, Stack } from 'expo-router'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
 import { EResourceState } from '../api-resource-state'
+import { InheritedLayers } from '../inherited-layers'
 import { ActionRow, NavRow, Section, StatusRows } from '../settings-parts'
 import { mcpAddParamsOf } from './mcp-add-scope'
 import { ServerRow } from './mcp-rows'
@@ -27,55 +27,32 @@ const addHrefOf = (scope: McpScope) => ({
 const InheritedServers = ({
   layers,
   own,
+  ownId,
 }: {
   layers: readonly McpServerLayer[]
   own: EConfigLayer
-}) => {
-  const inherited = layers.filter((entry) => entry.layer !== own)
-  if (inherited.length === 0) return null
-  return (
-    <Section title="Inherited">
-      {inherited.flatMap((entry) => {
-        const editHref =
-          entry.layer === EConfigLayer.Personal
-            ? '/settings/integrations'
-            : entry.layer === EConfigLayer.Group && entry.owner.id !== null
-              ? `/group-settings/${encodeURIComponent(entry.owner.id)}/mcp`
-              : undefined
-        return [
-          ...entry.items.map((item) => (
-            <CardRow key={`${entry.layer}:${item.name}`}>
-              <View style={styles.copy}>
-                <View style={styles.head}>
-                  <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
-                    {item.name}
-                  </Text>
-                  <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-                    {entry.owner.name}
-                  </Text>
-                  {item.overriddenBy === null ? null : (
-                    <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-                      {`Replaced by ${item.overriddenBy}`}
-                    </Text>
-                  )}
-                </View>
-              </View>
-            </CardRow>
-          )),
-          ...(editHref === undefined
-            ? []
-            : [
-                <NavRow
-                  key={`${entry.layer}:edit`}
-                  label={`Edit ${entry.owner.name}`}
-                  onPress={() => router.push(editHref)}
-                />,
-              ]),
-        ]
-      })}
-    </Section>
-  )
-}
+  ownId: string
+}) => (
+  <InheritedLayers
+    layers={layers}
+    current={own}
+    currentId={ownId}
+    page="mcp"
+    keyOf={(item) => item.name}
+    renderRow={({ item }) => (
+      <>
+        <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
+          {item.name}
+        </Text>
+        {item.overriddenBy === null ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+            {`Replaced by ${item.overriddenBy}`}
+          </Text>
+        )}
+      </>
+    )}
+  />
+)
 
 export const McpSection = ({ scope }: { scope: McpScope }) => {
   const { api } = useAuth()
@@ -102,9 +79,11 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
               : undefined,
         }}
       />
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        {labelOf(scope)}
-      </Text>
+      {scope.kind === 'user' ? (
+        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
+          {labelOf(scope)}
+        </Text>
+      ) : null}
       {mcp.notice === undefined ? null : (
         <Text size={ETextRole.Sm} tone={mcp.notice.ok ? ETextTone.Muted : ETextTone.Destructive}>
           {mcp.notice.message}
@@ -137,23 +116,12 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
           />
         </Section>
       )}
-      {scope.kind === 'user' ? null : <InheritedServers layers={layers} own={own} />}
+      {scope.kind === 'user' ? null : (
+        <InheritedServers layers={layers} own={own} ownId={scope.id} />
+      )}
       <Section>
         <ActionRow label="Add MCP server" onPress={handleAdd} />
       </Section>
     </>
   )
 }
-
-const styles = StyleSheet.create({
-  copy: {
-    flexShrink: 1,
-    gap: space(1),
-  },
-  head: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space(2),
-  },
-})

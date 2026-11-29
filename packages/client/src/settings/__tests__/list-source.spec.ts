@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { EConfigLayer } from '@dltech/atlas-core'
 
-import { listItemSourceOf, type IListLayer } from '../list-source'
+import {
+  isListItemShadowed,
+  listItemSourceHrefOf,
+  listItemSourceOf,
+  type IListLayer,
+} from '../list-source'
 
 const personal = { id: null, name: 'Personal' }
 const group = { id: 'grp_1', name: 'Comp AI' }
@@ -89,5 +94,39 @@ describe('listItemSourceOf', () => {
       page: 'skills',
     })
     expect(source.label).toBe('Overridden by Personal')
+  })
+})
+
+describe('list item source helpers', () => {
+  const sourceOf = (rowLayer: EConfigLayer, has: Parameters<typeof layersOf>[0]) =>
+    listItemSourceOf({
+      current: EConfigLayer.Project,
+      rowLayer,
+      layers: layersOf(has),
+      page: 'skills',
+    })
+
+  it('marks a row as shadowed only when another layer wins', () => {
+    const has = { personal: true, group: true, project: false }
+    expect(
+      isListItemShadowed({
+        source: sourceOf(EConfigLayer.Personal, has),
+        rowLayer: EConfigLayer.Personal,
+      }),
+    ).toBe(true)
+    expect(
+      isListItemShadowed({
+        source: sourceOf(EConfigLayer.Group, has),
+        rowLayer: EConfigLayer.Group,
+      }),
+    ).toBe(false)
+  })
+
+  it('links a row to its own layer page and never to the current scope', () => {
+    const source = sourceOf(EConfigLayer.Group, { personal: false, group: true, project: false })
+    expect(listItemSourceHrefOf({ source, rowLayer: EConfigLayer.Group })).toBe(
+      '/groups/grp_1/settings/skills',
+    )
+    expect(listItemSourceHrefOf({ source, rowLayer: EConfigLayer.Project })).toBeNull()
   })
 })

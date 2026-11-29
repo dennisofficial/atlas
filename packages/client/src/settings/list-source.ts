@@ -71,3 +71,22 @@ export const listItemSourceOf = ({
     detail: shadowed ? `${winner.name} defines this too` : `Defined in ${rowName}`,
   }
 }
+
+export const isListItemShadowed = ({
+  source,
+  rowLayer,
+}: {
+  source: IValueSource
+  rowLayer: EConfigLayer
+}): boolean => {
+  const winner = source.chain.find((row) => row.isWinner)
+  return winner !== undefined && winner.layer !== rowLayer
+}
+
+export const listItemSourceHrefOf = ({
+  source,
+  rowLayer,
+}: {
+  source: IValueSource
+  rowLayer: EConfigLayer
+}): string | null => source.chain.find((row) => row.layer === rowLayer)?.href ?? null

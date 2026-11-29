@@ -258,7 +258,12 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
             failure="Inherited skills could not be loaded."
           />
           {layers.state === EResourceState.Ready ? (
-            <InheritedSkills layers={layers.layers} ownLayer={ownLayer} period={period} />
+            <InheritedSkills
+              layers={layers.layers}
+              ownLayer={ownLayer}
+              ownId={target.projectId ?? target.groupId ?? ''}
+              period={period}
+            />
           ) : null}
         </>
       )}
