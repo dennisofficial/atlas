@@ -207,6 +207,7 @@ export type EventBody =
       type: 'pod-resized'
       vcpus: number
       memoryGb: number
+      diskGb?: number | undefined
       generation: number
       outcome: EPodResizeNotice
       error?: string | undefined

@@ -106,7 +106,10 @@ export function PodSizeSelect(props: PodSizeControlProps) {
       disabled={props.disabled === true}
     >
       <SelectTrigger size="sm" aria-label="Pod size" className="text-xs">
-        {props.pendingShape === undefined ? null : <InlineSpinner />}
+        {props.pendingShape === undefined ||
+        samePodShape({ a: props.pendingShape, b: props.shape }) ? null : (
+          <InlineSpinner />
+        )}
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="end" className="w-auto min-w-(--anchor-width)">

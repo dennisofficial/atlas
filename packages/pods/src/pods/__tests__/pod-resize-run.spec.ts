@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { EPodResizeNotice } from '@dltech/atlas-core'
 import { EPodResizeOutcome } from '@dltech/atlas-jobs/pod-resize'
 import { AGENT37_RESIZE_BUDGET_MS } from '../../sandbox/agent37/agent37-resize'
 import {
@@ -53,6 +54,40 @@ describe('runPodResize', () => {
 
     expect(resizes).toEqual([
       { sandboxSessionId: 'session-a', shape: { vcpus: 4, memoryGb: 16 }, diskGb: 40 },
+    ])
+  })
+
+  it('tells the sessions the disk was grown when the request asked for a disk', async () => {
+    const { deps, notices } = depsOf()
+
+    await runPodResize({ payload: { ...payload, diskGb: 40 }, deps })
+
+    expect(notices).toEqual([
+      {
+        sessionId: 'session-a',
+        notice: {
+          vcpus: 4,
+          memoryGb: 16,
+          diskGb: 40,
+          generation: 2,
+          outcome: EPodResizeNotice.Applied,
+        },
+      },
+    ])
+  })
+
+  it('leaves the disk out of the notice for a shape-only resize', async () => {
+    const { deps, notices } = depsOf({
+      session: async () => sessionOf({ podDesiredDiskGb: 30 }),
+    })
+
+    await runPodResize({ payload, deps })
+
+    expect(notices).toEqual([
+      {
+        sessionId: 'session-a',
+        notice: { vcpus: 4, memoryGb: 16, generation: 2, outcome: EPodResizeNotice.Applied },
+      },
     ])
   })
 

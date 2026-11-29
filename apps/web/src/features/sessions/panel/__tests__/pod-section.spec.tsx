@@ -154,7 +154,17 @@ describe('podSectionViewOf', () => {
       sizing: { cap: 8, offered: [], unavailable: [] },
     }
     expect(podSectionViewOf({ pod, live: true })?.diskGb).toBe(40)
+    expect(podSectionViewOf({ pod, live: true })?.pendingDiskGb).toBeUndefined()
     expect(podSectionViewOf({ pod: undefined, live: false })?.diskGb).toBeUndefined()
+  })
+
+  it('carries the disk a resize in flight grows to', () => {
+    const pod = {
+      phase: 'resizing' as const,
+      diskGb: 40,
+      sizing: { cap: 8, offered: [], unavailable: [] },
+    }
+    expect(podSectionViewOf({ pod, live: true })?.pendingDiskGb).toBe(40)
   })
 
   it('takes the state the sandbox declares over the lease', () => {
