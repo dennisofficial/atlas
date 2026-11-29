@@ -42,6 +42,14 @@ describe('resolveSandboxValues', () => {
     })
   })
 
+  it('falls through to a lower memory when no layer sets vcpus', () => {
+    expect(resolveSandboxValues([layer({}), layer({}), layer({ memoryGb: 32 })])).toEqual({
+      vcpus: undefined,
+      memoryGb: 32,
+      diskGb: undefined,
+    })
+  })
+
   it('resolves disk independently of size', () => {
     const group = layer({ vcpus: 8, memoryGb: 16 })
     const personal = layer({ vcpus: 4, memoryGb: 8, diskGb: 50 })

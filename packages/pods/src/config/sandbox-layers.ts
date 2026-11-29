@@ -5,9 +5,11 @@ export type SandboxLayerValues = {
 }
 
 export const resolveSandboxValues = (layers: SandboxLayerValues[]): SandboxLayerValues => {
-  const sizeLayer = layers.find((layer) => layer.vcpus !== undefined)
+  const sizeLayer = layers.find(
+    (layer) => layer.vcpus !== undefined || layer.memoryGb !== undefined,
+  )
   return {
-    vcpus: sizeLayer?.vcpus,
+    vcpus: layers.find((layer) => layer.vcpus !== undefined)?.vcpus,
     memoryGb: sizeLayer?.memoryGb,
     diskGb: layers.find((layer) => layer.diskGb !== undefined)?.diskGb,
   }
