@@ -40,7 +40,7 @@ share. Every frame and every call is a `zod` schema here, and the daemon engine 
 
 The ops are `exec` (`deadlineMs` and `shellId` background it at the deadline), `exec.background`,
 `stat`, `readFile`, `readBytes`, `readTextForEdit`, `readLink`, `readDirectory`, `writeFile`,
-`fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `grep` and the groups
+`fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `searchFiles`, `grep` and the groups
 `changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
 
 `fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it streams the
