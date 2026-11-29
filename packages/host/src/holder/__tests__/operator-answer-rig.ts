@@ -109,16 +109,29 @@ export const answerRigOf = (options?: AnswerRigOptions) => {
   const drafts: EventDraft[] = [...(options?.drafts ?? parkDrafts({ callId: CALL, request }))]
   const appended: EventDraft[] = []
   const calls: CallOp[] = []
+  const unacked = new Map<string, CallResult>()
+  const acked: string[] = []
+  const resultOf = (op: CallOp): CallResult => {
+    if (options?.failure?.op === op.op)
+      return {
+        status: ECallStatus.Failed,
+        op: op.op,
+        error: { code: options.failure.code, message: `${op.op} refused` },
+      }
+    return { status: ECallStatus.Ok, op: op.op, value: null } as unknown as CallResult
+  }
   const callsPort = {
-    invoke: async ({ op }: { op: CallOp }): Promise<CallResult> => {
+    invoke: async ({ key, op }: { key: string; op: CallOp }): Promise<CallResult> => {
+      const replayed = unacked.get(key)
+      if (replayed !== undefined) return replayed
       calls.push(op)
-      if (options?.failure?.op === op.op)
-        return {
-          status: ECallStatus.Failed,
-          op: op.op,
-          error: { code: options.failure.code, message: `${op.op} refused` },
-        }
-      return { status: ECallStatus.Ok, op: op.op, value: null } as unknown as CallResult
+      const result = resultOf(op)
+      unacked.set(key, result)
+      return result
+    },
+    ack: async ({ key }: { key: string }): Promise<void> => {
+      unacked.delete(key)
+      acked.push(key)
     },
   } as unknown as RemoteCalls
   const record = {
@@ -143,6 +156,8 @@ export const answerRigOf = (options?: AnswerRigOptions) => {
     appended,
     draftLog: drafts,
     calls,
+    unacked: () => [...unacked.keys()],
+    acked,
     events: () => eventsOf(drafts),
     park: async (callId: typeof CALL | typeof OTHER, parkedRequest: JsonValue | undefined) => {
       drafts.push(...parkDrafts({ callId, request: parkedRequest }))
