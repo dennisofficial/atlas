@@ -36,21 +36,26 @@ export function WorkSummary({
   return (
     <div
       data-slot="work-summary"
-      className="w-fit max-w-full min-w-0 rounded-full bg-foreground/[0.03] px-3 py-2 has-[[aria-expanded=true]]:w-full has-[[aria-expanded=true]]:rounded-xl"
+      className="grid grid-cols-[minmax(0,auto)_1fr] transition-[grid-template-columns] duration-200 motion-reduce:transition-none has-[[aria-expanded=true]]:grid-cols-[minmax(0,auto)_0fr]"
     >
-      <Trace>
-        <Step
-          icon={running ? <LoaderCircleIcon className="animate-spin" /> : undefined}
-          title={workSummaryTitle({ duration, running })}
-          description={stepCountLabel(stepCount)}
-          status={running ? 'running' : undefined}
-          autoOpen={defaultOpen === undefined ? running : undefined}
-          defaultOpen={defaultOpen}
-          contentClassName="flex flex-col gap-2 **:data-[slot=tool-line]:-ml-2"
-        >
-          {Children.count(children) > 0 ? children : undefined}
-        </Step>
-      </Trace>
+      <div
+        data-slot="work-summary-surface"
+        className="min-w-0 rounded-[1.125rem] bg-foreground/[0.03] px-3 py-2 transition-[border-radius] duration-200 motion-reduce:transition-none has-[[aria-expanded=true]]:rounded-xl"
+      >
+        <Trace>
+          <Step
+            icon={running ? <LoaderCircleIcon className="animate-spin" /> : undefined}
+            title={workSummaryTitle({ duration, running })}
+            description={stepCountLabel(stepCount)}
+            status={running ? 'running' : undefined}
+            autoOpen={defaultOpen === undefined ? running : undefined}
+            defaultOpen={defaultOpen}
+            contentClassName="flex flex-col gap-2 contain-inline-size **:data-[slot=tool-line]:-ml-2"
+          >
+            {Children.count(children) > 0 ? children : undefined}
+          </Step>
+        </Trace>
+      </div>
     </div>
   )
 }

@@ -24,7 +24,7 @@ describe('WorkSummary', () => {
     expect(html).not.toContain(' data-status="')
     expect(html).not.toContain('child step')
     expect(html).toContain('data-slot="work-summary"')
-    expect(html).toContain('rounded-full')
+    expect(html).toContain('rounded-[1.125rem]')
     expect(html).toContain('bg-foreground/[0.03]')
   })
 
@@ -39,7 +39,20 @@ describe('WorkSummary', () => {
     expect(html).toContain('data-status="running"')
     expect(html).toContain('child step')
     expect(html).toContain('has-[[aria-expanded=true]]:rounded-xl')
-    expect(html).toContain('has-[[aria-expanded=true]]:w-full')
+    expect(html).toContain('has-[[aria-expanded=true]]:grid-cols-[minmax(0,auto)_0fr]')
+  })
+
+  it('animates the expand to full width instead of snapping', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="2m" running>
+        <span>child step</span>
+      </WorkSummary>,
+    )
+
+    expect(html).toContain('grid-cols-[minmax(0,auto)_1fr]')
+    expect(html).toContain('transition-[grid-template-columns]')
+    expect(html).toContain('transition-[border-radius]')
+    expect(html).toContain('contain-inline-size')
   })
 
   it('honours defaultOpen over the running default', () => {
