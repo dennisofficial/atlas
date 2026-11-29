@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react'
 
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '#components/field'
-import { RadioGroup, RadioGroupItem } from '#components/radio-group'
+import {
+  RadioGroup,
+  RadioGroupItem,
+  RadioGroupSegment,
+  RadioGroupTile,
+} from '#components/radio-group'
 
 const meta = {
   title: 'Components/Radio Group',
@@ -57,6 +62,33 @@ export const Invalid: Story = {
         <FieldLabel htmlFor="rgi-ask">Ask for every write</FieldLabel>
       </Field>
       <FieldDescription>Choose an approval mode to continue.</FieldDescription>
+    </RadioGroup>
+  ),
+}
+
+const SIZES = ['2 vCPU', '4 vCPU', '8 vCPU', '16 vCPU']
+
+export const Tiles: Story = {
+  render: (args) => (
+    <RadioGroup layout="tiles" defaultValue="4 vCPU" aria-label="Size" {...args}>
+      {SIZES.map((size) => (
+        <RadioGroupTile key={size} value={size}>
+          <span className="font-medium">{size}</span>
+          <span className="text-xs text-muted-foreground">RAM</span>
+        </RadioGroupTile>
+      ))}
+    </RadioGroup>
+  ),
+}
+
+export const Segmented: Story = {
+  render: (args) => (
+    <RadioGroup layout="segmented" defaultValue="40" aria-label="Disk" {...args}>
+      {['20', '40', '60', '100'].map((disk) => (
+        <RadioGroupSegment key={disk} value={disk}>
+          {disk} GB
+        </RadioGroupSegment>
+      ))}
     </RadioGroup>
   ),
 }

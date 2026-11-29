@@ -10,6 +10,8 @@ const radioGroupVariants = cva('grid w-full gap-2', {
     layout: {
       default: '',
       rows: 'gap-0 divide-y',
+      tiles: 'grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]',
+      segmented: 'auto-cols-fr grid-flow-col gap-0.5 rounded-lg bg-muted p-0.5',
     },
   },
   defaultVariants: {
@@ -51,4 +53,30 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
   )
 }
 
-export { RadioGroup, RadioGroupItem, radioGroupVariants }
+function RadioGroupTile({ className, ...props }: RadioPrimitive.Root.Props) {
+  return (
+    <RadioPrimitive.Root
+      data-slot="radio-group-tile"
+      className={cn(
+        'flex flex-col items-start gap-0.5 rounded-lg border border-input px-3 py-2.5 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-checked:border-foreground/40 data-checked:bg-muted',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+function RadioGroupSegment({ className, ...props }: RadioPrimitive.Root.Props) {
+  return (
+    <RadioPrimitive.Root
+      data-slot="radio-group-segment"
+      className={cn(
+        'flex items-center justify-center rounded-md px-2 py-1.5 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:shadow-xs',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export { RadioGroup, RadioGroupItem, RadioGroupSegment, RadioGroupTile, radioGroupVariants }

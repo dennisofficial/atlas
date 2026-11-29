@@ -9,4 +9,15 @@ describe('RadioGroup', () => {
     expect(classes).toContain('gap-0')
     expect(classes).toContain('divide-y')
   })
+
+  it('tiles lays its options out as an auto-fit grid', () => {
+    expect(radioGroupVariants({ layout: 'tiles' })).toContain('grid-cols-[repeat(auto-fit')
+  })
+
+  it('segmented runs its options in one muted track', () => {
+    const classes = radioGroupVariants({ layout: 'segmented' }).split(' ')
+
+    expect(classes).toContain('grid-flow-col')
+    expect(classes).toContain('bg-muted')
+  })
 })

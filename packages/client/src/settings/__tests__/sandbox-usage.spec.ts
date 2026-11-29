@@ -29,6 +29,15 @@ describe('sandboxUsageOf', () => {
     expect(footer).toBe('dennis-eos and notes use the values above.')
   })
 
+  it('agrees the verb with a single project', () => {
+    const single = { ...usage, projects: usage.projects.slice(0, 3) }
+    const { footer } = sandboxUsageOf({
+      usage: single,
+      viewer: { kind: ESettingsScopeKind.Personal },
+    })
+    expect(footer).toBe('dennis-eos uses the values above.')
+  })
+
   it('counts the projects when too many to name', () => {
     const many = {
       ...usage,
