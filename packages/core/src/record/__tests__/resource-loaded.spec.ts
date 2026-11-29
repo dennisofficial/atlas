@@ -6,6 +6,7 @@ import { toLoopEvent } from '../loop-events'
 import {
   latestResourceOf,
   loadedUnderCloudOf,
+  repeatsLatestOf,
   resourceFingerprintOf,
   resourceLoadedSchema,
 } from '../resource-loaded'
@@ -78,6 +79,37 @@ describe('resource-loaded', () => {
   it('finds nothing for a resource that was never recorded', () => {
     const events = [loadedOf({ resource: 'crew', fingerprint: 'other', value: [] })]
     expect(latestResourceOf({ events, resource: 'skills' })).toBeUndefined()
+  })
+
+  it('finds an announcement that repeats the newest event of its type', () => {
+    const events = [
+      loadedOf({ resource: 'skills', fingerprint: 'first', value: ['a'] }),
+      loadedOf({ resource: 'skills', fingerprint: 'second', value: ['b'] }),
+    ]
+    const draft = {
+      type: 'resource-loaded',
+      value: ['b'],
+      fingerprint: 'second',
+      resource: 'skills',
+    }
+    expect(repeatsLatestOf({ events, draft })).toBe(true)
+  })
+
+  it('does not find a repeat of an older event, a changed body or a new type', () => {
+    const events = [
+      loadedOf({ resource: 'skills', fingerprint: 'first', value: ['a'] }),
+      loadedOf({ resource: 'skills', fingerprint: 'second', value: ['b'] }),
+    ]
+    const older = {
+      type: 'resource-loaded',
+      resource: 'skills',
+      fingerprint: 'first',
+      value: ['a'],
+    }
+    expect(repeatsLatestOf({ events, draft: older })).toBe(false)
+    const withoutValue = { type: 'resource-loaded', resource: 'skills' }
+    expect(repeatsLatestOf({ events, draft: withoutValue })).toBe(false)
+    expect(repeatsLatestOf({ events, draft: { type: 'skills-changed' } })).toBe(false)
   })
 
   it('builds a fingerprint that marks a watch with no seq as unarmed', () => {

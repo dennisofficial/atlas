@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { canonicalJson } from './canonical'
 import type { RecordEvent } from './event'
 
 export const resourceLoadedSchema = z.object({
@@ -29,6 +30,31 @@ export const latestResourceOf = (args: {
     return { fingerprint: event.fingerprint, value: event.value }
   }
   return undefined
+}
+
+const bodyOf = (event: RecordEvent): object => {
+  const {
+    id: _id,
+    seq: _seq,
+    threadId: _threadId,
+    runId: _runId,
+    parentRunId: _parentRunId,
+    depth: _depth,
+    at: _at,
+    epoch: _epoch,
+    prevHash: _prevHash,
+    ...body
+  } = event
+  return body
+}
+
+export const repeatsLatestOf = (args: {
+  events: readonly RecordEvent[]
+  draft: { type: string }
+}): boolean => {
+  const latest = args.events.findLast((event) => event.type === args.draft.type)
+  if (latest === undefined) return false
+  return canonicalJson(bodyOf(latest)) === canonicalJson(args.draft)
 }
 
 export const loadedUnderCloudOf = (args: {
