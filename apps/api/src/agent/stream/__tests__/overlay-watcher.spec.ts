@@ -17,11 +17,13 @@ const delta = (args: {
   block?: string
   key?: StreamStepKey
   kind?: EStreamBlockKind
+  tool?: string
 }): TestFrame => ({
   type: 'delta',
   key: args.key ?? KEY,
   block: args.block ?? 'b1',
   kind: args.kind ?? EStreamBlockKind.Text,
+  ...(args.tool === undefined ? {} : { tool: args.tool }),
   from: args.from,
   text: args.text,
 })
@@ -73,6 +75,52 @@ describe('live overlay', () => {
         kind: EStreamBlockKind.Text,
         from: 5,
         text: ', world',
+      },
+    ])
+  })
+
+  it('carries the tool name on the joined overlay block and on forwarded deltas', async () => {
+    publish({ type: 'step-start', key: KEY, afterSeq: 9 })
+    publish(
+      delta({
+        from: 0,
+        text: '{"file',
+        block: 'call-1',
+        kind: EStreamBlockKind.ToolInput,
+        tool: 'write',
+      }),
+    )
+    await rig.subscribe({ session: rig.open() })
+    await rig.settled()
+    publish(
+      delta({
+        from: 6,
+        text: '_path"',
+        block: 'call-1',
+        kind: EStreamBlockKind.ToolInput,
+        tool: 'write',
+      }),
+    )
+    await rig.settled()
+    expect(overlayMessages()).toEqual([
+      {
+        type: 'overlay',
+        id: 'sub-1',
+        key: KEY,
+        afterSeq: 9,
+        blocks: [
+          { block: 'call-1', kind: EStreamBlockKind.ToolInput, tool: 'write', text: '{"file' },
+        ],
+      },
+      {
+        type: 'delta',
+        id: 'sub-1',
+        key: KEY,
+        block: 'call-1',
+        kind: EStreamBlockKind.ToolInput,
+        tool: 'write',
+        from: 6,
+        text: '_path"',
       },
     ])
   })

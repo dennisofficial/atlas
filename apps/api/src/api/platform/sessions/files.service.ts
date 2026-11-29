@@ -31,25 +31,8 @@ type Success = Extract<CallResult, { status: ECallStatus.Ok }>
 type DirectoryResult = Extract<Success, { op: 'readDirectory' }>
 type StatResult = Extract<Success, { op: 'stat' }>
 type ReadFileResult = Extract<Success, { op: 'readFile' }>
-type GlobResult = Extract<Success, { op: 'glob' }>
+type SearchFilesResult = Extract<Success, { op: 'searchFiles' }>
 type StatValue = StatResult['value']
-
-const isHidden = (path: string): boolean =>
-  path.split('/').some((segment) => HIDDEN_NAMES.has(segment))
-
-const globEscaped = (query: string): string => query.replace(/([*?[\]{}!])/g, '\\$1')
-
-const positionsOf = (args: { path: string; query: string }): number[] => {
-  const haystack = args.path.toLowerCase()
-  const needle = args.query.toLowerCase()
-  const positions: number[] = []
-  let index = haystack.indexOf(needle)
-  while (index !== -1) {
-    positions.push(index)
-    index = haystack.indexOf(needle, index + needle.length)
-  }
-  return positions
-}
 
 const pathWithin = (args: { directory: string; name: string }): string =>
   args.directory === '' ? args.name : `${args.directory}/${args.name}`
@@ -85,8 +68,8 @@ export class FilesService {
     sessionId: string
     checkoutId: string | undefined
   }): Promise<WorktreeChangesRead | undefined> {
-    if (args.checkoutId === undefined) return undefined
     const checkouts = await this.plane.readChanges({ sessionId: args.sessionId })
+    if (args.checkoutId === undefined) return latestPerWorktree(checkouts)[0]
     return checkoutIn({ checkouts, checkoutId: args.checkoutId })
   }
 
@@ -158,23 +141,14 @@ export class FilesService {
     const result = await this.invoke({
       sessionId: args.sessionId,
       op: {
-        op: 'glob',
-        pattern: `**/*${globEscaped(args.query)}*`,
+        op: 'searchFiles',
         cwd: checkout?.worktreePath ?? '.',
-        dot: false,
+        query: args.query,
+        limit: FILES_SEARCH_LIMIT,
       },
     })
     if (result.status === ECallStatus.Failed) throw filesFailureError(result)
-    const globbed = result as GlobResult
-    const matches = globbed.value
-      .map((path) => path.replace(/^\.\//, ''))
-      .filter((path) => !isHidden(path))
-      .sort((left, right) => left.localeCompare(right))
-    const paths = matches.slice(0, FILES_SEARCH_LIMIT).map((path) => ({
-      path,
-      positions: positionsOf({ path, query: args.query }),
-    }))
-    return { paths, truncated: matches.length > FILES_SEARCH_LIMIT }
+    return (result as SearchFilesResult).value
   }
 
   async read(args: {

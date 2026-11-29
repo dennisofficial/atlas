@@ -1,5 +1,5 @@
 import type { StepKey, StepStreamEvent } from '@dltech/atlas-agent'
-import type { EStepEndReason } from '@dltech/atlas-core'
+import type { Chunk, EStepEndReason } from '@dltech/atlas-core'
 import { EStreamBlockKind, type FrameStamp, type LiveFrame } from '@dltech/atlas-protocol'
 
 import type { HostTimers } from './ports'
@@ -8,12 +8,13 @@ export const LIVE_FLUSH_MS = 100
 export const LIVE_FLUSH_BYTES = 4 * 1024
 export const LIVE_STEP_CAP_BYTES = 512 * 1024
 
-type Block = { kind: EStreamBlockKind; sent: number; text: string }
+type Block = { kind: EStreamBlockKind; tool?: string; sent: number; text: string }
 
 type ActiveStep = {
   key: StepKey
   afterSeq: number
   blocks: Map<string, Block>
+  toolNames: Map<string, string>
   pendingBytes: number
   acceptedBytes: number
   capped: boolean
@@ -22,10 +23,23 @@ type ActiveStep = {
   timer: unknown
 }
 
-const kindOf = (type: string): EStreamBlockKind | undefined => {
-  if (type === 'text-delta') return EStreamBlockKind.Text
-  if (type === 'reasoning-delta') return EStreamBlockKind.Reasoning
-  return undefined
+type Increment = { id: string; text: string; kind: EStreamBlockKind; tool?: string }
+
+const incrementOf = (args: {
+  chunk: Chunk
+  toolNames: ReadonlyMap<string, string>
+}): Increment | undefined => {
+  const { chunk, toolNames } = args
+  if (chunk.type === 'text-delta') {
+    return { id: chunk.id, text: chunk.text, kind: EStreamBlockKind.Text }
+  }
+  if (chunk.type === 'reasoning-delta') {
+    return { id: chunk.id, text: chunk.text, kind: EStreamBlockKind.Reasoning }
+  }
+  if (chunk.type !== 'tool-input-delta') return undefined
+  const tool = toolNames.get(chunk.callId)
+  if (tool === undefined) return undefined
+  return { id: chunk.callId, text: chunk.text, kind: EStreamBlockKind.ToolInput, tool }
 }
 
 type Without<F> = F extends unknown ? Omit<F, 'at'> : never
@@ -64,6 +78,7 @@ export class LiveStepBuffer {
       key,
       afterSeq: this.args.headSeq(),
       blocks: new Map(),
+      toolNames: new Map(),
       pendingBytes: 0,
       acceptedBytes: 0,
       capped: false,
@@ -109,12 +124,17 @@ export class LiveStepBuffer {
     this.step = undefined
   }
 
-  private accept(chunk: { type: string; id?: string; text?: string }): void {
+  private accept(chunk: Chunk): void {
     const step = this.step
-    const kind = kindOf(chunk.type)
-    if (step === undefined || kind === undefined) return
-    const { id, text } = chunk
-    if (id === undefined || text === undefined || text.length === 0) return
+    if (step === undefined) return
+    if (chunk.type === 'tool-input-start') {
+      step.toolNames.set(chunk.callId, chunk.name)
+      return
+    }
+    const increment = incrementOf({ chunk, toolNames: step.toolNames })
+    if (increment === undefined) return
+    const { id, text, kind, tool } = increment
+    if (text.length === 0) return
     const bytes = Buffer.byteLength(text)
     if (step.capped) return
     if (step.acceptedBytes + bytes > LIVE_STEP_CAP_BYTES) {
@@ -123,7 +143,12 @@ export class LiveStepBuffer {
     }
     step.acceptedBytes += bytes
     step.pendingBytes += bytes
-    const block = step.blocks.get(id) ?? { kind, sent: 0, text: '' }
+    const block = step.blocks.get(id) ?? {
+      kind,
+      sent: 0,
+      text: '',
+      ...(tool === undefined ? {} : { tool }),
+    }
     block.text += text
     step.blocks.set(id, block)
     this.schedule(step)
@@ -167,6 +192,7 @@ export class LiveStepBuffer {
           key: step.key,
           block,
           kind: state.kind,
+          ...(state.tool === undefined ? {} : { tool: state.tool }),
           from,
           text: state.text.slice(from),
         },

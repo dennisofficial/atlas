@@ -125,6 +125,21 @@ describe('step live frames', () => {
     expect(liveFrameSchema.parse(end)).toEqual(end)
   })
 
+  it('parses a tool-input delta with its tool name and rejects an empty one', () => {
+    const delta: LiveFrame = {
+      type: 'delta',
+      key,
+      block: 'call-1',
+      kind: EStreamBlockKind.ToolInput,
+      tool: 'write',
+      from: 0,
+      text: '{"a"',
+      at: { epoch: 2, n: 1 },
+    }
+    expect(liveFrameSchema.parse(delta)).toEqual(delta)
+    expect(liveFrameSchema.safeParse({ ...delta, tool: '' }).success).toBe(false)
+  })
+
   it('rejects a bad kind, a bad reason, a negative offset, a bad key and unknown keys', () => {
     const delta = {
       type: 'delta',

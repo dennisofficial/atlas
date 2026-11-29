@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import type { ContextMirrorReadOutput } from '@dltech/atlas-protocol'
+
+import { contextFileKey } from '@/features/sessions/data/context-files'
+import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
+
+import { ToolPictureSessionProvider } from '../tool-picture-session'
+import { TranscriptLocalImage } from '../transcript-local-image'
+
+const SESSION = 'ses_1'
+
+const render = (args: { path: string; seeded?: ContextMirrorReadOutput }) => {
+  const client = createTestQueryClient()
+  if (args.seeded !== undefined)
+    client.setQueryData(
+      contextFileKey({ sessionId: SESSION, path: 'artifacts/a1.png' }),
+      args.seeded,
+    )
+  return renderToStaticMarkup(
+    <TestQueryProvider client={client}>
+      <ToolPictureSessionProvider value={SESSION}>
+        <TranscriptLocalImage path={args.path} alt="A1" />
+      </ToolPictureSessionProvider>
+    </TestQueryProvider>,
+  )
+}
+
+const IMAGE: ContextMirrorReadOutput = {
+  file: {
+    type: 'image',
+    path: 'artifacts/a1.png',
+    mime: 'image/png',
+    bytes: 4,
+    url: 'https://blob.example/a1.png?sig=1',
+    downloadUrl: 'https://blob.example/a1.png?download=1',
+  },
+}
+
+describe('TranscriptLocalImage', () => {
+  it('shows a context image from its mirror url', () => {
+    for (const path of [
+      `/atlas/home/sessions/${SESSION}/context/artifacts/a1.png`,
+      '$ATLAS_CONTEXT_DIR/artifacts/a1.png',
+    ]) {
+      const html = render({ path, seeded: IMAGE })
+
+      expect(html).toContain('src="https://blob.example/a1.png?sig=1"')
+      expect(html).toContain('alt="A1"')
+    }
+  })
+
+  it('holds a placeholder while the mirror has not read the file', () => {
+    const html = render({ path: '$ATLAS_CONTEXT_DIR/artifacts/a1.png' })
+
+    expect(html).toContain('data-slot="local-image-pending"')
+    expect(html).not.toContain('<img')
+  })
+
+  it('names the path of an image outside the context folder', () => {
+    const html = render({ path: '/atlas/home/uploads/shot.png' })
+
+    expect(html).toContain('data-slot="local-image-missing"')
+    expect(html).toContain('/atlas/home/uploads/shot.png')
+  })
+})

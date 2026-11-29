@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EStepEndReason, saidBody, toRunId, type Chunk, type ChunkFilter } from '@dltech/atlas-core'
+import {
+  EStepEndReason,
+  saidBody,
+  toCallId,
+  toRunId,
+  type Chunk,
+  type ChunkFilter,
+} from '@dltech/atlas-core'
 
 import { rigOf, THREAD } from '../../__tests__/exit-fixture'
 import type { AgentOutputEvent, StepStreamEvent } from '../agent-output'
+import { stepStreamerFor } from '../streamed-chunks'
 
 const STREAM_TYPES = new Set(['step-start', 'chunk', 'step-end'])
 
@@ -87,5 +95,29 @@ describe('streamed chunks', () => {
       EStepEndReason.Finished,
     ])
     expect(textOf(events.filter((event) => event.key.attempt === 1))).toBe('second try')
+  })
+
+  it('emits tool input as the model writes it, and nothing the record already carries', async () => {
+    const seen = capture()
+    const streamer = stepStreamerFor({ output: seen.output, runId: 'run-1', step: 0 })
+    const callId = toCallId('call-1')
+    const written: Chunk[] = [
+      { type: 'tool-input-start', callId, name: 'write' },
+      { type: 'tool-input-delta', callId, text: '{"path":' },
+      { type: 'tool-input-end', callId },
+      { type: 'tool-call', callId, name: 'write', input: { path: 'a' } },
+    ]
+    await streamer?.attempt({
+      filter: undefined,
+      signal: new AbortController().signal,
+      run: async (filter) => {
+        for (const chunk of written) await filter?.(chunk)
+        return { ok: true }
+      },
+    })
+    const chunkTypes = seen.events.flatMap((event) =>
+      event.type === 'chunk' ? [event.chunk.type] : [],
+    )
+    expect(chunkTypes).toEqual(['tool-input-start', 'tool-input-delta', 'tool-input-end'])
   })
 })

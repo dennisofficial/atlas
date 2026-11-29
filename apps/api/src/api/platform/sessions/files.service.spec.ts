@@ -134,14 +134,15 @@ describe('FilesService', () => {
     })
   })
 
-  it('escapes the query into a literal glob and caps the results', async () => {
+  it('asks the pod to rank the query and returns its answer', async () => {
     const seen: CallOp[] = []
+    const value = { paths: [{ path: '.env', positions: [0, 1, 2, 3] }], truncated: false }
     const { files, sessions } = setupFiles(
-      opsOf([{ status: ECallStatus.Ok, op: 'glob', value: ['src/a*b.ts'] }], seen),
+      opsOf([{ status: ECallStatus.Ok, op: 'searchFiles', value }], seen),
     )
     const sessionId = await asUser(sessions)
-    const output = await files.search({ userId: 'user-a', sessionId, query: 'a*b' })
-    expect(seen[0]).toEqual({ op: 'glob', pattern: '**/*a\\*b*', cwd: '.', dot: false })
-    expect(output).toEqual({ paths: [{ path: 'src/a*b.ts', positions: [4] }], truncated: false })
+    const output = await files.search({ userId: 'user-a', sessionId, query: '.env' })
+    expect(seen[0]).toEqual({ op: 'searchFiles', cwd: '.', query: '.env', limit: 200 })
+    expect(output).toEqual(value)
   })
 })

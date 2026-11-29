@@ -17,6 +17,7 @@ import { digestFile } from './digest-file'
 import { fetchToFile } from './fetch-to-file'
 import { grepRipgrep } from './grep'
 import { putFile } from './put-file'
+import { searchFiles } from './search-files'
 
 const decodeStrict = (bytes: Uint8Array): string | null => {
   try {
@@ -139,6 +140,10 @@ export const filesGroup =
       defineOp({
         op: 'glob',
         run: async ({ op }) => await globPaths({ pattern: op.pattern, cwd: op.cwd, dot: op.dot }),
+      }),
+      defineOp({
+        op: 'searchFiles',
+        run: async ({ op, ctx }) => await searchFiles({ op, env: deps.env, signal: ctx.signal }),
       }),
       defineOp({
         op: 'grep',

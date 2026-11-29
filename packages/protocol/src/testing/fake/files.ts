@@ -1,3 +1,5 @@
+import { rankPaths } from '@dltech/atlas-core'
+
 import { defineOp, type DaemonGroupFactory } from '../../engine'
 import {
   DIGEST_HEAD_BYTES,
@@ -6,6 +8,7 @@ import {
   type GrepMatch,
   type GrepOp,
   type PutFileOp,
+  type SearchFilesOp,
 } from '../../ops'
 import type { MemoryFileSystem } from '../memory-files'
 
@@ -18,6 +21,19 @@ const decodeStrict = (bytes: Uint8Array): string | null => {
   } catch {
     return null
   }
+}
+
+const searchMemory = (args: { op: SearchFilesOp; fs: MemoryFileSystem }) => {
+  const { op, fs } = args
+  const paths = fs
+    .glob({ pattern: '**/*', cwd: op.cwd, dot: true })
+    .filter(
+      (path) =>
+        !path.split('/').some((segment) => segment === '.git' || segment === 'node_modules'),
+    )
+    .filter((path) => fs.stat({ path: `${op.cwd}/${path}` }).isFile)
+  const { matches, truncated } = rankPaths({ query: op.query, paths, limit: op.limit })
+  return { paths: matches.map(({ path, positions }) => ({ path, positions })), truncated }
 }
 
 const fetchIntoMemory = async (args: {
@@ -188,6 +204,7 @@ export const fakeFilesGroup =
           op: 'glob',
           run: async ({ op }) => fs.glob({ pattern: op.pattern, cwd: op.cwd, dot: op.dot }),
         }),
+        defineOp({ op: 'searchFiles', run: async ({ op }) => searchMemory({ op, fs }) }),
         defineOp({ op: 'grep', run: async ({ op }) => grepMemory({ op, fs }) }),
       ],
     }

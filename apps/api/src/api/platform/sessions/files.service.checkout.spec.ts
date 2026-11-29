@@ -171,7 +171,16 @@ describe('FilesService with a checkout', () => {
   it('searches inside the checkout root', async () => {
     const seen: CallOp[] = []
     const { plane, files, sessions } = setupFiles(
-      opsOf([{ status: ECallStatus.Ok, op: 'glob', value: ['src/a.ts'] }], seen),
+      opsOf(
+        [
+          {
+            status: ECallStatus.Ok,
+            op: 'searchFiles',
+            value: { paths: [{ path: 'src/a.ts', positions: [4] }], truncated: false },
+          },
+        ],
+        seen,
+      ),
     )
     const sessionId = await asUser(sessions)
     await stageCheckout({
@@ -185,7 +194,30 @@ describe('FilesService with a checkout', () => {
 
     await files.search({ userId: 'user-a', sessionId, query: 'a', checkoutId: 'c1' })
 
-    expect(seen[0]).toEqual({ op: 'glob', pattern: '**/*a*', cwd: ROOT, dot: false })
+    expect(seen[0]).toEqual({ op: 'searchFiles', cwd: ROOT, query: 'a', limit: 200 })
+  })
+
+  it('searches the default checkout when no checkout is named', async () => {
+    const seen: CallOp[] = []
+    const { plane, files, sessions } = setupFiles(
+      opsOf(
+        [{ status: ECallStatus.Ok, op: 'searchFiles', value: { paths: [], truncated: false } }],
+        seen,
+      ),
+    )
+    const sessionId = await asUser(sessions)
+    await stageCheckout({
+      plane,
+      sessionId,
+      checkoutId: 'c1',
+      worktreePath: ROOT,
+      updatedAt: 1,
+      paths: [],
+    })
+
+    await files.search({ userId: 'user-a', sessionId, query: 'a' })
+
+    expect(seen[0]).toEqual({ op: 'searchFiles', cwd: ROOT, query: 'a', limit: 200 })
   })
 
   it('reads the absolute path and returns the relative one', async () => {

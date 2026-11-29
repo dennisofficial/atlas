@@ -1,0 +1,217 @@
+import { describe, expect, it } from 'bun:test'
+
+import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
+
+import { EEditBody } from '../transcript-edit-body'
+import { ETranscriptKind, type TranscriptItem } from '../transcript-items'
+import type { ToolCallItem } from '../transcript-tools'
+import { ESegmentKind, ETurnKind, turnsOf, type AgentTurn } from '../transcript-turns'
+import { filesChangedOf, turnFoldOf } from '../turn-fold'
+
+const at = (second: number): string => new Date(Date.UTC(2026, 10, 29, 10, 0, second)).toISOString()
+
+const user = (id: string, second: number): TranscriptItem => ({
+  kind: ETranscriptKind.User,
+  id,
+  text: id,
+  at: at(second),
+})
+const agent = (
+  id: string,
+  second: number,
+  extra: { streaming?: boolean; stopped?: true } = {},
+): TranscriptItem => ({
+  kind: ETranscriptKind.Agent,
+  id,
+  text: id,
+  streaming: extra.streaming ?? false,
+  ...(extra.stopped === undefined ? {} : { stopped: extra.stopped }),
+  at: at(second),
+})
+const thought = (id: string, second: number, stopped?: true): TranscriptItem => ({
+  kind: ETranscriptKind.Thought,
+  id,
+  text: id,
+  streaming: false,
+  heldOpen: false,
+  ...(stopped === undefined ? {} : { stopped }),
+  at: at(second),
+})
+const call = (id: string, extra: Partial<ToolCallItem> = {}): ToolCallItem => ({
+  id,
+  kind: EToolKind.Shell,
+  state: EToolState.Done,
+  label: 'ls',
+  ...extra,
+})
+const tools = (id: string, second: number, calls: ToolCallItem[] = [call(`${id}-0`)]) =>
+  ({ kind: ETranscriptKind.Tools, id, calls, at: at(second) }) satisfies TranscriptItem
+
+const edit = (id: string, path: string, change?: ToolCallItem['change']): ToolCallItem =>
+  call(id, { kind: EToolKind.Edit, path, ...(change === undefined ? {} : { change }) })
+
+const diff = (added: number, removed: number): ToolCallItem['change'] => ({
+  kind: EEditBody.Diff,
+  added,
+  removed,
+  lines: [],
+})
+
+const turnOf = (items: TranscriptItem[], working = false): AgentTurn => {
+  const turn = turnsOf({ items, working }).findLast(
+    (entry): entry is AgentTurn => entry.kind === ETurnKind.Agent,
+  )
+  if (turn === undefined) throw new Error('no agent turn')
+  return turn
+}
+
+const endedItems: TranscriptItem[] = [
+  user('u1', 0),
+  tools('t1', 5),
+  agent('a1', 10),
+  tools('t2', 15),
+  agent('a2', 20),
+  tools('t3', 25),
+  agent('a3', 30),
+  tools('t4', 35),
+  agent('final', 170),
+]
+
+describe('turnFoldOf', () => {
+  it('folds an ended multi-update turn behind its final message', () => {
+    const fold = turnFoldOf(turnOf(endedItems))
+
+    expect(fold?.answer.item.id).toBe('final')
+    expect(fold?.body.map((segment) => segment.kind)).toEqual([
+      ESegmentKind.Work,
+      ESegmentKind.Message,
+      ESegmentKind.Work,
+      ESegmentKind.Message,
+      ESegmentKind.Work,
+      ESegmentKind.Message,
+      ESegmentKind.Work,
+    ])
+  })
+
+  it('spans from the first body start to the answer', () => {
+    const fold = turnFoldOf(turnOf(endedItems))
+
+    expect(fold?.startedAt).toBe(at(0))
+    expect(fold?.endedAt).toBe(at(170))
+  })
+
+  it('does not fold while the turn runs', () => {
+    expect(turnFoldOf(turnOf(endedItems, true))).toBeNull()
+  })
+
+  it('does not fold when the turn ends on work with no final answer', () => {
+    expect(turnFoldOf(turnOf([user('u1', 0), agent('a1', 5), tools('t1', 10)]))).toBeNull()
+  })
+
+  it('does not fold while the answer streams', () => {
+    const items = [user('u1', 0), tools('t1', 5), agent('final', 10, { streaming: true })]
+
+    expect(turnFoldOf(turnOf(items))).toBeNull()
+  })
+
+  it('does not fold a stopped answer', () => {
+    const items = [user('u1', 0), tools('t1', 5), agent('final', 10, { stopped: true })]
+
+    expect(turnFoldOf(turnOf(items))).toBeNull()
+  })
+
+  it('does not fold a stopped intermediate message', () => {
+    const items = [
+      user('u1', 0),
+      agent('a1', 5, { stopped: true }),
+      tools('t1', 10),
+      agent('final', 15),
+    ]
+
+    expect(turnFoldOf(turnOf(items))).toBeNull()
+  })
+
+  it('does not fold a stopped thought', () => {
+    const items = [user('u1', 0), thought('th1', 5, true), agent('final', 10)]
+
+    expect(turnFoldOf(turnOf(items))).toBeNull()
+  })
+
+  it('does not fold while a call awaits approval', () => {
+    const waiting = tools('t1', 5, [call('c1', { state: EToolState.AwaitingApproval })])
+
+    expect(turnFoldOf(turnOf([user('u1', 0), waiting, agent('final', 10)]))).toBeNull()
+  })
+
+  it('does not fold while a call still runs', () => {
+    const running = tools('t1', 5, [call('c1', { state: EToolState.Running })])
+
+    expect(turnFoldOf(turnOf([user('u1', 0), running, agent('final', 10)]))).toBeNull()
+  })
+
+  it('folds despite a failed tool call', () => {
+    const failed = tools('t1', 5, [call('c1', { state: EToolState.Error, errorText: 'boom' })])
+
+    expect(turnFoldOf(turnOf([user('u1', 0), failed, agent('final', 10)]))).not.toBeNull()
+  })
+
+  it('does not fold a reply with no work before it', () => {
+    expect(turnFoldOf(turnOf([user('u1', 0), agent('final', 5)]))).toBeNull()
+  })
+
+  it('carries the files changed in the body', () => {
+    const edits = tools('t1', 5, [edit('e1', 'a.ts', diff(4, 1))])
+
+    expect(turnFoldOf(turnOf([user('u1', 0), edits, agent('final', 10)]))?.files).toEqual({
+      count: 1,
+      added: 4,
+      removed: 1,
+    })
+  })
+})
+
+describe('filesChangedOf', () => {
+  const segmentsOf = (items: TranscriptItem[]) => turnOf([user('u1', 0), ...items]).segments
+
+  it('counts distinct paths and sums diff totals', () => {
+    const items = [
+      tools('t1', 5, [edit('e1', 'a.ts', diff(10, 2)), edit('e2', 'b.ts', diff(1, 1))]),
+      tools('t2', 10, [edit('e3', 'a.ts', diff(5, 3))]),
+    ]
+
+    expect(filesChangedOf(segmentsOf(items))).toEqual({ count: 2, added: 16, removed: 6 })
+  })
+
+  it('adds the line total of written content to the added count', () => {
+    const written = edit('e1', 'new.ts', {
+      kind: EEditBody.Content,
+      text: 'x',
+      firstLine: 1,
+      total: 42,
+    })
+
+    expect(filesChangedOf(segmentsOf([tools('t1', 5, [written])]))).toEqual({
+      count: 1,
+      added: 42,
+      removed: 0,
+    })
+  })
+
+  it('counts an edited path with no change body', () => {
+    expect(filesChangedOf(segmentsOf([tools('t1', 5, [edit('e1', 'a.ts')])]))).toEqual({
+      count: 1,
+      added: 0,
+      removed: 0,
+    })
+  })
+
+  it('ignores edits without a path and other tool kinds', () => {
+    const items = [tools('t1', 5, [call('c1'), call('c2', { kind: EToolKind.Edit })])]
+
+    expect(filesChangedOf(segmentsOf(items))).toBeNull()
+  })
+
+  it('is null with no edits', () => {
+    expect(filesChangedOf(segmentsOf([tools('t1', 5)]))).toBeNull()
+  })
+})
