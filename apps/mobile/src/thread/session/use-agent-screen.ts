@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
 import { agentLinksOf, type AgentLinks } from './agent-links'
+import { sameAgentLinks, useStable } from './stable-values'
 import type { ThreadView } from './rows'
 import { useSession } from './use-session'
 import { useThreadView } from './use-thread-view'
@@ -36,10 +37,10 @@ export function useAgentScreen(args: {
   )
   const working = agent?.running ?? false
   const view = useThreadView({ snapshot: child.snapshot, now })
-  const agentLinks = useMemo(
-    () => agentLinksOf({ events: child.snapshot.events }),
-    [child.snapshot.events],
-  )
+  const agentLinks = useStable({
+    value: useMemo(() => agentLinksOf({ events: child.snapshot.events }), [child.snapshot.events]),
+    same: sameAgentLinks,
+  })
 
   useEffect(() => {
     if (!working) return undefined

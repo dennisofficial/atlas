@@ -1,8 +1,11 @@
 diff --git a/node_modules/@bsky.app/react-native-uitextview/.bun-tag-227fc84b141b776d b/.bun-tag-227fc84b141b776d
 new file mode 100644
 index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/@bsky.app/react-native-uitextview/.bun-tag-e672f5f55fbf27ac b/.bun-tag-e672f5f55fbf27ac
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/ios/RNUITextView.mm b/ios/RNUITextView.mm
-index 5902b4f77930f94ba10de914ca9d6401041a6196..f81e5bd40c95c300a2c2c0d8d3d6731edd337e91 100644
+index 5902b4f77930f94ba10de914ca9d6401041a6196..bda2935583b7cdf05e6fb87ab2248b5d456f1b1a 100644
 --- a/ios/RNUITextView.mm
 +++ b/ios/RNUITextView.mm
 @@ -20,6 +20,91 @@ static const CFTimeInterval RNUITextViewMinimumPressHighlightDuration = 0.13;
@@ -131,3 +134,62 @@ index 5902b4f77930f94ba10de914ca9d6401041a6196..f81e5bd40c95c300a2c2c0d8d3d6731e
      _textView.scrollEnabled = false;
      // UITextView is a UIScrollView, so UIKit treats it as one when it overlaps
      // a safe area: it insets the text and, on iOS 26+, draws a scroll edge
+@@ -207,13 +296,30 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(RNUITextViewEllipsize
+ - (void)didMoveToWindow
+ {
+   [super didMoveToWindow];
+-  if (self.window) {
+-    [self.window addGestureRecognizer:_outsideTapRecognizer];
+-  } else {
++  if (!self.window) {
+     [self invalidateActivePress];
+     [self clearPressHighlight];
+-    [_outsideTapRecognizer.view removeGestureRecognizer:_outsideTapRecognizer];
+   }
++  [self updateOutsideTapRecognizer];
++}
++
++// The outside-tap recognizer sits on the window and hit-tests every touch in
++// the app. With one per text view, a long list of text views made every touch
++// and scroll pay for all of them, so it is attached only while this view holds
++// a selection that an outside tap has to clear.
++- (void)updateOutsideTapRecognizer
++{
++  const NSRange selectedRange = _textView.selectedRange;
++  const BOOL hasSelection = selectedRange.location != NSNotFound && selectedRange.length > 0;
++  UIWindow *window = self.window;
++  if (hasSelection && window != nil) {
++    if (_outsideTapRecognizer.view != window) {
++      [_outsideTapRecognizer.view removeGestureRecognizer:_outsideTapRecognizer];
++      [window addGestureRecognizer:_outsideTapRecognizer];
++    }
++    return;
++  }
++  [_outsideTapRecognizer.view removeGestureRecognizer:_outsideTapRecognizer];
+ }
+ 
+ - (void)dealloc
+@@ -232,6 +338,7 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(RNUITextViewEllipsize
+   // Reset the frame to zero so that when it properly lays out on the next use
+   _textView.frame = CGRectZero;
+   _textView.attributedText = nil;
++  [self updateOutsideTapRecognizer];
+ }
+ 
+ - (void)layoutSubviews
+@@ -285,6 +392,7 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(RNUITextViewEllipsize
+       _textView.selectedRange = savedRange;
+     }
+     _suppressSelectionChange = NO;
++    [self updateOutsideTapRecognizer];
+   }
+   _textLayoutNeedsUpdate = NO;
+ 
+@@ -844,6 +952,7 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(RNUITextViewEllipsize
+     [self invalidateActivePress];
+     [self clearPressHighlightAfterMinimumDuration];
+   }
++  [self updateOutsideTapRecognizer];
+   if (_eventEmitter == nullptr) {
+     return;
+   }

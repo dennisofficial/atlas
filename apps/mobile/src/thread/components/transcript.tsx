@@ -36,6 +36,10 @@ import type { SignInAgainHandler } from './sign-in-row'
 
 const NEAR_TOP_PX = 400
 
+const TRANSCRIPT_WINDOW = 9
+
+const TRANSCRIPT_BATCH = 4
+
 const keyOf = (row: ThreadRow): string => row.id
 
 const UNMEASURED: TTailPin = { offset: 0, contentHeight: 0, viewportHeight: 0 }
@@ -235,6 +239,8 @@ export const Transcript = ({
       onMomentumScrollBegin={signalOf(EScrollSignal.BeginMomentum)}
       onMomentumScrollEnd={signalOf(EScrollSignal.EndMomentum)}
       scrollEventThrottle={16}
+      windowSize={TRANSCRIPT_WINDOW}
+      maxToRenderPerBatch={TRANSCRIPT_BATCH}
       maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
       onContentSizeChange={handleContentSizeChange}
       onLayout={handleLayout}

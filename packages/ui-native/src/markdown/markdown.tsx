@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode, useMemo } from 'react'
 import { View } from 'react-native'
 
 import { ETextTone } from '../text-style'
 import { useTheme } from '../use-theme'
 import { CodeBlock, List, Table } from './blocks'
-import { Inline } from './spans'
 import { EMdBlock, type MdBlock, isMermaidBlock, parseMarkdown } from './parse'
-import { BODY, FALLBACK_HEADING, HEADINGS, type IInlineStyle, styles } from './styles'
+import { ProseRun, proseStyleOf } from './prose-run'
+import { EMdPiece, piecesOf } from './runs'
+import { Inline } from './spans'
+import { BODY, type IInlineStyle, styles } from './styles'
 
 export interface IRenderDiagramArgs {
   source: string
@@ -21,30 +23,24 @@ export interface IMarkdownProps {
   renderDiagram?: (args: IRenderDiagramArgs) => ReactNode
 }
 
+type RenderDiagram = ((args: IRenderDiagramArgs) => ReactNode) | undefined
+
 const Block = ({
   block,
   selectable,
-  tone = ETextTone.Foreground,
+  tone,
   renderDiagram,
 }: {
   block: MdBlock
   selectable: boolean
-  tone?: ETextTone
-  renderDiagram?: ((args: IRenderDiagramArgs) => ReactNode) | undefined
+  tone: ETextTone
+  renderDiagram: RenderDiagram
 }) => {
   const theme = useTheme()
   const style: IInlineStyle = { ...BODY, tone }
-  if (block.type === EMdBlock.Paragraph) {
-    return <Inline spans={block.spans} selectable={selectable} style={style} />
-  }
-  if (block.type === EMdBlock.Heading) {
-    const heading = HEADINGS[block.level - 1] ?? FALLBACK_HEADING
+  if (block.type === EMdBlock.Paragraph || block.type === EMdBlock.Heading) {
     return (
-      <Inline
-        spans={block.spans}
-        selectable={selectable}
-        style={{ ...heading, uppercase: block.level === 6 }}
-      />
+      <Inline spans={block.spans} selectable={selectable} style={proseStyleOf({ block, tone })} />
     )
   }
   if (block.type === EMdBlock.List) {
@@ -64,35 +60,54 @@ const Block = ({
   }
   return (
     <View style={[styles.quote, { borderLeftColor: theme.border }]}>
-      {block.blocks.map((inner, index) => (
-        <Block
-          key={`${inner.type}-${index}`}
-          block={inner}
-          selectable={selectable}
-          tone={ETextTone.Muted}
-          renderDiagram={renderDiagram}
-        />
-      ))}
+      <Pieces
+        blocks={block.blocks}
+        selectable={selectable}
+        tone={ETextTone.Muted}
+        renderDiagram={renderDiagram}
+      />
     </View>
   )
 }
 
-export const Markdown = ({
+const Pieces = ({
+  blocks,
+  selectable,
+  tone,
+  renderDiagram,
+}: {
+  blocks: readonly MdBlock[]
+  selectable: boolean
+  tone: ETextTone
+  renderDiagram: RenderDiagram
+}) =>
+  piecesOf({ blocks, joinProse: selectable }).map((piece, index) =>
+    piece.kind === EMdPiece.Prose ? (
+      <ProseRun key={`prose-${index}`} blocks={piece.blocks} tone={tone} selectable={selectable} />
+    ) : (
+      <Block
+        key={`${piece.block.type}-${index}`}
+        block={piece.block}
+        selectable={selectable}
+        tone={tone}
+        renderDiagram={renderDiagram}
+      />
+    ),
+  )
+
+const MarkdownContent = ({
   value,
   selectable = false,
   breaks = false,
   tone = ETextTone.Foreground,
   renderDiagram,
-}: IMarkdownProps) => (
-  <View style={styles.root}>
-    {parseMarkdown(value, { breaks }).map((block, index) => (
-      <Block
-        key={`${block.type}-${index}`}
-        block={block}
-        selectable={selectable}
-        tone={tone}
-        renderDiagram={renderDiagram}
-      />
-    ))}
-  </View>
-)
+}: IMarkdownProps) => {
+  const blocks = useMemo(() => parseMarkdown(value, { breaks }), [value, breaks])
+  return (
+    <View style={styles.root}>
+      <Pieces blocks={blocks} selectable={selectable} tone={tone} renderDiagram={renderDiagram} />
+    </View>
+  )
+}
+
+export const Markdown = memo(MarkdownContent)
