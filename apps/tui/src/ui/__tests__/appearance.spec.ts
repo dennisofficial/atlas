@@ -33,7 +33,7 @@ afterEach(() => {
 const resolutionOf = (values: Record<string, SettingValue>) =>
   resolveSettings({
     definitions: ATLAS_SETTINGS,
-    layers: [{ layer: ESettingsLayer.User, origin: 'a settings file', values }],
+    layers: [{ layer: ESettingsLayer.User, origin: 'your account', values }],
   })
 
 describe('appearanceOf', () => {

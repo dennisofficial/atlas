@@ -17,7 +17,6 @@ describe('QuickModel setting', () => {
     expect(definition?.page).toBe(ESettingPage.Models)
     expect(definition?.group).toBe('Background processes')
     expect(definition?.fallback).toBe('')
-    expect(definition?.environmentVariable).toBe('ATLAS_QUICK_MODEL')
   })
 
   it('resolves to the empty fallback when nothing sets it', () => {
@@ -51,7 +50,7 @@ describe('QuickModel setting', () => {
       layers: [
         {
           layer: ESettingsLayer.User,
-          origin: '~/.atlas/settings.json',
+          origin: 'your account',
           values: { [ESettingId.QuickModel]: 'haiku' },
         },
       ],

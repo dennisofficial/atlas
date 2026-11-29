@@ -14,11 +14,7 @@ const COPIED_FILES = [
   'auth.json',
   'cloud.json',
   'secrets.json',
-  'settings.json',
-  'mcp.json',
   'telemetry.json',
-  'ATLAS.md',
-  'ATLAS.local.md',
   'CLAUDE.md',
 ]
 

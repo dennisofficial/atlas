@@ -1,6 +1,6 @@
 # Atlas worktrees
 
-Atlas isolates a workstream in a git worktree through three tools: `enter_worktree` creates one (or adopts an existing one) and moves the session into it, `exit_worktree` leaves it, and `worktree_list` shows what exists. While a session is in a worktree, that worktree is the project directory: tool paths resolve against it, `bash` starts there, and instruction files, project settings and project skills are read from it. The repository's main checkout stays where it was and is left alone.
+Atlas isolates a workstream in a git worktree through three tools: `enter_worktree` creates one (or adopts an existing one) and moves the session into it, `exit_worktree` leaves it, and `worktree_list` shows what exists. While a session is in a worktree, that worktree is the project directory: tool paths resolve against it, `bash` starts there, and instruction files and project skills are read from it. The repository's main checkout stays where it was and is left alone.
 
 ## When Atlas uses one
 
@@ -46,7 +46,7 @@ exit_worktree { action: "remove", discardChanges: true }
 ## Location and configuration
 
 - Default home: `.atlas/worktrees`, relative to the main checkout's root.
-- The setting `worktree.directory` (environment variable `ATLAS_WORKTREE_DIRECTORY`) selects it. It accepts only two values: `.atlas/worktrees` (default) and `.worktrees`; anything else is rejected and the next lower layer applies. Set it in `.atlas/settings.json` (`{"worktree.directory": ".worktrees"}`), the user settings file, or the environment; see the config page for precedence.
+- The location is fixed; no setting changes it.
 - Before creating a worktree, Atlas writes a `.gitignore` containing `*` inside the worktree directory, so the checkouts never appear as untracked files without editing the repository's own ignore rules. Adopting a worktree under that directory does the same.
 
 ## Locks and concurrent sessions
@@ -57,6 +57,6 @@ Atlas marks its worktrees with `git worktree lock`, with a reason recording the 
 
 - Git itself: a worktree needs a git repository with commits. Setting `origin` (and ideally `origin/HEAD`, via `git remote set-head origin -a`) makes the default branch unambiguous.
 - Ignoring the directory is optional for the default (Atlas writes its own `.gitignore`); adding `.atlas/worktrees/` to the repo's `.gitignore` is harmless.
-- A fresh worktree is a clean checkout: gitignored files (`node_modules`, `.env`, build output) are absent. Atlas does not copy them into the worktree, so place the secrets and local config it needs yourself (for example with a git `post-checkout` hook), and document the install step (for example `bun install`) in `AGENTS.md` so the agent runs it after entering. Project settings (`.atlas/settings.json`) and project skills are read from the worktree, so they only apply if committed.
+- A fresh worktree is a clean checkout: gitignored files (`node_modules`, `.env`, build output) are absent. Atlas does not copy them into the worktree, so place the secrets and local config it needs yourself (for example with a git `post-checkout` hook), and document the install step (for example `bun install`) in `AGENTS.md` so the agent runs it after entering. Project skills are read from the worktree, so they only apply if committed.
 - Tell Atlas the branch convention in instructions (e.g. `Branch as <you>/<slug>`), since `name` becomes the branch verbatim.
 - Do not write into the main checkout while working in a worktree unless asked; reach it by absolute path only.

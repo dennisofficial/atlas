@@ -31,7 +31,7 @@ export const WIDE = 120
 
 export const NARROW = 88
 
-export const ORIGIN = '~/.atlas/settings.json'
+export const ORIGIN = 'your account'
 
 export const SHIPPED_APPEARANCE: Appearance = {
   accent: SHIPPED_ACCENT,

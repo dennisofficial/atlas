@@ -18,8 +18,8 @@ import {
 } from '../settings-model'
 import { NARROW, WIDE, page, rowsOf, rowWith } from './settings-render-fixture'
 
-const PROJECT_FILE = '/work/repo/.atlas/settings.json'
-const USER_FILE = '/home/me/.atlas/settings.json'
+const PROJECT_FILE = 'this repository'
+const USER_FILE = 'your account'
 const REPO_AGENT = '/work/repo/.atlas/agents/reviewer.md'
 const GLOBAL_AGENT = '/home/me/.atlas/agents/reviewer.md'
 const COMPAT_AGENT = '/work/repo/.claude/agents/reviewer.md'
@@ -258,7 +258,7 @@ describe('the models page agent rows on screen', () => {
 
     expect(frame).toContain('SAVES TO')
     expect(frame).toContain('Saves to project settings')
-    expect(frame).toContain('.atlas/settings.json')
+    expect(frame).toContain('this repository')
     expect(frame).toContain(`edits write to ${PROJECT_FILE}`)
   })
 

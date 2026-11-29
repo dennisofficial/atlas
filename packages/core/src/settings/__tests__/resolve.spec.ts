@@ -25,7 +25,7 @@ describe('resolveSettings', () => {
       },
       {
         layer: ESettingsLayer.User,
-        origin: '~/.atlas/settings.json',
+        origin: 'your account',
         values: { 'demo.choice': 'never' },
       },
     ])
@@ -39,12 +39,12 @@ describe('resolveSettings', () => {
     const resolution = resolutionOf([
       {
         layer: ESettingsLayer.Project,
-        origin: './.atlas/settings.json',
+        origin: 'this repository',
         values: { 'demo.range': 45 },
       },
     ])
 
-    expect(resolution.settings.get('demo.range')?.origin).toBe('./.atlas/settings.json')
+    expect(resolution.settings.get('demo.range')?.origin).toBe('this repository')
   })
 
   it('takes a per-setting origin over the layer origin', () => {
@@ -77,7 +77,7 @@ describe('resolveSettings', () => {
     const resolution = resolutionOf([
       {
         layer: ESettingsLayer.User,
-        origin: '~/.atlas/settings.json',
+        origin: 'your account',
         values: { 'demo.choice': 'sometimes', 'demo.range': 400 },
       },
     ])
@@ -90,10 +90,24 @@ describe('resolveSettings', () => {
 
   it('reports a key that is not a setting at all', () => {
     const resolution = resolutionOf([
-      { layer: ESettingsLayer.User, origin: '~/.atlas/settings.json', values: { 'demo.gone': 1 } },
+      { layer: ESettingsLayer.User, origin: 'your account', values: { 'demo.gone': 1 } },
     ])
 
     expect(resolution.rejected[0]?.id).toBe('demo.gone')
     expect(resolution.rejected[0]?.reason).toContain('Atlas knows')
+  })
+
+  it('ignores a stored cloud row for a setting that was removed, leaving the rest resolved', () => {
+    const resolution = resolutionOf([
+      {
+        layer: ESettingsLayer.Cloud,
+        origin: 'your account',
+        values: { 'worktree.directory': '.worktrees', 'demo.choice': 'never' },
+      },
+    ])
+
+    expect(resolution.settings.has('worktree.directory')).toBe(false)
+    expect(resolution.settings.get('demo.choice')?.value).toBe('never')
+    expect(resolution.rejected.map((one) => one.id)).toEqual(['worktree.directory'])
   })
 })

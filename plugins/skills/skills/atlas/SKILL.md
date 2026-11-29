@@ -1,6 +1,6 @@
 ---
 name: atlas
-description: "Handbook to the Atlas harness: set up a repo or home for Atlas, configure and troubleshoot settings.json, ATLAS_HOME, repo instructions (AGENTS.md) and Cloud personal instructions, skills and agent types under .agents, MCP servers (mcp.json, .mcp.json), .atlas/services.yaml (service_start, needs, preview URLs, PORT), plugins, worktrees, Atlas Cloud sandboxes and their project setup script and secrets, /container, parked sessions, cloud logs, and OAuth sign-in callbacks from a preview through callback.byatlas.dev."
+description: "Handbook to the Atlas harness: set up a repo or home for Atlas, configure and troubleshoot Atlas Cloud settings, ATLAS_HOME, repo instructions (AGENTS.md) and Cloud personal instructions, skills and agent types under .agents, Cloud MCP servers, .atlas/services.yaml (service_start, needs, preview URLs, PORT), worktrees, Atlas Cloud sandboxes and their project setup script and secrets, /container, parked sessions, cloud logs, and OAuth sign-in callbacks from a preview through callback.byatlas.dev."
 ---
 
 # Atlas
@@ -15,26 +15,22 @@ All paths below are relative to this skill's directory when they start with `ref
 
 ## Set up a repository for Atlas
 
-Create only what the repo needs; each item is optional and commit the shared ones.
+Create only what the repo needs; each item is optional and commit the shared ones. Settings and MCP servers are not repo files: they live in Atlas Cloud.
 
 1. Instructions: `AGENTS.md` at the repo root, and nested `AGENTS.md` files where a directory needs its own. Only that name is read; symlink `CLAUDE.md` → `AGENTS.md` when another harness needs the other name.
-2. `.atlas/settings.json`: repo-wide settings overrides.
-3. `.mcp.json`: MCP servers for this repo, in Claude's format; no secrets in it. A Cloud server of the same name wins.
-4. `.atlas/services.yaml`: every dev server and API the agent should run and expose. A good file gives one-press previews: each app starts with one press of play or one `service_start({ name })`, and previews work first time. Follow "Writing a good services.yaml" in `references/services.md`.
-5. `.agents/skills/`, `.agents/agents/`: repo skills and agent types, the same directories other harnesses read. `.atlas/` holds only Atlas's own files (settings, services, plugins, worktrees).
-6. `.atlas/plugins/`: hooks, tools and prompt fragments, as TypeScript.
-7. Worktrees: Atlas creates them under `.atlas/worktrees` and writes its own `.gitignore` there. A fresh worktree has no gitignored files (`.env.keys`, local env files, caches). See `references/worktrees.md`.
+2. `.atlas/services.yaml`: every dev server and API the agent should run and expose. A good file gives one-press previews: each app starts with one press of play or one `service_start({ name })`, and previews work first time. Follow "Writing a good services.yaml" in `references/services.md`.
+3. `.agents/skills/`, `.agents/agents/`: repo skills and agent types, the same directories other harnesses read. `.atlas/` holds only Atlas's own files (services, worktrees).
+4. Worktrees: Atlas creates them under `.atlas/worktrees` and writes its own `.gitignore` there. A fresh worktree has no gitignored files (`.env.keys`, local env files, caches). See `references/worktrees.md`.
 
 ## Every file Atlas reads
 
 | File | Scope | Page |
 | --- | --- | --- |
-| `<atlas-home>/settings.json`, `.atlas/settings.json` | user, project | `references/config.md` |
-| Atlas Cloud user, group and project MCP servers, `.mcp.json` | user, project | `references/config.md` |
+| Atlas Cloud settings | user, project | `references/config.md` |
+| Atlas Cloud user, group and project MCP servers | user, group, project | `references/config.md` |
 | Personal instructions in Atlas Cloud (Settings → Instructions), `AGENTS.md` from the repo root down to the project directory and nested ones | user, project | `references/config.md` |
 | `.agents/skills`, `.agents/agents` in the repo; Atlas Cloud user and project skills | user, project | `references/config.md` |
 | `.atlas/services.yaml` | project | `references/services.md` |
-| `<atlas-home>/plugins/`, `.atlas/plugins/` | user, project | `references/plugins.md` |
 | `.atlas/worktrees/` | project | `references/worktrees.md` |
 | Cloud sign-in, sandbox settings, backup | user | `references/cloud.md` |
 
@@ -44,11 +40,10 @@ Read the page for the task; do not load them all.
 
 | Page | Covers |
 | --- | --- |
-| `references/config.md` | Settings, instruction files, skills, agent types, MCP, verifying a change |
+| `references/config.md` | Cloud settings, instruction files, skills, agent types, MCP, verifying a change |
 | `references/services.md` | Writing a good `services.yaml`, `services.yaml` fields, `needs`, `setup`, portals, env references, stale services, `service_start`, URLs, framework host allow-listing, crash loops |
 | `references/cloud.md` | Placement, Vercel sandbox setup, `/container`, sign-in and backup, parking, cloud logs |
 | `references/cloud-config.md` | `cloud_config` tool: project and personal settings, secrets, files and access grants |
-| `references/plugins.md` | Writing and installing plugins |
 | `references/worktrees.md` | `enter_worktree`, `exit_worktree`, `worktree_list`, worktree location |
 
 ## Sandbox image and toolchains

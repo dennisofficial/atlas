@@ -1,7 +1,7 @@
 # Atlas configuration
 
 Use this guide without an Atlas source checkout. Establish the session's current project directory
-and Atlas home before inspecting files. For Cloud execution and sign-in, read cloud.md; for services, services.md; for plugins, plugins.md; for worktrees, worktrees.md.
+and Atlas home before inspecting files. For Cloud execution and sign-in, read cloud.md; for services, services.md; for worktrees, worktrees.md.
 These instructions describe configuration mechanisms, not the live values in this session.
 
 ## Locate the configuration
@@ -12,8 +12,8 @@ environment. Use current workspace reminders; do not assume the repository's mai
 
 | Kind         | User                                                    | Project                                                                   |
 | ------------ | ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Settings     | `<atlas-home>/settings.json`                            | `<project>/.atlas/settings.json`                                          |
-| MCP          | Atlas Cloud user and group MCP servers                  | Atlas Cloud project MCP servers, `<project>/.mcp.json`                    |
+| Settings     | Atlas Cloud user settings                               | Atlas Cloud project settings                                              |
+| MCP          | Atlas Cloud user and group MCP servers                  | Atlas Cloud project MCP servers                                           |
 | Instructions | Atlas Cloud personal instructions (Settings → Instructions) | `AGENTS.md` from the repo root down to the project directory, plus nested |
 | Skills       | Atlas Cloud user skills                                 | Atlas Cloud group and project skills, `<project>/.agents/skills`          |
 | Agent types  | built-in types                                          | `<project>/.agents/agents`                                                |
@@ -30,20 +30,17 @@ are typed by the operator in Atlas, not run in `bash`; ask for relevant non-secr
 
 ## Settings
 
-Settings files are flat JSON objects keyed by dotted id, for example `{"sidebar.width": 42}`.
+Settings live in Atlas Cloud, keyed by dotted id, for example `sidebar.width`. No file on disk holds
+them: neither `<atlas-home>` nor the repository has a settings file.
 
-- Precedence: built-in default < user file < project file < the setting's declared environment
-  variable. Environment overrides come from Atlas's launch environment.
-- Unknown ids and invalid values are rejected; the next valid lower layer applies. Keys starting
-  with `$` are dropped. Secret settings belong in the app's credential controls, not settings JSON.
-- Invalid JSON is reported. At startup it supplies no overrides; a watcher can retain the prior
-  valid document after a broken edit. Repair the file rather than assuming the value reset.
-- `/settings` shows labels, descriptions, current values, and `layer · origin` provenance.
-  It does not show file ids or raw choice values. Use the verified ids below for file edits;
-  for other settings, prefer the UI and inspect its resulting non-secret configuration.
-- Settings UI changes write the user file. A project or environment override can still win.
-  Files are watched, but activation depends on the consumer: some configuration is captured at
-  launch. Restart when a launch-only setting changes.
+- Edit them in the web app's Settings or the terminal's `/settings`. Both write Atlas Cloud.
+- Precedence: built-in default < Cloud value. A Cloud row for an id Atlas no longer knows is ignored.
+  A value that fails validation is rejected and the default applies.
+- Secret settings belong in the app's credential controls.
+- `/settings` shows labels, descriptions, current values and where each value came from. It does not
+  show ids or raw choice values.
+- Settings are pulled again before each turn, so a change applies on the next turn. Some configuration
+  is captured at launch; restart when a launch-only setting changes.
 - Default model preferences differ from the model saved on an existing conversation. `/model`
   changes that conversation. Child model settings affect new spawns, not existing children.
 
@@ -105,20 +102,18 @@ read-only or shell-less agent is a briefing rather than an enforced limit.
 
 ## MCP servers
 
-MCP servers come from Atlas Cloud (user, group and project layers) and from the repo's root `.mcp.json`.
-Cloud entries use the native shape, a server-name map:
+MCP servers come only from Atlas Cloud (user, group and project layers). A repository file does not
+add servers. Entries use the native shape, a server-name map:
 
 HTTP example: `{"docs": {"transport": {"kind": "http", "url": "https://example.com/mcp"}}}`.
 Stdio example: `{"local": {"transport": {"kind": "stdio", "command": "my-mcp-server", "args": [], "env": {}}}}`.
 
 Entries support `transport` and optional `disabled`; a disabled stub may omit transport. HTTP accepts
 `headers`; stdio accepts `args` and `env`. Names contain letters, digits, `_`, or `-`.
-Group entries override user entries, and project entries override group ones. Project-root `.mcp.json` accepts Claude-compatible
-`command`/`args`/`env` or `type`/`url`/`headers` entries, only for names no Cloud layer defines.
-It is a compatibility fallback, not an override of Cloud configuration. Atlas reads no `mcp.json` under `.atlas/`.
+Group entries override user entries, and project entries override group ones.
 
 Values are literal: `${VAR}` is not expanded. Stdio inherits only `PATH`, `HOME`, and its explicit
-`env`. Keep credentials out of committed files. `/mcp signin <name>` handles HTTP OAuth.
+`env`. Keep credentials out of repository files. `/mcp signin <name>` handles HTTP OAuth.
 Prefer `mcp-edit` to modify one named server in the chosen layer; inspect its current entry first.
 Enable/disable replace the entry, so supply its transport to preserve it. Restart after config edits;
 `/mcp` reports each server's status, tool count, and layer. Available tools use `mcp__<server>__<tool>`.
@@ -127,10 +122,9 @@ Enable/disable replace the entry, so supply its transport to preserve it. Restar
 
 1. Choose user scope for personal configuration, group scope for every project of a group, or project
    scope for one project.
-2. Inspect the existing file without exposing secrets; preserve unrelated keys in the smallest edit.
-3. Validate JSON without printing it (`jq empty <file>`). Use verified file ids/values;
-   use `/settings` itself when the installed version's file schema is not known.
-4. Report the changed path and activation: settings according to their consumer, instructions on the
+2. Inspect the existing entry without exposing secrets; preserve unrelated entries in the smallest edit.
+3. Change settings through `/settings` or the web app, and MCP servers through `mcp-edit`.
+4. Report what changed and its activation: settings on the next turn, instructions on the
    next turn, `/skills` for skills, restart for MCP and agent types.
 5. Verify through the matching operator command or runtime evidence. Stored overrides alone do not
    prove the running session's state. For ignored changes, check home, project directory, shadowing,

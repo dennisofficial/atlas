@@ -29,7 +29,6 @@ type SettingFacts = {
   group: string
   label: string
   description: string
-  environmentVariable?: string
   writeLayer?: ESettingsLayer.User | ESettingsLayer.Project
   storage?: ESettingStorage
   visibleWhen?: (args: { resolution: SettingsResolution }) => boolean
@@ -83,7 +82,6 @@ export type SecretDefinition = SettingFacts & {
   kind: ESettingKind.Secret
   fallback: ''
   masked: boolean
-  environmentVariable?: never
 }
 
 export type SettingDefinition =
