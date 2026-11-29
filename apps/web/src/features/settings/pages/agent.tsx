@@ -16,22 +16,15 @@ import { CONTEXT_FIELDS } from '../fixtures/settings-fields'
 import { SettingFieldRows } from '../parts/setting-fields'
 import { ConfigFooter } from '../parts/agent-config-footer'
 import { ChoiceSelect } from '../parts/agent-choice-select'
-import { SettingsCard, SettingsPage, SettingsRow, SettingsSection } from '../settings-layout'
+import { SettingsPage, SettingsRow, SettingsSection } from '../settings-layout'
 
 const TITLE = 'Agent'
-const DESCRIPTION =
-  'How the agent reads context, compacts and works. Every sandbox loads these when it starts.'
 const TIMEZONE_INPUT_ID = 'agent-routine-timezone'
 
 export function AgentPage() {
   const settings = useCloudSettings()
   return (
-    <QueryPage
-      query={settings.query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<AgentSkeleton />}
-    >
+    <QueryPage query={settings.query} title={TITLE} skeleton={<AgentSkeleton />}>
       {(values) => <AgentEditor values={values} save={settings.save} />}
     </QueryPage>
   )
@@ -87,58 +80,52 @@ function AgentEditor({
   }
 
   return (
-    <SettingsPage title={TITLE} description={DESCRIPTION}>
+    <SettingsPage>
       <SettingsSection
         title="Images"
         description="Which model the agent asks when it generates or edits a picture."
       >
-        <SettingsCard>
-          <SettingsRow
-            title="Image model"
-            description="The model image_generate uses when the agent names none. Only models that support Zero Data Retention are listed."
-            control={
-              <ChoiceSelect
-                label="Image model"
-                items={IMAGE_MODEL_ITEMS}
-                value={value.imageModel}
-                onChange={(imageModel) => setValue({ ...value, imageModel })}
-              />
-            }
-          />
-        </SettingsCard>
+        <SettingsRow
+          title="Image model"
+          description="The model image_generate uses when the agent names none. Only models that support Zero Data Retention are listed."
+          control={
+            <ChoiceSelect
+              label="Image model"
+              items={IMAGE_MODEL_ITEMS}
+              value={value.imageModel}
+              onChange={(imageModel) => setValue({ ...value, imageModel })}
+            />
+          }
+        />
       </SettingsSection>
       <SettingsSection
         title="Context and skills"
         description="What the agent reads before each turn, when it compacts, and where it works."
       >
-        <SettingsCard>
-          <SettingFieldRows
-            fields={CONTEXT_FIELDS}
-            value={fieldsDraft.draft.value}
-            onChange={fieldsDraft.draft.setValue}
-          />
-        </SettingsCard>
+        <SettingFieldRows
+          fields={CONTEXT_FIELDS}
+          value={fieldsDraft.draft.value}
+          onChange={fieldsDraft.draft.setValue}
+        />
       </SettingsSection>
       <SettingsSection
         title="Routines"
         description="What a new routine starts with, whether you create it here or ask the agent to."
       >
-        <SettingsCard>
-          <SettingsRow
-            title={<label htmlFor={TIMEZONE_INPUT_ID}>Default timezone</label>}
-            description="New routines open in this zone. A run keeps its wall-clock time in the routine's own zone, so travelling does not move it. Empty means this device's zone."
-            control={
-              <div className="w-72">
-                <RoutineTimezoneField
-                  id={TIMEZONE_INPUT_ID}
-                  value={routine.value.timezone}
-                  placeholder={deviceTimezone()}
-                  onChange={(timezone) => routine.setValue({ ...routine.value, timezone })}
-                />
-              </div>
-            }
-          />
-        </SettingsCard>
+        <SettingsRow
+          title={<label htmlFor={TIMEZONE_INPUT_ID}>Default timezone</label>}
+          description="New routines open in this zone. A run keeps its wall-clock time in the routine's own zone, so travelling does not move it. Empty means this device's zone."
+          control={
+            <div className="w-72">
+              <RoutineTimezoneField
+                id={TIMEZONE_INPUT_ID}
+                value={routine.value.timezone}
+                placeholder={deviceTimezone()}
+                onChange={(timezone) => routine.setValue({ ...routine.value, timezone })}
+              />
+            </div>
+          }
+        />
       </SettingsSection>
       <ConfigFooter
         dirty={dirty}

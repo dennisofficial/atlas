@@ -6,7 +6,7 @@ import { providerLabelOf } from '@dltech/atlas-core'
 import type { SettingChanges, SettingValues } from '@/lib/cloud-settings'
 import { api, cloudCall } from '@/lib/api-client'
 
-import { QueryPage, QuerySection } from '../data/personal/query-boundary'
+import { QueryBody, QueryPage } from '../data/personal/query-boundary'
 import { useProviderAccounts } from '../data/personal/provider-accounts-query'
 import { useCloudSettings } from '@/lib/cloud-settings'
 import { useSettingsDraft } from '../data/personal/use-settings-draft'
@@ -31,21 +31,13 @@ import {
 } from '../parts/classifier/classifier-copy'
 
 const TITLE = 'Classifier'
-const DESCRIPTION =
-  'One model answers the yes or no questions behind skill suggestion and the Jev code review. It is never your chat model.'
-
 export function ClassifierPage() {
   const settings = useCloudSettings()
   const accounts = useProviderAccounts()
   return (
-    <QueryPage
-      query={settings.query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<NotificationsSkeleton />}
-    >
+    <QueryPage query={settings.query} title={TITLE} skeleton={<NotificationsSkeleton />}>
       {(values) => (
-        <QuerySection query={accounts} title={TITLE} skeleton={<NotificationsSkeleton />}>
+        <QueryBody query={accounts} label={TITLE} skeleton={<NotificationsSkeleton />}>
           {(data) => (
             <ClassifierEditor
               values={values}
@@ -54,7 +46,7 @@ export function ClassifierPage() {
               reloadAccounts={accounts.reload}
             />
           )}
-        </QuerySection>
+        </QueryBody>
       )}
     </QueryPage>
   )
@@ -141,7 +133,7 @@ function ClassifierEditor({
     ) : null
 
   return (
-    <SettingsPage title={TITLE} description={DESCRIPTION}>
+    <SettingsPage>
       <ClassifierCard
         stored={stored}
         accounts={accounts}

@@ -16,7 +16,6 @@ import { AccountSignInMethodsCard } from '../parts/account-sign-in-methods-card'
 import { SettingsPage, SettingsSection } from '../settings-layout'
 
 const TITLE = 'Account'
-const DESCRIPTION = 'Your profile and how you sign in.'
 
 export function AccountPage() {
   const query = useCloudQuery({
@@ -24,7 +23,7 @@ export function AccountPage() {
     load: fetchAccountData,
   })
   return (
-    <QueryPage query={query} title={TITLE} description={DESCRIPTION} skeleton={<AccountSkeleton />}>
+    <QueryPage query={query} title={TITLE} skeleton={<AccountSkeleton />}>
       {(data) => <AccountContent data={data} reload={query.reload} />}
     </QueryPage>
   )
@@ -49,7 +48,7 @@ function AccountContent({ data, reload }: { data: AccountData; reload: () => voi
     reload,
   })
   return (
-    <SettingsPage title={TITLE} description={DESCRIPTION}>
+    <SettingsPage>
       <Suspense>
         <AccountLinkReturn reload={reload} />
       </Suspense>

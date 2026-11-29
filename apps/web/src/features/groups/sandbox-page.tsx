@@ -10,7 +10,6 @@ import {
 } from '@dltech/atlas-client/settings'
 
 import { LoadingRegion } from '@/features/settings/data/shared/query-gate'
-import { runAction } from '@/features/settings/data/shared/run-action'
 import { useSettingLayers } from '@/features/settings/data/shared/use-layers'
 import { LayeredSandboxSections } from '@/features/settings/parts/layers/layered-sandbox-sections'
 import { SandboxUsageCard } from '@/features/settings/parts/layers/sandbox-usage-card'
@@ -40,10 +39,7 @@ export function GroupSandboxPage() {
 
   const saved = sandboxOfValues(ownValuesOf({ layers: layers.data, own: EConfigLayer.Group }))
   const handleSave = async (values: Record<string, string | null>): Promise<void> => {
-    await runAction({
-      work: () => patchGroupSettings({ groupId: group.id, values }),
-      success: 'Sandbox settings saved',
-    })
+    await patchGroupSettings({ groupId: group.id, values })
     layers.reload()
   }
   return (

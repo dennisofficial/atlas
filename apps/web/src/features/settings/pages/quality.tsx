@@ -10,22 +10,14 @@ import { SettingFieldsEditor } from '../parts/setting-fields-editor'
 import { SettingsPage } from '../settings-layout'
 
 const TITLE = 'Code Quality'
-const DESCRIPTION =
-  'An advisory review after each file write. Every sandbox loads these when it starts.'
-
 const FIELDS = qualityFieldsOf(QUALITY_POLICY_DESCRIPTORS)
 
 export function QualityPage() {
   const settings = useCloudSettings()
   return (
-    <QueryPage
-      query={settings.query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<QualitySkeleton />}
-    >
+    <QueryPage query={settings.query} title={TITLE} skeleton={<QualitySkeleton />}>
       {(values) => (
-        <SettingsPage title={TITLE} description={DESCRIPTION}>
+        <SettingsPage>
           <SettingFieldsEditor
             values={values}
             save={settings.save}

@@ -28,11 +28,7 @@ import { EQueryState } from '@/lib/use-cloud-query'
 
 import type { TreeEntry } from './data/file-mount-helpers'
 import { useRepoTreeEntries } from './data/use-repo-tree'
-import { SettingsSection } from './settings-layout'
 
-const TITLE = 'Access'
-const DESCRIPTION =
-  'Tell the agent what each secret and file gives it access to. Atlas sends this to every session.'
 const SECRET_DESCRIPTION = 'Available to every thread in this scope as an environment variable.'
 
 const _ownLayerOf = (scope: SettingsScope): EConfigLayer =>
@@ -113,23 +109,21 @@ function AccessScopePage({
   return (
     <>
       <InheritedGrants scope={scope} />
-      <SettingsSection title={TITLE} description={DESCRIPTION}>
-        <QueryGate query={query} label="access grants" skeleton={<AccessGrantsSkeleton />}>
-          {(snapshot) => (
-            <AccessGrantsContent
-              grants={snapshot.grants}
-              scope={accessScope}
-              groups={groups}
-              projects={projects}
-              now={snapshot.fetchedAt}
-              personal={false}
-              entries={entries}
-              secretDescription={SECRET_DESCRIPTION}
-              actions={actions}
-            />
-          )}
-        </QueryGate>
-      </SettingsSection>
+      <QueryGate query={query} label="access grants" skeleton={<AccessGrantsSkeleton />}>
+        {(snapshot) => (
+          <AccessGrantsContent
+            grants={snapshot.grants}
+            scope={accessScope}
+            groups={groups}
+            projects={projects}
+            now={snapshot.fetchedAt}
+            personal={false}
+            entries={entries}
+            secretDescription={SECRET_DESCRIPTION}
+            actions={actions}
+          />
+        )}
+      </QueryGate>
     </>
   )
 }

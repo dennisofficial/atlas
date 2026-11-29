@@ -25,11 +25,10 @@ import { DangerZone } from './overview-danger-zone'
 import { AdditionalRepositories, RepositoryControls } from './overview-repositories'
 import {
   ERowLayout,
-  SettingsCard,
   SettingsRow,
   SettingsSection,
   UnsavedHint,
-} from './settings-layout'
+} from '@/features/settings/settings-layout'
 import { ShipRow } from './ship-row'
 
 export function OverviewPage() {
@@ -58,33 +57,26 @@ export function OverviewPage() {
   return (
     <>
       <SettingsSection
-        title="Overview"
-        description="How Atlas names, clones, and ships this project."
-      >
-        <SettingsCard
-          footer={
+        footer={
+          dirty ? (
             <>
-              <UnsavedHint visible={dirty} />
-              {dirty ? (
-                <Button variant="ghost" size="sm" onClick={() => setDraft(saved)}>
-                  Discard
-                </Button>
-              ) : null}
-              <Button
-                size="sm"
-                disabled={!dirty || saving || invalid}
-                onClick={() => void handleSave()}
-              >
+              <UnsavedHint visible />
+              <Button variant="ghost" size="sm" onClick={() => setDraft(saved)}>
+                Discard
+              </Button>
+              <Button size="sm" disabled={saving || invalid} onClick={() => void handleSave()}>
                 Save
               </Button>
             </>
-          }
-        >
-          <SettingsRow
-            title="Name"
-            htmlFor="project-name"
-            description="Shown in the sidebar and on threads."
-          >
+          ) : undefined
+        }
+      >
+        <SettingsRow
+          title="Name"
+          htmlFor="project-name"
+          description="Shown in the sidebar and on threads."
+          layout={ERowLayout.Field}
+          control={
             <InputGroup>
               {identity.owner === '' ? null : (
                 <InputGroupAddon>
@@ -98,42 +90,48 @@ export function OverviewPage() {
                 onChange={(event) => update({ name: event.target.value })}
               />
             </InputGroup>
-          </SettingsRow>
-          <SettingsRow
-            title="Project icon"
-            description={
-              identity.repo === null
-                ? 'The first letter of the project name.'
-                : `The GitHub avatar of ${identity.owner}.`
-            }
-          >
-            <ProjectAvatar name={draft.name || identity.name} repo={identity.repo} />
-          </SettingsRow>
-          <SettingsRow title="Description" htmlFor="project-description">
+          }
+        />
+        <SettingsRow
+          title="Project icon"
+          description={
+            identity.repo === null
+              ? 'The first letter of the project name.'
+              : `The GitHub avatar of ${identity.owner}.`
+          }
+          control={<ProjectAvatar name={draft.name || identity.name} repo={identity.repo} />}
+        />
+        <SettingsRow
+          title="Description"
+          htmlFor="project-description"
+          layout={ERowLayout.Field}
+          control={
             <Input
               id="project-description"
               placeholder="What this project is for"
               value={draft.description}
               onChange={(event) => update({ description: event.target.value })}
             />
-          </SettingsRow>
-          <SettingsRow
-            title="GitHub repository"
-            description="Threads clone this repository into their sandbox."
-          >
-            <RepositoryControls identity={identity} />
-          </SettingsRow>
-          <SettingsRow
-            title="Group"
-            description="Projects in a group inherit its secrets, files, settings, skills and MCP servers."
-          >
+          }
+        />
+        <SettingsRow
+          title="GitHub repository"
+          description="Threads clone this repository into their sandbox."
+          control={<RepositoryControls identity={identity} />}
+        />
+        <SettingsRow
+          title="Group"
+          description="Projects in a group inherit its secrets, files, settings, skills and MCP servers."
+          control={
             <GroupPicker projectId={project.id} groupId={project.groupId} onAssigned={reload} />
-          </SettingsRow>
-          <SettingsRow
-            title="Base branch"
-            htmlFor="project-base-branch"
-            description="New threads branch from here, and pull requests target it."
-          >
+          }
+        />
+        <SettingsRow
+          title="Base branch"
+          htmlFor="project-base-branch"
+          description="New threads branch from here, and pull requests target it."
+          layout={ERowLayout.Field}
+          control={
             <Input
               id="project-base-branch"
               className="font-mono"
@@ -141,23 +139,19 @@ export function OverviewPage() {
               value={draft.baseBranch}
               onChange={(event) => update({ baseBranch: event.target.value })}
             />
-          </SettingsRow>
-          <ShipRow
-            value={draft.shipBehavior}
-            onChange={(shipBehavior) => update({ shipBehavior })}
+          }
+        />
+        <ShipRow value={draft.shipBehavior} onChange={(shipBehavior) => update({ shipBehavior })} />
+        <SettingsRow
+          title="Additional repositories"
+          description="Cloned next to the main repository, for threads that span repos."
+        >
+          <AdditionalRepositories
+            mainRepository={identity.repo}
+            repositories={draft.additionalRepositories}
+            onChange={(next) => update({ additionalRepositories: next })}
           />
-          <SettingsRow
-            title="Additional repositories"
-            description="Cloned next to the main repository, for threads that span repos."
-            layout={ERowLayout.Stacked}
-          >
-            <AdditionalRepositories
-              mainRepository={identity.repo}
-              repositories={draft.additionalRepositories}
-              onChange={(next) => update({ additionalRepositories: next })}
-            />
-          </SettingsRow>
-        </SettingsCard>
+        </SettingsRow>
       </SettingsSection>
       <DangerZone projectSlug={identity.slug} />
     </>

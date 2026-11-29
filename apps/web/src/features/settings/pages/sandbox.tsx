@@ -1,46 +1,67 @@
 'use client'
 
 import {
+  diskValueToSave,
   ESettingsScopeKind,
+  SANDBOX_DISK_DESCRIPTION,
+  SANDBOX_DISK_OPTIONS,
+  SANDBOX_DISK_TITLE,
+  SANDBOX_SIZE_DESCRIPTION,
+  SANDBOX_SIZE_TITLE,
   sandboxOfValues,
+  savedDiskValueOf,
+  savedSizeValueOf,
   sizeSettingChangesOf,
+  sizeValueToSave,
 } from '@dltech/atlas-client/settings'
+import { AGENT37_SIZE_OPTIONS } from '@dltech/atlas-wire/web'
 
 import { useCloudSettings } from '@/lib/cloud-settings'
 
 import { QueryPage } from '../data/personal/query-boundary'
+import { EChoiceControl } from '../layout/choice-control'
 import { SandboxUsageCard } from '../parts/layers/sandbox-usage-card'
-import { SandboxDiskSection } from '../parts/sandbox-disk-section'
-import { SandboxSizeSection } from '../parts/sandbox-size-section'
+import { SandboxChoiceSection } from '../parts/sandbox-choice-section'
 import { SettingsPage } from '../settings-layout'
 import { NotificationsSkeleton } from '../skeletons/agent-skeletons'
 
-const TITLE = 'Sandbox'
-const DESCRIPTION =
-  'The size and disk of every new sandbox you start. Groups and projects can override them, and the list below shows where.'
+const BADGE = 'Default for every project'
 
 export function SandboxPage() {
   const settings = useCloudSettings()
   return (
-    <QueryPage
-      query={settings.query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<NotificationsSkeleton />}
-    >
+    <QueryPage query={settings.query} title="Sandbox" skeleton={<NotificationsSkeleton />}>
       {(values) => {
         const saved = sandboxOfValues(values)
         return (
-          <SettingsPage title={TITLE} description={DESCRIPTION}>
-            <SandboxSizeSection
-              key={`size-${String(saved.size?.vcpus)}-${String(saved.size?.memoryGb)}`}
-              value={saved.size}
-              onSave={(size) => settings.save(sizeSettingChangesOf(size))}
+          <SettingsPage>
+            <SandboxChoiceSection
+              title={SANDBOX_SIZE_TITLE}
+              description={SANDBOX_SIZE_DESCRIPTION}
+              controlLabel="Sandbox size"
+              kind={EChoiceControl.Tiles}
+              options={AGENT37_SIZE_OPTIONS}
+              value={savedSizeValueOf({ value: saved.size, withAccountDefault: false })}
+              badge={BADGE}
+              onSave={(selected) =>
+                settings.save(
+                  sizeSettingChangesOf(sizeValueToSave({ selected, withAccountDefault: false })),
+                )
+              }
             />
-            <SandboxDiskSection
-              key={`disk-${String(saved.diskGb)}`}
-              value={saved.diskGb}
-              onSave={(diskGb) => settings.save({ 'sandbox.diskGb': diskGb })}
+            <SandboxChoiceSection
+              title={SANDBOX_DISK_TITLE}
+              description={SANDBOX_DISK_DESCRIPTION}
+              controlLabel="Sandbox disk"
+              kind={EChoiceControl.Segmented}
+              options={SANDBOX_DISK_OPTIONS}
+              value={savedDiskValueOf({ diskGb: saved.diskGb, withAccountDefault: false })}
+              badge={BADGE}
+              onSave={(selected) =>
+                settings.save({
+                  'sandbox.diskGb': diskValueToSave({ selected, withAccountDefault: false }),
+                })
+              }
             />
             <SandboxUsageCard viewer={{ kind: ESettingsScopeKind.Personal }} />
           </SettingsPage>

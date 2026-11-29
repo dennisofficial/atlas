@@ -13,7 +13,7 @@ import { INTEGRATIONS, type Integration } from '../fixtures/settings-account'
 import { EBrand } from '@dltech/atlas-ui/components/brand-mark'
 import { AccountIntegrationRow } from '../parts/account-integration-row'
 import { McpServersSection } from '../parts/mcp-servers-section'
-import { SettingsCard, SettingsPage, SettingsSection, Mono } from '../settings-layout'
+import { Mono, SettingsPage } from '../settings-layout'
 import { GithubConnectPanel } from '../parts/github-connect-panel'
 import { EGithubFlow, useGithubConnect } from '../data/personal/use-github-connect'
 
@@ -67,15 +67,14 @@ export function GithubRow({
 function IntegrationsList() {
   const query = useCloudQuery({ key: 'personal-github', load: fetchGithub })
   return (
-    <SettingsSection title="Integrations" description="Accounts Atlas can act on your behalf.">
-      <QuerySection query={query} title="GitHub" skeleton={<GithubIntegrationSkeleton />}>
-        {(connection) => (
-          <SettingsCard>
-            <GithubRow connection={connection} reload={query.reload} />
-          </SettingsCard>
-        )}
-      </QuerySection>
-    </SettingsSection>
+    <QuerySection
+      query={query}
+      title="Integrations"
+      description="Accounts Atlas can act on your behalf."
+      skeleton={<GithubIntegrationSkeleton />}
+    >
+      {(connection) => <GithubRow connection={connection} reload={query.reload} />}
+    </QuerySection>
   )
 }
 
@@ -107,10 +106,7 @@ function McpContent({
 
 export function IntegrationsPage() {
   return (
-    <SettingsPage
-      title="Integrations & MCP"
-      description="Connect accounts and tools so threads can reach beyond the sandbox."
-    >
+    <SettingsPage>
       <IntegrationsList />
       <McpSection />
     </SettingsPage>

@@ -10,6 +10,7 @@ import {
 } from '@dltech/atlas-client/settings'
 import { EConfigLayer } from '@dltech/atlas-core'
 
+import { EChoiceControl } from '../../../layout/choice-control'
 import { LayeredChoiceSection } from '../layered-choice-section'
 
 const OPTIONS = [
@@ -80,7 +81,7 @@ const mount = async (props: {
         title="Sandbox disk"
         description="Disk size"
         controlLabel="Sandbox disk"
-        controlId="sandbox-disk"
+        kind={EChoiceControl.Segmented}
         options={OPTIONS}
         inheritedKey="20"
         {...props}
@@ -106,25 +107,37 @@ describe('LayeredChoiceSection', () => {
     expect(document.body.textContent).toContain('Inherited, not set for atlas')
     expect(buttonNamed('Override')).toBeDefined()
     expect(buttonNamed('Reset')).toBeUndefined()
-    expect(document.querySelector('[role="combobox"]')).toBeNull()
+    expect(document.querySelector('[role="radiogroup"]')).toBeNull()
   })
 
-  it('opens an editor seeded with the inherited value on Override and saves it', async () => {
+  it('saves the inherited value as this scope value on Override and shows the choices', async () => {
     const onSave = mock(async (_key: string | null) => undefined)
     await mount({ savedKey: null, source: INHERITED, onSave })
     await click(buttonNamed('Override'))
-    expect(document.querySelector('[role="combobox"]')?.textContent).toContain('20 GB')
-    await click(buttonNamed('Save'))
     expect(onSave).toHaveBeenCalledWith('20')
+    expect(document.querySelector('[role="radiogroup"]')).not.toBeNull()
   })
 
-  it('goes back to the inherited value on Cancel without saving', async () => {
+  it('saves a choice on change without a Save button', async () => {
     const onSave = mock(async (_key: string | null) => undefined)
-    await mount({ savedKey: null, source: INHERITED, onSave })
-    await click(buttonNamed('Override'))
-    await click(buttonNamed('Cancel'))
-    expect(buttonNamed('Override')).toBeDefined()
-    expect(onSave).not.toHaveBeenCalled()
+    await mount({ savedKey: '40', source: SET, onSave })
+    expect(buttonNamed('Save')).toBeUndefined()
+    const radios = [...document.querySelectorAll('[role="radio"]')]
+    await click(radios.find((radio) => radio.textContent?.includes('20 GB')))
+    expect(onSave).toHaveBeenCalledWith('20')
+    expect(document.body.textContent).toContain('Saved')
+  })
+
+  it('shows the error and goes back to the saved value when saving fails', async () => {
+    const onSave = mock(async (_key: string | null) => {
+      throw new Error('API 400')
+    })
+    await mount({ savedKey: '40', source: SET, onSave })
+    const radios = [...document.querySelectorAll('[role="radio"]')]
+    await click(radios.find((radio) => radio.textContent?.includes('20 GB')))
+    expect(document.body.textContent).toContain('API 400')
+    const checked = document.querySelector('[role="radio"][aria-checked="true"]')
+    expect(checked?.textContent).toContain('40 GB')
   })
 
   it('clears this scope value on Reset', async () => {

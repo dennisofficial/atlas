@@ -4,22 +4,21 @@ import { CardRow } from '@dltech/atlas-ui/components/card'
 import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 import { Line } from '@/features/settings/skeletons/primitives'
 
-import { ERowLayout, SettingsCard, SettingsRow, SettingsSection } from './settings-layout'
+import { SettingsRow, SettingsSection } from '@/features/settings/settings-layout'
 
 const BUTTON = 'h-7 rounded-lg'
 
 function RowSkeleton({
-  layout = ERowLayout.Inline,
+  stacked = false,
   lines = 1,
   children,
 }: {
-  layout?: ERowLayout
+  stacked?: boolean
   lines?: number
   children?: ReactNode
 }) {
   return (
     <SettingsRow
-      layout={layout}
       title={<Line width="w-36" />}
       description={
         lines === 0 ? undefined : (
@@ -30,48 +29,36 @@ function RowSkeleton({
           </div>
         )
       }
-    >
-      {children}
-    </SettingsRow>
+      {...(stacked ? { children } : { control: children })}
+    />
   )
 }
 
 const FIELD = <Skeleton className="h-8 w-full rounded-lg" />
 
-function SaveFooter() {
-  return <Skeleton className={`${BUTTON} w-14`} />
-}
-
 export function ProjectOverviewSkeleton() {
   return (
     <>
-      <SettingsSection
-        title="Overview"
-        description="How Atlas names, clones, and ships this project."
-      >
-        <SettingsCard footer={<SaveFooter />}>
-          <RowSkeleton>{FIELD}</RowSkeleton>
-          <RowSkeleton>
-            <Skeleton className="size-8 shrink-0 rounded-md" />
-            <Skeleton className={`${BUTTON} w-20`} />
-          </RowSkeleton>
-          <RowSkeleton lines={0}>{FIELD}</RowSkeleton>
-          <RowSkeleton>
-            <Skeleton className="h-5 w-40" />
-          </RowSkeleton>
-          <RowSkeleton>{FIELD}</RowSkeleton>
-          <RowSkeleton>{FIELD}</RowSkeleton>
-          <RowSkeleton layout={ERowLayout.Stacked}>
-            <Skeleton className={`${BUTTON} w-40 self-start`} />
-          </RowSkeleton>
-        </SettingsCard>
+      <SettingsSection>
+        <RowSkeleton>{FIELD}</RowSkeleton>
+        <RowSkeleton>
+          <Skeleton className="size-8 shrink-0 rounded-md" />
+          <Skeleton className={`${BUTTON} w-20`} />
+        </RowSkeleton>
+        <RowSkeleton lines={0}>{FIELD}</RowSkeleton>
+        <RowSkeleton>
+          <Skeleton className="h-5 w-40" />
+        </RowSkeleton>
+        <RowSkeleton>{FIELD}</RowSkeleton>
+        <RowSkeleton>{FIELD}</RowSkeleton>
+        <RowSkeleton stacked>
+          <Skeleton className={`${BUTTON} w-40 self-start`} />
+        </RowSkeleton>
       </SettingsSection>
-      <SettingsSection title="Danger zone">
-        <SettingsCard>
-          <RowSkeleton>
-            <Skeleton className={`${BUTTON} w-28`} />
-          </RowSkeleton>
-        </SettingsCard>
+      <SettingsSection title="Danger zone" tone="destructive">
+        <RowSkeleton>
+          <Skeleton className={`${BUTTON} w-28`} />
+        </RowSkeleton>
       </SettingsSection>
     </>
   )
@@ -80,25 +67,20 @@ export function ProjectOverviewSkeleton() {
 export function SandboxPageSkeleton() {
   return (
     <>
-      <SettingsSection
-        title="Sandbox size"
-        description="vCPUs for every new sandbox in this project. Applies at creation only; an existing sandbox keeps its size."
-      >
-        <SettingsCard footer={<SaveFooter />}>
-          <CardRow>
-            <Skeleton className="h-7 w-full sm:w-96" />
-          </CardRow>
-        </SettingsCard>
+      <SettingsSection title="Size">
+        <CardRow>
+          <Skeleton className="h-16 w-full rounded-lg" />
+        </CardRow>
       </SettingsSection>
-      <SettingsSection
-        title="Setup script"
-        description="Runs once after the repository is cloned, before the agent starts. Its result is snapshotted."
-      >
-        <SettingsCard footer={<SaveFooter />}>
-          <RowSkeleton layout={ERowLayout.Stacked}>
-            <Skeleton className="h-32 w-full rounded-lg" />
-          </RowSkeleton>
-        </SettingsCard>
+      <SettingsSection title="Disk">
+        <CardRow>
+          <Skeleton className="h-9 w-full rounded-lg" />
+        </CardRow>
+      </SettingsSection>
+      <SettingsSection title="Setup script">
+        <RowSkeleton stacked lines={0}>
+          <Skeleton className="h-32 w-full rounded-lg" />
+        </RowSkeleton>
       </SettingsSection>
     </>
   )
@@ -106,18 +88,13 @@ export function SandboxPageSkeleton() {
 
 export function PullRequestsSkeleton() {
   return (
-    <SettingsSection
-      title="Comment edits"
-      description="Which authors’ edits to pull request comments reach a conversation subscribed to the pull request, and how quickly."
-    >
-      <SettingsCard footer={<SaveFooter />}>
-        <RowSkeleton layout={ERowLayout.Stacked} lines={2}>
-          {FIELD}
-        </RowSkeleton>
-        <RowSkeleton layout={ERowLayout.Stacked} lines={2}>
-          {FIELD}
-        </RowSkeleton>
-      </SettingsCard>
+    <SettingsSection title="Comment edits">
+      <RowSkeleton stacked lines={2}>
+        {FIELD}
+      </RowSkeleton>
+      <RowSkeleton stacked lines={2}>
+        {FIELD}
+      </RowSkeleton>
     </SettingsSection>
   )
 }
@@ -125,8 +102,7 @@ export function PullRequestsSkeleton() {
 export function McpPageSkeleton() {
   return (
     <SettingsSection
-      title="MCP"
-      description="Project servers override your personal servers."
+      title="Servers"
       actions={
         <>
           <Skeleton className={`${BUTTON} w-40`} />
@@ -134,22 +110,20 @@ export function McpPageSkeleton() {
         </>
       }
     >
-      <SettingsCard>
-        {[0, 1].map((key) => (
-          <CardRow key={key} className="flex-row items-center">
-            <Skeleton className="size-8 shrink-0 rounded-md" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex h-5 items-center gap-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-3.5 w-20" />
-              </div>
-              <Skeleton className="my-0.5 h-3.5 w-64 max-w-full" />
+      {[0, 1].map((key) => (
+        <CardRow key={key} className="flex-row items-center">
+          <Skeleton className="size-8 shrink-0 rounded-md" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex h-5 items-center gap-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-3.5 w-20" />
             </div>
-            <Skeleton className="h-[18px] w-8 rounded-full" />
-            <Skeleton className="size-7 rounded-lg" />
-          </CardRow>
-        ))}
-      </SettingsCard>
+            <Skeleton className="my-0.5 h-3.5 w-64 max-w-full" />
+          </div>
+          <Skeleton className="h-[18px] w-8 rounded-full" />
+          <Skeleton className="size-7 rounded-lg" />
+        </CardRow>
+      ))}
     </SettingsSection>
   )
 }

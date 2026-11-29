@@ -65,13 +65,12 @@ describe('QueryBody', () => {
 })
 
 describe('QueryPage', () => {
-  it('keeps the page header and shows the caller skeleton while loading', () => {
+  it('shows the caller skeleton in a labelled region while loading', () => {
     const html = renderToStaticMarkup(
       <QueryPage query={loading} title="Account" skeleton={skeleton}>
         {(data) => <p>{data}</p>}
       </QueryPage>,
     )
-    expect(html).toContain('Account</h1>')
     expect(html).toContain('role="status"')
     expect(html).toContain('aria-label="Loading Account"')
     expect(html).toContain('caller-skeleton')
@@ -99,12 +98,13 @@ describe('QuerySection', () => {
     expect(html).toContain('caller-skeleton')
   })
 
-  it('renders only the children once ready', () => {
+  it('keeps the section heading around the children once ready', () => {
     const html = renderToStaticMarkup(
       <QuerySection query={ready} title="MCP servers" skeleton={skeleton}>
         {(data) => <p>{data}</p>}
       </QuerySection>,
     )
-    expect(html).toBe('<p>loaded value</p>')
+    expect(html).toContain('MCP servers</h2>')
+    expect(html).toContain('<p>loaded value</p>')
   })
 })

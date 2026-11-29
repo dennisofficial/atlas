@@ -15,7 +15,7 @@ import {
 import { useSandboxUsage } from '@/features/settings/data/shared/use-sandbox-usage'
 import { EQueryState } from '@/lib/use-cloud-query'
 
-import { SettingsCard, SettingsSection } from '../../settings-layout'
+import { SettingsSection } from '../../settings-layout'
 
 const USED_BY_TITLE = 'Used by'
 
@@ -52,29 +52,23 @@ export function SandboxUsageCard({ viewer }: { viewer: TSettingsScopeRef }) {
   if (query.state === EQueryState.Failed) {
     return (
       <SettingsSection title={USED_BY_TITLE} description={descriptionOf(viewer)}>
-        <SettingsCard>
-          <CardRow className="flex-row items-center justify-between">
-            <span className="text-sm text-muted-foreground">
-              Couldn&apos;t load what uses this.
-            </span>
-            <Button variant="outline" size="sm" onClick={query.reload}>
-              Retry
-            </Button>
-          </CardRow>
-        </SettingsCard>
+        <CardRow className="flex-row items-center justify-between">
+          <span className="text-sm text-muted-foreground">Couldn&apos;t load what uses this.</span>
+          <Button variant="outline" size="sm" onClick={query.reload}>
+            Retry
+          </Button>
+        </CardRow>
       </SettingsSection>
     )
   }
   const { rows, footer } = sandboxUsageOf({ usage: query.data, viewer })
   return (
     <SettingsSection title={USED_BY_TITLE} description={descriptionOf(viewer)}>
-      <SettingsCard>
-        {rows.length === 0 ? <Note>Nothing below overrides these values.</Note> : null}
-        {rows.map((row) => (
-          <UsageRow key={row.id} row={row} />
-        ))}
-        {footer === null ? null : <Note>{footer}</Note>}
-      </SettingsCard>
+      {rows.length === 0 ? <Note>Nothing below overrides these values.</Note> : null}
+      {rows.map((row) => (
+        <UsageRow key={row.id} row={row} />
+      ))}
+      {footer === null ? null : <Note>{footer}</Note>}
     </SettingsSection>
   )
 }

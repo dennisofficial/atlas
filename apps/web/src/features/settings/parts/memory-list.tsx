@@ -11,7 +11,6 @@ import {
 } from '@dltech/atlas-ui/components/empty'
 
 import type { MemoryEntry } from '../fixtures/settings-memory'
-import { SettingsCard } from '../settings-layout'
 import { MemoryRow } from './memory-row'
 
 export function MemoryList({
@@ -51,7 +50,7 @@ export function MemoryList({
     )
   }
   return (
-    <SettingsCard>
+    <>
       {memories.map((entry) => (
         <MemoryRow
           key={entry.name}
@@ -66,6 +65,6 @@ export function MemoryList({
           ]}
         />
       ))}
-    </SettingsCard>
+    </>
   )
 }

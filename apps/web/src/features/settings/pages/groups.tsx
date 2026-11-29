@@ -23,7 +23,6 @@ import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 
 import {
   GROUP_DELETE_DESCRIPTION,
-  GROUP_DESCRIPTION,
   groupCandidatesOf,
   groupMemberSummaryOf,
   groupMembersOf,
@@ -38,9 +37,7 @@ import { QueryGate } from '../data/shared/query-gate'
 import { runAction } from '../data/shared/run-action'
 import { LibraryConfirmDialog } from '../parts/library-confirm-dialog'
 import { LibraryRowMenu } from '../parts/library-row-menu'
-import { SettingsCard, SettingsPage, SettingsRow, SettingsSection } from '../settings-layout'
-
-const TITLE = 'Groups'
+import { SettingsPage, SettingsRow, SettingsSection } from '../settings-layout'
 
 const SKELETON_KEYS = ['a', 'b']
 
@@ -95,6 +92,11 @@ function GroupCard({
     <SettingsSection
       title={group.name}
       description={groupMemberSummaryOf(members.length)}
+      footer={
+        candidates.length === 0 ? undefined : (
+          <AddProjectMenu projects={candidates} onAssign={onAssign} />
+        )
+      }
       actions={
         <>
           <Button
@@ -115,26 +117,18 @@ function GroupCard({
         </>
       }
     >
-      <SettingsCard
-        footer={
-          candidates.length === 0 ? undefined : (
-            <AddProjectMenu projects={candidates} onAssign={onAssign} />
-          )
-        }
-      >
-        {members.map((project) => (
-          <SettingsRow
-            key={project.id}
-            title={project.name}
-            description={project.repo ?? 'No repository'}
-            control={
-              <Button variant="ghost" size="sm" onClick={() => void onRemove(project.id)}>
-                Remove
-              </Button>
-            }
-          />
-        ))}
-      </SettingsCard>
+      {members.map((project) => (
+        <SettingsRow
+          key={project.id}
+          title={project.name}
+          description={project.repo ?? 'No repository'}
+          control={
+            <Button variant="ghost" size="sm" onClick={() => void onRemove(project.id)}>
+              Remove
+            </Button>
+          }
+        />
+      ))}
     </SettingsSection>
   )
 }
@@ -200,8 +194,6 @@ export function GroupsPage() {
 
   return (
     <SettingsPage
-      title={TITLE}
-      description={GROUP_DESCRIPTION}
       actions={
         <Button variant="outline" size="sm" onClick={() => setDialog({ kind: 'create' })}>
           <PlusIcon data-icon="inline-start" />

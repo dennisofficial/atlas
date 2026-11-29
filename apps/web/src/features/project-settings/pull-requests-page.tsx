@@ -16,14 +16,8 @@ import {
   type PrCommentEditors,
 } from './data/pr-comment-editors'
 import { useProjectSettings } from './data/use-project-settings'
-import { RepoTrackingCard } from './repo-tracking-card'
-import {
-  ERowLayout,
-  SettingsCard,
-  SettingsRow,
-  SettingsSection,
-  UnsavedHint,
-} from './settings-layout'
+import { RepoTrackingRows } from './repo-tracking-card'
+import { SettingsRow, SettingsSection, UnsavedHint } from '@/features/settings/settings-layout'
 
 const LOGIN_HINT = 'Comma-separated GitHub logins. A bot’s [bot] suffix is optional.'
 
@@ -43,21 +37,27 @@ function CommentEditorsForm({
     setSaving(false)
   }
   return (
-    <SettingsCard
+    <SettingsSection
+      title="Comment edits"
+      description="Which authors’ edits to pull request comments reach a conversation subscribed to the pull request, and how quickly."
       footer={
-        <>
-          <UnsavedHint visible={dirty} />
-          <Button size="sm" disabled={!dirty || saving} onClick={() => void handleSave()}>
-            Save
-          </Button>
-        </>
+        dirty ? (
+          <>
+            <UnsavedHint visible />
+            <Button variant="ghost" size="sm" onClick={() => setDraft(saved)}>
+              Discard
+            </Button>
+            <Button size="sm" disabled={saving} onClick={() => void handleSave()}>
+              Save
+            </Button>
+          </>
+        ) : undefined
       }
     >
       <SettingsRow
         title="Muted comment editors"
         htmlFor="pr-muted-editors"
         description={`Edits to pull request comments by these authors never reach a subscribed thread. Status bots that rewrite one comment on every deploy belong here. ${LOGIN_HINT}`}
-        layout={ERowLayout.Stacked}
       >
         <Input
           id="pr-muted-editors"
@@ -72,7 +72,6 @@ function CommentEditorsForm({
         title="Urgent comment editors"
         htmlFor="pr-urgent-editors"
         description={`Edits to pull request comments by these authors wake a subscribed thread at once, instead of arriving with the next batch of routine updates. Use it for review bots that report by editing one comment. ${LOGIN_HINT}`}
-        layout={ERowLayout.Stacked}
       >
         <Input
           id="pr-urgent-editors"
@@ -84,7 +83,7 @@ function CommentEditorsForm({
           onChange={(event) => setDraft({ ...draft, urgent: event.target.value })}
         />
       </SettingsRow>
-    </SettingsCard>
+    </SettingsSection>
   )
 }
 
@@ -108,19 +107,14 @@ export function PullRequestsPage() {
                 title="Tracking"
                 description="How GitHub events for each repository in this project reach Atlas. Atlas reports the transport in force; there is nothing to choose."
               >
-                <RepoTrackingCard repos={repos} />
+                <RepoTrackingRows repos={repos} />
               </SettingsSection>
             )}
-            <SettingsSection
-              title="Comment edits"
-              description="Which authors’ edits to pull request comments reach a conversation subscribed to the pull request, and how quickly."
-            >
-              <CommentEditorsForm
-                key={`${saved.muted}|${saved.urgent}`}
-                saved={saved}
-                onSave={handleSave}
-              />
-            </SettingsSection>
+            <CommentEditorsForm
+              key={`${saved.muted}|${saved.urgent}`}
+              saved={saved}
+              onSave={handleSave}
+            />
           </>
         )
       }}

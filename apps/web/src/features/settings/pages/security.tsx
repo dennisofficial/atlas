@@ -28,7 +28,7 @@ import { QuerySection } from '../data/personal/query-boundary'
 import { SecurityDevicesSkeleton } from '../skeletons/library-skeletons'
 import { useSaveAction } from '../data/personal/use-save-action'
 import { DeviceRow } from '../parts/security-device-row'
-import { SettingsCard, SettingsPage, SettingsSection } from '../settings-layout'
+import { SettingsPage } from '../settings-layout'
 
 async function loadDevices(): Promise<ISignedInDevice[]> {
   const [sessions, current] = await Promise.all([fetchSessions(), fetchCurrentSession()])
@@ -68,8 +68,6 @@ export function SecurityPage() {
 
   return (
     <SettingsPage
-      title="Security"
-      description="Devices signed in to your account."
       actions={
         <AlertDialog>
           <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={saving} />}>
@@ -93,24 +91,20 @@ export function SecurityPage() {
         </AlertDialog>
       }
     >
-      <SettingsSection
+      <QuerySection
+        query={devicesQuery}
         title="Signed-in devices"
         description="Browsers, terminals, and sandboxes holding a session for your account."
+        skeleton={<SecurityDevicesSkeleton />}
       >
-        <QuerySection
-          query={devicesQuery}
-          title="Signed-in devices"
-          skeleton={<SecurityDevicesSkeleton />}
-        >
-          {(devices) => (
-            <SettingsCard>
-              {devices.map((device) => (
-                <DeviceRow key={device.id} device={device} onRevoke={handleRevoke} />
-              ))}
-            </SettingsCard>
-          )}
-        </QuerySection>
-      </SettingsSection>
+        {(devices) => (
+          <>
+            {devices.map((device) => (
+              <DeviceRow key={device.id} device={device} onRevoke={handleRevoke} />
+            ))}
+          </>
+        )}
+      </QuerySection>
     </SettingsPage>
   )
 }

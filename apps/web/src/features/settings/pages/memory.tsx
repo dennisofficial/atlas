@@ -8,12 +8,12 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from '@dltech/atlas-ui/components/input-group'
+import { CardRow } from '@dltech/atlas-ui/components/card'
 import { ToggleGroup, ToggleGroupItem } from '@dltech/atlas-ui/components/toggle-group'
 
 import {
   MEMORY_ALL_TYPES,
   MEMORY_DELETE_TAIL,
-  MEMORY_PAGE_DESCRIPTION,
   MEMORY_PAGE_TITLE,
   isMemoryTypeFilter,
   memoryClearDescriptionOf,
@@ -50,7 +50,6 @@ export function MemoryPage() {
     <QueryPage
       query={memory.query}
       title={MEMORY_PAGE_TITLE}
-      description={MEMORY_PAGE_DESCRIPTION}
       actions={<MemorySearchSkeleton />}
       skeleton={<MemorySkeleton />}
     >
@@ -141,8 +140,6 @@ function MemoryContent({ groups, memory }: { groups: MemoryScopeGroup[]; memory:
 
   return (
     <SettingsPage
-      title={MEMORY_PAGE_TITLE}
-      description={MEMORY_PAGE_DESCRIPTION}
       actions={
         <InputGroup className="w-full sm:w-48">
           <InputGroupAddon>
@@ -158,8 +155,10 @@ function MemoryContent({ groups, memory }: { groups: MemoryScopeGroup[]; memory:
       }
     >
       <SettingsSection title="Scope">
-        <MemoryScopeSelect groups={groups} value={group.id} onChange={handleGroupChange} />
-        <p className="text-sm text-muted-foreground">{memoryScopeHintOf(group)}</p>
+        <CardRow>
+          <MemoryScopeSelect groups={groups} value={group.id} onChange={handleGroupChange} />
+          <p className="text-sm text-muted-foreground">{memoryScopeHintOf(group)}</p>
+        </CardRow>
       </SettingsSection>
 
       <SettingsSection

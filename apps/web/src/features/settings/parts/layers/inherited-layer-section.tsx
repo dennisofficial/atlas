@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from 'react'
 
 import { EConfigLayer } from '@dltech/atlas-core'
 import { Badge } from '@dltech/atlas-ui/components/badge'
-import { Card, CardRow } from '@dltech/atlas-ui/components/card'
+import { CardRow } from '@dltech/atlas-ui/components/card'
 
 import {
   listItemSourceOf,
@@ -14,6 +14,8 @@ import {
 } from '@dltech/atlas-client/settings'
 
 import type { SettingsScope } from '@/features/settings/scope/settings-scope'
+
+import { SettingsSection } from '../../settings-layout'
 
 export type LayeredGroup<T> = LayerRef & { items: readonly T[] }
 
@@ -72,33 +74,27 @@ export function InheritedLayers<T>({
   const hasItem = (entry: LayeredGroup<T>, key: string): boolean =>
     entry.items.some((item) => keyOf(item) === key)
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 className="text-sm font-medium">{INHERITED_TITLE}</h2>
-        <p className="text-sm text-muted-foreground">{INHERITED_DESCRIPTION}</p>
-      </div>
-      <Card variant="list">
-        {inherited.flatMap((entry) =>
-          entry.items.map((item) => {
-            const key = keyOf(item)
-            const source = listItemSourceOf({
-              current,
-              rowLayer: entry.layer,
-              layers: withOwn.map((other) => ({
-                layer: other.layer,
-                owner: other.owner,
-                hasItem: hasItem(other, key),
-              })),
-              page,
-            })
-            return (
-              <Fragment key={`${entry.layer}:${key}`}>
-                {renderRow({ layer: entry.layer, owner: entry.owner, item, source })}
-              </Fragment>
-            )
-          }),
-        )}
-      </Card>
-    </section>
+    <SettingsSection title={INHERITED_TITLE} description={INHERITED_DESCRIPTION}>
+      {inherited.flatMap((entry) =>
+        entry.items.map((item) => {
+          const key = keyOf(item)
+          const source = listItemSourceOf({
+            current,
+            rowLayer: entry.layer,
+            layers: withOwn.map((other) => ({
+              layer: other.layer,
+              owner: other.owner,
+              hasItem: hasItem(other, key),
+            })),
+            page,
+          })
+          return (
+            <Fragment key={`${entry.layer}:${key}`}>
+              {renderRow({ layer: entry.layer, owner: entry.owner, item, source })}
+            </Fragment>
+          )
+        }),
+      )}
+    </SettingsSection>
   )
 }

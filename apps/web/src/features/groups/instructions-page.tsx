@@ -6,16 +6,16 @@ import { CheckIcon, CopyIcon } from 'lucide-react'
 
 import { EMarkdownEditorVariant, MarkdownEditor } from '@dltech/atlas-ui/ai/markdown-editor'
 import { Button } from '@dltech/atlas-ui/components/button'
+import { CardRow } from '@dltech/atlas-ui/components/card'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 import { GROUP_INSTRUCTION_CHAR_LIMIT } from '@dltech/atlas-wire/web'
 import {
-  GROUP_INSTRUCTIONS_DESCRIPTION,
   INHERITED_INSTRUCTIONS_DESCRIPTION,
   canSaveInstructions,
   charCountOf,
 } from '@dltech/atlas-client/settings'
 
-import { SettingsCard, SettingsPage, SettingsSection } from '@/features/settings/settings-layout'
+import { SettingsPage, SettingsSection } from '@/features/settings/settings-layout'
 import { fetchInstructions } from '@/features/settings/data/personal/instructions-api'
 import { QueryPage } from '@/features/settings/data/personal/query-boundary'
 import { useSaveAction } from '@/features/settings/data/personal/use-save-action'
@@ -68,11 +68,9 @@ function InheritedPersonal() {
         </Button>
       }
     >
-      <SettingsCard>
-        <div className="max-h-64 overflow-auto p-4 font-mono text-xs whitespace-pre-wrap text-muted-foreground">
-          {personal.data.text}
-        </div>
-      </SettingsCard>
+      <CardRow className="max-h-64 overflow-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground">
+        {personal.data.text}
+      </CardRow>
     </SettingsSection>
   )
 }
@@ -87,15 +85,14 @@ export function GroupInstructionsPage() {
     <QueryPage
       query={query}
       title="Instructions"
-      description={GROUP_INSTRUCTIONS_DESCRIPTION}
       actions={<InstructionsActionsSkeleton />}
       skeleton={<InstructionsSkeleton />}
     >
       {(doc) => (
-        <div className="flex flex-col gap-8">
+        <>
           <GroupInstructionsEditor groupId={groupId} doc={doc} onSaved={query.reload} />
           <InheritedPersonal />
-        </div>
+        </>
       )}
     </QueryPage>
   )
@@ -134,8 +131,6 @@ function GroupInstructionsEditor({
 
   return (
     <SettingsPage
-      title="Instructions"
-      description={GROUP_INSTRUCTIONS_DESCRIPTION}
       actions={
         <>
           <CharCount length={draft.value.length} />

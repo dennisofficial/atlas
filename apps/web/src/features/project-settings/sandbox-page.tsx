@@ -5,7 +5,7 @@ import { ArrowUpRightIcon } from 'lucide-react'
 
 import { Badge } from '@dltech/atlas-ui/components/badge'
 import { Button } from '@dltech/atlas-ui/components/button'
-import { Label } from '@dltech/atlas-ui/components/label'
+import { CardRow } from '@dltech/atlas-ui/components/card'
 import { Textarea } from '@dltech/atlas-ui/components/textarea'
 
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
@@ -20,13 +20,7 @@ import { runAction } from '@/features/settings/data/shared/run-action'
 
 import { useProjectContext } from './data/project-context'
 import { useSandbox } from './data/use-sandbox'
-import {
-  ERowLayout,
-  SettingsCard,
-  SettingsRow,
-  SettingsSection,
-  UnsavedHint,
-} from './settings-layout'
+import { SettingsSection, UnsavedHint } from '@/features/settings/settings-layout'
 
 function DocsBadge() {
   return (
@@ -56,35 +50,30 @@ function SetupScript({
     <SettingsSection
       title="Setup script"
       description="Runs once per sandbox after the repository is cloned, before the agent starts."
-    >
-      <SettingsCard
-        footer={
+      actions={<DocsBadge />}
+      footer={
+        dirty ? (
           <>
-            <UnsavedHint visible={dirty} />
-            <Button size="sm" disabled={!dirty || saving} onClick={() => void handleSave()}>
+            <UnsavedHint visible />
+            <Button variant="ghost" size="sm" onClick={() => setScript(saved)}>
+              Discard
+            </Button>
+            <Button size="sm" disabled={saving} onClick={() => void handleSave()}>
               Save
             </Button>
           </>
-        }
-      >
-        <SettingsRow
-          title={
-            <>
-              <Label htmlFor="sandbox-setup-script">Setup</Label>
-              <DocsBadge />
-            </>
-          }
-          layout={ERowLayout.Stacked}
-        >
-          <Textarea
-            id="sandbox-setup-script"
-            spellCheck={false}
-            className="min-h-32 font-mono text-xs md:text-xs"
-            value={script}
-            onChange={(event) => setScript(event.target.value)}
-          />
-        </SettingsRow>
-      </SettingsCard>
+        ) : undefined
+      }
+    >
+      <CardRow>
+        <Textarea
+          aria-label="Setup script"
+          spellCheck={false}
+          className="min-h-32 font-mono text-xs md:text-xs"
+          value={script}
+          onChange={(event) => setScript(event.target.value)}
+        />
+      </CardRow>
     </SettingsSection>
   )
 }
@@ -97,11 +86,9 @@ export function SandboxPage() {
   return (
     <QueryGate query={query} label="sandbox settings" skeleton={<SandboxPageSkeleton />}>
       {(sandbox) => {
-        const handleSave = (patch: Partial<typeof sandbox>) =>
-          runAction({
-            work: () => save({ ...sandbox, ...patch }),
-            success: 'Sandbox settings saved',
-          })
+        const handleSave = (patch: Partial<typeof sandbox>) => save({ ...sandbox, ...patch })
+        const handleSaveScript = (setupScript: string) =>
+          runAction({ work: () => handleSave({ setupScript }), success: 'Setup script saved' })
         return (
           <>
             {layers.state === EQueryState.Ready ? (
@@ -128,7 +115,7 @@ export function SandboxPage() {
             <SetupScript
               key={`script-${sandbox.setupScript}`}
               saved={sandbox.setupScript}
-              onSave={(setupScript) => handleSave({ setupScript })}
+              onSave={handleSaveScript}
             />
           </>
         )

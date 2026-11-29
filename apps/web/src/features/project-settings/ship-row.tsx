@@ -10,7 +10,7 @@ import {
 import { EShipBehavior } from '@dltech/atlas-wire/web'
 
 import { shipOptionsOf } from './data/project-mapping'
-import { SettingsRow } from './settings-layout'
+import { ERowLayout, SettingsRow } from '@/features/settings/settings-layout'
 
 const isShipBehavior = (value: unknown): value is EShipBehavior =>
   Object.values(EShipBehavior).some((behavior) => behavior === value)
@@ -31,19 +31,21 @@ export function ShipRow({
       title="Ship behavior"
       htmlFor="project-ship"
       description={options.find((option) => option.value === value)?.description}
-    >
-      <Select items={options} value={value} onValueChange={handleValueChange}>
-        <SelectTrigger id="project-ship" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </SettingsRow>
+      layout={ERowLayout.Field}
+      control={
+        <Select items={options} value={value} onValueChange={handleValueChange}>
+          <SelectTrigger id="project-ship" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
+    />
   )
 }

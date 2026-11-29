@@ -14,6 +14,7 @@ import {
 } from '@dltech/atlas-client/settings'
 import { AGENT37_SIZE_OPTIONS, type LayeredSettingLayer } from '@dltech/atlas-wire/web'
 
+import { EChoiceControl } from '../../layout/choice-control'
 import { LayeredChoiceSection } from './layered-choice-section'
 
 export function LayeredSandboxSections({
@@ -31,11 +32,10 @@ export function LayeredSandboxSections({
   return (
     <>
       <LayeredChoiceSection
-        key={`size-${own.size === null ? 'inherited' : sizeKeyOf(own.size)}`}
         title={SANDBOX_SIZE_TITLE}
         description={SANDBOX_SIZE_DESCRIPTION}
         controlLabel="Sandbox size"
-        controlId="sandbox-size"
+        kind={EChoiceControl.Tiles}
         options={AGENT37_SIZE_OPTIONS}
         savedKey={own.size === null ? null : sizeKeyOf(own.size)}
         inheritedKey={sizeKeyOf(sources.inheritedSize)}
@@ -47,11 +47,10 @@ export function LayeredSandboxSections({
         }
       />
       <LayeredChoiceSection
-        key={`disk-${String(own.diskGb ?? 'inherited')}`}
         title={SANDBOX_DISK_TITLE}
         description={SANDBOX_DISK_DESCRIPTION}
         controlLabel="Sandbox disk"
-        controlId="sandbox-disk"
+        kind={EChoiceControl.Segmented}
         options={SANDBOX_DISK_OPTIONS}
         savedKey={own.diskGb === null ? null : String(own.diskGb)}
         inheritedKey={String(sources.inheritedDiskGb)}

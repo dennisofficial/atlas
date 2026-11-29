@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@dltech/atlas-ui/components/button'
+import { CardRow } from '@dltech/atlas-ui/components/card'
 
 export function MemorySelectionBar({
   count,
@@ -12,7 +13,7 @@ export function MemorySelectionBar({
   onClear: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 px-4 py-2">
+    <CardRow className="flex-row flex-wrap items-center justify-between">
       <span className="text-sm font-medium tabular-nums">{count} selected</span>
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onClear}>
@@ -22,6 +23,6 @@ export function MemorySelectionBar({
           Delete
         </Button>
       </div>
-    </div>
+    </CardRow>
   )
 }

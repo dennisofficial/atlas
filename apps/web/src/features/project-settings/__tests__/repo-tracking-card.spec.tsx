@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ERepoTracking } from '@dltech/atlas-wire/web'
 
-import { RepoTrackingCard } from '../repo-tracking-card'
+import { RepoTrackingRows } from '../repo-tracking-card'
 
 const html = renderToStaticMarkup(
-  <RepoTrackingCard
+  <RepoTrackingRows
     repos={[
       { repo: 'compai/app', branch: 'main', tracking: ERepoTracking.App },
       { repo: 'compai/hooked', tracking: ERepoTracking.User },
@@ -15,7 +15,7 @@ const html = renderToStaticMarkup(
   />,
 )
 
-describe('RepoTrackingCard', () => {
+describe('RepoTrackingRows', () => {
   it('names the repo, its branch and the transport in force for every binding', () => {
     expect(html).toContain('compai/app')
     expect(html).toContain('main')

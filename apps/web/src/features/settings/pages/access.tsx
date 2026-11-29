@@ -13,9 +13,6 @@ import { SettingsPage } from '../settings-layout'
 
 const TITLE = 'Access'
 
-const DESCRIPTION =
-  'Secrets and files for every project. A project value with the same name or path wins.'
-
 const SECRET_DESCRIPTION = 'Available to every cloud thread you start as an environment variable.'
 
 export function AccessPage() {
@@ -25,14 +22,9 @@ export function AccessPage() {
   const { groups, projects } = useGrantMoveTargets()
 
   return (
-    <QueryPage
-      query={query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<AccessGrantsSkeleton />}
-    >
+    <QueryPage query={query} title={TITLE} skeleton={<AccessGrantsSkeleton />}>
       {(snapshot) => (
-        <SettingsPage title={TITLE} description={DESCRIPTION}>
+        <SettingsPage>
           <AccessGrantsContent
             grants={snapshot.grants}
             scope={scope}

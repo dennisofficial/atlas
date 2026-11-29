@@ -8,19 +8,12 @@ import { SettingFieldsEditor } from '../parts/setting-fields-editor'
 import { SettingsPage } from '../settings-layout'
 
 const TITLE = 'Experimental'
-const DESCRIPTION = 'Behavior still proving itself. Every sandbox loads these when it starts.'
-
 export function ExperimentalPage() {
   const settings = useCloudSettings()
   return (
-    <QueryPage
-      query={settings.query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<ExperimentalSkeleton />}
-    >
+    <QueryPage query={settings.query} title={TITLE} skeleton={<ExperimentalSkeleton />}>
       {(values) => (
-        <SettingsPage title={TITLE} description={DESCRIPTION}>
+        <SettingsPage>
           <SettingFieldsEditor
             values={values}
             save={settings.save}

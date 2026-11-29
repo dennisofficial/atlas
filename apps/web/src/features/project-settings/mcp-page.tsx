@@ -41,7 +41,7 @@ import { EQueryState } from '@/lib/use-cloud-query'
 import { useScopedMcp, type ScopedMcp } from './data/use-scoped-mcp'
 import { AddMcpServerDialog, type McpServerDraft } from './mcp-add-dialog'
 import { McpPageSkeleton } from './project-skeletons'
-import { SettingsCard, SettingsSection } from './settings-layout'
+import { SettingsSection } from '@/features/settings/settings-layout'
 
 function ServerRow({
   server,
@@ -160,14 +160,9 @@ function McpContent({
     void runAction({ work: () => mcp.toggle(args) })
   const handleRemove = (id: string) =>
     void runAction({ work: () => mcp.remove(id), success: `Removed ${id}` })
-  const description =
-    scope.kind === 'project'
-      ? 'Project servers override your group and personal servers.'
-      : 'Group servers reach every project in this group and override your personal servers.'
   return (
     <SettingsSection
-      title="MCP"
-      description={description}
+      title="Servers"
       actions={
         <>
           <Button
@@ -184,21 +179,19 @@ function McpContent({
       }
     >
       {auth === null ? null : <McpOauthResult owner={auth.owner} reload={auth.reload} />}
-      <SettingsCard>
-        {servers.length === 0 ? (
-          <ServersEmpty />
-        ) : (
-          servers.map((server) => (
-            <ServerRow
-              key={server.id}
-              server={server}
-              auth={auth}
-              onToggle={(enabled) => handleToggle({ id: server.id, enabled })}
-              onRemove={() => handleRemove(server.id)}
-            />
-          ))
-        )}
-      </SettingsCard>
+      {servers.length === 0 ? (
+        <ServersEmpty />
+      ) : (
+        servers.map((server) => (
+          <ServerRow
+            key={server.id}
+            server={server}
+            auth={auth}
+            onToggle={(enabled) => handleToggle({ id: server.id, enabled })}
+            onRemove={() => handleRemove(server.id)}
+          />
+        ))
+      )}
     </SettingsSection>
   )
 }

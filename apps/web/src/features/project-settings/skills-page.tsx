@@ -2,8 +2,6 @@
 
 import { useMemo } from 'react'
 
-import { skillsDescriptionOf } from '@dltech/atlas-client/settings'
-
 import { useSkillLayers } from '@/features/settings/data/shared/use-layers'
 import {
   InheritedLayers,
@@ -52,7 +50,6 @@ export function ProjectSkillsPage() {
       <SkillsListPage
         target={target}
         title="Skills"
-        description={skillsDescriptionOf(target)}
         detailHref={(name) =>
           `${sectionHrefOf({ scope, section: 'skills' })}/${encodeURIComponent(name)}`
         }

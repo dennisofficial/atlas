@@ -47,44 +47,34 @@ import {
   formatBytes,
   formatSkillDate,
   liveSelectedOf,
-  SKILL_PRECEDENCE_COPY,
   skillIsSelectable,
   type SkillSort,
   visibleSkillsOf,
 } from '@dltech/atlas-client/settings'
 import { SortableHead, UsageCell } from './skills-table-cells'
 import { SkillsToolbar } from './skills-toolbar'
-import { SettingsPage } from '../settings-layout'
+import { SettingsCard, SettingsPage } from '../settings-layout'
 import { SkillsTableSkeleton } from '../skeletons/skill-skeletons'
 
 export function SkillsListPage({
   target,
   title,
-  description,
   detailHref,
 }: {
   target: SkillScopeTarget
   title: string
-  description: string
   detailHref: (name: string) => string
 }) {
   const [period, setPeriod] = useState(DEFAULT_SKILL_USAGE_PERIOD)
   const skills = useSkills({ target, period })
   return (
-    <QueryPage
-      query={skills.query}
-      title={title}
-      description={`${description} ${SKILL_PRECEDENCE_COPY}`}
-      skeleton={<SkillsTableSkeleton />}
-    >
+    <QueryPage query={skills.query} title={title} skeleton={<SkillsTableSkeleton />}>
       {(snapshot) => (
         <SkillsTable
           skills={snapshot.skills}
           now={snapshot.fetchedAt}
           period={period}
           onPeriodChange={setPeriod}
-          title={title}
-          description={description}
           detailHref={detailHref}
           createSkill={skills.createSkill}
           deleteSkills={skills.deleteSkills}
@@ -99,8 +89,6 @@ export function SkillsTable({
   now,
   period,
   onPeriodChange,
-  title,
-  description,
   detailHref,
   createSkill,
   deleteSkills,
@@ -109,8 +97,6 @@ export function SkillsTable({
   now: number
   period: ESkillUsagePeriod
   onPeriodChange: (period: ESkillUsagePeriod) => void
-  title: string
-  description: string
   detailHref: (name: string) => string
   createSkill: (name: string) => Promise<void>
   deleteSkills: (names: string[]) => Promise<void>
@@ -152,11 +138,7 @@ export function SkillsTable({
   }
 
   return (
-    <SettingsPage
-      title={title}
-      description={`${description} ${SKILL_PRECEDENCE_COPY}`}
-      actions={<NewSkillDialog onCreate={handleCreate} busy={busy} />}
-    >
+    <SettingsPage actions={<NewSkillDialog onCreate={handleCreate} busy={busy} />}>
       <div className="flex flex-col gap-3">
         <SkillsToolbar
           search={search}
@@ -165,11 +147,13 @@ export function SkillsTable({
           onPeriodChange={onPeriodChange}
         />
         {liveSelected.length > 0 ? (
-          <MemorySelectionBar
-            count={liveSelected.length}
-            onDelete={() => setPendingDelete(liveSelected)}
-            onClear={() => setSelected([])}
-          />
+          <SettingsCard>
+            <MemorySelectionBar
+              count={liveSelected.length}
+              onDelete={() => setPendingDelete(liveSelected)}
+              onClear={() => setSelected([])}
+            />
+          </SettingsCard>
         ) : null}
         {visible.length === 0 ? (
           <Empty variant="outline">

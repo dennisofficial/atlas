@@ -1,6 +1,7 @@
+import { CardRow } from '@dltech/atlas-ui/components/card'
 import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 
-import { SettingsCard, SettingsSection } from '../settings-layout'
+import { SettingsCard, SettingsSection, SettingsStack } from '../settings-layout'
 import { ERowControl, Line, SettingsRowSkeleton } from './primitives'
 
 export function MemorySearchSkeleton() {
@@ -22,20 +23,18 @@ export function MemorySkeleton() {
   return (
     <>
       <SettingsSection title="Scope">
-        <Skeleton className="h-8 w-full rounded-lg" />
-        <Line width="w-64" />
+        <CardRow>
+          <Skeleton className="h-8 w-full rounded-lg" />
+          <Line width="w-64" />
+        </CardRow>
       </SettingsSection>
       <SettingsSection title="Memories" actions={<Skeleton className="h-7 w-72 rounded-lg" />}>
-        <SettingsCard>
-          {[0, 1, 2].map((key) => (
-            <MemoryRowSkeleton key={key} />
-          ))}
-        </SettingsCard>
+        {[0, 1, 2].map((key) => (
+          <MemoryRowSkeleton key={key} />
+        ))}
       </SettingsSection>
-      <SettingsSection title="Danger zone">
-        <SettingsCard tone="destructive">
-          <SettingsRowSkeleton control={ERowControl.Button} lines={1} />
-        </SettingsCard>
+      <SettingsSection title="Danger zone" tone="destructive">
+        <SettingsRowSkeleton control={ERowControl.Button} lines={1} />
       </SettingsSection>
     </>
   )
@@ -66,25 +65,21 @@ export function MemorySheetSkeleton() {
 export function ProvidersSkeleton() {
   return (
     <>
-      <SettingsSection title="Connected">
-        <div className="flex flex-col gap-4">
-          {[0, 1].map((key) => (
-            <SettingsCard key={key}>
-              <SettingsRowSkeleton control={ERowControl.Button} media lines={1} titleWidth="w-28" />
-              <SettingsRowSkeleton badge lines={2} titleWidth="w-48" />
-              <SettingsRowSkeleton lines={2} titleWidth="w-40" />
-            </SettingsCard>
-          ))}
-        </div>
-      </SettingsSection>
+      <SettingsStack title="Connected">
+        {[0, 1].map((key) => (
+          <SettingsCard key={key}>
+            <SettingsRowSkeleton control={ERowControl.Button} media lines={1} titleWidth="w-28" />
+            <SettingsRowSkeleton badge lines={2} titleWidth="w-48" />
+            <SettingsRowSkeleton lines={2} titleWidth="w-40" />
+          </SettingsCard>
+        ))}
+      </SettingsStack>
       <SettingsSection
         title="Add a provider"
         description="Sign in with a plan you already pay for, or add an API key billed by the provider."
       >
-        <SettingsCard>
-          <SettingsRowSkeleton control={ERowControl.Button} media lines={1} titleWidth="w-28" />
-          <SettingsRowSkeleton control={ERowControl.Button} media lines={1} titleWidth="w-32" />
-        </SettingsCard>
+        <SettingsRowSkeleton control={ERowControl.Button} media lines={1} titleWidth="w-28" />
+        <SettingsRowSkeleton control={ERowControl.Button} media lines={1} titleWidth="w-32" />
       </SettingsSection>
     </>
   )
@@ -92,7 +87,7 @@ export function ProvidersSkeleton() {
 
 export function SecurityDevicesSkeleton() {
   return (
-    <SettingsCard>
+    <>
       {[0, 1, 2].map((key) => (
         <SettingsRowSkeleton
           key={key}
@@ -101,7 +96,7 @@ export function SecurityDevicesSkeleton() {
           control={key === 0 ? ERowControl.None : ERowControl.Button}
         />
       ))}
-    </SettingsCard>
+    </>
   )
 }
 
@@ -131,29 +126,27 @@ export function InstructionsSkeleton() {
 
 export function GithubIntegrationSkeleton() {
   return (
-    <SettingsCard>
-      <SettingsRowSkeleton
-        media
-        badge
-        control={ERowControl.Buttons}
-        extra={
-          <div className="flex gap-x-5 pl-12">
-            {['w-28', 'w-28', 'w-28'].map((width, index) => (
-              <Skeleton key={index} className={`h-4 ${width}`} />
-            ))}
-          </div>
-        }
-      />
-    </SettingsCard>
+    <SettingsRowSkeleton
+      media
+      badge
+      control={ERowControl.Buttons}
+      extra={
+        <div className="flex gap-x-5 pl-12">
+          {['w-28', 'w-28', 'w-28'].map((width, index) => (
+            <Skeleton key={index} className={`h-4 ${width}`} />
+          ))}
+        </div>
+      }
+    />
   )
 }
 
 export function McpListSkeleton() {
   return (
-    <SettingsCard>
+    <>
       {[0, 1].map((key) => (
         <SettingsRowSkeleton key={key} badge control={ERowControl.SwitchMenu} titleWidth="w-28" />
       ))}
-    </SettingsCard>
+    </>
   )
 }

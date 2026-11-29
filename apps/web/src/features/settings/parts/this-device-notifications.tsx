@@ -11,7 +11,7 @@ import {
   registerNotifyDevice,
   sendTestNotification,
 } from '../../sessions/data/notify-api'
-import { SettingsCard, SettingsRow, SettingsSection } from '../settings-layout'
+import { SettingsRow, SettingsSection } from '../settings-layout'
 
 type DeviceState = 'checking' | 'off' | 'on' | 'unsupported' | 'denied' | 'failed'
 
@@ -78,29 +78,27 @@ export function ThisDeviceNotifications() {
 
   return (
     <SettingsSection title={TITLE} description={DESCRIPTION}>
-      <SettingsCard>
-        <SettingsRow
-          title={state === 'on' ? 'On' : 'Turn on notifications'}
-          description={STATE_TEXT[state]}
-          control={
-            <div className="flex flex-wrap items-center gap-2">
-              {state === 'off' ? (
-                <Button size="sm" disabled={busy || publicKey === null} onClick={handleEnable}>
-                  Turn on notifications
-                </Button>
-              ) : null}
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy || state !== 'on'}
-                onClick={handleTest}
-              >
-                Send a test notification
+      <SettingsRow
+        title={state === 'on' ? 'On' : 'Turn on notifications'}
+        description={STATE_TEXT[state]}
+        control={
+          <div className="flex flex-wrap items-center gap-2">
+            {state === 'off' ? (
+              <Button size="sm" disabled={busy || publicKey === null} onClick={handleEnable}>
+                Turn on notifications
               </Button>
-            </div>
-          }
-        />
-      </SettingsCard>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || state !== 'on'}
+              onClick={handleTest}
+            >
+              Send a test notification
+            </Button>
+          </div>
+        }
+      />
     </SettingsSection>
   )
 }
