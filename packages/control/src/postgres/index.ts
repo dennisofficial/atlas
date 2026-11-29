@@ -7,7 +7,7 @@ export {
   lockPodRetireOfSessionIn,
 } from './postgres-pod-retire-lock'
 export {
-  announceSessionChangesIn,
+  announcePullRequestChangesIn,
   sessionsTrackingHeadIn,
   sessionsTrackingPullRequestIn,
 } from './postgres-views'

@@ -42,6 +42,7 @@ a thread's event log.
   record `session-archived` in its inbox. Returns a `SpawnedArchive`.
 - `listSessions`, `listSessionDigests`, `countSessionBuckets`, `readSession`, `sessionsOf`,
   `readSessionBusy`. A digest listing can filter on archived, a title search and a keyset cursor.
+- `readMarkReadSnapshot({ sessionId })`: the `MarkReadSnapshot` (`readSeq`, `lastTurnSeq`, `headSeq`, `waiting`) of one session in one transaction, without the branch, pull request or sandbox reads of a digest. `readDigestPullRequest({ sessionId })`: only the `pullRequest` field of that session's digest view.
 - `spawnPeer`, `messagePeer`, `reportToSpawner`, `podSessionsPlaced`, `podPeersPlaced`.
 - `setSandboxInstanceId`, `setSandboxStatus`, `recordPodDesired`, `recordPodApplied`,
   `recordPodDisk`, `recordPodFailed`, `recordPodWaiting`, `parkPod`, `failPodPark`,

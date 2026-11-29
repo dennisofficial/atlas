@@ -17,10 +17,9 @@ import {
   sessionSummaryOf,
   STATUS_EVENT_LIMIT,
 } from '@dltech/atlas-control'
-import type { ControlSessionRow } from '@dltech/atlas-control'
+import type { ControlSessionRow, MarkReadSnapshot } from '@dltech/atlas-control'
 import {
   clearMomentSeqOf,
-  ESessionStatus,
   ESubscriptionActor,
   ESubscriptionEnd,
   INBOX_KIND_RETRY,
@@ -416,30 +415,9 @@ export class SessionsService {
     }
   }
 
-  private async notifyStateOf(args: { userId: string; sessionId: string }): Promise<{
-    readSeq: number | null
-    lastTurnSeq: number | null
-    headSeq: number
-    waiting: boolean
-  }> {
-    const [digest] = await this.plane.listSessionDigests({
-      userId: args.userId,
-      sessionId: args.sessionId,
-      limit: 1,
-      withView: true,
-    })
-    if (digest === undefined) {
-      return { readSeq: null, lastTurnSeq: null, headSeq: 0, waiting: false }
-    }
-    const status = digest.view?.status.state
-    return {
-      readSeq: digest.readSeq,
-      lastTurnSeq: digest.lastTurn?.seq ?? null,
-      headSeq: digest.headSeq,
-      waiting:
-        status === ESessionStatus.WaitingForOperator ||
-        status === ESessionStatus.WaitingForCredentials,
-    }
+  private async notifyStateOf(args: { sessionId: string }): Promise<MarkReadSnapshot> {
+    const snapshot = await this.plane.readMarkReadSnapshot({ sessionId: args.sessionId })
+    return snapshot ?? { readSeq: null, lastTurnSeq: null, headSeq: 0, waiting: false }
   }
 
   private async dispatchClear(args: {

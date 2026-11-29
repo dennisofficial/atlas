@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
-import type { SessionChange } from '@dltech/atlas-protocol'
+import { ESessionChangeDomain, type SessionChange } from '@dltech/atlas-protocol'
 
 import { postIn } from '../../inbox-ops'
 import {
@@ -61,7 +61,14 @@ export function describeControlPlaneChanges(params: ConformanceParams): void {
       const changes = await announced({
         work: () => appendBodies({ harness, epoch, bodies: [said('a'), said('b'), said('c')] }),
       })
-      expect(changes).toEqual([{ sessionId: SESSION, threadId: THREAD, headSeq: 3 }])
+      expect(changes).toEqual([
+        {
+          sessionId: SESSION,
+          threadId: THREAD,
+          headSeq: 3,
+          domains: [ESessionChangeDomain.Record],
+        },
+      ])
     })
 
     it('a second append announces its own head', async () => {
@@ -70,7 +77,14 @@ export function describeControlPlaneChanges(params: ConformanceParams): void {
       const changes = await announced({
         work: () => appendBodies({ harness, epoch, bodies: [said('c')] }),
       })
-      expect(changes).toEqual([{ sessionId: SESSION, threadId: THREAD, headSeq: 3 }])
+      expect(changes).toEqual([
+        {
+          sessionId: SESSION,
+          threadId: THREAD,
+          headSeq: 3,
+          domains: [ESessionChangeDomain.Record],
+        },
+      ])
     })
 
     it('a refused append announces nothing', async () => {

@@ -1,5 +1,5 @@
 import {
-  announceSessionChangesIn,
+  announcePullRequestChangesIn,
   sessionsTrackingHeadIn,
   sessionsTrackingPullRequestIn,
 } from '@dltech/atlas-control/postgres'
@@ -117,7 +117,7 @@ export async function writePrStateRow(args: {
     })),
   ]
   if (tracked.length > 0) {
-    await announceSessionChangesIn({ tx: args.tx, sessionIds: [...new Set(tracked)] })
+    await announcePullRequestChangesIn({ tx: args.tx, sessionIds: [...new Set(tracked)] })
   }
 
   return row

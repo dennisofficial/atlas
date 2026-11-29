@@ -2,7 +2,7 @@ import { ETurnEndedBy, ETurnOutcome, turnNotifySchema, type TurnNotify } from '@
 import type { Tx } from '@dltech/atlas-db'
 import { z } from 'zod'
 
-import type { SessionDigestRow, SessionListParams, SessionTurnEnding } from '../port'
+import type { MarkReadFacts, SessionDigestRow, SessionListParams, SessionTurnEnding } from '../port'
 import { iso } from './postgres-rows'
 
 export const FIRST_MESSAGE_CHARS = 400
@@ -193,4 +193,38 @@ export const sessionDigestsIn = async (
     firstMessageText: row.firstMessageText,
     firstMessageAt: row.firstMessageAt === null ? null : iso(row.firstMessageAt),
   }))
+}
+
+export const markReadFactsIn = async (params: {
+  tx: Tx
+  sessionId: string
+}): Promise<MarkReadFacts | undefined> => {
+  const [row] = await params.tx.query(
+    params.tx.raw.sql`SELECT s."mainThreadId", s."readSeq", last."seq" AS "lastTurnSeq",
+        last."canonical" ->> 'outcome' AS "outcome", last."canonical" ->> 'by' AS "by"
+      FROM "public"."Session" s
+      LEFT JOIN LATERAL (
+        SELECT e."seq", e."canonical"::jsonb AS "canonical"
+          FROM "public"."Event" e
+          WHERE e."threadId" = s."mainThreadId" AND e."type" = 'turn-ended'
+          ORDER BY e."seq" DESC LIMIT 1
+      ) last ON true
+      WHERE s."id" = ${params.sessionId} AND s."deletedAt" IS NULL`
+      .returnsRow({
+        mainThreadId: 'pg/text@1',
+        readSeq: { codecId: 'pg/int4@1', nullable: true },
+        lastTurnSeq: { codecId: 'pg/int4@1', nullable: true },
+        outcome: { codecId: 'pg/text@1', nullable: true },
+        by: { codecId: 'pg/text@1', nullable: true },
+      })
+      .build(),
+  )
+  if (row === undefined) return undefined
+  const ended =
+    TURN_OUTCOME.safeParse(row.outcome).success && TURN_ENDED_BY.safeParse(row.by).success
+  return {
+    mainThreadId: row.mainThreadId,
+    readSeq: row.readSeq,
+    lastTurnSeq: ended ? row.lastTurnSeq : null,
+  }
 }

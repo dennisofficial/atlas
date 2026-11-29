@@ -8,6 +8,7 @@ import {
   type SessionViewState,
   type RecordEvent,
 } from '@dltech/atlas-core'
+import { ESessionChangeDomain } from '@dltech/atlas-protocol'
 import type { z } from 'zod'
 
 import { runAppendHooks, type AppendHook } from './append-hooks'
@@ -179,7 +180,12 @@ export const appendIn = async (params: {
       visibility: canonicalJson(visibility),
     },
     ...(seat?.row === undefined ? {} : { view: seat.row }),
-    change: { sessionId: row.sessionId, threadId: params.threadId, headSeq: accepted.head.seq },
+    change: {
+      sessionId: row.sessionId,
+      threadId: params.threadId,
+      headSeq: accepted.head.seq,
+      domains: [ESessionChangeDomain.Record],
+    },
   })
   if (!swapped) throw new SeqConflictError()
   if (seat !== undefined) {

@@ -3,20 +3,24 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 import type { SessionChange, SessionSummary } from '@dltech/atlas-protocol'
 
 import { digestTimingProperties } from '../analytics/digest-timings'
+import { EChangeScope, scopeOfChange, widerScope } from './change-scope'
 import { entryOf, type SessionEntry } from './session-entry'
 import type { FollowDeps } from './follow-types'
 import type { SessionsSubscription } from './sessions-subscription'
 
 const SNAPSHOT_LIMIT = 100
 const OWNER_CACHE_MAX = 10_000
+const ENTRY_CACHE_MAX = 2_000
 
 type Owner = { userId: string; projectId: string | null }
 type Deadline = { userId: string; handle: unknown }
+type Inflight = { pending: EChangeScope | undefined }
 
 export class SessionsListIndex {
   private readonly subscriptions = new Set<SessionsSubscription>()
   private readonly owners = new Map<string, Owner>()
-  private readonly inflight = new Map<string, { dirty: boolean }>()
+  private readonly entries = new Map<string, SessionEntry>()
+  private readonly inflight = new Map<string, Inflight>()
   private readonly deadlines = new Map<string, Deadline>()
 
   constructor(private readonly deps: FollowDeps) {}
@@ -31,6 +35,9 @@ export class SessionsListIndex {
     if ([...this.subscriptions].some((other) => other.userId === userId)) return
     for (const [sessionId, deadline] of [...this.deadlines]) {
       if (deadline.userId === userId) this.clearDeadline(sessionId)
+    }
+    for (const [sessionId, entry] of [...this.entries]) {
+      if (entry.userId === userId) this.entries.delete(sessionId)
     }
   }
 
@@ -70,31 +77,45 @@ export class SessionsListIndex {
 
   handleChange(change: SessionChange): void {
     if (this.subscriptions.size === 0) return
-    void this.refresh(change.sessionId)
+    const scope = scopeOfChange(change)
+    if (scope === EChangeScope.None) return
+    void this.request({ sessionId: change.sessionId, scope })
   }
 
   handleGap(): void {
+    this.entries.clear()
     for (const subscription of [...this.subscriptions]) void subscription.resnap()
   }
 
-  async refresh(sessionId: string): Promise<void> {
+  refresh(sessionId: string): Promise<void> {
+    return this.request({ sessionId, scope: EChangeScope.Full })
+  }
+
+  private async request(args: { sessionId: string; scope: EChangeScope }): Promise<void> {
+    const { sessionId } = args
     if (this.subscriptions.size === 0) return
     const running = this.inflight.get(sessionId)
     if (running !== undefined) {
-      running.dirty = true
+      running.pending = widerScope({ current: running.pending, next: args.scope })
       return
     }
-    const state = { dirty: false }
+    const state: Inflight = { pending: args.scope }
     this.inflight.set(sessionId, state)
     try {
-      do {
-        state.dirty = false
+      while (state.pending !== undefined) {
+        const scope = state.pending
+        state.pending = undefined
         const owner = await this.ownerOf(sessionId)
-        if (owner === undefined) return
+        if (owner === undefined) {
+          this.entries.delete(sessionId)
+          return
+        }
         const targets = this.targetsOf(owner)
-        if (targets.length > 0) await this.recompute({ sessionId, owner, targets })
-      } while (state.dirty)
+        if (targets.length === 0) this.entries.delete(sessionId)
+        else await this.recompute({ sessionId, owner, targets, scope })
+      }
     } catch (error) {
+      this.entries.delete(sessionId)
       this.deps.log?.error({
         source: 'stream',
         data: { sessionId },
@@ -119,13 +140,16 @@ export class SessionsListIndex {
     for (const sessionId of [...this.deadlines.keys()]) this.clearDeadline(sessionId)
     this.subscriptions.clear()
     this.owners.clear()
+    this.entries.clear()
   }
 
   private async recompute(args: {
     sessionId: string
     owner: Owner
     targets: readonly SessionsSubscription[]
+    scope: EChangeScope
   }): Promise<void> {
+    if (args.scope === EChangeScope.PullRequest && (await this.mergePullRequest(args))) return
     const [digest] = await this.deps.plane.listSessionDigests({
       userId: args.owner.userId,
       sessionId: args.sessionId,
@@ -134,12 +158,35 @@ export class SessionsListIndex {
     })
     if (digest === undefined) {
       this.clearDeadline(args.sessionId)
+      this.entries.delete(args.sessionId)
       for (const target of args.targets) target.absent(args.sessionId)
       return
     }
     const entry = entryOf({ digest, now: this.deps.timers.now() })
     this.remember({ sessionId: args.sessionId, entry })
     for (const target of args.targets) target.apply(entry)
+  }
+
+  private async mergePullRequest(args: {
+    sessionId: string
+    targets: readonly SessionsSubscription[]
+  }): Promise<boolean> {
+    if (this.entries.get(args.sessionId)?.row.pullRequest === undefined) return false
+    const pullRequest = await this.deps.plane.readDigestPullRequest({ sessionId: args.sessionId })
+    const current = this.entries.get(args.sessionId)
+    if (current === undefined || current.row.pullRequest === undefined) return false
+    const merged: SessionEntry = { ...current, row: { ...current.row, pullRequest } }
+    this.setEntry({ sessionId: args.sessionId, entry: merged })
+    for (const target of args.targets) target.apply(merged)
+    return true
+  }
+
+  private setEntry(args: { sessionId: string; entry: SessionEntry }): void {
+    if (this.entries.size >= ENTRY_CACHE_MAX && !this.entries.has(args.sessionId)) {
+      const oldest = this.entries.keys().next().value
+      if (oldest !== undefined) this.entries.delete(oldest)
+    }
+    this.entries.set(args.sessionId, args.entry)
   }
 
   private targetsOf(owner: Owner): SessionsSubscription[] {
@@ -162,6 +209,7 @@ export class SessionsListIndex {
   private remember(args: { sessionId: string; entry: SessionEntry }): void {
     const { entry, sessionId } = args
     this.cacheOwner({ sessionId, owner: { userId: entry.userId, projectId: entry.projectId } })
+    this.setEntry({ sessionId, entry })
     this.clearDeadline(sessionId)
     if (entry.namingEndsAt === undefined) return
     const delay = Math.max(0, entry.namingEndsAt - this.deps.timers.now())

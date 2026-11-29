@@ -74,6 +74,7 @@ export class FollowRig {
   statusReads = 0
   readonly scriptedViewAt: number[] = []
   digestReads = 0
+  pullRequestReads = 0
   digestFailure: Error | undefined
   private readonly gapListeners = new Set<() => void>()
 
@@ -105,6 +106,10 @@ export class FollowRig {
         this.tailBaseReads += 1
         if (this.tailBaseMissing) return undefined
         return this.plane.readTailBase(params)
+      },
+      readDigestPullRequest: (params) => {
+        this.pullRequestReads += 1
+        return this.plane.readDigestPullRequest(params)
       },
       listSessionDigests: (params) => {
         this.digestReads += 1

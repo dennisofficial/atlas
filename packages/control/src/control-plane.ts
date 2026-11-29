@@ -45,6 +45,7 @@ import {
   type WorktreeChangesRead,
   type WorktreeChangesSummary,
   type WorktreeChangesWrite,
+  type ControlDigestView,
   type ControlSessionDigest,
   type ControlSessionRow,
   type ListRoutineRunsParams,
@@ -61,6 +62,7 @@ import {
   type TerminalEndedReason,
 } from './port'
 import { claimNextIn, wakeIn } from './claim-ops'
+import { digestPullRequestIn, markReadSnapshotIn, type MarkReadSnapshot } from './digest-reads'
 import { markDigestPhase, withDigestViews, type DigestTimings } from './session-digest-view'
 import {
   readSessionBusyWithCatchUp,
@@ -473,6 +475,25 @@ export class ControlPlane {
         timings,
       })
     })
+  }
+
+  async readMarkReadSnapshot(params: { sessionId: string }): Promise<MarkReadSnapshot | undefined> {
+    return this.store.transact(async (tx) =>
+      markReadSnapshotIn({
+        tx,
+        leases: this.leases,
+        sessionId: params.sessionId,
+        now: await this.nowIn(tx),
+        eventSchema: this.eventSchema,
+        pluginViews: this.pluginViews,
+      }),
+    )
+  }
+
+  async readDigestPullRequest(params: {
+    sessionId: string
+  }): Promise<ControlDigestView['pullRequest']> {
+    return this.store.transact((tx) => digestPullRequestIn({ tx, sessionId: params.sessionId }))
   }
 
   async countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts> {

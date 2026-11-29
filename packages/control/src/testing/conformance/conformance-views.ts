@@ -23,6 +23,7 @@ const TURN_STARTED: RecordEventBody = {
   cause: ETurnCause.Input,
 }
 
+import { describeControlPlaneDigestReads } from './conformance-views.digest-reads'
 import { describeControlPlaneDigests } from './conformance-views.digests'
 import { describeControlPlaneDurableViews } from './conformance-views.durable'
 import { describeControlPlanePullRequestViews } from './conformance-views.pull-requests'
@@ -41,6 +42,7 @@ import {
 
 export function describeControlPlaneViews(params: ConformanceParams): void {
   describeControlPlaneDigests(params)
+  describeControlPlaneDigestReads(params)
   describeControlPlaneDurableViews(params)
   describeControlPlanePullRequestViews(params)
   describe(`ControlPlane session view (${params.name})`, () => {
