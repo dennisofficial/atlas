@@ -18,7 +18,7 @@ import {
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import type { WorkspaceConfig } from '../config/agent-host-config'
 
-import type { ScopedFileMount } from './project-files'
+import type { ProjectFileOutcome, ScopedFileMount } from './project-files'
 import { replayCapturedBases } from './workspace-bases'
 import { replayedReposOf } from './workspace-clone-additional'
 import { mountProjectFiles } from './workspace-mounts'
@@ -121,6 +121,7 @@ export const ensureWorkspace = async (args: {
   onOutput?: ((text: string) => void) | undefined
   onSetup?: ((lifecycle: SetupLifecycle) => void) | undefined
   onCheckedOut?: CheckoutReport | undefined
+  onMounted?: ((outcomes: readonly ProjectFileOutcome[]) => void) | undefined
   timings?: PrepareTimings | undefined
 }): Promise<PrepareResult> => {
   const timings = args.timings ?? new PrepareTimings()
@@ -209,7 +210,7 @@ export const ensureWorkspace = async (args: {
             deps,
             mounts: args.mounts ?? [],
             launchDirectory,
-            notices,
+            onMounted: args.onMounted,
           }),
       }),
     )

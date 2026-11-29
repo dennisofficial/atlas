@@ -1,9 +1,7 @@
 import { EProcessOutcome, outcomeOf, type ProcessPort } from '@dltech/atlas-core'
-import type { BootNotice } from '@dltech/atlas-host'
 import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
 
-import { EProjectFileState, type ScopedFileMount } from './project-files'
-import { projectFileNoticeOf } from './project-file-notice'
+import { EProjectFileState, type ProjectFileOutcome, type ScopedFileMount } from './project-files'
 import { writeProjectFiles } from './project-file-writer'
 import type { Deps } from './workspace-state'
 
@@ -22,9 +20,12 @@ export const mountProjectFiles = async (args: {
   deps: Deps
   mounts: readonly ScopedFileMount[]
   launchDirectory: string
-  notices: BootNotice[]
+  onMounted?: ((outcomes: readonly ProjectFileOutcome[]) => void) | undefined
 }): Promise<void> => {
-  if (args.mounts.length === 0) return
+  if (args.mounts.length === 0) {
+    args.onMounted?.([])
+    return
+  }
   const outcomes = await writeProjectFiles({
     mounts: args.mounts,
     files: args.deps.files,
@@ -43,6 +44,5 @@ export const mountProjectFiles = async (args: {
       message: `project file mount ${outcome.path} ended as ${outcome.state}`,
     })
   }
-  const notice = projectFileNoticeOf(outcomes)
-  if (notice !== null) args.notices.push({ slot: 'project-file-mounts', content: notice })
+  args.onMounted?.(outcomes)
 }

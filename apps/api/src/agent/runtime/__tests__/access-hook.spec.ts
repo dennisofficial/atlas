@@ -5,6 +5,7 @@ import { describe, expect, it } from 'bun:test'
 import type { AccessRows, AccessSource } from '../../config/access-rows'
 import { accessHook } from '../access-hook'
 import { ACCESS_KEY, ACCESS_SLOT, accessNoticeOf } from '../access-notice'
+import { EProjectFileState, type ProjectFileOutcome } from '../project-files'
 
 const THREAD_ID = toThreadId('thread-access')
 
@@ -55,10 +56,31 @@ describe('accessHook', () => {
           type: 'context-loaded',
           slot: ACCESS_SLOT,
           key: ACCESS_KEY,
-          content: accessNoticeOf(ROWS),
+          content: accessNoticeOf({ rows: ROWS }),
         },
       ],
     })
+  })
+
+  it('reads the latest mount outcomes on every turn', async () => {
+    const rows: AccessRows = {
+      ...ROWS,
+      userFiles: [{ path: 'README.md', grantId: 'grant-1' }],
+    }
+    let mounted: readonly ProjectFileOutcome[] = []
+    const hook = accessHook({
+      source: sourceOf(async () => rows),
+      userId: 'user-1',
+      projectId: null,
+      mounted: () => mounted,
+    })
+
+    const before = await runOf(hook)
+    mounted = [{ path: 'README.md', state: EProjectFileState.SkippedTracked }]
+    const after = await runOf(hook)
+
+    expect(JSON.stringify(before)).not.toContain('git tracks them')
+    expect(JSON.stringify(after)).toContain('because git tracks them: README.md')
   })
 
   it('returns no draft and logs once when the read fails, so the previous notice stays current', async () => {

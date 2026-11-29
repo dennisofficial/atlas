@@ -48,6 +48,7 @@ import { githubIdentityLookup } from '@dltech/atlas-plugin-github/pod'
 import type { ComposedPlugins } from '@dltech/atlas-plugin-sdk'
 import { agentHostPrompt } from './prompt'
 import { accessHook } from './access-hook'
+import type { ProjectFileOutcome } from './project-files'
 import { watchWorkspaceRepos } from './git-watch'
 import { TaskWriteTool } from '../agent-tools/task-write'
 import { configToolsOf } from './config-tools'
@@ -270,6 +271,7 @@ export const createSessionRuntimeFactory = (
       launchDirectory,
       log: args.log,
     })
+    let mountedFiles: readonly ProjectFileOutcome[] = []
     const prepareController = prepareControllerOf({
       sessionId,
       userId: config.userId,
@@ -283,6 +285,9 @@ export const createSessionRuntimeFactory = (
       steps,
       shellEnv,
       refreshSecrets,
+      onFilesMounted: (outcomes) => {
+        mountedFiles = outcomes
+      },
       projectFiles: args.projectFiles,
       projectId: config.projectId,
       github: args.github,
@@ -436,6 +441,7 @@ export const createSessionRuntimeFactory = (
                   source: args.access,
                   userId: config.userId,
                   projectId: config.projectId,
+                  mounted: () => mountedFiles,
                   log: args.log,
                 }),
               ],

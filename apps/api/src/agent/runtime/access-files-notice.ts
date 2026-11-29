@@ -1,7 +1,7 @@
 import { EProjectFileState, type ProjectFileOutcome } from './project-files'
 
-const CLOSING_LINE =
-  'Atlas writes the Cloud files again on every sandbox start, so a change you make to them during a session is lost. Change them in the Access settings of Atlas Cloud, or with the cloud_config tool when the operator asks.'
+const REWRITTEN_EVERY_START =
+  'Atlas writes the Cloud files again on every sandbox start, so a change you make to them during a session is lost.'
 
 const pathsIn = (args: {
   outcomes: readonly ProjectFileOutcome[]
@@ -12,19 +12,14 @@ const pathsIn = (args: {
     .map((outcome) => outcome.path)
     .join(', ')
 
-const couldNotWrite = (outcome: ProjectFileOutcome): string =>
+const withReason = (outcome: ProjectFileOutcome): string =>
   outcome.reason === undefined ? outcome.path : `${outcome.path} — ${outcome.reason}`
 
-export const projectFileNoticeOf = (outcomes: readonly ProjectFileOutcome[]): string | null => {
-  if (outcomes.length === 0) return null
-  if (outcomes.every((outcome) => outcome.state === EProjectFileState.Written)) {
-    const paths = outcomes.map((outcome) => outcome.path).join(', ')
-    return `Atlas wrote the Cloud files: ${paths}.\n\n${CLOSING_LINE}`
-  }
+const problemsOf = (outcomes: readonly ProjectFileOutcome[]): readonly string[] => {
   const sentences: string[] = []
   const unexcluded = outcomes
     .filter((outcome) => outcome.state === EProjectFileState.WrittenNotExcluded)
-    .map(couldNotWrite)
+    .map(withReason)
   if (unexcluded.length > 0) {
     sentences.push(
       `Atlas wrote these Cloud files, but it could not add them to .git/info/exclude, so git shows them as untracked changes: ${unexcluded.join('; ')}. Do not commit them. Offer a .gitignore line in a pull request.`,
@@ -49,10 +44,12 @@ export const projectFileNoticeOf = (outcomes: readonly ProjectFileOutcome[]): st
         outcome.state === EProjectFileState.SkippedNoRepository ||
         outcome.state === EProjectFileState.SkippedNoHome,
     )
-    .map(couldNotWrite)
+    .map(withReason)
   if (unwritten.length > 0) {
     sentences.push(`Atlas could not write these files: ${unwritten.join('; ')}.`)
   }
-  sentences.push(CLOSING_LINE)
-  return sentences.join('\n\n')
+  return sentences
 }
+
+export const accessFilesNoticeOf = (mounted: readonly ProjectFileOutcome[]): string =>
+  [...problemsOf(mounted), REWRITTEN_EVERY_START].join('\n\n')
