@@ -67,7 +67,7 @@ const sandboxOf = (row: SessionDigestRow): ControlDigestView['sandbox'] => {
   return parsed.success ? parsed.data : null
 }
 
-const pullRequestViewOf = (
+export const pullRequestViewOf = (
   row: TrackedPullRequestRow | undefined,
 ): ControlDigestView['pullRequest'] =>
   row === undefined
@@ -83,6 +83,20 @@ const pullRequestViewOf = (
         autoMerge: row.state.autoMerge,
       }
 
+export const digestStatusOf = (args: {
+  state: SessionViewState
+  live: boolean
+  queuedSince: string | null
+  now: string
+}): ControlDigestView['status'] =>
+  sessionViewOf({
+    state: args.state,
+    live: args.live,
+    queuedSince: args.queuedSince,
+    messageAfterFailure: messageAfterFailureIn({ state: args.state }),
+    now: args.now,
+  }).status
+
 const digestViewOf = (args: {
   state: SessionViewState
   live: boolean
@@ -91,16 +105,8 @@ const digestViewOf = (args: {
   sandbox: ControlDigestView['sandbox']
   now: string
 }): ControlDigestView => {
-  const messageAfterFailure = messageAfterFailureIn({ state: args.state })
-  const value = sessionViewOf({
-    state: args.state,
-    live: args.live,
-    queuedSince: args.queuedSince,
-    messageAfterFailure,
-    now: args.now,
-  })
   return {
-    status: value.status,
+    status: digestStatusOf(args),
     primaryBranch: checkoutsOf(args.state.checkouts).primary?.branch ?? null,
     pullRequest: pullRequestViewOf(args.pullRequest),
     sandbox: args.sandbox,

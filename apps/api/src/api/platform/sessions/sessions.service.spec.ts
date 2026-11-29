@@ -8,6 +8,7 @@ import {
   ETurnOutcome,
   toRunId,
   toThreadId,
+  toCallId,
 } from '@dltech/atlas-core'
 import { ECredentialSource, ESandboxProvider, EWithdrawRefusal } from '@dltech/atlas-protocol'
 import {
@@ -502,6 +503,24 @@ describe('SessionsService markRead', () => {
       sessionId: created.sessionId,
     })
     expect(dispatcher.dispatches[0]?.idempotencyKey).toBe(`notify-clear:${created.sessionId}:2`)
+  })
+
+  it('clears a waiting session at its head when the read reaches it', async () => {
+    const { service, dispatcher, created, plane, epoch } = await endedTurn()
+    await appendBodies({
+      plane,
+      threadId: created.mainThreadId,
+      epoch,
+      bodies: [
+        { type: 'turn-started', turnId: 'turn-2', cause: ETurnCause.Input },
+        { type: 'tool-parked', callId: toCallId('c1'), name: 'ask' },
+      ],
+    })
+
+    await service.markRead({ userId: 'user-a', sessionId: created.sessionId, seq: 4 })
+
+    expect(dispatcher.dispatches).toHaveLength(1)
+    expect(dispatcher.dispatches[0]?.idempotencyKey).toBe(`notify-clear:${created.sessionId}:4`)
   })
 
   it('dispatches nothing when the advance stops short of the moment', async () => {

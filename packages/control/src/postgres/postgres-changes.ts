@@ -1,4 +1,5 @@
 import type { Tx } from '@dltech/atlas-db'
+import { ESessionChangeDomain } from '@dltech/atlas-protocol'
 
 import type {
   ChangeBlobRow,
@@ -155,7 +156,10 @@ export const upsertChangesIn = async (params: {
   })
   await removeChangedFilesIn({ tx, checkoutId: write.checkoutId, paths: diff.removed })
   await writeChangedFilesIn({ tx, checkoutId: write.checkoutId, files: diff.written })
-  await announceIn({ tx, change: { sessionId: params.sessionId } })
+  await announceIn({
+    tx,
+    change: { sessionId: params.sessionId, domains: [ESessionChangeDomain.Worktree] },
+  })
 }
 
 const filesByCheckoutIn = async (

@@ -125,6 +125,7 @@ export type {
   SessionViewRead,
 } from './session-view-read'
 export { emptyDigestTimings } from './session-digest-view'
+export type { MarkReadSnapshot } from './digest-reads'
 export type { DigestPhases, DigestTimings } from './session-digest-view'
 export { sandboxRunRecorderOf, sumCompute } from './sandbox-runs'
 export type {

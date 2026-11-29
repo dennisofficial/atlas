@@ -2,6 +2,7 @@ import type { HostTimers } from '@dltech/atlas-host'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import type { SessionChange, SessionViewOutput, StreamServerMessage } from '@dltech/atlas-protocol'
 
+import { EChangeScope, scopeOfChange } from './change-scope'
 import { viewFrameOf } from './view-frame'
 
 export const VIEW_COALESCE_MS = 250
@@ -66,6 +67,7 @@ export class SessionViews {
   handleChange(change: SessionChange): void {
     const entry = this.entries.get(change.sessionId)
     if (entry === undefined) return
+    if (scopeOfChange(change) === EChangeScope.None) return
     if (change.threadId !== undefined && change.threadId !== entry.threadId) return
     if (
       change.headSeq !== undefined &&

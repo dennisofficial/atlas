@@ -1,5 +1,5 @@
 import type { InboxEntry, JsonValue, Lease, ThreadId } from '@dltech/atlas-core'
-import type { SessionChange } from '@dltech/atlas-protocol'
+import { ESessionChangeDomain, type SessionChange } from '@dltech/atlas-protocol'
 
 import type { ContextFileRow, ContextFileWrite } from '../../context-files'
 
@@ -31,6 +31,7 @@ import {
   type ControlSessionRow,
   type SessionDigestRow,
   type SessionBucketCountParams,
+  type MarkReadFacts,
   type SessionBucketCounts,
   type InsertRoutineRunParams,
   type RoutineRow,
@@ -97,7 +98,7 @@ import { insertEventsIn, readEventsIn } from './memory-events'
 import { claimNeedingIn } from './memory-claim-next'
 import { leasesHeldByIn, writeLeaseIn } from './memory-leases'
 import { createThreadIn, ensureThreadIn, readThreadIn, writeThreadHeadIn } from './memory-threads'
-import { sessionBucketCountsIn, sessionDigestsIn } from './memory-digests'
+import { lastTurnOf, sessionBucketCountsIn, sessionDigestsIn } from './memory-digests'
 import { podPeersPlacedIn, podSessionsPlacedIn } from './memory-peers'
 import { clearPodParkIn, failPodParkIn, parkPodIn } from './memory-pod-park'
 import {
@@ -273,6 +274,16 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     return sessionDigestsIn({ state: this.state, ...params })
   }
 
+  async readMarkReadFacts(sessionId: string): Promise<MarkReadFacts | undefined> {
+    const row = this.state.sessions.get(sessionId)
+    if (row === undefined || row.deletedAt !== null) return undefined
+    return {
+      mainThreadId: row.mainThreadId,
+      readSeq: row.readSeq ?? null,
+      lastTurnSeq: lastTurnOf({ state: this.state, threadId: row.mainThreadId })?.seq ?? null,
+    }
+  }
+
   async countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts> {
     return sessionBucketCountsIn({ state: this.state, ...params })
   }
@@ -367,7 +378,7 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
       blobs: params.blobs,
       at: Date.parse(this.clock()),
     })
-    this.pending.push({ sessionId: params.sessionId })
+    this.pending.push({ sessionId: params.sessionId, domains: [ESessionChangeDomain.Worktree] })
   }
 
   async readChanges(params: { sessionId: string }): Promise<WorktreeChangesRead[]> {

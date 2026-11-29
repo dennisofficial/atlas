@@ -176,6 +176,7 @@ export const createBenchWorld = async (args: {
       return plane.readTailBase(params)
     },
     listSessionDigests: (params) => plane.listSessionDigests(params),
+    readDigestPullRequest: (params) => plane.readDigestPullRequest(params),
     readThread: (params) => plane.readThread(params),
   }
 

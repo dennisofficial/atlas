@@ -19,6 +19,7 @@ export type FollowPlane = Pick<
   | 'readEventCursor'
   | 'readTailBase'
   | 'listSessionDigests'
+  | 'readDigestPullRequest'
   | 'readSessionView'
 >
 

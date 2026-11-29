@@ -8,7 +8,12 @@ import {
   type RecordEventBody,
 } from '@dltech/atlas-core'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
-import { PG_CHANGE_CHANNEL, sessionChangeSchema, type SessionChange } from '@dltech/atlas-protocol'
+import {
+  ESessionChangeDomain,
+  PG_CHANGE_CHANNEL,
+  sessionChangeSchema,
+  type SessionChange,
+} from '@dltech/atlas-protocol'
 
 import { ControlPlane } from '../src/control-plane'
 import { PostgresControlStore } from '../src/postgres'
@@ -104,7 +109,7 @@ describe('control append round trips (postgres)', () => {
     expect(view?.version).toBe(SESSION_VIEW_VERSION)
     expect(decodeViewState(view?.state ?? '')?.at).toBe(2)
     expect(await announcedSince(before.length)).toEqual([
-      { sessionId: SESSION, threadId: THREAD, headSeq: 2 },
+      { sessionId: SESSION, threadId: THREAD, headSeq: 2, domains: [ESessionChangeDomain.Record] },
     ])
   })
 
@@ -131,7 +136,7 @@ describe('control append round trips (postgres)', () => {
     expect(view?.atSeq).toBe(4)
     expect(decodeViewState(view?.state ?? '')?.at).toBe(4)
     expect(await announcedSince(before.length)).toEqual([
-      { sessionId: SESSION, threadId: THREAD, headSeq: 4 },
+      { sessionId: SESSION, threadId: THREAD, headSeq: 4, domains: [ESessionChangeDomain.Record] },
     ])
   })
 

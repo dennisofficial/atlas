@@ -84,7 +84,10 @@ const lastAssistantSeqOf = (params: { state: State; threadId: string }): number 
 const headSeqOf = (params: { state: State; threadId: string }): number =>
   (params.state.events.get(params.threadId) ?? []).at(-1)?.seq ?? 0
 
-const lastTurnOf = (params: { state: State; threadId: string }): SessionTurnEnding | null => {
+export const lastTurnOf = (params: {
+  state: State
+  threadId: string
+}): SessionTurnEnding | null => {
   const last = (params.state.events.get(params.threadId) ?? [])
     .filter((event) => event.type === 'turn-ended')
     .at(-1)

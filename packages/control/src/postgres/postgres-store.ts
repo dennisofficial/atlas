@@ -60,6 +60,7 @@ import {
   type CreateTerminalParams,
   type EndTerminalParams,
   type TerminalEndedReason,
+  type MarkReadFacts,
   type SessionBranchRow,
   type SessionPullRequestRow,
   type SessionViewRow,
@@ -99,7 +100,7 @@ import { writeLeaseIn } from './postgres-leases'
 import { announceIn, notifyWakeIn } from './postgres-notify'
 import { hostPresentIn, hostsPresentIn } from './postgres-presence'
 import { resolveSessionModelIn } from './postgres-session-model'
-import { sessionDigestsIn } from './postgres-digests'
+import { markReadFactsIn, sessionDigestsIn } from './postgres-digests'
 import { sessionBucketCountsIn } from './postgres-session-buckets'
 import { podPeersPlacedIn, podSessionsPlacedIn } from './postgres-peers'
 import {
@@ -369,6 +370,10 @@ export class PostgresTx implements ControlTx {
 
   async listSessionDigests(params: SessionListParams): Promise<SessionDigestRow[]> {
     return sessionDigestsIn({ tx: this.tx, ...params })
+  }
+
+  async readMarkReadFacts(sessionId: string): Promise<MarkReadFacts | undefined> {
+    return markReadFactsIn({ tx: this.tx, sessionId })
   }
 
   async countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts> {

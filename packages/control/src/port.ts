@@ -263,6 +263,12 @@ export type ReadEventsParams = {
   onlyTypes?: readonly string[] | undefined
 }
 
+export type MarkReadFacts = {
+  mainThreadId: string
+  readSeq: number | null
+  lastTurnSeq: number | null
+}
+
 export type EventCursor = Pick<StoredEvent, 'seq' | 'hash'>
 
 export type BoundedEventRows = { rows: StoredEvent[]; stoppedEarly: boolean }
@@ -392,6 +398,7 @@ export interface ControlTx {
     limit: number
   }): Promise<ControlSessionRow[]>
   listSessionDigests(params: SessionListParams): Promise<SessionDigestRow[]>
+  readMarkReadFacts(sessionId: string): Promise<MarkReadFacts | undefined>
   countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts>
   podPeersPlaced(params: { podSessionId: string; excludeSessionId: string }): Promise<number>
   podSessionsPlaced(params: { podSessionId: string }): Promise<PodPlacedSession[]>

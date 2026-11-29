@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
-import { EChangeFileStatus } from '@dltech/atlas-protocol'
+import { EChangeFileStatus, ESessionChangeDomain } from '@dltech/atlas-protocol'
 
 import type { ChangedFileWrite, WorktreeChangesWrite } from '../../port'
 import type { ConformanceParams } from './conformance'
@@ -103,10 +103,12 @@ export function describeControlPlaneWorktreeChanges(params: ConformanceParams): 
       expect([...(await harness.plane.changeBlobsPresent({ hashes: [orphan] }))]).toEqual([])
     })
 
-    it('announces exactly one change with only the session id', async () => {
+    it('announces exactly one change tagged as a worktree change', async () => {
       const before = (await params.changes(SESSION)).length
       await write([fileOf('src/a.ts')])
-      expect((await params.changes(SESSION)).slice(before)).toEqual([{ sessionId: SESSION }])
+      expect((await params.changes(SESSION)).slice(before)).toEqual([
+        { sessionId: SESSION, domains: [ESessionChangeDomain.Worktree] },
+      ])
     })
 
     it('reads a file row and refuses a checkout from another session', async () => {

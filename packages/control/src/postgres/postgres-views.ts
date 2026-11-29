@@ -1,5 +1,5 @@
 import { or, and, type Tx } from '@dltech/atlas-db'
-import type { SessionChange } from '@dltech/atlas-protocol'
+import { ESessionChangeDomain, type SessionChange } from '@dltech/atlas-protocol'
 
 import type {
   PrHead,
@@ -265,12 +265,12 @@ export const readTrackedPullRequestsIn = async (params: {
   return trackedPullRequestsOf({ branches, subscriptions, states })
 }
 
-export const announceSessionChangesIn = async (params: {
+export const announcePullRequestChangesIn = async (params: {
   tx: Tx
   sessionIds: readonly string[]
 }): Promise<void> => {
   for (const sessionId of params.sessionIds) {
-    const change: SessionChange = { sessionId }
+    const change: SessionChange = { sessionId, domains: [ESessionChangeDomain.PullRequest] }
     await announceIn({ tx: params.tx, change })
   }
 }
