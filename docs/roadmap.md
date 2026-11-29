@@ -477,10 +477,6 @@ _Updated at the end of every slice. Last update: 2026-11-25._
   longer reads `.mcp.json`; Cloud rows are the only MCP source. When a session finds servers in
   `.mcp.json` that the Cloud project lacks, show one card per project offering to add them to the
   Cloud project, shown once.
-- **Deploy B for the Cloud-only MCP change:** drop `McpServer.source`, `repoUrl`, `lastSeenAt`, the old
-  (owner, source, name) unique constraints, the index `McpServer_source_lastSeenAt_idx`, the check
-  `McpServer_fields_by_source`, and the `McpServerSource` enum; set `sealedSpec` NOT NULL. Branch
-  `dennis/drop-mcp-repo-columns-b`. Merge only after deploy A is live.
 - **v1 fixes found while doing v2** (shipped separately): #1649 append-fork reconcile; #1651
   fault-killed sub-agents end once; #1653 sub-agent session-index race (a sibling's mirror write
   could put a sub-agent in an empty session); #1657 keeps atlas-serve out of the OOM killer's path and
