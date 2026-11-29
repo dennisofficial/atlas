@@ -200,6 +200,8 @@ export function PodSection(props: PodSectionProps) {
   const sampling = running && props.usageUnavailable !== true && props.series.length > 0
   const diskGrow = props.diskGrow === true
   const growingDiskGb = podDiskGrowingGbOf({ limitGb: diskLimitGb, pendingGb: props.pendingDiskGb })
+  const diskSizeGb =
+    props.pendingShape === undefined ? (props.diskLimitGb ?? diskLimitGb) : diskLimitGb
 
   return (
     <div className="flex flex-col gap-2">
@@ -241,7 +243,7 @@ export function PodSection(props: PodSectionProps) {
         <PodSeriesRow label="Disk" value={diskValue} swatch="bg-chart-2">
           {diskGrow ? (
             <PodDiskSelect
-              limitGb={diskLimitGb}
+              limitGb={diskSizeGb}
               growingGb={props.resizeError === undefined ? growingDiskGb : undefined}
               disabled={sizeProps.disabled}
               onGrow={props.onGrowDisk}
