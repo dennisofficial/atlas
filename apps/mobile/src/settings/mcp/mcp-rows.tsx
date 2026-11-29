@@ -12,11 +12,7 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { EMcpAuthState, type McpRow } from '@dltech/atlas-client/settings'
-import {
-  EMcpOauthGrantStatus,
-  EMcpTransportKind,
-  type McpOauthServer,
-} from '@dltech/atlas-wire/web'
+import { EMcpTransportKind, type McpOauthServer } from '@dltech/atlas-wire/web'
 import { Ellipsis } from 'lucide-react-native'
 import { Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native'
 
@@ -140,67 +136,6 @@ export const ServerRow = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => (
     </View>
   </CardRow>
 )
-
-export const RepoRow = ({ mcp, server }: { mcp: McpControls; server: McpOauthServer }) => {
-  const lastUsed = mcp.lastUsedOf(server)
-  const handleRemove = () =>
-    confirmRemove({
-      name: server.name,
-      onRemove: () => void mcp.forget(server.id).catch(() => undefined),
-    })
-  return (
-    <CardRow>
-      <View style={styles.copy}>
-        <View style={styles.head}>
-          <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
-            {server.name}
-          </Text>
-          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-            From repo
-          </Text>
-        </View>
-        <Text
-          size={ETextRole.Xs}
-          tone={ETextTone.Muted}
-          numberOfLines={1}
-          family={EFontFamily.Mono}
-        >
-          {server.url}
-        </Text>
-        {lastUsed === undefined ? null : (
-          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-            Last used {lastUsed}
-          </Text>
-        )}
-        <View style={styles.oauth}>
-          <SignInControl mcp={mcp} server={server} />
-        </View>
-      </View>
-      <View style={styles.trailing}>
-        {server.status === EMcpOauthGrantStatus.Connected ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Sign out of ${server.name}`}
-            onPress={() => void mcp.signOut(server.id).catch(() => undefined)}
-          >
-            <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-              Sign out
-            </Text>
-          </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${server.name}`}
-          onPress={handleRemove}
-        >
-          <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
-            Remove
-          </Text>
-        </Pressable>
-      </View>
-    </CardRow>
-  )
-}
 
 const styles = StyleSheet.create({
   copy: {

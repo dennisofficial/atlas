@@ -152,10 +152,6 @@ const appRouter = t.router({
       .input(mcpOauthServerRefSchema)
       .output(z.void())
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    forget: publicProcedure
-      .input(mcpOauthServerRefSchema)
-      .output(z.void())
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     accessToken: publicProcedure
       .input(mcpOauthAccessInputSchema)
       .output(mcpOauthAccessResultSchema)

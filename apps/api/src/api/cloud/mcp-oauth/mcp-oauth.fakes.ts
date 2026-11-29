@@ -1,4 +1,3 @@
-import { EMcpServerSource } from '@dltech/atlas-wire'
 import {
   EGrantRowStatus,
   McpOauthClock,
@@ -8,8 +7,6 @@ import {
 } from './mcp-oauth.types'
 import type { AttemptFence, ServerGrantRow } from './mcp-oauth.types'
 
-const REPO_SEEN_BUMP_MS = 3_600_000
-
 const grantKey = (row: Pick<ServerGrantRow, 'userId' | 'groupId' | 'projectId'>): string =>
   row.userId ?? row.groupId ?? row.projectId ?? ''
 
@@ -17,7 +14,6 @@ export class FakeMcpStore implements McpOauthStore {
   readonly servers = new Map<string, ServerGrantRow>()
   readonly projectOwners = new Map<string, string>()
   readonly groupOwners = new Map<string, string>()
-  private nextId = 1
 
   async findServer(args: { id: string }) {
     const row = this.servers.get(args.id)
@@ -32,10 +28,7 @@ export class FakeMcpStore implements McpOauthStore {
     const scopeKey = args.projectId ?? args.groupId ?? args.userId ?? ''
     return [...this.servers.values()]
       .filter((row) => grantKey(row) === scopeKey)
-      .sort(
-        (left, right) =>
-          left.source.localeCompare(right.source) || left.name.localeCompare(right.name),
-      )
+      .sort((left, right) => left.name.localeCompare(right.name))
       .map((row) => ({ ...row }))
   }
 
@@ -43,63 +36,13 @@ export class FakeMcpStore implements McpOauthStore {
     userId?: string | undefined
     groupId?: string | undefined
     projectId?: string | undefined
-    source: EMcpServerSource
     name: string
   }) {
     const scopeKey = args.projectId ?? args.groupId ?? args.userId ?? ''
     const row = [...this.servers.values()].find(
-      (entry) =>
-        grantKey(entry) === scopeKey && entry.source === args.source && entry.name === args.name,
+      (entry) => grantKey(entry) === scopeKey && entry.name === args.name,
     )
     return row === undefined ? null : { ...row }
-  }
-
-  async touchRepoServer(args: {
-    userId?: string | undefined
-    groupId?: string | undefined
-    projectId?: string | undefined
-    name: string
-    url: string
-    now: Date
-  }) {
-    const existing = await this.findByName({
-      userId: args.userId,
-      groupId: args.groupId,
-      projectId: args.projectId,
-      source: EMcpServerSource.Repo,
-      name: args.name,
-    })
-    if (existing === null) {
-      const row: ServerGrantRow = {
-        id: `server-${this.nextId++}`,
-        userId: args.userId ?? null,
-        projectId: args.projectId ?? null,
-        groupId: args.groupId ?? null,
-        name: args.name,
-        source: EMcpServerSource.Repo,
-        sealedSpec: null,
-        repoUrl: args.url,
-        lastSeenAt: args.now,
-        oauthServerUrl: null,
-        oauthSealed: null,
-        oauthStatus: null,
-        oauthGeneration: 0,
-        oauthRefreshAttempt: null,
-        oauthRefreshStartedAt: null,
-        oauthUpdatedAt: null,
-      }
-      this.servers.set(row.id, row)
-      return { ...row }
-    }
-    const row = this.servers.get(existing.id)
-    if (row === undefined) throw new Error('repo server vanished')
-    if (row.repoUrl !== args.url) row.repoUrl = args.url
-    if (
-      row.lastSeenAt !== null &&
-      row.lastSeenAt.getTime() < args.now.getTime() - REPO_SEEN_BUMP_MS
-    )
-      row.lastSeenAt = args.now
-    return { ...row }
   }
 
   async projectOwner(args: { projectId: string }) {
@@ -181,11 +124,6 @@ export class FakeMcpStore implements McpOauthStore {
       oauthRefreshStartedAt: null,
       oauthUpdatedAt: null,
     })
-  }
-
-  async deleteRepoServer(args: { id: string }) {
-    const row = this.servers.get(args.id)
-    if (row?.source === EMcpServerSource.Repo) this.servers.delete(args.id)
   }
 }
 

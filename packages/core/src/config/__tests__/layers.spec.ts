@@ -17,13 +17,12 @@ const layersOf = (...layers: Array<{ layer: EConfigLayer; items: Entry[] }>): La
   layers
 
 describe('CONFIG_LAYER_ORDER', () => {
-  it('runs lowest to highest from built-in to repo', () => {
+  it('runs lowest to highest from built-in to project', () => {
     expect(CONFIG_LAYER_ORDER).toEqual([
       EConfigLayer.BuiltIn,
       EConfigLayer.Personal,
       EConfigLayer.Group,
       EConfigLayer.Project,
-      EConfigLayer.Repo,
     ])
   })
 })

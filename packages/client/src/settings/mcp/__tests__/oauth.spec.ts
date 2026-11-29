@@ -7,12 +7,10 @@ import {
   EMcpAuthState,
   authStateOf,
   cloudServerOf,
-  lastUsedOf,
   mcpOauthScreenOf,
   mcpOauthServersInputOf,
   mcpResultMessageOf,
   mcpServerLabelOf,
-  repoServersOf,
 } from '../oauth'
 
 const URL_A = 'https://mcp.example.com/mcp'
@@ -31,34 +29,15 @@ const CLOUD_A = serverOf({
   source: EMcpServerSource.Cloud,
   status: EMcpOauthGrantStatus.Connected,
 })
-const REPO_A = serverOf({
-  name: 'linear',
-  source: EMcpServerSource.Repo,
-  url: URL_A,
-})
 
 describe('cloudServerOf', () => {
   it('finds the cloud server by name', () => {
-    expect(cloudServerOf([REPO_A, CLOUD_A], 'posthog')).toBe(CLOUD_A)
-  })
-
-  it('never matches a repo server of the same name', () => {
-    expect(
-      cloudServerOf([serverOf({ name: 'posthog', source: EMcpServerSource.Repo })], 'posthog'),
-    ).toBeUndefined()
+    expect(cloudServerOf([CLOUD_A], 'posthog')).toBe(CLOUD_A)
   })
 
   it('returns undefined when the name is absent', () => {
-    expect(cloudServerOf([REPO_A, CLOUD_A], 'missing')).toBeUndefined()
+    expect(cloudServerOf([CLOUD_A], 'missing')).toBeUndefined()
     expect(cloudServerOf([], 'posthog')).toBeUndefined()
-  })
-})
-
-describe('repoServersOf', () => {
-  it('keeps only repo servers', () => {
-    expect(repoServersOf([CLOUD_A, REPO_A])).toEqual([REPO_A])
-    expect(repoServersOf([])).toEqual([])
-    expect(repoServersOf([CLOUD_A])).toEqual([])
   })
 })
 
@@ -74,25 +53,13 @@ describe('authStateOf', () => {
         }),
       ),
     ).toBe(EMcpAuthState.SignInAgain)
-    expect(authStateOf(REPO_A)).toBe(EMcpAuthState.SignIn)
+    expect(authStateOf(serverOf({ name: 'new', source: EMcpServerSource.Cloud }))).toBe(
+      EMcpAuthState.SignIn,
+    )
   })
 
   it('defaults to SignIn when the server row is missing', () => {
     expect(authStateOf(undefined)).toBe(EMcpAuthState.SignIn)
-  })
-})
-
-describe('lastUsedOf', () => {
-  const now = Date.parse('2026-11-03T12:00:00Z')
-
-  it('formats lastSeenAt relative to now', () => {
-    expect(lastUsedOf({ lastSeenAt: '2026-11-03T11:30:00Z', now })).toBe('30m ago')
-    expect(lastUsedOf({ lastSeenAt: '2026-10-20T12:00:00Z', now })).toBe('2w ago')
-  })
-
-  it('is undefined without a lastSeenAt, and — for garbage', () => {
-    expect(lastUsedOf({ lastSeenAt: undefined, now })).toBeUndefined()
-    expect(lastUsedOf({ lastSeenAt: 'not a date', now })).toBe('—')
   })
 })
 

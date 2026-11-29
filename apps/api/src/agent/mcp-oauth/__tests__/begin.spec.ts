@@ -197,30 +197,31 @@ describe('begin', () => {
     expect(result).toEqual({ ok: false, reason: 'mcp server not found' })
   })
 
-  it('creates the repo-sourced row a repo begin is signing in', async () => {
+  it('refuses a leftover repo row and writes nothing for it', async () => {
     const { db } = testDb()
     await seedOwner(db)
     stubFetch(discoveryFetch())
+    await db.orm.public.McpServer.create({
+      id: 'rmcp_1',
+      projectId: 'proj-1',
+      source: 'repo',
+      name: 'swept',
+      repoUrl: SERVER_URL,
+      lastSeenAt: new Date(),
+    })
 
     const result = await gatewayOver(db).begin({
       userId: 'user-1',
       projectId: 'proj-1',
-      source: 'repo',
+      source: 'cloud',
       name: 'swept',
       url: SERVER_URL,
       returnTarget: RETURN_TARGET,
     })
 
-    beginUrlOf(result)
-    const row = await db.orm.public.McpServer.first({ name: 'swept' })
-    expect(row?.source).toBe('repo')
-    expect(row?.repoUrl).toBe(SERVER_URL)
-    expect(row?.lastSeenAt).toBeInstanceOf(Date)
-    expect(row?.projectId).toBe('proj-1')
-    expect(row?.sealedSpec).toBeNull()
-    const pending = await db.orm.public.McpOauthPending.all()
-    expect(pending[0]?.mcpServerId).toBe(row?.id ?? '')
-    expect(pending[0]?.serverUrl).toBe(SERVER_URL)
+    expect(result).toEqual({ ok: false, reason: 'mcp server not found' })
+    expect(await db.orm.public.McpServer.where({ projectId: 'proj-1' }).all()).toHaveLength(1)
+    expect(await db.orm.public.McpOauthPending.all()).toEqual([])
   })
 
   it('finds a group server by the group it belongs to', async () => {

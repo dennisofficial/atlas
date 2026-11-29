@@ -70,11 +70,7 @@ export const mcpPod = (args: McpPodArgs): PodSlot => {
   }): Promise<LoadedMcpEntry> => {
     if (lookup.directory === undefined)
       throw new McpTransportError(`the '${lookup.name}' MCP server has no recorded configuration`)
-    const merged = await resolveMcpServers({
-      ctx: lookup.ctx,
-      config: args.config,
-      directory: lookup.directory,
-    })
+    const merged = await resolveMcpServers({ ctx: lookup.ctx, config: args.config })
     const entry = merged.servers.find((candidate) => candidate.name === lookup.name)
     if (entry === undefined)
       throw new McpTransportError(`the '${lookup.name}' MCP server is no longer configured`)

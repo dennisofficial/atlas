@@ -51,13 +51,10 @@ async function render(node: ReactNode): Promise<HTMLDivElement> {
 
 const authOf = (state: EMcpAuthState, signIn = mock(() => {})): McpOauth => ({
   cloudServer: () => SERVER,
-  repoServers: [],
   stateOf: () => state,
   isBusy: () => false,
   signIn,
   signOut: () => {},
-  forget: async () => true,
-  now: Date.parse('2026-11-03T12:00:00Z'),
   reload: () => {},
 })
 

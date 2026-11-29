@@ -67,8 +67,6 @@ const seedGranted = async (args: {
 
 const stdio = (command: string) => ({ kind: 'stdio' as const, command })
 
-const noFiles = async (): Promise<string | null> => null
-
 describe('McpServerReader', () => {
   it('unseals the session user rows and project rows', async () => {
     const { db } = testDb()
@@ -223,22 +221,18 @@ describe('the cloud oauth grant', () => {
 })
 
 describe('the cloud rows through the MCP config', () => {
-  it('ranks a repo file over a project row over a user row', async () => {
+  it('ranks a project row over a user row', async () => {
     const { db } = testDb()
     await seedOwner(db)
     await seedServer({ db, id: 'srv-user', name: 'docs', scope: { userId: 'user-1' } })
     const cloud = await readerOver(db).read({ sessionId: 's-1' })
 
-    const fromUser = await loadMcpConfig({ cloud, directory: '/repo', read: noFiles })
+    const fromUser = loadMcpConfig({ cloud })
     expect(fromUser.servers.map((server) => server.transport)).toEqual([stdio('srv-user')])
 
     await seedServer({ db, id: 'srv-project', name: 'docs', scope: { projectId: 'proj-1' } })
     const withProject = await readerOver(db).read({ sessionId: 's-1' })
-    const fromProject = await loadMcpConfig({
-      cloud: withProject,
-      directory: '/repo',
-      read: noFiles,
-    })
+    const fromProject = loadMcpConfig({ cloud: withProject })
     expect(fromProject.servers.map((server) => server.transport)).toEqual([stdio('srv-project')])
     expect(fromProject.servers[0]?.origin).toBe(EDefinitionOrigin.Project)
   })
@@ -257,11 +251,7 @@ describe('the cloud rows through the MCP config', () => {
     expect(cloud.rows.map((row) => row.source)).toEqual(['user', 'group', 'project'])
     expect(cloud.rows[1]?.accessToken).toBeUndefined()
 
-    const groupOnly = await loadMcpConfig({
-      cloud: { rows: cloud.rows.slice(0, 2), rejections: [] },
-      directory: '/repo',
-      read: noFiles,
-    })
+    const groupOnly = loadMcpConfig({ cloud: { rows: cloud.rows.slice(0, 2), rejections: [] } })
     expect(groupOnly.servers.map((server) => server.transport)).toEqual([stdio('srv-group')])
     expect(groupOnly.servers[0]?.origin).toBe(EDefinitionOrigin.Group)
   })
@@ -278,7 +268,7 @@ describe('the cloud rows through the MCP config', () => {
     })
     const cloud = await readerOver(db).read({ sessionId: 's-1' })
 
-    const merged = await loadMcpConfig({ cloud, directory: null, read: noFiles })
+    const merged = loadMcpConfig({ cloud })
 
     expect(merged.servers).toEqual([])
     expect(merged.rejections.map((rejection) => rejection.name)).toEqual(['broken'])

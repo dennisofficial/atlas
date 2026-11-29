@@ -57,7 +57,6 @@ export class McpOauthBeginService {
     const row = await store.find({ id: body.serverId })
     if (row === null) return refused(404, 'server')
     if (!(await store.ownsRow({ row, userId: input.userId }))) return refused(403, 'server')
-    if (row.source !== 'cloud' && row.source !== 'repo') return refused(422, 'source')
 
     let serverUrl: string | undefined
     try {
@@ -71,7 +70,7 @@ export class McpOauthBeginService {
       userId: input.userId,
       ...(row.projectId === null ? {} : { projectId: row.projectId }),
       ...(row.groupId === null ? {} : { groupId: row.groupId }),
-      source: row.source,
+      source: 'cloud',
       name: row.name,
       url: serverUrl,
       returnTarget: { surface: body.surface, screen: body.screen },

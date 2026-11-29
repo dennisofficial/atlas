@@ -3,7 +3,6 @@ export enum EConfigLayer {
   Personal = 'personal',
   Group = 'group',
   Project = 'project',
-  Repo = 'repo',
 }
 
 export const CONFIG_LAYER_ORDER: readonly EConfigLayer[] = [
@@ -11,7 +10,6 @@ export const CONFIG_LAYER_ORDER: readonly EConfigLayer[] = [
   EConfigLayer.Personal,
   EConfigLayer.Group,
   EConfigLayer.Project,
-  EConfigLayer.Repo,
 ]
 
 export type LayerItems<T> = { layer: EConfigLayer; items: readonly T[] }

@@ -1,11 +1,8 @@
-import { randomUUID } from 'node:crypto'
-import { db, isUniqueViolation } from '@dltech/atlas-db'
+import { db } from '@dltech/atlas-db'
 import { Injectable } from '@nestjs/common'
 import { EMcpServerSource } from '@dltech/atlas-wire'
 import { EGrantRowStatus, McpOauthStore } from './mcp-oauth.types'
 import type { AttemptFence, ServerGrantRow } from './mcp-oauth.types'
-
-const REPO_SEEN_BUMP_MS = 3_600_000
 
 const CLEARED_ATTEMPT = {
   oauthRefreshAttempt: null,
@@ -26,8 +23,6 @@ const SERVER_COLUMNS = [
   'name',
   'source',
   'sealedSpec',
-  'repoUrl',
-  'lastSeenAt',
   'oauthServerUrl',
   'oauthSealed',
   'oauthStatus',
@@ -46,7 +41,7 @@ const toServerGrantRow = <
   row: R,
 ): ServerGrantRow => ({
   ...row,
-  source: row.source === 'repo' ? EMcpServerSource.Repo : EMcpServerSource.Cloud,
+  source: EMcpServerSource.Cloud,
   oauthStatus:
     row.oauthStatus === EGrantRowStatus.Active
       ? EGrantRowStatus.Active
@@ -68,7 +63,10 @@ const scopeOf = (args: {
 @Injectable()
 export class PrismaMcpOauthStore implements McpOauthStore {
   async findServer(args: { id: string }): Promise<ServerGrantRow | null> {
-    const row = await db.orm.public.McpServer.select(...SERVER_COLUMNS).first({ id: args.id })
+    const row = await db.orm.public.McpServer.select(...SERVER_COLUMNS).first({
+      id: args.id,
+      source: EMcpServerSource.Cloud,
+    })
     return row === null ? null : toServerGrantRow(row)
   }
 
@@ -78,8 +76,7 @@ export class PrismaMcpOauthStore implements McpOauthStore {
     projectId?: string | undefined
   }): Promise<ServerGrantRow[]> {
     const rows = await db.orm.public.McpServer.select(...SERVER_COLUMNS)
-      .where(scopeOf(args))
-      .orderBy((row) => row.source.asc())
+      .where({ ...scopeOf(args), source: EMcpServerSource.Cloud })
       .orderBy((row) => row.name.asc())
       .all()
     return rows.map((row) => toServerGrantRow(row))
@@ -89,57 +86,14 @@ export class PrismaMcpOauthStore implements McpOauthStore {
     userId?: string | undefined
     groupId?: string | undefined
     projectId?: string | undefined
-    source: EMcpServerSource
     name: string
   }): Promise<ServerGrantRow | null> {
     const row = await db.orm.public.McpServer.select(...SERVER_COLUMNS).first({
       ...scopeOf(args),
-      source: args.source,
+      source: EMcpServerSource.Cloud,
       name: args.name,
     })
     return row === null ? null : toServerGrantRow(row)
-  }
-
-  async touchRepoServer(args: {
-    userId?: string | undefined
-    groupId?: string | undefined
-    projectId?: string | undefined
-    name: string
-    url: string
-    now: Date
-  }): Promise<ServerGrantRow> {
-    const key = { ...scopeOf(args), source: EMcpServerSource.Repo, name: args.name }
-    let existing = await db.orm.public.McpServer.first(key)
-    if (existing === null) {
-      try {
-        const row = await db.orm.public.McpServer.create({
-          id: `rmcp_${randomUUID()}`,
-          ...key,
-          repoUrl: args.url,
-          lastSeenAt: args.now,
-        })
-        const selected = await this.findServer({ id: row.id })
-        if (selected === null) throw new Error('repo server vanished after create')
-        return selected
-      } catch (error) {
-        if (!isUniqueViolation(error)) throw error
-        existing = await db.orm.public.McpServer.first(key)
-        if (existing === null) throw error
-      }
-    }
-    const seenStale =
-      existing.lastSeenAt !== null &&
-      existing.lastSeenAt.getTime() < args.now.getTime() - REPO_SEEN_BUMP_MS
-    const update = {
-      ...(existing.repoUrl === args.url ? {} : { repoUrl: args.url }),
-      ...(seenStale ? { lastSeenAt: args.now } : {}),
-    }
-    if (Object.keys(update).length > 0) {
-      await db.orm.public.McpServer.where({ id: existing.id }).updateAndCount(update)
-    }
-    const selected = await this.findServer({ id: existing.id })
-    if (selected === null) throw new Error('repo server vanished after touch')
-    return selected
   }
 
   async projectOwner(args: { projectId: string }): Promise<string | null> {
@@ -229,12 +183,5 @@ export class PrismaMcpOauthStore implements McpOauthStore {
       oauthRefreshStartedAt: null,
       oauthUpdatedAt: null,
     })
-  }
-
-  async deleteRepoServer(args: { id: string }): Promise<void> {
-    await db.orm.public.McpServer.where({
-      id: args.id,
-      source: EMcpServerSource.Repo,
-    }).deleteAndCount()
   }
 }

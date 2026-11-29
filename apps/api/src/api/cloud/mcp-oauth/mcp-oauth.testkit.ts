@@ -81,8 +81,6 @@ export const addCloudServer = async (
     name,
     source: EMcpServerSource.Cloud,
     sealedSpec,
-    repoUrl: null,
-    lastSeenAt: null,
     oauthServerUrl: null,
     oauthSealed: null,
     oauthStatus: null,

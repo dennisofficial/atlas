@@ -40,13 +40,12 @@ describe('the group access scope', () => {
 })
 
 describe('configLayerSchema', () => {
-  it('accepts exactly the five layers in precedence order', () => {
+  it('accepts exactly the four layers in precedence order', () => {
     expect(configLayerSchema.options).toEqual([
       EConfigLayer.BuiltIn,
       EConfigLayer.Personal,
       EConfigLayer.Group,
       EConfigLayer.Project,
-      EConfigLayer.Repo,
     ])
   })
 })

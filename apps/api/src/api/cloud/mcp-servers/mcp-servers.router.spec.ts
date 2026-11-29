@@ -155,7 +155,7 @@ describe('McpServersRouter', () => {
     ).expect(404)
   })
 
-  it('lays personal, group, project and repo servers in order and marks the shadowed ones', async () => {
+  it('lays personal, group and project servers in order, marks the shadowed ones and leaves out a leftover repo row', async () => {
     await createGroup({ id: 'grp-a', userId: 'user-a', name: 'Comp AI' })
     await createProject({ id: 'prj-1', ownerUserId: 'user-a', groupId: 'grp-a' })
     await db.orm.public.McpServer.create({
@@ -195,12 +195,11 @@ describe('McpServersRouter', () => {
       items: { name: string; overriddenBy: string | null; transport?: { url: string } }[]
     }[]
 
-    expect(layers.map((layer) => layer.layer)).toEqual(['personal', 'group', 'project', 'repo'])
+    expect(layers.map((layer) => layer.layer)).toEqual(['personal', 'group', 'project'])
     expect(layers.map((layer) => layer.owner)).toEqual([
       { id: null, name: 'Personal' },
       { id: 'grp-a', name: 'Comp AI' },
       { id: 'prj-1', name: 'prj-1' },
-      { id: null, name: 'repository' },
     ])
     const docs = layers.flatMap((layer) =>
       layer.items
@@ -212,6 +211,8 @@ describe('McpServersRouter', () => {
       ['group', 'https://b.example.com', 'project'],
       ['project', 'https://c.example.com', null],
     ])
-    expect(layers[3]?.items).toMatchObject([{ name: 'from-repo', overriddenBy: null }])
+    expect(layers.flatMap((layer) => layer.items.map((item) => item.name))).not.toContain(
+      'from-repo',
+    )
   })
 })

@@ -25,39 +25,34 @@ const rowsOfCloud = (): readonly McpCloudRow[] => [
 ]
 
 describe('config through the pod', () => {
-  it('keeps a cloud row over a .mcp.json entry of the same name', async () => {
+  it('never reads a .mcp.json from the project', async () => {
     const daemon = fakeDaemon()
     daemon.files.set('/repo/.mcp.json', JSON.stringify({ docs: { command: 'repo-server' } }))
+    const { snapshot } = await loadConfig({ daemon, rows: rowsOfCloud() })
     await loadTools({ daemon, rows: rowsOfCloud() })
 
-    expect(daemon.spawns[0]?.command).not.toBe('repo-server')
+    expect(snapshot.servers.map((server) => server.name)).toEqual(['docs'])
+    expect(daemon.spawns.map((spawn) => spawn.command)).toEqual(['bun'])
   })
 
-  it('ignores .atlas/mcp.json', async () => {
-    const daemon = fakeDaemon()
-    daemon.files.set(
-      '/repo/.atlas/mcp.json',
-      JSON.stringify({ mcpServers: { docs: { transport: { kind: 'stdio', command: 'gone' } } } }),
-    )
-    const { snapshot } = await loadConfig({ daemon, rows: [] })
-
-    expect(snapshot.servers).toEqual([])
-  })
-
-  it("reads Claude's .mcp.json when no native definition names the server", async () => {
+  it('serves no server from a project that has only a .mcp.json', async () => {
     const daemon = fakeDaemon()
     daemon.files.set('/repo/.mcp.json', JSON.stringify({ docs: { command: 'compat-server' } }))
+    const { snapshot } = await loadConfig({ daemon, rows: [] })
     await loadTools({ daemon, rows: [] })
 
-    expect(daemon.spawns[0]?.command).toBe('compat-server')
+    expect(snapshot.servers).toEqual([])
+    expect(daemon.spawns).toEqual([])
   })
 
-  it('turns an entry that fails to parse into a rejection carrying the parse detail', async () => {
+  it('turns a cloud row that fails to parse into a rejection carrying the parse detail', async () => {
     const daemon = fakeDaemon()
-    daemon.files.set('/repo/.mcp.json', JSON.stringify({ docs: {} }))
-    const { snapshot } = await loadConfig({ daemon, rows: [] })
+    const { snapshot } = await loadConfig({
+      daemon,
+      rows: [{ source: 'user', spec: { name: 'docs' } }],
+    })
 
-    expect(snapshot.rejections[0]?.name).toBe('docs')
+    expect(snapshot.servers).toEqual([])
     expect(snapshot.rejections[0]?.detail).toContain('transport')
   })
 

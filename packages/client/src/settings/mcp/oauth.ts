@@ -6,8 +6,6 @@ import {
   type McpOauthServer,
 } from '@dltech/atlas-wire/web'
 
-import { relativeTimeOf } from '../relative-time'
-
 export type McpOauthScope =
   | { readonly kind: 'user' }
   | { readonly kind: 'project'; readonly projectId: string }
@@ -38,17 +36,6 @@ export const cloudServerOf = (
   name: string,
 ): McpOauthServer | undefined =>
   servers.find((server) => server.source === EMcpServerSource.Cloud && server.name === name)
-
-export const repoServersOf = <T extends McpOauthServer>(servers: readonly T[]): T[] =>
-  servers.filter((server) => server.source === EMcpServerSource.Repo)
-
-export const lastUsedOf = (args: {
-  lastSeenAt: string | undefined
-  now: number
-}): string | undefined =>
-  args.lastSeenAt === undefined
-    ? undefined
-    : relativeTimeOf({ iso: args.lastSeenAt, now: args.now })
 
 export const authStateOf = (server: McpOauthServer | undefined): EMcpAuthState => {
   if (server === undefined) return EMcpAuthState.SignIn

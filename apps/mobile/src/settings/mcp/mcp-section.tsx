@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/auth-provider'
 import { EResourceState } from '../api-resource-state'
 import { ActionRow, NavRow, Section, StatusRows } from '../settings-parts'
 import { mcpAddParamsOf } from './mcp-add-scope'
-import { RepoRow, ServerRow } from './mcp-rows'
+import { ServerRow } from './mcp-rows'
 import { useMcp, useMcpLayers } from './use-mcp'
 
 const labelOf = (scope: McpScope): string => {
@@ -126,13 +126,6 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
         <Section title="Servers">
           {mcp.rows.map((row) => (
             <ServerRow key={row.id} mcp={mcp} row={row} />
-          ))}
-        </Section>
-      )}
-      {mcp.repoServers.length === 0 ? null : (
-        <Section title="From repo">
-          {mcp.repoServers.map((server) => (
-            <RepoRow key={server.id} mcp={mcp} server={server} />
           ))}
         </Section>
       )}

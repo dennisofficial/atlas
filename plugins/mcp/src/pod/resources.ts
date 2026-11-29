@@ -4,12 +4,11 @@ import {
   readResource,
   type PluginPodContext,
   type PodResource,
-  type ResourceWatch,
 } from '@dltech/atlas-plugin-sdk'
 
 import type { MergedMcp } from '../core'
 import { connectOf, serverIdOf, type McpOpen } from './clients'
-import { fileReaderOf, loadMcpConfig, type McpConfigPort } from './config'
+import { loadMcpConfig, type McpConfigPort } from './config'
 import { mcpInstructionsDraftsOf } from './instructions'
 import { mcpRosterDraftsOf, rowsOf } from './roster'
 import { configHashOf, configuredServerOf } from './sanitize'
@@ -29,21 +28,11 @@ export const MCP_CONFIG = 'mcp-config'
 
 export const MCP_TOOLS = 'mcp-tools'
 
-export const mcpWatchOf = (directory: string): ResourceWatch => ({
-  roots: [directory],
-  basenames: ['.mcp.json'],
-})
-
 export const resolveMcpServers = async (args: {
   ctx: PluginPodContext
   config: McpConfigPort
-  directory: string
 }): Promise<MergedMcp> =>
-  await loadMcpConfig({
-    cloud: await args.config.read({ sessionId: args.ctx.sessionId }),
-    directory: args.directory,
-    read: fileReaderOf({ call: (op) => args.ctx.call(op) }),
-  })
+  loadMcpConfig({ cloud: await args.config.read({ sessionId: args.ctx.sessionId }) })
 
 const releaseOf = async (opened: McpOpen): Promise<void> => {
   const client = opened.client
@@ -60,10 +49,9 @@ export const mcpConfigResource = (args: {
 }): PodResource<McpConfigSnapshot> => ({
   name: MCP_CONFIG,
   schema: mcpConfigSnapshotSchema,
-  watch: mcpWatchOf,
   cloud: [ECloudSetting.McpServers],
-  load: async ({ ctx, directory }) => {
-    const merged = await resolveMcpServers({ ctx, config: args.config, directory })
+  load: async ({ ctx }) => {
+    const merged = await resolveMcpServers({ ctx, config: args.config })
     const servers = merged.servers.map(configuredServerOf)
     return {
       servers,
@@ -98,7 +86,6 @@ export const mcpToolsResource = (args: {
 }): PodResource<McpToolsSnapshot> => ({
   name: MCP_TOOLS,
   schema: mcpToolsSnapshotSchema,
-  watch: mcpWatchOf,
   cloud: [ECloudSetting.McpServers],
   background: true,
   stale: (value) => value.servers.some((server) => server.retry === true),
@@ -112,7 +99,7 @@ export const mcpToolsResource = (args: {
     ]
   },
   load: async ({ ctx, directory }) => {
-    const merged = await resolveMcpServers({ ctx, config: args.config, directory })
+    const merged = await resolveMcpServers({ ctx, config: args.config })
     const previous = previousToolsOf(ctx)
     const servers = await Promise.all(
       merged.servers.map(async (entry): Promise<McpServerTools> => {

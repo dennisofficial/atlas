@@ -38,17 +38,7 @@ describe('the recorded mcp-config snapshot', () => {
       daemon,
       rows: [{ source: 'user', spec: { name: 'docs', transport: stdio }, accessToken: 'token-1' }],
     })
-    daemon.files.set(
-      '/repo/.mcp.json',
-      JSON.stringify({
-        gh: {
-          type: 'http',
-          url: 'https://mcp.test/mcp',
-          headers: { authorization: 'Bearer from-file' },
-        },
-      }),
-    )
-    const withFile = await loadConfig({
+    const second = await loadConfig({
       daemon,
       rows: [
         {
@@ -61,10 +51,9 @@ describe('the recorded mcp-config snapshot', () => {
       ],
     })
 
-    const text = [JSON.stringify(snapshot), JSON.stringify(withFile.snapshot)].join('')
+    const text = [JSON.stringify(snapshot), JSON.stringify(second.snapshot)].join('')
     expect(text).not.toContain('token-1')
     expect(text).not.toContain('env-secret')
-    expect(text).not.toContain('Bearer from-file')
     expect(snapshot.servers[0]?.configHash).toHaveLength(8)
   })
 
@@ -77,14 +66,12 @@ describe('the recorded mcp-config snapshot', () => {
     expect(second.snapshot).toEqual(first.snapshot)
   })
 
-  it('names the file, its origin and its transport for every configured server', async () => {
+  it('names where each configured server is defined', async () => {
     const daemon = fakeDaemon()
-    daemon.files.set('/repo/.mcp.json', JSON.stringify({ local: { command: 'local' } }))
     const { snapshot } = await loadConfig({ daemon, rows: rowsOf() })
 
     expect(snapshot.servers.map((server) => [server.name, server.definedIn])).toEqual([
       ['docs', 'the cloud'],
-      ['local', '.mcp.json'],
     ])
     expect(snapshot.rejections).toEqual([])
   })

@@ -57,6 +57,7 @@ describe('McpOauthBeginService', () => {
     })
 
     expect(answer.status).toBe(404)
+    expect(answer.body).toEqual({ reason: 'server' })
   })
 
   it('refuses a server of another user', async () => {
@@ -135,7 +136,7 @@ describe('McpOauthBeginService', () => {
     expect(calls[0]?.projectId).toBe('proj-1')
   })
 
-  it('answers a github-authenticated repo row it cannot sign in', async () => {
+  it('answers a leftover repo row as an unknown server', async () => {
     const { db } = testDb()
     await seedOwner(db)
     await db.orm.public.McpServer.create({
@@ -152,7 +153,7 @@ describe('McpOauthBeginService', () => {
       body: bodyOf({ serverId: 'rmcp_1', scope: 'project' }),
     })
 
-    expect(answer.status).toBe(200)
+    expect(answer.status).toBe(404)
   })
 
   it('begins a group server the signer owns the group of', async () => {

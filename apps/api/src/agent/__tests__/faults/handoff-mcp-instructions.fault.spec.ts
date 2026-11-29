@@ -14,10 +14,18 @@ process.env.ATLAS_API_ORIGIN ??= 'http://127.0.0.1:3400'
 const CALL_ID = 'c1'
 const SERVER = 'fixture'
 const FIXTURE = join(import.meta.dir, 'mcp-instructions-fixture.ts')
+const MCP_SERVERS_FILE = 'cloud-mcp-servers.json'
+const KNOBS = { plugins: true, mcpServersFile: MCP_SERVERS_FILE }
 
-const CONFIG = JSON.stringify({
-  mcpServers: { [SERVER]: { command: process.execPath, args: [FIXTURE] } },
-})
+const ROWS = JSON.stringify([
+  {
+    source: 'user',
+    spec: {
+      name: SERVER,
+      transport: { kind: 'stdio', command: process.execPath, args: [FIXTURE] },
+    },
+  },
+])
 
 type Snapshot = { seq: number; fingerprint: string }
 
@@ -68,10 +76,10 @@ const expectRecordedOnce = (rows: readonly ReadEvent[]): void => {
 describeHandoff({
   name: 'an MCP server keeps its instructions through a host handoff',
   prompt: 'run the gated command',
-  knobs: { plugins: true },
+  knobs: KNOBS,
 
   async start(ctx): Promise<HostProcess> {
-    writeFileSync(ctx.path('.mcp.json'), `${CONFIG}\n`)
+    writeFileSync(ctx.path(MCP_SERVERS_FILE), `${ROWS}\n`)
     const started = ctx.path('started')
     const runs = ctx.path('runs')
     const gate = ctx.gate('gate')
@@ -80,7 +88,7 @@ describeHandoff({
       label: 'host-a',
       daemonUrl: ctx.daemon.url,
       workspace: ctx.workspace,
-      knobs: { plugins: true },
+      knobs: KNOBS,
       scripts: {
         [ctx.sessionId]: [
           {
