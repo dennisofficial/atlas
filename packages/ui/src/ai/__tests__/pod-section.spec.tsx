@@ -306,6 +306,14 @@ describe('pod disk row', () => {
     expect(grow).toContain('disabled=""')
   })
 
+  it('names the size the disk was provisioned at, not the filesystem size rounded down', () => {
+    const series = POD_SERIES_WITH_DISK.map((sample) => ({ ...sample, diskLimitGb: 29.4 }))
+    const html = htmlOf({ series, diskGrow: true, diskLimitGb: 30 })
+    expect(html).toContain('/ 29.4 GB')
+    expect(controlOf({ html, label: 'Disk size' })).toContain('30 GB')
+    expect(controlOf({ html, label: 'Disk size' })).not.toContain('29 GB')
+  })
+
   it('keeps the disk control still when the pending disk is the size the pod has', () => {
     const grow = controlOf({
       html: htmlOf({ series: POD_SERIES_WITH_DISK, diskGrow: true, pendingDiskGb: 20 }),
