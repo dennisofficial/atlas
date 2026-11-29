@@ -35,6 +35,7 @@ export type TranscriptActions = {
   openChanges: ((path: string) => void) | null
   openAgent: ((id: string) => void) | null
   openPodSize: (() => void) | null
+  workHint?: string | undefined
 }
 
 function FastMark({ className }: { className?: string }) {
@@ -78,6 +79,7 @@ function AgentTurnView({
             now={now}
             onOpenChanges={actions.openChanges}
             resume={actions.resume}
+            hint={actions.workHint}
           />
         ))
       ) : (

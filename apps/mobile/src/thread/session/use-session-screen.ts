@@ -4,6 +4,7 @@ import {
   canReconnectOf,
   ESessionConnection,
   startFailureOf,
+  workHintOf,
 } from '@dltech/atlas-client/stream'
 import {
   quickStopRestoresToApply,
@@ -52,6 +53,7 @@ export type SessionScreen = ThreadView & {
   sessionNameOf: SessionNameOf
   blocking: BlockingCommand | undefined
   startFailure: { reason: string | undefined } | undefined
+  workHint: string | undefined
   loaded: boolean
   fromCache: boolean
   catchingUp: boolean
@@ -280,6 +282,7 @@ export function useSessionScreen(args: {
     sessionNameOf,
     blocking: requested.blocking,
     startFailure: startFailureOf(snapshot.status),
+    workHint: workHintOf(snapshot.status),
     loaded,
     agentLinks,
     fromCache: snapshot.fromCache,

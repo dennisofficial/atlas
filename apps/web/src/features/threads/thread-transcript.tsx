@@ -104,6 +104,7 @@ export function ThreadTranscript({
   topInset,
   onOpenPodSize,
   lastSentClientId,
+  workHint,
 }: {
   sessionId: string
   items: readonly TranscriptRow[]
@@ -124,6 +125,7 @@ export function ThreadTranscript({
   queued?: QueuedTranscript
   onLoadOlder?: () => Promise<number>
   lastSentClientId?: string | null
+  workHint?: string | undefined
   topInset?: string
 }) {
   const { user } = useSessionUser()
@@ -146,8 +148,9 @@ export function ThreadTranscript({
       openChanges,
       openAgent,
       openPodSize: onOpenPodSize ?? null,
+      workHint,
     }),
-    [rewind, summarise, resume, openChanges, openAgent, onOpenPodSize],
+    [rewind, summarise, resume, openChanges, openAgent, onOpenPodSize, workHint],
   )
   const bootAfter = (index: number): ReactNode[] =>
     boot

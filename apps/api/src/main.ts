@@ -1,4 +1,4 @@
-import { configureSharedPool } from '@dltech/atlas-db'
+import { configureSharedPool, DEFAULT_TRANSACTION_TIMEOUT_MS } from '@dltech/atlas-db'
 import { serverAnalytics } from './agent'
 import { JsonLog } from './agent/host/json-log'
 import { startLoopWatchdogFromEnv } from './agent/host/loop-watchdog'
@@ -12,8 +12,11 @@ import { createApp } from './create-app'
 hydrateEnvFromTierFile()
 const env = validatedEnvService()
 
+const SHARED_POOL_QUERY_TIMEOUT_MS = DEFAULT_TRANSACTION_TIMEOUT_MS
+
 const log = new JsonLog()
 configureSharedPool({
+  queryTimeoutMs: SHARED_POOL_QUERY_TIMEOUT_MS,
   onTransactionTimeout: (report) =>
     handleTransactionTimeout({ report, log, errors: serverAnalytics().errors }),
 })

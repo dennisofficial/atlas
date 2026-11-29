@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import pg from 'pg'
 import { createDb, type Db } from '../client'
 import { retryOnConnectionLoss } from '../connection-retry'
 import {
@@ -111,6 +112,80 @@ describe('the whole-transaction deadline', () => {
     expect(entered).toBe(1)
     expect(deadlineIn(error)).toBeInstanceOf(TransactionDeadlineError)
     expect(reports).toHaveLength(1)
+  })
+})
+
+describe('the deadline over a transaction that blocks on COMMIT', () => {
+  let pool: Pool
+  let db: Db
+  let reports: TransactionTimeoutReport[]
+  let blocker: pg.Client
+
+  beforeAll(async () => {
+    const { url } = testDatabase()
+    pool = createPool(url, {
+      transactionTimeoutMs: DEADLINE_MS,
+      onTransactionTimeout: (report) => reports.push(report),
+    })
+    db = createDb(pool)
+    await pool.query('DROP TABLE IF EXISTS "DeferredCommit"')
+    await pool.query(
+      'CREATE TABLE "DeferredCommit" ("id" int, CONSTRAINT "DeferredCommit_id_key" UNIQUE ("id") DEFERRABLE INITIALLY DEFERRED)',
+    )
+  })
+
+  afterAll(async () => {
+    await pool.query('DROP TABLE IF EXISTS "DeferredCommit"')
+    await pool.end()
+  })
+
+  beforeEach(async () => {
+    reports = []
+    blocker = new pg.Client({ connectionString: testDatabase().url })
+    await blocker.connect()
+  })
+
+  const insertDeferred = async (tx: Parameters<Parameters<Db['transaction']>[0]>[0]) => {
+    await tx.execute(
+      tx.raw.sql`INSERT INTO "DeferredCommit" ("id") VALUES (1)`.affectedCount().build(),
+    )
+  }
+
+  it('rejects a COMMIT blocked by another connection within the deadline', async () => {
+    await blocker.query('BEGIN')
+    await blocker.query('INSERT INTO "DeferredCommit" ("id") VALUES (1)')
+
+    const started = Date.now()
+    const error = await db.transaction(insertDeferred).then(
+      () => undefined,
+      (failure: unknown) => failure,
+    )
+    await blocker.end()
+
+    expect(Date.now() - started).toBeLessThan(DEADLINE_MS + 2_000)
+    expect(deadlineIn(error)).toBeInstanceOf(TransactionDeadlineError)
+    expect(reports).toHaveLength(1)
+    expect(reports[0]?.timeoutMs).toBe(DEADLINE_MS)
+  })
+
+  it('does not report a COMMIT that finishes under the deadline', async () => {
+    await blocker.end()
+    await expect(db.transaction(insertDeferred)).resolves.toBeUndefined()
+    await sleep(DEADLINE_MS + 100)
+    expect(reports).toHaveLength(0)
+    await expect(db.transaction(selectOne)).resolves.toBeUndefined()
+  })
+
+  it('does not report a ROLLBACK that finishes under the deadline', async () => {
+    await blocker.end()
+    await expect(
+      db.transaction(async (tx) => {
+        await insertDeferred(tx)
+        throw new Error('abort')
+      }),
+    ).rejects.toThrow('abort')
+    await sleep(DEADLINE_MS + 100)
+    expect(reports).toHaveLength(0)
   })
 })
 

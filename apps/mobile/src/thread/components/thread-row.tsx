@@ -20,6 +20,7 @@ const ThreadRowContent = ({
   queuedActions,
   messageActions,
   onSignInAgain,
+  workHint,
 }: {
   row: ThreadRow
   threadId: string | undefined
@@ -31,6 +32,7 @@ const ThreadRowContent = ({
   queuedActions?: QueuedMessageActions | undefined
   messageActions?: MessageActionHandlers | undefined
   onSignInAgain?: SignInAgainHandler | undefined
+  workHint?: string | undefined
 }) => (
   <>
     {row.kind === ERowKind.Message ? (
@@ -44,7 +46,9 @@ const ThreadRowContent = ({
         messageActions={messageActions}
       />
     ) : null}
-    {row.kind === ERowKind.Work ? <WorkRowView row={row} onOpenAgent={onOpenAgent} /> : null}
+    {row.kind === ERowKind.Work ? (
+      <WorkRowView row={row} onOpenAgent={onOpenAgent} hint={workHint} />
+    ) : null}
     {row.kind === ERowKind.Images ? <ImagesRowView row={row} sessionId={sessionId} /> : null}
     {row.kind === ERowKind.SignIn ? (
       <SignInRowView row={row} onSignInAgain={onSignInAgain} />

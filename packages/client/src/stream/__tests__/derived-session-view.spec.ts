@@ -4,18 +4,20 @@ import {
   ECompactionAnchor,
   EInputConsumed,
   ESessionStatus,
+  ETurnCause,
   initialSessionViewState,
   initialStatusFacts,
   isCommandLogEvent,
   pendingInputsOf,
   stepStatusFacts,
+  toCallId,
   toEventId,
   toRunId,
   toThreadId,
   type Hash,
   type RecordEvent,
 } from '@dltech/atlas-core'
-import { ECommandState } from '@dltech/atlas-protocol'
+import { ECommandState, ESandboxStatus } from '@dltech/atlas-protocol'
 
 import { deriveStatusOf, EMPTY_FRAME_FACTS } from '../derived-session-view'
 import { EMPTY_WINDOW, type SessionWindow } from '../session-window'
@@ -137,5 +139,41 @@ describe('a message waiting only in the inbox in a derived session view', () => 
     })
     expect(status.state).toBe(ESessionStatus.Queued)
     expect(status.queued).toBeUndefined()
+  })
+})
+
+describe('a dispatched tool while the sandbox wakes in a derived session view', () => {
+  const dispatched = (): RecordEvent[] => [
+    { ...envelope(), type: 'turn-started', turnId: 'turn-1', cause: ETurnCause.Input },
+    {
+      ...envelope(),
+      type: 'tool-dispatched',
+      callId: toCallId('c1'),
+      name: 'bash',
+    } as RecordEvent,
+  ]
+  const frameOf = (status: ESandboxStatus) => ({
+    ...EMPTY_FRAME_FACTS,
+    lease: { epoch: 1, holderHostId: 1, live: true },
+    sandbox: { status, at: NOW },
+  })
+
+  it('reads waiting for the sandbox while it is waking', () => {
+    const status = deriveStatusOf({
+      window: windowOf(dispatched()),
+      frame: frameOf(ESandboxStatus.Waking),
+      now: Date.parse(NOW),
+    })
+    expect(status.state).toBe(ESessionStatus.WaitingForSandbox)
+    expect(status.reason).toBe('bash')
+  })
+
+  it('reads running tool once the sandbox runs', () => {
+    const status = deriveStatusOf({
+      window: windowOf(dispatched()),
+      frame: frameOf(ESandboxStatus.Running),
+      now: Date.parse(NOW),
+    })
+    expect(status.state).toBe(ESessionStatus.RunningTool)
   })
 })

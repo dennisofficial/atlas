@@ -35,8 +35,10 @@ const ItemView = ({
 export const WorkRowView = ({
   row,
   onOpenAgent,
+  hint,
 }: {
   row: WorkRow
+  hint?: string | undefined
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
   const theme = useTheme()
@@ -45,7 +47,7 @@ export const WorkRowView = ({
       <Step
         icon={row.running ? <Spinner color={theme.mutedForeground} /> : undefined}
         title={labelOf(row)}
-        description={stepsLabelOf(row.stepCount)}
+        description={row.running && hint !== undefined ? hint : stepsLabelOf(row.stepCount)}
         autoOpen={row.running}
       >
         {row.items.map((item) => (

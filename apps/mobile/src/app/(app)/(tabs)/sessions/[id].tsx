@@ -169,6 +169,7 @@ export default function SessionScreen() {
           background={session.loaded ? session.background : undefined}
           messageActions={session.messageActions}
           onSignInAgain={handleSignInAgain}
+          workHint={session.workHint}
         />
         {session.loaded ? (
           <KeyboardDock overlay>
