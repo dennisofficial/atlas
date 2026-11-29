@@ -54,6 +54,9 @@ in the same PR.
 - [ ] Message actions on chat bubbles, as on web (`transcript-user-turn.tsx`): copy, edit a
   queued message, rewind, summarise up to here; and the time, which `SentAt` in
   `message-row.tsx` renders but Dennis does not see on the device (find out why on the simulator)
+- [ ] Fold an ended turn behind one "Worked for" divider with the files summary, as on web
+  (`apps/web/src/features/threads/data/turn-fold.ts`). Move the fold rule into `packages/client`
+  first, so web and iOS share it.
 - [ ] Session actions: archive, pin, withdraw a queued message
 - [ ] Model and effort per session
 - [ ] Changes: diff list and file diffs (`sessions.changes`, `sessions.changeContent`)

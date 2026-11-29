@@ -114,6 +114,11 @@ describe('ThreadTranscript rewind', () => {
   })
 })
 
+const openFold = () =>
+  act(async () =>
+    document.body.querySelector<HTMLButtonElement>('button[data-slot="worked-divider"]')?.click(),
+  )
+
 describe('ThreadTranscript work groups', () => {
   it('shows an interim agent message outside the collapsed work groups', async () => {
     const at = (second: number) => `2026-10-28T10:00:0${second}.000Z`
@@ -153,11 +158,15 @@ describe('ThreadTranscript work groups', () => {
       },
     ])
 
+    expect(document.body.textContent).toContain('Final answer')
+    expect(document.body.textContent).not.toContain('Interim progress note')
+    await openFold()
+
     const text = document.body.textContent ?? ''
     expect(text).toContain('Interim progress note')
     expect(text).toContain('Final answer')
     expect(text).not.toContain('ran c1')
-    expect(text.match(/Worked for/g)).toHaveLength(2)
+    expect(text.match(/Worked for/g)).toHaveLength(3)
   })
 })
 
@@ -215,13 +224,19 @@ describe('ThreadTranscript read images', () => {
       },
     ])
 
+    expect(document.body.querySelector('[data-slot="tool-picture"]')).toBeNull()
+    await openFold()
+
     const picture = document.body.querySelector('[data-slot="tool-picture"]')
     expect(picture).not.toBeNull()
     expect(document.body.textContent).not.toContain('Read shot.png')
     const text = document.body.textContent ?? ''
-    expect(text.match(/Worked for/g)).toHaveLength(2)
+    expect(text.match(/Worked for/g)).toHaveLength(3)
     const groups = [...document.body.querySelectorAll('*')].filter(
-      (node) => node.children.length === 0 && node.textContent?.startsWith('Worked for'),
+      (node) =>
+        node.children.length === 0 &&
+        node.textContent?.startsWith('Worked for') &&
+        node.closest('[data-slot="worked-divider"]') === null,
     )
     const [first, second] = groups
     const follows = (a: Node | undefined, b: Node | undefined) =>
