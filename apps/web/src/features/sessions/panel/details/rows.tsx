@@ -65,7 +65,7 @@ export function Row(props: {
       <span
         data-row-trailing
         className={cn(
-          'flex shrink-0 items-center gap-2 pt-0.5 text-[11px] leading-4 text-muted-foreground tabular-nums',
+          'flex h-4 shrink-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground tabular-nums',
           props.actions !== undefined && !props.actionsVisible && TRAILING_HIDDEN,
         )}
       >
@@ -89,7 +89,7 @@ export function Row(props: {
       <div data-pane-row className={layout}>
         {leading}
         {title}
-        <span className="flex items-center gap-1">
+        <span className="flex h-4 items-center gap-1">
           {trailing}
           {actions}
         </span>
@@ -107,7 +107,7 @@ export function Row(props: {
         {leading}
         {title}
       </button>
-      <span className="flex items-center gap-1">
+      <span className="flex h-4 items-center gap-1">
         {trailing}
         {actions}
       </span>
