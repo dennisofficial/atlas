@@ -105,10 +105,17 @@ export const liveFrameSchema = z.discriminatedUnion('type', [
 
 export type LiveFrame = z.infer<typeof liveFrameSchema>
 
+export enum ESessionChangeDomain {
+  Record = 'record',
+  Worktree = 'worktree',
+  PullRequest = 'pull-request',
+}
+
 export const sessionChangeSchema = z.strictObject({
   sessionId: z.string().min(1),
   threadId: z.string().min(1).optional(),
   headSeq: z.number().int().min(0).optional(),
+  domains: z.array(z.enum(ESessionChangeDomain)).optional(),
 })
 
 export type SessionChange = z.infer<typeof sessionChangeSchema>

@@ -11,6 +11,7 @@ import {
   liveFrameSchema,
   type LiveFrame,
   panelHoldKey,
+  ESessionChangeDomain,
   sessionChangeSchema,
   sessionLiveBufferKey,
   sessionLiveChannel,
@@ -51,6 +52,30 @@ describe('bus names', () => {
       threadId: 't',
       headSeq: 0,
     })
+  })
+
+  it('parses a payload without domains as an untagged change', () => {
+    const parsed = sessionChangeSchema.parse(
+      JSON.parse('{"sessionId":"s","threadId":"t","headSeq":4}'),
+    )
+    expect(parsed.domains).toBeUndefined()
+  })
+
+  it('parses and round-trips the change domains', () => {
+    const change = {
+      sessionId: 's',
+      threadId: 't',
+      headSeq: 4,
+      domains: [ESessionChangeDomain.Record, ESessionChangeDomain.PullRequest],
+    }
+    expect(sessionChangeSchema.parse(JSON.parse(JSON.stringify(change)))).toEqual(change)
+    expect(
+      sessionChangeSchema.parse({ sessionId: 's', domains: [ESessionChangeDomain.Worktree] }),
+    ).toEqual({ sessionId: 's', domains: [ESessionChangeDomain.Worktree] })
+  })
+
+  it('rejects an unknown domain', () => {
+    expect(sessionChangeSchema.safeParse({ sessionId: 's', domains: ['nope'] }).success).toBe(false)
   })
 
   it('rejects empty ids, negative or fractional heads and unknown keys', () => {
