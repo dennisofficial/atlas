@@ -9,6 +9,9 @@ const STREAMED_TYPES = new Set<Chunk['type']>([
   'reasoning-start',
   'reasoning-delta',
   'reasoning-end',
+  'tool-input-start',
+  'tool-input-delta',
+  'tool-input-end',
 ])
 
 export type StepStreamer = {
