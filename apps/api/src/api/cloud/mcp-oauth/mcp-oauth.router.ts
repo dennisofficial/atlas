@@ -111,7 +111,6 @@ export class McpOauthRouter {
     return this.access.accessToken({
       userId: ctx.auth.userId,
       name: input.name,
-      source: input.source,
       url: input.url,
       rejectedAccessToken: input.rejectedAccessToken,
     })

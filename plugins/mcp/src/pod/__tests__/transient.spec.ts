@@ -244,7 +244,6 @@ describe('a live tool call', () => {
           name: 'posthog',
           origin: EDefinitionOrigin.User,
           definedIn: 'the cloud',
-          source: 'cloud',
           transport: { kind: 'http', url: SERVER_URL },
         }),
         ctx,

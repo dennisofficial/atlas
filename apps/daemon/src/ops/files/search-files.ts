@@ -34,6 +34,8 @@ const IGNORED_ENTRIES = [
   '-z',
 ] as const
 
+export const WALK_ENTRY_LIMIT = 50_000
+
 type Env = Record<string, string | undefined>
 
 const isCandidate = (path: string): boolean =>
@@ -86,35 +88,49 @@ const gitPaths = async (args: {
   return [...new Set([...listed, ...ignoredFiles])]
 }
 
-const walkedPaths = async (args: { cwd: string; signal: AbortSignal }): Promise<string[]> => {
+type Candidates = { paths: string[]; capped: boolean }
+
+const walkedPaths = async (args: {
+  cwd: string
+  signal: AbortSignal
+  entryLimit: number
+}): Promise<Candidates> => {
   const found: string[] = []
   const pending = ['']
-  while (pending.length > 0) {
+  let visited = 0
+  for (let next = 0; next < pending.length; next += 1) {
     if (args.signal.aborted) throw cancelled()
-    const directory = pending.pop() ?? ''
+    const directory = pending[next] ?? ''
     const entries = await readdir(join(args.cwd, directory), { withFileTypes: true }).catch(
       () => [],
     )
     for (const entry of entries) {
+      if (visited >= args.entryLimit) return { paths: found, capped: true }
+      visited += 1
       if (EXCLUDED_SEGMENTS.has(entry.name)) continue
       const path = directory === '' ? entry.name : `${directory}/${entry.name}`
       if (entry.isDirectory()) pending.push(path)
       else found.push(path)
     }
   }
-  return found
+  return { paths: found, capped: false }
 }
 
 const candidatePaths = async (args: {
   cwd: string
   env: Env
   signal: AbortSignal
-}): Promise<string[]> => {
+  walkEntryLimit: number
+}): Promise<Candidates> => {
   try {
-    return await gitPaths(args)
+    return { paths: await gitPaths(args), capped: false }
   } catch (error) {
     if (args.signal.aborted) throw error
-    return await walkedPaths(args)
+    return await walkedPaths({
+      cwd: args.cwd,
+      signal: args.signal,
+      entryLimit: args.walkEntryLimit,
+    })
   }
 }
 
@@ -122,14 +138,23 @@ export const searchFiles = async (args: {
   op: SearchFilesOp
   env: Env
   signal: AbortSignal
+  walkEntryLimit?: number
 }): Promise<FilesSearchOutput> => {
   const { op } = args
   await stat(op.cwd)
-  const candidates = await candidatePaths({ cwd: op.cwd, env: args.env, signal: args.signal })
+  const candidates = await candidatePaths({
+    cwd: op.cwd,
+    env: args.env,
+    signal: args.signal,
+    walkEntryLimit: args.walkEntryLimit ?? WALK_ENTRY_LIMIT,
+  })
   const { matches, truncated } = rankPaths({
     query: op.query,
-    paths: candidates.filter(isCandidate),
+    paths: candidates.paths.filter(isCandidate),
     limit: op.limit,
   })
-  return { paths: matches.map(({ path, positions }) => ({ path, positions })), truncated }
+  return {
+    paths: matches.map(({ path, positions }) => ({ path, positions })),
+    truncated: truncated || candidates.capped,
+  }
 }

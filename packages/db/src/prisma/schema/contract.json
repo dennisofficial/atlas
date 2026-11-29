@@ -346,19 +346,6 @@
                 "value": "ended"
               }
             ]
-          },
-          "McpServerSource": {
-            "codecId": "pg/text@1",
-            "members": [
-              {
-                "name": "cloud",
-                "value": "cloud"
-              },
-              {
-                "name": "repo",
-                "value": "repo"
-              }
-            ]
           }
         },
         "models": {
@@ -5211,16 +5198,6 @@
                   "kind": "scalar"
                 }
               },
-              "lastSeenAt": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
-                }
-              },
               "name": {
                 "nullable": false,
                 "type": {
@@ -5307,31 +5284,11 @@
                   "kind": "scalar"
                 }
               },
-              "repoUrl": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              },
               "sealedSpec": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              },
-              "source": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
-                },
-                "valueSet": {
-                  "entityKind": "enum",
-                  "entityName": "McpServerSource",
-                  "namespaceId": "public",
-                  "plane": "domain"
                 }
               },
               "updatedAt": {
@@ -5428,9 +5385,6 @@
                 "id": {
                   "column": "id"
                 },
-                "lastSeenAt": {
-                  "column": "lastSeenAt"
-                },
                 "name": {
                   "column": "name"
                 },
@@ -5464,14 +5418,8 @@
                 "projectId": {
                   "column": "projectId"
                 },
-                "repoUrl": {
-                  "column": "repoUrl"
-                },
                 "sealedSpec": {
                   "column": "sealedSpec"
-                },
-                "source": {
-                  "column": "source"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -15147,11 +15095,6 @@
             "McpServer": {
               "checks": [
                 {
-                  "expression": "((\"source\" = 'cloud') = (\"sealedSpec\" IS NOT NULL)) AND ((\"source\" = 'repo') = (\"repoUrl\" IS NOT NULL AND \"lastSeenAt\" IS NOT NULL))",
-                  "name": "McpServer_fields_by_source_c3bc79c0",
-                  "prefix": "McpServer_fields_by_source"
-                },
-                {
                   "expression": "((\"oauthSealed\" IS NULL) = (\"oauthStatus\" IS NULL)) AND ((\"oauthSealed\" IS NULL) = (\"oauthServerUrl\" IS NULL))",
                   "name": "McpServer_oauth_whole_f7c534ab",
                   "prefix": "McpServer_oauth_whole"
@@ -15160,11 +15103,6 @@
                   "expression": "(\"userId\" IS NOT NULL)::int + (\"projectId\" IS NOT NULL)::int + (\"groupId\" IS NOT NULL)::int = 1",
                   "name": "McpServer_one_scope_1e7116ff",
                   "prefix": "McpServer_one_scope"
-                },
-                {
-                  "expression": "\"source\" IN ('cloud', 'repo')",
-                  "name": "McpServer_source_check_771442e3",
-                  "prefix": "McpServer_source_check"
                 }
               ],
               "columns": {
@@ -15189,14 +15127,6 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
-                },
-                "lastSeenAt": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "nullable": true,
-                  "typeParams": {
-                    "precision": 3
-                  }
                 },
                 "name": {
                   "codecId": "pg/text@1",
@@ -15266,26 +15196,10 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
-                "repoUrl": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": true
-                },
                 "sealedSpec": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": true
-                },
-                "source": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": false,
-                  "valueSet": {
-                    "entityKind": "valueSet",
-                    "entityName": "McpServerSource",
-                    "namespaceId": "public",
-                    "plane": "storage"
-                  }
+                  "nullable": false
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -15306,7 +15220,6 @@
                   "index": {
                     "unique": [
                       "userId",
-                      "source",
                       "name"
                     ]
                   },
@@ -15331,7 +15244,6 @@
                   "index": {
                     "unique": [
                       "projectId",
-                      "source",
                       "name"
                     ]
                   },
@@ -15356,7 +15268,6 @@
                   "index": {
                     "unique": [
                       "groupId",
-                      "source",
                       "name"
                     ]
                   },
@@ -15378,16 +15289,7 @@
                   }
                 }
               ],
-              "indexes": [
-                {
-                  "columns": [
-                    "source",
-                    "lastSeenAt"
-                  ],
-                  "name": "McpServer_source_lastSeenAt_idx",
-                  "unique": false
-                }
-              ],
+              "indexes": [],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -15397,26 +15299,23 @@
                 {
                   "columns": [
                     "groupId",
-                    "source",
                     "name"
                   ],
-                  "name": "McpServer_groupId_source_name_key"
+                  "name": "McpServer_groupId_name_key"
                 },
                 {
                   "columns": [
                     "projectId",
-                    "source",
                     "name"
                   ],
-                  "name": "McpServer_projectId_source_name_key"
+                  "name": "McpServer_projectId_name_key"
                 },
                 {
                   "columns": [
                     "userId",
-                    "source",
                     "name"
                   ],
-                  "name": "McpServer_userId_source_name_key"
+                  "name": "McpServer_userId_name_key"
                 }
               ]
             },
@@ -19266,13 +19165,6 @@
                 "open",
                 "ended"
               ]
-            },
-            "McpServerSource": {
-              "kind": "valueSet",
-              "values": [
-                "cloud",
-                "repo"
-              ]
             }
           }
         },
@@ -19280,7 +19172,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4b0efa032438b801aabe2792310769aac79b16a4c84805813929e9c776dbfc1a"
+    "storageHash": "a59421f464d9b852aea094a46d1e9fa454a65818d8bdcbad998c1ab93583069f"
   },
   "execution": {
     "executionHash": "0e6f989bb6c7c489039e329d87ab4c7469f87c12c726c4dcf40ed6296bf343c1",

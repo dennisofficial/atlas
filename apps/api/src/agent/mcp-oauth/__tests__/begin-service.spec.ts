@@ -102,7 +102,6 @@ describe('McpOauthBeginService', () => {
     expect(answer.body).toEqual({ url: 'https://api.byatlas.io/return/start/s?surface=web' })
     expect(calls[0]).toMatchObject({
       userId: 'user-1',
-      source: 'cloud',
       name: 'posthog',
       returnTarget: { surface: 'web', screen: { kind: 'settings', scope: 'user' } },
     })
@@ -134,26 +133,6 @@ describe('McpOauthBeginService', () => {
 
     expect(answer.status).toBe(200)
     expect(calls[0]?.projectId).toBe('proj-1')
-  })
-
-  it('answers a leftover repo row as an unknown server', async () => {
-    const { db } = testDb()
-    await seedOwner(db)
-    await db.orm.public.McpServer.create({
-      id: 'rmcp_1',
-      projectId: 'proj-1',
-      source: 'repo',
-      name: 'swept',
-      repoUrl: 'https://mcp.example.com/mcp',
-      lastSeenAt: new Date(),
-    })
-
-    const answer = await serviceOver({ db }).begin({
-      userId: 'user-1',
-      body: bodyOf({ serverId: 'rmcp_1', scope: 'project' }),
-    })
-
-    expect(answer.status).toBe(404)
   })
 
   it('begins a group server the signer owns the group of', async () => {

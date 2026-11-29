@@ -75,7 +75,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 ### Read and publish live state
 
-- `liveFrameSchema`, `LiveFrame`: one streamed update of a held session.
+- `liveFrameSchema`, `LiveFrame`: one streamed update of a held session. A `delta` of kind
+  `EStreamBlockKind.ToolInput` streams a tool call's input and carries the tool name in `tool`.
 - `sessionLiveChannel(sessionId)`, `panelHoldKey(sessionId)`, `PG_WAKE_CHANNEL`, `PG_CHANGE_CHANNEL`: the names.
 - `sessionChangeSchema`, `SessionChange`: one change notice. The optional `domains` (`ESessionChangeDomain`: `Record`, `Worktree`, `PullRequest`) name what the write changed. A change without `domains` is unknown and a reader must refresh everything.
 - `frameStampSchema`, `compareFrameStamp({left, right})`: order two frames.

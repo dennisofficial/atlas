@@ -94,15 +94,12 @@ export const oauthClientSchema = z.object({
   clientSecret: z.string().optional(),
 })
 
-export type McpServerSource = 'cloud'
-
 export type McpServerGrantRow = {
   id: string
   userId: string | null
   projectId: string | null
   groupId: string | null
   name: string
-  source: string
   sealedSpec: string | null
   oauthServerUrl: string | null
   oauthSealed: string | null
@@ -143,7 +140,6 @@ export type McpOauthServerRef = {
   userId: string
   projectId?: string | undefined
   groupId?: string | undefined
-  source: McpServerSource
   name: string
   url: string
 }

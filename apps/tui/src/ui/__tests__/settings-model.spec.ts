@@ -165,16 +165,16 @@ describe('settingsModel', () => {
   it('carries where each value came from onto the row', () => {
     const model = modelWith([
       {
-        layer: ESettingsLayer.Environment,
-        origin: 'environment',
+        layer: ESettingsLayer.Cloud,
+        origin: 'your account',
         values: { [ESettingId.Accent]: 'moss' },
-        origins: { [ESettingId.Accent]: 'ATLAS_ACCENT' },
+        origins: { [ESettingId.Accent]: 'a teammate' },
       },
     ])
     const appearance = model.pages[2]
 
     expect(appearance?.rows[0]?.value).toBe('moss')
-    expect(appearance?.rows[0]?.origin).toBe('ATLAS_ACCENT')
+    expect(appearance?.rows[0]?.origin).toBe('a teammate')
   })
 })
 

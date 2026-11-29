@@ -1,11 +1,6 @@
 import { coerceSettingValue } from './coerce'
 import { type SettingDefinition } from './definition'
-import {
-  DEFAULT_LAYER_ORIGIN,
-  ESettingsLayer,
-  layerPrecedence,
-  type SettingsLayerInput,
-} from './layers'
+import { DEFAULT_LAYER_ORIGIN, ESettingsLayer, type SettingsLayerInput } from './layers'
 import { type SettingValue } from './value'
 
 export type ResolvedSetting = {
@@ -45,11 +40,7 @@ export function resolveSettings(args: {
     })
   }
 
-  const ordered = [...args.layers].sort(
-    (left, right) => layerPrecedence(left.layer) - layerPrecedence(right.layer),
-  )
-
-  for (const layer of ordered) {
+  for (const layer of args.layers) {
     for (const [id, raw] of Object.entries(layer.values)) {
       const origin = layer.origins?.[id] ?? layer.origin
       const held = settings.get(id)

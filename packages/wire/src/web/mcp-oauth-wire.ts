@@ -16,10 +16,6 @@ export enum EMcpOauthAccessOutcome {
   NeedsAuth = 'needs-auth',
 }
 
-export enum EMcpServerSource {
-  Cloud = 'cloud',
-}
-
 export enum EMcpOauthReturnSurface {
   Web = 'web',
   Desktop = 'desktop',
@@ -73,7 +69,6 @@ export type McpOauthServersInput = z.infer<typeof mcpOauthServersInputSchema>
 export const mcpOauthServerSchema = z.strictObject({
   id: z.string(),
   name: z.string(),
-  source: z.enum(EMcpServerSource),
   url: z.string(),
   status: z.enum(EMcpOauthGrantStatus),
   signedInAt: z.string().optional(),
@@ -87,7 +82,6 @@ export type McpOauthServersResult = z.infer<typeof mcpOauthServersResultSchema>
 
 export const mcpOauthAccessInputSchema = z.strictObject({
   name: z.string().min(1),
-  source: z.enum(EMcpServerSource),
   url: serverUrlSchema,
   rejectedAccessToken: z.string().min(1).optional(),
 })

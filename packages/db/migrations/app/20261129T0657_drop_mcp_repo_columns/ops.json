@@ -1,0 +1,432 @@
+[
+  {
+    "id": "dropCheckConstraint.McpServer.McpServer_fields_by_source_c3bc79c0",
+    "label": "Drop check constraint \"McpServer_fields_by_source_c3bc79c0\" on \"McpServer\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "McpServer_fields_by_source_c3bc79c0",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"McpServer_fields_by_source_c3bc79c0\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_fields_by_source_c3bc79c0",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"McpServer_fields_by_source_c3bc79c0\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" DROP CONSTRAINT \"McpServer_fields_by_source_c3bc79c0\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"McpServer_fields_by_source_c3bc79c0\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_fields_by_source_c3bc79c0",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.McpServer.McpServer_source_check_771442e3",
+    "label": "Drop check constraint \"McpServer_source_check_771442e3\" on \"McpServer\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "McpServer_source_check_771442e3",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"McpServer_source_check_771442e3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_source_check_771442e3",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"McpServer_source_check_771442e3\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" DROP CONSTRAINT \"McpServer_source_check_771442e3\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"McpServer_source_check_771442e3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_source_check_771442e3",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.McpServer.repoUrl",
+    "label": "Drop column \"repoUrl\" from \"McpServer\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "repoUrl",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"repoUrl\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "repoUrl"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"repoUrl\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" DROP COLUMN \"repoUrl\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"repoUrl\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "repoUrl"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.McpServer.McpServer_source_lastSeenAt_idx",
+    "label": "Drop index \"McpServer_source_lastSeenAt_idx\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "McpServer_source_lastSeenAt_idx",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"McpServer_source_lastSeenAt_idx\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"McpServer_source_lastSeenAt_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"McpServer_source_lastSeenAt_idx\"",
+        "sql": "DROP INDEX \"public\".\"McpServer_source_lastSeenAt_idx\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"McpServer_source_lastSeenAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"McpServer_source_lastSeenAt_idx\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.McpServer.lastSeenAt",
+    "label": "Drop column \"lastSeenAt\" from \"McpServer\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "lastSeenAt",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"lastSeenAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "lastSeenAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"lastSeenAt\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" DROP COLUMN \"lastSeenAt\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"lastSeenAt\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "lastSeenAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.McpServer.McpServer_groupId_source_name_key",
+    "label": "Drop constraint \"McpServer_groupId_source_name_key\" on \"McpServer\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "McpServer_groupId_source_name_key",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"McpServer_groupId_source_name_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_groupId_source_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"McpServer_groupId_source_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" DROP CONSTRAINT \"McpServer_groupId_source_name_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"McpServer_groupId_source_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_groupId_source_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.McpServer.McpServer_projectId_source_name_key",
+    "label": "Drop constraint \"McpServer_projectId_source_name_key\" on \"McpServer\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "McpServer_projectId_source_name_key",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"McpServer_projectId_source_name_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_projectId_source_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"McpServer_projectId_source_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" DROP CONSTRAINT \"McpServer_projectId_source_name_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"McpServer_projectId_source_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_projectId_source_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.McpServer.McpServer_userId_source_name_key",
+    "label": "Drop constraint \"McpServer_userId_source_name_key\" on \"McpServer\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "McpServer_userId_source_name_key",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"McpServer_userId_source_name_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_userId_source_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"McpServer_userId_source_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" DROP CONSTRAINT \"McpServer_userId_source_name_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"McpServer_userId_source_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "McpServer_userId_source_name_key",
+          "public",
+          "\"public\".\"McpServer\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.McpServer.source",
+    "label": "Drop column \"source\" from \"McpServer\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "source",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"source\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "source"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"source\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" DROP COLUMN \"source\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"source\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "source"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.McpServer.sealedSpec",
+    "label": "Set NOT NULL on \"McpServer\".\"sealedSpec\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sealedSpec",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sealedSpec\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "sealedSpec"
+        ]
+      },
+      {
+        "description": "ensure no NULL values in \"sealedSpec\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"McpServer\" WHERE \"sealedSpec\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "McpServer",
+            "column": "sealedSpec",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"sealedSpec\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" ALTER COLUMN \"sealedSpec\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sealedSpec\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "sealedSpec",
+          "NO"
+        ]
+      }
+    ]
+  }
+]

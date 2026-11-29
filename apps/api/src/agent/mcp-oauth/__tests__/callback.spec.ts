@@ -13,6 +13,7 @@ import {
   seedCloudServer,
   stubFetch,
 } from './fixtures'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 
@@ -30,7 +31,9 @@ describe('the mcp oauth callback', () => {
     expect(location.pathname).toBe('/settings/integrations')
     expect(location.searchParams.get('atlasReturn')).toBe('failed')
     expect(location.searchParams.get('atlasReason')).toBe('unknown_state')
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthSealed).toBeNull()
   })
 
@@ -46,7 +49,9 @@ describe('the mcp oauth callback', () => {
     })
 
     expect(await failingReason({ db, query: 'state=state-old&code=c' })).toBe('expired')
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthSealed).toBeNull()
   })
 
@@ -58,7 +63,9 @@ describe('the mcp oauth callback', () => {
     await seedPending({ db, id: 'state-theirs', mcpServerId: 'srv-posthog', userId: 'user-2' })
 
     expect(await failingReason({ db, query: 'state=state-theirs&code=c' })).toBe('session_mismatch')
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthSealed).toBeNull()
   })
 
@@ -105,7 +112,9 @@ describe('the mcp oauth callback', () => {
     expect(await db.orm.public.McpOauthPending.all()).toMatchObject([
       { id: 'state-good', completedAt: expect.any(Date) },
     ])
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthStatus).toBe('active')
     expect(row?.oauthServerUrl).toBe(SERVER_URL)
     expect(row?.oauthGeneration).toBe(1)
@@ -162,7 +171,9 @@ describe('the mcp oauth callback', () => {
     expect(second.status).toBe(302)
     expect(second.params.get('atlasReturn')).toBe('connected')
     expect(calls.filter((call) => call.url === TOKEN_ENDPOINT)).toHaveLength(1)
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthGeneration).toBe(1)
   })
 
@@ -211,7 +222,9 @@ describe('the mcp oauth callback', () => {
     expect(await failingReason({ db, query: 'state=state-bad&code=code-1' })).toBe(
       'exchange_failed',
     )
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthSealed).toBeNull()
   })
 
@@ -233,7 +246,9 @@ describe('the mcp oauth callback', () => {
     const location = new URL(answer.location)
     expect(location.pathname).toBe('/groups/grp-1/settings/mcp')
     expect(location.searchParams.get('atlasReturn')).toBe('connected')
-    const row = await db.orm.public.McpServer.first({ id: 'srv-posthog' })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: 'srv-posthog',
+    })
     expect(row?.oauthStatus).toBe('active')
   })
 

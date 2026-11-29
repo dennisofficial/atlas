@@ -91,6 +91,7 @@ export const liveFrameSchema = z.discriminatedUnion('type', [
     key: streamStepKeySchema,
     block: z.string().min(1),
     kind: z.enum(EStreamBlockKind),
+    tool: z.string().min(1).optional(),
     from: z.number().int().min(0),
     text: z.string(),
     at: frameStampSchema,

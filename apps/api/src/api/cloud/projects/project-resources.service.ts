@@ -3,6 +3,7 @@ import type { ProjectSandbox, SecretSummary } from '@dltech/atlas-wire/web'
 import { projectSandboxSchema } from '@dltech/atlas-wire/web'
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { db } from '@dltech/atlas-db'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { resolveProjectGrantId } from '../access-grants/access-grant-membership'
 import { assertMcpServerName, openMcpServer, sealMcpSpec } from '../mcp-servers/mcp-sealed'
@@ -117,10 +118,8 @@ export class ProjectResourcesService {
 
   async listMcpServers(args: Scope): Promise<McpServerDto[]> {
     await this.projects.read(args)
-    const rows = await db.orm.public.McpServer.where({
-      projectId: args.projectId,
-      source: 'cloud',
-    })
+    const rows = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS)
+      .where({ projectId: args.projectId })
       .orderBy((row) => row.name.asc())
       .all()
     return rows.map((row) => {
@@ -150,7 +149,6 @@ export class ProjectResourcesService {
     await this.projects.read(args)
     await db.orm.public.McpServer.where({
       projectId: args.projectId,
-      source: 'cloud',
       name: args.name,
     }).deleteAndCount()
   }

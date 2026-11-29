@@ -16,67 +16,41 @@ describe('resolveSettings', () => {
     expect(held?.origin).toBe(DEFAULT_LAYER_ORIGIN)
   })
 
-  it('lets a later layer win however the layers arrive', () => {
+  it('lets a cloud value win over the built-in fallback', () => {
     const resolution = resolutionOf([
-      {
-        layer: ESettingsLayer.Environment,
-        origin: 'environment',
-        values: { 'demo.choice': 'always' },
-      },
-      {
-        layer: ESettingsLayer.User,
-        origin: 'your account',
-        values: { 'demo.choice': 'never' },
-      },
+      { layer: ESettingsLayer.Cloud, origin: 'your account', values: { 'demo.choice': 'always' } },
     ])
 
     const held = resolution.settings.get('demo.choice')
     expect(held?.value).toBe('always')
-    expect(held?.layer).toBe(ESettingsLayer.Environment)
+    expect(held?.layer).toBe(ESettingsLayer.Cloud)
   })
 
   it('carries the origin a value came from so it can be shown', () => {
     const resolution = resolutionOf([
-      {
-        layer: ESettingsLayer.Project,
-        origin: 'this repository',
-        values: { 'demo.range': 45 },
-      },
+      { layer: ESettingsLayer.Cloud, origin: 'your account', values: { 'demo.range': 45 } },
     ])
 
-    expect(resolution.settings.get('demo.range')?.origin).toBe('this repository')
+    expect(resolution.settings.get('demo.range')?.origin).toBe('your account')
   })
 
   it('takes a per-setting origin over the layer origin', () => {
     const resolution = resolutionOf([
       {
-        layer: ESettingsLayer.Environment,
-        origin: 'environment',
-        values: { 'demo.toggle': 'off' },
-        origins: { 'demo.toggle': 'DEMO_TOGGLE' },
+        layer: ESettingsLayer.Cloud,
+        origin: 'your account',
+        values: { 'demo.toggle': false },
+        origins: { 'demo.toggle': 'a teammate' },
       },
     ])
 
-    expect(resolution.settings.get('demo.toggle')?.origin).toBe('DEMO_TOGGLE')
-  })
-
-  it('reads the strings an environment variable can only ever be', () => {
-    const resolution = resolutionOf([
-      {
-        layer: ESettingsLayer.Environment,
-        origin: 'environment',
-        values: { 'demo.toggle': 'off', 'demo.range': '45' },
-      },
-    ])
-
-    expect(resolution.settings.get('demo.toggle')?.value).toBe(false)
-    expect(resolution.settings.get('demo.range')?.value).toBe(45)
+    expect(resolution.settings.get('demo.toggle')?.origin).toBe('a teammate')
   })
 
   it('reports a value it cannot use instead of dropping it silently', () => {
     const resolution = resolutionOf([
       {
-        layer: ESettingsLayer.User,
+        layer: ESettingsLayer.Cloud,
         origin: 'your account',
         values: { 'demo.choice': 'sometimes', 'demo.range': 400 },
       },
@@ -90,7 +64,7 @@ describe('resolveSettings', () => {
 
   it('reports a key that is not a setting at all', () => {
     const resolution = resolutionOf([
-      { layer: ESettingsLayer.User, origin: 'your account', values: { 'demo.gone': 1 } },
+      { layer: ESettingsLayer.Cloud, origin: 'your account', values: { 'demo.gone': 1 } },
     ])
 
     expect(resolution.rejected[0]?.id).toBe('demo.gone')

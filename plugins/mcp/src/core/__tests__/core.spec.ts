@@ -19,7 +19,6 @@ const source = (args: {
     transport: stdio,
     ...(entry.disabled === true ? { disabled: true, transport: undefined } : {}),
     origin: args.origin ?? PROJECT,
-    source: 'cloud' as const,
     definedIn: 'the cloud',
   })),
   rejections: [],

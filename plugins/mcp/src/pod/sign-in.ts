@@ -52,7 +52,6 @@ export class McpSignInTool extends SchemaTool<typeof signInSchema> {
 
     const begun = await this.args.ctx.control.mcp.begin({
       name: server.name,
-      source: server.source,
       url: transport.url,
     })
     if (!begun.ok) return { ok: false, reason: begun.reason }

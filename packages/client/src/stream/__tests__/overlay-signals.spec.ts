@@ -1,7 +1,8 @@
 import { EStreamBlockKind, type StreamStepKey } from '@dltech/atlas-protocol'
+import { toCallId } from '@dltech/atlas-core'
 import { describe, expect, test } from 'bun:test'
 
-import { EStepEnd, toStepId } from '../../channel'
+import { EStepEnd, toStepId, type ChannelSignal } from '../../channel'
 import type { OpenOverlay, OverlayBlock } from '../overlay-store'
 import { overlayRewrote, overlaySignalsOf, type OverlaySignalSource } from '../overlay-signals'
 
@@ -40,6 +41,50 @@ const sourceOf = (args: {
 
 const stateOf = (args: { blocks: readonly OverlayBlock[]; ended?: boolean }): OverlaySignalSource =>
   sourceOf({ overlay: overlayOf({ blocks: args.blocks, ended: args.ended ?? false }) })
+
+describe('overlaySignalsOf tool input', () => {
+  const toolBlock = (args: { text: string; tool?: string }): OverlayBlock => ({
+    block: 'call-1',
+    kind: EStreamBlockKind.ToolInput,
+    ...(args.tool === undefined ? {} : { tool: args.tool }),
+    text: args.text,
+  })
+
+  const withoutWorking = (signals: ChannelSignal[]): ChannelSignal[] =>
+    signals.filter((signal) => signal.type !== 'turn-working')
+
+  test('opens the call with its name, then streams its input', () => {
+    const first = stateOf({ blocks: [toolBlock({ tool: 'write', text: '{"a' })] })
+    expect(withoutWorking(overlaySignalsOf({ previous: undefined, next: first }))).toEqual([
+      { type: 'step-started', stepId: STEP_ID },
+      {
+        type: 'chunk',
+        stepId: STEP_ID,
+        chunk: { type: 'tool-input-start', callId: toCallId('call-1'), name: 'write' },
+      },
+      {
+        type: 'chunk',
+        stepId: STEP_ID,
+        chunk: { type: 'tool-input-delta', callId: toCallId('call-1'), text: '{"a' },
+      },
+    ])
+    const next = stateOf({ blocks: [toolBlock({ tool: 'write', text: '{"a":1}' })] })
+    expect(overlaySignalsOf({ previous: first, next })).toEqual([
+      {
+        type: 'chunk',
+        stepId: STEP_ID,
+        chunk: { type: 'tool-input-delta', callId: toCallId('call-1'), text: '":1}' },
+      },
+    ])
+  })
+
+  test('emits nothing for a tool-input block without a tool name', () => {
+    const next = stateOf({ blocks: [toolBlock({ text: '{"a' })] })
+    expect(withoutWorking(overlaySignalsOf({ previous: undefined, next }))).toEqual([
+      { type: 'step-started', stepId: STEP_ID },
+    ])
+  })
+})
 
 describe('overlaySignalsOf', () => {
   test('opens a step, then its first block, then its text', () => {

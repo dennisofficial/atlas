@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { db, type Tx } from '@dltech/atlas-db'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 import type { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { normalizeServerUrl } from '../../../agent/mcp-oauth/seal'
 import { openMcpServer } from './mcp-sealed'
@@ -47,23 +48,23 @@ export const putCloudServer = async (args: {
 }): Promise<void> => {
   const conflictOn =
     'userId' in args.scope
-      ? { userId: args.scope.userId, source: 'cloud' as const, name: args.name }
+      ? { userId: args.scope.userId, name: args.name }
       : 'groupId' in args.scope
-        ? { groupId: args.scope.groupId, source: 'cloud' as const, name: args.name }
-        : { projectId: args.scope.projectId, source: 'cloud' as const, name: args.name }
+        ? { groupId: args.scope.groupId, name: args.name }
+        : { projectId: args.scope.projectId, name: args.name }
   await db.transaction(async (tx: Tx) => {
-    const existing = await tx.orm.public.McpServer.first(conflictOn)
+    const servers = tx.orm.public.McpServer.select(...MCP_SERVER_COLUMNS)
+    const existing = await servers.first(conflictOn)
     if (existing === null) {
-      await tx.orm.public.McpServer.create({
+      await servers.create({
         id: `${args.idPrefix}${randomUUID()}`,
         ...args.scope,
-        source: 'cloud',
         name: args.name,
         sealedSpec: args.sealedSpec,
       })
       return
     }
-    await tx.orm.public.McpServer.where({ id: existing.id }).updateAndCount({
+    await servers.where({ id: existing.id }).updateAndCount({
       sealedSpec: args.sealedSpec,
       ...grantClearingUpdate({
         cipher: args.cipher,

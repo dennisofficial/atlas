@@ -3,34 +3,21 @@
 import { memo } from 'react'
 import { ZapIcon } from 'lucide-react'
 
-import { AgentMessage } from '@dltech/atlas-ui/ai/message'
-import { Reasoning } from '@dltech/atlas-ui/ai/reasoning'
-import { WorkSummary } from '@dltech/atlas-ui/ai/work-summary'
-import { eventIdOfEntryKey, formatElapsed, messageTimeOf } from '@dltech/atlas-client/transcript'
+import { messageTimeOf } from '@dltech/atlas-client/transcript'
 
 import { RotationDivider } from '@/features/sessions/rotation-divider'
 
-import { spanMsOf } from '../data/clock-time'
-import { isSameItem } from '../data/same-item'
 import { isSameTurn } from '../data/same-turn'
 import type { TranscriptSummarise } from '../data/use-summarise'
-import { ETranscriptKind } from '../data/transcript'
-import {
-  ESegmentKind,
-  ETurnKind,
-  type AgentTurn,
-  type Segment,
-  type Turn,
-  type WorkItem as WorkItemData,
-} from '../data/transcript-turns'
+import { turnFoldOf } from '../data/turn-fold'
+import { ESegmentKind, ETurnKind, type AgentTurn, type Turn } from '../data/transcript-turns'
 import { ReportNotice, SpawnCard } from './transcript-agents'
 import { TranscriptNotice } from './transcript-notice'
 import { TranscriptRequest } from './transcript-request'
 import { TranscriptSignIn } from './transcript-sign-in'
-import { TranscriptMarkdown } from './transcript-markdown'
-import { TranscriptToolPicture } from './transcript-tool-picture'
-import { ToolRow } from './transcript-tool-row'
-import { StoppedLine, workResume, workStopped, type TranscriptResume } from './stopped-line'
+import type { TranscriptResume } from './stopped-line'
+import { EndedTurnFold } from './ended-turn-fold'
+import { SegmentView } from './transcript-segment'
 import { UserTurnView, type QueuedTurnActions } from './transcript-user-turn'
 
 export type TranscriptRewind = {
@@ -50,35 +37,18 @@ export type TranscriptActions = {
   openPodSize: (() => void) | null
 }
 
-const AGENT_AUTHOR = 'Atlas'
-
-function WorkItemView({
-  item,
-  onOpenChanges,
-}: {
-  item: WorkItemData
-  onOpenChanges: ((path: string) => void) | null
-}) {
-  switch (item.kind) {
-    case ETranscriptKind.Thought:
-      return <Reasoning text={item.text} live={item.streaming || item.heldOpen} />
-    case ETranscriptKind.Tools:
-      return (
-        <>
-          {item.calls.map((call) => (
-            <ToolRow key={call.id} call={call} onOpenChanges={onOpenChanges} />
-          ))}
-        </>
-      )
-  }
+function FastMark({ className }: { className?: string }) {
+  return (
+    <span
+      role="img"
+      title="Ran in fast mode"
+      className={className ?? 'text-muted-foreground'}
+      aria-label="Ran in fast mode"
+    >
+      <ZapIcon className="size-3.5 fill-current" />
+    </span>
+  )
 }
-
-const WorkItem = memo(
-  WorkItemView,
-  (previous, next) =>
-    isSameItem({ previous: previous.item, next: next.item }) &&
-    previous.onOpenChanges === next.onOpenChanges,
-)
 
 function AgentTurnView({
   turn,
@@ -94,27 +64,31 @@ function AgentTurnView({
   const final = turn.segments.at(-1)
   const answer = final?.kind === ESegmentKind.Message && final.final ? final : null
   const body = answer === null ? turn.segments : turn.segments.slice(0, -1)
+  const fold = turnFoldOf(turn)
   return (
     <div className="relative flex flex-col gap-4">
-      {turn.fast === true ? (
-        <span
-          role="img"
-          title="Ran in fast mode"
-          className="absolute -top-1 right-0 text-muted-foreground"
-          aria-label="Ran in fast mode"
-        >
-          <ZapIcon className="size-3.5 fill-current" />
-        </span>
+      {turn.fast === true && fold === null ? (
+        <FastMark className="absolute -top-1 right-0 text-muted-foreground" />
       ) : null}
-      {body.map((segment) => (
-        <SegmentView
-          key={segment.id}
-          segment={segment}
+      {fold === null ? (
+        body.map((segment) => (
+          <SegmentView
+            key={segment.id}
+            segment={segment}
+            now={now}
+            onOpenChanges={actions.openChanges}
+            resume={actions.resume}
+          />
+        ))
+      ) : (
+        <EndedTurnFold
+          fold={fold}
+          marker={turn.fast === true ? <FastMark /> : null}
           now={now}
           onOpenChanges={actions.openChanges}
           resume={actions.resume}
         />
-      ))}
+      )}
       {turn.spawns.length === 0 ? null : (
         <div className="flex flex-col gap-3">
           {turn.spawns.map((spawn) => (
@@ -137,76 +111,6 @@ function AgentTurnView({
         />
       )}
     </div>
-  )
-}
-
-function SegmentView({
-  segment,
-  now,
-  onOpenChanges,
-  resume,
-}: {
-  segment: Segment
-  now: number
-  onOpenChanges: ((path: string) => void) | null
-  resume: TranscriptResume | null
-}) {
-  const messageId =
-    segment.kind === ESegmentKind.Message ? eventIdOfEntryKey(segment.item.id) : null
-  if (segment.kind === ESegmentKind.Message) {
-    const { item } = segment
-    return (
-      <>
-        <AgentMessage
-          author={AGENT_AUTHOR}
-          {...(item.sender === undefined ? {} : { caption: item.sender })}
-          timestamp={messageTimeOf({ at: item.at, now })}
-          streaming={item.streaming}
-          caret={false}
-          copyText={item.text}
-        >
-          <TranscriptMarkdown
-            isAnimating={item.streaming}
-            repairDiagrams={!item.streaming}
-            {...(messageId === null ? {} : { messageId })}
-          >
-            {item.text}
-          </TranscriptMarkdown>
-        </AgentMessage>
-        {item.stopped === true ? (
-          <StoppedLine resume={item.resume ?? null} action={resume} />
-        ) : null}
-      </>
-    )
-  }
-  if (segment.kind === ESegmentKind.Images) {
-    return (
-      <div className="flex flex-col items-start gap-2">
-        {segment.images.map((image) => (
-          <TranscriptToolPicture key={image.id} {...image} />
-        ))}
-      </div>
-    )
-  }
-  const duration = formatElapsed(
-    spanMsOf({
-      startedAt: segment.startedAt,
-      endedAt: segment.endedAt,
-      now,
-      running: segment.running,
-    }),
-  )
-  return (
-    <>
-      <WorkSummary duration={duration} running={segment.running} stepCount={segment.stepCount}>
-        {segment.items.map((item) => (
-          <WorkItem key={item.id} item={item} onOpenChanges={onOpenChanges} />
-        ))}
-      </WorkSummary>
-      {workStopped(segment.items) ? (
-        <StoppedLine resume={workResume(segment.items)} action={resume} />
-      ) : null}
-    </>
   )
 }
 

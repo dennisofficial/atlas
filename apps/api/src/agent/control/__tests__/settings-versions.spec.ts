@@ -5,6 +5,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { seedOwner } from '../../config/__tests__/config-reader.fixture'
 import { settingsVersionsOf } from '../settings-versions'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 
@@ -34,16 +35,12 @@ const seedMcp = async (args: {
   db: Db
   name: string
   owner?: 'user' | 'group' | 'project'
-  source?: 'cloud' | 'repo'
   oauthUpdatedAt?: Date
 }) =>
-  await args.db.orm.public.McpServer.create({
+  await args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
     id: `srv-${args.name}`,
     name: args.name,
-    source: args.source ?? 'cloud',
-    ...(args.source === 'repo'
-      ? { repoUrl: 'https://mcp.example.com/mcp', lastSeenAt: new Date() }
-      : { sealedSpec: 'sealed' }),
+    sealedSpec: 'sealed',
     ...OWNER_WHERE[args.owner ?? 'user'],
     ...(args.oauthUpdatedAt === undefined
       ? {}
@@ -170,12 +167,11 @@ describe('settingsVersionsOf', () => {
     )
   })
 
-  it('leaves out another user, repo-sourced servers and other files', async () => {
+  it('leaves out another user and other files', async () => {
     const { db } = testDb()
     await seedOwner(db)
     await db.orm.public.User.create({ id: 'user-2', name: 'v', email: 'v@test.local' })
     await db.orm.public.Skill.create({ name: 'theirs', description: 'd', userId: 'user-2' })
-    await seedMcp({ db, name: 'swept', source: 'repo' })
     await seedInstructions({ db, path: '.atlas/OTHER.md' })
 
     const versions = await versionsOf(db)

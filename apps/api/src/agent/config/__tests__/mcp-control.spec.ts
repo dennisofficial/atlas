@@ -6,6 +6,7 @@ import { describe, expect, it } from 'bun:test'
 import type { McpOauthGateway, McpOauthServerRef } from '../../mcp-oauth'
 import { mcpControlOf, offlineMacLink } from '../mcp-control'
 import { cipher, sealed, seedGroup, seedOwner } from './config-reader.fixture'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 
@@ -22,7 +23,7 @@ const tokenOf = async (args: { db: Db; gateway: McpOauthGateway; url: string }) 
     macLink: offlineMacLink,
   })
     .of('s-1')
-    .token({ name: 'paper', source: 'cloud', url: args.url })
+    .token({ name: 'paper', url: args.url })
 
 const seedGranted = async (args: {
   db: Db
@@ -30,10 +31,9 @@ const seedGranted = async (args: {
   specUrl: string
   expiresAt?: string
 }) => {
-  await args.db.orm.public.McpServer.create({
+  await args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
     id: 'srv-paper',
     name: 'paper',
-    source: 'cloud',
     sealedSpec: sealed({
       name: 'paper',
       transport: { kind: 'http', url: args.specUrl },
@@ -198,10 +198,9 @@ describe('mcpControl token', () => {
     const { db } = testDb()
     await seedOwner(db)
     await seedGroup(db)
-    await db.orm.public.McpServer.create({
+    await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
       id: 'srv-group',
       name: 'paper',
-      source: 'cloud',
       sealedSpec: sealed({
         name: 'paper',
         transport: { kind: 'http', url: 'https://mcp.paper.design/mcp' },

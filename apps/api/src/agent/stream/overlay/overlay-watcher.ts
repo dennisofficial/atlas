@@ -177,6 +177,7 @@ export class OverlayWatcher {
       key: frame.key,
       block: frame.block,
       kind: frame.kind,
+      ...(frame.tool === undefined ? {} : { tool: frame.tool }),
       from: have,
       text,
     })

@@ -3,7 +3,12 @@ import type { EStreamBlockKind, StreamServerMessage, StreamStepKey } from '@dlte
 
 const MAX_REMEMBERED_RUNS = 16
 
-export type OverlayBlock = { block: string; kind: EStreamBlockKind; text: string }
+export type OverlayBlock = {
+  block: string
+  kind: EStreamBlockKind
+  tool?: string
+  text: string
+}
 
 export type OpenOverlay = {
   key: StreamStepKey
@@ -116,7 +121,12 @@ const applyOverlay = (args: {
   if (state.open !== undefined && isEarlierInOpenRun({ key: message.key, open: state.open.key })) {
     return noChange(state)
   }
-  const blocks = message.blocks.map(({ block, kind, text }) => ({ block, kind, text }))
+  const blocks = message.blocks.map(({ block, kind, tool, text }) => ({
+    block,
+    kind,
+    ...(tool === undefined ? {} : { tool }),
+    text,
+  }))
   return noChange(openOverlay({ state, key: message.key, afterSeq: message.afterSeq, blocks }))
 }
 
@@ -132,7 +142,15 @@ const appendDelta = (args: {
   const text = message.text.slice(have - message.from)
   const blocks =
     existing === undefined
-      ? [...open.blocks, { block: message.block, kind: message.kind, text }]
+      ? [
+          ...open.blocks,
+          {
+            block: message.block,
+            kind: message.kind,
+            ...(message.tool === undefined ? {} : { tool: message.tool }),
+            text,
+          },
+        ]
       : open.blocks.map((block) =>
           block === existing ? { ...block, text: block.text + text } : block,
         )

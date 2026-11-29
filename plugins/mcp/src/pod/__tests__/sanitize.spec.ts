@@ -9,7 +9,6 @@ const entryOf = (over: Partial<LoadedMcpEntry> = {}): LoadedMcpEntry => ({
   transport: { kind: 'http', url: 'https://mcp.test/mcp', headers: { 'x-api-key': 'k1' } },
   origin: EDefinitionOrigin.User,
   definedIn: 'the cloud',
-  source: 'cloud',
   ...over,
 })
 

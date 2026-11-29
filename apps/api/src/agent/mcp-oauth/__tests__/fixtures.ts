@@ -1,6 +1,7 @@
 import type { Db } from '@dltech/atlas-db'
 
 import { cipher, sealed } from '../../config/__tests__/config-reader.fixture'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 export { cipher, sealed }
 
@@ -100,10 +101,9 @@ export const seedCloudServer = async (args: {
   scope?: { userId: string } | { groupId: string } | { projectId: string }
   sealedSpec?: string
 }): Promise<void> => {
-  await args.db.orm.public.McpServer.create({
+  await args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
     id: `srv-${args.name}`,
     name: args.name,
-    source: 'cloud',
     sealedSpec:
       args.sealedSpec ??
       sealed({

@@ -62,8 +62,7 @@ export const mcpRosterOf = (args: {
 
 export const mcpServerIdsOf = (servers: readonly McpOauthServer[]): ReadonlyMap<string, string> => {
   const ids = new Map<string, string>()
-  for (const server of [...servers].sort((left, right) => left.source.localeCompare(right.source)))
-    ids.set(server.name, server.id)
+  for (const server of servers) ids.set(server.name, server.id)
   return ids
 }
 

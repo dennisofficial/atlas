@@ -121,7 +121,7 @@ describe('agentTypeDefinitions', () => {
   }) =>
     resolveSettings({
       definitions: [...ATLAS_SETTINGS, ...args.definitions],
-      layers: [{ layer: ESettingsLayer.User, origin: 'test', values: args.values }],
+      layers: [{ layer: ESettingsLayer.Cloud, origin: 'test', values: args.values }],
     })
 
   it('builds a model row, an effort row and a fast row per built-in type, model first', () => {
@@ -221,17 +221,6 @@ describe('agentTypeDefinitions', () => {
       types[2],
       types[2],
       types[2],
-    ])
-    expect(definitions.map((definition) => definition.writeLayer)).toEqual([
-      ESettingsLayer.Project,
-      ESettingsLayer.Project,
-      ESettingsLayer.Project,
-      ESettingsLayer.User,
-      ESettingsLayer.User,
-      ESettingsLayer.User,
-      ESettingsLayer.User,
-      ESettingsLayer.User,
-      ESettingsLayer.User,
     ])
   })
 

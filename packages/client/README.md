@@ -216,7 +216,9 @@ The headless client library that web, the TUI and the mobile app share.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
 - `SessionWindow`, `applyPage`, `applyPageOutcome`, `RENDER_LIMIT`, `OLDER_PAGE`: the paged window.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live
-  step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite.
+  step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite. A tool-input block
+  (`EStreamBlockKind.ToolInput`, named by `tool`) becomes a live call whose partial input fills in,
+  or `tool-input-start` and `tool-input-delta` signals.
 - `derivedViewOf`, `deriveViewOf`, `deriveStatusOf`, `frameFactsOf`: the view of a followed session.
   `sessionDisplayOf`, `isSessionUnreadOf`, `startFailureOf`: the status, unread mark, start failure;
   `blockingCommandOf`, `elapsedClockOf`: the command that holds the next turn, and its clock.

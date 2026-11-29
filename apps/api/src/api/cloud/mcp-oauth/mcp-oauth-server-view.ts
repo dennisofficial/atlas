@@ -38,7 +38,6 @@ export const toWireMcpOauthServer = (args: {
   return {
     id: row.id,
     name: row.name,
-    source: row.source,
     url: serverUrlOf(args) ?? '',
     status,
     ...(row.oauthUpdatedAt === null ? {} : { signedInAt: row.oauthUpdatedAt.toISOString() }),

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:
 import { act, type ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
 
-import { EMcpOauthGrantStatus, EMcpServerSource, type McpOauthServer } from '@dltech/atlas-wire/web'
+import { EMcpOauthGrantStatus, type McpOauthServer } from '@dltech/atlas-wire/web'
 
 import { EMcpAuthState } from '../../data/shared/mcp-oauth'
 import type { McpOauth } from '../../data/shared/use-mcp-oauth'
@@ -14,7 +14,6 @@ const URL_A = 'https://mcp.example.com/mcp'
 const SERVER: McpOauthServer = {
   id: 'srv_1',
   name: 'posthog',
-  source: EMcpServerSource.Cloud,
   url: URL_A,
   status: EMcpOauthGrantStatus.None,
 }

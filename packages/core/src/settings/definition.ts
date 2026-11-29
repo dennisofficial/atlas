@@ -1,5 +1,4 @@
 import type { EDefinitionOrigin } from '../discovery/origin'
-import type { ESettingsLayer } from './layers'
 import type { SettingsResolution } from './resolve'
 import { ESettingKind, type SettingOption } from './value'
 
@@ -29,7 +28,6 @@ type SettingFacts = {
   group: string
   label: string
   description: string
-  writeLayer?: ESettingsLayer.User | ESettingsLayer.Project
   storage?: ESettingStorage
   visibleWhen?: (args: { resolution: SettingsResolution }) => boolean
   /** Present when the row is one agent type's own choice rather than a global one. */

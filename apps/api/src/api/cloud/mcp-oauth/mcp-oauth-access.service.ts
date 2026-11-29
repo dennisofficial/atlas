@@ -1,8 +1,4 @@
-import {
-  EMcpServerSource,
-  EMcpOauthAccessOutcome,
-  type McpOauthAccessResult,
-} from '@dltech/atlas-wire'
+import { EMcpOauthAccessOutcome, type McpOauthAccessResult } from '@dltech/atlas-wire'
 import { Injectable } from '@nestjs/common'
 import { TRPCError } from '@trpc/server'
 import { randomBytes } from 'node:crypto'
@@ -49,7 +45,6 @@ export class McpOauthAccessService {
   async accessToken(args: {
     userId: string
     name: string
-    source: EMcpServerSource
     url: string
     rejectedAccessToken?: string | undefined
   }): Promise<McpOauthAccessResult> {

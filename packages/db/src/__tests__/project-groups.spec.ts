@@ -52,8 +52,8 @@ describe('ProjectGroup and its scoped rows', () => {
       `INSERT INTO "Skill" (id, "groupId", name, "updatedAt") VALUES ('sk1', 'g1', 'review', now())`,
     )
     await pool.query(
-      `INSERT INTO "McpServer" (id, name, source, "sealedSpec", "groupId", "updatedAt")
-       VALUES ('m1', 'linear', 'cloud', 'sealed', 'g1', now())`,
+      `INSERT INTO "McpServer" (id, name, "sealedSpec", "groupId", "updatedAt")
+       VALUES ('m1', 'linear', 'sealed', 'g1', now())`,
     )
 
     await db.orm.public.ProjectGroup.where({ id: 'g1' }).delete()

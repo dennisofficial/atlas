@@ -6,8 +6,6 @@ const INSTRUCTIONS_TREE = 'instructions'
 
 const INSTRUCTIONS_PATH = '.atlas/ATLAS.md'
 
-const CLOUD = 'cloud'
-
 const NO_PROJECT = ''
 
 const statementOf = (args: { db: Db; userId: string; projectId: string }) =>
@@ -27,8 +25,7 @@ const statementOf = (args: { db: Db; userId: string; projectId: string }) =>
          FROM "McpServer"
         WHERE ("userId" = ${args.userId}
           OR "projectId" = ${args.projectId}
-          OR "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = ${args.projectId}))
-          AND "source" = ${CLOUD}) mcp,
+          OR "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = ${args.projectId}))) mcp,
       (SELECT count(*)::int AS "count",
               max("updatedAt") AS "touchedAt"
          FROM "Skill"

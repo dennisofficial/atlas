@@ -30,17 +30,16 @@ describe('QuickModel setting', () => {
       definitions: ATLAS_SETTINGS,
       layers: [
         {
-          layer: ESettingsLayer.Environment,
-          origin: 'environment',
+          layer: ESettingsLayer.Cloud,
+          origin: 'your account',
           values: { [ESettingId.QuickModel]: 'openai/gpt-5.1-codex-mini' },
-          origins: { [ESettingId.QuickModel]: 'ATLAS_QUICK_MODEL' },
         },
       ],
     })
 
     const held = resolution.settings.get(ESettingId.QuickModel)
     expect(held?.value).toBe('openai/gpt-5.1-codex-mini')
-    expect(held?.origin).toBe('ATLAS_QUICK_MODEL')
+    expect(held?.origin).toBe('your account')
     expect(resolution.rejected).toHaveLength(0)
   })
 
@@ -49,7 +48,7 @@ describe('QuickModel setting', () => {
       definitions: ATLAS_SETTINGS,
       layers: [
         {
-          layer: ESettingsLayer.User,
+          layer: ESettingsLayer.Cloud,
           origin: 'your account',
           values: { [ESettingId.QuickModel]: 'haiku' },
         },
