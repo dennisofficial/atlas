@@ -99,3 +99,22 @@ export const breadcrumbOf = ({
     ? [personal, { label: project.name, scope }]
     : [personal, { label: group.name, scope: group.scope }, { label: project.name, scope }]
 }
+
+const matchesScopeQuery = ({ entry, needle }: { entry: IScopeEntry; needle: string }): boolean =>
+  entry.name.toLowerCase().includes(needle) || entry.detail.toLowerCase().includes(needle)
+
+export const filterScopeDirectory = ({
+  directory,
+  query,
+}: {
+  directory: IScopeDirectory
+  query: string
+}): IScopeDirectory => {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return directory
+  return {
+    personal: directory.personal,
+    groups: directory.groups.filter((entry) => matchesScopeQuery({ entry, needle })),
+    projects: directory.projects.filter((entry) => matchesScopeQuery({ entry, needle })),
+  }
+}
