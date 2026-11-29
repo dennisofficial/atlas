@@ -69,6 +69,9 @@ const statementTextOf = (arg: unknown): string | undefined => {
   return typeof text === 'string' ? text : undefined
 }
 
+const hasEvents = (value: unknown): value is Pick<NodeJS.EventEmitter, 'once'> =>
+  typeof value === 'object' && value !== null && typeof Reflect.get(value, 'once') === 'function'
+
 const templateOf = (text: string): string => {
   const template = text.trim().replace(/\s+/g, ' ')
   return template.length <= STATEMENT_TEMPLATE_LIMIT
@@ -131,11 +134,38 @@ class TransactionDeadlineClient extends pg.Client {
   ): void
   override query(...args: unknown[]): unknown {
     const text = statementTextOf(args[0])
-    if (text !== undefined) this.noteStatement(text)
+    const ending = text === undefined ? undefined : this.noteStatement(text)
+    if (ending === undefined) return this.send(args)
+    return this.sendEnding({ args, ending })
+  }
+
+  private send(args: unknown[]): unknown {
     const result: unknown = Reflect.apply(super.query, this, args)
     if (result instanceof Promise) {
       return result.catch((error: unknown) => this.settleAfterDeadline(error))
     }
+    return result
+  }
+
+  private sendEnding({ args, ending }: { args: unknown[]; ending: OpenTransaction }): unknown {
+    const release = () => this.clearTransaction(ending)
+    const last = args.length - 1
+    const callback: unknown = args[last]
+    if (typeof callback === 'function') {
+      args[last] = (...done: unknown[]) => {
+        release()
+        return Reflect.apply(callback, undefined, done)
+      }
+      return this.send(args)
+    }
+    const result = this.send(args)
+    if (result instanceof Promise) return result.finally(release)
+    if (hasEvents(result)) {
+      result.once('end', release)
+      result.once('error', release)
+      return result
+    }
+    release()
     return result
   }
 
@@ -148,23 +178,21 @@ class TransactionDeadlineClient extends pg.Client {
     throw error
   }
 
-  private noteStatement(text: string): void {
-    if (this.exceededReport !== undefined) return
-    if (TRANSACTION_END.test(text)) {
-      this.clearTransaction()
-      return
-    }
+  private noteStatement(text: string): OpenTransaction | undefined {
+    if (this.exceededReport !== undefined) return undefined
+    if (TRANSACTION_END.test(text)) return this.openTransaction
     if (TRANSACTION_START.test(text)) {
       this.startTransaction()
-      return
+      return undefined
     }
     const open = this.openTransaction
-    if (open === undefined) return
+    if (open === undefined) return undefined
     const template = templateOf(text)
-    if (template.length === 0) return
+    if (template.length === 0) return undefined
     open.statements += 1
     open.lastStatement = template
     open.counts.set(template, (open.counts.get(template) ?? 0) + 1)
+    return undefined
   }
 
   private startTransaction(): void {
@@ -201,9 +229,10 @@ class TransactionDeadlineClient extends pg.Client {
     void this.end().catch(() => undefined)
   }
 
-  private clearTransaction(): void {
+  private clearTransaction(only?: OpenTransaction): void {
     const open = this.openTransaction
     if (open === undefined) return
+    if (only !== undefined && open !== only) return
     clearTimeout(open.timer)
     this.openTransaction = undefined
   }

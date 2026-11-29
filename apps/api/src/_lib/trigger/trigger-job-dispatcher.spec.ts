@@ -81,6 +81,30 @@ describe('TriggerJobDispatcher', () => {
     expect(failure).toMatchObject({ taskId: 'echo', message: expect.stringContaining('401') })
   })
 
+  it('gives up on a trigger call that never answers and names the timeout', async () => {
+    trigger.mockReturnValue(new Promise(() => undefined))
+    const dispatcher = new TriggerJobDispatcher({ secretKey: 'tr_dev_example', timeoutMs: 30 })
+
+    const failure = await dispatcher
+      .dispatch({ task: echoContract, payload: { message: 'hi' }, idempotencyKey: 'k' })
+      .catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(JobDispatchError)
+    expect(failure).toMatchObject({
+      taskId: 'echo',
+      message: expect.stringContaining('timed out after 30ms'),
+    })
+  })
+
+  it('dispatches normally when the trigger call answers before the timeout', async () => {
+    trigger.mockResolvedValue({ id: 'run_789' })
+    const dispatcher = new TriggerJobDispatcher({ secretKey: 'tr_dev_example', timeoutMs: 30 })
+
+    await expect(
+      dispatcher.dispatch({ task: echoContract, payload: { message: 'hi' }, idempotencyKey: 'k' }),
+    ).resolves.toEqual({ runId: 'run_789' })
+  })
+
   it('refuses a payload the contract schema rejects without calling the SDK', async () => {
     const dispatcher = new TriggerJobDispatcher({ secretKey: 'tr_dev_example' })
 

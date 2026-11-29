@@ -72,6 +72,7 @@ export const Transcript = ({
   background,
   messageActions,
   onSignInAgain,
+  workHint,
 }: {
   rows: readonly ThreadRow[]
   working: boolean
@@ -90,6 +91,7 @@ export const Transcript = ({
   background?: BackgroundWait | null | undefined
   messageActions?: MessageActionHandlers | undefined
   onSignInAgain?: SignInAgainHandler | undefined
+  workHint?: string | undefined
 }) => {
   const { rows, hasEarlier, showEarlier, revealPrepended } = useTailWindow({
     rows: allRows,
@@ -123,10 +125,20 @@ export const Transcript = ({
           onOpenAgent={onOpenAgent}
           messageActions={messageActions}
           onSignInAgain={onSignInAgain}
+          workHint={workHint}
         />
       </View>
     ),
-    [threadId, sessionId, agentLinks, sessionNameOf, onOpenAgent, messageActions, onSignInAgain],
+    [
+      threadId,
+      sessionId,
+      agentLinks,
+      sessionNameOf,
+      onOpenAgent,
+      messageActions,
+      onSignInAgain,
+      workHint,
+    ],
   )
 
   const pinToTail = () => {

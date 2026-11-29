@@ -46,11 +46,19 @@ const ERROR_LINE: Record<EStreamErrorCode, string> = {
 const errorLineOf = (error: SessionSnapshot['error']): string | null =>
   error === undefined ? null : ERROR_LINE[error]
 
+const WAITING_FOR_SANDBOX_LINE = 'Waiting for the sandbox to start'
+
+export const workHintOf = (status: Status): string | undefined =>
+  status?.state === ESessionStatus.WaitingForSandbox ? WAITING_FOR_SANDBOX_LINE : undefined
+
 const statusLineOf = (status: Status): string | null => {
   if (status?.state === ESessionStatus.SetupFailed) {
     return status.reason === undefined ? 'Setup failed' : `Setup failed: ${status.reason}`
   }
   if (status?.state === ESessionStatus.WaitingForCredentials) return 'Waiting for model credentials'
+  if (status?.state === ESessionStatus.WaitingForSandbox) {
+    return WAITING_FOR_SANDBOX_LINE
+  }
   return null
 }
 

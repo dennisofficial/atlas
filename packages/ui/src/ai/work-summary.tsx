@@ -8,6 +8,7 @@ export interface WorkSummaryProps {
   duration: string
   running?: boolean
   stepCount?: number
+  hint?: string
   defaultOpen?: boolean
   children: ReactNode
 }
@@ -30,6 +31,7 @@ export function WorkSummary({
   duration,
   running = false,
   stepCount,
+  hint,
   defaultOpen,
   children,
 }: WorkSummaryProps) {
@@ -46,7 +48,7 @@ export function WorkSummary({
           <Step
             icon={running ? <LoaderCircleIcon className="animate-spin" /> : undefined}
             title={workSummaryTitle({ duration, running })}
-            description={stepCountLabel(stepCount)}
+            description={running && hint !== undefined ? hint : stepCountLabel(stepCount)}
             status={running ? 'running' : undefined}
             autoOpen={defaultOpen === undefined ? running : undefined}
             defaultOpen={defaultOpen}

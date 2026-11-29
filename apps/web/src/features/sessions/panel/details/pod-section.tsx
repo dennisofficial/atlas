@@ -13,22 +13,16 @@ import {
 import { EPodState } from '@dltech/atlas-ui/ai/pod-status-chip'
 import { ESandboxProvider, type SessionStatusOutput } from '@dltech/atlas-protocol'
 
-import {
-  POD_RESTART_BODY,
-  ResizeBusyDialog,
-  useDiskResizeConfirmation,
-  useShapeResizeConfirmation,
-} from '@/features/pods/pod-resize-confirmation'
+import { POD_RESTART_BODY, ResizeBusyDialog } from '@/features/pods/pod-resize-confirmation'
 
 import { podChipStatusOf } from '../../data/pod-chip-status'
 import type { PodMetricsSample } from '../../data/pod-metrics-series'
-import { cancelPodResize, resizePod } from '../../data/pod-resources'
-import { sessionsApi } from '../../data/sessions-api'
 import { usePodMetrics } from '../../data/use-pod-metrics'
 import { usePodPower, type PodDeclaredState, type PodPower } from '../../data/use-pod-power'
 import type { SessionViewModel } from '../../data/session-view-model'
 import { useSessionPaneValue } from '../pane-value'
 import { SectionHead } from './rows'
+import { useSessionPodResize } from './use-session-pod-resize'
 
 export const podBusyOfView = (args: {
   view: SessionViewModel
@@ -134,6 +128,7 @@ export type PodPaneSectionProps = PodSectionView & {
   onResizeNow: () => Promise<void>
   onCancelResize: () => Promise<void>
   onGrowDisk: (diskGb: number) => void
+  onDismissResizeError?: (() => void) | undefined
 }
 
 const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
@@ -179,6 +174,17 @@ export function PodPaneSection(props: PodPaneSectionProps) {
     <section data-session-pod aria-label="Pod" className="flex flex-col">
       <SectionHead title="Pod" />
       <PodSection {...sectionOf(props)} />
+      {props.onDismissResizeError === undefined ? null : (
+        <div className="pl-4 pt-1 text-xs">
+          <button
+            type="button"
+            onClick={props.onDismissResizeError}
+            className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
     </section>
   )
 }
@@ -207,49 +213,11 @@ export function SessionPodSection() {
   const running = section.state === EPodState.Running
   const metrics = usePodMetrics({ sessionId, enabled: running })
   const busy = podBusyOfView({ view, status })
-  const { confirmation, handleResize } = useShapeResizeConfirmation({
-    busy,
-    onResize: async (request) => {
-      await resizePod({
-        api: sessionsApi,
-        sessionId,
-        vcpus: request.shape.vcpus,
-        memoryGb: request.shape.memoryGb,
-        whenIdle: request.whenIdle,
-      })
-    },
-  })
-  const disk = useDiskResizeConfirmation({
-    busy,
-    onResize: async (request) => {
-      await resizePod({
-        api: sessionsApi,
-        sessionId,
-        vcpus: section.shape.vcpus,
-        memoryGb: section.shape.memoryGb,
-        diskGb: request.diskGb,
-        whenIdle: request.whenIdle,
-      })
-    },
-  })
-  const handleResizeNow = async () => {
-    const shape = section.pendingShape
-    if (shape === undefined) return
-    await resizePod({
-      api: sessionsApi,
-      sessionId,
-      vcpus: shape.vcpus,
-      memoryGb: shape.memoryGb,
-      whenIdle: false,
-    })
-  }
-  const handleCancelResize = async () => {
-    await cancelPodResize({ api: sessionsApi, sessionId })
-  }
+  const resize = useSessionPodResize({ sessionId, busy, view: section })
   return (
     <>
       <PodPaneSection
-        {...section}
+        {...resize.section}
         series={metrics.series}
         usageUnavailable={metrics.unavailable}
         power={power}
@@ -259,13 +227,14 @@ export function SessionPodSection() {
         onStop={power.sleep}
         onConfirm={power.forceSleep}
         onCancel={power.cancel}
-        onResize={handleResize}
-        onResizeNow={handleResizeNow}
-        onCancelResize={handleCancelResize}
-        onGrowDisk={disk.handleGrow}
+        onResize={resize.handleShape}
+        onResizeNow={resize.handleResizeNow}
+        onCancelResize={resize.handleCancelResize}
+        onGrowDisk={resize.handleGrow}
+        onDismissResizeError={resize.failed ? resize.handleDismiss : undefined}
       />
-      <ResizeBusyDialog confirmation={confirmation} body={POD_RESTART_BODY} />
-      <ResizeBusyDialog confirmation={disk.confirmation} />
+      <ResizeBusyDialog confirmation={resize.shapeConfirmation} body={POD_RESTART_BODY} />
+      <ResizeBusyDialog confirmation={resize.diskConfirmation} />
     </>
   )
 }

@@ -19,6 +19,7 @@ describe('connectionViewOf', () => {
       reconnecting: false,
       disconnected: false,
       waking: false,
+      waitingForSandbox: false,
       stale: false,
     })
     expect(
@@ -28,6 +29,7 @@ describe('connectionViewOf', () => {
       reconnecting: false,
       disconnected: false,
       waking: false,
+      waitingForSandbox: false,
       stale: true,
     })
   })
@@ -59,6 +61,22 @@ describe('connectionViewOf', () => {
         status: statusOf(ESandboxStatus.Waking),
       }).waking,
     ).toBe(true)
+  })
+
+  test('a tool call waiting on a starting sandbox is waiting for the sandbox', () => {
+    const status = { ...statusOf(ESandboxStatus.Waking), state: 'waiting-for-sandbox' }
+    expect(
+      connectionViewOf({
+        connection: ESessionConnection.Live,
+        status: status as unknown as SessionStatusOutput,
+      }).waitingForSandbox,
+    ).toBe(true)
+    expect(
+      connectionViewOf({
+        connection: ESessionConnection.Live,
+        status: statusOf(ESandboxStatus.Waking),
+      }).waitingForSandbox,
+    ).toBe(false)
   })
 
   test('a running sandbox and a session with no status are not waking', () => {
