@@ -86,6 +86,7 @@ files is expected.
 - `popover.tsx`: popovers use `rounded-xl shadow-lg ring-1 ring-border`, matching the session details floating card.
 - `popover.tsx`: a popover whose direct child is a `Command` drops its own padding and gap. Consumers do not pass `p-0 gap-0`.
 - `popover.tsx`: `size: 'default' | 'sm'`. `sm` is a tighter inset and gap (`p-1.5 gap-1`) for a popover that holds one inline control row.
+- `tooltip.tsx`: `Tooltip` defaults `disableHoverablePopup` to `true`. A tooltip closes when the pointer leaves its trigger, so it never blocks the control above it (a row's Archive tooltip covered the row above).
 - `sheet.tsx`: `SheetContent` owns `p-4`. `SheetHeader`/`SheetFooter` carry no padding, and `SheetHeader` reserves `pr-8` for the close button. Its top, left and right edges sit inside the safe-area insets (`--safe-area-*` from `base.css`), so a sheet never opens under the iOS status bar. The bottom edge stays at 0, and the body pads `max(1rem, var(--safe-area-bottom))` so its content clears the home indicator.
 - `drawer.tsx`: `DrawerContent` owns `p-4 gap-4`. `DrawerHeader`/`DrawerFooter` carry no padding.
 - `attachment.tsx`: content padding sits on the base of each size, not behind `has-data-[slot=attachment-content]`. The media override stays.
