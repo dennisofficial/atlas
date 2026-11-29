@@ -1,4 +1,5 @@
 import {
+  BookOpenTextIcon,
   BoxIcon,
   FileKeyIcon,
   GitPullRequestIcon,
@@ -11,6 +12,7 @@ import {
 
 export enum EProjectSettingsSection {
   Overview = 'overview',
+  Instructions = 'instructions',
   Sandbox = 'sandbox',
   Secrets = 'secrets',
   Files = 'files',
@@ -30,6 +32,11 @@ export const PROJECT_NAV: readonly ProjectNavItem[] = [
     section: EProjectSettingsSection.Overview,
     label: 'Overview',
     icon: LayoutDashboardIcon,
+  },
+  {
+    section: EProjectSettingsSection.Instructions,
+    label: 'Instructions',
+    icon: BookOpenTextIcon,
   },
   { section: EProjectSettingsSection.Sandbox, label: 'Sandbox', icon: BoxIcon },
   {

@@ -19,7 +19,6 @@ function columnsOf(input: ProjectSave) {
     baseBranch: input.baseBranch,
     additionalRepos,
     ...(input.description === undefined ? {} : { description: input.description }),
-    ...(input.shipBehavior === undefined ? {} : { shipBehavior: input.shipBehavior }),
   }
 }
 

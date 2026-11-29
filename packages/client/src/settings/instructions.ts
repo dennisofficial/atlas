@@ -8,7 +8,11 @@ export const INSTRUCTIONS_DESCRIPTION =
   "Loaded into every thread, before the repository's AGENTS.md files."
 export const GROUP_INSTRUCTIONS_DESCRIPTION =
   "Loaded into every thread on every project of this group, after the personal instructions and before the repository's AGENTS.md files."
+export const PROJECT_INSTRUCTIONS_DESCRIPTION =
+  "Loaded into every thread of this project, after the personal and group instructions and before the repository's AGENTS.md files."
 export const INHERITED_INSTRUCTIONS_DESCRIPTION = "Loaded first, before this group's text."
+export const PROJECT_INHERITED_INSTRUCTIONS_DESCRIPTION =
+  "Loaded first, in this order, before this project's text."
 
 export type TInstructionsDoc = { text: string; revision: number }
 

@@ -63,8 +63,8 @@ The headless client library that web, the TUI and the mobile app share.
   settings pages, in nav groups, labelled and searchable by label or keyword. `filterNav` keeps whatever a surface adds
   to an item, such as its icon.
 - `EProjectSettingsSection`, `PROJECT_SECTIONS`: the project settings sections in web order.
-- `EGroupSettingsSection`, `GROUP_SECTIONS`: the group settings sections, which inherit the project
-  sections and add the group-only ones.
+- `GROUP_SECTIONS`, `TGroupSection`: the group settings sections, which are the project sections
+  without the project-only ones.
 - `ESettingFieldKind`, `ISettingField`, `fieldValuesFrom({ fields, values })`, `fieldChanges({ saved, draft })`:
   the toggle, choice, range and text rows a settings page renders, read from and diffed into flat
   setting keys. `CONTEXT_FIELDS`, `EXPERIMENTAL_FIELDS`, `QUALITY_FIELDS` and
@@ -87,6 +87,8 @@ The headless client library that web, the TUI and the mobile app share.
 - `INSTRUCTIONS_CHAR_LIMIT`, `instructionsOf({ files, path?, decode })`, `charCountOf({ length, limit })`,
   `canSaveInstructions(args)`: one instructions document, its character budget, and whether a save is
   allowed. The page descriptions travel with them.
+- `inheritedInstructionsOf({ from, personal, group })`: the read-only personal and group texts a
+  project's instructions page shows, each with its label and a link to its scope.
 - `skillUsageKeyOf(target)`, `skillUsageTargetOf(layer)`, `withSkillUsage({ skills, usage })`:
   cache keys and scope mapping for the separate `skills.usage` query. Merge counts without
   blocking the list or losing inherited-layer metadata. Pending or failed usage leaves each
@@ -192,8 +194,7 @@ The headless client library that web, the TUI and the mobile app share.
 ### Edit a project or a group
 
 - `overviewDraftOf(project)`, `overviewSaveBodyOf({ project, draft })`, `overviewDraftsEqual`,
-  `overviewDraftIsValid`, `identityOf(project)`, `shipOptionsOf(behavior)`: the project overview
-  draft, its save body and its ship-behavior options, legacy merge included.
+  `overviewDraftIsValid`, `identityOf(project)`: the project overview draft and its save body.
 - `additionalRepositoryProblem({ value })`, `canAddAdditionalRepository`,
   `addAdditionalRepository`, `editAdditionalRepository`, `removeAdditionalRepository`: the
   additional-repositories list, capped at the wire limit.

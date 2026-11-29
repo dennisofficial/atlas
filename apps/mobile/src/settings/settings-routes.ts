@@ -1,5 +1,4 @@
 import {
-  EGroupSettingsSection,
   EProjectSettingsSection,
   ESettingsPage,
   GROUP_SECTIONS,
@@ -57,6 +56,7 @@ export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
   { name: 'project-settings/[projectId]/mcp', title: 'MCP' },
   { name: 'project-settings/[projectId]/access', title: 'Access', titleButtons: 2 },
   { name: 'project-settings/[projectId]/overview', title: 'Overview' },
+  { name: 'project-settings/[projectId]/instructions', title: 'Instructions' },
   { name: 'project-settings/[projectId]/repository-picker', title: 'Repository' },
   { name: 'project-settings/[projectId]/skills', title: 'Skills', titleButtons: 2 },
   { name: 'project-settings/[projectId]/skills/[skillId]', title: 'Skill' },
@@ -97,6 +97,8 @@ export const IOS_PROJECT_SECTION_ROUTES: Partial<Record<EProjectSettingsSection,
   [EProjectSettingsSection.Mcp]: ({ id }) => `/project-settings/${encodeURIComponent(id)}/mcp`,
   [EProjectSettingsSection.Overview]: ({ id }) =>
     `/project-settings/${encodeURIComponent(id)}/overview`,
+  [EProjectSettingsSection.Instructions]: ({ id }) =>
+    `/project-settings/${encodeURIComponent(id)}/instructions`,
   [EProjectSettingsSection.Skills]: ({ id }) =>
     `/project-settings/${encodeURIComponent(id)}/skills`,
   [EProjectSettingsSection.Sandbox]: ({ id }) =>
@@ -110,7 +112,7 @@ export const IOS_GROUP_SECTION_ROUTES: Partial<Record<TGroupSection, TRouteOfId>
   [EProjectSettingsSection.Mcp]: ({ id }) => `/group-settings/${encodeURIComponent(id)}/mcp`,
   [EProjectSettingsSection.Overview]: ({ id }) =>
     `/group-settings/${encodeURIComponent(id)}/overview`,
-  [EGroupSettingsSection.Instructions]: ({ id }) =>
+  [EProjectSettingsSection.Instructions]: ({ id }) =>
     `/group-settings/${encodeURIComponent(id)}/instructions`,
   [EProjectSettingsSection.Skills]: ({ id }) => `/group-settings/${encodeURIComponent(id)}/skills`,
   [EProjectSettingsSection.Sandbox]: ({ id }) =>

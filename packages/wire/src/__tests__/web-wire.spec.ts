@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   ENV_NAME_PATTERN,
-  EShipBehavior,
   mcpServerSchema,
   mcpUpsertSchema,
   projectSandboxSchema,
@@ -72,7 +71,7 @@ describe('web wire schemas', () => {
     }
   })
 
-  it('project defaults description and shipBehavior so an old payload still parses', () => {
+  it('project defaults description so an old payload still parses', () => {
     const parsed = projectSchema.parse({
       id: 'p',
       name: 'n',
@@ -85,7 +84,6 @@ describe('web wire schemas', () => {
     })
     expect(parsed.groupId).toBeNull()
     expect(parsed.description).toBe('')
-    expect(parsed.shipBehavior).toBe(EShipBehavior.OpenPullRequest)
   })
 
   it('mcp upsert validates the transport union', () => {

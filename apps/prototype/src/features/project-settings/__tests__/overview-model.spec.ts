@@ -1,13 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import { EShipBehavior, PROJECT } from '../fixtures/project-settings'
+import { PROJECT } from '../fixtures/project-settings'
 import {
   availableRepoSlugs,
   branchFromLabel,
   branchItems,
   defaultBranchLabel,
   draftsEqual,
-  isShipBehavior,
   repoSlug,
 } from '../overview-model'
 
@@ -40,7 +39,6 @@ describe('availableRepoSlugs', () => {
 describe('draftsEqual', () => {
   const base = {
     baseBranch: null,
-    shipBehavior: EShipBehavior.OpenPullRequest,
     additionalRepositories: ['a/b'],
   }
 
@@ -50,18 +48,8 @@ describe('draftsEqual', () => {
 
   test('detects each field changing', () => {
     expect(draftsEqual({ left: base, right: { ...base, baseBranch: 'staging' } })).toBe(false)
-    expect(draftsEqual({ left: base, right: { ...base, shipBehavior: EShipBehavior.Push } })).toBe(
-      false,
-    )
     expect(
       draftsEqual({ left: base, right: { ...base, additionalRepositories: ['a/b', 'c/d'] } }),
     ).toBe(false)
-  })
-})
-
-describe('isShipBehavior', () => {
-  test('accepts offered behaviors only', () => {
-    expect(isShipBehavior('push')).toBe(true)
-    expect(isShipBehavior('nope')).toBe(false)
   })
 })

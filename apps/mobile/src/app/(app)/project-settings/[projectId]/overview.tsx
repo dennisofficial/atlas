@@ -5,7 +5,6 @@ import {
   overviewDraftsEqual,
   overviewSaveBodyOf,
   pickedAdditionalRepository,
-  shipOptionsOf,
   type IProjectOverviewDraft,
 } from '@dltech/atlas-client/settings'
 import type { Project, ProjectGroup, ProjectUpdate } from '@dltech/atlas-wire/web'
@@ -21,7 +20,6 @@ import { GroupChoice, RepositoryFields } from '../../../../project-settings/over
 import { EProjectLoad, useProjectSettings } from '../../../../project-settings/use-project-settings'
 import { SESSIONS_HREF } from '../../../../navigation/tabs'
 import { EResourceState } from '../../../../settings/api-resource-state'
-import { ChoiceRow } from '../../../../settings/choice-row'
 import {
   ActionRow,
   EActionTone,
@@ -156,17 +154,6 @@ const ProjectForm = ({
             autoCorrect={false}
           />
         </View>
-        <Section title="Ship behavior">
-          <ChoiceRow
-            label="Ship behavior"
-            value={draft.shipBehavior}
-            options={shipOptionsOf(draft.shipBehavior).map((option) => ({
-              value: option.value,
-              label: option.label,
-            }))}
-            onChange={(shipBehavior) => handleChange({ ...draft, shipBehavior })}
-          />
-        </Section>
         {dirty ? (
           <Button label="Discard" onPress={() => handleChange(overviewDraftOf(project))} />
         ) : null}

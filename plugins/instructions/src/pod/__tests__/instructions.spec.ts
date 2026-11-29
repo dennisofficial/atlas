@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { EContextSlot } from '@dltech/atlas-core'
 
-import { GROUP_HEADER, PERSONAL_HEADER, projectHeader } from '..'
+import { GROUP_HEADER, PERSONAL_HEADER, PROJECT_HEADER, projectHeader } from '..'
 import {
   type FakeNode,
   fakeDaemon,
@@ -70,6 +70,36 @@ describe('the instructions plugin', () => {
       `${GROUP_HEADER}\n\nthe group ships on Fridays`,
       `${projectHeader('/repo/AGENTS.md')}\n\nroot rules`,
       `${projectHeader('/repo/apps/AGENTS.md')}\n\napp rules`,
+    ])
+  })
+
+  it('orders personal, group, project, then the AGENTS.md files', async () => {
+    const daemon = fakeDaemon(repo({ '/repo/AGENTS.md': file('root rules') }))
+    const blocks = await turn({
+      ctx: daemon.ctx,
+      options: personal('be brief', 'the group ships on Fridays', 'use the staging database'),
+      projectDirectory: '/repo',
+    })
+
+    expect(blocks).toEqual([
+      `${PERSONAL_HEADER}\n\nbe brief`,
+      `${GROUP_HEADER}\n\nthe group ships on Fridays`,
+      `${PROJECT_HEADER}\n\nuse the staging database`,
+      `${projectHeader('/repo/AGENTS.md')}\n\nroot rules`,
+    ])
+  })
+
+  it('drops the project block when the project has no instructions', async () => {
+    const daemon = fakeDaemon(repo({ '/repo/AGENTS.md': file('root rules') }))
+    const blocks = await turn({
+      ctx: daemon.ctx,
+      options: personal('be brief', null, '  '),
+      projectDirectory: '/repo',
+    })
+
+    expect(blocks).toEqual([
+      `${PERSONAL_HEADER}\n\nbe brief`,
+      `${projectHeader('/repo/AGENTS.md')}\n\nroot rules`,
     ])
   })
 
@@ -313,6 +343,7 @@ describe('the instructions plugin', () => {
         return 'be brief'
       },
       group: async () => null,
+      project: async () => null,
     }
 
     await turn({ ctx: daemon.ctx, options, projectDirectory: '/repo' })
@@ -338,6 +369,9 @@ describe('the instructions plugin', () => {
           throw new Error('cloud is down')
         },
         group: async () => {
+          throw new Error('cloud is down')
+        },
+        project: async () => {
           throw new Error('cloud is down')
         },
       },

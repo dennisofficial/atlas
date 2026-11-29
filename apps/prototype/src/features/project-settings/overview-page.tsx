@@ -15,7 +15,6 @@ import { BranchPicker } from './overview-branch-picker'
 import { DangerZone } from './overview-danger-zone'
 import { draftsEqual, EOverviewPicker, repoSlug, type OverviewDraft } from './overview-model'
 import { RepositoryCard } from './overview-repository-card'
-import { ShipSelect } from './overview-ship-select'
 
 export interface OverviewPageProps {
   initial?: ProjectFixture
@@ -35,7 +34,7 @@ export function OverviewPage({ initial = PROJECT, draftOverride, openPicker }: O
   const handleSave = () => setSaved(draft)
 
   return (
-    <SettingsPage title="Overview" description="The repository threads work in, and how they ship.">
+    <SettingsPage title="Overview" description="The repository threads work in.">
       <RepositoryCard repo={initial} />
       <SettingsCard
         footer={
@@ -63,17 +62,6 @@ export function OverviewPage({ initial = PROJECT, draftOverride, openPicker }: O
             value={draft.baseBranch}
             onChange={(baseBranch) => update({ baseBranch })}
             defaultOpen={openPicker === EOverviewPicker.Branch}
-          />
-        </SettingsRow>
-        <SettingsRow
-          title="Ship behavior"
-          htmlFor="project-ship"
-          description="What happens when a thread finishes."
-        >
-          <ShipSelect
-            id="project-ship"
-            value={draft.shipBehavior}
-            onChange={(shipBehavior) => update({ shipBehavior })}
           />
         </SettingsRow>
         <SettingsRow

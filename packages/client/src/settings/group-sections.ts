@@ -1,13 +1,7 @@
 import { EProjectSettingsSection } from './project-sections'
 import type { INavGroup } from './settings-pages'
 
-export enum EGroupSettingsSection {
-  Instructions = 'instructions',
-}
-
-export type TGroupSection =
-  | Exclude<EProjectSettingsSection, EProjectSettingsSection.PullRequests>
-  | EGroupSettingsSection
+export type TGroupSection = Exclude<EProjectSettingsSection, EProjectSettingsSection.PullRequests>
 
 export type IGroupSectionItem = {
   section: TGroupSection
@@ -22,7 +16,7 @@ export const GROUP_NAV_GROUPS: INavGroup<IGroupSectionItem>[] = [
   {
     label: 'Agent',
     items: [
-      { section: EGroupSettingsSection.Instructions, label: 'Instructions' },
+      { section: EProjectSettingsSection.Instructions, label: 'Instructions' },
       { section: EProjectSettingsSection.Skills, label: 'Skills' },
     ],
   },

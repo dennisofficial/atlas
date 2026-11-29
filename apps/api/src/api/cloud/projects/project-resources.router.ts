@@ -5,6 +5,8 @@ import {
   projectFileMountSetSchema,
   projectRepoTreeSchema,
   projectIdInputSchema,
+  projectInstructionSaveSchema,
+  projectInstructionSchema,
   projectMcpServerKeySchema,
   projectMcpServerPutSchema,
   projectSandboxSaveSchema,
@@ -23,6 +25,8 @@ import {
   type ProjectFileMountSetInput,
   type ProjectRepoTree,
   type ProjectIdInput,
+  type ProjectInstruction,
+  type ProjectInstructionSave,
   type ProjectMcpServerKey,
   type ProjectMcpServerPut,
   type ProjectSandbox,
@@ -47,6 +51,7 @@ import { isGithubBudgetParked, withGithubRequestBudget } from '@dltech/atlas-git
 import { GithubRequestCoordinator } from '@dltech/atlas-github'
 import { GithubUserReadFailed } from '@dltech/atlas-github'
 import { ProjectFileMountsService } from './project-file-mounts.service'
+import { ProjectInstructionsService } from './project-instructions.service'
 import { ProjectResourcesService } from './project-resources.service'
 import { ProjectSettingsService } from './project-settings.service'
 import { ProjectsService } from './projects.service'
@@ -59,6 +64,7 @@ export class ProjectResourcesRouter {
     private readonly settings: ProjectSettingsService,
     private readonly fileMounts: ProjectFileMountsService,
     private readonly projects: ProjectsService,
+    private readonly instructions: ProjectInstructionsService,
     private readonly githubReads: GithubRepoReads,
     private readonly githubBudget: GithubRequestCoordinator,
   ) {}
@@ -84,6 +90,22 @@ export class ProjectResourcesRouter {
     @Ctx() ctx: SessionTrpcCtx,
   ): Promise<void> {
     await this.settings.patch({ userId: ctx.auth.userId, ...input })
+  }
+
+  @Query({ input: projectIdInputSchema, output: projectInstructionSchema })
+  readInstructions(
+    @Input() input: ProjectIdInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<ProjectInstruction> {
+    return this.instructions.read({ userId: ctx.auth.userId, ...input })
+  }
+
+  @Mutation({ input: projectInstructionSaveSchema, output: z.void() })
+  async saveInstructions(
+    @Input() input: ProjectInstructionSave,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<void> {
+    await this.instructions.save({ userId: ctx.auth.userId, ...input })
   }
 
   @Query({ input: projectIdInputSchema, output: layeredSettingsSchema })

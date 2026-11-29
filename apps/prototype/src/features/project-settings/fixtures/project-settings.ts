@@ -4,12 +4,6 @@ import {
   type LibrarySecret,
 } from '../../settings/fixtures/settings-library'
 
-export enum EShipBehavior {
-  OpenPullRequest = 'open-pr',
-  Push = 'push',
-  Merge = 'merge',
-}
-
 export interface GithubRepo {
   owner: string
   name: string
@@ -21,7 +15,6 @@ export interface GithubRepo {
 
 export interface ProjectFixture extends GithubRepo {
   baseBranch: string | null
-  shipBehavior: EShipBehavior
   additionalRepositories: readonly string[]
 }
 
@@ -132,7 +125,6 @@ export const PROJECT_BRANCHES: readonly string[] = [
 export const PROJECT: ProjectFixture = {
   ...ATLAS_REPO,
   baseBranch: null,
-  shipBehavior: EShipBehavior.OpenPullRequest,
   additionalRepositories: ['dennisofficial/atlas-docs'],
 }
 
@@ -144,7 +136,6 @@ const RS_CRM: ProjectFixture = {
   defaultBranch: 'main',
   avatarUrl: DENNIS_AVATAR,
   baseBranch: null,
-  shipBehavior: EShipBehavior.OpenPullRequest,
   additionalRepositories: ['dennisofficial/atlas-docs'],
 }
 
@@ -156,28 +147,6 @@ export const PROJECTS_BY_ID: Readonly<Record<string, ProjectFixture>> = {
 export function projectById(projectId: string): ProjectFixture | null {
   return Object.hasOwn(PROJECTS_BY_ID, projectId) ? (PROJECTS_BY_ID[projectId] ?? null) : null
 }
-
-export const SHIP_BEHAVIORS: readonly {
-  value: EShipBehavior
-  label: string
-  description: string
-}[] = [
-  {
-    value: EShipBehavior.OpenPullRequest,
-    label: 'Open pull request',
-    description: 'Push the branch and open a PR for review.',
-  },
-  {
-    value: EShipBehavior.Push,
-    label: 'Push branch',
-    description: 'Push the branch. You open the PR.',
-  },
-  {
-    value: EShipBehavior.Merge,
-    label: 'Merge',
-    description: 'Merge into the base branch when checks pass.',
-  },
-]
 
 export interface SandboxSize {
   vcpus: number

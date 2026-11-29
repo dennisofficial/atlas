@@ -214,7 +214,6 @@ export const project: Project = {
   additionalRepos: [],
   groupId: null,
   description: 'Production sidebar verification',
-  shipBehavior: 'open-pull-request' as Project['shipBehavior'],
   createdAt,
   updatedAt,
 }

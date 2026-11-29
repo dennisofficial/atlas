@@ -24,6 +24,9 @@ export const PROTO_SAMPLES: Record<string, ProtoSample[]> = {
     { label: 'atlas', path: '/projects/atlas/settings/overview' },
     { label: 'rs-crm', path: '/projects/rs-crm/settings/overview' },
   ],
+  '/projects/[projectId]/settings/instructions': [
+    { label: 'atlas', path: '/projects/atlas/settings/instructions' },
+  ],
   '/projects/[projectId]/settings/sandbox': [
     { label: 'atlas', path: '/projects/atlas/settings/sandbox' },
     { label: 'rs-crm', path: '/projects/rs-crm/settings/sandbox' },
