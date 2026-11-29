@@ -15,9 +15,8 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 
-const { SettingsTopBar } = await import('../settings-top-bar')
-const { ProjectSettingsShell } = await import('../../project-settings/project-settings-shell')
-const { EProjectSettingsSection } = await import('../../project-settings/project-settings-nav')
+const { SettingsBackLink } = await import('../shell/settings-back-link')
+const { SidebarProvider } = await import('@dltech/atlas-ui/components/sidebar')
 const { rememberReturnPath } = await import('../../shell/return-path')
 
 async function backHrefOf(node: ReactNode): Promise<string | null> {
@@ -33,31 +32,29 @@ async function backHrefOf(node: ReactNode): Promise<string | null> {
   return href
 }
 
-const projectShell = (
-  <ProjectSettingsShell projectId="prj_1" active={EProjectSettingsSection.Overview} title="" bare>
-    {null}
-  </ProjectSettingsShell>
+const backLink = (
+  <SidebarProvider>
+    <SettingsBackLink />
+  </SidebarProvider>
 )
 
 describe('Back to Atlas', () => {
   it('returns to the thread the operator left from', async () => {
     rememberReturnPath('/threads/thr_1')
-    expect(await backHrefOf(<SettingsTopBar />)).toBe('/threads/thr_1')
-    expect(await backHrefOf(projectShell)).toBe('/threads/thr_1')
+    expect(await backHrefOf(backLink)).toBe('/threads/thr_1')
   })
 
   it('keeps the query of the page the operator left from', async () => {
     rememberReturnPath('/threads/new?project=prj_1')
-    expect(await backHrefOf(<SettingsTopBar />)).toBe('/threads/new?project=prj_1')
+    expect(await backHrefOf(backLink)).toBe('/threads/new?project=prj_1')
   })
 
   it('falls back to the thread list when nothing was remembered', async () => {
-    expect(await backHrefOf(<SettingsTopBar />)).toBe('/threads')
-    expect(await backHrefOf(projectShell)).toBe('/threads')
+    expect(await backHrefOf(backLink)).toBe('/threads')
   })
 
   it('ignores a stored value that is not an in-app path', async () => {
     sessionStorage.setItem('atlas:return-path', '//evil.example/threads')
-    expect(await backHrefOf(<SettingsTopBar />)).toBe('/threads')
+    expect(await backHrefOf(backLink)).toBe('/threads')
   })
 })

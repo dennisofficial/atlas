@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EGroupSettingsSection, GROUP_SECTIONS } from '../group-sections'
-import { EProjectSettingsSection, PROJECT_SECTIONS } from '../project-sections'
+import { EGroupSettingsSection, GROUP_NAV_GROUPS, GROUP_SECTIONS } from '../group-sections'
+import { EProjectSettingsSection, PROJECT_NAV_GROUPS, PROJECT_SECTIONS } from '../project-sections'
 import { ESettingsPage, SETTINGS_NAV, filterNav, labelOfPage } from '../settings-pages'
 
 const ALL_PAGES = Object.values(ESettingsPage)
@@ -23,15 +23,18 @@ describe('settings pages', () => {
     expect(memory.flatMap((group) => group.items.map((item) => item.page))).toEqual([
       ESettingsPage.Memory,
     ])
-    const library = filterNav({ groups: SETTINGS_NAV, query: 'library' })
-    expect(library.flatMap((group) => group.items.map((item) => item.page))).toEqual([
+    const environment = filterNav({ groups: SETTINGS_NAV, query: 'environment' })
+    expect(environment.flatMap((group) => group.items.map((item) => item.page))).toEqual([
+      ESettingsPage.Sandbox,
       ESettingsPage.Access,
-      ESettingsPage.Groups,
+      ESettingsPage.Integrations,
     ])
-    const qual = filterNav({ groups: SETTINGS_NAV, query: 'qual' })
-    expect(qual.flatMap((group) => group.items.map((item) => item.page))).toEqual([
-      ESettingsPage.Quality,
-    ])
+    for (const query of ['qual', 'classifier', 'agent', 'routines']) {
+      const found = filterNav({ groups: SETTINGS_NAV, query })
+      expect(found.flatMap((group) => group.items.map((item) => item.page))).toContain(
+        ESettingsPage.Behaviour,
+      )
+    }
     expect(filterNav({ groups: SETTINGS_NAV, query: 'zzz' })).toEqual([])
     expect(filterNav({ groups: SETTINGS_NAV, query: '  ' })).toEqual(SETTINGS_NAV)
   })
@@ -43,21 +46,27 @@ describe('settings pages', () => {
 })
 
 describe('project sections', () => {
-  it('orders every section', () => {
-    expect(PROJECT_SECTIONS.map((item) => item.section)).toEqual(
-      Object.values(EProjectSettingsSection),
+  it('lists every section once, grouped', () => {
+    expect([...PROJECT_SECTIONS.map((item) => item.section)].sort()).toEqual(
+      [...Object.values(EProjectSettingsSection)].sort(),
     )
+    expect(PROJECT_NAV_GROUPS.map((group) => group.label)).toEqual([
+      'Project',
+      'Agent',
+      'Environment',
+    ])
   })
 })
 
 describe('group sections', () => {
   it('inherits the project sections and adds instructions', () => {
+    expect(GROUP_NAV_GROUPS.map((group) => group.label)).toEqual(['Group', 'Agent', 'Environment'])
     expect(GROUP_SECTIONS.map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
       EGroupSettingsSection.Instructions,
+      EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,
-      EProjectSettingsSection.Skills,
       EProjectSettingsSection.Mcp,
     ])
   })

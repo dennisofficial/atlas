@@ -47,7 +47,7 @@ export function NewSkillDialog({
         <DialogHeader>
           <DialogTitle>New skill</DialogTitle>
           <DialogDescription>
-            Creates an empty folder with a bare SKILL.md. No template — you write the skill.
+            Creates an empty folder with a bare SKILL.md. No template. You write the skill.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1.5">

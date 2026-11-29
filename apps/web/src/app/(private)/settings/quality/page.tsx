@@ -1,5 +1,6 @@
-import { QualityPage } from '@/features/settings/pages/quality'
+import { SettingsRedirect } from '@/features/settings/settings-redirect'
+import { ESettingsPage } from '@/features/settings/settings-nav'
 
 export default function Page() {
-  return <QualityPage />
+  return <SettingsRedirect to={ESettingsPage.Behaviour} />
 }

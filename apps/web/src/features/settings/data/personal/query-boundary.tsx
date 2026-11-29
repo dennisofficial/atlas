@@ -65,25 +65,19 @@ export function QueryBody<TData>({
 export function QueryPage<TData>({
   query,
   title,
-  description,
   actions,
   skeleton,
   children,
 }: {
   query: CloudQuery<TData>
   title: string
-  description?: ReactNode
   actions?: ReactNode
   skeleton: ReactNode
   children: (data: TData) => ReactNode
 }) {
   if (query.state === EQueryState.Ready) return <>{children(query.data)}</>
   return (
-    <SettingsPage
-      title={title}
-      {...(description === undefined ? {} : { description })}
-      {...(actions === undefined ? {} : { actions })}
-    >
+    <SettingsPage {...(actions === undefined ? {} : { actions })}>
       <QueryBody query={query} label={title} skeleton={skeleton} className={PAGE_BODY_CLASS}>
         {children}
       </QueryBody>
@@ -106,7 +100,6 @@ export function QuerySection<TData>({
   skeleton: ReactNode
   children: (data: TData) => ReactNode
 }) {
-  if (query.state === EQueryState.Ready) return <>{children(query.data)}</>
   return (
     <SettingsSection
       title={title}

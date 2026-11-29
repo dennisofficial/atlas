@@ -11,10 +11,11 @@ import {
 import { CardRow, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import type { SettingScalar } from '@dltech/atlas-wire/web'
+import { router } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
 import { ChoiceRow } from '../../../settings/choice-row'
-import { Section } from '../../../settings/settings-parts'
+import { NavRow, Section } from '../../../settings/settings-parts'
 import { SettingFieldRows } from '../../../settings/setting-field-rows'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 import { useSettings } from '../../../settings/settings-provider'
@@ -81,6 +82,10 @@ export default function AgentScreen() {
             style={styles.input}
           />
         </CardRow>
+      </Section>
+      <Section title="Classifier and review">
+        <NavRow label="Classifier" onPress={() => router.push('/settings/classifier')} />
+        <NavRow label="Code quality" onPress={() => router.push('/settings/quality')} />
       </Section>
     </SettingsScroll>
   )

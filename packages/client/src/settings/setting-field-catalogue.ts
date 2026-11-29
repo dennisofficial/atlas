@@ -62,7 +62,7 @@ export const QUALITY_FIELDS: ISettingField[] = [
     key: 'quality.enabled',
     title: 'Code quality review',
     description:
-      'Runs whenever a classifier is set on the Classifier settings page, and is off without one. After a file write, the classifier reviews the changed scope against the enabled policies and may leave the agent a one-time nudge. It never blocks or reverts a write. A review sends metadata to PostHog for every account, with a hashed session link and no conversation text.',
+      'Runs whenever a classifier is set in the Classifier section of Behaviour, and is off without one. After a file write, the classifier reviews the changed scope against the enabled policies and may leave the agent a one-time nudge. It never blocks or reverts a write. A review sends metadata to PostHog for every account, with a hashed session link and no conversation text.',
     fallback: true,
   }),
 ]

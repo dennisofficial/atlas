@@ -2,7 +2,7 @@ import { CardRow } from '@dltech/atlas-ui/components/card'
 import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 
 import { PROFILE_GRID_CLASS, PROFILE_ROW_CLASS } from '../parts/account-profile-card'
-import { SettingsCard, SettingsSection } from '../settings-layout'
+import { SettingsSection } from '../settings-layout'
 import { ERowControl, RowCardSkeleton } from './primitives'
 
 const PROFILE_FIELD_WIDTHS = ['w-24', 'w-40', 'w-20', 'w-8', 'w-24']
@@ -22,17 +22,15 @@ export function AccountSkeleton() {
   return (
     <>
       <SettingsSection title="Profile">
-        <SettingsCard>
-          <CardRow className={PROFILE_ROW_CLASS}>
-            <Skeleton className="size-10 shrink-0 rounded-full" />
-            <div className={PROFILE_GRID_CLASS}>
-              {PROFILE_FIELD_WIDTHS.map((width) => (
-                <ProfileFieldSkeleton key={width + width.length} width={width} />
-              ))}
-            </div>
-            <Skeleton className="h-7 w-12 rounded-lg" />
-          </CardRow>
-        </SettingsCard>
+        <CardRow className={PROFILE_ROW_CLASS}>
+          <Skeleton className="size-10 shrink-0 rounded-full" />
+          <div className={PROFILE_GRID_CLASS}>
+            {PROFILE_FIELD_WIDTHS.map((width) => (
+              <ProfileFieldSkeleton key={width + width.length} width={width} />
+            ))}
+          </div>
+          <Skeleton className="h-7 w-12 rounded-lg" />
+        </CardRow>
       </SettingsSection>
       <SettingsSection title="Sign-in methods" description="How you can sign in to Atlas.">
         <RowCardSkeleton controls={[ERowControl.Button, ERowControl.Button]} media badge />

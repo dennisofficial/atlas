@@ -16,10 +16,10 @@ export const INHERIT_VALUE = 'default'
 
 export const SANDBOX_SETTING_KEYS = ['sandbox.vcpus', 'sandbox.memoryGb', 'sandbox.diskGb']
 
-export const SANDBOX_SIZE_TITLE = 'Sandbox size'
+export const SANDBOX_SIZE_TITLE = 'Size'
 export const SANDBOX_SIZE_DESCRIPTION =
   'The machine a new cloud sandbox boots on. Applies when a sandbox is created; resize a running one from its session.'
-export const SANDBOX_DISK_TITLE = 'Sandbox disk'
+export const SANDBOX_DISK_TITLE = 'Disk'
 export const SANDBOX_DISK_DESCRIPTION =
   'Disk size for new pods. Pods grow automatically when they fill up. Agent37 pods only.'
 
@@ -199,3 +199,10 @@ export const sizeSettingValuesOf = (size: ISandboxSize | null): Record<string, s
         'sandbox.vcpus': encodeSettingValue(size.vcpus),
         'sandbox.memoryGb': size.memoryGb === null ? null : encodeSettingValue(size.memoryGb),
       }
+
+export const sizeSettingChangesOf = (
+  size: ISandboxSize | null,
+): Record<string, SettingScalar | null> => ({
+  'sandbox.vcpus': size?.vcpus ?? null,
+  'sandbox.memoryGb': size?.memoryGb ?? null,
+})

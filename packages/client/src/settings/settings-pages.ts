@@ -6,72 +6,83 @@ export enum ESettingsPage {
   Memory = 'memory',
   ModelsEffort = 'models-effort',
   Providers = 'providers',
-  Classifier = 'classifier',
+  Sandbox = 'sandbox',
   Access = 'access',
   Groups = 'groups',
   Appearance = 'appearance',
   Notifications = 'notifications',
   Security = 'security',
-  Agent = 'agent',
+  Behaviour = 'behaviour',
   Experimental = 'experimental',
-  Quality = 'quality',
 }
 
 export type ISettingsPageItem = {
   page: ESettingsPage
   label: string
+  keywords?: readonly string[]
 }
 
-export type INavGroup<TItem extends { label: string }> = {
+type TSearchableItem = { label: string; keywords?: readonly string[] }
+
+export type INavGroup<TItem extends TSearchableItem> = {
   label?: string
   items: TItem[]
 }
 
+const BEHAVIOUR_KEYWORDS = [
+  'agent',
+  'images',
+  'context',
+  'routines',
+  'classifier',
+  'code quality',
+  'review',
+]
+
 export const SETTINGS_NAV: INavGroup<ISettingsPageItem>[] = [
   {
+    label: 'You',
     items: [
       { page: ESettingsPage.Account, label: 'Account' },
-      { page: ESettingsPage.Integrations, label: 'Integrations & MCP' },
+      { page: ESettingsPage.Security, label: 'Devices & Sessions' },
+      { page: ESettingsPage.Notifications, label: 'Notifications' },
+      { page: ESettingsPage.Appearance, label: 'Appearance' },
     ],
   },
   {
     label: 'Agent',
     items: [
+      { page: ESettingsPage.ModelsEffort, label: 'Models & Effort' },
+      { page: ESettingsPage.Providers, label: 'Providers' },
       { page: ESettingsPage.Instructions, label: 'Instructions' },
       { page: ESettingsPage.Skills, label: 'Skills' },
       { page: ESettingsPage.Memory, label: 'Memory' },
-      { page: ESettingsPage.ModelsEffort, label: 'Models & Effort' },
-      { page: ESettingsPage.Providers, label: 'Providers' },
-      { page: ESettingsPage.Classifier, label: 'Classifier' },
-      { page: ESettingsPage.Agent, label: 'Agent' },
-      { page: ESettingsPage.Quality, label: 'Code Quality' },
+      { page: ESettingsPage.Behaviour, label: 'Behaviour', keywords: BEHAVIOUR_KEYWORDS },
       { page: ESettingsPage.Experimental, label: 'Experimental' },
     ],
   },
   {
-    label: 'Library',
+    label: 'Environment',
     items: [
+      { page: ESettingsPage.Sandbox, label: 'Sandbox' },
       { page: ESettingsPage.Access, label: 'Access' },
-      { page: ESettingsPage.Groups, label: 'Groups' },
+      { page: ESettingsPage.Integrations, label: 'Integrations & MCP' },
     ],
   },
   {
-    label: 'Interface',
-    items: [
-      { page: ESettingsPage.Appearance, label: 'Appearance' },
-      { page: ESettingsPage.Notifications, label: 'Notifications' },
-    ],
-  },
-  {
-    label: 'Security',
-    items: [{ page: ESettingsPage.Security, label: 'Devices & Sessions' }],
+    label: 'Organization',
+    items: [{ page: ESettingsPage.Groups, label: 'Groups' }],
   },
 ]
 
 export const labelOfPage = (page: ESettingsPage): string =>
   SETTINGS_NAV.flatMap((group) => group.items).find((item) => item.page === page)?.label ?? page
 
-export const filterNav = <TItem extends { label: string }>({
+const matchesQuery = ({ item, needle }: { item: TSearchableItem; needle: string }): boolean =>
+  item.label.toLowerCase().includes(needle) ||
+  (item.keywords ?? []).some((keyword) => keyword.toLowerCase().includes(needle))
+
+export const filterNav = <TItem extends TSearchableItem>({
   groups,
   query,
 }: {
@@ -85,7 +96,7 @@ export const filterNav = <TItem extends { label: string }>({
       const groupMatches = group.label?.toLowerCase().includes(needle) ?? false
       const items = groupMatches
         ? group.items
-        : group.items.filter((item) => item.label.toLowerCase().includes(needle))
+        : group.items.filter((item) => matchesQuery({ item, needle }))
       return { ...group, items }
     })
     .filter((group) => group.items.length > 0)

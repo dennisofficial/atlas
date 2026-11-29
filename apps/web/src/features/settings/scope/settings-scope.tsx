@@ -55,9 +55,3 @@ export const sectionHrefOf = (args: { scope: SettingsScope; section: string }): 
   args.scope.kind === 'project'
     ? `/projects/${encodeURIComponent(args.scope.projectId)}/settings/${args.section}`
     : `/groups/${encodeURIComponent(args.scope.groupId)}/settings/${args.section}`
-
-export const PERSONAL_HREF_OF_SECTION: Readonly<Record<string, string>> = {
-  access: '/settings/access',
-  skills: '/settings/skills',
-  mcp: '/settings/integrations',
-}

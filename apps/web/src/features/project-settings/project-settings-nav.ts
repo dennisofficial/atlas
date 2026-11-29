@@ -1,4 +1,8 @@
-import { EProjectSettingsSection, PROJECT_SECTIONS } from '@dltech/atlas-client/settings'
+import {
+  EProjectSettingsSection,
+  type INavGroup,
+  PROJECT_NAV_GROUPS,
+} from '@dltech/atlas-client/settings'
 import {
   BoxIcon,
   GitPullRequestIcon,
@@ -26,10 +30,16 @@ const ICONS: Record<EProjectSettingsSection, LucideIcon> = {
   [EProjectSettingsSection.PullRequests]: GitPullRequestIcon,
 }
 
-export const PROJECT_NAV: readonly ProjectNavItem[] = PROJECT_SECTIONS.map((item) => ({
-  ...item,
-  icon: ICONS[item.section],
-}))
+export const PROJECT_NAV_GROUPS_WITH_ICONS: INavGroup<ProjectNavItem>[] = PROJECT_NAV_GROUPS.map(
+  (group) => ({
+    ...(group.label === undefined ? {} : { label: group.label }),
+    items: group.items.map((item) => ({ ...item, icon: ICONS[item.section] })),
+  }),
+)
+
+export const PROJECT_NAV: readonly ProjectNavItem[] = PROJECT_NAV_GROUPS_WITH_ICONS.flatMap(
+  (group) => group.items,
+)
 
 const PROJECT_SETTINGS_PATH = /^\/projects\/[^/]+\/settings\/([^/]+)/
 

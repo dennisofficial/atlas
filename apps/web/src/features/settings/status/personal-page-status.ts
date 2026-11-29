@@ -2,14 +2,11 @@ import { ESettingsPage } from '../settings-nav'
 import { EPageStatus, type PageStatusInfo } from './page-status-kind'
 
 export const PERSONAL_PAGE_STATUS = {
-  [ESettingsPage.Account]: {
-    status: EPageStatus.Partial,
-    detail: 'Name, email and GitHub login are real. Thread count is not reported yet.',
-  },
+  [ESettingsPage.Account]: { status: EPageStatus.Live },
   [ESettingsPage.Integrations]: {
-    status: EPageStatus.Partial,
+    status: EPageStatus.Live,
     detail:
-      'The GitHub connection is real (connect GitHub from the terminal with `atlas`). MCP servers are saved to your account and reach every sandbox, including running ones; sign in here to servers that ask for OAuth.',
+      'MCP servers are saved to your account and reach every sandbox, including running ones.',
   },
   [ESettingsPage.Instructions]: {
     status: EPageStatus.Live,
@@ -25,9 +22,10 @@ export const PERSONAL_PAGE_STATUS = {
     detail: 'Saved to your account and delivered to every sandbox when it starts.',
   },
   [ESettingsPage.Providers]: { status: EPageStatus.Live },
-  [ESettingsPage.Classifier]: {
+  [ESettingsPage.Sandbox]: {
     status: EPageStatus.Live,
-    detail: 'Saved to your account and read by every new session.',
+    detail:
+      'Saved to your account and applied when a sandbox is created. A group or project value wins.',
   },
   [ESettingsPage.Access]: {
     status: EPageStatus.Live,
@@ -41,18 +39,17 @@ export const PERSONAL_PAGE_STATUS = {
   [ESettingsPage.Appearance]: {
     status: EPageStatus.Stored,
     detail:
-      'The theme is applied to this page; density, font size and motion are saved but not applied yet.',
+      'File icons apply in the app. The theme shows on this page only. Density, code font size, diff stat and reduce motion are saved without effect.',
   },
-  [ESettingsPage.Notifications]: { status: EPageStatus.Stored },
-  [ESettingsPage.Agent]: {
+  [ESettingsPage.Notifications]: {
     status: EPageStatus.Live,
-    detail: 'Saved to your account and delivered to every sandbox when it starts.',
+    detail: 'Read when Atlas decides whether to notify you.',
+  },
+  [ESettingsPage.Behaviour]: {
+    status: EPageStatus.Live,
+    detail: 'Saved to your account. The agent and the classifier read it in every new session.',
   },
   [ESettingsPage.Experimental]: {
-    status: EPageStatus.Live,
-    detail: 'Saved to your account and delivered to every sandbox when it starts.',
-  },
-  [ESettingsPage.Quality]: {
     status: EPageStatus.Live,
     detail: 'Saved to your account and delivered to every sandbox when it starts.',
   },

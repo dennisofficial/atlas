@@ -9,7 +9,7 @@ import {
   type ProviderSignInControl,
 } from '../data/personal/use-provider-sign-in'
 import type { ProviderInfo } from '../fixtures/settings-agent'
-import { SettingsCard, SettingsRow } from '../settings-layout'
+import { SettingsRow } from '../settings-layout'
 import { ProviderAddMenu } from './provider-add-menu'
 import { EKeyDialogMode, type KeyDialogResult, ProviderKeyDialog } from './provider-key-dialog'
 import { ProviderSignInPanel } from './provider-sign-in-panel'
@@ -65,7 +65,7 @@ export function UnconnectedProviders({
 }) {
   if (providers.length === 0) return null
   return (
-    <SettingsCard>
+    <>
       {providers.map((provider) => (
         <UnconnectedRow
           key={provider.id}
@@ -74,6 +74,6 @@ export function UnconnectedProviders({
           onAddKey={(result) => onAddKey({ provider, result })}
         />
       ))}
-    </SettingsCard>
+    </>
   )
 }

@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { signInMethodsOf, type ISignInMethodIds } from './sign-in-methods'
 
-export const UNREACHABLE = 'Could not reach Atlas Cloud — check your connection and retry.'
+export const UNREACHABLE = 'Could not reach Atlas Cloud. Check your connection and retry.'
 export const SESSION_NOT_FRESH = 'SESSION_NOT_FRESH'
 export const SIGN_IN_AGAIN = 'Sign out and back in, then remove this sign-in method.'
 export const RESET_LINK_FAILED = 'Could not send the reset link'

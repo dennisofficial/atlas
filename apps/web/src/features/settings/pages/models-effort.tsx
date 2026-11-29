@@ -20,17 +20,16 @@ import {
 } from '../data/personal/models-settings'
 import { QueryPage } from '../data/personal/query-boundary'
 import { useCloudSettings } from '@/lib/cloud-settings'
-import { useSettingsDraft } from '../data/personal/use-settings-draft'
+import { useAutosaveSettings } from '../data/personal/use-autosave-settings'
 import { ModelsSkeleton } from '../skeletons/agent-skeletons'
-import { ConfigFooter } from '../parts/agent-config-footer'
 import { ProviderAlert } from '../parts/models/provider-alert'
 import { ProvidersEmpty } from '../parts/models/providers-empty'
 import { ROLE_GROUPS } from '../parts/models/role-groups'
 import { RoleRow } from '../parts/models/role-row'
-import { SettingsCard, SettingsPage, SettingsSection } from '../settings-layout'
+import { SaveStatus } from '../layout/save-status'
+import { SettingsPage, SettingsSection } from '../settings-layout'
 
 const TITLE = 'Models & Effort'
-const DESCRIPTION = 'Choose which model each part of the agent runs on and how hard it thinks.'
 
 export function ModelsEffortPage() {
   const settings = useCloudSettings()
@@ -41,12 +40,7 @@ export function ModelsEffortPage() {
   )
   const picker = useModelPicker({ currentIds })
   return (
-    <QueryPage
-      query={settings.query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<ModelsSkeleton />}
-    >
+    <QueryPage query={settings.query} title={TITLE} skeleton={<ModelsSkeleton />}>
       {(values) => <ModelsEditor values={values} save={settings.save} picker={picker} />}
     </QueryPage>
   )
@@ -61,17 +55,15 @@ export function ModelsEditor({
   save: (changes: SettingChanges) => Promise<void>
   picker: ModelPicker
 }) {
-  const { draft, saving, handleSave } = useSettingsDraft({
+  const { value, setValue, status } = useAutosaveSettings({
     values,
     fromValues: modelsDraftFrom,
     toChanges: modelsChanges,
     save,
   })
-  const { value, setValue } = draft
   const models = picker.options.models
   const choices = useMemo(() => resolveRoles({ draft: value, models }), [value, models])
   const owner = staleOwnerOf(choices)
-  const dirty = draft.dirty && !saving
   const expired =
     owner !== undefined &&
     picker.options.reconnectProviders.includes(providerNameOf(owner.choice.ref.providerId))
@@ -96,7 +88,7 @@ export function ModelsEditor({
   if (!picker.ready) return <ModelsSkeleton />
   if (models.length === 0)
     return (
-      <SettingsPage title={TITLE} description={DESCRIPTION}>
+      <SettingsPage>
         <ProvidersEmpty />
       </SettingsPage>
     )
@@ -109,7 +101,7 @@ export function ModelsEditor({
   }
 
   return (
-    <SettingsPage title={TITLE} description={DESCRIPTION}>
+    <SettingsPage actions={<SaveStatus status={status} />}>
       {owner === undefined ? null : (
         <ProviderAlert
           owner={owner}
@@ -124,20 +116,17 @@ export function ModelsEditor({
       )}
       {ROLE_GROUPS.map((group) => (
         <SettingsSection key={group.title} title={group.title}>
-          <SettingsCard size="sm">
-            {group.roles.map((role) => (
-              <RoleRow
-                key={roleKey(role)}
-                role={role}
-                choice={choiceOf({ choices, role })}
-                picker={picker}
-                actions={actions}
-              />
-            ))}
-          </SettingsCard>
+          {group.roles.map((role) => (
+            <RoleRow
+              key={roleKey(role)}
+              role={role}
+              choice={choiceOf({ choices, role })}
+              picker={picker}
+              actions={actions}
+            />
+          ))}
         </SettingsSection>
       ))}
-      <ConfigFooter dirty={dirty} onDiscard={draft.discard} onSave={() => void handleSave()} />
     </SettingsPage>
   )
 }

@@ -38,3 +38,24 @@ export const projectGroupAssignSchema = z.strictObject({
   groupId: z.string().min(1).nullable(),
 })
 export type ProjectGroupAssign = z.infer<typeof projectGroupAssignSchema>
+
+const sandboxUsageValuesShape = {
+  vcpus: z.number().int().nullable(),
+  memoryGb: z.number().int().nullable(),
+  diskGb: z.number().int().nullable(),
+}
+
+export const sandboxUsageSchema = z.object({
+  groups: z.array(
+    z.object({ id: z.string().min(1), name: z.string().min(1), ...sandboxUsageValuesShape }),
+  ),
+  projects: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      groupId: z.string().nullable(),
+      ...sandboxUsageValuesShape,
+    }),
+  ),
+})
+export type SandboxUsage = z.infer<typeof sandboxUsageSchema>

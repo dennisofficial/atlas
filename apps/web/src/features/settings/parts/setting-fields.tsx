@@ -1,7 +1,6 @@
 'use client'
 
 import { Input } from '@dltech/atlas-ui/components/input'
-import { Slider } from '@dltech/atlas-ui/components/slider'
 import { Switch } from '@dltech/atlas-ui/components/switch'
 
 import {
@@ -11,6 +10,7 @@ import {
 } from '../data/personal/setting-fields'
 import { ChoiceSelect } from './agent-choice-select'
 import { SettingsRow } from '../settings-layout'
+import { SettingRangeControl } from './setting-range-control'
 
 function FieldControl({
   field,
@@ -33,26 +33,8 @@ function FieldControl({
           onChange={onChange}
         />
       )
-    case ESettingFieldKind.Range: {
-      const handleValueChange = (next: number | readonly number[]) =>
-        onChange(typeof next === 'number' ? next : (next[0] ?? field.min))
-      return (
-        <div className="flex w-56 items-center gap-3">
-          <Slider
-            aria-label={field.title}
-            min={field.min}
-            max={field.max}
-            step={field.step}
-            value={Number(value)}
-            onValueChange={handleValueChange}
-          />
-          <span className="w-16 shrink-0 text-right font-mono text-xs text-muted-foreground">
-            {value}
-            {field.unit}
-          </span>
-        </div>
-      )
-    }
+    case ESettingFieldKind.Range:
+      return <SettingRangeControl field={field} value={Number(value)} onCommit={onChange} />
     case ESettingFieldKind.Text:
       return (
         <Input

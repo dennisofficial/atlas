@@ -6,21 +6,20 @@ import { providerLabelOf } from '@dltech/atlas-core'
 import type { SettingChanges, SettingValues } from '@/lib/cloud-settings'
 import { api, cloudCall } from '@/lib/api-client'
 
-import { QueryPage, QuerySection } from '../data/personal/query-boundary'
-import { useProviderAccounts } from '../data/personal/provider-accounts-query'
-import { useCloudSettings } from '@/lib/cloud-settings'
-import { useSettingsDraft } from '../data/personal/use-settings-draft'
 import {
   createApiKeyAccount,
   EAccountKind,
   replaceApiKey,
   type Account,
-} from '../data/personal/accounts-api'
-import { errorMessageOf } from '../data/personal/error-message'
-import { NotificationsSkeleton } from '../skeletons/agent-skeletons'
-import { SettingsPage } from '../settings-layout'
-import { ClassifierCard } from '../parts/classifier/classifier-card'
-import { ClassifierCredentialRow } from '../parts/classifier/classifier-credential-row'
+} from '../../data/personal/accounts-api'
+import { errorMessageOf } from '../../data/personal/error-message'
+import { QueryBody } from '../../data/personal/query-boundary'
+import { useProviderAccounts } from '../../data/personal/provider-accounts-query'
+import { usePendingSettings } from '../../data/personal/use-autosave-settings'
+import { ESaveState, type AutosaveRun, type AutosaveStatus } from '../../layout/use-autosave'
+import { SettingsStack } from '../../settings-layout'
+import { ClassifierCard } from '../classifier/classifier-card'
+import { ClassifierCredentialRow } from '../classifier/classifier-credential-row'
 import {
   classifierAvailabilityIn,
   classifierChanges,
@@ -28,58 +27,68 @@ import {
   classifierSettingsFrom,
   providerIdOf,
   type ClassifierTestLine,
-} from '../parts/classifier/classifier-copy'
+} from '../classifier/classifier-copy'
+import { ClassifierSkeleton } from './classifier-skeleton'
 
 const TITLE = 'Classifier'
 const DESCRIPTION =
   'One model answers the yes or no questions behind skill suggestion and the Jev code review. It is never your chat model.'
 
-export function ClassifierPage() {
-  const settings = useCloudSettings()
+export function ClassifierStack({
+  values,
+  save,
+  run,
+  status,
+}: {
+  values: SettingValues
+  save: (changes: SettingChanges) => Promise<void>
+  run: AutosaveRun
+  status: AutosaveStatus
+}) {
   const accounts = useProviderAccounts()
   return (
-    <QueryPage
-      query={settings.query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<NotificationsSkeleton />}
-    >
-      {(values) => (
-        <QuerySection query={accounts} title={TITLE} skeleton={<NotificationsSkeleton />}>
-          {(data) => (
-            <ClassifierEditor
-              values={values}
-              save={settings.save}
-              accounts={data.accounts}
-              reloadAccounts={accounts.reload}
-            />
-          )}
-        </QuerySection>
-      )}
-    </QueryPage>
+    <SettingsStack title={TITLE} description={DESCRIPTION}>
+      <QueryBody query={accounts} label={TITLE} skeleton={<ClassifierSkeleton />}>
+        {(data) => (
+          <ClassifierEditor
+            values={values}
+            save={save}
+            run={run}
+            saving={status.state === ESaveState.Saving}
+            accounts={data.accounts}
+            reloadAccounts={accounts.reload}
+          />
+        )}
+      </QueryBody>
+    </SettingsStack>
   )
 }
 
 function ClassifierEditor({
   values,
   save,
+  run,
+  saving,
   accounts,
   reloadAccounts,
 }: {
   values: SettingValues
   save: (changes: SettingChanges) => Promise<void>
+  run: AutosaveRun
+  saving: boolean
   accounts: readonly Account[]
   reloadAccounts: () => void
 }) {
-  const { draft, saving, handleSave } = useSettingsDraft({
+  const { value, setValue } = usePendingSettings({
     values,
     fromValues: classifierSettingsFrom,
     toChanges: classifierChanges,
     save,
+    run,
   })
   const [lastTest, setLastTest] = useState<ClassifierTestLine | null>(null)
   const [testing, setTesting] = useState(false)
-  const stored = draft.value.model
+  const stored = value.model
   const model = classifierModelOf(stored)
   const availability = classifierAvailabilityIn({ stored, accounts })
   const skillsSuggest = values.get('skills.suggest') !== false
@@ -91,7 +100,6 @@ function ClassifierEditor({
       : accounts.find(
           (account) => account.provider === model.provider && account.kind === EAccountKind.ApiKey,
         )
-
   const planOnly =
     model !== undefined &&
     accounts.some(
@@ -101,8 +109,7 @@ function ClassifierEditor({
   const handleTest = async () => {
     setTesting(true)
     try {
-      const result = await cloudCall(api.classifier.test.mutate())
-      setLastTest(result)
+      setLastTest(await cloudCall(api.classifier.test.mutate()))
     } catch (error) {
       setLastTest({ ok: false, fault: 'unreachable', detail: errorMessageOf(error) })
     } finally {
@@ -141,22 +148,17 @@ function ClassifierEditor({
     ) : null
 
   return (
-    <SettingsPage title={TITLE} description={DESCRIPTION}>
-      <ClassifierCard
-        stored={stored}
-        accounts={accounts}
-        lastTest={lastTest}
-        skillsSuggest={skillsSuggest}
-        qualityEnabled={qualityEnabled}
-        dirty={draft.dirty}
-        saving={saving}
-        testing={testing}
-        credentialRow={credentialRow}
-        onPickModel={(next) => draft.setValue({ model: next })}
-        onTest={() => void handleTest()}
-        onSave={() => void handleSave()}
-        onDiscard={draft.discard}
-      />
-    </SettingsPage>
+    <ClassifierCard
+      stored={stored}
+      accounts={accounts}
+      lastTest={lastTest}
+      skillsSuggest={skillsSuggest}
+      qualityEnabled={qualityEnabled}
+      saving={saving}
+      testing={testing}
+      credentialRow={credentialRow}
+      onPickModel={(next) => setValue({ model: next })}
+      onTest={() => void handleTest()}
+    />
   )
 }

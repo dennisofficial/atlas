@@ -4,11 +4,7 @@ import { useCallback, useState } from 'react'
 import { CheckIcon, CopyIcon } from 'lucide-react'
 
 import { EMarkdownEditorVariant, MarkdownEditor } from '@dltech/atlas-ui/ai/markdown-editor'
-import {
-  INSTRUCTIONS_DESCRIPTION,
-  canSaveInstructions,
-  charCountOf,
-} from '@dltech/atlas-client/settings'
+import { canSaveInstructions, charCountOf } from '@dltech/atlas-client/settings'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
@@ -92,8 +88,6 @@ function InstructionsEditor({ doc, onSaved }: { doc: InstructionsDoc; onSaved: (
 
   return (
     <SettingsPage
-      title="Instructions"
-      description={INSTRUCTIONS_DESCRIPTION}
       actions={
         <>
           <CharCount length={draft.value.length} />

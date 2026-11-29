@@ -12,17 +12,17 @@ type StatusCopy = { title: string; body: string; icon: LucideIcon }
 const STATUS_COPY: Record<Exclude<EPageStatus, EPageStatus.Live>, StatusCopy> = {
   [EPageStatus.Mock]: {
     title: 'Preview only',
-    body: "This page shows sample data. Changes aren't saved and aren't hooked up to Atlas Cloud yet.",
+    body: "This page shows sample data. Changes aren't saved.",
     icon: EyeIcon,
   },
   [EPageStatus.Stored]: {
     title: 'Saved to Atlas Cloud',
-    body: "Changes persist to your account, but the cloud harness doesn't read this setting yet.",
+    body: 'Changes persist to your account. Some settings here have no effect in Atlas.',
     icon: CloudCheckIcon,
   },
   [EPageStatus.Partial]: {
-    title: 'Partly connected',
-    body: 'Some of this page is saved to Atlas Cloud; the rest still shows sample data.',
+    title: 'Partly applied',
+    body: 'Some settings here take effect. The rest are saved without effect.',
     icon: SplitIcon,
   },
 }

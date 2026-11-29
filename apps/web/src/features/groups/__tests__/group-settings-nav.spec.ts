@@ -14,9 +14,9 @@ describe('group settings nav', () => {
     expect(GROUP_NAV.map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
       EGroupSettingsSection.Instructions,
+      EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,
-      EProjectSettingsSection.Skills,
       EProjectSettingsSection.Mcp,
     ])
     expect(GROUP_NAV.map((item) => item.section)).not.toContain(

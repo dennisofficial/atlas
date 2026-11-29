@@ -22,7 +22,7 @@ import { Switch } from '@dltech/atlas-ui/components/switch'
 import { McpOauthControl, McpSignOutItem } from './mcp-oauth-control'
 import type { McpOauth } from '../data/shared/use-mcp-oauth'
 import type { McpServer } from '../fixtures/settings-mcp'
-import { Mono, SettingsCard, SettingsRow } from '../settings-layout'
+import { Mono, SettingsRow } from '../settings-layout'
 
 export function McpServerList({
   servers,
@@ -50,7 +50,7 @@ export function McpServerList({
   }
 
   return (
-    <SettingsCard>
+    <>
       {servers.map((server) => (
         <SettingsRow
           key={server.id}
@@ -96,6 +96,6 @@ export function McpServerList({
           }
         />
       ))}
-    </SettingsCard>
+    </>
   )
 }

@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
 import { listNotifyDevices, setNotifyDeviceEnabled } from '../../sessions/data/notify-api'
-import { SettingsCard, SettingsRow, SettingsSection } from '../settings-layout'
+import { SettingsRow, SettingsSection } from '../settings-layout'
 
 const TITLE = 'Devices'
 const DESCRIPTION = 'Where Atlas reaches you when no Atlas window is in front of you.'
@@ -36,34 +36,32 @@ export function NotifyDevicesCard() {
 
   return (
     <SettingsSection title={TITLE} description={DESCRIPTION}>
-      <SettingsCard>
-        {devices.length === 0 ? (
-          <SettingsRow
-            title={query.state === EQueryState.Loading ? 'Loading devices…' : 'No devices yet'}
-            description="Turn notifications on in the app or the browser and the device appears here."
-          />
-        ) : (
-          devices.map((device) => {
-            const enabled = overrides[device.id] ?? device.enabled
-            return (
-              <SettingsRow
-                key={device.id}
-                title={device.label}
-                description={notifyDeviceDetailOf({ kind: device.kind, enabled })}
-                control={
-                  <Switch
-                    checked={enabled}
-                    onCheckedChange={(next) =>
-                      void handleToggle({ deviceId: device.id, enabled: next })
-                    }
-                    aria-label={`${device.label} notifications`}
-                  />
-                }
-              />
-            )
-          })
-        )}
-      </SettingsCard>
+      {devices.length === 0 ? (
+        <SettingsRow
+          title={query.state === EQueryState.Loading ? 'Loading devices…' : 'No devices yet'}
+          description="Turn notifications on in the app or the browser and the device appears here."
+        />
+      ) : (
+        devices.map((device) => {
+          const enabled = overrides[device.id] ?? device.enabled
+          return (
+            <SettingsRow
+              key={device.id}
+              title={device.label}
+              description={notifyDeviceDetailOf({ kind: device.kind, enabled })}
+              control={
+                <Switch
+                  checked={enabled}
+                  onCheckedChange={(next) =>
+                    void handleToggle({ deviceId: device.id, enabled: next })
+                  }
+                  aria-label={`${device.label} notifications`}
+                />
+              }
+            />
+          )
+        })
+      )}
     </SettingsSection>
   )
 }

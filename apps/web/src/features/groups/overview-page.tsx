@@ -18,11 +18,11 @@ import { runAction } from '@/features/settings/data/shared/run-action'
 import { useGroupContext } from './data/group-context'
 import { GROUPS_HREF } from './group-settings-nav'
 import {
-  SettingsCard,
+  ERowLayout,
   SettingsRow,
   SettingsSection,
   UnsavedHint,
-} from '@/features/project-settings/settings-layout'
+} from '@/features/settings/settings-layout'
 
 function NoProjects() {
   return (
@@ -60,41 +60,34 @@ export function GroupOverviewPage() {
   return (
     <>
       <SettingsSection
-        title="Overview"
-        description="A group shares its access, settings, skills and MCP servers with every project in it."
-      >
-        <SettingsCard
-          footer={
+        footer={
+          dirty ? (
             <>
-              <UnsavedHint visible={dirty} />
-              {dirty ? (
-                <Button variant="ghost" size="sm" onClick={() => setName(group.name)}>
-                  Discard
-                </Button>
-              ) : null}
-              <Button
-                size="sm"
-                disabled={!dirty || invalid || saving}
-                onClick={() => void handleSave()}
-              >
+              <UnsavedHint visible />
+              <Button variant="ghost" size="sm" onClick={() => setName(group.name)}>
+                Discard
+              </Button>
+              <Button size="sm" disabled={invalid || saving} onClick={() => void handleSave()}>
                 Save
               </Button>
             </>
-          }
-        >
-          <SettingsRow
-            title="Name"
-            htmlFor="group-name"
-            description="Shown on the groups page and on every project in the group."
-          >
+          ) : undefined
+        }
+      >
+        <SettingsRow
+          title="Name"
+          htmlFor="group-name"
+          description="Shown on the groups page and on every project in the group."
+          layout={ERowLayout.Field}
+          control={
             <Input
               id="group-name"
               aria-invalid={invalid || undefined}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
-          </SettingsRow>
-        </SettingsCard>
+          }
+        />
       </SettingsSection>
       <SettingsSection
         title="Projects"
@@ -110,16 +103,15 @@ export function GroupOverviewPage() {
           </Button>
         }
       >
-        <SettingsCard>
-          {projects.length === 0 ? (
-            <NoProjects />
-          ) : (
-            projects.map((project) => (
-              <SettingsRow
-                key={project.id}
-                title={project.name}
-                description={project.repo ?? 'No repository'}
-              >
+        {projects.length === 0 ? (
+          <NoProjects />
+        ) : (
+          projects.map((project) => (
+            <SettingsRow
+              key={project.id}
+              title={project.name}
+              description={project.repo ?? 'No repository'}
+              control={
                 <Button
                   variant="outline"
                   size="sm"
@@ -130,10 +122,10 @@ export function GroupOverviewPage() {
                 >
                   Open
                 </Button>
-              </SettingsRow>
-            ))
-          )}
-        </SettingsCard>
+              }
+            />
+          ))
+        )}
       </SettingsSection>
     </>
   )

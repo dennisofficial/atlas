@@ -1,4 +1,5 @@
-import type { ProjectGroup, ProjectGroupSave } from '@dltech/atlas-wire'
+import type { ProjectGroup, ProjectGroupSave, SandboxUsage } from '@dltech/atlas-wire'
+import { decodeSettingValue } from '@dltech/atlas-wire/web'
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import { db, isUniqueViolation, type Row } from '@dltech/atlas-db'
 import { PROJECT_NOT_FOUND, ProjectsService } from '../projects/projects.service'
@@ -14,6 +15,12 @@ const toProjectGroup = (args: {
   name: args.row.name,
   projectIds: [...args.projectIds],
 })
+
+const numberOf = (value: string | undefined): number | null => {
+  if (value === undefined) return null
+  const decoded = decodeSettingValue(value)
+  return typeof decoded === 'number' ? decoded : null
+}
 
 const withGroupNameConflict = async <T>(run: () => Promise<T>): Promise<T> => {
   try {
@@ -86,5 +93,40 @@ export class GroupsService {
       groupId: args.groupId,
     })
     if (row === null) throw new NotFoundException(PROJECT_NOT_FOUND)
+  }
+
+  async sandboxUsage(args: { userId: string }): Promise<SandboxUsage> {
+    const [groups, projects] = await Promise.all([
+      db.orm.public.ProjectGroup.where({ userId: args.userId })
+        .orderBy((row) => row.name.asc())
+        .all(),
+      db.orm.public.Project.where({ ownerUserId: args.userId })
+        .orderBy((row) => row.name.asc())
+        .all(),
+    ])
+    const settings = await Promise.all(
+      groups.map((group) => db.orm.public.GroupSetting.where({ groupId: group.id }).all()),
+    )
+    return {
+      groups: groups.map((group, index) => {
+        const valueOf = (key: string) =>
+          numberOf(settings[index]?.find((row) => row.key === key)?.value)
+        return {
+          id: group.id,
+          name: group.name,
+          vcpus: valueOf('sandbox.vcpus'),
+          memoryGb: valueOf('sandbox.memoryGb'),
+          diskGb: valueOf('sandbox.diskGb'),
+        }
+      }),
+      projects: projects.map((project) => ({
+        id: project.id,
+        name: project.name,
+        groupId: project.groupId,
+        vcpus: project.sandboxVcpus,
+        memoryGb: project.sandboxMemoryGb,
+        diskGb: project.sandboxDiskGb,
+      })),
+    }
   }
 }

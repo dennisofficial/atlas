@@ -34,12 +34,9 @@ import { ProviderCard, type ProviderCardActions } from '../parts/provider-card'
 import type { KeyDialogResult } from '../parts/provider-key-dialog'
 import { UnconnectedProviders } from '../parts/provider-unconnected'
 import { ProvidersSkeleton } from '../skeletons/library-skeletons'
-import { SettingsPage, SettingsSection } from '../settings-layout'
+import { SettingsPage, SettingsSection, SettingsStack } from '../settings-layout'
 
 const TITLE = 'Providers'
-const DESCRIPTION =
-  'Where Atlas gets model access. Each provider uses one account: the one marked In use.'
-
 const IDLE_CONTROL: ProviderSignInControl = {
   flow: { status: EProviderSignInState.Idle },
   start: () => {},
@@ -59,12 +56,7 @@ function useProviderSignIns(onChanged: () => void): Record<string, ProviderSignI
 export function ProvidersPage() {
   const query = useProviderAccounts()
   return (
-    <QueryPage
-      query={query}
-      title={TITLE}
-      description={DESCRIPTION}
-      skeleton={<ProvidersSkeleton />}
-    >
+    <QueryPage query={query} title={TITLE} skeleton={<ProvidersSkeleton />}>
       {(data) => <ProvidersContent data={data} reload={query.reload} />}
     </QueryPage>
   )
@@ -181,22 +173,20 @@ function ProvidersContent({
   )
 
   return (
-    <SettingsPage title={TITLE} description={DESCRIPTION}>
+    <SettingsPage>
       {connected.length > 0 ? (
-        <SettingsSection title="Connected">
-          <div className="flex flex-col gap-4">
-            {connected.map((provider) => (
-              <ProviderCard
-                key={provider.id}
-                provider={provider}
-                accounts={accountsOf(provider)}
-                inUseId={data.active[provider.id] ?? null}
-                signIn={signIns[provider.id] ?? IDLE_CONTROL}
-                actions={actionsFor(provider)}
-              />
-            ))}
-          </div>
-        </SettingsSection>
+        <SettingsStack title="Connected">
+          {connected.map((provider) => (
+            <ProviderCard
+              key={provider.id}
+              provider={provider}
+              accounts={accountsOf(provider)}
+              inUseId={data.active[provider.id] ?? null}
+              signIn={signIns[provider.id] ?? IDLE_CONTROL}
+              actions={actionsFor(provider)}
+            />
+          ))}
+        </SettingsStack>
       ) : null}
       {unconnected.length > 0 ? (
         <SettingsSection

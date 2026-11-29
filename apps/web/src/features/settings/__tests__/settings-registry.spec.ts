@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { ESettingsPage, SETTINGS_NAV, hrefOfPage, settingsPageOfPath } from '../settings-nav'
@@ -56,5 +56,13 @@ describe('settings route paths', () => {
     for (const page of ALL_PAGES) {
       expect(existsSync(join(SETTINGS_APP_DIR, page, 'page.tsx'))).toBe(true)
     }
+  })
+
+  it('redirects the retired agent, classifier and quality pages to behaviour', () => {
+    for (const retired of ['agent', 'classifier', 'quality']) {
+      const source = readFileSync(join(SETTINGS_APP_DIR, retired, 'page.tsx'), 'utf8')
+      expect(source).toContain('<SettingsRedirect to={ESettingsPage.Behaviour} />')
+    }
+    expect(settingsPageOfPath('/settings/agent')).toBeNull()
   })
 })

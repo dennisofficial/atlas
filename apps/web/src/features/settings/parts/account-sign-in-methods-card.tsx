@@ -14,7 +14,7 @@ import type { ReactNode } from 'react'
 import { GoogleLogo } from '@/features/auth/google-logo'
 import type { SignInMethodIds } from '@/lib/auth-accounts'
 
-import { SettingsCard, SettingsRow } from '../settings-layout'
+import { SettingsRow } from '../settings-layout'
 
 export type SignInMethodHandlers = {
   busy: boolean
@@ -62,7 +62,7 @@ export function AccountSignInMethodsCard({
   handlers: SignInMethodHandlers
 }) {
   return (
-    <SettingsCard>
+    <>
       {signInMethodRowsOf({ methods, busy: handlers.busy }).map((row) => (
         <SettingsRow
           key={row.provider}
@@ -86,6 +86,6 @@ export function AccountSignInMethodsCard({
           }
         />
       ))}
-    </SettingsCard>
+    </>
   )
 }

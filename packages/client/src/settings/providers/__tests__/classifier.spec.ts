@@ -72,7 +72,7 @@ describe('classifierStatusOf', () => {
     const availability = classifierAvailabilityIn({ stored: TYPESAFE_DIRECT, accounts: [] })
     expect(classifierStatusOf(availability)).toEqual({
       tone: 'off',
-      text: 'Off — TypeSafe AI is not connected.',
+      text: 'Off: TypeSafe AI is not connected.',
     })
   })
 
@@ -83,7 +83,7 @@ describe('classifierStatusOf', () => {
     })
     expect(classifierStatusOf(availability)).toEqual({
       tone: 'off',
-      text: 'Off — OpenAI is connected by a plan, which cannot serve a classifier.',
+      text: 'Off: OpenAI is connected by a plan, which cannot serve a classifier.',
     })
   })
 
@@ -91,7 +91,7 @@ describe('classifierStatusOf', () => {
     const availability = classifierAvailabilityIn({ stored: 'openai/gpt-5', accounts: [] })
     expect(classifierStatusOf(availability)).toEqual({
       tone: 'off',
-      text: 'Off — the chosen model is not a decision model.',
+      text: 'Off: the chosen model is not a decision model.',
     })
   })
 })
@@ -127,10 +127,10 @@ describe('classifierSuggestionOf', () => {
 describe('classifierTestLineOf', () => {
   it('reads a pass and a fault', () => {
     expect(classifierTestLineOf({ ok: true, model: 'typesafe-ai/jev', ms: 210 })).toBe(
-      '● Working — typesafe-ai/jev, 210 ms',
+      '● Working: typesafe-ai/jev, 210 ms',
     )
     expect(classifierTestLineOf({ ok: false, fault: 'rejected', detail: '401: refused' })).toBe(
-      'Off — 401: refused',
+      'Off: 401: refused',
     )
     expect(classifierTestLineOf(null)).toBeUndefined()
   })
@@ -141,15 +141,15 @@ describe('classifierFeaturesOf', () => {
     expect(classifierFeaturesOf({ on: false, skillsSuggest: true, qualityEnabled: true })).toEqual([
       {
         label: 'Skill suggestion',
-        state: 'Off — no classifier',
+        state: 'Off: no classifier',
         href: '/settings/skills',
         linkLabel: 'Skills',
       },
       {
         label: 'Jev code review',
-        state: 'Off — no classifier',
-        href: '/settings/quality',
-        linkLabel: 'Code Quality',
+        state: 'Off: no classifier',
+        href: '/settings/behaviour',
+        linkLabel: 'Code quality',
       },
     ])
   })
@@ -157,7 +157,7 @@ describe('classifierFeaturesOf', () => {
   it('reads each feature switch once the classifier is on', () => {
     const rows = classifierFeaturesOf({ on: true, skillsSuggest: true, qualityEnabled: false })
     expect(rows[0]?.state).toBe('On with the classifier')
-    expect(rows[1]?.state).toBe('Off — its own switch is off')
+    expect(rows[1]?.state).toBe('Off: its own switch is off')
   })
 })
 

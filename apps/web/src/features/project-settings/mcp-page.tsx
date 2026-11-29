@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { ArrowUpRightIcon, EllipsisIcon, GlobeIcon, PlugIcon, TerminalIcon } from 'lucide-react'
 
-import { EConfigLayer, EMcpTransportKind } from '@dltech/atlas-wire/web'
+import { EMcpTransportKind } from '@dltech/atlas-wire/web'
 import { Badge } from '@dltech/atlas-ui/components/badge'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { CardRow } from '@dltech/atlas-ui/components/card'
@@ -23,6 +23,7 @@ import {
 import { Switch } from '@dltech/atlas-ui/components/switch'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
+import { SourceLabel } from '@/features/settings/parts/layers/source-label'
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { rowOfServer, type McpRow } from '@/features/settings/data/shared/mcp-mapping'
 import { runAction } from '@/features/settings/data/shared/run-action'
@@ -31,21 +32,16 @@ import { useMcpOauth, type McpOauth } from '@/features/settings/data/shared/use-
 import {
   InheritedLayers,
   InheritedRow,
-  OverriddenBadge,
 } from '@/features/settings/parts/layers/inherited-layer-section'
 import { McpOauthControl, McpSignOutItem } from '@/features/settings/parts/mcp-oauth-control'
 import { McpOauthResult } from '@/features/settings/parts/mcp-oauth-result'
-import {
-  sectionHrefOf,
-  useSettingsScope,
-  type SettingsScope,
-} from '@/features/settings/scope/settings-scope'
+import { useSettingsScope, type SettingsScope } from '@/features/settings/scope/settings-scope'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useScopedMcp, type ScopedMcp } from './data/use-scoped-mcp'
 import { AddMcpServerDialog, type McpServerDraft } from './mcp-add-dialog'
 import { McpPageSkeleton } from './project-skeletons'
-import { SettingsCard, SettingsSection } from './settings-layout'
+import { SettingsSection } from '@/features/settings/settings-layout'
 
 function ServerRow({
   server,
@@ -118,17 +114,13 @@ function ServersEmpty() {
 function InheritedMcp({ scope }: { scope: SettingsScope }) {
   const layers = useMcpLayers(scope)
   if (layers.state !== EQueryState.Ready) return null
-  const own = scope.kind === 'project' ? EConfigLayer.Project : EConfigLayer.Group
   return (
     <InheritedLayers
-      layers={layers.data.filter((entry) => entry.layer !== own)}
+      layers={layers.data}
+      scope={scope}
+      page="mcp"
       keyOf={(server) => server.name}
-      editHrefOf={({ layer, owner }) => {
-        if (layer === EConfigLayer.Personal) return '/settings/integrations'
-        if (layer !== EConfigLayer.Group || owner.id === null) return null
-        return sectionHrefOf({ scope: { kind: 'group', groupId: owner.id }, section: 'mcp' })
-      }}
-      renderRow={({ item }) => {
+      renderRow={({ item, source }) => {
         const row = rowOfServer(item)
         return (
           <InheritedRow key={item.name} shadow={item.overriddenBy}>
@@ -143,7 +135,7 @@ function InheritedMcp({ scope }: { scope: SettingsScope }) {
               <span className="font-mono text-sm font-medium">{item.name}</span>
               <span className="truncate font-mono text-xs text-muted-foreground">{row.target}</span>
             </div>
-            {item.overriddenBy === null ? null : <OverriddenBadge shadow={item.overriddenBy} />}
+            <SourceLabel source={source} />
           </InheritedRow>
         )
       }}
@@ -168,14 +160,9 @@ function McpContent({
     void runAction({ work: () => mcp.toggle(args) })
   const handleRemove = (id: string) =>
     void runAction({ work: () => mcp.remove(id), success: `Removed ${id}` })
-  const description =
-    scope.kind === 'project'
-      ? 'Project servers override your group and personal servers.'
-      : 'Group servers reach every project in this group and override your personal servers.'
   return (
     <SettingsSection
-      title="MCP"
-      description={description}
+      title="Servers"
       actions={
         <>
           <Button
@@ -192,21 +179,19 @@ function McpContent({
       }
     >
       {auth === null ? null : <McpOauthResult owner={auth.owner} reload={auth.reload} />}
-      <SettingsCard>
-        {servers.length === 0 ? (
-          <ServersEmpty />
-        ) : (
-          servers.map((server) => (
-            <ServerRow
-              key={server.id}
-              server={server}
-              auth={auth}
-              onToggle={(enabled) => handleToggle({ id: server.id, enabled })}
-              onRemove={() => handleRemove(server.id)}
-            />
-          ))
-        )}
-      </SettingsCard>
+      {servers.length === 0 ? (
+        <ServersEmpty />
+      ) : (
+        servers.map((server) => (
+          <ServerRow
+            key={server.id}
+            server={server}
+            auth={auth}
+            onToggle={(enabled) => handleToggle({ id: server.id, enabled })}
+            onRemove={() => handleRemove(server.id)}
+          />
+        ))
+      )}
     </SettingsSection>
   )
 }

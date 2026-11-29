@@ -1,7 +1,8 @@
 import {
   EGroupSettingsSection,
   EProjectSettingsSection,
-  GROUP_SECTIONS as SHARED_GROUP_SECTIONS,
+  GROUP_NAV_GROUPS,
+  type INavGroup,
   type TGroupSection,
 } from '@dltech/atlas-client/settings'
 import {
@@ -31,14 +32,18 @@ const ICONS: Record<TGroupSection, LucideIcon> = {
   [EProjectSettingsSection.Mcp]: PlugIcon,
 }
 
-export const GROUP_NAV: readonly GroupNavItem[] = SHARED_GROUP_SECTIONS.map((item) => ({
-  ...item,
-  icon: ICONS[item.section],
-}))
-
-export const GROUP_SECTIONS: readonly TGroupSection[] = SHARED_GROUP_SECTIONS.map(
-  (item) => item.section,
+export const GROUP_NAV_GROUPS_WITH_ICONS: INavGroup<GroupNavItem>[] = GROUP_NAV_GROUPS.map(
+  (group) => ({
+    ...(group.label === undefined ? {} : { label: group.label }),
+    items: group.items.map((item) => ({ ...item, icon: ICONS[item.section] })),
+  }),
 )
+
+export const GROUP_NAV: readonly GroupNavItem[] = GROUP_NAV_GROUPS_WITH_ICONS.flatMap(
+  (group) => group.items,
+)
+
+export const GROUP_SECTIONS: readonly TGroupSection[] = GROUP_NAV.map((item) => item.section)
 
 const GROUP_SETTINGS_PATH = /^\/groups\/[^/]+\/settings\/([^/]+)/
 

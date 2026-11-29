@@ -19,7 +19,7 @@ import { Input } from '@dltech/atlas-ui/components/input'
 import { Label } from '@dltech/atlas-ui/components/label'
 
 import { initialsOf } from '../session/initials'
-import { SettingsCard, Mono } from '../settings-layout'
+import { Mono } from '../settings-layout'
 
 type Profile = {
   name: string
@@ -116,24 +116,19 @@ export function AccountProfileCard({
   onSave: (name: string) => Promise<boolean>
 }) {
   return (
-    <SettingsCard>
-      <CardRow className={PROFILE_ROW_CLASS}>
-        <Avatar size="lg">
-          <AvatarFallback>{initialsOf(profile.name)}</AvatarFallback>
-        </Avatar>
-        <div className={PROFILE_GRID_CLASS}>
-          <ProfileField label="Name">{profile.name}</ProfileField>
-          <ProfileField label="Email">{profile.email}</ProfileField>
-          <ProfileField label="GitHub">
-            <Mono>{githubLogin ?? 'Not connected'}</Mono>
-          </ProfileField>
-          <ProfileField label="Threads">
-            <Mono>{NOT_AVAILABLE}</Mono>
-          </ProfileField>
-          <ProfileField label="Member since">{memberSince ?? NOT_AVAILABLE}</ProfileField>
-        </div>
-        <EditProfileDialog profile={profile} saving={saving} onSave={onSave} />
-      </CardRow>
-    </SettingsCard>
+    <CardRow className={PROFILE_ROW_CLASS}>
+      <Avatar size="lg">
+        <AvatarFallback>{initialsOf(profile.name)}</AvatarFallback>
+      </Avatar>
+      <div className={PROFILE_GRID_CLASS}>
+        <ProfileField label="Name">{profile.name}</ProfileField>
+        <ProfileField label="Email">{profile.email}</ProfileField>
+        <ProfileField label="GitHub">
+          <Mono>{githubLogin ?? 'Not connected'}</Mono>
+        </ProfileField>
+        <ProfileField label="Member since">{memberSince ?? NOT_AVAILABLE}</ProfileField>
+      </div>
+      <EditProfileDialog profile={profile} saving={saving} onSave={onSave} />
+    </CardRow>
   )
 }

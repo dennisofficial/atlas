@@ -9,7 +9,7 @@ import {
   overridesLabelOf,
   shadowedBelowOf,
 } from '@dltech/atlas-client/settings'
-import { InheritedLayers, InheritedRow, OverriddenBadge } from '../inherited-layer-section'
+import { InheritedLayers, InheritedRow } from '../inherited-layer-section'
 
 const PERSONAL = { layer: EConfigLayer.Personal, owner: { id: null, name: 'Personal' } }
 const GROUP = { layer: EConfigLayer.Group, owner: { id: 'grp-1', name: 'Comp AI' } }
@@ -56,37 +56,66 @@ describe('layer copy', () => {
 })
 
 describe('InheritedLayers', () => {
-  it('renders one section per non-empty layer with the overridden badge', () => {
+  const scope = { kind: 'project', projectId: 'prj-1' } as const
+
+  it('renders one row per inherited item with its source label and no section of its own', () => {
     const html = renderToStaticMarkup(
       <InheritedLayers
+        scope={scope}
+        page="access"
         layers={[
-          { ...PERSONAL, items: [{ name: 'GITHUB_TOKEN', shadow: EConfigLayer.Project }] },
-          { ...GROUP, items: [] },
+          { ...PERSONAL, items: [{ name: 'GITHUB_TOKEN' }, { name: 'SHARED' }] },
+          { ...GROUP, items: [{ name: 'SHARED' }] },
+          { ...PROJECT, items: [] },
         ]}
         keyOf={(item) => item.name}
-        editHrefOf={() => '/settings/access'}
-        renderRow={({ item }) => (
-          <InheritedRow shadow={item.shadow}>
+        renderRow={({ item, source }) => (
+          <InheritedRow shadow={null}>
             <span>{item.name}</span>
-            {item.shadow === null ? null : <OverriddenBadge shadow={item.shadow} />}
+            <span>{source.label}</span>
           </InheritedRow>
         )}
       />,
     )
-    expect(html).toContain('From personal settings')
-    expect(html).not.toContain('From Comp AI group')
-    expect(html).toContain('Overridden by project')
-    expect(html).toContain('href="/settings/access"')
+    expect(html).toContain('Inherited')
+    expect(html).toContain('GITHUB_TOKEN')
+    expect(html).toContain('From Personal')
+    expect(html).toContain('Overridden by Comp AI')
+    expect(html).toContain('From Comp AI')
+    expect(html).not.toContain('From personal settings')
   })
 
-  it('renders nothing when every layer is empty', () => {
+  it('renders nothing when every inherited layer is empty', () => {
     const html = renderToStaticMarkup(
       <InheritedLayers
-        layers={[{ ...PERSONAL, items: [] }]}
-        keyOf={() => 'none'}
+        scope={scope}
+        page="skills"
+        layers={[
+          { ...PERSONAL, items: [] },
+          { ...PROJECT, items: [{ name: 'own' }] },
+        ]}
+        keyOf={(item) => item.name}
         renderRow={() => <InheritedRow shadow={null}>never</InheritedRow>}
       />,
     )
     expect(html).toBe('')
+  })
+
+  it('still lists inherited rows when the response has no layer for the current scope', () => {
+    const html = renderToStaticMarkup(
+      <InheritedLayers
+        scope={scope}
+        page="skills"
+        layers={[{ ...PERSONAL, items: [{ name: 'lint' }] }]}
+        keyOf={(item) => item.name}
+        renderRow={({ item, source }) => (
+          <InheritedRow shadow={null}>
+            {item.name}
+            {source.label}
+          </InheritedRow>
+        )}
+      />,
+    )
+    expect(html).toContain('From Personal')
   })
 })

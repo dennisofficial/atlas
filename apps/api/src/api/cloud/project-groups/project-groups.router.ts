@@ -4,11 +4,13 @@ import {
   projectGroupListSchema,
   projectGroupSaveSchema,
   projectGroupSchema,
+  sandboxUsageSchema,
   type ProjectGroup,
   type ProjectGroupAssign,
   type ProjectGroupKey,
   type ProjectGroupList,
   type ProjectGroupSave,
+  type SandboxUsage,
 } from '@dltech/atlas-wire'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { z } from 'zod'
@@ -23,6 +25,11 @@ export class ProjectGroupsRouter {
   @Query({ output: projectGroupListSchema })
   async list(@Ctx() ctx: SessionTrpcCtx): Promise<ProjectGroupList> {
     return { groups: await this.groups.list({ userId: ctx.auth.userId }) }
+  }
+
+  @Query({ output: sandboxUsageSchema })
+  sandboxUsage(@Ctx() ctx: SessionTrpcCtx): Promise<SandboxUsage> {
+    return this.groups.sandboxUsage({ userId: ctx.auth.userId })
   }
 
   @Mutation({ input: projectGroupSaveSchema, output: projectGroupSchema })

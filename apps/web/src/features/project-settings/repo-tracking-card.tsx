@@ -2,17 +2,17 @@
 
 import { ERepoTracking, type ProjectRepoTracking } from '@dltech/atlas-wire/web'
 
-import { SettingsCard, SettingsRow } from './settings-layout'
+import { SettingsRow } from '@/features/settings/settings-layout'
 
 const TRACKING_LABELS: Record<ERepoTracking, string> = {
   [ERepoTracking.App]: 'App webhook',
   [ERepoTracking.User]: 'User webhook',
-  [ERepoTracking.Polled]: 'Polled — refreshes every 60s while open',
+  [ERepoTracking.Polled]: 'Polled, refreshes every 60s while open',
 }
 
-export function RepoTrackingCard({ repos }: { repos: readonly ProjectRepoTracking[] }) {
+export function RepoTrackingRows({ repos }: { repos: readonly ProjectRepoTracking[] }) {
   return (
-    <SettingsCard>
+    <>
       {repos.map((binding) => (
         <SettingsRow
           key={binding.repo}
@@ -22,10 +22,13 @@ export function RepoTrackingCard({ repos }: { repos: readonly ProjectRepoTrackin
               <span className="font-mono text-xs">{binding.branch}</span>
             )
           }
-        >
-          <span className="text-sm text-muted-foreground">{TRACKING_LABELS[binding.tracking]}</span>
-        </SettingsRow>
+          control={
+            <span className="text-sm text-muted-foreground">
+              {TRACKING_LABELS[binding.tracking]}
+            </span>
+          }
+        />
       ))}
-    </SettingsCard>
+    </>
   )
 }

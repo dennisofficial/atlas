@@ -1,3 +1,5 @@
+import { ESettingsScopeKind } from '@dltech/atlas-client/settings'
+
 import type { AccountSummary } from '@/features/threads/data/model-options'
 
 import {
@@ -38,7 +40,7 @@ function Screen({
   ready?: boolean
 }) {
   return (
-    <SettingsShell>
+    <SettingsShell scope={{ kind: ESettingsScopeKind.Personal }}>
       <ModelsEditor
         values={settingsValuesOf(stored)}
         save={saveNothing}

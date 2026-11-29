@@ -65,11 +65,11 @@ export const classifierStatusOf = (availability: ClassifierAvailability): Classi
   if (availability.reason === EClassifierOffReason.PlanHasNoKey && provider !== undefined)
     return {
       tone: 'off',
-      text: `Off — ${labelOf(provider)} is connected by a plan, which cannot serve a classifier.`,
+      text: `Off: ${labelOf(provider)} is connected by a plan, which cannot serve a classifier.`,
     }
   if (availability.reason === EClassifierOffReason.NotConnected && provider !== undefined)
-    return { tone: 'off', text: `Off — ${labelOf(provider)} is not connected.` }
-  return { tone: 'off', text: `Off — ${availability.reason}.` }
+    return { tone: 'off', text: `Off: ${labelOf(provider)} is not connected.` }
+  return { tone: 'off', text: `Off: ${availability.reason}.` }
 }
 export const classifierModelItems = (): { value: string; label: string }[] => [
   { value: CLASSIFIER_OFF_VALUE, label: 'Off' },
@@ -86,11 +86,11 @@ export const classifierSuggestionOf = (
 }
 export const classifierTestLineOf = (line: ClassifierTestLine | null): string | undefined => {
   if (line === null) return undefined
-  return line.ok ? `● Working — ${line.model}, ${line.ms} ms` : `Off — ${line.detail}`
+  return line.ok ? `● Working: ${line.model}, ${line.ms} ms` : `Off: ${line.detail}`
 }
 const featureStateOf = (args: { on: boolean; own: boolean }): string => {
-  if (!args.on) return 'Off — no classifier'
-  return args.own ? 'On with the classifier' : 'Off — its own switch is off'
+  if (!args.on) return 'Off: no classifier'
+  return args.own ? 'On with the classifier' : 'Off: its own switch is off'
 }
 export const classifierFeaturesOf = (args: {
   on: boolean
@@ -106,8 +106,8 @@ export const classifierFeaturesOf = (args: {
   {
     label: 'Jev code review',
     state: featureStateOf({ on: args.on, own: args.qualityEnabled }),
-    href: '/settings/quality',
-    linkLabel: 'Code Quality',
+    href: '/settings/behaviour',
+    linkLabel: 'Code quality',
   },
 ]
 export const providerIdOf = (provider: string): EProviderId => {

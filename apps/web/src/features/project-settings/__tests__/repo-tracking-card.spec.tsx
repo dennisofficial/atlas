@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ERepoTracking } from '@dltech/atlas-wire/web'
 
-import { RepoTrackingCard } from '../repo-tracking-card'
+import { RepoTrackingRows } from '../repo-tracking-card'
 
 const html = renderToStaticMarkup(
-  <RepoTrackingCard
+  <RepoTrackingRows
     repos={[
       { repo: 'compai/app', branch: 'main', tracking: ERepoTracking.App },
       { repo: 'compai/hooked', tracking: ERepoTracking.User },
@@ -15,14 +15,14 @@ const html = renderToStaticMarkup(
   />,
 )
 
-describe('RepoTrackingCard', () => {
+describe('RepoTrackingRows', () => {
   it('names the repo, its branch and the transport in force for every binding', () => {
     expect(html).toContain('compai/app')
     expect(html).toContain('main')
     expect(html).toContain('App webhook')
     expect(html).toContain('compai/hooked')
     expect(html).toContain('User webhook')
-    expect(html).toContain('Polled — refreshes every 60s while open')
+    expect(html).toContain('Polled, refreshes every 60s while open')
   })
 
   it('reports the state without offering a control', () => {

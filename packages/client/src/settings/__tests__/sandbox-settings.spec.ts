@@ -22,6 +22,7 @@ import {
   savedSizeValueOf,
   SANDBOX_SETTING_KEYS,
   sizeKeyOf,
+  sizeSettingChangesOf,
   sizeSettingValuesOf,
   sizeValueToSave,
 } from '../sandbox-settings'
@@ -98,6 +99,18 @@ describe('own sandbox values', () => {
       'sandbox.vcpus': encodeSettingValue(2),
       'sandbox.memoryGb': encodeSettingValue(4),
     })
+  })
+
+  it('hands the personal save plain numbers, which it encodes itself', () => {
+    expect(sizeSettingChangesOf({ vcpus: 2, memoryGb: 4 })).toEqual({
+      'sandbox.vcpus': 2,
+      'sandbox.memoryGb': 4,
+    })
+    expect(sizeSettingChangesOf({ vcpus: 2, memoryGb: null })).toEqual({
+      'sandbox.vcpus': 2,
+      'sandbox.memoryGb': null,
+    })
+    expect(sizeSettingChangesOf(null)).toEqual({ 'sandbox.vcpus': null, 'sandbox.memoryGb': null })
   })
 
   it('writes the disk key, clearing it when inherited', () => {

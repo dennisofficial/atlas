@@ -40,7 +40,7 @@ export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
   { name: 'settings/provider-account', title: 'Provider account' },
   { name: 'settings/provider-key', title: 'API key', presentation: 'modal' },
   { name: 'settings/classifier', title: 'Classifier' },
-  { name: 'settings/agent', title: 'Agent' },
+  { name: 'settings/agent', title: 'Behaviour' },
   { name: 'settings/quality', title: 'Code Quality' },
   { name: 'settings/experimental', title: 'Experimental' },
   { name: 'settings/appearance', title: 'Appearance' },
@@ -81,15 +81,13 @@ export const IOS_SETTINGS_ROUTES: Partial<Record<ESettingsPage, Href>> = {
   [ESettingsPage.Account]: '/settings/account',
   [ESettingsPage.Security]: '/settings/security',
   [ESettingsPage.ModelsEffort]: '/settings/models-effort',
-  [ESettingsPage.Agent]: '/settings/agent',
-  [ESettingsPage.Quality]: '/settings/quality',
+  [ESettingsPage.Behaviour]: '/settings/agent',
   [ESettingsPage.Experimental]: '/settings/experimental',
   [ESettingsPage.Appearance]: '/settings/appearance',
   [ESettingsPage.Instructions]: '/settings/instructions',
   [ESettingsPage.Memory]: '/settings/memory',
   [ESettingsPage.Skills]: '/settings/skills',
   [ESettingsPage.Providers]: '/settings/providers',
-  [ESettingsPage.Classifier]: '/settings/classifier',
   [ESettingsPage.Notifications]: '/settings/notifications',
 }
 
@@ -119,7 +117,7 @@ export const IOS_GROUP_SECTION_ROUTES: Partial<Record<TGroupSection, TRouteOfId>
     `/group-settings/${encodeURIComponent(id)}/sandbox`,
 }
 
-export const IOS_PENDING_PAGES: ReadonlySet<ESettingsPage> = new Set()
+export const IOS_PENDING_PAGES: ReadonlySet<ESettingsPage> = new Set([ESettingsPage.Sandbox])
 
 export const IOS_PENDING_PROJECT_SECTIONS: ReadonlySet<EProjectSettingsSection> = new Set()
 

@@ -1,23 +1,18 @@
 'use client'
 
-import { EConfigLayer, encodeSettingValue } from '@dltech/atlas-wire/web'
-
+import { EConfigLayer } from '@dltech/atlas-wire/web'
 import {
+  diskSettingValuesOf,
+  ESettingsScopeKind,
   ownValuesOf,
-  SANDBOX_SETTING_KEYS,
   sandboxOfValues,
   sizeSettingValuesOf,
-  inheritedSandboxOf,
-} from '@/features/project-settings/data/inherited-sandbox'
+} from '@dltech/atlas-client/settings'
+
 import { LoadingRegion } from '@/features/settings/data/shared/query-gate'
-import { runAction } from '@/features/settings/data/shared/run-action'
 import { useSettingLayers } from '@/features/settings/data/shared/use-layers'
-import { InheritedSettings } from '@/features/settings/parts/layers/inherited-settings-section'
-import { defaultDiskGbOf, SandboxDiskSection } from '@/features/settings/parts/sandbox-disk-section'
-import {
-  DEFAULT_SANDBOX_SIZE,
-  SandboxSizeSection,
-} from '@/features/settings/parts/sandbox-size-section'
+import { LayeredSandboxSections } from '@/features/settings/parts/layers/layered-sandbox-sections'
+import { SandboxUsageCard } from '@/features/settings/parts/layers/sandbox-usage-card'
 import { useSettingsScope } from '@/features/settings/scope/settings-scope'
 import { EQueryState } from '@/lib/use-cloud-query'
 
@@ -42,34 +37,26 @@ export function GroupSandboxPage() {
   const layers = useSettingLayers(scope)
   if (layers.state !== EQueryState.Ready) return <SandboxSkeleton />
 
-  const below = inheritedSandboxOf({ layers: layers.data, own: EConfigLayer.Group })
   const saved = sandboxOfValues(ownValuesOf({ layers: layers.data, own: EConfigLayer.Group }))
   const handleSave = async (values: Record<string, string | null>): Promise<void> => {
-    await runAction({
-      work: () => patchGroupSettings({ groupId: group.id, values }),
-      success: 'Sandbox settings saved',
-    })
+    await patchGroupSettings({ groupId: group.id, values })
     layers.reload()
   }
   return (
     <>
-      <SandboxSizeSection
-        key={`size-${String(saved.size?.vcpus ?? 'default')}-${String(saved.size?.memoryGb ?? 'default')}`}
-        value={saved.size}
-        inherited={below.size ?? DEFAULT_SANDBOX_SIZE}
-        withAccountDefault
-        onSave={(size) => handleSave(sizeSettingValuesOf(size))}
+      <LayeredSandboxSections
+        layers={layers.data}
+        own={{
+          layer: EConfigLayer.Group,
+          name: group.name,
+          scope: { kind: ESettingsScopeKind.Group, groupId: group.id },
+          size: saved.size,
+          diskGb: saved.diskGb,
+        }}
+        onSaveSize={(size) => handleSave(sizeSettingValuesOf(size))}
+        onSaveDisk={(diskGb) => handleSave(diskSettingValuesOf(diskGb))}
       />
-      <SandboxDiskSection
-        key={`disk-${String(saved.diskGb ?? 'default')}`}
-        value={saved.diskGb}
-        inheritedDiskGb={below.diskGb ?? defaultDiskGbOf(undefined)}
-        withAccountDefault
-        onSave={(diskGb) =>
-          handleSave({ 'sandbox.diskGb': diskGb === null ? null : encodeSettingValue(diskGb) })
-        }
-      />
-      <InheritedSettings scope={scope} section="sandbox" keys={SANDBOX_SETTING_KEYS} />
+      <SandboxUsageCard viewer={{ kind: ESettingsScopeKind.Group, groupId: group.id }} />
     </>
   )
 }

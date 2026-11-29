@@ -3,8 +3,7 @@ import type { ReactNode } from 'react'
 import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
-import { CONFIG_FOOTER_CLASS } from '../parts/agent-config-footer'
-import { SettingsCard, SettingsRow } from '../settings-layout'
+import { SettingsRow } from '../settings-layout'
 
 export enum ERowControl {
   None = 'none',
@@ -128,40 +127,16 @@ export function SettingsRowsSkeleton({
   ))
 }
 
-export function SaveFooterSkeleton() {
-  return <Skeleton className={`${BUTTON_CLASS} w-14`} />
-}
-
-export function ConfigFooterSkeleton() {
-  return (
-    <div className={CONFIG_FOOTER_CLASS}>
-      <div className="flex items-center justify-between gap-3">
-        <Skeleton className="h-4 w-20" />
-        <div className="flex items-center gap-2">
-          <Skeleton className={`${BUTTON_CLASS} w-16`} />
-          <Skeleton className={`${BUTTON_CLASS} w-14`} />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function RowCardSkeleton({
   controls,
   media = false,
   badge = false,
   lines = 1,
-  footer,
 }: {
   controls: readonly ERowControl[]
   media?: boolean
   badge?: boolean
   lines?: number
-  footer?: ReactNode
 }) {
-  return (
-    <SettingsCard {...(footer === undefined ? {} : { footer })}>
-      <SettingsRowsSkeleton controls={controls} media={media} badge={badge} lines={lines} />
-    </SettingsCard>
-  )
+  return <SettingsRowsSkeleton controls={controls} media={media} badge={badge} lines={lines} />
 }

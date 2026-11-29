@@ -28,7 +28,7 @@ export function SkillConflict({
     <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-lg border border-destructive/40 bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-sm font-medium">Save failed — this file changed elsewhere</h3>
+          <h3 className="text-sm font-medium">Save failed: this file changed elsewhere</h3>
           <p className="text-sm text-muted-foreground">
             Another thread or browser tab saved a newer version. Pick which one wins.
           </p>

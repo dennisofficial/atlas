@@ -24,7 +24,7 @@ import { useInvalidateCloud } from '@/lib/use-invalidate-cloud'
 
 import { useProjectContext } from './data/project-context'
 import { deleteProject } from './data/project-api'
-import { SettingsCard, SettingsRow, SettingsSection } from './settings-layout'
+import { SettingsRow, SettingsSection } from '@/features/settings/settings-layout'
 
 function DeleteProjectDialog({ projectSlug }: { projectSlug: string }) {
   const router = useRouter()
@@ -89,15 +89,12 @@ function DeleteProjectDialog({ projectSlug }: { projectSlug: string }) {
 
 export function DangerZone({ projectSlug }: { projectSlug: string }) {
   return (
-    <SettingsSection title="Danger zone">
-      <SettingsCard>
-        <SettingsRow
-          title="Delete project"
-          description="Permanently remove the project and everything Atlas stores for it."
-        >
-          <DeleteProjectDialog projectSlug={projectSlug} />
-        </SettingsRow>
-      </SettingsCard>
+    <SettingsSection title="Danger zone" tone="destructive">
+      <SettingsRow
+        title="Delete project"
+        description="Permanently remove the project and everything Atlas stores for it."
+        control={<DeleteProjectDialog projectSlug={projectSlug} />}
+      />
     </SettingsSection>
   )
 }
