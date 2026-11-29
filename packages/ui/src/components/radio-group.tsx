@@ -71,7 +71,7 @@ function RadioGroupSegment({ className, ...props }: RadioPrimitive.Root.Props) {
     <RadioPrimitive.Root
       data-slot="radio-group-segment"
       className={cn(
-        'flex items-center justify-center rounded-md px-2 py-1.5 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:shadow-xs',
+        'flex items-center justify-center rounded-md px-1 py-1.5 text-xs whitespace-nowrap text-muted-foreground sm:px-2 sm:text-sm outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:shadow-xs',
         className,
       )}
       {...props}
