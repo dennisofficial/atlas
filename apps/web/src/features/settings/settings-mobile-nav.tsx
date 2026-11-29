@@ -1,23 +1,46 @@
 'use client'
 
+import type { TSettingsScopeRef } from '@dltech/atlas-client/settings'
 import { useState } from 'react'
-import { MenuIcon } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowLeftIcon, MenuIcon } from 'lucide-react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@dltech/atlas-ui/components/sheet'
 import { Sidebar } from '@dltech/atlas-ui/components/sidebar'
 
 import { SettingsNavBody } from './settings-nav-body'
-import { ESettingsPage, labelOfPage } from './settings-nav'
+import { useReturnPath } from '../shell/return-path'
+import type { ShellNavGroup } from './shell/scope-nav'
 
-export function SettingsMobileNav({ page }: { page: ESettingsPage }) {
-  const [openOnPage, setOpenOnPage] = useState<ESettingsPage | null>(null)
+export function SettingsMobileNav({
+  scope,
+  navGroups,
+  page,
+  label,
+}: {
+  scope: TSettingsScopeRef
+  navGroups: ShellNavGroup[]
+  page: string | null
+  label: string
+}) {
+  const backHref = useReturnPath()
+  const [openOnPage, setOpenOnPage] = useState<string | null | false>(false)
   const open = openOnPage === page
-  const handleOpenChange = (next: boolean) => setOpenOnPage(next ? page : null)
-  const handleClose = () => setOpenOnPage(null)
+  const handleOpenChange = (next: boolean) => setOpenOnPage(next ? page : false)
+  const handleClose = () => setOpenOnPage(false)
 
   return (
-    <div className="flex h-11 shrink-0 items-center border-b px-3 md:hidden">
+    <div className="flex h-11 shrink-0 items-center gap-1 border-b px-3 md:hidden">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Back to Atlas"
+        nativeButton={false}
+        render={<Link href={backHref} />}
+      >
+        <ArrowLeftIcon />
+      </Button>
       <Button
         variant="ghost"
         size="sm"
@@ -26,7 +49,7 @@ export function SettingsMobileNav({ page }: { page: ESettingsPage }) {
         onClick={() => setOpenOnPage(page)}
       >
         <MenuIcon data-icon="inline-start" />
-        <span className="truncate">{labelOfPage(page)}</span>
+        <span className="truncate">{label}</span>
       </Button>
       <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetContent
@@ -38,7 +61,12 @@ export function SettingsMobileNav({ page }: { page: ESettingsPage }) {
             <SheetTitle>Settings</SheetTitle>
           </SheetHeader>
           <Sidebar collapsible="none" className="min-h-0 w-full flex-1 border-r-0 bg-transparent">
-            <SettingsNavBody page={page} onNavigate={handleClose} />
+            <SettingsNavBody
+              scope={scope}
+              navGroups={navGroups}
+              page={page}
+              onNavigate={handleClose}
+            />
           </Sidebar>
         </SheetContent>
       </Sheet>

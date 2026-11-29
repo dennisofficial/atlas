@@ -1,3 +1,5 @@
+import type { INavGroup } from './settings-pages'
+
 export enum EProjectSettingsSection {
   Overview = 'overview',
   Sandbox = 'sandbox',
@@ -12,11 +14,28 @@ export type IProjectSectionItem = {
   label: string
 }
 
-export const PROJECT_SECTIONS: readonly IProjectSectionItem[] = [
-  { section: EProjectSettingsSection.Overview, label: 'Overview' },
-  { section: EProjectSettingsSection.Sandbox, label: 'Sandbox' },
-  { section: EProjectSettingsSection.Access, label: 'Access' },
-  { section: EProjectSettingsSection.Skills, label: 'Skills' },
-  { section: EProjectSettingsSection.Mcp, label: 'MCP' },
-  { section: EProjectSettingsSection.PullRequests, label: 'Pull requests' },
+export const PROJECT_NAV_GROUPS: INavGroup<IProjectSectionItem>[] = [
+  {
+    label: 'Project',
+    items: [
+      { section: EProjectSettingsSection.Overview, label: 'Overview' },
+      { section: EProjectSettingsSection.PullRequests, label: 'Pull requests' },
+    ],
+  },
+  {
+    label: 'Agent',
+    items: [{ section: EProjectSettingsSection.Skills, label: 'Skills' }],
+  },
+  {
+    label: 'Environment',
+    items: [
+      { section: EProjectSettingsSection.Sandbox, label: 'Sandbox' },
+      { section: EProjectSettingsSection.Access, label: 'Access' },
+      { section: EProjectSettingsSection.Mcp, label: 'MCP' },
+    ],
+  },
 ]
+
+export const PROJECT_SECTIONS: readonly IProjectSectionItem[] = PROJECT_NAV_GROUPS.flatMap(
+  (group) => group.items,
+)

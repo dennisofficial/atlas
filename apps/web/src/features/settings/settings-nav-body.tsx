@@ -1,5 +1,6 @@
 'use client'
 
+import type { TSettingsScopeRef } from '@dltech/atlas-client/settings'
 import Link from 'next/link'
 import { useState } from 'react'
 import { SearchIcon } from 'lucide-react'
@@ -12,6 +13,7 @@ import {
 import { Kbd } from '@dltech/atlas-ui/components/kbd'
 import {
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -21,20 +23,29 @@ import {
   SidebarMenuItem,
 } from '@dltech/atlas-ui/components/sidebar'
 
-import { ESettingsPage, SETTINGS_NAV, filterNav, hrefOfPage } from './settings-nav'
+import { SettingsBackLink } from './shell/settings-back-link'
+import { ScopeSwitcher } from './shell/scope-switcher'
+import type { ShellNavGroup } from './shell/scope-nav'
+import { filterNav } from './settings-nav'
 
 export function SettingsNavBody({
+  scope,
+  navGroups,
   page,
   onNavigate,
 }: {
-  page: ESettingsPage
+  scope: TSettingsScopeRef
+  navGroups: ShellNavGroup[]
+  page: string | null
   onNavigate?: () => void
 }) {
   const [query, setQuery] = useState('')
-  const groups = filterNav({ groups: SETTINGS_NAV, query })
+  const groups = filterNav({ groups: navGroups, query })
   return (
     <>
       <SidebarHeader>
+        <div data-desktop-wordmark="" aria-hidden="true" />
+        <ScopeSwitcher scope={scope} onNavigate={onNavigate} />
         <InputGroup>
           <InputGroupAddon>
             <SearchIcon />
@@ -62,7 +73,7 @@ export function SettingsNavBody({
                       size="sm"
                       isActive={item.page === page}
                       onClick={onNavigate}
-                      render={<Link href={hrefOfPage(item.page)} />}
+                      render={<Link href={item.href} />}
                     >
                       <item.icon />
                       <span>{item.label}</span>
@@ -77,6 +88,13 @@ export function SettingsNavBody({
           <p className="px-4 py-2 text-xs text-muted-foreground">No settings match “{query}”.</p>
         ) : null}
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SettingsBackLink />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
     </>
   )
 }

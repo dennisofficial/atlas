@@ -30,43 +30,39 @@ export type INavGroup<TItem extends { label: string }> = {
 
 export const SETTINGS_NAV: INavGroup<ISettingsPageItem>[] = [
   {
+    label: 'You',
     items: [
       { page: ESettingsPage.Account, label: 'Account' },
-      { page: ESettingsPage.Integrations, label: 'Integrations & MCP' },
+      { page: ESettingsPage.Security, label: 'Devices & Sessions' },
+      { page: ESettingsPage.Notifications, label: 'Notifications' },
+      { page: ESettingsPage.Appearance, label: 'Appearance' },
     ],
   },
   {
     label: 'Agent',
     items: [
+      { page: ESettingsPage.ModelsEffort, label: 'Models & Effort' },
+      { page: ESettingsPage.Providers, label: 'Providers' },
       { page: ESettingsPage.Instructions, label: 'Instructions' },
       { page: ESettingsPage.Skills, label: 'Skills' },
       { page: ESettingsPage.Memory, label: 'Memory' },
-      { page: ESettingsPage.ModelsEffort, label: 'Models & Effort' },
-      { page: ESettingsPage.Providers, label: 'Providers' },
-      { page: ESettingsPage.Classifier, label: 'Classifier' },
       { page: ESettingsPage.Agent, label: 'Agent' },
+      { page: ESettingsPage.Classifier, label: 'Classifier' },
       { page: ESettingsPage.Quality, label: 'Code Quality' },
       { page: ESettingsPage.Experimental, label: 'Experimental' },
     ],
   },
   {
-    label: 'Library',
+    label: 'Environment',
     items: [
       { page: ESettingsPage.Sandbox, label: 'Sandbox' },
       { page: ESettingsPage.Access, label: 'Access' },
-      { page: ESettingsPage.Groups, label: 'Groups' },
+      { page: ESettingsPage.Integrations, label: 'Integrations & MCP' },
     ],
   },
   {
-    label: 'Interface',
-    items: [
-      { page: ESettingsPage.Appearance, label: 'Appearance' },
-      { page: ESettingsPage.Notifications, label: 'Notifications' },
-    ],
-  },
-  {
-    label: 'Security',
-    items: [{ page: ESettingsPage.Security, label: 'Devices & Sessions' }],
+    label: 'Organization',
+    items: [{ page: ESettingsPage.Groups, label: 'Groups' }],
   },
 ]
 

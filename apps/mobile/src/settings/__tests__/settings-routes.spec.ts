@@ -91,14 +91,14 @@ describe('ios project sections', () => {
     }
   })
 
-  it('routes overview, sandbox, skills, mcp and pull requests in nav order', () => {
+  it('routes overview, pull requests, skills, sandbox, access and mcp in nav order', () => {
     expect(routedProjectSections().map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
+      EProjectSettingsSection.PullRequests,
+      EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,
-      EProjectSettingsSection.Skills,
       EProjectSettingsSection.Mcp,
-      EProjectSettingsSection.PullRequests,
     ])
   })
 })
@@ -111,14 +111,14 @@ describe('ios group sections', () => {
     }
   })
 
-  it('routes group overview, instructions, sandbox, skills and mcp in nav order', () => {
+  it('routes group overview, instructions, skills, sandbox, access and mcp in nav order', () => {
     expect(IOS_PENDING_GROUP_SECTIONS.has(EGroupSettingsSection.Instructions)).toBe(false)
     expect(routedGroupSections().map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
       EGroupSettingsSection.Instructions,
+      EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,
-      EProjectSettingsSection.Skills,
       EProjectSettingsSection.Mcp,
     ])
   })
