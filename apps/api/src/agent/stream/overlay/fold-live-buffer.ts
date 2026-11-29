@@ -10,7 +10,12 @@ import {
 import { laterStamp } from './frame-order'
 import { sameStep } from './step-frames'
 
-export type OverlayBlock = { block: string; kind: EStreamBlockKind; text: string }
+export type OverlayBlock = {
+  block: string
+  kind: EStreamBlockKind
+  tool?: string
+  text: string
+}
 
 export type FoldedStep = {
   key: StreamStepKey
@@ -61,7 +66,12 @@ export const foldLiveBuffer = (raw: string | null): FoldedStep | undefined => {
       continue
     }
     if (frame.type !== 'delta' || !sameStep({ left: frame.key, right: step.key })) continue
-    const block = step.blocks.get(frame.block) ?? { block: frame.block, kind: frame.kind, text: '' }
+    const block = step.blocks.get(frame.block) ?? {
+      block: frame.block,
+      kind: frame.kind,
+      ...(frame.tool === undefined ? {} : { tool: frame.tool }),
+      text: '',
+    }
     block.text = appendAt({ text: block.text, from: frame.from, chunk: frame.text })
     step.through = laterStamp({ left: step.through, right: frame.at }) ?? step.through
     step.blocks.set(frame.block, block)

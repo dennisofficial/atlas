@@ -81,6 +81,7 @@ export const streamServerMessageSchema = z.discriminatedUnion('type', [
       z.object({
         block: z.string().min(1),
         kind: z.enum(EStreamBlockKind),
+        tool: z.string().min(1).optional(),
         text: z.string(),
       }),
     ),
@@ -91,6 +92,7 @@ export const streamServerMessageSchema = z.discriminatedUnion('type', [
     key: streamStepKeySchema,
     block: z.string().min(1),
     kind: z.enum(EStreamBlockKind),
+    tool: z.string().min(1).optional(),
     from: z.number().int().min(0),
     text: z.string(),
   }),

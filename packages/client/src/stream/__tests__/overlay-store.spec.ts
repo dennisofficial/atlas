@@ -5,7 +5,7 @@ import {
   type StreamServerMessage,
   type StreamStepKey,
 } from '@dltech/atlas-protocol'
-import { ERunFailureKind, EStepEndReason } from '@dltech/atlas-core'
+import { ERunFailureKind, EStepEndReason, toCallId } from '@dltech/atlas-core'
 
 import {
   applyOverlayMessage,
@@ -208,6 +208,52 @@ describe('applyOverlayMessage', () => {
       { type: 'frame', id: 's1', frame: { type: 'tool-output', callId: 'c', text: 'x' } },
     ])
     expect(textOf(state)).toBe('Hel')
+  })
+})
+
+describe('tool-input blocks', () => {
+  const toolDelta = (args: { from: number; text: string }): OverlayMessage => ({
+    type: 'delta',
+    id: 's1',
+    key: key('run-1', 1),
+    block: 'call-1',
+    kind: EStreamBlockKind.ToolInput,
+    tool: 'write',
+    from: args.from,
+    text: args.text,
+  })
+
+  it('keeps the tool name from the first delta and from an overlay message', () => {
+    const { state } = run([
+      overlay({ key: key('run-1', 1) }),
+      toolDelta({ from: 0, text: '{"a' }),
+      toolDelta({ from: 3, text: '":1}' }),
+    ])
+    expect(state.open?.blocks).toEqual([
+      { block: 'call-1', kind: EStreamBlockKind.ToolInput, tool: 'write', text: '{"a":1}' },
+    ])
+    const replaced = applyOverlayMessage({
+      state,
+      message: {
+        type: 'overlay',
+        id: 's1',
+        key: key('run-1', 1),
+        afterSeq: 0,
+        blocks: [{ block: 'call-1', kind: EStreamBlockKind.ToolInput, tool: 'write', text: '{"a' }],
+      },
+    }).state
+    expect(replaced.open?.blocks[0]).toMatchObject({ tool: 'write', text: '{"a' })
+  })
+
+  it('closes the overlay when the saved tool-called lands', () => {
+    const open = run([overlay({ key: key('run-1', 1) }), toolDelta({ from: 0, text: '{' })]).state
+    const events = mintEvents({
+      bodies: [
+        { type: 'tool-called', callId: toCallId('call-1'), name: 'write', input: {}, ordinal: 0 },
+      ],
+      runId: 'run-1',
+    })
+    expect(closeOverlayForEvents({ state: open, events }).open).toBeUndefined()
   })
 })
 

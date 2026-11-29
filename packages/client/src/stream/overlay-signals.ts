@@ -1,4 +1,4 @@
-import type { Chunk } from '@dltech/atlas-core'
+import { toCallId, type Chunk } from '@dltech/atlas-core'
 import { EStreamBlockKind } from '@dltech/atlas-protocol'
 
 import { EStepEnd, toStepId, type ChannelSignal, type StepId } from '../channel'
@@ -17,15 +17,29 @@ const sameKey = (args: { left: OpenOverlay; right: OpenOverlay }): boolean =>
 const stepIdOf = (overlay: OpenOverlay): StepId =>
   toStepId(`${overlay.key.runId}:${overlay.key.step}:${overlay.key.attempt}`)
 
-const startChunkOf = (block: OverlayBlock): Chunk =>
-  block.kind === EStreamBlockKind.Reasoning
+const startChunkOf = (block: OverlayBlock): Chunk | undefined => {
+  if (block.kind === EStreamBlockKind.ToolInput) {
+    if (block.tool === undefined) return undefined
+    return { type: 'tool-input-start', callId: toCallId(block.block), name: block.tool }
+  }
+  return block.kind === EStreamBlockKind.Reasoning
     ? { type: 'reasoning-start', id: block.block }
     : { type: 'text-start', id: block.block }
+}
 
-const deltaChunkOf = (args: { block: OverlayBlock; text: string }): Chunk =>
-  args.block.kind === EStreamBlockKind.Reasoning
-    ? { type: 'reasoning-delta', id: args.block.block, text: args.text }
-    : { type: 'text-delta', id: args.block.block, text: args.text }
+const deltaChunkOf = (args: { block: OverlayBlock; text: string }): Chunk | undefined => {
+  const { block, text } = args
+  if (block.kind === EStreamBlockKind.ToolInput) {
+    if (block.tool === undefined) return undefined
+    return { type: 'tool-input-delta', callId: toCallId(block.block), text }
+  }
+  return block.kind === EStreamBlockKind.Reasoning
+    ? { type: 'reasoning-delta', id: block.block, text }
+    : { type: 'text-delta', id: block.block, text }
+}
+
+const chunkSignalOf = (args: { stepId: StepId; chunk: Chunk | undefined }): ChannelSignal[] =>
+  args.chunk === undefined ? [] : [{ type: 'chunk', stepId: args.stepId, chunk: args.chunk }]
 
 const endedStepOf = (args: {
   previous: OpenOverlay | undefined
@@ -55,9 +69,9 @@ const chunkSignalsOf = (args: {
     const before = blockOf({ overlay: args.previous, block: block.block })
 
     if (before === undefined) {
-      signals.push({ type: 'chunk', stepId, chunk: startChunkOf(block) })
+      signals.push(...chunkSignalOf({ stepId, chunk: startChunkOf(block) }))
       if (block.text !== '')
-        signals.push({ type: 'chunk', stepId, chunk: deltaChunkOf({ block, text: block.text }) })
+        signals.push(...chunkSignalOf({ stepId, chunk: deltaChunkOf({ block, text: block.text }) }))
       continue
     }
 
@@ -65,7 +79,7 @@ const chunkSignalsOf = (args: {
 
     const suffix = block.text.slice(before.text.length)
     if (suffix !== '')
-      signals.push({ type: 'chunk', stepId, chunk: deltaChunkOf({ block, text: suffix }) })
+      signals.push(...chunkSignalOf({ stepId, chunk: deltaChunkOf({ block, text: suffix }) }))
   }
 
   return signals

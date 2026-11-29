@@ -103,7 +103,7 @@ only what it can rebuild or drop.
 ### Stream and observe
 
 - `LiveStepBuffer`, `LIVE_FLUSH_MS`, `LIVE_FLUSH_BYTES`, `LIVE_STEP_CAP_BYTES`: buffer the output
-  of a step and flush it to the live channel.
+  of a step and flush it to the live channel. It streams text, reasoning and tool-call input.
 - `ChangesSnapshotter`, `fingerprintOf`, `changeCheckoutId`, `changeRepoOf`: snapshot the files a
   session changed. The checkout id is `sha256(sessionId, repo, realpath(worktreePath))`, so it is
   session-scoped: one worktree path keeps two rows for two sessions.
