@@ -49,6 +49,7 @@ export enum EStreamErrorCode {
 export enum EStreamBlockKind {
   Text = 'text',
   Reasoning = 'reasoning',
+  ToolInput = 'tool-input',
 }
 
 export enum EStreamSubscribeKind {
