@@ -1,8 +1,9 @@
-import { Button, EButtonSize, EButtonVariant } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
+import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import type { SessionNameOf } from '../rows'
+import type { QueuedMessageActions } from '../message-actions'
+import type { SessionNameOf, ThreadRow } from '../rows'
 import {
   queuedLabelOf,
   QUEUED_ROW_OPACITY,
@@ -14,6 +15,50 @@ export type QueuedTurnsProps = {
   queued: QueuedTranscript
   onEdit?: ((inboxId: number) => void) | undefined
   onRemove?: ((inboxId: number) => void) | undefined
+}
+
+type QueuedTurnProps = {
+  row: ThreadRow
+  label: string
+  withdrawInboxId: number | undefined
+  threadId: string | undefined
+  sessionId: string | undefined
+  sessionNameOf?: SessionNameOf | undefined
+  onEdit?: ((inboxId: number) => void) | undefined
+  onRemove?: ((inboxId: number) => void) | undefined
+}
+
+const QueuedTurn = ({
+  row,
+  label,
+  withdrawInboxId,
+  threadId,
+  sessionId,
+  sessionNameOf,
+  onEdit,
+  onRemove,
+}: QueuedTurnProps) => {
+  const queuedActions = useMemo((): QueuedMessageActions | undefined => {
+    if (withdrawInboxId === undefined || onEdit === undefined || onRemove === undefined) {
+      return undefined
+    }
+    return {
+      onEdit: () => onEdit(withdrawInboxId),
+      onRemove: () => onRemove(withdrawInboxId),
+    }
+  }, [withdrawInboxId, onEdit, onRemove])
+  return (
+    <View style={styles.row}>
+      <ThreadRowView
+        row={row}
+        threadId={threadId}
+        sessionId={sessionId}
+        sessionNameOf={sessionNameOf}
+        queuedLabel={label}
+        queuedActions={queuedActions}
+      />
+    </View>
+  )
 }
 
 export const QueuedTurns = ({
@@ -33,35 +78,17 @@ export const QueuedTurns = ({
   return (
     <View accessibilityLabel="Queued">
       {queued.rows.map(({ id, row, withdrawInboxId }) => (
-        <View key={id} style={styles.row}>
-          <View style={styles.dimmed}>
-            <ThreadRowView
-              row={row}
-              threadId={threadId}
-              sessionId={sessionId}
-              sessionNameOf={sessionNameOf}
-              queuedLabel={label}
-            />
-          </View>
-          {withdrawInboxId === undefined ||
-          onEdit === undefined ||
-          onRemove === undefined ? null : (
-            <View style={styles.actions}>
-              <Button
-                label="Edit"
-                size={EButtonSize.Sm}
-                variant={EButtonVariant.Ghost}
-                onPress={() => onEdit(withdrawInboxId)}
-              />
-              <Button
-                label="Remove"
-                size={EButtonSize.Sm}
-                variant={EButtonVariant.Ghost}
-                onPress={() => onRemove(withdrawInboxId)}
-              />
-            </View>
-          )}
-        </View>
+        <QueuedTurn
+          key={id}
+          row={row}
+          label={label}
+          withdrawInboxId={withdrawInboxId}
+          threadId={threadId}
+          sessionId={sessionId}
+          sessionNameOf={sessionNameOf}
+          onEdit={onEdit}
+          onRemove={onRemove}
+        />
       ))}
     </View>
   )
@@ -69,15 +96,7 @@ export const QueuedTurns = ({
 
 const styles = StyleSheet.create({
   row: {
-    gap: space(1),
-    paddingVertical: space(1.5),
-  },
-  dimmed: {
     opacity: QUEUED_ROW_OPACITY,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: space(1),
-    justifyContent: 'flex-end',
+    paddingVertical: space(1.5),
   },
 })

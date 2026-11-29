@@ -118,12 +118,46 @@ describe('messageActionsOf', () => {
     expect(actions).toEqual([])
   })
 
-  it('offers nothing on a queued row', () => {
+  it('offers edit, copy and remove on a queued row that can be withdrawn', () => {
     const actions = messageActionsOf({
       row: rowOf({}),
       queued: true,
+      withdrawable: true,
       rewindPoints: pointsOf('evt_1'),
       summarisePoints: summarisePointsOf(['evt_1', reach(4, 1)]),
+    })
+    expect(actions).toEqual([EMessageAction.Edit, EMessageAction.Copy, EMessageAction.Remove])
+  })
+
+  it('offers only copy on a queued row that cannot be withdrawn', () => {
+    const actions = messageActionsOf({
+      row: rowOf({}),
+      queued: true,
+      withdrawable: false,
+      rewindPoints: pointsOf('evt_1'),
+      summarisePoints: undefined,
+    })
+    expect(actions).toEqual([EMessageAction.Copy])
+  })
+
+  it('offers edit and remove without copy on an attachment-only queued row', () => {
+    const actions = messageActionsOf({
+      row: rowOf({ text: '' }),
+      queued: true,
+      withdrawable: true,
+      rewindPoints: undefined,
+      summarisePoints: undefined,
+    })
+    expect(actions).toEqual([EMessageAction.Edit, EMessageAction.Remove])
+  })
+
+  it('offers nothing on a queued agent message', () => {
+    const actions = messageActionsOf({
+      row: rowOf({ author: EMessageAuthor.Atlas, sender: 'Explorer', senderSessionId: null }),
+      queued: true,
+      withdrawable: true,
+      rewindPoints: undefined,
+      summarisePoints: undefined,
     })
     expect(actions).toEqual([])
   })
@@ -142,10 +176,14 @@ describe('messageActionsOf', () => {
 describe('messageActionLabelOf', () => {
   it('names every action the way the web does', () => {
     expect(
-      [EMessageAction.Copy, EMessageAction.Rewind, EMessageAction.Summarise].map(
-        messageActionLabelOf,
-      ),
-    ).toEqual(['Copy', 'Rewind to here', 'Summarise up to here'])
+      [
+        EMessageAction.Edit,
+        EMessageAction.Copy,
+        EMessageAction.Rewind,
+        EMessageAction.Summarise,
+        EMessageAction.Remove,
+      ].map(messageActionLabelOf),
+    ).toEqual(['Edit', 'Copy', 'Rewind to here', 'Summarise up to here', 'Remove'])
   })
 })
 
