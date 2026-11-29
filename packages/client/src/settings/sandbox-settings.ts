@@ -199,3 +199,10 @@ export const sizeSettingValuesOf = (size: ISandboxSize | null): Record<string, s
         'sandbox.vcpus': encodeSettingValue(size.vcpus),
         'sandbox.memoryGb': size.memoryGb === null ? null : encodeSettingValue(size.memoryGb),
       }
+
+export const sizeSettingChangesOf = (
+  size: ISandboxSize | null,
+): Record<string, SettingScalar | null> => ({
+  'sandbox.vcpus': size?.vcpus ?? null,
+  'sandbox.memoryGb': size?.memoryGb ?? null,
+})

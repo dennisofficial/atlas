@@ -1,8 +1,8 @@
 'use client'
 
-import { type ISandboxSize, sandboxOfValues } from '@dltech/atlas-client/settings'
+import { sandboxOfValues, sizeSettingChangesOf } from '@dltech/atlas-client/settings'
 
-import { type SettingChanges, useCloudSettings } from '@/lib/cloud-settings'
+import { useCloudSettings } from '@/lib/cloud-settings'
 
 import { QueryPage } from '../data/personal/query-boundary'
 import { SandboxDiskSection } from '../parts/sandbox-disk-section'
@@ -13,11 +13,6 @@ import { NotificationsSkeleton } from '../skeletons/agent-skeletons'
 const TITLE = 'Sandbox'
 const DESCRIPTION =
   'The size and disk of every new sandbox you start. A group or project value wins over these.'
-
-const sizeChangesOf = (size: ISandboxSize | null): SettingChanges => ({
-  'sandbox.vcpus': size?.vcpus ?? null,
-  'sandbox.memoryGb': size?.memoryGb ?? null,
-})
 
 export function SandboxPage() {
   const settings = useCloudSettings()
@@ -35,7 +30,7 @@ export function SandboxPage() {
             <SandboxSizeSection
               key={`size-${String(saved.size?.vcpus)}-${String(saved.size?.memoryGb)}`}
               value={saved.size}
-              onSave={(size) => settings.save(sizeChangesOf(size))}
+              onSave={(size) => settings.save(sizeSettingChangesOf(size))}
             />
             <SandboxDiskSection
               key={`disk-${String(saved.diskGb)}`}
