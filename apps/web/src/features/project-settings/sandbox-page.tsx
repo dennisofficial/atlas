@@ -10,19 +10,14 @@ import { Textarea } from '@dltech/atlas-ui/components/textarea'
 
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { useSettingLayers } from '@/features/settings/data/shared/use-layers'
-import { InheritedSettings } from '@/features/settings/parts/layers/inherited-settings-section'
-import { defaultDiskGbOf, SandboxDiskSection } from '@/features/settings/parts/sandbox-disk-section'
-import {
-  DEFAULT_SANDBOX_SIZE,
-  SandboxSizeSection,
-} from '@/features/settings/parts/sandbox-size-section'
+import { LayeredSandboxSections } from '@/features/settings/parts/layers/layered-sandbox-sections'
 import { useSettingsScope } from '@/features/settings/scope/settings-scope'
 import { EConfigLayer } from '@dltech/atlas-wire/web'
+import { ESettingsScopeKind } from '@dltech/atlas-client/settings'
 import { EQueryState } from '@/lib/use-cloud-query'
 import { SandboxPageSkeleton } from './project-skeletons'
 import { runAction } from '@/features/settings/data/shared/run-action'
 
-import { inheritedSandboxOf, SANDBOX_SETTING_KEYS } from './data/inherited-sandbox'
 import { useProjectContext } from './data/project-context'
 import { useSandbox } from './data/use-sandbox'
 import {
@@ -95,14 +90,10 @@ function SetupScript({
 }
 
 export function SandboxPage() {
-  const { projectId } = useProjectContext()
+  const { projectId, project } = useProjectContext()
   const scope = useSettingsScope()
   const { query, save } = useSandbox(projectId)
   const layers = useSettingLayers(scope)
-  const below =
-    layers.state === EQueryState.Ready
-      ? inheritedSandboxOf({ layers: layers.data, own: EConfigLayer.Project })
-      : { size: DEFAULT_SANDBOX_SIZE, diskGb: defaultDiskGbOf(undefined) }
   return (
     <QueryGate query={query} label="sandbox settings" skeleton={<SandboxPageSkeleton />}>
       {(sandbox) => {
@@ -113,30 +104,32 @@ export function SandboxPage() {
           })
         return (
           <>
-            <SandboxSizeSection
-              key={`size-${String(sandbox.vcpus)}-${String(sandbox.memoryGb)}`}
-              value={
-                sandbox.vcpus === null ? null : { vcpus: sandbox.vcpus, memoryGb: sandbox.memoryGb }
-              }
-              inherited={below.size}
-              withAccountDefault
-              onSave={(size) =>
-                handleSave({ vcpus: size?.vcpus ?? null, memoryGb: size?.memoryGb ?? null })
-              }
-            />
-            <SandboxDiskSection
-              key={`disk-${sandbox.diskGb}`}
-              value={sandbox.diskGb}
-              inheritedDiskGb={below.diskGb}
-              withAccountDefault
-              onSave={(diskGb) => handleSave({ diskGb })}
-            />
+            {layers.state === EQueryState.Ready ? (
+              <LayeredSandboxSections
+                layers={layers.data}
+                own={{
+                  layer: EConfigLayer.Project,
+                  name: project.name,
+                  scope: { kind: ESettingsScopeKind.Project, projectId },
+                  size:
+                    sandbox.vcpus === null
+                      ? null
+                      : { vcpus: sandbox.vcpus, memoryGb: sandbox.memoryGb },
+                  diskGb: sandbox.diskGb,
+                }}
+                onSaveSize={(size) =>
+                  handleSave({ vcpus: size?.vcpus ?? null, memoryGb: size?.memoryGb ?? null })
+                }
+                onSaveDisk={(diskGb) => handleSave({ diskGb })}
+              />
+            ) : (
+              <SandboxPageSkeleton />
+            )}
             <SetupScript
               key={`script-${sandbox.setupScript}`}
               saved={sandbox.setupScript}
               onSave={(setupScript) => handleSave({ setupScript })}
             />
-            <InheritedSettings scope={scope} section="sandbox" keys={SANDBOX_SETTING_KEYS} />
           </>
         )
       }}

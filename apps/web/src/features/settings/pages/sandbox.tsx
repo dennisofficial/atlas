@@ -1,10 +1,15 @@
 'use client'
 
-import { sandboxOfValues, sizeSettingChangesOf } from '@dltech/atlas-client/settings'
+import {
+  ESettingsScopeKind,
+  sandboxOfValues,
+  sizeSettingChangesOf,
+} from '@dltech/atlas-client/settings'
 
 import { useCloudSettings } from '@/lib/cloud-settings'
 
 import { QueryPage } from '../data/personal/query-boundary'
+import { SandboxUsageCard } from '../parts/layers/sandbox-usage-card'
 import { SandboxDiskSection } from '../parts/sandbox-disk-section'
 import { SandboxSizeSection } from '../parts/sandbox-size-section'
 import { SettingsPage } from '../settings-layout'
@@ -12,7 +17,7 @@ import { NotificationsSkeleton } from '../skeletons/agent-skeletons'
 
 const TITLE = 'Sandbox'
 const DESCRIPTION =
-  'The size and disk of every new sandbox you start. A group or project value wins over these.'
+  'The size and disk of every new sandbox you start. Groups and projects can override them, and the list below shows where.'
 
 export function SandboxPage() {
   const settings = useCloudSettings()
@@ -37,6 +42,7 @@ export function SandboxPage() {
               value={saved.diskGb}
               onSave={(diskGb) => settings.save({ 'sandbox.diskGb': diskGb })}
             />
+            <SandboxUsageCard viewer={{ kind: ESettingsScopeKind.Personal }} />
           </SettingsPage>
         )
       }}
