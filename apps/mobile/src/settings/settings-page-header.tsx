@@ -62,6 +62,7 @@ export const SettingsPageHeader = () => {
     location.page === null
       ? null
       : settingsPageDescriptionOf({ kind: location.scope.kind, page: location.page })
+  if (crumbs.length === 0 && description === null) return null
   return (
     <View style={styles.header}>
       {crumbs.length === 0 ? null : (
