@@ -52,6 +52,28 @@ describe('WorkSummary', () => {
     expect(html).toContain('child step')
   })
 
+  it('renders no empty panel while running with no steps yet', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="2s" running stepCount={0}>
+        {[]}
+      </WorkSummary>,
+    )
+
+    expect(html).toContain('Working for 2s')
+    expect(html).not.toContain('trace-collapsible-content')
+    expect(html).not.toContain('aria-expanded="')
+  })
+
+  it('pulls tool rows out by their hover inset so their icons align with the other steps', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="2m" running>
+        <span>child step</span>
+      </WorkSummary>,
+    )
+
+    expect(html).toContain('**:data-[slot=tool-line]:-ml-2')
+  })
+
   it('singularises a single step', () => {
     const html = renderToStaticMarkup(
       <WorkSummary duration="1m" stepCount={1}>
