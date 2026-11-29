@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { db } from '@dltech/atlas-db'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
-import { EMcpOauthAccessOutcome, EMcpServerSource } from '@dltech/atlas-wire'
+import { EMcpOauthAccessOutcome } from '@dltech/atlas-wire'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { EnvService } from '../src/_core/config/env/env.service'
 import { SecretCipherService } from '../src/_lib/crypto/secret-cipher.service'
@@ -12,6 +12,7 @@ import { McpOauthAccessService } from '../src/api/cloud/mcp-oauth/mcp-oauth-acce
 import { sealJson, type SealedGrant } from '../src/agent'
 import { McpOauthClock, type McpOauthFetcher } from '../src/api/cloud/mcp-oauth/mcp-oauth.types'
 import { PrismaMcpOauthStore } from '../src/api/cloud/mcp-oauth/prisma-mcp-oauth.store'
+import { MCP_SERVER_COLUMNS } from '../src/_lib/mcp-server-columns'
 
 const HEX_KEY = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2'
 const SERVER_URL = 'https://mcp.example.com/mcp'
@@ -64,10 +65,9 @@ describe('mcp oauth grants over real PostgreSQL', () => {
     name: string
     serverUrl: string
   }) => {
-    await db.orm.public.McpServer.create({
+    await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
       id: args.id,
       userId: args.userId,
-      source: 'cloud',
       name: args.name,
       sealedSpec: cipher.encrypt(
         JSON.stringify({ name: args.name, transport: { kind: 'http', url: args.serverUrl } }),
@@ -118,7 +118,7 @@ describe('mcp oauth grants over real PostgreSQL', () => {
 
   it('refreshes once under concurrency across instances and isolates owners', async () => {
     const [a, b] = instances({ fetch: (input, init) => fetch(input, init) })
-    const accessArgs = { name: 'posthog', source: EMcpServerSource.Cloud, url: SERVER_URL }
+    const accessArgs = { name: 'posthog', url: SERVER_URL }
     const results = await Promise.all([
       a!.accessToken({ userId: ownerId, ...accessArgs }),
       b!.accessToken({ userId: ownerId, ...accessArgs }),
@@ -131,7 +131,9 @@ describe('mcp oauth grants over real PostgreSQL', () => {
         accessToken: 'fresh-1',
       })
     }
-    const row = await db.orm.public.McpServer.first({ id: `srv-${runId}` })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: `srv-${runId}`,
+    })
     expect(row?.oauthGeneration).toBe(2)
     expect(row?.oauthRefreshAttempt).toBeNull()
 

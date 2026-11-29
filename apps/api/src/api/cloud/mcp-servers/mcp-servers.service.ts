@@ -2,6 +2,7 @@ import { EConfigLayer, type LayerItems } from '@dltech/atlas-core'
 import { BadRequestException, Injectable } from '@nestjs/common'
 import { db, type Row } from '@dltech/atlas-db'
 import { EMcpServerScope, type McpServerLayers } from '@dltech/atlas-wire'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { PERSONAL_LAYER_OWNER } from '../../../_lib/config-layers/layer-owner'
 import { layeredItemsOf } from '../layers/layered-items'
@@ -138,7 +139,6 @@ export class McpServersService {
     assertValidName(args.name)
     await db.orm.public.McpServer.where({
       ...(await this.ownerOf(args)),
-      source: 'cloud',
       name: args.name,
     }).deleteAndCount()
   }
@@ -213,13 +213,14 @@ export class McpServersService {
   }
 
   private async rowsOf(args: { owner: Owner }): Promise<McpServerDto[]> {
-    const rows = await db.orm.public.McpServer.where({ ...args.owner, source: 'cloud' })
+    const rows = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS)
+      .where(args.owner)
       .orderBy((row) => row.name.asc())
       .all()
     return rows.map((row) => this.toServerDto(row))
   }
 
-  private toServerDto(row: Row<'McpServer'>): McpServerDto {
+  private toServerDto(row: Pick<Row<'McpServer'>, 'sealedSpec' | 'updatedAt'>): McpServerDto {
     if (row.sealedSpec === null) throw new Error('a cloud server row holds a sealed spec')
     return openMcpServer({
       cipher: this.cipher,

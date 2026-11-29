@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EReturnResult } from '@dltech/atlas-core'
-import { EMcpOauthGrantStatus, EMcpServerSource, type McpOauthServer } from '@dltech/atlas-wire/web'
+import { EMcpOauthGrantStatus, type McpOauthServer } from '@dltech/atlas-wire/web'
 
 import {
   EMcpAuthState,
@@ -16,7 +16,7 @@ import {
 const URL_A = 'https://mcp.example.com/mcp'
 
 const serverOf = (
-  overrides: Partial<McpOauthServer> & Pick<McpOauthServer, 'name' | 'source'>,
+  overrides: Partial<McpOauthServer> & Pick<McpOauthServer, 'name'>,
 ): McpOauthServer => ({
   id: `srv_${overrides.name}`,
   url: URL_A,
@@ -26,7 +26,6 @@ const serverOf = (
 
 const CLOUD_A = serverOf({
   name: 'posthog',
-  source: EMcpServerSource.Cloud,
   status: EMcpOauthGrantStatus.Connected,
 })
 
@@ -48,14 +47,11 @@ describe('authStateOf', () => {
       authStateOf(
         serverOf({
           name: 'expired',
-          source: EMcpServerSource.Cloud,
           status: EMcpOauthGrantStatus.Expired,
         }),
       ),
     ).toBe(EMcpAuthState.SignInAgain)
-    expect(authStateOf(serverOf({ name: 'new', source: EMcpServerSource.Cloud }))).toBe(
-      EMcpAuthState.SignIn,
-    )
+    expect(authStateOf(serverOf({ name: 'new' }))).toBe(EMcpAuthState.SignIn)
   })
 
   it('defaults to SignIn when the server row is missing', () => {

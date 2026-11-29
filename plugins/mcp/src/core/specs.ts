@@ -75,7 +75,6 @@ export type McpRejection = {
 export type LoadedMcpEntry = McpEntry & {
   origin: EDefinitionOrigin
   definedIn: string
-  source: 'cloud'
   accessToken?: string
 }
 
@@ -124,7 +123,6 @@ export const parseMcpRows = (args: {
         ...parsed.data,
         origin,
         definedIn: args.definedIn,
-        source: 'cloud',
         ...(row.accessToken === undefined ? {} : { accessToken: row.accessToken }),
       })
       continue

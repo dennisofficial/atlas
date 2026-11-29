@@ -28,11 +28,10 @@ data on Prisma 8 is stale. After a Prisma bump, run `bunx prisma skills sync`. T
   (`@@index(..., unique: true)`) does not qualify.
 - Project ownership: `ownerUserId` is required. `createdById` records who made it.
 - The user-scope config models are `UserSecret` and `UserSetting`. `@@map` keeps their original
-  table names. `McpServer` holds both user-scoped and project-scoped MCP servers, with `userId` XOR
-  `projectId`. A cloud-registered server has `source = 'cloud'` and a sealed spec. A repo-defined
-  server has `source = 'repo'` and the pod creates it. Each server's OAuth grant lives in its own
-  row. An access grant names a bundle of access plus the operator's instruction: `UserAccessGrant`
-  and `ProjectAccessGrant`, whose members are the existing secret (and project file mount) rows
+  table names. `McpServer` holds the user-, group- and project-scoped MCP servers that Atlas Cloud
+  registers, each with a sealed spec and exactly one owner. Each server's OAuth grant lives in its
+  own row. An access grant names a bundle of access plus the operator's instruction:
+  `UserAccessGrant` and `ProjectAccessGrant`, whose members are the existing secret (and project file mount) rows
   linked by a nullable `grantId` that is set to null when the grant is deleted.
 - A project group is a user-owned set of projects that sits between the personal and project
   scopes: `ProjectGroup` owns `Project.groupId` (nulled when the group is deleted) and carries its

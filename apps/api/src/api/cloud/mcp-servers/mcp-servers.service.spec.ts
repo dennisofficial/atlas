@@ -8,6 +8,7 @@ import { EMcpServerScope } from '@dltech/atlas-wire'
 import type { McpServersService } from './mcp-servers.service'
 import { mcpServersServiceOf } from './mcp-servers.service.fixture'
 import { EMcpTransportKind, type McpSpecDraft, type McpTransportDraft } from './mcp-servers.types'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const HEX_KEY = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2'
 
@@ -29,7 +30,7 @@ function httpTransport(extra?: Partial<McpTransportDraft>): McpTransportDraft {
 
 describe('McpServersService', () => {
   const database = useTestDatabase()
-  const servers = () => db.orm.public.McpServer.where({ source: 'cloud' }).all()
+  const servers = () => db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).all()
   let service: McpServersService
 
   beforeEach(async () => {

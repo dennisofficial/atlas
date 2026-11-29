@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { EMcpOauthAccessOutcome, EMcpServerSource } from '@dltech/atlas-wire'
+import { EMcpOauthAccessOutcome } from '@dltech/atlas-wire'
 import { AUTH, SERVER, TEST_REDIRECT_URI, json } from './mcp-oauth.fakes'
 import { sealJson, type SealedGrant } from '../../../agent'
 import { EGrantRowStatus } from './mcp-oauth.types'
@@ -39,7 +39,6 @@ describe('McpOauthAccessService.accessToken', () => {
     const result = await env.access.accessToken({
       userId: 'user-a',
       name: 'ghost',
-      source: EMcpServerSource.Cloud,
       url: SERVER,
     })
     expect(result.outcome).toBe(EMcpOauthAccessOutcome.NeedsAuth)

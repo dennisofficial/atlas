@@ -13,7 +13,6 @@ export type {
   McpReturnScreen,
   McpReturnSurface,
   McpReturnTarget,
-  McpServerSource,
   McpServerGrantRow,
   OAuthFetch,
   SealedGrant,

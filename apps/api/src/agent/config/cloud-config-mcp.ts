@@ -5,12 +5,13 @@ import { mcpSpecSchema } from '@dltech/atlas-plugin-mcp/core'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { EMcpServerScope } from '@dltech/atlas-wire/web'
 
+import { MCP_SERVER_COLUMNS } from '../../_lib/mcp-server-columns'
 import { sealedOf } from './cloud-config-seal'
 import type { McpConfigClient, McpServerView, McpServerWrite } from './cloud-config-store'
 
 type Owner = { projectId: string } | { groupId: string }
 
-type ServerKey = { source: 'cloud'; name: string }
+type ServerKey = { name: string }
 
 const SERVER_NAME_PATTERN = /^[a-zA-Z0-9_-]+$/
 
@@ -59,7 +60,7 @@ export const mcpConfigClientOf = (args: {
   projectId: string
 }): McpConfigClient => {
   const { db, cipher, projectId } = args
-  const servers = db.orm.public.McpServer
+  const servers = db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS)
 
   const ownerOf = async (scope: EMcpServerScope): Promise<Owner> => {
     if (scope === EMcpServerScope.Project) return { projectId }
@@ -74,7 +75,6 @@ export const mcpConfigClientOf = (args: {
     scope: EMcpServerScope
   }): Promise<ServerKey & Owner> => ({
     ...(await ownerOf(args.scope)),
-    source: 'cloud',
     name: args.name,
   })
 
@@ -83,7 +83,7 @@ export const mcpConfigClientOf = (args: {
     listMcpServers: async (scope = EMcpServerScope.Project) => {
       const owner = await ownerOf(scope)
       const rows = await servers
-        .where({ ...owner, source: 'cloud' })
+        .where(owner)
         .orderBy((row) => row.name.asc())
         .all()
       return rows.map((row) => toView({ row, cipher }))

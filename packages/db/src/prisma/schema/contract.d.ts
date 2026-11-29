@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'4b0efa032438b801aabe2792310769aac79b16a4c84805813929e9c776dbfc1a'>;
+  StorageHashBase<'dc8f82e08197fd319c48a2f04dddac1644faf434a71a81d78b4212b7c6e80a8b'>;
 export type ExecutionHash =
   ExecutionHashBase<'0e6f989bb6c7c489039e329d87ab4c7469f87c12c726c4dcf40ed6296bf343c1'>;
 export type ProfileHash =
@@ -5162,6 +5162,10 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'cloud'>;
+                  };
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -5181,12 +5185,24 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [
                 {
+                  readonly columns: readonly ['groupId', 'name'];
+                  readonly name: 'McpServer_groupId_name_key';
+                },
+                {
                   readonly columns: readonly ['groupId', 'source', 'name'];
                   readonly name: 'McpServer_groupId_source_name_key';
                 },
                 {
+                  readonly columns: readonly ['projectId', 'name'];
+                  readonly name: 'McpServer_projectId_name_key';
+                },
+                {
                   readonly columns: readonly ['projectId', 'source', 'name'];
                   readonly name: 'McpServer_projectId_source_name_key';
+                },
+                {
+                  readonly columns: readonly ['userId', 'name'];
+                  readonly name: 'McpServer_userId_name_key';
                 },
                 {
                   readonly columns: readonly ['userId', 'source', 'name'];

@@ -1,7 +1,6 @@
 import { EReturnResult, type ReturnOutcome } from '@dltech/atlas-core'
 import {
   EMcpOauthGrantStatus,
-  EMcpServerSource,
   type McpOauthScreen,
   type McpOauthServer,
 } from '@dltech/atlas-wire/web'
@@ -34,8 +33,7 @@ export enum EMcpAuthState {
 export const cloudServerOf = (
   servers: readonly McpOauthServer[],
   name: string,
-): McpOauthServer | undefined =>
-  servers.find((server) => server.source === EMcpServerSource.Cloud && server.name === name)
+): McpOauthServer | undefined => servers.find((server) => server.name === name)
 
 export const authStateOf = (server: McpOauthServer | undefined): EMcpAuthState => {
   if (server === undefined) return EMcpAuthState.SignIn

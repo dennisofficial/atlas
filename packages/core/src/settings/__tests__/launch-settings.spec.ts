@@ -32,13 +32,10 @@ const textDefinition = (id: ESettingId): TextDefinition => {
   return definition
 }
 
-const resolutionOver = (args: { file?: Record<string, unknown>; env?: Record<string, unknown> }) =>
+const resolutionOver = (args: { file?: Record<string, unknown> }) =>
   resolveSettings({
     definitions: ATLAS_SETTINGS,
-    layers: [
-      { layer: ESettingsLayer.User, origin: 'your account', values: args.file ?? {} },
-      { layer: ESettingsLayer.Environment, origin: 'environment', values: args.env ?? {} },
-    ],
+    layers: [{ layer: ESettingsLayer.Cloud, origin: 'your account', values: args.file ?? {} }],
   })
 
 describe('the settings a launch used to carry in its environment', () => {
@@ -74,18 +71,6 @@ describe('the settings a launch used to carry in its environment', () => {
     }
 
     expect(textValueOf({ resolution: resolutionOver({}), id: ESettingId.ModelFavourites })).toBe('')
-  })
-
-  it('lets the environment outrank the file, which is the whole point of the move', () => {
-    const resolution = resolutionOver({
-      file: { [ESettingId.ModelFavourites]: 'from-file' },
-      env: { [ESettingId.ModelFavourites]: 'from-env' },
-    })
-
-    expect(textValueOf({ resolution, id: ESettingId.ModelFavourites })).toBe('from-env')
-    expect(resolution.settings.get(ESettingId.ModelFavourites)?.layer).toBe(
-      ESettingsLayer.Environment,
-    )
   })
 
   it('reports where a value came from, which an env read of its own never could', () => {

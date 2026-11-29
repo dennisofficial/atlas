@@ -6,6 +6,7 @@ import { describe, expect, it } from 'bun:test'
 import type { McpOauthGateway } from '../../mcp-oauth'
 import { mcpControlOf, offlineMacLink } from '../mcp-control'
 import { cipher, sealed, seedOwner } from './config-reader.fixture'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 
@@ -23,7 +24,7 @@ const tokenOf = async (args: { db: Db; url: string }) =>
     macLink: offlineMacLink,
   })
     .of('s-1')
-    .token({ name: 'paper', source: 'cloud', url: args.url })
+    .token({ name: 'paper', url: args.url })
 
 const seedRefused = async (args: {
   db: Db
@@ -33,10 +34,9 @@ const seedRefused = async (args: {
   refusal?: string
   grant?: boolean
 }): Promise<void> => {
-  await args.db.orm.public.McpServer.create({
+  await args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
     id: args.id,
     name: 'paper',
-    source: 'cloud',
     sealedSpec: sealed({ name: 'paper', transport: { kind: 'http', url: args.specUrl } }),
     ...(args.projectId === undefined ? { userId: 'user-1' } : { projectId: args.projectId }),
     ...(args.refusal === undefined

@@ -69,8 +69,6 @@ export type PodGateway = {
   imageModel(): Promise<string | undefined>
 }
 
-export type McpServerSource = 'cloud'
-
 export type McpSignInBegin =
   | { ok: true; url: string; expiresAt?: string | undefined }
   | { ok: false; reason: string }
@@ -89,8 +87,8 @@ export type McpToken =
   | { kind: EMcpToken.Unavailable; reason: string }
 
 export type PodMcpControl = {
-  token(args: { name: string; source: McpServerSource; url: string }): Promise<McpToken>
-  begin(args: { name: string; source: McpServerSource; url: string }): Promise<McpSignInBegin>
+  token(args: { name: string; url: string }): Promise<McpToken>
+  begin(args: { name: string; url: string }): Promise<McpSignInBegin>
   proxy(args: {
     name: string
     transport: PodMcpProxyTransport

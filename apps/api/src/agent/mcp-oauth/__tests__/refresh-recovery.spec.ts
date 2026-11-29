@@ -15,6 +15,7 @@ import {
   seedCloudServer,
   stubFetch,
 } from './fixtures'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 const NOW = Date.parse('2026-11-28T12:00:00.000Z')
@@ -64,7 +65,6 @@ describe('recovering an abandoned MCP OAuth refresh', () => {
       await gateway.refresh({
         userId: 'user-1',
         projectId: 'proj-1',
-        source: 'cloud',
         name: 'paper',
         url: SERVER_URL,
       }),
@@ -74,7 +74,9 @@ describe('recovering an abandoned MCP OAuth refresh', () => {
       expiresAt: new Date(NOW + 3_600_000).toISOString(),
     })
     expect(calls).toHaveLength(1)
-    const row = await db.orm.public.McpServer.first({ id: OLD_ATTEMPT.id })
+    const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({
+      id: OLD_ATTEMPT.id,
+    })
     expect(row?.oauthRefreshAttempt).toBeNull()
     expect(row?.oauthGeneration).toBe(1)
   })

@@ -14,7 +14,6 @@ const START_URL = 'https://api.example.test/return/start/state-1'
 const SERVER = {
   id: 'mcp_1',
   name: 'linear',
-  source: 'cloud',
   url: 'https://mcp.example.test',
   status: 'none',
 } as McpOauthServer

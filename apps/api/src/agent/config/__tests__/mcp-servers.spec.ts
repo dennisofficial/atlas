@@ -6,6 +6,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { McpServerReader } from '../mcp-servers'
 import { cipher, seedOwner, sealed } from './config-reader.fixture'
+import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 
 const testDb = useTestDatabase()
 
@@ -20,10 +21,9 @@ const seedServer = async (args: {
   sealedSpec?: string
   over?: Record<string, unknown>
 }): Promise<void> => {
-  await args.db.orm.public.McpServer.create({
+  await args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
     id: args.id,
     name: args.name,
-    source: 'cloud',
     sealedSpec:
       args.sealedSpec ?? sealed(args.spec ?? { name: args.name, transport: stdio(args.id) }),
     ...args.scope,
@@ -83,19 +83,11 @@ describe('McpServerReader', () => {
     ])
   })
 
-  it('leaves out another user rows and rows that are not cloud', async () => {
+  it('leaves out another user rows', async () => {
     const { db } = testDb()
     await seedOwner(db)
     await db.orm.public.User.create({ id: 'user-2', name: 'v', email: 'v@test.local' })
     await seedServer({ db, id: 'srv-other', name: 'theirs', scope: { userId: 'user-2' } })
-    await db.orm.public.McpServer.create({
-      id: 'srv-repo',
-      name: 'swept',
-      source: 'repo',
-      repoUrl: 'https://mcp.example.com/mcp',
-      lastSeenAt: new Date(),
-      userId: 'user-1',
-    })
 
     const cloud = await readerOver(db).read({ sessionId: 's-1' })
 

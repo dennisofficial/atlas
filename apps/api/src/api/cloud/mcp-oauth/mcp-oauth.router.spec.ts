@@ -1,6 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { EMcpServerSource } from '@dltech/atlas-wire'
 import { EnvService } from '../../../_core/config/env/env.service'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { InProcessRefreshLock, RefreshLock } from '../../../_lib/refresh-lock/refresh-lock'
@@ -39,7 +38,6 @@ const grantedServer = (cipher: SecretCipherService): ServerGrantRow => ({
   projectId: null,
   groupId: null,
   name: 'posthog',
-  source: EMcpServerSource.Cloud,
   sealedSpec: cipher.encrypt(
     JSON.stringify({ name: 'posthog', transport: { kind: 'http', url: SERVER } }),
   ),
@@ -93,7 +91,7 @@ describe('McpOauthRouter authorization', () => {
 
   afterEach(() => app.close())
 
-  const accessBody = { name: 'posthog', source: 'cloud', url: SERVER }
+  const accessBody = { name: 'posthog', url: SERVER }
 
   it('keeps begin, servers and disconnect session-only', async () => {
     expect(

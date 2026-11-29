@@ -7,8 +7,6 @@ import type { AttemptFence, McpServerGrantRow, PendingClaim, PendingRow } from '
 
 const ACTIVE = 'active'
 
-const CLOUD = 'cloud'
-
 const CLEARED_ATTEMPT = { oauthRefreshAttempt: null, oauthRefreshStartedAt: null } as const
 
 const fenceWhere = (fence: AttemptFence) => ({
@@ -56,7 +54,6 @@ const SERVER_COLUMNS = [
   'projectId',
   'groupId',
   'name',
-  'source',
   'sealedSpec',
   'oauthServerUrl',
   'oauthSealed',
@@ -127,7 +124,7 @@ export class McpOauthStore {
   }
 
   find({ id }: { id: string }): Promise<McpServerGrantRow | null> {
-    return this.db.orm.public.McpServer.select(...SERVER_COLUMNS).first({ id, source: CLOUD })
+    return this.db.orm.public.McpServer.select(...SERVER_COLUMNS).first({ id })
   }
 
   findByName(args: {
@@ -138,7 +135,6 @@ export class McpOauthStore {
   }): Promise<McpServerGrantRow | null> {
     return this.db.orm.public.McpServer.select(...SERVER_COLUMNS).first({
       ...scopeOf(args),
-      source: CLOUD,
       name: args.name,
     })
   }

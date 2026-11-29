@@ -1,6 +1,5 @@
 import { db } from '@dltech/atlas-db'
 import { Injectable } from '@nestjs/common'
-import { EMcpServerSource } from '@dltech/atlas-wire'
 import { EGrantRowStatus, McpOauthStore } from './mcp-oauth.types'
 import type { AttemptFence, ServerGrantRow } from './mcp-oauth.types'
 
@@ -21,7 +20,6 @@ const SERVER_COLUMNS = [
   'projectId',
   'groupId',
   'name',
-  'source',
   'sealedSpec',
   'oauthServerUrl',
   'oauthSealed',
@@ -33,15 +31,11 @@ const SERVER_COLUMNS = [
 ] as const
 
 const toServerGrantRow = <
-  R extends { source: string; oauthStatus: string | null } & Omit<
-    ServerGrantRow,
-    'source' | 'oauthStatus'
-  >,
+  R extends { oauthStatus: string | null } & Omit<ServerGrantRow, 'oauthStatus'>,
 >(
   row: R,
 ): ServerGrantRow => ({
   ...row,
-  source: EMcpServerSource.Cloud,
   oauthStatus:
     row.oauthStatus === EGrantRowStatus.Active
       ? EGrantRowStatus.Active
@@ -63,10 +57,7 @@ const scopeOf = (args: {
 @Injectable()
 export class PrismaMcpOauthStore implements McpOauthStore {
   async findServer(args: { id: string }): Promise<ServerGrantRow | null> {
-    const row = await db.orm.public.McpServer.select(...SERVER_COLUMNS).first({
-      id: args.id,
-      source: EMcpServerSource.Cloud,
-    })
+    const row = await db.orm.public.McpServer.select(...SERVER_COLUMNS).first({ id: args.id })
     return row === null ? null : toServerGrantRow(row)
   }
 
@@ -76,7 +67,7 @@ export class PrismaMcpOauthStore implements McpOauthStore {
     projectId?: string | undefined
   }): Promise<ServerGrantRow[]> {
     const rows = await db.orm.public.McpServer.select(...SERVER_COLUMNS)
-      .where({ ...scopeOf(args), source: EMcpServerSource.Cloud })
+      .where(scopeOf(args))
       .orderBy((row) => row.name.asc())
       .all()
     return rows.map((row) => toServerGrantRow(row))
@@ -90,7 +81,6 @@ export class PrismaMcpOauthStore implements McpOauthStore {
   }): Promise<ServerGrantRow | null> {
     const row = await db.orm.public.McpServer.select(...SERVER_COLUMNS).first({
       ...scopeOf(args),
-      source: EMcpServerSource.Cloud,
       name: args.name,
     })
     return row === null ? null : toServerGrantRow(row)

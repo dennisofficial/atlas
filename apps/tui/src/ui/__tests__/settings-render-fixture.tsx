@@ -55,7 +55,6 @@ export const page = (args: {
   secretOf?: (id: string) => Span | undefined
   definitions?: readonly SettingDefinition[]
   shadowedAgentTypes?: readonly ShadowedAgentTypeSource[]
-  writeOriginOf?: (id: string) => string | undefined
 }): React.ReactNode => {
   const definitions = args.definitions ?? ATLAS_SETTINGS
   const resolution = resolveSettings({ definitions, layers: args.layers ?? [] })
@@ -70,7 +69,6 @@ export const page = (args: {
         ...(args.shadowedAgentTypes === undefined
           ? {}
           : { shadowedAgentTypes: args.shadowedAgentTypes }),
-        ...(args.writeOriginOf === undefined ? {} : { writeOriginOf: args.writeOriginOf }),
       })}
       state={args.state ?? { pageIndex: 0, rowIndex: 0 }}
       resolution={resolution}
