@@ -71,12 +71,6 @@ describe('the models settings page', () => {
       modelsRows().every((row) => row.kind === ESettingKind.Model || nonModelKinds.has(row.id)),
     ).toBe(true)
   })
-
-  it('gives every model row an environment variable override', () => {
-    for (const row of modelsRows().filter((one) => one.kind !== ESettingKind.Secret)) {
-      expect(row.environmentVariable).toBeDefined()
-    }
-  })
 })
 
 describe('the background role effort and fast rows', () => {

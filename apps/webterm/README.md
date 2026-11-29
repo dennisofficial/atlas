@@ -30,8 +30,8 @@ atlas-dev --worktree <slug>   # a worktree's code
 ## What the dev home is and why it's scratch
 
 Every boot seeds `<repo>/.atlas-home/webterm` (gitignored) from the real atlas home:
-`key`, `auth.json`, `cloud.json`, `secrets.json`, `settings.json`, `mcp.json`,
-`telemetry.json`, the instruction files, and the `memory/`, `projects/`, `skills/` trees.
+`key`, `auth.json`, `cloud.json`, `secrets.json`, `telemetry.json`, `CLAUDE.md`, and the
+`memory/`, `projects/`, `skills/` trees.
 Copies are mtime-aware (newer source wins, nothing is ever deleted), so re-logins on the
 real home propagate, but experiments inside the terminal never touch the real home.
 

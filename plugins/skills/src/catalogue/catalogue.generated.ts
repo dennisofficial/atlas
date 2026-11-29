@@ -5,16 +5,15 @@ import type { BuiltInSkillCatalogueEntry } from './types'
 export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
   {
     name: "atlas",
-    description: "Handbook to the Atlas harness: set up a repo or home for Atlas, configure and troubleshoot settings.json, ATLAS_HOME, repo instructions (AGENTS.md) and Cloud personal instructions, skills and agent types under .agents, MCP servers (mcp.json, .mcp.json), .atlas/services.yaml (service_start, needs, preview URLs, PORT), plugins, worktrees, Atlas Cloud sandboxes and their project setup script and secrets, /container, parked sessions, cloud logs, and OAuth sign-in callbacks from a preview through callback.byatlas.dev.",
+    description: "Handbook to the Atlas harness: set up a repo or home for Atlas, configure and troubleshoot Atlas Cloud settings, ATLAS_HOME, repo instructions (AGENTS.md) and Cloud personal instructions, skills and agent types under .agents, Cloud MCP servers, .atlas/services.yaml (service_start, needs, preview URLs, PORT), worktrees, Atlas Cloud sandboxes and their project setup script and secrets, /container, parked sessions, cloud logs, and OAuth sign-in callbacks from a preview through callback.byatlas.dev.",
     updatedAt: "1970-01-01T00:00:00.000Z",
-    entry: { path: 'SKILL.md', digest: "3730505e5ca062cde2daede68ef696885c0458196ef953fd1017d115cc9581ab", sizeBytes: 5259 },
+    entry: { path: 'SKILL.md', digest: "939f3fb50c47a31ce80642e0c62d9ace7ea93c19ecb8fdb51be6ff8972d6f05b", sizeBytes: 4863 },
     files: [
       { path: "references/cloud-config.md", digest: "922e72608ee87f2931afebc1875bffdf10ad64de5823c31e3135dbfa27541199", sizeBytes: 3418, isText: true },
-      { path: "references/cloud.md", digest: "6d60acb1e31fe82c047c188f24f4716124d7838b433b9ff9abfd2311a67b1a4e", sizeBytes: 8405, isText: true },
-      { path: "references/config.md", digest: "18b2ff075a23f69eb74eb6cac985afe31047228b44b82d04e3d2dfbd5acb922a", sizeBytes: 9702, isText: true },
-      { path: "references/plugins.md", digest: "7a57a8aedc026c845e3a3898fa913daa31c82e0de513f3563f68dd6c4c23fdf9", sizeBytes: 8489, isText: true },
+      { path: "references/cloud.md", digest: "094b465f1055bf1e18cd32f13acda323b1053e4f5da612b3c8f682124f3ba5a1", sizeBytes: 8377, isText: true },
+      { path: "references/config.md", digest: "80806ed8cfe20058962ab011cdb45ad4270f8c1315cb03a2b5a5fdea8d4d6bc9", sizeBytes: 8971, isText: true },
       { path: "references/services.md", digest: "7bd259fe4f48b8454bd48957315eac3b1ac0c7f6383d49b460e74aed399cb170", sizeBytes: 12639, isText: true },
-      { path: "references/worktrees.md", digest: "df3005a00c01d62d7091d94db58043400a33177404f321ced324e127b65c4925", sizeBytes: 6391, isText: true },
+      { path: "references/worktrees.md", digest: "47d2646631eac4d470e6417239789da1cd2f5c81a6a04c7d49b243cf81da5c02", sizeBytes: 5988, isText: true },
     ],
   },
   {

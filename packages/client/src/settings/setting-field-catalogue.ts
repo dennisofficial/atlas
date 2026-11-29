@@ -33,18 +33,6 @@ export const CONTEXT_FIELDS: ISettingField[] = [
     step: 5,
     unit: '%',
   },
-  {
-    kind: ESettingFieldKind.Choice,
-    key: 'worktree.directory',
-    title: 'Where worktrees go',
-    description:
-      'The directory, relative to the repository root, that enter_worktree creates a worktree in. Atlas gitignores it.',
-    fallback: '.atlas/worktrees',
-    options: [
-      { value: '.atlas/worktrees', label: '.atlas/worktrees' },
-      { value: '.worktrees', label: '.worktrees' },
-    ],
-  },
 ]
 
 export const EXPERIMENTAL_FIELDS: ISettingField[] = [

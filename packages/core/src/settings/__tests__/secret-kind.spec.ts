@@ -16,7 +16,7 @@ describe('a secret setting', () => {
 
   it('says why, so a key pasted into the file is not silently ignored', () => {
     const coerced = coerceSettingValue({ definition: secret, raw: 'tvly-abcd' })
-    expect(coerced.ok ? '' : coerced.reason).toBe('a secret is not read from a settings file')
+    expect(coerced.ok ? '' : coerced.reason).toBe('a secret is not read from settings')
   })
 
   it('resolves to nothing however many layers try to set it', () => {
@@ -25,7 +25,7 @@ describe('a secret setting', () => {
       layers: [
         {
           layer: ESettingsLayer.User,
-          origin: 'settings.json',
+          origin: 'your account',
           values: { 'demo.secret': 'tvly-from-user' },
         },
         {

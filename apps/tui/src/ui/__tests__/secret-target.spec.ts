@@ -20,7 +20,7 @@ const resolutionOn = (backend?: EWebSearchBackend): SettingsResolution =>
         : [
             {
               layer: ESettingsLayer.User,
-              origin: 'settings.json',
+              origin: 'your account',
               values: { [ESettingId.WebSearchBackend]: backend },
             },
           ],

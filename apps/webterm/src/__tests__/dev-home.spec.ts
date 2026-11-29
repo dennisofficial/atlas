@@ -43,7 +43,6 @@ describe('seedDevHome', () => {
   it('skips files the source home does not have', async () => {
     const { target } = await seedWith()
     expect(existsSync(join(target, 'cloud.json'))).toBe(false)
-    expect(existsSync(join(target, 'settings.json'))).toBe(false)
   })
 
   it('copies memory and skills trees', async () => {

@@ -36,7 +36,7 @@ const resolutionOver = (args: { file?: Record<string, unknown>; env?: Record<str
   resolveSettings({
     definitions: ATLAS_SETTINGS,
     layers: [
-      { layer: ESettingsLayer.User, origin: 'settings.json', values: args.file ?? {} },
+      { layer: ESettingsLayer.User, origin: 'your account', values: args.file ?? {} },
       { layer: ESettingsLayer.Environment, origin: 'environment', values: args.env ?? {} },
     ],
   })
@@ -44,14 +44,6 @@ const resolutionOver = (args: { file?: Record<string, unknown>; env?: Record<str
 describe('the settings a launch used to carry in its environment', () => {
   it('registers every one of them, so the layers own them rather than argv', () => {
     for (const id of LAUNCH_SETTINGS) expect(definitionOf(id).id).toBe(id)
-  })
-
-  it('declares the environment variable each one answered to before', () => {
-    expect(LAUNCH_SETTINGS.map((id) => definitionOf(id).environmentVariable)).toEqual([
-      'ATLAS_MODEL',
-      'ATLAS_EFFORT',
-      'ATLAS_SUBAGENT_MODEL',
-    ])
   })
 
   it('keeps the rest off every page the overlay walks, because none is a knob to twiddle', () => {
@@ -99,7 +91,7 @@ describe('the settings a launch used to carry in its environment', () => {
   it('reports where a value came from, which an env read of its own never could', () => {
     const resolution = resolutionOver({ file: { [ESettingId.ModelId]: 'anthropic/claude-opus-5' } })
 
-    expect(resolution.settings.get(ESettingId.ModelId)?.origin).toBe('settings.json')
+    expect(resolution.settings.get(ESettingId.ModelId)?.origin).toBe('your account')
   })
 })
 
