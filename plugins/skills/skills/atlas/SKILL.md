@@ -19,9 +19,9 @@ Create only what the repo needs; each item is optional and commit the shared one
 
 1. Instructions: `AGENTS.md` at the repo root, and nested `AGENTS.md` files where a directory needs its own. Only that name is read; symlink `CLAUDE.md` → `AGENTS.md` when another harness needs the other name.
 2. `.atlas/settings.json`: repo-wide settings overrides.
-3. `.atlas/mcp.json`: MCP servers for this repo; no secrets in it.
+3. `.mcp.json`: MCP servers for this repo, in Claude's format; no secrets in it. A Cloud server of the same name wins.
 4. `.atlas/services.yaml`: every dev server and API the agent should run and expose. A good file gives one-press previews: each app starts with one press of play or one `service_start({ name })`, and previews work first time. Follow "Writing a good services.yaml" in `references/services.md`.
-5. `.agents/skills/`, `.agents/agents/`: repo skills and agent types, the same directories other harnesses read. `.atlas/` holds only Atlas's own files (settings, MCP, services, plugins, worktrees).
+5. `.agents/skills/`, `.agents/agents/`: repo skills and agent types, the same directories other harnesses read. `.atlas/` holds only Atlas's own files (settings, services, plugins, worktrees).
 6. `.atlas/plugins/`: hooks, tools and prompt fragments, as TypeScript.
 7. Worktrees: Atlas creates them under `.atlas/worktrees` and writes its own `.gitignore` there. A fresh worktree has no gitignored files (`.env.keys`, local env files, caches). See `references/worktrees.md`.
 
@@ -30,7 +30,7 @@ Create only what the repo needs; each item is optional and commit the shared one
 | File | Scope | Page |
 | --- | --- | --- |
 | `<atlas-home>/settings.json`, `.atlas/settings.json` | user, project | `references/config.md` |
-| `<atlas-home>/mcp.json`, `.atlas/mcp.json`, `.mcp.json` | user, project | `references/config.md` |
+| Atlas Cloud user, group and project MCP servers, `.mcp.json` | user, project | `references/config.md` |
 | Personal instructions in Atlas Cloud (Settings → Instructions), `AGENTS.md` from the repo root down to the project directory and nested ones | user, project | `references/config.md` |
 | `.agents/skills`, `.agents/agents` in the repo; Atlas Cloud user and project skills | user, project | `references/config.md` |
 | `.atlas/services.yaml` | project | `references/services.md` |

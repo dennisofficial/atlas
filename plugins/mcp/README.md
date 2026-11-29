@@ -4,7 +4,7 @@ Connects a session to the MCP servers that the operator and the repository confi
 
 ## Owns
 
-- The configuration readers for the cloud rows, `.atlas/mcp.json`, `.mcp.json` and a Claude-compatible entry.
+- The configuration readers for the cloud rows and the repo's Claude-compatible `.mcp.json`.
 - The merge of the sources into one server list, and the rejections when an entry is bad.
 - The `stdio` and `http` transports, and the connection to each server.
 - The bridged tools `mcp__<server>__<tool>`.
@@ -74,7 +74,7 @@ arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
 | Resource | `mcp-config`            | The resolved server list, with the layer that supplied each server.      |
 | Resource | `mcp-tools`             | The tools of each server, with its status and the reason when it failed. |
 
-Both resources declare the cloud setting `McpServers`. They watch `.mcp.json` and `mcp.json` in the project directory and in `.atlas`.
+Both resources declare the cloud setting `McpServers`. They watch `.mcp.json` in the project directory.
 
 ### Core tier (`mcpCoreSlots`)
 
@@ -120,8 +120,8 @@ definePlugin({
 
 - A server name holds only letters, digits, underscores and hyphens, because the model reads it verbatim in a tool name.
 - A server that is not disabled needs a `transport`.
-- The sources rank in this order, from lowest to highest: cloud user, cloud group, cloud project, `.atlas/mcp.json`, `.mcp.json`. A later source wins a name.
-- A `.mcp.json` entry never beats a native definition of the same name. The merge shadows it.
+- The sources rank in this order, from lowest to highest: cloud user, cloud group, cloud project, `.mcp.json`. A later source wins a name.
+- A `.mcp.json` entry never beats a cloud definition of the same name. The merge shadows it.
 - Import `@dltech/atlas-plugin-mcp/pod` in the pod only. It starts processes and opens sockets.
 
 ## See also

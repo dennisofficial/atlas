@@ -79,15 +79,12 @@ describe('the recorded mcp-config snapshot', () => {
 
   it('names the file, its origin and its transport for every configured server', async () => {
     const daemon = fakeDaemon()
-    daemon.files.set(
-      '/repo/.atlas/mcp.json',
-      JSON.stringify({ mcpServers: { local: { transport: { kind: 'stdio', command: 'local' } } } }),
-    )
+    daemon.files.set('/repo/.mcp.json', JSON.stringify({ local: { command: 'local' } }))
     const { snapshot } = await loadConfig({ daemon, rows: rowsOf() })
 
     expect(snapshot.servers.map((server) => [server.name, server.definedIn])).toEqual([
       ['docs', 'the cloud'],
-      ['local', '.atlas/mcp.json'],
+      ['local', '.mcp.json'],
     ])
     expect(snapshot.rejections).toEqual([])
   })

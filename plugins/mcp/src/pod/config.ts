@@ -85,14 +85,6 @@ export const loadMcpConfig = async (args: {
       await repoSource({
         read: args.read,
         directory: args.directory,
-        file: '.atlas/mcp.json',
-        compat: false,
-      }),
-    )
-    sources.push(
-      await repoSource({
-        read: args.read,
-        directory: args.directory,
         file: '.mcp.json',
         compat: true,
       }),

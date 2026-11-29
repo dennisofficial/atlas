@@ -29,11 +29,9 @@ export const MCP_CONFIG = 'mcp-config'
 
 export const MCP_TOOLS = 'mcp-tools'
 
-const WATCH_BASENAMES = ['.mcp.json', 'mcp.json'] as const
-
 export const mcpWatchOf = (directory: string): ResourceWatch => ({
-  roots: [directory, `${directory}/.atlas`],
-  basenames: [...WATCH_BASENAMES],
+  roots: [directory],
+  basenames: ['.mcp.json'],
 })
 
 export const resolveMcpServers = async (args: {
