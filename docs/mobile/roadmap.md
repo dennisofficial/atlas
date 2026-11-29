@@ -51,9 +51,11 @@ in the same PR.
     outcome in Settings and PostHog (`push_registration`)
   - [x] 3. The iPhone registers an Expo device in production and receives a push (read the
     Settings row or the `push_registration` event, fix what it names)
-- [ ] Message actions on chat bubbles, as on web (`transcript-user-turn.tsx`): copy, edit a
+- [x] Message actions on chat bubbles, as on web (`transcript-user-turn.tsx`): copy, edit a
   queued message, rewind, summarise up to here; and the time, which `SentAt` in
-  `message-row.tsx` renders but Dennis does not see on the device (find out why on the simulator)
+  `message-row.tsx` renders but Dennis does not see on the device. Copy, rewind, summarise and the
+  time came in #3052 (the missing time was the `<eventId>#<n>` key of assistant entries); the
+  queued bubble's Edit, Copy and Remove sit in its footer, as on web
 - [ ] Fold an ended turn behind one "Worked for" divider with the files summary, as on web
   (`apps/web/src/features/threads/data/turn-fold.ts`). Move the fold rule into `packages/client`
   first, so web and iOS share it.

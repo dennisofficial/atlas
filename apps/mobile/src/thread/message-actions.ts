@@ -5,9 +5,16 @@ import type { RewindKillRow } from '@dltech/atlas-client/session'
 import { EMessageAuthor, type MessageRow } from './rows'
 
 export enum EMessageAction {
+  Edit = 'edit',
   Copy = 'copy',
   Rewind = 'rewind',
   Summarise = 'summarise',
+  Remove = 'remove',
+}
+
+export type QueuedMessageActions = {
+  onEdit: () => void
+  onRemove: () => void
 }
 
 export type MessageActionHandlers = {
@@ -41,19 +48,35 @@ export const rewindConfirmOf = (
 }
 
 export const messageActionLabelOf = (action: EMessageAction): string => {
+  if (action === EMessageAction.Edit) return 'Edit'
   if (action === EMessageAction.Copy) return 'Copy'
   if (action === EMessageAction.Rewind) return 'Rewind to here'
+  if (action === EMessageAction.Remove) return 'Remove'
   return 'Summarise up to here'
+}
+
+const queuedActionsOf = (args: {
+  row: MessageRow
+  withdrawable: boolean
+}): readonly EMessageAction[] => {
+  const copy = args.row.text.trim().length > 0 ? [EMessageAction.Copy] : []
+  if (!args.withdrawable) return copy
+  return [EMessageAction.Edit, ...copy, EMessageAction.Remove]
 }
 
 export const messageActionsOf = (args: {
   row: MessageRow
   queued: boolean
+  withdrawable?: boolean | undefined
   rewindPoints: ReadonlySet<string> | undefined
   summarisePoints: ReadonlyMap<string, SummariseReach> | undefined
 }): readonly EMessageAction[] => {
   const { row } = args
-  if (args.queued || row.staged === true || row.command !== undefined) return []
+  if (row.staged === true || row.command !== undefined) return []
+  if (args.queued) {
+    if (row.author === EMessageAuthor.Atlas) return []
+    return queuedActionsOf({ row, withdrawable: args.withdrawable === true })
+  }
   if (row.author === EMessageAuthor.Atlas) {
     return row.streaming ? [] : [EMessageAction.Copy]
   }

@@ -1,6 +1,6 @@
 import { memo } from 'react'
 
-import type { MessageActionHandlers } from '../message-actions'
+import type { MessageActionHandlers, QueuedMessageActions } from '../message-actions'
 import { ERowKind, type SessionNameOf, type ThreadRow } from '../rows'
 import type { AgentLinks } from '../session/agent-links'
 import { ImagesRowView } from './images-row'
@@ -17,6 +17,7 @@ const ThreadRowContent = ({
   agentLinks,
   onOpenAgent,
   queuedLabel,
+  queuedActions,
   messageActions,
   onSignInAgain,
 }: {
@@ -27,6 +28,7 @@ const ThreadRowContent = ({
   agentLinks?: AgentLinks | undefined
   onOpenAgent?: ((agentId: string) => void) | undefined
   queuedLabel?: string | undefined
+  queuedActions?: QueuedMessageActions | undefined
   messageActions?: MessageActionHandlers | undefined
   onSignInAgain?: SignInAgainHandler | undefined
 }) => (
@@ -38,6 +40,7 @@ const ThreadRowContent = ({
         sessionId={sessionId}
         sessionNameOf={sessionNameOf}
         queuedLabel={queuedLabel}
+        queuedActions={queuedActions}
         messageActions={messageActions}
       />
     ) : null}

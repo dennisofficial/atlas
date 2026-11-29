@@ -16,7 +16,11 @@ import { StyleSheet, View } from 'react-native'
 
 import { DiagramCard } from '../diagrams/diagram-card'
 import { hasCodeFence } from '../diagrams/diagram-layout'
-import type { EMessageAction, MessageActionHandlers } from '../message-actions'
+import type {
+  EMessageAction,
+  MessageActionHandlers,
+  QueuedMessageActions,
+} from '../message-actions'
 import {
   EMessageAuthor,
   senderLabelOf,
@@ -80,6 +84,7 @@ export const MessageRowView = ({
   sessionId,
   sessionNameOf,
   queuedLabel,
+  queuedActions,
   messageActions,
 }: {
   row: MessageRow
@@ -87,12 +92,14 @@ export const MessageRowView = ({
   sessionId: string | undefined
   sessionNameOf?: SessionNameOf | undefined
   queuedLabel?: string | undefined
+  queuedActions?: QueuedMessageActions | undefined
   messageActions?: MessageActionHandlers | undefined
 }) => {
   const { actions, copied, handleAction } = useMessageActions({
     row,
     queued: queuedLabel !== undefined,
     handlers: messageActions,
+    queuedActions,
   })
 
   if (row.author === EMessageAuthor.Atlas) {

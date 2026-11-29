@@ -1,11 +1,21 @@
 import { MessageAction, MessageActions } from '@dltech/atlas-ui-native'
-import { Check, Copy, History, type LucideIcon, ListCollapse } from 'lucide-react-native'
+import {
+  Check,
+  Copy,
+  History,
+  type LucideIcon,
+  ListCollapse,
+  Pencil,
+  Trash2,
+} from 'lucide-react-native'
 
 import { EMessageAction, messageActionLabelOf } from '../message-actions'
 
 const iconOf = ({ action, copied }: { action: EMessageAction; copied: boolean }): LucideIcon => {
   if (action === EMessageAction.Copy) return copied ? Check : Copy
   if (action === EMessageAction.Rewind) return History
+  if (action === EMessageAction.Edit) return Pencil
+  if (action === EMessageAction.Remove) return Trash2
   return ListCollapse
 }
 
