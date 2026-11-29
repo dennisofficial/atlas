@@ -1,6 +1,6 @@
 import { EHeldAction, EHeldOutcome, type InboxEntry, type ThreadId } from '@dltech/atlas-core'
 import { OPERATOR_STOP_REASON, type LoopTurnRunner, type PauseSignal } from '@dltech/atlas-agent'
-import { EFirstAction, logFieldsOf } from '@dltech/atlas-observability'
+import { EFirstAction } from '@dltech/atlas-observability'
 
 import { retryChildrenIn } from './child-retry'
 import type { ContextSeedGate } from './context-seed'
@@ -22,6 +22,7 @@ import { settleOperatorOnStop } from './operator-stop'
 import { closeOpenTurn } from './orphan-turn'
 import { oweOwnStoppedTurn } from './stop-debts'
 import type { SessionRuntime } from './ports'
+import { seedFailureOutcome } from './start-failure-record'
 import type { SessionRecord } from './record/record-adapter'
 import { STOPPED_BY_OPERATOR } from './turn-boundary'
 
@@ -235,13 +236,16 @@ export class HeldActions {
       work: () => this.args.seed.ensure({ entries: args.entries }),
     })
     if (!seeded.ok) {
-      await this.recordSeedFailure({
-        record,
-        threadId: args.threadId,
-        inboxHead: args.inboxHead,
-        reason: seeded.reason,
-      })
-      ending.finish(EHeldOutcome.Idle)
+      ending.finish(
+        await seedFailureOutcome({
+          deps,
+          record,
+          threadId: args.threadId,
+          epoch: ending.epoch,
+          inboxHead: args.inboxHead,
+          reason: seeded.reason,
+        }),
+      )
       return
     }
     this.args.takeOverFirstStep({ action: EFirstAction.Turn, ...args.waiting })
@@ -269,28 +273,5 @@ export class HeldActions {
     const runtime = this.args.runtime()
     if (runtime?.workspaceGate?.settled !== 'failed') return
     void runtime.prepare().catch(() => undefined)
-  }
-
-  private async recordSeedFailure(args: {
-    record: SessionRecord
-    threadId: ThreadId
-    inboxHead: number
-    reason: string
-  }): Promise<void> {
-    await args.record
-      .append({
-        threadId: args.threadId,
-        runId: this.args.deps.ids.nextRunId(),
-        drafts: [
-          { type: 'workspace-prepare-failed', reason: args.reason, inboxHead: args.inboxHead },
-        ],
-      })
-      .catch((error: unknown) => {
-        this.args.deps.log?.error({
-          source: 'holder.seed',
-          message: `recording the missing attached files of ${this.args.deps.sessionId} failed`,
-          ...logFieldsOf({ error }),
-        })
-      })
   }
 }

@@ -181,7 +181,7 @@ describe('the plugin resources load at startup and on a push', () => {
   it('announces on an explicit reload and leaves the next turn unblocked', async () => {
     const loads: string[] = []
     const resource = skillsOf(loads, {
-      announce: (value) => [{ type: 'probe-observed', label: value }],
+      announce: () => [{ type: 'probe-observed', label: `load ${loads.length}` }],
     })
     const turn = rig({ resources: [resource] })
     await turn.run()
