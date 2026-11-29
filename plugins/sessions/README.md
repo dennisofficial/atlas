@@ -58,10 +58,11 @@ Every line of a list names whether the session is working, idle, failed or archi
 Both spawn tools take an optional `title`, the name of the new session. They take an optional
 `brief`, its first message. A session with no brief waits for a message.
 
-Both spawn tools take `files`: paths relative to `$ATLAS_CONTEXT_DIR`. The files are read before
-the spawn, carried on the spawn message, and written into the spawned session's own context folder
-before its first turn. An unsafe, missing or oversized file refuses the whole spawn, so no session
-is created.
+Both spawn tools take `files`: paths relative to `$ATLAS_CONTEXT_DIR`, text or binary. The files
+are read as bytes before the spawn, carried on the spawn message as base64, and written once into
+the spawned session's own context folder before its first turn. The spawned session owns those
+copies: a later host takeover does not write them again. An unsafe, missing or oversized file
+refuses the whole spawn, so no session is created.
 
 ### The slots
 

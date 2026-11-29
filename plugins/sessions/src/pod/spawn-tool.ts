@@ -26,8 +26,9 @@ const description = [
   'own threads. It appears at the top level of the operator’s sidebar beside this one, the',
   'same as a session made with the new-session button. `brief` is its first message, and the whole',
   'of what it knows of this session. You are not responsible for it, and it reports to no one.',
-  '`files` names files under $ATLAS_CONTEXT_DIR, and they are copied into its own context folder',
-  'before its first turn, so it can open them by name.',
+  '`files` names files under $ATLAS_CONTEXT_DIR, text or binary such as screenshots. They are',
+  'copied once into its own context folder before its first turn, so it can open them by name,',
+  'and they stay its own copies to edit.',
 ].join(' ')
 
 const modelTextOf = (args: {

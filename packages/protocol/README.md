@@ -126,8 +126,11 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 - `inboxMessageSchema`, `InboxMessage`: a message body: `text`, `clientId`, `via`, `media`,
   `uploads`, `attachments` and `files`.
-- `inboxFileSchema`, `InboxFile`: a context file a spawn attaches for the child, `{path, text}`. A
-  message carries at most 32. They belong to the child's context folder, not the model.
+- `inboxFileSchema`, `InboxFile`: a context file a spawn attaches for the child, `{path, base64}`.
+  Any bytes, text or binary. A message carries at most 32. They belong to the child's context
+  folder, not the model.
+- `inboxTextFileSchema`, `InboxTextFile`: the `{path, text}` shape of spawns stored before files
+  were carried as base64. It still parses, and is never placed again.
 
 ### Repair a diagram
 

@@ -38,10 +38,11 @@ import type {
   SetupLifecycle,
 } from '../ports'
 import { DaemonFileSystemPort } from '../../calls/ports/filesystem'
-import { placeContextFiles } from '../place-context-files'
+import { contextFilesPlacerOf } from '../place-context-files'
 import { SANDBOX, SECRET, type FakeClock } from './rig-fakes'
 
 export const CONTEXT_DIRECTORY = '/atlas/home/sessions/s-1/context'
+export const CONTEXT_FILES_MARKER = '/atlas/home/sessions/s-1/.context-files-placed'
 const OFF_CLASSIFIER: ClassifierPort = {
   classify: async () => ({
     ok: false,
@@ -244,19 +245,11 @@ export const makeRuntimeFactory = (args: {
       placeContextFiles:
         args.placeContextFiles ??
         (async ({ files }) => {
-          const writes = new DaemonFileSystemPort({ calls })
-          const placed = await placeContextFiles({
-            files,
+          const placed = await contextFilesPlacerOf({
             directory: CONTEXT_DIRECTORY,
-            writes: {
-              mkdir: async ({ path }) => {
-                await writes.mkdir({ path })
-              },
-              writeFile: async ({ path, content }) => {
-                await writes.writeFile({ path, content })
-              },
-            },
-          })
+            marker: CONTEXT_FILES_MARKER,
+            port: new DaemonFileSystemPort({ calls }),
+          })({ files })
           placedContextFiles.push([...files])
           return placed
         }),

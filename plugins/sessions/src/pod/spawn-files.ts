@@ -3,6 +3,7 @@ import {
   contextFilePathOf,
   SPAWN_FILES_MAX_BYTES,
   SPAWN_FILE_MAX_BYTES,
+  spawnFileByteLengthOf,
   spawnFilesRefusalOf,
   type SpawnFile,
 } from '@dltech/atlas-core'
@@ -17,19 +18,11 @@ const contextDirectoryOf = async (ctx: PluginPodContext): Promise<string> => {
   return directory
 }
 
-const textRefusalOf = (file: { relativePath: string; text: string | null }): string | null => {
-  if (file.text === null) return `${file.relativePath} is not UTF-8 text; attach a text file`
-  if (file.text.includes('\u0000')) {
-    return `${file.relativePath} holds a NUL byte, so it is not text; attach a text file`
-  }
-  return null
-}
-
 const fileOf = async (args: {
   ctx: PluginPodContext
   directory: string
   relativePath: string
-}): Promise<SpawnFile> => {
+}): Promise<{ file: SpawnFile; bytes: number }> => {
   const resolved = contextFilePathOf({
     directory: args.directory,
     relativePath: args.relativePath,
@@ -47,16 +40,15 @@ const fileOf = async (args: {
       `${args.relativePath} is ${stat.value.size} bytes; attach files of at most ${SPAWN_FILE_MAX_BYTES} bytes each`,
     )
   }
-  const result = await args.ctx.call({ op: 'readTextForEdit', path: resolved.path })
+  const result = await args.ctx.call({ op: 'readBytes', path: resolved.path })
   if (result.status !== ECallStatus.Ok) {
     throw new Error(`could not read ${args.relativePath}: ${result.error.message}`)
   }
-  if (result.op !== 'readTextForEdit') {
+  if (result.op !== 'readBytes') {
     throw new Error(`could not read ${args.relativePath}: the daemon answered ${result.op}`)
   }
-  const text = textRefusalOf({ relativePath: args.relativePath, text: result.value.strict })
-  if (text !== null) throw new Error(text)
-  return { path: args.relativePath, text: result.value.strict ?? '' }
+  const file = { path: args.relativePath, base64: result.value }
+  return { file, bytes: spawnFileByteLengthOf(file) }
 }
 
 export const spawnFilesOf = async (args: {
@@ -68,8 +60,8 @@ export const spawnFilesOf = async (args: {
   const files: SpawnFile[] = []
   let total = 0
   for (const relativePath of args.paths) {
-    const file = await fileOf({ ctx: args.ctx, directory, relativePath })
-    total += new TextEncoder().encode(file.text).length
+    const { file, bytes } = await fileOf({ ctx: args.ctx, directory, relativePath })
+    total += bytes
     if (total > SPAWN_FILES_MAX_BYTES) {
       throw new Error(`the attached files are more than ${SPAWN_FILES_MAX_BYTES} bytes in all`)
     }

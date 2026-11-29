@@ -59,8 +59,10 @@ only what it can rebuild or drop.
   resets resources when the daemon boot changes, and disposes them on runtime close or teardown.
   Thread aborts do not stop these resources; durable facts still belong in the record.
 - `SessionRuntime.hooks`: session-owned hooks (the access notice), merged into the plugin hook chain.
-- `placeContextFiles`, `contextFilesPlacerOf`: write the files a spawner attached into the context
-  folder of a session, before its first turn.
+- `placeContextFiles`, `contextFilesPlacerOf`, `CONTEXT_FILES_PLACED_MARKER`: write the files a
+  spawner attached into the context folder of a session, once per sandbox, before its first turn.
+  The marker file in the session folder records the placement, so a host takeover never writes
+  over the session's own edits. A sandbox that lost its disk places them again.
 - The holder holds a clean sub-agent ending while a sibling from the same spawn step still runs, then
   wakes the parent once the last member ends. A compacted log cannot lose the group.
 

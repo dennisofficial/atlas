@@ -1,16 +1,29 @@
 export const SPAWN_FILES_MAX_COUNT = 32
-export const SPAWN_FILES_MAX_BYTES = 1_000_000
-export const SPAWN_FILE_MAX_BYTES = 256_000
+export const SPAWN_FILES_MAX_BYTES = 4_000_000
+export const SPAWN_FILE_MAX_BYTES = 2_000_000
 
 export const ATLAS_CONTEXT_DIR_ENV = 'ATLAS_CONTEXT_DIR'
 
-export type SpawnFile = { path: string; text: string }
+export type SpawnFile = { path: string; base64: string }
 
 export type ContextFilePath = { ok: true; path: string } | { ok: false; reason: string }
 
 const MAX_RELATIVE_PATH_LENGTH = 200
 
-const byteLengthOf = (text: string): number => new TextEncoder().encode(text).length
+const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/
+
+const isBase64 = (base64: string): boolean => base64.length % 4 === 0 && BASE64_PATTERN.test(base64)
+
+export const spawnFileByteLengthOf = (file: SpawnFile): number => {
+  const padding = file.base64.endsWith('==') ? 2 : file.base64.endsWith('=') ? 1 : 0
+  return (file.base64.length / 4) * 3 - padding
+}
+
+export const spawnFileOfText = (args: { path: string; text: string }): SpawnFile => {
+  let binary = ''
+  for (const byte of new TextEncoder().encode(args.text)) binary += String.fromCharCode(byte)
+  return { path: args.path, base64: btoa(binary) }
+}
 
 export function contextFilePathOf(args: {
   directory: string
@@ -51,10 +64,8 @@ export function spawnFilesRefusalOf(files: readonly SpawnFile[] | undefined): st
   for (const file of files) {
     const resolved = contextFilePathOf({ directory: '', relativePath: file.path })
     if (!resolved.ok) return resolved.reason
-    const bytes = byteLengthOf(file.text)
-    if (file.text.includes('\u0000')) {
-      return `${file.path} holds a NUL byte, so it is not text; attach a text file`
-    }
+    if (!isBase64(file.base64)) return `${file.path} is not carried as base64`
+    const bytes = spawnFileByteLengthOf(file)
     if (bytes > SPAWN_FILE_MAX_BYTES) {
       return `${file.path} is ${bytes} bytes; attach files of at most ${SPAWN_FILE_MAX_BYTES} bytes each`
     }

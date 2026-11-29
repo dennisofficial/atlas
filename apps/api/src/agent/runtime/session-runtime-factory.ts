@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import { defaultPipeline, type ModelPort } from '@dltech/atlas-core'
 import { InMemoryToolRegistry } from '@dltech/atlas-agent'
 import { classifierOf, classifierStatusOf } from '@dltech/atlas-classifier'
@@ -5,6 +7,7 @@ import {
   DaemonAgentFileSystemPort,
   DaemonFileSystemPort,
   DaemonProcessPort,
+  CONTEXT_FILES_PLACED_MARKER,
   contextFilesPlacerOf,
   type HostTimers,
   type SessionRuntimeFactory,
@@ -449,7 +452,11 @@ export const createSessionRuntimeFactory = (
           }),
       runningShells: () => countRunningShells({ calls }),
       env: sessionShellEnv,
-      placeContextFiles: contextFilesPlacerOf({ directory: paths.contextDir, port: files }),
+      placeContextFiles: contextFilesPlacerOf({
+        directory: paths.contextDir,
+        marker: join(paths.sessionDir, CONTEXT_FILES_PLACED_MARKER),
+        port: files,
+      }),
       prepare: prepareController.prepare,
       subscribePrepareOutput: (listener) => steps.subscribeOutput(listener),
       // the setup script may start, or finish, before a replacement host subscribes: replay it
