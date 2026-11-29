@@ -9,7 +9,7 @@ import {
 } from '@dltech/atlas-ui-native'
 import { skillIsSelectable } from '@dltech/atlas-client/settings'
 import { radius, space } from '@dltech/atlas-ui/tokens'
-import type { SkillSummary } from '@dltech/atlas-wire/web'
+import type { ESkillUsagePeriod, SkillSummary } from '@dltech/atlas-wire/web'
 import { Check } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
@@ -45,12 +45,14 @@ const SelectionMark = ({ checked }: { checked: boolean }) => {
 
 export const SkillRow = ({
   skill,
+  period,
   selecting,
   selected,
   onSelect,
   onOpen,
 }: {
   skill: SkillSummary
+  period: ESkillUsagePeriod
   selecting: boolean
   selected: boolean
   onSelect: () => void
@@ -94,7 +96,7 @@ export const SkillRow = ({
             {skillDescriptionLabelOf(skill)}
           </Text>
           <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.meta}>
-            {skillMetaLineOf({ skill, now: Date.now() })}
+            {skillMetaLineOf({ skill, now: Date.now(), period })}
           </Text>
         </View>
       </View>

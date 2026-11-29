@@ -35,7 +35,7 @@ const layers: SkillLayer[] = [
       sizeBytes: 1,
       updatedAt: '2026-11-27T00:00:00Z',
       origin: ESkillOrigin.Personal,
-      usage: { usedCount30d: 0, lastUsedAt: null },
+      usage: { usedCount: 0, lastUsedAt: null },
       usagePending: true,
       overridesBuiltIn: false,
       overriddenBy: null,
@@ -49,7 +49,7 @@ function Probe() {
     <div>
       {(query.data ?? []).map((layer) => (
         <span key={layer.layer} data-layer={layer.layer}>
-          {layer.items[0]?.usagePending ? '—' : layer.items[0]?.usage.usedCount30d}
+          {layer.items[0]?.usagePending ? '—' : layer.items[0]?.usage.usedCount}
         </span>
       ))}
     </div>
@@ -73,7 +73,7 @@ describe('layered skill usage', () => {
         if (scope === 'personal') return personal.promise
         if (scope === 'group') return group.promise
         return Response.json({
-          result: { data: { usage: { review: { usedCount30d: 3, lastUsedAt: null } } } },
+          result: { data: { usage: { review: { usedCount: 3, lastUsedAt: null } } } },
         })
       },
       { preconnect: originalFetch.preconnect },
@@ -98,7 +98,7 @@ describe('layered skill usage', () => {
     await act(async () =>
       personal.resolve(
         Response.json({
-          result: { data: { usage: { review: { usedCount30d: 8, lastUsedAt: null } } } },
+          result: { data: { usage: { review: { usedCount: 8, lastUsedAt: null } } } },
         }),
       ),
     )

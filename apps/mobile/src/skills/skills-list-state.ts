@@ -8,7 +8,7 @@ import {
   skillUsageViewOf,
 } from '@dltech/atlas-client/settings'
 import { EConfigLayer } from '@dltech/atlas-core'
-import type { SkillSummary } from '@dltech/atlas-wire/web'
+import type { ESkillUsagePeriod, SkillSummary } from '@dltech/atlas-wire/web'
 
 import type { IChoiceRowOption } from '../settings/choice-row-props'
 
@@ -59,8 +59,16 @@ export const toggleSelected = ({
 }): string[] =>
   selected.includes(name) ? selected.filter((value) => value !== name) : [...selected, name]
 
-export const skillMetaLineOf = ({ skill, now }: { skill: SkillSummary; now: number }): string => {
-  const usage = skillUsageViewOf({ skill, now })
+export const skillMetaLineOf = ({
+  skill,
+  now,
+  period,
+}: {
+  skill: SkillSummary
+  now: number
+  period?: ESkillUsagePeriod | undefined
+}): string => {
+  const usage = skillUsageViewOf({ skill, now, period })
   const parts = [usage.usageLabel]
   if (usage.lastUsedLabel !== null) parts.push(usage.lastUsedLabel)
   parts.push(

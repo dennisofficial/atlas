@@ -1,6 +1,11 @@
 import { createApiClient } from '@dltech/atlas-api-router'
 import { skillUsageKeyOf } from '@dltech/atlas-client/settings'
-import type { SkillScopeInput, SkillUsageReply } from '@dltech/atlas-wire/web'
+import {
+  DEFAULT_SKILL_USAGE_PERIOD,
+  type ESkillUsagePeriod,
+  type SkillScopeInput,
+  type SkillUsageReply,
+} from '@dltech/atlas-wire/web'
 import { useEffect, useMemo, useState } from 'react'
 
 import { useAuth } from '../auth/auth-provider'
@@ -15,9 +20,11 @@ type TUsageSnapshot = {
 export const useSkillUsage = ({
   targets,
   revision,
+  period = DEFAULT_SKILL_USAGE_PERIOD,
 }: {
   targets: readonly SkillScopeInput[]
   revision: unknown
+  period?: ESkillUsagePeriod | undefined
 }): ReadonlyMap<string, SkillUsageReply> => {
   const { token } = useAuth()
   const api = useMemo(
@@ -28,7 +35,7 @@ export const useSkillUsage = ({
     [token],
   )
   const unique = [...new Map(targets.map((target) => [skillUsageKeyOf(target), target])).values()]
-  const key = JSON.stringify(unique)
+  const key = JSON.stringify({ unique, period })
   const [snapshot, setSnapshot] = useState<TUsageSnapshot | null>(null)
 
   useEffect(() => {
@@ -37,7 +44,7 @@ export const useSkillUsage = ({
     setSnapshot({ key, revision, usage: new Map() })
     for (const target of unique) {
       void api.skills.usage
-        .query(target)
+        .query({ ...target, period })
         .then((reply) => {
           if (cancelled) return
           setSnapshot((current) => ({

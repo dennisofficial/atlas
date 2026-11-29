@@ -1,7 +1,7 @@
 import { db } from '@dltech/atlas-db'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 import { GithubService } from '@dltech/atlas-github'
-import { ESkillScope } from '@dltech/atlas-wire'
+import { ESkillScope, ESkillUsagePeriod } from '@dltech/atlas-wire'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import type { INestApplication } from '@nestjs/common'
 import { buildSessionTrpcApp } from '../session-trpc-test-app'
@@ -48,19 +48,27 @@ describe('SkillsService separate usage', () => {
     expect(list.find((skill) => skill.name === 'review')).toMatchObject({
       name: 'review',
       usagePending: true,
-      usage: { usedCount30d: 0, lastUsedAt: null },
+      usage: { usedCount: 0, lastUsedAt: null },
     })
     expect(
       layered.layers.flatMap((layer) => layer.items).every((skill) => skill.usagePending),
     ).toBe(true)
   })
 
+  it('passes the usage period to the scan', async () => {
+    usageSpy.mockResolvedValue(new Map())
+    await skills.usageFor({ ...scope, period: ESkillUsagePeriod.All })
+    expect(usageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ period: ESkillUsagePeriod.All }),
+    )
+  })
+
   it('returns usage separately and fills unused skills with zero', async () => {
     const lastUsedAt = '2026-11-27T12:00:00.000Z'
-    usageSpy.mockResolvedValue(new Map([['review', { usedCount30d: 7, lastUsedAt }]]))
+    usageSpy.mockResolvedValue(new Map([['review', { usedCount: 7, lastUsedAt }]]))
     const result = await skills.usageFor(scope)
-    expect(result.usage.review).toEqual({ usedCount30d: 7, lastUsedAt })
-    expect(result.usage.commit).toEqual({ usedCount30d: 0, lastUsedAt: null })
+    expect(result.usage.review).toEqual({ usedCount: 7, lastUsedAt })
+    expect(result.usage.commit).toEqual({ usedCount: 0, lastUsedAt: null })
     expect(usageSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         ...scope,

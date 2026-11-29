@@ -17,7 +17,7 @@ const skill: SkillSummary = {
   origin: ESkillOrigin.Personal,
   overridesBuiltIn: false,
   usagePending: true,
-  usage: { usedCount30d: 0, lastUsedAt: null },
+  usage: { usedCount: 0, lastUsedAt: null },
 }
 
 const layer = (kind: EConfigLayer): SkillLayer => ({
@@ -32,11 +32,11 @@ describe('separate skill usage', () => {
     expect(withSkillUsage({ skills: items, usage: undefined })).toEqual(items)
     const enriched = withSkillUsage({
       skills: items,
-      usage: { review: { usedCount30d: 4, lastUsedAt: null } },
+      usage: { review: { usedCount: 4, lastUsedAt: null } },
     })
     expect(enriched[0]).toMatchObject({
       usagePending: false,
-      usage: { usedCount30d: 4 },
+      usage: { usedCount: 4 },
       overriddenBy: null,
     })
     expect(items[0]?.usagePending).toBe(true)

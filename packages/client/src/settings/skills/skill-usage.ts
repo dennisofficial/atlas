@@ -1,4 +1,8 @@
-import type { SkillSummary } from '@dltech/atlas-wire/web'
+import {
+  DEFAULT_SKILL_USAGE_PERIOD,
+  ESkillUsagePeriod,
+  type SkillSummary,
+} from '@dltech/atlas-wire/web'
 
 const MINUTE = 60
 const HOUR = 60 * MINUTE
@@ -28,14 +32,21 @@ export const skillRelativeTimeOf = ({ iso, now }: { iso: string; now: number }):
 export const skillUsageViewOf = ({
   skill,
   now,
+  period = DEFAULT_SKILL_USAGE_PERIOD,
 }: {
   skill: SkillSummary
   now: number
+  period?: ESkillUsagePeriod | undefined
 }): SkillUsageView => {
   if (skill.usagePending) return { usageLabel: '—', lastUsedLabel: null }
-  if (skill.usage.usedCount30d === 0) return { usageLabel: 'Never used', lastUsedLabel: null }
+  if (skill.usage.usedCount === 0) {
+    return {
+      usageLabel: period === ESkillUsagePeriod.All ? 'Never used' : 'Not used',
+      lastUsedLabel: null,
+    }
+  }
   return {
-    usageLabel: `Used ${skill.usage.usedCount30d}× in 30d`,
+    usageLabel: `Used ${skill.usage.usedCount} ${skill.usage.usedCount === 1 ? 'time' : 'times'}`,
     lastUsedLabel:
       skill.usage.lastUsedAt === null
         ? null

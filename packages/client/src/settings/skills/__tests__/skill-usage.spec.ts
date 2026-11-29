@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { ESkillOrigin, type SkillSummary } from '@dltech/atlas-wire/web'
+import { ESkillOrigin, ESkillUsagePeriod, type SkillSummary } from '@dltech/atlas-wire/web'
 
 import { withSkillUsage } from '../../skills'
 import { skillRelativeTimeOf, skillUsageViewOf } from '../skill-usage'
 
 const NOW = Date.parse('2026-11-27T12:00:00Z')
 
-function summary(usage: { usedCount30d: number; lastUsedAt: string | null }): SkillSummary {
+function summary(usage: { usedCount: number; lastUsedAt: string | null }): SkillSummary {
   return {
     name: 'tdd',
     description: '',
@@ -40,7 +40,7 @@ describe('skillRelativeTimeOf', () => {
 
 describe('skillUsageViewOf', () => {
   it('does not label pending usage as never used', () => {
-    const skill = { ...summary({ usedCount30d: 0, lastUsedAt: null }), usagePending: true }
+    const skill = { ...summary({ usedCount: 0, lastUsedAt: null }), usagePending: true }
     expect(skillUsageViewOf({ skill, now: NOW })).toEqual({
       usageLabel: '—',
       lastUsedLabel: null,
@@ -48,41 +48,56 @@ describe('skillUsageViewOf', () => {
   })
 
   it('keeps the placeholder after usage fails and replaces it after success', () => {
-    const skill = { ...summary({ usedCount30d: 0, lastUsedAt: null }), usagePending: true }
+    const skill = { ...summary({ usedCount: 0, lastUsedAt: null }), usagePending: true }
     const failed = withSkillUsage({ skills: [skill], usage: undefined })
     expect(failed.map((entry) => skillUsageViewOf({ skill: entry, now: NOW }))).toEqual([
       { usageLabel: '—', lastUsedLabel: null },
     ])
     const loaded = withSkillUsage({
       skills: [skill],
-      usage: { tdd: { usedCount30d: 4, lastUsedAt: '2026-11-27T09:00:00Z' } },
+      usage: { tdd: { usedCount: 4, lastUsedAt: '2026-11-27T09:00:00Z' } },
     })
     expect(loaded.map((entry) => skillUsageViewOf({ skill: entry, now: NOW }))).toEqual([
-      { usageLabel: 'Used 4× in 30d', lastUsedLabel: 'last used 3h ago' },
+      { usageLabel: 'Used 4 times', lastUsedLabel: 'last used 3h ago' },
     ])
   })
-  it('reads never used when nothing loaded the skill in 30 days', () => {
+  it('reads not used when nothing loaded the skill in the period', () => {
     expect(
-      skillUsageViewOf({ skill: summary({ usedCount30d: 0, lastUsedAt: null }), now: NOW }),
-    ).toEqual({ usageLabel: 'Never used', lastUsedLabel: null })
+      skillUsageViewOf({ skill: summary({ usedCount: 0, lastUsedAt: null }), now: NOW }),
+    ).toEqual({ usageLabel: 'Not used', lastUsedLabel: null })
+  })
+
+  it('reads never used only for all time', () => {
+    const skill = summary({ usedCount: 0, lastUsedAt: null })
+    expect(skillUsageViewOf({ skill, now: NOW, period: ESkillUsagePeriod.All }).usageLabel).toBe(
+      'Never used',
+    )
+    expect(skillUsageViewOf({ skill, now: NOW, period: ESkillUsagePeriod.Week }).usageLabel).toBe(
+      'Not used',
+    )
+  })
+
+  it('uses the singular for one use and names no period', () => {
+    const view = skillUsageViewOf({ skill: summary({ usedCount: 1, lastUsedAt: null }), now: NOW })
+    expect(view.usageLabel).toBe('Used 1 time')
+    expect(view.usageLabel).not.toContain('30')
   })
 
   it('adds the last use when the API knows it', () => {
     expect(
       skillUsageViewOf({
-        skill: summary({ usedCount30d: 4, lastUsedAt: '2026-11-27T09:00:00Z' }),
+        skill: summary({ usedCount: 4, lastUsedAt: '2026-11-27T09:00:00Z' }),
         now: NOW,
       }),
-    ).toEqual({ usageLabel: 'Used 4× in 30d', lastUsedLabel: 'last used 3h ago' })
+    ).toEqual({ usageLabel: 'Used 4 times', lastUsedLabel: 'last used 3h ago' })
   })
 
   it('leaves the last use out when the count is known but the time is not', () => {
     expect(
-      skillUsageViewOf({ skill: summary({ usedCount30d: 2, lastUsedAt: null }), now: NOW }),
-    ).toEqual({ usageLabel: 'Used 2× in 30d', lastUsedLabel: null })
+      skillUsageViewOf({ skill: summary({ usedCount: 2, lastUsedAt: null }), now: NOW }),
+    ).toEqual({ usageLabel: 'Used 2 times', lastUsedLabel: null })
     expect(
-      skillUsageViewOf({ skill: summary({ usedCount30d: 2, lastUsedAt: null }), now: NOW })
-        .usageLabel,
+      skillUsageViewOf({ skill: summary({ usedCount: 2, lastUsedAt: null }), now: NOW }).usageLabel,
     ).not.toContain('\u00b7')
   })
 })

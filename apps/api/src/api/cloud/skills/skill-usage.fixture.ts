@@ -3,6 +3,8 @@ import { seedUser } from '@dltech/atlas-db/testing'
 
 export const USER = 'skill-usage-reader'
 export const NOW = new Date()
+export const MONTHLY_AGE_DAYS = 10
+export const DAY_MS = 24 * 60 * 60_000
 
 export async function seedUsageFixture() {
   await seedUser({ db, id: USER })
@@ -81,11 +83,23 @@ export async function seedUsageFixture() {
       id: `${threadId}-old`,
       epoch: 1,
       runId: 'run',
-      at: new Date(NOW.getTime() - 31 * 24 * 60 * 60_000),
+      at: new Date(NOW.getTime() - 31 * DAY_MS),
       prevHash: 'genesis',
       hash: 'old',
       type: 'context-loaded',
       canonical: '{"slot":"skill","key":"expired"}',
+    })
+    await db.orm.public.Event.create({
+      threadId,
+      seq: 99,
+      id: `${threadId}-monthly`,
+      epoch: 1,
+      runId: 'run',
+      at: new Date(NOW.getTime() - MONTHLY_AGE_DAYS * DAY_MS),
+      prevHash: 'genesis',
+      hash: 'monthly',
+      type: 'context-loaded',
+      canonical: '{"slot":"skill","key":"monthly"}',
     })
   }
 }
@@ -96,11 +110,11 @@ export const legacyUsageSql = `WITH loads AS (
   JOIN "public"."Thread" t ON t."id" = e."threadId"
   JOIN "public"."Session" s ON s."id" = t."sessionId"
   WHERE s."userId" = $1 AND e."type" IN ('context-loaded', 'tool-called')
-    AND e."at" > now() - interval '30 days'
+    AND ($4::int IS NULL OR e."at" > now() - $4::int * interval '1 day')
     AND ($2::text IS NULL OR s."projectId" = $2)
     AND ($3::text IS NULL OR s."projectId" IN (SELECT "id" FROM "Project" WHERE "groupId" = $3))
     AND pg_input_is_valid(e."canonical", 'jsonb')
-) SELECT u.key AS key, count(*)::int AS "usedCount30d", max(u.at) AS "lastUsedAt" FROM (
+) SELECT u.key AS key, count(*)::int AS "usedCount", max(u.at) AS "lastUsedAt" FROM (
   SELECT l.body ->> 'key' AS key, l.at AS at FROM loads l
     WHERE l.type = 'context-loaded' AND l.body ->> 'slot' = 'skill'
   UNION ALL

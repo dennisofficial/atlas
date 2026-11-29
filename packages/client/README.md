@@ -91,6 +91,7 @@ The headless client library that web, the TUI and the mobile app share.
   cache keys and scope mapping for the separate `skills.usage` query. Merge counts without
   blocking the list or losing inherited-layer metadata. Pending or failed usage leaves each
   summary's `usagePending` marker intact; a received count clears it. Built-ins use personal usage.
+  The key names the scope only; a caller adds the usage period to its own query key.
 - `EMemoryScope`, `EMemoryType`, `MemoryEntry`, `MemoryScopeGroup`, `MEMORY_TYPE_LABELS`,
   `buildMemoryGroups({ memories, groupNames })`, `memoryMatchesFilter({ entry, query, type })`,
   `memoryScopeOptionsOf(groups)`, `memoryScopeHintOf(group)`, `memoryClearDescriptionOf(group)`,
@@ -114,8 +115,12 @@ The headless client library that web, the TUI and the mobile app share.
 - `visibleSkillsOf({ skills, query, sort })`, `liveSelectedOf({ selected, visible })`,
   `skillIsSelectable(skill)`: the rows a list shows, the selection that still matches them, and the
   built-in skills no delete can reach.
-- `skillUsageViewOf({ skill, now })`, `skillRelativeTimeOf({ iso, now })`, `SkillUsageView`: a row's
-  usage text, its last use as a relative time, and "Never used". Pending or failed usage reads "—".
+- `skillUsageViewOf({ skill, now, period? })`, `skillRelativeTimeOf({ iso, now })`, `SkillUsageView`: a
+  row's usage text ("Used 3 times"), its last use as a relative time, and "Not used" or, for all
+  time, "Never used". The text names no period; the period control does. Pending or failed usage
+  reads "—".
+- `SKILL_USAGE_PERIOD_OPTIONS`, `skillUsagePeriodOf(value)`: the labelled `7d`, `30d` and `all`
+  choices of the skills usage period control and the narrowing of a control value to a period.
 - `buildSkillTree(paths)`, `defaultSkillPath({ metas })`, `skillFileTargetOf`, `skillFilePathProblem`, `skillPathContains`, `skillRenamePlan`: the skill file tree, initial selection and validated file operations shared by web and iOS.
 - `skillFileWriteOf`, `saveSkillTextWith`, `isSkillConflict`: hashed file writes and revision-conflict recovery through surface-supplied read, write and hash ports.
 - `initialSkillEditorState`, `skillEditorReducer`, `ESkillEditorAction`, `skillDetailIsReadOnly`: the text draft, discard/save/conflict transitions and built-in protection.

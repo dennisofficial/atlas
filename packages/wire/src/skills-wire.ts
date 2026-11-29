@@ -17,8 +17,23 @@ export const skillScopeInputSchema = z.strictObject({
 })
 export type SkillScopeInput = z.infer<typeof skillScopeInputSchema>
 
+export enum ESkillUsagePeriod {
+  Week = '7d',
+  Month = '30d',
+  All = 'all',
+}
+
+export const skillUsagePeriodSchema = z.enum(ESkillUsagePeriod)
+
+export const DEFAULT_SKILL_USAGE_PERIOD = ESkillUsagePeriod.Month
+
+export const skillUsageRequestSchema = skillScopeInputSchema.extend({
+  period: skillUsagePeriodSchema.optional(),
+})
+export type SkillUsageRequest = z.infer<typeof skillUsageRequestSchema>
+
 export const skillUsageSchema = z.object({
-  usedCount30d: z.number().int().min(0),
+  usedCount: z.number().int().min(0),
   lastUsedAt: z.string().nullable(),
 })
 export type SkillUsage = z.infer<typeof skillUsageSchema>

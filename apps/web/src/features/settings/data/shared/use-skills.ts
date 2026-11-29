@@ -3,7 +3,7 @@
 import { useCallback } from 'react'
 import { skillUsageKeyOf, withSkillUsage } from '@dltech/atlas-client/settings'
 import { useSkillUsage } from './use-skill-usage'
-import type { SkillFileMeta, SkillSummary } from '@dltech/atlas-wire/web'
+import type { ESkillUsagePeriod, SkillFileMeta, SkillSummary } from '@dltech/atlas-wire/web'
 
 import {
   newSkillFileOf,
@@ -52,7 +52,13 @@ const putBase64 = async (
 
 export type SkillsSnapshot = { skills: SkillSummary[]; fetchedAt: number }
 
-export function useSkills(target: SkillScopeTarget) {
+export function useSkills({
+  target,
+  period,
+}: {
+  target: SkillScopeTarget
+  period: ESkillUsagePeriod
+}) {
   const load = useCallback(
     async (): Promise<SkillsSnapshot> => ({
       skills: await listSkills(target),
@@ -61,7 +67,10 @@ export function useSkills(target: SkillScopeTarget) {
     [target.scope, target.projectId, target.groupId],
   )
   const query = useCloudQuery<SkillsSnapshot>({ key: keyOfSkills(target), load })
-  const usage = useSkillUsage(query.state === EQueryState.Ready ? [target] : [])
+  const usage = useSkillUsage({
+    targets: query.state === EQueryState.Ready ? [target] : [],
+    period,
+  })
   const { reload } = query
 
   const createSkill = useCallback(

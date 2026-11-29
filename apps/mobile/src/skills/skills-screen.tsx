@@ -1,5 +1,6 @@
 import {
   liveSelectedOf,
+  SKILL_USAGE_PERIOD_OPTIONS,
   SKILL_PRECEDENCE_COPY,
   skillsDescriptionOf,
   type SkillScopeTarget,
@@ -17,6 +18,7 @@ import {
   Text,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
+import { DEFAULT_SKILL_USAGE_PERIOD, type ESkillUsagePeriod } from '@dltech/atlas-wire/web'
 import type { NativeStackHeaderItem } from 'expo-router'
 import { router, Stack } from 'expo-router'
 import { useCallback, useState } from 'react'
@@ -56,10 +58,12 @@ const EmptyCard = ({ title, description }: { title: string; description: string 
 
 export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
   const { api } = useAuth()
-  const layers = useSkillLayers({ api, target })
+  const [period, setPeriod] = useState<ESkillUsagePeriod>(DEFAULT_SKILL_USAGE_PERIOD)
+  const layers = useSkillLayers({ api, target, period })
   const { skills, state, reload, remove } = useSkills({
     api,
     target,
+    period,
     onMutated: layers.reload,
   })
   const [query, setQuery] = useState('')
@@ -202,12 +206,18 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
         </Section>
       ) : null}
       {skills.length > 0 ? (
-        <Section title="Sort">
+        <Section title="View">
           <ChoiceRow
             label="Order"
             value={choice}
             options={SKILL_SORT_OPTIONS}
             onChange={setChoice}
+          />
+          <ChoiceRow
+            label="Usage period"
+            value={period}
+            options={SKILL_USAGE_PERIOD_OPTIONS}
+            onChange={setPeriod}
           />
         </Section>
       ) : null}
@@ -226,6 +236,7 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
             <SkillRow
               key={skill.name}
               skill={skill}
+              period={period}
               selecting={selecting}
               selected={liveSelected.includes(skill.name)}
               onSelect={() => handleSelect(skill.name)}
@@ -247,7 +258,7 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
             failure="Inherited skills could not be loaded."
           />
           {layers.state === EResourceState.Ready ? (
-            <InheritedSkills layers={layers.layers} ownLayer={ownLayer} />
+            <InheritedSkills layers={layers.layers} ownLayer={ownLayer} period={period} />
           ) : null}
         </>
       )}

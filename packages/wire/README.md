@@ -61,11 +61,14 @@ response payloads, the constants that both sides must agree on, and the sandbox 
   and duration or a fault with its detail.
 - `skillSummarySchema`, `skillLayersSchema`: list and layered skill summaries. `skills.list` and
   `skills.layered` never wait for usage. `usagePending: true` means the `usage` object is a
-  compatibility placeholder (`usedCount30d: 0`, `lastUsedAt: null`), not a measured zero.
+  compatibility placeholder (`usedCount: 0`, `lastUsedAt: null`), not a measured zero.
   Older clients can still read `usage` without crashing; newer clients show an empty usage cell
   until `skills.usage` returns. The optional marker also accepts replies from older servers.
-- `skillUsageReplySchema`, `SkillUsageReply`: `skills.usage` takes `skillScopeInputSchema`, the
-  same scope as `skills.list`, and returns `{ usage: { [skillName]: { usedCount30d, lastUsedAt } } }`.
+- `skillUsageRequestSchema`, `SkillUsageRequest`, `ESkillUsagePeriod` (`7d`, `30d`, `all`),
+  `skillUsagePeriodSchema`, `DEFAULT_SKILL_USAGE_PERIOD`: `skills.usage` takes the scope of
+  `skills.list` plus an optional `period`. A request without one counts the last 30 days.
+- `skillUsageReplySchema`, `SkillUsageReply`: `skills.usage` returns
+  `{ usage: { [skillName]: { usedCount, lastUsedAt } } }`, counted over the requested period.
   Personal usage includes built-ins. Each inherited layer loads its own scope. A failed usage
   query must not fail a skills list.
 - `memorySummarySchema`, `memoryEntrySchema`, `memoryListSchema`: the memory rows of a list and a
