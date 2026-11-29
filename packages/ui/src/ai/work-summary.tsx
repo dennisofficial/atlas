@@ -46,7 +46,7 @@ export function WorkSummary({
           status={running ? 'running' : undefined}
           autoOpen={defaultOpen === undefined ? running : undefined}
           defaultOpen={defaultOpen}
-          contentClassName="mb-0 flex flex-col gap-2"
+          contentClassName="flex flex-col gap-2 **:data-[slot=tool-line]:-ml-2"
         >
           {Children.count(children) > 0 ? children : undefined}
         </Step>

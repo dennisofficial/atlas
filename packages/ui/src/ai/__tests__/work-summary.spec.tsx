@@ -64,15 +64,14 @@ describe('WorkSummary', () => {
     expect(html).not.toContain('aria-expanded="')
   })
 
-  it('pads the open panel evenly at the bottom', () => {
+  it('pulls tool rows out by their hover inset so their icons align with the other steps', () => {
     const html = renderToStaticMarkup(
       <WorkSummary duration="2m" running>
         <span>child step</span>
       </WorkSummary>,
     )
 
-    expect(html).toContain('mb-0')
-    expect(html).not.toContain('mb-1')
+    expect(html).toContain('**:data-[slot=tool-line]:-ml-2')
   })
 
   it('singularises a single step', () => {
