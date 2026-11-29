@@ -34,21 +34,23 @@ export const Section = ({
   children: ReactNode
 }) => (
   <View style={styles.section}>
-    {title === undefined && description === undefined ? null : (
+    {title === undefined && description === undefined && accessory === undefined ? null : (
       <View style={styles.sectionHeader}>
-        <View style={styles.sectionHeading}>
-          {title === undefined ? null : (
-            <Text size={ETextRole.Sm} weight={EFontWeight.Medium} tone={ETextTone.Muted}>
-              {title}
-            </Text>
-          )}
-          {description === undefined ? null : (
-            <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-              {description}
-            </Text>
-          )}
-        </View>
-        {accessory}
+        {title === undefined && accessory === undefined ? null : (
+          <View style={styles.sectionTitleRow}>
+            {title === undefined ? null : (
+              <Text size={ETextRole.Sm} weight={EFontWeight.Medium} tone={ETextTone.Muted}>
+                {title}
+              </Text>
+            )}
+            {accessory}
+          </View>
+        )}
+        {description === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+            {description}
+          </Text>
+        )}
       </View>
     )}
     <CardList>{children}</CardList>
@@ -189,15 +191,14 @@ const styles = StyleSheet.create({
     gap: space(2),
   },
   sectionHeader: {
-    alignItems: 'flex-end',
+    gap: space(1),
+    paddingHorizontal: space(1),
+  },
+  sectionTitleRow: {
+    alignItems: 'center',
     flexDirection: 'row',
     gap: space(3),
     justifyContent: 'space-between',
-    paddingHorizontal: space(1),
-  },
-  sectionHeading: {
-    flexShrink: 1,
-    gap: space(0.5),
   },
   label: {
     flexShrink: 1,

@@ -23,6 +23,12 @@ export type TRouteOfId = (args: { id: string }) => Href
 export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
   { name: 'settings/index', title: 'Settings' },
   { name: 'settings/scope-switcher', title: 'Switch scope', sheet: { detents: [0.7, 1] } },
+  {
+    name: 'settings/value-source',
+    title: 'Where this value comes from',
+    sheet: { detents: [0.4, 0.7] },
+  },
+  { name: 'settings/sandbox', title: 'Sandbox' },
   { name: 'settings/integrations', title: 'Integrations & MCP' },
   { name: 'settings/mcp-add', title: 'Add MCP server', sheet: { detents: [0.9, 1] } },
   { name: 'settings/access', title: 'Access', titleButtons: 2 },
@@ -77,6 +83,7 @@ export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
 
 export const IOS_SETTINGS_ROUTES: Partial<Record<ESettingsPage, Href>> = {
   [ESettingsPage.Access]: '/settings/access',
+  [ESettingsPage.Sandbox]: '/settings/sandbox',
   [ESettingsPage.Groups]: '/settings/groups',
   [ESettingsPage.Integrations]: '/settings/integrations',
   [ESettingsPage.Account]: '/settings/account',
@@ -118,7 +125,7 @@ export const IOS_GROUP_SECTION_ROUTES: Partial<Record<TGroupSection, TRouteOfId>
     `/group-settings/${encodeURIComponent(id)}/sandbox`,
 }
 
-export const IOS_PENDING_PAGES: ReadonlySet<ESettingsPage> = new Set([ESettingsPage.Sandbox])
+export const IOS_PENDING_PAGES: ReadonlySet<ESettingsPage> = new Set()
 
 export const IOS_PENDING_PROJECT_SECTIONS: ReadonlySet<EProjectSettingsSection> = new Set()
 

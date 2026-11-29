@@ -112,6 +112,11 @@ export const mobileHrefAtScope = ({
   return location === null ? mobileScopeHubOf(to) : mobileHrefOfLocation(location)
 }
 
+export const mobileHrefOfWebPath = (path: string): Href | null => {
+  const location = settingsLocationOfPath(path)
+  return location === null ? null : mobileHrefOfLocation(location)
+}
+
 export type IScopeSwitcherParams = { kind?: string; id?: string }
 
 export const scopeSwitcherParamsOf = (

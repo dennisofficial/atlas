@@ -7,11 +7,11 @@ const labelsOf = (groups: ReturnType<typeof scopeNavOf>): (string | undefined)[]
   groups.map((group) => group.label)
 
 describe('scopeNavOf', () => {
-  it('lists personal groups without pages that have no iOS route yet', () => {
+  it('lists every personal group with the pages that have an iOS route', () => {
     const groups = scopeNavOf({ kind: ESettingsScopeKind.Personal })
     expect(labelsOf(groups)).toEqual(['You', 'Agent', 'Environment', 'Organization'])
     const pages = groups.flatMap((group) => group.items.map((item) => item.page))
-    expect(pages).not.toContain(ESettingsPage.Sandbox)
+    expect(pages).toContain(ESettingsPage.Sandbox)
     expect(pages).toContain(ESettingsPage.Integrations)
   })
 

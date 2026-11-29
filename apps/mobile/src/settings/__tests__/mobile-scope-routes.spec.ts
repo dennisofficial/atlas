@@ -4,6 +4,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   mobileHrefAtScope,
   mobileHrefOfLocation,
+  mobileHrefOfWebPath,
   mobileScopeHubOf,
   scopeOfSwitcherParams,
   scopeSwitcherParamsOf,
@@ -62,7 +63,10 @@ describe('settingsLocationOfMobilePath', () => {
 
 describe('mobileHrefOfLocation', () => {
   it('falls back to the hub when a page has no iOS route', () => {
-    expect(mobileHrefOfLocation({ scope: personal, page: ESettingsPage.Sandbox })).toBe('/settings')
+    expect(mobileHrefOfLocation({ scope: personal, page: 'nope' })).toBe('/settings')
+    expect(mobileHrefOfLocation({ scope: personal, page: ESettingsPage.Sandbox })).toBe(
+      '/settings/sandbox',
+    )
     expect(mobileHrefOfLocation({ scope: project, page: 'nope' })).toBe('/project-settings/p%201')
   })
 })
@@ -90,10 +94,10 @@ describe('mobileHrefAtScope', () => {
     )
   })
 
-  it('goes to the hub when the target page has no iOS route', () => {
-    expect(mobileHrefAtScope({ from: { scope: project, page: 'sandbox' }, to: personal })).toBe(
-      '/settings',
-    )
+  it('opens the first page of the target when it has no such page', () => {
+    expect(
+      mobileHrefAtScope({ from: { scope: project, page: 'pull-requests' }, to: personal }),
+    ).toBe('/settings/account')
   })
 })
 
@@ -107,5 +111,19 @@ describe('switcher params', () => {
   it('reads missing params as the personal scope', () => {
     expect(scopeOfSwitcherParams({})).toEqual(personal)
     expect(scopeOfSwitcherParams({ kind: ESettingsScopeKind.Group })).toEqual(personal)
+  })
+})
+
+describe('mobileHrefOfWebPath', () => {
+  it('maps a web settings path to the same page route on mobile', () => {
+    expect(mobileHrefOfWebPath('/settings/sandbox')).toBe('/settings/sandbox')
+    expect(mobileHrefOfWebPath('/groups/g1/settings/sandbox')).toBe('/group-settings/g1/sandbox')
+    expect(mobileHrefOfWebPath('/projects/p%201/settings/sandbox')).toBe(
+      '/project-settings/p%201/sandbox',
+    )
+  })
+
+  it('reads a path outside settings as no route', () => {
+    expect(mobileHrefOfWebPath('/sessions/1')).toBeNull()
   })
 })
