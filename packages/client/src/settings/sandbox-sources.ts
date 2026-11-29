@@ -11,7 +11,8 @@ import {
   sandboxOfValues,
   type ISandboxSize,
 } from './sandbox-settings'
-import { ESettingsScopeKind, type TSettingsScopeRef } from './scope-navigation'
+import { scopeOfLayer } from './list-source'
+import type { TSettingsScopeRef } from './scope-navigation'
 import { valueSourceOf, type IValueSource, type IValueSourceLayer } from './value-source'
 
 export const SANDBOX_PAGE = 'sandbox'
@@ -44,14 +45,6 @@ const LAYER_RANK: Readonly<Record<EConfigLayer, number>> = {
   [EConfigLayer.Personal]: 1,
   [EConfigLayer.Group]: 2,
   [EConfigLayer.Project]: 3,
-}
-
-const scopeOfLayer = (entry: LayeredSettingLayer): TSettingsScopeRef | null => {
-  if (entry.layer === EConfigLayer.Personal) return { kind: ESettingsScopeKind.Personal }
-  if (entry.layer === EConfigLayer.Group && entry.owner.id !== null) {
-    return { kind: ESettingsScopeKind.Group, groupId: entry.owner.id }
-  }
-  return null
 }
 
 const lowerSandboxLayersOf = ({

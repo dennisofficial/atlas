@@ -2,15 +2,14 @@
 
 import { useMemo } from 'react'
 
-import { EConfigLayer } from '@dltech/atlas-wire/web'
 import { skillsDescriptionOf } from '@dltech/atlas-client/settings'
 
 import { useSkillLayers } from '@/features/settings/data/shared/use-layers'
 import {
   InheritedLayers,
   InheritedRow,
-  OverriddenBadge,
 } from '@/features/settings/parts/layers/inherited-layer-section'
+import { SourceLabel } from '@/features/settings/parts/layers/source-label'
 import {
   sectionHrefOf,
   skillTargetOf,
@@ -20,24 +19,17 @@ import {
 import { SkillsListPage } from '@/features/settings/parts/skills-list-view'
 import { EQueryState } from '@/lib/use-cloud-query'
 
-const ownLayerOf = (scope: SettingsScope): EConfigLayer =>
-  scope.kind === 'project' ? EConfigLayer.Project : EConfigLayer.Group
-
 function InheritedSkills({ scope }: { scope: SettingsScope }) {
   const target = useMemo(() => skillTargetOf(scope), [scope])
   const layers = useSkillLayers(target)
   if (layers.state !== EQueryState.Ready) return null
-  const own = ownLayerOf(scope)
   return (
     <InheritedLayers
-      layers={layers.data.filter((entry) => entry.layer !== own)}
+      layers={layers.data}
+      scope={scope}
+      page="skills"
       keyOf={(skill) => skill.name}
-      editHrefOf={({ layer, owner }) => {
-        if (layer === EConfigLayer.Personal) return '/settings/skills'
-        if (layer !== EConfigLayer.Group || owner.id === null) return null
-        return sectionHrefOf({ scope: { kind: 'group', groupId: owner.id }, section: 'skills' })
-      }}
-      renderRow={({ item }) => (
+      renderRow={({ item, source }) => (
         <InheritedRow key={item.name} shadow={item.overriddenBy}>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="font-mono text-sm font-medium">{item.name}</span>
@@ -45,7 +37,7 @@ function InheritedSkills({ scope }: { scope: SettingsScope }) {
               <span className="truncate text-xs text-muted-foreground">{item.description}</span>
             )}
           </div>
-          {item.overriddenBy === null ? null : <OverriddenBadge shadow={item.overriddenBy} />}
+          <SourceLabel source={source} />
         </InheritedRow>
       )}
     />

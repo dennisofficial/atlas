@@ -20,10 +20,10 @@ import {
 } from '@/features/settings/parts/layers/inherited-layer-section'
 import {
   accessScopeOf,
-  sectionHrefOf,
   useSettingsScope,
   type SettingsScope,
 } from '@/features/settings/scope/settings-scope'
+import { SourceLabel } from '@/features/settings/parts/layers/source-label'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import type { TreeEntry } from './data/file-mount-helpers'
@@ -35,7 +35,7 @@ const DESCRIPTION =
   'Tell the agent what each secret and file gives it access to. Atlas sends this to every session.'
 const SECRET_DESCRIPTION = 'Available to every thread in this scope as an environment variable.'
 
-const ownLayerOf = (scope: SettingsScope): EConfigLayer =>
+const _ownLayerOf = (scope: SettingsScope): EConfigLayer =>
   scope.kind === 'project' ? EConfigLayer.Project : EConfigLayer.Group
 
 const shadowsOf = (grant: AccessGrantLayeredGrant): EConfigLayer[] =>
@@ -55,19 +55,17 @@ function MemberText({ label, shadow }: { label: string; shadow: EConfigLayer | n
 function InheritedGrants({ scope }: { scope: SettingsScope }) {
   const layers = useGrantLayers(accessScopeOf(scope))
   if (layers.state !== EQueryState.Ready) return null
-  const own = ownLayerOf(scope)
   return (
     <InheritedLayers
-      layers={layers.data
-        .filter((entry) => entry.layer !== own)
-        .map((entry) => ({ layer: entry.layer, owner: entry.owner, items: entry.grants }))}
+      layers={layers.data.map((entry) => ({
+        layer: entry.layer,
+        owner: entry.owner,
+        items: entry.grants,
+      }))}
+      scope={scope}
+      page="access"
       keyOf={(grant) => grant.id}
-      editHrefOf={({ layer, owner }) => {
-        if (layer === EConfigLayer.Personal) return '/settings/access'
-        if (layer !== EConfigLayer.Group || owner.id === null) return null
-        return sectionHrefOf({ scope: { kind: 'group', groupId: owner.id }, section: 'access' })
-      }}
-      renderRow={({ item }) => {
+      renderRow={({ item, source }) => {
         const shadows = shadowsOf(item)
         return (
           <InheritedRow key={item.id} shadow={shadows[0] ?? null}>
@@ -93,6 +91,7 @@ function InheritedGrants({ scope }: { scope: SettingsScope }) {
                 ))}
               </span>
             </div>
+            <SourceLabel source={source} />
           </InheritedRow>
         )
       }}

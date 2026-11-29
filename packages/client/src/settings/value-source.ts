@@ -10,7 +10,7 @@ export enum EValueSourceState {
 export type IValueSourceLayer = {
   layer: EConfigLayer
   name: string
-  scope: TSettingsScopeRef
+  scope: TSettingsScopeRef | null
   valueLabel: string | null
 }
 
@@ -54,14 +54,17 @@ export const valueSourceOf = ({
   const state =
     currentLayer.valueLabel === null ? EValueSourceState.Inherited : EValueSourceState.Set
   const winner = state === EValueSourceState.Set ? currentLayer : lowerWinner
-  const here = { scope: currentLayer.scope, page }
+  const here = currentLayer.scope === null ? null : { scope: currentLayer.scope, page }
   const rows: IValueSourceRow[] = layers.slice(0, layers.indexOf(currentLayer) + 1).map((entry) => {
     const isCurrent = entry === currentLayer
     return {
       layer: entry.layer,
       name: entry.name,
       valueLabel: entry.valueLabel ?? unsetLabelOf(isCurrent),
-      href: isCurrent ? null : settingsHrefAtScope({ from: here, to: entry.scope }),
+      href:
+        isCurrent || here === null || entry.scope === null
+          ? null
+          : settingsHrefAtScope({ from: here, to: entry.scope }),
       isWinner: entry === winner,
       isCurrent,
     }

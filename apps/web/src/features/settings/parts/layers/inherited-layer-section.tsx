@@ -1,18 +1,23 @@
 'use client'
 
-import Link from 'next/link'
-import { ArrowUpRightIcon } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 
-import { type EConfigLayer } from '@dltech/atlas-core'
+import { EConfigLayer } from '@dltech/atlas-core'
 import { Badge } from '@dltech/atlas-ui/components/badge'
-import { Button } from '@dltech/atlas-ui/components/button'
 import { Card, CardRow } from '@dltech/atlas-ui/components/card'
 
-import { inheritedTitleOf, overriddenLabelOf, type LayerRef } from '@dltech/atlas-client/settings'
+import {
+  listItemSourceOf,
+  overriddenLabelOf,
+  type IValueSource,
+  type LayerRef,
+} from '@dltech/atlas-client/settings'
+
+import type { SettingsScope } from '@/features/settings/scope/settings-scope'
 
 export type LayeredGroup<T> = LayerRef & { items: readonly T[] }
 
+const INHERITED_TITLE = 'Inherited'
 const INHERITED_DESCRIPTION = 'Inherited unless a higher layer sets the same thing.'
 
 export function OverriddenBadge({ shadow }: { shadow: EConfigLayer }) {
@@ -37,50 +42,63 @@ export function InheritedRow({
 
 export function InheritedLayers<T>({
   layers,
+  scope,
+  page,
   keyOf,
-  editHrefOf,
   renderRow,
 }: {
   layers: readonly LayeredGroup<T>[]
+  scope: SettingsScope
+  page: string
   keyOf: (item: T) => string
-  editHrefOf?: (args: LayerRef) => string | null
-  renderRow: (args: LayerRef & { item: T }) => ReactNode
+  renderRow: (args: LayerRef & { item: T; source: IValueSource }) => ReactNode
 }) {
-  const visible = layers.filter((entry) => entry.items.length > 0)
-  if (visible.length === 0) return null
+  const current = scope.kind === 'project' ? EConfigLayer.Project : EConfigLayer.Group
+  const withOwn = layers.some((entry) => entry.layer === current)
+    ? layers
+    : [
+        ...layers,
+        {
+          layer: current,
+          owner: {
+            id: scope.kind === 'project' ? scope.projectId : scope.groupId,
+            name: scope.kind,
+          },
+          items: [],
+        },
+      ]
+  const inherited = withOwn.filter((entry) => entry.layer !== current)
+  if (inherited.every((entry) => entry.items.length === 0)) return null
+  const hasItem = (entry: LayeredGroup<T>, key: string): boolean =>
+    entry.items.some((item) => keyOf(item) === key)
   return (
-    <div className="flex flex-col gap-6">
-      {visible.map((entry) => {
-        const href = editHrefOf === undefined ? null : editHrefOf(entry)
-        return (
-          <section key={entry.layer} className="flex flex-col gap-3">
-            <div className="flex items-end justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <h2 className="text-sm font-medium">{inheritedTitleOf(entry)}</h2>
-                <p className="text-sm text-muted-foreground">{INHERITED_DESCRIPTION}</p>
-              </div>
-              {href === null ? null : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  nativeButton={false}
-                  render={<Link href={href} />}
-                >
-                  Edit
-                  <ArrowUpRightIcon data-icon="inline-end" />
-                </Button>
-              )}
-            </div>
-            <Card variant="list">
-              {entry.items.map((item) => (
-                <Fragment key={keyOf(item)}>
-                  {renderRow({ layer: entry.layer, owner: entry.owner, item })}
-                </Fragment>
-              ))}
-            </Card>
-          </section>
-        )
-      })}
-    </div>
+    <section className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 className="text-sm font-medium">{INHERITED_TITLE}</h2>
+        <p className="text-sm text-muted-foreground">{INHERITED_DESCRIPTION}</p>
+      </div>
+      <Card variant="list">
+        {inherited.flatMap((entry) =>
+          entry.items.map((item) => {
+            const key = keyOf(item)
+            const source = listItemSourceOf({
+              current,
+              rowLayer: entry.layer,
+              layers: withOwn.map((other) => ({
+                layer: other.layer,
+                owner: other.owner,
+                hasItem: hasItem(other, key),
+              })),
+              page,
+            })
+            return (
+              <Fragment key={`${entry.layer}:${key}`}>
+                {renderRow({ layer: entry.layer, owner: entry.owner, item, source })}
+              </Fragment>
+            )
+          }),
+        )}
+      </Card>
+    </section>
   )
 }
