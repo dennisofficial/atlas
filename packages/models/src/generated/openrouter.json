@@ -2814,24 +2814,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "moonshotai/kimi-k2"
-    },
-    "label": "Kimi K2 0711",
-    "api": "openai-completions",
-    "contextWindow": 131072,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 98304,
-    "cost": {
-      "inputPerMillion": 0.57,
-      "outputPerMillion": 2.3
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "moonshotai/kimi-k2-0905"
     },
     "label": "Kimi K2 Instruct 0905",
@@ -2949,9 +2931,9 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 0.2403,
-      "outputPerMillion": 8.4023,
-      "cacheReadPerMillion": 0.2
+      "inputPerMillion": 0.253,
+      "outputPerMillion": 8.8,
+      "cacheReadPerMillion": 0.18
     },
     "effort": {
       "off": "none",
@@ -3108,10 +3090,10 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16384,
+    "maxOutputTokens": 128000,
     "cost": {
       "inputPerMillion": 0.5,
-      "outputPerMillion": 2.2,
+      "outputPerMillion": 2.15,
       "cacheReadPerMillion": 0.1
     },
     "effort": {
@@ -4625,11 +4607,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.03,
-      "outputPerMillion": 0.13,
-      "cacheReadPerMillion": 0.03
+      "inputPerMillion": 0.075,
+      "outputPerMillion": 0.3,
+      "cacheReadPerMillion": 0.0375
     },
     "effort": {
       "low": "low",
