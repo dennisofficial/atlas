@@ -54,7 +54,7 @@ export class McpOauthAccessService {
     rejectedAccessToken?: string | undefined
   }): Promise<McpOauthAccessResult> {
     const url = normalizeServerUrl(args.url)
-    const row = await this.resolveRow({ ...args, url })
+    const row = await this.resolveRow(args)
     const grant = row === null ? null : this.activeGrant({ row, url })
     if (row === null || grant === null) return needsAuth
     if (!this.isRejected({ grant, args }) && this.isFresh(grant.tokens)) {
@@ -117,25 +117,8 @@ export class McpOauthAccessService {
     })
   }
 
-  private async resolveRow(args: {
-    userId: string
-    name: string
-    source: EMcpServerSource
-    url: string
-  }): Promise<ServerGrantRow | null> {
-    if (args.source === EMcpServerSource.Cloud) {
-      return this.store.findByName({
-        userId: args.userId,
-        source: EMcpServerSource.Cloud,
-        name: args.name,
-      })
-    }
-    return this.store.touchRepoServer({
-      userId: args.userId,
-      name: args.name,
-      url: args.url,
-      now: new Date(this.clock.now()),
-    })
+  private async resolveRow(args: { userId: string; name: string }): Promise<ServerGrantRow | null> {
+    return this.store.findByName({ userId: args.userId, name: args.name })
   }
 
   private isFresh(tokens: OAuthTokens): boolean {

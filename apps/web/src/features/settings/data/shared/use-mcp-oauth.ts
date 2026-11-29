@@ -15,7 +15,6 @@ import { beginMcpSignIn, type McpSignInScreen } from './mcp-signin-request'
 import {
   authStateOf,
   cloudServerOf,
-  repoServersOf,
   EMcpAuthState,
   mcpOauthScreenOf,
   mcpOauthServersInputOf,
@@ -26,19 +25,14 @@ import { runAction } from './run-action'
 export type McpOauth = {
   owner: string
   cloudServer: (name: string) => McpOauthServer | undefined
-  repoServers: McpOauthServer[]
   stateOf: (server: McpOauthServer | undefined) => EMcpAuthState
   isBusy: (serverId: string) => boolean
   signIn: (args: { serverId: string; label: string }) => void
   signOut: (serverId: string) => void
-  forget: (serverId: string) => Promise<boolean>
-  now: number
   reload: () => void
 }
 
-type LoadedServers = { servers: McpOauthServer[]; now: number }
-
-const EMPTY: LoadedServers = { servers: [], now: 0 }
+const EMPTY: McpOauthServer[] = []
 
 type ScopedRequest = {
   key: string
@@ -49,9 +43,9 @@ type ScopedRequest = {
 const scopeIdOf = (scope: McpOauthScope): string =>
   scope.kind === 'project' ? scope.projectId : scope.kind === 'group' ? scope.groupId : 'personal'
 
-async function loadServers(input: ScopedRequest['input']): Promise<LoadedServers> {
+async function loadServers(input: ScopedRequest['input']): Promise<McpOauthServer[]> {
   const result = await cloudCall(api.mcpOauth.servers.query(input))
-  return { servers: result.servers, now: Date.now() }
+  return result.servers
 }
 
 export function useMcpOauth(scope: McpOauthScope = { kind: 'user' }): McpOauth {
@@ -72,7 +66,7 @@ export function useMcpOauth(scope: McpOauthScope = { kind: 'user' }): McpOauth {
   })
   const { reload } = query
   const [busyId, setBusyId] = useState<string | null>(null)
-  const { servers, now } = query.state === EQueryState.Ready ? query.data : EMPTY
+  const servers = query.state === EQueryState.Ready ? query.data : EMPTY
   const failed = query.state === EQueryState.Failed
 
   useEffect(() => {
@@ -110,27 +104,13 @@ export function useMcpOauth(scope: McpOauthScope = { kind: 'user' }): McpOauth {
     [reload],
   )
 
-  const forget = useCallback(
-    (serverId: string) =>
-      runAction({
-        work: async () => {
-          await cloudCall(api.mcpOauth.forget.mutate({ serverId }))
-          reload()
-        },
-      }),
-    [reload],
-  )
-
   return {
     owner,
     cloudServer: (name) => cloudServerOf(servers, name),
-    repoServers: repoServersOf(servers),
     stateOf: (server) => (failed ? EMcpAuthState.SignIn : authStateOf(server)),
     isBusy: (serverId) => busyId === serverId,
     signIn,
     signOut,
-    forget,
-    now,
     reload,
   }
 }

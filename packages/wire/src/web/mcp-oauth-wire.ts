@@ -18,7 +18,6 @@ export enum EMcpOauthAccessOutcome {
 
 export enum EMcpServerSource {
   Cloud = 'cloud',
-  Repo = 'repo',
 }
 
 export enum EMcpOauthReturnSurface {
@@ -78,7 +77,6 @@ export const mcpOauthServerSchema = z.strictObject({
   url: z.string(),
   status: z.enum(EMcpOauthGrantStatus),
   signedInAt: z.string().optional(),
-  lastSeenAt: z.string().optional(),
 })
 export type McpOauthServer = z.infer<typeof mcpOauthServerSchema>
 

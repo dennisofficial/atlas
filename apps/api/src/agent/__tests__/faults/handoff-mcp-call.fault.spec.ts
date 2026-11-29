@@ -21,7 +21,8 @@ const TOOL = `mcp__${SERVER}__${FIXTURE_TOOL}`
 const FIXTURE = join(import.meta.dir, 'mcp-effect-fixture.ts')
 const WARMUP_CALL_ID = 'c1'
 const CALL_ID = 'c2'
-const KNOBS = { plugins: true, drainCapMs: 1_000 }
+const MCP_SERVERS_FILE = 'cloud-mcp-servers.json'
+const KNOBS = { plugins: true, drainCapMs: 1_000, mcpServersFile: MCP_SERVERS_FILE }
 const OUTAGE_MS = 4_000
 
 type ResultEvent = { modelText?: string; interrupted?: boolean; error?: { message: string } }
@@ -51,22 +52,27 @@ const snapshotsOf = async (ctx: HandoffContext): Promise<number> =>
     return loaded.resource === 'mcp-tools' && loaded.fingerprint !== undefined
   }).length
 
-const configOf = (args: { runs: string; started: string; gate: string }): string =>
-  JSON.stringify({
-    mcpServers: {
-      [SERVER]: {
-        command: process.execPath,
-        args: [FIXTURE, args.runs, args.started, args.gate],
+const rowsOf = (args: { runs: string; started: string; gate: string }): string =>
+  JSON.stringify([
+    {
+      source: 'user',
+      spec: {
+        name: SERVER,
+        transport: {
+          kind: 'stdio',
+          command: process.execPath,
+          args: [FIXTURE, args.runs, args.started, args.gate],
+        },
       },
     },
-  })
+  ])
 
 const startMcpCall = async (ctx: HandoffContext): Promise<HostProcess> => {
   const runs = ctx.path('runs')
   const started = ctx.path('started')
   const gate = ctx.gate('gate')
   const ready = ctx.gate('ready')
-  writeFileSync(ctx.path('.mcp.json'), `${configOf({ runs, started, gate })}\n`)
+  writeFileSync(ctx.path(MCP_SERVERS_FILE), `${rowsOf({ runs, started, gate })}\n`)
   const hostA = await ctx.rig.spawnHost({
     label: 'host-a',
     daemonUrl: ctx.daemon.url,

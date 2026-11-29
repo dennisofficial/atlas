@@ -43,8 +43,6 @@ const grantedServer = (cipher: SecretCipherService): ServerGrantRow => ({
   sealedSpec: cipher.encrypt(
     JSON.stringify({ name: 'posthog', transport: { kind: 'http', url: SERVER } }),
   ),
-  repoUrl: null,
-  lastSeenAt: null,
   oauthServerUrl: NORMALIZED,
   oauthSealed: sealJson({
     cipher,

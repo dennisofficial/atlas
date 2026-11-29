@@ -39,7 +39,6 @@ type Owner = {
 type ServerRow = {
   name: string
   source: string
-  repoUrl: string | null
   sealedSpec: string | null
   oauthStatus: string | null
   oauthSealed: string | null
@@ -134,10 +133,8 @@ export const mcpControlOf = (args: {
   }
 
   const refusalAtUrl = (args2: { rows: readonly ServerRow[]; url: string }): string | null => {
-    const direct = args2.rows.find(
-      (candidate) =>
-        sameServerUrl(candidate.repoUrl, args2.url) ||
-        sameServerUrl(candidate.oauthServerUrl, args2.url),
+    const direct = args2.rows.find((candidate) =>
+      sameServerUrl(candidate.oauthServerUrl, args2.url),
     )
     const matched =
       direct ??
@@ -154,11 +151,7 @@ export const mcpControlOf = (args: {
     url: string
   }): Promise<McpToken> => {
     const rows = await rowsFor(args2)
-    const row = rows.find(
-      (candidate) =>
-        sameServerUrl(candidate.repoUrl, args2.url) ||
-        sameServerUrl(candidate.oauthServerUrl, args2.url),
-    )
+    const row = rows.find((candidate) => sameServerUrl(candidate.oauthServerUrl, args2.url))
     const refusal = refusalAtUrl({ rows, url: args2.url })
     if (refusal !== null) return { kind: EMcpToken.Refused, reason: refusal }
     if (row === undefined || row.oauthStatus !== 'active' || row.oauthSealed === null)

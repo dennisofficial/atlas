@@ -69,7 +69,7 @@ export type PodGateway = {
   imageModel(): Promise<string | undefined>
 }
 
-export type McpServerSource = 'cloud' | 'repo'
+export type McpServerSource = 'cloud'
 
 export type McpSignInBegin =
   | { ok: true; url: string; expiresAt?: string | undefined }

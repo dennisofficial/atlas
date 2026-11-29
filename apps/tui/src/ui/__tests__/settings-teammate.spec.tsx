@@ -47,7 +47,7 @@ describe('teammate model settings', () => {
         layers: [
           {
             layer: ESettingsLayer.User,
-            origin: '~/.atlas/settings.json',
+            origin: 'your account',
             values: { [agentTypeSettingId('teammate')]: 'openai/gpt-5' },
           },
         ],

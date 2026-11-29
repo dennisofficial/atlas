@@ -7,7 +7,6 @@ export const toggle: SettingDefinition = {
   group: 'Demo',
   label: 'Demo toggle',
   description: 'A toggle.',
-  environmentVariable: 'DEMO_TOGGLE',
   kind: ESettingKind.Toggle,
   fallback: true,
 }

@@ -16,7 +16,7 @@ const definition = (): ChoiceDefinition => {
 const resolutionOf = (values: Record<string, unknown>) =>
   resolveSettings({
     definitions: ATLAS_SETTINGS,
-    layers: [{ layer: ESettingsLayer.User, origin: 'settings.json', values }],
+    layers: [{ layer: ESettingsLayer.User, origin: 'your account', values }],
   })
 
 describe('the logo setting', () => {
@@ -32,7 +32,6 @@ describe('the logo setting', () => {
 
   it('offers the mark alone, shipped, and the wordmark lockup', () => {
     expect(definition().fallback).toBe('mark')
-    expect(definition().environmentVariable).toBe('ATLAS_LOGO')
     expect(definition().options.map((option) => option.value)).toEqual(['mark', 'wordmark'])
     expect(definition().options.find((option) => option.detail === 'shipped')?.value).toBe('mark')
   })

@@ -1,10 +1,10 @@
 # @dltech/atlas-plugin-mcp
 
-Connects a session to the MCP servers that the operator and the repository configure. The plugin reads the server definitions, connects to each server, and gives each MCP tool to the model as `mcp__<server>__<tool>`.
+Connects a session to the MCP servers that the operator configures in Atlas Cloud. The plugin reads the server definitions, connects to each server, and gives each MCP tool to the model as `mcp__<server>__<tool>`.
 
 ## Owns
 
-- The configuration readers for the cloud rows and the repo's Claude-compatible `.mcp.json`.
+- The configuration reader for the cloud rows. The plugin does not read a repository's `.mcp.json`.
 - The merge of the sources into one server list, and the rejections when an entry is bad.
 - The `stdio` and `http` transports, and the connection to each server.
 - The bridged tools `mcp__<server>__<tool>`.
@@ -35,10 +35,9 @@ Connects a session to the MCP servers that the operator and the repository confi
 
 ### Read the configuration
 
-- `parseMcpText({ text, definedIn, origin, compat })`: reads a JSON file into entries and rejections.
 - `parseMcpRows({ rows, definedIn })`: reads the cloud rows into entries and rejections.
 - `mergeMcpSources({ sources })`: gives the selected server of each name, the shadowed servers and the rejections.
-- `loadMcpConfig(args)`: reads the cloud rows and the two repository files, then merges them.
+- `loadMcpConfig({ cloud })`: reads the cloud rows, then merges them.
 - `McpConfigPort`: the port that supplies the cloud rows for a session.
 
 ### Talk to a server
@@ -74,7 +73,7 @@ arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
 | Resource | `mcp-config`            | The resolved server list, with the layer that supplied each server.      |
 | Resource | `mcp-tools`             | The tools of each server, with its status and the reason when it failed. |
 
-Both resources declare the cloud setting `McpServers`. They watch `.mcp.json` in the project directory.
+Both resources declare the cloud setting `McpServers`. They watch no file.
 
 ### Core tier (`mcpCoreSlots`)
 
@@ -120,8 +119,7 @@ definePlugin({
 
 - A server name holds only letters, digits, underscores and hyphens, because the model reads it verbatim in a tool name.
 - A server that is not disabled needs a `transport`.
-- The sources rank in this order, from lowest to highest: cloud user, cloud group, cloud project, `.mcp.json`. A later source wins a name.
-- A `.mcp.json` entry never beats a cloud definition of the same name. The merge shadows it.
+- The sources rank in this order, from lowest to highest: cloud user, cloud group, cloud project. A later source wins a name.
 - Import `@dltech/atlas-plugin-mcp/pod` in the pod only. It starts processes and opens sockets.
 
 ## See also

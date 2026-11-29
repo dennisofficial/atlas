@@ -50,6 +50,9 @@ export const hostEnv = (args: {
     ...(knobs?.fault === undefined ? {} : { FAULT: knobs.fault }),
     ...(args.firstChunkFile === undefined ? {} : { FIRST_CHUNK_FILE: args.firstChunkFile }),
     ...(knobs?.plugins === true ? { FAULT_PLUGINS: '1' } : {}),
+    ...(knobs?.mcpServersFile === undefined
+      ? {}
+      : { FAULT_MCP_SERVERS_FILE: join(args.workspace, knobs.mcpServersFile) }),
     ...(knobs?.faultTools === true ? { FAULT_TOOLS: '1' } : {}),
     ...(knobs?.faultResources === true ? { FAULT_RESOURCES: '1' } : {}),
     ...(knobs?.pluginToolGate === undefined

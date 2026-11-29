@@ -32,7 +32,6 @@ export enum ESettingId {
   AutoRotate = 'context.autoRotate',
   ImageRows = 'transcript.imageRows',
   FenceWrap = 'transcript.fenceWrap',
-  WorktreeDirectory = 'worktree.directory',
   Accent = 'appearance.accent',
   BlockPadding = 'appearance.blockPadding',
   ComposerEdge = 'appearance.composerEdge',
@@ -67,8 +66,6 @@ export enum ESettingId {
   QualityEnabled = 'quality.enabled',
 }
 
-export const DEFAULT_WORKTREE_DIRECTORY = '.atlas/worktrees'
-
 export const DEFAULT_EFFORT = EEffort.Medium
 
 export const EFFORT_OPTIONS: readonly SettingOption[] = EFFORT_LADDER.map((effort) => ({
@@ -85,7 +82,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Tallest image',
     description:
       'How many rows a picture in the transcript may fill. In a terminal that draws real pixels this is the resolution knob, not just the size one — the image is transmitted at the pixel size of the cell box it is given, so a taller box is a sharper picture. Tall images push the text around them further apart, which is the trade.',
-    environmentVariable: 'ATLAS_IMAGE_ROWS',
     kind: ESettingKind.Range,
     fallback: 30,
     minimum: 8,
@@ -101,7 +97,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Soft-wrap fences',
     description:
       'What a fenced block does with a line that runs past the panel. Never gives every fence a sideways pan on alt+wheel, keeping each line whole. Text wraps the fences that hold prose — markdown, plain text and shell commands, the shape a quoted answer or a long one-liner takes — and leaves code alone, because a wrapped line of code reads as two lines that were never written. All wraps every fence, code included.',
-    environmentVariable: 'ATLAS_FENCE_WRAP',
     kind: ESettingKind.Choice,
     fallback: 'text',
     options: [
@@ -118,7 +113,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Sidebar width',
     description:
       'How many columns every side pane takes: the transcript sidebar, the model picker, and the explanation beside these settings.',
-    environmentVariable: 'ATLAS_SIDEBAR_WIDTH',
     kind: ESettingKind.Range,
     fallback: 42,
     minimum: 30,
@@ -133,7 +127,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Suggest a skill per turn',
     description:
       'Before each turn, the classifier from the Classifier settings page reads the last three messages and replies of the thread, asks one yes/no question per likely skill, and names at most one to the agent with its score, as a hint it is free to ignore. It stays quiet when nothing scores high enough or two skills are too close. Off whenever the classifier is off: no request is made and turns cost nothing extra.',
-    environmentVariable: 'ATLAS_SKILL_SUGGEST',
     kind: ESettingKind.Toggle,
     fallback: true,
   },
@@ -144,7 +137,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Rotate the context automatically at',
     description:
       'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next turn starts from the brief. It checks when a turn ends, so a turn is never interrupted. Set to zero to rotate only when you ask with /rotate. Rotation is the v2 safety net; a summary of the old turns is the manual /summarise.',
-    environmentVariable: 'ATLAS_AUTO_ROTATE',
     kind: ESettingKind.Range,
     fallback: 85,
     minimum: 0,
@@ -153,28 +145,12 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     unit: '%',
   },
   {
-    id: ESettingId.WorktreeDirectory,
-    page: ESettingPage.General,
-    group: 'Worktrees',
-    label: 'Where worktrees go',
-    description:
-      'Which of the two supported directories, relative to the repository root, enter_worktree creates a worktree in: .atlas/worktrees or .worktrees. Atlas writes a .gitignore of its own inside it, so the checkouts never show up as untracked files however the repository is configured.',
-    environmentVariable: 'ATLAS_WORKTREE_DIRECTORY',
-    kind: ESettingKind.Choice,
-    fallback: DEFAULT_WORKTREE_DIRECTORY,
-    options: [
-      { value: DEFAULT_WORKTREE_DIRECTORY, label: DEFAULT_WORKTREE_DIRECTORY, detail: 'shipped' },
-      { value: '.worktrees', label: '.worktrees' },
-    ],
-  },
-  {
     id: ESettingId.ClassifierMode,
     page: ESettingPage.General,
     group: 'Nudges',
     label: 'Nudge before damage',
     description:
       'Whether a second, cheaper model looks at a call that trips one of the deterministic probes — an irreversible removal, a reach outside the project, a write into a worktree another agent is holding — and decides whether interrupting you is warranted. Shadow watches and records without ever pausing anything, which is how the pause rate gets measured before it is trusted; nudge lets it ask.',
-    environmentVariable: 'ATLAS_CLASSIFIER_MODE',
     kind: ESettingKind.Choice,
     fallback: EClassifierMode.Shadow,
     options: [
@@ -205,7 +181,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Search backend',
     description:
       'Which search service web_search asks. Every one of them is somebody else\u2019s, so Atlas picks none for you: Bing answers with no account at all and is the fallback, and the rest are better in exchange for a key you get yourself. The ones that return the text of each page rather than a one-line snippet are worth the setup, because a result carrying its own text saves the model a fetch per link.',
-    environmentVariable: 'ATLAS_SEARCH_BACKEND',
     kind: ESettingKind.Choice,
     fallback: EWebSearchBackend.Bing,
     options: [
@@ -259,7 +234,7 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     group: 'Web',
     label: 'Search key',
     description:
-      'What the selected backend needs before it will answer \u2014 a key for most of them, an address for a SearXNG instance of your own. It belongs to whichever backend is chosen above, so switching backend shows the one that backend needs. Atlas never reads it from the environment and never writes it to a settings file: it is sealed in the secrets file beside the account vault, and only the last four characters are ever shown again.',
+      'What the selected backend needs before it will answer \u2014 a key for most of them, an address for a SearXNG instance of your own. It belongs to whichever backend is chosen above, so switching backend shows the one that backend needs. Atlas never reads it from the environment and never writes it to a setting: it is sealed in the secrets file beside the account vault, and only the last four characters are ever shown again.',
     kind: ESettingKind.Secret,
     fallback: '',
     masked: true,
@@ -271,7 +246,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Image model',
     description:
       'The model image_generate uses when the agent names none. Only models that support Zero Data Retention are listed, because the gateway refuses the rest. Nano Banana 2 is fast and cheap, Nano Banana Pro draws the most detail, MAI Image 2.7 answers at full source resolution, and Grok Imagine 2.0 has a different look. Any model can still be named in a single call, and the agent does that to compare them.',
-    environmentVariable: 'ATLAS_IMAGE_MODEL',
     kind: ESettingKind.Choice,
     fallback: EImageModelWire.Gemini31FlashImage,
     options: [
@@ -313,7 +287,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Accent',
     description:
       'The one hue that carries the harness through the whole app: block marks, the composer rail, the caret and inline code.',
-    environmentVariable: 'ATLAS_ACCENT',
     kind: ESettingKind.Choice,
     fallback: 'graphite',
     options: [
@@ -333,7 +306,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Block padding',
     description:
       'How much room a banded slab spends on its own chrome: code fences, diffs and failed turns. Comfort opens the band on a half row of its own and seams it off the body below; compact starts on the header row and runs straight into the content.',
-    environmentVariable: 'ATLAS_BLOCK_PADDING',
     kind: ESettingKind.Choice,
     fallback: 'comfort',
     options: [
@@ -349,7 +321,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Composer edge',
     description:
       'How the draft separates itself from the transcript above it. Slab gives the composer a darker ground of its own and opens it on a half row, marked down the left by the accent rail. Bordered drops that second ground and draws a thin accent frame on all four sides instead, with the session title set into the top edge. Claude keeps those two rules and drops the sides, leading the draft with a prompt caret at the margin.',
-    environmentVariable: 'ATLAS_COMPOSER_EDGE',
     kind: ESettingKind.Choice,
     fallback: 'slab',
     options: [
@@ -366,7 +337,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Logo',
     description:
       'Which logo the home screen and the boot curtain draw. Wordmark is the mark beside the word atlas, and falls back to a one-line ⏺ atlas on a narrow terminal. Mark draws the Λ alone, smaller, and leaves the slot empty when the terminal is too narrow for it.',
-    environmentVariable: 'ATLAS_LOGO',
     kind: ESettingKind.Choice,
     fallback: 'mark',
     options: [
@@ -381,7 +351,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Default model',
     description:
       'The model a session starts on when it has not been given one of its own. Every session remembers the model it was last switched to, so this is only what a new one begins with — which is why the switcher no longer writes it and this row does. --model outranks it for one launch.',
-    environmentVariable: 'ATLAS_MODEL',
     kind: ESettingKind.Model,
     fallback: '',
     unsetLabel: 'automatic',
@@ -393,7 +362,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Default effort',
     description:
       'How much thinking a model that takes a budget is given before it answers, for a session that has not been given an effort of its own. Choosing a default model beside this sets both at once; a model that offers no budget ignores it.',
-    environmentVariable: 'ATLAS_EFFORT',
     kind: ESettingKind.Choice,
     fallback: DEFAULT_EFFORT,
     options: EFFORT_OPTIONS,
@@ -405,7 +373,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Fast mode',
     description:
       'Start new sessions in fast mode on models that offer it: Claude Opus 5.5 and Opus 5, and the Codex models whose plan lists a fast tier. The same model answers faster at a higher price — a Claude plan pays for it from usage credits at twice the API rate, a ChatGPT plan spends its included usage 2.5 times as fast. Each session can still switch it on or off beside its effort.',
-    environmentVariable: 'ATLAS_FAST',
     kind: ESettingKind.Toggle,
     fallback: false,
   },
@@ -416,7 +383,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Quick calls',
     description:
       'The model the quick background calls run on — tl;dr footers, session titles and the nudge judge — all of which pin a low effort and never read the session\u2019s own model. Left empty, they follow the default model. One choice serves them all: it is how you move the quick tier onto a cheaper model, or onto another provider when the usual one is having a bad day.',
-    environmentVariable: 'ATLAS_QUICK_MODEL',
     kind: ESettingKind.Model,
     fallback: '',
     unsetLabel: 'follow default',
@@ -429,7 +395,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Compaction',
     description:
       'The model that summarises older turns when the context window fills, both for the automatic compaction and for /compact. The summary is all the next turn sees of what it replaces, so a weak model here costs the thread its memory. Left empty, it follows the default model.',
-    environmentVariable: 'ATLAS_COMPACTION_MODEL',
     kind: ESettingKind.Model,
     fallback: '',
     unsetLabel: 'follow default',
@@ -442,7 +407,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Sub-agents',
     description:
       'The model every sub-agent runs on unless its own type is given one below or pins one in its definition. Left empty, a sub-agent runs on whatever model the thread that spawned it is on.',
-    environmentVariable: 'ATLAS_SUBAGENT_MODEL',
     kind: ESettingKind.Model,
     fallback: '',
     unsetLabel: 'inherit thread',
@@ -454,7 +418,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Sub-agent effort',
     description:
       'How hard every sub-agent thinks before it answers, unless its own type is given an effort below. Left on inherit, a sub-agent thinks as hard as the agent that spawned it. A model that offers no budget ignores it.',
-    environmentVariable: 'ATLAS_SUBAGENT_EFFORT',
     kind: ESettingKind.Choice,
     fallback: INHERIT_EFFORT,
     options: EFFORT_OPTIONS_WITH_INHERIT,
@@ -467,7 +430,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Classifier',
     description:
       'The decision model behind skill suggestion and the Jev code review. Never a chat model. Empty means off.',
-    environmentVariable: 'ATLAS_CLASSIFIER_MODEL',
     kind: ESettingKind.Model,
     fallback: '',
     unsetLabel: 'off',
@@ -479,7 +441,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'Pinned models',
     description:
       'The models the switcher gathers into its own group at the top of the list, in the order they were pinned. Written by the switcher rather than set here. Expects a JSON array of model refs.',
-    environmentVariable: 'ATLAS_MODEL_FAVOURITES',
     kind: ESettingKind.Text,
     fallback: '',
   },
@@ -490,7 +451,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'grilling ceremony',
     description:
       'With this on, a session plans feature-sized work by interviewing you first — walking the design tree one question at a time, recommending an answer with each, sharpening vague terminology, stress-testing edge cases, and checking your claims against the code, capturing every settled decision into the context folder as it goes. A localized fix with an obvious cause stays interview-free either way. Off by default while the ceremony proves itself.',
-    environmentVariable: 'ATLAS_EXPERIMENTAL_GRILLING_CEREMONY',
     kind: ESettingKind.Toggle,
     fallback: false,
   },
@@ -501,7 +461,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     label: 'CI verdict timing',
     description:
       'When Atlas Cloud counts a pull request\u2019s checks as a verdict worth waking a parked sandbox for. Fail fast reports the first failed check the moment it lands, so a session parked on a green-or-nothing gate wakes as early as possible; settled waits until every check has finished and reports the outcome once. Fail fast is the default and matches what a live client already sees.',
-    environmentVariable: 'ATLAS_PR_VERDICT_TIMING',
     kind: ESettingKind.Choice,
     fallback: 'fail-fast',
     options: [

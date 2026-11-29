@@ -59,7 +59,6 @@ describe('separate skill usage', () => {
       scope: ESkillScope.Project,
       projectId: 'owner',
     })
-    expect(skillUsageTargetOf(layer(EConfigLayer.Repo))).toBeUndefined()
   })
 
   it('keys scopes independently and deduplicates personal and built-in usage', () => {

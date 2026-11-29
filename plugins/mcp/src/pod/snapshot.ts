@@ -42,7 +42,7 @@ export type McpConfiguredTransport = z.infer<typeof mcpConfiguredTransportSchema
 export const mcpConfiguredServerSchema = z.object({
   name: z.string().min(1),
   origin: z.enum(EDefinitionOrigin),
-  source: z.enum(['cloud', 'repo']),
+  source: z.literal('cloud'),
   definedIn: z.string(),
   transport: mcpConfiguredTransportSchema.nullable(),
   proxy: z.boolean(),

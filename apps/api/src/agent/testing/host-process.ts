@@ -40,6 +40,7 @@ import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
 import { JsonLog, testSource } from './rig-config'
 import { rigPluginsOf } from './gated-tools'
+import { mcpConfigOfRig } from './rig-mcp-config'
 import type { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { podResizeHandlerOf } from '../../_lib/pod-resize/pod-resize-handler'
 
@@ -191,7 +192,10 @@ const main = async (): Promise<void> => {
     queryTimeoutMs: numberEnv('DB_QUERY_TIMEOUT_MS', 10_000),
   })
   const log = new JsonLog()
-  const composedPlugins = composedPluginsOf({ jinaApiKey: process.env.JINA_API_KEY })
+  const composedPlugins = composedPluginsOf({
+    jinaApiKey: process.env.JINA_API_KEY,
+    ...mcpConfigOfRig(process.env.FAULT_MCP_SERVERS_FILE),
+  })
   const realPlane = new ControlPlane({
     store: new PostgresControlStore(createDb(pool)),
     eventSchema: controlEventSchema,

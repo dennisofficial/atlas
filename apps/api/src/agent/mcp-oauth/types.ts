@@ -94,7 +94,7 @@ export const oauthClientSchema = z.object({
   clientSecret: z.string().optional(),
 })
 
-export type McpServerSource = 'repo' | 'cloud'
+export type McpServerSource = 'cloud'
 
 export type McpServerGrantRow = {
   id: string
@@ -104,8 +104,6 @@ export type McpServerGrantRow = {
   name: string
   source: string
   sealedSpec: string | null
-  repoUrl: string | null
-  lastSeenAt: Date | null
   oauthServerUrl: string | null
   oauthSealed: string | null
   oauthStatus: string | null

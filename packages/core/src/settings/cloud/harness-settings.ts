@@ -130,12 +130,6 @@ export const HARNESS_SETTING_ENTRIES = [
     consumer: ESettingConsumer.Harness,
   }),
   settingEntry({
-    key: 'worktree.directory',
-    schema: z.string().min(1),
-    fallback: '.atlas/worktrees',
-    consumer: ESettingConsumer.Harness,
-  }),
-  settingEntry({
     key: 'model.quickModel',
     schema: modelRefSettingSchema,
     fallback: '',

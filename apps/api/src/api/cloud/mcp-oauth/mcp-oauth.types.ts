@@ -14,8 +14,6 @@ export interface ServerGrantRow {
   name: string
   source: EMcpServerSource
   sealedSpec: string | null
-  repoUrl: string | null
-  lastSeenAt: Date | null
   oauthServerUrl: string | null
   oauthSealed: string | null
   oauthStatus: EGrantRowStatus | null
@@ -42,17 +40,8 @@ export abstract class McpOauthStore {
     userId?: string | undefined
     groupId?: string | undefined
     projectId?: string | undefined
-    source: EMcpServerSource
     name: string
   }): Promise<ServerGrantRow | null>
-  abstract touchRepoServer(args: {
-    userId?: string | undefined
-    groupId?: string | undefined
-    projectId?: string | undefined
-    name: string
-    url: string
-    now: Date
-  }): Promise<ServerGrantRow>
   abstract projectOwner(args: { projectId: string }): Promise<string | null>
   abstract groupOwner(args: { groupId: string }): Promise<string | null>
   abstract writeGrant(args: { id: string; serverUrl: string; sealed: string }): Promise<void>
@@ -66,7 +55,6 @@ export abstract class McpOauthStore {
   abstract release(args: AttemptFence): Promise<boolean>
   abstract reject(args: AttemptFence): Promise<boolean>
   abstract clearGrant(args: { id: string }): Promise<void>
-  abstract deleteRepoServer(args: { id: string }): Promise<void>
 }
 
 export abstract class McpOauthClock {

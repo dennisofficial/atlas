@@ -12,7 +12,7 @@ import { githubPod } from '@dltech/atlas-plugin-github/pod'
 import { mcpClient } from '@dltech/atlas-plugin-mcp/client'
 import { mcpControl } from '@dltech/atlas-plugin-mcp/control'
 import { mcpCoreSlots } from '@dltech/atlas-plugin-mcp/core'
-import { mcpPod } from '@dltech/atlas-plugin-mcp/pod'
+import { mcpPod, type McpConfigPort } from '@dltech/atlas-plugin-mcp/pod'
 import { operatorClient } from '@dltech/atlas-plugin-operator/client'
 import { operatorControl } from '@dltech/atlas-plugin-operator/control'
 import { operatorCoreSlots } from '@dltech/atlas-plugin-operator/core'
@@ -81,7 +81,7 @@ const qualityPod = qualityPodOf({
   settings: async (ctx) => await qualitySettings.settings(ctx.sessionId),
 })
 
-export type PluginHostEnv = Pick<AgentHostEnv, 'jinaApiKey'>
+export type PluginHostEnv = Pick<AgentHostEnv, 'jinaApiKey'> & { mcpConfig?: McpConfigPort }
 
 const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
   definePlugin({
@@ -135,7 +135,7 @@ const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
   definePlugin({
     name: 'mcp',
     ...mcpCoreSlots,
-    pod: mcpPod({ config: mcpServerPort() }),
+    pod: mcpPod({ config: env.mcpConfig ?? mcpServerPort() }),
     control: mcpControl,
     client: mcpClient,
     transport: 'stream',

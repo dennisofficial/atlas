@@ -104,23 +104,39 @@ describe('per-server mcp oauth over real PostgreSQL', () => {
     expect(outsideProject).toMatchObject({ ok: false, signIn: true })
   })
 
-  it('concurrent first sightings of a repo server land on one row', async () => {
+  it('never surfaces a leftover repo row in a list, a lookup or a sign-in', async () => {
     await seedUser({ db: database().db, id: ownerId })
     await seedProject({ id: projectA, ownerUserId: ownerId })
-    const { store } = services()
-    const touch = () =>
-      store.touchRepoServer({
-        projectId: projectA,
-        name: 'linear',
-        url: SERVER_URL,
-        now: new Date(),
-      })
+    const { store, oauth, servers } = services()
+    const repoId = `rmcp_${runId}`
+    await db.orm.public.McpServer.create({
+      id: repoId,
+      projectId: projectA,
+      source: 'repo',
+      name: 'linear',
+      repoUrl: SERVER_URL,
+      lastSeenAt: new Date(),
+    })
 
-    const rows = await Promise.all([touch(), touch(), touch()])
-
-    expect(new Set(rows.map((row) => row.id)).size).toBe(1)
-    const stored = await db.orm.public.McpServer.where({ projectId: projectA }).all()
-    expect(stored).toHaveLength(1)
+    expect(await oauth.servers({ userId: ownerId, projectId: projectA })).toEqual([])
+    expect(await store.listServers({ projectId: projectA })).toEqual([])
+    expect(await store.findServer({ id: repoId })).toBeNull()
+    expect(await store.findByName({ projectId: projectA, name: 'linear' })).toBeNull()
+    const layers = await servers.layered({
+      userId: ownerId,
+      scope: EMcpServerScope.Project,
+      projectId: projectA,
+    })
+    expect(layers.layers.flatMap((layer) => layer.items)).toEqual([])
+    const begun = await gateway().refresh({
+      userId: ownerId,
+      projectId: projectA,
+      source: EMcpServerSource.Cloud,
+      name: 'linear',
+      url: SERVER_URL,
+    })
+    expect(begun).toMatchObject({ ok: false, signIn: true })
+    expect(await db.orm.public.McpServer.where({ projectId: projectA }).all()).toHaveLength(1)
   })
 
   it('fences claim, complete, release and reject on the generation and attempt', async () => {
@@ -193,11 +209,7 @@ describe('per-server mcp oauth over real PostgreSQL', () => {
       name: 'posthog',
       spec: { transport: { kind: EMcpTransportKind.Http, url: SERVER_URL } },
     })
-    const row = await store.findByName({
-      userId: ownerId,
-      source: EMcpServerSource.Cloud,
-      name: 'posthog',
-    })
+    const row = await store.findByName({ userId: ownerId, name: 'posthog' })
     if (row === null) throw new Error('no server')
     await store.writeGrant({
       id: row.id,

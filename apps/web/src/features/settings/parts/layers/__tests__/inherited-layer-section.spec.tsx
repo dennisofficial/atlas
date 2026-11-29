@@ -20,16 +20,13 @@ describe('layer copy', () => {
     expect(inheritedTitleOf(PERSONAL)).toBe('From personal settings')
     expect(inheritedTitleOf(GROUP)).toBe('From Comp AI group')
     expect(inheritedTitleOf(PROJECT)).toBe('From atlas')
-    expect(inheritedTitleOf({ layer: EConfigLayer.Repo, owner: { id: null, name: 'repo' } })).toBe(
-      'From repo',
-    )
   })
 
   it('labels an override in the wording the lower layer uses', () => {
     expect(overriddenLabelOf(EConfigLayer.Project)).toBe('Overridden by project')
     expect(overriddenLabelOf(EConfigLayer.Group)).toBe('Overridden by group')
     expect(overridesLabelOf(EConfigLayer.Personal)).toBe('Overrides personal')
-    expect(overridesLabelOf(EConfigLayer.Repo)).toBe('Overrides repo')
+    expect(overridesLabelOf(EConfigLayer.Project)).toBe('Overrides project')
   })
 
   it('orders the layers below the requested one', () => {

@@ -25,7 +25,6 @@
 - Decision links named `docs/decisions/00NN-v2-*.md` are real file names.
 - `packages/sandbox`: "cgroup v2 or v1" and `CGROUP_V2_CPU_STAT` name the Linux cgroup versions.
 - `plugins/quality`: "the hook budget is 5 s" is the host `HOOK_BUDGET_MS` (`packages/agent/src/hooks/budget.ts:1`), not the plugin's 1 s review budget.
-- `plugins/mcp`: the four watched `.mcp.json`/`mcp.json` paths are right though only two are read (`src/pod/resources.ts:32-37`).
 - `packages/schedule`: "uses it in the API" holds through `packages/control/src/routine-service.ts:71`.
 - `plugins/instructions`: a group instruction reloads through the `PersonalInstructions` version (`apps/api/src/agent/control/settings-versions.ts:84-90`).
 - `plugins/web`: "the daemon keeps it alive between bash calls" is deliberate text from #2951.

@@ -1,4 +1,4 @@
-import { EMcpOauthGrantStatus, EMcpServerSource, type McpOauthServer } from '@dltech/atlas-wire'
+import { EMcpOauthGrantStatus, type McpOauthServer } from '@dltech/atlas-wire'
 import type { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { openMcpServer } from '../mcp-servers/mcp-sealed'
 import { normalizeServerUrl } from '../../../agent'
@@ -10,9 +10,6 @@ export const serverUrlOf = (args: {
   row: ServerGrantRow
 }): string | undefined => {
   const { row } = args
-  if (row.source === EMcpServerSource.Repo) {
-    return row.repoUrl === null ? undefined : normalizeServerUrl(row.repoUrl)
-  }
   if (row.sealedSpec === null) return undefined
   const opened = openMcpServer({
     cipher: args.cipher,
@@ -45,6 +42,5 @@ export const toWireMcpOauthServer = (args: {
     url: serverUrlOf(args) ?? '',
     status,
     ...(row.oauthUpdatedAt === null ? {} : { signedInAt: row.oauthUpdatedAt.toISOString() }),
-    ...(row.lastSeenAt === null ? {} : { lastSeenAt: row.lastSeenAt.toISOString() }),
   }
 }

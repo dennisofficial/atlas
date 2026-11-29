@@ -8,12 +8,10 @@ import {
   EMcpAuthState,
   authStateOf,
   cloudServerOf,
-  lastUsedOf,
   mcpOauthScreenOfScope,
   mcpResultMessageOf,
   mcpServerPutInputOf,
   mcpServersInputOf,
-  repoServersOf,
   rowOfServer,
   upsertOfToggle,
 } from '@dltech/atlas-client/settings'
@@ -33,7 +31,6 @@ import { useApiResource } from '../use-api-resource'
 type LoadedMcp = {
   servers: readonly McpServerWire[]
   oauth: readonly McpOauthServer[]
-  now: number
 }
 
 type SignInAttempt = { state: string | undefined; label: string }
@@ -41,7 +38,6 @@ type SignInAttempt = { state: string | undefined; label: string }
 export type McpControls = {
   state: EResourceState
   rows: readonly McpRow[]
-  repoServers: readonly McpOauthServer[]
   notice: McpResultMessage | undefined
   busyId: string | null
   reload: () => void
@@ -50,13 +46,11 @@ export type McpControls = {
   remove: (id: string) => Promise<void>
   signIn: (args: { serverId: string; label: string }) => void
   signOut: (serverId: string) => Promise<void>
-  forget: (serverId: string) => Promise<void>
   authStateOf: (server: McpOauthServer | undefined) => EMcpAuthState
   cloudServerOf: (name: string) => McpOauthServer | undefined
-  lastUsedOf: (server: McpOauthServer) => string | undefined
 }
 
-const EMPTY: LoadedMcp = { servers: [], oauth: [], now: 0 }
+const EMPTY: LoadedMcp = { servers: [], oauth: [] }
 
 const apiOf = (api: ApiClient | undefined): ApiClient => {
   if (api === undefined) throw new Error('Not signed in')
@@ -86,7 +80,7 @@ export const useMcp = ({
         client.mcpServers.list.query(mcpServersInputOf(scope)),
         client.mcpOauth.servers.query(oauthInputOf(scope)),
       ])
-      return { servers: list.servers, oauth: oauth.servers, now: Date.now() }
+      return { servers: list.servers, oauth: oauth.servers }
     },
     deps: [api, scope.kind, scopeKey],
   })
@@ -179,18 +173,9 @@ export const useMcp = ({
     [api, reload],
   )
 
-  const forget = useCallback(
-    async (serverId: string) => {
-      await apiOf(api).mcpOauth.forget.mutate({ serverId })
-      reload()
-    },
-    [api, reload],
-  )
-
   return {
     state,
     rows: loaded.servers.map(rowOfServer),
-    repoServers: repoServersOf(loaded.oauth),
     notice,
     busyId,
     reload,
@@ -199,10 +184,8 @@ export const useMcp = ({
     remove,
     signIn,
     signOut,
-    forget,
     authStateOf,
     cloudServerOf: (name) => cloudServerOf(loaded.oauth, name),
-    lastUsedOf: (server) => lastUsedOf({ lastSeenAt: server.lastSeenAt, now: loaded.now }),
   }
 }
 

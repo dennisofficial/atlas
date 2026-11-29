@@ -1,16 +1,13 @@
-import { randomUUID } from 'node:crypto'
-
-import { isUniqueViolation, type Db } from '@dltech/atlas-db'
+import type { Db } from '@dltech/atlas-db'
 
 import { STALE_ATTEMPT_MS } from './gateway-timing'
 import { surfaceOf } from './redirect'
 import { clearServerRefusal, refuseLatestAttempt, type ServerRefusal } from './refusal'
-import { sameServerUrl } from './seal'
 import type { AttemptFence, McpServerGrantRow, PendingClaim, PendingRow } from './types'
 
-const REPO_SEEN_BUMP_MS = 3_600_000
-
 const ACTIVE = 'active'
+
+const CLOUD = 'cloud'
 
 const CLEARED_ATTEMPT = { oauthRefreshAttempt: null, oauthRefreshStartedAt: null } as const
 
@@ -61,8 +58,6 @@ const SERVER_COLUMNS = [
   'name',
   'source',
   'sealedSpec',
-  'repoUrl',
-  'lastSeenAt',
   'oauthServerUrl',
   'oauthSealed',
   'oauthStatus',
@@ -132,63 +127,20 @@ export class McpOauthStore {
   }
 
   find({ id }: { id: string }): Promise<McpServerGrantRow | null> {
-    return this.db.orm.public.McpServer.select(...SERVER_COLUMNS).first({ id })
+    return this.db.orm.public.McpServer.select(...SERVER_COLUMNS).first({ id, source: CLOUD })
   }
 
   findByName(args: {
     userId?: string | undefined
     groupId?: string | undefined
     projectId?: string | undefined
-    source: 'cloud' | 'repo'
     name: string
   }): Promise<McpServerGrantRow | null> {
     return this.db.orm.public.McpServer.select(...SERVER_COLUMNS).first({
       ...scopeOf(args),
-      source: args.source,
+      source: CLOUD,
       name: args.name,
     })
-  }
-
-  async touchRepoServer(args: {
-    userId?: string | undefined
-    groupId?: string | undefined
-    projectId?: string | undefined
-    name: string
-    url: string
-    now: Date
-  }): Promise<McpServerGrantRow> {
-    const key = { ...scopeOf(args), source: 'repo' as const, name: args.name }
-    let existing = await this.db.orm.public.McpServer.first(key)
-    if (existing === null) {
-      try {
-        const created = await this.db.orm.public.McpServer.create({
-          id: `rmcp_${randomUUID()}`,
-          ...key,
-          repoUrl: args.url,
-          lastSeenAt: args.now,
-        })
-        const selected = await this.find({ id: created.id })
-        if (selected === null) throw new Error('repo server vanished after create')
-        return selected
-      } catch (error) {
-        if (!isUniqueViolation(error)) throw error
-        existing = await this.db.orm.public.McpServer.first(key)
-        if (existing === null) throw error
-      }
-    }
-    const seenStale =
-      existing.lastSeenAt !== null &&
-      existing.lastSeenAt.getTime() < args.now.getTime() - REPO_SEEN_BUMP_MS
-    const update = {
-      ...(sameServerUrl(existing.repoUrl, args.url) ? {} : { repoUrl: args.url }),
-      ...(seenStale ? { lastSeenAt: args.now } : {}),
-    }
-    if (Object.keys(update).length > 0) {
-      await this.db.orm.public.McpServer.where({ id: existing.id }).updateAndCount(update)
-    }
-    const selected = await this.find({ id: existing.id })
-    if (selected === null) throw new Error('repo server vanished after touch')
-    return selected
   }
 
   async projectOwner(args: { projectId: string }): Promise<string | null> {

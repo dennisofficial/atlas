@@ -11,7 +11,7 @@ import { OAuthError } from './errors'
 import { attemptLiveOf, freshTokensOf, grantedOf } from './grant-state'
 import { generatePkce } from './pkce'
 import { returnPathOf } from './redirect'
-import { normalizeServerUrl, sameServerUrl, sealJson, unsealJson } from './seal'
+import { sameServerUrl, sealJson, unsealJson } from './seal'
 import { serverUrlOf } from './server-url'
 import { guardedFetch, SsrfRejectedError, type HostResolver } from './ssrf'
 import { McpOauthStore } from './store'
@@ -170,16 +170,6 @@ export class McpOauthService implements McpOauthGateway {
   private async rowFor(
     args: McpOauthServerRef,
   ): Promise<{ ok: true; row: McpServerGrantRow } | { ok: false; reason: string }> {
-    if (args.source === 'repo') {
-      if (args.projectId === undefined) return { ok: false, reason: 'mcp server not found' }
-      const row = await this.store.touchRepoServer({
-        projectId: args.projectId,
-        name: args.name,
-        url: normalizeServerUrl(args.url),
-        now: new Date(this.now()),
-      })
-      return { ok: true, row }
-    }
     const row = await this.cloudRow(args)
     return row === null ? { ok: false, reason: 'mcp server not found' } : { ok: true, row }
   }
@@ -189,16 +179,15 @@ export class McpOauthService implements McpOauthGateway {
     if (args.projectId !== undefined) {
       const project = await this.store.findByName({
         projectId: args.projectId,
-        source: 'cloud',
         name,
       })
       if (project !== null) return project
     }
     if (args.groupId !== undefined) {
-      const group = await this.store.findByName({ groupId: args.groupId, source: 'cloud', name })
+      const group = await this.store.findByName({ groupId: args.groupId, name })
       if (group !== null) return group
     }
-    return await this.store.findByName({ userId: args.userId, source: 'cloud', name })
+    return await this.store.findByName({ userId: args.userId, name })
   }
 
   private urlOf(row: McpServerGrantRow): string | undefined {

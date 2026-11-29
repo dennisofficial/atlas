@@ -38,7 +38,7 @@ export function coerceSettingValue(args: {
   }
 
   if (definition.kind === ESettingKind.Secret) {
-    return { ok: false, reason: 'a secret is not read from a settings file' }
+    return { ok: false, reason: 'a secret is not read from settings' }
   }
 
   if (definition.kind === ESettingKind.Text) {

@@ -163,14 +163,6 @@ export class McpServersService {
         items: await this.rowsOf({ owner: { projectId: placement.project.id } }),
       })
     }
-    const repo = await this.repoRowsOf({
-      owners: [
-        { userId: args.userId },
-        ...(placement.group === null ? [] : [{ groupId: placement.group.id }]),
-        ...(placement.project === null ? [] : [{ projectId: placement.project.id }]),
-      ],
-    })
-    if (repo.length > 0) layers.push({ layer: EConfigLayer.Repo, items: repo })
     return {
       layers: layeredItemsOf({
         layers,
@@ -181,12 +173,9 @@ export class McpServersService {
               ? { id: null, name: '' }
               : { id: placement.group.id, name: placement.group.name }
           }
-          if (layer === EConfigLayer.Project) {
-            return placement.project === null
-              ? { id: null, name: '' }
-              : { id: placement.project.id, name: placement.project.name }
-          }
-          return { id: null, name: 'repository' }
+          return placement.project === null
+            ? { id: null, name: '' }
+            : { id: placement.project.id, name: placement.project.name }
         },
       }),
     }
@@ -228,17 +217,6 @@ export class McpServersService {
       .orderBy((row) => row.name.asc())
       .all()
     return rows.map((row) => this.toServerDto(row))
-  }
-
-  private async repoRowsOf(args: { owners: readonly Owner[] }): Promise<McpServerDto[]> {
-    const reads = await Promise.all(
-      args.owners.map((owner) =>
-        db.orm.public.McpServer.where({ ...owner, source: 'repo' })
-          .orderBy((row) => row.name.asc())
-          .all(),
-      ),
-    )
-    return reads.flat().map((row) => ({ name: row.name, updatedAt: row.updatedAt.toISOString() }))
   }
 
   private toServerDto(row: Row<'McpServer'>): McpServerDto {

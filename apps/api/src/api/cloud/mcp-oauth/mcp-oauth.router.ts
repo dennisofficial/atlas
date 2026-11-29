@@ -99,12 +99,6 @@ export class McpOauthRouter {
     return this.oauth.disconnect({ userId: ctx.auth.userId, serverId: input.serverId })
   }
 
-  @Mutation({ input: mcpOauthServerRefSchema, output: z.void() })
-  @UseMiddlewares(SessionMiddleware)
-  forget(@Input() input: McpOauthServerRef, @Ctx() ctx: SessionTrpcCtx): Promise<void> {
-    return this.oauth.forget({ userId: ctx.auth.userId, serverId: input.serverId })
-  }
-
   @Mutation({
     input: mcpOauthAccessInputSchema,
     output: mcpOauthAccessResultSchema,

@@ -32,6 +32,7 @@ export type HostKnobs = {
   faultTools?: boolean
   faultResources?: boolean
   plugins?: boolean
+  mcpServersFile?: string
   modelRequestsFile?: string
   contextMirrorDir?: string
   notifyLog?: boolean

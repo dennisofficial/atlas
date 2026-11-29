@@ -1,5 +1,5 @@
-import { EMcpServerSource, type McpOauthServer } from '@dltech/atlas-wire'
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import type { McpOauthServer } from '@dltech/atlas-wire'
+import { Injectable, NotFoundException } from '@nestjs/common'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { toWireMcpOauthServer } from './mcp-oauth-server-view'
 import { McpOauthStore } from './mcp-oauth.types'
@@ -34,14 +34,6 @@ export class McpOauthService {
   async disconnect(args: { userId: string; serverId: string }): Promise<void> {
     const row = await this.ownedServer(args)
     await this.store.clearGrant({ id: row.id })
-  }
-
-  async forget(args: { userId: string; serverId: string }): Promise<void> {
-    const row = await this.ownedServer(args)
-    if (row.source !== EMcpServerSource.Repo) {
-      throw new BadRequestException('remove cloud servers from the MCP list')
-    }
-    await this.store.deleteRepoServer({ id: row.id })
   }
 
   private async ownedServer(args: { userId: string; serverId: string }): Promise<ServerGrantRow> {

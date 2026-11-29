@@ -8,15 +8,13 @@ const NOUN_OF_LAYER: Readonly<Record<EConfigLayer, string>> = {
   [EConfigLayer.Personal]: 'personal',
   [EConfigLayer.Group]: 'group',
   [EConfigLayer.Project]: 'project',
-  [EConfigLayer.Repo]: 'repo',
 }
 
 export const inheritedTitleOf = ({ layer, owner }: LayerRef): string => {
   if (layer === EConfigLayer.BuiltIn) return 'Built-in'
   if (layer === EConfigLayer.Personal) return 'From personal settings'
   if (layer === EConfigLayer.Group) return `From ${owner.name} group`
-  if (layer === EConfigLayer.Project) return `From ${owner.name}`
-  return 'From repo'
+  return `From ${owner.name}`
 }
 
 export const originNounOf = ({ layer }: LayerRef): string => NOUN_OF_LAYER[layer]
