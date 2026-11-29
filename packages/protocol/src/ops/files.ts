@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { filesSearchOutputSchema } from '../files'
 import { okResultSchema } from './result'
 
 export const statOpSchema = z.object({ op: z.literal('stat'), path: z.string().min(1) }).strict()
@@ -79,6 +80,15 @@ export const globOpSchema = z
   })
   .strict()
 
+export const searchFilesOpSchema = z
+  .object({
+    op: z.literal('searchFiles'),
+    cwd: z.string().min(1),
+    query: z.string().min(1),
+    limit: z.number().int().min(1).max(200),
+  })
+  .strict()
+
 export const grepOpSchema = z
   .object({
     op: z.literal('grep'),
@@ -146,6 +156,7 @@ export const filesOpSchemas = [
   putFileOpSchema,
   readDirectoryOpSchema,
   globOpSchema,
+  searchFilesOpSchema,
   grepOpSchema,
 ] as const
 
@@ -164,6 +175,7 @@ export const filesResultSchemas = [
   okResultSchema({ op: 'putFile', value: putFileResultSchema }),
   okResultSchema({ op: 'readDirectory', value: z.array(directoryEntrySchema) }),
   okResultSchema({ op: 'glob', value: z.array(z.string()) }),
+  okResultSchema({ op: 'searchFiles', value: filesSearchOutputSchema }),
   okResultSchema({ op: 'grep', value: z.array(grepMatchSchema) }),
 ] as const
 
@@ -185,6 +197,7 @@ export type DigestFileResult = z.infer<typeof digestFileResultSchema>
 export type PutFileResult = z.infer<typeof putFileResultSchema>
 export type ReadDirectoryOp = z.infer<typeof readDirectoryOpSchema>
 export type GlobOp = z.infer<typeof globOpSchema>
+export type SearchFilesOp = z.infer<typeof searchFilesOpSchema>
 export type GrepOp = z.infer<typeof grepOpSchema>
 export type StatResult = z.infer<typeof statResultSchema>
 export type ReadTextForEditResult = z.infer<typeof readTextForEditResultSchema>

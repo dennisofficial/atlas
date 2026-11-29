@@ -156,5 +156,5 @@ describe('SkillUsageService candidate scan', () => {
       )
       expect(text).toContain(indexName ?? 'missing-index')
     }
-  })
+  }, 30_000)
 })

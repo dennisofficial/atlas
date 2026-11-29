@@ -17,6 +17,7 @@ export const CP_POD_OPS = [
   'readFile',
   'readDirectory',
   'glob',
+  'searchFiles',
   'terminal.open',
   'terminal.write',
   'terminal.resize',
