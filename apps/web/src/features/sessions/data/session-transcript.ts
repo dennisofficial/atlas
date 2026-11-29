@@ -9,25 +9,37 @@ import { resumePointOf } from '@dltech/atlas-core'
 import {
   durableTranscriptOf,
   transcriptViewOf,
+  type DurableTranscript,
   type SessionNameOf,
   type ThreadTranscriptView,
 } from '@/features/threads/data/transcript-items'
 import { sessionEntryFolds, sessionEventTypes } from '../registered-plugins'
 
-export const sessionTranscriptOf = (
-  snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay'> & {
-    reveal?: RevealGate | null
-    sessionNameOf?: SessionNameOf | undefined
-  },
+type TranscriptExtras = {
+  reveal?: RevealGate | null
+  sessionNameOf?: SessionNameOf | undefined
+}
+
+export const sessionDurableOf = (events: SessionSnapshot['events']): DurableTranscript =>
+  durableTranscriptOf({
+    events: transcriptEventsOf(events, sessionEventTypes),
+    pluginEntries: sessionEntryFolds,
+  })
+
+export const sessionTranscriptWith = (
+  snapshot: Pick<SessionSnapshot, 'foldable' | 'overlay'> &
+    TranscriptExtras & { durable: DurableTranscript },
 ): ThreadTranscriptView =>
   transcriptViewOf({
-    durable: durableTranscriptOf({
-      events: transcriptEventsOf(snapshot.events, sessionEventTypes),
-      pluginEntries: sessionEntryFolds,
-    }),
+    durable: snapshot.durable,
     live: overlayStepOf(snapshot.overlay),
     thinking: EThinkingVisibility.Keep,
     resume: resumePointOf({ events: snapshot.foldable }),
     ...(snapshot.reveal === undefined ? {} : { reveal: snapshot.reveal }),
     ...(snapshot.sessionNameOf === undefined ? {} : { sessionNameOf: snapshot.sessionNameOf }),
   })
+
+export const sessionTranscriptOf = (
+  snapshot: Pick<SessionSnapshot, 'events' | 'foldable' | 'overlay'> & TranscriptExtras,
+): ThreadTranscriptView =>
+  sessionTranscriptWith({ ...snapshot, durable: sessionDurableOf(snapshot.events) })

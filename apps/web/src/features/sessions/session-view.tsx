@@ -34,7 +34,7 @@ import { sessionLog, sessionStream } from './data/session-stream'
 import { useSessionRewind } from './data/use-session-rewind'
 import { sessionRefusalsOf } from './data/session-refusals'
 import { sessionModelOf } from './data/session-model'
-import { sessionTranscriptOf } from './data/session-transcript'
+import { useSessionTranscript } from './data/use-session-transcript'
 import { SessionDiagramRepairProvider } from '@/features/threads/data/session-diagram-repair-provider'
 
 import { useDiagramRepairedTranscript } from './data/use-session-diagram-transcript'
@@ -140,17 +140,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
     [snapshot.foldable, snapshot.status],
   )
   const reveal = useSessionReveal(snapshot)
-  const view = useMemo(
-    () =>
-      sessionTranscriptOf({
-        events: snapshot.events,
-        foldable: snapshot.foldable,
-        overlay: snapshot.overlay,
-        reveal,
-        sessionNameOf,
-      }),
-    [snapshot.events, snapshot.foldable, snapshot.overlay, reveal, sessionNameOf],
-  )
+  const view = useSessionTranscript({ snapshot, reveal, sessionNameOf })
   const { items: transcriptItems, repairDiagram } = useDiagramRepairedTranscript({
     sessionId,
     items: view.items,

@@ -10,7 +10,7 @@ import type { OlderEventsPage, StreamTransport } from './stream-ports'
 
 export const OLDER_FETCH_LIMIT = 400
 
-export const OLDER_FETCH_ATTEMPTS = 5
+export const OLDER_FETCH_REQUESTS = 8
 
 export type OlderFetch = (input: {
   sessionId: string
@@ -60,30 +60,64 @@ const visibleBetween = (args: {
     }),
   })
 
-export const olderOverHttp = async (args: OlderFetchArgs): Promise<readonly RecordEvent[]> => {
+export type OlderScan = { events: readonly RecordEvent[]; floor: number }
+
+type RangeRead = { events: RecordEvent[]; complete: boolean; requests: number }
+
+const readRange = async (args: {
+  fetchOlder: OlderPageFetch
+  afterSeq: number
+  beforeSeq: number
+  budget: number
+  eventSchema: z.ZodType<RecordEvent>
+  visibility: VisibilityState
+}): Promise<RangeRead> => {
+  const events: RecordEvent[] = []
+  let cursor = args.afterSeq
+  let requests = 0
+  while (requests < args.budget) {
+    requests += 1
+    const page = await args
+      .fetchOlder({ afterSeq: cursor, limit: OLDER_FETCH_LIMIT })
+      .catch(() => undefined)
+    if (page === undefined) return { events, complete: false, requests }
+    events.push(
+      ...visibleBetween({
+        page,
+        afterSeq: cursor,
+        beforeSeq: args.beforeSeq,
+        eventSchema: args.eventSchema,
+        visibility: args.visibility,
+      }),
+    )
+    const next = page.next
+    if (next === undefined || next >= args.beforeSeq - 1)
+      return { events, complete: true, requests }
+    if (next <= cursor) return { events, complete: false, requests }
+    cursor = next
+  }
+  return { events, complete: false, requests }
+}
+
+export const olderOverHttp = async (args: OlderFetchArgs): Promise<OlderScan> => {
   const eventSchema = args.eventSchema ?? recordEventSchema
   const collected: RecordEvent[] = []
   let boundary = args.beforeSeq
-  for (
-    let attempt = 0;
-    attempt < OLDER_FETCH_ATTEMPTS && collected.length < args.count && boundary > 1;
-    attempt += 1
-  ) {
+  let remaining = OLDER_FETCH_REQUESTS
+  while (remaining > 0 && collected.length < args.count && boundary > 1) {
     const afterSeq = Math.max(0, boundary - 1 - OLDER_FETCH_LIMIT)
-    const page = await args
-      .fetchOlder({ afterSeq, limit: OLDER_FETCH_LIMIT })
-      .catch(() => undefined)
-    if (page === undefined) break
-    const events = visibleBetween({
-      page,
+    const range = await readRange({
+      fetchOlder: args.fetchOlder,
       afterSeq,
       beforeSeq: boundary,
+      budget: remaining,
       eventSchema,
       visibility: args.visibility,
     })
-    collected.unshift(...events)
-    if (afterSeq === 0) break
+    remaining -= range.requests
+    if (!range.complete) break
+    collected.unshift(...range.events)
     boundary = afterSeq + 1
   }
-  return collected.slice(-args.count)
+  return { events: collected.slice(-args.count), floor: Math.min(boundary, args.beforeSeq) }
 }
