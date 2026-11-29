@@ -9,7 +9,6 @@ import {
   readHostPort,
   readPort,
   startOnStablePort,
-  startOnStablePortAsync,
 } from '../stable-port'
 
 const servers: ReturnType<typeof Bun.serve>[] = []
@@ -30,30 +29,41 @@ afterEach(async () => {
 
 const freshHome = () => mkdtempSync(join(tmpdir(), 'atlas-port-'))
 
+const file = HOST_PORT_FILE
+
 describe('startOnStablePort', () => {
   test('remembers the first port and binds it again on the next launch', async () => {
     const home = freshHome()
-    const first = startOnStablePort({ home, start: serve })
+    const first = await startOnStablePort({ home, file, start: serve })
     expect(readHostPort(home)).toBe(first.port)
     await servers.splice(0)[0]?.stop(true)
-    const second = startOnStablePort({ home, start: serve })
+    const second = await startOnStablePort({ home, file, start: serve })
     expect(second.port).toBe(first.port)
   })
 
-  test('falls back to a free port and remembers it when the old one is taken', () => {
+  test('waits for the previous host to release the remembered port so the origin stays the same', async () => {
+    const home = freshHome()
+    const previous = serve(0)
+    writeFileSync(join(home, HOST_PORT_FILE), String(previous.port))
+    setTimeout(() => void servers.splice(0)[0]?.stop(true), 300)
+    const started = await startOnStablePort({ home, file, start: serve })
+    expect(started.port).toBe(previous.port)
+  })
+
+  test('falls back to a free port and remembers it when the old one stays taken', async () => {
     const home = freshHome()
     const squatter = serve(0)
     writeFileSync(join(home, HOST_PORT_FILE), String(squatter.port))
-    const started = startOnStablePort({ home, start: serve })
+    const started = await startOnStablePort({ home, file, start: serve, releaseWaitMs: 200 })
     expect(started.port).not.toBe(squatter.port)
     expect(readFileSync(join(home, HOST_PORT_FILE), 'utf8')).toBe(String(started.port))
   })
 
-  test('ignores a corrupt port file', () => {
+  test('ignores a corrupt port file', async () => {
     const home = freshHome()
     writeFileSync(join(home, HOST_PORT_FILE), 'not-a-port')
     expect(readHostPort(home)).toBeUndefined()
-    const started = startOnStablePort({ home, start: serve })
+    const started = await startOnStablePort({ home, file, start: serve })
     expect(readHostPort(home)).toBe(started.port)
   })
 })
@@ -68,10 +78,10 @@ const serveAsync = async (port: number) => {
   return { port: server.port as number }
 }
 
-describe('startOnStablePortAsync', () => {
+describe('startOnStablePort with an async listener', () => {
   test('remembers the async listener port in its own file', async () => {
     const home = freshHome()
-    const first = await startOnStablePortAsync({
+    const first = await startOnStablePort({
       home,
       file: HOST_TLS_PORT_FILE,
       start: serveAsync,
@@ -79,7 +89,7 @@ describe('startOnStablePortAsync', () => {
     expect(readPort({ home, file: HOST_TLS_PORT_FILE })).toBe(first.port)
     expect(readHostPort(home)).toBeUndefined()
     await Promise.all(servers.splice(0).map((server) => server.stop(true)))
-    const second = await startOnStablePortAsync({
+    const second = await startOnStablePort({
       home,
       file: HOST_TLS_PORT_FILE,
       start: serveAsync,
@@ -87,14 +97,15 @@ describe('startOnStablePortAsync', () => {
     expect(second.port).toBe(first.port)
   })
 
-  test('takes a free port when the remembered one is taken', async () => {
+  test('takes a free port when the remembered one stays taken', async () => {
     const home = freshHome()
     const squatter = serve(0)
     writeFileSync(join(home, HOST_TLS_PORT_FILE), String(squatter.port))
-    const started = await startOnStablePortAsync({
+    const started = await startOnStablePort({
       home,
       file: HOST_TLS_PORT_FILE,
       start: serveAsync,
+      releaseWaitMs: 200,
     })
     expect(started.port).not.toBe(squatter.port)
     expect(readPort({ home, file: HOST_TLS_PORT_FILE })).toBe(started.port)

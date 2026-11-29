@@ -19,6 +19,7 @@ import { hostEnvironment, resolveBun, resolveHostScript, webRootAt } from './hos
 import { ENavigation, paneNavigationOf, sameOrigin, windowNavigationOf } from './links.js'
 import { attachContextMenu, denyWindow, sendToBrowser } from './window-chrome.js'
 import { createHostLauncher } from './host-launch.js'
+import { swapHost } from './host-swap.js'
 import { createHostTrust } from './host-trust.js'
 import { createClickWatcher, createSessionOpener, revealWindow } from './notification-clicks.js'
 import { createPaneRegistry } from './panes.js'
@@ -151,22 +152,26 @@ async function createWindow({ sessionId, path } = {}) {
   })
 
   const swapTo = async ({ hash }) => {
-    const next = startSession(payloadWebRoot({ home, hash }))
     try {
-      const { url } = await next.page
-      await navigation.load({ win, url })
-      host?.child.kill('SIGTERM')
-      host = next
-      payloads.updater.applied()
-      console.log(`[web-payload] swapped the interface to ${hash}`)
-      return true
+      const swap = await swapHost({
+        current: host,
+        webRoot: payloadWebRoot({ home, hash }),
+        start: startSession,
+        show: (page) => navigation.load({ win, url: page.url }),
+      })
+      host = swap.host
+      if (swap.swapped) {
+        payloads.updater.applied()
+        console.log(`[web-payload] swapped the interface to ${hash}`)
+        return true
+      }
+      console.error('[web-payload] the new interface did not start; keeping this one', swap.error)
     } catch (error) {
-      next.child.kill('SIGTERM')
-      console.error('[web-payload] the new interface did not start; keeping this one', error)
-      void host?.page.then((page) => apns.attach(page.httpOrigin)).catch(() => undefined)
-      await payloads.updater.fail({ hash })
-      return false
+      console.error('[web-payload] the interface did not start again', error)
+      if (!win.isDestroyed()) await win.loadURL(errorPage(error))
     }
+    await payloads.updater.fail({ hash })
+    return false
   }
 
   const updates = createDesktopUpdates({
@@ -179,7 +184,7 @@ async function createWindow({ sessionId, path } = {}) {
   win.on('closed', () => {
     payloads.stop()
     binary.stop()
-    host?.child.kill('SIGTERM')
+    void host?.stop()
     session.server.close()
     panes.destroy()
   })
@@ -266,6 +271,8 @@ app.whenReady().then(async () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow()
   })
 })
+
+app.on('before-quit', () => electronSession.defaultSession.flushStorageData())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

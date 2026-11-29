@@ -4,10 +4,13 @@ import { useState } from 'react'
 import { SidebarMenuSub, SidebarMenuSubItem } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 import type { WireThread } from '@dltech/atlas-wire/web'
+import { useRememberedKeys } from '@/lib/remembered-keys'
 import type { SessionNode } from './thread-partition'
 
 import { TeammateRow } from './shell-teammate-row'
 import { groupTeammates } from './teammate-display'
+
+export const OPEN_DONE_GROUPS_KEY = 'atlas:open-done-teammates'
 
 export interface TeammateListProps {
   sessions: readonly SessionNode[]
@@ -45,10 +48,15 @@ function DoneToggle({
 
 export function TeammateList({ sessions, parent, projectName, activeThreadId }: TeammateListProps) {
   const { active, done } = groupTeammates(sessions.map((session) => session.mainThread))
-  const [doneOpen, setDoneOpen] = useState(
+  const openDoneGroups = useRememberedKeys(OPEN_DONE_GROUPS_KEY)
+  const [revealActive, setRevealActive] = useState(
     () => activeThreadId !== null && done.some((teammate) => teammate.id === activeThreadId),
   )
-  const handleDoneToggle = () => setDoneOpen((current) => !current)
+  const doneOpen = revealActive || openDoneGroups.has(parent.id)
+  const handleDoneToggle = () => {
+    setRevealActive(false)
+    openDoneGroups.set({ key: parent.id, present: !doneOpen })
+  }
   const nodes = new Map(sessions.map((session) => [session.mainThread.id, session]))
   const rowFor = (teammate: WireThread) => {
     const session = nodes.get(teammate.id)

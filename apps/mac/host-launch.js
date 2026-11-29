@@ -1,4 +1,4 @@
-import { startHost } from './host-process.js'
+import { startHost, stopHost } from './host-process.js'
 
 export function createHostLauncher({ trust, apns, script, bun, environmentOf, log = () => {} }) {
   return (webRoot) => {
@@ -9,6 +9,6 @@ export function createHostLauncher({ trust, apns, script, bun, environmentOf, lo
       return host
     })
     page.catch(log)
-    return { ...started, page }
+    return { ...started, page, webRoot, stop: () => stopHost({ child: started.child }) }
   }
 }

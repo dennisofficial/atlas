@@ -3,8 +3,10 @@ import { join } from 'node:path'
 
 export const HOST_PORT_FILE = 'host-port'
 export const HOST_TLS_PORT_FILE = 'host-tls-port'
+export const PORT_RELEASE_WAIT_MS = 10_000
 
 const MAX_PORT = 65_535
+const RETRY_INTERVAL_MS = 100
 
 export function readPort({ home, file }: { home: string; file: string }): number | undefined {
   try {
@@ -26,49 +28,43 @@ function writePort({ home, file, port }: { home: string; file: string; port: num
   } catch {}
 }
 
-export function startOnStablePort<T extends { port: number | undefined }>(args: {
-  home: string
-  start: (port: number) => T
-}): T {
-  const remembered = readPort({ home: args.home, file: HOST_PORT_FILE })
-  const started = startOrAnyPort({ remembered, start: args.start })
-  if (started.port !== undefined && started.port !== remembered)
-    writePort({ home: args.home, file: HOST_PORT_FILE, port: started.port })
-  return started
-}
-
-export async function startOnStablePortAsync<T extends { port: number }>(args: {
+export async function startOnStablePort<T extends { port: number }>(args: {
   home: string
   file: string
-  start: (port: number) => Promise<T>
+  start: (port: number) => T | Promise<T>
+  releaseWaitMs?: number
 }): Promise<T> {
   const remembered = readPort({ home: args.home, file: args.file })
-  const started = await startOrAnyPortAsync({ remembered, start: args.start })
+  const started =
+    remembered === undefined
+      ? await args.start(0)
+      : await startOnRememberedPort({
+          remembered,
+          start: args.start,
+          deadline: Date.now() + (args.releaseWaitMs ?? PORT_RELEASE_WAIT_MS),
+        })
   if (started.port !== remembered)
     writePort({ home: args.home, file: args.file, port: started.port })
   return started
 }
 
-function startOrAnyPort<T>(args: {
-  remembered: number | undefined
-  start: (port: number) => T
-}): T {
-  if (args.remembered === undefined) return args.start(0)
-  try {
-    return args.start(args.remembered)
-  } catch {
-    return args.start(0)
+async function startOnRememberedPort<T>(args: {
+  remembered: number
+  start: (port: number) => T | Promise<T>
+  deadline: number
+}): Promise<T> {
+  for (;;) {
+    try {
+      return await args.start(args.remembered)
+    } catch (error) {
+      if (!isAddressInUse(error) || Date.now() >= args.deadline) return args.start(0)
+      await Bun.sleep(RETRY_INTERVAL_MS)
+    }
   }
 }
 
-async function startOrAnyPortAsync<T>(args: {
-  remembered: number | undefined
-  start: (port: number) => Promise<T>
-}): Promise<T> {
-  if (args.remembered === undefined) return args.start(0)
-  try {
-    return await args.start(args.remembered)
-  } catch {
-    return args.start(0)
-  }
+function isAddressInUse(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && 'code' in error && error.code === 'EADDRINUSE'
+  )
 }

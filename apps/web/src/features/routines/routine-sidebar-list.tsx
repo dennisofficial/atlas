@@ -2,7 +2,6 @@
 
 import { ChevronRight, FolderGit2 } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
 
 import type { Routine } from '@dltech/atlas-protocol'
 import { cn } from '@dltech/atlas-ui/lib/utils'
@@ -11,12 +10,13 @@ import { useClock } from '@/features/shell/use-clock'
 import { useSessions } from '@/features/shell/use-sessions'
 import { fetchProjects } from '@/features/projects/data/projects-api'
 import { PROJECTS_KEY } from '@/lib/cloud-keys'
+import { useRememberedKeys } from '@/lib/remembered-keys'
 import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
 import { useRoutineRunWatch } from './data/use-routine-run-watch'
 import { useRoutines } from './data/routines-api'
 import { metaLineOf } from './routine-meta'
-import { routineGroupsOf } from './routine-groups'
+import { type RoutineGroup, routineGroupsOf } from './routine-groups'
 import { pushedSessionStateOf, routineStateOf } from './routine-state'
 import { RoutineStatusWord } from './routine-status'
 
@@ -103,12 +103,13 @@ function RoutineProjectGroup({
   )
 }
 
+export const COLLAPSED_ROUTINE_GROUPS_KEY = 'atlas:collapsed-routine-groups'
+
 export function RoutineSidebarList({ activeRoutineId }: { activeRoutineId: string | null }) {
   const now = useClock()
   useRoutineRunWatch()
   const routines = useRoutines()
   const projects = useCloudQuery({ key: PROJECTS_KEY, load: fetchProjects })
-  const [collapsed, setCollapsed] = useState<string[]>([])
 
   if (routines.state === EQueryState.Loading) {
     return <p className="px-3 py-2 text-xs text-muted-foreground">Loading routines…</p>
@@ -132,6 +133,19 @@ export function RoutineSidebarList({ activeRoutineId }: { activeRoutineId: strin
     projects: projects.state === EQueryState.Ready ? projects.data : [],
   })
 
+  return <RoutineGroups groups={groups} activeRoutineId={activeRoutineId} now={now} />
+}
+
+export function RoutineGroups({
+  groups,
+  activeRoutineId,
+  now,
+}: {
+  groups: readonly RoutineGroup[]
+  activeRoutineId: string | null
+  now: number
+}) {
+  const collapsed = useRememberedKeys(COLLAPSED_ROUTINE_GROUPS_KEY)
   return (
     <div className="flex flex-col gap-1 p-2">
       {groups.map((group) => (
@@ -140,13 +154,9 @@ export function RoutineSidebarList({ activeRoutineId }: { activeRoutineId: strin
           name={group.name}
           routines={group.routines}
           activeRoutineId={activeRoutineId}
-          open={!collapsed.includes(group.key)}
+          open={!collapsed.has(group.key)}
           now={now}
-          onOpenChange={(next) =>
-            setCollapsed((current) =>
-              next ? current.filter((key) => key !== group.key) : [...current, group.key],
-            )
-          }
+          onOpenChange={(next) => collapsed.set({ key: group.key, present: !next })}
         />
       ))}
     </div>
