@@ -1,6 +1,5 @@
 import {
   HOLDER_STATE_TYPES,
-  chainHash,
   decodeHostState,
   foldHostState,
   initialHostState,
@@ -18,6 +17,7 @@ import {
 } from '@dltech/atlas-core'
 import type { CheckpointRow, ControlPlane } from '@dltech/atlas-control'
 
+import { nativeChainHash, nativeSha256Hex } from './native-hash'
 import { ERecordLoadPath, type RecordLoadMeter } from './record-load-meter'
 import { readPagesOf } from './record-pages'
 
@@ -50,6 +50,10 @@ export const isWindowMember = (args: {
 
 const emptyState = (threadId: ThreadId): HostState => ({ ...initialHostState, threadId })
 
+const FOLD_SLICE_EVENTS = 500
+
+const yieldToLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
 const foldBatch = async (args: {
   port: ClaimPort
   state: HostState
@@ -60,22 +64,27 @@ const foldBatch = async (args: {
   const members = events.filter((event) => isWindowMember({ visibility, event }))
   await port.resolveBlobsOf(members)
   const memberSet = new Set(members)
-  const state = port.meter.fold(() =>
-    foldHostState({
-      state: args.state,
-      events: events.map((event) => (memberSet.has(event) ? port.resolvedEvent(event) : event)),
-    }),
-  )
+  let state = args.state
+  for (let from = 0; from < events.length; from += FOLD_SLICE_EVENTS) {
+    if (from > 0) await yieldToLoop()
+    const slice = events.slice(from, from + FOLD_SLICE_EVENTS)
+    state = port.meter.fold(() =>
+      foldHostState({
+        state,
+        events: slice.map((event) => (memberSet.has(event) ? port.resolvedEvent(event) : event)),
+      }),
+    )
+  }
   return { state, members }
 }
 
-const BASE_PAGE_EVENTS = 250
+export const CLAIM_PAGE_EVENTS = 250
 
 const readAll = (args: {
   port: ClaimPort
   afterSeq: number
   visible: boolean
-  background?: boolean
+  throughSeq?: number | undefined
 }): Promise<RecordEvent[]> =>
   readPagesOf({
     plane: args.port.plane,
@@ -84,7 +93,9 @@ const readAll = (args: {
     visible: args.visible,
     ...(args.visible ? { hiddenTypes: HOLDER_STATE_TYPES } : {}),
     meter: args.port.meter,
-    ...(args.background === true ? { pageSize: BASE_PAGE_EVENTS, yieldBetween: true } : {}),
+    pageSize: CLAIM_PAGE_EVENTS,
+    yieldBetween: true,
+    ...(args.throughSeq === undefined ? {} : { throughSeq: args.throughSeq }),
     onPage: (page) => (args.visible ? args.port.resolveBlobsOf(page) : Promise.resolve()),
   })
 
@@ -106,7 +117,7 @@ const fullClaim = async (args: { port: ClaimPort; head: LogHead }): Promise<Clai
   }
 }
 
-const headOf = (event: RecordEvent): LogHead => ({ seq: event.seq, hash: chainHash(event) })
+const headOf = (event: RecordEvent): LogHead => ({ seq: event.seq, hash: nativeChainHash(event) })
 
 const windowFromRow = (args: {
   port: ClaimPort
@@ -118,13 +129,12 @@ const windowFromRow = (args: {
   const window = args.suffixMembers.filter((event) => event.seq >= floor)
   if (floor > args.atSeq) return { floor, window }
   const loadBase = async (): Promise<RecordEvent[]> => {
-    const stored = await readAll({
+    return await readAll({
       port: args.port,
       afterSeq: floor - 1,
       visible: true,
-      background: true,
+      throughSeq: args.atSeq,
     })
-    return stored.filter((event) => event.seq <= args.atSeq)
   }
   return { floor, window, loadBase }
 }
@@ -146,6 +156,7 @@ const tryRow = async (args: {
     digest: row.digest,
     foldVersion: row.foldVersion,
     expected: port.foldVersion,
+    sha256: nativeSha256Hex,
   })
   if (decoded === undefined || decoded.atSeq !== row.atSeq) return { kind: 'unusable' }
   const suffix =
@@ -153,6 +164,7 @@ const tryRow = async (args: {
   const verified = verifySuffix({
     trusted: { seq: row.atSeq, hash: row.headHash as LogHead['hash'] },
     events: suffix,
+    hashOf: nativeChainHash,
   })
   if (!verified.ok || verified.head.seq < args.head.seq) return { kind: 'unusable' }
   const cutoff = olderRowCutoffOf(suffix)

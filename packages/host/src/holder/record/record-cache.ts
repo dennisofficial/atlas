@@ -19,7 +19,7 @@ import type { ControlPlane } from '@dltech/atlas-control'
 import type { LogPort } from '@dltech/atlas-observability'
 
 import { eventsBytes } from './record-cache-parts'
-import { claimRecord, isWindowMember, type Claimed } from './record-claim'
+import { CLAIM_PAGE_EVENTS, claimRecord, isWindowMember, type Claimed } from './record-claim'
 import { RecordBlobs, fetchMissingBlobs } from './record-blobs'
 import { RecordBookkeeping } from './record-bookkeeping'
 import { RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
@@ -231,20 +231,20 @@ export class RecordCache {
 
   private async hydrate(): Promise<readonly RecordEvent[]> {
     const generation = this.generation
-    const stored = await readPagesOf({
+    const floor = this.window.floorSeq()
+    const below = await readPagesOf({
       plane: this.args.plane,
       threadId: this.args.threadId,
       afterSeq: 0,
       visible: true,
       hiddenTypes: HOLDER_STATE_TYPES,
+      pageSize: CLAIM_PAGE_EVENTS,
+      throughSeq: floor - 1,
+      yieldBetween: true,
       onPage: (events) => this.resolveBlobsOf(events),
     })
     if (generation !== this.generation) return this.fullEvents()
-    const lastSeq = stored[stored.length - 1]?.seq ?? 0
-    this.hydrated = [
-      ...stored,
-      ...this.window.loadedEvents().filter((event) => event.seq > lastSeq),
-    ]
+    this.hydrated = [...below, ...this.window.loadedEvents()]
     return this.hydrated
   }
 

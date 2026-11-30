@@ -14,6 +14,7 @@ export const readPagesOf = async (args: {
   hiddenTypes?: readonly RecordEventType[] | undefined
   meter?: RecordLoadMeter | undefined
   pageSize?: number | undefined
+  throughSeq?: number | undefined
   yieldBetween?: boolean | undefined
   onPage(events: readonly RecordEvent[]): Promise<void>
 }): Promise<RecordEvent[]> => {
@@ -30,9 +31,14 @@ export const readPagesOf = async (args: {
         timings,
       })
     const page = args.meter === undefined ? await readFrom() : await args.meter.read(readFrom)
-    events.push(...page.events)
-    await args.onPage(page.events)
-    if (page.next === undefined) return events
+    const { throughSeq } = args
+    const kept =
+      throughSeq === undefined
+        ? page.events
+        : page.events.filter((event) => event.seq <= throughSeq)
+    events.push(...kept)
+    await args.onPage(kept)
+    if (page.next === undefined || kept.length < page.events.length) return events
     afterSeq = page.next
     if (args.yieldBetween === true) await yieldToLoop()
   }

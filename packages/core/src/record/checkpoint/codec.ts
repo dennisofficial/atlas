@@ -10,25 +10,35 @@ export type EncodedHostState =
   | { json: string; bytes: number; digest: string }
   | { oversize: true; bytes: number }
 
+export type Sha256Hex = (bytes: Uint8Array) => string
+
 const encoder = new TextEncoder()
 
-export const digestOf = (json: string): string => sha256Hex(encoder.encode(json))
+export const digestOf = (json: string, sha256: Sha256Hex = sha256Hex): string =>
+  sha256(encoder.encode(json))
 
-export const encodeHostState = (state: HostState): EncodedHostState => {
-  const json = canonicalJson(toWire(spillHostState(state)))
+export const encodeHostStateWith = (args: {
+  state: HostState
+  sha256: Sha256Hex
+}): EncodedHostState => {
+  const json = canonicalJson(toWire(spillHostState(args.state)))
   const bytes = encoder.encode(json).byteLength
   if (bytes > MAX_CHECKPOINT_BYTES) return { oversize: true, bytes }
-  return { json, bytes, digest: digestOf(json) }
+  return { json, bytes, digest: digestOf(json, args.sha256) }
 }
+
+export const encodeHostState = (state: HostState): EncodedHostState =>
+  encodeHostStateWith({ state, sha256: sha256Hex })
 
 export const decodeHostState = (args: {
   json: string
   digest: string
   foldVersion: string
   expected: string
+  sha256?: Sha256Hex | undefined
 }): HostState | undefined => {
   if (args.foldVersion !== args.expected) return undefined
-  if (digestOf(args.json) !== args.digest) return undefined
+  if (digestOf(args.json, args.sha256) !== args.digest) return undefined
   try {
     const wire: unknown = JSON.parse(args.json)
     if (!hostStateSchema.safeParse(wire).success) return undefined

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { toCallId } from '../../../events/ids'
-import { decodeHostState, digestOf, encodeHostState } from '../codec'
+import { decodeHostState, digestOf, encodeHostState, encodeHostStateWith } from '../codec'
 import { foldHostState, foldVersionOf, initialHostState } from '../host-state'
 import { isSeqRef } from '../types'
 import { chainBodies, generateLog } from './log-corpus'
@@ -90,5 +90,29 @@ describe('the host state codec', () => {
     ])
     const decoded = decodeWith(encodedOf(events))
     expect(decoded?.book.facts[0]?.value).toEqual({ $map: [[1, 2]], ref: 1 })
+  })
+})
+
+describe('the host state codec with an injected digest', () => {
+  const upper = (bytes: Uint8Array): string => `x${bytes.byteLength}`
+
+  it('writes and checks the digest with the function it is given', () => {
+    const state = foldHostState({
+      state: initialHostState,
+      events: generateLog({ seed: 3, turns: 10, edits: true }),
+    })
+    const encoded = encodeHostStateWith({ state, sha256: upper })
+    if ('oversize' in encoded) throw new Error('oversize')
+
+    expect(encoded.digest).toBe(`x${encoded.bytes}`)
+    expect(
+      decodeHostState({ ...encoded, foldVersion: VERSION, expected: VERSION, sha256: upper }),
+    ).toEqual(state)
+    expect(decodeWith(encoded)).toBeUndefined()
+  })
+
+  it('keeps the portable digest as the default', () => {
+    const encoded = encodedOf()
+    expect(encoded.digest).toBe(digestOf(encoded.json))
   })
 })

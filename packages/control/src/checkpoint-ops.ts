@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto'
+
 import {
   DEEP_ROW_DISTANCE,
   KEPT_CHECKPOINT_ROWS,
   MAX_CHECKPOINT_BYTES,
-  sha256Hex,
   type LogHead,
 } from '@dltech/atlas-core'
 
@@ -60,7 +61,8 @@ const refusalOf = async (params: {
   if (bytes.byteLength > MAX_CHECKPOINT_BYTES || row.stateBytes > MAX_CHECKPOINT_BYTES) {
     return ECheckpointRefusal.Oversize
   }
-  if (sha256Hex(bytes) !== row.digest) return ECheckpointRefusal.DigestMismatch
+  if (createHash('sha256').update(bytes).digest('hex') !== row.digest)
+    return ECheckpointRefusal.DigestMismatch
   if (row.atSeq < 1 || row.atSeq > thread.headSeq) return ECheckpointRefusal.AheadOfHead
   const cursor = await tx.readEventCursor({ threadId: row.threadId, seq: row.atSeq })
   if (cursor === undefined || cursor.hash !== row.headHash) return ECheckpointRefusal.HashMismatch

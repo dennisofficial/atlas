@@ -1,7 +1,7 @@
 import {
   MIN_CHECKPOINT_EVENTS,
   childSummaryOf,
-  encodeHostState,
+  encodeHostStateWith,
   shouldCheckpoint,
   type HostState,
   type LogHead,
@@ -10,6 +10,7 @@ import type { ControlPlane } from '@dltech/atlas-control'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import type { HostTimers } from '../ports'
+import { nativeSha256Hex } from './native-hash'
 
 export const CHECKPOINT_FLUSH_CAP_MS = 2000
 
@@ -109,7 +110,7 @@ export class CheckpointWriter {
     const state = source.hostState()
     const head = source.currentHead()
     if (state.atSeq !== head.seq || state.atSeq <= this.lastAtSeq) return
-    const encoded = encodeHostState(state)
+    const encoded = encodeHostStateWith({ state, sha256: nativeSha256Hex })
     if ('oversize' in encoded) {
       this.warnOnce({
         key: 'oversize',
