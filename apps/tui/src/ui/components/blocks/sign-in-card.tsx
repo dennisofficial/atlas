@@ -1,12 +1,9 @@
 import React from 'react'
 
 import type { SignInEntry } from '@dltech/atlas-client/transcript'
-import { EReturnResult, stateOfStartLink, type ReturnOutcome } from '@dltech/atlas-core'
+import { EReturnResult, type ReturnOutcome } from '@dltech/atlas-core'
 
-import { openBrowserReturn } from '../../../app/browser-return/open'
-import { useReturnOutcome } from '../../../app/browser-return/use-return-outcome'
-import type { LoopbackCopy } from '@dltech/atlas-client/loopback'
-import { createUrlOpener } from '../../../app/open-url'
+import { useCardOutcome } from '../../../app/browser-return/use-return-outcome'
 import { useClickRegion } from '../../hooks/use-click-region'
 import { glyph, theme, TRANSCRIPT_INSET } from '../../theme'
 
@@ -24,39 +21,31 @@ const durableOutcomeOf = (entry: SignInEntry): ReturnOutcome | undefined => {
     : { result: EReturnResult.Failed, reason: entry.reason }
 }
 
-const copyOf = (server: string): LoopbackCopy => ({
-  connected: `Signed in to ${server}`,
-  failed: (reason) =>
-    reason === undefined
-      ? `Could not sign in to ${server}`
-      : `Could not sign in to ${server}: ${reason}`,
-})
-
 export function SignInCard(props: {
   entry: SignInEntry
   width: number
   onRetry?: ((server: string) => void) | undefined
+  onBegin?: ((entry: SignInEntry) => void) | undefined
 }): React.ReactNode {
   const { entry } = props
   const server = entry.subject
-  const outcome = useReturnOutcome({
-    state: stateOfStartLink(entry.url) ?? '',
-    durable: durableOutcomeOf(entry),
-  })
+  const outcome = useCardOutcome({ key: entry.key, durable: durableOutcomeOf(entry) })
   const connected = outcome?.result === EReturnResult.Connected
   const failed = outcome?.result === EReturnResult.Failed
   const reason = outcome?.result === EReturnResult.Failed ? outcome.reason : undefined
   const inner = Math.max(1, props.width - TRANSCRIPT_INSET)
 
   const handleOpen = () => {
-    openBrowserReturn({ url: entry.url, open: createUrlOpener(), copy: copyOf(server) })
+    props.onBegin?.(entry)
   }
 
   const handleRetry = () => {
     props.onRetry?.(server)
   }
 
-  const open = useClickRegion(outcome === undefined ? handleOpen : undefined)
+  const open = useClickRegion(
+    outcome === undefined && props.onBegin !== undefined ? handleOpen : undefined,
+  )
   const retry = useClickRegion(failed && props.onRetry !== undefined ? handleRetry : undefined)
 
   const marker = connected ? glyph.passed : failed ? glyph.failed : glyph.available

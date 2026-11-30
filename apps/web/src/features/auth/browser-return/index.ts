@@ -7,4 +7,4 @@ export {
   returnWindowNameOf,
   type ReturnAction,
 } from './return-action'
-export { useReturnOutcome } from './use-return-outcome'
+export { useCardOutcome, useReturnOutcome } from './use-return-outcome'

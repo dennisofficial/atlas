@@ -202,6 +202,7 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     key: 'sign-in',
     text: 'Linear needs a sign-in',
     subject: 'Linear',
+    sessionId: 'ses_1',
     url: 'https://mcp.linear.app/authorize?state=s',
   },
   [EEntryKind.SystemContext]: {

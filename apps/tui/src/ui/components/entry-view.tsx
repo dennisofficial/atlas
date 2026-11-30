@@ -48,9 +48,10 @@ function DerivedEntryView(props: {
   continues?: boolean
   /** How loudly a tool row's gutter should speak. Defaults to the shipped style. */
   mark?: EMark
-  onRetrySignIn?: (server: string) => void
+  onRetrySignIn?: React.ComponentProps<typeof SignInCard>['onRetry']
+  onBeginSignIn?: React.ComponentProps<typeof SignInCard>['onBegin']
 }): React.ReactNode {
-  const { entry, onToggle } = props
+  const { entry, onToggle, onRetrySignIn: onRetry, onBeginSignIn: onBegin } = props
 
   switch (entry.kind) {
     case EEntryKind.OperatorSaid:
@@ -281,7 +282,7 @@ function DerivedEntryView(props: {
       )
 
     case EEntryKind.SignIn:
-      return <SignInCard entry={entry} width={props.width} onRetry={props.onRetrySignIn} />
+      return <SignInCard entry={entry} width={props.width} onRetry={onRetry} onBegin={onBegin} />
 
     case EEntryKind.OperatorInput:
     case EEntryKind.OperatorRequest:

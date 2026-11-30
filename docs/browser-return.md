@@ -81,6 +81,17 @@ page of the app, and the client reads the outcome from the return params.
   the store changes.
 - `browserReturns` and `createReturnStore()` come from `@dltech/atlas-client/browser-return`, so
   the store is the same for a flow in the app and the card that shows it.
+- A transcript card (the MCP sign-in the agent asked for) never opens the link the pod stored in
+  its event: that link expires after ten minutes, and a card can sit in a transcript for hours.
+  Sign in mints a fresh attempt on tap with `mcpOauth.beginForSession({ sessionId, server,
+  surface, port? })` through `beginCardSignIn` (`packages/client/src/browser-return/begin-card.ts`),
+  on web and Mac (`web` or `desktop`), iOS (`ios`) and the TUI (`tui`). A `redirect` answer is
+  remembered in `cardStates` (card key to state, `card-states.ts`, so a remounted card keeps its
+  attempt) and opened with the surface opener. A `connected` answer and an `unsupported` answer
+  become a local outcome for the card, with the reason for the failure. `useCardOutcome({ key,
+  durable })` on each surface reads the durable outcome first and then the return that came back
+  for the state of the card, so a failed card shows "Could not sign in" with the reason and Try
+  again.
 
 iOS opens the start link with `WebBrowser.openAuthSessionAsync(startLink, 'atlas://')`. The API
 returns the browser to `atlas://<path>?atlasReturn=…&atlasState=…`, which the system hands back to
@@ -176,9 +187,14 @@ provider needs. The framework holds only the way back. `BrowserReturnService` li
 1. `begin({flow, state, userId?, providerUrl, callbackPath, webPath, ttlMs?})` seals the provider URL
    into the `BrowserReturnPending` row and answers `{startUrl, expiresAt}`. Hand the user the start
    link, not the provider URL: the start link is what records the surface and the TUI port.
-2. `start({state, surface, port})` answers `{kind: 'redirect', location, cookie}` for an open state,
-   or `{kind: 'gone', html}` for an unknown or expired start link (a link that was never a return). `BrowserReturnController` serves it at
-   `GET /return/start/:state` with `cache-control: no-store`.
+2. `start({state, surface, port})` answers `{kind: 'redirect', location, cookie}` for an open state.
+   For an unknown or expired state, or a provider URL it cannot read, it answers
+   `{kind: 'expired', location}`: a link back to the page the row came from (the web root when the
+   row is gone), built for the requesting surface with `result: failed` and the reason "That sign-in
+   link expired. Tap Sign in again." It sets no cookie and renders no page. `BrowserReturnController`
+   serves it at `GET /return/start/:state` as a 302 with `cache-control: no-store`.
+   A transcript card never holds a link to rely on: it calls `mcpOauth.beginForSession` on tap, which
+   mints a new attempt, so the 10 minute state lifetime covers only the time at the provider.
 3. `answer({state, cookieHeader, outcome, fallbackWebPath})` runs in the flow's own callback, after
    its own exchange. It always answers `{location, clearCookie}` and takes the row once. Redirect
    with status 302 to `location` and send `clearCookie` with it. `answerClaimed` answers the same

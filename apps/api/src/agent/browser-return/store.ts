@@ -41,10 +41,14 @@ export class BrowserReturnStore {
     await this.db.orm.public.BrowserReturnPending.create(row)
   }
 
+  find(args: { state: string }): Promise<BrowserReturnRow | null> {
+    return this.db.orm.public.BrowserReturnPending.select(...BROWSER_RETURN_COLUMNS).first({
+      state: args.state,
+    })
+  }
+
   async findOpen(args: { state: string; now: Date }): Promise<BrowserReturnRow | null> {
-    const row = await this.db.orm.public.BrowserReturnPending.select(
-      ...BROWSER_RETURN_COLUMNS,
-    ).first({ state: args.state })
+    const row = await this.find({ state: args.state })
     return row === null || row.expiresAt.getTime() <= args.now.getTime() ? null : row
   }
 

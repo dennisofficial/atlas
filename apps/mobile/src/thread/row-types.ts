@@ -89,6 +89,7 @@ export type SignInRow = {
   id: string
   at: string | undefined
   subject: string
+  sessionId: string
   url: string
   result: 'connected' | 'failed' | undefined
   reason: string | undefined

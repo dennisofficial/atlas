@@ -191,7 +191,8 @@ export function useMcpPanel(args: {
       const openReturn = args.openSignIn ?? openBrowserReturn
       void api.mcpOauthBegin({ serverId: target.serverId }).then(
         (answer) => {
-          if (answer.outcome !== 'redirect') {
+          if (answer.outcome === 'connected') return
+          if (answer.outcome === 'unsupported') {
             problem.current(answer.reason)
             return
           }

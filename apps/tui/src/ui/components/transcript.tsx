@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ScrollBoxRenderable } from '@opentui/core'
 
-import { settledAtOf, type RunAttention } from '@dltech/atlas-client/transcript'
+import { settledAtOf, type RunAttention, type SignInEntry } from '@dltech/atlas-client/transcript'
 import { EEntryKind, type PendingRow, type TranscriptModel } from '../../store'
 import {
   isWaiting,
@@ -60,6 +60,7 @@ function DerivedTranscript(props: {
   attention?: RunAttention | null
   onRetry?: () => void
   onRetrySignIn?: (server: string) => void
+  onBeginSignIn?: (entry: SignInEntry) => void
   onDismissFailure?: () => void
   onResume?: () => void
   opened?: ReadonlySet<string>
@@ -186,6 +187,7 @@ function DerivedTranscript(props: {
               : {})}
             onToggle={handleToggle}
             {...(props.onRetrySignIn === undefined ? {} : { onRetrySignIn: props.onRetrySignIn })}
+            {...(props.onBeginSignIn === undefined ? {} : { onBeginSignIn: props.onBeginSignIn })}
             cwd={props.cwd}
             continues={model.entries[index - 1]?.kind === EEntryKind.ToolsRan}
           />

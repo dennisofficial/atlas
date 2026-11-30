@@ -42,4 +42,46 @@ describe('the page a loopback return answers with', () => {
     expect(page).toContain('&lt;b&gt;linear&lt;/b&gt; &amp; &quot;friends&quot;')
     expect(page).not.toContain('<b>linear</b>')
   })
+
+  it('is a quiet static page with no links, scripts or middle dots', () => {
+    const page = loopbackPageOf({ copy: COPY, outcome: { result: EReturnResult.Connected } })
+
+    expect(page).not.toContain('<a')
+    expect(page).not.toContain('<script')
+    expect(page).not.toContain('<button')
+    expect(page).not.toContain('·')
+    expect(page).not.toContain('http')
+  })
+
+  it('carries the Atlas mark, the Atlas title and both colour schemes', () => {
+    const page = loopbackPageOf({ copy: COPY, outcome: { result: EReturnResult.Connected } })
+
+    expect(page).toContain('<title>Atlas</title>')
+    expect(page).toContain('viewBox="0 0 512 512"')
+    expect(page).toContain('fill="currentColor"')
+    expect(page).toContain('<meta name="color-scheme" content="light dark">')
+    expect(page).toContain('name="viewport"')
+    expect(page).toContain('prefers-color-scheme:dark')
+  })
+
+  it('uses the soft graphite palette and never pure black or white', () => {
+    const page = loopbackPageOf({ copy: COPY, outcome: { result: EReturnResult.Connected } })
+
+    for (const color of ['#252525', '#eaeaea', '#828282', '#f2f2f2', '#262626', '#646464']) {
+      expect(page).toContain(color)
+    }
+    expect(page.toLowerCase()).not.toMatch(/#(000|fff)(000|fff)?\b/)
+    expect(page).not.toContain('border-left')
+    expect(page).not.toContain('border-top')
+  })
+
+  it('escapes a reason on the failing page too', () => {
+    const page = loopbackPageOf({
+      copy: COPY,
+      outcome: { result: EReturnResult.Failed, reason: '<script>x</script>' },
+    })
+
+    expect(page).not.toContain('<script')
+    expect(page).toContain('&lt;script&gt;')
+  })
 })

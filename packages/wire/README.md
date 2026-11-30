@@ -67,7 +67,12 @@ read it.
   `pending`, `expired` or `complete` with the account.
 - `mcpOauthBeginInputSchema`, `mcpOauthBeginResultSchema`: begin the OAuth sign-in of an MCP server.
   `surface` (`EMcpOauthReturnSurface`) and `screen` (`mcpOauthScreenSchema`) name where the browser
-  returns. The result is a `redirect` with `authorizationUrl`, or `unsupported`.
+  returns. The result is a `redirect` with `authorizationUrl`, `connected` (the server already holds
+  a working grant), or `unsupported`.
+- `mcpOauthBeginForSessionInputSchema`: begin the sign-in of a session's MCP server by name, from
+  a transcript card. It takes `sessionId`, `server`, and optionally `surface`
+  (`EMcpOauthReturnSurface`: `web`, `desktop`, `ios` or `tui`) and the loopback `port` of a
+  desktop or terminal. It answers `mcpOauthBeginResultSchema`.
 - `mcpOauthServersInputSchema`, `mcpOauthServersResultSchema`: the servers of a project or a group,
   each with an `EMcpOauthGrantStatus`: `connected`, `expired` or `none`.
 - `mcpOauthAccessInputSchema`, `mcpOauthAccessResultSchema`: the access token for a server url, or

@@ -149,7 +149,11 @@ export const useMcp = ({
             serverId,
             screen: mcpOauthScreenOfScope(scope),
           })
-          if (answer.outcome !== EMcpOauthBeginOutcome.Redirect) {
+          if (answer.outcome === EMcpOauthBeginOutcome.Connected) {
+            reload()
+            return
+          }
+          if (answer.outcome === EMcpOauthBeginOutcome.Unsupported) {
             setNotice({ ok: false, message: `Sign-in isn't available: ${answer.reason}` })
             return
           }

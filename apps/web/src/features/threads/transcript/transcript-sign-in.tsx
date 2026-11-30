@@ -1,6 +1,6 @@
 'use client'
 
-import { EReturnResult, stateOfStartLink, type ReturnOutcome } from '@dltech/atlas-core'
+import { EReturnResult, type ReturnOutcome } from '@dltech/atlas-core'
 import { CircleCheckIcon, CircleXIcon, LogInIcon } from 'lucide-react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
@@ -12,9 +12,10 @@ import {
   TraceTitle,
 } from '@dltech/atlas-ui/components/trace'
 
-import { openBrowserReturn, useReturnOutcome } from '@/features/auth/browser-return'
+import { useCardOutcome } from '@/features/auth/browser-return'
 
 import type { SignInItem } from '../data/transcript-items'
+import { beginSignIn } from '../sign-in/begin-sign-in'
 import { useSignInRetry } from '../sign-in/sign-in-retry'
 
 const NEW_TAB = 'opens in a new tab'
@@ -29,13 +30,10 @@ const durableOutcomeOf = (item: SignInItem): ReturnOutcome | undefined => {
 
 export function TranscriptSignIn({ item }: { item: SignInItem }) {
   const retry = useSignInRetry()
-  const outcome = useReturnOutcome({
-    state: stateOfStartLink(item.url) ?? '',
-    durable: durableOutcomeOf(item),
-  })
+  const outcome = useCardOutcome({ key: item.id, durable: durableOutcomeOf(item) })
 
   const handleSignIn = () => {
-    openBrowserReturn({ url: item.url })
+    void beginSignIn(item)
   }
 
   const handleTryAgain = () => {

@@ -4,6 +4,11 @@ import { z } from 'zod'
 
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { serverUrlOf } from './server-url'
+import {
+  beginForSession,
+  type McpOauthSessionBeginAnswer,
+  type McpOauthSessionBeginRequest,
+} from './session-begin'
 import { McpOauthStore } from './store'
 import { mcpReturnScreenSchema, mcpReturnSurfaceSchema, type McpOauthGateway } from './types'
 
@@ -35,6 +40,14 @@ export class McpOauthBeginService {
   constructor(args: McpOauthBeginServiceArgs) {
     this.args = args
     this.store = new McpOauthStore(args.db)
+  }
+
+  beginForSession(request: McpOauthSessionBeginRequest): Promise<McpOauthSessionBeginAnswer> {
+    return beginForSession({
+      db: this.args.db,
+      begin: (input) => this.begin(input),
+      request,
+    })
   }
 
   async begin(input: { userId: string; body: McpOauthBeginRequest }): Promise<McpOauthBeginAnswer> {

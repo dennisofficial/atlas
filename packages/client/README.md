@@ -343,6 +343,12 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `createReturnStore()` gives a `ReturnStore`: `read(state)`, `remember({ state, outcome })` and
   `subscribe(listener)`. `browserReturns` is the store of the tab or the app.
+- `createCardStates()` gives `CardStates`: `stateOf(key)`, `remember({ key, state })` and
+  `subscribe(listener)`. `cardStates` keeps the state of the attempt each transcript card began.
+- `beginCardSignIn({ key, begin, open })` runs the tap of an MCP card: it asks `begin` for a fresh
+  `CardBeginAnswer`, opens a redirect, and turns a connected, unsupported or failed answer into a
+  local outcome. `cardOutcomeOf({ key, durable })` and `subscribeCard(listener)` read it back.
+  `cardSurfaceOf(surface)` maps an `EReturnSurface` to the surface the API takes.
 - A sign-in flow remembers the outcome the browser brought back under the state of its start
   link, and a card reads it with `read(state)`. `returnOutcomeOf` in `@dltech/atlas-core` picks
   the durable outcome over the kept one.

@@ -48,6 +48,7 @@ const entryOfRun = (run: SignInRun): SignInEntry => {
     key: started.id,
     text,
     subject: started.server,
+    sessionId: started.sessionId,
     url: started.url,
     ...(started.expiresAt === undefined ? {} : { expiresAt: started.expiresAt }),
     ...(resolved === undefined ? {} : { result: resolved.result }),

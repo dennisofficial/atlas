@@ -1,4 +1,4 @@
-import { EReturnResult, stateOfStartLink } from '@dltech/atlas-core'
+import { EReturnResult } from '@dltech/atlas-core'
 import { space } from '@dltech/atlas-ui/tokens'
 import {
   Button,
@@ -17,19 +17,22 @@ import { CircleCheck, CircleX, LogIn } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { openBrowserReturn, useReturnOutcome } from '../../browser-return'
+import { useAuth } from '../../auth/auth-provider'
+import { useCardOutcome } from '../../browser-return'
 import type { SignInRow } from '../rows'
+import { beginSignIn } from '../sign-in/begin-sign-in'
 import { signInDurableOutcomeOf } from '../sign-in/outcome'
 
 export type SignInAgainHandler = (server: string) => Promise<void>
 
 const PendingSignIn = ({ row }: { row: SignInRow }) => {
   const theme = useTheme()
+  const { api } = useAuth()
   const [opening, setOpening] = useState(false)
 
   const handleSignIn = () => {
     setOpening(true)
-    void openBrowserReturn({ url: row.url }).finally(() => setOpening(false))
+    void beginSignIn({ api, row }).finally(() => setOpening(false))
   }
 
   return (
@@ -104,10 +107,7 @@ export const SignInRowView = ({
   onSignInAgain?: SignInAgainHandler | undefined
 }) => {
   const theme = useTheme()
-  const outcome = useReturnOutcome({
-    state: stateOfStartLink(row.url) ?? '',
-    durable: signInDurableOutcomeOf(row),
-  })
+  const outcome = useCardOutcome({ key: row.id, durable: signInDurableOutcomeOf(row) })
 
   if (outcome?.result === EReturnResult.Connected)
     return (
