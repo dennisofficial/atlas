@@ -16,6 +16,7 @@ export const authorizationServerMetadataSchema = z.object({
   code_challenge_methods_supported: z.array(z.string()).optional(),
   token_endpoint_auth_methods_supported: z.array(z.string()).optional(),
   scopes_supported: z.array(z.string()).optional(),
+  client_id_metadata_document_supported: z.boolean().optional(),
 })
 export type AuthorizationServerMetadata = z.infer<typeof authorizationServerMetadataSchema>
 

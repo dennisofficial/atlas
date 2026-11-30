@@ -6,6 +6,7 @@ import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import type { BrowserReturnService } from '../browser-return/service'
 import { MCP_OAUTH_CALLBACK_PATH } from './callback-path'
 import { oauthClientFor } from './client'
+import { mcpRedirectUriOf } from './client-metadata'
 import { discoverOauthEndpoints } from './discovery'
 import { OAuthError } from './errors'
 import { attemptLiveOf, freshTokensOf, grantedOf } from './grant-state'
@@ -58,7 +59,7 @@ export class McpOauthService implements McpOauthGateway {
     this.store = new McpOauthStore(args.db)
     this.now = args.now ?? Date.now
     this.fetcher = args.fetch ?? ((input, init) => globalThis.fetch(input, init))
-    this.redirectUri = `${new URL(args.publicUrl).origin}/mcp-oauth/callback`
+    this.redirectUri = mcpRedirectUriOf(args.publicUrl)
   }
 
   async begin(args: McpOauthBeginArgs): Promise<McpOauthBegin> {
@@ -79,21 +80,22 @@ export class McpOauthService implements McpOauthGateway {
         allowLocalTargets: this.args.allowLocalTargets ?? false,
       })
       if (!found.supported) return { ok: false, reason: found.reason }
-      const clientInfo = await oauthClientFor({
+      const client = await oauthClientFor({
         row: resolved.row,
         cipher: this.args.cipher,
         nowMs: this.now(),
+        publicUrl: this.args.publicUrl,
         redirectUri: this.redirectUri,
         tokenEndpoint: found.tokenEndpoint,
+        metadataDocumentSupported: found.metadataDocumentSupported,
         ...(found.registrationEndpoint === undefined
           ? {}
           : { registrationEndpoint: found.registrationEndpoint }),
         ...(found.scope === undefined ? {} : { scope: found.scope }),
         fetch,
       })
-      if (clientInfo === undefined) {
-        return { ok: false, reason: 'the server offers no dynamic client registration' }
-      }
+      if (!client.ok) return client
+      const { clientInfo } = client
       const pkce = generatePkce()
       const authorizationUrl = buildAuthorizationUrl({
         authorizationEndpoint: found.authorizationEndpoint,
