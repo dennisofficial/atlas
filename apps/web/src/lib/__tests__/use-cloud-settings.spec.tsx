@@ -68,7 +68,11 @@ describe('useCloudSettings', () => {
     answerTrpc(() =>
       trpcData({
         settings: [
-          { key: 'web.appearance.showDiffStat', value: encodeSettingValue(false), updatedAt: 'x' },
+          {
+            key: 'web.notifications.channel.push',
+            value: encodeSettingValue(false),
+            updatedAt: 'x',
+          },
         ],
       }),
     )
@@ -76,15 +80,15 @@ describe('useCloudSettings', () => {
     const read = (key: string) => settings.current().read({ key, schema: z.boolean() })
 
     expect(settings.current().query.state).toBe(EQueryState.Ready)
-    expect(read('web.appearance.showDiffStat')).toBe(false)
-    expect(read('web.notifications.channel.push')).toBe(true)
+    expect(read('web.notifications.channel.push')).toBe(false)
+    expect(read('web.notifications.channel.email')).toBe(true)
   })
 
   it('patches the changes and then reloads the list', async () => {
     answerTrpc(() => trpcData({ settings: [] }))
     const settings = await mountSettings()
 
-    await act(async () => settings.current().save({ 'web.appearance.reduceMotion': true }))
+    await act(async () => settings.current().save({ 'web.appearance.fileIcons': 'color' }))
     await settled()
 
     expect(trpcCalls.map((call) => call.url)).toEqual([listUrl, patchUrl, listUrl])

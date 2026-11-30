@@ -81,8 +81,8 @@ describe('cloud setting registry', () => {
 
   it('accepts and rejects web-only values by kind', () => {
     const cases: Array<[string, unknown, boolean]> = [
-      ['web.appearance.codeFontSize', 14, true],
-      ['web.appearance.codeFontSize', 15, false],
+      ['web.appearance.fileIcons', 'color', true],
+      ['web.appearance.fileIcons', 'rainbow', false],
       ['web.appearance.theme', 'system', true],
       ['web.notifications.quietFrom', '22:00', true],
       ['web.notifications.quietFrom', '22:30', false],
