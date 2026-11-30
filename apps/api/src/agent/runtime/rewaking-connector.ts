@@ -14,6 +14,8 @@ export const rewakingConnector = (args: {
   first: Promise<DaemonEndpoint>
   wake(): Promise<DaemonEndpoint>
   signal: AbortSignal
+  daemonSettled?: (() => Promise<void>) | undefined
+  recoverConnect?: (() => Promise<boolean>) | undefined
 }): (() => Promise<DaemonConnector>) => {
   let endpoint: Promise<DaemonEndpoint> = args.first
   let failedConnects = 0
@@ -35,6 +37,14 @@ export const rewakingConnector = (args: {
     return endpoint
   }
 
+  const recovered = async (): Promise<boolean> => {
+    try {
+      return (await args.recoverConnect?.()) === true
+    } catch {
+      return false
+    }
+  }
+
   return async () => {
     let url: string
     try {
@@ -45,8 +55,9 @@ export const rewakingConnector = (args: {
       const reason = error instanceof Error ? error.message : String(error)
       throw unavailable(`wake failed: ${reason}`)
     }
+    await args.daemonSettled?.()
     const connect = webSocketConnector({ url })
-    return async (handlers) => {
+    const attempt: DaemonConnector = async (handlers) => {
       try {
         const socket = await connect(handlers)
         failedConnects = 0
@@ -55,6 +66,14 @@ export const rewakingConnector = (args: {
       } catch (error) {
         failedConnects += 1
         throw error
+      }
+    }
+    return async (handlers) => {
+      try {
+        return await attempt(handlers)
+      } catch (error) {
+        if (!(await recovered())) throw error
+        return await attempt(handlers)
       }
     }
   }

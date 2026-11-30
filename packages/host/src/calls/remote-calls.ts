@@ -18,7 +18,13 @@ export type EventFrame = Extract<DaemonFrame, { kind: 'event' }>
 
 export type RemoteCloseReason = 'asleep' | 'detached'
 
-export type RemoteHello = { bootId: string; restart: boolean }
+export type RemoteHello = {
+  bootId: string
+  restart: boolean
+  version?: string | undefined
+  protocol?: number | undefined
+  minProtocol?: number | undefined
+}
 
 export type ScopeCancelled = { scope: string; cancelled: readonly string[] }
 

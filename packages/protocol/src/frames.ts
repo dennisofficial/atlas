@@ -33,6 +33,8 @@ export const helloReplyFrameSchema = z.object({
   bootId: bootIdSchema,
   version: z.string().min(1),
   capabilities: z.array(z.string().min(1)).optional(),
+  protocol: z.number().int().optional(),
+  minProtocol: z.number().int().optional(),
 })
 
 export enum EDaemonCapability {

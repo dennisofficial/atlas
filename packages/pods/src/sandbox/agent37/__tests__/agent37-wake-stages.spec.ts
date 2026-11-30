@@ -12,7 +12,7 @@ const unused = async (): Promise<never> => {
   throw new Error('unused')
 }
 
-const wakeOf = async (args: { sleeping: boolean; restart?: boolean }) => {
+const wakeOf = async (args: { sleeping: boolean; restart?: boolean; created?: boolean }) => {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-agent37-stages-'))
   const path = join(dir, 'daemon.js')
   writeFileSync(path, 'daemon')
@@ -22,7 +22,12 @@ const wakeOf = async (args: { sleeping: boolean; restart?: boolean }) => {
     let status: Agent37Status = args.sleeping ? 'sleeping' : 'running'
     let restarted = false
     const client: Agent37Client = {
-      create: unused,
+      create: async ({ name }) => ({
+        id: 'inst-1',
+        status: 'running',
+        url: 'https://inst-1.agent37.app',
+        name,
+      }),
       list: unused,
       remove: unused,
       sleep: unused,
@@ -73,7 +78,7 @@ const wakeOf = async (args: { sleeping: boolean; restart?: boolean }) => {
       client,
       monotonicNow: () => time.now,
       instances: {
-        find: async () => 'inst-1',
+        find: async () => (args.created === true ? null : 'inst-1'),
         remember: async () => undefined,
         forget: async () => undefined,
         seedStatus: async () => undefined,
@@ -92,20 +97,29 @@ const wakeOf = async (args: { sleeping: boolean; restart?: boolean }) => {
 }
 
 describe('Agent37 wake stage timings', () => {
-  it('measures start until running separately from the daemon readiness probe', async () => {
+  it('measures start until running and leaves the daemon version to the link when the pod resumed', async () => {
     const endpoint = await wakeOf({ sleeping: true })
     expect(endpoint.start).toBe(EPodStart.Woke)
-    expect(endpoint.stages).toEqual({ instanceStartMs: 320, daemonReadyMs: 500 })
+    expect(endpoint.stages).toEqual({ instanceStartMs: 320, daemonReadyMs: 0 })
+    expect(endpoint.daemonVersionDeferred).toBe(true)
   })
 
-  it('reports zero start time when running and includes the lifecycle health check in daemon readiness', async () => {
+  it('reports zero start and zero daemon time for a pod that was already running', async () => {
     const endpoint = await wakeOf({ sleeping: false })
     expect(endpoint.start).toBe(EPodStart.Running)
-    expect(endpoint.stages).toEqual({ instanceStartMs: 0, daemonReadyMs: 540 })
+    expect(endpoint.stages).toEqual({ instanceStartMs: 0, daemonReadyMs: 0 })
+    expect(endpoint.daemonVersionDeferred).toBe(true)
   })
 
-  it('includes a daemon restart and its next compatible version probe', async () => {
-    const endpoint = await wakeOf({ sleeping: true, restart: true })
-    expect(endpoint.stages).toEqual({ instanceStartMs: 320, daemonReadyMs: 1_025 })
+  it('probes the daemon version and times it for a pod that was just created', async () => {
+    const endpoint = await wakeOf({ sleeping: false, created: true })
+    expect(endpoint.start).toBe(EPodStart.Created)
+    expect(endpoint.stages?.daemonReadyMs).toBeGreaterThanOrEqual(500)
+    expect(endpoint.daemonVersionDeferred).toBeUndefined()
+  })
+
+  it('includes a daemon restart and its next compatible version probe on the slow path', async () => {
+    const endpoint = await wakeOf({ sleeping: false, created: true, restart: true })
+    expect(endpoint.stages?.daemonReadyMs).toBeGreaterThanOrEqual(1_025)
   })
 })

@@ -26,6 +26,8 @@ export type DaemonEngineArgs = {
   store: CallStore
   groups: readonly DaemonGroupFactory[]
   capabilities?: readonly string[] | undefined
+  protocol?: number | undefined
+  minProtocol?: number | undefined
   health(): Omit<HealthFrame, 'kind' | 'bootId' | 'version'>
   onFault(args: { key?: string | undefined; error: unknown }): void
 }

@@ -17,7 +17,11 @@ export const until = async (ready: () => boolean): Promise<void> => {
 export type FakePodFrame = { kind: string; key?: string | undefined; scope?: string | undefined }
 
 export const fakePod = (
-  args: { bootId?: string | undefined; capabilities?: readonly string[] } = {},
+  args: {
+    bootId?: string | undefined
+    capabilities?: readonly string[]
+    protocol?: { protocol: number; minProtocol: number }
+  } = {},
 ) => {
   const daemon = {
     bootId: args.bootId ?? 'boot-a',
@@ -92,6 +96,7 @@ export const fakePod = (
         bootId: daemon.bootId,
         version: 'fake',
         ...(args.capabilities === undefined ? {} : { capabilities: args.capabilities }),
+        ...(args.protocol === undefined ? {} : args.protocol),
       })
     },
     drop: (): void => {

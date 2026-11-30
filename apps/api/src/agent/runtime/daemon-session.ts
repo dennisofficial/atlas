@@ -4,11 +4,12 @@ import {
   EWorkspaceStepState,
   type PodResizeOpen,
 } from '@dltech/atlas-core'
-import { RemoteCalls, type HostTimers } from '@dltech/atlas-host'
+import { RemoteCalls, type HostTimers, type RemoteHello } from '@dltech/atlas-host'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import type {
   DaemonEndpoint,
+  DaemonHello,
   SandboxProvider,
   SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
@@ -43,6 +44,23 @@ export const daemonSessionOf = (args: {
   pingMs?: number | undefined
 }): DaemonSession => {
   let current: DaemonEndpoint | undefined
+  let versionDeferred = false
+  let daemonSettling: Promise<void> = Promise.resolve()
+  const reportWake = (report: WakeReport): void => {
+    if (args.onWake === undefined) return
+    const run = async (): Promise<void> => {
+      try {
+        await args.onWake?.(report)
+      } catch (error) {
+        args.log?.error({
+          source: 'runtime.wake',
+          message: `wake bookkeeping for ${args.sessionId} failed`,
+          ...logFieldsOf({ error }),
+        })
+      }
+    }
+    void run()
+  }
   const wakeOnce = async (): Promise<DaemonEndpoint> => {
     const startedAt = args.timers.now()
     const endpoint = await args.provider.wake({
@@ -53,8 +71,43 @@ export const daemonSessionOf = (args: {
       ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
     })
     current = endpoint
-    await args.onWake?.({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAt) })
+    versionDeferred = endpoint.daemonVersionDeferred === true
+    reportWake({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAt) })
     return endpoint
+  }
+  const verifyDaemon = (hello?: DaemonHello): Promise<void> => {
+    const verifying = args.provider.verifyDaemon({
+      target: args.target,
+      signal: args.signal,
+      hello,
+    })
+    daemonSettling = verifying.then(
+      () => undefined,
+      () => undefined,
+    )
+    return verifying
+  }
+  const verifyAfterConnectFailure = async (): Promise<boolean> => {
+    if (!versionDeferred) return false
+    versionDeferred = false
+    await verifyDaemon()
+    return true
+  }
+  const handleHello = (hello: RemoteHello): void => {
+    if (!versionDeferred || hello.version === undefined) return
+    versionDeferred = false
+    verifyDaemon({
+      version: hello.version,
+      protocol: hello.protocol,
+      minProtocol: hello.minProtocol,
+    }).catch((error: unknown) => {
+      args.log?.error({
+        source: 'runtime.wake',
+        message: `daemon version check for ${args.sessionId} failed`,
+        ...logFieldsOf({ error }),
+      })
+      args.steps.failOpen(error instanceof Error ? error.message : String(error))
+    })
   }
   const wake = (): Promise<DaemonEndpoint> => {
     const started = wakeOnce()
@@ -82,6 +135,8 @@ export const daemonSessionOf = (args: {
       first: endpoint,
       wake,
       signal: args.signal,
+      daemonSettled: () => daemonSettling,
+      recoverConnect: verifyAfterConnectFailure,
     }),
     started: endpoint,
     timers: args.timers,
@@ -92,6 +147,7 @@ export const daemonSessionOf = (args: {
     ...(args.log === undefined ? {} : { log: args.log }),
     ...(args.probeResize === undefined ? {} : { probeResize: args.probeResize }),
   })
+  calls.onReady(handleHello)
   calls.open({ epoch: args.epoch })
   return { calls, endpoint, wake }
 }

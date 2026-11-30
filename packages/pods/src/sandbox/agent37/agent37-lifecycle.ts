@@ -97,6 +97,20 @@ export const repairAgent37IfWedged = async (args: {
   }
 }
 
+const stampedReadsOf = (client: Agent37Client): { client: Agent37Client; lastReadAt(): string } => {
+  let readAt = new Date().toISOString()
+  return {
+    client: {
+      ...client,
+      get: (getArgs) => {
+        readAt = new Date().toISOString()
+        return client.get(getArgs)
+      },
+    },
+    lastReadAt: () => readAt,
+  }
+}
+
 export const agent37StartOf = (args: {
   created: boolean
   ready: EPodStart
@@ -119,26 +133,34 @@ export const readyAgent37Instance = async (args: {
   pollMs?: number | undefined
   signal?: AbortSignal | undefined
   monotonicNow?: (() => number) | undefined
-  onRunning?: ((report: { instanceStartMs: number }) => void) | undefined
+  onRunning?:
+    | ((report: { instanceStartMs: number; instance: Agent37Instance; readAt: string }) => void)
+    | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<EPodStart> => {
   const now = args.monotonicNow ?? (() => performance.now())
-  const instance = await settleAgent37Instance(args)
+  const reads = stampedReadsOf(args.client)
+  const instance = await settleAgent37Instance({ ...args, client: reads.client })
+  const settledAt = reads.lastReadAt()
   if (ASLEEP_STATUSES.has(instance.status)) {
     args.signal?.throwIfAborted()
     const startingAt = now()
     await args.client.start({ id: args.id })
-    await waitForAgent37Instance({
-      client: args.client,
+    const running = await waitForAgent37Instance({
+      client: reads.client,
       instanceId: args.id,
       budgetMs: args.budgetMs,
       signal: args.signal,
       ...(args.log === undefined ? {} : { log: args.log }),
     })
-    args.onRunning?.({ instanceStartMs: Math.max(0, now() - startingAt) })
+    args.onRunning?.({
+      instanceStartMs: Math.max(0, now() - startingAt),
+      instance: running,
+      readAt: reads.lastReadAt(),
+    })
     return EPodStart.Woke
   }
-  args.onRunning?.({ instanceStartMs: 0 })
+  args.onRunning?.({ instanceStartMs: 0, instance, readAt: settledAt })
   if (instance.status === 'running') {
     const repaired = await repairAgent37IfWedged(args)
     return repaired ? EPodStart.Repaired : EPodStart.Running

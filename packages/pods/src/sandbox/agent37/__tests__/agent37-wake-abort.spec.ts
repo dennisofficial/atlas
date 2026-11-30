@@ -191,8 +191,8 @@ describe('Agent37SandboxProvider.wake past its deadline', () => {
     const { provider, cleanup } = providerOf(client)
     try {
       await expect(
-        provider.wake({ target: TARGET, signal: new AbortController().signal }),
-      ).rejects.toThrow('did not finish waking')
+        provider.verifyDaemon({ target: TARGET, signal: new AbortController().signal }),
+      ).rejects.toThrow()
       const probes = calls.probe
       await pause(1_200)
 

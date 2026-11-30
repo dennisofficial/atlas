@@ -63,6 +63,8 @@ const bootId = randomUUID()
 const engine = new DaemonEngine({
   bootId,
   version: DAEMON_VERSION,
+  protocol: DAEMON_LINK_PROTOCOL_VERSION,
+  minProtocol: DAEMON_LINK_PROTOCOL_MIN_VERSION,
   token,
   store: new DiskCallStore(home),
   groups: daemonGroups({ env: childEnv, home }),
