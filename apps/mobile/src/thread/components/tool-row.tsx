@@ -93,7 +93,7 @@ export const ToolRowView = ({
   const icon = isOpen(call) ? (
     <Spinner color={theme.mutedForeground} />
   ) : mcp !== undefined ? (
-    <TranscriptMcpMark server={mcp.server} />
+    <TranscriptMcpMark server={mcp.key} />
   ) : (
     <Glyph size={16} color={failed ? theme.destructive : theme.mutedForeground} />
   )
