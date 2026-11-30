@@ -11,6 +11,7 @@ import { useCallback, useState } from 'react'
 import { useAuth } from '../../../auth/auth-provider'
 import { confirmAction } from '../../../settings/confirm-action'
 import { ActionRow, EActionTone, Row, Section, StatusRows } from '../../../settings/settings-parts'
+import { NoteRow } from '../../../settings/note-row'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 import { useApiResource } from '../../../settings/use-api-resource'
 import { createProviderAccountsApi } from '../../../settings/providers/accounts-api'
@@ -72,13 +73,14 @@ export default function ProviderAccountScreen() {
           <Section title={account.email ?? account.label}>
             <Row label="Provider" value={provider.name} />
             <Row label="Status" value={account.status} />
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={{ padding: 16 }}>
-              {providerAccountDetailOf({ account, provider })}
-            </Text>
+            <NoteRow text={providerAccountDetailOf({ account, provider })} />
             {account.kind === EAccountKind.Oauth ? <ProviderUsage accountId={accountId} /> : null}
             {resource.data?.active[provider.id] === account.id ? (
               <Row label="Account" value="In use" />
-            ) : (
+            ) : null}
+          </Section>
+          <Section title="Manage">
+            {resource.data?.active[provider.id] === account.id ? null : (
               <ActionRow
                 label="Use for this provider"
                 onPress={() => {
@@ -102,6 +104,8 @@ export default function ProviderAccountScreen() {
                 <ActionRow label="Replace key" onPress={() => handleEdit(EKeyDialogMode.Replace)} />
               </>
             )}
+          </Section>
+          <Section>
             <ActionRow
               label={account.kind === EAccountKind.Oauth ? 'Sign out' : 'Remove'}
               tone={EActionTone.Destructive}

@@ -1,13 +1,14 @@
 import { GROUP_DESCRIPTION, groupNameProblem } from '@dltech/atlas-client/settings'
-import { Button, EButtonVariant, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
+import { Button, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import type { NativeStackHeaderItem } from 'expo-router'
 import { useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform } from 'react-native'
 
 import { useAuth } from '../../../auth/auth-provider'
 import { saveGroup } from '../../../groups/use-groups'
+import { FieldRow } from '../../../settings/field-row'
+import { Section } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 
 export default function GroupFormScreen() {
@@ -36,8 +37,6 @@ export default function GroupFormScreen() {
     }
   }
 
-  const handleCancel = () => router.back()
-
   return (
     <SettingsScroll>
       <Stack.Screen
@@ -64,50 +63,32 @@ export default function GroupFormScreen() {
                 ),
         }}
       />
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        {GROUP_DESCRIPTION}
-      </Text>
-      <View style={styles.field}>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          Name
-        </Text>
-        <Input
+      <Section title="Group" description={GROUP_DESCRIPTION}>
+        <FieldRow
+          label="Name"
           value={name}
           onChangeText={setName}
           placeholder="Comp AI"
-          accessibilityLabel="Group name"
           autoFocus
         />
-        {name === '' || problem === null ? null : (
-          <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-            {problem}
-          </Text>
-        )}
-      </View>
+      </Section>
+      {name === '' || problem === null ? null : (
+        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
+          {problem}
+        </Text>
+      )}
       {failure === null ? null : (
         <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
           {failure}
         </Text>
       )}
-      <View style={styles.actions}>
-        <Button
-          label={renaming ? 'Rename' : 'Create'}
-          stretch
-          loading={saving}
-          disabled={problem !== null || saving}
-          onPress={() => void handleSave()}
-        />
-        <Button label="Cancel" variant={EButtonVariant.Ghost} stretch onPress={handleCancel} />
-      </View>
+      <Button
+        label={renaming ? 'Rename' : 'Create'}
+        stretch
+        loading={saving}
+        disabled={problem !== null || saving}
+        onPress={() => void handleSave()}
+      />
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  field: {
-    gap: space(1.5),
-  },
-  actions: {
-    gap: space(2),
-  },
-})
