@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/b6b0e819ebebf8debf83246bdb48e3918c447d214622acd0455b115e48b27412/contract';
-import endContract from '../../snapshots/b6b0e819ebebf8debf83246bdb48e3918c447d214622acd0455b115e48b27412/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/8e15fa19dbb629d78f0deb7c6ce0b199778b47e1d06206bfac5cfc1cdeb52bef/contract';
+import endContract from '../../snapshots/8e15fa19dbb629d78f0deb7c6ce0b199778b47e1d06206bfac5cfc1cdeb52bef/contract.json' with { type: 'json' };
 import type { Contract as Start } from '../../snapshots/d68ee605e7be877719932641d2bf31d831c43b52fd7ebb4962cf4fb1850b5de3/contract';
 import startContract from '../../snapshots/d68ee605e7be877719932641d2bf31d831c43b52fd7ebb4962cf4fb1850b5de3/contract.json' with { type: 'json' };
 import { Migration, MigrationCLI, col, primaryKey } from '@prisma/orm-postgres/migration';
@@ -31,7 +31,9 @@ export default class M extends Migration<Start, End> {
           col('stateBytes', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
           col('threadId', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
         ],
-        constraints: [primaryKey(['threadId', 'atSeq'], { name: 'ThreadCheckpoint_pkey' })],
+        constraints: [
+          primaryKey(['threadId', 'foldVersion', 'atSeq'], { name: 'ThreadCheckpoint_pkey' }),
+        ],
       }),
       this.addForeignKey({
         schema: 'public',

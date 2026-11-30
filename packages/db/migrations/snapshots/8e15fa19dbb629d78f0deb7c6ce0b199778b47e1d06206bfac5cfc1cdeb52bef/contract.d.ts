@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'b6b0e819ebebf8debf83246bdb48e3918c447d214622acd0455b115e48b27412'>;
+  StorageHashBase<'8e15fa19dbb629d78f0deb7c6ce0b199778b47e1d06206bfac5cfc1cdeb52bef'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c4422710a7aa202799c3a1bdb7606889aa21245366aeec49d4c564436418384'>;
 export type ProfileHash =
@@ -7954,7 +7954,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: {
-                readonly columns: readonly ['threadId', 'atSeq'];
+                readonly columns: readonly ['threadId', 'foldVersion', 'atSeq'];
                 readonly name: 'ThreadCheckpoint_pkey';
               };
               uniques: readonly [];

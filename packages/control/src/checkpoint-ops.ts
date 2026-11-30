@@ -103,7 +103,7 @@ export const checkpointsToDelete = (params: {
   return params.rows.filter((row) =>
     row.foldVersion === params.foldVersion
       ? !kept.has(row.atSeq)
-      : coreVersionOf(row.foldVersion) < writer,
+      : coreVersionOf(row.foldVersion) <= writer,
   )
 }
 

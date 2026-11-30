@@ -141,6 +141,20 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
       expect((await readRows('3')).length).toBe(1)
     })
 
+    it('keeps two fold versions at the same sequence', async () => {
+      await write(5, { foldVersion: '3' })
+      await write(5, { foldVersion: '2' })
+      expect((await readRows('2')).map((row) => row.atSeq)).toEqual([5])
+      expect((await readRows('3')).map((row) => row.atSeq)).toEqual([5])
+    })
+
+    it('deletes rows of the same core version with other plugin views', async () => {
+      await write(5, { foldVersion: '2:mcp@1' })
+      await write(6, { foldVersion: '2:mcp@2' })
+      expect(await readRows('2:mcp@1')).toEqual([])
+      expect((await readRows('2:mcp@2')).length).toBe(1)
+    })
+
     it('summarises fresh and stale rows and a thread without one', async () => {
       await harness.plane.createThread({ threadId: CHILD, sessionId: SESSION })
       await write(20, { pendingInputs: 2, owesEnding: true })

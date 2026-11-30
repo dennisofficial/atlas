@@ -24,7 +24,7 @@
     "execute": [
       {
         "description": "create table \"ThreadCheckpoint\"",
-        "sql": "CREATE TABLE \"public\".\"ThreadCheckpoint\" (\n  \"atSeq\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"digest\" text NOT NULL,\n  \"epoch\" int4 NOT NULL,\n  \"eventsFolded\" int4 NOT NULL,\n  \"foldVersion\" text NOT NULL,\n  \"headHash\" text NOT NULL,\n  \"owesEnding\" bool NOT NULL,\n  \"pendingInputs\" int4 NOT NULL,\n  \"state\" text NOT NULL,\n  \"stateBytes\" int4 NOT NULL,\n  \"threadId\" text NOT NULL,\n  CONSTRAINT \"ThreadCheckpoint_pkey\" PRIMARY KEY (\"threadId\", \"atSeq\")\n)",
+        "sql": "CREATE TABLE \"public\".\"ThreadCheckpoint\" (\n  \"atSeq\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"digest\" text NOT NULL,\n  \"epoch\" int4 NOT NULL,\n  \"eventsFolded\" int4 NOT NULL,\n  \"foldVersion\" text NOT NULL,\n  \"headHash\" text NOT NULL,\n  \"owesEnding\" bool NOT NULL,\n  \"pendingInputs\" int4 NOT NULL,\n  \"state\" text NOT NULL,\n  \"stateBytes\" int4 NOT NULL,\n  \"threadId\" text NOT NULL,\n  CONSTRAINT \"ThreadCheckpoint_pkey\" PRIMARY KEY (\"threadId\", \"foldVersion\", \"atSeq\")\n)",
         "params": []
       }
     ],

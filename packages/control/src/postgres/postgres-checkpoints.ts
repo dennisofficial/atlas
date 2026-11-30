@@ -75,7 +75,7 @@ export const upsertCheckpointIn = async (params: {
     createdAt: new Date(),
   }
   await tx.orm.public.ThreadCheckpoint.upsert({
-    conflictOn: { threadId: row.threadId, atSeq: row.atSeq },
+    conflictOn: { threadId: row.threadId, foldVersion: row.foldVersion, atSeq: row.atSeq },
     create: { threadId: row.threadId, atSeq: row.atSeq, ...fields },
     update: fields,
   })
@@ -95,7 +95,11 @@ export const pruneCheckpointsIn = async (params: {
     .all()
   const doomed = checkpointsToDelete({ ...params, rows })
   for (const row of doomed) {
-    await tx.orm.public.ThreadCheckpoint.where({ threadId, atSeq: row.atSeq }).deleteAll()
+    await tx.orm.public.ThreadCheckpoint.where({
+      threadId,
+      foldVersion: row.foldVersion,
+      atSeq: row.atSeq,
+    }).deleteAll()
   }
 }
 

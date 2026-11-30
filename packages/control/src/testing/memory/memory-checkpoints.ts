@@ -28,7 +28,9 @@ export const upsertCheckpointIn = (params: {
     (existing) => existing.foldVersion === row.foldVersion && existing.atSeq > row.atSeq,
   )
   if (newer) return false
-  const kept = rows.filter((existing) => existing.atSeq !== row.atSeq)
+  const kept = rows.filter(
+    (existing) => existing.atSeq !== row.atSeq || existing.foldVersion !== row.foldVersion,
+  )
   state.checkpoints.set(row.threadId, [...kept, { ...row, createdAt: params.now }])
   return true
 }
