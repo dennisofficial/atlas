@@ -61,3 +61,16 @@ export const waitForWakeStates = async (args: {
     },
     timeoutMs: args.timeoutMs ?? 30_000,
   })
+
+export const waitForModelRequests = async (args: {
+  file: string
+  sessionId: string
+  count: number
+  what: string
+  timeoutMs?: number
+}): Promise<void> =>
+  waitUntil({
+    what: args.what,
+    check: async () => modelRequestsOf(args) >= args.count,
+    timeoutMs: args.timeoutMs ?? 30_000,
+  })

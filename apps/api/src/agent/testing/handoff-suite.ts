@@ -55,7 +55,10 @@ export type HandoffScenario = {
   setupScript?: string
   /** host knobs both hosts get, so the handover runs the same configuration */
   knobs?: HostKnobs
-  takeOverScripts?(args: { sessionId: string }): Record<string, ScriptedModelStep[]>
+  takeOverScripts?(args: {
+    sessionId: string
+    ctx: HandoffContext
+  }): Record<string, ScriptedModelStep[]>
   /** begins the work on host A, and waits until it is really in flight */
   start(ctx: HandoffContext): Promise<HostProcess>
   /** runs once host B is up and before it claims: fault the pod link here so the takeover meets it down */
@@ -123,7 +126,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
         label: 'host-b',
         daemonUrl: ctx.daemon.url,
         workspace: ctx.workspace,
-        scripts: scenario.takeOverScripts?.({ sessionId: ctx.sessionId }) ?? {
+        scripts: scenario.takeOverScripts?.({ sessionId: ctx.sessionId, ctx }) ?? {
           [ctx.sessionId]: [{ text: 'host b finished' }],
         },
         ...(scenario.setupScript === undefined ? {} : { setupScript: scenario.setupScript }),
