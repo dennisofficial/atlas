@@ -6,6 +6,7 @@ export enum ELoadReason {
   Reconnect = 'reconnect',
   Cloud = 'cloud',
   ValueStale = 'value-stale',
+  Edited = 'edited',
 }
 
 const UNARMED = 'unarmed'

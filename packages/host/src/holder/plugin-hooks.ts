@@ -1,10 +1,16 @@
-import { HookChain, type HookChainArgs, type RegisteredHook } from '@dltech/atlas-agent'
+import {
+  HookChain,
+  type HookChainArgs,
+  type RegisteredHook,
+  type ToolRegistry,
+} from '@dltech/atlas-agent'
 import { projectDirectoryOfState, type BeforeTurn, type ToolDeclaration } from '@dltech/atlas-core'
 import { mergeHooks, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { deferredListingHook } from './deferred-listing'
 import { MirrorPlanHook } from './plan-mirror'
 import { pluginResourcesClosedHook, pluginResourcesHook } from './plugin-resources'
+import { pluginResourcesEditedHook } from './plugin-resource-edits'
 import { ResourceSync } from './plugin-resource-sync'
 import type { SharedResources } from './plugin-resource-state'
 import type { SessionRuntime } from './ports'
@@ -58,12 +64,15 @@ export const resourceSyncOf = (args: {
 export const pluginHooksOf = (args: {
   runtime: SessionRuntime
   ctx: PluginPodContext
-  declarations: () => readonly ToolDeclaration[]
+  tools: Pick<ToolRegistry, 'declarations' | 'find'>
   sync?: ResourceSync | undefined
   cloudSync?: RegisteredHook<BeforeTurn> | undefined
 }): HookChain => {
   const { plugins, hooks: session } = args.runtime
-  const host = hostHooksOf({ declarations: args.declarations, cloudSync: args.cloudSync })
+  const host = hostHooksOf({
+    declarations: () => args.tools.declarations(),
+    cloudSync: args.cloudSync,
+  })
   if (plugins === undefined) {
     const merged = mergeHooks([host, session ?? {}])
     return new HookChain({
@@ -75,10 +84,15 @@ export const pluginHooksOf = (args: {
   const plugin = plugins.pod.hooks(args.ctx)
   const resources = args.sync === undefined ? [] : [pluginResourcesHook({ sync: args.sync })]
   const closed = args.sync === undefined ? [] : [pluginResourcesClosedHook({ sync: args.sync })]
+  const edited =
+    args.sync === undefined
+      ? []
+      : [pluginResourcesEditedHook({ sync: args.sync, find: (name) => args.tools.find(name) })]
   const merged = mergeHooks([host, session ?? {}, plugin])
   return new HookChain({
     ...merged,
     beforeTurn: [...resources, ...(merged.beforeTurn ?? [])],
+    afterTool: [...edited, ...(merged.afterTool ?? [])],
     afterTurn: [...closed, ...(merged.afterTurn ?? [])],
     trace: args.runtime.trace,
     onMishap: (mishap) => args.ctx.log(`hook ${mishap.label} ${mishap.kind}: ${mishap.detail}`),

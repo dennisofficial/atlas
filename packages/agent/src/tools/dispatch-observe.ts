@@ -33,6 +33,7 @@ export const observeAfterTool = async (args: {
         }),
       fallback: () => NO_OUTCOME,
       budgetMs: args.hooks.bounds.budgetMs,
+      awaited: hook.awaited,
       onMishap: args.onMishap,
     })
     observed.push(...hookOutcomeDrafts({ hookName: hook.name, outcome }))

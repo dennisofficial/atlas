@@ -194,6 +194,7 @@ export * from './services/fold'
 export * from './stream/chunk'
 
 export * from './tools/call-interrupted'
+export * from './tools/cloud-edits'
 export * from './tools/handed-off'
 export * from './tools/deferred'
 export * from './tools/deferred-input'

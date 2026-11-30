@@ -8,6 +8,7 @@ import type { CapturedFileChange } from '../quality/change'
 import type { QualityCoverageDiagnostic } from '../quality/policy'
 import type { EDeed, DeedTarget } from '../policy/classifier/deed'
 import type { ActiveWorktree } from '../workspace/worktree'
+import type { ECloudSetting } from './cloud-edits'
 
 export enum EToolEffect {
   Read = 'read',
@@ -182,6 +183,7 @@ export type ToolDeclaration = {
   isConcurrencySafe?(input: unknown): boolean
   revealsWholeFile?(args: WholeFileClaim<unknown>): boolean
   revealsLinesOf?(args: RevealedLines<unknown>): readonly string[]
+  cloudSettingsChangedBy?(input: unknown): readonly ECloudSetting[]
 }
 
 export type ToolOutputChunk = { stream: 'stdout' | 'stderr'; text: string }
@@ -222,6 +224,7 @@ export abstract class ToolDefinition<TSchema extends ZodType = ZodType> {
   isConcurrencySafe?(input: z.output<TSchema>): boolean
   revealsWholeFile?(args: WholeFileClaim<z.output<TSchema>>): boolean
   revealsLinesOf?(args: RevealedLines<z.output<TSchema>>): readonly string[]
+  cloudSettingsChangedBy?(input: unknown): readonly ECloudSetting[]
 
   abstract invoke(args: ToolInvocation): Promise<ToolOutcome>
 }
