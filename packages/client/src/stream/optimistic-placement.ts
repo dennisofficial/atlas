@@ -2,6 +2,7 @@ import type { PendingInput, PendingInputsState, RecordEvent } from '@dltech/atla
 
 import {
   EOutgoingPlacement,
+  ESendState,
   EStagedOutcome,
   stagedOutcomesOf,
   type StagedInput,
@@ -88,7 +89,8 @@ export const optimisticPlacementOf = <TStaged extends PlacedStaged>(args: {
       continue
     }
     if (outcome !== EStagedOutcome.Pending) continue
-    if (entry.placement === EOutgoingPlacement.Transcript) transcript.push(entry)
+    const failed = entry.sendState === ESendState.Failed
+    if (entry.placement === EOutgoingPlacement.Transcript && !failed) transcript.push(entry)
     else queue.push(entry)
   }
   return { transcript, queue, hiddenInboxIds }

@@ -80,7 +80,7 @@ function Probe({ sessionId, working, events, api }: ProbeProps) {
       <ThreadComposer
         value="my new message"
         onValueChange={composer.setDraft}
-        sending={composer.sending}
+        sending={false}
         onSubmit={() =>
           void composer.handleSubmit({
             text: 'my new message',
@@ -207,12 +207,12 @@ describe('local sends from a detached transcript', () => {
     })
   }
 
-  it('reattaches when the durable message arrived before POST resolved', async () => {
+  it('reattaches at send and keeps one row when the durable message arrives before POST resolves', async () => {
     const view = await setup({ working: false, waitForPost: true })
     try {
       await view.send()
+      expect(view.viewport.scrollTop).toBeGreaterThan(160)
       await view.land()
-      expect(view.viewport.scrollTop).toBe(160)
       await view.finishPost()
       expect(view.viewport.scrollTop).toBeGreaterThan(160)
       expect(view.host.querySelector('button[data-active="true"]')).toBeNull()

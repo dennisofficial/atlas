@@ -4,7 +4,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
 import { SandboxUnavailableError } from '@dltech/atlas-host'
@@ -33,7 +32,7 @@ const BUNDLE_URL = 'https://api.byatlas.io/agent/daemon/bundle'
 
 const TARGET: SandboxTarget = {
   sandboxSessionId: 'pod-1',
-  credentials: { provider: ESandboxProvider.Agent37, apiKey: 'sk_live_test' },
+  credentials: { apiKey: 'sk_live_test' },
 }
 
 const bundle = (): { bundle: { path: string }; cleanup: () => void } => {

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { singleProviderRegistry } from '../../testing/sandbox-registry'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -124,7 +123,7 @@ describe('SessionRuntime.prepare after the setup deadline', () => {
             return new Promise<string | null>(() => {})
           },
         },
-        sandbox: singleProviderRegistry(sandbox),
+        sandbox: sandbox,
         daemonSecret: 'abort-secret',
         timers: deadline.timers,
         modelFor: () => new ScriptedModel([]),

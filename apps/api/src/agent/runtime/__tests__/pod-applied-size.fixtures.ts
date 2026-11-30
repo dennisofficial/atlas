@@ -1,6 +1,5 @@
 import type { PodShape } from '@dltech/atlas-core'
 import { EEffort, toThreadId } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import { systemTimers, type HostTimers } from '@dltech/atlas-host'
 
@@ -13,9 +12,7 @@ import {
   type SandboxListing,
   type SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
-import { sandboxRegistryOf } from '@dltech/atlas-pods/sandbox/provider-registry'
 
-import { singleProviderRegistry } from '../../testing/sandbox-registry'
 import { fakeModelSourceOf } from '../../testing/model-source'
 import { createSessionRuntimeFactory } from '../session-runtime-factory'
 
@@ -38,9 +35,7 @@ const config: AgentHostConfig = {
   rotation: { autoRotateAtPercent: 85 },
   sandbox: {
     configured: true,
-    provider: ESandboxProvider.Agent37,
     credentials: {
-      provider: ESandboxProvider.Agent37,
       apiKey: 'test-key',
     },
     vcpus: 4,
@@ -59,8 +54,7 @@ export const AGENT37_DISK_SOURCE: ConfigSource = {
     ...config,
     sandbox: {
       configured: true,
-      provider: ESandboxProvider.Agent37,
-      credentials: { provider: ESandboxProvider.Agent37, apiKey: 'sk-test' },
+      credentials: { apiKey: 'sk-test' },
       vcpus: 4,
       diskGb: 40,
     },
@@ -171,15 +165,7 @@ export const build = (args: {
     config: args.config ?? source,
     tokens: { issue: async () => Promise.reject(new Error('unused')) },
     github: { read: async () => null },
-    sandbox:
-      args.config === undefined
-        ? singleProviderRegistry(args.sandbox)
-        : sandboxRegistryOf(
-            new Map([
-              [ESandboxProvider.Agent37, args.sandbox],
-              [ESandboxProvider.Agent37, args.sandbox],
-            ]),
-          ),
+    sandbox: args.sandbox,
     daemonSecret: 'secret-1',
     timers,
     modelFor: () => new ScriptedModel([{ text: 'done' }]),

@@ -25,7 +25,6 @@ const childOf = async (args: {
       modelRef: 'anthropic/claude-sonnet-4-5',
       modelEffort: 'medium',
       modelFast: false,
-      sandboxProvider: 'agent37',
       credentialSource: 'platform',
       sandboxInstanceId: null,
       podSessionId: args.parentId,
@@ -98,7 +97,6 @@ describe('SessionsService command', () => {
     const created = await context.service.create({
       userId: 'user-a',
       projectId: 'proj-a',
-      provider: 'agent37',
     })
 
     const refused = context.service.command({
@@ -159,7 +157,6 @@ describe('SessionsService command', () => {
     const created = await context.service.create({
       userId: 'user-a',
       projectId: 'proj-a',
-      provider: 'agent37',
     })
 
     expect(
@@ -192,7 +189,6 @@ describe('SessionsService command', () => {
     const created = await context.service.create({
       userId: 'user-a',
       projectId: 'proj-a',
-      provider: 'agent37',
     })
 
     await context.service.command({

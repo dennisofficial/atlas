@@ -15,7 +15,6 @@ export const createSessionIn = async (params: {
   modelRef: string
   modelEffort: string
   modelFast: boolean
-  sandboxProvider: string
   credentialSource: string
   sandboxInstanceId: string | null
   spawnedBySessionId?: string | undefined
@@ -38,7 +37,6 @@ export const createSessionIn = async (params: {
     modelRef: params.modelRef,
     modelEffort: params.modelEffort,
     modelFast: params.modelFast,
-    sandboxProvider: params.sandboxProvider,
     credentialSource: params.credentialSource,
     sandboxInstanceId: params.sandboxInstanceId,
     sandboxStatus: null,

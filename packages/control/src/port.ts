@@ -322,7 +322,6 @@ export interface ControlTx {
     modelRef: string
     modelEffort: string
     modelFast: boolean
-    sandboxProvider: string
     credentialSource: string
     sandboxInstanceId: string | null
     spawnedBySessionId?: string | undefined

@@ -26,14 +26,13 @@ const withAnalytics = () => {
 }
 
 describe('SessionsService analytics', () => {
-  it('reports session_created with the model, provider and first-message flag', async () => {
+  it('reports session_created with the model and first-message flag', async () => {
     const { analytics, service } = withAnalytics()
 
     await service.create({
       userId: 'user-a',
       projectId: 'proj-a',
       model: 'anthropic/claude-opus-5-5',
-      provider: 'agent37',
       firstMessage: { text: 'hi' },
     })
 
@@ -44,7 +43,6 @@ describe('SessionsService analytics', () => {
       properties: {
         project_id: 'proj-a',
         model: 'anthropic/claude-opus-5-5',
-        provider: 'agent37',
         has_first_message: true,
       },
     })

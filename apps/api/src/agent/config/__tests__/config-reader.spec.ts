@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { EEffort } from '@dltech/atlas-core'
-import { ECredentialSource, ESandboxProvider } from '@dltech/atlas-protocol'
-import { ControlPlane } from '@dltech/atlas-control'
-import { PostgresControlStore } from '@dltech/atlas-control/postgres'
+import { ECredentialSource } from '@dltech/atlas-protocol'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { ConfigReader, SessionNotFoundError } from '../config-reader'
@@ -49,7 +47,6 @@ describe('ConfigReader', () => {
     const config = await readerOver(db, PLATFORM).read({ sessionId: 's-1' })
     expect(config.userId).toBe('user-1')
     expect(config.projectId).toBe('proj-1')
-    expect(config.sandbox.provider).toBe(ESandboxProvider.Agent37)
     expect(config.workspace).toEqual({
       remoteUrl: 'https://github.com/acme/app.git',
       baseBranch: 'main',
@@ -58,9 +55,7 @@ describe('ConfigReader', () => {
     })
     expect(config.sandbox).toEqual({
       configured: true,
-      provider: ESandboxProvider.Agent37,
       credentials: {
-        provider: ESandboxProvider.Agent37,
         apiKey: 'a37-platform-key',
       },
     })
@@ -74,20 +69,6 @@ describe('ConfigReader', () => {
     })
   })
 
-  it('reads the sandbox provider pinned on the session', async () => {
-    const { db } = testDb()
-    await seedOwner(db)
-    await new ControlPlane({ store: new PostgresControlStore(db) }).createSession({
-      sessionId: 's-agent37',
-      userId: 'user-1',
-      projectId: 'proj-1',
-      mainThreadId: 't-agent37',
-      sandboxProvider: ESandboxProvider.Agent37,
-    })
-    const config = await readerOver(db, PLATFORM).read({ sessionId: 's-agent37' })
-    expect(config.sandbox.provider).toBe(ESandboxProvider.Agent37)
-  })
-
   it('reports a retired gap for a session still pinned to its owner byok credential', async () => {
     const { db } = testDb()
     await seedOwner(db)
@@ -96,7 +77,6 @@ describe('ConfigReader', () => {
     })
     expect((await readerOver(db, PLATFORM).read({ sessionId: 's-1' })).sandbox).toEqual({
       configured: false,
-      provider: ESandboxProvider.Agent37,
       gap: 'byok-retired',
     })
   })
@@ -158,7 +138,6 @@ describe('ConfigReader', () => {
     const config = await readerOver().read({ sessionId: 's-1' })
     expect(config.sandbox).toEqual({
       configured: false,
-      provider: ESandboxProvider.Agent37,
       gap: 'platform-credential',
     })
     expect(config.model).toEqual({ configured: false, gap: 'no model account' })
@@ -167,13 +146,10 @@ describe('ConfigReader', () => {
   it('reads the platform agent37 key for a session pinned to agent37', async () => {
     const { db } = testDb()
     await seedOwner(db)
-    await db.orm.public.Session.where({ id: 's-1' }).update({
-      sandboxProvider: ESandboxProvider.Agent37,
-    })
+    await db.orm.public.Session.where({ id: 's-1' }).update({})
     expect((await readerOver(db, PLATFORM).read({ sessionId: 's-1' })).sandbox).toEqual({
       configured: true,
-      provider: ESandboxProvider.Agent37,
-      credentials: { provider: ESandboxProvider.Agent37, apiKey: 'a37-platform-key' },
+      credentials: { apiKey: 'a37-platform-key' },
     })
   })
 
@@ -182,7 +158,6 @@ describe('ConfigReader', () => {
     await seedOwner(db)
     expect((await readerOver().read({ sessionId: 's-1' })).sandbox).toEqual({
       configured: false,
-      provider: ESandboxProvider.Agent37,
       gap: 'platform-credential',
     })
   })

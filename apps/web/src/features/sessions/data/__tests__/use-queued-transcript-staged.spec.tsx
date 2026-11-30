@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 
-import { EOutgoingPlacement } from '@dltech/atlas-client/stream'
+import { EOutgoingPlacement, ESendState } from '@dltech/atlas-client/stream'
 import {
   chainEvents,
   toRunId,
@@ -14,6 +14,7 @@ import {
 } from '@dltech/atlas-core'
 
 import type { StagedMessage } from '../queued-messages'
+import { stageMessage, stagedOf } from '../staged-store'
 import { useQueuedTranscript } from '../use-queued-transcript'
 
 const SESSION = 'ses-staged'
@@ -61,6 +62,8 @@ const pendingStaged: PendingInputsState = {
 type Harness = {
   rows: () => number
   transcript: () => number
+  edit: (clientId: string) => void
+  drafts: string[]
   done: () => Promise<void>
 }
 
@@ -73,6 +76,7 @@ const mount = async (args: {
   const element = document.createElement('div')
   const root: Root = createRoot(element)
   let latest: ReturnType<typeof useQueuedTranscript> | undefined
+  const drafts: string[] = []
 
   function Probe() {
     latest = useQueuedTranscript({
@@ -83,7 +87,7 @@ const mount = async (args: {
       staged: args.staged,
       items: [],
       draft: '',
-      onDraftChange: () => undefined,
+      onDraftChange: (draft) => drafts.push(draft),
       onRestoreAttachments: () => undefined,
     })
     return null
@@ -99,6 +103,8 @@ const mount = async (args: {
   return {
     rows: () => probeOf().queued.rows.length,
     transcript: () => probeOf().transcript.length,
+    edit: (clientId) => probeOf().queued.onEdit(clientId),
+    drafts,
     done: async () => {
       await act(async () => root.unmount())
       element.remove()
@@ -126,6 +132,35 @@ describe('placing a staged send on web', () => {
     try {
       expect(harness.transcript()).toBe(1)
       expect(harness.rows()).toBe(0)
+    } finally {
+      await harness.done()
+    }
+  })
+})
+
+describe('a failed staged send on web', () => {
+  const failed: StagedMessage = { ...stagedMessage, sendState: ESendState.Failed }
+
+  it('shows one queue row for a failed idle send and none in the transcript', async () => {
+    const harness = await mount({ pending: { pending: [] }, staged: [failed], events: [] })
+
+    try {
+      expect(harness.rows()).toBe(1)
+      expect(harness.transcript()).toBe(0)
+    } finally {
+      await harness.done()
+    }
+  })
+
+  it('returns the text to the draft and drops the row on edit', async () => {
+    stageMessage({ sessionId: SESSION, message: failed })
+    const harness = await mount({ pending: { pending: [] }, staged: [failed], events: [] })
+
+    try {
+      await act(async () => harness.edit('client-a'))
+
+      expect(harness.drafts).toEqual(['ship it'])
+      expect(stagedOf(SESSION)).toEqual([])
     } finally {
       await harness.done()
     }

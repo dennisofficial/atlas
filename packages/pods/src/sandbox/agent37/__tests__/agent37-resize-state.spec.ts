@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EPodResizeProbe } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 
 import type { SandboxTarget } from '../../sandbox-provider'
 import type { Agent37Client, Agent37Instance } from '../agent37-client'
@@ -9,7 +8,7 @@ import { Agent37SandboxProvider } from '../agent37-sandbox-provider'
 
 const TARGET: SandboxTarget = {
   sandboxSessionId: 'pod-1',
-  credentials: { provider: ESandboxProvider.Agent37, apiKey: 'sk_live_test' },
+  credentials: { apiKey: 'sk_live_test' },
 }
 
 const providerOf = (args: {

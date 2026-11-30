@@ -13,7 +13,7 @@ import {
   type RecordEventBody,
 } from '@dltech/atlas-core'
 
-import { ECommandState, ECredentialSource, ESandboxProvider } from '@dltech/atlas-protocol'
+import { ECommandState, ECredentialSource } from '@dltech/atlas-protocol'
 
 import { ControlPlane, MessageOriginRequiredError, readSessionStatus } from '../src'
 import type { ControlTx } from '../src/port'
@@ -88,7 +88,6 @@ describe('readSessionStatus', () => {
             unavailable: [],
           },
         },
-        sandboxProvider: ESandboxProvider.Agent37,
         credentialSource: ECredentialSource.Platform,
       },
     })

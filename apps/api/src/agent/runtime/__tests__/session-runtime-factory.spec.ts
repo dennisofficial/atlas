@@ -1,7 +1,5 @@
 import type { PodShape } from '@dltech/atlas-core'
 import { EEffort } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-import { singleProviderRegistry } from '../../testing/sandbox-registry'
 import { describe, expect, it, spyOn } from 'bun:test'
 import { EToolEffect, toThreadId } from '@dltech/atlas-core'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
@@ -14,11 +12,6 @@ import {
 } from '@dltech/atlas-host'
 
 import type { AgentHostConfig, ConfigSource } from '../../config/agent-host-config'
-import {
-  sandboxRegistryOf,
-  SandboxProviderUnavailableError,
-  type SandboxProviderRegistry,
-} from '@dltech/atlas-pods/sandbox/provider-registry'
 import {
   SandboxProvider,
   type DaemonEndpoint,
@@ -48,9 +41,7 @@ const configured = (over: Partial<AgentHostConfig> = {}): AgentHostConfig => ({
   rotation: { autoRotateAtPercent: 85 },
   sandbox: {
     configured: true,
-    provider: ESandboxProvider.Agent37,
     credentials: {
-      provider: ESandboxProvider.Agent37,
       apiKey: 'test-key',
     },
   },
@@ -152,7 +143,7 @@ const testTimers: HostTimers = { now: () => Date.now(), ...systemTimers }
 const makeFactory = (args: {
   api: ConfigSource & { issue(): Promise<never> }
   sandbox: FakeSandbox
-  registry?: SandboxProviderRegistry | undefined
+  provider?: null | undefined
   modelFor?: Parameters<typeof createSessionRuntimeFactory>[0]['modelFor']
   launchDirectory?: string | undefined
 }) =>
@@ -160,7 +151,7 @@ const makeFactory = (args: {
     config: args.api,
     tokens: args.api,
     github: { read: async () => null },
-    sandbox: args.registry ?? singleProviderRegistry(args.sandbox),
+    sandbox: args.provider === null ? null : args.sandbox,
     daemonSecret: 'secret-1',
     timers: testTimers,
     ...(args.modelFor === undefined ? {} : { modelFor: args.modelFor }),
@@ -174,7 +165,6 @@ describe('createSessionRuntimeFactory', () => {
         configured({
           sandbox: {
             configured: false,
-            provider: ESandboxProvider.Agent37,
             gap: 'platform credential missing',
           },
         }),
@@ -192,20 +182,19 @@ describe('createSessionRuntimeFactory', () => {
     await expect(promise).rejects.toThrow('platform credential missing')
   })
 
-  it('fails loudly when the pinned provider has no registered adapter', async () => {
+  it('fails loudly when the host has no sandbox provider', async () => {
     const sandbox = new FakeSandbox()
     const factory = makeFactory({
       api: apiOf(
         configured({
           sandbox: {
             configured: true,
-            provider: ESandboxProvider.Agent37,
-            credentials: { provider: ESandboxProvider.Agent37, apiKey: 'a37-key' },
+            credentials: { apiKey: 'a37-key' },
           },
         }),
       ),
       sandbox,
-      registry: sandboxRegistryOf(new Map()),
+      provider: null,
     })
     const promise = factory({
       sessionId: 's-agent37',
@@ -214,8 +203,8 @@ describe('createSessionRuntimeFactory', () => {
       epoch: 1,
       signal: new AbortController().signal,
     })
-    await expect(promise).rejects.toBeInstanceOf(SandboxProviderUnavailableError)
-    await expect(promise).rejects.toThrow('agent37')
+    await expect(promise).rejects.toBeInstanceOf(SandboxNotConfiguredError)
+    await expect(promise).rejects.toThrow('platform-credential')
     expect(sandbox.wakeStarted).toEqual([])
   })
 
@@ -444,9 +433,7 @@ describe('createSessionRuntimeFactory', () => {
         configured({
           sandbox: {
             configured: true,
-            provider: ESandboxProvider.Agent37,
             credentials: {
-              provider: ESandboxProvider.Agent37,
               apiKey: 'test-key',
             },
             vcpus: 4,
@@ -474,9 +461,7 @@ describe('createSessionRuntimeFactory', () => {
         configured({
           sandbox: {
             configured: true,
-            provider: ESandboxProvider.Agent37,
             credentials: {
-              provider: ESandboxProvider.Agent37,
               apiKey: 'test-key',
             },
             vcpus: 2,
@@ -505,7 +490,7 @@ describe('createSessionRuntimeFactory', () => {
       config: apiOf(configured()),
       tokens: apiOf(configured()),
       github: { read: async () => null },
-      sandbox: singleProviderRegistry(sandbox),
+      sandbox: sandbox,
       daemonSecret: 'secret-1',
       timers,
       modelFor: () => new ScriptedModel([{ text: 'done' }]),
@@ -530,7 +515,7 @@ describe('createSessionRuntimeFactory', () => {
       config: apiOf(configured()),
       tokens: apiOf(configured()),
       github: { read: async () => null },
-      sandbox: singleProviderRegistry(sandbox),
+      sandbox: sandbox,
       daemonSecret: 'secret-1',
       timers,
       modelFor: () => new ScriptedModel([{ text: 'done' }]),

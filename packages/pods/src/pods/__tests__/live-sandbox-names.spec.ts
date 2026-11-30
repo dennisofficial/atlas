@@ -26,7 +26,6 @@ const seedSession = async (args: {
     modelRef: 'anthropic/claude-haiku-4-5',
     modelEffort: 'medium',
     modelFast: false,
-    sandboxProvider: 'agent37',
     credentialSource: 'byok',
     ...(args.podSessionId === undefined ? {} : { podSessionId: args.podSessionId }),
     ...(args.archivedAt === undefined ? {} : { archivedAt: args.archivedAt }),

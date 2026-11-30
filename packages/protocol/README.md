@@ -118,7 +118,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `sessionChangesInputSchema`, `sessionChangesOutputSchema`, `sessionChangeContentInputSchema`,
   `sessionChangeContentOutputSchema`: the changed files of each checkout, and one file at one side.
 - `sessionSubscriptionSchema`, `sessionSubscribeInputSchema`, `sessionUnsubscribeInputSchema`: a subscription has no expiry. `mediaPresignInputSchema`, `mediaConfirmInputSchema`, `mediaUrlInputSchema`: a composer upload, its confirmation, and the signed read of a stored picture.
-- `ESandboxProvider`, `ECredentialSource`, `ESandboxStatus`: the sandbox provider, its source and status.
+- `ECredentialSource`, `ESandboxStatus`: the sandbox credential source and status.
 - `usageReportInputSchema`, `usageReportDtoSchema`, `usageWindowDtoSchema`: a plan account's usage
   as the API reports it, by account id or by provider, with the time of the reading.
 

@@ -37,7 +37,6 @@ import type {
 } from './port'
 import { runningCommandsIn } from './command-rows'
 import { commandsOf, queuedRowsOf } from './queued-messages'
-import { sandboxProviderOfStored } from './sandbox-provider'
 import { ensureSessionViewIn, usableState } from './session-view-ops'
 import { listSubscriptionsIn } from './subscription-ops'
 
@@ -207,10 +206,9 @@ const sandboxOf = (session: ControlSessionRow | undefined): SessionStatusOutput[
 
 const sandboxChoiceOf = (
   session: ControlSessionRow | undefined,
-): Pick<SessionStatusOutput, 'sandboxProvider' | 'credentialSource'> => {
+): Pick<SessionStatusOutput, 'credentialSource'> => {
   if (session === undefined) return {}
   return {
-    sandboxProvider: sandboxProviderOfStored(session.sandboxProvider),
     credentialSource: session.credentialSource as SessionStatusOutput['credentialSource'],
   }
 }

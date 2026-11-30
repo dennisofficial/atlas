@@ -1,6 +1,5 @@
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { ProductAnalytics } from '@dltech/atlas-observability'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 
 export const capturePodDiskGrowStart = async (args: {
   analytics: ProductAnalytics
@@ -17,7 +16,6 @@ export const capturePodDiskGrowStart = async (args: {
       event: 'pod_started',
       properties: {
         reason: 'disk_grow',
-        provider: ESandboxProvider.Agent37,
         disk_gb_from: args.diskGbFrom,
         disk_gb_to: args.diskGbTo,
         session_id: args.sessionId,

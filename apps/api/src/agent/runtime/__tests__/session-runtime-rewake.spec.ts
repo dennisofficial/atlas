@@ -1,6 +1,4 @@
 import { EEffort } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-import { singleProviderRegistry } from '../../testing/sandbox-registry'
 import { describe, expect, it } from 'bun:test'
 import { toThreadId } from '@dltech/atlas-core'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
@@ -46,9 +44,7 @@ const config: AgentHostConfig = {
   rotation: { autoRotateAtPercent: 85 },
   sandbox: {
     configured: true,
-    provider: ESandboxProvider.Agent37,
     credentials: {
-      provider: ESandboxProvider.Agent37,
       apiKey: 'test-key',
     },
   },
@@ -94,7 +90,7 @@ const build = (sandbox: SandboxProvider) =>
     config: source,
     tokens: source,
     github: { read: async () => null },
-    sandbox: singleProviderRegistry(sandbox),
+    sandbox: sandbox,
     daemonSecret: 'secret-1',
     timers,
     modelFor: () => new ScriptedModel([{ text: 'done' }]),
