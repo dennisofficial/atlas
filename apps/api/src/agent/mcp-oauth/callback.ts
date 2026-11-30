@@ -37,6 +37,7 @@ export type McpOauthCallbackArgs = {
   now?: (() => number) | undefined
   allowLocalTargets?: boolean | undefined
   resolveHost?: HostResolver | undefined
+  onGranted?: ((granted: { sessionId: string }) => Promise<void>) | undefined
 }
 
 const DEFAULT_SCREEN: McpReturnScreen = { kind: 'settings', scope: 'user' }
@@ -66,6 +67,15 @@ export const mcpOauthCallbackOf = (args: McpOauthCallbackArgs) => {
       }).returnTarget.screen
     } catch {
       return DEFAULT_SCREEN
+    }
+  }
+
+  const announceGrant = async (screen: McpReturnScreen): Promise<void> => {
+    if (screen.kind !== 'session' || args.onGranted === undefined) return
+    try {
+      await args.onGranted({ sessionId: screen.id })
+    } catch {
+      return
     }
   }
 
@@ -123,7 +133,9 @@ export const mcpOauthCallbackOf = (args: McpOauthCallbackArgs) => {
       serverUrl: pending.serverUrl,
       sealed: sealJson({ cipher: args.cipher, value: grant }),
     })
-    return written ? await args2.connected() : await args2.refuse('server_changed')
+    if (!written) return await args2.refuse('server_changed')
+    await announceGrant(sealed.returnTarget.screen)
+    return await args2.connected()
   }
 
   const answered = async (request: CallbackRequest): Promise<CallbackAnswer> => {

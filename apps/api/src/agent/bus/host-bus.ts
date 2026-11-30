@@ -9,6 +9,7 @@ export const createHostBus = (args: {
 }): HostBus => ({
   onWake: (listener) => args.wakes.onWake(listener),
   onResync: (listener) => args.wakes.onResync(listener),
+  onCloudChanged: (listener) => args.wakes.onCloudChanged(listener),
   live: (liveArgs) => args.liveFrames.live(liveArgs),
   panelHold: (hold) => args.liveFrames.hold(hold),
   panelHoldMs: (sessionId) => args.liveFrames.panelHoldMs(sessionId),

@@ -296,6 +296,7 @@ export const pluginPodOf = (args: {
     cloudSync,
     ...(sync === undefined ? {} : { sync }),
   })
+  args.runtime.cloudChanged = (changed) => sync?.notifyEdited(changed)
   ctx.onDaemonEvent((frame) => plugins.pod.onDaemonEvent(frame))
   return { tools, hooks, ctx, ...(slash === undefined ? {} : { slash }) }
 }

@@ -9,7 +9,11 @@ import { mergeHooks, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { deferredListingHook } from './deferred-listing'
 import { MirrorPlanHook } from './plan-mirror'
-import { pluginResourcesClosedHook, pluginResourcesHook } from './plugin-resources'
+import {
+  pluginResourcesClosedHook,
+  pluginResourcesHook,
+  pluginResourcesNotifiedHook,
+} from './plugin-resources'
 import { pluginResourcesEditedHook } from './plugin-resource-edits'
 import { ResourceSync } from './plugin-resource-sync'
 import type { SharedResources } from './plugin-resource-state'
@@ -88,11 +92,12 @@ export const pluginHooksOf = (args: {
     args.sync === undefined
       ? []
       : [pluginResourcesEditedHook({ sync: args.sync, find: (name) => args.tools.find(name) })]
+  const notified = args.sync === undefined ? [] : [pluginResourcesNotifiedHook({ sync: args.sync })]
   const merged = mergeHooks([host, session ?? {}, plugin])
   return new HookChain({
     ...merged,
     beforeTurn: [...resources, ...(merged.beforeTurn ?? [])],
-    afterTool: [...edited, ...(merged.afterTool ?? [])],
+    afterTool: [...edited, ...notified, ...(merged.afterTool ?? [])],
     afterTurn: [...closed, ...(merged.afterTurn ?? [])],
     trace: args.runtime.trace,
     onMishap: (mishap) => args.ctx.log(`hook ${mishap.label} ${mishap.kind}: ${mishap.detail}`),

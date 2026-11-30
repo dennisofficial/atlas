@@ -146,6 +146,10 @@ only what it can rebuild or drop.
   session-scoped: one worktree path keeps two rows for two sessions.
 - `TerminalDemand`, `PanelDemand`, `PANEL_HOLD_TTL_MS`: keep a pod awake for a terminal or panel.
   `HostBus.panelHoldMs` reads another host's hold, so a claim keeps a panel already beating.
+- `HostBus.onCloudChanged`: an announcement that a cloud setting of a session changed outside its
+  turn, such as an approved MCP sign-in. A holder that holds the session reloads the resources of
+  that setting at once and starts no turn. A session no host holds picks the change up at its next
+  turn start, through the settings versions.
 
 ### Route a pod call to its holder
 

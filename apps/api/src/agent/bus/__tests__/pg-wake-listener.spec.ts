@@ -3,7 +3,10 @@ import { EventEmitter } from 'node:events'
 import pg from 'pg'
 
 import { useTestDatabase } from '@dltech/atlas-db/testing'
-import { PG_HOST_CHANGE_CHANNEL, PG_WAKE_CHANNEL } from '@dltech/atlas-protocol'
+import { ECloudSetting } from '@dltech/atlas-core'
+import { PG_HOST_CHANGE_CHANNEL, PG_WAKE_CHANNEL, type CloudChanged } from '@dltech/atlas-protocol'
+
+import { notifyCloudChanged } from '../cloud-change-notifier'
 
 import { startPgWakeListener, type PgWakeListener } from '../pg-wake-listener'
 
@@ -76,6 +79,43 @@ describe('pg wake listener', () => {
     const delivered = await waitFor({ check: () => wakes.length === 1 })
     expect(delivered).toBe(true)
     expect(wakes).toEqual(['session-x'])
+  }, 30_000)
+
+  it('a cloud change published through the notifier reaches the cloud change handler only', async () => {
+    const listener = startPgWakeListener({ url: testDb().url })
+    listeners.push(listener)
+    const changes: CloudChanged[] = []
+    const wakes: string[] = []
+    const resyncs: number[] = []
+    listener.onCloudChanged((change) => changes.push(change))
+    listener.onWake((sessionId) => wakes.push(sessionId))
+    listener.onResync(() => resyncs.push(Date.now()))
+    expect(await waitFor({ check: () => resyncs.length === 1 })).toBe(true)
+
+    await notifyCloudChanged({
+      db: testDb().db,
+      change: { sessionId: 'session-y', settings: [ECloudSetting.McpServers] },
+    })
+
+    expect(await waitFor({ check: () => changes.length === 1 })).toBe(true)
+    expect(changes).toEqual([{ sessionId: 'session-y', settings: [ECloudSetting.McpServers] }])
+    expect(wakes).toEqual([])
+  }, 30_000)
+
+  it('drops a cloud change payload that is not a change', async () => {
+    const listener = startPgWakeListener({ url: testDb().url })
+    listeners.push(listener)
+    const changes: CloudChanged[] = []
+    const resyncs: number[] = []
+    listener.onCloudChanged((change) => changes.push(change))
+    listener.onResync(() => resyncs.push(Date.now()))
+    const sender = await notifier()
+    expect(await waitFor({ check: () => resyncs.length === 1 })).toBe(true)
+
+    await sender.query(`SELECT pg_notify('atlas_session_cloud_changed', 'session-z')`)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    expect(changes).toEqual([])
   }, 30_000)
 
   it('an async error while LISTEN is pending drops the client, reconnects and resyncs', async () => {
