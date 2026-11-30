@@ -4,9 +4,13 @@ import { accessSourceOf } from '../access-grants'
 import { cloudConfigStore } from '../cloud-config-store'
 import { InsecureDatabaseUrlError } from '../database-url'
 import { envSecretsReader } from '../env-secrets'
+import { instructionsPort } from '../instructions'
+import { mcpServerPort } from '../mcp-servers'
 import { mcpControlPort, offlineMacLink } from '../mcp-control'
 import { operatorRequestRegistry } from '../operator-control'
 import { projectFilesSourceOf } from '../project-files'
+import { qualitySettingsPort } from '../quality-settings'
+import { skillCloudPort } from '../skills'
 
 const insecureUrlOf = (host: string): string => `postgres://u:p@${host}/atlas?sslmode=disable`
 
@@ -89,5 +93,28 @@ describe('database-backed config ports', () => {
 
   it('opens the operator request registry on the host env database', async () => {
     expectOpensHostEnvDatabase(await failureOf(() => operatorRequestRegistry(hostEnv)))
+  })
+  it('opens the instructions port on the host env database', async () => {
+    expectOpensHostEnvDatabase(
+      await failureOf(() => instructionsPort({ env: hostEnv }).personal('s-1')),
+    )
+  })
+
+  it('opens the skills port on the host env database', async () => {
+    expectOpensHostEnvDatabase(
+      await failureOf(() => skillCloudPort({ env: hostEnv }).suggests('s-1')),
+    )
+  })
+
+  it('opens the quality settings port on the host env database', async () => {
+    expectOpensHostEnvDatabase(
+      await failureOf(() => qualitySettingsPort({ env: hostEnv }).settings('s-1')),
+    )
+  })
+
+  it('opens the mcp server port on the host env database', async () => {
+    expectOpensHostEnvDatabase(
+      await failureOf(() => mcpServerPort(hostEnv).read({ sessionId: 's-1' })),
+    )
   })
 })

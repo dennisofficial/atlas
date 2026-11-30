@@ -115,7 +115,7 @@ import { skillsClient } from '@dltech/atlas-plugin-skills/client'
 import { skillsCoreSlots } from '@dltech/atlas-plugin-skills/core'
 import { skillsPodOf } from '@dltech/atlas-plugin-skills/pod'
 
-const cloudSkills = skillCloudPort()
+const cloudSkills = skillCloudPort({ env: hostEnv })
 
 definePlugin({
   name: 'skills',
@@ -131,8 +131,8 @@ definePlugin({
 })
 ```
 
-`skillCloudPort({ db })` is the port factory of the API. It takes an optional `db` handle from the
-caller and binds the cloud skill store. Its `suggests(sessionId)` reads `skills.suggest` (user,
+`skillCloudPort({ env })` is the port factory of the API. It opens the database of the host env, or
+uses a `{ db }` handle from the caller, and binds the cloud skill store. Its `suggests(sessionId)` reads `skills.suggest` (user,
 then group, then project; on by default).
 
 ## Rules

@@ -1,13 +1,26 @@
 import { createDb, createPool, type Db } from '@dltech/atlas-db'
 
 import { databaseUrlWithTls } from './database-url'
-import { readAgentHostEnv } from './env'
+import type { AgentHostEnv } from './env'
 
 const QUERY_TIMEOUT_MS = 10_000
 
 const OWNER_CACHE_LIMIT = 500
 
 export type SessionOwner = { userId: string; projectId: string | null; groupId: string | null }
+
+export type DatabaseSource = { db: Db } | { env: Pick<AgentHostEnv, 'databaseUrl'> }
+
+export const lazyDbOf = (source: DatabaseSource): (() => Db) => {
+  if ('db' in source) return () => source.db
+  let opened: Db | undefined
+  return () => {
+    opened ??= createDb(
+      createPool(databaseUrlWithTls(source.env.databaseUrl), { queryTimeoutMs: QUERY_TIMEOUT_MS }),
+    )
+    return opened
+  }
+}
 
 export type SessionData = {
   db(): Db
@@ -27,18 +40,9 @@ const ownerOf = async (args: { db: Db; sessionId: string }): Promise<SessionOwne
   return { userId: session.userId, projectId: session.projectId, groupId }
 }
 
-export const sessionDataOf = (args: { db?: Db | undefined } = {}): SessionData => {
-  let kept: Db | undefined = args.db
+export const sessionDataOf = (source: DatabaseSource): SessionData => {
+  const db = lazyDbOf(source)
   const owners = new Map<string, Promise<SessionOwner | null>>()
-
-  const db = (): Db => {
-    if (kept !== undefined) return kept
-    const env = readAgentHostEnv()
-    kept = createDb(
-      createPool(databaseUrlWithTls(env.databaseUrl), { queryTimeoutMs: QUERY_TIMEOUT_MS }),
-    )
-    return kept
-  }
 
   const owner = async (sessionId: string): Promise<SessionOwner | null> => {
     const cached = owners.get(sessionId)

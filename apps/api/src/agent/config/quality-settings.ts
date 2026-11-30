@@ -1,8 +1,6 @@
-import type { Db } from '@dltech/atlas-db'
-
 import { qualityConfigOf, type QualityConfig } from './quality-config'
 import { scopedSettingsOf } from './scoped-settings'
-import { sessionDataOf } from './session-data'
+import { sessionDataOf, type DatabaseSource } from './session-data'
 
 export type QualitySettings = QualityConfig
 
@@ -12,8 +10,8 @@ export type QualitySettingsPort = {
 
 const DISABLED: QualitySettings = { enabled: false, policies: {} }
 
-export const qualitySettingsPort = (args: { db?: Db | undefined } = {}): QualitySettingsPort => {
-  const data = sessionDataOf(args)
+export const qualitySettingsPort = (source: DatabaseSource): QualitySettingsPort => {
+  const data = sessionDataOf(source)
   return {
     settings: async (sessionId) => {
       const owner = await data.owner(sessionId)

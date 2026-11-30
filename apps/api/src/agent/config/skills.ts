@@ -10,7 +10,7 @@ import {
 } from '@dltech/atlas-plugin-skills/pod'
 
 import { scopedSettingsOf } from './scoped-settings'
-import { sessionDataOf, type SessionOwner } from './session-data'
+import { sessionDataOf, type DatabaseSource, type SessionOwner } from './session-data'
 import { skillFrontmattersOf, skillTextOf } from './skill-body'
 import { skillIndexOf } from './skill-index'
 import { skillWriterOf } from './skill-writes'
@@ -109,8 +109,8 @@ const writerOf = (args: {
   },
 })
 
-export const skillCloudPort = (args: { db?: Db | undefined } = {}): SkillCloudPort => {
-  const data = sessionDataOf(args)
+export const skillCloudPort = (source: DatabaseSource): SkillCloudPort => {
+  const data = sessionDataOf(source)
   return {
     source: (sessionId) => sourceOf({ db: data.db, owner: () => data.owner(sessionId) }),
     writer: (sessionId) => writerOf({ db: data.db, owner: () => data.owner(sessionId) }),

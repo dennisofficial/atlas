@@ -108,7 +108,7 @@ import { definePlugin } from '@dltech/atlas-plugin-sdk'
 definePlugin({
   name: 'mcp',
   ...mcpCoreSlots,
-  pod: mcpPod({ config: mcpServerPort() }),
+  pod: mcpPod({ config: mcpServerPort(hostEnv) }),
   control: mcpControl,
   client: mcpClient,
   transport: 'stream',

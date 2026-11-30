@@ -8,7 +8,11 @@ import { composedPluginsOf, registeredPlugins } from '../registered-plugins'
 import { podContextOf } from '../testing/pod-context'
 
 describe('the agent host plugin composition', () => {
-  const composedPlugins = composedPluginsOf({ jinaApiKey: undefined })
+  const composedPlugins = composedPluginsOf({
+    jinaApiKey: undefined,
+    databaseUrl: 'postgres://u:p@localhost/atlas',
+    secretsEncryptionKey: 'k'.repeat(64),
+  })
 
   it('registers crew beside the other native plugins', () => {
     expect(composedPlugins.names).toContain('crew')
@@ -28,6 +32,12 @@ describe('the agent host plugin composition', () => {
   it('adds no event type', () => {
     const without = registeredPlugins.filter((plugin) => plugin.name !== 'sessions')
     expect(eventTypesOf(registeredPlugins)).toEqual(eventTypesOf(without))
+  })
+
+  it('declares the same event types for the event schema as the composed host', () => {
+    expect(composedPlugins.eventBodies).toEqual(
+      registeredPlugins.flatMap((plugin) => plugin.events),
+    )
   })
 
   it('keeps every pod tool off the mcp_ prefix Anthropic reserves for its own MCP tools', () => {
