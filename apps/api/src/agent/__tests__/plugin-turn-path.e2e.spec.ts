@@ -32,6 +32,13 @@ import {
 } from './e2e-support'
 
 const testDb = useTestDatabase()
+
+const pluginEnv = () => ({
+  jinaApiKey: undefined,
+  databaseUrl: testDb().url,
+  secretsEncryptionKey: 'k'.repeat(64),
+})
+
 const bus = makeInMemoryBus()
 
 const SESSION = 'plugin-turn-path'
@@ -61,7 +68,7 @@ describe('a turn with the registered production plugins', () => {
     plane = new ControlPlane({
       store: new PostgresControlStore(createDb(testDb().pool)),
       eventSchema: controlEventSchema,
-      pluginViews: composedPluginsOf({ jinaApiKey: undefined }).views,
+      pluginViews: composedPluginsOf(pluginEnv()).views,
     })
   })
 
@@ -70,7 +77,7 @@ describe('a turn with the registered production plugins', () => {
   })
 
   it('reaches its first model request on a checkpointed thread without reading the whole log', async () => {
-    const plugins = composedPluginsOf({ jinaApiKey: undefined })
+    const plugins = composedPluginsOf(pluginEnv())
     const views = hostViewsOfComposed(plugins)
     await plane.createSession({
       sessionId: SESSION,
