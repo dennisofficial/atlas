@@ -69,8 +69,11 @@ export const isAgent37Missing = (failure: unknown): boolean =>
   failure instanceof Agent37Error && (failure.status === 404 || failure.code === 'not_found')
 
 // https://www.agent37.com/docs/agents-api/exec — a `409 try_again` follows a checkpoint or a host
-// move and clears within about a minute, so the budget spans one.
+// move and usually clears within a minute, so an ordinary call spans one. A wake passes `retryUntil`
+// instead: a slow host move took 89 s, so its retries last until the wake deadline.
 export const agent37ExecRetry: RetryPolicy = { attempts: 10, delayMs: 6_000 }
+
+export type Agent37RetryReport = { attempt: number; status: number; code: string }
 
 const TRANSPORT_STATUSES = new Set([502, 503])
 
@@ -100,6 +103,8 @@ export const liveAgent37Client = (args: {
   apiKey: string
   fetch?: typeof fetch | undefined
   retry?: RetryPolicy | undefined
+  retryUntil?: AbortSignal | undefined
+  onRetry?: ((report: Agent37RetryReport) => void) | undefined
 }): Agent37Client => {
   const transport = args.fetch ?? fetch
   const retry = args.retry ?? agent37ExecRetry
@@ -112,6 +117,7 @@ export const liveAgent37Client = (args: {
     timeoutMs?: number
   }): Promise<unknown> => {
     for (let attempt = 1; ; attempt += 1) {
+      const timeout = AbortSignal.timeout(request.timeoutMs ?? QUICK_TIMEOUT_MS)
       const response = await transport(request.url, {
         method: request.method,
         headers: {
@@ -119,23 +125,29 @@ export const liveAgent37Client = (args: {
           ...(request.body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
         ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
-        signal: AbortSignal.timeout(request.timeoutMs ?? QUICK_TIMEOUT_MS),
+        signal:
+          args.retryUntil === undefined ? timeout : AbortSignal.any([timeout, args.retryUntil]),
       })
       const text = await response.text()
       const body: unknown = text === '' ? undefined : JSON.parse(text)
       if (response.ok) return body
       const code = errorCodeOf(body) ?? 'unknown'
       const retryable = retryableOf({ status: response.status, code })
-      if (!retryable || attempt >= retry.attempts) {
+      const refusal = (): Agent37Error => {
         const detail = errorDetailOf(body)
-        throw new Agent37Error({
+        return new Agent37Error({
           status: response.status,
           code,
           retryable,
           ...(detail === undefined ? {} : { detail }),
         })
       }
-      await retrySleep(retry)
+      const spent =
+        args.retryUntil === undefined ? attempt >= retry.attempts : args.retryUntil.aborted
+      if (!retryable || spent) throw refusal()
+      args.onRetry?.({ attempt, status: response.status, code })
+      await retrySleep({ ...retry, signal: args.retryUntil })
+      if (args.retryUntil?.aborted === true) throw refusal()
     }
   }
 

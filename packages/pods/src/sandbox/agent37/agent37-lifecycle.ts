@@ -115,6 +115,7 @@ export const agent37StartOf = (args: {
 export const readyAgent37Instance = async (args: {
   client: Agent37Client
   id: string
+  budgetMs?: number | undefined
   pollMs?: number | undefined
   signal?: AbortSignal | undefined
   monotonicNow?: (() => number) | undefined
@@ -130,6 +131,7 @@ export const readyAgent37Instance = async (args: {
     await waitForAgent37Instance({
       client: args.client,
       instanceId: args.id,
+      budgetMs: args.budgetMs,
       signal: args.signal,
       ...(args.log === undefined ? {} : { log: args.log }),
     })
