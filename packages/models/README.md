@@ -68,12 +68,17 @@ package.
 - `knownRefs(catalogue)`, `unmeasuredWindowWarning({ catalogue, ref })` and `unanswerableRef(key)`:
   every ref key, the warning for a ref with no card, and the error for a ref that no adapter answers.
 - `CodexModelsCatalogue`: reads the model list of the Codex backend for a ChatGPT login, and caches
-  it for `CODEX_MODELS_TTL_MS`. `codexCatalogueFor({ login, ports, clientVersion })` builds one.
+  it for `CODEX_MODELS_TTL_MS`. It has `cards()`, `refresh()`, `subscribe`, `version()` and
+  `lastError()`.
+- `codexCatalogueFor({ login, ports, clientVersion })`: builds a `CodexModelsCatalogue`. `ports` is
+  a `CodexModelsPorts`: `fetch`, `cache` (`read` and `write` of one string), `now` and `identityOf`.
 - `CODEX_VERSION`: the `openai/codex` client version that the catalogue request sends.
 - `defaultModelId({ offered, personalId })`: picks the default model of a surface. It prefers the
   personal model, then `SHIPPED_DEFAULT_REF`, then the first reachable model.
-- `CLAUDE_PLAN_LABEL`, `CODEX_PLAN_LABEL`, `OPENROUTER_LABEL`, `INFERENCE_LABEL`, `GATEWAY_LABEL`
-  and the `*_PROVIDER_ID` constants: the provider names and ids. The ids match `EAuthProvider`.
+- `CLAUDE_PLAN_LABEL`, `CODEX_PLAN_LABEL`, `OPENROUTER_LABEL`, `INFERENCE_LABEL`, `GATEWAY_LABEL`:
+  the provider names.
+- `OPENAI_PROVIDER_ID`, `OPENROUTER_PROVIDER_ID`, `INFERENCE_PROVIDER_ID` and `GATEWAY_PROVIDER_ID`:
+  the provider ids. They match `EAuthProvider`. `@dltech/atlas-core` exports `ANTHROPIC_PROVIDER_ID`.
 
 ### Resolve the session model
 

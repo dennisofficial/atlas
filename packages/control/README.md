@@ -42,6 +42,8 @@ a thread's event log.
   record `session-archived` in its inbox. Returns a `SpawnedArchive`.
 - `listSessions`, `listSessionDigests`, `countSessionBuckets`, `readSession`, `sessionsOf`,
   `readSessionBusy`. A digest listing can filter on archived, a title search and a keyset cursor.
+  `listSessionDigests` adds each session's view only when `withView` is true. Pass a `timings`
+  from `emptyDigestTimings()` to get the phase times of the call.
 - `readMarkReadSnapshot({ sessionId })`: the `MarkReadSnapshot` (`readSeq`, `lastTurnSeq`, `headSeq`, `waiting`) of one session in one transaction, without the branch, pull request or sandbox reads of a digest. `readDigestPullRequest({ sessionId })`: only the `pullRequest` field of that session's digest view.
 - `spawnPeer`, `messagePeer`, `reportToSpawner`, `podSessionsPlaced`, `podPeersPlaced`.
 - `setSandboxInstanceId`, `setSandboxStatus`, `recordPodDesired`, `recordPodApplied`,
@@ -54,7 +56,7 @@ a thread's event log.
 - `createThread({ sessionId, threadId })`, `head({ threadId })`, `readThread({ threadId })`.
 - `append({ threadId, epoch, events, blobs? })`: returns an `AppendOutcome`. A refused append
   carries its `refusal` and the current head.
-- `readEvents({ threadId, afterSeq, limit, visible, hiddenTypes?, maxBytes?, timings? })`, `readBlob`,
+- `readEvents({ threadId, afterSeq, limit, visible, hiddenTypes?, onlyTypes?, maxBytes?, timings? })`, `readBlob`,
   `blobReferencedBy`. `MAX_READ_LIMIT` and `MAX_SESSION_LIST_LIMIT` cap a read. The page's
   `lastHash` is the stored hash of its last row, for a resume. A `timings: ReadEventsTimings`
   out-param gains the milliseconds the read spent decoding rows into events.
@@ -67,8 +69,11 @@ a thread's event log.
 - `readSessionView({ sessionId, threadId })`: the session view that a follow stream reads.
 - `readTailBase({ sessionId, threadId, tailFrom })`: the `TailBase` of a catch-up frame.
 - `pricedView({ at, value, compute? })`: the priced `SessionViewOutput` of a control session value.
-- `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest.
+- `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest. A session
+  with no title is `naming` for `NAMING_WINDOW_MS` after its first message. `fallbackTitleOf(text)`
+  cuts a message to a title of `FALLBACK_TITLE_CHARS` characters, or returns `null` for blank text.
 - `readSessionStatus({ plane, sessionId, threadId })`: returns the status of a session view.
+  `STATUS_EVENT_LIMIT` is the default event count of a status read.
 - `idleReleaseGuardOf({ entries, failure, wantsHolder })`: returns an `IdleReleaseGuard` with the
   inbox head, the reasons, and the `heldIds` that a failed start holds back.
 
@@ -76,14 +81,19 @@ a thread's event log.
 
 - `grant`, `revoke`, `currentLease`, `claimNext`, `leasesHeldBy`, `clearStartAttempts`, `wake`,
   `hostPresent`.
-- `LeaseConflictError`, `MainThreadOnlyKindError`, `UnknownThreadError`, `SeqConflictError`: the
-  errors a caller must read.
+- `LeaseConflictError`, `MainThreadOnlyKindError`, `MessageOriginRequiredError`,
+  `UnknownThreadError`, `SeqConflictError`, `RecordCorruptError`: the errors a caller must read.
+  `RecordCorruptError` means a stored event or its visibility state fails its check.
 
 ### Post, subscribe and open a terminal
 
 - `post`, `withdraw`, `readInbox`, `readInboxEntry`; `INBOX_KIND_WITHDRAW`, `withdrawPayloadOf`.
   A `receipt` key makes a post once for good; a plain `clientId` dedupes in the last 200 entries.
+  `post` throws `MessageOriginRequiredError` for a message that names no origin.
+  `deleteInboxEntry({ sessionId, inboxId })` removes one entry and returns whether it did.
+  `isMainThreadOnlyKind(kind)`: whether an inbox kind goes only to the main thread.
 - `subscribe`, `unsubscribe`, `endSubscriptions`, `listSubscriptions`.
+  `endSubscriptionsIn({ tx, rows, by, reason, at, endedBefore? })` ends rows inside a `ControlTx` you hold.
 - A plane that reads the state of a subscription target takes `targetStates` in
   `ControlPlaneParams`. `@dltech/atlas-github` supplies the GitHub port.
 - `listTerminals`, `readTerminal`, `createTerminal`, `renameTerminal`, `markTerminalOpen`,
@@ -95,7 +105,8 @@ a thread's event log.
   `changeBlobsPresent`, `changeBlobsUnreferenced`, `deleteChangeBlobs`.
 - `changeHashOf`, `changeBlobKey`, `ChangeContentStore`, `ContextContentStore` (`presignPut`, `exists`).
 - `runChangesGc` and `runContextFilesGc({ store, content, graceMs? })`: remove blobs no row uses.
-  `CHANGES_GC_GRACE_MS` and `CHANGES_GC_ROW_LIMIT` set the default.
+  `CHANGES_GC_GRACE_MS` and `CHANGES_GC_ROW_LIMIT` set the default of the first.
+  `CONTEXT_FILES_GC_GRACE_MS` and `CONTEXT_FILES_GC_ROW_LIMIT` set the default of the second.
 - Context mirror: `upsertContextFiles`, `removeContextFiles`, `listContextFiles`, `contextFileOf`,
   `contextDigestsReferenced`, `commitContextFile` (locked), `removeContextBytesIfUnreferenced`.
 
@@ -110,7 +121,10 @@ a thread's event log.
   `listRoutineRuns`, `runRoutine`.
 - `routineCreateOf(plane)`, `routineGetOf`, `routineListOf`, `routineUpdateOf`, `routineRemoveOf`,
   `routineRunNowOf`, `routineRunsOf`: the same operations over a `RoutinePlane`.
-- `MINIMUM_ROUTINE_GAP_MINUTES`, `RoutineInvalidError`, `RoutineNotFoundError`. Keyed: replay-safe.
+- `MINIMUM_ROUTINE_GAP_MINUTES` (5), `RoutineInvalidError`, `RoutineNotFoundError`.
+- `createRoutine`, `updateRoutine`, `deleteRoutine`, `createSessionWithMessage`, `routineCreateOf`,
+  `routineUpdateOf`, `routineRemoveOf` and `routineRunNowOf` take an optional `receipt` (`{ threadId, stepKey }`). A repeat call with the same receipt
+  returns the first result. `readEffectReceipt(receipt)` reads a stored result.
 
 ### Use a store
 
@@ -120,6 +134,25 @@ a thread's event log.
 - `describeControlPlaneConformance(params)`, `describeControlPlaneSessions`,
   `describeControlPlaneClaims`, `describeControlPlanePeers`, `describeControlPlaneSessionBuckets`.
 - `FakeChangeContentStore`, `FakeContextContentStore`: the change and context stores, in memory.
+- `S3ChangeContentStore`, `S3ContextContentStore`: the S3 stores. Each takes `{ settings }`.
+  `changesSettingsOf(env)` and `contextSettingsOf(env)` read the settings from the environment and
+  throw `ChangeStorageMissingError` when a key is missing.
+
+### Write inside a Postgres transaction
+
+Import these from `@dltech/atlas-control/postgres`. Each takes a `tx` that you hold.
+- `threadOwnerOf({ handle, threadId })`: the `ThreadOwner` (user, project and group) of a thread. It
+  throws `UnknownThreadError` for an unknown thread.
+- `postInboxEntryIn({ tx, sessionId, kind, payload, at })`: add one inbox entry and wake the session. It runs no checks.
+- `sessionsTrackingHeadIn({ tx, headRepo, branch })`, `sessionsTrackingPullRequestIn({ tx, repo, number })`:
+  the ids of the sessions that track a branch or a pull request.
+- `announcePullRequestChangesIn({ tx, sessionIds })`: tell the clients of those sessions that their pull request changed.
+- `softDeleteArchivedSessionsIn({ tx, cutoff, at })`: soft-delete sessions archived before `cutoff`
+  whose pod has no unarchived session. Returns the count.
+- `lockPodRetireIn({ tx, podSessionId })`, `lockPodRetireOfSessionIn({ tx, sessionId })`: take the
+  transaction lock that serializes the retire of one pod.
+- `livePodSessionsIn({ tx, podSessionId })`: the count of unarchived sessions on a pod.
+  `podSessionIdOfThreadIn({ tx, threadId })`: the pod session id of the thread's session.
 
 ## Usage
 

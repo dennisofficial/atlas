@@ -18,7 +18,7 @@ every session.
 - The command contract, the registry, the catalogue and the parser. `@dltech/atlas-commands` owns
   them.
 - The handler that applies a resize. The control plane supplies it for each session.
-- The commands of a feature, such as `/shells`. They live in that plugin.
+- The commands of a feature, such as `/shell-kill`, `/agent` and `/service`. They live in that plugin.
 
 ## Entry points
 
@@ -40,10 +40,10 @@ every session.
   resize disk limit of 100 GB. The API supplies the resize handler, so `nativeControlHandlersOf` has
   none for it.
 - `cancelResize`, `cancelResizeArgs`: the cancel spec, which takes an empty argument object and
-  cancels a resize that waits for the pod to go idle. The API supplies the handler.
+  cancels a resize that waits for the pod to go idle.
 - `model`, `help`, `skills`, `mcp`, `shells`: the client commands. Each opens one
   `EClientAction` (`ModelPicker`, `CommandList`, `Skills`, `Mcp`, `Shells`) and none runs anywhere
-  on the server. A surface without the panel hides the name; the TUI draws all three.
+  on the server. A surface without the panel hides the name. The TUI opens all five.
 
 ### Read a rewind target
 
@@ -82,8 +82,6 @@ every session.
 - `REFUSAL_RENAME_NO_SUGGESTION`: what a bare `/rename` answers when no name comes back.
 - `REFUSAL_RESIZE_USAGE`: what `/resize` answers with arguments it cannot read.
 - `REFUSAL_NO_MODEL`, `REFUSAL_EMPTY_SUMMARY`, `REFUSAL_SUMMARY_FAILED`: the summarise sentences.
-- `REFUSAL_SUMMARISE_ARGS`: what `/summarise` answers with an argument that names no message.
-- `REFUSAL_RESUME_TEXT`: what `/resume` answers with words after it.
 
 ## Usage
 
@@ -102,8 +100,6 @@ const builtinEntries = nativeCommands.map((command) =>
 
 - Register a holder handler under `command.inboxKind`. Register a control handler under
   `command.spec.name`. The two maps never mix.
-- `resize` and `cancel-resize` are in `nativeCommands` but have no handler here. The control plane
-  supplies one per session.
 - `rewind`, `summarise`, `rotate` and `resume` change the event log of the session. They run in the
   host. `rewind` and `summarise` refuse a sequence number that names no message.
 

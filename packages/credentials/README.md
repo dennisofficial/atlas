@@ -55,22 +55,25 @@ and OpenAI sign-in flows. The API, the control plane and the model package read 
 
 ### Sign a provider account in
 
-The helpers of `@dltech/atlas-credentials/provider-oauth` take the fetch function and the clock, and
-they return the tokens. They do not write the credential store.
-- `anthropicPkce()`: returns a `Pkce` for the Anthropic login.
+The helpers of `@dltech/atlas-credentials/provider-oauth` take the fetch function (`ProviderFetch`)
+and the clock (`nowMs`). An exchange returns an `OauthLogin`: the tokens, and the `email` and
+`subscription` when the provider gives them. A refresh returns the `OauthTokens`. The helpers do not
+write the credential store.
+- `anthropicPkce()` and `createPkce({ verifierBytes })`: return a `Pkce` for a login.
 - `anthropicManualAuthorizeUrl(pkce)` and `anthropicLoopbackAuthorizeUrl({ pkce, redirectUri })`:
   return the authorize URL of the pasted-code flow and of the loopback flow.
 - `anthropicExchangeCode`, `anthropicExchangePasted` and `anthropicRefresh`: exchange the code and
-  refresh the token.
+  refresh the token. `anthropicExchangePasted` reads the `code#state` text that the user pastes.
 - `openaiBrowserAuthorizeUrl`, `openaiExchangeCode` and `openaiRefresh`: the same steps for the
   OpenAI login.
-- `openaiStartDevice({ fetch })` and `openaiPollDevice(...)`: the device login. The poll answers an
-  `EDevicePoll`.
+- `openaiStartDevice({ fetch })` and `openaiPollDevice(...)`: the device login. The poll answers a
+  `DevicePoll`. Its `status` is `EDevicePoll.Pending`, or `EDevicePoll.Complete` with the `login`.
 - `decodeJwtClaims(jwt)`: returns the `JwtClaims` of a token, or `undefined`.
 - `ANTHROPIC_OAUTH` and `OPENAI_OAUTH`: the client id, the scopes and the endpoints of each
   provider.
 - `OauthHttpError`, `OauthResponseError` and `DeviceCodeDisabledError`: the errors of the flow.
   `isHardAuthFailure(error)` tells if the login must be discarded.
+
 ### Read plan usage
 
 The readers of `@dltech/atlas-credentials/usage` take a `CredentialPort`, the client version to

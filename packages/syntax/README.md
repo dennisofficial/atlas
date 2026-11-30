@@ -18,10 +18,10 @@ draws the rows itself.
 
 ## Entry points
 
-| Import                             | Use it for                                       |
-| ---------------------------------- | ------------------------------------------------ |
-| `@dltech/atlas-syntax/tree-sitter` | The tree-sitter parsers, and `registerGrammars`. |
-| `@dltech/atlas-syntax/lexical`     | The lexical scanner, its specs and its registry. |
+| Import                             | Use it for                                              |
+| ---------------------------------- | ------------------------------------------------------- |
+| `@dltech/atlas-syntax/tree-sitter` | `registerGrammars`, which adds the tree-sitter parsers. |
+| `@dltech/atlas-syntax/lexical`     | The lexical scanner, its specs and its registry.        |
 
 ## Capabilities
 
@@ -33,7 +33,7 @@ draws the rows itself.
 
 ### Scan a language without tree-sitter
 
-- `createScanner(spec)`: returns a `Scanner`, `(source) => LexHighlight[]`.
+- `createScanner(spec)`: returns a `Scanner`, `(source) => readonly LexHighlight[]`.
 - `LEXICAL_LANGUAGES`: every packaged `LanguageSpec`.
 - `lexicalKeys()`: every key that a spec claims, filetype and aliases together.
 - `lexicalSpecFor(language)`: the spec of a language name or info string, or `null`.
@@ -42,10 +42,10 @@ draws the rows itself.
 ### Describe a language
 
 - `LanguageSpec`: `filetype`, `aliases`, `rules`, `words`, `caseInsensitive`, `identifier`,
-  `number`, `call` and `operators`.
+  `number`, `call` and `operators`. `WordGroups` is the type of `words`.
 - `ELexRule`: `line`, `span`, `quoted` and `pattern`.
 - `LexRule`, `LineRule`, `SpanRule`, `QuotedRule`, `PatternRule`: the rule shapes.
-- `LexHighlight`: `[start, end, group]`, as a character offset pair.
+- `LexHighlight`: `[start, end, group]`. `start` and `end` are character offsets. `group` is the group name.
 
 ## Usage
 
@@ -65,13 +65,9 @@ await registerGrammars()
 ## Rules
 
 - Call `registerGrammars` once, before the surface mounts its first tree-sitter client.
-- Take a grammar and its queries from the same published version. The rule is in the `$comment` of
-  `src/tree-sitter/parsers-config.json`.
 - Do not give a lexical language a key that an earlier lexical spec claims. The package throws at
   import. A key that a tree-sitter filetype or alias claims throws in a registry spec, not at
   import.
-- Add a tree-sitter language in `src/tree-sitter/parsers-config.json`, then run
-  `bun run grammars:update`. Add a lexical language in `src/lexical/languages/`, then register it.
 
 ## See also
 
