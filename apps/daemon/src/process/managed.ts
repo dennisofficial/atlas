@@ -89,6 +89,7 @@ export class ManagedProcess {
   private readonly pumps: Promise<void>
   private killing = false
 
+  private readonly demoted: boolean
   private readonly child: Bun.Subprocess<'ignore' | 'pipe', 'pipe', 'pipe'>
   private readonly env: Record<string, string | undefined>
   private readonly input: Bun.FileSink | null
@@ -97,10 +98,12 @@ export class ManagedProcess {
     child: Bun.Subprocess<'ignore' | 'pipe', 'pipe', 'pipe'>
     input: Bun.FileSink | null
     env: Record<string, string | undefined>
+    demoted: boolean
     onStdout: OutputHandler
     onStderr: OutputHandler
   }) {
     this.child = args.child
+    this.demoted = args.demoted
     this.input = args.input
     this.env = args.env
     this.pumps = Promise.all([
@@ -116,10 +119,14 @@ export class ManagedProcess {
     onStdout: OutputHandler
     onStderr: OutputHandler
     input?: boolean | undefined
+    demoted?: boolean | undefined
   }): ManagedProcess {
+    const demoted = args.demoted ?? true
     try {
       const options = {
-        cmd: workloadCommand({ cmd: args.cmd, cwd: args.cwd, env: args.env }),
+        cmd: demoted
+          ? workloadCommand({ cmd: args.cmd, cwd: args.cwd, env: args.env })
+          : [...args.cmd],
         ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
         env: args.env,
         stdout: 'pipe',
@@ -132,6 +139,7 @@ export class ManagedProcess {
         child,
         input: piped?.stdin ?? null,
         env: args.env,
+        demoted,
         onStdout: args.onStdout,
         onStderr: args.onStderr,
       })
@@ -189,7 +197,7 @@ export class ManagedProcess {
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), PIPE_DRAIN_MS)),
     ])
     if (!drained) for (const cancel of this.readers) cancel()
-    const oomKills = boxOomKillCount({ pid: this.child.pid, env: this.env })
+    const oomKills = this.demoted ? boxOomKillCount({ pid: this.child.pid, env: this.env }) : 0
     return {
       exitCode: this.child.exitCode,
       signal: this.child.signalCode === null ? null : String(this.child.signalCode),
@@ -199,6 +207,6 @@ export class ManagedProcess {
 
   private killGroupNow(): void {
     signalGroup({ pid: this.child.pid, signal: 'SIGKILL' })
-    killWorkloadBox({ pid: this.child.pid, env: this.env })
+    if (this.demoted) killWorkloadBox({ pid: this.child.pid, env: this.env })
   }
 }

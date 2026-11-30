@@ -166,6 +166,7 @@ export class TunnelSupervisor {
       child = ManagedProcess.spawn({
         cmd: [this.args.binary, 'tunnel', '--no-autoupdate', 'run'],
         env: { ...this.args.env, TUNNEL_TOKEN: token },
+        demoted: false,
         onStdout: capture,
         onStderr: capture,
       })

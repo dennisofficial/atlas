@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
+import { WORKLOAD_CGROUP_ENV } from '@dltech/atlas-sandbox'
 
 import { ManagedProcess } from '../managed'
 
@@ -87,5 +90,36 @@ describe('ManagedProcess killNow', () => {
     const exit = await child.exit()
     expect(exit.signal).toBe('SIGKILL')
     expect(performance.now() - startedAt).toBeLessThan(1_000)
+  })
+})
+
+const boxedIn = async (args: { demoted?: boolean }): Promise<boolean> => {
+  const workGroup = mkdtempSync(join(tmpdir(), 'atlas-work-'))
+  const previous = process.env[WORKLOAD_CGROUP_ENV]
+  process.env[WORKLOAD_CGROUP_ENV] = workGroup
+  try {
+    const child = ManagedProcess.spawn({
+      cmd: ['true'],
+      env: { PATH: process.env.PATH },
+      onStdout: () => {},
+      onStderr: () => {},
+      ...(args.demoted === undefined ? {} : { demoted: args.demoted }),
+    })
+    await child.exit()
+    return existsSync(join(workGroup, `w-${child.pid}`))
+  } finally {
+    if (previous === undefined) delete process.env[WORKLOAD_CGROUP_ENV]
+    else process.env[WORKLOAD_CGROUP_ENV] = previous
+    rmSync(workGroup, { recursive: true, force: true })
+  }
+}
+
+describe.skipIf(process.platform !== 'linux')('ManagedProcess priority', () => {
+  it('boxes a workload child in the workload cgroup', async () => {
+    expect(await boxedIn({})).toBe(true)
+  })
+
+  it('keeps a daemon-side child out of the workload cgroup', async () => {
+    expect(await boxedIn({ demoted: false })).toBe(false)
   })
 })

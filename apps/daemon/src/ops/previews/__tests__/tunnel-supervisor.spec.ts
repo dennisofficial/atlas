@@ -1,9 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { PreviewTunnelRedial } from '@dltech/atlas-protocol'
+import { WORKLOAD_CGROUP_ENV } from '@dltech/atlas-sandbox'
 
 import { TunnelSupervisor } from '../tunnel-supervisor'
 
@@ -106,6 +116,23 @@ describe('tunnel freeze detection', () => {
     await waitForRedial(supervisor)
     expect(performance.now() - frozenAt).toBeLessThan(1_500)
   })
+
+  it.skipIf(process.platform !== 'linux')(
+    'runs cloudflared outside the workload cgroup so a woken pod re-registers it fast',
+    async () => {
+      const workGroup = join(dir, 'work')
+      mkdirSync(workGroup)
+      const previous = process.env[WORKLOAD_CGROUP_ENV]
+      process.env[WORKLOAD_CGROUP_ENV] = workGroup
+      try {
+        const { pid } = await supervisor.start('token')
+        expect(existsSync(join(workGroup, `w-${pid}`))).toBe(false)
+      } finally {
+        if (previous === undefined) delete process.env[WORKLOAD_CGROUP_ENV]
+        else process.env[WORKLOAD_CGROUP_ENV] = previous
+      }
+    },
+  )
 
   it('coalesces another freeze heartbeat while a redial is in flight', async () => {
     await supervisor.start('token')
