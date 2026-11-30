@@ -11,7 +11,6 @@ export {
   type Clause,
 } from './kinds'
 export {
-  mcpHueOf,
   mcpToolOf,
   serverLabelOf,
   toolLabelOf,

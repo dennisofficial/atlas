@@ -45,18 +45,3 @@ export function toolLabelOf(tool: string): string {
   if (first === undefined) return tool
   return [capitalised(first), ...rest].join(' ')
 }
-
-/**
- * The hue a server keeps, so its tile is the same colour in every thread and on every surface.
- *
- * FNV-1a over the server's name: stable across runs, platforms and the two copies of this hash
- * (`packages/ui/src/ai/mcp-server-mark.tsx` carries the same one for its own package).
- */
-export function mcpHueOf(server: string): number {
-  let hash = 2166136261
-  for (let index = 0; index < server.length; index += 1) {
-    hash ^= server.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return Math.abs(hash % 360)
-}

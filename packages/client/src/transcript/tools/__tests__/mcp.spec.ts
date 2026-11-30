@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { mcpHueOf, mcpToolOf, serverLabelOf, toolLabelOf } from '../mcp'
+import { mcpToolOf, serverLabelOf, toolLabelOf } from '../mcp'
 
 describe('reading an MCP tool name', () => {
   it('splits the server from the tool', () => {
@@ -44,25 +44,5 @@ describe('the words a row shows', () => {
     expect(toolLabelOf('get_basic_info')).toBe('Get basic info')
     expect(toolLabelOf('search_meetings')).toBe('Search meetings')
     expect(toolLabelOf('exec')).toBe('Exec')
-  })
-})
-
-describe('the hue a server keeps', () => {
-  it('stays inside the colour wheel', () => {
-    for (const server of ['paper', 'wispr-flow', 'posthog', '', 'a'.repeat(200)]) {
-      const hue = mcpHueOf(server)
-      expect(Number.isInteger(hue)).toBe(true)
-      expect(hue).toBeGreaterThanOrEqual(0)
-      expect(hue).toBeLessThan(360)
-    }
-  })
-
-  it('gives the same server the same hue every time', () => {
-    expect(mcpHueOf('paper')).toBe(mcpHueOf('paper'))
-  })
-
-  it('gives different servers different hues', () => {
-    expect(mcpHueOf('paper')).not.toBe(mcpHueOf('posthog'))
-    expect(mcpHueOf('linear')).not.toBe(mcpHueOf('github'))
   })
 })

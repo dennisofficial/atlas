@@ -1,37 +1,85 @@
-import { mcpHueOf } from '@dltech/atlas-client/transcript'
-import { EFontWeight, ETextRole, Text, useIsDark } from '@dltech/atlas-ui-native'
+import { Image } from 'expo-image'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { EFontWeight, ETextRole, Text, useIsDark, useTheme } from '@dltech/atlas-ui-native'
 
-/**
- * The letter tile an MCP call wears where a tool's icon would be.
- *
- * The hue comes from the server's name, so `Paper` is the same colour in every thread; lightness and
- * saturation are fixed so a column of them still reads as one family. Light and dark each get their
- * own pair, the way the web's `oklch` pair does.
- */
-export const McpServerMark = ({ server }: { server: string }) => {
-  const dark = useIsDark()
-  const hue = mcpHueOf(server)
+import { type McpIconUrls, mcpMarkSourceOf } from './mcp-mark-source'
+
+const SIZE = 16
+const RADIUS = 4
+
+const Monogram = ({ server }: { server: string }) => {
+  const theme = useTheme()
   const letter = server.trim().charAt(0).toUpperCase() || '?'
-  const background = dark ? `hsl(${hue}, 26%, 26%)` : `hsl(${hue}, 62%, 92%)`
-  const color = dark ? `hsl(${hue}, 58%, 78%)` : `hsl(${hue}, 58%, 34%)`
-
   return (
-    <View style={[styles.mark, { backgroundColor: background }]}>
-      <Text size={ETextRole.Xs} weight={EFontWeight.Medium} color={color} style={styles.letter}>
+    <View
+      accessible={false}
+      style={[
+        styles.mark,
+        styles.monogram,
+        { backgroundColor: theme.muted, borderColor: theme.border },
+      ]}
+    >
+      <Text
+        size={ETextRole.Xs}
+        weight={EFontWeight.Medium}
+        color={theme.mutedForeground}
+        style={styles.letter}
+      >
         {letter}
       </Text>
     </View>
   )
 }
 
+export const McpServerMark = ({
+  server,
+  icon,
+}: {
+  server: string
+  icon?: McpIconUrls | undefined
+}) => {
+  const theme = useTheme()
+  const dark = useIsDark()
+  const [failed, setFailed] = useState<string | undefined>(undefined)
+  const source = mcpMarkSourceOf({ icon, dark, failed })
+  if (source === null) return <Monogram server={server} />
+
+  return (
+    <View accessible={false} style={styles.mark}>
+      <Image
+        source={{ uri: source }}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        accessible={false}
+        onError={() => setFailed(source)}
+        style={styles.image}
+      />
+      <View pointerEvents="none" style={[styles.edge, { borderColor: theme.border }]} />
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   mark: {
+    borderRadius: RADIUS,
+    height: SIZE,
+    overflow: 'hidden',
+    width: SIZE,
+  },
+  monogram: {
     alignItems: 'center',
-    borderRadius: 3,
-    height: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
-    width: 16,
+  },
+  image: {
+    height: SIZE,
+    width: SIZE,
+  },
+  edge: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: RADIUS,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   letter: {
     fontSize: 10,
