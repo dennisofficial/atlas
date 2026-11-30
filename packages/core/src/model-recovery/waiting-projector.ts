@@ -56,7 +56,7 @@ export const projectWaiting = (events: readonly Event[]): readonly WaitingForMod
   return [...unresolved.values()]
 }
 
-const applyWaiting = ({
+export const applyWaiting = ({
   unresolved,
   event,
 }: {
@@ -71,7 +71,7 @@ const applyWaiting = ({
   )
 }
 
-const applyCleared = ({
+export const applyCleared = ({
   unresolved,
   event,
 }: {

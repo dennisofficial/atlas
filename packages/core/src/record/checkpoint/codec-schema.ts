@@ -1,0 +1,115 @@
+import { z } from 'zod'
+
+const tagged = (tag: string) => z.object({ [tag]: z.array(z.unknown()) })
+
+const mapOf = tagged('$map')
+
+const setOf = tagged('$set')
+
+const seqSchema = z.number().int().min(0)
+
+const waitsSchema = z.object({ unresolved: mapOf, latest: mapOf })
+
+export const hostStateSchema = z.object({
+  version: z.number().int(),
+  threadId: z.string().optional(),
+  atSeq: seqSchema,
+  eventsFolded: seqSchema,
+  visibility: z.object({
+    spans: z.array(
+      z.object({
+        createdAt: seqSchema,
+        fromSeq: seqSchema,
+        throughSeq: seqSchema,
+        keepSurvivors: z.boolean(),
+        keepTurns: z.boolean(),
+      }),
+    ),
+  }),
+  loop: z.object({
+    state: z.object({
+      empty: z.boolean(),
+      lastSeq: seqSchema.optional(),
+      pending: z.array(
+        z.object({ type: z.literal('tool-called'), callId: z.string(), seq: seqSchema }),
+      ),
+      dispatched: setOf,
+      approvals: mapOf,
+      parked: mapOf,
+      cutShortSincePrompt: z.boolean(),
+      stoppedSincePrompt: z.boolean(),
+    }),
+    contextFromSeq: seqSchema.optional(),
+    lastVisibleSeq: seqSchema,
+    assistantRef: seqSchema.optional(),
+  }),
+  book: z.object({
+    dispatched: mapOf,
+    firstFacts: mapOf,
+    facts: z.array(z.object({ key: z.string(), kind: z.string(), seq: seqSchema })),
+    firstRetries: mapOf,
+    retries: z.array(z.object({ key: z.string() })),
+    observations: mapOf,
+    workspaceRecord: z.object({ prepared: z.boolean() }),
+    userSaidSeq: seqSchema,
+  }),
+  pending: z.object({
+    pending: z.array(
+      z.object({ inboxId: seqSchema, seq: seqSchema, at: z.string(), kind: z.string() }),
+    ),
+  }),
+  turn: z.object({
+    open: z.array(
+      z.object({
+        turnId: z.string(),
+        startedAt: z.string(),
+        seq: seqSchema,
+        prevEndSeq: seqSchema,
+      }),
+    ),
+    lastPromptSeq: z.number().int(),
+    lastStopSeq: z.number().int(),
+    lastAt: z.string().optional(),
+    lastEndSeq: seqSchema,
+    operatorBeforeLastEnd: z.boolean(),
+    operatorSinceLastEnd: z.boolean(),
+    work: z.object({
+      shells: z.array(z.unknown()),
+      agents: z.array(z.unknown()),
+      subscriptions: z.array(z.unknown()),
+    }),
+  }),
+  workspace: z.object({
+    retained: z.array(z.object({ event: z.object({ type: z.string() }), effective: seqSchema })),
+    latest: seqSchema,
+    position: seqSchema,
+    prepared: z.boolean(),
+    countsPrepared: z.boolean(),
+    setupReportPhases: z.array(z.string()),
+  }),
+  resize: z.object({ open: z.unknown().optional(), maxSettled: seqSchema.optional() }),
+  repair: z.object({
+    openMain: z.array(z.unknown()),
+    openChild: mapOf,
+    spawned: mapOf,
+    waits: waitsSchema,
+  }),
+  meter: z.object({ summaryAfterReading: z.boolean() }).loose(),
+  crew: z.object({ children: mapOf, openCalls: mapOf }),
+  commands: z.object({
+    names: mapOf,
+    consumed: z.array(z.unknown()),
+    unnamedOutcomeSeq: seqSchema,
+  }),
+  intake: z.object({ appliedRewindTargets: z.array(seqSchema) }),
+  marks: z.object({
+    firstPostedInboxId: seqSchema.optional(),
+    holdsWorktree: z.boolean(),
+    oomIncidentIds: z.array(z.string()),
+    fellBackAgents: z.array(z.string()),
+    owedStopScopes: mapOf,
+  }),
+  waits: waitsSchema,
+  postedAt: z.object({ recent: z.array(z.tuple([seqSchema, z.string()])) }),
+  facts: z.object({}).loose(),
+})
