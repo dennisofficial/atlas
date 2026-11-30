@@ -11,8 +11,8 @@ export type McpIconCandidates = { light: PodMcpIconRef[]; dark: PodMcpIconRef[] 
 const originOf = (url: string | undefined): string | undefined => {
   if (url === undefined) return undefined
   try {
-    const origin = new URL(url).origin
-    return origin === 'null' ? undefined : origin
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.origin : undefined
   } catch {
     return undefined
   }
@@ -21,7 +21,7 @@ const originOf = (url: string | undefined): string | undefined => {
 const websiteHostOf = (serverInfo: PodMcpServerInfo | undefined): string | undefined => {
   try {
     const parsed = new URL(serverInfo?.websiteUrl ?? '')
-    return parsed.protocol === 'https:' ? parsed.hostname.toLowerCase() : undefined
+    return parsed.protocol === 'https:' ? parsed.host : undefined
   } catch {
     return undefined
   }
@@ -32,7 +32,7 @@ const isAllowed = (args: {
   serverOrigin: string | undefined
   websiteHost: string | undefined
 }): boolean => {
-  if (DATA_IMAGE.test(args.icon.src)) return true
+  if (args.serverOrigin !== undefined && DATA_IMAGE.test(args.icon.src)) return true
   let parsed: URL
   try {
     parsed = new URL(args.icon.src)
@@ -41,7 +41,7 @@ const isAllowed = (args: {
   }
   if (parsed.protocol !== 'https:') return false
   if (args.serverOrigin !== undefined) return parsed.origin === args.serverOrigin
-  return args.websiteHost !== undefined && parsed.hostname.toLowerCase() === args.websiteHost
+  return args.websiteHost !== undefined && parsed.host === args.websiteHost
 }
 
 const edgesOf = (sizes: readonly string[] | undefined): number[] =>

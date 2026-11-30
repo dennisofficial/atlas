@@ -18,15 +18,6 @@ describe('iconHostOf', () => {
     expect(iconHostOf({ url: 'http://localhost:3000/mcp' })).toBe('localhost')
   })
 
-  it('falls back to the https website of the server', () => {
-    expect(iconHostOf({ serverInfo: { websiteUrl: 'https://Example.com/docs' } })).toBe(
-      'example.com',
-    )
-    expect(iconHostOf({ url: 'ftp://x.test', serverInfo: { websiteUrl: 'https://a.test' } })).toBe(
-      'a.test',
-    )
-  })
-
   it('answers nothing for a missing, malformed or non-https website', () => {
     expect(iconHostOf({})).toBeUndefined()
     expect(iconHostOf({ url: 'not a url' })).toBeUndefined()
@@ -73,13 +64,46 @@ describe('serverIconCandidatesOf', () => {
     expect(candidates.light.map((icon) => icon.src)).toEqual(['https://example.com/a.png'])
   })
 
-  it('refuses every https icon of a stdio server with no website', () => {
+  it('refuses every icon of a stdio server with no website', () => {
     const candidates = serverIconCandidatesOf({
       serverInfo: {
         icons: [{ src: 'https://example.com/a.png' }, { src: 'data:image/webp;base64,AA' }],
       },
     })
-    expect(candidates.light.map((icon) => icon.src)).toEqual(['data:image/webp;base64,AA'])
+    expect(candidates.light).toEqual([])
+    expect(candidates.dark).toEqual([])
+  })
+
+  it('never accepts a data uri from a server with no origin', () => {
+    const candidates = serverIconCandidatesOf({
+      serverInfo: {
+        websiteUrl: 'https://example.com',
+        icons: [{ src: 'data:image/png;base64,AAAA' }, { src: 'https://example.com/a.png' }],
+      },
+    })
+    expect(candidates.light.map((icon) => icon.src)).toEqual(['https://example.com/a.png'])
+  })
+
+  it('requires the website port to match as well as the host', () => {
+    const candidates = serverIconCandidatesOf({
+      serverInfo: {
+        websiteUrl: 'https://example.com:8443/docs',
+        icons: [
+          { src: 'https://example.com/a.png' },
+          { src: 'https://example.com:9443/a.png' },
+          { src: 'https://example.com:8443/a.png' },
+        ],
+      },
+    })
+    expect(candidates.light.map((icon) => icon.src)).toEqual(['https://example.com:8443/a.png'])
+  })
+
+  it('treats a non-http server url as having no origin', () => {
+    const candidates = serverIconCandidatesOf({
+      serverUrl: 'ftp://example.com/x',
+      serverInfo: { icons: [{ src: 'data:image/png;base64,AAAA' }] },
+    })
+    expect(candidates.light).toEqual([])
   })
 
   it('sorts raster before svg and then by distance from 64 px', () => {
