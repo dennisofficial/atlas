@@ -54,6 +54,14 @@ describe('run event content', () => {
     )
   })
 
+  it('says the subscription ended only when the event is flagged', () => {
+    expect(runEventContent(success)).not.toContain('ended')
+    expect(runEventContent({ ...success, subscriptionEnded: false })).not.toContain('ended')
+    expect(runEventContent({ ...success, subscriptionEnded: true })).toEndWith(
+      `${RUN_URL} This subscription has ended.`,
+    )
+  })
+
   it('renders as a system notice so it reads as delivery, not operator speech', () => {
     const block = runEventBlock(success)
     expect(block).toContain('kind="run-event"')

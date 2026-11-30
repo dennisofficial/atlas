@@ -7,7 +7,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { eventCatalogOf } from './event-catalog'
-import { GITHUB_RUN_PROVIDER, runTargetOf, type RunTarget } from './run-target'
+import { GITHUB_RUN_PROVIDER, runSelectorTitleOf, runTargetOf, type RunTarget } from './run-target'
 import { GITHUB_PROVIDER, labelOf, targetOf } from './target'
 
 const EVENT_LABEL: Readonly<Record<string, string>> = { ci: 'CI' }
@@ -24,7 +24,7 @@ const filterSummaryOf = (provider: string, events: readonly string[]): string =>
 }
 
 const runTitleOf = (target: RunTarget): string =>
-  target.kind === 'run' ? `run ${target.runId}` : `${target.workflow}@${target.branch}`
+  target.kind === 'run' ? `run ${target.runId}` : runSelectorTitleOf(target)
 
 export const presentPullRequest = (
   input: SubscriptionPresentationInput,

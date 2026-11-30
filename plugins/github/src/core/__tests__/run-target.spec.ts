@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   BAD_RUN_ID_ERROR,
+  noCommitError,
   NO_RUN_REPOSITORY_ERROR,
   parseRunTargetInput,
   runLabelOf,
@@ -135,6 +136,76 @@ describe('runTargetOf', () => {
     ]) {
       expect(runTargetOf(value)).toBeNull()
     }
+  })
+})
+
+const SHA = '9f2c1d4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d'
+const COMMITTED_AT = '2026-11-30T10:00:00.000Z'
+const COMMITTED_MS = Date.parse(COMMITTED_AT)
+
+describe('a commit-pinned selector', () => {
+  const pinnedSelector = {
+    kind: 'selector',
+    repo: REPO,
+    workflow: 'deploy.yml',
+    branch: 'release/2.0',
+    sha: SHA,
+    committedAt: COMMITTED_AT,
+  } as const
+
+  it('reads the stored sha and commit time', () => {
+    expect(runTargetOf(pinnedSelector)).toEqual(pinnedSelector)
+  })
+
+  it('refuses a sha or commit time that is half there or malformed', () => {
+    for (const extra of [
+      { sha: SHA },
+      { committedAt: COMMITTED_AT },
+      { sha: 'abc', committedAt: COMMITTED_AT },
+      { sha: SHA, committedAt: 'yesterday' },
+      { sha: 3, committedAt: COMMITTED_AT },
+    ]) {
+      expect(
+        runTargetOf({ ...pinnedSelector, sha: undefined, committedAt: undefined, ...extra }),
+      ).toBeNull()
+    }
+  })
+
+  it('writes the sha and the commit time in epoch milliseconds into the selector', () => {
+    expect(runSelectorOf(pinnedSelector)).toBe(
+      `#workflow:deploy.yml@release/2.0@${SHA}@${COMMITTED_MS}`,
+    )
+    expect(runTargetKey(pinnedSelector)).toBe(
+      `github.com/dltech/atlas#workflow:deploy.yml@release/2.0@${SHA}@${COMMITTED_MS}`,
+    )
+  })
+
+  it('round-trips through the selector, branch with slash and at sign included', () => {
+    for (const branch of ['main', 'release/2.0', 'user@work/x']) {
+      const target = { ...pinnedSelector, branch }
+      expect(runTargetOfSelector({ repo: REPO, selector: runSelectorOf(target) })).toEqual(target)
+    }
+  })
+
+  it('keeps a legacy selector without a commit readable', () => {
+    expect(runTargetOfSelector({ repo: REPO, selector: '#workflow:deploy.yml@main' })).toEqual({
+      kind: 'selector',
+      repo: REPO,
+      workflow: 'deploy.yml',
+      branch: 'main',
+    })
+  })
+
+  it('shows the short sha in the label and keys two commits apart', () => {
+    expect(runLabelOf(pinnedSelector)).toBe('dltech/atlas deploy.yml@release/2.0 9f2c1d4')
+    const newer = { ...pinnedSelector, sha: 'a'.repeat(40) }
+    expect(sameRunTarget(pinnedSelector, newer)).toBe(false)
+  })
+
+  it('says what to do when the branch has no commit', () => {
+    expect(noCommitError({ repo: 'o/r', branch: 'gone' })).toBe(
+      'No commit found on gone in o/r. Push it first, or pass #<run id>',
+    )
   })
 })
 

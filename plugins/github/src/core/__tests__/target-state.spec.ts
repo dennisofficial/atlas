@@ -135,6 +135,7 @@ describe('runStateOf', () => {
         status: 'completed',
         conclusion: 'failure',
         failedJobs: ['test (20)', 'typecheck'],
+        subscriptionEnded: true,
       },
     })
     noticeOf(state)
@@ -159,6 +160,7 @@ describe('runStateOf', () => {
         status: 'completed',
         conclusion: 'success',
         failedJobs: [],
+        subscriptionEnded: true,
       },
     })
     noticeOf(state)
