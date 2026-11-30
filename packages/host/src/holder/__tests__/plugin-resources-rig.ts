@@ -139,6 +139,7 @@ export const rig = (args: {
   beforeCall?: ((op: CallOp) => Promise<void>) | undefined
   beforeAppend?: ((drafts: Parameters<PluginPodContext['append']>[0]) => Promise<void>) | undefined
   beforeVersions?: (() => Promise<void>) | undefined
+  awaitBoundMs?: number | undefined
 }): Rig => {
   const daemon = args.daemon ?? daemonOf()
   const views = hostViewsOf({ hostViews: [], resources: args.resources })
@@ -217,6 +218,7 @@ export const rig = (args: {
     trace: args.trace,
     shared: args.shared === undefined ? undefined : sharedOf({ views, events: args.shared }),
     podReady: () => ready,
+    awaitBoundMs: args.awaitBoundMs,
     reconnect: (listener) => {
       readyListeners.add(listener)
       return () => {
@@ -270,6 +272,7 @@ export const stringResource = (args: {
   watch?: boolean
   cloud?: readonly ECloudSetting[] | undefined
   background?: boolean | undefined
+  awaitsCloudChange?: boolean | undefined
   pending?: Promise<string> | undefined
   announce?: ((value: string) => readonly { type: 'probe-observed'; label: string }[]) | undefined
   stale?: ((value: string) => boolean) | undefined
@@ -278,6 +281,7 @@ export const stringResource = (args: {
   schema: z.string(),
   ...(args.cloud === undefined ? {} : { cloud: args.cloud }),
   ...(args.background === undefined ? {} : { background: args.background }),
+  ...(args.awaitsCloudChange === undefined ? {} : { awaitsCloudChange: args.awaitsCloudChange }),
   ...(args.announce === undefined ? {} : { announce: args.announce }),
   ...(args.stale === undefined ? {} : { stale: args.stale }),
   ...(args.watch === true

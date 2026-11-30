@@ -23,6 +23,7 @@ export type ResourceSyncArgs = {
   shared: SharedResources | undefined
   reconnect: ReconnectWatch
   podReady(): boolean
+  awaitBoundMs?: number | undefined
   signal?: AbortSignal | undefined
 }
 
@@ -55,6 +56,7 @@ export class ResourceSync {
       trace: args.trace,
       shared: args.shared,
       podReady: () => this.args.podReady(),
+      awaitBoundMs: args.awaitBoundMs,
       waitOn: (wait) => this.waitOn(wait),
       initialOf: () => this.initial ?? this.refreshStart(),
       plannedOf: () => (this.refreshing === undefined ? undefined : this.planned),

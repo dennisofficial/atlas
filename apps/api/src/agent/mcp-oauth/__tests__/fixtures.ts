@@ -99,12 +99,13 @@ export const discoveryFetch = (
 export const seedCloudServer = async (args: {
   db: Db
   name: string
+  id?: string
   url?: string
   scope?: { userId: string } | { groupId: string } | { projectId: string }
   sealedSpec?: string
 }): Promise<void> => {
   await args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
-    id: `srv-${args.name}`,
+    id: args.id ?? `srv-${args.name}`,
     name: args.name,
     sealedSpec:
       args.sealedSpec ??
