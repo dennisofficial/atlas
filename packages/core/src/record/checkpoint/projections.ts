@@ -1,12 +1,18 @@
 import type { ThreadId } from '../../events/ids'
+import type { ESetupPhase } from '../../workspace/setup-notice'
 import type { InboxEntry } from '../inbox'
+import { meterOf } from '../views/meter-state'
 import { pendingMessagesOf, pendingNoticesOf } from '../pending-inputs'
 import { owedStopScopesOfFold } from './folds/f13-marks'
 import * as f05 from './folds/f05-turn'
+import * as f06 from './folds/f06-workspace'
+import * as f07 from './folds/f07-resize'
+import * as f14 from './folds/f14-waits'
 import * as f08 from './folds/f08-repair'
 import * as f10 from './folds/f10-crew'
 import * as f11 from './folds/f11-commands'
 import { type SpawnedChild } from './oracles/spawned-children'
+import { prepareAttemptOf } from './oracles/prepare-attempt'
 import {
   heldEndingIdsFrom,
   queuedPromptAtFrom,
@@ -100,3 +106,33 @@ export const crewChildrenOf = (state: HostState): readonly CrewChild[] =>
       : { settled: { status: child.ending.status, endedAt: child.ending.endedAt } }),
     answered: child.answered,
   }))
+
+export const workspaceStepsOfState = (state: HostState) => f06.workspaceStepsOfFold(state.workspace)
+
+export const setupInFlightOfState = (state: HostState): boolean =>
+  f06.setupInFlightOfFold(state.workspace)
+
+export const preparedBeforeOfState = (state: HostState): boolean => state.workspace.prepared
+
+export const setupPhasesOfState = (state: HostState): ReadonlySet<ESetupPhase> =>
+  new Set(state.workspace.setupReportPhases)
+
+export const prepareAttemptOfState = (args: {
+  state: HostState
+  resuming: boolean
+}): number | undefined =>
+  prepareAttemptOf({
+    events: args.state.workspace.retained.map((kept) => kept.event),
+    resuming: args.resuming,
+  })
+
+export const openPodResizeOfState = (state: HostState) => f07.openPodResizeOfFold(state.resize)
+
+export const resizeSettledOfState = (args: { state: HostState; generation: number }): boolean =>
+  f07.resizeSettledInFold({ fold: args.state.resize, generation: args.generation })
+
+export const meterOfState = (state: HostState) => meterOf(state.meter)
+
+export const waitingOfState = (state: HostState) => f14.waitingOfFold(state.waits)
+
+export const openShellCountOfState = (state: HostState): number => state.turn.work.shells.length

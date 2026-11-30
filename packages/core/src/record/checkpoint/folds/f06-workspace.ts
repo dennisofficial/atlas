@@ -1,3 +1,4 @@
+import type { ESetupPhase } from '../../../workspace/setup-notice'
 import type { RecordEvent } from '../../event'
 import {
   EWorkspaceStep,
@@ -22,7 +23,7 @@ export type WorkspaceFold = {
   position: number
   prepared: boolean
   countsPrepared: boolean
-  setupReportPhases: readonly string[]
+  setupReportPhases: readonly ESetupPhase[]
 }
 
 export const initial: WorkspaceFold = {
