@@ -60,8 +60,13 @@ The boot also keeps a 512 MiB `disk-reserve` file in the daemon home. The daemon
 first `ENOSPC`, so a full disk still journals the calls that free space.
 A pod starts at `AGENT37_DISK_GB`. The `pod-disk-grow` schedule runs every minute on Agent37's
 `disk_bytes` metric. It doubles the disk at 70% full when no turn is running, and at once when the
-disk is urgent (90% full, or less than 15% and 2 GB free), up to Agent37's 100 GB ceiling. A grow
-reboots the vm and keeps `/atlas`, and the pod is woken again afterwards. A pod already at that
+disk is urgent (90% full, or less than 15% and 2 GB free), up to Agent37's 100 GB ceiling.
+Agent37's metric counts bytes only, so the held session also watches the pod's own view of `/atlas`
+(statfs bytes and inodes, and any `ENOSPC` the daemon hit in the last 2 minutes) and requests the
+doubled disk at once when it is full (`disk-full-observer.ts`, `host/pod-disk-grow.port.ts`). Both
+paths go through `requestPodDiskResize`, which records the desired disk and dispatches `pod-resize`:
+in-flight calls are interrupted with a "disk resize" reason, the vm reboots and keeps `/atlas`, and
+the agent gets a `pod-resized` notice telling it to restart what it needs. A pod already at that
 ceiling gets one inbox nudge at 85% full and another at 95%, telling the agent to free space; the
 level is kept in the instance metadata and re-arms below 80%.
 A container that crash-loops (logs `health.running` false, `restart_count` 3 or more) while its

@@ -106,9 +106,4 @@ export const agent37DiskOf = (args: { client: Agent37Client }) => ({
       },
     })
   },
-  grow: async (growArgs: { instanceId: string; diskGb: number }): Promise<void> => {
-    // https://www.agent37.com/docs/agents-api/instances/resize — a disk-only grow keeps /atlas but
-    // reboots the vm, so it runs while the pod is idle and the caller re-wakes it afterwards.
-    await args.client.resize({ id: growArgs.instanceId, disk: growArgs.diskGb })
-  },
 })

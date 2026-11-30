@@ -11,6 +11,9 @@ export type PodCgroupCounters = {
   commandMemoryLimitBytes?: number | undefined
   diskUsedBytes?: number | undefined
   diskLimitBytes?: number | undefined
+  diskUsedInodes?: number | undefined
+  diskInodeLimit?: number | undefined
+  diskFullAt?: number | undefined
 }
 
 export type PodSample = {
@@ -24,6 +27,9 @@ export type PodSample = {
   commandRamLimitBytes?: number | undefined
   diskUsedBytes?: number | undefined
   diskLimitBytes?: number | undefined
+  diskUsedInodes?: number | undefined
+  diskInodeLimit?: number | undefined
+  diskFullAt?: number | undefined
 }
 
 const grown = (prev: number, next: number): number => Math.max(0, next - prev)
@@ -55,5 +61,8 @@ export const podSampleOf = (args: {
       : { commandRamLimitBytes: args.next.commandMemoryLimitBytes }),
     ...(args.next.diskUsedBytes === undefined ? {} : { diskUsedBytes: args.next.diskUsedBytes }),
     ...(args.next.diskLimitBytes === undefined ? {} : { diskLimitBytes: args.next.diskLimitBytes }),
+    ...(args.next.diskUsedInodes === undefined ? {} : { diskUsedInodes: args.next.diskUsedInodes }),
+    ...(args.next.diskInodeLimit === undefined ? {} : { diskInodeLimit: args.next.diskInodeLimit }),
+    ...(args.next.diskFullAt === undefined ? {} : { diskFullAt: args.next.diskFullAt }),
   }
 }

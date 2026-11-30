@@ -44,6 +44,7 @@ export const heldSessionDepsOf = (args: HeldDepsArgs): HeldSessionDeps => {
     turnEnded: holder.turnEnded,
     recordResume: args.recordResume,
     parkArchived: holder.parkArchived,
+    podDiskGrow: holder.podDiskGrow,
     onRuntimeReady: () => args.onRuntimeReady(args.lease.sessionId),
     ...(holder.operator === undefined
       ? {}

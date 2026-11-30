@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { ESessionStatus } from '@dltech/atlas-core'
 
 import { type PodDiskSweepDeps, runPodDiskGrow } from '../pod-disk-grow-run'
+import { EPodDiskResizeRequest } from '../pod-disk-resize-request'
 import { factsOf, fakeDeps, podOf } from './pod-disk-grow-run.fixtures'
 
 describe('runPodDiskGrow', () => {
@@ -60,14 +61,8 @@ describe('runPodDiskGrow', () => {
       waiting: 0,
       nudged: 0,
     })
-    expect(calls).toEqual([
-      'facts:pod-1',
-      'closeRun:pod-1',
-      'grow:inst-pod-1:40',
-      'recordDisk:pod-1:40',
-      'notice:pod-1:40',
-    ])
-    expect(lines.join('\n')).toContain('grew inst-pod-1 for pod-1 to 40 GB')
+    expect(calls).toEqual(['facts:pod-1', 'requestResize:pod-1:40'])
+    expect(lines.join('\n')).toContain('requested a disk resize of pod-1 (inst-pod-1) to 40 GB')
   })
 
   it('grows an urgent pod at once, whatever it is running', async () => {
@@ -87,37 +82,48 @@ describe('runPodDiskGrow', () => {
       waiting: 0,
       nudged: 0,
     })
-    expect(calls).toEqual([
-      'closeRun:pod-1',
-      'grow:inst-pod-1:40',
-      'recordDisk:pod-1:40',
-      'notice:pod-1:40',
-    ])
+    expect(calls).toEqual(['requestResize:pod-1:40'])
   })
 
-  it('closes the open run with the sandbox stopped before it grows, and never revokes', async () => {
+  it('never calls Agent37 itself: the pod-resize path owns the grow', async () => {
     const order: string[] = []
     const deps: PodDiskSweepDeps = {
       pods: async () => [podOf({ podSessionId: 'pod-1', usedGb: 17, limitGb: 20 })],
       facts: async () => factsOf({ state: ESessionStatus.Idle }),
-      closeRun: async () => {
-        order.push('closeRun')
-      },
-      grow: async () => {
-        order.push('grow')
-      },
-      recordDisk: async () => {
-        order.push('recordDisk')
-      },
-      notice: async () => {
-        order.push('notice')
+      requestResize: async () => {
+        order.push('requestResize')
+        return EPodDiskResizeRequest.Requested
       },
       ceilingNotice: async () => undefined,
       markNudged: async () => undefined,
       log: () => undefined,
     }
     await runPodDiskGrow({ deps, maxGb: 100 })
-    expect(order).toEqual(['closeRun', 'grow', 'recordDisk', 'notice'])
+    expect(order).toEqual(['requestResize'])
+  })
+
+  it.each([
+    [EPodDiskResizeRequest.AlreadyRequested, 'a disk resize is already requested'],
+    [EPodDiskResizeRequest.Redispatched, 'the pending disk resize was sent again'],
+    [EPodDiskResizeRequest.NoSession, 'no session for this pod'],
+    [EPodDiskResizeRequest.ShapeUnknown, 'the pod size is not known yet'],
+  ])('leaves a pod alone and says why when the request answers %s', async (answer, reason) => {
+    const starts: string[] = []
+    const { deps, lines } = fakeDeps({
+      pods: [podOf({ podSessionId: 'pod-1', usedGb: 17, limitGb: 20 })],
+      requestResize: async () => answer,
+      started: async ({ sessionId }) => {
+        starts.push(sessionId)
+      },
+    })
+    expect(await runPodDiskGrow({ deps, maxGb: 100 })).toEqual({
+      checked: 1,
+      grown: 0,
+      waiting: 0,
+      nudged: 0,
+    })
+    expect(starts).toEqual([])
+    expect(lines.join('\n')).toContain(reason)
   })
 
   it('reports the pod that restarted for its bigger disk with the size it grew from and to', async () => {
@@ -183,40 +189,6 @@ describe('runPodDiskGrow', () => {
     })
     expect(calls).toEqual([])
     expect(lines.join('\n')).toContain('disk figures are stale')
-  })
-
-  it('counts the grow as done when the notice fails, and logs the notice failure', async () => {
-    const { deps, lines } = fakeDeps({
-      pods: [podOf({ podSessionId: 'pod-1', usedGb: 17, limitGb: 20 })],
-      facts: async () => factsOf({ state: ESessionStatus.Idle }),
-      notice: async () => {
-        throw new Error('inbox is down')
-      },
-    })
-    expect(await runPodDiskGrow({ deps, maxGb: 100 })).toEqual({
-      checked: 1,
-      grown: 1,
-      waiting: 0,
-      nudged: 0,
-    })
-    expect(lines.join('\n')).toContain('inbox is down')
-  })
-
-  it('counts the grow as done when recording the disk fails, and logs it', async () => {
-    const { deps, lines } = fakeDeps({
-      pods: [podOf({ podSessionId: 'pod-1', usedGb: 17, limitGb: 20 })],
-      facts: async () => factsOf({ state: ESessionStatus.Idle }),
-      recordDisk: async () => {
-        throw new Error('the row is locked')
-      },
-    })
-    expect(await runPodDiskGrow({ deps, maxGb: 100 })).toEqual({
-      checked: 1,
-      grown: 1,
-      waiting: 0,
-      nudged: 0,
-    })
-    expect(lines.join('\n')).toContain('the row is locked')
   })
 
   it('skips a pod whose session the control plane no longer has', async () => {
@@ -335,8 +307,9 @@ describe('runPodDiskGrow', () => {
         podOf({ podSessionId: 'pod-1', usedGb: 17, limitGb: 20 }),
         podOf({ podSessionId: 'pod-2', usedGb: 18, limitGb: 20 }),
       ],
-      grow: async ({ instanceId }) => {
-        if (instanceId === 'inst-pod-1') throw new Error('a host move is in flight')
+      requestResize: async ({ podSessionId }) => {
+        if (podSessionId === 'pod-1') throw new Error('a host move is in flight')
+        return EPodDiskResizeRequest.Requested
       },
     })
     expect(await runPodDiskGrow({ deps, maxGb: 100 })).toEqual({

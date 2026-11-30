@@ -1,17 +1,16 @@
 import type { ControlPlane } from '@dltech/atlas-control'
 import { INBOX_KIND_EVENT, inboxEventPayloadOf } from '@dltech/atlas-core'
+import { POD_RESIZE_TASK_ID } from '@dltech/atlas-jobs/pod-resize'
 import {
   AGENT37_MAX_DISK_GB,
   agent37DiskOf,
   jobsControlPlaneOf,
   liveAgent37Client,
   POD_DISK_CEILING_LIFETIME_STEPS,
-  POD_DISK_GROWN_LIFETIME_STEPS,
   podDiskCeilingNotice,
-  podDiskGrownNotice,
   readPodRebootFacts,
   readPodsEnv,
-  recordSandboxRunClose,
+  requestPodDiskResize,
   runPodDiskGrow,
   type PodDiskGrowDeps,
   type PodDiskGrowSummary,
@@ -20,6 +19,7 @@ import {
 import { db } from '@dltech/atlas-db'
 import type { ProductAnalytics } from '@dltech/atlas-observability'
 import { serverObservability } from '@dltech/atlas-observability/node'
+import { tasks } from '@trigger.dev/sdk'
 import { triggerLog } from '../trigger-logger'
 import { capturePodDiskGrowStart } from './pod-disk-grow-analytics'
 
@@ -54,16 +54,17 @@ const depsOf = (args: {
       if (session === undefined) return undefined
       return await readPodRebootFacts({ plane: args.plane, session })
     },
-    closeRun: async (closeArgs) => {
-      await recordSandboxRunClose({ sessionId: closeArgs.podSessionId })
-    },
-    grow: (growArgs) => args.disk.grow(growArgs),
-    recordDisk: async (recordArgs) => {
-      await args.plane.recordPodDisk({
-        sessionId: recordArgs.sessionId,
-        diskGb: recordArgs.diskGb,
-      })
-    },
+    requestResize: (requestArgs) =>
+      requestPodDiskResize({
+        deps: {
+          plane: args.plane,
+          dispatch: async ({ payload, idempotencyKey }) => {
+            await tasks.trigger(POD_RESIZE_TASK_ID, payload, { idempotencyKey })
+          },
+        },
+        podSessionId: requestArgs.podSessionId,
+        diskGb: requestArgs.diskGb,
+      }),
     started: async (startedArgs) => {
       await capturePodDiskGrowStart({
         analytics: args.analytics,
@@ -71,19 +72,6 @@ const depsOf = (args: {
         sessionId: startedArgs.sessionId,
         diskGbFrom: startedArgs.diskGbFrom,
         diskGbTo: startedArgs.diskGbTo,
-      })
-    },
-    notice: async (noticeArgs) => {
-      await args.plane.post({
-        sessionId: noticeArgs.sessionId,
-        kind: INBOX_KIND_EVENT,
-        payload: inboxEventPayloadOf({
-          event: {
-            type: 'nudge',
-            text: podDiskGrownNotice(noticeArgs.diskGb),
-            lifetimeSteps: POD_DISK_GROWN_LIFETIME_STEPS,
-          },
-        }),
       })
     },
     ceilingNotice: async (ceilingArgs) => {

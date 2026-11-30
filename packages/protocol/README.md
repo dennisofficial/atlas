@@ -42,6 +42,7 @@ The ops are `exec` (`deadlineMs` and `shellId` background it at the deadline), `
 `stat`, `readFile`, `readBytes`, `readTextForEdit`, `readLink`, `readDirectory`, `writeFile`,
 `fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `searchFiles`, `grep` and the groups
 `changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
+`metrics.sample` events carry `podSampleSchema`: CPU, memory and OOM counters, plus the `/atlas` disk bytes and the optional inode figures `diskUsedInodes` and `diskInodeLimit`, and `diskFullAt` (epoch ms of the daemon's last ENOSPC write).
 
 `fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it streams the
 url to `<path>.part`, checks the size and renames.

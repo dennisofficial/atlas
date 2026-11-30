@@ -6,6 +6,7 @@ import type { LogPort } from '@dltech/atlas-observability'
 
 import type { HostBus, HostPresence, HostTimers, PodPeers, SessionRuntimeFactory } from './ports'
 import type { ParkArchivedPod } from './park-archived'
+import type { PodDiskGrowPort } from './pod-disk-grow'
 import type { PodControlClient } from './pod-control'
 import type { CommandHandlers, ControlHandlers } from './command-intake'
 import type { NotifyDispatch } from './notify-dispatch'
@@ -47,6 +48,7 @@ export type SessionHolderArgs = {
     | undefined
   notify?: NotifyDispatch | undefined
   parkArchived?: ParkArchivedPod | undefined
+  podDiskGrow?: PodDiskGrowPort | undefined
   turnEnded?: TurnEndedHook | undefined
   log?: LogPort | undefined
   onHostIdChanged?: (() => void) | undefined

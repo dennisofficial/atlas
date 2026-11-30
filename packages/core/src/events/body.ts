@@ -194,7 +194,13 @@ export type EventBody =
       triggeredBy?: string | undefined
     }
   | { type: 'nudge'; text: string; lifetimeSteps: number }
-  | { type: 'pod-resize-started'; vcpus: number; memoryGb: number; generation: number }
+  | {
+      type: 'pod-resize-started'
+      vcpus: number
+      memoryGb: number
+      diskGb?: number | undefined
+      generation: number
+    }
   | {
       type: 'pod-ran-out-of-memory'
       incidentId: string

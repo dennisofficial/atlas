@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { ECallStatus, EExecOutcome } from '@dltech/atlas-protocol'
 import { type CallJournal, ECallJournalState } from '@dltech/atlas-protocol/engine'
 
+import { lastDiskFullAt, resetDiskFullMark } from '../disk-full-mark'
 import { DISK_RESERVE_FILE, DiskCallStore, writeWithReserve } from '../disk-store'
 
 const doneJournal = (outputBytes: number): CallJournal => ({
@@ -168,6 +169,31 @@ describe('writeWithReserve', () => {
 
       expect(write.calls()).toBe(2)
       expect(existsSync(join(home, DISK_RESERVE_FILE))).toBe(false)
+    })
+  })
+
+  it('marks the disk full when a write gets ENOSPC', async () => {
+    await withHome(async (home) => {
+      resetDiskFullMark()
+      const before = Date.now()
+
+      await expect(
+        writeWithReserve({ home, write: failingOnce(diskFull()).write }),
+      ).rejects.toThrow('ENOSPC')
+
+      expect(lastDiskFullAt()).toBeGreaterThanOrEqual(before)
+      resetDiskFullMark()
+    })
+  })
+
+  it('does not mark the disk full for a failure that is not ENOSPC', async () => {
+    await withHome(async (home) => {
+      resetDiskFullMark()
+      const write = failingOnce(Object.assign(new Error('EIO'), { code: 'EIO' }))
+
+      await expect(writeWithReserve({ home, write: write.write })).rejects.toThrow('EIO')
+
+      expect(lastDiskFullAt()).toBeUndefined()
     })
   })
 

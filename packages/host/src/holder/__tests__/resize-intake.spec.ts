@@ -123,6 +123,22 @@ describe('a resize record that arrives while the intake drains', () => {
     expect(logTypes(rig.record)).toContain('pod-resized')
   })
 
+  it('interrupts with the disk resize reason when the start carries a disk', async () => {
+    const rig = await rigOf()
+    const startedId = await rig.post({ type: 'pod-resize-started', ...SHAPE, diskGb: 100 })
+    await rig.intake.prepare()
+
+    await handleResizeEntries({
+      entries: (await rig.inbox()).filter((entry) => entry.inboxId === startedId),
+      record: rig.record,
+      calls: rig.remoteCalls,
+      runId: () => toRunId('run-resize'),
+    })
+
+    expect(rig.remoteCalls.resizeReason()).toBe('the pod is restarting for a disk resize to 100 GB')
+    expect(rig.remoteCalls.resizeHeld()).toMatchObject({ generation: 3, diskGb: 100 })
+  })
+
   it('hands a resize record the lap had not read yet back to the lap instead of posting it', async () => {
     const rig = await rigOf()
     const resizedId = await rig.post({

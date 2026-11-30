@@ -1,6 +1,7 @@
 import { ESessionStatus, type PodRebootFacts } from '@dltech/atlas-core'
 
 import { type PodDisk, type PodDiskSweepDeps } from '../pod-disk-grow-run'
+import { EPodDiskResizeRequest } from '../pod-disk-resize-request'
 
 const GB = 2 ** 30
 
@@ -20,10 +21,8 @@ export const podOf = (args: {
 type FakeArgs = {
   pods: readonly PodDisk[]
   facts?: (podSessionId: string) => Promise<PodRebootFacts | undefined>
-  grow?: (args: { instanceId: string; diskGb: number }) => Promise<void>
-  recordDisk?: (args: { sessionId: string; diskGb: number }) => Promise<void>
+  requestResize?: (args: { podSessionId: string; diskGb: number }) => Promise<EPodDiskResizeRequest>
   started?: (args: { sessionId: string; diskGbFrom: number; diskGbTo: number }) => Promise<void>
-  notice?: (args: { sessionId: string; diskGb: number }) => Promise<void>
   ceilingNotice?: (args: {
     sessionId: string
     usedBytes: number
@@ -66,23 +65,14 @@ export const fakeDeps = (args: FakeArgs) => {
         podSessionId,
       )
     },
-    closeRun: async ({ podSessionId }) => {
-      calls.push(`closeRun:${podSessionId}`)
-    },
-    grow: async (growArgs) => {
-      calls.push(`grow:${growArgs.instanceId}:${growArgs.diskGb}`)
-      await (args.grow ?? (async () => undefined))(growArgs)
-    },
-    recordDisk: async (recordArgs) => {
-      calls.push(`recordDisk:${recordArgs.sessionId}:${recordArgs.diskGb}`)
-      await (args.recordDisk ?? (async () => undefined))(recordArgs)
+    requestResize: async (requestArgs) => {
+      calls.push(`requestResize:${requestArgs.podSessionId}:${requestArgs.diskGb}`)
+      return await (args.requestResize ?? (async () => EPodDiskResizeRequest.Requested))(
+        requestArgs,
+      )
     },
     started: async (startedArgs) => {
       await (args.started ?? (async () => undefined))(startedArgs)
-    },
-    notice: async (noticeArgs) => {
-      calls.push(`notice:${noticeArgs.sessionId}:${noticeArgs.diskGb}`)
-      await (args.notice ?? (async () => undefined))(noticeArgs)
     },
     ceilingNotice: async (ceilingArgs) => {
       calls.push(`ceilingNotice:${ceilingArgs.sessionId}:${ceilingArgs.percent}`)

@@ -12,6 +12,52 @@ const counters = (over: Partial<PodCgroupCounters> = {}): PodCgroupCounters => (
 })
 
 describe('podSampleOf', () => {
+  it('carries the inode figures of the disk when the counters have them', () => {
+    const sample = podSampleOf({
+      prev: counters(),
+      next: counters({ diskUsedInodes: 2_600_000, diskInodeLimit: 2_621_440 }),
+      intervalMs: 3_000,
+      vcpus: 4,
+      at: 1,
+    })
+    expect(sample.diskUsedInodes).toBe(2_600_000)
+    expect(sample.diskInodeLimit).toBe(2_621_440)
+  })
+
+  it('leaves the inode figures out when the counters lack them', () => {
+    const sample = podSampleOf({
+      prev: counters(),
+      next: counters(),
+      intervalMs: 3_000,
+      vcpus: 4,
+      at: 1,
+    })
+    expect('diskUsedInodes' in sample).toBe(false)
+    expect('diskInodeLimit' in sample).toBe(false)
+  })
+
+  it('carries the time of the last ENOSPC when the counters have it', () => {
+    const sample = podSampleOf({
+      prev: counters(),
+      next: counters({ diskFullAt: 1_700_000_000_000 }),
+      intervalMs: 3_000,
+      vcpus: 4,
+      at: 1,
+    })
+    expect(sample.diskFullAt).toBe(1_700_000_000_000)
+  })
+
+  it('leaves the ENOSPC time out when the counters lack it', () => {
+    const sample = podSampleOf({
+      prev: counters(),
+      next: counters(),
+      intervalMs: 3_000,
+      vcpus: 4,
+      at: 1,
+    })
+    expect('diskFullAt' in sample).toBe(false)
+  })
+
   it('reports cpu as a share of the provisioned vcpus', () => {
     const sample = podSampleOf({
       prev: counters({ usageUsec: 1_000_000 }),

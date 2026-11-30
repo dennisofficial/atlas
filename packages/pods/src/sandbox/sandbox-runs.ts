@@ -100,6 +100,15 @@ export const recordSandboxRunCloseForInstance = async (args: {
   }
 }
 
+export const reopenDiskGbOf = (args: {
+  latestDiskGb: number
+  desiredDiskGb: number | null | undefined
+  resizeError: string | null | undefined
+}): number => {
+  if (args.resizeError !== null && args.resizeError !== undefined) return args.latestDiskGb
+  return args.desiredDiskGb ?? args.latestDiskGb
+}
+
 export const recordSandboxRunReopenForInstance = async (args: {
   sandboxInstanceId: string
   at: number
@@ -115,7 +124,11 @@ export const recordSandboxRunReopenForInstance = async (args: {
       provider: latest.provider,
       vcpus: latest.vcpus,
       memoryGb: latest.memoryGb,
-      diskGb: latest.diskGb,
+      diskGb: reopenDiskGbOf({
+        latestDiskGb: latest.diskGb,
+        desiredDiskGb: session.podDesiredDiskGb,
+        resizeError: session.podResizeError,
+      }),
       sandboxInstanceId: latest.sandboxInstanceId,
       at: args.at,
     })

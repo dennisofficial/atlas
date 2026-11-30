@@ -4,6 +4,7 @@ export type PodResizeLogEvent = {
   generation?: number | undefined
   vcpus?: number | undefined
   memoryGb?: number | undefined
+  diskGb?: number | undefined
 }
 
 export enum EPodResizeProbe {
@@ -26,6 +27,7 @@ export type PodResizeOpen = {
   generation: number
   vcpus: number
   memoryGb: number
+  diskGb?: number | undefined
   startedAt: number
 }
 
@@ -43,7 +45,13 @@ export const openPodResize = (events: readonly PodResizeLogEvent[]): PodResizeOp
       vcpus !== undefined &&
       memoryGb !== undefined
     ) {
-      open = { generation, vcpus, memoryGb, startedAt: Date.parse(event.at) }
+      open = {
+        generation,
+        vcpus,
+        memoryGb,
+        ...(event.diskGb === undefined ? {} : { diskGb: event.diskGb }),
+        startedAt: Date.parse(event.at),
+      }
       continue
     }
     if (
