@@ -4,6 +4,7 @@ import {
   GITHUB_EVENT_RUN_ERROR,
   labelOf,
   NO_PULL_REQUEST_ERROR,
+  noCommitError,
   NO_REPOSITORY_ERROR,
   NO_RUN_ERROR,
   NO_RUN_FOR_PUSH_ERROR,
@@ -202,6 +203,38 @@ const runInCheckout = async (args: {
     : resolvedRun({ kind: 'run', repo, runId: args.runId })
 }
 
+type BranchTip = { sha: string; committedAt: string }
+
+const COMMIT_SHA = /^[0-9a-f]{40}$/
+
+const branchTipArgv = (args: { repo: string; branch: string }): readonly string[] => [
+  'api',
+  `repos/${args.repo.slice(GITHUB_HOST.length + 1)}/commits/${encodeURIComponent(args.branch)}`,
+  '--jq',
+  '{sha: .sha, at: .commit.committer.date}',
+]
+
+const branchTipOf = (text: string): BranchTip | null => {
+  try {
+    const { sha, at } = JSON.parse(text) as { sha?: unknown; at?: unknown }
+    if (typeof sha !== 'string' || !COMMIT_SHA.test(sha)) return null
+    if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null
+    return { sha, committedAt: new Date(at).toISOString() }
+  } catch {
+    return null
+  }
+}
+
+const readBranchTip = async (args: {
+  ctx: GhCtx
+  cwd?: string | undefined
+  repo: string
+  branch: string
+}): Promise<BranchTip | null> => {
+  const read = await runGh({ ctx: args.ctx, cwd: args.cwd, argv: branchTipArgv(args) })
+  return read.ok ? branchTipOf(read.text) : null
+}
+
 const selectorInCheckout = async (args: {
   ctx: GhCtx
   cwd?: string | undefined
@@ -212,7 +245,10 @@ const selectorInCheckout = async (args: {
   if (repo === null) return { error: GITHUB_EVENT_RUN_ERROR }
   const branch = args.branch ?? (await checkoutBranch(args))
   if (branch.length === 0) return { error: GITHUB_EVENT_RUN_ERROR }
-  return resolvedRun({ kind: 'selector', repo, workflow: args.workflow, branch })
+  const tip = await readBranchTip({ ctx: args.ctx, cwd: args.cwd, repo, branch })
+  if (tip === null)
+    return { error: noCommitError({ repo: repo.slice(GITHUB_HOST.length + 1), branch }) }
+  return resolvedRun({ kind: 'selector', repo, workflow: args.workflow, branch, ...tip })
 }
 
 export const resolveRunTarget = async (args: {

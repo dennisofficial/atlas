@@ -350,6 +350,7 @@ describe('GithubSubscriptionTargetStates', () => {
         status: 'completed',
         conclusion: 'failure',
         failedJobs: ['test (20)', 'lint'],
+        subscriptionEnded: true,
       },
     })
     expect(urls).toEqual([RUN_URL, JOBS_URL])

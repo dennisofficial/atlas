@@ -18,6 +18,7 @@ const GITHUB_PROVIDER_OF_KIND: Readonly<Record<string, string>> = {
 
 const RUN_SELECTOR = /^#run:(\d+)$/
 const WORKFLOW_SELECTOR = /^#workflow:(.+)@([^@]+)$/
+const PINNED_WORKFLOW_SELECTOR = /^#workflow:([^@]+)@(.+)@([0-9a-f]{40})@(\d+)$/
 
 export type SubscriptionLeaseInput = {
   repo: string
@@ -31,6 +32,22 @@ const legacyTargetOf = (row: SubscriptionRow): JsonValue => {
   if (row.kind === 'pull-request') return { repo, number: row.prNumber ?? 0 }
   const run = RUN_SELECTOR.exec(row.branch)
   if (run?.[1] !== undefined) return { kind: 'run', repo, runId: Number(run[1]) }
+  const pinned = PINNED_WORKFLOW_SELECTOR.exec(row.branch)
+  if (
+    pinned?.[1] !== undefined &&
+    pinned[2] !== undefined &&
+    pinned[3] !== undefined &&
+    pinned[4] !== undefined
+  ) {
+    return {
+      kind: 'selector',
+      repo,
+      workflow: pinned[1],
+      branch: pinned[2],
+      sha: pinned[3],
+      committedAt: new Date(Number(pinned[4])).toISOString(),
+    }
+  }
   const workflow = WORKFLOW_SELECTOR.exec(row.branch)
   if (workflow?.[1] !== undefined && workflow[2] !== undefined) {
     return { kind: 'selector', repo, workflow: workflow[1], branch: workflow[2] }
