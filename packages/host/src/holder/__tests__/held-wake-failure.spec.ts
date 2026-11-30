@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { chainEvents, toRunId, toThreadId, type RecordEventBody } from '@dltech/atlas-core'
+import {
+  WAKE_FAILURES_BEFORE_HOLD,
+  chainEvents,
+  toRunId,
+  toThreadId,
+  type RecordEventBody,
+} from '@dltech/atlas-core'
 
 import { LogPort, type LogEntry } from '@dltech/atlas-observability'
 
@@ -74,7 +80,7 @@ const failingRig = async () => {
 }
 
 describe('a sandbox wake that fails on a session prepared before', () => {
-  it('does not start another turn on its own when an interrupted turn is waiting to resume', async () => {
+  it('retries a failed wake once, then starts no turn on its own for an interrupted turn', async () => {
     const { rig, runtimesBuilt } = await failingRig()
     await seedSession(rig)
     await seedHistory({ rig, bodies: interruptedTurn, wantsHolder: true })
@@ -82,19 +88,20 @@ describe('a sandbox wake that fails on a session prepared before', () => {
     await rig.wake()
 
     await flushUntil({
-      check: async () => (await countOf({ rig, type: 'sandbox-wake-ended' })) >= 1,
+      check: async () =>
+        (await countOf({ rig, type: 'sandbox-wake-ended' })) >= WAKE_FAILURES_BEFORE_HOLD,
       attempts: 200,
     })
     await rig.flush()
     await rig.flush()
 
-    expect(await countOf({ rig, type: 'sandbox-wake-ended' })).toBe(1)
-    expect(await countOf({ rig, type: 'turn-started' })).toBe(1)
-    expect(runtimesBuilt()).toBe(1)
+    expect(await countOf({ rig, type: 'sandbox-wake-ended' })).toBe(WAKE_FAILURES_BEFORE_HOLD)
+    expect(await countOf({ rig, type: 'turn-started' })).toBe(WAKE_FAILURES_BEFORE_HOLD)
+    expect(runtimesBuilt()).toBeLessThanOrEqual(WAKE_FAILURES_BEFORE_HOLD)
     rig.holder.discard()
   }, 15_000)
 
-  it('does not start another turn on its own when a message was waiting', async () => {
+  it('retries a failed wake once, then starts no turn on its own for a waiting message', async () => {
     const { rig, runtimesBuilt } = await failingRig()
     await seedSession(rig)
     await seedHistory({ rig, bodies: [{ type: 'workspace-prepared' }], wantsHolder: false })
@@ -103,29 +110,26 @@ describe('a sandbox wake that fails on a session prepared before', () => {
     await rig.wake()
 
     await flushUntil({
-      check: async () => (await countOf({ rig, type: 'sandbox-wake-ended' })) >= 1,
+      check: async () =>
+        (await countOf({ rig, type: 'sandbox-wake-ended' })) >= WAKE_FAILURES_BEFORE_HOLD,
       attempts: 200,
     })
     await rig.flush()
     await rig.flush()
 
-    expect(await countOf({ rig, type: 'sandbox-wake-ended' })).toBe(1)
-    expect(await countOf({ rig, type: 'turn-started' })).toBe(1)
-    expect(runtimesBuilt()).toBe(1)
+    expect(await countOf({ rig, type: 'sandbox-wake-ended' })).toBe(WAKE_FAILURES_BEFORE_HOLD)
+    expect(await countOf({ rig, type: 'turn-started' })).toBe(WAKE_FAILURES_BEFORE_HOLD)
+    expect(runtimesBuilt()).toBeLessThanOrEqual(WAKE_FAILURES_BEFORE_HOLD)
     rig.holder.discard()
   }, 15_000)
 
-  it('runs a real new wake for the next message and answers it once the sandbox is up', async () => {
+  it('answers on its own when the retried wake comes up', async () => {
     let wakes = 0
-    let failFirstWake: () => void = () => undefined
-    const firstWake = new Promise<void>((resolve) => (failFirstWake = resolve))
     const rig = await makeRig({
       sandboxWake: WATCH,
       prepare: async () => {
         wakes += 1
-        if (wakes > 1) return { ok: true }
-        await firstWake
-        return { ok: false, reason: WAKE_FAILED }
+        return wakes > 1 ? { ok: true } : { ok: false, reason: WAKE_FAILED }
       },
     })
     await seedSession(rig)
@@ -133,18 +137,38 @@ describe('a sandbox wake that fails on a session prepared before', () => {
     await rig.post('hello')
     await rig.holder.start()
     await rig.wake()
-    await flushUntil({
-      check: async () => (await countOf({ rig, type: 'sandbox-wake-started' })) >= 1,
-      attempts: 200,
+
+    const answered = await flushUntil({
+      check: async () => (await countOf({ rig, type: 'assistant-said' })) >= 1,
+      attempts: 300,
     })
-    failFirstWake()
+    expect(answered).toBe(true)
+    expect(wakes).toBe(2)
+    rig.holder.discard()
+  }, 15_000)
+
+  it('runs a real new wake for the next message after the retry failed too', async () => {
+    let down = true
+    const rig = await makeRig({
+      sandboxWake: WATCH,
+      prepare: async () => (down ? { ok: false, reason: WAKE_FAILED } : { ok: true }),
+    })
+    await seedSession(rig)
+    await seedHistory({ rig, bodies: [{ type: 'workspace-prepared' }], wantsHolder: false })
+    await rig.post('hello')
+    await rig.holder.start()
+    await rig.wake()
     await flushUntil({
-      check: async () => (await countOf({ rig, type: 'sandbox-wake-ended' })) >= 1,
+      check: async () =>
+        (await countOf({ rig, type: 'sandbox-wake-ended' })) >= WAKE_FAILURES_BEFORE_HOLD,
       attempts: 200,
     })
     await rig.flush()
-    expect(wakes).toBe(1)
+    await rig.flush()
+    expect(await countOf({ rig, type: 'sandbox-wake-ended' })).toBe(WAKE_FAILURES_BEFORE_HOLD)
+    expect(await countOf({ rig, type: 'assistant-said' })).toBe(0)
 
+    down = false
     await rig.post('are you there')
     await rig.wake()
     const answered = await flushUntil({
@@ -152,9 +176,7 @@ describe('a sandbox wake that fails on a session prepared before', () => {
       attempts: 300,
     })
     expect(answered).toBe(true)
-    expect(wakes).toBe(2)
-    expect(await countOf({ rig, type: 'turn-started' })).toBe(2)
-    expect(await countOf({ rig, type: 'sandbox-wake-ended' })).toBe(1)
+    expect(await countOf({ rig, type: 'sandbox-wake-ended' })).toBe(WAKE_FAILURES_BEFORE_HOLD)
     rig.holder.discard()
   }, 15_000)
 })
