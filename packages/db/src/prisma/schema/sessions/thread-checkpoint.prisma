@@ -1,0 +1,18 @@
+// use prisma-8
+model ThreadCheckpoint {
+  threadId      String
+  atSeq         Int
+  headHash      String
+  foldVersion   String
+  digest        String
+  state         String
+  stateBytes    Int
+  eventsFolded  Int
+  pendingInputs Int
+  owesEnding    Boolean
+  epoch         Int
+  createdAt     TimestamptzJsDate(3)
+  thread        Thread              @relation(fields: [threadId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ThreadCheckpoint_pkey")
+
+  @@id([threadId, atSeq], map: "ThreadCheckpoint_pkey")
+}
