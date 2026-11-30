@@ -36,10 +36,16 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - Required: `DAEMON_SECRET`, `SECRETS_ENCRYPTION_KEY`, `ATLAS_API_ORIGIN`.
 - Optional: `AGENT37_API_KEY`/`AGENT37_TEMPLATE_ID`, `AGENT37_CPU`, `AGENT37_MEMORY_GB`,
   `AGENT37_DISK_GB`, `ATLAS_DAEMON_BUNDLE`, `AGENT_HOST_PUBLIC_URL`.
+- `PodsEnv.agent37` is `null` unless both `AGENT37_API_KEY` and `AGENT37_TEMPLATE_ID` are set.
+- Defaults: 2 vCPUs, 4 GB memory, 20 GB disk, and `https://api.byatlas.io` for the public URL.
 
 ### Reach a sandbox
 
-- `sandboxProviderOf({ env, db })` builds the Agent37 provider from the env, or `null` when the env holds no Agent37 key.
+- `sandboxProviderOf({ env, db })` builds the Agent37 provider from the env, or `null` when
+  `env.agent37` is `null`.
+- `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A `wake` that
+  fails, or that takes longer than `WAKE_DEADLINE_MS` (5 minutes), throws `SandboxUnavailableError`
+  from `@dltech/atlas-host`. An Agent37 capacity failure gets a message that names the next step.
 - `sandboxSleeperOf({ config, sandbox })` and `sandboxResizerOf({ config, sandbox })` take a
   `SandboxConfigSource`.
 - `podSleeperOf({ env, db })` and `podResizerOf({ env, db })` wire the provider and the config
@@ -60,6 +66,17 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   and the vcpus, memory and disk the session asked for.
 - `sandboxConfigSourceOf({ db, env })` gives the read as a `SandboxConfigSource`.
 - `SessionNotFoundError` is what an unknown session raises.
+- A session whose credential source is not the platform reads as `{ configured: false }`.
+
+### Name and locate a sandbox
+
+- `sandboxNameOf(sandboxSessionId)`, `isPodSandboxName(name)` and `podSessionIdOfSandboxName(name)`
+  convert between a pod session id and its sandbox name (`POD_SANDBOX_PREFIX`).
+- `SANDBOX_HOME_PATH`, `WORKSPACES_PATH` and `workspaceDirectoryOf({ remoteUrl })` give the paths
+  inside a sandbox. `githubCloneUrlOf(repo)` gives a clone URL.
+- `DAEMON_BUNDLE_ROUTE` and `DAEMON_VERSION_HEADER` name the daemon bundle route and its version
+  header.
+- `new SecretCipher(key)` encrypts and decrypts a stored secret with `encrypt` and `decrypt`.
 
 ### Run a pod job
 
@@ -95,7 +112,7 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 - `pods({ now })` gives the live pods, the retirable ones and their sessions.
 - `podStillRetirableIn({ tx, podSessionId, now })` re-checks one pod inside its fence.
-- `sweepPods`, `planPods` and `uniqueScopes` stop and delete the pods nothing can reach.
+- `sweepPods` and `planPods` stop and delete the pods nothing can reach.
 - `endPodTerminals({ podSessionIds })` closes the terminal rows of a retired pod.
 - `ARCHIVED_SANDBOX_GRACE_MS` is the six-hour grace both sweeps measure from `archivedAt`.
 

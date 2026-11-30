@@ -61,6 +61,7 @@ A sign-in card links to a browser-return start link (`/return/start/<state>`), n
 Each surface opens it with its browser-return opener and reads the result at once; the durable result
 arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
 - `signInRetryTextOf(server)` (`/client`): the operator message a failed card's "Try again" sends.
+- `signInResolutionsOf({ sessionId, pending, rows, now })`: the `mcp-sign-in-resolved` events that the server rows settle. A `connected` row gives `connected`. A `failed` row gives `failed` with its reason. A link past its `expiresAt` gives `failed` with `LINK_EXPIRED_REASON`.
 
 ## Plugin contributions
 
@@ -108,7 +109,7 @@ import { definePlugin } from '@dltech/atlas-plugin-sdk'
 definePlugin({
   name: 'mcp',
   ...mcpCoreSlots,
-  pod: mcpPod({ config: mcpServerPort() }),
+  pod: mcpPod({ config: mcpServerPort(hostEnv) }),
   control: mcpControl,
   client: mcpClient,
   transport: 'stream',
@@ -119,7 +120,7 @@ definePlugin({
 
 - A server name holds only letters, digits, underscores and hyphens, because the model reads it verbatim in a tool name.
 - A server that is not disabled needs a `transport`.
-- The sources rank in this order, from lowest to highest: cloud user, cloud group, cloud project. A later source wins a name.
+- A `McpConfigPort` returns its rows from the lowest rank to the highest: user, group, project. A later row wins a name.
 - Import `@dltech/atlas-plugin-mcp/pod` in the pod only. It starts processes and opens sockets.
 
 ## See also

@@ -6,12 +6,13 @@
 - `clipText` (`slice(0, limit - 1)…`): core `pr-event-block`, `loop-watch`, classifier `adjudicate`, `verdict`, `from-events` and client `pr-event-line` now use `@dltech/atlas-core` (`packages/core/src/text/clip-text.ts`).
 - Shell/service name "trimmed description, else the command": plain form (tui `shellNameLabel`, `serviceNameLabel`, client rewind `shellLabelOf`) → core `shellName`; quoted form (`"name"` else `` `command` ``; client `shell-ended-line`, `service-ended-line`, `shell-lines`) → core `quotedShellName` (`packages/core/src/shells/label.ts`).
 - Context window label (`200k` / `1.5M`): web `threads/data/model-options.ts` and mobile `composer/model-options.ts` now use core `contextWindowLabel` (`packages/core/src/models/context-window-label.ts`). Mobile's effort ladder and labels now come from core `EFFORT_LADDER` / `EFFORT_RUNG_LABEL`.
+- Relative time: mobile `lib/relative-time.ts` (deleted) now uses client `settings/account/relative-time.ts` `relativeTime`; web `settings/data/shared/relative-time.ts` re-exports client `settings/relative-time.ts` `relativeTimeOf`.
 - `oneLine` (`\s+` → space, trim): also control `session-summary`, client `session-rewind`, tui `services-model`, `rewind-model`, `transcript-peek`, quality `typescript-parser`, api `agent-tools/grep`; tui `store/sidebar-text.ts`, `sidebar/crew.tsx`, `lost-children-model.ts`, `lost-shells-model.ts`, `shells-model.ts`, web `details/crew-model.ts`, `data/processes-model.ts` and core `shells/label.ts`, `shells/fallback-shell-name.ts`, `agents/name.ts`, `agents/label.ts`, `naming/session-title.ts`, `classifier/verdict.ts` now use `@dltech/atlas-core` (`packages/core/src/text/one-line.ts`).
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
 - `packages/ui/src/ai/context.tsx` `formatTokens` (`1.0M`, no billions): `packages/ui` has no Atlas imports by design, and its output differs. Folding it in is a product change, not a dedupe.
-- Relative time: web `settings/data/shared/relative-time.ts` (7-day weeks, years, `—` for invalid input) and prototype `new-project-repos.ts` (no week tier) differ on ages callers actually hit.
+- Relative time: web/client `relativeTimeOf` (7-day weeks, years, `—` for invalid input) and prototype `new-project-repos.ts` (no week tier) differ on ages callers actually hit.
 - `clip` variants `core/compaction/render-range.ts` (keeps `limit` chars), `core/web/render.ts` (trimEnd) and `client/transcript/tools/reading.ts` (code-point safe) do different jobs.
 - `oneLine` in `core/memory/index-render.ts` (newlines only, no trim) does a different job from the `\s+` collapsers.
 - `\s+` folders that cannot call core: `packages/db` `transaction-deadline.ts` (no core dependency), `packages/ui` fixtures (no Atlas imports), `packages/github` query-count spec (no trim, test-only).
@@ -23,7 +24,7 @@
 ## Backlog (ranked)
 
 1. Last inline `\s+` folders: tui `ui/components/services.tsx:67` (`snapshot?.command` fold; needs a render spec to pin it first) and wire `upload-name.ts:15` (inside a longer cleaner chain; v1 side).
-2. Relative time: mobile `lib/relative-time.ts` and web `settings/data/personal/relative-time.ts` give identical output (only the argument keys differ) → `packages/core`.
+2. Relative time, two ladders: client `relativeTime` (ms, weeks from 14 d, months from 8 w, no years, invalid → `just now`) vs client `relativeTimeOf` (rounded seconds, weeks from 7 d, years, invalid → `—`). Labels differ on ages callers hit, so merging them is a product call.
 3. `parseRepoInput`, identical in web and prototype `new-project-repos.ts`; no package is shared by both apps yet, so it needs a home decision.
 4. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64` (first+last vs first two words; `?` vs `''` for empty). Not behaviour-preserving, so it needs a product call.
 5. PR state → icon/label/tone tables (5 web copies plus mobile and tui): aria labels and unknown-state handling diverge.
@@ -80,3 +81,10 @@
 - Backlog item 2: `contextLabelOf` (web, mobile; same expression) → core `contextWindowLabel`. Mobile `EFFORT_LADDER` / `EFFORT_LABELS` → core `EFFORT_LADDER` / `EFFORT_RUNG_LABEL` (same rungs, order and words; the capitalising fallback stays in mobile). Core, not `@dltech/atlas-ui/ai/model-selector`: that subpath pulls DOM components into React Native.
 - Pinned first with web and mobile context-label tables (k rounding, 999 999 → `1000k`, `1.5M`) and mobile effort label, ladder-order and `knownEffortOf` cases; then a core table spec.
 - Mutation-checked 5 ways (`>` for `>=`, no M decimal, floor for k, empty mobile label map, swapped xhigh/max): each fails at least one caller spec; restored byte for byte.
+
+### 2026-11-30
+
+- No open PRs at claim time (#3249 is this run).
+- Backlog item 2: mobile `relativeTime` → client `relativeTime` (`Date.parse(x)` and `new Date(x).getTime()` agree for every string; mobile always passes `now`). Web shared `relativeTimeOf` was byte-identical to client `relativeTimeOf` → re-export.
+- Pinned first: client `relativeTimeOf` table spec, web `relativeTimeOf` + `daysUntil` spec, client `relativeTime` boundary table, mobile 14 d / 8 w boundaries (all green on main).
+- Mutation-checked 7 ways (round→floor, no year tier, invalid label, week threshold, month threshold, ceil→floor, mobile `at:` key → typecheck); each fails; restored byte for byte.

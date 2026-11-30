@@ -10,7 +10,9 @@ The headless client library that web, the TUI and the mobile app share.
 - The pod channel contract: the delta channel type, its frame codecs and the tool requests on it.
 - The transcript model: the rows of a turn, the tool runs and the thinking folds.
 - The crew readout and the sidebar partition: sub-agent state, background work, teammate nesting.
-- The session rewind, the composer image upload and draft, the message input and the device login.
+- The session rewind, the composer image upload and draft, the message input and the Atlas Cloud device login.
+- The browser return: the PKCE pair, the return store and, for Bun clients, the loopback listeners.
+- The settings logic that web and the mobile app share: the pages, the scopes, the drafts and the copy of each page.
 - The chat step types for the AI SDK.
 
 ## Does not own
@@ -29,7 +31,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/crew`                     | The crew readout, the sub-agent state and the background work.                                                                                                                |
 | `@dltech/atlas-client/session`                  | The session create input, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.                |
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
-| `@dltech/atlas-client/settings`                 | The settings page and section lists, and the agent, models, appearance, instructions, memory, skills, notifications, project, group, sandbox and pull-request settings logic. |
+| `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                             |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                  |
 | `@dltech/atlas-client/transcript`               | The transcript rows, the tool runs and the turn rows.                                                                                                                         |
@@ -49,22 +51,43 @@ The headless client library that web, the TUI and the mobile app share.
   `ESessionConnection` state. `HYDRATE_TIMEOUT_MS` bounds the first load at six seconds. `hydrated` resolves to `{ outcome, ms }`; stream follows report the `EStreamCacheOutcome` and optional `hydrateMs` to the server. Each subscribe also sends the preceding subscription's non-zero `writeFailures` (including retries), `skippedEvents`, `unreadableBase` and true `degraded` from `takeHealth()`; counts reset when read, while degraded stays true for the follower's lifetime, including memory reopens, and a new follower after app restart starts clean. `checkpoint()` saves the snapshot to the log at once; the follower also saves at a tail base, on the first live page and when its subscription closes.
   `createSessionsFeed({ follow, write })` holds the list.
 - `StreamTransport`, `StreamScheduler`, `StreamNetworkSignal`, `systemStreamScheduler`,
-  `browserNetworkSignal`: the ports that a surface supplies.
+  `browserNetworkSignal`: the ports that a surface supplies. `StreamTransport.events` is optional.
+- `loadOlder()` on a follower adds one older page to the window and resolves the number of events it added. It reads the log first, then `StreamTransport.events`. It resolves `0` when no older event is visible. A later call continues below the events that it already scanned.
 - `nestPeers(rows)` nests each teammate under its spawner. `peerBucketOf({ row })` and
   `EPeerBucket` give a row's bucket; `splitTeammates(rows)` gives its active and done teammates.
 
-### List settings
+### Navigate settings scopes
 
-- `accessFileEditorOf`, `loadAccessFileEditor`, `accessFileEditorDirty` and `clearAccessFileEditor`: keep file editing separate from its reveal preview, preserve unsaved contents or mode changes until confirmed, and clear plaintext when editing ends.
-- `accessGrantNameValid`, `accessGrantDraftValid`, `secretNameInvalid` and `secretDraftValid`: shared grant and secret form predicates. The grant draft adds length limits to the web form's name predicate.
-- `beginRevealRequest`, `cancelRevealRequest`, `revealRequestPending` and `acceptRevealRequest`: the reveal request state machine. Cancelled or superseded results cannot be accepted.
+- `ESettingsScopeKind`, `TSettingsScopeRef`, `settingsScopeBasePath(scope)`, `settingsPageHref({ scope, page })`,
+  `settingsLocationOfPath(pathname)`, `settingsPagesOf(scope)`, `firstSettingsPageOf(scope)` and
+  `isSameSettingsScope({ a, b })`: the personal, group and project scopes, their routes and their pages.
+- `settingsHrefAtScope({ from, to })`: the route that a scope switch lands on. It keeps the current page when the
+  target scope has that page. The personal `ESettingsPage.Integrations` page and the shared `mcp` page map to each other.
+  Otherwise it gives the first page of the target scope.
+- `scopeDirectoryOf({ userName, groups, projects })`, `entryOfScope({ directory, scope })`,
+  `breadcrumbOf({ directory, scope, projects })`, `filterScopeDirectory({ directory, query })`: the scope
+  picker rows (`name`, `caption`, `detail`), the breadcrumb of a scope, and a search over groups and projects.
+- `settingsPageDescriptionOf({ kind, page })`: the description of a settings page for a scope kind, or `null`.
+- `valueSourceOf({ current, layers, builtInLabel, page })`: where a setting value comes from. It gives an
+  `EValueSourceState` (`Set` or `Inherited`) and the chain of layer rows with the winner and a link to each layer.
+  It throws when `layers` has no `current` layer.
+- `valueSourceParamOf({ title, source })`, `valueSourceSheetOfParam(raw)`: carry a chain in one route
+  parameter, and read it back. A missing or malformed parameter gives `null`.
+- `listItemSourceOf({ current, rowLayer, layers, page })`, `isListItemShadowed({ source, rowLayer })`,
+  `listItemSourceHrefOf({ source, rowLayer })`, `scopeOfLayer({ layer, owner })`: the same chain for a list row
+  that one layer defines and a higher layer can override.
+- `sandboxSourcesOf({ layers, own })`, `sizeLabelOf(size)`, `diskLabelOf(diskGb)`, `SANDBOX_PAGE`: the size and
+  disk chains of a sandbox owner. `sandboxUsageOf({ usage, viewer })` and `ESandboxUsageSubject`: the rows that
+  name each group or project that overrides the sandbox, and a footer for the projects that inherit it.
+
+### List settings
 
 - `ESettingsPage`, `SETTINGS_NAV`, `labelOfPage(page)`, `filterNav({ groups, query })`: the user-level
   settings pages, in nav groups, labelled and searchable by label or keyword. `filterNav` keeps whatever a surface adds
   to an item, such as its icon.
 - `EProjectSettingsSection`, `PROJECT_SECTIONS`: the project settings sections in web order.
-- `GROUP_SECTIONS`, `TGroupSection`: the group settings sections, which are the project sections
-  without the project-only ones.
+- `GROUP_SECTIONS`, `TGroupSection`: the group settings sections. They are the project sections
+  without `EProjectSettingsSection.PullRequests`.
 - `ESettingFieldKind`, `ISettingField`, `fieldValuesFrom({ fields, values })`, `fieldChanges({ saved, draft })`:
   the toggle, choice, range and text rows a settings page renders, read from and diffed into flat
   setting keys. `CONTEXT_FIELDS`, `EXPERIMENTAL_FIELDS`, `QUALITY_FIELDS` and
@@ -99,6 +122,13 @@ The headless client library that web, the TUI and the mobile app share.
   `memoryScopeOptionsOf(groups)`, `memoryScopeHintOf(group)`, `memoryClearDescriptionOf(group)`,
   `memoryKeyInput(key)`, `formatMemoryDate(updatedAt)`: the memory scopes, their rows, and the copy
   around them. `selectedMemoryNamesOf({ selected, memories })`, `memorySelectionOf({ selectedNames, name, selected })` and `memoryDeleteTitleOf(count)` share bulk selection and deletion copy.
+- `NOTIFY_MOMENTS`, `notifyEventKey(moment)`, `NotificationSettings`, `notificationsFrom(values)`,
+  `notificationChanges({ saved, draft })`, `withDeviceZone(settings)`, `QUIET_HOUR_OPTIONS`,
+  `NOTIFY_TIMEZONE_KEY` and the quiet-hour keys: the notification moments, quiet hours and their
+  time zone. `NOTIFY_DEVICE_KIND_LABELS`, `notifyDeviceDetailOf({ kind, enabled })`,
+  `withDeviceEnabled(args)`: a registered device's row and its pending switch.
+- `timezoneNames()`, `timezoneChoicesOf({ query, selected })`, `deviceTimezone()`: the time-zone
+  list, common zones first, searched as a user types.
 - `pickedAdditionalRepository({ repositories, mainRepository, index, value })` applies a repository picker result to an overview draft, rejects duplicate or malformed names, and keeps the additional-repository limit.
 - `repoChoices({ repos, query })`, `parseRepoInput(raw)`, `additionalRepoChoices({ repos, query, taken })` and `repositoryPickerChoices({ repos, query, taken })`: search GitHub repositories, accept pasted GitHub links, and exclude repositories already used by a project. The picker excludes all taken names, even when they match the search exactly.
 
@@ -133,24 +163,19 @@ The headless client library that web, the TUI and the mobile app share.
   `layersBelowOf(layer)`, `shadowedBelowOf(args)`, `inheritedIdsOf(args)`, `LayerRef`: how an inherited
   layer, its owner and its shadow are named.
 
-- `NOTIFY_MOMENTS`, `notifyEventKey(moment)`, `NotificationSettings`, `notificationsFrom(values)`,
-  `notificationChanges({ saved, draft })`, `withDeviceZone(settings)`, `QUIET_HOUR_OPTIONS`,
-  `NOTIFY_TIMEZONE_KEY` and the quiet-hour keys: the notification moments, quiet hours and their
-  time zone. `NOTIFY_DEVICE_KIND_LABELS`, `notifyDeviceDetailOf({ kind, enabled })`,
-  `withDeviceEnabled(args)`: a registered device's row and its pending switch.
-- `timezoneNames()`, `timezoneChoicesOf({ query, selected })`, `deviceTimezone()`: the time-zone
-  list, common zones first, searched as a user types.
-
 ### Provider accounts and classifier
 
 - `PROVIDER_CATALOGUE`, `providerGroupsOf`, `providerAccountDetailOf`, `providerKeyMaskOf`, `planNameOf`: provider choices, account groups and account labels.
 - `EKeyDialogMode`, `providerKeyReady`, `providerKeyResult`: API-key form validation and trimmed save values.
-- `createProviderSignIn`, `EProviderSignInState`, `pollSignInUntilSettled`: the paste-code and device-code sign-in state machine, with surface-supplied API, browser and clock ports.
+- `createProviderSignIn`, `EProviderSignInState`, `EBrowserSignInResult`, `pollSignInUntilSettled`: the provider sign-in state machine, with surface-supplied API, opener and clock ports. It runs the optional `browser` port first. When that port is absent or answers `EBrowserSignInResult.Fallback`, it runs the paste-code or device-code flow.
 - `providerUsageWindowsOf`, `providerUsageAgeOf`: plan usage meter values and stale-read text.
 - `classifierSettingsFrom`, `classifierChanges`, `classifierModelItems`, `classifierAvailabilityIn`, `classifierStatusOf`, `classifierSuggestionOf`, `classifierFeaturesOf`, `classifierTestLineOf`: classifier drafts, availability, suggestions and status text.
 
 ### Access grants, secrets and file mounts
 
+- `accessFileEditorOf`, `loadAccessFileEditor`, `accessFileEditorDirty` and `clearAccessFileEditor`: keep file editing separate from its reveal preview, preserve unsaved contents or mode changes until confirmed, and clear plaintext when editing ends.
+- `accessGrantNameValid`, `accessGrantDraftValid`, `secretNameInvalid` and `secretDraftValid`: shared grant and secret form predicates. The grant draft adds length limits to the web form's name predicate.
+- `beginRevealRequest`, `cancelRevealRequest`, `revealRequestPending` and `acceptRevealRequest`: the reveal request state machine. Cancelled or superseded results cannot be accepted.
 - `accessFileValidation`, `AccessFileDraft`, `EditingFile`: shared file draft validation and save payload, including scope path rules, byte limit and permissions.
 - `parseFileMode`, `formatFileMode`, `DEFAULT_MODE_TEXT`, `pickerChoices`, `TreeEntry`: octal mode labels and ranked repository path suggestions.
 
@@ -163,8 +188,9 @@ The headless client library that web, the TUI and the mobile app share.
 ### Read an account and its signed-in devices
 
 - `createAuthAccountApi({ baseUrl, token, fetchFn })`: the better-auth REST calls a surface makes
-  with a bearer token — the current session, the name, the sessions, the sign-in methods, the unlink,
-  the revoke and the reset-link request. `AuthAccountError` carries the status and the code.
+  with a bearer token: the current session, the name, the sessions, the sign-in methods, the unlink,
+  the revoke of one session or of all other sessions, and the reset-link request. `AuthAccountError`
+  carries the status and the code.
 - `relativeTime({ from, now })`, `shortDate(iso)`, `monthYear(iso)`: elapsed and calendar labels.
 - `deviceNameOf(userAgent)`, `deviceKindOf(userAgent)`, `toDevice(args)`, `signedInDevicesOf(args)`
   and `EDeviceKind`: one session row, its device name and kind, and the current device first.
@@ -177,9 +203,11 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Read MCP and GitHub settings
 
-- `McpScope`, `mcpServersInputOf({ scope })`, `mcpServerPutInputOf({ scope, draft })`,
-  `mcpOauthScreenOfScope(scope)` and `mcpOauthServersInputOf(scope)`: the layer an MCP page reads and
-  writes, and the screen its sign-in returns to, at user, project or group scope.
+- `McpScope`, `mcpServersInputOf(scope)`, `mcpServerPutInputOf({ scope, draft })` and
+  `mcpOauthScreenOfScope(scope)`: the layer an MCP page reads and writes, and the screen its sign-in
+  returns to, at user, project or group scope. A project or group `McpScope` names its owner as `id`.
+- `McpOauthScope`, `mcpOauthServersInputOf(scope)` and `mcpOauthScreenOf(scope)`: the same for the sign-in
+  calls. A project or group `McpOauthScope` names its owner as `projectId` or `groupId`.
 - `rowOfServer`, `targetOf`, `transportOfDraft`, `upsertOfDraft`, `upsertOfServerDraft`,
   `upsertOfToggle`, `serverIdOf`, `mcpDraftIsValid`: the server row and the payload a settings form
   writes. `splitCommandLine`, `joinCommandLine` and `parseKeyValueLines` are the command and
@@ -188,8 +216,8 @@ The headless client library that web, the TUI and the mobile app share.
   `mcpServerLabelOf`, `mcpResultMessageOf`, `mcpSignInResultOf`, `unreachableSignInResult`: what a
   server row says about its grant, and the message a browser return shows. `relativeTimeOf({ iso,
   now })` is the relative time a row prints.
-- `pollUntilSettled`, `githubFailureOf`, `githubCapabilitiesOf`, `githubLoginOf`, `GITHUB_REPO_SCOPE`
-  and `GITHUB_ORG_SCOPE`: the GitHub device-code flow and what a connection grants.
+- `githubFailureOf`, `githubCapabilitiesOf`, `githubLoginOf`, `GITHUB_REPO_SCOPE` and `GITHUB_ORG_SCOPE`:
+  the message for a GitHub poll result that did not connect, the connected login, and what a connection grants.
 
 ### Edit a project or a group
 
@@ -216,6 +244,8 @@ The headless client library that web, the TUI and the mobile app share.
 - Catch-up pages stay off the rendered snapshot until live, with a five-second safety flush. Restored windows and tail bases render at once.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
 - `SessionWindow`, `applyPage`, `applyPageOutcome`, `RENDER_LIMIT`, `OLDER_PAGE`: the paged window.
+- `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`.
+- `isSessionWorking(status)`, `isTurnRunning(status)`, `isSessionFailed(status)`, `workHintOf(status)`, `sessionStateLineOf(snapshot)`: the work state of a session, and the line that names a wait, failure or lost connection.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live
   step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite. A tool-input block
   (`EStreamBlockKind.ToolInput`, named by `tool`) becomes a live call whose partial input fills in,
@@ -234,6 +264,8 @@ The headless client library that web, the TUI and the mobile app share.
 - `RemoteRequestFailed`, `RemoteRequestLost`: a request the far side refused, or never answered.
 - `listSubscriptions({ channel })`, `subscribeTo(args)`, `setSubscriptionStatus(args)`,
   `unsubscribeFrom(args)`, `readGitChanges({ channel, scope })`: the requests on a `RequestChannel`.
+- `EConnectionView`, `ConnectionView`: the state and detail of the pod link. `wakesOnSend(state)` says that a send wakes the sandbox. `isTransitioning(state)` says that a spinner shows.
+- `startShell`, `readShellOutput`, `killShell`, `stopService`, `restartService`, `listDeclaredServices`, `ensureDeclaredServices`, `readServiceLog`, `openTerminal`: the shell, service and terminal requests on a channel. Each takes named arguments with a `channel`.
 - `EClientRequest`, `ChannelSignal`, `StepSignal`, `TurnOutcome`: the request names, the signals and a turn's outcome.
 
 ### Build the transcript
@@ -263,13 +295,15 @@ The headless client library that web, the TUI and the mobile app share.
 - `createSignalChatTransport({ now })`: returns a `SignalChatTransport` for the AI SDK.
   `absorb(signal)` adds a step signal to a stream and `dropAll()` closes every stream;
   `stepsOfMessages(messages)` gives the in-flight steps of an `AtlasStepMessage` list.
+- `createStepChunker({ now })`: a `StepChunker`. `chunksOf(signal)` gives the AI SDK chunks of one step signal, and `reset()` forgets the open step.
 
 ### Read the crew
 
 - `crewRowReading(row)`, `subagentReading(subagent)`, `subagentStateLabel(args)`,
   `subagentContextLabel(args)`: the state and the label of a sub-agent. `crewActivityOf(args)`,
   `shellBusyThreads(rosters)`, `backgroundWaitLabel(args)`, `journalActivityOf(events)`,
-  `lastVisitOf` and `recordDeparture`: the activity and the visits.
+  `lastVisitOf` and `recordDeparture`: the activity and the visits. `liveBackgroundOf({ events, live })` gives
+  the background work, and `NOTHING_IN_BACKGROUND` while the stream is not live.
 
 ### Rewind a session
 
@@ -301,9 +335,9 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `beginCloudLogin(args)`, `pollCloudLogin(args)`: the device-code ticket and the poll outcome.
   `CLOUD_CLIENT_ID`, `CloudLoginTicket`, `ECloudLoginPoll` and `CloudLoginOutcome` are the grant and its types. `DeviceLoginError` carries the HTTP `status`, `0` when the host is unreachable.
-- `createPkcePair()`: `{ verifier, challenge, state }` for an RFC 7636 sign-in — a 32-byte verifier
-  and its S256 challenge, both unpadded base64url, from Web Crypto so every surface can mint one.
-  `pkceChallengeOf(verifier)` computes the challenge alone.
+- `createPkcePair()`: resolves `{ verifier, challenge, state }` for an RFC 7636 sign-in. The verifier is
+  32 random bytes and the challenge is its S256 hash. The state is 16 random bytes. All three are unpadded
+  base64url, from Web Crypto, so every surface can mint one. `pkceChallengeOf(verifier)` resolves the challenge alone.
 
 ### Keep a browser return
 

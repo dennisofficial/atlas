@@ -31,8 +31,8 @@ The package ships TypeScript source with no build step.
 | `@dltech/atlas-ui/sandbox-boot-copy` | The sandbox start title, summary and display rules (open, header error, retry), with no platform import. |
 | `@dltech/atlas-ui/components/*`      | A vendored component, such as `components/button`.                                                       |
 | `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                        |
-| `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`.                                       |
-|                                      | `lib/mermaid-parse` checks a diagram source.                                                             |
+| `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                  |
+|                                      | `lib/popup-motion`, `lib/chrome-overrides`.                                                              |
 | `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                              |
 | `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`.                                                        |
 | `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                     |
@@ -53,7 +53,7 @@ The package ships TypeScript source with no build step.
 
 - `semantic`, `EColorScheme`: the light and dark color maps.
 - `SemanticTheme`, `SemanticToken`: the theme type and a token name.
-- `primitives`, `font`, `radiusBase`, `radiusScale`, `radius`, `radiusPx`, `space`, `spacingUnit`.
+- `primitives`, `Primitives`, `font`, `FontFaceName`, `radiusBase`, `radiusScale`, `radius`, `radiusPx`, `space`, `spacingUnit`.
 - `ETextRole`, `typeScale`, `EFontFamily`, `EFontWeight`, `fontFaceNames`, `REM_PX`.
 - `readingClasses`, `readingType`, `readingRole`, `READING_LEADING`, `READING_HEADING_LEADING`,
   `READING_MEASURE_REM`: the measure, the leading and the sizes of transcript text. Native
@@ -73,18 +73,21 @@ The package ships TypeScript source with no build step.
 - `ai/message`, `ai/message-response`, `ai/tool`, `ai/reasoning`, `ai/chain-of-thought`.
 - `ai/prompt-input`, `ai/confirmation`, `ai/diff-viewer`, `ai/code-viewer`, `ai/file-tree`.
 - `ai/chat`, `ai/plan`, `ai/agents-panel`, `ai/terminal`, `ai/preview-browser`.
-- `ai/worked-divider`: `WorkedDivider` is the full-width button that folds an ended turn: "Worked for {duration}" with a chevron, an optional `files` summary (`count`, `added`, `removed`) and a hairline. `open` and `onToggle` are controlled.
+- `ai/worked-divider`: `WorkedDivider` is the full-width button that folds an ended turn: "Worked for {duration}" with a chevron, an optional `files` summary (`count`, `added`, `removed`), an optional `marker` node and a hairline. `open` and `onToggle` are controlled.
 - `ai/chat` keeps a scrolled-up reader in place: rows loaded above keep the anchor, rows added below do not move it. `fixedItemCount` names leading children (a header row) that stay first and are not messages.
 - `Chat.topInset` adds a CSS length to the first scroll spacer for an overlaid header, without moving the viewport or changing bottom-follow behavior.
+- `ai/chat` `onLoadOlder` returns the count of rows it loaded. Chat calls it when the viewport is within 400 px of the top. A load of 0 rows or a failure delays the next call by 1 s.
+- `ai/chat` `jumpKey`: a change to a non-null value reattaches the follow and scrolls to the end.
 - `ai/chat` sets `data-settling` on its root, which hides the viewport with `visibility`, from the first commit that has rows until the rows are measured and scrolled to the end (at most 8 frames), so the first visible frame is the newest message.
 - `ai/diagram-repair`: `DiagramRepairProvider` gives every `ai/message-response` below it a repair
   handler, and each message hands over its own text, so a broken chart repairs wherever it renders.
   `repairDiagrams={false}` opts one message out, as a streaming reply does.
+- `ai/message-response` also takes `onLinkClick({ href, event })`, `messageId` for the repair handler, and `breaks` to keep a newline as a line break.
 - `ai/message-response` `localImage`: a `ComponentType<LocalImageProps>` that renders a markdown image whose source is not a web URL (a sandbox path such as `/atlas/home/...` or `$ATLAS_CONTEXT_DIR/...`). It gets the raw `path` and `alt`. Without it, such images fall back to Streamdown's "Image not available".
 
 ### Show a file type icon
 
-`ai/file-type-icon` exports `FileTypeIcon` and `FileIconsProvider`. Icons use the basename, with `folder` and `open` selecting folder art. They inherit the text color by default; wrap an explorer in the provider to use the original colors.
+`@dltech/atlas-ui/file-icons` exports `fileIconOf({ name, folder })`, `artOf({ icon, open })`, `FILE_ICON_ART`, `EFileIcon` and `EIconPart` for a surface that draws its own icon. `ai/file-type-icon` exports `FileTypeIcon` and `FileIconsProvider`. `name` is a file or folder name, not a path. `folder` and `open` select folder art. Icons inherit the text color by default; wrap an explorer in the provider to use the original colors.
 
 ```tsx
 import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-icon'
@@ -98,8 +101,9 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
 ### Describe the sandbox start
 
 - `sandboxBootTitle(state)`, `sandboxBootSummary({ steps, state, elapsedMs })`: the title and the
-  progress of the sandbox start group. `EBootStepState` and `formatElapsed` sit beside them. The
-  module has no platform import, so `apps/mobile` reads the same words as `ai/sandbox-boot`.
+  progress of the sandbox start group. `sandboxBootDisplayOf(input)` returns the title, summary,
+  `open`, `headerError` and `failed` values. `EBootStepState`, `bootStepErrorOf` and `formatElapsed`
+  sit beside them. The module has no platform import, so `apps/mobile` reads the same words as `ai/sandbox-boot`.
 
 ### Check a diagram
 
@@ -110,8 +114,13 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
 
 - `useHighlightedCode(value, language)`: the renderable lines of a code string, once shiki loads.
   A line is a string or a line of React nodes. With no highlighter it returns plain text lines.
-- `lib/highlighter`: `loadHighlighter` and the shiki setup.
-- `lib/language-of-path`: the language of a file path.
+- `lib/highlighter`: `loadHighlighter(language)`, `highlightCode(code, language)` (one node for each line, or `null` for an unlisted language) and `resolveLanguage(language)`.
+- `lib/language-of-path`: `languageOfPath(path)` returns a `ShikiLanguage` or `null`.
+- `hooks/use-mobile`: `useIsMobile()` is true below 768 px.
+
+### Find a chrome class
+
+- `lib/chrome-overrides`: `chromeOverridesIn({ source, fileName, componentSpecifiers })` returns each chrome class that a TSX source passes to a design-system component. A spec uses it to enforce the chrome rule.
 
 ## Usage
 

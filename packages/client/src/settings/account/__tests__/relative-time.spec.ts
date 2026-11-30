@@ -15,8 +15,25 @@ describe('relativeTime', () => {
     expect(relativeTime({ from: ago(90 * 86_400_000), now: NOW })).toBe('3mo ago')
   })
 
-  it('treats an unreadable date as just now', () => {
+  it.each([
+    [59_999, 'just now'],
+    [60_000, '1m ago'],
+    [3_599_999, '59m ago'],
+    [3_600_000, '1h ago'],
+    [86_399_999, '23h ago'],
+    [86_400_000, '1d ago'],
+    [13 * 86_400_000, '13d ago'],
+    [14 * 86_400_000, '2w ago'],
+    [55 * 86_400_000, '7w ago'],
+    [56 * 86_400_000, '1mo ago'],
+    [400 * 86_400_000, '13mo ago'],
+  ])('labels %i ms ago as %s', (elapsed, label) => {
+    expect(relativeTime({ from: ago(elapsed), now: NOW })).toBe(label)
+  })
+
+  it('treats an unreadable or future date as just now', () => {
     expect(relativeTime({ from: 'not a date', now: NOW })).toBe('just now')
+    expect(relativeTime({ from: ago(-86_400_000), now: NOW })).toBe('just now')
   })
 })
 

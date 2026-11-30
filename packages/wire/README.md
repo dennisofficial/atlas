@@ -1,8 +1,8 @@
 # @dltech/atlas-wire
 
 The contract that crosses a seam. It holds the websocket channel frames, the HTTP request and
-response payloads, the constants that both sides must agree on, and the sandbox SDK wrapper.
-`apps/api` and every client read it.
+response payloads, and the constants that both sides must agree on. `apps/api` and every client
+read it.
 
 ## Owns
 
@@ -13,8 +13,8 @@ response payloads, the constants that both sides must agree on, and the sandbox 
 - Capability negotiation: `ECapability`, `capabilitySetOf`, `supports` and the downgrade helpers in
   `agent-compat`.
 - The HTTP request and response schemas that the API and its clients share.
-- The sandbox SDK wrapper and its retry policies.
-- The workspace path and the pod environment names that the sandbox helpers read.
+- The pod boot progress events and the pod status.
+- The channel ticket that a client presents to a pod.
 
 ## Does not own
 
@@ -26,7 +26,7 @@ response payloads, the constants that both sides must agree on, and the sandbox 
 
 | Import                   | Use it for                                                                                                                                                   |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@dltech/atlas-wire`     | The full contract: frames, payload schemas, capabilities, pod paths, sandbox helpers.                                                                        |
+| `@dltech/atlas-wire`     | The full contract: frames, payload schemas, capabilities and channel tickets.                                                                                |
 | `@dltech/atlas-wire/web` | The browser-safe subset: thread, session, project, project group, settings, model, memory, MCP, secret, file, access grant, GitHub and notification schemas. |
 
 ## Capabilities
@@ -41,6 +41,9 @@ response payloads, the constants that both sides must agree on, and the sandbox 
   protocol this build speaks.
 - `protocolSkewOf(peer)`, `negotiatedProtocolOf(peer)`: the overlap of two protocol ranges.
 - `bearerSubprotocolOf(token)`, `tokenFromSubprotocols(list)`: the token in the subprotocol.
+- `mintChannelTicket({ serveToken, threadId, ttlSeconds, nowMs })`,
+  `channelTicketThread({ serveToken, ticket, nowMs })`, `channelTicketValid`: a ticket that is
+  signed with the serve token and names one thread. A thread read returns `null` for a bad ticket.
 
 ### Negotiate a capability
 
@@ -56,6 +59,19 @@ response payloads, the constants that both sides must agree on, and the sandbox 
 - `beginGoogleLinkInputSchema`, `beginGoogleReauthInputSchema`, `beginGoogleReplySchema`: authenticated Google account linking and fresh PKCE confirmation begins. `authorizeDesktopInputSchema.googleReauth` and `exchangeDesktopCodeInputSchema.requireGoogleReauth` are optional so released Mac and TUI sign-in requests remain valid. A Google reveal sets `requireGoogleReauth: true` so a normal login grant cannot be substituted.
 - `dictationTokenReplySchema`: the single-use Gateway transcription token a phone dictates with,
   with the socket `url` it opens and the `DICTATION_MODEL` it is bound to.
+- `providerSignInBeginInputSchema`, `providerSignInBeginSchema`: begin a provider sign-in. The
+  reply is one of the `EProviderSignInFlow` flows: `paste-code`, `device-code` or `loopback`. A
+  client asks for `loopback` with a `redirectUri`.
+- `providerSignInCompleteInputSchema`, `providerSignInPollInputSchema`, `providerSignInPollSchema`:
+  finish a flow with a `code`, and poll an attempt. A poll answers `EProviderSignInPoll`
+  `pending`, `expired` or `complete` with the account.
+- `mcpOauthBeginInputSchema`, `mcpOauthBeginResultSchema`: begin the OAuth sign-in of an MCP server.
+  `surface` (`EMcpOauthReturnSurface`) and `screen` (`mcpOauthScreenSchema`) name where the browser
+  returns. The result is a `redirect` with `authorizationUrl`, or `unsupported`.
+- `mcpOauthServersInputSchema`, `mcpOauthServersResultSchema`: the servers of a project or a group,
+  each with an `EMcpOauthGrantStatus`: `connected`, `expired` or `none`.
+- `mcpOauthAccessInputSchema`, `mcpOauthAccessResultSchema`: the access token for a server url, or
+  `needs-auth`. `rejectedAccessToken` names a token that the server refused.
 - `modelsResponseSchema`: the model list of the providers, with the live error.
 - `classifierTestOutputSchema`: the outcome of a classifier connection test, a pass with its model
   and duration or a fault with its detail.
@@ -112,7 +128,16 @@ settings, grants, skills and MCP servers apply to each project in it. `projectSc
 
 - `EBootStep`, `EBootStepState`, `EBootStepOutcome`, `BOOT_STEP_ORDER`: the boot progress the pod
   reports. `@dltech/atlas-core` owns them, and wire re-exports them.
-- `BOOT_STEP_EVENT_TYPE`: the event that carries one boot step.
+- `BOOT_STEP_EVENT_TYPE`: the event that carries one boot step. `bootStepEventSchema` is its body.
+- `createBootReporter({ sink, log? })`: returns a `BootReporter`. `report(event)` queues an event.
+  `track({ step, work, detail?, outcomeOf? })` reports `running`, then `done` or `error`. `flush()`
+  waits for delivery. `NOOP_BOOT_REPORTER` reports nothing.
+- `bootStepsPostSchema`: the batch of at most 50 steps that a pod posts. `foldBootSteps(events)`:
+  the last status of each step.
+- `recordedBootStepSchema`, `bootAttemptsOf(steps)`, `latestBootAttemptOf(steps)`: the stored steps,
+  split into boot attempts by the `provision` step.
+- `podStatusSchema`, `EPodState`: the state, resources and boot steps of a pod.
+  `podResizeInputSchema` and `podResizeReplySchema` resize its vCPUs.
 
 ## Usage
 
@@ -151,7 +176,7 @@ export function threadPullRequestsOf(args: {
 - Keep the previous protocol in `CHANNEL_PROTOCOL_MIN_VERSION` until no sandbox runs it.
   `scripts/check-wire-skew.ts` fails a change that drops the protocol the base spoke.
 - Import `@dltech/atlas-wire/web` in a browser bundle. Do not import the root subpath there. It
-  loads the `zod` schemas for the server.
+  loads `node:crypto` for the channel ticket.
 - `apps/api` sets `moduleResolution: Bundler` and reads the `types` entry, which points at `src`.
   The package also builds with its own `tsconfig.build.json` to `dist/`. Turbo builds it before the
   typecheck or test of a dependent. To build it alone, run

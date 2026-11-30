@@ -28,8 +28,8 @@ reaches the API through this package. No client imports `apps/api`.
 
 - `createApiClient({ baseUrl, token?, clientVersion?, credentials?, fetchFn?, EventSource?, queryDeadlineMs? })`:
   returns an `ApiClient`. It speaks to `<baseUrl>/v1/trpc` over HTTP, and it uses an SSE
-  subscription link for a subscription procedure. `credentials` is `'omit'`, `'same-origin'` or
-  `'include'`.
+  subscription link for a subscription procedure. `credentials` is `'omit'`, `'same-origin'`
+  (the default) or `'include'`. `token` goes in a `Bearer` header.
 - `ApiClient`, `ApiClientOptions`: the client type and its options. `skills.list` and
   `skills.layered` return summaries with `usagePending: true` and a legacy-compatible zero usage
   object. Load `skills.usage` separately with the same scope to get counts by skill name. Its
@@ -65,11 +65,21 @@ import { sessionStreamTransport } from '@dltech/atlas-api-router'
 import { EStreamSurface } from '@dltech/atlas-protocol'
 import { createStreamConnection, systemStreamScheduler } from '@dltech/atlas-client/stream'
 
+import { api } from '@/lib/api-client'
+import { sharedQueryClient } from '@/lib/query-client'
+import { SESSION_QUERY_KEY } from '@/lib/use-session-query'
+
+import { sessionEventSchema, sessionEventTypes, sessionViews } from '../registered-plugins'
+
+const handleSignedOut = (): void => {
+  void sharedQueryClient().invalidateQueries({ queryKey: [SESSION_QUERY_KEY] })
+}
+
 const connection = createStreamConnection({
   transport: sessionStreamTransport({
     client: api,
     surface: EStreamSurface.Web,
-    handleUnauthorized: signOut,
+    handleUnauthorized: handleSignedOut,
   }),
   scheduler: systemStreamScheduler,
   eventSchema: sessionEventSchema,

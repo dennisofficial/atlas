@@ -50,8 +50,8 @@ its roster view.
 
 ### The slots
 
-`shellsPod` gives the four tools, the after-tool hook, the daemon listener, the reconcile and the
-`shells.background` prompt fragment.
+`shellsPod` gives the four tools, the after-tool hook, the daemon listener, the reconcile, the
+`/shell-kill` handler and the `shells.background` prompt fragment.
 - `shells-adopted-bash` (afterTool): drafts `background-shell-started` when a `bash` call returns
   a backgrounded shell, and records that the shell has a stdin.
 - The thread-local daemon listener records shell endings only for shells owned by that thread.
@@ -72,12 +72,12 @@ notice.
 | ------------- | -------- | --------------------------------------------------------------------- |
 | `/shell-kill` | `<id>`   | Stop a running shell. Runs in the host, never in a session catalogue. |
 
-`shellKillHandlerOf(ctx)` in `src/pod/commands.ts` calls the same `killShell` the `shell_kill` tool
-calls, forgets the shell's awaiting-input mark, and returns `done` after appending one
-`command-applied` row naming its inbox id. A replay of a kill that already happened is refused by
-the daemon, which settles the command. A refused kill carries the daemon's own sentence. The handler does not read the delta the tool reads: the loop needs the
-output, the operator reads the tail from the followed snapshot. `shellsClient` gives one
-hook, `shells-roster`, which applies to the `background-shell-*` events.
+The `/shell-kill` handler in `shellsPod` stops the shell the same way the `shell_kill` tool does and
+forgets the awaiting-input mark of the shell. It then appends one `command-applied` row that names
+the inbox id, and returns `done`. A kill that the daemon refuses, such as a replay of a kill that
+already happened, settles the command with the daemon's own sentence.
+
+`shellsClient` gives one hook, `shells-roster`, which applies to the `background-shell-*` events.
 
 ## Usage
 

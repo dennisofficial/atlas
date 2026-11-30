@@ -5,7 +5,7 @@
 - `packages/schedule`: `minimumGapMinutes` gives 60 for a once-a-day cron. The gap is cyclic (`src/gap.ts:5-17`).
 - `packages/previews`: two concurrent `expose` calls make one tunnel (`pg_advisory_xact_lock`, `src/preview-tunnels.ts:24-29`).
 - `plugins/skills`: "five built-in skills" matches `src/pod/builtin.generated.ts:24-44`.
-- `plugins/sessions`, `packages/control`: "32 files, 256 KB each, 1 MB in all" are decimal units (`packages/core/src/paths/context-files.ts:1-3`).
+- `plugins/sessions`: "32 files, 2 MB each, 4 MB in all" are decimal units (`packages/core/src/paths/context-files.ts:1-3`).
 - `plugins/memory`: description "at most 200 characters" is the tool limit (`src/pod/write.ts:21-22`). The zod schema allows 300.
 - `plugins/mcp`: `mcpServerPort()` in the example is the real caller (`apps/api/src/agent/registered-plugins.ts:119`).
 - `plugins/crew`, `packages/host`: the grouped sub-agent wake text is correct (`packages/core/src/agents/ending-hold.ts:47-65`).
@@ -36,6 +36,13 @@
 - `packages/ui-native`: the web `Spinner` `Loader2Icon` is lucide's alias of `LoaderCircle`.
 - `packages/client`: "the last 8 closed follows" is `WARM_FOLLOW_LIMIT` (`src/stream/warm-follows.ts:1`).
 - `packages/protocol`: the 18 ops in 10 groups match `src/ops/index.ts:17-30`.
+- `packages/core`: "a mirrored file has no size limit" holds; the spawn limits apply only to spawn attachments.
+- `packages/agent`: `ETurnEntry` in the `traceTurn` line comes from `@dltech/atlas-observability`.
+- `packages/ui`: "the shipped graphite (`#eaeaea`) accent" is `graphite[100]` and the settings default (`packages/core/src/settings/registry.ts:290-292`).
+- `plugins/shells`: an ending for an unknown shell parks in `state.unclaimed` (`src/pod/ending.ts:17-20`).
+- `plugins/services`: only the starting sub-agent gets the ending notice; the mirrored main-thread row has `agentId` (`src/pod/frames.ts:84`).
+- `plugins/mcp`: `mcpRosterRows` is the pod export `rowsOf` (`src/pod/index.ts:104`).
+- `plugins/instructions`: project instructions share the `PersonalInstructions` version (`apps/api/src/agent/control/settings-versions.ts:72-100`).
 
 ## Runs
 
@@ -74,3 +81,10 @@
 - Wrong claims: protocol usage `age` and egress projection, services `publicUrl` starts its service, observability `featureForTool` class.
 - Removed services `serviceHandlerOf` and `src/pod/commands.ts`, observability `src/ports.ts`.
 - Possible bugs: host `PrepareSpan.timingsOf` lets host timings overwrite a runtime timing of the same name.
+
+### 2026-11-30
+
+- Window: 74 h (Monday). 29 changed READMEs. Rotation: `packages/schedule`, `packages/syntax`.
+- Corrected 30 READMEs (`packages/db` had no drift). Most fixes: omitted public exports (client settings scopes, core browser-return and naming, control `/postgres` and `/s3`, wire boot and sign-in schemas, pods sandbox names) and wrong signatures (`traceTurn`, `serverObservability`, `mcpServersInputOf`, `createPkcePair`).
+- Wrong claims: host disk grow throttle (10 min), sessions spawn limits (2 MB, 4 MB), instructions `project` option, pods `uniqueScopes`, client `pollUntilSettled`, wire sandbox wrapper.
+- Possible bugs: services `previews-ready` has no producer; services resume can start a `needs` service twice; quality debt nudge gives no indicator; `SUBSCRIPTIONS_VIEW` still unregistered.

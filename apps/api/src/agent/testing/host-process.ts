@@ -180,6 +180,8 @@ const main = async (): Promise<void> => {
   const log = new JsonLog()
   const composedPlugins = composedPluginsOf({
     jinaApiKey: process.env.JINA_API_KEY,
+    databaseUrl: requireEnv('DATABASE_URL'),
+    secretsEncryptionKey: requireEnv('SECRETS_ENCRYPTION_KEY'),
     ...mcpConfigOfRig(process.env.FAULT_MCP_SERVERS_FILE),
   })
   const realPlane = new ControlPlane({

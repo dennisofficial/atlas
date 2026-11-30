@@ -71,7 +71,7 @@ A `PodSlot` declares:
 - `resources`: the `PodResource` values the plugin loads, such as a skill directory.
 - `slash(ctx)`: the `PodSlash` source (`names()`, `load({name, argumentText})`); at most one plugin.
 - `childDeny`: tool names a sub-agent may not call.
-- `onDaemonEvent(frame)` handles a daemon event; `onDaemonReady({ctx, hello})` runs once per boot.
+- `onDaemonEvent(frame)` handles a daemon event; `onDaemonReady({ctx, hello})` runs once per daemon boot, and `hello` holds `bootId` and `restart`.
 
 `ctx` is a `PluginPodContext`. It gives `sessionId`, `workspaceDirectory`, `env()`, `append(drafts)`,
 `notify(event, {key})`, `events()`, `call(op)`, `live(frame)`, `onDaemonEvent(listener)`,
@@ -93,7 +93,7 @@ sub-agents share it. `shared(factory)` constructs one ephemeral resource per fac
 runtime. The factory receives session-level `call`, `live`, `log`, `onDaemonEvent`, `onReset` and
 `onDispose` ports. These listeners outlive individual threads. A changed daemon boot calls `reset()`;
 runtime release calls `dispose()`, which removes subscriptions and invalidates resources. Keep tool
-read cursors and durable facts outside this scope. A context without a host scope cannot share resources.
+read cursors and durable facts outside this scope. Without a host scope, build one with `new PodRuntimeScope(ctx)`. It serves that one context only.
 
 A handoff may run a tool body again, so a port that changes something names it first.
 `crew.spawn`, `sessions.spawn`, `messages.send`, `routines.*` and `memory.edit` key it by the step
@@ -132,6 +132,9 @@ sandbox when they change, so a resource does not follow them. Read the value wit
 - `MacOfflineError`, `PodMcpProxy*`, `McpToken` (`EMcpToken`): the Mac proxy and `mcp.token`. A
   token answer is `granted`, `sign-in`, `refused` (the provider's reason, kept until a new attempt)
   or `unavailable`.
+- `PodMcpControl` and `EMPTY_MCP_CONTROL`: `token`, `begin` and `proxy` for one MCP server.
+  `begin({name, url})` starts a sign-in and answers `McpSignInBegin`: a link with an optional
+  `expiresAt`, or a refusal with a `reason`.
 - `EMPTY_*` (`EMPTY_POD`, `EMPTY_CLASSIFIER`, `EMPTY_ANALYTICS`, ...): the default a tier spreads.
 
 ## Usage
