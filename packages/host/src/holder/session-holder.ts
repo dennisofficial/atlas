@@ -229,7 +229,13 @@ export class SessionHolder {
     )
     this.held.set(lease.sessionId, session)
     this.retryAt.set(lease.sessionId, lease.retryAfter)
-    await this.demand.restorePanelHold(lease.sessionId)
+    this.demand.restorePanelHold(lease.sessionId).catch((error: unknown) =>
+      this.log?.error({
+        source: 'holder.panel',
+        message: `restoring the panel hold of ${lease.sessionId} failed`,
+        ...logFieldsOf({ error }),
+      }),
+    )
     const finished = this.runAndSettle({
       session,
       lease,

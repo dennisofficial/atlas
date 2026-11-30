@@ -3,7 +3,7 @@ import { claimGrant, type Lease } from '@dltech/atlas-core'
 
 import type { ClaimedBatch } from '../port'
 
-import { claimableSessionIdsIn, nextRetryAtIn } from './postgres-claim-candidates'
+import { claimCandidatesIn } from './postgres-claim-candidates'
 import { writeLeaseIn } from './postgres-leases'
 import { hostPresentIn } from './postgres-presence'
 import { toLease } from './postgres-rows'
@@ -17,7 +17,11 @@ export const claimNeedingIn = async (params: {
   const { tx } = params
   if (!(await hostPresentIn({ tx, hostId: params.hostId })))
     return { leases: [], nextRetryAt: null }
-  const sessionIds = await claimableSessionIdsIn({ tx, now: params.now, limit: params.limit })
+  const { sessionIds, nextRetryAt } = await claimCandidatesIn({
+    tx,
+    now: params.now,
+    limit: params.limit,
+  })
   const claimed: Lease[] = []
   for (const sessionId of sessionIds) {
     const row = await tx.orm.public.Lease.first({ sessionId })
@@ -27,5 +31,5 @@ export const claimNeedingIn = async (params: {
     if (!(await writeLeaseIn({ tx, lease: next, expectedEpoch: current.epoch }))) continue
     claimed.push(next)
   }
-  return { leases: claimed, nextRetryAt: await nextRetryAtIn({ tx, now: params.now }) }
+  return { leases: claimed, nextRetryAt }
 }

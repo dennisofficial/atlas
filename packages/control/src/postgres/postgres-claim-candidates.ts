@@ -55,30 +55,37 @@ const needingHolderIn = (tx: Tx) =>
     retryAfter: { codecId: 'pg/timestamptz-date@1', nullable: true },
   })
 
-export const claimableSessionIdsIn = async (params: {
+export type ClaimCandidates = { sessionIds: string[]; nextRetryAt: string | null }
+
+export const claimCandidatesIn = async (params: {
   tx: Tx
   now: string
   limit: number
-}): Promise<string[]> => {
+}): Promise<ClaimCandidates> => {
   const rows = await params.tx.query(
-    params.tx.raw.sql`SELECT n."id" FROM (${needingHolderIn(params.tx)}) n
-        JOIN "public"."Lease" l ON l."sessionId" = n."id" AND l."epoch" = n."epoch"
-        WHERE n."retryAfter" IS NULL OR n."retryAfter" <= ${params.now}::timestamptz
-        ORDER BY n."createdAt" ASC, n."id" ASC
-        LIMIT ${params.limit}
-        FOR UPDATE OF l SKIP LOCKED`
-      .returnsRow({ id: 'pg/text@1' })
+    params.tx.raw.sql`WITH n AS MATERIALIZED (${needingHolderIn(params.tx)}),
+        due AS (SELECT n."id" AS "id" FROM n
+          JOIN "public"."Lease" l ON l."sessionId" = n."id" AND l."epoch" = n."epoch"
+          WHERE n."retryAfter" IS NULL OR n."retryAfter" <= ${params.now}::timestamptz
+          ORDER BY n."createdAt" ASC, n."id" ASC
+          LIMIT ${params.limit}
+          FOR UPDATE OF l SKIP LOCKED)
+        SELECT 'due' AS "kind", due."id" AS "id", NULL::timestamptz AS "at" FROM due
+        UNION ALL
+        SELECT 'next' AS "kind", NULL AS "id", min(n."retryAfter") AS "at" FROM n
+          WHERE n."retryAfter" > ${params.now}::timestamptz`
+      .returnsRow({
+        kind: 'pg/text@1',
+        id: { codecId: 'pg/text@1', nullable: true },
+        at: { codecId: 'pg/timestamptz-date@1', nullable: true },
+      })
       .build(),
   )
-  return rows.map((row) => row.id)
-}
-
-export const nextRetryAtIn = async (params: { tx: Tx; now: string }): Promise<string | null> => {
-  const rows = await params.tx.query(
-    params.tx.raw.sql`SELECT min(n."retryAfter") AS "at" FROM (${needingHolderIn(params.tx)}) n
-        WHERE n."retryAfter" > ${params.now}::timestamptz`
-      .returnsRow({ at: { codecId: 'pg/timestamptz-date@1', nullable: true } })
-      .build(),
-  )
-  return rows[0]?.at?.toISOString() ?? null
+  const sessionIds: string[] = []
+  let nextRetryAt: string | null = null
+  for (const row of rows) {
+    if (row.kind === 'due' && row.id !== null) sessionIds.push(row.id)
+    if (row.kind === 'next') nextRetryAt = row.at?.toISOString() ?? null
+  }
+  return { sessionIds, nextRetryAt }
 }
