@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { RecordEvent } from './event'
 import { INBOX_KIND_STOP, type InboxEntry } from './inbox'
+import { ESandboxWakeOutcome } from './sandbox-wake'
 import { withinLatestAttempt } from './workspace-attempts'
 
 export const workspacePreparedSchema = z.object({
@@ -104,8 +105,19 @@ export const lastPrepareFailure = (events: readonly RecordEvent[]): PrepareFailu
   return { inboxHead: failed.inboxHead, reason: failed.reason, at: failed.at }
 }
 
+export const wakeFailureOf = (events: readonly RecordEvent[]): PrepareFailure | undefined => {
+  const endedAt = events.findLastIndex((event) => event.type === 'sandbox-wake-ended')
+  const ended = events[endedAt]
+  if (ended?.type !== 'sandbox-wake-ended') return undefined
+  if (ended.outcome !== ESandboxWakeOutcome.Failed || ended.inboxHead === undefined) {
+    return undefined
+  }
+  if (events.slice(endedAt + 1).some((event) => event.type === 'user-said')) return undefined
+  return { inboxHead: ended.inboxHead, reason: ended.reason ?? '', at: ended.at }
+}
+
 export const activeFailure = (events: readonly RecordEvent[]): PrepareFailure | undefined =>
-  preparedBeforeOf(events) ? undefined : lastPrepareFailure(events)
+  preparedBeforeOf(events) ? wakeFailureOf(events) : lastPrepareFailure(events)
 
 export const actionableInboxIds = (args: {
   entries: readonly Pick<InboxEntry, 'inboxId' | 'kind'>[]

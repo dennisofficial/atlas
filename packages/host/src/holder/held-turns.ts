@@ -55,6 +55,7 @@ export const startHeldTurn = (args: {
   resume: boolean
   runtime?: SessionRuntime | undefined
   queuedAt?: string | undefined
+  inboxHead?: number | undefined
   refreshBranches(): void
   onFault(): void
   onSettled(): void
@@ -68,6 +69,7 @@ export const startHeldTurn = (args: {
       resume: args.resume,
       ...(args.runtime === undefined ? {} : { runtime: args.runtime }),
       ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
+      ...(args.inboxHead === undefined ? {} : { inboxHead: args.inboxHead }),
     })
     .then(() => {
       args.refreshBranches()
@@ -103,6 +105,7 @@ export class HeldTurns {
     resume: boolean
     runtime?: SessionRuntime | undefined
     queuedAt?: string | undefined
+    inboxHead?: number | undefined
   }): Promise<void> {
     this.turnAborted = ETurnAborted.Other
     this.turnAbort = new AbortController()
@@ -118,6 +121,7 @@ export class HeldTurns {
         signal: this.turnAbort.signal,
         timers: this.deps.timers,
         ids: this.deps.ids,
+        inboxHead: args.inboxHead,
         append: (drafts) => this.appendQuietly({ record: args.record, drafts }),
         log: this.deps.log,
       })

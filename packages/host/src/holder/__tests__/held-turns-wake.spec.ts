@@ -4,7 +4,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { WorkspaceGate } from '../../calls/workspace-gate'
 import { HeldTurns } from '../held-turns'
-import type { SessionRuntime } from '../ports'
+import { ELastWake, type SessionRuntime } from '../ports'
 import { FakeLog, THREAD, depsOf } from './turn-log-fixture'
 
 type Calls = { runs: number }
@@ -27,12 +27,16 @@ const wakingRuntime = (gate: WorkspaceGate): SessionRuntime =>
     sandboxWake: {
       provider: 'agent37',
       instanceId: async () => 'inst-1',
-      inFlight: () => true,
-      settled: new Promise<void>(() => undefined),
+      lastWake: () => ELastWake.Failed,
     },
   }) as unknown as SessionRuntime
 
-const driveOn = (args: { runtime: SessionRuntime; log: FakeLog; calls: Calls }) =>
+const driveOn = (args: {
+  runtime: SessionRuntime
+  log: FakeLog
+  calls: Calls
+  inboxHead?: number
+}) =>
   new HeldTurns(
     depsOf({
       timers: {
@@ -52,6 +56,7 @@ const driveOn = (args: { runtime: SessionRuntime; log: FakeLog; calls: Calls }) 
     pause: new PauseSignal(),
     resume: false,
     runtime: args.runtime,
+    inboxHead: args.inboxHead,
   })
 
 describe('a turn on a sandbox that is waking', () => {
@@ -94,6 +99,15 @@ describe('a turn on a sandbox that is waking', () => {
     expect(ended.report).toContain('Error: the workspace failed to prepare: agent37 never answered')
     const turnEnded = log.appended.find((draft) => draft.type === 'turn-ended')
     expect(turnEnded).toMatchObject({ outcome: ETurnOutcome.Failed, by: ETurnEndedBy.Host })
+  })
+
+  it('records the inbox head of the messages the failed turn left unconsumed', async () => {
+    const gate = new WorkspaceGate()
+    gate.arm(Promise.resolve({ ok: false, reason: 'agent37 never answered' }))
+    const log = new FakeLog()
+    await driveOn({ runtime: wakingRuntime(gate), log, calls: { runs: 0 }, inboxHead: 12 })
+    const ended = log.appended.find((draft) => draft.type === 'sandbox-wake-ended')
+    expect(ended).toMatchObject({ outcome: ESandboxWakeOutcome.Failed, inboxHead: 12 })
   })
 
   it('runs straight away when no wake is in flight', async () => {

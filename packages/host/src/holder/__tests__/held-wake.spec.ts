@@ -1,10 +1,15 @@
-import { ESandboxWakeOutcome, toEventId, toRunId, type IdPort } from '@dltech/atlas-core'
+import {
+  ESandboxWakeOutcome,
+  ESandboxWakeStage,
+  toEventId,
+  toRunId,
+  type IdPort,
+} from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
 import { WorkspaceGate } from '../../calls/workspace-gate'
 import { awaitSandboxWake, EWakeWait, WAKE_VISIBLE_AFTER_MS, wakeReportOf } from '../held-wake'
-import type { HostTimers, SandboxWakeWatch } from '../ports'
-import type { PrepareResult } from '../ports'
+import { ELastWake, type HostTimers, type PrepareResult, type SandboxWakeWatch } from '../ports'
 import type { AppendBody } from '../record/append-drafts'
 
 const START_MS = Date.parse('2026-11-30T10:00:00.000Z')
@@ -45,19 +50,24 @@ const deferred = <T>(): { promise: Promise<T>; settle(value: T): void } => {
   return { promise, settle }
 }
 
-const setup = (args: { waking: boolean }) => {
+const setup = (
+  args: {
+    waking?: boolean
+    lastWake?: ELastWake
+    instanceId?: () => Promise<string | undefined>
+    inboxHead?: number
+  } = {},
+) => {
   const clock = clockOf()
   const gate = new WorkspaceGate()
-  const prepare = deferred<PrepareResult>()
-  const wakeSettled = deferred<void>()
-  let inFlight = args.waking
+  let prepare = deferred<PrepareResult>()
+  let lastWake = args.lastWake ?? ELastWake.Pending
   const watch: SandboxWakeWatch = {
     provider: 'agent37',
-    instanceId: async () => 'inst-1',
-    inFlight: () => inFlight,
-    settled: wakeSettled.promise,
+    instanceId: args.instanceId ?? (async () => 'inst-1'),
+    lastWake: () => lastWake,
   }
-  if (args.waking) gate.arm(prepare.promise)
+  if (args.waking ?? true) gate.arm(prepare.promise)
   const appended: AppendBody[] = []
   const controller = new AbortController()
   const wait = () =>
@@ -68,15 +78,29 @@ const setup = (args: { waking: boolean }) => {
       signal: controller.signal,
       timers: clock,
       ids: idsOf(),
+      inboxHead: args.inboxHead,
       append: async (drafts) => {
         appended.push(...drafts)
       },
     })
-  const finishWake = (): void => {
-    inFlight = false
-    wakeSettled.settle()
+  const rearm = (): void => {
+    prepare = deferred<PrepareResult>()
+    gate.arm(prepare.promise)
+    lastWake = ELastWake.Pending
   }
-  return { clock, prepare, appended, controller, wait, finishWake }
+  const finishWake = (state: ELastWake): void => {
+    lastWake = state
+  }
+  return {
+    clock,
+    gate,
+    appended,
+    controller,
+    wait,
+    rearm,
+    finishWake,
+    settle: (result: PrepareResult) => prepare.settle(result),
+  }
 }
 
 const flush = async (): Promise<void> => {
@@ -84,7 +108,7 @@ const flush = async (): Promise<void> => {
 }
 
 describe('awaitSandboxWake', () => {
-  it('records nothing when no wake is in flight', async () => {
+  it('records nothing when the gate is prepared', async () => {
     const rig = setup({ waking: false })
     expect(await rig.wait()).toEqual({ state: EWakeWait.Ready })
     expect(rig.appended).toEqual([])
@@ -95,8 +119,8 @@ describe('awaitSandboxWake', () => {
     const waiting = rig.wait()
     await flush()
     rig.clock.advance(WAKE_VISIBLE_AFTER_MS - 1)
-    rig.finishWake()
-    rig.prepare.settle({ ok: true })
+    rig.finishWake(ELastWake.Ok)
+    rig.settle({ ok: true })
     expect(await waiting).toEqual({ state: EWakeWait.Ready })
     expect(rig.appended).toEqual([])
   })
@@ -121,8 +145,8 @@ describe('awaitSandboxWake', () => {
     expect(result).toBeUndefined()
 
     rig.clock.advance(87_000)
-    rig.finishWake()
-    rig.prepare.settle({ ok: true })
+    rig.finishWake(ELastWake.Ok)
+    rig.settle({ ok: true })
     await waiting
     expect(result).toEqual({ state: EWakeWait.Ready })
     expect(rig.appended[1]).toEqual({
@@ -140,8 +164,8 @@ describe('awaitSandboxWake', () => {
     rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
     await flush()
     rig.clock.advance(60_000)
-    rig.finishWake()
-    rig.prepare.settle({ ok: false, reason: 'agent37 never answered' })
+    rig.finishWake(ELastWake.Failed)
+    rig.settle({ ok: false, reason: 'agent37 never answered' })
     const result = await waiting
     const message = 'the workspace failed to prepare: agent37 never answered'
     expect(result).toEqual({ state: EWakeWait.Failed, message })
@@ -151,7 +175,9 @@ describe('awaitSandboxWake', () => {
       outcome: ESandboxWakeOutcome.Failed,
       durationMs: WAKE_VISIBLE_AFTER_MS + 60_000,
       reason: message,
+      stage: ESandboxWakeStage.Wake,
       report: wakeReportOf({
+        stage: ESandboxWakeStage.Wake,
         sessionId: 'session-1',
         provider: 'agent37',
         instanceId: 'inst-1',
@@ -166,8 +192,8 @@ describe('awaitSandboxWake', () => {
     const rig = setup({ waking: true })
     const waiting = rig.wait()
     await flush()
-    rig.finishWake()
-    rig.prepare.settle({ ok: false, reason: 'no capacity' })
+    rig.finishWake(ELastWake.Failed)
+    rig.settle({ ok: false, reason: 'no capacity' })
     expect((await waiting).state).toBe(EWakeWait.Failed)
     expect(rig.appended.map((draft) => draft.type)).toEqual([
       'sandbox-wake-started',
@@ -184,6 +210,88 @@ describe('awaitSandboxWake', () => {
     rig.controller.abort()
     expect(await waiting).toEqual({ state: EWakeWait.Aborted })
     expect(rig.appended.map((draft) => draft.type)).toEqual(['sandbox-wake-started'])
+  })
+
+  it('records a failed pair at once, with no model call, when the gate failed before the turn', async () => {
+    const rig = setup({ inboxHead: 6, lastWake: ELastWake.Failed })
+    rig.settle({ ok: false, reason: 'no capacity' })
+    await flush()
+    expect(rig.gate.settled).toBe('failed')
+    const result = await rig.wait()
+    expect(result).toEqual({
+      state: EWakeWait.Failed,
+      message: 'the workspace failed to prepare: no capacity',
+    })
+    expect(rig.appended.map((draft) => draft.type)).toEqual([
+      'sandbox-wake-started',
+      'sandbox-wake-ended',
+    ])
+    expect(rig.appended[1]).toMatchObject({
+      outcome: ESandboxWakeOutcome.Failed,
+      inboxHead: 6,
+      stage: ESandboxWakeStage.Wake,
+    })
+  })
+
+  it('records the pair for a gate that retryWake re-armed after a failure', async () => {
+    const rig = setup()
+    rig.settle({ ok: false, reason: 'no capacity' })
+    await flush()
+    rig.rearm()
+    const waiting = rig.wait()
+    await flush()
+    rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
+    await flush()
+    expect(rig.appended.map((draft) => draft.type)).toEqual(['sandbox-wake-started'])
+    rig.finishWake(ELastWake.Ok)
+    rig.settle({ ok: true })
+    expect(await waiting).toEqual({ state: EWakeWait.Ready })
+    expect(rig.appended.map((draft) => draft.type)).toEqual([
+      'sandbox-wake-started',
+      'sandbox-wake-ended',
+    ])
+    expect(rig.appended[1]).toMatchObject({ outcome: ESandboxWakeOutcome.Ready })
+  })
+
+  it('records nothing for a re-armed gate that prepares before it is worth showing', async () => {
+    const rig = setup()
+    rig.settle({ ok: false, reason: 'no capacity' })
+    await flush()
+    rig.rearm()
+    const waiting = rig.wait()
+    await flush()
+    rig.settle({ ok: true })
+    expect(await waiting).toEqual({ state: EWakeWait.Ready })
+    expect(rig.appended).toEqual([])
+  })
+
+  it('still proceeds when the instance id never resolves', async () => {
+    const rig = setup({ instanceId: () => new Promise<string | undefined>(() => undefined) })
+    const waiting = rig.wait()
+    await flush()
+    rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
+    await flush()
+    expect(rig.appended).toEqual([
+      { type: 'sandbox-wake-started', wakeId: 'wake-7', provider: 'agent37' },
+    ])
+    rig.finishWake(ELastWake.Ok)
+    rig.settle({ ok: true })
+    expect(await waiting).toEqual({ state: EWakeWait.Ready })
+  })
+
+  it('names the setup stage when the wake itself succeeded and the prepare failed', async () => {
+    const rig = setup({ inboxHead: 2 })
+    const waiting = rig.wait()
+    await flush()
+    rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
+    await flush()
+    rig.finishWake(ELastWake.Ok)
+    rig.settle({ ok: false, reason: 'git clone failed' })
+    expect((await waiting).state).toBe(EWakeWait.Failed)
+    const end = rig.appended[1]
+    if (end?.type !== 'sandbox-wake-ended') throw new Error('expected a wake end')
+    expect(end.stage).toBe(ESandboxWakeStage.Setup)
+    expect(end.report?.split('\n')[0]).toBe('Sandbox setup failed')
   })
 
   it('writes the report one fact per line', () => {

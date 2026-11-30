@@ -48,6 +48,11 @@ only what it can rebuild or drop.
   spans, and the hook spans. The host records no span when the runtime omits it.
 - `PrepareResult.timings`: the durations the runtime timed in `prepare`, by name. The host adds
   each one to the `holder.prepare` span.
+- `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
+  `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
+  `workspaceGate` alone; the watch only names the provider and instance and says whether the wake
+  call or the setup after it failed (`stage` on `sandbox-wake-ended`). A failed wake records
+  `inboxHead`, which holds the messages up to it until a newer message arrives.
 - `PodCalls`, `PodCallOutcome`: invoke an op on a held session, or listen to its frames.
 - `podControlOf(...)`: the control-plane client that a plugin's `PodControl` reaches.
 - `SessionRuntime.classifier`, `SessionRuntime.classifierStatus`: the core `ClassifierPort` of a

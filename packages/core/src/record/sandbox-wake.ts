@@ -7,6 +7,11 @@ export enum ESandboxWakeOutcome {
   Failed = 'failed',
 }
 
+export enum ESandboxWakeStage {
+  Wake = 'wake',
+  Setup = 'setup',
+}
+
 export const sandboxWakeStartedSchema = z.object({
   type: z.literal('sandbox-wake-started'),
   wakeId: z.string().min(1),
@@ -21,6 +26,8 @@ export const sandboxWakeEndedSchema = z.object({
   durationMs: z.number().int().min(0),
   reason: z.string().optional(),
   report: z.string().optional(),
+  stage: z.enum(ESandboxWakeStage).optional(),
+  inboxHead: z.number().int().min(0).optional(),
 })
 
 export type SandboxWakeStarted = z.infer<typeof sandboxWakeStartedSchema>
@@ -40,6 +47,7 @@ export type SandboxWake = {
   startedAt: string
   startedSeq: number
   state: ESandboxWakeState
+  stage: ESandboxWakeStage
   durationMs: number | undefined
   reason: string | undefined
   report: string | undefined
@@ -67,6 +75,7 @@ export const sandboxWakesOf = (events: readonly RecordEvent[]): SandboxWake[] =>
         startedAt: event.at,
         startedSeq: event.seq,
         state: ESandboxWakeState.Waking,
+        stage: ESandboxWakeStage.Wake,
         durationMs: undefined,
         reason: undefined,
         report: undefined,
@@ -79,6 +88,7 @@ export const sandboxWakesOf = (events: readonly RecordEvent[]): SandboxWake[] =>
     const wake = open.get(event.wakeId)
     if (wake === undefined) continue
     wake.state = endedStateOf(event.outcome)
+    wake.stage = event.stage ?? ESandboxWakeStage.Wake
     wake.durationMs = event.durationMs
     wake.reason = event.reason
     wake.report = event.report

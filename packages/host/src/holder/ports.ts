@@ -86,11 +86,16 @@ export type RoleModelRequest = { role: ModelRole; root?: ModelChoice | undefined
 
 export type RoleModelChoice = ModelChoice & { unavailable?: ModelRef | undefined }
 
+export enum ELastWake {
+  Pending = 'pending',
+  Ok = 'ok',
+  Failed = 'failed',
+}
+
 export type SandboxWakeWatch = {
   provider: string
   instanceId(): Promise<string | undefined>
-  inFlight(): boolean
-  settled: Promise<void>
+  lastWake(): ELastWake
 }
 
 export type SessionRuntime = {

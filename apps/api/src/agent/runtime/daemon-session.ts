@@ -32,6 +32,7 @@ export const daemonSessionOf = (args: {
   memoryGb?: number | undefined
   diskGb?: number | undefined
   onWake?: ((report: WakeReport) => Promise<void>) | undefined
+  onWakeStarted?: ((wake: Promise<DaemonEndpoint>) => void) | undefined
   onHello?: ((hello: { restart: boolean }) => void) | undefined
   daemonSecret: string
   timers: HostTimers
@@ -42,7 +43,7 @@ export const daemonSessionOf = (args: {
   pingMs?: number | undefined
 }): DaemonSession => {
   let current: DaemonEndpoint | undefined
-  const wake = async (): Promise<DaemonEndpoint> => {
+  const wakeOnce = async (): Promise<DaemonEndpoint> => {
     const startedAt = args.timers.now()
     const endpoint = await args.provider.wake({
       target: args.target,
@@ -54,6 +55,11 @@ export const daemonSessionOf = (args: {
     current = endpoint
     await args.onWake?.({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAt) })
     return endpoint
+  }
+  const wake = (): Promise<DaemonEndpoint> => {
+    const started = wakeOnce()
+    args.onWakeStarted?.(started)
+    return started
   }
   args.steps.report({ step: EWorkspaceStep.Sandbox, state: EWorkspaceStepState.Started })
   const endpoint = wake()

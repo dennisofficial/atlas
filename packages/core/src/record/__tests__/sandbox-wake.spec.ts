@@ -5,6 +5,7 @@ import { recordEventSchema, type RecordEventBody } from '../event'
 import { isRecordOnly, toLoopEvent } from '../loop-events'
 import {
   ESandboxWakeOutcome,
+  ESandboxWakeStage,
   ESandboxWakeState,
   openSandboxWakeOf,
   sandboxWakesOf,
@@ -73,5 +74,28 @@ describe('sandbox wake events', () => {
       ]),
     )
     expect(turnEnded[0]?.state).toBe(ESandboxWakeState.Interrupted)
+  })
+})
+
+describe('sandbox wake stage', () => {
+  it('reads a wake end without a stage as a wake stage', () => {
+    const [wake] = sandboxWakesOf(log([started('w1'), ended('w1', ESandboxWakeOutcome.Failed)]))
+    expect(wake?.stage).toBe(ESandboxWakeStage.Wake)
+  })
+
+  it('carries the setup stage of a failed end', () => {
+    const [wake] = sandboxWakesOf(
+      log([
+        started('w1'),
+        {
+          type: 'sandbox-wake-ended',
+          wakeId: 'w1',
+          outcome: ESandboxWakeOutcome.Failed,
+          durationMs: 1_000,
+          stage: ESandboxWakeStage.Setup,
+        },
+      ]),
+    )
+    expect(wake?.stage).toBe(ESandboxWakeStage.Setup)
   })
 })

@@ -261,6 +261,7 @@ export class HeldActions {
       resume: args.resumable,
       runtime: this.args.runtime(),
       queuedAt: args.waiting.queuedAt,
+      inboxHead: args.inboxHead,
       refreshBranches: () => {
         if (this.args.draining() || ending.outcome !== undefined) return
         this.args.observation()?.refreshBranches()

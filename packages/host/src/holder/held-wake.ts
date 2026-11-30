@@ -1,13 +1,14 @@
 import { ETurnStatus } from '@dltech/atlas-agent'
-import { ESandboxWakeOutcome, type IdPort, type RunId } from '@dltech/atlas-core'
+import { ESandboxWakeOutcome, ESandboxWakeStage, type IdPort, type RunId } from '@dltech/atlas-core'
 import type { LogPort } from '@dltech/atlas-observability'
 
 import type { WorkspaceGate } from '../calls/workspace-gate'
-import type { HostTimers, SandboxWakeWatch } from './ports'
+import { ELastWake, type HostTimers, type SandboxWakeWatch } from './ports'
 import type { AppendBody } from './record/append-drafts'
 import { FAILED_BY_HOST, turnEndingOf, type ETurnAborted, type TurnEnding } from './turn-boundary'
 
 export const WAKE_VISIBLE_AFTER_MS = 2_000
+export const INSTANCE_ID_WAIT_MS = 2_000
 
 export enum EWakeWait {
   Ready = 'ready',
@@ -35,7 +36,7 @@ export const wakeEndingOf = (args: {
       })
 
 const lingersPast = (args: {
-  watch: SandboxWakeWatch
+  gate: WorkspaceGate
   timers: HostTimers
   signal: AbortSignal
 }): Promise<boolean> =>
@@ -49,10 +50,32 @@ const lingersPast = (args: {
     const handleAbort = (): void => finish(false)
     const timer = args.timers.setTimeout(() => finish(true), WAKE_VISIBLE_AFTER_MS)
     args.signal.addEventListener('abort', handleAbort, { once: true })
-    void args.watch.settled.then(() => finish(false))
+    void args.gate.wait(args.signal).then(() => finish(false))
   })
 
+const instanceIdWithin = (args: {
+  watch: SandboxWakeWatch
+  timers: HostTimers
+  signal: AbortSignal
+}): Promise<string | undefined> =>
+  new Promise<string | undefined>((resolve) => {
+    if (args.signal.aborted) return resolve(undefined)
+    const finish = (instanceId: string | undefined): void => {
+      args.timers.clearTimeout(timer)
+      args.signal.removeEventListener('abort', handleAbort)
+      resolve(instanceId)
+    }
+    const handleAbort = (): void => finish(undefined)
+    const timer = args.timers.setTimeout(() => finish(undefined), INSTANCE_ID_WAIT_MS)
+    args.signal.addEventListener('abort', handleAbort, { once: true })
+    args.watch.instanceId().then(finish, () => finish(undefined))
+  })
+
+const stageOf = (watch: SandboxWakeWatch): ESandboxWakeStage =>
+  watch.lastWake() === ELastWake.Ok ? ESandboxWakeStage.Setup : ESandboxWakeStage.Wake
+
 export const wakeReportOf = (args: {
+  stage?: ESandboxWakeStage | undefined
   sessionId: string
   provider: string
   instanceId: string | undefined
@@ -61,7 +84,7 @@ export const wakeReportOf = (args: {
   reason: string
 }): string =>
   [
-    'Sandbox wake failed',
+    args.stage === ESandboxWakeStage.Setup ? 'Sandbox setup failed' : 'Sandbox wake failed',
     `Session: ${args.sessionId}`,
     `Provider: ${args.provider}`,
     `Instance: ${args.instanceId ?? 'unknown'}`,
@@ -78,18 +101,20 @@ export const awaitSandboxWake = async (args: {
   signal: AbortSignal
   timers: HostTimers
   ids: IdPort
+  inboxHead?: number | undefined
   append(drafts: readonly AppendBody[]): Promise<void>
   log?: LogPort | undefined
 }): Promise<WakeWaitResult> => {
   const { watch, gate } = args
   if (watch === undefined || gate === undefined) return READY
-  if (gate.settled === 'prepared' || !watch.inFlight()) return READY
+  if (gate.settled === 'prepared') return READY
   const startedAtMs = args.timers.now()
   const wakeId = `wake-${String(args.ids.nextEventId())}`
-  const instanceId = await watch.instanceId().catch(() => undefined)
+  const instanceIdPending = instanceIdWithin({ watch, timers: args.timers, signal: args.signal })
   let announced = false
   const announce = async (): Promise<void> => {
     announced = true
+    const instanceId = await instanceIdPending
     await args.append([
       {
         type: 'sandbox-wake-started',
@@ -99,7 +124,10 @@ export const awaitSandboxWake = async (args: {
       },
     ])
   }
-  if (await lingersPast({ watch, timers: args.timers, signal: args.signal })) await announce()
+  const lingers =
+    gate.settled === 'pending' &&
+    (await lingersPast({ gate, timers: args.timers, signal: args.signal }))
+  if (lingers) await announce()
   const outcome = await gate.wait(args.signal)
   if (outcome.state === 'aborted') return { state: EWakeWait.Aborted }
   const endedAtMs = args.timers.now()
@@ -113,7 +141,10 @@ export const awaitSandboxWake = async (args: {
     return READY
   }
   if (!announced) await announce()
+  const stage = stageOf(watch)
+  const instanceId = await instanceIdPending
   const report = wakeReportOf({
+    stage,
     sessionId: args.sessionId,
     provider: watch.provider,
     instanceId,
@@ -129,6 +160,8 @@ export const awaitSandboxWake = async (args: {
       durationMs,
       reason: outcome.message,
       report,
+      stage,
+      ...(args.inboxHead === undefined ? {} : { inboxHead: args.inboxHead }),
     },
   ])
   args.log?.error({
@@ -140,6 +173,7 @@ export const awaitSandboxWake = async (args: {
       instanceId,
       durationMs,
       reason: outcome.message,
+      stage,
     },
   })
   return { state: EWakeWait.Failed, message: outcome.message }

@@ -1,4 +1,9 @@
-import { ESandboxWakeState, type Event, type SandboxWake } from '@dltech/atlas-core'
+import {
+  ESandboxWakeStage,
+  ESandboxWakeState,
+  type Event,
+  type SandboxWake,
+} from '@dltech/atlas-core'
 
 import { EAuthor, EEntryKind, type SandboxWakeEntry } from './transcript-model'
 
@@ -13,9 +18,11 @@ export const wakeDurationOf = (durationMs: number): string => {
   return `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ${seconds % SECONDS_PER_MINUTE} s`
 }
 
-export const wakeLabelOf = (wake: Pick<SandboxWake, 'state' | 'durationMs'>): string => {
+export const wakeLabelOf = (wake: Pick<SandboxWake, 'state' | 'stage' | 'durationMs'>): string => {
   if (wake.state === ESandboxWakeState.Waking) return 'Waking sandbox…'
-  if (wake.state === ESandboxWakeState.Failed) return 'Sandbox wake failed'
+  if (wake.state === ESandboxWakeState.Failed) {
+    return wake.stage === ESandboxWakeStage.Setup ? 'Sandbox setup failed' : 'Sandbox wake failed'
+  }
   if (wake.state === ESandboxWakeState.Interrupted) return 'Sandbox wake interrupted'
   return wake.durationMs === undefined
     ? 'Woke sandbox'

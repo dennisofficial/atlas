@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { ESandboxWakeState, type SandboxWake } from '@dltech/atlas-core'
+import { ESandboxWakeStage, ESandboxWakeState, type SandboxWake } from '@dltech/atlas-core'
 
 import { sandboxWakeEntryOf, wakeDurationOf, wakeLabelOf } from '../sandbox-wake-entry'
 import { EEntryKind } from '../transcript-model'
@@ -11,6 +11,7 @@ const wake = (overrides: Partial<SandboxWake>): SandboxWake => ({
   startedAt: '2026-11-30T10:00:00.000Z',
   startedSeq: 3,
   state: ESandboxWakeState.Waking,
+  stage: ESandboxWakeStage.Wake,
   durationMs: undefined,
   reason: undefined,
   report: undefined,
@@ -44,6 +45,15 @@ describe('wakeLabelOf', () => {
     expect(wakeLabelOf(wake({ state: ESandboxWakeState.Failed, durationMs: 300_000 }))).toBe(
       'Sandbox wake failed',
     )
+    expect(
+      wakeLabelOf(
+        wake({
+          state: ESandboxWakeState.Failed,
+          stage: ESandboxWakeStage.Setup,
+          durationMs: 9_000,
+        }),
+      ),
+    ).toBe('Sandbox setup failed')
     expect(wakeLabelOf(wake({ state: ESandboxWakeState.Interrupted }))).toBe(
       'Sandbox wake interrupted',
     )
