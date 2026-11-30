@@ -41,12 +41,7 @@ const sourceOf = (args: {
       const db = args.db()
       const [texts, index] = await Promise.all([
         skillFrontmattersOf({ db, owner }),
-        skillIndexOf({
-          db,
-          userId: owner.userId,
-          projectId: owner.projectId,
-          groupId: owner.groupId,
-        }),
+        skillIndexOf({ db, userId: owner.userId, projectId: owner.projectId }),
       ])
       entries = index
       return texts

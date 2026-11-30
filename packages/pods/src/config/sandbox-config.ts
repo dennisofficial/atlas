@@ -104,17 +104,48 @@ const groupSandboxValuesOf = (args: { db: Db; groupId: string | null }) => {
   })
 }
 
-const projectSandboxValuesOf = (
-  project: {
-    sandboxVcpus: number | null
-    sandboxMemoryGb: number | null
-    sandboxDiskGb: number | null
-  } | null,
-): SandboxLayerValues => ({
+type ProjectSandboxRow = {
+  sandboxVcpus: number | null
+  sandboxMemoryGb: number | null
+  sandboxDiskGb: number | null
+}
+
+const settingsSandboxValuesOf = (settings: ReadonlyMap<string, string>): SandboxLayerValues => {
+  const numberAt = (key: string): number | undefined => {
+    const stored = settings.get(key)
+    return stored === undefined ? undefined : numberOfStoredSetting({ key, stored })
+  }
+  return {
+    vcpus: numberAt(SANDBOX_VCPUS_KEY),
+    memoryGb: numberAt(SANDBOX_MEMORY_GB_KEY),
+    diskGb: numberAt(SANDBOX_DISK_GB_KEY),
+  }
+}
+
+const projectSandboxValuesOf = (project: ProjectSandboxRow | null): SandboxLayerValues => ({
   vcpus: project?.sandboxVcpus ?? undefined,
   memoryGb: project?.sandboxMemoryGb ?? undefined,
   diskGb: project?.sandboxDiskGb ?? undefined,
 })
+
+export const sandboxConfigOf = (args: {
+  credentialSource: string
+  project: ProjectSandboxRow | null
+  groupSettings: ReadonlyMap<string, string>
+  personalSettings: ReadonlyMap<string, string>
+  platform: SandboxPlatform
+}): SandboxConfig => {
+  const resolved = resolveSandboxValues([
+    projectSandboxValuesOf(args.project),
+    settingsSandboxValuesOf(args.groupSettings),
+    settingsSandboxValuesOf(args.personalSettings),
+  ])
+  return sandboxOf({
+    credentialSource: args.credentialSource,
+    ...resolved,
+    platform: args.platform,
+  })
+}
 
 export const readSandboxConfig = async (args: {
   db: Db

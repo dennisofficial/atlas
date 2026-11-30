@@ -2,33 +2,58 @@ import type { Db } from '@dltech/atlas-db'
 
 import type { SkillIndexEntry, SkillScope } from './agent-host-config'
 
-const byName = (left: SkillIndexEntry, right: SkillIndexEntry): number =>
-  left.name < right.name ? -1 : left.name > right.name ? 1 : 0
+const SCOPE_ORDER: readonly SkillScope[] = ['user', 'group', 'project']
 
-const entriesOf = (args: {
-  rows: readonly { name: string; description: string }[]
-  scope: SkillScope
-}): SkillIndexEntry[] =>
-  args.rows.map((row) => ({ name: row.name, description: row.description, scope: args.scope }))
+const ROW_SHAPE = { scope: 'pg/text@1', name: 'pg/text@1', description: 'pg/text@1' } as const
+
+const rankOf = (scope: SkillScope): number => SCOPE_ORDER.indexOf(scope)
+
+const byNameThenScope = (left: SkillIndexEntry, right: SkillIndexEntry): number => {
+  if (left.name !== right.name) return left.name < right.name ? -1 : 1
+  return rankOf(left.scope) - rankOf(right.scope)
+}
+
+const userOnlyStatementOf = (args: { db: Db; userId: string }) =>
+  args.db.raw.sql`
+    SELECT 'user' AS "scope", "name", "description"
+      FROM "Skill"
+     WHERE "userId" = ${args.userId}`
+    .returnsRow(ROW_SHAPE)
+    .build()
+
+const scopedStatementOf = (args: { db: Db; userId: string; projectId: string }) =>
+  args.db.raw.sql`
+    SELECT 'user' AS "scope", "name", "description"
+      FROM "Skill"
+     WHERE "userId" = ${args.userId}
+    UNION ALL
+    SELECT 'group' AS "scope", "name", "description"
+      FROM "Skill"
+     WHERE "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = ${args.projectId})
+    UNION ALL
+    SELECT 'project' AS "scope", "name", "description"
+      FROM "Skill"
+     WHERE "projectId" = ${args.projectId}`
+    .returnsRow(ROW_SHAPE)
+    .build()
+
+const isScope = (value: string): value is SkillScope => SCOPE_ORDER.some((scope) => scope === value)
 
 export const skillIndexOf = async (args: {
   db: Db
   userId: string
   projectId: string | null
-  groupId: string | null
 }): Promise<SkillIndexEntry[]> => {
-  const skills = args.db.orm.public.Skill
-  const user = await skills.where({ userId: args.userId }).select('name', 'description').all()
-  if (args.projectId === null) return entriesOf({ rows: user, scope: 'user' }).sort(byName)
-  const [group, project] = await Promise.all([
-    args.groupId === null
-      ? Promise.resolve([])
-      : skills.where({ groupId: args.groupId }).select('name', 'description').all(),
-    skills.where({ projectId: args.projectId }).select('name', 'description').all(),
-  ])
-  return [
-    ...entriesOf({ rows: user, scope: 'user' }),
-    ...entriesOf({ rows: group, scope: 'group' }),
-    ...entriesOf({ rows: project, scope: 'project' }),
-  ].sort(byName)
+  const rows = await args.db.query(
+    args.projectId === null
+      ? userOnlyStatementOf({ db: args.db, userId: args.userId })
+      : scopedStatementOf({ db: args.db, userId: args.userId, projectId: args.projectId }),
+  )
+  const entries: SkillIndexEntry[] = []
+  for (const row of rows) {
+    if (isScope(row.scope)) {
+      entries.push({ name: row.name, description: row.description, scope: row.scope })
+    }
+  }
+  return entries.sort(byNameThenScope)
 }
