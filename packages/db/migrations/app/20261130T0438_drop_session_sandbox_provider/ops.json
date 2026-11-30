@@ -1,0 +1,44 @@
+[
+  {
+    "id": "dropColumn.Session.sandboxProvider",
+    "label": "Drop column \"sandboxProvider\" from \"Session\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sandboxProvider",
+        "table": "Session"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sandboxProvider\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Session",
+          "sandboxProvider"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"sandboxProvider\"",
+        "sql": "ALTER TABLE \"public\".\"Session\" DROP COLUMN \"sandboxProvider\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sandboxProvider\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Session",
+          "sandboxProvider"
+        ]
+      }
+    ]
+  }
+]

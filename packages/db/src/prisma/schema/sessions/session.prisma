@@ -13,7 +13,6 @@ model Session {
   modelRef     String
   modelEffort  String
   modelFast    Boolean
-  sandboxProvider   String                @default("agent37")
   credentialSource  String                @default("platform")
   sandboxInstanceId String?
   sandboxStatus     String?

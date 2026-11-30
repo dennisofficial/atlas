@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'b7a4c32311558c72579c6ab35ef45377ee184fbb51763f0b3e70dec1f9497096'>;
+  StorageHashBase<'d68ee605e7be877719932641d2bf31d831c43b52fd7ebb4962cf4fb1850b5de3'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c4422710a7aa202799c3a1bdb7606889aa21245366aeec49d4c564436418384'>;
 export type ProfileHash =
@@ -1129,7 +1129,6 @@ export namespace Models {
     readSeq: FieldOutputTypes['public']['Session']['readSeq'];
     routineId: FieldOutputTypes['public']['Session']['routineId'];
     sandboxInstanceId: FieldOutputTypes['public']['Session']['sandboxInstanceId'];
-    sandboxProvider: FieldOutputTypes['public']['Session']['sandboxProvider'];
     sandboxStatus: FieldOutputTypes['public']['Session']['sandboxStatus'];
     sandboxStatusAt: FieldOutputTypes['public']['Session']['sandboxStatusAt'];
     sandboxStatusReason: FieldOutputTypes['public']['Session']['sandboxStatusReason'];
@@ -7109,16 +7108,6 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly sandboxProvider: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/text@1', 'agent37'>;
-                  };
                   readonly many: false;
                 };
                 readonly sandboxStatus: {
@@ -13609,10 +13598,6 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly sandboxProvider: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
               readonly sandboxStatus: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -13815,7 +13800,6 @@ type ContractBase = Omit<
                 readonly readSeq: { readonly column: 'readSeq' };
                 readonly routineId: { readonly column: 'routineId' };
                 readonly sandboxInstanceId: { readonly column: 'sandboxInstanceId' };
-                readonly sandboxProvider: { readonly column: 'sandboxProvider' };
                 readonly sandboxStatus: { readonly column: 'sandboxStatus' };
                 readonly sandboxStatusAt: { readonly column: 'sandboxStatusAt' };
                 readonly sandboxStatusReason: { readonly column: 'sandboxStatusReason' };
