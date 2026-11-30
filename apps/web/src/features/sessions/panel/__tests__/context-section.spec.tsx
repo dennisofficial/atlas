@@ -7,6 +7,8 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
 import { contextFileKey, contextMirrorKey } from '../../data/context-files'
+import { SessionCheckoutScope } from '../checkout-scope'
+import { SessionDetailsCard } from '../details-card'
 import { SessionDetailsTab } from '../details-tab'
 import { ContextMirrorBody } from '../details/context-section'
 import { SessionPaneProvider, type SessionPaneValue } from '../pane-value'
@@ -64,6 +66,7 @@ const mountDetails = async (args: {
   paths?: readonly string[]
   seeded?: boolean
   opened?: Array<{ kind: string; path: string }>
+  inCard?: boolean
 }): Promise<HTMLDivElement> => {
   const client = createTestQueryClient()
   if (args.seeded !== false) {
@@ -93,7 +96,13 @@ const mountDetails = async (args: {
             requestOpen: (request) => args.opened?.push(request),
           }}
         >
-          <SessionDetailsTab />
+          {args.inCard ? (
+            <SessionCheckoutScope>
+              <SessionDetailsCard open onOpenChanges={noop} />
+            </SessionCheckoutScope>
+          ) : (
+            <SessionDetailsTab />
+          )}
         </SessionPaneProvider>
       </TestQueryProvider>,
     ),
@@ -167,6 +176,33 @@ describe('SessionContextSection', () => {
     expect(container.textContent).toContain('# plan.md')
     expect(container.querySelector('[aria-label="Todo"]')).toBeNull()
     expect(opened).toEqual([])
+  })
+
+  it('opens a context file from the floating card in the expanded pane', async () => {
+    const opened: Array<{ kind: string; path: string }> = []
+    const container = await mountDetails({
+      value: paneValueFixture(),
+      paths: ['plan.md'],
+      opened,
+      inCard: true,
+    })
+
+    await click(container.querySelector('[aria-label="Open plan.md"]'))
+
+    expect(opened).toEqual([{ kind: 'context', path: 'plan.md' }])
+    expect(container.querySelector('[data-context-file]')).toBeNull()
+    expect(container.textContent).toContain('plan.md')
+  })
+
+  it('keeps a file the card showed before out of the card', async () => {
+    const paths = ['plan.md']
+    const first = await mountDetails({ value: paneValueFixture(), paths })
+    await click(first.querySelector('[aria-label="Open plan.md"]'))
+    for (const unmount of mounted.splice(0)) await act(async () => unmount())
+
+    const card = await mountDetails({ value: paneValueFixture(), paths, inCard: true })
+
+    expect(card.querySelector('[data-context-file]')).toBeNull()
   })
 
   it('goes back to the tree with the folder still expanded', async () => {
