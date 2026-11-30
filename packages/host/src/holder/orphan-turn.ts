@@ -15,6 +15,7 @@ export const closeOpenTurn = async (args: {
   if (record === undefined) return
   const open = openTurnOfState(record.eventCache().hostState())
   if (open === null) return
+  await record.eventCache().ready()
   try {
     await record.append({
       threadId: record.threadId,

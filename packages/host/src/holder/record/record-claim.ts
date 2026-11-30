@@ -40,6 +40,7 @@ export type Claimed = {
   checkpointAtSeq: number
   suffixEvents: number
   folded: boolean
+  loadBase?: (() => Promise<RecordEvent[]>) | undefined
 }
 
 export const isWindowMember = (args: {
@@ -68,10 +69,13 @@ const foldBatch = async (args: {
   return { state, members }
 }
 
+const BASE_PAGE_EVENTS = 250
+
 const readAll = (args: {
   port: ClaimPort
   afterSeq: number
   visible: boolean
+  background?: boolean
 }): Promise<RecordEvent[]> =>
   readPagesOf({
     plane: args.port.plane,
@@ -80,6 +84,7 @@ const readAll = (args: {
     visible: args.visible,
     ...(args.visible ? { hiddenTypes: HOLDER_STATE_TYPES } : {}),
     meter: args.port.meter,
+    ...(args.background === true ? { pageSize: BASE_PAGE_EVENTS, yieldBetween: true } : {}),
     onPage: (page) => (args.visible ? args.port.resolveBlobsOf(page) : Promise.resolve()),
   })
 
@@ -103,21 +108,25 @@ const fullClaim = async (args: { port: ClaimPort; head: LogHead }): Promise<Clai
 
 const headOf = (event: RecordEvent): LogHead => ({ seq: event.seq, hash: chainHash(event) })
 
-const windowFromRow = async (args: {
+const windowFromRow = (args: {
   port: ClaimPort
   atSeq: number
   state: HostState
   suffixMembers: readonly RecordEvent[]
-}): Promise<{ floor: number; window: RecordEvent[] }> => {
+}): Pick<Claimed, 'floor' | 'window' | 'loadBase'> => {
   const floor = windowFloorOf(args.state)
-  if (floor > args.atSeq) {
-    return { floor, window: args.suffixMembers.filter((event) => event.seq >= floor) }
+  const window = args.suffixMembers.filter((event) => event.seq >= floor)
+  if (floor > args.atSeq) return { floor, window }
+  const loadBase = async (): Promise<RecordEvent[]> => {
+    const stored = await readAll({
+      port: args.port,
+      afterSeq: floor - 1,
+      visible: true,
+      background: true,
+    })
+    return stored.filter((event) => event.seq <= args.atSeq)
   }
-  const stored = await readAll({ port: args.port, afterSeq: floor - 1, visible: true })
-  return {
-    floor,
-    window: [...stored.filter((event) => event.seq <= args.atSeq), ...args.suffixMembers],
-  }
+  return { floor, window, loadBase }
 }
 
 type RowTry =
@@ -149,18 +158,11 @@ const tryRow = async (args: {
   const cutoff = olderRowCutoffOf(suffix)
   if (cutoff !== undefined && row.atSeq > cutoff) return { kind: 'older', cutoff }
   const { state, members } = await foldBatch({ port, state: decoded, events: suffix })
-  const { floor, window } = await windowFromRow({
-    port,
-    atSeq: row.atSeq,
-    state,
-    suffixMembers: members,
-  })
   return {
     kind: 'claimed',
     claimed: {
       state,
-      floor,
-      window,
+      ...windowFromRow({ port, atSeq: row.atSeq, state, suffixMembers: members }),
       head: verified.head,
       path: args.rank === 0 ? ERecordLoadPath.Checkpoint : ERecordLoadPath.CheckpointOlder,
       checkpointAtSeq: row.atSeq,

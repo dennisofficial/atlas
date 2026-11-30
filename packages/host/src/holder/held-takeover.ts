@@ -52,6 +52,7 @@ const recordTimingsOf = (report: RecordLoadReport | undefined): Record<string, n
         recordBlob: report.blobMs,
         recordRebuild: report.rebuildMs,
         recordHead: report.headMs,
+        recordFold: report.foldMs,
       }
 
 const recordFieldsOf = (report: RecordLoadReport | undefined): Record<string, string | number> =>
@@ -63,6 +64,9 @@ const recordFieldsOf = (report: RecordLoadReport | undefined): Record<string, st
         recordPages: report.pages,
         recordBlobs: report.blobs,
         recordBlobBytes: report.blobBytes,
+        checkpointAtSeq: report.checkpointAtSeq,
+        suffixEvents: report.suffixEvents,
+        windowEvents: report.windowEvents,
       }
 
 const firstStepFieldsOf = (

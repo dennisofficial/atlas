@@ -1,4 +1,5 @@
 import {
+  INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
   logPendingInputIdsOfState,
   postedInboxIdsOfState,
@@ -51,6 +52,9 @@ import { ETextPlan } from './text-command'
 
 export { INBOX_KIND_STOP }
 export type { InboxIntakeArgs }
+
+const needsWindow = (entry: InboxEntry): boolean =>
+  entry.kind === INBOX_KIND_RETRY || isCommandKind(entry.kind)
 
 export class InboxIntake implements AgentIntake {
   private readonly commandIntake: CommandIntake | undefined
@@ -105,6 +109,7 @@ export class InboxIntake implements AgentIntake {
     const intake = this.commandIntake
     return await this.serial(async () => {
       const glue = this.commandGlue()
+      if (entries.some(needsWindow)) await this.args.record.eventCache().ready()
       const events = this.events()
       const skills = skillsForPassOf(intake)
       const superseded = supersededRewindIdsOfState({ entries, state: this.state() })
@@ -145,7 +150,7 @@ export class InboxIntake implements AgentIntake {
   private async drain(): Promise<PendingDrain> {
     const entries = await this.fetch()
     const resolved = await this.withdrawsOf(entries)
-    const before = this.events()
+    const before = entries.some(needsWindow) ? await this.window() : []
     const pendingBefore = this.state().pending
     const skills = skillsForPassOf(this.commandIntake)
     const release = this.releaseOf()
@@ -229,8 +234,13 @@ export class InboxIntake implements AgentIntake {
     }
   }
 
+  private async window(): Promise<readonly RecordEvent[]> {
+    await this.args.record.eventCache().ready()
+    return this.events()
+  }
+
   private events(): readonly RecordEvent[] {
-    return this.args.record.eventCache().windowEvents()
+    return this.args.record.eventCache().loadedEvents()
   }
 
   private state(): HostState {

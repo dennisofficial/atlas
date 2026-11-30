@@ -13,7 +13,9 @@ import {
   waitForProbe,
   type ProbeStats,
 } from './probe-client'
+import type { CheckpointSeed } from './checkpoints'
 import { startFarm, type Farm } from './farm'
+import { claimsOf, takeoversOf, type RecordClaim } from './claims'
 import { createBenchSession, labelOf, type BenchSession, type SessionSource } from './sessions'
 import { awaitTurnEnd, latencyOf, postTurn, type Latency } from './turns'
 import { spreadOf, type Spread } from './stats'
@@ -34,6 +36,7 @@ export type RunSpec = {
   toolCalls: boolean
   releaseAfter: boolean
   snapshotPath: string | undefined
+  checkpoint: CheckpointSeed
 }
 
 export type RunResult = {
@@ -59,6 +62,8 @@ export type RunResult = {
   latencies: Latency[]
   cgroup: CgroupReading | undefined
   hostExit: number | undefined
+  claims: RecordClaim[]
+  takeovers: Record<string, unknown>[]
   note: string | undefined
 }
 
@@ -108,6 +113,7 @@ const createSessions = async (args: { env: BenchEnv; spec: RunSpec; run: string 
         pool: args.env.pool,
         newSession: (sessionId) => args.env.rig.newSession({ sessionId }),
         source: args.spec.source,
+        checkpoint: args.spec.checkpoint,
         sessionId: `${args.run}-s${slot}`,
         index,
       }),
@@ -174,6 +180,8 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
     latencies: [],
     cgroup: undefined,
     hostExit: undefined,
+    claims: [],
+    takeovers: [],
     note: undefined,
   }
   try {
@@ -252,6 +260,8 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
   } finally {
     await Promise.all(beats.map((beat) => beat.stop().catch(() => undefined)))
     result.hostExit = await exitOf(host)
+    result.claims = claimsOf(host.logs())
+    result.takeovers = takeoversOf(host.logs())
     if (cgroupDir !== undefined) result.cgroup = readCgroup(cgroupDir)
     host.kill('SIGKILL')
     await host.exited.catch(() => undefined)

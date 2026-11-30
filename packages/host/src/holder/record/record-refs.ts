@@ -46,11 +46,6 @@ export const patchRefs = (args: {
   }
 }
 
-export const factValueOf = (args: {
-  event: RecordEvent | undefined
-}): { found: true; value: unknown } | { found: false } =>
-  args.event?.type === 'fact-recorded' ? { found: true, value: args.event.value } : { found: false }
-
 export const resolveStateRefs = async (args: {
   state: HostState
   window: readonly RecordEvent[]
@@ -63,4 +58,21 @@ export const resolveStateRefs = async (args: {
     if (event !== undefined) eventAt.set(seq, args.resolved(event))
   }
   return eventAt.size === 0 ? args.state : patchRefs({ state: args.state, eventAt })
+}
+
+export class FactValues {
+  private readonly known = new Map<number, unknown>()
+
+  async valueOf(args: {
+    value: unknown
+    load(seq: number): Promise<RecordEvent | undefined>
+  }): Promise<unknown> {
+    const { value } = args
+    if (!isSeqRef(value)) return value
+    if (this.known.has(value.ref)) return this.known.get(value.ref)
+    const event = await args.load(value.ref)
+    const fact = event?.type === 'fact-recorded' ? event.value : undefined
+    this.known.set(value.ref, fact)
+    return fact
+  }
 }

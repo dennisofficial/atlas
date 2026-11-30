@@ -1,14 +1,12 @@
 import {
   HOLDER_STATE_TYPES,
-  blobRefsOf,
-  chainHash,
   editsHistory,
   foldVersionOf,
   initialHostState,
-  isSeqRef,
   isVisible,
   queuedSinceOf,
   resolveBody,
+  blobRefsOf,
   stepHostState,
   type Event,
   type HostState,
@@ -25,18 +23,11 @@ import { claimRecord, isWindowMember, type Claimed } from './record-claim'
 import { RecordBlobs, fetchMissingBlobs } from './record-blobs'
 import { RecordBookkeeping } from './record-bookkeeping'
 import { RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
-import { RecordLoopEvents } from './record-loop'
 import { readEventAtSeq, readPagesOf } from './record-pages'
-import { resolveStateRefs } from './record-refs'
-import { firstIndexAfter, itemAtSeq } from './seq-index'
+import { FactValues, resolveStateRefs } from './record-refs'
+import { RecordWindow } from './record-window'
 
 export const DEFAULT_FOLD_VERSION = foldVersionOf({ views: [] })
-
-export class BelowWindowError extends Error {
-  constructor(args: { fromSeq: number; floor: number }) {
-    super(`the record window starts at ${args.floor}; it holds nothing at or below ${args.fromSeq}`)
-  }
-}
 
 export type RecordCacheArgs = {
   plane: ControlPlane
@@ -47,21 +38,18 @@ export type RecordCacheArgs = {
 
 export class RecordCache {
   private state: HostState
-  private floor = 1
-  private window: RecordEvent[] = []
+  private readonly window = new RecordWindow()
   private hydrated: RecordEvent[] | undefined = undefined
   private hydrating: { generation: number; run: Promise<readonly RecordEvent[]> } | undefined
   private generation = 0
   private needsReload = false
-  private readonly loops = new RecordLoopEvents()
   private readonly book = new RecordBookkeeping(() => this.state.book)
   private blobs = new RecordBlobs()
   private meter = new RecordLoadMeter(() => 0)
   private fetchedBytes = 0
-  private retained: number | undefined = undefined
   private head: LogHead = { seq: 0, hash: '' as LogHead['hash'] }
   private claimedPath: Claimed | undefined
-  private factValues = new Map<number, unknown>()
+  private factValues = new FactValues()
   private reloaded: (() => void) | undefined
 
   constructor(private readonly args: RecordCacheArgs) {
@@ -78,7 +66,7 @@ export class RecordCache {
     const meter = new RecordLoadMeter(args.now ?? (() => performance.now()))
     const cache = new RecordCache(args)
     cache.meter = meter
-    await cache.claim()
+    await cache.claim({ lazyBase: true })
     if (cache.fetchedBytes > 0) {
       args.log?.info({
         source: 'holder.record',
@@ -86,7 +74,9 @@ export class RecordCache {
         data: { blobs: cache.blobs.size(), bytes: cache.fetchedBytes },
       })
     }
-    return { cache, report: meter.report((cache.claimedPath as Claimed).path) }
+    const report = meter.report((cache.claimedPath as Claimed).path)
+    args.log?.info({ source: 'holder.record', message: 'claimed the record', data: { ...report } })
+    return { cache, report }
   }
 
   checkpointAtSeq(): number {
@@ -96,12 +86,19 @@ export class RecordCache {
   loadedFromFold(): boolean {
     return this.claimedPath?.folded === true
   }
-
   onReloaded(listener: () => void): void {
     this.reloaded = listener
   }
 
-  private async claim(): Promise<void> {
+  ready(): Promise<void> {
+    return this.window.ready()
+  }
+
+  whenLoaded(): Promise<void> {
+    return this.window.whenLoaded()
+  }
+
+  private async claim(args: { lazyBase: boolean }): Promise<void> {
     const claimed = await claimRecord({
       plane: this.args.plane,
       threadId: this.args.threadId,
@@ -122,7 +119,14 @@ export class RecordCache {
       load: (seq) => this.readEventAt(seq),
       resolved: (event) => this.resolvedEvent(event),
     })
+    const { loadBase } = claimed
+    const base = args.lazyBase || loadBase === undefined ? undefined : await loadBase()
     this.meter.rebuild(() => this.adopt({ ...claimed, state }))
+    const resolved = (event: RecordEvent) => this.resolvedEvent(event)
+    if (base !== undefined) this.window.settle({ base, visibility: state.visibility, resolved })
+    else if (loadBase !== undefined) {
+      this.window.loadLater({ load: loadBase, visibility: () => this.state.visibility, resolved })
+    }
   }
 
   private readEventAt(seq: number): Promise<RecordEvent | undefined> {
@@ -137,28 +141,25 @@ export class RecordCache {
   private adopt(claimed: Claimed): void {
     this.claimedPath = claimed
     this.state = claimed.state
-    this.floor = claimed.floor
-    this.window = claimed.window
     this.hydrated = undefined
     this.hydrating = undefined
     this.generation += 1
-    this.needsReload = false
-    this.retained = undefined
-    this.factValues = new Map()
+    this.factValues = new FactValues()
     this.blobs.prune(claimed.window)
-    this.loops.reset()
-    for (const event of claimed.window) {
-      if (isVisible(this.state.visibility, event)) {
-        this.loops.add({ resolved: this.resolvedEvent(event) })
-      }
-    }
+    this.window.reset({
+      events: claimed.window,
+      floor: claimed.floor,
+      ceiling: claimed.state.atSeq,
+      visibility: claimed.state.visibility,
+      resolved: (event) => this.resolvedEvent(event),
+    })
     if (claimed.head.seq >= this.head.seq) this.head = claimed.head
   }
 
   async reloadAfterEdit(): Promise<void> {
     if (!this.needsReload) return
     this.needsReload = false
-    await this.claim()
+    await this.claim({ lazyBase: false })
     this.reloaded?.()
   }
 
@@ -169,7 +170,6 @@ export class RecordCache {
       meter: this.meter,
       events,
     })
-    this.retained = undefined
   }
 
   resolvedBlobBytes(): number {
@@ -177,8 +177,7 @@ export class RecordCache {
   }
 
   retainedBytes(): number {
-    this.retained ??= this.resolvedBlobBytes() + eventsBytes(this.window)
-    return this.retained
+    return this.resolvedBlobBytes() + eventsBytes(this.window.loadedEvents())
   }
 
   resolvedEvent(event: RecordEvent): RecordEvent {
@@ -186,15 +185,14 @@ export class RecordCache {
     return resolveBody({ body: event, values: this.blobs.valuesOf() })
   }
 
-  async factValue(args: { value: unknown }): Promise<unknown> {
-    const { value } = args
-    if (!isSeqRef(value)) return value
-    if (this.factValues.has(value.ref)) return this.factValues.get(value.ref)
-    const event = await this.readEventAt(value.ref)
-    const resolved = event === undefined ? undefined : this.resolvedEvent(event)
-    const fact = resolved?.type === 'fact-recorded' ? resolved.value : undefined
-    this.factValues.set(value.ref, fact)
-    return fact
+  factValue(args: { value: unknown }): Promise<unknown> {
+    return this.factValues.valueOf({
+      value: args.value,
+      load: async (seq) => {
+        const event = await this.readEventAt(seq)
+        return event === undefined ? undefined : this.resolvedEvent(event)
+      },
+    })
   }
 
   currentHead(): LogHead {
@@ -210,21 +208,25 @@ export class RecordCache {
   }
 
   tail(fromSeq: number): readonly RecordEvent[] {
-    if (fromSeq < this.floor - 1) throw new BelowWindowError({ fromSeq, floor: this.floor })
-    return this.window.slice(firstIndexAfter({ items: this.window, seq: fromSeq }))
+    return this.window.tail(fromSeq)
   }
 
   windowEvents(): readonly RecordEvent[] {
-    return this.window
+    return this.window.all()
   }
 
-  fullEvents(): Promise<readonly RecordEvent[]> {
-    if (this.floor <= 1) return Promise.resolve(this.window)
-    if (this.hydrated !== undefined) return Promise.resolve(this.hydrated)
+  loadedEvents(): readonly RecordEvent[] {
+    return this.window.loadedEvents()
+  }
+
+  async fullEvents(): Promise<readonly RecordEvent[]> {
+    await this.window.ready()
+    if (this.window.floorSeq() <= 1) return this.window.all()
+    if (this.hydrated !== undefined) return this.hydrated
     if (this.hydrating?.generation !== this.generation) {
       this.hydrating = { generation: this.generation, run: this.hydrate() }
     }
-    return this.hydrating.run
+    return await this.hydrating.run
   }
 
   private async hydrate(): Promise<readonly RecordEvent[]> {
@@ -239,25 +241,24 @@ export class RecordCache {
     })
     if (generation !== this.generation) return this.fullEvents()
     const lastSeq = stored[stored.length - 1]?.seq ?? 0
-    this.hydrated = [...stored, ...this.window.filter((event) => event.seq > lastSeq)]
-    this.retained = undefined
+    this.hydrated = [
+      ...stored,
+      ...this.window.loadedEvents().filter((event) => event.seq > lastSeq),
+    ]
     return this.hydrated
   }
 
   hydratedEvents(): readonly RecordEvent[] | undefined {
-    return this.floor <= 1 ? this.window : this.hydrated
+    if (!this.window.isLoaded()) return undefined
+    return this.window.floorSeq() <= 1 ? this.window.all() : this.hydrated
   }
 
   visibleLoopEvents(): Event[] {
-    return this.loops.handOut()
+    return this.window.loopEvents()
   }
 
   loopEventsAfter(seq: number): Event[] {
-    return this.loops.after(seq)
-  }
-
-  threadId(): ThreadId {
-    return this.args.threadId
+    return this.window.loopEventsAfter(seq)
   }
 
   loopState(): LoopState {
@@ -280,12 +281,10 @@ export class RecordCache {
       const resolved = this.resolvedEvent(event)
       this.state = stepHostState(this.state, resolved)
       if (!isWindowMember({ visibility: this.state.visibility, event })) continue
-      this.window.push(event)
+      this.window.push({ event, resolved, visible: isVisible(this.state.visibility, event) })
       this.hydrated?.push(event)
-      if (isVisible(this.state.visibility, event)) this.loops.add({ resolved })
     }
     if (args.head.seq >= this.head.seq) this.head = args.head
-    this.retained = undefined
   }
 
   replaceHead(head: LogHead): void {
@@ -293,7 +292,6 @@ export class RecordCache {
   }
 
   committedHashAtSeq(seq: number): string | undefined {
-    const event = itemAtSeq({ items: this.window, seq })
-    return event === undefined ? undefined : chainHash(event)
+    return this.window.hashAt(seq)
   }
 }

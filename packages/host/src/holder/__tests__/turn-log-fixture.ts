@@ -25,7 +25,8 @@ export const fakeCacheOf = (args: {
   events: readonly RecordEvent[]
   headSeq: number
   queued: string | null
-}): Pick<RecordCache, 'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince'> => ({
+}): Pick<RecordCache, 'ready' | 'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince'> => ({
+  ready: async () => undefined,
   windowEvents: () => args.events,
   hostState: () =>
     foldHostState({

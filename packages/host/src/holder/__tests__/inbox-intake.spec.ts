@@ -84,7 +84,9 @@ const rigOf = (entries: readonly InboxEntry[], options: RigOptions = {}) => {
       }
     },
     eventCache: () => ({
+      ready: async () => undefined,
       windowEvents: () => eventsOf(appended as unknown as EventDraft[]),
+      loadedEvents: () => eventsOf(appended as unknown as EventDraft[]),
       hostState: () =>
         foldHostState({
           state: initialHostState,

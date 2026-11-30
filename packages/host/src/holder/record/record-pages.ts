@@ -4,6 +4,8 @@ import type { RecordLoadMeter } from './record-load-meter'
 
 const READ_PAGE = 1000
 
+const yieldToLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
 export const readPagesOf = async (args: {
   plane: ControlPlane
   threadId: ThreadId
@@ -11,6 +13,8 @@ export const readPagesOf = async (args: {
   visible: boolean
   hiddenTypes?: readonly RecordEventType[] | undefined
   meter?: RecordLoadMeter | undefined
+  pageSize?: number | undefined
+  yieldBetween?: boolean | undefined
   onPage(events: readonly RecordEvent[]): Promise<void>
 }): Promise<RecordEvent[]> => {
   const events: RecordEvent[] = []
@@ -20,7 +24,7 @@ export const readPagesOf = async (args: {
       args.plane.readEvents({
         threadId: args.threadId,
         afterSeq,
-        limit: READ_PAGE,
+        limit: args.pageSize ?? READ_PAGE,
         visible: args.visible,
         ...(args.hiddenTypes === undefined ? {} : { hiddenTypes: args.hiddenTypes }),
         timings,
@@ -30,6 +34,7 @@ export const readPagesOf = async (args: {
     await args.onPage(page.events)
     if (page.next === undefined) return events
     afterSeq = page.next
+    if (args.yieldBetween === true) await yieldToLoop()
   }
 }
 

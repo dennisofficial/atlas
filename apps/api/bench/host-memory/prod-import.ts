@@ -16,6 +16,7 @@ export type ImportedSession = {
   events: number
   bytes: number
   threads: number
+  threadIds: string[]
   headSeq: number
 }
 
@@ -173,5 +174,13 @@ export const importProdSession = async (args: {
     sessionId,
     fixture.session.nextInboxId,
   ])
-  return { sessionId, mainThreadId, events, bytes, threads: threadIds.length, headSeq }
+  return {
+    sessionId,
+    mainThreadId,
+    events,
+    bytes,
+    threads: threadIds.length,
+    threadIds: threadIds.map((threadId) => replaceIds({ text: String(threadId), map })),
+    headSeq,
+  }
 }

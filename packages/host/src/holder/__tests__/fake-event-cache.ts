@@ -22,7 +22,9 @@ export const fakeEventCache = (args: {
     })
   return {
     threadId: () => args.threadId ?? args.events()[0]?.threadId ?? toThreadId('thread-1'),
+    ready: async () => undefined,
     windowEvents: () => args.events(),
+    loadedEvents: () => args.events(),
     tail: (seq: number) => args.events().filter((event) => event.seq > seq),
     hostState: state,
     loopState: () => state().loop.state,

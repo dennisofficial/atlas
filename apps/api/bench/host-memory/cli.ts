@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { CheckpointSeed } from './checkpoints'
+import { checkpointSeedOf } from './checkpoints'
 import { ELimit } from './limits'
 
 export type ProdFixtureRef = { label: string; dir: string }
@@ -17,6 +19,7 @@ export type BenchOptions = {
   out: string
   snapshotDir: string | undefined
   reportOnly: boolean
+  checkpoint: CheckpointSeed
 }
 
 const listOf = (value: string): string[] => value.split(',').filter((entry) => entry.length > 0)
@@ -59,5 +62,6 @@ export const parseArgs = (argv: readonly string[]): BenchOptions => {
     out: valueOf('--out') ?? join(process.cwd(), 'bench-out', 'host-memory'),
     snapshotDir: valueOf('--snapshot-dir'),
     reportOnly: argv.includes('--report-only'),
+    checkpoint: checkpointSeedOf(valueOf('--checkpoint') ?? 'none'),
   }
 }

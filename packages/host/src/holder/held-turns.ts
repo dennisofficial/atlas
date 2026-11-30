@@ -39,7 +39,10 @@ export type TurnLog = {
     runId: RunId
     drafts: readonly AppendBody[]
   }): Promise<Event[]>
-  eventCache(): Pick<RecordCache, 'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince'>
+  eventCache(): Pick<
+    RecordCache,
+    'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince' | 'ready'
+  >
   checkpoint?(): Pick<CheckpointWriter, 'request'>
   hydrate?(): Promise<unknown>
 }
@@ -222,6 +225,7 @@ export class HeldTurns {
   }): Promise<void> {
     if (args.ending === null) return
     const cache = args.record.eventCache()
+    await cache.ready()
     const facts = turnNotifyFactsOfState(cache.hostState())
     try {
       await args.record.append({

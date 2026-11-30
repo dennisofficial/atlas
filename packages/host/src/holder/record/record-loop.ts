@@ -21,6 +21,15 @@ export class RecordLoopEvents {
     this.loops.push(loop)
   }
 
+  prepend(resolved: readonly RecordEvent[]): void {
+    const earlier = resolved.flatMap((event) => {
+      const loop = toLoopEvent({ event })
+      return loop === undefined ? [] : [loop]
+    })
+    this.loops = [...earlier, ...this.loops]
+    this.handedOut = false
+  }
+
   handOut(): Event[] {
     this.handedOut = true
     return this.loops

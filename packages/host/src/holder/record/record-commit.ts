@@ -35,6 +35,7 @@ export const ackRecordedDaemonResults = async (args: {
   remoteCalls: RemoteCalls
   log?: LogPort | undefined
 }): Promise<void> => {
+  await args.cache.whenLoaded()
   const events = args.cache.tail(args.cache.bookkeeping().lastUserSaidSeq())
   const dispatched = new Map<string, { runId: string; name: string }>()
   for (const event of events) {

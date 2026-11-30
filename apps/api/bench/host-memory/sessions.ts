@@ -1,6 +1,7 @@
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { Pool } from '@dltech/atlas-db'
 
+import { seedCheckpoints, type CheckpointSeed } from './checkpoints'
 import { importProdSession, type ImportScope } from './prod-import'
 import { seedHistory } from './seed'
 
@@ -25,6 +26,7 @@ export const createBenchSession = async (args: {
   pool: Pool
   newSession(sessionId: string): Promise<string>
   source: SessionSource
+  checkpoint: CheckpointSeed
   sessionId: string
   index: number
 }): Promise<BenchSession> => {
@@ -36,6 +38,11 @@ export const createBenchSession = async (args: {
       fixtureDir: source.fixtureDir,
       index: args.index,
       scope: source.scope,
+    })
+    await seedCheckpoints({
+      plane: args.plane,
+      threadIds: imported.threadIds,
+      seed: args.checkpoint,
     })
     return {
       sessionId: imported.sessionId,
@@ -51,5 +58,6 @@ export const createBenchSession = async (args: {
     threadId,
     shape: { events: source.events, compact: source.compact, seed: args.index + 1 },
   })
+  await seedCheckpoints({ plane: args.plane, threadIds: [threadId], seed: args.checkpoint })
   return { sessionId: args.sessionId, threadId, events: seeded.events, bytes: seeded.bytes }
 }
