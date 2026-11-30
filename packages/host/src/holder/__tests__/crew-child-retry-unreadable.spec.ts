@@ -21,6 +21,7 @@ import {
 import { z } from 'zod'
 
 import { DRAIN_IN_FLIGHT_CAP_MS } from '../drain-cap'
+import { CLAIM_PAGE_EVENTS } from '../record/record-claim'
 import { flushUntil, makeRig, seedSession, SESSION, THREAD_ID, type HolderRig } from './holder-rig'
 
 const CHILD_BRIEF = 'CHILD-RETRY-BRIEF take the first pass'
@@ -234,7 +235,12 @@ describe('a retry whose sub-agent log cannot be read yet', () => {
     let failures = 0
     const readEvents = b.plane.readEvents.bind(b.plane)
     b.plane.readEvents = async (params) => {
-      if (failures === 0 && params.threadId === agentId && params.hiddenTypes !== undefined) {
+      if (
+        failures === 0 &&
+        params.threadId === agentId &&
+        !params.visible &&
+        params.limit === CLAIM_PAGE_EVENTS
+      ) {
         failures += 1
         throw new Error('the log read blew up')
       }

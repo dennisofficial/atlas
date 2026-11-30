@@ -1,5 +1,7 @@
 import {
   ETurnCause,
+  foldHostState,
+  initialHostState,
   toCallId,
   toEventId,
   toRunId,
@@ -12,32 +14,55 @@ import {
 
 import type { HeldSessionDeps } from '../held-session-deps'
 import type { TurnLog } from '../held-turns'
+import type { RecordCache } from '../record/record-cache'
 import type { AppendBody } from '../record/append-drafts'
 
 export const THREAD = toThreadId('thread-turns')
 export const AT = '2026-11-21T00:00:00.000Z'
+
+export const fakeCacheOf = (args: {
+  threadId: ThreadId
+  events: readonly RecordEvent[]
+  headSeq: number
+  queued: string | null
+  onReady?: (() => void) | undefined
+}): Pick<RecordCache, 'ready' | 'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince'> => ({
+  ready: async () => args.onReady?.(),
+  windowEvents: () => args.events,
+  hostState: () =>
+    foldHostState({
+      state: { ...initialHostState, threadId: args.threadId },
+      events: args.events,
+    }),
+  currentHead: () => ({
+    seq: args.headSeq,
+    hash: '' as ReturnType<RecordCache['currentHead']>['hash'],
+  }),
+  queuedSince: () => args.queued,
+})
 
 export class FakeLog implements TurnLog {
   readonly appended: AppendBody[] = []
   failAppend = false
   headSeq = 1
   queued: string | null = null
+  readyCalls = 0
 
   constructor(
     readonly threadId: ThreadId = THREAD,
     private readonly events: readonly RecordEvent[] = [],
   ) {}
 
-  eventCache(): {
-    eventsAfter(seq: number): RecordEvent[]
-    currentHead(): { seq: number }
-    queuedSince(): string | null
-  } {
-    return {
-      eventsAfter: () => [...this.events],
-      currentHead: () => ({ seq: this.headSeq }),
-      queuedSince: () => this.queued,
-    }
+  eventCache(): ReturnType<TurnLog['eventCache']> {
+    return fakeCacheOf({
+      threadId: this.threadId,
+      events: this.events,
+      headSeq: this.headSeq,
+      queued: this.queued,
+      onReady: () => {
+        this.readyCalls += 1
+      },
+    })
   }
 
   async append(args: {

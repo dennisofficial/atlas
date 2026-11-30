@@ -158,4 +158,17 @@ describe('the skill suggestion hook', () => {
     expect((await rig({ classifier, catalogue: false })).appended).toEqual([])
     expect(classifier.calls).toBe(0)
   })
+
+  it('reads the per-turn setting only when a candidate could be asked about', async () => {
+    let reads = 0
+    const suggests = async () => {
+      reads += 1
+      return true
+    }
+    const classifier = fakeClassifier({ answer: confident })
+    await rig({ classifier, catalogue: false, options: { ...OPTIONS, suggests } })
+    expect(reads).toBe(0)
+    await rig({ classifier, options: { ...OPTIONS, suggests } })
+    expect(reads).toBe(1)
+  })
 })

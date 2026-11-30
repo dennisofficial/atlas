@@ -8,7 +8,8 @@ import {
   type BranchObservation,
 } from '@dltech/atlas-core'
 
-import { RecordBookkeeping } from '../record-bookkeeping'
+import type { RecordBookkeeping } from '../record-bookkeeping'
+import { SteppedBook } from './stepped-book'
 
 const THREAD = toThreadId('thread-1')
 
@@ -36,7 +37,7 @@ const bookkeepingWith = (set: BranchObservation): RecordBookkeeping => {
     at: '2026-11-06T12:00:00.000Z',
     bodies: [{ type: 'branches-observed', ...set }],
   })
-  const book = new RecordBookkeeping()
+  const book = new SteppedBook()
   if (event !== undefined) book.step(event)
   return book
 }

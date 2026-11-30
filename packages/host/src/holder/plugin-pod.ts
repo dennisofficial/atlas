@@ -2,11 +2,11 @@ import { HookChain, ToolRegistry, type RegisteredHook } from '@dltech/atlas-agen
 import {
   EModelFallbackReason,
   TEAMMATE_AGENT_TYPE,
+  pluginViewOf,
   projectDirectoryOfState,
   type BeforeTurn,
   type EventBody,
   type EventDraft,
-  type RecordEvent,
   type ThreadId,
 } from '@dltech/atlas-core'
 import {
@@ -40,6 +40,7 @@ import type { SessionRecord } from './record/record-adapter'
 import { recordStep, recordedStepsOf } from './record/call-steps'
 import { podAppendOf } from './pod-append'
 import { hostStepOf } from './record/host-step'
+import { resolvedEventsOf } from './plugin-hydration'
 import type { InFlightSteps } from '../calls/step-detach'
 
 export { watchDaemonReady } from './plugin-ready'
@@ -50,10 +51,7 @@ const teammateModelOf =
     runtime.choiceFor({ role: { agentType: TEAMMATE_AGENT_TYPE }, root: runtime.modelChoice })
 
 const fellBackAlready = (args: { record: SessionRecord; agentId: ThreadId }): boolean =>
-  args.record
-    .eventCache()
-    .eventsAfter(0)
-    .some((event) => event.type === 'model-fell-back' && event.agentId === args.agentId)
+  args.record.eventCache().hostState().marks.fellBackAgents.includes(args.agentId)
 
 const teammateFallbackOf = (args: {
   runtime: SessionRuntime
@@ -98,11 +96,6 @@ const podResourcesOf = (args: {
       })
     },
   }
-}
-
-export const resolvedEventsOf = (record: SessionRecord): readonly RecordEvent[] => {
-  const cache = record.eventCache()
-  return cache.eventsAfter(0).map((event) => cache.resolvedEvent(event))
 }
 
 export const pluginPodContextOf = (args: {
@@ -180,6 +173,16 @@ export const pluginPodContextOf = (args: {
       await (args.notify === undefined
         ? postNoticeToSession({ deps, event, key: options.key })
         : args.notify(event, options)),
+    view: <T>(name: string): T =>
+      pluginViewOf<T>({
+        views: deps.pluginViews ?? [],
+        bag: record.eventCache().hostState().pluginViews,
+        name,
+      }),
+    history: async () => {
+      await record.hydrate()
+      return resolvedEventsOf(record)
+    },
     events: () => resolvedEventsOf(record),
     call: pluginCallOf({
       invoke: (call) => runtime.remoteCalls.invoke(call),
@@ -296,3 +299,5 @@ export const pluginPodOf = (args: {
   ctx.onDaemonEvent((frame) => plugins.pod.onDaemonEvent(frame))
   return { tools, hooks, ctx, ...(slash === undefined ? {} : { slash }) }
 }
+
+export { LogNotHydratedError, resolvedEventsOf } from './plugin-hydration'

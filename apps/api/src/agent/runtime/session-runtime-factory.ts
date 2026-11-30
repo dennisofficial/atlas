@@ -359,6 +359,7 @@ export const createSessionRuntimeFactory = (
       log: args.log,
     })
 
+    const promptSpawner = await spawner
     return {
       remoteCalls: calls,
       workspaceGate: prepareController.workspaceGate,
@@ -392,7 +393,7 @@ export const createSessionRuntimeFactory = (
         prompt: agentHostPrompt({
           identity: () => models.main.identity,
           extraFragments: args.plugins?.pod.prompts ?? [],
-          spawner,
+          spawner: promptSpawner,
         }),
         launchDirectory,
       }),

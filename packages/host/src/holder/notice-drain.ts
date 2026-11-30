@@ -5,7 +5,7 @@ import {
   type EventDraft,
   type InboxEntry,
   type InputMessage,
-  type RecordEvent,
+  type PendingInputsState,
 } from '@dltech/atlas-core'
 import { inboxMessageSchema } from '@dltech/atlas-protocol'
 
@@ -49,13 +49,13 @@ export const drainRecordEntry = async (params: {
 }
 
 export const drainLoggedNotices = async (params: {
-  events: readonly RecordEvent[]
+  pending: PendingInputsState
   staged: ReadonlySet<number>
   appendDrafts: AppendDrafts
   release: DraftRelease
 }): Promise<boolean> => {
   let wakesTurn = false
-  for (const notice of loggedNoticesOf({ events: params.events, staged: params.staged })) {
+  for (const notice of loggedNoticesOf({ pending: params.pending, staged: params.staged })) {
     const draft = params.release(notice.event)
     await params.appendDrafts([draft, { type: 'input-consumed', inboxId: notice.inboxId }])
     if (!notice.record && isTurnTaking(draft)) wakesTurn = true

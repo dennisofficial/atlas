@@ -5,7 +5,7 @@ import { chainEvents, toRunId, toThreadId, type RecordEventBody } from '@dltech/
 
 import { ControlPlane } from '../src/control-plane'
 import { PostgresControlStore } from '../src/postgres'
-import { claimableSessionIdsIn } from '../src/postgres/postgres-claim-candidates'
+import { claimCandidatesIn } from '../src/postgres/postgres-claim-candidates'
 
 const testDb = useTestDatabase()
 
@@ -61,7 +61,9 @@ const appendOn = async (args: {
 }
 
 const candidates = (): Promise<string[]> =>
-  testDb().db.transaction((tx) => claimableSessionIdsIn({ tx, now: NOW, limit: 10 }))
+  testDb()
+    .db.transaction((tx) => claimCandidatesIn({ tx, now: NOW, limit: 10 }))
+    .then((found) => found.sessionIds)
 
 const prepared = async (options: { childEvents: boolean }) => {
   const plane = await setup()

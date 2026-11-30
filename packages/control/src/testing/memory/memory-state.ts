@@ -15,6 +15,7 @@ import type {
   SubscriptionLease,
   SubscriptionLeaseKey,
   SubscriptionRow,
+  CheckpointRow,
   SessionViewRow,
   StoredEvent,
   ThreadRow,
@@ -53,6 +54,7 @@ export type State = {
   worktreeChanges: Map<string, WorktreeChangesWrite>
   notifications: string[]
   views: Map<string, SessionViewRow>
+  checkpoints: Map<string, CheckpointRow[]>
   sessionBranches: Map<string, SessionBranchRow>
   sessionPullRequests: Map<string, SessionPullRequestRow>
   prStates: Map<string, PrStateRow>
@@ -88,6 +90,7 @@ export const emptyState = (): State => ({
   worktreeChanges: new Map(),
   notifications: [],
   views: new Map(),
+  checkpoints: new Map(),
   sessionBranches: new Map(),
   sessionPullRequests: new Map(),
   prStates: new Map(),
@@ -118,6 +121,9 @@ export const cloneState = (state: State): State => ({
   ),
   notifications: [...state.notifications],
   views: new Map([...state.views].map(([key, value]) => [key, { ...value }])),
+  checkpoints: new Map(
+    [...state.checkpoints].map(([key, rows]) => [key, rows.map((row) => ({ ...row }))]),
+  ),
   sessionBranches: new Map([...state.sessionBranches].map(([key, value]) => [key, { ...value }])),
   sessionPullRequests: new Map(
     [...state.sessionPullRequests].map(([key, value]) => [key, { ...value }]),

@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
 import {
@@ -44,9 +46,12 @@ const loadedOf = (value: unknown): RecordEvent => {
   }
 }
 
+const logOf = (events: () => readonly RecordEvent[]) =>
+  podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events })
+
 const hostCtx = (args: { memory?: PodMemory; recorded: RecordEvent[] }): PluginPodContext => ({
   ...rig(args.memory).ctx,
-  events: () => args.recorded,
+  ...logOf(() => args.recorded),
 })
 
 const record = async (args: { memory: PodMemory; recorded: RecordEvent[] }): Promise<void> => {
@@ -57,7 +62,7 @@ const record = async (args: { memory: PodMemory; recorded: RecordEvent[] }): Pro
   args.recorded.push(loadedOf(value))
 }
 
-const render = (args: { ctx: Pick<PluginPodContext, 'events'> }): string =>
+const render = (args: { ctx: Pick<PluginPodContext, 'view'> }): string =>
   withMemoryIndex({ assembled, ctx: args.ctx }).system[1]?.text ?? ''
 
 describe('the memory index block', () => {
@@ -72,7 +77,7 @@ describe('the memory index block', () => {
     await record({ memory: memory.port, recorded })
     const next = withMemoryIndex({
       assembled,
-      ctx: { events: () => recorded },
+      ctx: logOf(() => recorded),
     })
     expect(next.system[0]?.text).toBe('You are Atlas.')
     expect(next.system[1]?.text).toContain('### Project dennisofficial/atlas')
@@ -94,9 +99,7 @@ describe('the memory index block', () => {
     const backwards: RecordEvent[] = []
     await record({ memory: memory.port, recorded: ordered })
     await record({ memory: reversed, recorded: backwards })
-    expect(render({ ctx: { events: () => backwards } })).toBe(
-      render({ ctx: { events: () => ordered } }),
-    )
+    expect(render({ ctx: logOf(() => backwards) })).toBe(render({ ctx: logOf(() => ordered) }))
   })
 
   it('renders the same block after the agent writes, edits and deletes', async () => {
@@ -104,7 +107,7 @@ describe('the memory index block', () => {
     await memory.port.write(rowOf())
     const recorded: RecordEvent[] = []
     await record({ memory: memory.port, recorded })
-    const first = render({ ctx: { events: () => recorded } })
+    const first = render({ ctx: logOf(() => recorded) })
 
     await memory.port.write(rowOf({ name: 'second', description: 'Second entry' }))
     await memory.port.edit({
@@ -116,7 +119,7 @@ describe('the memory index block', () => {
     })
     await memory.port.delete({ scope: 'global', name: 'second' })
 
-    expect(render({ ctx: { events: () => recorded } })).toBe(first)
+    expect(render({ ctx: logOf(() => recorded) })).toBe(first)
     expect(memory.calls).toEqual(['list'])
   })
 
@@ -125,7 +128,7 @@ describe('the memory index block', () => {
     await memory.port.write(rowOf())
     const recorded: RecordEvent[] = []
     await record({ memory: memory.port, recorded })
-    const listed = render({ ctx: { events: () => recorded } })
+    const listed = render({ ctx: logOf(() => recorded) })
 
     const fresh: PodMemory = {
       ...fakeMemory().port,
@@ -139,7 +142,7 @@ describe('the memory index block', () => {
 
   it('adds no block until a load is recorded, so the prompt never carries a pending failure', async () => {
     const recorded: RecordEvent[] = []
-    expect(withMemoryIndex({ assembled, ctx: { events: () => recorded } })).toEqual(assembled)
+    expect(withMemoryIndex({ assembled, ctx: logOf(() => recorded) })).toEqual(assembled)
 
     const failing: PodMemory = {
       ...fakeMemory().port,
@@ -150,13 +153,13 @@ describe('the memory index block', () => {
     const failed = record({ memory: failing, recorded })
     await expect(failed).rejects.toThrow('the control plane rejected the call (500): boom')
     expect(recorded).toEqual([])
-    expect(withMemoryIndex({ assembled, ctx: { events: () => recorded } })).toEqual(assembled)
+    expect(withMemoryIndex({ assembled, ctx: logOf(() => recorded) })).toEqual(assembled)
 
     const memory = fakeMemory()
     await memory.port.write(rowOf())
     await record({ memory: memory.port, recorded })
-    const once = withMemoryIndex({ assembled, ctx: { events: () => recorded } })
+    const once = withMemoryIndex({ assembled, ctx: logOf(() => recorded) })
     expect(once.system[1]?.text).toContain('### Global')
-    expect(once).toEqual(withMemoryIndex({ assembled, ctx: { events: () => recorded } }))
+    expect(once).toEqual(withMemoryIndex({ assembled, ctx: logOf(() => recorded) }))
   })
 })

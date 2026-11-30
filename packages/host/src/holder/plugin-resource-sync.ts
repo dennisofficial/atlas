@@ -1,4 +1,3 @@
-import type { RecordEvent } from '@dltech/atlas-core'
 import { EResourceWait, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
@@ -7,6 +6,7 @@ import { messageOf } from './plugin-resource-probes'
 import { ELoadReason } from './plugin-resource-reason'
 import { refresh, watchOf, type Adoption } from './plugin-resource-refresh'
 import { reloadOne } from './plugin-resource-reload'
+import { resourcesOf, type SharedResources } from './plugin-resource-state'
 import { ResourceTurn } from './plugin-resource-turn'
 import { spanWaitOf, type ResourceWait } from './plugin-resource-waits'
 
@@ -19,7 +19,7 @@ export type ResourceSyncArgs = {
   resources: readonly PodResource<unknown>[]
   directory(): string
   trace: TracePort | undefined
-  shared: (() => readonly RecordEvent[]) | undefined
+  shared: SharedResources | undefined
   reconnect: ReconnectWatch
   podReady(): boolean
   signal?: AbortSignal | undefined
@@ -96,7 +96,7 @@ export class ResourceSync {
     if (running !== undefined) return running.then(() => true).catch(() => false)
     const fingerprint = loadedFingerprintOf({
       ctx: this.args.ctx,
-      events: this.args.ctx.events(),
+      state: resourcesOf(this.args.ctx),
       resource: adoption.resource.name,
     })
     if (fingerprint === adoption.fingerprint) return Promise.resolve(true)

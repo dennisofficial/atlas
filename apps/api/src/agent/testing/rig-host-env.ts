@@ -4,6 +4,14 @@ import type { HostKnobs } from './fault-rig'
 
 export const RIG_SECRET = 'fault-rig-secret'
 
+const PROD_PORT_ENV: Record<string, string> = {
+  SECRETS_ENCRYPTION_KEY: 'fault-rig-unused-key',
+  ATLAS_API_ORIGIN: 'http://127.0.0.1:1',
+  CLOUDFLARE_API_TOKEN: 'fault-rig-unused',
+  CLOUDFLARE_ACCOUNT_ID: 'fault-rig-unused',
+  CLOUDFLARE_ZONE_ID: 'fault-rig-unused',
+}
+
 export const hostEnv = (args: {
   home: string
   sandboxHome: string
@@ -50,6 +58,7 @@ export const hostEnv = (args: {
     ...(knobs?.fault === undefined ? {} : { FAULT: knobs.fault }),
     ...(args.firstChunkFile === undefined ? {} : { FIRST_CHUNK_FILE: args.firstChunkFile }),
     ...(knobs?.plugins === true ? { FAULT_PLUGINS: '1' } : {}),
+    ...(knobs?.prodPorts === true ? { RIG_PROD_PORTS: '1', ...PROD_PORT_ENV } : {}),
     ...(knobs?.mcpServersFile === undefined
       ? {}
       : { FAULT_MCP_SERVERS_FILE: join(args.workspace, knobs.mcpServersFile) }),
@@ -71,6 +80,7 @@ export const hostEnv = (args: {
       ? {}
       : { WAKE_GATE_FILE: join(args.workspace, knobs.wakeGateFile) }),
     ...(knobs?.notifyLog === true ? { NOTIFY_FILE: join(args.workspace, 'notify.jsonl') } : {}),
+    ...(knobs?.probePort === undefined ? {} : { PROBE_PORT: String(knobs.probePort) }),
     ...(knobs?.podResizeLog === true
       ? { POD_RESIZE_FILE: join(args.workspace, 'pod-resize.jsonl') }
       : {}),

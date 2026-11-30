@@ -1,4 +1,4 @@
-import { preparedOnOf, type PreparedOn, type ThreadId } from '@dltech/atlas-core'
+import { preparedOnOfState, type PreparedOn, type ThreadId } from '@dltech/atlas-core'
 import {
   ESpan,
   logFieldsOf,
@@ -52,6 +52,7 @@ const recordTimingsOf = (report: RecordLoadReport | undefined): Record<string, n
         recordBlob: report.blobMs,
         recordRebuild: report.rebuildMs,
         recordHead: report.headMs,
+        recordFold: report.foldMs,
       }
 
 const recordFieldsOf = (report: RecordLoadReport | undefined): Record<string, string | number> =>
@@ -63,6 +64,9 @@ const recordFieldsOf = (report: RecordLoadReport | undefined): Record<string, st
         recordPages: report.pages,
         recordBlobs: report.blobs,
         recordBlobBytes: report.blobBytes,
+        checkpointAtSeq: report.checkpointAtSeq,
+        suffixEvents: report.suffixEvents,
+        windowEvents: report.windowEvents,
       }
 
 const firstStepFieldsOf = (
@@ -140,8 +144,10 @@ export class TakeOver {
     const prepared = Promise.withResolvers<PreparedOn | undefined>()
     prepared.promise.catch(() => undefined)
     const [runtime, cache] = await Promise.all([
-      timed(deps, async () =>
-        deps.runtimeFor({
+      timed(deps, async () => {
+        const spawner = spawnerOf({ plane: deps.plane, sessionId: deps.sessionId })
+        spawner.catch(() => undefined)
+        return deps.runtimeFor({
           sessionId: deps.sessionId,
           podSessionId: deps.podSessionId,
           podPeers: deps.podPeers,
@@ -149,12 +155,9 @@ export class TakeOver {
           epoch: args.epoch,
           signal: args.signal,
           preparedOn: prepared.promise,
-          spawner: await spawnerOf({
-            plane: deps.plane,
-            sessionId: deps.sessionId,
-          }),
-        }),
-      ).then((result) => {
+          spawner,
+        })
+      }).then((result) => {
         this.configMs = result.ms
         this.trace = result.value.trace
         args.onRuntime(result.value)
@@ -164,7 +167,7 @@ export class TakeOver {
         RecordCache.loadMeasured({
           plane: deps.plane,
           threadId: args.threadId,
-          resume: deps.recordResume,
+          views: deps.pluginViews,
           now: () => deps.timers.now(),
           ...(deps.log === undefined ? {} : { log: deps.log }),
         }),
@@ -172,7 +175,7 @@ export class TakeOver {
         .then((result) => {
           this.recordMs = result.ms
           this.recordReport = result.value.report
-          prepared.resolve(preparedOnOf(result.value.cache.eventsAfter(0)))
+          prepared.resolve(preparedOnOfState(result.value.cache.hostState()))
           return result.value.cache
         })
         .catch((error: unknown) => {
@@ -192,6 +195,7 @@ export class TakeOver {
       nowIso: () => new Date(deps.timers.now()).toISOString(),
       onLeaseLost: args.onLeaseLost,
       onStepAppended: () => this.forgetFailedStarts(),
+      views: deps.pluginViews,
       preloaded: cache,
       ...(deps.log === undefined ? {} : { log: deps.log }),
     })

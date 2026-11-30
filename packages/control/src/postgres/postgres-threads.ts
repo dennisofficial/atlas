@@ -1,4 +1,4 @@
-import { and, isUniqueViolation, type Tx } from '@dltech/atlas-db'
+import { and, isUniqueViolation, not, type Tx } from '@dltech/atlas-db'
 import type { Hash } from '@dltech/atlas-core'
 
 import {
@@ -50,6 +50,8 @@ export const readEventsIn = async (
     and(e.threadId.eq(params.threadId), e.seq.gt(params.afterSeq), e.seq.lte(params.throughSeq)),
   )
   if (onlyTypes !== undefined) query = query.where((e) => e.type.in([...onlyTypes]))
+  const { excludeTypes } = params
+  if (excludeTypes !== undefined) query = query.where((e) => not(e.type.in([...excludeTypes])))
   const rows = await query
     .orderBy((e) => e.seq.asc())
     .limit(params.limit)
@@ -74,6 +76,8 @@ export const readEventsByBytesIn = async (
         AND "seq" > ${params.afterSeq} AND "seq" <= ${params.throughSeq}
         AND (${params.onlyTypes === undefined}::boolean
           OR "type" IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.onlyTypes ?? [])}::jsonb)))
+        AND (${params.excludeTypes === undefined}::boolean
+          OR "type" NOT IN (SELECT jsonb_array_elements_text(${JSON.stringify(params.excludeTypes ?? [])}::jsonb)))
       ORDER BY "seq" LIMIT ${params.limit}
     ), measured AS (
       SELECT *, row_number() OVER (ORDER BY "seq") AS ordinal,

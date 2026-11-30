@@ -159,6 +159,21 @@ describe('verifySuffix', () => {
     )
   })
 
+  it('hashes each event with the function it is given', () => {
+    const events = mint({ count: 5 })
+    const seen: number[] = []
+    const result = verifySuffix({
+      trusted: genesis,
+      events,
+      hashOf: (event) => {
+        seen.push(event.seq)
+        return chainHash(event)
+      },
+    })
+    expect(result).toEqual({ ok: true, head: headAfter(events) })
+    expect(seen).toEqual([1, 2, 3, 4, 5])
+  })
+
   it('catches a tampered stored row against a trusted head', () => {
     fc.assert(
       fc.property(fc.integer({ min: 2, max: 20 }), fc.nat(), (n, pick) => {

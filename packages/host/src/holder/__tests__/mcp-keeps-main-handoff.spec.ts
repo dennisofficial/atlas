@@ -23,7 +23,7 @@ import { InFlightSteps, type StepEvent } from '../../calls/step-detach'
 import { crashSettleOf } from '../crash-settle'
 import { pluginCallOf } from '../plugin-call'
 import type { SessionRuntime } from '../ports'
-import { RecordBookkeeping } from '../record/record-bookkeeping'
+import { SteppedBook } from '../record/__tests__/stepped-book'
 import type { SessionRecord } from '../record/record-adapter'
 import { recordStep, recordedStepsOf } from '../record/call-steps'
 
@@ -81,7 +81,7 @@ const daemonOf = (): FakeDaemon => {
 }
 
 const fakeRecordOf = (): SessionRecord => {
-  const book = new RecordBookkeeping()
+  const book = new SteppedBook()
   let seq = 0
   const append = async (args: { drafts: readonly EventDraft[] }): Promise<void> => {
     for (const draft of args.drafts) {

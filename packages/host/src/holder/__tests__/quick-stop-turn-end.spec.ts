@@ -26,7 +26,7 @@ import { closeOpenTurn } from '../orphan-turn'
 import type { AppendBody } from '../record/append-drafts'
 import type { SessionRecord } from '../record/record-adapter'
 import { STOPPED_BY_OPERATOR, ORPHAN_INTERRUPTED } from '../turn-boundary'
-import { THREAD, AT, depsOf } from './turn-log-fixture'
+import { THREAD, AT, depsOf, fakeCacheOf } from './turn-log-fixture'
 
 const RUN = toRunId('run-1')
 
@@ -36,16 +36,8 @@ class BatchLog implements TurnLog {
 
   constructor(private readonly events: readonly RecordEvent[] = []) {}
 
-  eventCache(): {
-    eventsAfter(seq: number): RecordEvent[]
-    currentHead(): { seq: number }
-    queuedSince(): string | null
-  } {
-    return {
-      eventsAfter: () => [...this.events],
-      currentHead: () => ({ seq: 1 }),
-      queuedSince: () => null,
-    }
+  eventCache(): ReturnType<TurnLog['eventCache']> {
+    return fakeCacheOf({ threadId: THREAD, events: this.events, headSeq: 1, queued: null })
   }
 
   async append(args: {

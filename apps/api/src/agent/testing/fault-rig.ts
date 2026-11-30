@@ -13,7 +13,7 @@ import { createRedisLiveFrames } from '../bus/redis-live-frames'
 import { seedSession, type NewSessionArgs } from './rig-seed'
 import type { HostKnobs, HostProcess, PanelBeats, ReadEvent } from './rig-types'
 import { killProcessesUnder, startDaemon, type RigDaemon } from './rig-daemon'
-import { collectLines } from './rig-process'
+import { collectLines, hostCommandOf } from './rig-process'
 import { hostEnv, RIG_SECRET } from './rig-host-env'
 import { proxiedDatabaseUrl, startOwnDaemonProxy } from './rig-proxies'
 
@@ -72,6 +72,7 @@ export type FaultRig = {
     directPresence?: boolean
     workspace?: string
     setupScript?: string
+    cgroupDir?: string
   }): Promise<HostProcess>
   stop(): Promise<void>
 }
@@ -199,6 +200,7 @@ export const startRig = async (args: {
       directPresence,
       workspace: sharedWorkspace,
       setupScript,
+      cgroupDir,
     }) {
       const dir = mkdtempSync(join(tmpdir(), `atlas-fault-rig-host-${label}-`))
       closers.push(async () => {
@@ -233,7 +235,7 @@ export const startRig = async (args: {
         return url.toString()
       }
       const child = Bun.spawn({
-        cmd: ['bun', hostEntry],
+        cmd: hostCommandOf({ entry: hostEntry, cgroupDir }),
         env: {
           ...process.env,
           ...hostEnv({

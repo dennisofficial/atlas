@@ -1,6 +1,13 @@
 import '@dltech/atlas-plugin-sdk/testing'
 
-import { toEventId, toRunId, toThreadId, type RecordEvent } from '@dltech/atlas-core'
+import {
+  RESOURCES_VIEW,
+  toEventId,
+  toRunId,
+  toThreadId,
+  type RecordEvent,
+  type ResourcesViewState,
+} from '@dltech/atlas-core'
 import type { TracePort } from '@dltech/atlas-observability'
 import {
   ECloudSetting,
@@ -13,8 +20,9 @@ import {
   type PluginPodContext,
   type PodResource,
   EMPTY_MESSAGES,
+  hostViewsOf,
 } from '@dltech/atlas-plugin-sdk'
-import { podControlStub } from '@dltech/atlas-plugin-sdk/testing'
+import { podControlStub, podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { ECallFailure, ECallStatus, type CallOp, type CallResult } from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
@@ -114,6 +122,14 @@ export const snapshotEventOf = (args: {
   value: unknown
 }): RecordEvent => stamp({ type: 'resource-loaded', ...args }, 1)
 
+const sharedOf = (args: {
+  views: ReturnType<typeof hostViewsOf>
+  events: () => readonly RecordEvent[]
+}): (() => ResourcesViewState) => {
+  const log = podLogOf(args)
+  return () => log.view<ResourcesViewState>(RESOURCES_VIEW)
+}
+
 export const rig = (args: {
   resources: readonly PodResource<unknown>[]
   daemon?: Daemon | undefined
@@ -125,6 +141,7 @@ export const rig = (args: {
   beforeVersions?: (() => Promise<void>) | undefined
 }): Rig => {
   const daemon = args.daemon ?? daemonOf()
+  const views = hostViewsOf({ hostViews: [], resources: args.resources })
   const events: RecordEvent[] = []
   const calls: CallOp[] = []
   const logs: string[] = []
@@ -149,7 +166,7 @@ export const rig = (args: {
     sessions: EMPTY_SESSIONS,
     worktrees: EMPTY_WORKTREES,
     resources: EMPTY_POD_RESOURCES,
-    events: () => events,
+    ...podLogOf({ views, events: () => events }),
     append: async (drafts) => {
       await args.beforeAppend?.(drafts)
       for (const draft of drafts) events.push(stamp(draft, events.length + 1))
@@ -198,7 +215,7 @@ export const rig = (args: {
     resources: args.resources,
     directory: () => directory,
     trace: args.trace,
-    shared: args.shared,
+    shared: args.shared === undefined ? undefined : sharedOf({ views, events: args.shared }),
     podReady: () => ready,
     reconnect: (listener) => {
       readyListeners.add(listener)

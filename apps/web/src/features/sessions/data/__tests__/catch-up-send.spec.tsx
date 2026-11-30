@@ -60,7 +60,7 @@ function Probe({ follower, working }: { follower: SessionFollower; working: bool
       <ThreadComposer
         value="send while catching up"
         onValueChange={composer.setDraft}
-        sending={composer.sending}
+        sending={false}
         onSubmit={() =>
           void composer.handleSubmit({
             text: 'send while catching up',

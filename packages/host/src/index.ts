@@ -121,6 +121,6 @@ export {
   SessionRecord,
   type SessionRecordArgs,
 } from './holder/record/record-adapter'
-export { RecordCache } from './holder/record/record-cache'
+export { DEFAULT_FOLD_VERSION, RecordCache } from './holder/record/record-cache'
 export { storePictures, type PictureStore } from './holder/record/record-pictures'
 export { RecordOnceLedger } from './holder/record/record-once-ledger'

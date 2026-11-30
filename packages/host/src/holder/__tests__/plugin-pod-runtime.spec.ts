@@ -17,6 +17,7 @@ import type { HeldSessionDeps } from '../held-session-deps'
 import { pluginPodContextOf } from '../plugin-pod'
 import type { SessionRuntime } from '../ports'
 import type { SessionRecord } from '../record/record-adapter'
+import { fakeEventCache } from './fake-event-cache'
 
 const rig = () => {
   const events = new Set<(frame: DaemonEventFrame) => void>()
@@ -74,7 +75,7 @@ const rig = () => {
     bus: { live: async ({ frame }: { frame: LiveFrame }) => void frames.push(frame) },
   } as unknown as HeldSessionDeps
   const record = {
-    eventCache: () => ({ eventsAfter: () => [] }),
+    eventCache: () => fakeEventCache({ events: () => [] }),
   } as unknown as SessionRecord
   const context = (thread: string) => {
     const abort = new AbortController()

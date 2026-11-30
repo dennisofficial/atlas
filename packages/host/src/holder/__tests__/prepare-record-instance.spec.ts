@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   chainEvents,
+  foldHostState,
+  initialHostState,
   toRunId,
   toThreadId,
   type RecordEvent,
@@ -21,7 +23,9 @@ const logOf = (bodies: RecordEventBody[]): RecordEvent[] =>
 const recordOf = (args: { events: RecordEvent[]; appended: AppendBody[] }): SessionRecord =>
   ({
     composedEvents: async () => args.events,
-    eventCache: () => ({ eventsAfter: () => args.events }),
+    eventCache: () => ({
+      hostState: () => foldHostState({ state: initialHostState, events: args.events }),
+    }),
     append: async (append: { drafts: readonly AppendBody[] }) => {
       args.appended.push(...append.drafts)
     },

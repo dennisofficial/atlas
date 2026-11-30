@@ -78,7 +78,7 @@ describe('a plugin event through the host record', () => {
     })
 
     const reopened = await openRecord({ plane, epoch })
-    const events = reopened.eventCache().eventsAfter(0)
+    const events = reopened.eventCache().windowEvents()
     expect(events.map((event) => event.type)).toEqual(['probe-observed'])
     expect(events[0]).toMatchObject({ label: 'first', seq: 1 })
   })

@@ -92,7 +92,9 @@ argumentText})` returns one `context-loaded` draft for the skill slot, with `$AR
 expanded, and refuses an unknown or unreadable skill with the `skill` tool's own sentence.
 
 `skills-suggestion` runs before each step, after the turn has drained the inbox. It reads only the
-event log and the catalogue snapshot. When the classifier is on, `suggests(ctx)` is not false and
+host view `skills.suggestion` (`skillSuggestionView`, folded over the visible events: the last three
+turns, the loaded skills, the suggested triggers, the queued operator messages and the last
+recorded suggestions) and the catalogue snapshot; it never reads the log. When the classifier is on, `suggests(ctx)` is not false and
 the latest operator message has no reply and no suggestion yet, it makes one classifier call with a
 `SKILL_SUGGEST_DEADLINE_MS` deadline. A winner is appended as one `context-loaded` event in the
 `skill-suggestion` slot, key `latest`, and the same block is added to this step's messages, so the

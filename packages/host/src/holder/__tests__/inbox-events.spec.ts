@@ -10,12 +10,14 @@ import {
   toThreadId,
   type EventDraft,
   type InboxEntry,
+  type RecordEvent,
 } from '@dltech/atlas-core'
 
 import { InboxIntake } from '../inbox-intake'
 import { EIntakeScope } from '../intake-scope'
 import type { AppendBody, SessionRecord } from '../record/record-adapter'
 import { eventsOf } from './operator-answer-rig'
+import { fakeEventCache } from './fake-event-cache'
 
 const NOW = Date.parse('2026-11-18T12:00:00.000Z')
 
@@ -61,7 +63,9 @@ const rigOf = (entries: readonly InboxEntry[]) => {
       appended.push(...drafts)
     },
     eventCache: () => ({
-      eventsAfter: () => eventsOf(appended as unknown as EventDraft[]),
+      ...fakeEventCache({
+        events: () => eventsOf(appended as unknown as EventDraft[]) as unknown as RecordEvent[],
+      }),
       loopEventsAfter: () => eventsOf(appended as unknown as EventDraft[]),
     }),
     loopState: async () => initialLoopState(),

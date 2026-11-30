@@ -1,22 +1,16 @@
 import type { ModelWaitObserver } from '@dltech/atlas-agent'
 import {
   EWaitEpisodeKind,
-  projectWaiting,
+  waitingOfState,
   waitEpisodeGroupKey,
   type RunId,
   type ThreadId,
-  type RecordEvent,
   type WaitEpisodeRef,
   type WaitingForModel,
 } from '@dltech/atlas-core'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import type { AppendBody, SessionRecord } from './record/record-adapter'
-
-type WaitingEvent = Extract<RecordEvent, { type: 'model-waiting' | 'model-wait-cleared' }>
-
-const isWaitingEvent = (event: RecordEvent): event is WaitingEvent =>
-  event.type === 'model-waiting' || event.type === 'model-wait-cleared'
 
 const generationOf = (episode: WaitEpisodeRef): number =>
   episode.kind === EWaitEpisodeKind.Credential ? episode.generation : 0
@@ -54,7 +48,7 @@ export const modelWaitObserverOf = (args: {
   log?: LogPort | undefined
 }): ModelWaitObserver => {
   const openWaits = (): readonly WaitingForModel[] =>
-    projectWaiting(args.record.eventCache().visibleEvents().filter(isWaitingEvent))
+    waitingOfState(args.record.eventCache().hostState())
 
   const appendSafely = async (drafts: readonly AppendBody[]): Promise<void> => {
     try {

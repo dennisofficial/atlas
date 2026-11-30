@@ -1,10 +1,11 @@
-import { latestResourceOf, loadedUnderCloudOf, type RecordEvent } from '@dltech/atlas-core'
+import { latestResourceIn, loadedUnderCloudOf, type ResourcesViewState } from '@dltech/atlas-core'
 import { EResourceWait, ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 import type { ECloudSetting, PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
 import type { Adoption } from './plugin-resource-refresh'
 import { cloudStringOf, versionsKnownOf, versionsOf } from './plugin-resource-probes'
 import { ELoadReason } from './plugin-resource-reason'
+import { resourcesOf, type SharedResources } from './plugin-resource-state'
 import type { ResourceWait } from './plugin-resource-waits'
 
 type Ctx = PluginPodContext
@@ -12,11 +13,11 @@ type Ctx = PluginPodContext
 type Versions = Readonly<Record<ECloudSetting, string>>
 
 const recordedOf = (args: {
-  events: readonly RecordEvent[]
+  state: ResourcesViewState
   resource: PodResource<unknown>
 }): boolean => {
   if (args.resource.background === true) return true
-  const latest = latestResourceOf({ events: args.events, resource: args.resource.name })
+  const latest = latestResourceIn({ state: args.state, resource: args.resource.name })
   if (latest === undefined) return false
   const parsed = args.resource.schema.safeParse(latest.value)
   return parsed.success && args.resource.stale?.(parsed.data) !== true
@@ -27,7 +28,7 @@ export type ResourceTurnArgs = {
   resources: readonly PodResource<unknown>[]
   directory(): string
   trace: TracePort | undefined
-  shared: (() => readonly RecordEvent[]) | undefined
+  shared: SharedResources | undefined
   podReady(): boolean
   waitOn: ResourceWait
   initialOf(): Promise<void> | undefined
@@ -65,7 +66,7 @@ export class ResourceTurn {
   }
 
   private recordedOf(resource: PodResource<unknown>): boolean {
-    return recordedOf({ events: this.args.ctx.events(), resource })
+    return recordedOf({ state: resourcesOf(this.args.ctx), resource })
   }
 
   private missingOf(): PodResource<unknown>[] {
@@ -85,11 +86,11 @@ export class ResourceTurn {
   private async adoptMissing(args: { versions: Versions }): Promise<PodResource<unknown>[]> {
     const missing = this.missingOf()
     if (missing.length === 0) return []
-    const sharedEvents = this.args.shared?.()
-    if (sharedEvents === undefined) return missing
+    if (this.args.shared === undefined) return missing
+    const shared = this.args.shared()
     const stillMissing: PodResource<unknown>[] = []
     for (const resource of missing) {
-      const snapshot = this.adoptedOf({ events: sharedEvents, resource, versions: args.versions })
+      const snapshot = this.adoptedOf({ state: shared, resource, versions: args.versions })
       const adopted =
         snapshot === undefined
           ? false
@@ -104,11 +105,11 @@ export class ResourceTurn {
   }
 
   private adoptedOf(args: {
-    events: readonly RecordEvent[]
+    state: ResourcesViewState
     resource: PodResource<unknown>
     versions: Versions
   }): { fingerprint: string; value: unknown } | undefined {
-    const latest = latestResourceOf({ events: args.events, resource: args.resource.name })
+    const latest = latestResourceIn({ state: args.state, resource: args.resource.name })
     if (latest === undefined) return undefined
     const cloud = cloudStringOf({ settings: args.resource.cloud, versions: args.versions })
     const under = loadedUnderCloudOf({
@@ -174,8 +175,8 @@ export class ResourceTurn {
   }
 
   private cloudChangedOf(args: { resource: PodResource<unknown>; versions: Versions }): boolean {
-    const latest = latestResourceOf({
-      events: this.args.ctx.events(),
+    const latest = latestResourceIn({
+      state: resourcesOf(this.args.ctx),
       resource: args.resource.name,
     })
     if (latest === undefined) return false

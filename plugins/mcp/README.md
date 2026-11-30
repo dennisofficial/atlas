@@ -78,13 +78,14 @@ Both resources declare the cloud setting `McpServers`. They watch no file.
 
 ### Core tier (`mcpCoreSlots`)
 
-| Kind  | Name                   | What it adds                                          |
-| ----- | ---------------------- | ----------------------------------------------------- |
-| Event | `mcp-server-changed`   | One server row changed.                               |
-| Event | `mcp-server-removed`   | One server left the roster.                           |
-| Event | `mcp-sign-in-started`  | A sign-in link exists for one server and one session. |
-| Event | `mcp-sign-in-resolved` | The sign-in connected, failed or expired.             |
-| View  | `mcp`                  | The server rows folded from the two roster events.    |
+| Kind      | Name                   | What it adds                                                                          |
+| --------- | ---------------------- | ------------------------------------------------------------------------------------- |
+| Event     | `mcp-server-changed`   | One server row changed.                                                               |
+| Event     | `mcp-server-removed`   | One server left the roster.                                                           |
+| Event     | `mcp-sign-in-started`  | A sign-in link exists for one server and one session.                                 |
+| Event     | `mcp-sign-in-resolved` | The sign-in connected, failed or expired.                                             |
+| View      | `mcp`                  | The server rows folded from the two roster events.                                    |
+| Host view | `mcp.instructions`     | The instructions offered to the model for each server (`mcpInstructionsOfferedView`). |
 
 ### Client tier (`mcpClient`)
 

@@ -1,6 +1,5 @@
 import {
   chainEvents,
-  visibleLoopEvents,
   toRunId,
   toThreadId,
   type InboxEntry,
@@ -12,6 +11,7 @@ import type { ControlPlane } from '@dltech/atlas-control'
 import { readHeldAction } from '../held-snapshot'
 import type { HeldSessionDeps } from '../held-session-deps'
 import type { SessionRecord } from '../record/record-adapter'
+import { fakeEventCache } from './fake-event-cache'
 
 const THREAD = toThreadId('thr_1')
 const RUN = toRunId('run_1')
@@ -49,10 +49,8 @@ const depsOf = (args: {
 const recordOf = (events: readonly RecordEvent[]): SessionRecord =>
   ({
     eventCache: () => ({
+      ...fakeEventCache({ events: () => events }),
       bookkeeping: () => ({ workspace: () => PREPARED }),
-      eventsAfter: (seq: number) => events.filter((event) => event.seq > seq),
-      loopEventsAfter: (seq: number) =>
-        visibleLoopEvents(events.filter((event) => event.seq > seq)),
     }),
   }) as unknown as SessionRecord
 

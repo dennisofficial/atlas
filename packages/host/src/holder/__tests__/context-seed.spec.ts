@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { spawnFileOfText, type InboxEntry, type SpawnFile } from '@dltech/atlas-core'
+import {
+  initialHostState,
+  spawnFileOfText,
+  type InboxEntry,
+  type SpawnFile,
+} from '@dltech/atlas-core'
 
 import { seedContextFiles } from '../context-seed'
 import type { HeldSessionDeps } from '../held-session-deps'
@@ -45,7 +50,10 @@ const seedWith = async (
   } as unknown as SessionRuntime
   const record = {
     eventCache: () => ({
-      eventsAfter: () => [{ type: 'input-posted', inboxId: INBOX_ID, kind: 'message' }],
+      hostState: () => ({
+        ...initialHostState,
+        marks: { ...initialHostState.marks, firstPostedInboxId: INBOX_ID },
+      }),
     }),
   } as unknown as SessionRecord
   await seedContextFiles({

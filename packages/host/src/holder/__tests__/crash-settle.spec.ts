@@ -13,7 +13,8 @@ import {
 
 import { crashSettleOf } from '../crash-settle'
 import type { SessionRuntime } from '../ports'
-import { RecordBookkeeping } from '../record/record-bookkeeping'
+import type { RecordBookkeeping } from '../record/record-bookkeeping'
+import { SteppedBook } from '../record/__tests__/stepped-book'
 import type { SessionRecord } from '../record/record-adapter'
 
 const CALL_ID = '11111111-1111-4111-8111-111111111111'
@@ -28,7 +29,7 @@ const call = (name: string): PendingCall => ({
 })
 
 const bookOf = (bodies: readonly RecordEventBody[]): RecordBookkeeping => {
-  const book = new RecordBookkeeping()
+  const book = new SteppedBook()
   for (const [index, body] of bodies.entries()) {
     book.step({
       ...body,

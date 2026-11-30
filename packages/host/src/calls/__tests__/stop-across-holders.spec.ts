@@ -3,6 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import {
   chainEvents,
   chainHash,
+  foldHostState,
+  initialHostState,
   toCallId,
   toRunId,
   toThreadId,
@@ -54,7 +56,9 @@ const memoryRecord = (): {
     append,
     record: {
       threadId: THREAD,
-      eventCache: () => ({ eventsAfter: () => [...events], resolvedEvent: (event) => event }),
+      eventCache: () => ({
+        hostState: () => foldHostState({ state: initialHostState, events }),
+      }),
       append: async ({ drafts }) => {
         appends.push([...drafts])
         await append(drafts)

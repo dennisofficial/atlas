@@ -1,14 +1,15 @@
 import {
   canonicalJson,
-  latestResourceOf,
-  repeatsLatestOf,
-  type RecordEvent,
+  latestResourceIn,
+  repeatsAnnouncedIn,
+  type ResourcesViewState,
 } from '@dltech/atlas-core'
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
 import { messageOf } from './plugin-resource-probes'
 import type { ELoadReason } from './plugin-resource-reason'
+import { resourcesOf } from './plugin-resource-state'
 
 type Ctx = PluginPodContext
 
@@ -34,13 +35,11 @@ const loadedOf = (ctx: Ctx): Map<string, { id: string; fingerprint: string }> =>
 
 export const loadedFingerprintOf = (args: {
   ctx: Ctx
-  events: readonly RecordEvent[]
+  state: ResourcesViewState
   resource: string
 }): string | undefined => {
-  const latest = args.events.findLast(
-    (event) => event.type === 'resource-loaded' && event.resource === args.resource,
-  )
-  if (latest?.type !== 'resource-loaded') return undefined
+  const latest = latestResourceIn({ state: args.state, resource: args.resource })
+  if (latest === undefined) return undefined
   const known = loadedOf(args.ctx).get(`${latest.threadId}:${args.resource}`)
   return known?.id === latest.id ? known.fingerprint : latest.fingerprint
 }
@@ -53,8 +52,8 @@ export const draftsOf = <T>(args: {
   value: T
   fingerprint: string
 }): Appended[] => {
-  const events = args.ctx.events()
-  const latest = latestResourceOf({ events, resource: args.resource.name })
+  const state = resourcesOf(args.ctx)
+  const latest = latestResourceIn({ state, resource: args.resource.name })
   const unchanged =
     latest !== undefined &&
     scopeOf(latest.fingerprint) === scopeOf(args.fingerprint) &&
@@ -71,7 +70,7 @@ export const draftsOf = <T>(args: {
           },
         ]),
     ...(args.resource.announce?.(args.value, args.ctx) ?? []).filter(
-      (draft) => !repeatsLatestOf({ events, draft }),
+      (draft) => !repeatsAnnouncedIn({ state, draft }),
     ),
   ]
 }
@@ -116,9 +115,7 @@ export const appendLoadedOf = async (args: {
   fingerprint: string
 }): Promise<void> => {
   await appendOf(args)
-  const latest = args.ctx
-    .events()
-    .findLast((event) => event.type === 'resource-loaded' && event.resource === args.resource)
+  const latest = latestResourceIn({ state: resourcesOf(args.ctx), resource: args.resource })
   if (latest === undefined) return
   loadedOf(args.ctx).set(`${latest.threadId}:${args.resource}`, {
     id: latest.id,

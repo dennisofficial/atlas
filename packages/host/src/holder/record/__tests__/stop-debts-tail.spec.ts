@@ -101,7 +101,7 @@ const callDrafts = (callId: string) => [
 const factKeysOf = (record: SessionRecord): readonly string[] =>
   record
     .eventCache()
-    .eventsAfter(0)
+    .windowEvents()
     .flatMap((event) => (event.type === 'fact-recorded' ? [event.key] : []))
 
 describe('the stop debt of a live turn', () => {
@@ -195,7 +195,7 @@ describe('the stop debt of a live turn', () => {
     expect(
       record
         .eventCache()
-        .eventsAfter(0)
+        .windowEvents()
         .some((event) => event.type === 'tool-dispatched' && event.callId === toCallId('call-2')),
     ).toBe(false)
     expect(factKeysOf(record)).toEqual(['stop-owed:call-1'])

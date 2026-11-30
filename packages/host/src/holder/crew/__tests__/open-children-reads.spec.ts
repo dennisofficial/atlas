@@ -7,6 +7,7 @@ import {
   ETurnCause,
   PENDING_INPUT_TYPES,
   chainEvents,
+  chainHash,
   toCallId,
   toRunId,
   toThreadId,
@@ -16,6 +17,7 @@ import {
 } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
 
+import { fakeEventCache } from '../../__tests__/fake-event-cache'
 import type { SessionRecord } from '../../record/record-adapter'
 import { openChildren } from '../open-children'
 
@@ -101,11 +103,24 @@ const readingPlane = () => {
         : { events: page }
     },
     readInbox: async () => [],
+    queuedThreadIds: async () => [],
+    readThreadSummaries: async (args: { threadIds: readonly ThreadId[] }) =>
+      args.threadIds.map((threadId) => {
+        const log = LOGS.get(threadId) ?? []
+        const head = log[log.length - 1]
+        return {
+          threadId,
+          headSeq: head?.seq ?? 0,
+          headHash: head === undefined ? '' : chainHash(head),
+        }
+      }),
   } as unknown as ControlPlane
   return { plane, reads, served: () => served }
 }
 
-const record = { eventCache: () => ({ eventsAfter: () => PARENT_LOG }) } as unknown as SessionRecord
+const record = {
+  eventCache: () => fakeEventCache({ events: () => PARENT_LOG, threadId: PARENT }),
+} as unknown as SessionRecord
 
 describe('a takeover that checks settled sub-agents for waiting input', () => {
   it('reads only the input events of a settled sub-agent, never its whole log', async () => {

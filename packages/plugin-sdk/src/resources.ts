@@ -1,4 +1,10 @@
-import { latestResourceOf, type EventDraft, type PluginEventBody } from '@dltech/atlas-core'
+import {
+  latestResourceIn,
+  RESOURCES_VIEW,
+  type EventDraft,
+  type PluginEventBody,
+  type ResourcesViewState,
+} from '@dltech/atlas-core'
 import type { z } from 'zod'
 
 import type { PluginPodContext } from './slots'
@@ -22,6 +28,7 @@ export type PodResource<T> = {
   watch?: ((directory: string) => ResourceWatch) | undefined
   cloud?: readonly ECloudSetting[] | undefined
   background?: boolean | undefined
+  announces?: readonly string[] | undefined
   announce?(value: T, ctx: PluginPodContext): readonly (EventDraft | PluginEventBody)[]
   stale?(value: T): boolean
   load(args: {
@@ -44,10 +51,13 @@ export const UNVERSIONED_SETTINGS: Readonly<Record<ECloudSetting, string>> = Obj
 export const EMPTY_POD_RESOURCES: PodResources = { reload: async () => undefined }
 
 export const readResource = <T>(args: {
-  ctx: Pick<PluginPodContext, 'events'>
+  ctx: Pick<PluginPodContext, 'view'>
   resource: PodResource<T>
 }): T | undefined => {
-  const latest = latestResourceOf({ events: args.ctx.events(), resource: args.resource.name })
+  const latest = latestResourceIn({
+    state: args.ctx.view<ResourcesViewState>(RESOURCES_VIEW),
+    resource: args.resource.name,
+  })
   if (latest === undefined) return undefined
   const parsed = args.resource.schema.safeParse(latest.value)
   return parsed.success ? parsed.data : undefined

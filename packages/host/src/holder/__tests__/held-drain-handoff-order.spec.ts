@@ -55,6 +55,12 @@ describe('a holder handing off', () => {
     expect(span?.ended).toBe(true)
     expect(span?.fields.sessionId).toBe('session-1')
     expect(span?.fields.extra).toEqual({ turnRunning: false, children: 2, inFlightCapped: false })
-    expect(span?.fields.timings).toEqual({ inFlight: 0, children: 0, recordTail: 0, handBack: 0 })
+    expect(span?.fields.timings).toEqual({
+      inFlight: 0,
+      children: 0,
+      recordTail: 0,
+      checkpoint: 0,
+      handBack: 0,
+    })
   })
 })

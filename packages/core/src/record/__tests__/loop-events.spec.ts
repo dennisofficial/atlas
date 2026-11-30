@@ -9,8 +9,8 @@ import { exchangeFaults } from '../../assembly/exchange-shape'
 import { defaultRules } from '../../assembly/pipeline'
 import { EMPTY_PROMPT } from '../../assembly/rules/system-prompt'
 import { chainEvents } from '../chain-events'
-import type { RecordEventBody } from '../event'
-import { visibleLoopEvents } from '../loop-events'
+import type { RecordEvent, RecordEventBody } from '../event'
+import { LOOPLESS_TYPES, toLoopEvent, visibleLoopEvents } from '../loop-events'
 import { NOW, runId, threadId } from './support'
 
 const call = toCallId('call-1')
@@ -110,5 +110,16 @@ describe('visibleLoopEvents', () => {
     const texts = prompt.messages.map(textOf)
     expect(texts.some((text) => text.includes('build the parser'))).toBe(true)
     expect(texts.some((text) => text.includes('the opening exchange'))).toBe(false)
+  })
+})
+
+describe('LOOPLESS_TYPES', () => {
+  it('names exactly the record types that never reach the loop', () => {
+    expect(LOOPLESS_TYPES).toContain('resource-loaded')
+    expect(LOOPLESS_TYPES).toContain('fact-recorded')
+    expect(LOOPLESS_TYPES).not.toContain('history-summarised')
+    for (const type of LOOPLESS_TYPES) {
+      expect(toLoopEvent({ event: { type } as RecordEvent })).toBeUndefined()
+    }
   })
 })

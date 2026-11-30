@@ -37,7 +37,7 @@ const heldSubscriptions = async (ctx: PluginPodContext): Promise<readonly Held[]
   try {
     return await ctx.control.subscriptions.list()
   } catch {
-    return githubSubscriptionsOf(ctx.events())
+    return githubSubscriptionsOf(await ctx.history())
   }
 }
 

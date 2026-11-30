@@ -1,9 +1,8 @@
 import {
   cloudSyncFactsOf,
-  hasRecordedInstanceOf,
+  hasRecordedInstanceOfState,
   withoutRepeatedContext,
   type EventDraft,
-  type RecordEvent,
   type RunId,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -26,10 +25,10 @@ const warningDraftsOf = (warnings: readonly string[]): AppendBody[] =>
 const preparedNoticeOf = (args: {
   result: Prepared
   resuming: boolean
-  events: readonly RecordEvent[]
+  hasRecordedInstance: boolean
 }): AppendBody[] => {
   if (args.resuming) return []
-  if (args.result.instanceId === undefined && hasRecordedInstanceOf(args.events)) return []
+  if (args.result.instanceId === undefined && args.hasRecordedInstance) return []
   const warnings = args.result.warnings ?? []
   const { instanceId } = args.result
   return [
@@ -62,7 +61,7 @@ const preparedDraftsOf = async (args: {
     ...preparedNoticeOf({
       result: args.result,
       resuming: args.resuming,
-      events: args.record.eventCache().eventsAfter(0),
+      hasRecordedInstance: hasRecordedInstanceOfState(args.record.eventCache().hostState()),
     }),
   ]
 }

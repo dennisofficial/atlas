@@ -22,7 +22,7 @@ export const claimNextIn = async (params: {
     now: params.now,
     limit: params.limit,
   })
-  for (const lease of claimed.leases) await tx.announce({ sessionId: lease.sessionId })
+  await tx.announceAll(claimed.leases.map((lease) => ({ sessionId: lease.sessionId })))
   return claimed
 }
 

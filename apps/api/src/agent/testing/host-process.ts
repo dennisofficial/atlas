@@ -8,7 +8,7 @@ import {
   nativeControlHandlersOf,
   resize,
 } from '@dltech/atlas-native-commands'
-import { composedPluginsOf, controlEventSchema } from '../registered-plugins'
+import { composedPluginsOf, controlEventSchema, hostViewsOfComposed } from '../registered-plugins'
 import { ERunFailureKind, ModelPort } from '@dltech/atlas-core'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
 import { createDb, createPool } from '@dltech/atlas-db'
@@ -38,10 +38,14 @@ import { FixedEndpointSandboxProvider } from './fixed-endpoint-sandbox-provider'
 import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
 import { JsonLog, testSource } from './rig-config'
+import { LogTracer } from './rig-tracer'
 import { rigPluginsOf } from './gated-tools'
 import { mcpConfigOfRig } from './rig-mcp-config'
+import { rigPodControlOf } from './rig-pod-control'
 import type { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { podResizeHandlerOf } from '../../_lib/pod-resize/pod-resize-handler'
+import { HopLog } from './rig-hops'
+import { startHostProbe } from './rig-probe'
 import { numberEnv, requireEnv } from './rig-env'
 
 const daemonUrls = (): Record<string, string> | undefined => {
@@ -165,6 +169,9 @@ const scriptedStepsOf = (steps: readonly ScriptedModelStep[]): ScriptedModelStep
   })
 
 const main = async (): Promise<void> => {
+  const probePort = process.env.PROBE_PORT
+  const hops = new HopLog(probePort !== undefined)
+  if (probePort !== undefined) startHostProbe({ port: Number(probePort), hops })
   const holderLabel = requireEnv('HOLDER_ID')
   const daemonSecret = requireEnv('DAEMON_SECRET')
   const daemonUrl = requireEnv('DAEMON_URL')
@@ -177,6 +184,7 @@ const main = async (): Promise<void> => {
   const pool = createPool(requireEnv('DATABASE_URL'), {
     queryTimeoutMs: numberEnv('DB_QUERY_TIMEOUT_MS', 10_000),
   })
+  const db = createDb(pool)
   const log = new JsonLog()
   const composedPlugins = composedPluginsOf({
     jinaApiKey: process.env.JINA_API_KEY,
@@ -185,7 +193,7 @@ const main = async (): Promise<void> => {
     ...mcpConfigOfRig(process.env.FAULT_MCP_SERVERS_FILE),
   })
   const realPlane = new ControlPlane({
-    store: new PostgresControlStore(createDb(pool)),
+    store: new PostgresControlStore(db),
     eventSchema: controlEventSchema,
     pluginViews: composedPlugins.views,
     ...podResizeViewHooksOf({ path: process.env.POD_RESIZE_FILE, log }),
@@ -196,7 +204,7 @@ const main = async (): Promise<void> => {
   tapToolOutput(liveFrames)
   const podCalls = createRedisPodCallBus({ url: requireEnv('REDIS_URL'), log })
   const wakes = startPgWakeListener({ url: requireEnv('DATABASE_DIRECT_URL'), log })
-  const bus = createHostBus({ wakes, liveFrames })
+  const bus = hops.busOf(createHostBus({ wakes, liveFrames }))
   const timers = { now: () => Date.now(), ...systemTimers }
   const sandbox = new FixedEndpointSandboxProvider({
     url: daemonUrl,
@@ -246,12 +254,16 @@ const main = async (): Promise<void> => {
           routes.length === 0
             ? plain()
             : routedModelOf({ routes, fallback: plain, fileExists: existsSync })
-        return withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId }))
+        return hops.modelOf({
+          model: withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId })),
+          sessionId,
+        })
       },
       launchDirectory: workspace,
       sandboxHome: process.env.SANDBOX_HOME,
       panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
       plugins: rigPluginsOf(composedPlugins),
+      ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
       log,
       pingMs: numberEnv('PING_MS', 10_000),
     }),
@@ -262,6 +274,8 @@ const main = async (): Promise<void> => {
     commands: composeCommands([...nativeCommands, ...composedPlugins.commands]),
     commandHandlers: nativeCommandHandlers,
     podCommands: [composedPlugins.pod.commands],
+    control: rigPodControlOf({ db, plane }),
+    pluginViews: hostViewsOfComposed(composedPlugins),
     controlHandlers: new Map([
       ...nativeControlHandlersOf({ suggestName: async () => null }),
       [resize.spec.name, podResizeHandlerOf({ plane, dispatcher: noPodResizeDispatcher })],

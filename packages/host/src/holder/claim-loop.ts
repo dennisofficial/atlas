@@ -30,6 +30,7 @@ export class ClaimLoop {
   private queued = false
   private auditDue = false
   private stopped = true
+  private readonly holding = new Set<Promise<void>>()
 
   constructor(args: ClaimLoopArgs) {
     this.args = args
@@ -102,6 +103,7 @@ export class ClaimLoop {
     await this.args.settlePending()
     if (this.auditDue) {
       this.auditDue = false
+      await this.holdsSettled()
       await this.args.onTick()
     }
     const startedAt = this.args.timers.now()
@@ -119,8 +121,17 @@ export class ClaimLoop {
     const { leases } = batch
     this.ringAt(batch.nextRetryAt)
     const claimMs = this.args.timers.now() - startedAt
-    for (const lease of leases) await this.holdOne({ hostId, lease, claimMs })
+    for (const lease of leases) this.track(this.holdOne({ hostId, lease, claimMs }))
     if (leases.length === CLAIM_BATCH) this.queued = true
+  }
+
+  private track(holding: Promise<void>): void {
+    const tracked = holding.finally(() => this.holding.delete(tracked))
+    this.holding.add(tracked)
+  }
+
+  private async holdsSettled(): Promise<void> {
+    await Promise.all([...this.holding])
   }
 
   private async holdOne(args: { hostId: number; lease: Lease; claimMs: number }): Promise<void> {

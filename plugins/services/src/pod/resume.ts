@@ -1,7 +1,8 @@
-import { lostServicesOf, type Event } from '@dltech/atlas-core'
+import type { ServiceLifecycle } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { EServiceReapOutcome } from '@dltech/atlas-protocol'
 
+import { lostServicesIn, OPEN_SERVICES_VIEW, type OpenServicesState } from '../core'
 import { listServices, reapService } from './daemon'
 import { readDeclared } from './declared-file'
 import { ensureDeclared } from './declared-ensure'
@@ -16,7 +17,7 @@ type Lost = {
   command: string
 }
 
-const lostDeclaredOf = (open: ReturnType<typeof lostServicesOf>): Lost[] =>
+const lostDeclaredOf = (open: readonly ServiceLifecycle[]): Lost[] =>
   open.flatMap((service) => {
     const { name, root, declarationHash, branch, pid, command, agentId } = service.started
     if (agentId !== undefined) return []
@@ -53,7 +54,7 @@ export const resumeDeclaredServices = async (args: {
   state: ServicePodState
 }): Promise<void> => {
   const { ctx, state } = args
-  const open = lostServicesOf(ctx.events() as readonly Event[])
+  const open = lostServicesIn(ctx.view<OpenServicesState>(OPEN_SERVICES_VIEW))
   if (open.length === 0) return
   const listed = await listServices({ ctx })
   if (!listed.ok || listed.value.length > 0) {

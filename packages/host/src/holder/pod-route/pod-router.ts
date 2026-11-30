@@ -19,7 +19,7 @@ import type { PodCallBus } from '../pod-call-port'
 import type { HostTimers } from '../ports'
 import { podParkedOf } from '../pod-park'
 import { followRemotePod } from './pod-follow'
-import { armPodReady, awaitPodReady } from './pod-ready-wait'
+import { armPodReady } from './pod-ready-wait'
 import { EPodReach, type PodFollowClose, type PodReach } from './pod-reach'
 
 export const POD_HOLDER_WAIT_MS = 10_000
@@ -135,7 +135,7 @@ export class PodRouter {
     sessionId: string
     signal?: AbortSignal | undefined
   }): Promise<PodReach> {
-    return awaitPodReady({
+    const ready = armPodReady({
       sessionId: args.sessionId,
       selfHostId: this.args.hostId(),
       demand: this.args.demand,
@@ -143,6 +143,8 @@ export class PodRouter {
       timeoutMs: this.args.holderWaitMs ?? POD_HOLDER_WAIT_MS,
       ...(args.signal === undefined ? {} : { signal: args.signal }),
     })
+    if (this.args.runtimeOpen(args.sessionId)) ready.settle({ kind: EPodReach.Local })
+    return ready.done
   }
 
   private async requestThenAwait(args: {

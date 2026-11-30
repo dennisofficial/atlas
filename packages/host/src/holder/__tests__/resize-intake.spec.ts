@@ -79,7 +79,7 @@ const rigOf = async () => {
 const logTypes = (record: SessionRecord): string[] =>
   record
     .eventCache()
-    .eventsAfter(0)
+    .windowEvents()
     .map((event) => event.type)
 
 describe('a resize record that arrives while the intake drains', () => {

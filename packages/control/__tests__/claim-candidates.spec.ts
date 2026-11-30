@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { ControlPlane } from '../src/control-plane'
 import { PostgresControlStore } from '../src/postgres'
-import { claimableSessionIdsIn } from '../src/postgres/postgres-claim-candidates'
+import { claimCandidatesIn } from '../src/postgres/postgres-claim-candidates'
 
 const testDb = useTestDatabase()
 
@@ -19,7 +19,9 @@ const createSession = async (args: { sessionId: string; userId: string }): Promi
 
 const candidates = (): Promise<string[]> =>
   testDb().db.transaction((tx) =>
-    claimableSessionIdsIn({ tx, now: new Date().toISOString(), limit: 10 }),
+    claimCandidatesIn({ tx, now: new Date().toISOString(), limit: 10 }).then(
+      (found) => found.sessionIds,
+    ),
   )
 
 describe('claim candidates', () => {

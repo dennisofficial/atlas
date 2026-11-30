@@ -1,3 +1,6 @@
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
+
+import { registeredHostViews } from '../registered-plugins'
 import {
   EMPTY_CREW,
   EMPTY_MESSAGES,
@@ -46,7 +49,7 @@ export const podContextOf = (sessionId: string): PluginPodContext => ({
   resources: EMPTY_POD_RESOURCES,
   append: async () => undefined,
   notify: async () => undefined,
-  events: () => [],
+  ...podLogOf({ views: registeredHostViews, events: () => [] }),
   call: async (op: CallOp): Promise<CallResult> =>
     ({
       status: ECallStatus.Failed,

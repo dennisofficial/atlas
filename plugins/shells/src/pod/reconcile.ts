@@ -1,7 +1,7 @@
-import { lostShellsOf, type Event } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { EShellRunStatus } from '@dltech/atlas-protocol'
 
+import { lostShellsIn, OPEN_SHELLS_VIEW, type OpenShellsState } from '../core'
 import { listShells } from './daemon'
 import { recordShellEnding } from './ending'
 import { recordQuietShellEnding } from './quiet-ending'
@@ -12,7 +12,7 @@ export const reconcileShells = async (args: {
   state: ShellPodState
 }): Promise<void> => {
   const { ctx, state } = args
-  const open = lostShellsOf(ctx.events() as readonly Event[])
+  const open = lostShellsIn(ctx.view<OpenShellsState>(OPEN_SHELLS_VIEW))
   if (open.length === 0) return
   const listed = await listShells({ ctx })
   if (!listed.ok) {

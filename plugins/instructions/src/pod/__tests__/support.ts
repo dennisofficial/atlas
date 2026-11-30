@@ -16,11 +16,13 @@ import {
   EMPTY_SESSIONS,
   EMPTY_SUBSCRIPTIONS,
   EMPTY_WORKTREES,
+  hostViewsOf,
   type PluginPodContext,
   EMPTY_POD_RESOURCES,
   UNVERSIONED_SETTINGS,
   EMPTY_MESSAGES,
 } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import {
   ECallStatus,
   type CallOp,
@@ -28,7 +30,10 @@ import {
   type DaemonEventFrame,
 } from '@dltech/atlas-protocol'
 
+import { instructionsCoreSlots } from '../../core'
 import { instructionsPodOf, type InstructionsPodOptions } from '..'
+
+const VIEWS = hostViewsOf({ hostViews: instructionsCoreSlots.hostViews, resources: [] })
 
 export type FakeNode = { kind: 'file'; text: string; size?: number | undefined } | { kind: 'dir' }
 
@@ -110,7 +115,7 @@ export const fakeDaemon = (nodes: Record<string, FakeNode>) => {
       for (const draft of drafts) events.push(draft as unknown as RecordEvent)
     },
     notify: async () => undefined,
-    events: () => events,
+    ...podLogOf({ views: VIEWS, events: () => events }),
     call,
     onDaemonEvent: (_listener: (frame: DaemonEventFrame) => void) => () => undefined,
     live: () => undefined,

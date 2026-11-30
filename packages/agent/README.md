@@ -61,6 +61,10 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `HookChainArgs`: the hooks of each phase: `beforeTurn`, `beforeStep`, `beforeRequest`,
   `beforeTool`, `afterTool`, `afterShell`, `onChunk`, `afterTurn`, `onThreadOpen`.
 - `EHookPhase`, `RegisteredHook`, `Bounds`: the phase names, one registered hook, and the limits.
+- `RegisteredBeforeTurn`: a registered `beforeTurn` hook with an optional `prepare(args)` that returns
+  the function to run in its stage. `HookChain.beforeTurn` calls every `prepare` first, so reads that
+  do not depend on an earlier stage start together with it. Stages, budgets and draft order stay as
+  they are; a `prepare` that throws leaves the hook on its plain `run`.
 - `AfterToolHook`: a registered `afterTool` hook with an optional async `capturesFileChanges({call,
   signal})` predicate. `HookChain.capturesFileChanges({call, signal})` answers whether any hook
   wants the tool to capture the file's before and after, under the same budget as the hooks; a

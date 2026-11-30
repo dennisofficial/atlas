@@ -10,6 +10,7 @@
     "db:migrate:predeploy": "dotenvx run --strict -f .env.$APP_TIER.enc -- node scripts/predeploy.mjs",
     "db:plan": "bun run env:inject -- bun run --cwd ../../packages/db db:plan",
     "db:seed": "bun run env:inject -- bun run --cwd ../../packages/db db:seed",
+    "bench:host-memory": "HOST_BENCH=1 ATLAS_TEST_DATABASE_URL=${ATLAS_TEST_DATABASE_URL:-postgresql://atlas:atlas@localhost:5433/atlas_test} bun test bench/host-memory/bench.spec.ts --timeout 14400000",
     "bench:stream": "bun bench/stream-catchup/main.ts",
     "db:up": "docker compose up -d postgres",
     "db:verify": "bun run env:inject -- bun run --cwd ../../packages/db db:verify",

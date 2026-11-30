@@ -9,7 +9,6 @@ import {
   inboxEventOf,
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
-  pendingInputsOf,
   pendingNoticesOf,
   pendingRecordsOf,
   userSaidOf,
@@ -18,8 +17,8 @@ import {
   type InboxEntry,
   type InputMessage,
   type PluginEventBody,
+  type PendingInputsState,
   type RecordBody,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import { INBOX_KIND_WITHDRAW } from '@dltech/atlas-control'
 import type { Command, CommandHandler } from '@dltech/atlas-commands'
@@ -143,28 +142,10 @@ export const postedDraftsOf = (params: {
   ]
 }
 
-export const postedInboxIdsOf = (params: {
-  events: readonly RecordEvent[]
-}): ReadonlySet<number> => {
-  const pending = pendingInputsOf(params.events).pending
-  return new Set(pending.map((entry) => entry.inboxId))
-}
+import type { Drainable } from '@dltech/atlas-core'
 
-export type Drainable = {
-  entry?: InboxEntry | undefined
-  inboxId: number
-  message: InputMessage
-  posted: boolean
-  context?: readonly EventDraft[] | undefined
-}
-
-export type StagedDrainable = {
-  entry: InboxEntry
-  message: InputMessage
-  context?: readonly EventDraft[] | undefined
-}
-
-export type LoggedMessage = { inboxId: number; message: InputMessage }
+export type { Drainable, LoggedMessage, StagedDrainable } from '@dltech/atlas-core'
+export { drainOrderOf } from '@dltech/atlas-core'
 
 export const drainDraftsOf = (item: Drainable): (EventDraft | RecordBody | PluginEventBody)[] => {
   const said = userSaidOf({ inboxId: item.inboxId, message: item.message })
@@ -173,34 +154,11 @@ export const drainDraftsOf = (item: Drainable): (EventDraft | RecordBody | Plugi
   return [postedDraftOf({ entry: item.entry, message: item.message }), ...context, said]
 }
 
-export const drainOrderOf = (params: {
-  staged: readonly StagedDrainable[]
-  logged: readonly Drainable[]
-  posted: ReadonlySet<number>
-}): Drainable[] => {
-  const known = new Set(params.staged.map((item) => item.entry.inboxId))
-  const logged = params.logged.flatMap((item) => (known.has(item.inboxId) ? [] : [item]))
-  const staged = params.staged.map((item) => ({
-    entry: item.entry,
-    inboxId: item.entry.inboxId,
-    message: item.message,
-    posted: params.posted.has(item.entry.inboxId),
-    ...(item.context === undefined ? {} : { context: item.context }),
-  }))
-  return [...staged, ...logged].sort((left, right) => left.inboxId - right.inboxId)
-}
-
-export const loggedMessagesOf = (params: { events: readonly RecordEvent[] }): LoggedMessage[] =>
-  pendingInputsOf(params.events).pending.flatMap((pending) => {
-    if (pending.kind !== INBOX_KIND_MESSAGE || pending.message === undefined) return []
-    return [{ inboxId: pending.inboxId, message: pending.message }]
-  })
-
 export const loggedNoticesOf = (params: {
-  events: readonly RecordEvent[]
+  pending: PendingInputsState
   staged: ReadonlySet<number>
 }): { inboxId: number; event: EventBody; record: boolean }[] => {
-  const pending = pendingInputsOf(params.events)
+  const { pending } = params
   return [...pendingNoticesOf(pending), ...pendingRecordsOf(pending)].flatMap((pending) =>
     pending.event === undefined || params.staged.has(pending.inboxId)
       ? []

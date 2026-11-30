@@ -27,6 +27,8 @@ import type { SessionRuntime } from '../../ports'
 import type { SessionRecord } from '../../record/record-adapter'
 import { CrewRoom } from '../crew-room'
 import { openChildrenOf } from '../open-children'
+import { fakeEventCache } from '../../__tests__/fake-event-cache'
+import { withThreadSummaries } from '../../__tests__/thread-summaries'
 
 const PARENT = toThreadId('thread-parent')
 const FIRST = toThreadId('thread-child-1')
@@ -80,7 +82,7 @@ const parentRecordOf = (
   const appends: RecordEventBody[][] = []
   const record = {
     ownEvents: async () => [...events],
-    eventCache: () => ({ eventsAfter: () => [...events] }),
+    eventCache: () => fakeEventCache({ events: () => [...events] }),
     append: async (args: {
       threadId: ThreadId
       runId: RunId
@@ -112,13 +114,13 @@ const crewOf = (args: { record: SessionRecord; plane: undefined; posted: string[
       sessionId: 'session-1',
       ids: new SequentialIds(),
       timers: { now: () => 0 },
-      plane: {
+      plane: withThreadSummaries({
         post: async (message: { payload: string }) => {
           args.posted.push(message.payload)
         },
         readInbox: async () => [],
         readEvents: async () => ({ events: [{ seq: 41 }], next: undefined }),
-      },
+      }),
     } as unknown as HeldSessionDeps,
     runtime: {
       choiceFor: () => RIG_MODEL_CHOICE,

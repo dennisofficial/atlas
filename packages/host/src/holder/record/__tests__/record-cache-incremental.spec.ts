@@ -152,7 +152,7 @@ const commit = async (args: {
     head: outcome.head,
     resolved: new Map(spilled.flatMap((one) => [...one.resolved])),
   })
-  await args.cache.refillIfRevealed()
+  await args.cache.reloadAfterEdit()
 }
 
 const viewOf = (cache: RecordCache) => {
@@ -177,7 +177,7 @@ const viewOf = (cache: RecordCache) => {
 }
 
 const foldedViewOf = (cache: RecordCache) => {
-  const events = cache.eventsAfter(0).map((event) => cache.resolvedEvent(event))
+  const events = cache.windowEvents().map((event) => cache.resolvedEvent(event))
   const ofType = <T extends RecordEvent['type']>(type: T) =>
     events.filter((event): event is Extract<RecordEvent, { type: T }> => event.type === type)
   const facts = ofType('fact-recorded').map((event) => ({
@@ -195,10 +195,6 @@ const foldedViewOf = (cache: RecordCache) => {
   return {
     loop,
     loopState: loopStateOf({ events: loop }),
-    dispatched: CALLS.map((callId) => {
-      const hit = ofType('tool-dispatched').findLast((event) => event.callId === callId)
-      return hit === undefined ? undefined : { bootId: hit.bootId }
-    }),
     facts: FACT_KEYS.map((key): FactLookup => {
       const hit = facts.find((fact) => fact.key === key)
       return hit === undefined ? { found: false } : { found: true, value: hit.value }
@@ -219,7 +215,7 @@ const foldedViewOf = (cache: RecordCache) => {
 }
 
 const bookViewOf = (cache: RecordCache) => {
-  const { head: _head, tails: _tails, ...view } = viewOf(cache)
+  const { head: _head, tails: _tails, dispatched: _dispatched, ...view } = viewOf(cache)
   return view
 }
 
@@ -240,7 +236,7 @@ describe('RecordCache incremental views', () => {
         const fresh = await RecordCache.load({ plane, threadId: THREAD })
         expect(viewOf(cache)).toEqual(viewOf(fresh))
         expect(bookViewOf(cache)).toEqual(foldedViewOf(cache))
-        for (const event of fresh.eventsAfter(0)) {
+        for (const event of fresh.windowEvents()) {
           expect(cache.committedHashAtSeq(event.seq)).toBe(chainHash(event))
         }
       }

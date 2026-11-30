@@ -8,6 +8,7 @@ import {
 } from '@dltech/atlas-observability'
 
 import type { AgentIntake } from '../intake/agent-intake'
+import { Laps } from './laps'
 import { FirstTokenClock } from './first-token'
 import { turnWaitOf } from './turn-wait'
 import type { LoopWatch } from '../loop/loop-watchdog'
@@ -100,16 +101,20 @@ export const traceTurn = async (args: {
   firstToken?: FirstTokenClock | undefined
   run: () => Promise<TurnOutcome>
 }): Promise<TurnOutcome> => {
+  const laps = new Laps()
   const wait =
     args.trace === undefined
       ? undefined
-      : await turnWaitOf({
-          record: args.record,
-          threadId: args.threadId,
-          now: Date.now(),
-          ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
-        })
+      : await laps.time('turnWait', () =>
+          turnWaitOf({
+            record: args.record,
+            threadId: args.threadId,
+            now: Date.now(),
+            ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
+          }),
+        )
   const fields: SpanFields = {
+    timings: laps.timings(),
     threadId: args.threadId,
     entry: args.entry,
     provider: args.model.identity.id,

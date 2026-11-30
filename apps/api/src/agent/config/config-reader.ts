@@ -1,6 +1,6 @@
 import type { PodsEnv } from '@dltech/atlas-pods/env'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
-import { readSandboxConfig, SessionNotFoundError } from '@dltech/atlas-pods/config/sandbox-config'
+import { sandboxConfigOf, SessionNotFoundError } from '@dltech/atlas-pods/config/sandbox-config'
 import type { Db } from '@dltech/atlas-db'
 import { z } from 'zod'
 
@@ -13,7 +13,8 @@ import {
   type AccountRow,
   type ModelSource,
 } from './model-config'
-import { scopedSettingsOf } from './scoped-settings'
+import { mergedSettingsOf, settingLayersOf } from './scoped-settings'
+import { sessionModelRowsOf } from './session-model-rows'
 import { skillIndexOf } from './skill-index'
 
 export { SessionNotFoundError }
@@ -33,6 +34,9 @@ type ProjectRow = {
   baseBranch: string | null
   additionalRepos: unknown
   setupScript: string
+  sandboxVcpus: number | null
+  sandboxMemoryGb: number | null
+  sandboxDiskGb: number | null
 }
 
 const workspaceOf = (project: ProjectRow | null): WorkspaceConfig => {
@@ -51,22 +55,16 @@ export const sessionModelSourceOf = async (args: {
   cipher: SecretCipher
   sessionId: string
 }): Promise<{ userId: string; models: ModelSource }> => {
-  const session = await args.db.orm.public.Session.first({ id: args.sessionId })
-  if (session === null) throw new SessionNotFoundError(args.sessionId)
-  const { userId, projectId } = session
-  const [accounts, activeAccounts, settings] = await Promise.all([
-    args.db.orm.public.AgentAccount.where({ userId }).all(),
-    args.db.orm.public.ActiveAccount.where({ userId }).all(),
-    scopedSettingsOf({ db: args.db, userId, projectId }),
-  ])
+  const rows = await sessionModelRowsOf({ db: args.db, sessionId: args.sessionId })
+  if (rows === null) throw new SessionNotFoundError(args.sessionId)
   const models = modelSourceOf({
     cipher: args.cipher,
-    accounts,
-    activeAccounts,
-    settings,
-    session: { ref: session.modelRef, effort: session.modelEffort, fast: session.modelFast },
+    accounts: rows.accounts,
+    activeAccounts: rows.activeAccounts,
+    settings: rows.settings,
+    session: rows.session,
   })
-  return { userId, models }
+  return { userId: rows.userId, models }
 }
 
 export class ConfigReader implements ConfigSource {
@@ -88,14 +86,21 @@ export class ConfigReader implements ConfigSource {
     const session = await db.orm.public.Session.first({ id: sessionId })
     if (session === null) throw new SessionNotFoundError(sessionId)
     const { userId, projectId } = session
-    const project = await this.projectOf(projectId)
-    const [accounts, activeAccounts, settings, skills, sandbox] = await Promise.all([
+    const [project, accounts, activeAccounts, layers, skills] = await Promise.all([
+      this.projectOf(projectId),
       db.orm.public.AgentAccount.where({ userId }).all(),
       db.orm.public.ActiveAccount.where({ userId }).all(),
-      this.settingsOf({ userId, projectId }),
-      skillIndexOf({ db, userId, projectId, groupId: project?.groupId ?? null }),
-      readSandboxConfig({ db, platform: this.args.platform, sessionId }),
+      settingLayersOf({ db, userId, projectId }),
+      skillIndexOf({ db, userId, projectId }),
     ])
+    const settings = mergedSettingsOf(layers)
+    const sandbox = sandboxConfigOf({
+      credentialSource: session.credentialSource,
+      project,
+      groupSettings: layers.group,
+      personalSettings: layers.user,
+      platform: this.args.platform,
+    })
     const models = this.modelSourceFor({ session, accounts, activeAccounts, settings })
     return {
       userId,
@@ -148,9 +153,5 @@ export class ConfigReader implements ConfigSource {
   private async projectOf(projectId: string | null): Promise<ProjectRow | null> {
     if (projectId === null) return null
     return await this.args.db.orm.public.Project.first({ id: projectId })
-  }
-
-  private settingsOf(args: { userId: string; projectId: string | null }) {
-    return scopedSettingsOf({ db: this.args.db, ...args })
   }
 }

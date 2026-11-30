@@ -11,6 +11,7 @@ export type PendingInput = {
   at: string
   kind: string
   message?: InputMessage | undefined
+  textRef?: number | undefined
   event?: EventBody | undefined
 }
 

@@ -11,10 +11,10 @@ import type { PodRouter } from './pod-route/pod-router'
 import { HeldSession, type HeldSessionDeps } from './held-session'
 import { heldSessionDepsOf } from './held-deps'
 import { HolderPresence } from './holder-presence'
+import { askAgainForLateCommand } from './late-command'
 import { auditOwnLeases } from './own-lease-audit'
 import { runHeld } from './run-held'
 import { LeaseSettler } from './settle'
-import { RecordResumeCache } from './record/record-resume'
 import { SESSION_HOLDER_DEFAULTS as DEFAULTS, type SessionHolderArgs } from './session-holder-args'
 
 export class SessionHolder {
@@ -25,7 +25,6 @@ export class SessionHolder {
   private readonly args: SessionHolderArgs
 
   private readonly held = new Map<string, HeldSession>()
-  private readonly records = new RecordResumeCache()
   private readonly demand: HolderDemand
   private readonly pods: HolderPods
   private readonly retryAt = new Map<string, string | null>()
@@ -224,14 +223,20 @@ export class SessionHolder {
       })
       return
     }
-    const session = new HeldSession(
-      this.deps({ lease, podSessionId: row.podSessionId ?? row.sessionId }),
-    )
+    const deps = this.deps({ lease, podSessionId: row.podSessionId ?? row.sessionId })
+    const session = new HeldSession(deps)
     this.held.set(lease.sessionId, session)
     this.retryAt.set(lease.sessionId, lease.retryAfter)
-    await this.demand.restorePanelHold(lease.sessionId)
+    this.demand.restorePanelHold(lease.sessionId).catch((error: unknown) =>
+      this.log?.error({
+        source: 'holder.panel',
+        message: `restoring the panel hold of ${lease.sessionId} failed`,
+        ...logFieldsOf({ error }),
+      }),
+    )
     const finished = this.runAndSettle({
       session,
+      deps,
       lease,
       threadId: toThreadId(row.mainThreadId),
       claimMs: args.claimMs,
@@ -241,6 +246,7 @@ export class SessionHolder {
 
   private async runAndSettle(args: {
     session: HeldSession
+    deps: HeldSessionDeps
     lease: Lease
     threadId: ReturnType<typeof toThreadId>
     claimMs: number
@@ -249,14 +255,15 @@ export class SessionHolder {
     const outcome: HeldOutcome = await runHeld({ ...args, log: this.log })
     if (this.held.get(lease.sessionId) === session) this.held.delete(lease.sessionId)
     this.retryAt.delete(lease.sessionId)
-    await this.settler.settle({ lease, outcome })
+    if (await this.settler.settle({ lease, outcome })) {
+      await askAgainForLateCommand({ deps: args.deps, outcome })
+    }
   }
 
   private deps(args: { lease: Lease; podSessionId: string }): HeldSessionDeps {
     return heldSessionDepsOf({
       args: this.args,
       onRuntimeReady: (sessionId) => this.pods.ready(sessionId),
-      recordResume: this.records,
       ...args,
     })
   }

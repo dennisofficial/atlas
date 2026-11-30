@@ -15,6 +15,7 @@ import type { HeldTurns } from './held-turns'
 import { closeOpenTurn } from './orphan-turn'
 import type { SessionRuntime } from './ports'
 import type { Reconciler } from './reconciler'
+import { CHECKPOINT_FLUSH_CAP_MS, ECheckpointReason } from './record/checkpoint-writer'
 import type { SessionRecord } from './record/record-adapter'
 import { startFailureOutcome } from './start-failure-record'
 import { ORPHAN_INTERRUPTED } from './turn-boundary'
@@ -116,9 +117,17 @@ export class HeldEnding {
     if (guard.reasons.length > 0 || guard.heldIds.length > 0) {
       await this.markSettled({ guard, threadId: args.threadId })
     }
+    await this.flushCheckpoint()
     await runtime.release()
     this.wasReleased = true
     this.finish(EHeldOutcome.Idle)
+  }
+
+  private async flushCheckpoint(): Promise<void> {
+    const checkpoint = this.args.record()?.checkpoint()
+    if (checkpoint === undefined) return
+    checkpoint.request(ECheckpointReason.Release)
+    await checkpoint.flush({ capMs: CHECKPOINT_FLUSH_CAP_MS })
   }
 
   private async markSettled(args: { guard: IdleReleaseGuard; threadId: ThreadId }): Promise<void> {

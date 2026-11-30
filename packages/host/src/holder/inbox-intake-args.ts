@@ -42,10 +42,12 @@ export type InboxIntakeArgs = {
 export const commandIntakeOf = ({
   args,
   logEvents,
+  isLogged,
   append,
 }: {
   args: InboxIntakeArgs
-  logEvents: () => RecordEvent[]
+  logEvents: () => readonly RecordEvent[]
+  isLogged: (inboxId: number) => boolean
   append: (drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]) => Promise<void>
 }): CommandIntake | undefined => {
   if (args.commands === undefined) return undefined
@@ -62,7 +64,7 @@ export const commandIntakeOf = ({
     ...(args.crew === undefined ? {} : { crew: args.crew }),
     ...(args.mainThreadId === undefined ? {} : { mainThreadId: args.mainThreadId }),
     ...(args.childrenRunning === undefined ? {} : { childrenRunning: args.childrenRunning }),
-    loggedEvents: logEvents,
+    isLogged,
     append,
     log: args.log,
   })

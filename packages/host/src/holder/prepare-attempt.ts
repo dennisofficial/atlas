@@ -2,12 +2,9 @@ import {
   ESetupPhase,
   EWorkspaceStep,
   EWorkspaceStepState,
-  latestAttemptOf,
-  nextAttemptOf,
   setupFinishedText,
   type RunId,
   type ThreadId,
-  type RecordEvent,
   type WorkspaceStepReport,
 } from '@dltech/atlas-core'
 
@@ -16,11 +13,7 @@ import type { SessionRecord } from './record/record-adapter'
 
 const SETUP_STOPPED_REASON = 'setup was stopped with the session'
 
-export const prepareAttemptOf = (args: {
-  events: readonly RecordEvent[]
-  resuming: boolean
-}): number | undefined =>
-  args.resuming ? latestAttemptOf(args.events) || undefined : nextAttemptOf(args.events)
+export { prepareAttemptOf } from '@dltech/atlas-core'
 
 export const attemptFieldOf = (attempt: number | undefined): { attempt?: number } =>
   attempt === undefined ? {} : { attempt }

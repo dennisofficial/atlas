@@ -29,6 +29,9 @@ export type ShellLifecycle = {
   ending?: EndedShell | undefined
 }
 
+export const lostShellOf = (started: StartedShell): ShellLifecycle =>
+  projectShell({ key: started.shellId, state: ELifecycleState.Lost, started })
+
 const projectShell = (lifecycle: Lifecycle<StartedShell, EndedShell>): ShellLifecycle => {
   const started = lifecycle.started
   const shell: ShellLifecycle = {

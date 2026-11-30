@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d68ee605e7be877719932641d2bf31d831c43b52fd7ebb4962cf4fb1850b5de3'>;
+  StorageHashBase<'8e15fa19dbb629d78f0deb7c6ce0b199778b47e1d06206bfac5cfc1cdeb52bef'>;
 export type ExecutionHash =
   ExecutionHashBase<'3c4422710a7aa202799c3a1bdb7606889aa21245366aeec49d4c564436418384'>;
 export type ProfileHash =
@@ -1261,9 +1261,26 @@ export namespace Models {
     id: FieldOutputTypes['public']['Thread']['id'];
     sessionId: FieldOutputTypes['public']['Thread']['sessionId'];
     visibility: FieldOutputTypes['public']['Thread']['visibility'];
+    checkpoints: public_ThreadCheckpoint[];
     events: public_Event[];
     session: public_Session;
-    readonly [RelationKeys]?: 'events' | 'session';
+    readonly [RelationKeys]?: 'checkpoints' | 'events' | 'session';
+  };
+  export type public_ThreadCheckpoint = {
+    atSeq: FieldOutputTypes['public']['ThreadCheckpoint']['atSeq'];
+    createdAt: FieldOutputTypes['public']['ThreadCheckpoint']['createdAt'];
+    digest: FieldOutputTypes['public']['ThreadCheckpoint']['digest'];
+    epoch: FieldOutputTypes['public']['ThreadCheckpoint']['epoch'];
+    eventsFolded: FieldOutputTypes['public']['ThreadCheckpoint']['eventsFolded'];
+    foldVersion: FieldOutputTypes['public']['ThreadCheckpoint']['foldVersion'];
+    headHash: FieldOutputTypes['public']['ThreadCheckpoint']['headHash'];
+    owesEnding: FieldOutputTypes['public']['ThreadCheckpoint']['owesEnding'];
+    pendingInputs: FieldOutputTypes['public']['ThreadCheckpoint']['pendingInputs'];
+    state: FieldOutputTypes['public']['ThreadCheckpoint']['state'];
+    stateBytes: FieldOutputTypes['public']['ThreadCheckpoint']['stateBytes'];
+    threadId: FieldOutputTypes['public']['ThreadCheckpoint']['threadId'];
+    thread: public_Thread;
+    readonly [RelationKeys]?: 'thread';
   };
   export type public_User = {
     active: FieldOutputTypes['public']['User']['active'];
@@ -1512,6 +1529,7 @@ export declare const models: {
     SshSigningKey: Models.public_SshSigningKey;
     Terminal: Models.public_Terminal;
     Thread: Models.public_Thread;
+    ThreadCheckpoint: Models.public_ThreadCheckpoint;
     User: Models.public_User;
     UserAccessGrant: Models.public_UserAccessGrant;
     UserFile: Models.public_UserFile;
@@ -7859,6 +7877,103 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly ThreadCheckpoint: {
+              columns: {
+                readonly atSeq: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly digest: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly epoch: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly eventsFolded: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly foldVersion: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly headHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly owesEnding: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly pendingInputs: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly state: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly stateBytes: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly threadId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: {
+                readonly columns: readonly ['threadId', 'foldVersion', 'atSeq'];
+                readonly name: 'ThreadCheckpoint_pkey';
+              };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ThreadCheckpoint';
+                    readonly columns: readonly ['threadId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Thread';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly User: {
               columns: {
                 readonly active: {
@@ -8730,6 +8845,10 @@ type ContractBase = Omit<
     };
     readonly Terminal: { readonly namespace: 'public' & NamespaceId; readonly model: 'Terminal' };
     readonly Thread: { readonly namespace: 'public' & NamespaceId; readonly model: 'Thread' };
+    readonly ThreadCheckpoint: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ThreadCheckpoint';
+    };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
     readonly UserAccessGrant: {
       readonly namespace: 'public' & NamespaceId;
@@ -14392,6 +14511,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly checkpoints: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ThreadCheckpoint';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['threadId'];
+                };
+              };
               readonly events: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -14426,6 +14556,94 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly sessionId: { readonly column: 'sessionId' };
                 readonly visibility: { readonly column: 'visibility' };
+              };
+            };
+          };
+          readonly ThreadCheckpoint: {
+            readonly fields: {
+              readonly atSeq: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly digest: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly epoch: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly eventsFolded: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly foldVersion: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly headHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly owesEnding: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly pendingInputs: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly state: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly stateBytes: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly threadId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly thread: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Thread';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['threadId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ThreadCheckpoint';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly atSeq: { readonly column: 'atSeq' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly digest: { readonly column: 'digest' };
+                readonly epoch: { readonly column: 'epoch' };
+                readonly eventsFolded: { readonly column: 'eventsFolded' };
+                readonly foldVersion: { readonly column: 'foldVersion' };
+                readonly headHash: { readonly column: 'headHash' };
+                readonly owesEnding: { readonly column: 'owesEnding' };
+                readonly pendingInputs: { readonly column: 'pendingInputs' };
+                readonly state: { readonly column: 'state' };
+                readonly stateBytes: { readonly column: 'stateBytes' };
+                readonly threadId: { readonly column: 'threadId' };
               };
             };
           };

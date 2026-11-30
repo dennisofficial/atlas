@@ -17,6 +17,7 @@ import {
 } from '@dltech/atlas-observability'
 
 import type { FirstTokenClock } from './first-token'
+import { Laps } from './laps'
 
 const REASONING_CHUNKS: ReadonlySet<ChunkType> = new Set(['reasoning-start', 'reasoning-delta'])
 const OUTPUT_CHUNKS: ReadonlySet<ChunkType> = new Set([
@@ -81,14 +82,20 @@ export class TracedModel extends ModelPort {
   step(args: Parameters<ModelPort['step']>[0]): Promise<ModelStepResult> {
     const { id, modelId } = this.inner.identity
     const firstCall = this.firstToken?.claimsFirstCall() === true
+    const laps = new Laps()
     return this.trace.span({
       name: ESpan.ModelCall,
       fields: {
         provider: id,
         model: modelId,
         auth: this.inner.traits?.().auth,
-        sizes: requestSizeOf({ assembled: args.assembled, tools: args.tools }),
-        hashes: requestHashesOf({ assembled: args.assembled, tools: args.tools }),
+        sizes: laps.measure('requestSize', () =>
+          requestSizeOf({ assembled: args.assembled, tools: args.tools }),
+        ),
+        hashes: laps.measure('requestHashes', () =>
+          requestHashesOf({ assembled: args.assembled, tools: args.tools }),
+        ),
+        timings: laps.timings(),
       },
       run: async (span) => {
         const result = await this.inner.step({

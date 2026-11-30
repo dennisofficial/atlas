@@ -32,11 +32,13 @@ export type HostKnobs = {
   faultTools?: boolean
   faultResources?: boolean
   plugins?: boolean
+  prodPorts?: boolean
   mcpServersFile?: string
   modelRequestsFile?: string
   contextMirrorDir?: string
   notifyLog?: boolean
   podResizeLog?: boolean
+  probePort?: number
   wakeGateFile?: string
   instanceIdFile?: string
 }

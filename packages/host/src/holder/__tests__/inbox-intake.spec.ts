@@ -20,12 +20,15 @@ import {
   EServiceStatus,
   ESubscriptionActor,
   ESubscriptionEnd,
+  foldHostState,
+  initialHostState,
   initialLoopState,
   toRunId,
   toThreadId,
   type EventBody,
   type EventDraft,
   type InboxEntry,
+  type RecordEvent,
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
@@ -81,7 +84,14 @@ const rigOf = (entries: readonly InboxEntry[], options: RigOptions = {}) => {
       }
     },
     eventCache: () => ({
-      eventsAfter: () => eventsOf(appended as unknown as EventDraft[]),
+      ready: async () => undefined,
+      windowEvents: () => eventsOf(appended as unknown as EventDraft[]),
+      loadedEvents: () => eventsOf(appended as unknown as EventDraft[]),
+      hostState: () =>
+        foldHostState({
+          state: initialHostState,
+          events: eventsOf(appended as unknown as EventDraft[]) as unknown as RecordEvent[],
+        }),
       loopEventsAfter: () => eventsOf(appended as unknown as EventDraft[]),
     }),
     loopState: async () => initialLoopState(),

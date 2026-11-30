@@ -85,6 +85,20 @@ export function lifecycleOf<TStart extends Event, TEnd extends Event>(
   return lifecycles
 }
 
+export const stepOpenLifecycles = <TStart extends Event, TEnd extends Event>(args: {
+  open: readonly TStart[]
+  event: Event
+  kind: LifecycleKind<TStart, TEnd>
+}): readonly TStart[] => {
+  const { open, event, kind } = args
+  if (kind.isStart(event)) return [...open, event]
+  if (!kind.isEnd(event) || !recordsLifecycle(event)) return open
+  const scoped = scopedKey(kind, event)
+  const index = open.findIndex((started) => scopedKey(kind, started) === scoped)
+  if (index < 0) return open
+  return [...open.slice(0, index), ...open.slice(index + 1)]
+}
+
 export const lostOf = <TStart extends Event, TEnd extends Event>(
   events: readonly Event[],
   kind: LifecycleKind<TStart, TEnd>,

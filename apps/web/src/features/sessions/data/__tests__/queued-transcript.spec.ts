@@ -15,7 +15,7 @@ import {
 } from '@dltech/atlas-core'
 import { noticeEntriesOf } from '@dltech/atlas-client/transcript'
 
-import { EOutgoingPlacement } from '@dltech/atlas-client/stream'
+import { EOutgoingPlacement, ESendState } from '@dltech/atlas-client/stream'
 
 import { ESegmentKind, ETurnKind, type Turn } from '@/features/threads/data/transcript-turns'
 import { noticeItemOf } from '@/features/threads/data/transcript-notices'
@@ -249,6 +249,17 @@ describe('optimistic rows', () => {
     expect(row?.turn.kind).toBe(ETurnKind.User)
     expect(textOf(row?.turn)).toBe('ship the dimmer')
     expect(row?.withdraw).toEqual({ inboxId: 'client-a', disabled: true })
+  })
+
+  it('labels a failed staged message Not sent and enables edit and remove', () => {
+    const [row] = queuedRowsOf({
+      pending: { pending: [] },
+      events: [],
+      staged: [{ ...staged, sendState: ESendState.Failed }],
+    })
+
+    expect(row?.label).toBe('Not sent')
+    expect(row?.withdraw).toEqual({ inboxId: 'client-a', disabled: false })
   })
 
   it('builds a landed user item that carries the clientId and the send time', () => {

@@ -45,7 +45,7 @@ describe('instructions api', () => {
       ],
     })
     expect(await fetchInstructions()).toEqual({ text: 'hello', revision: 2 })
-    expect(calls[0]?.url).toBe('/v1/trpc/userFiles.get')
+    expect(calls[0]?.url).toEndWith('/v1/trpc/userFiles.get')
     expect(calls[0]?.init?.method).toBe('POST')
     expect(trpcBodyOf(String(calls[0]?.init?.body))).toEqual({
       tree: 'instructions',
@@ -59,7 +59,7 @@ describe('instructions api', () => {
       text: 'hello',
       revision: 5,
     })
-    expect(calls[0]?.url).toBe('/v1/trpc/userFiles.put')
+    expect(calls[0]?.url).toEndWith('/v1/trpc/userFiles.put')
     expect(trpcBodyOf(String(calls[0]?.init?.body))).toMatchObject({
       tree: 'instructions',
       path: '.atlas/ATLAS.md',

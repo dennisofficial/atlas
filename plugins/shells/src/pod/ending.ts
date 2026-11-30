@@ -13,6 +13,7 @@ export const recordShellEnding = async (args: {
   const { ctx, state, frame } = args
   if (frame.event.type !== 'shells.ended') return
   const { shellId, info } = frame.event
+  await ctx.history()
   if (!hasStarted({ events: ctx.events(), shellId })) {
     state.unclaimed.set(shellId, frame)
     return

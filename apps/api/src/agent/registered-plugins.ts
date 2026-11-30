@@ -3,6 +3,7 @@ import {
   definePlugin,
   EMPTY_CONTROL,
   eventSchemaOf,
+  hostViewsOf,
   type ComposedPlugins,
   type Plugin,
 } from '@dltech/atlas-plugin-sdk'
@@ -17,6 +18,7 @@ import { operatorControl } from '@dltech/atlas-plugin-operator/control'
 import { operatorCoreSlots } from '@dltech/atlas-plugin-operator/core'
 import { operatorPod } from '@dltech/atlas-plugin-operator/pod'
 import { instructionsCoreSlots } from '@dltech/atlas-plugin-instructions/core'
+import { qualityNotifiedView } from '@dltech/atlas-plugin-quality/core'
 import {
   configuredPodsOf,
   EVENT_SCHEMA_PODS,
@@ -141,6 +143,7 @@ const pluginsOf = (pods: ConfiguredPods): readonly Plugin[] => [
     name: 'quality',
     events: [],
     views: [],
+    hostViews: [qualityNotifiedView],
     commands: [],
     pod: pods.quality,
     control: EMPTY_CONTROL,
@@ -176,6 +179,11 @@ const pluginsOf = (pods: ConfiguredPods): readonly Plugin[] => [
 export const composedPluginsOf = (env: PluginHostEnv): ComposedPlugins =>
   composePlugins(pluginsOf(configuredPodsOf(env)))
 
+export const hostViewsOfComposed = (plugins: ComposedPlugins) =>
+  hostViewsOf({ hostViews: plugins.hostViews, resources: plugins.pod.resources })
+
 export const registeredPlugins = pluginsOf(EVENT_SCHEMA_PODS)
+
+export const registeredHostViews = hostViewsOfComposed(composePlugins(registeredPlugins))
 
 export const controlEventSchema = eventSchemaOf(registeredPlugins)

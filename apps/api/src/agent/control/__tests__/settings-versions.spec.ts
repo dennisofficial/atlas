@@ -1,5 +1,6 @@
 import type { Db } from '@dltech/atlas-db'
-import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { UnknownThreadError } from '@dltech/atlas-control'
+import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 import { ECloudSetting } from '@dltech/atlas-plugin-sdk'
 import { describe, expect, it } from 'bun:test'
 
@@ -202,6 +203,53 @@ describe('settingsVersionsOf', () => {
       [ECloudSetting.Files]: versionOf({ count: 0, touchedAt: null }),
       [ECloudSetting.Signing]: versionOf({ count: 0, touchedAt: null }),
     })
+  })
+
+  it('reads the owner and every version in one statement', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedSkill({ db, name: 'one', owner: 'user' })
+    const counter = countQueries()
+    await versionsOf(db)
+    expect(counter.stop()).toHaveLength(1)
+  })
+
+  it('versions a sub-agent thread from the session that owns it', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    const skill = await seedSkill({ db, name: 'one', owner: 'project' })
+    await db.orm.public.Thread.create({
+      id: 't-child',
+      sessionId: 's-1',
+      headSeq: 0,
+      headHash: 'genesis',
+      visibility: '{"spans":[]}',
+      createdAt: new Date(),
+    })
+
+    const versions = await settingsVersionsOf({ db, threadId: 't-child' })
+
+    expect(versions[ECloudSetting.Skills]).toBe(versionOf({ count: 1, touchedAt: skill.updatedAt }))
+  })
+
+  it('refuses a thread no session owns', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await expect(settingsVersionsOf({ db, threadId: 'nobody' })).rejects.toBeInstanceOf(
+      UnknownThreadError,
+    )
+  })
+
+  it('versions a session without a project from the user rows alone', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await db.orm.public.Session.where({ id: 's-1' }).update({ projectId: null })
+    const skill = await seedSkill({ db, name: 'one', owner: 'user' })
+    await seedSkill({ db, name: 'two', owner: 'project' })
+
+    const versions = await versionsOf(db)
+
+    expect(versions[ECloudSetting.Skills]).toBe(versionOf({ count: 1, touchedAt: skill.updatedAt }))
   })
 })
 

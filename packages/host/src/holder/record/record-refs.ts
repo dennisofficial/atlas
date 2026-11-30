@@ -1,0 +1,78 @@
+import { inputMessageOfRow, isSeqRef, type HostState, type RecordEvent } from '@dltech/atlas-core'
+
+import { itemAtSeq } from './seq-index'
+
+export const refSeqsOf = (state: HostState): number[] => {
+  const seqs = new Set<number>()
+  for (const call of state.loop.state.pending) if (isSeqRef(call.input)) seqs.add(call.seq)
+  if (state.loop.assistantRef !== undefined) seqs.add(state.loop.assistantRef)
+  for (const entry of state.pending.pending) {
+    if (entry.textRef !== undefined) seqs.add(entry.textRef)
+  }
+  return [...seqs]
+}
+
+export const patchRefs = (args: {
+  state: HostState
+  eventAt: ReadonlyMap<number, RecordEvent>
+}): HostState => {
+  const { state, eventAt } = args
+  const pending = state.loop.state.pending.map((call) => {
+    const source = eventAt.get(call.seq)
+    return isSeqRef(call.input) && source?.type === 'tool-called'
+      ? { ...call, input: source.input }
+      : call
+  })
+  const assistant = eventAt.get(state.loop.assistantRef ?? -1)
+  const resolvedAssistant = assistant?.type === 'assistant-said' ? assistant : undefined
+  return {
+    ...state,
+    loop: {
+      ...state.loop,
+      state: {
+        ...state.loop.state,
+        pending,
+        lastAssistant: resolvedAssistant ?? state.loop.state.lastAssistant,
+      },
+      assistantRef: resolvedAssistant === undefined ? state.loop.assistantRef : undefined,
+    },
+    pending: {
+      pending: state.pending.pending.map((entry) => {
+        const source = entry.textRef === undefined ? undefined : eventAt.get(entry.textRef)
+        if (source?.type !== 'input-posted') return entry
+        return { ...entry, textRef: undefined, message: inputMessageOfRow(source) ?? entry.message }
+      }),
+    },
+  }
+}
+
+export const resolveStateRefs = async (args: {
+  state: HostState
+  window: readonly RecordEvent[]
+  load(seq: number): Promise<RecordEvent | undefined>
+  resolved(event: RecordEvent): RecordEvent
+}): Promise<HostState> => {
+  const eventAt = new Map<number, RecordEvent>()
+  for (const seq of refSeqsOf(args.state)) {
+    const event = itemAtSeq({ items: args.window, seq }) ?? (await args.load(seq))
+    if (event !== undefined) eventAt.set(seq, args.resolved(event))
+  }
+  return eventAt.size === 0 ? args.state : patchRefs({ state: args.state, eventAt })
+}
+
+export class FactValues {
+  private readonly known = new Map<number, unknown>()
+
+  async valueOf(args: {
+    value: unknown
+    load(seq: number): Promise<RecordEvent | undefined>
+  }): Promise<unknown> {
+    const { value } = args
+    if (!isSeqRef(value)) return value
+    if (this.known.has(value.ref)) return this.known.get(value.ref)
+    const event = await args.load(value.ref)
+    const fact = event?.type === 'fact-recorded' ? event.value : undefined
+    this.known.set(value.ref, fact)
+    return fact
+  }
+}

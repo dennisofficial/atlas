@@ -11,6 +11,9 @@ import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import { createPgHostPresence } from '../presence/pg-host-presence'
 import { RandomIds } from '../runtime/random-ids'
 import { SessionHolder, systemTimers } from '@dltech/atlas-host'
+import type { ComposedPlugins } from '@dltech/atlas-plugin-sdk'
+
+import { hostViewsOfComposed } from '../registered-plugins'
 
 import type { LocalSandboxProvider } from '../testing/local-sandbox-provider'
 import { createSessionRuntimeFactory } from '../runtime/session-runtime-factory'
@@ -140,6 +143,7 @@ export const makeHolder = (args: {
   log?: CollectingLog | undefined
   setupScript?: string | undefined
   launchDirectory?: string | undefined
+  plugins?: ComposedPlugins | undefined
 }): SessionHolder => {
   const timers = { now: () => Date.now(), ...systemTimers }
   return new SessionHolder({
@@ -156,7 +160,9 @@ export const makeHolder = (args: {
       timers,
       modelFor: ({ sessionId }) => new ScriptedModel(args.scripts[sessionId] ?? []),
       launchDirectory: args.launchDirectory ?? E2E_WORKSPACE,
+      ...(args.plugins === undefined ? {} : { plugins: args.plugins }),
     }),
+    ...(args.plugins === undefined ? {} : { pluginViews: hostViewsOfComposed(args.plugins) }),
     ids: new RandomIds(),
     ...(args.log === undefined ? {} : { log: args.log }),
   })

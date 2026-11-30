@@ -47,6 +47,7 @@ export const recordServiceFrame = async (args: {
     capturePreviewRedial({ ctx, redial: frame.event })
     return
   }
+  await ctx.history()
   if (
     ctx.subAgent !== undefined &&
     (frame.event.type === 'services.ready' || frame.event.type === 'services.ended') &&

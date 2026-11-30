@@ -26,6 +26,14 @@ export {
   type SkillsChanged,
 } from './skill-events'
 export {
+  SKILL_SUGGESTION_VIEW,
+  recordedSuggestionIn,
+  skillSuggestionStateIn,
+  skillSuggestionView,
+  type RecordedSuggestion,
+  type SuggestionViewState,
+} from './suggestion-view'
+export {
   ESkillOrigin,
   ESkillWarning,
   KNOWN_FIELDS,
@@ -61,10 +69,14 @@ export {
   type SkillSuggestionAsk,
 } from './suggestion'
 
+import type { PluginViewFold } from '@dltech/atlas-core'
+
 import { skillsChangedSchema } from './skill-events'
+import { skillSuggestionView } from './suggestion-view'
 
 export const skillsCoreSlots = {
   events: [skillsChangedSchema],
   views: [],
+  hostViews: [skillSuggestionView] as readonly PluginViewFold[],
   commands: [],
 } as const

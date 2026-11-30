@@ -7,12 +7,28 @@ import {
   EMPTY_POD_RESOURCES,
   EMPTY_SESSIONS,
   EMPTY_WORKTREES,
+  hostViewsOf,
   type PluginPodContext,
   type PodMcpControl,
 } from '@dltech/atlas-plugin-sdk'
-import { podControlStub } from '@dltech/atlas-plugin-sdk/testing'
+import { podControlStub, podLogOf } from '@dltech/atlas-plugin-sdk/testing'
+
+import { mcpCoreSlots } from '../../core'
+import { mcpToolsResource } from '../resources'
+import { McpSignInBook } from '../sign-in-book'
 
 import type { fakeDaemon } from './support'
+
+export const MCP_VIEWS = hostViewsOf({
+  hostViews: mcpCoreSlots.hostViews,
+  resources: [
+    mcpToolsResource({
+      config: { read: async () => ({ rows: [], rejections: [] }) },
+      connectTimeoutMs: 0,
+      signIns: new McpSignInBook(),
+    }),
+  ],
+})
 
 export const rig = (
   daemon: ReturnType<typeof fakeDaemon>,
@@ -30,7 +46,7 @@ export const rig = (
   worktrees: EMPTY_WORKTREES,
   append: async () => undefined,
   notify: async () => undefined,
-  events: () => [],
+  ...podLogOf({ views: MCP_VIEWS, events: () => [] }),
   call: (op, options) => daemon.call(op, options),
   live: () => undefined,
   onDaemonEvent: daemon.onDaemonEvent,

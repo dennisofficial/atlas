@@ -18,7 +18,7 @@ import type { HeldSessionDeps } from '../held-session-deps'
 import { pluginPodContextOf } from '../plugin-pod'
 import type { SessionRuntime } from '../ports'
 import type { SessionRecord } from '../record/record-adapter'
-import { RecordBookkeeping } from '../record/record-bookkeeping'
+import { SteppedBook } from '../record/__tests__/stepped-book'
 
 const THREAD = toThreadId('t1')
 const PATH = '/work/.atlas/worktrees/topic'
@@ -28,7 +28,7 @@ const SCOPE = { scopeKey: 'call-1', callId: 'call-1' }
 type Answer = { stdout?: string; code?: number }
 
 const recordOf = () => {
-  const book = new RecordBookkeeping()
+  const book = new SteppedBook()
   const appended: EventDraft[] = []
   const record = {
     eventCache: () => ({ bookkeeping: () => book }),

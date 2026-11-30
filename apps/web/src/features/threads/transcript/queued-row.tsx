@@ -30,7 +30,7 @@ export function QueuedRowItem({
     withdraw === undefined
       ? undefined
       : {
-          label: waitLabel ?? 'Queued',
+          label: row.label ?? waitLabel ?? 'Queued',
           disabled: withdraw.disabled,
           onEdit: () => onEdit(withdraw.inboxId),
           onRemove: () => onRemove(withdraw.inboxId),

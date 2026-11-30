@@ -63,6 +63,7 @@ import {
   type MarkReadFacts,
   type SessionBranchRow,
   type SessionPullRequestRow,
+  type CheckpointWrite,
   type SessionViewRow,
   type TrackedPullRequestRow,
   type WorktreeChangesRead,
@@ -96,8 +97,15 @@ import {
   readBlobRow,
 } from './postgres-blobs'
 import { commitAppendIn, openAppendIn } from './postgres-append'
+import {
+  pruneCheckpointsIn,
+  queuedThreadIdsIn,
+  readCheckpointRowsIn,
+  readThreadSummariesIn,
+  upsertCheckpointIn,
+} from './postgres-checkpoints'
 import { writeLeaseIn } from './postgres-leases'
-import { announceIn, notifyWakeIn } from './postgres-notify'
+import { announceAllIn, announceIn, notifyWakeIn } from './postgres-notify'
 import { hostPresentIn, hostsPresentIn } from './postgres-presence'
 import { resolveSessionModelIn } from './postgres-session-model'
 import { markReadFactsIn, sessionDigestsIn } from './postgres-digests'
@@ -644,6 +652,10 @@ export class PostgresTx implements ControlTx {
     await announceIn({ tx: this.tx, change })
   }
 
+  async announceAll(changes: readonly SessionChange[]): Promise<void> {
+    await announceAllIn({ tx: this.tx, changes })
+  }
+
   async readSessionView(sessionId: string): Promise<SessionViewRow | undefined> {
     return readSessionViewIn({ tx: this.tx, sessionId })
   }
@@ -654,6 +666,26 @@ export class PostgresTx implements ControlTx {
 
   async writeSessionView(row: SessionViewRow): Promise<void> {
     await writeSessionViewIn({ tx: this.tx, row })
+  }
+
+  async readCheckpointRows(params: Parameters<ControlTx['readCheckpointRows']>[0]) {
+    return readCheckpointRowsIn({ tx: this.tx, ...params })
+  }
+
+  async upsertCheckpoint(row: CheckpointWrite): Promise<boolean> {
+    return upsertCheckpointIn({ tx: this.tx, row })
+  }
+
+  async pruneCheckpoints(params: Parameters<ControlTx['pruneCheckpoints']>[0]): Promise<void> {
+    await pruneCheckpointsIn({ tx: this.tx, ...params })
+  }
+
+  async readThreadSummaries(params: Parameters<ControlTx['readThreadSummaries']>[0]) {
+    return readThreadSummariesIn({ tx: this.tx, ...params })
+  }
+
+  async queuedThreadIds(params: { sessionId: string }): Promise<string[]> {
+    return queuedThreadIdsIn({ tx: this.tx, ...params })
   }
 
   async insertSessionBranches(rows: readonly SessionBranchRow[]): Promise<void> {

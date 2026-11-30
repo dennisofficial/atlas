@@ -1,5 +1,5 @@
-import { unfinishedCommandIdsOf, type ControlPlane } from '@dltech/atlas-control'
-import { commandInputName, producesOutcome, visibleEvents } from '@dltech/atlas-core'
+import type { ControlPlane } from '@dltech/atlas-control'
+import { commandInputName, producesOutcome, unfinishedCommandIdsOfState } from '@dltech/atlas-core'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
@@ -16,9 +16,8 @@ export const recoverUnfinishedCommands = async (params: {
   log?: LogPort | undefined
 }): Promise<void> => {
   const { intake, plane, sessionId, log } = params
-  const visible = visibleEvents(params.record.eventCache().eventsAfter(0))
   const skills = intake.skillsForPass()
-  for (const inboxId of unfinishedCommandIdsOf(visible)) {
+  for (const inboxId of unfinishedCommandIdsOfState(params.record.eventCache().hostState())) {
     try {
       const entry = await plane.readInboxEntry({ sessionId, inboxId })
       if (entry === undefined) continue

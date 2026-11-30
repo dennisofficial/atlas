@@ -29,6 +29,14 @@ export { LeaseConflictError, MainThreadOnlyKindError, UnknownThreadError } from 
 export { idleReleaseGuardOf } from './idle-guard'
 export type { IdleReleaseGuard } from './idle-guard'
 export { ControlStorePort, SeqConflictError } from './port'
+export { ECheckpointRefusal } from './checkpoint-ops'
+export type { CheckpointRead, CheckpointWriteResult } from './checkpoint-ops'
+export type {
+  CheckpointMeta,
+  CheckpointRow,
+  CheckpointWrite,
+  ThreadSummaryRow,
+} from './port'
 export type {
   AdvanceRoutineParams,
   ControlDigestPullRequest,

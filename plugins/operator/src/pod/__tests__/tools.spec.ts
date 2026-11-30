@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
 import { isParkedOutcome, toThreadId } from '@dltech/atlas-core'
@@ -54,7 +56,7 @@ const ctx: PluginPodContext = {
   worktrees: EMPTY_WORKTREES,
   notify: async () => undefined,
   append: async () => undefined,
-  events: () => [],
+  ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => [] }),
   call: unavailable,
   live: () => undefined,
   onDaemonEvent: () => () => undefined,

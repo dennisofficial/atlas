@@ -104,12 +104,25 @@ only what it can rebuild or drop.
 ### Keep the record
 
 - `SessionRecord`: the `AgentRecordPort` and `ModelContextPort` over the control plane.
-- `RecordCache`: keeps the events of a thread in memory and resumes them on the next take-over
-  from a detached copy; a record its own history edits left unlike a full fill is not offered.
-  `RecordCache.loadMeasured` also returns a load report: the load path (hit, suffix, cold or
-  refill), the events, pages and blobs read, and the time spent reading, decoding, fetching blobs,
-  rebuilding and reading the head. The take-over span
-  reports it as `record*Ms` timings and `record*` fields.
+- `RecordCache`: claims a thread from its newest usable `ThreadCheckpoint` row (verified against
+  the hash chain, its digest and the fold version) and folds only the suffix after it into a
+  `HostState`; with no usable row it folds the whole log. It keeps a window of events from
+  `windowFloorOf(state)`, loaded after the claim (`ready()`), and `fullEvents()` for the readers
+  that need the whole history. `SessionHolderArgs.pluginViews` carries the registered host views:
+  the claim, `RecordCache.extend` and the checkpoint fold them into `HostState.pluginViews`, the
+  checkpoint rows are keyed by `foldVersionOf({views})`, and `ctx.view(name)` reads them. A turn
+  never hydrates the log; `ctx.history()` does, once per claim, for the plugin readers that name
+  it (see the plugin READMEs). The model context (the visible events from the floor) loads on its
+  own (`loopsReady()`), so assembly never waits for the holder events below the head. The claim
+  reads in pages of 250 events, folds in slices of 500 and yields to the event loop between them,
+  and hashes with `node:crypto`. A history edit reloads the state (`reloadAfterEdit`). Hosts keep
+  nothing across a turn: there is no resume cache.
+  `RecordCache.loadMeasured` also returns a `RecordLoadReport`: the load path
+  (`ERecordLoadPath`: cold, checkpoint, checkpoint-older), the checkpoint sequence, suffix and
+  window events, and the time spent reading, decoding, folding, fetching blobs and reading the
+  head. The take-over span reports it as `record*Ms` timings and `record*` fields.
+- `CheckpointWriter`: written by `SessionRecord` at a threshold, at turn end, at drain and before
+  an idle release; single-flight, capped on flush, never inside an append.
 - `RecordOnceLedger`: the `OnceLedger` backed by the record cache.
 - `PictureStore`, `storePictures`: move a tool result's pictures into the media store at append,
   so the event holds a `MediaPart`; one the store does not take becomes `[picture not kept: …]`.

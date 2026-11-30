@@ -21,9 +21,10 @@ import { runInCallScope } from '../../../calls/call-scope'
 import { RIG_MODEL_CHOICE } from '../../__tests__/rig-runtime'
 import type { HeldSessionDeps } from '../../held-session-deps'
 import type { HostTimers, SessionRuntime } from '../../ports'
-import { RecordBookkeeping } from '../../record/record-bookkeeping'
+import { SteppedBook } from '../../record/__tests__/stepped-book'
 import type { SessionRecord } from '../../record/record-adapter'
 import { CrewRoom } from '../crew-room'
+import { fakeEventCache } from '../../__tests__/fake-event-cache'
 
 export const SESSION = 'session-spawn-step'
 export const PARENT = toThreadId('thread-spawn-step-parent')
@@ -87,12 +88,12 @@ const depsOf = (plane: ControlPlane): HeldSessionDeps =>
   }) as unknown as HeldSessionDeps
 
 const parentRecordOf = (): ParentRecord => {
-  const book = new RecordBookkeeping()
+  const book = new SteppedBook()
   const events: RecordEvent[] = []
   const record = {
     ownEvents: async () => [...events],
     eventCache: () => ({
-      eventsAfter: () => [...events],
+      ...fakeEventCache({ events: () => events }),
       loopEventsAfter: () => [],
       loopState: () => ({}),
       bookkeeping: () => book,

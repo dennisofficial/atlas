@@ -22,7 +22,8 @@ export const podAppendOf =
     deps: HeldSessionDeps
   }) =>
   async (drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]): Promise<void> => {
-    const fresh = drafts.filter((draft) => !holdsLatestFact({ record, draft }))
+    const fresh: (typeof drafts)[number][] = []
+    for (const draft of drafts) if (!(await holdsLatestFact({ record, draft }))) fresh.push(draft)
     if (fresh.length === 0) return
     try {
       await record.append({ threadId, runId: deps.ids.nextRunId(), drafts: fresh })

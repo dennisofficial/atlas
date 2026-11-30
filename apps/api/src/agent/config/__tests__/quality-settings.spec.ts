@@ -7,8 +7,12 @@ import type { Db } from '@dltech/atlas-db'
 import { setting } from './model-config.fixture'
 import { qualitySettingsPort } from '../quality-settings'
 
-const rowsOf = (values: Record<string, unknown>) =>
-  Object.entries(values).map(([key, value]) => ({ key, value: setting(value) }))
+const rowsOf = (args: { layer: number; values: Record<string, unknown> }) =>
+  Object.entries(args.values).map(([key, value]) => ({
+    layer: args.layer,
+    key,
+    value: setting(value),
+  }))
 
 const fakeDb = (args: {
   session: { userId: string; projectId: string | null } | null
@@ -19,11 +23,14 @@ const fakeDb = (args: {
     orm: {
       public: {
         Session: { first: async () => args.session },
-        UserSetting: { where: () => ({ all: async () => rowsOf(args.user ?? {}) }) },
-        ProjectSetting: { where: () => ({ all: async () => rowsOf(args.project ?? {}) }) },
         Project: { first: async () => null },
       },
     },
+    raw: { sql: () => ({ returnsRow: () => ({ build: () => 'settings' }) }) },
+    query: async () => [
+      ...rowsOf({ layer: 0, values: args.user ?? {} }),
+      ...rowsOf({ layer: 2, values: args.project ?? {} }),
+    ],
   }) as unknown as Db
 
 const OWNER = { userId: 'user-1', projectId: 'project-1' }

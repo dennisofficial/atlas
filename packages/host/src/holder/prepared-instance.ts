@@ -1,7 +1,7 @@
 import {
-  preparedBeforeOf,
-  preparedInstanceOf,
-  setupInFlightOf,
+  preparedBeforeOfState,
+  preparedInstanceOfState,
+  setupInFlightOfState,
   type ThreadId,
 } from '@dltech/atlas-core'
 import { logFieldsOf } from '@dltech/atlas-observability'
@@ -42,9 +42,9 @@ export class PreparedInstance {
   }): Promise<void> {
     const { result } = args
     if (this.args.abandoned() || !result.ok || result.instanceId === undefined) return
-    const events = args.record.eventCache().eventsAfter(0)
-    if (!preparedBeforeOf(events) || setupInFlightOf(events)) return
-    const recorded = preparedInstanceOf(events)
+    const state = args.record.eventCache().hostState()
+    if (!preparedBeforeOfState(state) || setupInFlightOfState(state)) return
+    const recorded = preparedInstanceOfState(state)
     if (recorded === result.instanceId) return
     if (result.reused === true && recorded !== undefined) return
     await recordPrepare({

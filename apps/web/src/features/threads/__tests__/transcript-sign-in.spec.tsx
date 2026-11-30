@@ -8,7 +8,7 @@ import { ETranscriptKind, type SignInItem } from '../data/transcript-items'
 import { type SignInRetry, SignInRetryContext } from '../sign-in/sign-in-retry'
 import { TranscriptSignIn } from '../transcript/transcript-sign-in'
 
-const START_LINK = 'https://api.byatlas.io/return/start/st_1'
+const START_LINK = 'https://api.byatlas.io/return/start/st_card'
 
 const startLinkOf = (state: string): string => `https://api.byatlas.io/return/start/${state}`
 
@@ -81,7 +81,7 @@ describe('the sign-in card', () => {
     await card.click('Sign in')
 
     expect(opened).toEqual([
-      [`${START_LINK}?surface=web`, 'atlas-return-st_1', 'noopener,noreferrer'],
+      [`${START_LINK}?surface=web`, 'atlas-return-st_card', 'noopener,noreferrer'],
     ])
     await card.unmount()
   })

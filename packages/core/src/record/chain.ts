@@ -16,13 +16,15 @@ export const chainHash = (event: RecordEvent): Hash =>
 export function verifySuffix(params: {
   trusted: LogHead
   events: readonly RecordEvent[]
+  hashOf?: ((event: RecordEvent) => Hash) | undefined
 }): SuffixVerification {
+  const hashOf = params.hashOf ?? chainHash
   let head = params.trusted
   for (const event of params.events) {
     if (event.seq !== head.seq + 1) return { ok: false, atSeq: event.seq, reason: 'seq-mismatch' }
     if (event.prevHash !== head.hash)
       return { ok: false, atSeq: event.seq, reason: 'hash-mismatch' }
-    head = { seq: event.seq, hash: chainHash(event) }
+    head = { seq: event.seq, hash: hashOf(event) }
   }
   return { ok: true, head }
 }

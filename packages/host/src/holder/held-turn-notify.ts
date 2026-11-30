@@ -1,15 +1,10 @@
 import {
+  deriveStatus,
   notifyDecisionOf,
+  type TurnNotifyFacts,
   notifyMomentOf,
-  operatorTurnOf,
-  pendingWorkOf,
-  sessionStatusOf,
-  toLoopEvent,
   type ESessionStatus,
-  type Event,
-  type PendingWork,
   type TurnNotify,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import { logFieldsOf } from '@dltech/atlas-observability'
 
@@ -17,21 +12,7 @@ import type { HeldSessionDeps } from './held-session-deps'
 import type { TurnLog } from './held-turns'
 import type { TurnEnding } from './turn-boundary'
 
-export type TurnNotifyFacts = {
-  pending: readonly PendingWork[]
-  operatorTurn: boolean
-}
-
-const loopEventsOf = (events: readonly RecordEvent[]): Event[] =>
-  events.flatMap((event) => {
-    const loop = toLoopEvent({ event })
-    return loop === undefined ? [] : [loop]
-  })
-
-export const turnNotifyFactsOf = (args: { events: readonly RecordEvent[] }): TurnNotifyFacts => ({
-  pending: pendingWorkOf({ events: loopEventsOf(args.events) }),
-  operatorTurn: operatorTurnOf({ events: args.events }),
-})
+export { turnNotifyFactsOfState, type TurnNotifyFacts } from '@dltech/atlas-core'
 
 export const turnNotifyRowOf = (facts: TurnNotifyFacts): TurnNotify => ({
   pending: [...new Set(facts.pending.map((work) => work.kind))],
@@ -40,16 +21,18 @@ export const turnNotifyRowOf = (facts: TurnNotifyFacts): TurnNotify => ({
 
 const statusOf = (args: { deps: HeldSessionDeps; record: TurnLog }): ESessionStatus => {
   const cache = args.record.eventCache()
-  return sessionStatusOf({
-    events: cache.eventsAfter(0),
+  const state = cache.hostState()
+  return deriveStatus({
+    facts: state.facts,
     live: true,
     queuedSince: cache.queuedSince(),
+    pending: state.pending,
     now: new Date(args.deps.timers.now()).toISOString(),
   }).state
 }
 
 const turnEndedAtOf = (args: { record: TurnLog; ending: TurnEnding | null }): string | undefined =>
-  args.ending === null ? undefined : args.record.eventCache().eventsAfter(0).at(-1)?.at
+  args.ending === null ? undefined : args.record.eventCache().hostState().turn.lastAt
 
 export const notifyTurnOf = (args: {
   deps: HeldSessionDeps

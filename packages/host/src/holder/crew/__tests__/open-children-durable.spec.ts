@@ -18,6 +18,8 @@ import type { ControlPlane } from '@dltech/atlas-control'
 
 import type { SessionRecord } from '../../record/record-adapter'
 import { openChildren } from '../open-children'
+import { fakeEventCache } from '../../__tests__/fake-event-cache'
+import { withThreadSummaries } from '../../__tests__/thread-summaries'
 
 const PARENT = toThreadId('thread-parent')
 const FIRST = toThreadId('thread-child-1')
@@ -76,10 +78,8 @@ const planeOf = (
   }) as unknown as ControlPlane
 
 const cacheOf = (events: readonly RecordEvent[]): SessionRecord => {
-  const visible = new Set(visibleEvents(events))
-  const cached = events.filter((event) => visible.has(event) || event.type === 'history-summarised')
   return {
-    eventCache: () => ({ eventsAfter: () => cached }),
+    eventCache: () => fakeEventCache({ events: () => events }),
   } as unknown as SessionRecord
 }
 
@@ -106,7 +106,7 @@ const openOver = (
         })
   return openChildren({
     record: cacheOf(events),
-    plane: planeOf(events, childEvents),
+    plane: withThreadSummaries(planeOf(events, childEvents)),
     sessionId: 'session-1',
     threadId: PARENT,
   })

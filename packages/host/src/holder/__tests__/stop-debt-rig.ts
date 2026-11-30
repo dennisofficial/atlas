@@ -191,8 +191,8 @@ export const portsOf = (args: { record: StopDebtRecord; calls: StopDebtCalls }):
 export const factKeysOf = (record: StopDebtRecord): readonly string[] =>
   record
     .eventCache()
-    .eventsAfter(0)
-    .flatMap((event) => (event.type === 'fact-recorded' ? [event.key] : []))
+    .hostState()
+    .book.facts.map((fact) => fact.key)
 
 export const until = async (ready: () => boolean): Promise<void> => {
   for (let attempt = 0; attempt < 500; attempt += 1) {

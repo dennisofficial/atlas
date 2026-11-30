@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
 import { toThreadId } from '@dltech/atlas-core'
@@ -71,7 +73,7 @@ const ctxOf = (sessions: PodSessions): PluginPodContext => ({
     },
   },
   append: async () => undefined,
-  events: () => [],
+  ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => [] }),
   env: async () => ({ ATLAS_CONTEXT_DIR: CONTEXT_DIRECTORY }),
   call: async () => {
     throw new Error('this rig reaches no daemon')

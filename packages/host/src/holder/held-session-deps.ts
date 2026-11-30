@@ -1,5 +1,5 @@
 import type { CommandRegistry } from '@dltech/atlas-commands'
-import type { IdPort } from '@dltech/atlas-core'
+import type { IdPort, PluginViewFold } from '@dltech/atlas-core'
 import type { ChangeContentStore, ContextContentStore, ControlPlane } from '@dltech/atlas-control'
 import type { LogPort } from '@dltech/atlas-observability'
 import type { PodMcpControl, PodCommandFactory } from '@dltech/atlas-plugin-sdk'
@@ -11,7 +11,6 @@ import type { PodDiskGrowPort } from './pod-disk-grow'
 import type { PodControlClient } from './pod-control'
 import type { TurnEndedHook } from './turn-ended-hook'
 import type { HostBus, HostTimers, PodPeers, SessionRuntimeFactory } from './ports'
-import type { RecordResumeCache } from './record/record-resume'
 
 export type StartVerdict = { permanent: boolean; giveUp: boolean }
 
@@ -31,6 +30,7 @@ export type HeldSessionDeps = {
   commands?: CommandRegistry | undefined
   commandHandlers?: CommandHandlers | undefined
   podCommands?: readonly PodCommandFactory[] | undefined
+  pluginViews?: readonly PluginViewFold[] | undefined
   controlHandlers?: ControlHandlers | undefined
   control?: PodControlClient | undefined
   mcp?: ((sessionId: string) => PodMcpControl) | undefined
@@ -43,7 +43,6 @@ export type HeldSessionDeps = {
   parkArchived?: ParkArchivedPod | undefined
   podDiskGrow?: PodDiskGrowPort | undefined
   turnEnded?: TurnEndedHook | undefined
-  recordResume?: RecordResumeCache | undefined
   onRuntimeReady?: (() => void) | undefined
   log?: LogPort | undefined
 }

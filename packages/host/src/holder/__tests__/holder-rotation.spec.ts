@@ -25,6 +25,7 @@ import type { HeldRotationRecord } from '../rotation'
 import { HeldRotation } from '../rotation'
 import { SessionRecord } from '../record/record-adapter'
 import { flushUntil, makeRig, seedSession, SESSION, THREAD } from './holder-rig'
+import { fakeEventCache } from './fake-event-cache'
 
 const THREAD_ID = toThreadId(THREAD)
 
@@ -123,7 +124,7 @@ const rotationOver = (args: {
   const record: HeldRotationRecord = {
     threadId: THREAD_ID,
     eventCache: () => ({
-      eventsAfter: () => events,
+      ...fakeEventCache({ events: () => events }),
       visibleLoopEvents: () => events,
     }),
     append: async ({ drafts }: { drafts: readonly unknown[] }) => {

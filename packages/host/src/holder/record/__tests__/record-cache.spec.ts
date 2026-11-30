@@ -97,7 +97,7 @@ describe('RecordCache', () => {
 
     const cache = await RecordCache.load({ plane, threadId: THREAD })
 
-    expect(cache.eventsAfter(0).map((event) => event.type)).toEqual([
+    expect(cache.windowEvents().map((event) => event.type)).toEqual([
       'user-said',
       'tool-dispatched',
       'fact-recorded',
@@ -105,7 +105,8 @@ describe('RecordCache', () => {
       'assistant-said',
       'history-summarised',
     ])
-    expect(cache.bookkeeping().findDispatched('call-1')).toEqual({ bootId: undefined })
+    expect(cache.bookkeeping().findDispatched('call-1')).toBeUndefined()
+    expect(cache.bookkeeping().fact('consult:1')).toEqual({ found: true, value: true })
     expect(textsOf(cache)).toEqual([
       'now the lexer',
       expect.stringContaining('lexer built'),
@@ -130,7 +131,7 @@ describe('RecordCache', () => {
       bodies: [{ type: 'history-rewound', toSeq: 4 }],
     })
     cache.extend({ events: rewound.events, head: rewound.head })
-    await cache.refillIfRevealed()
+    await cache.reloadAfterEdit()
 
     expect(textsOf(cache)).toEqual([
       'first',
@@ -169,13 +170,13 @@ describe('RecordCache', () => {
       bodies: [{ type: 'history-rewound', toSeq: 4 }],
     })
     cache.extend({ events: rewound.events, head: rewound.head })
-    await cache.refillIfRevealed()
+    await cache.reloadAfterEdit()
 
     const fresh = await RecordCache.load({ plane, threadId: THREAD })
     expect(fresh.resolvedBlobBytes()).toBe(0)
     expect(cache.resolvedBlobBytes()).toBe(0)
     expect(cache.retainedBytes()).toBe(fresh.retainedBytes())
-    expect(cache.eventsAfter(0)).toEqual(fresh.eventsAfter(0))
+    expect(cache.windowEvents()).toEqual(fresh.windowEvents())
   })
 
   it('loads only the uncovered tail and the bookkeeping of a summarised 20k-event thread', async () => {
@@ -194,11 +195,11 @@ describe('RecordCache', () => {
 
     const cache = await RecordCache.load({ plane, threadId: THREAD })
 
-    const types = cache.eventsAfter(0).map((event) => event.type)
-    const coveredRows = cache.eventsAfter(0).filter((event) => event.seq <= covered)
+    const types = cache.windowEvents().map((event) => event.type)
+    const coveredRows = cache.windowEvents().filter((event) => event.seq <= covered)
     expect(coveredRows.every((event) => event.type !== 'assistant-said')).toBe(true)
     expect(types.filter((type) => type === 'fact-recorded').length).toBe(total / 100)
-    expect(cache.eventsAfter(0).length).toBeLessThan(total * 0.6)
+    expect(cache.windowEvents().length).toBeLessThan(total * 0.6)
     expect(cache.visibleLoopEvents().length).toBe(total - covered - 10 + 1)
   }, 60_000)
 
@@ -213,17 +214,16 @@ describe('RecordCache', () => {
       bodies: [{ type: 'history-rewound', toSeq: 1 }],
     })
     cache.extend({ events: rewound.events, head: rewound.head })
+    await cache.reloadAfterEdit()
 
-    expect(cache.eventsAfter(0).map((event) => event.type)).toEqual([
+    expect(cache.windowEvents().map((event) => event.type)).toEqual([
       'user-said',
-      'assistant-said',
       'history-rewound',
     ])
-    expect(cache.visibleEvents().map((event) => event.type)).toEqual(['user-said'])
-    expect(cache.visibleEvents()).toBe(cache.visibleEvents())
+    expect(cache.visibleLoopEvents().map((event) => event.type)).toEqual(['user-said'])
   })
 
-  it('does not reload for a rewind that leaves every summary in place', async () => {
+  it('reloads after a rewind that leaves every summary in place', async () => {
     const { plane, epoch } = await openThread()
     await appendTo({
       plane,
@@ -244,9 +244,9 @@ describe('RecordCache', () => {
       bodies: [{ type: 'history-rewound', toSeq: 4 }],
     })
     cache.extend({ events: rewound.events, head: rewound.head })
-    await cache.refillIfRevealed()
+    await cache.reloadAfterEdit()
 
-    expect(reads).toBe(0)
+    expect(reads).toBeGreaterThan(0)
     expect(textsOf(cache)).toEqual(['summary:2', 'second'])
   })
 })

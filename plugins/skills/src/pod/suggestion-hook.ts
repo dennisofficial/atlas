@@ -5,7 +5,6 @@ import {
   type Assembled,
   type BeforeStep,
   type EventDraft,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
@@ -15,8 +14,11 @@ import {
   SKILL_SUGGESTION_SLOT,
   skillSuggestionAskOf,
   skillSuggestionBlockOf,
+  recordedSuggestionIn,
+  SKILL_SUGGESTION_VIEW,
   skillSuggestionOf,
-  skillSuggestionStateOf,
+  skillSuggestionStateIn,
+  type SuggestionViewState,
 } from '../core'
 import { catalogueOf } from './catalogue-source'
 import { listingEntriesOf } from './listing'
@@ -31,15 +33,15 @@ const suggestionOf = async (args: {
   ctx: PluginPodContext
   options: SkillsPodOptions
 }): Promise<EventDraft | undefined> => {
-  const input = skillSuggestionStateOf({ events: args.ctx.events() })
+  const input = skillSuggestionStateIn(args.ctx.view<SuggestionViewState>(SKILL_SUGGESTION_VIEW))
   if (input === undefined) return undefined
   if (!args.ctx.classifier.status().on) return undefined
-  if (args.options.suggests !== undefined && !(await args.options.suggests(args.ctx)))
-    return undefined
   const catalogue = await catalogueOf({ ctx: args.ctx, options: args.options })
   if (catalogue === null) return undefined
   const ask = skillSuggestionAskOf({ input, candidates: listingEntriesOf(catalogue) })
   if (ask === undefined) return undefined
+  if (args.options.suggests !== undefined && !(await args.options.suggests(args.ctx)))
+    return undefined
   const outcome = await args.ctx.classifier.classify({
     state: ask.state,
     questions: ask.questions,
@@ -60,19 +62,6 @@ const suggestionOf = async (args: {
   }
 }
 
-type Recorded = Extract<RecordEvent, { type: 'context-loaded' }>
-
-const recordedOf = (args: {
-  events: readonly RecordEvent[]
-  content: string
-}): Recorded | undefined =>
-  args.events.findLast(
-    (event): event is Recorded =>
-      event.type === 'context-loaded' &&
-      event.slot === SKILL_SUGGESTION_SLOT &&
-      event.content === args.content,
-  )
-
 const withSuggestion = async (args: {
   ctx: PluginPodContext
   options: SkillsPodOptions
@@ -81,7 +70,10 @@ const withSuggestion = async (args: {
   const draft = await suggestionOf(args)
   if (draft === undefined || draft.type !== 'context-loaded') return args.assembled
   await args.ctx.append([draft])
-  const recorded = recordedOf({ events: args.ctx.events(), content: draft.content })
+  const recorded = recordedSuggestionIn({
+    state: args.ctx.view<SuggestionViewState>(SKILL_SUGGESTION_VIEW),
+    content: draft.content,
+  })
   if (recorded === undefined) return args.assembled
   const text = contextBlock({ slot: draft.slot, key: draft.key, content: draft.content })
   return {

@@ -3,7 +3,6 @@ import { toCallId } from '@dltech/atlas-core'
 
 import { ERecordLoadPath } from '../record-load-meter'
 import { RecordCache } from '../record-cache'
-import { RecordResumeCache } from '../record-resume'
 import {
   THREAD,
   appendSpilled,
@@ -23,6 +22,12 @@ const clockedPlane = (args: {
   const clock = { now: 0 }
   const plane = new Proxy(args.plane, {
     get: (target, key, receiver) => {
+      if (key === 'readCheckpoints') {
+        return async (params: Parameters<typeof target.readCheckpoints>[0]) => {
+          clock.now += args.costs.head
+          return target.readCheckpoints(params)
+        }
+      }
       if (key === 'head') {
         return async (params: Parameters<typeof target.head>[0]) => {
           clock.now += args.costs.head
@@ -71,75 +76,11 @@ describe('RecordCache load report', () => {
       blobBytes: 0,
       rebuildMs: 0,
       headMs: 3,
+      foldMs: 0,
+      checkpointAtSeq: 0,
+      suffixEvents: 6,
+      windowEvents: 6,
     })
-  })
-
-  it('reports a hit when the held cache is current and reads no page', async () => {
-    const { plane, epoch } = await openThread()
-    await appendTo({ plane, epoch, bodies: transcriptOf(6) })
-    const resume = new RecordResumeCache()
-    const clocked = clockedPlane({ plane, costs: COSTS })
-    await RecordCache.load({ plane: clocked.plane, threadId: THREAD, resume })
-
-    const { report } = await RecordCache.loadMeasured({
-      plane: clocked.plane,
-      threadId: THREAD,
-      resume,
-      now: clocked.now,
-    })
-
-    expect(report.path).toBe(ERecordLoadPath.Hit)
-    expect(report.pages).toBe(0)
-    expect(report.events).toBe(0)
-    expect(report.headMs).toBe(3)
-    expect(report.readMs).toBe(0)
-  })
-
-  it('reports a suffix read of only the new events', async () => {
-    const { plane, epoch } = await openThread()
-    await appendTo({ plane, epoch, bodies: transcriptOf(6) })
-    const resume = new RecordResumeCache()
-    const clocked = clockedPlane({ plane, costs: COSTS })
-    await RecordCache.load({ plane: clocked.plane, threadId: THREAD, resume })
-    await appendTo({ plane, epoch, bodies: [said('next'), said('and next')] })
-
-    const { report } = await RecordCache.loadMeasured({
-      plane: clocked.plane,
-      threadId: THREAD,
-      resume,
-      now: clocked.now,
-    })
-
-    expect(report).toMatchObject({
-      path: ERecordLoadPath.Suffix,
-      events: 2,
-      pages: 1,
-      readMs: 30,
-      decodeMs: 20,
-      headMs: 3,
-    })
-  })
-
-  it('reports a refill with the wasted suffix read and the full fill', async () => {
-    const { plane, epoch } = await openThread()
-    await appendTo({ plane, epoch, bodies: transcriptOf(6) })
-    const resume = new RecordResumeCache()
-    const clocked = clockedPlane({ plane, costs: COSTS })
-    await RecordCache.load({ plane: clocked.plane, threadId: THREAD, resume })
-    await appendTo({ plane, epoch, bodies: [{ type: 'history-rewound', toSeq: 2 }] })
-
-    const { report } = await RecordCache.loadMeasured({
-      plane: clocked.plane,
-      threadId: THREAD,
-      resume,
-      now: clocked.now,
-    })
-
-    expect(report.path).toBe(ERecordLoadPath.Refill)
-    expect(report.pages).toBe(2)
-    expect(report.readMs).toBe(60)
-    expect(report.decodeMs).toBe(40)
-    expect(report.headMs).toBe(6)
   })
 
   it('times blob fetches and counts their bytes', async () => {

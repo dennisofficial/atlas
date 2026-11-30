@@ -11,6 +11,7 @@ import { ranQueuedCommand } from './held-runner'
 import type { HeldSessionDeps } from './held-session-deps'
 import { readHeldAction } from './held-snapshot'
 import type { HeldTurns } from './held-turns'
+import { preloadModelContext } from './context-preload'
 import { startHeldTurn } from './held-turns'
 import { isResizeEntry } from './held-inbox'
 import { handleResizeEntries, reconcileResizeGate } from './held-resize'
@@ -88,6 +89,7 @@ export class HeldActions {
     this.shellsOwedSince = snapshot.shellsOwedSince
     const { entries, action, resumable, inboxHead, failure, preparedBefore, queuedAt } = snapshot
     const waiting = { promptWaiting: snapshot.promptWaiting, preparedBefore, queuedAt }
+    if (action === EHeldAction.StartTurn) preloadModelContext(this.args.record()?.eventCache())
     reconcileResizeGate({ record: this.args.record(), runtime: this.args.runtime() })
     if (
       await handleResizeEntries({

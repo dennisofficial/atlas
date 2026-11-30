@@ -142,7 +142,8 @@ export class AgentSpawnTool extends SchemaTool<typeof inputSchema> {
     })
     if ('refusal' in planned) return { ok: false, reason: planned.refusal }
 
-    const provenance = provenanceIn(this.ctx.events())
+    const events = await this.ctx.history()
+    const provenance = provenanceIn(events)
     const target =
       input.worktree === undefined
         ? undefined
@@ -158,7 +159,6 @@ export class AgentSpawnTool extends SchemaTool<typeof inputSchema> {
     const worktree =
       target === undefined ? sharedWorktreeOf({ parent: activeWorktree }) : target.entry
 
-    const events = this.ctx.events()
     const groupSize = spawnsInStepOf(events)
     const group = spawnStepKeyOf(events)
 

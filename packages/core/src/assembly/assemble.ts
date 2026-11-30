@@ -9,6 +9,10 @@ import {
 
 export type AssemblyRun = { assembled: Assembled; trace: AssemblyTrace }
 
+export type Measure = <T>(name: string, run: () => T) => T
+
+const unmeasured: Measure = (_name, run) => run()
+
 type StageOutcome = { assembled: Assembled; failure?: string | undefined }
 
 const emptyAssembled = (): Assembled => ({ system: [], messages: [] })
@@ -57,28 +61,34 @@ export function assemble({
   annotators = [],
   ctx,
   onRuleFailure = ERuleFailurePolicy.SkipRule,
+  measure = unmeasured,
 }: {
   rules: readonly Rule[]
   annotators?: readonly Annotator[]
   ctx: RuleContext
   onRuleFailure?: ERuleFailurePolicy
+  measure?: Measure
 }): AssemblyRun {
   const trace: AssemblyTraceStep[] = []
   let current = emptyAssembled()
 
   for (const rule of rules) {
-    const outcome = applyStage({ apply: () => rule(current, ctx), input: current, onRuleFailure })
+    const outcome = measure(`rule.${rule.ruleName}`, () =>
+      applyStage({ apply: () => rule(current, ctx), input: current, onRuleFailure }),
+    )
     trace.push(traceStep({ stage: EAssemblyStage.Rule, name: rule.ruleName, outcome }))
     current = outcome.assembled
   }
 
   for (const annotator of annotators) {
     const seen: AssemblyTrace = [...trace]
-    const outcome = applyStage({
-      apply: () => annotator(current, seen, ctx),
-      input: current,
-      onRuleFailure,
-    })
+    const outcome = measure(`annotator.${annotator.annotatorName}`, () =>
+      applyStage({
+        apply: () => annotator(current, seen, ctx),
+        input: current,
+        onRuleFailure,
+      }),
+    )
     trace.push(
       traceStep({ stage: EAssemblyStage.Annotator, name: annotator.annotatorName, outcome }),
     )

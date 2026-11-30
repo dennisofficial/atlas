@@ -59,7 +59,7 @@ export class ShellOutputTool extends SchemaTool<typeof inputSchema> {
     const running = outcomeOf(delta.info).status === EShellStatus.Running
     if (running && !this.state.awaiting.has(shellId) && looksLikePrompt(delta.text)) {
       this.state.awaiting.add(shellId)
-      const started = startedOf({ events: this.ctx.events(), shellId })
+      const started = startedOf({ events: await this.ctx.history(), shellId })
       await this.ctx.notify(
         {
           type: 'background-shell-awaiting-input',

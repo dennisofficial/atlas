@@ -1,7 +1,6 @@
 import {
   crashedCallsOf,
-  owedStopScopesOf,
-  stopDebtMarkOf,
+  owedStopScopesOfState,
   STOP_OWED_KIND,
   STOP_PAID_KIND,
   stopOwedKeyOf,
@@ -9,7 +8,6 @@ import {
   type LoopState,
   type RecordBody,
   type RunId,
-  type StopDebtMark,
   type ThreadId,
 } from '@dltech/atlas-core'
 import { EDaemonCapability } from '@dltech/atlas-protocol'
@@ -19,7 +17,6 @@ import { scopeKeyOf } from '../calls/call-scope'
 import type { RemoteCalls } from '../calls/remote-calls'
 import type { SessionRecord } from './record/record-adapter'
 import type { RecordCache } from './record/record-cache'
-import type { FactCache } from './record/record-facts'
 
 export type FactDraft = Extract<RecordBody, { type: 'fact-recorded' }>
 
@@ -28,14 +25,14 @@ export type StopDebtTarget = {
   append(args: { threadId: ThreadId; runId: RunId; drafts: readonly FactDraft[] }): Promise<unknown>
 }
 
-export type OwingCache = FactCache & Pick<RecordCache, 'loopState'>
+export type OwingCache = Pick<RecordCache, 'hostState' | 'loopState'>
 
 export type StopDebtSource = {
   eventCache(): OwingCache
   queue<T>(work: () => Promise<T>): Promise<T>
 }
 
-export type StopDebtRecord = StopDebtTarget & { eventCache(): FactCache }
+export type StopDebtRecord = StopDebtTarget & { eventCache(): Pick<RecordCache, 'hostState'> }
 
 export type StopDebtCalls = Pick<
   RemoteCalls,
@@ -119,27 +116,8 @@ export const oweOwnStoppedTurn = async (args: {
   }
 }
 
-const marksOf = (cache: FactCache): readonly StopDebtMark[] => {
-  const marks: StopDebtMark[] = []
-  for (const event of cache.eventsAfter(0)) {
-    if (event.type === 'tool-dispatched') {
-      marks.push({
-        kind: 'dispatched',
-        scope: scopeKeyOf({ runId: event.runId, callId: event.callId }),
-      })
-      continue
-    }
-    if (event.type !== 'fact-recorded') continue
-    const resolved = cache.resolvedEvent(event)
-    if (resolved.type !== 'fact-recorded') continue
-    const mark = stopDebtMarkOf(resolved)
-    if (mark !== undefined) marks.push(mark)
-  }
-  return marks
-}
-
 const owedScopesOf = (record: StopDebtRecord): readonly string[] =>
-  owedStopScopesOf(marksOf(record.eventCache()))
+  owedStopScopesOfState(record.eventCache().hostState())
 
 export const payStopDebts = (args: StopDebtPorts): void => {
   if (!args.calls.daemonCapabilities().includes(EDaemonCapability.CancelScope)) return

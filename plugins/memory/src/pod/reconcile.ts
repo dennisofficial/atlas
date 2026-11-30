@@ -21,7 +21,7 @@ const entriesOf = (snapshot: MemorySnapshot): readonly ReconcileEntry[] =>
     }))
 
 export const reconcileNoticeAfterChange = async (args: {
-  ctx: Pick<PluginPodContext, 'control' | 'append' | 'events' | 'log'>
+  ctx: Pick<PluginPodContext, 'control' | 'append' | 'view' | 'log'>
   mayFire: boolean
 }): Promise<string | undefined> => {
   try {

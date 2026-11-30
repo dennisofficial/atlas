@@ -1,6 +1,6 @@
 import type { CommandRegistry } from '@dltech/atlas-commands'
 import type { PodMcpControl, PodCommandFactory } from '@dltech/atlas-plugin-sdk'
-import type { IdPort } from '@dltech/atlas-core'
+import type { IdPort, PluginViewFold } from '@dltech/atlas-core'
 import type { ChangeContentStore, ContextContentStore, ControlPlane } from '@dltech/atlas-control'
 import type { LogPort } from '@dltech/atlas-observability'
 
@@ -33,6 +33,7 @@ export type SessionHolderArgs = {
   commands?: CommandRegistry | undefined
   commandHandlers?: CommandHandlers | undefined
   podCommands?: readonly PodCommandFactory[] | undefined
+  pluginViews?: readonly PluginViewFold[] | undefined
   controlHandlers?: ControlHandlers | undefined
   control?: PodControlClient | undefined
   mcp?: ((sessionId: string) => PodMcpControl) | undefined

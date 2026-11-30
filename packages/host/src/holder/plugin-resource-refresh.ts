@@ -1,4 +1,9 @@
-import { latestResourceOf, resourceFingerprintOf, type RecordEvent } from '@dltech/atlas-core'
+import {
+  EMPTY_RESOURCES_VIEW,
+  latestResourceIn,
+  resourceFingerprintOf,
+  type ResourcesViewState,
+} from '@dltech/atlas-core'
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 import type {
   ECloudSetting,
@@ -10,6 +15,7 @@ import type {
 import { loadedFingerprintOf, loadOf, startInBackground } from './plugin-resource-loads'
 import { armOf, cloudStringOf, statusOf, versionsOf, watchIdOf } from './plugin-resource-probes'
 import { ELoadReason, reasonOf } from './plugin-resource-reason'
+import { resourcesOf, type SharedResources } from './plugin-resource-state'
 
 export const RELOADED = 'reloaded'
 
@@ -46,7 +52,7 @@ export const watchOf = (args: {
 const staleOf = (args: {
   ctx: Ctx
   entries: readonly Entry[]
-  events: readonly RecordEvent[]
+  state: ResourcesViewState
   instance: string
   seqs: ReadonlyMap<string, number>
   versions: Readonly<Record<ECloudSetting, string>>
@@ -54,7 +60,7 @@ const staleOf = (args: {
 }): Candidate[] =>
   args.entries.flatMap((entry) => {
     const seq = entry.watch === undefined ? undefined : args.seqs.get(entry.watch.id)
-    const latest = latestResourceOf({ events: args.events, resource: entry.resource.name })
+    const latest = latestResourceIn({ state: args.state, resource: entry.resource.name })
     const cloud = cloudStringOf({ settings: entry.resource.cloud, versions: args.versions })
     const fingerprint = resourceFingerprintOf({
       instance: args.instance,
@@ -64,7 +70,7 @@ const staleOf = (args: {
     })
     const settled =
       latest !== undefined &&
-      loadedFingerprintOf({ ctx: args.ctx, events: args.events, resource: entry.resource.name }) ===
+      loadedFingerprintOf({ ctx: args.ctx, state: args.state, resource: entry.resource.name }) ===
         fingerprint &&
       (entry.watch === undefined || seq !== undefined)
     const staledByValue = latest !== undefined && entry.resource.stale?.(latest.value) === true
@@ -82,15 +88,15 @@ const staleOf = (args: {
 const sharedValueOf = (args: {
   ctx: Ctx
   resource: PodResource<unknown>
-  events: readonly RecordEvent[]
+  state: ResourcesViewState
   fingerprint: string
   live: boolean
 }): { value: unknown } | undefined => {
   if (!args.live) return undefined
-  const latest = latestResourceOf({ events: args.events, resource: args.resource.name })
+  const latest = latestResourceIn({ state: args.state, resource: args.resource.name })
   if (latest === undefined) return undefined
   if (
-    loadedFingerprintOf({ ctx: args.ctx, events: args.events, resource: args.resource.name }) !==
+    loadedFingerprintOf({ ctx: args.ctx, state: args.state, resource: args.resource.name }) !==
     args.fingerprint
   )
     return undefined
@@ -104,7 +110,7 @@ const adoptOf = async (args: {
   ctx: Ctx
   adopt: Adopt
   candidate: Candidate
-  sharedEvents: readonly RecordEvent[]
+  shared: ResourcesViewState
   instance: string
   directory: string
 }): Promise<boolean> => {
@@ -117,7 +123,7 @@ const adoptOf = async (args: {
   const snapshot = sharedValueOf({
     ctx: args.ctx,
     resource: args.candidate.resource,
-    events: args.sharedEvents,
+    state: args.shared,
     fingerprint: known,
     live: args.candidate.watch === undefined || args.candidate.seq !== undefined,
   })
@@ -202,7 +208,7 @@ export const refresh = async (args: {
   resources: readonly PodResource<unknown>[]
   projectDirectory: string
   trace: TracePort | undefined
-  shared: (() => readonly RecordEvent[]) | undefined
+  shared: SharedResources | undefined
   adopt: Adopt
   loadingOf?: ((resource: string) => boolean) | undefined
   onBackground?: ((background: { resource: string; loading: Promise<void> }) => void) | undefined
@@ -234,13 +240,13 @@ export const refresh = async (args: {
   const candidates = staleOf({
     ctx,
     entries,
-    events: ctx.events(),
+    state: resourcesOf(ctx),
     instance: status.instance,
     seqs: status.seqs,
     versions,
     directory: projectDirectory,
   })
-  const sharedEvents = shared?.() ?? []
+  const sharedState = shared?.() ?? EMPTY_RESOURCES_VIEW
 
   const loadable: Candidate[] = []
   for (const candidate of candidates) {
@@ -249,7 +255,7 @@ export const refresh = async (args: {
         ctx,
         adopt: args.adopt,
         candidate,
-        sharedEvents,
+        shared: sharedState,
         instance: status.instance,
         directory: projectDirectory,
       })

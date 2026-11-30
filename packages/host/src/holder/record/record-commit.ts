@@ -35,7 +35,8 @@ export const ackRecordedDaemonResults = async (args: {
   remoteCalls: RemoteCalls
   log?: LogPort | undefined
 }): Promise<void> => {
-  const events = args.cache.eventsAfter(args.cache.bookkeeping().lastUserSaidSeq())
+  await args.cache.whenLoaded()
+  const events = args.cache.tail(args.cache.bookkeeping().lastUserSaidSeq())
   const dispatched = new Map<string, { runId: string; name: string }>()
   for (const event of events) {
     if (event.type === 'tool-dispatched') {
@@ -141,7 +142,7 @@ export const resyncHead = async (
     }
     if (target.seq <= lastSeq) {
       cache.replaceHead(target)
-      await cache.refillIfRevealed()
+      await cache.reloadAfterEdit()
       return
     }
   }

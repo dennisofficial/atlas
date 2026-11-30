@@ -37,3 +37,8 @@ export const collectLines = (stream: ReadableStream<Uint8Array>, into: string[])
     }
   })()
 }
+
+export const hostCommandOf = (args: { entry: string; cgroupDir: string | undefined }): string[] =>
+  args.cgroupDir === undefined
+    ? ['bun', args.entry]
+    : ['sh', '-c', 'echo $$ > "$0/cgroup.procs" && exec bun "$1"', args.cgroupDir, args.entry]

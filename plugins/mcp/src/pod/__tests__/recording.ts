@@ -1,11 +1,12 @@
 import { toEventId, toRunId, toThreadId, type RecordEvent } from '@dltech/atlas-core'
 import type { PluginPodContext, PodMcpControl } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 
 import type { McpCloudRow } from '../../core'
 import { McpSignInBook } from '../sign-in-book'
 import { MCP_CONFIG, MCP_TOOLS, mcpConfigResource, mcpToolsResource } from '../resources'
 import type { McpConfigSnapshot, McpToolsSnapshot } from '../snapshot'
-import { rig } from './rig'
+import { MCP_VIEWS, rig } from './rig'
 import type { fakeDaemon } from './support'
 
 export const THREAD = toThreadId('t1')
@@ -50,7 +51,7 @@ export const recordingRig = (
   const events: RecordEvent[] = [...(args.records ?? [])]
   const ctx: PluginPodContext = {
     ...rig(daemon, args.mcp === undefined ? {} : { mcp: args.mcp }),
-    events: () => events,
+    ...podLogOf({ views: MCP_VIEWS, events: () => events }),
     append: async (drafts) => {
       for (const draft of drafts) events.push(eventOf(draft, events.length + 1))
     },

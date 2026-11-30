@@ -544,6 +544,10 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     this.pending.push({ ...change })
   }
 
+  async announceAll(changes: readonly SessionChange[]): Promise<void> {
+    for (const change of changes) this.pending.push({ ...change })
+  }
+
   async upsertSubscriptionLease(params: SubscriptionLease & { expiresAt: string }) {
     this.state.subscriptionLeases.set(subscriptionLeaseKey(params), {
       ...params,

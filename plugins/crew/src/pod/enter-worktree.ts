@@ -66,7 +66,7 @@ export class EnterWorktreeTool extends SchemaTool<typeof inputSchema> {
       }
     }
 
-    const provenance = provenanceIn(this.ctx.events())
+    const provenance = provenanceIn(await this.ctx.history())
     const plan =
       input.path === undefined
         ? await enterByName({

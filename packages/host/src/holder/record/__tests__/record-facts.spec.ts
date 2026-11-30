@@ -81,7 +81,7 @@ describe('fact-recorded in the record cache', () => {
 
     const cache = await RecordCache.load({ plane, threadId: THREAD })
 
-    expect(factsOfKindIn({ cache, kind: 'upload-placement' })).toEqual([
+    expect(await factsOfKindIn({ cache, kind: 'upload-placement' })).toEqual([
       {
         type: 'fact-recorded',
         key: PLACEMENT.key,
@@ -101,6 +101,6 @@ describe('fact-recorded in the record cache', () => {
 
     const cache = await RecordCache.load({ plane, threadId: THREAD })
 
-    expect(factsOfKindIn({ cache, kind: 'upload-placement' })).toHaveLength(1)
+    expect(await factsOfKindIn({ cache, kind: 'upload-placement' })).toHaveLength(1)
   })
 })

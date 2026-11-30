@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
 import { toThreadId } from '@dltech/atlas-core'
@@ -66,7 +68,7 @@ const rig = (messages: PodMessages = EMPTY_MESSAGES) => {
       },
     },
     append: async () => undefined,
-    events: () => [],
+    ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => [] }),
     call: async () => {
       throw new Error('this rig calls no daemon')
     },

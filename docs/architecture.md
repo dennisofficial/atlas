@@ -216,6 +216,7 @@ wake, not a stream the pod holds open:
 | PR state / checks                        | GitHub → CP cache, pod cache, client merge                            | CP observation store                                                     | joined into views; pod reads it                                          |
 | Activity / status                        | pod → Thread.working etc., checkpoint, boot steps                     | fold(log) + lease liveness                                               | view                                                                     |
 | Runtime checkpoint                       | pod file + API mirror                                                 | mostly gone; lease + log replace it                                      | none                                                                     |
+| Host thread state                        | none: every claim folded the log                                      | holder, at a threshold, turn end, drain and release                      | derived cache; the claim checks it against the hash chain                |
 | Accounts, secrets, settings, MCP         | CP + pod whole-file rewrite + harness writes                          | CP                                                                       | pod gets a read-only, revisioned lease; the pod never writes these files |
 | Workspace, git, processes, context files | pod (world) + API/home mirrors                                        | pod                                                                      | mirrors labelled with as-of position, never read as truth                |
 | Read cursor                              | API, Mac, TUI separately                                              | CP                                                                       | none                                                                     |
@@ -378,6 +379,15 @@ live contexts, agents, shells and services, subscriptions, owed notices, token t
 visible-history mapping of P5) is an incremental step function. Its state is kept at a known
 `(epoch, seq)`, advanced in the same transaction as the append, and resumed as checkpoint plus
 suffix. This generalizes P6: a view is a fold, and a fold always runs incrementally.
+
+The CP's own views (`SessionView`) follow that wording. The host's per-thread state does not: it is
+folded from blob-resolved events, which the append transaction does not have, and a state of up to
+1 MiB written on every append would break L2. So the holder writes a `ThreadCheckpoint` row at a
+threshold (500 events or 4 MiB), at turn end, at drain and before an idle release, never inside the
+append. The row is a cache that the claim checks against the hash chain (`Event.hash` at `atSeq`),
+the digest of its body and its `foldVersion`. It is never a second record. A rewind or summary in the
+suffix is never folded over; the claim starts from an older row or folds the whole log. A host that
+dies loses at most one threshold of suffix, which the next claim reads.
 
 **L4. Assembly reads the model's context, not the transcript.** A step reads the latest summary,
 the live context records and the uncompacted tail, so covered history is never converted into

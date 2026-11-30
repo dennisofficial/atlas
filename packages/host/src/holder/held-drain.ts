@@ -1,4 +1,5 @@
 import type { PauseSignal } from '@dltech/atlas-agent'
+import { unfinishedCommandIdsOfState } from '@dltech/atlas-core'
 import { ESpan, logFieldsOf, spanWith, type TracePort } from '@dltech/atlas-observability'
 
 import { settledWithin } from './crew/child-turns'
@@ -7,6 +8,7 @@ import type { HeldEnding } from './held-ending'
 import { drainNeedsHolder, outcomeCommandPending } from './held-needs-holder'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { HeldTurns } from './held-turns'
+import { CHECKPOINT_FLUSH_CAP_MS, ECheckpointReason } from './record/checkpoint-writer'
 import type { SessionRecord } from './record/record-adapter'
 
 class DrainLaps {
@@ -68,6 +70,7 @@ export class HeldDrain {
     const capped = await laps.time('inFlight', () => this.settleInFlight())
     await laps.time('children', () => children ?? Promise.resolve())
     await laps.time('recordTail', () => this.settleRecordTail())
+    await laps.time('checkpoint', () => this.flushCheckpoint())
     await laps.time('handBack', () => this.handBack())
     return capped
   }
@@ -76,7 +79,8 @@ export class HeldDrain {
     const record = this.args.record()
     const { plane, sessionId } = this.args.deps
     const commandUnfinished = await outcomeCommandPending({
-      events: record?.eventCache().eventsAfter(0) ?? [],
+      unfinished:
+        record === undefined ? [] : unfinishedCommandIdsOfState(record.eventCache().hostState()),
       kindOf: async (inboxId) => (await plane.readInboxEntry({ sessionId, inboxId }))?.kind,
     })
     await this.args.ending.handBack({
@@ -127,6 +131,13 @@ export class HeldDrain {
         message: `the record tail outlived its ${DRAIN_STREAM_ABORT_CAP_MS}ms cap; handing back without it`,
       })
     }
+  }
+
+  private async flushCheckpoint(): Promise<void> {
+    const checkpoint = this.args.record()?.checkpoint()
+    if (checkpoint === undefined) return
+    checkpoint.request(ECheckpointReason.Drain)
+    await checkpoint.flush({ capMs: CHECKPOINT_FLUSH_CAP_MS })
   }
 
   private warn(args: { message: string; error?: unknown }): void {

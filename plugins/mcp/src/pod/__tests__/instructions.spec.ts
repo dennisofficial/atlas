@@ -1,6 +1,7 @@
 import { EContextSlot, EDefinitionOrigin, type RecordEvent } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
+import { mcpInstructionsOfferedView } from '../../core'
 import { mcpInstructionsDraftsOf } from '../instructions'
 import { EMcpServerStatus, type McpServerTools } from '../snapshot'
 import { eventOf } from './recording'
@@ -29,10 +30,19 @@ const serverOf = (
   ...(instructions === undefined ? {} : { instructions }),
 })
 
+const draftsOf = (args: { events: readonly RecordEvent[]; servers: readonly McpServerTools[] }) =>
+  mcpInstructionsDraftsOf({
+    offered: args.events.reduce(
+      mcpInstructionsOfferedView.fold,
+      mcpInstructionsOfferedView.initial,
+    ),
+    servers: args.servers,
+  })
+
 describe('mcpInstructionsDraftsOf', () => {
   it('offers a server its instructions the first time it connects with any', () => {
     expect(
-      mcpInstructionsDraftsOf({
+      draftsOf({
         events: [],
         servers: [serverOf('docs', EMcpServerStatus.Connected, 'Docs first.')],
       }),
@@ -41,7 +51,7 @@ describe('mcpInstructionsDraftsOf', () => {
 
   it('does not offer the same instructions twice', () => {
     expect(
-      mcpInstructionsDraftsOf({
+      draftsOf({
         events: recorded(offer('Docs first.')),
         servers: [serverOf('docs', EMcpServerStatus.Connected, 'Docs first.')],
       }),
@@ -50,7 +60,7 @@ describe('mcpInstructionsDraftsOf', () => {
 
   it('offers instructions again when they change', () => {
     expect(
-      mcpInstructionsDraftsOf({
+      draftsOf({
         events: recorded(offer('Old.')),
         servers: [serverOf('docs', EMcpServerStatus.Connected, 'New.')],
       }),
@@ -63,7 +73,7 @@ describe('mcpInstructionsDraftsOf', () => {
     ['unavailable', EMcpServerStatus.Unavailable],
   ])('keeps the offered instructions of a %s server', (_label, status) => {
     expect(
-      mcpInstructionsDraftsOf({
+      draftsOf({
         events: recorded(offer('Docs first.')),
         servers: [serverOf('docs', status)],
       }),
@@ -71,14 +81,12 @@ describe('mcpInstructionsDraftsOf', () => {
   })
 
   it('tombstones a server that leaves the config', () => {
-    expect(
-      mcpInstructionsDraftsOf({ events: recorded(offer('Docs first.')), servers: [] }),
-    ).toEqual([offer('')])
+    expect(draftsOf({ events: recorded(offer('Docs first.')), servers: [] })).toEqual([offer('')])
   })
 
   it('tombstones a server that left while no host held the session, from the record alone', () => {
     expect(
-      mcpInstructionsDraftsOf({
+      draftsOf({
         events: recorded(offer('Docs first.'), offer('Paper first.', 'paper')),
         servers: [serverOf('paper', EMcpServerStatus.Connected, 'Paper first.')],
       }),
@@ -87,7 +95,7 @@ describe('mcpInstructionsDraftsOf', () => {
 
   it('tombstones a connected server that stopped carrying instructions', () => {
     expect(
-      mcpInstructionsDraftsOf({
+      draftsOf({
         events: recorded(offer('Docs first.')),
         servers: [serverOf('docs', EMcpServerStatus.Connected)],
       }),
@@ -95,14 +103,12 @@ describe('mcpInstructionsDraftsOf', () => {
   })
 
   it('does not tombstone a server twice', () => {
-    expect(
-      mcpInstructionsDraftsOf({ events: recorded(offer('Docs first.'), offer('')), servers: [] }),
-    ).toEqual([])
+    expect(draftsOf({ events: recorded(offer('Docs first.'), offer('')), servers: [] })).toEqual([])
   })
 
   it('offers a server again after its tombstone', () => {
     expect(
-      mcpInstructionsDraftsOf({
+      draftsOf({
         events: recorded(offer('Docs first.'), offer('')),
         servers: [serverOf('docs', EMcpServerStatus.Connected, 'Docs first.')],
       }),
@@ -111,7 +117,7 @@ describe('mcpInstructionsDraftsOf', () => {
 
   it('ignores context from other slots', () => {
     expect(
-      mcpInstructionsDraftsOf({
+      draftsOf({
         events: recorded({ ...offer('Skill.'), slot: EContextSlot.Skill }),
         servers: [],
       }),

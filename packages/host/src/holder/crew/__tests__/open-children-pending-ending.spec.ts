@@ -18,6 +18,8 @@ import type { ControlPlane } from '@dltech/atlas-control'
 
 import type { SessionRecord } from '../../record/record-adapter'
 import { openChildren } from '../open-children'
+import { fakeEventCache } from '../../__tests__/fake-event-cache'
+import { withThreadSummaries } from '../../__tests__/thread-summaries'
 
 const SESSION = 'session-1'
 const PARENT = toThreadId('thread-parent')
@@ -98,8 +100,10 @@ const planeOf = (inbox: readonly InboxEntry[]): ControlPlane =>
 
 const openWith = (inbox: readonly InboxEntry[]) =>
   openChildren({
-    record: { eventCache: () => ({ eventsAfter: () => PARENT_LOG }) } as unknown as SessionRecord,
-    plane: planeOf(inbox),
+    record: {
+      eventCache: () => fakeEventCache({ events: () => PARENT_LOG }),
+    } as unknown as SessionRecord,
+    plane: withThreadSummaries(planeOf(inbox)),
     sessionId: SESSION,
     threadId: PARENT,
   })

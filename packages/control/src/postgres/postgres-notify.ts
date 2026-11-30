@@ -19,3 +19,19 @@ export const announceIn = async (params: { tx: Tx; change: SessionChange }): Pro
       .build(),
   )
 }
+
+export const announceAllIn = async (params: {
+  tx: Tx
+  changes: readonly SessionChange[]
+}): Promise<void> => {
+  const { tx, changes } = params
+  if (changes.length === 0) return
+  const payloads = JSON.stringify(changes.map((change) => JSON.stringify(change)))
+  await tx.query(
+    tx.raw.sql`SELECT count(pg_notify(${PG_CHANGE_CHANNEL}, o."payload"))::text AS "sent"
+      FROM (SELECT p."payload" AS "payload" FROM jsonb_array_elements_text(${payloads}::jsonb)
+        WITH ORDINALITY AS p("payload", "n") ORDER BY p."n") o`
+      .returnsRow({ sent: 'pg/text@1' })
+      .build(),
+  )
+}

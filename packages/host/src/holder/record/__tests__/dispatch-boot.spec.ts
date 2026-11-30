@@ -75,7 +75,7 @@ const dispatch = (args: {
 const dispatchOf = (record: SessionRecord) =>
   record
     .eventCache()
-    .eventsAfter(0)
+    .windowEvents()
     .flatMap((event) => (event.type === 'tool-dispatched' ? [event] : []))
 
 const fakeLink = (args: {

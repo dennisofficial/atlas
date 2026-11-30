@@ -1,10 +1,9 @@
 import type { ReadEventsPage, ReadEventsTimings } from '@dltech/atlas-control'
 
 export enum ERecordLoadPath {
-  Hit = 'hit',
-  Suffix = 'suffix',
   Cold = 'cold',
-  Refill = 'refill',
+  Checkpoint = 'checkpoint',
+  CheckpointOlder = 'checkpoint-older',
 }
 
 export type RecordLoadReport = {
@@ -18,6 +17,10 @@ export type RecordLoadReport = {
   blobBytes: number
   rebuildMs: number
   headMs: number
+  foldMs: number
+  checkpointAtSeq: number
+  suffixEvents: number
+  windowEvents: number
 }
 
 type Totals = Omit<RecordLoadReport, 'path'>
@@ -33,9 +36,17 @@ export class RecordLoadMeter {
     blobBytes: 0,
     rebuildMs: 0,
     headMs: 0,
+    foldMs: 0,
+    checkpointAtSeq: 0,
+    suffixEvents: 0,
+    windowEvents: 0,
   }
 
   constructor(private readonly now: () => number) {}
+
+  fork(): RecordLoadMeter {
+    return new RecordLoadMeter(this.now)
+  }
 
   async head<T>(work: () => Promise<T>): Promise<T> {
     const startedAt = this.now()
@@ -59,6 +70,14 @@ export class RecordLoadMeter {
     return page
   }
 
+  decode<T>(work: () => T[]): T[] {
+    const startedAt = this.now()
+    const decoded = work()
+    this.totals.decodeMs += this.now() - startedAt
+    this.totals.events += decoded.length
+    return decoded
+  }
+
   async blobs<T>(work: () => Promise<T>): Promise<T> {
     const startedAt = this.now()
     const value = await work()
@@ -78,6 +97,19 @@ export class RecordLoadMeter {
     return value
   }
 
+  fold<T>(work: () => T): T {
+    const startedAt = this.now()
+    const value = work()
+    this.totals.foldMs += this.now() - startedAt
+    return value
+  }
+
+  shape(args: { checkpointAtSeq: number; suffixEvents: number; windowEvents: number }): void {
+    this.totals.checkpointAtSeq = args.checkpointAtSeq
+    this.totals.suffixEvents = args.suffixEvents
+    this.totals.windowEvents = args.windowEvents
+  }
+
   pagesRead(): number {
     return this.totals.pages
   }
@@ -91,6 +123,7 @@ export class RecordLoadMeter {
       blobMs: Math.round(this.totals.blobMs),
       rebuildMs: Math.round(this.totals.rebuildMs),
       headMs: Math.round(this.totals.headMs),
+      foldMs: Math.round(this.totals.foldMs),
     }
   }
 }

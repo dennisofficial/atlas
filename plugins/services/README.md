@@ -45,6 +45,10 @@ its roster and its preview URLs.
 - `declaredOrder({ declared, name })`: the dependencies of `name` in start order, then `name`. It refuses a cycle and an unknown name.
 - `declaredNames(services)`: the names, sorted, for a message.
 
+### Read the open services
+
+- `openServicesView`, `OPEN_SERVICES_VIEW`, `lostServicesIn(state)`: a host view with the services that started and never ended. The reconcile and the resume read it with `ctx.view`; the `service` tool, the daemon frames and the declared start read `ctx.history()`.
+
 ### Read the roster
 
 - `SERVICES_VIEW`, `servicesView`, `foldServices`, `servicesOfEvents`: the rows and their fold.

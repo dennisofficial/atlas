@@ -55,6 +55,11 @@ const holdBothSessions = async (rig: HolderRig): Promise<void> => {
     clock: rig.clock,
   })
   expect(held).toBe(true)
+  const recorded = await flushUntil({
+    check: async () => (await rig.events()).some((event) => event.type === 'user-said'),
+    clock: rig.clock,
+  })
+  expect(recorded).toBe(true)
 }
 
 const epochOf = async (rig: HolderRig, sessionId: string): Promise<number> =>

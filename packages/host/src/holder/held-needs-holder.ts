@@ -1,20 +1,20 @@
 import {
   NO_WORKSPACE_RECORD,
-  activeFailure,
+  activeFailureOfState,
   drainWantsHolder,
+  crewChildrenOf,
   failureHoldsResume,
   initialLoopState,
   isResumableOf,
-  lostShellsOf,
-  repairHoldsResume,
-  setupInFlightOf,
+  logPendingInputIdsOfState,
+  logPendingNoticeIdsOfState,
+  openShellCountOfState,
+  repairHoldsResumeOfState,
+  setupInFlightOfState,
+  stopSettledPromptOfState,
   commandInputName,
   producesOutcome,
-  unfinishedCommandIdsOf,
-  visibleEvents,
   workspaceStateFrom,
-  type Event,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 
 import {
@@ -24,24 +24,21 @@ import {
   isNoticeEntry,
   isStop,
   isQuietNotice,
-  logPendingInputIdsOf,
-  logPendingNoticeIdsOf,
   readFullInbox,
-  stopSettledPromptOf,
   understandsCommand,
   waitingInputIdsOf,
 } from './held-inbox'
 import { childrenAtWorkOf } from './crew/child-reads'
-import { spawnedChildrenOf } from './crew/open-children'
 import type { HeldSessionDeps } from './held-session-deps'
+import { foldVersionOfArgs } from './record/record-cache'
 import { podParkedOf } from './pod-park'
 import type { SessionRecord } from './record/record-adapter'
 
 export const outcomeCommandPending = async (args: {
-  events: readonly RecordEvent[]
+  unfinished: readonly number[]
   kindOf(inboxId: number): Promise<string | undefined>
 }): Promise<boolean> => {
-  for (const inboxId of unfinishedCommandIdsOf(visibleEvents(args.events))) {
+  for (const inboxId of args.unfinished) {
     const kind = await args.kindOf(inboxId)
     if (kind !== undefined && producesOutcome(commandInputName(kind))) return true
   }
@@ -61,9 +58,9 @@ export const drainNeedsHolder = async (args: {
     const entries = (await readFullInbox(args.deps)).filter((entry) =>
       understandsCommand(args.deps, entry),
     )
-    const events = cache?.eventsAfter(0) ?? []
-    if (!parked && setupInFlightOf(events)) return true
-    const logIds = logPendingInputIdsOf(events)
+    const host = cache?.hostState()
+    if (!parked && host !== undefined && setupInFlightOfState(host)) return true
+    const logIds = host === undefined ? [] : logPendingInputIdsOfState(host)
     const workspace = workspaceStateFrom({
       record: cache?.bookkeeping().workspace() ?? NO_WORKSPACE_RECORD,
       preparing: false,
@@ -72,13 +69,14 @@ export const drainNeedsHolder = async (args: {
         ...logIds,
       ],
     })
-    const children = spawnedChildrenOf(cache?.visibleLoopEvents() ?? [])
-    const failure = activeFailure(events)
+    const children = host === undefined ? [] : crewChildrenOf(host)
+    const failure = host === undefined ? undefined : activeFailureOfState(host)
     const actionable = actionableEntries({ entries, failure })
     const state = cache?.loopState() ?? initialLoopState()
-    const repairHeld =
-      cache !== undefined && repairHoldsResume({ mainThreadId: cache.threadId(), events })
-    const noticeIds = new Set(repairHeld ? logPendingNoticeIdsOf(events) : [])
+    const repairHeld = host !== undefined && repairHoldsResumeOfState(host)
+    const noticeIds = new Set(
+      host !== undefined && repairHeld ? logPendingNoticeIdsOfState(host) : [],
+    )
     const messagePending =
       actionable.some(
         (entry) =>
@@ -95,12 +93,13 @@ export const drainNeedsHolder = async (args: {
         (await childrenAtWorkOf({
           plane: args.deps.plane,
           sessionId: args.deps.sessionId,
+          foldVersion: foldVersionOfArgs({ views: args.deps.pluginViews }),
           children,
         })) > 0,
-      shellsOpen: lostShellsOf(events as readonly Event[]).length > 0,
+      shellsOpen: host !== undefined && openShellCountOfState(host) > 0,
       resumable:
         isResumableOf(state) &&
-        !stopSettledPromptOf(events) &&
+        !(host !== undefined && stopSettledPromptOfState(host)) &&
         !repairHeld &&
         !failureHoldsResume({ failure, inputPending: messagePending }),
       messagePending,

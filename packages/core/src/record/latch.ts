@@ -6,7 +6,9 @@ export type LatchStep = { fire: boolean; record: number | undefined }
 
 const LATCH_KIND = 'latch'
 
-export const latchKeyOf = (name: string): string => `${LATCH_KIND}:${name}`
+export const LATCH_KEY_PREFIX = `${LATCH_KIND}:`
+
+export const latchKeyOf = (name: string): string => `${LATCH_KEY_PREFIX}${name}`
 
 export const firedLatchLevelOf = (args: {
   events: readonly RecordEvent[]

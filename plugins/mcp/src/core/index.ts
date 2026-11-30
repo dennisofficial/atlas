@@ -1,7 +1,9 @@
 import { mcpServerChangedSchema, mcpServerRemovedSchema } from './roster-events'
+import { mcpInstructionsOfferedView } from './instructions-offered'
 import { mcpRosterView } from './roster'
 import { mcpSignInResolvedSchema, mcpSignInStartedSchema } from './sign-in'
 
+export * from './instructions-offered'
 export * from './roster'
 export * from './roster-events'
 export * from './row'
@@ -17,5 +19,6 @@ export const mcpCoreSlots = {
     mcpSignInResolvedSchema,
   ],
   views: [mcpRosterView],
+  hostViews: [mcpInstructionsOfferedView],
   commands: [],
 } as const

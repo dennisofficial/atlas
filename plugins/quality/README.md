@@ -100,7 +100,7 @@ The `./pod` entry exports the first group only. The `./review` entry exports the
   `QualityNoticeLine`: the one-line indicator a tool row draws, and the failure wording for a review
   that missed its budget or could not decide.
 
-The `./core` entry imports `@dltech/atlas-core` and the policy modules only. It has no engine and
+The `./core` entry also holds `qualityNotifiedView`, a host view that says whether any review record carries a notified finding, so the nudge-reaction hook reads `ctx.history()` only once a nudge exists. The `./core` entry imports `@dltech/atlas-core` and the policy modules only. It has no engine and
 no TypeScript compiler.
 
 ## Plugin contributions

@@ -187,7 +187,6 @@ export async function runTrackedTurn(
       const prepared = await prepareStepAssembly(preparedAssembly, {
         threadId,
         runId,
-        events: (await deps.modelContext.read({ threadId })).events,
         step: position.modelSteps,
         previous: undefined,
         signal: abortSignal,
@@ -199,7 +198,6 @@ export async function runTrackedTurn(
     const prepared = await prepareStepAssembly(preparedAssembly, {
       threadId,
       runId,
-      events: (await deps.modelContext.read({ threadId })).events,
       step: position.modelSteps,
       previous: position.previous,
       signal: abortSignal,

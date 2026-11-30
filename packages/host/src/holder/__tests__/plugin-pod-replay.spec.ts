@@ -9,6 +9,7 @@ import {
   type EventDraft,
   type PluginEventBody,
   type RecordBody,
+  initialHostState,
 } from '@dltech/atlas-core'
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
@@ -46,7 +47,16 @@ const fakeRecordOf = () => {
       }
     },
     eventCache: () => ({
-      eventsAfter: () => drafts,
+      hostState: () => ({
+        ...initialHostState,
+        marks: {
+          ...initialHostState.marks,
+          fellBackAgents: drafts.flatMap((draft) =>
+            draft.type === 'model-fell-back' && draft.agentId !== undefined ? [draft.agentId] : [],
+          ),
+        },
+      }),
+      factValue: async ({ value }: { value: unknown }) => value,
       bookkeeping: () => ({
         fact: (key: string) => {
           const found = facts.find((fact) => fact.key === key)

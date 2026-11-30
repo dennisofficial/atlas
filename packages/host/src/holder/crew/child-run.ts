@@ -39,7 +39,7 @@ import { childRunnerOf } from './child-runner'
 import { ChildTranscript } from './child-transcript'
 import { GroupRunState } from './group-run-state'
 import { driveLifecycle, type DriveArgs } from './child-turns'
-import { lastSeqOf } from './child-reports'
+import { CHECKPOINT_FLUSH_CAP_MS, ECheckpointReason } from '../record/checkpoint-writer'
 import {
   adoptRecordOf,
   childRecordOf,
@@ -99,7 +99,7 @@ export class ChildRun {
       agentType: args.agentType,
       intent: args.intent,
       group: args.group,
-      lastSeq: () => lastSeqOf(this.record.eventCache().eventsAfter(0)),
+      lastSeq: () => this.record.eventCache().currentHead().seq,
     })
   }
 
@@ -117,7 +117,7 @@ export class ChildRun {
     await args.deps.plane.createThread({ threadId: run.agentId, sessionId: args.deps.sessionId })
     run.record = await childRecordOf({ args, agentId: run.agentId, onLeaseLost })
     run.inbox = childInboxOf({ deps: args.deps, record: run.record, threadId: run.agentId })
-    const reopened = key !== undefined && run.record.eventCache().eventsAfter(0).length > 0
+    const reopened = key !== undefined && run.record.eventCache().currentHead().seq > 0
     if (reopened)
       await settleCallsOf({ args, agentId: run.agentId, onLeaseLost, record: run.record })
     if (args.worktree !== undefined && !holdsWorktreeOf(run.record))
@@ -209,7 +209,7 @@ export class ChildRun {
 
   async resume(): Promise<EResumeOutcome> {
     if (this.pump !== undefined) return EResumeOutcome.Running
-    const point = resumePointOf({ events: this.record.eventCache().eventsAfter(0) })
+    const point = resumePointOf({ events: this.record.eventCache().windowEvents() })
     if (point.kind === EResumePoint.NotResumable) return EResumeOutcome.NotResumable
     await this.record.append({
       threadId: this.agentId,
@@ -263,7 +263,7 @@ export class ChildRun {
       agentType: this.args.agentType,
       intent: this.args.intent,
       startedAt: this.startedAt,
-      events: this.record.eventCache().eventsAfter(0),
+      events: this.record.eventCache().windowEvents(),
       status:
         this.ending ?? (this.pump === undefined ? EAgentStatus.Stopped : EAgentStatus.Running),
       endedAt: this.endedAt,
@@ -380,13 +380,17 @@ export class ChildRun {
     runFailure?: RunFailure | undefined
     killedBy: EKilledBy | undefined
   }): Promise<void> {
-    const progress = progressOf(this.record.eventCache().eventsAfter(0))
-    const runFailure = args.runFailure ?? recordedFailureOf(this.record.eventCache().eventsAfter(0))
+    const events = this.record.eventCache().windowEvents()
+    const progress = progressOf(events)
+    const runFailure = args.runFailure ?? recordedFailureOf(events)
     this.ending = args.status
     this.endedAt = new Date(this.args.deps.timers.now()).toISOString()
     this.failure = args.failure
     const draft = this.group.ended(this.transcript.endingDraft({ progress, ...args, runFailure }))
     await this.posts(() => this.transcript.ended({ draft }))
+    const checkpoint = this.record.checkpoint()
+    checkpoint.request(ECheckpointReason.ChildEnd)
+    await checkpoint.flush({ capMs: CHECKPOINT_FLUSH_CAP_MS })
   }
 
   private async report(args: {

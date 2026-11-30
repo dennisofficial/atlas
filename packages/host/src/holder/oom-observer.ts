@@ -131,12 +131,7 @@ export const oomObserverOf = (args: {
       append: ({ threadId: to, runId: id, drafts }) =>
         args.record.append({ threadId: to, runId: id, drafts }),
       recorded: (incidentId) =>
-        args.record
-          .eventCache()
-          .eventsAfter(0)
-          .some(
-            (event) => event.type === 'pod-ran-out-of-memory' && event.incidentId === incidentId,
-          ),
+        args.record.eventCache().hostState().marks.oomIncidentIds.includes(incidentId),
     },
     remoteCalls: args.runtime.remoteCalls,
     threadId: args.threadId,

@@ -1,13 +1,12 @@
 import {
   EInputConsumed,
   inboxEventOf,
-  openPodResize,
-  pendingInputsOf,
+  openPodResizeOfState,
   pendingNoticesOf,
   pendingRecordsOf,
-  resizeSettledIn,
+  resizeSettledOfState,
+  type HostState,
   type InboxEntry,
-  type RecordEvent,
   type RunId,
 } from '@dltech/atlas-core'
 
@@ -26,11 +25,8 @@ export type ResizeCalls = Pick<
   'armResize' | 'resizeStarted' | 'resizeSettled' | 'resizeHeld'
 >
 
-const postedResizeSettledIn = (args: {
-  events: readonly RecordEvent[]
-  generation: number
-}): boolean => {
-  const pending = pendingInputsOf(args.events)
+const postedResizeSettledIn = (args: { state: HostState; generation: number }): boolean => {
+  const pending = args.state.pending
   for (const input of [...pendingNoticesOf(pending), ...pendingRecordsOf(pending)]) {
     const event = input.event
     if (event?.type === 'pod-resized' && (event.generation ?? 0) >= args.generation) return true
@@ -44,10 +40,10 @@ export const reconcileResizeGate = (args: {
 }): void => {
   const calls = args.record === undefined ? undefined : args.runtime?.remoteCalls
   if (args.record === undefined || calls === undefined) return
-  const events = args.record.eventCache().eventsAfter(0)
-  const open = openPodResize(events)
+  const state = args.record.eventCache().hostState()
+  const open = openPodResizeOfState(state)
   if (open !== undefined) {
-    if (postedResizeSettledIn({ events, generation: open.generation })) {
+    if (postedResizeSettledIn({ state, generation: open.generation })) {
       calls.resizeSettled({ generation: open.generation })
       return
     }
@@ -56,7 +52,7 @@ export const reconcileResizeGate = (args: {
   }
   const held = calls.resizeHeld()
   if (held === undefined) return
-  if (resizeSettledIn({ events, generation: held.generation })) {
+  if (resizeSettledOfState({ state, generation: held.generation })) {
     calls.resizeSettled({ generation: held.generation })
   }
 }

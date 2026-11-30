@@ -1,8 +1,12 @@
 import {
+  INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
-  pendingInputsOf,
+  logPendingInputIdsOfState,
+  postedInboxIdsOfState,
+  supersededRewindIdsOfState,
   unheldDraftOf,
   type EventDraft,
+  type HostState,
   type InboxEntry,
   type PluginEventBody,
   type RecordBody,
@@ -24,7 +28,6 @@ import {
   INBOX_INTAKE_MAX_PAGES,
   isQuietNotice,
   isResizeEntry,
-  logPendingInputIdsOf,
 } from './held-inbox'
 import { drainEntries } from './intake-entries'
 import { commandIntakeOf, type InboxIntakeArgs } from './inbox-intake-args'
@@ -41,16 +44,17 @@ import {
   drainDraftsOf,
   drainOrderOf,
   logStagedInputs,
-  postedInboxIdsOf,
   postedDraftsOf as postedDraftsFor,
   type AppendDrafts,
 } from './staged-log'
 import { resolveWithdraws, type WithdrawLookup } from './withdraw-plan'
-import { supersededRewindIdsOf } from './rewind-dedupe'
 import { ETextPlan } from './text-command'
 
 export { INBOX_KIND_STOP }
 export type { InboxIntakeArgs }
+
+const needsWindow = (entry: InboxEntry): boolean =>
+  entry.kind === INBOX_KIND_RETRY || isCommandKind(entry.kind)
 
 export class InboxIntake implements AgentIntake {
   private readonly commandIntake: CommandIntake | undefined
@@ -62,6 +66,7 @@ export class InboxIntake implements AgentIntake {
     this.commandIntake = commandIntakeOf({
       args,
       logEvents: () => this.events(),
+      isLogged: (inboxId) => this.isLogged(inboxId),
       append: (drafts) => this.appendDrafts(drafts),
     })
   }
@@ -95,7 +100,7 @@ export class InboxIntake implements AgentIntake {
   async hasQueued(): Promise<boolean> {
     return await this.serial(async () => {
       const entries = await this.fetch()
-      return entries.length > 0 || logPendingInputIdsOf(this.events()).length > 0
+      return entries.length > 0 || logPendingInputIdsOfState(this.state()).length > 0
     })
   }
 
@@ -104,9 +109,10 @@ export class InboxIntake implements AgentIntake {
     const intake = this.commandIntake
     return await this.serial(async () => {
       const glue = this.commandGlue()
+      if (entries.some(needsWindow)) await this.args.record.eventCache().ready()
       const events = this.events()
       const skills = skillsForPassOf(intake)
-      const superseded = supersededRewindIdsOf({ entries, events })
+      const superseded = supersededRewindIdsOfState({ entries, state: this.state() })
       const consumed = consumedInboxIdsOf(events)
       let ran = false
       for (const entry of entries) {
@@ -144,12 +150,13 @@ export class InboxIntake implements AgentIntake {
   private async drain(): Promise<PendingDrain> {
     const entries = await this.fetch()
     const resolved = await this.withdrawsOf(entries)
-    const before = this.events()
+    const before = entries.some(needsWindow) ? await this.window() : []
+    const pendingBefore = this.state().pending
     const skills = skillsForPassOf(this.commandIntake)
     const release = this.releaseOf()
     const superseded =
       this.args.scope === EIntakeScope.Main
-        ? supersededRewindIdsOf({ entries, events: before })
+        ? supersededRewindIdsOfState({ entries, state: this.state() })
         : new Set<number>()
     const drained = await drainEntries({
       entries,
@@ -163,15 +170,15 @@ export class InboxIntake implements AgentIntake {
       release,
       operatorAnswers: this.args.operatorAnswers,
     })
-    const events = this.events()
+    const { pending } = this.state()
     const noticesWake = await drainLoggedNotices({
-      events,
+      pending,
       staged: new Set(entries.map((entry) => entry.inboxId)),
       appendDrafts: this.append,
       release,
     })
     const logged = await loggedDrainablesOf({
-      events,
+      pending,
       staged: new Set(entries.map((entry) => entry.inboxId)),
       skills,
       intake: this.commandIntake,
@@ -180,13 +187,13 @@ export class InboxIntake implements AgentIntake {
     const order = drainOrderOf({
       staged: drained.drainable,
       logged,
-      posted: postedInboxIdsOf({ events }),
+      posted: postedInboxIdsOfState(this.state()),
     })
     if (order.length > 0) await this.cancelOpenForMessage()
     for (const item of order) await this.appendDrafts(drainDraftsOf(item))
     await runLoggedCommands({
       ...this.commandGlue(),
-      events: before,
+      pending: pendingBefore,
       skills,
       readEntry: (inboxId) =>
         this.args.plane.readInboxEntry({ sessionId: this.args.sessionId, inboxId }),
@@ -227,8 +234,24 @@ export class InboxIntake implements AgentIntake {
     }
   }
 
-  private events(): RecordEvent[] {
-    return this.args.record.eventCache().eventsAfter(0)
+  private async window(): Promise<readonly RecordEvent[]> {
+    await this.args.record.eventCache().ready()
+    return this.events()
+  }
+
+  private events(): readonly RecordEvent[] {
+    return this.args.record.eventCache().loadedEvents()
+  }
+
+  private state(): HostState {
+    return this.args.record.eventCache().hostState()
+  }
+
+  private isLogged(inboxId: number): boolean {
+    return (
+      this.state().pending.pending.some((entry) => entry.inboxId === inboxId) ||
+      this.events().some((event) => event.type === 'input-posted' && event.inboxId === inboxId)
+    )
   }
 
   private postedDraftsOf(entry: InboxEntry): RecordBody[] {
@@ -251,7 +274,7 @@ export class InboxIntake implements AgentIntake {
     return {
       stagedOf: (inboxId) => this.staged.get(inboxId),
       pendingOf: (inboxId) =>
-        pendingInputsOf(this.events()).pending.find((pending) => pending.inboxId === inboxId),
+        this.state().pending.pending.find((pending) => pending.inboxId === inboxId),
       postedDraftsOf: (entry) => this.postedDraftsOf(entry),
     }
   }

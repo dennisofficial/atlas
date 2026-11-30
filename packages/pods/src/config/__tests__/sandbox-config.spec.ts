@@ -4,7 +4,7 @@ import { encodeSettingValue } from '@dltech/atlas-core'
 import { ECredentialSource } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
-import { readSandboxConfig, type SandboxPlatform } from '../sandbox-config'
+import { readSandboxConfig, sandboxConfigOf, type SandboxPlatform } from '../sandbox-config'
 
 useTestDatabase()
 
@@ -102,5 +102,55 @@ describe('readSandboxConfig layers', () => {
         group: { 'sandbox.diskGb': 100 },
       }),
     ).toEqual({ vcpus: 2, memoryGb: 4, diskGb: 100 })
+  })
+})
+
+describe('sandboxConfigOf', () => {
+  const settingsOf = (values: Record<string, number>): ReadonlyMap<string, string> =>
+    new Map(Object.entries(values).map(([key, value]) => [key, encodeSettingValue(value)]))
+
+  const configOf = (args: {
+    project?: {
+      sandboxVcpus: number | null
+      sandboxMemoryGb: number | null
+      sandboxDiskGb: number | null
+    }
+    group?: Record<string, number>
+    personal?: Record<string, number>
+  }) =>
+    sandboxConfigOf({
+      credentialSource: ECredentialSource.Platform,
+      project: args.project ?? null,
+      groupSettings: settingsOf(args.group ?? {}),
+      personalSettings: settingsOf(args.personal ?? {}),
+      platform: PLATFORM,
+    })
+
+  it('resolves project over group over personal from rows already read', () => {
+    expect(
+      configOf({
+        project: { sandboxVcpus: 4, sandboxMemoryGb: 8, sandboxDiskGb: null },
+        group: { 'sandbox.diskGb': 100 },
+        personal: { 'sandbox.diskGb': 20 },
+      }),
+    ).toMatchObject({ configured: true, vcpus: 4, memoryGb: 8, diskGb: 100 })
+  })
+
+  it('ignores a stored size the platform does not offer', () => {
+    const config = configOf({ personal: { 'sandbox.vcpus': 3 } })
+    expect(config.configured).toBe(true)
+    expect(config).not.toHaveProperty('vcpus')
+  })
+
+  it('reports a gap for a session that is not on platform credentials', () => {
+    expect(
+      sandboxConfigOf({
+        credentialSource: 'byok',
+        project: null,
+        groupSettings: new Map(),
+        personalSettings: new Map(),
+        platform: PLATFORM,
+      }),
+    ).toMatchObject({ configured: false })
   })
 })

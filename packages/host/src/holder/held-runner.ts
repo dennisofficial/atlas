@@ -31,6 +31,7 @@ import type { PodCrew } from '@dltech/atlas-plugin-sdk'
 
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
+import { foldVersionOfArgs } from './record/record-cache'
 import { RecordOnceLedger } from './record/record-once-ledger'
 import { retryDepsFromTimers } from './timer-sleep'
 
@@ -98,6 +99,7 @@ export const adoptChildrenOf = (args: {
     record: args.record,
     plane: args.deps.plane,
     sessionId: args.deps.sessionId,
+    foldVersion: foldVersionOfArgs({ views: args.deps.pluginViews }),
     threadId: args.threadId,
   })
 
@@ -115,22 +117,12 @@ export const createBranchObserver = (args: {
     record: {
       append: ({ threadId: to, runId: id, body }) =>
         record.append({ threadId: to, runId: id, drafts: [body] }),
-      lastObservation: (repo) => {
-        const last = record
-          .eventCache()
-          .eventsAfter(0)
-          .findLast((event) => event.type === 'branches-observed' && event.repo === repo)
-        return last?.type === 'branches-observed' ? last : undefined
-      },
+      lastObservation: (repo) => book().lastObservation(repo),
       recordedBase: (repo) => {
         const fact = book().fact(`base:${repo}`)
         return fact.found && typeof fact.value === 'string' ? fact.value : undefined
       },
-      hasObservation: () =>
-        record
-          .eventCache()
-          .eventsAfter(0)
-          .some((event) => event.type === 'branches-observed'),
+      hasObservation: () => book().hasObservation(),
     },
     remoteCalls: runtime.remoteCalls,
     threadId,

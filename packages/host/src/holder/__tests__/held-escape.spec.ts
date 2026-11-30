@@ -18,6 +18,7 @@ import { InboxIntake } from '../inbox-intake'
 import { EIntakeScope } from '../intake-scope'
 import type { AppendBody, SessionRecord } from '../record/record-adapter'
 import { eventsOf } from './operator-answer-rig'
+import { fakeEventCache } from './fake-event-cache'
 
 const NOW = Date.parse('2026-11-23T09:00:00.000Z')
 const THREAD = toThreadId('thread-parent')
@@ -64,7 +65,7 @@ const rigOf = (args: {
       appended.push(...drafts)
     },
     eventCache: () => ({
-      eventsAfter: () => loopLogOf() as unknown as RecordEvent[],
+      ...fakeEventCache({ events: () => loopLogOf() as unknown as RecordEvent[] }),
       loopEventsAfter: () => loopLogOf(),
     }),
     loopState: async () => initialLoopState(),
