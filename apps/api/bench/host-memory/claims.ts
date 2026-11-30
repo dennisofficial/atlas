@@ -38,3 +38,12 @@ export const takeoversOf = (lines: readonly string[]): Record<string, unknown>[]
       return []
     }
   })
+
+const ISSUE_SEVERITIES = ['"severity":"error"', '"severity":"warn"']
+
+export const lastIssueOf = (lines: readonly string[]): string => {
+  const line = lines.findLast((entry) =>
+    ISSUE_SEVERITIES.some((severity) => entry.includes(severity)),
+  )
+  return line === undefined ? 'no error or warning was logged' : line.trim().slice(0, 400)
+}

@@ -15,7 +15,7 @@ import {
 } from './probe-client'
 import type { CheckpointSeed } from './checkpoints'
 import { startFarm, type Farm } from './farm'
-import { claimsOf, takeoversOf, type RecordClaim } from './claims'
+import { claimsOf, lastIssueOf, takeoversOf, type RecordClaim } from './claims'
 import { createBenchSession, labelOf, type BenchSession, type SessionSource } from './sessions'
 import { awaitTurnEnd, latencyOf, postTurn, type Latency } from './turns'
 import { spreadOf, type Spread } from './stats'
@@ -153,6 +153,10 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
     ...(cgroupDir === undefined ? {} : { cgroupDir }),
   })
   const note: string[] = []
+  const hostGone = host.exited.then((code): never => {
+    throw new Error(`the host exited with code ${code}; ${lastIssueOf(host.logs())}`)
+  })
+  hostGone.catch(() => undefined)
   const result: RunResult = {
     scenario: spec.scenario,
     limit: spec.limit,
@@ -217,11 +221,14 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
       const posted = await Promise.all(
         sessions.map((session) => postTurn({ rig: env.rig, session, text: `turn ${turn}` })),
       )
-      const ended = await Promise.all(
-        posted.map((item) =>
-          awaitTurnEnd({ rig: env.rig, posted: item, timeoutMs: TURN_TIMEOUT_MS }),
+      const ended = await Promise.race([
+        Promise.all(
+          posted.map((item) =>
+            awaitTurnEnd({ rig: env.rig, posted: item, timeoutMs: TURN_TIMEOUT_MS }),
+          ),
         ),
-      )
+        hostGone,
+      ])
       const hops = await fetchHops(port).catch(() => [])
       posted.forEach((item, slot) => {
         const done = ended[slot]
