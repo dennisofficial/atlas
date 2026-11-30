@@ -3,7 +3,7 @@ import { EStage, type AfterTurn, type BeforeTurn } from '@dltech/atlas-core'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
 import { messageOf } from './plugin-resource-probes'
-import { loadedDraftsOf } from './plugin-resource-loads'
+import { appendReloadedOf, loadedValueOf } from './plugin-resource-loads'
 import { RELOADED } from './plugin-resource-refresh'
 import type { ResourceSync } from './plugin-resource-sync'
 
@@ -15,13 +15,18 @@ export const reloadResource = async (args: {
   directory: string
 }): Promise<void> => {
   try {
-    const drafts = await loadedDraftsOf({
+    const value = await loadedValueOf({
       resource: args.resource,
       ctx: args.ctx,
       directory: args.directory,
+    })
+    await appendReloadedOf({
+      ctx: args.ctx,
+      trace: undefined,
+      resource: args.resource,
+      value,
       fingerprint: RELOADED,
     })
-    await args.ctx.append(drafts)
   } catch (failure) {
     args.ctx.log(`plugin resource ${args.resource.name} could not reload: ${messageOf(failure)}`)
   }

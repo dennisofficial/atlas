@@ -8,6 +8,7 @@ import {
   blobValueOf,
   containsRefShape,
   isBlobRef,
+  RESOURCE_SPILL_BYTES,
   resolveBody,
   spillBody,
   type BlobRef,
@@ -94,6 +95,56 @@ describe('spillBody', () => {
     const resolved = resolveBody({ body: spilled.body, values })
     if (resolved.type !== 'resource-loaded') throw new Error('type drifted')
     expect(canonicalJson(resolved.value)).toBe(canonicalJson(value))
+  })
+
+  it('spills a resource snapshot above its own low limit under a high threshold', () => {
+    const resource = (payload: string): RecordEventBody => ({
+      type: 'resource-loaded',
+      resource: 'mcp-tools',
+      fingerprint: 'instance-1:3:v1:/work',
+      value: { payload },
+    })
+    const large = spillBody({
+      body: resource('x'.repeat(RESOURCE_SPILL_BYTES)),
+      thresholdBytes: 256 * 1024,
+    })
+    const small = spillBody({ body: resource('x'.repeat(1000)), thresholdBytes: 256 * 1024 })
+
+    expect(large.blobs).toHaveLength(1)
+    expect(small.blobs).toEqual([])
+    expect(
+      spillBody({ body: toolResult('t'.repeat(RESOURCE_SPILL_BYTES)), thresholdBytes: 256 * 1024 })
+        .blobs,
+    ).toEqual([])
+  })
+
+  it('keeps a tail of large tool catalogues small', () => {
+    const catalogueOf = (version: number): RecordEventBody => ({
+      type: 'resource-loaded',
+      resource: 'mcp-tools',
+      fingerprint: `instance-1:${version}:v1:/work`,
+      value: {
+        version,
+        servers: [
+          {
+            name: 'linear',
+            tools: Array.from({ length: 800 }, (_, n) => `tool-${n}-${'d'.repeat(180)}`),
+          },
+        ],
+      },
+    })
+    const tail = Array.from({ length: 56 }, (_, version) => catalogueOf(version))
+    const bytesOf = (bodies: readonly RecordEventBody[]): number =>
+      bodies.reduce(
+        (total, body) => total + new TextEncoder().encode(canonicalJson(body)).byteLength,
+        0,
+      )
+
+    const inline = bytesOf(tail)
+    const stored = bytesOf(tail.map((body) => spillBody({ body, thresholdBytes: 256 * 1024 }).body))
+
+    expect(inline).toBeGreaterThan(56 * 150_000)
+    expect(stored).toBeLessThan(56 * (BLOB_PREVIEW_BYTES + 512))
   })
 
   it('hashes the canonical JSON, so key order does not matter', () => {

@@ -1,7 +1,7 @@
 import {
-  canonicalJson,
   latestResourceIn,
   repeatsAnnouncedIn,
+  repeatsResourceIn,
   type ResourcesViewState,
 } from '@dltech/atlas-core'
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
@@ -33,6 +33,28 @@ const loadedOf = (ctx: Ctx): Map<string, { id: string; fingerprint: string }> =>
   return state
 }
 
+const recording = new WeakMap<object, Map<string, Promise<void>>>()
+
+const inRecordOrder = (args: {
+  ctx: Ctx
+  resource: string
+  work: () => Promise<void>
+}): Promise<void> => {
+  let byResource = recording.get(args.ctx)
+  if (byResource === undefined) {
+    byResource = new Map()
+    recording.set(args.ctx, byResource)
+  }
+  const chain = byResource
+  const run = (chain.get(args.resource) ?? Promise.resolve()).then(args.work)
+  const settled = run.catch(() => undefined)
+  chain.set(args.resource, settled)
+  void settled.then(() => {
+    if (chain.get(args.resource) === settled) chain.delete(args.resource)
+  })
+  return run
+}
+
 export const loadedFingerprintOf = (args: {
   ctx: Ctx
   state: ResourcesViewState
@@ -44,8 +66,6 @@ export const loadedFingerprintOf = (args: {
   return known?.id === latest.id ? known.fingerprint : latest.fingerprint
 }
 
-const scopeOf = (fingerprint: string): string => fingerprint.replace(/^[^:]+:(?:\d+|unarmed):/, '')
-
 export const draftsOf = <T>(args: {
   resource: PodResource<T>
   ctx: Ctx
@@ -53,13 +73,14 @@ export const draftsOf = <T>(args: {
   fingerprint: string
 }): Appended[] => {
   const state = resourcesOf(args.ctx)
-  const latest = latestResourceIn({ state, resource: args.resource.name })
-  const unchanged =
-    latest !== undefined &&
-    scopeOf(latest.fingerprint) === scopeOf(args.fingerprint) &&
-    canonicalJson(latest.value) === canonicalJson(args.value)
+  const repeated = repeatsResourceIn({
+    state,
+    resource: args.resource.name,
+    fingerprint: args.fingerprint,
+    value: args.value,
+  })
   return [
-    ...(unchanged
+    ...(repeated
       ? []
       : [
           {
@@ -75,26 +96,20 @@ export const draftsOf = <T>(args: {
   ]
 }
 
-export const loadedDraftsOf = async <T>(args: {
+export const loadedValueOf = async <T>(args: {
   resource: PodResource<T>
   ctx: Ctx
   directory: string
-  fingerprint: string
-}): Promise<Appended[]> => {
+}): Promise<T> => {
   const value = await args.resource.load({ ctx: args.ctx, directory: args.directory })
   const parsed = args.resource.schema.safeParse(value)
   if (!parsed.success) {
     throw new Error(`${args.resource.name} loaded a value its own schema refused`)
   }
-  return draftsOf({
-    resource: args.resource,
-    ctx: args.ctx,
-    value: parsed.data,
-    fingerprint: args.fingerprint,
-  })
+  return parsed.data
 }
 
-export const appendOf = async (args: {
+const appendOf = async (args: {
   ctx: Ctx
   trace: TracePort | undefined
   drafts: readonly Appended[]
@@ -107,19 +122,60 @@ export const appendOf = async (args: {
   })
 }
 
-export const appendLoadedOf = async (args: {
+export const appendReloadedOf = <T>(args: {
   ctx: Ctx
   trace: TracePort | undefined
-  drafts: readonly Appended[]
-  resource: string
+  resource: PodResource<T>
+  value: T
   fingerprint: string
+}): Promise<void> =>
+  inRecordOrder({
+    ctx: args.ctx,
+    resource: args.resource.name,
+    work: () => appendOf({ ctx: args.ctx, trace: args.trace, drafts: draftsOf(args) }),
+  })
+
+export const appendLoadedOf = <T>(args: {
+  ctx: Ctx
+  trace: TracePort | undefined
+  resource: PodResource<T>
+  value: T
+  fingerprint: string
+}): Promise<void> =>
+  inRecordOrder({
+    ctx: args.ctx,
+    resource: args.resource.name,
+    work: async () => {
+      await appendOf({ ctx: args.ctx, trace: args.trace, drafts: draftsOf(args) })
+      const latest = latestResourceIn({
+        state: resourcesOf(args.ctx),
+        resource: args.resource.name,
+      })
+      if (latest === undefined) return
+      loadedOf(args.ctx).set(`${latest.threadId}:${args.resource.name}`, {
+        id: latest.id,
+        fingerprint: args.fingerprint,
+      })
+    },
+  })
+
+const loadAndAppendOf = async (args: {
+  ctx: Ctx
+  trace: TracePort | undefined
+  entry: Loadable
+  directory: string
 }): Promise<void> => {
-  await appendOf(args)
-  const latest = latestResourceIn({ state: resourcesOf(args.ctx), resource: args.resource })
-  if (latest === undefined) return
-  loadedOf(args.ctx).set(`${latest.threadId}:${args.resource}`, {
-    id: latest.id,
-    fingerprint: args.fingerprint,
+  const value = await loadedValueOf({
+    resource: args.entry.resource,
+    ctx: args.ctx,
+    directory: args.directory,
+  })
+  await appendLoadedOf({
+    ctx: args.ctx,
+    trace: args.trace,
+    resource: args.entry.resource,
+    value,
+    fingerprint: args.entry.fingerprint,
   })
 }
 
@@ -130,22 +186,17 @@ export const loadOf = async (args: {
   directory: string
 }): Promise<void> => {
   try {
-    const drafts = await spanWith(args.trace, {
+    const value = await spanWith(args.trace, {
       name: ESpan.ResourceLoad,
       fields: { resource: args.entry.resource.name, phase: args.entry.reason },
       run: () =>
-        loadedDraftsOf({
-          resource: args.entry.resource,
-          ctx: args.ctx,
-          directory: args.directory,
-          fingerprint: args.entry.fingerprint,
-        }),
+        loadedValueOf({ resource: args.entry.resource, ctx: args.ctx, directory: args.directory }),
     })
     await appendLoadedOf({
       ctx: args.ctx,
       trace: args.trace,
-      drafts,
-      resource: args.entry.resource.name,
+      resource: args.entry.resource,
+      value,
       fingerprint: args.entry.fingerprint,
     })
   } catch (failure) {
@@ -164,21 +215,7 @@ export const startInBackground = (args: {
   spanWith(args.trace, {
     name: ESpan.ResourceLoad,
     fields: { resource: args.entry.resource.name, phase: args.entry.reason },
-    run: async () => {
-      const drafts = await loadedDraftsOf({
-        resource: args.entry.resource,
-        ctx: args.ctx,
-        directory: args.directory,
-        fingerprint: args.entry.fingerprint,
-      })
-      await appendLoadedOf({
-        ctx: args.ctx,
-        trace: args.trace,
-        drafts,
-        resource: args.entry.resource.name,
-        fingerprint: args.entry.fingerprint,
-      })
-    },
+    run: () => loadAndAppendOf(args),
   }).catch((failure: unknown) => {
     args.ctx.log(
       `plugin resource ${args.entry.resource.name} could not load in the background: ${messageOf(failure)}`,

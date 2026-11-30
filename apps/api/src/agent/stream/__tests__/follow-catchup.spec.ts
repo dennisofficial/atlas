@@ -209,7 +209,11 @@ describe('session_catchup telemetry', () => {
       (total, frame) => total + Buffer.byteLength(JSON.stringify(frame)),
       0,
     )
-    expect(onlyCatchup().properties.bytes).toBe(expected)
+    expect(onlyCatchup().properties).toMatchObject({
+      bytes: expected,
+      event_bytes: expected,
+      base_bytes: 0,
+    })
   })
 
   it('marks a reset start as reset', async () => {

@@ -271,3 +271,29 @@ describe('unchanged plugin resources', () => {
     expect(turn.events).toHaveLength(1)
   })
 })
+
+describe('concurrent records of one resource', () => {
+  it('records a sub-agent snapshot once when its turn adopts while its refresh loads', async () => {
+    const main = rig({
+      resources: [stringResource({ name: 'tools', loads: [], value: () => 'one', watch: true })],
+    })
+    await main.run()
+    main.daemon.setInstance('instance-2')
+
+    const appends: string[][] = []
+    const child = rig({
+      resources: [stringResource({ name: 'tools', loads: [], value: () => 'one', watch: true })],
+      daemon: main.daemon,
+      shared: () => main.events,
+      beforeAppend: async (drafts) => {
+        appends.push(drafts.map((draft) => draft.type))
+        await Bun.sleep(5)
+      },
+    })
+    await child.run()
+    await child.settled()
+
+    expect(snapshotsOf(child)).toHaveLength(1)
+    expect(appends).toEqual([['resource-loaded']])
+  })
+})

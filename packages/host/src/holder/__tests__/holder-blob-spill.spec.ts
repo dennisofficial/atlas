@@ -144,7 +144,7 @@ describe('SessionRecord blob spill', () => {
     expect(canonicalJson(await replay(fresh))).toBe(canonicalJson(value))
   }, 30_000)
 
-  it('round-trips a spilled resource snapshot through readResource', async () => {
+  it('spills a resource snapshot above its low limit and resolves it after a fresh claim', async () => {
     const rig = await makeRig({})
     await seedSession(rig)
     await rig.holder.start()
@@ -157,18 +157,20 @@ describe('SessionRecord blob spill', () => {
     const runtime = rig.runtimes[0]
     if (runtime === undefined) throw new Error('no runtime')
     const lease = await recordLease(rig)
-    const record = await SessionRecord.open({
-      plane: rig.plane,
-      threadId: THREAD_ID,
-      epoch: lease.epoch,
-      timers: rig.clock,
-      remoteCalls: runtime.remoteCalls,
-      daemonTools: runtime.daemonTools,
-      views: hostViewsOf({ hostViews: [], resources: [] }),
-      nowIso: () => new Date(rig.clock.now()).toISOString(),
-    })
+    const open = () =>
+      SessionRecord.open({
+        plane: rig.plane,
+        threadId: THREAD_ID,
+        epoch: lease.epoch,
+        timers: rig.clock,
+        remoteCalls: runtime.remoteCalls,
+        daemonTools: runtime.daemonTools,
+        views: hostViewsOf({ hostViews: [], resources: [] }),
+        nowIso: () => new Date(rig.clock.now()).toISOString(),
+      })
+    const record = await open()
 
-    const value = { payload: 'resource-'.repeat(32 * 1024) }
+    const value = { payload: 'resource-'.repeat(2_000) }
     await record.append({
       threadId: THREAD_ID,
       runId: toRunId('run-resource'),
@@ -187,34 +189,35 @@ describe('SessionRecord blob spill', () => {
     if (storedSnapshot?.type !== 'resource-loaded') throw new Error('no stored snapshot')
     expect(isBlobRef(storedSnapshot.value)).toBe(true)
 
-    const ctx = pluginPodContextOf({
-      deps: {
-        sessionId: SESSION,
-        ids: { nextRunId: () => toRunId('run-read') },
-        bus: {},
-        pluginViews: hostViewsOf({ hostViews: [], resources: [] }),
-      } as unknown as HeldSessionDeps,
-      runtime: {
-        launchDirectory: '/work',
-        remoteCalls: {
-          invoke: async () => {
-            throw new Error('the snapshot read makes no daemon call')
+    const ctxOf = (held: SessionRecord) =>
+      pluginPodContextOf({
+        deps: {
+          sessionId: SESSION,
+          ids: { nextRunId: () => toRunId('run-read') },
+          bus: {},
+          pluginViews: hostViewsOf({ hostViews: [], resources: [] }),
+        } as unknown as HeldSessionDeps,
+        runtime: {
+          launchDirectory: '/work',
+          remoteCalls: {
+            invoke: async () => {
+              throw new Error('the snapshot read makes no daemon call')
+            },
+            onEvent: () => () => undefined,
           },
-          onEvent: () => () => undefined,
-        },
-      } as unknown as SessionRuntime,
-      record,
-      threadId: THREAD_ID,
-      signal: new AbortController().signal,
-      crew: EMPTY_CREW,
-    })
+        } as unknown as SessionRuntime,
+        record: held,
+        threadId: THREAD_ID,
+        signal: new AbortController().signal,
+        crew: EMPTY_CREW,
+      })
     const resource = {
       name: 'mcp',
       schema: z.object({ payload: z.string() }),
       load: async () => value,
     }
 
-    expect(readResource({ ctx, resource })).toEqual(value)
-    expect(readResource({ ctx, resource })?.payload.length).toBe(value.payload.length)
+    expect(readResource({ ctx: ctxOf(record), resource })).toEqual(value)
+    expect(readResource({ ctx: ctxOf(await open()), resource })).toEqual(value)
   }, 30_000)
 })
