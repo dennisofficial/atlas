@@ -72,6 +72,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `SchemaTool`: a `ToolDefinition` that parses its input against its schema.
 - `EToolEffect`: `Read`, `Write`, `Destructive`. `ToolCall`, `ToolRun`: a call and its run.
 - `ToolOutcome`, `ToolSpanDetail`, `ToolInvocation`, `ToolDeclaration`: result, span detail, call, model view.
+- `ToolDefinition.cloudSettingsChangedBy(input)`: the `ECloudSetting`s a call changes. `cloudSettingsChangedOf({tool, input, result})` reads them off a successful call, `resourcesChangedBy({changed, resources})` picks the resources that follow them, and `cloudSyncNeededBy(changed)` says whether the change is a file mount or the signing key.
 - `CallHandedOffError`: an append throws it after the holder hands the record back. A tool call that throws it ends the turn as `relocation-paused`, and the loop records no failure.
 - `typedDeferredInputOf({declaration, input})`, `toolJsonSchemaOf(declaration)`: the typed arguments of a deferred tool, and its JSON schema.
 

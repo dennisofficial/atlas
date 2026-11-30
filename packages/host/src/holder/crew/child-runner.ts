@@ -75,7 +75,7 @@ export const childRunnerOf = (args: {
   const hooks: HookChain = pluginHooksOf({
     runtime,
     ctx,
-    declarations: () => registry.declarations(),
+    tools: registry,
     ...(sync === undefined ? {} : { sync }),
   })
   return new LoopTurnRunner({

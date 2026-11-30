@@ -31,6 +31,7 @@ export class SessionHolder {
   private lostRetries: (string | null)[] = []
   private unsubWake: (() => void) | undefined
   private unsubResync: (() => void) | undefined
+  private unsubCloudChanged: (() => void) | undefined
   private readonly loop: ClaimLoop
   private readonly settler: LeaseSettler
   private readonly running = new Set<Promise<void>>()
@@ -98,6 +99,10 @@ export class SessionHolder {
       this.onWake(sessionId)
     })
     this.unsubResync = this.bus.onResync(() => this.onResync())
+    this.unsubCloudChanged = this.bus.onCloudChanged?.((change) => {
+      if (this.draining) return
+      this.held.get(change.sessionId)?.runtimeOf()?.cloudChanged?.(change.settings)
+    })
     this.loop.start()
   }
 
@@ -124,6 +129,7 @@ export class SessionHolder {
   private stopTriggers(): void {
     this.unsubWake?.()
     this.unsubResync?.()
+    this.unsubCloudChanged?.()
     this.demand.stop()
     this.presence.stop()
     this.loop.stop()

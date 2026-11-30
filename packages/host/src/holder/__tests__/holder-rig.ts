@@ -26,6 +26,7 @@ import type { PodCallBus } from '../pod-call-port'
 import type { PodControlClient } from '../pod-control'
 import type { PrepareResult, PrepareStepReporter, SessionRuntime } from '../ports'
 import { SessionHolder } from '../session-holder'
+import type { SessionHolderArgs } from '../session-holder-args'
 import { FakeBus, FakeClock, flushUntil, SANDBOX, SECRET, SESSION, THREAD } from './rig-fakes'
 import {
   CONTEXT_DIRECTORY,
@@ -124,6 +125,7 @@ export const makeRig = async (args: {
   pluginViews?: readonly PluginViewFold[] | undefined
   controlHandlers?: ControlHandlers | undefined
   control?: PodControlClient | undefined
+  mcp?: SessionHolderArgs['mcp']
   log?: LogPort | undefined
   onHostIdChanged?: (() => void) | undefined
   podCallBus?: PodCallBus | undefined
@@ -219,6 +221,7 @@ export const makeRig = async (args: {
     foldVersion: foldVersionOfViews(args.pluginViews),
     controlHandlers: args.controlHandlers,
     control: args.control,
+    mcp: args.mcp,
     changes: args.changes,
     ...(args.log === undefined ? {} : { log: args.log }),
     onHostIdChanged: args.onHostIdChanged,

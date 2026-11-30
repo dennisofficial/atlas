@@ -59,6 +59,8 @@ only what it can rebuild or drop.
   signing key. Each turn start the host hands `syncCloud` the `CloudSynced` versions the record holds and
   whether the pod is ready, and records the `CloudSynced` it answers as `fact-recorded` (`cloud-sync:*`). A
   full prepare answers its mounted versions in `cloud`, which the host records with `workspace-prepared`.
+  The same push runs after a successful tool call that declares `ECloudSetting.Files` or `Signing` through
+  `cloudSettingsChangedBy`, before the tool result returns.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
   `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
   `workspaceGate` alone; the watch only names the provider and instance and says whether the wake
@@ -146,6 +148,10 @@ only what it can rebuild or drop.
   session-scoped: one worktree path keeps two rows for two sessions.
 - `TerminalDemand`, `PanelDemand`, `PANEL_HOLD_TTL_MS`: keep a pod awake for a terminal or panel.
   `HostBus.panelHoldMs` reads another host's hold, so a claim keeps a panel already beating.
+- `HostBus.onCloudChanged`: an announcement that a cloud setting of a session changed outside its
+  turn, such as an approved MCP sign-in. A holder that holds the session reloads the resources of
+  that setting at once and starts no turn. A session no host holds picks the change up at its next
+  turn start, through the settings versions.
 
 ### Route a pod call to its holder
 

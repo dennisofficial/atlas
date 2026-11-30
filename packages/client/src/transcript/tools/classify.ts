@@ -169,7 +169,7 @@ export function classify(args: { call: ToolCall; cwd: string }): Classification 
 function mcpOf(name: string): Classification['mcp'] {
   const tool = mcpToolOf(name)
   if (tool === null) return undefined
-  return { server: serverLabelOf(tool.server), tool: toolLabelOf(tool.tool) }
+  return { server: serverLabelOf(tool.server), key: tool.server, tool: toolLabelOf(tool.tool) }
 }
 
 const marked = (classification: Classification, mcp: Classification['mcp']): Classification =>

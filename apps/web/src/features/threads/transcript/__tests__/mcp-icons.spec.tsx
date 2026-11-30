@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
+
 import { McpIconsProvider, TranscriptMcpMark } from '../mcp-icons'
+import { ToolRow } from '../transcript-tool-row'
 
 const LINEAR = {
   light: 'https://api.test/v1/mcp-icons/l.png',
@@ -32,5 +35,26 @@ describe('TranscriptMcpMark', () => {
 
   it('falls back to the letter outside a provider', () => {
     expect(renderToStaticMarkup(<TranscriptMcpMark server="paper" />)).toContain('>P<')
+  })
+})
+
+describe('ToolRow for an MCP call', () => {
+  it('finds the icon by the roster name, not the label the row shows', () => {
+    const html = renderToStaticMarkup(
+      <McpIconsProvider icons={new Map([['wispr-flow', LINEAR]])}>
+        <ToolRow
+          onOpenChanges={null}
+          call={{
+            id: 'c1',
+            kind: EToolKind.Other,
+            state: EToolState.Done,
+            label: 'Wispr Flow List folders',
+            mcp: { server: 'Wispr Flow', key: 'wispr-flow', tool: 'List folders' },
+          }}
+        />
+      </McpIconsProvider>,
+    )
+
+    expect(html).toContain('src="https://api.test/v1/mcp-icons/l.png"')
   })
 })

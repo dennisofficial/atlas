@@ -1,4 +1,5 @@
 import {
+  ECloudSetting,
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
@@ -40,7 +41,7 @@ const description = [
   'disable keeps the transport of a server and stops it loading.',
   'enable re-enables a server that still carries a transport.',
   'proxy runs the server on your Mac instead of in the sandbox.',
-  'Changes apply at the start of the next turn.',
+  'A change applies to this session before the call returns, and to other sessions at their next turn.',
 ].join(' ')
 
 const keysNote = (args: { label: string; record: Record<string, string> | undefined }): string => {
@@ -69,7 +70,9 @@ const need = (args: { value: string | undefined; field: string }): string | Tool
 
 const isFailure = (value: string | ToolOutcome): value is ToolOutcome => typeof value !== 'string'
 
-const APPLIES = 'It applies at the start of the next turn.'
+const APPLIES = 'This session has the change now; other sessions get it at their next turn.'
+
+const ADDED = `${APPLIES} Find its tools with tool_search. If it needs a sign-in, call operator_mcp_sign_in.`
 
 const change = async (args: {
   client: McpConfigClient
@@ -94,7 +97,7 @@ const change = async (args: {
       },
       input.scope,
     )
-    return done({ text: `Set mcp server ${name}. ${APPLIES}` })
+    return done({ text: `Set mcp server ${name}. ${ADDED}` })
   }
   const existing = await client.readMcpServer(name, input.scope)
   if (existing === null) return fail(`there is no mcp server "${name}"`)
@@ -122,7 +125,7 @@ const change = async (args: {
     },
     input.scope,
   )
-  return done({ text: `Enabled mcp server ${name}. ${APPLIES}` })
+  return done({ text: `Enabled mcp server ${name}. ${ADDED}` })
 }
 
 export class McpEditTool extends SchemaTool<typeof mcpEditInputSchema> {
@@ -135,6 +138,12 @@ export class McpEditTool extends SchemaTool<typeof mcpEditInputSchema> {
 
   constructor(private readonly access: { client: McpConfigClient; projectId: string }) {
     super()
+  }
+
+  override cloudSettingsChangedBy(input: unknown): readonly ECloudSetting[] {
+    const parsed = mcpEditInputSchema.safeParse(input)
+    if (!parsed.success || parsed.data.action === EMcpEditAction.List) return []
+    return [ECloudSetting.McpServers]
   }
 
   protected override async run({

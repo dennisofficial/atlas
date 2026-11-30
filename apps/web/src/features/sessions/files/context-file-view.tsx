@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeftIcon, DownloadIcon } from 'lucide-react'
+import { ArrowLeftIcon, DownloadIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { CodeViewer } from '@dltech/atlas-ui/ai/code-viewer'
@@ -128,33 +128,67 @@ function ContextFileBody(props: { file: ContextMirrorFile; rendered: boolean }) 
   )
 }
 
-export function ContextFileView(props: { sessionId: string; path: string; onBack: () => void }) {
+export enum EFileDismiss {
+  Back = 'back',
+  Close = 'close',
+}
+
+function PathLabel(props: { path: string }) {
+  const slash = props.path.lastIndexOf('/')
+  const folder = slash === -1 ? '' : props.path.slice(0, slash + 1)
+  const name = props.path.slice(slash + 1)
+  return (
+    <p className="min-w-0 flex-1 truncate font-mono text-xs">
+      <span className="text-muted-foreground">{folder}</span>
+      <span className="text-foreground">{name}</span>
+    </p>
+  )
+}
+
+export function ContextFileView(props: {
+  sessionId: string
+  path: string
+  onBack: () => void
+  dismiss?: EFileDismiss
+}) {
   const { contextChanged, turnEnds } = useSessionPaneValue()
   useContextMirrorRefresh({ sessionId: props.sessionId, changed: contextChanged, turnEnds })
   const query = useContextFile({ sessionId: props.sessionId, path: props.path })
   const file = query.data?.file
   const renderKind = renderKindOf(props.path)
-  const [renderedPath, setRenderedPath] = useState<string | null>(null)
-  const rendered = renderKind !== null && renderedPath === props.path
+  const [sourcePath, setSourcePath] = useState<string | null>(null)
+  const rendered = renderKind !== null && sourcePath !== props.path
   const handleViewChange = (next: EContextView) =>
-    setRenderedPath(next === EContextView.Rendered ? props.path : null)
+    setSourcePath(next === EContextView.Source ? props.path : null)
+  const closes = props.dismiss === EFileDismiss.Close
 
   return (
     <section data-context-file={props.path} className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-        <Button variant="ghost" size="sm" onClick={props.onBack}>
-          <ArrowLeftIcon />
-          Back
-        </Button>
-        <p className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-          Context, {props.path}
-        </p>
+        {closes ? (
+          <PathLabel path={props.path} />
+        ) : (
+          <>
+            <Button variant="ghost" size="sm" onClick={props.onBack}>
+              <ArrowLeftIcon />
+              Back
+            </Button>
+            <p className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+              Context, {props.path}
+            </p>
+          </>
+        )}
         {file?.type !== 'text' || renderKind === null ? null : (
           <ContextViewToggle
             value={rendered ? EContextView.Rendered : EContextView.Source}
             onValueChange={handleViewChange}
           />
         )}
+        {closes ? (
+          <Button variant="ghost" size="icon-sm" aria-label="Close file" onClick={props.onBack}>
+            <XIcon />
+          </Button>
+        ) : null}
       </header>
       <div className="min-h-0 flex-1 overflow-auto p-2">
         {query.isPending ? <Notice>Reading file…</Notice> : null}

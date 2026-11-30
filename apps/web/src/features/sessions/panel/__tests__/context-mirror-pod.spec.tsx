@@ -36,7 +36,7 @@ const mirror = {
       mirrored: true,
     },
   ],
-  file: { type: 'text', path: 'plan.md', content: '# Plan', truncated: false, bytes: 6 },
+  file: { type: 'text', path: 'plan.md', content: 'The plan', truncated: false, bytes: 6 },
 }
 
 const realApi = {
@@ -165,7 +165,7 @@ describe('context reads on a parked session', () => {
 
     expect(host.textContent).toContain('plan.md')
     expect(host.textContent).toContain('Context, plan.md')
-    expect(host.textContent).toContain('# Plan')
+    expect(host.textContent).toContain('The plan')
     expect(podCallsMade()).toEqual([])
   })
 
@@ -173,7 +173,7 @@ describe('context reads on a parked session', () => {
     const host = await mount(unknown())
 
     expect(host.textContent).toContain('plan.md')
-    expect(host.textContent).toContain('# Plan')
+    expect(host.textContent).toContain('The plan')
     expect(podCallsMade()).toEqual([])
   })
 })

@@ -60,6 +60,7 @@ export const discoveryFetch = (
     resource?: string | null
     registration?: string | null
     protectedResource?: boolean
+    metadataDocument?: boolean
   } = {},
 ): ((call: FetchCall) => Response) => {
   const protectedResource = {
@@ -71,6 +72,7 @@ export const discoveryFetch = (
     authorization_endpoint: AUTHORIZE_ENDPOINT,
     token_endpoint: TOKEN_ENDPOINT,
     token_endpoint_auth_methods_supported: ['none'],
+    ...(args.metadataDocument === true ? { client_id_metadata_document_supported: true } : {}),
     ...(args.registration === null
       ? {}
       : { registration_endpoint: args.registration ?? REGISTRATION_ENDPOINT }),
@@ -97,12 +99,13 @@ export const discoveryFetch = (
 export const seedCloudServer = async (args: {
   db: Db
   name: string
+  id?: string
   url?: string
   scope?: { userId: string } | { groupId: string } | { projectId: string }
   sealedSpec?: string
 }): Promise<void> => {
   await args.db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).create({
-    id: `srv-${args.name}`,
+    id: args.id ?? `srv-${args.name}`,
     name: args.name,
     sealedSpec:
       args.sealedSpec ??

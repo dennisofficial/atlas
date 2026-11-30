@@ -33,11 +33,34 @@ export function runSnapshotOf(payload: GithubWorkflowRunWebhookPayload): Workflo
     conclusion: run.conclusion ?? null,
     name: run.name ?? '',
     headBranch: run.head_branch ?? '',
+    headSha: run.head_sha ?? '',
     url: run.html_url ?? '',
     failedJobs: (run.jobs ?? [])
       .filter((job) => job.conclusion === 'failure')
       .map((job) => job.name),
   }
+}
+
+const instantOf = (raw: string | null | undefined): Date | null => {
+  if (raw === undefined || raw === null) return null
+  const at = new Date(raw)
+  return Number.isNaN(at.getTime()) ? null : at
+}
+
+const createdAtOf = (run: GithubWorkflowRunWebhookRun): Date | null => instantOf(run.created_at)
+
+const headTimeOf = (run: GithubWorkflowRunWebhookRun): Date | null =>
+  instantOf(run.head_commit?.timestamp) ?? createdAtOf(run)
+
+const coversPinnedCommit = (args: {
+  selector: Extract<RunSelector, { selector: 'workflow' }>
+  run: GithubWorkflowRunWebhookRun
+}): boolean => {
+  const { selector, run } = args
+  if (selector.sha === undefined || selector.committedAt === undefined) return true
+  if (run.head_sha === selector.sha) return true
+  const headTime = headTimeOf(run)
+  return headTime === null || headTime.getTime() >= selector.committedAt.getTime()
 }
 
 export function runMatchesSelector(args: {
@@ -47,66 +70,52 @@ export function runMatchesSelector(args: {
   const { selector, run } = args
   if (selector === null) return false
   if (selector.selector === 'run') return selector.runId === run.id
+  if (run.conclusion === 'cancelled') return false
   if (run.head_branch !== selector.branch) return false
   const wanted = workflowKeyOf(selector.workflow)
   if (wanted === null) return false
-  return [run.name, run.path].some((name) => workflowKeyOf(name) === wanted)
-}
-
-const createdAtOf = (run: GithubWorkflowRunWebhookRun): Date | null => {
-  if (run.created_at === undefined || run.created_at === null) return null
-  const at = new Date(run.created_at)
-  return Number.isNaN(at.getTime()) ? null : at
+  if (![run.name, run.path].some((name) => workflowKeyOf(name) === wanted)) return false
+  return coversPinnedCommit({ selector, run })
 }
 
 function matchesSubscription(args: {
   row: Row<'GithubSubscription'>
   run: GithubWorkflowRunWebhookRun
-  runCreatedAt: Date | null
 }): boolean {
-  const selector = runSelectorOf(args.row.branch)
-  if (!runMatchesSelector({ selector, run: args.run })) return false
-  if (selector?.selector === 'run') return args.row.deliveredRunId === ''
-  if (args.runCreatedAt === null) return true
-  return args.runCreatedAt.getTime() > args.row.lastRunCreatedAt.getTime()
+  const { row, run } = args
+  const selector = runSelectorOf(row.branch)
+  if (!runMatchesSelector({ selector, run })) return false
+  if (row.deliveredRunId !== '') return false
+  if (selector?.selector !== 'workflow' || selector.sha !== undefined) return true
+  const createdAt = createdAtOf(run)
+  return createdAt === null || createdAt.getTime() > row.lastRunCreatedAt.getTime()
 }
 
 async function subscriptionsFor(args: {
   repoFullName: string
   run: GithubWorkflowRunWebhookRun
-  runCreatedAt: Date | null
 }): Promise<Row<'GithubSubscription'>[]> {
   const rows = await db.orm.public.GithubSubscription.where({ kind: WORKFLOW_RUN_KIND })
     .where((subscription) => subscription.repoFullName.ilike(repoPattern(args.repoFullName)))
     .where((subscription) => subscription.threadId.neq(''))
     .where((subscription) => subscription.liveUntil.gt(new Date()))
     .all()
-  return rows.filter((row) =>
-    matchesSubscription({ row, run: args.run, runCreatedAt: args.runCreatedAt }),
-  )
+  return rows.filter((row) => matchesSubscription({ row, run: args.run }))
 }
 
 function claimRun(args: {
   subscription: Row<'GithubSubscription'>
   run: WorkflowRunSnapshot
-  runCreatedAt: Date
 }): Promise<number> {
-  if (runSelectorOf(args.subscription.branch)?.selector === 'run') {
-    return db.orm.public.GithubSubscription.where({
-      id: args.subscription.id,
-      deliveredRunId: '',
-    }).updateAndCount({ deliveredRunId: args.run.id })
-  }
   return db.orm.public.GithubSubscription.where({
     id: args.subscription.id,
-    lastRunCreatedAt: args.subscription.lastRunCreatedAt,
-  }).updateAndCount({ lastRunCreatedAt: args.runCreatedAt })
+    deliveredRunId: '',
+  }).updateAndCount({ deliveredRunId: args.run.id })
 }
 
 async function notifyOne(args: {
   subscription: Row<'GithubSubscription'>
   run: WorkflowRunSnapshot
-  runCreatedAt: Date
 }): Promise<boolean> {
   const claimed = await claimRun(args)
   if (claimed === 0) return false
@@ -125,19 +134,13 @@ export async function recordWorkflowRunFinished(args: {
   if (args.payload.action !== 'completed') return 0
   if (args.payload.workflow_run.status !== 'completed') return 0
   const run = runSnapshotOf(args.payload)
-  const runCreatedAt = createdAtOf(args.payload.workflow_run)
   const subscriptions = await subscriptionsFor({
     repoFullName: args.payload.repository.full_name,
     run: args.payload.workflow_run,
-    runCreatedAt,
   })
   let notified = 0
   for (const subscription of subscriptions) {
-    const outcome = await notifyOne({
-      subscription,
-      run,
-      runCreatedAt: runCreatedAt ?? new Date(),
-    }).catch((failure: unknown) => {
+    const outcome = await notifyOne({ subscription, run }).catch((failure: unknown) => {
       logger.warn(
         `notifying thread ${subscription.threadId} for the completed run ${run.id} of ${subscription.repoFullName} failed: ${failureText(failure)}`,
       )

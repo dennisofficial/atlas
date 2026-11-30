@@ -7,6 +7,7 @@ import type {
   ModelChoice,
   ModelPort,
   CloudSynced,
+  ECloudSetting,
   ModelRef,
   ModelRole,
   PreparedOn,
@@ -24,7 +25,7 @@ import type {
 } from '@dltech/atlas-agent'
 import type { TracePort } from '@dltech/atlas-observability'
 import type { ComposedPlugins, PodAnalytics, PodRuntimeScope } from '@dltech/atlas-plugin-sdk'
-import type { LiveFrame } from '@dltech/atlas-protocol'
+import type { CloudChanged, LiveFrame } from '@dltech/atlas-protocol'
 
 import type { RemoteCalls } from '../calls/remote-calls'
 import type { WorkspaceGate } from '../calls/workspace-gate'
@@ -33,6 +34,7 @@ import type { PictureStore } from './record/record-pictures'
 export type HostBus = {
   onWake(listener: (sessionId: string) => void): () => void
   onResync(listener: () => void): () => void
+  onCloudChanged?(listener: (change: CloudChanged) => void): () => void
   live(args: { key: string; frame: LiveFrame }): Promise<void>
   panelHold(args: { sessionId: string; ttlMs: number }): Promise<void>
   onPanelHold(listener: (hold: { sessionId: string; ttlMs: number }) => void): () => void
@@ -142,6 +144,7 @@ export type SessionRuntime = {
   panelHolds?: (() => number) | undefined
   env?: (() => Promise<Record<string, string>>) | undefined
   prepare(onStep?: PrepareStepReporter): Promise<PrepareResult>
+  cloudChanged?: ((changed: readonly ECloudSetting[]) => void) | undefined
   syncCloud?(args: { recorded: CloudSynced; podReady: boolean }): Promise<CloudSynced | undefined>
   subscribePrepareOutput?(listener: (text: string) => void): void
   subscribeSetup?(listener: (lifecycle: SetupLifecycle) => void): void

@@ -40,12 +40,14 @@ export function Row(props: {
   actions?: ReactNode
   actionsVisible?: boolean
   label?: string
+  selected?: boolean
   onSelect?: (() => void) | undefined
 }) {
   const layout = cn(
     'group relative grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 py-1',
     (props.actions !== undefined || props.onSelect !== undefined) &&
       cn('-mx-1.5 w-[calc(100%+0.75rem)] px-1.5', ROW_SURFACE),
+    props.selected && 'bg-muted text-foreground dark:bg-muted/50',
   )
   const leading = (
     <span className="flex h-4 items-center justify-center text-muted-foreground">
@@ -101,6 +103,7 @@ export function Row(props: {
       <button
         type="button"
         aria-label={props.label}
+        aria-current={props.selected ? 'true' : undefined}
         onClick={props.onSelect}
         className="col-span-2 grid cursor-pointer grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >

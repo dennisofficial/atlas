@@ -1,4 +1,4 @@
-import { EStepEndReason } from '@dltech/atlas-core'
+import { ECloudSetting, EStepEndReason } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import { EStreamBlockKind } from './stream-constants'
@@ -9,6 +9,24 @@ export const PG_WAKE_CHANNEL = 'atlas_session_wake'
 export const PG_CHANGE_CHANNEL = 'atlas_session_changed'
 
 export const PG_HOST_CHANGE_CHANNEL = 'atlas_host_change'
+
+export const PG_CLOUD_CHANGED_CHANNEL = 'atlas_session_cloud_changed'
+
+export const cloudChangedSchema = z.strictObject({
+  sessionId: z.string().min(1),
+  settings: z.array(z.enum(ECloudSetting)).min(1),
+})
+
+export type CloudChanged = z.infer<typeof cloudChangedSchema>
+
+export const cloudChangedOfPayload = (payload: string): CloudChanged | undefined => {
+  try {
+    const parsed = cloudChangedSchema.safeParse(JSON.parse(payload))
+    return parsed.success ? parsed.data : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export const PG_PRESENCE_LOCK_NAMESPACE = 1095060563
 

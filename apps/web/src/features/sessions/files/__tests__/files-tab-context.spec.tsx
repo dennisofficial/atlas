@@ -18,7 +18,7 @@ const browsed: string[] = []
 const mirrorFile = {
   type: 'text' as const,
   path: 'plan.md',
-  content: '# Plan',
+  content: 'The plan',
   truncated: false,
   bytes: 6,
 }
@@ -193,7 +193,7 @@ describe('FilesTab context files', () => {
     const host = await mount(withOpen(runningValue(), 'sections/01.md', EPaneOpen.Context))
 
     expect(host.textContent).toContain('Context, sections/01.md')
-    expect(host.textContent).toContain('# Plan')
+    expect(host.textContent).toContain('The plan')
   })
 
   it('says quietly that a context file is not mirrored yet', async () => {
@@ -209,7 +209,7 @@ describe('FilesTab context files', () => {
     const host = await mount(withOpen(sleepingValue(), 'plan.md', EPaneOpen.Context))
 
     expect(host.textContent).toContain('Context, plan.md')
-    expect(host.textContent).toContain('# Plan')
+    expect(host.textContent).toContain('The plan')
     expect(podCalls).toEqual([])
   })
 
@@ -217,7 +217,7 @@ describe('FilesTab context files', () => {
     const host = await mount(withOpen(runningValue(), '/atlas/home/sessions/ses-1/context/plan.md'))
 
     expect(host.textContent).toContain('Context, plan.md')
-    expect(host.textContent).toContain('# Plan')
+    expect(host.textContent).toContain('The plan')
     expect(host.textContent).not.toContain('Disconnected')
     expect(podCalls).toEqual([])
     expect(browsed).toEqual([])
@@ -236,7 +236,7 @@ describe('FilesTab context files', () => {
       withOpen(runningValue(), '$ATLAS_CONTEXT_DIR/plan.md', EPaneOpen.Context),
     )
     expect(host.textContent).toContain('Context, plan.md')
-    expect(host.textContent).toContain('# Plan')
+    expect(host.textContent).toContain('The plan')
 
     const back = host.querySelector('[data-context-file] button')
     if (!(back instanceof HTMLElement)) throw new Error('back button missing')
@@ -255,7 +255,7 @@ describe('FilesTab context files', () => {
     const again = await mount(sleepingValue())
 
     expect(again.textContent).toContain('Context, plan.md')
-    expect(again.textContent).toContain('# Plan')
+    expect(again.textContent).toContain('The plan')
   })
 
   it('plays a video in the pane and downloads under the real file name', async () => {

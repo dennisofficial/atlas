@@ -1,10 +1,9 @@
-import { HookChain, ToolRegistry, type RegisteredHook } from '@dltech/atlas-agent'
+import { HookChain, ToolRegistry } from '@dltech/atlas-agent'
 import {
   EModelFallbackReason,
   TEAMMATE_AGENT_TYPE,
   pluginViewOf,
   projectDirectoryOfState,
-  type BeforeTurn,
   type EventBody,
   type EventDraft,
   type ThreadId,
@@ -19,7 +18,7 @@ import {
 } from '@dltech/atlas-plugin-sdk'
 
 import { worktreesOf } from './checkouts'
-import { cloudSyncHook } from './cloud-sync-hook'
+import { cloudSyncHooksOf, type CloudSyncHooks } from './cloud-sync-hook'
 import { ComposedPodRegistry } from './composed-registry'
 import { modelFellBackDraft } from './crew/model-fell-back'
 import { withDiscoveryTools } from './discovery'
@@ -240,10 +239,10 @@ const cloudSyncOf = (args: {
   runtime: SessionRuntime
   record: SessionRecord
   threadId: ThreadId
-}): RegisteredHook<BeforeTurn> | undefined => {
+}): CloudSyncHooks | undefined => {
   const { runtime } = args
   if (runtime.syncCloud === undefined) return undefined
-  return cloudSyncHook({
+  return cloudSyncHooksOf({
     record: args.record,
     syncCloud: (sync) => runtime.syncCloud?.(sync) ?? Promise.resolve(undefined),
     append: podAppendOf(args),
@@ -265,7 +264,7 @@ export const pluginPodOf = (args: {
   const cloudSync = cloudSyncOf(args)
   if (plugins === undefined) {
     const tools = withDiscoveryTools(args.runtime.tools)
-    const host = hostHooksOf({ declarations: () => tools.declarations(), cloudSync })
+    const host = hostHooksOf({ tools, cloudSync })
     const merged = mergeHooks([host, args.runtime.hooks ?? {}])
     const hooks = new HookChain({
       ...merged,
@@ -292,10 +291,11 @@ export const pluginPodOf = (args: {
   const hooks = pluginHooksOf({
     runtime: args.runtime,
     ctx,
-    declarations: () => tools.declarations(),
+    tools,
     cloudSync,
     ...(sync === undefined ? {} : { sync }),
   })
+  args.runtime.cloudChanged = (changed) => sync?.notifyEdited(changed)
   ctx.onDaemonEvent((frame) => plugins.pod.onDaemonEvent(frame))
   return { tools, hooks, ctx, ...(slash === undefined ? {} : { slash }) }
 }

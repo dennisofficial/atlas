@@ -1,8 +1,12 @@
 import { Module, type Provider } from '@nestjs/common'
+import { ECloudSetting } from '@dltech/atlas-core'
 import type { Db } from '@dltech/atlas-db'
+import type { LogPort } from '@dltech/atlas-observability'
 
+import { notifyCloudChanged } from '../bus/cloud-change-notifier'
 import type { AgentHostEnv } from '../config/env'
 import { mcpOauthCallbackOf } from '../mcp-oauth/callback'
+import { heldSessionsReachedBy } from '../mcp-oauth/held-sessions'
 import { BrowserReturnService } from '../browser-return/service'
 import { browserReturnsOf } from '../browser-return/from-env'
 import { BrowserReturnController } from '../browser-return/controller'
@@ -11,14 +15,26 @@ import { DaemonBundleController } from '../http/daemon-bundle.controller'
 import { HealthController } from '../http/health.controller'
 import { McpIconController } from '../http/mcp-icon.controller'
 import { McpOauthCallbackController } from '../http/mcp-oauth.controller'
+import { OauthClientMetadataController } from '../http/oauth-client-metadata.controller'
 import { CoreModule } from './core.module'
-import { AGENT_HOST_ENV, BROWSER_RETURN, CIPHER, DB, MCP_OAUTH_CALLBACK } from './tokens'
+import { AGENT_HOST_ENV, BROWSER_RETURN, CIPHER, DB, LOG, MCP_OAUTH_CALLBACK } from './tokens'
 
 const mcpOauthCallbackProvider: Provider = {
   provide: MCP_OAUTH_CALLBACK,
-  useFactory: (db: Db, cipher: SecretCipher, returns: BrowserReturnService) =>
-    mcpOauthCallbackOf({ db, cipher, returns }),
-  inject: [DB, CIPHER, BROWSER_RETURN],
+  useFactory: (db: Db, cipher: SecretCipher, returns: BrowserReturnService, log: LogPort) =>
+    mcpOauthCallbackOf({
+      db,
+      cipher,
+      returns,
+      log,
+      heldSessionsOf: (server) => heldSessionsReachedBy({ db, server }),
+      onGranted: ({ sessionId }) =>
+        notifyCloudChanged({
+          db,
+          change: { sessionId, settings: [ECloudSetting.McpServers] },
+        }),
+    }),
+  inject: [DB, CIPHER, BROWSER_RETURN, LOG],
 }
 
 const browserReturnProvider: Provider = {
@@ -35,6 +51,7 @@ const browserReturnProvider: Provider = {
     DaemonBundleController,
     McpOauthCallbackController,
     McpIconController,
+    OauthClientMetadataController,
     BrowserReturnController,
   ],
   providers: [mcpOauthCallbackProvider, browserReturnProvider],

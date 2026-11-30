@@ -7,7 +7,12 @@ import type { AddressInfo } from 'node:net'
 
 import { BrowserReturnController } from '../../browser-return/controller'
 import type { BrowserReturnService } from '../../browser-return/service'
-import { BROWSER_RETURN, MCP_OAUTH_CALLBACK, SESSION_STREAM } from '../../host/tokens'
+import {
+  AGENT_HOST_ENV,
+  BROWSER_RETURN,
+  MCP_OAUTH_CALLBACK,
+  SESSION_STREAM,
+} from '../../host/tokens'
 import type { CallbackHandler } from '../../mcp-oauth/callback'
 import { createSessionStream, type SessionStream } from '../../stream/session-stream'
 import { FakeTimers } from '../../stream/__tests__/fake-timers'
@@ -15,8 +20,10 @@ import { createUserSlots } from '../../stream/user-slots'
 import { configureHttp } from '../configure-http'
 import { HealthController } from '../health.controller'
 import { McpOauthCallbackController } from '../mcp-oauth.controller'
+import { OauthClientMetadataController } from '../oauth-client-metadata.controller'
 
 export const TRUSTED_ORIGIN = 'https://byatlas.io'
+export const PUBLIC_URL = 'https://api.byatlas.io'
 
 export type RunningHttpApp = {
   url: string
@@ -40,9 +47,15 @@ class HttpTestModule {
   static forEnv(args: { trustedOrigins: string[]; stream: SessionStream }): DynamicModule {
     return {
       module: HttpTestModule,
-      controllers: [HealthController, McpOauthCallbackController, BrowserReturnController],
+      controllers: [
+        HealthController,
+        McpOauthCallbackController,
+        OauthClientMetadataController,
+        BrowserReturnController,
+      ],
       providers: [
         { provide: SESSION_STREAM, useValue: args.stream },
+        { provide: AGENT_HOST_ENV, useValue: { publicUrl: PUBLIC_URL } },
         { provide: MCP_OAUTH_CALLBACK, useValue: callbackOf },
         { provide: BROWSER_RETURN, useValue: browserReturnOf },
       ],

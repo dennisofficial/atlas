@@ -1,4 +1,5 @@
 import {
+  ECloudSetting,
   latestResourceIn,
   RESOURCES_VIEW,
   type EventDraft,
@@ -9,13 +10,7 @@ import type { z } from 'zod'
 
 import type { PluginPodContext } from './slots'
 
-export enum ECloudSetting {
-  McpServers = 'mcp-servers',
-  Skills = 'skills',
-  PersonalInstructions = 'personal-instructions',
-  Files = 'files',
-  Signing = 'signing',
-}
+export { ECloudSetting }
 
 export type ResourceWatch = {
   roots: readonly string[]
@@ -28,6 +23,7 @@ export type PodResource<T> = {
   watch?: ((directory: string) => ResourceWatch) | undefined
   cloud?: readonly ECloudSetting[] | undefined
   background?: boolean | undefined
+  awaitsCloudChange?: boolean | undefined
   announces?: readonly string[] | undefined
   announce?(value: T, ctx: PluginPodContext): readonly (EventDraft | PluginEventBody)[]
   stale?(value: T): boolean
