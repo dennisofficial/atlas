@@ -205,7 +205,7 @@ export class McpIconService {
   private resolveOnce(args: ResolveArgs): Promise<Resolution> {
     const running = this.inflight.get(args.host)
     if (running !== undefined) return running
-    const work = this.resolveFresh(args)
+    const work = this.resolveUnlessSettled(args)
       .then((resolution) => {
         if (resolution.transient === true) this.throttle.cool(args.host)
         return resolution
@@ -213,6 +213,14 @@ export class McpIconService {
       .finally(() => this.inflight.delete(args.host))
     this.inflight.set(args.host, work)
     return work
+  }
+
+  private async resolveUnlessSettled(args: ResolveArgs): Promise<Resolution> {
+    const latest = await this.rows.read(args.host)
+    if (latest !== undefined && this.isCurrent({ row: latest, serverRef: args.serverRef })) {
+      return { row: latest }
+    }
+    return await this.resolveFresh({ ...args, known: latest ?? args.known })
   }
 
   private async resolveFresh(args: ResolveArgs): Promise<Resolution> {
