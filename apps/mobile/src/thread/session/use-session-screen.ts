@@ -32,6 +32,8 @@ import { useSession } from './use-session'
 import { useSessionSyncStatus } from './use-session-sync-status'
 import { useSessionNameOf } from './use-session-name-of'
 import { useSessionRows } from './use-session-rows'
+import type { McpIcons } from '../components/mcp-icons'
+import { useMcpIcons } from './use-mcp-icons'
 import { useThreadView } from './use-thread-view'
 import { useSessionCommands, type SessionCommands } from './use-session-commands'
 import { useOperatorRequest, type OperatorRequestControl } from './use-operator-request'
@@ -54,6 +56,7 @@ export type SessionScreen = ThreadView & {
   blocking: BlockingCommand | undefined
   startFailure: { reason: string | undefined } | undefined
   workHint: string | undefined
+  mcpIcons: McpIcons
   loaded: boolean
   fromCache: boolean
   catchingUp: boolean
@@ -101,6 +104,7 @@ export function useSessionScreen(args: {
   const operator = useOperatorRequest({ api, sessionId, events: snapshot.foldable })
   const [now, setNow] = useState(() => Date.now())
   const view = useThreadView({ snapshot, now })
+  const mcpIcons = useMcpIcons(snapshot.view)
   const requested = useRequestedCommand(snapshot)
   const boot = useMemo(
     () =>
@@ -285,6 +289,7 @@ export function useSessionScreen(args: {
     workHint: workHintOf(snapshot.status),
     loaded,
     agentLinks,
+    mcpIcons,
     fromCache: snapshot.fromCache,
     catchingUp: syncStatus.catchingUp,
     failedToLoad: snapshot.error !== undefined,

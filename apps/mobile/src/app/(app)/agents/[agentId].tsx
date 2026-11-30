@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native'
 import { useContentWidth } from '../../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../../navigation/header-options'
 import { SessionSkeleton } from '../../../thread/components/session-skeleton'
+import { McpIconsProvider } from '../../../thread/components/mcp-icons'
 import { Transcript } from '../../../thread/components/transcript'
 import type { ThreadRow } from '../../../thread/rows'
 import { useAgentScreen } from '../../../thread/session/use-agent-screen'
@@ -49,17 +50,19 @@ export default function AgentScreen() {
           barWidth,
         })}
       />
-      <Transcript
-        rows={agent.loaded ? agent.rows : NO_ROWS}
-        working={agent.loaded && agent.turnRunning}
-        placeholder={placeholder}
-        now={agent.now}
-        threadId={agentId}
-        sessionId={sessionId}
-        onLoadOlder={agent.loadOlder}
-        agentLinks={agent.agentLinks}
-        onOpenAgent={handleOpenAgent}
-      />
+      <McpIconsProvider icons={agent.mcpIcons}>
+        <Transcript
+          rows={agent.loaded ? agent.rows : NO_ROWS}
+          working={agent.loaded && agent.turnRunning}
+          placeholder={placeholder}
+          now={agent.now}
+          threadId={agentId}
+          sessionId={sessionId}
+          onLoadOlder={agent.loadOlder}
+          agentLinks={agent.agentLinks}
+          onOpenAgent={handleOpenAgent}
+        />
+      </McpIconsProvider>
     </View>
   )
 }

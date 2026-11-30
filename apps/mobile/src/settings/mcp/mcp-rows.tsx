@@ -17,6 +17,7 @@ import { EMcpTransportKind, type McpOauthServer } from '@dltech/atlas-wire/web'
 import { Ellipsis } from 'lucide-react-native'
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native'
 
+import { McpServerMark } from '../../thread/components/mcp-server-mark'
 import { signInTargetOf } from './sign-in-target'
 import type { McpControls } from './use-mcp'
 
@@ -108,6 +109,7 @@ export const ServerRow = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => (
   <CardRow>
     <View style={styles.copy}>
       <View style={styles.head}>
+        <McpServerMark server={row.id} icon={row.icon} />
         <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
           {row.id}
         </Text>

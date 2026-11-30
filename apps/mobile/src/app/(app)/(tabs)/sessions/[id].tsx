@@ -35,6 +35,7 @@ import { OperatorRequestDock } from '../../../../thread/components/operator-requ
 import { SessionTitle } from '../../../../thread/components/session-title'
 import { StartFailedCard } from '../../../../thread/components/start-failed-card'
 import { SessionSkeleton } from '../../../../thread/components/session-skeleton'
+import { McpIconsProvider } from '../../../../thread/components/mcp-icons'
 import { Transcript } from '../../../../thread/components/transcript'
 import { selectedSessionStore } from '../../../../sessions/selected-session'
 import { paneWidthOf } from '../../../../sessions/drawer-layout'
@@ -151,26 +152,28 @@ export default function SessionScreen() {
         }}
       />
       <View style={styles.content}>
-        <Transcript
-          rows={session.loaded ? transcriptRows : NO_ROWS}
-          working={session.loaded && session.turnRunning}
-          placeholder={placeholder}
-          now={session.now}
-          boot={session.loaded ? session.boot : null}
-          onRetryBoot={() => void session.retry()}
-          threadId={id}
-          sessionId={id}
-          onLoadOlder={session.loadOlder}
-          agentLinks={session.agentLinks}
-          sessionNameOf={session.sessionNameOf}
-          onOpenAgent={handleOpenAgent}
-          bottomInset={bottomInset}
-          queued={session.loaded ? queuedTurns : undefined}
-          background={session.loaded ? session.background : undefined}
-          messageActions={session.messageActions}
-          onSignInAgain={handleSignInAgain}
-          workHint={session.workHint}
-        />
+        <McpIconsProvider icons={session.mcpIcons}>
+          <Transcript
+            rows={session.loaded ? transcriptRows : NO_ROWS}
+            working={session.loaded && session.turnRunning}
+            placeholder={placeholder}
+            now={session.now}
+            boot={session.loaded ? session.boot : null}
+            onRetryBoot={() => void session.retry()}
+            threadId={id}
+            sessionId={id}
+            onLoadOlder={session.loadOlder}
+            agentLinks={session.agentLinks}
+            sessionNameOf={session.sessionNameOf}
+            onOpenAgent={handleOpenAgent}
+            bottomInset={bottomInset}
+            queued={session.loaded ? queuedTurns : undefined}
+            background={session.loaded ? session.background : undefined}
+            messageActions={session.messageActions}
+            onSignInAgain={handleSignInAgain}
+            workHint={session.workHint}
+          />
+        </McpIconsProvider>
         {session.loaded ? (
           <KeyboardDock overlay>
             <View onLayout={handleDockLayout}>

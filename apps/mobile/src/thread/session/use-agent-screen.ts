@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../auth/auth-provider'
 import { agentLinksOf, type AgentLinks } from './agent-links'
 import { sameAgentLinks, useStable } from './stable-values'
+import type { McpIcons } from '../components/mcp-icons'
 import type { ThreadView } from './rows'
 import { useSession } from './use-session'
+import { useMcpIcons } from './use-mcp-icons'
 import { useThreadView } from './use-thread-view'
 
 const TICK_MS = 1_000
@@ -15,6 +17,7 @@ export type AgentScreen = ThreadView & {
   now: number
   title: string
   agentLinks: AgentLinks
+  mcpIcons: McpIcons
   loaded: boolean
   failedToLoad: boolean
   loadOlder: () => Promise<number>
@@ -37,6 +40,7 @@ export function useAgentScreen(args: {
   )
   const working = agent?.running ?? false
   const view = useThreadView({ snapshot: child.snapshot, now })
+  const mcpIcons = useMcpIcons(parent.snapshot.view)
   const agentLinks = useStable({
     value: useMemo(() => agentLinksOf({ events: child.snapshot.events }), [child.snapshot.events]),
     same: sameAgentLinks,
@@ -58,6 +62,7 @@ export function useAgentScreen(args: {
     now,
     title: agentLabelOf(agent),
     agentLinks,
+    mcpIcons,
     loaded,
     failedToLoad: child.snapshot.error !== undefined && child.snapshot.events.length === 0,
     loadOlder: child.loadOlder,
