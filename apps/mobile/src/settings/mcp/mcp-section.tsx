@@ -8,16 +8,10 @@ import { useAuth } from '../../auth/auth-provider'
 import { EResourceState } from '../api-resource-state'
 import { InheritedLayers } from '../inherited-layers'
 import { ActionRow, NavRow, Section, StatusRows } from '../settings-parts'
+import { NoteRow } from '../note-row'
 import { mcpAddParamsOf } from './mcp-add-scope'
 import { ServerRow } from './mcp-rows'
 import { useMcp, useMcpLayers } from './use-mcp'
-
-const labelOf = (scope: McpScope): string => {
-  if (scope.kind === 'project') return 'Project servers override your group and personal servers.'
-  if (scope.kind === 'group')
-    return 'Group servers reach every project in this group and override your personal servers.'
-  return 'Servers saved to your account. Project and group servers override them.'
-}
 
 const addHrefOf = (scope: McpScope) => ({
   pathname: '/settings/mcp-add' as const,
@@ -79,11 +73,6 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
               : undefined,
         }}
       />
-      {scope.kind === 'user' ? (
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          {labelOf(scope)}
-        </Text>
-      ) : null}
       {mcp.notice === undefined ? null : (
         <Text size={ETextRole.Sm} tone={mcp.notice.ok ? ETextTone.Muted : ETextTone.Destructive}>
           {mcp.notice.message}
@@ -97,15 +86,14 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
           failure="MCP servers could not be loaded."
         />
       ) : null}
-      {mcp.state !== EResourceState.Ready ? null : mcp.rows.length === 0 ? (
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          No MCP servers yet. Add one to give threads extra tools.
-        </Text>
-      ) : (
+      {mcp.state !== EResourceState.Ready ? null : (
         <Section title="Servers">
-          {mcp.rows.map((row) => (
-            <ServerRow key={row.id} mcp={mcp} row={row} />
-          ))}
+          {mcp.rows.length === 0 ? (
+            <NoteRow text="No MCP servers yet. Add one to give threads extra tools." />
+          ) : (
+            mcp.rows.map((row) => <ServerRow key={row.id} mcp={mcp} row={row} />)
+          )}
+          <ActionRow label="Add MCP server" onPress={handleAdd} />
         </Section>
       )}
       {scope.kind === 'user' ? null : (
@@ -119,9 +107,6 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
       {scope.kind === 'user' ? null : (
         <InheritedServers layers={layers} own={own} ownId={scope.id} />
       )}
-      <Section>
-        <ActionRow label="Add MCP server" onPress={handleAdd} />
-      </Section>
     </>
   )
 }

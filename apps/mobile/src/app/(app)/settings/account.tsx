@@ -32,7 +32,7 @@ import { SettingsScroll } from '../../../settings/settings-scroll'
 import { useApiResource } from '../../../settings/use-api-resource'
 import { webOrigin } from '../../../config'
 
-const NOT_AVAILABLE = '—'
+const NOT_AVAILABLE = 'Not available'
 
 const titlesOf = (row: ISignInMethodRow): { title: string; message: string } => {
   if (row.provider === ESignInMethodProvider.Google) {
@@ -123,20 +123,19 @@ const AccountContent = ({
         <Row label="Name" value={data.name} />
         <Row label="Email" value={data.email} />
         <Row label="GitHub" value={data.githubLogin ?? 'Not connected'} mono />
-        <Row label="Threads" value={NOT_AVAILABLE} mono />
         <Row label="Member since" value={data.memberSince ?? NOT_AVAILABLE} />
       </Section>
       <Section title="Sign-in methods">
         {rows.map((row) => (
           <CardRow key={row.provider}>
             <View style={styles.method}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Text size={ETextRole.Sm}>{row.label}</Text>
+              <View style={styles.methodTitle}>
+                <Text size={ETextRole.Base}>{row.label}</Text>
                 <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
                   {row.badge}
                 </Text>
               </View>
-              <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
+              <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
                 {row.description}
               </Text>
             </View>
@@ -236,6 +235,12 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   method: {
     flexShrink: 1,
-    gap: space(0.5),
+    gap: space(1),
+  },
+  methodTitle: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space(2),
   },
 })

@@ -3,7 +3,7 @@ import {
   charCountOf,
   type TInstructionsDoc,
 } from '@dltech/atlas-client/settings'
-import { Button, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
+import { ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import * as Clipboard from 'expo-clipboard'
 import { Stack, useNavigation, usePreventRemove } from 'expo-router'
@@ -13,7 +13,8 @@ import type { ReactNode } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 
 import { confirmAction } from './confirm-action'
-import { ActionRow, EActionTone, Section } from './settings-parts'
+import { SaveFooter } from './save-footer'
+import { ActionRow, Section } from './settings-parts'
 
 export const InstructionsEditor = ({
   doc,
@@ -94,45 +95,40 @@ export const InstructionsEditor = ({
           unstable_headerRightItems: Platform.OS === 'ios' ? () => [saveItem] : undefined,
         }}
       />
-      <View style={styles.section}>
-        <Input
-          value={text}
-          onChangeText={handleChange}
-          multiline
-          accessibilityLabel="Instructions"
-          placeholder="Write what the agent should know in every thread."
-          style={styles.editor}
-        />
-        <Text size={ETextRole.Sm} tone={count.over ? ETextTone.Destructive : ETextTone.Muted}>
-          {count.text}
+      <Section
+        title="Instructions"
+        accessory={
+          <Text size={ETextRole.Xs} tone={count.over ? ETextTone.Destructive : ETextTone.Muted}>
+            {count.text}
+          </Text>
+        }
+      >
+        <View style={styles.editor}>
+          <Input
+            value={text}
+            onChangeText={handleChange}
+            multiline
+            accessibilityLabel="Instructions"
+            placeholder="Write what the agent should know in every thread."
+            style={styles.input}
+          />
+        </View>
+        {dirty ? (
+          <SaveFooter saving={saving} onSave={() => void handleSave()} onDiscard={handleDiscard} />
+        ) : null}
+      </Section>
+      {failure === null ? null : (
+        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
+          {failure}
         </Text>
-        <Button
-          label="Save"
-          stretch
-          loading={saving}
-          disabled={!canSave}
-          onPress={() => void handleSave()}
-        />
-        {failure === null ? null : (
-          <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-            {failure}
-          </Text>
-        )}
-        {notice === null ? null : (
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {notice}
-          </Text>
-        )}
-      </View>
+      )}
+      {notice === null ? null : (
+        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
+          {notice}
+        </Text>
+      )}
       <Section>
         <ActionRow label="Copy instructions" onPress={() => void handleCopy()} />
-        {dirty ? (
-          <ActionRow
-            label="Discard changes"
-            tone={EActionTone.Destructive}
-            onPress={handleDiscard}
-          />
-        ) : null}
       </Section>
       {inherited}
     </>
@@ -140,10 +136,10 @@ export const InstructionsEditor = ({
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: space(2),
-  },
   editor: {
-    minHeight: 320,
+    padding: space(3),
+  },
+  input: {
+    minHeight: 240,
   },
 })

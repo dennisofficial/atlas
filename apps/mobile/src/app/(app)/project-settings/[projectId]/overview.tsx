@@ -1,6 +1,5 @@
 import {
   identityOf,
-  overviewDraftIsValid,
   overviewDraftOf,
   overviewDraftsEqual,
   overviewSaveBodyOf,
@@ -8,11 +7,10 @@ import {
   type IProjectOverviewDraft,
 } from '@dltech/atlas-client/settings'
 import type { Project, ProjectGroup, ProjectUpdate } from '@dltech/atlas-wire/web'
-import { Button, EFontFamily, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
+import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Alert, Platform, StyleSheet, View } from 'react-native'
+import { Alert, Platform } from 'react-native'
 
 import { useAuth } from '../../../../auth/auth-provider'
 import { useGroupsData } from '../../../../groups/use-groups'
@@ -27,6 +25,11 @@ import {
   Section,
   StatusRows,
 } from '../../../../settings/settings-parts'
+import { FieldRow } from '../../../../settings/field-row'
+import { SaveFooter } from '../../../../settings/save-footer'
+import { SaveStatus } from '../../../../settings/save-status'
+import { ESaveState } from '../../../../settings/autosave-run'
+import { useAutosave } from '../../../../settings/use-autosave'
 import { SettingsScroll } from '../../../../settings/settings-scroll'
 
 const confirmDelete = ({ name, onConfirm }: { name: string; onConfirm: () => void }) => {
@@ -58,8 +61,7 @@ const ProjectForm = ({
     pickedIndex?: string
   }>()
   const [draft, setDraft] = useState<IProjectOverviewDraft>(() => overviewDraftOf(project))
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { status, run } = useAutosave()
   const [failure, setFailure] = useState<string | null>(null)
   const identity = identityOf(project)
   useEffect(() => {
@@ -73,29 +75,14 @@ const ProjectForm = ({
         value: pickedRepository,
       }),
     }))
-    setSaved(false)
     router.setParams({ pickedRepository: undefined, pickedIndex: undefined })
   }, [pickedRepository, pickedIndex, project.repo])
   const dirty = !overviewDraftsEqual({ left: draft, right: overviewDraftOf(project) })
-  const invalid = !overviewDraftIsValid({ draft })
 
-  const handleChange = (next: IProjectOverviewDraft) => {
-    setDraft(next)
-    setSaved(false)
-  }
+  const handleChange = (next: IProjectOverviewDraft) => setDraft(next)
 
-  const handleSave = async () => {
-    setSaving(true)
-    setFailure(null)
-    try {
-      await onSave({ projectId: project.id, ...overviewSaveBodyOf({ project, draft }) })
-      setSaved(true)
-    } catch {
-      setFailure('The project could not be saved.')
-    } finally {
-      setSaving(false)
-    }
-  }
+  const handleSave = () =>
+    void run(() => onSave({ projectId: project.id, ...overviewSaveBodyOf({ project, draft }) }))
 
   const handleDelete = () => {
     if (api === undefined) return
@@ -112,71 +99,39 @@ const ProjectForm = ({
 
   return (
     <>
-      <View style={styles.form}>
-        <View style={styles.field}>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            Name
-          </Text>
-          <Input
-            value={draft.name}
-            onChangeText={(name) => handleChange({ ...draft, name })}
-            placeholder="Project name"
-            accessibilityLabel="Project name"
-          />
-          {identity.owner === '' ? null : (
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted} family={EFontFamily.Mono}>
-              {identity.owner} /
-            </Text>
-          )}
-        </View>
-        <View style={styles.field}>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            Description
-          </Text>
-          <Input
-            value={draft.description}
-            onChangeText={(description) => handleChange({ ...draft, description })}
-            placeholder="What this project is for"
-            accessibilityLabel="Project description"
-            multiline
-          />
-        </View>
-        <View style={styles.field}>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            Base branch
-          </Text>
-          <Input
-            value={draft.baseBranch}
-            onChangeText={(baseBranch) => handleChange({ ...draft, baseBranch })}
-            placeholder="Repository default branch"
-            accessibilityLabel="Base branch"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-        {dirty ? (
-          <Button label="Discard" onPress={() => handleChange(overviewDraftOf(project))} />
-        ) : null}
-        <Button
-          label="Save"
-          stretch
-          loading={saving}
-          disabled={!dirty || invalid || saving}
-          onPress={() => void handleSave()}
+      <Section title="Project" accessory={<SaveStatus status={status} />}>
+        <FieldRow
+          label="Name"
+          hint={identity.owner === '' ? undefined : `${identity.owner} /`}
+          value={draft.name}
+          onChangeText={(name) => handleChange({ ...draft, name })}
+          placeholder="Project name"
         />
-        {failure === null ? null : (
-          <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-            {failure}
-          </Text>
-        )}
-        {saved && !dirty ? (
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            Project saved.
-          </Text>
+        <FieldRow
+          label="Description"
+          value={draft.description}
+          onChangeText={(description) => handleChange({ ...draft, description })}
+          placeholder="What this project is for"
+          multiline
+        />
+        <FieldRow
+          label="Base branch"
+          value={draft.baseBranch}
+          onChangeText={(baseBranch) => handleChange({ ...draft, baseBranch })}
+          placeholder="Repository default branch"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        {dirty ? (
+          <SaveFooter
+            saving={status.state === ESaveState.Saving}
+            onSave={handleSave}
+            onDiscard={() => handleChange(overviewDraftOf(project))}
+          />
         ) : null}
-      </View>
+      </Section>
       <Section title="Repository">
-        <Row label="GitHub repository" value={project.repo ?? 'No repository connected'} mono />
+        <Row label="GitHub" value={project.repo ?? 'No repository connected'} mono />
       </Section>
       <GroupChoice project={project} groups={groups} onAssigned={onReload} />
       <RepositoryFields
@@ -185,9 +140,14 @@ const ProjectForm = ({
         draft={draft}
         onDraft={handleChange}
       />
-      <Section title="Danger zone">
+      <Section>
         <ActionRow label="Delete project" tone={EActionTone.Destructive} onPress={handleDelete} />
       </Section>
+      {failure === null ? null : (
+        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
+          {failure}
+        </Text>
+      )}
     </>
   )
 }
@@ -224,12 +184,3 @@ export default function ProjectOverviewScreen() {
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  form: {
-    gap: space(2),
-  },
-  field: {
-    gap: space(1.5),
-  },
-})

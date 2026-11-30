@@ -1,5 +1,4 @@
-import { INSTRUCTIONS_CHAR_LIMIT, INSTRUCTIONS_DESCRIPTION } from '@dltech/atlas-client/settings'
-import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
+import { INSTRUCTIONS_CHAR_LIMIT } from '@dltech/atlas-client/settings'
 
 import { useAuth } from '../../../auth/auth-provider'
 import { InstructionsEditor } from '../../../settings/instructions-editor'
@@ -31,12 +30,7 @@ export default function PersonalInstructionsScreen() {
         failure="These instructions could not be loaded."
       />
       {data === null ? null : (
-        <>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {INSTRUCTIONS_DESCRIPTION}
-          </Text>
-          <InstructionsEditor doc={data} limit={INSTRUCTIONS_CHAR_LIMIT} onSave={handleSave} />
-        </>
+        <InstructionsEditor doc={data} limit={INSTRUCTIONS_CHAR_LIMIT} onSave={handleSave} />
       )}
     </SettingsScroll>
   )

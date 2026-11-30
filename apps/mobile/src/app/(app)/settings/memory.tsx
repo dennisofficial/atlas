@@ -1,6 +1,5 @@
 import {
   MEMORY_ALL_TYPES,
-  MEMORY_PAGE_DESCRIPTION,
   MEMORY_TYPE_FILTER_OPTIONS,
   MEMORY_DELETE_TAIL,
   memoryDeleteTitleOf,
@@ -24,16 +23,16 @@ import {
   ETextTone,
   Text,
 } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack } from 'expo-router'
 import { useState } from 'react'
-import { Platform, StyleSheet } from 'react-native'
+import { Platform } from 'react-native'
 
 import { useReloadOnFocus } from '../../../skills/use-reload-on-focus'
 import { useAuth } from '../../../auth/auth-provider'
 import { ChoiceRow } from '../../../settings/choice-row'
 import { confirmAction } from '../../../settings/confirm-action'
 import { deleteMemoryEntry, loadMemoryGroups } from '../../../settings/memory-api'
+import { NoteRow } from '../../../settings/note-row'
 import { MemoryRowView } from '../../../settings/memory-row'
 import { ActionRow, EActionTone, Section, StatusRows } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
@@ -184,9 +183,6 @@ const MemoryContent = ({
           },
         }}
       />
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        {MEMORY_PAGE_DESCRIPTION}
-      </Text>
       <Section title="Scope">
         <ChoiceRow
           label="Scope"
@@ -194,9 +190,7 @@ const MemoryContent = ({
           options={memoryScopeOptionsOf(groups)}
           onChange={handleGroupChange}
         />
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.hint}>
-          {memoryScopeHintOf(group)}
-        </Text>
+        <NoteRow text={memoryScopeHintOf(group)} />
       </Section>
       {failure === null ? null : (
         <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
@@ -222,11 +216,13 @@ const MemoryContent = ({
           onChange={handleTypeChange}
         />
         {visible.length === 0 ? (
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.hint}>
-            {group.memories.length === 0
-              ? 'No memories in this scope yet. The agent writes one when it learns something worth keeping.'
-              : 'No memories match. Try a different search or clear the type filter.'}
-          </Text>
+          <NoteRow
+            text={
+              group.memories.length === 0
+                ? 'No memories in this scope yet. The agent writes one when it learns something worth keeping.'
+                : 'No memories match. Try a different search or clear the type filter.'
+            }
+          />
         ) : (
           visible.map((entry) => (
             <MemoryRowView
@@ -268,10 +264,3 @@ export default function MemoryScreen() {
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  hint: {
-    paddingHorizontal: space(4),
-    paddingVertical: space(1),
-  },
-})

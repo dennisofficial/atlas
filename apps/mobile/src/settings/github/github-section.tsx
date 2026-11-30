@@ -124,7 +124,7 @@ const GithubStatus = ({
     <>
       <CardRow>
         <View style={styles.copy}>
-          <Text size={ETextRole.Sm}>GitHub</Text>
+          <Text size={ETextRole.Base}>GitHub</Text>
           <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
             {login === null ? 'Disconnected' : `Connected as ${login}`}
           </Text>
@@ -212,6 +212,7 @@ const styles = StyleSheet.create({
   },
   capabilities: {
     flexDirection: 'row',
+    flexShrink: 1,
     flexWrap: 'wrap',
     gap: space(2),
   },

@@ -10,7 +10,7 @@ export const SettingsStack = ({
   children,
 }: {
   title: string
-  description: string
+  description?: string
   accessory?: ReactNode
   children: ReactNode
 }) => (
@@ -22,9 +22,11 @@ export const SettingsStack = ({
         </Text>
         {accessory}
       </View>
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        {description}
-      </Text>
+      {description === undefined ? null : (
+        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
+          {description}
+        </Text>
+      )}
     </View>
     {children}
   </View>

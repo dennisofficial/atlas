@@ -1,21 +1,25 @@
 import { prCommentEditorChanges, prCommentEditorsOf } from '@dltech/atlas-client/settings'
 import { decodeSettingValue, ERepoTracking, type Project } from '@dltech/atlas-wire/web'
-import { Button, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../../../auth/auth-provider'
 import { EResourceState } from '../../../../settings/api-resource-state'
-import { Row, Section, StatusRows } from '../../../../settings/settings-parts'
+import { Section, StatusRows } from '../../../../settings/settings-parts'
+import { CardRow } from '@dltech/atlas-ui-native'
+import { RowCopy } from '../../../../settings/row-copy'
+import { ESaveState } from '../../../../settings/autosave-run'
+import { FieldRow } from '../../../../settings/field-row'
+import { SaveFooter } from '../../../../settings/save-footer'
+import { SaveStatus } from '../../../../settings/save-status'
+import { useAutosave } from '../../../../settings/use-autosave'
 import { SettingsScroll } from '../../../../settings/settings-scroll'
 import { useApiResource } from '../../../../settings/use-api-resource'
 
 const TRACKING_LABELS: Record<ERepoTracking, string> = {
   [ERepoTracking.App]: 'App webhook',
   [ERepoTracking.User]: 'User webhook',
-  [ERepoTracking.Polled]: 'Polled — refreshes every 60s while open',
+  [ERepoTracking.Polled]: 'Polled, refreshes every 60s while open',
 }
 
 const LOGIN_HINT = 'Comma-separated GitHub logins. A bot’s [bot] suffix is optional.'
@@ -28,12 +32,14 @@ const TrackingSection = ({ project }: { project: Project }) => {
   return (
     <Section title="Tracking">
       {repos.map((binding) => (
-        <Row
-          key={binding.repo}
-          label={binding.branch === undefined ? binding.repo : `${binding.repo}, ${binding.branch}`}
-          value={TRACKING_LABELS[binding.tracking]}
-          mono
-        />
+        <CardRow key={binding.repo}>
+          <RowCopy
+            label={
+              binding.branch === undefined ? binding.repo : `${binding.repo}, ${binding.branch}`
+            }
+            detail={TRACKING_LABELS[binding.tracking]}
+          />
+        </CardRow>
       ))}
     </Section>
   )
@@ -48,58 +54,41 @@ const CommentEditors = ({
 }) => {
   const saved = prCommentEditorsOf(values)
   const [draft, setDraft] = useState(saved)
-  const [saving, setSaving] = useState(false)
+  const { status, run } = useAutosave()
   const dirty = draft.muted !== saved.muted || draft.urgent !== saved.urgent
 
-  const handleSave = async () => {
-    setSaving(true)
-    try {
-      await onSave(draft)
-    } finally {
-      setSaving(false)
-    }
-  }
+  const handleSave = () => void run(() => onSave(draft))
+  const handleDiscard = () => setDraft(saved)
 
   return (
-    <View style={styles.form}>
-      <Section title="Comment edits">
-        <View style={styles.field}>
-          <Text size={ETextRole.Sm}>Muted comment editors</Text>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {`Edits by these authors never reach a subscribed thread. ${LOGIN_HINT}`}
-          </Text>
-          <Input
-            value={draft.muted}
-            onChangeText={(muted) => setDraft({ ...draft, muted })}
-            accessibilityLabel="Muted comment editors"
-            autoCapitalize="none"
-            autoCorrect={false}
-            multiline
-          />
-        </View>
-        <View style={styles.field}>
-          <Text size={ETextRole.Sm}>Urgent comment editors</Text>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {`Edits by these authors wake a subscribed thread at once. ${LOGIN_HINT}`}
-          </Text>
-          <Input
-            value={draft.urgent}
-            onChangeText={(urgent) => setDraft({ ...draft, urgent })}
-            accessibilityLabel="Urgent comment editors"
-            placeholder="No urgent editors"
-            autoCapitalize="none"
-            autoCorrect={false}
-            multiline
-          />
-        </View>
-      </Section>
-      <Button
-        label="Save comment editors"
-        loading={saving}
-        disabled={!dirty}
-        onPress={() => void handleSave()}
+    <Section title="Comment edits" accessory={<SaveStatus status={status} />}>
+      <FieldRow
+        label="Muted comment editors"
+        description={`Edits by these authors never reach a subscribed thread. ${LOGIN_HINT}`}
+        value={draft.muted}
+        onChangeText={(muted) => setDraft({ ...draft, muted })}
+        autoCapitalize="none"
+        autoCorrect={false}
+        multiline
       />
-    </View>
+      <FieldRow
+        label="Urgent comment editors"
+        description={`Edits by these authors wake a subscribed thread at once. ${LOGIN_HINT}`}
+        value={draft.urgent}
+        onChangeText={(urgent) => setDraft({ ...draft, urgent })}
+        placeholder="No urgent editors"
+        autoCapitalize="none"
+        autoCorrect={false}
+        multiline
+      />
+      {dirty ? (
+        <SaveFooter
+          saving={status.state === ESaveState.Saving}
+          onSave={handleSave}
+          onDiscard={handleDiscard}
+        />
+      ) : null}
+    </Section>
   )
 }
 
@@ -147,12 +136,3 @@ export default function ProjectPullRequestsScreen() {
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  form: {
-    gap: space(2),
-  },
-  field: {
-    gap: space(1.5),
-  },
-})

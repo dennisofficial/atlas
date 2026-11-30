@@ -4,23 +4,13 @@ import {
   type IProjectOverviewDraft,
 } from '@dltech/atlas-client/settings'
 import type { Project, ProjectGroup } from '@dltech/atlas-wire/web'
-import {
-  Button,
-  CardRow,
-  EButtonSize,
-  EButtonVariant,
-  ETextRole,
-  ETextTone,
-  Text,
-} from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
-import { StyleSheet, View } from 'react-native'
+import { Fragment } from 'react'
 
 import { useAuth } from '../auth/auth-provider'
 import { assignProjectGroup } from '../groups/use-groups'
 import { ChoiceRow } from '../settings/choice-row'
-import { NavRow, Section } from '../settings/settings-parts'
+import { ActionRow, EActionTone, NavRow, Section } from '../settings/settings-parts'
 
 const NO_GROUP = 'none'
 const GROUP_DESCRIPTION =
@@ -52,18 +42,13 @@ export const GroupChoice = ({
   }
 
   return (
-    <Section title="Group">
+    <Section title="Group" description={GROUP_DESCRIPTION}>
       <ChoiceRow
         label="Group"
         value={project.groupId ?? NO_GROUP}
         options={options}
         onChange={(next) => void handleChange(next)}
       />
-      <CardRow>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.hint}>
-          {GROUP_DESCRIPTION}
-        </Text>
-      </CardRow>
     </Section>
   )
 }
@@ -103,38 +88,22 @@ export const RepositoryFields = ({
   return (
     <Section title="Additional repositories">
       {repositories.map((repository, index) => (
-        <View key={`additional-${String(index)}`} style={styles.repository}>
+        <Fragment key={`additional-${String(index)}`}>
           <NavRow
             label={`Additional repository ${String(index + 1)}`}
             value={repository}
             onPress={() => handlePick(index)}
           />
-          <Button
+          <ActionRow
             label="Remove repository"
-            variant={EButtonVariant.Ghost}
-            size={EButtonSize.Sm}
+            tone={EActionTone.Destructive}
             onPress={() => handleRemove(index)}
           />
-        </View>
+        </Fragment>
       ))}
-      <CardRow>
-        <Button
-          label="Add repository"
-          variant={EButtonVariant.Outline}
-          size={EButtonSize.Sm}
-          disabled={!canAddAdditionalRepository({ repositories })}
-          onPress={() => handlePick(repositories.length)}
-        />
-      </CardRow>
+      {canAddAdditionalRepository({ repositories }) ? (
+        <ActionRow label="Add repository" onPress={() => handlePick(repositories.length)} />
+      ) : null}
     </Section>
   )
 }
-
-const styles = StyleSheet.create({
-  hint: {
-    flexShrink: 1,
-  },
-  repository: {
-    gap: space(1.5),
-  },
-})

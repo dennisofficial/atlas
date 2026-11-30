@@ -3,7 +3,6 @@ import {
   groupMemberSummaryOf,
   groupMembersOf,
   GROUP_DELETE_DESCRIPTION,
-  GROUP_DESCRIPTION,
 } from '@dltech/atlas-client/settings'
 import type { ProjectGroup } from '@dltech/atlas-wire/web'
 import {
@@ -28,10 +27,10 @@ import {
   ActionRow,
   EActionTone,
   NavRow,
-  Row,
   Section,
   StatusRows,
 } from '../../../settings/settings-parts'
+import { NoteRow } from '../../../settings/note-row'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 import { IOS_GROUP_SECTION_ROUTES } from '../../../settings/settings-routes'
 
@@ -54,7 +53,7 @@ const overviewHrefOf = ({ groupId }: { groupId: string }) => {
 
 const MemberRow = ({ name, onRemove }: { name: string; onRemove: () => void }) => (
   <CardRow>
-    <Text size={ETextRole.Sm} numberOfLines={1} style={styles.memberName}>
+    <Text size={ETextRole.Base} numberOfLines={1} style={styles.memberName}>
       {name}
     </Text>
     <Button
@@ -139,9 +138,6 @@ export default function GroupsScreen() {
               : () => <Button label="New group" size={EButtonSize.Sm} onPress={handleCreate} />,
         }}
       />
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        {GROUP_DESCRIPTION}
-      </Text>
       <StatusRows state={state} onRetry={reload} failure="Groups could not be loaded." />
       {failure === null ? null : (
         <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
@@ -150,29 +146,17 @@ export default function GroupsScreen() {
       )}
       {state !== EResourceState.Ready ? null : groups.length === 0 ? (
         <Section title="Groups">
-          <CardRow>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.emptyText}>
-              No groups yet. Group projects that share a stack, then set a secret, skill or MCP
-              server once for all of them.
-            </Text>
-          </CardRow>
-          <CardRow>
-            <Button
-              label="New group"
-              variant={EButtonVariant.Outline}
-              size={EButtonSize.Sm}
-              onPress={handleCreate}
-            />
-          </CardRow>
+          <NoteRow text="No groups yet. Group projects that share a stack, then set a secret, skill or MCP server once for all of them." />
+          <ActionRow label="New group" onPress={handleCreate} />
         </Section>
       ) : (
         groups.map((group) => {
           const members = groupMembersOf({ projects, groupId: group.id })
           return (
             <View key={group.id} style={styles.group}>
-              <Section title={group.name}>
-                <Row label="Projects" value={groupMemberSummaryOf(members.length)} />
+              <Section title={group.name} description={groupMemberSummaryOf(members.length)}>
                 <NavRow label="Open settings" onPress={() => handleOpen(group)} />
+                <NavRow label="Rename" onPress={() => handleRename(group)} />
                 {members.map((project) => (
                   <MemberRow
                     key={project.id}
@@ -185,7 +169,6 @@ export default function GroupsScreen() {
                 <NavRow label="Assign projects" onPress={() => handleAssign(group)} />
               </Section>
               <Section>
-                <NavRow label="Rename" onPress={() => handleRename(group)} />
                 <ActionRow
                   label="Delete group"
                   tone={EActionTone.Destructive}
@@ -205,9 +188,6 @@ const styles = StyleSheet.create({
     gap: space(4),
   },
   memberName: {
-    flexShrink: 1,
-  },
-  emptyText: {
     flexShrink: 1,
   },
 })

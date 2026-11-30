@@ -82,11 +82,13 @@ export const Row = ({
 
 export const NavRow = ({
   label,
+  detail,
   value,
   icon,
   onPress,
 }: {
   label: string
+  detail?: string
   value?: string
   icon?: LucideIcon
   onPress: () => void
@@ -97,9 +99,16 @@ export const NavRow = ({
       <CardRow>
         <View style={styles.leading}>
           {icon === undefined ? null : <Icon icon={icon} color={theme.mutedForeground} size={20} />}
-          <Text size={ETextRole.Base} numberOfLines={1} style={styles.label}>
-            {label}
-          </Text>
+          <View style={styles.label}>
+            <Text size={ETextRole.Base} numberOfLines={1}>
+              {label}
+            </Text>
+            {detail === undefined ? null : (
+              <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+                {detail}
+              </Text>
+            )}
+          </View>
         </View>
         <View style={styles.trailing}>
           {value === undefined ? null : (
@@ -202,6 +211,7 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
+    gap: space(0.5),
   },
   value: {
     flexShrink: 1,

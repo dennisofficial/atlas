@@ -19,12 +19,13 @@ import {
 } from '@dltech/atlas-ui-native'
 import { EOauthProvider } from '@dltech/atlas-wire/web'
 import { router, Stack, useFocusEffect } from 'expo-router'
-import { useCallback, useState } from 'react'
-import { Platform, View } from 'react-native'
+import { Fragment, useCallback, useState } from 'react'
+import { Platform } from 'react-native'
 import { useAuth } from '../../../auth/auth-provider'
 import { ChoiceRow } from '../../../settings/choice-row'
 import { ActionRow, NavRow, Section, StatusRows } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
+import { SettingsStack } from '../../../settings/settings-stack'
 import { useApiResource } from '../../../settings/use-api-resource'
 import { createProviderAccountsApi } from '../../../settings/providers/accounts-api'
 import { ProviderSignInPanel } from '../../../settings/providers/sign-in-panel'
@@ -54,11 +55,8 @@ function ProviderSection({
 }) {
   return (
     <>
-      <Section title={provider.name}>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={{ padding: 16 }}>
-          {provider.description}
-        </Text>
-        {accounts.length > 0 ? (
+      <Section title={provider.name} description={provider.description}>
+        {accounts.length > 1 ? (
           <ChoiceRow
             label="Account in use"
             value={active ?? ''}
@@ -70,9 +68,11 @@ function ProviderSection({
           />
         ) : null}
         {accounts.map((account) => (
-          <View key={account.id}>
+          <Fragment key={account.id}>
             <NavRow
-              label={`${account.email ?? account.label}${account.id === active ? ', In use' : ''}`}
+              label={account.email ?? account.label}
+              detail={providerAccountDetailOf({ account, provider })}
+              value={account.id === active ? 'In use' : undefined}
               onPress={() =>
                 router.push({
                   pathname: '/settings/provider-account',
@@ -80,15 +80,8 @@ function ProviderSection({
                 })
               }
             />
-            <Text
-              size={ETextRole.Xs}
-              tone={ETextTone.Muted}
-              style={{ paddingHorizontal: 16, paddingBottom: 12 }}
-            >
-              {providerAccountDetailOf({ account, provider })}
-            </Text>
             {account.kind === EAccountKind.Oauth ? <ProviderUsage accountId={account.id} /> : null}
-          </View>
+          </Fragment>
         ))}
         {provider.plan === undefined ? null : (
           <ActionRow
@@ -171,9 +164,6 @@ export default function ProvidersScreen() {
                 ),
         }}
       />
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        Where Atlas gets model access. Each provider uses one account: the one marked In use.
-      </Text>
       <StatusRows state={resource.state} onRetry={resource.reload} />
       {failure === '' ? null : (
         <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
@@ -183,8 +173,10 @@ export default function ProvidersScreen() {
       {resource.data === null
         ? null
         : [true, false].map((connected) => (
-            <View key={String(connected)} style={{ gap: 16 }}>
-              <Text size={ETextRole.Sm}>{connected ? 'Connected' : 'Add a provider'}</Text>
+            <SettingsStack
+              key={String(connected)}
+              title={connected ? 'Connected' : 'Add a provider'}
+            >
               {groups
                 .filter((group) => group.accounts.length > 0 === connected)
                 .map(({ provider, accounts }) => (
@@ -205,7 +197,7 @@ export default function ProvidersScreen() {
                     }}
                   />
                 ))}
-            </View>
+            </SettingsStack>
           ))}
     </SettingsScroll>
   )

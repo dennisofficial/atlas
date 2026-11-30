@@ -1,11 +1,10 @@
 import {
   ESettingsScopeKind,
   PROJECT_INHERITED_INSTRUCTIONS_DESCRIPTION,
-  PROJECT_INSTRUCTIONS_DESCRIPTION,
   inheritedInstructionsOf,
   type TSettingsScopeRef,
 } from '@dltech/atlas-client/settings'
-import { EFontFamily, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
+import { EFontFamily, ETextRole, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { PROJECT_INSTRUCTION_CHAR_LIMIT } from '@dltech/atlas-wire/web'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
@@ -68,29 +67,25 @@ export default function ProjectInstructionsScreen() {
         failure="These instructions could not be loaded."
       />
       {project.data === null ? null : (
-        <>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {PROJECT_INSTRUCTIONS_DESCRIPTION}
-          </Text>
-          <InstructionsEditor
-            doc={project.data}
-            limit={PROJECT_INSTRUCTION_CHAR_LIMIT}
-            onSave={handleSave}
-            inherited={layers.map((layer) => (
-              <Section key={layer.href} title={layer.label}>
-                <View style={styles.inherited}>
-                  <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-                    {PROJECT_INHERITED_INSTRUCTIONS_DESCRIPTION}
-                  </Text>
-                  <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
-                    {layer.text.trim()}
-                  </Text>
-                </View>
-                <NavRow label="Edit" onPress={() => router.push(routeOfScope(layer.scope))} />
-              </Section>
-            ))}
-          />
-        </>
+        <InstructionsEditor
+          doc={project.data}
+          limit={PROJECT_INSTRUCTION_CHAR_LIMIT}
+          onSave={handleSave}
+          inherited={layers.map((layer) => (
+            <Section
+              key={layer.href}
+              title={layer.label}
+              description={PROJECT_INHERITED_INSTRUCTIONS_DESCRIPTION}
+            >
+              <View style={styles.inherited}>
+                <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
+                  {layer.text.trim()}
+                </Text>
+              </View>
+              <NavRow label="Edit" onPress={() => router.push(routeOfScope(layer.scope))} />
+            </Section>
+          ))}
+        />
       )}
     </SettingsScroll>
   )
