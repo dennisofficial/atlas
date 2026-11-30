@@ -9,6 +9,10 @@ export const COMPOSER_INSET = space(2.5)
 
 export const COMPOSER_FIELD_BORDER = 1
 
+export const COMPOSER_TEXT_MIN_HEIGHT = 40
+
+export const COMPOSER_TEXT_MAX_HEIGHT = 160
+
 export const CHIP_RADIUS = concentricRadiusOf({ outer: COMPOSER_RADIUS, inset: COMPOSER_INSET })
 
 export const CHIP_REMOVE_INSET = space(1)

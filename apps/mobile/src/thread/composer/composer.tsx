@@ -16,7 +16,13 @@ import { StyleSheet, View } from 'react-native'
 import { mergeIntoDraft } from '../session/staged-send'
 import { GlassSurface } from '../../navigation/glass-surface'
 import { AttachmentChips } from './attachment-chips'
-import { COMPOSER_FIELD_BORDER, COMPOSER_INSET, COMPOSER_RADIUS } from './composer-shape'
+import {
+  COMPOSER_FIELD_BORDER,
+  COMPOSER_INSET,
+  COMPOSER_RADIUS,
+  COMPOSER_TEXT_MAX_HEIGHT,
+  COMPOSER_TEXT_MIN_HEIGHT,
+} from './composer-shape'
 import { DictationField } from './dictation/dictation-field'
 import { useComposerDictation } from './dictation/use-composer-dictation'
 import { AttachMenu } from './attach-menu'
@@ -270,8 +276,8 @@ const styles = StyleSheet.create({
     fontFamily: 'Geist_400Regular',
     fontSize: readingType.body.fontSize,
     lineHeight: readingType.body.lineHeight,
-    maxHeight: 160,
-    minHeight: 40,
+    maxHeight: COMPOSER_TEXT_MAX_HEIGHT,
+    minHeight: COMPOSER_TEXT_MIN_HEIGHT,
     paddingHorizontal: 0,
     paddingVertical: 0,
     textAlignVertical: 'top',

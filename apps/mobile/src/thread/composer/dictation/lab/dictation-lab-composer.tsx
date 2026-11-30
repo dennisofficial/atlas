@@ -5,7 +5,12 @@ import { StyleSheet, View } from 'react-native'
 
 import { GlassSurface } from '../../../../navigation/glass-surface'
 import { ComposerControls } from '../../composer-controls'
-import { COMPOSER_INSET, COMPOSER_RADIUS } from '../../composer-shape'
+import {
+  COMPOSER_INSET,
+  COMPOSER_RADIUS,
+  COMPOSER_TEXT_MAX_HEIGHT,
+  COMPOSER_TEXT_MIN_HEIGHT,
+} from '../../composer-shape'
 import { DictationField } from '../dictation-field'
 import { transcriptTextOf } from '../transcript-model'
 import type { IDictation } from '../use-dictation'
@@ -119,8 +124,8 @@ const styles = StyleSheet.create({
     fontFamily: 'Geist_400Regular',
     fontSize: readingType.body.fontSize,
     lineHeight: readingType.body.lineHeight,
-    maxHeight: 160,
-    minHeight: 40,
+    maxHeight: COMPOSER_TEXT_MAX_HEIGHT,
+    minHeight: COMPOSER_TEXT_MIN_HEIGHT,
     paddingHorizontal: 0,
     paddingVertical: 0,
     textAlignVertical: 'top',
