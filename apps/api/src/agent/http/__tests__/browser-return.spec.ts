@@ -24,11 +24,13 @@ describe('the browser return start link', () => {
     expect(start.headers.get('cache-control')).toBe('no-store')
   })
 
-  it('answers an expired start link with 410', async () => {
+  it('sends an expired start link back to the starting surface and never renders a page', async () => {
     const gone = await fetch(`${app.url}/return/start/gone`, { redirect: 'manual' })
 
-    expect(gone.status).toBe(410)
+    expect(gone.status).toBe(302)
+    expect(gone.headers.get('location')).toBe('atlas:///?atlasReturn=failed&atlasState=gone')
     expect(gone.headers.get('cache-control')).toBe('no-store')
-    expect(await gone.text()).toContain('expired')
+    expect(gone.headers.get('set-cookie')).toBeNull()
+    expect(await gone.text()).toBe('')
   })
 })

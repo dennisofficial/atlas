@@ -168,6 +168,7 @@ export class TakeOver {
           plane: deps.plane,
           threadId: args.threadId,
           views: deps.pluginViews,
+          foldVersion: deps.foldVersion,
           now: () => deps.timers.now(),
           ...(deps.log === undefined ? {} : { log: deps.log }),
         }),

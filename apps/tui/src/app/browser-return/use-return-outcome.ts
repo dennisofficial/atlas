@@ -1,6 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-import { browserReturns, type ReturnStore } from '@dltech/atlas-client/browser-return'
+import {
+  browserReturns,
+  cardOutcomeOf,
+  subscribeCard,
+  type ReturnStore,
+} from '@dltech/atlas-client/browser-return'
 import { returnOutcomeOf, type ReturnOutcome } from '@dltech/atlas-core'
 
 export const useReturnOutcome = (args: {
@@ -16,4 +21,15 @@ export const useReturnOutcome = (args: {
   )
 
   return useSyncExternalStore(subscribe, snapshotOf)
+}
+
+export const useCardOutcome = (args: {
+  key: string
+  durable: ReturnOutcome | undefined
+}): ReturnOutcome | undefined => {
+  const snapshotOf = useCallback(
+    () => cardOutcomeOf({ key: args.key, durable: args.durable }),
+    [args.key, args.durable],
+  )
+  return useSyncExternalStore(subscribeCard, snapshotOf)
 }

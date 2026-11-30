@@ -125,12 +125,15 @@ export const openChildren = async (args: {
   record: SessionRecord
   plane: ControlPlane
   sessionId: string
-  foldVersion?: string | undefined
   threadId: ThreadId
 }): Promise<readonly OpenChild[]> => {
   const state = args.record.eventCache().hostState()
   const crew = crewChildrenOf(state)
-  const facts = await childFactsOf({ ...args, children: crew })
+  const facts = await childFactsOf({
+    ...args,
+    foldVersion: args.record.eventCache().foldVersion(),
+    children: crew,
+  })
   const children = startedChildrenOf({ children: crew, facts })
   const open = children.filter((child) => child.settled === undefined)
   const pending =

@@ -4,52 +4,22 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 
 import { cipher } from '../../config/__tests__/config-reader.fixture'
-import { BrowserReturnService, type BrowserReturnServiceArgs } from '../service'
 import { BrowserReturnStore } from '../store'
+import {
+  CALLBACK_PATH,
+  CONNECTED,
+  PROVIDER_URL,
+  WEB_PATH,
+  returnFixtureOf,
+  sealedCookieOf,
+} from './service.fixture'
 
 const testDb = useTestDatabase()
+const { serviceOf, beginOf, rowOf } = returnFixtureOf(testDb)
 
-const NOW = new Date('2026-11-27T12:00:00.000Z')
-const PROVIDER_URL = 'https://mcp.example.com/authorize?state=pkce-1'
-const CALLBACK_PATH = '/mcp-oauth/callback'
-const WEB_PATH = '/settings/integrations'
 const OTHER_KEY = 'b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2'
 
-const CONNECTED = { result: EReturnResult.Connected }
 const FAILED = { result: EReturnResult.Failed, reason: 'the provider said no' }
-
-const serviceOf = (over: Partial<BrowserReturnServiceArgs> = {}): BrowserReturnService =>
-  new BrowserReturnService({
-    db: testDb().db,
-    cipher,
-    publicUrl: 'https://api.byatlas.io/v1',
-    webOrigin: 'https://byatlas.io',
-    now: () => NOW,
-    ...over,
-  })
-
-const beginOf = (
-  service: BrowserReturnService,
-  args: { state?: string; ttlMs?: number } = {},
-): Promise<{ startUrl: string; expiresAt: Date }> =>
-  service.begin({
-    flow: 'mcp',
-    state: args.state ?? 'state-1',
-    providerUrl: PROVIDER_URL,
-    callbackPath: CALLBACK_PATH,
-    webPath: WEB_PATH,
-    ttlMs: args.ttlMs,
-  })
-
-const rowOf = (state = 'state-1') => testDb().db.orm.public.BrowserReturnPending.first({ state })
-
-const sealedCookieOf = (args: { cipher: SecretCipher; body: unknown }): string =>
-  `atlas_return=${encodeURIComponent(args.cipher.encrypt(JSON.stringify(args.body)))}`
-
-const cookieBodyOf = (setCookie: string): unknown => {
-  const raw = setCookie.slice(setCookie.indexOf('=') + 1, setCookie.indexOf(';'))
-  return JSON.parse(cipher.decrypt(decodeURIComponent(raw)))
-}
 
 describe('BrowserReturnService.begin', () => {
   it('seals the provider url and links the start on the public origin', async () => {
@@ -84,61 +54,6 @@ describe('BrowserReturnService.begin', () => {
     await beginOf(serviceOf())
 
     expect(await rowOf('state-old')).toBeNull()
-  })
-})
-
-describe('BrowserReturnService.start', () => {
-  it('sends the browser to the provider with a sealed cookie scoped to the callback', async () => {
-    const service = serviceOf()
-    await beginOf(service)
-
-    const answer = await service.start({ state: 'state-1', surface: 'ios', port: '53682' })
-
-    if (answer.kind !== 'redirect') throw new Error('an open link must redirect')
-    expect(answer.location).toBe(PROVIDER_URL)
-    expect(answer.cookie).toContain(`Path=${CALLBACK_PATH}`)
-    expect(answer.cookie).toContain('HttpOnly')
-    expect(answer.cookie).toContain('Secure')
-    expect(answer.cookie).toContain('SameSite=Lax')
-    expect(answer.cookie).toContain('Max-Age=600')
-    expect(cookieBodyOf(answer.cookie)).toEqual({ state: 'state-1', surface: 'ios' })
-    const row = await rowOf()
-    expect(row?.surface).toBe('ios')
-    expect(row?.port).toBeNull()
-  })
-
-  it('records the surface and the loopback port of a terminal', async () => {
-    const service = serviceOf()
-    await beginOf(service)
-
-    const answer = await service.start({ state: 'state-1', surface: 'tui', port: '53682' })
-
-    if (answer.kind !== 'redirect') throw new Error('an open link must redirect')
-    expect(cookieBodyOf(answer.cookie)).toEqual({
-      state: 'state-1',
-      surface: 'tui',
-      port: 53682,
-    })
-    const row = await rowOf()
-    expect(row?.surface).toBe('tui')
-    expect(row?.port).toBe(53682)
-  })
-
-  it('answers an unknown link as gone', async () => {
-    const answer = await serviceOf().start({ state: 'state-nope' })
-
-    expect(answer.kind).toBe('gone')
-    expect(answer.kind === 'gone' ? answer.html : '').toContain('expired')
-  })
-
-  it('answers an expired link as gone', async () => {
-    await beginOf(serviceOf(), { ttlMs: 1000 })
-
-    const answer = await serviceOf({ now: () => new Date(NOW.getTime() + 60_000) }).start({
-      state: 'state-1',
-    })
-
-    expect(answer.kind).toBe('gone')
   })
 })
 

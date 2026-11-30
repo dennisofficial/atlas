@@ -3,6 +3,7 @@ import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import {
   chainHash,
+  foldKeyOf,
   encodeHostState,
   foldHostState,
   initialHostState,
@@ -11,9 +12,11 @@ import {
 } from '@dltech/atlas-core'
 
 import { ERecordLoadPath } from '../record-load-meter'
-import { DEFAULT_FOLD_VERSION, RecordCache } from '../record-cache'
+import { RecordCache } from '../record-cache'
 import { WindowNotLoadedError } from '../record-window'
 import { AT, SESSION, THREAD, answered, appendTo, said } from './resume-fixtures'
+
+const NO_VIEWS_KEY = foldKeyOf({ views: [] })
 
 const openThread = async () => {
   const store = new InMemoryControlStore({ clock: () => AT })
@@ -46,7 +49,7 @@ const rowOf = (args: { events: readonly RecordEvent[]; atSeq: number; foldVersio
     threadId: THREAD as string,
     atSeq: args.atSeq,
     headHash: chainHash(at) as string,
-    foldVersion: args.foldVersion ?? DEFAULT_FOLD_VERSION,
+    foldVersion: args.foldVersion ?? NO_VIEWS_KEY,
     digest: encoded.digest,
     state: encoded.json,
     stateBytes: encoded.bytes,

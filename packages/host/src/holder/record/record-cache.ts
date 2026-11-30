@@ -1,7 +1,7 @@
 import {
   HOLDER_STATE_TYPES,
   editsHistory,
-  foldVersionOf,
+  foldKeyOf,
   initialHostState,
   isVisible,
   queuedSinceOf,
@@ -34,14 +34,21 @@ import { readEventAtSeq, readPagesOf } from './record-pages'
 import { FactValues, resolveStateRefs } from './record-refs'
 import { RecordWindow } from './record-window'
 
-export const DEFAULT_FOLD_VERSION = foldVersionOf({ views: [] })
-
 const NO_VIEWS: readonly PluginViewFold[] = []
 
-export const foldVersionOfArgs = (args: {
+let keyWithoutViews: string | undefined
+
+const foldVersionOfArgs = (args: {
   foldVersion?: string | undefined
   views?: readonly PluginViewFold[] | undefined
-}): string => args.foldVersion ?? foldVersionOf({ views: args.views ?? NO_VIEWS })
+}): string => {
+  if (args.foldVersion !== undefined) return args.foldVersion
+  if (args.views === undefined || args.views.length === 0) {
+    keyWithoutViews ??= foldKeyOf({ views: NO_VIEWS })
+    return keyWithoutViews
+  }
+  return foldKeyOf({ views: args.views })
+}
 
 export type RecordCacheArgs = {
   plane: ControlPlane
@@ -70,8 +77,15 @@ export class RecordCache {
   private log: LogPort | undefined
   private clock: () => number = () => performance.now()
 
+  private readonly foldKey: string
+
   constructor(private readonly args: RecordCacheArgs) {
     this.state = { ...initialHostState, threadId: args.threadId }
+    this.foldKey = foldVersionOfArgs(args)
+  }
+
+  foldVersion(): string {
+    return this.foldKey
   }
 
   static async load(args: RecordCacheArgs & { log?: LogPort | undefined }): Promise<RecordCache> {
@@ -126,7 +140,7 @@ export class RecordCache {
     const claimed = await claimRecord({
       plane: this.args.plane,
       threadId: this.args.threadId,
-      foldVersion: foldVersionOfArgs(this.args),
+      foldVersion: this.foldKey,
       views: this.args.views ?? NO_VIEWS,
       windowed: this.args.windowed ?? true,
       meter: this.meter,

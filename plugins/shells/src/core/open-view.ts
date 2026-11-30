@@ -14,7 +14,6 @@ export type OpenShellsState = readonly EventOfType<'background-shell-started'>[]
 
 export const openShellsView: PluginViewFold<OpenShellsState> = {
   name: OPEN_SHELLS_VIEW,
-  version: 1,
   initial: [],
   fold: (state, event) =>
     stepOpenLifecycles({ open: state, event: event as Event, kind: shellLifecycleKind }),

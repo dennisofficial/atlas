@@ -167,7 +167,7 @@ describe('the mcp panel', () => {
       await run(mounted, 'mcp')
       const frame = await frameShowing({
         setup: mounted.setup,
-        text: 'sign in to linear',
+        text: 'sign in to Linear',
         within: WITHIN,
       })
       expect(frame).toContain('https://mcp.example.test/authorize')

@@ -13,8 +13,26 @@ const offered = (state: OfferedInstructionsState, entry: OfferedInstruction) =>
 
 export const mcpInstructionsOfferedView: PluginViewFold<OfferedInstructionsState> = {
   name: MCP_INSTRUCTIONS_VIEW,
-  version: 1,
   initial: [],
+  probes: [
+    [
+      {
+        type: 'context-loaded',
+        slot: EContextSlot.McpInstructions,
+        key: 'docs',
+        content: 'use it',
+      },
+    ],
+    [
+      {
+        type: 'context-loaded',
+        slot: EContextSlot.McpInstructions,
+        key: 'docs',
+        content: 'use it',
+      },
+      { type: 'context-loaded', slot: EContextSlot.McpInstructions, key: 'docs', content: '' },
+    ],
+  ],
   fold: (state, event) => {
     if (event.type !== 'context-loaded' || event.slot !== EContextSlot.McpInstructions) {
       return state

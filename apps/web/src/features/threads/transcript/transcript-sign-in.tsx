@@ -1,6 +1,6 @@
 'use client'
 
-import { EReturnResult, stateOfStartLink, type ReturnOutcome } from '@dltech/atlas-core'
+import { EReturnResult, type ReturnOutcome } from '@dltech/atlas-core'
 import { CircleCheckIcon, CircleXIcon, LogInIcon } from 'lucide-react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
@@ -12,9 +12,10 @@ import {
   TraceTitle,
 } from '@dltech/atlas-ui/components/trace'
 
-import { openBrowserReturn, useReturnOutcome } from '@/features/auth/browser-return'
+import { useCardOutcome } from '@/features/auth/browser-return'
 
 import type { SignInItem } from '../data/transcript-items'
+import { beginSignIn } from '../sign-in/begin-sign-in'
 import { useSignInRetry } from '../sign-in/sign-in-retry'
 
 const NEW_TAB = 'opens in a new tab'
@@ -29,13 +30,10 @@ const durableOutcomeOf = (item: SignInItem): ReturnOutcome | undefined => {
 
 export function TranscriptSignIn({ item }: { item: SignInItem }) {
   const retry = useSignInRetry()
-  const outcome = useReturnOutcome({
-    state: stateOfStartLink(item.url) ?? '',
-    durable: durableOutcomeOf(item),
-  })
+  const outcome = useCardOutcome({ key: item.id, durable: durableOutcomeOf(item) })
 
   const handleSignIn = () => {
-    openBrowserReturn({ url: item.url })
+    void beginSignIn(item)
   }
 
   const handleTryAgain = () => {
@@ -49,7 +47,7 @@ export function TranscriptSignIn({ item }: { item: SignInItem }) {
           <TraceIcon>
             <CircleCheckIcon />
           </TraceIcon>
-          <TraceTitle>Signed in to {item.subject}</TraceTitle>
+          <TraceTitle>Signed in to {item.title}</TraceTitle>
         </TraceLine>
       </Trace>
     )
@@ -61,7 +59,7 @@ export function TranscriptSignIn({ item }: { item: SignInItem }) {
           <TraceIcon>
             <CircleXIcon />
           </TraceIcon>
-          <TraceTitle>Could not sign in to {item.subject}</TraceTitle>
+          <TraceTitle>Could not sign in to {item.title}</TraceTitle>
           {outcome.reason === undefined ? null : (
             <TraceDescription className="min-w-0 flex-1 truncate">
               {outcome.reason}
@@ -82,7 +80,7 @@ export function TranscriptSignIn({ item }: { item: SignInItem }) {
         <TraceIcon>
           <LogInIcon />
         </TraceIcon>
-        <TraceTitle>{item.subject} needs a sign-in</TraceTitle>
+        <TraceTitle>{item.title} needs a sign-in</TraceTitle>
         <TraceDescription>{NEW_TAB}</TraceDescription>
         <Button size="xs" variant="outline" onClick={handleSignIn}>
           Sign in

@@ -26,14 +26,8 @@ export class BrowserReturnController {
       port: query.get(RETURN_PORT_PARAM),
     })
     response.setHeader('cache-control', 'no-store')
-    if (answer.kind === 'gone') {
-      response.status(410)
-      response.setHeader('content-type', 'text/html; charset=utf-8')
-      response.send(answer.html)
-      return
-    }
     response.status(302)
-    response.setHeader('set-cookie', answer.cookie)
+    if (answer.kind === 'redirect') response.setHeader('set-cookie', answer.cookie)
     response.setHeader('location', answer.location)
     response.end()
   }

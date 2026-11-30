@@ -68,6 +68,8 @@ describe('rowsOf for a sign-in', () => {
         id: 'sign-in',
         at: undefined,
         subject: 'Linear',
+        title: 'Linear',
+        sessionId: 'ses_1',
         url: 'https://mcp.linear.app/authorize?state=s',
         result: undefined,
         reason: undefined,

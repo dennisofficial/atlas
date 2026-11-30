@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { ControlPlane } from '@dltech/atlas-control'
 import {
   chainHash,
+  foldKeyOf,
   ECompactionAnchor,
   encodeHostState,
   foldHostState,
@@ -11,9 +12,11 @@ import {
   toCallId,
 } from '@dltech/atlas-core'
 
-import { DEFAULT_FOLD_VERSION, RecordCache } from '../record-cache'
+import { RecordCache } from '../record-cache'
 import { CLAIM_PAGE_BYTES, CLAIM_PAGE_EVENTS } from '../record-claim'
 import { THREAD, answered, appendTo, openThread, said } from './resume-fixtures'
+
+const NO_VIEWS_KEY = foldKeyOf({ views: [] })
 
 const transcript = (count: number): RecordEventBody[] =>
   Array.from({ length: count }, (_, index) =>
@@ -29,7 +32,7 @@ const rowAt = (args: { events: readonly RecordEvent[]; atSeq: number }) => {
     threadId: THREAD as string,
     atSeq: args.atSeq,
     headHash: chainHash(upTo[upTo.length - 1] as RecordEvent) as string,
-    foldVersion: DEFAULT_FOLD_VERSION,
+    foldVersion: NO_VIEWS_KEY,
     digest: encoded.digest,
     state: encoded.json,
     stateBytes: encoded.bytes,

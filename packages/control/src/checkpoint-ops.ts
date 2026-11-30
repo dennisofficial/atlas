@@ -87,8 +87,6 @@ export const writeCheckpointIn = async (params: {
   return { written: true }
 }
 
-const coreVersionOf = (foldVersion: string): number => Number.parseInt(foldVersion, 10)
-
 export const checkpointsToDelete = (params: {
   rows: readonly { atSeq: number; foldVersion: string }[]
   foldVersion: string
@@ -101,11 +99,8 @@ export const checkpointsToDelete = (params: {
   const kept = new Set(own.slice(0, params.keepNewest).map((row) => row.atSeq))
   const deep = own.find((row) => row.atSeq <= params.deepBefore)
   if (deep !== undefined) kept.add(deep.atSeq)
-  const writer = coreVersionOf(params.foldVersion)
   return params.rows.filter((row) =>
-    row.foldVersion === params.foldVersion
-      ? !kept.has(row.atSeq)
-      : coreVersionOf(row.foldVersion) <= writer,
+    row.foldVersion === params.foldVersion ? !kept.has(row.atSeq) : true,
   )
 }
 

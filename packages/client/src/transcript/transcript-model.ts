@@ -287,6 +287,8 @@ export type SignInEntry = {
   key: string
   text: string
   subject: string
+  title: string
+  sessionId: string
   url: string
   expiresAt?: string | undefined
   result?: 'connected' | 'failed' | undefined

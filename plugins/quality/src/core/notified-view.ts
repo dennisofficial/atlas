@@ -1,4 +1,11 @@
-import type { CodeQualityReviewedBody, PluginViewFold, RecordEvent } from '@dltech/atlas-core'
+import {
+  EQualityFindingState,
+  EQualityReviewStatus,
+  type CodeQualityReviewedBody,
+  type PluginViewFold,
+  type RecordEvent,
+  toCallId,
+} from '@dltech/atlas-core'
 
 export const QUALITY_NOTIFIED_VIEW = 'quality.notified'
 
@@ -10,10 +17,47 @@ const recordsIn = (event: RecordEvent): readonly CodeQualityReviewedBody[] => {
   return []
 }
 
+const CALL = toCallId('call-1')
+
+const NOTIFIED_FINDING = {
+  id: 'finding-1',
+  policyId: 'policy-1',
+  scopeId: 'scope-1',
+  episode: 1,
+  state: EQualityFindingState.Active,
+  notified: true,
+  lastAfterHash: null,
+  policyVersion: '1',
+}
+
+const NOTIFIED_REVIEW: CodeQualityReviewedBody = {
+  type: 'code-quality-reviewed',
+  callId: CALL,
+  workspaceNamespace: '/w',
+  path: 'a.ts',
+  beforeHash: null,
+  afterHash: 'h',
+  status: EQualityReviewStatus.Completed,
+  assessments: [],
+  findings: [NOTIFIED_FINDING],
+  durationMs: 1,
+}
+
 export const qualityNotifiedView: PluginViewFold<QualityNotifiedState> = {
   name: QUALITY_NOTIFIED_VIEW,
-  version: 1,
   initial: { notified: false },
+  probes: [
+    [NOTIFIED_REVIEW],
+    [
+      {
+        type: 'tool-result',
+        callId: CALL,
+        name: 'edit',
+        output: 'ok',
+        qualityReviews: [NOTIFIED_REVIEW],
+      },
+    ],
+  ],
   fold: (state, event) => {
     if (state.notified) return state
     const notified = recordsIn(event).some((record) =>

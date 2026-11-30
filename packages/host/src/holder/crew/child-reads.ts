@@ -11,7 +11,6 @@ import {
 import type { ControlPlane, ThreadSummaryRow } from '@dltech/atlas-control'
 
 import { logPendingInputIdsOf, readThreadInbox } from '../held-inbox'
-import { DEFAULT_FOLD_VERSION } from '../record/record-cache'
 import type { OpenChild } from './open-children'
 import { pooledMap } from './pooled-map'
 
@@ -54,13 +53,13 @@ export type ChildFacts = {
 export const childFactsOf = async (args: {
   plane: ControlPlane
   sessionId: string
-  foldVersion?: string | undefined
+  foldVersion: string
   children: readonly { agentId: ThreadId }[]
 }): Promise<ChildFacts> => {
   const threadIds = args.children.map((child) => child.agentId)
   const [summaries, queued] = await Promise.all([
     args.plane
-      .readThreadSummaries({ threadIds, foldVersion: args.foldVersion ?? DEFAULT_FOLD_VERSION })
+      .readThreadSummaries({ threadIds, foldVersion: args.foldVersion })
       .catch(() => [] as ThreadSummaryRow[]),
     args.plane
       .queuedThreadIds({ sessionId: args.sessionId })
@@ -148,7 +147,7 @@ export const childWaitsOnInput = async (args: {
 export const childrenAtWorkOf = async (args: {
   plane: ControlPlane
   sessionId: string
-  foldVersion?: string | undefined
+  foldVersion: string
   children: readonly OpenChild[]
 }): Promise<number> => {
   const facts = await childFactsOf(args)

@@ -62,6 +62,7 @@ export const childRecordOf = (spec: RecordArgs): Promise<SessionRecord> =>
     daemonTools: spec.args.runtime.daemonTools,
     windowed: false,
     views: spec.args.deps.pluginViews,
+    foldVersion: spec.args.deps.foldVersion,
     ...(spec.args.runtime.pictures === undefined ? {} : { pictures: spec.args.runtime.pictures }),
     appendRetryMs: spec.args.deps.appendRetryMs,
     onLeaseLost: spec.onLeaseLost,

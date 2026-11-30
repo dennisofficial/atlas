@@ -53,7 +53,7 @@ class HttpTestModule {
 const browserReturnOf: Pick<BrowserReturnService, 'start'> = {
   start: async ({ state, surface, port }) =>
     state === 'gone'
-      ? { kind: 'gone', html: '<p>expired</p>' }
+      ? { kind: 'expired', location: 'atlas:///?atlasReturn=failed&atlasState=gone' }
       : {
           kind: 'redirect',
           location: `https://provider.example/authorize?state=${state}`,

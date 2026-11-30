@@ -81,6 +81,10 @@ export {
   type McpOauthBeginAnswer,
   type McpOauthBeginRequest,
 } from './mcp-oauth/begin-service'
+export type {
+  McpOauthSessionBeginAnswer,
+  McpOauthSessionBeginRequest,
+} from './mcp-oauth/session-begin'
 export {
   clientInformationSchema,
   mcpReturnScreenSchema,

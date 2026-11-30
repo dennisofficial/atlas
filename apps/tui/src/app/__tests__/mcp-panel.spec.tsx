@@ -104,8 +104,8 @@ describe('the mcp panel sign-in', () => {
 
     expect(moved.opened).toHaveLength(1)
     expect(moved.opened[0]?.url).toBe(START_URL)
-    expect(moved.opened[0]?.copy.connected).toBe('Signed in to linear')
-    expect(moved.opened[0]?.copy.failed('denied')).toBe('Could not sign in to linear: denied')
+    expect(moved.opened[0]?.copy.connected).toBe('Signed in to Linear')
+    expect(moved.opened[0]?.copy.failed('denied')).toBe('Could not sign in to Linear: denied')
     expect(control().rows.map((row) => row.label)).toContain('signing in to linear')
 
     await harness.act(() => {

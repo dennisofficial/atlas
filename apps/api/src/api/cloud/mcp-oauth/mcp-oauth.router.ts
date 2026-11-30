@@ -1,7 +1,9 @@
+import { EReturnSurface, returnSurfaceOf } from '@dltech/atlas-core'
 import {
   EMcpOauthBeginOutcome,
   mcpOauthAccessInputSchema,
   mcpOauthAccessResultSchema,
+  mcpOauthBeginForSessionInputSchema,
   mcpOauthBeginInputSchema,
   mcpOauthBeginResultSchema,
   mcpOauthServerRefSchema,
@@ -9,6 +11,7 @@ import {
   mcpOauthServersResultSchema,
   type McpOauthAccessInput,
   type McpOauthAccessResult,
+  type McpOauthBeginForSessionInput,
   type McpOauthBeginInput,
   type McpOauthBeginResult,
   type McpOauthServerRef,
@@ -91,6 +94,29 @@ export class McpOauthRouter {
       outcome: EMcpOauthBeginOutcome.Unsupported,
       reason: typeof reason === 'string' ? reason : 'the agent host refused the sign-in',
     }
+  }
+
+  @Mutation({
+    input: mcpOauthBeginForSessionInputSchema,
+    output: mcpOauthBeginResultSchema,
+  })
+  @UseMiddlewares(SessionMiddleware)
+  async beginForSession(
+    @Input() input: McpOauthBeginForSessionInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<McpOauthBeginResult> {
+    if (this.begins === null) throw new ServiceUnavailableException(HOST_ABSENT)
+    const answer = await this.begins.beginForSession({
+      userId: ctx.auth.userId,
+      sessionId: input.sessionId,
+      server: input.server,
+      surface: returnSurfaceOf(input.surface) ?? EReturnSurface.Web,
+      port: input.port,
+    })
+    if (answer.kind === 'redirect')
+      return { outcome: EMcpOauthBeginOutcome.Redirect, authorizationUrl: answer.url }
+    if (answer.kind === 'connected') return { outcome: EMcpOauthBeginOutcome.Connected }
+    return { outcome: EMcpOauthBeginOutcome.Unsupported, reason: answer.reason }
   }
 
   @Mutation({ input: mcpOauthServerRefSchema, output: z.void() })

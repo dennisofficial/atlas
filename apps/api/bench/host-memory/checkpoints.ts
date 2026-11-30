@@ -4,7 +4,6 @@ import {
   childSummaryOf,
   encodeHostState,
   foldHostState,
-  foldVersionOf,
   initialHostState,
   toThreadId,
   type HostState,
@@ -12,6 +11,8 @@ import {
 } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
 import { RecordCache } from '@dltech/atlas-host'
+
+import { hostFoldVersionOf } from '../../src/agent/host-fold-version'
 
 export type CheckpointSeed =
   | { kind: 'none' }
@@ -71,6 +72,7 @@ const seedThread = async (args: {
     threadId: toThreadId(args.threadId),
     windowed: false,
     views: args.views,
+    foldVersion: hostFoldVersionOf(args.views),
   })
   const head = cache.currentHead()
   const atSeq = head.seq - args.behind
@@ -91,7 +93,7 @@ const seedThread = async (args: {
     threadId: args.threadId,
     atSeq,
     headHash: chainHash(at),
-    foldVersion: foldVersionOf({ views: args.views }),
+    foldVersion: hostFoldVersionOf(args.views),
     digest: encoded.digest,
     state: encoded.json,
     stateBytes: encoded.bytes,

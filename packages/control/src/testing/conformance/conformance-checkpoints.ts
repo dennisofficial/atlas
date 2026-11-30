@@ -132,27 +132,13 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
       expect(read.rows.map((row) => row.atSeq)).toEqual([1500, 1400, 700])
     })
 
-    it('deletes rows of a lower fold version and keeps a higher one', async () => {
-      await write(5, { foldVersion: '1' })
-      await write(6, { foldVersion: '3' })
-      await write(7, { foldVersion: '2' })
-      expect(await readRows('1')).toEqual([])
-      expect((await readRows('2')).length).toBe(1)
-      expect((await readRows('3')).length).toBe(1)
-    })
-
-    it('keeps two fold versions at the same sequence', async () => {
-      await write(5, { foldVersion: '3' })
-      await write(5, { foldVersion: '2' })
-      expect((await readRows('2')).map((row) => row.atSeq)).toEqual([5])
-      expect((await readRows('3')).map((row) => row.atSeq)).toEqual([5])
-    })
-
-    it('deletes rows of the same core version with other plugin views', async () => {
-      await write(5, { foldVersion: '2:mcp@1' })
-      await write(6, { foldVersion: '2:mcp@2' })
-      expect(await readRows('2:mcp@1')).toEqual([])
-      expect((await readRows('2:mcp@2')).length).toBe(1)
+    it('deletes the rows of every other fold version', async () => {
+      await write(5, { foldVersion: 'a'.repeat(64) })
+      await write(6, { foldVersion: 'b'.repeat(64) })
+      await write(7, { foldVersion: VERSION })
+      expect(await readRows('a'.repeat(64))).toEqual([])
+      expect(await readRows('b'.repeat(64))).toEqual([])
+      expect((await readRows(VERSION)).map((row) => row.atSeq)).toEqual([7])
     })
 
     it('summarises fresh and stale rows and a thread without one', async () => {
