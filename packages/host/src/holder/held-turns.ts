@@ -15,6 +15,8 @@ import {
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { notifyTurnOf, turnNotifyFactsOf, turnNotifyRowOf } from './held-turn-notify'
+import { awaitSandboxWake, EWakeWait, wakeEndingOf } from './held-wake'
+import type { SessionRuntime } from './ports'
 import { turnEndDraftsOf } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
 import { logDriveFault } from './held-runner'
@@ -51,6 +53,7 @@ export const startHeldTurn = (args: {
   runner: LoopTurnRunner
   threadId: ThreadId
   resume: boolean
+  runtime?: SessionRuntime | undefined
   queuedAt?: string | undefined
   refreshBranches(): void
   onFault(): void
@@ -63,6 +66,7 @@ export const startHeldTurn = (args: {
       threadId: args.threadId,
       pause: args.pause,
       resume: args.resume,
+      ...(args.runtime === undefined ? {} : { runtime: args.runtime }),
       ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
     })
     .then(() => {
@@ -97,6 +101,7 @@ export class HeldTurns {
     threadId: ThreadId
     pause: PauseSignal
     resume: boolean
+    runtime?: SessionRuntime | undefined
     queuedAt?: string | undefined
   }): Promise<void> {
     this.turnAborted = ETurnAborted.Other
@@ -106,6 +111,28 @@ export class HeldTurns {
     try {
       turnId = await this.startTurn({ record: args.record, resume: args.resume })
       this.reportTurnStarted()
+      const woke = await awaitSandboxWake({
+        sessionId: this.deps.sessionId,
+        watch: args.runtime?.sandboxWake,
+        gate: args.runtime?.workspaceGate,
+        signal: this.turnAbort.signal,
+        timers: this.deps.timers,
+        ids: this.deps.ids,
+        append: (drafts) => this.appendQuietly({ record: args.record, drafts }),
+        log: this.deps.log,
+      })
+      if (woke.state !== EWakeWait.Ready) {
+        await this.endTurn({
+          record: args.record,
+          turnId,
+          ending: wakeEndingOf({
+            woke,
+            aborted: this.turnAborted,
+            runId: this.deps.ids.nextRunId(),
+          }),
+        })
+        return
+      }
       const outcome = args.resume
         ? await args.runner.resume({
             threadId: args.threadId,
@@ -141,6 +168,25 @@ export class HeldTurns {
       await this.settleTurnEnd()
       this.turnRunning = false
       this.turnAbort = undefined
+    }
+  }
+
+  private async appendQuietly(args: {
+    record: TurnLog
+    drafts: readonly AppendBody[]
+  }): Promise<void> {
+    try {
+      await args.record.append({
+        threadId: args.record.threadId,
+        runId: this.deps.ids.nextRunId(),
+        drafts: args.drafts,
+      })
+    } catch (error) {
+      this.deps.log?.warn({
+        source: 'holder.turn',
+        message: `recording the sandbox wake on ${this.deps.sessionId} failed`,
+        ...logFieldsOf({ error }),
+      })
     }
   }
 

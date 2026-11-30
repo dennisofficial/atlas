@@ -86,10 +86,18 @@ export type RoleModelRequest = { role: ModelRole; root?: ModelChoice | undefined
 
 export type RoleModelChoice = ModelChoice & { unavailable?: ModelRef | undefined }
 
+export type SandboxWakeWatch = {
+  provider: string
+  instanceId(): Promise<string | undefined>
+  inFlight(): boolean
+  settled: Promise<void>
+}
+
 export type SessionRuntime = {
   pluginScope?: PodRuntimeScope | undefined
   remoteCalls: RemoteCalls
   workspaceGate?: WorkspaceGate | undefined
+  sandboxWake?: SandboxWakeWatch | undefined
   trace?: TracePort | undefined
   model: ModelPort
   classifier: ClassifierPort

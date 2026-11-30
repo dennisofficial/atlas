@@ -84,6 +84,7 @@ export type {
   PodPeers,
   RoleModelChoice,
   RoleModelRequest,
+  SandboxWakeWatch,
   SessionRuntime,
   SessionRuntimeFactory,
   SetupLifecycle,

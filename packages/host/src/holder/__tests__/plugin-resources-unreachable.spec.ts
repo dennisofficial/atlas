@@ -41,6 +41,17 @@ describe('a round that the sandbox never answers', () => {
     expect(readResource({ ctx: turn.ctx, resource: skills })).toBe('one')
   })
 
+  it('records no load under an unknown instance when the status call fails any way', async () => {
+    const loads: string[] = []
+    const skills = stringResource({ name: 'skills', loads, value: () => 'one', watch: true })
+    const turn = rig({ resources: [skills] })
+    turn.daemon.failStatus(new Error('the daemon answered with an error'))
+    await turn.run()
+
+    expect(loads).toEqual([])
+    expect(turn.events.filter((event) => event.type === 'resource-loaded')).toEqual([])
+  })
+
   it('leaves a reload for the next hello when its status call times out', async () => {
     const loads: string[] = []
     let value = 'one'

@@ -259,6 +259,7 @@ export class HeldActions {
       runner: args.runner,
       threadId: args.threadId,
       resume: args.resumable,
+      runtime: this.args.runtime(),
       queuedAt: args.waiting.queuedAt,
       refreshBranches: () => {
         if (this.args.draining() || ending.outcome !== undefined) return

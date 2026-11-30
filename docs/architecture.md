@@ -467,13 +467,20 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   message retries on a fresh runtime. Each clone step leaves a marker, so a retry redoes only what is
   missing. A message never waits for the pod: it is an inbox entry, and the turn reads it when the
   workspace is ready.
-- **Session prepared before: the turn starts at once.** A session whose record holds `workspace-prepared`
-  (a parked or sleeping sandbox) starts the model turn as soon as the record is open, while the wake runs
-  beside it. Only a call that needs the pod waits: it waits on the workspace gate, then on the daemon link,
-  and the acknowledgement of earlier tool results runs in the background. The gate resolves when the
-  current wake succeeds and fails the call with the reason when it fails, so a failed wake never hangs the
-  turn. A newer message retries a failed wake. Plugin resources (instructions, skills, MCP tools) are
-  loaded from the record at turn start, so nothing in the turn waits for the pod.
+- **Session prepared before: a sleeping sandbox is waited for in the open.** A session whose record
+  holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
+  lease. When the turn starts and the wake is still in flight, the host waits on the workspace gate before
+  the first model call. A wake that is still running after two seconds is recorded as
+  `sandbox-wake-started{wakeId, provider, instanceId}`, and `sandbox-wake-ended{wakeId, outcome, durationMs}`
+  closes it, so clients show "Waking sandbox" and then "Woke sandbox in N s". A quicker wake, or a pod that
+  was already running, records nothing. The wait is bounded by the 5-minute wake deadline. A failed wake
+  records `sandbox-wake-ended{outcome: failed, reason, report}` and ends the turn as failed without a model
+  call. The report names the session, provider, instance, start and end times, and the error, so the
+  operator can forward it. A newer message retries a failed wake. A host that dies mid-wake leaves an
+  unmatched start. The pure fold marks it interrupted, and the next holder records its own pair. Plugin
+  resources (instructions, skills, MCP tools) come from the record and the pod watchers: the turn reloads
+  nothing on wake, and a watch status call that fails records no load, so no resource is ever loaded under
+  an `unknown:` fingerprint.
 - **Stop is the same at any time.** A stop aborts the turn and interrupts a call that waits on the gate. It
   does not cancel the wake: the pod finishes waking, the prepare records its result, and the normal idle
   release then applies. A stop only marks a first prepare of a brand-new session as stopped.
