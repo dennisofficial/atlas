@@ -20,6 +20,7 @@ export enum ECheckpointReason {
   TurnEnd = 'turn-end',
   Drain = 'drain',
   Release = 'release',
+  ChildEnd = 'child-end',
 }
 
 export type CheckpointSource = {
@@ -68,9 +69,9 @@ export class CheckpointWriter {
     }
   }
 
-  request(_reason: ECheckpointReason): void {
+  request(reason: ECheckpointReason): void {
     const state = this.args.source.hostState()
-    if (state.eventsFolded < MIN_CHECKPOINT_EVENTS) return
+    if (reason !== ECheckpointReason.ChildEnd && state.eventsFolded < MIN_CHECKPOINT_EVENTS) return
     if (this.args.source.currentHead().seq <= this.lastAtSeq) return
     this.schedule()
   }

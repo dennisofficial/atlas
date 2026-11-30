@@ -94,6 +94,10 @@ export class RecordCache {
     return this.window.ready()
   }
 
+  loopsReady(): Promise<void> {
+    return this.window.loopsReady()
+  }
+
   whenLoaded(): Promise<void> {
     return this.window.whenLoaded()
   }
@@ -119,13 +123,18 @@ export class RecordCache {
       load: (seq) => this.readEventAt(seq),
       resolved: (event) => this.resolvedEvent(event),
     })
-    const { loadBase } = claimed
+    const { loadBase, loadContext } = claimed
     const base = args.lazyBase || loadBase === undefined ? undefined : await loadBase()
     this.meter.rebuild(() => this.adopt({ ...claimed, state }))
     const resolved = (event: RecordEvent) => this.resolvedEvent(event)
     if (base !== undefined) this.window.settle({ base, visibility: state.visibility, resolved })
     else if (loadBase !== undefined) {
-      this.window.loadLater({ load: loadBase, visibility: () => this.state.visibility, resolved })
+      this.window.loadLater({
+        load: loadBase,
+        loadContext,
+        visibility: () => this.state.visibility,
+        resolved,
+      })
     }
   }
 

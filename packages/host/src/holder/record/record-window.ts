@@ -6,6 +6,7 @@ import {
   type VisibilityState,
 } from '@dltech/atlas-core'
 
+import { LazyLoad } from './lazy-load'
 import { RecordLoopEvents } from './record-loop'
 import { firstIndexAfter, itemAtSeq } from './seq-index'
 
@@ -28,8 +29,9 @@ export class RecordWindow {
   private floor = 1
   private ceiling = 0
   private loaded = true
-  private pending: Promise<void> = Promise.resolve()
-  private starter: (() => void) | undefined
+  private loopsLoaded = true
+  private baseLoad: LazyLoad | undefined
+  private contextLoad: LazyLoad | undefined
   private generation = 0
   private readonly loops = new RecordLoopEvents()
 
@@ -45,7 +47,9 @@ export class RecordWindow {
     this.floor = args.floor
     this.ceiling = args.ceiling
     this.loaded = true
-    this.pending = Promise.resolve()
+    this.loopsLoaded = true
+    this.baseLoad = undefined
+    this.contextLoad = undefined
     this.loops.reset()
     for (const event of args.events) {
       if (isVisible(args.visibility, event)) this.loops.add({ resolved: args.resolved(event) })
@@ -54,27 +58,30 @@ export class RecordWindow {
 
   loadLater(args: {
     load: () => Promise<readonly RecordEvent[]>
+    loadContext?: (() => Promise<readonly RecordEvent[]>) | undefined
     visibility: () => VisibilityState
     resolved: Resolver
   }): void {
     const generation = this.generation
     this.loaded = false
-    this.pending = new Promise<void>((resolve, reject) => {
-      let started = false
-      this.starter = () => {
-        if (started) return
-        started = true
-        args
-          .load()
-          .then((base) => {
-            if (generation === this.generation) {
-              this.settle({ base, visibility: args.visibility(), resolved: args.resolved })
-            }
-          })
-          .then(resolve, reject)
-      }
+    this.loopsLoaded = false
+    this.baseLoad = new LazyLoad(async () => {
+      const base = await args.load()
+      if (generation !== this.generation) return
+      this.settle({ base, visibility: args.visibility(), resolved: args.resolved })
     })
-    this.pending.catch(() => undefined)
+    const { loadContext } = args
+    this.contextLoad =
+      loadContext === undefined
+        ? undefined
+        : new LazyLoad(async () => {
+            const context = await loadContext()
+            if (generation !== this.generation || this.loopsLoaded) return
+            this.loops.prepend(
+              context.filter((event) => isVisible(args.visibility(), event)).map(args.resolved),
+            )
+            this.loopsLoaded = true
+          })
   }
 
   settle(args: {
@@ -83,10 +90,13 @@ export class RecordWindow {
     resolved: Resolver
   }): void {
     this.events = [...args.base, ...this.events]
-    this.loops.prepend(
-      args.base.filter((event) => isVisible(args.visibility, event)).map(args.resolved),
-    )
+    if (!this.loopsLoaded) {
+      this.loops.prepend(
+        args.base.filter((event) => isVisible(args.visibility, event)).map(args.resolved),
+      )
+    }
     this.loaded = true
+    this.loopsLoaded = true
   }
 
   push(args: { event: RecordEvent; resolved: RecordEvent; visible: boolean }): void {
@@ -95,12 +105,16 @@ export class RecordWindow {
   }
 
   ready(): Promise<void> {
-    this.starter?.()
-    return this.pending
+    return this.baseLoad?.start() ?? Promise.resolve()
+  }
+
+  loopsReady(): Promise<void> {
+    if (this.loopsLoaded) return Promise.resolve()
+    return (this.contextLoad ?? this.baseLoad)?.start() ?? Promise.resolve()
   }
 
   whenLoaded(): Promise<void> {
-    return this.pending
+    return this.baseLoad?.done ?? Promise.resolve()
   }
 
   isLoaded(): boolean {
@@ -113,6 +127,10 @@ export class RecordWindow {
 
   private requireBelow(seq: number): void {
     if (!this.loaded && seq <= this.ceiling) throw new WindowNotLoadedError()
+  }
+
+  private requireLoopsBelow(seq: number): void {
+    if (!this.loopsLoaded && seq <= this.ceiling) throw new WindowNotLoadedError()
   }
 
   all(): readonly RecordEvent[] {
@@ -137,12 +155,12 @@ export class RecordWindow {
   }
 
   loopEvents(): Event[] {
-    this.requireBelow(this.floor)
+    this.requireLoopsBelow(this.floor)
     return this.loops.handOut()
   }
 
   loopEventsAfter(seq: number): Event[] {
-    this.requireBelow(seq + 1)
+    this.requireLoopsBelow(seq + 1)
     return this.loops.after(seq)
   }
 }

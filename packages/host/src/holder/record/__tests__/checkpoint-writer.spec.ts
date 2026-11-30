@@ -80,6 +80,16 @@ describe('CheckpointWriter', () => {
     expect(writes.map((write) => write.atSeq)).toEqual([CHECKPOINT_EVERY_EVENTS])
   })
 
+  it('writes the row of a small child at its end', async () => {
+    const { writer, writes, advance } = rig()
+
+    advance(MIN_CHECKPOINT_EVENTS - 200)
+    writer.request(ECheckpointReason.ChildEnd)
+    await writer.flush({ capMs: 10 })
+
+    expect(writes.map((write) => write.atSeq)).toEqual([MIN_CHECKPOINT_EVENTS - 200])
+  })
+
   it('writes at a turn end whatever the threshold says', async () => {
     const { writer, writes, advance } = rig()
 

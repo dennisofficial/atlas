@@ -154,13 +154,13 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   }
 
   async ownEvents(args: { threadId: ThreadId; afterSeq?: number | undefined }): Promise<Event[]> {
-    await this.cache.ready()
+    await this.cache.loopsReady()
     if (args.afterSeq === undefined) return this.cache.visibleLoopEvents()
     return this.cache.loopEventsAfter(args.afterSeq)
   }
 
   async composedEvents(_args: { threadId: ThreadId }): Promise<Event[]> {
-    await this.cache.ready()
+    await this.cache.loopsReady()
     return this.cache.visibleLoopEvents()
   }
 
@@ -177,7 +177,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   }
 
   async read(_args: { threadId: ThreadId }): Promise<{ events: readonly Event[] }> {
-    await this.cache.ready()
+    await this.cache.loopsReady()
     return { events: projectedEvents(this.cache.visibleLoopEvents()) }
   }
 

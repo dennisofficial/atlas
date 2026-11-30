@@ -41,6 +41,7 @@ export type Claimed = {
   suffixEvents: number
   folded: boolean
   loadBase?: (() => Promise<RecordEvent[]>) | undefined
+  loadContext?: (() => Promise<RecordEvent[]>) | undefined
 }
 
 export const isWindowMember = (args: {
@@ -84,6 +85,7 @@ const readAll = (args: {
   port: ClaimPort
   afterSeq: number
   visible: boolean
+  holderTypes?: boolean
   throughSeq?: number | undefined
 }): Promise<RecordEvent[]> =>
   readPagesOf({
@@ -91,7 +93,7 @@ const readAll = (args: {
     threadId: args.port.threadId,
     afterSeq: args.afterSeq,
     visible: args.visible,
-    ...(args.visible ? { hiddenTypes: HOLDER_STATE_TYPES } : {}),
+    ...(args.visible && args.holderTypes !== false ? { hiddenTypes: HOLDER_STATE_TYPES } : {}),
     meter: args.port.meter,
     pageSize: CLAIM_PAGE_EVENTS,
     yieldBetween: true,
@@ -124,7 +126,7 @@ const windowFromRow = (args: {
   atSeq: number
   state: HostState
   suffixMembers: readonly RecordEvent[]
-}): Pick<Claimed, 'floor' | 'window' | 'loadBase'> => {
+}): Pick<Claimed, 'floor' | 'window' | 'loadBase' | 'loadContext'> => {
   const floor = windowFloorOf(args.state)
   const window = args.suffixMembers.filter((event) => event.seq >= floor)
   if (floor > args.atSeq) return { floor, window }
@@ -136,7 +138,15 @@ const windowFromRow = (args: {
       throughSeq: args.atSeq,
     })
   }
-  return { floor, window, loadBase }
+  const loadContext = async (): Promise<RecordEvent[]> =>
+    await readAll({
+      port: args.port,
+      afterSeq: floor - 1,
+      visible: true,
+      holderTypes: false,
+      throughSeq: args.atSeq,
+    })
+  return { floor, window, loadBase, loadContext }
 }
 
 type RowTry =

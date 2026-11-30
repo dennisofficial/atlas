@@ -389,7 +389,7 @@ export class ChildRun {
     const draft = this.group.ended(this.transcript.endingDraft({ progress, ...args, runFailure }))
     await this.posts(() => this.transcript.ended({ draft }))
     const checkpoint = this.record.checkpoint()
-    checkpoint.request(ECheckpointReason.Release)
+    checkpoint.request(ECheckpointReason.ChildEnd)
     await checkpoint.flush({ capMs: CHECKPOINT_FLUSH_CAP_MS })
   }
 

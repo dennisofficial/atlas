@@ -68,7 +68,7 @@ const seedThread = async (args: {
   })
   const head = cache.currentHead()
   const atSeq = head.seq - args.behind
-  if (atSeq < MIN_CHECKPOINT_EVENTS) return
+  if (atSeq < (args.behind === 0 ? 1 : MIN_CHECKPOINT_EVENTS)) return
   const state = await stateAt({ ...args, cache, atSeq })
   const encoded = encodeHostState(state)
   if ('oversize' in encoded) throw new Error(`the state of ${args.threadId} is oversize`)
