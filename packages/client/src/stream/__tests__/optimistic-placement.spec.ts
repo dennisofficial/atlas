@@ -8,7 +8,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { mintEvents } from '../__tests__/support'
-import { EOutgoingPlacement } from '../outgoing-messages'
+import { EOutgoingPlacement, ESendState } from '../outgoing-messages'
 import { optimisticPlacementOf } from '../optimistic-placement'
 
 const staged = (placement: EOutgoingPlacement) => [{ clientId: 'client-a', placement }]
@@ -133,5 +133,67 @@ describe('optimisticPlacementOf', () => {
 
     expect(placed.transcript.map((entry) => entry.clientId)).toEqual(['client-a'])
     expect(placed.queue.map((entry) => entry.clientId)).toEqual(['client-b'])
+  })
+})
+
+describe('optimisticPlacementOf while a send is in flight', () => {
+  const stagedWith = (args: { placement: EOutgoingPlacement; sendState: ESendState }) => [
+    { clientId: 'client-a', placement: args.placement, sendState: args.sendState },
+  ]
+
+  it('shows a sending idle message in the transcript before the POST returns', () => {
+    const events = mintEvents({ bodies: [] })
+    const placed = optimisticPlacementOf({
+      staged: stagedWith({
+        placement: EOutgoingPlacement.Transcript,
+        sendState: ESendState.Sending,
+      }),
+      events,
+      pending: pendingInputsOf(events),
+    })
+
+    expect(placed.transcript.map((entry) => entry.clientId)).toEqual(['client-a'])
+    expect(placed.queue).toEqual([])
+  })
+
+  it('moves a failed idle message to the queue so it can be retried', () => {
+    const events = mintEvents({ bodies: [] })
+    const placed = optimisticPlacementOf({
+      staged: stagedWith({
+        placement: EOutgoingPlacement.Transcript,
+        sendState: ESendState.Failed,
+      }),
+      events,
+      pending: pendingInputsOf(events),
+    })
+
+    expect(placed.transcript).toEqual([])
+    expect(placed.queue.map((entry) => entry.clientId)).toEqual(['client-a'])
+  })
+
+  it('drops a sending message once the durable user-said row arrives before the POST returns', () => {
+    const events = mintEvents({ bodies: [posted(1), said(1)] })
+    const placed = optimisticPlacementOf({
+      staged: stagedWith({
+        placement: EOutgoingPlacement.Transcript,
+        sendState: ESendState.Sending,
+      }),
+      events,
+      pending: pendingInputsOf(events),
+    })
+
+    expect(placed.transcript).toEqual([])
+    expect(placed.queue).toEqual([])
+  })
+
+  it('drops a failed message when the durable input-posted row shows the POST landed', () => {
+    const events = mintEvents({ bodies: [posted(1), said(1)] })
+    const placed = optimisticPlacementOf({
+      staged: stagedWith({ placement: EOutgoingPlacement.Queue, sendState: ESendState.Failed }),
+      events,
+      pending: pendingInputsOf(events),
+    })
+
+    expect(placed.queue).toEqual([])
   })
 })

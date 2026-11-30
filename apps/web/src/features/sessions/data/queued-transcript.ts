@@ -14,6 +14,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { operatorSaidOf } from '@dltech/atlas-client/session'
+import { ESendState } from '@dltech/atlas-client/stream'
 
 import { reportItemsOf } from '@/features/threads/data/transcript-agents'
 import {
@@ -29,9 +30,12 @@ import type { StagedMessage } from './queued-messages'
 
 export type QueuedWithdraw = { inboxId: string; disabled: boolean }
 
+export const NOT_SENT_LABEL = 'Not sent'
+
 export type QueuedTurn = {
   id: string
   turn: Turn
+  label?: string
   withdraw?: QueuedWithdraw
 }
 
@@ -143,7 +147,8 @@ const stagedRowOf = (args: {
     : {
         id: staged.clientId,
         turn,
-        withdraw: { inboxId: staged.clientId, disabled: true },
+        ...(staged.sendState === ESendState.Failed ? { label: NOT_SENT_LABEL } : {}),
+        withdraw: { inboxId: staged.clientId, disabled: staged.sendState !== ESendState.Failed },
       }
 }
 

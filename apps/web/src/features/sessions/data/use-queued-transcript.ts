@@ -9,6 +9,7 @@ import {
   type WithdrawApi,
 } from '@dltech/atlas-client/session'
 import {
+  ESendState,
   optimisticPlacementOf,
   transcriptEventsOf,
   type SessionSnapshot,
@@ -22,6 +23,7 @@ import { sessionEventTypes } from '../registered-plugins'
 import { mergeWithdrawnIntoDraft, type StagedMessage } from './queued-messages'
 import { optimisticUserItemsOf, queuedRowsOf } from './queued-transcript'
 import { sessionsApi } from './sessions-api'
+import { settleMessages } from './staged-store'
 
 export function useQueuedTranscript(args: {
   sessionId: string
@@ -104,10 +106,30 @@ export function useQueuedTranscript(args: {
     if (outcome.kind === 'failed') toast.error(messageOf(outcome.failure))
   }
 
+  const dropFailed = (params: { clientId: string; restoreText: boolean }): boolean => {
+    const failed = staged.find(
+      (entry) => entry.clientId === params.clientId && entry.sendState === ESendState.Failed,
+    )
+    if (failed === undefined) return false
+    if (params.restoreText) {
+      onDraftChange(mergeWithdrawnIntoDraft({ withdrawn: failed.text, draft }))
+      if (failed.attachments.length > 0) {
+        onRestoreAttachments({
+          attachments: failed.attachments,
+          previewOf: (hash) => mediaUrls.urlOf({ sessionId, hash }),
+        })
+      }
+    }
+    settleMessages({ sessionId, clientIds: new Set([failed.clientId]) })
+    return true
+  }
+
   const handleEdit = (inboxId: string) => {
+    if (dropFailed({ clientId: inboxId, restoreText: true })) return
     void withdraw({ inboxId, restoreText: true })
   }
   const handleRemove = (inboxId: string) => {
+    if (dropFailed({ clientId: inboxId, restoreText: false })) return
     void withdraw({ inboxId, restoreText: false })
   }
 

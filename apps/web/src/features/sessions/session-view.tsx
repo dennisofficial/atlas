@@ -434,7 +434,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                             }
                             entries={composerEntries}
                             clientActions={composerActions}
-                            sending={composer.sending}
+                            sending={false}
                             {...composer.attachments.composerProps}
                             sendsAttachmentsAlone
                             working={working}

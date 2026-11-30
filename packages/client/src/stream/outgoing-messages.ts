@@ -13,9 +13,23 @@ export enum EStagedOutcome {
   Discarded = 'discarded',
 }
 
+export enum ESendState {
+  Sending = 'sending',
+  Failed = 'failed',
+}
+
 export const ALREADY_SENT_REASON = 'already-sent'
 
-export type StagedInput = { clientId: string }
+export type StagedInput = { clientId: string; sendState?: ESendState | undefined }
+
+export const withSendState = <TStaged extends StagedInput>(args: {
+  staged: readonly TStaged[]
+  clientId: string
+  sendState: ESendState
+}): TStaged[] =>
+  args.staged.map((entry) =>
+    entry.clientId === args.clientId ? { ...entry, sendState: args.sendState } : entry,
+  )
 
 export type StagedOutcome = {
   clientId: string

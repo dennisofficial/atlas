@@ -2,12 +2,14 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   EOutgoingPlacement,
+  ESendState,
   EStagedOutcome,
   pendingStagedOf,
   placementOf,
   restorableStagedOf,
   stagedOutcomesOf,
   stagedPlacementOf,
+  withSendState,
 } from '../outgoing-messages'
 import { eventsOf, STAGED, type PartialEvent } from './outgoing-messages-fixture'
 
@@ -241,5 +243,16 @@ describe('restorableStagedOf', () => {
       events,
     })
     expect(restorable.map((entry) => entry.staged.clientId)).toEqual(['client-a'])
+  })
+})
+
+describe('withSendState', () => {
+  it('changes only the entry with the client id', () => {
+    const staged = [{ clientId: 'a' }, { clientId: 'b', sendState: ESendState.Sending }]
+
+    expect(withSendState({ staged, clientId: 'b', sendState: ESendState.Failed })).toEqual([
+      { clientId: 'a' },
+      { clientId: 'b', sendState: ESendState.Failed },
+    ])
   })
 })

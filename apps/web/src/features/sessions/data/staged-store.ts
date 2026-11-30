@@ -1,3 +1,5 @@
+import { withSendState, type ESendState } from '@dltech/atlas-client/stream'
+
 import type { StagedMessage } from './queued-messages'
 
 const EMPTY: readonly StagedMessage[] = []
@@ -34,6 +36,17 @@ export const rememberHandledQuickStops = (args: {
 export const stageMessage = (args: { sessionId: string; message: StagedMessage }): void => {
   entries.set(args.sessionId, [...stagedOf(args.sessionId), args.message])
   sent.set(args.sessionId, [...sentClientIdsOf(args.sessionId), args.message.clientId])
+  emit(args.sessionId)
+}
+
+export const markSendState = (args: {
+  sessionId: string
+  clientId: string
+  sendState: ESendState
+}): void => {
+  const current = stagedOf(args.sessionId)
+  if (!current.some((entry) => entry.clientId === args.clientId)) return
+  entries.set(args.sessionId, withSendState({ staged: current, ...args }))
   emit(args.sessionId)
 }
 
