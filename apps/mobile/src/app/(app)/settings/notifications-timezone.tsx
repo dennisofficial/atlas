@@ -1,26 +1,17 @@
 import { NOTIFY_TIMEZONE_KEY, timezoneChoicesOf } from '@dltech/atlas-client/settings'
-import {
-  CardRow,
-  EFontFamily,
-  ETextRole,
-  ETextTone,
-  Icon,
-  Text,
-  useTheme,
-} from '@dltech/atlas-ui-native'
+import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { router, Stack } from 'expo-router'
-import { Check } from 'lucide-react-native'
 import { useState } from 'react'
-import { Pressable, StyleSheet } from 'react-native'
 import { z } from 'zod'
 
-import { useSettings } from '../../../settings/settings-provider'
+import { NoteRow } from '../../../settings/note-row'
+import { PickerRow, PickerSearchField } from '../../../settings/picker-parts'
 import { Section } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
+import { useSettings } from '../../../settings/settings-provider'
 
 export default function NotificationsTimezoneScreen() {
   const settings = useSettings()
-  const theme = useTheme()
   const [query, setQuery] = useState('')
   const [failure, setFailure] = useState<string | null>(null)
   const current = settings.read({ key: NOTIFY_TIMEZONE_KEY, schema: z.string() })
@@ -50,51 +41,30 @@ export default function NotificationsTimezoneScreen() {
           },
         }}
       />
+      <PickerSearchField value={query} placeholder="Search time zones" onChange={setQuery} />
       {failure === null ? null : (
         <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
           {failure}
         </Text>
       )}
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        Quiet hours are read in this zone, so daylight saving time is honoured.
-      </Text>
-      <Section title="Time zone">
+      <Section
+        title="Time zone"
+        description="Quiet hours are read in this zone, so daylight saving time is honoured."
+      >
         {choices.length === 0 ? (
-          <CardRow>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-              No time zone matches
-            </Text>
-          </CardRow>
+          <NoteRow text="No time zone matches" />
         ) : (
           choices.map((zone) => (
-            <Pressable
+            <PickerRow
               key={zone}
-              accessibilityRole="button"
-              accessibilityLabel={zone}
-              accessibilityState={{ selected: zone === current }}
+              label={zone}
+              mono
+              selected={zone === current}
               onPress={() => handleSelect(zone)}
-            >
-              <CardRow>
-                <Text
-                  size={ETextRole.Sm}
-                  family={EFontFamily.Mono}
-                  numberOfLines={1}
-                  style={styles.zone}
-                >
-                  {zone}
-                </Text>
-                {zone === current ? <Icon icon={Check} color={theme.primary} size={16} /> : null}
-              </CardRow>
-            </Pressable>
+            />
           ))
         )}
       </Section>
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  zone: {
-    flexShrink: 1,
-  },
-})

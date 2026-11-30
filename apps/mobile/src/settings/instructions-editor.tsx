@@ -6,14 +6,14 @@ import {
 import { ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import * as Clipboard from 'expo-clipboard'
-import { Stack, useNavigation, usePreventRemove } from 'expo-router'
-import type { NativeStackHeaderItem } from 'expo-router'
+import { useNavigation, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { confirmAction } from './confirm-action'
-import { SaveFooter } from './save-footer'
+import { FormMessage } from './form-message'
+import { HeaderAction } from './header-action'
 import { ActionRow, Section } from './settings-parts'
 
 export const InstructionsEditor = ({
@@ -69,31 +69,19 @@ export const InstructionsEditor = ({
     }
   }
 
-  const handleDiscard = () => {
-    setText(saved.text)
-    setNotice(null)
-  }
-
   const handleCopy = async () => {
     await Clipboard.setStringAsync(text)
     setNotice('Copied.')
   }
 
-  const saveItem: NativeStackHeaderItem = {
-    type: 'button',
-    label: 'Save',
-    icon: { type: 'sfSymbol', name: 'square.and.arrow.down' },
-    accessibilityLabel: 'Save instructions',
-    disabled: !canSave,
-    onPress: () => void handleSave(),
-  }
-
   return (
     <>
-      <Stack.Screen
-        options={{
-          unstable_headerRightItems: Platform.OS === 'ios' ? () => [saveItem] : undefined,
-        }}
+      <HeaderAction
+        label="Save"
+        accessibilityLabel="Save instructions"
+        symbol="checkmark"
+        disabled={!canSave}
+        onPress={() => void handleSave()}
       />
       <Section
         title="Instructions"
@@ -113,20 +101,9 @@ export const InstructionsEditor = ({
             style={styles.input}
           />
         </View>
-        {dirty ? (
-          <SaveFooter saving={saving} onSave={() => void handleSave()} onDiscard={handleDiscard} />
-        ) : null}
       </Section>
-      {failure === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      )}
-      {notice === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          {notice}
-        </Text>
-      )}
+      {failure === null ? null : <FormMessage error text={failure} />}
+      {notice === null ? null : <FormMessage text={notice} />}
       <Section>
         <ActionRow label="Copy instructions" onPress={() => void handleCopy()} />
       </Section>

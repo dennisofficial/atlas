@@ -14,17 +14,18 @@ import {
   type AccessRouteParams,
   type AccessScope,
 } from '@dltech/atlas-client/settings'
-import { Button, Input } from '@dltech/atlas-ui-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { View } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
 import { ChoiceRow } from '../choice-row'
 import { confirmAction } from '../confirm-action'
+import { FieldRow } from '../field-row'
+import { FormMessage } from '../form-message'
+import { HeaderAction } from '../header-action'
 import { ActionRow, EActionTone, Section, StatusRows } from '../settings-parts'
 import { SettingsScroll } from '../settings-scroll'
-import { AccessHeaderAction, AccessNote, accessStyles, useAccess } from './access-parts'
+import { useAccess } from './access-parts'
 import { SecretReveal } from './secret-reveal'
 
 type FormProps = { scope: AccessScope; params: AccessRouteParams; grants: AccessGrant[] }
@@ -117,17 +118,33 @@ const AccessEditor = ({ scope, params, grants }: FormProps) => {
     )
   }
 
+  const creating = isGrant ? grant === undefined : isBulk || !editingSecret
+  const nameLabel = isGrant ? 'Grant name' : 'Secret name'
+  const valueLabel = isGrant
+    ? 'Instruction'
+    : isBulk
+      ? 'One KEY=value per line'
+      : editingSecret
+        ? 'New value'
+        : 'Value'
+  const valueHint = isGrant
+    ? `${value.length} / ${ACCESS_GRANT_INSTRUCTION_MAX}`
+    : isBulk
+      ? 'Paste a .env file. Existing names are overwritten. Blank lines and # comments are ignored.'
+      : 'Encrypted at rest. Available to threads in this scope as an environment variable.'
+
   return (
     <>
       <Stack.Screen options={{ title }} />
-      <AccessHeaderAction
-        label="Save"
+      <HeaderAction
+        label={creating ? 'Add' : 'Save'}
+        accessibilityLabel={creating ? `Add ${title}` : `Save ${title}`}
         symbol="checkmark"
         disabled={!canSave}
         onPress={handleSave}
       />
       {params.grantId !== undefined && grant === undefined ? (
-        <AccessNote error text="The grant no longer exists. Close this form and reload Access." />
+        <FormMessage error text="The grant no longer exists. Close this form and reload Access." />
       ) : (
         <>
           {editingSecret ? (
@@ -135,73 +152,42 @@ const AccessEditor = ({ scope, params, grants }: FormProps) => {
               <SecretReveal scope={scope} name={name} />
             </Section>
           ) : null}
-          {isBulk ? null : (
-            <Section title={isGrant ? 'Grant name' : 'Secret name'}>
-              <View style={accessStyles.field}>
-                <Input
-                  accessibilityLabel={isGrant ? 'Grant name' : 'Secret name'}
-                  value={name}
-                  onChangeText={(text) => setName(isGrant ? text : text.toUpperCase())}
-                  editable={!editingSecret}
-                  autoCapitalize={isGrant ? 'sentences' : 'characters'}
-                  autoCorrect={false}
-                  maxLength={isGrant ? ACCESS_GRANT_NAME_MAX : undefined}
-                />
-                {!isGrant && secretNameInvalid(name) ? (
-                  <AccessNote
-                    error
-                    text="Letters, digits, and underscores; not starting with a digit."
-                  />
-                ) : null}
-              </View>
-            </Section>
-          )}
-          <Section
-            title={
-              isGrant
-                ? 'Instruction'
-                : isBulk
-                  ? 'One KEY=value per line'
-                  : editingSecret
-                    ? 'New value'
-                    : 'Value'
-            }
-          >
-            <View style={accessStyles.field}>
-              <Input
-                accessibilityLabel={
-                  isGrant ? 'Instruction' : isBulk ? 'One KEY=value per line' : 'Value'
-                }
-                value={value}
-                onChangeText={setValue}
-                multiline
-                autoCapitalize="none"
+          <Section title={isGrant ? 'Grant' : isBulk ? 'Secrets' : 'Secret'}>
+            {isBulk ? null : (
+              <FieldRow
+                label={nameLabel}
+                value={name}
+                onChangeText={(text) => setName(isGrant ? text : text.toUpperCase())}
+                editable={!editingSecret}
+                autoCapitalize={isGrant ? 'sentences' : 'characters'}
                 autoCorrect={false}
-                maxLength={isGrant ? ACCESS_GRANT_INSTRUCTION_MAX : undefined}
-                style={{ minHeight: isBulk ? 180 : 100 }}
+                maxLength={isGrant ? ACCESS_GRANT_NAME_MAX : undefined}
+                hint={
+                  !isGrant && secretNameInvalid(name)
+                    ? 'Letters, digits, and underscores; not starting with a digit.'
+                    : undefined
+                }
               />
-              <AccessNote>
-                {isGrant
-                  ? `${value.length} / ${ACCESS_GRANT_INSTRUCTION_MAX}`
-                  : isBulk
-                    ? 'Paste a .env file. Existing names are overwritten. Blank lines and # comments are ignored.'
-                    : 'Encrypted at rest. Available to threads in this scope as an environment variable.'}
-              </AccessNote>
-              {isBulk && parsed.invalid.length > 0 ? (
-                <AccessNote
-                  error
-                  text={`Lines ${parsed.invalid.join(', ')} skipped: not KEY=value.`}
-                />
-              ) : null}
-            </View>
+            )}
+            <FieldRow
+              label={valueLabel}
+              value={value}
+              onChangeText={setValue}
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={isGrant ? ACCESS_GRANT_INSTRUCTION_MAX : undefined}
+              style={{ minHeight: isBulk ? 180 : 100 }}
+              hint={valueHint}
+            />
           </Section>
-          {failure ? <AccessNote error>{failure}</AccessNote> : null}
-          <Button
-            label={isBulk ? `Add ${parsed.pairs.length} secrets` : 'Save'}
-            disabled={!canSave}
-            loading={busy}
-            onPress={handleSave}
-          />
+          {isBulk && parsed.invalid.length > 0 ? (
+            <FormMessage
+              error
+              text={`Lines ${parsed.invalid.join(', ')} skipped: not KEY=value.`}
+            />
+          ) : null}
+          {failure ? <FormMessage error text={failure} /> : null}
           {editingSecret && grant !== undefined ? (
             <>
               <Section title="Move secret">

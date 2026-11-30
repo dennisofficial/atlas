@@ -5,17 +5,7 @@ import {
   type SkillScopeTarget,
   visibleSkillsOf,
 } from '@dltech/atlas-client/settings'
-import {
-  Button,
-  Card,
-  EButtonSize,
-  EButtonVariant,
-  EFontWeight,
-  ETextRole,
-  ETextTone,
-  Input,
-  Text,
-} from '@dltech/atlas-ui-native'
+import { Button, EButtonSize, EButtonVariant, Input } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { DEFAULT_SKILL_USAGE_PERIOD, type ESkillUsagePeriod } from '@dltech/atlas-wire/web'
 import type { NativeStackHeaderItem } from 'expo-router'
@@ -26,6 +16,8 @@ import { Platform, StyleSheet, View } from 'react-native'
 import { useAuth } from '../auth/auth-provider'
 import { EResourceState } from '../settings/api-resource-state'
 import { ChoiceRow } from '../settings/choice-row'
+import { FormMessage } from '../settings/form-message'
+import { NoteRow } from '../settings/note-row'
 import { ActionRow, EActionTone, Section, StatusRows } from '../settings/settings-parts'
 import { SettingsScroll } from '../settings/settings-scroll'
 import { confirmDelete } from './confirm-delete'
@@ -43,17 +35,6 @@ import {
 } from './skills-list-state'
 import { useReloadOnFocus } from './use-reload-on-focus'
 import { useSkillLayers, useSkills } from './use-skills'
-
-const EmptyCard = ({ title, description }: { title: string; description: string }) => (
-  <Card style={styles.empty}>
-    <Text size={ETextRole.Sm} weight={EFontWeight.Medium}>
-      {title}
-    </Text>
-    <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-      {description}
-    </Text>
-  </Card>
-)
 
 export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
   const { api } = useAuth()
@@ -215,13 +196,15 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
         </Section>
       ) : null}
       {state === EResourceState.Ready && skills.length === 0 ? (
-        <EmptyCard
-          title="No skills here yet"
-          description="Create one with the New skill button. It starts as an empty SKILL.md."
-        />
+        <Section title="Skills">
+          <NoteRow text="No skills here yet. A new skill starts as an empty SKILL.md." />
+          <ActionRow label="New skill" onPress={handleNewSkill} />
+        </Section>
       ) : null}
       {state === EResourceState.Ready && skills.length > 0 && visible.length === 0 ? (
-        <EmptyCard title="No skills match." description="Try a different search." />
+        <Section title="Skills">
+          <NoteRow text="No skills match. Try a different search." />
+        </Section>
       ) : null}
       {visible.length > 0 ? (
         <Section title="Skills" description={SKILL_PRECEDENCE_COPY}>
@@ -238,11 +221,7 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
           ))}
         </Section>
       ) : null}
-      {failure === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      )}
+      {failure === null ? null : <FormMessage error text={failure} />}
       {ownLayer === null ? null : (
         <>
           <StatusRows
@@ -267,9 +246,6 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
 const styles = StyleSheet.create({
   intro: {
     gap: space(2),
-  },
-  empty: {
-    gap: space(1.5),
   },
   headerButtons: {
     flexDirection: 'row',

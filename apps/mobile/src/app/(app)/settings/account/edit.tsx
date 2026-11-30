@@ -1,11 +1,11 @@
-import { Button, Card, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
-import { router, Stack } from 'expo-router'
+import { router } from 'expo-router'
 import { useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
 
 import { useAccountApi } from '../../../../settings/account/use-account-api'
-import { Row, StatusRows } from '../../../../settings/settings-parts'
+import { FieldRow } from '../../../../settings/field-row'
+import { FormMessage } from '../../../../settings/form-message'
+import { HeaderAction } from '../../../../settings/header-action'
+import { Row, Section, StatusRows } from '../../../../settings/settings-parts'
 import { SettingsScroll } from '../../../../settings/settings-scroll'
 import { useApiResource } from '../../../../settings/use-api-resource'
 
@@ -43,57 +43,27 @@ const EditForm = ({
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          unstable_headerRightItems: () =>
-            Platform.OS === 'ios'
-              ? [
-                  {
-                    type: 'button',
-                    label: 'Save',
-                    icon: { type: 'sfSymbol', name: 'checkmark' },
-                    accessibilityLabel: 'Save name',
-                    onPress: () => void handleSave(),
-                  },
-                ]
-              : [],
-        }}
+      <HeaderAction
+        label="Save"
+        accessibilityLabel="Save name"
+        symbol="checkmark"
+        disabled={!canSave}
+        onPress={() => void handleSave()}
       />
-      <View style={styles.section}>
-        <Card style={styles.fields}>
-          <View style={styles.field}>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-              Name
-            </Text>
-            <Input
-              value={draft}
-              onChangeText={handleChange}
-              placeholder="Your name"
-              accessibilityLabel="Name"
-              autoCorrect={false}
-            />
-          </View>
-        </Card>
+      <Section
+        title="Profile"
+        description="Your name appears on threads and pull requests. Email is used for sign-in and cannot be changed here."
+      >
+        <FieldRow
+          label="Name"
+          value={draft}
+          onChangeText={handleChange}
+          placeholder="Your name"
+          autoCorrect={false}
+        />
         <Row label="Email" value={email} />
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          Your name appears on threads and pull requests. Email is used for sign-in and cannot be
-          changed here.
-        </Text>
-        {Platform.OS === 'ios' ? null : (
-          <Button
-            label="Save"
-            stretch
-            loading={saving}
-            disabled={!canSave}
-            onPress={() => void handleSave()}
-          />
-        )}
-        {failure === null ? null : (
-          <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-            {failure}
-          </Text>
-        )}
-      </View>
+      </Section>
+      {failure === null ? null : <FormMessage error text={failure} />}
     </>
   )
 }
@@ -128,15 +98,3 @@ export default function AccountEditScreen() {
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  section: {
-    gap: space(3),
-  },
-  fields: {
-    gap: space(3),
-  },
-  field: {
-    gap: space(1.5),
-  },
-})

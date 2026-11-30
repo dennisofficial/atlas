@@ -1,13 +1,12 @@
 import { GROUP_DESCRIPTION, groupNameProblem } from '@dltech/atlas-client/settings'
-import { Button, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
-import type { NativeStackHeaderItem } from 'expo-router'
 import { useState } from 'react'
-import { Platform } from 'react-native'
 
 import { useAuth } from '../../../auth/auth-provider'
 import { saveGroup } from '../../../groups/use-groups'
 import { FieldRow } from '../../../settings/field-row'
+import { FormMessage } from '../../../settings/form-message'
+import { HeaderAction } from '../../../settings/header-action'
 import { Section } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 
@@ -39,29 +38,13 @@ export default function GroupFormScreen() {
 
   return (
     <SettingsScroll>
-      <Stack.Screen
-        options={{
-          title: renaming ? 'Rename group' : 'New group',
-          unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-            {
-              type: 'button',
-              label: 'Save',
-              accessibilityLabel: 'Save group',
-              disabled: problem !== null || saving,
-              onPress: () => void handleSave(),
-            },
-          ],
-          headerRight:
-            Platform.OS === 'ios'
-              ? undefined
-              : () => (
-                  <Button
-                    label="Save"
-                    disabled={problem !== null || saving}
-                    onPress={() => void handleSave()}
-                  />
-                ),
-        }}
+      <Stack.Screen options={{ title: renaming ? 'Rename group' : 'New group' }} />
+      <HeaderAction
+        label={renaming ? 'Save' : 'Create'}
+        accessibilityLabel={renaming ? 'Save group' : 'Create group'}
+        symbol="checkmark"
+        disabled={problem !== null || saving}
+        onPress={() => void handleSave()}
       />
       <Section title="Group" description={GROUP_DESCRIPTION}>
         <FieldRow
@@ -72,23 +55,8 @@ export default function GroupFormScreen() {
           autoFocus
         />
       </Section>
-      {name === '' || problem === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {problem}
-        </Text>
-      )}
-      {failure === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      )}
-      <Button
-        label={renaming ? 'Rename' : 'Create'}
-        stretch
-        loading={saving}
-        disabled={problem !== null || saving}
-        onPress={() => void handleSave()}
-      />
+      {name === '' || problem === null ? null : <FormMessage error text={problem} />}
+      {failure === null ? null : <FormMessage error text={failure} />}
     </SettingsScroll>
   )
 }

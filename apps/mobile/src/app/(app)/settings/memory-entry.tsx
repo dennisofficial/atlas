@@ -14,21 +14,21 @@ import {
   EButtonSize,
   EButtonVariant,
   ETextRole,
-  ETextTone,
-  Input,
   Markdown,
   Text,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
-import type { NativeStackHeaderItem } from 'expo-router'
 import { useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../../auth/auth-provider'
 import { ChoiceRow } from '../../../settings/choice-row'
 import { confirmAction } from '../../../settings/confirm-action'
 import { deleteMemoryEntry, loadMemoryEntry, saveMemoryEntry } from '../../../settings/memory-api'
+import { FieldRow } from '../../../settings/field-row'
+import { FormMessage } from '../../../settings/form-message'
+import { HeaderAction } from '../../../settings/header-action'
 import { ActionRow, EActionTone, Row, Section, StatusRows } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 import { useApiResource } from '../../../settings/use-api-resource'
@@ -48,32 +48,14 @@ const CloseButton = () => (
   />
 )
 
-const SaveButton = ({ enabled, onPress }: { enabled: boolean; onPress: () => void }) => {
-  const item: NativeStackHeaderItem = {
-    type: 'button',
-    label: 'Save',
-    icon: { type: 'sfSymbol', name: 'square.and.arrow.down' },
-    accessibilityLabel: 'Save memory',
-    disabled: !enabled,
-    onPress,
-  }
-  return (
-    <Stack.Screen
-      options={{ unstable_headerRightItems: Platform.OS === 'ios' ? () => [item] : undefined }}
-    />
-  )
-}
-
 const MemoryEditor = ({
   entry,
   memoryKey,
   onSaved,
-  onClose,
 }: {
   entry: MemoryEntry
   memoryKey: MemoryKey
   onSaved: () => void
-  onClose: () => void
 }) => {
   const { api } = useAuth()
   const [description, setDescription] = useState(entry.description)
@@ -99,57 +81,39 @@ const MemoryEditor = ({
 
   return (
     <>
-      <SaveButton enabled={dirty && !saving} onPress={() => void handleSave()} />
-      <Section title="Description">
-        <View style={styles.field}>
-          <Input
-            value={description}
-            onChangeText={setDescription}
-            multiline
-            accessibilityLabel="Memory description"
-            maxLength={MEMORY_MAX_DESCRIPTION_CHARS}
-          />
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {`${description.length} / ${MEMORY_MAX_DESCRIPTION_CHARS}`}
-          </Text>
-        </View>
-      </Section>
-      <Section title="Type">
+      <HeaderAction
+        label="Save"
+        accessibilityLabel="Save memory"
+        symbol="checkmark"
+        disabled={!dirty || saving}
+        onPress={() => void handleSave()}
+      />
+      <Section title="Memory">
+        <FieldRow
+          label="Description"
+          value={description}
+          onChangeText={setDescription}
+          multiline
+          maxLength={MEMORY_MAX_DESCRIPTION_CHARS}
+          hint={`${description.length} / ${MEMORY_MAX_DESCRIPTION_CHARS}`}
+        />
         <ChoiceRow
           label="Type"
           value={type}
           options={MEMORY_TYPE_OPTIONS}
           onChange={(next: EMemoryType) => setType(next)}
         />
+        <FieldRow
+          label="Body"
+          value={body}
+          onChangeText={setBody}
+          multiline
+          maxLength={MEMORY_MAX_BODY_CHARS}
+          style={styles.body}
+          hint={`${body.length} / ${MEMORY_MAX_BODY_CHARS}`}
+        />
       </Section>
-      <Section title="Body">
-        <View style={styles.field}>
-          <Input
-            value={body}
-            onChangeText={setBody}
-            multiline
-            accessibilityLabel="Memory body"
-            maxLength={MEMORY_MAX_BODY_CHARS}
-            style={styles.body}
-          />
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {`${body.length} / ${MEMORY_MAX_BODY_CHARS}`}
-          </Text>
-        </View>
-      </Section>
-      <Button
-        label="Save"
-        stretch
-        loading={saving}
-        disabled={!dirty || saving}
-        onPress={() => void handleSave()}
-      />
-      {failure === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      )}
-      <Button label="Cancel" stretch variant={EButtonVariant.Outline} onPress={onClose} />
+      {failure === null ? null : <FormMessage error text={failure} />}
     </>
   )
 }
@@ -183,6 +147,12 @@ const MemoryReader = ({
 
   return (
     <>
+      <HeaderAction
+        label="Edit"
+        accessibilityLabel="Edit memory"
+        symbol="pencil"
+        onPress={onEdit}
+      />
       <Section title="Memory">
         <Row label="Type" value={MEMORY_TYPE_LABELS[entry.type]} />
         <Row label="Name" value={entry.name} mono />
@@ -202,7 +172,6 @@ const MemoryReader = ({
         </Section>
       )}
       <Section>
-        <ActionRow label="Edit" onPress={onEdit} />
         <ActionRow label="Delete" tone={EActionTone.Destructive} onPress={handleDelete} />
       </Section>
     </>
@@ -242,7 +211,6 @@ export default function MemoryEntryScreen() {
           entry={data}
           memoryKey={memoryKey}
           onSaved={() => setEditing(false)}
-          onClose={() => setEditing(false)}
         />
       ) : (
         <MemoryReader
@@ -257,11 +225,6 @@ export default function MemoryEntryScreen() {
 }
 
 const styles = StyleSheet.create({
-  field: {
-    gap: space(1.5),
-    paddingHorizontal: space(4),
-    paddingVertical: space(2),
-  },
   body: {
     minHeight: 220,
   },

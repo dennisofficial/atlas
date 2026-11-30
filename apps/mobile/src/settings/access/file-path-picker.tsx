@@ -32,28 +32,27 @@ export const FilePathPicker = ({
         onPress={() => setOpen(!open)}
       />
       {open ? (
-        <>
-          <StatusRows
-            state={tree.state}
-            onRetry={tree.reload}
-            failure="Repository paths could not be loaded. You can type a path instead."
-          />
-          {tree.data === null ? null : choices.length === 0 ? (
-            <AccessNote text="No matching paths. Type a new path above, or clear it to browse the repository." />
-          ) : (
-            choices.map((choice) => (
-              <NavRow
-                key={choice}
-                label={choice}
-                onPress={() => {
-                  onChange(choice)
-                  setOpen(choice.endsWith('/'))
-                }}
-              />
-            ))
-          )}
-        </>
+        <StatusRows
+          state={tree.state}
+          onRetry={tree.reload}
+          failure="Repository paths could not be loaded. You can type a path instead."
+        />
       ) : null}
+      {open && tree.data !== null && choices.length === 0 ? (
+        <AccessNote text="No matching paths. Type a new path above, or clear it to browse the repository." />
+      ) : null}
+      {open && tree.data !== null
+        ? choices.map((choice) => (
+            <NavRow
+              key={choice}
+              label={choice}
+              onPress={() => {
+                onChange(choice)
+                setOpen(choice.endsWith('/'))
+              }}
+            />
+          ))
+        : null}
     </Section>
   )
 }

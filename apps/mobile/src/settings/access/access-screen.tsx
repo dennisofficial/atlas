@@ -12,10 +12,11 @@ import { useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
 import { InheritedLayers } from '../inherited-layers'
-import { NavRow, Section, StatusRows } from '../settings-parts'
+import { HeaderAction } from '../header-action'
+import { ActionRow, NavRow, Section, StatusRows } from '../settings-parts'
 import { SettingsScroll } from '../settings-scroll'
 import { useApiResource } from '../use-api-resource'
-import { AccessHeaderAction, AccessNote, openAccessForm, useAccess } from './access-parts'
+import { AccessNote, openAccessForm, useAccess } from './access-parts'
 
 const ownIdOf = (scope: AccessScope): string => {
   if (scope.kind === EAccessScope.Project) return scope.projectId
@@ -67,7 +68,7 @@ export const AccessScreen = ({ scope }: { scope: AccessScope }) => {
   const handleAdd = () => openAccessForm({ scope, mode: 'grant' })
   return (
     <SettingsScroll>
-      <AccessHeaderAction label="New grant" symbol="plus" onPress={handleAdd} />
+      <HeaderAction label="New grant" symbol="plus" onPress={handleAdd} />
       <Stack.Screen
         options={{
           headerSearchBarOptions: {
@@ -85,14 +86,14 @@ export const AccessScreen = ({ scope }: { scope: AccessScope }) => {
             <AccessNote>
               {query
                 ? 'No grants match. Clear the search to see all grants.'
-                : 'No grants yet. Use New grant to add secrets and describe what they give the agent access to.'}
+                : 'No grants yet. A grant holds secrets and files, and tells the agent what they give it access to.'}
             </AccessNote>
           ) : (
             grants.map((grant) => (
               <NavRow
                 key={grant.id}
                 label={grant.name}
-                value={accessGrantSummary(grant)}
+                detail={accessGrantSummary(grant)}
                 onPress={() =>
                   router.push({
                     pathname: '/settings/access-grant',
@@ -102,6 +103,9 @@ export const AccessScreen = ({ scope }: { scope: AccessScope }) => {
               />
             ))
           )}
+          {grants.length === 0 && !query ? (
+            <ActionRow label="New grant" onPress={handleAdd} />
+          ) : null}
         </Section>
       )}
       {scope.kind === EAccessScope.Personal ? null : <InheritedAccess scope={scope} />}
