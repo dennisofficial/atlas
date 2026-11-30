@@ -21,11 +21,6 @@ export enum ETheme {
   System = 'system',
 }
 
-export enum EDensity {
-  Comfortable = 'comfortable',
-  Compact = 'compact',
-}
-
 export enum EFileIconStyle {
   Monochrome = 'monochrome',
   Color = 'color',

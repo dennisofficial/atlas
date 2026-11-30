@@ -6,7 +6,6 @@ export {
   DEFAULT_SANDBOX_DISK_GB,
   DEFAULT_SANDBOX_VCPUS,
   EClassifierModeWire,
-  EDensity,
   EEffortLevel,
   EFileIconStyle,
   EImageModelWire,

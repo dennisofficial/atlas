@@ -37,9 +37,8 @@ export const PERSONAL_PAGE_STATUS = {
       'A group shares its secrets, files, settings, skills and MCP servers with every project in it.',
   },
   [ESettingsPage.Appearance]: {
-    status: EPageStatus.Stored,
-    detail:
-      'File icons apply in the app. The theme shows on this page only. Density, code font size, diff stat and reduce motion are saved without effect.',
+    status: EPageStatus.Live,
+    detail: 'Saved to your account. File trees show the icon style you pick.',
   },
   [ESettingsPage.Notifications]: {
     status: EPageStatus.Live,

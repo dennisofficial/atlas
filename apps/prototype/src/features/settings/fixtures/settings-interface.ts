@@ -1,35 +1,15 @@
-export enum ETheme {
-  Dark = 'dark',
-  Light = 'light',
-  System = 'system',
-}
-
-export enum EDensity {
-  Comfortable = 'comfortable',
-  Compact = 'compact',
+export enum EFileIconStyle {
+  Monochrome = 'monochrome',
+  Color = 'color',
 }
 
 export type AppearanceSettings = {
-  theme: ETheme
-  density: EDensity
-  codeFontSize: string
-  showDiffStat: boolean
-  reduceMotion: boolean
+  fileIcons: EFileIconStyle
 }
 
 export const APPEARANCE_DEFAULTS: AppearanceSettings = {
-  theme: ETheme.Dark,
-  density: EDensity.Comfortable,
-  codeFontSize: '13',
-  showDiffStat: true,
-  reduceMotion: false,
+  fileIcons: EFileIconStyle.Monochrome,
 }
-
-export const CODE_FONT_SIZES = [
-  { value: '12', label: '12 px' },
-  { value: '13', label: '13 px' },
-  { value: '14', label: '14 px' },
-]
 
 export enum ENotifyChannel {
   InApp = 'inApp',
