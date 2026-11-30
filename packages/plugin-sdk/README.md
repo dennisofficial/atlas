@@ -135,7 +135,9 @@ without blocking the step, and `cloud` names the settings it follows. Follow a c
 comparing `ctx.control.settingsVersions()` with `UNVERSIONED_SETTINGS`. `ECloudSetting.Files` and
 `ECloudSetting.Signing` version the Cloud file mounts and the signing key. The host pushes them to the
 sandbox when they change, so a resource does not follow them. Read the value with
-`readResource({ctx, resource})` and reload it with `ctx.resources.reload(name)`.
+`readResource({ctx, resource})` and reload it with `ctx.resources.reload(name)`. A tool that
+changes a cloud setting declares it with `cloudSettingsChangedBy(input)`; after a successful call the
+host reloads every resource that follows that setting before the call result returns.
 
 ## Capabilities
 

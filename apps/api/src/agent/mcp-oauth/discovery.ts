@@ -28,6 +28,7 @@ export type DiscoveryOutcome =
       authorizationEndpoint: string
       tokenEndpoint: string
       registrationEndpoint?: string
+      metadataDocumentSupported: boolean
       authMethods?: string[]
       resource?: string
       scope?: string
@@ -126,6 +127,7 @@ export const discoverOauthEndpoints = async (args: {
     ...(metadata.registration_endpoint === undefined
       ? {}
       : { registrationEndpoint: metadata.registration_endpoint }),
+    metadataDocumentSupported: metadata.client_id_metadata_document_supported === true,
     ...(metadata.token_endpoint_auth_methods_supported === undefined
       ? {}
       : { authMethods: metadata.token_endpoint_auth_methods_supported }),

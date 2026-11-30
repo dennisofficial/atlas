@@ -1,3 +1,4 @@
+import { resourcesChangedBy, type ECloudSetting } from '@dltech/atlas-core'
 import { EResourceWait, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
@@ -88,6 +89,11 @@ export class ResourceSync {
 
   refreshInBackground(): void {
     void this.refreshStart()
+  }
+
+  async reloadEdited(changed: readonly ECloudSetting[]): Promise<void> {
+    const resources = resourcesChangedBy({ changed, resources: this.args.resources })
+    await Promise.all(resources.map((resource) => this.reloadAfterRunning(resource)))
   }
 
   adoptOf(adoption: Adoption): Promise<boolean> {
@@ -226,6 +232,12 @@ export class ResourceSync {
     const resource = this.args.resources.find((each) => each.name === name)
     if (resource === undefined) return
     void this.reload({ resource, directory: this.args.directory(), reason: ELoadReason.Changed })
+  }
+
+  private async reloadAfterRunning(resource: PodResource<unknown>): Promise<void> {
+    const running = this.running.get(resource.name)
+    if (running !== undefined) await running.catch(() => undefined)
+    await this.reload({ resource, directory: this.args.directory(), reason: ELoadReason.Edited })
   }
 
   private reload(args: {

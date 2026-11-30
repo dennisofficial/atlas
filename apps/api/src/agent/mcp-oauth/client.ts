@@ -1,3 +1,10 @@
+import { chooseClientRegistration, EClientRegistration } from './client-choice'
+import {
+  ATLAS_CLIENT_NAME,
+  ATLAS_GRANT_TYPES,
+  ATLAS_RESPONSE_TYPES,
+  ATLAS_TOKEN_AUTH_METHOD,
+} from './client-metadata'
 import { EOAuthFailure, OAuthError, parseOAuthErrorBody } from './errors'
 import { unsealJson, type JsonCipher } from './seal'
 import { sealedGrantSchema, type ClientInformation, type OAuthFetch } from './types'
@@ -33,11 +40,11 @@ export const registerClient = async (args: {
 }): Promise<ClientInformation> => {
   const requestBody = {
     redirect_uris: [args.redirectUri],
-    client_name: 'Atlas',
+    client_name: ATLAS_CLIENT_NAME,
     client_uri: 'https://github.com/dennisofficial/atlas',
-    grant_types: ['authorization_code', 'refresh_token'],
-    response_types: ['code'],
-    token_endpoint_auth_method: 'none',
+    grant_types: ATLAS_GRANT_TYPES,
+    response_types: ATLAS_RESPONSE_TYPES,
+    token_endpoint_auth_method: ATLAS_TOKEN_AUTH_METHOD,
     ...(args.scope === undefined ? {} : { scope: args.scope }),
   }
   const response = await args.fetch(args.registrationEndpoint, {
@@ -91,23 +98,34 @@ const reusableClientOf = (args: {
   }
 }
 
+export type OAuthClientOutcome =
+  | { ok: true; clientInfo: ClientInformation }
+  | { ok: false; reason: string }
+
 export const oauthClientFor = async (args: {
   row: McpServerGrantRow
   cipher: JsonCipher
   nowMs: number
+  publicUrl: string
   redirectUri: string
   tokenEndpoint: string
+  metadataDocumentSupported: boolean
   registrationEndpoint?: string | undefined
   scope?: string | undefined
   fetch: OAuthFetch
-}): Promise<ClientInformation | undefined> => {
+}): Promise<OAuthClientOutcome> => {
+  const choice = chooseClientRegistration(args)
+  if (choice.kind === EClientRegistration.MetadataDocument) {
+    return { ok: true, clientInfo: { clientId: choice.clientId } }
+  }
   const reusable = reusableClientOf(args)
-  if (reusable !== undefined) return reusable
-  if (args.registrationEndpoint === undefined) return undefined
-  return registerClient({
-    registrationEndpoint: args.registrationEndpoint,
+  if (reusable !== undefined) return { ok: true, clientInfo: reusable }
+  if (choice.kind === EClientRegistration.Unavailable) return { ok: false, reason: choice.reason }
+  const clientInfo = await registerClient({
+    registrationEndpoint: choice.registrationEndpoint,
     redirectUri: args.redirectUri,
     ...(args.scope === undefined ? {} : { scope: args.scope }),
     fetch: args.fetch,
   })
+  return { ok: true, clientInfo }
 }

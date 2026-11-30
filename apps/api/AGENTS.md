@@ -16,6 +16,7 @@ GitHub webhook controllers (`POST /v1/github/hooks/:repo`, `POST /v1/github/app/
 `POST /v1/github/app/relayed-hook` (fed by `apps/github-hook-relay`),
 `GET /v1/github/app/callback`, `GET /v1/github/oauth/callback`), `GET /v1/health`, the agent's `GET /healthz`, `GET /mcp-oauth/callback`,
 the public `GET /v1/mcp-icons/:file` (content-addressed MCP server icons, `src/agent/mcp-icons`),
+the MCP OAuth client metadata document `GET /oauth/client-metadata.json` with its logo `GET /oauth/atlas-logo.png`,
 and better-auth's `/api/auth/*`.
 
 **The API carries no v1 thread or sandbox lane.** Slice 4c of
@@ -72,7 +73,7 @@ dynamic-imports the fake hangs the file under bun. Fake-timer helpers `advanceTi
 ## Adding a route
 
 Routes are nestjs-trpc routers, not controllers. The only controllers left are health, the
-GitHub webhooks, and the agent's `/healthz` and `/mcp-oauth/callback`.
+GitHub webhooks, and the agent's `/healthz`, `/mcp-oauth/callback` and `/oauth/*` client metadata.
 - Write a `@Router({ alias })` class in the feature module. List it as a provider. Every method is a
   `@Query`, `@Mutation` or `@Subscription` that declares both `input` and `output` as zod schemas
   from `@dltech/atlas-wire`. The generated file may import only `@trpc/server`, `zod` and wire.

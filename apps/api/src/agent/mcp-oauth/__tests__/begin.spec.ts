@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { seedGroup, seedOwner } from '../../config/__tests__/config-reader.fixture'
 import { BrowserReturnService } from '../../browser-return/service'
 import { MCP_OAUTH_CALLBACK_PATH } from '../callback'
+import { NO_CLIENT_REGISTRATION_REASON } from '../client-choice'
 import { mcpOauthGatewayOf } from '../gateway'
 import type { McpOauthBegin } from '../types'
 import {
@@ -182,7 +183,7 @@ describe('begin', () => {
 
     expect(result).toEqual({
       ok: false,
-      reason: 'the server offers no dynamic client registration',
+      reason: NO_CLIENT_REGISTRATION_REASON,
     })
     expect(await db.orm.public.McpOauthPending.all()).toEqual([])
   })
