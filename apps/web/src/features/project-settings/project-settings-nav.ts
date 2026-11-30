@@ -4,6 +4,7 @@ import {
   PROJECT_NAV_GROUPS,
 } from '@dltech/atlas-client/settings'
 import {
+  BookOpenTextIcon,
   BoxIcon,
   GitPullRequestIcon,
   LayoutDashboardIcon,
@@ -23,6 +24,7 @@ export type ProjectNavItem = {
 
 const ICONS: Record<EProjectSettingsSection, LucideIcon> = {
   [EProjectSettingsSection.Overview]: LayoutDashboardIcon,
+  [EProjectSettingsSection.Instructions]: BookOpenTextIcon,
   [EProjectSettingsSection.Sandbox]: BoxIcon,
   [EProjectSettingsSection.Access]: LockKeyholeIcon,
   [EProjectSettingsSection.Skills]: SparklesIcon,

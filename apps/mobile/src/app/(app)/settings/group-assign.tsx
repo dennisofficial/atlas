@@ -11,11 +11,14 @@ import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
 import { useAuth } from '../../../auth/auth-provider'
+import { EResourceState } from '../../../settings/api-resource-state'
 import { assignProjectGroup, useGroupsData } from '../../../groups/use-groups'
-import { NavRow, Section, StatusRows } from '../../../settings/settings-parts'
+import { NoteRow } from '../../../settings/note-row'
+import { PickerRow } from '../../../settings/picker-parts'
+import { Section, StatusRows } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 
-const membershipLabelOf = ({
+const detailOf = ({
   project,
   groupId,
   nameOf,
@@ -23,10 +26,9 @@ const membershipLabelOf = ({
   project: Project
   groupId: string
   nameOf: (id: string) => string
-}): string => {
-  if (project.groupId === groupId) return 'In this group'
-  if (project.groupId === null) return 'No group'
-  return nameOf(project.groupId)
+}): string | undefined => {
+  if (project.groupId === groupId || project.groupId === null) return undefined
+  return `In ${nameOf(project.groupId)}`
 }
 
 export default function GroupAssignScreen() {
@@ -70,25 +72,32 @@ export default function GroupAssignScreen() {
           ),
         }}
       />
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        Tap a project to move it into this group, or out of it. A project belongs to one group.
-      </Text>
       <StatusRows state={state} onRetry={reload} failure="Projects could not be loaded." />
       {failure === null ? null : (
         <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
           {failure}
         </Text>
       )}
-      <Section>
-        {projects.map((project) => (
-          <NavRow
-            key={project.id}
-            label={project.name}
-            value={membershipLabelOf({ project, groupId, nameOf })}
-            onPress={() => void handleToggle(project)}
-          />
-        ))}
-      </Section>
+      {state === EResourceState.Ready ? (
+        <Section
+          title="Projects"
+          description="Tap a project to move it into this group, or out of it. A project belongs to one group."
+        >
+          {projects.length === 0 ? (
+            <NoteRow text="No projects yet. Create one from the Projects page." />
+          ) : (
+            projects.map((project) => (
+              <PickerRow
+                key={project.id}
+                label={project.name}
+                detail={detailOf({ project, groupId, nameOf })}
+                selected={project.groupId === groupId}
+                onPress={() => void handleToggle(project)}
+              />
+            ))
+          )}
+        </Section>
+      ) : null}
     </SettingsScroll>
   )
 }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { breadcrumbOf, entryOfScope, scopeDirectoryOf } from '../scope-directory'
+import {
+  breadcrumbOf,
+  entryOfScope,
+  filterScopeDirectory,
+  scopeDirectoryOf,
+} from '../scope-directory'
 import { ESettingsScopeKind } from '../scope-navigation'
 
 const groups = [{ id: 'g1', name: 'Comp AI' }]
@@ -74,5 +79,27 @@ describe('breadcrumbOf', () => {
 
   it('shows only Personal while the scope is not loaded', () => {
     expect(labels({ kind: ESettingsScopeKind.Project, projectId: 'gone' })).toEqual(['Personal'])
+  })
+})
+
+describe('filterScopeDirectory', () => {
+  it('returns everything for a blank query', () => {
+    expect(filterScopeDirectory({ directory, query: '  ' })).toBe(directory)
+  })
+
+  it('matches a project by name', () => {
+    const found = filterScopeDirectory({ directory, query: 'NEO' })
+    expect(found.projects.map((entry) => entry.name)).toEqual(['comp-neo'])
+    expect(found.groups).toEqual([])
+  })
+
+  it('matches a project by its group name', () => {
+    const found = filterScopeDirectory({ directory, query: 'comp ai' })
+    expect(found.groups.map((entry) => entry.name)).toEqual(['Comp AI'])
+    expect(found.projects.map((entry) => entry.name)).toEqual(['atlas', 'comp-neo'])
+  })
+
+  it('keeps the personal entry whatever the query', () => {
+    expect(filterScopeDirectory({ directory, query: 'zzz' }).personal).toBe(directory.personal)
   })
 })

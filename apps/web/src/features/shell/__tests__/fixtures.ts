@@ -29,7 +29,6 @@ export function projectOf(id: string): Project {
     additionalRepos: [],
     groupId: null,
     description: '',
-    shipBehavior: 'open-pull-request' as Project['shipBehavior'],
     createdAt: agoIso(1000),
     updatedAt: agoIso(1000),
   }

@@ -1,6 +1,6 @@
 import {
   diskSettingValuesOf,
-  inheritedSandboxOf,
+  ESettingsScopeKind,
   ownValuesOf,
   sandboxOfValues,
   sizeSettingValuesOf,
@@ -10,10 +10,13 @@ import { useLocalSearchParams } from 'expo-router'
 
 import { useAuth } from '../../../../auth/auth-provider'
 import { EResourceState } from '../../../../settings/api-resource-state'
-import { DiskChoice, InheritedSandboxRows, SizeChoice } from '../../../../settings/sandbox-parts'
+import { LayeredSandboxSections } from '../../../../settings/sandbox-sections'
+import { SandboxUsageSection } from '../../../../settings/sandbox-usage-section'
 import { StatusRows } from '../../../../settings/settings-parts'
 import { SettingsScroll } from '../../../../settings/settings-scroll'
 import { useApiResource } from '../../../../settings/use-api-resource'
+
+const GROUP_FALLBACK_NAME = 'This group'
 
 export default function GroupSandboxScreen() {
   const { api } = useAuth()
@@ -21,7 +24,7 @@ export default function GroupSandboxScreen() {
   const { state, data, reload } = useApiResource({
     load: () =>
       api === undefined
-        ? Promise.resolve<readonly LayeredSettingLayer[]>([])
+        ? Promise.resolve<readonly LayeredSettingLayer[] | null>(null)
         : api.groupResources.layeredSettings.query({ groupId }).then((body) => body.layers),
     deps: [api, groupId],
   })
@@ -34,30 +37,31 @@ export default function GroupSandboxScreen() {
 
   const layers = data ?? []
   const saved = sandboxOfValues(ownValuesOf({ layers, own: EConfigLayer.Group }))
-  const below = inheritedSandboxOf({ layers, own: EConfigLayer.Group })
+  const name =
+    layers.find((entry) => entry.layer === EConfigLayer.Group)?.owner.name ?? GROUP_FALLBACK_NAME
 
   return (
     <SettingsScroll>
       <StatusRows
-        state={state}
+        state={data === null ? state : EResourceState.Ready}
         onRetry={reload}
         failure="The group sandbox settings could not be loaded."
       />
-      {state !== EResourceState.Ready ? null : (
+      {data === null ? null : (
         <>
-          <SizeChoice
-            key={`size-${String(saved.size?.vcpus ?? 'default')}-${String(saved.size?.memoryGb ?? 'default')}`}
-            saved={saved.size}
-            inherited={below.size}
-            onSave={(size) => handleSave(sizeSettingValuesOf(size))}
+          <LayeredSandboxSections
+            layers={layers}
+            own={{
+              layer: EConfigLayer.Group,
+              name,
+              scope: { kind: ESettingsScopeKind.Group, groupId },
+              size: saved.size,
+              diskGb: saved.diskGb,
+            }}
+            onSaveSize={(size) => handleSave(sizeSettingValuesOf(size))}
+            onSaveDisk={(diskGb) => handleSave(diskSettingValuesOf(diskGb))}
           />
-          <DiskChoice
-            key={`disk-${String(saved.diskGb ?? 'default')}`}
-            saved={saved.diskGb}
-            inheritedDiskGb={below.diskGb}
-            onSave={(diskGb) => handleSave(diskSettingValuesOf(diskGb))}
-          />
-          <InheritedSandboxRows layers={layers} own={EConfigLayer.Group} />
+          <SandboxUsageSection viewer={{ kind: ESettingsScopeKind.Group, groupId }} />
         </>
       )}
     </SettingsScroll>

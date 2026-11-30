@@ -1,15 +1,9 @@
-import {
-  EShipBehavior,
-  GITHUB_REPO_PATTERN,
-  MAX_ADDITIONAL_REPOS,
-  type Project,
-} from '@dltech/atlas-wire/web'
+import { GITHUB_REPO_PATTERN, MAX_ADDITIONAL_REPOS, type Project } from '@dltech/atlas-wire/web'
 
 export type IProjectOverviewDraft = {
   name: string
   description: string
   baseBranch: string
-  shipBehavior: EShipBehavior
   additionalRepositories: readonly string[]
 }
 
@@ -19,34 +13,6 @@ export type IProjectIdentity = {
   slug: string
   repo: string | null
 }
-
-export type IShipOption = {
-  value: EShipBehavior
-  label: string
-  description: string
-  disabled: boolean
-}
-
-export const LEGACY_MERGE_LABEL = 'Merge when green (no longer offered)'
-export const LEGACY_MERGE_DESCRIPTION =
-  'Atlas no longer offers this. Choose another option to change it.'
-
-export const SHIP_BEHAVIORS: readonly {
-  value: EShipBehavior
-  label: string
-  description: string
-}[] = [
-  {
-    value: EShipBehavior.OpenPullRequest,
-    label: 'Open pull request',
-    description: 'Push a branch and open a PR for review.',
-  },
-  {
-    value: EShipBehavior.Push,
-    label: 'Push branch',
-    description: 'Push the branch; you open the PR yourself.',
-  },
-]
 
 export const identityOf = (project: Project): IProjectIdentity => {
   if (project.repo === null) {
@@ -60,23 +26,8 @@ export const overviewDraftOf = (project: Project): IProjectOverviewDraft => ({
   name: project.name,
   description: project.description,
   baseBranch: project.baseBranch ?? '',
-  shipBehavior: project.shipBehavior,
   additionalRepositories: project.additionalRepos.map((entry) => entry.repo),
 })
-
-export const shipOptionsOf = (current: EShipBehavior): IShipOption[] => {
-  const offered = SHIP_BEHAVIORS.map((item) => ({ ...item, disabled: false }))
-  if (offered.some((item) => item.value === current)) return offered
-  return [
-    ...offered,
-    {
-      value: current,
-      label: LEGACY_MERGE_LABEL,
-      description: LEGACY_MERGE_DESCRIPTION,
-      disabled: true,
-    },
-  ]
-}
 
 export const additionalRepositoryProblem = ({ value }: { value: string }): string | null => {
   const trimmed = value.trim()
@@ -143,7 +94,6 @@ export const overviewDraftsEqual = ({
   left.name === right.name &&
   left.description === right.description &&
   left.baseBranch === right.baseBranch &&
-  left.shipBehavior === right.shipBehavior &&
   left.additionalRepositories.join('\n') === right.additionalRepositories.join('\n')
 
 export const overviewDraftIsValid = ({ draft }: { draft: IProjectOverviewDraft }): boolean =>
@@ -172,6 +122,5 @@ export const overviewSaveBodyOf = ({
       return branch === undefined ? { repo } : { repo, branch }
     }),
     description: draft.description,
-    shipBehavior: draft.shipBehavior,
   }
 }

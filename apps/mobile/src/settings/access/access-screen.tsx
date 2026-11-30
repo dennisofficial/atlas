@@ -4,17 +4,24 @@ import {
   EAccessScope,
   accessParamsOfScope,
   type AccessScope,
-  inheritedTitleOf,
 } from '@dltech/atlas-client/settings'
 import { EConfigLayer } from '@dltech/atlas-wire/web'
+import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { Stack, router } from 'expo-router'
 import { useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
-import { NavRow, Section, StatusRows } from '../settings-parts'
+import { InheritedLayers } from '../inherited-layers'
+import { HeaderAction } from '../header-action'
+import { ActionRow, NavRow, Section, StatusRows } from '../settings-parts'
 import { SettingsScroll } from '../settings-scroll'
 import { useApiResource } from '../use-api-resource'
-import { AccessHeaderAction, AccessNote, openAccessForm, useAccess } from './access-parts'
+import { AccessNote, openAccessForm, useAccess } from './access-parts'
+
+const ownIdOf = (scope: AccessScope): string => {
+  if (scope.kind === EAccessScope.Project) return scope.projectId
+  return scope.kind === EAccessScope.Group ? scope.groupId : ''
+}
 
 const InheritedAccess = ({ scope }: { scope: AccessScope }) => {
   const { api } = useAuth()
@@ -22,47 +29,34 @@ const InheritedAccess = ({ scope }: { scope: AccessScope }) => {
   const { data, state, reload } = useApiResource({
     load: async () => {
       if (api === undefined) throw new Error('Not signed in')
-      return (await api.accessGrants.layered.query({ scope })).layers.filter(
-        (layer) => layer.layer !== own,
-      )
+      return (await api.accessGrants.layered.query({ scope })).layers.map((layer) => ({
+        layer: layer.layer,
+        owner: layer.owner,
+        items: layer.grants,
+      }))
     },
     deps: [api, JSON.stringify(scope)],
   })
   return (
     <>
       <StatusRows state={state} onRetry={reload} failure="Inherited access could not be loaded." />
-      {data
-        ?.filter((layer) => layer.grants.length > 0)
-        .map((layer) => (
-          <Section key={layer.layer} title={inheritedTitleOf(layer)}>
-            {layer.grants.map((grant) => (
-              <AccessNote key={grant.id}>
-                {[
-                  grant.name,
-                  grant.instruction,
-                  ...grant.secrets.map(
-                    (secret) =>
-                      `${secret.name}${secret.overriddenBy === null ? '' : ` (overridden by ${secret.overriddenBy})`}`,
-                  ),
-                  ...grant.files.map(
-                    (file) =>
-                      `${file.path}${file.overriddenBy === null ? '' : ` (overridden by ${file.overriddenBy})`}`,
-                  ),
-                ]
-                  .filter(Boolean)
-                  .join('\n')}
-              </AccessNote>
-            ))}
-            <NavRow
-              label="Edit inherited access"
-              onPress={() => {
-                if (layer.layer === EConfigLayer.Personal) router.push('/settings/access')
-                else if (layer.owner.id !== null)
-                  router.push(`/group-settings/${encodeURIComponent(layer.owner.id)}/access`)
-              }}
-            />
-          </Section>
-        ))}
+      {data === null ? null : (
+        <InheritedLayers
+          layers={data}
+          current={own}
+          currentId={ownIdOf(scope)}
+          page="access"
+          keyOf={(grant) => grant.id}
+          renderRow={({ item: grant }) => (
+            <>
+              <Text size={ETextRole.Base}>{grant.name}</Text>
+              <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+                {accessGrantSummary(grant)}
+              </Text>
+            </>
+          )}
+        />
+      )}
     </>
   )
 }
@@ -74,7 +68,7 @@ export const AccessScreen = ({ scope }: { scope: AccessScope }) => {
   const handleAdd = () => openAccessForm({ scope, mode: 'grant' })
   return (
     <SettingsScroll>
-      <AccessHeaderAction label="New grant" symbol="plus" onPress={handleAdd} />
+      <HeaderAction label="New grant" symbol="plus" onPress={handleAdd} />
       <Stack.Screen
         options={{
           headerSearchBarOptions: {
@@ -85,7 +79,6 @@ export const AccessScreen = ({ scope }: { scope: AccessScope }) => {
           },
         }}
       />
-      <AccessNote text="Tell the agent what each secret and file gives it access to. Atlas sends this to every session." />
       <StatusRows state={state} onRetry={reload} failure="Access grants could not be loaded." />
       {data === null ? null : (
         <Section title="Access grants">
@@ -93,14 +86,14 @@ export const AccessScreen = ({ scope }: { scope: AccessScope }) => {
             <AccessNote>
               {query
                 ? 'No grants match. Clear the search to see all grants.'
-                : 'No grants yet. Use New grant to add secrets and describe what they give the agent access to.'}
+                : 'No grants yet. A grant holds secrets and files, and tells the agent what they give it access to.'}
             </AccessNote>
           ) : (
             grants.map((grant) => (
               <NavRow
                 key={grant.id}
                 label={grant.name}
-                value={accessGrantSummary(grant)}
+                detail={accessGrantSummary(grant)}
                 onPress={() =>
                   router.push({
                     pathname: '/settings/access-grant',
@@ -110,6 +103,9 @@ export const AccessScreen = ({ scope }: { scope: AccessScope }) => {
               />
             ))
           )}
+          {grants.length === 0 && !query ? (
+            <ActionRow label="New grant" onPress={handleAdd} />
+          ) : null}
         </Section>
       )}
       {scope.kind === EAccessScope.Personal ? null : <InheritedAccess scope={scope} />}

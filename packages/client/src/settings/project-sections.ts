@@ -2,6 +2,7 @@ import type { INavGroup } from './settings-pages'
 
 export enum EProjectSettingsSection {
   Overview = 'overview',
+  Instructions = 'instructions',
   Sandbox = 'sandbox',
   Access = 'access',
   Skills = 'skills',
@@ -24,7 +25,10 @@ export const PROJECT_NAV_GROUPS: INavGroup<IProjectSectionItem>[] = [
   },
   {
     label: 'Agent',
-    items: [{ section: EProjectSettingsSection.Skills, label: 'Skills' }],
+    items: [
+      { section: EProjectSettingsSection.Instructions, label: 'Instructions' },
+      { section: EProjectSettingsSection.Skills, label: 'Skills' },
+    ],
   },
   {
     label: 'Environment',

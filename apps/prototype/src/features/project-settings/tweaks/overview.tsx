@@ -2,7 +2,6 @@
 
 import { type Control, usePrototype } from '../../../proto/use-prototype'
 import { optionOf } from '../../shared/option-of'
-import { EShipBehavior } from '../fixtures/project-settings'
 import { EOverviewPicker } from '../overview-model'
 import { OverviewPage } from '../overview-page'
 import { useProjectFixture } from '../project-fixture-context'
@@ -29,7 +28,6 @@ export function OverviewTweaked() {
         edited
           ? {
               baseBranch: 'release/0.9',
-              shipBehavior: EShipBehavior.Push,
               additionalRepositories: ['dennisofficial/atlas-docs', 'dltech/design-tokens'],
             }
           : undefined

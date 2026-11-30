@@ -1,5 +1,4 @@
 import {
-  EGroupSettingsSection,
   EProjectSettingsSection,
   ESettingsPage,
   GROUP_SECTIONS,
@@ -56,14 +55,15 @@ describe('ios settings pages', () => {
     }
   })
 
-  it('reaches the classifier and code quality screens through the behaviour screens', () => {
+  it('folds the classifier and code quality screens into Behaviour', () => {
     expect(IOS_SETTINGS_ROUTES[ESettingsPage.Behaviour]).toBe('/settings/agent')
-    for (const name of ['settings/agent', 'settings/classifier', 'settings/quality']) {
-      expect(SETTINGS_STACK_SCREENS.some((screen) => screen.name === name)).toBe(true)
-    }
+    const names = SETTINGS_STACK_SCREENS.map((screen) => screen.name)
+    expect(names).toContain('settings/agent')
+    expect(names).not.toContain('settings/classifier')
+    expect(names).not.toContain('settings/quality')
   })
 
-  it('routes Access at all scopes with only the personal sandbox page pending', () => {
+  it('routes Access at all scopes and the personal sandbox page', () => {
     expect(IOS_SETTINGS_ROUTES[ESettingsPage.Access]).toBe('/settings/access')
     expect(IOS_PROJECT_SECTION_ROUTES[EProjectSettingsSection.Access]?.({ id: 'p /1' })).toBe(
       '/project-settings/p%20%2F1/access',
@@ -71,7 +71,8 @@ describe('ios settings pages', () => {
     expect(IOS_GROUP_SECTION_ROUTES[EProjectSettingsSection.Access]?.({ id: 'g /1' })).toBe(
       '/group-settings/g%20%2F1/access',
     )
-    expect([...IOS_PENDING_PAGES]).toEqual([ESettingsPage.Sandbox])
+    expect(IOS_SETTINGS_ROUTES[ESettingsPage.Sandbox]).toBe('/settings/sandbox')
+    expect([...IOS_PENDING_PAGES]).toEqual([])
     expect(IOS_PENDING_PROJECT_SECTIONS.size + IOS_PENDING_GROUP_SECTIONS.size).toBe(0)
     expect(
       SETTINGS_STACK_SCREENS.find((screen) => screen.name === 'settings/access-form')?.sheet,
@@ -97,10 +98,11 @@ describe('ios project sections', () => {
     }
   })
 
-  it('routes overview, pull requests, skills, sandbox, access and mcp in nav order', () => {
+  it('routes overview, pull requests, instructions, skills, sandbox, access and mcp in nav order', () => {
     expect(routedProjectSections().map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
       EProjectSettingsSection.PullRequests,
+      EProjectSettingsSection.Instructions,
       EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,
@@ -118,10 +120,10 @@ describe('ios group sections', () => {
   })
 
   it('routes group overview, instructions, skills, sandbox, access and mcp in nav order', () => {
-    expect(IOS_PENDING_GROUP_SECTIONS.has(EGroupSettingsSection.Instructions)).toBe(false)
+    expect(IOS_PENDING_GROUP_SECTIONS.has(EProjectSettingsSection.Instructions)).toBe(false)
     expect(routedGroupSections().map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
-      EGroupSettingsSection.Instructions,
+      EProjectSettingsSection.Instructions,
       EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,

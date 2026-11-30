@@ -1,6 +1,7 @@
 import { EMeterBand } from '@dltech/atlas-core'
 import { providerUsageAgeOf, providerUsageWindowsOf } from '@dltech/atlas-client/settings'
 import { ETextRole, ETextTone, Text, useTheme } from '@dltech/atlas-ui-native'
+import { space } from '@dltech/atlas-ui/tokens'
 import { View } from 'react-native'
 import { useAuth } from '../../auth/auth-provider'
 import { useApiResource } from '../use-api-resource'
@@ -19,10 +20,13 @@ export function ProviderUsage({ accountId }: { accountId: string }) {
   const now = Date.now()
   const age = providerUsageAgeOf({ fetchedAt: data.fetchedAt, now })
   return (
-    <View accessibilityLabel="Plan usage" style={{ padding: 16, gap: 8 }}>
+    <View
+      accessibilityLabel="Plan usage"
+      style={{ paddingHorizontal: space(4), paddingBottom: space(3), gap: space(2) }}
+    >
       {providerUsageWindowsOf({ report: data, now }).map((window) => (
-        <View key={window.key} style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View key={window.key} style={{ gap: space(1) }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
             <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
               {window.label}
             </Text>

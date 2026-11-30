@@ -86,15 +86,15 @@ const DeviceRows = ({
         {devices.map((device) => (
           <CardRow key={device.id}>
             <View style={styles.device}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Text size={ETextRole.Sm}>{device.name}</Text>
+              <View style={styles.deviceTitle}>
+                <Text size={ETextRole.Base}>{device.name}</Text>
                 {device.current ? (
                   <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
                     This device
                   </Text>
                 ) : null}
               </View>
-              <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.meta}>
+              <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.meta}>
                 {device.meta}
               </Text>
             </View>
@@ -155,7 +155,13 @@ export default function SecurityScreen() {
 const styles = StyleSheet.create({
   device: {
     flexShrink: 1,
-    gap: space(0.5),
+    gap: space(1),
+  },
+  deviceTitle: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space(2),
   },
   meta: {
     flexShrink: 1,

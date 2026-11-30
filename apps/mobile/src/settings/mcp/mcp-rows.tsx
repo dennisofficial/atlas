@@ -7,6 +7,7 @@ import {
   ETextRole,
   ETextTone,
   Icon,
+  Switch,
   Text,
   useTheme,
 } from '@dltech/atlas-ui-native'
@@ -14,7 +15,7 @@ import { space } from '@dltech/atlas-ui/tokens'
 import { EMcpAuthState, type McpRow } from '@dltech/atlas-client/settings'
 import { EMcpTransportKind, type McpOauthServer } from '@dltech/atlas-wire/web'
 import { Ellipsis } from 'lucide-react-native'
-import { Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native'
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native'
 
 import { signInTargetOf } from './sign-in-target'
 import type { McpControls } from './use-mcp'

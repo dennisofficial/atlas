@@ -1,9 +1,8 @@
 import {
-  GROUP_INSTRUCTIONS_DESCRIPTION,
   INHERITED_INSTRUCTIONS_DESCRIPTION,
   type TInstructionsDoc,
 } from '@dltech/atlas-client/settings'
-import { EFontFamily, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
+import { EFontFamily, ETextRole, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { GROUP_INSTRUCTION_CHAR_LIMIT } from '@dltech/atlas-wire/web'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -53,34 +52,29 @@ export default function GroupInstructionsScreen() {
         failure="These instructions could not be loaded."
       />
       {group.data === null ? null : (
-        <>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {GROUP_INSTRUCTIONS_DESCRIPTION}
-          </Text>
-          <InstructionsEditor
-            doc={group.data}
-            limit={GROUP_INSTRUCTION_CHAR_LIMIT}
-            onSave={handleSave}
-            inherited={
-              personalText === '' ? null : (
-                <Section title="From personal settings">
-                  <View style={styles.inherited}>
-                    <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-                      {INHERITED_INSTRUCTIONS_DESCRIPTION}
-                    </Text>
-                    <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
-                      {personalText}
-                    </Text>
-                  </View>
-                  <NavRow
-                    label="Edit personal instructions"
-                    onPress={() => router.push('/settings/instructions')}
-                  />
-                </Section>
-              )
-            }
-          />
-        </>
+        <InstructionsEditor
+          doc={group.data}
+          limit={GROUP_INSTRUCTION_CHAR_LIMIT}
+          onSave={handleSave}
+          inherited={
+            personalText === '' ? null : (
+              <Section
+                title="From personal settings"
+                description={INHERITED_INSTRUCTIONS_DESCRIPTION}
+              >
+                <View style={styles.inherited}>
+                  <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
+                    {personalText}
+                  </Text>
+                </View>
+                <NavRow
+                  label="Edit personal instructions"
+                  onPress={() => router.push('/settings/instructions')}
+                />
+              </Section>
+            )
+          }
+        />
       )}
     </SettingsScroll>
   )

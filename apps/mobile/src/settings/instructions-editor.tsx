@@ -3,17 +3,18 @@ import {
   charCountOf,
   type TInstructionsDoc,
 } from '@dltech/atlas-client/settings'
-import { Button, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
+import { ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import * as Clipboard from 'expo-clipboard'
-import { Stack, useNavigation, usePreventRemove } from 'expo-router'
-import type { NativeStackHeaderItem } from 'expo-router'
+import { useNavigation, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { confirmAction } from './confirm-action'
-import { ActionRow, EActionTone, Section } from './settings-parts'
+import { FormMessage } from './form-message'
+import { HeaderAction } from './header-action'
+import { ActionRow, Section } from './settings-parts'
 
 export const InstructionsEditor = ({
   doc,
@@ -68,71 +69,43 @@ export const InstructionsEditor = ({
     }
   }
 
-  const handleDiscard = () => {
-    setText(saved.text)
-    setNotice(null)
-  }
-
   const handleCopy = async () => {
     await Clipboard.setStringAsync(text)
     setNotice('Copied.')
   }
 
-  const saveItem: NativeStackHeaderItem = {
-    type: 'button',
-    label: 'Save',
-    icon: { type: 'sfSymbol', name: 'square.and.arrow.down' },
-    accessibilityLabel: 'Save instructions',
-    disabled: !canSave,
-    onPress: () => void handleSave(),
-  }
-
   return (
     <>
-      <Stack.Screen
-        options={{
-          unstable_headerRightItems: Platform.OS === 'ios' ? () => [saveItem] : undefined,
-        }}
+      <HeaderAction
+        label="Save"
+        accessibilityLabel="Save instructions"
+        symbol="checkmark"
+        disabled={!canSave}
+        onPress={() => void handleSave()}
       />
-      <View style={styles.section}>
-        <Input
-          value={text}
-          onChangeText={handleChange}
-          multiline
-          accessibilityLabel="Instructions"
-          placeholder="Write what the agent should know in every thread."
-          style={styles.editor}
-        />
-        <Text size={ETextRole.Sm} tone={count.over ? ETextTone.Destructive : ETextTone.Muted}>
-          {count.text}
-        </Text>
-        <Button
-          label="Save"
-          stretch
-          loading={saving}
-          disabled={!canSave}
-          onPress={() => void handleSave()}
-        />
-        {failure === null ? null : (
-          <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-            {failure}
+      <Section
+        title="Instructions"
+        accessory={
+          <Text size={ETextRole.Xs} tone={count.over ? ETextTone.Destructive : ETextTone.Muted}>
+            {count.text}
           </Text>
-        )}
-        {notice === null ? null : (
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {notice}
-          </Text>
-        )}
-      </View>
+        }
+      >
+        <View style={styles.editor}>
+          <Input
+            value={text}
+            onChangeText={handleChange}
+            multiline
+            accessibilityLabel="Instructions"
+            placeholder="Write what the agent should know in every thread."
+            style={styles.input}
+          />
+        </View>
+      </Section>
+      {failure === null ? null : <FormMessage error text={failure} />}
+      {notice === null ? null : <FormMessage text={notice} />}
       <Section>
         <ActionRow label="Copy instructions" onPress={() => void handleCopy()} />
-        {dirty ? (
-          <ActionRow
-            label="Discard changes"
-            tone={EActionTone.Destructive}
-            onPress={handleDiscard}
-          />
-        ) : null}
       </Section>
       {inherited}
     </>
@@ -140,10 +113,10 @@ export const InstructionsEditor = ({
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: space(2),
-  },
   editor: {
-    minHeight: 320,
+    padding: space(3),
+  },
+  input: {
+    minHeight: 240,
   },
 })

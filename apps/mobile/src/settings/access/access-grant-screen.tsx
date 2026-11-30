@@ -13,10 +13,12 @@ import { useState } from 'react'
 
 import { ChoiceRow } from '../choice-row'
 import { confirmAction } from '../confirm-action'
+import { FormMessage } from '../form-message'
+import { HeaderAction } from '../header-action'
 import { ActionRow, EActionTone, NavRow, Section, StatusRows } from '../settings-parts'
 import { SettingsScroll } from '../settings-scroll'
 import { useApiResource } from '../use-api-resource'
-import { AccessHeaderAction, AccessNote, openAccessForm, useAccess } from './access-parts'
+import { AccessNote, openAccessForm, useAccess } from './access-parts'
 
 export default function AccessGrantScreen() {
   const params = useLocalSearchParams<AccessRouteParams>()
@@ -80,26 +82,23 @@ export default function AccessGrantScreen() {
       <StatusRows state={state} onRetry={reload} failure="The grant could not be loaded." />
       {grant === undefined ? (
         data === null ? null : (
-          <AccessNote text="This grant no longer exists. Go back to Access." />
+          <FormMessage text="This grant no longer exists. Go back to Access." />
         )
       ) : (
         <>
           <Stack.Screen options={{ title: grant.name }} />
-          <AccessHeaderAction
-            label="Edit grant"
+          <HeaderAction
+            label="Edit"
+            accessibilityLabel="Edit grant"
             symbol="pencil"
             disabled={busy}
             onPress={() => openAccessForm({ scope, grantId: grant.id, mode: 'grant' })}
           />
-          <Section title={grant.name}>
+          <Section title="Instruction">
             <AccessNote>
               {grant.instruction ||
                 'Add an instruction to tell the agent what this grant gives it access to.'}
             </AccessNote>
-            <ActionRow
-              label="Edit grant"
-              onPress={() => openAccessForm({ scope, grantId: grant.id, mode: 'grant' })}
-            />
           </Section>
           <Section title="Secrets">
             {grant.secrets.length === 0 ? (
@@ -174,7 +173,7 @@ export default function AccessGrantScreen() {
               />
             )}
           </Section>
-          {failure ? <AccessNote error>{failure}</AccessNote> : null}
+          {failure ? <FormMessage error text={failure} /> : null}
           <Section>
             <ActionRow
               label="Delete grant"

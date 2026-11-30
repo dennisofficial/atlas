@@ -3,16 +3,16 @@ import {
   skillFilePathProblem,
   skillFileTargetOf,
 } from '@dltech/atlas-client/settings'
-import { Button, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
 import { useContentWidth } from '../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../navigation/header-options'
 import { useAuth } from '../auth/auth-provider'
 import { EResourceState } from '../settings/api-resource-state'
-import { StatusRows } from '../settings/settings-parts'
+import { FieldRow } from '../settings/field-row'
+import { FormMessage } from '../settings/form-message'
+import { HeaderAction } from '../settings/header-action'
+import { NavRow, Section, StatusRows } from '../settings/settings-parts'
 import { SettingsScroll } from '../settings/settings-scroll'
 import { useApiResource } from '../settings/use-api-resource'
 import { ESkillFileAction, SKILL_FILE_ACTION_LABELS } from './skill-file-actions'
@@ -96,42 +96,32 @@ export const SkillFileForm = ({ input }: { input: FormInput }) => {
     }
   }
 
+  const nameLabel = action === ESkillFileAction.NewFolder || folder ? 'Folder name' : 'File name'
+  const showProblem = problem !== null && (name !== '' || picked !== null)
+
   return (
     <SettingsScroll>
-      <Stack.Screen
-        options={
-          Platform.OS === 'ios'
-            ? {
-                ...pushedHeaderOptionsOf({ title, barWidth }),
-                unstable_headerRightItems: () => [
-                  {
-                    type: 'button',
-                    label: 'Save',
-                    accessibilityLabel: 'Save file action',
-                    icon: { type: 'sfSymbol', name: 'checkmark' },
-                    disabled: !canSubmit,
-                    onPress: () => void handleSubmit(),
-                  },
-                ],
-              }
-            : pushedHeaderOptionsOf({ title, barWidth })
-        }
+      <Stack.Screen options={pushedHeaderOptionsOf({ title, barWidth })} />
+      <HeaderAction
+        label={replacing || action === ESkillFileAction.Rename ? 'Save' : 'Create'}
+        accessibilityLabel={title}
+        symbol="checkmark"
+        disabled={!canSubmit}
+        onPress={() => void handleSubmit()}
       />
       <StatusRows state={resource.state} onRetry={resource.reload} />
-      <View style={styles.form}>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          {replacing ? `Replace ${path}.` : `Inside ${basePath || 'the skill root'}.`}
-        </Text>
+      <Section
+        description={replacing ? `Replace ${path}.` : `Inside ${basePath || 'the skill root'}.`}
+      >
         {action === ESkillFileAction.Upload ? (
-          <>
-            <Button label="Choose file" disabled={busy} onPress={() => void handlePick()} />
-            {picked ? <Text size={ETextRole.Sm}>{picked.name}</Text> : null}
-          </>
+          <NavRow
+            label="File"
+            value={picked?.name ?? 'Choose file'}
+            onPress={() => void handlePick()}
+          />
         ) : (
-          <Input
-            accessibilityLabel={
-              action === ESkillFileAction.NewFolder || folder ? 'Folder name' : 'File name'
-            }
+          <FieldRow
+            label={nameLabel}
             placeholder={action === ESkillFileAction.NewFolder ? 'references' : 'notes.md'}
             value={name}
             onChangeText={setName}
@@ -140,26 +130,10 @@ export const SkillFileForm = ({ input }: { input: FormInput }) => {
             autoCorrect={false}
           />
         )}
-        {problem && (name || picked) ? (
-          <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-            {problem}
-          </Text>
-        ) : null}
-        {readOnly ? <Text size={ETextRole.Sm}>Built-in skills are read-only.</Text> : null}
-        <Button
-          label={title}
-          disabled={!canSubmit}
-          loading={busy}
-          onPress={() => void handleSubmit()}
-        />
-        {failure ? (
-          <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-            {failure}
-          </Text>
-        ) : null}
-      </View>
+      </Section>
+      {showProblem ? <FormMessage error text={problem} /> : null}
+      {readOnly ? <FormMessage text="Built-in skills are read-only." /> : null}
+      {failure ? <FormMessage error text={failure} /> : null}
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({ form: { gap: space(3) } })

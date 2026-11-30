@@ -1,74 +1,18 @@
-import { inheritedSandboxOf } from '@dltech/atlas-client/settings'
+import { ESettingsScopeKind } from '@dltech/atlas-client/settings'
 import { EConfigLayer, type LayeredSettingLayer, type ProjectSandbox } from '@dltech/atlas-wire/web'
-import { Button, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
 import { useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../../../auth/auth-provider'
 import { EResourceState } from '../../../../settings/api-resource-state'
-import { DiskChoice, InheritedSandboxRows, SizeChoice } from '../../../../settings/sandbox-parts'
-import { Section, StatusRows } from '../../../../settings/settings-parts'
+import { LayeredSandboxSections } from '../../../../settings/sandbox-sections'
+import { StatusRows } from '../../../../settings/settings-parts'
 import { SettingsScroll } from '../../../../settings/settings-scroll'
+import { SetupScriptSection } from '../../../../settings/setup-script-section'
 import { useApiResource } from '../../../../settings/use-api-resource'
 
 type ISandboxData = { sandbox: ProjectSandbox; layers: readonly LayeredSettingLayer[] }
 
-const SetupScript = ({
-  saved,
-  onSave,
-}: {
-  saved: string
-  onSave: (script: string) => Promise<void>
-}) => {
-  const [script, setScript] = useState(saved)
-  const [saving, setSaving] = useState(false)
-  const [savedNote, setSavedNote] = useState(false)
-  const dirty = script !== saved
-
-  const handleSave = async () => {
-    setSaving(true)
-    try {
-      await onSave(script)
-      setSavedNote(true)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <View style={styles.form}>
-      <Section title="Setup script">
-        <View style={styles.script}>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            Runs once per sandbox after the repository is cloned, before the agent starts.
-          </Text>
-          <Input
-            value={script}
-            onChangeText={setScript}
-            accessibilityLabel="Setup script"
-            placeholder="#!/usr/bin/env bash"
-            multiline
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-      </Section>
-      <Button
-        label="Save setup script"
-        loading={saving}
-        disabled={!dirty}
-        onPress={() => void handleSave()}
-      />
-      {savedNote && !dirty ? (
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          Setup script saved.
-        </Text>
-      ) : null}
-    </View>
-  )
-}
+const PROJECT_FALLBACK_NAME = 'This project'
 
 export default function ProjectSandboxScreen() {
   const { api } = useAuth()
@@ -86,60 +30,49 @@ export default function ProjectSandboxScreen() {
 
   const handleSave = async (patch: Partial<ProjectSandbox>) => {
     if (api === undefined || data === null) return
-    await api.projectResources.saveSandbox.mutate({
-      projectId,
-      ...data.sandbox,
-      ...patch,
-    })
+    await api.projectResources.saveSandbox.mutate({ projectId, ...data.sandbox, ...patch })
     reload()
   }
 
   const sandbox = data?.sandbox
   const layers = data?.layers ?? []
-  const below = inheritedSandboxOf({ layers, own: EConfigLayer.Project })
+  const name =
+    layers.find((entry) => entry.layer === EConfigLayer.Project)?.owner.name ??
+    PROJECT_FALLBACK_NAME
 
   return (
     <SettingsScroll>
       <StatusRows
-        state={state}
+        state={data === null ? state : EResourceState.Ready}
         onRetry={reload}
         failure="The sandbox settings could not be loaded."
       />
-      {state !== EResourceState.Ready || sandbox === undefined ? null : (
+      {sandbox === undefined ? null : (
         <>
-          <SizeChoice
-            key={`size-${String(sandbox.vcpus)}-${String(sandbox.memoryGb)}`}
-            saved={
-              sandbox.vcpus === null ? null : { vcpus: sandbox.vcpus, memoryGb: sandbox.memoryGb }
-            }
-            inherited={below.size}
-            onSave={(size) =>
+          <LayeredSandboxSections
+            layers={layers}
+            own={{
+              layer: EConfigLayer.Project,
+              name,
+              scope: { kind: ESettingsScopeKind.Project, projectId },
+              size:
+                sandbox.vcpus === null
+                  ? null
+                  : { vcpus: sandbox.vcpus, memoryGb: sandbox.memoryGb },
+              diskGb: sandbox.diskGb,
+            }}
+            onSaveSize={(size) =>
               handleSave({ vcpus: size?.vcpus ?? null, memoryGb: size?.memoryGb ?? null })
             }
+            onSaveDisk={(diskGb) => handleSave({ diskGb })}
           />
-          <DiskChoice
-            key={`disk-${String(sandbox.diskGb)}`}
-            saved={sandbox.diskGb}
-            inheritedDiskGb={below.diskGb}
-            onSave={(diskGb) => handleSave({ diskGb })}
-          />
-          <SetupScript
+          <SetupScriptSection
             key={`script-${sandbox.setupScript}`}
             saved={sandbox.setupScript}
             onSave={(setupScript) => handleSave({ setupScript })}
           />
-          <InheritedSandboxRows layers={layers} own={EConfigLayer.Project} />
         </>
       )}
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  form: {
-    gap: space(2),
-  },
-  script: {
-    gap: space(2),
-  },
-})

@@ -5,6 +5,7 @@ import { GithubRequestCoordinator } from '@dltech/atlas-github'
 import { GithubService } from '@dltech/atlas-github'
 import { buildSessionTrpcApp, dataOf, trpcMutation } from '../session-trpc-test-app'
 import { ProjectFileMountsService } from './project-file-mounts.service'
+import { ProjectInstructionsService } from './project-instructions.service'
 import { ProjectResourcesRouter } from './project-resources.router'
 import { ProjectResourcesService } from './project-resources.service'
 import { ProjectSettingsService } from './project-settings.service'
@@ -25,6 +26,7 @@ export const projectProviders = (
   ProjectsService,
   ProjectResourcesService,
   ProjectFileMountsService,
+  ProjectInstructionsService,
   GithubRepoReads,
   { provide: GithubRequestCoordinator, useValue: coordinator },
   ProjectSettingsService,

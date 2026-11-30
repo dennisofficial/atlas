@@ -1,0 +1,64 @@
+import {
+  diskValueToSave,
+  ESettingsScopeKind,
+  SANDBOX_DISK_DESCRIPTION,
+  SANDBOX_DISK_OPTIONS,
+  SANDBOX_DISK_TITLE,
+  SANDBOX_SIZE_DESCRIPTION,
+  SANDBOX_SIZE_TITLE,
+  sandboxOfValues,
+  savedDiskValueOf,
+  savedSizeValueOf,
+  sizeSettingChangesOf,
+  sizeValueToSave,
+} from '@dltech/atlas-client/settings'
+import { AGENT37_SIZE_OPTIONS } from '@dltech/atlas-wire/web'
+
+import { ChoiceSection, EChoiceControl } from '../../../settings/choice-section'
+import { SandboxUsageSection } from '../../../settings/sandbox-usage-section'
+import { SettingsScroll } from '../../../settings/settings-scroll'
+import { useSettings } from '../../../settings/settings-provider'
+
+export default function SandboxScreen() {
+  const settings = useSettings()
+  const saved = sandboxOfValues(settings.values)
+  const sizeKey = savedSizeValueOf({ value: saved.size, withAccountDefault: false })
+  const diskKey = savedDiskValueOf({ diskGb: saved.diskGb, withAccountDefault: false })
+
+  return (
+    <SettingsScroll>
+      <ChoiceSection
+        title={SANDBOX_SIZE_TITLE}
+        description={SANDBOX_SIZE_DESCRIPTION}
+        kind={EChoiceControl.Rows}
+        options={AGENT37_SIZE_OPTIONS}
+        savedKey={sizeKey}
+        inheritedKey={sizeKey}
+        onSave={(selected) =>
+          settings.save(
+            sizeSettingChangesOf(
+              sizeValueToSave({ selected: selected ?? sizeKey, withAccountDefault: false }),
+            ),
+          )
+        }
+      />
+      <ChoiceSection
+        title={SANDBOX_DISK_TITLE}
+        description={SANDBOX_DISK_DESCRIPTION}
+        kind={EChoiceControl.Segmented}
+        options={SANDBOX_DISK_OPTIONS}
+        savedKey={diskKey}
+        inheritedKey={diskKey}
+        onSave={(selected) =>
+          settings.save({
+            'sandbox.diskGb': diskValueToSave({
+              selected: selected ?? diskKey,
+              withAccountDefault: false,
+            }),
+          })
+        }
+      />
+      <SandboxUsageSection viewer={{ kind: ESettingsScopeKind.Personal }} />
+    </SettingsScroll>
+  )
+}

@@ -10,7 +10,14 @@ import {
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { readResource } from '@dltech/atlas-plugin-sdk'
 
-import { blockOf, GROUP_HEADER, instructionPathOf, PERSONAL_HEADER, projectHeader } from './blocks'
+import {
+  blockOf,
+  GROUP_HEADER,
+  instructionPathOf,
+  PERSONAL_HEADER,
+  PROJECT_HEADER,
+  projectHeader,
+} from './blocks'
 import {
   instructionsResource,
   type InstructionsPodOptions,
@@ -110,6 +117,9 @@ const descentBlocksOf = (args: { snapshot: InstructionsSnapshot }): readonly str
 
   const group = blockOf({ header: GROUP_HEADER, content: snapshot.group ?? '' })
   if (group !== null) blocks.push(group)
+
+  const project = blockOf({ header: PROJECT_HEADER, content: snapshot.project ?? '' })
+  if (project !== null) blocks.push(project)
 
   for (const directory of descentOf({ root: snapshot.root, directory: snapshot.directory })) {
     const path = instructionPathOf(directory)

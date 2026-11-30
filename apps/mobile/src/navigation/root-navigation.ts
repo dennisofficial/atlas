@@ -1,3 +1,5 @@
+import type { Href } from 'expo-router'
+
 import { isSessionsPath, SESSIONS_HREF } from './tabs'
 
 export const SETTINGS_HREF = '/settings'
@@ -10,10 +12,10 @@ export enum ENavigationAction {
 
 export type TNavigationAction =
   | { action: ENavigationAction.None }
-  | { action: ENavigationAction.Replace; href: string }
-  | { action: ENavigationAction.ResetStack; href: string }
+  | { action: ENavigationAction.Replace; href: Href }
+  | { action: ENavigationAction.ResetStack; href: Href }
 
-export const sessionsTabHrefOf = ({ selected }: { selected: string | null }): string =>
+export const sessionsTabHrefOf = ({ selected }: { selected: string | null }): Href =>
   selected === null ? SESSIONS_HREF : `${SESSIONS_HREF}/${encodeURIComponent(selected)}`
 
 export const sessionOpenOf = ({

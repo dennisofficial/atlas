@@ -4,19 +4,22 @@ import {
   groupNameProblem,
 } from '@dltech/atlas-client/settings'
 import type { Project } from '@dltech/atlas-wire/web'
-import { Button, Card, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
+import { type Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../../../auth/auth-provider'
 import { saveGroup, useGroupsData } from '../../../../groups/use-groups'
 import { EResourceState } from '../../../../settings/api-resource-state'
-import { NavRow, Row, Section, StatusRows } from '../../../../settings/settings-parts'
+import { NavRow, Section, StatusRows } from '../../../../settings/settings-parts'
+import { ESaveState } from '../../../../settings/autosave-run'
+import { FieldRow } from '../../../../settings/field-row'
+import { SaveFooter } from '../../../../settings/save-footer'
+import { SaveStatus } from '../../../../settings/save-status'
+import { useAutosave } from '../../../../settings/use-autosave'
 import { SettingsScroll } from '../../../../settings/settings-scroll'
 
-const projectSettingsHrefOf = ({ projectId }: { projectId: string }) =>
+const projectSettingsHrefOf = ({ projectId }: { projectId: string }): Href =>
   `/project-settings/${encodeURIComponent(projectId)}/overview`
 
 const GroupNameForm = ({
@@ -30,58 +33,36 @@ const GroupNameForm = ({
 }) => {
   const { api } = useAuth()
   const [draft, setDraft] = useState(name)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
+  const { status, run } = useAutosave()
   const problem = groupNameProblem({ name: draft })
   const dirty = draft.trim() !== name
 
-  const handleSave = async () => {
-    if (api === undefined || problem !== null || saving) return
-    setSaving(true)
-    setFailure(null)
-    try {
+  const handleSave = () => {
+    if (api === undefined || problem !== null) return
+    void run(async () => {
       await saveGroup({ api, groupId, name: draft.trim() })
-      setSaved(true)
       onSaved()
-    } catch {
-      setFailure('The group could not be saved.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleChange = (next: string) => {
-    setDraft(next)
-    setSaved(false)
+    })
   }
 
   return (
-    <View style={styles.form}>
-      <View style={styles.field}>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          Name
-        </Text>
-        <Input value={draft} onChangeText={handleChange} accessibilityLabel="Group name" />
-      </View>
-      <Button
-        label="Save"
-        stretch
-        loading={saving}
-        disabled={!dirty || problem !== null || saving}
-        onPress={() => void handleSave()}
-      />
-      {failure === null ? null : (
+    <>
+      <Section title="Group" accessory={<SaveStatus status={status} />}>
+        <FieldRow label="Name" value={draft} onChangeText={setDraft} autoCapitalize="words" />
+        {dirty ? (
+          <SaveFooter
+            saving={status.state === ESaveState.Saving}
+            onSave={handleSave}
+            onDiscard={() => setDraft(name)}
+          />
+        ) : null}
+      </Section>
+      {problem === null || !dirty ? null : (
         <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
+          {problem}
         </Text>
       )}
-      {saved ? (
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          Group saved.
-        </Text>
-      ) : null}
-    </View>
+    </>
   )
 }
 
@@ -111,18 +92,8 @@ export default function GroupOverviewScreen() {
       ) : null}
       {group === undefined ? null : (
         <>
-          <Section title="Overview">
-            <Card style={styles.card}>
-              <GroupNameForm
-                key={group.name}
-                groupId={group.id}
-                name={group.name}
-                onSaved={reload}
-              />
-            </Card>
-          </Section>
-          <Section title="Projects">
-            <Row label="Members" value={groupMemberSummaryOf(members.length)} />
+          <GroupNameForm key={group.name} groupId={group.id} name={group.name} onSaved={reload} />
+          <Section title="Projects" description={groupMemberSummaryOf(members.length)}>
             {members.map((project) => (
               <NavRow
                 key={project.id}
@@ -138,15 +109,3 @@ export default function GroupOverviewScreen() {
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  card: {
-    gap: space(2),
-  },
-  form: {
-    gap: space(2),
-  },
-  field: {
-    gap: space(1.5),
-  },
-})

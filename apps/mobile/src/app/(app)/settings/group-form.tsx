@@ -1,13 +1,13 @@
 import { GROUP_DESCRIPTION, groupNameProblem } from '@dltech/atlas-client/settings'
-import { Button, EButtonVariant, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
-import type { NativeStackHeaderItem } from 'expo-router'
 import { useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../../auth/auth-provider'
 import { saveGroup } from '../../../groups/use-groups'
+import { FieldRow } from '../../../settings/field-row'
+import { FormMessage } from '../../../settings/form-message'
+import { HeaderAction } from '../../../settings/header-action'
+import { Section } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 
 export default function GroupFormScreen() {
@@ -36,78 +36,27 @@ export default function GroupFormScreen() {
     }
   }
 
-  const handleCancel = () => router.back()
-
   return (
     <SettingsScroll>
-      <Stack.Screen
-        options={{
-          title: renaming ? 'Rename group' : 'New group',
-          unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-            {
-              type: 'button',
-              label: 'Save',
-              accessibilityLabel: 'Save group',
-              disabled: problem !== null || saving,
-              onPress: () => void handleSave(),
-            },
-          ],
-          headerRight:
-            Platform.OS === 'ios'
-              ? undefined
-              : () => (
-                  <Button
-                    label="Save"
-                    disabled={problem !== null || saving}
-                    onPress={() => void handleSave()}
-                  />
-                ),
-        }}
+      <Stack.Screen options={{ title: renaming ? 'Rename group' : 'New group' }} />
+      <HeaderAction
+        label={renaming ? 'Save' : 'Create'}
+        accessibilityLabel={renaming ? 'Save group' : 'Create group'}
+        symbol="checkmark"
+        disabled={problem !== null || saving}
+        onPress={() => void handleSave()}
       />
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        {GROUP_DESCRIPTION}
-      </Text>
-      <View style={styles.field}>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          Name
-        </Text>
-        <Input
+      <Section title="Group" description={GROUP_DESCRIPTION}>
+        <FieldRow
+          label="Name"
           value={name}
           onChangeText={setName}
           placeholder="Comp AI"
-          accessibilityLabel="Group name"
           autoFocus
         />
-        {name === '' || problem === null ? null : (
-          <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-            {problem}
-          </Text>
-        )}
-      </View>
-      {failure === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      )}
-      <View style={styles.actions}>
-        <Button
-          label={renaming ? 'Rename' : 'Create'}
-          stretch
-          loading={saving}
-          disabled={problem !== null || saving}
-          onPress={() => void handleSave()}
-        />
-        <Button label="Cancel" variant={EButtonVariant.Ghost} stretch onPress={handleCancel} />
-      </View>
+      </Section>
+      {name === '' || problem === null ? null : <FormMessage error text={problem} />}
+      {failure === null ? null : <FormMessage error text={failure} />}
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  field: {
-    gap: space(1.5),
-  },
-  actions: {
-    gap: space(2),
-  },
-})

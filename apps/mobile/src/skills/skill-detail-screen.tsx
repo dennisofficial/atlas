@@ -5,7 +5,7 @@ import {
   skillDetailIsReadOnly,
   type SkillTreeNode,
 } from '@dltech/atlas-client/settings'
-import { Card, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
+import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import type { SkillFileMeta } from '@dltech/atlas-wire/web'
 import { router, Stack } from 'expo-router'
@@ -16,6 +16,8 @@ import { pushedHeaderOptionsOf } from '../navigation/header-options'
 import { useAuth } from '../auth/auth-provider'
 import { EResourceState } from '../settings/api-resource-state'
 import { confirmAction } from '../settings/confirm-action'
+import { FormMessage } from '../settings/form-message'
+import { NoteRow } from '../settings/note-row'
 import { ActionRow, EActionTone, Section, StatusRows } from '../settings/settings-parts'
 import { SettingsScroll } from '../settings/settings-scroll'
 import { useApiResource } from '../settings/use-api-resource'
@@ -131,28 +133,23 @@ export const SkillDetailScreen = ({ target }: { target: SkillTarget }) => {
         onRetry={resource.reload}
         failure="Skill files could not be loaded."
       />
-      {ready && metas.length === 0 ? (
-        <Card>
-          <Text size={ETextRole.Sm}>
-            No files in this skill. Add a file or return to the skills list.
-          </Text>
-        </Card>
-      ) : null}
       {readOnly ? (
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          Built-in skill, Read-only. Create a skill with the same name to override it.
-        </Text>
+        <FormMessage text="Built-in skill, read-only. Create a skill with the same name to override it." />
       ) : null}
       {ready ? (
         <>
           <Section title="Files">
-            <SkillFileTree
-              nodes={buildSkillTree(metas.map((file) => file.path))}
-              selected={currentPath}
-              readOnly={readOnly}
-              onSelect={(path) => handleProceed(() => setSelected(path))}
-              onAction={handleAction}
-            />
+            {metas.length === 0 ? (
+              <NoteRow text="No files in this skill. Add a file below." />
+            ) : (
+              <SkillFileTree
+                nodes={buildSkillTree(metas.map((file) => file.path))}
+                selected={currentPath}
+                readOnly={readOnly}
+                onSelect={(path) => handleProceed(() => setSelected(path))}
+                onAction={handleAction}
+              />
+            )}
             {readOnly ? null : (
               <>
                 <ActionRow
@@ -240,11 +237,7 @@ export const SkillDetailScreen = ({ target }: { target: SkillTarget }) => {
           )}
         </>
       ) : null}
-      {failure ? (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      ) : null}
+      {failure ? <FormMessage error text={failure} /> : null}
     </SettingsScroll>
   )
 }

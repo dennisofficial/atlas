@@ -64,16 +64,15 @@ export default function AppearanceScreen() {
 
   return (
     <SettingsScroll>
-      <Section title="Theme">
+      <Section title="Theme" description="Choose the palette used across the app.">
         <ChoiceRow
           label="Theme"
-          detail="Choose the palette used across the app."
           value={appearance.theme}
           options={THEME_OPTIONS}
           onChange={handleTheme}
         />
       </Section>
-      <Section title="Display">
+      <Section title="Display" description="Tune density and how code and motion render.">
         <ChoiceRow
           label="Density"
           detail="Row height in the thread list and tables."

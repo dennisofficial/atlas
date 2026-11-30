@@ -22,8 +22,8 @@ export enum ESkillSortChoice {
 
 export const SKILL_SORT_OPTIONS: readonly IChoiceRowOption<ESkillSortChoice>[] = [
   { value: ESkillSortChoice.Default, label: 'Default order' },
-  { value: ESkillSortChoice.NameAscending, label: 'Name A–Z' },
-  { value: ESkillSortChoice.NameDescending, label: 'Name Z–A' },
+  { value: ESkillSortChoice.NameAscending, label: 'Name A to Z' },
+  { value: ESkillSortChoice.NameDescending, label: 'Name Z to A' },
   { value: ESkillSortChoice.UsageDescending, label: 'Most used' },
   { value: ESkillSortChoice.UsageAscending, label: 'Least used' },
 ]

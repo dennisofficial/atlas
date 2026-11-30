@@ -39,7 +39,6 @@ import {
   useTestNotification,
 } from '../../../settings/use-settings'
 
-const PAGE_DESCRIPTION = 'Decide where Atlas gets your attention.'
 const EMPTY_DEVICES: readonly NotifyDeviceView[] = []
 
 export default function NotificationsScreen() {
@@ -115,9 +114,6 @@ export default function NotificationsScreen() {
 
   return (
     <SettingsScroll>
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-        {PAGE_DESCRIPTION}
-      </Text>
       <StatusRows
         state={
           settings.failed

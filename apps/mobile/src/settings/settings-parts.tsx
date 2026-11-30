@@ -22,12 +22,36 @@ export enum EActionTone {
   Destructive = 'destructive',
 }
 
-export const Section = ({ title, children }: { title?: string; children: ReactNode }) => (
+export const Section = ({
+  title,
+  description,
+  accessory,
+  children,
+}: {
+  title?: string
+  description?: string
+  accessory?: ReactNode
+  children: ReactNode
+}) => (
   <View style={styles.section}>
-    {title === undefined ? null : (
-      <Text size={ETextRole.Sm} weight={EFontWeight.Medium} style={styles.sectionTitle}>
-        {title}
-      </Text>
+    {title === undefined && description === undefined && accessory === undefined ? null : (
+      <View style={styles.sectionHeader}>
+        {title === undefined && accessory === undefined ? null : (
+          <View style={styles.sectionTitleRow}>
+            {title === undefined ? null : (
+              <Text size={ETextRole.Sm} weight={EFontWeight.Medium} tone={ETextTone.Muted}>
+                {title}
+              </Text>
+            )}
+            {accessory}
+          </View>
+        )}
+        {description === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+            {description}
+          </Text>
+        )}
+      </View>
     )}
     <CardList>{children}</CardList>
   </View>
@@ -43,9 +67,9 @@ export const Row = ({
   mono?: boolean
 }) => (
   <CardRow>
-    <Text size={ETextRole.Sm}>{label}</Text>
+    <Text size={ETextRole.Base}>{label}</Text>
     <Text
-      size={ETextRole.Sm}
+      size={ETextRole.Base}
       tone={ETextTone.Muted}
       family={mono ? EFontFamily.Mono : EFontFamily.Sans}
       numberOfLines={1}
@@ -58,11 +82,13 @@ export const Row = ({
 
 export const NavRow = ({
   label,
+  detail,
   value,
   icon,
   onPress,
 }: {
   label: string
+  detail?: string
   value?: string
   icon?: LucideIcon
   onPress: () => void
@@ -72,12 +98,26 @@ export const NavRow = ({
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
       <CardRow>
         <View style={styles.leading}>
-          {icon === undefined ? null : <Icon icon={icon} color={theme.foreground} size={16} />}
-          <Text size={ETextRole.Sm}>{label}</Text>
+          {icon === undefined ? null : <Icon icon={icon} color={theme.mutedForeground} size={20} />}
+          <View style={styles.label}>
+            <Text size={ETextRole.Base} numberOfLines={1}>
+              {label}
+            </Text>
+            {detail === undefined ? null : (
+              <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+                {detail}
+              </Text>
+            )}
+          </View>
         </View>
         <View style={styles.trailing}>
           {value === undefined ? null : (
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted} numberOfLines={1} style={styles.value}>
+            <Text
+              size={ETextRole.Base}
+              tone={ETextTone.Muted}
+              numberOfLines={1}
+              style={styles.value}
+            >
               {value}
             </Text>
           )}
@@ -110,7 +150,7 @@ export const ActionRow = ({
     >
       <CardRow>
         <Text
-          size={ETextRole.Sm}
+          size={ETextRole.Base}
           tone={tone === EActionTone.Destructive ? ETextTone.Destructive : ETextTone.Foreground}
         >
           {label}
@@ -159,8 +199,19 @@ const styles = StyleSheet.create({
   section: {
     gap: space(2),
   },
-  sectionTitle: {
+  sectionHeader: {
+    gap: space(1),
     paddingHorizontal: space(1),
+  },
+  sectionTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space(3),
+    justifyContent: 'space-between',
+  },
+  label: {
+    flexShrink: 1,
+    gap: space(0.5),
   },
   value: {
     flexShrink: 1,
@@ -169,7 +220,8 @@ const styles = StyleSheet.create({
   leading: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: space(2),
+    flexShrink: 1,
+    gap: space(3),
   },
   trailing: {
     alignItems: 'center',

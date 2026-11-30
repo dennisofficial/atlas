@@ -1,5 +1,4 @@
 import {
-  EGroupSettingsSection,
   EProjectSettingsSection,
   ESettingsPage,
   GROUP_SECTIONS,
@@ -22,6 +21,13 @@ export type TRouteOfId = (args: { id: string }) => Href
 
 export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
   { name: 'settings/index', title: 'Settings' },
+  { name: 'settings/scope-switcher', title: 'Switch scope', sheet: { detents: [0.7, 1] } },
+  {
+    name: 'settings/value-source',
+    title: 'Where this value comes from',
+    sheet: { detents: [0.4, 0.7] },
+  },
+  { name: 'settings/sandbox', title: 'Sandbox' },
   { name: 'settings/integrations', title: 'Integrations & MCP' },
   { name: 'settings/mcp-add', title: 'Add MCP server', sheet: { detents: [0.9, 1] } },
   { name: 'settings/access', title: 'Access', titleButtons: 2 },
@@ -39,9 +45,7 @@ export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
   { name: 'settings/providers', title: 'Providers' },
   { name: 'settings/provider-account', title: 'Provider account' },
   { name: 'settings/provider-key', title: 'API key', presentation: 'modal' },
-  { name: 'settings/classifier', title: 'Classifier' },
   { name: 'settings/agent', title: 'Behaviour' },
-  { name: 'settings/quality', title: 'Code Quality' },
   { name: 'settings/experimental', title: 'Experimental' },
   { name: 'settings/appearance', title: 'Appearance' },
   { name: 'settings/instructions', title: 'Instructions' },
@@ -57,6 +61,7 @@ export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
   { name: 'project-settings/[projectId]/mcp', title: 'MCP' },
   { name: 'project-settings/[projectId]/access', title: 'Access', titleButtons: 2 },
   { name: 'project-settings/[projectId]/overview', title: 'Overview' },
+  { name: 'project-settings/[projectId]/instructions', title: 'Instructions' },
   { name: 'project-settings/[projectId]/repository-picker', title: 'Repository' },
   { name: 'project-settings/[projectId]/skills', title: 'Skills', titleButtons: 2 },
   { name: 'project-settings/[projectId]/skills/[skillId]', title: 'Skill' },
@@ -76,6 +81,7 @@ export const SETTINGS_STACK_SCREENS: readonly ISettingsStackScreen[] = [
 
 export const IOS_SETTINGS_ROUTES: Partial<Record<ESettingsPage, Href>> = {
   [ESettingsPage.Access]: '/settings/access',
+  [ESettingsPage.Sandbox]: '/settings/sandbox',
   [ESettingsPage.Groups]: '/settings/groups',
   [ESettingsPage.Integrations]: '/settings/integrations',
   [ESettingsPage.Account]: '/settings/account',
@@ -97,6 +103,8 @@ export const IOS_PROJECT_SECTION_ROUTES: Partial<Record<EProjectSettingsSection,
   [EProjectSettingsSection.Mcp]: ({ id }) => `/project-settings/${encodeURIComponent(id)}/mcp`,
   [EProjectSettingsSection.Overview]: ({ id }) =>
     `/project-settings/${encodeURIComponent(id)}/overview`,
+  [EProjectSettingsSection.Instructions]: ({ id }) =>
+    `/project-settings/${encodeURIComponent(id)}/instructions`,
   [EProjectSettingsSection.Skills]: ({ id }) =>
     `/project-settings/${encodeURIComponent(id)}/skills`,
   [EProjectSettingsSection.Sandbox]: ({ id }) =>
@@ -110,14 +118,14 @@ export const IOS_GROUP_SECTION_ROUTES: Partial<Record<TGroupSection, TRouteOfId>
   [EProjectSettingsSection.Mcp]: ({ id }) => `/group-settings/${encodeURIComponent(id)}/mcp`,
   [EProjectSettingsSection.Overview]: ({ id }) =>
     `/group-settings/${encodeURIComponent(id)}/overview`,
-  [EGroupSettingsSection.Instructions]: ({ id }) =>
+  [EProjectSettingsSection.Instructions]: ({ id }) =>
     `/group-settings/${encodeURIComponent(id)}/instructions`,
   [EProjectSettingsSection.Skills]: ({ id }) => `/group-settings/${encodeURIComponent(id)}/skills`,
   [EProjectSettingsSection.Sandbox]: ({ id }) =>
     `/group-settings/${encodeURIComponent(id)}/sandbox`,
 }
 
-export const IOS_PENDING_PAGES: ReadonlySet<ESettingsPage> = new Set([ESettingsPage.Sandbox])
+export const IOS_PENDING_PAGES: ReadonlySet<ESettingsPage> = new Set()
 
 export const IOS_PENDING_PROJECT_SECTIONS: ReadonlySet<EProjectSettingsSection> = new Set()
 

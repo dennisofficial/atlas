@@ -4,13 +4,14 @@ import {
   skillEditorReducer,
   type SkillTextDocument,
 } from '@dltech/atlas-client/settings'
-import { Button, EFontFamily, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
+import { EFontFamily, ETextRole, ETextTone, Input, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import type { NativeStackHeaderItem } from 'expo-router'
-import { Stack, useNavigation, usePreventRemove } from 'expo-router'
+import { useNavigation, usePreventRemove } from 'expo-router'
 import { useEffect, useReducer, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { confirmAction } from '../settings/confirm-action'
+import { FormMessage } from '../settings/form-message'
+import { HeaderAction } from '../settings/header-action'
 import { ActionRow, Section } from '../settings/settings-parts'
 import type { SkillFilesApi } from './skill-files-api'
 
@@ -84,39 +85,22 @@ export const SkillTextEditor = ({
     dispatch({ type: ESkillEditorAction.Discard })
     setNotice(null)
   }
-  const saveItem: NativeStackHeaderItem = {
-    type: 'button',
-    label: 'Save',
-    accessibilityLabel: 'Save file',
-    icon: { type: 'sfSymbol', name: 'square.and.arrow.down' },
-    disabled: !dirty || busy || readOnly,
-    onPress: () => void handleSave(),
-  }
-
   return (
-    <View style={styles.editor}>
-      <Stack.Screen
-        options={
-          Platform.OS === 'ios'
-            ? { unstable_headerRightItems: () => (readOnly ? [] : [saveItem]) }
-            : {
-                headerRight: () =>
-                  readOnly ? null : (
-                    <Button
-                      label="Save"
-                      disabled={!dirty || busy}
-                      onPress={() => void handleSave()}
-                    />
-                  ),
-              }
-        }
-      />
-      <Text size={ETextRole.Sm}>{path}</Text>
+    <>
+      {readOnly ? null : (
+        <HeaderAction
+          label="Save"
+          accessibilityLabel="Save file"
+          symbol="checkmark"
+          disabled={!dirty || busy}
+          onPress={() => void handleSave()}
+        />
+      )}
       {state.conflict === null ? null : (
         <Section title="This file changed elsewhere">
           <View style={styles.conflict}>
             <Text size={ETextRole.Sm}>
-              Your changes are kept below. Save mine uses the latest revision. Take theirs discards
+              Your changes are kept below. Keep mine uses the latest revision. Take theirs discards
               your changes.
             </Text>
             <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
@@ -130,55 +114,41 @@ export const SkillTextEditor = ({
           <ActionRow label="Take theirs" loading={busy} onPress={handleDiscard} />
         </Section>
       )}
-      <Input
-        accessibilityLabel={path}
-        multiline
-        value={state.draft}
-        onChangeText={(text) => {
-          dispatch({ type: ESkillEditorAction.Edit, text })
-          setNotice(null)
-        }}
-        editable={!readOnly && !busy}
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.input}
-      />
-      {readOnly ? null : (
-        <>
-          {dirty ? (
+      <Section
+        title={path}
+        accessory={
+          dirty && !readOnly ? (
             <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
               Unsaved changes
             </Text>
-          ) : null}
-          {Platform.OS === 'ios' ? null : (
-            <Button
-              label="Save file"
-              disabled={!dirty || busy}
-              loading={busy}
-              onPress={() => void handleSave()}
-            />
-          )}
-          {dirty ? (
-            <Button label="Discard changes" disabled={busy} onPress={handleDiscard} />
-          ) : null}
-        </>
-      )}
-      {failure ? (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      ) : null}
-      {notice ? (
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          {notice}
-        </Text>
-      ) : null}
-    </View>
+          ) : undefined
+        }
+      >
+        <View style={styles.field}>
+          <Input
+            accessibilityLabel={path}
+            multiline
+            value={state.draft}
+            onChangeText={(text) => {
+              dispatch({ type: ESkillEditorAction.Edit, text })
+              setNotice(null)
+            }}
+            editable={!readOnly && !busy}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.input}
+          />
+        </View>
+        {dirty && !readOnly ? <ActionRow label="Discard changes" onPress={handleDiscard} /> : null}
+      </Section>
+      {failure ? <FormMessage error text={failure} /> : null}
+      {notice ? <FormMessage text={notice} /> : null}
+    </>
   )
 }
 
 const styles = StyleSheet.create({
-  editor: { gap: space(2) },
+  field: { padding: space(3) },
   input: { minHeight: 300, fontFamily: 'JetBrainsMono_400Regular', textAlignVertical: 'top' },
   conflict: { padding: space(3), gap: space(2) },
 })

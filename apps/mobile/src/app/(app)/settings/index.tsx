@@ -1,4 +1,4 @@
-import { SETTINGS_NAV, filterNav } from '@dltech/atlas-client/settings'
+import { ESettingsScopeKind } from '@dltech/atlas-client/settings'
 import {
   Button,
   CardRow,
@@ -8,15 +8,15 @@ import {
   ETextTone,
   Text,
 } from '@dltech/atlas-ui-native'
-import { router, Stack } from 'expo-router'
-import { useState } from 'react'
+import { router } from 'expo-router'
 import { Alert, Platform } from 'react-native'
 
 import { useAuth } from '../../../auth/auth-provider'
+import { ScopeHub } from '../../../settings/scope-hub'
 import { ActionRow, EActionTone, NavRow, Row, Section } from '../../../settings/settings-parts'
-import { SettingsScroll } from '../../../settings/settings-scroll'
-import { IOS_SETTINGS_ROUTES } from '../../../settings/settings-routes'
 import { useUpdateInfo } from '../../../settings/use-settings'
+
+const PERSONAL_SCOPE = { kind: ESettingsScopeKind.Personal } as const
 
 const confirmSignOut = (signOut: () => void) => {
   if (Platform.OS !== 'web') {
@@ -29,45 +29,15 @@ const confirmSignOut = (signOut: () => void) => {
   if (window.confirm('Sign out of Atlas on this device?')) signOut()
 }
 
-const routedGroups = () =>
-  SETTINGS_NAV.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => IOS_SETTINGS_ROUTES[item.page] !== undefined),
-  })).filter((group) => group.items.length > 0)
-
-export default function SettingsScreen() {
+const PersonalFooter = () => {
   const { signOut } = useAuth()
   const update = useUpdateInfo()
-  const [query, setQuery] = useState('')
-  const groups = filterNav({ groups: routedGroups(), query })
 
-  const handleSearch = (event: { nativeEvent: { text: string } }) =>
-    setQuery(event.nativeEvent.text)
-  const handleCancelSearch = () => setQuery('')
   const handleOpenDictationLab = () => router.push('/dictation-lab')
   const handleSignOut = () => confirmSignOut(() => void signOut())
 
   return (
-    <SettingsScroll>
-      <Stack.Screen
-        options={{
-          headerSearchBarOptions: {
-            placement: 'integratedButton',
-            placeholder: 'Search settings',
-            onChangeText: handleSearch,
-            onCancelButtonPress: handleCancelSearch,
-          },
-        }}
-      />
-      {groups.map((group, index) => (
-        <Section key={group.label ?? `group-${index}`} title={group.label}>
-          {group.items.map((item) => {
-            const href = IOS_SETTINGS_ROUTES[item.page]
-            if (href === undefined) return null
-            return <NavRow key={item.page} label={item.label} onPress={() => router.push(href)} />
-          })}
-        </Section>
-      ))}
+    <>
       <Section title="Updates">
         <Row label="Channel" value={update.channel || 'unavailable'} mono />
         <Row label="Update" value={update.updateId} mono />
@@ -92,6 +62,10 @@ export default function SettingsScreen() {
       <Section>
         <ActionRow label="Sign out" tone={EActionTone.Destructive} onPress={handleSignOut} />
       </Section>
-    </SettingsScroll>
+    </>
   )
+}
+
+export default function SettingsScreen() {
+  return <ScopeHub scope={PERSONAL_SCOPE} footer={<PersonalFooter />} />
 }

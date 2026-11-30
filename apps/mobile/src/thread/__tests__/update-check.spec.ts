@@ -87,7 +87,7 @@ describe('updateCardView', () => {
 
   it('says the update is ready and offers a restart', () => {
     expect(updateCardView(EUpdateStage.Ready)).toEqual({
-      detail: 'Update ready — restart to finish',
+      detail: 'Update ready. Restart to finish',
       actionLabel: 'Restart',
     })
   })

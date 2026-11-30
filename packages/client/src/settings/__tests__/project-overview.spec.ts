@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EShipBehavior, type Project } from '@dltech/atlas-wire/web'
+import type { Project } from '@dltech/atlas-wire/web'
 
 import {
   additionalRepositoryProblem,
@@ -8,14 +8,12 @@ import {
   canAddAdditionalRepository,
   editAdditionalRepository,
   identityOf,
-  LEGACY_MERGE_LABEL,
   overviewDraftIsValid,
   overviewDraftOf,
   overviewDraftsEqual,
   overviewSaveBodyOf,
   pickedAdditionalRepository,
   removeAdditionalRepository,
-  shipOptionsOf,
 } from '../project-overview'
 
 const project: Project = {
@@ -26,7 +24,6 @@ const project: Project = {
   additionalRepos: [{ repo: 'a/b', branch: 'dev' }],
   groupId: null,
   description: '',
-  shipBehavior: EShipBehavior.OpenPullRequest,
   createdAt: '',
   updatedAt: '',
 }
@@ -56,7 +53,6 @@ describe('overview draft', () => {
       baseBranch: null,
       additionalRepos: [{ repo: 'a/b', branch: 'dev' }, { repo: 'c/d' }],
       description: '',
-      shipBehavior: EShipBehavior.OpenPullRequest,
     })
   })
 
@@ -125,24 +121,5 @@ describe('additional repositories', () => {
     const full = Array.from({ length: 10 }, (_, index) => `acme/repo-${String(index)}`)
     expect(canAddAdditionalRepository({ repositories: full })).toBe(false)
     expect(canAddAdditionalRepository({ repositories: full.slice(0, 9) })).toBe(true)
-  })
-})
-
-describe('ship options', () => {
-  it('offers only open pull request and push for a current value', () => {
-    const options = shipOptionsOf(EShipBehavior.Push)
-    expect(options.map((option) => option.value)).toEqual([
-      EShipBehavior.OpenPullRequest,
-      EShipBehavior.Push,
-    ])
-    expect(options.every((option) => !option.disabled)).toBe(true)
-  })
-
-  it('keeps a stored merge value as a disabled legacy item instead of dropping it', () => {
-    const options = shipOptionsOf(EShipBehavior.Merge)
-    const legacy = options.find((option) => option.value === EShipBehavior.Merge)
-    expect(legacy).toMatchObject({ label: LEGACY_MERGE_LABEL, disabled: true })
-    expect(LEGACY_MERGE_LABEL).toBe('Merge when green (no longer offered)')
-    expect(options.filter((option) => !option.disabled)).toHaveLength(2)
   })
 })

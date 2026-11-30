@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EGroupSettingsSection, GROUP_NAV_GROUPS, GROUP_SECTIONS } from '../group-sections'
+import { GROUP_NAV_GROUPS, GROUP_SECTIONS } from '../group-sections'
 import { EProjectSettingsSection, PROJECT_NAV_GROUPS, PROJECT_SECTIONS } from '../project-sections'
 import { ESettingsPage, SETTINGS_NAV, filterNav, labelOfPage } from '../settings-pages'
 
@@ -59,11 +59,11 @@ describe('project sections', () => {
 })
 
 describe('group sections', () => {
-  it('inherits the project sections and adds instructions', () => {
+  it('inherits the project sections', () => {
     expect(GROUP_NAV_GROUPS.map((group) => group.label)).toEqual(['Group', 'Agent', 'Environment'])
     expect(GROUP_SECTIONS.map((item) => item.section)).toEqual([
       EProjectSettingsSection.Overview,
-      EGroupSettingsSection.Instructions,
+      EProjectSettingsSection.Instructions,
       EProjectSettingsSection.Skills,
       EProjectSettingsSection.Sandbox,
       EProjectSettingsSection.Access,

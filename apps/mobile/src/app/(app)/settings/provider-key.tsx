@@ -6,20 +6,15 @@ import {
   providerKeyResult,
   type Account,
 } from '@dltech/atlas-client/settings'
-import {
-  Button,
-  EButtonSize,
-  EButtonVariant,
-  ETextRole,
-  ETextTone,
-  Input,
-  Text,
-} from '@dltech/atlas-ui-native'
+import { ETextRole, Text } from '@dltech/atlas-ui-native'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { Platform, View } from 'react-native'
+import { Platform } from 'react-native'
 import { useAuth } from '../../../auth/auth-provider'
 import { ChoiceRow } from '../../../settings/choice-row'
+import { FieldRow } from '../../../settings/field-row'
+import { FormMessage } from '../../../settings/form-message'
+import { HeaderAction } from '../../../settings/header-action'
 import { Section, StatusRows } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 import { SwitchRow } from '../../../settings/switch-row'
@@ -95,23 +90,16 @@ function KeyEditor({
                   },
                 ]
               : undefined,
-          unstable_headerRightItems:
-            Platform.OS === 'ios'
-              ? () => [
-                  {
-                    type: 'button',
-                    label: 'Save',
-                    icon: { type: 'sfSymbol', name: 'checkmark' },
-                    disabled: !ready,
-                    onPress: () => {
-                      void handleSave()
-                    },
-                  },
-                ]
-              : undefined,
         }}
       />
-      <Section title={title}>
+      <HeaderAction
+        label="Save"
+        accessibilityLabel={`Save ${title}`}
+        symbol="checkmark"
+        disabled={!ready}
+        onPress={() => void handleSave()}
+      />
+      <Section title={provider?.name ?? 'API key'}>
         {mode === EKeyDialogMode.Add ? (
           <ChoiceRow
             label="Provider"
@@ -120,68 +108,37 @@ function KeyEditor({
             onChange={setProviderId}
           />
         ) : null}
-        <View style={{ padding: 16, gap: 12 }}>
-          {asksName ? (
-            <>
-              <Text size={ETextRole.Sm}>Name</Text>
-              <Input
-                accessibilityLabel="Name"
-                value={name}
-                onChangeText={setName}
-                placeholder="Work, Personal, CI…"
-              />
-            </>
-          ) : null}
-          {asksKey ? (
-            <>
-              <Text size={ETextRole.Sm}>API key</Text>
-              <Input
-                accessibilityLabel="API key"
-                secureTextEntry
-                value={key}
-                onChangeText={setKey}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder={provider?.keyPrefix ? `${provider.keyPrefix}…` : 'Paste your API key'}
-              />
-              <Text
-                size={ETextRole.Sm}
-                tone={ETextTone.Muted}
-              >{`Stored encrypted and sent only to ${provider?.name}. You cannot see it again after you save it.`}</Text>
-            </>
-          ) : null}
-        </View>
-        {mode === EKeyDialogMode.Add && offerUse ? (
+        {asksName ? (
+          <FieldRow
+            label="Name"
+            value={name}
+            onChangeText={setName}
+            placeholder="Work, Personal, CI"
+          />
+        ) : null}
+        {asksKey ? (
+          <FieldRow
+            label="API key"
+            secureTextEntry
+            value={key}
+            onChangeText={setKey}
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder={provider?.keyPrefix ? `${provider.keyPrefix}...` : 'Paste your API key'}
+            hint={`Stored encrypted and sent only to ${provider?.name}. You cannot see it again after you save it.`}
+          />
+        ) : null}
+      </Section>
+      {mode === EKeyDialogMode.Add && offerUse ? (
+        <Section>
           <SwitchRow
             label={`Use this key for ${provider?.name} now`}
             value={use}
             onValueChange={setUse}
           />
-        ) : null}
-      </Section>
-      {failure === '' ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      )}
-      {Platform.OS === 'ios' ? null : (
-        <>
-          <Button
-            label="Save"
-            loading={saving}
-            disabled={!ready}
-            onPress={() => {
-              void handleSave()
-            }}
-          />
-          <Button
-            label="Cancel"
-            size={EButtonSize.Sm}
-            variant={EButtonVariant.Ghost}
-            onPress={() => router.back()}
-          />
-        </>
-      )}
+        </Section>
+      ) : null}
+      {failure === '' ? null : <FormMessage error text={failure} />}
     </>
   )
 }

@@ -104,6 +104,21 @@ describe('settingsVersionsOf', () => {
     })
   })
 
+  it('counts the project instruction of the thread owner project', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    const project = await db.orm.public.ProjectInstruction.create({
+      projectId: PROJECT,
+      content: 'use the staging database',
+    })
+
+    const versions = await versionsOf(db)
+
+    expect(versions[ECloudSetting.PersonalInstructions]).toBe(
+      versionOf({ count: 1, touchedAt: project.updatedAt }),
+    )
+  })
+
   it('counts the group instruction of the thread owner project', async () => {
     const { db } = testDb()
     await seedOwner(db)

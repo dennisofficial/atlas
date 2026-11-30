@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EShipBehavior, type Project } from '@dltech/atlas-wire/web'
+import type { Project } from '@dltech/atlas-wire/web'
 
 import {
   groupCandidatesOf,
@@ -17,7 +17,6 @@ const project = ({ id, groupId }: { id: string; groupId: string | null }): Proje
   additionalRepos: [],
   groupId,
   description: '',
-  shipBehavior: EShipBehavior.OpenPullRequest,
   createdAt: '',
   updatedAt: '',
 })

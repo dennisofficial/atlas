@@ -15,17 +15,19 @@ import {
   type AccessRouteParams,
   type AccessScope,
 } from '@dltech/atlas-client/settings'
-import { Button, Input } from '@dltech/atlas-ui-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Platform, View } from 'react-native'
+import { Alert, Platform } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
 import { ChoiceRow } from '../choice-row'
 import { confirmAction } from '../confirm-action'
+import { FieldRow } from '../field-row'
+import { FormMessage } from '../form-message'
+import { HeaderAction } from '../header-action'
 import { ActionRow, EActionTone, Section, StatusRows } from '../settings-parts'
 import { SettingsScroll } from '../settings-scroll'
-import { AccessHeaderAction, AccessNote, accessStyles, useAccess } from './access-parts'
+import { useAccess } from './access-parts'
 import { FilePathPicker } from './file-path-picker'
 import { SecretReveal } from './secret-reveal'
 
@@ -118,40 +120,39 @@ const FileEditor = ({
       }),
     )
   }
+  const pathHint =
+    validation.pathProblem ??
+    (personal
+      ? 'A path inside the home folder, starting with ~/ or @/'
+      : 'Relative to the repository root, or starting with ~/')
   return (
     <>
       <Stack.Screen options={{ title: editing ? 'Edit file' : 'Add file' }} />
-      <AccessHeaderAction
-        label="Save file"
+      <HeaderAction
+        label={editing ? 'Save' : 'Add'}
+        accessibilityLabel={editing ? 'Save file' : 'Add file'}
         symbol="checkmark"
         disabled={!canSave}
         onPress={handleSave}
       />
       {grant === undefined || (editing && file === undefined) ? (
-        <AccessNote
+        <FormMessage
           error
           text="This file or grant no longer exists. Close this form and reload Access."
         />
       ) : (
         <>
-          <Section title="Path">
-            <View style={accessStyles.field}>
-              <Input
-                accessibilityLabel="File path"
-                value={path}
-                onChangeText={setPath}
-                editable={!editing && !busy}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder="~/.config/gh/hosts.yml"
-              />
-              <AccessNote error={validation.pathProblem !== null}>
-                {validation.pathProblem ??
-                  (personal
-                    ? 'A path inside the home folder, starting with ~/ or @/'
-                    : 'Relative to the repository root, or starting with ~/')}
-              </AccessNote>
-            </View>
+          <Section title="File">
+            <FieldRow
+              label="Path"
+              value={path}
+              onChangeText={setPath}
+              editable={!editing && !busy}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="~/.config/gh/hosts.yml"
+              hint={pathHint}
+            />
           </Section>
           {!editing && scope.kind === EAccessScope.Project ? (
             <FilePathPicker projectId={scope.projectId} path={path} onChange={setPath} />
@@ -168,53 +169,38 @@ const FileEditor = ({
             </Section>
           ) : null}
           {loaded ? (
-            <>
-              <Section title="Contents">
-                <View style={accessStyles.field}>
-                  <Input
-                    accessibilityLabel="File contents"
-                    value={contents}
-                    onChangeText={(contents) => setEditor((state) => ({ ...state, contents }))}
-                    editable={!busy}
-                    multiline
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={{ minHeight: 180 }}
-                  />
-                  <AccessNote
-                    error={validation.contentsTooLarge}
-                    text={
-                      validation.contentsTooLarge
-                        ? 'Over 64 KiB'
-                        : 'Text only, up to 64 KiB. Encrypted at rest.'
-                    }
-                  />
-                </View>
-              </Section>
-              <Section title="Mode">
-                <View style={accessStyles.field}>
-                  <Input
-                    accessibilityLabel="File mode"
-                    value={modeText}
-                    onChangeText={(modeText) => setEditor((state) => ({ ...state, modeText }))}
-                    editable={!busy}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                  <AccessNote
-                    error={validation.mode === null}
-                    text={
-                      validation.mode === null
-                        ? 'Use three octal digits, like 0600'
-                        : 'Octal permissions. 0600 is owner only.'
-                    }
-                  />
-                </View>
-              </Section>
-              <Button label="Save file" disabled={!canSave} loading={busy} onPress={handleSave} />
-            </>
+            <Section title="Contents">
+              <FieldRow
+                label="File contents"
+                value={contents}
+                onChangeText={(contents) => setEditor((state) => ({ ...state, contents }))}
+                editable={!busy}
+                multiline
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{ minHeight: 180 }}
+                hint={
+                  validation.contentsTooLarge
+                    ? 'Over 64 KiB'
+                    : 'Text only, up to 64 KiB. Encrypted at rest.'
+                }
+              />
+              <FieldRow
+                label="File mode"
+                value={modeText}
+                onChangeText={(modeText) => setEditor((state) => ({ ...state, modeText }))}
+                editable={!busy}
+                autoCapitalize="none"
+                autoCorrect={false}
+                hint={
+                  validation.mode === null
+                    ? 'Use three octal digits, like 0600'
+                    : 'Octal permissions. 0600 is owner only.'
+                }
+              />
+            </Section>
           ) : (
-            <AccessNote text="Reveal the file, then choose Edit file to change its contents." />
+            <FormMessage text="Reveal the file, then choose Edit file to change its contents." />
           )}
           {editing ? (
             <>
@@ -244,7 +230,7 @@ const FileEditor = ({
           ) : null}
         </>
       )}
-      {failure ? <AccessNote error>{failure}</AccessNote> : null}
+      {failure ? <FormMessage error text={failure} /> : null}
     </>
   )
 }

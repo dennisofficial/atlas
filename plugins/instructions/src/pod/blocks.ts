@@ -8,6 +8,9 @@ export const PERSONAL_HEADER =
 export const GROUP_HEADER =
   "The operator's project group instructions from Atlas Cloud. They apply to every project in the group:"
 
+export const PROJECT_HEADER =
+  "The operator's project instructions from Atlas Cloud. They apply to every thread of this project:"
+
 export const projectHeader = (path: string): string =>
   `Contents of ${path} (project instructions, checked into the codebase):`
 

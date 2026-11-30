@@ -38,17 +38,14 @@ export const MemoryRowView = ({
           </View>
         ) : null}
         <View style={styles.rowText}>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {MEMORY_TYPE_LABELS[entry.type]}
-          </Text>
           <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
             {entry.name}
           </Text>
           <Text size={ETextRole.Sm} tone={ETextTone.Muted} numberOfLines={2}>
             {entry.description}
           </Text>
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            {`rev ${entry.revision}, updated ${formatMemoryDate(entry.updatedAt)}`}
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+            {`${MEMORY_TYPE_LABELS[entry.type]}, revision ${entry.revision}, updated ${formatMemoryDate(entry.updatedAt)}`}
           </Text>
         </View>
         {selecting ? null : <Icon icon={ChevronRight} color={theme.mutedForeground} size={16} />}
@@ -67,7 +64,7 @@ const styles = StyleSheet.create({
   },
   selection: { width: 20, flexShrink: 0 },
   rowText: {
-    flexShrink: 1,
+    flex: 1,
     gap: space(1),
   },
 })

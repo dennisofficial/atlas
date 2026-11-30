@@ -30,6 +30,24 @@ describe('instructionsPort', () => {
     expect(await port.group('s-1')).toBe('the group ships on Fridays')
   })
 
+  it('reads the project document of the session project', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    expect(await instructionsPort({ db }).project('s-1')).toBeNull()
+
+    await db.orm.public.ProjectInstruction.create({
+      projectId: 'proj-1',
+      content: 'use the staging database',
+    })
+    expect(await instructionsPort({ db }).project('s-1')).toBe('use the staging database')
+
+    await db.orm.public.ProjectInstruction.where({ projectId: 'proj-1' }).update({
+      content: '  ',
+    })
+    expect(await instructionsPort({ db }).project('s-1')).toBeNull()
+    expect(await instructionsPort({ db }).project('nope')).toBeNull()
+  })
+
   it('answers null when the project has no group or the document is blank', async () => {
     const { db } = testDb()
     await seedOwner(db)

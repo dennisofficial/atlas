@@ -42,7 +42,7 @@ export const restartApp = async (args: { client: UpdatesClient }): Promise<EUpda
 export const updateCardView = (stage: EUpdateStage): UpdateCardView => {
   switch (stage) {
     case EUpdateStage.Ready:
-      return { detail: 'Update ready — restart to finish', actionLabel: 'Restart' }
+      return { detail: 'Update ready. Restart to finish', actionLabel: 'Restart' }
     case EUpdateStage.NoUpdate:
       return {
         detail: 'No update has been released yet. Try again in a few minutes.',

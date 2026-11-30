@@ -1,28 +1,19 @@
 import {
-  Button,
-  Card,
-  ETextRole,
-  ETextTone,
-  Input,
-  Spinner,
-  Text,
-  useTheme,
-} from '@dltech/atlas-ui-native'
-import { space } from '@dltech/atlas-ui/tokens'
-import {
   mcpDraftIsValid,
   mcpServerPutInputOf,
   serverIdOf,
   type McpServerDraft,
 } from '@dltech/atlas-client/settings'
 import { EMcpTransportKind } from '@dltech/atlas-wire/web'
-import { router, Stack, useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../../auth/auth-provider'
 import { ChoiceRow } from '../../../settings/choice-row'
 import { mcpScopeOfParams, type McpAddParams } from '../../../settings/mcp/mcp-add-scope'
+import { FieldRow } from '../../../settings/field-row'
+import { FormMessage } from '../../../settings/form-message'
+import { HeaderAction } from '../../../settings/header-action'
 import { Section } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
 import { SwitchRow } from '../../../settings/switch-row'
@@ -36,7 +27,6 @@ export default function AddMcpServerScreen() {
   const { api } = useAuth()
   const params = useLocalSearchParams<McpAddParams>()
   const scope = mcpScopeOfParams(params)
-  const theme = useTheme()
   const [name, setName] = useState('')
   const [kind, setKind] = useState(EMcpTransportKind.Stdio)
   const [target, setTarget] = useState('')
@@ -73,88 +63,49 @@ export default function AddMcpServerScreen() {
 
   return (
     <SettingsScroll>
-      <Stack.Screen
-        options={{
-          unstable_headerRightItems:
-            Platform.OS === 'ios'
-              ? () => [
-                  {
-                    type: 'button' as const,
-                    label: 'Save',
-                    icon: { type: 'sfSymbol' as const, name: 'checkmark' },
-                    accessibilityLabel: 'Save MCP server',
-                    disabled: !valid || saving,
-                    onPress: handleSave,
-                  },
-                ]
-              : undefined,
-        }}
+      <HeaderAction
+        label="Add"
+        accessibilityLabel="Add MCP server"
+        symbol="checkmark"
+        disabled={!valid || saving}
+        onPress={handleSave}
       />
-      <View style={styles.section}>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          {personal ? 'Server' : 'Override or add'}
-        </Text>
-        <Card style={styles.fields}>
-          <View style={styles.field}>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-              {personal ? 'Name' : 'ID'}
-            </Text>
-            <Input
-              value={name}
-              onChangeText={setName}
-              placeholder={personal ? 'filesystem' : 'playwright'}
-              accessibilityLabel={personal ? 'Server name' : 'Server id'}
-              autoCapitalize="none"
-            />
-            {personal && name.length > 0 ? (
-              <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-                Saved as {serverIdOf(name) || '—'}
-              </Text>
-            ) : null}
-          </View>
-          <View style={styles.field}>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-              Transport
-            </Text>
-            <ChoiceRow
-              label="Transport"
-              value={kind}
-              options={TRANSPORTS}
-              onChange={(next) => setKind(next)}
-            />
-          </View>
-          <View style={styles.field}>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-              {isStdio ? 'Command' : 'URL'}
-            </Text>
-            <Input
-              value={target}
-              onChangeText={setTarget}
-              placeholder={placeholder}
-              accessibilityLabel={isStdio ? 'Command' : 'URL'}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-          <View style={styles.field}>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-              {isStdio ? 'Environment' : 'Headers'}
-            </Text>
-            <Input
-              value={extra}
-              onChangeText={setExtra}
-              placeholder={isStdio ? 'API_KEY=…' : 'Authorization: Bearer …'}
-              accessibilityLabel={isStdio ? 'Environment' : 'Headers'}
-              autoCapitalize="none"
-              autoCorrect={false}
-              multiline
-            />
-            <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-              {extraHint}
-            </Text>
-          </View>
-        </Card>
-      </View>
+      <Section title={personal ? 'Server' : 'Override or add'}>
+        <FieldRow
+          label={personal ? 'Name' : 'ID'}
+          value={name}
+          onChangeText={setName}
+          placeholder={personal ? 'filesystem' : 'playwright'}
+          autoCapitalize="none"
+          hint={
+            personal && name.length > 0 ? `Saved as ${serverIdOf(name) || 'none yet'}` : undefined
+          }
+        />
+        <ChoiceRow
+          label="Transport"
+          value={kind}
+          options={TRANSPORTS}
+          onChange={(next) => setKind(next)}
+        />
+        <FieldRow
+          label={isStdio ? 'Command' : 'URL'}
+          value={target}
+          onChangeText={setTarget}
+          placeholder={placeholder}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <FieldRow
+          label={isStdio ? 'Environment' : 'Headers'}
+          value={extra}
+          onChangeText={setExtra}
+          placeholder={isStdio ? 'API_KEY=...' : 'Authorization: Bearer ...'}
+          autoCapitalize="none"
+          autoCorrect={false}
+          multiline
+          hint={extraHint}
+        />
+      </Section>
       <Section>
         <SwitchRow
           label="Run on my Mac"
@@ -163,39 +114,7 @@ export default function AddMcpServerScreen() {
           onValueChange={setProxy}
         />
       </Section>
-      {saving ? (
-        <View style={styles.saving}>
-          <Spinner color={theme.primary} size={16} />
-          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-            Saving
-          </Text>
-        </View>
-      ) : null}
-      {failure === undefined ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      )}
-      {Platform.OS === 'ios' ? null : (
-        <Button label="Save server" stretch disabled={!valid || saving} onPress={handleSave} />
-      )}
+      {failure === undefined ? null : <FormMessage error text={failure} />}
     </SettingsScroll>
   )
 }
-
-const styles = StyleSheet.create({
-  section: {
-    gap: space(2),
-  },
-  fields: {
-    gap: space(3),
-  },
-  field: {
-    gap: space(1.5),
-  },
-  saving: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: space(2),
-  },
-})

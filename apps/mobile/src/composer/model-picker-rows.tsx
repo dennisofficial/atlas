@@ -5,13 +5,14 @@ import {
   ETextRole,
   ETextTone,
   Icon,
+  Switch,
   Text,
   useTheme,
   withAlpha,
 } from '@dltech/atlas-ui-native'
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import { Check, Star, Zap } from 'lucide-react-native'
-import { Pressable, StyleSheet, Switch, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import { effortLabelOf, type IModelOption, type IModelSelection } from './model-options'
 
@@ -140,13 +141,7 @@ export const FastRow = ({
       <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.fastLabel}>
         Fast
       </Text>
-      <Switch
-        accessibilityLabel="Fast"
-        value={selection.fast}
-        onValueChange={onToggle}
-        trackColor={{ false: theme.input, true: theme.primary }}
-        thumbColor={theme.background}
-      />
+      <Switch accessibilityLabel="Fast" value={selection.fast} onValueChange={onToggle} />
     </View>
   )
 }

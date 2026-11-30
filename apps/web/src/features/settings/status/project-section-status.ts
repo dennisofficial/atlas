@@ -6,7 +6,12 @@ export const PROJECT_SECTION_STATUS: Record<EProjectSettingsSection, PageStatusI
   [EProjectSettingsSection.Overview]: {
     status: EPageStatus.Partial,
     detail:
-      'Repository, base branch and additional repositories reach sandboxes. Name, description and ship behavior are saved without effect.',
+      'Repository, base branch and additional repositories reach sandboxes. Name and description are saved without effect.',
+  },
+  [EProjectSettingsSection.Instructions]: {
+    status: EPageStatus.Live,
+    detail:
+      "Loaded into every thread of this project, after the personal and group instructions and before the repository's AGENTS.md files.",
   },
   [EProjectSettingsSection.Sandbox]: {
     status: EPageStatus.Live,
