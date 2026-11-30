@@ -158,6 +158,7 @@ export const makeRuntimeFactory = (args: {
   terminalStreams?: (() => number) | undefined
   panelHolds?: (() => number) | undefined
   prepare?: ((onStep?: PrepareStepReporter) => Promise<PrepareResult>) | undefined
+  sandboxWake?: SessionRuntime['sandboxWake']
   subscribePrepareOutput?: ((listener: (text: string) => void) => void) | undefined
   subscribeSetup?: ((listener: (lifecycle: SetupLifecycle) => void) => void) | undefined
   model?: (() => ModelPort) | undefined
@@ -213,7 +214,9 @@ export const makeRuntimeFactory = (args: {
       gate.arm(running)
       return running
     }
-    if (args.eagerPrepare === true) void attempt()
+    if (args.eagerPrepare === true || args.sandboxWake !== undefined) {
+      void attempt().catch(() => undefined)
+    }
     const modelOfCalls: RoleModelChoice[] = []
     const tools = fakeToolRegistry([new BashTool(calls, gate), ...(args.hostTools ?? [])])
     const placedContextFiles: SpawnFile[][] = []
@@ -272,6 +275,7 @@ export const makeRuntimeFactory = (args: {
       ...(args.terminalStreams === undefined ? {} : { terminalStreams: args.terminalStreams }),
       ...(args.panelHolds === undefined ? {} : { panelHolds: args.panelHolds }),
       workspaceGate: gate,
+      ...(args.sandboxWake === undefined ? {} : { sandboxWake: args.sandboxWake }),
       prepare: (onStep) => attempt(onStep),
       ...(args.syncCloud === undefined ? {} : { syncCloud: args.syncCloud }),
       ...(args.subscribePrepareOutput === undefined

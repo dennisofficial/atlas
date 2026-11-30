@@ -2,6 +2,7 @@ import {
   NO_WORKSPACE_RECORD,
   activeFailure,
   drainWantsHolder,
+  failureHoldsResume,
   initialLoopState,
   isResumableOf,
   lostShellsOf,
@@ -78,6 +79,15 @@ export const drainNeedsHolder = async (args: {
     const repairHeld =
       cache !== undefined && repairHoldsResume({ mainThreadId: cache.threadId(), events })
     const noticeIds = new Set(repairHeld ? logPendingNoticeIdsOf(events) : [])
+    const messagePending =
+      actionable.some(
+        (entry) =>
+          !isQuietNotice(entry) && !isCommandEntry(entry) && !(repairHeld && isNoticeEntry(entry)),
+      ) ||
+      waitingInputIdsOf({
+        ids: logIds.filter((id) => !noticeIds.has(id)),
+        failure,
+      }).length > 0
     return drainWantsHolder({
       turn: args.turnRunning ? 'running' : 'idle',
       parked,
@@ -88,18 +98,12 @@ export const drainNeedsHolder = async (args: {
           children,
         })) > 0,
       shellsOpen: lostShellsOf(events as readonly Event[]).length > 0,
-      resumable: isResumableOf(state) && !stopSettledPromptOf(events) && !repairHeld,
-      messagePending:
-        actionable.some(
-          (entry) =>
-            !isQuietNotice(entry) &&
-            !isCommandEntry(entry) &&
-            !(repairHeld && isNoticeEntry(entry)),
-        ) ||
-        waitingInputIdsOf({
-          ids: logIds.filter((id) => !noticeIds.has(id)),
-          failure,
-        }).length > 0,
+      resumable:
+        isResumableOf(state) &&
+        !stopSettledPromptOf(events) &&
+        !repairHeld &&
+        !failureHoldsResume({ failure, inputPending: messagePending }),
+      messagePending,
       bookkeepingPending: actionable.some(isBookkeepingEntry),
       workspace: workspace.state,
       retryPending: workspace.retryPending,

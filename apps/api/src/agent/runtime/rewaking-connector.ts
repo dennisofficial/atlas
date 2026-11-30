@@ -20,11 +20,19 @@ export const rewakingConnector = (args: {
   let endpoint: Promise<DaemonEndpoint> = args.first
   let failedConnects = 0
   let rewakesWithoutConnect = 0
+  let endpointRejected = false
 
   const unavailable = (reason: string): SandboxUnavailableError =>
     new SandboxUnavailableError(`sandbox for ${args.sessionId} is unavailable: ${reason}`)
 
   const nextEndpoint = (): Promise<DaemonEndpoint> => {
+    if (endpointRejected) {
+      if (args.signal.aborted) throw unavailable('the session lifetime ended')
+      endpointRejected = false
+      failedConnects = 0
+      endpoint = args.wake()
+      return endpoint
+    }
     if (failedConnects < FAILED_CONNECTS_BEFORE_REWAKE) return endpoint
     if (args.signal.aborted) throw unavailable('the session lifetime ended')
     if (rewakesWithoutConnect >= REWAKES_BEFORE_GIVING_UP) {
@@ -35,6 +43,16 @@ export const rewakingConnector = (args: {
     rewakesWithoutConnect += 1
     endpoint = args.wake()
     return endpoint
+  }
+
+  const urlOfNextEndpoint = async (): Promise<string> => {
+    const pending = nextEndpoint()
+    try {
+      return (await pending).url
+    } catch (error) {
+      endpointRejected = true
+      throw error
+    }
   }
 
   const recovered = async (): Promise<boolean> => {
@@ -48,7 +66,7 @@ export const rewakingConnector = (args: {
   return async () => {
     let url: string
     try {
-      url = (await nextEndpoint()).url
+      url = await urlOfNextEndpoint()
     } catch (error) {
       if (error instanceof SandboxUnavailableError) throw error
       failedConnects = FAILED_CONNECTS_BEFORE_REWAKE

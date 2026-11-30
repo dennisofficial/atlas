@@ -113,7 +113,9 @@ export class HeldEnding {
         record: this.args.record(),
         ending: ORPHAN_INTERRUPTED,
       })
-    if (guard.reasons.length > 0) await this.markSettled({ guard, threadId: args.threadId })
+    if (guard.reasons.length > 0 || guard.heldIds.length > 0) {
+      await this.markSettled({ guard, threadId: args.threadId })
+    }
     await runtime.release()
     this.wasReleased = true
     this.finish(EHeldOutcome.Idle)

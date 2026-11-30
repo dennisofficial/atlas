@@ -5,6 +5,7 @@ import {
   NO_WORKSPACE_RECORD,
   activeFailure,
   decideHeldAction,
+  failureHoldsResume,
   isMessageInputKind,
   isResumablePlan,
   lostShellsOf,
@@ -177,6 +178,7 @@ export const readHeldAction = async (args: {
     : await podParkedOf({ plane: deps.plane, sessionId: deps.sessionId })
   const resumable =
     !stopSettledPromptOf(events) &&
+    !failureHoldsResume({ failure, inputPending: messagePending }) &&
     (repairHeld ? retryPending && plan.kind === EResume.Continue : isResumablePlan(plan))
   const action = resumeSetupIn({
     decided: decideHeldAction({

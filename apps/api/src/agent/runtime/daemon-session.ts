@@ -130,8 +130,10 @@ export const daemonSessionOf = (args: {
       args.steps.failOpen(error instanceof Error ? error.message : String(error))
     })
   }
+  let latestWake: Promise<DaemonEndpoint> | undefined
   const wake = (): Promise<DaemonEndpoint> => {
     const started = wakeOnce()
+    latestWake = started
     args.onWakeStarted?.(started)
     return started
   }
@@ -159,7 +161,7 @@ export const daemonSessionOf = (args: {
       daemonSettled: () => daemonSettling,
       recoverConnect: verifyAfterConnectFailure,
     }),
-    started: endpoint,
+    started: () => latestWake ?? endpoint,
     timers: args.timers,
     now: () => args.timers.now(),
     onFenced: () => {},

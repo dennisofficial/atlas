@@ -91,6 +91,7 @@ export const makeRig = async (args: {
   reasonOfStartError?: ((error: unknown) => string) | undefined
   uploads?: SaidUploadsPort | undefined
   prepare?: ((onStep?: PrepareStepReporter) => Promise<PrepareResult>) | undefined
+  sandboxWake?: SessionRuntime['sandboxWake']
   subscribePrepareOutput?: ((listener: (text: string) => void) => void) | undefined
   subscribeSetup?: Parameters<typeof makeRuntimeFactory>[0]['subscribeSetup']
   connectGate?: Promise<void> | undefined
@@ -161,6 +162,7 @@ export const makeRig = async (args: {
     baseBranches: args.baseBranches,
     uploads: args.uploads,
     prepare: args.prepare,
+    sandboxWake: args.sandboxWake,
     subscribePrepareOutput: args.subscribePrepareOutput,
     subscribeSetup: args.subscribeSetup,
     connectGate: args.connectGate,
