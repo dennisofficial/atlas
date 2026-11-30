@@ -2,11 +2,13 @@ import { describe, expect, it } from 'bun:test'
 import type { ControlPlane } from '@dltech/atlas-control'
 import {
   chainHash,
+  ECompactionAnchor,
   encodeHostState,
   foldHostState,
   initialHostState,
   type RecordEvent,
   type RecordEventBody,
+  toCallId,
 } from '@dltech/atlas-core'
 
 import { DEFAULT_FOLD_VERSION, RecordCache } from '../record-cache'
@@ -104,14 +106,20 @@ describe('the record claim keeps its work in slices', () => {
     const { plane, epoch } = await openThread()
     const bodies: RecordEventBody[] = [
       said('start'),
-      { type: 'tool-called', callId: 'call-1', name: 'bash', input: { command: 'ls' }, ordinal: 0 },
+      {
+        type: 'tool-called',
+        callId: toCallId('call-1'),
+        name: 'bash',
+        input: { command: 'ls' },
+        ordinal: 0,
+      },
       ...transcript(1100),
-      { type: 'tool-result', callId: 'call-1', name: 'bash', output: { stdout: 'ok' } },
+      { type: 'tool-result', callId: toCallId('call-1'), name: 'bash', output: { stdout: 'ok' } },
       {
         type: 'history-summarised',
         fromSeq: 2,
         throughSeq: 1103,
-        anchor: 'prefix' as never,
+        anchor: ECompactionAnchor.Prefix,
         summary: 's',
       },
       ...transcript(10),
