@@ -56,7 +56,7 @@ in the same PR.
   `message-row.tsx` renders but Dennis does not see on the device. Copy, rewind, summarise and the
   time came in #3052 (the missing time was the `<eventId>#<n>` key of assistant entries); the
   queued bubble's Edit, Copy and Remove sit in its footer, as on web
-- [ ] Fold an ended turn behind one "Worked for" divider with the files summary, as on web
+- [x] Fold an ended turn behind one "Worked for" divider with the files summary, as on web
   (`apps/web/src/features/threads/data/turn-fold.ts`). Move the fold rule into `packages/client`
   first, so web and iOS share it.
 - [ ] Session actions: archive, pin, withdraw a queued message

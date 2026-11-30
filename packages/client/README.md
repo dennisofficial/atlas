@@ -250,6 +250,12 @@ The headless client library that web, the TUI and the mobile app share.
   `formatElapsed(ms)`: the revealed text and the helpers that a surface also uses. `stabilisedEntries(args)`: an unchanged entry carried onto its previous identity, and `stabilisedBy(args)` for a row.
 - `entryKeyOf({ eventId, part })`, `eventIdOfEntryKey(key)`: the key of one part of an event's
   entries, and the event id back from a key.
+- `turnFoldSpanOf({ parts, running })`: where an ended agent turn folds, as a `TurnFoldSpan`
+  (`bodyLength`, `startedAt?`, `endedAt?`, `durationMs`, `files`), or null while it must stay open.
+  `parts` is a `TurnPart` list, discriminated by `ETurnPart` (Work, Message, Images).
+- `editStatOf(call)`: one file-changing `ToolCall` as an `EditStat` (`path`, `added`, `removed`), or
+  null. `filesChangedOf(edits)`: the `FilesChanged` summary (`count`, `added`, `removed`) of a turn's
+  edits. `isUnsettledCall(call)`: a call that is still pending or awaits approval.
 
 ### Feed the chat transport
 

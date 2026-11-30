@@ -134,6 +134,30 @@ describe('rowsOf', () => {
     expect(rows[0]?.kind === ERowKind.Message ? rows[0].command : 'set').toBeUndefined()
   })
 
+  it('carries stopped on a reply and a thought, and marks an agent message as a report', () => {
+    const stoppedReply: TranscriptEntry = {
+      ...reply('m1', 'cut off'),
+      stopped: true,
+    } as TranscriptEntry
+    const stoppedThought: TranscriptEntry = {
+      ...thought('t1', 'hm'),
+      stopped: true,
+    } as TranscriptEntry
+    const agent: TranscriptEntry = {
+      kind: EEntryKind.AgentSaid,
+      author: EAuthor.Model,
+      key: 'a1',
+      text: 'report',
+      sender: 'parent',
+      senderSessionId: null,
+    } as TranscriptEntry
+    const rows = rowsNow([stoppedThought, stoppedReply, reply('m2', 'fine'), agent])
+    expect(rows[0]).toMatchObject({ kind: ERowKind.Work, items: [{ stopped: true }] })
+    expect(rows[1]).toMatchObject({ id: 'm1', stopped: true })
+    expect(rows[2]).not.toHaveProperty('stopped')
+    expect(rows[3]).toMatchObject({ id: 'a1', report: true })
+  })
+
   it('drops a muted or empty reply', () => {
     const muted: TranscriptEntry = {
       kind: EEntryKind.ModelSaid,

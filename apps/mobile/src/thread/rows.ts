@@ -24,6 +24,7 @@ export {
   EMessageAuthor,
   ERowKind,
   type CommandRow,
+  type FoldRow,
   type ImagesRow,
   type MessageRow,
   type NoticeRow,
@@ -180,6 +181,7 @@ export function rowsOf(args: {
           streaming: false,
           steer: false,
           attachments: [],
+          report: true,
           sender: entry.sender,
           senderSessionId: entry.senderSessionId,
         })
@@ -194,6 +196,7 @@ export function rowsOf(args: {
           author: EMessageAuthor.Atlas,
           text: entry.text,
           streaming: entry.streaming,
+          ...(entry.stopped === true ? { stopped: true as const } : {}),
           steer: false,
           attachments: [],
         })
@@ -206,6 +209,7 @@ export function rowsOf(args: {
           id: entry.key,
           text: entry.text,
           streaming: entry.streaming,
+          stopped: entry.stopped === true,
         })
         if (entry.streaming) work.running = true
         continue

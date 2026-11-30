@@ -5,7 +5,6 @@ import { useState, type ReactNode } from 'react'
 import { WorkedDivider } from '@dltech/atlas-ui/ai/worked-divider'
 import { formatElapsed } from '@dltech/atlas-client/transcript'
 
-import { spanMsOf } from '../data/clock-time'
 import type { TurnFold } from '../data/turn-fold'
 import type { TranscriptResume } from './stopped-line'
 import { SegmentView } from './transcript-segment'
@@ -25,9 +24,7 @@ export function EndedTurnFold({
 }) {
   const [open, setOpen] = useState(false)
   const handleToggle = () => setOpen((value) => !value)
-  const duration = formatElapsed(
-    spanMsOf({ startedAt: fold.startedAt, endedAt: fold.endedAt, now: 0, running: false }),
-  )
+  const duration = formatElapsed(fold.durationMs)
   return (
     <>
       <WorkedDivider
