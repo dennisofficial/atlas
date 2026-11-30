@@ -176,7 +176,6 @@ export class ControlPlane {
     title?: string | undefined
     mainThreadId: string
     model?: SessionModelAsk | undefined
-    sandboxProvider?: string | undefined
     sandboxInstanceId?: string | null | undefined
     routineId?: string | undefined
   }): Promise<SessionModelRow> {
@@ -192,7 +191,6 @@ export class ControlPlane {
     title?: string | undefined
     mainThreadId: string
     model?: SessionModelAsk | undefined
-    sandboxProvider?: string | undefined
     sandboxInstanceId?: string | null | undefined
     routineId?: string | undefined
     message: { kind: string; payload: string }

@@ -4,8 +4,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-
 import type { SandboxTarget } from '../../sandbox-provider'
 import { Agent37Error, liveAgent37Client } from '../agent37-client'
 import { Agent37SandboxProvider } from '../agent37-sandbox-provider'
@@ -142,7 +140,7 @@ describe('wakeDetailOf', () => {
 describe('Agent37SandboxProvider.wake while Agent37 answers try_again', () => {
   const TARGET: SandboxTarget = {
     sandboxSessionId: 'pod-1',
-    credentials: { provider: ESandboxProvider.Agent37, apiKey: 'sk_live_test' },
+    credentials: { apiKey: 'sk_live_test' },
   }
 
   const providerOf = (args: { fetchImpl: typeof fetch; wakeDeadlineMs: number }) => {

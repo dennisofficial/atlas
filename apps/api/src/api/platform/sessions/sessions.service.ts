@@ -29,9 +29,7 @@ import {
 import { MediaStore } from '@dltech/atlas-media'
 import type { ProductAnalytics, TracePort } from '@dltech/atlas-observability'
 import {
-  DEFAULT_SANDBOX_PROVIDER,
   ECredentialSource,
-  ESandboxProvider,
   EWithdrawRefusal,
   INBOX_KIND_MESSAGE,
   type SessionArchiveOutput,
@@ -134,7 +132,6 @@ export class SessionsService {
     model?: string | undefined
     effort?: string | undefined
     fast?: boolean | undefined
-    provider?: string | undefined
     firstMessage?: SessionMessageDraft | undefined
   }) {
     if (args.projectId !== null && args.projectId !== undefined) {
@@ -145,7 +142,6 @@ export class SessionsService {
     }
     const sessionId = randomUUID()
     const mainThreadId = randomUUID()
-    const sandboxProvider = this.sandboxProviderOf(args.provider)
     const session = {
       sessionId,
       userId: args.userId,
@@ -153,14 +149,13 @@ export class SessionsService {
       title: args.title,
       mainThreadId,
       model: { ref: args.model, effort: args.effort, fast: args.fast },
-      sandboxProvider,
       credentialSource: ECredentialSource.Platform,
     }
     if (args.firstMessage === undefined) {
       const { modelRef } = await badRequestOnUnknownModelRef(() =>
         this.plane.createSession(session),
       )
-      this.captureSessionCreated({ sessionId, modelRef, args, provider: sandboxProvider })
+      this.captureSessionCreated({ sessionId, modelRef, args })
       return { sessionId, mainThreadId }
     }
     const message = await postMessageOf({
@@ -175,7 +170,7 @@ export class SessionsService {
         message: { kind: INBOX_KIND_MESSAGE, payload: message.payload },
       }),
     )
-    this.captureSessionCreated({ sessionId, modelRef, args, provider: sandboxProvider })
+    this.captureSessionCreated({ sessionId, modelRef, args })
     this.nameIfUntitled({
       userId: args.userId,
       sessionId,
@@ -192,7 +187,6 @@ export class SessionsService {
   private captureSessionCreated(args: {
     sessionId: string
     modelRef: string
-    provider: ESandboxProvider
     args: {
       userId: string
       projectId?: string | null | undefined
@@ -206,17 +200,9 @@ export class SessionsService {
         session_id: args.sessionId,
         project_id: args.args.projectId ?? null,
         model: args.modelRef,
-        provider: args.provider,
         has_first_message: args.args.firstMessage !== undefined,
       },
     })
-  }
-
-  private sandboxProviderOf(provider: string | undefined): ESandboxProvider {
-    const picked = provider ?? DEFAULT_SANDBOX_PROVIDER
-    const known = Object.values(ESandboxProvider).find((value) => value === picked)
-    if (known === undefined) throw new BadRequestException(`unknown sandbox provider ${picked}`)
-    return known
   }
 
   async list(args: {

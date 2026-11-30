@@ -15,7 +15,6 @@ const setup = async () => {
     userId: 'user-a',
     projectId: 'proj-a',
     mainThreadId: 't-1',
-    sandboxProvider: 'vercel',
   })
   const handler = podResizeCancelHandlerOf({ plane })
   const cancel = () => handler({ plane, sessionId: 's-1', args: {} })

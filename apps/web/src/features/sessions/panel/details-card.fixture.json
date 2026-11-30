@@ -13,7 +13,6 @@
       "status": "running",
       "at": "2026-11-28T03:38:35.634Z"
     },
-    "sandboxProvider": "agent37",
     "credentialSource": "platform",
     "pod": {
       "shape": {

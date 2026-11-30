@@ -8,7 +8,7 @@ import { ARCHIVED_SANDBOX_GRACE_MS } from './archived-sandbox-grace'
 
 const WORK_CONCURRENCY = 4
 
-/** One provider's credentials and the adapter that holds the pods under them. */
+/** One account's credentials and the adapter that holds the pods under them. */
 export type PodSweepScope = {
   label: string
   credentials: SandboxCredentials
@@ -25,21 +25,6 @@ export type PodSweepPods = {
 }
 
 export type PodPlan = { stop: string[]; delete: string[] }
-
-/** Two scopes with the same key list the same pods, so sweeping both would act on one pod twice. */
-export const sweepScopeKeyOf = (credentials: SandboxCredentials): string => credentials.provider
-
-export function uniqueScopes(scopes: readonly PodSweepScope[]): PodSweepScope[] {
-  const seen = new Set<string>()
-  const unique: PodSweepScope[] = []
-  for (const scope of scopes) {
-    const key = sweepScopeKeyOf(scope.credentials)
-    if (seen.has(key)) continue
-    seen.add(key)
-    unique.push(scope)
-  }
-  return unique
-}
 
 export type PodSweepSummary = {
   scopes: number

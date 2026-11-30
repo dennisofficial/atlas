@@ -22,8 +22,8 @@ import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { localPodControlOf } from '../control/local-pod-control'
 import { ControlModule } from './control.module'
 import { createPgHostPresence } from '../presence/pg-host-presence'
-import type { SandboxProviderRegistry } from '@dltech/atlas-pods/sandbox/provider-registry'
-import { sandboxProvidersOf } from '@dltech/atlas-pods/sandbox/sandbox-providers'
+import type { SandboxProvider } from '@dltech/atlas-pods/sandbox/sandbox-provider'
+import { sandboxProviderOf } from '@dltech/atlas-pods/sandbox/sandbox-providers'
 import { GithubTokenReader } from '../tokens/github-token-reader'
 import { ModelTokenService } from '../tokens/model-token-service'
 import { OauthConnectionStore } from '../tokens/oauth-connection-store'
@@ -49,8 +49,7 @@ import {
 
 const sandboxProvider: Provider = {
   provide: SANDBOX,
-  useFactory: (env: AgentHostEnv, db: Db): SandboxProviderRegistry =>
-    sandboxProvidersOf({ env, db }),
+  useFactory: (env: AgentHostEnv, db: Db): SandboxProvider | null => sandboxProviderOf({ env, db }),
   inject: [AGENT_HOST_ENV, DB],
 }
 

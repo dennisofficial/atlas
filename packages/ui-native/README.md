@@ -7,7 +7,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ## Owns
 
 - The native components: `Alert`, `Avatar`, `Bubble`, `Button`, `Card`, `CodeBlock`, `HarnessNotice`,
-  `Icon`, `Input`, `Markdown`, `Reasoning`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `AtlasMark`,
+  `Icon`, `Input`, `Markdown`, `Reasoning`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `AtlasMark`,
   `BrandMark` and `FileTypeIcon`.
 - The native theme hooks: `useTheme`, `useScheme`, `useIsDark`.
 - The native type enums `ETextRole`, `ETextTone`, `EFontFamily`, `EFontWeight`.
@@ -70,6 +70,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
 
 - `Trace`, `TraceLine`, `TraceIcon`, `Step`, `ETraceStatus`: the rows of an agent trace.
 - `Reasoning`: a reasoning block.
+- `WorkedDivider`: the "Worked for 4m 12s" row that folds an ended turn, with a files-changed
+  summary on the right. `open` and `onToggle` are the caller's; it keeps no state.
 
 ### Read the theme
 

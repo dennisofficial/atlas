@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 
 import type { SandboxConfig, SandboxConfigSource } from '../../config/sandbox-config'
 import { SandboxNotConfiguredError } from '../../runtime/sandbox-not-configured-error'
-import type { SandboxProviderRegistry } from '../provider-registry'
 import {
   SandboxProvider,
   type DaemonEndpoint,
@@ -14,7 +12,7 @@ import {
 } from '../sandbox-provider'
 import { sandboxSleeperOf } from '../sandbox-sleeper'
 
-const CREDENTIALS: SandboxCredentials = { provider: ESandboxProvider.Agent37, apiKey: 'key' }
+const CREDENTIALS: SandboxCredentials = { apiKey: 'key' }
 
 class RecordingProvider extends SandboxProvider {
   readonly stopped: SandboxTarget[] = []
@@ -47,14 +45,14 @@ const configOf = (sandbox: SandboxConfig): SandboxConfigSource => ({
 const sleeperOf = (args: { sandbox: SandboxConfig; provider: SandboxProvider }) =>
   sandboxSleeperOf({
     config: configOf(args.sandbox),
-    sandbox: { for: () => args.provider } as SandboxProviderRegistry,
+    sandbox: args.provider,
   })
 
 describe('sandboxSleeperOf', () => {
   it('stops the pod on the provider and credentials the session runs on', async () => {
     const provider = new RecordingProvider()
     const sleeper = sleeperOf({
-      sandbox: { configured: true, provider: ESandboxProvider.Agent37, credentials: CREDENTIALS },
+      sandbox: { configured: true, credentials: CREDENTIALS },
       provider,
     })
 
@@ -65,7 +63,7 @@ describe('sandboxSleeperOf', () => {
 
   it('refuses a pod whose provider is not configured', async () => {
     const sleeper = sleeperOf({
-      sandbox: { configured: false, provider: ESandboxProvider.Agent37, gap: 'no key' },
+      sandbox: { configured: false, gap: 'no key' },
       provider: new RecordingProvider(),
     })
 

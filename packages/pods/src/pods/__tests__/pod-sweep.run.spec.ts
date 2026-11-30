@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import type { SandboxCredentials } from '../../sandbox/sandbox-provider'
 import { sweepPods } from '../pod-sweep'
 import {
@@ -238,7 +237,7 @@ describe('sweepPods', () => {
 
 describe('sweepPods credentials', () => {
   it('hands each scope its own credentials', async () => {
-    const agent37: SandboxCredentials = { provider: ESandboxProvider.Agent37, apiKey: 'a37-key' }
+    const agent37: SandboxCredentials = { apiKey: 'a37-key' }
     const sandbox = new FakeSandboxProvider({})
 
     await sweepPods({

@@ -1,3 +1,4 @@
+import { WorkedDivider } from '@dltech/atlas-ui-native'
 import { memo } from 'react'
 
 import type { MessageActionHandlers, QueuedMessageActions } from '../message-actions'
@@ -21,6 +22,7 @@ const ThreadRowContent = ({
   messageActions,
   onSignInAgain,
   workHint,
+  onToggleFold,
 }: {
   row: ThreadRow
   threadId: string | undefined
@@ -33,6 +35,7 @@ const ThreadRowContent = ({
   messageActions?: MessageActionHandlers | undefined
   onSignInAgain?: SignInAgainHandler | undefined
   workHint?: string | undefined
+  onToggleFold?: ((id: string) => void) | undefined
 }) => (
   <>
     {row.kind === ERowKind.Message ? (
@@ -48,6 +51,14 @@ const ThreadRowContent = ({
     ) : null}
     {row.kind === ERowKind.Work ? (
       <WorkRowView row={row} onOpenAgent={onOpenAgent} hint={workHint} />
+    ) : null}
+    {row.kind === ERowKind.Fold ? (
+      <WorkedDivider
+        duration={row.elapsed}
+        files={row.files}
+        open={row.open}
+        onToggle={() => onToggleFold?.(row.id)}
+      />
     ) : null}
     {row.kind === ERowKind.Images ? <ImagesRowView row={row} sessionId={sessionId} /> : null}
     {row.kind === ERowKind.SignIn ? (

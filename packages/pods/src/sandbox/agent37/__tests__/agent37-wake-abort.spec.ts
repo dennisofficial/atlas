@@ -4,8 +4,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-
 import type { SandboxTarget } from '../../sandbox-provider'
 import type { Agent37Answer, Agent37Client, Agent37Health, Agent37Status } from '../agent37-client'
 import { waitForAgent37Daemon, waitForAgent37Instance } from '../agent37-daemon'
@@ -21,7 +19,7 @@ const HEALTHY: Agent37Health = {
 
 const TARGET: SandboxTarget = {
   sandboxSessionId: 'pod-1',
-  credentials: { provider: ESandboxProvider.Agent37, apiKey: 'sk_live_test' },
+  credentials: { apiKey: 'sk_live_test' },
 }
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))

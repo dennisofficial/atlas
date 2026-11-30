@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 
 import { platformCredentialsOf } from '../platform-credentials'
 
@@ -15,7 +14,7 @@ describe('platformCredentialsOf', () => {
           },
         },
       }),
-    ).toEqual({ provider: ESandboxProvider.Agent37, apiKey: 'a37-key' })
+    ).toEqual({ apiKey: 'a37-key' })
   })
 
   it('reports the platform gap when the env holds no credential', () => {

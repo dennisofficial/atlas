@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-
 import { LocalSandboxProvider } from '../local-sandbox-provider'
 
 const CREDENTIALS = {
-  provider: ESandboxProvider.Agent37,
   apiKey: 'test-key',
 } as const
 

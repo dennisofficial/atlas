@@ -1,5 +1,4 @@
 import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
@@ -40,13 +39,6 @@ import {
   wakeProgressOf,
   type WakeProgress,
 } from './agent37-wake'
-
-const apiKeyOf = (given: SandboxCredentials): string => {
-  if (given.provider !== ESandboxProvider.Agent37) {
-    throw new Error(`Agent37SandboxProvider cannot run a ${given.provider} sandbox`)
-  }
-  return given.apiKey
-}
 
 export class Agent37SandboxProvider extends SandboxProvider {
   constructor(
@@ -126,7 +118,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     const client =
       this.args.client ??
       agent37WakeClientOf({
-        apiKey: apiKeyOf(args.target.credentials),
+        apiKey: args.target.credentials.apiKey,
         signal,
         progress,
         fetch: this.args.fetch,
@@ -223,7 +215,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
 
   async stop(args: { target: SandboxTarget }): Promise<void> {
     await sleepAgent37Pod({
-      client: this.clientOf(apiKeyOf(args.target.credentials)),
+      client: this.clientOf(args.target.credentials.apiKey),
       instances: this.args.instances,
       podSessionId: args.target.sandboxSessionId,
       ...(this.args.log === undefined ? {} : { log: this.args.log }),
@@ -239,7 +231,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     const instanceId = await this.args.instances.find({ podSessionId })
     if (instanceId === null) return 'absent'
     return resizeAgent37Instance({
-      client: this.clientOf(apiKeyOf(args.target.credentials)),
+      client: this.clientOf(args.target.credentials.apiKey),
       instanceId,
       shape: args.shape,
       diskGb: args.diskGb,
@@ -249,7 +241,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
 
   override resizeState(args: { target: SandboxTarget; shape: PodShape }): Promise<EPodResizeProbe> {
     return agent37ResizeProbe({
-      client: () => this.clientOf(apiKeyOf(args.target.credentials)),
+      client: () => this.clientOf(args.target.credentials.apiKey),
       instances: this.args.instances,
       podSessionId: args.target.sandboxSessionId,
       shape: args.shape,
@@ -261,12 +253,12 @@ export class Agent37SandboxProvider extends SandboxProvider {
       podSessionId: args.target.sandboxSessionId,
     })
     if (instanceId === null) return
-    await this.clientOf(apiKeyOf(args.target.credentials)).exec({ id: instanceId, command: 'true' })
+    await this.clientOf(args.target.credentials.apiKey).exec({ id: instanceId, command: 'true' })
   }
 
   async delete(args: { target: SandboxTarget }): Promise<void> {
     await removeAgent37Pod({
-      client: this.clientOf(apiKeyOf(args.target.credentials)),
+      client: this.clientOf(args.target.credentials.apiKey),
       instances: this.args.instances,
       podSessionId: args.target.sandboxSessionId,
       ...(this.args.log === undefined ? {} : { log: this.args.log }),
@@ -275,7 +267,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
 
   async list(args: { credentials: SandboxCredentials }): Promise<readonly SandboxListing[]> {
     return listAgent37Instances({
-      client: this.clientOf(apiKeyOf(args.credentials)),
+      client: this.clientOf(args.credentials.apiKey),
       ...(this.args.log === undefined ? {} : { log: this.args.log }),
     })
   }

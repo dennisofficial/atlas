@@ -18,7 +18,6 @@ import {
   type ProductAnalytics,
   type TracePort,
 } from '@dltech/atlas-observability'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 
 import type { MediaStore } from '@dltech/atlas-media'
 
@@ -37,8 +36,12 @@ import type { CloudConfigStore } from '../config/cloud-config-store'
 import type { EnvSecretsSource } from '../config/env-secrets'
 import type { ProjectFilesSource } from '../config/project-files'
 import { SANDBOX_HOME_PATH, workspaceDirectoryOf } from '@dltech/atlas-pods/sandbox/constants'
-import type { SandboxProviderRegistry } from '@dltech/atlas-pods/sandbox/provider-registry'
-import type { DaemonEndpoint, SandboxTarget } from '@dltech/atlas-pods/sandbox/sandbox-provider'
+import { PLATFORM_CREDENTIAL_GAP } from '@dltech/atlas-pods/config/platform-credentials'
+import type {
+  DaemonEndpoint,
+  SandboxProvider,
+  SandboxTarget,
+} from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import { recordSandboxRunOpen } from '@dltech/atlas-pods/sandbox/sandbox-runs'
 import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { SandboxNotConfiguredError } from '@dltech/atlas-pods/runtime/sandbox-not-configured-error'
@@ -75,7 +78,7 @@ export type SessionRuntimeFactoryArgs = {
   tokens: Pick<ModelTokenService, 'issue'>
   github: Pick<GithubTokenReader, 'read'>
   signingKey?: Pick<SigningKeyReader, 'read'> | undefined
-  sandbox: SandboxProviderRegistry
+  sandbox: SandboxProvider | null
   daemonSecret: string
   timers: HostTimers
   modelFor?: ((args: { sessionId: string }) => ModelPort) | undefined
@@ -133,10 +136,11 @@ export const createSessionRuntimeFactory = (
     const config = await args.config.read({ sessionId })
     const launchDirectory =
       args.launchDirectory ?? workspaceDirectoryOf({ remoteUrl: config.workspace.remoteUrl })
-    const provider = args.sandbox.for(config.sandbox.provider)
     if (config.sandbox.configured === false) {
       throw new SandboxNotConfiguredError(config.sandbox.gap)
     }
+    const provider = args.sandbox
+    if (provider === null) throw new SandboxNotConfiguredError(PLATFORM_CREDENTIAL_GAP)
     const target: SandboxTarget = {
       sandboxSessionId,
       credentials: config.sandbox.credentials,
@@ -154,7 +158,6 @@ export const createSessionRuntimeFactory = (
     })
     const lifecycle = podLifecycleCaptureOf({
       analytics,
-      provider: config.sandbox.provider,
       sessionId,
     })
     // A resize writes its desired size and generation on the pod row while this runtime is still
@@ -189,9 +192,7 @@ export const createSessionRuntimeFactory = (
     }
     const recordDisk = async (endpoint: DaemonEndpoint): Promise<void> => {
       if (args.podSizing === undefined) return
-      const diskGb =
-        endpoint.diskGb ??
-        (config.sandbox.provider === ESandboxProvider.Agent37 ? desiredDiskGb : undefined)
+      const diskGb = endpoint.diskGb ?? desiredDiskGb
       if (diskGb === undefined) return
       try {
         const pod = await args.podSizing.readSession({ sessionId: sandboxSessionId })
@@ -384,7 +385,6 @@ export const createSessionRuntimeFactory = (
       remoteCalls: calls,
       workspaceGate: prepareController.workspaceGate,
       sandboxWake: sandboxWakeWatchOf({
-        providerName: config.sandbox.provider,
         provider,
         target,
         wakes,

@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { EMessageOrigin, inboxEventOf, toThreadId } from '@dltech/atlas-core'
 
-import { DEFAULT_SANDBOX_PROVIDER } from '@dltech/atlas-protocol'
-
 import { ControlPlane } from '../../control-plane'
 import { spawnBriefClientIdOf } from '../../peer-sessions'
 import type { ConformanceParams } from './conformance'
@@ -73,20 +71,6 @@ export function describeControlPlanePeers(params: ConformanceParams): void {
         via: EMessageOrigin.PeerAgent,
         clientId: spawnBriefClientIdOf('peer-1'),
       })
-    })
-
-    it('gives a spawned session the default sandbox provider, not its spawner one', async () => {
-      await plane.createSession({
-        ...createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }),
-        sandboxProvider: 'spawner-provider',
-      })
-      await spawn({ sessionId: 'peer-1', mainThreadId: 'peer-thread-1' })
-      expect((await plane.readSession({ sessionId: SESSION }))?.sandboxProvider).toBe(
-        'spawner-provider',
-      )
-      expect((await plane.readSession({ sessionId: 'peer-1' }))?.sandboxProvider).toBe(
-        DEFAULT_SANDBOX_PROVIDER,
-      )
     })
 
     it('nests a spawned session by default and lets it be flat instead', async () => {

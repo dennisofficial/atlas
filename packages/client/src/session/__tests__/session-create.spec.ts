@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 
 import { initialProjectIdOf, sessionCreateInputOf } from '../session-create'
 
@@ -17,14 +16,13 @@ describe('sessionCreateInputOf', () => {
     expect('projectId' in input).toBe(false)
   })
 
-  it('carries the project, the model choice and the provider', () => {
+  it('carries the project, and the model choice', () => {
     expect(
       sessionCreateInputOf({
         projectId: 'p1',
         model: 'anthropic/claude-opus-4',
         effort: 'high',
         fast: false,
-        provider: ESandboxProvider.Agent37,
         firstMessage: { text: 'hello' },
       }),
     ).toEqual({
@@ -32,7 +30,6 @@ describe('sessionCreateInputOf', () => {
       model: 'anthropic/claude-opus-4',
       effort: 'high',
       fast: false,
-      provider: ESandboxProvider.Agent37,
       firstMessage: { text: 'hello' },
     })
   })

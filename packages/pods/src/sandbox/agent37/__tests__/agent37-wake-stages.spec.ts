@@ -3,8 +3,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-
 import { EPodStart } from '../../sandbox-provider'
 import type { Agent37Client, Agent37Status } from '../agent37-client'
 import { agent37BundleVersionOf } from '../agent37-daemon'
@@ -84,7 +82,7 @@ const wakeOf = async (args: { sleeping: boolean; restart?: boolean }) => {
     return await provider.wake({
       target: {
         sandboxSessionId: 'pod-1',
-        credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test' },
+        credentials: { apiKey: 'test' },
       },
       signal: new AbortController().signal,
     })

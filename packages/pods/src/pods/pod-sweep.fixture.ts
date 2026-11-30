@@ -1,4 +1,3 @@
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import {
   SandboxProvider,
   type DaemonEndpoint,
@@ -12,10 +11,7 @@ import type { PodFence, PodSweepScope } from './pod-sweep'
 export const NOW = new Date('2026-11-10T06:00:00Z')
 export const hoursAgo = (hours: number): number => NOW.getTime() - hours * 60 * 60 * 1_000
 
-export const AGENT37_CREDENTIALS: SandboxCredentials = {
-  provider: ESandboxProvider.Agent37,
-  apiKey: 'key',
-}
+export const AGENT37_CREDENTIALS: SandboxCredentials = { apiKey: 'key' }
 
 export const listing = (args: {
   sandboxSessionId: string

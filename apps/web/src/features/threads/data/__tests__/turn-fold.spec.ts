@@ -6,7 +6,7 @@ import { EEditBody } from '../transcript-edit-body'
 import { ETranscriptKind, type TranscriptItem } from '../transcript-items'
 import type { ToolCallItem } from '../transcript-tools'
 import { ESegmentKind, ETurnKind, turnsOf, type AgentTurn } from '../transcript-turns'
-import { filesChangedOf, turnFoldOf } from '../turn-fold'
+import { turnFoldOf } from '../turn-fold'
 
 const at = (second: number): string => new Date(Date.UTC(2026, 10, 29, 10, 0, second)).toISOString()
 
@@ -170,17 +170,9 @@ describe('turnFoldOf', () => {
   })
 })
 
-describe('filesChangedOf', () => {
-  const segmentsOf = (items: TranscriptItem[]) => turnOf([user('u1', 0), ...items]).segments
-
-  it('counts distinct paths and sums diff totals', () => {
-    const items = [
-      tools('t1', 5, [edit('e1', 'a.ts', diff(10, 2)), edit('e2', 'b.ts', diff(1, 1))]),
-      tools('t2', 10, [edit('e3', 'a.ts', diff(5, 3))]),
-    ]
-
-    expect(filesChangedOf(segmentsOf(items))).toEqual({ count: 2, added: 16, removed: 6 })
-  })
+describe('turnFoldOf files', () => {
+  const filesOf = (calls: ToolCallItem[]) =>
+    turnFoldOf(turnOf([user('u1', 0), tools('t1', 5, calls), agent('final', 10)]))?.files
 
   it('adds the line total of written content to the added count', () => {
     const written = edit('e1', 'new.ts', {
@@ -190,28 +182,24 @@ describe('filesChangedOf', () => {
       total: 42,
     })
 
-    expect(filesChangedOf(segmentsOf([tools('t1', 5, [written])]))).toEqual({
-      count: 1,
-      added: 42,
-      removed: 0,
-    })
+    expect(filesOf([written])).toEqual({ count: 1, added: 42, removed: 0 })
   })
 
   it('counts an edited path with no change body', () => {
-    expect(filesChangedOf(segmentsOf([tools('t1', 5, [edit('e1', 'a.ts')])]))).toEqual({
-      count: 1,
-      added: 0,
-      removed: 0,
-    })
+    expect(filesOf([edit('e1', 'a.ts')])).toEqual({ count: 1, added: 0, removed: 0 })
   })
 
-  it('ignores edits without a path and other tool kinds', () => {
-    const items = [tools('t1', 5, [call('c1'), call('c2', { kind: EToolKind.Edit })])]
+  it('sums distinct paths and ignores edits without a path', () => {
+    const calls = [
+      edit('e1', 'a.ts', diff(10, 2)),
+      edit('e2', 'a.ts', diff(5, 3)),
+      call('c1', { kind: EToolKind.Edit }),
+    ]
 
-    expect(filesChangedOf(segmentsOf(items))).toBeNull()
+    expect(filesOf(calls)).toEqual({ count: 1, added: 15, removed: 5 })
   })
 
   it('is null with no edits', () => {
-    expect(filesChangedOf(segmentsOf([tools('t1', 5)]))).toBeNull()
+    expect(filesOf([call('c1')])).toBeNull()
   })
 })

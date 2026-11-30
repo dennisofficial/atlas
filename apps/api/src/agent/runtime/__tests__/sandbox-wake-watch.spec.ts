@@ -18,7 +18,7 @@ const settle = async (): Promise<void> => {
 
 const watchOver = () => {
   const wakes = wakeTrackerOf()
-  return { wakes, watch: sandboxWakeWatchOf({ providerName: 'agent37', provider, target, wakes }) }
+  return { wakes, watch: sandboxWakeWatchOf({ provider, target, wakes }) }
 }
 
 describe('sandboxWakeWatchOf', () => {

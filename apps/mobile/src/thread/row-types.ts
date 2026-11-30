@@ -1,5 +1,5 @@
 import type { Attachment } from '@dltech/atlas-core'
-import type { EEntryKind, ToolRun } from '@dltech/atlas-client/transcript'
+import type { EEntryKind, FilesChanged, ToolRun } from '@dltech/atlas-client/transcript'
 
 import type { ENoticeTone } from './notice-fields'
 import type { ToolPictureView } from './tool-pictures'
@@ -10,6 +10,7 @@ export enum ERowKind {
   Notice = 'notice',
   Images = 'images',
   SignIn = 'sign-in',
+  Fold = 'fold',
 }
 
 export enum EMessageAuthor {
@@ -26,6 +27,8 @@ export type MessageRow = {
   at: string | undefined
   text: string
   streaming: boolean
+  stopped?: true
+  report?: true
   steer: boolean
   staged?: boolean
   attachments: readonly Attachment[]
@@ -41,6 +44,7 @@ export type ThoughtItem = {
   id: string
   text: string
   streaming: boolean
+  stopped: boolean
 }
 
 export type ToolsItem = {
@@ -90,4 +94,12 @@ export type SignInRow = {
   reason: string | undefined
 }
 
-export type ThreadRow = MessageRow | WorkRow | NoticeRow | ImagesRow | SignInRow
+export type FoldRow = {
+  kind: ERowKind.Fold
+  id: string
+  open: boolean
+  elapsed: string
+  files: FilesChanged | null
+}
+
+export type ThreadRow = MessageRow | WorkRow | NoticeRow | ImagesRow | SignInRow | FoldRow

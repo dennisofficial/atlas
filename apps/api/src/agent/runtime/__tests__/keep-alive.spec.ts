@@ -3,7 +3,6 @@ import { describe, expect, it } from 'bun:test'
 
 import type { HostTimers } from '@dltech/atlas-host'
 import { LogPort } from '@dltech/atlas-observability'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 
 import {
   SandboxProvider,
@@ -56,7 +55,7 @@ const NOW = 1_700_000_000_000
 
 const TARGET: SandboxTarget = {
   sandboxSessionId: 's-keep',
-  credentials: { provider: ESandboxProvider.Agent37, apiKey: 'agent37-key' },
+  credentials: { apiKey: 'agent37-key' },
 }
 
 const fakeTimers = (): { timers: HostTimers; fire: () => void } => {

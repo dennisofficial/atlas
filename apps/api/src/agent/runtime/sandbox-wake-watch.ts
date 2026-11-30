@@ -5,6 +5,8 @@ import type {
   SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 
+export const SANDBOX_PROVIDER_NAME = 'agent37'
+
 export type WakeTracker = {
   track(wake: Promise<DaemonEndpoint>): void
   lastWake(): ELastWake
@@ -30,12 +32,11 @@ export const wakeTrackerOf = (): WakeTracker => {
 }
 
 export const sandboxWakeWatchOf = (args: {
-  providerName: string
   provider: SandboxProvider
   target: SandboxTarget
   wakes: WakeTracker
 }): SandboxWakeWatch => ({
-  provider: args.providerName,
+  provider: SANDBOX_PROVIDER_NAME,
   instanceId: () => args.provider.instanceIdOf({ target: args.target }),
   lastWake: () => args.wakes.lastWake(),
 })

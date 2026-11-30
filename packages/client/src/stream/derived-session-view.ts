@@ -27,7 +27,6 @@ export type FrameFacts = {
   subscriptions: SessionViewOutput['subscriptions']
   pod: SessionStatusOutput['pod']
   sandbox: SessionStatusOutput['sandbox']
-  sandboxProvider: SessionStatusOutput['sandboxProvider']
   credentialSource: SessionStatusOutput['credentialSource']
   queued: readonly SessionQueuedMessage[]
 }
@@ -48,7 +47,6 @@ export const EMPTY_FRAME_FACTS: FrameFacts = {
   subscriptions: [],
   pod: undefined,
   sandbox: undefined,
-  sandboxProvider: undefined,
   credentialSource: undefined,
   queued: [],
 }
@@ -60,7 +58,6 @@ export const frameFactsOf = (view: SessionViewOutput): FrameFacts => ({
   subscriptions: view.subscriptions,
   pod: view.status.pod,
   sandbox: view.status.sandbox,
-  sandboxProvider: view.status.sandboxProvider,
   credentialSource: view.status.credentialSource,
   queued: view.status.queued ?? [],
 })
@@ -116,9 +113,6 @@ export const deriveStatusOf = (args: {
     ...(status.since === undefined ? {} : { since: status.since }),
     lease: args.frame.lease,
     ...(args.frame.sandbox == null ? {} : { sandbox: args.frame.sandbox }),
-    ...(args.frame.sandboxProvider === undefined
-      ? {}
-      : { sandboxProvider: args.frame.sandboxProvider }),
     ...(args.frame.credentialSource === undefined
       ? {}
       : { credentialSource: args.frame.credentialSource }),
