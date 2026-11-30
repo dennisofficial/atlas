@@ -366,7 +366,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                     open={pane.detailsShown}
                     onOpenChanges={() => pane.openTab(ESessionPaneTab.Changes)}
                     viewedContextPath={viewer.path}
-                    onViewContextFile={viewer.view}
+                    onViewContextFile={viewer.toggle}
                   />
                   <div className="@container relative min-h-0 flex-1">
                     <SessionContextViewer

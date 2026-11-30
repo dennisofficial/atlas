@@ -22,7 +22,7 @@ const mergeFilesMemory = (args: { sessionId: string; memory: FilesMemory }): voi
 export const recallSelectedFile = (sessionId: string): string | undefined =>
   memories.recall(sessionId)?.selectedFile
 
-export function rememberSelectedFile(args: { sessionId: string; path: string }): void {
+export function rememberSelectedFile(args: { sessionId: string; path: string | undefined }): void {
   mergeFilesMemory({ sessionId: args.sessionId, memory: { selectedFile: args.path } })
 }
 
