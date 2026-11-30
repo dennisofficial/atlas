@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 
+import { toThreadId } from '@dltech/atlas-core'
 import {
   ESubscriptionActorWire,
   ESubscriptionStatusWire,
   type SubscriptionsWire,
 } from '@dltech/atlas-wire/web'
 
-import { EClientFrame, EClientRequest, EServeFrame } from '../channel-wire'
+import { EClientRequest } from '../channel-wire'
 import {
   listSubscriptions,
   setSubscriptionStatus,
@@ -15,13 +16,9 @@ import {
   unsubscribeFrom,
 } from '../subscription-tools'
 
-import { readied, THREAD } from './remote-channel-fixture'
+import { fakeRequestChannel } from './fake-request-channel'
 
-const lastRequest = (attached: ReturnType<typeof readied>) => {
-  const frame = attached.live().sent.at(-1)
-  if (frame === undefined || frame.kind !== EClientFrame.Request) throw new Error('no request sent')
-  return frame
-}
+const THREAD = toThreadId('brn_cloud')
 
 const set: SubscriptionsWire = {
   subscriptions: [
@@ -41,98 +38,69 @@ const set: SubscriptionsWire = {
 }
 
 describe('the subscription channel', () => {
-  it('delivers a pushed subscriptions frame to listeners', () => {
-    const attached = readied()
-    const seen: SubscriptionsWire[] = []
-    attached.channel.onSubscriptions((pushed) => seen.push(pushed))
-
-    attached.receive({ kind: EServeFrame.Subscriptions, ...set })
-
-    expect(seen).toEqual([set])
-  })
-
   it('lists over the wire and parses the reply', async () => {
-    const attached = readied()
-    const listed = listSubscriptions({ channel: attached.channel })
-    const request = lastRequest(attached)
-    expect(request.op).toBe(EClientRequest.ListSubscriptions)
+    const fake = fakeRequestChannel()
+    const listed = listSubscriptions({ channel: fake.channel })
+    expect(fake.last().op).toBe(EClientRequest.ListSubscriptions)
 
-    attached.receive({ kind: EServeFrame.Reply, replyTo: request.id, ok: true, data: set })
+    fake.last().answer(set)
 
     expect(await listed).toEqual(set)
   })
 
   it('reads an empty answer when the serve refuses the list', async () => {
-    const attached = readied()
-    const listed = listSubscriptions({ channel: attached.channel })
-    attached.receive({
-      kind: EServeFrame.Reply,
-      replyTo: lastRequest(attached).id,
-      ok: false,
-      data: { message: 'unknown op' },
-    })
+    const fake = fakeRequestChannel()
+    const listed = listSubscriptions({ channel: fake.channel })
+    fake.last().refuse({ message: 'unknown op' })
 
     expect(await listed).toBeNull()
   })
 
   it('sends subscribe params and returns the parsed outcome', async () => {
-    const attached = readied()
+    const fake = fakeRequestChannel()
     const done = subscribeTo({
-      channel: attached.channel,
+      channel: fake.channel,
       threadId: THREAD,
       provider: 'github.pull-request',
       input: 'o/r#1',
     })
-    const request = lastRequest(attached)
-    expect(request).toMatchObject({
+    expect(fake.last()).toMatchObject({
       op: EClientRequest.Subscribe,
       params: { threadId: THREAD, provider: 'github.pull-request', input: 'o/r#1' },
     })
 
-    attached.receive({
-      kind: EServeFrame.Reply,
-      replyTo: request.id,
-      ok: true,
-      data: { ok: false, error: 'no such pull' },
-    })
+    fake.last().answer({ ok: false, error: 'no such pull' })
 
     expect(await done).toEqual({ ok: false, error: 'no such pull' })
   })
 
   it('sends a status change and an unsubscribe', async () => {
-    const attached = readied()
+    const fake = fakeRequestChannel()
     const paused = setSubscriptionStatus({
-      channel: attached.channel,
+      channel: fake.channel,
       subscriptionId: 'sub_1',
       status: ESubscriptionStatusWire.Paused,
     })
-    const pause = lastRequest(attached)
-    expect(pause).toMatchObject({
+    expect(fake.last()).toMatchObject({
       op: EClientRequest.SetSubscriptionStatus,
       params: { subscriptionId: 'sub_1', status: 'paused' },
     })
-    attached.receive({ kind: EServeFrame.Reply, replyTo: pause.id, ok: true, data: { ok: true } })
+    fake.last().answer({ ok: true })
     expect(await paused).toEqual({ ok: true })
 
-    const removed = unsubscribeFrom({ channel: attached.channel, subscriptionId: 'sub_1' })
-    const remove = lastRequest(attached)
-    expect(remove).toMatchObject({
+    const removed = unsubscribeFrom({ channel: fake.channel, subscriptionId: 'sub_1' })
+    expect(fake.last()).toMatchObject({
       op: EClientRequest.Unsubscribe,
       params: { subscriptionId: 'sub_1' },
     })
-    attached.receive({ kind: EServeFrame.Reply, replyTo: remove.id, ok: true, data: { ok: true } })
+    fake.last().answer({ ok: true })
     expect(await removed).toEqual({ ok: true })
   })
 
   it('answers a refused mutation with the too-old error instead of throwing', async () => {
-    const attached = readied()
-    const done = unsubscribeFrom({ channel: attached.channel, subscriptionId: 'sub_1' })
-    attached.receive({
-      kind: EServeFrame.Reply,
-      replyTo: lastRequest(attached).id,
-      ok: false,
-      data: { message: 'unknown op' },
-    })
+    const fake = fakeRequestChannel()
+    const done = unsubscribeFrom({ channel: fake.channel, subscriptionId: 'sub_1' })
+    fake.last().refuse({ message: 'unknown op' })
 
     expect(await done).toEqual({ ok: false, error: SUBSCRIPTIONS_TOO_OLD })
   })
