@@ -150,7 +150,7 @@ function CallRow({
             ICON_OF_FAMILY[call.family]
           )
         ) : (
-          <TranscriptMcpMark server={call.mcp.server} />
+          <TranscriptMcpMark server={call.mcp.key} />
         )
       }
       output={call.output}
