@@ -24,12 +24,12 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 ## Entry points
 
-| Import                             | Use it for                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-mcp/core`    | The entry schemas, the source merge, the row schema, the view fold, and the sign-in events. |
-| `@dltech/atlas-plugin-mcp/pod`     | `mcpPod(args)`, the two resources, the transports, `loadMcpConfig` and the bridge tool.     |
-| `@dltech/atlas-plugin-mcp/control` | `mcpControl`: an empty control slot.                                                        |
-| `@dltech/atlas-plugin-mcp/client`  | `mcpClient` and `mcpSignInEntries`: the client hook and the sign-in transcript fold.        |
+| Import                             | Use it for                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `@dltech/atlas-plugin-mcp/core`    | The entry schemas, the source merge, the row schema, the view fold, and the sign-in events.            |
+| `@dltech/atlas-plugin-mcp/pod`     | `mcpPod(args)`, the two resources, the transports, `loadMcpConfig` and the bridge tool.                |
+| `@dltech/atlas-plugin-mcp/control` | `mcpControl`: an empty control slot.                                                                   |
+| `@dltech/atlas-plugin-mcp/client`  | `mcpClient`, `mcpSignInEntries` and `mcpIconsOfView`: the client hook, the sign-in fold and the icons. |
 
 ## Capabilities
 
@@ -62,6 +62,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 A sign-in card links to a browser-return start link (`/return/start/<state>`), not to the provider.
 Each surface opens it with its browser-return opener and reads the result at once; the durable result
 arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
+- `mcpIconsOfView(views)` and `sameMcpIcons(left, right)` (`/client`): the `{ light?, dark? }` icon of each roster server by name, and whether two such maps are equal.
 - `signInRetryTextOf(server)` (`/client`): the operator message a failed card's "Try again" sends.
 - `signInResolutionsOf({ sessionId, pending, rows, now })`: the `mcp-sign-in-resolved` events that the server rows settle. A `connected` row gives `connected`. A `failed` row gives `failed` with its reason. A link past its `expiresAt` gives `failed` with `LINK_EXPIRED_REASON`.
 
