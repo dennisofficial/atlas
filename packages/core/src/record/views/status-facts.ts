@@ -25,6 +25,8 @@ export type ParkedFacts = Readonly<Record<string, ParkedFact>>
 
 export type SetupRun = { at: string }
 
+export type SandboxWakeFact = { wakeId: string; at: string }
+
 const SETUP_RUN_LIMIT_MS = 30 * 60_000
 
 export const setupRunningOf = (args: { run: SetupRun | null; now: string }): boolean => {
@@ -48,6 +50,7 @@ export type StatusFacts = {
   background: BackgroundFacts
   setupRun: SetupRun | null
   commands: CommandFacts
+  sandboxWake: SandboxWakeFact | null
 }
 
 export const initialStatusFacts: StatusFacts = {
@@ -66,6 +69,7 @@ export const initialStatusFacts: StatusFacts = {
   background: NO_BACKGROUND,
   setupRun: null,
   commands: NO_COMMANDS,
+  sandboxWake: null,
 }
 
 const LABEL_TYPES: ReadonlySet<RecordEventType> = new Set<RecordEventType>([
@@ -169,6 +173,18 @@ const stepTurn = (facts: StatusFacts, event: RecordEvent): StatusFacts => {
   return { ...facts, turn: label, unfinishedFailure: unfinishedFailureAfter(event) }
 }
 
+const stepSandboxWake = (facts: StatusFacts, event: RecordEvent): StatusFacts => {
+  if (event.type === 'sandbox-wake-started') {
+    return { ...facts, sandboxWake: { wakeId: event.wakeId, at: event.at } }
+  }
+  if (facts.sandboxWake === null) return facts
+  if (event.type === 'turn-ended') return { ...facts, sandboxWake: null }
+  if (event.type === 'sandbox-wake-ended' && event.wakeId === facts.sandboxWake.wakeId) {
+    return { ...facts, sandboxWake: null }
+  }
+  return facts
+}
+
 const setupRunAfter = (event: RecordEvent): SetupRun | null | undefined => {
   if (event.type === 'workspace-attempt-started') return null
   if (event.type === 'workspace-step') {
@@ -198,23 +214,17 @@ const withCommands = (facts: StatusFacts, event: RecordEvent): StatusFacts => {
   return commands === facts.commands ? facts : { ...facts, commands }
 }
 
-export const stepStatusFacts = (facts: StatusFacts, event: RecordEvent): StatusFacts =>
-  withCommands(
-    stepSetupRun(
-      stepBackgroundFacts(
-        stepParked(
-          stepTurn(
-            stepWaits(
-              stepWorkspace({ ...facts, firstSeq: facts.firstSeq ?? event.seq }, event),
-              event,
-            ),
-            event,
-          ),
-          event,
-        ),
-        event,
-      ),
-      event,
-    ),
-    event,
-  )
+export const stepStatusFacts = (facts: StatusFacts, event: RecordEvent): StatusFacts => {
+  const seeded: StatusFacts = { ...facts, firstSeq: facts.firstSeq ?? event.seq }
+  const steps = [
+    stepWorkspace,
+    stepWaits,
+    stepTurn,
+    stepParked,
+    stepBackgroundFacts,
+    stepSetupRun,
+    stepSandboxWake,
+    withCommands,
+  ]
+  return steps.reduce((current, step) => step(current, event), seeded)
+}

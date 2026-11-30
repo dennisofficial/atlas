@@ -3,7 +3,7 @@ import type { OpenTurn } from '../turns'
 import { hasBackground } from './background-facts'
 import type { StatusFacts } from './status-facts'
 import { queuedSinceOf, type PendingInputsState } from '../pending-inputs'
-import { ESessionStatus, type SessionStatus } from './status-types'
+import { ESessionStatus, SANDBOX_WAKE_REASON, type SessionStatus } from './status-types'
 
 const workspaceStatusOf = (args: {
   facts: StatusFacts
@@ -59,6 +59,14 @@ const openTurnStatus = (args: {
   const parked = Object.values(facts.parked)[0]
   if (parked !== undefined) {
     return { state: ESessionStatus.WaitingForOperator, reason: parked.name, since: parked.at }
+  }
+
+  if (facts.sandboxWake !== null) {
+    return {
+      state: ESessionStatus.WaitingForSandbox,
+      reason: SANDBOX_WAKE_REASON,
+      since: facts.sandboxWake.at,
+    }
   }
 
   if (turn?.type === 'tool-dispatched' && args.podStarting) {

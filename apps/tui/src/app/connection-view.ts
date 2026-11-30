@@ -1,4 +1,4 @@
-import { ESessionStatus } from '@dltech/atlas-core'
+import { ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { ESessionConnection } from '@dltech/atlas-client/stream'
@@ -9,6 +9,7 @@ export type ConnectionView = {
   disconnected: boolean
   waking: boolean
   waitingForSandbox: boolean
+  wakingSandbox: boolean
   stale: boolean
 }
 
@@ -28,6 +29,9 @@ export const connectionViewOf = (args: {
     disconnected: args.connection === ESessionConnection.Offline,
     waking: sandbox !== null && sandbox !== undefined && ASLEEP.has(sandbox.status),
     waitingForSandbox: args.status?.state === ESessionStatus.WaitingForSandbox,
+    wakingSandbox:
+      args.status?.state === ESessionStatus.WaitingForSandbox &&
+      args.status.reason === SANDBOX_WAKE_REASON,
     stale: args.connection === ESessionConnection.CatchingUp,
   }
 }

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { ESandboxStatus, type SessionStatusOutput } from '@dltech/atlas-protocol'
 import { ESessionConnection } from '@dltech/atlas-client/stream'
+import { SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
 import { connectionViewOf } from '../connection-view'
 
@@ -20,6 +21,7 @@ describe('connectionViewOf', () => {
       disconnected: false,
       waking: false,
       waitingForSandbox: false,
+      wakingSandbox: false,
       stale: false,
     })
     expect(
@@ -30,6 +32,7 @@ describe('connectionViewOf', () => {
       disconnected: false,
       waking: false,
       waitingForSandbox: false,
+      wakingSandbox: false,
       stale: true,
     })
   })
@@ -77,6 +80,20 @@ describe('connectionViewOf', () => {
         status: statusOf(ESandboxStatus.Waking),
       }).waitingForSandbox,
     ).toBe(false)
+  })
+
+  test('a turn waiting on a sandbox wake is waiting for the sandbox and waking it', () => {
+    const status = {
+      ...statusOf(ESandboxStatus.Waking),
+      state: 'waiting-for-sandbox',
+      reason: SANDBOX_WAKE_REASON,
+    }
+    const view = connectionViewOf({
+      connection: ESessionConnection.Live,
+      status: status as unknown as SessionStatusOutput,
+    })
+    expect(view.waitingForSandbox).toBe(true)
+    expect(view.wakingSandbox).toBe(true)
   })
 
   test('a running sandbox and a session with no status are not waking', () => {

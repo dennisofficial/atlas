@@ -83,6 +83,8 @@ const noticeOf = (args: {
   title: string
   body?: string
   tone: ENoticeTone
+  working?: true
+  copyText?: string
 }): NoticeRow => ({
   kind: ERowKind.Notice,
   id: args.id,
@@ -90,6 +92,8 @@ const noticeOf = (args: {
   title: args.title,
   body: args.body ?? '',
   tone: args.tone,
+  ...(args.working === undefined ? {} : { working: true as const }),
+  ...(args.copyText === undefined ? {} : { copyText: args.copyText }),
 })
 
 const elapsedOf = (args: { building: Building; now: number }): string => {

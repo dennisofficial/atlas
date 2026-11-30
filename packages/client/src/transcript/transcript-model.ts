@@ -1,4 +1,10 @@
-import type { Attachment, ConsumedCommand, EOomScope, ETldrStatus } from '@dltech/atlas-core'
+import type {
+  Attachment,
+  ConsumedCommand,
+  EOomScope,
+  ESandboxWakeState,
+  ETldrStatus,
+} from '@dltech/atlas-core'
 
 import { runLabel } from './tools'
 import { settled, type ToolRun } from './tool-runs'
@@ -26,6 +32,7 @@ export enum EEntryKind {
   TldrWritten = 'tldr-written',
   TurnEnded = 'turn-ended',
   SandboxNotice = 'sandbox-notice',
+  SandboxWake = 'sandbox-wake',
   ModelFellBack = 'model-fell-back',
   Rotated = 'rotated',
   OperatorInput = 'operator-input',
@@ -223,6 +230,19 @@ export type SandboxNoticeEntry = {
   failed: boolean
 }
 
+export type SandboxWakeEntry = {
+  kind: EEntryKind.SandboxWake
+  author: EAuthor.Model
+  key: string
+  text: string
+  state: ESandboxWakeState
+  provider: string
+  startedAt: string
+  durationMs: number | undefined
+  reason: string | undefined
+  report: string | undefined
+}
+
 export type RotatedEntry = {
   kind: EEntryKind.Rotated
   author: EAuthor.Model
@@ -326,6 +346,7 @@ export type TranscriptEntry =
   | TldrWrittenEntry
   | TurnEndedEntry
   | SandboxNoticeEntry
+  | SandboxWakeEntry
   | ModelFellBackEntry
   | RotatedEntry
   | OperatorInputEntry

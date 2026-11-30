@@ -61,6 +61,23 @@ describe('HarnessNotice', () => {
   })
 })
 
+describe('HarnessNotice working', () => {
+  it('spins and marks the row running while work is in flight', () => {
+    const html = renderToStaticMarkup(
+      <HarnessNotice title="Waking sandbox…" tone={ENoticeTone.Quiet} working />,
+    )
+
+    expect(html).toContain('animate-spin')
+    expect(html).toContain('running')
+  })
+
+  it('draws no spinner when idle', () => {
+    const html = renderToStaticMarkup(<HarnessNotice title="Woke sandbox" tone={ENoticeTone.Ok} />)
+
+    expect(html).not.toContain('animate-spin')
+  })
+})
+
 describe('HarnessNotice action', () => {
   beforeAll(() => {
     GlobalRegistrator.register()

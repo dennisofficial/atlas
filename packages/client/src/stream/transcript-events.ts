@@ -1,4 +1,13 @@
-import { CORE_EVENT_TYPES, isBlobRef, type Event, type RecordEvent } from '@dltech/atlas-core'
+import {
+  CORE_EVENT_TYPES,
+  isBlobRef,
+  sandboxWakesOf,
+  type Event,
+  type RecordEvent,
+  type SandboxWake,
+} from '@dltech/atlas-core'
+
+import { SANDBOX_WAKE_EVENT_TYPE } from '../transcript/sandbox-wake-entry'
 
 type CoreRecordEvent = Extract<RecordEvent, Event>
 
@@ -39,7 +48,21 @@ const carriedOf = (event: RecordEvent): Event => withoutChain(event) as unknown 
 
 const NO_PLUGIN_TYPES: ReadonlySet<string> = new Set()
 
-const transcriptEventOf = (event: RecordEvent, pluginTypes: ReadonlySet<string>): Event | null => {
+const wakeEventOf = (args: { event: RecordEvent; wake: SandboxWake | undefined }): Event | null => {
+  if (args.wake === undefined) return null
+  return {
+    ...withoutChain(args.event),
+    type: SANDBOX_WAKE_EVENT_TYPE,
+    wake: args.wake,
+  } as unknown as Event
+}
+
+const transcriptEventOf = (args: {
+  event: RecordEvent
+  pluginTypes: ReadonlySet<string>
+  wakes: ReadonlyMap<number, SandboxWake>
+}): Event | null => {
+  const { event, pluginTypes } = args
   const type: string = event.type
   switch (event.type) {
     case 'history-rewound':
@@ -54,7 +77,10 @@ const transcriptEventOf = (event: RecordEvent, pluginTypes: ReadonlySet<string>)
     case 'workspace-prepare-failed':
     case 'workspace-step':
     case 'session-start-failed':
+    case 'sandbox-wake-ended':
       return null
+    case 'sandbox-wake-started':
+      return wakeEventOf({ event, wake: args.wakes.get(event.seq) })
     case 'history-summarised':
       return compactedOf(event)
     default:
@@ -66,8 +92,10 @@ const transcriptEventOf = (event: RecordEvent, pluginTypes: ReadonlySet<string>)
 export const transcriptEventsOf = (
   events: readonly RecordEvent[],
   pluginTypes: ReadonlySet<string> = NO_PLUGIN_TYPES,
-): Event[] =>
-  events.flatMap((event) => {
-    const mapped = transcriptEventOf(event, pluginTypes)
+): Event[] => {
+  const wakes = new Map(sandboxWakesOf(events).map((wake) => [wake.startedSeq, wake]))
+  return events.flatMap((event) => {
+    const mapped = transcriptEventOf({ event, pluginTypes, wakes })
     return mapped === null ? [] : [mapped]
   })
+}

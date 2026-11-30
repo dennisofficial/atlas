@@ -1,4 +1,9 @@
-import { EEntryKind, type TranscriptEntry } from '@dltech/atlas-client/transcript'
+import {
+  EEntryKind,
+  type SandboxWakeEntry,
+  type TranscriptEntry,
+} from '@dltech/atlas-client/transcript'
+import { ESandboxWakeState } from '@dltech/atlas-core'
 import { settledRequestTitleOf } from '@dltech/atlas-plugin-operator/client'
 
 export enum ENoticeTone {
@@ -13,7 +18,31 @@ const NOTICED_PREFIX = 'Atlas noticed — '
 const toneOfFailed = (failed: boolean): ENoticeTone =>
   failed ? ENoticeTone.Failed : ENoticeTone.Ok
 
-export type NoticeFields = { title: string; body: string; tone: ENoticeTone }
+export type NoticeFields = {
+  title: string
+  body: string
+  tone: ENoticeTone
+  working?: true
+  copyText?: string
+}
+
+const WAKE_TONE: Record<ESandboxWakeState, ENoticeTone> = {
+  [ESandboxWakeState.Waking]: ENoticeTone.Quiet,
+  [ESandboxWakeState.Ready]: ENoticeTone.Ok,
+  [ESandboxWakeState.Failed]: ENoticeTone.Failed,
+  [ESandboxWakeState.Interrupted]: ENoticeTone.Attention,
+}
+
+const wakeBodyOf = (entry: SandboxWakeEntry): string =>
+  [entry.reason, entry.report].filter((part) => part !== undefined && part !== '').join('\n\n')
+
+const wakeNoticeFieldsOf = (entry: SandboxWakeEntry): NoticeFields => ({
+  title: entry.text,
+  body: wakeBodyOf(entry),
+  tone: WAKE_TONE[entry.state],
+  ...(entry.state === ESandboxWakeState.Waking ? { working: true as const } : {}),
+  ...(entry.report === undefined || entry.report === '' ? {} : { copyText: entry.report }),
+})
 
 export function noticeFieldsOf(entry: TranscriptEntry): NoticeFields | null {
   const quiet: NoticeFields = { title: entry.text, body: '', tone: ENoticeTone.Quiet }
@@ -30,6 +59,8 @@ export function noticeFieldsOf(entry: TranscriptEntry): NoticeFields | null {
     case EEntryKind.HistoryCompacted:
     case EEntryKind.TldrWritten:
       return quiet
+    case EEntryKind.SandboxWake:
+      return wakeNoticeFieldsOf(entry)
     case EEntryKind.SandboxNotice: {
       const [title = '', ...rest] = entry.text.split('\n\n')
       return {

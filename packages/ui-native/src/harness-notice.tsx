@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { Text } from './text'
 import { EFontFamily, ETextRole, ETextTone, RELAXED_LEADING } from './text-style'
+import { Spinner } from './spinner'
 import { ETraceStatus, Step, Trace } from './trace'
 import { useTheme } from './use-theme'
 
@@ -19,11 +20,13 @@ export const HarnessNotice = ({
   tone,
   body,
   emptyNote,
+  working = false,
 }: {
   title: string
   tone: EHarnessNoticeTone
   body?: string | undefined
   emptyNote?: string | undefined
+  working?: boolean | undefined
 }) => {
   const theme = useTheme()
   const hasBody = body !== undefined && body.trim().length > 0
@@ -39,12 +42,16 @@ export const HarnessNotice = ({
     if (tone === EHarnessNoticeTone.Ok) return CircleCheck
     return Bell
   })()
+  const status = (() => {
+    if (working) return ETraceStatus.Running
+    return tone === EHarnessNoticeTone.Failed ? ETraceStatus.Error : undefined
+  })()
   return (
     <Trace>
       <Step
-        icon={<Icon size={16} color={color} />}
+        icon={working ? <Spinner color={color} /> : <Icon size={16} color={color} />}
         title={title}
-        status={tone === EHarnessNoticeTone.Failed ? ETraceStatus.Error : undefined}
+        status={status}
         {...(hasBody ? {} : emptyNote === undefined ? {} : { description: emptyNote })}
       >
         {hasBody ? (

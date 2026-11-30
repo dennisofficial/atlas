@@ -16,6 +16,8 @@ export enum ESessionStatus {
   Failed = 'failed',
 }
 
+export const SANDBOX_WAKE_REASON = 'sandbox wake'
+
 export type SessionStatus = {
   state: ESessionStatus
   reason?: string | undefined

@@ -7,6 +7,7 @@ export {
   ESessionActivity,
   ESessionStatus,
   isSettledStatus,
+  SANDBOX_WAKE_REASON,
   sessionActivityOf,
   type SessionStatus,
 } from './views/status-types'

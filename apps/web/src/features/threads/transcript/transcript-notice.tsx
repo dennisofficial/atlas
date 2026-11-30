@@ -28,10 +28,16 @@ const noteOf = (context: NoticeContext): { note?: string } => {
   return context.superseded ? { note: SUPERSEDED } : {}
 }
 
+const writeToClipboard = (text: string): void => {
+  void navigator.clipboard?.writeText(text)?.catch(() => undefined)
+}
+
 function actionOf(args: {
   item: NoticeItem
   onChangePodSize: (() => void) | null
 }): { label: string; onClick: () => void } | undefined {
+  const { copy } = args.item
+  if (copy !== undefined) return { label: copy.label, onClick: () => writeToClipboard(copy.text) }
   const action = args.item.action
   if (action === undefined || args.onChangePodSize === null) return undefined
   return { label: ACTION_LABEL[action], onClick: args.onChangePodSize }
@@ -51,6 +57,7 @@ export function TranscriptNotice({
       tone={TONE[item.tone]}
       body={item.body}
       emptyNote={item.emptyNote}
+      working={item.working === true}
       sections={item.contexts?.map((context) => ({
         id: context.id,
         label: context.label,
