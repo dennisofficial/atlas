@@ -15,6 +15,8 @@ export { type IMarkdownProps, type IRenderDiagramArgs, Markdown } from './markdo
 export { Reasoning } from './reasoning'
 export { Rule, Separator } from './separator'
 export { Spinner } from './spinner'
+export { Switch } from './switch'
+export { type ISwitchColors, switchColorsOf } from './switch-colors'
 export { Text, type ITextProps } from './text'
 export { ETraceStatus, Step, Trace, TraceIcon, TraceLine } from './trace'
 export { EFontFamily, EFontWeight, ETextRole, ETextTone } from './text-style'

@@ -1,5 +1,4 @@
-import { CardRow } from '@dltech/atlas-ui-native'
-import { Switch } from 'react-native'
+import { CardRow, Switch } from '@dltech/atlas-ui-native'
 
 import { RowCopy } from './row-copy'
 

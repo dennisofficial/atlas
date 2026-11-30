@@ -7,7 +7,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ## Owns
 
 - The native components: `Alert`, `Avatar`, `Bubble`, `Button`, `Card`, `CodeBlock`, `HarnessNotice`,
-  `Icon`, `Input`, `Markdown`, `Reasoning`, `Separator`, `Spinner`, `Text`, `Trace`, `AtlasMark`,
+  `Icon`, `Input`, `Markdown`, `Reasoning`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `AtlasMark`,
   `BrandMark` and `FileTypeIcon`.
 - The native theme hooks: `useTheme`, `useScheme`, `useIsDark`.
 - The native type enums `ETextRole`, `ETextTone`, `EFontFamily`, `EFontWeight`.
@@ -62,6 +62,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
 - `FileTypeIcon`: a file or folder icon matched by `name`. Pass `folder` and `open` for folder
   state, `colored` for source colours (monochrome by default), and `size` in pixels (16 by default).
 - `Spinner`: the Atlas loading spinner, the same turning `LoaderCircle` as the web `Spinner`.
+- `Switch`: a native switch drawn with the Atlas tokens, the same colours as the web `Switch`:
+  primary track when on, `input` track when off. `switchColorsOf` is the pure colour decision.
 - `Bubble`, `MessageActions`, `MessageAction`, `MessageFooter`: a message and its actions.
 
 ### Draw a run
