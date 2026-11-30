@@ -10,7 +10,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
   `Icon`, `Input`, `Markdown`, `Reasoning`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `AtlasMark`,
   `BrandMark` and `FileTypeIcon`.
 - The native theme hooks: `useTheme`, `useScheme`, `useIsDark`.
-- The native type enums `ETextRole`, `ETextTone`, `EFontFamily`, `EFontWeight`.
+- The text tone enum `ETextTone`. The package re-exports `ETextRole`, `EFontFamily` and
+  `EFontWeight` from `@dltech/atlas-ui/tokens`.
 - A small markdown renderer with no web view.
 
 ## Does not own
@@ -42,12 +43,13 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ### Draw text
 
 - `Text` with `ITextProps`: a styled text run. It takes a `size` from `ETextRole`, a tone, a
-  family and a weight. A `selectable` Text on iOS is a `UITextView`
+  family and a weight. `tight`, `leading` and `color` override the letter spacing, the line height
+  and the tone color. A `selectable` Text on iOS is a `UITextView`
   (`@bsky.app/react-native-uitextview`): a long press selects a word, handles extend the range and
   the native edit menu acts on it. Nested Text spans keep their style and `onPress`.
 - `ETextRole`, `ETextTone`, `EFontFamily`, `EFontWeight`: the values of those props.
-- `Markdown` with `IMarkdownProps`: a markdown string as native blocks, including code and tables.
-  `breaks` keeps a newline inside a paragraph as a line break. `renderDiagram` takes
+- `Markdown` with `IMarkdownProps`: a markdown `value` as native blocks, including code and tables.
+  It links bare URLs and email addresses. `selectable` and `tone` pass to the text runs. `breaks` keeps a newline inside a paragraph as a line break. `renderDiagram` takes
   `IRenderDiagramArgs`, `{ source, closed }`, for a fenced block whose language is `mermaid`, so the
   app can draw a real diagram in place of the code. Without it, a mermaid fence draws as code.
 - `CodeBlock`: a fenced code block with its language header and a horizontal scroll body.
@@ -63,7 +65,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
   state, `colored` for source colours (monochrome by default), and `size` in pixels (16 by default).
 - `Spinner`: the Atlas loading spinner, the same turning `LoaderCircle` as the web `Spinner`.
 - `Switch`: a native switch drawn with the Atlas tokens, the same colours as the web `Switch`:
-  primary track when on, `input` track when off. `switchColorsOf` is the pure colour decision.
+  primary track when on, `input` track when off. `switchColorsOf` is the pure colour decision. It
+  returns `ISwitchColors`.
 - `Bubble`, `MessageActions`, `MessageAction`, `MessageFooter`: a message and its actions.
 
 ### Draw a run
@@ -71,14 +74,16 @@ palette and one type scale. `apps/mobile` is the only consumer.
 - `Trace`, `TraceLine`, `TraceIcon`, `Step`, `ETraceStatus`: the rows of an agent trace.
 - `Reasoning`: a reasoning block.
 - `WorkedDivider`: the "Worked for 4m 12s" row that folds an ended turn, with a files-changed
-  summary on the right. `open` and `onToggle` are the caller's; it keeps no state.
+  summary on the right. `files` is `{ count, added, removed }` or `null`. `open` and `onToggle` are
+  the caller's; it keeps no state.
 
 ### Read the theme
 
 - `useTheme()`: the semantic theme of the current scheme.
 - `useScheme()`, `useIsDark()`: the scheme, and whether it is dark.
 - `resolveTheme(system)`, `schemeOf(system)`: the same values without a hook.
-- `withAlpha({ color, alpha })`: a `#rrggbb` color with an alpha channel.
+- `withAlpha({ color, alpha })`: a `#rrggbb` color with an alpha channel. It returns any other
+  value unchanged.
 
 ## Usage
 

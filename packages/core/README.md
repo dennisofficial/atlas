@@ -46,6 +46,8 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `recoverCall({facts, answer, bootId})`, `RecoverAction`, `planStep({scopeKey, recorded, consumed, op, digest, nextSlot})`, `StepFact`, `StepPlan`: what a new holder does with a call the log left open — ack, record the result, attach, run, rerun, interrupt, or wait — and how a tool call's daemon steps are named `<callId>.<n>`, reused only when op and digest match.
 - `isDurable(type)`: whether a replay keeps that row. `summaryTargetOf({events, throughSeq})`: the range a summary can cover. `unfinishedCommandIdsOf(events)`, `COMMAND_OUTCOMES`: the consumed commands that still owe an outcome, which a new holder replays; a pane command owes one `command-applied`. `uploadPlacementsOf(facts)`, `placementFactOf({fileId, placement})`, `UPLOAD_PLACEMENT_KIND`: where a file a message carried sits in the sandbox, read from the log as a `fact-recorded` fact keyed `upload:<fileId>` and written back as one. `FactRecord`, `FactDraft`: that fact.
 - `sandboxWakesOf(events)`, `openSandboxWakeOf(events)`, `ESandboxWakeOutcome`, `ESandboxWakeStage`, `ESandboxWakeState`: the `sandbox-wake-started` and `sandbox-wake-ended` pairs as rows, with the stage (`wake` or `setup`) a failed end names. `wakeFailureOf(events)`, `activeFailure(events)`: the failure that holds the messages up to its `inboxHead`; after `WAKE_FAILURES_BEFORE_HOLD` failed wakes in a row a failed wake holds them until a `user-said` or a ready wake follows, so a single failed wake is retried once on its own. `failureHoldsResume({ failure, inputPending })`: true when a failure holds and no newer input waits, so a resumable loop must not start a turn on its own.
+- `preparedOnOf(events)`, `preparedInstanceOf(events)`, `reusesPreparedWorkspace({ preparedOn, instanceId, origin })`, `EPodOrigin`: the pod instance that prepared the workspace, and whether a new pod of that `origin` can reuse the workspace. A created pod never reuses it. `preparedOnOf` is `undefined` before the first prepare and while setup runs.
+- `cloudSyncedOf(facts)`, `cloudSyncFactsOf(synced)`, `ECloudSyncKey` (`files` or `signing`), `CloudSyncEntry`: the version of each Cloud file set and signing key that reached the pod, read from the `cloud-sync:files` and `cloud-sync:signing` facts and written back as facts.
 - `podGuestDiskFullOf({usedBytes, limitBytes, usedInodes?, inodeLimit?})`, `podGuestDiskGrowthOf({limitBytes, maxGb})`: whether the pod's own statfs of `/atlas` shows the disk full (urgent bytes, or inodes at 90% used or under 50,000 free), and the doubled size to grow to, or `undefined` at the ceiling. `PodSample` and `PodCgroupCounters` carry optional `diskUsedInodes`, `diskInodeLimit` and `diskFullAt`. With `diskFullAt` and `now` the check is also true for an ENOSPC within `POD_GUEST_DISK_FULL_RECENT_MS` (120 s).
 - `stopOwedKeyOf(scope)`, `stopPaidKeyOf(scope)`, `STOP_OWED_KIND`, `STOP_PAID_KIND`, `stopDebtMarkOf(fact)`, `owedStopScopesOf(marks)`: the pod work a stopped turn or child left running — owed as a `stop-owed:<scope>` fact, retired by a later `stop-paid:<scope>`, and voided once the same scope is dispatched again.
 - `ERetention`, `EVENT_RETENTION`, `retentionOf(type)`, `isRetained(type)`, `RETAINED_TYPES`, `retainedOf({events, before})`, `SUPERSEDED_BY`: the rows that a tail keeps below a sequence number — all, the latest of a thread, an open group's rows, or none — plus the rows that a kept failure supersedes and those of a resumable turn.
@@ -64,6 +66,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `SchemaTool`: a `ToolDefinition` that parses its input against its schema.
 - `EToolEffect`: `Read`, `Write`, `Destructive`. `ToolCall`, `ToolRun`: a call and its run.
 - `ToolOutcome`, `ToolSpanDetail`, `ToolInvocation`, `ToolDeclaration`: result, span detail, call, model view.
+- `CallHandedOffError`: an append throws it after the holder hands the record back. A tool call that throws it ends the turn as `relocation-paused`, and the loop records no failure.
 - `typedDeferredInputOf({declaration, input})`, `toolJsonSchemaOf(declaration)`: the typed arguments of a deferred tool, and its JSON schema.
 
 ### Write a prompt fragment and order a hook
@@ -93,9 +96,9 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   the label of a context window in a picker, such as `200k` or `1.5M`.
 - `Account`, `accountOf`, `chooseAccount`, `refreshDecision`, `EAccountStatus`: the account a turn uses.
 - `formatUtilization(value)`: a usage figure for the operator.
-- `formatCountdown({ resetsAt, now })`: how long a usage window has left. `shownWindowsOf(usage)`: the plan windows to show; a weekly-only plan hides the 5-hour window.
+- `formatCountdown({ resetsAt, now })`: how long a usage window has left. `shownWindowsOf(usage)`: the plan windows to show; a window that the plan does not report is hidden, and both show when none is reported.
 - `UsageReport`: a reading and the time it was fetched, so a surface can show its age.
-- `usageProviderOf(choice)`: the plan provider a session's model bills. `planUsageReadingsOf(usage)` and `planUsageLabelOf(usage)` with `WINDOW_SHORT` and `WINDOW_LONG`: the windows a composer shows as "5h 68% · 7d 41%".
+- `usageProviderOf(choice)`: the plan provider a session's model bills. `planUsageReadingsOf(usage)` returns one reading for each shown window: `kind`, `short`, `utilization` and `band`. `planUsageLabelOf(usage)` returns the text "Plan usage: 5-hour 68%, 7-day 41%". `WINDOW_SHORT` (`5h`, `7d`) and `WINDOW_LONG` name the windows.
 - `parseAnthropicUsage(body)`, `parseCodexUsage({ body, nowMs })`: the 5-hour and 7-day windows of a provider's plan usage body. A window the body does not state is `null`.
 - `maskTypedSecret(value)`, `maskStoredSecret(value)`: a secret with its core hidden. `looksSecretShaped({path})`, `namesASecretLiteral({text})`: whether a path is a secret file (`.env`, a key, `.ssh`) or a text holds a key literal.
 
@@ -105,7 +108,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `consume({entry, seq})`, `InboxEntry`, `InboxRefusal`: the inbox rules. A consumed entry is refused.
 - `decideHeldAction({...})`, `HeldOutcome`, `EExecutionLocation`: the host's next action. `resumePointOf({events})`, `EResumePoint`: how a stopped turn resumes, or the reason it cannot; `resumeMarkedDraft({...})` stamps the resume.
 - `endingHeld({input, crew})`: whether a clean sub-agent ending waits for a sibling spawned in the same assistant step. `crew` holds `CrewRoomMember` values: `agentId`, `agentType`, `group` and `running`. `heldDraftOf({...})` stamps `held: true` on that ending, and `unheldDraftOf(draft)` strips it.
-- `agent-spawned` carries the optional `group` that names its spawn step. A held `agent-ended` row carries `held: true`, and `isTurnTaking` is false for it. `isTeammateType(type)` names a teammate. `supersededEndingIds(events)` names the session-end stops that a later ending of the same agent replaces before the model's next step; the model fold and the transcript drop them.
+- `agent-spawned` carries the optional `group` that names its spawn step. A held `agent-ended` row carries `held: true`. `isTurnTaking(event)` is false for that row, and for a `service-ended` row that has an `agentId`, restarts the service, or follows a pod restart. `reachesModel(event)` is false for a notice arrival, a bookkeeping ending, a restarting service, and any service row of a sub-agent. `isTeammateType(type)` names a teammate. `supersededEndingIds(events)` names the session-end stops that a later ending of the same agent replaces before the model's next step; the model fold and the transcript drop them.
 - `routineFailureNotificationOf({routineId, routineName, reason, enabled, quiet, now})`: the push for a scheduled run that did not start, or `null` when settings keep it silent. Its `routineId` is the tap target.
 - `credentialRepairOf({mainThreadId, events})`, `repairActionsOf({...})`, `ERepairAction`: the credential repair a session shows.
 
@@ -147,7 +150,18 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `returnLinkOf(...)`, `browserReturnOf(url)`, `withoutReturnParams(url)`: the one redirect URL for
   each surface (iOS app scheme, Mac or TUI loopback, else the web page) and its parser.
   `returnOutcomeOf({ durable, local })`: the durable result wins.
-- `loopbackReplyOf(...)`: the checks a TUI loopback listener makes. See `docs/browser-return.md`.
+- `loopbackReplyOf({ method, address, url, port, state })`: the checks a TUI loopback listener makes. It accepts only a `GET` from a loopback address to `/atlas-return` with the same `state`. `loopbackRequestOk({ method, address, url, port, path, hosts? })` is the request check alone. `LOOPBACK_TIMEOUT_MS` (10 minutes) is how long a listener waits.
+- `EReturnResult` (`connected` or `failed`), `ReturnOutcome`: the result that `returnLinkOf` carries. `returnSurfaceOf(value)` and `returnPortOf(value)` parse a surface and a port from 1024 to 65535, or give `undefined`. See `docs/browser-return.md`.
+
+### Check a provider sign-in loopback
+
+- `openaiLoopbackRedirectOk(uri)`, `anthropicLoopbackRedirectOk(uri)`: whether a redirect URI is a bare `http` loopback URL that the provider accepts. OpenAI takes `127.0.0.1` on `OPENAI_LOOPBACK_PORTS` (1455 or 1457) with the path `/auth/callback`. Anthropic takes `localhost` on a port from 1024 to 65535 with the path `/callback`.
+- `openaiLoopbackRedirectUriOf(port)`, `anthropicLoopbackRedirectUriOf(port)`: build that URI for a port. `PROVIDER_LOOPBACK_HOSTS` lists the two hosts.
+
+### Name a session from its transcript
+
+- `SESSION_TITLE_INSTRUCTION`, `sanitizedTitle(generated)`: the instruction for the namer model, and a generated title cut to a short title, or `null` for an empty or refused one.
+- `sessionExcerptOf({ events, limit? })`: the first prose line of a session and the newest lines that fit `limit`, with `SESSION_EXCERPT_GAP` between them when lines are skipped. `limit` defaults to `SESSION_EXCERPT_CHARACTER_LIMIT` (6,000 characters).
 
 ## Usage
 
