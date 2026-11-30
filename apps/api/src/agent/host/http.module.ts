@@ -9,6 +9,7 @@ import { BrowserReturnController } from '../browser-return/controller'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { DaemonBundleController } from '../http/daemon-bundle.controller'
 import { HealthController } from '../http/health.controller'
+import { McpIconController } from '../http/mcp-icon.controller'
 import { McpOauthCallbackController } from '../http/mcp-oauth.controller'
 import { CoreModule } from './core.module'
 import { AGENT_HOST_ENV, BROWSER_RETURN, CIPHER, DB, MCP_OAUTH_CALLBACK } from './tokens'
@@ -33,6 +34,7 @@ const browserReturnProvider: Provider = {
     HealthController,
     DaemonBundleController,
     McpOauthCallbackController,
+    McpIconController,
     BrowserReturnController,
   ],
   providers: [mcpOauthCallbackProvider, browserReturnProvider],

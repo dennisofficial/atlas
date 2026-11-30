@@ -1,7 +1,7 @@
 import { EDefinitionOrigin } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { EMcpRejection } from '../core'
+import { EMcpRejection, mcpServerIconSchema } from '../core'
 import type { McpToolInfo } from './types'
 
 export enum EMcpServerStatus {
@@ -67,6 +67,23 @@ export const mcpToolInfoSchema: z.ZodType<McpToolInfo> = z.object({
     .optional(),
 })
 
+export const mcpServerInfoSchema = z.object({
+  name: z.string().optional(),
+  title: z.string().optional(),
+  websiteUrl: z.string().optional(),
+  icons: z
+    .array(
+      z.object({
+        src: z.string(),
+        mimeType: z.string().optional(),
+        sizes: z.array(z.string()).readonly().optional(),
+        theme: z.enum(['light', 'dark']).optional(),
+      }),
+    )
+    .readonly()
+    .optional(),
+})
+
 export const mcpServerToolsSchema = z.object({
   name: z.string().min(1),
   origin: z.enum(EDefinitionOrigin),
@@ -76,6 +93,8 @@ export const mcpServerToolsSchema = z.object({
   reason: z.string().optional(),
   tools: z.array(mcpToolInfoSchema).readonly(),
   instructions: z.string().optional(),
+  serverInfo: mcpServerInfoSchema.optional(),
+  icon: mcpServerIconSchema.optional(),
   retry: z.boolean().optional(),
 })
 

@@ -9,11 +9,18 @@ import {
   ECloudSetting,
   readResource,
   type PluginPodContext,
+  type PodMcpIcon,
+  type PodMcpServerInfo,
   type PodResource,
 } from '@dltech/atlas-plugin-sdk'
 
-import { MCP_INSTRUCTIONS_VIEW, type MergedMcp, type OfferedInstructionsState } from '../core'
-import { connectOf, serverIdOf, type McpOpen } from './clients'
+import {
+  MCP_INSTRUCTIONS_VIEW,
+  type LoadedMcpEntry,
+  type MergedMcp,
+  type OfferedInstructionsState,
+} from '../core'
+import { connectOf, serverIdOf, withCeiling, type McpOpen } from './clients'
 import { loadMcpConfig, type McpConfigPort } from './config'
 import { mcpInstructionsDraftsOf } from './instructions'
 import { mcpRosterDraftsOf, rowsOf } from './roster'
@@ -29,6 +36,8 @@ import {
   type McpToolsSnapshot,
 } from './snapshot'
 import { StdioClient } from './stdio'
+
+export const ICON_TIMEOUT_MS = 5_000
 
 export const MCP_CONFIG = 'mcp-config'
 
@@ -84,20 +93,74 @@ const previousToolsOf = (ctx: PluginPodContext): McpToolsSnapshot | undefined =>
   return parsed.success ? parsed.data : undefined
 }
 
+const keptOf = (args: {
+  previous: McpToolsSnapshot | undefined
+  name: string
+  configHash: string
+}): McpServerTools | undefined =>
+  (args.previous?.servers ?? []).find(
+    (server) => server.name === args.name && server.configHash === args.configHash,
+  )
+
 const carriedOf = (args: {
   previous: McpToolsSnapshot | undefined
   name: string
   configHash: string
 }): McpServerTools | undefined => {
-  const kept = (args.previous?.servers ?? []).find(
-    (server) => server.name === args.name && server.configHash === args.configHash,
-  )
+  const kept = keptOf(args)
   return kept === undefined ? undefined : { ...kept, retry: true }
+}
+
+const askedIconOf = async (args: {
+  ctx: PluginPodContext
+  name: string
+  url: string | undefined
+  serverInfo: PodMcpServerInfo | undefined
+  timeoutMs: number
+}): Promise<PodMcpIcon | undefined> => {
+  try {
+    return await withCeiling({
+      ms: args.timeoutMs,
+      message: `the icon lookup for '${args.name}' timed out`,
+      run: () =>
+        args.ctx.control.mcp.icon({
+          name: args.name,
+          ...(args.url === undefined ? {} : { url: args.url }),
+          ...(args.serverInfo === undefined ? {} : { serverInfo: args.serverInfo }),
+        }),
+    })
+  } catch {
+    return undefined
+  }
+}
+
+const identityOf = async (args: {
+  ctx: PluginPodContext
+  entry: LoadedMcpEntry
+  opened: McpOpen
+  kept: McpServerTools | undefined
+  iconTimeoutMs: number
+}): Promise<{ serverInfo?: PodMcpServerInfo; icon?: PodMcpIcon }> => {
+  const serverInfo = args.opened.serverInfo ?? args.kept?.serverInfo
+  const transport = args.entry.transport
+  const asked = await askedIconOf({
+    ctx: args.ctx,
+    name: args.entry.name,
+    url: transport?.kind === 'http' ? transport.url : undefined,
+    serverInfo,
+    timeoutMs: args.iconTimeoutMs,
+  })
+  const icon = asked ?? args.kept?.icon
+  return {
+    ...(serverInfo === undefined ? {} : { serverInfo }),
+    ...(icon === undefined ? {} : { icon }),
+  }
 }
 
 export const mcpToolsResource = (args: {
   config: McpConfigPort
   connectTimeoutMs: number
+  iconTimeoutMs?: number
   signIns: McpSignInBook
 }): PodResource<McpToolsSnapshot> => ({
   name: MCP_TOOLS,
@@ -130,10 +193,17 @@ export const mcpToolsResource = (args: {
         })
         await releaseOf(opened)
         const configHash = configHashOf(entry)
-        const kept = opened.retry
+        const carried = opened.retry
           ? carriedOf({ previous, name: entry.name, configHash })
           : undefined
-        if (kept !== undefined) return kept
+        if (carried !== undefined) return carried
+        const identity = await identityOf({
+          ctx,
+          entry,
+          opened,
+          iconTimeoutMs: args.iconTimeoutMs ?? ICON_TIMEOUT_MS,
+          kept: keptOf({ previous, name: entry.name, configHash }),
+        })
         return {
           name: entry.name,
           origin: entry.origin,
@@ -143,6 +213,7 @@ export const mcpToolsResource = (args: {
           tools: opened.tools,
           ...(opened.reason === undefined ? {} : { reason: opened.reason }),
           ...(opened.instructions === undefined ? {} : { instructions: opened.instructions }),
+          ...identity,
           ...(opened.retry ? { retry: true } : {}),
         }
       }),

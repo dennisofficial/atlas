@@ -21,6 +21,7 @@ const agentEnv: AgentHostEnv = {
   publicUrl: 'https://api.byatlas.io',
   trustedOrigins: [],
   jinaApiKey: undefined,
+  contextDevApiKey: undefined,
 }
 
 const AGENT_ENV_KEYS = {

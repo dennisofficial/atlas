@@ -1,0 +1,11 @@
+// use prisma-8
+model McpIcon {
+  host       String               @id
+  outcome    String
+  sourceRef  String?
+  lightFile  String?
+  darkFile   String?
+  resolvedAt TimestamptzJsDate(3)
+  createdAt  TimestamptzJsDate(3) @default(now())
+  updatedAt  TimestamptzJsDate(3) @onCreate(now()) @onUpdate(now())
+}

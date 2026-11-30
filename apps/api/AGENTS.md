@@ -15,6 +15,7 @@ Every Atlas-owned client calls the API through tRPC under `/v1/trpc` (`sessions.
 GitHub webhook controllers (`POST /v1/github/hooks/:repo`, `POST /v1/github/app/hook`,
 `POST /v1/github/app/relayed-hook` (fed by `apps/github-hook-relay`),
 `GET /v1/github/app/callback`, `GET /v1/github/oauth/callback`), `GET /v1/health`, the agent's `GET /healthz`, `GET /mcp-oauth/callback`,
+the public `GET /v1/mcp-icons/:file` (content-addressed MCP server icons, `src/agent/mcp-icons`),
 and better-auth's `/api/auth/*`.
 
 **The API carries no v1 thread or sandbox lane.** Slice 4c of

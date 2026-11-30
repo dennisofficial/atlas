@@ -12,6 +12,7 @@ model McpServer {
   oauthUpdatedAt        TimestamptzJsDate(3)?
   oauthRefusal          String?
   oauthRefusedAt        TimestamptzJsDate(3)?
+  iconHost              String?
   createdAt             TimestamptzJsDate(3)  @default(now())
   updatedAt             TimestamptzJsDate(3)  @onCreate(now()) @onUpdate(now())
   userId                String?

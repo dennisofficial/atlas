@@ -160,6 +160,10 @@
       "model": "Lease",
       "namespace": "public"
     },
+    "McpIcon": {
+      "model": "McpIcon",
+      "namespace": "public"
+    },
     "McpOauthPending": {
       "model": "McpOauthPending",
       "namespace": "public"
@@ -5027,6 +5031,106 @@
               "table": "Lease"
             }
           },
+          "McpIcon": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "darkFile": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "host": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "lightFile": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "outcome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "resolvedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "sourceRef": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "darkFile": {
+                  "column": "darkFile"
+                },
+                "host": {
+                  "column": "host"
+                },
+                "lightFile": {
+                  "column": "lightFile"
+                },
+                "outcome": {
+                  "column": "outcome"
+                },
+                "resolvedAt": {
+                  "column": "resolvedAt"
+                },
+                "sourceRef": {
+                  "column": "sourceRef"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "McpIcon"
+            }
+          },
           "McpOauthPending": {
             "fields": {
               "completedAt": {
@@ -5193,6 +5297,13 @@
                 }
               },
               "groupId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "iconHost": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
@@ -5389,6 +5500,9 @@
                 },
                 "groupId": {
                   "column": "groupId"
+                },
+                "iconHost": {
+                  "column": "iconHost"
                 },
                 "id": {
                   "column": "id"
@@ -15209,6 +15323,71 @@
               },
               "uniques": []
             },
+            "McpIcon": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "darkFile": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "host": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "lightFile": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "outcome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "resolvedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "sourceRef": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "host"
+                ]
+              },
+              "uniques": []
+            },
             "McpOauthPending": {
               "columns": {
                 "completedAt": {
@@ -15373,6 +15552,11 @@
                   }
                 },
                 "groupId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "iconHost": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
@@ -19586,10 +19770,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8e15fa19dbb629d78f0deb7c6ce0b199778b47e1d06206bfac5cfc1cdeb52bef"
+    "storageHash": "20f8f5370ea249f82e4013cdfc56f8c4d64df85b7817a0be6c26c9751f5e599c"
   },
   "execution": {
-    "executionHash": "3c4422710a7aa202799c3a1bdb7606889aa21245366aeec49d4c564436418384",
+    "executionHash": "c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c",
     "mutations": {
       "defaults": [
         {
@@ -19909,6 +20093,21 @@
           },
           "ref": {
             "entry": "GroupSetting",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "McpIcon",
             "field": "updatedAt",
             "namespace": "public"
           }

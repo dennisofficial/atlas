@@ -35,6 +35,7 @@ export { digestTimingProperties } from './analytics/digest-timings'
 export { serverAnalytics } from './analytics/singleton'
 export { PRODUCT_ANALYTICS, TRACE_FOR, ERROR_REPORTER } from './analytics/tokens'
 export {
+  MCP_ICONS,
   MCP_OAUTH_BEGIN,
   OPERATOR_ANSWERS,
   POD_METRICS_BUS,
@@ -61,6 +62,7 @@ export {
   type OperatorAnswer,
   type OperatorAnswerRequest,
 } from './operator-input/answer-service'
+export { McpIconService } from './mcp-icons/mcp-icon-service'
 export { BrowserReturnService } from './browser-return/service'
 export { returnCookieOf } from './browser-return/cookie'
 export type {

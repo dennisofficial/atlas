@@ -13,6 +13,7 @@ import {
   type MacChannel,
   type MacLink,
 } from '../mac-link/port'
+import type { McpIconService } from '../mcp-icons/mcp-icon-service'
 import { MCP_SERVER_COLUMNS } from '../../_lib/mcp-server-columns'
 import { browserReturnsOf } from '../browser-return/from-env'
 import { mcpOauthGatewayOf, type McpOauthGateway } from '../mcp-oauth'
@@ -79,6 +80,7 @@ export const mcpControlOf = (args: {
   cipher: SecretCipher
   gateway: McpOauthGateway
   macLink: MacLink
+  icons?: McpIconService | undefined
 }): McpControlPort => {
   const owners = new Map<string, Promise<Owner | null>>()
 
@@ -156,6 +158,15 @@ export const mcpControlOf = (args: {
   }
 
   const controlOf = (sessionId: string): PodMcpControl => ({
+    icon: async (request) => {
+      try {
+        const owner = await ownerFor(sessionId)
+        if (owner === null || args.icons === undefined) return undefined
+        return await args.icons.resolve({ ...request, owner })
+      } catch {
+        return undefined
+      }
+    },
     token: async (request) => {
       try {
         const owner = await ownerFor(sessionId)
@@ -224,6 +235,7 @@ export const mcpControlOf = (args: {
 export const mcpControlPort = (args: {
   env: Pick<AgentHostEnv, 'databaseUrl' | 'secretsEncryptionKey' | 'publicUrl' | 'trustedOrigins'>
   macLink: MacLink
+  icons?: McpIconService | undefined
 }): McpControlPort => {
   let port: McpControlPort | undefined
   return {
@@ -245,6 +257,7 @@ export const mcpControlPort = (args: {
             returns: browserReturnsOf({ db, cipher, env: args.env }),
           }),
           macLink: args.macLink,
+          icons: args.icons,
         })
       }
       return port.of(sessionId)

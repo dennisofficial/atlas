@@ -16,6 +16,7 @@ export type FakeRequest =
 export type FakeBehaviour = {
   tools?: readonly McpToolInfo[]
   instructions?: string
+  serverInfo?: Record<string, unknown>
   answer?: (args: { name: string; arguments?: unknown }) => McpCallResult
   exit?: { exitCode: number | null; signal: string | null }
   stderr?: readonly string[]
@@ -79,7 +80,7 @@ export const fakeDaemon = (
         result: {
           protocolVersion: '2025-06-18',
           capabilities: {},
-          serverInfo: { name: serverId, version: '1' },
+          serverInfo: behaviour.serverInfo ?? { name: serverId, version: '1' },
           ...(behaviour.instructions === undefined ? {} : { instructions: behaviour.instructions }),
         },
       })

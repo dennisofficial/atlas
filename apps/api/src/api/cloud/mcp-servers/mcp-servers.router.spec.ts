@@ -7,6 +7,8 @@ import { createPersonalApp, trpcMutate, trpcQuery } from '../personal-resources.
 import { seedSessionUsers } from '../../../test/web-settings.fake-db'
 import { GroupsService } from '../project-groups/project-groups.service'
 import { ProjectsService } from '../projects/projects.service'
+import { MCP_ICONS } from '../../../agent'
+import { noMcpIcons } from './mcp-servers.service.fixture'
 import { McpServersRouter } from './mcp-servers.router'
 import { McpServersService } from './mcp-servers.service'
 import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
@@ -25,6 +27,7 @@ describe('McpServersRouter', () => {
       McpServersService,
       ProjectsService,
       GroupsService,
+      { provide: MCP_ICONS, useValue: noMcpIcons },
       { provide: GithubService, useValue: { findToken: async () => undefined } },
     ])
   })

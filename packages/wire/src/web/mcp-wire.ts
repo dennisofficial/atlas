@@ -28,12 +28,19 @@ export const mcpTransportSchema = z.discriminatedUnion('kind', [
 ])
 export type McpTransportWire = z.infer<typeof mcpTransportSchema>
 
+export const mcpServerIconSchema = z.object({
+  light: z.string().url().optional(),
+  dark: z.string().url().optional(),
+})
+export type McpServerIconWire = z.infer<typeof mcpServerIconSchema>
+
 export const mcpServerSchema = z.object({
   name: z.string(),
   transport: mcpTransportSchema.optional(),
   disabled: z.boolean().optional(),
   proxy: z.boolean().optional(),
   updatedAt: z.string(),
+  icon: mcpServerIconSchema.optional(),
 })
 export type McpServerWire = z.infer<typeof mcpServerSchema>
 

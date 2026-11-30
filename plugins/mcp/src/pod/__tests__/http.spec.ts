@@ -78,6 +78,40 @@ const rejectsWithUnauthorized = async (client: HttpClient): Promise<McpUnauthori
   return thrown
 }
 
+describe('the serverInfo of an http connection', () => {
+  it('keeps the icons from the initialize result', async () => {
+    const fetched = stubFetch((request) =>
+      request.body['method'] === 'initialize'
+        ? json({
+            jsonrpc: '2.0',
+            id: request.body['id'],
+            result: {
+              protocolVersion: '2025-06-18',
+              capabilities: {},
+              serverInfo: {
+                name: 'linear',
+                websiteUrl: 'https://linear.app',
+                icons: [{ src: 'https://mcp.test/icon.png', mimeType: 'image/png' }],
+              },
+            },
+          })
+        : handshake(request),
+    )
+    try {
+      const { client } = clientOf([granted('token-1')])
+      const connection = await client.connect()
+
+      expect(connection.serverInfo).toEqual({
+        name: 'linear',
+        websiteUrl: 'https://linear.app',
+        icons: [{ src: 'https://mcp.test/icon.png', mimeType: 'image/png' }],
+      })
+    } finally {
+      fetched.restore()
+    }
+  })
+})
+
 describe('an http client with a token provider', () => {
   it('refreshes the token once after a 401 and retries the request', async () => {
     const fetched = stubFetch((request) =>

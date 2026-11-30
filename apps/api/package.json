@@ -76,6 +76,7 @@
     "@nestjs/core": "^12.2.0",
     "@nestjs/platform-express": "^12.2.0",
     "@nestjs/throttler": "^6.7.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@thallesp/nestjs-better-auth": "^2.8.0",
     "@trigger.dev/sdk": "4.7.4",
     "@trpc/server": "^11.19.0",
@@ -95,6 +96,7 @@
     "reflect-metadata": "^0.2.2",
     "resend": "6.30.0",
     "rxjs": "^7.8.2",
+    "tldts": "^7.6.4",
     "ws": "^8.18.0",
     "zod": "^4.4.3"
   },
