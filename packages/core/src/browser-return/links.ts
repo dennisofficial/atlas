@@ -35,11 +35,19 @@ export const parsedUrlOf = (url: string): URL | undefined => {
 export const startLinkOf = (args: { origin: string; state: string }): string =>
   `${new URL(args.origin).origin}${BROWSER_RETURN_START_PATH}/${encodeURIComponent(args.state)}`
 
+const decodedOf = (value: string): string | undefined => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return undefined
+  }
+}
+
 const startStateOf = (url: URL): string | undefined => {
   const prefix = `${BROWSER_RETURN_START_PATH}/`
   if (!url.pathname.startsWith(prefix)) return undefined
-  const state = decodeURIComponent(url.pathname.slice(prefix.length))
-  return state.length === 0 ? undefined : state
+  const state = decodedOf(url.pathname.slice(prefix.length))
+  return state === undefined || state.length === 0 ? undefined : state
 }
 
 export const isStartLink = (url: string): boolean => {

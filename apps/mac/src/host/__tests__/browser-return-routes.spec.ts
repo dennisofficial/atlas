@@ -85,6 +85,7 @@ describe('Mac browser-return routes', () => {
     for (const url of [
       'https://evil.test/return/start/state-1',
       `${API}/other/state-1`,
+      `${API}/return/start/%E0%A4%A`,
       'not a url',
     ])
       expect((await f.start(url)).status).toBe(400)
@@ -92,14 +93,14 @@ describe('Mac browser-return routes', () => {
     expect(f.opened).toEqual([])
   })
 
-  it('stops the listener and ends the status without an outcome', async () => {
+  it('stops the listener and forgets the attempt', async () => {
     const f = fixture()
     await f.start()
     const port = f.portOf()
     const stopped = await f.request({ action: 'stop', body: { state: 'state-1' } })
     expect(stopped.status).toBe(204)
     await expect(fetch(`http://127.0.0.1:${port}/atlas-return`)).rejects.toBeDefined()
-    expect(await (await f.status()).json()).toEqual({ pending: false })
+    expect((await f.status()).status).toBe(404)
   })
 
   it('keeps one listener per state', async () => {

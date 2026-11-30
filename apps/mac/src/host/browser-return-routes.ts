@@ -103,7 +103,7 @@ export function createBrowserReturnRoutes(args: {
     if (pathname === `${PREFIX}/stop` && request.method === 'POST') {
       const parsed = stopSchema.safeParse(await request.json().catch(() => undefined))
       if (!parsed.success) return new Response('Bad Request', { status: 400 })
-      attempts.get(parsed.data.state)?.loopback.stop()
+      forget(parsed.data.state)
       return new Response(null, { status: 204 })
     }
     return undefined

@@ -48,6 +48,11 @@ describe('the start link', () => {
     expect(isStartLink(START)).toBe(true)
   })
 
+  it('reads no state from a malformed start link', () => {
+    expect(stateOfStartLink('https://api.byatlas.io/return/start/%E0%A4%A')).toBeUndefined()
+    expect(isStartLink('https://api.byatlas.io/return/start/%E0%A4%A')).toBe(false)
+  })
+
   it('carries its state', () => {
     expect(stateOfStartLink(`${START}?surface=ios`)).toBe('state-1')
     expect(stateOfStartLink('https://api.byatlas.io/return/start/')).toBeUndefined()
