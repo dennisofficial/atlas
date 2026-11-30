@@ -15,6 +15,8 @@ import type {
   ControlSessionDigest,
   ControlTx,
   SessionDigestRow,
+  SessionViewRow,
+  ThreadRow,
   TrackedPullRequestRow,
 } from './port'
 import { usableState } from './session-view-ops'
@@ -58,6 +60,38 @@ export const markDigestPhase = (
   if (timings === undefined) return
   timings.phases[phase] = Math.round(performance.now() - startedAt)
 }
+
+export enum EStaleDigestViews {
+  CatchUpInline = 'catch-up-inline',
+  Report = 'report',
+}
+
+export type StaleDigestView = { sessionId: string; threadId: string }
+
+export type DigestViewsRead = {
+  digests: ControlSessionDigest[]
+  stale: StaleDigestView[]
+}
+
+const currentStateOf = (args: {
+  view: SessionViewRow | undefined
+  thread: ThreadRow
+}): SessionViewState | undefined => {
+  const cached = usableState(args.view)
+  return cached !== undefined && cached.at === args.thread.headSeq ? cached : undefined
+}
+
+const staleViewsOf = (args: {
+  rows: readonly SessionDigestRow[]
+  threads: ReadonlyMap<string, ThreadRow>
+  views: ReadonlyMap<string, SessionViewRow>
+}): StaleDigestView[] =>
+  args.rows.flatMap((row) => {
+    const thread = args.threads.get(row.mainThreadId)
+    if (thread === undefined) return []
+    if (currentStateOf({ view: args.views.get(row.sessionId), thread }) !== undefined) return []
+    return [{ sessionId: row.sessionId, threadId: row.mainThreadId }]
+  })
 
 const sandboxOf = (row: SessionDigestRow): ControlDigestView['sandbox'] => {
   const parsed = sessionSandboxStatusSchema.safeParse({
@@ -119,13 +153,14 @@ export const withDigestViews = async (args: {
   rows: readonly SessionDigestRow[]
   now: string
   withView: boolean
+  staleViews: EStaleDigestViews
   timings?: DigestTimings | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
   pluginViews?: readonly PluginViewFold[] | undefined
-}): Promise<ControlSessionDigest[]> => {
+}): Promise<DigestViewsRead> => {
   const { tx, rows } = args
   if (!args.withView || rows.length === 0) {
-    return rows.map((row) => ({ ...row, view: null }))
+    return { digests: rows.map((row) => ({ ...row, view: null })), stale: [] }
   }
   const stats = args.timings ?? emptyDigestTimings()
   const threadIds = [...new Set(rows.map((row) => row.mainThreadId))]
@@ -136,6 +171,10 @@ export const withDigestViews = async (args: {
   startedAt = performance.now()
   const views = new Map((await tx.readSessionViews(sessionIds)).map((row) => [row.sessionId, row]))
   markDigestPhase(stats, 'viewsMs', startedAt)
+  const stale = staleViewsOf({ rows, threads, views })
+  if (args.staleViews === EStaleDigestViews.Report && stale.length > 0) {
+    return { digests: [], stale }
+  }
   startedAt = performance.now()
   const leases = await args.leases.currentLeasesIn({ tx, sessionIds })
   markDigestPhase(stats, 'leasesMs', startedAt)
@@ -164,8 +203,8 @@ export const withDigestViews = async (args: {
       digests.push({ ...row, view: null })
       continue
     }
-    const cached = usableState(views.get(row.sessionId))
-    const cachedIsCurrent = cached !== undefined && cached.at === thread.headSeq
+    const cached = currentStateOf({ view: views.get(row.sessionId), thread })
+    const cachedIsCurrent = cached !== undefined
     const viewStartedAt = performance.now()
     const state = cachedIsCurrent
       ? cached
@@ -193,5 +232,5 @@ export const withDigestViews = async (args: {
   stats.phases.rowsMs = Math.round(performance.now() - loopStartedAt)
   stats.staleRows = staleRows
   stats.staleMs = Math.round(staleMs)
-  return digests
+  return { digests, stale }
 }

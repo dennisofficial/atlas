@@ -72,7 +72,13 @@ import {
 } from './port'
 import { claimNextIn, wakeIn } from './claim-ops'
 import { digestPullRequestIn, markReadSnapshotIn, type MarkReadSnapshot } from './digest-reads'
-import { markDigestPhase, withDigestViews, type DigestTimings } from './session-digest-view'
+import {
+  EStaleDigestViews,
+  markDigestPhase,
+  withDigestViews,
+  type DigestTimings,
+} from './session-digest-view'
+import { readDigestsWithCatchUp } from './digest-catch-up'
 import {
   readSessionBusyWithCatchUp,
   readSessionViewWithCatchUp,
@@ -380,22 +386,30 @@ export class ControlPlane {
   async sessionsOf(params: { sessionId: string }): Promise<{
     sessions: readonly ControlSessionDigest[]
   }> {
-    return this.store.transact(async (tx) => {
-      const session = await tx.readSession({ sessionId: params.sessionId })
-      if (session === undefined) throw new Error(`unknown session ${params.sessionId}`)
-      const { sessions } = await sessionsOfIn({ tx, session })
-      return {
-        sessions: await withDigestViews({
+    const read = (staleViews: EStaleDigestViews) =>
+      this.store.transact(async (tx) => {
+        const session = await tx.readSession({ sessionId: params.sessionId })
+        if (session === undefined) throw new Error(`unknown session ${params.sessionId}`)
+        const { sessions } = await sessionsOfIn({ tx, session })
+        return withDigestViews({
           tx,
           leases: this.leases,
           rows: sessions,
           now: await this.nowIn(tx),
           withView: true,
+          staleViews,
           eventSchema: this.eventSchema,
           pluginViews: this.pluginViews,
-        }),
-      }
-    })
+        })
+      })
+    return {
+      sessions: await readDigestsWithCatchUp({
+        store: this.store,
+        read,
+        eventSchema: this.eventSchema,
+        pluginViews: this.pluginViews,
+      }),
+    }
   }
 
   async podSessionsPlaced(params: { podSessionId: string }) {
@@ -463,24 +477,33 @@ export class ControlPlane {
   ): Promise<ControlSessionDigest[]> {
     const { withView, timings, ...list } = params
     const calledAt = performance.now()
-    return this.store.transact(async (tx) => {
-      markDigestPhase(timings, 'transactionMs', calledAt)
-      const rowsAt = performance.now()
-      const rows = await tx.listSessionDigests({
-        ...list,
-        limit: clampSessionLimit(list.limit),
+    const read = (staleViews: EStaleDigestViews) =>
+      this.store.transact(async (tx) => {
+        markDigestPhase(timings, 'transactionMs', calledAt)
+        const rowsAt = performance.now()
+        const rows = await tx.listSessionDigests({
+          ...list,
+          limit: clampSessionLimit(list.limit),
+        })
+        markDigestPhase(timings, 'digestRowsMs', rowsAt)
+        return withDigestViews({
+          tx,
+          leases: this.leases,
+          rows,
+          now: await this.nowIn(tx),
+          withView: withView === true,
+          staleViews,
+          eventSchema: this.eventSchema,
+          pluginViews: this.pluginViews,
+          timings,
+        })
       })
-      markDigestPhase(timings, 'digestRowsMs', rowsAt)
-      return withDigestViews({
-        tx,
-        leases: this.leases,
-        rows,
-        now: await this.nowIn(tx),
-        withView: withView === true,
-        eventSchema: this.eventSchema,
-        pluginViews: this.pluginViews,
-        timings,
-      })
+    return readDigestsWithCatchUp({
+      store: this.store,
+      read,
+      timings,
+      eventSchema: this.eventSchema,
+      pluginViews: this.pluginViews,
     })
   }
 
