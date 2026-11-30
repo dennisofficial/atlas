@@ -78,9 +78,6 @@ export const AccessScreen = ({ scope }: { scope: AccessScope }) => {
           },
         }}
       />
-      {scope.kind === EAccessScope.Personal ? (
-        <AccessNote text="Tell the agent what each secret and file gives it access to. Atlas sends this to every session." />
-      ) : null}
       <StatusRows state={state} onRetry={reload} failure="Access grants could not be loaded." />
       {data === null ? null : (
         <Section title="Access grants">

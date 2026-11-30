@@ -72,7 +72,7 @@ export const NewSkillForm = ({ target }: { target: SkillScopeTarget }) => {
       />
       <View style={styles.section}>
         <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          Creates an empty folder with a bare SKILL.md. No template — you write the skill.
+          Creates an empty folder with a bare SKILL.md. No template, you write the skill.
         </Text>
         <Card style={styles.card}>
           <View style={styles.field}>

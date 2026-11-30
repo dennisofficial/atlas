@@ -2,7 +2,6 @@ import {
   liveSelectedOf,
   SKILL_USAGE_PERIOD_OPTIONS,
   SKILL_PRECEDENCE_COPY,
-  skillsDescriptionOf,
   type SkillScopeTarget,
   visibleSkillsOf,
 } from '@dltech/atlas-client/settings'
@@ -175,14 +174,8 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
                 ),
         }}
       />
-      <View style={styles.intro}>
-        <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
-          {skillsDescriptionOf(target)}
-        </Text>
-        <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-          {SKILL_PRECEDENCE_COPY}
-        </Text>
-        {Platform.OS === 'ios' ? null : (
+      {Platform.OS === 'ios' ? null : (
+        <View style={styles.intro}>
           <Input
             value={query}
             onChangeText={setQuery}
@@ -191,8 +184,8 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
             autoCorrect={false}
             accessibilityLabel="Search skills"
           />
-        )}
-      </View>
+        </View>
+      )}
       <StatusRows state={state} onRetry={reload} failure="Skills could not be loaded." />
       {selecting && liveSelected.length > 0 ? (
         <Section title={`${liveSelected.length} selected`}>
@@ -224,14 +217,14 @@ export const SkillsScreen = ({ target }: { target: SkillScopeTarget }) => {
       {state === EResourceState.Ready && skills.length === 0 ? (
         <EmptyCard
           title="No skills here yet"
-          description="Create one with the New skill button — it starts as an empty SKILL.md."
+          description="Create one with the New skill button. It starts as an empty SKILL.md."
         />
       ) : null}
       {state === EResourceState.Ready && skills.length > 0 && visible.length === 0 ? (
         <EmptyCard title="No skills match." description="Try a different search." />
       ) : null}
       {visible.length > 0 ? (
-        <Section>
+        <Section title="Skills" description={SKILL_PRECEDENCE_COPY}>
           {visible.map((skill) => (
             <SkillRow
               key={skill.name}

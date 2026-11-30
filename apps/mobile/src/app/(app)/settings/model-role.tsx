@@ -131,10 +131,10 @@ export default function ModelRoleScreen() {
       >
         <Section>
           <CardRow>
-            <Text size={ETextRole.Sm}>Model</Text>
+            <Text size={ETextRole.Base}>Model</Text>
             <View style={styles.control}>
               {following ? (
-                <Text size={ETextRole.Sm} tone={ETextTone.Muted} numberOfLines={1}>
+                <Text size={ETextRole.Base} tone={ETextTone.Muted} numberOfLines={1}>
                   {modelTriggerLabelOf({ models, selection, ref: modelId })}
                 </Text>
               ) : (
@@ -148,9 +148,9 @@ export default function ModelRoleScreen() {
             </View>
           </CardRow>
           <CardRow>
-            <Text size={ETextRole.Sm}>Effort</Text>
+            <Text size={ETextRole.Base}>Effort</Text>
             <View style={styles.effort}>
-              <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
+              <Text size={ETextRole.Base} tone={ETextTone.Muted}>
                 {effortLabelOf(choice.effort)}
               </Text>
               {following || selection === null ? null : (

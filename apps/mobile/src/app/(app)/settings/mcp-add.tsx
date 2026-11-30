@@ -108,7 +108,7 @@ export default function AddMcpServerScreen() {
             />
             {personal && name.length > 0 ? (
               <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-                Saved as {serverIdOf(name) || '—'}
+                Saved as {serverIdOf(name) || 'none yet'}
               </Text>
             ) : null}
           </View>

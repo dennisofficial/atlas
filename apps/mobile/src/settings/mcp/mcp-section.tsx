@@ -7,7 +7,7 @@ import { Platform } from 'react-native'
 import { useAuth } from '../../auth/auth-provider'
 import { EResourceState } from '../api-resource-state'
 import { InheritedLayers } from '../inherited-layers'
-import { ActionRow, NavRow, Section, StatusRows } from '../settings-parts'
+import { ActionRow, Section, StatusRows } from '../settings-parts'
 import { NoteRow } from '../note-row'
 import { mcpAddParamsOf } from './mcp-add-scope'
 import { ServerRow } from './mcp-rows'
@@ -94,14 +94,6 @@ export const McpSection = ({ scope }: { scope: McpScope }) => {
             mcp.rows.map((row) => <ServerRow key={row.id} mcp={mcp} row={row} />)
           )}
           <ActionRow label="Add MCP server" onPress={handleAdd} />
-        </Section>
-      )}
-      {scope.kind === 'user' ? null : (
-        <Section>
-          <NavRow
-            label="Personal MCP settings"
-            onPress={() => router.push('/settings/integrations')}
-          />
         </Section>
       )}
       {scope.kind === 'user' ? null : (
