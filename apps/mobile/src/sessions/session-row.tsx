@@ -1,3 +1,4 @@
+import { relativeTime } from '@dltech/atlas-client/settings'
 import { ESessionDisplay } from '@dltech/atlas-client/stream'
 import {
   EFontFamily,
@@ -12,7 +13,6 @@ import { radius, space, typeScale } from '@dltech/atlas-ui/tokens'
 import { type AccessibilityActionEvent, StyleSheet, View } from 'react-native'
 import { Pressable } from 'react-native-gesture-handler'
 
-import { relativeTime } from '../lib/relative-time'
 import type { ISessionEntry } from './session-groups'
 import { rowFillOf } from './session-row-fill'
 import { ROW_LINE_GAP, ROW_PADDING_Y } from './session-row-layout'
@@ -95,7 +95,7 @@ export const SessionRow = ({
           <WorkSummary work={entry.work} />
         </View>
         <Text size={ETextRole.Xs} family={EFontFamily.Mono} tone={ETextTone.Muted}>
-          {relativeTime({ at: entry.updatedAt, now })}
+          {relativeTime({ from: entry.updatedAt, now })}
         </Text>
       </View>
     </Pressable>
