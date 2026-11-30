@@ -59,7 +59,19 @@ in the same PR.
 - [x] Fold an ended turn behind one "Worked for" divider with the files summary, as on web
   (`apps/web/src/features/threads/data/turn-fold.ts`). Move the fold rule into `packages/client`
   first, so web and iOS share it.
-- [ ] Session actions: archive, pin, withdraw a queued message
+- Session actions
+  - [x] 1. Archive and unarchive with a swipe on the session row (#3021), and Undo for 8 seconds
+    after an archive, as web's toast does. Undo reopens the session when it was the open one
+  - [x] 2. Withdraw a queued message: Edit and Remove in the queued bubble's footer
+  - [ ] 3. Pin a session. v2 has no pin API, and web only draws a pin icon for a `pinnedAt` that
+    nothing sets (optional in `packages/wire/src/session-wire.ts`). Needs Dennis's decision first
+  - [ ] 4. Long-press context menu on a session row with Archive or Unarchive, the iOS pattern
+    beside the swipe action
+  - [ ] 5. Rename a session, as web's row pencil does (`renameSession` in
+    `apps/web/src/features/sessions/data/rename-session.ts`, through `sessions.command`). Move the
+    rule into `packages/client` first
+  - [ ] 6. Session details, as web's row info popover shows: run status, model, project, branch
+    and the session's own pull requests
 - [ ] Model and effort per session
 - [ ] Changes: diff list and file diffs (`sessions.changes`, `sessions.changeContent`)
 - [ ] Pod controls: sleep, wake, keep awake (`sleepPod`, `wakePod`, `holdPod`)
