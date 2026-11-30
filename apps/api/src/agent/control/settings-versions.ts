@@ -1,4 +1,4 @@
-import { threadOwnerOf } from '@dltech/atlas-control/postgres'
+import { UnknownThreadError } from '@dltech/atlas-control'
 import type { Db } from '@dltech/atlas-db'
 import { ECloudSetting } from '@dltech/atlas-plugin-sdk'
 
@@ -6,10 +6,22 @@ const INSTRUCTIONS_TREE = 'instructions'
 
 const INSTRUCTIONS_PATH = '.atlas/ATLAS.md'
 
-const NO_PROJECT = ''
-
-const statementOf = (args: { db: Db; userId: string; projectId: string }) =>
+const statementOf = (args: { db: Db; threadId: string }) =>
   args.db.raw.sql`
+    WITH "owning" AS (
+      SELECT "userId", "projectId"
+        FROM (
+          SELECT "userId", "projectId", 0 AS "rank"
+            FROM "Session"
+           WHERE "mainThreadId" = ${args.threadId}
+          UNION ALL
+          SELECT s."userId", s."projectId", 1 AS "rank"
+            FROM "Thread" t
+            JOIN "Session" s ON s."id" = t."sessionId"
+           WHERE t."id" = ${args.threadId}
+        ) AS "candidates"
+       ORDER BY "rank"
+       LIMIT 1)
     SELECT
       mcp."count" AS "mcpCount",
       mcp."touchedAt" AS "mcpTouchedAt",
@@ -21,33 +33,38 @@ const statementOf = (args: { db: Db; userId: string; projectId: string }) =>
       grp."touchedAt" AS "groupInstructionsTouchedAt",
       prj."count" AS "projectInstructionsCount",
       prj."touchedAt" AS "projectInstructionsTouchedAt"
-    FROM
+    FROM "owning" o
+    CROSS JOIN LATERAL
       (SELECT count(*)::int AS "count",
               max(GREATEST("updatedAt", COALESCE("oauthUpdatedAt", "updatedAt"))) AS "touchedAt"
          FROM "McpServer"
-        WHERE ("userId" = ${args.userId}
-          OR "projectId" = ${args.projectId}
-          OR "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = ${args.projectId}))) mcp,
+        WHERE ("userId" = o."userId"
+          OR "projectId" = o."projectId"
+          OR "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = o."projectId"))) mcp
+    CROSS JOIN LATERAL
       (SELECT count(*)::int AS "count",
               max("updatedAt") AS "touchedAt"
          FROM "Skill"
-        WHERE "userId" = ${args.userId}
-          OR "projectId" = ${args.projectId}
-          OR "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = ${args.projectId})) skill,
+        WHERE "userId" = o."userId"
+          OR "projectId" = o."projectId"
+          OR "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = o."projectId")) skill
+    CROSS JOIN LATERAL
       (SELECT count(*)::int AS "count",
               max(GREATEST("updatedAt", COALESCE("tombstonedAt", "updatedAt"))) AS "touchedAt"
          FROM "UserFile"
-        WHERE "userId" = ${args.userId}
+        WHERE "userId" = o."userId"
           AND "tree" = ${INSTRUCTIONS_TREE}
-          AND "path" = ${INSTRUCTIONS_PATH}) file,
+          AND "path" = ${INSTRUCTIONS_PATH}) file
+    CROSS JOIN LATERAL
       (SELECT count(*)::int AS "count",
               max("updatedAt") AS "touchedAt"
          FROM "GroupInstruction"
-        WHERE "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = ${args.projectId})) grp,
+        WHERE "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = o."projectId")) grp
+    CROSS JOIN LATERAL
       (SELECT count(*)::int AS "count",
               max("updatedAt") AS "touchedAt"
          FROM "ProjectInstruction"
-        WHERE "projectId" = ${args.projectId}) prj`
+        WHERE "projectId" = o."projectId") prj`
 
 const versionOf = (args: { count: number; touchedAt: Date | null }): string =>
   `${args.count}:${args.touchedAt?.getTime() ?? 0}`
@@ -62,12 +79,7 @@ export const settingsVersionsOf = async (args: {
   db: Db
   threadId: string
 }): Promise<Readonly<Record<ECloudSetting, string>>> => {
-  const owner = await threadOwnerOf({ handle: args.db, threadId: args.threadId })
-  const statement = statementOf({
-    db: args.db,
-    userId: owner.userId,
-    projectId: owner.projectId ?? NO_PROJECT,
-  })
+  const statement = statementOf(args)
     .returnsRow({
       mcpCount: 'pg/int4@1',
       mcpTouchedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
@@ -82,7 +94,7 @@ export const settingsVersionsOf = async (args: {
     })
     .build()
   const [row] = await args.db.query(statement)
-  if (row === undefined) throw new Error('the settings version query returned no row')
+  if (row === undefined) throw new UnknownThreadError(args.threadId)
   return {
     [ECloudSetting.McpServers]: versionOf({ count: row.mcpCount, touchedAt: row.mcpTouchedAt }),
     [ECloudSetting.Skills]: versionOf({ count: row.skillCount, touchedAt: row.skillTouchedAt }),
