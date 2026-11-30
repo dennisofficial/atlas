@@ -54,6 +54,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
   const followed = new Map<string, Followed>()
   const lists = new Set<Listed>()
   const warm = createWarmFollows<Followed>()
+  const writeFailures = { count: 0 }
 
   const stopSubscription = (holder: Followed | Listed): void => {
     if ('retry' in holder) holder.retry.cancel()
@@ -228,6 +229,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
         eventSchema: args.eventSchema,
         knownEventTypes: args.knownEventTypes,
         views: args.views,
+        writeFailures,
       }),
       cache: undefined,
       hydrateMs: undefined,

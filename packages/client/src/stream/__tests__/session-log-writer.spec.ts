@@ -57,3 +57,69 @@ describe('session log writer health', () => {
     expect(writer.takeHealth()).toEqual({ writeFailures: 0, degraded: true })
   })
 })
+
+const failingOnce = (error: Error) => {
+  const log = memorySessionLog()
+  let attempts = 0
+  return {
+    log,
+    failing: {
+      ...log,
+      appendPage: async (args: Parameters<typeof log.appendPage>[0]) => {
+        attempts += 1
+        if (attempts === 1) throw error
+        await log.appendPage(args)
+      },
+    },
+  }
+}
+
+const quotaError = (): Error => {
+  const error = new Error('quota')
+  error.name = 'QuotaExceededError'
+  return error
+}
+
+describe('session log writer eviction', () => {
+  it("keeps other sessions' logs when a write fails for a reason other than quota", async () => {
+    const { log, failing } = failingOnce(new Error('transaction aborted'))
+    await log.appendPage({ sessionId: 'other', events, head })
+    const writer = createSessionLogWriter({ sessionId: SESSION, log: failing })
+
+    writer.append({ events, head })
+    await settle()
+    await settle()
+
+    expect([...(await log.listSessions())].sort()).toEqual(['other', SESSION])
+  })
+
+  it("frees other sessions' logs when the store is out of quota", async () => {
+    const { log, failing } = failingOnce(quotaError())
+    await log.appendPage({ sessionId: 'other', events, head })
+    const writer = createSessionLogWriter({ sessionId: SESSION, log: failing })
+
+    writer.append({ events, head })
+    await settle()
+    await settle()
+
+    expect(await log.listSessions()).toEqual([SESSION])
+  })
+
+  it('reports a closed writer failure on the next writer that shares the tally', async () => {
+    const writeFailures = { count: 0 }
+    const { failing } = failingOnce(new Error('transaction aborted'))
+    const closed = createSessionLogWriter({ sessionId: SESSION, log: failing, writeFailures })
+    closed.append({ events, head })
+    await settle()
+    await settle()
+
+    const next = createSessionLogWriter({
+      sessionId: 'other',
+      log: memorySessionLog(),
+      writeFailures,
+    })
+
+    expect(next.takeHealth()).toEqual({ writeFailures: 1, degraded: false })
+    expect(closed.takeHealth()).toEqual({ writeFailures: 0, degraded: false })
+  })
+})

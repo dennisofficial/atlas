@@ -24,7 +24,7 @@ import { applyPageOutcome, EMPTY_WINDOW, RENDER_LIMIT, type SessionCursor } from
 import { defaultKnownEventTypes } from './known-event-types'
 import { logHeadOf } from './log-head'
 import type { OlderFetch } from './session-older'
-import type { CacheHealth, StreamScheduler } from './stream-ports'
+import type { CacheHealth, StreamScheduler, WriteFailureTally } from './stream-ports'
 
 export { HYDRATE_TIMEOUT_MS } from './follower-hydrate'
 const SETUP_OUTPUT_TAIL_CHARS = 16_000
@@ -53,6 +53,7 @@ export type SessionFollowerArgs = {
   views?: readonly PluginViewFold[] | undefined
   fetchOlder?: OlderFetch | undefined
   onTailUnsupported?: (() => void) | undefined
+  writeFailures?: WriteFailureTally | undefined
 }
 type Inner = FollowedState
 export const createSessionFollower = (args: SessionFollowerArgs): SessionFollower => {
@@ -75,12 +76,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     fromCache: false,
   }
   const render = createFollowerRender({ scheduler, innerOf: () => inner })
-  const writer = createFollowerLogWriter({
-    log,
-    sessionId,
-    scheduler,
-    windowOf: () => inner.window,
-  })
+  const writer = createFollowerLogWriter({ ...args, windowOf: () => inner.window })
   let retryTimer: unknown
   let logHasEvents = false
   let health = { skippedEvents: 0, unreadableBase: 0 }

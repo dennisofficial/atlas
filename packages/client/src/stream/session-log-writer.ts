@@ -2,7 +2,7 @@ import type { RecordEvent } from '@dltech/atlas-core'
 
 import { SESSION_LOG_STRUCTURE_VERSION, type SessionLog } from './session-log'
 import type { SessionCursor, SessionWindow } from './session-window'
-import type { CacheHealth } from './stream-ports'
+import type { CacheHealth, WriteFailureTally } from './stream-ports'
 
 export type SessionLogWriter = {
   append(args: { events: readonly RecordEvent[]; head: SessionCursor }): void
@@ -11,13 +11,17 @@ export type SessionLogWriter = {
   takeHealth(): Pick<CacheHealth, 'writeFailures' | 'degraded'>
 }
 
+const isQuotaError = (error: unknown): boolean =>
+  error instanceof Error && error.name === 'QuotaExceededError'
+
 export const createSessionLogWriter = (args: {
   log: SessionLog
   sessionId: string
+  writeFailures?: WriteFailureTally | undefined
 }): SessionLogWriter => {
   const { log, sessionId } = args
+  const failures = args.writeFailures ?? { count: 0 }
   let degraded = false
-  let writeFailures = 0
   let chain: Promise<void> = Promise.resolve()
 
   const evictOthers = async (): Promise<void> => {
@@ -31,15 +35,15 @@ export const createSessionLogWriter = (args: {
 
   const attempt = async (run: () => Promise<unknown>): Promise<void> => {
     if (degraded) return
-    const failed = await run().then(
-      () => false,
-      () => true,
+    const failure = await run().then(
+      () => undefined,
+      (error: unknown) => ({ error }),
     )
-    if (!failed) return
-    writeFailures += 1
-    await evictOthers()
+    if (failure === undefined) return
+    failures.count += 1
+    if (isQuotaError(failure.error)) await evictOthers()
     await run().catch(() => {
-      writeFailures += 1
+      failures.count += 1
       degraded = true
     })
   }
@@ -50,8 +54,8 @@ export const createSessionLogWriter = (args: {
 
   return {
     takeHealth: () => {
-      const health = { writeFailures, degraded }
-      writeFailures = 0
+      const health = { writeFailures: failures.count, degraded }
+      failures.count = 0
       return health
     },
     append: ({ events, head }) => enqueue(() => log.appendPage({ sessionId, events, head })),

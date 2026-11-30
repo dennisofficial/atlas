@@ -2,6 +2,8 @@ import type { EStreamCacheOutcome, StreamServerMessage } from '@dltech/atlas-pro
 
 import type { SessionLog } from './session-log'
 
+export type WriteFailureTally = { count: number }
+
 export type CacheHealth = {
   writeFailures: number
   degraded: boolean
