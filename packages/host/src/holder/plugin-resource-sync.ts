@@ -23,6 +23,7 @@ export type ResourceSyncArgs = {
   shared: SharedResources | undefined
   reconnect: ReconnectWatch
   podReady(): boolean
+  awaitBoundMs?: number | undefined
   signal?: AbortSignal | undefined
 }
 
@@ -31,6 +32,7 @@ export class ResourceSync {
   private readonly turn: ResourceTurn
   private readonly running = new Map<string, Promise<void>>()
   private readonly queued = new Set<string>()
+  private readonly notified = new Set<Promise<void>>()
   private readonly backgroundLoads = new Map<string, Promise<void>>()
   private readonly refreshLoads = new Map<string, Promise<void>>()
   private readonly adoptions = new Map<string, Promise<void>>()
@@ -54,6 +56,7 @@ export class ResourceSync {
       trace: args.trace,
       shared: args.shared,
       podReady: () => this.args.podReady(),
+      awaitBoundMs: args.awaitBoundMs,
       waitOn: (wait) => this.waitOn(wait),
       initialOf: () => this.initial ?? this.refreshStart(),
       plannedOf: () => (this.refreshing === undefined ? undefined : this.planned),
@@ -94,6 +97,22 @@ export class ResourceSync {
   async reloadEdited(changed: readonly ECloudSetting[]): Promise<void> {
     const resources = resourcesChangedBy({ changed, resources: this.args.resources })
     await Promise.all(resources.map((resource) => this.reloadAfterRunning(resource)))
+  }
+
+  notifyEdited(changed: readonly ECloudSetting[]): void {
+    if (!this.started || !this.args.podReady()) return
+    const attempt: Promise<void> = this.reloadEdited(changed)
+      .catch((failure: unknown) => {
+        this.args.ctx.log(`plugin resources could not reload: ${messageOf(failure)}`)
+      })
+      .finally(() => {
+        this.notified.delete(attempt)
+      })
+    this.notified.add(attempt)
+  }
+
+  async notifiedSettled(): Promise<void> {
+    while (this.notified.size > 0) await Promise.all([...this.notified])
   }
 
   adoptOf(adoption: Adoption): Promise<boolean> {

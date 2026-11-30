@@ -16,6 +16,7 @@ const sessionPaneSchema = z.object({
   contextOpen: z.array(z.string()).optional(),
   detailsOpen: z.boolean().optional(),
   detailsFile: z.string().optional(),
+  viewerFile: z.string().optional(),
   collapsed: z.boolean().optional(),
   agent: agentMemorySchema.optional(),
   collapsedBeforeAgent: z.boolean().optional(),
@@ -67,6 +68,13 @@ export const recallDetailsFile = (sessionId: string): string | undefined =>
 
 export function rememberDetailsFile(args: { sessionId: string; path: string | undefined }): void {
   mergePaneMemory({ sessionId: args.sessionId, memory: { detailsFile: args.path } })
+}
+
+export const recallViewerFile = (sessionId: string): string | undefined =>
+  panes.recall(sessionId)?.viewerFile
+
+export function rememberViewerFile(args: { sessionId: string; path: string | undefined }): void {
+  mergePaneMemory({ sessionId: args.sessionId, memory: { viewerFile: args.path } })
 }
 
 export const PANE_COLLAPSED_BY_DEFAULT = true

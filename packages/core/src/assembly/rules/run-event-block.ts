@@ -23,7 +23,8 @@ const outcomeOf = (event: RunEvent): string => {
 
 export function runEventContent(event: RunEvent): string {
   const where = event.branch === '' ? '' : ` on ${event.branch}`
-  return `Workflow run ${event.workflow} #${event.workflowRunId} in ${event.repo}${where}: ${outcomeOf(event)}. ${event.url}`
+  const ended = event.subscriptionEnded === true ? ' This subscription has ended.' : ''
+  return `Workflow run ${event.workflow} #${event.workflowRunId} in ${event.repo}${where}: ${outcomeOf(event)}. ${event.url}${ended}`
 }
 
 export function runEventBlock(event: RunEvent): string {

@@ -15,6 +15,7 @@ export const runEventSchemas = [
     headSha: z.string().optional(),
     eventId: z.string().min(1).optional(),
     failedJobs: z.array(z.string()).optional(),
+    subscriptionEnded: z.boolean().optional(),
     notice: noticeStampSchema.optional(),
   }),
 ] as const

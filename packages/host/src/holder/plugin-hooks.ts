@@ -1,15 +1,15 @@
-import {
-  HookChain,
-  type HookChainArgs,
-  type RegisteredHook,
-  type ToolRegistry,
-} from '@dltech/atlas-agent'
-import { projectDirectoryOfState, type BeforeTurn, type ToolDeclaration } from '@dltech/atlas-core'
+import { HookChain, type HookChainArgs, type ToolRegistry } from '@dltech/atlas-agent'
+import { projectDirectoryOfState } from '@dltech/atlas-core'
 import { mergeHooks, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
+import type { CloudSyncHooks } from './cloud-sync-hook'
 import { deferredListingHook } from './deferred-listing'
 import { MirrorPlanHook } from './plan-mirror'
-import { pluginResourcesClosedHook, pluginResourcesHook } from './plugin-resources'
+import {
+  pluginResourcesClosedHook,
+  pluginResourcesHook,
+  pluginResourcesNotifiedHook,
+} from './plugin-resources'
 import { pluginResourcesEditedHook } from './plugin-resource-edits'
 import { ResourceSync } from './plugin-resource-sync'
 import type { SharedResources } from './plugin-resource-state'
@@ -23,12 +23,17 @@ export const runtimeHasHooks = (runtime: SessionRuntime): boolean =>
   runtime.plugins !== undefined || runtime.hooks !== undefined || runtime.syncCloud !== undefined
 
 export const hostHooksOf = (args: {
-  declarations: () => readonly ToolDeclaration[]
-  cloudSync?: RegisteredHook<BeforeTurn> | undefined
+  tools: Pick<ToolRegistry, 'declarations' | 'find'>
+  cloudSync?: CloudSyncHooks | undefined
 }): HookChainArgs => ({
-  ...(args.cloudSync === undefined ? {} : { beforeTurn: [args.cloudSync] }),
-  beforeStep: [deferredListingHook({ declarations: args.declarations })],
-  afterTool: [new MirrorPlanHook()],
+  ...(args.cloudSync === undefined ? {} : { beforeTurn: [args.cloudSync.beforeTurn] }),
+  beforeStep: [deferredListingHook({ declarations: () => args.tools.declarations() })],
+  afterTool: [
+    new MirrorPlanHook(),
+    ...(args.cloudSync === undefined
+      ? []
+      : [args.cloudSync.afterTool((name) => args.tools.find(name))]),
+  ],
 })
 
 export const resourceSyncOf = (args: {
@@ -66,13 +71,10 @@ export const pluginHooksOf = (args: {
   ctx: PluginPodContext
   tools: Pick<ToolRegistry, 'declarations' | 'find'>
   sync?: ResourceSync | undefined
-  cloudSync?: RegisteredHook<BeforeTurn> | undefined
+  cloudSync?: CloudSyncHooks | undefined
 }): HookChain => {
   const { plugins, hooks: session } = args.runtime
-  const host = hostHooksOf({
-    declarations: () => args.tools.declarations(),
-    cloudSync: args.cloudSync,
-  })
+  const host = hostHooksOf({ tools: args.tools, cloudSync: args.cloudSync })
   if (plugins === undefined) {
     const merged = mergeHooks([host, session ?? {}])
     return new HookChain({
@@ -88,11 +90,12 @@ export const pluginHooksOf = (args: {
     args.sync === undefined
       ? []
       : [pluginResourcesEditedHook({ sync: args.sync, find: (name) => args.tools.find(name) })]
+  const notified = args.sync === undefined ? [] : [pluginResourcesNotifiedHook({ sync: args.sync })]
   const merged = mergeHooks([host, session ?? {}, plugin])
   return new HookChain({
     ...merged,
     beforeTurn: [...resources, ...(merged.beforeTurn ?? [])],
-    afterTool: [...edited, ...(merged.afterTool ?? [])],
+    afterTool: [...edited, ...notified, ...(merged.afterTool ?? [])],
     afterTurn: [...closed, ...(merged.afterTurn ?? [])],
     trace: args.runtime.trace,
     onMishap: (mishap) => args.ctx.log(`hook ${mishap.label} ${mishap.kind}: ${mishap.detail}`),

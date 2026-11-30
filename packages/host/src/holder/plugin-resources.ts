@@ -1,7 +1,8 @@
-import type { RegisteredHook } from '@dltech/atlas-agent'
+import type { AfterToolHook, RegisteredHook } from '@dltech/atlas-agent'
 import { EStage, type AfterTurn, type BeforeTurn } from '@dltech/atlas-core'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
+import { untilAborted } from './until-aborted'
 import { messageOf } from './plugin-resource-probes'
 import { appendReloadedOf, loadedValueOf } from './plugin-resource-loads'
 import { RELOADED } from './plugin-resource-refresh'
@@ -50,6 +51,16 @@ export const pluginResourcesClosedHook = (args: {
   awaited: true,
   run: async () => {
     args.sync.refreshInBackground()
+    return {}
+  },
+})
+
+export const pluginResourcesNotifiedHook = (args: { sync: ResourceSync }): AfterToolHook => ({
+  name: 'plugin-resources-notified',
+  order: { stage: EStage.Guard, nudge: 0 },
+  awaited: true,
+  run: async ({ signal }) => {
+    await untilAborted({ work: args.sync.notifiedSettled(), signal })
     return {}
   },
 })

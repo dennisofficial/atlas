@@ -12,5 +12,6 @@ export type RunEventBody = {
   headSha?: string | undefined
   eventId?: string | undefined
   failedJobs?: readonly string[] | undefined
+  subscriptionEnded?: boolean | undefined
   notice?: NoticeStamp | undefined
 }

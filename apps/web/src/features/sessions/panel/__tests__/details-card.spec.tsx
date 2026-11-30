@@ -16,7 +16,12 @@ const render = (open: boolean, value: SessionPaneValue = populatedPaneValue()): 
     <TestQueryProvider client={client}>
       <SessionPaneProvider value={value}>
         <SessionCheckoutScope>
-          <SessionDetailsCard open={open} onOpenChanges={() => undefined} />
+          <SessionDetailsCard
+            open={open}
+            onOpenChanges={() => undefined}
+            viewedContextPath={undefined}
+            onViewContextFile={() => undefined}
+          />
         </SessionCheckoutScope>
       </SessionPaneProvider>
     </TestQueryProvider>,

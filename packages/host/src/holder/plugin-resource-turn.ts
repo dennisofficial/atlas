@@ -10,6 +10,8 @@ import type { ResourceWait } from './plugin-resource-waits'
 
 type Ctx = PluginPodContext
 
+export const AWAITED_BACKGROUND_BOUND_MS = 5_000
+
 type Versions = Readonly<Record<ECloudSetting, string>>
 
 const recordedOf = (args: {
@@ -30,6 +32,7 @@ export type ResourceTurnArgs = {
   trace: TracePort | undefined
   shared: SharedResources | undefined
   podReady(): boolean
+  awaitBoundMs?: number | undefined
   waitOn: ResourceWait
   initialOf(): Promise<void> | undefined
   plannedOf(): Promise<void> | undefined
@@ -131,9 +134,15 @@ export class ResourceTurn {
     const changed = cloud.filter((resource) =>
       this.cloudChangedOf({ resource, versions: args.versions }),
     )
+    const bounded: { resource: PodResource<unknown>; load: Promise<void> }[] = []
     for (const resource of changed) {
       if (resource.background !== true) continue
-      void this.reloadWhenSettled({ resource, versions: args.versions })
+      const settled = this.reloadWhenSettled({ resource, versions: args.versions })
+      if (resource.awaitsCloudChange !== true) {
+        void settled
+        continue
+      }
+      bounded.push({ resource, load: settled.catch(() => undefined) })
     }
     const awaited = changed.filter((resource) => resource.background !== true)
     for (const resource of awaited) {
@@ -146,6 +155,25 @@ export class ResourceTurn {
         resource: resource.name,
         work: () => this.reloadWhenSettled({ resource, versions: args.versions }),
       })
+    }
+    for (const { resource, load } of bounded) {
+      await this.args.waitOn({
+        waitFor: EResourceWait.ChangedResource,
+        resource: resource.name,
+        work: () => this.boundedOf(load),
+      })
+    }
+  }
+
+  private async boundedOf(load: Promise<void>): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const expired = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, this.args.awaitBoundMs ?? AWAITED_BACKGROUND_BOUND_MS)
+    })
+    try {
+      await Promise.race([load, expired])
+    } finally {
+      clearTimeout(timer)
     }
   }
 

@@ -185,6 +185,8 @@ export interface GithubWorkflowRunWebhookRun {
   status?: string
   conclusion?: string | null
   head_branch?: string | null
+  head_sha?: string | null
+  head_commit?: { id?: string; timestamp?: string | null } | null
   html_url?: string | null
   created_at?: string | null
   jobs?: GithubWorkflowRunWebhookJob[]

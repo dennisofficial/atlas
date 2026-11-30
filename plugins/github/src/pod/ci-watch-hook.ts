@@ -25,7 +25,7 @@ export const WORKFLOW_RUN_WAKE_REASON =
   'Atlas is already delivering this workflow run to you and will wake you when it finishes. End your turn. Read once with `gh run view <id>` (no `--watch`) if you need the current state now.'
 
 export const WORKFLOW_RUN_SUBSCRIBE_REASON =
-  "Do not watch runs from bash. Call `subscribe` with provider `github.workflow-run` (blank for this push's run, or `<workflow>@<branch>`), then end your turn. One-shot reads such as `gh run view <id>` stay available."
+  "Do not watch runs from bash. Call `subscribe` with provider `github.workflow-run` (blank for this push's run, or `<workflow>@<branch>` for the first run that covers the branch tip), then end your turn. One-shot reads such as `gh run view <id>` stay available."
 
 const bashInput = z.object({ command: z.string() })
 

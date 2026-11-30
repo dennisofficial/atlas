@@ -1,5 +1,6 @@
 import {
   decodeSettingValue,
+  ECloudSetting,
   EToolEffect,
   SchemaTool,
   TAKES_NO_PATHS,
@@ -63,7 +64,7 @@ const description = [
   'A setting is an Atlas setting key; environment variables are secrets, not settings. A secret is an environment variable exported to the agent shells, named like FOO_BAR. list shows each name with its grant. Values are write-only: read is refused, set replaces.',
   'A file is mounted at path. A project path is relative to the repository. A personal path starts with ~/ or @/. set writes contents (text up to 64 KiB) with mode, an octal string like "0600" (the default) or "644".',
   'A grant is a name, an instruction and its members. read shows one grant with its members. remove deletes the grant with its secrets and files.',
-  'Settings, secrets and files apply before the next turn. Without a project, only scope personal works; scope group needs a project that belongs to a group.',
+  'A secret is in the environment of every shell this session starts after the call returns; a shell already running keeps its old one. A file mount is written to the sandbox before the call returns. Other sessions get a secret in their next shell and files at their next turn, and a setting applies from the next turn. Without a project, only scope personal works; scope group needs a project that belongs to a group.',
 ].join(' ')
 
 const OCTAL_RADIX = 8
@@ -192,7 +193,7 @@ const files = async (args: { client: CloudConfigClient; input: Input }): Promise
     input.mode === undefined ? DEFAULT_FILE_MODE : Number.parseInt(input.mode, OCTAL_RADIX)
   await client.setFileMount({ path, contents, mode, grant: input.grant })
   return done({
-    text: `Set file mount ${path}. It is written to the sandbox at the start of the next turn.`,
+    text: `Set file mount ${path}. It is written to the sandbox now, or at the start of the next turn if the sandbox is not ready.`,
   })
 }
 
@@ -250,6 +251,18 @@ export class CloudConfigTool extends SchemaTool<typeof cloudConfigInputSchema> {
 
   constructor(private readonly access: CloudConfigAccess) {
     super()
+  }
+
+  override cloudSettingsChangedBy(input: unknown): readonly ECloudSetting[] {
+    const parsed = cloudConfigInputSchema.safeParse(input)
+    if (!parsed.success) return []
+    const { kind, action } = parsed.data
+    if (action === ECloudConfigAction.List || action === ECloudConfigAction.Read) return []
+    if (kind === ECloudConfigKind.File) return [ECloudSetting.Files]
+    if (kind === ECloudConfigKind.Grant && action === ECloudConfigAction.Remove) {
+      return [ECloudSetting.Files]
+    }
+    return []
   }
 
   protected override async run({

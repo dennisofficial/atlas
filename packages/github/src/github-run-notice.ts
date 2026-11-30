@@ -8,11 +8,7 @@ import { controlTxOf, postInboxEntryIn } from '@dltech/atlas-control/postgres'
 import { endSubscriptionsIn } from '@dltech/atlas-control'
 import type { Row, Tx } from '@dltech/atlas-db'
 
-import { runSelectorOf } from './github-run-selector'
 import type { WorkflowRunSnapshot } from './github-run-snapshot'
-
-const pinnedToRun = (subscription: Row<'GithubSubscription'>): boolean =>
-  runSelectorOf(subscription.branch)?.selector === 'run'
 
 export async function postRunNoticeSessions(args: {
   tx: Tx
@@ -35,6 +31,8 @@ export async function postRunNoticeSessions(args: {
       status: args.run.status,
       conclusion: args.run.conclusion ?? '',
       failedJobs: args.run.failedJobs,
+      subscriptionEnded: true,
+      ...(args.run.headSha === '' ? {} : { headSha: args.run.headSha }),
     },
   })
   await postInboxEntryIn({
@@ -44,13 +42,12 @@ export async function postRunNoticeSessions(args: {
     payload,
     at: at.toISOString(),
   })
-  if (pinnedToRun(subscription))
-    await endSubscriptionsIn({
-      tx: controlTxOf(tx),
-      rows: [{ subscriptionId: subscription.id, threadId: subscription.threadId }],
-      by: ESubscriptionActor.Provider,
-      reason: ESubscriptionEnd.Completed,
-      at: at.toISOString(),
-    })
+  await endSubscriptionsIn({
+    tx: controlTxOf(tx),
+    rows: [{ subscriptionId: subscription.id, threadId: subscription.threadId }],
+    by: ESubscriptionActor.Provider,
+    reason: ESubscriptionEnd.Completed,
+    at: at.toISOString(),
+  })
   return true
 }

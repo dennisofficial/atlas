@@ -13,13 +13,20 @@ import { SessionDetailsTab } from './details-tab'
 export type SessionDetailsCardProps = {
   open: boolean
   onOpenChanges: () => void
+  viewedContextPath: string | undefined
+  onViewContextFile: (path: string) => void
 }
 
 const DETAILS_CARD_RESERVE = '@min-[64rem]:pr-[21.5rem]'
 
 export const detailsCardReserveOf = (shown: boolean): string => (shown ? DETAILS_CARD_RESERVE : '')
 
-export function SessionDetailsCard({ open, onOpenChanges }: SessionDetailsCardProps) {
+export function SessionDetailsCard({
+  open,
+  onOpenChanges,
+  viewedContextPath,
+  onViewContextFile,
+}: SessionDetailsCardProps) {
   const isMobile = useIsMobile()
 
   if (!open || isMobile) return null
@@ -43,7 +50,10 @@ export function SessionDetailsCard({ open, onOpenChanges }: SessionDetailsCardPr
           <span className="flex-1 text-left">Changes</span>
           <ChangeTotalsLabel withFiles />
         </Button>
-        <SessionDetailsTab />
+        <SessionDetailsTab
+          onOpenContextFile={onViewContextFile}
+          viewedContextPath={viewedContextPath}
+        />
       </div>
     </div>
   )
