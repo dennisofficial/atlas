@@ -106,6 +106,7 @@ export const runStateOf = (args: {
       status: run.status,
       conclusion,
       failedJobs: [...args.failedJobs],
+      subscriptionEnded: true,
     },
   }
 }

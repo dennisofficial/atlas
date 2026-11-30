@@ -2,7 +2,7 @@ import type { AfterToolHook, RegisteredHook } from '@dltech/atlas-agent'
 import { EStage, type AfterTurn, type BeforeTurn } from '@dltech/atlas-core'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
-import { untilAborted } from './plugin-resource-edits'
+import { untilAborted } from './until-aborted'
 import { messageOf } from './plugin-resource-probes'
 import { appendReloadedOf, loadedValueOf } from './plugin-resource-loads'
 import { RELOADED } from './plugin-resource-refresh'

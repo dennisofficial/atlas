@@ -2,19 +2,7 @@ import type { AfterToolHook } from '@dltech/atlas-agent'
 import { EStage, cloudSettingsChangedOf, type ToolDefinition } from '@dltech/atlas-core'
 
 import type { ResourceSync } from './plugin-resource-sync'
-
-export const untilAborted = (args: { work: Promise<void>; signal: AbortSignal }): Promise<void> => {
-  if (args.signal.aborted) return Promise.resolve()
-  return new Promise((resolve) => {
-    const handleAbort = (): void => resolve()
-    args.signal.addEventListener('abort', handleAbort, { once: true })
-    const handleSettled = (): void => {
-      args.signal.removeEventListener('abort', handleAbort)
-      resolve()
-    }
-    args.work.then(handleSettled, handleSettled)
-  })
-}
+import { untilAborted } from './until-aborted'
 
 export const pluginResourcesEditedHook = (args: {
   sync: ResourceSync

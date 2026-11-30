@@ -1,93 +1,30 @@
 import { useTestDatabase } from '@dltech/atlas-db/testing'
-import { ControlPlane } from '@dltech/atlas-control'
-import { PostgresControlStore } from '@dltech/atlas-control/postgres'
 import {
-  createRecordEventSchema,
   ESubscriptionActor,
   ESubscriptionEnd,
   INBOX_KIND_EVENT,
   INBOX_KIND_RECORD,
-  inboxEventOf,
 } from '@dltech/atlas-core'
-import { db } from '@dltech/atlas-db'
 import { beforeEach, describe, expect, it } from 'bun:test'
 
-import { ensureUsers, seedSubscription } from './testing/github-seed'
-import type { GithubWorkflowRunWebhookPayload } from './github-webhook.types'
+import { ensureUsers } from './testing/github-seed'
+import {
+  USER,
+  PINNED_SHA,
+  COMMITTED_AT,
+  PINNED_BRANCH,
+  SESSION,
+  THREAD,
+  controlPlane,
+  seedThread,
+  inboxEvents,
+  noticesOf,
+  runEventOf,
+  payloadOf,
+  seedRunRow,
+  rows,
+} from './testing/workflow-run-fixtures'
 import { recordWorkflowRunFinished } from './github-workflow-run-webhook'
-
-const USER = 'usr-1'
-const SESSION = 'ses_v2_run'
-const THREAD = 'thr_v2_run'
-
-const controlPlane = () =>
-  new ControlPlane({
-    store: new PostgresControlStore(db),
-    eventSchema: createRecordEventSchema({ pluginBodies: [] }),
-  })
-
-const seedThread = async () => {
-  await controlPlane().createSession({
-    sessionId: SESSION,
-    userId: USER,
-    projectId: 'prj_1',
-    mainThreadId: THREAD,
-  })
-}
-
-const inboxEvents = async (sessionId: string) => {
-  const entries = await db.orm.public.InboxEntry.where({ sessionId }).all()
-  return entries.map((entry) => ({ kind: entry.kind, read: inboxEventOf(entry.payload) }))
-}
-
-const runEventOf = (entry: Awaited<ReturnType<typeof inboxEvents>>[number]) => {
-  if (!entry.read.ok) throw new Error(entry.read.reason)
-  if (entry.read.event.type !== 'run-event') throw new Error(`expected a run-event`)
-  return entry.read.event
-}
-
-const payloadOf = (
-  overrides: {
-    action?: string
-    runId?: number
-    name?: string
-    path?: string
-    branch?: string
-    status?: string
-    repo?: string
-    createdAt?: string
-  } = {},
-): GithubWorkflowRunWebhookPayload => {
-  const repo = overrides.repo ?? 'compai/app'
-  const runId = overrides.runId ?? 9001
-  return {
-    action: overrides.action ?? 'completed',
-    workflow_run: {
-      id: runId,
-      name: overrides.name ?? 'ci',
-      path: overrides.path ?? '.github/workflows/ci.yml',
-      status: overrides.status ?? 'completed',
-      conclusion: 'success',
-      head_branch: overrides.branch ?? 'main',
-      html_url: `https://github.com/${repo}/actions/runs/${runId}`,
-      created_at: overrides.createdAt ?? null,
-    },
-    repository: { full_name: repo },
-  }
-}
-
-const seedRunRow = (overrides: Parameters<typeof seedSubscription>[0] = {}) =>
-  seedSubscription({
-    userId: USER,
-    branch: '#run:9001',
-    prNumber: null,
-    kind: 'workflow-run',
-    deliveredRunId: '',
-    threadId: THREAD,
-    ...overrides,
-  })
-
-const rows = () => db.orm.public.GithubSubscription.all()
 
 describe('recordWorkflowRunFinished', () => {
   useTestDatabase()
@@ -150,7 +87,7 @@ describe('recordWorkflowRunFinished', () => {
     await seedRunRow({ branch: '#workflow:ci@main' })
 
     expect(await recordWorkflowRunFinished({ payload: payloadOf({ name: 'ci' }) })).toBe(1)
-    expect(await inboxEvents(SESSION)).toHaveLength(1)
+    expect(await noticesOf(SESSION)).toHaveLength(1)
   })
 
   it('matches a workflow selector by the workflow path basename', async () => {
@@ -160,47 +97,46 @@ describe('recordWorkflowRunFinished', () => {
     expect(await recordWorkflowRunFinished({ payload: payloadOf({ name: 'CI' }) })).toBe(1)
   })
 
-  it('posts once per later-created run for a workflow selector, and not twice for the same run', async () => {
+  it('delivers a legacy selector row its first later run and ends it', async () => {
     await seedThread()
     const at = new Date()
     const watermark = new Date(at.getTime() - 60_000)
     await seedRunRow({ branch: '#workflow:ci@main', lastRunCreatedAt: watermark })
-    const firstRun = payloadOf({
+    const earlyRun = payloadOf({
       runId: 9001,
-      createdAt: new Date(at.getTime() - 30_000).toISOString(),
+      createdAt: new Date(at.getTime() - 90_000).toISOString(),
     })
-    const laterRun = payloadOf({ runId: 9002, createdAt: at.toISOString() })
+    const firstRun = payloadOf({ runId: 9002, createdAt: at.toISOString() })
+    const laterRun = payloadOf({ runId: 9003, createdAt: at.toISOString() })
 
+    expect(await recordWorkflowRunFinished({ payload: earlyRun })).toBe(0)
     expect(await recordWorkflowRunFinished({ payload: firstRun })).toBe(1)
-    expect(await recordWorkflowRunFinished({ payload: firstRun })).toBe(0)
-    expect(await recordWorkflowRunFinished({ payload: laterRun })).toBe(1)
+    expect(await recordWorkflowRunFinished({ payload: laterRun })).toBe(0)
 
-    expect(await inboxEvents(SESSION)).toHaveLength(2)
-    const [row] = await rows()
-    expect(row?.deliveredRunId).toBe('')
-    expect(row?.lastRunCreatedAt.getTime()).toBe(at.getTime())
+    expect(await noticesOf(SESSION)).toHaveLength(1)
+    expect(await rows()).toEqual([])
   })
 
-  it('notifies a selector made after the run started, once, and keeps its watermark on a re-subscribe', async () => {
+  it('notifies a selector made through the control plane once, and ends it', async () => {
     await seedThread()
     const plane = controlPlane()
-    const created = new Date(Date.now() - 60_000)
     const lease = {
       repo: 'github.com/compai/app',
-      subject: { kind: 'workflow-run', selector: '#workflow:release.yml@main' } as const,
-    }
-    const target = {
-      kind: 'selector',
-      repo: 'github.com/compai/app',
-      workflow: 'release.yml',
-      branch: 'main',
-    }
+      subject: { kind: 'workflow-run', selector: PINNED_BRANCH.replace('ci@', 'release.yml@') },
+    } as const
     await plane.subscribe({
       sessionId: SESSION,
       threadId: THREAD,
       provider: 'github.workflow-run',
-      target,
-      label: 'compai/app release.yml@main',
+      target: {
+        kind: 'selector',
+        repo: 'github.com/compai/app',
+        workflow: 'release.yml',
+        branch: 'main',
+        sha: PINNED_SHA,
+        committedAt: COMMITTED_AT.toISOString(),
+      },
+      label: 'compai/app release.yml@main aaaaaaa',
       events: [],
       lease,
       by: ESubscriptionActor.Agent,
@@ -208,32 +144,13 @@ describe('recordWorkflowRunFinished', () => {
     const run = payloadOf({
       name: 'release',
       path: '.github/workflows/release.yml',
-      createdAt: created.toISOString(),
+      headSha: PINNED_SHA,
     })
 
     expect(await recordWorkflowRunFinished({ payload: run })).toBe(1)
-    expect(
-      (await inboxEvents(SESSION)).filter((entry) => entry.kind === INBOX_KIND_EVENT),
-    ).toHaveLength(1)
-
-    const again = await plane.subscribe({
-      sessionId: SESSION,
-      threadId: THREAD,
-      provider: 'github.workflow-run',
-      target,
-      label: 'compai/app release.yml@main',
-      events: ['completed'],
-      lease,
-      by: ESubscriptionActor.Agent,
-    })
-
-    expect(again.updated).toBe(true)
     expect(await recordWorkflowRunFinished({ payload: run })).toBe(0)
-    expect(
-      (await inboxEvents(SESSION)).filter((entry) => entry.kind === INBOX_KIND_EVENT),
-    ).toHaveLength(1)
-    const [row] = await rows()
-    expect(row?.lastRunCreatedAt.getTime()).toBe(created.getTime())
+    expect(await noticesOf(SESSION)).toHaveLength(1)
+    expect(await rows()).toEqual([])
   })
 
   it('matches a workflow selector regardless of the case of the run name or path', async () => {
@@ -245,7 +162,7 @@ describe('recordWorkflowRunFinished', () => {
         payload: payloadOf({ name: 'Release', path: '.github/workflows/Release.yaml' }),
       }),
     ).toBe(1)
-    expect(await inboxEvents(SESSION)).toHaveLength(1)
+    expect(await noticesOf(SESSION)).toHaveLength(1)
   })
 
   it('posts nothing for a run created before the watermark of a workflow selector', async () => {

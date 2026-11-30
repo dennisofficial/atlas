@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { cloudSettingsChangedOf, ECloudSetting, resourcesChangedBy } from '../cloud-edits'
+import {
+  cloudSettingsChangedOf,
+  cloudSyncNeededBy,
+  ECloudSetting,
+  resourcesChangedBy,
+} from '../cloud-edits'
 import type { ToolOutcome } from '../tool'
 
 const DONE: ToolOutcome = { ok: true, output: null, modelText: 'done' }
@@ -62,5 +67,17 @@ describe('resourcesChangedBy', () => {
         (resource) => resource.name,
       ),
     ).toEqual(['skills'])
+  })
+})
+
+describe('cloudSyncNeededBy', () => {
+  it('is true for a changed file mount or signing key', () => {
+    expect(cloudSyncNeededBy([ECloudSetting.Files])).toBe(true)
+    expect(cloudSyncNeededBy([ECloudSetting.Skills, ECloudSetting.Signing])).toBe(true)
+  })
+
+  it('is false for settings the sandbox does not hold', () => {
+    expect(cloudSyncNeededBy([])).toBe(false)
+    expect(cloudSyncNeededBy([ECloudSetting.McpServers, ECloudSetting.Skills])).toBe(false)
   })
 })

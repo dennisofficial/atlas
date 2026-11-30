@@ -88,6 +88,24 @@ describe('github workflow run presentation', () => {
     })
   })
 
+  it('adds the short sha to the title of a commit-pinned selector', () => {
+    const presentation = presentWorkflowRun(
+      input({
+        provider: 'github.workflow-run',
+        label: 'owner/atlas deploy.yml@main 9f2c1d4',
+        target: {
+          kind: 'selector',
+          repo: 'github.com/owner/atlas',
+          workflow: 'deploy.yml',
+          branch: 'main',
+          sha: '9f2c1d4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d',
+          committedAt: '2026-11-30T10:00:00.000Z',
+        },
+      }),
+    )
+    expect(presentation.title).toBe('deploy.yml@main 9f2c1d4')
+  })
+
   it('titles a single run by its id', () => {
     const presentation = presentWorkflowRun(
       input({
