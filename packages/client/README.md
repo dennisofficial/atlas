@@ -71,7 +71,7 @@ The headless client library that web, the TUI and the mobile app share.
   `qualityFieldsOf(policies)` are the field lists the Behaviour and Experimental pages share.
 - `appearanceFrom(values)`, `appearanceChanges({ saved, draft })`, `colorSchemeOf(theme)`:
   the `web.appearance.*` settings, the changes to write, and the colour scheme a theme asks for.
-  `THEMES`, `DENSITIES` and `CODE_FONT_SIZES` are their options.
+  `THEMES` and `FILE_ICON_STYLES` are their options.
 - `agentSettingsFrom(values)` and `agentSettingsChanges({ saved, draft })`: the `images.model`
   setting, with `IMAGE_MODEL_ITEMS`.
 - `routineSettingsFrom(values)`, `routineSettingsChanges({ saved, draft })`, `ROUTINE_TIMEZONE_KEY`:

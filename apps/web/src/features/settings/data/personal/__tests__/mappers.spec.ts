@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EMemoryScope, EMemoryType, EMcpTransportKind } from '@dltech/atlas-wire/web'
+import {
+  EFileIconStyle,
+  EMemoryScope,
+  EMemoryType,
+  EMcpTransportKind,
+} from '@dltech/atlas-wire/web'
 
 import { EMcpTransport } from '../../../fixtures/settings-mcp'
 import { base64ToUtf8, encodeFileContent, utf8ToBase64 } from '../file-encoding'
@@ -167,9 +172,11 @@ describe('models settings', () => {
 describe('interface settings', () => {
   it('round-trips appearance defaults and only diffs changes', () => {
     const saved = appearanceFrom(new Map())
-    expect(saved).toMatchObject({ theme: 'dark', density: 'comfortable', codeFontSize: 13 })
-    expect(appearanceChanges({ saved, draft: { ...saved, reduceMotion: true } })).toEqual({
-      'web.appearance.reduceMotion': true,
+    expect(saved).toEqual({ theme: 'dark', fileIcons: 'monochrome' })
+    expect(
+      appearanceChanges({ saved, draft: { ...saved, fileIcons: EFileIconStyle.Color } }),
+    ).toEqual({
+      'web.appearance.fileIcons': 'color',
     })
   })
 })
