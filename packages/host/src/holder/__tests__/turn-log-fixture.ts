@@ -25,8 +25,9 @@ export const fakeCacheOf = (args: {
   events: readonly RecordEvent[]
   headSeq: number
   queued: string | null
+  onReady?: (() => void) | undefined
 }): Pick<RecordCache, 'ready' | 'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince'> => ({
-  ready: async () => undefined,
+  ready: async () => args.onReady?.(),
   windowEvents: () => args.events,
   hostState: () =>
     foldHostState({
@@ -45,6 +46,12 @@ export class FakeLog implements TurnLog {
   failAppend = false
   headSeq = 1
   queued: string | null = null
+  readyCalls = 0
+  hydrateCalls = 0
+
+  async hydrate(): Promise<void> {
+    this.hydrateCalls += 1
+  }
 
   constructor(
     readonly threadId: ThreadId = THREAD,
@@ -57,6 +64,9 @@ export class FakeLog implements TurnLog {
       events: this.events,
       headSeq: this.headSeq,
       queued: this.queued,
+      onReady: () => {
+        this.readyCalls += 1
+      },
     })
   }
 

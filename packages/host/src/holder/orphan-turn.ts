@@ -3,7 +3,7 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import type { HeldSessionDeps } from './held-session-deps'
 import type { SessionRecord } from './record/record-adapter'
-import { turnEndDraftsOf } from './turn-end-drafts'
+import { turnEndDraftsFrom } from './turn-end-drafts'
 import type { TurnEnding } from './turn-boundary'
 
 export const closeOpenTurn = async (args: {
@@ -15,13 +15,12 @@ export const closeOpenTurn = async (args: {
   if (record === undefined) return
   const open = openTurnOfState(record.eventCache().hostState())
   if (open === null) return
-  await record.eventCache().ready()
   try {
     await record.append({
       threadId: record.threadId,
       runId: args.deps.ids.nextRunId(),
-      drafts: turnEndDraftsOf({
-        events: record.eventCache().windowEvents(),
+      drafts: await turnEndDraftsFrom({
+        cache: record.eventCache(),
         turnId: open.turnId,
         ending: args.ending,
       }),

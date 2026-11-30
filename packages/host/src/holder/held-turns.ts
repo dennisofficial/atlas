@@ -15,7 +15,7 @@ import {
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
-import { turnEndDraftsOf } from './turn-end-drafts'
+import { turnEndDraftsFrom } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
 import { logDriveFault } from './held-runner'
 import type { HeldSessionDeps } from './held-session-deps'
@@ -57,6 +57,7 @@ export const startHeldTurn = (args: {
   runner: LoopTurnRunner
   threadId: ThreadId
   resume: boolean
+  hydrateFirst: boolean
   queuedAt?: string | undefined
   refreshBranches(): void
   onFault(): void
@@ -69,6 +70,7 @@ export const startHeldTurn = (args: {
       threadId: args.threadId,
       pause: args.pause,
       resume: args.resume,
+      hydrateFirst: args.hydrateFirst,
       ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
     })
     .then(() => {
@@ -103,6 +105,7 @@ export class HeldTurns {
     threadId: ThreadId
     pause: PauseSignal
     resume: boolean
+    hydrateFirst?: boolean | undefined
     queuedAt?: string | undefined
   }): Promise<void> {
     this.turnAborted = ETurnAborted.Other
@@ -114,7 +117,7 @@ export class HeldTurns {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
       this.reportTurnStarted()
-      await args.record.hydrate?.()
+      if (args.hydrateFirst === true) await args.record.hydrate?.()
       const outcome = args.resume
         ? await args.runner.resume({
             threadId: args.threadId,
@@ -225,14 +228,13 @@ export class HeldTurns {
   }): Promise<void> {
     if (args.ending === null) return
     const cache = args.record.eventCache()
-    await cache.ready()
     const facts = turnNotifyFactsOfState(cache.hostState())
     try {
       await args.record.append({
         threadId: args.record.threadId,
         runId: this.deps.ids.nextRunId(),
-        drafts: turnEndDraftsOf({
-          events: cache.windowEvents(),
+        drafts: await turnEndDraftsFrom({
+          cache,
           turnId: args.turnId,
           ending: args.ending,
           notify: turnNotifyRowOf(facts),

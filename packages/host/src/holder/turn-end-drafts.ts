@@ -1,6 +1,14 @@
-import { ERewindCause, quickStopOf, type TurnNotify, type RecordEvent } from '@dltech/atlas-core'
+import {
+  ERewindCause,
+  ETurnEndedBy,
+  ETurnOutcome,
+  quickStopOf,
+  type TurnNotify,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 
 import type { AppendBody } from './record/append-drafts'
+import type { RecordCache } from './record/record-cache'
 import type { TurnEnding } from './turn-boundary'
 
 export const turnEndDraftsOf = (args: {
@@ -27,4 +35,19 @@ export const turnEndDraftsOf = (args: {
       cause: ERewindCause.QuickStop,
     },
   ]
+}
+
+const readsHistory = (ending: TurnEnding): boolean =>
+  ending.outcome === ETurnOutcome.Stopped && ending.by === ETurnEndedBy.Operator
+
+export const turnEndDraftsFrom = async (args: {
+  cache: Pick<RecordCache, 'ready' | 'windowEvents'>
+  turnId: string
+  ending: TurnEnding
+  notify?: TurnNotify | undefined
+}): Promise<AppendBody[]> => {
+  const { cache, ...rest } = args
+  if (!readsHistory(args.ending)) return turnEndDraftsOf({ ...rest, events: [] })
+  await cache.ready()
+  return turnEndDraftsOf({ ...rest, events: cache.windowEvents() })
 }
