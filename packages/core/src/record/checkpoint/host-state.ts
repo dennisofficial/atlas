@@ -19,7 +19,7 @@ import * as f15 from './folds/f15-posted-at'
 import * as f16 from './folds/f16-facts'
 import type { StepInput } from './types'
 
-export const HOST_FOLD_VERSION = 1
+export const HOST_FOLD_VERSION = 2
 
 export type HostState = {
   version: number

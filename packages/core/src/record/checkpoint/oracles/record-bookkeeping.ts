@@ -42,6 +42,7 @@ export class RecordBookkeeping {
         this.observations.set(event.repo, {
           repo: event.repo,
           head: event.head,
+          defaultBranch: event.defaultBranch,
           base: event.base,
           branches: event.branches,
           worktrees: event.worktrees,

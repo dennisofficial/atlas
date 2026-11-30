@@ -42,7 +42,7 @@ describe('the host state codec', () => {
 
   it('refuses a row of another fold version', () => {
     const encoded = encodedOf()
-    expect(decodeWith({ ...encoded, foldVersion: '2' })).toBeUndefined()
+    expect(decodeWith({ ...encoded, foldVersion: '99' })).toBeUndefined()
   })
 
   it('refuses a body of the wrong shape even with a matching digest', () => {

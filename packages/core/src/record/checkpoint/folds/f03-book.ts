@@ -105,6 +105,7 @@ const stepEvent = (state: BookState, event: RecordEvent, visible: boolean): Book
         observations: new Map(state.observations).set(event.repo, {
           repo: event.repo,
           head: event.head,
+          defaultBranch: event.defaultBranch,
           base: event.base,
           branches: event.branches,
           worktrees: event.worktrees,
