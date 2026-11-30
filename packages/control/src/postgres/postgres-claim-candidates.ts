@@ -1,8 +1,9 @@
 import type { Tx } from '@dltech/atlas-db'
-import { INBOX_KIND_RECORD } from '@dltech/atlas-core'
+import { INBOX_KIND_RECORD, type Lease } from '@dltech/atlas-core'
 import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 
 import { COMMAND_KIND_LIKE } from '../claim-ops'
+import { toLease } from './postgres-rows'
 
 const needingHolderIn = (tx: Tx) =>
   tx.raw
@@ -55,7 +56,11 @@ const needingHolderIn = (tx: Tx) =>
     retryAfter: { codecId: 'pg/timestamptz-date@1', nullable: true },
   })
 
-export type ClaimCandidates = { sessionIds: string[]; nextRetryAt: string | null }
+export type ClaimCandidates = {
+  sessionIds: string[]
+  leases: Lease[]
+  nextRetryAt: string | null
+}
 
 export const claimCandidatesIn = async (params: {
   tx: Tx
@@ -64,28 +69,49 @@ export const claimCandidatesIn = async (params: {
 }): Promise<ClaimCandidates> => {
   const rows = await params.tx.query(
     params.tx.raw.sql`WITH n AS MATERIALIZED (${needingHolderIn(params.tx)}),
-        due AS (SELECT n."id" AS "id" FROM n
+        due AS (SELECT n."id" AS "id", l."epoch" AS "epoch", l."attempts" AS "attempts",
+            l."holderHostId" AS "holderHostId", l."wantsHolder" AS "wantsHolder",
+            l."retryAfter" AS "retryAfter" FROM n
           JOIN "public"."Lease" l ON l."sessionId" = n."id" AND l."epoch" = n."epoch"
           WHERE n."retryAfter" IS NULL OR n."retryAfter" <= ${params.now}::timestamptz
           ORDER BY n."createdAt" ASC, n."id" ASC
           LIMIT ${params.limit}
           FOR UPDATE OF l SKIP LOCKED)
-        SELECT 'due' AS "kind", due."id" AS "id", NULL::timestamptz AS "at" FROM due
+        SELECT 'due' AS "kind", due."id" AS "id", due."epoch" AS "epoch", due."attempts" AS "attempts",
+          due."holderHostId" AS "holderHostId", due."wantsHolder" AS "wantsHolder",
+          due."retryAfter" AS "retryAfter", NULL::timestamptz AS "at" FROM due
         UNION ALL
-        SELECT 'next' AS "kind", NULL AS "id", min(n."retryAfter") AS "at" FROM n
+        SELECT 'next' AS "kind", NULL AS "id", NULL::int AS "epoch", NULL::int AS "attempts",
+          NULL::int AS "holderHostId", NULL::boolean AS "wantsHolder",
+          NULL::timestamptz AS "retryAfter", min(n."retryAfter") AS "at" FROM n
           WHERE n."retryAfter" > ${params.now}::timestamptz`
       .returnsRow({
         kind: 'pg/text@1',
         id: { codecId: 'pg/text@1', nullable: true },
+        epoch: { codecId: 'pg/int4@1', nullable: true },
+        attempts: { codecId: 'pg/int4@1', nullable: true },
+        holderHostId: { codecId: 'pg/int4@1', nullable: true },
+        wantsHolder: { codecId: 'pg/bool@1', nullable: true },
+        retryAfter: { codecId: 'pg/timestamptz-date@1', nullable: true },
         at: { codecId: 'pg/timestamptz-date@1', nullable: true },
       })
       .build(),
   )
-  const sessionIds: string[] = []
+  const leases: Lease[] = []
   let nextRetryAt: string | null = null
   for (const row of rows) {
-    if (row.kind === 'due' && row.id !== null) sessionIds.push(row.id)
     if (row.kind === 'next') nextRetryAt = row.at?.toISOString() ?? null
+    if (row.kind !== 'due' || row.id === null || row.epoch === null) continue
+    leases.push(
+      toLease({
+        sessionId: row.id,
+        epoch: row.epoch,
+        holderHostId: row.holderHostId,
+        wantsHolder: row.wantsHolder ?? false,
+        attempts: row.attempts ?? 0,
+        retryAfter: row.retryAfter,
+      }),
+    )
   }
-  return { sessionIds, nextRetryAt }
+  return { sessionIds: leases.map((lease) => lease.sessionId), leases, nextRetryAt }
 }

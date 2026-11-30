@@ -97,7 +97,7 @@ import {
 } from './postgres-blobs'
 import { commitAppendIn, openAppendIn } from './postgres-append'
 import { writeLeaseIn } from './postgres-leases'
-import { announceIn, notifyWakeIn } from './postgres-notify'
+import { announceAllIn, announceIn, notifyWakeIn } from './postgres-notify'
 import { hostPresentIn, hostsPresentIn } from './postgres-presence'
 import { resolveSessionModelIn } from './postgres-session-model'
 import { markReadFactsIn, sessionDigestsIn } from './postgres-digests'
@@ -642,6 +642,10 @@ export class PostgresTx implements ControlTx {
 
   async announce(change: SessionChange): Promise<void> {
     await announceIn({ tx: this.tx, change })
+  }
+
+  async announceAll(changes: readonly SessionChange[]): Promise<void> {
+    await announceAllIn({ tx: this.tx, changes })
   }
 
   async readSessionView(sessionId: string): Promise<SessionViewRow | undefined> {

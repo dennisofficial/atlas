@@ -31,3 +31,36 @@ export const writeLeaseIn = async (params: {
   }).updateAndCount(data)
   return changed === 1
 }
+
+export type LeaseSuccession = { lease: Lease; expectedEpoch: number }
+
+export const writeLeasesIn = async (params: {
+  tx: Tx
+  successions: readonly LeaseSuccession[]
+}): Promise<ReadonlySet<string>> => {
+  if (params.successions.length === 0) return new Set()
+  const rows = JSON.stringify(
+    params.successions.map(({ lease, expectedEpoch }) => ({
+      sessionId: lease.sessionId,
+      expectedEpoch,
+      epoch: lease.epoch,
+      holderHostId: lease.holderHostId,
+      wantsHolder: lease.wantsHolder,
+      attempts: lease.attempts,
+      retryAfter: lease.retryAfter,
+    })),
+  )
+  const written = await params.tx.query(
+    params.tx.raw.sql`UPDATE "public"."Lease" l
+      SET "epoch" = v."epoch", "holderHostId" = v."holderHostId", "wantsHolder" = v."wantsHolder",
+        "attempts" = v."attempts", "retryAfter" = v."retryAfter"
+      FROM jsonb_to_recordset(${rows}::jsonb) AS v("sessionId" text, "expectedEpoch" int,
+        "epoch" int, "holderHostId" int, "wantsHolder" boolean, "attempts" int,
+        "retryAfter" timestamptz)
+      WHERE l."sessionId" = v."sessionId" AND l."epoch" = v."expectedEpoch"
+      RETURNING l."sessionId" AS "sessionId"`
+      .returnsRow({ sessionId: 'pg/text@1' })
+      .build(),
+  )
+  return new Set(written.map((row) => row.sessionId))
+}

@@ -489,6 +489,7 @@ export interface ControlTx {
   firstUnconsumedMessages(params: { sessionIds: readonly string[] }): Promise<InboxEntry[]>
   notifyWake(sessionId: string): Promise<void>
   announce(change: SessionChange): Promise<void>
+  announceAll(changes: readonly SessionChange[]): Promise<void>
   readSessionView(sessionId: string): Promise<SessionViewRow | undefined>
   readSessionViews(sessionIds: readonly string[]): Promise<SessionViewRow[]>
   writeSessionView(row: SessionViewRow): Promise<void>
