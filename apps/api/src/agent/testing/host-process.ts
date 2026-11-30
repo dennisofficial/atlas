@@ -43,6 +43,8 @@ import { rigPluginsOf } from './gated-tools'
 import { mcpConfigOfRig } from './rig-mcp-config'
 import type { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { podResizeHandlerOf } from '../../_lib/pod-resize/pod-resize-handler'
+import { HopLog } from './rig-hops'
+import { startHostProbe } from './rig-probe'
 
 const requireEnv = (name: string): string => {
   const value = process.env[name]
@@ -179,6 +181,9 @@ const scriptedStepsOf = (steps: readonly ScriptedModelStep[]): ScriptedModelStep
   })
 
 const main = async (): Promise<void> => {
+  const probePort = process.env.PROBE_PORT
+  const hops = new HopLog(probePort !== undefined)
+  if (probePort !== undefined) startHostProbe({ port: Number(probePort), hops })
   const holderLabel = requireEnv('HOLDER_ID')
   const daemonSecret = requireEnv('DAEMON_SECRET')
   const daemonUrl = requireEnv('DAEMON_URL')
@@ -208,7 +213,7 @@ const main = async (): Promise<void> => {
   tapToolOutput(liveFrames)
   const podCalls = createRedisPodCallBus({ url: requireEnv('REDIS_URL'), log })
   const wakes = startPgWakeListener({ url: requireEnv('DATABASE_DIRECT_URL'), log })
-  const bus = createHostBus({ wakes, liveFrames })
+  const bus = hops.busOf(createHostBus({ wakes, liveFrames }))
   const timers = { now: () => Date.now(), ...systemTimers }
   const sandbox = new FixedEndpointSandboxProvider({
     url: daemonUrl,
@@ -256,7 +261,10 @@ const main = async (): Promise<void> => {
           routes.length === 0
             ? plain()
             : routedModelOf({ routes, fallback: plain, fileExists: existsSync })
-        return withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId }))
+        return hops.modelOf({
+          model: withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId })),
+          sessionId,
+        })
       },
       launchDirectory: workspace,
       sandboxHome: process.env.SANDBOX_HOME,

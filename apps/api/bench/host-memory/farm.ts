@@ -1,0 +1,36 @@
+import { join } from 'node:path'
+
+import { RIG_SECRET } from '../../src/agent/testing/fault-rig'
+
+const FARM_PREFIX = 'FARM '
+const FARM_START_TIMEOUT_MS = 120_000
+
+export type Farm = { urls: Record<string, string>; stop(): void }
+
+export const startFarm = async (sessionIds: readonly string[]): Promise<Farm> => {
+  const child = Bun.spawn({
+    cmd: ['bun', join(import.meta.dir, 'daemon-farm.ts'), RIG_SECRET, ...sessionIds],
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'inherit',
+  })
+  const reader = child.stdout.getReader()
+  const decoder = new TextDecoder()
+  const deadline = Date.now() + FARM_START_TIMEOUT_MS
+  let seen = ''
+  while (Date.now() < deadline) {
+    const { done, value } = await reader.read()
+    if (done) break
+    seen += decoder.decode(value, { stream: true })
+    const line = seen.split('\n').find((entry) => entry.startsWith(FARM_PREFIX))
+    if (line !== undefined) {
+      reader.releaseLock()
+      return {
+        urls: JSON.parse(line.slice(FARM_PREFIX.length)) as Record<string, string>,
+        stop: () => child.kill('SIGKILL'),
+      }
+    }
+  }
+  child.kill('SIGKILL')
+  throw new Error(`daemon farm did not start: ${seen}`)
+}

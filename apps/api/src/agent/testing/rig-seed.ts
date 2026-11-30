@@ -108,7 +108,7 @@ const seedPrepared = async (args: {
 export type SeedSessionArgs = {
   store: ControlStorePort
   sessionId: string
-  text: string
+  text?: string | undefined
   prepared: boolean
   files?: readonly SpawnFile[] | undefined
 }
@@ -130,6 +130,7 @@ export const seedSession = async (args: SeedSessionArgs): Promise<string> => {
     if (args.prepared) {
       await seedPrepared({ plane, sessionId: args.sessionId, threadId: mainThreadId })
     }
+    if (args.text === undefined) return
     await plane.post({
       sessionId: args.sessionId,
       kind: INBOX_KIND_MESSAGE,
