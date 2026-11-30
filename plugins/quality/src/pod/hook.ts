@@ -14,6 +14,7 @@ import { qualityRegistry } from '../review/registry'
 import { prepareQualityScopes } from '../review/source'
 import { writesIntoWorkspace } from './analytics/bash-write'
 import { closedFindingProperties } from './analytics/closed-properties'
+import { QUALITY_NOTIFIED_VIEW, type QualityNotifiedState } from '../core'
 import { nudgeReactionProperties, QUALITY_NUDGE_REACTION } from './analytics/reaction-properties'
 import { reviewIdOf, type QualityNotified } from './analytics/review-links'
 import {
@@ -232,6 +233,7 @@ export const qualityNudgeReactionHook = (args: {
   name: 'quality-nudge-reaction',
   order: { stage: EStage.Observe, nudge: 20 },
   run: async ({ threadId }) => {
+    if (!args.ctx.view<QualityNotifiedState>(QUALITY_NOTIFIED_VIEW).notified) return {}
     const properties = nudgeReactionProperties({ events: await args.ctx.history(), threadId })
     for (const held of properties) {
       args.ctx.analytics.capture({

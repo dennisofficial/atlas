@@ -1,3 +1,4 @@
+import { qualityNotifiedView } from '../../core'
 import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
 import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import {
@@ -171,7 +172,7 @@ export function createRig(options: RigOptions = {}) {
     append: async () => undefined,
     notify: async () => undefined,
     ...podLogOf({
-      views: hostViewsOf({ hostViews: [], resources: [] }),
+      views: hostViewsOf({ hostViews: [qualityNotifiedView], resources: [] }),
       events: () => [...(options.events ?? [])] as unknown as RecordEvent[],
     }),
     call: async () => {
