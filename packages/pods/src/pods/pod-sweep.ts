@@ -1,4 +1,3 @@
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { Sema } from 'async-sema'
 import type {
   SandboxCredentials,
@@ -27,14 +26,8 @@ export type PodSweepPods = {
 
 export type PodPlan = { stop: string[]; delete: string[] }
 
-/**
- * Two scopes with the same key list the same pods, so sweeping both would act on one pod twice. A
- * Vercel scope is an account and project whatever token it carries; Agent37 has one platform account.
- */
-export const sweepScopeKeyOf = (credentials: SandboxCredentials): string =>
-  credentials.provider === ESandboxProvider.Vercel
-    ? `${credentials.provider}/${credentials.teamId}/${credentials.projectId}`
-    : credentials.provider
+/** Two scopes with the same key list the same pods, so sweeping both would act on one pod twice. */
+export const sweepScopeKeyOf = (credentials: SandboxCredentials): string => credentials.provider
 
 export function uniqueScopes(scopes: readonly PodSweepScope[]): PodSweepScope[] {
   const seen = new Set<string>()
@@ -111,9 +104,7 @@ export async function sweepPods(args: {
   pods: PodSweepPods
   fence: PodFence
   onRetired?: ((args: { podSessionId: string }) => Promise<void>) | undefined
-  onStopped?:
-    | ((args: { podSessionId: string; cpuCumulativeMs?: number | undefined }) => Promise<void>)
-    | undefined
+  onStopped?: ((args: { podSessionId: string }) => Promise<void>) | undefined
   endTerminals?: ((args: { podSessionIds: readonly string[] }) => Promise<number>) | undefined
   now: Date
   dryRun: boolean
@@ -162,26 +153,15 @@ export async function sweepPods(args: {
       sandboxSessionId: podSessionId,
       credentials: scope.credentials,
     })
-    const cpuCumulativeMsBeforeRetire = async (
-      podSessionId: string,
-    ): Promise<number | undefined> => {
-      try {
-        return await scope.sandbox.activeCpuMs({ target: targetOf(podSessionId) })
-      } catch {
-        return undefined
-      }
-    }
     const retire = async (work: {
       podSessionId: string
       stopOrDelete: (target: ReturnType<typeof targetOf>) => Promise<void>
       count: () => void
     }): Promise<void> => {
       try {
-        let cpuCumulativeMs: number | undefined
         const outcome = await args.fence({
           podSessionId: work.podSessionId,
           act: async () => {
-            cpuCumulativeMs = await cpuCumulativeMsBeforeRetire(work.podSessionId)
             await work.stopOrDelete(targetOf(work.podSessionId))
           },
         })
@@ -189,10 +169,7 @@ export async function sweepPods(args: {
           summary.kept += 1
           return
         }
-        await args.onStopped?.({
-          podSessionId: work.podSessionId,
-          ...(cpuCumulativeMs === undefined ? {} : { cpuCumulativeMs }),
-        })
+        await args.onStopped?.({ podSessionId: work.podSessionId })
         work.count()
         swept.push(work.podSessionId)
       } catch (failure) {

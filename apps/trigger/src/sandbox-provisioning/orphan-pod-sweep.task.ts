@@ -19,9 +19,9 @@ const podScopesOf = async (): Promise<PodSweepScope[]> => {
   const env = readPodsEnv()
   const sandbox = sandboxProvidersOf({ env, db })
   const scopes: PodSweepScope[] = []
-  for (const provider of [ESandboxProvider.Vercel, ESandboxProvider.Agent37]) {
-    const credentials = platformCredentialsOf({ provider, env })
-    if ('configured' in credentials) continue
+  const credentials = platformCredentialsOf({ env })
+  if (!('configured' in credentials)) {
+    const provider = ESandboxProvider.Agent37
     scopes.push({ label: `platform/${provider}`, credentials, sandbox: sandbox.for(provider) })
   }
   return uniqueScopes(scopes)

@@ -14,7 +14,11 @@ import {
 } from '@dltech/atlas-host'
 
 import type { AgentHostConfig, ConfigSource } from '../../config/agent-host-config'
-import { SandboxProviderUnavailableError } from '@dltech/atlas-pods/sandbox/provider-registry'
+import {
+  sandboxRegistryOf,
+  SandboxProviderUnavailableError,
+  type SandboxProviderRegistry,
+} from '@dltech/atlas-pods/sandbox/provider-registry'
 import {
   SandboxProvider,
   type DaemonEndpoint,
@@ -44,12 +48,10 @@ const configured = (over: Partial<AgentHostConfig> = {}): AgentHostConfig => ({
   rotation: { autoRotateAtPercent: 85 },
   sandbox: {
     configured: true,
-    provider: ESandboxProvider.Vercel,
+    provider: ESandboxProvider.Agent37,
     credentials: {
-      provider: ESandboxProvider.Vercel,
-      token: 'vt',
-      teamId: 'team',
-      projectId: 'proj',
+      provider: ESandboxProvider.Agent37,
+      apiKey: 'test-key',
     },
   },
   workspace: { remoteUrl: null, baseBranch: null, additionalRepos: [], setupScript: '' },
@@ -150,6 +152,7 @@ const testTimers: HostTimers = { now: () => Date.now(), ...systemTimers }
 const makeFactory = (args: {
   api: ConfigSource & { issue(): Promise<never> }
   sandbox: FakeSandbox
+  registry?: SandboxProviderRegistry | undefined
   modelFor?: Parameters<typeof createSessionRuntimeFactory>[0]['modelFor']
   launchDirectory?: string | undefined
 }) =>
@@ -157,7 +160,7 @@ const makeFactory = (args: {
     config: args.api,
     tokens: args.api,
     github: { read: async () => null },
-    sandbox: singleProviderRegistry(args.sandbox),
+    sandbox: args.registry ?? singleProviderRegistry(args.sandbox),
     daemonSecret: 'secret-1',
     timers: testTimers,
     ...(args.modelFor === undefined ? {} : { modelFor: args.modelFor }),
@@ -165,14 +168,14 @@ const makeFactory = (args: {
   })
 
 describe('createSessionRuntimeFactory', () => {
-  it('throws a typed error when vercel is not configured', async () => {
+  it('throws a typed error when the sandbox is not configured', async () => {
     const factory = makeFactory({
       api: apiOf(
         configured({
           sandbox: {
             configured: false,
-            provider: ESandboxProvider.Vercel,
-            gap: 'connect a vercel account',
+            provider: ESandboxProvider.Agent37,
+            gap: 'platform credential missing',
           },
         }),
       ),
@@ -186,7 +189,7 @@ describe('createSessionRuntimeFactory', () => {
       signal: new AbortController().signal,
     })
     await expect(promise).rejects.toBeInstanceOf(SandboxNotConfiguredError)
-    await expect(promise).rejects.toThrow('connect a vercel account')
+    await expect(promise).rejects.toThrow('platform credential missing')
   })
 
   it('fails loudly when the pinned provider has no registered adapter', async () => {
@@ -202,6 +205,7 @@ describe('createSessionRuntimeFactory', () => {
         }),
       ),
       sandbox,
+      registry: sandboxRegistryOf(new Map()),
     })
     const promise = factory({
       sessionId: 's-agent37',
@@ -440,12 +444,10 @@ describe('createSessionRuntimeFactory', () => {
         configured({
           sandbox: {
             configured: true,
-            provider: ESandboxProvider.Vercel,
+            provider: ESandboxProvider.Agent37,
             credentials: {
-              provider: ESandboxProvider.Vercel,
-              token: 'vt',
-              teamId: 'team',
-              projectId: 'proj',
+              provider: ESandboxProvider.Agent37,
+              apiKey: 'test-key',
             },
             vcpus: 4,
             memoryGb: 16,
@@ -472,12 +474,10 @@ describe('createSessionRuntimeFactory', () => {
         configured({
           sandbox: {
             configured: true,
-            provider: ESandboxProvider.Vercel,
+            provider: ESandboxProvider.Agent37,
             credentials: {
-              provider: ESandboxProvider.Vercel,
-              token: 'vt',
-              teamId: 'team',
-              projectId: 'proj',
+              provider: ESandboxProvider.Agent37,
+              apiKey: 'test-key',
             },
             vcpus: 2,
             memoryGb: 4,

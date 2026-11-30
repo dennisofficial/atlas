@@ -7,10 +7,10 @@ export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
     name: "atlas",
     description: "Handbook to the Atlas harness: set up a repo or home for Atlas, configure and troubleshoot Atlas Cloud settings, ATLAS_HOME, repo instructions (AGENTS.md) and Cloud personal instructions, skills and agent types under .agents, Cloud MCP servers, .atlas/services.yaml (service_start, needs, preview URLs, PORT), worktrees, Atlas Cloud sandboxes and their project setup script and secrets, /container, parked sessions, cloud logs, and OAuth sign-in callbacks from a preview through callback.byatlas.dev.",
     updatedAt: "1970-01-01T00:00:00.000Z",
-    entry: { path: 'SKILL.md', digest: "939f3fb50c47a31ce80642e0c62d9ace7ea93c19ecb8fdb51be6ff8972d6f05b", sizeBytes: 4863 },
+    entry: { path: 'SKILL.md', digest: "e7fb2c33bf5ca0b44f17426a09ac22357edfe351a4796774c5299af91959a1d8", sizeBytes: 4856 },
     files: [
       { path: "references/cloud-config.md", digest: "922e72608ee87f2931afebc1875bffdf10ad64de5823c31e3135dbfa27541199", sizeBytes: 3418, isText: true },
-      { path: "references/cloud.md", digest: "094b465f1055bf1e18cd32f13acda323b1053e4f5da612b3c8f682124f3ba5a1", sizeBytes: 8377, isText: true },
+      { path: "references/cloud.md", digest: "1604a8eabc766b30e949671d25015fc31fb125a0b6ddc5d0a9f3fd3c8789e79f", sizeBytes: 8167, isText: true },
       { path: "references/config.md", digest: "80806ed8cfe20058962ab011cdb45ad4270f8c1315cb03a2b5a5fdea8d4d6bc9", sizeBytes: 8971, isText: true },
       { path: "references/services.md", digest: "7bd259fe4f48b8454bd48957315eac3b1ac0c7f6383d49b460e74aed399cb170", sizeBytes: 12639, isText: true },
       { path: "references/worktrees.md", digest: "47d2646631eac4d470e6417239789da1cd2f5c81a6a04c7d49b243cf81da5c02", sizeBytes: 5988, isText: true },

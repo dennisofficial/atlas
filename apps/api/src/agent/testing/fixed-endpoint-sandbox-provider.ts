@@ -11,7 +11,7 @@ import {
   type SandboxTarget,
   type PodResizeOutcome,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
-import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/vercel-names'
+import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 
 export class FixedEndpointSandboxProvider extends SandboxProvider {
   constructor(

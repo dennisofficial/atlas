@@ -20,7 +20,6 @@ type RunRow = {
   startedAt: Date
   endedAt: Date | null
   activeCpuMs: number | null
-  cpuBaselineMs: number | null
   awakeMs: number | null
   costUsd: number | null
   costSource: string | null
@@ -50,7 +49,6 @@ const rowOf = (row: RunRow): SandboxRunRow => ({
   startedAt: row.startedAt.getTime(),
   endedAt: row.endedAt?.getTime() ?? null,
   activeCpuMs: row.activeCpuMs,
-  cpuBaselineMs: row.cpuBaselineMs,
   awakeMs: row.awakeMs,
   costUsd: row.costUsd,
   costSource: costSourceOf(row.costSource),
@@ -109,7 +107,6 @@ export class PostgresSandboxRunStore implements SandboxRunStore {
         startedAt: new Date(params.at),
         endedAt: null,
         activeCpuMs: null,
-        cpuBaselineMs: params.cpuBaselineMs ?? null,
         awakeMs: null,
         costUsd: null,
         costSource: null,

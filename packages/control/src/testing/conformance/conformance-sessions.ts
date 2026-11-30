@@ -111,29 +111,16 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
     describe('pod resize waiting', () => {
       const waitAt = after({ iso: T0, offsetMs: 1000 })
       const podThread = `t-${SESSION}`
-      const VERCEL_SIZING = {
+      const AGENT37_SIZING = {
         cap: 8,
         offered: [
-          { vcpus: 1, memoryGb: 2 },
           { vcpus: 2, memoryGb: 4 },
           { vcpus: 4, memoryGb: 8 },
-          { vcpus: 6, memoryGb: 12 },
-          { vcpus: 8, memoryGb: 16 },
+          { vcpus: 4, memoryGb: 16 },
+          { vcpus: 4, memoryGb: 32 },
+          { vcpus: 8, memoryGb: 64 },
         ],
-        unavailable: [
-          { shape: { vcpus: 10, memoryGb: 20 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 12, memoryGb: 24 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 14, memoryGb: 28 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 16, memoryGb: 32 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 18, memoryGb: 36 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 20, memoryGb: 40 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 22, memoryGb: 44 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 24, memoryGb: 48 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 26, memoryGb: 52 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 28, memoryGb: 56 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 30, memoryGb: 60 }, reason: 'Needs Enterprise plan' },
-          { shape: { vcpus: 32, memoryGb: 64 }, reason: 'Needs Enterprise plan' },
-        ],
+        unavailable: [],
       }
 
       const podOf = async (): Promise<unknown> =>
@@ -155,7 +142,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredVcpus: 4,
           phase: 'waiting',
           power: { phase: 'asleep' },
-          sizing: VERCEL_SIZING,
+          sizing: AGENT37_SIZING,
         })
 
         expect(
@@ -174,7 +161,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredVcpus: 4,
           phase: 'steady',
           power: { phase: 'asleep' },
-          sizing: VERCEL_SIZING,
+          sizing: AGENT37_SIZING,
         })
       })
 
@@ -193,7 +180,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredVcpus: 8,
           phase: 'resizing',
           power: { phase: 'asleep' },
-          sizing: VERCEL_SIZING,
+          sizing: AGENT37_SIZING,
         })
         expect(second).toBe(first + 1)
       })
@@ -215,7 +202,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           phase: 'failed',
           error: 'no sandbox',
           power: { phase: 'asleep' },
-          sizing: VERCEL_SIZING,
+          sizing: AGENT37_SIZING,
         })
       })
 
@@ -254,7 +241,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredVcpus: 2,
           phase: 'steady',
           power: { phase: 'asleep' },
-          sizing: VERCEL_SIZING,
+          sizing: AGENT37_SIZING,
         })
       })
 
@@ -369,7 +356,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
     it('pins the sandbox provider and credential source and stores the instance id', async () => {
       await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
       const row = await plane.readSession({ sessionId: SESSION })
-      expect(row?.sandboxProvider).toBe('vercel')
+      expect(row?.sandboxProvider).toBe('agent37')
       expect(row?.credentialSource).toBe('platform')
       expect(row?.sandboxInstanceId).toBeNull()
 

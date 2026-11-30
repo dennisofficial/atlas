@@ -52,11 +52,6 @@ describe('the actual pod shape in the session view', () => {
     expect(podStatusOf(rowOf({ podDesiredDiskGb: 40 }))?.diskGb).toBe(40)
   })
 
-  it('reports a recorded disk whatever the provider', () => {
-    expect(podStatusOf(rowOf({ sandboxProvider: 'vercel' }))?.diskGb).toBeUndefined()
-    expect(podStatusOf(rowOf({ sandboxProvider: 'vercel', podDesiredDiskGb: 40 }))?.diskGb).toBe(40)
-  })
-
   it('keeps the cpu of a pod recorded before its memory was stored, without inventing a memory', () => {
     const pod = podStatusOf(rowOf({ podActualVcpus: 4 }))
 
@@ -67,13 +62,6 @@ describe('the actual pod shape in the session view', () => {
   it('fills the memory of an agent37 pod whose cpu has one memory', () => {
     expect(podStatusOf(rowOf({ podActualVcpus: 8 }))?.shape).toEqual({ vcpus: 8, memoryGb: 64 })
     expect(podStatusOf(rowOf({ podActualVcpus: 2 }))?.shape).toEqual({ vcpus: 2, memoryGb: 4 })
-  })
-
-  it('fills the memory of a vercel pod from the two gigabytes a cpu gets', () => {
-    expect(podStatusOf(rowOf({ sandboxProvider: 'vercel', podActualVcpus: 6 }))?.shape).toEqual({
-      vcpus: 6,
-      memoryGb: 12,
-    })
   })
 
   it('reports the memory a pod recorded, over the one its cpu implies', () => {

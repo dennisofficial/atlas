@@ -1,9 +1,7 @@
 import { Archive, ArchiveRestore, CalendarClock, CircleCheck, Pin, RotateCcw } from 'lucide-react'
 import Link from 'next/link'
 
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { NamingTitle } from '@dltech/atlas-ui/ai/naming-title'
-import { Badge } from '@dltech/atlas-ui/components/badge'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 import type { WireThread } from '@dltech/atlas-wire/web'
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
@@ -23,9 +21,6 @@ import { CompactWorkIcon, ThreadWorkSummary } from './thread-pr-presentation'
 import { EThreadStatus, isUnread, isWorking, threadStatusOf } from './thread-status'
 import { sessionHref } from './session-rows'
 import { isSessionUnread, statusIconOf, type RowView } from './row-status'
-
-const MARKER_CLASS =
-  'h-4 shrink-0 px-1 font-mono text-[10px] font-normal text-muted-foreground group-data-[collapsible=icon]:hidden'
 
 export interface ThreadRowBodyProps {
   thread: WireThread
@@ -160,11 +155,6 @@ export function ThreadRowBody({
               className={cn('flex-1', working && 'shimmer motion-reduce:shimmer-none')}
             />
           </span>
-          {view?.sandboxProvider === ESandboxProvider.Vercel ? (
-            <Badge variant="outline" data-sandbox-provider="vercel" className={MARKER_CLASS}>
-              Vercel
-            </Badge>
-          ) : null}
           {view?.routineId === undefined ? null : (
             <CalendarClock
               data-engine-tag="routine"

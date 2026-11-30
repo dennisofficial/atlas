@@ -73,7 +73,7 @@ export const createSessionParams = (params: {
   ...params,
   userId: USER,
   projectId: PROJECT,
-  sandboxProvider: 'vercel',
+  sandboxProvider: 'agent37',
   sandboxInstanceId: null,
 })
 

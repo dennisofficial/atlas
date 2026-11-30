@@ -29,7 +29,7 @@ const BOOT_STEP_SPECS: BootStepSpec[] = [
     label: 'Provisioning sandbox',
     startMs: 0,
     durationMs: 2800,
-    detail: (p) => (p < 1 ? 'Vercel, iad1, 4 vCPU' : 'Vercel, iad1, 4 vCPU, ready'),
+    detail: (p) => (p < 1 ? 'Agent37, us, 4 vCPU' : 'Agent37, us, 4 vCPU, ready'),
   },
   {
     id: 'serve',

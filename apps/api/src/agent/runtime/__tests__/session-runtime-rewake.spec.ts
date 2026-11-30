@@ -46,12 +46,10 @@ const config: AgentHostConfig = {
   rotation: { autoRotateAtPercent: 85 },
   sandbox: {
     configured: true,
-    provider: ESandboxProvider.Vercel,
+    provider: ESandboxProvider.Agent37,
     credentials: {
-      provider: ESandboxProvider.Vercel,
-      token: 'vt',
-      teamId: 'team',
-      projectId: 'proj',
+      provider: ESandboxProvider.Agent37,
+      apiKey: 'test-key',
     },
   },
   workspace: { remoteUrl: null, baseBranch: null, additionalRepos: [], setupScript: '' },

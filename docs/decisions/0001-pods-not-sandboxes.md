@@ -25,3 +25,5 @@ an "orb", the vocabulary would encode location, and the harness is meant to be l
   `v1_archive` schema, `/v1/sandboxes/*` is gone, and the pod vocabularies that survive are
   `packages/pods` and `apps/daemon`.
 - Podman and Kubernetes already use "pod" for a group of containers. Here a pod is one container.
+
+Superseded 2026-11-30: Vercel sandbox provider removed; Agent37 only.

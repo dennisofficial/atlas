@@ -3,13 +3,9 @@ import {
   podShapeAllowed,
   podShapeLabel,
   podShapeOfferedAt,
-  podSizingOf,
   type PodShape,
   type PodSizing,
 } from '@dltech/atlas-core'
-
-export const podSizingLimitOf = (args: { sandboxProvider: string }): PodSizing =>
-  podSizingOf({ sandboxProvider: args.sandboxProvider })
 
 const reasonOf = (args: { shape: PodShape; sizing: PodSizing }): string => {
   const { shape, sizing } = args

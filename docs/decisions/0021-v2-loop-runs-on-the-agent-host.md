@@ -169,3 +169,5 @@ already said "kept"; the code keeps it:
   `DRAIN_HANDOFF_BUDGET_MS` (260 s: a 240 s cap plus a 20 s hand-back margin), under Render's 300 s
   `maxShutdownDelaySeconds` (`apps/api/src/agent/host/shutdown-sequence.ts:37`). A handoff that
   outlives the budget is ended by the platform, and the epoch fence keeps the record from forking.
+
+Superseded 2026-11-30: Vercel sandbox provider removed; Agent37 only.

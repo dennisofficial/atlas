@@ -1,12 +1,10 @@
 import {
   AGENT37_POD_SHAPES,
-  AGENT37_SANDBOX_PROVIDER,
   messageAfterFailureOf,
   queuedSinceOfInbox,
   type PodShape,
   podPowerOf,
   podSizingOf,
-  SANDBOX_MEMORY_GB_PER_VCPU,
   sessionViewOf,
   setupRunningOf,
   type Lease,
@@ -39,6 +37,7 @@ import type {
 } from './port'
 import { runningCommandsIn } from './command-rows'
 import { commandsOf, queuedRowsOf } from './queued-messages'
+import { sandboxProviderOfStored } from './sandbox-provider'
 import { ensureSessionViewIn, usableState } from './session-view-ops'
 import { listSubscriptionsIn } from './subscription-ops'
 
@@ -152,12 +151,9 @@ const shapeOf = (row: { vcpus: number | null; memoryGb: number | null }): PodSha
     ? undefined
     : { vcpus: row.vcpus, memoryGb: row.memoryGb }
 
-const exactMemoryOf = (args: { sandboxProvider: string; vcpus: number }): number | null => {
-  if (args.sandboxProvider !== AGENT37_SANDBOX_PROVIDER) {
-    return args.vcpus * SANDBOX_MEMORY_GB_PER_VCPU
-  }
+const exactMemoryOf = (vcpus: number): number | null => {
   const memories = new Set(
-    AGENT37_POD_SHAPES.filter((shape) => shape.vcpus === args.vcpus).map((shape) => shape.memoryGb),
+    AGENT37_POD_SHAPES.filter((shape) => shape.vcpus === vcpus).map((shape) => shape.memoryGb),
   )
   return memories.size === 1 ? ([...memories][0] ?? null) : null
 }
@@ -166,9 +162,7 @@ const actualShapeOf = (session: ControlSessionRow): PodShapeViewOutput | undefin
   if (session.podActualVcpus === null) return undefined
   return {
     vcpus: session.podActualVcpus,
-    memoryGb:
-      session.podActualMemoryGb ??
-      exactMemoryOf({ sandboxProvider: session.sandboxProvider, vcpus: session.podActualVcpus }),
+    memoryGb: session.podActualMemoryGb ?? exactMemoryOf(session.podActualVcpus),
   }
 }
 
@@ -196,7 +190,7 @@ export const podStatusOf = (session: ControlSessionRow | undefined): SessionStat
     ...(diskGb === undefined ? {} : { diskGb }),
     phase,
     ...(session.podResizeError === null ? {} : { error: session.podResizeError }),
-    sizing: podSizingOf({ sandboxProvider: session.sandboxProvider }),
+    sizing: podSizingOf(),
   }
 }
 
@@ -216,7 +210,7 @@ const sandboxChoiceOf = (
 ): Pick<SessionStatusOutput, 'sandboxProvider' | 'credentialSource'> => {
   if (session === undefined) return {}
   return {
-    sandboxProvider: session.sandboxProvider as SessionStatusOutput['sandboxProvider'],
+    sandboxProvider: sandboxProviderOfStored(session.sandboxProvider),
     credentialSource: session.credentialSource as SessionStatusOutput['credentialSource'],
   }
 }

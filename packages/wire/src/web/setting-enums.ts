@@ -11,7 +11,6 @@ export {
   EFileIconStyle,
   EImageModelWire,
   ETheme,
-  EVercelPlan,
   EVerdictTiming,
   effortOrInheritSchema,
   effortSchema,
@@ -21,16 +20,10 @@ export {
   podShapeOfSetting,
   QUIET_HOUR_PATTERN,
   SANDBOX_DISK_GB_SIZES,
-  SANDBOX_MEMORY_GB_PER_VCPU,
-  SANDBOX_VCPU_PLAN_CAP_NOTE,
   SANDBOX_VCPU_SIZES,
   sandboxDiskGbSchema,
   sandboxMemoryGbSchema,
-  sandboxSizesOfPlan,
   sandboxVcpusSchema,
-  VERCEL_PLAN_MAX_VCPUS,
-  vercelPlanCapNote,
-  vercelPlanSchema,
 } from '@dltech/atlas-core'
 
 export type { Agent37SizeOption } from '@dltech/atlas-core'

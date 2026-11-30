@@ -110,7 +110,6 @@ const view = (overrides: Partial<RowView> = {}): RowView => ({
   branch: undefined,
   pullRequest: undefined,
   routineId: undefined,
-  sandboxProvider: undefined,
   lastAssistantSeq: 5,
   readSeq: null,
   ...overrides,

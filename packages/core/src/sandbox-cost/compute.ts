@@ -26,7 +26,6 @@ export type SandboxRunRow = {
   startedAt: number
   endedAt: number | null
   activeCpuMs: number | null
-  cpuBaselineMs: number | null
   awakeMs: number | null
   costUsd: number | null
   costSource: ESandboxCostSource | null
@@ -60,19 +59,9 @@ const usageOf = (row: SandboxRunRow, endedAt: number): SandboxRunUsage => ({
   ...(row.awakeMs === null ? {} : { awakeMs: row.awakeMs }),
 })
 
-const liveCpuMsOf = (args: {
-  row: SandboxRunRow
-  cumulativeCpuMs: number | undefined
-}): number | undefined => {
-  if (args.row.activeCpuMs !== null) return undefined
-  if (args.cumulativeCpuMs === undefined) return undefined
-  return Math.max(0, Math.round(args.cumulativeCpuMs - (args.row.cpuBaselineMs ?? 0)))
-}
-
 export const sandboxComputeOf = (args: {
   rows: readonly SandboxRunRow[]
   now: number
-  cumulativeCpuMs?: number | undefined
 }): SandboxCompute => {
   let total = 0
   let seen = false
@@ -87,7 +76,6 @@ export const sandboxComputeOf = (args: {
     total += estimateSandboxRunCostUsd({
       run: usageOf(row, row.endedAt ?? args.now),
       now: args.now,
-      activeCpuMs: liveCpuMsOf({ row, cumulativeCpuMs: args.cumulativeCpuMs }),
     })
   }
   if (!seen) return { costUsd: null, running: false, tick: null }

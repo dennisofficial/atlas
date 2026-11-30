@@ -11,34 +11,29 @@ Values live in the api's committed dotenvx tier files at `apps/api/.env.<tier>.e
 no tiers of its own. A service holds only `DOTENV_PRIVATE_KEY_PRODUCTION_ENC`. Add a value with
 `dotenvx set KEY value -f apps/api/.env.<tier>.enc -fk apps/api/.env.keys` in every tier.
 
-| Var                                  | Required | Default                              |
-| ------------------------------------ | -------- | ------------------------------------ |
-| `DATABASE_URL`                       | yes      | —                                    |
-| `DATABASE_DIRECT_URL`                | yes      | —                                    |
-| `REDIS_URL`                          | yes      | —                                    |
-| `DAEMON_SECRET`                      | yes      | —                                    |
-| `SECRETS_ENCRYPTION_KEY`             | yes      | —                                    |
-| `ATLAS_API_ORIGIN`                   | yes      | —                                    |
-| `CLOUDFLARE_API_TOKEN`               | yes      | —                                    |
-| `CLOUDFLARE_ACCOUNT_ID`              | yes      | —                                    |
-| `CLOUDFLARE_ZONE_ID`                 | yes      | —                                    |
-| `PREVIEW_DOMAIN`                     | no       | `byatlas.dev`                        |
-| `AGENT_HOST_PUBLIC_URL`              | no       | `https://api.byatlas.io`             |
-| `ATLAS_SANDBOX_IMAGE`                | no       | `atlas-sandbox:latest`               |
-| `ATLAS_DAEMON_BUNDLE`                | no       | `apps/daemon/bin/daemon.js`          |
-| `BLOB_READ_WRITE_TOKEN`              | no       | —                                    |
-| `JINA_API_KEY`                       | no       | — (`web_search` answers it has none) |
-| `VERCEL_OAUTH_CLIENT_ID` / `_SECRET` | no       | —                                    |
-| `PLATFORM_VERCEL_TOKEN`              | no       | —                                    |
-| `PLATFORM_VERCEL_TEAM_ID`            | no       | —                                    |
-| `PLATFORM_VERCEL_PROJECT_ID`         | no       | —                                    |
-| `AGENT37_API_KEY`                    | no       | —                                    |
-| `AGENT37_TEMPLATE_ID`                | no       | —                                    |
-| `AGENT37_CPU`                        | no       | 2                                    |
-| `AGENT37_MEMORY_GB`                  | no       | 4                                    |
-| `AGENT37_DISK_GB`                    | no       | 20                                   |
-| `PORT`                               | no       | 10000 (Render sets it)               |
-| `TRUSTED_ORIGINS`                    | no       | empty: any Origin; else a comma list |
+| Var                      | Required | Default                              |
+| ------------------------ | -------- | ------------------------------------ |
+| `DATABASE_URL`           | yes      | —                                    |
+| `DATABASE_DIRECT_URL`    | yes      | —                                    |
+| `REDIS_URL`              | yes      | —                                    |
+| `DAEMON_SECRET`          | yes      | —                                    |
+| `SECRETS_ENCRYPTION_KEY` | yes      | —                                    |
+| `ATLAS_API_ORIGIN`       | yes      | —                                    |
+| `CLOUDFLARE_API_TOKEN`   | yes      | —                                    |
+| `CLOUDFLARE_ACCOUNT_ID`  | yes      | —                                    |
+| `CLOUDFLARE_ZONE_ID`     | yes      | —                                    |
+| `PREVIEW_DOMAIN`         | no       | `byatlas.dev`                        |
+| `AGENT_HOST_PUBLIC_URL`  | no       | `https://api.byatlas.io`             |
+| `ATLAS_DAEMON_BUNDLE`    | no       | `apps/daemon/bin/daemon.js`          |
+| `BLOB_READ_WRITE_TOKEN`  | no       | —                                    |
+| `JINA_API_KEY`           | no       | — (`web_search` answers it has none) |
+| `AGENT37_API_KEY`        | no       | —                                    |
+| `AGENT37_TEMPLATE_ID`    | no       | —                                    |
+| `AGENT37_CPU`            | no       | 2                                    |
+| `AGENT37_MEMORY_GB`      | no       | 4                                    |
+| `AGENT37_DISK_GB`        | no       | 20                                   |
+| `PORT`                   | no       | 10000 (Render sets it)               |
+| `TRUSTED_ORIGINS`        | no       | empty: any Origin; else a comma list |
 
 `ATLAS_API_ORIGIN` is handed to each sandbox as `ATLAS_CLOUD_URL`. The agent itself calls the API for
 nothing. `CLOUDFLARE_*` is what the agent uses to mint preview
@@ -49,7 +44,7 @@ so production keeps it at `https://api.byatlas.io`.
 registers from `ghcr.io/dennisofficial/atlas-sandbox` (name `atlas-sandbox`, `default_port` 47300, the daemon port).
 The `publish` job in `.github/workflows/sandbox-image.yml` runs that script on the run that pushes a
 new image digest, pinning the digest it just published. The template's digest therefore moves together
-with the image the Vercel provider gets, and a run whose image is identical re-pins nothing.
+with the image the sandbox image workflow publishes, and a run whose image is identical re-pins nothing.
 A create hands the instance `ATLAS_DAEMON_BUNDLE_URL` (this host's `/agent/daemon/bundle`). The
 image's entrypoint then boots the daemon at PID 1. An Agent37 instance stops when its image's main
 command exits, so `atlas-boot.sh` has to stay PID 1. The template's entrypoint must never be set to

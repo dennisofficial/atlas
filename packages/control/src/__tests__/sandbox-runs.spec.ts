@@ -31,7 +31,6 @@ const memoryStoreOf = (): SandboxRunStore & { rows: SandboxRunRow[] } => {
         startedAt: params.at,
         endedAt: null,
         activeCpuMs: null,
-        cpuBaselineMs: params.cpuBaselineMs ?? null,
         awakeMs: null,
         costUsd: null,
         costSource: null,
@@ -89,19 +88,7 @@ describe('sandbox run recorder', () => {
     expect(store.rows[0]?.startedAt).toBe(0)
   })
 
-  test('closing measures the cpu since the baseline', async () => {
-    const store = memoryStoreOf()
-    const recorder = recorderOf(store)
-    await recorder.open({ ...openParams, cpuBaselineMs: 2_000 })
-    await recorder.close({ sessionId: 'ses-1', at: 60_000, cpuCumulativeMs: 62_000 })
-    const row = store.rows[0]
-    expect(row?.endedAt).toBe(60_000)
-    expect(row?.activeCpuMs).toBe(60_000)
-    expect(row?.costSource).toBe(ESandboxCostSource.Measured)
-    expect(row?.costUsd).toBeCloseTo((0.128 * 60_000) / HOUR + (0.0212 * 8 * 60_000) / HOUR, 9)
-  })
-
-  test('closing without cpu figures stores an estimate', async () => {
+  test('closing a run with no stored cpu stores an estimate', async () => {
     const store = memoryStoreOf()
     const recorder = recorderOf(store)
     await recorder.open(openParams)

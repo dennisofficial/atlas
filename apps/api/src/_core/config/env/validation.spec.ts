@@ -55,7 +55,7 @@ describe('envConfigValidation', () => {
     expect(error?.message).toContain('DATABASE_URL')
   })
 
-  it('boots a deployed tier that has no Vercel credentials', () => {
+  it('boots a deployed tier', () => {
     const { error } = validate({ ...VALID_ENV, APP_TIER: 'production' })
     expect(error).toBeUndefined()
   })

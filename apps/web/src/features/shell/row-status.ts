@@ -1,6 +1,6 @@
 import { ESessionDisplay, isSessionUnreadOf, sessionDisplayOf } from '@dltech/atlas-client/stream'
 import type { ESessionStatus } from '@dltech/atlas-core'
-import type { ESandboxProvider, ESandboxStatus } from '@dltech/atlas-protocol'
+import type { ESandboxStatus } from '@dltech/atlas-protocol'
 
 import type { PullRequestEntry } from '@/features/threads/data/pull-request-entries'
 
@@ -12,7 +12,6 @@ export type RowView = {
   branch: string | undefined
   pullRequest: PullRequestEntry | undefined
   routineId: string | undefined
-  sandboxProvider: ESandboxProvider | undefined
   lastAssistantSeq: number
   readSeq: number | null
 }

@@ -68,8 +68,8 @@ const sourceWithRepo = (remoteUrl: string): ConfigSource => ({
       rotation: { autoRotateAtPercent: 85 },
       sandbox: {
         configured: true,
-        provider: ESandboxProvider.Vercel,
-        credentials: { provider: ESandboxProvider.Vercel, token: '', teamId: '', projectId: '' },
+        provider: ESandboxProvider.Agent37,
+        credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test-key' },
       },
       workspace: { remoteUrl, baseBranch: null, additionalRepos: [], setupScript: '' },
       skills: [],

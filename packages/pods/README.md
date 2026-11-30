@@ -1,13 +1,13 @@
 # @dltech/atlas-pods
 
-The sandbox provider layer and the pod job logic that runs: the Vercel and Agent37 adapters,
+The sandbox provider layer and the pod job logic that runs: the Agent37 adapter,
 the pod sleep, resize, disk-grow and orphan sweeps, the control-plane plugin list, and the env
 they read. `apps/api` and `apps/trigger` both use it. It has no framework import.
 
 ## Owns
 
-- The `SandboxProvider` port and the two adapters that implement it.
-- The sandbox provider registry, daemon launch, and the sandbox run-close bookkeeping.
+- The `SandboxProvider` port and the Agent37 adapter that implements it.
+- The sandbox provider registry and the sandbox run-close bookkeeping.
 - Reading a session's `SandboxConfig` from the database and the platform credentials.
 - The pod job bodies: sleep, resize, disk grow, and the agent37 usage reconcile.
 - The pod identity rules (`pods`, `podStillRetirable`) and the pod sweep.
@@ -34,10 +34,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 - `readPodsEnv(env?)` reads `PodsEnv` and throws `PodsEnvError` naming every missing var.
 - Required: `DAEMON_SECRET`, `SECRETS_ENCRYPTION_KEY`, `ATLAS_API_ORIGIN`.
-- A partial `PLATFORM_VERCEL_*` triple is an error.
-- Optional: `PLATFORM_VERCEL_TOKEN`/`_TEAM_ID`/`_PROJECT_ID`, `AGENT37_API_KEY`/`AGENT37_TEMPLATE_ID`,
-  `AGENT37_CPU`, `AGENT37_MEMORY_GB`, `AGENT37_DISK_GB`, `ATLAS_SANDBOX_IMAGE`,
-  `ATLAS_DAEMON_BUNDLE`, `AGENT_HOST_PUBLIC_URL`.
+- Optional: `AGENT37_API_KEY`/`AGENT37_TEMPLATE_ID`, `AGENT37_CPU`, `AGENT37_MEMORY_GB`,
+  `AGENT37_DISK_GB`, `ATLAS_DAEMON_BUNDLE`, `AGENT_HOST_PUBLIC_URL`.
 
 ### Reach a sandbox
 
@@ -47,7 +45,6 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `podSleeperOf({ env, db })` and `podResizerOf({ env, db })` wire the registry and the config
   source for a pod. Both throw `SandboxNotConfiguredError` when the session has no usable
   credential.
-- `sandboxLiveCpuMs({ sessionId })` reads the Vercel CPU series from a 30 s cache.
 - A `DaemonEndpoint` carries `start`: `EPodStart` says the wake created the pod, woke it,
   repaired a crash loop, or found it already `running`. Agent37 also returns optional `stages`:
   `instanceStartMs` measures start to running (zero if already running), and `daemonReadyMs`

@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-import type { SandboxCredentials } from '../../sandbox/sandbox-provider'
 import { planPods, uniqueScopes } from '../pod-sweep'
 import {
   AGENT37_CREDENTIALS,
@@ -82,48 +80,13 @@ describe('planPods', () => {
 })
 
 describe('uniqueScopes', () => {
-  const vercelCredentials = (args: {
-    teamId: string
-    projectId: string
-    token: string
-  }): SandboxCredentials => ({
-    provider: ESandboxProvider.Vercel,
-    token: args.token,
-    teamId: args.teamId,
-    projectId: args.projectId,
-  })
-  const vercelScope = (label: string, token: string, projectId = 'prj-1') => ({
+  const agent37 = (label: string) => ({
     label,
-    credentials: vercelCredentials({ teamId: 'team-1', projectId, token }),
+    credentials: AGENT37_CREDENTIALS,
     sandbox: new FakeSandboxProvider({}),
   })
 
-  it('keeps one scope per Vercel team and project, platform first', () => {
-    const scopes = uniqueScopes([
-      vercelScope('platform/vercel', 'platform-token'),
-      vercelScope('usr-1/prj-1', 'user-token'),
-      vercelScope('usr-1/prj-2', 'user-token', 'prj-2'),
-    ])
-
-    expect(scopes.map((scope) => scope.label)).toEqual(['platform/vercel', 'usr-1/prj-2'])
-  })
-
   it('keeps one Agent37 scope, since there is one platform account', () => {
-    const agent37 = (label: string) => ({
-      label,
-      credentials: AGENT37_CREDENTIALS,
-      sandbox: new FakeSandboxProvider({}),
-    })
-
     expect(uniqueScopes([agent37('platform/agent37'), agent37('duplicate')])).toHaveLength(1)
-  })
-
-  it('keeps the providers apart even for the same label', () => {
-    const scopes = uniqueScopes([
-      vercelScope('platform', 'platform-token'),
-      { label: 'platform', credentials: AGENT37_CREDENTIALS, sandbox: new FakeSandboxProvider({}) },
-    ])
-
-    expect(scopes).toHaveLength(2)
   })
 })

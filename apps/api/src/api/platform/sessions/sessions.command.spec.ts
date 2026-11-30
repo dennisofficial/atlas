@@ -25,7 +25,7 @@ const childOf = async (args: {
       modelRef: 'anthropic/claude-sonnet-4-5',
       modelEffort: 'medium',
       modelFast: false,
-      sandboxProvider: 'vercel',
+      sandboxProvider: 'agent37',
       credentialSource: 'platform',
       sandboxInstanceId: null,
       podSessionId: args.parentId,
@@ -77,7 +77,7 @@ describe('SessionsService command', () => {
     },
   )
 
-  it('refuses a Vercel resize above the 8 vCPU platform cap without touching the pod', async () => {
+  it('refuses a resize above the 8 vCPU cap without touching the pod', async () => {
     const context = setup()
     const created = await context.service.create({ userId: 'user-a', projectId: 'proj-a' })
 
@@ -213,28 +213,6 @@ describe('SessionsService command', () => {
     ).toBe(30)
   })
 
-  it('refuses a bigger disk on a Vercel pod without touching the pod', async () => {
-    const context = setup()
-    const created = await context.service.create({
-      userId: 'user-a',
-      projectId: 'proj-a',
-      provider: 'vercel',
-    })
-
-    const refused = context.service.command({
-      userId: 'user-a',
-      sessionId: created.sessionId,
-      name: 'resize',
-      args: { vcpus: 4, memoryGb: 8, diskGb: 30 },
-    })
-
-    await expect(refused).rejects.toBeInstanceOf(BadRequestException)
-    expect(context.dispatcher.dispatches).toEqual([])
-    const row = await context.plane.readSession({ sessionId: created.sessionId })
-    expect(row?.podSizeGeneration).toBe(0)
-    expect(row?.podDesiredDiskGb).toBeNull()
-  })
-
   it('bumps the generation for each resize so a newer one supersedes the last', async () => {
     const { service, plane, dispatcher, sessionId } = await seed()
 
@@ -268,13 +246,13 @@ describe('SessionsService command', () => {
       userId: 'user-a',
       sessionId: childId,
       name: 'resize',
-      args: { vcpus: 8, memoryGb: 16 },
+      args: { vcpus: 8, memoryGb: 64 },
     })
 
     expect((await plane.readSession({ sessionId }))?.podDesiredVcpus).toBe(8)
     expect((await plane.readSession({ sessionId: childId }))?.podDesiredVcpus).toBeNull()
     expect(dispatcher.dispatches.map((entry) => entry.payload)).toEqual([
-      { sessionId, generation: 1, vcpus: 8, memoryGb: 16 },
+      { sessionId, generation: 1, vcpus: 8, memoryGb: 64 },
     ])
   })
 

@@ -38,12 +38,10 @@ const config: AgentHostConfig = {
   rotation: { autoRotateAtPercent: 85 },
   sandbox: {
     configured: true,
-    provider: ESandboxProvider.Vercel,
+    provider: ESandboxProvider.Agent37,
     credentials: {
-      provider: ESandboxProvider.Vercel,
-      token: 'vt',
-      teamId: 'team',
-      projectId: 'proj',
+      provider: ESandboxProvider.Agent37,
+      apiKey: 'test-key',
     },
     vcpus: 4,
   },
@@ -178,7 +176,7 @@ export const build = (args: {
         ? singleProviderRegistry(args.sandbox)
         : sandboxRegistryOf(
             new Map([
-              [ESandboxProvider.Vercel, args.sandbox],
+              [ESandboxProvider.Agent37, args.sandbox],
               [ESandboxProvider.Agent37, args.sandbox],
             ]),
           ),

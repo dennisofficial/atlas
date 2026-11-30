@@ -7,15 +7,15 @@ import { SandboxNotConfiguredError } from '../runtime/session-runtime-factory'
 import { startFailureReason } from '../start-failure-reason'
 
 describe('startFailureReason', () => {
-  it('tells the user what to do about a missing sandbox connection', () => {
-    expect(startFailureReason(new SandboxNotConfiguredError('user-credential'))).toBe(
-      'This project has no sandbox connection. Connect Vercel in Settings, then retry.',
+  it('tells the user to retry when the platform has no sandbox credential', () => {
+    expect(startFailureReason(new SandboxNotConfiguredError('platform-credential'))).toBe(
+      'Atlas has no sandbox available for this session right now. Retry in a moment.',
     )
   })
 
-  it('tells the user a session on a retired own Vercel key needs a new session', () => {
+  it('tells the user a session on a retired own sandbox key needs a new session', () => {
     expect(startFailureReason(new SandboxNotConfiguredError(BYOK_RETIRED_GAP))).toBe(
-      "This session ran on your own Vercel key, which Atlas no longer supports. Start a new session to continue on Atlas's sandboxes.",
+      "This session ran on your own sandbox key, which Atlas no longer supports. Start a new session to continue on Atlas's sandboxes.",
     )
   })
 

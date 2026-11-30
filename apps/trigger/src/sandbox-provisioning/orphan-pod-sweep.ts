@@ -78,11 +78,8 @@ export async function runOrphanPodSweep(args: {
             .where((session) => session.archivedAt.isNotNull())
             .updateAndCount({ podRetiredAt: new Date() })
         },
-        onStopped: async ({ podSessionId, cpuCumulativeMs }) => {
-          await recordSandboxRunClose({
-            sessionId: podSessionId,
-            ...(cpuCumulativeMs === undefined ? {} : { cpuCumulativeMs }),
-          })
+        onStopped: async ({ podSessionId }) => {
+          await recordSandboxRunClose({ sessionId: podSessionId })
         },
         endTerminals: (terminals) => endPodTerminals(terminals),
         now: args.now,

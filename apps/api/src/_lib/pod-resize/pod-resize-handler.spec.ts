@@ -17,7 +17,7 @@ class RecordingDispatcher {
   }
 }
 
-const setup = async (over: { sandboxProvider?: string } = {}) => {
+const setup = async () => {
   const store = new InMemoryControlStore({ clock: () => NOW })
   const plane = new ControlPlane({ store })
   await plane.createSession({
@@ -25,7 +25,7 @@ const setup = async (over: { sandboxProvider?: string } = {}) => {
     userId: 'user-a',
     projectId: 'proj-a',
     mainThreadId: 't-1',
-    sandboxProvider: over.sandboxProvider ?? 'vercel',
+    sandboxProvider: 'agent37',
   })
   const dispatcher = new RecordingDispatcher()
   const handler = podResizeHandlerOf({
@@ -62,17 +62,8 @@ describe('podResizeHandlerOf', () => {
     expect((await plane.readSession({ sessionId: 's-1' }))?.podSizeGeneration).toBe(0)
   })
 
-  it('refuses a bigger disk on a pod that is not an Agent37 vm', async () => {
-    const { dispatcher, resize } = await setup({ sandboxProvider: 'vercel' })
-
-    await expect(resize({ vcpus: 4, memoryGb: 8, diskGb: 30 })).rejects.toThrow(
-      'Only an Agent37 pod has a disk that the operator can grow',
-    )
-    expect(dispatcher.dispatches).toEqual([])
-  })
-
   it('carries the disk and the idle wait when the pod is an Agent37 vm', async () => {
-    const { dispatcher, resize } = await setup({ sandboxProvider: 'agent37' })
+    const { dispatcher, resize } = await setup()
 
     await resize({ vcpus: 8, memoryGb: 64, diskGb: 30, whenIdle: true })
 

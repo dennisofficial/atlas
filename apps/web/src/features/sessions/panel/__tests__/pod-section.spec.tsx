@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { EPodPowerPhase, ESessionStatus } from '@dltech/atlas-core'
 import { EPodState, ResizeDeclinedError } from '@dltech/atlas-ui/ai/pod-status-chip'
-import { ESandboxProvider, ESandboxStatus } from '@dltech/atlas-protocol'
+import { ESandboxStatus } from '@dltech/atlas-protocol'
 
 import {
   POD_RESTART_BODY,
@@ -84,7 +84,6 @@ const sectionOf = (overrides: Partial<React.ComponentProps<typeof PodPaneSection
       { vcpus: 4, memoryGb: 16 },
     ]}
     unavailable={[]}
-    agent37={false}
     series={[sample()]}
     power={powerOf()}
     onStart={() => undefined}
@@ -132,19 +131,8 @@ describe('podSectionViewOf', () => {
         { vcpus: 8, memoryGb: 64 },
       ],
       unavailable: [{ shape: { vcpus: 8, memoryGb: 64 }, reason: 'Needs Pro plan' }],
-      agent37: false,
       pendingShape: { vcpus: 8, memoryGb: 64 },
     })
-  })
-
-  it('knows an Agent37 pod, the only one whose disk the operator can grow', () => {
-    const pod = { phase: 'steady' as const, sizing: { cap: 8, offered: [], unavailable: [] } }
-    expect(
-      podSectionViewOf({ pod, live: true, sandboxProvider: ESandboxProvider.Agent37 })?.agent37,
-    ).toBe(true)
-    expect(
-      podSectionViewOf({ pod, live: true, sandboxProvider: ESandboxProvider.Vercel })?.agent37,
-    ).toBe(false)
   })
 
   it('carries the disk limit off the pushed pod, for a section with no live sample', () => {
@@ -176,7 +164,7 @@ describe('podSectionViewOf', () => {
     expect(view?.state).toBe(EPodState.Parked)
   })
 
-  it('falls back to the lease for a Vercel sandbox that declares nothing', () => {
+  it('falls back to the lease for a sandbox that declares nothing', () => {
     const live = podSectionViewOf({
       pod: { phase: 'steady', sizing: { cap: 8, offered: [], unavailable: [] } },
       live: true,
@@ -338,17 +326,11 @@ describe('PodPaneSection', () => {
     expect(html).not.toContain('aria-label="Stop pod"')
   })
 
-  it('shows the disk row and the grow control on an Agent37 pod', () => {
-    const html = renderToStaticMarkup(sectionOf({ agent37: true, series: [diskSample()] }))
+  it('shows the disk row and the grow control', () => {
+    const html = renderToStaticMarkup(sectionOf({ series: [diskSample()] }))
     expect(html).toContain('Disk')
     expect(html).toContain('14.2 / 20 GB')
     expect(html).toContain('aria-label="Disk size"')
-  })
-
-  it('keeps the grow control off a pod whose provider has no disk to grow', () => {
-    const html = renderToStaticMarkup(sectionOf({ agent37: false, series: [diskSample()] }))
-    expect(html).toContain('Disk')
-    expect(html).not.toContain('aria-label="Disk size"')
   })
 
   it('does not echo the pending size below the chart', () => {

@@ -8,10 +8,10 @@ says what it supersedes. Tactical choices and decisions that were later reversed
 
 | #                                                         | Decision                                                                                                               |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [0001](0001-pods-not-sandboxes.md)                        | The per-session container is a pod; the provider is a runner                                                           |
+| [0001](0001-pods-not-sandboxes.md)                        | The per-session container is a pod; the provider is a runner (Vercel part superseded 2026-11-30)                       |
 | [0002](0002-docker-is-the-only-local-engine.md)           | Docker, through the Engine API, is the only local engine                                                               |
 | [0003](0003-local-pod-security-boundary.md)               | Local pods run privileged, with only their own named volumes                                                           |
-| [0004](0004-public-sandbox-image.md)                      | The sandbox image is public on GHCR and pulled anonymously                                                             |
+| [0004](0004-public-sandbox-image.md)                      | The sandbox image is public on GHCR and pulled anonymously (VCR copy superseded 2026-11-30)                            |
 | [0005](0005-api-owns-oauth-tokens.md)                     | The API owns OAuth model tokens; pods lease access tokens                                                              |
 | [0006](0006-ssh-signing-key-replaces-gpg.md)              | A per-user SSH signing key replaces the GPG export                                                                     |
 | [0007](0007-pod-home-label.md)                            | Local pods carry the hash of the Atlas home that owns them                                                             |
@@ -28,7 +28,7 @@ says what it supersedes. Tactical choices and decisions that were later reversed
 | [0018](0018-v2-pod-first-architecture.md)                 | v2 is a pod-first redesign: one writer per fact, the record in the control plane                                       |
 | [0019](0019-v2-package-map.md)                            | v2 package map: foundations in `packages/`, plugins and commands in their own roots                                    |
 | [0020](0020-v2-sub-agent-worktrees-and-peer-sessions.md)  | v2 sub-agents work in a worktree pinned at spawn and never subscribe; peer sessions replace nested teammates           |
-| [0021](0021-v2-loop-runs-on-the-agent-host.md)            | v2 runs the agent loop on the agent host; sandboxes stay on Vercel Sandbox and only execute                            |
+| [0021](0021-v2-loop-runs-on-the-agent-host.md)            | v2 runs the agent loop on the agent host; sandboxes only execute (Vercel Sandbox superseded 2026-11-30; Agent37 only)  |
 | [0022](0022-v2-background-jobs-in-apps-trigger.md)        | v2 background jobs and schedules run on trigger.dev in their own `apps/trigger`; v1's stay in the API until v1 retires |
 | [0023](0023-observability-package.md)                     | Telemetry, operational logs and tracing live in `packages/observability`                                               |
 | [0024](0024-v2-realtime.md)                               | v2 real-time: a WebSocket stream fed by NOTIFY pointers and read by seq; token deltas are a separate Redis channel     |

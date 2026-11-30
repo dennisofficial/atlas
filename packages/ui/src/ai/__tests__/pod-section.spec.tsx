@@ -14,12 +14,11 @@ import { podShapeOptionsOf } from '../internal/pod-size-control'
 import {
   POD_SECTION_SHAPE,
   POD_SECTION_SHAPES,
+  POD_SECTION_SMALL_SHAPES,
+  POD_SECTION_UNAVAILABLE,
   POD_SERIES,
   POD_SERIES_DISK_FULL,
   POD_SERIES_WITH_DISK,
-  VERCEL_HOBBY_UNAVAILABLE,
-  VERCEL_PRO_SHAPE,
-  VERCEL_PRO_SHAPES,
 } from '../pod-metrics.fixtures'
 import { formatCpu, formatRam } from '../pod-metrics-model'
 import { PodSection, type PodSectionProps } from '../pod-section'
@@ -360,21 +359,21 @@ describe('pod size control', () => {
     expect(options.every((option) => option.disabled === false)).toBe(true)
   })
 
-  it('lists shapes above the plan cap as disabled with the reason', () => {
+  it('lists an unavailable shape as disabled with the reason', () => {
     const options = podShapeOptionsOf({
-      shapes: VERCEL_PRO_SHAPES,
-      unavailable: VERCEL_HOBBY_UNAVAILABLE,
-      current: VERCEL_PRO_SHAPE,
+      shapes: POD_SECTION_SMALL_SHAPES,
+      unavailable: POD_SECTION_UNAVAILABLE,
+      current: { vcpus: 4, memoryGb: 8 },
     })
     const blocked = options.filter((option) => option.disabled)
-    expect(blocked.map((option) => option.label)).toEqual(['6 vCPU, 12 GB', '8 vCPU, 16 GB'])
-    expect(blocked.map((option) => option.reason)).toEqual(['Needs Pro plan', 'Needs Pro plan'])
+    expect(blocked.map((option) => option.label)).toEqual(['8 vCPU, 64 GB'])
+    expect(blocked.map((option) => option.reason)).toEqual(['Needs a bigger plan'])
   })
 
   it('keeps the current shape in the list even when it is not offered', () => {
     const options = podShapeOptionsOf({
-      shapes: VERCEL_PRO_SHAPES,
-      unavailable: VERCEL_HOBBY_UNAVAILABLE,
+      shapes: POD_SECTION_SMALL_SHAPES,
+      unavailable: POD_SECTION_UNAVAILABLE,
       current: POD_SECTION_SHAPE,
     })
     expect(options.map((option) => option.key)).toContain(podShapeKey(POD_SECTION_SHAPE))

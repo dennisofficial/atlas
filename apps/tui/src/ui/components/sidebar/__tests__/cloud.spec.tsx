@@ -14,11 +14,11 @@ describe('the sidebar cloud section heading', () => {
     ).toBe('Pod')
   })
 
-  it('reads Cloud for a vercel or unknown runner', () => {
+  it('reads Cloud for a cloud or unknown runner', () => {
     expect(
       cloudHeadingOf({
         state: EConnectionView.Connected,
-        runner: ERunner.Vercel,
+        runner: ERunner.Cloud,
       }),
     ).toBe('Cloud')
     expect(cloudHeadingOf({ state: EConnectionView.Connected })).toBe('Cloud')

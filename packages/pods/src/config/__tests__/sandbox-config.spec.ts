@@ -9,7 +9,6 @@ import { readSandboxConfig, type SandboxPlatform } from '../sandbox-config'
 useTestDatabase()
 
 const PLATFORM: SandboxPlatform = {
-  platformVercel: null,
   agent37: { apiKey: 'key', template: 'template', resources: { cpu: 2, memory: 4, disk: 20 } },
 }
 

@@ -6,14 +6,9 @@ export enum ESandboxProvisionState {
   NotConfigured = 'not-configured',
 }
 
-export enum EVercelCredentialGap {
-  UserCredential = 'user-credential',
-}
-
 export const sandboxProvisionReplySchema = z.object({
   state: z.enum(ESandboxProvisionState),
   error: z.string().optional(),
-  gap: z.enum(EVercelCredentialGap).optional(),
 })
 export type SandboxProvisionReply = z.infer<typeof sandboxProvisionReplySchema>
 

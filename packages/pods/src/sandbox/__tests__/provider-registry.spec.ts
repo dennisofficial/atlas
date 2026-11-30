@@ -33,14 +33,14 @@ class StubSandbox extends SandboxProvider {
 }
 
 describe('sandboxRegistryOf', () => {
-  const vercel = new StubSandbox()
-  const registry = sandboxRegistryOf(new Map([[ESandboxProvider.Vercel, vercel]]))
-
   it('answers the adapter registered for the pinned provider', () => {
-    expect(registry.for(ESandboxProvider.Vercel)).toBe(vercel)
+    const agent37 = new StubSandbox()
+    const registry = sandboxRegistryOf(new Map([[ESandboxProvider.Agent37, agent37]]))
+    expect(registry.for(ESandboxProvider.Agent37)).toBe(agent37)
   })
 
   it('throws a named error for a provider with no adapter instead of falling back', () => {
+    const registry = sandboxRegistryOf(new Map())
     const failure = (() => {
       try {
         registry.for(ESandboxProvider.Agent37)

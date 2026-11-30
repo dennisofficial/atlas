@@ -1,5 +1,5 @@
 import { ESessionStatus } from '@dltech/atlas-core'
-import { ESandboxStatus } from '@dltech/atlas-protocol'
+import { ESandboxProvider, ESandboxStatus } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
 import type { ControlSessionDigest } from '../src/port'
@@ -20,7 +20,7 @@ const digest = (patch: Partial<ControlSessionDigest> = {}): ControlSessionDigest
   modelRef: 'anthropic/claude-haiku-4-5',
   modelEffort: 'medium',
   modelFast: false,
-  sandboxProvider: 'vercel',
+  sandboxProvider: 'agent37',
   credentialSource: 'byok',
   sandboxInstanceId: null,
   sandboxStatus: null,
@@ -56,6 +56,14 @@ describe('sessionSummaryOf', () => {
   it('reports naming with no title inside the window', () => {
     const summary = sessionSummaryOf({ digest: digest(), now: postedMs + 1000 })
     expect(summary).toMatchObject({ title: null, naming: true })
+  })
+
+  it('reports a removed stored provider as Agent37', () => {
+    const summary = sessionSummaryOf({
+      digest: digest({ sandboxProvider: 'vercel' }),
+      now: postedMs,
+    })
+    expect(summary.sandboxProvider).toBe(ESandboxProvider.Agent37)
   })
 
   it('falls back to the first message once the window passes', () => {

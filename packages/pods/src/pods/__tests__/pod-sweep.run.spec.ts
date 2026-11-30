@@ -238,16 +238,11 @@ describe('sweepPods', () => {
 
 describe('sweepPods credentials', () => {
   it('hands each scope its own credentials', async () => {
-    const vercel: SandboxCredentials = {
-      provider: ESandboxProvider.Vercel,
-      token: 'user-token',
-      teamId: 'team-1',
-      projectId: 'prj-1',
-    }
+    const agent37: SandboxCredentials = { provider: ESandboxProvider.Agent37, apiKey: 'a37-key' }
     const sandbox = new FakeSandboxProvider({})
 
     await sweepPods({
-      scopes: [{ label: 'usr-1/prj-1', credentials: vercel, sandbox }],
+      scopes: [{ label: 'usr-1/prj-1', credentials: agent37, sandbox }],
       pods: noPods,
       fence: actDirectly,
       now: NOW,
@@ -255,6 +250,6 @@ describe('sweepPods credentials', () => {
       log: () => undefined,
     })
 
-    expect(sandbox.credentialsSeen).toEqual([vercel])
+    expect(sandbox.credentialsSeen).toEqual([agent37])
   })
 })

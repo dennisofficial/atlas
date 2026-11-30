@@ -412,19 +412,19 @@ describe('SessionsService sandbox provider', () => {
     const created = await service.create({
       userId: 'user-a',
       projectId: 'proj-a',
-      provider: 'vercel',
+      provider: 'agent37',
     })
 
     expect((await plane.readSession({ sessionId: created.sessionId }))?.sandboxProvider).toBe(
-      ESandboxProvider.Vercel,
+      ESandboxProvider.Agent37,
     )
   })
 
-  it('refuses an unknown provider', async () => {
+  it.each(['docker', 'vercel'])('refuses the provider %s', async (provider) => {
     const { service } = setup()
 
     await expect(
-      service.create({ userId: 'user-a', projectId: 'proj-a', provider: 'docker' }),
+      service.create({ userId: 'user-a', projectId: 'proj-a', provider }),
     ).rejects.toBeInstanceOf(BadRequestException)
   })
 

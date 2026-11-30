@@ -1,5 +1,3 @@
-import { SANDBOX_MEMORY_GB_PER_VCPU, SANDBOX_VCPU_SIZES } from '../settings/cloud/setting-enums'
-
 export type PodShape = { vcpus: number; memoryGb: number }
 
 export const AGENT37_SANDBOX_PROVIDER = 'agent37'
@@ -13,16 +11,6 @@ export const AGENT37_POD_SHAPES: readonly PodShape[] = [
   { vcpus: 4, memoryGb: 32 },
   { vcpus: 8, memoryGb: 64 },
 ]
-
-export const VERCEL_POD_SHAPES: readonly PodShape[] = SANDBOX_VCPU_SIZES.map((vcpus) => ({
-  vcpus,
-  memoryGb: vcpus * SANDBOX_MEMORY_GB_PER_VCPU,
-}))
-
-/** Vercel on Atlas credentials and Agent37 both stop at 8 vCPU. */
-export const PLATFORM_POD_VCPU_CAP = 8
-
-export const POD_SHAPE_ENTERPRISE_REASON = 'Needs Enterprise plan'
 
 export type PodShapeUnavailability = { shape: PodShape; reason: string }
 
@@ -38,33 +26,11 @@ export const podShapeEquals = (args: { left: PodShape; right: PodShape }): boole
 export const podShapeLabel = (shape: PodShape): string =>
   `${shape.vcpus} vCPU, ${shape.memoryGb} GB`
 
-const offerOf = (args: {
-  cap: number
-  shapes: readonly PodShape[]
-  reason: string
-}): PodSizing => ({
-  cap: args.cap,
-  offered: args.shapes.filter((shape) => shape.vcpus <= args.cap),
-  unavailable: args.shapes
-    .filter((shape) => shape.vcpus > args.cap)
-    .map((shape) => ({ shape, reason: args.reason })),
+export const podSizingOf = (): PodSizing => ({
+  cap: AGENT37_POD_SHAPES.reduce((cap, shape) => Math.max(cap, shape.vcpus), 0),
+  offered: [...AGENT37_POD_SHAPES],
+  unavailable: [],
 })
-
-const sizingOfProvider = (sandboxProvider: string): PodSizing =>
-  sandboxProvider === AGENT37_SANDBOX_PROVIDER
-    ? {
-        cap: PLATFORM_POD_VCPU_CAP,
-        offered: [...AGENT37_POD_SHAPES],
-        unavailable: [],
-      }
-    : offerOf({
-        cap: PLATFORM_POD_VCPU_CAP,
-        shapes: VERCEL_POD_SHAPES,
-        reason: POD_SHAPE_ENTERPRISE_REASON,
-      })
-
-export const podSizingOf = (args: { sandboxProvider: string }): PodSizing =>
-  sizingOfProvider(args.sandboxProvider)
 
 export const podShapeAllowed = (args: { shape: PodShape; sizing: PodSizing }): boolean =>
   args.sizing.offered.some((offered) => podShapeEquals({ left: offered, right: args.shape }))
@@ -76,10 +42,3 @@ export const podShapeOfferedAt = (args: {
 
 export const podShapeOfVcpus = (args: { vcpus: number; sizing: PodSizing }): PodShape | undefined =>
   podShapeOfferedAt(args)[0]
-
-export const podShapeWhyUnavailable = (args: {
-  shape: PodShape
-  sizing: PodSizing
-}): string | undefined =>
-  args.sizing.unavailable.find((entry) => podShapeEquals({ left: entry.shape, right: args.shape }))
-    ?.reason

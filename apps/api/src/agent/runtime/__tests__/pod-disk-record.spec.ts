@@ -50,7 +50,7 @@ describe('recording the pod disk', () => {
     expect(recordedDisks).toEqual([{ sessionId: 'pod-a', diskGb: 40 }])
   })
 
-  it('leaves a vercel pod alone, whose endpoint reports no disk', async () => {
+  it('leaves a pod alone whose endpoint reports no disk', async () => {
     const rows: Record<string, PodRow> = { 'pod-a': rowOf() }
     const { recordedDisks, podSizing } = sizingOf(rows)
     const sandbox = new RestartingPodSandbox([{ vcpus: 2, memoryGb: 4 }])

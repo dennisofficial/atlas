@@ -40,7 +40,7 @@ import { SANDBOX_HOME_PATH, workspaceDirectoryOf } from '@dltech/atlas-pods/sand
 import type { SandboxProviderRegistry } from '@dltech/atlas-pods/sandbox/provider-registry'
 import type { DaemonEndpoint, SandboxTarget } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import { recordSandboxRunOpen } from '@dltech/atlas-pods/sandbox/sandbox-runs'
-import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/vercel-names'
+import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { SandboxNotConfiguredError } from '@dltech/atlas-pods/runtime/sandbox-not-configured-error'
 import { PrepareSteps } from './prepare-steps'
 import { prepareControllerOf } from './session-prepare'
@@ -209,7 +209,6 @@ export const createSessionRuntimeFactory = (
       if (vcpus === undefined) return
       await recordSandboxRunOpen({
         sessionId: sandboxSessionId,
-        provider: config.sandbox.provider,
         vcpus,
         sandbox: provider,
         target,

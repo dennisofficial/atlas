@@ -15,17 +15,15 @@ import {
   type SandboxTarget,
   type PodResizeOutcome,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
-import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/vercel-names'
+import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 
 const daemonEntry = join(import.meta.dir, '../../../../daemon/src/index.ts')
 
 type Running = { child: Bun.Subprocess; home: string; port: number; createdAt: number }
 
 const localCredentials = {
-  provider: ESandboxProvider.Vercel,
-  token: '',
-  teamId: '',
-  projectId: '',
+  provider: ESandboxProvider.Agent37,
+  apiKey: 'test-key',
 } as const
 
 export class LocalSandboxProvider extends SandboxProvider {

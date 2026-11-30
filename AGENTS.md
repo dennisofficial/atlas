@@ -119,7 +119,7 @@ where the compiler should enforce a dependency rule.
 - CI builds the real binaries, not only a typecheck. Bundling catches an asset loaded by path (the
   tree-sitter grammars) and an optional peer that needs `--external`.
 - The sandbox image publishes to GHCR (`ghcr.io/<owner>/atlas-sandbox`, multi-arch, `sha-<7>` and
-  `latest`, anonymous pulls) and to Vercel's VCR (`linux/amd64`, `latest` only).
+  `latest`, anonymous pulls). The run that publishes a digest pins the Agent37 template to it.
 
 ## Environment secrets
 

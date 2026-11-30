@@ -1,6 +1,7 @@
 import { oneLine } from '@dltech/atlas-core'
 import { sessionModelChoiceOf, type SessionSummary } from '@dltech/atlas-protocol'
 
+import { sandboxProviderOfStored } from './sandbox-provider'
 import type { ControlDigestView, ControlSessionDigest } from './port'
 
 export const NAMING_WINDOW_MS = 60_000
@@ -57,7 +58,7 @@ export const sessionSummaryOf = (args: {
     nested: digest.nested,
     routineId: digest.routineId ?? null,
     model: sessionModelChoiceOf(digest),
-    sandboxProvider: digest.sandboxProvider as SessionSummary['sandboxProvider'],
+    sandboxProvider: sandboxProviderOfStored(digest.sandboxProvider),
     ...(view === null || view === undefined ? {} : rowViewOf(view)),
   }
 }

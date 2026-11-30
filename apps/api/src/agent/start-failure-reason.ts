@@ -7,9 +7,9 @@ import { BYOK_RETIRED_GAP } from '@dltech/atlas-pods/runtime/sandbox-not-configu
 import { SandboxNotConfiguredError } from './runtime/session-runtime-factory'
 
 const SANDBOX_REASON =
-  'This project has no sandbox connection. Connect Vercel in Settings, then retry.'
+  'Atlas has no sandbox available for this session right now. Retry in a moment.'
 const BYOK_RETIRED_REASON =
-  "This session ran on your own Vercel key, which Atlas no longer supports. Start a new session to continue on Atlas's sandboxes."
+  "This session ran on your own sandbox key, which Atlas no longer supports. Start a new session to continue on Atlas's sandboxes."
 const CREDENTIALS_REASON =
   'No model account is available. Check your model accounts in Settings, then retry.'
 const SESSION_REASON = 'This session no longer exists.'

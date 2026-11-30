@@ -13,7 +13,7 @@ import {
 } from '@dltech/atlas-host'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
-import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/vercel-names'
+import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { LocalSandboxProvider } from '../../testing/local-sandbox-provider'
 import { ensureWorkspace, WORKSPACE_STATE_DIR } from '../workspace-setup'
 import { additionalSentinelOf, PRIMARY_SENTINEL, SESSION_BASES_FILE } from '../workspace-state'
@@ -36,7 +36,7 @@ const openPorts = async (args: { sessionId: string }) => {
   const endpoint = await sandbox.wake({
     target: {
       sandboxSessionId: args.sessionId,
-      credentials: { provider: ESandboxProvider.Vercel, token: '', teamId: '', projectId: '' },
+      credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test-key' },
     },
     signal: new AbortController().signal,
   })

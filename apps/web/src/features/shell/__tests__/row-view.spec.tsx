@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ESessionStatus } from '@dltech/atlas-core'
-import { ESandboxProvider, ESandboxStatus } from '@dltech/atlas-protocol'
+import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 
 import { ThreadRow } from '../shell-thread-row'
@@ -140,18 +140,5 @@ describe('v2 sidebar row', () => {
   it('leaves a v2 row unmarked by an engine tag', () => {
     expect(render({})).not.toContain('data-engine-tag="v1"')
     expect(render({})).not.toContain('data-engine-tag="v2"')
-  })
-
-  it('marks a v2 row on vercel with a Vercel pill', () => {
-    const html = render({ sandboxProvider: ESandboxProvider.Vercel })
-    expect(html).toContain('data-sandbox-provider="vercel"')
-    expect(html).toContain('>Vercel<')
-  })
-
-  it('leaves a v2 row on the default provider without a pill', () => {
-    expect(render({ sandboxProvider: ESandboxProvider.Agent37 })).not.toContain(
-      'data-sandbox-provider',
-    )
-    expect(render({})).not.toContain('data-sandbox-provider')
   })
 })

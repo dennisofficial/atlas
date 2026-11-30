@@ -24,7 +24,7 @@ export type SandboxConfig =
     }
   | { configured: false; provider: ESandboxProvider; gap: string }
 
-export type SandboxPlatform = Pick<PodsEnv, 'platformVercel' | 'agent37'>
+export type SandboxPlatform = Pick<PodsEnv, 'agent37'>
 
 export type SandboxConfigSource = {
   read(args: { sessionId: string }): Promise<SandboxConfig>
@@ -50,7 +50,8 @@ const EMPTY_LAYER: SandboxLayerValues = {
 const sandboxProviderOf = (pinned: string | null | undefined): ESandboxProvider => {
   const value = pinned?.trim() ?? ''
   if (value === '') return DEFAULT_SANDBOX_PROVIDER
-  return z.nativeEnum(ESandboxProvider).parse(value)
+  const parsed = z.nativeEnum(ESandboxProvider).safeParse(value)
+  return parsed.success ? parsed.data : DEFAULT_SANDBOX_PROVIDER
 }
 
 const sandboxOf = (args: {
@@ -64,7 +65,7 @@ const sandboxOf = (args: {
   if (args.credentialSource !== ECredentialSource.Platform) {
     return { configured: false, provider: args.provider, gap: BYOK_RETIRED_GAP }
   }
-  const credentials = platformCredentialsOf({ provider: args.provider, env: args.platform })
+  const credentials = platformCredentialsOf({ env: args.platform })
   if ('configured' in credentials) {
     return { configured: false, provider: args.provider, gap: credentials.gap }
   }

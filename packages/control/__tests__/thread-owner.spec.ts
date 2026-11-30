@@ -33,7 +33,7 @@ const seedThread = async (args: {
     modelRef: 'anthropic/claude-haiku-4-5',
     modelEffort: 'medium',
     modelFast: false,
-    sandboxProvider: 'vercel',
+    sandboxProvider: 'agent37',
     credentialSource: 'byok',
     spawnedBySessionId: null,
     nested: true,

@@ -1,41 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { BadRequestException } from '@nestjs/common'
-import { AGENT37_POD_SHAPES, POD_SHAPE_ENTERPRISE_REASON } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
+import { podSizingOf } from '@dltech/atlas-core'
 
-import { assertWithinShapeLimit, podSizingLimitOf } from './pod-vcpu-limit'
-
-describe('podSizingLimitOf', () => {
-  it('offers an Agent37 pod its five vm shapes and nothing it cannot run', () => {
-    const agent37 = podSizingLimitOf({ sandboxProvider: ESandboxProvider.Agent37 })
-    expect(agent37.cap).toBe(8)
-    expect(agent37.offered).toEqual([...AGENT37_POD_SHAPES])
-    expect(agent37.unavailable).toEqual([])
-  })
-
-  it('offers a Vercel pod 2 GB a vCPU up to 8 and names the plan past it', () => {
-    const vercel = podSizingLimitOf({ sandboxProvider: ESandboxProvider.Vercel })
-    expect(vercel.offered.map((shape) => shape.vcpus)).toEqual([1, 2, 4, 6, 8])
-    expect(vercel.offered.at(-1)).toEqual({ vcpus: 8, memoryGb: 16 })
-    expect(vercel.unavailable[0]?.reason).toBe(POD_SHAPE_ENTERPRISE_REASON)
-  })
-})
+import { assertWithinShapeLimit } from './pod-vcpu-limit'
 
 describe('assertWithinShapeLimit', () => {
-  const vercel = podSizingLimitOf({ sandboxProvider: ESandboxProvider.Vercel })
-  const agent37 = podSizingLimitOf({ sandboxProvider: ESandboxProvider.Agent37 })
-
-  it('accepts 8 vCPU and 16 GB on a Vercel pod', () => {
-    expect(() =>
-      assertWithinShapeLimit({ shape: { vcpus: 8, memoryGb: 16 }, sizing: vercel }),
-    ).not.toThrow()
-  })
-
-  it('refuses 16 vCPU on a Vercel pod with the cap', () => {
-    expect(() =>
-      assertWithinShapeLimit({ shape: { vcpus: 16, memoryGb: 32 }, sizing: vercel }),
-    ).toThrow(/exceeds the 8 vCPU cap/)
-  })
+  const agent37 = podSizingOf()
 
   it('accepts the 4 vCPU, 32 GB shape an Agent37 pod can grow into', () => {
     expect(() =>

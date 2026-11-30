@@ -1,7 +1,6 @@
 import { BOOT_STEP_ORDER, EBootStep, EBootStepOutcome, EBootStepState } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { EVercelCredentialGap } from './sandbox-self-wire'
 import { sandboxVcpusSchema } from './web/setting-enums'
 
 export { BOOT_STEP_ORDER, EBootStep, EBootStepOutcome, EBootStepState } from '@dltech/atlas-core'
@@ -31,7 +30,6 @@ export const bootStepEventSchema = z.object({
   state: z.enum(EBootStepState),
   detail: z.string().max(MAX_BOOT_STEP_TEXT).optional(),
   error: z.string().max(MAX_BOOT_STEP_TEXT).optional(),
-  gap: z.enum(EVercelCredentialGap).optional(),
   outcome: z.enum(EBootStepOutcome).optional(),
   repos: z.array(cloneRepoProgressSchema).max(MAX_CLONE_REPOS).optional(),
 })
@@ -164,7 +162,6 @@ export const recordedBootStepSchema = z.object({
   step: z.enum(EBootStep),
   state: z.enum(EBootStepState),
   error: z.string().optional(),
-  gap: z.enum(EVercelCredentialGap).optional(),
   outcome: z.enum(EBootStepOutcome).optional(),
   repos: z.array(cloneRepoProgressSchema).optional(),
   at: z.string(),

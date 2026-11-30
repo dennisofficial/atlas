@@ -62,7 +62,7 @@ const expiredSession = async (): Promise<void> => {
     modelRef: 'anthropic/claude-haiku-4-5',
     modelEffort: 'medium',
     modelFast: false,
-    sandboxProvider: 'vercel',
+    sandboxProvider: 'agent37',
     credentialSource: 'byok',
     createdAt: hoursBefore(30),
     archivedAt: hoursBefore(7),

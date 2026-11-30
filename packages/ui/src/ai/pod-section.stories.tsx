@@ -7,10 +7,8 @@ import {
   nextPodSample,
   POD_SAMPLE_MS,
   POD_SECTION_SHAPES,
-  VERCEL_HOBBY_UNAVAILABLE,
-  VERCEL_PLAN_CAP_SHAPES,
-  VERCEL_PRO_SHAPE,
-  VERCEL_PRO_SHAPES,
+  POD_SECTION_SMALL_SHAPES,
+  POD_SECTION_UNAVAILABLE,
 } from './pod-metrics.fixtures'
 import { EPodState } from './pod-status'
 
@@ -158,11 +156,11 @@ export const ResizeFailed: Story = {
   },
 }
 
-export const HobbyCap: Story = {
+export const ShapeUnavailable: Story = {
   args: {
-    shape: VERCEL_PRO_SHAPE,
-    shapes: VERCEL_PRO_SHAPES,
-    unavailable: VERCEL_HOBBY_UNAVAILABLE,
+    shape: { vcpus: 4, memoryGb: 8 },
+    shapes: POD_SECTION_SMALL_SHAPES,
+    unavailable: POD_SECTION_UNAVAILABLE,
   },
 }
 
@@ -184,27 +182,11 @@ export const StopConfirm: Story = { args: { confirmAction: EPodAction.Stop } }
 
 export const SizeMenuOpenAgent37: Story = { args: { defaultSizeMenuOpen: true } }
 
-export const SizeMenuOpenVercelHobby: Story = {
+export const SizeMenuOpenShapeUnavailable: Story = {
   args: {
-    shape: VERCEL_PRO_SHAPE,
-    shapes: VERCEL_PRO_SHAPES,
-    unavailable: VERCEL_HOBBY_UNAVAILABLE,
-    defaultSizeMenuOpen: true,
-  },
-}
-
-export const SizeMenuOpenVercelPro: Story = {
-  args: {
-    shape: { vcpus: 2, memoryGb: 4 },
-    shapes: VERCEL_PRO_SHAPES,
-    defaultSizeMenuOpen: true,
-  },
-}
-
-export const SizeMenuOpenEnterprise: Story = {
-  args: {
-    shape: VERCEL_PRO_SHAPE,
-    shapes: VERCEL_PLAN_CAP_SHAPES,
+    shape: { vcpus: 4, memoryGb: 8 },
+    shapes: POD_SECTION_SMALL_SHAPES,
+    unavailable: POD_SECTION_UNAVAILABLE,
     defaultSizeMenuOpen: true,
   },
 }

@@ -15,7 +15,6 @@ import { useSessionAttachments } from '@/features/sessions/data/use-session-atta
 import { useSessionDraft } from '@/features/sessions/data/use-session-draft'
 import { sessionStream } from '@/features/sessions/data/session-stream'
 import { sessionsApi } from '@/features/sessions/data/sessions-api'
-import { DEFAULT_RUNTIME, RuntimeMenu, runtimeTargetOf } from '@/features/sessions/runtime-menu'
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
 import { PROJECTS_KEY } from '@/lib/cloud-keys'
 import { useCloudQuery } from '@/lib/use-cloud-query'
@@ -64,8 +63,6 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
     },
   })
   const [creating, setCreating] = useState(false)
-  const [runtime, setRuntime] = useState(DEFAULT_RUNTIME)
-  const target = runtimeTargetOf(runtime)
   const projectId =
     selected === undefined ? initialProjectIdOf({ projects, preselected }) : selected
   const projectName = projects.find((project) => project.id === projectId)?.name ?? null
@@ -94,7 +91,6 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
         media,
         uploads,
         ...createFieldsOf(selection),
-        provider: target.provider,
       })
       session.clear()
       drafts.handleSent(text)
@@ -131,7 +127,6 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
             projectId={projectId}
             onProjectChange={handleProjectChange}
           />
-          <RuntimeMenu value={runtime} onValueChange={setRuntime} />
         </div>
       </ThreadComposer>
     </>

@@ -2,13 +2,10 @@ import { randomUUID } from 'node:crypto'
 
 import { ESandboxCostProvider, type SandboxCompute } from '@dltech/atlas-core'
 import { PostgresSandboxRunStore, sandboxRunRecorderOf } from '@dltech/atlas-control'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { db } from '@dltech/atlas-db'
 
 import { agent37ShapeOfSetting } from './agent37/agent37-resize'
 import type { SandboxProvider, SandboxTarget } from './sandbox-provider'
-
-export const VERCEL_MEMORY_GB_PER_VCPU = 2
 
 const sandboxRunStore = new PostgresSandboxRunStore(db)
 
@@ -18,27 +15,16 @@ export const sandboxRuns = sandboxRunRecorderOf({
   now: () => Date.now(),
 })
 
-export const costProviderOf = (provider: ESandboxProvider): ESandboxCostProvider =>
-  provider === ESandboxProvider.Agent37 ? ESandboxCostProvider.Agent37 : ESandboxCostProvider.Vercel
-
 export const sandboxPodSizeOf = (args: {
-  provider: ESandboxCostProvider
   vcpus: number
   memoryGb?: number | undefined
   diskGb?: number | undefined
 }): { vcpus: number; memoryGb: number; diskGb: number } => {
-  if (args.provider === ESandboxCostProvider.Agent37) {
-    const shape = agent37ShapeOfSetting({
-      vcpus: args.vcpus,
-      ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),
-    })
-    return { vcpus: shape.cpu, memoryGb: shape.memory, diskGb: args.diskGb ?? 0 }
-  }
-  return {
+  const shape = agent37ShapeOfSetting({
     vcpus: args.vcpus,
-    memoryGb: VERCEL_MEMORY_GB_PER_VCPU * args.vcpus,
-    diskGb: 0,
-  }
+    ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),
+  })
+  return { vcpus: shape.cpu, memoryGb: shape.memory, diskGb: args.diskGb ?? 0 }
 }
 
 const instanceIdOf = async (args: {
@@ -60,48 +46,26 @@ const diskGbOf = (sandbox: SandboxProvider): number | undefined => {
   }
 }
 
-export const sandboxCumulativeCpuMsOf = async (args: {
-  sandbox: SandboxProvider
-  target: SandboxTarget
-}): Promise<number | undefined> => {
-  try {
-    return await args.sandbox.activeCpuMs({ target: args.target })
-  } catch {
-    return undefined
-  }
-}
-
 export const recordSandboxRunOpen = async (args: {
   sessionId: string
-  provider: ESandboxProvider
   vcpus: number
   memoryGb?: number | undefined
   sandbox: SandboxProvider
   target: SandboxTarget
   diskGb?: number | undefined
 }): Promise<void> => {
-  const provider = costProviderOf(args.provider)
   const size = sandboxPodSizeOf({
-    provider,
     vcpus: args.vcpus,
     ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),
     diskGb: args.diskGb ?? diskGbOf(args.sandbox),
   })
-  const [baseline, sandboxInstanceId] = await Promise.all([
-    provider === ESandboxCostProvider.Vercel
-      ? sandboxCumulativeCpuMsOf({ sandbox: args.sandbox, target: args.target })
-      : Promise.resolve(undefined),
-    provider === ESandboxCostProvider.Agent37
-      ? instanceIdOf({ sandbox: args.sandbox, target: args.target })
-      : Promise.resolve(undefined),
-  ])
+  const sandboxInstanceId = await instanceIdOf({ sandbox: args.sandbox, target: args.target })
   try {
     await sandboxRuns.open({
       sessionId: args.sessionId,
-      provider,
+      provider: ESandboxCostProvider.Agent37,
       ...size,
       at: Date.now(),
-      ...(baseline === undefined ? {} : { cpuBaselineMs: Math.round(baseline) }),
       ...(sandboxInstanceId === undefined ? {} : { sandboxInstanceId }),
     })
   } catch {
@@ -111,14 +75,12 @@ export const recordSandboxRunOpen = async (args: {
 
 export const recordSandboxRunClose = async (args: {
   sessionId: string
-  cpuCumulativeMs?: number | undefined
   at?: number | undefined
 }): Promise<void> => {
   try {
     await sandboxRuns.close({
       sessionId: args.sessionId,
       at: args.at ?? Date.now(),
-      ...(args.cpuCumulativeMs === undefined ? {} : { cpuCumulativeMs: args.cpuCumulativeMs }),
     })
   } catch {
     return
@@ -178,13 +140,11 @@ export const recordSandboxRunMeter = async (args: {
 export const sandboxComputeFor = async (args: {
   sessionId: string
   at?: number | undefined
-  cumulativeCpuMs?: number | undefined
 }): Promise<SandboxCompute> => {
   try {
     return await sandboxRuns.compute({
       sessionId: args.sessionId,
       at: args.at ?? Date.now(),
-      ...(args.cumulativeCpuMs === undefined ? {} : { cumulativeCpuMs: args.cumulativeCpuMs }),
     })
   } catch {
     return { costUsd: null, running: false, tick: null }
