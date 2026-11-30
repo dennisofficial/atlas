@@ -5,6 +5,7 @@ import type { BranchObserver } from './branch-observer'
 import { type ChangesCheckout, ChangesSnapshotter, ESnapshotTrigger } from './changes/snapshotter'
 import { runGit } from './checkouts/git'
 import { ContextMirror } from './context/context-mirror'
+import { diskFullObserverOf, type DiskFullObserver } from './disk-full-observer'
 import type { OomObserver } from './oom-observer'
 import type { PodSampleObserver } from './pod-sample-observer'
 import { logDriveFault } from './held-runner'
@@ -86,6 +87,7 @@ export class HeldObservation {
   private readonly runtime: SessionRuntime
   private readonly branches: BranchObserver
   private readonly oom: OomObserver | undefined
+  private readonly diskFull: DiskFullObserver | undefined
   private readonly podSamples: PodSampleObserver | undefined
   private readonly changes: ChangesSnapshotter | undefined
   private readonly context: ContextMirror | undefined
@@ -104,6 +106,10 @@ export class HeldObservation {
     this.runtime = args.runtime
     this.branches = args.branches
     this.oom = args.oom
+    this.diskFull = diskFullObserverOf({
+      deps: args.deps,
+      remoteCalls: args.runtime.remoteCalls,
+    })
     this.podSamples = args.podSamples
     this.changes = createChangesSnapshotter(args)
     this.context = createContextMirror(args)
@@ -115,6 +121,7 @@ export class HeldObservation {
 
   start(): void {
     this.unsubscribeCheckouts = this.runtime.onCheckout?.(() => this.changes?.rearm())
+    this.diskFull?.start()
     this.changes?.start()
     this.context?.start()
   }
@@ -136,6 +143,7 @@ export class HeldObservation {
   drain(): void {
     this.branches.stop()
     this.oom?.stop()
+    this.diskFull?.stop()
     void this.podSamples?.stop()
     this.releaseCheckouts()
     void this.changes?.stop()
@@ -145,6 +153,7 @@ export class HeldObservation {
   async stop(): Promise<void> {
     this.branches.stop()
     this.oom?.stop()
+    this.diskFull?.stop()
     void this.podSamples?.stop()
     this.releaseCheckouts()
     await this.withinStopDeadline(this.stopping())

@@ -38,9 +38,12 @@ only what it can rebuild or drop.
 - `SessionHolderArgs`: `HostPresence`, the control plane, `HostBus`, `HostTimers`,
   `SessionRuntimeFactory`, the ids, the commands and their handlers. It also takes the optional
   `PodControlClient`, MCP, operator, changes, context mirror, notify, `ParkArchivedPod`, turn-ended
-  hooks, the log, `PodPeers`, the plugin `podCommands`, `onHostIdChanged`, terminal and panel
+  hooks, `PodDiskGrowPort`, the log, `PodPeers`, the plugin `podCommands`, `onHostIdChanged`, terminal and panel
   demand, and the two start-error classifiers.
   `NotifyDispatch` tells another process that a turn ended or parked. `TurnEndedHook` reports it.
+  `PodDiskGrowPort` (`maxGb`, `request({podSessionId, diskGb})`) lets a held session ask for a disk
+  resize when the pod's own samples show `/atlas` full, bytes or inodes. The request is throttled to
+  once a minute per size.
 - `SessionRuntime`, `PrepareResult`, `PrepareStepReporter`, `SetupLifecycle`, `CapturedBase`,
   `BootNotice`, `RoleModelRequest`, `RoleModelChoice`: the runtime a factory builds, what `prepare`
   and `subscribeSetup` report, and the model `choiceFor` picks.

@@ -75,8 +75,14 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `POD_RESIZE_MAX_DURATION_SECONDS` is the pod-resize task budget. It outlasts the slowest
   agent37 resize, so a provider timeout fails the run before trigger.dev kills it.
 - `reconcileAgent37Usage` meters the instances the wallet billed.
-- `POD_DISK_GROWN_LIFETIME_STEPS` and `podDiskGrownNotice(diskGb)` are the inbox nudge a grown pod
-  leaves for its session.
+- `requestPodDiskResize({ deps, podSessionId, diskGb })` is the one way a disk grows. It records the
+  desired disk at the pod's current shape and dispatches a `pod-resize` run, so in-flight calls are
+  interrupted with the reason "disk resize" and the agent gets a `pod-resized` notice after the
+  restart. It answers `EPodDiskResizeRequest`: `Requested`, `AlreadyRequested` (the disk is already
+  asked for, applied, and the last resize did not fail), `Redispatched` (asked for but not applied
+  yet, so the same payload and idempotency key were dispatched again), `NoSession` or `ShapeUnknown` (the pod never
+  reported a shape, and the request never guesses one). `deps.dispatch` starts the run.
+  `runPodDiskGrow` calls it through `PodDiskGrowDeps.requestResize` and never calls the sandbox.
 - `POD_DISK_CEILING_LIFETIME_STEPS` and `podDiskCeilingNotice({ usedBytes, limitBytes, percent })`
   are the inbox nudge a pod at the 100 GB ceiling leaves for its session at 85% and 95% full.
 - `PodDiskGrowDeps.started` reports the pod a successful grow restarted, with the disk it grew

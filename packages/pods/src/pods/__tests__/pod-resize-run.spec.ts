@@ -76,6 +76,28 @@ describe('runPodResize', () => {
     ])
   })
 
+  it('tells the in-flight calls the pod restarts for a disk resize when the request asked for a disk', async () => {
+    const { deps, started, heldIds } = depsOf()
+    heldIds.add('session-a')
+
+    await runPodResize({ payload: { ...payload, diskGb: 40 }, deps })
+
+    expect(started).toEqual([
+      { sessionId: 'session-a', vcpus: 4, memoryGb: 16, diskGb: 40, generation: 2 },
+    ])
+  })
+
+  it('leaves the disk out of the interrupt for a shape-only resize on a pod with a recorded disk', async () => {
+    const { deps, started, heldIds } = depsOf({
+      session: async () => sessionOf({ podDesiredDiskGb: 30 }),
+    })
+    heldIds.add('session-a')
+
+    await runPodResize({ payload, deps })
+
+    expect(started).toEqual([{ sessionId: 'session-a', vcpus: 4, memoryGb: 16, generation: 2 }])
+  })
+
   it('leaves the disk out of the notice for a shape-only resize', async () => {
     const { deps, notices } = depsOf({
       session: async () => sessionOf({ podDesiredDiskGb: 30 }),

@@ -104,6 +104,7 @@ export const runPodResize = async (args: {
     deps,
     sessionIds: targets.map((target) => target.sessionId).filter(live),
     shape,
+    ...(payload.diskGb === undefined ? {} : { diskGb: payload.diskGb }),
     generation: payload.generation,
   })
   const superseded = async (): Promise<boolean> =>

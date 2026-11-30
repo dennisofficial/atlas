@@ -23,6 +23,7 @@ import { MAC_LINK } from '../mac-link/port'
 import type { MacLink } from '../mac-link/port'
 import { notifyDispatchOf } from './notify.port'
 import { parkArchivedDispatchOf } from './park-archived.port'
+import { podDiskGrowOf } from './pod-disk-grow.port'
 import { podOpsOf, type PodOps } from './pod-ops'
 import { POD_METRICS_BUS, POD_METRICS_RELAY, POD_OPS, TERMINAL_DEMAND } from './tokens'
 import type { ConfigSource } from '../config/agent-host-config'
@@ -119,6 +120,7 @@ const holderProvider: Provider = {
       podCallBus,
       notify: notifyDispatchOf({ dispatcher }),
       parkArchived: parkArchivedDispatchOf({ plane, dispatcher, log }),
+      podDiskGrow: podDiskGrowOf({ plane, dispatcher }),
       turnEnded: (args) => usage.refreshAfterTurn({ sessionId: args.sessionId }),
       onHostIdChanged: () => watch.recompute(),
       ...(media.signer === undefined ? {} : { media: media.signer }),

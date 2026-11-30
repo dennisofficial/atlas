@@ -97,6 +97,7 @@ export const handleResizeEntries = async (args: {
         generation: open.generation,
         vcpus: open.vcpus,
         memoryGb: open.memoryGb,
+        ...(open.diskGb === undefined ? {} : { diskGb: open.diskGb }),
         startedAt: Date.parse(entry.postedAt),
       },
       reason: resizeInterruptReason(open),
