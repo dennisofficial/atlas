@@ -81,7 +81,7 @@ export const statusOf = async (args: {
     }
   } catch (failure) {
     args.ctx.log(`plugin resources could not read watch status: ${messageOf(failure)}`)
-    return { instance: UNKNOWN, seqs: new Map(), unreachable: unreachableOf(failure) }
+    return { instance: UNKNOWN, seqs: new Map(), unreachable: true }
   }
 }
 

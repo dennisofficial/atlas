@@ -86,10 +86,23 @@ export type RoleModelRequest = { role: ModelRole; root?: ModelChoice | undefined
 
 export type RoleModelChoice = ModelChoice & { unavailable?: ModelRef | undefined }
 
+export enum ELastWake {
+  Pending = 'pending',
+  Ok = 'ok',
+  Failed = 'failed',
+}
+
+export type SandboxWakeWatch = {
+  provider: string
+  instanceId(): Promise<string | undefined>
+  lastWake(): ELastWake
+}
+
 export type SessionRuntime = {
   pluginScope?: PodRuntimeScope | undefined
   remoteCalls: RemoteCalls
   workspaceGate?: WorkspaceGate | undefined
+  sandboxWake?: SandboxWakeWatch | undefined
   trace?: TracePort | undefined
   model: ModelPort
   classifier: ClassifierPort

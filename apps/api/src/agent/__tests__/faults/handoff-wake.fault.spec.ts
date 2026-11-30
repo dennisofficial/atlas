@@ -1,74 +1,113 @@
+import { writeFileSync } from 'node:fs'
+
+import { ESandboxWakeState } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
 import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
 import type { HostProcess } from '../../testing/fault-rig'
 import { callIdOf, isDoneResult } from './fault-support'
+import {
+  modelRequestsOf,
+  releaseWake,
+  requestsFileOf,
+  wakeKnobsOf,
+  wakesOf,
+  waitForWakeStates,
+} from './sandbox-wake-support'
 
 const CALL_ID = 'c1'
+const REQUESTS = requestsFileOf('wake-call')
+const KNOBS = wakeKnobsOf(REQUESTS)
 
-const dispatchedOf = async (ctx: HandoffContext) =>
-  (await ctx.events()).filter((row) => row.type === 'tool-dispatched' && callIdOf(row) === CALL_ID)
+const scriptOf = (args: { ctx: HandoffContext; finished: string }) => [
+  {
+    calls: [
+      {
+        callId: CALL_ID,
+        name: 'bash',
+        input: {
+          description: 'quick',
+          command: `echo run >> ${args.ctx.path('runs')}; echo done`,
+        },
+      },
+    ],
+  },
+  { text: args.finished },
+]
 
-const calledOf = async (ctx: HandoffContext) =>
-  (await ctx.events()).filter((row) => row.type === 'tool-called' && callIdOf(row) === CALL_ID)
+const modelCalls = (ctx: HandoffContext): number =>
+  modelRequestsOf({ file: REQUESTS, sessionId: ctx.sessionId })
 
-const resultsOf = async (ctx: HandoffContext) =>
-  (await ctx.events()).filter((row) => row.type === 'tool-result' && callIdOf(row) === CALL_ID)
+const callRowsOf = async (ctx: HandoffContext, type: string) =>
+  (await ctx.events()).filter((row) => row.type === type && callIdOf(row) === CALL_ID)
+
+const expectNoCallYet = async (ctx: HandoffContext): Promise<void> => {
+  expect(modelCalls(ctx)).toBe(0)
+  expect(await callRowsOf(ctx, 'tool-called')).toHaveLength(0)
+  expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(0)
+}
+
+const waitForRestartedWake = async (ctx: HandoffContext): Promise<void> =>
+  waitForWakeStates({
+    ctx,
+    what: 'the new holder to record its own wake after the earlier one folds as interrupted',
+    states: [ESandboxWakeState.Interrupted, ESandboxWakeState.Waking],
+    timeoutMs: 60_000,
+  })
+
+const waitForOneDoneResult = async (ctx: HandoffContext): Promise<void> =>
+  waitUntil({
+    what: 'the bash call to report its end',
+    check: async () => (await callRowsOf(ctx, 'tool-result')).filter(isDoneResult).length === 1,
+    timeoutMs: 60_000,
+  })
 
 describeHandoff({
   name: 'a message that starts the turn while the pod is still waking',
   prompt: 'run it',
   prepared: true,
+  knobs: KNOBS,
+
+  takeOverScripts({ sessionId, ctx }) {
+    return { [sessionId]: scriptOf({ ctx, finished: 'host b finished' }) }
+  },
 
   async start(ctx): Promise<HostProcess> {
-    const runs = ctx.path('runs')
-    ctx.daemon.proxy.set({ refuse: true })
+    writeFileSync(REQUESTS, '')
+    ctx.path('wake-gate')
     const hostA = await ctx.rig.spawnHost({
       label: 'host-a',
       daemonUrl: ctx.daemon.url,
       workspace: ctx.workspace,
-      scripts: {
-        [ctx.sessionId]: [
-          {
-            calls: [
-              {
-                callId: CALL_ID,
-                name: 'bash',
-                input: { description: 'quick', command: `echo run >> ${runs}; echo done` },
-              },
-            ],
-          },
-          { text: 'host a finished' },
-        ],
-      },
+      knobs: KNOBS,
+      scripts: { [ctx.sessionId]: scriptOf({ ctx, finished: 'host a finished' }) },
     })
     await ctx.rig.claim({ sessionId: ctx.sessionId, label: 'host-a', timeoutMs: 30_000 })
-    await waitUntil({
-      what: 'the model to ask for the bash call before the pod is up',
-      check: async () => (await calledOf(ctx)).length === 1,
+    await waitForWakeStates({
+      ctx,
+      what: 'host A to announce the wake it is waiting on',
+      states: [ESandboxWakeState.Waking],
     })
+    await expectNoCallYet(ctx)
     expect(ctx.daemon.proxy.connections()).toBe(0)
-    expect(await resultsOf(ctx)).toHaveLength(0)
     return hostA
   },
 
   async inFlight(ctx) {
-    expect(await calledOf(ctx)).toHaveLength(1)
-    expect(await resultsOf(ctx)).toHaveLength(0)
+    await waitForRestartedWake(ctx)
+    await expectNoCallYet(ctx)
   },
 
   async release(ctx) {
-    ctx.daemon.proxy.clear()
+    releaseWake({ ctx })
   },
 
   async settled(ctx) {
-    await waitUntil({
-      what: 'the bash call to report its end',
-      check: async () => (await resultsOf(ctx)).filter(isDoneResult).length === 1,
-    })
-    expect(await calledOf(ctx)).toHaveLength(1)
-    expect(await resultsOf(ctx)).toHaveLength(1)
-    expect(await dispatchedOf(ctx)).toHaveLength(1)
+    await waitForOneDoneResult(ctx)
+    expect(await callRowsOf(ctx, 'tool-called')).toHaveLength(1)
+    expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(1)
+    expect(await callRowsOf(ctx, 'tool-dispatched')).toHaveLength(1)
+    expect((await wakesOf(ctx)).at(-1)?.state).toBe(ESandboxWakeState.Ready)
   },
 
   async runs(ctx) {
@@ -76,12 +115,11 @@ describeHandoff({
   },
 
   async interrupted(ctx) {
-    ctx.daemon.proxy.clear()
-    await waitUntil({
-      what: 'the bash call that never reached the pod to run after the restart',
-      check: async () => (await resultsOf(ctx)).filter(isDoneResult).length === 1,
-    })
-    expect(await calledOf(ctx)).toHaveLength(1)
-    expect(await resultsOf(ctx)).toHaveLength(1)
+    await waitForRestartedWake(ctx)
+    await expectNoCallYet(ctx)
+    releaseWake({ ctx })
+    await waitForOneDoneResult(ctx)
+    expect(await callRowsOf(ctx, 'tool-called')).toHaveLength(1)
+    expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(1)
   },
 })

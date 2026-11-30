@@ -1,11 +1,13 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-
+import { ESandboxWakeState, sandboxWakesOf, type RecordEvent } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { startRig, type FaultRig } from '../../testing/fault-rig'
+import { waitUntil } from '../../testing/handoff-suite'
 import {
   callIdOf,
   expectEpochsOrdered,
@@ -13,6 +15,7 @@ import {
   isDoneResult,
   readEvents,
 } from './fault-support'
+import { modelRequestsOf, requestsFileOf, WAKE_GATE, wakeKnobsOf } from './sandbox-wake-support'
 
 const REDIS_URL = process.env.ATLAS_TEST_REDIS_URL
 
@@ -32,90 +35,114 @@ describe.skipIf(REDIS_URL === undefined)(
       await rig.stop()
     })
 
-    it('the new holder reuses the same daemon boot and runs the call exactly once', async () => {
+    it('the new holder records its own wake and runs the call exactly once on the same boot', async () => {
+      const root = mkdtempSync(join(tmpdir(), 'atlas-f21-'))
+      const requests = requestsFileOf('f21')
+      writeFileSync(requests, '')
+      const knobs = wakeKnobsOf(requests)
       const sessionId = `fault-f21-1-${RUN}`
       const threadId = await rig.newSession({ sessionId, text: 'run one command' })
       const daemon = await rig.spawnDaemonFor({ sessionId })
       const bootId = daemon.bootId
       const runsFile = join(daemon.home, `runs-${sessionId}`)
       const bash = `echo run >> ${runsFile}; echo done`
-
-      daemon.proxy.set({ refuse: true })
-      const hostA = await rig.spawnHost({
-        label: 'host-a',
-        daemonUrl: daemon.url,
-        scripts: {
-          [sessionId]: [
-            {
-              calls: [
-                { callId: 'c1', name: 'bash', input: { description: 'quick', command: bash } },
-              ],
-            },
-            { text: 'host a finished' },
-          ],
-        },
+      const script = (finished: string) => ({
+        [sessionId]: [
+          {
+            calls: [{ callId: 'c1', name: 'bash', input: { description: 'quick', command: bash } }],
+          },
+          { text: finished },
+        ],
       })
-      await rig.claim({ sessionId, label: 'host-a', timeoutMs: 30_000 })
+      const recordOf = async (): Promise<RecordEvent[]> =>
+        (await readEvents({ plane: rig.plane, threadId })).map((row) => row.event as RecordEvent)
+      const wakeStates = async (): Promise<ESandboxWakeState[]> =>
+        sandboxWakesOf(await recordOf()).map((wake) => wake.state)
+      const modelCalls = (): number => modelRequestsOf({ file: requests, sessionId })
 
-      await rig.waitForSeq({
-        threadId,
-        want: (rows) => rows.some((row) => row.type === 'tool-called' && callIdOf(row) === 'c1'),
-        timeoutMs: 20_000,
-      })
-      expect(daemon.proxy.connections()).toBe(0)
-
-      const refused = await readEvents({ plane: rig.plane, threadId })
-      expect(refused.some((row) => row.type === 'tool-result' && callIdOf(row) === 'c1')).toBe(
-        false,
-      )
-
-      const preKill = await rig.plane.currentLease({ sessionId })
-      expect(await rig.labelOf(preKill.lease.holderHostId)).toBe('host-a')
-
-      hostA.kill('SIGKILL')
-      await hostA.exited
-      daemon.proxy.clear()
-
-      const hostB = await rig.spawnHost({
-        label: 'host-b',
-        daemonUrl: daemon.url,
-        scripts: { [sessionId]: [{ text: 'host b finished' }] },
-      })
-      await rig.claim({ sessionId, label: 'host-b', timeoutMs: 30_000 })
-
-      const events = await rig
-        .waitForSeq({
-          threadId,
-          want: (rows) =>
-            rows.some((row) => callIdOf(row) === 'c1' && isDoneResult(row)) &&
-            rows.some(
-              (row) =>
-                row.type === 'assistant-said' &&
-                JSON.stringify(row.event).includes('host b finished'),
-            ),
-          timeoutMs: 30_000,
+      try {
+        const hostA = await rig.spawnHost({
+          label: 'host-a',
+          daemonUrl: daemon.url,
+          workspace: root,
+          knobs,
+          scripts: script('host a finished'),
         })
-        .catch((error: unknown) => {
-          throw new Error(
-            `${error instanceof Error ? error.message : String(error)}\nhostB logs:\n${hostB.logs().join('\n')}`,
-          )
+        await rig.claim({ sessionId, label: 'host-a', timeoutMs: 30_000 })
+        await waitUntil({
+          what: 'host A to announce the wake it is waiting on',
+          check: async () => (await wakeStates()).join() === ESandboxWakeState.Waking,
         })
+        expect(modelCalls()).toBe(0)
+        expect(daemon.proxy.connections()).toBe(0)
 
-      expect(daemon.bootId).toBe(bootId)
-      expect(
-        events.filter((row) => row.type === 'tool-result' && callIdOf(row) === 'c1'),
-      ).toHaveLength(1)
-      expect(events.filter((row) => callIdOf(row) === 'c1' && isDoneResult(row))).toHaveLength(1)
+        const waiting = await recordOf()
+        expect(waiting.some((event) => event.type === 'tool-called')).toBe(false)
+        expect(waiting.some((event) => event.type === 'turn-ended')).toBe(false)
 
-      const runs = readFileSync(runsFile, 'utf8').trim().split('\n')
-      expect(runs).toEqual(['run'])
+        const preKill = await rig.plane.currentLease({ sessionId })
+        expect(await rig.labelOf(preKill.lease.holderHostId)).toBe('host-a')
 
-      expectOneResultPerDispatch(events)
+        hostA.kill('SIGKILL')
+        await hostA.exited
 
-      const lease = await rig.plane.currentLease({ sessionId })
-      expect(await rig.labelOf(lease.lease.holderHostId)).not.toBe('host-a')
-      expect(lease.lease.epoch).toBeGreaterThan(preKill.lease.epoch)
-      expectEpochsOrdered({ events, finalEpoch: lease.lease.epoch })
+        const hostB = await rig.spawnHost({
+          label: 'host-b',
+          daemonUrl: daemon.url,
+          workspace: root,
+          knobs,
+          scripts: script('host b finished'),
+        })
+        await rig.claim({ sessionId, label: 'host-b', timeoutMs: 30_000 })
+        await waitUntil({
+          what: 'host B to record its own wake after the earlier wake folds as interrupted',
+          check: async () =>
+            (await wakeStates()).join() ===
+            [ESandboxWakeState.Interrupted, ESandboxWakeState.Waking].join(),
+          timeoutMs: 60_000,
+        })
+        expect(modelCalls()).toBe(0)
+        expect((await recordOf()).some((event) => event.type === 'tool-called')).toBe(false)
+
+        writeFileSync(join(root, WAKE_GATE), 'go')
+        const events = await rig
+          .waitForSeq({
+            threadId,
+            want: (rows) =>
+              rows.some((row) => callIdOf(row) === 'c1' && isDoneResult(row)) &&
+              rows.some(
+                (row) =>
+                  row.type === 'assistant-said' &&
+                  JSON.stringify(row.event).includes('host b finished'),
+              ),
+            timeoutMs: 30_000,
+          })
+          .catch((error: unknown) => {
+            throw new Error(
+              `${error instanceof Error ? error.message : String(error)}\nhostB logs:\n${hostB.logs().join('\n')}`,
+            )
+          })
+
+        expect(daemon.bootId).toBe(bootId)
+        expect(await wakeStates()).toEqual([ESandboxWakeState.Interrupted, ESandboxWakeState.Ready])
+        expect(
+          events.filter((row) => row.type === 'tool-result' && callIdOf(row) === 'c1'),
+        ).toHaveLength(1)
+        expect(events.filter((row) => callIdOf(row) === 'c1' && isDoneResult(row))).toHaveLength(1)
+        expect(modelCalls()).toBe(2)
+
+        const runs = readFileSync(runsFile, 'utf8').trim().split('\n')
+        expect(runs).toEqual(['run'])
+
+        expectOneResultPerDispatch(events)
+
+        const lease = await rig.plane.currentLease({ sessionId })
+        expect(await rig.labelOf(lease.lease.holderHostId)).not.toBe('host-a')
+        expect(lease.lease.epoch).toBeGreaterThan(preKill.lease.epoch)
+        expectEpochsOrdered({ events, finalEpoch: lease.lease.epoch })
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
     }, 90_000)
   },
 )

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
@@ -21,6 +22,7 @@ import {
   readEvents,
   waitForFile,
 } from './fault-support'
+import { requestsFileOf, waitForModelRequests } from './sandbox-wake-support'
 
 const REDIS_URL = process.env.ATLAS_TEST_REDIS_URL
 
@@ -58,13 +60,19 @@ describe.skipIf(REDIS_URL === undefined)('F17 kill the daemon mid bash and resta
     makeFifo({ path: gateFifo })
     const bash = `touch ${startedFile}; echo run >> ${runsFile}; cat ${gateFifo}; echo done`
 
-    daemon.proxy.set({ latencyMs: 2_000 })
+    const requests = requestsFileOf('f17')
+    const modelGate = join(tmpdir(), `atlas-f17-model-gate-${sessionId}`)
+    writeFileSync(requests, '')
     const hostA = await rig.spawnHost({
       label: 'host-a',
       daemonUrl: daemon.url,
+      knobs: { modelRequestsFile: requests },
       scripts: {
         [sessionId]: [
-          { calls: [{ callId: 'c1', name: 'read', input: { path: payloadPath } }] },
+          {
+            gateFile: modelGate,
+            calls: [{ callId: 'c1', name: 'read', input: { path: payloadPath } }],
+          },
           {
             calls: [{ callId: 'c2', name: 'bash', input: { description: 'sleep', command: bash } }],
           },
@@ -73,6 +81,14 @@ describe.skipIf(REDIS_URL === undefined)('F17 kill the daemon mid bash and resta
       },
     })
     await rig.claim({ sessionId, label: 'host-a', timeoutMs: 30_000 })
+    await waitForModelRequests({
+      file: requests,
+      sessionId,
+      count: 1,
+      what: 'the turn to pass the workspace gate and reach the model',
+    })
+    daemon.proxy.set({ latencyMs: 2_000 })
+    writeFileSync(modelGate, 'go')
 
     await rig.waitForSeq({
       threadId,

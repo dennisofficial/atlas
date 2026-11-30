@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react'
-import { BellIcon, CircleAlertIcon, CircleCheckIcon, CircleXIcon } from 'lucide-react'
+import {
+  BellIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  LoaderCircleIcon,
+} from 'lucide-react'
 
 import { Button } from '#components/button'
 import { Trace } from '#components/trace'
@@ -31,6 +37,7 @@ export interface HarnessNoticeProps {
   emptyNote?: string
   sections?: HarnessNoticeSection[]
   action?: HarnessNoticeAction | undefined
+  working?: boolean
 }
 
 const ICON_OF_TONE: Record<ENoticeTone, ReactNode> = {
@@ -39,6 +46,8 @@ const ICON_OF_TONE: Record<ENoticeTone, ReactNode> = {
   [ENoticeTone.Attention]: <CircleAlertIcon className="text-warning" />,
   [ENoticeTone.Quiet]: <BellIcon />,
 }
+
+const WORKING_ICON = <LoaderCircleIcon className="animate-spin" />
 
 function Mono({ children }: { children: string }) {
   return (
@@ -59,6 +68,11 @@ function SectionStep({ section }: { section: HarnessNoticeSection }) {
       {section.content.trim().length === 0 ? undefined : <Mono>{section.content}</Mono>}
     </Step>
   )
+}
+
+function statusOf(args: { tone: ENoticeTone; working: boolean | undefined }) {
+  if (args.working === true) return 'running'
+  return args.tone === ENoticeTone.Failed ? 'error' : undefined
 }
 
 function hasText(text: string | undefined): text is string {
@@ -102,6 +116,7 @@ export function HarnessNotice({
   emptyNote,
   sections,
   action,
+  working,
 }: HarnessNoticeProps) {
   const hasBody = hasText(body)
   const hasSections = sections !== undefined && sections.length > 0
@@ -121,10 +136,10 @@ export function HarnessNotice({
     ) : (
       <Trace data-tone={tone}>
         <Step
-          icon={ICON_OF_TONE[tone]}
+          icon={working === true ? WORKING_ICON : ICON_OF_TONE[tone]}
           title={title}
           description={hasBody || hasSections ? undefined : emptyNote}
-          status={tone === ENoticeTone.Failed ? 'error' : undefined}
+          status={statusOf({ tone, working })}
           contentClassName="pt-1 pl-6"
         >
           {content}

@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
@@ -7,6 +8,7 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { startRig, type FaultRig } from '../../testing/fault-rig'
 import { callIdOf, isDoneResult, readEvents } from './fault-support'
+import { requestsFileOf, waitForModelRequests } from './sandbox-wake-support'
 
 const REDIS_URL = process.env.ATLAS_TEST_REDIS_URL
 
@@ -28,14 +30,18 @@ describe.skipIf(REDIS_URL === undefined)('F13 SIGKILL between tool-dispatched an
     const daemon = await rig.spawnDaemonFor({ sessionId })
     const runsFile = join(daemon.home, `runs-${sessionId}`)
     const bash = `echo run >> ${runsFile}; sleep 1; echo done`
+    const requests = requestsFileOf('f13')
+    const modelGate = join(tmpdir(), `atlas-f13-model-gate-${sessionId}-${Date.now().toString(36)}`)
+    writeFileSync(requests, '')
 
-    daemon.proxy.set({ latencyMs: 2_000 })
     const hostA = await rig.spawnHost({
       label: 'host-a',
       daemonUrl: daemon.url,
+      knobs: { modelRequestsFile: requests },
       scripts: {
         [sessionId]: [
           {
+            gateFile: modelGate,
             calls: [{ callId: 'c1', name: 'bash', input: { description: 'sleep', command: bash } }],
           },
           { text: 'host a finished' },
@@ -43,6 +49,14 @@ describe.skipIf(REDIS_URL === undefined)('F13 SIGKILL between tool-dispatched an
       },
     })
     await rig.claim({ sessionId, label: 'host-a', timeoutMs: 30_000 })
+    await waitForModelRequests({
+      file: requests,
+      sessionId,
+      count: 1,
+      what: 'the turn to pass the workspace gate and reach the model',
+    })
+    daemon.proxy.set({ latencyMs: 2_000 })
+    writeFileSync(modelGate, 'go')
     await rig
       .waitForSeq({
         threadId,

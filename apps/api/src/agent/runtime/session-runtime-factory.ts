@@ -49,6 +49,7 @@ import { PrepareSteps } from './prepare-steps'
 import { prepareControllerOf } from './session-prepare'
 import { countRunningShells } from './running-shells'
 import { startKeepAlive } from './keep-alive'
+import { sandboxWakeWatchOf, wakeTrackerOf } from './sandbox-wake-watch'
 import { daemonSessionOf, type WakeReport } from './daemon-session'
 import { githubIdentityLookup } from '@dltech/atlas-plugin-github/pod'
 import type { ComposedPlugins } from '@dltech/atlas-plugin-sdk'
@@ -225,6 +226,7 @@ export const createSessionRuntimeFactory = (
       await recordRun(endpoint)
     }
     const steps = new PrepareSteps()
+    const wakes = wakeTrackerOf()
     const { calls } = daemonSessionOf({
       sessionId,
       epoch,
@@ -234,6 +236,7 @@ export const createSessionRuntimeFactory = (
       ...(desiredMemoryGb === undefined ? {} : { memoryGb: desiredMemoryGb }),
       ...(desiredDiskGb === undefined ? {} : { diskGb: desiredDiskGb }),
       onWake,
+      onWakeStarted: wakes.track,
       onHello: lifecycle.greeted,
       daemonSecret: args.daemonSecret,
       timers: args.timers,
@@ -381,6 +384,11 @@ export const createSessionRuntimeFactory = (
     return {
       remoteCalls: calls,
       workspaceGate: prepareController.workspaceGate,
+      sandboxWake: sandboxWakeWatchOf({
+        provider,
+        target,
+        wakes,
+      }),
       ...(trace === undefined ? {} : { trace }),
       ...(args.terminalStreams === undefined
         ? {}

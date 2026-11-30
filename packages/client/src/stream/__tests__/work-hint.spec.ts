@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
-import { workHintOf } from '../session-state'
+import { ESessionConnection } from '../session-follower'
+import { sessionStateLineOf, workHintOf } from '../session-state'
 
 const LEASE = { epoch: 1, holderHostId: 1, live: true }
 
@@ -11,6 +12,18 @@ describe('workHintOf', () => {
     expect(workHintOf({ state: ESessionStatus.WaitingForSandbox, lease: LEASE })).toBe(
       'Waiting for the sandbox to start',
     )
+  })
+
+  it('names the wake while the host waits on a sandbox wake', () => {
+    const status = {
+      state: ESessionStatus.WaitingForSandbox,
+      reason: SANDBOX_WAKE_REASON,
+      lease: LEASE,
+    }
+    expect(workHintOf(status)).toBe('Waking the sandbox')
+    expect(
+      sessionStateLineOf({ status, connection: ESessionConnection.Live, error: undefined }),
+    ).toBe('Waking the sandbox')
   })
 
   it('has no hint for any other status', () => {

@@ -1,5 +1,6 @@
 import {
   NO_WORKSPACE_RECORD,
+  activeFailure,
   drainWantsHolder,
   initialLoopState,
   isResumableOf,
@@ -71,7 +72,8 @@ export const drainNeedsHolder = async (args: {
       ],
     })
     const children = spawnedChildrenOf(cache?.visibleLoopEvents() ?? [])
-    const actionable = actionableEntries({ entries, failure: workspace.failure })
+    const failure = activeFailure(events)
+    const actionable = actionableEntries({ entries, failure })
     const state = cache?.loopState() ?? initialLoopState()
     const repairHeld =
       cache !== undefined && repairHoldsResume({ mainThreadId: cache.threadId(), events })
@@ -96,7 +98,7 @@ export const drainNeedsHolder = async (args: {
         ) ||
         waitingInputIdsOf({
           ids: logIds.filter((id) => !noticeIds.has(id)),
-          failure: workspace.failure,
+          failure,
         }).length > 0,
       bookkeepingPending: actionable.some(isBookkeepingEntry),
       workspace: workspace.state,

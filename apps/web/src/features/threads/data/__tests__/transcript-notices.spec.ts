@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EOomScope } from '@dltech/atlas-core'
+import { EOomScope, ESandboxWakeState } from '@dltech/atlas-core'
 
 import {
   EEntryKind,
   EAuthor,
   type PrEventEntry,
+  type SandboxWakeEntry,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
 
@@ -208,5 +209,69 @@ describe('prNoticeItemOf', () => {
     ])
 
     expect(item?.title).toBe('PR #42: 2 updates, 2 need attention')
+  })
+})
+
+const wakeEntry = (over: Partial<SandboxWakeEntry>): SandboxWakeEntry => ({
+  kind: EEntryKind.SandboxWake,
+  author: EAuthor.Model,
+  key: 'evt_wake',
+  text: 'Waking sandbox…',
+  state: ESandboxWakeState.Waking,
+  provider: 'agent37',
+  startedAt: '2026-11-30T10:00:00.000Z',
+  durationMs: undefined,
+  reason: undefined,
+  report: undefined,
+  ...over,
+})
+
+describe('noticeItemOf for a sandbox wake', () => {
+  it('shows a working row while the wake runs', () => {
+    expect(noticeItemOf(wakeEntry({}))).toEqual({
+      kind: ETranscriptKind.Notice,
+      id: 'evt_wake',
+      title: 'Waking sandbox…',
+      body: '',
+      tone: ENoticeTone.Quiet,
+      working: true,
+    })
+  })
+
+  it('shows an ok row with the duration once ready', () => {
+    const item = noticeItemOf(
+      wakeEntry({
+        text: 'Woke sandbox in 89 s',
+        state: ESandboxWakeState.Ready,
+        durationMs: 89_000,
+      }),
+    )
+    expect(item).toMatchObject({ title: 'Woke sandbox in 89 s', tone: ENoticeTone.Ok, body: '' })
+    expect(item).not.toHaveProperty('working')
+  })
+
+  it('shows the reason and report in the body and offers a copy of the report on failure', () => {
+    const item = noticeItemOf(
+      wakeEntry({
+        text: 'Sandbox wake failed',
+        state: ESandboxWakeState.Failed,
+        reason: 'timed out',
+        report: 'session s1',
+      }),
+    )
+    expect(item).toMatchObject({
+      title: 'Sandbox wake failed',
+      body: 'timed out\n\nsession s1',
+      tone: ENoticeTone.Failed,
+      copy: { label: 'Copy report', text: 'session s1' },
+    })
+  })
+
+  it('marks an interrupted wake as attention', () => {
+    expect(
+      noticeItemOf(
+        wakeEntry({ text: 'Sandbox wake interrupted', state: ESandboxWakeState.Interrupted }),
+      ),
+    ).toMatchObject({ tone: ENoticeTone.Attention })
   })
 })

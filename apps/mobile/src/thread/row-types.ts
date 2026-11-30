@@ -74,6 +74,8 @@ export type NoticeRow = {
   title: string
   body: string
   tone: ENoticeTone
+  working?: true
+  copyText?: string
 }
 
 export type ImagesRow = {

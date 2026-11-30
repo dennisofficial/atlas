@@ -2,11 +2,14 @@ import { describe, expect, it } from 'bun:test'
 
 import { chainEvents } from '../chain-events'
 import { recordEventSchema, type RecordEventBody } from '../event'
+import { ESandboxWakeOutcome } from '../sandbox-wake'
 import {
   actionableInboxIds,
+  activeFailure,
   EWorkspaceState,
   isWorkspacePrepared,
   preparedBeforeOf,
+  wakeFailureOf,
   workspaceStateOf,
 } from '../workspace'
 import { isRecordOnly, toLoopEvent } from '../loop-events'
@@ -199,5 +202,68 @@ describe('a prepare that finished with warnings', () => {
         retryPending: result.retryPending,
       }),
     ).toBe(EHeldAction.StartTurn)
+  })
+})
+
+const wakeStarted: RecordEventBody = {
+  type: 'sandbox-wake-started',
+  wakeId: 'w1',
+  provider: 'agent37',
+}
+const wakeEnded = (args: {
+  outcome: ESandboxWakeOutcome
+  inboxHead?: number
+}): RecordEventBody => ({
+  type: 'sandbox-wake-ended',
+  wakeId: 'w1',
+  outcome: args.outcome,
+  durationMs: 1000,
+  reason: 'no capacity',
+  ...(args.inboxHead === undefined ? {} : { inboxHead: args.inboxHead }),
+})
+const wakeFailed = (inboxHead: number): RecordEventBody =>
+  wakeEnded({ outcome: ESandboxWakeOutcome.Failed, inboxHead })
+
+describe('wakeFailureOf', () => {
+  it('holds the messages up to the head of a failed wake', () => {
+    const events = log([prepared, said, wakeStarted, wakeFailed(4)])
+    expect(wakeFailureOf(events)).toMatchObject({ inboxHead: 4, reason: 'no capacity' })
+    expect(activeFailure(events)).toMatchObject({ inboxHead: 4 })
+  })
+
+  it('lets a message newer than the head through', () => {
+    const failure = wakeFailureOf(log([prepared, wakeStarted, wakeFailed(4)]))
+    const entries = [
+      { inboxId: 3, kind: 'message' },
+      { inboxId: 5, kind: 'message' },
+    ]
+    expect(actionableInboxIds({ entries, failure })).toEqual([5])
+  })
+
+  it('releases once a user-said follows the failure', () => {
+    expect(wakeFailureOf(log([prepared, wakeStarted, wakeFailed(4), said]))).toBeUndefined()
+  })
+
+  it('releases once a ready wake follows the failure', () => {
+    const ready = wakeEnded({ outcome: ESandboxWakeOutcome.Ready })
+    expect(
+      wakeFailureOf(log([prepared, wakeStarted, wakeFailed(4), wakeStarted, ready])),
+    ).toBeUndefined()
+  })
+
+  it('holds again when a later wake fails with a newer head', () => {
+    const events = log([prepared, wakeFailed(4), said, wakeFailed(9)])
+    expect(wakeFailureOf(events)?.inboxHead).toBe(9)
+  })
+
+  it('ignores a failed wake that recorded no head', () => {
+    expect(
+      wakeFailureOf(log([prepared, wakeEnded({ outcome: ESandboxWakeOutcome.Failed })])),
+    ).toBeUndefined()
+  })
+
+  it('keeps the prepare failure for a workspace that was never prepared', () => {
+    expect(activeFailure(log([failed(2)]))?.inboxHead).toBe(2)
+    expect(activeFailure(log([prepared, failed(2)]))).toBeUndefined()
   })
 })

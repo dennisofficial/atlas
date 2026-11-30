@@ -3,6 +3,7 @@ import {
   EResume,
   INBOX_KIND_RETRY,
   NO_WORKSPACE_RECORD,
+  activeFailure,
   decideHeldAction,
   isMessageInputKind,
   isResumablePlan,
@@ -114,7 +115,8 @@ export const readHeldAction = async (args: {
       ...logIds,
     ],
   })
-  const actionable = actionableEntries({ entries: resolvable, failure: workspace.failure })
+  const failure = activeFailure(events)
+  const actionable = actionableEntries({ entries: resolvable, failure })
   const heldEndings = heldEndingIdsOf({
     entries: actionable.filter((entry) => !isInterrupt(entry)),
     recordEvents: events,
@@ -126,7 +128,7 @@ export const readHeldAction = async (args: {
       ids: pendingMessagesOf(pendingInputsOf(events))
         .map((input) => input.inboxId)
         .filter((id) => !heldEndings.has(id)),
-      failure: workspace.failure,
+      failure,
     }).length > 0
   const repairHeld = repairHoldsResume({ mainThreadId: args.threadId, events })
   const noticeIds = new Set(repairHeld ? logPendingNoticeIdsOf(events) : [])
@@ -141,7 +143,7 @@ export const readHeldAction = async (args: {
     ) ||
     waitingInputIdsOf({
       ids: logIds.filter((id) => !noticeIds.has(id) && !heldEndings.has(id)),
-      failure: workspace.failure,
+      failure,
     }).length > 0
   const bookkeepingPending = actionable.some(
     (entry) => isBookkeepingEntry(entry) && !startsNoTurn(entry) && !heldEndings.has(entry.inboxId),
@@ -201,7 +203,7 @@ export const readHeldAction = async (args: {
     inboxHead: Math.max(0, ...entries.map((entry) => entry.inboxId)),
     shellsRunning: runningShells > 0,
     shellsOwedSince: hold.owedSince,
-    failure: workspace.failure,
+    failure,
     preparedBefore,
     promptWaiting,
     queuedAt: queuedPromptAtOf({ entries, events, threadId: args.threadId }),

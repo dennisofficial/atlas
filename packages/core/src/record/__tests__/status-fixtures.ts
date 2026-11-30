@@ -8,6 +8,7 @@ import { EFinishReason } from '../../stream/chunk'
 import { ESubscriptionActor, ESubscriptionEnd } from '../../subscriptions/subscription'
 import { ECompactionAnchor } from '../../events/body'
 import { EInputConsumed, type Hash, type RecordEvent } from '../event'
+import { ESandboxWakeOutcome } from '../sandbox-wake'
 import { sessionStatusOf } from '../session-status'
 import { ETurnCause, ETurnEndedBy, ETurnOutcome } from '../turns'
 
@@ -55,6 +56,21 @@ export const turnEnded = (
   turnId: args.turnId ?? 'turn-1',
   outcome: args.outcome ?? ETurnOutcome.Completed,
   by: args.by ?? ETurnEndedBy.Agent,
+})
+
+export const sandboxWakeStarted = (args: { wakeId?: string; at?: string } = {}): RecordEvent => ({
+  ...envelope(args.at),
+  type: 'sandbox-wake-started',
+  wakeId: args.wakeId ?? 'wake-1',
+  provider: 'agent37',
+})
+
+export const sandboxWakeEnded = (args: { wakeId?: string; at?: string } = {}): RecordEvent => ({
+  ...envelope(args.at),
+  type: 'sandbox-wake-ended',
+  wakeId: args.wakeId ?? 'wake-1',
+  outcome: ESandboxWakeOutcome.Ready,
+  durationMs: 89_000,
 })
 
 export const userSaid = (at?: string): RecordEvent => ({

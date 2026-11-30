@@ -18,6 +18,8 @@ export { SUPERSEDED_BY }
 export const EVENT_RETENTION = {
   'workspace-attempt-started': ERetention.All,
   'workspace-step': ERetention.All,
+  'sandbox-wake-started': ERetention.All,
+  'sandbox-wake-ended': ERetention.All,
   'workspace-prepared': ERetention.All,
   'workspace-prepare-failed': ERetention.All,
   'sandbox-setup-reported': ERetention.All,

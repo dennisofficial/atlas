@@ -21,6 +21,7 @@ import { inOneBreath } from './entry-folds'
 import type { TranscriptEntryFold } from './entry-builders'
 import { noticeEntriesOf } from './notice-entries'
 import { podOomEntryOf } from './pod-oom-entry'
+import { carriedWakeOf, sandboxWakeEntryOf } from './sandbox-wake-entry'
 import { sessionArchivedEntryOf } from './session-archived-entry'
 import { summariesAtTarget } from './summary-placement'
 import { attachmentsOf } from './tool-attachments'
@@ -163,6 +164,9 @@ export function durableEntries(args: {
         },
       ]
     }
+
+    const wake = carriedWakeOf(event)
+    if (wake !== null) return [sandboxWakeEntryOf({ key: event.id, wake })]
 
     if (event.type === 'assistant-said') return entriesOfAssistantEvent(event)
 
