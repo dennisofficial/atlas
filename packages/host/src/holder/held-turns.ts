@@ -14,18 +14,17 @@ import {
 } from '@dltech/atlas-core'
 import { logFieldsOf } from '@dltech/atlas-observability'
 
+import { drainInputBeforeWake, type DrainInput } from './held-early-intake'
 import { notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
 import { awaitSandboxWake, EWakeWait, wakeEndingOf } from './held-wake'
 import type { SessionRuntime } from './ports'
 import { turnEndDraftsFrom } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
-import { logDriveFault } from './held-runner'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { AppendBody } from './record/append-drafts'
 import type { CheckpointWriter } from './record/checkpoint-writer'
 import { ECheckpointReason } from './record/checkpoint-writer'
 import type { RecordCache } from './record/record-cache'
-import type { SessionRecord } from './record/record-adapter'
 import {
   ETurnAborted,
   FAILED_BY_HOST,
@@ -50,44 +49,6 @@ export type TurnLog = {
 
 type StartedTurn = { turnId: string; recorded: Promise<void> }
 
-export const startHeldTurn = (args: {
-  deps: HeldSessionDeps
-  turns: HeldTurns
-  record: SessionRecord
-  pause: PauseSignal
-  runner: LoopTurnRunner
-  threadId: ThreadId
-  resume: boolean
-  runtime?: SessionRuntime | undefined
-  queuedAt?: string | undefined
-  inboxHead?: number | undefined
-  refreshBranches(): void
-  onFault(): void
-  onSettled(): void
-}): void => {
-  void args.turns
-    .drive({
-      runner: args.runner,
-      record: args.record,
-      threadId: args.threadId,
-      pause: args.pause,
-      resume: args.resume,
-      ...(args.runtime === undefined ? {} : { runtime: args.runtime }),
-      ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
-      ...(args.inboxHead === undefined ? {} : { inboxHead: args.inboxHead }),
-    })
-    .then(() => {
-      args.refreshBranches()
-    })
-    .catch((error) => {
-      logDriveFault({ deps: args.deps, error })
-      args.onFault()
-    })
-    .finally(() => {
-      args.onSettled()
-    })
-}
-
 export class HeldTurns {
   private turnAbort: AbortController | undefined
   private turnAborted = ETurnAborted.Other
@@ -111,6 +72,7 @@ export class HeldTurns {
     runtime?: SessionRuntime | undefined
     queuedAt?: string | undefined
     inboxHead?: number | undefined
+    drainInput?: DrainInput | undefined
   }): Promise<void> {
     this.turnAborted = ETurnAborted.Other
     this.turnAbort = new AbortController()
@@ -121,6 +83,13 @@ export class HeldTurns {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
       this.reportTurnStarted()
+      await drainInputBeforeWake({
+        sessionId: this.deps.sessionId,
+        runtime: args.runtime,
+        drain: args.drainInput,
+        turnStarted: started.recorded,
+        log: this.deps.log,
+      })
       const woke = await awaitSandboxWake({
         sessionId: this.deps.sessionId,
         watch: args.runtime?.sandboxWake,

@@ -258,6 +258,7 @@ export class HeldSession {
       logStaged: wired.logStaged,
       runCommands: wired.runCommands,
       retryChild: (agentId) => crew.retry({ agentId }),
+      drainInput: wired.drainInput,
     })
     await runTurnPrelude({
       takeOver,

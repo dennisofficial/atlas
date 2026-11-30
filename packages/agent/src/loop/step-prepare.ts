@@ -111,7 +111,7 @@ type StepPrepareArgs = {
   runId: RunId
   step: number
   previous: Assembled | undefined
-  signal?: AbortSignal | undefined
+  signal: AbortSignal
 }
 
 export function prepareStepAssembly(
@@ -159,7 +159,7 @@ async function placementsForStep(args: {
       uploads: files.uploads,
       mediaFiles: files.mediaFiles,
       currentFileIds: files.current,
-      ...(signal === undefined ? {} : { signal }),
+      signal,
     },
   )
   return placements.size === 0 ? undefined : placements
@@ -217,7 +217,9 @@ async function assembleStep({
 
   const assembled = await laps.time(
     'beforeStep',
-    async () => (await deps.hooks?.beforeStep({ assembled: projected, trace })) ?? projected,
+    async () =>
+      (await deps.hooks?.beforeStep({ assembled: projected, trace, signal: args.signal })) ??
+      projected,
   )
 
   const faults = exchangeFaults(assembled)
