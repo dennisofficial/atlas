@@ -11,6 +11,7 @@ import type { PodRouter } from './pod-route/pod-router'
 import { HeldSession, type HeldSessionDeps } from './held-session'
 import { heldSessionDepsOf } from './held-deps'
 import { HolderPresence } from './holder-presence'
+import { askAgainForLateCommand } from './late-command'
 import { auditOwnLeases } from './own-lease-audit'
 import { runHeld } from './run-held'
 import { LeaseSettler } from './settle'
@@ -222,9 +223,8 @@ export class SessionHolder {
       })
       return
     }
-    const session = new HeldSession(
-      this.deps({ lease, podSessionId: row.podSessionId ?? row.sessionId }),
-    )
+    const deps = this.deps({ lease, podSessionId: row.podSessionId ?? row.sessionId })
+    const session = new HeldSession(deps)
     this.held.set(lease.sessionId, session)
     this.retryAt.set(lease.sessionId, lease.retryAfter)
     this.demand.restorePanelHold(lease.sessionId).catch((error: unknown) =>
@@ -236,6 +236,7 @@ export class SessionHolder {
     )
     const finished = this.runAndSettle({
       session,
+      deps,
       lease,
       threadId: toThreadId(row.mainThreadId),
       claimMs: args.claimMs,
@@ -245,6 +246,7 @@ export class SessionHolder {
 
   private async runAndSettle(args: {
     session: HeldSession
+    deps: HeldSessionDeps
     lease: Lease
     threadId: ReturnType<typeof toThreadId>
     claimMs: number
@@ -253,7 +255,9 @@ export class SessionHolder {
     const outcome: HeldOutcome = await runHeld({ ...args, log: this.log })
     if (this.held.get(lease.sessionId) === session) this.held.delete(lease.sessionId)
     this.retryAt.delete(lease.sessionId)
-    await this.settler.settle({ lease, outcome })
+    if (await this.settler.settle({ lease, outcome })) {
+      await askAgainForLateCommand({ deps: args.deps, outcome })
+    }
   }
 
   private deps(args: { lease: Lease; podSessionId: string }): HeldSessionDeps {
