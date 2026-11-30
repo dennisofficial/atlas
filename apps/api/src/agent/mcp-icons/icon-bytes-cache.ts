@@ -19,3 +19,29 @@ export class IconBytesCache {
     if (!oldest.done) this.entries.delete(oldest.value)
   }
 }
+
+const MISS_LIMIT = 500
+
+const MISS_TTL_MS = 5 * 60 * 1000
+
+export class IconMissCache {
+  private readonly until = new Map<string, number>()
+
+  constructor(private readonly now: () => number) {}
+
+  has(file: string): boolean {
+    const expiry = this.until.get(file)
+    if (expiry === undefined) return false
+    if (expiry > this.now()) return true
+    this.until.delete(file)
+    return false
+  }
+
+  add(file: string): void {
+    this.until.delete(file)
+    this.until.set(file, this.now() + MISS_TTL_MS)
+    if (this.until.size <= MISS_LIMIT) return
+    const oldest = this.until.keys().next()
+    if (!oldest.done) this.until.delete(oldest.value)
+  }
+}

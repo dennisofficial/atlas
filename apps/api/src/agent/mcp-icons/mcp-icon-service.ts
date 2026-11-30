@@ -16,7 +16,7 @@ import { guardedFetch, type HostResolver } from '../mcp-oauth/ssrf'
 import type { OAuthFetch } from '../mcp-oauth/types'
 import { brandDomainOf, isRegistrableHost } from './brand-domain'
 import { EBrandLookup, type BrandLookup } from './context-dev'
-import { IconBytesCache } from './icon-bytes-cache'
+import { IconBytesCache, IconMissCache } from './icon-bytes-cache'
 import { iconMediaTypeOfFile, iconPathnameOf, iconUrlOf } from './icon-files'
 import {
   gatherBrandIcons,
@@ -78,6 +78,8 @@ export class McpIconService {
   private readonly inflight = new Map<string, Promise<Resolution>>()
 
   private readonly bytes = new IconBytesCache()
+
+  private readonly misses = new IconMissCache(() => this.now().getTime())
 
   private readonly throttle: IconThrottle
 
@@ -159,8 +161,12 @@ export class McpIconService {
     if (mediaType === undefined || this.args.media === undefined) return undefined
     const cached = this.bytes.get(file)
     if (cached !== undefined) return { bytes: cached, mediaType }
+    if (this.misses.has(file)) return undefined
     const stored = await this.args.media.read({ pathname: iconPathnameOf(file) })
-    if (stored === null) return undefined
+    if (stored === null) {
+      this.misses.add(file)
+      return undefined
+    }
     this.bytes.set({ file, bytes: stored })
     return { bytes: stored, mediaType }
   }
