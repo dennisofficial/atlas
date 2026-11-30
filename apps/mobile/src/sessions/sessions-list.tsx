@@ -7,6 +7,7 @@ import { LayoutAnimationConfig } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AnimatedListCell, AnimatedListItem, useFreshKeys } from './animated-list-cell'
+import { ArchiveUndoBar } from './archive-undo-bar'
 import { ActiveCellProvider, useCenterActiveRow } from './center-active-row'
 import { DoneToggle } from './done-toggle'
 import { EmptyProjectRow } from './empty-project-row'
@@ -79,7 +80,11 @@ export const SessionsList = ({
   const insets = useSafeAreaInsets()
   const { partition, loadState, refreshing, refresh, reload, now, setArchiveOverride } =
     useSessions()
-  const { handleArchive, failure } = useArchiveSession({ setArchiveOverride, reload })
+  const { handleArchive, handleUndo, failure, undo } = useArchiveSession({
+    setArchiveOverride,
+    reload,
+    onReopen: onOpen,
+  })
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   const sections = useMemo(
     () => sectionsOf({ partition, query, toggled }),
@@ -155,50 +160,56 @@ export const SessionsList = ({
 
   return (
     <ActiveCellProvider value={cellReport}>
-      <LayoutAnimationConfig skipEntering skipExiting>
-        <SectionList
-          ref={listRef}
-          onLayout={handleListLayout}
-          onScrollToIndexFailed={handleScrollToIndexFailed}
-          style={{ backgroundColor: theme.sidebar }}
-          contentContainerStyle={[styles.list, { paddingBottom: space(8) + insets.bottom }]}
-          keyboardDismissMode={showsSearchField ? 'on-drag' : 'none'}
-          contentInsetAdjustmentBehavior="automatic"
-          // iOS 27 scrolls this list to the top on any tap on the native bar, header buttons included.
-          // ScrollToTopGuard and a UIControl overlay both failed on the iPhone Duo; only this holds.
-          // Do not remove. https://github.com/react/react-native/issues/56061
-          scrollsToTop={false}
-          sections={sections}
-          keyExtractor={(item) => item.key}
-          CellRendererComponent={AnimatedListCell}
-          stickySectionHeadersEnabled={false}
-          ListHeaderComponent={header}
-          ListFooterComponent={<ListStatusView status={status} onRetry={() => void refresh()} />}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void refresh()}
-              tintColor={theme.primary}
-            />
-          }
-          renderSectionHeader={({ section }) => (
-            <SectionHeader
-              section={section}
-              onToggle={handleToggle}
-              onNewSession={handleNewSession}
-              onOpenSettings={handleOpenProjectSettings}
-            />
-          )}
-          renderItem={({ item }) => (
-            <AnimatedListItem fresh={fresh.has(item.key)}>{renderItem(item)}</AnimatedListItem>
-          )}
-        />
-      </LayoutAnimationConfig>
+      <View style={styles.frame}>
+        <LayoutAnimationConfig skipEntering skipExiting>
+          <SectionList
+            ref={listRef}
+            onLayout={handleListLayout}
+            onScrollToIndexFailed={handleScrollToIndexFailed}
+            style={{ backgroundColor: theme.sidebar }}
+            contentContainerStyle={[styles.list, { paddingBottom: space(8) + insets.bottom }]}
+            keyboardDismissMode={showsSearchField ? 'on-drag' : 'none'}
+            contentInsetAdjustmentBehavior="automatic"
+            // iOS 27 scrolls this list to the top on any tap on the native bar, header buttons included.
+            // ScrollToTopGuard and a UIControl overlay both failed on the iPhone Duo; only this holds.
+            // Do not remove. https://github.com/react/react-native/issues/56061
+            scrollsToTop={false}
+            sections={sections}
+            keyExtractor={(item) => item.key}
+            CellRendererComponent={AnimatedListCell}
+            stickySectionHeadersEnabled={false}
+            ListHeaderComponent={header}
+            ListFooterComponent={<ListStatusView status={status} onRetry={() => void refresh()} />}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => void refresh()}
+                tintColor={theme.primary}
+              />
+            }
+            renderSectionHeader={({ section }) => (
+              <SectionHeader
+                section={section}
+                onToggle={handleToggle}
+                onNewSession={handleNewSession}
+                onOpenSettings={handleOpenProjectSettings}
+              />
+            )}
+            renderItem={({ item }) => (
+              <AnimatedListItem fresh={fresh.has(item.key)}>{renderItem(item)}</AnimatedListItem>
+            )}
+          />
+        </LayoutAnimationConfig>
+        <ArchiveUndoBar undo={undo} onUndo={handleUndo} />
+      </View>
     </ActiveCellProvider>
   )
 }
 
 const styles = StyleSheet.create({
+  frame: {
+    flex: 1,
+  },
   header: {
     gap: space(1),
   },
