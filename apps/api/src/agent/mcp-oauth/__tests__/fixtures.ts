@@ -60,6 +60,7 @@ export const discoveryFetch = (
     resource?: string | null
     registration?: string | null
     protectedResource?: boolean
+    metadataDocument?: boolean
   } = {},
 ): ((call: FetchCall) => Response) => {
   const protectedResource = {
@@ -71,6 +72,7 @@ export const discoveryFetch = (
     authorization_endpoint: AUTHORIZE_ENDPOINT,
     token_endpoint: TOKEN_ENDPOINT,
     token_endpoint_auth_methods_supported: ['none'],
+    ...(args.metadataDocument === true ? { client_id_metadata_document_supported: true } : {}),
     ...(args.registration === null
       ? {}
       : { registration_endpoint: args.registration ?? REGISTRATION_ENDPOINT }),
