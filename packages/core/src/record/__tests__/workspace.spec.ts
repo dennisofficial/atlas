@@ -7,6 +7,7 @@ import {
   actionableInboxIds,
   activeFailure,
   EWorkspaceState,
+  failureHoldsResume,
   isWorkspacePrepared,
   preparedBeforeOf,
   wakeFailureOf,
@@ -265,5 +266,21 @@ describe('wakeFailureOf', () => {
   it('keeps the prepare failure for a workspace that was never prepared', () => {
     expect(activeFailure(log([failed(2)]))?.inboxHead).toBe(2)
     expect(activeFailure(log([prepared, failed(2)]))).toBeUndefined()
+  })
+})
+
+describe('failureHoldsResume', () => {
+  const failure = { inboxHead: 4 }
+
+  it('holds a resume after a failed wake while no newer input waits', () => {
+    expect(failureHoldsResume({ failure, inputPending: false })).toBe(true)
+  })
+
+  it('lets a resume go with newer input', () => {
+    expect(failureHoldsResume({ failure, inputPending: true })).toBe(false)
+  })
+
+  it('holds nothing without a failure', () => {
+    expect(failureHoldsResume({ failure: undefined, inputPending: false })).toBe(false)
   })
 })

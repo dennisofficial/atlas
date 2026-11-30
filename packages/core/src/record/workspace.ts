@@ -132,6 +132,11 @@ export const actionableInboxIds = (args: {
     )
     .map((entry) => entry.inboxId)
 
+export const failureHoldsResume = (args: {
+  failure: Pick<PrepareFailure, 'inboxHead'> | undefined
+  inputPending: boolean
+}): boolean => args.failure !== undefined && !args.inputPending
+
 export type WorkspaceRecord = { prepared: boolean; failure: PrepareFailure | undefined }
 
 export const NO_WORKSPACE_RECORD: WorkspaceRecord = { prepared: false, failure: undefined }

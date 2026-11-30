@@ -56,8 +56,10 @@ export const daemonSessionOf = (args: {
     await args.onWake?.({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAt) })
     return endpoint
   }
+  let latestWake: Promise<DaemonEndpoint> | undefined
   const wake = (): Promise<DaemonEndpoint> => {
     const started = wakeOnce()
+    latestWake = started
     args.onWakeStarted?.(started)
     return started
   }
@@ -83,7 +85,7 @@ export const daemonSessionOf = (args: {
       wake,
       signal: args.signal,
     }),
-    started: endpoint,
+    started: () => latestWake ?? endpoint,
     timers: args.timers,
     now: () => args.timers.now(),
     onFenced: () => {},

@@ -2,7 +2,11 @@ import { actionableInboxIds, type InboxEntry, type PrepareFailure } from '@dltec
 
 import { asksForHolderOf } from './claim-ops'
 
-export type IdleReleaseGuard = { inboxHead: number; reasons: readonly string[] }
+export type IdleReleaseGuard = {
+  inboxHead: number
+  reasons: readonly string[]
+  heldIds: readonly number[]
+}
 
 export const idleReleaseGuardOf = (args: {
   entries: readonly InboxEntry[]
@@ -10,11 +14,10 @@ export const idleReleaseGuardOf = (args: {
   wantsHolder: boolean
 }): IdleReleaseGuard => {
   const unconsumed = args.entries.filter((entry) => entry.consumedSeq === null)
-  const claimable = actionableInboxIds({
-    entries: unconsumed.filter((entry) => asksForHolderOf(entry.kind)),
-    failure: args.failure,
-  })
+  const asking = unconsumed.filter((entry) => asksForHolderOf(entry.kind))
+  const claimable = actionableInboxIds({ entries: asking, failure: args.failure })
   return {
+    heldIds: asking.map((entry) => entry.inboxId).filter((id) => !claimable.includes(id)),
     inboxHead: Math.max(0, ...unconsumed.map((entry) => entry.inboxId)),
     reasons: [
       ...claimable.map((inboxId) => `input ${inboxId} is claimable`),
