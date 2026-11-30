@@ -9,9 +9,18 @@ import {
   type RecordEventBody,
 } from '@dltech/atlas-core'
 
+import { LogPort, type LogEntry } from '@dltech/atlas-observability'
+
 import { DEFAULT_FOLD_VERSION, RecordCache } from '../record-cache'
 import { WindowNotLoadedError } from '../record-window'
 import { THREAD, answered, appendTo, openThread, said } from './resume-fixtures'
+
+class CollectingLog extends LogPort {
+  readonly entries: LogEntry[] = []
+  record(entry: LogEntry): void {
+    this.entries.push(entry)
+  }
+}
 
 const transcript = (count: number): RecordEventBody[] =>
   Array.from({ length: count }, (_, index) =>
@@ -87,5 +96,19 @@ describe('the model context of a claimed record', () => {
 
     expect(reads.reads()).toBe(0)
     expect(cache.visibleLoopEvents()).toHaveLength(40)
+  })
+
+  it('logs what loading the model context cost once it is loaded', async () => {
+    const plane = await seededAtHead(40)
+    const log = new CollectingLog()
+    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD, log })
+
+    await cache.loopsReady()
+
+    const loaded = log.entries.find((entry) => entry.message === 'loaded the model context')
+    expect(loaded?.data).toMatchObject({ events: 40, pages: 1 })
+    expect(Object.keys(loaded?.data ?? {})).toEqual(
+      expect.arrayContaining(['loadMs', 'prependMs', 'readMs', 'decodeMs', 'blobMs']),
+    )
   })
 })

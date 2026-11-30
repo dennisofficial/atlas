@@ -59,6 +59,8 @@ export class RecordWindow {
   loadLater(args: {
     load: () => Promise<readonly RecordEvent[]>
     loadContext?: (() => Promise<readonly RecordEvent[]>) | undefined
+    now?: (() => number) | undefined
+    onContextLoaded?: ((laps: { loadMs: number; prependMs: number }) => void) | undefined
     visibility: () => VisibilityState
     resolved: Resolver
   }): void {
@@ -75,12 +77,16 @@ export class RecordWindow {
       loadContext === undefined
         ? undefined
         : new LazyLoad(async () => {
+            const now = args.now ?? (() => 0)
+            const startedAt = now()
             const context = await loadContext()
             if (generation !== this.generation || this.loopsLoaded) return
+            const loadedAt = now()
             this.loops.prepend(
               context.filter((event) => isVisible(args.visibility(), event)).map(args.resolved),
             )
             this.loopsLoaded = true
+            args.onContextLoaded?.({ loadMs: loadedAt - startedAt, prependMs: now() - loadedAt })
           })
   }
 

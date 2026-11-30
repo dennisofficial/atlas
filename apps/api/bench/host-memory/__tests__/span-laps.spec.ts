@@ -8,6 +8,11 @@ const line = (data: Record<string, unknown>): string =>
 describe('stepLapsOf', () => {
   it('collects the laps of each first step with the hooks and the request build around it', () => {
     const laps = stepLapsOf([
+      JSON.stringify({
+        message: 'loaded the model context',
+        data: { loadMs: 80, readMs: 50, path: 'x' },
+      }),
+      line({ span: 'turn', startedAt: 99, ms: 900, turnWaitMs: 12 }),
       line({ span: 'turn.hooks', startedAt: 100, ms: 20 }),
       line({
         span: 'hook',
@@ -45,6 +50,9 @@ describe('stepLapsOf', () => {
 
     expect(laps).toEqual([
       {
+        'contextLoad.load': 80,
+        'contextLoad.read': 50,
+        'turn.turnWait': 12,
         'turnHooks.total': 20,
         'turnHook.plugin-resources': 15,
         'prepare.total': 50,

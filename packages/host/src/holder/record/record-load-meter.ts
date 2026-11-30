@@ -44,6 +44,10 @@ export class RecordLoadMeter {
 
   constructor(private readonly now: () => number) {}
 
+  fork(): RecordLoadMeter {
+    return new RecordLoadMeter(this.now)
+  }
+
   async head<T>(work: () => Promise<T>): Promise<T> {
     const startedAt = this.now()
     const value = await work()
@@ -64,6 +68,14 @@ export class RecordLoadMeter {
     this.totals.pages += 1
     this.totals.events += page.events.length
     return page
+  }
+
+  decode<T>(work: () => T[]): T[] {
+    const startedAt = this.now()
+    const decoded = work()
+    this.totals.decodeMs += this.now() - startedAt
+    this.totals.events += decoded.length
+    return decoded
   }
 
   async blobs<T>(work: () => Promise<T>): Promise<T> {

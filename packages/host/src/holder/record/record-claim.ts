@@ -20,7 +20,7 @@ import {
 import type { CheckpointRow, ControlPlane } from '@dltech/atlas-control'
 
 import { nativeChainHash, nativeSha256Hex } from './native-hash'
-import { ERecordLoadPath, type RecordLoadMeter } from './record-load-meter'
+import { ERecordLoadPath, type RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
 import { readPagesOf } from './record-pages'
 
 export type ClaimPort = {
@@ -30,7 +30,8 @@ export type ClaimPort = {
   views: readonly PluginViewFold[]
   windowed: boolean
   meter: RecordLoadMeter
-  resolveBlobsOf(events: readonly RecordEvent[]): Promise<void>
+  onContextRead?: ((report: RecordLoadReport) => void) | undefined
+  resolveBlobsOf(events: readonly RecordEvent[], meter?: RecordLoadMeter): Promise<void>
   resolvedEvent(event: RecordEvent): RecordEvent
 }
 
@@ -106,7 +107,8 @@ const readAll = (args: {
     maxPageBytes: CLAIM_PAGE_BYTES,
     yieldBetween: true,
     ...(args.throughSeq === undefined ? {} : { throughSeq: args.throughSeq }),
-    onPage: (page) => (args.visible ? args.port.resolveBlobsOf(page) : Promise.resolve()),
+    onPage: (page) =>
+      args.visible ? args.port.resolveBlobsOf(page, args.port.meter) : Promise.resolve(),
   })
 
 const fullClaim = async (args: { port: ClaimPort; head: LogHead }): Promise<Claimed> => {
@@ -146,14 +148,18 @@ const windowFromRow = (args: {
       throughSeq: args.atSeq,
     })
   }
-  const loadContext = async (): Promise<RecordEvent[]> =>
-    await readAll({
-      port: args.port,
+  const loadContext = async (): Promise<RecordEvent[]> => {
+    const meter = args.port.meter.fork()
+    const events = await readAll({
+      port: { ...args.port, meter },
       afterSeq: floor - 1,
       visible: true,
       holderTypes: false,
       throughSeq: args.atSeq,
     })
+    args.port.onContextRead?.(meter.report(ERecordLoadPath.Checkpoint))
+    return events
+  }
   return { floor, window, loadBase, loadContext }
 }
 

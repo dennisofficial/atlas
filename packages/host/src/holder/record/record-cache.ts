@@ -66,6 +66,9 @@ export class RecordCache {
   private claimedPath: Claimed | undefined
   private factValues = new FactValues()
   private reloaded: (() => void) | undefined
+  private contextRead: RecordLoadReport | undefined
+  private log: LogPort | undefined
+  private clock: () => number = () => performance.now()
 
   constructor(private readonly args: RecordCacheArgs) {
     this.state = { ...initialHostState, threadId: args.threadId }
@@ -81,6 +84,8 @@ export class RecordCache {
     const meter = new RecordLoadMeter(args.now ?? (() => performance.now()))
     const cache = new RecordCache(args)
     cache.meter = meter
+    cache.log = args.log
+    cache.clock = args.now ?? (() => performance.now())
     await cache.claim({ lazyBase: true })
     if (cache.fetchedBytes > 0) {
       args.log?.info({
@@ -125,7 +130,10 @@ export class RecordCache {
       views: this.args.views ?? NO_VIEWS,
       windowed: this.args.windowed ?? true,
       meter: this.meter,
-      resolveBlobsOf: (events) => this.resolveBlobsOf(events),
+      onContextRead: (report) => {
+        this.contextRead = report
+      },
+      resolveBlobsOf: (events, meter) => this.resolveBlobsOf(events, meter),
       resolvedEvent: (event) => this.resolvedEvent(event),
     })
     this.meter.shape({
@@ -148,10 +156,35 @@ export class RecordCache {
       this.window.loadLater({
         load: loadBase,
         loadContext,
+        now: this.clock,
+        onContextLoaded: (laps) => this.reportContextLoaded(laps),
         visibility: () => this.state.visibility,
         resolved,
       })
     }
+  }
+
+  private reportContextLoaded(laps: { loadMs: number; prependMs: number }): void {
+    const read = this.contextRead
+    this.log?.info({
+      source: 'holder.record',
+      message: 'loaded the model context',
+      data: {
+        loadMs: Math.round(laps.loadMs),
+        prependMs: Math.round(laps.prependMs),
+        ...(read === undefined
+          ? {}
+          : {
+              events: read.events,
+              pages: read.pages,
+              readMs: read.readMs,
+              decodeMs: read.decodeMs,
+              blobMs: read.blobMs,
+              blobs: read.blobs,
+              blobBytes: read.blobBytes,
+            }),
+      },
+    })
   }
 
   private readEventAt(seq: number): Promise<RecordEvent | undefined> {
@@ -188,11 +221,11 @@ export class RecordCache {
     this.reloaded?.()
   }
 
-  async resolveBlobsOf(events: readonly RecordEvent[]): Promise<void> {
+  async resolveBlobsOf(events: readonly RecordEvent[], meter?: RecordLoadMeter): Promise<void> {
     this.fetchedBytes += await fetchMissingBlobs({
       plane: this.args.plane,
       blobs: this.blobs,
-      meter: this.meter,
+      meter: meter ?? this.meter,
       events,
     })
   }
