@@ -13,7 +13,7 @@ import type { PodMcpIcon, PodMcpServerInfo } from '@dltech/atlas-plugin-sdk'
 
 import { guardedFetch, type HostResolver } from '../mcp-oauth/ssrf'
 import type { OAuthFetch } from '../mcp-oauth/types'
-import { brandDomainOf } from './brand-domain'
+import { brandDomainOf, isRegistrableHost } from './brand-domain'
 import { EBrandLookup, type BrandLookup } from './context-dev'
 import { IconBytesCache } from './icon-bytes-cache'
 import { iconMediaTypeOfFile, iconPathnameOf, iconUrlOf } from './icon-files'
@@ -76,7 +76,7 @@ export class McpIconService {
   async resolve(request: McpIconRequest): Promise<PodMcpIcon | undefined> {
     if (this.args.media === undefined) return undefined
     const host = iconHostOf(request)
-    if (host === undefined) return undefined
+    if (host === undefined || !isRegistrableHost(host)) return undefined
     const candidates = serverIconCandidatesOf({
       serverInfo: request.serverInfo,
       serverUrl: request.url,
@@ -92,7 +92,7 @@ export class McpIconService {
   }
 
   async iconsOfHosts(hosts: readonly string[]): Promise<Map<string, PodMcpIcon>> {
-    const wanted = [...new Set(hosts)]
+    const wanted = [...new Set(hosts)].filter(isRegistrableHost)
     const found = new Map<string, McpIconRow>()
     for (const row of await this.rows.readMany(wanted)) found.set(row.host, row)
     for (const host of wanted) {

@@ -15,7 +15,44 @@ const DAY_MS = 24 * 60 * 60 * 1000
 describe('iconHostOf', () => {
   it('takes the lowercase host of an http server url', () => {
     expect(iconHostOf({ url: 'https://MCP.Linear.app/sse' })).toBe('mcp.linear.app')
-    expect(iconHostOf({ url: 'http://localhost:3000/mcp' })).toBe('localhost')
+  })
+
+  it('answers nothing for localhost, an ip literal or a name without a dot', () => {
+    for (const url of [
+      'http://localhost:3000/mcp',
+      'http://app.localhost/mcp',
+      'http://127.0.0.1/mcp',
+      'http://192.168.1.5:8080/mcp',
+      'https://[::1]/mcp',
+      'https://[2001:db8::1]/mcp',
+      'http://intranet/mcp',
+    ]) {
+      expect(iconHostOf({ url })).toBeUndefined()
+    }
+  })
+
+  it('does not fall back to the website when the http server url is not public', () => {
+    expect(
+      iconHostOf({
+        url: 'http://localhost:3000/mcp',
+        serverInfo: { websiteUrl: 'https://linear.app' },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('answers nothing for a website on localhost or an ip literal', () => {
+    for (const websiteUrl of ['https://localhost', 'https://10.0.0.1', 'https://[::1]']) {
+      expect(iconHostOf({ serverInfo: { websiteUrl } })).toBeUndefined()
+    }
+  })
+
+  it('falls back to the https website of the server', () => {
+    expect(iconHostOf({ serverInfo: { websiteUrl: 'https://Example.com/docs' } })).toBe(
+      'example.com',
+    )
+    expect(iconHostOf({ url: 'ftp://x.test', serverInfo: { websiteUrl: 'https://a.test' } })).toBe(
+      'a.test',
+    )
   })
 
   it('answers nothing for a missing, malformed or non-https website', () => {
