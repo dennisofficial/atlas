@@ -20,12 +20,22 @@ export const preparedOnOf = (events: readonly RecordEvent[]): PreparedOn | undef
   return { instanceId: prepared.instanceId }
 }
 
+export const hasRecordedInstanceOf = (events: readonly RecordEvent[]): boolean =>
+  events.some((event) => event.type === 'workspace-prepared' && event.instanceId !== undefined)
+
+export enum EPodOrigin {
+  Created = 'created',
+  Resumed = 'resumed',
+  Unknown = 'unknown',
+}
+
 export const reusesPreparedWorkspace = (args: {
   preparedOn: PreparedOn | undefined
   instanceId: string | undefined
+  origin: EPodOrigin
 }): boolean => {
-  const { preparedOn, instanceId } = args
-  if (preparedOn === undefined) return false
-  if (preparedOn.instanceId === undefined) return true
+  const { preparedOn, instanceId, origin } = args
+  if (preparedOn === undefined || origin === EPodOrigin.Created) return false
+  if (preparedOn.instanceId === undefined) return origin === EPodOrigin.Resumed
   return preparedOn.instanceId === instanceId
 }

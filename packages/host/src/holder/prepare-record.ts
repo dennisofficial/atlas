@@ -1,7 +1,9 @@
 import {
   cloudSyncFactsOf,
+  hasRecordedInstanceOf,
   withoutRepeatedContext,
   type EventDraft,
+  type RecordEvent,
   type RunId,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -21,8 +23,13 @@ const warningDraftsOf = (warnings: readonly string[]): AppendBody[] =>
     ? []
     : [{ type: 'sandbox-setup-reported', text: setupWarningText(warnings), failed: true }]
 
-const preparedNoticeOf = (args: { result: Prepared; resuming: boolean }): AppendBody[] => {
+const preparedNoticeOf = (args: {
+  result: Prepared
+  resuming: boolean
+  events: readonly RecordEvent[]
+}): AppendBody[] => {
   if (args.resuming) return []
+  if (args.result.instanceId === undefined && hasRecordedInstanceOf(args.events)) return []
   const warnings = args.result.warnings ?? []
   const { instanceId } = args.result
   return [
@@ -52,7 +59,11 @@ const preparedDraftsOf = async (args: {
     ...cloudSyncFactsOf(args.result.cloud),
     ...notices,
     ...warningDraftsOf(warnings),
-    ...preparedNoticeOf({ result: args.result, resuming: args.resuming }),
+    ...preparedNoticeOf({
+      result: args.result,
+      resuming: args.resuming,
+      events: args.record.eventCache().eventsAfter(0),
+    }),
   ]
 }
 

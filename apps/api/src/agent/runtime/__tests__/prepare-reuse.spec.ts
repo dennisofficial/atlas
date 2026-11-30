@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { type PreparedOn } from '@dltech/atlas-core'
+import { EPodOrigin, type PreparedOn } from '@dltech/atlas-core'
 import { systemTimers } from '@dltech/atlas-host'
 
 import type { WorkspaceConfig } from '../../config/agent-host-config'
@@ -32,7 +32,12 @@ class CountingFiles extends StubFileSystemPort {
   }
 }
 
-const rigOf = (args: { preparedOn: PreparedOn | undefined; instanceId: string | undefined }) => {
+const rigOf = (args: {
+  preparedOn: PreparedOn | undefined
+  instanceId: string | undefined
+  origin?: EPodOrigin
+  checked?: () => Promise<void>
+}) => {
   const reads = { github: 0, signing: 0, secrets: 0, projectFiles: 0, steps: 0 }
   const files = new CountingFiles()
   const processes = new RecordingProcessPort()
@@ -56,6 +61,10 @@ const rigOf = (args: { preparedOn: PreparedOn | undefined; instanceId: string | 
     calls: {
       ready: async () => ({ bootId: 'boot-1', version: 'test' }),
       ackScope: async () => {},
+    },
+    daemon: {
+      origin: () => args.origin ?? EPodOrigin.Resumed,
+      checked: args.checked ?? (async () => {}),
     },
     processes,
     files,
@@ -121,6 +130,74 @@ describe('prepare of a workspace prepared on this instance', () => {
   it('treats a workspace prepared before instances were recorded as this instance', async () => {
     const { controller } = rigOf({ preparedOn: { instanceId: undefined }, instanceId: 'inst-9' })
     expect(await controller.prepare()).toMatchObject({ ok: true, reused: true })
+  })
+})
+
+describe('prepare on a pod this wake created', () => {
+  it('sets up in full even when the record holds no instance id', async () => {
+    const { controller, reads } = rigOf({
+      preparedOn: { instanceId: undefined },
+      instanceId: 'inst-9',
+      origin: EPodOrigin.Created,
+    })
+    const result = await controller.prepare()
+    expect(result.ok && result.reused).toBeFalsy()
+    expect(reads.github).toBe(1)
+  })
+
+  it('sets up in full when the id could not be read and the record holds none', async () => {
+    const { controller } = rigOf({
+      preparedOn: { instanceId: undefined },
+      instanceId: undefined,
+      origin: EPodOrigin.Created,
+    })
+    const result = await controller.prepare()
+    expect(result.ok && result.reused).toBeFalsy()
+  })
+
+  it('sets up in full when the pod origin is unknown and the record holds no instance id', async () => {
+    const { controller } = rigOf({
+      preparedOn: { instanceId: undefined },
+      instanceId: 'inst-9',
+      origin: EPodOrigin.Unknown,
+    })
+    const result = await controller.prepare()
+    expect(result.ok && result.reused).toBeFalsy()
+  })
+})
+
+describe('prepare waits for the daemon version check', () => {
+  it('keeps the gate shut until the check settles', async () => {
+    const check = Promise.withResolvers<void>()
+    const { controller } = rigOf({
+      preparedOn: { instanceId: 'inst-1' },
+      instanceId: 'inst-1',
+      checked: () => check.promise,
+    })
+    let settled = false
+    void controller.prepare().then(() => {
+      settled = true
+    })
+    await Bun.sleep(20)
+    expect(settled).toBe(false)
+    check.resolve()
+    await Bun.sleep(5)
+    expect(settled).toBe(true)
+  })
+
+  it('fails the prepare with the reason when the check rejects', async () => {
+    const { controller, reads } = rigOf({
+      preparedOn: { instanceId: 'inst-1' },
+      instanceId: 'inst-1',
+      checked: async () => {
+        throw new Error('daemon is newer than this host')
+      },
+    })
+    expect(await controller.prepare()).toEqual({
+      ok: false,
+      reason: 'daemon is newer than this host',
+    })
+    expect(reads.github).toBe(0)
   })
 })
 

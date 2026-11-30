@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
 import {
+  EPodStart,
   SandboxProvider,
   type DaemonEndpoint,
   type SandboxCredentials,
@@ -38,6 +39,7 @@ export class FixedEndpointSandboxProvider extends SandboxProvider {
       url: this.urlOf(args.target.sandboxSessionId),
       token: daemonToken({ secret: this.args.daemonSecret, sandboxName }),
       sandboxName,
+      start: EPodStart.Running,
     }
   }
 

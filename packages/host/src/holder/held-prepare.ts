@@ -118,8 +118,8 @@ export class HeldPrepare {
     const { deps } = this.args
     const runId: RunId = deps.ids.nextRunId()
     this.attemptStarted = undefined
-    // a prepared workspace usually opens without a step, so its attempt is recorded only once one is
-    this.steps = preparedBeforeOf(recorded)
+    const attemptWaitsForFirstStep = preparedBeforeOf(recorded)
+    this.steps = attemptWaitsForFirstStep
       ? Promise.resolve()
       : this.startAttempt({ ...args, runId })
     const onStep = (step: WorkspaceStepReport, producedAtMs?: number): void => {

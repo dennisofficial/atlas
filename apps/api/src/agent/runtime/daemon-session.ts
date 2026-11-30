@@ -1,4 +1,5 @@
 import {
+  EPodOrigin,
   EPodResizeProbe,
   EWorkspaceStep,
   EWorkspaceStepState,
@@ -14,12 +15,15 @@ import type {
   SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import type { PrepareSteps } from './prepare-steps'
+import { podOriginOf } from './pod-origin'
 import { rewakingConnector } from './rewaking-connector'
 
 export type DaemonSession = {
   calls: RemoteCalls
   endpoint: Promise<DaemonEndpoint>
   wake(): Promise<DaemonEndpoint>
+  podOrigin(): EPodOrigin
+  daemonChecked(): Promise<void>
 }
 
 export type WakeReport = { endpoint: DaemonEndpoint; wakeMs: number }
@@ -44,8 +48,11 @@ export const daemonSessionOf = (args: {
   pingMs?: number | undefined
 }): DaemonSession => {
   let current: DaemonEndpoint | undefined
+  let origin = EPodOrigin.Unknown
   let versionDeferred = false
   let daemonSettling: Promise<void> = Promise.resolve()
+  let daemonVerdict: Promise<void> = Promise.resolve()
+  let recheck = false
   const reportWake = (report: WakeReport): void => {
     if (args.onWake === undefined) return
     const run = async (): Promise<void> => {
@@ -71,6 +78,7 @@ export const daemonSessionOf = (args: {
       ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
     })
     current = endpoint
+    if (origin !== EPodOrigin.Created) origin = podOriginOf(endpoint.start)
     versionDeferred = endpoint.daemonVersionDeferred === true
     reportWake({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAt) })
     return endpoint
@@ -81,11 +89,24 @@ export const daemonSessionOf = (args: {
       signal: args.signal,
       hello,
     })
+    verifying.catch(() => undefined)
+    daemonVerdict = verifying
     daemonSettling = verifying.then(
       () => undefined,
       () => undefined,
     )
     return verifying
+  }
+  const delivered = (verdict: Promise<void>): Promise<void> => {
+    verdict.catch(() => {
+      recheck = true
+    })
+    return verdict
+  }
+  const daemonChecked = (): Promise<void> => {
+    if (!recheck) return delivered(daemonVerdict)
+    recheck = false
+    return delivered(verifyDaemon())
   }
   const verifyAfterConnectFailure = async (): Promise<boolean> => {
     if (!versionDeferred) return false
@@ -149,5 +170,11 @@ export const daemonSessionOf = (args: {
   })
   calls.onReady(handleHello)
   calls.open({ epoch: args.epoch })
-  return { calls, endpoint, wake }
+  return {
+    calls,
+    endpoint,
+    wake,
+    podOrigin: () => origin,
+    daemonChecked,
+  }
 }

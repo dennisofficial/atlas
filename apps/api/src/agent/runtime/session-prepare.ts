@@ -3,6 +3,7 @@ import {
   EWorkspaceStep,
   EWorkspaceStepState,
   reusesPreparedWorkspace,
+  type EPodOrigin,
   type FileSystemPort,
   type PreparedOn,
   type ProcessPort,
@@ -49,6 +50,7 @@ export const prepareControllerOf = (args: {
   workspace: WorkspaceConfig
   paths: SessionPaths
   calls: Pick<RemoteCalls, 'ready' | 'ackScope'>
+  daemon: { origin(): EPodOrigin; checked(): Promise<void> }
   processes: ProcessPort
   files: FileSystemPort
   steps: PrepareSteps
@@ -94,14 +96,19 @@ export const prepareControllerOf = (args: {
       signal,
     )
     return {
-      reused: reusesPreparedWorkspace({ preparedOn, instanceId }),
+      reused: reusesPreparedWorkspace({ preparedOn, instanceId, origin: args.daemon.origin() }),
       ...(instanceId === undefined ? {} : { instanceId }),
     }
+  }
+  const linkReady = async (signal: AbortSignal): Promise<void> => {
+    await abortable(calls.ready(), signal)
+    await abortable(args.daemon.checked(), signal)
+    await abortable(calls.ready(), signal)
   }
   const attempt = (signal: AbortSignal): Promise<PrepareResult> => {
     const timings = new PrepareTimings()
     return timings
-      .time(EPrepareWork.Link, () => abortable(calls.ready(), signal))
+      .time(EPrepareWork.Link, () => linkReady(signal))
       .then(async (): Promise<PrepareResult> => {
         const { reused, instanceId } = await timings.time(EPrepareWork.Reuse, () => reuseOf(signal))
         if (reused) {

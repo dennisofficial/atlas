@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ECloudSyncKey, type PreparedOn } from '@dltech/atlas-core'
+import { ECloudSyncKey, EPodOrigin, type PreparedOn } from '@dltech/atlas-core'
 import { systemTimers } from '@dltech/atlas-host'
 
 import type { WorkspaceConfig } from '../../config/agent-host-config'
@@ -43,6 +43,7 @@ const controllerOf = (args: {
       ready: async () => ({ bootId: 'boot-1', version: 'test' }),
       ackScope: async () => {},
     },
+    daemon: { origin: () => EPodOrigin.Resumed, checked: async () => {} },
     processes: new RecordingProcessPort({ chunks: ['/home/user'] }),
     files: new StubFileSystemPort(),
     steps: new PrepareSteps(),

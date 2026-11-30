@@ -16,6 +16,7 @@ import { oomObserverOf, type OomObserver } from './oom-observer'
 import { podSampleObserverOf, type PodSampleObserver } from './pod-sample-observer'
 import { hookedToolsOf } from './hooked-tools'
 import { pluginPodOf } from './plugin-pod'
+import { runtimeHasHooks } from './plugin-hooks'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { TakeOverFirstStep } from './held-takeover'
 import { LeaseLostError } from './record/record-adapter'
@@ -207,11 +208,7 @@ export const createLoopRunner = (args: {
     model: runtime.model,
     ids: deps.ids,
     assembly: runtime.assembly,
-    ...(runtime.plugins === undefined &&
-    runtime.hooks === undefined &&
-    runtime.syncCloud === undefined
-      ? {}
-      : { hooks: pod.hooks }),
+    ...(runtimeHasHooks(runtime) ? { hooks: pod.hooks } : {}),
     ...(runtime.uploads === undefined ? {} : { uploads: runtime.uploads }),
     ...(runtime.mediaUrls === undefined ? {} : { mediaUrls: runtime.mediaUrls }),
     tools: () => modelFacingDeclarationsOf(pod.tools.declarations()),

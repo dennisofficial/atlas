@@ -17,6 +17,9 @@ import type { SessionRecord } from './record/record-adapter'
 export const podReadyOf = (runtime: SessionRuntime): boolean =>
   (runtime.workspaceGate?.settled ?? 'prepared') === 'prepared' && runtime.remoteCalls.linked()
 
+export const runtimeHasHooks = (runtime: SessionRuntime): boolean =>
+  runtime.plugins !== undefined || runtime.hooks !== undefined || runtime.syncCloud !== undefined
+
 export const hostHooksOf = (args: {
   declarations: () => readonly ToolDeclaration[]
   cloudSync?: RegisteredHook<BeforeTurn> | undefined
