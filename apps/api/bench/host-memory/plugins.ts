@@ -14,4 +14,6 @@ export const benchPluginsOf = (value: string): EBenchPlugins => {
 }
 
 export const pluginKnobsOf = (plugins: EBenchPlugins): HostKnobs =>
-  plugins === EBenchPlugins.Prod ? { plugins: true, mcpServersFile: EMPTY_MCP_SERVERS_FILE } : {}
+  plugins === EBenchPlugins.Prod
+    ? { plugins: true, prodPorts: true, mcpServersFile: EMPTY_MCP_SERVERS_FILE }
+    : {}

@@ -20,6 +20,7 @@ import { claimsOf, lastIssueOf, takeoversOf, type RecordClaim } from './claims'
 import { createBenchSession, labelOf, type BenchSession, type SessionSource } from './sessions'
 import { awaitTurnEnd, latencyOf, postTurn, type Latency } from './turns'
 import { spreadOf, type Spread } from './stats'
+import { createWorkspace, waitReleased, warmUp } from './warm-up'
 
 const STREAM_MS = 50
 const PANEL_TTL_MS = 6_000
@@ -96,16 +97,6 @@ const scriptOf = (args: { turns: number; toolCalls: boolean; sessionId: string }
   return steps
 }
 
-const waitReleased = async (args: { rig: FaultRig; sessionId: string; timeoutMs: number }) => {
-  const deadline = Date.now() + args.timeoutMs
-  while (Date.now() < deadline) {
-    const lease = await args.rig.plane.currentLease({ sessionId: args.sessionId })
-    if (lease.lease.holderHostId === null) return true
-    await Bun.sleep(500)
-  }
-  return false
-}
-
 const createSessions = async (args: { env: BenchEnv; spec: RunSpec; run: string }) => {
   const sessions: BenchSession[] = []
   for (let slot = 0; slot < args.spec.sessions; slot += 1) {
@@ -136,6 +127,20 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
   const sessions = await createSessions({ env, spec, run })
   const seedMs = Date.now() - seedStart
   const farm: Farm = await startFarm(sessions.map((session) => session.sessionId))
+  const workspace = createWorkspace()
+  await warmUp({
+    rig: env.rig,
+    plugins: spec.plugins,
+    sessions,
+    daemonUrls: farm.urls,
+    workspace,
+    label: `${run}-warm`,
+    port: env.nextPort(),
+  }).catch((error: unknown) => {
+    farm.stop()
+    workspace.remove()
+    throw error
+  })
   const cgroupDir = createCgroup({ limit: spec.limit, name: run })
   const port = env.nextPort()
   const scripts = Object.fromEntries(
@@ -152,6 +157,7 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
     daemonUrl: farm.urls[first.sessionId] ?? '',
     daemonUrls: farm.urls,
     scripts,
+    workspace: workspace.dir,
     knobs: { probePort: port, ...pluginKnobsOf(spec.plugins) },
     ...(cgroupDir === undefined ? {} : { cgroupDir }),
   })
@@ -278,6 +284,7 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
     await host.exited.catch(() => undefined)
     if (cgroupDir !== undefined) removeCgroup(cgroupDir)
     farm.stop()
+    workspace.remove()
   }
   result.note = note.length === 0 ? undefined : note.join('; ')
   return result

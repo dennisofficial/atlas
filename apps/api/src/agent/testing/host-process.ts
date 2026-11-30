@@ -40,6 +40,7 @@ import { podResizeViewHooksOf } from './rig-pod-resize'
 import { JsonLog, testSource } from './rig-config'
 import { rigPluginsOf } from './gated-tools'
 import { mcpConfigOfRig } from './rig-mcp-config'
+import { rigPodControlOf } from './rig-pod-control'
 import type { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { podResizeHandlerOf } from '../../_lib/pod-resize/pod-resize-handler'
 import { HopLog } from './rig-hops'
@@ -195,13 +196,14 @@ const main = async (): Promise<void> => {
   const pool = createPool(requireEnv('DATABASE_URL'), {
     queryTimeoutMs: numberEnv('DB_QUERY_TIMEOUT_MS', 10_000),
   })
+  const db = createDb(pool)
   const log = new JsonLog()
   const composedPlugins = composedPluginsOf({
     jinaApiKey: process.env.JINA_API_KEY,
     ...mcpConfigOfRig(process.env.FAULT_MCP_SERVERS_FILE),
   })
   const realPlane = new ControlPlane({
-    store: new PostgresControlStore(createDb(pool)),
+    store: new PostgresControlStore(db),
     eventSchema: controlEventSchema,
     pluginViews: composedPlugins.views,
     ...podResizeViewHooksOf({ path: process.env.POD_RESIZE_FILE, log }),
@@ -279,6 +281,7 @@ const main = async (): Promise<void> => {
     commands: composeCommands([...nativeCommands, ...composedPlugins.commands]),
     commandHandlers: nativeCommandHandlers,
     podCommands: [composedPlugins.pod.commands],
+    control: rigPodControlOf({ db, plane }),
     pluginViews: hostViewsOfComposed(composedPlugins),
     controlHandlers: new Map([
       ...nativeControlHandlersOf({ suggestName: async () => null }),
