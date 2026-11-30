@@ -31,6 +31,7 @@ export const depsOf = (over: Partial<PodResizeDeps> = {}) => {
     sessionId: string
     vcpus: number
     memoryGb: number
+    diskGb?: number | undefined
     generation: number
   }[] = []
   const notices: { sessionId: string; notice: unknown }[] = []

@@ -7,6 +7,7 @@ import type { PodMcpControl, PodCommandFactory } from '@dltech/atlas-plugin-sdk'
 import type { CommandHandlers, ControlHandlers } from './command-intake'
 import type { NotifyDispatch } from './notify-dispatch'
 import type { ParkArchivedPod } from './park-archived'
+import type { PodDiskGrowPort } from './pod-disk-grow'
 import type { PodControlClient } from './pod-control'
 import type { TurnEndedHook } from './turn-ended-hook'
 import type { HostBus, HostTimers, PodPeers, SessionRuntimeFactory } from './ports'
@@ -40,6 +41,7 @@ export type HeldSessionDeps = {
     | undefined
   notify?: NotifyDispatch | undefined
   parkArchived?: ParkArchivedPod | undefined
+  podDiskGrow?: PodDiskGrowPort | undefined
   turnEnded?: TurnEndedHook | undefined
   recordResume?: RecordResumeCache | undefined
   onRuntimeReady?: (() => void) | undefined

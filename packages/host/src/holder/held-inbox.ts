@@ -1,19 +1,13 @@
 import {
   actionableInboxIds,
-  EInputConsumed,
   INBOX_KIND_EVENT,
   INBOX_KIND_RECORD,
   INBOX_KIND_STOP,
   inboxEventOf,
-  isMessageInputKind,
   isTurnTaking,
-  pendingInputsOf,
-  pendingMessagesOf,
-  pendingNoticesOf,
   type PodResizeNotice,
   type PodResizeStarted,
   type ThreadId,
-  type RecordEvent,
   type InboxEntry,
   type PrepareFailure,
 } from '@dltech/atlas-core'
@@ -83,20 +77,11 @@ export const readThreadInbox = (args: {
 }): Promise<InboxEntry[]> =>
   readInboxPages({ plane: args.plane, sessionId: args.sessionId, forThread: args.threadId })
 
-export const logPendingInputIdsOf = (events: readonly RecordEvent[]): number[] => {
-  const pending = pendingInputsOf(events)
-  return [...pendingMessagesOf(pending), ...pendingNoticesOf(pending)].map((entry) => entry.inboxId)
-}
-
-export const logPendingNoticeIdsOf = (events: readonly RecordEvent[]): number[] =>
-  pendingNoticesOf(pendingInputsOf(events)).map((entry) => entry.inboxId)
-
-export const podResizedNoticeIdsOf = (events: readonly RecordEvent[]): ReadonlySet<number> =>
-  new Set(
-    events.flatMap((event) =>
-      event.type === 'input-posted' && event.event?.type === 'pod-resized' ? [event.inboxId] : [],
-    ),
-  )
+export {
+  logPendingInputIdsOf,
+  logPendingNoticeIdsOf,
+  podResizedNoticeIdsOf,
+} from '@dltech/atlas-core'
 
 export const isNoticeEntry = (entry: InboxEntry): boolean =>
   entry.kind === INBOX_KIND_EVENT || entry.kind === INBOX_KIND_RECORD
@@ -147,39 +132,7 @@ export const podResizedOf = (entry: InboxEntry): PodResizeNotice | undefined => 
 
 export const carriesPodResized = (entry: InboxEntry): boolean => podResizedOf(entry) !== undefined
 
-const onThread = (args: { entry: InboxEntry; threadId: ThreadId }): boolean =>
-  args.entry.threadId === null || args.entry.threadId === args.threadId
-
-export const queuedPromptAtOf = (args: {
-  entries: readonly InboxEntry[]
-  events: readonly RecordEvent[]
-  threadId: ThreadId
-}): string | undefined => {
-  const posted = new Map<number, string>()
-  for (const entry of args.entries) {
-    if (!isMessageInputKind(entry.kind)) continue
-    if (!onThread({ entry, threadId: args.threadId })) continue
-    posted.set(entry.inboxId, entry.postedAt)
-  }
-  for (const input of pendingMessagesOf(pendingInputsOf(args.events))) {
-    posted.set(input.inboxId, input.at)
-  }
-  const oldest = [...posted.entries()].sort(([left], [right]) => left - right)[0]
-  return oldest?.[1]
-}
-
-export const stopSettledPromptOf = (events: readonly RecordEvent[]): boolean => {
-  let lastPrompt = -1
-  let lastStop = -1
-  for (const event of events) {
-    if (event.type === 'user-said' || event.type === 'nudge' || event.type === 'resume-marked')
-      lastPrompt = event.seq
-    else if (event.type === 'input-consumed' && event.consumed === EInputConsumed.Stop) {
-      lastStop = event.seq
-    }
-  }
-  return lastPrompt >= 0 && lastStop > lastPrompt
-}
+export { queuedPromptAtOf, stopSettledPromptOf } from '@dltech/atlas-core'
 
 export const isCommandEntry = (entry: InboxEntry): boolean => isCommandKind(entry.kind)
 

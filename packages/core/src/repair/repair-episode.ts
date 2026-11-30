@@ -7,7 +7,7 @@ import {
   type RunFailureAgent,
 } from '../events/run-failure'
 import type { EProviderFailureKind } from '../models/provider-failure'
-import { EWaitEpisodeKind } from '../model-recovery/waiting'
+import { EWaitEpisodeKind, type WaitingForModel } from '../model-recovery/waiting'
 import { projectWaiting, waitEpisodeGroupKey } from '../model-recovery/waiting-projector'
 import type { RecordEvent } from '../record/event'
 
@@ -62,7 +62,7 @@ const MODEL_SWAPPABLE: ReadonlySet<ERunFailureKind> = new Set([
   ERunFailureKind.MissingCredential,
 ])
 
-type OpenStop = {
+export type OpenStop = {
   seq: number
   at: string
   source: ERepairSource
@@ -87,7 +87,9 @@ const agentOfEnding = (event: Extract<RecordEvent, { type: 'agent-ended' }>): Ru
   intent: event.intent,
 })
 
-const stopOfFailure = (event: Extract<RecordEvent, { type: 'run-failed' }>): OpenStop | null => {
+export const stopOfFailure = (
+  event: Extract<RecordEvent, { type: 'run-failed' }>,
+): OpenStop | null => {
   if (!REPAIRABLE_FAILURE_KINDS.has(event.failure.kind)) return null
   return {
     seq: event.seq,
@@ -104,7 +106,9 @@ const stopOfFailure = (event: Extract<RecordEvent, { type: 'run-failed' }>): Ope
   }
 }
 
-const stopOfEnding = (event: Extract<RecordEvent, { type: 'agent-ended' }>): OpenStop | null => {
+export const stopOfEnding = (
+  event: Extract<RecordEvent, { type: 'agent-ended' }>,
+): OpenStop | null => {
   const failure = event.failure
   if (event.status !== EAgentStatus.Failed || failure === undefined) return null
   if (!REPAIRABLE_FAILURE_KINDS.has(failure.kind)) return null
@@ -218,9 +222,26 @@ function waitStopsOf({
   mainThreadId: ThreadId
   events: readonly RecordEvent[]
 }): readonly OpenStop[] {
-  const spawned = spawnedAgentsOf(events)
-  const latest = latestWaitEventsOf(events)
-  return projectWaiting(events.filter(isWaitingEvent)).flatMap((waiting) => {
+  return waitStopsFrom({
+    mainThreadId,
+    spawned: spawnedAgentsOf(events),
+    latest: latestWaitEventsOf(events),
+    waiting: projectWaiting(events.filter(isWaitingEvent)),
+  })
+}
+
+export function waitStopsFrom({
+  mainThreadId,
+  spawned,
+  latest,
+  waiting: waits,
+}: {
+  mainThreadId: ThreadId
+  spawned: ReadonlyMap<string, RunFailureAgent>
+  latest: ReadonlyMap<string, { seq: number; at: string }>
+  waiting: readonly WaitingForModel[]
+}): readonly OpenStop[] {
+  return waits.flatMap((waiting) => {
     if (waiting.episode.kind !== EWaitEpisodeKind.Credential) return []
     const opening = latest.get(waitEpisodeGroupKey(waiting.episode))
     if (opening === undefined) return []
@@ -259,7 +280,11 @@ export function credentialRepairOf(args: {
   mainThreadId: ThreadId
   events: readonly RecordEvent[]
 }): CredentialRepair | null {
-  const stops = [...failureStopsOf(args), ...waitStopsOf(args)].sort((a, b) => a.seq - b.seq)
+  return repairOfStops([...failureStopsOf(args), ...waitStopsOf(args)])
+}
+
+export function repairOfStops(unsorted: readonly OpenStop[]): CredentialRepair | null {
+  const stops = [...unsorted].sort((a, b) => a.seq - b.seq)
   const newest = stops.at(-1)
   if (newest === undefined) return null
   const key = groupKeyOf(newest)

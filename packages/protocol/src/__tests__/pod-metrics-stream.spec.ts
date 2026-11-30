@@ -61,3 +61,39 @@ describe('pod sample disk fields', () => {
     expect(podSampleSchema.safeParse({ ...sample, diskLimitBytes: 1.5 }).success).toBe(false)
   })
 })
+
+describe('pod sample inode fields', () => {
+  const sample = {
+    at: 1_000,
+    cpuPercent: 0,
+    ramBytes: 1024,
+    ramLimitBytes: 1024,
+    throttled: false,
+    oomKills: 0,
+  }
+
+  it('accepts a sample that reports inode use and its limit', () => {
+    const parsed = podSampleSchema.safeParse({
+      ...sample,
+      diskUsedInodes: 2_600_000,
+      diskInodeLimit: 2_621_440,
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it('accepts a sample that reports the time of the last ENOSPC', () => {
+    expect(podSampleSchema.safeParse({ ...sample, diskFullAt: 1_700_000_000_000 }).success).toBe(
+      true,
+    )
+  })
+
+  it('rejects an ENOSPC time that is not an epoch millisecond count', () => {
+    expect(podSampleSchema.safeParse({ ...sample, diskFullAt: -1 }).success).toBe(false)
+    expect(podSampleSchema.safeParse({ ...sample, diskFullAt: 1.5 }).success).toBe(false)
+  })
+
+  it('rejects an inode figure that is not a count', () => {
+    expect(podSampleSchema.safeParse({ ...sample, diskUsedInodes: -1 }).success).toBe(false)
+    expect(podSampleSchema.safeParse({ ...sample, diskInodeLimit: 1.5 }).success).toBe(false)
+  })
+})

@@ -8,6 +8,7 @@ export type PodResizeInterruptDeps = {
     sessionId: string
     vcpus: number
     memoryGb: number
+    diskGb?: number | undefined
     generation: number
   }): Promise<{ inboxId: number }>
   consumed(args: { sessionId: string; inboxId: number }): Promise<boolean>
@@ -29,6 +30,7 @@ export const announceResize = async (args: {
   deps: PodResizeInterruptDeps
   sessionIds: readonly string[]
   shape: { vcpus: number; memoryGb: number }
+  diskGb?: number | undefined
   generation: number
 }): Promise<void> => {
   const posts: PodResizeStartedPost[] = []
@@ -36,6 +38,7 @@ export const announceResize = async (args: {
     const posted = await args.deps.started({
       sessionId,
       ...args.shape,
+      ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
       generation: args.generation,
     })
     posts.push({ sessionId, inboxId: posted.inboxId })

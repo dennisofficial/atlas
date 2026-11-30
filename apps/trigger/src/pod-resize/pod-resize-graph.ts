@@ -65,6 +65,7 @@ export function buildPodResizeGraph(): PodResizeGraph {
               type: 'pod-resize-started',
               vcpus: args.vcpus,
               memoryGb: args.memoryGb,
+              ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
               generation: args.generation,
             },
           }),

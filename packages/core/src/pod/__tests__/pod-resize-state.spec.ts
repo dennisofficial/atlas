@@ -11,12 +11,13 @@ import {
   POD_RESIZE_SOFT_PROBE_MS,
 } from '../pod-resize-state'
 
-const started = (args: { at: number; generation?: number }): Event =>
+const started = (args: { at: number; generation?: number; diskGb?: number }): Event =>
   ({
     type: 'pod-resize-started',
     generation: args.generation ?? 3,
     vcpus: 16,
     memoryGb: 64,
+    ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
     at: new Date(args.at).toISOString(),
     seq: 1,
     threadId: 'thr_1',
@@ -53,6 +54,16 @@ describe('openPodResize', () => {
       generation: 3,
       vcpus: 16,
       memoryGb: 64,
+      startedAt: T0,
+    })
+  })
+
+  it('carries the disk a start asked for', () => {
+    expect(openPodResize([started({ at: T0, diskGb: 100 })])).toEqual({
+      generation: 3,
+      vcpus: 16,
+      memoryGb: 64,
+      diskGb: 100,
       startedAt: T0,
     })
   })

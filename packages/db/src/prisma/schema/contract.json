@@ -284,6 +284,10 @@
       "model": "Thread",
       "namespace": "public"
     },
+    "ThreadCheckpoint": {
+      "model": "ThreadCheckpoint",
+      "namespace": "public"
+    },
     "User": {
       "model": "User",
       "namespace": "public"
@@ -8154,13 +8158,6 @@
                   "kind": "scalar"
                 }
               },
-              "sandboxProvider": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              },
               "sandboxStatus": {
                 "nullable": true,
                 "type": {
@@ -8486,9 +8483,6 @@
                 },
                 "sandboxInstanceId": {
                   "column": "sandboxInstanceId"
-                },
-                "sandboxProvider": {
-                  "column": "sandboxProvider"
                 },
                 "sandboxStatus": {
                   "column": "sandboxStatus"
@@ -9445,6 +9439,21 @@
               }
             },
             "relations": {
+              "checkpoints": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "threadId"
+                  ]
+                },
+                "to": {
+                  "model": "ThreadCheckpoint",
+                  "namespace": "public"
+                }
+              },
               "events": {
                 "cardinality": "1:N",
                 "on": {
@@ -9500,6 +9509,157 @@
               },
               "namespaceId": "public",
               "table": "Thread"
+            }
+          },
+          "ThreadCheckpoint": {
+            "fields": {
+              "atSeq": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "digest": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "epoch": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "eventsFolded": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "foldVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "headHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "owesEnding": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "pendingInputs": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "state": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "stateBytes": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "threadId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "thread": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "threadId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Thread",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "atSeq": {
+                  "column": "atSeq"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "digest": {
+                  "column": "digest"
+                },
+                "epoch": {
+                  "column": "epoch"
+                },
+                "eventsFolded": {
+                  "column": "eventsFolded"
+                },
+                "foldVersion": {
+                  "column": "foldVersion"
+                },
+                "headHash": {
+                  "column": "headHash"
+                },
+                "owesEnding": {
+                  "column": "owesEnding"
+                },
+                "pendingInputs": {
+                  "column": "pendingInputs"
+                },
+                "state": {
+                  "column": "state"
+                },
+                "stateBytes": {
+                  "column": "stateBytes"
+                },
+                "threadId": {
+                  "column": "threadId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "ThreadCheckpoint"
             }
           },
           "User": {
@@ -17618,15 +17778,6 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
-                "sandboxProvider": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "default": {
-                    "kind": "literal",
-                    "value": "agent37"
-                  },
-                  "nullable": false
-                },
                 "sandboxStatus": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -18561,6 +18712,105 @@
               },
               "uniques": []
             },
+            "ThreadCheckpoint": {
+              "columns": {
+                "atSeq": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "digest": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "epoch": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "eventsFolded": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "foldVersion": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "headHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "owesEnding": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "nullable": false
+                },
+                "pendingInputs": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "state": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "stateBytes": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "threadId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "threadId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ThreadCheckpoint"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Thread"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "threadId",
+                  "atSeq"
+                ],
+                "name": "ThreadCheckpoint_pkey"
+              },
+              "uniques": []
+            },
             "User": {
               "columns": {
                 "active": {
@@ -19335,7 +19585,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b7a4c32311558c72579c6ab35ef45377ee184fbb51763f0b3e70dec1f9497096"
+    "storageHash": "b6b0e819ebebf8debf83246bdb48e3918c447d214622acd0455b115e48b27412"
   },
   "execution": {
     "executionHash": "3c4422710a7aa202799c3a1bdb7606889aa21245366aeec49d4c564436418384",

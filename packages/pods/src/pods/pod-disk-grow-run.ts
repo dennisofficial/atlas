@@ -9,6 +9,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { reportPodStarted } from './pod-disk-grow-report'
+import { EPodDiskResizeRequest } from './pod-disk-resize-request'
 import { failureText } from './pod-resize-run'
 
 export type PodDisk = {
@@ -23,11 +24,8 @@ export type PodDisk = {
 
 export type PodDiskGrowDeps = {
   facts(args: { podSessionId: string }): Promise<PodRebootFacts | undefined>
-  closeRun(args: { podSessionId: string }): Promise<void>
-  grow(args: { instanceId: string; diskGb: number }): Promise<void>
-  recordDisk(args: { sessionId: string; diskGb: number }): Promise<void>
+  requestResize(args: { podSessionId: string; diskGb: number }): Promise<EPodDiskResizeRequest>
   started?(args: { sessionId: string; diskGbFrom: number; diskGbTo: number }): Promise<void>
-  notice(args: { sessionId: string; diskGb: number }): Promise<void>
   ceilingNotice(args: {
     sessionId: string
     usedBytes: number
@@ -53,11 +51,6 @@ export type PodDiskGrowSummary = {
   nudged: number
 }
 
-export const POD_DISK_GROWN_LIFETIME_STEPS = 2
-
-export const podDiskGrownNotice = (diskGb: number): string =>
-  `The pod restarted to grow its disk to ${diskGb} GB. Files are kept. Running shells, services and the last command stopped; restart what you need.`
-
 export const POD_DISK_CEILING_LIFETIME_STEPS = 2
 
 export enum EPodDiskGrowOutcome {
@@ -79,6 +72,19 @@ const skipped = (reason: string): PodDiskGrowDecision => ({
   reason,
 })
 
+const skipReasonOf = (
+  requested: Exclude<EPodDiskResizeRequest, EPodDiskResizeRequest.Requested>,
+): string => {
+  if (requested === EPodDiskResizeRequest.AlreadyRequested) {
+    return 'a disk resize is already requested'
+  }
+  if (requested === EPodDiskResizeRequest.Redispatched) {
+    return 'the pending disk resize was sent again'
+  }
+  if (requested === EPodDiskResizeRequest.NoSession) return 'no session for this pod'
+  return 'the pod size is not known yet'
+}
+
 const BYTES_PER_GB = 2 ** 30
 
 const limitGbOf = (limitBytes: number): number => Math.round(limitBytes / BYTES_PER_GB)
@@ -92,34 +98,6 @@ export const podDiskCeilingNotice = (args: {
 }): string => {
   const freeBytes = Math.max(0, args.limitBytes - args.usedBytes)
   return `The pod disk is ${args.percent}% full: ${gbText(args.usedBytes)} of ${gbText(args.limitBytes)} GB, ${gbText(freeBytes)} GB free. It cannot grow past ${gbText(args.limitBytes)} GB. When it is full, writes fail. Free space now: remove worktrees you do not need (git worktree remove), node_modules in idle worktrees, build output and caches, and unused Docker data (docker system prune). Find the largest folders with: du -xh -d3 /atlas | sort -rh | head -30`
-}
-
-const noticeGrew = async (args: {
-  deps: PodDiskGrowDeps
-  sessionId: string
-  diskGb: number
-}): Promise<void> => {
-  try {
-    await args.deps.notice({ sessionId: args.sessionId, diskGb: args.diskGb })
-  } catch (failure) {
-    args.deps.log(
-      `pod-disk-grow: notifying ${args.sessionId} of the grow failed: ${failureText(failure)}`,
-    )
-  }
-}
-
-const recordGrew = async (args: {
-  deps: PodDiskGrowDeps
-  sessionId: string
-  diskGb: number
-}): Promise<void> => {
-  try {
-    await args.deps.recordDisk({ sessionId: args.sessionId, diskGb: args.diskGb })
-  } catch (failure) {
-    args.deps.log(
-      `pod-disk-grow: recording the ${args.diskGb} GB disk of ${args.sessionId} failed: ${failureText(failure)}`,
-    )
-  }
 }
 
 const markNudged = async (args: {
@@ -221,17 +199,15 @@ export const growPodDisk = async (args: {
       return { outcome: EPodDiskGrowOutcome.Waiting, reason: safety.holds.join(', ') }
     }
   }
-  await deps.closeRun({ podSessionId: pod.podSessionId })
   const diskGbFrom = pod.sizeGb ?? limitGbOf(pod.limitBytes)
-  await deps.grow({ instanceId: pod.instanceId, diskGb })
-  await recordGrew({ deps, sessionId: pod.podSessionId, diskGb })
+  const requested = await deps.requestResize({ podSessionId: pod.podSessionId, diskGb })
+  if (requested !== EPodDiskResizeRequest.Requested) return skipped(skipReasonOf(requested))
   await reportPodStarted({
     deps,
     sessionId: pod.podSessionId,
     diskGbFrom,
     diskGbTo: diskGb,
   })
-  await noticeGrew({ deps, sessionId: pod.podSessionId, diskGb })
   return { outcome: EPodDiskGrowOutcome.Grown, diskGb }
 }
 
@@ -249,7 +225,7 @@ const logDecision = (args: {
   }
   if (decision.outcome === EPodDiskGrowOutcome.Grown) {
     args.log(
-      `pod-disk-grow: grew ${pod.instanceId} for ${pod.podSessionId} to ${decision.diskGb ?? 0} GB`,
+      `pod-disk-grow: requested a disk resize of ${pod.podSessionId} (${pod.instanceId}) to ${decision.diskGb ?? 0} GB`,
     )
     return
   }

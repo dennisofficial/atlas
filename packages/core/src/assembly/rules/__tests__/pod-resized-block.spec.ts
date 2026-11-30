@@ -41,7 +41,7 @@ describe('a pod-resized event', () => {
     const text = podResizedBlock(event({ diskGb: 40 }))
 
     expect(text).toContain(
-      'The pod disk was grown to 40 GB. The pod runs at 16 vCPU / 64 GB of memory.',
+      'The pod disk was grown to 40 GB (disk resize). The pod restarted: commands, shells and services that were running stopped. Start again what you still need and continue your work.',
     )
     expect(text).not.toContain('The pod was resized to')
   })

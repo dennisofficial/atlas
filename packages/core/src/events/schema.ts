@@ -177,6 +177,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     type: z.literal('pod-resize-started'),
     vcpus: z.number().int().positive(),
     memoryGb: z.number().int().positive(),
+    diskGb: z.number().int().positive().optional(),
     generation: z.number().int().nonnegative(),
   }),
   z.object({
