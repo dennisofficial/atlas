@@ -1,7 +1,7 @@
 import type { HookChainArgs } from '@dltech/atlas-agent'
 import type { TranscriptEntryFold } from '@dltech/atlas-client/transcript'
 import type { CommandHandler, ControlCommandHandler } from '@dltech/atlas-commands'
-import { EClassifierFault } from '@dltech/atlas-core'
+import { EClassifierFault, type EDefinitionOrigin } from '@dltech/atlas-core'
 import type {
   ClassifierCallContext,
   ClassifierOutcome,
@@ -109,6 +109,7 @@ export type PodMcpControl = {
   token(args: { name: string; url: string }): Promise<McpToken>
   icon(args: {
     name: string
+    layer?: EDefinitionOrigin | undefined
     url?: string | undefined
     serverInfo?: PodMcpServerInfo | undefined
   }): Promise<PodMcpIcon | undefined>

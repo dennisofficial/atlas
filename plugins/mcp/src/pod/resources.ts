@@ -1,6 +1,7 @@
 import {
   latestResourceIn,
   RESOURCES_VIEW,
+  type EDefinitionOrigin,
   type EventDraft,
   type PluginEventBody,
   type ResourcesViewState,
@@ -114,6 +115,7 @@ const carriedOf = (args: {
 const askedIconOf = async (args: {
   ctx: PluginPodContext
   name: string
+  layer: EDefinitionOrigin
   url: string | undefined
   serverInfo: PodMcpServerInfo | undefined
   timeoutMs: number
@@ -125,6 +127,7 @@ const askedIconOf = async (args: {
       run: () =>
         args.ctx.control.mcp.icon({
           name: args.name,
+          layer: args.layer,
           ...(args.url === undefined ? {} : { url: args.url }),
           ...(args.serverInfo === undefined ? {} : { serverInfo: args.serverInfo }),
         }),
@@ -146,6 +149,7 @@ const identityOf = async (args: {
   const asked = await askedIconOf({
     ctx: args.ctx,
     name: args.entry.name,
+    layer: args.entry.origin,
     url: transport?.kind === 'http' ? transport.url : undefined,
     serverInfo,
     timeoutMs: args.iconTimeoutMs,

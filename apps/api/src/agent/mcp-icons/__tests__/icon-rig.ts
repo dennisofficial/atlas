@@ -1,3 +1,4 @@
+import { EDefinitionOrigin } from '@dltech/atlas-core'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 import { FakeMediaStore } from '@dltech/atlas-media/testing'
 import { beforeEach } from 'bun:test'
@@ -27,6 +28,7 @@ export const logo = (url: string, mode = 'light') => ({
 export const request = (extra: Record<string, unknown> = {}) => ({
   name: 'linear',
   owner: OWNER,
+  layer: EDefinitionOrigin.User,
   url: 'https://mcp.linear.app/sse',
   ...extra,
 })

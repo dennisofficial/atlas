@@ -1,3 +1,4 @@
+import { EDefinitionOrigin } from '@dltech/atlas-core'
 import type { Db } from '@dltech/atlas-db'
 import type { EMcpIconOutcome } from '@dltech/atlas-plugin-mcp/core'
 
@@ -47,28 +48,33 @@ export class McpIconRows {
     })
   }
 
-  async markServers(args: { owner: IconOwner; name: string; host: string }): Promise<void> {
+  async markServer(args: {
+    owner: IconOwner
+    layer: EDefinitionOrigin | undefined
+    name: string
+    host: string
+  }): Promise<void> {
     const { owner, name, host } = args
     const { sql } = this.db.raw
-    const statements = [
-      sql`UPDATE "McpServer" SET "iconHost" = ${host}
-        WHERE "userId" = ${owner.userId} AND "name" = ${name}
-          AND "iconHost" IS DISTINCT FROM ${host}`,
-      ...(owner.projectId === null
-        ? []
-        : [
-            sql`UPDATE "McpServer" SET "iconHost" = ${host}
-              WHERE "projectId" = ${owner.projectId} AND "name" = ${name}
-                AND "iconHost" IS DISTINCT FROM ${host}`,
-          ]),
-      ...(owner.groupId === null
-        ? []
-        : [
-            sql`UPDATE "McpServer" SET "iconHost" = ${host}
-              WHERE "groupId" = ${owner.groupId} AND "name" = ${name}
-                AND "iconHost" IS DISTINCT FROM ${host}`,
-          ]),
-    ]
-    for (const statement of statements) await this.db.execute(statement.affectedCount().build())
+    const statement = (() => {
+      if (args.layer === EDefinitionOrigin.User) {
+        return sql`UPDATE "McpServer" SET "iconHost" = ${host}
+          WHERE "userId" = ${owner.userId} AND "name" = ${name}
+            AND "iconHost" IS DISTINCT FROM ${host}`
+      }
+      if (args.layer === EDefinitionOrigin.Project && owner.projectId !== null) {
+        return sql`UPDATE "McpServer" SET "iconHost" = ${host}
+          WHERE "projectId" = ${owner.projectId} AND "name" = ${name}
+            AND "iconHost" IS DISTINCT FROM ${host}`
+      }
+      if (args.layer === EDefinitionOrigin.Group && owner.groupId !== null) {
+        return sql`UPDATE "McpServer" SET "iconHost" = ${host}
+          WHERE "groupId" = ${owner.groupId} AND "name" = ${name}
+            AND "iconHost" IS DISTINCT FROM ${host}`
+      }
+      return undefined
+    })()
+    if (statement === undefined) return
+    await this.db.execute(statement.affectedCount().build())
   }
 }

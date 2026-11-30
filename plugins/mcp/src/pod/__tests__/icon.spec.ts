@@ -43,13 +43,25 @@ describe('the icon of a connected mcp server', () => {
       mcp: recordingControl(async () => ({ light: ICON_URL })),
     })
 
-    expect(asked).toEqual([{ name: 'docs', serverInfo }])
+    expect(asked).toEqual([{ name: 'docs', layer: EDefinitionOrigin.User, serverInfo }])
     expect(snapshot.servers[0]).toMatchObject({ serverInfo, icon: { light: ICON_URL } })
     expect(rowsOf(snapshot)[0]).toMatchObject({
       name: 'docs',
       status: EMcpViewStatus.Connected,
       icon: { light: ICON_URL },
     })
+  })
+
+  it('names the project layer of a project server', async () => {
+    asked.length = 0
+    const daemon = fakeDaemon({ 's1.docs': { serverInfo } })
+    await loadTools({
+      daemon,
+      rows: [{ source: 'project', spec: { name: 'docs', transport: stdio } }],
+      mcp: recordingControl(async () => undefined),
+    })
+
+    expect(asked[0]?.layer).toBe(EDefinitionOrigin.Project)
   })
 
   it('leaves the row without an icon when the control gives none', async () => {
@@ -108,7 +120,7 @@ describe('the icon of a connected mcp server', () => {
       mcp: recordingControl(async () => ({ dark: ICON_URL })),
     })
 
-    expect(asked).toEqual([{ name: 'docs' }])
+    expect(asked).toEqual([{ name: 'docs', layer: EDefinitionOrigin.User }])
     expect(snapshot.servers[0]).toMatchObject({
       status: EMcpServerStatus.Failed,
       icon: { dark: ICON_URL },
@@ -139,7 +151,9 @@ describe('the icon of a connected mcp server', () => {
       globalThis.fetch = original
     }
 
-    expect(asked).toEqual([{ name: 'linear', url: 'https://mcp.linear.app/mcp' }])
+    expect(asked).toEqual([
+      { name: 'linear', layer: EDefinitionOrigin.User, url: 'https://mcp.linear.app/mcp' },
+    ])
   })
 })
 
@@ -176,7 +190,7 @@ describe('the icon across loads', () => {
       records: [snapshotEventOf({ resource: MCP_TOOLS, value: first })],
     })
 
-    expect(asked).toEqual([{ name: 'docs', serverInfo }])
+    expect(asked).toEqual([{ name: 'docs', layer: EDefinitionOrigin.User, serverInfo }])
     expect(snapshot.servers[0]?.serverInfo).toEqual(serverInfo)
   })
 

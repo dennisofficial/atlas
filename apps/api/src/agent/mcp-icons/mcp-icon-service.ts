@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { EDefinitionOrigin } from '@dltech/atlas-core'
 import type { Db } from '@dltech/atlas-db'
 import type { MediaStore } from '@dltech/atlas-media'
 import {
@@ -42,6 +43,7 @@ export type McpIconServiceArgs = {
 export type McpIconRequest = {
   name: string
   owner: IconOwner
+  layer?: EDefinitionOrigin | undefined
   url?: string | undefined
   serverInfo?: PodMcpServerInfo | undefined
 }
@@ -110,7 +112,12 @@ export class McpIconService {
             serverRef,
             known,
           })
-    await this.rows.markServers({ owner: request.owner, name: request.name, host })
+    await this.rows.markServer({
+      owner: request.owner,
+      layer: request.layer,
+      name: request.name,
+      host,
+    })
     return this.urlsOf(settled.row)
   }
 
