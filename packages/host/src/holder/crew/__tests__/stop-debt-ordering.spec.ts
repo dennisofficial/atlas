@@ -159,7 +159,7 @@ const waitUntil = async (check: () => boolean, ms = 4000): Promise<void> => {
 const factKeysOf = (record: SessionRecord): readonly string[] =>
   record
     .eventCache()
-    .eventsAfter(0)
+    .windowEvents()
     .flatMap((event) => (event.type === 'fact-recorded' ? [event.key] : []))
 
 const dispatchedScopesOf = async (args: {
@@ -247,7 +247,7 @@ describe('the stop of a sub-agent', () => {
     })
     const owedSeqs = parent
       .eventCache()
-      .eventsAfter(0)
+      .windowEvents()
       .filter((event) => event.type === 'fact-recorded')
       .map((event) => event.seq)
     expect(result[0]?.seq).toBeGreaterThan(Math.max(...owedSeqs))

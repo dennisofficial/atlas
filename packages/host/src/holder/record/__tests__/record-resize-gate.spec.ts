@@ -126,7 +126,7 @@ const holdCommits = (plane: ControlPlane): (() => void) => {
 const dispatchedCalls = (record: SessionRecord): string[] =>
   record
     .eventCache()
-    .eventsAfter(0)
+    .windowEvents()
     .flatMap((event) => (event.type === 'tool-dispatched' ? [event.callId] : []))
 
 const consumed = (record: SessionRecord): Promise<unknown> =>
@@ -194,7 +194,7 @@ describe('a record append while a resize is open', () => {
     expect(
       rig.record
         .eventCache()
-        .eventsAfter(0)
+        .windowEvents()
         .some((event) => event.type === 'input-consumed'),
     ).toBe(true)
 

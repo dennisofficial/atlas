@@ -1,8 +1,8 @@
 import {
+  deriveStatus,
   notifyDecisionOf,
   type TurnNotifyFacts,
   notifyMomentOf,
-  sessionStatusOf,
   type ESessionStatus,
   type TurnNotify,
 } from '@dltech/atlas-core'
@@ -12,7 +12,7 @@ import type { HeldSessionDeps } from './held-session-deps'
 import type { TurnLog } from './held-turns'
 import type { TurnEnding } from './turn-boundary'
 
-export { turnNotifyFactsOf, type TurnNotifyFacts } from '@dltech/atlas-core'
+export { turnNotifyFactsOfState, type TurnNotifyFacts } from '@dltech/atlas-core'
 
 export const turnNotifyRowOf = (facts: TurnNotifyFacts): TurnNotify => ({
   pending: [...new Set(facts.pending.map((work) => work.kind))],
@@ -21,16 +21,18 @@ export const turnNotifyRowOf = (facts: TurnNotifyFacts): TurnNotify => ({
 
 const statusOf = (args: { deps: HeldSessionDeps; record: TurnLog }): ESessionStatus => {
   const cache = args.record.eventCache()
-  return sessionStatusOf({
-    events: cache.eventsAfter(0),
+  const state = cache.hostState()
+  return deriveStatus({
+    facts: state.facts,
     live: true,
     queuedSince: cache.queuedSince(),
+    pending: state.pending,
     now: new Date(args.deps.timers.now()).toISOString(),
   }).state
 }
 
 const turnEndedAtOf = (args: { record: TurnLog; ending: TurnEnding | null }): string | undefined =>
-  args.ending === null ? undefined : args.record.eventCache().eventsAfter(0).at(-1)?.at
+  args.ending === null ? undefined : args.record.eventCache().hostState().turn.lastAt
 
 export const notifyTurnOf = (args: {
   deps: HeldSessionDeps

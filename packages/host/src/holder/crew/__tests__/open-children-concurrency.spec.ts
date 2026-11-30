@@ -16,6 +16,8 @@ import type { ControlPlane } from '@dltech/atlas-control'
 import type { SessionRecord } from '../../record/record-adapter'
 import { childrenAtWorkOf, loopEventsOf } from '../child-reads'
 import { openChildren, spawnedChildrenOf } from '../open-children'
+import { fakeEventCache } from '../../__tests__/fake-event-cache'
+import { withThreadSummaries } from '../../__tests__/thread-summaries'
 
 const SESSION = 'session-1'
 const PARENT = toThreadId('thread-parent')
@@ -83,10 +85,12 @@ const countingPlane = () => {
         (entry) => entry.inboxId > args.afterId && entry.threadId === args.forThread,
       ),
   } as unknown as ControlPlane
-  return { plane, reads }
+  return { plane: withThreadSummaries(plane), reads }
 }
 
-const record = { eventCache: () => ({ eventsAfter: () => PARENT_LOG }) } as unknown as SessionRecord
+const record = {
+  eventCache: () => fakeEventCache({ events: () => PARENT_LOG }),
+} as unknown as SessionRecord
 
 describe('a takeover over a session with many settled sub-agents', () => {
   it('checks the settled sub-agents for waiting input concurrently, up to the read limit', async () => {

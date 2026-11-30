@@ -6,9 +6,10 @@ import {
   type RecordEvent,
   type ThreadId,
 } from '@dltech/atlas-core'
-import type { ControlPlane } from '@dltech/atlas-control'
+import type { ControlPlane, ThreadSummaryRow } from '@dltech/atlas-control'
 
 import { logPendingInputIdsOf, readThreadInbox } from '../held-inbox'
+import { DEFAULT_FOLD_VERSION } from '../record/record-cache'
 import type { OpenChild } from './open-children'
 import { pooledMap } from './pooled-map'
 
@@ -41,6 +42,37 @@ export const threadEventsOf = async (args: {
   }
 }
 
+export type ChildFacts = {
+  summaries: ReadonlyMap<string, ThreadSummaryRow>
+  queued: ReadonlySet<string> | undefined
+}
+
+export const childFactsOf = async (args: {
+  plane: ControlPlane
+  sessionId: string
+  children: readonly { agentId: ThreadId }[]
+}): Promise<ChildFacts> => {
+  const threadIds = args.children.map((child) => child.agentId)
+  const [summaries, queued] = await Promise.all([
+    args.plane
+      .readThreadSummaries({ threadIds, foldVersion: DEFAULT_FOLD_VERSION })
+      .catch(() => [] as ThreadSummaryRow[]),
+    args.plane
+      .queuedThreadIds({ sessionId: args.sessionId })
+      .then((ids) => new Set(ids) as ReadonlySet<string>)
+      .catch(() => undefined),
+  ])
+  return { summaries: new Map(summaries.map((row) => [row.threadId, row])), queued }
+}
+
+const freshCheckpointOf = (summary: ThreadSummaryRow | undefined) => {
+  const checkpoint = summary?.checkpoint
+  if (summary === undefined || checkpoint === undefined) return undefined
+  return checkpoint.atSeq === summary.headSeq && checkpoint.headHash === summary.headHash
+    ? checkpoint
+    : undefined
+}
+
 const childOwesEnding = async (args: { plane: ControlPlane; child: OpenChild }): Promise<boolean> =>
   threadEventsOf({ plane: args.plane, threadId: args.child.agentId, visible: true })
     .then((events) => owesEndingOf(loopStateOf({ events: loopEventsOf(events) })))
@@ -50,20 +82,30 @@ const childHasQueued = async (args: {
   plane: ControlPlane
   sessionId: string
   child: OpenChild
-}): Promise<boolean> =>
-  readThreadInbox({
+  facts: ChildFacts
+}): Promise<boolean> => {
+  if (args.facts.queued !== undefined) return args.facts.queued.has(args.child.agentId)
+  return readThreadInbox({
     plane: args.plane,
     sessionId: args.sessionId,
     threadId: args.child.agentId,
   })
     .then((entries) => entries.length > 0)
     .catch(() => true)
+}
 
 export const childWaitsOnInput = async (args: {
   plane: ControlPlane
   sessionId: string
   child: OpenChild
+  facts: ChildFacts
 }): Promise<boolean> => {
+  const summary = args.facts.summaries.get(args.child.agentId)
+  if (summary?.headSeq === 0) return false
+  const checkpoint = freshCheckpointOf(summary)
+  if (checkpoint !== undefined) {
+    return checkpoint.pendingInputs > 0 || (await childHasQueued(args))
+  }
   try {
     const events = await threadEventsOf({
       plane: args.plane,
@@ -83,10 +125,11 @@ export const childrenAtWorkOf = async (args: {
   sessionId: string
   children: readonly OpenChild[]
 }): Promise<number> => {
+  const facts = await childFactsOf(args)
   const working = await pooledMap({
     items: args.children,
     limit: CHILD_READ_CONCURRENCY,
-    work: (child) => childAtWork({ ...args, child }),
+    work: (child) => childAtWork({ ...args, child, facts }),
   })
   return working.filter(Boolean).length
 }
@@ -95,8 +138,11 @@ const childAtWork = async (args: {
   plane: ControlPlane
   sessionId: string
   child: OpenChild
+  facts: ChildFacts
 }): Promise<boolean> => {
   if (args.child.settled !== undefined) return childWaitsOnInput(args)
   if (await childHasQueued(args)) return true
+  const checkpoint = freshCheckpointOf(args.facts.summaries.get(args.child.agentId))
+  if (checkpoint !== undefined) return checkpoint.owesEnding
   return childOwesEnding(args)
 }

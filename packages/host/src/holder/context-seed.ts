@@ -1,4 +1,4 @@
-import { firstPostedMessageOf, type InboxEntry, type SpawnFile } from '@dltech/atlas-core'
+import { type InboxEntry, type SpawnFile } from '@dltech/atlas-core'
 import { inboxMessageSchema } from '@dltech/atlas-protocol'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
@@ -69,7 +69,7 @@ export const seedContextFiles = async (args: {
 }): Promise<ContextSeedOutcome> => {
   if (args.runtime.placeContextFiles === undefined) return { ok: true }
   try {
-    const inboxId = firstPostedMessageOf(args.record.eventCache().eventsAfter(0))
+    const inboxId = args.record.eventCache().hostState().marks.firstPostedInboxId
     if (inboxId === undefined) return { ok: true }
     const entry =
       args.entries?.find((candidate) => candidate.inboxId === inboxId) ??

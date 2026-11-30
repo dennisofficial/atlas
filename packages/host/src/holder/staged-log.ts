@@ -9,7 +9,6 @@ import {
   inboxEventOf,
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
-  pendingInputsOf,
   pendingNoticesOf,
   pendingRecordsOf,
   userSaidOf,
@@ -18,8 +17,8 @@ import {
   type InboxEntry,
   type InputMessage,
   type PluginEventBody,
+  type PendingInputsState,
   type RecordBody,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import { INBOX_KIND_WITHDRAW } from '@dltech/atlas-control'
 import type { Command, CommandHandler } from '@dltech/atlas-commands'
@@ -146,7 +145,7 @@ export const postedDraftsOf = (params: {
 import type { Drainable } from '@dltech/atlas-core'
 
 export type { Drainable, LoggedMessage, StagedDrainable } from '@dltech/atlas-core'
-export { drainOrderOf, loggedMessagesOf, postedInboxIdsOf } from '@dltech/atlas-core'
+export { drainOrderOf } from '@dltech/atlas-core'
 
 export const drainDraftsOf = (item: Drainable): (EventDraft | RecordBody | PluginEventBody)[] => {
   const said = userSaidOf({ inboxId: item.inboxId, message: item.message })
@@ -156,10 +155,10 @@ export const drainDraftsOf = (item: Drainable): (EventDraft | RecordBody | Plugi
 }
 
 export const loggedNoticesOf = (params: {
-  events: readonly RecordEvent[]
+  pending: PendingInputsState
   staged: ReadonlySet<number>
 }): { inboxId: number; event: EventBody; record: boolean }[] => {
-  const pending = pendingInputsOf(params.events)
+  const { pending } = params
   return [...pendingNoticesOf(pending), ...pendingRecordsOf(pending)].flatMap((pending) =>
     pending.event === undefined || params.staged.has(pending.inboxId)
       ? []

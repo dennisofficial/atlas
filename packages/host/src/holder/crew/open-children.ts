@@ -1,22 +1,20 @@
 import {
-  EMPTY_VISIBILITY,
   answeredCallIdsOf,
   openChildOf,
   settledStatusOf,
   spawnedChildrenOf,
   type ChildSettlement,
   agentRoster,
+  crewChildrenOf,
   EAgentStatus,
   INBOX_KIND_EVENT,
   inboxEventOf,
-  isSurviving,
-  pendingInputsOf,
-  stepVisibility,
   unendedSpawns,
+  type CrewChild,
   type Event,
   type EventOfType,
+  type PendingInputsState,
   type ThreadId,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { WorktreeEntryInfo } from '@dltech/atlas-plugin-sdk'
@@ -25,9 +23,9 @@ import { readInboxPages } from '../held-inbox'
 import type { SessionRecord } from '../record/record-adapter'
 import {
   CHILD_READ_CONCURRENCY,
+  childFactsOf,
   childWaitsOnInput,
-  loopEventsOf,
-  threadEventsOf,
+  type ChildFacts,
 } from './child-reads'
 import { pooledMap } from './pooled-map'
 
@@ -77,29 +75,13 @@ export const settledChildOf = (args: {
   return { ...openChildOf(spawn), status: agent.status, endedAt: agent.endedAt }
 }
 
-const wasCompacted = (events: readonly RecordEvent[]): boolean =>
-  events.some((event) => event.type === 'history-summarised')
-
-const survivingEventsOf = async (args: {
-  record: SessionRecord
-  plane: ControlPlane
-  threadId: ThreadId
-}): Promise<RecordEvent[]> => {
-  const cached = args.record.eventCache().eventsAfter(0)
-  const events = wasCompacted(cached)
-    ? await threadEventsOf({ plane: args.plane, threadId: args.threadId, visible: false })
-    : cached
-  const visibility = events.reduce(stepVisibility, EMPTY_VISIBILITY)
-  return events.filter((event) => isSurviving(visibility, event))
-}
-
 const pendingSettlementsOf = async (args: {
   plane: ControlPlane
   sessionId: string
-  events: readonly RecordEvent[]
+  pending: PendingInputsState
 }): Promise<ReadonlyMap<ThreadId, ChildSettlement>> => {
   const settlements = new Map<ThreadId, ChildSettlement>()
-  for (const pending of pendingInputsOf(args.events).pending) {
+  for (const pending of args.pending.pending) {
     if (pending.event?.type !== 'agent-ended') continue
     settlements.set(pending.event.agentId, {
       status: settledStatusOf(pending.event.status),
@@ -123,27 +105,21 @@ const pendingSettlementsOf = async (args: {
   return settlements
 }
 
-const needsSpawnInit = async (args: { plane: ControlPlane; child: OpenChild }): Promise<boolean> =>
-  threadEventsOf({ plane: args.plane, threadId: args.child.agentId, visible: false })
-    .then((events) => events.length === 0)
-    .catch(() => true)
-
-const startedChildrenOf = async (args: {
-  plane: ControlPlane
-  children: readonly OpenChild[]
-  answered: ReadonlySet<string>
-}): Promise<readonly OpenChild[]> => {
-  const kept = await pooledMap({
-    items: args.children,
-    limit: CHILD_READ_CONCURRENCY,
-    work: async (child) =>
-      waitsOnItsCallOf({ child, answered: args.answered }) &&
-      (await needsSpawnInit({ plane: args.plane, child }))
-        ? undefined
-        : child,
-  })
-  return kept.filter((child): child is OpenChild => child !== undefined)
+const needsSpawnInit = (args: { facts: ChildFacts; child: OpenChild }): boolean => {
+  const summary = args.facts.summaries.get(args.child.agentId)
+  return summary === undefined || summary.headSeq === 0
 }
+
+const waitsOnItsCall = (child: CrewChild): boolean =>
+  child.settled === undefined && child.callId !== undefined && !child.answered
+
+const startedChildrenOf = (args: {
+  children: readonly CrewChild[]
+  facts: ChildFacts
+}): readonly OpenChild[] =>
+  args.children
+    .filter((child) => !(waitsOnItsCall(child) && needsSpawnInit({ facts: args.facts, child })))
+    .map(({ answered: _answered, ...child }) => child)
 
 export const openChildren = async (args: {
   record: SessionRecord
@@ -151,12 +127,10 @@ export const openChildren = async (args: {
   sessionId: string
   threadId: ThreadId
 }): Promise<readonly OpenChild[]> => {
-  const events = await survivingEventsOf(args)
-  const children = await startedChildrenOf({
-    plane: args.plane,
-    children: spawnedChildrenOf(loopEventsOf(events)),
-    answered: answeredCallIdsOf(events),
-  })
+  const state = args.record.eventCache().hostState()
+  const crew = crewChildrenOf(state)
+  const facts = await childFactsOf({ ...args, children: crew })
+  const children = startedChildrenOf({ children: crew, facts })
   const open = children.filter((child) => child.settled === undefined)
   const pending =
     open.length === 0
@@ -164,7 +138,7 @@ export const openChildren = async (args: {
       : await pendingSettlementsOf({
           plane: args.plane,
           sessionId: args.sessionId,
-          events,
+          pending: state.pending,
         })
   const checked = await pooledMap({
     items: children,
@@ -174,6 +148,7 @@ export const openChildren = async (args: {
         plane: args.plane,
         sessionId: args.sessionId,
         child,
+        facts,
         awaited: pending.get(child.agentId),
       }),
   })
@@ -184,6 +159,7 @@ const driveableOf = async (args: {
   plane: ControlPlane
   sessionId: string
   child: OpenChild
+  facts: ChildFacts
   awaited: ChildSettlement | undefined
 }): Promise<OpenChild | undefined> => {
   const { child, awaited } = args

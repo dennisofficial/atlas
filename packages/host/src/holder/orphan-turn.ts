@@ -1,4 +1,4 @@
-import { openTurnOf } from '@dltech/atlas-core'
+import { openTurnOfState } from '@dltech/atlas-core'
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import type { HeldSessionDeps } from './held-session-deps'
@@ -13,14 +13,14 @@ export const closeOpenTurn = async (args: {
 }): Promise<void> => {
   const record = args.record
   if (record === undefined) return
-  const open = openTurnOf(record.eventCache().eventsAfter(0))
+  const open = openTurnOfState(record.eventCache().hostState())
   if (open === null) return
   try {
     await record.append({
       threadId: record.threadId,
       runId: args.deps.ids.nextRunId(),
       drafts: turnEndDraftsOf({
-        events: record.eventCache().eventsAfter(0),
+        events: record.eventCache().windowEvents(),
         turnId: open.turnId,
         ending: args.ending,
       }),

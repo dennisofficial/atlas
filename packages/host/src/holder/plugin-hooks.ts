@@ -22,6 +22,7 @@ export const resourceSyncOf = (args: {
   record: SessionRecord
   signal: AbortSignal
   shared?: (() => readonly RecordEvent[]) | undefined
+  whenReady?: (() => Promise<unknown>) | undefined
 }): ResourceSync | undefined => {
   const resources = args.runtime.plugins?.pod.resources ?? []
   if (resources.length === 0) return undefined
@@ -44,7 +45,9 @@ export const resourceSyncOf = (args: {
       }),
     signal: args.signal,
   })
-  sync.start()
+  void (args.whenReady?.() ?? Promise.resolve()).then(() => {
+    if (!args.signal.aborted) sync.start()
+  })
   return sync
 }
 

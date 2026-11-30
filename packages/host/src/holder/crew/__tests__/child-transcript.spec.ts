@@ -14,6 +14,7 @@ import type { HeldSessionDeps } from '../../held-session-deps'
 import type { RoleModelChoice } from '../../ports'
 import type { SessionRecord } from '../../record/record-adapter'
 import { ChildTranscript } from '../child-transcript'
+import { fakeEventCache } from '../../__tests__/fake-event-cache'
 
 const PARENT = 'thread-parent' as ThreadId
 const CHILD = 'thread-child' as ThreadId
@@ -51,7 +52,7 @@ const transcriptOf = (
     append: async (args: { drafts: readonly EventDraft[] }) => {
       appends.push([...args.drafts])
     },
-    eventCache: () => ({ eventsAfter: () => [] }),
+    eventCache: () => fakeEventCache({ events: () => [] }),
   } as unknown as SessionRecord
   const transcript = new ChildTranscript({
     deps,

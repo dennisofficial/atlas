@@ -23,7 +23,7 @@ export class RecordOnceLedger extends OnceLedger {
 
   async once<T>(args: { key: string; decide: () => Promise<T> }): Promise<T> {
     const recorded = this.args.cache.bookkeeping().fact(args.key)
-    if (recorded.found) return recorded.value as T
+    if (recorded.found) return (await this.args.cache.factValue({ value: recorded.value })) as T
     const shared = this.shared(args)
     return (await shared.promise) as T
   }
@@ -87,7 +87,13 @@ export class RecordOnceLedger extends OnceLedger {
     return retry
   }
 
-  recall(args: { prefix: string }): Promise<readonly { key: string; value: unknown }[]> {
-    return Promise.resolve(this.args.cache.bookkeeping().factsWithPrefix(args.prefix))
+  async recall(args: { prefix: string }): Promise<readonly { key: string; value: unknown }[]> {
+    const facts = this.args.cache.bookkeeping().factsWithPrefix(args.prefix)
+    return await Promise.all(
+      facts.map(async (fact) => ({
+        key: fact.key,
+        value: await this.args.cache.factValue({ value: fact.value }),
+      })),
+    )
   }
 }

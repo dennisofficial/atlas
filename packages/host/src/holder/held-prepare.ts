@@ -1,9 +1,10 @@
 import {
   ESetupPhase,
   EWorkspaceStep,
-  preparedBeforeOf,
-  setupInFlightOf,
-  workspaceStepsOf,
+  prepareAttemptOfState,
+  preparedBeforeOfState,
+  setupInFlightOfState,
+  workspaceStepsOfState,
   type RunId,
   type ThreadId,
   type WorkspaceStepReport,
@@ -11,7 +12,7 @@ import {
 import { EPreparePhase, logFieldsOf } from '@dltech/atlas-observability'
 import { setupOutputCallId } from '@dltech/atlas-protocol'
 
-import { appendAttemptStarted, appendSetupStep, prepareAttemptOf } from './prepare-attempt'
+import { appendAttemptStarted, appendSetupStep } from './prepare-attempt'
 import type { HeldSessionDeps } from './held-session-deps'
 import {
   fireLive,
@@ -91,10 +92,10 @@ export class HeldPrepare {
     this.active = true
     this.settled = false
     this.target = { record: args.record, threadId: args.threadId }
-    const recorded = args.record.eventCache().eventsAfter(0)
-    const setup = workspaceStepsOf(recorded)[EWorkspaceStep.Setup]
-    this.resuming = setupInFlightOf(recorded)
-    this.attempt = prepareAttemptOf({ events: recorded, resuming: this.resuming })
+    const recorded = args.record.eventCache().hostState()
+    const setup = workspaceStepsOfState(recorded)[EWorkspaceStep.Setup]
+    this.resuming = setupInFlightOfState(recorded)
+    this.attempt = prepareAttemptOfState({ state: recorded, resuming: this.resuming })
     this.setup.start({
       script: setup?.command,
       since: setup === undefined ? 0 : Date.parse(setup.at),
@@ -131,7 +132,7 @@ export class HeldPrepare {
       sessionId: deps.sessionId,
       threadId: args.threadId,
       attempt: this.attempt,
-      preparedBefore: preparedBeforeOf(recorded),
+      preparedBefore: preparedBeforeOfState(recorded),
       promptWaiting: args.promptWaiting,
       now: () => deps.timers.now(),
     })

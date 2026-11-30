@@ -15,19 +15,22 @@ import {
   ESetupPhase,
   EWorkspaceStep,
   EWorkspaceStepState,
+  foldHostState,
+  initialHostState,
   initialLoopState,
+  unfinishedCommandIdsOfState,
   toRunId,
   toThreadId,
   type InboxEntry,
   type RecordEventBody,
   type RecordEvent,
 } from '@dltech/atlas-core'
-import type { ControlPlane } from '@dltech/atlas-control'
 import { z } from 'zod'
 
 import { drainNeedsHolder, outcomeCommandPending } from '../held-needs-holder'
 import type { HeldSessionDeps } from '../held-session-deps'
 import type { SessionRecord } from '../record/record-adapter'
+import { withThreadSummaries } from './thread-summaries'
 
 const THREAD = toThreadId('thr_1')
 const RUN = toRunId('run_1')
@@ -76,7 +79,9 @@ const preparedRecord = (events: readonly RecordEvent[]): SessionRecord =>
       threadId: () => THREAD,
       bookkeeping: () => ({ workspace: () => ({ prepared: true, failure: undefined }) }),
       loopState: () => initialLoopState(),
-      eventsAfter: () => [...events],
+      windowEvents: () => [...events],
+      hostState: () =>
+        foldHostState({ state: { ...initialHostState, threadId: THREAD }, events: [...events] }),
       loopEventsAfter: () => [...events],
       visibleLoopEvents: () => [...events],
     }),
@@ -93,12 +98,12 @@ const needsHolder = (params: {
 }): Promise<boolean> => {
   const deps = {
     sessionId: 'session-1',
-    plane: {
+    plane: withThreadSummaries({
       readInbox: async () => params.entries,
       readEvents: async () => ({ events: [...(params.childEvents ?? [])], next: undefined }),
       readSession: async () => ({ podParkedAt: params.parked === true ? PARK_AT : null }),
       endTerminals: async () => 0,
-    } as unknown as ControlPlane,
+    }),
     commands: composeCommands([ping]),
     commandHandlers: params.knowsPing
       ? new Map([[ping.inboxKind, async () => ({ kind: 'done' as const })]])
@@ -174,7 +179,12 @@ describe('outcomeCommandPending, which a drain hands to the next holder', () => 
     bodies: readonly RecordEventBody[]
     kind: string
   }): Promise<boolean> =>
-    outcomeCommandPending({ events: eventsOf(params.bodies), kindOf: async () => params.kind })
+    outcomeCommandPending({
+      unfinished: unfinishedCommandIdsOfState(
+        foldHostState({ state: initialHostState, events: eventsOf(params.bodies) }),
+      ),
+      kindOf: async () => params.kind,
+    })
 
   it('is pending while a consumed command owes its outcome', async () => {
     expect(await pending({ bodies: consumedRotate(), kind: 'command:rotate' })).toBe(true)
@@ -297,12 +307,12 @@ describe('drainNeedsHolder over the children a takeover left open', () => {
     const events = eventsOf([spawnedChild()])
     const deps = {
       sessionId: 'session-1',
-      plane: {
+      plane: withThreadSummaries({
         readInbox: async () => [],
         readEvents: async () => {
           throw new Error('thread missing')
         },
-      } as unknown as ControlPlane,
+      }),
       commands: composeCommands([ping]),
       commandHandlers: new Map(),
     } as unknown as HeldSessionDeps
@@ -334,13 +344,13 @@ const needsHolderOverEndedChild = (params: {
 }): Promise<boolean> => {
   const deps = {
     sessionId: 'session-1',
-    plane: {
+    plane: withThreadSummaries({
       readInbox: async (read: { forThread: string | null }) =>
         read.forThread === null ? [] : [...params.rows],
       readEvents: async () => ({ events: [...params.childEvents], next: undefined }),
       readSession: async () => ({ podParkedAt: null }),
       endTerminals: async () => 0,
-    } as unknown as ControlPlane,
+    }),
     commands: composeCommands([ping]),
     commandHandlers: new Map(),
   } as unknown as HeldSessionDeps

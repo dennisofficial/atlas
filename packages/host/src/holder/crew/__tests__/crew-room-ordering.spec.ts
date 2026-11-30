@@ -28,6 +28,7 @@ import type { HostTimers, SessionRuntime } from '../../ports'
 import type { SessionRecord } from '../../record/record-adapter'
 import { CrewRoom } from '../crew-room'
 import type { OpenChild } from '../open-children'
+import { fakeEventCache } from '../../__tests__/fake-event-cache'
 
 const SESSION = 'session-order'
 const PARENT = toThreadId('thread-order-parent')
@@ -95,7 +96,7 @@ const runtimeOf = (model: ModelPort): SessionRuntime =>
 const parentRecordOf = (): SessionRecord =>
   ({
     ownEvents: async () => [],
-    eventCache: () => ({ eventsAfter: () => [], loopState: () => ({}) }),
+    eventCache: () => ({ ...fakeEventCache({ events: () => [] }), loopState: () => ({}) }),
     append: async () => [],
   }) as unknown as SessionRecord
 

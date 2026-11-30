@@ -7,41 +7,34 @@ import {
   type LoopState,
   type RunId,
   type ThreadId,
-  type RecordEventBody,
-  type RecordEvent,
 } from '@dltech/atlas-core'
-import type { BlobWrite, ControlPlane } from '@dltech/atlas-control'
+import type { ControlPlane } from '@dltech/atlas-control'
 import type { AgentRecordPort, ModelContextPort } from '@dltech/atlas-agent'
 import type { LogPort } from '@dltech/atlas-observability'
 
 import type { RemoteCalls } from '../../calls/remote-calls'
 import type { HostTimers } from '../ports'
-import { AppendRetry, type DaemonAck } from './append-retry'
+import { AppendRetry } from './append-retry'
+import { prepareBatch } from './record-batch'
 import { LeaseLostError } from './lease-lost-error'
-import { RecordCache } from './record-cache'
+import { postedInputAtsOf, bytesOf } from './record-adapter-parts'
+import { CheckpointWriter, ECheckpointReason } from './checkpoint-writer'
+import { DEFAULT_FOLD_VERSION, RecordCache } from './record-cache'
 import { factsOfKindIn } from './record-facts'
-import { storePictures, type PictureStore } from './record-pictures'
-import { spillForAppend } from './record-spill'
-import { abortErrorOf, abortedOnHandoff, toRecordBody, type AppendBody } from './append-drafts'
+import { type PictureStore } from './record-pictures'
+import { abortErrorOf, type AppendBody } from './append-drafts'
 import { RecordCorruptionError } from './append-drafts'
-import { ackRecordedDaemonResults, prepareDraft } from './record-commit'
+import { ackRecordedDaemonResults } from './record-commit'
 import { stoppedScopesOf, stopOwedDraftOf } from '../stop-debts'
 
 export { LeaseLostError, RecordCorruptionError }
 export type { AppendBody }
 
-export const BLOB_SPILL_BYTES = 256 * 1024
+export { BLOB_SPILL_BYTES } from './record-batch'
 
 const noop = (): void => undefined
 
 const STEP_EVENT_TYPES: ReadonlySet<string> = new Set(['assistant-said', 'tool-called'])
-
-const postedInputAtsOf = (events: readonly RecordEvent[]): ReadonlyMap<number, string> =>
-  new Map(
-    events.flatMap((event) =>
-      event.type === 'input-posted' ? [[event.inboxId, event.postedAt] as const] : [],
-    ),
-  )
 
 export type AppendArgs = {
   threadId: ThreadId
@@ -62,6 +55,8 @@ export type SessionRecordArgs = {
   pictures?: PictureStore | undefined
   blobSpillBytes?: number | undefined
   preloaded?: RecordCache | undefined
+  foldVersion?: string | undefined
+  windowed?: boolean | undefined
   appendRetryMs?: number | undefined
   onLeaseLost?: ((error: LeaseLostError) => void) | undefined
   onStepAppended?: (() => void) | undefined
@@ -72,6 +67,7 @@ export type SessionRecordArgs = {
 export class SessionRecord implements AgentRecordPort, ModelContextPort {
   private readonly cache: RecordCache
   private readonly retry: AppendRetry
+  private readonly writer: CheckpointWriter
   private tail: Promise<void> = Promise.resolve()
   private draining = false
   private fenced = false
@@ -95,19 +91,38 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
       isFenced: () => this.fenced,
       ...(args.onLeaseLost === undefined ? {} : { onLeaseLost: args.onLeaseLost }),
     })
+    this.writer = new CheckpointWriter({
+      plane: args.plane,
+      threadId: args.threadId,
+      epoch: args.epoch,
+      foldVersion: args.foldVersion ?? DEFAULT_FOLD_VERSION,
+      source: cache,
+      timers: args.timers,
+      loadedAtSeq: cache.checkpointAtSeq(),
+      ...(args.log === undefined ? {} : { log: args.log }),
+    })
+    cache.onReloaded(() => this.writer.request(ECheckpointReason.Edit))
   }
 
   static async open(args: SessionRecordArgs): Promise<SessionRecord> {
     const cache =
       args.preloaded ??
-      (await RecordCache.load({ plane: args.plane, threadId: args.threadId, log: args.log }))
+      (await RecordCache.load({
+        plane: args.plane,
+        threadId: args.threadId,
+        log: args.log,
+        foldVersion: args.foldVersion,
+        windowed: args.windowed,
+      }))
     void ackRecordedDaemonResults({
       cache,
       daemonTools: args.daemonTools,
       remoteCalls: args.remoteCalls,
       ...(args.log === undefined ? {} : { log: args.log }),
     })
-    return new SessionRecord(args, cache)
+    const record = new SessionRecord(args, cache)
+    if (cache.loadedFromFold()) record.writer.request(ECheckpointReason.Claim)
+    return record
   }
 
   get threadId(): ThreadId {
@@ -129,6 +144,14 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     return this.cache
   }
 
+  async hydrate(): Promise<void> {
+    await this.cache.fullEvents()
+  }
+
+  checkpoint(): CheckpointWriter {
+    return this.writer
+  }
+
   async ownEvents(args: { threadId: ThreadId; afterSeq?: number | undefined }): Promise<Event[]> {
     if (args.afterSeq === undefined) return this.cache.visibleLoopEvents()
     return this.cache.loopEventsAfter(args.afterSeq)
@@ -147,7 +170,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   }
 
   async postedInputAts(_args: { threadId: ThreadId }): Promise<ReadonlyMap<number, string>> {
-    return postedInputAtsOf(this.cache.eventsAfter(0))
+    return postedInputAtsOf(this.cache.hostState())
   }
 
   async read(_args: { threadId: ThreadId }): Promise<{ events: readonly Event[] }> {
@@ -155,7 +178,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   }
 
   async factsOfKind(args: { threadId: ThreadId; kind: string }): Promise<readonly FactRecord[]> {
-    return factsOfKindIn({ cache: this.cache, kind: args.kind })
+    return await factsOfKindIn({ cache: this.cache, kind: args.kind })
   }
 
   async appendFacts(args: {
@@ -230,38 +253,13 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     }
     const gated = args.drafts.some((draft) => this.isDaemonDispatch(draft))
     if (gated && this.resizeHeld()) return undefined
-    const bodies: RecordEventBody[] = []
-    const blobs: BlobWrite[] = []
-    const resolved = new Map<string, unknown>()
-    const ackDaemons: DaemonAck[] = []
-    for (const raw of args.drafts) {
-      const draft = await prepareDraft(
-        {
-          cache: this.cache,
-          daemonTools: this.args.daemonTools,
-          remoteCalls: this.args.remoteCalls,
-        },
-        abortedOnHandoff(raw, this.draining),
-      )
-      if (draft === undefined) continue
-      const body = await storePictures({
-        body: toRecordBody(draft),
-        pictures: this.args.pictures,
-        timers: this.args.timers,
-        ...(this.args.log === undefined ? {} : { log: this.args.log }),
-      })
-      const spilled = spillForAppend({
-        body,
-        thresholdBytes: this.args.blobSpillBytes ?? BLOB_SPILL_BYTES,
-        ...(this.args.log === undefined ? {} : { log: this.args.log }),
-      })
-      bodies.push(spilled.body)
-      blobs.push(...spilled.blobs)
-      for (const [hash, value] of spilled.resolved) resolved.set(hash, value)
-      if (draft.type === 'tool-result') {
-        ackDaemons.push({ callId: draft.callId, name: draft.name, runId: args.runId })
-      }
-    }
+    const { bodies, blobs, resolved, ackDaemons } = await prepareBatch({
+      drafts: args.drafts,
+      runId: args.runId,
+      cache: this.cache,
+      args: this.args,
+      draining: this.draining,
+    })
     if (bodies.length === 0) return []
     if (gated && this.resizeHeld()) return undefined
     const events = chainEvents({
@@ -280,10 +278,11 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
       resolved,
       ackDaemons,
     })
+    this.writer.onCommitted({ events: events.length, bytes: bytesOf(events) })
     const first = events[0]
     if (first === undefined) return []
     const committed: Event[] = []
-    for (const event of this.cache.eventsAfter(first.seq - 1)) {
+    for (const event of this.cache.tail(first.seq - 1)) {
       const loop = toLoopEvent({ event: this.cache.resolvedEvent(event) })
       if (loop !== undefined) committed.push(loop)
     }

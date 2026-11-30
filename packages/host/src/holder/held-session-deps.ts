@@ -11,7 +11,6 @@ import type { PodDiskGrowPort } from './pod-disk-grow'
 import type { PodControlClient } from './pod-control'
 import type { TurnEndedHook } from './turn-ended-hook'
 import type { HostBus, HostTimers, PodPeers, SessionRuntimeFactory } from './ports'
-import type { RecordResumeCache } from './record/record-resume'
 
 export type StartVerdict = { permanent: boolean; giveUp: boolean }
 
@@ -43,7 +42,6 @@ export type HeldSessionDeps = {
   parkArchived?: ParkArchivedPod | undefined
   podDiskGrow?: PodDiskGrowPort | undefined
   turnEnded?: TurnEndedHook | undefined
-  recordResume?: RecordResumeCache | undefined
   onRuntimeReady?: (() => void) | undefined
   log?: LogPort | undefined
 }

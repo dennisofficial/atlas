@@ -70,6 +70,7 @@ export const childRunnerOf = (args: {
     record: args.parentRecord,
     signal: args.signal,
     shared: () => resolvedEventsOf(args.parentRecord),
+    whenReady: () => args.parentRecord.eventCache().fullEvents(),
   })
   const hooks: HookChain = pluginHooksOf({
     runtime,

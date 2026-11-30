@@ -93,7 +93,7 @@ describe('SessionRecord one commit per append', () => {
 
     expect(calls.length).toBe(1)
     expect(calls[0]?.events.length).toBe(3)
-    const events = record.eventCache().eventsAfter(0)
+    const events = record.eventCache().windowEvents()
     expect(events.map((event) => event.type)).toEqual([
       'assistant-said',
       'tool-dispatched',
@@ -120,7 +120,7 @@ describe('SessionRecord one commit per append', () => {
     expect(
       record
         .eventCache()
-        .eventsAfter(0)
+        .windowEvents()
         .map((event) => event.type),
     ).toEqual(['input-posted', 'user-said'])
   })

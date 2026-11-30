@@ -1,12 +1,5 @@
 import type { IdPort } from '@dltech/atlas-core'
-import {
-  autoRotateAfterTurn,
-  contextPressure,
-  EAutoRotate,
-  initialMeterState,
-  meterOf,
-  stepMeter,
-} from '@dltech/atlas-core'
+import { autoRotateAfterTurn, contextPressure, EAutoRotate, meterOfState } from '@dltech/atlas-core'
 import { rotateNow } from '@dltech/atlas-native-commands'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
@@ -45,7 +38,7 @@ export class HeldRotation {
     const runtime = this.args.runtime()
     if (record === undefined || runtime === undefined) return
     const cache = record.eventCache()
-    const meter = meterOf(cache.eventsAfter(0).reduce(stepMeter, initialMeterState))
+    const meter = meterOfState(cache.hostState())
     const used = meter?.used ?? null
     const window = meter?.window ?? null
     const decision = autoRotateAfterTurn({

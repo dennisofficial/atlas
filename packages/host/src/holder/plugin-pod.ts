@@ -5,7 +5,6 @@ import {
   projectDirectoryOfState,
   type EventBody,
   type EventDraft,
-  type RecordEvent,
   type ThreadId,
 } from '@dltech/atlas-core'
 import {
@@ -38,6 +37,7 @@ import type { SessionRecord } from './record/record-adapter'
 import { recordStep, recordedStepsOf } from './record/call-steps'
 import { podAppendOf } from './pod-append'
 import { hostStepOf } from './record/host-step'
+import { hydratedSlashOf, resolvedEventsOf } from './plugin-hydration'
 import type { InFlightSteps } from '../calls/step-detach'
 
 export { watchDaemonReady } from './plugin-ready'
@@ -48,10 +48,7 @@ const teammateModelOf =
     runtime.choiceFor({ role: { agentType: TEAMMATE_AGENT_TYPE }, root: runtime.modelChoice })
 
 const fellBackAlready = (args: { record: SessionRecord; agentId: ThreadId }): boolean =>
-  args.record
-    .eventCache()
-    .eventsAfter(0)
-    .some((event) => event.type === 'model-fell-back' && event.agentId === args.agentId)
+  args.record.eventCache().hostState().marks.fellBackAgents.includes(args.agentId)
 
 const teammateFallbackOf = (args: {
   runtime: SessionRuntime
@@ -96,11 +93,6 @@ const podResourcesOf = (args: {
       })
     },
   }
-}
-
-export const resolvedEventsOf = (record: SessionRecord): readonly RecordEvent[] => {
-  const cache = record.eventCache()
-  return cache.eventsAfter(0).map((event) => cache.resolvedEvent(event))
 }
 
 export const pluginPodContextOf = (args: {
@@ -251,20 +243,29 @@ export const pluginPodOf = (args: {
     return { tools, hooks }
   }
   const ctx = pluginPodContextOf(args)
+  const hydrate = () => args.record.eventCache().fullEvents()
+  const afterHydrating = (run: () => void): void => {
+    void hydrate()
+      .then(run)
+      .catch((error: unknown) =>
+        ctx.log(`a plugin entry waited on the log and failed: ${String(error)}`),
+      )
+  }
   watchDaemonReady({
     onReady: (listener) => args.runtime.remoteCalls.onReady(listener),
     bootId: () => args.runtime.remoteCalls.bootId(),
-    pod: plugins.pod,
+    pod: { onDaemonReady: (ready) => afterHydrating(() => plugins.pod.onDaemonReady(ready)) },
     ctx,
     signal: args.signal,
   })
   const tools = pluginToolsOf({ runtime: args.runtime, ctx })
-  const slash = plugins.pod.slash(ctx)
+  const slash = hydratedSlashOf({ slash: plugins.pod.slash(ctx), hydrate })
   const sync = resourceSyncOf({
     runtime: args.runtime,
     ctx,
     record: args.record,
     signal: args.signal,
+    whenReady: hydrate,
   })
   const hooks = pluginHooksOf({
     runtime: args.runtime,
@@ -272,6 +273,8 @@ export const pluginPodOf = (args: {
     declarations: () => tools.declarations(),
     ...(sync === undefined ? {} : { sync }),
   })
-  ctx.onDaemonEvent((frame) => plugins.pod.onDaemonEvent(frame))
+  ctx.onDaemonEvent((frame) => afterHydrating(() => plugins.pod.onDaemonEvent(frame)))
   return { tools, hooks, ctx, ...(slash === undefined ? {} : { slash }) }
 }
+
+export { LogNotHydratedError, resolvedEventsOf } from './plugin-hydration'

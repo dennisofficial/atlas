@@ -1,11 +1,10 @@
 import {
   awaitsReplyOf,
   EInputConsumed,
-  pendingInputsOf,
   type EventDraft,
   type InboxEntry,
+  type PendingInputsState,
   type ThreadId,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 import type { LogPort } from '@dltech/atlas-observability'
@@ -36,7 +35,7 @@ export type CommandEntryArgs = CommandGlue & {
 }
 
 export type LoggedCommandsArgs = CommandGlue & {
-  events: readonly RecordEvent[]
+  pending: PendingInputsState
   skills?: SkillNames | undefined
   readEntry: (inboxId: number) => Promise<InboxEntry | undefined>
 }
@@ -89,7 +88,7 @@ export const runCommand = async (params: CommandEntryArgs): Promise<void> => {
 export const runLoggedCommands = async (params: LoggedCommandsArgs): Promise<void> => {
   const intake = params.commandIntake
   if (intake === undefined) return
-  for (const input of pendingInputsOf(params.events).pending) {
+  for (const input of params.pending.pending) {
     if (await params.turnOpen()) return
     if (input.kind === INBOX_KIND_MESSAGE) {
       if (input.message === undefined) continue

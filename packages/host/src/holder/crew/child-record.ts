@@ -60,6 +60,7 @@ export const childRecordOf = (spec: RecordArgs): Promise<SessionRecord> =>
     timers: spec.args.deps.timers,
     remoteCalls: spec.args.runtime.remoteCalls,
     daemonTools: spec.args.runtime.daemonTools,
+    windowed: false,
     ...(spec.args.runtime.pictures === undefined ? {} : { pictures: spec.args.runtime.pictures }),
     appendRetryMs: spec.args.deps.appendRetryMs,
     onLeaseLost: spec.onLeaseLost,
@@ -90,7 +91,7 @@ export const adoptRecordOf = async (spec: RecordArgs): Promise<AdoptRecordResult
       lost: { cause: EAgentLostCause.RecordUnreadable, detail: messageOf(error) },
     }
   }
-  if (opened.eventCache().eventsAfter(0).length === 0)
+  if (opened.eventCache().currentHead().seq === 0)
     return {
       ok: false,
       lost: { cause: EAgentLostCause.NeverStarted, detail: 'its log holds no events' },
@@ -100,10 +101,7 @@ export const adoptRecordOf = async (spec: RecordArgs): Promise<AdoptRecordResult
 }
 
 export const holdsWorktreeOf = (record: Pick<SessionRecord, 'eventCache'>): boolean =>
-  record
-    .eventCache()
-    .eventsAfter(0)
-    .some((event) => event.type === 'worktree-entered')
+  record.eventCache().hostState().marks.holdsWorktree
 
 export const seedWorktreeOf = (spec: {
   record: SessionRecord

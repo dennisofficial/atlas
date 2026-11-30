@@ -4,6 +4,7 @@ import { describe, expect, it } from 'bun:test'
 
 import type { HeldSessionDeps } from '../held-session-deps'
 import { HeldTurns } from '../held-turns'
+import { fakeCacheOf } from './turn-log-fixture'
 
 const ids: IdPort = {
   nextThreadId: () => toThreadId('thread-next'),
@@ -32,11 +33,13 @@ describe('HeldTurns turn end', () => {
       record: {
         threadId: toThreadId('thread-changes'),
         append: () => Promise.resolve([]),
-        eventCache: () => ({
-          eventsAfter: () => [],
-          currentHead: () => ({ seq: 0 }),
-          queuedSince: () => null,
-        }),
+        eventCache: () =>
+          fakeCacheOf({
+            threadId: toThreadId('thread-changes'),
+            events: [],
+            headSeq: 0,
+            queued: null,
+          }),
       },
       threadId: toThreadId('thread-changes'),
       pause: new PauseSignal(),

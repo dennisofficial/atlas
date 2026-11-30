@@ -234,7 +234,12 @@ describe('a retry whose sub-agent log cannot be read yet', () => {
     let failures = 0
     const readEvents = b.plane.readEvents.bind(b.plane)
     b.plane.readEvents = async (params) => {
-      if (failures === 0 && params.threadId === agentId && params.hiddenTypes !== undefined) {
+      if (
+        failures === 0 &&
+        params.threadId === agentId &&
+        !params.visible &&
+        params.limit === 1000
+      ) {
         failures += 1
         throw new Error('the log read blew up')
       }

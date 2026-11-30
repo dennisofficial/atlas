@@ -16,14 +16,14 @@ import { runInCallScope, scopeKeyOf } from '../../calls/call-scope'
 import { crashSettleOf } from '../crash-settle'
 import type { SessionRuntime } from '../ports'
 import { hostStepOf } from '../record/host-step'
-import { RecordBookkeeping } from '../record/record-bookkeeping'
+import { SteppedBook } from '../record/__tests__/stepped-book'
 import type { SessionRecord } from '../record/record-adapter'
 
 const THREAD = toThreadId('33333333-3333-4333-8333-333333333333')
 const CALL = 'call-1'
 
 const recordOf = () => {
-  const book = new RecordBookkeeping()
+  const book = new SteppedBook()
   const appended: EventDraft[] = []
   const record = {
     eventCache: () => ({ bookkeeping: () => book }),

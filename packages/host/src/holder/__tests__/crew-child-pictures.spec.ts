@@ -114,7 +114,7 @@ describe('a child run records its pictures through the session picture store', (
       ],
     })
 
-    const event = record.eventCache().eventsAfter(0)[0]
+    const event = record.eventCache().windowEvents()[0]
     expect(calls.length).toBe(1)
     expect(event?.type).toBe('tool-result')
     expect(

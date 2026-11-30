@@ -82,7 +82,7 @@ export class AppendRetry {
             ...(this.args.log === undefined ? {} : { log: this.args.log }),
           })
         }
-        await this.args.cache.refillIfRevealed()
+        await this.args.cache.reloadAfterEdit()
         return
       }
       failingSince ??= this.args.timers.now()

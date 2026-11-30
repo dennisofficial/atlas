@@ -160,7 +160,6 @@ export class TakeOver {
         RecordCache.loadMeasured({
           plane: deps.plane,
           threadId: args.threadId,
-          resume: deps.recordResume,
           now: () => deps.timers.now(),
           ...(deps.log === undefined ? {} : { log: deps.log }),
         }),

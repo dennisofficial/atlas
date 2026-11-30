@@ -48,7 +48,7 @@ export type CommandIntakeArgs = {
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
   mainThreadId?: string | undefined
   childrenRunning?: (() => number) | undefined
-  loggedEvents(): readonly RecordEvent[]
+  isLogged(inboxId: number): boolean
   append(drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]): Promise<void>
   log?: LogPort | undefined
 }
@@ -227,9 +227,7 @@ export class CommandIntake {
   }
 
   private isLogged(inboxId: number): boolean {
-    return this.args
-      .loggedEvents()
-      .some((event) => event.type === 'input-posted' && event.inboxId === inboxId)
+    return this.args.isLogged(inboxId)
   }
 
   private async invokePlan(params: { entry: InboxEntry; plan: CommandPlan }): Promise<void> {

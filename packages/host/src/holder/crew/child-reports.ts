@@ -1,5 +1,6 @@
 import {
   EMessageOrigin,
+  HOLDER_STATE_TYPES,
   INBOX_KIND_EVENT,
   inboxEventPayloadOf,
   type EventBody,
@@ -12,7 +13,6 @@ import { inboxMessageSchema } from '@dltech/atlas-protocol'
 import type { ControlPlane } from '@dltech/atlas-control'
 
 import type { HeldSessionDeps } from '../held-session-deps'
-import { HOLDER_STATE_TYPES } from '../record/record-cache'
 import type { SessionRecord } from '../record/record-adapter'
 
 export type ChildParent = {

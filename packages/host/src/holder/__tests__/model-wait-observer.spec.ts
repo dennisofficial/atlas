@@ -22,6 +22,7 @@ import { toRecordBody } from '../record/append-drafts'
 import type { AppendBody, SessionRecord } from '../record/record-adapter'
 import { RecordCache } from '../record/record-cache'
 import { THREAD_ID } from './holder-rig'
+import { fakeEventCache } from './fake-event-cache'
 
 const CHILD = toThreadId('thread-child-wait')
 const RUN = 'run-wait' as RunId
@@ -70,12 +71,19 @@ const fakeRecordOf = (): FakeRecord => {
       return []
     },
     eventCache: () => ({
-      visibleEvents: () =>
-        appended.flatMap((entry) =>
-          entry.drafts
-            .filter(isWaitingDraft)
-            .map((draft) => ({ ...draft, threadId: entry.threadId }) as unknown as RecordEvent),
-        ),
+      ...fakeEventCache({
+        events: () =>
+          appended.flatMap((entry, index) =>
+            entry.drafts.filter(isWaitingDraft).map(
+              (draft, at) =>
+                ({
+                  ...draft,
+                  seq: index * 10 + at + 1,
+                  threadId: entry.threadId,
+                }) as unknown as RecordEvent,
+            ),
+          ),
+      }),
     }),
   } as unknown as SessionRecord
   return { record, appended, failAppends: () => (failing = true) }
@@ -112,6 +120,7 @@ const recordOn = async (
     const outcome = await plane.append({ threadId: THREAD_ID, epoch, events })
     if (!outcome.ok) throw new Error(`append refused: ${JSON.stringify(outcome.refusal)}`)
     cache.extend({ events, head: outcome.head })
+    await cache.reloadAfterEdit()
   }
   await write(bodies)
   const record = {

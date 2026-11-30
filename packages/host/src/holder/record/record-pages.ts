@@ -32,3 +32,21 @@ export const readPagesOf = async (args: {
     afterSeq = page.next
   }
 }
+
+export const readEventAtSeq = async (args: {
+  plane: ControlPlane
+  threadId: ThreadId
+  seq: number
+  onEvent(event: RecordEvent): Promise<void>
+}): Promise<RecordEvent | undefined> => {
+  const page = await args.plane.readEvents({
+    threadId: args.threadId,
+    afterSeq: args.seq - 1,
+    limit: 1,
+    visible: false,
+  })
+  const event = page.events[0]
+  if (event?.seq !== args.seq) return undefined
+  await args.onEvent(event)
+  return event
+}

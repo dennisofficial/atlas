@@ -5,24 +5,28 @@ import {
   NO_WORKSPACE_RECORD,
   decideHeldAction,
   isMessageInputKind,
+  heldEndingIdsOfState,
+  initialHostState,
   isResumablePlan,
-  lostShellsOf,
+  logPendingInputIdsOfState,
+  logPendingNoticeIdsOfState,
   loopStateOf,
-  pendingInputsOf,
+  openShellCountOfState,
   pendingMessagesOf,
-  preparedBeforeOf,
-  repairHoldsResume,
+  podResizedNoticeIdsOfState,
+  preparedBeforeOfState,
+  queuedPromptAtOfState,
+  repairHoldsResumeOfState,
   resumePlanOf,
-  setupInFlightOf,
+  setupInFlightOfState,
+  stopSettledPromptOfState,
   workspaceStateFrom,
   type InboxEntry,
   type PrepareFailure,
-  type Event,
   type ThreadId,
 } from '@dltech/atlas-core'
 
 import { forMainThread } from './child-retry'
-import { heldEndingIdsOf } from './held-endings'
 import { idleReleaseDue } from './held-idle'
 import { countRunningShells, shellHoldOf } from './held-shells'
 import {
@@ -33,12 +37,7 @@ import {
   isInterrupt,
   isNoticeEntry,
   isStop,
-  logPendingInputIdsOf,
-  logPendingNoticeIdsOf,
-  podResizedNoticeIdsOf,
-  queuedPromptAtOf,
   readFullInbox,
-  stopSettledPromptOf,
   takesTurnEntry,
   understandsCommand,
   waitingInputIdsOf,
@@ -100,12 +99,12 @@ export const readHeldAction = async (args: {
 }> => {
   const { deps } = args
   const cache = args.record?.eventCache()
-  const events = cache?.eventsAfter(0) ?? []
-  const resumeEvents = cache?.loopEventsAfter(args.resumeAfterSeq) ?? []
+  const host = cache?.hostState() ?? initialHostState
   const entries = await readFullInbox(deps)
   const resolvable = forMainThread(entries.filter((entry) => understandsCommand(deps, entry)))
-  const logIds = logPendingInputIdsOf(events).filter((id) => !podResizedNoticeIdsOf(events).has(id))
-  const preparedBefore = preparedBeforeOf(events)
+  const resizeIds = podResizedNoticeIdsOfState(host)
+  const logIds = logPendingInputIdsOfState(host).filter((id) => !resizeIds.has(id))
+  const preparedBefore = preparedBeforeOfState(host)
   const workspace = workspaceStateFrom({
     record: args.record?.eventCache().bookkeeping().workspace() ?? NO_WORKSPACE_RECORD,
     preparing: args.preparing,
@@ -115,21 +114,21 @@ export const readHeldAction = async (args: {
     ],
   })
   const actionable = actionableEntries({ entries: resolvable, failure: workspace.failure })
-  const heldEndings = heldEndingIdsOf({
+  const heldEndings = heldEndingIdsOfState({
     entries: actionable.filter((entry) => !isInterrupt(entry)),
-    recordEvents: events,
+    state: host,
     childrenRunning: args.childrenRunning,
   })
   const promptWaiting =
     actionable.some((entry) => isMessageInputKind(entry.kind) && !heldEndings.has(entry.inboxId)) ||
     waitingInputIdsOf({
-      ids: pendingMessagesOf(pendingInputsOf(events))
+      ids: pendingMessagesOf(host.pending)
         .map((input) => input.inboxId)
         .filter((id) => !heldEndings.has(id)),
       failure: workspace.failure,
     }).length > 0
-  const repairHeld = repairHoldsResume({ mainThreadId: args.threadId, events })
-  const noticeIds = new Set(repairHeld ? logPendingNoticeIdsOf(events) : [])
+  const repairHeld = repairHoldsResumeOfState(host)
+  const noticeIds = new Set(repairHeld ? logPendingNoticeIdsOfState(host) : [])
   const messagePending =
     actionable.some(
       (entry) =>
@@ -162,19 +161,23 @@ export const readHeldAction = async (args: {
     quiet && args.runtime !== undefined
       ? shellHoldOf({
           counted: await countRunningShells({ deps, runtime: args.runtime }),
-          openInLog: lostShellsOf(events as readonly Event[]).length,
+          openInLog: openShellCountOfState(host),
           owedSince: args.shellsOwedSince,
           now: deps.timers.now(),
         })
       : { holding: 0, owedSince: undefined }
   const runningShells = hold.holding
-  const plan = resumePlanOf(loopStateOf({ events: resumeEvents }))
+  const plan = resumePlanOf(
+    cache === undefined || args.resumeAfterSeq === 0
+      ? host.loop.state
+      : loopStateOf({ events: cache.loopEventsAfter(args.resumeAfterSeq) }),
+  )
   const retryPending = actionable.some((entry) => entry.kind === INBOX_KIND_RETRY)
   const parked = args.turnRunning
     ? false
     : await podParkedOf({ plane: deps.plane, sessionId: deps.sessionId })
   const resumable =
-    !stopSettledPromptOf(events) &&
+    !stopSettledPromptOfState(host) &&
     (repairHeld ? retryPending && plan.kind === EResume.Continue : isResumablePlan(plan))
   const action = resumeSetupIn({
     decided: decideHeldAction({
@@ -190,7 +193,7 @@ export const readHeldAction = async (args: {
       retryPending: workspace.retryPending,
       idleDue: quiet && runningShells === 0 && args.childrenRunning === 0 && !args.setupRunning,
     }),
-    setupInFlight: setupInFlightOf(events) && !parked,
+    setupInFlight: setupInFlightOfState(host) && !parked,
     preparing: args.preparing,
     setupRunning: args.setupRunning,
   })
@@ -204,6 +207,6 @@ export const readHeldAction = async (args: {
     failure: workspace.failure,
     preparedBefore,
     promptWaiting,
-    queuedAt: queuedPromptAtOf({ entries, events, threadId: args.threadId }),
+    queuedAt: queuedPromptAtOfState({ state: host, entries, threadId: args.threadId }),
   }
 }

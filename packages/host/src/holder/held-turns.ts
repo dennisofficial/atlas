@@ -6,20 +6,23 @@ import {
 } from '@dltech/atlas-agent'
 import {
   ETurnCause,
-  openTurnOf,
+  openTurnOfState,
+  turnNotifyFactsOfState,
   type Event,
   type RunId,
   type ThreadId,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import { logFieldsOf } from '@dltech/atlas-observability'
 
-import { notifyTurnOf, turnNotifyFactsOf, turnNotifyRowOf } from './held-turn-notify'
+import { notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
 import { turnEndDraftsOf } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
 import { logDriveFault } from './held-runner'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { AppendBody } from './record/append-drafts'
+import type { CheckpointWriter } from './record/checkpoint-writer'
+import { ECheckpointReason } from './record/checkpoint-writer'
+import type { RecordCache } from './record/record-cache'
 import type { SessionRecord } from './record/record-adapter'
 import {
   ETurnAborted,
@@ -36,11 +39,9 @@ export type TurnLog = {
     runId: RunId
     drafts: readonly AppendBody[]
   }): Promise<Event[]>
-  eventCache(): {
-    eventsAfter(seq: number): RecordEvent[]
-    currentHead(): { seq: number }
-    queuedSince(): string | null
-  }
+  eventCache(): Pick<RecordCache, 'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince'>
+  checkpoint?(): Pick<CheckpointWriter, 'request'>
+  hydrate?(): Promise<unknown>
 }
 
 type StartedTurn = { turnId: string; recorded: Promise<void> }
@@ -110,6 +111,7 @@ export class HeldTurns {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
       this.reportTurnStarted()
+      await args.record.hydrate?.()
       const outcome = args.resume
         ? await args.runner.resume({
             threadId: args.threadId,
@@ -134,7 +136,7 @@ export class HeldTurns {
           deps: this.deps,
           record: args.record,
           ending: null,
-          facts: turnNotifyFactsOf({ events: args.record.eventCache().eventsAfter(0) }),
+          facts: turnNotifyFactsOfState(args.record.eventCache().hostState()),
         })
       }
     } catch (error) {
@@ -185,7 +187,7 @@ export class HeldTurns {
   }
 
   private startTurn(args: { record: TurnLog; resume: boolean }): StartedTurn {
-    const open = openTurnOf(args.record.eventCache().eventsAfter(0))
+    const open = openTurnOfState(args.record.eventCache().hostState())
     if (open !== null) return { turnId: open.turnId, recorded: Promise.resolve() }
     const turnId = `turn-${String(this.deps.ids.nextEventId())}`
     const recorded = args.record
@@ -219,14 +221,14 @@ export class HeldTurns {
     ending: TurnEnding | null
   }): Promise<void> {
     if (args.ending === null) return
-    const events = args.record.eventCache().eventsAfter(0)
-    const facts = turnNotifyFactsOf({ events })
+    const cache = args.record.eventCache()
+    const facts = turnNotifyFactsOfState(cache.hostState())
     try {
       await args.record.append({
         threadId: args.record.threadId,
         runId: this.deps.ids.nextRunId(),
         drafts: turnEndDraftsOf({
-          events,
+          events: cache.windowEvents(),
           turnId: args.turnId,
           ending: args.ending,
           notify: turnNotifyRowOf(facts),
@@ -241,6 +243,7 @@ export class HeldTurns {
       return
     }
     notifyTurnOf({ deps: this.deps, record: args.record, ending: args.ending, facts })
+    args.record.checkpoint?.().request(ECheckpointReason.TurnEnd)
     this.reportTurnEnded({ record: args.record })
   }
 

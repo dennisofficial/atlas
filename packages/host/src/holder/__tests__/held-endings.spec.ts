@@ -12,6 +12,8 @@ import {
   type InboxEntry,
   type RecordEventBody,
   type RecordEvent,
+  foldHostState,
+  initialHostState,
 } from '@dltech/atlas-core'
 
 import { heldEndingIdsOf } from '../held-endings'
@@ -84,7 +86,9 @@ const recordOf = (args: { bodies: readonly RecordEventBody[] }): SessionRecord =
   return {
     eventCache: () => ({
       bookkeeping: () => ({ workspace: () => PREPARED }),
-      eventsAfter: (seq: number) => rows.filter((event) => event.seq > seq),
+      windowEvents: () => rows,
+      hostState: () =>
+        foldHostState({ state: { ...initialHostState, threadId: THREAD }, events: rows }),
       loopEventsAfter: (seq: number) => eventsOf([]).filter((event) => event.seq > seq),
     }),
   } as unknown as SessionRecord
