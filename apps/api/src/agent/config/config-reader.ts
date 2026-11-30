@@ -33,6 +33,9 @@ type ProjectRow = {
   baseBranch: string | null
   additionalRepos: unknown
   setupScript: string
+  sandboxVcpus: number | null
+  sandboxMemoryGb: number | null
+  sandboxDiskGb: number | null
 }
 
 const workspaceOf = (project: ProjectRow | null): WorkspaceConfig => {
