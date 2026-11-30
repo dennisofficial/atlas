@@ -129,6 +129,7 @@ export const readEventsIn = async (params: {
   onlyTypes?: readonly RecordEventType[] | undefined
   maxBytes?: number | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
+  excludeTypes?: readonly RecordEventType[] | undefined
   timings?: ReadEventsTimings | undefined
   deferDecode?: boolean | undefined
 }): Promise<ReadEventsPage> => {
@@ -154,6 +155,7 @@ export const readEventsIn = async (params: {
       throughSeq: segment.throughSeq,
       limit: params.limit - rows.length,
       onlyTypes: segment.onlyTypes,
+      excludeTypes: params.excludeTypes,
     }
     const batch =
       params.maxBytes !== undefined &&

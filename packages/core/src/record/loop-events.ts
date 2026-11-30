@@ -4,6 +4,12 @@ import { visibleEvents } from './visibility'
 
 type Summarised = Extract<RecordEvent, { type: 'history-summarised' }>
 
+const SUMMARY_TYPE: RecordEvent['type'] = 'history-summarised'
+
+export const LOOPLESS_TYPES: readonly RecordEvent['type'][] = [...RECORD_ONLY_TYPES].filter(
+  (type) => type !== SUMMARY_TYPE,
+)
+
 export const isRecordOnly = (event: RecordEvent): boolean => RECORD_ONLY_TYPES.has(event.type)
 
 function summaryAsCompaction(summary: Summarised): EventOfType<'history-compacted'> {

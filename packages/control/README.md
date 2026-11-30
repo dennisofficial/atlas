@@ -58,7 +58,7 @@ a thread's event log.
 - `queuedThreadIds({ sessionId })`: the threads of a session with an unconsumed inbox row, each once.
 - `append({ threadId, epoch, events, blobs? })`: returns an `AppendOutcome`. A refused append
   carries its `refusal` and the current head.
-- `readEvents({ threadId, afterSeq, limit, visible, hiddenTypes?, maxBytes?, timings?, deferDecode? })`, `readBlob`,
+- `readEvents({ threadId, afterSeq, limit, visible, hiddenTypes?, onlyTypes?, excludeTypes?, maxBytes?, timings?, deferDecode? })`, `readBlob`,
   `blobReferencedBy`. `MAX_READ_LIMIT` and `MAX_SESSION_LIST_LIMIT` cap a read. The page's
   `lastHash` is the stored hash of its last row, for a resume. A `timings: ReadEventsTimings`
   out-param gains the milliseconds the read spent decoding rows into events. With `deferDecode`

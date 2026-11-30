@@ -638,6 +638,7 @@ export class ControlPlane {
     visible: boolean
     hiddenTypes?: readonly RecordEventType[] | undefined
     onlyTypes?: readonly RecordEventType[] | undefined
+    excludeTypes?: readonly RecordEventType[] | undefined
     maxBytes?: number | undefined
     timings?: ReadEventsTimings | undefined
     deferDecode?: boolean | undefined
@@ -653,6 +654,7 @@ export class ControlPlane {
         visible: params.visible,
         hiddenTypes: params.hiddenTypes,
         onlyTypes: params.onlyTypes,
+        excludeTypes: params.excludeTypes,
         maxBytes: params.maxBytes,
         eventSchema: this.eventSchema,
         timings: params.timings,

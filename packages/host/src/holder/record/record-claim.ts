@@ -6,6 +6,7 @@ import {
   initialHostState,
   isHolderStateType,
   isVisible,
+  LOOPLESS_TYPES,
   olderRowCutoffOf,
   stepVisibility,
   verifySuffix,
@@ -14,6 +15,7 @@ import {
   type LogHead,
   type PluginViewFold,
   type RecordEvent,
+  type RecordEventType,
   type ThreadId,
   type VisibilityState,
 } from '@dltech/atlas-core'
@@ -95,6 +97,7 @@ const readAll = (args: {
   visible: boolean
   holderTypes?: boolean
   throughSeq?: number | undefined
+  excludeTypes?: readonly RecordEventType[] | undefined
 }): Promise<RecordEvent[]> =>
   readPagesOf({
     plane: args.port.plane,
@@ -102,6 +105,7 @@ const readAll = (args: {
     afterSeq: args.afterSeq,
     visible: args.visible,
     ...(args.visible && args.holderTypes !== false ? { hiddenTypes: HOLDER_STATE_TYPES } : {}),
+    ...(args.excludeTypes === undefined ? {} : { excludeTypes: args.excludeTypes }),
     meter: args.port.meter,
     pageSize: CLAIM_PAGE_EVENTS,
     maxPageBytes: CLAIM_PAGE_BYTES,
@@ -155,6 +159,7 @@ const windowFromRow = (args: {
       afterSeq: floor - 1,
       visible: true,
       holderTypes: false,
+      excludeTypes: LOOPLESS_TYPES,
       throughSeq: args.atSeq,
     })
     args.port.onContextRead?.(meter.report(ERecordLoadPath.Checkpoint))
