@@ -7,24 +7,27 @@ import { useIsMobile } from '@dltech/atlas-ui/hooks/use-mobile'
 
 import { ChangeTotalsLabel } from './change-totals-label'
 import { DETAILS_MORPH_CLASS, EDetailsMorphSurface } from './details-morph'
-import { EPaneOpen } from './pane-open'
-import { useSessionPaneValue } from './pane-value'
 
 import { SessionDetailsTab } from './details-tab'
 
 export type SessionDetailsCardProps = {
   open: boolean
   onOpenChanges: () => void
+  viewedContextPath: string | undefined
+  onViewContextFile: (path: string) => void
 }
 
 const DETAILS_CARD_RESERVE = '@min-[64rem]:pr-[21.5rem]'
 
 export const detailsCardReserveOf = (shown: boolean): string => (shown ? DETAILS_CARD_RESERVE : '')
 
-export function SessionDetailsCard({ open, onOpenChanges }: SessionDetailsCardProps) {
+export function SessionDetailsCard({
+  open,
+  onOpenChanges,
+  viewedContextPath,
+  onViewContextFile,
+}: SessionDetailsCardProps) {
   const isMobile = useIsMobile()
-  const { requestOpen } = useSessionPaneValue()
-  const handleOpenContextFile = (path: string) => requestOpen({ kind: EPaneOpen.Context, path })
 
   if (!open || isMobile) return null
 
@@ -47,7 +50,10 @@ export function SessionDetailsCard({ open, onOpenChanges }: SessionDetailsCardPr
           <span className="flex-1 text-left">Changes</span>
           <ChangeTotalsLabel withFiles />
         </Button>
-        <SessionDetailsTab onOpenContextFile={handleOpenContextFile} />
+        <SessionDetailsTab
+          onOpenContextFile={onViewContextFile}
+          viewedContextPath={viewedContextPath}
+        />
       </div>
     </div>
   )

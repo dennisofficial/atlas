@@ -20,6 +20,7 @@ function ContextDirectory(props: {
   directory: string
   depth: number
   open: readonly string[]
+  selectedPath?: string | undefined
   onToggle: (path: string) => void
   onOpenFile: (path: string) => void
 }) {
@@ -45,6 +46,7 @@ function ContextDirectory(props: {
               }
               title={entry.name}
               label={entry.isDirectory ? `Expand ${entry.name}` : `Open ${entry.name}`}
+              selected={!entry.isDirectory && path === props.selectedPath}
               onSelect={
                 entry.isDirectory ? () => props.onToggle(path) : () => props.onOpenFile(path)
               }
@@ -55,6 +57,7 @@ function ContextDirectory(props: {
                 directory={path}
                 depth={props.depth + 1}
                 open={props.open}
+                selectedPath={props.selectedPath}
                 onToggle={props.onToggle}
                 onOpenFile={props.onOpenFile}
               />
@@ -66,7 +69,10 @@ function ContextDirectory(props: {
   )
 }
 
-export function SessionContextSection(props: { onOpenFile: (path: string) => void }) {
+export function SessionContextSection(props: {
+  onOpenFile: (path: string) => void
+  selectedPath?: string | undefined
+}) {
   const { sessionId, contextChanged, turnEnds } = useSessionPaneValue()
   const mirror = useContextMirror(sessionId)
   useContextMirrorRefresh({ sessionId, changed: contextChanged, turnEnds })
@@ -88,6 +94,7 @@ export function SessionContextSection(props: { onOpenFile: (path: string) => voi
           state={mirror.isPending ? 'loading' : mirror.isError ? 'failed' : 'ready'}
           files={mirror.data?.files ?? []}
           open={open}
+          selectedPath={props.selectedPath}
           onToggle={handleToggle}
           onOpenFile={props.onOpenFile}
         />
@@ -100,6 +107,7 @@ export function ContextMirrorBody(props: {
   state: 'loading' | 'failed' | 'ready'
   files: readonly MirrorFile[]
   open: readonly string[]
+  selectedPath?: string | undefined
   onToggle: (path: string) => void
   onOpenFile: (path: string) => void
 }) {
@@ -112,6 +120,7 @@ export function ContextMirrorBody(props: {
       directory=""
       depth={0}
       open={props.open}
+      selectedPath={props.selectedPath}
       onToggle={props.onToggle}
       onOpenFile={props.onOpenFile}
     />
