@@ -243,7 +243,7 @@ export class McpServersService {
     const icons =
       hosts.length === 0 || this.icons === null
         ? new Map<string, McpServerIconDto>()
-        : await this.icons.iconsOfHosts(hosts)
+        : await this.icons.iconsOfHosts(hosts, { ownerKey: Object.values(args.owner).join(':') })
     return servers.map((server) => {
       const host = hostOf(server)
       const icon = host === undefined ? undefined : icons.get(host)

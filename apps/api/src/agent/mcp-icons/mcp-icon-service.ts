@@ -24,6 +24,7 @@ import {
   type GatheredIcons,
   type SlotIcons,
 } from './icon-sources'
+import { IconThrottle, MAX_BACKGROUND_REFRESHES } from './icon-throttle'
 import { McpIconRows, type IconOwner, type McpIconRow } from './mcp-icon-rows'
 
 export type McpIconServiceArgs = {
@@ -45,7 +46,19 @@ export type McpIconRequest = {
   serverInfo?: PodMcpServerInfo | undefined
 }
 
-type Resolution = { row: McpIconRow | undefined }
+type Resolution = { row: McpIconRow | undefined; transient?: boolean }
+
+type ResolveArgs = {
+  host: string
+  owner: string
+  candidates: McpIconCandidates
+  serverRef: string | undefined
+  known: McpIconRow | undefined
+}
+
+const BACKGROUND_OWNER = 'background'
+
+export type IconsOfHostsOptions = { ownerKey?: string | undefined }
 
 const refOf = (src: string): string =>
   src.startsWith('data:') ? `data:${createHash('sha256').update(src).digest('hex')}` : src
@@ -64,8 +77,11 @@ export class McpIconService {
 
   private readonly bytes = new IconBytesCache()
 
+  private readonly throttle: IconThrottle
+
   constructor(private readonly args: McpIconServiceArgs) {
     this.rows = new McpIconRows(args.db)
+    this.throttle = new IconThrottle(() => this.now().getTime())
     this.guarded = guardedFetch({
       fetch: args.fetch,
       allowLocalTargets: args.allowLocalTargets ?? false,
@@ -84,24 +100,39 @@ export class McpIconService {
     const serverRef = firstRefOf(candidates)
     const known = await this.rows.read(host)
     const settled =
-      known !== undefined && this.isCurrent({ row: known, serverRef })
+      (known !== undefined && this.isCurrent({ row: known, serverRef })) ||
+      this.throttle.isCooling(host)
         ? { row: known }
-        : await this.resolveOnce({ host, candidates, serverRef, known })
+        : await this.resolveOnce({
+            host,
+            owner: request.owner.userId,
+            candidates,
+            serverRef,
+            known,
+          })
     await this.rows.markServers({ owner: request.owner, name: request.name, host })
     return this.urlsOf(settled.row)
   }
 
-  async iconsOfHosts(hosts: readonly string[]): Promise<Map<string, PodMcpIcon>> {
+  async iconsOfHosts(
+    hosts: readonly string[],
+    options: IconsOfHostsOptions = {},
+  ): Promise<Map<string, PodMcpIcon>> {
     const wanted = [...new Set(hosts)].filter(isRegistrableHost)
     const found = new Map<string, McpIconRow>()
     for (const row of await this.rows.readMany(wanted)) found.set(row.host, row)
+    let started = 0
     for (const host of wanted) {
+      if (started >= MAX_BACKGROUND_REFRESHES) break
       const row = found.get(host)
       if (row !== undefined && this.isFresh(row)) continue
       if (row?.outcome === EMcpIconOutcome.Server) continue
+      if (this.throttle.isCooling(host)) continue
+      started += 1
       this.args.background.keepAlive(
         this.resolveOnce({
           host,
+          owner: options.ownerKey ?? BACKGROUND_OWNER,
           candidates: { light: [], dark: [] },
           serverRef: undefined,
           known: row,
@@ -158,48 +189,49 @@ export class McpIconService {
     return iconUrlOf({ publicUrl: this.args.publicUrl, file })
   }
 
-  private resolveOnce(args: {
-    host: string
-    candidates: McpIconCandidates
-    serverRef: string | undefined
-    known: McpIconRow | undefined
-  }): Promise<Resolution> {
+  private resolveOnce(args: ResolveArgs): Promise<Resolution> {
     const running = this.inflight.get(args.host)
     if (running !== undefined) return running
-    const work = this.resolveFresh(args).finally(() => this.inflight.delete(args.host))
+    const work = this.resolveFresh(args)
+      .then((resolution) => {
+        if (resolution.transient === true) this.throttle.cool(args.host)
+        return resolution
+      })
+      .finally(() => this.inflight.delete(args.host))
     this.inflight.set(args.host, work)
     return work
   }
 
-  private async resolveFresh(args: {
-    host: string
-    candidates: McpIconCandidates
-    serverRef: string | undefined
-    known: McpIconRow | undefined
-  }): Promise<Resolution> {
+  private async resolveFresh(args: ResolveArgs): Promise<Resolution> {
     try {
       const server = await gatherServerIcons({ candidates: args.candidates, fetch: this.guarded })
       if (hasIcons(server.icons)) {
         return await this.store({ ...args, outcome: EMcpIconOutcome.Server, icons: server.icons })
       }
-      const brand = await this.gatherBrand({ host: args.host, serverTransient: server.transient })
-      if (brand === undefined) return { row: args.known }
+      const brand = await this.gatherBrand({
+        host: args.host,
+        owner: args.owner,
+        serverTransient: server.transient,
+      })
+      if (brand === undefined) return { row: args.known, transient: true }
       if (hasIcons(brand.icons)) {
         return await this.store({ ...args, outcome: EMcpIconOutcome.Brand, icons: brand.icons })
       }
       return await this.store({ ...args, outcome: EMcpIconOutcome.None, icons: {} })
     } catch {
-      return { row: args.known }
+      return { row: args.known, transient: true }
     }
   }
 
   private async gatherBrand(args: {
     host: string
+    owner: string
     serverTransient: boolean
   }): Promise<GatheredIcons | undefined> {
     if (args.serverTransient || !this.args.brand.isConfigured()) return undefined
     const domain = brandDomainOf(args.host)
     if (domain === undefined) return { icons: {}, transient: false }
+    if (!this.throttle.allowLookup(args.owner)) return undefined
     const lookup = await this.args.brand.lookup(domain)
     if (lookup.kind === EBrandLookup.Transient) return undefined
     if (lookup.kind === EBrandLookup.None) return { icons: {}, transient: false }
