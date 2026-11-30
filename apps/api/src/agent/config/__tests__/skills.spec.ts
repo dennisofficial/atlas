@@ -4,7 +4,9 @@ import { toThreadId, type Assembled, type RecordEvent } from '@dltech/atlas-core
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import type { Db } from '@dltech/atlas-db'
 import { SKILL_LISTING_HEADING, skillsPodOf } from '@dltech/atlas-plugin-skills/pod'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { seedOwner, seedSetting, seedSkill } from './config-reader.fixture'
+import { registeredHostViews } from '../../registered-plugins'
 import { podContextOf } from '../../testing/pod-context'
 import { skillCloudPort } from '../skills'
 
@@ -28,7 +30,7 @@ const readAs = async (args: {
     append: async (drafts: readonly unknown[]) => {
       for (const draft of drafts) events.push(draft as RecordEvent)
     },
-    events: () => events,
+    ...podLogOf({ views: registeredHostViews, events: () => events }),
   }
   for (const resource of pod.resources ?? []) {
     const value = await resource.load({ ctx, directory: '/repo' })
