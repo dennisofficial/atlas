@@ -29,3 +29,16 @@ export const agent37SizeOptionOf = (shape: PodShape): Agent37SizeOption => ({
 
 export const AGENT37_SIZE_OPTIONS: readonly Agent37SizeOption[] =
   AGENT37_POD_SHAPES.map(agent37SizeOptionOf)
+
+const AGENT37_SMALL_SHAPE_MAX_DISK_GB = 60
+export const AGENT37_LARGE_SHAPE_MAX_DISK_GB = 100
+
+// https://www.agent37.com/docs/agents-api/instance-sizing — a vm instance takes 2-60 GB of disk on
+// 2 vCPU / 4 GB and 2-100 GB on every larger shape; resize answers 400 past that.
+export const agent37MaxDiskGbOf = (shape: PodShape): number =>
+  shape.vcpus <= 2 && shape.memoryGb <= 4
+    ? AGENT37_SMALL_SHAPE_MAX_DISK_GB
+    : AGENT37_LARGE_SHAPE_MAX_DISK_GB
+
+export const agent37ShapesForDiskGb = (diskGb: number): readonly PodShape[] =>
+  AGENT37_POD_SHAPES.filter((shape) => agent37MaxDiskGbOf(shape) >= diskGb)

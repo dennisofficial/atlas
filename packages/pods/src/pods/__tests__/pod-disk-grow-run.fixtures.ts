@@ -10,12 +10,14 @@ export const podOf = (args: {
   usedGb?: number
   limitGb?: number
   nudgedPercent?: number
+  maxGb?: number
 }): PodDisk => ({
   podSessionId: args.podSessionId,
   instanceId: `inst-${args.podSessionId}`,
   usedBytes: args.usedGb === undefined ? undefined : args.usedGb * GB,
   limitBytes: args.limitGb === undefined ? undefined : args.limitGb * GB,
   ...(args.nudgedPercent === undefined ? {} : { nudgedPercent: args.nudgedPercent }),
+  ...(args.maxGb === undefined ? {} : { maxGb: args.maxGb }),
 })
 
 type FakeArgs = {

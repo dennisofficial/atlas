@@ -234,12 +234,13 @@ export const recordPodDesiredIn = async (params: {
   const session = await tx.lockSession(sessionId)
   if (session === undefined) throw new Error(`unknown session ${sessionId}`)
   const generation = session.podSizeGeneration + 1
+  const diskGb = params.diskGb ?? (session.podResizeError === null ? undefined : null)
   await tx.setSessionPodDesired({
     sessionId,
     vcpus: params.vcpus,
     memoryGb: params.memoryGb,
     generation,
-    ...(params.diskGb === undefined ? {} : { diskGb: params.diskGb }),
+    ...(diskGb === undefined ? {} : { diskGb }),
   })
   await tx.announce({ sessionId })
   return generation
