@@ -276,7 +276,8 @@ export const step = async (args: {
     withReload(args),
   )
   let assembled: Assembled = { system: [], messages: [] }
-  for (const hook of hooks?.beforeStep ?? []) assembled = await hook.run({ assembled, trace: [] })
+  for (const hook of hooks?.beforeStep ?? [])
+    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
   return assembled.system.map((block) => block.text)
 }
 
@@ -298,7 +299,8 @@ export const turn = async (args: {
   if (args.refresh !== false) await refresh({ ...args, ctx })
   const blocks: string[] = []
   let assembled: Assembled = { system: [], messages: [] }
-  for (const hook of hooks?.beforeStep ?? []) assembled = await hook.run({ assembled, trace: [] })
+  for (const hook of hooks?.beforeStep ?? [])
+    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
   for (const block of assembled.system) blocks.push(block.text)
   return blocks
 }

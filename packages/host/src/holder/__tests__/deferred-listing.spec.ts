@@ -31,6 +31,7 @@ describe('the host deferred listing hook', () => {
     const next = await runner(['mcp__docs__search', 'mcp__events__list', 'routine']).run({
       assembled,
       trace: [],
+      signal: new AbortController().signal,
     })
 
     expect(next.system).toHaveLength(1)
@@ -54,6 +55,8 @@ describe('the host deferred listing hook', () => {
     }
     const hook = deferredListingHook({ declarations: () => [eager] })
 
-    expect(await hook.run({ assembled, trace: [] })).toBe(assembled)
+    expect(await hook.run({ assembled, trace: [], signal: new AbortController().signal })).toBe(
+      assembled,
+    )
   })
 })

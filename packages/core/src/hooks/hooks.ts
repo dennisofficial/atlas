@@ -33,6 +33,7 @@ export type BeforeTurn = (args: {
 export type BeforeStep = (args: {
   assembled: Assembled
   trace: AssemblyTrace
+  signal: AbortSignal
 }) => Promise<Assembled>
 
 export type BeforeRequest = (prompt: ProviderPrompt) => Promise<ProviderPrompt>
