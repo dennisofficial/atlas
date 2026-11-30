@@ -1,5 +1,6 @@
 import {
   INBOX_KIND_RECORD,
+  normalizedPrRepo,
   inboxEventPayloadOf,
   toThreadId,
   type EventBody,
@@ -9,7 +10,6 @@ import type { SessionSubscription } from '@dltech/atlas-protocol'
 
 import { postIn } from './inbox-ops'
 import type { ControlSessionRow, ControlTx, SubscriptionRow, SubscriptionSubject } from './port'
-import { repoFullNameOf } from './repo-name'
 
 const GITHUB_PROVIDER_OF_KIND: Readonly<Record<string, string>> = {
   'pull-request': 'github.pull-request',
@@ -94,7 +94,7 @@ export const tracked = async (params: {
   await params.tx.upsertTrackingTarget({
     userId: params.session.userId,
     kind: 'pull-request',
-    repoFullName: repoFullNameOf(params.lease.repo),
+    repoFullName: normalizedPrRepo(params.lease.repo),
     branch: '',
     prNumber: params.lease.subject.number,
     liveUntil: null,

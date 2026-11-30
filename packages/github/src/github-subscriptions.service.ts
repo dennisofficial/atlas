@@ -13,7 +13,7 @@ import type {
 } from './github-realtime.types'
 import { GithubRequestCoordinator } from './github-request-coordinator'
 import { withGithubRequestBudget } from './github-request-budget'
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import { GithubSubscribedPrResolver } from './github-subscribed-pr-resolver'
 import { GithubPrStore } from './github-pr-store'
 import { GithubSubscribeStateWriter } from './github-subscribe-state-writer'
@@ -41,7 +41,7 @@ export class GithubSubscriptionsService {
     return withGithubRequestBudget({
       store: this.coordinator,
       run: () =>
-        this.subscribeAuthorized({ ...args, repoFullName: normalizedRepo(args.repoFullName) }),
+        this.subscribeAuthorized({ ...args, repoFullName: normalizedPrRepo(args.repoFullName) }),
     })
   }
 
@@ -214,7 +214,7 @@ export class GithubSubscriptionsService {
         .filter((subscription) => subscription.pollBacked)
         .map(
           (subscription) =>
-            `${normalizedRepo(subscription.repoFullName)}#${subscription.prNumber ?? 0}`,
+            `${normalizedPrRepo(subscription.repoFullName)}#${subscription.prNumber ?? 0}`,
         ),
     )
     if (polled.size === 0)
@@ -234,7 +234,7 @@ export class GithubSubscriptionsService {
       ),
     )
     return states.map((state) =>
-      polled.has(`${normalizedRepo(state.repoFullName)}#${state.prNumber}`)
+      polled.has(`${normalizedPrRepo(state.repoFullName)}#${state.prNumber}`)
         ? {
             ...state,
             polled: true,

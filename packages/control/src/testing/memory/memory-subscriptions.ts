@@ -1,3 +1,4 @@
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import type {
   ReleasePullRequestTrackingParams,
   SubscriptionDraft,
@@ -5,7 +6,6 @@ import type {
   SubscriptionRow,
   WrittenSubscriptionRow,
 } from '../../port'
-import { repoFullNameOf } from '../../repo-name'
 import { trackingTargetKey, type State } from './memory-state'
 
 const subscriptionKeyOf = (key: SubscriptionKey): string =>
@@ -104,7 +104,7 @@ export const laterLiveUntilOf = (held: string | null, next: string | null): stri
 export const releasePullRequestTrackingIn = (
   params: ReleasePullRequestTrackingParams & { state: State },
 ): void => {
-  const repoFullName = repoFullNameOf(params.repoFullName)
+  const repoFullName = normalizedPrRepo(params.repoFullName)
   const stillLive = [...params.state.subscriptions.values()].some(
     (row) =>
       row.userId === params.userId &&

@@ -1,4 +1,5 @@
 import {
+  normalizedPrRepo,
   ECheckOutcome,
   FAILED_CHECK_LIMIT,
   latestCheckAttempts,
@@ -7,7 +8,6 @@ import {
 import { db, type Tx } from '@dltech/atlas-db'
 import { z } from 'zod'
 import { RUN_KEY_PREFIX } from './github-check-suites'
-import { normalizedRepo } from './github-pr-identity'
 import { checkIdentitiesOf } from './github-pr-row-fold'
 import type { GithubPrCheckAnnotation, GithubPrFailedCheck } from './github-realtime.types'
 
@@ -82,7 +82,7 @@ export async function failedChecksOf(args: {
   headSha: string
 }): Promise<GithubPrFailedCheck[]> {
   const rows = await (args.tx ?? db).orm.public.GithubCommitCheck.where({
-    repoFullName: normalizedRepo(args.repoFullName),
+    repoFullName: normalizedPrRepo(args.repoFullName),
     headSha: args.headSha,
   }).all()
   return failedChecksOfRows(rows)

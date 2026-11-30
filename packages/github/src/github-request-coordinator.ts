@@ -1,4 +1,4 @@
-import { normalizedRepo } from './github-linked-prs'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import type { GithubRedis } from './github-ports'
 import {
   LocalCoordinatorAdapter,
@@ -93,7 +93,7 @@ export class GithubRequestCoordinator {
       this.adapter.revokeAuthorization(
         accessProofKey({
           credentialFingerprint: args.credentialFingerprint,
-          repo: normalizedRepo(args.repoFullName),
+          repo: normalizedPrRepo(args.repoFullName),
         }),
       ),
     )
@@ -142,7 +142,7 @@ export class GithubRequestCoordinator {
     if (token === undefined) return undefined
     return accessProofKey({
       credentialFingerprint: credentialFingerprint(token),
-      repo: normalizedRepo(args.repoFullName),
+      repo: normalizedPrRepo(args.repoFullName),
     })
   }
 

@@ -1,3 +1,4 @@
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import type {
   PrHead,
   PrRef,
@@ -7,7 +8,6 @@ import type {
   SessionViewRow,
   TrackedPullRequestRow,
 } from '../../port'
-import { repoFullNameOf } from '../../repo-name'
 import { trackedPullRequestsOf } from '../../tracked-pull-requests'
 import { branchKey, prKey, sessionPullRequestKey, type State } from './memory-state'
 
@@ -56,9 +56,11 @@ export const sessionsTrackingPullRequestIn = (params: {
   state: State
   pullRequest: PrRef
 }): string[] => {
-  const repo = repoFullNameOf(params.pullRequest.repo)
+  const repo = normalizedPrRepo(params.pullRequest.repo)
   const sessionIds = [...params.state.sessionPullRequests.values()]
-    .filter((row) => repoFullNameOf(row.repo) === repo && row.number === params.pullRequest.number)
+    .filter(
+      (row) => normalizedPrRepo(row.repo) === repo && row.number === params.pullRequest.number,
+    )
     .map((row) => row.sessionId)
   return [...new Set(sessionIds)]
 }
@@ -101,11 +103,11 @@ const prStatesForNumbersIn = (params: {
 }): PrStateRow[] => {
   const wanted = new Set(
     params.pullRequests.map(
-      (pullRequest) => `${repoFullNameOf(pullRequest.repo)}#${pullRequest.number}`,
+      (pullRequest) => `${normalizedPrRepo(pullRequest.repo)}#${pullRequest.number}`,
     ),
   )
   return [...params.state.prStates.values()]
-    .filter((row) => wanted.has(`${repoFullNameOf(row.repo)}#${row.number}`))
+    .filter((row) => wanted.has(`${normalizedPrRepo(row.repo)}#${row.number}`))
     .map((row) => ({ ...row }))
 }
 

@@ -1,13 +1,13 @@
 import type { Tx } from '@dltech/atlas-db'
 
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 
 const LOCK_NAMESPACE = 'gh-pr:'
 
 export type PrScopeTx = Tx & { readonly prScope: unique symbol }
 
 export function lockPrScope(args: { tx: Tx; repoFullName: string }): Promise<PrScopeTx> {
-  const key = `${LOCK_NAMESPACE}${normalizedRepo(args.repoFullName)}`
+  const key = `${LOCK_NAMESPACE}${normalizedPrRepo(args.repoFullName)}`
 
   return args.tx
     .execute(

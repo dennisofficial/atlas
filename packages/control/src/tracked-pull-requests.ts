@@ -1,3 +1,4 @@
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import type {
   PrRef,
   PrStateRow,
@@ -5,7 +6,6 @@ import type {
   SessionPullRequestRow,
   TrackedPullRequestRow,
 } from './port'
-import { repoFullNameOf } from './repo-name'
 
 const OPEN_STATES: ReadonlySet<string> = new Set(['open', 'draft'])
 
@@ -13,7 +13,7 @@ const headKey = (head: { headRepo: string; branch: string }): string =>
   `${head.headRepo}\u0000${head.branch}`
 
 const prKey = (pullRequest: PrRef): string =>
-  `${repoFullNameOf(pullRequest.repo)}#${pullRequest.number}`
+  `${normalizedPrRepo(pullRequest.repo)}#${pullRequest.number}`
 
 const instantOf = (iso: string | null | undefined): number | null => {
   if (iso === null || iso === undefined) return null

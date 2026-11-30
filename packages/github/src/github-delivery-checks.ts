@@ -1,4 +1,4 @@
-import { EPrSource, type PrObservation } from '@dltech/atlas-core'
+import { normalizedPrRepo, EPrSource, type PrObservation } from '@dltech/atlas-core'
 import { db } from '@dltech/atlas-db'
 import {
   type CommitCheckInput,
@@ -7,7 +7,6 @@ import {
   recordCommitChecks,
 } from './github-commit-checks'
 import { GithubDeliveryFillDeferred, type FillFields, type RestFill } from './github-delivery-fill'
-import { normalizedRepo } from './github-pr-identity'
 import { lockPrScope } from './github-pr-lock'
 import type { GithubPrStore } from './github-pr-store'
 import { inWatchScope } from './github-watch-scope'
@@ -82,7 +81,7 @@ export class GithubDeliveryChecks {
     branch: string | null
     installationId: bigint | undefined
   }): Promise<void> {
-    const repoFullName = normalizedRepo(args.repoFullName)
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const { headSha } = args
     if (
       !(await this.watched({

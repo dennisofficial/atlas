@@ -1,5 +1,6 @@
 import { and, or, type Row } from '@dltech/atlas-db'
-import { normalizedRepo, repoPattern } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
+import { repoPattern } from './github-pr-identity'
 import type { GithubBranchRouting, GithubPrStateDto } from './github-realtime.types'
 
 /**
@@ -70,13 +71,13 @@ export function branchRoutingOf(args: {
     headBranch: args.headBranch,
     headRepoMatchesBase:
       args.headRepoFullName !== null &&
-      normalizedRepo(args.headRepoFullName) === normalizedRepo(args.baseRepoFullName),
+      normalizedPrRepo(args.headRepoFullName) === normalizedPrRepo(args.baseRepoFullName),
   }
 }
 
 export function dtoOf(row: Row<'GithubPrState'>): GithubPrStateDto {
   return {
-    repoFullName: normalizedRepo(row.repoFullName),
+    repoFullName: normalizedPrRepo(row.repoFullName),
     prNumber: row.prNumber,
     title: row.title,
     url: row.url,

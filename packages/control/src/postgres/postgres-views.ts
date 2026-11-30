@@ -1,3 +1,4 @@
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import { or, and, type Tx } from '@dltech/atlas-db'
 import { ESessionChangeDomain, type SessionChange } from '@dltech/atlas-protocol'
 
@@ -10,7 +11,6 @@ import type {
   SessionViewRow,
   TrackedPullRequestRow,
 } from '../port'
-import { repoFullNameOf } from '../repo-name'
 import { trackedPullRequestsOf } from '../tracked-pull-requests'
 import { announceIn } from './postgres-notify'
 
@@ -97,7 +97,7 @@ export const insertSessionPullRequestsIn = async (params: {
   for (const row of params.rows) {
     await tx.execute(
       tx.raw.sql`INSERT INTO "public"."SessionPullRequest" ("sessionId", "repoFullName", "prNumber")
-        VALUES (${row.sessionId}, ${repoFullNameOf(row.repo)}, ${row.number})
+        VALUES (${row.sessionId}, ${normalizedPrRepo(row.repo)}, ${row.number})
         ON CONFLICT ("sessionId", "repoFullName", "prNumber") DO NOTHING`
         .affectedCount()
         .build(),
@@ -123,7 +123,7 @@ export const sessionsTrackingPullRequestIn = async (params: {
   number: number
 }): Promise<string[]> => {
   const rows = await params.tx.orm.public.SessionPullRequest.where({
-    repoFullName: repoFullNameOf(params.repo),
+    repoFullName: normalizedPrRepo(params.repo),
     prNumber: params.number,
   }).all()
   return [...new Set(rows.map((row) => row.sessionId))]
@@ -234,7 +234,7 @@ const prStatesForNumbersIn = async (params: {
     or(
       ...pullRequests.map((pullRequest) =>
         and(
-          state.repoFullName.eq(repoFullNameOf(pullRequest.repo)),
+          state.repoFullName.eq(normalizedPrRepo(pullRequest.repo)),
           state.prNumber.eq(pullRequest.number),
         ),
       ),
