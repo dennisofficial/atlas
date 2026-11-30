@@ -141,5 +141,5 @@ export type SessionRuntimeFactory = (args: {
   threadId: ThreadId
   epoch: number
   signal: AbortSignal
-  spawner?: PromptSpawner | undefined
+  spawner: Promise<PromptSpawner | undefined>
 }) => Promise<SessionRuntime>

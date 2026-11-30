@@ -234,4 +234,26 @@ describe('PodRouter.invoke', () => {
     ).rejects.toThrow(FencedError)
     expect(bus.requests).toHaveLength(2)
   })
+
+  it('does not wait for a runtime that opened while the router was deciding to wait', async () => {
+    const plane = fakePlaneOf({ holderHostId: 1, wantsHolder: false })
+    const open = runtimeOf({ invoke: async () => STAT_OK })
+    let reads = 0
+    const { router } = makeRouter({
+      plane,
+      holds: true,
+      holderWaitMs: 60_000,
+      get runtime() {
+        reads += 1
+        return reads === 1 ? undefined : open
+      },
+    })
+
+    const outcome = await Promise.race([
+      router.invoke({ sessionId: SESSION, op: OP, waitForHolder: true }),
+      flush().then(() => 'still waiting' as const),
+    ])
+
+    expect(outcome).toMatchObject({ state: 'ok' })
+  })
 })

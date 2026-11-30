@@ -45,6 +45,3 @@ export const armPodReady = (args: {
   })
   return { done, settle: (reach) => settle(reach) }
 }
-
-export const awaitPodReady = (args: Parameters<typeof armPodReady>[0]): Promise<PodReach> =>
-  armPodReady(args).done

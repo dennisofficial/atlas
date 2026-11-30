@@ -138,20 +138,19 @@ export class TakeOver {
     const { deps } = this
     this.epoch = args.epoch
     const [runtime, cache] = await Promise.all([
-      timed(deps, async () =>
-        deps.runtimeFor({
+      timed(deps, async () => {
+        const spawner = spawnerOf({ plane: deps.plane, sessionId: deps.sessionId })
+        spawner.catch(() => undefined)
+        return deps.runtimeFor({
           sessionId: deps.sessionId,
           podSessionId: deps.podSessionId,
           podPeers: deps.podPeers,
           threadId: args.threadId,
           epoch: args.epoch,
           signal: args.signal,
-          spawner: await spawnerOf({
-            plane: deps.plane,
-            sessionId: deps.sessionId,
-          }),
-        }),
-      ).then((result) => {
+          spawner,
+        })
+      }).then((result) => {
         this.configMs = result.ms
         this.trace = result.value.trace
         args.onRuntime(result.value)
