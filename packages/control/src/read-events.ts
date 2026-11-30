@@ -5,7 +5,12 @@ import type { z } from 'zod'
 import type { ControlTx, StoredEvent, ThreadRow } from './port'
 import { decodeStoredEvent, decodeVisibility } from './stored-event'
 
-export type ReadEventsPage = { events: RecordEvent[]; next?: number; lastHash?: string | undefined }
+export type ReadEventsPage = {
+  events: RecordEvent[]
+  next?: number
+  lastHash?: string | undefined
+  decodeLater?: (() => RecordEvent[]) | undefined
+}
 
 export type ReadEventsTimings = { decodeMs: number }
 
@@ -13,8 +18,8 @@ export const INPUT_POSTED = 'input-posted'
 
 const COMMIT_EXTENSION_PAGE = 64
 
-const endsCommit = (events: readonly RecordEvent[]): boolean =>
-  events[events.length - 1]?.type !== INPUT_POSTED
+const endsCommit = (rows: readonly StoredEvent[]): boolean =>
+  rows[rows.length - 1]?.type !== INPUT_POSTED
 
 const boundRowsByBytes = (
   rows: readonly StoredEvent[],
@@ -63,34 +68,26 @@ export const withHiddenTypes = (params: {
 const extendPastCommit = async (params: {
   tx: ControlTx
   row: ThreadRow
-  events: RecordEvent[]
-  lastHash?: string | undefined
-  eventSchema?: z.ZodType<RecordEvent> | undefined
-}): Promise<{ events: RecordEvent[]; lastHash?: string | undefined }> => {
+  rows: StoredEvent[]
+}): Promise<StoredEvent[]> => {
   const { tx, row } = params
-  const kept = [...params.events]
-  let lastHash = params.lastHash
-  const done = (): { events: RecordEvent[]; lastHash?: string | undefined } => ({
-    events: kept,
-    lastHash,
-  })
+  const kept = [...params.rows]
   while (!endsCommit(kept)) {
     const last = kept[kept.length - 1]
-    if (last === undefined || last.seq >= row.headSeq) return done()
+    if (last === undefined || last.seq >= row.headSeq) return kept
     const batch = await tx.readEvents({
       threadId: row.threadId,
       afterSeq: last.seq,
       throughSeq: row.headSeq,
       limit: COMMIT_EXTENSION_PAGE,
     })
-    if (batch.length === 0) return done()
+    if (batch.length === 0) return kept
     for (const stored of batch) {
-      kept.push(decodeStoredEvent(stored, params.eventSchema))
-      lastHash = stored.hash
-      if (endsCommit(kept)) return done()
+      kept.push(stored)
+      if (endsCommit(kept)) return kept
     }
   }
-  return done()
+  return kept
 }
 
 const narrowToTypes = (args: {
@@ -133,6 +130,7 @@ export const readEventsIn = async (params: {
   maxBytes?: number | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
   timings?: ReadEventsTimings | undefined
+  deferDecode?: boolean | undefined
 }): Promise<ReadEventsPage> => {
   const { tx, row } = params
   const whole = segmentsOf({
@@ -180,25 +178,23 @@ export const readEventsIn = async (params: {
       ? { kept: rows, stoppedEarly: false }
       : boundRowsByBytes(rows, params.maxBytes)
   boundaries.stoppedEarly ||= stoppedEarly
-  const decodeStartedAt = performance.now()
-  const events = boundaries.kept.map((stored) => decodeStoredEvent(stored, params.eventSchema))
-  if (params.timings !== undefined) params.timings.decodeMs += performance.now() - decodeStartedAt
-  const tail = boundaries.kept[boundaries.kept.length - 1]
-  const extended =
+  const extendedRows =
     params.onlyTypes === undefined
-      ? await extendPastCommit({
-          tx,
-          row,
-          events,
-          lastHash: tail?.hash,
-          eventSchema: params.eventSchema,
-        })
-      : { events, lastHash: tail?.hash }
-  const last = extended.events[extended.events.length - 1]
+      ? await extendPastCommit({ tx, row, rows: boundaries.kept })
+      : boundaries.kept
+  const lastRow = extendedRows[extendedRows.length - 1]
+  const decode = (): RecordEvent[] => {
+    const decodeStartedAt = performance.now()
+    const events = extendedRows.map((stored) => decodeStoredEvent(stored, params.eventSchema))
+    if (params.timings !== undefined) params.timings.decodeMs += performance.now() - decodeStartedAt
+    return events
+  }
   const more =
-    last !== undefined &&
-    (boundaries.stoppedEarly || (extended.events.length >= params.limit && last.seq < row.headSeq))
-  return more
-    ? { events: extended.events, next: last.seq, lastHash: extended.lastHash }
-    : { events: extended.events, lastHash: extended.lastHash }
+    lastRow !== undefined &&
+    (boundaries.stoppedEarly || (extendedRows.length >= params.limit && lastRow.seq < row.headSeq))
+  const tail = more ? { next: lastRow.seq } : {}
+  if (params.deferDecode === true) {
+    return { events: [], ...tail, lastHash: lastRow?.hash, decodeLater: decode }
+  }
+  return { events: decode(), ...tail, lastHash: lastRow?.hash }
 }

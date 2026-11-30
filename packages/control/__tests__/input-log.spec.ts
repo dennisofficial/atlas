@@ -133,6 +133,24 @@ describe('readEvents at a commit boundary', () => {
     expect(reads).toBeLessThanOrEqual(run + 2)
   })
 
+  it('hands back the same page and cursor when the decode is left to the caller', async () => {
+    const { plane, append } = await setup()
+    await append({ bodies: [posted(1, 'a'), said(1, 'a')] })
+    await append({ bodies: [posted(2, 'b'), said(2, 'b')] })
+    const params = { threadId: THREAD, afterSeq: 0, limit: 1, visible: true }
+    const timings = { decodeMs: 0 }
+
+    const eager = await plane.readEvents(params)
+    const deferred = await plane.readEvents({ ...params, deferDecode: true, timings })
+
+    expect(deferred.events).toEqual([])
+    expect(timings.decodeMs).toBe(0)
+    expect(deferred.next).toBe(eager.next)
+    expect(deferred.lastHash).toBe(eager.lastHash)
+    expect(deferred.decodeLater?.()).toEqual(eager.events)
+    expect(timings.decodeMs).toBeGreaterThan(0)
+  })
+
   it('stops a commit-extended page at the head rather than inventing a next', async () => {
     const { plane, append } = await setup()
     await append({ bodies: [posted(1, 'a'), said(1, 'a')] })

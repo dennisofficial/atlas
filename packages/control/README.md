@@ -58,10 +58,12 @@ a thread's event log.
 - `queuedThreadIds({ sessionId })`: the threads of a session with an unconsumed inbox row, each once.
 - `append({ threadId, epoch, events, blobs? })`: returns an `AppendOutcome`. A refused append
   carries its `refusal` and the current head.
-- `readEvents({ threadId, afterSeq, limit, visible, hiddenTypes?, maxBytes?, timings? })`, `readBlob`,
+- `readEvents({ threadId, afterSeq, limit, visible, hiddenTypes?, maxBytes?, timings?, deferDecode? })`, `readBlob`,
   `blobReferencedBy`. `MAX_READ_LIMIT` and `MAX_SESSION_LIST_LIMIT` cap a read. The page's
   `lastHash` is the stored hash of its last row, for a resume. A `timings: ReadEventsTimings`
-  out-param gains the milliseconds the read spent decoding rows into events.
+  out-param gains the milliseconds the read spent decoding rows into events. With `deferDecode`
+  the page comes back with `events` empty and a `decodeLater()` that decodes its rows, so a
+  caller can ask for the next page before it spends time decoding this one.
 - `readEventCursor({ threadId, seq })`: the stored `{ seq, hash }` at exactly that sequence, without the event body; missing rows return `undefined`.
 - `AppendHook`, `ViewChangeHook`, `ChangeFeed`: the hooks an append calls before it commits and
   after it moves the session view, and the change pointer it sends.

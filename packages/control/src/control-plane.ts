@@ -640,6 +640,7 @@ export class ControlPlane {
     onlyTypes?: readonly RecordEventType[] | undefined
     maxBytes?: number | undefined
     timings?: ReadEventsTimings | undefined
+    deferDecode?: boolean | undefined
   }): Promise<ReadEventsPage> {
     const limit = clampLimit(params.limit)
     return this.store.transact(async (tx) => {
@@ -655,6 +656,7 @@ export class ControlPlane {
         maxBytes: params.maxBytes,
         eventSchema: this.eventSchema,
         timings: params.timings,
+        deferDecode: params.deferDecode,
       })
     })
   }
