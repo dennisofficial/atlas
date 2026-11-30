@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-import { RadioGroup } from '@dltech/atlas-ui/components/radio-group'
 import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 
 import { roleKey } from '@dltech/atlas-core'
@@ -85,28 +84,8 @@ export function BehaviourSkeleton() {
 export function AppearanceSkeleton() {
   return (
     <>
-      <SettingsSection title="Theme" description="Choose the palette used across the app.">
-        <CardRow>
-          <RadioGroup className="grid-cols-3">
-            {[0, 1, 2].map((key) => (
-              <div key={key} className="flex flex-col gap-2 rounded-lg border p-2.5">
-                <Skeleton className="mb-0 h-24 w-full" />
-                <Skeleton className="h-5 w-14" />
-                <Skeleton className="h-5 w-32" />
-              </div>
-            ))}
-          </RadioGroup>
-        </CardRow>
-      </SettingsSection>
-      <SettingsSection title="Display" description="Tune density and how code and motion render.">
-        <SettingsRowsSkeleton
-          controls={[
-            ERowControl.Toggles,
-            ERowControl.ShortSelect,
-            ERowControl.Switch,
-            ERowControl.Switch,
-          ]}
-        />
+      <SettingsSection title="Display" description="How file trees render.">
+        <SettingsRowsSkeleton controls={[ERowControl.Toggles]} />
       </SettingsSection>
     </>
   )

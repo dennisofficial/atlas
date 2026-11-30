@@ -3,7 +3,6 @@ import { z } from 'zod'
 import type { CloudSettingEntry } from './setting-entry'
 import { ESettingConsumer, settingEntry } from './setting-entry'
 import {
-  EDensity,
   EFileIconStyle,
   ETheme,
   NOTIFY_CHANNEL_IDS,
@@ -53,22 +52,10 @@ export const WEB_ONLY_SETTING_ENTRIES = [
   ),
   webEntry({ key: 'web.appearance.theme', schema: z.enum(ETheme), fallback: ETheme.Dark }),
   webEntry({
-    key: 'web.appearance.density',
-    schema: z.enum(EDensity),
-    fallback: EDensity.Comfortable,
-  }),
-  webEntry({
     key: 'web.appearance.fileIcons',
     schema: z.enum(EFileIconStyle),
     fallback: EFileIconStyle.Monochrome,
   }),
-  webEntry({
-    key: 'web.appearance.codeFontSize',
-    schema: z.union([z.literal(12), z.literal(13), z.literal(14)]),
-    fallback: 13,
-  }),
-  boolEntry({ key: 'web.appearance.showDiffStat', fallback: true }),
-  boolEntry({ key: 'web.appearance.reduceMotion', fallback: false }),
   boolEntry({ key: 'web.notifications.channel.push', fallback: true }),
   boolEntry({ key: 'web.notifications.channel.email', fallback: true }),
   boolEntry({ key: 'web.notifications.channel.slack', fallback: false }),

@@ -19,16 +19,10 @@ export class McpOauthCallbackController {
   @Get(MCP_OAUTH_CALLBACK_PATH)
   async handleCallback(@Req() request: HostRequest, @Res() response: HostReply): Promise<void> {
     const answer = await this.callback({ query: queryOf(request), cookie: cookieOf(request) })
-    if (answer.setCookie !== undefined) response.setHeader('set-cookie', answer.setCookie)
-    if (answer.kind === 'redirect') {
-      response.status(302)
-      response.setHeader('location', answer.location)
-      response.end()
-      return
-    }
-    response.status(200)
-    response.setHeader('content-type', 'text/html; charset=utf-8')
+    response.setHeader('set-cookie', answer.setCookie)
     response.setHeader('cache-control', 'no-store')
-    response.send(answer.html)
+    response.status(302)
+    response.setHeader('location', answer.location)
+    response.end()
   }
 }

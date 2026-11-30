@@ -140,12 +140,13 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Return a browser sign-in to the surface that started it
 
 - `EReturnSurface`, `returnTargetOf({ state, cookie, recorded })`: the surface a sign-in returns to.
-  The cookie for the same state wins, the recorded target is the fallback, and a `tui` target
-  without a usable port returns to the web.
+  The cookie for the same state wins, the recorded target is the fallback, and a `tui`
+  or `desktop` target without a usable port returns to the web.
 - `startLinkOf`, `startLinkFor({ url, surface, port })`, `stateOfStartLink`, `isStartLink`: the
   `/return/start/<state>` link a client opens.
-- `returnLinkOf(...)`, `browserReturnOf(url)`, `withoutReturnParams(url)`: the return link for each
-  surface and its parser. `returnOutcomeOf({ durable, local })`: the durable result wins.
+- `returnLinkOf(...)`, `browserReturnOf(url)`, `withoutReturnParams(url)`: the one redirect URL for
+  each surface (iOS app scheme, Mac or TUI loopback, else the web page) and its parser.
+  `returnOutcomeOf({ durable, local })`: the durable result wins.
 - `loopbackReplyOf(...)`: the checks a TUI loopback listener makes. See `docs/browser-return.md`.
 
 ## Usage

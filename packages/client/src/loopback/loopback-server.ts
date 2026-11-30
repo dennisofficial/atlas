@@ -39,7 +39,7 @@ type LoopbackServe = {
   timeoutMs?: number | undefined
 }
 
-export type LoopbackStart = LoopbackServe & { url: string }
+export type LoopbackStart = LoopbackServe & { url: string; surface?: EReturnSurface | undefined }
 
 export type LoopbackWait<T> = LoopbackServe & { spec: LoopbackSpec<T> }
 
@@ -154,7 +154,8 @@ const cardSpecOf = (args: LoopbackStart): LoopbackSpec<ReturnOutcome> => {
   return {
     state,
     path: LOOPBACK_PATH,
-    hrefOf: (port) => startLinkFor({ url: args.url, surface: EReturnSurface.Tui, port }),
+    hrefOf: (port) =>
+      startLinkFor({ url: args.url, surface: args.surface ?? EReturnSurface.Tui, port }),
     readReturn: (url) => {
       const returned = browserReturnOf(url)
       if (returned === undefined || returned.state !== state) return undefined

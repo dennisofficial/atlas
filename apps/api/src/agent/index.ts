@@ -62,6 +62,7 @@ export {
   type OperatorAnswerRequest,
 } from './operator-input/answer-service'
 export { BrowserReturnService } from './browser-return/service'
+export { returnCookieOf } from './browser-return/cookie'
 export type {
   BrowserReturnAnswerRequest,
   BrowserReturnBeginAnswer,

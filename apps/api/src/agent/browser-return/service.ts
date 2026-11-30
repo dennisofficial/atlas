@@ -12,7 +12,7 @@ import type { Db } from '@dltech/atlas-db'
 import { z } from 'zod'
 
 import { clearedReturnCookie, returnCookieIn, returnCookieOf } from './cookie'
-import { continuePageOf, gonePageOf } from './pages'
+import { gonePageOf } from './pages'
 import { sealJson, unsealJson, type JsonCipher } from './seal'
 import { BrowserReturnStore, recordedTargetOf, type BrowserReturnRow } from './store'
 
@@ -55,9 +55,7 @@ export type BrowserReturnAnswerRequest = {
 
 export type BrowserReturnClaim = { userId: string | undefined; row: BrowserReturnRow }
 
-export type BrowserReturnCallbackAnswer =
-  | { kind: 'redirect'; location: string; clearCookie: string }
-  | { kind: 'page'; html: string; clearCookie: string }
+export type BrowserReturnCallbackAnswer = { location: string; clearCookie: string }
 
 const DEFAULT_TTL_MS = 10 * 60_000
 
@@ -163,7 +161,7 @@ export class BrowserReturnService {
       cookie: returnCookieIn({ cipher: this.args.cipher, header: request.cookieHeader }),
       recorded: recordedTargetOf(row),
     })
-    const link = returnLinkOf({
+    const location = returnLinkOf({
       target,
       webOrigin: this.args.webOrigin,
       path: row?.webPath ?? request.fallbackWebPath,
@@ -171,15 +169,6 @@ export class BrowserReturnService {
       outcome: request.outcome,
     })
     const clearCookie = clearedReturnCookie({ path: row?.callbackPath ?? UNKNOWN_PAGE_PATH })
-    if (link.kind === 'redirect') return { kind: 'redirect', location: link.url, clearCookie }
-    return {
-      kind: 'page',
-      html: continuePageOf({
-        deepLink: link.url,
-        webUrl: link.webUrl,
-        outcome: request.outcome,
-      }),
-      clearCookie,
-    }
+    return { location, clearCookie }
   }
 }
