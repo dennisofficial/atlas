@@ -34,12 +34,12 @@ const suggestionOf = async (args: {
   const input = skillSuggestionStateOf({ events: args.ctx.events() })
   if (input === undefined) return undefined
   if (!args.ctx.classifier.status().on) return undefined
-  if (args.options.suggests !== undefined && !(await args.options.suggests(args.ctx)))
-    return undefined
   const catalogue = await catalogueOf({ ctx: args.ctx, options: args.options })
   if (catalogue === null) return undefined
   const ask = skillSuggestionAskOf({ input, candidates: listingEntriesOf(catalogue) })
   if (ask === undefined) return undefined
+  if (args.options.suggests !== undefined && !(await args.options.suggests(args.ctx)))
+    return undefined
   const outcome = await args.ctx.classifier.classify({
     state: ask.state,
     questions: ask.questions,
