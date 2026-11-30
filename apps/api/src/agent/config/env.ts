@@ -27,6 +27,7 @@ export type AgentHostEnv = PodsEnv & {
   port: number
   trustedOrigins: string[]
   jinaApiKey: string | undefined
+  contextDevApiKey: string | undefined
 }
 
 const DEFAULT_PORT = 10_000
@@ -105,5 +106,6 @@ export const readAgentHostEnv = (
     publicUrl: publicUrlOf(env),
     trustedOrigins: parseList(take(env, 'TRUSTED_ORIGINS')),
     jinaApiKey: take(env, 'JINA_API_KEY'),
+    contextDevApiKey: take(env, 'CONTEXT_DEV_API_KEY'),
   }
 }

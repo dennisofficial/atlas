@@ -22,6 +22,7 @@ export const rowsOf = (snapshot: McpToolsSnapshot | undefined): readonly McpServ
     toolCount: server.tools.length,
     ...(server.reason === undefined ? {} : { reason: server.reason }),
     layer: server.origin,
+    ...(server.icon === undefined ? {} : { icon: server.icon }),
   }))
 
 export const mcpRosterDraftsOf = (args: {

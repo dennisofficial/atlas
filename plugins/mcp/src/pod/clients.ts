@@ -3,6 +3,7 @@ import {
   MacOfflineError,
   type McpToken,
   type PluginPodContext,
+  type PodMcpServerInfo,
 } from '@dltech/atlas-plugin-sdk'
 
 import type { LoadedMcpEntry } from '../core'
@@ -128,6 +129,7 @@ export type McpOpen = {
   status: EMcpServerStatus
   tools: readonly McpToolInfo[]
   instructions: string | undefined
+  serverInfo: PodMcpServerInfo | undefined
   reason: string | undefined
   retry: boolean
 }
@@ -149,6 +151,7 @@ export const connectOf = async (args: {
       status: EMcpServerStatus.Unavailable,
       tools: [],
       instructions: undefined,
+      serverInfo: undefined,
       reason: opened.blocked,
       retry: true,
     }
@@ -160,6 +163,7 @@ export const connectOf = async (args: {
       status: EMcpServerStatus.Failed,
       tools: [],
       instructions: undefined,
+      serverInfo: undefined,
       reason: 'the server has no transport',
       retry: false,
     }
@@ -175,6 +179,7 @@ export const connectOf = async (args: {
       status: EMcpServerStatus.Connected,
       tools: connection.tools,
       instructions: connection.instructions,
+      serverInfo: connection.serverInfo,
       reason: undefined,
       retry: false,
     }
@@ -190,6 +195,7 @@ export const connectOf = async (args: {
             : EMcpServerStatus.Failed,
       tools: [],
       instructions: undefined,
+      serverInfo: undefined,
       reason: reasonOf(error),
       retry: false,
     }

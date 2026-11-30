@@ -12,6 +12,7 @@ import type { McpCallResult, McpToolInfo } from '../types'
 export type FakeProxyBehaviour = {
   tools?: readonly McpToolInfo[]
   instructions?: string
+  serverInfo?: Record<string, unknown>
   answer?: (args: { name: string; arguments?: unknown }) => McpCallResult
   silent?: boolean
 }
@@ -53,7 +54,7 @@ export const fakeProxyControl = (
       reply({
         protocolVersion: '2025-06-18',
         capabilities: {},
-        serverInfo: { name: server, version: '1' },
+        serverInfo: behaviour.serverInfo ?? { name: server, version: '1' },
         ...(behaviour.instructions === undefined ? {} : { instructions: behaviour.instructions }),
       })
       return

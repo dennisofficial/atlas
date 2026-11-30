@@ -45,6 +45,23 @@ describe('ProxyClient', () => {
     expect(fake.opens[0]).toMatchObject({ name: 'paper', transport: stdio, waitMs: MAC_WAIT_MS })
   })
 
+  it('carries the serverInfo of the initialize result', async () => {
+    const fake = fakeProxyControl({
+      behaviours: {
+        paper: {
+          serverInfo: { name: 'paper', icons: [{ src: 'data:image/png;base64,AAAA' }] },
+        },
+      },
+    })
+
+    const connection = await clientOf({ control: fake.control }).connect()
+
+    expect(connection.serverInfo).toEqual({
+      name: 'paper',
+      icons: [{ src: 'data:image/png;base64,AAAA' }],
+    })
+  })
+
   it('calls a tool through the channel', async () => {
     const fake = fakeProxyControl({
       behaviours: {

@@ -66,6 +66,7 @@ export const putCloudServer = async (args: {
     }
     await servers.where({ id: existing.id }).updateAndCount({
       sealedSpec: args.sealedSpec,
+      ...(existing.sealedSpec === args.sealedSpec ? {} : { iconHost: null }),
       ...grantClearingUpdate({
         cipher: args.cipher,
         row: existing,

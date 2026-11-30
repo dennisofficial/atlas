@@ -6,6 +6,7 @@ import {
   type PodMcpProxyTransport,
 } from '@dltech/atlas-plugin-sdk'
 
+import { serverInfoOf } from './server-info'
 import { PROTOCOL_VERSION } from './stdio'
 import {
   asRecord,
@@ -58,7 +59,12 @@ export class ProxyClient implements McpTransportClient {
     this.notify('notifications/initialized')
     const tools = toolsOf(await this.request({ method: 'tools/list' }))
     const instructions = initialized?.['instructions']
-    return { tools, ...(typeof instructions === 'string' ? { instructions } : {}) }
+    const serverInfo = serverInfoOf(initialized)
+    return {
+      tools,
+      ...(typeof instructions === 'string' ? { instructions } : {}),
+      ...(serverInfo === undefined ? {} : { serverInfo }),
+    }
   }
 
   async callTool(args: { name: string; input: unknown }): Promise<McpCallResult> {

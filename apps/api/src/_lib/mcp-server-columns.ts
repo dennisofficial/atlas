@@ -11,6 +11,7 @@ export const MCP_SERVER_COLUMNS = [
   'oauthUpdatedAt',
   'oauthRefusal',
   'oauthRefusedAt',
+  'iconHost',
   'createdAt',
   'updatedAt',
   'userId',

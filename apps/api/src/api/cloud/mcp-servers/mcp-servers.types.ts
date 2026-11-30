@@ -33,8 +33,14 @@ export interface McpSpec {
   proxy?: boolean
 }
 
+export interface McpServerIconDto {
+  light?: string | undefined
+  dark?: string | undefined
+}
+
 export interface McpServerDto extends McpSpec {
   updatedAt: string
+  icon?: McpServerIconDto | undefined
 }
 
 export interface McpServerListDto {
