@@ -292,7 +292,7 @@ export const pluginPodOf = (args: {
   const hooks = pluginHooksOf({
     runtime: args.runtime,
     ctx,
-    declarations: () => tools.declarations(),
+    tools,
     cloudSync,
     ...(sync === undefined ? {} : { sync }),
   })

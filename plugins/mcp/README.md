@@ -75,7 +75,7 @@ arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
 | Resource | `mcp-config`            | The resolved server list, with the layer that supplied each server.      |
 | Resource | `mcp-tools`             | The tools of each server, with its status and the reason when it failed. |
 
-Both resources declare the cloud setting `McpServers`. They watch no file.
+Both resources declare the cloud setting `McpServers`. They watch no file. A tool that declares it changed `McpServers` (`mcp-edit`) reloads both in the same turn, so a new server takes `operator_mcp_sign_in` and shows its tools to `tool_search` at once.
 
 ### Core tier (`mcpCoreSlots`)
 

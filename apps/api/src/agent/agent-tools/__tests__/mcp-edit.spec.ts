@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { toThreadId, type ToolOutcome } from '@dltech/atlas-core'
+import { ECloudSetting, toThreadId, type ToolOutcome } from '@dltech/atlas-core'
 import { EMcpServerScope } from '@dltech/atlas-wire/web'
 
 import { McpEditTool } from '../mcp-edit'
@@ -25,6 +25,9 @@ const HTTP = { kind: 'http', url: 'https://mcp.example.com/mcp' } as const
 
 const STDIO = { kind: 'stdio', command: 'npx' } as const
 
+const APPLIES = 'This session has the change now; other sessions get it at their next turn.'
+const ADDED = `${APPLIES} Find its tools with tool_search. If it needs a sign-in, call operator_mcp_sign_in.`
+
 describe('McpEditTool', () => {
   it('is the mcp-edit tool', () => {
     expect(toolFor().name).toBe('mcp-edit')
@@ -34,11 +37,23 @@ describe('McpEditTool', () => {
     expect(toolFor().deferred).toBe(true)
   })
 
+  it('names the mcp servers setting as changed by every action but list', () => {
+    const tool = toolFor()
+
+    for (const action of ['add', 'remove', 'enable', 'disable']) {
+      expect(tool.cloudSettingsChangedBy({ action, name: 'docs' })).toEqual([
+        ECloudSetting.McpServers,
+      ])
+    }
+    expect(tool.cloudSettingsChangedBy({ action: 'list' })).toEqual([])
+    expect(tool.cloudSettingsChangedBy({ action: 'rename' })).toEqual([])
+  })
+
   it('adds a server and lists it with its transport', async () => {
     const tool = toolFor()
 
     const added = await invoke(tool, { action: 'add', name: 'docs', transport: HTTP })
-    expect(textOf(added)).toBe('Set mcp server docs. It applies at the start of the next turn.')
+    expect(textOf(added)).toBe(`Set mcp server docs. ${ADDED}`)
 
     const list = await invoke(tool, { action: 'list' })
     expect(textOf(list)).toBe('mcp servers:\ndocs http https://mcp.example.com/mcp')
@@ -86,15 +101,11 @@ describe('McpEditTool', () => {
     await invoke(tool, { action: 'add', name: 'docs', transport: HTTP })
 
     const disabled = await invoke(tool, { action: 'disable', name: 'docs' })
-    expect(textOf(disabled)).toBe(
-      'Disabled mcp server docs. It applies at the start of the next turn.',
-    )
+    expect(textOf(disabled)).toBe(`Disabled mcp server docs. ${APPLIES}`)
     expect(textOf(await invoke(tool, { action: 'list' }))).toContain('(disabled)')
 
     const enabled = await invoke(tool, { action: 'enable', name: 'docs' })
-    expect(textOf(enabled)).toBe(
-      'Enabled mcp server docs. It applies at the start of the next turn.',
-    )
+    expect(textOf(enabled)).toBe(`Enabled mcp server docs. ${ADDED}`)
     expect(fake.servers.get('docs')).toEqual({
       name: 'docs',
       transport: HTTP,
@@ -152,7 +163,7 @@ describe('McpEditTool', () => {
     await invoke(tool, { action: 'add', name: 'docs', transport: HTTP })
 
     expect(textOf(await invoke(tool, { action: 'remove', name: 'docs' }))).toBe(
-      'Removed mcp server docs. It applies at the start of the next turn.',
+      `Removed mcp server docs. ${APPLIES}`,
     )
     expect(await invoke(tool, { action: 'remove', name: 'docs' })).toEqual({
       ok: false,
