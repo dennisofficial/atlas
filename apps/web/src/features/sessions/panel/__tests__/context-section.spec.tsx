@@ -56,7 +56,7 @@ const fileOf = (path: string) => ({
 const textFileOf = (path: string) => ({
   type: 'text' as const,
   path,
-  content: `# ${path}`,
+  content: `Body of ${path}`,
   truncated: false,
   bytes: 8,
 })
@@ -66,7 +66,7 @@ const mountDetails = async (args: {
   paths?: readonly string[]
   seeded?: boolean
   opened?: Array<{ kind: string; path: string }>
-  inCard?: boolean
+  inCard?: { viewed?: string; onView?: (path: string) => void }
 }): Promise<HTMLDivElement> => {
   const client = createTestQueryClient()
   if (args.seeded !== false) {
@@ -98,7 +98,12 @@ const mountDetails = async (args: {
         >
           {args.inCard ? (
             <SessionCheckoutScope>
-              <SessionDetailsCard open onOpenChanges={noop} />
+              <SessionDetailsCard
+                open
+                onOpenChanges={noop}
+                viewedContextPath={args.inCard.viewed}
+                onViewContextFile={args.inCard.onView ?? noop}
+              />
             </SessionCheckoutScope>
           ) : (
             <SessionDetailsTab />
@@ -173,25 +178,38 @@ describe('SessionContextSection', () => {
     await click(container.querySelector('[aria-label="Open plan.md"]'))
 
     expect(container.querySelector('[data-context-file="plan.md"]')).not.toBeNull()
-    expect(container.textContent).toContain('# plan.md')
+    expect(container.textContent).toContain('Body of plan.md')
     expect(container.querySelector('[aria-label="Todo"]')).toBeNull()
     expect(opened).toEqual([])
   })
 
-  it('opens a context file from the floating card in the expanded pane', async () => {
+  it('hands a context file from the floating card to the viewer', async () => {
     const opened: Array<{ kind: string; path: string }> = []
+    const viewed: string[] = []
     const container = await mountDetails({
       value: paneValueFixture(),
       paths: ['plan.md'],
       opened,
-      inCard: true,
+      inCard: { onView: (path) => viewed.push(path) },
     })
 
     await click(container.querySelector('[aria-label="Open plan.md"]'))
 
-    expect(opened).toEqual([{ kind: 'context', path: 'plan.md' }])
+    expect(viewed).toEqual(['plan.md'])
+    expect(opened).toEqual([])
     expect(container.querySelector('[data-context-file]')).toBeNull()
-    expect(container.textContent).toContain('plan.md')
+  })
+
+  it('marks the viewed file in the card tree', async () => {
+    const container = await mountDetails({
+      value: paneValueFixture(),
+      paths: ['plan.md', 'notes.md'],
+      inCard: { viewed: 'plan.md' },
+    })
+
+    const current = container.querySelectorAll('[aria-current="true"]')
+    expect(current).toHaveLength(1)
+    expect(current[0]?.getAttribute('aria-label')).toBe('Open plan.md')
   })
 
   it('keeps a file the card showed before out of the card', async () => {
@@ -200,7 +218,7 @@ describe('SessionContextSection', () => {
     await click(first.querySelector('[aria-label="Open plan.md"]'))
     for (const unmount of mounted.splice(0)) await act(async () => unmount())
 
-    const card = await mountDetails({ value: paneValueFixture(), paths, inCard: true })
+    const card = await mountDetails({ value: paneValueFixture(), paths, inCard: {} })
 
     expect(card.querySelector('[data-context-file]')).toBeNull()
   })

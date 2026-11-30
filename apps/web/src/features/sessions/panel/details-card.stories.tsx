@@ -3,10 +3,12 @@ import { sessionViewOutputSchema } from '@dltech/atlas-protocol'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { contextMirrorKey } from '../data/context-files'
+import { contextFileKey, contextMirrorKey } from '../data/context-files'
 import { sessionViewModelOf } from '../data/session-view-model'
 import { paneValueFixture } from './__tests__/fixture'
 import { SessionCheckoutScope } from './checkout-scope'
+import { SessionContextViewer } from './context-viewer'
+import { useContextViewer } from './context-viewer-state'
 import { SessionDetailsCard } from './details-card'
 import realSession from './details-card.fixture.json'
 import contextPaths from './details-context.fixture.json'
@@ -23,13 +25,37 @@ const view = sessionViewModelOf(output)
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: Infinity, enabled: false } },
 })
+const imagePath = 'evidence/diagram.svg'
+const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360"><rect width="960" height="360" fill="#303030"/><text x="480" y="190" fill="#eaeaea" font-family="sans-serif" font-size="40" text-anchor="middle">Context image</text></svg>`
 queryClient.setQueryData(contextMirrorKey(sessionId), {
-  files: contextPaths.map((path) => ({ path })),
+  files: [...contextPaths, imagePath].map((path) => ({ path })),
+})
+for (const path of contextPaths) {
+  queryClient.setQueryData(contextFileKey({ sessionId, path }), {
+    file: {
+      type: 'text',
+      path,
+      content: `# ${path}\n\nA mirrored context file shown in the viewer.\n\n- one\n- two\n`,
+      truncated: false,
+      bytes: 64,
+    },
+  })
+}
+queryClient.setQueryData(contextFileKey({ sessionId, path: imagePath }), {
+  file: {
+    type: 'image',
+    path: imagePath,
+    url: `data:image/svg+xml,${encodeURIComponent(diagram)}`,
+    downloadUrl: `data:image/svg+xml,${encodeURIComponent(diagram)}`,
+    mime: 'image/svg+xml',
+    bytes: diagram.length,
+  },
 })
 
 function DetailsCardPreview() {
   const [added, setAdded] = useState(false)
   const [open, setOpen] = useState(true)
+  const viewer = useContextViewer(sessionId)
   const handleToggleRows = () => setAdded((current) => !current)
   const handleToggleCard = () => setOpen((current) => !current)
   const crewRows = added
@@ -95,7 +121,18 @@ function DetailsCardPreview() {
                   Toggle details card
                 </button>
               </div>
-              <SessionDetailsCard open={open} onOpenChanges={() => undefined} />
+              <SessionDetailsCard
+                open={open}
+                onOpenChanges={() => undefined}
+                viewedContextPath={viewer.path}
+                onViewContextFile={viewer.view}
+              />
+              <SessionContextViewer
+                sessionId={sessionId}
+                path={viewer.path}
+                shown={open}
+                onClose={viewer.close}
+              />
             </div>
           </SessionCheckoutScope>
         </SessionPaneProvider>

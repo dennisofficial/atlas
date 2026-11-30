@@ -16,7 +16,10 @@ import { SessionSubscriptionsSection } from './details/subscriptions-section'
 import { SessionTodoSection } from './details/todo-section'
 import { DetailsMotion } from './details/reveal'
 
-export function SessionDetailsTab(props: { onOpenContextFile?: (path: string) => void }) {
+export function SessionDetailsTab(props: {
+  onOpenContextFile?: (path: string) => void
+  viewedContextPath?: string | undefined
+}) {
   const { sessionId, view } = useSessionPaneValue()
   const [contextPath, setContextPathState] = useState(() => recallDetailsFile(sessionId))
   const setContextPath = useCallback(
@@ -50,7 +53,10 @@ export function SessionDetailsTab(props: { onOpenContextFile?: (path: string) =>
           <SessionTodoSection tasks={view.plan} />
         </div>
         <SessionGithubSection />
-        <SessionContextSection onOpenFile={props.onOpenContextFile ?? setContextPath} />
+        <SessionContextSection
+          onOpenFile={props.onOpenContextFile ?? setContextPath}
+          selectedPath={props.viewedContextPath}
+        />
         <SessionSubscriptionsSection />
         <SessionServicesSection />
         <SessionCrewSection />
