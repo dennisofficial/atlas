@@ -125,6 +125,7 @@ export const openChildren = async (args: {
   record: SessionRecord
   plane: ControlPlane
   sessionId: string
+  foldVersion?: string | undefined
   threadId: ThreadId
 }): Promise<readonly OpenChild[]> => {
   const state = args.record.eventCache().hostState()

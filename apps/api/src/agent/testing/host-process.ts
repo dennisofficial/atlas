@@ -8,7 +8,7 @@ import {
   nativeControlHandlersOf,
   resize,
 } from '@dltech/atlas-native-commands'
-import { composedPluginsOf, controlEventSchema } from '../registered-plugins'
+import { composedPluginsOf, controlEventSchema, hostViewsOfComposed } from '../registered-plugins'
 import { ERunFailureKind, ModelPort } from '@dltech/atlas-core'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
 import { createDb, createPool } from '@dltech/atlas-db'
@@ -279,6 +279,7 @@ const main = async (): Promise<void> => {
     commands: composeCommands([...nativeCommands, ...composedPlugins.commands]),
     commandHandlers: nativeCommandHandlers,
     podCommands: [composedPlugins.pod.commands],
+    pluginViews: hostViewsOfComposed(composedPlugins),
     controlHandlers: new Map([
       ...nativeControlHandlersOf({ suggestName: async () => null }),
       [resize.spec.name, podResizeHandlerOf({ plane, dispatcher: noPodResizeDispatcher })],

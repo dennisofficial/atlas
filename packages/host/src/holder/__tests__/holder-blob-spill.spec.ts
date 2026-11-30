@@ -9,7 +9,7 @@ import {
   toRunId,
   type RecordEvent,
 } from '@dltech/atlas-core'
-import { EMPTY_CREW, readResource } from '@dltech/atlas-plugin-sdk'
+import { EMPTY_CREW, hostViewsOf, readResource } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
 import { flushUntil, makeRig, postAndRun, seedSession, SESSION, THREAD_ID } from './holder-rig'
@@ -164,6 +164,7 @@ describe('SessionRecord blob spill', () => {
       timers: rig.clock,
       remoteCalls: runtime.remoteCalls,
       daemonTools: runtime.daemonTools,
+      views: hostViewsOf({ hostViews: [], resources: [] }),
       nowIso: () => new Date(rig.clock.now()).toISOString(),
     })
 
@@ -191,6 +192,7 @@ describe('SessionRecord blob spill', () => {
         sessionId: SESSION,
         ids: { nextRunId: () => toRunId('run-read') },
         bus: {},
+        pluginViews: hostViewsOf({ hostViews: [], resources: [] }),
       } as unknown as HeldSessionDeps,
       runtime: {
         launchDirectory: '/work',

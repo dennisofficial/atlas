@@ -28,6 +28,7 @@ import {
 } from './held-inbox'
 import { childrenAtWorkOf } from './crew/child-reads'
 import type { HeldSessionDeps } from './held-session-deps'
+import { foldVersionOfArgs } from './record/record-cache'
 import { podParkedOf } from './pod-park'
 import type { SessionRecord } from './record/record-adapter'
 
@@ -80,6 +81,7 @@ export const drainNeedsHolder = async (args: {
         (await childrenAtWorkOf({
           plane: args.deps.plane,
           sessionId: args.deps.sessionId,
+          foldVersion: foldVersionOfArgs({ views: args.deps.pluginViews }),
           children,
         })) > 0,
       shellsOpen: host !== undefined && openShellCountOfState(host) > 0,

@@ -26,7 +26,7 @@ import { projectFilesSourceOf } from './config/project-files'
 import { mcpControlPort } from './config/mcp-control'
 import type { MacLink } from './mac-link/port'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
-import { composedPluginsOf } from './registered-plugins'
+import { composedPluginsOf, hostViewsOfComposed } from './registered-plugins'
 import type { SessionNamer } from './naming/session-namer'
 import { sessionNameSuggesterOf } from './naming/session-name-suggester'
 import type { ChangeContentStore, ContextContentStore, ControlPlane } from '@dltech/atlas-control'
@@ -131,6 +131,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
     commands: composeCommands([...nativeCommands, ...composedPlugins.commands]),
     commandHandlers: nativeCommandHandlers,
     podCommands: [composedPlugins.pod.commands],
+    pluginViews: hostViewsOfComposed(composedPlugins),
     controlHandlers: new Map([
       ...nativeControlHandlersOf({
         suggestName: sessionNameSuggesterOf({

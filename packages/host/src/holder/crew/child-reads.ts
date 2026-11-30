@@ -50,12 +50,13 @@ export type ChildFacts = {
 export const childFactsOf = async (args: {
   plane: ControlPlane
   sessionId: string
+  foldVersion?: string | undefined
   children: readonly { agentId: ThreadId }[]
 }): Promise<ChildFacts> => {
   const threadIds = args.children.map((child) => child.agentId)
   const [summaries, queued] = await Promise.all([
     args.plane
-      .readThreadSummaries({ threadIds, foldVersion: DEFAULT_FOLD_VERSION })
+      .readThreadSummaries({ threadIds, foldVersion: args.foldVersion ?? DEFAULT_FOLD_VERSION })
       .catch(() => [] as ThreadSummaryRow[]),
     args.plane
       .queuedThreadIds({ sessionId: args.sessionId })
@@ -123,6 +124,7 @@ export const childWaitsOnInput = async (args: {
 export const childrenAtWorkOf = async (args: {
   plane: ControlPlane
   sessionId: string
+  foldVersion?: string | undefined
   children: readonly OpenChild[]
 }): Promise<number> => {
   const facts = await childFactsOf(args)

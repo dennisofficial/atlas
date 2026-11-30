@@ -5,7 +5,7 @@ import { createRecordEventSchema, type RecordEvent } from '@dltech/atlas-core'
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
-import { definePlugin, composePlugins } from '@dltech/atlas-plugin-sdk'
+import { definePlugin, composePlugins, hostViewsOf } from '@dltech/atlas-plugin-sdk'
 import { servicesClient } from '@dltech/atlas-plugin-services/client'
 import { servicesControl } from '@dltech/atlas-plugin-services/control'
 import { servicesCoreSlots } from '@dltech/atlas-plugin-services/core'
@@ -38,6 +38,7 @@ const servicesRig = async (script: ScriptedModelStep[]) => {
     plugins: composed,
     commands: composeCommands(composed.commands),
     podCommands: [composed.pod.commands],
+    pluginViews: hostViewsOf({ hostViews: composed.hostViews, resources: composed.pod.resources }),
     model: () => model,
   })
   await seedSession(rig)

@@ -1,6 +1,11 @@
 import type { CommandRegistry } from '@dltech/atlas-commands'
 import type { ChangeContentStore } from '@dltech/atlas-control'
-import { toThreadId, type ModelPort, type ToolDefinition } from '@dltech/atlas-core'
+import {
+  toThreadId,
+  type ModelPort,
+  type PluginViewFold,
+  type ToolDefinition,
+} from '@dltech/atlas-core'
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import {
@@ -86,6 +91,7 @@ export const makeRig = async (args: {
   commands?: CommandRegistry | undefined
   commandHandlers?: CommandHandlers | undefined
   podCommands?: readonly PodCommandFactory[] | undefined
+  pluginViews?: readonly PluginViewFold[] | undefined
   controlHandlers?: ControlHandlers | undefined
   control?: PodControlClient | undefined
   log?: LogPort | undefined
@@ -172,6 +178,7 @@ export const makeRig = async (args: {
     commands: args.commands,
     commandHandlers: args.commandHandlers,
     podCommands: args.podCommands,
+    pluginViews: args.pluginViews,
     controlHandlers: args.controlHandlers,
     control: args.control,
     changes: args.changes,

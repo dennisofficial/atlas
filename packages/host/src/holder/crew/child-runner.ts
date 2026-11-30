@@ -10,7 +10,8 @@ import type { PodCrew } from '@dltech/atlas-plugin-sdk'
 import { dispatchableScopeKey, ScopedToolDispatcher } from '../../calls/call-scope'
 import { InFlightSteps } from '../../calls/step-detach'
 import type { HeldSessionDeps } from '../held-session-deps'
-import { pluginPodContextOf, pluginToolsOf, resolvedEventsOf } from '../plugin-pod'
+import { pluginPodContextOf, pluginToolsOf } from '../plugin-pod'
+import { resourcesInBag } from '../plugin-resource-state'
 import { podAppendOf } from '../pod-append'
 import { pluginHooksOf, resourceSyncOf } from '../plugin-hooks'
 import { hookedToolsOf } from '../hooked-tools'
@@ -69,8 +70,7 @@ export const childRunnerOf = (args: {
     ctx,
     record: args.parentRecord,
     signal: args.signal,
-    shared: () => resolvedEventsOf(args.parentRecord),
-    whenReady: () => args.parentRecord.eventCache().fullEvents(),
+    shared: () => resourcesInBag(args.parentRecord.eventCache().hostState().pluginViews),
   })
   const hooks: HookChain = pluginHooksOf({
     runtime,

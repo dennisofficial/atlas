@@ -74,13 +74,26 @@ A `PodSlot` declares:
 - `onDaemonEvent(frame)` handles a daemon event; `onDaemonReady({ctx, hello})` runs once per boot.
 
 `ctx` is a `PluginPodContext`. It gives `sessionId`, `workspaceDirectory`, `env()`, `append(drafts)`,
-`notify(event, {key})`, `events()`, `call(op)`, `live(frame)`, `onDaemonEvent(listener)`,
+`notify(event, {key})`, `view(name)`, `history()`, `events()`, `call(op)`, `live(frame)`, `onDaemonEvent(listener)`,
 `daemonCapabilities()`, `log`, and the capabilities `control`, `crew`, `messages`, `classifier`,
 `analytics`, `sessions`, `worktrees`, `resources`. `ctx.daemonCapabilities()` names the op groups the
 daemon of this pod advertises, such as `mcp.request`; read it at call time, because the link says
 hello after the first call. `ctx.analytics.capture({event, properties, links})` sends one product event for the
 session's user. The host adds `session_id` and `thread_id`, or with `links: EAnalyticsLinks.Hashed`
 the hashes `session_hash` and `thread_hash`.
+`ctx.view<T>(name)` reads the fold of a host view in constant time and never touches the log. A
+host view is a `PluginViewFold` that a plugin lists in the optional `hostViews` slot (or the core
+lists: `resources` and `latch`, built by `hostViewsOf({ hostViews, resources })`). The host folds
+it with the rest of its state, stores it in the checkpoint and keys the checkpoint by its
+`name@version`, so a change to a fold bumps `version`. By default a view sees the events that
+`ctx.events()` lists; `events: EPluginViewEvents.Visible` limits it to the visible ones. A resource
+that announces events lists their types in `announces`, because the resources view keeps the latest
+digest of each. Keep each state small, JSON-safe and free of `undefined`: it enters the checkpoint.
+`ctx.history()` resolves to the whole log after the host hydrated it, which reads every page below
+the window; call it only where a reader truly needs history (a lookup by id, an analytics pass) and
+read `ctx.events()` after it resolved. `ctx.events()` throws `LogNotHydratedError` before that.
+`@dltech/atlas-plugin-sdk/testing` has `podLogOf({ views, events })` for a spec context, and
+`viewLogOf`, `foldedViewOf`, `listedByContext`, `visibleOf` to prove a view against its old reader.
 `ctx.crew` is a `PodCrew`: `spawn` with a `group` wakes the parent once, after every member ends,
 `report({text})` answers the parent, and `say`, `stop`, `list` and `resume` act on one sub-agent.
 `ctx.control` is a `PodControl`: `exposePort({port})`, `settingsVersions()`, `memory`,

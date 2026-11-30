@@ -48,7 +48,9 @@ The resource declares the cloud setting `PersonalInstructions`. It watches the p
 
 ### Core tier (`instructionsCoreSlots`)
 
-Declares no events, no views and no commands.
+Declares no events, no views and no commands. It declares one host view, `instructions.nested`
+(`nestedInstructionsView`): the digest of the recorded content of each nested `AGENTS.md`, so the
+`instructions-touch` hook reads it with `ctx.view` and not from the log.
 
 ## Usage
 

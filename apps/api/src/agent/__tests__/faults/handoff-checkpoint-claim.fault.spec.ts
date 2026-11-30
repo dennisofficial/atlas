@@ -1,7 +1,13 @@
-import { chainEvents, toRunId, toThreadId, type RecordEventBody } from '@dltech/atlas-core'
-import { DEFAULT_FOLD_VERSION } from '@dltech/atlas-host'
+import {
+  chainEvents,
+  foldVersionOf,
+  toRunId,
+  toThreadId,
+  type RecordEventBody,
+} from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
+import { registeredHostViews } from '../../registered-plugins'
 import { callIdOf } from './fault-support'
 import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
 import type { HostProcess, ReadEvent } from '../../testing/fault-rig'
@@ -41,7 +47,7 @@ const checkpointRows = async (ctx: HandoffContext) =>
   (
     await ctx.rig.plane.readCheckpoints({
       threadId: ctx.threadId,
-      foldVersion: DEFAULT_FOLD_VERSION,
+      foldVersion: foldVersionOf({ views: registeredHostViews }),
     })
   ).rows
 

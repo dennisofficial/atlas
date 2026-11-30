@@ -164,6 +164,7 @@ export class TakeOver {
         RecordCache.loadMeasured({
           plane: deps.plane,
           threadId: args.threadId,
+          views: deps.pluginViews,
           now: () => deps.timers.now(),
           ...(deps.log === undefined ? {} : { log: deps.log }),
         }),
@@ -185,6 +186,7 @@ export class TakeOver {
       nowIso: () => new Date(deps.timers.now()).toISOString(),
       onLeaseLost: args.onLeaseLost,
       onStepAppended: () => this.forgetFailedStarts(),
+      views: deps.pluginViews,
       preloaded: cache,
       ...(deps.log === undefined ? {} : { log: deps.log }),
     })

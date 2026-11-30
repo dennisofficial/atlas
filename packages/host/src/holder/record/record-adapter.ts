@@ -5,6 +5,7 @@ import {
   type Event,
   type FactRecord,
   type LoopState,
+  type PluginViewFold,
   type RunId,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -19,7 +20,7 @@ import { prepareBatch } from './record-batch'
 import { LeaseLostError } from './lease-lost-error'
 import { postedInputAtsOf, bytesOf } from './record-adapter-parts'
 import { CheckpointWriter, ECheckpointReason } from './checkpoint-writer'
-import { DEFAULT_FOLD_VERSION, RecordCache } from './record-cache'
+import { foldVersionOfArgs, RecordCache } from './record-cache'
 import { factsOfKindIn } from './record-facts'
 import { type PictureStore } from './record-pictures'
 import { abortErrorOf, type AppendBody } from './append-drafts'
@@ -55,6 +56,7 @@ export type SessionRecordArgs = {
   pictures?: PictureStore | undefined
   blobSpillBytes?: number | undefined
   preloaded?: RecordCache | undefined
+  views?: readonly PluginViewFold[] | undefined
   foldVersion?: string | undefined
   windowed?: boolean | undefined
   appendRetryMs?: number | undefined
@@ -95,7 +97,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
       plane: args.plane,
       threadId: args.threadId,
       epoch: args.epoch,
-      foldVersion: args.foldVersion ?? DEFAULT_FOLD_VERSION,
+      foldVersion: foldVersionOfArgs(args),
       source: cache,
       timers: args.timers,
       loadedAtSeq: cache.checkpointAtSeq(),
@@ -111,6 +113,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
         plane: args.plane,
         threadId: args.threadId,
         log: args.log,
+        views: args.views,
         foldVersion: args.foldVersion,
         windowed: args.windowed,
       }))

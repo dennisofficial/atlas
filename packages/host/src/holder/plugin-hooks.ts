@@ -1,11 +1,12 @@
 import { HookChain, type HookChainArgs } from '@dltech/atlas-agent'
-import { projectDirectoryOfState, type RecordEvent, type ToolDeclaration } from '@dltech/atlas-core'
+import { projectDirectoryOfState, type ToolDeclaration } from '@dltech/atlas-core'
 import { mergeHooks, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { deferredListingHook } from './deferred-listing'
 import { MirrorPlanHook } from './plan-mirror'
 import { pluginResourcesClosedHook, pluginResourcesHook } from './plugin-resources'
 import { ResourceSync } from './plugin-resource-sync'
+import type { SharedResources } from './plugin-resource-state'
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
 
@@ -21,8 +22,7 @@ export const resourceSyncOf = (args: {
   ctx: PluginPodContext
   record: SessionRecord
   signal: AbortSignal
-  shared?: (() => readonly RecordEvent[]) | undefined
-  whenReady?: (() => Promise<unknown>) | undefined
+  shared?: SharedResources | undefined
 }): ResourceSync | undefined => {
   const resources = args.runtime.plugins?.pod.resources ?? []
   if (resources.length === 0) return undefined
@@ -45,9 +45,7 @@ export const resourceSyncOf = (args: {
       }),
     signal: args.signal,
   })
-  void (args.whenReady?.() ?? Promise.resolve()).then(() => {
-    if (!args.signal.aborted) sync.start()
-  })
+  if (!args.signal.aborted) sync.start()
   return sync
 }
 

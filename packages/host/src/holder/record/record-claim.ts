@@ -12,6 +12,7 @@ import {
   windowFloorOf,
   type HostState,
   type LogHead,
+  type PluginViewFold,
   type RecordEvent,
   type ThreadId,
   type VisibilityState,
@@ -26,6 +27,7 @@ export type ClaimPort = {
   plane: ControlPlane
   threadId: ThreadId
   foldVersion: string
+  views: readonly PluginViewFold[]
   windowed: boolean
   meter: RecordLoadMeter
   resolveBlobsOf(events: readonly RecordEvent[]): Promise<void>
@@ -75,6 +77,7 @@ const foldBatch = async (args: {
       foldHostState({
         state,
         frame,
+        views: port.views,
         events: slice.map((event) => (memberSet.has(event) ? port.resolvedEvent(event) : event)),
       }),
     )

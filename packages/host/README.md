@@ -95,7 +95,11 @@ only what it can rebuild or drop.
   the hash chain, its digest and the fold version) and folds only the suffix after it into a
   `HostState`; with no usable row it folds the whole log. It keeps a window of events from
   `windowFloorOf(state)`, loaded after the claim (`ready()`), and `fullEvents()` for the readers
-  that need the whole history. The model context (the visible events from the floor) loads on its
+  that need the whole history. `SessionHolderArgs.pluginViews` carries the registered host views:
+  the claim, `RecordCache.extend` and the checkpoint fold them into `HostState.pluginViews`, the
+  checkpoint rows are keyed by `foldVersionOf({views})`, and `ctx.view(name)` reads them. A turn
+  never hydrates the log; `ctx.history()` does, once per claim, for the plugin readers that name
+  it (see the plugin READMEs). The model context (the visible events from the floor) loads on its
   own (`loopsReady()`), so assembly never waits for the holder events below the head. The claim
   reads in pages of 250 events, folds in slices of 500 and yields to the event loop between them,
   and hashes with `node:crypto`. A history edit reloads the state (`reloadAfterEdit`). Hosts keep

@@ -7,11 +7,12 @@ import {
   queuedSinceOf,
   resolveBody,
   blobRefsOf,
-  stepHostState,
+  stepHostStateWith,
   type Event,
   type HostState,
   type LogHead,
   type LoopState,
+  type PluginViewFold,
   type RecordEvent,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -35,9 +36,17 @@ import { RecordWindow } from './record-window'
 
 export const DEFAULT_FOLD_VERSION = foldVersionOf({ views: [] })
 
+const NO_VIEWS: readonly PluginViewFold[] = []
+
+export const foldVersionOfArgs = (args: {
+  foldVersion?: string | undefined
+  views?: readonly PluginViewFold[] | undefined
+}): string => args.foldVersion ?? foldVersionOf({ views: args.views ?? NO_VIEWS })
+
 export type RecordCacheArgs = {
   plane: ControlPlane
   threadId: ThreadId
+  views?: readonly PluginViewFold[] | undefined
   foldVersion?: string | undefined
   windowed?: boolean | undefined
 }
@@ -112,7 +121,8 @@ export class RecordCache {
     const claimed = await claimRecord({
       plane: this.args.plane,
       threadId: this.args.threadId,
-      foldVersion: this.args.foldVersion ?? DEFAULT_FOLD_VERSION,
+      foldVersion: foldVersionOfArgs(this.args),
+      views: this.args.views ?? NO_VIEWS,
       windowed: this.args.windowed ?? true,
       meter: this.meter,
       resolveBlobsOf: (events) => this.resolveBlobsOf(events),
@@ -295,7 +305,11 @@ export class RecordCache {
       if (event.seq <= this.state.atSeq) continue
       if (editsHistory(event)) this.needsReload = true
       const resolved = this.resolvedEvent(event)
-      this.state = stepHostState(this.state, resolved)
+      this.state = stepHostStateWith({
+        state: this.state,
+        event: resolved,
+        views: this.args.views ?? NO_VIEWS,
+      })
       if (!isWindowMember({ visibility: this.state.visibility, event })) continue
       this.window.push({ event, resolved, visible: isVisible(this.state.visibility, event) })
       this.hydrated?.push(event)

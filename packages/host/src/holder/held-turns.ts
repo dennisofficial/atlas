@@ -44,7 +44,6 @@ export type TurnLog = {
     'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince' | 'ready'
   >
   checkpoint?(): Pick<CheckpointWriter, 'request'>
-  hydrate?(): Promise<unknown>
 }
 
 type StartedTurn = { turnId: string; recorded: Promise<void> }
@@ -57,7 +56,6 @@ export const startHeldTurn = (args: {
   runner: LoopTurnRunner
   threadId: ThreadId
   resume: boolean
-  hydrateFirst: boolean
   queuedAt?: string | undefined
   refreshBranches(): void
   onFault(): void
@@ -70,7 +68,6 @@ export const startHeldTurn = (args: {
       threadId: args.threadId,
       pause: args.pause,
       resume: args.resume,
-      hydrateFirst: args.hydrateFirst,
       ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
     })
     .then(() => {
@@ -105,7 +102,6 @@ export class HeldTurns {
     threadId: ThreadId
     pause: PauseSignal
     resume: boolean
-    hydrateFirst?: boolean | undefined
     queuedAt?: string | undefined
   }): Promise<void> {
     this.turnAborted = ETurnAborted.Other
@@ -117,7 +113,6 @@ export class HeldTurns {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
       this.reportTurnStarted()
-      if (args.hydrateFirst === true) await args.record.hydrate?.()
       const outcome = args.resume
         ? await args.runner.resume({
             threadId: args.threadId,

@@ -8,49 +8,27 @@ import type { SessionRecord } from '../record/record-adapter'
 import { ORPHAN_INTERRUPTED, STOPPED_BY_OPERATOR } from '../turn-boundary'
 import { FakeLog, THREAD, depsOf, openTurnIn } from './turn-log-fixture'
 
-const runnerOf = (order: string[]): LoopTurnRunner =>
+const runnerOf = (): LoopTurnRunner =>
   ({
     runTurn: async () => {
-      order.push('run')
       return { status: ETurnStatus.Completed, runId: toRunId('run-1') }
     },
   }) as unknown as LoopTurnRunner
 
-const drive = (args: { log: FakeLog; hydrateFirst: boolean; order?: string[] }) =>
+const drive = (args: { log: FakeLog }) =>
   new HeldTurns(depsOf()).drive({
-    runner: runnerOf(args.order ?? []),
+    runner: runnerOf(),
     record: args.log,
     threadId: THREAD,
     pause: new PauseSignal(),
     resume: false,
-    hydrateFirst: args.hydrateFirst,
   })
 
 describe('a turn does not wait for the record window below the head', () => {
-  it('runs a turn without hydrating the log when no plugin reads it', async () => {
-    const log = new FakeLog(THREAD, openTurnIn('turn-1'))
-
-    await drive({ log, hydrateFirst: false })
-
-    expect(log.hydrateCalls).toBe(0)
-  })
-
-  it('hydrates the log before the turn runs when plugins read it', async () => {
-    const log = new FakeLog(THREAD, openTurnIn('turn-1'))
-    const order: string[] = []
-    log.hydrate = async () => {
-      order.push('hydrate')
-    }
-
-    await drive({ log, hydrateFirst: true, order })
-
-    expect(order).toEqual(['hydrate', 'run'])
-  })
-
   it('ends a completed turn without loading the window', async () => {
     const log = new FakeLog(THREAD, openTurnIn('turn-1'))
 
-    await drive({ log, hydrateFirst: false })
+    await drive({ log })
 
     expect(log.appended.map((draft) => draft.type)).toEqual(['turn-ended'])
     expect(log.readyCalls).toBe(0)

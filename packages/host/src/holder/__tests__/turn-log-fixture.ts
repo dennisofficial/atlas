@@ -47,11 +47,6 @@ export class FakeLog implements TurnLog {
   headSeq = 1
   queued: string | null = null
   readyCalls = 0
-  hydrateCalls = 0
-
-  async hydrate(): Promise<void> {
-    this.hydrateCalls += 1
-  }
 
   constructor(
     readonly threadId: ThreadId = THREAD,

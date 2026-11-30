@@ -29,6 +29,10 @@ its roster view.
 
 ## Capabilities
 
+### Read the open shells
+
+- `openShellsView`, `OPEN_SHELLS_VIEW`, `lostShellsIn(state)`: a host view with the shells that started and never ended. The reconcile at a claim reads it with `ctx.view`; a lookup by shell id (`hasStarted`, `hasEnded`, `startedOf`) reads `ctx.history()`.
+
 ### Read the roster
 
 - `shellsView`: the view fold with the name `shells`.
