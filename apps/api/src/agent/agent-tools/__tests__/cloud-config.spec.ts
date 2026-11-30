@@ -186,7 +186,9 @@ describe('CloudConfigTool', () => {
       contents: 'DOTENV_PRIVATE_KEY=abc',
       grant: 'dotenvx',
     })
-    expect(textOf(set)).toBe('Set file mount .env.keys. It is written on the next sandbox start.')
+    expect(textOf(set)).toBe(
+      'Set file mount .env.keys. It is written to the sandbox at the start of the next turn.',
+    )
     expect(fake.mounts.get('.env.keys')).toEqual({
       contents: 'DOTENV_PRIVATE_KEY=abc',
       mode: 0o600,

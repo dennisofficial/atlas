@@ -40,7 +40,7 @@ const description = [
   'disable keeps the transport of a server and stops it loading.',
   'enable re-enables a server that still carries a transport.',
   'proxy runs the server on your Mac instead of in the sandbox.',
-  'Changes apply on the next sandbox start.',
+  'Changes apply at the start of the next turn.',
 ].join(' ')
 
 const keysNote = (args: { label: string; record: Record<string, string> | undefined }): string => {
@@ -69,7 +69,7 @@ const need = (args: { value: string | undefined; field: string }): string | Tool
 
 const isFailure = (value: string | ToolOutcome): value is ToolOutcome => typeof value !== 'string'
 
-const APPLIES = 'It applies on the next sandbox start.'
+const APPLIES = 'It applies at the start of the next turn.'
 
 const change = async (args: {
   client: McpConfigClient
