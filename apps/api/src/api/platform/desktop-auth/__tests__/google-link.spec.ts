@@ -5,7 +5,7 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { z } from 'zod'
 import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { returnCookieOf } from '../../../../agent/browser-return/cookie'
+import { returnCookieOf } from '../../../../agent'
 import { EnvService } from '../../../../_core/config/env/env.service'
 
 const ORIGIN = 'http://localhost:3400'
