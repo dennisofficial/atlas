@@ -1,15 +1,10 @@
 import {
   notifyDecisionOf,
+  type TurnNotifyFacts,
   notifyMomentOf,
-  operatorTurnOf,
-  pendingWorkOf,
   sessionStatusOf,
-  toLoopEvent,
   type ESessionStatus,
-  type Event,
-  type PendingWork,
   type TurnNotify,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import { logFieldsOf } from '@dltech/atlas-observability'
 
@@ -17,21 +12,7 @@ import type { HeldSessionDeps } from './held-session-deps'
 import type { TurnLog } from './held-turns'
 import type { TurnEnding } from './turn-boundary'
 
-export type TurnNotifyFacts = {
-  pending: readonly PendingWork[]
-  operatorTurn: boolean
-}
-
-const loopEventsOf = (events: readonly RecordEvent[]): Event[] =>
-  events.flatMap((event) => {
-    const loop = toLoopEvent({ event })
-    return loop === undefined ? [] : [loop]
-  })
-
-export const turnNotifyFactsOf = (args: { events: readonly RecordEvent[] }): TurnNotifyFacts => ({
-  pending: pendingWorkOf({ events: loopEventsOf(args.events) }),
-  operatorTurn: operatorTurnOf({ events: args.events }),
-})
+export { turnNotifyFactsOf, type TurnNotifyFacts } from '@dltech/atlas-core'
 
 export const turnNotifyRowOf = (facts: TurnNotifyFacts): TurnNotify => ({
   pending: [...new Set(facts.pending.map((work) => work.kind))],
