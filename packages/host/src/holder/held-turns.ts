@@ -137,19 +137,13 @@ export class HeldTurns {
         })
         return
       }
-      const outcome = args.resume
-        ? await args.runner.resume({
-            threadId: args.threadId,
-            signal: this.turnAbort.signal,
-            pause: args.pause,
-            ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
-          })
-        : await args.runner.runTurn({
-            threadId: args.threadId,
-            signal: this.turnAbort.signal,
-            pause: args.pause,
-            ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
-          })
+      const run = {
+        threadId: args.threadId,
+        signal: this.turnAbort.signal,
+        pause: args.pause,
+        ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
+      }
+      const outcome = args.resume ? await args.runner.resume(run) : await args.runner.runTurn(run)
       await this.endTurn({
         record: args.record,
         turnId,
