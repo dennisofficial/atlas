@@ -1,5 +1,6 @@
 export const AGENT_HOST_ENV = Symbol('AGENT_HOST_ENV')
 export const LOG = Symbol('AGENT_HOST_LOG')
+export const MEMORY_GAUGE = Symbol('AGENT_HOST_MEMORY_GAUGE')
 export const POOL = Symbol('AGENT_HOST_POOL')
 export const DB = Symbol('AGENT_HOST_DB')
 export const CIPHER = Symbol('AGENT_HOST_CIPHER')

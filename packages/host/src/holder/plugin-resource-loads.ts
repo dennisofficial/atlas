@@ -1,4 +1,9 @@
-import { canonicalJson, latestResourceOf, type RecordEvent } from '@dltech/atlas-core'
+import {
+  canonicalJson,
+  latestResourceOf,
+  repeatsLatestOf,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
@@ -48,7 +53,8 @@ export const draftsOf = <T>(args: {
   value: T
   fingerprint: string
 }): Appended[] => {
-  const latest = latestResourceOf({ events: args.ctx.events(), resource: args.resource.name })
+  const events = args.ctx.events()
+  const latest = latestResourceOf({ events, resource: args.resource.name })
   const unchanged =
     latest !== undefined &&
     scopeOf(latest.fingerprint) === scopeOf(args.fingerprint) &&
@@ -64,7 +70,9 @@ export const draftsOf = <T>(args: {
             value: args.value,
           },
         ]),
-    ...(args.resource.announce?.(args.value, args.ctx) ?? []),
+    ...(args.resource.announce?.(args.value, args.ctx) ?? []).filter(
+      (draft) => !repeatsLatestOf({ events, draft }),
+    ),
   ]
 }
 

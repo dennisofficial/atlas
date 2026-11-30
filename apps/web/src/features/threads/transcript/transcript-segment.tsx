@@ -52,11 +52,13 @@ export function SegmentView({
   now,
   onOpenChanges,
   resume,
+  hint,
 }: {
   segment: Segment
   now: number
   onOpenChanges: ((path: string) => void) | null
   resume: TranscriptResume | null
+  hint?: string | undefined
 }) {
   const messageId =
     segment.kind === ESegmentKind.Message ? eventIdOfEntryKey(segment.item.id) : null
@@ -105,7 +107,12 @@ export function SegmentView({
   )
   return (
     <>
-      <WorkSummary duration={duration} running={segment.running} stepCount={segment.stepCount}>
+      <WorkSummary
+        duration={duration}
+        running={segment.running}
+        stepCount={segment.stepCount}
+        {...(hint === undefined ? {} : { hint })}
+      >
         {segment.items.map((item) => (
           <WorkItem key={item.id} item={item} onOpenChanges={onOpenChanges} />
         ))}

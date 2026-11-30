@@ -9,6 +9,7 @@ import type { RedisLiveFrames } from '../bus/redis-live-frames'
 import { ControlModule } from './control.module'
 import type { FollowStack } from './follow-stack'
 import { HolderModule } from './holder.module'
+import { ProcessMemoryGauge } from './memory-gauge'
 import type { HostWatchService } from './host-watch-service'
 import { RuntimeModule } from './runtime.module'
 import { HostShutdownSequence } from './shutdown-sequence'
@@ -20,6 +21,7 @@ import {
   HOST_WATCH,
   LIVE_FRAMES,
   LOG,
+  MEMORY_GAUGE,
   POD_CALL_BUS,
   POD_METRICS_BUS,
   POOL,
@@ -84,8 +86,15 @@ const shutdownProvider: Provider = {
   ],
 }
 
+const memoryGaugeProvider: Provider = {
+  provide: MEMORY_GAUGE,
+  useFactory: (holder: SessionHolder, log: LogPort): ProcessMemoryGauge =>
+    new ProcessMemoryGauge({ log, heldSessions: () => holder.heldIds().length }),
+  inject: [HOLDER, LOG],
+}
+
 @Module({
   imports: [ControlModule, RuntimeModule, HolderModule],
-  providers: [startupProvider, shutdownProvider],
+  providers: [startupProvider, shutdownProvider, memoryGaugeProvider],
 })
 export class StartupModule {}

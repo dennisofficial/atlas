@@ -212,6 +212,27 @@ describe('unchanged plugin resources', () => {
     ).toEqual(['first', 'resolved'])
   })
 
+  it('does not repeat an unchanged announcement on every new hold', async () => {
+    const announced = () => [{ type: 'probe-observed' as const, label: 'same catalogue' }]
+    const resource = stringResource({
+      name: 'tools',
+      loads: [],
+      value: () => 'one',
+      announce: announced,
+    })
+    const previous = rig({ resources: [resource] })
+    await previous.run()
+    let events = previous.events
+    for (let hold = 0; hold < 3; hold += 1) {
+      const next = rig({ resources: [resource] })
+      next.events.push(...structuredClone(events))
+      await next.run()
+      events = next.events
+    }
+
+    expect(events.filter((event) => event.type === 'probe-observed')).toHaveLength(1)
+  })
+
   it('deduplicates background snapshots without an empty append', async () => {
     const appended: number[] = []
     const turn = rig({

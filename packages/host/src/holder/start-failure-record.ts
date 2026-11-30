@@ -3,6 +3,7 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { readFullInbox } from './held-inbox'
 import type { HeldSessionDeps } from './held-session-deps'
+import type { SessionRecord } from './record/record-adapter'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -93,4 +94,46 @@ export const quarantineOutcome = async (args: {
     permanent: false,
   })
   return recorded ? EHeldOutcome.GaveUp : EHeldOutcome.StartFailed
+}
+
+const recordSeedFailure = async (args: {
+  deps: HeldSessionDeps
+  record: SessionRecord
+  threadId: ThreadId
+  inboxHead: number
+  reason: string
+}): Promise<void> => {
+  await args.record
+    .append({
+      threadId: args.threadId,
+      runId: args.deps.ids.nextRunId(),
+      drafts: [
+        { type: 'workspace-prepare-failed', reason: args.reason, inboxHead: args.inboxHead },
+      ],
+    })
+    .catch((error: unknown) => {
+      args.deps.log?.error({
+        source: 'holder.seed',
+        message: `recording the missing attached files of ${args.deps.sessionId} failed`,
+        ...logFieldsOf({ error }),
+      })
+    })
+}
+
+export const seedFailureOutcome = async (args: {
+  deps: HeldSessionDeps
+  record: SessionRecord
+  threadId: ThreadId
+  epoch: number
+  inboxHead: number
+  reason: string
+}): Promise<EHeldOutcome> => {
+  await recordSeedFailure(args)
+  const gaveUp = await giveUpStarting({
+    deps: args.deps,
+    threadId: args.threadId,
+    epoch: args.epoch,
+    error: new Error(args.reason),
+  })
+  return gaveUp ? EHeldOutcome.GaveUp : EHeldOutcome.Faulted
 }

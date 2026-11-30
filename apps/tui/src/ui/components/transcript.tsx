@@ -44,6 +44,7 @@ function DerivedTranscript(props: {
   reconnecting?: boolean
   updating?: string
   waking?: boolean
+  waitingForSandbox?: boolean
   disconnected?: boolean
   stale?: boolean
   reconnectingSince?: number | null
@@ -241,13 +242,15 @@ function DerivedTranscript(props: {
               outputTokens={turn.outputTokens}
               interrupting={turn.interrupting}
               verb={
-                props.waking === true
-                  ? EWorkingVerb.Waking
-                  : props.reconnecting === true
-                    ? EWorkingVerb.Reconnecting
-                    : turn.reasoning
-                      ? EWorkingVerb.Thinking
-                      : EWorkingVerb.Working
+                props.waitingForSandbox === true
+                  ? EWorkingVerb.WaitingForSandbox
+                  : props.waking === true
+                    ? EWorkingVerb.Waking
+                    : props.reconnecting === true
+                      ? EWorkingVerb.Reconnecting
+                      : turn.reasoning
+                        ? EWorkingVerb.Thinking
+                        : EWorkingVerb.Working
               }
               {...(props.updating === undefined ? {} : { reconnectingAs: props.updating })}
               retry={turn.retry}

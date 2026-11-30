@@ -55,6 +55,28 @@ describe('WorkSummary', () => {
     expect(html).toContain('contain-inline-size')
   })
 
+  it('shows the hint instead of the step count while running', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="2m" running stepCount={3} hint="Waiting for the sandbox to start">
+        <span>child step</span>
+      </WorkSummary>,
+    )
+
+    expect(html).toContain('Waiting for the sandbox to start')
+    expect(html).not.toContain('3 steps')
+  })
+
+  it('ignores the hint once the work finished', () => {
+    const html = renderToStaticMarkup(
+      <WorkSummary duration="2m" stepCount={3} hint="Waiting for the sandbox to start">
+        <span>child step</span>
+      </WorkSummary>,
+    )
+
+    expect(html).toContain('3 steps')
+    expect(html).not.toContain('Waiting for the sandbox to start')
+  })
+
   it('honours defaultOpen over the running default', () => {
     const html = renderToStaticMarkup(
       <WorkSummary duration="33m" defaultOpen>

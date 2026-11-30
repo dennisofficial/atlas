@@ -8,7 +8,12 @@ import type { Attachment } from '@dltech/atlas-core'
 
 import { liveBackgroundOf } from '@dltech/atlas-client/crew'
 import { mergedDraftOf, sessionBootViewOf } from '@dltech/atlas-client/session'
-import { ESessionConnection, isTurnRunning, startFailureOf } from '@dltech/atlas-client/stream'
+import {
+  ESessionConnection,
+  isTurnRunning,
+  startFailureOf,
+  workHintOf,
+} from '@dltech/atlas-client/stream'
 import { turnStartedAtOf } from '@dltech/atlas-client/transcript'
 import { pendingOperatorRequestOf } from '@dltech/atlas-plugin-operator/client'
 
@@ -369,6 +374,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                           failedLabel={failure.failedLabel}
                           pod={null}
                           working={isTurnRunning(snapshot.status)}
+                          workHint={workHintOf(snapshot.status)}
                           turnStartedAt={turnStartedAt}
                           background={background}
                           onRetryBoot={() => void handleRetry()}

@@ -30,6 +30,7 @@ const openTurnStatus = (args: {
   facts: StatusFacts
   live: boolean
   nowMs: number
+  podStarting: boolean
 }): SessionStatus | undefined => {
   const { facts, live, nowMs } = args
   const open = facts.openTurn
@@ -60,6 +61,9 @@ const openTurnStatus = (args: {
     return { state: ESessionStatus.WaitingForOperator, reason: parked.name, since: parked.at }
   }
 
+  if (turn?.type === 'tool-dispatched' && args.podStarting) {
+    return { state: ESessionStatus.WaitingForSandbox, reason: turn.toolName ?? undefined, since }
+  }
   if (turn?.type === 'tool-dispatched') {
     return { state: ESessionStatus.RunningTool, reason: turn.toolName ?? undefined, since }
   }
@@ -86,6 +90,7 @@ export function deriveStatus(args: {
   queuedSince: string | null
   pending?: PendingInputsState | undefined
   messageAfterFailure?: boolean | undefined
+  podStarting?: boolean | undefined
   now: string
 }): SessionStatus {
   const { facts } = args
@@ -113,7 +118,12 @@ export function deriveStatus(args: {
       : workspaceStatusOf({ facts, messageAfterFailure: args.messageAfterFailure })
   if (workspace !== undefined) return workspace
 
-  const open = openTurnStatus({ facts, live: args.live, nowMs: Date.parse(args.now) })
+  const open = openTurnStatus({
+    facts,
+    live: args.live,
+    nowMs: Date.parse(args.now),
+    podStarting: args.podStarting === true,
+  })
   const running = open ?? runningCommandOf(facts)
   if (queuedSince !== null) return running ?? queued
 
