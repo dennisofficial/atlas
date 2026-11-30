@@ -1,7 +1,12 @@
 import { db, type Row } from '@dltech/atlas-db'
 import type { GithubLogger } from './github-log'
-import { ERepoTracking, ETargetOutcome, ETrackingTransport } from '@dltech/atlas-core'
-import { normalizedRepo, repoPattern } from './github-linked-prs'
+import {
+  normalizedPrRepo,
+  ERepoTracking,
+  ETargetOutcome,
+  ETrackingTransport,
+} from '@dltech/atlas-core'
+import { repoPattern } from './github-pr-identity'
 import type { GithubHookLifecycleService } from './github-hook-lifecycle.service'
 import type { TransportSelector } from './github-transport-selector'
 import {
@@ -76,7 +81,7 @@ export async function refreshGithubQueue(args: {
   for (const target of claimed) {
     const held = await renewClaim({ id: target.id, leaseToken: target.leaseToken, now: new Date() })
     if (held === 0) continue
-    const identity = `${normalizedRepo(target.repoFullName)}#${target.prNumber}`
+    const identity = `${normalizedPrRepo(target.repoFullName)}#${target.prNumber}`
     const duplicate = target.prNumber > 0 && attempted.has(identity)
     if (target.prNumber > 0) attempted.add(identity)
     const { attempt, transport } = duplicate
@@ -128,7 +133,7 @@ async function attemptOf(args: {
     return {
       attempt: await args.deps.refresh({
         userId: args.target.userId,
-        repoFullName: normalizedRepo(args.target.repoFullName),
+        repoFullName: normalizedPrRepo(args.target.repoFullName),
         prNumber: args.target.prNumber,
       }),
       transport,
@@ -161,7 +166,7 @@ async function settledMergeOf(
   const state = await stateOf(target)
   if (state === null || state === undefined || state.state !== 'merged') return undefined
   const settled = !(await unsettledHeadExists({
-    repoFullName: normalizedRepo(target.repoFullName),
+    repoFullName: normalizedPrRepo(target.repoFullName),
     prNumber: target.prNumber,
     headSha: state.headSha,
   }))
@@ -174,7 +179,7 @@ async function subscribed(target: Row<'GithubTrackingTarget'>): Promise<boolean>
   if (target.prNumber <= 0) return false
   const row = await db.orm.public.GithubSubscription.where({ prNumber: target.prNumber }).first()
   if (row === null || row === undefined) return false
-  return normalizedRepo(row.repoFullName) === normalizedRepo(target.repoFullName)
+  return normalizedPrRepo(row.repoFullName) === normalizedPrRepo(target.repoFullName)
 }
 
 async function restingOnWebhook(
@@ -186,14 +191,14 @@ async function restingOnWebhook(
     prNumber: target.prNumber,
   }).first()
   if (subscription === null || subscription === undefined || subscription.pollBacked) return false
-  if (normalizedRepo(subscription.repoFullName) !== normalizedRepo(target.repoFullName))
+  if (normalizedPrRepo(subscription.repoFullName) !== normalizedPrRepo(target.repoFullName))
     return false
   return !(await stateIsStale(target))
 }
 
 const stateOf = (target: Row<'GithubTrackingTarget'>) =>
   db.orm.public.GithubPrState.where({
-    repoFullName: normalizedRepo(target.repoFullName),
+    repoFullName: normalizedPrRepo(target.repoFullName),
     prNumber: target.prNumber,
   }).first()
 
@@ -220,7 +225,7 @@ async function verdictOutcomeOf(args: {
   if (state === undefined || state === null || state.state !== 'merged') return undefined
   const mergedAtMs = new Date(state.updatedAt).getTime()
   const unsettled = await unsettledHeadExists({
-    repoFullName: normalizedRepo(args.target.repoFullName),
+    repoFullName: normalizedPrRepo(args.target.repoFullName),
     prNumber: args.target.prNumber,
     headSha: state.headSha,
   })

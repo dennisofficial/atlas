@@ -47,8 +47,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubWebhookInboxService` stores every authentic delivery, keyed by the delivery id, before
   any processing, and retries the ones that never processed.
 - `GithubPrOutboxDispatcher` claims rows, runs them, parks a failure for a retry, and dead-letters
-  one that keeps failing. Rows the retired v1 project queued as `wake` or `thread-signal` are never
-  claimed, so they stay in the table unread.
+  one that keeps failing. Rows of kind `wake` or `thread-signal` are never claimed, so they stay in
+  the table unread.
 - `GithubPrEventMailboxService` keeps one delivery per thread and event, with a lease and an ack.
 - `GithubPrFanoutService` pushes a state change or an event to the client frames of a stream.
 
@@ -57,9 +57,9 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubPrStore` writes a folded pull-request row and appends its event.
 - `GithubPrReconcile`, `GithubPrMergeabilityRefresh` and `applyObservedPull` decide what the row
   says next, and `foldStateOfRow` folds a stored row into the fold state.
-- The per-head verdict ledger announces a verdict once per settlement. `GithubPrHeldGreen` holds
-  a green verdict until a read of the head's check suites shows no queued workflow, and a running
-  read after an announced verdict sends one `ci-restarted` event.
+- The per-head verdict ledger announces a verdict once per settlement. The outbox holds a green
+  verdict until a read of the head's check suites shows no queued workflow. A running read after an
+  announced verdict sends one `ci-restarted` event.
 - `readCommitChecks` and `commitChecksTally` read and tally check runs and statuses,
   `failedChecksOfRows` gives the failed ones, and `pruneCommitChecks({ now })` deletes the rows
   older than the retention window.
@@ -77,8 +77,9 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `prStreamFrames` turns a fan-out attachment into the frames of a PR stream, and
   `GithubPrEventMailboxService` gives its `replayUndelivered`, `replayForThread` and `acknowledge`
   steps.
-- `buildGithubSweeps` builds the poll, hook and webhook-reconcile sweeps over a config, a cipher and
-  a redis port; `dispose` tears the fan-out down.
+- `buildGithubSweeps({ config, cipher, redis })` builds `pollSweeper`, `hookSweep`, `webhookInbox`,
+  `deliveries`, `outbox`, `store` and `fanout` over one request coordinator. `dispose` tears the
+  fan-out down.
 
 ### Connect a user account and read repositories
 

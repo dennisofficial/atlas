@@ -29,15 +29,19 @@ timezone. The routines feature uses it in the web, in the API and in the Trigger
 - `parseCron(expression)`: returns `{ ok: true, cron }` or `{ ok: false, reason }` for a five-field
   cron expression.
 - `parseScheduleText(text)`: returns `{ ok: true, cron }` or `{ ok: false, reason }` for phrases
-  such as "every 15 minutes", "daily at 9am" or "on the 1st of the month".
+  such as "every 15 minutes", "daily at 9am" or "on the 1st of the month". It also accepts a
+  five-field cron text.
+- `Cron`, `ParsedCron`, `ParsedScheduleText`: the parsed value and the two result types.
 - `ECronField`: the five cron fields, `Minute` to `DayOfWeek`.
-- `CronFieldSyntaxError`: thrown by the field expander on a bad field.
+- `CronFieldSyntaxError`: the error for a bad cron field. `parseCron` catches it and returns
+  `ok: false`.
 
 ### Find the next run
 
 - `nextOccurrenceAfter({ cron, after, timezone })`: returns the first `Date` after `after`.
 - `upcomingOccurrences({ cron, after, timezone, count })`: returns the next `count` dates.
-- `CronNeverFiresError`: thrown when the search finds no occurrence, as with February 30.
+- `CronNeverFiresError`: thrown when the search finds no occurrence within five years, as with
+  February 30.
 
 ### Measure a gap
 
@@ -77,10 +81,11 @@ export const nextOccurrenceFrom = (params: {
 
 ## Rules
 
-- Pass an IANA timezone name, such as `Europe/Berlin`. Do not pass an offset.
+- Pass an IANA timezone name, such as `Europe/Berlin`. Do not pass an offset. An unknown name
+  makes the search throw a `RangeError`.
 - Treat `ok: false` as a message for the operator. The `reason` text is ready to show.
 - The package has no dependency. Do not add I/O or a clock to it.
 
 ## See also
 
-- `docs/slices/` documents the routines feature that uses this package.
+- `docs/slices/08-routines.md` for the routines feature that uses this package.

@@ -22,46 +22,48 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-11-27.
-1. **`changed: env` still reruns ~90 api specs on about half the shards.** On the PR rerun
-   (run 45997420162, attempt 2) shards 3, 4, 7 and 8 reused everything, but shards 1, 2, 5 and 6
-   each reran 86–92 specs, compared with the attempt-1 pass of the same shard 7 minutes before.
-   These specs enumerate `process.env`, so some variable differs between runner VMs. Unconfirmed
-   guess: the runner's `STATS_*` flags. First make an env miss name the variables whose presence
-   changed (`store.ts` `firstChangedInput`), then add the culprit to `SESSION_ONLY_ENV`.
-2. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
-   45988514717, shard 6: an AccessExclusiveLock against an AccessShareLock, so two specs share
-   tables in the test database. Find the spec that truncates or drops while it reads.
-3. **34 specs are never cached** because they start a child process: `bunx prisma db sign` (about
-   12 db-backed api and `packages/db` specs), `ssh-keygen` (6 ssh-signing-key specs), git and `sh`
-   in the daemon specs. Measure what they cost each run, then pick the largest.
-4. **Scan specs go stale under CI's incremental run.** `no-chrome-overrides.spec.ts` went red with
+Ordered by value. Each item fits in one sitting. Rechecked 2026-11-30.
+1. **A change to any core file reruns ~1,450 specs.** On main 46372200888, 1,449 of 2,194 reruns
+   named `packages/core/src/record/index.ts` (2 added export lines); on 46370415811, 1,068 named
+   `record/workspace.ts` (1 line). Specs import the `@dltech/atlas-core` barrel, and
+   `import-graph.ts` traces whole files, so every core file is an input of every core importer.
+   A fix traces named imports through `export *`/`export {}` chains to the defining files. Risk: a
+   module-level side effect in an untraced file goes unseen; prove it on a core-only change first.
+2. **`handoff-resume.fault.spec.ts` "survives host A being SIGKILLed" timed out** (34s, "timed out
+   waiting for host a to consume the resume command") on main 46355336212, shard 2.
+3. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
+   45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
+   or drops while it reads.
+4. **~40 specs are never cached** because they start a child process: `bunx prisma db sign` (17
+   per run), a `/bin/sh -c if command -v nice` helper (16), `ssh-keygen` (5), `tar` (4). Measure
+   what they cost each run, then pick the largest.
+5. **Scan specs go stale under CI's incremental run.** `no-chrome-overrides.spec.ts` went red with
    #2645 while main CI stayed green. Likely cause: it reads sources through `Bun.Glob`/`Bun.file`,
    which the recorder (`packages/bun-test-incremental/src/fs-env-recorder.ts`, `node:fs` only)
    does not see. Confirm first.
-5. **Real-clock upper bounds (flaky).** `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
+6. **Real-clock upper bounds (flaky).** `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
    `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
-   `plugin-resources-turn-start.spec.ts:105,136`; new: daemon `service-ready-exit.spec.ts:36`,
+   `plugin-resources-turn-start.spec.ts:105,136`, daemon `service-ready-exit.spec.ts:36`,
    `ops/services/__tests__/port-probe.spec.ts:67`.
-6. **Real sleeps.** Test-only: `workspace-setup.spec.ts` (23s; 15s poll helpers),
+7. **Real sleeps.** Test-only: `workspace-setup.spec.ts` (23s; 15s poll helpers),
    `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
    `agent37-wake-abort.spec.ts:183,199`, `handoff-bash-deadline.fault.spec.ts:74` (2s),
-   `f20b-stop-then-handoff.fault.spec.ts:122` (1.5s, new), `exec-deadline.spec.ts:77` (1.2s),
+   `f20b-stop-then-handoff.fault.spec.ts:122` (1.5s), `exec-deadline.spec.ts:77` (1.2s),
    `handoff-pod-resize-idle.fault.spec.ts:139` (1s), `crew-takeover.spec.ts:354` (600 ms),
    `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
    `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
    `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
-7. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
+8. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
    `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
    `move-v2-tables.spec.ts:221` (180s each); the web prototype mirror pairs.
-8. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
+9. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
    `holder/held-runner.ts:57` `ranQueuedCommand`, `control/src/inbox-ops.ts`,
    `holder/staged-log.ts`, `postgres-digests.ts:12` `likePatternOf`.
-9. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
-   the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
-   `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
-10. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
+10. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
+    the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
+    `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
+11. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
 
 ## Ruled out — do not re-investigate
 
@@ -77,6 +79,10 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-11-27.
 - **The 13 `adapter.available ? describe : describe.skip` gates** in
   `packages/harness/src/shells/__tests__/` are a deliberate platform seam.
 - **No vault KDF cost in `packages/harness/src/cloud/__tests__/`.** It was retry backoff.
+- **`changed: env` reruns are gone** (former backlog 1): 0 and 2 specs on the last two main runs.
+- **Main reds of 2026-11-30 are fixed or infra:** `projects-api.spec.ts:69` and the happy-dom
+  unregister in `thread-transcript-footer.spec.tsx` were fixed in #3246; shard 2 of 46370415811
+  failed before tests on a Docker port bind (55442 in use).
 - **`agent-boundary.spec.ts`** is green on main since 2026-11-23.
 - **The overlay stale-frame guard** is checked twice (`overlay-watcher.ts:98,146`); a single-guard
   mutation stays green by design, both broken turns `overlay-ordering.spec.ts` red.
@@ -93,6 +99,16 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-11-27.
 - **Convention drift:** no `.test.ts(x)`, no Vitest outside `evals/`, `noFocusedTests` blocks
   focused tests. Specs outside `__tests__/` are sanctioned by `apps/api/AGENTS.md`.
 
+
+## 2026-11-30
+
+- **Every tui spec reran on every core change.** The tui preload `test-home-setup.ts` imported
+  `ATLAS_HOME_ENV` from the core barrel, so all 545 core files sat in the tui project's cache key:
+  0 of 328 tui files reused on 7 of the last 8 main runs. It now names the variable itself. Local
+  proof, one-line edit of `core/src/record/index.ts`: before 0/329 reused, after 56/329 (~3s).
+- New `test-home-setup.spec.ts` checks the throwaway home through core's `atlasHomeFrom` and keeps
+  the preload free of workspace imports. 3 mutations, each red. Listed in the PR.
+- Main test job, last 4 runs: 2m28s–4m24s per shard, slowest package api (92–109s per shard).
 
 ## 2026-11-27
 

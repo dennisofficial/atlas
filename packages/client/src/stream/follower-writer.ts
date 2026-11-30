@@ -1,7 +1,7 @@
 import type { SessionLog } from './session-log'
 import { createSessionLogWriter, type SessionLogWriter } from './session-log-writer'
 import type { SessionWindow } from './session-window'
-import type { StreamScheduler } from './stream-ports'
+import type { StreamScheduler, WriteFailureTally } from './stream-ports'
 
 const SAVE_INTERVAL_MS = 1_000
 
@@ -15,9 +15,14 @@ export const createFollowerLogWriter = (args: {
   sessionId: string
   scheduler: StreamScheduler
   windowOf: () => SessionWindow
+  writeFailures?: WriteFailureTally | undefined
 }): FollowerLogWriter => {
   const { scheduler } = args
-  const writer = createSessionLogWriter({ log: args.log, sessionId: args.sessionId })
+  const writer = createSessionLogWriter({
+    log: args.log,
+    sessionId: args.sessionId,
+    writeFailures: args.writeFailures,
+  })
   let lastSavedAt: number | undefined
   let saveTimer: unknown
 

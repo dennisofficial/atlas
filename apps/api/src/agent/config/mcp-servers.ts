@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { MCP_SERVER_COLUMNS } from '../../_lib/mcp-server-columns'
 import { sameServerUrl } from '../mcp-oauth/seal'
 import { databaseUrlWithTls } from './database-url'
-import { readAgentHostEnv } from './env'
+import type { AgentHostEnv } from './env'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 
 const QUERY_TIMEOUT_MS = 10_000
@@ -155,8 +155,9 @@ export class McpServerReader {
   }
 }
 
-const readerOfEnv = (): McpServerReader => {
-  const env = readAgentHostEnv()
+const readerOfEnv = (
+  env: Pick<AgentHostEnv, 'databaseUrl' | 'secretsEncryptionKey'>,
+): McpServerReader => {
   const pool = createPool(databaseUrlWithTls(env.databaseUrl), {
     queryTimeoutMs: QUERY_TIMEOUT_MS,
   })
@@ -166,11 +167,13 @@ const readerOfEnv = (): McpServerReader => {
   })
 }
 
-export const mcpServerPort = (): McpConfigPort => {
+export const mcpServerPort = (
+  env: Pick<AgentHostEnv, 'databaseUrl' | 'secretsEncryptionKey'>,
+): McpConfigPort => {
   let reader: McpServerReader | undefined
   return {
     read: async (session) => {
-      reader ??= readerOfEnv()
+      reader ??= readerOfEnv(env)
       return await reader.read(session)
     },
   }

@@ -42,14 +42,16 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   holds a step from its stream to the write that records it, and `whenStepSettled` reports when no
   such step is settling: that is the wait a drain takes, so the reply that streamed lands before the
   lease goes back and tool work never holds it.
+  A tool call that throws `CallHandedOffError` also ends the turn `relocation-paused`.
 - `TurnDeps.uploads`: a `SaidUploadsPort` places the files of a said message on disk. The loop asks it only for the files the log holds no placement fact for, and appends one `upload-placement` fact per placed file through `AgentRecordPort.appendFacts`.
 
 ### Trace a turn
 
 - `tracedTurnDeps(deps)`: wraps the model, the record, the retry, the intake and the loop watch of
   a `TurnDeps`, so each call is a span. It returns the deps unchanged when `deps.trace` is absent.
-- `traceTurn({ trace, model, record, threadId, entry, firstToken, run })`: runs one turn as the
-  root `turn` span. `entry` is `ETurnEntry.Start` or `ETurnEntry.Resume`.
+- `traceTurn({ trace, model, record, threadId, entry, queuedAt?, firstToken?, run })`: runs one turn as the
+  root `turn` span. `entry` is `ETurnEntry.Start` or `ETurnEntry.Resume`. `queuedAt` is the ISO time that
+  starts the `queuedMs` wait on the span, when the log holds no prompt time.
 - `TurnDeps.trace`, `TurnDeps.firstToken`: the tracer, and the clock that stamps `firstTokenMs` on
   the turn span.
 
@@ -94,6 +96,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   and find an admission block in a cause chain.
 - `OPERATOR_STOP_REASON`: the abort reason that marks a turn stopped by the operator.
 - `guardRepeatLoop({...})`, `MAX_LOOP_CUTS_PER_TURN`: stop a loop that repeats itself.
+- `TurnDeps.watchLoop`: a `LoopWatch` that judges the events before each model step. `jevLoopWatch({ decisions, enabled })` builds one from a `DecisionPort`. It returns an `ELoopWatch` verdict: `looping`, `clear`, `no-verdict` or `unreachable`. It returns `clear` while `enabled()` is false.
 
 ### Settle and report
 

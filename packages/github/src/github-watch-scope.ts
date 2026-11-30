@@ -1,5 +1,5 @@
 import { db } from '@dltech/atlas-db'
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 
 /**
  * The watch scope is what keeps a pull request on screen: a live GithubSubscription (a session or
@@ -9,7 +9,7 @@ import { normalizedRepo } from './github-pr-identity'
  * expiry, and it is what the states stream and the session views replay from. Nothing else
  * decides what Atlas shows, so a delivery outside it carries no state any watcher would read.
  *
- * Every repo the four tables key on is written through `normalizedRepo`, so the lookup is plain
+ * Every repo the four tables key on is written through `normalizedPrRepo`, so the lookup is plain
  * equality on the lower-cased name and rides each table's `repoFullName` index instead of an
  * `ilike` scan.
  */
@@ -42,7 +42,7 @@ export async function inWatchScope(scope: WatchScope): Promise<boolean> {
   const headSha = scope.headSha ?? ''
   if (prNumbers.length === 0 && heads.length === 0 && headSha === '') return true
 
-  const repoFullName = normalizedRepo(scope.repoFullName)
+  const repoFullName = normalizedPrRepo(scope.repoFullName)
   const now = new Date().toISOString()
 
   const rows = await db.query(
@@ -55,7 +55,7 @@ export async function inWatchScope(scope: WatchScope): Promise<boolean> {
           AND ${headSha} <> ''
       ), heads AS (
         SELECT head."repoFullName", head."branch"
-        FROM jsonb_to_recordset(${JSON.stringify(heads.map((head) => ({ repoFullName: normalizedRepo(head.repoFullName), branch: head.branch })))}::jsonb) AS head("repoFullName" text, "branch" text)
+        FROM jsonb_to_recordset(${JSON.stringify(heads.map((head) => ({ repoFullName: normalizedPrRepo(head.repoFullName), branch: head.branch })))}::jsonb) AS head("repoFullName" text, "branch" text)
       )
       SELECT EXISTS (
         SELECT 1 FROM pulls, LATERAL (

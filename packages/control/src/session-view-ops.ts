@@ -134,18 +134,24 @@ export const rebuildFromLog = async (args: {
 export const branchRowsOf = (args: {
   sessionId: string
   events: readonly RecordEvent[]
-}): SessionBranchRow[] =>
-  args.events.flatMap((event) =>
-    event.type === 'branches-observed'
-      ? workedHeadsOf({ observation: event, base: event.base ?? null }).map((head) => ({
-          sessionId: args.sessionId,
-          headRepo: head.headRepo,
-          branch: head.branch,
-          firstSeenSeq: event.seq,
-          firstSeenAt: event.at,
-        }))
-      : [],
-  )
+}): SessionBranchRow[] => {
+  const firstSeen = new Map<string, SessionBranchRow>()
+  for (const event of args.events) {
+    if (event.type !== 'branches-observed') continue
+    for (const head of workedHeadsOf({ observation: event, base: event.base ?? null })) {
+      const key = JSON.stringify([head.headRepo, head.branch])
+      if (firstSeen.has(key)) continue
+      firstSeen.set(key, {
+        sessionId: args.sessionId,
+        headRepo: head.headRepo,
+        branch: head.branch,
+        firstSeenSeq: event.seq,
+        firstSeenAt: event.at,
+      })
+    }
+  }
+  return [...firstSeen.values()]
+}
 
 const persistIn = async (args: {
   tx: ControlTx

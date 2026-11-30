@@ -47,14 +47,13 @@ frontmatter. The model sees the model-invocable skills in its system prompt and 
   `SKILL_SUGGEST_SHORTLIST` skills, the classifier state and one `noul` question per skill. Nothing
   when no skill overlaps.
 - `skillSuggestionOf({ answers, names })`: the winner, or nothing when the best is below
-  `SKILL_SUGGEST_FITS_THRESHOLD` or the runner-up is within `SKILL_SUGGEST_MARGIN`.
+  `SKILL_SUGGEST_FITS_THRESHOLD`, the runner-up is within `SKILL_SUGGEST_MARGIN`, or an answer is missing or not a probability.
   `skillSuggestionBlockOf` writes `skill: <name> — <score>`.
 
 ### Built-in skills
 
-The source of the five built-in skills is `plugins/skills/skills`, in this package. `bun run generate` compiles it into
-`src/pod/builtin.generated.ts`, `src/pod/builtin-files.generated/` and `src/catalogue/catalogue.generated.ts`.
-- `BUILT_IN_SKILLS`: the `SKILL.md` text and resource files of each built-in skill. The pod tier uses it; the package does not export it.
+The source of the five built-in skills is `plugins/skills/skills`. Run `bun run generate` in this package after you change it.
+- `BUILT_IN_SKILL_NAMES`: the names of the built-in skills, from the pod tier.
 - `BUILT_IN_SKILL_CATALOGUE`: the name, the description, the entry digest and the digested resource files of each built-in skill. The API serves it.
 - `builtInSkills`, `builtInSkillEntry`, `builtInSkillNames`, `isBuiltInSkillName`: lookups over that catalogue.
 - `BUILT_IN_SKILL_SPECS`: the user-invocable built-in skills, parsed from `SKILL.md` by `skillSpecOf`.
@@ -74,16 +73,16 @@ The source of the five built-in skills is `plugins/skills/skills`, in this packa
 | `skill`        | Load the skill named `name`. `arguments` names the subject of the task; `path` reads one file the skill bundles. |
 | `skill_manage` | `install`, `edit` or `delete` a skill in the `user`, `group`, `project` or `repo` layer.                         |
 
-`install` and `edit` need `body`. A cloud `edit` also needs `baseRevision`.
+`install` and `edit` need `body`. `edit` replaces `SKILL.md`, or the file that `path` names in the skill directory. A cloud `edit` also needs `baseRevision`. `install` refuses a cloud skill that already exists.
 
-`skill_manage` writes a repo skill to `<repo>/.agents/skills/<name>/SKILL.md` in the clone of this
-session. The tool refuses to delete a built-in skill, because Atlas compiles that skill into the
+`skill_manage` is a deferred tool. It writes a repo skill to `<repo>/.agents/skills/<name>/SKILL.md` in the clone of this
+session, and refuses the `repo` layer when the session has no clone. The tool refuses to delete a built-in skill, because Atlas compiles that skill into the
 package.
 
 ### The pod slot
 
 `skillsPodOf({ cloud, writes, suggests })` gives the two tools, the `SKILLS_RESOURCE` resource, the
-`skills-suggestion` and `skills-listing` hooks and the pod's `slash` source. `skillsResource(options)`
+`skills-suggestion` and `skills-listing` hooks and the pod's `slash` source. `SKILL_TOOLS` names the two tools. `skillsResource(options)`
 builds the resource alone. It watches `<project>/.agents/skills` and the cloud `Skills` setting,
 and it announces `skills-changed` with the whole catalogue.
 
@@ -105,6 +104,8 @@ logged and the step goes on with no suggestion.
 `skills-listing` runs before each step. It appends the model-invocable skills to the system prompt
 within `SKILL_LISTING_BUDGET_CHARS`. A skill that sets `disable-model-invocation` stays out.
 
+The pod entry also exports `REPO_SKILL_ROOTS` (the repo directories that the resource watches), `SKILL_LISTING_HEADING` (the first line of the listing), `ESkillWriteLayer` and the port types `CloudSkillEntry`, `CloudSkillSource`, `CloudSkillWriter`, `CloudSkillWriteRequest`, `CloudSkillWriteResult` and `SkillScopeName`.
+
 ### The client hook
 
 `skillsClient` gives one hook, `skills-list`, which applies to the `skills-changed` event.
@@ -117,7 +118,7 @@ import { skillsClient } from '@dltech/atlas-plugin-skills/client'
 import { skillsCoreSlots } from '@dltech/atlas-plugin-skills/core'
 import { skillsPodOf } from '@dltech/atlas-plugin-skills/pod'
 
-const cloudSkills = skillCloudPort()
+const cloudSkills = skillCloudPort({ env: hostEnv })
 
 definePlugin({
   name: 'skills',
@@ -133,8 +134,8 @@ definePlugin({
 })
 ```
 
-`skillCloudPort({ db })` is the port factory of the API. It takes an optional `db` handle from the
-caller and binds the cloud skill store. Its `suggests(sessionId)` reads `skills.suggest` (user,
+`skillCloudPort({ env })` is the port factory of the API. It opens the database of the host env, or
+uses a `{ db }` handle from the caller, and binds the cloud skill store. Its `suggests(sessionId)` reads `skills.suggest` (user,
 then group, then project; on by default).
 
 ## Rules

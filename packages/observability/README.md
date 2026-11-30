@@ -52,7 +52,8 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 - Set `root: true` for the first span of a new trace. A non-root span outside an active trace runs
   the callback with `NULL_SPAN_HANDLE` and records nothing.
 - `spanWith(trace, request)`: runs a span when a tracer exists, and runs the work alone when it does
-  not. `NULL_SPAN_HANDLE`, `NullTracer`: the empty implementation.
+  not. `request` is a `SpanRequest`. `NULL_SPAN_HANDLE`, `NullTracer`: the empty implementation.
+- `RecordingTracer` from `/testing`: a `TracePort` that keeps each `RecordedSpan` in `spans`.
 - `ESpan`, `EResourceWait`, `ESpanMark`, `ESpanOutcome`, `ETurnEntry`, `EWake`, `ESpanSpeed`,
   `EFirstAction`, `ESandboxStart`, `EPrepareOutcome`, `EPreparePhase`, `SpanFields`,
   `SpanHandle`: the span vocabulary.
@@ -80,11 +81,13 @@ await trace.span({ name: ESpan.Turn, root: true, run: () => turn() })
 
 ### Use a real exporter
 
-- `serverObservability(args)`, `ServerObservability`, `PosthogTracer`, `PosthogProductAnalytics`,
-  `PosthogTelemetry`. `serverObservability` returns `analytics`, `errors` and `traceFor` over one
-  PostHog client.
-- `telemetryDistinctId(args)`, `persistedTelemetryDistinctId({ atlasHome })`: the stable id, kept in
-  `telemetry.json`.
+- `serverObservability({ version, env? })`, `ServerObservability`, `PosthogTracer`,
+  `PosthogProductAnalytics`, `PosthogTelemetry`. `serverObservability` returns `analytics`, `errors`
+  and `traceFor(distinctId)` over one PostHog client. It returns null implementations when
+  `telemetryEnabled` is false.
+- `telemetryDistinctId({ atlasHome, env? })`: the stable id, kept in `telemetry.json`. It takes the
+  id from `ATLAS_TELEMETRY_IDENTITY` when that value is a UUID.
+- `persistedTelemetryDistinctId({ atlasHome })`: reads the stored id, and never makes one.
 - `Observability`, `nullObservability()`: the pair of ports.
 
 ## Usage

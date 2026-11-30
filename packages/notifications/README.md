@@ -84,7 +84,7 @@ Redis and sends the pushes.
 
 ### Send Web Push
 
-- `webPushTransport({ vapid, send })`: the `web-push` kind. `vapid` is `publicKey`, `privateKey` and `subject`; give `send` a fake in a spec.
+- `webPushTransport({ vapid, send })`: the `web-push` kind. `vapid` is `publicKey`, `privateKey` and `subject`. Give `send` a `WebPushSender` fake in a spec.
 - `deliver` posts `{ type: 'notification', notification }` with a one-day TTL and a topic made from
   the session id, so a second moment replaces the first.
 - `clear` posts `{ type: 'clear', sessionId }`, and skips an Apple push host, which needs a visible
@@ -94,7 +94,7 @@ Redis and sends the pushes.
 
 ### Send Expo push
 
-- `expoTransport({ accessToken, fetch })`: the `expo` kind. `accessToken` is optional; `fetch` takes a fake in a spec.
+- `expoTransport({ accessToken, fetch })`: the `expo` kind. `accessToken` is optional. Give `fetch` an `ExpoFetch` fake in a spec.
 - `deliver` posts an alert with the title, the body, the `categoryId`, the `collapseId` and the
   `threadId` of the session, and the payload data. `sound` is `'default'` unless the notice is
   silent. It sends at most 100 messages per request.
@@ -108,7 +108,7 @@ Redis and sends the pushes.
 
 ### Send Mac push
 
-- `apnsTransport({ keyP8, keyId, teamId, topic, send, clock })`: the `apns-mac` kind. `send` takes a fake in a spec.
+- `apnsTransport({ keyP8, keyId, teamId, topic, send, clock })`: the `apns-mac` kind. Give `send` an `ApnsSender` fake in a spec.
 - `deliver` posts an alert to `api.push.apple.com/3/device/<token>` with `apns-topic`, `apns-push-type: alert` and the session as `apns-collapse-id`, so a second moment replaces the first.
 - `clear` posts `apns-push-type: background` with priority 5 and no alert.
 - The provider token is an ES256 JWT of `{ iss: teamId, iat }` with `{ alg, kid }`, cached for 50 minutes.
@@ -124,6 +124,7 @@ Redis and sends the pushes.
 ### Report presence from a client
 
 - `startPresenceReports({ read, report, subscribe, clock })`: reports on start, on every change and every 30 s while foreground. Returns a stop function. The package touches no DOM.
+- `read` gives a `PresenceState`: the open `sessionId` or `null`, and the `foreground` flag. `clock` has `setInterval` and `clearInterval`.
 
 ## Usage
 

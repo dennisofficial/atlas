@@ -206,7 +206,7 @@ describe('the session follower over the local log', () => {
       appendPage: async (args) => {
         if (failures > 0) {
           failures -= 1
-          throw new Error('quota exceeded')
+          throw Object.assign(new Error('quota exceeded'), { name: 'QuotaExceededError' })
         }
         return inner.appendPage(args)
       },

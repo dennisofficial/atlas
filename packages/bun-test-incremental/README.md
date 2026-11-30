@@ -31,7 +31,8 @@ The package also installs a binary: `bun-test-incremental <plan|force|clear|run>
 ### Read the mode
 
 - `EMode`: `Run`, `Force`, `Plan` and `Clear`.
-- `modeFromEnv(value)`: the mode of a `BUN_TEST_INCREMENTAL` value, or `undefined` when unset.
+- `modeFromEnv(value)`: the mode of a `BUN_TEST_INCREMENTAL` value. It gives `undefined` when the
+  value is unset, empty, `0` or `false`.
 - `loadConfig({ env, cwd })`: the resolved `IncrementalConfig`, or `undefined` when the preload
   is inert.
 - `PRELOAD_PATH`: the absolute path of the preload, for a wrapper script.
@@ -40,7 +41,8 @@ The package also installs a binary: `bun-test-incremental <plan|force|clear|run>
 
 - `plan`: print the decision for each spec, and run nothing.
 - `force`: run every spec and record the results.
-- `clear`: delete the cache directory.
+- `clear`: delete the cache directory, and stop. Given test arguments, it deletes the directory and
+  then runs like `force`. It refuses a directory that the package did not create.
 - `run`: run the selection. It passes the other arguments to `bun test`.
 
 ## Usage
@@ -69,11 +71,17 @@ BUN_TEST_INCREMENTAL=1 bun test
   `BUN_TEST_INCREMENTAL_GLOBAL_INPUTS`. A change to it changes the global key and reruns everything.
 - Put an environment variable name that a spec reads in `BUN_TEST_INCREMENTAL_ENV`, as a
   comma-separated list, to add it to the global key.
+- Put `BUN_TEST_INCREMENTAL_CACHE_DIR` in the environment to move the cache. The default is
+  `.cache/incremental-tests` under the repository root. `BUN_TEST_INCREMENTAL_REPO_ROOT` sets the
+  root when no workspace `package.json` is above the working directory.
 - Put `BUN_TEST_INCREMENTAL_SUMMARY_DIR` in the environment to write one JSON summary for each test
   process: its project, its global key, `reused`, `executed` and `failedFiles`.
 - Each passing record is its own file, named by its content. Restoring several copies of the cache
   into one directory, as each CI shard does, therefore never replaces a newer record with a stale
-  one. A miss caused by a changed input names the pass it was compared to.
+  one. A miss caused by a changed input names the pass it was compared to. The store keeps the four
+  newest passing records of each spec.
+- A spec that starts an unknown program with a repository working directory always runs again. The
+  recorder cannot see what that program reads.
 - Keep `BUN_TEST_INCREMENTAL` out of a nested `bun test` that a spec spawns as the thing under test.
 
 ## See also

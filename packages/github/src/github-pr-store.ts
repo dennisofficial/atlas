@@ -1,4 +1,5 @@
 import {
+  normalizedPrRepo,
   foldPrObservations,
   provenanceAdvancedBetween,
   withDerivedChecks,
@@ -20,7 +21,6 @@ import {
 import { affectedPrsBySha } from './github-delivery-affected'
 import type { GithubPrEventMailboxService } from './github-pr-event-mailbox.service'
 import { mergeFlagsOf, writePrFlags, type PrMergeFlags } from './github-pr-flags'
-import { normalizedRepo } from './github-pr-identity'
 import { lockPrScope, type PrScopeTx } from './github-pr-lock'
 import {
   GithubPrOutboxDispatcher,
@@ -85,7 +85,7 @@ export class GithubPrStore {
     const write = await db.transaction(async (tx) =>
       this.applyWithin({
         ...args,
-        tx: await lockPrScope({ tx, repoFullName: normalizedRepo(args.repoFullName) }),
+        tx: await lockPrScope({ tx, repoFullName: normalizedPrRepo(args.repoFullName) }),
       }),
     )
     await this.dispatch(write.outboxIds)
@@ -94,7 +94,7 @@ export class GithubPrStore {
   }
 
   async applyWithin(args: PrApplyArgs & { tx: PrScopeTx }): Promise<PrScopeApplyResult> {
-    return await this.writeWithin({ ...args, repoFullName: normalizedRepo(args.repoFullName) })
+    return await this.writeWithin({ ...args, repoFullName: normalizedPrRepo(args.repoFullName) })
   }
 
   async dispatch(outboxIds: readonly string[]): Promise<void> {
@@ -110,7 +110,7 @@ export class GithubPrStore {
     prNumber: number
     flags: Partial<PrMergeFlags>
   }): Promise<void> {
-    const repoFullName = normalizedRepo(args.repoFullName)
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const outboxIds = await db.transaction(async (tx) => {
       const scope = await lockPrScope({ tx, repoFullName })
       const row = await writePrFlags({
@@ -151,7 +151,7 @@ export class GithubPrStore {
     headSha: string
     checks: readonly CommitCheckInput[]
   }): Promise<PrChecksApplyResult> {
-    const repoFullName = normalizedRepo(args.repoFullName)
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const write = await db.transaction(async (tx) => {
       const scope = await lockPrScope({ tx, repoFullName })
       const held = await readCommitChecks({ tx: scope, repoFullName, headSha: args.headSha })

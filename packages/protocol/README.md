@@ -70,8 +70,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `cancel-scope` and `scope-cancelled`: a host aborts every running key of one call scope — the
   `<scope>.<n>` steps, its `read.<id>` and `no-step.<id>` keys — and the daemon answers with the keys
   it stopped. `EDaemonCapability.CancelScope` announces it.
-- `DAEMON_PORT`, `DAEMON_LINK_PROTOCOL_VERSION`, `DAEMON_LINK_PROTOCOL_MIN_VERSION`: the link
-  constants. `DAEMON_LINK_SCHEMA_HASH`, `DAEMON_PROTOCOL_HEADER`, `DAEMON_MIN_PROTOCOL_HEADER`: the
+- `DAEMON_PORT`, `DAEMON_PORT_ENV`, `DAEMON_LINK_PROTOCOL_VERSION`,
+  `DAEMON_LINK_PROTOCOL_MIN_VERSION`: the link constants. `DAEMON_PORT_ENV` names the variable that
+  gives the daemon its port. `DAEMON_LINK_SCHEMA_HASH`, `DAEMON_PROTOCOL_HEADER`, `DAEMON_MIN_PROTOCOL_HEADER`: the
   hash of `hostFrameSchema` and the two headers.
 
 ### Read and publish live state
@@ -95,6 +96,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `filesTreeInputSchema`, `filesSearchInputSchema`, `filesReadInputSchema`: browse, search and read.
   Each takes an optional `checkoutId` for that worktree instead of the launch directory; tree and read
   also take a `root`: `EFilesRoot.Context` reads the session's context folder instead of a checkout.
+- `filesSearchOutputSchema`: the paths in rank order, each with the `positions` of the matched
+  characters, and `truncated`. The search includes dotfiles. The `searchFiles` op takes `cwd`, `query`
+  and `limit`, and answers with the same shape. `FILES_SEARCH_LIMIT`: the limit that the API sends.
 
 ### Read a service's log
 

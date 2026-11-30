@@ -2,13 +2,15 @@
 
 ## Backlog (ranked)
 
-1. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic.
-2. `packages/client/src/channel/*` (~15 files) and `transcript/events-from-wire.ts` import `@dltech/atlas-wire/web` (`ERuntimePhase`, `ETurnStatus`, `EStepEnd`, `BOOT_STEP_EVENT_TYPE`, runtime checkpoint). Move each vocabulary to core in small slices, as done for boot steps.
-3. `apps/web` and `apps/mobile` import `EBootStep*` from `@dltech/atlas-wire/web` (`boot-view.ts`, `sandbox-boot-props.ts`, `boot-display.ts`); core owns them since 2026-11-27. Retarget.
-4. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Live retarget onto `protocol`. Low value.
-5. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
-6. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
-7. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing`.
+1. Dead v1 channel consumers in `apps/web`: `IDLE_LIVE_THREAD.channel` (`features/threads/data/live-thread-view.ts:76`) and `sessions/data/panel-value.ts:22` are always `null`, so every `LiveChannel`/`RemoteDeltaChannel` source (roster, file tree, git changes, subscriptions, spend, context files, diagram repair, summarise, …) and client `session-tools`/`subscription-tools`/`rewind-tools` are unreachable. Delete them, then the `RemoteDeltaChannel` type and its wire imports in `client/src/channel`.
+2. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
+3. Remaining `packages/client` wire imports: `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*` (~40 files). Recheck after item 1; move live vocabularies to core in small slices.
+4. `apps/web` and `apps/mobile` import `EBootStep*` from `@dltech/atlas-wire/web` (`boot-view.ts`, `sandbox-boot-props.ts`, `boot-display.ts`); core owns them since 2026-11-27. Retarget.
+5. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
+6. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
+7. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
+8. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+9. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing`.
 
 ## Ruled out
 
@@ -22,6 +24,12 @@
 - `packages/plugin-sdk/src/memory.ts` duplicating the memory summary shape as string unions: structural, kept so plugins need no core enums.
 
 ## Log
+
+### 2026-11-30
+
+- Fixed: `packages/client/src/channel` kept the v1 serve delta channel runtime (`createRemoteDeltaChannel`, socket, upstream pipe, lifecycle, runtime checkpoints, keepalive, request timeouts, passive requests). Nothing constructs it since apps/serve was deleted (#2887). Deleted 14 source files and 19 specs; the channel no longer imports `ERuntimePhase`/runtime checkpoint from wire. Kept the `RemoteDeltaChannel` type, the request errors (now `remote-request-errors.ts`) and the view predicates.
+- Rewrote `session-tools.spec.ts` and `subscription-tools.spec.ts` on a fake request channel (passed on main first). Mutations: terminal scope dropped, wrong open op, too-old mapping dropped, refused list throws (each fails 1 spec).
+- Found backlog 1 (web's always-null channel) while checking reachability.
 
 ### 2026-11-27
 

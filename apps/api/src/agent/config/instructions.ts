@@ -1,9 +1,6 @@
-import { createDb, createPool, type Db } from '@dltech/atlas-db'
+import type { Db } from '@dltech/atlas-db'
 
-import { databaseUrlWithTls } from './database-url'
-import { readAgentHostEnv } from './env'
-
-const QUERY_TIMEOUT_MS = 10_000
+import { lazyDbOf, type DatabaseSource } from './session-data'
 
 const TREE = 'instructions'
 
@@ -59,17 +56,8 @@ const projectOf = async (args: { db: Db; sessionId: string }): Promise<string | 
   return liveTextOf(instruction?.content)
 }
 
-export const instructionsPort = (args: { db?: Db | undefined } = {}): InstructionsPort => {
-  let kept: Db | undefined = args.db
-
-  const database = (): Db => {
-    if (kept !== undefined) return kept
-    const env = readAgentHostEnv()
-    kept = createDb(
-      createPool(databaseUrlWithTls(env.databaseUrl), { queryTimeoutMs: QUERY_TIMEOUT_MS }),
-    )
-    return kept
-  }
+export const instructionsPort = (source: DatabaseSource): InstructionsPort => {
+  const database = lazyDbOf(source)
 
   return {
     personal: async (sessionId) => await personalOf({ db: database(), sessionId }),

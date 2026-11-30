@@ -7,11 +7,10 @@ import {
   type RestPull,
 } from './github-delivery-fill'
 import { EGithubCallSource } from './github-call-log'
-import { EMergeQueueMove, EPrSource } from '@dltech/atlas-core'
+import { normalizedPrRepo, EMergeQueueMove, EPrSource } from '@dltech/atlas-core'
 import { notifyAutoMergeOff } from './github-auto-merge-notice'
 import { mergeQueueMoveOfPullAction, notifyMergeQueueMove } from './github-merge-queue-webhook'
 import { githubLogOf } from './github-log'
-import { normalizedRepo } from './github-pr-identity'
 import { inWatchScope } from './github-watch-scope'
 import { GithubRequestCoordinator } from './github-request-coordinator'
 import { withGithubRequestBudget } from './github-request-budget'
@@ -180,7 +179,7 @@ export class GithubDeliveryService {
     payload: GithubPullRequestWebhookPayload,
     installationId: bigint | undefined,
   ): Promise<void> {
-    const repoFullName = normalizedRepo(payload.repository.full_name)
+    const repoFullName = normalizedPrRepo(payload.repository.full_name)
     const prNumber = payload.pull_request.number
     const watched = await inWatchScope({
       repoFullName,
@@ -260,7 +259,7 @@ export class GithubDeliveryService {
 
   private async handlePush(payload: GithubPushWebhookPayload): Promise<void> {
     const ids = await refreshAfterBasePush({
-      repoFullName: normalizedRepo(payload.repository.full_name),
+      repoFullName: normalizedPrRepo(payload.repository.full_name),
       ref: payload.ref,
       after: payload.after,
     })

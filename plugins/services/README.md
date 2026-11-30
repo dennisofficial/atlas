@@ -8,7 +8,7 @@ its roster and its preview URLs.
 
 - The `service` tool, with the actions `start`, `stop`, `restart` and `list`.
 - The declared services file `.atlas/services.yaml`: its names, its hashes and its start order.
-- The `service-ready` plugin event and the `services` view.
+- The `service-ready` and `previews-ready` plugin events and the `services` view.
 - The public URL of a service port: the control plane mints the hostname and the token, and the pod
   ensures its one tunnel runs (`previews.ensure`).
 - The resume of declared services after the daemon restarts the pod.
@@ -29,12 +29,12 @@ its roster and its preview URLs.
 
 ## Entry points
 
-| Import                                  | Use it for                                                                                          |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-services/core`    | `servicesCoreSlots`, the declaration parser, the `services` view, `ServiceRow` and `service-ready`. |
-| `@dltech/atlas-plugin-services/pod`     | `servicesPod`: the tool, the daemon hook, the reconcile, the resume and the prompt fragment.        |
-| `@dltech/atlas-plugin-services/control` | `servicesControl`, an empty control slot.                                                           |
-| `@dltech/atlas-plugin-services/client`  | `servicesClient`, `servicesOfView`, `previewsOfView` and the `PreviewItem` type.                    |
+| Import                                  | Use it for                                                                                         |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-plugin-services/core`    | `servicesCoreSlots`, the declaration parser, the `services` view, `ServiceRow` and the two events. |
+| `@dltech/atlas-plugin-services/pod`     | `servicesPod`: the tool, the daemon hook, the reconcile, the resume, the command and the fragment. |
+| `@dltech/atlas-plugin-services/control` | `servicesControl`, an empty control slot.                                                          |
+| `@dltech/atlas-plugin-services/client`  | `servicesClient`, `servicesOfView`, `previewsOfView` and the `PreviewItem` type.                   |
 
 ## Capabilities
 
@@ -53,6 +53,8 @@ its roster and its preview URLs.
 
 - `SERVICES_VIEW`, `servicesView`, `foldServices`, `servicesOfEvents`: the rows and their fold.
 - `servicesOfView(views)`: the rows of a view record.
+- `currentServiceIdOf({ rows, serviceId })`: the id of the newest service that a chain of restarts made from `serviceId`. A row names the service it replaced in `replaces`.
+- `serviceLabelOf(row)`: the name of a service, with its worktree branch when it has one.
 - `previewsOfView(views)`: the running rows that have a port and a url, one for each port, sorted by port.
 
 ## Plugin contributions
@@ -65,22 +67,23 @@ its roster and its preview URLs.
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `start`   | Start a declared `name` or an ad-hoc `command`, never both. A `port` makes the call wait until the port answers, then publishes a URL. A command that exits before the port answers fails the call at once. `exposePort: false` skips the exposure and returns no URL, so the service stays local to the sandbox. |
 | `stop`    | Signal the service and its process group. It takes a `serviceId` or a `name`.                                                                                                                                                                                                                                     |
-| `restart` | Stop the service if it runs, then start it under a new id. A `name` re-reads the declaration.                                                                                                                                                                                                                     |
+| `restart` | Stop the service if it runs, then start it under a new id. A `serviceId` that an earlier restart replaced resolves to the newest service. A `name` re-reads the declaration.                                                                                                                                      |
 | `list`    | Name each service with id, name, state and port. `runningOnly` leaves out ended services.                                                                                                                                                                                                                         |
 
 `start` also takes a `description` and a `workdir` for an ad-hoc `command`, and a `readyTimeoutMs` in either form.
 
 ### The core and client slots
 
-`servicesCoreSlots` gives the `service-ready` event, the `services` view and one command:
+`servicesCoreSlots` gives the `service-ready` and `previews-ready` events, the `services` view and one command:
 
 | Command    | Arguments              | What it does                                                                     |
 | ---------- | ---------------------- | -------------------------------------------------------------------------------- |
 | `/service` | `<stop\|restart> <id>` | Stop or restart a service by id. Runs in the host, never in a session catalogue. |
 
-`/service` calls the same stop and restart paths as the `service` tool. It takes no `start` action:
-a declared-but-stopped service has no row, so the operator has nothing to act on. It refuses a line
-with no service id, and a refused stop or restart carries the daemon's own sentence.
+`/service` calls the same stop and restart paths as the `service` tool. It has no `start` action.
+It refuses a line with no service id, and a refused stop or restart carries the daemon's own
+sentence.
+
 `servicesClient` gives one hook, `services-roster`, which applies to the `service-*` events.
 
 ## Usage
@@ -108,15 +111,15 @@ definePlugin({
 - A declared service runs in the checkout the thread stands in. In a worktree, its `.atlas/services.yaml` is read, a relative `cwd` resolves inside the worktree, and its `setup` runs once for that worktree.
 - One declared name runs once per checkout. Two worktrees run the same name at once: the second gets a port of its own (derived from the name and the checkout) when another service already runs on the declared port, so its preview URL differs too. The command must listen on `$PORT`.
 - A process outside the services that holds the declared port does not move the service. A container published on that port answers the ready check, and a real clash fails loudly with the port in use.
-- `${services.<name>.url}` and `${services.<name>.port}` in `env` resolve against the services of the same checkout, and start them first. `${services.<name>.publicUrl}` resolves against the same checkout, but it does not start the service.
+- `${services.<name>.url}` and `${services.<name>.port}` in `env` resolve against the services of the same checkout, and start them first. `${services.<name>.publicUrl}` resolves against the same checkout, but it does not start the service. When the service does not run, its declared `portal` mints the URL.
+- `start` of a declared `name` adopts a daemon service that has no record, has the same `command` and runs on the declared `port`. It does not start a second copy.
 - `stop`, `restart` and the stale mark of a `name` act on the service of the current checkout. A list row names the worktree branch.
-- `start` takes a `name` or a `command`, never both.
-- When the daemon restarts, or a host reattaches after one, each declared service that was running
-  is stopped in the sandbox, ended in the transcript with cause `PodRestarted` and started again in
-  declaration order, on the same port and behind the same URL. A pid the record cannot prove was
+- When the daemon restarts, or a host reattaches after one, and the daemon lists no service, each
+  declared service that was running is stopped in the sandbox, ended in the transcript with cause
+  `PodRestarted` and started again in the order of its start records, on the same port and behind
+  the same URL. A pid the record cannot prove was
   that service is left running, and may still hold the port. An ad-hoc `command`
   service stays ended: its env and its setup exist only in the call that started it.
-- `restart` takes a `serviceId` or a `name`, exactly one.
 - Import the pod tier in a pod only. It spawns processes on the host of the session.
 
 ## See also

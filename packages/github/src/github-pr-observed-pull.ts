@@ -1,8 +1,7 @@
-import type { PrObservation } from '@dltech/atlas-core'
+import { normalizedPrRepo, type PrObservation } from '@dltech/atlas-core'
 import { db } from '@dltech/atlas-db'
 import type { BranchProtectionRead } from './github-branch-protection'
 import { recordCommitChecks, type CommitCheckInput } from './github-commit-checks'
-import { normalizedRepo } from './github-pr-identity'
 import { lockPrScope } from './github-pr-lock'
 import type { GithubPrStore, PrApplyResult } from './github-pr-store'
 
@@ -16,7 +15,7 @@ export async function applyObservedPull(args: {
   protection: BranchProtectionRead
   recipients?: readonly string[]
 }): Promise<PrApplyResult> {
-  const repoFullName = normalizedRepo(args.repoFullName)
+  const repoFullName = normalizedPrRepo(args.repoFullName)
   const write = await db.transaction(async (tx) => {
     const scope = await lockPrScope({ tx, repoFullName })
     await recordCommitChecks({

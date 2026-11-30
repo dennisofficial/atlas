@@ -6,7 +6,7 @@ The advisory code-quality review. After a successful file write or edit, the plu
 
 - The `quality-review` afterTool hook: it asks the tool to capture the changed text, bounds the review at 1000 ms and returns the records and the finding.
 - The `quality-nudge-reaction` afterTurn hook: it reports, from the log alone, how the agent reacted to each finding it was nudged about in the turn.
-- The product events `quality review completed`, `quality scope assessed`, `quality review unavailable`, `quality finding resolved`, `quality finding closed` and `quality nudge reaction`. `resolved` means the classifier saw the problem go away. `closed` means a nudged finding ended because a later write removed its scope (deleted, moved or renamed with a changed body), so the log cannot tell a fix from a move.
+- The product events of the review, the findings and the nudge reactions (see Plugin contributions).
 - The review engine: scope preparation, policy selection, request planning, the size bounds and the excerpt.
 - The budget: one deadline for a review, with a settlement grace for a cooperative classifier.
 - The review records (`code-quality-reviewed`), the finding fold and the per-file note text.
@@ -41,7 +41,7 @@ The advisory code-quality review. After a successful file write or edit, the plu
 
 ## Capabilities
 
-The pod entry exports the first group only. The review modules below are the parts that this package uses inside itself.
+The `./pod` entry exports the first group only. The `./review` entry exports the other groups, except the indicator, which the `./core` entry exports.
 
 ### Build a pod slot
 
@@ -56,6 +56,16 @@ The pod entry exports the first group only. The review modules below are the par
 - `CodeQualityReviewDeps`: the classifier, its requested model, the source adapter, the registry, the settings accessor, the clock and the deadline in milliseconds.
 - `qualitySwitches({ values })`: the `enabled` switch and the boolean policy flags of a setting map.
 - `QUALITY_POLICIES`, `qualityRegistry`: the default registry, which holds the single-responsibility policy.
+- `createQualityRegistry({ policies })`, `QualityRegistry`: a registry over the policies you pass.
+- `singleResponsibilityPolicy`: the policy itself.
+
+### Ask the classifier and fold the findings
+
+- `prepareQualityRequest({ scope, policies, excerpt })`: the classifier request for one scope. Pass an `excerptOf` excerpt for a scope over the bounds.
+- `interpretQualityResponse({ request, scope, policies, answers })`: the `QualityAssessment` of each policy, from the classifier answers.
+- `JEV_QUALITY_MODEL`: the classifier model that the question set is calibrated for.
+- `applyAssessments({ previous, assessments, afterHash, scopeDeleted })`: the next findings of a scope, and the ones to notify.
+- `foldQualityFindings({ records })`, `activeFindings({ findings })`, `findingId({ policyId, scopeId, episode })`: the findings of the log by scope id, the active ones, and the id of one finding.
 
 ### Bound a review
 
@@ -107,7 +117,7 @@ The hooks send product events through `ctx.analytics` with ids, enums, numbers a
 - `quality review completed`: `review_id`, `status`, `skip_reason`, `skip_reasons`, `policy_ids`, `policies` (`policy_id`, `verdict`, `max_concern`), `files`, `notified`, `nudge_kind` (the kinds the review sent, `new` and/or `debt`; absent when it nudged nothing), `tool`, `scopes_total`, `scopes_selected`, `extensions`, `classifier_model`, `classifier_provider`, `scope_build_ms`, `classifier_ms`, `total_ms`, `input_tokens`, `language` and `first_review_in_session`.
 - `quality review unavailable`: `classifier_off`, `setting_off` or `bash_write`, once per session and reason. `bash_write` means a `bash` command writes a file in the workspace (a redirect, a heredoc, `sed -i`, `cp` and the other writes the core command reader sees); the review never sees that write, so it is only counted. The claim lives in the pod's memory, so a restart can report the same reason once more.
 - `$ai_generation`: one PostHog LLM-analytics event per classifier call, with `$ai_trace_id` set to the review id, the request state and the answers as `$ai_input` and `$ai_output_choices`, the tokens, `$ai_latency`, the costs, `review_id`, `scope_id`, `policy_ids`, `path`, `line_start`, `line_end` and `code_withheld` (`null` or `secret`). When the path or the code trips the secret filter, the event keeps its metadata and drops both payloads.
-- A finding event: `review_id`, `policy_id`, `steps_after_nudge` and `turns_after_nudge`.
+- `quality finding resolved` and `quality finding closed`: `review_id`, `policy_id`, `steps_after_nudge` and `turns_after_nudge`. `resolved` means the classifier saw the problem go away. `closed` means a nudged finding ended because a later write removed its scope (deleted, moved or renamed with a changed body), so the log cannot tell a fix from a move.
 - `quality nudge reaction`: once per finding nudged in the turn, at the end of it. `reaction` is `fixed` (the finding resolved or closed later in the turn), `edited_still_flagged` (a later review in the turn assessed the same scope and the finding stayed active) or `untouched` (no later write to the scope in the turn). `mentioned_in_reply` is true when the agent's text after the nudge names the scope or the policy title, case aside; the pod compares the text and sends none. It also carries `finding_id`, `episode`, `nudge_kind` (the kind of the nudge that notified the finding, `new` or `debt`), `concern_at_nudge`, `concern_at_end`, `review_id`, `policy_id` and the counts. One event per `finding_id` and `episode`, so a finding nudged once and written again never gets a second one. It measures usefulness, not precision.
 
 The hook asks for captured text only for a call with the `write` effect, while the classifier is on and the `quality.enabled` setting is true. When it asks for nothing, the tool captures nothing.
@@ -132,7 +142,7 @@ const qualityPod = qualityPodOf({
 - A sub-agent and a teammate get the same afterTool hooks as the main agent, so their writes are reviewed too. No extra wiring is necessary.
 - The parse cache only skips work. A cached parse gives the same scopes as a fresh one, and a miss costs time only.
 - The hook budget is 5 s, above the 1 s review deadline, so the hook returns its own deadline record.
-- Import `@dltech/atlas-plugin-quality/pod` in the pod only. It imports `@dltech/atlas-agent`, `@dltech/atlas-core`, `@dltech/atlas-plugin-sdk`, `typescript`, `node:path` and `node:crypto`, and the guards enforce it.
+- Import `@dltech/atlas-plugin-quality/pod` in the pod only. It imports `@dltech/atlas-agent`, `@dltech/atlas-core`, `@dltech/atlas-plugin-sdk`, `typescript`, `node:path` and `node:crypto`. The split guard forbids `@dltech/atlas-host`, `@dltech/atlas-classifier`, `@dltech/atlas-models` and `@dltech/atlas-credentials` in the plugin.
 - `@dltech/atlas-plugin-quality/core` stays pure: `@dltech/atlas-core` and the policy modules only.
   A surface, a settings page or the agent's config may import it; nothing else in the engine is public
   to them.

@@ -4,7 +4,7 @@ import { db } from '@dltech/atlas-db'
 import { EGithubCallSource } from './github-call-log'
 import { recordCommitChecks } from './github-commit-checks'
 import { affectedPrsBySha } from './github-delivery-affected'
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import { lockPrScope } from './github-pr-lock'
 import type { GithubPrStore } from './github-pr-store'
 import type { GithubUserReads } from './github-user-reads'
@@ -35,7 +35,7 @@ export class GithubPrReconcile {
   ) {}
 
   async run(args: PrReconcileArgs): Promise<void> {
-    const repoFullName = normalizedRepo(args.repoFullName)
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const token = await this.deps.fillTokenOf({ repoFullName, installationId: undefined })
     if (token === undefined) throw new GithubPrTokenUnavailable(repoFullName)
     const [owner, repo] = repoFullName.split('/') as [string, string]

@@ -30,6 +30,7 @@ Gives a thread its sub-agents and its git worktrees. The main thread starts a su
 
 ### Start and steer a sub-agent
 
+- `CREW_TOOLS`: the tool names `agent_spawn`, `agent_stop` and `agent_list`.
 - `CREW_AGENT_TYPES` and `crewAgentTypeOf(name)`: the built-in agent types and a lookup by name.
 - `parseRepoAgentType({ text, fallbackName, definedIn })`: reads one `.agents/agents` file. The result holds the type, or the reason the parser refuses the type.
 - `reservationOf(name)`: says why a name is not available to a repository agent type, such as a built-in name.
@@ -61,7 +62,7 @@ Do not report or fix the early wake when a sibling registers late. The loop disp
 calls of a step only after the response is complete, and it runs the `agent_spawn` calls of one
 step in parallel. A member that ends before a sibling is in the `CrewRoom` wakes you early. For
 this, the member must finish a full model turn while the sibling creates its thread or worktree.
-The result is one extra wake, and no ending is lost. The operator accepted this on 2026-11-23.
+The result is one extra wake, and no ending is lost. This is accepted behavior.
 
 ### Move the session into a worktree
 
@@ -97,10 +98,9 @@ The result is one extra wake, and no ending is lost. The operator accepted this 
 | -------- | ------------------------- | -------------------------------------------------------------------------------- |
 | `/agent` | `<say\|stop> <id> [text]` | Message a sub-agent, or stop it. Runs in the host, never in a session catalogue. |
 
-`/agent say <id> <text>` queues the text on the child and reopens a child that had ended. The
-`agentHandlerOf(ctx)` handler in `src/pod/commands.ts` calls `ctx.crew.say`, so it and the
-`agent_stop` tool share one path. `text` is capped at 20,000 characters because the payload rides
-the durable inbox entry. Refusals: `No sub-agent with that id is in this session`, and
+`/agent say <id> <text>` queues the text on the child and reopens a child that had ended. The `/agent`
+handler in `crewPod` calls `ctx.crew.say`, and `/agent stop` calls `ctx.crew.stop`, the call that the
+`agent_stop` tool makes. `text` is at most 20,000 characters (`AGENT_TEXT_LIMIT`). Refusals: `No sub-agent with that id is in this session`, and
 `/agent say needs the text to send`. Stopping a child that had already ended is `done`, not a
 refusal. `/agent` has no `resume` action: resume is its own feature. Once it has acted, the handler
 appends one `command-applied` row naming its inbox id, so a new holder knows it finished; a replay of

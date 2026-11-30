@@ -33,12 +33,12 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 
 - `PLAN_VIEW`: the view name, `plan`.
 - `planViewSchema`: the schema of the plan view. The fold itself stays in `@dltech/atlas-core`.
-- `planOfView(views)`: the `PlanTask[]` of the plan view, or an empty list.
+- `planOfView(views)`: the `PlanTask[]` of the plan view, or an empty list. The core tier exports the types `PlanTask` and `PlanViewState`.
 
 ### Build the peer tree
 
-- `nestPeers(rows)`: rows to a tree by `spawnedBy`. A row with `nested: false`, a row with no
-  spawner and a row whose spawner is archived all become a root.
+- `nestPeers(rows)`: `PeerRow` rows to a `PeerTreeNode` tree by `spawnedBy`. A row with `nested: false`, a row with no
+  spawner, a row whose spawner is not in the rows and a row whose spawner is archived all become a root.
 
 ## Plugin contributions
 
@@ -66,7 +66,7 @@ refuses the whole spawn, so no session is created.
 
 ### The slots
 
-`SESSION_TOOLS` holds the six tool names.
+`SESSION_TOOLS` holds the six tool names. The pod entry also exports one class for each tool and `PeerSessionsFragment`.
 
 `sessionsPod` gives the six tools and the `sessions.peers` prompt fragment.
 
@@ -96,7 +96,7 @@ definePlugin({
 
 - A pod with no sessions port refuses `spawn_session` and `spawn_teammate`. `send_message`
   returns a refusal when it reaches no agent or session.
-- A spawn carries at most 32 files, 256 KB each and 1 MB in all. `files` names files under the
+- A spawn carries at most 32 files, 2 MB each and 4 MB in all. `files` names files under the
   caller's `$ATLAS_CONTEXT_DIR`, by relative name; a symlink is followed and its content is sent.
 - Use `spawn_teammate` for a workstream this session owns. Use `spawn_session` only for work that
   belongs to the operator.

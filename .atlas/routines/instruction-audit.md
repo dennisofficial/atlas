@@ -3,7 +3,8 @@
 Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.md`, `apps/*/AGENTS.md`,
 `apps/web/CLAUDE.md` = its `AGENTS.md`, `packages/*/AGENTS.md`, `evals/**/AGENTS.md`). `deprecated/` is
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
-the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted).
+the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
+R24 added 2026-11-30.
 
 ## Rules
 
@@ -32,17 +33,18 @@ the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edi
 | R21 | No `.prisma` contract file declares the `v1_archive` schema                      | `packages/db/AGENTS.md:110`                | grep `v1_archive` in `*.prisma`                                                    |
 | R22 | Mobile: loading uses `Spinner`, never `ActivityIndicator`                        | `apps/mobile/AGENTS.md:7`                  | grep `ActivityIndicator` in `apps/mobile/src`                                      |
 | R23 | Mobile: bar colours only via `barHeaderOptionsOf`, no plain `headerStyle` colour | `apps/mobile/AGENTS.md:56`                 | grep `headerStyle` outside `src/navigation/glass-header.ts`                        |
+| R24 | Mobile: every `ScrollView`/`FlatList`/`SectionList` sets `scrollsToTop={false}`  | `apps/mobile/AGENTS.md:39`                 | `apps/mobile/src/__tests__/scroll-to-top.spec.ts`                                  |
 
 R3, R4, R6, R8–R12, R14–R16 measured clean 2026-11-20. R17 clean 2026-11-24 (45 packages). R19 clean 2026-11-24.
-R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
+R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
 
 ## Backlog (ranked)
 
-1. R7 — remaining `process.env` reads in `apps/api` app code: `src/agent/config/env.ts:69` (default parameter) via 3
-   lazy callers that open their own pool off module-level singletons: `instructions.ts:56`, `session-data.ts:36`,
-   `mcp-servers.ts:158` (built in `registered-plugins.ts:63-77,138`, so the env must reach `pluginsOf`; snag:
-   `registeredPlugins` at `:205` is built with no env, for event schemas only). Then `src/_lib/version/api-version.ts:17`
-   (`ATLAS_APP_VERSION`, analytics singleton outside DI) and `src/_core/config/env/env.module.ts:15` (`NODE_ENV`).
+1. R7 — `src/main.ts:25` `startLoopWatchdogFromEnv(process.env)` (#3233, 2026-11-29): the `ATLAS_LOOP_WATCHDOG*` keys
+   have no `sections/*.ts` Joi rule or tier line; add them in lockstep (needs the decrypt key) and read through
+   `validatedEnvService()`. Then `src/agent/config/env.ts:60` default parameter, now used only by the pre-DI boot callers
+   `src/api/host-boot.ts:7` and `src/create-app.ts:67`; then `src/_lib/version/api-version.ts:17` (`ATLAS_APP_VERSION`)
+   and `src/_core/config/env/env.module.ts:15` (`NODE_ENV`).
 2. R20 — schema keys with no tier line: `ARTIFACT_DOMAIN` (`sections/artifacts.ts:13`), `CHANGES_S3_BUCKET`,
    `CHANGES_S3_PREFIX`, `CONTEXT_S3_PREFIX`, `CHANGES_GC_GRACE_MS` (`sections/changes.ts:11,12,15,18`), `EMAIL_FROM`
    (`sections/email.ts:10`), `PREVIEW_DOMAIN` (`sections/cloudflare.ts:14`). Needs the decrypt key to add lines.
@@ -63,6 +65,18 @@ R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R13: 0 raw hex, 105 arbitr
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-11-30
+
+- Instruction edits since 2026-11-27: `apps/mobile` (`scrollsToTop={false}` on every scroll view: added R24, clean via its
+  spec), `apps/api` (GitHub browser connect, 8 MB body cap, Render WAF), agent env table (Vercel rows gone), db, ui, evals:
+  prose. New R7 hit: `main.ts:25` loop watchdog (#3233), ranked first.
+- Fixed R7 for the plugin config ports: `instructionsPort`, `skillCloudPort`, `qualitySettingsPort` (`sessionDataOf`) and
+  `mcpServerPort` take the host env; `configuredPodsOf(env)` (`agent/configured-pods.ts`) builds them in
+  `composedPluginsOf`; `registeredPlugins` uses `EMPTY_POD`s for event schemas only. Pinned on main via `process.env` in
+  `database-ports-env.spec.ts`; mutations back to `process.env` (shared lazy db, mcp reader) and a dropped plugin in
+  `registeredPlugins` each failed; restored byte for byte. Fault rig now passes its own `DATABASE_URL`.
+- Local Postgres/Redis via docker (ports 55441/55442) runs the config, plugin and fault specs here.
 
 ### 2026-11-27
 

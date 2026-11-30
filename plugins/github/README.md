@@ -6,7 +6,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 
 - The providers `github.pull-request` and `github.workflow-run`, and the labels that the `subscription` tool shows for them.
 - `parseTargetInput` and `parseRunTargetInput`: the pull request and the run references that a caller can pass.
-- The event catalog of each provider, and the rule that maps a pull request event kind to a filter group.
+- The event catalog of each provider, and `prEventGroupOf(kind)`: the rule that maps a pull request event kind to a filter group.
 - The `subscription` tool: `subscribe`, `unsubscribe` and `list`.
 - The `subscriptions` view fold for GitHub rows.
 - The policy hook that denies a `bash` call which watches or polls CI.
@@ -18,7 +18,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 ## Does not own
 
 - Subscription storage and delivery. The subscription plane in `packages/control` owns them, and the `PodSubscriptions` port carries them.
-- GitHub webhook intake and the pull request state. `apps/api` owns both.
+- GitHub webhook intake and the pull request state. `@dltech/atlas-github` owns both.
 - The `bash` tool. `apps/api` owns it (`apps/api/src/agent/agent-tools/bash.ts`).
 - The card that shows a subscription. Each client draws it from the subscription view.
 
@@ -37,7 +37,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 
 - `GITHUB_PROVIDER` and `GITHUB_RUN_PROVIDER`: the two provider names.
 - `parseTargetInput(raw)`: reads `#123`, `owner/repo#123`, a pull request URL, or a blank string for the pull request of the project directory.
-- `parseRunTargetInput(raw)`: reads `#<run id>`, `owner/repo#<run id>`, a run URL, `<workflow>@<branch>`, or a blank string for the newest run of this push. A bare workflow name or file, such as `deploy.yml`, selects that workflow on the branch of the checkout.
+- `parseRunTargetInput(raw)`: reads `#<run id>`, `owner/repo#<run id>`, a run URL, `<workflow>@<branch>`, or a blank string for the newest run of this push. A bare workflow file with an extension, such as `deploy.yml`, selects that workflow on the branch of the checkout. A bare name with no extension is refused. In `<workflow>@<branch>`, a name with no extension gets `.yml`.
 - A blank run target with no run for the pushed commit is refused and points at
   `<workflow>@<branch>`.
 - `pullRequestStateOf({ target, pull })` and `runStateOf({ target, run, failedJobs })`: read a

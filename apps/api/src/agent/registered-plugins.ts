@@ -13,23 +13,20 @@ import { githubPod } from '@dltech/atlas-plugin-github/pod'
 import { mcpClient } from '@dltech/atlas-plugin-mcp/client'
 import { mcpControl } from '@dltech/atlas-plugin-mcp/control'
 import { mcpCoreSlots } from '@dltech/atlas-plugin-mcp/core'
-import { mcpPod, type McpConfigPort } from '@dltech/atlas-plugin-mcp/pod'
 import { operatorClient } from '@dltech/atlas-plugin-operator/client'
 import { operatorControl } from '@dltech/atlas-plugin-operator/control'
 import { operatorCoreSlots } from '@dltech/atlas-plugin-operator/core'
 import { operatorPod } from '@dltech/atlas-plugin-operator/pod'
 import { instructionsCoreSlots } from '@dltech/atlas-plugin-instructions/core'
-import { instructionsPodOf } from '@dltech/atlas-plugin-instructions/pod'
 import { qualityNotifiedView } from '@dltech/atlas-plugin-quality/core'
-import { qualityPodOf } from '@dltech/atlas-plugin-quality/pod'
-import { mcpServerPort } from './config/mcp-servers'
-import { skillCloudPort } from './config/skills'
-import { instructionsPort } from './config/instructions'
-import { qualitySettingsPort } from './config/quality-settings'
-import type { AgentHostEnv } from './config/env'
+import {
+  configuredPodsOf,
+  EVENT_SCHEMA_PODS,
+  type ConfiguredPods,
+  type PluginHostEnv,
+} from './configured-pods'
 import { skillsClient } from '@dltech/atlas-plugin-skills/client'
 import { skillsCoreSlots } from '@dltech/atlas-plugin-skills/core'
-import { skillsPodOf } from '@dltech/atlas-plugin-skills/pod'
 import { memoryClient } from '@dltech/atlas-plugin-memory/client'
 import { memoryControl } from '@dltech/atlas-plugin-memory/control'
 import { memoryCoreSlots } from '@dltech/atlas-plugin-memory/core'
@@ -60,33 +57,8 @@ import { sessionsPod } from '@dltech/atlas-plugin-sessions/pod'
 import { webClient } from '@dltech/atlas-plugin-web/client'
 import { webControl } from '@dltech/atlas-plugin-web/control'
 import { webCoreSlots } from '@dltech/atlas-plugin-web/core'
-import { webPodOf } from '@dltech/atlas-plugin-web/pod'
 
-const skillCloud = skillCloudPort()
-
-const personalInstructions = instructionsPort()
-
-const instructionsPod = instructionsPodOf({
-  personal: async (ctx) => await personalInstructions.personal(ctx.sessionId),
-  group: async (ctx) => await personalInstructions.group(ctx.sessionId),
-  project: async (ctx) => await personalInstructions.project(ctx.sessionId),
-})
-
-const skillsPod = skillsPodOf({
-  cloud: (ctx) => skillCloud.source(ctx.sessionId),
-  writes: (ctx) => skillCloud.writer(ctx.sessionId),
-  suggests: async (ctx) => await skillCloud.suggests(ctx.sessionId),
-})
-
-const qualitySettings = qualitySettingsPort()
-
-const qualityPod = qualityPodOf({
-  settings: async (ctx) => await qualitySettings.settings(ctx.sessionId),
-})
-
-export type PluginHostEnv = Pick<AgentHostEnv, 'jinaApiKey'> & { mcpConfig?: McpConfigPort }
-
-const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
+const pluginsOf = (pods: ConfiguredPods): readonly Plugin[] => [
   definePlugin({
     name: 'github',
     ...githubCoreSlots,
@@ -138,7 +110,7 @@ const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
   definePlugin({
     name: 'mcp',
     ...mcpCoreSlots,
-    pod: mcpPod({ config: env.mcpConfig ?? mcpServerPort() }),
+    pod: pods.mcp,
     control: mcpControl,
     client: mcpClient,
     transport: 'stream',
@@ -154,7 +126,7 @@ const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
   definePlugin({
     name: 'instructions',
     ...instructionsCoreSlots,
-    pod: instructionsPod,
+    pod: pods.instructions,
     control: EMPTY_CONTROL,
     client: { hooks: [] },
     transport: 'none',
@@ -162,7 +134,7 @@ const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
   definePlugin({
     name: 'skills',
     ...skillsCoreSlots,
-    pod: skillsPod,
+    pod: pods.skills,
     control: EMPTY_CONTROL,
     client: skillsClient,
     transport: 'stream',
@@ -173,7 +145,7 @@ const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
     views: [],
     hostViews: [qualityNotifiedView],
     commands: [],
-    pod: qualityPod,
+    pod: pods.quality,
     control: EMPTY_CONTROL,
     client: { hooks: [] },
     transport: 'none',
@@ -189,7 +161,7 @@ const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
   definePlugin({
     name: 'web',
     ...webCoreSlots,
-    pod: webPodOf({ jinaKey: () => env.jinaApiKey }),
+    pod: pods.web,
     control: webControl,
     client: webClient,
     transport: 'none',
@@ -205,12 +177,12 @@ const pluginsOf = (env: PluginHostEnv): readonly Plugin[] => [
 ]
 
 export const composedPluginsOf = (env: PluginHostEnv): ComposedPlugins =>
-  composePlugins(pluginsOf(env))
+  composePlugins(pluginsOf(configuredPodsOf(env)))
 
 export const hostViewsOfComposed = (plugins: ComposedPlugins) =>
   hostViewsOf({ hostViews: plugins.hostViews, resources: plugins.pod.resources })
 
-export const registeredPlugins = pluginsOf({ jinaApiKey: undefined })
+export const registeredPlugins = pluginsOf(EVENT_SCHEMA_PODS)
 
 export const registeredHostViews = hostViewsOfComposed(composePlugins(registeredPlugins))
 

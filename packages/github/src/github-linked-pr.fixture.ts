@@ -1,6 +1,6 @@
 import { db } from '@dltech/atlas-db'
 import { ensureUser } from './testing/github-seed'
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 
 export async function seedLinkedPr(
   args: { userId?: string; threadId?: string; number?: number; repo?: string } = {},
@@ -47,7 +47,7 @@ async function seedSessionLink(args: {
   }
   await db.orm.public.SessionPullRequest.create({
     sessionId,
-    repoFullName: normalizedRepo(args.repo),
+    repoFullName: normalizedPrRepo(args.repo),
     prNumber: args.number,
   })
 }

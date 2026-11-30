@@ -1,4 +1,5 @@
 import {
+  normalizedPrRepo,
   ECheckOutcome,
   FAILED_CHECK_ANNOTATION_LIMIT,
   FAILED_CHECK_ANNOTATION_MESSAGE_LIMIT,
@@ -6,7 +7,6 @@ import {
 import { db } from '@dltech/atlas-db'
 import type { CommitCheckInput } from './github-commit-checks'
 import { RUN_KEY_PREFIX } from './github-check-suites'
-import { normalizedRepo } from './github-pr-identity'
 import type { GithubPrCheckAnnotation } from './github-realtime.types'
 
 export type RawCheckAnnotation = {
@@ -79,7 +79,7 @@ export class CheckAnnotationFetcher {
   }): Promise<CommitCheckInput> {
     const { check } = args
     if (!wantsAnnotations(check)) return check
-    const repoFullName = normalizedRepo(args.repoFullName)
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const key = `${repoFullName}@${args.headSha}#${check.checkKey}`
     const pending = this.inflight.get(key)
     if (pending !== undefined) return withAnnotations({ check, annotations: await pending })

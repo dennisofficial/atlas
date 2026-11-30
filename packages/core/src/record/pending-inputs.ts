@@ -1,5 +1,5 @@
 import type { EventBody } from '../events/body'
-import type { RecordEvent } from './event'
+import type { RecordEvent, RecordEventType } from './event'
 import { inputMessageOfRow, type InputMessage } from './input-message'
 import { isMessageInputKind } from './input-events'
 import { INBOX_KIND_EVENT } from './inbox-event'
@@ -18,6 +18,14 @@ export type PendingInput = {
 export type PendingInputsState = { pending: readonly PendingInput[] }
 
 export const EMPTY_PENDING: PendingInputsState = { pending: [] }
+
+export const PENDING_INPUT_TYPES = [
+  'input-posted',
+  'input-withdrawn',
+  'input-consumed',
+  'input-refused',
+  'user-said',
+] as const satisfies readonly RecordEventType[]
 
 const withoutInbox = (
   state: PendingInputsState,

@@ -43,7 +43,7 @@ only what it can rebuild or drop.
   `NotifyDispatch` tells another process that a turn ended or parked. `TurnEndedHook` reports it.
   `PodDiskGrowPort` (`maxGb`, `request({podSessionId, diskGb})`) lets a held session ask for a disk
   resize when the pod's own samples show `/atlas` full, bytes or inodes. The request is throttled to
-  once a minute per size.
+  once every 10 minutes per size.
 - `SessionRuntime`, `PrepareResult`, `PrepareStepReporter`, `SetupLifecycle`, `CapturedBase`,
   `BootNotice`, `RoleModelRequest`, `RoleModelChoice`: the runtime a factory builds, what `prepare`
   and `subscribeSetup` report, and the model `choiceFor` picks.
@@ -84,11 +84,11 @@ only what it can rebuild or drop.
 
 ### Call the daemon
 
-- `RemoteCalls`: the client of the daemon link. `open`, `ready`, `daemonCapabilities`, `invoke`, `ack`, `ackScope`, `cancelScope`, `onScopeCancelled`, `handoff`, `bootId`, `close`.
+- `RemoteCalls`: the client of the daemon link. `open`, `ready`, `linked`, `daemonCapabilities`, `invoke`, `ack`, `ackScope`, `cancelScope`, `handoff`, `bootId`, `close`. Each `on*` method returns an unsubscribe function: `onEvent`, `onReady`, `onScopeCancelled`, `onClose`.
 - `WorkspaceGate` (`result` is the current attempt), `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
   `DaemonConnector`, `DaemonSocket`: hold a tool call until the workspace prepare settles, and connect.
 - `newKey()`, `systemTimers`, `CallTimers`, `ScopedToolDispatcher`, `runInCallScope`, `scopeKeyOf`,
-  `dispatchableScopeKey`, `markDispatched`, `nextKey`: bind a call to one scope. `scopeKeyOf` is the
+  `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` is the
   call id, so a step key `<callId>.<n>` is both the recorded fact and the wire key.
 - The dispatcher reuses a recorded step whose op and digest match, and asks the daemon before it
   replays it. A diverged step takes a slot above the maximum. The digest leaves out `env`,
