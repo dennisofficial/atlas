@@ -33,7 +33,7 @@ describe('SessionsService analytics', () => {
       userId: 'user-a',
       projectId: 'proj-a',
       model: 'anthropic/claude-opus-5-5',
-      provider: 'vercel',
+      provider: 'agent37',
       firstMessage: { text: 'hi' },
     })
 
@@ -44,7 +44,7 @@ describe('SessionsService analytics', () => {
       properties: {
         project_id: 'proj-a',
         model: 'anthropic/claude-opus-5-5',
-        provider: 'vercel',
+        provider: 'agent37',
         has_first_message: true,
       },
     })

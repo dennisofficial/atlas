@@ -34,8 +34,8 @@ jobs:
       - name: lint and format
         run: bun run lint
 
-      # The VCR image-push token doubles as the turbo cache token — same comp-ai team
-      # scope. Absent on fork PRs, which then simply run uncached.
+      # The Vercel token doubles as the turbo cache token.
+      # Absent on fork PRs, which then simply run uncached.
       - name: enable turbo remote cache
         run: |
           if [ -n "$VERCEL_TOKEN" ]; then

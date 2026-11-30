@@ -2,10 +2,8 @@ import type { Agent37Resources, PodsEnv } from '@dltech/atlas-pods/env'
 import {
   agent37Of,
   daemonBundlePathOf,
-  platformVercelOf,
   PodsEnvError,
   publicUrlOf,
-  sandboxImageOf,
   take,
 } from '@dltech/atlas-pods/env'
 
@@ -24,7 +22,6 @@ export type AgentHostEnv = PodsEnv & {
   redisUrl: string
   cloudflare: { apiToken: string; accountId: string; zoneId: string }
   previewDomain: string
-  vercelOauth: { clientId: string; clientSecret: string } | null
   mediaBlobToken: string | null
   githubApp: { appId: string | undefined; appPrivateKey: string | undefined }
   port: number
@@ -49,12 +46,6 @@ const parseList = (raw: string | undefined): string[] =>
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin !== '')
-
-const vercelOauthOf = (env: Record<string, string | undefined>): AgentHostEnv['vercelOauth'] => {
-  const clientId = take(env, 'VERCEL_OAUTH_CLIENT_ID')
-  const clientSecret = take(env, 'VERCEL_OAUTH_CLIENT_SECRET')
-  return clientId === undefined || clientSecret === undefined ? null : { clientId, clientSecret }
-}
 
 const agent37OfOrThrow = (env: Record<string, string | undefined>): AgentHostEnv['agent37'] => {
   try {
@@ -88,11 +79,7 @@ export const readAgentHostEnv = (
     ['CLOUDFLARE_ACCOUNT_ID', cloudflareAccountId],
     ['CLOUDFLARE_ZONE_ID', cloudflareZoneId],
   ]
-  const platformVercel = platformVercelOf(env)
-  const missing = [
-    ...required.filter((pair) => pair[1] === undefined).map((pair) => pair[0]),
-    ...platformVercel.missing,
-  ]
+  const missing = required.filter((pair) => pair[1] === undefined).map((pair) => pair[0])
   if (missing.length > 0) throw new AgentHostEnvError(missing)
   return {
     databaseUrl: databaseUrl as string,
@@ -107,15 +94,12 @@ export const readAgentHostEnv = (
       zoneId: cloudflareZoneId as string,
     },
     previewDomain: take(env, 'PREVIEW_DOMAIN') ?? DEFAULT_PREVIEW_DOMAIN,
-    vercelOauth: vercelOauthOf(env),
-    platformVercel: platformVercel.value,
     agent37: agent37OfOrThrow(env),
     mediaBlobToken: take(env, 'BLOB_READ_WRITE_TOKEN') ?? null,
     githubApp: {
       appId: take(env, 'GITHUB_APP_ID'),
       appPrivateKey: take(env, 'GITHUB_APP_PRIVATE_KEY'),
     },
-    sandboxImage: sandboxImageOf(env),
     daemonBundlePath: daemonBundlePathOf(env),
     port: parsePort(take(env, 'PORT')),
     publicUrl: publicUrlOf(env),

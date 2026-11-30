@@ -1,10 +1,10 @@
 #!/bin/sh
 # Lazy docker-in-docker entrypoint, installed at /usr/local/bin/docker ahead of the real
-# docker-ce-cli binary at /usr/bin/docker. First call in a Vercel sandbox starts the baked
+# docker-ce-cli binary at /usr/bin/docker. First call in an Agent37 sandbox starts the baked
 # dockerd through sudo and waits for it; a local docker sandbox answers from the mounted host
 # socket without ever starting a nested daemon. Repo style bans comments, but this fact lives
-# outside the repo: the shim only exists because Vercel Sandbox gives the microVM full root
-# while shipping no running daemon (vercel.com/docs/sandbox/system-specifications).
+# outside the repo: the shim only exists because a cloud sandbox gives the session full root
+# while shipping no running docker daemon.
 set -u
 
 REAL_DOCKER=/usr/bin/docker

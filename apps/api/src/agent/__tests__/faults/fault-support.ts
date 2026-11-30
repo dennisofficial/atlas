@@ -6,7 +6,7 @@ import { expect } from 'bun:test'
 
 import type { ControlPlane } from '@dltech/atlas-control'
 import { RemoteCalls, scopeKeyOf, systemTimers, webSocketConnector } from '@dltech/atlas-host'
-import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/vercel-names'
+import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 import type { CallOp, CallResult } from '@dltech/atlas-protocol'
 

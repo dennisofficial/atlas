@@ -18,13 +18,11 @@ export type OpenSandboxRunParams = {
   memoryGb: number
   diskGb: number
   at: number
-  cpuBaselineMs?: number | undefined
 }
 
 export type CloseSandboxRunParams = {
   sessionId: string
   at: number
-  cpuCumulativeMs?: number | undefined
   awakeMs?: number | undefined
 }
 
@@ -63,21 +61,7 @@ export type SandboxRunRecorder = {
   open(params: OpenSandboxRunParams): Promise<void>
   close(params: CloseSandboxRunParams): Promise<void>
   meter(params: MeterSandboxRunsParams): Promise<number>
-  compute(params: {
-    sessionId: string
-    at: number
-    cumulativeCpuMs?: number | undefined
-  }): Promise<SandboxCompute>
-}
-
-const activeCpuMsOf = (args: {
-  open: SandboxRunRow
-  cumulativeMs: number | undefined
-}): number | null => {
-  if (args.open.provider !== ESandboxCostProvider.Vercel) return args.open.activeCpuMs
-  if (args.cumulativeMs === undefined) return args.open.activeCpuMs
-  const baseline = args.open.cpuBaselineMs ?? 0
-  return Math.max(0, Math.round(args.cumulativeMs - baseline))
+  compute(params: { sessionId: string; at: number }): Promise<SandboxCompute>
 }
 
 export const sandboxRunRecorderOf = (args: {
@@ -93,7 +77,7 @@ export const sandboxRunRecorderOf = (args: {
   close: async (params) => {
     const open = await args.store.openRunOf(params.sessionId)
     if (open === undefined) return
-    const activeCpuMs = activeCpuMsOf({ open, cumulativeMs: params.cpuCumulativeMs })
+    const { activeCpuMs } = open
     const awakeMs =
       params.awakeMs ??
       (open.provider === ESandboxCostProvider.Agent37 ? params.at - open.startedAt : open.awakeMs)
@@ -142,14 +126,12 @@ export const sandboxRunRecorderOf = (args: {
     sumCompute({
       rows: await args.store.runsForSession(params.sessionId),
       now: params.at,
-      ...(params.cumulativeCpuMs === undefined ? {} : { cumulativeCpuMs: params.cumulativeCpuMs }),
     }),
 })
 
 export const sumCompute = (args: {
   rows: readonly SandboxRunRow[]
   now: number
-  cumulativeCpuMs?: number | undefined
 }): SandboxCompute => {
   const compute = sandboxComputeOf(args)
   if (compute.costUsd === null) return compute

@@ -11,7 +11,7 @@ import {
   type UnavailablePodShape,
 } from '@dltech/atlas-ui/ai/pod-section'
 import { EPodState } from '@dltech/atlas-ui/ai/pod-status-chip'
-import { ESandboxProvider, type SessionStatusOutput } from '@dltech/atlas-protocol'
+import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 
 import { POD_RESTART_BODY, ResizeBusyDialog } from '@/features/pods/pod-resize-confirmation'
 
@@ -67,7 +67,6 @@ export type PodSectionView = {
   shape: PodShape
   shapes: readonly PodShape[]
   unavailable: readonly UnavailablePodShape[]
-  agent37: boolean
   diskGb?: number
   pendingDiskGb?: number
   pendingShape?: PodShape
@@ -87,9 +86,8 @@ export const podSectionViewOf = (args: {
   pod: SessionStatusOutput['pod']
   live: boolean
   sandbox?: SessionStatusOutput['sandbox']
-  sandboxProvider?: SessionStatusOutput['sandboxProvider']
 }): PodSectionView => {
-  const { pod, live, sandbox, sandboxProvider } = args
+  const { pod, live, sandbox } = args
   const power = pod?.power
   const status = podChipStatusOf({ pod: pod ?? { phase: 'steady' }, live, sandbox })
   const state =
@@ -103,7 +101,6 @@ export const podSectionViewOf = (args: {
     shape,
     shapes: offered,
     unavailable: pod?.sizing?.unavailable ?? [],
-    agent37: sandboxProvider === ESandboxProvider.Agent37,
     ...(pod?.diskGb === undefined ? {} : { diskGb: pod.diskGb }),
     ...(pod?.diskGb === undefined || pod.phase === 'steady' ? {} : { pendingDiskGb: pod.diskGb }),
     ...(pendingShape === undefined ? {} : { pendingShape }),
@@ -162,7 +159,7 @@ const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
     onResize: props.onResize,
     onResizeNow: props.onResizeNow,
     onCancelResize: props.onCancelResize,
-    diskGrow: props.agent37,
+    diskGrow: true,
     onGrowDisk: props.onGrowDisk,
     onConfirm: props.onConfirm,
     onCancel: props.onCancel,
@@ -203,7 +200,6 @@ export function SessionPodSection() {
     pod: status?.pod,
     live: status?.lease.live ?? false,
     sandbox: status?.sandbox,
-    sandboxProvider: status?.sandboxProvider,
   })
   const power = usePodPower({
     sessionId,

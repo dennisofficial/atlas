@@ -25,3 +25,5 @@ into the pod at boot. Anonymous pulls remove a credential dependency from every 
 - GHCR publishes `sha-<7>` and `latest` per merge, multi-arch (`.github/workflows/sandbox-image.yml`).
 - Vercel still needs its own copy in VCR (`linux/amd64`, `latest` only), because Vercel Sandbox
   pulls only from there.
+
+Superseded 2026-11-30: Vercel sandbox provider removed; Agent37 only.

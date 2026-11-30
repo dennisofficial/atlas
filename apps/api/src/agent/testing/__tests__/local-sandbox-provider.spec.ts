@@ -5,10 +5,8 @@ import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { LocalSandboxProvider } from '../local-sandbox-provider'
 
 const CREDENTIALS = {
-  provider: ESandboxProvider.Vercel,
-  token: '',
-  teamId: '',
-  projectId: '',
+  provider: ESandboxProvider.Agent37,
+  apiKey: 'test-key',
 } as const
 
 describe('LocalSandboxProvider', () => {

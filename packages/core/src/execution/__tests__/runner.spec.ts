@@ -5,7 +5,7 @@ import { ERunner, runnerOf } from '../runner'
 describe('a runner named as text', () => {
   it('reads the values the thread meta holds', () => {
     expect(runnerOf('local')).toBe(ERunner.Local)
-    expect(runnerOf('vercel')).toBe(ERunner.Vercel)
+    expect(runnerOf('cloud')).toBe(ERunner.Cloud)
   })
 
   it('reads nothing into no decision, so a thread born before runners stays undecided', () => {

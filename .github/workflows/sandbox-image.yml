@@ -21,14 +21,12 @@ permissions:
 # sha-<commit> tags. Runs must stack up and each publish its own sha tag; latest is
 # last-writer-wins and self-heals.
 #
-# The Agent37 template and the VCR `latest` image follow the image's digest, pinned by the run
-# that published it. Serve is not baked in and no longer downloaded per release, so nothing about
-# this image is version-specific and no release re-pins it (decision D5,
-# docs/slices/v1-retirement.md).
+# The Agent37 template follows the image's digest, pinned by the run that published it.
+# Serve is not baked in and no longer downloaded per release, so nothing about this image
+# is version-specific and no release re-pins it (decision D5, docs/slices/v1-retirement.md).
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/atlas-sandbox
-  VCR_IMAGE: vcr.vercel.com/comp-ai/atlas-sandboxes/atlas-sandbox
 
 jobs:
   publish:
@@ -122,7 +120,7 @@ jobs:
       # The Agent37 template is pinned by digest, never by a tag a later merge can move, so
       # resolve the digest ghcr holds for this run's image here and hand it to the register step.
       # linux/amd64 first, the same choice agent37-register-template.ts's registryDigestOf makes
-      # for itself: that is the leg both Agent37 pods and the VCR push below run.
+      # for itself: that is the leg Agent37 pods run.
       - name: resolve the image digest
         id: image
         env:
@@ -160,42 +158,9 @@ jobs:
           echo "state=$state" >> "$GITHUB_OUTPUT"
           echo "agent37 template is $state for ${{ steps.image.outputs.digest }}"
 
-      - uses: docker/login-action@v4
-        if: vars.VERCEL_VCR_ENABLED == 'true' && steps.template.outputs.state == 'stale'
-        with:
-          registry: vcr.vercel.com
-          username: team_GR4aCzLIY5D3YYWgITz3Tere
-          password: ${{ secrets.VERCEL_TOKEN }}
-
-      - name: publish the latest VCR image
-        if: vars.VERCEL_VCR_ENABLED == 'true' && steps.template.outputs.state == 'stale'
-        uses: docker/build-push-action@v7
-        env:
-          DOCKER_BUILD_RECORD_UPLOAD: false
-        with:
-          context: infra/sandbox-image
-          platforms: linux/amd64
-          provenance: false
-          tags: ${{ env.VCR_IMAGE }}:latest
-          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=3,force-compression=true
-          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
-
-      # After the push, never before: the fresh image now holds `latest`, and every image a
-      # sandbox (running or stopped) still references is spared so resumes keep working.
-      - name: prune VCR images to latest plus in-use
-        if: vars.VERCEL_VCR_ENABLED == 'true' && steps.template.outputs.state == 'stale'
-        continue-on-error: true
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_TEAM_ID: team_GR4aCzLIY5D3YYWgITz3Tere
-          VERCEL_PROJECT_ID: prj_kmYGr5ZuEyOeZdJpjw2pZaVOaJwo
-          VERCEL_PROJECT_NAME: atlas-sandboxes
-        run: bun scripts/sandbox-image/prune-vcr-images.ts
-
-      # The Agent37 template must point at the same image release as VCR, or the two providers
-      # drift apart with nothing to detect it. The digest resolved above is this run's image and a
-      # digest cannot be moved by a later merge the way a tag can. Runs whether or not VCR is
-      # enabled: the template is what every Agent37 pod boots from.
+      # The Agent37 template is pinned to the digest resolved above. That digest is this run's image,
+      # and a later merge cannot move a digest the way it moves a tag. The template is what every
+      # Agent37 pod boots from.
       - name: register the agent37 template
         if: steps.template.outputs.state == 'stale'
         env:

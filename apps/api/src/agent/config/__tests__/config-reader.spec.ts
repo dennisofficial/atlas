@@ -20,22 +20,16 @@ import {
 
 const testDb = useTestDatabase()
 const NOW = Date.parse('2026-11-05T12:00:00.000Z')
-const NO_PLATFORM: Pick<AgentHostEnv, 'platformVercel' | 'agent37'> = {
-  platformVercel: null,
-  agent37: null,
-}
-const PLATFORM: Pick<AgentHostEnv, 'platformVercel' | 'agent37'> = {
-  platformVercel: { token: 'platform-token', teamId: 'platform-team', projectId: 'platform-proj' },
+const NO_PLATFORM: Pick<AgentHostEnv, 'agent37'> = { agent37: null }
+const PLATFORM: Pick<AgentHostEnv, 'agent37'> = {
   agent37: {
     apiKey: 'a37-platform-key',
     template: 'atlas-sandbox@3',
     resources: { cpu: 2, memory: 4, disk: 20 },
   },
 }
-const readerOver = (
-  db = testDb().db,
-  platform: Pick<AgentHostEnv, 'platformVercel' | 'agent37'> = NO_PLATFORM,
-) => new ConfigReader({ db, cipher, platform, now: () => NOW })
+const readerOver = (db = testDb().db, platform: Pick<AgentHostEnv, 'agent37'> = NO_PLATFORM) =>
+  new ConfigReader({ db, cipher, platform, now: () => NOW })
 
 const vcpusOf = (sandbox: SandboxConfig): number | undefined =>
   sandbox.configured ? sandbox.vcpus : undefined
@@ -55,7 +49,7 @@ describe('ConfigReader', () => {
     const config = await readerOver(db, PLATFORM).read({ sessionId: 's-1' })
     expect(config.userId).toBe('user-1')
     expect(config.projectId).toBe('proj-1')
-    expect(config.sandbox.provider).toBe(ESandboxProvider.Vercel)
+    expect(config.sandbox.provider).toBe(ESandboxProvider.Agent37)
     expect(config.workspace).toEqual({
       remoteUrl: 'https://github.com/acme/app.git',
       baseBranch: 'main',
@@ -64,12 +58,10 @@ describe('ConfigReader', () => {
     })
     expect(config.sandbox).toEqual({
       configured: true,
-      provider: ESandboxProvider.Vercel,
+      provider: ESandboxProvider.Agent37,
       credentials: {
-        provider: ESandboxProvider.Vercel,
-        token: 'platform-token',
-        teamId: 'platform-team',
-        projectId: 'platform-proj',
+        provider: ESandboxProvider.Agent37,
+        apiKey: 'a37-platform-key',
       },
     })
     expect(config.model).toEqual({
@@ -104,7 +96,7 @@ describe('ConfigReader', () => {
     })
     expect((await readerOver(db, PLATFORM).read({ sessionId: 's-1' })).sandbox).toEqual({
       configured: false,
-      provider: ESandboxProvider.Vercel,
+      provider: ESandboxProvider.Agent37,
       gap: 'byok-retired',
     })
   })
@@ -166,28 +158,10 @@ describe('ConfigReader', () => {
     const config = await readerOver().read({ sessionId: 's-1' })
     expect(config.sandbox).toEqual({
       configured: false,
-      provider: ESandboxProvider.Vercel,
+      provider: ESandboxProvider.Agent37,
       gap: 'platform-credential',
     })
     expect(config.model).toEqual({ configured: false, gap: 'no model account' })
-  })
-
-  it('reads platform credentials from the env', async () => {
-    const { db } = testDb()
-    await seedOwner(db)
-    const recording = recordingDb({ url: testDb().url })
-    const config = await readerOver(recording.db, PLATFORM).read({ sessionId: 's-1' })
-    await recording.end()
-    expect(config.sandbox).toEqual({
-      configured: true,
-      provider: ESandboxProvider.Vercel,
-      credentials: {
-        provider: ESandboxProvider.Vercel,
-        token: 'platform-token',
-        teamId: 'platform-team',
-        projectId: 'platform-proj',
-      },
-    })
   })
 
   it('reads the platform agent37 key for a session pinned to agent37', async () => {
@@ -208,7 +182,7 @@ describe('ConfigReader', () => {
     await seedOwner(db)
     expect((await readerOver().read({ sessionId: 's-1' })).sandbox).toEqual({
       configured: false,
-      provider: ESandboxProvider.Vercel,
+      provider: ESandboxProvider.Agent37,
       gap: 'platform-credential',
     })
   })
@@ -222,13 +196,13 @@ describe('ConfigReader', () => {
       want: 8,
     },
     {
-      name: 'leaves the size to Vercel when neither layer sets one',
+      name: 'leaves the size to the pod default when neither layer sets one',
       project: null,
       personal: null,
       want: undefined,
     },
     {
-      name: 'ignores a personal value outside the Vercel pod sizes',
+      name: 'ignores a personal value outside the pod sizes',
       project: null,
       personal: 3,
       want: undefined,
@@ -538,13 +512,13 @@ describe('ConfigReader model read', () => {
       want: 8,
     },
     {
-      name: 'leaves the size to Vercel when neither layer sets one',
+      name: 'leaves the size to the pod default when neither layer sets one',
       project: null,
       personal: null,
       want: undefined,
     },
     {
-      name: 'ignores a personal value outside the Vercel pod sizes',
+      name: 'ignores a personal value outside the pod sizes',
       project: null,
       personal: 3,
       want: undefined,

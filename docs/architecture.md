@@ -51,7 +51,7 @@ the `v1_archive` schema ([data/v1-archive.md](data/v1-archive.md)).
   clients             control plane                       runtimes
   web / mac / tui <-> record + inbox + leases + views <-> agent hosts run the loop (cloud: Render, one app with the API, 0030)
                       (cloud: NestJS + Postgres;          sandboxes execute only:
-                       local: atlasd over SQLite [D2, open]) cloud Vercel sandbox daemon | local docker | in-process
+                       local: atlasd over SQLite [D2, open]) cloud Agent37 sandbox daemon | local docker | in-process
 ```
 
 | Tier                   | Owns                                                                                                                                                                                                                                                                                  | Does not own                                                                 |
@@ -304,7 +304,7 @@ sandbox, every tool call the agent host makes through the daemon slows. In the o
 kernel's first OOM victim: it had the largest footprint, at `oom_score_adj` 500. This is OS-level
 isolation, not a package boundary.
 
-What a Vercel pod allows (measured 2026-11-02, as root, [pod-saturation](research/pod-saturation.md)):
+What a Vercel pod allowed (measured 2026-11-02, as root, before the Vercel provider was removed on 2026-11-30, [pod-saturation](research/pod-saturation.md)):
 `oom_score_adj` and negative nice work. Child cgroups with `cpu` and `pids` work **once the root
 cgroup is emptied** (every process, pid 1 included, moved into a child first), and a `pids.max` on
 the workload group fully contains a fork bomb that otherwise wedges the VM. `memory` delegates the
@@ -434,7 +434,7 @@ these are the parts of Kubernetes' design that fit:
 | [Graceful termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination): SIGTERM, a grace period, then kill                | Park = flush the log, release the lease within a grace period; past it, the CP fences the epoch and moves on                                                                                                                                                      |
 | Pod conditions with a reason and a transition time                                                                                                           | Views expose status as conditions (`Ready`, `Holding`, `Degraded` with reason and since), not bare booleans                                                                                                                                                       |
 
-Not adopted: running Kubernetes itself. Vercel Sandbox is the runtime; v2 copies the control
+Not adopted: running Kubernetes itself. Agent37 is the runtime; v2 copies the control
 patterns, not the platform.
 
 **The held-session loop, as built ([0026](decisions/0026-v2-hosts-pull-sessions.md)).** Each agent host runs

@@ -29,7 +29,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { CollectingLog } from '../../__tests__/e2e-support'
-import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/vercel-names'
+import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { LocalSandboxProvider } from '../../testing/local-sandbox-provider'
 import {
   ensureWorkspace,
@@ -74,7 +74,7 @@ const openPorts = async (args: { sessionId: string }) => {
   const endpoint = await sandbox.wake({
     target: {
       sandboxSessionId: args.sessionId,
-      credentials: { provider: ESandboxProvider.Vercel, token: '', teamId: '', projectId: '' },
+      credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test-key' },
     },
     signal: new AbortController().signal,
   })
@@ -533,10 +533,8 @@ describe('ensureWorkspace', () => {
 
 describe('a setup script left running by an earlier host', () => {
   const CREDENTIALS = {
-    provider: ESandboxProvider.Vercel,
-    token: '',
-    teamId: '',
-    projectId: '',
+    provider: ESandboxProvider.Agent37,
+    apiKey: 'test-key',
   } as const
 
   const startThenDrop = async (args: {

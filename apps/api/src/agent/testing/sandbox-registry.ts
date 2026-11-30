@@ -7,4 +7,4 @@ import {
 import type { SandboxProvider } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 
 export const singleProviderRegistry = (adapter: SandboxProvider): SandboxProviderRegistry =>
-  sandboxRegistryOf(new Map([[ESandboxProvider.Vercel, adapter]]))
+  sandboxRegistryOf(new Map([[ESandboxProvider.Agent37, adapter]]))

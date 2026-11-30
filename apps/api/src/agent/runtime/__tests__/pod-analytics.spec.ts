@@ -79,7 +79,7 @@ describe('podStartedOf', () => {
   })
 
   it('stays quiet for a pod that was already running or reported nothing', () => {
-    const base = { provider: 'vercel', sessionId: 'session-1', wakeMs: 5 }
+    const base = { provider: 'agent37', sessionId: 'session-1', wakeMs: 5 }
     expect(podStartedOf({ ...base, start: EPodStart.Running })).toBeUndefined()
     expect(podStartedOf({ ...base, start: undefined })).toBeUndefined()
   })
@@ -87,9 +87,9 @@ describe('podStartedOf', () => {
 
 describe('daemonRestartedOf', () => {
   it('reports a daemon restart with no wake time', () => {
-    expect(daemonRestartedOf({ provider: 'vercel', sessionId: 'session-1' })).toEqual({
+    expect(daemonRestartedOf({ provider: 'agent37', sessionId: 'session-1' })).toEqual({
       event: 'pod_started',
-      properties: { reason: 'daemon_restart', provider: 'vercel', session_id: 'session-1' },
+      properties: { reason: 'daemon_restart', provider: 'agent37', session_id: 'session-1' },
     })
   })
 })

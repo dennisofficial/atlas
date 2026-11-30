@@ -32,12 +32,6 @@ export const POD_ENV_IDENTITY_KEYS: readonly string[] = [
 
 export const POD_ENV_API_PROVISIONED_KEYS: readonly string[] = [API_PROVISIONED_ENV]
 
-export const POD_ENV_VERCEL_CREDENTIAL_KEYS: readonly string[] = [
-  'VERCEL_TOKEN',
-  'VERCEL_TEAM_ID',
-  'VERCEL_PROJECT_ID',
-]
-
 export const FORBIDDEN_POD_ENV_KEYS: readonly string[] = [
   'ATLAS_DECISIONS_URL',
   'ATLAS_DECISIONS_PROVIDER',

@@ -1,9 +1,7 @@
 import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
 import { ESandboxProvider } from '@dltech/atlas-protocol'
 
-export type SandboxCredentials =
-  | { provider: ESandboxProvider.Vercel; token: string; teamId: string; projectId: string }
-  | { provider: ESandboxProvider.Agent37; apiKey: string }
+export type SandboxCredentials = { provider: ESandboxProvider.Agent37; apiKey: string }
 
 export type SandboxTarget = { sandboxSessionId: string; credentials: SandboxCredentials }
 
@@ -57,9 +55,6 @@ export abstract class SandboxProvider {
   abstract delete(args: { target: SandboxTarget }): Promise<void>
   /** Every pod sandbox this provider created for the credentials, all pages of them. */
   abstract list(args: { credentials: SandboxCredentials }): Promise<readonly SandboxListing[]>
-  async activeCpuMs(_args: { target: SandboxTarget }): Promise<number | undefined> {
-    return undefined
-  }
   async instanceIdOf(_args: { target: SandboxTarget }): Promise<string | undefined> {
     return undefined
   }

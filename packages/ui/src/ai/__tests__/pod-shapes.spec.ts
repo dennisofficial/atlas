@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import {
-  AGENT37_POD_SHAPES,
-  podShapeKey,
-  podShapeLabel,
-  samePodShape,
-  vercelPodShapesOf,
-} from '../pod-shapes'
+import { AGENT37_POD_SHAPES, podShapeKey, podShapeLabel, samePodShape } from '../pod-shapes'
 
 describe('agent37 pod shapes', () => {
   it('lists the five shapes the provider sells, identified by both values', () => {
@@ -18,21 +12,6 @@ describe('agent37 pod shapes', () => {
       { vcpus: 8, memoryGb: 64 },
     ])
     expect(new Set(AGENT37_POD_SHAPES.map(podShapeKey)).size).toBe(AGENT37_POD_SHAPES.length)
-  })
-})
-
-describe('vercel pod shapes', () => {
-  it('offers one vCPU or an even count up to the plan cap', () => {
-    expect(vercelPodShapesOf({ maxVcpus: 8 }).map((shape) => shape.vcpus)).toEqual([1, 2, 4, 6, 8])
-    expect(vercelPodShapesOf({ maxVcpus: 32 }).map((shape) => shape.vcpus)).toEqual([
-      1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32,
-    ])
-  })
-
-  it('keeps two GB of RAM per vCPU', () => {
-    expect(
-      vercelPodShapesOf({ maxVcpus: 8 }).every((shape) => shape.memoryGb === shape.vcpus * 2),
-    ).toBe(true)
   })
 })
 

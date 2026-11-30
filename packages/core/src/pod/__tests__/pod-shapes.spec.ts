@@ -1,21 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
-  AGENT37_SANDBOX_PROVIDER,
   AGENT37_POD_SHAPES,
-  PLATFORM_POD_VCPU_CAP,
-  POD_SHAPE_ENTERPRISE_REASON,
   podShapeAllowed,
   podShapeEquals,
   podShapeOfVcpus,
   podShapeLabel,
-  podShapeWhyUnavailable,
   podSizingOf,
-  VERCEL_POD_SHAPES,
 } from '../pod-shapes'
 
-const agent37 = podSizingOf({ sandboxProvider: AGENT37_SANDBOX_PROVIDER })
-const vercel = podSizingOf({ sandboxProvider: 'vercel' })
+const agent37 = podSizingOf()
 
 describe('podShapeLabel', () => {
   it('separates the CPU and memory with plain punctuation', () => {
@@ -40,19 +34,8 @@ describe('podSizingOf', () => {
     expect(agent37.offered.map((shape) => shape.memoryGb)).toEqual([4, 8, 16, 32, 64])
   })
 
-  it('offers a Vercel pod 2 GB a vCPU up to the platform cap and names the plan the rest needs', () => {
-    expect(vercel.offered).toEqual(VERCEL_POD_SHAPES.filter((shape) => shape.vcpus <= 8))
-    expect(vercel.offered[1]).toEqual({ vcpus: 2, memoryGb: 4 })
-    expect(vercel.unavailable[0]).toEqual({
-      shape: { vcpus: 10, memoryGb: 20 },
-      reason: POD_SHAPE_ENTERPRISE_REASON,
-    })
-    expect(vercel.unavailable.at(-1)?.shape).toEqual({ vcpus: 32, memoryGb: 64 })
-  })
-
-  it('caps both providers at 8 vCPU', () => {
-    expect(agent37.cap).toBe(PLATFORM_POD_VCPU_CAP)
-    expect(vercel.cap).toBe(PLATFORM_POD_VCPU_CAP)
+  it('caps an Agent37 pod at 8 vCPU', () => {
+    expect(agent37.cap).toBe(8)
   })
 })
 
@@ -65,8 +48,7 @@ describe('podShapeAllowed', () => {
     expect(podShapeAllowed({ shape: { vcpus: 4, memoryGb: 12 }, sizing: agent37 })).toBe(false)
   })
 
-  it('refuses 2 GB a vCPU for an Agent37 pod where Vercel would take it', () => {
-    expect(podShapeAllowed({ shape: { vcpus: 4, memoryGb: 8 }, sizing: vercel })).toBe(true)
+  it('refuses 2 GB a vCPU, which is no Agent37 vm shape at 8 vCPU', () => {
     expect(podShapeAllowed({ shape: { vcpus: 8, memoryGb: 16 }, sizing: agent37 })).toBe(false)
   })
 })
@@ -79,17 +61,6 @@ describe('podShapeOfVcpus', () => {
 
   it('finds no shape at a vCPU count the provider does not run', () => {
     expect(podShapeOfVcpus({ vcpus: 3, sizing: agent37 })).toBeUndefined()
-  })
-})
-
-describe('podShapeWhyUnavailable', () => {
-  it('names the plan a Vercel size needs and stays quiet about an offered one', () => {
-    expect(podShapeWhyUnavailable({ shape: { vcpus: 16, memoryGb: 32 }, sizing: vercel })).toBe(
-      POD_SHAPE_ENTERPRISE_REASON,
-    )
-    expect(podShapeWhyUnavailable({ shape: { vcpus: 8, memoryGb: 16 }, sizing: vercel })).toBe(
-      undefined,
-    )
   })
 })
 

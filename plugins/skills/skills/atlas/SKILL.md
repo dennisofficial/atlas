@@ -42,7 +42,7 @@ Read the page for the task; do not load them all.
 | --- | --- |
 | `references/config.md` | Cloud settings, instruction files, skills, agent types, MCP, verifying a change |
 | `references/services.md` | Writing a good `services.yaml`, `services.yaml` fields, `needs`, `setup`, portals, env references, stale services, `service_start`, URLs, framework host allow-listing, crash loops |
-| `references/cloud.md` | Placement, Vercel sandbox setup, `/container`, sign-in and backup, parking, cloud logs |
+| `references/cloud.md` | Placement, sandbox setup, `/container`, sign-in and backup, parking, cloud logs |
 | `references/cloud-config.md` | `cloud_config` tool: project and personal settings, secrets, files and access grants |
 | `references/worktrees.md` | `enter_worktree`, `exit_worktree`, `worktree_list`, worktree location |
 

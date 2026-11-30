@@ -79,7 +79,6 @@
     "@trigger.dev/sdk": "4.7.4",
     "@trpc/server": "^11.19.0",
     "@vercel/blob": "2.8.2",
-    "@vercel/sandbox": "^3.3.0",
     "ai": "^7.0.180",
     "async-sema": "3.1.1",
     "better-auth": "^1.6.29",

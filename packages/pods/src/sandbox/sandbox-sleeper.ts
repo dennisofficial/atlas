@@ -7,14 +7,14 @@ import { sandboxConfigSourceOf } from '../config/sandbox-config'
 import { SandboxNotConfiguredError } from '../runtime/sandbox-not-configured-error'
 import type { SandboxProviderRegistry } from './provider-registry'
 import { sandboxProvidersOf, type SandboxProvidersEnv } from './sandbox-providers'
-import { recordSandboxRunClose, sandboxCumulativeCpuMsOf } from './sandbox-runs'
+import { recordSandboxRunClose } from './sandbox-runs'
 
 export type SandboxSleeper = {
   sleep(args: { sandboxSessionId: string }): Promise<void>
 }
 
 /**
- * The operator's stop: a provider stop is a checkpoint for Agent37 and a snapshot for Vercel, and
+ * The operator's stop: a provider stop is a checkpoint, and
  * the run it closes is the same one the idle sweep closes, so the pod's compute is billed once.
  */
 export const sandboxSleeperOf = (args: {
@@ -28,12 +28,8 @@ export const sandboxSleeperOf = (args: {
     }
     const sandbox = args.sandbox.for(config.provider)
     const target = { sandboxSessionId, credentials: config.credentials }
-    const cpuCumulativeMs = await sandboxCumulativeCpuMsOf({ sandbox, target })
     await sandbox.stop({ target })
-    await recordSandboxRunClose({
-      sessionId: sandboxSessionId,
-      ...(cpuCumulativeMs === undefined ? {} : { cpuCumulativeMs }),
-    })
+    await recordSandboxRunClose({ sessionId: sandboxSessionId })
   },
 })
 

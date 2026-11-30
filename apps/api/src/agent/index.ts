@@ -11,11 +11,6 @@ export {
   type PlatformCredentialGap,
 } from '@dltech/atlas-pods/config/platform-credentials'
 export {
-  daemonPaths,
-  launchDaemon,
-  type DaemonBundle,
-} from '@dltech/atlas-pods/sandbox/daemon-launch'
-export {
   SandboxProvider,
   type DaemonEndpoint,
   type PodResizeOutcome,
@@ -32,12 +27,11 @@ export {
   isPodSandboxName,
   podSessionIdOfSandboxName,
   sandboxNameOf,
-} from '@dltech/atlas-pods/sandbox/vercel-names'
+} from '@dltech/atlas-pods/sandbox/sandbox-names'
 export {
   sandboxProvidersOf,
   type SandboxProvidersEnv,
 } from '@dltech/atlas-pods/sandbox/sandbox-providers'
-export { VercelSandboxProvider } from '@dltech/atlas-pods/sandbox/vercel-sandbox-provider'
 export { Agent37SandboxProvider } from '@dltech/atlas-pods/sandbox/agent37/agent37-sandbox-provider'
 export { AgentModule } from './agent.module'
 export { analyticsAppendHook } from './analytics/append-hook'
@@ -132,15 +126,12 @@ export {
   SandboxNotConfiguredError,
   type SessionRuntimeFactoryArgs,
 } from './runtime/session-runtime-factory'
-export type { VercelCredentials } from '@dltech/atlas-pods/sandbox/constants'
-
 export {
   recordSandboxRunClose,
   recordSandboxRunCloseForInstance,
   recordSandboxRunReopenForInstance,
   sandboxComputeFor,
 } from '@dltech/atlas-pods/sandbox/sandbox-runs'
-export { sandboxLiveCpuMs } from '@dltech/atlas-pods/sandbox/sandbox-live-cpu'
 export { sessionNamerOf, type SessionNamer } from './naming/session-namer'
 export { sessionNameSuggesterOf } from './naming/session-name-suggester'
 export { diagramRepairerOf, type DiagramRepairer } from './diagrams/diagram-repairer'

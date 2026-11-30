@@ -285,7 +285,7 @@ RUN mkdir -p /opt/vercel-cli \
 
 # Lazy docker-in-docker: /usr/local/bin/docker shadows the real docker-ce-cli at /usr/bin/docker
 # and starts the baked daemon through sudo on first use. Baked for every image so the local docker
-# sandbox (mounted host socket) stays a pass-through while a Vercel sandbox boots its own dockerd.
+# sandbox (mounted host socket) stays a pass-through while an Agent37 sandbox boots its own dockerd.
 COPY docker-shim.sh /usr/local/bin/docker
 COPY docker-daemon-up.sh /usr/local/bin/docker-daemon-up
 RUN chmod 755 /usr/local/bin/docker /usr/local/bin/docker-daemon-up \
@@ -299,7 +299,7 @@ RUN install -d -m 0777 /atlas
 
 # The daemon must start from PID 1 on Agent37, whose exec limit kills anything shorter-lived
 # (https://www.agent37.com/docs/agents-api/exec). With no ATLAS_DAEMON_BUNDLE_URL in the instance
-# env the script execs its command unchanged, which is how Vercel and the local docker pod run it.
+# env the script execs its command unchanged, which is how the local docker pod runs it.
 COPY atlas-boot.sh /usr/local/bin/atlas-boot
 RUN chmod 755 /usr/local/bin/atlas-boot
 ENTRYPOINT ["/usr/local/bin/atlas-boot"]

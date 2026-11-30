@@ -110,10 +110,6 @@ settings, grants, skills and MCP servers apply to each project in it. `projectSc
 
 ### Provision a sandbox
 
-- `liveSdk`: the Vercel sandbox operations. `stateOf(status)`, `sandboxSessionIdOf(sandbox)`,
-  `routedUrlOf(sandbox)`, `assertLiveSession`.
-- `SANDBOX_REGION`, `SANDBOX_SERVE_PORT`, `WORKSPACE_PATH`, `SANDBOX_TIMEOUT_MS`.
-- `settleRetry`, `imageOptimizeRetry`, `retrySleep(policy)`: the retry policies.
 - `EBootStep`, `EBootStepState`, `EBootStepOutcome`, `BOOT_STEP_ORDER`: the boot progress the pod
   reports. `@dltech/atlas-core` owns them, and wire re-exports them.
 - `BOOT_STEP_EVENT_TYPE`: the event that carries one boot step.
@@ -155,7 +151,7 @@ export function threadPullRequestsOf(args: {
 - Keep the previous protocol in `CHANNEL_PROTOCOL_MIN_VERSION` until no sandbox runs it.
   `scripts/check-wire-skew.ts` fails a change that drops the protocol the base spoke.
 - Import `@dltech/atlas-wire/web` in a browser bundle. Do not import the root subpath there. It
-  loads `@vercel/sandbox` and `zod` schemas for the server.
+  loads the `zod` schemas for the server.
 - `apps/api` sets `moduleResolution: Bundler` and reads the `types` entry, which points at `src`.
   The package also builds with its own `tsconfig.build.json` to `dist/`. Turbo builds it before the
   typecheck or test of a dependent. To build it alone, run

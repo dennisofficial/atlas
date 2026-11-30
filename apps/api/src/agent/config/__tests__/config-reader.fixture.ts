@@ -27,7 +27,7 @@ export const seedOwner = async (db: Db): Promise<void> => {
     userId: 'user-1',
     projectId: 'proj-1',
     mainThreadId: 't-1',
-    sandboxProvider: ESandboxProvider.Vercel,
+    sandboxProvider: ESandboxProvider.Agent37,
   })
 }
 

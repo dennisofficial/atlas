@@ -27,8 +27,6 @@ import type { ISandboxEnv } from './sections/sandbox'
 import { sandboxEnvSchema } from './sections/sandbox'
 import type { ITriggerEnv } from './sections/trigger'
 import { triggerEnvSchema } from './sections/trigger'
-import type { IVercelOauthEnv } from './sections/vercel-oauth'
-import { vercelOauthEnvSchema } from './sections/vercel-oauth'
 import type { IWebEnv } from './sections/web'
 import { webEnvSchema } from './sections/web'
 import type { IWebPushEnv } from './sections/web-push'
@@ -49,7 +47,6 @@ export interface IEnvConfig
     IRedisEnv,
     ISandboxEnv,
     ITriggerEnv,
-    IVercelOauthEnv,
     IWebPushEnv,
     IWebEnv {}
 
@@ -68,7 +65,6 @@ export const envConfigValidation = Joi.object({
   ...redisEnvSchema,
   ...sandboxEnvSchema,
   ...triggerEnvSchema,
-  ...vercelOauthEnvSchema,
   ...webPushEnvSchema,
   ...webEnvSchema,
 })

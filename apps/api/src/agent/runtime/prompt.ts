@@ -68,7 +68,7 @@ export const agentHostPrompt = (args: {
         provider: args.identity(),
         projectDirectory,
         placement: EExecutionLocation.Cloud,
-        runner: ERunner.Vercel,
+        runner: ERunner.Cloud,
         spawner: args.spawner,
       }),
     )

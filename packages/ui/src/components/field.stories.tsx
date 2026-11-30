@@ -156,7 +156,7 @@ export const ChoiceCards: Story = {
           <FieldContent>
             <FieldTitle>Cloud sandbox</FieldTitle>
             <FieldDescription>
-              Runs in a Vercel sandbox, survives closing your laptop.
+              Runs in a cloud sandbox, survives closing your laptop.
             </FieldDescription>
           </FieldContent>
           <RadioGroupItem value="cloud" id="where-cloud" />

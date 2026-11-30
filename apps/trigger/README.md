@@ -37,7 +37,7 @@ slice 3).
 `apps/trigger/.env.production.enc` is this app's own tier file, with its own keypair, and carries
 only what these tasks need: `DATABASE_URL`, the change storage keys (`ARTIFACT_S3_*`), the Blob
 token (`BLOB_READ_WRITE_TOKEN`), and the pod keys that `readPodsEnv` from `@dltech/atlas-pods`
-reads (`DAEMON_SECRET`, `SECRETS_ENCRYPTION_KEY`, `ATLAS_API_ORIGIN`, `PLATFORM_VERCEL_*`,
+reads (`DAEMON_SECRET`, `SECRETS_ENCRYPTION_KEY`, `ATLAS_API_ORIGIN`,
 `AGENT37_*`), and the GitHub keys the sweeps read (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`,
 `GITHUB_APP_SLUG`, `GITHUB_CLIENT_ID`, `BETTER_AUTH_URL`, `REDIS_URL`), and the preview keys the
 reconciler reads (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, and

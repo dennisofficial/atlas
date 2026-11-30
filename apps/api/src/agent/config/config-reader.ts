@@ -77,7 +77,7 @@ export class ConfigReader implements ConfigSource {
     private readonly args: {
       db: Db
       cipher: SecretCipher
-      platform: Pick<PodsEnv, 'platformVercel' | 'agent37'>
+      platform: Pick<PodsEnv, 'agent37'>
       now?: (() => number) | undefined
     },
   ) {

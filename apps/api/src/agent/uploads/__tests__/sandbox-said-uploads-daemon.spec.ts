@@ -10,7 +10,7 @@ import {
 } from '@dltech/atlas-host'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
-import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/vercel-names'
+import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { startDaemon, type RigDaemon } from '../../testing/rig-daemon'
 import { SandboxSaidUploads } from '../sandbox-said-uploads'
 

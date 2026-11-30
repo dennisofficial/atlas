@@ -49,6 +49,6 @@ describe('sandboxBootDisplayOf', () => {
 describe('bootStepErrorOf', () => {
   it('reads the detail of a failed step only', () => {
     expect(bootStepErrorOf({ state: Error, detail: 'boom' })).toBe('boom')
-    expect(bootStepErrorOf({ state: Done, detail: 'Vercel, iad1' })).toBeUndefined()
+    expect(bootStepErrorOf({ state: Done, detail: 'Agent37, us' })).toBeUndefined()
   })
 })

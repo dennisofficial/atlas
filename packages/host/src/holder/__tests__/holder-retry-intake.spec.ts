@@ -22,7 +22,7 @@ describe('a retry inbox entry after a start failure', () => {
     const rig = await makeRig({
       beforeRuntime: failOnce(),
       isPermanentStartError: (error) => error instanceof PermanentError,
-      reasonOfStartError: () => 'Connect Vercel in Settings, then retry.',
+      reasonOfStartError: () => 'Add a credential in Settings, then retry.',
     })
     await seedSession(rig)
     await rig.post('hello')
@@ -35,7 +35,7 @@ describe('a retry inbox entry after a start failure', () => {
     expect(recorded).toBe(true)
     expect(
       (await recordedEvents(rig)).find((e) => e.type === 'session-start-failed'),
-    ).toMatchObject({ reason: 'Connect Vercel in Settings, then retry.', permanent: true })
+    ).toMatchObject({ reason: 'Add a credential in Settings, then retry.', permanent: true })
   })
 
   it('is claimed, consumed as discarded and never becomes a user message', async () => {

@@ -8,11 +8,7 @@ const API_ROOT = path.join(SRC_ROOT, '..')
 const TEST_ROOT = path.join(API_ROOT, 'test')
 const ADAPTER_ROOT = path.join(SRC_ROOT, '..', '..', 'packages', 'pods', 'src', 'sandbox')
 
-const VERCEL_SDK = /['"]@vercel\/sandbox(?:\/[^'"]*)?['"]/
-const VERCEL_CLIENT = /\bVercelSandboxClient\b|vercel-sandbox\.client/
 const POD_NAME_LITERAL = /['"`]atlas-v2-/
-
-const GRANDFATHERED_V1 = new Set<string>([])
 
 interface Finding {
   absolute: string
@@ -65,51 +61,18 @@ const describeFindings = (findings: readonly Finding[]): string =>
 
 const SELF = path.join(HERE, 'port-boundary.spec.ts')
 
-const inVercelAdapter = (finding: Finding): boolean =>
+const inSandboxAdapter = (finding: Finding): boolean =>
   finding.absolute === SELF || under({ file: finding.absolute, dir: ADAPTER_ROOT })
 
-const adapterFindings = (pattern: RegExp): Finding[] =>
-  findingsOf({ pattern }).filter((finding) => !inVercelAdapter(finding))
-
 describe('sandbox port boundary', () => {
-  const sdk = adapterFindings(VERCEL_SDK)
-  const client = adapterFindings(VERCEL_CLIENT)
-
-  it('imports @vercel/sandbox only inside the Vercel adapter', () => {
-    const fresh = sdk.filter((finding) => !GRANDFATHERED_V1.has(finding.file))
-
-    expect(
-      fresh,
-      `@vercel/sandbox belongs to src/agent/sandbox; reach the provider through SandboxProvider instead:\n${describeFindings(fresh)}`,
-    ).toEqual([])
-  })
-
-  it('reaches VercelSandboxClient only from grandfathered v1 code', () => {
-    const fresh = client.filter((finding) => !GRANDFATHERED_V1.has(finding.file))
-
-    expect(
-      fresh,
-      `VercelSandboxClient is v1-only; new code reaches a sandbox through SandboxProvider:\n${describeFindings(fresh)}`,
-    ).toEqual([])
-  })
-
-  it('keeps the grandfathered v1 list in sync with the code', () => {
-    const seen = new Set([...sdk, ...client].map((finding) => finding.file))
-    const stale = [...GRANDFATHERED_V1].filter((entry) => !seen.has(entry))
-
-    expect(stale, 'these files no longer reach Vercel or VercelSandboxClient; remove them').toEqual(
-      [],
-    )
-  })
-
-  it('keeps the pod sandbox name format inside the Vercel adapter', () => {
+  it('keeps the pod sandbox name format inside the sandbox adapters', () => {
     const fresh = findingsOf({ pattern: POD_NAME_LITERAL }).filter(
-      (finding) => !inVercelAdapter(finding),
+      (finding) => !inSandboxAdapter(finding),
     )
 
     expect(
       fresh,
-      `a name format belongs to the adapter that owns it (agent/sandbox/vercel-names.ts); every caller uses a pod session id:\n${describeFindings(fresh)}`,
+      `a name format belongs to the adapter that owns it (pods/src/sandbox/sandbox-names.ts); every caller uses a pod session id:\n${describeFindings(fresh)}`,
     ).toEqual([])
   })
 })

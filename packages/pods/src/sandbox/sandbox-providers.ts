@@ -7,11 +7,10 @@ import { agent37InstanceIdsOf } from './agent37/agent37-instance-store'
 import { Agent37SandboxProvider } from './agent37/agent37-sandbox-provider'
 import { sandboxRegistryOf, type SandboxProviderRegistry } from './provider-registry'
 import type { SandboxProvider } from './sandbox-provider'
-import { VercelSandboxProvider } from './vercel-sandbox-provider'
 
 export type SandboxProvidersEnv = Pick<
   PodsEnv,
-  'sandboxImage' | 'daemonBundlePath' | 'daemonSecret' | 'apiOrigin' | 'agent37' | 'publicUrl'
+  'daemonBundlePath' | 'daemonSecret' | 'apiOrigin' | 'agent37' | 'publicUrl'
 >
 
 const sandboxLog = (line: string): void => {
@@ -22,18 +21,7 @@ export const sandboxProvidersOf = (args: {
   env: SandboxProvidersEnv
   db: Db
 }): SandboxProviderRegistry => {
-  const adapters = new Map<ESandboxProvider, SandboxProvider>([
-    [
-      ESandboxProvider.Vercel,
-      new VercelSandboxProvider({
-        image: args.env.sandboxImage,
-        daemonBundle: { path: args.env.daemonBundlePath },
-        daemonSecret: args.env.daemonSecret,
-        cloudUrl: args.env.apiOrigin,
-        log: sandboxLog,
-      }),
-    ],
-  ])
+  const adapters = new Map<ESandboxProvider, SandboxProvider>()
   const agent37 = args.env.agent37
   if (agent37 !== null) {
     adapters.set(

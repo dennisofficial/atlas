@@ -99,7 +99,6 @@ const rowOf = (overrides: Partial<SandboxRunRow>): SandboxRunRow => ({
   startedAt: 0,
   endedAt: HOUR,
   activeCpuMs: null,
-  cpuBaselineMs: null,
   awakeMs: null,
   costUsd: null,
   costSource: null,

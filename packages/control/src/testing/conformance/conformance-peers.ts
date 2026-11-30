@@ -76,9 +76,14 @@ export function describeControlPlanePeers(params: ConformanceParams): void {
     })
 
     it('gives a spawned session the default sandbox provider, not its spawner one', async () => {
-      await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
+      await plane.createSession({
+        ...createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }),
+        sandboxProvider: 'spawner-provider',
+      })
       await spawn({ sessionId: 'peer-1', mainThreadId: 'peer-thread-1' })
-      expect((await plane.readSession({ sessionId: SESSION }))?.sandboxProvider).toBe('vercel')
+      expect((await plane.readSession({ sessionId: SESSION }))?.sandboxProvider).toBe(
+        'spawner-provider',
+      )
       expect((await plane.readSession({ sessionId: 'peer-1' }))?.sandboxProvider).toBe(
         DEFAULT_SANDBOX_PROVIDER,
       )

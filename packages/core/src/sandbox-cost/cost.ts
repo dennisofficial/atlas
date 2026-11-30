@@ -54,14 +54,9 @@ export const sandboxRunCostUsd = (usage: SandboxRunUsage): number => {
   return roundUsd(agent37CostOf({ usage, rates }))
 }
 
-export const estimateSandboxRunCostUsd = (args: {
-  run: SandboxRunUsage
-  now: number
-  activeCpuMs?: number | undefined
-}): number =>
+export const estimateSandboxRunCostUsd = (args: { run: SandboxRunUsage; now: number }): number =>
   sandboxRunCostUsd({
     ...args.run,
     endedAt: args.now,
-    activeCpuMs: args.activeCpuMs ?? args.run.activeCpuMs,
     awakeMs: args.run.awakeMs,
   })

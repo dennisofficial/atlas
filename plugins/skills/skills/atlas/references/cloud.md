@@ -11,7 +11,7 @@ reminders; `/atlas/workspaces/<repo-name>` alone does not prove location. The op
 `/container` reports the thread's placement, and the terminal chip shows connection state. Name
 what you cannot inspect.
 
-- The terminal client renders the conversation and provisions the sandboxes of terminal-born threads with the operator's Vercel credentials.
+- The terminal client renders the conversation and provisions the sandboxes of terminal-born threads on Agent37.
 - The sandbox runs the harness, model requests, tools, shells, and services. Its drive persists session data.
   Closing or losing the terminal does not stop remote work.
 - The Atlas Cloud backend handles identity, remote control, thread discovery, PR/CI notifications,
@@ -20,9 +20,8 @@ what you cannot inspect.
 
 ## Setup and operator controls
 
-In `/settings` (`ctrl+o`) select cloud. Set the Vercel token through the secret-setting UI, plus
-`sandbox.vercelTeamId` and `sandbox.vercelProjectId` (also `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`).
-The token uses Atlas's secret store, not a Vercel environment variable. Keep it out of conversation text.
+In `/settings` (`ctrl+o`) select cloud.
+Atlas Cloud provisions every sandbox on Agent37. The operator sets no sandbox provider credentials.
 Starting a cloud thread requires an Atlas Cloud sign-in.
 
 A sandbox gets GitHub access from Atlas Cloud, not from the local `gh` login: at boot it fetches its
@@ -103,7 +102,7 @@ procedure; a timeout is not permission to destroy a live sandbox.
 
 Signed-in startup may retire registered sandboxes whose last recorded activity exceeds seven days,
 including destroying their drives. Preserve work before leaving it unused. Parking is
-not indefinite storage; signed-out sessions also retain Vercel billing and storage responsibilities.
+not indefinite storage; signed-out sessions also retain Agent37 billing and storage responsibilities.
 `localhost` is the sandbox, not the operator's machine. For previews and servers, read services.md;
 use background `bash` only for finite jobs.
 
@@ -114,7 +113,7 @@ use `/opt/atlas/atlas-serve.log`. User skills are Atlas Cloud rows, installed wi
 the sandbox's ordinary home carries none of them.
 Host Atlas home holds global `logs.jsonl` (including driver/wake narration) and `sessions/<id>/logs.jsonl`.
 Inspect relevant errors without dumping credentials or sensitive headers.
-For setup failures, inspect the Vercel settings, image access, or quota named by the error. For Git
+For setup failures, inspect the image access or quota named by the error. For Git
 failures, check the sandbox's authentication. Distinguish oversized context warnings from upload failures.
 For stale history, inspect connection and serve logs
 before declaring an agent failed. Report the notice, location, and redacted evidence; ask for operator-side checks if needed.

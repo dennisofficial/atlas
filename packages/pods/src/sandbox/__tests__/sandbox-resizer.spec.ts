@@ -15,19 +15,7 @@ import {
 } from '../sandbox-provider'
 import { sandboxResizerOf, type SandboxResizer } from '../sandbox-resizer'
 
-const VERCEL_4: PodShape = { vcpus: 4, memoryGb: 8 }
-const VERCEL_8: PodShape = { vcpus: 8, memoryGb: 16 }
-
-const VERCEL_CONFIG: SandboxConfig = {
-  configured: true,
-  provider: ESandboxProvider.Vercel,
-  credentials: {
-    provider: ESandboxProvider.Vercel,
-    token: 'platform-token',
-    teamId: 'platform-team',
-    projectId: 'platform-proj',
-  },
-}
+const SHAPE_4: PodShape = { vcpus: 4, memoryGb: 8 }
 
 const AGENT37_CONFIG: SandboxConfig = {
   configured: true,
@@ -63,60 +51,32 @@ class RecordingSandbox extends SandboxProvider {
 }
 
 const setup = (sandbox: SandboxConfig) => {
-  const vercel = new RecordingSandbox()
   const agent37 = new RecordingSandbox()
   const resizer: SandboxResizer = sandboxResizerOf({
     config: sourceOf(sandbox),
-    sandbox: sandboxRegistryOf(
-      new Map([
-        [ESandboxProvider.Vercel, vercel],
-        [ESandboxProvider.Agent37, agent37],
-      ]),
-    ),
+    sandbox: sandboxRegistryOf(new Map([[ESandboxProvider.Agent37, agent37]])),
   })
-  return { vercel, agent37, resizer }
+  return { agent37, resizer }
 }
 
 describe('sandboxResizerOf', () => {
   it('refuses a pod whose provider is not configured', async () => {
-    const { vercel, agent37, resizer } = setup({
+    const { agent37, resizer } = setup({
       configured: false,
-      provider: ESandboxProvider.Vercel,
+      provider: ESandboxProvider.Agent37,
       gap: 'byok-retired',
     })
 
     await expect(
-      resizer.resize({ sandboxSessionId: 's-1', shape: VERCEL_4 }),
+      resizer.resize({ sandboxSessionId: 's-1', shape: SHAPE_4 }),
     ).rejects.toBeInstanceOf(SandboxNotConfiguredError)
-    expect(vercel.resizes).toEqual([])
     expect(agent37.resizes).toEqual([])
   })
 
-  it('resizes a platform vercel session with the platform credential', async () => {
-    const { vercel, resizer } = setup(VERCEL_CONFIG)
+  it('resizes a session through the agent37 adapter with the platform credential', async () => {
+    const { agent37, resizer } = setup(AGENT37_CONFIG)
 
-    await resizer.resize({ sandboxSessionId: 's-1', shape: VERCEL_8 })
-
-    expect(vercel.resizes).toEqual([
-      {
-        target: {
-          sandboxSessionId: 's-1',
-          credentials: {
-            provider: ESandboxProvider.Vercel,
-            token: 'platform-token',
-            teamId: 'platform-team',
-            projectId: 'platform-proj',
-          },
-        },
-        shape: VERCEL_8,
-      },
-    ])
-  })
-
-  it('resizes an agent37-pinned session through the agent37 adapter', async () => {
-    const { vercel, agent37, resizer } = setup(AGENT37_CONFIG)
-
-    await resizer.resize({ sandboxSessionId: 's-1', shape: VERCEL_4 })
+    await resizer.resize({ sandboxSessionId: 's-1', shape: SHAPE_4 })
 
     expect(agent37.resizes).toEqual([
       {
@@ -124,17 +84,16 @@ describe('sandboxResizerOf', () => {
           sandboxSessionId: 's-1',
           credentials: { provider: ESandboxProvider.Agent37, apiKey: 'a37-platform-key' },
         },
-        shape: VERCEL_4,
+        shape: SHAPE_4,
       },
     ])
-    expect(vercel.resizes).toEqual([])
   })
 
   it('passes a disk grow through to the adapter', async () => {
-    const { vercel, resizer } = setup(VERCEL_CONFIG)
+    const { agent37, resizer } = setup(AGENT37_CONFIG)
 
-    await resizer.resize({ sandboxSessionId: 's-1', shape: VERCEL_4, diskGb: 60 })
+    await resizer.resize({ sandboxSessionId: 's-1', shape: SHAPE_4, diskGb: 60 })
 
-    expect(vercel.resizes).toHaveLength(1)
+    expect(agent37.resizes).toHaveLength(1)
   })
 })

@@ -28,53 +28,14 @@ describe('readAgentHostEnv', () => {
       zoneId: 'cf-zone',
     })
     expect(env.previewDomain).toBe('byatlas.dev')
-    expect(env.vercelOauth).toBeNull()
     expect(env.mediaBlobToken).toBeNull()
     expect(env.githubApp).toEqual({ appId: undefined, appPrivateKey: undefined })
-    expect(env.sandboxImage).toBe('atlas-sandbox:latest')
     expect(env.daemonBundlePath.endsWith('apps/daemon/bin/daemon.js')).toBe(true)
     expect(env.jinaApiKey).toBeUndefined()
   })
 
   it('reads the jina key the web tools search with', () => {
     expect(readAgentHostEnv({ ...complete, JINA_API_KEY: 'jina' }).jinaApiKey).toBe('jina')
-  })
-
-  it('reads the vercel oauth client only when both halves are set', () => {
-    expect(readAgentHostEnv({ ...complete, VERCEL_OAUTH_CLIENT_ID: 'cl' }).vercelOauth).toBeNull()
-    expect(
-      readAgentHostEnv({
-        ...complete,
-        VERCEL_OAUTH_CLIENT_ID: 'cl',
-        VERCEL_OAUTH_CLIENT_SECRET: 'sec',
-      }).vercelOauth,
-    ).toEqual({ clientId: 'cl', clientSecret: 'sec' })
-  })
-
-  it('reads the platform vercel triple only when all three are set', () => {
-    expect(readAgentHostEnv(complete).platformVercel).toBeNull()
-    expect(
-      readAgentHostEnv({
-        ...complete,
-        PLATFORM_VERCEL_TOKEN: 'token',
-        PLATFORM_VERCEL_TEAM_ID: 'team',
-        PLATFORM_VERCEL_PROJECT_ID: 'prj',
-      }).platformVercel,
-    ).toEqual({ token: 'token', teamId: 'team', projectId: 'prj' })
-  })
-
-  it('names the platform vars a partial vercel triple is missing', () => {
-    let thrown: unknown
-    try {
-      readAgentHostEnv({ ...complete, PLATFORM_VERCEL_TOKEN: 'token' })
-    } catch (error) {
-      thrown = error
-    }
-    expect(thrown).toBeInstanceOf(AgentHostEnvError)
-    expect((thrown as AgentHostEnvError).missing).toEqual([
-      'PLATFORM_VERCEL_TEAM_ID',
-      'PLATFORM_VERCEL_PROJECT_ID',
-    ])
   })
 
   it('reads agent37 only with an api key and a template, defaulting the shape', () => {
@@ -123,10 +84,8 @@ describe('readAgentHostEnv', () => {
   it('honours the overrides', () => {
     const env = readAgentHostEnv({
       ...complete,
-      ATLAS_SANDBOX_IMAGE: 'ghcr.io/x/atlas-sandbox:sha-abc',
       ATLAS_DAEMON_BUNDLE: '/tmp/daemon.js',
     })
-    expect(env.sandboxImage).toBe('ghcr.io/x/atlas-sandbox:sha-abc')
     expect(env.daemonBundlePath).toBe('/tmp/daemon.js')
   })
 

@@ -63,7 +63,7 @@ describe('pod resources wire', () => {
     }
   })
 
-  it('resizes only to a Vercel pod size: 1 or an even 2..32 vCPUs', () => {
+  it('resizes only to a supported pod size: 1 or an even 2..32 vCPUs', () => {
     const parse = (vcpus: number) =>
       podResizeInputSchema.safeParse({ threadId: 't', vcpus }).success
 

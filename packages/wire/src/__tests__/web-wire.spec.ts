@@ -17,7 +17,7 @@ describe('web wire schemas', () => {
     expect(ENV_NAME_PATTERN.test('A'.repeat(201))).toBe(false)
   })
 
-  it('project sandbox accepts null or a Vercel pod size of 1 or an even 2..32 vcpus', () => {
+  it('project sandbox accepts null or a supported pod size of 1 or an even 2..32 vcpus', () => {
     expect(
       projectSandboxSchema.safeParse({ vcpus: null, diskGb: null, setupScript: '' }).success,
     ).toBe(true)

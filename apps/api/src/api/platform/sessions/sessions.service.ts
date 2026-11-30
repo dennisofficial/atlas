@@ -66,7 +66,6 @@ import {
   TRACE_FOR,
   digestTimingProperties,
   sandboxComputeFor,
-  sandboxLiveCpuMs,
   sessionNameSuggesterOf,
   type PodOps,
 } from '../../../agent'
@@ -513,19 +512,13 @@ export class SessionsService {
 
   async view(args: { userId: string; sessionId: string }): Promise<SessionViewOutput> {
     const session = await this.requireOwnedSession(args)
-    const [view, cumulativeCpuMs] = await Promise.all([
-      this.plane.readSessionView({
-        sessionId: args.sessionId,
-        threadId: session.mainThreadId,
-      }),
-      sandboxLiveCpuMs({ sessionId: args.sessionId }),
-    ])
+    const view = await this.plane.readSessionView({
+      sessionId: args.sessionId,
+      threadId: session.mainThreadId,
+    })
     return pricedView({
       ...view,
-      compute: await sandboxComputeFor({
-        sessionId: args.sessionId,
-        ...(cumulativeCpuMs === undefined ? {} : { cumulativeCpuMs }),
-      }),
+      compute: await sandboxComputeFor({ sessionId: args.sessionId }),
     })
   }
 

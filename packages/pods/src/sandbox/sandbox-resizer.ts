@@ -9,7 +9,7 @@ import { SandboxNotConfiguredError } from '../runtime/sandbox-not-configured-err
 import type { SandboxProviderRegistry } from './provider-registry'
 import type { PodResizeOutcome } from './sandbox-provider'
 import { sandboxProvidersOf, type SandboxProvidersEnv } from './sandbox-providers'
-import { recordSandboxRunClose, sandboxCumulativeCpuMsOf } from './sandbox-runs'
+import { recordSandboxRunClose } from './sandbox-runs'
 
 export type SandboxResizer = {
   resize(args: {
@@ -30,11 +30,7 @@ export const sandboxResizerOf = (args: {
     }
     const sandbox = args.sandbox.for(config.provider)
     const target = { sandboxSessionId, credentials: config.credentials }
-    const cpuCumulativeMs = await sandboxCumulativeCpuMsOf({ sandbox, target })
-    await recordSandboxRunClose({
-      sessionId: sandboxSessionId,
-      ...(cpuCumulativeMs === undefined ? {} : { cpuCumulativeMs }),
-    })
+    await recordSandboxRunClose({ sessionId: sandboxSessionId })
     return await sandbox.resize({
       target,
       shape,

@@ -70,7 +70,6 @@ export const sessionPostInputSchema = z
   .refine(withinAttachmentLimit, `a message carries at most ${MAX_MESSAGE_UPLOADS} attachments`)
 
 export enum ESandboxProvider {
-  Vercel = 'vercel',
   Agent37 = 'agent37',
 }
 

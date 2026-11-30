@@ -17,7 +17,6 @@ const row = (patch: Partial<SandboxRunRow>): SandboxRunRow => ({
   startedAt: 0,
   endedAt: null,
   activeCpuMs: null,
-  cpuBaselineMs: 0,
   awakeMs: null,
   costUsd: null,
   costSource: null,
@@ -57,28 +56,6 @@ describe('sandboxComputeOf tick', () => {
     expect(compute.running).toBe(false)
     expect(compute.tick).toBeNull()
     expect(compute.costUsd).toBe(0.5)
-  })
-})
-
-describe('sandboxComputeOf live cpu', () => {
-  test('an open run bills the CPU measured since its baseline', () => {
-    const idle = sandboxComputeOf({ rows: [row({ cpuBaselineMs: 1000 })], now: HOUR })
-    const busy = sandboxComputeOf({
-      rows: [row({ cpuBaselineMs: 1000 })],
-      now: HOUR,
-      cumulativeCpuMs: 1000 + HOUR,
-    })
-    expect(busy.costUsd ?? 0).toBeGreaterThan(idle.costUsd ?? 0)
-    expect((busy.costUsd ?? 0) - (idle.costUsd ?? 0)).toBeCloseTo(0.128, 9)
-  })
-
-  test('a reading below the baseline bills no CPU', () => {
-    const compute = sandboxComputeOf({
-      rows: [row({ cpuBaselineMs: 5000 })],
-      now: 0,
-      cumulativeCpuMs: 1000,
-    })
-    expect(compute.costUsd).toBe(0)
   })
 })
 
