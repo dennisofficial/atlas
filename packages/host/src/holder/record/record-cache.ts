@@ -19,7 +19,13 @@ import type { ControlPlane } from '@dltech/atlas-control'
 import type { LogPort } from '@dltech/atlas-observability'
 
 import { eventsBytes } from './record-cache-parts'
-import { CLAIM_PAGE_EVENTS, claimRecord, isWindowMember, type Claimed } from './record-claim'
+import {
+  CLAIM_PAGE_BYTES,
+  CLAIM_PAGE_EVENTS,
+  claimRecord,
+  isWindowMember,
+  type Claimed,
+} from './record-claim'
 import { RecordBlobs, fetchMissingBlobs } from './record-blobs'
 import { RecordBookkeeping } from './record-bookkeeping'
 import { RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
@@ -248,6 +254,7 @@ export class RecordCache {
       visible: true,
       hiddenTypes: HOLDER_STATE_TYPES,
       pageSize: CLAIM_PAGE_EVENTS,
+      maxPageBytes: CLAIM_PAGE_BYTES,
       throughSeq: floor - 1,
       yieldBetween: true,
       onPage: (events) => this.resolveBlobsOf(events),

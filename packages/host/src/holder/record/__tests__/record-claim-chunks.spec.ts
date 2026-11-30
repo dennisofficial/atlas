@@ -10,7 +10,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { DEFAULT_FOLD_VERSION, RecordCache } from '../record-cache'
-import { CLAIM_PAGE_EVENTS } from '../record-claim'
+import { CLAIM_PAGE_BYTES, CLAIM_PAGE_EVENTS } from '../record-claim'
 import { THREAD, answered, appendTo, openThread, said } from './resume-fixtures'
 
 const transcript = (count: number): RecordEventBody[] =>
@@ -38,13 +38,13 @@ const rowAt = (args: { events: readonly RecordEvent[]; atSeq: number }) => {
   }
 }
 
-type ReadCall = { afterSeq: number; limit: number }
+type ReadCall = { afterSeq: number; limit: number; maxBytes: number | undefined }
 
 const recordReads = (plane: ControlPlane): ReadCall[] => {
   const calls: ReadCall[] = []
   const readEvents = plane.readEvents.bind(plane)
   plane.readEvents = (params) => {
-    calls.push({ afterSeq: params.afterSeq, limit: params.limit })
+    calls.push({ afterSeq: params.afterSeq, limit: params.limit, maxBytes: params.maxBytes })
     return readEvents(params)
   }
   return calls
@@ -80,6 +80,24 @@ describe('the record claim keeps its work in slices', () => {
     expect(loop.stop()).toBeGreaterThanOrEqual(4)
     expect(Math.max(...reads.map((read) => read.limit))).toBeLessThanOrEqual(CLAIM_PAGE_EVENTS)
     expect(cache.currentHead().seq).toBe(1300)
+  })
+
+  it('reads events with large bodies in pages bounded by bytes', async () => {
+    const { plane, epoch } = await openThread()
+    const heavy = (index: number): RecordEventBody => answered(`${index} ${'x'.repeat(200_000)}`)
+    const { events } = await appendTo({
+      plane,
+      epoch,
+      bodies: Array.from({ length: 24 }, (_, index) => heavy(index)),
+    })
+    await plane.writeCheckpoint(rowAt({ events, atSeq: 4 }))
+    const reads = recordReads(plane)
+
+    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD })
+
+    expect(cache.currentHead().seq).toBe(24)
+    expect(reads.length).toBeGreaterThan(3)
+    expect(reads.every((read) => read.maxBytes === CLAIM_PAGE_BYTES)).toBe(true)
   })
 
   it('folds a long log with history edits exactly as one pass over it does', async () => {

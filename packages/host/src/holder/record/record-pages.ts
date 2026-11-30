@@ -14,6 +14,7 @@ export const readPagesOf = async (args: {
   hiddenTypes?: readonly RecordEventType[] | undefined
   meter?: RecordLoadMeter | undefined
   pageSize?: number | undefined
+  maxPageBytes?: number | undefined
   throughSeq?: number | undefined
   yieldBetween?: boolean | undefined
   onPage(events: readonly RecordEvent[]): Promise<void>
@@ -26,6 +27,7 @@ export const readPagesOf = async (args: {
         threadId: args.threadId,
         afterSeq,
         limit: args.pageSize ?? READ_PAGE,
+        ...(args.maxPageBytes === undefined ? {} : { maxBytes: args.maxPageBytes }),
         visible: args.visible,
         ...(args.hiddenTypes === undefined ? {} : { hiddenTypes: args.hiddenTypes }),
         timings,

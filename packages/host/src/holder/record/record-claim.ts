@@ -83,6 +83,7 @@ const foldBatch = async (args: {
 }
 
 export const CLAIM_PAGE_EVENTS = 250
+export const CLAIM_PAGE_BYTES = 512 * 1024
 
 const readAll = (args: {
   port: ClaimPort
@@ -99,6 +100,7 @@ const readAll = (args: {
     ...(args.visible && args.holderTypes !== false ? { hiddenTypes: HOLDER_STATE_TYPES } : {}),
     meter: args.port.meter,
     pageSize: CLAIM_PAGE_EVENTS,
+    maxPageBytes: CLAIM_PAGE_BYTES,
     yieldBetween: true,
     ...(args.throughSeq === undefined ? {} : { throughSeq: args.throughSeq }),
     onPage: (page) => (args.visible ? args.port.resolveBlobsOf(page) : Promise.resolve()),
