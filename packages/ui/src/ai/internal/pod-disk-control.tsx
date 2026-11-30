@@ -2,6 +2,7 @@
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#components/select'
 
+import { PodOptionReason } from './pod-option-reason'
 import { InlineSpinner } from './status-dot'
 
 export const POD_DISK_GROW_SIZES: readonly number[] = [30, 40, 60, 80, 100]
@@ -23,6 +24,7 @@ export interface PodDiskControlProps {
   limitGb: number | undefined
   growingGb?: number | undefined
   disabled?: boolean | undefined
+  unavailableReasonOf?: ((diskGb: number) => string | undefined) | undefined
   onGrow?: ((diskGb: number) => void) | undefined
 }
 
@@ -33,9 +35,11 @@ export function PodDiskSelect(props: PodDiskControlProps) {
   const growingGb = props.growingGb === undefined ? undefined : Math.round(props.growingGb)
   if (known && options.length === 0 && growingGb === undefined) return null
 
+  const reasonOf = (size: number) => props.unavailableReasonOf?.(size)
+
   const handleValueChange = (next: unknown) => {
     const picked = options.find((size) => size === next)
-    if (picked === undefined) return
+    if (picked === undefined || reasonOf(picked) !== undefined) return
     props.onGrow?.(picked)
   }
 
@@ -56,11 +60,16 @@ export function PodDiskSelect(props: PodDiskControlProps) {
         <SelectValue placeholder="Disk" />
       </SelectTrigger>
       <SelectContent align="end" className="w-auto min-w-(--anchor-width)">
-        {sizes.map((size) => (
-          <SelectItem key={size} value={size} disabled={size === currentGb}>
-            {size} GB
-          </SelectItem>
-        ))}
+        {sizes.map((size) => {
+          const reason = size === currentGb ? undefined : reasonOf(size)
+          return (
+            <PodOptionReason key={size} reason={reason}>
+              <SelectItem value={size} disabled={size === currentGb || reason !== undefined}>
+                {size} GB
+              </SelectItem>
+            </PodOptionReason>
+          )
+        })}
       </SelectContent>
     </Select>
   )

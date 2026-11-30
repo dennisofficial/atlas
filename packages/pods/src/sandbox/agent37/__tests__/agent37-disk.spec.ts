@@ -11,8 +11,10 @@ const instanceOf = (args: {
   status?: Agent37Instance['status']
   podSessionId?: string
   nudgedPercent?: string
+  resources?: Agent37Instance['resources']
 }): Agent37Instance => ({
   id: args.id,
+  ...(args.resources === undefined ? {} : { resources: args.resources }),
   status: args.status ?? 'running',
   url: `https://${args.id}.agent37.app`,
   ...(args.podSessionId === undefined && args.nudgedPercent === undefined
@@ -99,6 +101,28 @@ describe('agent37DiskOf', () => {
       { podSessionId: 'pod-1', instanceId: 'inst-1', usedBytes: 2 * GB, limitBytes: 20 * GB },
       { podSessionId: 'pod-3', instanceId: 'inst-3', usedBytes: 17 * GB, limitBytes: 20 * GB },
     ])
+  })
+
+  it('reports the disk ceiling of the shape each pod runs at', async () => {
+    const { client } = fakeClient({
+      pages: [
+        [
+          instanceOf({
+            id: 'inst-1',
+            podSessionId: 'pod-1',
+            resources: { cpu: 2, memory: 4, disk: 40 },
+          }),
+          instanceOf({
+            id: 'inst-2',
+            podSessionId: 'pod-2',
+            resources: { cpu: 4, memory: 8, disk: 40 },
+          }),
+        ],
+      ],
+      metrics: async () => metricsOf({ usedGb: 2, limitGb: 40 }),
+    })
+    const pods = await agent37DiskOf({ client }).runningPods()
+    expect(pods.map((pod) => pod.maxGb)).toEqual([60, 100])
   })
 
   it('reports a pod with no disk sample yet, and reads no metrics for one with no pod session', async () => {

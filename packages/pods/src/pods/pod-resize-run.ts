@@ -1,5 +1,6 @@
 import type { ControlSessionRow } from '@dltech/atlas-control'
 import {
+  agent37MaxDiskGbOf,
   EPodResizeNotice,
   type PodBusy,
   type PodResizeNotice,
@@ -93,7 +94,10 @@ export const runPodResize = async (args: {
   // A stopped pod is woken by any exec, so it must be parked again on purpose
   // (https://www.agent37.com/docs/agents-api/instance-auto-sleep.md).
   const wasAsleep = session.podParkedAt !== null || ASLEEP_STATUSES.has(session.sandboxStatus ?? '')
-  const diskGb = session.podDesiredDiskGb ?? payload.diskGb
+  const wantedDiskGb = session.podDesiredDiskGb ?? payload.diskGb
+  const diskGb =
+    wantedDiskGb === undefined ? undefined : Math.min(wantedDiskGb, agent37MaxDiskGbOf(shape))
+  const noticeDiskGb = payload.diskGb === undefined ? undefined : diskGb
   const targets = await deps.placed({ podSessionId: sandboxSessionId })
   const leases = await leasesOf({
     deps,
@@ -104,7 +108,7 @@ export const runPodResize = async (args: {
     deps,
     sessionIds: targets.map((target) => target.sessionId).filter(live),
     shape,
-    ...(payload.diskGb === undefined ? {} : { diskGb: payload.diskGb }),
+    ...(noticeDiskGb === undefined ? {} : { diskGb: noticeDiskGb }),
     generation: payload.generation,
   })
   const superseded = async (): Promise<boolean> =>
@@ -115,7 +119,7 @@ export const runPodResize = async (args: {
       targets: targets.filter((target) => target.archivedAt === null),
       notice: {
         ...shape,
-        ...(payload.diskGb === undefined ? {} : { diskGb: payload.diskGb }),
+        ...(noticeDiskGb === undefined ? {} : { diskGb: noticeDiskGb }),
         generation: payload.generation,
         ...args,
       },

@@ -22,6 +22,11 @@ import { usePodPower, type PodDeclaredState, type PodPower } from '../../data/us
 import type { SessionViewModel } from '../../data/session-view-model'
 import { useSessionPaneValue } from '../pane-value'
 import { SectionHead } from './rows'
+import {
+  podDiskBasisGbOf,
+  podDiskUnavailableReasonOf,
+  podUnavailableShapesOf,
+} from './pod-disk-limits'
 import { useSessionPodResize } from './use-session-pod-resize'
 
 export const podBusyOfView = (args: {
@@ -70,6 +75,7 @@ export type PodSectionView = {
   diskGb?: number
   pendingDiskGb?: number
   pendingShape?: PodShape
+  retryShape?: PodShape
   resizeWaiting?: true
   resizeError?: string
   powerPhase?: EPodPowerPhase
@@ -94,16 +100,19 @@ export const podSectionViewOf = (args: {
     powerStateOf(power?.phase) ?? status?.state ?? (live ? EPodState.Running : EPodState.Parked)
   const offered = pod?.sizing?.offered ?? [DEFAULT_POD_SHAPE]
   const shape = podShapeOfView(pod) ?? pod?.desiredShape ?? offered[0] ?? DEFAULT_POD_SHAPE
-  const pendingShape =
-    pod?.phase === 'steady' || pod?.desiredShape === undefined ? undefined : pod.desiredShape
+  const failed = pod?.phase === 'failed'
+  const inFlight = pod?.phase !== 'steady' && !failed
+  const pendingShape = inFlight ? pod?.desiredShape : undefined
+  const retryShape = failed ? pod?.desiredShape : undefined
   return {
     state,
     shape,
     shapes: offered,
     unavailable: pod?.sizing?.unavailable ?? [],
     ...(pod?.diskGb === undefined ? {} : { diskGb: pod.diskGb }),
-    ...(pod?.diskGb === undefined || pod.phase === 'steady' ? {} : { pendingDiskGb: pod.diskGb }),
+    ...(pod?.diskGb === undefined || !inFlight ? {} : { pendingDiskGb: pod.diskGb }),
     ...(pendingShape === undefined ? {} : { pendingShape }),
+    ...(retryShape === undefined ? {} : { retryShape }),
     ...(pod?.phase === 'waiting' ? { resizeWaiting: true as const } : {}),
     ...(pod?.error === undefined ? {} : { resizeError: pod.error }),
     ...(power === undefined ? {} : { powerPhase: power.phase }),
@@ -130,12 +139,22 @@ export type PodPaneSectionProps = PodSectionView & {
 
 const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
   const latest = props.series.at(-1)
+  const diskBasisGb = podDiskBasisGbOf({
+    diskGb: props.diskGb,
+    sampleLimitGb: latest?.diskLimitGb,
+    failed: props.resizeError !== undefined,
+  })
   return {
     state: props.state,
     shape: props.shape,
     shapes: props.shapes,
-    unavailable: props.unavailable,
+    unavailable: podUnavailableShapesOf({
+      reported: props.unavailable,
+      offered: props.shapes,
+      diskGb: diskBasisGb,
+    }),
     pendingShape: props.pendingShape,
+    retryShape: props.retryShape,
     resizeWaiting: props.resizeWaiting === true,
     resizeError: props.resizeError,
     series: props.series,
@@ -146,6 +165,7 @@ const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
     commandRamLimitGb: latest?.commandRamLimitGb,
     diskLimitGb: props.diskGb,
     pendingDiskGb: props.pendingDiskGb,
+    diskUnavailableReasonOf: (diskGb) => podDiskUnavailableReasonOf({ shape: props.shape, diskGb }),
     sizeMenuOpen: props.sizeMenuOpen,
     onSizeMenuOpenChange: props.onSizeMenuOpenChange,
     stopping:

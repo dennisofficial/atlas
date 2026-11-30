@@ -80,4 +80,40 @@ describe('podResizeHandlerOf', () => {
       },
     ])
   })
+
+  it('refuses a disk the shape cannot hold without touching the pod', async () => {
+    const { plane, dispatcher, resize } = await setup()
+
+    await expect(resize({ vcpus: 2, memoryGb: 4, diskGb: 80 })).rejects.toThrow(
+      '2 vCPU / 4 GB allows at most 60 GB of disk; 80 GB was requested',
+    )
+    expect(dispatcher.dispatches).toEqual([])
+    expect((await plane.readSession({ sessionId: 's-1' }))?.podSizeGeneration).toBe(0)
+  })
+
+  it('refuses a small shape when the pod disk already passed its limit', async () => {
+    const { plane, dispatcher, resize } = await setup()
+    await plane.recordPodDesired({ sessionId: 's-1', vcpus: 4, memoryGb: 8, diskGb: 80 })
+
+    await expect(resize({ vcpus: 2, memoryGb: 4 })).rejects.toThrow(
+      '2 vCPU / 4 GB allows at most 60 GB of disk; the pod has 80 GB',
+    )
+    expect(dispatcher.dispatches).toEqual([])
+  })
+
+  it('lets a small shape through when the large disk came from a failed resize', async () => {
+    const { plane, dispatcher, resize } = await setup()
+    const failed = await plane.recordPodDesired({
+      sessionId: 's-1',
+      vcpus: 2,
+      memoryGb: 4,
+      diskGb: 80,
+    })
+    await plane.recordPodFailed({ sessionId: 's-1', generation: failed, error: 'refused' })
+
+    await resize({ vcpus: 2, memoryGb: 4 })
+
+    expect((await plane.readSession({ sessionId: 's-1' }))?.podDesiredDiskGb).toBeNull()
+    expect(dispatcher.dispatches).toHaveLength(1)
+  })
 })

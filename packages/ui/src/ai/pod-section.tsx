@@ -36,6 +36,7 @@ export interface PodSectionProps {
   series: readonly PodMetricsSample[]
   usageUnavailable?: boolean | undefined
   pendingShape?: PodShape | undefined
+  retryShape?: PodShape | undefined
   resizeWaiting?: boolean | undefined
   resizeError?: string | undefined
   throttled?: boolean | undefined
@@ -44,6 +45,7 @@ export interface PodSectionProps {
   commandRamLimitGb?: number | undefined
   diskLimitGb?: number | undefined
   pendingDiskGb?: number | undefined
+  diskUnavailableReasonOf?: ((diskGb: number) => string | undefined) | undefined
   starting?: boolean | undefined
   stopping?: boolean | undefined
   powerError?: string | undefined
@@ -182,6 +184,7 @@ export function PodSection(props: PodSectionProps) {
     shapes: props.shapes,
     unavailable: props.unavailable,
     pendingShape: props.pendingShape,
+    retryShape: props.retryShape,
     resizeWaiting: props.resizeWaiting === true,
     resizeError: props.resizeError,
     disabled:
@@ -246,6 +249,7 @@ export function PodSection(props: PodSectionProps) {
               limitGb={diskSizeGb}
               growingGb={props.resizeError === undefined ? growingDiskGb : undefined}
               disabled={sizeProps.disabled}
+              unavailableReasonOf={props.diskUnavailableReasonOf}
               onGrow={props.onGrowDisk}
             />
           ) : null}

@@ -18,6 +18,7 @@ export type PodDisk = {
   usedBytes: number | undefined
   limitBytes: number | undefined
   sizeGb?: number | undefined
+  maxGb?: number | undefined
   stale?: boolean | undefined
   nudgedPercent?: number | undefined
 }
@@ -170,15 +171,16 @@ export const growPodDisk = async (args: {
   if (pod.usedBytes === undefined || pod.limitBytes === undefined) {
     return skipped('no disk figures yet')
   }
+  const maxGb = Math.min(args.maxGb, pod.maxGb ?? args.maxGb)
   const diskGb = podDiskGrowthOf({
     usedBytes: pod.usedBytes,
     limitBytes: pod.limitBytes,
-    maxGb: args.maxGb,
+    maxGb,
     sizeGb: pod.sizeGb,
   })
   if (diskGb === undefined) {
     const ceilingGb = pod.sizeGb ?? limitGbOf(pod.limitBytes)
-    if (ceilingGb >= args.maxGb) {
+    if (ceilingGb >= maxGb) {
       return await ceilingDecisionOf({
         deps,
         pod,

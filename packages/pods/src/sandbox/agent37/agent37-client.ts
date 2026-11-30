@@ -55,7 +55,8 @@ export class Agent37Error extends Error {
     retryable: boolean
     detail?: string | undefined
   }) {
-    super(`agent37 refused the call: ${args.status} ${args.code}`)
+    const reason = `agent37 refused the call: ${args.status} ${args.code}`
+    super(args.detail === undefined || args.detail === '' ? reason : `${reason}: ${args.detail}`)
     this.name = 'Agent37Error'
     this.status = args.status
     this.code = args.code
