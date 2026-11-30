@@ -1,4 +1,4 @@
-import type { ThreadId } from '@dltech/atlas-core'
+import { preparedOnOf, type PreparedOn, type ThreadId } from '@dltech/atlas-core'
 import {
   ESpan,
   logFieldsOf,
@@ -137,6 +137,8 @@ export class TakeOver {
   }): Promise<{ runtime: SessionRuntime; record: SessionRecord }> {
     const { deps } = this
     this.epoch = args.epoch
+    const prepared = Promise.withResolvers<PreparedOn | undefined>()
+    prepared.promise.catch(() => undefined)
     const [runtime, cache] = await Promise.all([
       timed(deps, async () =>
         deps.runtimeFor({
@@ -146,6 +148,7 @@ export class TakeOver {
           threadId: args.threadId,
           epoch: args.epoch,
           signal: args.signal,
+          preparedOn: prepared.promise,
           spawner: await spawnerOf({
             plane: deps.plane,
             sessionId: deps.sessionId,
@@ -165,11 +168,17 @@ export class TakeOver {
           now: () => deps.timers.now(),
           ...(deps.log === undefined ? {} : { log: deps.log }),
         }),
-      ).then((result) => {
-        this.recordMs = result.ms
-        this.recordReport = result.value.report
-        return result.value.cache
-      }),
+      )
+        .then((result) => {
+          this.recordMs = result.ms
+          this.recordReport = result.value.report
+          prepared.resolve(preparedOnOf(result.value.cache.eventsAfter(0)))
+          return result.value.cache
+        })
+        .catch((error: unknown) => {
+          prepared.reject(error)
+          throw error
+        }),
     ])
     const record = await SessionRecord.open({
       plane: deps.plane,

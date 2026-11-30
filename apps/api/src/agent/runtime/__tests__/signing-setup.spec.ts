@@ -4,7 +4,8 @@ import { FileSystemPort } from '@dltech/atlas-core'
 import { ELogSeverity } from '@dltech/atlas-observability'
 
 import { CollectingLog } from '../../__tests__/e2e-support'
-import { prepareSigning } from '../signing-setup'
+import { ShellEnvCell } from '../shell-env'
+import { prepareSigning, signingRefresher } from '../signing-setup'
 
 const KEY = {
   publicKey: 'ssh-ed25519 AAAApublic',
@@ -161,5 +162,80 @@ describe('prepareSigning', () => {
         signal: controller.signal,
       }),
     ).rejects.toThrow('deadline')
+  })
+})
+
+const KEY_PATH = '/w/.atlas-agent/signing-key'
+
+const refresherOf = (args: {
+  reads: { count: number }
+  keyExists: boolean
+  key?: typeof KEY | null
+}) => {
+  const cell = new ShellEnvCell({ identityOf: async () => ({ name: 'a', email: 'a@b.c' }) })
+  const { files, written } = recordingFiles()
+  const probing = Object.assign(files, {
+    stat: async () => {
+      if (!args.keyExists) throw new Error('missing')
+      return { isFile: () => true, isDirectory: () => false }
+    },
+  })
+  const refresh = signingRefresher({
+    reader: {
+      read: async () => {
+        args.reads.count += 1
+        return args.key === undefined ? KEY : args.key
+      },
+    },
+    cell,
+    files: probing,
+    calls,
+    userId: 'u',
+    launchDirectory: '/w/workspace',
+  })
+  return { cell, refresh, written }
+}
+
+describe('signingRefresher', () => {
+  it('takes the config from the key row and the known paths, writing nothing, when the key is on the pod', async () => {
+    const reads = { count: 0 }
+    const { cell, refresh, written } = refresherOf({
+      reads,
+      keyExists: true,
+    })
+    await refresh()
+    expect(written).toEqual([])
+    expect(cell.hasSigning()).toBe(true)
+    await cell.updateToken({ token: null, launchDirectory: '/w/workspace', signal })
+    expect(cell.current().GIT_CONFIG_COUNT).toBeDefined()
+    expect(Object.values(cell.current())).toContain(KEY_PATH)
+  })
+
+  it('writes the key files once when the pod has none', async () => {
+    const reads = { count: 0 }
+    const { refresh, written } = refresherOf({ reads, keyExists: false })
+    await refresh()
+    expect(written.map((entry) => entry.path)).toEqual([
+      KEY_PATH,
+      '/w/.atlas-agent/allowed-signers',
+    ])
+  })
+
+  it('reads the key once however many shells ask', async () => {
+    const reads = { count: 0 }
+    const { refresh } = refresherOf({ reads, keyExists: true })
+    await Promise.all([refresh(), refresh(), refresh()])
+    await refresh()
+    expect(reads.count).toBe(1)
+  })
+
+  it('settles on no signing when the user has no key', async () => {
+    const reads = { count: 0 }
+    const { cell, refresh } = refresherOf({ reads, keyExists: true, key: null })
+    await refresh()
+    await refresh()
+    expect(cell.hasSigning()).toBe(true)
+    expect(reads.count).toBe(1)
+    expect(cell.current()).toEqual({})
   })
 })

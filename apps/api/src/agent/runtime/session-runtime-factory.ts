@@ -47,6 +47,7 @@ import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { SandboxNotConfiguredError } from '@dltech/atlas-pods/runtime/sandbox-not-configured-error'
 import { PrepareSteps } from './prepare-steps'
 import { prepareControllerOf } from './session-prepare'
+import { signingRefresher } from './signing-setup'
 import { countRunningShells } from './running-shells'
 import { startKeepAlive } from './keep-alive'
 import { sandboxWakeWatchOf, wakeTrackerOf } from './sandbox-wake-watch'
@@ -132,6 +133,7 @@ export const createSessionRuntimeFactory = (
     epoch,
     signal,
     spawner,
+    preparedOn,
   }) => {
     const config = await args.config.read({ sessionId })
     const launchDirectory =
@@ -277,6 +279,27 @@ export const createSessionRuntimeFactory = (
       launchDirectory,
       log: args.log,
     })
+    const refreshSigning = signingRefresher({
+      reader: args.signingKey,
+      cell: shellEnv,
+      files,
+      calls,
+      userId: config.userId,
+      launchDirectory,
+      log: args.log,
+    })
+    const currentInstanceId = async (): Promise<string | undefined> => {
+      try {
+        return await provider.instanceIdOf({ target })
+      } catch (error) {
+        args.log?.warn({
+          source: 'runtime.prepare',
+          message: `reading the sandbox instance of ${sessionId} failed; its workspace is set up again`,
+          ...logFieldsOf({ error }),
+        })
+        return undefined
+      }
+    }
     let mountedFiles: readonly ProjectFileOutcome[] = []
     const prepareController = prepareControllerOf({
       sessionId,
@@ -298,6 +321,8 @@ export const createSessionRuntimeFactory = (
       projectId: config.projectId,
       github: args.github,
       signingKey: args.signingKey,
+      preparedOn,
+      instanceId: currentInstanceId,
       timers: args.timers,
       setupDeadlineMs: args.setupDeadlineMs,
       log: args.log,
@@ -316,7 +341,7 @@ export const createSessionRuntimeFactory = (
     })
     const repoAt = (path: string) => repoMap.find((entry) => entry.path === path)
     const sessionShellEnv = async (): Promise<Record<string, string>> => {
-      await Promise.all([refreshSecrets(), refreshGithubToken()])
+      await Promise.all([refreshSecrets(), refreshSigning().then(() => refreshGithubToken())])
       return shellEnvironmentOf({ paths, base: shellEnv.current() })
     }
     const daemonToolList = daemonToolsOf({

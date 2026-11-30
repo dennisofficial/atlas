@@ -8,6 +8,7 @@ import type {
   ModelPort,
   ModelRef,
   ModelRole,
+  PreparedOn,
   PromptSpawner,
   SpawnFile,
   ThreadId,
@@ -67,6 +68,8 @@ export type PrepareResult =
       bases?: readonly CapturedBase[]
       notices?: readonly BootNotice[] | undefined
       timings?: Readonly<Record<string, number>> | undefined
+      instanceId?: string | undefined
+      reused?: boolean | undefined
     }
   | { ok: false; reason: string }
 
@@ -155,4 +158,5 @@ export type SessionRuntimeFactory = (args: {
   epoch: number
   signal: AbortSignal
   spawner?: PromptSpawner | undefined
+  preparedOn?: Promise<PreparedOn | undefined> | undefined
 }) => Promise<SessionRuntime>

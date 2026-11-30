@@ -25,6 +25,7 @@ export class FixedEndpointSandboxProvider extends SandboxProvider {
       urls?: Record<string, string> | undefined
       urlFile?: string | undefined
       wakeGateFile?: string | undefined
+      instanceIdFile?: string | undefined
     },
   ) {
     super()
@@ -38,6 +39,12 @@ export class FixedEndpointSandboxProvider extends SandboxProvider {
       token: daemonToken({ secret: this.args.daemonSecret, sandboxName }),
       sandboxName,
     }
+  }
+
+  override async instanceIdOf(_args: { target: SandboxTarget }): Promise<string | undefined> {
+    const file = this.args.instanceIdFile
+    if (file === undefined || !existsSync(file)) return undefined
+    return readFileSync(file, 'utf8').trim()
   }
 
   private async heldUntilReleased(signal: AbortSignal): Promise<void> {

@@ -273,6 +273,9 @@ export class HeldSession {
       settle: () => settleAndAdoptOf({ crew, deps, runtime, record, threadId }),
       commands: recoverCommands,
     })
+    if (runtime.workspaceGate !== undefined) {
+      this.prepare.followWorkspace({ record, threadId, attempt: runtime.workspaceGate.result })
+    }
     runtime.workspaceGate?.hold(branchesStarted)
     void branchesStarted.then(() => takeOver.branchesSettled())
     const completion = this.ending.waitForDrive()

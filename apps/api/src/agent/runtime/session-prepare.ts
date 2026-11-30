@@ -1,7 +1,9 @@
 import {
   EWorkspaceStep,
   EWorkspaceStepState,
+  reusesPreparedWorkspace,
   type FileSystemPort,
+  type PreparedOn,
   type ProcessPort,
 } from '@dltech/atlas-core'
 import {
@@ -55,6 +57,8 @@ export const prepareControllerOf = (args: {
   projectId: string | null
   github: Pick<GithubTokenReader, 'read'>
   signingKey: Pick<SigningKeyReader, 'read'> | undefined
+  preparedOn: Promise<PreparedOn | undefined> | undefined
+  instanceId: () => Promise<string | undefined>
   timers: HostTimers
   setupDeadlineMs: number | undefined
   log: LogPort | undefined
@@ -77,14 +81,31 @@ export const prepareControllerOf = (args: {
   let setupListener: ((lifecycle: SetupLifecycle) => void) | undefined
   const setupLifecycles: SetupLifecycle[] = []
   const checkedOutBranches = new Map<string, string>()
-  const attempt = (signal: AbortSignal): Promise<PrepareResult> =>
-    abortable(calls.ready(), signal)
-      .then(async () => {
+  const reuseOf = async (
+    signal: AbortSignal,
+  ): Promise<{ reused: boolean; instanceId?: string }> => {
+    const [preparedOn, instanceId] = await abortable(
+      Promise.all([args.preparedOn ?? Promise.resolve(undefined), args.instanceId()]),
+      signal,
+    )
+    return {
+      reused: reusesPreparedWorkspace({ preparedOn, instanceId }),
+      ...(instanceId === undefined ? {} : { instanceId }),
+    }
+  }
+  const attempt = (signal: AbortSignal): Promise<PrepareResult> => {
+    const timings = new PrepareTimings()
+    return timings
+      .time(EPrepareWork.Link, () => abortable(calls.ready(), signal))
+      .then(async (): Promise<PrepareResult> => {
+        const { reused, instanceId } = await timings.time(EPrepareWork.Reuse, () => reuseOf(signal))
+        if (reused) {
+          return { ok: true, reused: true, instanceId, timings: timings.values() }
+        }
         steps.report({
           step: EWorkspaceStep.Daemon,
           state: EWorkspaceStepState.Done,
         })
-        const timings = new PrepareTimings()
         const { token, mounts } = await timings.time(EPrepareWork.Access, async () => {
           const token = await abortable(args.github.read({ userId }), signal)
           const signing = await prepareSigning({
@@ -122,7 +143,7 @@ export const prepareControllerOf = (args: {
           onMounted: args.onFilesMounted,
           ...(args.log === undefined ? {} : { log: args.log }),
         })
-        return prepared.ok ? { ...prepared, timings: timings.values() } : prepared
+        return prepared.ok ? { ...prepared, instanceId, timings: timings.values() } : prepared
       })
       .catch((error: unknown): PrepareResult => {
         steps.failOpen(error instanceof Error ? error.message : String(error))
@@ -136,6 +157,7 @@ export const prepareControllerOf = (args: {
           reason: error instanceof Error ? error.message : String(error),
         }
       })
+  }
   const deadlineMs = args.setupDeadlineMs ?? SETUP_DEADLINE_MS
   let failedAttempt: Promise<PrepareResult> | undefined
   const workspaceGate = new WorkspaceGate()

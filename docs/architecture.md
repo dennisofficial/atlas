@@ -467,6 +467,20 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   message retries on a fresh runtime. Each clone step leaves a marker, so a retry redoes only what is
   missing. A message never waits for the pod: it is an inbox entry, and the turn reads it when the
   workspace is ready.
+- **Setup runs once per sandbox instance.** `workspace-prepared` carries the Agent37 `instanceId` it was
+  prepared on. Every runtime build (a wake, a deploy, a host takeover) opens the workspace gate as soon as the
+  daemon link is ready when the instance the provider reports now equals the recorded one, or when the event
+  has no instance id (a session prepared before ids were recorded). That path runs no clone check, no
+  file mount, no toolchain install and no setup script, reads no GitHub token, secret or Cloud file mount,
+  writes nothing to the pod and records no `workspace-step`, `workspace-attempt-started` or second
+  `workspace-prepared`. Full setup runs only when the record holds no `workspace-prepared`, the instance
+  differs (the pod was deleted and recreated), the provider cannot name the instance, or a setup script the
+  last prepare started has not reported its end. A full setup on a prepared session appends a
+  `workspace-prepared` with the new instance id, and a reused prepare on an event without an id appends one
+  to backfill it. The signing key files, the GitHub token and the secrets are host memory: each shell reads
+  them, the signing config from the key row and the known file paths. Every runtime prepare, reused or full,
+  puts its `link` (daemon link ready), `reuse` (decision) and, on a full setup, `access`, `check`, `files`
+  and `toolchain` milliseconds on the `holder.prepare` span timings.
 - **Session prepared before: a sleeping sandbox is waited for in the open.** A session whose record
   holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
   lease. When the turn starts and the wake is still in flight, the host waits on the workspace gate before

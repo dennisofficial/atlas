@@ -83,6 +83,8 @@ const controllerOf = (files: FailingBasesFiles): PrepareController =>
     projectId: null,
     github: { read: async () => null },
     signingKey: undefined,
+    preparedOn: undefined,
+    instanceId: async () => undefined,
     timers: { now: () => Date.now(), ...systemTimers },
     setupDeadlineMs: 30_000,
     log: undefined,

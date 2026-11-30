@@ -215,6 +215,7 @@ const main = async (): Promise<void> => {
     urls: daemonUrls(),
     urlFile: process.env.DAEMON_URL_FILE,
     wakeGateFile: process.env.WAKE_GATE_FILE,
+    instanceIdFile: process.env.INSTANCE_ID_FILE,
   })
   faultSandbox({ sandbox, fault, log })
   const pgPresence = createPgHostPresence({

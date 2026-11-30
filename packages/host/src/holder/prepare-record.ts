@@ -23,10 +23,13 @@ const warningDraftsOf = (warnings: readonly string[]): AppendBody[] =>
 const preparedNoticeOf = (args: { result: Prepared; resuming: boolean }): AppendBody[] => {
   if (args.resuming) return []
   const warnings = args.result.warnings ?? []
+  const { instanceId } = args.result
   return [
-    warnings.length === 0
-      ? { type: 'workspace-prepared' }
-      : { type: 'workspace-prepared', warnings: [...warnings] },
+    {
+      type: 'workspace-prepared',
+      ...(warnings.length === 0 ? {} : { warnings: [...warnings] }),
+      ...(instanceId === undefined ? {} : { instanceId }),
+    },
   ]
 }
 
@@ -90,6 +93,7 @@ export const recordPrepare = async (args: {
     })
     return
   }
+  if (args.result.reused === true) return
   const drafts = await preparedDraftsOf({
     record: args.record,
     threadId: args.threadId,

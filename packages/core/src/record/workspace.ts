@@ -8,6 +8,7 @@ import { withinLatestAttempt } from './workspace-attempts'
 export const workspacePreparedSchema = z.object({
   type: z.literal('workspace-prepared'),
   warnings: z.array(z.string()).optional(),
+  instanceId: z.string().optional(),
 })
 
 export const workspacePrepareFailedSchema = z.object({

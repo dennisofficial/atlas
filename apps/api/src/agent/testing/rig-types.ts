@@ -38,4 +38,5 @@ export type HostKnobs = {
   notifyLog?: boolean
   podResizeLog?: boolean
   wakeGateFile?: string
+  instanceIdFile?: string
 }
