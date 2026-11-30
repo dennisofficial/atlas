@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { RIG_SECRET } from '../../src/agent/testing/fault-rig'
+import { RIG_SECRET } from '../../src/agent/testing/rig-host-env'
 
 const FARM_PREFIX = 'FARM '
 const FARM_START_TIMEOUT_MS = 120_000
@@ -38,7 +38,7 @@ export const startFarm = async (sessionIds: readonly string[]): Promise<Farm> =>
   throw new Error(`daemon farm did not start: ${seen}`)
 }
 
-const stopFarm = (args: { child: { kill(signal: string): void }; root: string }): void => {
+const stopFarm = (args: { child: { kill(signal: 'SIGKILL'): void }; root: string }): void => {
   args.child.kill('SIGKILL')
   rmSync(args.root, { recursive: true, force: true })
 }

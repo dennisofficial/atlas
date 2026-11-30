@@ -15,6 +15,8 @@ import {
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
+import { awaitSandboxWake, EWakeWait, wakeEndingOf } from './held-wake'
+import type { SessionRuntime } from './ports'
 import { turnEndDraftsFrom } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
 import { logDriveFault } from './held-runner'
@@ -56,7 +58,9 @@ export const startHeldTurn = (args: {
   runner: LoopTurnRunner
   threadId: ThreadId
   resume: boolean
+  runtime?: SessionRuntime | undefined
   queuedAt?: string | undefined
+  inboxHead?: number | undefined
   refreshBranches(): void
   onFault(): void
   onSettled(): void
@@ -68,7 +72,9 @@ export const startHeldTurn = (args: {
       threadId: args.threadId,
       pause: args.pause,
       resume: args.resume,
+      ...(args.runtime === undefined ? {} : { runtime: args.runtime }),
       ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
+      ...(args.inboxHead === undefined ? {} : { inboxHead: args.inboxHead }),
     })
     .then(() => {
       args.refreshBranches()
@@ -102,7 +108,9 @@ export class HeldTurns {
     threadId: ThreadId
     pause: PauseSignal
     resume: boolean
+    runtime?: SessionRuntime | undefined
     queuedAt?: string | undefined
+    inboxHead?: number | undefined
   }): Promise<void> {
     this.turnAborted = ETurnAborted.Other
     this.turnAbort = new AbortController()
@@ -113,19 +121,37 @@ export class HeldTurns {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
       this.reportTurnStarted()
-      const outcome = args.resume
-        ? await args.runner.resume({
-            threadId: args.threadId,
-            signal: this.turnAbort.signal,
-            pause: args.pause,
-            ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
-          })
-        : await args.runner.runTurn({
-            threadId: args.threadId,
-            signal: this.turnAbort.signal,
-            pause: args.pause,
-            ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
-          })
+      const woke = await awaitSandboxWake({
+        sessionId: this.deps.sessionId,
+        watch: args.runtime?.sandboxWake,
+        gate: args.runtime?.workspaceGate,
+        signal: this.turnAbort.signal,
+        timers: this.deps.timers,
+        ids: this.deps.ids,
+        inboxHead: args.inboxHead,
+        append: (drafts) => this.appendQuietly({ record: args.record, drafts }),
+        log: this.deps.log,
+      })
+      if (woke.state !== EWakeWait.Ready) {
+        await started.recorded
+        await this.endTurn({
+          record: args.record,
+          turnId,
+          ending: wakeEndingOf({
+            woke,
+            aborted: this.turnAborted,
+            runId: this.deps.ids.nextRunId(),
+          }),
+        })
+        return
+      }
+      const run = {
+        threadId: args.threadId,
+        signal: this.turnAbort.signal,
+        pause: args.pause,
+        ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
+      }
+      const outcome = args.resume ? await args.runner.resume(run) : await args.runner.runTurn(run)
       await started.recorded
       await this.endTurn({
         record: args.record,
@@ -150,6 +176,25 @@ export class HeldTurns {
       await this.settleTurnEnd()
       this.turnRunning = false
       this.turnAbort = undefined
+    }
+  }
+
+  private async appendQuietly(args: {
+    record: TurnLog
+    drafts: readonly AppendBody[]
+  }): Promise<void> {
+    try {
+      await args.record.append({
+        threadId: args.record.threadId,
+        runId: this.deps.ids.nextRunId(),
+        drafts: args.drafts,
+      })
+    } catch (error) {
+      this.deps.log?.warn({
+        source: 'holder.turn',
+        message: `recording the sandbox wake on ${this.deps.sessionId} failed`,
+        ...logFieldsOf({ error }),
+      })
     }
   }
 

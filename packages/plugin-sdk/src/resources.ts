@@ -13,6 +13,8 @@ export enum ECloudSetting {
   McpServers = 'mcp-servers',
   Skills = 'skills',
   PersonalInstructions = 'personal-instructions',
+  Files = 'files',
+  Signing = 'signing',
 }
 
 export type ResourceWatch = {
@@ -42,6 +44,8 @@ export const UNVERSIONED_SETTINGS: Readonly<Record<ECloudSetting, string>> = Obj
   [ECloudSetting.McpServers]: 'unversioned',
   [ECloudSetting.Skills]: 'unversioned',
   [ECloudSetting.PersonalInstructions]: 'unversioned',
+  [ECloudSetting.Files]: 'unversioned',
+  [ECloudSetting.Signing]: 'unversioned',
 })
 
 export const EMPTY_POD_RESOURCES: PodResources = { reload: async () => undefined }

@@ -64,18 +64,18 @@ describe('SettingsRouter', () => {
     await mutate('settings.patch', 'session-a', {
       values: {
         'web.appearance.theme': null,
-        'web.appearance.density': encodeSettingValue('compact'),
+        'web.appearance.fileIcons': encodeSettingValue('color'),
       },
     }).expect(200)
 
-    expect((await settings()).map((row) => row.key)).toEqual(['web.appearance.density'])
+    expect((await settings()).map((row) => row.key)).toEqual(['web.appearance.fileIcons'])
   })
 
   it('patch writes nothing when any entry is invalid', async () => {
     await mutate('settings.patch', 'session-a', {
       values: {
-        'web.appearance.density': encodeSettingValue('compact'),
-        'web.appearance.codeFontSize': encodeSettingValue(99),
+        'web.appearance.fileIcons': encodeSettingValue('color'),
+        'web.appearance.theme': encodeSettingValue('sepia'),
       },
     }).expect(400)
     expect(await settings()).toHaveLength(0)

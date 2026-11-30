@@ -3,7 +3,9 @@ import {
   EResume,
   INBOX_KIND_RETRY,
   NO_WORKSPACE_RECORD,
+  activeFailureOfState,
   decideHeldAction,
+  failureHoldsResume,
   isMessageInputKind,
   heldEndingIdsOfState,
   initialHostState,
@@ -113,7 +115,8 @@ export const readHeldAction = async (args: {
       ...logIds,
     ],
   })
-  const actionable = actionableEntries({ entries: resolvable, failure: workspace.failure })
+  const failure = activeFailureOfState(host)
+  const actionable = actionableEntries({ entries: resolvable, failure })
   const heldEndings = heldEndingIdsOfState({
     entries: actionable.filter((entry) => !isInterrupt(entry)),
     state: host,
@@ -125,7 +128,7 @@ export const readHeldAction = async (args: {
       ids: pendingMessagesOf(host.pending)
         .map((input) => input.inboxId)
         .filter((id) => !heldEndings.has(id)),
-      failure: workspace.failure,
+      failure,
     }).length > 0
   const repairHeld = repairHoldsResumeOfState(host)
   const noticeIds = new Set(repairHeld ? logPendingNoticeIdsOfState(host) : [])
@@ -140,7 +143,7 @@ export const readHeldAction = async (args: {
     ) ||
     waitingInputIdsOf({
       ids: logIds.filter((id) => !noticeIds.has(id) && !heldEndings.has(id)),
-      failure: workspace.failure,
+      failure,
     }).length > 0
   const bookkeepingPending = actionable.some(
     (entry) => isBookkeepingEntry(entry) && !startsNoTurn(entry) && !heldEndings.has(entry.inboxId),
@@ -178,6 +181,7 @@ export const readHeldAction = async (args: {
     : await podParkedOf({ plane: deps.plane, sessionId: deps.sessionId })
   const resumable =
     !stopSettledPromptOfState(host) &&
+    !failureHoldsResume({ failure, inputPending: messagePending }) &&
     (repairHeld ? retryPending && plan.kind === EResume.Continue : isResumablePlan(plan))
   const action = resumeSetupIn({
     decided: decideHeldAction({
@@ -204,7 +208,7 @@ export const readHeldAction = async (args: {
     inboxHead: Math.max(0, ...entries.map((entry) => entry.inboxId)),
     shellsRunning: runningShells > 0,
     shellsOwedSince: hold.owedSince,
-    failure: workspace.failure,
+    failure,
     preparedBefore,
     promptWaiting,
     queuedAt: queuedPromptAtOfState({ state: host, entries, threadId: args.threadId }),

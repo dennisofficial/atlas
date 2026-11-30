@@ -70,6 +70,12 @@ describe('the atlasDesktop bridge', () => {
     exposed.atlasDesktop.offNavigate(fail)
   })
 
+  test('asks the main process to bring the window to the front', () => {
+    acknowledgements.length = 0
+    exposed.atlasDesktop.focusWindow()
+    expect(acknowledgements).toEqual([['atlas-desktop:focus-window', undefined]])
+  })
+
   test('reads full screen from the main process', () => {
     state = false
     expect(exposed.atlasDesktop.fullScreen()).toBe(false)

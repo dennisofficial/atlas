@@ -2,6 +2,8 @@ import { EReturnSurface } from '@dltech/atlas-core'
 import type { Db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { afterEach, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { seedGroup, seedOwner } from '../../config/__tests__/config-reader.fixture'
 import { MCP_OAUTH_CALLBACK_PATH } from '../callback'
@@ -41,71 +43,114 @@ const startReturnOf = async (args: { db: Db; surface: EReturnSurface; port?: num
   return await returns.start({ state: 'state-1', surface: args.surface, port: args.port })
 }
 
-describe('the mcp sign-in return', () => {
-  it('returns to the web session the flow started from', async () => {
+type Screen = McpReturnTarget['screen']
+
+const SCREENS: { name: string; screen: Screen; path: string }[] = [
+  { name: 'session', screen: { kind: 'session', id: 'ses_1' }, path: '/sessions/ses_1' },
+  {
+    name: 'user settings',
+    screen: { kind: 'settings', scope: 'user' },
+    path: '/settings/integrations',
+  },
+  {
+    name: 'group settings',
+    screen: { kind: 'settings', scope: 'group', id: 'grp-1' },
+    path: '/groups/grp-1/settings/mcp',
+  },
+  {
+    name: 'project settings',
+    screen: { kind: 'settings', scope: 'project', id: 'proj_9' },
+    path: '/projects/proj_9/settings/mcp',
+  },
+]
+
+const RETURN_QUERY = 'atlasReturn=connected&atlasState=state-1'
+
+const SURFACES: {
+  name: string
+  cookie: { surface: EReturnSurface; port?: number } | undefined
+  returnsTo: (path: string) => string
+}[] = [
+  { name: 'web', cookie: { surface: EReturnSurface.Web }, returnsTo: webOf },
+  {
+    name: 'ios',
+    cookie: { surface: EReturnSurface.Ios },
+    returnsTo: (path) => `atlas://${path}?${RETURN_QUERY}`,
+  },
+  {
+    name: 'desktop with a port',
+    cookie: { surface: EReturnSurface.Desktop, port: 43117 },
+    returnsTo: () => `http://127.0.0.1:43117/atlas-return?${RETURN_QUERY}`,
+  },
+  {
+    name: 'tui with a port',
+    cookie: { surface: EReturnSurface.Tui, port: 43117 },
+    returnsTo: () => `http://127.0.0.1:43117/atlas-return?${RETURN_QUERY}`,
+  },
+  { name: 'desktop without a port', cookie: { surface: EReturnSurface.Desktop }, returnsTo: webOf },
+  { name: 'unknown', cookie: undefined, returnsTo: webOf },
+]
+
+function webOf(path: string): string {
+  return `${WEB_ORIGIN}${path}?${RETURN_QUERY}`
+}
+
+const seedScreen = async (screen: Screen) => {
+  const db = await seeded({ target: { surface: 'web', screen } })
+  if (screen.kind === 'settings' && screen.scope === 'group') {
+    await seedGroup(db)
+    await db.orm.public.McpServer.where({ id: 'srv-posthog' }).updateAndCount({
+      userId: null,
+      groupId: 'grp-1',
+    })
+  }
+  return db
+}
+
+describe('the mcp sign-in return goes straight back to the surface that started it', () => {
+  for (const surface of SURFACES)
+    for (const screen of SCREENS)
+      it(`answers ${surface.name} on the ${screen.name} screen with a redirect`, async () => {
+        const db = await seedScreen(screen.screen)
+        tokenFetch()
+
+        const answer = await answerOf({
+          db,
+          query: 'state=state-1&code=code-1',
+          ...(surface.cookie === undefined
+            ? {}
+            : { cookie: cookieOf({ state: 'state-1', ...surface.cookie }) }),
+        })
+
+        expect(answer.location).toBe(surface.returnsTo(screen.path))
+      })
+
+  it('answers a failed sign-in on ios with the app scheme and the reason', async () => {
     const db = await seeded()
-    tokenFetch()
-
-    const answer = await answerOf({ db, query: 'state=state-1&code=code-1' })
-
-    expect(answer.status).toBe(302)
-    const location = new URL(answer.location)
-    expect(location.origin).toBe(WEB_ORIGIN)
-    expect(location.pathname).toBe('/sessions/ses_1')
-    expect(location.searchParams.get('atlasReturn')).toBe('connected')
-    expect(location.searchParams.get('atlasState')).toBe('state-1')
-  })
-
-  it('hands an ios session flow back to the app', async () => {
-    const db = await seeded()
-    tokenFetch()
 
     const answer = await answerOf({
       db,
-      query: 'state=state-1&code=code-1',
+      query: 'state=state-1&error=access_denied',
       cookie: cookieOf({ state: 'state-1', surface: EReturnSurface.Ios }),
     })
 
-    expect(answer.status).toBe(200)
-    expect(answer.body).toContain(
-      'atlas:///sessions/ses_1?atlasReturn=connected&atlasState=state-1',
-    )
-  })
-
-  it('hands a desktop flow back to the app, with the web page as a fallback', async () => {
-    const db = await seeded()
-    tokenFetch()
-
-    const answer = await answerOf({
-      db,
-      query: 'state=state-1&code=code-1',
-      cookie: cookieOf({ state: 'state-1', surface: EReturnSurface.Desktop }),
-    })
-
-    expect(answer.status).toBe(200)
-    expect(answer.body).toContain(
-      'atlas://open/sessions/ses_1?atlasReturn=connected&atlasState=state-1',
-    )
-    expect(answer.body).toContain('Continue in the browser')
-    expect(answer.body).toContain(WEB_ORIGIN)
-  })
-
-  it('answers the loopback listener the tui opened', async () => {
-    const db = await seeded()
-    tokenFetch()
-
-    const answer = await answerOf({
-      db,
-      query: 'state=state-1&code=code-1',
-      cookie: cookieOf({ state: 'state-1', surface: EReturnSurface.Tui, port: 43117 }),
-    })
-
-    expect(answer.status).toBe(302)
     const location = new URL(answer.location)
-    expect(location.origin).toBe('http://127.0.0.1:43117')
-    expect(location.pathname).toBe('/atlas-return')
-    expect(location.searchParams.get('atlasReturn')).toBe('connected')
-    expect(location.searchParams.get('atlasState')).toBe('state-1')
+    expect(location.protocol).toBe('atlas:')
+    expect(location.pathname).toBe('/sessions/ses_1')
+    expect(location.searchParams.get('atlasReturn')).toBe('failed')
+    expect(location.searchParams.get('atlasReason')).not.toBeNull()
+  })
+
+  it('keeps every chooser phrase out of the api sources', async () => {
+    const root = join(import.meta.dir, '../../..')
+    const offending: string[] = []
+    for await (const file of new Bun.Glob('**/*.ts').scan({ cwd: root })) {
+      if (file.endsWith('.spec.ts')) continue
+      const source = readFileSync(join(root, file), 'utf8')
+      for (const phrase of ['Open Atlas', 'Continue in the browser', 'Continue in Atlas'])
+        if (source.includes(phrase)) offending.push(`${file}: ${phrase}`)
+    }
+    expect(offending).toEqual([])
   })
 
   it('falls back to the surface the start link recorded when the browser lost the cookie', async () => {
@@ -115,8 +160,7 @@ describe('the mcp sign-in return', () => {
 
     const answer = await answerOf({ db, query: 'state=state-1&code=code-1' })
 
-    expect(answer.status).toBe(200)
-    expect(answer.body).toContain('atlas:///sessions/ses_1?atlasReturn=connected')
+    expect(answer.location).toBe(`atlas:///sessions/ses_1?${RETURN_QUERY}`)
   })
 
   it('ignores a return cookie sealed for another sign-in', async () => {
@@ -129,8 +173,18 @@ describe('the mcp sign-in return', () => {
       cookie: cookieOf({ state: 'state-other', surface: EReturnSurface.Ios }),
     })
 
-    expect(answer.status).toBe(302)
     expect(new URL(answer.location).origin).toBe(WEB_ORIGIN)
+  })
+})
+
+describe('the mcp sign-in return', () => {
+  it('returns to the web session the flow started from', async () => {
+    const db = await seeded()
+    tokenFetch()
+
+    const answer = await answerOf({ db, query: 'state=state-1&code=code-1' })
+
+    expect(answer.location).toBe(webOf('/sessions/ses_1'))
   })
 
   it('clears the return cookie on the callback path so the browser forgets the surface', async () => {
@@ -152,7 +206,6 @@ describe('the mcp sign-in return', () => {
 
     const answer = await answerOf({ db, query: 'state=state-1&code=code-1' })
 
-    expect(answer.status).toBe(302)
     const location = new URL(answer.location)
     expect(location.pathname).toBe('/settings/integrations')
     expect(location.searchParams.get('atlasReturn')).toBe('connected')
@@ -189,24 +242,6 @@ describe('the mcp sign-in return', () => {
     const location = new URL(answer.location)
     expect(location.pathname).toBe('/groups/grp-1/settings/mcp')
     expect(location.searchParams.get('atlasReturn')).toBe('connected')
-  })
-
-  it('hands a desktop settings flow back to the app', async () => {
-    const db = await seeded({
-      target: { surface: 'desktop', screen: { kind: 'settings', scope: 'project', id: 'proj_9' } },
-    })
-    tokenFetch()
-
-    const answer = await answerOf({
-      db,
-      query: 'state=state-1&code=code-1',
-      cookie: cookieOf({ state: 'state-1', surface: EReturnSurface.Desktop }),
-    })
-
-    expect(answer.status).toBe(200)
-    expect(answer.body).toContain(
-      'atlas://open/projects/proj_9/settings/mcp?atlasReturn=connected&atlasState=state-1',
-    )
   })
 
   it('reports a failed settings sign-in on its own page', async () => {

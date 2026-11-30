@@ -6,6 +6,23 @@ records the surface, sets a sealed cookie and redirects to the provider. The flo
 framework where to return, and each surface reads the result at once. The pure contract
 lives in `packages/core/src/browser-return`.
 
+## Direct returns
+
+A sign-in returns to the surface that started it, and to nothing else. The callback never answers
+a page with choices, never a "Continue in Atlas", "Open Atlas" or "Continue in the browser" page. It
+always answers a `302`, with `cache-control: no-store` and the cookie-clearing `set-cookie`.
+`returnLinkOf` (`packages/core/src/browser-return/links.ts`) returns the one URL for the target:
+
+| Target                                                         | Location                                                                                                                                                                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| iOS                                                            | `atlas://<path>?atlasReturn=…&atlasState=…[&atlasReason=…]` for every screen kind. `ASWebAuthenticationSession` closes when a navigation reaches the scheme, which a script without a user gesture does not do. |
+| Mac with a usable port                                         | `http://127.0.0.1:<port>/atlas-return?…` (the Mac host loopback)                                                                                                                                                |
+| TUI with a usable port                                         | `http://127.0.0.1:<port>/atlas-return?…`                                                                                                                                                                        |
+| Web, a Mac or TUI without a usable port, or an unknown surface | the web page of the screen, on the web origin                                                                                                                                                                   |
+
+`usableTargetOf` keeps a port only for the TUI and the Mac, and a target of either kind without a
+port in `1024..65535` becomes web. A path that leaves the web origin becomes `/`.
+
 ## TUI
 
 The TUI opens the start link in the system browser with `surface=tui` and `port=<port>` added to it.
@@ -36,8 +53,23 @@ page of the app, and the client reads the outcome from the return params.
 - `openBrowserReturn({ url })` (`apps/web/src/features/auth/browser-return/open-browser-return.ts`)
   opens `startLinkFor({ surface })` in a window named `atlas-return-<state>`, with
   `noopener,noreferrer`. The surface is `web` in a browser and `desktop` on the Mac host
-  (`isDesktopHost`). Mac sends every `window.open` to the system browser: `setWindowOpenHandler`
-  in `apps/mac/main.js:76` answers with `denyWindow`, and `denyWindow` calls `shell.openExternal`.
+  (`isDesktopHost`).
+- On the Mac host the opener calls the guarded host routes instead of `window.open`, and the
+  return is an RFC 8252 loopback, like the provider sign-ins. `POST /desktop/browser-return/start
+  {url}` accepts only a start link on the configured API origin, binds a loopback listener
+  (`startLoopbackReturn` with `surface: desktop`), opens `startLinkFor({ surface: desktop, port })`
+  in the system browser and answers `{ state }`. `GET /desktop/browser-return/status?state=` answers
+  `{ pending: true }`, or `{ pending: false, outcome? }` once the browser returned, timed out or
+  was stopped. `POST /desktop/browser-return/stop {state}` closes the listener. The host keeps one
+  listener per state and closes them all when it stops
+  (`apps/mac/src/host/browser-return-routes.ts`). The browser tab shows only "Done. You can close
+  this tab." with no link. The opener polls the local status route, remembers the outcome in
+  `browserReturns` and calls `window.atlasDesktop.focusWindow()`, which asks the main process to
+  show and focus the window (`apps/mac/preload.cjs`, `apps/mac/main.js`). An older Mac build
+  answers 404 (or 502 when it cannot open a browser), and the opener falls back to
+  `window.open` with `surface=desktop`; the API then returns to the web page. Mac sends every
+  `window.open` to the system browser: `setWindowOpenHandler` in `apps/mac/main.js` answers with
+  `denyWindow`, and `denyWindow` calls `shell.openExternal`.
 - `BrowserReturnReader` is mounted once, in `apps/web/src/app/(private)/layout.tsx`, above the
   session gate. On each change of the search params it reads `browserReturnOf` of the page URL,
   remembers the outcome in `browserReturns`, posts it on the `atlas-return` broadcast channel,
@@ -88,6 +120,8 @@ sign-in results for flows, not tokens.
 - Web signs in in the page, with better-auth and a session cookie.
 - Mac opens `https://byatlas.io/desktop/authorize?redirect_uri=http://127.0.0.1:<port>/desktop/auth/callback&state=&code_challenge=&code_challenge_method=S256`
   and receives the code on its host's loopback listener (`apps/mac/src/host/auth/auth-service.ts`).
+  The callback tab shows "Done. You can close this tab." with no script and no link, and the page
+  calls `window.atlasDesktop.focusWindow()` when it sees the signed-in status.
 - iOS opens `atlas://auth/callback` through `WebBrowser.openAuthSessionAsync` and the system hands
   the code back to the app (`apps/mobile/src/auth/sign-in-flow.ts`).
 - The TUI runs the RFC 8252 loopback as well, on the `/desktop/auth/callback` path its listener
@@ -143,11 +177,12 @@ provider needs. The framework holds only the way back. `BrowserReturnService` li
    into the `BrowserReturnPending` row and answers `{startUrl, expiresAt}`. Hand the user the start
    link, not the provider URL: the start link is what records the surface and the TUI port.
 2. `start({state, surface, port})` answers `{kind: 'redirect', location, cookie}` for an open state,
-   or `{kind: 'gone', html}` for an unknown or expired one. `BrowserReturnController` serves it at
+   or `{kind: 'gone', html}` for an unknown or expired start link (a link that was never a return). `BrowserReturnController` serves it at
    `GET /return/start/:state` with `cache-control: no-store`.
 3. `answer({state, cookieHeader, outcome, fallbackWebPath})` runs in the flow's own callback, after
-   its own exchange. It answers `{kind: 'redirect', location, clearCookie}` or
-   `{kind: 'page', html, clearCookie}` and takes the row once. Send `clearCookie` with the answer.
+   its own exchange. It always answers `{location, clearCookie}` and takes the row once. Redirect
+   with status 302 to `location` and send `clearCookie` with it. `answerClaimed` answers the same
+   shape for a flow that claimed the row before its exchange.
 
 ```ts
 const begun = await returns.begin({

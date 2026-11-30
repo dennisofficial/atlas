@@ -51,11 +51,16 @@ export type HandoffScenario = {
   files?: readonly SpawnFile[] | undefined
   /** whether the workspace is already prepared when the session starts (default true) */
   prepared?: boolean
+  /** the sandbox instance the seeded workspace-prepared event names, when the workspace is prepared */
+  preparedInstanceId?: string
   /** what the pod runs as the setup script; the work under test when the scenario is a setup */
   setupScript?: string
   /** host knobs both hosts get, so the handover runs the same configuration */
   knobs?: HostKnobs
-  takeOverScripts?(args: { sessionId: string }): Record<string, ScriptedModelStep[]>
+  takeOverScripts?(args: {
+    sessionId: string
+    ctx: HandoffContext
+  }): Record<string, ScriptedModelStep[]>
   /** begins the work on host A, and waits until it is really in flight */
   start(ctx: HandoffContext): Promise<HostProcess>
   /** runs once host B is up and before it claims: fault the pod link here so the takeover meets it down */
@@ -105,6 +110,9 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
         sessionId,
         text: scenario.prompt ?? 'do the work',
         prepared: scenario.prepared !== false,
+        ...(scenario.preparedInstanceId === undefined
+          ? {}
+          : { preparedInstanceId: scenario.preparedInstanceId }),
         ...(scenario.files === undefined ? {} : { files: scenario.files }),
       })
       const daemon = await args.rig.spawnDaemonFor({ sessionId })
@@ -123,7 +131,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
         label: 'host-b',
         daemonUrl: ctx.daemon.url,
         workspace: ctx.workspace,
-        scripts: scenario.takeOverScripts?.({ sessionId: ctx.sessionId }) ?? {
+        scripts: scenario.takeOverScripts?.({ sessionId: ctx.sessionId, ctx }) ?? {
           [ctx.sessionId]: [{ text: 'host b finished' }],
         },
         ...(scenario.setupScript === undefined ? {} : { setupScript: scenario.setupScript }),

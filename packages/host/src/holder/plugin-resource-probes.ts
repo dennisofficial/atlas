@@ -30,6 +30,8 @@ const unknownVersions = (): Readonly<Record<ECloudSetting, string>> => ({
   [ECloudSetting.McpServers]: UNKNOWN,
   [ECloudSetting.Skills]: UNKNOWN,
   [ECloudSetting.PersonalInstructions]: UNKNOWN,
+  [ECloudSetting.Files]: UNKNOWN,
+  [ECloudSetting.Signing]: UNKNOWN,
 })
 
 export const versionsOf = async (args: {
@@ -81,7 +83,7 @@ export const statusOf = async (args: {
     }
   } catch (failure) {
     args.ctx.log(`plugin resources could not read watch status: ${messageOf(failure)}`)
-    return { instance: UNKNOWN, seqs: new Map(), unreachable: unreachableOf(failure) }
+    return { instance: UNKNOWN, seqs: new Map(), unreachable: true }
   }
 }
 

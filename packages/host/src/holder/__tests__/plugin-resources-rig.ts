@@ -38,6 +38,8 @@ export const versionsAt = (version: string): Record<ECloudSetting, string> => ({
   [ECloudSetting.McpServers]: version,
   [ECloudSetting.Skills]: version,
   [ECloudSetting.PersonalInstructions]: version,
+  [ECloudSetting.Files]: version,
+  [ECloudSetting.Signing]: version,
 })
 
 export type Daemon = {

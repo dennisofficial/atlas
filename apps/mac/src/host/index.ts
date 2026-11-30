@@ -1,5 +1,6 @@
 import { createApiClient } from '@dltech/atlas-api-router'
 import { EProviderSignInFlow } from '@dltech/atlas-wire'
+import { createBrowserReturnRoutes } from './browser-return-routes'
 import { createProviderSignInRoutes } from './provider-sign-in-routes'
 import { ENotifyDeviceKind } from '@dltech/atlas-notifications'
 import type { MacClientFrame } from '@dltech/atlas-protocol/mac-link'
@@ -126,6 +127,10 @@ export async function createDesktopHost({
     complete: (input) => providerApi().complete.mutate(input),
     open: openExternal ?? auth?.openExternal ?? (() => false),
   })
+  const browserReturn = createBrowserReturnRoutes({
+    apiOrigin: origin,
+    open: openExternal ?? auth?.openExternal ?? (() => false),
+  })
   const syncLink = (): void => {
     if (authService.status().state === 'signed-in') link.start()
     else {
@@ -144,6 +149,7 @@ export async function createDesktopHost({
     auth: createAuthHandler({ auth: authService }),
     apns: apns.handler,
     providerSignIn: providerSignIn.handler,
+    browserReturn: browserReturn.handler,
   })
 
   const handle = createHostHandler({
@@ -199,6 +205,7 @@ export async function createDesktopHost({
     stop: async () => {
       link.stop()
       providerSignIn.stop()
+      browserReturn.stop()
       await Promise.all([server.stop(true), secure.stop()])
     },
   }

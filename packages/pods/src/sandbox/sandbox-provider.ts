@@ -13,6 +13,13 @@ export type DaemonEndpoint = {
   diskGb?: number | undefined
   start?: EPodStart | undefined
   stages?: { instanceStartMs?: number | undefined; daemonReadyMs?: number | undefined } | undefined
+  daemonVersionDeferred?: boolean | undefined
+}
+
+export type DaemonHello = {
+  version: string
+  protocol?: number | undefined
+  minProtocol?: number | undefined
 }
 
 /** How the pod came to answer this wake. `Running` is a pod that was already up. */
@@ -57,6 +64,12 @@ export abstract class SandboxProvider {
   async instanceIdOf(_args: { target: SandboxTarget }): Promise<string | undefined> {
     return undefined
   }
+  async verifyDaemon(_args: {
+    target: SandboxTarget
+    signal: AbortSignal
+    hello?: DaemonHello | undefined
+  }): Promise<void> {}
+
   podDiskGb(): number | undefined {
     return undefined
   }

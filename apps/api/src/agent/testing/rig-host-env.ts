@@ -73,6 +73,12 @@ export const hostEnv = (args: {
     ...(knobs?.contextMirrorDir === undefined
       ? {}
       : { CONTEXT_MIRROR_DIR: knobs.contextMirrorDir }),
+    ...(knobs?.instanceIdFile === undefined
+      ? {}
+      : { INSTANCE_ID_FILE: join(args.workspace, knobs.instanceIdFile) }),
+    ...(knobs?.wakeGateFile === undefined
+      ? {}
+      : { WAKE_GATE_FILE: join(args.workspace, knobs.wakeGateFile) }),
     ...(knobs?.notifyLog === true ? { NOTIFY_FILE: join(args.workspace, 'notify.jsonl') } : {}),
     ...(knobs?.probePort === undefined ? {} : { PROBE_PORT: String(knobs.probePort) }),
     ...(knobs?.podResizeLog === true

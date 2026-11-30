@@ -15,6 +15,7 @@ import {
   workspaceRecordOf,
 } from '../../workspace'
 import { setupInFlightOf, workspaceStepsOf } from '../../workspace-steps'
+import { hasRecordedInstanceOf, preparedInstanceOf, preparedOnOf } from '../../workspace-instance'
 import type { RecordEvent } from '../../event'
 import { callScopeKeyOf } from '../scope-key'
 import { foldHostState, initialHostState, type HostState } from '../host-state'
@@ -42,6 +43,9 @@ import {
   unfinishedCommandIdsOfState,
   owedStopScopesOfState,
   openTurnOfState,
+  hasRecordedInstanceOfState,
+  preparedInstanceOfState,
+  preparedOnOfState,
 } from '../projections'
 import { credentialRepairOfFold } from '../folds/f08-repair'
 import { generateLog } from './log-corpus'
@@ -219,6 +223,9 @@ describe('each fold equals its batch oracle', () => {
       expect(f06.lastPrepareFailureOfFold(state.workspace)).toEqual(lastPrepareFailure(cached))
       expect(f06.activeFailureOfFold(state.workspace)).toEqual(activeFailure(cached))
       expect(f06.workspaceRecordOfFold(state.workspace)).toEqual(workspaceRecordOf(cached))
+      expect(preparedOnOfState(state)).toEqual(preparedOnOf(cached))
+      expect(preparedInstanceOfState(state)).toBe(preparedInstanceOf(cached))
+      expect(hasRecordedInstanceOfState(state)).toBe(hasRecordedInstanceOf(cached))
       const runStart = cached.findLastIndex(
         (event) =>
           event.type === 'workspace-step' && event.step === 'setup' && event.state === 'started',

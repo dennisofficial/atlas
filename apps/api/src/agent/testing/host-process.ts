@@ -45,20 +45,7 @@ import type { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { podResizeHandlerOf } from '../../_lib/pod-resize/pod-resize-handler'
 import { HopLog } from './rig-hops'
 import { startHostProbe } from './rig-probe'
-
-const requireEnv = (name: string): string => {
-  const value = process.env[name]
-  if (value === undefined || value === '') throw new Error(`${name} is unset`)
-  return value
-}
-
-const numberEnv = (name: string, fallback: number): number => {
-  const value = process.env[name]
-  if (value === undefined || value === '') return fallback
-  const parsed = Number(value)
-  if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`${name} is not a number: ${value}`)
-  return parsed
-}
+import { numberEnv, requireEnv } from './rig-env'
 
 const daemonUrls = (): Record<string, string> | undefined => {
   const raw = process.env.DAEMON_URLS
@@ -221,6 +208,8 @@ const main = async (): Promise<void> => {
     daemonSecret,
     urls: daemonUrls(),
     urlFile: process.env.DAEMON_URL_FILE,
+    wakeGateFile: process.env.WAKE_GATE_FILE,
+    instanceIdFile: process.env.INSTANCE_ID_FILE,
   })
   faultSandbox({ sandbox, fault, log })
   const pgPresence = createPgHostPresence({

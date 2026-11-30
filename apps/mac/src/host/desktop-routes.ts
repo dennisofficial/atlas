@@ -1,3 +1,4 @@
+import type { BrowserReturnHandler } from './browser-return-routes'
 import type { ProviderSignInHandler } from './provider-sign-in-routes'
 import type { ApnsRouteHandler } from './apns-routes'
 import { APP_INFO_PATH, type IDesktopAppInfo } from './app-info'
@@ -16,6 +17,7 @@ export function createDesktopRouter({
   pane,
   apns,
   providerSignIn,
+  browserReturn,
 }: {
   auth?: AuthHandler | undefined
   updates?: IDesktopUpdatesPort | undefined
@@ -24,6 +26,7 @@ export function createDesktopRouter({
   pane?: IPanePort | undefined
   apns?: ApnsRouteHandler | undefined
   providerSignIn?: ProviderSignInHandler | undefined
+  browserReturn?: BrowserReturnHandler | undefined
 } = {}): (request: Request, pathname: string) => Response | Promise<Response> {
   const routes = new Map<string, DesktopRouteHandler>()
   routes.set('/desktop/health', () => Response.json({ ok: true }))
@@ -44,6 +47,8 @@ export function createDesktopRouter({
     if (pushed) return pushed
     const provider = await providerSignIn?.(request, pathname)
     if (provider) return provider
+    const returned = await browserReturn?.(request, pathname)
+    if (returned) return returned
     const signedIn = auth === undefined ? undefined : await auth(request, pathname)
     return signedIn ?? new Response('Not Found', { status: 404 })
   }

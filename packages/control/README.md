@@ -74,7 +74,7 @@ a thread's event log.
 - `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest.
 - `readSessionStatus({ plane, sessionId, threadId })`: returns the status of a session view.
 - `idleReleaseGuardOf({ entries, failure, wantsHolder })`: returns an `IdleReleaseGuard` with the
-  inbox head and the reasons.
+  inbox head, the reasons, and the `heldIds` that a failed start holds back.
 
 ### Hold a lease
 

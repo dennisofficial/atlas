@@ -1,4 +1,6 @@
 import {
+  cloudSyncFactsOf,
+  hasRecordedInstanceOfState,
   withoutRepeatedContext,
   type EventDraft,
   type RunId,
@@ -20,13 +22,21 @@ const warningDraftsOf = (warnings: readonly string[]): AppendBody[] =>
     ? []
     : [{ type: 'sandbox-setup-reported', text: setupWarningText(warnings), failed: true }]
 
-const preparedNoticeOf = (args: { result: Prepared; resuming: boolean }): AppendBody[] => {
+const preparedNoticeOf = (args: {
+  result: Prepared
+  resuming: boolean
+  hasRecordedInstance: boolean
+}): AppendBody[] => {
   if (args.resuming) return []
+  if (args.result.instanceId === undefined && args.hasRecordedInstance) return []
   const warnings = args.result.warnings ?? []
+  const { instanceId } = args.result
   return [
-    warnings.length === 0
-      ? { type: 'workspace-prepared' }
-      : { type: 'workspace-prepared', warnings: [...warnings] },
+    {
+      type: 'workspace-prepared',
+      ...(warnings.length === 0 ? {} : { warnings: [...warnings] }),
+      ...(instanceId === undefined ? {} : { instanceId }),
+    },
   ]
 }
 
@@ -45,9 +55,14 @@ const preparedDraftsOf = async (args: {
   return [
     ...args.started,
     ...baseFactDraftsOf(args.result.bases),
+    ...cloudSyncFactsOf(args.result.cloud),
     ...notices,
     ...warningDraftsOf(warnings),
-    ...preparedNoticeOf({ result: args.result, resuming: args.resuming }),
+    ...preparedNoticeOf({
+      result: args.result,
+      resuming: args.resuming,
+      hasRecordedInstance: hasRecordedInstanceOfState(args.record.eventCache().hostState()),
+    }),
   ]
 }
 
@@ -90,6 +105,7 @@ export const recordPrepare = async (args: {
     })
     return
   }
+  if (args.result.reused === true) return
   const drafts = await preparedDraftsOf({
     record: args.record,
     threadId: args.threadId,

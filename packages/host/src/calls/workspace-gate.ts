@@ -46,6 +46,10 @@ export class WorkspaceGate {
     return this.waiting > 0
   }
 
+  get result(): Promise<PrepareResult> {
+    return this.attempt
+  }
+
   get settled(): WorkspaceGateSettled {
     return this.phase
   }

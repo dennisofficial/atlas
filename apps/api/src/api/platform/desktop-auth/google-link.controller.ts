@@ -35,8 +35,7 @@ export class GoogleLinkController {
       cookieHeader: request.headers.cookie,
     })
     response.setHeader('set-cookie', answer.clearCookie)
-    if (answer.kind === 'redirect') response.redirect(answer.location)
-    else response.type('html').send(answer.html)
+    response.redirect(answer.location)
   }
 
   @Get('callback')
@@ -53,7 +52,6 @@ export class GoogleLinkController {
     })
     response.setHeader('cache-control', 'no-store')
     response.setHeader('set-cookie', answer.clearCookie)
-    if (answer.kind === 'redirect') response.redirect(answer.location)
-    else response.type('html').send(answer.html)
+    response.redirect(answer.location)
   }
 }

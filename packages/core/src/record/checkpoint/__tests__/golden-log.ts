@@ -1,4 +1,5 @@
 import type { RecordEvent } from '../../event'
+import { ESandboxWakeOutcome } from '../../sandbox-wake'
 import { chainBodies, generateLog } from './log-corpus'
 
 export const goldenLogOf = (): RecordEvent[] => {
@@ -9,7 +10,15 @@ export const goldenLogOf = (): RecordEvent[] => {
     { type: 'idle-released', inboxHead: 3 },
     { type: 'context-changed', paths: ['a.md'] },
     { type: 'resource-loaded', resource: 'memory', fingerprint: 'fp', value: { text: 'v' } },
-    { type: 'workspace-prepared' },
+    { type: 'workspace-prepared', instanceId: 'inst-golden' },
+    { type: 'sandbox-wake-started', wakeId: 'w1', provider: 'agent37' },
+    {
+      type: 'sandbox-wake-ended',
+      wakeId: 'w1',
+      outcome: ESandboxWakeOutcome.Failed,
+      durationMs: 4,
+      inboxHead: 2,
+    },
     { type: 'workspace-prepare-failed', reason: 'r', inboxHead: 1 },
     { type: 'session-start-failed', reason: 'r', inboxHead: 1, permanent: false },
   ])

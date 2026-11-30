@@ -11,7 +11,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - The record folds: log, inbox, lease, durability, retention, summary target, views and session status.
 - The tool contract, the prompt fragment, the hook order, and the policy decisions.
 - The context envelope, the compaction plan, the plan of a thread, the commands, the skills and the memory.
-- The folds of the workspace, the sandbox boot step vocabulary, the pod, the services, the shells, the pull request, the GitHub repo, sign-in and stream schemas, the diff and the review.
+- The folds of the workspace (including which pod instance prepared it, and which Cloud file and signing key versions reached it), the sandbox boot step vocabulary, the pod, the services, the shells, the pull request, the GitHub repo, sign-in and stream schemas, the diff and the review.
 - The notices, the subscriptions, the notify moment, the provider account and the usage window.
 
 ## Does not own
@@ -45,6 +45,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `repeatsLatestOf({events, draft})`: whether a draft repeats the body of the newest event of its type, so an announcement is not appended again.
 - `recoverCall({facts, answer, bootId})`, `RecoverAction`, `planStep({scopeKey, recorded, consumed, op, digest, nextSlot})`, `StepFact`, `StepPlan`: what a new holder does with a call the log left open — ack, record the result, attach, run, rerun, interrupt, or wait — and how a tool call's daemon steps are named `<callId>.<n>`, reused only when op and digest match.
 - `isDurable(type)`: whether a replay keeps that row. `summaryTargetOf({events, throughSeq})`: the range a summary can cover. `unfinishedCommandIdsOf(events)`, `COMMAND_OUTCOMES`: the consumed commands that still owe an outcome, which a new holder replays; a pane command owes one `command-applied`. `uploadPlacementsOf(facts)`, `placementFactOf({fileId, placement})`, `UPLOAD_PLACEMENT_KIND`: where a file a message carried sits in the sandbox, read from the log as a `fact-recorded` fact keyed `upload:<fileId>` and written back as one. `FactRecord`, `FactDraft`: that fact.
+- `sandboxWakesOf(events)`, `openSandboxWakeOf(events)`, `ESandboxWakeOutcome`, `ESandboxWakeStage`, `ESandboxWakeState`: the `sandbox-wake-started` and `sandbox-wake-ended` pairs as rows, with the stage (`wake` or `setup`) a failed end names. `wakeFailureOf(events)`, `activeFailure(events)`: the failure that holds the messages up to its `inboxHead`; after `WAKE_FAILURES_BEFORE_HOLD` failed wakes in a row a failed wake holds them until a `user-said` or a ready wake follows, so a single failed wake is retried once on its own. `failureHoldsResume({ failure, inputPending })`: true when a failure holds and no newer input waits, so a resumable loop must not start a turn on its own.
 - `podGuestDiskFullOf({usedBytes, limitBytes, usedInodes?, inodeLimit?})`, `podGuestDiskGrowthOf({limitBytes, maxGb})`: whether the pod's own statfs of `/atlas` shows the disk full (urgent bytes, or inodes at 90% used or under 50,000 free), and the doubled size to grow to, or `undefined` at the ceiling. `PodSample` and `PodCgroupCounters` carry optional `diskUsedInodes`, `diskInodeLimit` and `diskFullAt`. With `diskFullAt` and `now` the check is also true for an ENOSPC within `POD_GUEST_DISK_FULL_RECENT_MS` (120 s).
 - `stopOwedKeyOf(scope)`, `stopPaidKeyOf(scope)`, `STOP_OWED_KIND`, `STOP_PAID_KIND`, `stopDebtMarkOf(fact)`, `owedStopScopesOf(marks)`: the pod work a stopped turn or child left running — owed as a `stop-owed:<scope>` fact, retired by a later `stop-paid:<scope>`, and voided once the same scope is dispatched again.
 - `HostState`, `initialHostState`, `stepHostState(state, event)`, `stepHostStateWith({state, event, views})`, `foldHostState({state, events, frame?, views?})`, `foldFrameOf({state, events})`, `HOST_FOLD_VERSION`, `foldVersionOf({views})`: the host's per-thread state as sixteen incremental folds over the log (visibility, loop, bookkeeping, pending inputs, turns, workspace, resize, repair, meter, crew, commands, intake, marks, waits, posted-at, status facts) and a seventeenth, `pluginViews`, a bag that folds the registered `PluginViewFold`s over the events a plugin context lists (`PluginViewFold.events` picks `EPluginViewEvents.Cached`, the default, or `Visible`). `pluginViewOf({views, bag, name})` reads one and throws `UnknownPluginViewError` for a name nobody registered. `resourcesViewOf({announced})`, `latchView` and `stepOpenLifecycles` are the views the SDK and the shells and services plugins build on. `foldHostState` takes the visibility the whole batch ends with, so a fold from an older checkpoint to the head agrees with a fold from seq 0. A caller that folds one batch in slices computes `foldFrameOf` once over the whole batch and passes it as `frame` to every slice; without it each slice would end on its own visibility and disagree with a one-pass fold. The batch functions stay as the oracle (`openTurnOf`, `pendingInputsOf`, `workspaceStepsOf`, ...), and `*OfState` projections (`logPendingInputIdsOfState`, `crewChildrenOf`, `turnNotifyFactsOfState`, ...) answer the same questions from the state. `foldVersionOf` is `HOST_FOLD_VERSION` plus the sorted `name@version` of the plugin views (`PluginViewFold.version`, default 1).
@@ -143,12 +144,13 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Return a browser sign-in to the surface that started it
 
 - `EReturnSurface`, `returnTargetOf({ state, cookie, recorded })`: the surface a sign-in returns to.
-  The cookie for the same state wins, the recorded target is the fallback, and a `tui` target
-  without a usable port returns to the web.
+  The cookie for the same state wins, the recorded target is the fallback, and a `tui`
+  or `desktop` target without a usable port returns to the web.
 - `startLinkOf`, `startLinkFor({ url, surface, port })`, `stateOfStartLink`, `isStartLink`: the
   `/return/start/<state>` link a client opens.
-- `returnLinkOf(...)`, `browserReturnOf(url)`, `withoutReturnParams(url)`: the return link for each
-  surface and its parser. `returnOutcomeOf({ durable, local })`: the durable result wins.
+- `returnLinkOf(...)`, `browserReturnOf(url)`, `withoutReturnParams(url)`: the one redirect URL for
+  each surface (iOS app scheme, Mac or TUI loopback, else the web page) and its parser.
+  `returnOutcomeOf({ durable, local })`: the durable result wins.
 - `loopbackReplyOf(...)`: the checks a TUI loopback listener makes. See `docs/browser-return.md`.
 
 ## Usage

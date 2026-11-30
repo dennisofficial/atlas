@@ -1,7 +1,9 @@
 import {
   NO_WORKSPACE_RECORD,
+  activeFailureOfState,
   drainWantsHolder,
   crewChildrenOf,
+  failureHoldsResume,
   initialLoopState,
   isResumableOf,
   logPendingInputIdsOfState,
@@ -68,12 +70,22 @@ export const drainNeedsHolder = async (args: {
       ],
     })
     const children = host === undefined ? [] : crewChildrenOf(host)
-    const actionable = actionableEntries({ entries, failure: workspace.failure })
+    const failure = host === undefined ? undefined : activeFailureOfState(host)
+    const actionable = actionableEntries({ entries, failure })
     const state = cache?.loopState() ?? initialLoopState()
     const repairHeld = host !== undefined && repairHoldsResumeOfState(host)
     const noticeIds = new Set(
       host !== undefined && repairHeld ? logPendingNoticeIdsOfState(host) : [],
     )
+    const messagePending =
+      actionable.some(
+        (entry) =>
+          !isQuietNotice(entry) && !isCommandEntry(entry) && !(repairHeld && isNoticeEntry(entry)),
+      ) ||
+      waitingInputIdsOf({
+        ids: logIds.filter((id) => !noticeIds.has(id)),
+        failure,
+      }).length > 0
     return drainWantsHolder({
       turn: args.turnRunning ? 'running' : 'idle',
       parked,
@@ -88,18 +100,9 @@ export const drainNeedsHolder = async (args: {
       resumable:
         isResumableOf(state) &&
         !(host !== undefined && stopSettledPromptOfState(host)) &&
-        !repairHeld,
-      messagePending:
-        actionable.some(
-          (entry) =>
-            !isQuietNotice(entry) &&
-            !isCommandEntry(entry) &&
-            !(repairHeld && isNoticeEntry(entry)),
-        ) ||
-        waitingInputIdsOf({
-          ids: logIds.filter((id) => !noticeIds.has(id)),
-          failure: workspace.failure,
-        }).length > 0,
+        !repairHeld &&
+        !failureHoldsResume({ failure, inputPending: messagePending }),
+      messagePending,
       bookkeepingPending: actionable.some(isBookkeepingEntry),
       workspace: workspace.state,
       retryPending: workspace.retryPending,

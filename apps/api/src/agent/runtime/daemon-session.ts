@@ -1,24 +1,29 @@
 import {
+  EPodOrigin,
   EPodResizeProbe,
   EWorkspaceStep,
   EWorkspaceStepState,
   type PodResizeOpen,
 } from '@dltech/atlas-core'
-import { RemoteCalls, type HostTimers } from '@dltech/atlas-host'
+import { RemoteCalls, type HostTimers, type RemoteHello } from '@dltech/atlas-host'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import type {
   DaemonEndpoint,
+  DaemonHello,
   SandboxProvider,
   SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import type { PrepareSteps } from './prepare-steps'
+import { podOriginOf } from './pod-origin'
 import { rewakingConnector } from './rewaking-connector'
 
 export type DaemonSession = {
   calls: RemoteCalls
   endpoint: Promise<DaemonEndpoint>
   wake(): Promise<DaemonEndpoint>
+  podOrigin(): EPodOrigin
+  daemonChecked(): Promise<void>
 }
 
 export type WakeReport = { endpoint: DaemonEndpoint; wakeMs: number }
@@ -32,6 +37,7 @@ export const daemonSessionOf = (args: {
   memoryGb?: number | undefined
   diskGb?: number | undefined
   onWake?: ((report: WakeReport) => Promise<void>) | undefined
+  onWakeStarted?: ((wake: Promise<DaemonEndpoint>) => void) | undefined
   onHello?: ((hello: { restart: boolean }) => void) | undefined
   daemonSecret: string
   timers: HostTimers
@@ -42,7 +48,27 @@ export const daemonSessionOf = (args: {
   pingMs?: number | undefined
 }): DaemonSession => {
   let current: DaemonEndpoint | undefined
-  const wake = async (): Promise<DaemonEndpoint> => {
+  let origin = EPodOrigin.Unknown
+  let versionDeferred = false
+  let daemonSettling: Promise<void> = Promise.resolve()
+  let daemonVerdict: Promise<void> = Promise.resolve()
+  let recheck = false
+  const reportWake = (report: WakeReport): void => {
+    if (args.onWake === undefined) return
+    const run = async (): Promise<void> => {
+      try {
+        await args.onWake?.(report)
+      } catch (error) {
+        args.log?.error({
+          source: 'runtime.wake',
+          message: `wake bookkeeping for ${args.sessionId} failed`,
+          ...logFieldsOf({ error }),
+        })
+      }
+    }
+    void run()
+  }
+  const wakeOnce = async (): Promise<DaemonEndpoint> => {
     const startedAt = args.timers.now()
     const endpoint = await args.provider.wake({
       target: args.target,
@@ -52,8 +78,64 @@ export const daemonSessionOf = (args: {
       ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
     })
     current = endpoint
-    await args.onWake?.({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAt) })
+    if (origin !== EPodOrigin.Created) origin = podOriginOf(endpoint.start)
+    versionDeferred = endpoint.daemonVersionDeferred === true
+    reportWake({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAt) })
     return endpoint
+  }
+  const verifyDaemon = (hello?: DaemonHello): Promise<void> => {
+    const verifying = args.provider.verifyDaemon({
+      target: args.target,
+      signal: args.signal,
+      hello,
+    })
+    verifying.catch(() => undefined)
+    daemonVerdict = verifying
+    daemonSettling = verifying.then(
+      () => undefined,
+      () => undefined,
+    )
+    return verifying
+  }
+  const delivered = (verdict: Promise<void>): Promise<void> => {
+    verdict.catch(() => {
+      recheck = true
+    })
+    return verdict
+  }
+  const daemonChecked = (): Promise<void> => {
+    if (!recheck) return delivered(daemonVerdict)
+    recheck = false
+    return delivered(verifyDaemon())
+  }
+  const verifyAfterConnectFailure = async (): Promise<boolean> => {
+    if (!versionDeferred) return false
+    versionDeferred = false
+    await verifyDaemon()
+    return true
+  }
+  const handleHello = (hello: RemoteHello): void => {
+    if (!versionDeferred || hello.version === undefined) return
+    versionDeferred = false
+    verifyDaemon({
+      version: hello.version,
+      protocol: hello.protocol,
+      minProtocol: hello.minProtocol,
+    }).catch((error: unknown) => {
+      args.log?.error({
+        source: 'runtime.wake',
+        message: `daemon version check for ${args.sessionId} failed`,
+        ...logFieldsOf({ error }),
+      })
+      args.steps.failOpen(error instanceof Error ? error.message : String(error))
+    })
+  }
+  let latestWake: Promise<DaemonEndpoint> | undefined
+  const wake = (): Promise<DaemonEndpoint> => {
+    const started = wakeOnce()
+    latestWake = started
+    args.onWakeStarted?.(started)
+    return started
   }
   args.steps.report({ step: EWorkspaceStep.Sandbox, state: EWorkspaceStepState.Started })
   const endpoint = wake()
@@ -76,8 +158,10 @@ export const daemonSessionOf = (args: {
       first: endpoint,
       wake,
       signal: args.signal,
+      daemonSettled: () => daemonSettling,
+      recoverConnect: verifyAfterConnectFailure,
     }),
-    started: endpoint,
+    started: () => latestWake ?? endpoint,
     timers: args.timers,
     now: () => args.timers.now(),
     onFenced: () => {},
@@ -86,6 +170,13 @@ export const daemonSessionOf = (args: {
     ...(args.log === undefined ? {} : { log: args.log }),
     ...(args.probeResize === undefined ? {} : { probeResize: args.probeResize }),
   })
+  calls.onReady(handleHello)
   calls.open({ epoch: args.epoch })
-  return { calls, endpoint, wake }
+  return {
+    calls,
+    endpoint,
+    wake,
+    podOrigin: () => origin,
+    daemonChecked,
+  }
 }

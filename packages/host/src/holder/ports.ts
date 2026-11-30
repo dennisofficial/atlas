@@ -6,8 +6,10 @@ import type {
   MediaUrlResolver,
   ModelChoice,
   ModelPort,
+  CloudSynced,
   ModelRef,
   ModelRole,
+  PreparedOn,
   PromptSpawner,
   SpawnFile,
   ThreadId,
@@ -67,6 +69,9 @@ export type PrepareResult =
       bases?: readonly CapturedBase[]
       notices?: readonly BootNotice[] | undefined
       timings?: Readonly<Record<string, number>> | undefined
+      instanceId?: string | undefined
+      reused?: boolean | undefined
+      cloud?: CloudSynced | undefined
     }
   | { ok: false; reason: string }
 
@@ -86,10 +91,23 @@ export type RoleModelRequest = { role: ModelRole; root?: ModelChoice | undefined
 
 export type RoleModelChoice = ModelChoice & { unavailable?: ModelRef | undefined }
 
+export enum ELastWake {
+  Pending = 'pending',
+  Ok = 'ok',
+  Failed = 'failed',
+}
+
+export type SandboxWakeWatch = {
+  provider: string
+  instanceId(): Promise<string | undefined>
+  lastWake(): ELastWake
+}
+
 export type SessionRuntime = {
   pluginScope?: PodRuntimeScope | undefined
   remoteCalls: RemoteCalls
   workspaceGate?: WorkspaceGate | undefined
+  sandboxWake?: SandboxWakeWatch | undefined
   trace?: TracePort | undefined
   model: ModelPort
   classifier: ClassifierPort
@@ -124,6 +142,7 @@ export type SessionRuntime = {
   panelHolds?: (() => number) | undefined
   env?: (() => Promise<Record<string, string>>) | undefined
   prepare(onStep?: PrepareStepReporter): Promise<PrepareResult>
+  syncCloud?(args: { recorded: CloudSynced; podReady: boolean }): Promise<CloudSynced | undefined>
   subscribePrepareOutput?(listener: (text: string) => void): void
   subscribeSetup?(listener: (lifecycle: SetupLifecycle) => void): void
   stop(): Promise<void>
@@ -142,4 +161,5 @@ export type SessionRuntimeFactory = (args: {
   epoch: number
   signal: AbortSignal
   spawner: Promise<PromptSpawner | undefined>
+  preparedOn?: Promise<PreparedOn | undefined> | undefined
 }) => Promise<SessionRuntime>

@@ -6,6 +6,7 @@ import type { EMark } from '../tool-marks'
 import { AssistantBlock } from './blocks/assistant-block'
 import { CompactedBlock } from './blocks/compacted-block'
 import { NoticeBlock } from './blocks/notice-block'
+import { SandboxWakeBlock } from './blocks/sandbox-wake-block'
 import { SignInCard } from './blocks/sign-in-card'
 import { SystemContextBlock } from './blocks/system-context-block'
 import { ThinkingBlock } from './blocks/thinking-block'
@@ -260,6 +261,16 @@ function DerivedEntryView(props: {
         <box flexDirection="row" marginBottom={1} flexShrink={0}>
           <text fg={entry.failed ? theme.warn : theme.dim}>{entry.text}</text>
         </box>
+      )
+
+    case EEntryKind.SandboxWake:
+      return (
+        <SandboxWakeBlock
+          entry={entry}
+          width={props.width}
+          expanded={props.expanded ?? false}
+          {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
+        />
       )
 
     case EEntryKind.PodOom:

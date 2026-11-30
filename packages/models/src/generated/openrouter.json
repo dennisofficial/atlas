@@ -1054,7 +1054,7 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.89,
+      "inputPerMillion": 0.888188,
       "outputPerMillion": 1.5069,
       "cacheReadPerMillion": 0.2
     },
@@ -1732,9 +1732,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.0675,
-      "outputPerMillion": 0.225,
-      "cacheReadPerMillion": 0.0375
+      "inputPerMillion": 0.09,
+      "outputPerMillion": 0.3,
+      "cacheReadPerMillion": 0.05
     }
   },
   {
@@ -3139,9 +3139,9 @@
     ],
     "maxOutputTokens": 262144,
     "cost": {
-      "inputPerMillion": 0.05,
+      "inputPerMillion": 0.07,
       "outputPerMillion": 0.2,
-      "cacheReadPerMillion": 0.01
+      "cacheReadPerMillion": 0.04
     }
   },
   {
@@ -6525,9 +6525,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.6,
-      "outputPerMillion": 2.2,
-      "cacheReadPerMillion": 0.11
+      "inputPerMillion": 0.4,
+      "outputPerMillion": 1.75,
+      "cacheReadPerMillion": 0.08
     }
   },
   {
@@ -6669,9 +6669,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.5,
-      "cacheReadPerMillion": 0.03
+      "inputPerMillion": 0.105,
+      "outputPerMillion": 0.34,
+      "cacheReadPerMillion": 0.02
     },
     "effort": {
       "low": "low",
@@ -6956,11 +6956,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.04532,
-      "outputPerMillion": 0.13596,
-      "cacheReadPerMillion": 0.001442
+      "inputPerMillion": 0.0456,
+      "outputPerMillion": 0.27,
+      "cacheReadPerMillion": 0.035
     },
     "effort": {
       "off": "none",
@@ -7267,11 +7267,11 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.0699,
-      "outputPerMillion": 1.4,
-      "cacheReadPerMillion": 0.0689
+      "inputPerMillion": 0.0698,
+      "outputPerMillion": 1.32,
+      "cacheReadPerMillion": 0.0703
     },
     "effort": {
       "low": "low",

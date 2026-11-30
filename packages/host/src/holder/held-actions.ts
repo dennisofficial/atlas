@@ -252,7 +252,7 @@ export class HeldActions {
     }
     this.args.takeOverFirstStep({ action: EFirstAction.Turn, ...args.waiting })
     this.resumeAfterSeq = record.eventCache().currentHead().seq ?? this.resumeAfterSeq
-    if (args.waiting.preparedBefore) this.retryWake()
+    if (args.waiting.preparedBefore) this.retryWake(args.threadId)
     startHeldTurn({
       deps,
       turns,
@@ -261,7 +261,9 @@ export class HeldActions {
       runner: args.runner,
       threadId: args.threadId,
       resume: args.resumable,
+      runtime: this.args.runtime(),
       queuedAt: args.waiting.queuedAt,
+      inboxHead: args.inboxHead,
       refreshBranches: () => {
         if (this.args.draining() || ending.outcome !== undefined) return
         this.args.observation()?.refreshBranches()
@@ -271,9 +273,12 @@ export class HeldActions {
     })
   }
 
-  private retryWake(): void {
+  private retryWake(threadId: ThreadId): void {
     const runtime = this.args.runtime()
+    const record = this.args.record()
     if (runtime?.workspaceGate?.settled !== 'failed') return
-    void runtime.prepare().catch(() => undefined)
+    const attempt = runtime.prepare()
+    void attempt.catch(() => undefined)
+    if (record !== undefined) this.args.prepare.followWorkspace({ record, threadId, attempt })
   }
 }

@@ -24,6 +24,7 @@ export {
   type CallTimers,
   type RemoteCallsArgs,
   type RemoteCloseReason,
+  type RemoteHello,
   type EventFrame,
   type ScopeCancelled,
 } from './calls/remote-calls'
@@ -85,10 +86,12 @@ export type {
   PodPeers,
   RoleModelChoice,
   RoleModelRequest,
+  SandboxWakeWatch,
   SessionRuntime,
   SessionRuntimeFactory,
   SetupLifecycle,
 } from './holder/ports'
+export { ELastWake } from './holder/ports'
 export {
   LIVE_FLUSH_BYTES,
   LIVE_FLUSH_MS,

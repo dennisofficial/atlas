@@ -14,6 +14,7 @@ export enum EWorkingVerb {
   Reconnecting = 'Reconnecting',
   Waking = 'Waking the pod',
   WaitingForSandbox = 'Waiting for the sandbox to start',
+  WakingSandbox = 'Waking the sandbox',
   Disconnected = 'Disconnected',
 }
 
@@ -115,7 +116,7 @@ export function WorkingLine(props: {
     )
   }
 
-  if (verb === EWorkingVerb.WaitingForSandbox) {
+  if (verb === EWorkingVerb.WaitingForSandbox || verb === EWorkingVerb.WakingSandbox) {
     return (
       <box flexDirection="column">
         <ShimmerLine label={verb} base={theme.warn} />

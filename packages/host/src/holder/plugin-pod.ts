@@ -1,9 +1,10 @@
-import { HookChain, ToolRegistry } from '@dltech/atlas-agent'
+import { HookChain, ToolRegistry, type RegisteredHook } from '@dltech/atlas-agent'
 import {
   EModelFallbackReason,
   TEAMMATE_AGENT_TYPE,
   pluginViewOf,
   projectDirectoryOfState,
+  type BeforeTurn,
   type EventBody,
   type EventDraft,
   type ThreadId,
@@ -18,13 +19,14 @@ import {
 } from '@dltech/atlas-plugin-sdk'
 
 import { worktreesOf } from './checkouts'
+import { cloudSyncHook } from './cloud-sync-hook'
 import { ComposedPodRegistry } from './composed-registry'
 import { modelFellBackDraft } from './crew/model-fell-back'
 import { withDiscoveryTools } from './discovery'
 import type { HeldSessionDeps } from './held-session-deps'
 import { fireLive } from './ports'
 import { pluginCallOf } from './plugin-call'
-import { hostHooksOf, pluginHooksOf, resourceSyncOf } from './plugin-hooks'
+import { hostHooksOf, pluginHooksOf, podReadyOf, resourceSyncOf } from './plugin-hooks'
 import { podControlOf } from './pod-control'
 import { reloadResource } from './plugin-resources'
 import { pluginRuntimeOf } from './plugin-runtime'
@@ -233,6 +235,23 @@ export type PluginPod = {
   ctx?: PluginPodContext | undefined
 }
 
+const cloudSyncOf = (args: {
+  deps: HeldSessionDeps
+  runtime: SessionRuntime
+  record: SessionRecord
+  threadId: ThreadId
+}): RegisteredHook<BeforeTurn> | undefined => {
+  const { runtime } = args
+  if (runtime.syncCloud === undefined) return undefined
+  return cloudSyncHook({
+    record: args.record,
+    syncCloud: (sync) => runtime.syncCloud?.(sync) ?? Promise.resolve(undefined),
+    append: podAppendOf(args),
+    podReady: () => podReadyOf(runtime),
+    log: args.deps.log,
+  })
+}
+
 export const pluginPodOf = (args: {
   deps: HeldSessionDeps
   runtime: SessionRuntime
@@ -243,9 +262,10 @@ export const pluginPodOf = (args: {
   steps?: InFlightSteps | undefined
 }): PluginPod => {
   const { plugins } = args.runtime
+  const cloudSync = cloudSyncOf(args)
   if (plugins === undefined) {
     const tools = withDiscoveryTools(args.runtime.tools)
-    const host = hostHooksOf({ declarations: () => tools.declarations() })
+    const host = hostHooksOf({ declarations: () => tools.declarations(), cloudSync })
     const merged = mergeHooks([host, args.runtime.hooks ?? {}])
     const hooks = new HookChain({
       ...merged,
@@ -273,6 +293,7 @@ export const pluginPodOf = (args: {
     runtime: args.runtime,
     ctx,
     declarations: () => tools.declarations(),
+    cloudSync,
     ...(sync === undefined ? {} : { sync }),
   })
   ctx.onDaemonEvent((frame) => plugins.pod.onDaemonEvent(frame))

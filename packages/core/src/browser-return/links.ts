@@ -35,11 +35,19 @@ export const parsedUrlOf = (url: string): URL | undefined => {
 export const startLinkOf = (args: { origin: string; state: string }): string =>
   `${new URL(args.origin).origin}${BROWSER_RETURN_START_PATH}/${encodeURIComponent(args.state)}`
 
+const decodedOf = (value: string): string | undefined => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return undefined
+  }
+}
+
 const startStateOf = (url: URL): string | undefined => {
   const prefix = `${BROWSER_RETURN_START_PATH}/`
   if (!url.pathname.startsWith(prefix)) return undefined
-  const state = decodeURIComponent(url.pathname.slice(prefix.length))
-  return state.length === 0 ? undefined : state
+  const state = decodedOf(url.pathname.slice(prefix.length))
+  return state === undefined || state.length === 0 ? undefined : state
 }
 
 export const isStartLink = (url: string): boolean => {
@@ -82,35 +90,21 @@ const localPathOf = (args: { path: string; origin: string }): string => {
   return new URL(args.path, args.origin).origin === args.origin ? args.path : ROOT_PATH
 }
 
-export type ReturnLink =
-  | { kind: 'redirect'; url: string }
-  | { kind: 'app'; url: string; webUrl: string }
-
 export const returnLinkOf = (args: {
   target: ReturnTarget
   webOrigin: string
   path: string
   state: string
   outcome: ReturnOutcome
-}): ReturnLink => {
+}): string => {
   const origin = new URL(args.webOrigin).origin
   const web = new URL(localPathOf({ path: args.path, origin }), origin)
   const search = searchOf({ state: args.state, outcome: args.outcome, base: web.searchParams })
-  const webUrl = `${web.origin}${web.pathname}${search}`
-  if (args.target.surface === EReturnSurface.Tui && args.target.port !== undefined)
-    return {
-      kind: 'redirect',
-      url: `http://${LOOPBACK_HOST}:${args.target.port}${LOOPBACK_PATH}${search}`,
-    }
-  if (args.target.surface === EReturnSurface.Desktop)
-    return {
-      kind: 'app',
-      url: `${APP_URL_SCHEME}://${DESKTOP_OPEN_HOST}${web.pathname}${search}`,
-      webUrl,
-    }
   if (args.target.surface === EReturnSurface.Ios)
-    return { kind: 'app', url: `${APP_URL_SCHEME}://${web.pathname}${search}`, webUrl }
-  return { kind: 'redirect', url: webUrl }
+    return `${APP_URL_SCHEME}://${web.pathname}${search}`
+  if (args.target.port !== undefined)
+    return `http://${LOOPBACK_HOST}:${args.target.port}${LOOPBACK_PATH}${search}`
+  return `${web.origin}${web.pathname}${search}`
 }
 
 const resultOf = (value: string | null): EReturnResult | undefined =>

@@ -129,7 +129,9 @@ optional: `watch(directory)` names the roots and basenames to watch, `announce(v
 the events to append, `stale(value)` says if the value is out of date, `background` starts the load
 without blocking the step, and `cloud` names the settings it follows. Follow a cloud setting with
 `cloud: [ECloudSetting.McpServers]`, `ECloudSetting.Skills` or `ECloudSetting.PersonalInstructions`,
-comparing `ctx.control.settingsVersions()` with `UNVERSIONED_SETTINGS`. Read the value with
+comparing `ctx.control.settingsVersions()` with `UNVERSIONED_SETTINGS`. `ECloudSetting.Files` and
+`ECloudSetting.Signing` version the Cloud file mounts and the signing key. The host pushes them to the
+sandbox when they change, so a resource does not follow them. Read the value with
 `readResource({ctx, resource})` and reload it with `ctx.resources.reload(name)`.
 
 ## Capabilities

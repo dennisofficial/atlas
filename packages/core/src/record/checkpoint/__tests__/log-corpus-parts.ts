@@ -79,8 +79,29 @@ export const workspaceBodies = (args: { sim: SimState; rng: Rng }): Bodies => {
           state: EWorkspaceStepState.Done,
           attempt,
         },
-    ...(failed ? [] : ([{ type: 'workspace-prepared' }] as Bodies)),
+    ...(failed
+      ? []
+      : ([
+          { type: 'workspace-prepared', ...(rng.chance(0.5) ? { instanceId: 'inst-1' } : {}) },
+          ...wakeBodies({ sim, rng }),
+        ] as Bodies)),
   ]
+}
+
+const wakeBodies = (args: { sim: SimState; rng: Rng }): Bodies => {
+  const { sim, rng } = args
+  const wakes = rng.pick([0, 1, 2, 3])
+  return Array.from({ length: wakes }, (_, index) => [
+    { type: 'sandbox-wake-started', wakeId: `wake-${index}`, provider: 'agent37' },
+    {
+      type: 'sandbox-wake-ended',
+      wakeId: `wake-${index}`,
+      outcome: rng.chance(0.8) ? 'failed' : 'ready',
+      durationMs: 5,
+      reason: 'slow',
+      ...(rng.chance(0.8) ? { inboxHead: sim.inbox } : {}),
+    },
+  ]).flat() as Bodies
 }
 
 export const inputBodies = (args: { sim: SimState; rng: Rng }): Bodies => {

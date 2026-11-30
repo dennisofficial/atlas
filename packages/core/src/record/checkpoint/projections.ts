@@ -114,6 +114,16 @@ export const setupInFlightOfState = (state: HostState): boolean =>
 
 export const preparedBeforeOfState = (state: HostState): boolean => state.workspace.prepared
 
+export const activeFailureOfState = (state: HostState) => f06.activeFailureOfFold(state.workspace)
+
+export const preparedOnOfState = (state: HostState) => f06.preparedOnOfFold(state.workspace)
+
+export const preparedInstanceOfState = (state: HostState): string | undefined =>
+  state.workspace.preparedInstance?.instanceId
+
+export const hasRecordedInstanceOfState = (state: HostState): boolean =>
+  state.workspace.hasRecordedInstance
+
 export const setupPhasesOfState = (state: HostState): ReadonlySet<ESetupPhase> =>
   new Set(state.workspace.setupReportPhases)
 

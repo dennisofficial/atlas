@@ -18,7 +18,13 @@ export type EventFrame = Extract<DaemonFrame, { kind: 'event' }>
 
 export type RemoteCloseReason = 'asleep' | 'detached'
 
-export type RemoteHello = { bootId: string; restart: boolean }
+export type RemoteHello = {
+  bootId: string
+  restart: boolean
+  version?: string | undefined
+  protocol?: number | undefined
+  minProtocol?: number | undefined
+}
 
 export type ScopeCancelled = { scope: string; cancelled: readonly string[] }
 
@@ -26,7 +32,7 @@ export type RemoteCallsArgs = {
   sessionId: string
   token: string | (() => string)
   connector(): Promise<DaemonConnector>
-  started?: Promise<unknown> | undefined
+  started?: (() => Promise<unknown>) | undefined
   timers: CallTimers
   onFenced(): void
   log?: LogPort | undefined

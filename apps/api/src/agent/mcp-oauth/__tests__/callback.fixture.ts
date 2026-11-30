@@ -86,32 +86,21 @@ export const answerOf = async (args: {
   db: Db
   query: string
   cookie?: string
-}): Promise<{ status: number; location: string; setCookie: string | null; body: string }> => {
+}): Promise<{ location: string; setCookie: string | null }> => {
   const answer = await callbackOver(args.db)({
     query: new URLSearchParams(args.query),
     ...(args.cookie === undefined ? {} : { cookie: args.cookie }),
   })
-  return answer.kind === 'redirect'
-    ? {
-        status: 302,
-        location: answer.location,
-        setCookie: answer.setCookie ?? null,
-        body: '',
-      }
-    : { status: 200, location: '', setCookie: answer.setCookie ?? null, body: answer.html }
+  return { location: answer.location, setCookie: answer.setCookie ?? null }
 }
 
 export const callOf = async (args: {
   db: Db
   query: string
   cookie?: string
-}): Promise<{ status: number; params: URLSearchParams; setCookie: string | null }> => {
+}): Promise<{ params: URLSearchParams; setCookie: string | null }> => {
   const answer = await answerOf(args)
-  return {
-    status: answer.status,
-    params: new URL(answer.location).searchParams,
-    setCookie: answer.setCookie,
-  }
+  return { params: new URL(answer.location).searchParams, setCookie: answer.setCookie }
 }
 
 export const failingReason = async (args: {
@@ -120,7 +109,6 @@ export const failingReason = async (args: {
   cookie?: string
 }): Promise<string | undefined> => {
   const answer = await callOf(args)
-  expect(answer.status).toBe(302)
   expect(answer.params.get('atlasReturn')).toBe('failed')
   return answer.params.get('atlasReason') ?? undefined
 }

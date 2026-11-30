@@ -20,7 +20,7 @@ import {
 } from './remote-calls-frames'
 import { settleCall, settleFailed } from './remote-calls-settle'
 import { frameSinkOf } from './remote-calls-sink'
-import type { RemoteCallsArgs, ScopeCancelled } from './remote-calls'
+import type { RemoteCallsArgs, RemoteHello, ScopeCancelled } from './remote-calls'
 import { interruptPendingForResize } from './restart-interrupt'
 import { ScopeAcks } from './scope-acks'
 import { sendCancelScope } from './scope-cancel'
@@ -41,7 +41,7 @@ export class RemoteCallsState {
   private readonly link: DaemonLink
   private readonly lane: CallLane
   private readonly log: LogPort | undefined
-  private readonly onReady: ((hello: { bootId: string; restart: boolean }) => void) | undefined
+  private readonly onReady: ((hello: RemoteHello) => void) | undefined
 
   private epoch = 0
   private linkBootId: string | undefined
@@ -153,7 +153,7 @@ export class RemoteCallsState {
       promise: this.gate.promise,
       timeoutMs: this.args.readyTimeoutMs ?? READY_TIMEOUT_MS,
       timers: this.args.timers,
-      ...(this.args.started === undefined ? {} : { armedAfter: this.args.started }),
+      ...(this.args.started === undefined ? {} : { armedAfter: this.args.started() }),
     })
     return reply
   }

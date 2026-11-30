@@ -1,4 +1,9 @@
-import { ESessionActivity, ESessionStatus, sessionActivityOf } from '@dltech/atlas-core'
+import {
+  ESessionActivity,
+  ESessionStatus,
+  SANDBOX_WAKE_REASON,
+  sessionActivityOf,
+} from '@dltech/atlas-core'
 import { EStreamErrorCode } from '@dltech/atlas-protocol'
 
 import { ESessionConnection, type SessionSnapshot } from './session-follower'
@@ -47,9 +52,13 @@ const errorLineOf = (error: SessionSnapshot['error']): string | null =>
   error === undefined ? null : ERROR_LINE[error]
 
 const WAITING_FOR_SANDBOX_LINE = 'Waiting for the sandbox to start'
+const WAKING_SANDBOX_LINE = 'Waking the sandbox'
+
+const sandboxLineOf = (status: Status): string =>
+  status?.reason === SANDBOX_WAKE_REASON ? WAKING_SANDBOX_LINE : WAITING_FOR_SANDBOX_LINE
 
 export const workHintOf = (status: Status): string | undefined =>
-  status?.state === ESessionStatus.WaitingForSandbox ? WAITING_FOR_SANDBOX_LINE : undefined
+  status?.state === ESessionStatus.WaitingForSandbox ? sandboxLineOf(status) : undefined
 
 const statusLineOf = (status: Status): string | null => {
   if (status?.state === ESessionStatus.SetupFailed) {
@@ -57,7 +66,7 @@ const statusLineOf = (status: Status): string | null => {
   }
   if (status?.state === ESessionStatus.WaitingForCredentials) return 'Waiting for model credentials'
   if (status?.state === ESessionStatus.WaitingForSandbox) {
-    return WAITING_FOR_SANDBOX_LINE
+    return sandboxLineOf(status)
   }
   return null
 }

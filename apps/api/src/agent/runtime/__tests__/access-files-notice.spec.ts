@@ -11,12 +11,12 @@ describe('accessFilesNoticeOf', () => {
     ])
 
     expect(notice).toBe(
-      'Atlas writes the Cloud files again on every sandbox start, so a change you make to them during a session is lost.',
+      'Atlas writes the Cloud files to the sandbox again at the start of the next turn after the operator changes them, so a change you make to them in the sandbox is lost then.',
     )
   })
 
   it('still says the files are rewritten before the first mount reports', () => {
-    expect(accessFilesNoticeOf([])).toContain('every sandbox start')
+    expect(accessFilesNoticeOf([])).toContain('again at the start of the next turn')
   })
 
   it('tells the model a tracked file was left alone', () => {

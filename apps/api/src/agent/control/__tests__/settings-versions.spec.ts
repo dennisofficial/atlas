@@ -85,6 +85,8 @@ describe('settingsVersionsOf', () => {
         ),
       }),
       [ECloudSetting.PersonalInstructions]: versionOf({ count: 1, touchedAt: file.updatedAt }),
+      [ECloudSetting.Files]: versionOf({ count: 0, touchedAt: null }),
+      [ECloudSetting.Signing]: versionOf({ count: 0, touchedAt: null }),
     })
   })
 
@@ -102,6 +104,8 @@ describe('settingsVersionsOf', () => {
       [ECloudSetting.McpServers]: versionOf({ count: 1, touchedAt: server.updatedAt }),
       [ECloudSetting.Skills]: versionOf({ count: 1, touchedAt: skill.updatedAt }),
       [ECloudSetting.PersonalInstructions]: versionOf({ count: 0, touchedAt: null }),
+      [ECloudSetting.Files]: versionOf({ count: 0, touchedAt: null }),
+      [ECloudSetting.Signing]: versionOf({ count: 0, touchedAt: null }),
     })
   })
 
@@ -196,6 +200,8 @@ describe('settingsVersionsOf', () => {
       [ECloudSetting.McpServers]: versionOf({ count: 0, touchedAt: null }),
       [ECloudSetting.Skills]: versionOf({ count: 0, touchedAt: null }),
       [ECloudSetting.PersonalInstructions]: versionOf({ count: 0, touchedAt: null }),
+      [ECloudSetting.Files]: versionOf({ count: 0, touchedAt: null }),
+      [ECloudSetting.Signing]: versionOf({ count: 0, touchedAt: null }),
     })
   })
 
@@ -244,5 +250,95 @@ describe('settingsVersionsOf', () => {
     const versions = await versionsOf(db)
 
     expect(versions[ECloudSetting.Skills]).toBe(versionOf({ count: 1, touchedAt: skill.updatedAt }))
+  })
+})
+
+const seedFileMounts = async (db: Db) => {
+  await db.orm.public.ProjectGroup.create({ id: 'grp-1', userId: USER, name: 'Comp AI' })
+  await db.orm.public.Project.where({ id: PROJECT }).update({ groupId: 'grp-1' })
+  await db.orm.public.UserAccessGrant.create({ id: 'uag-1', userId: USER, name: 'g' })
+  await db.orm.public.GroupAccessGrant.create({ id: 'gag-1', groupId: 'grp-1', name: 'g' })
+  await db.orm.public.ProjectAccessGrant.create({ id: 'pag-1', projectId: PROJECT, name: 'g' })
+  const user = await db.orm.public.UserFileMount.create({
+    id: 'ufm-1',
+    userId: USER,
+    grantId: 'uag-1',
+    path: '~/.a',
+    sealedContents: 'one',
+  })
+  const group = await db.orm.public.GroupFileMount.create({
+    id: 'gfm-1',
+    groupId: 'grp-1',
+    grantId: 'gag-1',
+    path: '.b',
+    sealedContents: 'one',
+  })
+  const project = await db.orm.public.ProjectFileMount.create({
+    id: 'pfm-1',
+    projectId: PROJECT,
+    grantId: 'pag-1',
+    path: '.c',
+    sealedContents: 'one',
+  })
+  return { user, group, project }
+}
+
+describe('settingsVersionsOf files and signing', () => {
+  it('versions the user, group and project file mounts together', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    const { user, group, project } = await seedFileMounts(db)
+
+    const versions = await versionsOf(db)
+
+    expect(versions[ECloudSetting.Files]).toBe(
+      versionOf({
+        count: 3,
+        touchedAt: new Date(
+          Math.max(
+            user.updatedAt.getTime(),
+            group.updatedAt.getTime(),
+            project.updatedAt.getTime(),
+          ),
+        ),
+      }),
+    )
+    expect(versions[ECloudSetting.Signing]).toBe(versionOf({ count: 0, touchedAt: null }))
+  })
+
+  it('changes the files version when a mount is edited or removed', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedFileMounts(db)
+    const before = (await versionsOf(db))[ECloudSetting.Files]
+
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await db.orm.public.ProjectFileMount.where({ id: 'pfm-1' }).update({ sealedContents: 'two' })
+    const edited = (await versionsOf(db))[ECloudSetting.Files]
+    expect(edited).not.toBe(before)
+
+    await db.orm.public.UserFileMount.where({ id: 'ufm-1' }).delete()
+    const removed = (await versionsOf(db))[ECloudSetting.Files]
+    expect(removed).not.toBe(edited)
+    expect(removed.startsWith('2:')).toBe(true)
+  })
+
+  it('versions the signing key of the owner and leaves the files version alone', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    const before = await versionsOf(db)
+    const key = await db.orm.public.SshSigningKey.create({
+      userId: USER,
+      publicKey: 'ssh-ed25519 AAAApublic',
+      sealedPrivateKey: 'sealed',
+      githubKeyId: 42n,
+      userName: 'Dennis',
+      userEmail: 'dennis@example.com',
+    })
+
+    const after = await versionsOf(db)
+
+    expect(after[ECloudSetting.Signing]).toBe(versionOf({ count: 1, touchedAt: key.updatedAt }))
+    expect(after[ECloudSetting.Files]).toBe(before[ECloudSetting.Files])
   })
 })

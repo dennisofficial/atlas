@@ -12,12 +12,7 @@ import {
   type HostTimers,
   type SessionRuntimeFactory,
 } from '@dltech/atlas-host'
-import {
-  logFieldsOf,
-  type LogPort,
-  type ProductAnalytics,
-  type TracePort,
-} from '@dltech/atlas-observability'
+import { type LogPort, type ProductAnalytics, type TracePort } from '@dltech/atlas-observability'
 
 import type { MediaStore } from '@dltech/atlas-media'
 
@@ -37,21 +32,22 @@ import type { EnvSecretsSource } from '../config/env-secrets'
 import type { ProjectFilesSource } from '../config/project-files'
 import { SANDBOX_HOME_PATH, workspaceDirectoryOf } from '@dltech/atlas-pods/sandbox/constants'
 import { PLATFORM_CREDENTIAL_GAP } from '@dltech/atlas-pods/config/platform-credentials'
-import type {
-  DaemonEndpoint,
-  SandboxProvider,
-  SandboxTarget,
-} from '@dltech/atlas-pods/sandbox/sandbox-provider'
-import { recordSandboxRunOpen } from '@dltech/atlas-pods/sandbox/sandbox-runs'
+import type { SandboxProvider, SandboxTarget } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { SandboxNotConfiguredError } from '@dltech/atlas-pods/runtime/sandbox-not-configured-error'
 import { PrepareSteps } from './prepare-steps'
 import { prepareControllerOf } from './session-prepare'
+import { signingRefresher, signingRewriterOf } from './signing-setup'
+import { cloudFilesMounterOf } from './cloud-files-mount'
+import { cloudSyncOf, cloudVersionsReaderOf } from './cloud-sync'
 import { countRunningShells } from './running-shells'
 import { startKeepAlive } from './keep-alive'
-import { daemonSessionOf, type WakeReport } from './daemon-session'
+import { sandboxWakeWatchOf, wakeTrackerOf } from './sandbox-wake-watch'
+import { instanceIdReaderOf } from './instance-id'
+import { daemonSessionOf } from './daemon-session'
+import { wakeBookkeepingOf, type PodSizingStore } from './wake-bookkeeping'
 import { githubIdentityLookup } from '@dltech/atlas-plugin-github/pod'
-import type { ComposedPlugins } from '@dltech/atlas-plugin-sdk'
+import type { ComposedPlugins, ECloudSetting } from '@dltech/atlas-plugin-sdk'
 import { agentHostPrompt } from './prompt'
 import { accessHook } from './access-hook'
 import type { ProjectFileOutcome } from './project-files'
@@ -96,29 +92,13 @@ export type SessionRuntimeFactoryArgs = {
   envSecrets?: EnvSecretsSource | undefined
   access?: AccessSource | undefined
   projectFiles?: ProjectFilesSource | undefined
+  cloudVersions?:
+    | ((args: { threadId: string }) => Promise<Readonly<Record<ECloudSetting, string>>>)
+    | undefined
   terminalStreams?: ((sessionId: string) => number) | undefined
   panelHolds?: ((sessionId: string) => number) | undefined
   sessions?: FastRefusalSessions | undefined
-  podSizing?:
-    | {
-        recordPodApplied(args: {
-          sessionId: string
-          vcpus: number
-          memoryGb: number
-          generation: number
-        }): Promise<boolean>
-        recordPodDisk(args: { sessionId: string; diskGb: number }): Promise<boolean>
-        readSession(args: { sessionId: string }): Promise<
-          | {
-              podDesiredVcpus: number | null
-              podDesiredMemoryGb: number | null
-              podDesiredDiskGb: number | null
-              podSizeGeneration: number
-            }
-          | undefined
-        >
-      }
-    | undefined
+  podSizing?: PodSizingStore | undefined
 }
 
 export const createSessionRuntimeFactory = (
@@ -131,6 +111,7 @@ export const createSessionRuntimeFactory = (
     epoch,
     signal,
     spawner,
+    preparedOn,
   }) => {
     const config = await args.config.read({ sessionId })
     const launchDirectory =
@@ -159,73 +140,20 @@ export const createSessionRuntimeFactory = (
       analytics,
       sessionId,
     })
-    // A resize writes its desired size and generation on the pod row while this runtime is still
-    // the one waking its sandbox, so the size is read at wake time: the snapshot taken when the
-    // runtime was built predates the resize, and a pod never resized has no snapshot at all.
-    const recordApplied = async (endpoint: DaemonEndpoint): Promise<void> => {
-      const { vcpus, memoryGb } = endpoint
-      if (args.podSizing === undefined || vcpus === undefined || memoryGb === undefined) return
-      try {
-        const pod = await args.podSizing.readSession({ sessionId: sandboxSessionId })
-        if (pod === undefined || pod === null) return
-        const neverResized = pod.podDesiredVcpus === null
-        const diskReached =
-          pod.podDesiredDiskGb === null ||
-          (endpoint.diskGb !== undefined && endpoint.diskGb >= pod.podDesiredDiskGb)
-        const reachedDesired =
-          pod.podDesiredVcpus === vcpus && pod.podDesiredMemoryGb === memoryGb && diskReached
-        if (!neverResized && !reachedDesired) return
-        await args.podSizing.recordPodApplied({
-          sessionId: sandboxSessionId,
-          vcpus,
-          memoryGb,
-          generation: pod.podSizeGeneration,
-        })
-      } catch (error) {
-        args.log?.warn({
-          source: 'runtime.wake',
-          message: `recording the applied pod size for ${sessionId} failed`,
-          ...logFieldsOf({ error }),
-        })
-      }
-    }
-    const recordDisk = async (endpoint: DaemonEndpoint): Promise<void> => {
-      if (args.podSizing === undefined) return
-      const diskGb = endpoint.diskGb ?? desiredDiskGb
-      if (diskGb === undefined) return
-      try {
-        const pod = await args.podSizing.readSession({ sessionId: sandboxSessionId })
-        if (pod === undefined || pod === null || pod.podDesiredDiskGb !== null) return
-        await args.podSizing.recordPodDisk({ sessionId: sandboxSessionId, diskGb })
-      } catch (error) {
-        args.log?.warn({
-          source: 'runtime.wake',
-          message: `recording the pod disk for ${sessionId} failed`,
-          ...logFieldsOf({ error }),
-        })
-      }
-    }
-    const recordRun = async (endpoint: DaemonEndpoint): Promise<void> => {
-      const vcpus = endpoint.vcpus ?? desiredVcpus
-      if (vcpus === undefined) return
-      await recordSandboxRunOpen({
-        sessionId: sandboxSessionId,
-        vcpus,
-        sandbox: provider,
-        target,
-        ...(endpoint.memoryGb === undefined ? {} : { memoryGb: endpoint.memoryGb }),
-        ...(endpoint.diskGb === undefined ? {} : { diskGb: endpoint.diskGb }),
-      })
-    }
-    const onWake = async (report: WakeReport): Promise<void> => {
-      const { endpoint, wakeMs } = report
-      lifecycle.woke({ start: endpoint.start, wakeMs, stages: endpoint.stages })
-      await recordDisk(endpoint)
-      await recordApplied(endpoint)
-      await recordRun(endpoint)
-    }
+    const onWake = wakeBookkeepingOf({
+      lifecycle,
+      podSizing: args.podSizing,
+      sessionId,
+      sandboxSessionId,
+      provider,
+      target,
+      desiredVcpus,
+      desiredDiskGb,
+      log: args.log,
+    })
     const steps = new PrepareSteps()
-    const { calls } = daemonSessionOf({
+    const wakes = wakeTrackerOf()
+    const daemonSession = daemonSessionOf({
       sessionId,
       epoch,
       provider,
@@ -234,6 +162,7 @@ export const createSessionRuntimeFactory = (
       ...(desiredMemoryGb === undefined ? {} : { memoryGb: desiredMemoryGb }),
       ...(desiredDiskGb === undefined ? {} : { diskGb: desiredDiskGb }),
       onWake,
+      onWakeStarted: wakes.track,
       onHello: lifecycle.greeted,
       daemonSecret: args.daemonSecret,
       timers: args.timers,
@@ -248,6 +177,7 @@ export const createSessionRuntimeFactory = (
       ...(args.pingMs === undefined ? {} : { pingMs: args.pingMs }),
     })
 
+    const { calls } = daemonSession
     const processes = new DaemonProcessPort({
       calls,
       capabilities: () => calls.daemonCapabilities(),
@@ -274,7 +204,56 @@ export const createSessionRuntimeFactory = (
       launchDirectory,
       log: args.log,
     })
+    const refreshSigning = signingRefresher({
+      reader: args.signingKey,
+      cell: shellEnv,
+      files,
+      calls,
+      userId: config.userId,
+      launchDirectory,
+      log: args.log,
+    })
+    const currentInstanceId = instanceIdReaderOf({
+      provider,
+      target,
+      sessionId,
+      log: args.log,
+    })
     let mountedFiles: readonly ProjectFileOutcome[] = []
+    const onFilesMounted = (outcomes: readonly ProjectFileOutcome[]): void => {
+      mountedFiles = outcomes
+    }
+    const readCloudVersions = args.cloudVersions
+    const cloudVersions = cloudVersionsReaderOf({
+      read: readCloudVersions === undefined ? undefined : () => readCloudVersions({ threadId }),
+      log: args.log,
+    })
+    const syncCloud =
+      cloudVersions === undefined
+        ? undefined
+        : cloudSyncOf({
+            versions: cloudVersions,
+            mountFiles: cloudFilesMounterOf({
+              source: args.projectFiles,
+              userId: config.userId,
+              projectId: config.projectId,
+              launchDirectory,
+              files,
+              processes,
+              calls,
+              log: args.log,
+            }),
+            rewriteSigning: signingRewriterOf({
+              reader: args.signingKey,
+              cell: shellEnv,
+              files,
+              calls,
+              userId: config.userId,
+              launchDirectory,
+            }),
+            onFilesMounted,
+            log: args.log,
+          })
     const prepareController = prepareControllerOf({
       sessionId,
       userId: config.userId,
@@ -283,18 +262,20 @@ export const createSessionRuntimeFactory = (
       workspace: config.workspace,
       paths,
       calls,
+      daemon: { origin: daemonSession.podOrigin, checked: daemonSession.daemonChecked },
       processes,
       files,
       steps,
       shellEnv,
       refreshSecrets,
-      onFilesMounted: (outcomes) => {
-        mountedFiles = outcomes
-      },
+      onFilesMounted,
       projectFiles: args.projectFiles,
+      cloudVersions,
       projectId: config.projectId,
       github: args.github,
       signingKey: args.signingKey,
+      preparedOn,
+      instanceId: currentInstanceId,
       timers: args.timers,
       setupDeadlineMs: args.setupDeadlineMs,
       log: args.log,
@@ -313,7 +294,7 @@ export const createSessionRuntimeFactory = (
     })
     const repoAt = (path: string) => repoMap.find((entry) => entry.path === path)
     const sessionShellEnv = async (): Promise<Record<string, string>> => {
-      await Promise.all([refreshSecrets(), refreshGithubToken()])
+      await Promise.all([refreshSecrets(), refreshSigning().then(() => refreshGithubToken())])
       return shellEnvironmentOf({ paths, base: shellEnv.current() })
     }
     const daemonToolList = daemonToolsOf({
@@ -382,6 +363,11 @@ export const createSessionRuntimeFactory = (
     return {
       remoteCalls: calls,
       workspaceGate: prepareController.workspaceGate,
+      sandboxWake: sandboxWakeWatchOf({
+        provider,
+        target,
+        wakes,
+      }),
       ...(trace === undefined ? {} : { trace }),
       ...(args.terminalStreams === undefined
         ? {}
@@ -459,6 +445,7 @@ export const createSessionRuntimeFactory = (
         port: files,
       }),
       prepare: prepareController.prepare,
+      ...(syncCloud === undefined ? {} : { syncCloud }),
       subscribePrepareOutput: (listener) => steps.subscribeOutput(listener),
       // the setup script may start, or finish, before a replacement host subscribes: replay it
       subscribeSetup: prepareController.subscribeSetup,

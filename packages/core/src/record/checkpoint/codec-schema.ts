@@ -86,6 +86,13 @@ export const hostStateSchema = z.object({
     prepared: z.boolean(),
     countsPrepared: z.boolean(),
     setupReportPhases: z.array(z.string()),
+    preparedInstance: z.object({ instanceId: z.string().optional() }).optional(),
+    hasRecordedInstance: z.boolean(),
+    wakeFailures: z.object({
+      count: z.number().int(),
+      maxInboxHead: z.number().int().optional(),
+      last: z.object({ reason: z.string(), at: z.string() }).optional(),
+    }),
   }),
   resize: z.object({ open: z.unknown().optional(), maxSettled: seqSchema.optional() }),
   repair: z.object({

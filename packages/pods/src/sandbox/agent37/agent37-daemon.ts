@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { stat } from 'node:fs/promises'
 
 import {
   DAEMON_LINK_PROTOCOL_MIN_VERSION,
@@ -10,6 +11,7 @@ import {
 
 import type { Agent37Client } from './agent37-client'
 import { pollPause } from './agent37-poll'
+import type { Agent37Instance } from './agent37-types'
 
 const DEFAULT_LISTEN_BUDGET_MS = 3 * 60_000
 const LISTEN_POLL_MS = 1_000
@@ -39,10 +41,20 @@ export type Agent37DaemonWant = {
   minProtocol?: number | undefined
 }
 
-export const agent37BundleVersionOf = async (path: string): Promise<string> =>
-  createHash('sha256')
-    .update(await Bun.file(path).text())
-    .digest('hex')
+const bundleVersions = new Map<string, Promise<string>>()
+
+export const agent37BundleVersionOf = async (path: string): Promise<string> => {
+  const { mtimeMs, size } = await stat(path)
+  const key = `${path}:${mtimeMs}:${size}`
+  const known = bundleVersions.get(key)
+  if (known !== undefined) return known
+  const version = Bun.file(path)
+    .text()
+    .then((text) => createHash('sha256').update(text).digest('hex'))
+  bundleVersions.set(key, version)
+  version.catch(() => bundleVersions.delete(key))
+  return version
+}
 
 export const pinnedDaemonBundleUrlOf = (args: { url: string; version: string }): string =>
   `${args.url}${args.url.includes('?') ? '&' : '?'}version=${args.version}`
@@ -86,7 +98,7 @@ export const waitForAgent37Instance = async (args: {
   budgetMs?: number | undefined
   signal?: AbortSignal | undefined
   log?: ((line: string) => void) | undefined
-}): Promise<void> => {
+}): Promise<Agent37Instance> => {
   const budgetMs = args.budgetMs ?? AGENT37_READY_BUDGET_MS
   const deadline = Date.now() + budgetMs
   let status = 'unknown'
@@ -96,7 +108,7 @@ export const waitForAgent37Instance = async (args: {
     status = instance.status
     if (status === 'running') {
       args.log?.(`agent37 instance ${args.instanceId} is running`)
-      return
+      return instance
     }
     if (status === 'stopped') break
     if (Date.now() >= deadline) break

@@ -11,6 +11,7 @@ import {
   ToolDefinition,
   type ClassifierPort,
   type ModelPort,
+  type PreparedOn,
   type SpawnFile,
   type ThreadId,
   type ToolInvocation,
@@ -157,6 +158,7 @@ export const makeRuntimeFactory = (args: {
   terminalStreams?: (() => number) | undefined
   panelHolds?: (() => number) | undefined
   prepare?: ((onStep?: PrepareStepReporter) => Promise<PrepareResult>) | undefined
+  sandboxWake?: SessionRuntime['sandboxWake']
   subscribePrepareOutput?: ((listener: (text: string) => void) => void) | undefined
   subscribeSetup?: ((listener: (lifecycle: SetupLifecycle) => void) => void) | undefined
   model?: (() => ModelPort) | undefined
@@ -172,14 +174,19 @@ export const makeRuntimeFactory = (args: {
   hooks?: HookChainArgs | undefined
   rotation?: { autoRotateAtPercent: number } | undefined
   placeContextFiles?: SessionRuntime['placeContextFiles'] | undefined
+  syncCloud?: SessionRuntime['syncCloud'] | undefined
   trace?: TracePort | undefined
+  onPreparedOn?: ((preparedOn: PreparedOn | undefined) => void) | undefined
+  eagerPrepare?: boolean | undefined
 }): ((params: {
   sessionId: string
   threadId: ThreadId
   epoch: number
   signal: AbortSignal
+  preparedOn?: Promise<PreparedOn | undefined> | undefined
 }) => Promise<SessionRuntime>) => {
-  return async ({ sessionId, epoch }) => {
+  return async ({ sessionId, epoch, preparedOn }) => {
+    void preparedOn?.then((value) => args.onPreparedOn?.(value))
     await args.beforeRuntime?.()
     await args.runtimeGate
     const model = args.model?.() ?? new ScriptedModel(args.script.current)
@@ -206,6 +213,9 @@ export const makeRuntimeFactory = (args: {
       const running = preparePort(onStep)
       gate.arm(running)
       return running
+    }
+    if (args.eagerPrepare === true || args.sandboxWake !== undefined) {
+      void attempt().catch(() => undefined)
     }
     const modelOfCalls: RoleModelChoice[] = []
     const tools = fakeToolRegistry([new BashTool(calls, gate), ...(args.hostTools ?? [])])
@@ -265,7 +275,9 @@ export const makeRuntimeFactory = (args: {
       ...(args.terminalStreams === undefined ? {} : { terminalStreams: args.terminalStreams }),
       ...(args.panelHolds === undefined ? {} : { panelHolds: args.panelHolds }),
       workspaceGate: gate,
+      ...(args.sandboxWake === undefined ? {} : { sandboxWake: args.sandboxWake }),
       prepare: (onStep) => attempt(onStep),
+      ...(args.syncCloud === undefined ? {} : { syncCloud: args.syncCloud }),
       ...(args.subscribePrepareOutput === undefined
         ? {}
         : { subscribePrepareOutput: args.subscribePrepareOutput }),

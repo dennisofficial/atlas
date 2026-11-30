@@ -32,7 +32,11 @@ const statementOf = (args: { db: Db; threadId: string }) =>
       grp."count" AS "groupInstructionsCount",
       grp."touchedAt" AS "groupInstructionsTouchedAt",
       prj."count" AS "projectInstructionsCount",
-      prj."touchedAt" AS "projectInstructionsTouchedAt"
+      prj."touchedAt" AS "projectInstructionsTouchedAt",
+      fmount."count" AS "filesCount",
+      fmount."touchedAt" AS "filesTouchedAt",
+      sign."count" AS "signingCount",
+      sign."touchedAt" AS "signingTouchedAt"
     FROM "owning" o
     CROSS JOIN LATERAL
       (SELECT count(*)::int AS "count",
@@ -64,7 +68,22 @@ const statementOf = (args: { db: Db; threadId: string }) =>
       (SELECT count(*)::int AS "count",
               max("updatedAt") AS "touchedAt"
          FROM "ProjectInstruction"
-        WHERE "projectId" = o."projectId") prj`
+        WHERE "projectId" = o."projectId") prj
+    CROSS JOIN LATERAL
+      (SELECT count(*)::int AS "count",
+              max("updatedAt") AS "touchedAt"
+         FROM (SELECT "updatedAt" FROM "UserFileMount" WHERE "userId" = o."userId"
+               UNION ALL
+               SELECT "updatedAt" FROM "ProjectFileMount" WHERE "projectId" = o."projectId"
+               UNION ALL
+               SELECT "updatedAt" FROM "GroupFileMount"
+                WHERE "groupId" = (SELECT "groupId" FROM "Project" WHERE "id" = o."projectId")
+              ) mounts) fmount
+    CROSS JOIN LATERAL
+      (SELECT count(*)::int AS "count",
+              max("updatedAt") AS "touchedAt"
+         FROM "SshSigningKey"
+        WHERE "userId" = o."userId") sign`
 
 const versionOf = (args: { count: number; touchedAt: Date | null }): string =>
   `${args.count}:${args.touchedAt?.getTime() ?? 0}`
@@ -91,6 +110,10 @@ export const settingsVersionsOf = async (args: {
       groupInstructionsTouchedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
       projectInstructionsCount: 'pg/int4@1',
       projectInstructionsTouchedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
+      filesCount: 'pg/int4@1',
+      filesTouchedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
+      signingCount: 'pg/int4@1',
+      signingTouchedAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
     })
     .build()
   const [row] = await args.db.query(statement)
@@ -104,6 +127,11 @@ export const settingsVersionsOf = async (args: {
         latestOf(row.instructionsTouchedAt, row.groupInstructionsTouchedAt),
         row.projectInstructionsTouchedAt,
       ),
+    }),
+    [ECloudSetting.Files]: versionOf({ count: row.filesCount, touchedAt: row.filesTouchedAt }),
+    [ECloudSetting.Signing]: versionOf({
+      count: row.signingCount,
+      touchedAt: row.signingTouchedAt,
     }),
   }
 }

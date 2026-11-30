@@ -5,6 +5,7 @@ import {
 } from '@dltech/atlas-client/transcript'
 
 import { ENoticeAction, ENoticeTone, ETranscriptKind } from './transcript-kind'
+import { wakeNoticeFieldsOf } from './transcript-wake'
 
 export type NoticeContext = {
   id: string
@@ -15,6 +16,8 @@ export type NoticeContext = {
   note?: string
 }
 
+export type NoticeCopy = { label: string; text: string }
+
 export type NoticeItem = {
   kind: ETranscriptKind.Notice
   id: string
@@ -24,6 +27,8 @@ export type NoticeItem = {
   tone: ENoticeTone
   contexts?: NoticeContext[]
   action?: ENoticeAction | undefined
+  working?: boolean
+  copy?: NoticeCopy
   at?: string | undefined
 }
 
@@ -106,6 +111,8 @@ function fieldsOf(entry: TranscriptEntry): NoticeFields | null {
         tone: entry.failed ? ENoticeTone.Attention : ENoticeTone.Quiet,
       }
     }
+    case EEntryKind.SandboxWake:
+      return wakeNoticeFieldsOf(entry)
     case EEntryKind.SystemContext:
       return {
         title: entry.text,

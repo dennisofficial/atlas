@@ -230,16 +230,7 @@ export class HeldSession {
       onLeaseLost: (error) => this.ending.lose(lostOutcome(error)),
     })
     this.crew = crew
-    const {
-      runner,
-      branches,
-      oom,
-      podSamples,
-      branchesStarted,
-      recoverCommands,
-      runCommands,
-      logStaged,
-    } = wireHeldLoop({
+    const wired = wireHeldLoop({
       deps,
       runtime,
       record,
@@ -257,31 +248,34 @@ export class HeldSession {
       runtime,
       record,
       threadId,
-      branches,
-      oom,
-      podSamples,
+      branches: wired.branches,
+      oom: wired.oom,
+      podSamples: wired.podSamples,
     })
     this.observation.start()
     takeOver.observationStarted()
     this.actions.attach({
-      logStaged,
-      runCommands,
+      logStaged: wired.logStaged,
+      runCommands: wired.runCommands,
       retryChild: (agentId) => crew.retry({ agentId }),
     })
     await runTurnPrelude({
       takeOver,
       settle: () => settleAndAdoptOf({ crew, deps, runtime, record, threadId }),
-      commands: recoverCommands,
+      commands: wired.recoverCommands,
     })
-    runtime.workspaceGate?.hold(branchesStarted)
-    void branchesStarted.then(() => takeOver.branchesSettled())
+    if (runtime.workspaceGate !== undefined) {
+      this.prepare.followWorkspace({ record, threadId, attempt: runtime.workspaceGate.result })
+    }
+    runtime.workspaceGate?.hold(wired.branchesStarted)
+    void wired.branchesStarted.then(() => takeOver.branchesSettled())
     const completion = this.ending.waitForDrive()
     if (this.lifetimeAbort.signal.aborted || this.ending.outcome !== undefined) return
     const reconciler = new Reconciler({
       timers: deps.timers,
       step: () =>
         this.actions.step({
-          runner,
+          runner: wired.runner,
           threadId,
           lap: (worked) => this.lapped(worked),
         }),

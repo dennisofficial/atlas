@@ -20,7 +20,7 @@ import * as f16 from './folds/f16-facts'
 import * as f17 from './folds/f17-plugin-views'
 import type { StepInput } from './types'
 
-export const HOST_FOLD_VERSION = 3
+export const HOST_FOLD_VERSION = 4
 
 const NO_VIEWS: readonly PluginViewFold[] = []
 

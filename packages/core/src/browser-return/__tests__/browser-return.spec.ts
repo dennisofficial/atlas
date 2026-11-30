@@ -48,6 +48,11 @@ describe('the start link', () => {
     expect(isStartLink(START)).toBe(true)
   })
 
+  it('reads no state from a malformed start link', () => {
+    expect(stateOfStartLink('https://api.byatlas.io/return/start/%E0%A4%A')).toBeUndefined()
+    expect(isStartLink('https://api.byatlas.io/return/start/%E0%A4%A')).toBe(false)
+  })
+
   it('carries its state', () => {
     expect(stateOfStartLink(`${START}?surface=ios`)).toBe('state-1')
     expect(stateOfStartLink('https://api.byatlas.io/return/start/')).toBeUndefined()
@@ -55,7 +60,7 @@ describe('the start link', () => {
 })
 
 describe('returnTargetOf', () => {
-  const recorded = { surface: EReturnSurface.Desktop }
+  const recorded = { surface: EReturnSurface.Desktop, port: 53682 }
 
   it('follows a cookie for the same state', () => {
     expect(
@@ -78,7 +83,21 @@ describe('returnTargetOf', () => {
     ).toEqual(recorded)
   })
 
-  it('treats a tui target without a usable port as web, and drops a port elsewhere', () => {
+  it('treats a tui or mac target without a usable port as web, and drops a port elsewhere', () => {
+    expect(
+      returnTargetOf({
+        state: 's',
+        cookie: undefined,
+        recorded: { surface: EReturnSurface.Desktop, port: 80 },
+      }),
+    ).toEqual({ surface: EReturnSurface.Web })
+    expect(
+      returnTargetOf({
+        state: 's',
+        cookie: undefined,
+        recorded: { surface: EReturnSurface.Desktop, port: 53682 },
+      }),
+    ).toEqual({ surface: EReturnSurface.Desktop, port: 53682 })
     expect(
       returnTargetOf({
         state: 's',
@@ -110,46 +129,55 @@ describe('surface and port parsing', () => {
 describe('returnLinkOf', () => {
   const base = {
     webOrigin: 'https://byatlas.io',
-    path: '/sessions/ses_1',
     state: 'state-1',
+    outcome: CONNECTED,
   }
+  const PATHS = [
+    '/sessions/ses_1',
+    '/settings/integrations',
+    '/groups/grp-1/settings/mcp',
+    '/projects/proj_9/settings/mcp',
+  ]
+  const search = 'atlasReturn=connected&atlasState=state-1'
 
-  it('redirects the web back to its page with the result', () => {
-    expect(
-      returnLinkOf({ ...base, target: { surface: EReturnSurface.Web }, outcome: CONNECTED }),
-    ).toEqual({
-      kind: 'redirect',
-      url: 'https://byatlas.io/sessions/ses_1?atlasReturn=connected&atlasState=state-1',
-    })
+  it('redirects the web to its page with the result', () => {
+    for (const path of PATHS)
+      expect(returnLinkOf({ ...base, path, target: { surface: EReturnSurface.Web } })).toBe(
+        `https://byatlas.io${path}?${search}`,
+      )
   })
 
-  it('opens the mac and the ios app, with the web page as fallback', () => {
-    const mac = returnLinkOf({
-      ...base,
-      target: { surface: EReturnSurface.Desktop },
-      outcome: FAILED,
-    })
-    const ios = returnLinkOf({
-      ...base,
-      target: { surface: EReturnSurface.Ios },
-      outcome: CONNECTED,
-    })
-    expect(mac).toMatchObject({ kind: 'app' })
-    expect(mac.url).toStartWith(
-      'atlas://open/sessions/ses_1?atlasReturn=failed&atlasState=state-1&atlasReason=',
-    )
-    expect(ios.url).toBe('atlas:///sessions/ses_1?atlasReturn=connected&atlasState=state-1')
-    if (ios.kind === 'app') expect(ios.webUrl).toStartWith('https://byatlas.io/sessions/ses_1?')
+  it('redirects ios straight to the app scheme with the path', () => {
+    for (const path of PATHS)
+      expect(returnLinkOf({ ...base, path, target: { surface: EReturnSurface.Ios } })).toBe(
+        `atlas://${path}?${search}`,
+      )
   })
 
-  it('redirects the tui to its loopback listener', () => {
-    expect(
-      returnLinkOf({
-        ...base,
-        target: { surface: EReturnSurface.Tui, port: 53682 },
-        outcome: CONNECTED,
-      }).url,
-    ).toBe('http://127.0.0.1:53682/atlas-return?atlasReturn=connected&atlasState=state-1')
+  it('redirects the mac and the tui to their loopback listener', () => {
+    for (const path of PATHS)
+      for (const surface of [EReturnSurface.Desktop, EReturnSurface.Tui])
+        expect(returnLinkOf({ ...base, path, target: { surface, port: 53682 } })).toBe(
+          `http://127.0.0.1:53682/atlas-return?${search}`,
+        )
+  })
+
+  it('sends a mac or tui without a port to the web page', () => {
+    for (const surface of [EReturnSurface.Desktop, EReturnSurface.Tui])
+      expect(returnLinkOf({ ...base, path: '/sessions/ses_1', target: { surface } })).toBe(
+        `https://byatlas.io/sessions/ses_1?${search}`,
+      )
+  })
+
+  it('carries a refusal reason on every surface', () => {
+    for (const target of [
+      { surface: EReturnSurface.Web },
+      { surface: EReturnSurface.Ios },
+      { surface: EReturnSurface.Desktop, port: 53682 },
+    ])
+      expect(
+        browserReturnOf(returnLinkOf({ ...base, path: '/x', target, outcome: FAILED })),
+      ).toEqual({ state: 'state-1', outcome: FAILED })
   })
 
   it('never leaves the web origin', () => {
@@ -159,10 +187,9 @@ describe('returnLinkOf', () => {
       '/\\attacker.example/collect',
       'collect',
     ])
-      expect(
-        returnLinkOf({ ...base, path, target: { surface: EReturnSurface.Web }, outcome: CONNECTED })
-          .url,
-      ).toBe('https://byatlas.io/?atlasReturn=connected&atlasState=state-1')
+      expect(returnLinkOf({ ...base, path, target: { surface: EReturnSurface.Web } })).toBe(
+        'https://byatlas.io/?atlasReturn=connected&atlasState=state-1',
+      )
   })
 
   it('keeps a query the page already has', () => {
@@ -171,8 +198,7 @@ describe('returnLinkOf', () => {
         ...base,
         path: '/settings/mcp?tab=servers',
         target: { surface: EReturnSurface.Web },
-        outcome: CONNECTED,
-      }).url,
+      }),
     ).toBe('https://byatlas.io/settings/mcp?tab=servers&atlasReturn=connected&atlasState=state-1')
   })
 })
@@ -181,13 +207,13 @@ describe('browserReturnOf', () => {
   it('reads a result back from every return link', () => {
     for (const surface of [EReturnSurface.Web, EReturnSurface.Desktop, EReturnSurface.Ios]) {
       const link = returnLinkOf({
-        target: { surface },
+        target: { surface, port: 53682 },
         webOrigin: 'https://byatlas.io',
         path: '/sessions/ses_1',
         state: 'state-1',
         outcome: FAILED,
       })
-      expect(browserReturnOf(link.url)).toEqual({ state: 'state-1', outcome: FAILED })
+      expect(browserReturnOf(link)).toEqual({ state: 'state-1', outcome: FAILED })
     }
   })
 

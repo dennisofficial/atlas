@@ -1,5 +1,5 @@
-import { HookChain, type HookChainArgs } from '@dltech/atlas-agent'
-import { projectDirectoryOfState, type ToolDeclaration } from '@dltech/atlas-core'
+import { HookChain, type HookChainArgs, type RegisteredHook } from '@dltech/atlas-agent'
+import { projectDirectoryOfState, type BeforeTurn, type ToolDeclaration } from '@dltech/atlas-core'
 import { mergeHooks, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { deferredListingHook } from './deferred-listing'
@@ -10,9 +10,17 @@ import type { SharedResources } from './plugin-resource-state'
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
 
+export const podReadyOf = (runtime: SessionRuntime): boolean =>
+  (runtime.workspaceGate?.settled ?? 'prepared') === 'prepared' && runtime.remoteCalls.linked()
+
+export const runtimeHasHooks = (runtime: SessionRuntime): boolean =>
+  runtime.plugins !== undefined || runtime.hooks !== undefined || runtime.syncCloud !== undefined
+
 export const hostHooksOf = (args: {
   declarations: () => readonly ToolDeclaration[]
+  cloudSync?: RegisteredHook<BeforeTurn> | undefined
 }): HookChainArgs => ({
+  ...(args.cloudSync === undefined ? {} : { beforeTurn: [args.cloudSync] }),
   beforeStep: [deferredListingHook({ declarations: args.declarations })],
   afterTool: [new MirrorPlanHook()],
 })
@@ -36,9 +44,7 @@ export const resourceSyncOf = (args: {
       }),
     trace: args.runtime.trace,
     shared: args.shared,
-    podReady: () =>
-      (args.runtime.workspaceGate?.settled ?? 'prepared') === 'prepared' &&
-      args.runtime.remoteCalls.linked(),
+    podReady: () => podReadyOf(args.runtime),
     reconnect: (listener) =>
       args.runtime.remoteCalls.onReady((hello) => {
         listener({ restart: hello.restart })
@@ -54,9 +60,10 @@ export const pluginHooksOf = (args: {
   ctx: PluginPodContext
   declarations: () => readonly ToolDeclaration[]
   sync?: ResourceSync | undefined
+  cloudSync?: RegisteredHook<BeforeTurn> | undefined
 }): HookChain => {
   const { plugins, hooks: session } = args.runtime
-  const host = hostHooksOf({ declarations: args.declarations })
+  const host = hostHooksOf({ declarations: args.declarations, cloudSync: args.cloudSync })
   if (plugins === undefined) {
     const merged = mergeHooks([host, session ?? {}])
     return new HookChain({

@@ -13,6 +13,8 @@ import type { SigningKey } from '../../tokens/signing-key-reader'
 import { createSessionRuntimeFactory } from '../session-runtime-factory'
 
 const PREPARE_TIMINGS = {
+  link: expect.any(Number),
+  reuse: expect.any(Number),
   access: expect.any(Number),
   check: expect.any(Number),
   files: expect.any(Number),

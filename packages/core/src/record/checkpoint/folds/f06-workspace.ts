@@ -1,12 +1,15 @@
 import type { ESetupPhase } from '../../../workspace/setup-notice'
 import type { RecordEvent } from '../../event'
+import { ESandboxWakeOutcome } from '../../sandbox-wake'
 import {
   EWorkspaceStep,
   EWorkspaceStepState,
+  WAKE_FAILURES_BEFORE_HOLD,
   lastPrepareFailure,
   type PrepareFailure,
   type WorkspaceRecord,
 } from '../../workspace'
+import type { PreparedOn } from '../../workspace-instance'
 import { setupInFlightOf, workspaceStepsOf } from '../../workspace-steps'
 import { isCached, type StepInput } from '../types'
 
@@ -17,6 +20,14 @@ export type WorkspaceEvent = Extract<
 
 export type RetainedWorkspaceEvent = { event: WorkspaceEvent; effective: number }
 
+export type WakeFailures = {
+  count: number
+  maxInboxHead: number | undefined
+  last: { reason: string; at: string } | undefined
+}
+
+export const NO_WAKE_FAILURES: WakeFailures = { count: 0, maxInboxHead: undefined, last: undefined }
+
 export type WorkspaceFold = {
   retained: readonly RetainedWorkspaceEvent[]
   latest: number
@@ -24,6 +35,9 @@ export type WorkspaceFold = {
   prepared: boolean
   countsPrepared: boolean
   setupReportPhases: readonly ESetupPhase[]
+  preparedInstance: { instanceId: string | undefined } | undefined
+  hasRecordedInstance: boolean
+  wakeFailures: WakeFailures
 }
 
 export const initial: WorkspaceFold = {
@@ -33,6 +47,9 @@ export const initial: WorkspaceFold = {
   prepared: false,
   countsPrepared: false,
   setupReportPhases: [],
+  preparedInstance: undefined,
+  hasRecordedInstance: false,
+  wakeFailures: NO_WAKE_FAILURES,
 }
 
 const isWorkspaceEvent = (event: RecordEvent): event is WorkspaceEvent =>
@@ -70,14 +87,44 @@ const withWorkspaceEvent = (fold: WorkspaceFold, event: WorkspaceEvent): Workspa
   return { ...fold, retained, setupReportPhases: startsSetup ? [] : fold.setupReportPhases }
 }
 
+const withWakeEnded = (
+  fold: WorkspaceFold,
+  event: Extract<RecordEvent, { type: 'sandbox-wake-ended' }>,
+): WorkspaceFold => {
+  if (event.outcome === ESandboxWakeOutcome.Ready) {
+    return { ...fold, wakeFailures: NO_WAKE_FAILURES }
+  }
+  const { wakeFailures } = fold
+  const heads = [wakeFailures.maxInboxHead, event.inboxHead].filter(
+    (head): head is number => head !== undefined,
+  )
+  return {
+    ...fold,
+    wakeFailures: {
+      count: wakeFailures.count + 1,
+      maxInboxHead: heads.length === 0 ? undefined : Math.max(...heads),
+      last: { reason: event.reason ?? '', at: event.at },
+    },
+  }
+}
+
 export const step = (fold: WorkspaceFold, input: StepInput): WorkspaceFold => {
   if (!isCached(input)) return fold
   const { event } = input
   if (isWorkspaceEvent(event)) return withWorkspaceEvent(fold, event)
   if (event.type === 'workspace-prepared') {
-    return { ...fold, prepared: true, countsPrepared: true }
+    return {
+      ...fold,
+      prepared: true,
+      countsPrepared: true,
+      preparedInstance: { instanceId: event.instanceId },
+      hasRecordedInstance: fold.hasRecordedInstance || event.instanceId !== undefined,
+    }
   }
-  if (event.type === 'user-said') return { ...fold, countsPrepared: true }
+  if (event.type === 'user-said') {
+    return { ...fold, countsPrepared: true, wakeFailures: NO_WAKE_FAILURES }
+  }
+  if (event.type === 'sandbox-wake-ended') return withWakeEnded(fold, event)
   if (event.type === 'sandbox-setup-reported' && event.phase !== undefined) {
     return { ...fold, setupReportPhases: [...fold.setupReportPhases, event.phase] }
   }
@@ -96,8 +143,21 @@ export const setupInFlightOfFold = (fold: WorkspaceFold): boolean =>
 export const lastPrepareFailureOfFold = (fold: WorkspaceFold): PrepareFailure | undefined =>
   lastPrepareFailure(retainedEventsOf(fold))
 
+export const wakeFailureOfFold = (fold: WorkspaceFold): PrepareFailure | undefined => {
+  const { count, maxInboxHead, last } = fold.wakeFailures
+  if (count < WAKE_FAILURES_BEFORE_HOLD || maxInboxHead === undefined || last === undefined) {
+    return undefined
+  }
+  return { inboxHead: maxInboxHead, reason: last.reason, at: last.at }
+}
+
 export const activeFailureOfFold = (fold: WorkspaceFold): PrepareFailure | undefined =>
-  fold.prepared ? undefined : lastPrepareFailureOfFold(fold)
+  fold.prepared ? wakeFailureOfFold(fold) : lastPrepareFailureOfFold(fold)
+
+export const preparedOnOfFold = (fold: WorkspaceFold): PreparedOn | undefined =>
+  fold.preparedInstance === undefined || setupInFlightOfFold(fold)
+    ? undefined
+    : fold.preparedInstance
 
 export const workspaceRecordOfFold = (fold: WorkspaceFold): WorkspaceRecord => ({
   prepared: fold.prepared,
