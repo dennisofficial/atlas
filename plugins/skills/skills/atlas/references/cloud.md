@@ -61,8 +61,8 @@ the Project to clone, accounts (OAuth ones without refresh tokens), secrets, set
 instructions, the Cloud account and project MCP rows, and the Cloud skills. A sandbox's MCP servers are
 the Cloud user, group and project rows. Settings are pulled
 again before each turn, so a change in Cloud applies on the next turn; a client never pushes
-settings into a sandbox. MCP changes apply on the next sandbox start, since servers connect at
-boot. Provider OAuth and MCP OAuth have the restrictions below. The workspace is cloned fresh in
+settings into a sandbox. MCP server and Cloud file changes also apply at the start of the next turn.
+Provider OAuth and MCP OAuth have the restrictions below. The workspace is cloned fresh in
 the sandbox at `/atlas/workspaces/<repo-name>` — sibling clones under that root are ephemeral:
 sandbox destruction deletes them, so preserve their work outside the sandbox.
 

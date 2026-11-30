@@ -38,7 +38,7 @@ describe('McpEditTool', () => {
     const tool = toolFor()
 
     const added = await invoke(tool, { action: 'add', name: 'docs', transport: HTTP })
-    expect(textOf(added)).toBe('Set mcp server docs. It applies on the next sandbox start.')
+    expect(textOf(added)).toBe('Set mcp server docs. It applies at the start of the next turn.')
 
     const list = await invoke(tool, { action: 'list' })
     expect(textOf(list)).toBe('mcp servers:\ndocs http https://mcp.example.com/mcp')
@@ -86,11 +86,15 @@ describe('McpEditTool', () => {
     await invoke(tool, { action: 'add', name: 'docs', transport: HTTP })
 
     const disabled = await invoke(tool, { action: 'disable', name: 'docs' })
-    expect(textOf(disabled)).toBe('Disabled mcp server docs. It applies on the next sandbox start.')
+    expect(textOf(disabled)).toBe(
+      'Disabled mcp server docs. It applies at the start of the next turn.',
+    )
     expect(textOf(await invoke(tool, { action: 'list' }))).toContain('(disabled)')
 
     const enabled = await invoke(tool, { action: 'enable', name: 'docs' })
-    expect(textOf(enabled)).toBe('Enabled mcp server docs. It applies on the next sandbox start.')
+    expect(textOf(enabled)).toBe(
+      'Enabled mcp server docs. It applies at the start of the next turn.',
+    )
     expect(fake.servers.get('docs')).toEqual({
       name: 'docs',
       transport: HTTP,
@@ -148,7 +152,7 @@ describe('McpEditTool', () => {
     await invoke(tool, { action: 'add', name: 'docs', transport: HTTP })
 
     expect(textOf(await invoke(tool, { action: 'remove', name: 'docs' }))).toBe(
-      'Removed mcp server docs. It applies on the next sandbox start.',
+      'Removed mcp server docs. It applies at the start of the next turn.',
     )
     expect(await invoke(tool, { action: 'remove', name: 'docs' })).toEqual({
       ok: false,

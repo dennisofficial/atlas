@@ -69,7 +69,7 @@ describe('CloudConfigTool personal scope', () => {
       scope: 'personal',
     })
     expect(textOf(written)).toBe(
-      'Set file mount ~/.config/atlas.env. It is written on the next sandbox start.',
+      'Set file mount ~/.config/atlas.env. It is written to the sandbox at the start of the next turn.',
     )
     expect(personal.state.mounts.get('~/.config/atlas.env')?.mode).toBe(0o600)
   })
