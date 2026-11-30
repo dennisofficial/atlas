@@ -498,7 +498,7 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   and `toolchain` milliseconds on the `holder.prepare` span timings.
 - **Cloud files and the signing key reach the pod when they change.** A reused prepare mounts nothing, so
   a change the operator makes to a Cloud file mount (user, group or project) or to the signing key reaches
-  the pod at the start of the next turn. `settingsVersions` carries two more versions, `files` and
+  the pod at the start of the next turn, or in the same turn when a tool made the change. `settingsVersions` carries two more versions, `files` and
   `signing` (row count and latest `updatedAt`). Each turn start, a `before-turn` hook of the host hands the
   runtime the `fact-recorded` versions (`cloud-sync:files`, `cloud-sync:signing`) and a flag for the pod
   being ready. When the pod is ready and a version differs, the runtime mounts the files or rewrites the key
@@ -506,6 +506,8 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   prepare records both versions after it mounts, so the first turn does nothing. When the pod is not ready,
   nothing is pushed, and the next turn tries again. A removed mount stays on the pod: a push only writes.
   The access notice reads its mount outcomes from the recorded fact, so a new host needs no pod call.
+  A tool that declares `Files` or `Signing` in `cloudSettingsChangedBy` (`cloud_config` for file mounts)
+  runs the same push in an awaited `after-tool` hook, so the change reaches the pod before its result returns.
 - **Session prepared before: a sleeping sandbox is waited for in the open.** A session whose record
   holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
   lease. When the turn starts and the wake is still in flight, the host waits on the workspace gate before

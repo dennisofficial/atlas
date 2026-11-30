@@ -26,3 +26,6 @@ export const resourcesChangedBy = <T extends CloudBacked>(args: {
   args.resources.filter(
     (resource) => resource.cloud?.some((setting) => args.changed.includes(setting)) === true,
   )
+
+export const cloudSyncNeededBy = (changed: readonly ECloudSetting[]): boolean =>
+  changed.includes(ECloudSetting.Files) || changed.includes(ECloudSetting.Signing)

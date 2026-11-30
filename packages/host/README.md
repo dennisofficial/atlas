@@ -59,6 +59,8 @@ only what it can rebuild or drop.
   signing key. Each turn start the host hands `syncCloud` the `CloudSynced` versions the record holds and
   whether the pod is ready, and records the `CloudSynced` it answers as `fact-recorded` (`cloud-sync:*`). A
   full prepare answers its mounted versions in `cloud`, which the host records with `workspace-prepared`.
+  The same push runs after a successful tool call that declares `ECloudSetting.Files` or `Signing` through
+  `cloudSettingsChangedBy`, before the tool result returns.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
   `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
   `workspaceGate` alone; the watch only names the provider and instance and says whether the wake
