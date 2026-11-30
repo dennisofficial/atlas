@@ -164,6 +164,14 @@ describe('InboxIntake idle send', () => {
     expect(rig.appends).toEqual([[posted(1, { text: 'm1' }), said(1)]])
   })
 
+  it('drains a message once when the step intake runs again after an early drain', async () => {
+    const rig = rigOf([entry(1)])
+    await rig.intake.prepare()
+    const again = await rig.intake.prepare()
+    expect(again).toEqual({ drafts: [], wakesTurn: false })
+    expect(rig.appends).toEqual([[posted(1, { text: 'm1' }), said(1)]])
+  })
+
   it('carries the clientId on both events', async () => {
     const rig = rigOf([entry(2, { text: 'm2', clientId: 'c2' })])
     await rig.intake.prepare()
