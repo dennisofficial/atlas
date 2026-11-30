@@ -76,6 +76,35 @@ export type SessionViewRow = {
   state: string
 }
 
+export type CheckpointRow = {
+  threadId: string
+  atSeq: number
+  headHash: string
+  foldVersion: string
+  digest: string
+  state: string
+  stateBytes: number
+  eventsFolded: number
+  pendingInputs: number
+  owesEnding: boolean
+  epoch: number
+  createdAt: string
+}
+
+export type CheckpointWrite = Omit<CheckpointRow, 'createdAt'>
+
+export type CheckpointMeta = Pick<
+  CheckpointRow,
+  'atSeq' | 'headHash' | 'pendingInputs' | 'owesEnding'
+>
+
+export type ThreadSummaryRow = {
+  threadId: string
+  headSeq: number
+  headHash: string
+  checkpoint?: CheckpointMeta | undefined
+}
+
 export type SessionBranchRow = {
   sessionId: string
   headRepo: string
@@ -492,6 +521,23 @@ export interface ControlTx {
   readSessionView(sessionId: string): Promise<SessionViewRow | undefined>
   readSessionViews(sessionIds: readonly string[]): Promise<SessionViewRow[]>
   writeSessionView(row: SessionViewRow): Promise<void>
+  readCheckpointRows(params: {
+    threadId: string
+    foldVersion: string
+    limit: number
+  }): Promise<CheckpointRow[]>
+  upsertCheckpoint(row: CheckpointWrite): Promise<boolean>
+  pruneCheckpoints(params: {
+    threadId: string
+    foldVersion: string
+    keepNewest: number
+    deepBefore: number
+  }): Promise<void>
+  readThreadSummaries(params: {
+    threadIds: readonly string[]
+    foldVersion: string
+  }): Promise<ThreadSummaryRow[]>
+  queuedThreadIds(params: { sessionId: string }): Promise<string[]>
   insertSessionBranches(rows: readonly SessionBranchRow[]): Promise<void>
   insertSessionPullRequests(rows: readonly SessionPullRequestRow[]): Promise<void>
   sessionsTrackingHead(head: PrHead): Promise<string[]>

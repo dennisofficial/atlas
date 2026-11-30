@@ -3,6 +3,7 @@ import type { RoutineRow } from '../src/port'
 import { InMemoryControlStore } from '../src/testing/memory'
 import {
   describeControlPlaneBlobs,
+  describeControlPlaneCheckpoints,
   describeControlPlaneChanges,
   describeControlPlaneContextFiles,
   describeControlPlaneClaimCommands,
@@ -55,6 +56,7 @@ describeControlPlaneClaims(conformanceParams)
 describeControlPlaneClaimNext(conformanceParams)
 describeControlPlaneClaimCommands(conformanceParams)
 describeControlPlaneBlobs(conformanceParams)
+describeControlPlaneCheckpoints(conformanceParams)
 describeControlPlaneWakes(conformanceParams)
 describeControlPlaneChanges(conformanceParams)
 describeControlPlaneContextFiles(conformanceParams)

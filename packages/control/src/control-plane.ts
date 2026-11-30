@@ -21,6 +21,13 @@ import type { SessionSubscription } from '@dltech/atlas-protocol'
 import type { z } from 'zod'
 import type { AppendHook } from './append-hooks'
 import { appendIn } from './append-ops'
+import {
+  readCheckpointsIn,
+  readThreadSummariesIn,
+  writeCheckpointIn,
+  type CheckpointRead,
+  type CheckpointWriteResult,
+} from './checkpoint-ops'
 import { onceInReceipt } from './effect-receipts'
 import type { ViewChangeHook } from './view-hooks'
 import { readBlobIn } from './blob-ops'
@@ -60,6 +67,8 @@ import {
   type CreateTerminalParams,
   type EndTerminalParams,
   type TerminalEndedReason,
+  type CheckpointWrite,
+  type ThreadSummaryRow,
 } from './port'
 import { claimNextIn, wakeIn } from './claim-ops'
 import { digestPullRequestIn, markReadSnapshotIn, type MarkReadSnapshot } from './digest-reads'
@@ -562,6 +571,28 @@ export class ControlPlane {
 
   async head(params: { threadId: string }): Promise<LogHead> {
     return this.store.transact(async (tx) => headOf(await this.requireThread({ tx, ...params })))
+  }
+
+  async readCheckpoints(params: {
+    threadId: string
+    foldVersion: string
+  }): Promise<CheckpointRead> {
+    return this.store.transact((tx) => readCheckpointsIn({ tx, ...params }))
+  }
+
+  async writeCheckpoint(params: CheckpointWrite): Promise<CheckpointWriteResult> {
+    return this.store.transact((tx) => writeCheckpointIn({ tx, row: params }))
+  }
+
+  async readThreadSummaries(params: {
+    threadIds: readonly string[]
+    foldVersion: string
+  }): Promise<ThreadSummaryRow[]> {
+    return this.store.transact((tx) => readThreadSummariesIn({ tx, ...params }))
+  }
+
+  async queuedThreadIds(params: { sessionId: string }): Promise<string[]> {
+    return this.store.transact((tx) => tx.queuedThreadIds(params))
   }
 
   async append(params: {

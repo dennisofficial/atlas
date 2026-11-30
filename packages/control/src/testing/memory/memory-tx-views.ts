@@ -1,4 +1,6 @@
 import type {
+  CheckpointWrite,
+  ControlTx,
   PrHead,
   PrRef,
   SessionBranchRow,
@@ -6,6 +8,13 @@ import type {
   SessionViewRow,
   TrackedPullRequestRow,
 } from '../../port'
+import {
+  pruneCheckpointsIn,
+  queuedThreadIdsIn,
+  readCheckpointRowsIn,
+  readThreadSummariesIn,
+  upsertCheckpointIn,
+} from './memory-checkpoints'
 import type { State } from './memory-state'
 import {
   insertSessionBranchesIn,
@@ -33,6 +42,26 @@ export class MemoryTxViews {
       const row = readSessionViewIn({ state: this.state, sessionId })
       return row === undefined ? [] : [row]
     })
+  }
+
+  async readCheckpointRows(params: Parameters<ControlTx['readCheckpointRows']>[0]) {
+    return readCheckpointRowsIn({ state: this.state, ...params })
+  }
+
+  async upsertCheckpoint(row: CheckpointWrite): Promise<boolean> {
+    return upsertCheckpointIn({ state: this.state, row, now: new Date().toISOString() })
+  }
+
+  async pruneCheckpoints(params: Parameters<ControlTx['pruneCheckpoints']>[0]): Promise<void> {
+    pruneCheckpointsIn({ state: this.state, ...params })
+  }
+
+  async readThreadSummaries(params: Parameters<ControlTx['readThreadSummaries']>[0]) {
+    return readThreadSummariesIn({ state: this.state, ...params })
+  }
+
+  async queuedThreadIds(params: { sessionId: string }): Promise<string[]> {
+    return queuedThreadIdsIn({ state: this.state, ...params })
   }
 
   async writeSessionView(row: SessionViewRow): Promise<void> {

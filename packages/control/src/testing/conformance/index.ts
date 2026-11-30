@@ -1,4 +1,5 @@
 export { describeControlPlaneBlobs } from './conformance-blobs'
+export { describeControlPlaneCheckpoints } from './conformance-checkpoints'
 export { describeControlPlaneChanges } from './conformance-changes'
 export { describeControlPlaneContextFiles } from './conformance-context-files'
 export { describeControlPlaneClaimCommands } from './conformance-claim-commands'

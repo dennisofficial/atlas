@@ -12,6 +12,7 @@ import {
 
 import {
   describeControlPlaneBlobs,
+  describeControlPlaneCheckpoints,
   describeControlPlaneChanges,
   describeControlPlaneContextFiles,
   describeControlPlaneClaimCommands,
@@ -145,6 +146,7 @@ describeControlPlaneClaims(conformanceParams)
 describeControlPlaneClaimNext(conformanceParams)
 describeControlPlaneClaimCommands(conformanceParams)
 describeControlPlaneBlobs(conformanceParams)
+describeControlPlaneCheckpoints(conformanceParams)
 describeControlPlaneWakes(conformanceParams)
 describeControlPlaneChanges(conformanceParams)
 describeControlPlaneContextFiles(conformanceParams)
