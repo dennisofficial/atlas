@@ -43,6 +43,8 @@ export type TurnLog = {
   }
 }
 
+type StartedTurn = { turnId: string; recorded: Promise<void> }
+
 export const startHeldTurn = (args: {
   deps: HeldSessionDeps
   turns: HeldTurns
@@ -103,8 +105,10 @@ export class HeldTurns {
     this.turnAbort = new AbortController()
     this.turnRunning = true
     let turnId: string | undefined
+    let started: StartedTurn | undefined
     try {
-      turnId = await this.startTurn({ record: args.record, resume: args.resume })
+      started = this.startTurn({ record: args.record, resume: args.resume })
+      turnId = started.turnId
       this.reportTurnStarted()
       const outcome = args.resume
         ? await args.runner.resume({
@@ -119,6 +123,7 @@ export class HeldTurns {
             pause: args.pause,
             ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
           })
+      await started.recorded
       await this.endTurn({
         record: args.record,
         turnId,
@@ -134,6 +139,7 @@ export class HeldTurns {
       }
     } catch (error) {
       if (turnId !== undefined) {
+        await started?.recorded
         await this.endTurn({ record: args.record, turnId, ending: FAILED_BY_HOST })
       }
       throw error
@@ -178,12 +184,12 @@ export class HeldTurns {
     })
   }
 
-  private async startTurn(args: { record: TurnLog; resume: boolean }): Promise<string> {
+  private startTurn(args: { record: TurnLog; resume: boolean }): StartedTurn {
     const open = openTurnOf(args.record.eventCache().eventsAfter(0))
-    if (open !== null) return open.turnId
+    if (open !== null) return { turnId: open.turnId, recorded: Promise.resolve() }
     const turnId = `turn-${String(this.deps.ids.nextEventId())}`
-    try {
-      await args.record.append({
+    const recorded = args.record
+      .append({
         threadId: args.record.threadId,
         runId: this.deps.ids.nextRunId(),
         drafts: [
@@ -194,14 +200,17 @@ export class HeldTurns {
           },
         ],
       })
-    } catch (error) {
-      this.deps.log?.warn({
-        source: 'holder.turn',
-        message: `recording the start of turn ${turnId} on ${this.deps.sessionId} failed`,
-        ...logFieldsOf({ error }),
-      })
-    }
-    return turnId
+      .then(
+        () => undefined,
+        (error: unknown) => {
+          this.deps.log?.warn({
+            source: 'holder.turn',
+            message: `recording the start of turn ${turnId} on ${this.deps.sessionId} failed`,
+            ...logFieldsOf({ error }),
+          })
+        },
+      )
+    return { turnId, recorded }
   }
 
   private async endTurn(args: {
