@@ -540,14 +540,14 @@ describe('ConfigReader model read', () => {
     expect(counter.stop()).toHaveLength(6)
   })
 
-  it('reads the model source in four statements', async () => {
+  it('reads the model source in one statement', async () => {
     const { db } = testDb()
     await seedOwner(db)
     await seedGroup(db)
     await seedApiKeyAccount(db)
     const counter = countQueries()
     await sessionModelSourceOf({ db, cipher, sessionId: 's-1' })
-    expect(counter.stop()).toHaveLength(4)
+    expect(counter.stop()).toHaveLength(1)
   })
 
   it('takes the sandbox size from the group layer over the personal layer', async () => {

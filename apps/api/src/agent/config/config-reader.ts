@@ -13,7 +13,8 @@ import {
   type AccountRow,
   type ModelSource,
 } from './model-config'
-import { mergedSettingsOf, scopedSettingsOf, settingLayersOf } from './scoped-settings'
+import { mergedSettingsOf, settingLayersOf } from './scoped-settings'
+import { sessionModelRowsOf } from './session-model-rows'
 import { skillIndexOf } from './skill-index'
 
 export { SessionNotFoundError }
@@ -54,22 +55,16 @@ export const sessionModelSourceOf = async (args: {
   cipher: SecretCipher
   sessionId: string
 }): Promise<{ userId: string; models: ModelSource }> => {
-  const session = await args.db.orm.public.Session.first({ id: args.sessionId })
-  if (session === null) throw new SessionNotFoundError(args.sessionId)
-  const { userId, projectId } = session
-  const [accounts, activeAccounts, settings] = await Promise.all([
-    args.db.orm.public.AgentAccount.where({ userId }).all(),
-    args.db.orm.public.ActiveAccount.where({ userId }).all(),
-    scopedSettingsOf({ db: args.db, userId, projectId }),
-  ])
+  const rows = await sessionModelRowsOf({ db: args.db, sessionId: args.sessionId })
+  if (rows === null) throw new SessionNotFoundError(args.sessionId)
   const models = modelSourceOf({
     cipher: args.cipher,
-    accounts,
-    activeAccounts,
-    settings,
-    session: { ref: session.modelRef, effort: session.modelEffort, fast: session.modelFast },
+    accounts: rows.accounts,
+    activeAccounts: rows.activeAccounts,
+    settings: rows.settings,
+    session: rows.session,
   })
-  return { userId, models }
+  return { userId: rows.userId, models }
 }
 
 export class ConfigReader implements ConfigSource {

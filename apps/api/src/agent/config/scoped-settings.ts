@@ -6,7 +6,7 @@ export type SettingLayers = {
   project: ReadonlyMap<string, string>
 }
 
-enum ELayer {
+export enum ELayer {
   User = 0,
   Group = 1,
   Project = 2,
@@ -48,6 +48,12 @@ export async function settingLayersOf(args: {
       ? userOnlyStatementOf({ db: args.db, userId: args.userId })
       : scopedStatementOf({ db: args.db, userId: args.userId, projectId: args.projectId }),
   )
+  return layersOfRows(rows)
+}
+
+export type SettingRow = { layer: number; key: string; value: string }
+
+export const layersOfRows = (rows: readonly SettingRow[]): SettingLayers => {
   const layers: SettingLayers = { user: new Map(), group: new Map(), project: new Map() }
   const maps: Record<ELayer, Map<string, string>> = {
     [ELayer.User]: layers.user as Map<string, string>,
