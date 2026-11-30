@@ -26,6 +26,7 @@ import {
   childWaitsOnInput,
   loopEventsOf,
   threadEventsOf,
+  threadHasEvents,
 } from './child-reads'
 import { pooledMap } from './pooled-map'
 
@@ -197,8 +198,8 @@ const pendingSettlementsOf = async (args: {
 }
 
 const needsSpawnInit = async (args: { plane: ControlPlane; child: OpenChild }): Promise<boolean> =>
-  threadEventsOf({ plane: args.plane, threadId: args.child.agentId, visible: false })
-    .then((events) => events.length === 0)
+  threadHasEvents({ plane: args.plane, threadId: args.child.agentId, visible: false })
+    .then((started) => !started)
     .catch(() => true)
 
 const startedChildrenOf = async (args: {
