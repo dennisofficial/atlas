@@ -18,13 +18,10 @@ import type {
 } from '@dltech/atlas-wire/web'
 
 import type { DeltaChannel, Unsubscribe } from './delta-channel-types'
-import { EStepEnd } from './signal'
-import type { ScopedSignal } from './thread-scoped-signals'
+import type { ChannelSignal } from './signal'
 import type { TurnOutcome } from './turn-outcome'
 import type { EClientRequest } from './channel-wire'
 import type { ConnectionView } from './connection-view'
-import type { ScheduleKeepalive } from './keepalive'
-import type { ChannelSocketFactory } from './remote-channel-socket'
 
 export type ChannelConnection = ConnectionView
 
@@ -46,12 +43,10 @@ export type ThreadModelChangedFrame = { threadId: ThreadId; model: { ref: string
 
 export type SandboxAttachment = { url: string; token: string }
 
-/** Wakes the sandbox; `onRotationStarted` fires when the wake turns out to be a serve swap. */
-export type SandboxWake = (wake: { onRotationStarted: () => void }) => Promise<SandboxAttachment>
-
-export const INTERRUPT_ACK_TIMEOUT_MS = 5_000
-
-export const STRANDED_STEP_END = EStepEnd.Detached
+export type ScopedSignal = {
+  threadId: ThreadId
+  signal: ChannelSignal
+}
 
 export type RemoteDeltaChannel = DeltaChannel & {
   readonly threadId: ThreadId
@@ -125,32 +120,4 @@ export type RemoteDeltaChannel = DeltaChannel & {
 export type TerminalFrameChannel = {
   onTerminalOutput(listener: (output: TerminalOutputWire) => void): Unsubscribe
   onTerminalExit(listener: (exit: TerminalExitWire) => void): Unsubscribe
-}
-
-export type RemoteDeltaChannelOptions = {
-  threadId: ThreadId
-  /** False keeps a parked sandbox asleep for reads: a passive request is refused instead of waking it. */
-  readsWake?: boolean | undefined
-  /** Absent means deferred: the view reads Parked and nothing opens until a wake. */
-  url?: string | undefined
-  token?: string | undefined
-  /**
-   * The seq of the newest durable event the client holds for the thread, reported on the Hello so
-   * the serve can vouch the log is current. A Promise holds the wire until the head resolves so the
-   * Hello still leads. Absent means 0.
-   */
-  lastEventSeq?: (() => number | Promise<number>) | undefined
-  socketFactory?: ChannelSocketFactory | undefined
-  scheduleRetry?: ((retry: { delayMs: number; run: () => void }) => void) | undefined
-  scheduleTimeout?: ((timeout: { delayMs: number; run: () => void }) => void) | undefined
-  scheduleKeepalive?: ScheduleKeepalive | undefined
-  backoffMs?: ((args: { attempt: number }) => number) | undefined
-  maxAttempts?: number | undefined
-  requestTimeoutMs?: number | undefined
-  unwrittenRequestTimeoutMs?: number | undefined
-  keepaliveMs?: number | undefined
-  interruptAckTimeoutMs?: number | undefined
-  /** Wakes (or re-attaches to) the sandbox through the control plane; the relaunched serve keeps its own turn. */
-  wakeSandbox?: SandboxWake | undefined
-  onFinished?: (() => void) | undefined
 }

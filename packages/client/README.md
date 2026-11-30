@@ -7,7 +7,7 @@ The headless client library that web, the TUI and the mobile app share.
 - The stream connection: follow a session, follow the session list, and reconnect with a watchdog.
 - The client session log: one snapshot plus the events after it, in memory or in IndexedDB.
 - The session window, the overlay of live steps, and the derived session views.
-- The pod channel: the delta channel over a websocket, its frame codecs and its request timeouts.
+- The pod channel contract: the delta channel type, its frame codecs and the tool requests on it.
 - The transcript model: the rows of a turn, the tool runs and the thinking folds.
 - The crew readout and the sidebar partition: sub-agent state, background work, teammate nesting.
 - The session rewind, the composer image upload and draft, the message input and the device login.
@@ -24,7 +24,7 @@ The headless client library that web, the TUI and the mobile app share.
 | Import                                          | Use it for                                                                                                                                                                    |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@dltech/atlas-client/stream`                   | The stream connection, the session follower, the log, the window and the overlay.                                                                                             |
-| `@dltech/atlas-client/channel`                  | The pod delta channel, the frame codecs and the tool requests.                                                                                                                |
+| `@dltech/atlas-client/channel`                  | The pod delta channel type, the frame codecs and the tool requests.                                                                                                           |
 | `@dltech/atlas-client/chat`                     | The chat transport, the step chunks and the step messages.                                                                                                                    |
 | `@dltech/atlas-client/crew`                     | The crew readout, the sub-agent state and the background work.                                                                                                                |
 | `@dltech/atlas-client/session`                  | The session create input, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.                |
@@ -229,11 +229,12 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Read the pod channel
 
-- `createRemoteDeltaChannel(args)`: the delta channel to a pod's live session stream. `webSocketFactory`,
-  `sessionSocketUrlOf`, `ChannelSocket`: the socket adapter. `encodeFrame`, `decodeClientFrame`, `EServeFrame`, `EClientFrame`: the client side of the frame codec.
+- `RemoteDeltaChannel`, `TerminalFrameChannel`: the channel a surface passes to the tool requests.
+  `encodeFrame`, `decodeClientFrame`, `EServeFrame`, `EClientFrame`: the client side of the frame codec.
+- `RemoteRequestFailed`, `RemoteRequestLost`: a request the far side refused, or never answered.
 - `listSubscriptions({ channel })`, `subscribeTo(args)`, `setSubscriptionStatus(args)`,
   `unsubscribeFrom(args)`, `readGitChanges({ channel, scope })`: the requests on a `RequestChannel`.
-- `EClientRequest`, `ChannelSignal`, `StepSignal`, `TurnOutcome`, `InFlightSlots`: the request names, the signals, a turn's outcome and the in-flight slots.
+- `EClientRequest`, `ChannelSignal`, `StepSignal`, `TurnOutcome`: the request names, the signals and a turn's outcome.
 
 ### Build the transcript
 
@@ -347,8 +348,7 @@ connection.connect()
 ## Rules
 
 - Import a `-fixture` subpath in a spec, or in a prototype. Do not import it in a product path.
-- Supply the stream transport and the scheduler. The stream connection opens no socket of its own;
-  `createRemoteDeltaChannel` opens the websocket to the pod, through the socket factory.
+- Supply the stream transport and the scheduler. The stream connection opens no socket of its own.
 - Pass the events through the protocol schema of the surface, which the log and the connection take
   as an `eventSchema`. Keep the derivation pure: a transcript or a view is a function of its inputs.
 - Send a message through the channel. `SignalChatTransport.transport.sendMessages` throws.

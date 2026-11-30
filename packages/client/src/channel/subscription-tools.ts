@@ -7,7 +7,7 @@ import {
 } from '@dltech/atlas-wire/web'
 
 import { EClientRequest } from './channel-wire'
-import { RemoteRequestFailed, RemoteRequestLost } from './remote-channel-upstream'
+import { RemoteRequestFailed, RemoteRequestLost } from './remote-request-errors'
 import type { RemoteDeltaChannel } from './remote-delta-channel-types'
 
 type RequestChannel = Pick<RemoteDeltaChannel, 'request'>

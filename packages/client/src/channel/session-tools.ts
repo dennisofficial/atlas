@@ -27,7 +27,7 @@ import {
 
 import { EClientRequest } from './channel-wire'
 import type { Unsubscribe } from './delta-channel-types'
-import { RemoteRequestFailed, RemoteRequestLost } from './remote-channel-upstream'
+import { RemoteRequestFailed, RemoteRequestLost } from './remote-request-errors'
 import type { RemoteDeltaChannel, TerminalFrameChannel } from './remote-delta-channel-types'
 
 export type RequestChannel = Pick<RemoteDeltaChannel, 'request'>

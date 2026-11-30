@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import type { DeclaredServicesViewWire } from '@dltech/atlas-wire/web'
 
 import { EClientRequest } from '../channel-wire'
-import { RemoteRequestFailed, RemoteRequestLost } from '../remote-channel-upstream'
+import { RemoteRequestFailed, RemoteRequestLost } from '../remote-request-errors'
 import {
   ensureDeclaredServices,
   killShell,
