@@ -1,5 +1,5 @@
 import { ETurnStatus, type LoopTurnRunner, PauseSignal } from '@dltech/atlas-agent'
-import { ETurnCause, toRunId, type Event, type RunId, type ThreadId } from '@dltech/atlas-core'
+import { ETurnCause, toRunId, type RunId, type ThreadId } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
 import { HeldTurns } from '../held-turns'
@@ -23,7 +23,7 @@ class SerialLog extends FakeLog {
     threadId: ThreadId
     runId: RunId
     drafts: readonly AppendBody[]
-  }): Promise<Event[]> {
+  }): Promise<never[]> {
     const run = this.tail.then(async () => {
       await this.gate
       this.committed.push(...args.drafts.map((draft) => draft.type))
