@@ -17,6 +17,9 @@ export const podSampleSchema = z
     commandRamLimitBytes: z.number().int().min(0).optional(),
     diskUsedBytes: z.number().int().min(0).optional(),
     diskLimitBytes: z.number().int().min(0).optional(),
+    diskUsedInodes: z.number().int().min(0).optional(),
+    diskInodeLimit: z.number().int().min(0).optional(),
+    diskFullAt: z.number().int().min(0).optional(),
   })
   .strict()
 

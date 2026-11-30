@@ -51,8 +51,14 @@ const READ_ONLY_OPS = new Set([
   'grep',
 ])
 
-export const resizeInterruptReason = (args: { vcpus: number; memoryGb: number }): string =>
-  `the pod is being resized to ${args.vcpus} vCPU / ${args.memoryGb} GB`
+export const resizeInterruptReason = (args: {
+  vcpus: number
+  memoryGb: number
+  diskGb?: number | undefined
+}): string =>
+  args.diskGb === undefined
+    ? `the pod is being resized to ${args.vcpus} vCPU / ${args.memoryGb} GB`
+    : `the pod is restarting for a disk resize to ${args.diskGb} GB`
 
 export const resizeInterruptedMessage = (args: { reason: string }): string =>
   `This call was interrupted because ${args.reason}. Try again now: the next call waits until the resize finishes.`

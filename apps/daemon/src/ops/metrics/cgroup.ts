@@ -86,7 +86,12 @@ const quotaVcpusOf = (text: string | null): number | null => {
 export const podVcpusOf = (args: { root: string; fallback: number }): number =>
   quotaVcpusOf(textOf(join(args.root, 'cpu.max'))) ?? Math.max(1, args.fallback)
 
-export type PodDiskCounters = { diskUsedBytes: number; diskLimitBytes: number }
+export type PodDiskCounters = {
+  diskUsedBytes: number
+  diskLimitBytes: number
+  diskUsedInodes?: number
+  diskInodeLimit?: number
+}
 
 export const readPodDisk = (args: { root: string }): PodDiskCounters | null => {
   try {
@@ -94,6 +99,12 @@ export const readPodDisk = (args: { root: string }): PodDiskCounters | null => {
     return {
       diskUsedBytes: Math.max(0, (stats.blocks - stats.bfree) * stats.bsize),
       diskLimitBytes: stats.blocks * stats.bsize,
+      ...(stats.files > 0
+        ? {
+            diskUsedInodes: Math.max(0, stats.files - stats.ffree),
+            diskInodeLimit: stats.files,
+          }
+        : {}),
     }
   } catch {
     return null

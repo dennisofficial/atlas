@@ -15,6 +15,7 @@ import {
 } from '@dltech/atlas-protocol/engine'
 import { CGROUP_ROOT } from '@dltech/atlas-sandbox'
 
+import { lastDiskFullAt } from '../../disk-full-mark'
 import type { DaemonOpsDeps } from '../deps'
 import { oomRecorderOf } from '../oom/recorder'
 import {
@@ -67,11 +68,13 @@ export const metricsGroup =
       if (counters === null) return null
       const recorder = oomRecorderOf(deps)
       const commandMemoryLimitBytes = recorder.commandRamLimitBytes()
+      const diskFullAt = lastDiskFullAt()
       return {
         ...counters,
         ...(readFirstPodDisk({ roots: diskRoots }) ?? {}),
         oomEvents: recorder.journal.count,
         ...(commandMemoryLimitBytes === null ? {} : { commandMemoryLimitBytes }),
+        ...(diskFullAt === undefined ? {} : { diskFullAt }),
       }
     }
 

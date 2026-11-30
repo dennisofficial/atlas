@@ -11,6 +11,8 @@ import {
 } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { markDiskFull } from './disk-full-mark'
+
 import { type CallJournal, type CallStore, parseCallJournal } from '@dltech/atlas-protocol/engine'
 
 const DEFAULT_MAX_AGE_MS = 60 * 60 * 1000
@@ -90,6 +92,7 @@ export const writeWithReserve = async (args: {
     await args.write()
   } catch (error) {
     if (!isDiskFull(error)) throw error
+    markDiskFull(Date.now())
     const reserve = join(args.home, DISK_RESERVE_FILE)
     if ((await statOrUndefined(reserve)) === undefined) throw error
     await rm(reserve, { force: true })

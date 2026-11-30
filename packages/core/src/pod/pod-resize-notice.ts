@@ -3,7 +3,12 @@ export enum EPodResizeNotice {
   Failed = 'failed',
 }
 
-export type PodResizeStarted = { vcpus: number; memoryGb: number; generation: number }
+export type PodResizeStarted = {
+  vcpus: number
+  memoryGb: number
+  diskGb?: number | undefined
+  generation: number
+}
 
 export type PodResizeNotice = {
   vcpus: number
@@ -16,7 +21,7 @@ export type PodResizeNotice = {
 
 const podDiskResizedLine = (args: { notice: PodResizeNotice; diskGb: number }): string =>
   args.notice.outcome === EPodResizeNotice.Applied
-    ? `The pod disk was grown to ${args.diskGb} GB. The pod runs at ${args.notice.vcpus} vCPU / ${args.notice.memoryGb} GB of memory.`
+    ? `The pod disk was grown to ${args.diskGb} GB (disk resize). The pod restarted: commands, shells and services that were running stopped. Start again what you still need and continue your work.`
     : `Growing the pod disk to ${args.diskGb} GB failed: ${args.notice.error ?? 'unknown error'}. The pod keeps its previous size.`
 
 export const podResizedLine = (notice: PodResizeNotice): string => {

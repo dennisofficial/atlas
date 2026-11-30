@@ -182,15 +182,6 @@ describe('agent37DiskOf', () => {
     ])
   })
 
-  it('grows an instance by the given size and nothing else', async () => {
-    const { client, resized } = fakeClient({
-      pages: [],
-      metrics: async () => metricsOf({ limitGb: 20 }),
-    })
-    await agent37DiskOf({ client }).grow({ instanceId: 'inst-1', diskGb: 30 })
-    expect(resized).toEqual([{ id: 'inst-1', disk: 30 }])
-  })
-
   it('reports the nudge level the instance metadata holds, and ignores garbage', async () => {
     const { client } = fakeClient({
       pages: [

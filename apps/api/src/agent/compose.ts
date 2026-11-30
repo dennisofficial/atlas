@@ -7,6 +7,7 @@ import {
   type HostPresence,
   type NotifyDispatch,
   type ParkArchivedPod,
+  type PodDiskGrowPort,
   type PodCallBus,
   type PodControlClient,
   type TurnEndedHook,
@@ -83,6 +84,7 @@ export type ComposeAgentHostArgs = {
   dispatcher: JobsProjectDispatcher
   notify?: NotifyDispatch | undefined
   parkArchived?: ParkArchivedPod | undefined
+  podDiskGrow?: PodDiskGrowPort | undefined
   turnEnded?: TurnEndedHook | undefined
   podCallBus?: PodCallBus | undefined
   onHostIdChanged?: (() => void) | undefined
@@ -151,6 +153,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
     ...(args.contextMirror === undefined ? {} : { contextMirror: args.contextMirror }),
     ...(args.notify === undefined ? {} : { notify: args.notify }),
     ...(args.parkArchived === undefined ? {} : { parkArchived: args.parkArchived }),
+    ...(args.podDiskGrow === undefined ? {} : { podDiskGrow: args.podDiskGrow }),
     ...(args.turnEnded === undefined ? {} : { turnEnded: args.turnEnded }),
     terminalDemand,
     panelDemand,

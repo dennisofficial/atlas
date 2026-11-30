@@ -71,6 +71,7 @@ export { PANEL_HOLD_TTL_MS, PanelDemand } from './holder/panel-demand'
 export type { SessionHolderArgs } from './holder/session-holder-args'
 export type { NotifyDispatch, NotifyDispatchArgs } from './holder/notify-dispatch'
 export type { ParkArchivedPod } from './holder/park-archived'
+export type { PodDiskGrowPort } from './holder/pod-disk-grow'
 export type { TurnEndedArgs, TurnEndedHook } from './holder/turn-ended-hook'
 export { podControlOf, type PodControlClient } from './holder/pod-control'
 export type {

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'bun:test'
 import type { DaemonEvent } from '@dltech/atlas-protocol'
 import type { CallContext } from '@dltech/atlas-protocol/engine'
 
+import { markDiskFull, resetDiskFullMark } from '../../../disk-full-mark'
 import { METRICS_DISK_ROOT_ENV, readFirstPodDisk, readPodDisk } from '../cgroup'
 import { METRICS_INTERVAL_ENV, metricsGroup } from '..'
 
@@ -27,6 +28,16 @@ describe('readPodDisk', () => {
       expect(disk?.diskLimitBytes).toBeGreaterThan(0)
       expect(disk?.diskUsedBytes).toBeGreaterThanOrEqual(0)
       expect(disk?.diskLimitBytes).toBeGreaterThan(disk?.diskUsedBytes ?? 0)
+    })
+  })
+
+  it('reads the inode figures of the filesystem', async () => {
+    await withRoot(async (root) => {
+      const disk = readPodDisk({ root })
+      if (disk?.diskInodeLimit === undefined) return
+      expect(disk.diskInodeLimit).toBeGreaterThan(0)
+      expect(disk.diskUsedInodes).toBeGreaterThanOrEqual(0)
+      expect(disk.diskInodeLimit).toBeGreaterThanOrEqual(disk.diskUsedInodes ?? 0)
     })
   })
 
@@ -84,7 +95,47 @@ describe('the daemon sample carries disk', () => {
         const sample = events.find((event) => event.type === 'metrics.sample')?.sample
         expect(sample?.diskLimitBytes).toBeGreaterThan(0)
         expect(sample?.diskUsedBytes).toBeGreaterThanOrEqual(0)
+        expect(sample?.diskInodeLimit).toBe(readPodDisk({ root })?.diskInodeLimit)
+        expect(sample?.diskUsedInodes === undefined).toBe(sample?.diskInodeLimit === undefined)
       } finally {
+        await group.stop?.()
+      }
+    })
+  })
+
+  it('puts the time of the last ENOSPC on the sample once a write hit one', async () => {
+    await withRoot(async (root) => {
+      await countersOf(root, 1_000_000)
+      resetDiskFullMark()
+      const events: DaemonEvent[] = []
+      const group = metricsGroup({
+        env: {
+          ATLAS_DAEMON_CGROUP_ROOT: root,
+          ATLAS_DAEMON_PROC_ROOT: join(root, 'proc'),
+          [METRICS_DISK_ROOT_ENV]: root,
+          [METRICS_INTERVAL_ENV]: '20',
+        },
+        home: root,
+      })({ publish: (event) => events.push(event) })
+      const ctx: CallContext = {
+        key: 'k',
+        signal: new AbortController().signal,
+        output: () => undefined,
+        publish: () => undefined,
+      }
+      try {
+        const subscribe = group.ops.find((candidate) => candidate.op === 'metrics.subscribe')
+        await subscribe?.run({ op: { op: 'metrics.subscribe' }, ctx })
+        markDiskFull(1_700_000_000_000)
+        await countersOf(root, 2_000_000)
+        const deadline = Date.now() + 2_000
+        while (events.length === 0 && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 5))
+        }
+        const sample = events.find((event) => event.type === 'metrics.sample')?.sample
+        expect(sample?.diskFullAt).toBe(1_700_000_000_000)
+      } finally {
+        resetDiskFullMark()
         await group.stop?.()
       }
     })
