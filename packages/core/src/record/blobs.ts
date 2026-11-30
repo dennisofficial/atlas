@@ -6,6 +6,8 @@ import type { RecordEventBody } from './event'
 
 export const BLOB_PREVIEW_BYTES = 2048
 
+export const RESOURCE_SPILL_BYTES = 8 * 1024
+
 export type BlobRef = {
   $blob: { hash: string; size: number; preview: string }
 }
@@ -100,6 +102,11 @@ const previewOf = (text: string): string => {
   return text.slice(0, end)
 }
 
+const spillThresholdOf = (args: { body: RecordEventBody; thresholdBytes: number }): number =>
+  args.body.type === 'resource-loaded'
+    ? Math.min(args.thresholdBytes, RESOURCE_SPILL_BYTES)
+    : args.thresholdBytes
+
 export function spillBody(args: { body: RecordEventBody; thresholdBytes: number }): {
   body: RecordEventBody
   blobs: BlobPayload[]
@@ -109,7 +116,7 @@ export function spillBody(args: { body: RecordEventBody; thresholdBytes: number 
   if (field === undefined || value === undefined) return { body: args.body, blobs: [] }
   const json = canonicalJson(value)
   const bytes = new TextEncoder().encode(json)
-  if (!containsRefShape(value) && bytes.byteLength <= args.thresholdBytes) {
+  if (!containsRefShape(value) && bytes.byteLength <= spillThresholdOf(args)) {
     return { body: args.body, blobs: [] }
   }
   const hash = sha256Hex(bytes)

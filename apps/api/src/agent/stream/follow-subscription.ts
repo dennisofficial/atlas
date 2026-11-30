@@ -14,7 +14,7 @@ import {
 } from './follow-limits'
 import { tailBaseOf } from './base-frame'
 import { pageCursorOf } from './page-cursor'
-import { CatchupMeter, ECatchupStart } from './catchup-meter'
+import { CatchupMeter, ECatchupPart, ECatchupStart } from './catchup-meter'
 import type { FollowConnection, FollowDeps, FollowTarget, SubscriptionIndex } from './follow-types'
 import { resolveStart, type StartRequest } from './resolve-start'
 
@@ -52,26 +52,14 @@ export class FollowSubscription implements FollowTarget {
       const session = await this.args.deps.plane.readSession({ sessionId: this.sessionId })
       if (this.stopped) return
       if (session === undefined || session.userId !== this.args.connection.userId) {
-        this.args.connection.send({
-          type: 'error',
-          id: this.id,
-          code: EStreamErrorCode.NotFound,
-        })
-        this.stop()
-        return
+        return this.endNotFound()
       }
       const requested = this.args.threadId ?? session.mainThreadId
       if (requested !== session.mainThreadId) {
         const thread = await this.args.deps.plane.readThread({ threadId: requested })
         if (this.stopped) return
         if (thread === undefined || thread.sessionId !== this.sessionId) {
-          this.args.connection.send({
-            type: 'error',
-            id: this.id,
-            code: EStreamErrorCode.NotFound,
-          })
-          this.stop()
-          return
+          return this.endNotFound()
         }
       }
       this.thread = requested
@@ -155,6 +143,11 @@ export class FollowSubscription implements FollowTarget {
     this.args.index.remove(this)
     this.releaseDrainWait()
     this.args.onEnded(this)
+  }
+
+  private endNotFound(): void {
+    this.args.connection.send({ type: 'error', id: this.id, code: EStreamErrorCode.NotFound })
+    this.stop()
   }
 
   private async pump(): Promise<void> {
@@ -253,7 +246,8 @@ export class FollowSubscription implements FollowTarget {
   }
 
   private sendMetered(frame: StreamServerMessage): void {
-    this.meter?.noteBytes(this.args.connection.send(frame))
+    const part = frame.type === 'base' ? ECatchupPart.Base : ECatchupPart.Events
+    this.meter?.noteBytes({ part, bytes: this.args.connection.send(frame) })
   }
 
   private async awaitDrained(): Promise<boolean> {

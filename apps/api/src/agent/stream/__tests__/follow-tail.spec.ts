@@ -68,6 +68,16 @@ describe('follow tail open', () => {
     expect(catchups[0]?.properties?.behind_events).toBe(HEAD)
     expect(catchups[0]?.properties?.reset_reason).toBeNull()
     expect(catchups[0]?.properties?.had_cursor).toBe(false)
+    const sizeOf = (frames: readonly unknown[]): number =>
+      frames.reduce<number>((total, frame) => total + Buffer.byteLength(JSON.stringify(frame)), 0)
+    const baseBytes = sizeOf(bases)
+    const eventBytes = sizeOf(rig.frames('events'))
+    expect(baseBytes).toBeGreaterThan(0)
+    expect(catchups[0]?.properties).toMatchObject({
+      base_bytes: baseBytes,
+      event_bytes: eventBytes,
+      bytes: baseBytes + eventBytes,
+    })
   })
 
   it('marks the catch-up when an opted-in cold open finds no tail base and replays the log', async () => {

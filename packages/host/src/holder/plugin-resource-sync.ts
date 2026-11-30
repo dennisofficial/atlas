@@ -1,7 +1,7 @@
 import { EResourceWait, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
-import { appendLoadedOf, draftsOf, loadedFingerprintOf } from './plugin-resource-loads'
+import { appendLoadedOf, loadedFingerprintOf } from './plugin-resource-loads'
 import { messageOf } from './plugin-resource-probes'
 import { ELoadReason } from './plugin-resource-reason'
 import { refresh, watchOf, type Adoption } from './plugin-resource-refresh'
@@ -103,14 +103,9 @@ export class ResourceSync {
     const attempt = appendLoadedOf({
       ctx: this.args.ctx,
       trace: this.args.trace,
-      resource: adoption.resource.name,
+      resource: adoption.resource,
+      value: adoption.value,
       fingerprint: adoption.fingerprint,
-      drafts: draftsOf({
-        resource: adoption.resource,
-        ctx: this.args.ctx,
-        value: adoption.value,
-        fingerprint: adoption.fingerprint,
-      }),
     }).finally(() => {
       if (this.adoptions.get(key) === attempt) this.adoptions.delete(key)
     })

@@ -4,7 +4,7 @@ import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
 import { armOf, cloudStringOf, messageOf, statusOf, versionsOf } from './plugin-resource-probes'
 import { ELoadReason } from './plugin-resource-reason'
-import { appendLoadedOf, loadedDraftsOf } from './plugin-resource-loads'
+import { appendLoadedOf, loadedValueOf } from './plugin-resource-loads'
 import { watchOf } from './plugin-resource-refresh'
 
 type Ctx = PluginPodContext
@@ -58,22 +58,17 @@ export const reloadOne = async (args: {
     directory: args.directory,
   })
   try {
-    const drafts = await spanWith(args.trace, {
+    const value = await spanWith(args.trace, {
       name: ESpan.ResourceLoad,
       fields: { resource: args.resource.name, phase: args.reason },
       run: () =>
-        loadedDraftsOf({
-          resource: args.resource,
-          ctx: args.ctx,
-          directory: args.directory,
-          fingerprint,
-        }),
+        loadedValueOf({ resource: args.resource, ctx: args.ctx, directory: args.directory }),
     })
     await appendLoadedOf({
       ctx: args.ctx,
       trace: args.trace,
-      drafts,
-      resource: args.resource.name,
+      resource: args.resource,
+      value,
       fingerprint,
     })
   } catch (failure) {
