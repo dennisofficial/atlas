@@ -3,13 +3,9 @@ import { GENESIS_HASH, chainHash, type LogHead } from '../../chain'
 import { EInputConsumed, type RecordEvent, type RecordEventBody } from '../../event'
 import { toRunId, toThreadId } from '../../../events/ids'
 import {
-  crewBodies,
   factBodies,
-  failureBodies,
   initialSim,
   inputBodies,
-  lifecycleBodies,
-  resizeBodies,
   settleBodies,
   toolBodies,
   turnEndBodies,
@@ -18,6 +14,7 @@ import {
   type Bodies,
   type SimState,
 } from './log-corpus-parts'
+import { crewBodies, failureBodies, lifecycleBodies, resizeBodies } from './log-corpus-world'
 import { rngOf, type Rng } from './rng'
 
 export const THREAD = toThreadId('thread-1')
