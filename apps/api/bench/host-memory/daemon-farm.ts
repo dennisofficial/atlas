@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -60,9 +59,9 @@ const startOne = async (args: { sessionId: string; secret: string; root: string 
 }
 
 const main = async (): Promise<void> => {
-  const [secret, ...sessionIds] = process.argv.slice(2)
-  if (secret === undefined) throw new Error('usage: daemon-farm.ts <secret> <sessionId>...')
-  const root = mkdtempSync(join(tmpdir(), 'atlas-host-bench-farm-'))
+  const [secret, root, ...sessionIds] = process.argv.slice(2)
+  if (secret === undefined || root === undefined)
+    throw new Error('usage: daemon-farm.ts <secret> <root> <sessionId>...')
   const urls: Record<string, string> = {}
   for (const sessionId of sessionIds) urls[sessionId] = await startOne({ sessionId, secret, root })
   console.log(`FARM ${JSON.stringify(urls)}`)

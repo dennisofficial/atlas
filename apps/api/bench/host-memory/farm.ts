@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { RIG_SECRET } from '../../src/agent/testing/fault-rig'
@@ -8,8 +10,9 @@ const FARM_START_TIMEOUT_MS = 120_000
 export type Farm = { urls: Record<string, string>; stop(): void }
 
 export const startFarm = async (sessionIds: readonly string[]): Promise<Farm> => {
+  const root = mkdtempSync(join(tmpdir(), 'atlas-host-bench-farm-'))
   const child = Bun.spawn({
-    cmd: ['bun', join(import.meta.dir, 'daemon-farm.ts'), RIG_SECRET, ...sessionIds],
+    cmd: ['bun', join(import.meta.dir, 'daemon-farm.ts'), RIG_SECRET, root, ...sessionIds],
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'inherit',
@@ -27,10 +30,15 @@ export const startFarm = async (sessionIds: readonly string[]): Promise<Farm> =>
       reader.releaseLock()
       return {
         urls: JSON.parse(line.slice(FARM_PREFIX.length)) as Record<string, string>,
-        stop: () => child.kill('SIGKILL'),
+        stop: () => stopFarm({ child, root }),
       }
     }
   }
-  child.kill('SIGKILL')
+  stopFarm({ child, root })
   throw new Error(`daemon farm did not start: ${seen}`)
+}
+
+const stopFarm = (args: { child: { kill(signal: string): void }; root: string }): void => {
+  args.child.kill('SIGKILL')
+  rmSync(args.root, { recursive: true, force: true })
 }
