@@ -104,6 +104,18 @@ describe('rowOfServer', () => {
   })
 })
 
+describe('rowOfServer icon', () => {
+  const icon = { light: 'https://api.test/v1/mcp-icons/a.png' }
+
+  it('carries the icon the server resolved', () => {
+    expect(rowOfServer({ ...PROXIED_SERVER, icon }).icon).toEqual(icon)
+  })
+
+  it('has no icon key when the server resolved none', () => {
+    expect('icon' in rowOfServer(PROXIED_SERVER)).toBe(false)
+  })
+})
+
 describe('targetOf', () => {
   it('reads a command line or a url, and nothing for a server without a transport', () => {
     expect(targetOf({ kind: EMcpTransportKind.Stdio, command: 'bunx', args: ['tool'] })).toBe(

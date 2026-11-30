@@ -133,6 +133,18 @@ describe('mcp mapping', () => {
   })
 })
 
+describe('mcp server icons', () => {
+  it('carries the wire icon onto the row', () => {
+    const icon = { dark: 'https://api.test/v1/mcp-icons/a.png' }
+
+    expect(toMcpServer({ name: 's', updatedAt: 'x', icon }).icon).toEqual(icon)
+  })
+
+  it('has no icon when the wire has none', () => {
+    expect('icon' in toMcpServer({ name: 's', updatedAt: 'x' })).toBe(false)
+  })
+})
+
 describe('models settings', () => {
   it('reads defaults as followers on the harness keys', () => {
     const draft = modelsDraftFrom(new Map())

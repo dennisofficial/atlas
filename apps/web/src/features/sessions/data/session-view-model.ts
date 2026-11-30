@@ -11,6 +11,7 @@ import {
   type PreviewItem,
 } from '@dltech/atlas-plugin-services/client'
 import type { ServiceRow } from '@dltech/atlas-plugin-services/core'
+import { mcpIconsOfView, type McpServerIcon } from '@dltech/atlas-plugin-mcp/client'
 import { planOfView } from '@dltech/atlas-plugin-sessions/client'
 import { shellRosterOf, shellsOfView, type ShellRoster } from '@dltech/atlas-plugin-shells/client'
 import type { ShellRow } from '@dltech/atlas-plugin-shells/core'
@@ -40,6 +41,7 @@ export type SessionViewModel = {
   crewRows: readonly CrewRow[]
   agentRows: readonly CrewRow[]
   previews: readonly PreviewItem[]
+  mcpIcons: ReadonlyMap<string, McpServerIcon>
   plan: readonly PlanTask[]
   context: SessionContextModel | null
   spend: SpendTally | null
@@ -150,6 +152,7 @@ export const sessionViewModelOf = (view: SessionViewOutput | undefined): Session
       crewRows: [],
       agentRows: [],
       previews: [],
+      mcpIcons: new Map(),
       plan: [],
       context: null,
       spend: null,
@@ -175,6 +178,7 @@ export const sessionViewModelOf = (view: SessionViewOutput | undefined): Session
     crewRows: subagentRows,
     agentRows,
     previews: previewsOfView(view.pluginViews),
+    mcpIcons: mcpIconsOfView(view.pluginViews),
     plan: planOfView(view.pluginViews),
     context: contextOfView(view),
     spend: view.spend.tally,

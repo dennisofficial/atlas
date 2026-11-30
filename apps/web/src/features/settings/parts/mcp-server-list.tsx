@@ -2,6 +2,7 @@
 
 import { EllipsisIcon, PlugIcon } from 'lucide-react'
 
+import { McpServerMark } from '@dltech/atlas-ui/ai/mcp-server-mark'
 import { Badge } from '@dltech/atlas-ui/components/badge'
 import { Button } from '@dltech/atlas-ui/components/button'
 import {
@@ -56,6 +57,7 @@ export function McpServerList({
           key={server.id}
           title={
             <>
+              <McpServerMark server={server.id} icon={server.icon} />
               <Mono className="text-sm">{server.id}</Mono>
               <Badge variant="outline">{server.transport}</Badge>
               {server.proxy === true ? <Badge variant="outline">Mac</Badge> : null}

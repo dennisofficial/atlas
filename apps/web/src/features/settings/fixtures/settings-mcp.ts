@@ -1,3 +1,5 @@
+import type { McpServerIconWire } from '@dltech/atlas-wire/web'
+
 export enum EMcpTransport {
   Stdio = 'stdio',
   Http = 'http',
@@ -9,6 +11,7 @@ export type McpServer = {
   target: string
   enabled: boolean
   proxy?: boolean | undefined
+  icon?: McpServerIconWire | undefined
 }
 
 export const PERSONAL_MCP_SERVERS: McpServer[] = [

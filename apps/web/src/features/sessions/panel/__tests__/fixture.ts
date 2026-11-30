@@ -136,6 +136,7 @@ export const viewModelFixture = (overrides: Partial<SessionViewModel> = {}): Ses
   crewRows: [],
   agentRows: [],
   previews: [],
+  mcpIcons: new Map(),
   plan: [],
   context: null,
   spend: null,

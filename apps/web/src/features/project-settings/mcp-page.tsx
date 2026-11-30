@@ -1,9 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowUpRightIcon, EllipsisIcon, GlobeIcon, PlugIcon, TerminalIcon } from 'lucide-react'
+import { ArrowUpRightIcon, EllipsisIcon, PlugIcon } from 'lucide-react'
 
-import { EMcpTransportKind } from '@dltech/atlas-wire/web'
+import { McpServerMark } from '@dltech/atlas-ui/ai/mcp-server-mark'
 import { Badge } from '@dltech/atlas-ui/components/badge'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { CardRow } from '@dltech/atlas-ui/components/card'
@@ -54,16 +54,14 @@ function ServerRow({
   onRemove: () => void
   auth: McpOauth | null
 }) {
-  const TransportIcon = server.kind === EMcpTransportKind.Stdio ? TerminalIcon : GlobeIcon
   const connected = auth === null || !server.enabled ? undefined : auth.cloudServer(server.id)
   return (
     <CardRow className={cn('flex-row items-center', !server.enabled && 'opacity-60')}>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-        <TransportIcon className="size-4" />
-      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-center gap-2">
+          <McpServerMark server={server.id} icon={server.icon} />
           <span className="font-mono text-sm font-medium">{server.id}</span>
+          <Badge variant="outline">{server.kind}</Badge>
           {server.proxy === true ? <Badge variant="outline">Mac</Badge> : null}
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground/40" />
@@ -124,15 +122,12 @@ function InheritedMcp({ scope }: { scope: SettingsScope }) {
         const row = rowOfServer(item)
         return (
           <InheritedRow key={item.name} shadow={item.overriddenBy}>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-              {row.kind === EMcpTransportKind.Stdio ? (
-                <TerminalIcon className="size-4" />
-              ) : (
-                <GlobeIcon className="size-4" />
-              )}
-            </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="font-mono text-sm font-medium">{item.name}</span>
+              <span className="flex items-center gap-2">
+                <McpServerMark server={item.name} icon={row.icon} />
+                <span className="font-mono text-sm font-medium">{item.name}</span>
+                <Badge variant="outline">{row.kind}</Badge>
+              </span>
               <span className="truncate font-mono text-xs text-muted-foreground">{row.target}</span>
             </div>
             <SourceLabel source={source} />

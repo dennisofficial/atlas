@@ -1,7 +1,7 @@
 'use client'
 
 import { EReturnResult, type ReturnOutcome } from '@dltech/atlas-core'
-import { CircleCheckIcon, CircleXIcon, LogInIcon } from 'lucide-react'
+import { CircleCheckIcon, CircleXIcon } from 'lucide-react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
 import {
@@ -17,6 +17,7 @@ import { useCardOutcome } from '@/features/auth/browser-return'
 import type { SignInItem } from '../data/transcript-items'
 import { beginSignIn } from '../sign-in/begin-sign-in'
 import { useSignInRetry } from '../sign-in/sign-in-retry'
+import { TranscriptMcpMark } from './mcp-icons'
 
 const NEW_TAB = 'opens in a new tab'
 
@@ -78,7 +79,7 @@ export function TranscriptSignIn({ item }: { item: SignInItem }) {
     <Trace>
       <TraceLine>
         <TraceIcon>
-          <LogInIcon />
+          <TranscriptMcpMark server={item.subject} />
         </TraceIcon>
         <TraceTitle>{item.title} needs a sign-in</TraceTitle>
         <TraceDescription>{NEW_TAB}</TraceDescription>
