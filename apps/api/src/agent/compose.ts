@@ -25,6 +25,7 @@ import { envSecretsReader } from './config/env-secrets'
 import { projectFilesSourceOf } from './config/project-files'
 import { mcpControlPort } from './config/mcp-control'
 import type { MacLink } from './mac-link/port'
+import type { McpIconService } from './mcp-icons/mcp-icon-service'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { hostFoldVersionOf } from './host-fold-version'
 import { composedPluginsOf, hostViewsOfComposed } from './registered-plugins'
@@ -82,6 +83,7 @@ export type ComposeAgentHostArgs = {
   presence: HostPresence
   control: PodControlClient
   macLink: MacLink
+  icons?: McpIconService | undefined
   dispatcher: JobsProjectDispatcher
   notify?: NotifyDispatch | undefined
   parkArchived?: ParkArchivedPod | undefined
@@ -93,7 +95,7 @@ export type ComposeAgentHostArgs = {
 
 export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
   const timers = args.timers ?? { now: () => Date.now(), ...systemTimers }
-  const mcpControl = mcpControlPort({ env: args.env, macLink: args.macLink })
+  const mcpControl = mcpControlPort({ env: args.env, macLink: args.macLink, icons: args.icons })
   const cipher = new SecretCipher(args.env.secretsEncryptionKey)
   const terminalDemand = new TerminalDemand()
   const panelDemand = new PanelDemand()

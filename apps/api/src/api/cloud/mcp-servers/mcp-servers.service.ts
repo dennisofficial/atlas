@@ -1,7 +1,9 @@
 import { EConfigLayer, type LayerItems } from '@dltech/atlas-core'
-import { BadRequestException, Injectable } from '@nestjs/common'
+import { iconHostOf } from '@dltech/atlas-plugin-mcp/core'
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common'
 import { db, type Row } from '@dltech/atlas-db'
 import { EMcpServerScope, type McpServerLayers } from '@dltech/atlas-wire'
+import { MCP_ICONS, type McpIconService } from '../../../agent'
 import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { PERSONAL_LAYER_OWNER } from '../../../_lib/config-layers/layer-owner'
@@ -10,8 +12,16 @@ import { GroupsService } from '../project-groups/project-groups.service'
 import { ProjectsService } from '../projects/projects.service'
 import { openMcpServer, sealMcpSpec } from './mcp-sealed'
 import { putCloudServer } from './mcp-servers-put'
-import type { McpServerDto, McpSpec, McpSpecDraft, McpTransport } from './mcp-servers.types'
+import type {
+  McpServerDto,
+  McpServerIconDto,
+  McpSpec,
+  McpSpecDraft,
+  McpTransport,
+} from './mcp-servers.types'
 import { EMcpTransportKind } from './mcp-servers.types'
+
+export type McpServerIcons = Pick<McpIconService, 'iconsOfHosts'>
 
 const NAME_PATTERN = /^[a-zA-Z0-9_-]+$/
 
@@ -117,6 +127,9 @@ export class McpServersService {
     private readonly cipher: SecretCipherService,
     private readonly projects: ProjectsService,
     private readonly groups: GroupsService,
+    @Optional()
+    @Inject(MCP_ICONS)
+    private readonly icons: McpServerIcons | null = null,
   ) {}
 
   async list(args: Scope & { userId: string }): Promise<McpServerDto[]> {
@@ -217,7 +230,25 @@ export class McpServersService {
       .where(args.owner)
       .orderBy((row) => row.name.asc())
       .all()
-    return rows.map((row) => this.toServerDto(row))
+    const servers = rows.map((row) => ({ row, dto: this.toServerDto(row) }))
+    const hostOf = (server: (typeof servers)[number]): string | undefined =>
+      server.row.iconHost ??
+      iconHostOf({
+        url:
+          server.dto.transport?.kind === EMcpTransportKind.Http
+            ? server.dto.transport.url
+            : undefined,
+      })
+    const hosts = servers.flatMap((server) => hostOf(server) ?? [])
+    const icons =
+      hosts.length === 0 || this.icons === null
+        ? new Map<string, McpServerIconDto>()
+        : await this.icons.iconsOfHosts(hosts, { ownerKey: Object.values(args.owner).join(':') })
+    return servers.map((server) => {
+      const host = hostOf(server)
+      const icon = host === undefined ? undefined : icons.get(host)
+      return icon === undefined ? server.dto : { ...server.dto, icon }
+    })
   }
 
   private toServerDto(row: Pick<Row<'McpServer'>, 'sealedSpec' | 'updatedAt'>): McpServerDto {

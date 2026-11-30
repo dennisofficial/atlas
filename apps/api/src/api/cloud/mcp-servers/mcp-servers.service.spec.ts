@@ -247,4 +247,57 @@ describe('McpServersService', () => {
       kind: 'http',
     })
   })
+  it('list carries the icon of the http url host and of the host a stdio server reported', async () => {
+    const wanted: string[][] = []
+    const icon = { light: 'https://api.test/v1/mcp-icons/a.png' }
+    service = mcpServersServiceOf(
+      new SecretCipherService(new EnvService({ SECRETS_ENCRYPTION_KEY: HEX_KEY })),
+      {
+        iconsOfHosts: async (hosts) => {
+          wanted.push([...hosts])
+          return new Map([
+            ['mcp.example.com', icon],
+            ['stdio.example.com', icon],
+          ])
+        },
+      },
+    )
+    await service.put({
+      scope: EMcpServerScope.Personal,
+      userId: USER_A,
+      name: 'remote',
+      spec: { transport: httpTransport() },
+    })
+    await service.put({
+      scope: EMcpServerScope.Personal,
+      userId: USER_A,
+      name: 'local',
+      spec: { transport: stdioTransport() },
+    })
+    await db.execute(
+      db.raw
+        .sql`UPDATE "McpServer" SET "iconHost" = ${'stdio.example.com'} WHERE "name" = ${'local'}`
+        .affectedCount()
+        .build(),
+    )
+
+    const listed = await service.list({ scope: EMcpServerScope.Personal, userId: USER_A })
+
+    expect(listed.map((server) => [server.name, server.icon])).toEqual([
+      ['local', icon],
+      ['remote', icon],
+    ])
+    expect(wanted).toHaveLength(1)
+  })
+
+  it('list leaves icon off a server with no known host', async () => {
+    await service.put({
+      scope: EMcpServerScope.Personal,
+      userId: USER_A,
+      name: 'local',
+      spec: { transport: stdioTransport() },
+    })
+    const [server] = await service.list({ scope: EMcpServerScope.Personal, userId: USER_A })
+    expect(server?.icon).toBeUndefined()
+  })
 })

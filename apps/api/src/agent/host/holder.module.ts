@@ -41,6 +41,7 @@ import { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { ControlModule } from './control.module'
 import { contextDirOf } from '../runtime/session-paths'
 import { HostWatchService } from './host-watch-service'
+import type { McpIconService } from '../mcp-icons/mcp-icon-service'
 import type { MediaSignerSource } from './media-signer-source'
 import { RuntimeModule } from './runtime.module'
 import { USAGE } from './tokens'
@@ -54,6 +55,7 @@ import {
   HOST_BUS,
   HOST_WATCH,
   LOG,
+  MCP_ICONS,
   MEDIA_SIGNER,
   MODEL_TOKENS,
   POD_CALL_BUS,
@@ -95,6 +97,7 @@ const holderProvider: Provider = {
     analytics: ProductAnalytics,
     usage: UsageService,
     podCallBus: PodCallBus,
+    icons: McpIconService,
   ): SessionHolder =>
     composeAgentHost({
       env,
@@ -118,6 +121,7 @@ const holderProvider: Provider = {
       traceFor,
       analytics,
       podCallBus,
+      icons,
       notify: notifyDispatchOf({ dispatcher }),
       parkArchived: parkArchivedDispatchOf({ plane, dispatcher, log }),
       podDiskGrow: podDiskGrowOf({ plane, dispatcher }),
@@ -152,6 +156,7 @@ const holderProvider: Provider = {
     PRODUCT_ANALYTICS,
     USAGE,
     POD_CALL_BUS,
+    MCP_ICONS,
   ],
 }
 

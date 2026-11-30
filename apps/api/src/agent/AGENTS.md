@@ -27,6 +27,7 @@ no tiers of its own. A service holds only `DOTENV_PRIVATE_KEY_PRODUCTION_ENC`. A
 | `ATLAS_DAEMON_BUNDLE`    | no       | `apps/daemon/bin/daemon.js`          |
 | `BLOB_READ_WRITE_TOKEN`  | no       | —                                    |
 | `JINA_API_KEY`           | no       | — (`web_search` answers it has none) |
+| `CONTEXT_DEV_API_KEY`    | no       | — (MCP icons skip the brand lookup)  |
 | `AGENT37_API_KEY`        | no       | —                                    |
 | `AGENT37_TEMPLATE_ID`    | no       | —                                    |
 | `AGENT37_CPU`            | no       | 2                                    |

@@ -3,6 +3,7 @@ import { type DaemonEvent, ECallStatus, EDaemonCapability } from '@dltech/atlas-
 
 import type { McpStdioTransport } from '../core'
 import { exitReasonOf, requestCall, type Exit } from './request'
+import { serverInfoOf } from './server-info'
 import {
   asRecord,
   callResultOf,
@@ -63,7 +64,12 @@ export class StdioClient implements McpTransportClient {
     await this.notify('notifications/initialized')
     const tools = await this.listTools()
     const instructions = initialized?.['instructions']
-    return { tools, ...(typeof instructions === 'string' ? { instructions } : {}) }
+    const serverInfo = serverInfoOf(initialized)
+    return {
+      tools,
+      ...(typeof instructions === 'string' ? { instructions } : {}),
+      ...(serverInfo === undefined ? {} : { serverInfo }),
+    }
   }
 
   detach(): void {

@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8e15fa19dbb629d78f0deb7c6ce0b199778b47e1d06206bfac5cfc1cdeb52bef'>;
+  StorageHashBase<'20f8f5370ea249f82e4013cdfc56f8c4d64df85b7817a0be6c26c9751f5e599c'>;
 export type ExecutionHash =
-  ExecutionHashBase<'3c4422710a7aa202799c3a1bdb7606889aa21245366aeec49d4c564436418384'>;
+  ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -790,6 +790,17 @@ export namespace Models {
     session: public_Session;
     readonly [RelationKeys]?: 'session';
   };
+  export type public_McpIcon = {
+    createdAt: FieldOutputTypes['public']['McpIcon']['createdAt'];
+    darkFile: FieldOutputTypes['public']['McpIcon']['darkFile'];
+    host: FieldOutputTypes['public']['McpIcon']['host'];
+    lightFile: FieldOutputTypes['public']['McpIcon']['lightFile'];
+    outcome: FieldOutputTypes['public']['McpIcon']['outcome'];
+    resolvedAt: FieldOutputTypes['public']['McpIcon']['resolvedAt'];
+    sourceRef: FieldOutputTypes['public']['McpIcon']['sourceRef'];
+    updatedAt: FieldOutputTypes['public']['McpIcon']['updatedAt'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_McpOauthPending = {
     completedAt: FieldOutputTypes['public']['McpOauthPending']['completedAt'];
     createdAt: FieldOutputTypes['public']['McpOauthPending']['createdAt'];
@@ -808,6 +819,7 @@ export namespace Models {
   export type public_McpServer = {
     createdAt: FieldOutputTypes['public']['McpServer']['createdAt'];
     groupId: FieldOutputTypes['public']['McpServer']['groupId'];
+    iconHost: FieldOutputTypes['public']['McpServer']['iconHost'];
     id: FieldOutputTypes['public']['McpServer']['id'];
     name: FieldOutputTypes['public']['McpServer']['name'];
     oauthGeneration: FieldOutputTypes['public']['McpServer']['oauthGeneration'];
@@ -1499,6 +1511,7 @@ export declare const models: {
     Host: Models.public_Host;
     InboxEntry: Models.public_InboxEntry;
     Lease: Models.public_Lease;
+    McpIcon: Models.public_McpIcon;
     McpOauthPending: Models.public_McpOauthPending;
     McpServer: Models.public_McpServer;
     Media: Models.public_Media;
@@ -4951,6 +4964,66 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly McpIcon: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly darkFile: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly host: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lightFile: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly outcome: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly resolvedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly sourceRef: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['host'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly McpOauthPending: {
               columns: {
                 readonly completedAt: {
@@ -5074,6 +5147,12 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly groupId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly iconHost: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -8751,6 +8830,7 @@ type ContractBase = Omit<
       readonly model: 'InboxEntry';
     };
     readonly Lease: { readonly namespace: 'public' & NamespaceId; readonly model: 'Lease' };
+    readonly McpIcon: { readonly namespace: 'public' & NamespaceId; readonly model: 'McpIcon' };
     readonly McpOauthPending: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'McpOauthPending';
@@ -11755,6 +11835,69 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly McpIcon: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly darkFile: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly host: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lightFile: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly outcome: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly resolvedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly sourceRef: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'McpIcon';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly darkFile: { readonly column: 'darkFile' };
+                readonly host: { readonly column: 'host' };
+                readonly lightFile: { readonly column: 'lightFile' };
+                readonly outcome: { readonly column: 'outcome' };
+                readonly resolvedAt: { readonly column: 'resolvedAt' };
+                readonly sourceRef: { readonly column: 'sourceRef' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
           readonly McpOauthPending: {
             readonly fields: {
               readonly completedAt: {
@@ -11861,6 +12004,10 @@ type ContractBase = Omit<
                 };
               };
               readonly groupId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly iconHost: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -11993,6 +12140,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly groupId: { readonly column: 'groupId' };
+                readonly iconHost: { readonly column: 'iconHost' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly oauthGeneration: { readonly column: 'oauthGeneration' };
@@ -15929,6 +16077,15 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'GroupSetting';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'McpIcon';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

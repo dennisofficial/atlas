@@ -30,6 +30,23 @@ const clientOf = (args: {
 const thrownOf = async (run: Promise<unknown>): Promise<unknown> =>
   await run.catch((error: unknown) => error)
 
+describe('a stdio connection', () => {
+  it('carries the serverInfo of the initialize result', async () => {
+    const daemon = fakeDaemon({
+      [serverId]: {
+        serverInfo: { name: 'docs', icons: [{ src: 'https://docs.test/i.png', theme: 'light' }] },
+      },
+    })
+
+    const connection = await clientOf({ daemon }).connect()
+
+    expect(connection.serverInfo).toEqual({
+      name: 'docs',
+      icons: [{ src: 'https://docs.test/i.png', theme: 'light' }],
+    })
+  })
+})
+
 describe('a stdio tool call', () => {
   it('goes through mcp.request when the daemon advertises it', async () => {
     const daemon = fakeDaemon({}, requestCapable)

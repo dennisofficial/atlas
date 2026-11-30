@@ -1,6 +1,7 @@
 import { EMcpToken, type McpToken } from '@dltech/atlas-plugin-sdk'
 
 import type { McpHttpTransport } from '../core'
+import { serverInfoOf } from './server-info'
 import {
   asRecord,
   callResultOf,
@@ -61,7 +62,12 @@ export class HttpClient implements McpTransportClient {
     await this.notify({ method: 'notifications/initialized' })
     const tools = toolsOf(await this.request({ method: 'tools/list' }))
     const instructions = initialized?.['instructions']
-    return { tools, ...(typeof instructions === 'string' ? { instructions } : {}) }
+    const serverInfo = serverInfoOf(initialized)
+    return {
+      tools,
+      ...(typeof instructions === 'string' ? { instructions } : {}),
+      ...(serverInfo === undefined ? {} : { serverInfo }),
+    }
   }
 
   async callTool(args: { name: string; input: unknown }): Promise<McpCallResult> {

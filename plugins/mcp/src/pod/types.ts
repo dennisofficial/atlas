@@ -1,3 +1,5 @@
+import type { PodMcpServerInfo } from '@dltech/atlas-plugin-sdk'
+
 export type McpToolAnnotations = {
   readOnlyHint?: boolean | undefined
   destructiveHint?: boolean | undefined
@@ -18,6 +20,7 @@ export type McpCallResult = {
 
 export type McpConnection = {
   instructions?: string | undefined
+  serverInfo?: PodMcpServerInfo | undefined
   tools: readonly McpToolInfo[]
 }
 

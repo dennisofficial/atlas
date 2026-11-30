@@ -1,7 +1,7 @@
 import type { HookChainArgs } from '@dltech/atlas-agent'
 import type { TranscriptEntryFold } from '@dltech/atlas-client/transcript'
 import type { CommandHandler, ControlCommandHandler } from '@dltech/atlas-commands'
-import { EClassifierFault } from '@dltech/atlas-core'
+import { EClassifierFault, type EDefinitionOrigin } from '@dltech/atlas-core'
 import type {
   ClassifierCallContext,
   ClassifierOutcome,
@@ -86,8 +86,33 @@ export type McpToken =
   | { kind: EMcpToken.Refused; reason: string }
   | { kind: EMcpToken.Unavailable; reason: string }
 
+export type PodMcpIconRef = {
+  src: string
+  mimeType?: string | undefined
+  sizes?: readonly string[] | undefined
+  theme?: 'light' | 'dark' | undefined
+}
+
+export type PodMcpServerInfo = {
+  name?: string | undefined
+  title?: string | undefined
+  websiteUrl?: string | undefined
+  icons?: readonly PodMcpIconRef[] | undefined
+}
+
+export type PodMcpIcon = {
+  light?: string | undefined
+  dark?: string | undefined
+}
+
 export type PodMcpControl = {
   token(args: { name: string; url: string }): Promise<McpToken>
+  icon(args: {
+    name: string
+    layer?: EDefinitionOrigin | undefined
+    url?: string | undefined
+    serverInfo?: PodMcpServerInfo | undefined
+  }): Promise<PodMcpIcon | undefined>
   begin(args: { name: string; url: string }): Promise<McpSignInBegin>
   proxy(args: {
     name: string
@@ -99,6 +124,7 @@ export type PodMcpControl = {
 export const EMPTY_MCP_CONTROL: PodMcpControl = {
   token: async () => ({ kind: EMcpToken.SignIn }),
   begin: async () => ({ ok: false, reason: 'this session cannot start an MCP sign-in' }),
+  icon: async () => undefined,
   proxy: async () => {
     throw new MacOfflineError()
   },

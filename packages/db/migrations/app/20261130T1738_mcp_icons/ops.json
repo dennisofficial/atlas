@@ -1,0 +1,95 @@
+[
+  {
+    "id": "table.McpIcon",
+    "label": "Create table \"McpIcon\"",
+    "summary": "Creates table \"McpIcon\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "McpIcon"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"McpIcon\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"McpIcon\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"McpIcon\"",
+        "sql": "CREATE TABLE \"public\".\"McpIcon\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"darkFile\" text,\n  \"host\" text NOT NULL,\n  \"lightFile\" text,\n  \"outcome\" text NOT NULL,\n  \"resolvedAt\" timestamptz(3) NOT NULL,\n  \"sourceRef\" text,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"host\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"McpIcon\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"McpIcon\"",
+          "r",
+          "p"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.McpServer.iconHost",
+    "label": "Add column \"iconHost\" to \"McpServer\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "iconHost",
+        "table": "McpServer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"iconHost\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "iconHost"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"iconHost\"",
+        "sql": "ALTER TABLE \"public\".\"McpServer\" ADD COLUMN \"iconHost\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"iconHost\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "iconHost"
+        ]
+      },
+      {
+        "description": "verify column \"iconHost\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "McpServer",
+          "iconHost",
+          "text"
+        ]
+      }
+    ]
+  }
+]

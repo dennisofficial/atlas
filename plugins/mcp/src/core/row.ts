@@ -11,6 +11,13 @@ export enum EMcpViewStatus {
 
 export const mcpTransportKindSchema = z.enum(['stdio', 'http'])
 
+export const mcpServerIconSchema = z.object({
+  light: z.string().url().optional(),
+  dark: z.string().url().optional(),
+})
+
+export type McpServerIcon = z.infer<typeof mcpServerIconSchema>
+
 export const mcpServerRowSchema = z.object({
   name: z.string().min(1),
   transport: mcpTransportKindSchema.nullable(),
@@ -18,6 +25,7 @@ export const mcpServerRowSchema = z.object({
   toolCount: z.number().int().min(0),
   reason: z.string().optional(),
   layer: z.enum(EDefinitionOrigin),
+  icon: mcpServerIconSchema.optional(),
 })
 
 export type McpServerRow = z.infer<typeof mcpServerRowSchema>
