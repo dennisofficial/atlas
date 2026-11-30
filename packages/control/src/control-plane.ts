@@ -70,7 +70,7 @@ import {
   type SessionBusyRead,
   type SessionViewRead,
 } from './session-view-read'
-import { readEventsIn, type ReadEventsPage } from './read-events'
+import { readEventsIn, type ReadEventsPage, type ReadEventsTimings } from './read-events'
 import { readTailBaseIn, TAIL_BASE_ATTEMPTS, type TailBase } from './tail-base'
 import { runRoutineIn, type RunRoutineParams, type RunRoutineResult } from './routine-ops'
 import {
@@ -125,7 +125,7 @@ export type ControlPlaneParams = {
   targetStates?: SubscriptionTargetStates | undefined
 }
 
-export type { ReadEventsPage } from './read-events'
+export type { ReadEventsPage, ReadEventsTimings } from './read-events'
 
 const clampLimit = (limit: number): number => Math.max(1, Math.min(limit, MAX_READ_LIMIT))
 const clampSessionLimit = (limit: number): number =>
@@ -610,6 +610,7 @@ export class ControlPlane {
     hiddenTypes?: readonly RecordEventType[] | undefined
     onlyTypes?: readonly RecordEventType[] | undefined
     maxBytes?: number | undefined
+    timings?: ReadEventsTimings | undefined
   }): Promise<ReadEventsPage> {
     const limit = clampLimit(params.limit)
     return this.store.transact(async (tx) => {
@@ -624,6 +625,7 @@ export class ControlPlane {
         onlyTypes: params.onlyTypes,
         maxBytes: params.maxBytes,
         eventSchema: this.eventSchema,
+        timings: params.timings,
       })
     })
   }

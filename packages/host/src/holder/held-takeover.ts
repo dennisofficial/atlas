@@ -14,6 +14,7 @@ import type { SessionRuntime } from './ports'
 import type { LeaseLostError } from './record/lease-lost-error'
 import { SessionRecord } from './record/record-adapter'
 import { RecordCache } from './record/record-cache'
+import type { RecordLoadReport } from './record/record-load-meter'
 import { spawnerOf } from './spawner-of'
 
 type Timed<T> = { value: T; ms: number }
@@ -42,6 +43,28 @@ const timed = async <T>(deps: HeldSessionDeps, work: () => Promise<T>): Promise<
 const msOf = (timings: Readonly<Record<string, number>>): Record<string, number> =>
   Object.fromEntries(Object.entries(timings).map(([key, ms]) => [`${key}Ms`, ms]))
 
+const recordTimingsOf = (report: RecordLoadReport | undefined): Record<string, number> =>
+  report === undefined
+    ? {}
+    : {
+        recordRead: report.readMs,
+        recordDecode: report.decodeMs,
+        recordBlob: report.blobMs,
+        recordRebuild: report.rebuildMs,
+        recordHead: report.headMs,
+      }
+
+const recordFieldsOf = (report: RecordLoadReport | undefined): Record<string, string | number> =>
+  report === undefined
+    ? {}
+    : {
+        recordPath: report.path,
+        recordEvents: report.events,
+        recordPages: report.pages,
+        recordBlobs: report.blobs,
+        recordBlobBytes: report.blobBytes,
+      }
+
 const firstStepFieldsOf = (
   first: TakeOverFirstStep,
 ): Pick<SpanFields, 'firstAction' | 'promptWaiting' | 'preparedBefore'> => ({
@@ -59,6 +82,7 @@ export class TakeOver {
   private turnLogged = false
   private configMs = 0
   private recordMs = 0
+  private recordReport: RecordLoadReport | undefined
   private logged = false
   private readonly laps = new Map<ETakeoverLap, number>()
 
@@ -134,15 +158,17 @@ export class TakeOver {
         return result.value
       }),
       timed(deps, () =>
-        RecordCache.load({
+        RecordCache.loadMeasured({
           plane: deps.plane,
           threadId: args.threadId,
           resume: deps.recordResume,
+          now: () => deps.timers.now(),
           ...(deps.log === undefined ? {} : { log: deps.log }),
         }),
       ).then((result) => {
         this.recordMs = result.ms
-        return result.value
+        this.recordReport = result.value.report
+        return result.value.cache
       }),
     ])
     const record = await SessionRecord.open({
@@ -172,10 +198,11 @@ export class TakeOver {
     const prompt = this.promptOf(first.queuedAt)
     const timings = { ...this.timingsOf(), ...prompt.timings }
     const chosen = { ...firstStepFieldsOf(first), ...prompt.fields }
+    const record = recordFieldsOf(this.recordReport)
     void spanWith(this.trace, {
       name: ESpan.Takeover,
       root: true,
-      fields: { sessionId: this.deps.sessionId, ...chosen, timings },
+      fields: { sessionId: this.deps.sessionId, ...chosen, timings, extra: record },
       run: async () => undefined,
     })
     this.deps.log?.info({
@@ -185,6 +212,7 @@ export class TakeOver {
         source: 'holder.takeover',
         sessionId: this.deps.sessionId,
         ...chosen,
+        ...record,
         ...msOf(timings),
       },
     })
@@ -208,6 +236,7 @@ export class TakeOver {
       claim: this.claimMs,
       config: this.configMs,
       record: this.recordMs,
+      ...recordTimingsOf(this.recordReport),
       ...Object.fromEntries(this.laps),
       firstStep: this.deps.timers.now() - this.startedAt,
     }

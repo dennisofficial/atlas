@@ -7,6 +7,8 @@ import { decodeStoredEvent, decodeVisibility } from './stored-event'
 
 export type ReadEventsPage = { events: RecordEvent[]; next?: number; lastHash?: string | undefined }
 
+export type ReadEventsTimings = { decodeMs: number }
+
 export const INPUT_POSTED = 'input-posted'
 
 const COMMIT_EXTENSION_PAGE = 64
@@ -130,6 +132,7 @@ export const readEventsIn = async (params: {
   onlyTypes?: readonly RecordEventType[] | undefined
   maxBytes?: number | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
+  timings?: ReadEventsTimings | undefined
 }): Promise<ReadEventsPage> => {
   const { tx, row } = params
   const whole = segmentsOf({
@@ -177,7 +180,9 @@ export const readEventsIn = async (params: {
       ? { kept: rows, stoppedEarly: false }
       : boundRowsByBytes(rows, params.maxBytes)
   boundaries.stoppedEarly ||= stoppedEarly
+  const decodeStartedAt = performance.now()
   const events = boundaries.kept.map((stored) => decodeStoredEvent(stored, params.eventSchema))
+  if (params.timings !== undefined) params.timings.decodeMs += performance.now() - decodeStartedAt
   const tail = boundaries.kept[boundaries.kept.length - 1]
   const extended =
     params.onlyTypes === undefined
