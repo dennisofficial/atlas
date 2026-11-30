@@ -31,7 +31,6 @@ import type { PodCrew } from '@dltech/atlas-plugin-sdk'
 
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
-import { foldVersionOfArgs } from './record/record-cache'
 import { RecordOnceLedger } from './record/record-once-ledger'
 import { retryDepsFromTimers } from './timer-sleep'
 
@@ -99,7 +98,6 @@ export const adoptChildrenOf = (args: {
     record: args.record,
     plane: args.deps.plane,
     sessionId: args.deps.sessionId,
-    foldVersion: foldVersionOfArgs({ views: args.deps.pluginViews }),
     threadId: args.threadId,
   })
 

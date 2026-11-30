@@ -1,7 +1,7 @@
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { Pool } from '@dltech/atlas-db'
 
-import { registeredHostViews } from '../../src/agent/registered-plugins'
+import { productionHostViews } from '../../src/agent/testing/production-host-views'
 
 import { seedCheckpoints, type CheckpointSeed } from './checkpoints'
 import { importProdSession, type ImportScope } from './prod-import'
@@ -45,7 +45,7 @@ export const createBenchSession = async (args: {
       plane: args.plane,
       threadIds: imported.threadIds,
       seed: args.checkpoint,
-      views: registeredHostViews,
+      views: productionHostViews,
     })
     return {
       sessionId: imported.sessionId,
@@ -65,7 +65,7 @@ export const createBenchSession = async (args: {
     plane: args.plane,
     threadIds: [threadId],
     seed: args.checkpoint,
-    views: registeredHostViews,
+    views: productionHostViews,
   })
   return { sessionId: args.sessionId, threadId, events: seeded.events, bytes: seeded.bytes }
 }

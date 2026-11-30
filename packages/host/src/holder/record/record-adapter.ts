@@ -20,7 +20,7 @@ import { prepareBatch } from './record-batch'
 import { LeaseLostError } from './lease-lost-error'
 import { postedInputAtsOf, bytesOf } from './record-adapter-parts'
 import { CheckpointWriter, ECheckpointReason } from './checkpoint-writer'
-import { foldVersionOfArgs, RecordCache } from './record-cache'
+import { RecordCache } from './record-cache'
 import { factsOfKindIn } from './record-facts'
 import { type PictureStore } from './record-pictures'
 import { abortErrorOf, type AppendBody } from './append-drafts'
@@ -97,7 +97,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
       plane: args.plane,
       threadId: args.threadId,
       epoch: args.epoch,
-      foldVersion: foldVersionOfArgs(args),
+      foldVersion: cache.foldVersion(),
       source: cache,
       timers: args.timers,
       loadedAtSeq: cache.checkpointAtSeq(),

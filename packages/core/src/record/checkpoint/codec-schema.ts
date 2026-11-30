@@ -11,7 +11,6 @@ const seqSchema = z.number().int().min(0)
 const waitsSchema = z.object({ unresolved: mapOf, latest: mapOf })
 
 export const hostStateSchema = z.object({
-  version: z.number().int(),
   threadId: z.string().optional(),
   atSeq: seqSchema,
   eventsFolded: seqSchema,

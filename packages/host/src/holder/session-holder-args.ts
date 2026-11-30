@@ -34,6 +34,7 @@ export type SessionHolderArgs = {
   commandHandlers?: CommandHandlers | undefined
   podCommands?: readonly PodCommandFactory[] | undefined
   pluginViews?: readonly PluginViewFold[] | undefined
+  foldVersion: string
   controlHandlers?: ControlHandlers | undefined
   control?: PodControlClient | undefined
   mcp?: ((sessionId: string) => PodMcpControl) | undefined

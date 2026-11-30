@@ -1,5 +1,6 @@
 import {
   foldHostState,
+  foldKeyOf,
   initialHostState,
   queuedSinceOf,
   toThreadId,
@@ -10,6 +11,8 @@ import {
 } from '@dltech/atlas-core'
 
 const NO_HASH = '' as LogHead['hash']
+
+let keyWithoutViews: string | undefined
 
 export const fakeEventCache = (args: {
   events: () => readonly RecordEvent[]
@@ -31,6 +34,10 @@ export const fakeEventCache = (args: {
     visibleLoopEvents: () => visibleLoopEvents(args.events()),
     loopEventsAfter: (seq: number) =>
       visibleLoopEvents(args.events()).filter((event) => event.seq > seq),
+    foldVersion: () => {
+      keyWithoutViews ??= foldKeyOf({ views: [] })
+      return keyWithoutViews
+    },
     currentHead: () => ({ seq: args.events().at(-1)?.seq ?? 0, hash: NO_HASH }),
     queuedSince: () => queuedSinceOf(state().pending),
   }

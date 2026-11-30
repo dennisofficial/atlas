@@ -2,11 +2,12 @@ import { describe, expect, it } from 'bun:test'
 
 import { toCallId } from '../../../events/ids'
 import { decodeHostState, digestOf, encodeHostState, encodeHostStateWith } from '../codec'
-import { foldHostState, foldVersionOf, initialHostState } from '../host-state'
+import { foldHostState, initialHostState } from '../host-state'
+import { foldKeyOf } from '../key'
 import { isSeqRef } from '../types'
 import { chainBodies, generateLog } from './log-corpus'
 
-const VERSION = foldVersionOf({ views: [] })
+const VERSION = foldKeyOf({ views: [] })
 
 const encodedOf = (events = generateLog({ seed: 3, turns: 10, edits: true })) => {
   const encoded = encodeHostState(foldHostState({ state: initialHostState, events }))

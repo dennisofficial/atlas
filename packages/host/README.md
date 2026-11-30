@@ -105,12 +105,14 @@ only what it can rebuild or drop.
 
 - `SessionRecord`: the `AgentRecordPort` and `ModelContextPort` over the control plane.
 - `RecordCache`: claims a thread from its newest usable `ThreadCheckpoint` row (verified against
-  the hash chain, its digest and the fold version) and folds only the suffix after it into a
+  the hash chain, its digest and the fold key) and folds only the suffix after it into a
   `HostState`; with no usable row it folds the whole log. It keeps a window of events from
   `windowFloorOf(state)`, loaded after the claim (`ready()`), and `fullEvents()` for the readers
   that need the whole history. `SessionHolderArgs.pluginViews` carries the registered host views:
   the claim, `RecordCache.extend` and the checkpoint fold them into `HostState.pluginViews`, the
-  checkpoint rows are keyed by `foldVersionOf({views})`, and `ctx.view(name)` reads them. A turn
+  checkpoint rows are keyed by `SessionHolderArgs.foldVersion`, the `foldKeyOf({views})` that
+  the composition root computes once from the same views (a `RecordCache` given only `views` derives
+  it itself), and `ctx.view(name)` reads them. A turn
   never hydrates the log; `ctx.history()` does, once per claim, for the plugin readers that name
   it (see the plugin READMEs). The model context (the visible events from the floor) loads on its
   own (`loopsReady()`), so assembly never waits for the holder events below the head. The claim

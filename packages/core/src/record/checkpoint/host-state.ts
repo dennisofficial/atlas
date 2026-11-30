@@ -20,12 +20,9 @@ import * as f16 from './folds/f16-facts'
 import * as f17 from './folds/f17-plugin-views'
 import type { StepInput } from './types'
 
-export const HOST_FOLD_VERSION = 4
-
 const NO_VIEWS: readonly PluginViewFold[] = []
 
 export type HostState = {
-  version: number
   threadId: string | undefined
   atSeq: number
   eventsFolded: number
@@ -49,7 +46,6 @@ export type HostState = {
 }
 
 export const initialHostState: HostState = {
-  version: HOST_FOLD_VERSION,
   threadId: undefined,
   atSeq: 0,
   eventsFolded: 0,
@@ -82,7 +78,6 @@ const stepWith = (args: {
   const threadId = state.threadId ?? event.threadId
   const loop = f02.step(state.loop, input)
   return {
-    version: state.version,
     threadId,
     atSeq: event.seq,
     eventsFolded: state.eventsFolded + 1,
@@ -186,11 +181,4 @@ export const foldHostState = (args: {
       }),
     args.state,
   )
-}
-
-export const foldVersionOf = (args: { views: readonly PluginViewFold[] }): string => {
-  const views = args.views
-    .map((view) => `${view.name}@${view.version ?? 1}`)
-    .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
-  return [`${HOST_FOLD_VERSION}`, ...views].join(':')
 }

@@ -84,8 +84,11 @@ the hashes `session_hash` and `thread_hash`.
 `ctx.view<T>(name)` reads the fold of a host view in constant time and never touches the log. A
 host view is a `PluginViewFold` that a plugin lists in the optional `hostViews` slot (or the core
 lists: `resources` and `latch`, built by `hostViewsOf({ hostViews, resources })`). The host folds
-it with the rest of its state, stores it in the checkpoint and keys the checkpoint by its
-`name@version`, so a change to a fold bumps `version`. By default a view sees the events that
+it with the rest of its state, stores it in the checkpoint and keys the checkpoint by the
+state its fold produces (`foldKeyOf`), so a change to a fold moves the key with no number to bump.
+A view that reads an event the core corpus lacks (a plugin's own event type) lists `probes`, short
+logs whose last event the view folds; the host spec for the registered views fails when a view
+changes nothing in the corpus. By default a view sees the events that
 `ctx.events()` lists; `events: EPluginViewEvents.Visible` limits it to the visible ones. A resource
 that announces events lists their types in `announces`, because the resources view keeps the latest
 digest of each. Keep each state small, JSON-safe and free of `undefined`: it enters the checkpoint.

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { hostFoldVersionOf } from '../host-fold-version'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -120,6 +121,7 @@ describe('the session base across a host restart', () => {
   }): SessionHolder => {
     const timers = { now: () => Date.now(), ...systemTimers }
     return new SessionHolder({
+      foldVersion: hostFoldVersionOf([]),
       presence: makePresence({ url: testDb().url, label: args.label }),
       plane,
       bus,

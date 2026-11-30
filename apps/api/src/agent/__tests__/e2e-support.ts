@@ -13,6 +13,7 @@ import { RandomIds } from '../runtime/random-ids'
 import { SessionHolder, systemTimers } from '@dltech/atlas-host'
 import type { ComposedPlugins } from '@dltech/atlas-plugin-sdk'
 
+import { hostFoldVersionOf } from '../host-fold-version'
 import { hostViewsOfComposed } from '../registered-plugins'
 
 import type { LocalSandboxProvider } from '../testing/local-sandbox-provider'
@@ -146,6 +147,7 @@ export const makeHolder = (args: {
   plugins?: ComposedPlugins | undefined
 }): SessionHolder => {
   const timers = { now: () => Date.now(), ...systemTimers }
+  const pluginViews = args.plugins === undefined ? [] : hostViewsOfComposed(args.plugins)
   return new SessionHolder({
     presence: args.presence,
     plane: args.plane,
@@ -162,7 +164,8 @@ export const makeHolder = (args: {
       launchDirectory: args.launchDirectory ?? E2E_WORKSPACE,
       ...(args.plugins === undefined ? {} : { plugins: args.plugins }),
     }),
-    ...(args.plugins === undefined ? {} : { pluginViews: hostViewsOfComposed(args.plugins) }),
+    pluginViews,
+    foldVersion: hostFoldVersionOf(pluginViews),
     ids: new RandomIds(),
     ...(args.log === undefined ? {} : { log: args.log }),
   })

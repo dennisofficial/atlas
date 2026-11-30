@@ -385,7 +385,8 @@ folded from blob-resolved events, which the append transaction does not have, an
 1 MiB written on every append would break L2. So the holder writes a `ThreadCheckpoint` row at a
 threshold (500 events or 4 MiB), at turn end, at drain and before an idle release, never inside the
 append. The row is a cache that the claim checks against the hash chain (`Event.hash` at `atSeq`),
-the digest of its body and its `foldVersion`. It is never a second record. A rewind or summary in the
+the digest of its body and its `foldVersion`, a hash of what the folds produce over a fixed corpus of
+logs (`foldKeyOf`), so it moves with a fold change and with nothing else. It is never a second record. A rewind or summary in the
 suffix is never folded over; the claim starts from an older row or folds the whole log. A host that
 dies loses at most one threshold of suffix, which the next claim reads.
 
