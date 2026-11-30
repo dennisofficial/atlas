@@ -92,6 +92,7 @@ export type SignInItem = {
   id: string
   text: string
   subject: string
+  title: string
   sessionId: string
   url: string
   result?: 'connected' | 'failed' | undefined
@@ -179,6 +180,7 @@ function textItemOf(args: {
         id: entry.key,
         text: entry.text,
         subject: entry.subject,
+        title: entry.title,
         sessionId: entry.sessionId,
         url: entry.url,
         ...(entry.result === undefined ? {} : { result: entry.result }),

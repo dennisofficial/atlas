@@ -308,6 +308,7 @@ describe('sessionTranscriptOf', () => {
     expect(item).toMatchObject({
       kind: ETranscriptKind.SignIn,
       subject: 'posthog',
+      title: 'PostHog',
       sessionId: 's1',
       result: 'connected',
       text: 'signed in to the posthog MCP server',
@@ -372,6 +373,7 @@ describe('sessionTranscriptOf', () => {
     expect(item).toMatchObject({
       kind: ETranscriptKind.SignIn,
       subject: 'posthog',
+      title: 'PostHog',
       url: 'https://provider.test/authorize?client_id=c',
     })
   })

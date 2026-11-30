@@ -31,6 +31,7 @@ describe('plugin entries on mobile', () => {
       kind: ERowKind.SignIn,
       id: 'f6b04a4f-6776-4473-ada8-8f8615fd1c04:443',
       subject: 'wispr-flow',
+      title: 'Wispr Flow',
       result: undefined,
     })
   })

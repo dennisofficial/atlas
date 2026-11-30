@@ -40,7 +40,7 @@ const PendingSignIn = ({ row }: { row: SignInRow }) => {
       <View style={styles.title}>
         <TraceLine
           icon={<Icon icon={LogIn} size={16} color={theme.mutedForeground} />}
-          title={`${row.subject} needs a sign-in`}
+          title={`${row.title} needs a sign-in`}
         />
       </View>
       <Button
@@ -76,7 +76,7 @@ const FailedSignIn = ({
     <Trace>
       <TraceLine
         icon={<Icon icon={CircleX} size={16} color={theme.destructive} />}
-        title={`Could not sign in to ${row.subject}`}
+        title={`Could not sign in to ${row.title}`}
         status={ETraceStatus.Error}
       />
       {reason === undefined ? null : (
@@ -114,7 +114,7 @@ export const SignInRowView = ({
       <Trace>
         <TraceLine
           icon={<Icon icon={CircleCheck} size={16} color={theme.mutedForeground} />}
-          title={`Signed in to ${row.subject}`}
+          title={`Signed in to ${row.title}`}
         />
       </Trace>
     )

@@ -48,6 +48,7 @@ const itemOf = (extra: Partial<SignInItem> = {}): SignInItem => ({
   id: `card-${(nextId += 1)}`,
   text: `sign in to the posthog MCP server: ${STALE_LINK}`,
   subject: 'posthog',
+  title: 'PostHog',
   sessionId: 'ses_1',
   url: STALE_LINK,
   ...extra,
@@ -103,7 +104,7 @@ describe('the sign-in card', () => {
   it('names the server and offers the sign-in while nothing has answered', async () => {
     const card = await mount()
 
-    expect(card.text()).toContain('posthog needs a sign-in')
+    expect(card.text()).toContain('PostHog needs a sign-in')
     expect(card.text()).toContain('Sign in')
     expect(card.text()).not.toContain('api.byatlas.io')
     await card.unmount()
@@ -158,7 +159,7 @@ describe('the sign-in card', () => {
 
     await card.click('Sign in')
 
-    expect(card.text()).toContain('Signed in to posthog')
+    expect(card.text()).toContain('Signed in to PostHog')
     await card.unmount()
   })
 
@@ -168,7 +169,7 @@ describe('the sign-in card', () => {
 
     await card.click('Sign in')
 
-    expect(card.text()).toContain('Could not sign in to posthog')
+    expect(card.text()).toContain('Could not sign in to PostHog')
     expect(card.text()).toContain('posthog is not configured')
     await card.unmount()
   })
@@ -186,7 +187,7 @@ describe('the sign-in card', () => {
 
     const second = await mount({ item })
 
-    expect(second.text()).toContain('Signed in to posthog')
+    expect(second.text()).toContain('Signed in to PostHog')
     await second.unmount()
   })
 
@@ -199,7 +200,7 @@ describe('the sign-in card', () => {
     })
     const card = await mount({ item })
 
-    expect(card.text()).toContain('Could not sign in to posthog')
+    expect(card.text()).toContain('Could not sign in to PostHog')
     expect(card.text()).toContain('the provider refused the code')
     await card.unmount()
   })
@@ -213,9 +214,9 @@ describe('the sign-in card', () => {
     })
     const card = await mount({ item })
 
-    expect(card.text()).toContain('Could not sign in to posthog')
+    expect(card.text()).toContain('Could not sign in to PostHog')
     expect(card.text()).toContain('denied')
-    expect(card.text()).not.toContain('Signed in to posthog')
+    expect(card.text()).not.toContain('Signed in to PostHog')
     await card.unmount()
   })
 
@@ -224,7 +225,7 @@ describe('the sign-in card', () => {
       item: itemOf({ result: 'connected', text: 'signed in to the posthog MCP server' }),
     })
 
-    expect(card.text()).toContain('Signed in to posthog')
+    expect(card.text()).toContain('Signed in to PostHog')
     expect(card.text()).not.toContain('Sign in')
     await card.unmount()
   })

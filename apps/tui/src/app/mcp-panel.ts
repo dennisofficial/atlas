@@ -12,6 +12,7 @@ import { mcpSignInEntries } from '@dltech/atlas-plugin-mcp/client'
 import {
   MCP_VIEW,
   mcpRosterOfEvents,
+  mcpServerTitleOf,
   mcpServerRowsSchema,
   type McpServerRow,
 } from '@dltech/atlas-plugin-mcp/core'
@@ -131,7 +132,7 @@ export const mcpPanelOf = (args: {
     if (entry.result !== undefined) continue
     rows.push({
       key: `sign-in:${key}`,
-      label: `sign in to ${entry.subject ?? 'the server'}`,
+      label: `sign in to ${entry.title}`,
       detail: entry.url,
       mark: { text: 'link', tone: 'warn' },
     })
@@ -199,7 +200,7 @@ export function useMcpPanel(args: {
           openReturn({
             url: answer.authorizationUrl,
             open: args.openUrl,
-            copy: mcpSignInCopyOf(target.serverName),
+            copy: mcpSignInCopyOf(mcpServerTitleOf(target.serverName)),
           })
           const state = stateOfStartLink(answer.authorizationUrl)
           if (state !== undefined) setSignIn({ state, server: target.serverName })

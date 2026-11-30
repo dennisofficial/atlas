@@ -31,7 +31,7 @@ export const signInCopyOf = (server: string): LoopbackCopy => ({
 
 export const beginSignIn = (args: {
   api: SignInBeginApi
-  entry: Pick<SignInEntry, 'key' | 'sessionId' | 'subject'>
+  entry: Pick<SignInEntry, 'key' | 'sessionId' | 'subject' | 'title'>
   open: (opened: OpenBrowserReturn) => void
   launch: (url: string) => void
 }): Promise<void> =>
@@ -43,7 +43,7 @@ export const beginSignIn = (args: {
         server: args.entry.subject,
         surface: cardSurfaceOf(EReturnSurface.Tui),
       }),
-    open: (url) => args.open({ url, open: args.launch, copy: signInCopyOf(args.entry.subject) }),
+    open: (url) => args.open({ url, open: args.launch, copy: signInCopyOf(args.entry.title) }),
   })
 
 export const useSignInBegin = (api: SignInBeginApi): ((entry: SignInEntry) => void) =>

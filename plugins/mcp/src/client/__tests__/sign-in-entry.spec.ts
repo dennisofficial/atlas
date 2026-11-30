@@ -55,6 +55,7 @@ describe('the sign-in card as a transcript row', () => {
       key: 'e1',
       text: `sign in to the posthog MCP server: ${URL}`,
       subject: 'posthog',
+      title: 'PostHog',
       sessionId: 's1',
       url: URL,
       expiresAt: '2026-11-10T12:10:00.000Z',

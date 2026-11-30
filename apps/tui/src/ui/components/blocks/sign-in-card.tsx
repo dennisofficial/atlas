@@ -29,6 +29,7 @@ export function SignInCard(props: {
 }): React.ReactNode {
   const { entry } = props
   const server = entry.subject
+  const { title: name } = entry
   const outcome = useCardOutcome({ key: entry.key, durable: durableOutcomeOf(entry) })
   const connected = outcome?.result === EReturnResult.Connected
   const failed = outcome?.result === EReturnResult.Failed
@@ -52,10 +53,10 @@ export function SignInCard(props: {
   const mark = connected ? theme.ok : failed ? theme.warn : theme.hint
   const heading = connected ? theme.dim : failed ? theme.warn : theme.meta
   const title = connected
-    ? `Signed in to ${server}`
+    ? `Signed in to ${name}`
     : failed
-      ? `Could not sign in to ${server}`
-      : `${server} needs a sign-in`
+      ? `Could not sign in to ${name}`
+      : `${name} needs a sign-in`
 
   return (
     <box flexDirection="column" marginBottom={1} flexShrink={0} width={props.width}>

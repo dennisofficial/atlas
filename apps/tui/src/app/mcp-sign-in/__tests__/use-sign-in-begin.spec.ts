@@ -20,7 +20,7 @@ const harness = (answer: Answer) => {
           return answer
         },
       },
-      entry: { key, sessionId: 'ses_tui', subject: 'linear' },
+      entry: { key, sessionId: 'ses_tui', subject: 'linear', title: 'Linear' },
       open: (args) => opened.push(args),
       launch: () => undefined,
     })
@@ -38,8 +38,8 @@ describe('beginning an MCP sign-in from a TUI card', () => {
 
     expect(asked).toEqual([{ sessionId: 'ses_tui', server: 'linear', surface: ECardSurface.Tui }])
     expect(opened.map((entry) => entry.url)).toEqual([startLinkOf('st_tui')])
-    expect(opened[0]?.copy.connected).toBe('Signed in to linear')
-    expect(opened[0]?.copy.failed('denied')).toBe('Could not sign in to linear: denied')
+    expect(opened[0]?.copy.connected).toBe('Signed in to Linear')
+    expect(opened[0]?.copy.failed('denied')).toBe('Could not sign in to Linear: denied')
   })
 
   it('shows a connected card without opening anything', async () => {

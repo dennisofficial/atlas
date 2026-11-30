@@ -47,7 +47,7 @@ export function TranscriptSignIn({ item }: { item: SignInItem }) {
           <TraceIcon>
             <CircleCheckIcon />
           </TraceIcon>
-          <TraceTitle>Signed in to {item.subject}</TraceTitle>
+          <TraceTitle>Signed in to {item.title}</TraceTitle>
         </TraceLine>
       </Trace>
     )
@@ -59,7 +59,7 @@ export function TranscriptSignIn({ item }: { item: SignInItem }) {
           <TraceIcon>
             <CircleXIcon />
           </TraceIcon>
-          <TraceTitle>Could not sign in to {item.subject}</TraceTitle>
+          <TraceTitle>Could not sign in to {item.title}</TraceTitle>
           {outcome.reason === undefined ? null : (
             <TraceDescription className="min-w-0 flex-1 truncate">
               {outcome.reason}
@@ -80,7 +80,7 @@ export function TranscriptSignIn({ item }: { item: SignInItem }) {
         <TraceIcon>
           <LogInIcon />
         </TraceIcon>
-        <TraceTitle>{item.subject} needs a sign-in</TraceTitle>
+        <TraceTitle>{item.title} needs a sign-in</TraceTitle>
         <TraceDescription>{NEW_TAB}</TraceDescription>
         <Button size="xs" variant="outline" onClick={handleSignIn}>
           Sign in

@@ -18,8 +18,8 @@ const PAGE_STYLE = [
   '*{box-sizing:border-box}',
   'html,body{height:100%;margin:0}',
   'body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;padding:2rem;text-align:center;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}',
-  'svg{width:40px;height:40px;flex:none}',
-  'main{display:flex;flex-direction:column;gap:.5rem;max-width:26rem}',
+  'svg{width:80px;height:80px;flex:none}',
+  'main{display:flex;flex-direction:column;gap:.75rem;max-width:26rem}',
   'h1{margin:0;font-size:1.125rem;font-weight:500;line-height:1.4;text-wrap:balance}',
   'p{margin:0;font-size:.9375rem;line-height:1.5;color:var(--muted)}',
 ].join('')
