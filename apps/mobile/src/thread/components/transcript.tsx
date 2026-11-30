@@ -37,6 +37,7 @@ import { EmptyTranscript, WorkingFooter } from './transcript-placeholders'
 import { ThreadRowView } from './thread-row'
 import { useFirstReveal } from './use-first-reveal'
 import { useTailWindow } from './use-tail-window'
+import { useTurnFolds } from './use-turn-folds'
 import type { SignInAgainHandler } from './sign-in-row'
 import { TAIL_WINDOW_ROWS } from '../tail-window'
 
@@ -93,8 +94,13 @@ export const Transcript = ({
   onSignInAgain?: SignInAgainHandler | undefined
   workHint?: string | undefined
 }) => {
-  const { rows, hasEarlier, showEarlier, revealPrepended } = useTailWindow({
+  const { rows: foldedRows, handleToggleFold } = useTurnFolds({
     rows: allRows,
+    running: working,
+    threadId,
+  })
+  const { rows, hasEarlier, showEarlier, revealPrepended } = useTailWindow({
+    rows: foldedRows,
     threadId,
   })
   const awaitingFirstReveal = rows.length > 0
@@ -126,6 +132,7 @@ export const Transcript = ({
           messageActions={messageActions}
           onSignInAgain={onSignInAgain}
           workHint={workHint}
+          onToggleFold={handleToggleFold}
         />
       </View>
     ),
@@ -138,6 +145,7 @@ export const Transcript = ({
       messageActions,
       onSignInAgain,
       workHint,
+      handleToggleFold,
     ],
   )
 
@@ -175,7 +183,7 @@ export const Transcript = ({
 
   const loadOlder = useLoadOlder({
     onLoadOlder,
-    firstRowId: allRows[0]?.id,
+    firstRowId: foldedRows[0]?.id,
     isNearTop,
     reveal: revealPrepended,
   })
