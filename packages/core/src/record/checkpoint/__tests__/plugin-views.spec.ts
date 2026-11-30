@@ -5,7 +5,8 @@ import { EPluginViewEvents, pluginViewOf, UnknownPluginViewError } from '../../v
 import type { PluginViewFold } from '../../views/plugin-view'
 import { EMPTY_VISIBILITY, isVisible, stepVisibility } from '../../visibility'
 import { decodeHostState, encodeHostState } from '../codec'
-import { foldHostState, foldVersionOf, initialHostState, type HostState } from '../host-state'
+import { foldHostState, initialHostState, type HostState } from '../host-state'
+import { foldKeyOf } from '../key'
 import { isHolderStateType } from '../types'
 import { generateLog } from './log-corpus'
 
@@ -47,7 +48,7 @@ const visibleOf = (log: readonly RecordEvent[]): RecordEvent[] => {
 const foldOf = (log: readonly RecordEvent[]): HostState =>
   foldHostState({ state: initialHostState, events: log, views: VIEWS })
 
-const VERSION = foldVersionOf({ views: VIEWS })
+const VERSION = foldKeyOf({ views: VIEWS })
 
 const roundTrip = (state: HostState): HostState => {
   const encoded = encodeHostState(state)
@@ -105,7 +106,7 @@ describe('F17 plugin views', () => {
     )
   })
 
-  it('moves the fold version with the registered views', () => {
-    expect(foldVersionOf({ views: VIEWS })).not.toBe(foldVersionOf({ views: [] }))
+  it('moves the fold key with the registered views', () => {
+    expect(foldKeyOf({ views: VIEWS })).not.toBe(foldKeyOf({ views: [] }))
   })
 })

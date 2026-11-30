@@ -1,6 +1,7 @@
 import type { CommandRegistry } from '@dltech/atlas-commands'
 import type { ChangeContentStore } from '@dltech/atlas-control'
 import {
+  foldKeyOf,
   toThreadId,
   type ModelPort,
   type PluginViewFold,
@@ -34,6 +35,22 @@ import {
 } from './rig-runtime'
 
 export { CONTEXT_DIRECTORY, FakeBus, FakeClock, flushUntil, SANDBOX, SECRET, SESSION, THREAD }
+const keysByViews = new WeakMap<readonly PluginViewFold[], string>()
+
+let keyWithoutViews: string | undefined
+
+export const foldVersionOfViews = (views: readonly PluginViewFold[] | undefined): string => {
+  if (views === undefined || views.length === 0) {
+    keyWithoutViews ??= foldKeyOf({ views: [] })
+    return keyWithoutViews
+  }
+  const known = keysByViews.get(views)
+  if (known !== undefined) return known
+  const key = foldKeyOf({ views })
+  keysByViews.set(views, key)
+  return key
+}
+
 export type { RigRuntime, ScriptRef }
 
 export const THREAD_ID = toThreadId(THREAD)
@@ -199,6 +216,7 @@ export const makeRig = async (args: {
     commandHandlers: args.commandHandlers,
     podCommands: args.podCommands,
     pluginViews: args.pluginViews,
+    foldVersion: foldVersionOfViews(args.pluginViews),
     controlHandlers: args.controlHandlers,
     control: args.control,
     changes: args.changes,

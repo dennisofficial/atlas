@@ -7,7 +7,8 @@ import { createDb } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { RecordCache } from '@dltech/atlas-host'
 
-import { controlEventSchema, registeredHostViews } from '../../../src/agent/registered-plugins'
+import { controlEventSchema } from '../../../src/agent/registered-plugins'
+import { productionHostViews } from '../../../src/agent/testing/production-host-views'
 import { seedCheckpoints } from '../checkpoints'
 import { seedHistory } from '../seed'
 
@@ -43,13 +44,13 @@ describe('checkpoint seeding with the production views', () => {
       plane,
       threadIds: [THREAD],
       seed: { kind: 'fresh' },
-      views: registeredHostViews,
+      views: productionHostViews,
     })
 
     const { report } = await RecordCache.loadMeasured({
       plane,
       threadId: toThreadId(THREAD),
-      views: registeredHostViews,
+      views: productionHostViews,
     })
 
     expect(String(report.path)).toBe('checkpoint')
@@ -61,7 +62,7 @@ describe('checkpoint seeding with the production views', () => {
     const { report } = await RecordCache.loadMeasured({
       plane,
       threadId: toThreadId(THREAD),
-      views: registeredHostViews,
+      views: productionHostViews,
     })
 
     expect(String(report.path)).toBe('cold')

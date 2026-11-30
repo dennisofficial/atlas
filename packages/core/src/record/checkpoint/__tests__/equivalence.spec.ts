@@ -5,15 +5,15 @@ import { decodeHostState, encodeHostState } from '../codec'
 import {
   foldFrameOf,
   foldHostState,
-  foldVersionOf,
   initialHostState,
   stepHostState,
   type HostState,
 } from '../host-state'
+import { foldKeyOf } from '../key'
 import { olderRowCutoffOf } from '../plan'
 import { generateLog } from './log-corpus'
 
-const EXPECTED = foldVersionOf({ views: [] })
+const EXPECTED = foldKeyOf({ views: [] })
 
 const canonOf = (state: HostState): string => {
   const encoded = encodeHostState(state)

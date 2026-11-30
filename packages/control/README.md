@@ -55,7 +55,7 @@ a thread's event log.
 
 - `createThread({ sessionId, threadId })`, `head({ threadId })`, `readThread({ threadId })`.
 - `readCheckpoints({ threadId, foldVersion })`: the thread head, its visibility and up to three `ThreadCheckpoint` rows of that fold version whose `headHash` still equals `Event.hash` at their `atSeq`, newest first, in one transaction.
-- `writeCheckpoint(row)`: stores a derived host-state row. It refuses (`{ written: false, refusal }`, `ECheckpointRefusal`) a state over `MAX_CHECKPOINT_BYTES`, a digest that does not match, an `atSeq` past the head and a `headHash` that is not the event hash at `atSeq`. An older `atSeq` never replaces a newer row of the same fold version. It keeps the three newest rows and one deep row (at least 1,000 events older) and drops rows of a lower fold version. It holds no lease.
+- `writeCheckpoint(row)`: stores a derived host-state row. It refuses (`{ written: false, refusal }`, `ECheckpointRefusal`) a state over `MAX_CHECKPOINT_BYTES`, a digest that does not match, an `atSeq` past the head and a `headHash` that is not the event hash at `atSeq`. An older `atSeq` never replaces a newer row of the same fold version. It keeps the three newest rows and one deep row (at least 1,000 events older) and drops the rows of every other fold version. It holds no lease.
 - `readThreadSummaries({ threadIds, foldVersion })`: per thread `{ headSeq, headHash, checkpoint?: { atSeq, headHash, pendingInputs, owesEnding } }` from one statement. The checkpoint is fresh when `atSeq` and `headHash` equal the head.
 - `queuedThreadIds({ sessionId })`: the threads of a session with an unconsumed inbox row, each once.
 - `append({ threadId, epoch, events, blobs? })`: returns an `AppendOutcome`. A refused append

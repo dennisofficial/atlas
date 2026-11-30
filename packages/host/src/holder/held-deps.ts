@@ -34,6 +34,7 @@ export const heldSessionDepsOf = (args: HeldDepsArgs): HeldSessionDeps => {
     commandHandlers: holder.commandHandlers,
     podCommands: holder.podCommands,
     pluginViews: holder.pluginViews,
+    foldVersion: holder.foldVersion,
     controlHandlers: holder.controlHandlers,
     control: holder.control,
     mcp: holder.mcp,

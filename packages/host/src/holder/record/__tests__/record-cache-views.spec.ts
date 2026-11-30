@@ -3,7 +3,7 @@ import {
   chainHash,
   encodeHostState,
   foldHostState,
-  foldVersionOf,
+  foldKeyOf,
   initialHostState,
   type PluginViewFold,
   type RecordEvent,
@@ -55,7 +55,7 @@ describe('RecordCache with plugin views', () => {
   it('claims the view state of a stored row and folds the suffix on top of it', async () => {
     const { plane, events } = await seeded()
     await plane.writeCheckpoint(
-      rowOf({ events, atSeq: 40, foldVersion: foldVersionOf({ views: VIEWS }) }),
+      rowOf({ events, atSeq: 40, foldVersion: foldKeyOf({ views: VIEWS }) }),
     )
 
     const { cache, report } = await RecordCache.loadMeasured({
@@ -74,9 +74,7 @@ describe('RecordCache with plugin views', () => {
 
   it('does not read a row folded without the views', async () => {
     const { plane, events } = await seeded()
-    await plane.writeCheckpoint(
-      rowOf({ events, atSeq: 40, foldVersion: foldVersionOf({ views: [] }) }),
-    )
+    await plane.writeCheckpoint(rowOf({ events, atSeq: 40, foldVersion: foldKeyOf({ views: [] }) }))
 
     const { report } = await RecordCache.loadMeasured({ plane, threadId: THREAD, views: VIEWS })
 

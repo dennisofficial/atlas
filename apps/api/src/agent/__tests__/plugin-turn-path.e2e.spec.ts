@@ -9,7 +9,6 @@ import {
   encodeHostState,
   EMessageOrigin,
   foldHostState,
-  foldVersionOf,
   initialHostState,
   chainHash,
   toRunId,
@@ -20,6 +19,7 @@ import {
 import { RecordCache } from '@dltech/atlas-host'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 
+import { hostFoldVersionOf } from '../host-fold-version'
 import { composedPluginsOf, controlEventSchema, hostViewsOfComposed } from '../registered-plugins'
 import { LocalSandboxProvider } from '../testing/local-sandbox-provider'
 import {
@@ -159,7 +159,7 @@ const writeCheckpoint = async (args: {
     threadId: THREAD,
     atSeq: head.seq,
     headHash: chainHash(head),
-    foldVersion: foldVersionOf({ views: args.views }),
+    foldVersion: hostFoldVersionOf(args.views),
     digest: encoded.digest,
     state: encoded.json,
     stateBytes: encoded.bytes,

@@ -1,4 +1,4 @@
-import type { RecordEvent } from '../event'
+import type { RecordEvent, RecordEventBody } from '../event'
 
 export enum EPluginViewEvents {
   Cached = 'cached',
@@ -10,7 +10,7 @@ export type PluginViewFold<TState = unknown> = {
   initial: TState
   fold(state: TState, event: RecordEvent): TState
   rewindable?: boolean
-  version?: number
+  probes?: readonly (readonly RecordEventBody[])[]
   events?: EPluginViewEvents
 }
 

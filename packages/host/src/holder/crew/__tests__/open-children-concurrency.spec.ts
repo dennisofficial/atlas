@@ -4,6 +4,7 @@ import {
   EAgentStart,
   EAgentStatus,
   chainEvents,
+  foldKeyOf,
   toRunId,
   toThreadId,
   type InboxEntry,
@@ -116,6 +117,7 @@ describe('a takeover over a session with many settled sub-agents', () => {
     const atWork = await childrenAtWorkOf({
       plane,
       sessionId: SESSION,
+      foldVersion: foldKeyOf({ views: [] }),
       children: spawnedChildrenOf(loopEventsOf(PARENT_LOG)),
     })
 

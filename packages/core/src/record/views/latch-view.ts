@@ -7,8 +7,8 @@ export type LatchViewState = Readonly<Record<string, number>>
 
 export const latchView: PluginViewFold<LatchViewState> = {
   name: LATCH_VIEW,
-  version: 1,
   initial: {},
+  probes: [[{ type: 'fact-recorded', key: `${LATCH_KEY_PREFIX}probe`, kind: 'latch', value: 2 }]],
   fold: (state, event) => {
     if (event.type !== 'fact-recorded' || !event.key.startsWith(LATCH_KEY_PREFIX)) return state
     const name = event.key.slice(LATCH_KEY_PREFIX.length)

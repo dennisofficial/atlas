@@ -10,8 +10,17 @@ export const nestedDigestOf = (content: string): string => sha256Hex(encoder.enc
 
 export const nestedInstructionsView: PluginViewFold<NestedInstructionsState> = {
   name: NESTED_VIEW,
-  version: 1,
   initial: {},
+  probes: [
+    [
+      {
+        type: 'context-loaded',
+        slot: EContextSlot.NestedInstructions,
+        key: '/w/src/AGENTS.md',
+        content: 'nested',
+      },
+    ],
+  ],
   fold: (state, event) => {
     if (event.type !== 'context-loaded' || event.slot !== EContextSlot.NestedInstructions) {
       return state

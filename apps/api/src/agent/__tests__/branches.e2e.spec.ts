@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { hostFoldVersionOf } from '../host-fold-version'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -160,6 +161,7 @@ describe('branches-observed e2e', () => {
     const timers = { now: () => Date.now(), ...systemTimers }
     const log = new CollectingLog()
     const holder = new SessionHolder({
+      foldVersion: hostFoldVersionOf([]),
       presence: makePresence({ url: testDb().url, label: 'host-branches' }),
       plane,
       bus,

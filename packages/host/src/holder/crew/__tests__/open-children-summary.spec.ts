@@ -6,6 +6,7 @@ import {
   EAgentStatus,
   chainEvents,
   chainHash,
+  foldKeyOf,
   encodeHostState,
   foldHostState,
   initialHostState,
@@ -17,9 +18,10 @@ import {
 } from '@dltech/atlas-core'
 
 import { fakeEventCache } from '../../__tests__/fake-event-cache'
-import { DEFAULT_FOLD_VERSION } from '../../record/record-cache'
 import type { SessionRecord } from '../../record/record-adapter'
 import { openChildren } from '../open-children'
+
+const NO_VIEWS_KEY = foldKeyOf({ views: [] })
 
 const SESSION = 'session-1'
 const PARENT = toThreadId('thread-parent')
@@ -101,7 +103,7 @@ const rig = async () => {
       threadId: CHILD,
       atSeq: last.seq,
       headHash: chainHash(last),
-      foldVersion: DEFAULT_FOLD_VERSION,
+      foldVersion: NO_VIEWS_KEY,
       digest: encoded.digest,
       state: encoded.json,
       stateBytes: encoded.bytes,

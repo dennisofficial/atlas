@@ -8,6 +8,7 @@ import {
   nativeControlHandlersOf,
   resize,
 } from '@dltech/atlas-native-commands'
+import { hostFoldVersionOf } from '../host-fold-version'
 import { composedPluginsOf, controlEventSchema, hostViewsOfComposed } from '../registered-plugins'
 import { ERunFailureKind, ModelPort } from '@dltech/atlas-core'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
@@ -198,6 +199,7 @@ const main = async (): Promise<void> => {
     pluginViews: composedPlugins.views,
     ...podResizeViewHooksOf({ path: process.env.POD_RESIZE_FILE, log }),
   })
+  const hostViews = hostViewsOfComposed(composedPlugins)
   const fault = hostFaultOf(process.env.FAULT)
   const plane = faultedPlane({ plane: realPlane, fault, log })
   const liveFrames = createRedisLiveFrames({ url: requireEnv('REDIS_URL'), log })
@@ -275,7 +277,8 @@ const main = async (): Promise<void> => {
     commandHandlers: nativeCommandHandlers,
     podCommands: [composedPlugins.pod.commands],
     control: rigPodControlOf({ db, plane }),
-    pluginViews: hostViewsOfComposed(composedPlugins),
+    pluginViews: hostViews,
+    foldVersion: hostFoldVersionOf(hostViews),
     controlHandlers: new Map([
       ...nativeControlHandlersOf({ suggestName: async () => null }),
       [resize.spec.name, podResizeHandlerOf({ plane, dispatcher: noPodResizeDispatcher })],

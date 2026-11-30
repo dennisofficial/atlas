@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { ControlPlane } from '@dltech/atlas-control'
 import {
   chainHash,
+  foldKeyOf,
   defaultRules,
   assemble,
   EMPTY_PROMPT,
@@ -19,9 +20,11 @@ import { LogPort, type LogEntry } from '@dltech/atlas-observability'
 
 import { ECompactionAnchor } from '@dltech/atlas-core'
 
-import { DEFAULT_FOLD_VERSION, RecordCache } from '../record-cache'
+import { RecordCache } from '../record-cache'
 import { WindowNotLoadedError } from '../record-window'
 import { THREAD, answered, appendTo, openThread, said } from './resume-fixtures'
+
+const NO_VIEWS_KEY = foldKeyOf({ views: [] })
 
 class CollectingLog extends LogPort {
   readonly entries: LogEntry[] = []
@@ -48,7 +51,7 @@ const seededWith = async (bodies: readonly RecordEventBody[]) => {
     threadId: THREAD as string,
     atSeq: count,
     headHash: chainHash(events[count - 1] as RecordEvent) as string,
-    foldVersion: DEFAULT_FOLD_VERSION,
+    foldVersion: NO_VIEWS_KEY,
     digest: encoded.digest,
     state: encoded.json,
     stateBytes: encoded.bytes,

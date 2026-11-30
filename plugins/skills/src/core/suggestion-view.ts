@@ -1,4 +1,5 @@
 import {
+  EContextSlot,
   EMPTY_PENDING,
   EMessageOrigin,
   EPluginViewEvents,
@@ -144,9 +145,21 @@ const foldEvent = (state: SuggestionViewState, event: RecordEvent): SuggestionVi
 
 export const skillSuggestionView: PluginViewFold<SuggestionViewState> = {
   name: SKILL_SUGGESTION_VIEW,
-  version: 1,
   initial: INITIAL,
   events: EPluginViewEvents.Visible,
+  probes: [
+    [
+      { type: 'user-said', text: 'review this', inboxId: 1 },
+      {
+        type: 'context-loaded',
+        slot: SKILL_SUGGESTION_SLOT,
+        key: 'suggestion-1',
+        content: 'load the review skill',
+        triggeredBy: 'inbox:1',
+      },
+    ],
+    [{ type: 'context-loaded', slot: EContextSlot.Skill, key: 'Review', content: 'skill body' }],
+  ],
   fold: foldEvent,
 }
 

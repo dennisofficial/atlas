@@ -1,5 +1,6 @@
 export * from './codec'
 export * from './host-state'
+export * from './key'
 export * from './plan'
 export * from './scope-key'
 export * from './types'

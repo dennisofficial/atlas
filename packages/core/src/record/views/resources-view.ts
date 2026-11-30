@@ -1,6 +1,6 @@
 import { sha256Hex } from '../../events/event-identity'
 import { canonicalJson } from '../canonical'
-import type { RecordEvent } from '../event'
+import type { RecordEvent, RecordEventBody } from '../event'
 import { bodyOf } from '../resource-loaded'
 import type { PluginViewFold } from './plugin-view'
 
@@ -30,7 +30,7 @@ export const resourcesViewOf = (args: {
   const tracked: ReadonlySet<string> = new Set(args.announced)
   return {
     name: RESOURCES_VIEW,
-    version: 1,
+    probes: [...tracked].map((type) => [{ type } as unknown as RecordEventBody]),
     initial: EMPTY_RESOURCES_VIEW,
     fold: (state, event: RecordEvent) => {
       if (event.type === 'resource-loaded') {
