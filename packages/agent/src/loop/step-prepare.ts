@@ -24,8 +24,9 @@ import {
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 
 import type { HookChain } from '../hooks/registry'
-import type { AgentRecordPort } from '../record/agent-record.port'
+import type { AgentRecordPort, ModelContextPort } from '../record/agent-record.port'
 import type { SaidUploadsPort } from '../uploads/said-uploads.port'
+import { Laps } from '../trace/laps'
 import { TurnFault } from '../model/turn-fault'
 import { placeUnplacedFiles } from './place-unplaced-files'
 import { faultReport } from './turn-faults'
@@ -51,6 +52,7 @@ export function preparedFailureMessage(failure: PreparedFailure): {
 
 export type StepPrepareDeps = {
   record: Pick<AgentRecordPort, 'factsOfKind' | 'appendFacts'>
+  modelContext: ModelContextPort
   model: ModelPort
   assembly: AssemblyPipeline
   hooks: HookChain | undefined
@@ -61,6 +63,7 @@ export type StepPrepareDeps = {
 
 export const stepPrepareDepsOf = (deps: TrackedTurnDeps): StepPrepareDeps => ({
   record: deps.record,
+  modelContext: deps.modelContext,
   model: deps.model,
   assembly: deps.assembly,
   hooks: deps.hooks,
@@ -106,7 +109,6 @@ function filesInEvents({
 type StepPrepareArgs = {
   threadId: ThreadId
   runId: RunId
-  events: readonly Event[]
   step: number
   previous: Assembled | undefined
   signal?: AbortSignal | undefined
@@ -119,7 +121,14 @@ export function prepareStepAssembly(
   return spanWith(deps.trace, {
     name: ESpan.ContextPrepare,
     fields: { threadId: args.threadId, step: args.step },
-    run: () => assembleStep(deps, args),
+    run: async (span) => {
+      const laps = new Laps()
+      try {
+        return await assembleStep({ deps, args, laps })
+      } finally {
+        span.set({ timings: laps.timings() })
+      }
+    },
   })
 }
 
@@ -156,27 +165,38 @@ async function placementsForStep(args: {
   return placements.size === 0 ? undefined : placements
 }
 
-async function assembleStep(deps: StepPrepareDeps, args: StepPrepareArgs): Promise<PreparedStep> {
-  const files = filesInEvents({
-    events: args.events,
-    threadId: args.threadId,
-  })
-  const placements = await placementsForStep({ deps, args, files })
+async function assembleStep({
+  deps,
+  args,
+  laps,
+}: {
+  deps: StepPrepareDeps
+  args: StepPrepareArgs
+  laps: Laps
+}): Promise<PreparedStep> {
+  const { events } = await laps.time('read', () =>
+    deps.modelContext.read({ threadId: args.threadId }),
+  )
+  const files = laps.measure('files', () => filesInEvents({ events, threadId: args.threadId }))
+  const placements = await laps.time('placements', () => placementsForStep({ deps, args, files }))
 
+  const resolver = deps.mediaUrls
   const mediaUrls =
-    deps.mediaUrls === undefined
+    resolver === undefined
       ? undefined
-      : await resolveMediaUrls({
-          attachments: args.events.flatMap((event) =>
-            event.type === 'user-said' ? attachmentsOf(event) : [],
-          ),
-          threadId: args.threadId,
-          resolver: deps.mediaUrls,
-          ...(placements === undefined ? {} : { placements }),
-        })
+      : await laps.time('mediaUrls', () =>
+          resolveMediaUrls({
+            attachments: events.flatMap((event) =>
+              event.type === 'user-said' ? attachmentsOf(event) : [],
+            ),
+            threadId: args.threadId,
+            resolver,
+            ...(placements === undefined ? {} : { placements }),
+          }),
+        )
 
   const ctx: RuleContext = {
-    events: args.events,
+    events,
     threadId: args.threadId,
     step: args.step,
     provider: deps.model.identity,
@@ -186,13 +206,19 @@ async function assembleStep(deps: StepPrepareDeps, args: StepPrepareArgs): Promi
     ...(args.previous === undefined ? {} : { previous: args.previous }),
   }
 
-  const { assembled: projected, trace } = assemble({
-    rules: deps.assembly.rules,
-    annotators: deps.assembly.annotators,
-    ctx,
-  })
+  const { assembled: projected, trace } = laps.measure('assemble', () =>
+    assemble({
+      rules: deps.assembly.rules,
+      annotators: deps.assembly.annotators,
+      ctx,
+      measure: laps.measure,
+    }),
+  )
 
-  const assembled = (await deps.hooks?.beforeStep({ assembled: projected, trace })) ?? projected
+  const assembled = await laps.time(
+    'beforeStep',
+    async () => (await deps.hooks?.beforeStep({ assembled: projected, trace })) ?? projected,
+  )
 
   const faults = exchangeFaults(assembled)
   if (faults.length > 0) {

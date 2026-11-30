@@ -17,6 +17,7 @@ import type { CheckpointSeed } from './checkpoints'
 import { pluginKnobsOf, type EBenchPlugins } from './plugins'
 import { startFarm, type Farm } from './farm'
 import { claimsOf, lastIssueOf, takeoversOf, type RecordClaim } from './claims'
+import { stepLapsOf, type StepLaps } from './span-laps'
 import { createBenchSession, labelOf, type BenchSession, type SessionSource } from './sessions'
 import { awaitTurnEnd, latencyOf, postTurn, type Latency } from './turns'
 import { spreadOf, type Spread } from './stats'
@@ -68,6 +69,7 @@ export type RunResult = {
   hostExit: number | undefined
   claims: RecordClaim[]
   takeovers: Record<string, unknown>[]
+  stepLaps?: StepLaps[]
   note: string | undefined
 }
 
@@ -279,6 +281,7 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
     result.hostExit = await exitOf(host)
     result.claims = claimsOf(host.logs())
     result.takeovers = takeoversOf(host.logs())
+    result.stepLaps = stepLapsOf(host.logs())
     if (cgroupDir !== undefined) result.cgroup = readCgroup(cgroupDir)
     host.kill('SIGKILL')
     await host.exited.catch(() => undefined)

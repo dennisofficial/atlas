@@ -38,6 +38,7 @@ import { FixedEndpointSandboxProvider } from './fixed-endpoint-sandbox-provider'
 import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
 import { JsonLog, testSource } from './rig-config'
+import { LogTracer } from './rig-tracer'
 import { rigPluginsOf } from './gated-tools'
 import { mcpConfigOfRig } from './rig-mcp-config'
 import { rigPodControlOf } from './rig-pod-control'
@@ -260,6 +261,7 @@ const main = async (): Promise<void> => {
       sandboxHome: process.env.SANDBOX_HOME,
       panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
       plugins: rigPluginsOf(composedPlugins),
+      ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
       log,
       pingMs: numberEnv('PING_MS', 10_000),
     }),

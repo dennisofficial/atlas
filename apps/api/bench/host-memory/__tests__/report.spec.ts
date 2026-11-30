@@ -94,4 +94,21 @@ describe('report', () => {
       /\| prod \| released-reclaim \| synthetic-0 \| prod \| 1 \|.* 20 \|.* 3 \|/,
     )
   })
+
+  it('names the laps inside the first step of each turn per case', () => {
+    const text = renderTables([
+      result({
+        stepLaps: [
+          { 'prepare.total': 90, 'prepare.read': 40 },
+          { 'prepare.total': 30, 'prepare.read': 10 },
+        ],
+      }),
+    ])
+
+    expect(text).toContain('## Step laps')
+    expect(text).toContain(
+      '| lap | prod cold-claim synthetic-0 | prod released-reclaim synthetic-0 |',
+    )
+    expect(text).toContain('| prepare.read | 40 | 10 |')
+  })
 })

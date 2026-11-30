@@ -56,7 +56,13 @@ describe('traced turn', () => {
     expect(invoke?.parent).toBe(toolSpan)
     expect(trace.named(ESpan.ToolHooks)[0]?.parent).toBe(toolSpan)
 
-    expect(trace.named(ESpan.ContextPrepare).length).toBeGreaterThanOrEqual(2)
+    const prepares = trace.named(ESpan.ContextPrepare)
+    expect(prepares.length).toBeGreaterThanOrEqual(2)
+    expect(Object.keys(prepares[0]?.fields.timings ?? {})).toEqual(
+      expect.arrayContaining(['read', 'files', 'placements', 'assemble', 'beforeStep']),
+    )
+    expect(Object.keys(prepares[0]?.fields.timings ?? {})).toContain('rule.messagesFromEvents')
+    expect(Object.keys(calls[0]?.fields.timings ?? {})).toEqual(['requestSize', 'requestHashes'])
     expect(trace.named(ESpan.RecordAppend).length).toBeGreaterThan(0)
     expect(trace.spans.every((span) => span.ended)).toBe(true)
   })
