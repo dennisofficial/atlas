@@ -4,7 +4,7 @@ import { ArrowLeftIcon, DownloadIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { CodeViewer } from '@dltech/atlas-ui/ai/code-viewer'
-import { Button } from '@dltech/atlas-ui/components/button'
+import { Button, buttonVariants } from '@dltech/atlas-ui/components/button'
 import { languageOfPath } from '@dltech/atlas-ui/lib/language-of-path'
 
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
@@ -14,7 +14,7 @@ import {
   fileSizeLabelOf,
   renderKindOf,
 } from '@/features/threads/context-viewer/context-model'
-import { Notice } from '@/features/threads/context-viewer/context-viewer'
+import { CopyButton, Notice } from '@/features/threads/context-viewer/context-viewer'
 import { ContextViewToggle } from '@/features/threads/context-viewer/html-view'
 import { RenderedFile } from '@/features/threads/context-viewer/rendered-file'
 import { lineMarksOf } from '@/features/threads/data/line-marks'
@@ -50,38 +50,20 @@ function ImageBody(props: { file: Extract<ContextMirrorFile, { type: 'image' }> 
   )
 }
 
-function MediaCaption(props: { mime: string; bytes: number }) {
-  return (
-    <p className="text-xs text-muted-foreground">
-      {props.mime}, {fileSizeLabelOf(props.bytes)}
-    </p>
-  )
-}
-
-function DownloadButton(props: { href: string }) {
-  return (
-    <a href={props.href} download className="w-fit">
-      <Button variant="outline" size="sm">
-        <DownloadIcon />
-        Download
-      </Button>
-    </a>
-  )
-}
-
 function BinaryBody(props: { file: Extract<ContextMirrorFile, { type: 'binary' }> }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="font-mono text-xs text-muted-foreground">{props.file.path}</p>
-      <MediaCaption mime={props.file.mime} bytes={props.file.bytes} />
-      <DownloadButton href={props.file.downloadUrl} />
+    <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+      <p className="text-sm text-foreground">No preview for this file</p>
+      <p className="text-xs text-muted-foreground">
+        {props.file.mime}, {fileSizeLabelOf(props.file.bytes)}
+      </p>
     </div>
   )
 }
 
 function VideoBody(props: { file: Extract<ContextMirrorFile, { type: 'video' }> }) {
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
+    <div className="flex h-full min-h-0 flex-col">
       {/* biome-ignore lint/a11y/useMediaCaption: a mirrored context file carries no caption track */}
       <video
         src={props.file.url}
@@ -90,24 +72,33 @@ function VideoBody(props: { file: Extract<ContextMirrorFile, { type: 'video' }> 
         playsInline
         className="mx-auto min-h-0 max-w-full flex-1 object-contain"
       />
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <MediaCaption mime={props.file.mime} bytes={props.file.bytes} />
-        <DownloadButton href={props.file.downloadUrl} />
-      </div>
     </div>
   )
 }
 
 function AudioBody(props: { file: Extract<ContextMirrorFile, { type: 'audio' }> }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex h-full items-center">
       {/* biome-ignore lint/a11y/useMediaCaption: a mirrored context file carries no caption track */}
       <audio src={props.file.url} controls className="w-full" />
-      <div className="flex items-center justify-between gap-2">
-        <MediaCaption mime={props.file.mime} bytes={props.file.bytes} />
-        <DownloadButton href={props.file.downloadUrl} />
-      </div>
     </div>
+  )
+}
+
+function FileActions(props: { file: ContextMirrorFile | undefined }) {
+  const { file } = props
+  if (file === undefined || file.type === 'pending') return null
+  if (file.type === 'text') return <CopyButton text={file.content} />
+  return (
+    <a
+      href={file.downloadUrl}
+      download
+      aria-label={`Download ${file.path}`}
+      title={`Download, ${fileSizeLabelOf(file.bytes)}`}
+      className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+    >
+      <DownloadIcon />
+    </a>
   )
 }
 
@@ -133,7 +124,7 @@ export enum EFileDismiss {
   Close = 'close',
 }
 
-function PathLabel(props: { path: string }) {
+export function PathLabel(props: { path: string }) {
   const slash = props.path.lastIndexOf('/')
   const folder = slash === -1 ? '' : props.path.slice(0, slash + 1)
   const name = props.path.slice(slash + 1)
@@ -184,6 +175,7 @@ export function ContextFileView(props: {
             onValueChange={handleViewChange}
           />
         )}
+        <FileActions file={file} />
         {closes ? (
           <Button variant="ghost" size="icon-sm" aria-label="Close file" onClick={props.onBack}>
             <XIcon />
