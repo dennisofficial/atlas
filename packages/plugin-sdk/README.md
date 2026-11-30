@@ -127,10 +127,12 @@ predicate, and optional `entryFolds`.
 
 ### Load a resource
 
-A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signal})`. Five members are
+A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signal})`. Six members are
 optional: `watch(directory)` names the roots and basenames to watch, `announce(value, ctx)` returns
 the events to append, `stale(value)` says if the value is out of date, `background` starts the load
-without blocking the step, and `cloud` names the settings it follows. Follow a cloud setting with
+without blocking the step, `awaitsCloudChange` makes a background resource that follows a changed
+cloud setting finish loading (up to 5 s) before the first step of the turn, and `cloud` names the
+settings it follows. Follow a cloud setting with
 `cloud: [ECloudSetting.McpServers]`, `ECloudSetting.Skills` or `ECloudSetting.PersonalInstructions`,
 comparing `ctx.control.settingsVersions()` with `UNVERSIONED_SETTINGS`. `ECloudSetting.Files` and
 `ECloudSetting.Signing` version the Cloud file mounts and the signing key. The host pushes them to the

@@ -1,9 +1,11 @@
 import { EReturnResult, type ReturnOutcome } from '@dltech/atlas-core'
 import type { Db } from '@dltech/atlas-db'
+import type { LogPort } from '@dltech/atlas-observability'
 
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import type { BrowserReturnService } from '../browser-return/service'
 import { providerErrorOf } from './provider-error'
+import { sessionsToNotifyOf } from './reach'
 import { DEFAULT_RETURN_TO, returnPathOf } from './redirect'
 import { sameServerUrl, sealJson, unsealJson } from './seal'
 import { serverUrlOf } from './server-url'
@@ -38,6 +40,8 @@ export type McpOauthCallbackArgs = {
   allowLocalTargets?: boolean | undefined
   resolveHost?: HostResolver | undefined
   onGranted?: ((granted: { sessionId: string }) => Promise<void>) | undefined
+  heldSessionsOf?: ((server: McpServerGrantRow) => Promise<readonly string[]>) | undefined
+  log?: LogPort | undefined
 }
 
 const DEFAULT_SCREEN: McpReturnScreen = { kind: 'settings', scope: 'user' }
@@ -70,13 +74,46 @@ export const mcpOauthCallbackOf = (args: McpOauthCallbackArgs) => {
     }
   }
 
-  const announceGrant = async (screen: McpReturnScreen): Promise<void> => {
-    if (screen.kind !== 'session' || args.onGranted === undefined) return
+  const warnUnannounced = (args2: { server: McpServerGrantRow; sessionId?: string }): void => {
+    args.log?.warn({
+      source: 'mcp-oauth.callback',
+      message: 'could not tell a session that an mcp sign-in landed',
+      data: {
+        server: args2.server.name,
+        ...(args2.sessionId === undefined ? {} : { sessionId: args2.sessionId }),
+      },
+    })
+  }
+
+  const reachedSessionsOf = async (server: McpServerGrantRow): Promise<readonly string[]> => {
+    if (args.heldSessionsOf === undefined) return []
     try {
-      await args.onGranted({ sessionId: screen.id })
+      return await args.heldSessionsOf(server)
     } catch {
-      return
+      warnUnannounced({ server })
+      return []
     }
+  }
+
+  const announceGrant = async (args2: {
+    screen: McpReturnScreen
+    server: McpServerGrantRow
+  }): Promise<void> => {
+    const { onGranted } = args
+    if (onGranted === undefined) return
+    const sessionIds = sessionsToNotifyOf({
+      started: args2.screen.kind === 'session' ? args2.screen.id : undefined,
+      reached: await reachedSessionsOf(args2.server),
+    })
+    await Promise.all(
+      sessionIds.map(async (sessionId) => {
+        try {
+          await onGranted({ sessionId })
+        } catch {
+          warnUnannounced({ server: args2.server, sessionId })
+        }
+      }),
+    )
   }
 
   const answerOf = async (args2: {
@@ -134,7 +171,7 @@ export const mcpOauthCallbackOf = (args: McpOauthCallbackArgs) => {
       sealed: sealJson({ cipher: args.cipher, value: grant }),
     })
     if (!written) return await args2.refuse('server_changed')
-    await announceGrant(sealed.returnTarget.screen)
+    await announceGrant({ screen: sealed.returnTarget.screen, server: row })
     return await args2.connected()
   }
 

@@ -23,6 +23,7 @@ export type PodResource<T> = {
   watch?: ((directory: string) => ResourceWatch) | undefined
   cloud?: readonly ECloudSetting[] | undefined
   background?: boolean | undefined
+  awaitsCloudChange?: boolean | undefined
   announces?: readonly string[] | undefined
   announce?(value: T, ctx: PluginPodContext): readonly (EventDraft | PluginEventBody)[]
   stale?(value: T): boolean

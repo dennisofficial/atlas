@@ -171,6 +171,7 @@ export const mcpToolsResource = (args: {
   schema: mcpToolsSnapshotSchema,
   cloud: [ECloudSetting.McpServers],
   background: true,
+  awaitsCloudChange: true,
   announces: MCP_ANNOUNCED_TYPES,
   stale: (value) => value.servers.some((server) => server.retry === true),
   announce: (value, ctx): readonly (EventDraft | PluginEventBody)[] => {
