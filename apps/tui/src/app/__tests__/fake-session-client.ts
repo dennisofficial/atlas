@@ -47,6 +47,8 @@ import type {
   AccountRow,
   ActiveAccountInput,
   DraftPutBody,
+  McpOauthBeginForSessionInput,
+  McpOauthBeginForSessionResult,
   McpOauthBeginInput,
   McpOauthBeginResult,
   McpOauthServer,
@@ -126,6 +128,7 @@ export type FakeCalls = {
   pollProviderSignIn: ProviderSignInPollInput[]
   mcpServers: number
   mcpOauthBegin: McpOauthBeginInput[]
+  mcpOauthBeginForSession: McpOauthBeginForSessionInput[]
 }
 
 export type FakeSessionClient = SessionClient & {
@@ -339,6 +342,7 @@ export const fakeSessionClient = (args: {
     pollProviderSignIn: [],
     mcpServers: 0,
     mcpOauthBegin: [],
+    mcpOauthBeginForSession: [],
   }
 
   let frames = 0
@@ -384,6 +388,10 @@ export const fakeSessionClient = (args: {
     outcome: 'redirect',
     authorizationUrl: 'https://mcp.example.test/authorize',
   } as McpOauthBeginResult
+  const mcpBeginForSession = {
+    outcome: 'redirect',
+    authorizationUrl: 'https://mcp.example.test/return/start/st_session',
+  } as McpOauthBeginForSessionResult
   let settingWriteRefusal: Error | null = null
   let settingReadRefusal: Error | null = null
   const created: SessionCreateOutput[] = []
@@ -661,6 +669,10 @@ export const fakeSessionClient = (args: {
     mcpOauthBegin: async (input) => {
       calls.mcpOauthBegin.push(input)
       return mcpBegin
+    },
+    mcpOauthBeginForSession: async (input) => {
+      calls.mcpOauthBeginForSession.push(input)
+      return mcpBeginForSession
     },
   }
 

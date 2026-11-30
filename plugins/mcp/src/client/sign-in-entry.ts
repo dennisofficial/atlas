@@ -1,6 +1,7 @@
 import type { Event, RecordEvent } from '@dltech/atlas-core'
 import { EAuthor, EEntryKind, type SignInEntry } from '@dltech/atlas-client/transcript'
 
+import { mcpServerTitleOf } from '../core/server-title'
 import { EMcpSignInResult } from '../core/sign-in'
 
 type SignInStarted = Extract<RecordEvent, { type: 'mcp-sign-in-started' }>
@@ -48,6 +49,8 @@ const entryOfRun = (run: SignInRun): SignInEntry => {
     key: started.id,
     text,
     subject: started.server,
+    title: mcpServerTitleOf(started.server),
+    sessionId: started.sessionId,
     url: started.url,
     ...(started.expiresAt === undefined ? {} : { expiresAt: started.expiresAt }),
     ...(resolved === undefined ? {} : { result: resolved.result }),

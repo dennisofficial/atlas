@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react'
 
+import type { SignInEntry } from '@dltech/atlas-client/transcript'
+
 import { NoticeStack } from '../ui/components/notice-stack'
 import { Footer } from '../ui/components/footer'
 import { HeaderBar } from '../ui/components/header-bar'
@@ -82,6 +84,7 @@ export function ChatScreen(props: {
   context: ContextTreeControl
   openUrl: (url: string) => void
   onRetrySignIn: (server: string) => void
+  onBeginSignIn: (entry: SignInEntry) => void
   onSelectSubagent: (agentId: string) => void
   onOpenTeammate: (sessionId: string) => void
   onShellKill: (shellId: string) => void
@@ -160,6 +163,7 @@ export function ChatScreen(props: {
                 : { onDismissFailure: attention.handleDismiss })}
               {...(attention.handleResume === null ? {} : { onResume: attention.handleResume })}
               onRetrySignIn={props.onRetrySignIn}
+              onBeginSignIn={props.onBeginSignIn}
             />
             {operator.state === null ? null : (
               <OperatorInputOverlay

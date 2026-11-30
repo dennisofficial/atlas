@@ -245,6 +245,8 @@ export function rowsOf(args: {
           id: entry.key,
           at: atOf(entry.key),
           subject: entry.subject,
+          title: entry.title,
+          sessionId: entry.sessionId,
           url: entry.url,
           result: entry.result,
           reason: entry.reason,

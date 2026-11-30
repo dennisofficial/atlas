@@ -8,6 +8,7 @@ export enum EMcpOauthGrantStatus {
 
 export enum EMcpOauthBeginOutcome {
   Redirect = 'redirect',
+  Connected = 'connected',
   Unsupported = 'unsupported',
 }
 
@@ -19,6 +20,8 @@ export enum EMcpOauthAccessOutcome {
 export enum EMcpOauthReturnSurface {
   Web = 'web',
   Desktop = 'desktop',
+  Ios = 'ios',
+  Tui = 'tui',
 }
 
 const serverUrlSchema = z.url({ protocol: /^https?$/ })
@@ -43,7 +46,7 @@ export const mcpOauthScreenSchema = z.union([
 export type McpOauthScreen = z.infer<typeof mcpOauthScreenSchema>
 
 export const mcpOauthBeginInputSchema = mcpOauthServerRefSchema.extend({
-  surface: z.enum(EMcpOauthReturnSurface).optional(),
+  surface: z.enum([EMcpOauthReturnSurface.Web, EMcpOauthReturnSurface.Desktop]).optional(),
   screen: mcpOauthScreenSchema.optional(),
 })
 export type McpOauthBeginInput = z.infer<typeof mcpOauthBeginInputSchema>
@@ -53,12 +56,21 @@ export const mcpOauthBeginResultSchema = z.discriminatedUnion('outcome', [
     outcome: z.literal(EMcpOauthBeginOutcome.Redirect),
     authorizationUrl: z.url(),
   }),
+  z.strictObject({ outcome: z.literal(EMcpOauthBeginOutcome.Connected) }),
   z.strictObject({
     outcome: z.literal(EMcpOauthBeginOutcome.Unsupported),
     reason: z.string(),
   }),
 ])
 export type McpOauthBeginResult = z.infer<typeof mcpOauthBeginResultSchema>
+
+export const mcpOauthBeginForSessionInputSchema = z.strictObject({
+  sessionId: z.string().min(1),
+  server: z.string().min(1),
+  surface: z.enum(EMcpOauthReturnSurface).optional(),
+  port: z.number().int().min(1024).max(65535).optional(),
+})
+export type McpOauthBeginForSessionInput = z.infer<typeof mcpOauthBeginForSessionInputSchema>
 
 export const mcpOauthServersInputSchema = z.strictObject({
   projectId: z.string().min(1).optional(),

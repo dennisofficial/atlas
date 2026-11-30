@@ -1,4 +1,5 @@
 import {
+  EReturnResult,
   EReturnSurface,
   returnLinkOf,
   returnPortOf,
@@ -12,7 +13,6 @@ import type { Db } from '@dltech/atlas-db'
 import { z } from 'zod'
 
 import { clearedReturnCookie, returnCookieIn, returnCookieOf } from './cookie'
-import { gonePageOf } from './pages'
 import { sealJson, unsealJson, type JsonCipher } from './seal'
 import { BrowserReturnStore, recordedTargetOf, type BrowserReturnRow } from './store'
 
@@ -44,7 +44,7 @@ export type BrowserReturnStartRequest = {
 
 export type BrowserReturnStartAnswer =
   | { kind: 'redirect'; location: string; cookie: string }
-  | { kind: 'gone'; html: string }
+  | { kind: 'expired'; location: string }
 
 export type BrowserReturnAnswerRequest = {
   state: string
@@ -60,6 +60,8 @@ export type BrowserReturnCallbackAnswer = { location: string; clearCookie: strin
 const DEFAULT_TTL_MS = 10 * 60_000
 
 const UNKNOWN_PAGE_PATH = '/'
+
+export const EXPIRED_START_REASON = 'That sign-in link expired. Tap Sign in again.'
 
 const pendingSchema = z.object({ providerUrl: z.string() })
 
@@ -111,17 +113,27 @@ export class BrowserReturnService {
   }
 
   async start(request: BrowserReturnStartRequest): Promise<BrowserReturnStartAnswer> {
-    const row = await this.store.findOpen({ state: request.state, now: this.now() })
-    if (row === null) return { kind: 'gone', html: gonePageOf() }
-    const providerUrl = providerUrlOf({
-      cipher: this.args.cipher,
-      sealed: row.providerUrlSealed,
-    })
-    if (providerUrl === undefined) return { kind: 'gone', html: gonePageOf() }
+    const known = await this.store.find({ state: request.state })
+    const row = known !== null && known.expiresAt.getTime() > this.now().getTime() ? known : null
     const target = usableTargetOf({
       surface: returnSurfaceOf(request.surface) ?? EReturnSurface.Web,
       port: returnPortOf(request.port),
     })
+    const providerUrl =
+      row === null
+        ? undefined
+        : providerUrlOf({ cipher: this.args.cipher, sealed: row.providerUrlSealed })
+    if (row === null || providerUrl === undefined)
+      return {
+        kind: 'expired',
+        location: returnLinkOf({
+          target,
+          webOrigin: this.args.webOrigin,
+          path: known?.webPath ?? UNKNOWN_PAGE_PATH,
+          state: request.state,
+          outcome: { result: EReturnResult.Failed, reason: EXPIRED_START_REASON },
+        }),
+      }
     await this.store.recordTarget({ state: row.state, target })
     return {
       kind: 'redirect',

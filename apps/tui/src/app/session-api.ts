@@ -40,6 +40,7 @@ import type {
 
 import type { ProjectChoice } from '../ui/project-prompt-model'
 import type { AuthRefusal } from './session-client'
+import { sessionMcpOauthApiOf, type SessionMcpOauthApi } from './session-mcp-oauth-api'
 
 export type OperatorAnswerBody = Parameters<ApiClient['operatorRequests']['answer']['mutate']>[0]
 export type PresenceBody = Parameters<ApiClient['notifications']['reportPresence']['mutate']>[0]
@@ -71,18 +72,23 @@ export type ProviderSignInCompleteInput = Parameters<
   ApiClient['providerSignIn']['complete']['mutate']
 >[0]
 export type ProviderSignInPollInput = Parameters<ApiClient['providerSignIn']['poll']['mutate']>[0]
-export type McpOauthBeginInput = Parameters<ApiClient['mcpOauth']['begin']['mutate']>[0]
 export type ActiveAccount = Awaited<ReturnType<ApiClient['accounts']['active']['query']>>
 export type ProviderSignInBegin = Awaited<
   ReturnType<ApiClient['providerSignIn']['begin']['mutate']>
 >
 export type ProviderSignInPoll = Awaited<ReturnType<ApiClient['providerSignIn']['poll']['mutate']>>
-export type McpOauthBeginResult = Awaited<ReturnType<ApiClient['mcpOauth']['begin']['mutate']>>
 export type McpOauthServer = Awaited<
   ReturnType<ApiClient['mcpOauth']['servers']['query']>
 >['servers'][number]
 
-export type SessionApi = {
+export type {
+  McpOauthBeginForSessionInput,
+  McpOauthBeginForSessionResult,
+  McpOauthBeginInput,
+  McpOauthBeginResult,
+} from './session-mcp-oauth-api'
+
+export type SessionApi = SessionMcpOauthApi & {
   post(input: SessionPostInput): Promise<SessionPostOutput>
   withdraw(input: SessionWithdrawInput): Promise<SessionWithdrawOutput>
   stop(input: SessionStopInput): Promise<SessionStopOutput>
@@ -137,7 +143,6 @@ export type SessionApi = {
   completeProviderSignIn(input: ProviderSignInCompleteInput): Promise<AccountRow>
   pollProviderSignIn(input: ProviderSignInPollInput): Promise<ProviderSignInPoll>
   mcpServers(): Promise<readonly McpOauthServer[]>
-  mcpOauthBegin(input: McpOauthBeginInput): Promise<McpOauthBeginResult>
 }
 
 const authStatusOf = (failure: unknown): AuthRefusal | null => {
@@ -288,6 +293,6 @@ export const sessionApiOf = (args: {
       const reply = await guarded(() => args.api.mcpOauth.servers.query({}))
       return reply.servers
     },
-    mcpOauthBegin: (input) => guarded(() => args.api.mcpOauth.begin.mutate(input)),
+    ...sessionMcpOauthApiOf({ api: args.api, guarded }),
   }
 }
