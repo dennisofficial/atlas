@@ -17,6 +17,12 @@ import {
 } from './input-events'
 import { resourceLoadedSchema, type ResourceLoaded } from './resource-loaded'
 import { retryScheduledSchema, type RetryScheduled } from './retry-scheduled'
+import {
+  sandboxWakeEndedSchema,
+  sandboxWakeStartedSchema,
+  type SandboxWakeEnded,
+  type SandboxWakeStarted,
+} from './sandbox-wake'
 import { sessionStartFailedSchema, type SessionStartFailed } from './start-failure'
 import { turnEndedSchema, turnStartedSchema, type TurnEnded, type TurnStarted } from './turns'
 import {
@@ -99,6 +105,8 @@ export type RecordBody =
   | WorkspacePrepareFailed
   | WorkspaceStep
   | WorkspaceAttemptStarted
+  | SandboxWakeStarted
+  | SandboxWakeEnded
   | SessionStartFailed
   | TurnStarted
   | TurnEnded
@@ -180,6 +188,8 @@ const recordBodySchema: z.ZodType<RecordBody> = z.discriminatedUnion('type', [
   workspacePrepareFailedSchema,
   workspaceStepSchema,
   workspaceAttemptStartedSchema,
+  sandboxWakeStartedSchema,
+  sandboxWakeEndedSchema,
   sessionStartFailedSchema,
   turnStartedSchema,
   turnEndedSchema,
@@ -202,6 +212,8 @@ const RECORD_TYPE_TABLE = {
   'workspace-prepare-failed': true,
   'workspace-step': true,
   'workspace-attempt-started': true,
+  'sandbox-wake-started': true,
+  'sandbox-wake-ended': true,
   'session-start-failed': true,
   'turn-started': true,
   'turn-ended': true,

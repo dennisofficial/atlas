@@ -1,0 +1,91 @@
+import { z } from 'zod'
+
+import type { RecordEvent } from './event'
+
+export enum ESandboxWakeOutcome {
+  Ready = 'ready',
+  Failed = 'failed',
+}
+
+export const sandboxWakeStartedSchema = z.object({
+  type: z.literal('sandbox-wake-started'),
+  wakeId: z.string().min(1),
+  provider: z.string().min(1),
+  instanceId: z.string().optional(),
+})
+
+export const sandboxWakeEndedSchema = z.object({
+  type: z.literal('sandbox-wake-ended'),
+  wakeId: z.string().min(1),
+  outcome: z.enum(ESandboxWakeOutcome),
+  durationMs: z.number().int().min(0),
+  reason: z.string().optional(),
+  report: z.string().optional(),
+})
+
+export type SandboxWakeStarted = z.infer<typeof sandboxWakeStartedSchema>
+export type SandboxWakeEnded = z.infer<typeof sandboxWakeEndedSchema>
+
+export enum ESandboxWakeState {
+  Waking = 'waking',
+  Ready = 'ready',
+  Failed = 'failed',
+  Interrupted = 'interrupted',
+}
+
+export type SandboxWake = {
+  wakeId: string
+  provider: string
+  instanceId: string | undefined
+  startedAt: string
+  startedSeq: number
+  state: ESandboxWakeState
+  durationMs: number | undefined
+  reason: string | undefined
+  report: string | undefined
+}
+
+const endedStateOf = (outcome: ESandboxWakeOutcome): ESandboxWakeState =>
+  outcome === ESandboxWakeOutcome.Ready ? ESandboxWakeState.Ready : ESandboxWakeState.Failed
+
+const supersedesWake = (event: RecordEvent): boolean =>
+  event.type === 'sandbox-wake-started' || event.type === 'turn-ended'
+
+export const sandboxWakesOf = (events: readonly RecordEvent[]): SandboxWake[] => {
+  const wakes: SandboxWake[] = []
+  const open = new Map<string, SandboxWake>()
+  for (const event of events) {
+    if (supersedesWake(event)) {
+      for (const wake of open.values()) wake.state = ESandboxWakeState.Interrupted
+      open.clear()
+    }
+    if (event.type === 'sandbox-wake-started') {
+      const wake: SandboxWake = {
+        wakeId: event.wakeId,
+        provider: event.provider,
+        instanceId: event.instanceId,
+        startedAt: event.at,
+        startedSeq: event.seq,
+        state: ESandboxWakeState.Waking,
+        durationMs: undefined,
+        reason: undefined,
+        report: undefined,
+      }
+      wakes.push(wake)
+      open.set(wake.wakeId, wake)
+      continue
+    }
+    if (event.type !== 'sandbox-wake-ended') continue
+    const wake = open.get(event.wakeId)
+    if (wake === undefined) continue
+    wake.state = endedStateOf(event.outcome)
+    wake.durationMs = event.durationMs
+    wake.reason = event.reason
+    wake.report = event.report
+    open.delete(event.wakeId)
+  }
+  return wakes
+}
+
+export const openSandboxWakeOf = (events: readonly RecordEvent[]): SandboxWake | undefined =>
+  sandboxWakesOf(events).find((wake) => wake.state === ESandboxWakeState.Waking)

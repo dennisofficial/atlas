@@ -6,6 +6,8 @@ type CoreType = EventType | RecordBody['type']
 export const EVENT_DURABILITY = {
   'workspace-attempt-started': true,
   'workspace-step': true,
+  'sandbox-wake-started': true,
+  'sandbox-wake-ended': true,
   'workspace-prepared': true,
   'sandbox-setup-reported': true,
   'turn-started': true,

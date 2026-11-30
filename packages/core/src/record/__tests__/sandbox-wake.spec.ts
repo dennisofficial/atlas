@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'bun:test'
+
+import { chainEvents } from '../chain-events'
+import { recordEventSchema, type RecordEventBody } from '../event'
+import { isRecordOnly, toLoopEvent } from '../loop-events'
+import {
+  ESandboxWakeOutcome,
+  ESandboxWakeState,
+  openSandboxWakeOf,
+  sandboxWakesOf,
+} from '../sandbox-wake'
+import { ETurnEndedBy, ETurnOutcome } from '../turns'
+import { NOW, runId, threadId } from './support'
+
+const log = (bodies: RecordEventBody[]) =>
+  chainEvents({ threadId, runId, epoch: 1, at: NOW, bodies })
+
+const started = (wakeId: string): RecordEventBody => ({
+  type: 'sandbox-wake-started',
+  wakeId,
+  provider: 'agent37',
+  instanceId: '6dg87v4hva',
+})
+
+const ended = (wakeId: string, outcome: ESandboxWakeOutcome): RecordEventBody => ({
+  type: 'sandbox-wake-ended',
+  wakeId,
+  outcome,
+  durationMs: 89_000,
+  ...(outcome === ESandboxWakeOutcome.Failed ? { reason: '409 try_again', report: 'r' } : {}),
+})
+
+describe('sandbox wake events', () => {
+  it('round-trip through the event schema and stay out of the model view', () => {
+    const events = log([started('w1'), ended('w1', ESandboxWakeOutcome.Ready)])
+    for (const event of events) {
+      expect(recordEventSchema.parse(event).type).toBe(event.type)
+      expect(isRecordOnly(event as never)).toBe(true)
+      expect(toLoopEvent({ event: event as never })).toBeUndefined()
+    }
+  })
+
+  it('folds a started wake as open until it ends', () => {
+    expect(openSandboxWakeOf(log([started('w1')]))?.wakeId).toBe('w1')
+    const wakes = sandboxWakesOf(log([started('w1'), ended('w1', ESandboxWakeOutcome.Ready)]))
+    expect(wakes).toHaveLength(1)
+    expect(wakes[0]?.state).toBe(ESandboxWakeState.Ready)
+    expect(wakes[0]?.durationMs).toBe(89_000)
+  })
+
+  it('keeps the failure reason and report', () => {
+    const wakes = sandboxWakesOf(log([started('w1'), ended('w1', ESandboxWakeOutcome.Failed)]))
+    expect(wakes[0]?.state).toBe(ESandboxWakeState.Failed)
+    expect(wakes[0]?.reason).toBe('409 try_again')
+    expect(wakes[0]?.report).toBe('r')
+  })
+
+  it('marks a wake interrupted when a later wake starts or the turn ends without an end', () => {
+    const relaunched = sandboxWakesOf(log([started('w1'), started('w2')]))
+    expect(relaunched.map((wake) => wake.state)).toEqual([
+      ESandboxWakeState.Interrupted,
+      ESandboxWakeState.Waking,
+    ])
+    const turnEnded = sandboxWakesOf(
+      log([
+        started('w1'),
+        {
+          type: 'turn-ended',
+          turnId: 't1',
+          outcome: ETurnOutcome.Interrupted,
+          by: ETurnEndedBy.Host,
+        },
+      ]),
+    )
+    expect(turnEnded[0]?.state).toBe(ESandboxWakeState.Interrupted)
+  })
+})
