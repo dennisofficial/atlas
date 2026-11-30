@@ -43,11 +43,11 @@ const seeded = async (): Promise<Db> => {
   return db
 }
 
-const grantServer = (args: { db: Db; id: string; refusal?: string }) =>
+const grantServer = (args: { db: Db; id: string; refusal?: string; grantedUrl?: string }) =>
   args.db.orm.public.McpServer.where({ id: args.id }).updateAndCount({
     oauthStatus: 'active',
     oauthSealed: 'sealed-grant',
-    oauthServerUrl: SERVER_URL,
+    oauthServerUrl: args.grantedUrl ?? SERVER_URL,
     ...(args.refusal === undefined ? {} : { oauthRefusal: args.refusal }),
   })
 
@@ -109,6 +109,15 @@ describe('McpOauthBeginService.beginForSession', () => {
   it('signs in again when the provider refused the grant', async () => {
     const db = await seeded()
     await grantServer({ db, id: 'srv-posthog', refusal: 'the provider revoked it' })
+
+    const answer = await serviceOver({ db }).beginForSession(requestOf())
+
+    expect(answer.kind).toBe('redirect')
+  })
+
+  it('signs in again when the grant belongs to the server url it had before', async () => {
+    const db = await seeded()
+    await grantServer({ db, id: 'srv-posthog', grantedUrl: 'https://old.example.com/mcp' })
 
     const answer = await serviceOver({ db }).beginForSession(requestOf())
 

@@ -2,7 +2,10 @@ import { EReturnSurface, startLinkFor } from '@dltech/atlas-core'
 import type { Db } from '@dltech/atlas-db'
 
 import { MCP_SERVER_COLUMNS } from '../../_lib/mcp-server-columns'
+import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import type { McpOauthBeginAnswer, McpOauthBeginRequest } from './begin-service'
+import { sameServerUrl } from './seal'
+import { serverUrlOf, type ServerUrlRow } from './server-url'
 
 export type McpOauthSessionBeginRequest = {
   userId: string
@@ -17,11 +20,12 @@ export type McpOauthSessionBeginAnswer =
   | { kind: 'connected' }
   | { kind: 'unsupported'; reason: string }
 
-type SessionServerRow = {
+type SessionServerRow = ServerUrlRow & {
   id: string
   oauthStatus: string | null
   oauthSealed: string | null
   oauthRefusal: string | null
+  oauthServerUrl: string | null
 }
 
 const unsupported = (reason: string): McpOauthSessionBeginAnswer => ({
@@ -32,8 +36,27 @@ const unsupported = (reason: string): McpOauthSessionBeginAnswer => ({
 const returnSurfaceOf = (surface: EReturnSurface): McpOauthBeginRequest['surface'] =>
   surface === EReturnSurface.Ios || surface === EReturnSurface.Desktop ? surface : 'web'
 
-const hasWorkingGrant = (row: SessionServerRow): boolean =>
-  row.oauthStatus === 'active' && row.oauthSealed !== null && row.oauthRefusal === null
+const specUrlOf = (args: { cipher: SecretCipher; row: SessionServerRow }): string | undefined => {
+  try {
+    return serverUrlOf(args)
+  } catch {
+    return undefined
+  }
+}
+
+const hasWorkingGrant = (args: { cipher: SecretCipher; row: SessionServerRow }): boolean =>
+  args.row.oauthStatus === 'active' &&
+  args.row.oauthSealed !== null &&
+  args.row.oauthRefusal === null &&
+  sameServerUrl(args.row.oauthServerUrl, specUrlOf(args))
+
+const REASON_OF_CODE: Readonly<Record<string, string>> = {
+  server: 'that server is not set up for you',
+  project: 'you do not own that project',
+  group: 'you do not own that group',
+  source: 'sign-in is not available for this server',
+  unsupported: 'sign-in is not available for this server',
+}
 
 const urlOf = (body: unknown): string | undefined => {
   const url = typeof body === 'object' && body !== null ? Reflect.get(body, 'url') : undefined
@@ -42,7 +65,8 @@ const urlOf = (body: unknown): string | undefined => {
 
 const reasonOf = (body: unknown): string => {
   const reason = typeof body === 'object' && body !== null ? Reflect.get(body, 'reason') : undefined
-  return typeof reason === 'string' ? reason : 'the sign-in could not start'
+  if (typeof reason !== 'string') return 'the sign-in could not start'
+  return REASON_OF_CODE[reason] ?? reason
 }
 
 const serverOf = async (args: {
@@ -68,6 +92,7 @@ const serverOf = async (args: {
 
 export const beginForSession = async (args: {
   db: Db
+  cipher: SecretCipher
   begin: (input: { userId: string; body: McpOauthBeginRequest }) => Promise<McpOauthBeginAnswer>
   request: McpOauthSessionBeginRequest
 }): Promise<McpOauthSessionBeginAnswer> => {
@@ -82,7 +107,7 @@ export const beginForSession = async (args: {
     name: request.server,
   })
   if (row === null) return unsupported(`${request.server} is not set up for this session`)
-  if (hasWorkingGrant(row)) return { kind: 'connected' }
+  if (hasWorkingGrant({ cipher: args.cipher, row })) return { kind: 'connected' }
   const answer = await args.begin({
     userId: request.userId,
     body: {

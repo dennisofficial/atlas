@@ -45,6 +45,7 @@ export class McpOauthBeginService {
   beginForSession(request: McpOauthSessionBeginRequest): Promise<McpOauthSessionBeginAnswer> {
     return beginForSession({
       db: this.args.db,
+      cipher: this.args.cipher,
       begin: (input) => this.begin(input),
       request,
     })
