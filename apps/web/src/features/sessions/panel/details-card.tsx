@@ -7,6 +7,8 @@ import { useIsMobile } from '@dltech/atlas-ui/hooks/use-mobile'
 
 import { ChangeTotalsLabel } from './change-totals-label'
 import { DETAILS_MORPH_CLASS, EDetailsMorphSurface } from './details-morph'
+import { EPaneOpen } from './pane-open'
+import { useSessionPaneValue } from './pane-value'
 
 import { SessionDetailsTab } from './details-tab'
 
@@ -21,6 +23,8 @@ export const detailsCardReserveOf = (shown: boolean): string => (shown ? DETAILS
 
 export function SessionDetailsCard({ open, onOpenChanges }: SessionDetailsCardProps) {
   const isMobile = useIsMobile()
+  const { requestOpen } = useSessionPaneValue()
+  const handleOpenContextFile = (path: string) => requestOpen({ kind: EPaneOpen.Context, path })
 
   if (!open || isMobile) return null
 
@@ -43,7 +47,7 @@ export function SessionDetailsCard({ open, onOpenChanges }: SessionDetailsCardPr
           <span className="flex-1 text-left">Changes</span>
           <ChangeTotalsLabel withFiles />
         </Button>
-        <SessionDetailsTab />
+        <SessionDetailsTab onOpenContextFile={handleOpenContextFile} />
       </div>
     </div>
   )
