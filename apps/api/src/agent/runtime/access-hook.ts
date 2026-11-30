@@ -1,4 +1,4 @@
-import type { RegisteredHook } from '@dltech/atlas-agent'
+import type { RegisteredBeforeTurn } from '@dltech/atlas-agent'
 import { EStage, type BeforeTurn } from '@dltech/atlas-core'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
@@ -6,22 +6,19 @@ import type { AccessSource } from '../config/access-rows'
 import { ACCESS_KEY, ACCESS_SLOT, accessNoticeOf } from './access-notice'
 import type { ProjectFileOutcome } from './project-files'
 
-export const accessHook = (args: {
+type AccessHookArgs = {
   source: AccessSource
   userId: string
   projectId: string | null
   mounted?: (() => readonly ProjectFileOutcome[]) | undefined
   log?: LogPort | undefined
-}): RegisteredHook<BeforeTurn> => ({
-  name: 'access',
-  order: { stage: EStage.Observe, nudge: 0 },
-  awaited: true,
-  run: async () => {
+}
+
+const outcomeAfter =
+  (args: AccessHookArgs, read: ReturnType<AccessSource['read']>): BeforeTurn =>
+  async () => {
     try {
-      const rows = await args.source.read({
-        userId: args.userId,
-        projectId: args.projectId,
-      })
+      const rows = await read
       return {
         drafts: [
           {
@@ -41,5 +38,19 @@ export const accessHook = (args: {
       })
       return {}
     }
+  }
+
+const startRead = (args: AccessHookArgs) =>
+  args.source.read({ userId: args.userId, projectId: args.projectId })
+
+export const accessHook = (args: AccessHookArgs): RegisteredBeforeTurn => ({
+  name: 'access',
+  order: { stage: EStage.Observe, nudge: 0 },
+  awaited: true,
+  run: (turn) => outcomeAfter(args, startRead(args))(turn),
+  prepare: () => {
+    const read = startRead(args)
+    read.catch(() => undefined)
+    return outcomeAfter(args, read)
   },
 })

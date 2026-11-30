@@ -43,6 +43,12 @@ export type RegisteredHook<TPhase> = {
   awaited?: true | undefined
 }
 
+type BeforeTurnArgs = Parameters<BeforeTurn>[0]
+
+export type RegisteredBeforeTurn = RegisteredHook<BeforeTurn> & {
+  prepare?: ((args: BeforeTurnArgs) => BeforeTurn) | undefined
+}
+
 export type AfterToolHook = RegisteredHook<AfterTool> & {
   capturesFileChanges?:
     | ((args: { call: ToolCall; signal: AbortSignal }) => Promise<boolean>)
@@ -58,7 +64,7 @@ export type HookChainSource = () => HookChain
 type OutcomeHook<TArgs> = (args: TArgs) => Promise<HookOutcome>
 
 export type HookChainArgs = {
-  beforeTurn?: readonly RegisteredHook<BeforeTurn>[] | undefined
+  beforeTurn?: readonly RegisteredBeforeTurn[] | undefined
   beforeStep?: readonly RegisteredHook<BeforeStep>[] | undefined
   beforeRequest?: readonly RegisteredHook<BeforeRequest>[] | undefined
   beforeTool?: readonly RegisteredHook<BeforeTool>[] | undefined
@@ -110,11 +116,13 @@ async function collectDrafts<TArgs>({
   phase,
   args,
   bounds,
+  prepared = new Map(),
 }: {
   hooks: readonly RegisteredHook<OutcomeHook<TArgs>>[]
   phase: EHookPhase
   args: TArgs
   bounds: Bounds
+  prepared?: ReadonlyMap<RegisteredHook<OutcomeHook<TArgs>>, OutcomeHook<TArgs>>
 }): Promise<readonly EventDraft[]> {
   const drafts: EventDraft[] = []
   for (const stage of stagesOf(hooks)) {
@@ -126,7 +134,7 @@ async function collectDrafts<TArgs>({
             hook,
             phase,
             bounds,
-            run: () => hook.run(args),
+            run: () => (prepared.get(hook) ?? hook.run)(args),
             fallback: NOTHING,
           }),
         }),
@@ -135,6 +143,20 @@ async function collectDrafts<TArgs>({
     drafts.push(...collected.flat())
   }
   return drafts
+}
+
+const preparedOf = (params: {
+  hooks: readonly RegisteredBeforeTurn[]
+  args: BeforeTurnArgs
+}): ReadonlyMap<RegisteredBeforeTurn, BeforeTurn> => {
+  const prepared = new Map<RegisteredBeforeTurn, BeforeTurn>()
+  for (const hook of params.hooks) {
+    if (hook.prepare === undefined) continue
+    try {
+      prepared.set(hook, hook.prepare(params.args))
+    } catch {}
+  }
+  return prepared
 }
 
 const stagesOf = <THook extends { order: HookOrder }>(
@@ -153,7 +175,7 @@ export class HookChain {
   readonly beforeTool: readonly RegisteredHook<BeforeTool>[]
   readonly afterTool: readonly AfterToolHook[]
 
-  private readonly beforeTurnHooks: readonly RegisteredHook<BeforeTurn>[]
+  private readonly beforeTurnHooks: readonly RegisteredBeforeTurn[]
   private readonly beforeStepHooks: readonly RegisteredHook<BeforeStep>[]
   private readonly beforeRequestHooks: readonly RegisteredHook<BeforeRequest>[]
   private readonly afterShellHooks: readonly RegisteredHook<AfterShell>[]
@@ -194,6 +216,7 @@ export class HookChain {
       phase: EHookPhase.BeforeTurn,
       args,
       bounds: this.bounds,
+      prepared: preparedOf({ hooks: this.beforeTurnHooks, args }),
     })
   }
 

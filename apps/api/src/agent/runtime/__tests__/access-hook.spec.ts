@@ -103,4 +103,41 @@ describe('accessHook', () => {
       error: 'database is unreachable',
     })
   })
+
+  it('starts the read when prepared and gives the same outcome when run', async () => {
+    let reads = 0
+    const hook = accessHook({
+      source: sourceOf(async () => {
+        reads += 1
+        return ROWS
+      }),
+      userId: 'user-1',
+      projectId: 'project-1',
+    })
+    const turn = { threadId: THREAD_ID, projectDirectory: '/w' }
+
+    const run = hook.prepare?.(turn)
+
+    expect(reads).toBe(1)
+    expect(await run?.(turn)).toEqual(await hook.run(turn))
+    expect(reads).toBe(2)
+  })
+
+  it('logs once and returns no draft when a prepared read fails', async () => {
+    const log = new RecordingLog()
+    const hook = accessHook({
+      source: sourceOf(async () => {
+        throw new Error('database is unreachable')
+      }),
+      userId: 'user-1',
+      projectId: null,
+      log,
+    })
+    const turn = { threadId: THREAD_ID, projectDirectory: '/w' }
+
+    const outcome = await hook.prepare?.(turn)?.(turn)
+
+    expect(outcome).toEqual({})
+    expect(log.entries).toHaveLength(1)
+  })
 })

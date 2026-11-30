@@ -12,7 +12,7 @@ import { ESpan } from '@dltech/atlas-observability'
 import { RecordingTracer } from '@dltech/atlas-observability/testing'
 
 import { EHookMishapKind } from '../budget'
-import { EHookPhase, HookChain, type RegisteredHook } from '../registry'
+import { EHookPhase, HookChain, type RegisteredBeforeTurn, type RegisteredHook } from '../registry'
 
 const THREAD = toThreadId('thread-1')
 const TURN = { threadId: THREAD, projectDirectory: '/repo' }
@@ -126,6 +126,110 @@ describe('beforeTurn hooks in one stage run together', () => {
     await chain.beforeTurn(TURN)
 
     expect(seen).toEqual(['guard', 'observer'])
+  })
+})
+
+describe('a hook that prepares starts its reads with the first stage', () => {
+  const guardUntil = (opened: Promise<void>, seen: string[]): RegisteredBeforeTurn =>
+    hook({
+      name: 'guard',
+      order: guard(0),
+      run: async () => {
+        seen.push('guard-started')
+        await opened
+        seen.push('guard-done')
+        return said('guard')
+      },
+    })
+
+  it('begins the prepared read before the guard stage settles and runs it after', async () => {
+    const seen: string[] = []
+    const release = gate()
+    const chain = new HookChain({
+      beforeTurn: [
+        guardUntil(release.opened, seen),
+        {
+          name: 'observer',
+          order: observe(0),
+          run: async () => said('plain'),
+          prepare: () => {
+            seen.push('prepared')
+            return async () => {
+              seen.push('observer-ran')
+              return said('prepared')
+            }
+          },
+        },
+      ],
+    })
+
+    const turn = chain.beforeTurn(TURN)
+    await Promise.resolve()
+    expect(seen).toEqual(['prepared', 'guard-started'])
+    release.open()
+
+    expect(contextOf(await turn)).toEqual(['guard', 'prepared'])
+    expect(seen.indexOf('guard-done')).toBeLessThan(seen.indexOf('observer-ran'))
+  })
+
+  it('passes the turn arguments to prepare', async () => {
+    const received: unknown[] = []
+    const chain = new HookChain({
+      beforeTurn: [
+        {
+          name: 'observer',
+          order: observe(0),
+          run: async () => said('plain'),
+          prepare: (turn) => {
+            received.push(turn)
+            return async () => said('prepared')
+          },
+        },
+      ],
+    })
+
+    await chain.beforeTurn(TURN)
+
+    expect(received).toEqual([TURN])
+  })
+
+  it('falls back to run when prepare throws', async () => {
+    const chain = new HookChain({
+      beforeTurn: [
+        {
+          name: 'observer',
+          order: observe(0),
+          run: async () => said('plain'),
+          prepare: () => {
+            throw new Error('no')
+          },
+        },
+      ],
+    })
+
+    expect(contextOf(await chain.beforeTurn(TURN))).toEqual(['plain'])
+  })
+
+  it('keeps the budget on the prepared run', async () => {
+    const mishaps: string[] = []
+    const chain = new HookChain({
+      budgetMs: 20,
+      onMishap: (mishap) => mishaps.push(mishap.label),
+      beforeTurn: [
+        {
+          name: 'slow',
+          order: observe(0),
+          run: async () => said('plain'),
+          prepare: () => async () => {
+            await Bun.sleep(200)
+            return said('late')
+          },
+        },
+      ],
+    })
+
+    expect(contextOf(await chain.beforeTurn(TURN))).toEqual([])
+    expect(mishaps).toEqual(['slow'])
   })
 })
 
