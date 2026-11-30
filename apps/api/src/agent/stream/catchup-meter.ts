@@ -12,6 +12,11 @@ export enum ECatchupStart {
   Tail = 'tail',
 }
 
+export enum ECatchupPart {
+  Base = 'base',
+  Events = 'events',
+}
+
 export type CatchupMeterArgs = {
   sessionId: string
   userId: string
@@ -35,7 +40,8 @@ export class CatchupMeter {
   private resetReason: EStreamResetReason | undefined
   private pages = 0
   private events = 0
-  private bytes = 0
+  private baseBytes = 0
+  private eventBytes = 0
   private behindEvents: number | undefined
   private drainWaits = 0
   private tailMissed = false
@@ -68,8 +74,10 @@ export class CatchupMeter {
     this.events += events
   }
 
-  noteBytes(bytes: number): void {
-    this.bytes += Math.max(0, bytes)
+  noteBytes(args: { part: ECatchupPart; bytes: number }): void {
+    const bytes = Math.max(0, args.bytes)
+    if (args.part === ECatchupPart.Base) this.baseBytes += bytes
+    else this.eventBytes += bytes
   }
 
   noteDrainWait(): void {
@@ -93,7 +101,9 @@ export class CatchupMeter {
       properties: {
         session_id: this.args.sessionId,
         duration_ms: Math.max(0, Math.round(this.args.now() - this.args.startedAt)),
-        bytes: this.bytes,
+        bytes: this.baseBytes + this.eventBytes,
+        base_bytes: this.baseBytes,
+        event_bytes: this.eventBytes,
         events: this.events,
         pages: this.pages,
         start: this.start,

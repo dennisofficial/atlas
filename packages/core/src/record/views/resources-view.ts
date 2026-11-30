@@ -57,6 +57,21 @@ export const latestResourceIn = (args: {
 }): LoadedResource | undefined =>
   Object.hasOwn(args.state.latest, args.resource) ? args.state.latest[args.resource] : undefined
 
+export const resourceScopeOf = (fingerprint: string): string =>
+  fingerprint.replace(/^[^:]+:(?:\d+|unarmed):/, '')
+
+export const repeatsResourceIn = (args: {
+  state: ResourcesViewState
+  resource: string
+  fingerprint: string
+  value: unknown
+}): boolean => {
+  const latest = latestResourceIn({ state: args.state, resource: args.resource })
+  if (latest === undefined) return false
+  if (resourceScopeOf(latest.fingerprint) !== resourceScopeOf(args.fingerprint)) return false
+  return canonicalJson(latest.value) === canonicalJson(args.value)
+}
+
 export const repeatsAnnouncedIn = (args: {
   state: ResourcesViewState
   draft: { type: string }
