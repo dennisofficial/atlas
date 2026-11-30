@@ -64,6 +64,9 @@ export const hostEnv = (args: {
     ...(knobs?.contextMirrorDir === undefined
       ? {}
       : { CONTEXT_MIRROR_DIR: knobs.contextMirrorDir }),
+    ...(knobs?.wakeGateFile === undefined
+      ? {}
+      : { WAKE_GATE_FILE: join(args.workspace, knobs.wakeGateFile) }),
     ...(knobs?.notifyLog === true ? { NOTIFY_FILE: join(args.workspace, 'notify.jsonl') } : {}),
     ...(knobs?.podResizeLog === true
       ? { POD_RESIZE_FILE: join(args.workspace, 'pod-resize.jsonl') }

@@ -37,4 +37,5 @@ export type HostKnobs = {
   contextMirrorDir?: string
   notifyLog?: boolean
   podResizeLog?: boolean
+  wakeGateFile?: string
 }
