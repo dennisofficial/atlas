@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import type { RecordEvent } from '../../event'
 import { decodeHostState, encodeHostState } from '../codec'
 import {
+  foldFrameOf,
   foldHostState,
   foldVersionOf,
   initialHostState,
@@ -64,6 +65,21 @@ describe('fold(checkpoint(prefix) + suffix) == fold(full)', () => {
         if (cutoff !== undefined && k > cutoff) continue
         const resumed = foldHostState({ state: roundTrip(foldPrefix(log, k)), events: suffix })
         expect(canonOf(resumed)).toBe(full)
+      }
+    })
+  }
+
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    it(`folds a log with edits in slices exactly as in one pass, seed ${seed}`, () => {
+      const log = generateLog({ seed, turns: 14, edits: true })
+      const full = canonOf(foldHostState({ state: initialHostState, events: log }))
+      for (const size of [1, 5, 17]) {
+        const frame = foldFrameOf({ state: initialHostState, events: log })
+        let state = initialHostState
+        for (let from = 0; from < log.length; from += size) {
+          state = foldHostState({ state, events: log.slice(from, from + size), frame })
+        }
+        expect(canonOf(state)).toBe(full)
       }
     })
   }

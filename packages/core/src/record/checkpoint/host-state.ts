@@ -126,15 +126,28 @@ export const stepHostState = (state: HostState, event: RecordEvent): HostState =
   return stepWith(state, { event, visible, surviving: isSurviving(visibility, event) })
 }
 
-export const foldHostState = (args: {
+export type FoldFrame = {
+  visibility: VisibilityState
+  startSeqs: ReadonlyMap<string, number>
+}
+
+export const foldFrameOf = (args: {
   state: HostState
   events: readonly RecordEvent[]
-}): HostState => {
-  const visibility = args.events.reduce(stepVisibility, args.state.visibility)
+}): FoldFrame => {
   const startSeqs = new Map(args.state.turn.open.map((turn) => [turn.turnId, turn.seq] as const))
   for (const event of args.events) {
     if (event.type === 'turn-started') startSeqs.set(event.turnId, event.seq)
   }
+  return { visibility: args.events.reduce(stepVisibility, args.state.visibility), startSeqs }
+}
+
+export const foldHostState = (args: {
+  state: HostState
+  events: readonly RecordEvent[]
+  frame?: FoldFrame | undefined
+}): HostState => {
+  const { visibility, startSeqs } = args.frame ?? foldFrameOf(args)
   return args.events.reduce(
     (state, event) =>
       stepWith(state, {

@@ -1,6 +1,7 @@
 import {
   HOLDER_STATE_TYPES,
   decodeHostState,
+  foldFrameOf,
   foldHostState,
   initialHostState,
   isHolderStateType,
@@ -65,6 +66,7 @@ const foldBatch = async (args: {
   const members = events.filter((event) => isWindowMember({ visibility, event }))
   await port.resolveBlobsOf(members)
   const memberSet = new Set(members)
+  const frame = foldFrameOf({ state: args.state, events })
   let state = args.state
   for (let from = 0; from < events.length; from += FOLD_SLICE_EVENTS) {
     if (from > 0) await yieldToLoop()
@@ -72,6 +74,7 @@ const foldBatch = async (args: {
     state = port.meter.fold(() =>
       foldHostState({
         state,
+        frame,
         events: slice.map((event) => (memberSet.has(event) ? port.resolvedEvent(event) : event)),
       }),
     )

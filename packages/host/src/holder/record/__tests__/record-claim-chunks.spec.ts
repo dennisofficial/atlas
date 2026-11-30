@@ -82,6 +82,32 @@ describe('the record claim keeps its work in slices', () => {
     expect(cache.currentHead().seq).toBe(1300)
   })
 
+  it('folds a long log with history edits exactly as one pass over it does', async () => {
+    const { plane, epoch } = await openThread()
+    const bodies: RecordEventBody[] = [
+      said('start'),
+      { type: 'tool-called', callId: 'call-1', name: 'bash', input: { command: 'ls' }, ordinal: 0 },
+      ...transcript(1100),
+      { type: 'tool-result', callId: 'call-1', name: 'bash', output: { stdout: 'ok' } },
+      {
+        type: 'history-summarised',
+        fromSeq: 2,
+        throughSeq: 1103,
+        anchor: 'prefix' as never,
+        summary: 's',
+      },
+      ...transcript(10),
+    ]
+    const { events } = await appendTo({ plane, epoch, bodies })
+    const oneShot = foldHostState({ state: { ...initialHostState, threadId: THREAD }, events })
+
+    const { cache } = await RecordCache.loadMeasured({ plane, threadId: THREAD, windowed: false })
+
+    expect(oneShot.loop.state.pending).toEqual([])
+    expect(cache.hostState().loop.state.pending).toEqual([])
+    expect(encodeHostState(cache.hostState())).toEqual(encodeHostState(oneShot))
+  })
+
   it('hydrates only the history below the window', async () => {
     const { plane, epoch } = await openThread()
     const bodies: RecordEventBody[] = [
