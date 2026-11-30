@@ -161,6 +161,11 @@ export type PluginPodContext = {
   append(drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]): Promise<void>
   /** Delivers a turn-taking notice through the agent's queue. */
   notify(event: EventBody, options: { key: string }): Promise<void>
+  /** Reads the fold of a registered host view: O(1), never touches the log. */
+  view<T>(name: string): T
+  /** Resolves to the whole log, hydrating it first; the one call that reads history. */
+  history(): Promise<readonly RecordEvent[]>
+  /** The whole log, synchronously: throws until `history()` has resolved. */
   events(): readonly RecordEvent[]
   call(
     op: CallOp,

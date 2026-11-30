@@ -14,6 +14,7 @@ import type { ClientSlot, ControlSlot, PluginTransport, PodSlot } from './slots'
 export type PluginSlots = {
   events: readonly z.ZodType[]
   views: readonly PluginViewFold[]
+  hostViews?: readonly PluginViewFold[] | undefined
   commands: readonly Command[]
   pod: PodSlot
   control: ControlSlot
@@ -27,6 +28,7 @@ export type ComposedPlugins = {
   names: readonly string[]
   eventBodies: readonly z.ZodType[]
   views: readonly PluginViewFold[]
+  hostViews: readonly PluginViewFold[]
   commands: readonly Command[]
   pod: ComposedPod
   control: ControlSlot
@@ -63,6 +65,7 @@ export const composePlugins = (plugins: readonly Plugin[]): ComposedPlugins =>
     names: Object.freeze(plugins.map((plugin) => plugin.name)),
     eventBodies: Object.freeze(plugins.flatMap((plugin) => plugin.events)),
     views: Object.freeze(plugins.flatMap((plugin) => plugin.views)),
+    hostViews: Object.freeze(plugins.flatMap((plugin) => plugin.hostViews ?? [])),
     commands: Object.freeze(plugins.flatMap((plugin) => plugin.commands)),
     pod: composePod(plugins.map((plugin) => plugin.pod)),
     control: Object.freeze({

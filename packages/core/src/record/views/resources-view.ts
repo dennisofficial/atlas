@@ -18,12 +18,7 @@ export type ResourcesViewState = {
   announced: Readonly<Record<string, string>>
 }
 
-export class UntrackedAnnouncementError extends Error {
-  constructor(type: string) {
-    super(`the resources view does not track announced events of type ${type}`)
-    this.name = 'UntrackedAnnouncementError'
-  }
-}
+export const EMPTY_RESOURCES_VIEW: ResourcesViewState = { latest: {}, announced: {} }
 
 const encoder = new TextEncoder()
 
@@ -36,7 +31,7 @@ export const resourcesViewOf = (args: {
   return {
     name: RESOURCES_VIEW,
     version: 1,
-    initial: { latest: {}, announced: {} },
+    initial: EMPTY_RESOURCES_VIEW,
     fold: (state, event: RecordEvent) => {
       if (event.type === 'resource-loaded') {
         const loaded: LoadedResource = {

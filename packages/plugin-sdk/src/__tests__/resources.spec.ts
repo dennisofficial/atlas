@@ -3,6 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import { z } from 'zod'
 
 import { composePod } from '../compose-pod'
+import { hostViewsOf } from '../host-views'
+import { podLogOf } from '../testing/pod-log'
 import { ECloudSetting, EMPTY_POD_RESOURCES, readResource, type PodResource } from '../resources'
 import { EMPTY_POD, type PluginPodContext, type PodSlot } from '../slots'
 
@@ -48,9 +50,8 @@ const skillsResource = (): PodResource<readonly string[]> =>
     cloud: [ECloudSetting.Skills],
   })
 
-const ctxWith = (events: readonly RecordEvent[]): Pick<PluginPodContext, 'events'> => ({
-  events: () => events,
-})
+const ctxWith = (events: readonly RecordEvent[]): Pick<PluginPodContext, 'view'> =>
+  podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => events })
 
 describe('readResource', () => {
   it('returns the latest recorded value for the resource', () => {

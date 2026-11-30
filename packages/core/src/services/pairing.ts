@@ -1,5 +1,6 @@
 import type { Event, EventOfType } from '../events/envelope'
 import {
+  ELifecycleState,
   endedKeysOf,
   lifecycleOf,
   lostOf,
@@ -36,6 +37,12 @@ export const serviceLifecycleKind: LifecycleKind<StartedService, EndedService> =
 /** Every service lifecycle in the stream, paired by (bootId, serviceId) FIFO. */
 export const servicesLifecycle = (events: readonly Event[]): ServiceLifecycle[] =>
   lifecycleOf(events, serviceLifecycleKind)
+
+export const lostServiceOf = (started: StartedService): ServiceLifecycle => ({
+  key: started.serviceId,
+  state: ELifecycleState.Lost,
+  started,
+})
 
 /** The services whose start has no end: a crash or a kill the log never settled. */
 export const lostServicesOf = (events: readonly Event[]): ServiceLifecycle[] =>
