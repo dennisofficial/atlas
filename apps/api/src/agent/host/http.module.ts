@@ -1,6 +1,8 @@
 import { Module, type Provider } from '@nestjs/common'
+import { ECloudSetting } from '@dltech/atlas-core'
 import type { Db } from '@dltech/atlas-db'
 
+import { notifyCloudChanged } from '../bus/cloud-change-notifier'
 import type { AgentHostEnv } from '../config/env'
 import { mcpOauthCallbackOf } from '../mcp-oauth/callback'
 import { BrowserReturnService } from '../browser-return/service'
@@ -18,7 +20,16 @@ import { AGENT_HOST_ENV, BROWSER_RETURN, CIPHER, DB, MCP_OAUTH_CALLBACK } from '
 const mcpOauthCallbackProvider: Provider = {
   provide: MCP_OAUTH_CALLBACK,
   useFactory: (db: Db, cipher: SecretCipher, returns: BrowserReturnService) =>
-    mcpOauthCallbackOf({ db, cipher, returns }),
+    mcpOauthCallbackOf({
+      db,
+      cipher,
+      returns,
+      onGranted: ({ sessionId }) =>
+        notifyCloudChanged({
+          db,
+          change: { sessionId, settings: [ECloudSetting.McpServers] },
+        }),
+    }),
   inject: [DB, CIPHER, BROWSER_RETURN],
 }
 

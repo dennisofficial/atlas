@@ -188,6 +188,10 @@ wake, not a stream the pod holds open:
 - Each agent host `LISTEN`s on one direct Postgres connection (`DATABASE_DIRECT_URL`; PgBouncer's
   transaction mode cannot `LISTEN`). A wake for a held session re-runs that session's loop; a wake for an
   unheld one rings the host's claim loop.
+- A cloud setting that changes outside a turn, such as an approved MCP sign-in, rings a second channel
+  (`atlas_session_cloud_changed`, payload the session id and the settings). A host that holds the session
+  reloads the matching plugin resources and starts no turn. The bell is best effort: the settings
+  versions at the next turn start are the durable path, and the grant bumps the MCP version.
 - A notification is lost while the connection is down, so every (re)connect emits a resync: the host
   rings its claim loop and every held session re-reads its inbox. A lost doorbell costs at most one tick.
 - A crashed holder emits no event, so hosts watch each other in a ring. Each host orders the live

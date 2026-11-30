@@ -1,4 +1,4 @@
-import type { LiveFrame } from '@dltech/atlas-protocol'
+import type { CloudChanged, LiveFrame } from '@dltech/atlas-protocol'
 
 import type { HostBus, HostTimers } from '../ports'
 
@@ -60,6 +60,7 @@ export class FakeBus implements HostBus {
   readonly heldMs = new Map<string, number>()
   private readonly listeners = new Set<(sessionId: string) => void>()
   private readonly resyncListeners = new Set<() => void>()
+  private readonly cloudListeners = new Set<(change: CloudChanged) => void>()
   private readonly holdListeners = new Set<(hold: { sessionId: string; ttlMs: number }) => void>()
 
   onWake(listener: (sessionId: string) => void): () => void {
@@ -74,6 +75,17 @@ export class FakeBus implements HostBus {
     return () => {
       this.resyncListeners.delete(listener)
     }
+  }
+
+  onCloudChanged(listener: (change: CloudChanged) => void): () => void {
+    this.cloudListeners.add(listener)
+    return () => {
+      this.cloudListeners.delete(listener)
+    }
+  }
+
+  cloudChanged(change: CloudChanged): void {
+    for (const listener of [...this.cloudListeners]) listener(change)
   }
 
   resync(): void {

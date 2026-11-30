@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EStepEndReason } from '@dltech/atlas-core'
+import { ECloudSetting, EStepEndReason } from '@dltech/atlas-core'
 
 import {
   PG_CHANGE_CHANNEL,
+  PG_CLOUD_CHANGED_CHANNEL,
+  cloudChangedOfPayload,
   PG_HOST_CHANGE_CHANNEL,
   PG_PRESENCE_LOCK_NAMESPACE,
   PG_WAKE_CHANNEL,
@@ -21,6 +23,27 @@ import { EStreamBlockKind } from '../stream-constants'
 describe('bus names', () => {
   it('names the postgres wake channel', () => {
     expect(PG_WAKE_CHANNEL).toBe('atlas_session_wake')
+  })
+
+  it('names the cloud changed channel', () => {
+    expect(PG_CLOUD_CHANGED_CHANNEL).toBe('atlas_session_cloud_changed')
+  })
+
+  it('reads a cloud change payload', () => {
+    const payload = JSON.stringify({ sessionId: 's1', settings: [ECloudSetting.McpServers] })
+
+    expect(cloudChangedOfPayload(payload)).toEqual({
+      sessionId: 's1',
+      settings: [ECloudSetting.McpServers],
+    })
+  })
+
+  it('refuses a cloud change payload that is not a change', () => {
+    expect(cloudChangedOfPayload('not json')).toBeUndefined()
+    expect(cloudChangedOfPayload(JSON.stringify({ sessionId: 's1', settings: [] }))).toBeUndefined()
+    expect(
+      cloudChangedOfPayload(JSON.stringify({ sessionId: 's1', settings: ['unknown'] })),
+    ).toBeUndefined()
   })
 
   it('names the host change channel', () => {
