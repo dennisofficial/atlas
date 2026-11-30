@@ -36,4 +36,11 @@ describe('bench cli', () => {
       specsOf({ ...options, fixtures: [] }).find((spec) => spec.scenario === scenario)?.hold
     expect([holdOf('A'), holdOf('B'), holdOf('C'), holdOf('E')]).toEqual([true, true, true, false])
   })
+
+  it('reads the checkpoint seed mode', () => {
+    expect(parseArgs([]).checkpoint).toEqual({ kind: 'none' })
+    expect(parseArgs(['--checkpoint=fresh']).checkpoint).toEqual({ kind: 'fresh' })
+    expect(parseArgs(['--checkpoint=stale:40']).checkpoint).toEqual({ kind: 'stale', behind: 40 })
+    expect(() => parseArgs(['--checkpoint=old'])).toThrow()
+  })
 })
