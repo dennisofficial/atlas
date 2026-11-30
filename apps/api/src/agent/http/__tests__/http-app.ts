@@ -27,14 +27,13 @@ export type RunningHttpApp = {
 export const CLEARED_RETURN_COOKIE =
   'atlas_return=; Max-Age=0; Path=/mcp-oauth/callback; HttpOnly; Secure; SameSite=Lax'
 
-const callbackOf: CallbackHandler = async ({ query }) =>
-  query.get('state') === null
-    ? { kind: 'page', html: '<p>connected</p>' }
-    : {
-        kind: 'redirect',
-        location: `${TRUSTED_ORIGIN}/settings/integrations?atlasReturn=connected&atlasState=abc`,
-        setCookie: CLEARED_RETURN_COOKIE,
-      }
+const callbackOf: CallbackHandler = async ({ query }) => ({
+  location:
+    query.get('state') === 'ios'
+      ? 'atlas:///settings/integrations?atlasReturn=connected&atlasState=ios'
+      : `${TRUSTED_ORIGIN}/settings/integrations?atlasReturn=connected&atlasState=abc`,
+  setCookie: CLEARED_RETURN_COOKIE,
+})
 
 @Module({})
 class HttpTestModule {

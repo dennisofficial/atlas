@@ -15,15 +15,17 @@ describe('the agent host http surface', () => {
     await app.close()
   })
 
-  it('redirects a callback with state and renders the page without it', async () => {
-    const redirect = await fetch(`${app.url}${CALLBACK_PATH}?state=abc`, { redirect: 'manual' })
-    const page = await fetch(`${app.url}${CALLBACK_PATH}`)
+  it('always redirects a callback, to the app scheme for ios', async () => {
+    const web = await fetch(`${app.url}${CALLBACK_PATH}?state=abc`, { redirect: 'manual' })
+    const ios = await fetch(`${app.url}${CALLBACK_PATH}?state=ios`, { redirect: 'manual' })
+    const bare = await fetch(`${app.url}${CALLBACK_PATH}`, { redirect: 'manual' })
 
-    expect(redirect.status).toBe(302)
-    expect(redirect.headers.get('location')).toContain('atlasReturn=connected')
-    expect(page.status).toBe(200)
-    expect(page.headers.get('content-type')).toContain('text/html')
-    expect(await page.text()).toContain('<p>connected</p>')
+    expect(web.status).toBe(302)
+    expect(web.headers.get('location')).toContain('atlasReturn=connected')
+    expect(ios.status).toBe(302)
+    expect(ios.headers.get('location')).toStartWith('atlas:///settings/integrations?')
+    expect(bare.status).toBe(302)
+    expect(web.headers.get('cache-control')).toBe('no-store')
   })
 
   it('clears the return cookie the framework set, on the callback', async () => {

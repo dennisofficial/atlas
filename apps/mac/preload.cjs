@@ -5,6 +5,7 @@ const FULLSCREEN_QUERY = 'atlas-desktop:is-fullscreen'
 const PANE_NAVIGATED = 'atlas-desktop:pane-navigated'
 const PANE_TITLED = 'atlas-desktop:pane-titled'
 const PAGE_NAVIGATE = 'atlas-desktop:navigate'
+const FOCUS_WINDOW = 'atlas-desktop:focus-window'
 
 const listeners = new Set()
 const navigationListeners = new Set()
@@ -39,6 +40,9 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   },
   offNavigate: (listener) => {
     pageNavigationListeners.delete(listener)
+  },
+  focusWindow: () => {
+    ipcRenderer.send(FOCUS_WINDOW)
   },
   fullScreen: () => ipcRenderer.sendSync(FULLSCREEN_QUERY) === true,
   onFullScreenChange: (listener) => {

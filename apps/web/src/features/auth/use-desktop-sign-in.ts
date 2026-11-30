@@ -7,6 +7,7 @@ import {
   EDesktopAuthState,
   startDesktopSignIn,
 } from '@/features/desktop/desktop-auth'
+import { focusDesktopWindow } from '@/features/desktop/focus-window'
 
 export enum EDesktopSignInPhase {
   Idle = 'idle',
@@ -48,7 +49,10 @@ export function useDesktopSignIn({
       try {
         const status = await desktopAuthStatus()
         if (!live) return
-        if (status.state === EDesktopAuthState.SignedIn) return handleSignedIn()
+        if (status.state === EDesktopAuthState.SignedIn) {
+          focusDesktopWindow(window)
+          return handleSignedIn()
+        }
         if (status.state === EDesktopAuthState.Denied) return setPhase(EDesktopSignInPhase.Denied)
         if (status.state !== EDesktopAuthState.Pending) return setPhase(EDesktopSignInPhase.Expired)
       } catch {

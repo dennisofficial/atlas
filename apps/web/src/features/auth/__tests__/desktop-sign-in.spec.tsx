@@ -115,6 +115,20 @@ describe('desktop sign-in polling', () => {
     expect(replace).toHaveBeenCalledWith('/threads')
   })
 
+  it('brings the window to the front once signed in', async () => {
+    const focused: string[] = []
+    statuses = [{ state: 'signed-in', email: 'a@b.c' }]
+    await desktopMount()
+    Reflect.set(window, 'atlasDesktop', {
+      vibrancy: false,
+      focusWindow: () => focused.push('focus'),
+    })
+    await click('Continue in browser')
+    await wait(40)
+    expect(focused).toEqual(['focus'])
+    expect(replace).toHaveBeenCalledWith('/threads')
+  })
+
   it('opens the authorize page in the default browser', async () => {
     await desktopMount()
     await click('Continue in browser')

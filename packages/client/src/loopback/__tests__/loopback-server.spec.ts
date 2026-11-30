@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EReturnResult } from '@dltech/atlas-core'
+import { EReturnResult, EReturnSurface } from '@dltech/atlas-core'
 
 import { type LoopbackCopy } from '../loopback-page'
 import { startLoopbackReturn } from '../loopback-server'
@@ -76,6 +76,32 @@ describe('the loopback listener', () => {
     } finally {
       handle.stop()
     }
+  })
+
+  it('opens the start link for the desktop surface when asked', () => {
+    const browser = opener()
+    const handle = startLoopbackReturn({
+      url: START_URL,
+      open: browser.open,
+      copy: COPY,
+      surface: EReturnSurface.Desktop,
+    })
+    try {
+      const opened = new URL(browser.urls[0] ?? '')
+      expect(opened.searchParams.get('surface')).toBe('desktop')
+      expect(opened.searchParams.get('port')).toBe(String(handle.port))
+    } finally {
+      handle.stop()
+    }
+  })
+
+  it('answers the browser with a page that has no links', async () => {
+    const handle = startLoopbackReturn({ url: START_URL, open: opener().open, copy: COPY })
+
+    const page = await (await fetch(returnedUrl({ port: handle.port }))).text()
+
+    expect(page).not.toContain('<a')
+    expect(page).not.toContain('<script')
   })
 
   it('answers the browser, settles the outcome and stops once the state matches', async () => {

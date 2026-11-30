@@ -27,9 +27,10 @@ export const returnPortOf = (value: string | number | null | undefined): number 
 const WEB_TARGET: ReturnTarget = { surface: EReturnSurface.Web }
 
 export const usableTargetOf = (target: ReturnTarget): ReturnTarget => {
-  if (target.surface !== EReturnSurface.Tui) return { surface: target.surface }
+  if (target.surface !== EReturnSurface.Tui && target.surface !== EReturnSurface.Desktop)
+    return { surface: target.surface }
   const port = returnPortOf(target.port)
-  return port === undefined ? WEB_TARGET : { surface: EReturnSurface.Tui, port }
+  return port === undefined ? WEB_TARGET : { surface: target.surface, port }
 }
 
 export const returnTargetOf = (args: {

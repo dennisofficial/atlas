@@ -2,6 +2,7 @@ import { EReturnSurface, startLinkFor, stateOfStartLink } from '@dltech/atlas-co
 
 import { isDesktopHost } from '@/features/desktop/desktop-attributes'
 
+import { returnThroughDesktopHost } from './desktop-browser-return'
 import { returnWindowNameOf } from './return-action'
 
 export const RETURN_WINDOW_FEATURES = 'noopener,noreferrer'
@@ -22,10 +23,26 @@ export const openReturnTargetOf = (args: {
   features: RETURN_WINDOW_FEATURES,
 })
 
-export const openBrowserReturn = (args: { url: string; host?: object }): void => {
-  const target = openReturnTargetOf({
-    url: args.url,
-    desktop: isDesktopHost(args.host ?? window),
-  })
+const openInWindow = (args: { url: string; desktop: boolean }): void => {
+  const target = openReturnTargetOf(args)
   window.open(target.href, target.windowName, target.features)
+}
+
+export const openBrowserReturnAsync = async (args: {
+  url: string
+  host?: object
+  pollMs?: number
+}): Promise<void> => {
+  const host = args.host ?? window
+  if (!isDesktopHost(host)) return openInWindow({ url: args.url, desktop: false })
+  const handled = await returnThroughDesktopHost({
+    url: args.url,
+    host,
+    ...(args.pollMs === undefined ? {} : { pollMs: args.pollMs }),
+  })
+  if (!handled) openInWindow({ url: args.url, desktop: true })
+}
+
+export const openBrowserReturn = (args: { url: string; host?: object }): void => {
+  void openBrowserReturnAsync(args)
 }

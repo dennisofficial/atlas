@@ -83,9 +83,7 @@ describe('GitHub browser redirect', () => {
     expect(provider.searchParams.get('state')).toBe(state)
     expect(await returns.claim({ state, flow: 'mcp' })).toBeNull()
     const answer = await callback(state)
-    expect(answer.kind === 'redirect' ? answer.location : '').toContain(
-      'http://127.0.0.1:53210/atlas-return?atlasReturn=connected',
-    )
+    expect(answer.location).toContain('http://127.0.0.1:53210/atlas-return?atlasReturn=connected')
     const rows = await connectionRows()
     expect(rows).toHaveLength(1)
     expect(rows[0]?.userId).toBe('user-a')
@@ -94,12 +92,23 @@ describe('GitHub browser redirect', () => {
     expect(requests).toHaveLength(2)
   })
 
+  it('answers an ios browser with the app scheme and never a page', async () => {
+    const { state } = await begin()
+    await returns.start({ state, surface: 'ios' })
+
+    const answer = await callback(state)
+
+    expect(answer.location).toStartWith('atlas:///settings/integrations?atlasReturn=connected')
+    expect(answer.clearCookie).toContain('Max-Age=0')
+    expect(answer).not.toHaveProperty('html')
+  })
+
   it('exchanges the code of one of two racing callbacks only', async () => {
     const { state } = await begin()
 
     const answers = await Promise.all([callback(state), callback(state), callback(state)])
 
-    const locations = answers.map((answer) => (answer.kind === 'redirect' ? answer.location : ''))
+    const locations = answers.map((answer) => answer.location)
     expect(locations.filter((location) => location.includes('atlasReturn=connected'))).toHaveLength(
       1,
     )
@@ -126,15 +135,13 @@ describe('GitHub browser redirect', () => {
         cookieHeader: started.cookie,
       })
       expect(requests.filter((url) => url.endsWith('/login/oauth/access_token'))).toHaveLength(1)
-      expect(loser.kind === 'redirect' ? loser.location : '').toContain(
+      expect(loser.location).toContain(
         'https://byatlas.io/settings/integrations?atlasReturn=failed',
       )
     } finally {
       release.resolve()
       const answer = await winner
-      expect(answer.kind === 'redirect' ? answer.location : '').toContain(
-        'http://127.0.0.1:53210/atlas-return?atlasReturn=connected',
-      )
+      expect(answer.location).toContain('http://127.0.0.1:53210/atlas-return?atlasReturn=connected')
     }
     expect(await connectionRows()).toHaveLength(1)
   })
@@ -143,10 +150,8 @@ describe('GitHub browser redirect', () => {
     const { state } = await begin()
     grantedScopes = 'repo'
     const answer = await callback(state)
-    expect(answer.kind === 'redirect' ? answer.location : '').toContain(
-      `atlasReturn=${EReturnResult.Failed}`,
-    )
-    expect(answer.kind === 'redirect' ? answer.location : '').toContain('read%3Aorg')
+    expect(answer.location).toContain(`atlasReturn=${EReturnResult.Failed}`)
+    expect(answer.location).toContain('read%3Aorg')
     expect(await connectionRows()).toHaveLength(0)
     expect(requests).toHaveLength(1)
   })
@@ -169,11 +174,11 @@ describe('GitHub browser redirect', () => {
       errorDescription: 'Not approved',
       cookieHeader: undefined,
     })
-    expect(answer.kind === 'redirect' ? answer.location : '').toContain('atlasReason=Not+approved')
+    expect(answer.location).toContain('atlasReason=Not+approved')
     expect(requests).toHaveLength(0)
     const broken = await begin()
     failure = 'Code expired'
     const failed = await callback(broken.state)
-    expect(failed.kind === 'redirect' ? failed.location : '').toContain('atlasReason=Code+expired')
+    expect(failed.location).toContain('atlasReason=Code+expired')
   })
 })

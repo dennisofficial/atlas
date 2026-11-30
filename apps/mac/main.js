@@ -21,7 +21,13 @@ import { attachContextMenu, denyWindow, sendToBrowser } from './window-chrome.js
 import { createHostLauncher } from './host-launch.js'
 import { swapHost } from './host-swap.js'
 import { createHostTrust } from './host-trust.js'
-import { createClickWatcher, createSessionOpener, revealWindow } from './notification-clicks.js'
+import {
+  FOCUS_WINDOW_CHANNEL,
+  createClickWatcher,
+  createFocusHandler,
+  createSessionOpener,
+  revealWindow,
+} from './notification-clicks.js'
 import { createPaneRegistry } from './panes.js'
 import { createPageNavigation } from './page-navigation.js'
 import { createBinaryUpdater, createDesktopUpdates } from './updates.js'
@@ -56,6 +62,11 @@ const apns = createApnsBridge({
 ipcMain.on(FULLSCREEN_QUERY, (event) => {
   event.returnValue = BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false
 })
+
+ipcMain.on(
+  FOCUS_WINDOW_CHANNEL,
+  createFocusHandler({ app, windowOf: (contents) => BrowserWindow.fromWebContents(contents) }),
+)
 
 async function createWindow({ sessionId, path } = {}) {
   const win = new BrowserWindow({

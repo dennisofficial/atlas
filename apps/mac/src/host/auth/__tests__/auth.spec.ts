@@ -124,8 +124,10 @@ describe('desktop auth', () => {
     const res = await callback(`code=abc&state=${state}`)
     expect(res.status).toBe(200)
     const page = await res.text()
-    expect(page).toContain('Signed in')
-    expect(page).toContain('window.location.href = "atlas://focus"')
+    expect(page).toContain('Done. You can close this tab.')
+    expect(page).not.toContain('<a')
+    expect(page).not.toContain('<script')
+    expect(page).not.toContain('atlas://')
     const sent = exchanges[0] as { code: string; codeVerifier: string; redirectUri: string }
     expect(sent.code).toBe('abc')
     expect(sent.redirectUri).toBe(`${host.url}/desktop/auth/callback`)
