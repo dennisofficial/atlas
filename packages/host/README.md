@@ -95,7 +95,10 @@ only what it can rebuild or drop.
   the hash chain, its digest and the fold version) and folds only the suffix after it into a
   `HostState`; with no usable row it folds the whole log. It keeps a window of events from
   `windowFloorOf(state)`, loaded after the claim (`ready()`), and `fullEvents()` for the readers
-  that need the whole history. A history edit reloads the state (`reloadAfterEdit`). Hosts keep
+  that need the whole history. The model context (the visible events from the floor) loads on its
+  own (`loopsReady()`), so assembly never waits for the holder events below the head. The claim
+  reads in pages of 250 events, folds in slices of 500 and yields to the event loop between them,
+  and hashes with `node:crypto`. A history edit reloads the state (`reloadAfterEdit`). Hosts keep
   nothing across a turn: there is no resume cache.
   `RecordCache.loadMeasured` also returns a `RecordLoadReport`: the load path
   (`ERecordLoadPath`: cold, checkpoint, checkpoint-older), the checkpoint sequence, suffix and
