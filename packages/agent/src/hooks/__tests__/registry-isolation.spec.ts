@@ -126,7 +126,13 @@ describe('a transform phase passes its value through when a hook misbehaves', ()
       budgetMs: BUDGET_MS,
     })
 
-    expect(await chain.beforeStep({ assembled: ASSEMBLED, trace: [] })).toEqual(ASSEMBLED)
+    expect(
+      await chain.beforeStep({
+        assembled: ASSEMBLED,
+        trace: [],
+        signal: new AbortController().signal,
+      }),
+    ).toEqual(ASSEMBLED)
     expect(seen.map((mishap) => mishap.kind)).toEqual([EHookMishapKind.Threw])
   })
 
@@ -140,7 +146,13 @@ describe('a transform phase passes its value through when a hook misbehaves', ()
       budgetMs: BUDGET_MS,
     })
 
-    expect(await chain.beforeStep({ assembled: ASSEMBLED, trace: [] })).toEqual(ASSEMBLED)
+    expect(
+      await chain.beforeStep({
+        assembled: ASSEMBLED,
+        trace: [],
+        signal: new AbortController().signal,
+      }),
+    ).toEqual(ASSEMBLED)
     expect(seen).toEqual([
       { label: 'forgetful', kind: EHookMishapKind.ReturnedNothing, detail: 'returned undefined' },
     ])

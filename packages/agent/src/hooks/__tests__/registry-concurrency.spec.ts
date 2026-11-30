@@ -282,7 +282,7 @@ describe('each hook gets its own span', () => {
     await trace.span({
       name: ESpan.ContextPrepare,
       root: true,
-      run: () => chain.beforeStep({ assembled, trace: [] }),
+      run: () => chain.beforeStep({ assembled, trace: [], signal: new AbortController().signal }),
     })
 
     expect(trace.named(ESpan.Hook)).toEqual([])

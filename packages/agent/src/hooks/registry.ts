@@ -232,7 +232,11 @@ export class HookChain {
     })
   }
 
-  async beforeStep(args: { assembled: Assembled; trace: AssemblyTrace }): Promise<Assembled> {
+  async beforeStep(args: {
+    assembled: Assembled
+    trace: AssemblyTrace
+    signal: AbortSignal
+  }): Promise<Assembled> {
     let assembled = args.assembled
     for (const hook of this.beforeStepHooks) {
       const carried = assembled
@@ -240,7 +244,7 @@ export class HookChain {
         hook,
         bounds: { ...this.bounds, trace: undefined },
         phase: EHookPhase.BeforeStep,
-        run: () => hook.run({ assembled: carried, trace: args.trace }),
+        run: () => hook.run({ assembled: carried, trace: args.trace, signal: args.signal }),
         fallback: carried,
       })
     }

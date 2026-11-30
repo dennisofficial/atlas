@@ -415,7 +415,11 @@ enum EStage {
 type HookOutcome = { additionalContext?: string; drafts?: readonly EventDraft[] }
 
 type BeforeTurn = (args: { threadId: string }) => Promise<HookOutcome>
-type BeforeStep = (args: { assembled: Assembled; trace: AssemblyTrace }) => Promise<Assembled> // persists
+type BeforeStep = (args: {
+  assembled: Assembled
+  trace: AssemblyTrace
+  signal: AbortSignal // the turn's: one object per turn
+}) => Promise<Assembled> // persists
 type BeforeRequest = (p: ProviderPrompt) => Promise<ProviderPrompt> // transient, per-provider
 type BeforeTool = (args: { call: ToolCall }) => Promise<BeforeToolOutcome>
 type AfterTool = (args: {
