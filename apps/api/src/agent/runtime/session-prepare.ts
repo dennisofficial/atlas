@@ -1,4 +1,5 @@
 import {
+  ECloudSyncKey,
   EWorkspaceStep,
   EWorkspaceStepState,
   reusesPreparedWorkspace,
@@ -21,6 +22,7 @@ import type { ProjectFilesSource } from '../config/project-files'
 import type { GithubTokenReader } from '../tokens/github-token-reader'
 import type { SigningKeyReader } from '../tokens/signing-key-reader'
 import { abortable } from './abortable'
+import type { CloudVersionsReader } from './cloud-sync'
 import type { PrepareSteps } from './prepare-steps'
 import { EPrepareWork, PrepareTimings } from './prepare-timings'
 import type { ProjectFileOutcome, ScopedFileMount } from './project-files'
@@ -54,6 +56,7 @@ export const prepareControllerOf = (args: {
   refreshSecrets: (signal: AbortSignal) => Promise<void>
   onFilesMounted?: ((outcomes: readonly ProjectFileOutcome[]) => void) | undefined
   projectFiles: ProjectFilesSource | undefined
+  cloudVersions?: CloudVersionsReader | undefined
   projectId: string | null
   github: Pick<GithubTokenReader, 'read'>
   signingKey: Pick<SigningKeyReader, 'read'> | undefined
@@ -64,12 +67,14 @@ export const prepareControllerOf = (args: {
   log: LogPort | undefined
 }): PrepareController => {
   const { sessionId, userId, launchDirectory, calls, processes, files, steps, shellEnv } = args
+  let mountsUnread = false
   const projectFileMounts = async (signal: AbortSignal): Promise<readonly ScopedFileMount[]> => {
     const source = args.projectFiles
     if (source === undefined) return []
     try {
       return await abortable(source.read({ userId, projectId: args.projectId }), signal)
     } catch (error) {
+      mountsUnread = true
       args.log?.error({
         source: 'runtime.project-files',
         message: `reading Cloud file mounts for ${sessionId} failed; the sandbox starts without them`,
@@ -106,7 +111,13 @@ export const prepareControllerOf = (args: {
           step: EWorkspaceStep.Daemon,
           state: EWorkspaceStepState.Done,
         })
-        const { token, mounts } = await timings.time(EPrepareWork.Access, async () => {
+        mountsUnread = false
+        let mounted: readonly ProjectFileOutcome[] = []
+        const { token, mounts, versions } = await timings.time(EPrepareWork.Access, async () => {
+          const versions = await abortable(
+            args.cloudVersions?.() ?? Promise.resolve(undefined),
+            signal,
+          )
           const token = await abortable(args.github.read({ userId }), signal)
           const signing = await prepareSigning({
             reader: args.signingKey,
@@ -119,7 +130,7 @@ export const prepareControllerOf = (args: {
           })
           await shellEnv.refresh({ token, signing, launchDirectory, signal })
           await args.refreshSecrets(signal)
-          return { token, mounts: await projectFileMounts(signal) }
+          return { token, mounts: await projectFileMounts(signal), versions }
         })
         const prepared = await ensureWorkspace({
           timings,
@@ -140,10 +151,28 @@ export const prepareControllerOf = (args: {
             setupListener?.(lifecycle)
           },
           onCheckedOut: ({ path, branch }) => checkedOutBranches.set(path, branch),
-          onMounted: args.onFilesMounted,
+          onMounted: (outcomes) => {
+            mounted = outcomes
+            args.onFilesMounted?.(outcomes)
+          },
           ...(args.log === undefined ? {} : { log: args.log }),
         })
-        return prepared.ok ? { ...prepared, instanceId, timings: timings.values() } : prepared
+        if (!prepared.ok) return prepared
+        const cloud =
+          versions === undefined
+            ? undefined
+            : {
+                ...(mountsUnread
+                  ? {}
+                  : { [ECloudSyncKey.Files]: { version: versions.files, detail: mounted } }),
+                [ECloudSyncKey.Signing]: { version: versions.signing },
+              }
+        return {
+          ...prepared,
+          instanceId,
+          timings: timings.values(),
+          ...(cloud === undefined ? {} : { cloud }),
+        }
       })
       .catch((error: unknown): PrepareResult => {
         steps.failOpen(error instanceof Error ? error.message : String(error))

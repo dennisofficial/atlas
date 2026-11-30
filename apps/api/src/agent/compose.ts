@@ -119,6 +119,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
       envSecrets: envSecretsReader(args.env),
       access: accessSourceOf(args.env),
       projectFiles: projectFilesSourceOf(args.env),
+      cloudVersions: ({ threadId }) => args.control.settingsVersions({ threadId }),
       terminalStreams: (sessionId) => terminalDemand.countOf(sessionId),
       panelHolds: (sessionId) => panelDemand.countOf(sessionId),
       podSizing: args.plane,

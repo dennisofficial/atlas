@@ -30,6 +30,8 @@ const unknownVersions = (): Readonly<Record<ECloudSetting, string>> => ({
   [ECloudSetting.McpServers]: UNKNOWN,
   [ECloudSetting.Skills]: UNKNOWN,
   [ECloudSetting.PersonalInstructions]: UNKNOWN,
+  [ECloudSetting.Files]: UNKNOWN,
+  [ECloudSetting.Signing]: UNKNOWN,
 })
 
 export const versionsOf = async (args: {

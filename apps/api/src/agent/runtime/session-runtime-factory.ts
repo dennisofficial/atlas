@@ -47,13 +47,15 @@ import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
 import { SandboxNotConfiguredError } from '@dltech/atlas-pods/runtime/sandbox-not-configured-error'
 import { PrepareSteps } from './prepare-steps'
 import { prepareControllerOf } from './session-prepare'
-import { signingRefresher } from './signing-setup'
+import { signingRefresher, signingRewriterOf } from './signing-setup'
+import { cloudFilesMounterOf } from './cloud-files-mount'
+import { cloudSyncOf, cloudVersionsReaderOf } from './cloud-sync'
 import { countRunningShells } from './running-shells'
 import { startKeepAlive } from './keep-alive'
 import { sandboxWakeWatchOf, wakeTrackerOf } from './sandbox-wake-watch'
 import { daemonSessionOf, type WakeReport } from './daemon-session'
 import { githubIdentityLookup } from '@dltech/atlas-plugin-github/pod'
-import type { ComposedPlugins } from '@dltech/atlas-plugin-sdk'
+import type { ComposedPlugins, ECloudSetting } from '@dltech/atlas-plugin-sdk'
 import { agentHostPrompt } from './prompt'
 import { accessHook } from './access-hook'
 import type { ProjectFileOutcome } from './project-files'
@@ -98,6 +100,9 @@ export type SessionRuntimeFactoryArgs = {
   envSecrets?: EnvSecretsSource | undefined
   access?: AccessSource | undefined
   projectFiles?: ProjectFilesSource | undefined
+  cloudVersions?:
+    | ((args: { threadId: string }) => Promise<Readonly<Record<ECloudSetting, string>>>)
+    | undefined
   terminalStreams?: ((sessionId: string) => number) | undefined
   panelHolds?: ((sessionId: string) => number) | undefined
   sessions?: FastRefusalSessions | undefined
@@ -301,6 +306,40 @@ export const createSessionRuntimeFactory = (
       }
     }
     let mountedFiles: readonly ProjectFileOutcome[] = []
+    const onFilesMounted = (outcomes: readonly ProjectFileOutcome[]): void => {
+      mountedFiles = outcomes
+    }
+    const readCloudVersions = args.cloudVersions
+    const cloudVersions = cloudVersionsReaderOf({
+      read: readCloudVersions === undefined ? undefined : () => readCloudVersions({ threadId }),
+      log: args.log,
+    })
+    const syncCloud =
+      cloudVersions === undefined
+        ? undefined
+        : cloudSyncOf({
+            versions: cloudVersions,
+            mountFiles: cloudFilesMounterOf({
+              source: args.projectFiles,
+              userId: config.userId,
+              projectId: config.projectId,
+              launchDirectory,
+              files,
+              processes,
+              calls,
+              log: args.log,
+            }),
+            rewriteSigning: signingRewriterOf({
+              reader: args.signingKey,
+              cell: shellEnv,
+              files,
+              calls,
+              userId: config.userId,
+              launchDirectory,
+            }),
+            onFilesMounted,
+            log: args.log,
+          })
     const prepareController = prepareControllerOf({
       sessionId,
       userId: config.userId,
@@ -314,10 +353,9 @@ export const createSessionRuntimeFactory = (
       steps,
       shellEnv,
       refreshSecrets,
-      onFilesMounted: (outcomes) => {
-        mountedFiles = outcomes
-      },
+      onFilesMounted,
       projectFiles: args.projectFiles,
+      cloudVersions,
       projectId: config.projectId,
       github: args.github,
       signingKey: args.signingKey,
@@ -491,6 +529,7 @@ export const createSessionRuntimeFactory = (
         port: files,
       }),
       prepare: prepareController.prepare,
+      ...(syncCloud === undefined ? {} : { syncCloud }),
       subscribePrepareOutput: (listener) => steps.subscribeOutput(listener),
       // the setup script may start, or finish, before a replacement host subscribes: replay it
       subscribeSetup: prepareController.subscribeSetup,

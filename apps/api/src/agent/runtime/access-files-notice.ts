@@ -1,7 +1,7 @@
 import { EProjectFileState, type ProjectFileOutcome } from './project-files'
 
-const REWRITTEN_EVERY_START =
-  'Atlas writes the Cloud files again on every sandbox start, so a change you make to them during a session is lost.'
+const REWRITTEN_ON_CHANGE =
+  'Atlas writes the Cloud files to the sandbox again at the start of the next turn after the operator changes them, so a change you make to them in the sandbox is lost then.'
 
 const pathsIn = (args: {
   outcomes: readonly ProjectFileOutcome[]
@@ -52,4 +52,4 @@ const problemsOf = (outcomes: readonly ProjectFileOutcome[]): readonly string[] 
 }
 
 export const accessFilesNoticeOf = (mounted: readonly ProjectFileOutcome[]): string =>
-  [...problemsOf(mounted), REWRITTEN_EVERY_START].join('\n\n')
+  [...problemsOf(mounted), REWRITTEN_ON_CHANGE].join('\n\n')

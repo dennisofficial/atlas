@@ -55,6 +55,10 @@ only what it can rebuild or drop.
   whether the runtime found the workspace already prepared on it. The host records the instance with
   `workspace-prepared`, and records nothing for a reused prepare. The factory gets `preparedOn`, a promise
   of the `PreparedOn` the record holds, so the runtime can decide once the daemon link is ready.
+- `SessionRuntime.syncCloud` and `PrepareResult.cloud`: the push of changed Cloud file mounts and
+  signing key. Each turn start the host hands `syncCloud` the `CloudSynced` versions the record holds and
+  whether the pod is ready, and records the `CloudSynced` it answers as `fact-recorded` (`cloud-sync:*`). A
+  full prepare answers its mounted versions in `cloud`, which the host records with `workspace-prepared`.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
   `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
   `workspaceGate` alone; the watch only names the provider and instance and says whether the wake

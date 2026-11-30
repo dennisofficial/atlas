@@ -72,6 +72,34 @@ export const prepareSigning = async (args: {
   }
 }
 
+export const signingRewriterOf = (args: {
+  reader: Pick<SigningKeyReader, 'read'> | undefined
+  cell: ShellEnvCell
+  files: FileSystemPort
+  calls: Pick<RemoteCalls, 'ackScope'>
+  userId: string
+  launchDirectory: string
+}): ((args: { version: string }) => Promise<void>) => {
+  return async ({ version }) => {
+    const key = args.reader === undefined ? null : await args.reader.read({ userId: args.userId })
+    if (key === null) {
+      args.cell.setSigning(null)
+      return
+    }
+    const scopeKey = `sync:signing:${version}`
+    try {
+      const written = await runInCallScope({
+        scopeKey,
+        body: () =>
+          writeSigningFiles({ files: args.files, stateDir: stateDirOf(args.launchDirectory), key }),
+      })
+      args.cell.setSigning(written)
+    } finally {
+      await args.calls.ackScope({ scopeKey }).catch(() => undefined)
+    }
+  }
+}
+
 export const signingRefresher = (args: {
   reader: Pick<SigningKeyReader, 'read'> | undefined
   cell: ShellEnvCell

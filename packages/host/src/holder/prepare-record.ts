@@ -1,4 +1,5 @@
 import {
+  cloudSyncFactsOf,
   withoutRepeatedContext,
   type EventDraft,
   type RunId,
@@ -48,6 +49,7 @@ const preparedDraftsOf = async (args: {
   return [
     ...args.started,
     ...baseFactDraftsOf(args.result.bases),
+    ...cloudSyncFactsOf(args.result.cloud),
     ...notices,
     ...warningDraftsOf(warnings),
     ...preparedNoticeOf({ result: args.result, resuming: args.resuming }),

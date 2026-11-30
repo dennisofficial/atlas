@@ -62,6 +62,9 @@ export type HolderRig = {
       epoch: number
       bootId?: string | null
       instanceId?: string | undefined
+      key?: string
+      kind?: string
+      value?: unknown
     }[]
   >
 }
@@ -108,6 +111,7 @@ export const makeRig = async (args: {
   hooks?: HookChainArgs | undefined
   rotation?: { autoRotateAtPercent: number } | undefined
   placeContextFiles?: SessionRuntime['placeContextFiles'] | undefined
+  syncCloud?: SessionRuntime['syncCloud'] | undefined
   trace?: TracePort | undefined
   onPreparedOn?: ((preparedOn: PreparedOn | undefined) => void) | undefined
   eagerPrepare?: boolean | undefined
@@ -167,6 +171,7 @@ export const makeRig = async (args: {
     hooks: args.hooks,
     rotation: args.rotation,
     placeContextFiles: args.placeContextFiles,
+    syncCloud: args.syncCloud,
     trace: args.trace,
     onPreparedOn: args.onPreparedOn,
     eagerPrepare: args.eagerPrepare,
@@ -233,6 +238,9 @@ export const makeRig = async (args: {
         epoch: number
         bootId?: string | null
         instanceId?: string | undefined
+        key?: string
+        kind?: string
+        value?: unknown
       }[] = []
       let afterSeq = 0
       for (;;) {
@@ -249,6 +257,9 @@ export const makeRig = async (args: {
             epoch: event.epoch,
             ...(event.type === 'tool-dispatched' ? { bootId: event.bootId ?? null } : {}),
             ...(event.type === 'workspace-prepared' ? { instanceId: event.instanceId } : {}),
+            ...(event.type === 'fact-recorded'
+              ? { key: event.key, kind: event.kind, value: event.value }
+              : {}),
           })
         }
         if (page.next === undefined) return out

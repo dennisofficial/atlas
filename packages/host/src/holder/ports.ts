@@ -6,6 +6,7 @@ import type {
   MediaUrlResolver,
   ModelChoice,
   ModelPort,
+  CloudSynced,
   ModelRef,
   ModelRole,
   PreparedOn,
@@ -70,6 +71,7 @@ export type PrepareResult =
       timings?: Readonly<Record<string, number>> | undefined
       instanceId?: string | undefined
       reused?: boolean | undefined
+      cloud?: CloudSynced | undefined
     }
   | { ok: false; reason: string }
 
@@ -140,6 +142,7 @@ export type SessionRuntime = {
   panelHolds?: (() => number) | undefined
   env?: (() => Promise<Record<string, string>>) | undefined
   prepare(onStep?: PrepareStepReporter): Promise<PrepareResult>
+  syncCloud?(args: { recorded: CloudSynced; podReady: boolean }): Promise<CloudSynced | undefined>
   subscribePrepareOutput?(listener: (text: string) => void): void
   subscribeSetup?(listener: (lifecycle: SetupLifecycle) => void): void
   stop(): Promise<void>

@@ -173,6 +173,7 @@ export const makeRuntimeFactory = (args: {
   hooks?: HookChainArgs | undefined
   rotation?: { autoRotateAtPercent: number } | undefined
   placeContextFiles?: SessionRuntime['placeContextFiles'] | undefined
+  syncCloud?: SessionRuntime['syncCloud'] | undefined
   trace?: TracePort | undefined
   onPreparedOn?: ((preparedOn: PreparedOn | undefined) => void) | undefined
   eagerPrepare?: boolean | undefined
@@ -272,6 +273,7 @@ export const makeRuntimeFactory = (args: {
       ...(args.panelHolds === undefined ? {} : { panelHolds: args.panelHolds }),
       workspaceGate: gate,
       prepare: (onStep) => attempt(onStep),
+      ...(args.syncCloud === undefined ? {} : { syncCloud: args.syncCloud }),
       ...(args.subscribePrepareOutput === undefined
         ? {}
         : { subscribePrepareOutput: args.subscribePrepareOutput }),

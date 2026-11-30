@@ -15,7 +15,7 @@ const SECRET_USE =
   'Use a secret by name, for example "$NAME" in a command. Do not ask the operator for the values. Never print, log or commit them.'
 
 const SETTINGS =
-  'The operator changes this access in the Access settings of Atlas Cloud, or you change it with the cloud_config tool when the operator asks. A secret change reaches new shells without a restart. A file change reaches the sandbox at its next start.'
+  'The operator changes this access in the Access settings of Atlas Cloud, or you change it with the cloud_config tool when the operator asks. A secret change reaches new shells without a restart. A file change reaches the sandbox at the start of the next turn.'
 
 enum EGrantScope {
   Project = 'project',
