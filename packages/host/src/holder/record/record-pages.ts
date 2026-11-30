@@ -1,5 +1,6 @@
-import type { ControlPlane } from '@dltech/atlas-control'
+import type { ControlPlane, ReadEventsTimings } from '@dltech/atlas-control'
 import type { RecordEvent, RecordEventType, ThreadId } from '@dltech/atlas-core'
+import type { RecordLoadMeter } from './record-load-meter'
 
 const READ_PAGE = 1000
 
@@ -9,18 +10,22 @@ export const readPagesOf = async (args: {
   afterSeq: number
   visible: boolean
   hiddenTypes?: readonly RecordEventType[] | undefined
+  meter?: RecordLoadMeter | undefined
   onPage(events: readonly RecordEvent[]): Promise<void>
 }): Promise<RecordEvent[]> => {
   const events: RecordEvent[] = []
   let afterSeq = args.afterSeq
   for (;;) {
-    const page = await args.plane.readEvents({
-      threadId: args.threadId,
-      afterSeq,
-      limit: READ_PAGE,
-      visible: args.visible,
-      ...(args.hiddenTypes === undefined ? {} : { hiddenTypes: args.hiddenTypes }),
-    })
+    const readFrom = (timings?: ReadEventsTimings) =>
+      args.plane.readEvents({
+        threadId: args.threadId,
+        afterSeq,
+        limit: READ_PAGE,
+        visible: args.visible,
+        ...(args.hiddenTypes === undefined ? {} : { hiddenTypes: args.hiddenTypes }),
+        timings,
+      })
+    const page = args.meter === undefined ? await readFrom() : await args.meter.read(readFrom)
     events.push(...page.events)
     await args.onPage(page.events)
     if (page.next === undefined) return events

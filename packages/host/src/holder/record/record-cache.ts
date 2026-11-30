@@ -21,8 +21,17 @@ import {
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { LogPort } from '@dltech/atlas-observability'
 
+import {
+  chainIntactAt,
+  editsHistory,
+  eventsBytes,
+  eventsPastCached,
+  loadPathOf,
+  revealsHidden,
+} from './record-cache-parts'
 import { RecordBlobs } from './record-blobs'
 import { RecordBookkeeping } from './record-bookkeeping'
+import { RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
 import { RecordLoopEvents } from './record-loop'
 import { readPagesOf } from './record-pages'
 import type { RecordResumeCache } from './record-resume'
@@ -37,20 +46,6 @@ export const HOLDER_STATE_TYPES: readonly RecordEventType[] = [
   'agent-spawned',
 ]
 
-const revealsHidden = (args: { state: VisibilityState; event: RecordEvent }): boolean => {
-  const { event } = args
-  if (event.type !== 'history-rewound') return false
-  return args.state.spans.some((span) => span.createdAt > event.toSeq)
-}
-
-const editsHistory = (event: RecordEvent): boolean =>
-  event.type === 'history-rewound' || event.type === 'history-summarised'
-
-const eventBytes = (event: RecordEvent): number => JSON.stringify(event).length
-
-const eventsBytes = (events: readonly RecordEvent[]): number =>
-  events.reduce((total, event) => total + eventBytes(event), 0)
-
 export class RecordCache {
   private events: RecordEvent[] = []
   private visibility: VisibilityState = EMPTY_VISIBILITY
@@ -60,6 +55,7 @@ export class RecordCache {
   private diverged = false
   private visibleCache: RecordEvent[] | undefined = undefined
   private blobs = new RecordBlobs()
+  private meter = new RecordLoadMeter(() => 0)
   private fetchedBytes = 0
   private retained: number | undefined = undefined
   private head: LogHead = { seq: 0, hash: '' as LogHead['hash'] }
@@ -72,12 +68,25 @@ export class RecordCache {
     log?: LogPort | undefined
     resume?: RecordResumeCache | undefined
   }): Promise<RecordCache> {
+    return (await RecordCache.loadMeasured(args)).cache
+  }
+
+  static async loadMeasured(args: {
+    plane: ControlPlane
+    threadId: ThreadId
+    log?: LogPort | undefined
+    resume?: RecordResumeCache | undefined
+    now?: (() => number) | undefined
+  }): Promise<{ cache: RecordCache; report: RecordLoadReport }> {
+    const meter = new RecordLoadMeter(args.now ?? (() => performance.now()))
     const held = args.resume?.take(args.threadId)
     const heldBytes = held?.fetchedBytes ?? 0
-    const resumed = held?.resumable() ? held.detach() : undefined
-    const cache =
-      resumed !== undefined && (await resumed.resume()) ? resumed : new RecordCache(args)
-    if (cache !== resumed) await cache.fill()
+    const resumed = held?.resumable() ? meter.rebuild(() => held.detach()) : undefined
+    if (resumed !== undefined) resumed.meter = meter
+    const reusable = resumed !== undefined && (await resumed.resume())
+    const cache = reusable ? resumed : new RecordCache(args)
+    cache.meter = meter
+    if (!reusable) await cache.fill()
     args.resume?.keep(cache)
     const fetched = cache.fetchedBytes - (cache === resumed ? heldBytes : 0)
     if (fetched > 0) {
@@ -87,18 +96,22 @@ export class RecordCache {
         data: { blobs: cache.blobs.size(), bytes: fetched },
       })
     }
-    return cache
+    return { cache, report: meter.report(loadPathOf({ resumed, cache, pages: meter.pagesRead() })) }
   }
 
   private async fill(): Promise<void> {
-    const head = await this.args.plane.head({ threadId: this.args.threadId })
+    const head = await this.readHead()
     const events = await this.readPages({
       afterSeq: 0,
       visible: true,
       hiddenTypes: HOLDER_STATE_TYPES,
     })
-    this.rebuild(events)
+    this.meter.rebuild(() => this.rebuild(events))
     if (head.seq >= this.head.seq) this.head = head
+  }
+
+  private readHead(): Promise<LogHead> {
+    return this.meter.head(() => this.args.plane.head({ threadId: this.args.threadId }))
   }
 
   private readPages(args: {
@@ -112,27 +125,22 @@ export class RecordCache {
       afterSeq: args.afterSeq,
       visible: args.visible,
       ...(args.hiddenTypes === undefined ? {} : { hiddenTypes: args.hiddenTypes }),
+      meter: this.meter,
       onPage: (events) => this.resolveBlobsOf(events),
     })
   }
 
   private async resume(): Promise<boolean> {
-    if (!this.resumable() || !this.chainIntact()) return false
-    const head = await this.args.plane.head({ threadId: this.args.threadId })
+    if (!this.resumable() || !chainIntactAt({ events: this.events, head: this.head })) return false
+    const head = await this.readHead()
     if (head.seq < this.head.seq) return false
     if (head.seq === this.head.seq) return head.hash === this.head.hash
     const events = await this.readPages({ afterSeq: this.head.seq, visible: false })
     const verified = verifySuffix({ trusted: this.head, events })
     if (!verified.ok || verified.head.seq < head.seq) return false
     if (!events.every((event) => this.resumableEvent(event))) return false
-    this.extend({ events, head: verified.head })
+    this.meter.rebuild(() => this.extend({ events, head: verified.head }))
     return true
-  }
-
-  private chainIntact(): boolean {
-    const last = this.events[this.events.length - 1]
-    if (last === undefined) return false
-    return last.seq === this.head.seq && chainHash(last) === this.head.hash
   }
 
   private resumableEvent(event: RecordEvent): boolean {
@@ -169,16 +177,20 @@ export class RecordCache {
       }
     }
     const hashes = [...missing]
-    for (let start = 0; start < hashes.length; start += BLOB_FETCH_CONCURRENCY) {
-      const slice = hashes.slice(start, start + BLOB_FETCH_CONCURRENCY)
-      const fetched = await Promise.all(slice.map((hash) => this.args.plane.readBlob({ hash })))
-      for (const [index, blob] of fetched.entries()) {
-        const hash = slice[index] as string
-        if (blob === undefined) throw new Error(`the record store lost blob ${hash}`)
-        this.blobs.retain({ hash, value: blobValueOf(blob.bytes), bytes: blob.bytes.byteLength })
-        this.fetchedBytes += blob.bytes.byteLength
+    const bytesBefore = this.fetchedBytes
+    await this.meter.blobs(async () => {
+      for (let start = 0; start < hashes.length; start += BLOB_FETCH_CONCURRENCY) {
+        const slice = hashes.slice(start, start + BLOB_FETCH_CONCURRENCY)
+        const fetched = await Promise.all(slice.map((hash) => this.args.plane.readBlob({ hash })))
+        for (const [index, blob] of fetched.entries()) {
+          const hash = slice[index] as string
+          if (blob === undefined) throw new Error(`the record store lost blob ${hash}`)
+          this.blobs.retain({ hash, value: blobValueOf(blob.bytes), bytes: blob.bytes.byteLength })
+          this.fetchedBytes += blob.bytes.byteLength
+        }
       }
-    }
+    })
+    this.meter.blobsFetched({ count: hashes.length, bytes: this.fetchedBytes - bytesBefore })
     this.retained = undefined
   }
 
@@ -253,7 +265,7 @@ export class RecordCache {
     resolved?: ReadonlyMap<string, unknown> | undefined
   }): void {
     for (const [hash, value] of args.resolved ?? []) this.blobs.retainLocal({ hash, value })
-    for (const event of this.afterCached(args.events)) {
+    for (const event of eventsPastCached({ cached: this.events, events: args.events })) {
       if (revealsHidden({ state: this.visibility, event })) {
         this.revealed = true
         this.diverged = true
@@ -271,14 +283,6 @@ export class RecordCache {
     if (args.head.seq >= this.head.seq) this.head = args.head
     this.visibleCache = undefined
     this.retained = undefined
-  }
-
-  private afterCached(events: readonly RecordEvent[]): readonly RecordEvent[] {
-    const last = this.events[this.events.length - 1]
-    const lastSeq = last?.seq ?? 0
-    const first = events[0]
-    if (first === undefined || first.seq > lastSeq) return events
-    return events.filter((event) => event.seq > lastSeq)
   }
 
   replaceHead(head: LogHead): void {

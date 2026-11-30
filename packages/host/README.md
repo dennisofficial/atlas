@@ -90,6 +90,10 @@ only what it can rebuild or drop.
 - `SessionRecord`: the `AgentRecordPort` and `ModelContextPort` over the control plane.
 - `RecordCache`: keeps the events of a thread in memory and resumes them on the next take-over
   from a detached copy; a record its own history edits left unlike a full fill is not offered.
+  `RecordCache.loadMeasured` also returns a `RecordLoadReport`: the load path
+  (`ERecordLoadPath`: hit, suffix, cold, refill), the events, pages and blobs read, and the time
+  spent reading, decoding, fetching blobs, rebuilding and reading the head. The take-over span
+  reports it as `record*Ms` timings and `record*` fields.
 - `RecordOnceLedger`: the `OnceLedger` backed by the record cache.
 - `PictureStore`, `storePictures`: move a tool result's pictures into the media store at append,
   so the event holds a `MediaPart`; one the store does not take becomes `[picture not kept: …]`.
