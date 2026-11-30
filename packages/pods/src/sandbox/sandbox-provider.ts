@@ -1,7 +1,6 @@
 import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 
-export type SandboxCredentials = { provider: ESandboxProvider.Agent37; apiKey: string }
+export type SandboxCredentials = { apiKey: string }
 
 export type SandboxTarget = { sandboxSessionId: string; credentials: SandboxCredentials }
 

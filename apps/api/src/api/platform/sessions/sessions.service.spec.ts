@@ -10,7 +10,7 @@ import {
   toThreadId,
   toCallId,
 } from '@dltech/atlas-core'
-import { ECredentialSource, ESandboxProvider, EWithdrawRefusal } from '@dltech/atlas-protocol'
+import { ECredentialSource, EWithdrawRefusal } from '@dltech/atlas-protocol'
 import {
   appendBodies,
   logWithdrawn,
@@ -394,38 +394,15 @@ describe('SessionsService model choice', () => {
   })
 })
 
-describe('SessionsService sandbox provider', () => {
-  it('pins agent37 and platform credentials when the caller names no provider', async () => {
+describe('SessionsService sandbox credentials', () => {
+  it('pins platform credentials on a new session', async () => {
     const { plane, service } = setup()
 
     const created = await service.create({ userId: 'user-a', projectId: 'proj-a' })
 
     const row = await plane.readSession({ sessionId: created.sessionId })
-    expect(row?.sandboxProvider).toBe(ESandboxProvider.Agent37)
     expect(row?.credentialSource).toBe(ECredentialSource.Platform)
     expect(row?.sandboxInstanceId).toBeNull()
-  })
-
-  it('pins the provider the caller names', async () => {
-    const { plane, service } = setup()
-
-    const created = await service.create({
-      userId: 'user-a',
-      projectId: 'proj-a',
-      provider: 'agent37',
-    })
-
-    expect((await plane.readSession({ sessionId: created.sessionId }))?.sandboxProvider).toBe(
-      ESandboxProvider.Agent37,
-    )
-  })
-
-  it.each(['docker', 'vercel'])('refuses the provider %s', async (provider) => {
-    const { service } = setup()
-
-    await expect(
-      service.create({ userId: 'user-a', projectId: 'proj-a', provider }),
-    ).rejects.toBeInstanceOf(BadRequestException)
   })
 
   it('reads the events of a child thread the caller names', async () => {
@@ -586,7 +563,6 @@ describe('SessionsService archive marks the pod preview tunnel', () => {
         modelRef: 'anthropic/claude',
         modelEffort: 'medium',
         modelFast: false,
-        sandboxProvider: 'agent37',
         credentialSource: 'platform',
         sandboxInstanceId: null,
         podSessionId: created.sessionId,

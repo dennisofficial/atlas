@@ -1,6 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-import { singleProviderRegistry } from '../testing/sandbox-registry'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -69,8 +67,7 @@ const sourceWithRepo = (remoteUrl: string): ConfigSource => ({
       rotation: { autoRotateAtPercent: 85 },
       sandbox: {
         configured: true,
-        provider: ESandboxProvider.Agent37,
-        credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test-key' },
+        credentials: { apiKey: 'test-key' },
       },
       workspace: { remoteUrl, baseBranch: null, additionalRepos: [], setupScript: '' },
       skills: [],
@@ -171,7 +168,7 @@ describe('branches-observed e2e', () => {
         config: sourceWithRepo(bareRepoUrl()),
         tokens: unusedTokens(),
         github: noGithub(),
-        sandbox: singleProviderRegistry(sandbox),
+        sandbox: sandbox,
         daemonSecret: E2E_SECRET,
         timers,
         modelFor: () => new ScriptedModel(scripts),

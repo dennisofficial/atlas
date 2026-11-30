@@ -67,13 +67,11 @@ export const createSessionParams = (params: {
   projectId: string | null
   title?: string
   mainThreadId: string
-  sandboxProvider: string
   sandboxInstanceId: string | null
 } => ({
   ...params,
   userId: USER,
   projectId: PROJECT,
-  sandboxProvider: 'agent37',
   sandboxInstanceId: null,
 })
 

@@ -5,10 +5,10 @@ import type { PodsEnv } from '../env'
 
 import type { SandboxConfigSource } from '../config/sandbox-config'
 import { sandboxConfigSourceOf } from '../config/sandbox-config'
+import { PLATFORM_CREDENTIAL_GAP } from '../config/platform-credentials'
 import { SandboxNotConfiguredError } from '../runtime/sandbox-not-configured-error'
-import type { SandboxProviderRegistry } from './provider-registry'
-import type { PodResizeOutcome } from './sandbox-provider'
-import { sandboxProvidersOf, type SandboxProvidersEnv } from './sandbox-providers'
+import type { PodResizeOutcome, SandboxProvider } from './sandbox-provider'
+import { sandboxProviderOf, type SandboxProvidersEnv } from './sandbox-providers'
 import { recordSandboxRunClose } from './sandbox-runs'
 
 export type SandboxResizer = {
@@ -21,14 +21,15 @@ export type SandboxResizer = {
 
 export const sandboxResizerOf = (args: {
   config: SandboxConfigSource
-  sandbox: SandboxProviderRegistry
+  sandbox: SandboxProvider | null
 }): SandboxResizer => ({
   resize: async ({ sandboxSessionId, shape, diskGb }) => {
     const config = await args.config.read({ sessionId: sandboxSessionId })
     if (config.configured === false) {
       throw new SandboxNotConfiguredError(config.gap)
     }
-    const sandbox = args.sandbox.for(config.provider)
+    const { sandbox } = args
+    if (sandbox === null) throw new SandboxNotConfiguredError(PLATFORM_CREDENTIAL_GAP)
     const target = { sandboxSessionId, credentials: config.credentials }
     await recordSandboxRunClose({ sessionId: sandboxSessionId })
     return await sandbox.resize({
@@ -44,5 +45,5 @@ export type PodResizerEnv = PodsEnv & SandboxProvidersEnv
 export const podResizerOf = (args: { env: PodResizerEnv; db: Db }): SandboxResizer =>
   sandboxResizerOf({
     config: sandboxConfigSourceOf(args),
-    sandbox: sandboxProvidersOf(args),
+    sandbox: sandboxProviderOf(args),
   })

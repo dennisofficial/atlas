@@ -1,4 +1,3 @@
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { afterAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -36,7 +35,7 @@ const openPorts = async (args: { sessionId: string }) => {
   const endpoint = await sandbox.wake({
     target: {
       sandboxSessionId: args.sessionId,
-      credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test-key' },
+      credentials: { apiKey: 'test-key' },
     },
     signal: new AbortController().signal,
   })

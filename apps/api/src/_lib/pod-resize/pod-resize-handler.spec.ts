@@ -25,7 +25,6 @@ const setup = async () => {
     userId: 'user-a',
     projectId: 'proj-a',
     mainThreadId: 't-1',
-    sandboxProvider: 'agent37',
   })
   const dispatcher = new RecordingDispatcher()
   const handler = podResizeHandlerOf({

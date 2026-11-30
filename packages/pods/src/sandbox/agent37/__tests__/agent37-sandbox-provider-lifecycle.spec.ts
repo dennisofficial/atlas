@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-
 import type { SandboxTarget } from '../../sandbox-provider'
 import { Agent37Error, type Agent37Client, type Agent37Instance } from '../agent37-client'
 import type { Agent37Env } from '../agent37-instances'
@@ -15,7 +13,7 @@ const ENV: Agent37Env = {
 
 const TARGET: SandboxTarget = {
   sandboxSessionId: 'pod-1',
-  credentials: { provider: ESandboxProvider.Agent37, apiKey: 'sk_live_test' },
+  credentials: { apiKey: 'sk_live_test' },
 }
 
 const instanceOf = (args: {
@@ -242,7 +240,7 @@ describe('Agent37SandboxProvider.list', () => {
     const { provider } = providerOf({ client })
 
     const listed = await provider.list({
-      credentials: { provider: ESandboxProvider.Agent37, apiKey: 'sk_live_test' },
+      credentials: { apiKey: 'sk_live_test' },
     })
 
     expect(listed.map((listing) => listing.sandboxSessionId)).toEqual(['pod-a', 'pod-c'])
@@ -262,7 +260,7 @@ describe('Agent37SandboxProvider.list', () => {
     const { provider } = providerOf({ client, log: (line) => lines.push(line) })
 
     const listed = await provider.list({
-      credentials: { provider: ESandboxProvider.Agent37, apiKey: 'sk_live_test' },
+      credentials: { apiKey: 'sk_live_test' },
     })
 
     expect(listed.map((listing) => listing.sandboxSessionId)).toEqual(['pod-a'])

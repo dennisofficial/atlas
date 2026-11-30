@@ -1,5 +1,4 @@
 import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
@@ -32,13 +31,6 @@ import {
   type Agent37InstanceIds,
 } from './agent37-instances'
 import { Agent37Error, liveAgent37Client, type Agent37Client } from './agent37-client'
-
-const apiKeyOf = (given: SandboxCredentials): string => {
-  if (given.provider !== ESandboxProvider.Agent37) {
-    throw new Error(`Agent37SandboxProvider cannot run a ${given.provider} sandbox`)
-  }
-  return given.apiKey
-}
 
 type Resolved = { instanceId: string; sandboxName: string; created: boolean }
 
@@ -97,7 +89,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     const sandboxName = agent37InstanceNameOf(podSessionId)
     const known = await this.args.instances.find({ podSessionId })
     if (known !== null) return { instanceId: known, sandboxName, created: false }
-    const client = this.clientOf(apiKeyOf(args.target.credentials))
+    const client = this.clientOf(args.target.credentials.apiKey)
     const instance = await client.create(
       agent37CreateBodyOf({
         env: this.args.env,
@@ -134,7 +126,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     instanceId: string
     signal: AbortSignal
   }): Promise<boolean> {
-    const client = this.clientOf(apiKeyOf(args.target.credentials))
+    const client = this.clientOf(args.target.credentials.apiKey)
     const sandboxName = agent37InstanceNameOf(args.target.sandboxSessionId)
     const version = await agent37BundleVersionOf(this.args.daemonBundle.path)
     return await waitForAgent37Daemon({
@@ -177,7 +169,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     const sessionId = args.target.sandboxSessionId
     try {
       const resolved = await this.resolve(args)
-      const client = this.clientOf(apiKeyOf(args.target.credentials))
+      const client = this.clientOf(args.target.credentials.apiKey)
       const now = this.args.monotonicNow ?? (() => performance.now())
       let instanceStartMs = 0
       let runningAt = now()
@@ -237,7 +229,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
 
   async stop(args: { target: SandboxTarget }): Promise<void> {
     await sleepAgent37Pod({
-      client: this.clientOf(apiKeyOf(args.target.credentials)),
+      client: this.clientOf(args.target.credentials.apiKey),
       instances: this.args.instances,
       podSessionId: args.target.sandboxSessionId,
       ...(this.args.log === undefined ? {} : { log: this.args.log }),
@@ -253,7 +245,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     const instanceId = await this.args.instances.find({ podSessionId })
     if (instanceId === null) return 'absent'
     return resizeAgent37Instance({
-      client: this.clientOf(apiKeyOf(args.target.credentials)),
+      client: this.clientOf(args.target.credentials.apiKey),
       instanceId,
       shape: args.shape,
       diskGb: args.diskGb,
@@ -263,7 +255,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
 
   override resizeState(args: { target: SandboxTarget; shape: PodShape }): Promise<EPodResizeProbe> {
     return agent37ResizeProbe({
-      client: () => this.clientOf(apiKeyOf(args.target.credentials)),
+      client: () => this.clientOf(args.target.credentials.apiKey),
       instances: this.args.instances,
       podSessionId: args.target.sandboxSessionId,
       shape: args.shape,
@@ -275,12 +267,12 @@ export class Agent37SandboxProvider extends SandboxProvider {
       podSessionId: args.target.sandboxSessionId,
     })
     if (instanceId === null) return
-    await this.clientOf(apiKeyOf(args.target.credentials)).exec({ id: instanceId, command: 'true' })
+    await this.clientOf(args.target.credentials.apiKey).exec({ id: instanceId, command: 'true' })
   }
 
   async delete(args: { target: SandboxTarget }): Promise<void> {
     await removeAgent37Pod({
-      client: this.clientOf(apiKeyOf(args.target.credentials)),
+      client: this.clientOf(args.target.credentials.apiKey),
       instances: this.args.instances,
       podSessionId: args.target.sandboxSessionId,
       ...(this.args.log === undefined ? {} : { log: this.args.log }),
@@ -289,7 +281,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
 
   async list(args: { credentials: SandboxCredentials }): Promise<readonly SandboxListing[]> {
     return listAgent37Instances({
-      client: this.clientOf(apiKeyOf(args.credentials)),
+      client: this.clientOf(args.credentials.apiKey),
       ...(this.args.log === undefined ? {} : { log: this.args.log }),
     })
   }

@@ -22,7 +22,6 @@ type ModelChoiceRow = {
   modelRef: string
   modelEffort: string
   modelFast: boolean
-  sandboxProvider: string
   credentialSource: string
 }
 

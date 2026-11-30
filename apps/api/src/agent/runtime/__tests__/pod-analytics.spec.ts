@@ -45,11 +45,10 @@ describe('podAnalyticsOf', () => {
 })
 
 describe('podStartedOf', () => {
-  it('reports a started pod with its reason, its provider, its session and its wake time', () => {
+  it('reports a started pod with its reason, its session and its wake time', () => {
     expect(
       podStartedOf({
         start: EPodStart.Created,
-        provider: 'agent37',
         sessionId: 'session-1',
         wakeMs: 1234,
       }),
@@ -57,7 +56,6 @@ describe('podStartedOf', () => {
       event: 'pod_started',
       properties: {
         reason: EPodStart.Created,
-        provider: 'agent37',
         session_id: 'session-1',
         wake_ms: 1234,
       },
@@ -68,7 +66,6 @@ describe('podStartedOf', () => {
     expect(
       podStartedOf({
         start: EPodStart.Woke,
-        provider: 'agent37',
         sessionId: 'session-1',
         wakeMs: 4_000,
         stages: { instanceStartMs: 1_200, daemonReadyMs: 2_500 },
@@ -79,7 +76,7 @@ describe('podStartedOf', () => {
   })
 
   it('stays quiet for a pod that was already running or reported nothing', () => {
-    const base = { provider: 'agent37', sessionId: 'session-1', wakeMs: 5 }
+    const base = { sessionId: 'session-1', wakeMs: 5 }
     expect(podStartedOf({ ...base, start: EPodStart.Running })).toBeUndefined()
     expect(podStartedOf({ ...base, start: undefined })).toBeUndefined()
   })
@@ -87,9 +84,9 @@ describe('podStartedOf', () => {
 
 describe('daemonRestartedOf', () => {
   it('reports a daemon restart with no wake time', () => {
-    expect(daemonRestartedOf({ provider: 'agent37', sessionId: 'session-1' })).toEqual({
+    expect(daemonRestartedOf({ sessionId: 'session-1' })).toEqual({
       event: 'pod_started',
-      properties: { reason: 'daemon_restart', provider: 'agent37', session_id: 'session-1' },
+      properties: { reason: 'daemon_restart', session_id: 'session-1' },
     })
   })
 })

@@ -1,10 +1,8 @@
 import type { PodShape } from '@dltech/atlas-core'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
 import type { SandboxConfig, SandboxConfigSource } from '../../config/sandbox-config'
 import { SandboxNotConfiguredError } from '../../runtime/sandbox-not-configured-error'
-import { sandboxRegistryOf } from '../provider-registry'
 import {
   SandboxProvider,
   type DaemonEndpoint,
@@ -19,8 +17,7 @@ const SHAPE_4: PodShape = { vcpus: 4, memoryGb: 8 }
 
 const AGENT37_CONFIG: SandboxConfig = {
   configured: true,
-  provider: ESandboxProvider.Agent37,
-  credentials: { provider: ESandboxProvider.Agent37, apiKey: 'a37-platform-key' },
+  credentials: { apiKey: 'a37-platform-key' },
 }
 
 const sourceOf = (sandbox: SandboxConfig): SandboxConfigSource => ({
@@ -54,7 +51,7 @@ const setup = (sandbox: SandboxConfig) => {
   const agent37 = new RecordingSandbox()
   const resizer: SandboxResizer = sandboxResizerOf({
     config: sourceOf(sandbox),
-    sandbox: sandboxRegistryOf(new Map([[ESandboxProvider.Agent37, agent37]])),
+    sandbox: agent37,
   })
   return { agent37, resizer }
 }
@@ -63,7 +60,6 @@ describe('sandboxResizerOf', () => {
   it('refuses a pod whose provider is not configured', async () => {
     const { agent37, resizer } = setup({
       configured: false,
-      provider: ESandboxProvider.Agent37,
       gap: 'byok-retired',
     })
 
@@ -82,7 +78,7 @@ describe('sandboxResizerOf', () => {
       {
         target: {
           sandboxSessionId: 's-1',
-          credentials: { provider: ESandboxProvider.Agent37, apiKey: 'a37-platform-key' },
+          credentials: { apiKey: 'a37-platform-key' },
         },
         shape: SHAPE_4,
       },

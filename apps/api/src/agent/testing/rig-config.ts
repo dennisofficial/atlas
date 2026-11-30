@@ -1,4 +1,3 @@
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { LogPort } from '@dltech/atlas-observability'
 
 import type { ConfigSource } from '../config/agent-host-config'
@@ -23,8 +22,7 @@ export const testSource = (): ConfigSource => ({
       rotation: { autoRotateAtPercent: 85 },
       sandbox: {
         configured: true,
-        provider: ESandboxProvider.Agent37,
-        credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test-key' },
+        credentials: { apiKey: 'test-key' },
       },
       workspace: {
         remoteUrl: null,

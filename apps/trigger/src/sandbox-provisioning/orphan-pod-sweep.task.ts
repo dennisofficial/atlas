@@ -1,12 +1,10 @@
 import { schedules } from '@trigger.dev/sdk'
 import { softDeleteArchivedSessionsIn } from '@dltech/atlas-control/postgres'
 import { db } from '@dltech/atlas-db'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import {
   platformCredentialsOf,
   readPodsEnv,
-  sandboxProvidersOf,
-  uniqueScopes,
+  sandboxProviderOf,
   pods,
   type PodSweepScope,
 } from '@dltech/atlas-pods'
@@ -17,14 +15,10 @@ import { runOrphanPodSweep } from './orphan-pod-sweep'
 
 const podScopesOf = async (): Promise<PodSweepScope[]> => {
   const env = readPodsEnv()
-  const sandbox = sandboxProvidersOf({ env, db })
-  const scopes: PodSweepScope[] = []
+  const sandbox = sandboxProviderOf({ env, db })
   const credentials = platformCredentialsOf({ env })
-  if (!('configured' in credentials)) {
-    const provider = ESandboxProvider.Agent37
-    scopes.push({ label: `platform/${provider}`, credentials, sandbox: sandbox.for(provider) })
-  }
-  return uniqueScopes(scopes)
+  if (sandbox === null || 'configured' in credentials) return []
+  return [{ label: 'platform/agent37', credentials, sandbox }]
 }
 
 export const orphanPodSweepTask = schedules.task({

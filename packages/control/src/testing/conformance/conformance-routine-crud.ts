@@ -146,7 +146,6 @@ export function describeControlPlaneRoutineCrud(params: RoutinesConformanceParam
           modelRef: 'anthropic/claude-haiku-4-5',
           modelEffort: 'medium',
           modelFast: false,
-          sandboxProvider: 'agent37',
           credentialSource: 'platform',
           sandboxInstanceId: null,
           routineId: 'digest',

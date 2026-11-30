@@ -19,17 +19,12 @@ export {
   type SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 export {
-  sandboxRegistryOf,
-  SandboxProviderUnavailableError,
-  type SandboxProviderRegistry,
-} from '@dltech/atlas-pods/sandbox/provider-registry'
-export {
   isPodSandboxName,
   podSessionIdOfSandboxName,
   sandboxNameOf,
 } from '@dltech/atlas-pods/sandbox/sandbox-names'
 export {
-  sandboxProvidersOf,
+  sandboxProviderOf,
   type SandboxProvidersEnv,
 } from '@dltech/atlas-pods/sandbox/sandbox-providers'
 export { Agent37SandboxProvider } from '@dltech/atlas-pods/sandbox/agent37/agent37-sandbox-provider'

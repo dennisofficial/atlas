@@ -1,7 +1,6 @@
 import type { Attachment, SaidUpload } from '@dltech/atlas-core'
 import { sessionCreateInputOf } from '@dltech/atlas-client/session'
 import type {
-  ESandboxProvider,
   SessionCreateInput,
   SessionCreateOutput,
   SessionPostInput,
@@ -24,7 +23,6 @@ export async function createSessionWithMessage(args: {
   model?: string | undefined
   effort?: string | undefined
   fast?: boolean | undefined
-  provider?: ESandboxProvider | undefined
 }): Promise<string> {
   const { sessionId } = await args.api.create(
     sessionCreateInputOf({
@@ -32,7 +30,6 @@ export async function createSessionWithMessage(args: {
       model: args.model,
       effort: args.effort,
       fast: args.fast,
-      provider: args.provider,
       firstMessage: messageInputOf({
         text: args.text,
         media: args.media,

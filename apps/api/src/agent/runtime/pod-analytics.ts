@@ -9,7 +9,6 @@ export type PodAnalyticsEvent = {
 
 export const podStartedOf = (args: {
   start: EPodStart | undefined
-  provider: string
   sessionId: string
   wakeMs: number
   stages?: DaemonEndpoint['stages']
@@ -19,7 +18,6 @@ export const podStartedOf = (args: {
     event: 'pod_started',
     properties: {
       reason: args.start,
-      provider: args.provider,
       session_id: args.sessionId,
       wake_ms: args.wakeMs,
       ...(args.stages?.instanceStartMs === undefined
@@ -32,17 +30,13 @@ export const podStartedOf = (args: {
   }
 }
 
-export const daemonRestartedOf = (args: {
-  provider: string
-  sessionId: string
-}): PodAnalyticsEvent => ({
+export const daemonRestartedOf = (args: { sessionId: string }): PodAnalyticsEvent => ({
   event: 'pod_started',
-  properties: { reason: 'daemon_restart', provider: args.provider, session_id: args.sessionId },
+  properties: { reason: 'daemon_restart', session_id: args.sessionId },
 })
 
 export const podLifecycleCaptureOf = (args: {
   analytics: PodAnalytics | undefined
-  provider: string
   sessionId: string
 }): {
   woke(report: {
@@ -55,11 +49,11 @@ export const podLifecycleCaptureOf = (args: {
   const capture = (event: PodAnalyticsEvent | undefined): void => {
     if (event !== undefined) args.analytics?.capture(event)
   }
-  const { provider, sessionId } = args
+  const { sessionId } = args
   return {
-    woke: (report) => capture(podStartedOf({ ...report, provider, sessionId })),
+    woke: (report) => capture(podStartedOf({ ...report, sessionId })),
     greeted: ({ restart }) => {
-      if (restart) capture(daemonRestartedOf({ provider, sessionId }))
+      if (restart) capture(daemonRestartedOf({ sessionId }))
     },
   }
 }

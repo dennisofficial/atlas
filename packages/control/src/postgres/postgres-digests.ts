@@ -60,7 +60,7 @@ export const sessionDigestsIn = async (
   const rows = await params.tx.query(
     params.tx.raw
       .sql`SELECT s."id", s."userId", s."projectId", s."title", s."mainThreadId", s."createdAt", s."archivedAt",
-        s."deletedAt", s."modelRef", s."modelEffort", s."modelFast", s."sandboxProvider",
+        s."deletedAt", s."modelRef", s."modelEffort", s."modelFast",
         s."credentialSource", s."sandboxInstanceId", s."sandboxStatus", s."sandboxStatusAt",
         s."sandboxStatusReason",
         s."spawnedBySessionId", s."nested",
@@ -117,7 +117,6 @@ export const sessionDigestsIn = async (
         modelRef: 'pg/text@1',
         modelEffort: 'pg/text@1',
         modelFast: 'pg/bool@1',
-        sandboxProvider: 'pg/text@1',
         credentialSource: 'pg/text@1',
         sandboxInstanceId: { codecId: 'pg/text@1', nullable: true },
         sandboxStatus: { codecId: 'pg/text@1', nullable: true },
@@ -164,7 +163,6 @@ export const sessionDigestsIn = async (
     modelRef: row.modelRef,
     modelEffort: row.modelEffort,
     modelFast: row.modelFast,
-    sandboxProvider: row.sandboxProvider,
     credentialSource: row.credentialSource,
     sandboxInstanceId: row.sandboxInstanceId,
     sandboxStatus: row.sandboxStatus,

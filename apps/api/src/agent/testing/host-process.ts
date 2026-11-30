@@ -1,5 +1,4 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { singleProviderRegistry } from './sandbox-registry'
 
 import { composeCommands } from '@dltech/atlas-commands'
 import { ControlPlane } from '@dltech/atlas-control'
@@ -242,7 +241,7 @@ const main = async (): Promise<void> => {
       config: testSource(),
       tokens: testTokens(),
       github: { read: async () => null },
-      sandbox: singleProviderRegistry(sandbox),
+      sandbox: sandbox,
       daemonSecret,
       timers,
       modelFor: ({ sessionId }) => {

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { NAMING_WINDOW_MS } from '@dltech/atlas-control'
 import { ESessionStatus } from '@dltech/atlas-core'
 import {
-  ESandboxProvider,
   EStreamErrorCode,
   EStreamSubscribeKind,
   STREAM_MAX_SESSION_SUBSCRIPTIONS,
@@ -69,7 +68,6 @@ describe('sessions subscription', () => {
       readSeq: null,
       spawnedBy: null,
       routineId: null,
-      sandboxProvider: ESandboxProvider.Agent37,
       model: { ref: 'anthropic/claude-haiku-4-5', effort: 'medium', fast: false },
       status: { state: ESessionStatus.Preparing },
       primaryBranch: null,
@@ -95,7 +93,6 @@ describe('sessions subscription', () => {
       lastTurn: null,
       headSeq: 0,
       readSeq: null,
-      sandboxProvider: ESandboxProvider.Agent37,
     })
     await rig.plane.setSessionArchived({ sessionId: SESSION, archivedAt: AT })
     await rig.settled()

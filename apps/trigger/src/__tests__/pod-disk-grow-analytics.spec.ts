@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { ControlPlane } from '@dltech/atlas-control'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import type { ProductAnalytics } from '@dltech/atlas-observability'
 
 import { capturePodDiskGrowStart } from '../pod-disk/pod-disk-grow-analytics'
@@ -40,7 +39,6 @@ describe('capturePodDiskGrowStart', () => {
         event: 'pod_started',
         properties: {
           reason: 'disk_grow',
-          provider: ESandboxProvider.Agent37,
           disk_gb_from: 20,
           disk_gb_to: 40,
           session_id: 'session-1',
