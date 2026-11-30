@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { imageMediaType, pngSize } from '@dltech/atlas-core'
 
 import { bytesOfDataUri, sanitiseIcon } from '../icon-image'
-import { rasteriseSvg, withoutExternalReferences } from '../svg-raster'
+import { rasteriseSvg } from '../svg-raster'
 import { dataUriOf, pngOf, svgOf } from './icon-fixtures'
 
 const encode = (text: string) => new TextEncoder().encode(text)
@@ -37,29 +37,45 @@ describe('sanitiseIcon', () => {
     expect(pngSize(stored?.bytes ?? new Uint8Array())).toEqual({ width: 128, height: 128 })
   })
 
-  it('rasterises an svg with a script and an external image into a valid png', () => {
+  it('rejects an svg whose prefixed href reads a local file', () => {
     const hostile = svgOf({
-      body: `<script>fetch('https://evil.test/x')</script><image href="https://evil.test/a.png" width="64" height="64"/><rect width="64" height="64" fill="#36c"/>`,
+      body: '<image x:href="/tmp/local.png" width="64" height="64"/><rect width="64" height="64" fill="#36c"/>',
+    }).replace('<svg ', '<svg xmlns:x="http://www.w3.org/1999/xlink" ')
+    expect(rasteriseSvg(hostile)).toBeUndefined()
+    expect(sanitiseIcon(encode(hostile))).toBeUndefined()
+  })
+
+  it('rejects an svg with an unprefixed or external href', () => {
+    for (const href of ['/etc/hostname', 'https://evil.test/a.png', 'data:image/png;base64,AAAA']) {
+      const hostile = svgOf({ body: `<image href="${href}" width="64" height="64"/>` })
+      expect(sanitiseIcon(encode(hostile))).toBeUndefined()
+    }
+  })
+
+  it('rejects an svg with a doctype or an entity', () => {
+    const entity = `<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x "y">]>${svgOf({ body: '<text>&x;</text>' })}`
+    expect(sanitiseIcon(encode(entity))).toBeUndefined()
+    expect(rasteriseSvg(entity)).toBeUndefined()
+    expect(rasteriseSvg(`<!doctype svg>${svgOf()}`)).toBeUndefined()
+  })
+
+  it('rejects an svg with a url that is not a fragment', () => {
+    const style = svgOf({ body: '<rect width="64" height="64" style="fill:url(/etc/x)"/>' })
+    const attribute = svgOf({
+      body: '<rect width="64" height="64" fill="url(https://evil.test/x)"/>',
     })
-    const stored = sanitiseIcon(encode(hostile))
+    const escaped = svgOf({ body: '<rect width="64" height="64" fill="u&#114;l(/etc/x)"/>' })
+    for (const hostile of [style, attribute, escaped]) {
+      expect(rasteriseSvg(hostile)).toBeUndefined()
+    }
+  })
+
+  it('still rasterises an svg with fragment references', () => {
+    const clean = svgOf({
+      body: '<defs><linearGradient id="g"><stop offset="0" stop-color="#36c"/><stop offset="1" stop-color="#c33"/></linearGradient></defs><rect id="a" width="64" height="64" fill="url(#g)"/><use xlink:href="#a" xmlns:xlink="http://www.w3.org/1999/xlink"/>',
+    })
+    const stored = sanitiseIcon(encode(clean))
     expect(stored?.file).toMatch(/\.png$/)
-    expect(stored === undefined ? null : imageMediaType(stored.bytes)).toBe('image/png')
-  })
-
-  it('renders an svg that points at a local file exactly as if the image were absent', () => {
-    const withFile = svgOf({
-      body: '<image href="/etc/hostname" width="64" height="64"/><rect width="64" height="64" fill="#36c"/>',
-    })
-    const without = svgOf({ body: '<rect width="64" height="64" fill="#36c"/>' })
-    expect(Buffer.from(rasteriseSvg(withFile) ?? [])).toEqual(
-      Buffer.from(rasteriseSvg(without) ?? []),
-    )
-    expect(withoutExternalReferences(withFile)).not.toContain('/etc/hostname')
-  })
-
-  it('keeps an internal fragment reference and an embedded data image', () => {
-    const svg = '<use xlink:href="#a"/><image href="data:image/png;base64,AAAA"/>'
-    expect(withoutExternalReferences(svg)).toBe(svg)
   })
 
   it('rejects an svg that does not parse', () => {
