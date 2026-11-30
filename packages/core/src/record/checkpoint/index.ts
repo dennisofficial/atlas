@@ -13,3 +13,4 @@ export {
 } from './folds/f03-book'
 export type { LoopFold } from './folds/f02-loop'
 export { workspaceRecordOfFold } from './folds/f06-workspace'
+export type { PluginViewsFold } from './folds/f17-plugin-views'

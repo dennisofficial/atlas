@@ -32,7 +32,7 @@ export const latestResourceOf = (args: {
   return undefined
 }
 
-const bodyOf = (event: RecordEvent): object => {
+export const bodyOf = (event: RecordEvent): object => {
   const {
     id: _id,
     seq: _seq,

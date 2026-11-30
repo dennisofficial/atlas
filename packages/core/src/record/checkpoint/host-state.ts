@@ -17,9 +17,12 @@ import * as f13 from './folds/f13-marks'
 import * as f14 from './folds/f14-waits'
 import * as f15 from './folds/f15-posted-at'
 import * as f16 from './folds/f16-facts'
+import * as f17 from './folds/f17-plugin-views'
 import type { StepInput } from './types'
 
-export const HOST_FOLD_VERSION = 2
+export const HOST_FOLD_VERSION = 3
+
+const NO_VIEWS: readonly PluginViewFold[] = []
 
 export type HostState = {
   version: number
@@ -42,6 +45,7 @@ export type HostState = {
   waits: f14.WaitsFold
   postedAt: f15.PostedAtFold
   facts: ReturnType<typeof f16.step>
+  pluginViews: f17.PluginViewsFold
 }
 
 export const initialHostState: HostState = {
@@ -65,9 +69,15 @@ export const initialHostState: HostState = {
   waits: f14.initial,
   postedAt: f15.initial,
   facts: f16.initial,
+  pluginViews: f17.initial,
 }
 
-const stepWith = (state: HostState, input: StepInput): HostState => {
+const stepWith = (args: {
+  state: HostState
+  input: StepInput
+  views: readonly PluginViewFold[]
+}): HostState => {
+  const { state, input } = args
   const { event } = input
   const threadId = state.threadId ?? event.threadId
   const loop = f02.step(state.loop, input)
@@ -96,6 +106,7 @@ const stepWith = (state: HostState, input: StepInput): HostState => {
     waits: input.visible ? f14.stepWaits(state.waits, event) : state.waits,
     postedAt: f15.step(state.postedAt, input),
     facts: f16.step(state.facts, input),
+    pluginViews: f17.step({ bag: state.pluginViews, views: args.views, input }),
   }
 }
 
@@ -119,12 +130,24 @@ const visibleOf = (args: {
   return startVisibleOf({ visibility, startSeqs: args.startSeqs, turnId: event.turnId })
 }
 
-export const stepHostState = (state: HostState, event: RecordEvent): HostState => {
+export const stepHostStateWith = (args: {
+  state: HostState
+  event: RecordEvent
+  views: readonly PluginViewFold[]
+}): HostState => {
+  const { state, event } = args
   const visibility = stepVisibility(state.visibility, event)
   const startSeqs = new Map(state.turn.open.map((turn) => [turn.turnId, turn.seq] as const))
   const visible = visibleOf({ visibility, event, startSeqs })
-  return stepWith(state, { event, visible, surviving: isSurviving(visibility, event) })
+  return stepWith({
+    state,
+    input: { event, visible, surviving: isSurviving(visibility, event) },
+    views: args.views,
+  })
 }
+
+export const stepHostState = (state: HostState, event: RecordEvent): HostState =>
+  stepHostStateWith({ state, event, views: NO_VIEWS })
 
 export type FoldFrame = {
   visibility: VisibilityState
@@ -146,14 +169,20 @@ export const foldHostState = (args: {
   state: HostState
   events: readonly RecordEvent[]
   frame?: FoldFrame | undefined
+  views?: readonly PluginViewFold[] | undefined
 }): HostState => {
+  const views = args.views ?? NO_VIEWS
   const { visibility, startSeqs } = args.frame ?? foldFrameOf(args)
   return args.events.reduce(
     (state, event) =>
-      stepWith(state, {
-        event,
-        visible: visibleOf({ visibility, event, startSeqs }),
-        surviving: isSurviving(visibility, event),
+      stepWith({
+        state,
+        input: {
+          event,
+          visible: visibleOf({ visibility, event, startSeqs }),
+          surviving: isSurviving(visibility, event),
+        },
+        views,
       }),
     args.state,
   )
