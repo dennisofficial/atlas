@@ -25,9 +25,7 @@ export type QueryParams = { get(name: string): string | null | undefined }
 
 export type CallbackRequest = { query: QueryParams; cookie?: string | undefined }
 
-export type CallbackAnswer =
-  | { kind: 'redirect'; location: string; setCookie?: string | undefined }
-  | { kind: 'page'; html: string; setCookie?: string | undefined }
+export type CallbackAnswer = { location: string; setCookie: string }
 
 export type CallbackHandler = (request: CallbackRequest) => Promise<CallbackAnswer>
 
@@ -83,9 +81,7 @@ export const mcpOauthCallbackOf = (args: McpOauthCallbackArgs) => {
       outcome: args2.outcome,
       fallbackWebPath: args2.fallbackWebPath,
     })
-    return answer.kind === 'redirect'
-      ? { kind: 'redirect', location: answer.location, setCookie: answer.clearCookie }
-      : { kind: 'page', html: answer.html, setCookie: answer.clearCookie }
+    return { location: answer.location, setCookie: answer.clearCookie }
   }
 
   const exchange = async (args2: {

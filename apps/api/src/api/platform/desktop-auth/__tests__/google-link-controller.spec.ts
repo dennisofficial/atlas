@@ -145,7 +145,7 @@ describe('Google link browser endpoints', () => {
     }
   })
 
-  it('returns a refused Google link through the existing iOS framework target', async () => {
+  it('redirects a refused Google link on iOS straight to the app scheme', async () => {
     const returns = new BrowserReturnService({
       db,
       cipher: new SecretCipher(KEY),
@@ -157,10 +157,9 @@ describe('Google link browser endpoints', () => {
     const response = await request(app.getHttpServer())
       .get(`/google-link/callback?state=${state}&error=email_does_not_match`)
       .set('Cookie', started.cookie.split(';')[0] ?? '')
-    expect(response.status).toBe(200)
-    const assigned = /location.href = ("[^"]*")/.exec(response.text)?.[1]
-    if (assigned === undefined) throw new Error('missing iOS return')
-    const target = new URL(JSON.parse(assigned))
+    expect(response.status).toBe(302)
+    expect(response.headers['cache-control']).toBe('no-store')
+    const target = new URL(response.headers.location ?? '')
     expect(target.protocol).toBe('atlas:')
     expect(target.pathname).toContain('/account')
     expect(target.searchParams.get('atlasReturn')).toBe('failed')

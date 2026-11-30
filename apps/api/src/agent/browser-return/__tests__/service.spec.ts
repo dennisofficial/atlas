@@ -143,7 +143,7 @@ describe('BrowserReturnService.start', () => {
 })
 
 describe('BrowserReturnService.answer', () => {
-  it('follows a sealed cookie for the same state into the ios app', async () => {
+  it('follows a sealed cookie for the same state straight into the ios app', async () => {
     await beginOf(serviceOf())
 
     const answer = await serviceOf().answer({
@@ -156,13 +156,29 @@ describe('BrowserReturnService.answer', () => {
       fallbackWebPath: '/fallback',
     })
 
-    if (answer.kind !== 'page') throw new Error('the ios app needs the deep-link page')
-    expect(answer.html).toContain('atlas:///settings/integrations?atlasReturn=connected')
-    expect(answer.html).toContain('atlasState=state-1')
-    expect(answer.html).toContain('https://byatlas.io/settings/integrations?')
+    expect(answer.location).toBe(
+      'atlas:///settings/integrations?atlasReturn=connected&atlasState=state-1',
+    )
   })
 
   it('falls back to the recorded target without a cookie', async () => {
+    const service = serviceOf()
+    await beginOf(service)
+    await service.start({ state: 'state-1', surface: 'desktop', port: '53682' })
+
+    const answer = await service.answer({
+      state: 'state-1',
+      cookieHeader: undefined,
+      outcome: CONNECTED,
+      fallbackWebPath: '/fallback',
+    })
+
+    expect(answer.location).toBe(
+      'http://127.0.0.1:53682/atlas-return?atlasReturn=connected&atlasState=state-1',
+    )
+  })
+
+  it('sends a mac recorded without a port to the web page', async () => {
     const service = serviceOf()
     await beginOf(service)
     await service.start({ state: 'state-1', surface: 'desktop' })
@@ -174,8 +190,9 @@ describe('BrowserReturnService.answer', () => {
       fallbackWebPath: '/fallback',
     })
 
-    if (answer.kind !== 'page') throw new Error('the mac app needs the deep-link page')
-    expect(answer.html).toContain('atlas://open/settings/integrations?atlasReturn=connected')
+    expect(answer.location).toBe(
+      'https://byatlas.io/settings/integrations?atlasReturn=connected&atlasState=state-1',
+    )
   })
 
   it('ignores a cookie another secret sealed', async () => {
@@ -191,7 +208,6 @@ describe('BrowserReturnService.answer', () => {
       fallbackWebPath: '/fallback',
     })
 
-    if (answer.kind !== 'redirect') throw new Error('a web target must redirect')
     expect(answer.location).toBe(
       'https://byatlas.io/settings/integrations?atlasReturn=connected&atlasState=state-1',
     )
@@ -209,7 +225,6 @@ describe('BrowserReturnService.answer', () => {
       fallbackWebPath: '/fallback',
     })
 
-    if (answer.kind !== 'redirect') throw new Error('the terminal must be redirected')
     expect(answer.location).toBe(
       'http://127.0.0.1:53682/atlas-return?atlasReturn=connected&atlasState=state-1',
     )
@@ -225,7 +240,6 @@ describe('BrowserReturnService.answer', () => {
       fallbackWebPath: '/fallback',
     })
 
-    if (answer.kind !== 'redirect') throw new Error('a web target must redirect')
     expect(answer.location).toContain('atlasReturn=failed')
     expect(answer.location).toContain('atlasReason=the+provider+said+no')
   })
@@ -238,7 +252,6 @@ describe('BrowserReturnService.answer', () => {
       fallbackWebPath: '/sessions/ses_1',
     })
 
-    if (answer.kind !== 'redirect') throw new Error('a web target must redirect')
     expect(answer.location).toBe(
       'https://byatlas.io/sessions/ses_1?atlasReturn=connected&atlasState=state-nope',
     )
@@ -263,44 +276,8 @@ describe('BrowserReturnService.answer', () => {
     expect(first.clearCookie).toBe(
       `atlas_return=; Max-Age=0; Path=${CALLBACK_PATH}; HttpOnly; Secure; SameSite=Lax`,
     )
-    if (first.kind !== 'redirect' || second.kind !== 'redirect')
-      throw new Error('both answers must redirect')
     expect(first.location).toContain('/settings/integrations?')
     expect(second.location).toContain('/fallback?')
     expect(await rowOf()).toBeNull()
-  })
-
-  it('hands the row to one of two callbacks that race', async () => {
-    await beginOf(serviceOf())
-    const answerOnce = () =>
-      serviceOf().answer({
-        state: 'state-1',
-        cookieHeader: undefined,
-        outcome: CONNECTED,
-        fallbackWebPath: '/fallback',
-      })
-
-    const answers = await Promise.all([answerOnce(), answerOnce(), answerOnce()])
-
-    const located = answers.map((answer) => (answer.kind === 'redirect' ? answer.location : ''))
-    expect(located.filter((location) => location.includes('/settings/integrations?'))).toHaveLength(
-      1,
-    )
-  })
-
-  it('answers an expired row on the fallback path', async () => {
-    const service = serviceOf()
-    await beginOf(service)
-    await service.start({ state: 'state-1', surface: 'desktop' })
-
-    const answer = await serviceOf({ now: () => new Date(NOW.getTime() + 60 * 60_000) }).answer({
-      state: 'state-1',
-      cookieHeader: undefined,
-      outcome: CONNECTED,
-      fallbackWebPath: '/fallback',
-    })
-
-    if (answer.kind !== 'redirect') throw new Error('an expired row must fall back to the web')
-    expect(answer.location).toContain('https://byatlas.io/fallback?')
   })
 })

@@ -39,6 +39,16 @@ export function revealWindow({ app, win }) {
   win.focus()
 }
 
+export const FOCUS_WINDOW_CHANNEL = 'atlas-desktop:focus-window'
+
+export function createFocusHandler({ app, windowOf }) {
+  return (event) => {
+    const win = windowOf(event.sender)
+    if (win === null || win === undefined || win.isDestroyed()) return
+    revealWindow({ app, win })
+  }
+}
+
 export function createSessionOpener({ app, windowNow, createWindow, navigation }) {
   const reveal = (win) => revealWindow({ app, win })
 

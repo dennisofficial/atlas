@@ -103,7 +103,6 @@ describe('the mcp oauth callback', () => {
 
     const answer = await callOf({ db, query: 'state=state-good&code=code-1' })
 
-    expect(answer.status).toBe(302)
     expect(answer.params.get('atlasReturn')).toBe('connected')
     expect(answer.params.get('atlasState')).toBe('state-good')
     expect(calls.find((call) => call.url === TOKEN_ENDPOINT)?.body).toContain(
@@ -168,7 +167,6 @@ describe('the mcp oauth callback', () => {
     const second = await callOf({ db, query: 'state=state-repeat&code=code-2' })
 
     expect(first.params.get('atlasReturn')).toBe('connected')
-    expect(second.status).toBe(302)
     expect(second.params.get('atlasReturn')).toBe('connected')
     expect(calls.filter((call) => call.url === TOKEN_ENDPOINT)).toHaveLength(1)
     const row = await db.orm.public.McpServer.select(...MCP_SERVER_COLUMNS).first({

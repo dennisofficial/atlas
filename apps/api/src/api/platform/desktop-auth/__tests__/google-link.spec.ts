@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto'
+import { EReturnSurface } from '@dltech/atlas-core'
 import { db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { z } from 'zod'
 import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { returnCookieOf } from '../../../../agent/browser-return/cookie'
 import { EnvService } from '../../../../_core/config/env/env.service'
 
 const ORIGIN = 'http://localhost:3400'
@@ -85,9 +88,7 @@ describe('Google link browser bootstrap', () => {
   it('cannot report success before Google is actually linked', async () => {
     const { state } = await begin()
     const answer = await service.callback({ state, error: undefined, cookieHeader: undefined })
-    expect(answer.kind).toBe('redirect')
-    if (answer.kind === 'redirect')
-      expect(new URL(answer.location).searchParams.get('atlasReturn')).toBe('failed')
+    expect(new URL(answer.location).searchParams.get('atlasReturn')).toBe('failed')
   })
 
   it('returns linked after the expected user gains Google', async () => {
@@ -95,11 +96,25 @@ describe('Google link browser bootstrap', () => {
     const { internalAdapter } = await auth.$context
     await internalAdapter.createAccount({ userId, providerId: 'google', accountId: randomUUID() })
     const answer = await service.callback({ state, error: undefined, cookieHeader: undefined })
-    if (answer.kind !== 'redirect') throw new Error('expected web return')
     expect(new URL(answer.location).searchParams.get('atlasReturn')).toBe('connected')
     const duplicate = await service.callback({ state, error: undefined, cookieHeader: undefined })
-    if (duplicate.kind === 'redirect')
-      expect(new URL(duplicate.location).searchParams.get('atlasReturn')).toBe('failed')
+    expect(new URL(duplicate.location).searchParams.get('atlasReturn')).toBe('failed')
+  })
+
+  it('returns an ios browser straight to the app scheme', async () => {
+    const { state } = await begin()
+    const cookie = returnCookieOf({
+      cipher: new SecretCipher('a'.repeat(64)),
+      cookie: { state, surface: EReturnSurface.Ios },
+      path: '/google-link/callback',
+    })
+    const answer = await service.callback({
+      state,
+      error: undefined,
+      cookieHeader: cookie.split(';')[0],
+    })
+    expect(answer.location).toStartWith('atlas:///settings/account?atlasReturn=failed')
+    expect(answer.clearCookie).toContain('Max-Age=0')
   })
 
   it('preserves provider error codes for the shared client outcome copy', async () => {
@@ -109,7 +124,6 @@ describe('Google link browser bootstrap', () => {
       error: 'email_does_not_match',
       cookieHeader: undefined,
     })
-    if (answer.kind !== 'redirect') throw new Error('expected web return')
     expect(new URL(answer.location).searchParams.get('atlasReason')).toBe('email_does_not_match')
   })
 })

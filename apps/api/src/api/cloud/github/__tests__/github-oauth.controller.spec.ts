@@ -16,17 +16,13 @@ beforeAll(async () => {
         useValue: {
           callback: async (args: { state: string }) => {
             calls.push(args)
-            return args.state === 'desktop'
-              ? {
-                  kind: 'page',
-                  html: '<h1>Continue to Atlas</h1>',
-                  clearCookie: 'atlas_return=; Max-Age=0',
-                }
-              : {
-                  kind: 'redirect',
-                  location: 'https://byatlas.io/settings/integrations?atlasReturn=connected',
-                  clearCookie: 'atlas_return=; Max-Age=0',
-                }
+            return {
+              location:
+                args.state === 'ios'
+                  ? 'atlas:///settings/integrations?atlasReturn=connected&atlasState=ios'
+                  : 'https://byatlas.io/settings/integrations?atlasReturn=connected',
+              clearCookie: 'atlas_return=; Max-Age=0',
+            }
           },
         },
       },
@@ -57,12 +53,10 @@ describe('GitHub OAuth callback route', () => {
       cookieHeader: 'atlas_return=sealed',
     })
   })
-  it('serves the framework deep-link page for a native surface', async () => {
-    const response = await request(app.getHttpServer()).get(
-      '/v1/github/oauth/callback?state=desktop',
-    )
-    expect(response.status).toBe(200)
-    expect(response.headers['content-type']).toContain('text/html')
-    expect(response.text).toContain('Continue to Atlas')
+  it('redirects an ios return to the app scheme', async () => {
+    const response = await request(app.getHttpServer()).get('/v1/github/oauth/callback?state=ios')
+    expect(response.status).toBe(302)
+    expect(response.headers.location).toStartWith('atlas:///settings/integrations?')
+    expect(response.headers['cache-control']).toBe('no-store')
   })
 })

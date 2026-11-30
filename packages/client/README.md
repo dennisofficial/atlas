@@ -318,7 +318,8 @@ The `loopback` entry point is Bun-only. It binds `Bun.serve` on loopback, so imp
 TUI or the Mac host, never in a browser or the mobile app. Other entry points remain portable.
 - `startLoopbackListener({ spec, copy, port?, timeoutMs? })` binds a listener and returns its `port`,
   `outcome` and `stop`. The spec checks the path, allowed hosts and return state.
-- `startLoopbackReturn({ url, open, copy, timeoutMs? })` opens a framework start link for the TUI.
+- `startLoopbackReturn({ url, open, copy, surface?, timeoutMs? })` opens a framework start link for the TUI,
+  or for the `surface` it names (the Mac host passes `desktop`).
   `startLoopbackWait({ spec, open, copy, timeoutMs? })` uses the same listener for a PKCE login.
 - `startProviderLoopback({ provider, begin, open, ports?, timeoutMs?, signal? })` binds a provider's
   registered address before calling `begin({ redirectUri })`. It opens the system browser and

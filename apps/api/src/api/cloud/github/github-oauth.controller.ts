@@ -24,10 +24,6 @@ export class GithubOauthController {
       cookieHeader,
     })
     response.setHeader('set-cookie', answer.clearCookie)
-    if (answer.kind === 'redirect') {
-      response.redirect(answer.location)
-      return
-    }
-    response.type('html').send(answer.html)
+    response.redirect(answer.location)
   }
 }
