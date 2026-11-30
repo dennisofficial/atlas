@@ -11,7 +11,8 @@ import { githubLogOf } from './github-log'
 import { GithubUserReads } from './github-user-reads'
 import { GithubService } from './github.service'
 import { isUniqueViolation } from './unique-violation'
-import { normalizedRepo, repoPattern } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
+import { repoPattern } from './github-pr-identity'
 import { GithubRequestCoordinator } from './github-request-coordinator'
 import { withGithubRequestBudget } from './github-request-budget'
 import { markRepoTargetsDue } from './github-due-scheduler'
@@ -43,7 +44,7 @@ export class GithubHookLifecycleService {
     return withGithubRequestBudget({
       store: this.coordinator,
       run: () =>
-        this.ensureWithinBudget({ ...args, repoFullName: normalizedRepo(args.repoFullName) }),
+        this.ensureWithinBudget({ ...args, repoFullName: normalizedPrRepo(args.repoFullName) }),
     })
   }
 

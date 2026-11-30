@@ -2,7 +2,7 @@ import { createSign } from 'node:crypto'
 import { EGithubCallSource } from './github-call-log'
 import { GithubConfig } from './github-config'
 import { githubFetch } from './github-fetch'
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 
 const GITHUB_API = 'https://api.github.com'
 const PAGE_SIZE = 100
@@ -90,7 +90,7 @@ export class GithubAppClient {
       token,
       pick: (body) => (body as { repositories: Array<{ full_name: string }> }).repositories,
     })
-    return repos.map((repo) => normalizedRepo(repo.full_name))
+    return repos.map((repo) => normalizedPrRepo(repo.full_name))
   }
 
   private async paginate<T>(args: {

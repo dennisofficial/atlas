@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. `packages/github`: `normalizedRepo` re-exports core `normalizedPrRepo` twice (`github-pr-identity.ts:3`, `github-linked-prs.ts:12`); ~25 importers. Fold `control/src/repo-name.ts` `repoFullNameOf` (same rule) in too.
+1. Same repo rule copied twice more: `plugins/github/src/core/target-state.ts` `repoFullNameOf` (used by `packages/github/src/github-subscription-target-states.ts` and its spec) and a local `repoFullNameOf` in `packages/core/src/assembly/rules/pr-failed-checks-lines.ts`; both equal core `normalizedPrRepo`.
 2. `packages/host/src/holder/record/record-facts.ts` `factsOfKindsIn` — set-of-kinds generic, only caller passes one kind.
 3. `packages/wire/src/sandbox-sh.ts` — unimported duplicate of pods' `sandbox-sh.ts`.
 4. Dead exports: `plugins/mcp/src/pod/resources.ts` `toolsSnapshotOf`/`serverIdFor`; `packages/pods/src/pods/pod-busy.ts` `readPodBusy` (spec/README only).
@@ -69,3 +69,10 @@
 - Flattened six tui drawer wrappers (`accountsCells`, `servicesCells`, `rewindCells`, `shellsCells`, `switcherCells`, `threadsCells`), each `drawerCells(args)`, and six unreferenced `*_INSET = DRAWER_INSET` aliases; components call `drawerCells` directly.
 - Pinned the services log wrap (new `services-render.spec.tsx`) and the accounts notice wrap (`accounts-render.spec.tsx`); the other four drawers were already pinned. Mutation-checked all six with width ±8.
 - Open PRs #3089/#3071/#2968 touched none of these files.
+
+### 2026-11-30
+
+- Dropped the `normalizedRepo` alias of core `normalizedPrRepo` (`packages/github/src/github-pr-identity.ts`) and the duplicate re-export block in `github-linked-prs.ts`; 23 github files call `normalizedPrRepo` directly.
+- Deleted `packages/control/src/repo-name.ts` `repoFullNameOf` and the local copy in `postgres-tracking-targets.ts`; 7 control files call `normalizedPrRepo`.
+- Pinned the rule in new `core/src/github/__tests__/pr-repo.spec.ts`; mutation-checked (no lowercase: 3/29/8 fail in core/control/github; no prefix strip: 1/13/1).
+- Open PRs #3249/#3250 touched none of these files.

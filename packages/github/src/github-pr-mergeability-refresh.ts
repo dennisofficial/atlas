@@ -1,7 +1,6 @@
-import { EPrSource } from '@dltech/atlas-core'
+import { normalizedPrRepo, EPrSource } from '@dltech/atlas-core'
 
 import { EGithubCallSource } from './github-call-log'
-import { normalizedRepo } from './github-pr-identity'
 import { mergeabilityObservationOfSample, pullObservationOfRest } from './github-pr-observations'
 import { applyObservedPull } from './github-pr-observed-pull'
 import { GithubPrTokenUnavailable } from './github-pr-reconcile'
@@ -29,7 +28,7 @@ export class GithubPrMergeabilityRefresh {
   ) {}
 
   async run(args: { repoFullName: string; prNumber: number }): Promise<void> {
-    const repoFullName = normalizedRepo(args.repoFullName)
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const token = await this.deps.fillTokenOf({ repoFullName, installationId: undefined })
     if (token === undefined) throw new GithubPrTokenUnavailable(repoFullName)
     const [owner, repo] = repoFullName.split('/') as [string, string]

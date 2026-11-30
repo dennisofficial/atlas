@@ -3,15 +3,15 @@ import {
   sessionsTrackingHeadIn,
   sessionsTrackingPullRequestIn,
 } from '@dltech/atlas-control/postgres'
-import type {
-  EStoredChecksState,
-  MergeabilitySample,
-  PrFoldState,
-  PullSample,
+import {
+  normalizedPrRepo,
+  type EStoredChecksState,
+  type MergeabilitySample,
+  type PrFoldState,
+  type PullSample,
 } from '@dltech/atlas-core'
 import type { Row } from '@dltech/atlas-db'
 
-import { normalizedRepo } from './github-pr-identity'
 import type { PrScopeTx } from './github-pr-lock'
 
 const instantDateOf = (iso: string | null): Date | null => (iso === null ? null : new Date(iso))
@@ -41,7 +41,8 @@ function pullFieldsOf(pull: PullSample) {
     state: pull.state,
     headBranch: pull.headBranch,
     headSha: pull.headSha,
-    headRepoFullName: pull.headRepoFullName === null ? null : normalizedRepo(pull.headRepoFullName),
+    headRepoFullName:
+      pull.headRepoFullName === null ? null : normalizedPrRepo(pull.headRepoFullName),
     baseBranch: pull.baseBranch,
     pullUpdatedAt: instantDateOf(pull.pullUpdatedAt),
     closedAt: instantDateOf(pull.closedAt),

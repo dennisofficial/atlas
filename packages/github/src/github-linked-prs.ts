@@ -1,3 +1,4 @@
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import { db, or } from '@dltech/atlas-db'
 import { dtoOf } from './github-delivery-routing'
 import type { GithubPrStateDto } from './github-realtime.types'
@@ -8,8 +9,7 @@ export type LinkedPr = {
   userIds: string[]
 }
 
-import { normalizedRepo, repoPattern, prIdentity } from './github-pr-identity'
-export { normalizedRepo, repoPattern, prIdentity } from './github-pr-identity'
+import { repoPattern, prIdentity } from './github-pr-identity'
 
 export async function cachedPrStates(
   prs: readonly {
@@ -31,7 +31,7 @@ export async function cachedPrStates(
       .filter((row) => keys.has(prIdentity(row)))
       .map((row) => [
         prIdentity(row),
-        { ...dtoOf(row), repoFullName: normalizedRepo(row.repoFullName) },
+        { ...dtoOf(row), repoFullName: normalizedPrRepo(row.repoFullName) },
       ]),
   )
   return [...states.values()]

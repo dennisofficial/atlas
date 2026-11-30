@@ -5,7 +5,7 @@ import { type CheckSuiteShape, pendingCheckSuiteCountOf } from './github-check-s
 import { readHeadCheckSuites } from './github-head-checks-read'
 import type { GithubPrEventMailboxService } from './github-pr-event-mailbox.service'
 import { dischargeHeldGreen, heldGreenOwed, settlementSnapshotOf } from './github-pr-head-checks'
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import { lockPrScope } from './github-pr-lock'
 import { GithubPrOutboxWriter, PrEffectCollector, type HeldGreen } from './github-pr-outbox'
 import { PR_OUTBOX_MAX_ATTEMPTS } from './github-pr-outbox-lease'
@@ -53,7 +53,7 @@ export class GithubPrHeldGreen {
   ) {}
 
   async run(args: { held: HeldGreen; attempts: number }): Promise<void> {
-    const held = { ...args.held, repoFullName: normalizedRepo(args.held.repoFullName) }
+    const held = { ...args.held, repoFullName: normalizedPrRepo(args.held.repoFullName) }
     if (!(await heldGreenOwed(held))) return
     const lastAttempt = args.attempts + 1 >= PR_OUTBOX_MAX_ATTEMPTS
     if (!lastAttempt && (await this.suitesPending(held))) throw new GithubPrHeldGreenPending(held)

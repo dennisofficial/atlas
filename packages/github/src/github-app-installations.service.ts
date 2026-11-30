@@ -1,6 +1,6 @@
 import { db } from '@dltech/atlas-db'
 import { markReposTargetsDue } from './github-due-scheduler'
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import type {
   GithubAppInstallationRepositoriesWebhookPayload,
   GithubAppInstallationWebhookPayload,
@@ -28,7 +28,7 @@ const coverageOf = (row: CoverageFields): RepoCoverage =>
     row.suspendedAt === null
       ? (row.repos ?? [])
           .filter((repo): repo is string => repo !== null)
-          .map((repo) => normalizedRepo(repo))
+          .map((repo) => normalizedPrRepo(repo))
       : [],
   )
 
@@ -45,7 +45,7 @@ export class GithubAppInstallationsService {
     const match = await db.orm.public.GithubAppInstallation.select('installationId')
       .where({ suspendedAt: null })
       .where((installation, { fns }) =>
-        fns.raw`EXISTS (SELECT 1 FROM unnest(${installation.repos}) AS held(repo) WHERE lower(held.repo) = ${normalizedRepo(args.repoFullName)})`.returns(
+        fns.raw`EXISTS (SELECT 1 FROM unnest(${installation.repos}) AS held(repo) WHERE lower(held.repo) = ${normalizedPrRepo(args.repoFullName)})`.returns(
           'pg/bool@1',
         ),
       )
@@ -132,7 +132,7 @@ export class GithubAppInstallationsService {
     }
     if (payload.repositories === undefined) return
 
-    const repos = payload.repositories.map((repo) => normalizedRepo(repo.full_name))
+    const repos = payload.repositories.map((repo) => normalizedPrRepo(repo.full_name))
     const suspendedAt =
       installation.suspended_at === null ? null : new Date(installation.suspended_at)
     await db.orm.public.GithubAppInstallation.upsert({
@@ -165,14 +165,15 @@ export class GithubAppInstallationsService {
     const before = coverageOf(held)
 
     const removed = new Set(
-      (payload.repositories_removed ?? []).map((repo) => normalizedRepo(repo.full_name)),
+      (payload.repositories_removed ?? []).map((repo) => normalizedPrRepo(repo.full_name)),
     )
     const kept = (held.repos ?? []).filter(
-      (fullName): fullName is string => fullName !== null && !removed.has(normalizedRepo(fullName)),
+      (fullName): fullName is string =>
+        fullName !== null && !removed.has(normalizedPrRepo(fullName)),
     )
-    const added = (payload.repositories_added ?? []).map((repo) => normalizedRepo(repo.full_name))
+    const added = (payload.repositories_added ?? []).map((repo) => normalizedPrRepo(repo.full_name))
 
-    const repos = [...new Set([...kept.map(normalizedRepo), ...added])]
+    const repos = [...new Set([...kept.map(normalizedPrRepo), ...added])]
     await db.orm.public.GithubAppInstallation.where({ installationId }).update({ repos })
     await this.markChangedDue({ before, after: coverageOf({ ...held, repos }) })
   }

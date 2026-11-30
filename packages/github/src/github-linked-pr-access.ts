@@ -1,6 +1,6 @@
 import { EGithubCallSource } from './github-call-log'
 import { EGithubHttpStatus, GithubHttpError } from './github-http-error'
-import { normalizedRepo } from './github-pr-identity'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import { RepoAccessChecker } from './github-repo-access'
 import { withGithubRequestBudget } from './github-request-budget'
 import type { GithubRequestCoordinator } from './github-request-coordinator'
@@ -25,7 +25,7 @@ export class LinkedPrAccess {
   ) {}
 
   check(args: { userId: string; repoFullName: string }): Promise<ELinkedPrAccess> {
-    const repoFullName = normalizedRepo(args.repoFullName)
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const key = `${args.userId}:${repoFullName}`
     const held = this.inFlight.get(key)
     if (held !== undefined) return held

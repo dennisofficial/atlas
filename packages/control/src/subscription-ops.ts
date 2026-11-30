@@ -1,8 +1,7 @@
-import type { ESubscriptionActor, JsonValue } from '@dltech/atlas-core'
+import { normalizedPrRepo, type ESubscriptionActor, type JsonValue } from '@dltech/atlas-core'
 import type { SessionSubscription } from '@dltech/atlas-protocol'
 
 import type { ControlSessionRow, ControlTx, SubscriptionDraft } from './port'
-import { repoFullNameOf } from './repo-name'
 import { subscriptionSubjectKey } from './port'
 import { recordOf, subscriptionOf, tracked, type SubscriptionLeaseInput } from './subscription-rows'
 
@@ -36,7 +35,7 @@ export type SubscribeArgs = {
 export const subscribeIn = async (args: SubscribeArgs): Promise<SubscribeResult> => {
   const key = {
     userId: args.session.userId,
-    repoFullName: repoFullNameOf(args.lease.repo),
+    repoFullName: normalizedPrRepo(args.lease.repo),
     branch: subscriptionSubjectKey(args.lease.subject),
     threadId: args.threadId,
   }

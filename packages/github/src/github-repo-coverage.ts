@@ -1,6 +1,5 @@
-import { ERepoTracking } from '@dltech/atlas-core'
+import { normalizedPrRepo, ERepoTracking } from '@dltech/atlas-core'
 import { db } from '@dltech/atlas-db'
-import { normalizedRepo } from './github-pr-identity'
 import { ERepoHookStatus } from './github-realtime.types'
 
 export { ERepoTracking }
@@ -11,11 +10,11 @@ export function trackingOf(args: {
   installationRepos: readonly string[]
   hookedRepos: readonly string[]
 }): RepoTracking {
-  const installed = new Set(args.installationRepos.map(normalizedRepo))
-  const hooked = new Set(args.hookedRepos.map(normalizedRepo))
+  const installed = new Set(args.installationRepos.map(normalizedPrRepo))
+  const hooked = new Set(args.hookedRepos.map(normalizedPrRepo))
   return {
     trackingOf: (repoFullName) => {
-      const repo = normalizedRepo(repoFullName)
+      const repo = normalizedPrRepo(repoFullName)
       if (installed.has(repo)) return ERepoTracking.App
       if (hooked.has(repo)) return ERepoTracking.User
       return ERepoTracking.Polled

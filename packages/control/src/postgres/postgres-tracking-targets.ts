@@ -1,9 +1,8 @@
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import type { Tx } from '@dltech/atlas-db'
 
 import type { ReleasePullRequestTrackingParams, TrackingTarget, TrackingTargetKind } from '../port'
 import { expiryInstantOf } from './no-expiry'
-
-const GITHUB_PREFIX = /^github\.com\//i
 
 type Key = {
   userId: string
@@ -13,13 +12,10 @@ type Key = {
   prNumber: number
 }
 
-const repoFullNameOf = (repoFullName: string): string =>
-  repoFullName.replace(GITHUB_PREFIX, '').toLowerCase()
-
 const keyOf = (params: TrackingTarget): Key => ({
   userId: params.userId,
   kind: params.kind,
-  repoFullName: repoFullNameOf(params.repoFullName),
+  repoFullName: normalizedPrRepo(params.repoFullName),
   branch: params.branch,
   prNumber: params.prNumber ?? 0,
 })
@@ -45,7 +41,7 @@ export const upsertTrackingTargetIn = async (
 export const releasePullRequestTrackingIn = async (
   params: ReleasePullRequestTrackingParams & { tx: Tx },
 ): Promise<void> => {
-  const repoFullName = repoFullNameOf(params.repoFullName)
+  const repoFullName = normalizedPrRepo(params.repoFullName)
   await params.tx.execute(
     params.tx.raw.sql`
     UPDATE "public"."GithubTrackingTarget"

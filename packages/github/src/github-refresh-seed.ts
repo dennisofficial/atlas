@@ -1,5 +1,5 @@
 import { and, db, or, type Row } from '@dltech/atlas-db'
-import { normalizedRepo } from './github-linked-prs'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 import { subscriptionLiveWhere } from './github-delivery-routing'
 import { runSelectorOf } from './github-run-selector'
 import type { TransportSelector } from './github-transport-selector'
@@ -64,7 +64,7 @@ export async function seedSubscriptionTargets(args: {
     const key: SeedKey = {
       userId: row.userId,
       kind: 'pull-request',
-      repoFullName: normalizedRepo(row.repoFullName),
+      repoFullName: normalizedPrRepo(row.repoFullName),
       branch: '',
       prNumber: row.prNumber ?? 0,
     }
@@ -93,7 +93,7 @@ export const ensurePullTarget = async (args: {
   const key: SeedKey = {
     userId: args.userId,
     kind: 'pull-request',
-    repoFullName: normalizedRepo(args.repoFullName),
+    repoFullName: normalizedPrRepo(args.repoFullName),
     branch: '',
     prNumber: args.prNumber,
   }
@@ -108,12 +108,12 @@ export const ensurePullTarget = async (args: {
 export async function releaseIdleHooks(now: Date): Promise<void> {
   const active = new Set(
     (await db.orm.public.GithubSubscription.where(subscriptionLiveWhere({ now })).all()).map(
-      (row) => normalizedRepo(row.repoFullName),
+      (row) => normalizedPrRepo(row.repoFullName),
     ),
   )
   const held = await db.orm.public.GithubRepoHook.where({ idleSince: null }).all()
   for (const hook of held) {
-    if (active.has(normalizedRepo(hook.repoFullName))) continue
+    if (active.has(normalizedPrRepo(hook.repoFullName))) continue
     await db.orm.public.GithubRepoHook.where({ repoFullName: hook.repoFullName }).updateAndCount({
       idleSince: now,
     })

@@ -1,4 +1,5 @@
 import {
+  normalizedPrRepo,
   clipCheckText,
   checkRunOutcomeOf,
   checksTally,
@@ -8,7 +9,6 @@ import {
   type ChecksCount,
 } from '@dltech/atlas-core'
 import { db, type Row, type Tx } from '@dltech/atlas-db'
-import { normalizedRepo } from './github-pr-identity'
 import { checkIdentitiesOf, type CheckIdentityRow } from './github-pr-row-fold'
 import { lockPrScope } from './github-pr-lock'
 import type { GithubPrCheckAnnotation } from './github-realtime.types'
@@ -217,7 +217,7 @@ export async function readCommitChecks(args: {
     'annotations',
     'updatedAt',
   )
-    .where({ repoFullName: normalizedRepo(args.repoFullName), headSha: args.headSha })
+    .where({ repoFullName: normalizedPrRepo(args.repoFullName), headSha: args.headSha })
     .all()
 }
 
@@ -229,7 +229,7 @@ export async function recordCommitChecks(args: {
   held?: readonly HeldCommitCheck[]
 }): Promise<readonly HeldCommitCheck[]> {
   if (args.checks.length === 0) return args.held ?? []
-  const repoFullName = normalizedRepo(args.repoFullName)
+  const repoFullName = normalizedPrRepo(args.repoFullName)
   const observedAt = new Date()
   const { tx } = args
   const existing =

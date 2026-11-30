@@ -2,6 +2,7 @@ import { db, type Row } from '@dltech/atlas-db'
 import { endSubscriptionsIn } from '@dltech/atlas-control'
 import { controlTxOf } from '@dltech/atlas-control/postgres'
 import {
+  normalizedPrRepo,
   EPrSource,
   ETargetOutcome,
   ETrackingTransport,
@@ -21,7 +22,6 @@ import type { RestPullRequest } from './github-pull-request-mapping'
 import { EGithubCallSource } from './github-call-log'
 import { GithubHookLifecycleService } from './github-hook-lifecycle.service'
 import { githubLogOf } from './github-log'
-import { normalizedRepo } from './github-pr-identity'
 import { GithubRequestCoordinator } from './github-request-coordinator'
 import { readRepoTracking } from './github-repo-coverage'
 import { renewTrackedHeadTargets } from './github-tracked-head-renewal'
@@ -126,7 +126,7 @@ export class GithubPollSweeperService {
     token: string
     refreshFound: boolean
   }): Promise<TargetAttempt | undefined> {
-    const headRepo = normalizedRepo(args.target.repoFullName)
+    const headRepo = normalizedPrRepo(args.target.repoFullName)
     const parent = await this.headReads.parentOf({ token: args.token, repoFullName: headRepo })
     const repos = parent === null ? [headRepo] : [headRepo, parent]
     let held: TargetAttempt | undefined
@@ -234,7 +234,7 @@ export class GithubPollSweeperService {
   }): Promise<TargetAttempt> {
     const token = await this.github.findToken({ userId: args.userId })
     if (token === undefined) return { outcome: ETargetOutcome.CredentialLimited }
-    const repoFullName = normalizedRepo(args.repoFullName)
+    const repoFullName = normalizedPrRepo(args.repoFullName)
     const [owner, repo] = repoFullName.split('/') as [string, string]
     let read: PullObservationRead
     try {
