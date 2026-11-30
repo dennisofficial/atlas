@@ -10,6 +10,7 @@ import {
   ETurnEndedBy,
   ETurnOutcome,
   sandboxWakesOf,
+  WAKE_FAILURES_BEFORE_HOLD,
   type RecordEvent,
 } from '@dltech/atlas-core'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
@@ -41,7 +42,7 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
     await rig.stop()
   })
 
-  it('records the failed wake, holds the message, and retries once on the next message', async () => {
+  it('records the failed wakes, holds the message after the retry, and wakes again on the next message', async () => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-f49-'))
     const requests = requestsFileOf('f49')
     writeFileSync(requests, '')
@@ -70,8 +71,10 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
 
       writeFileSync(gate, `${WAKE_GATE_FAIL_PREFIX} ${REASON}`)
       await waitUntil({
-        what: 'the turn to end',
-        check: async () => (await recordOf()).some((event) => event.type === 'turn-ended'),
+        what: 'the retried turn to end',
+        check: async () =>
+          (await recordOf()).filter((event) => event.type === 'turn-ended').length ===
+          WAKE_FAILURES_BEFORE_HOLD,
         timeoutMs: 60_000,
       })
 
@@ -83,7 +86,7 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
       expect(wake?.report).toContain(`Session: ${sessionId}`)
       expect(wake?.report).toContain(REASON)
       const ended = events.filter((event) => event.type === 'sandbox-wake-ended')
-      expect(ended).toHaveLength(1)
+      expect(ended).toHaveLength(WAKE_FAILURES_BEFORE_HOLD)
       expect(ended[0]).toMatchObject({ outcome: ESandboxWakeOutcome.Failed })
       const firstEnd = events.findIndex((event) => event.type === 'turn-ended')
       expect(events[firstEnd]).toMatchObject({
@@ -97,8 +100,12 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
 
       await new Promise((resolve) => setTimeout(resolve, QUIET_AFTER_FAILURE_MS))
       const quiet = await recordOf()
-      expect(quiet.filter((event) => event.type === 'turn-started')).toHaveLength(1)
-      expect(quiet.filter((event) => event.type === 'turn-ended')).toHaveLength(1)
+      expect(quiet.filter((event) => event.type === 'turn-started')).toHaveLength(
+        WAKE_FAILURES_BEFORE_HOLD,
+      )
+      expect(quiet.filter((event) => event.type === 'turn-ended')).toHaveLength(
+        WAKE_FAILURES_BEFORE_HOLD,
+      )
       expect(recordedRequestsOf(requests)).toHaveLength(0)
 
       rmSync(gate)
@@ -110,24 +117,29 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
       await rig.wake(sessionId)
       await waitUntil({
         what: 'the retried wake to be announced',
-        check: async () => sandboxWakesOf(await recordOf()).length === 2,
+        check: async () =>
+          sandboxWakesOf(await recordOf()).length === WAKE_FAILURES_BEFORE_HOLD + 1,
         timeoutMs: 60_000,
       })
       expect(recordedRequestsOf(requests)).toHaveLength(0)
 
       writeFileSync(gate, 'go')
       await waitUntil({
-        what: 'the retried turn to end',
+        what: 'the turn of the next message to end',
         check: async () =>
-          (await recordOf()).filter((event) => event.type === 'turn-ended').length === 2,
+          (await recordOf()).filter((event) => event.type === 'turn-ended').length ===
+          WAKE_FAILURES_BEFORE_HOLD + 1,
         timeoutMs: 60_000,
       })
       const after = await recordOf()
       expect(sandboxWakesOf(after).map((wake) => wake.state)).toEqual([
         ESandboxWakeState.Failed,
+        ESandboxWakeState.Failed,
         ESandboxWakeState.Ready,
       ])
-      expect(after.filter((event) => event.type === 'turn-started')).toHaveLength(2)
+      expect(after.filter((event) => event.type === 'turn-started')).toHaveLength(
+        WAKE_FAILURES_BEFORE_HOLD + 1,
+      )
       expect(after.filter((event) => event.type === 'turn-ended').at(-1)).toMatchObject({
         outcome: ETurnOutcome.Completed,
       })

@@ -105,15 +105,25 @@ export const lastPrepareFailure = (events: readonly RecordEvent[]): PrepareFailu
   return { inboxHead: failed.inboxHead, reason: failed.reason, at: failed.at }
 }
 
+export const WAKE_FAILURES_BEFORE_HOLD = 2
+
+const resetsWakeFailures = (event: RecordEvent): boolean =>
+  event.type === 'user-said' ||
+  (event.type === 'sandbox-wake-ended' && event.outcome === ESandboxWakeOutcome.Ready)
+
 export const wakeFailureOf = (events: readonly RecordEvent[]): PrepareFailure | undefined => {
-  const endedAt = events.findLastIndex((event) => event.type === 'sandbox-wake-ended')
-  const ended = events[endedAt]
-  if (ended?.type !== 'sandbox-wake-ended') return undefined
-  if (ended.outcome !== ESandboxWakeOutcome.Failed || ended.inboxHead === undefined) {
-    return undefined
-  }
-  if (events.slice(endedAt + 1).some((event) => event.type === 'user-said')) return undefined
-  return { inboxHead: ended.inboxHead, reason: ended.reason ?? '', at: ended.at }
+  const since = events.slice(events.findLastIndex(resetsWakeFailures) + 1)
+  const failures = since.filter(
+    (event): event is Extract<RecordEvent, { type: 'sandbox-wake-ended' }> =>
+      event.type === 'sandbox-wake-ended' && event.outcome === ESandboxWakeOutcome.Failed,
+  )
+  if (failures.length < WAKE_FAILURES_BEFORE_HOLD) return undefined
+  const heads = failures.flatMap((event) =>
+    event.inboxHead === undefined ? [] : [event.inboxHead],
+  )
+  const last = failures.at(-1)
+  if (heads.length === 0 || last === undefined) return undefined
+  return { inboxHead: Math.max(...heads), reason: last.reason ?? '', at: last.at }
 }
 
 export const activeFailure = (events: readonly RecordEvent[]): PrepareFailure | undefined =>
@@ -131,6 +141,11 @@ export const actionableInboxIds = (args: {
         entry.inboxId > args.failure.inboxHead,
     )
     .map((entry) => entry.inboxId)
+
+export const failureHoldsResume = (args: {
+  failure: Pick<PrepareFailure, 'inboxHead'> | undefined
+  inputPending: boolean
+}): boolean => args.failure !== undefined && !args.inputPending
 
 export type WorkspaceRecord = { prepared: boolean; failure: PrepareFailure | undefined }
 

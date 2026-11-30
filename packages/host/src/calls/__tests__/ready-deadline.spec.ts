@@ -95,7 +95,7 @@ describe('the ready deadline and the sandbox wake', () => {
       sessionId: 's-ready-wake',
       token: 'token',
       connector: silentDaemon,
-      started: args.started,
+      started: () => args.started,
       timers: systemTimers,
       onFenced: () => {},
       readyTimeoutMs: args.readyTimeoutMs,
