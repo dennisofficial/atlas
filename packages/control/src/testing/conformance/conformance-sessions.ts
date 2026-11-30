@@ -327,7 +327,6 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
         modelRef: 'anthropic/claude-haiku-4-5',
         modelEffort: 'medium',
         modelFast: false,
-        sandboxProvider: 'agent37',
         credentialSource: 'platform',
         sandboxInstanceId: null,
         sandboxStatus: null,
@@ -353,10 +352,9 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
       expect(await plane.readSession({ sessionId: 'unknown' })).toBeUndefined()
     })
 
-    it('pins the sandbox provider and credential source and stores the instance id', async () => {
+    it('pins the credential source and stores the instance id', async () => {
       await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
       const row = await plane.readSession({ sessionId: SESSION })
-      expect(row?.sandboxProvider).toBe('agent37')
       expect(row?.credentialSource).toBe('platform')
       expect(row?.sandboxInstanceId).toBeNull()
 
@@ -364,20 +362,6 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
         await plane.setSandboxInstanceId({ sessionId: SESSION, sandboxInstanceId: 'inst-1' }),
       ).toBe(true)
       expect((await plane.readSession({ sessionId: SESSION }))?.sandboxInstanceId).toBe('inst-1')
-
-      await plane.createSession({
-        sessionId: 'agent37-session',
-        userId: USER,
-        projectId: PROJECT,
-        mainThreadId: 'agent37-thread',
-        sandboxProvider: 'agent37',
-      })
-      expect((await plane.readSession({ sessionId: 'agent37-session' }))?.sandboxProvider).toBe(
-        'agent37',
-      )
-      expect((await plane.readSession({ sessionId: 'agent37-session' }))?.credentialSource).toBe(
-        'platform',
-      )
     })
 
     it('records the newest sandbox status of an instance and drops older events', async () => {

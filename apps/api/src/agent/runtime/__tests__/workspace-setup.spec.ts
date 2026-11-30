@@ -1,4 +1,3 @@
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { afterAll, describe, expect, it } from 'bun:test'
 import {
   existsSync,
@@ -74,7 +73,7 @@ const openPorts = async (args: { sessionId: string }) => {
   const endpoint = await sandbox.wake({
     target: {
       sandboxSessionId: args.sessionId,
-      credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test-key' },
+      credentials: { apiKey: 'test-key' },
     },
     signal: new AbortController().signal,
   })
@@ -533,7 +532,6 @@ describe('ensureWorkspace', () => {
 
 describe('a setup script left running by an earlier host', () => {
   const CREDENTIALS = {
-    provider: ESandboxProvider.Agent37,
     apiKey: 'test-key',
   } as const
 

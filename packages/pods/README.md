@@ -7,7 +7,7 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 ## Owns
 
 - The `SandboxProvider` port and the Agent37 adapter that implements it.
-- The sandbox provider registry and the sandbox run-close bookkeeping.
+- The sandbox provider factory and the sandbox run-close bookkeeping.
 - Reading a session's `SandboxConfig` from the database and the platform credentials.
 - The pod job bodies: sleep, resize, disk grow, and the agent37 usage reconcile.
 - The pod identity rules (`pods`, `podStillRetirable`) and the pod sweep.
@@ -39,10 +39,10 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 ### Reach a sandbox
 
-- `sandboxProvidersOf({ env, db })` builds the registry from the env.
+- `sandboxProviderOf({ env, db })` builds the Agent37 provider from the env, or `null` when the env holds no Agent37 key.
 - `sandboxSleeperOf({ config, sandbox })` and `sandboxResizerOf({ config, sandbox })` take a
   `SandboxConfigSource`.
-- `podSleeperOf({ env, db })` and `podResizerOf({ env, db })` wire the registry and the config
+- `podSleeperOf({ env, db })` and `podResizerOf({ env, db })` wire the provider and the config
   source for a pod. Both throw `SandboxNotConfiguredError` when the session has no usable
   credential.
 - A `DaemonEndpoint` carries `start`: `EPodStart` says the wake created the pod, woke it,
@@ -53,7 +53,7 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 ### Read the sandbox config
 
-- `readSandboxConfig({ db, platform, sessionId })` returns the provider, the platform credentials
+- `readSandboxConfig({ db, platform, sessionId })` returns the platform credentials
   and the vcpus, memory and disk the session asked for.
 - `sandboxConfigSourceOf({ db, env })` gives the read as a `SandboxConfigSource`.
 - `SessionNotFoundError` is what an unknown session raises.

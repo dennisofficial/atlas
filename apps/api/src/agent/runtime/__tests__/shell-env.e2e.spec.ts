@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { singleProviderRegistry } from '../../testing/sandbox-registry'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,7 +30,7 @@ const runShell = async (args: {
       tokens: unusedTokens(),
       github: { read: args.read ?? (async () => args.token) },
       githubFetch: identityFetch,
-      sandbox: singleProviderRegistry(sandbox),
+      sandbox: sandbox,
       daemonSecret: 'shell-env-secret',
       timers: { now: () => Date.now(), ...systemTimers },
       modelFor: () => new ScriptedModel([]),

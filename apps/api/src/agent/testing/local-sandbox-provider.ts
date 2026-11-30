@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { daemonTestEnv, spawnDaemon } from '@dltech/atlas-daemon/testing'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
 import {
@@ -22,7 +21,6 @@ const daemonEntry = join(import.meta.dir, '../../../../daemon/src/index.ts')
 type Running = { child: Bun.Subprocess; home: string; port: number; createdAt: number }
 
 const localCredentials = {
-  provider: ESandboxProvider.Agent37,
   apiKey: 'test-key',
 } as const
 

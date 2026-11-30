@@ -38,7 +38,7 @@ import type { ConfigSource } from './config/agent-host-config'
 import type { AgentHostEnv } from './config/env'
 import type { MediaSigner } from './media/media-signer'
 import type { MediaStore } from '@dltech/atlas-media'
-import type { SandboxProviderRegistry } from '@dltech/atlas-pods/sandbox/provider-registry'
+import type { SandboxProvider } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import { systemTimers, type HostBus, type HostTimers } from '@dltech/atlas-host'
 import { SessionNotFoundError } from './config/config-reader'
 import { CredentialsUnavailableError } from './config/agent-host-credential-port'
@@ -61,7 +61,7 @@ export type ComposeAgentHostArgs = {
   env: AgentHostEnv
   plane: ControlPlane
   bus: HostBus
-  sandbox: SandboxProviderRegistry
+  sandbox: SandboxProvider | null
   config: ConfigSource
   tokens: Pick<ModelTokenService, 'issue'>
   namer: SessionNamer

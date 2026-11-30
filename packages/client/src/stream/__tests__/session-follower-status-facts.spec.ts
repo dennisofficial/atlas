@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 import { ESessionStatus } from '@dltech/atlas-core'
 import {
   EStreamResetReason,
-  ESandboxProvider,
   ESandboxStatus,
   type StreamServerMessage,
 } from '@dltech/atlas-protocol'
@@ -25,7 +24,6 @@ const sessionView = (params: { at: number }): StreamServerMessage => ({
       state: ESessionStatus.Idle,
       lease: { epoch: 1, holderHostId: 7, live: true },
       sandbox: { status: ESandboxStatus.Running, at: AT },
-      sandboxProvider: ESandboxProvider.Agent37,
     },
     context: null,
     compute: { costUsd: null, running: false, tick: null },

@@ -123,7 +123,6 @@ describe('SessionsService.archive parks the pod', () => {
         modelRef: 'anthropic/claude',
         modelEffort: 'medium',
         modelFast: false,
-        sandboxProvider: 'agent37',
         credentialSource: 'platform',
         sandboxInstanceId: null,
         podSessionId: created.sessionId,

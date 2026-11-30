@@ -7,7 +7,7 @@ import {
   type ModelChoice,
 } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
-import { DEFAULT_SANDBOX_PROVIDER, ECredentialSource } from '@dltech/atlas-protocol'
+import { ECredentialSource } from '@dltech/atlas-protocol'
 
 import { LeaseConflictError } from './errors'
 import { EMPTY_VISIBILITY_TEXT } from './stored-event'
@@ -22,7 +22,6 @@ export const createSessionIn = async (params: {
   title?: string | undefined
   mainThreadId: string
   model?: SessionModelAsk | undefined
-  sandboxProvider?: string | undefined
   sandboxInstanceId?: string | null | undefined
   spawnedBySessionId?: string | undefined
   nested?: boolean | undefined
@@ -39,7 +38,6 @@ export const createSessionIn = async (params: {
   })
   await tx.createSession({
     ...session,
-    sandboxProvider: params.sandboxProvider ?? DEFAULT_SANDBOX_PROVIDER,
     credentialSource: ECredentialSource.Platform,
     sandboxInstanceId: params.sandboxInstanceId ?? null,
     ...resolved,

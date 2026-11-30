@@ -7,7 +7,6 @@ import {
   EExecOutcome,
   EProtection,
   ERunState,
-  ESandboxProvider,
   ackFrameSchema,
   daemonErrorFrameSchema,
   daemonFrameSchema,
@@ -197,9 +196,6 @@ describe('session API inputs', () => {
   it('round-trips create, list, post, events and status inputs', () => {
     const create = { projectId: 'proj-1', title: 'a v2 session' }
     expect(roundTrips(sessionCreateInputSchema, create)).toEqual(create)
-    expect(
-      roundTrips(sessionCreateInputSchema, { ...create, provider: ESandboxProvider.Agent37 }),
-    ).toEqual({ ...create, provider: ESandboxProvider.Agent37 })
 
     const list = { projectId: 'proj-1', limit: 50 }
     expect(roundTrips(sessionListInputSchema, list)).toEqual(list)

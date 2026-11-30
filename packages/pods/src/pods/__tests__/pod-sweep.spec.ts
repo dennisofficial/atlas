@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { planPods, uniqueScopes } from '../pod-sweep'
-import {
-  AGENT37_CREDENTIALS,
-  FakeSandboxProvider,
-  NOW,
-  hoursAgo,
-  listing,
-} from '../pod-sweep.fixture'
+import { planPods } from '../pod-sweep'
+import { NOW, hoursAgo, listing } from '../pod-sweep.fixture'
 
 describe('planPods', () => {
   it('stops a running pod whose sessions are all archived, and deletes a stopped one', () => {
@@ -76,17 +70,5 @@ describe('planPods', () => {
         now: new Date(NOW.getTime() + 24 * 60 * 60 * 1_000),
       }).delete,
     ).toEqual(['pod-fresh'])
-  })
-})
-
-describe('uniqueScopes', () => {
-  const agent37 = (label: string) => ({
-    label,
-    credentials: AGENT37_CREDENTIALS,
-    sandbox: new FakeSandboxProvider({}),
-  })
-
-  it('keeps one Agent37 scope, since there is one platform account', () => {
-    expect(uniqueScopes([agent37('platform/agent37'), agent37('duplicate')])).toHaveLength(1)
   })
 })

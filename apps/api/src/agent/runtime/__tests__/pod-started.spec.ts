@@ -3,7 +3,6 @@ import { describe, expect, it } from 'bun:test'
 import { EEffort, toThreadId, type PodShape } from '@dltech/atlas-core'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import { systemTimers, type HostTimers } from '@dltech/atlas-host'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
 import {
   EPodStart,
   SandboxProvider,
@@ -17,7 +16,6 @@ import type { ProductAnalytics } from '@dltech/atlas-observability'
 
 import type { AgentHostConfig, ConfigSource } from '../../config/agent-host-config'
 import { fakeModelSourceOf } from '../../testing/model-source'
-import { singleProviderRegistry } from '../../testing/sandbox-registry'
 import { createSessionRuntimeFactory } from '../session-runtime-factory'
 
 const MODEL = {
@@ -38,9 +36,7 @@ const config: AgentHostConfig = {
   rotation: { autoRotateAtPercent: 85 },
   sandbox: {
     configured: true,
-    provider: ESandboxProvider.Agent37,
     credentials: {
-      provider: ESandboxProvider.Agent37,
       apiKey: 'test-key',
     },
   },
@@ -107,7 +103,7 @@ const startOf = async (args: { sandbox: SandboxProvider; analytics: ProductAnaly
     config: source,
     tokens: { issue: async () => Promise.reject(new Error('unused')) },
     github: { read: async () => null },
-    sandbox: singleProviderRegistry(args.sandbox),
+    sandbox: args.sandbox,
     daemonSecret: 'secret-1',
     timers,
     modelFor: () => new ScriptedModel([{ text: 'done' }]),
@@ -139,7 +135,6 @@ describe('pod_started', () => {
       event: 'pod_started',
       properties: {
         reason: EPodStart.Created,
-        provider: ESandboxProvider.Agent37,
         session_id: 'pod-a',
         wake_ms: expect.any(Number),
       },

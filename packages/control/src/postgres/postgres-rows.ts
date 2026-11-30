@@ -54,7 +54,6 @@ export const toSessionRow = (row: {
   modelRef: string
   modelEffort: string
   modelFast: boolean
-  sandboxProvider: string
   credentialSource: string
   sandboxInstanceId: string | null
   sandboxStatus: string | null
@@ -87,7 +86,6 @@ export const toSessionRow = (row: {
   modelRef: row.modelRef,
   modelEffort: row.modelEffort,
   modelFast: row.modelFast,
-  sandboxProvider: row.sandboxProvider,
   credentialSource: row.credentialSource,
   sandboxInstanceId: row.sandboxInstanceId,
   sandboxStatus: row.sandboxStatus,

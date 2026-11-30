@@ -1,6 +1,4 @@
 import { mkdtempSync } from 'node:fs'
-import { ESandboxProvider } from '@dltech/atlas-protocol'
-import { singleProviderRegistry } from '../testing/sandbox-registry'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -84,8 +82,7 @@ export const sourceFor = (setupScript = ''): ConfigSource => ({
       rotation: { autoRotateAtPercent: 85 },
       sandbox: {
         configured: true,
-        provider: ESandboxProvider.Agent37,
-        credentials: { provider: ESandboxProvider.Agent37, apiKey: 'test-key' },
+        credentials: { apiKey: 'test-key' },
       },
       workspace: { remoteUrl: null, baseBranch: null, additionalRepos: [], setupScript },
       skills: [],
@@ -154,7 +151,7 @@ export const makeHolder = (args: {
       config: sourceFor(args.setupScript),
       tokens: unusedTokens(),
       github: noGithub(),
-      sandbox: singleProviderRegistry(args.sandbox),
+      sandbox: args.sandbox,
       daemonSecret: E2E_SECRET,
       timers,
       modelFor: ({ sessionId }) => new ScriptedModel(args.scripts[sessionId] ?? []),

@@ -27,7 +27,7 @@ import { podOpsOf, type PodOps } from './pod-ops'
 import { POD_METRICS_BUS, POD_METRICS_RELAY, POD_OPS, TERMINAL_DEMAND } from './tokens'
 import type { ConfigSource } from '../config/agent-host-config'
 import type { AgentHostEnv } from '../config/env'
-import type { SandboxProviderRegistry } from '@dltech/atlas-pods/sandbox/provider-registry'
+import type { SandboxProvider } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import type { GithubTokenReader } from '../tokens/github-token-reader'
 import type { ModelTokenService } from '../tokens/model-token-service'
 import type { SigningKeyReader } from '../tokens/signing-key-reader'
@@ -76,7 +76,7 @@ const holderProvider: Provider = {
     env: AgentHostEnv,
     plane: ControlPlane,
     bus: HostBus,
-    sandbox: SandboxProviderRegistry,
+    sandbox: SandboxProvider | null,
     config: ConfigSource,
     tokens: ModelTokenService,
     github: GithubTokenReader,

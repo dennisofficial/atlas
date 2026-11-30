@@ -1,11 +1,6 @@
 import { decodeSettingValue, validateCloudSetting } from '@dltech/atlas-core'
 import type { Db } from '@dltech/atlas-db'
-import {
-  DEFAULT_SANDBOX_PROVIDER,
-  ECredentialSource,
-  ESandboxProvider,
-} from '@dltech/atlas-protocol'
-import { z } from 'zod'
+import { ECredentialSource } from '@dltech/atlas-protocol'
 
 import type { PodsEnv } from '../env'
 import { BYOK_RETIRED_GAP } from '../runtime/sandbox-not-configured-error'
@@ -16,13 +11,12 @@ import { resolveSandboxValues, type SandboxLayerValues } from './sandbox-layers'
 export type SandboxConfig =
   | {
       configured: true
-      provider: ESandboxProvider
       credentials: SandboxCredentials
       vcpus?: number | undefined
       memoryGb?: number | undefined
       diskGb?: number | undefined
     }
-  | { configured: false; provider: ESandboxProvider; gap: string }
+  | { configured: false; gap: string }
 
 export type SandboxPlatform = Pick<PodsEnv, 'agent37'>
 
@@ -47,15 +41,7 @@ const EMPTY_LAYER: SandboxLayerValues = {
   diskGb: undefined,
 }
 
-const sandboxProviderOf = (pinned: string | null | undefined): ESandboxProvider => {
-  const value = pinned?.trim() ?? ''
-  if (value === '') return DEFAULT_SANDBOX_PROVIDER
-  const parsed = z.nativeEnum(ESandboxProvider).safeParse(value)
-  return parsed.success ? parsed.data : DEFAULT_SANDBOX_PROVIDER
-}
-
 const sandboxOf = (args: {
-  provider: ESandboxProvider
   credentialSource: string
   vcpus: number | undefined
   memoryGb: number | undefined
@@ -63,15 +49,14 @@ const sandboxOf = (args: {
   platform: SandboxPlatform
 }): SandboxConfig => {
   if (args.credentialSource !== ECredentialSource.Platform) {
-    return { configured: false, provider: args.provider, gap: BYOK_RETIRED_GAP }
+    return { configured: false, gap: BYOK_RETIRED_GAP }
   }
   const credentials = platformCredentialsOf({ env: args.platform })
   if ('configured' in credentials) {
-    return { configured: false, provider: args.provider, gap: credentials.gap }
+    return { configured: false, gap: credentials.gap }
   }
   return {
     configured: true,
-    provider: args.provider,
     credentials,
     ...(args.vcpus === undefined ? {} : { vcpus: args.vcpus }),
     ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),
@@ -148,7 +133,6 @@ export const readSandboxConfig = async (args: {
   ])
   const resolved = resolveSandboxValues([projectSandboxValuesOf(project), group, personal])
   return sandboxOf({
-    provider: sandboxProviderOf(session.sandboxProvider),
     credentialSource: session.credentialSource,
     ...resolved,
     platform: args.platform,

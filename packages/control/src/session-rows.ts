@@ -13,7 +13,6 @@ export type ControlSessionRow = {
   modelRef: string
   modelEffort: string
   modelFast: boolean
-  sandboxProvider: string
   credentialSource: string
   sandboxInstanceId: string | null
   sandboxStatus: string | null

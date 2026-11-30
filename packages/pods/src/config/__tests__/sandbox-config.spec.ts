@@ -1,7 +1,7 @@
 import { db } from '@dltech/atlas-db'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 import { encodeSettingValue } from '@dltech/atlas-core'
-import { ECredentialSource, ESandboxProvider } from '@dltech/atlas-protocol'
+import { ECredentialSource } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
 import { readSandboxConfig, type SandboxPlatform } from '../sandbox-config'
@@ -52,7 +52,6 @@ const seedSession = async (seed: Seed): Promise<string> => {
     modelRef: 'anthropic/claude-haiku-4-5',
     modelEffort: 'medium',
     modelFast: false,
-    sandboxProvider: ESandboxProvider.Agent37,
     credentialSource: ECredentialSource.Platform,
     createdAt: new Date('2026-11-09T00:00:00Z'),
   })

@@ -21,7 +21,6 @@ const seedSession = async (): Promise<void> => {
     modelRef: 'anthropic/claude-haiku-4-5',
     modelEffort: 'medium',
     modelFast: false,
-    sandboxProvider: 'agent37',
     credentialSource: 'platform',
     sandboxInstanceId: 'ins_runs',
   })

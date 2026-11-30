@@ -69,12 +69,6 @@ export const sessionPostInputSchema = z
   .refine(hasMessageContent, 'a message needs text or an attachment')
   .refine(withinAttachmentLimit, `a message carries at most ${MAX_MESSAGE_UPLOADS} attachments`)
 
-export enum ESandboxProvider {
-  Agent37 = 'agent37',
-}
-
-export const DEFAULT_SANDBOX_PROVIDER = ESandboxProvider.Agent37
-
 export enum ECredentialSource {
   Byok = 'byok',
   Platform = 'platform',
@@ -101,7 +95,6 @@ export const sessionCreateInputSchema = z.strictObject({
   model: z.string().min(1).optional(),
   effort: z.string().min(1).optional(),
   fast: z.boolean().optional(),
-  provider: z.nativeEnum(ESandboxProvider).optional(),
   firstMessage: messageDraftSchema.optional(),
 })
 
@@ -245,7 +238,6 @@ export const sessionSummarySchema = z.strictObject({
   primaryBranch: z.string().nullable().optional(),
   pullRequest: sessionRowPullRequestSchema.nullable().optional(),
   sandbox: sessionSandboxStatusSchema.nullable().optional(),
-  sandboxProvider: z.enum(ESandboxProvider).optional(),
 })
 
 export const sessionListOutputSchema = z.strictObject({
@@ -329,7 +321,6 @@ export const sessionStatusOutputSchema = z.strictObject({
   setupRunning: z.boolean().optional(),
   lease: sessionLeaseSchema,
   sandbox: sessionSandboxStatusSchema.nullable().optional(),
-  sandboxProvider: z.enum(ESandboxProvider).optional(),
   credentialSource: z.enum(ECredentialSource).optional(),
   queued: z.array(sessionQueuedMessageSchema).optional(),
   commands: z.array(sessionCommandRowSchema).optional(),

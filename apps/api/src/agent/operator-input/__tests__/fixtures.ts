@@ -27,7 +27,6 @@ export const seedSession = async (db: Db, args: { id: string; userId: string }):
     modelRef: 'anthropic/claude-haiku-4-5',
     modelEffort: 'medium',
     modelFast: false,
-    sandboxProvider: 'agent37',
     credentialSource: 'byok',
     sandboxInstanceId: null,
     spawnedBySessionId: null,
