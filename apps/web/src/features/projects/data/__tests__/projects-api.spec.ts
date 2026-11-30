@@ -66,7 +66,7 @@ describe('createProject', () => {
     }
     const project = await createProject(body)
     expect(project.id).toBe('p1')
-    expect(calls[0]?.url).toBe('/v1/trpc/projects.create')
+    expect(pathOf(calls[0]?.url)).toBe('/v1/trpc/projects.create')
     expect(calls[0]?.init?.method).toBe('POST')
     expect(trpcBodyOf(String(calls[0]?.init?.body))).toEqual(body)
   })
