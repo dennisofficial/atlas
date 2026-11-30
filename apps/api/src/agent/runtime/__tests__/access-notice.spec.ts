@@ -29,7 +29,7 @@ const SECRET_USE =
   'Use a secret by name, for example "$NAME" in a command. Do not ask the operator for the values. Never print, log or commit them.'
 
 const SETTINGS =
-  'The operator changes this access in the Access settings of Atlas Cloud, or you change it with the cloud_config tool when the operator asks. A secret change reaches new shells without a restart. A file change reaches the sandbox at its next start.'
+  'The operator changes this access in the Access settings of Atlas Cloud, or you change it with the cloud_config tool when the operator asks. A secret change reaches new shells without a restart. A file change reaches the sandbox at the start of the next turn.'
 
 describe('accessNoticeOf', () => {
   it('groups project secrets and project files under their grant', () => {
@@ -60,7 +60,7 @@ describe('accessNoticeOf', () => {
           'Use it for database work.',
         ].join('\n'),
         SECRET_USE,
-        'Atlas writes the Cloud files again on every sandbox start, so a change you make to them during a session is lost.',
+        'Atlas writes the Cloud files to the sandbox again at the start of the next turn after the operator changes them, so a change you make to them in the sandbox is lost then.',
         SETTINGS,
       ].join('\n\n'),
     )
@@ -227,7 +227,7 @@ describe('accessNoticeOf', () => {
     })
 
     const tracked = notice.indexOf('because git tracks them: README.md')
-    const rewritten = notice.indexOf('again on every sandbox start')
+    const rewritten = notice.indexOf('again at the start of the next turn')
     expect(tracked).toBeGreaterThan(notice.indexOf('Files: README.md'))
     expect(rewritten).toBeGreaterThan(tracked)
     expect(notice.indexOf(SETTINGS)).toBeGreaterThan(rewritten)
@@ -244,7 +244,7 @@ describe('accessNoticeOf', () => {
     })
 
     expect(notice).not.toContain('README.md')
-    expect(notice).not.toContain('every sandbox start')
+    expect(notice).not.toContain('Atlas writes the Cloud files')
   })
 
   it('says there is no access rather than staying empty', () => {

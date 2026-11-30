@@ -85,6 +85,7 @@ const seedPrepared = async (args: {
   plane: ControlPlane
   sessionId: string
   threadId: string
+  instanceId: string | undefined
 }): Promise<void> => {
   const { plane } = args
   const { epoch } = await plane.grant({ sessionId: args.sessionId, hostId: SEED_HOST_ID })
@@ -97,7 +98,11 @@ const seedPrepared = async (args: {
       runId: toRunId('seed-prepared'),
       epoch,
       at: new Date().toISOString(),
-      bodies: [{ type: 'workspace-prepared' }],
+      bodies: [
+        args.instanceId === undefined
+          ? { type: 'workspace-prepared' }
+          : { type: 'workspace-prepared', instanceId: args.instanceId },
+      ],
       from: head,
     }),
   })
@@ -110,6 +115,7 @@ export type SeedSessionArgs = {
   sessionId: string
   text: string
   prepared: boolean
+  preparedInstanceId?: string | undefined
   files?: readonly SpawnFile[] | undefined
 }
 
@@ -128,7 +134,12 @@ export const seedSession = async (args: SeedSessionArgs): Promise<string> => {
       mainThreadId,
     })
     if (args.prepared) {
-      await seedPrepared({ plane, sessionId: args.sessionId, threadId: mainThreadId })
+      await seedPrepared({
+        plane,
+        sessionId: args.sessionId,
+        threadId: mainThreadId,
+        instanceId: args.preparedInstanceId,
+      })
     }
     await plane.post({
       sessionId: args.sessionId,

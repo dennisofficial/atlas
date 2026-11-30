@@ -11,6 +11,7 @@ import {
   ToolDefinition,
   type ClassifierPort,
   type ModelPort,
+  type PreparedOn,
   type SpawnFile,
   type ThreadId,
   type ToolInvocation,
@@ -173,14 +174,19 @@ export const makeRuntimeFactory = (args: {
   hooks?: HookChainArgs | undefined
   rotation?: { autoRotateAtPercent: number } | undefined
   placeContextFiles?: SessionRuntime['placeContextFiles'] | undefined
+  syncCloud?: SessionRuntime['syncCloud'] | undefined
   trace?: TracePort | undefined
+  onPreparedOn?: ((preparedOn: PreparedOn | undefined) => void) | undefined
+  eagerPrepare?: boolean | undefined
 }): ((params: {
   sessionId: string
   threadId: ThreadId
   epoch: number
   signal: AbortSignal
+  preparedOn?: Promise<PreparedOn | undefined> | undefined
 }) => Promise<SessionRuntime>) => {
-  return async ({ sessionId, epoch }) => {
+  return async ({ sessionId, epoch, preparedOn }) => {
+    void preparedOn?.then((value) => args.onPreparedOn?.(value))
     await args.beforeRuntime?.()
     await args.runtimeGate
     const model = args.model?.() ?? new ScriptedModel(args.script.current)
@@ -208,7 +214,9 @@ export const makeRuntimeFactory = (args: {
       gate.arm(running)
       return running
     }
-    if (args.sandboxWake !== undefined) void attempt().catch(() => undefined)
+    if (args.eagerPrepare === true || args.sandboxWake !== undefined) {
+      void attempt().catch(() => undefined)
+    }
     const modelOfCalls: RoleModelChoice[] = []
     const tools = fakeToolRegistry([new BashTool(calls, gate), ...(args.hostTools ?? [])])
     const placedContextFiles: SpawnFile[][] = []
@@ -269,6 +277,7 @@ export const makeRuntimeFactory = (args: {
       workspaceGate: gate,
       ...(args.sandboxWake === undefined ? {} : { sandboxWake: args.sandboxWake }),
       prepare: (onStep) => attempt(onStep),
+      ...(args.syncCloud === undefined ? {} : { syncCloud: args.syncCloud }),
       ...(args.subscribePrepareOutput === undefined
         ? {}
         : { subscribePrepareOutput: args.subscribePrepareOutput }),

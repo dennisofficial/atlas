@@ -49,7 +49,10 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   repaired a crash loop, or found it already `running`. Agent37 also returns optional `stages`:
   `instanceStartMs` measures start to running (zero if already running), and `daemonReadyMs`
   measures running to a compatible daemon response, including a daemon restart. Both use a
-  monotonic clock.
+  monotonic clock. A resumed pod (woke or already `running`) skips the `/version` probe: its
+  `daemonReadyMs` is 0 and `daemonVersionDeferred` is true, so the caller checks the daemon
+  version on the link hello with `SandboxProvider.verifyDaemon({ target, signal, hello })`. A
+  call without `hello` runs the full wait, which is the fallback when the link cannot connect.
 
 ### Read the sandbox config
 

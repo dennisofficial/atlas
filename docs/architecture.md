@@ -467,6 +467,34 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   message retries on a fresh runtime. Each clone step leaves a marker, so a retry redoes only what is
   missing. A message never waits for the pod: it is an inbox entry, and the turn reads it when the
   workspace is ready.
+- **Setup runs once per sandbox instance.** `workspace-prepared` carries the Agent37 `instanceId` it was
+  prepared on. Every runtime build (a wake, a deploy, a host takeover) opens the workspace gate as soon as the
+  daemon link is ready and the daemon version check has settled (a mismatched daemon is restarted first, and
+  a failed check fails the prepare), when this wake did not create the pod and the instance the provider
+  reports now equals the recorded one. An event with no instance id (a session prepared before ids were
+  recorded) is reused only when the provider says the wake resumed an existing pod (woke, running or
+  repaired), never on a created pod or when the origin is unknown. That path runs no clone check, no
+  file mount, no toolchain install and no setup script, reads no GitHub token, secret or Cloud file mount,
+  writes nothing to the pod and records no `workspace-step`, `workspace-attempt-started` or second
+  `workspace-prepared`. Full setup runs only when the record holds no `workspace-prepared`, this wake created the
+  pod, the instance differs (the pod was deleted and recreated), the provider cannot name the instance (the
+  host reads it twice), or a setup script the last prepare started has not reported its end. A full setup on
+  a prepared session appends a `workspace-prepared` with the new instance id, and a reused prepare on an event
+  without an id appends one to backfill it. A full setup that cannot learn the instance id appends an id-less
+  `workspace-prepared` only when no earlier one carries an id. The signing key files, the GitHub token and the secrets are host memory: each shell reads
+  them, the signing config from the key row and the known file paths. Every runtime prepare, reused or full,
+  puts its `link` (daemon link ready), `reuse` (decision) and, on a full setup, `access`, `check`, `files`
+  and `toolchain` milliseconds on the `holder.prepare` span timings.
+- **Cloud files and the signing key reach the pod when they change.** A reused prepare mounts nothing, so
+  a change the operator makes to a Cloud file mount (user, group or project) or to the signing key reaches
+  the pod at the start of the next turn. `settingsVersions` carries two more versions, `files` and
+  `signing` (row count and latest `updatedAt`). Each turn start, a `before-turn` hook of the host hands the
+  runtime the `fact-recorded` versions (`cloud-sync:files`, `cloud-sync:signing`) and a flag for the pod
+  being ready. When the pod is ready and a version differs, the runtime mounts the files or rewrites the key
+  files once, and the host records the new version (the files fact also holds the mount outcomes). A full
+  prepare records both versions after it mounts, so the first turn does nothing. When the pod is not ready,
+  nothing is pushed, and the next turn tries again. A removed mount stays on the pod: a push only writes.
+  The access notice reads its mount outcomes from the recorded fact, so a new host needs no pod call.
 - **Session prepared before: a sleeping sandbox is waited for in the open.** A session whose record
   holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
   lease. When the turn starts and the wake is still in flight, the host waits on the workspace gate before

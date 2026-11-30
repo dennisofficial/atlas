@@ -90,6 +90,8 @@ export class ShellEnvCell {
   private token: string | null = null
   private signing: SigningConfig | null = null
   private launchDirectory: string | null = null
+  private signingKnown = false
+  private stale = false
 
   constructor(
     private readonly args: {
@@ -115,6 +117,8 @@ export class ShellEnvCell {
     const { token, signing, launchDirectory, signal } = args
     this.token = token
     this.signing = signing
+    this.signingKnown = true
+    this.stale = false
     this.launchDirectory = launchDirectory
     this.env = shellEnvOf({ githubToken: token, identity: null, signing, launchDirectory })
     if (!hasToken(token) || signing !== null) return
@@ -130,12 +134,22 @@ export class ShellEnvCell {
     }
   }
 
+  hasSigning(): boolean {
+    return this.signingKnown
+  }
+
+  setSigning(signing: SigningConfig | null): void {
+    this.signing = signing
+    this.signingKnown = true
+    this.stale = true
+  }
+
   async updateToken(args: {
     token: string | null
     launchDirectory: string
     signal: AbortSignal
   }): Promise<void> {
-    if (args.token === this.token && this.launchDirectory !== null) return
+    if (!this.stale && args.token === this.token && this.launchDirectory !== null) return
     await this.refresh({
       token: args.token,
       signing: this.signing,

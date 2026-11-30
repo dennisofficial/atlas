@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESetupPhase, type ProcessHandle, type SpawnCommand } from '@dltech/atlas-core'
+import { EPodOrigin, ESetupPhase, type ProcessHandle, type SpawnCommand } from '@dltech/atlas-core'
 import { systemTimers } from '@dltech/atlas-host'
 
 import type { WorkspaceConfig } from '../../config/agent-host-config'
@@ -72,6 +72,7 @@ const controllerOf = (files: FailingBasesFiles): PrepareController =>
       ready: async () => ({ bootId: 'boot-1', version: 'test' }),
       ackScope: async () => {},
     },
+    daemon: { origin: () => EPodOrigin.Resumed, checked: async () => {} },
     processes: new BranchProcessPort(),
     files,
     steps: new PrepareSteps(),
@@ -83,6 +84,8 @@ const controllerOf = (files: FailingBasesFiles): PrepareController =>
     projectId: null,
     github: { read: async () => null },
     signingKey: undefined,
+    preparedOn: undefined,
+    instanceId: async () => undefined,
     timers: { now: () => Date.now(), ...systemTimers },
     setupDeadlineMs: 30_000,
     log: undefined,

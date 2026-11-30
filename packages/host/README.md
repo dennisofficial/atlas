@@ -51,6 +51,14 @@ only what it can rebuild or drop.
   spans, and the hook spans. The host records no span when the runtime omits it.
 - `PrepareResult.timings`: the durations the runtime timed in `prepare`, by name. The host adds
   each one to the `holder.prepare` span.
+- `PrepareResult.instanceId` and `PrepareResult.reused`: the sandbox instance the prepare ran on, and
+  whether the runtime found the workspace already prepared on it. The host records the instance with
+  `workspace-prepared`, and records nothing for a reused prepare. The factory gets `preparedOn`, a promise
+  of the `PreparedOn` the record holds, so the runtime can decide once the daemon link is ready.
+- `SessionRuntime.syncCloud` and `PrepareResult.cloud`: the push of changed Cloud file mounts and
+  signing key. Each turn start the host hands `syncCloud` the `CloudSynced` versions the record holds and
+  whether the pod is ready, and records the `CloudSynced` it answers as `fact-recorded` (`cloud-sync:*`). A
+  full prepare answers its mounted versions in `cloud`, which the host records with `workspace-prepared`.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
   `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
   `workspaceGate` alone; the watch only names the provider and instance and says whether the wake
@@ -77,7 +85,7 @@ only what it can rebuild or drop.
 ### Call the daemon
 
 - `RemoteCalls`: the client of the daemon link. `open`, `ready`, `daemonCapabilities`, `invoke`, `ack`, `ackScope`, `cancelScope`, `onScopeCancelled`, `handoff`, `bootId`, `close`.
-- `WorkspaceGate`, `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
+- `WorkspaceGate` (`result` is the current attempt), `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
   `DaemonConnector`, `DaemonSocket`: hold a tool call until the workspace prepare settles, and connect.
 - `newKey()`, `systemTimers`, `CallTimers`, `ScopedToolDispatcher`, `runInCallScope`, `scopeKeyOf`,
   `dispatchableScopeKey`, `markDispatched`, `nextKey`: bind a call to one scope. `scopeKeyOf` is the

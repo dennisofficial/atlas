@@ -39,7 +39,7 @@ Use it only when the operator asks for a change.
 - A project or group path is relative to the repository, or starts with `~/` or `@/`. Paths inside `.git` are refused.
 - A personal path starts with `~/` (the sandbox home) or `@/` (the Atlas home). A repo-relative personal path is refused.
 - `contents` is text, 64 KiB at most. `mode` is an octal string such as `"0600"` (the default) or `"644"`.
-- Atlas writes every file on each sandbox start, so an edit made in a session is lost on the next start.
+- A change to a file reaches the sandbox at the start of the next turn. Atlas writes only changed files, so an edit made in a session stays until its file changes in Cloud.
 - For a project repository path, Atlas checks git first: an ignored file is written; an untracked one is written and added to `.git/info/exclude` with a notice; a tracked one is skipped with a notice. Home paths skip the git checks.
 
 ## Worked example
@@ -54,5 +54,5 @@ Give the agent PlanetScale access:
 ## When a change takes effect
 
 - Settings and secrets: the next turn, in every sandbox of the scope. A group change reaches every project in the group.
-- Files: the next sandbox start.
+- Files: the start of the next turn.
 - Grants and their instructions: the next turn, through the access notice.

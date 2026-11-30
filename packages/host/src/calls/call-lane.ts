@@ -4,6 +4,7 @@ import type { Answers } from './answers'
 import type { CallLane } from './call-open'
 import type { Pending } from './remote-calls-frames'
 import type { ReadyReply } from './ready-gate'
+import type { RemoteHello } from './remote-calls'
 
 export type CallLaneArgs = {
   pending: Map<string, Pending>
@@ -17,11 +18,13 @@ export type CallLaneArgs = {
     bootId: string
     version: string
     capabilities?: readonly string[] | undefined
+    protocol?: number | undefined
+    minProtocol?: number | undefined
   }): void
   flushAcks(): number
   flushCancels(bootId: string): void
   logged(fields: { restart: boolean; flushedAcks: number; pending: number }): void
-  helloReady(hello: { bootId: string; restart: boolean }): void
+  helloReady(hello: RemoteHello): void
   listed(): Pending[]
   sendCancel(call: Pending): void
   sendRun(call: Pending): void

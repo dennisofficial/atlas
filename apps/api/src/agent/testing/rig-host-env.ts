@@ -64,6 +64,9 @@ export const hostEnv = (args: {
     ...(knobs?.contextMirrorDir === undefined
       ? {}
       : { CONTEXT_MIRROR_DIR: knobs.contextMirrorDir }),
+    ...(knobs?.instanceIdFile === undefined
+      ? {}
+      : { INSTANCE_ID_FILE: join(args.workspace, knobs.instanceIdFile) }),
     ...(knobs?.wakeGateFile === undefined
       ? {}
       : { WAKE_GATE_FILE: join(args.workspace, knobs.wakeGateFile) }),

@@ -21,6 +21,7 @@ import {
 } from './ports'
 import { PrepareSpan } from './prepare-span'
 import { PrepareSetup } from './prepare-setup'
+import { PreparedInstance } from './prepared-instance'
 import { setupNoticesOf } from './prepare-notices'
 import { recordPrepare } from './prepare-record'
 import { preparedWithContextFiles, type ContextSeedGate } from './context-seed'
@@ -50,8 +51,10 @@ export class HeldPrepare {
   private target: { record: SessionRecord; threadId: ThreadId } | undefined
   private steps: Promise<void> = Promise.resolve()
   private settled = false
+  private attemptStarted: Promise<void> | undefined
   private span: PrepareSpan | undefined
   private readonly setup: PrepareSetup
+  private readonly instance: PreparedInstance
 
   constructor(
     private readonly args: {
@@ -62,6 +65,10 @@ export class HeldPrepare {
       onSetupEnded(): void
     },
   ) {
+    this.instance = new PreparedInstance({
+      deps: args.deps,
+      abandoned: () => args.abandoned(),
+    })
     this.setup = new PrepareSetup({
       deps: args.deps,
       abandoned: () => args.abandoned(),
@@ -85,6 +92,14 @@ export class HeldPrepare {
     return this.resuming
   }
 
+  followWorkspace(args: {
+    record: SessionRecord
+    threadId: ThreadId
+    attempt: Promise<PrepareResult>
+  }): void {
+    this.instance.follow(args)
+  }
+
   start(args: PrepareStart): void {
     // a setup left running by an earlier host is joined once, not on every reconciler step
     if (this.active || this.setup.isJoined) return
@@ -102,21 +117,16 @@ export class HeldPrepare {
     })
     const { deps } = this.args
     const runId: RunId = deps.ids.nextRunId()
-    this.steps =
-      this.attempt === undefined || this.resuming
-        ? Promise.resolve()
-        : appendAttemptStarted({
-            record: args.record,
-            threadId: args.threadId,
-            runId,
-            attempt: this.attempt,
-            abandoned: () => this.args.abandoned(),
-          }).catch(
-            appendFailureReporter(this.args.deps, 'recording the start of a prepare attempt'),
-          )
+    this.attemptStarted = undefined
+    const attemptWaitsForFirstStep = preparedBeforeOf(recorded)
+    this.steps = attemptWaitsForFirstStep
+      ? Promise.resolve()
+      : this.startAttempt({ ...args, runId })
     const onStep = (step: WorkspaceStepReport, producedAtMs?: number): void => {
       this.span?.step(step, producedAtMs)
-      this.steps = this.steps.then(() => this.recordStep({ ...args, runId, step }))
+      this.steps = this.steps
+        .then(() => this.startAttempt({ ...args, runId }))
+        .then(() => this.recordStep({ ...args, runId, step }))
     }
     args.runtime.subscribePrepareOutput?.((text) =>
       fireLive({
@@ -221,6 +231,23 @@ export class HeldPrepare {
     }).catch(appendFailureReporter(this.args.deps, 'recording a prepare step'))
   }
 
+  private startAttempt(args: {
+    record: SessionRecord
+    threadId: ThreadId
+    runId: RunId
+  }): Promise<void> {
+    const { attempt } = this
+    if (attempt === undefined || this.resuming) return Promise.resolve()
+    this.attemptStarted ??= appendAttemptStarted({
+      record: args.record,
+      threadId: args.threadId,
+      runId: args.runId,
+      attempt,
+      abandoned: () => this.args.abandoned(),
+    }).catch(appendFailureReporter(this.args.deps, 'recording the start of a prepare attempt'))
+    return this.attemptStarted
+  }
+
   private async record(args: {
     record: SessionRecord
     threadId: ThreadId
@@ -230,6 +257,7 @@ export class HeldPrepare {
   }): Promise<void> {
     if (this.args.abandoned()) return
     const { result } = args
+    if (!(result.ok && result.reused === true)) await this.startAttempt(args)
     await recordPrepare({
       record: args.record,
       threadId: args.threadId,

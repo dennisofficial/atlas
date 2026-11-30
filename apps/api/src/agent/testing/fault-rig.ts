@@ -134,8 +134,8 @@ export const startRig = async (args: {
     dbProxy,
     labelOf,
 
-    newSession({ sessionId, text, prepared, files }) {
-      return seedSession({ store, sessionId, text, prepared: prepared !== false, files })
+    newSession(session) {
+      return seedSession({ store, ...session, prepared: session.prepared !== false })
     },
 
     async wake(sessionId) {

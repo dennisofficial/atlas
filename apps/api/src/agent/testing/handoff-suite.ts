@@ -51,6 +51,8 @@ export type HandoffScenario = {
   files?: readonly SpawnFile[] | undefined
   /** whether the workspace is already prepared when the session starts (default true) */
   prepared?: boolean
+  /** the sandbox instance the seeded workspace-prepared event names, when the workspace is prepared */
+  preparedInstanceId?: string
   /** what the pod runs as the setup script; the work under test when the scenario is a setup */
   setupScript?: string
   /** host knobs both hosts get, so the handover runs the same configuration */
@@ -108,6 +110,9 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
         sessionId,
         text: scenario.prompt ?? 'do the work',
         prepared: scenario.prepared !== false,
+        ...(scenario.preparedInstanceId === undefined
+          ? {}
+          : { preparedInstanceId: scenario.preparedInstanceId }),
         ...(scenario.files === undefined ? {} : { files: scenario.files }),
       })
       const daemon = await args.rig.spawnDaemonFor({ sessionId })

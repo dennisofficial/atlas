@@ -9,7 +9,7 @@ export const BUILT_IN_SKILL_CATALOGUE: readonly BuiltInSkillCatalogueEntry[] = [
     updatedAt: "1970-01-01T00:00:00.000Z",
     entry: { path: 'SKILL.md', digest: "e7fb2c33bf5ca0b44f17426a09ac22357edfe351a4796774c5299af91959a1d8", sizeBytes: 4856 },
     files: [
-      { path: "references/cloud-config.md", digest: "922e72608ee87f2931afebc1875bffdf10ad64de5823c31e3135dbfa27541199", sizeBytes: 3418, isText: true },
+      { path: "references/cloud-config.md", digest: "1c87ecfc2bed26d789c0f27ebac3f10490f29b27f4ff1ebec9129c8c37275713", sizeBytes: 3490, isText: true },
       { path: "references/cloud.md", digest: "1604a8eabc766b30e949671d25015fc31fb125a0b6ddc5d0a9f3fd3c8789e79f", sizeBytes: 8167, isText: true },
       { path: "references/config.md", digest: "80806ed8cfe20058962ab011cdb45ad4270f8c1315cb03a2b5a5fdea8d4d6bc9", sizeBytes: 8971, isText: true },
       { path: "references/services.md", digest: "7bd259fe4f48b8454bd48957315eac3b1ac0c7f6383d49b460e74aed399cb170", sizeBytes: 12639, isText: true },

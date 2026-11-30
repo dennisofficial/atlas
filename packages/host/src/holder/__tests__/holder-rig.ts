@@ -1,6 +1,11 @@
 import type { CommandRegistry } from '@dltech/atlas-commands'
 import type { ChangeContentStore } from '@dltech/atlas-control'
-import { toThreadId, type ModelPort, type ToolDefinition } from '@dltech/atlas-core'
+import {
+  toThreadId,
+  type ModelPort,
+  type PreparedOn,
+  type ToolDefinition,
+} from '@dltech/atlas-core'
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import {
@@ -50,7 +55,18 @@ export type HolderRig = {
   wake(): Promise<void>
   flush(): Promise<void>
   runCount(): number
-  events(): Promise<{ type: string; seq: number; epoch: number; bootId?: string | null }[]>
+  events(): Promise<
+    {
+      type: string
+      seq: number
+      epoch: number
+      bootId?: string | null
+      instanceId?: string | undefined
+      key?: string
+      kind?: string
+      value?: unknown
+    }[]
+  >
 }
 
 export const makeRig = async (args: {
@@ -96,7 +112,10 @@ export const makeRig = async (args: {
   hooks?: HookChainArgs | undefined
   rotation?: { autoRotateAtPercent: number } | undefined
   placeContextFiles?: SessionRuntime['placeContextFiles'] | undefined
+  syncCloud?: SessionRuntime['syncCloud'] | undefined
   trace?: TracePort | undefined
+  onPreparedOn?: ((preparedOn: PreparedOn | undefined) => void) | undefined
+  eagerPrepare?: boolean | undefined
 }): Promise<HolderRig> => {
   const clock = args.clock ?? new FakeClock()
   const store =
@@ -154,7 +173,10 @@ export const makeRig = async (args: {
     hooks: args.hooks,
     rotation: args.rotation,
     placeContextFiles: args.placeContextFiles,
+    syncCloud: args.syncCloud,
     trace: args.trace,
+    onPreparedOn: args.onPreparedOn,
+    eagerPrepare: args.eagerPrepare,
   })
 
   const holder = new SessionHolder({
@@ -217,6 +239,10 @@ export const makeRig = async (args: {
         seq: number
         epoch: number
         bootId?: string | null
+        instanceId?: string | undefined
+        key?: string
+        kind?: string
+        value?: unknown
       }[] = []
       let afterSeq = 0
       for (;;) {
@@ -232,6 +258,10 @@ export const makeRig = async (args: {
             seq: event.seq,
             epoch: event.epoch,
             ...(event.type === 'tool-dispatched' ? { bootId: event.bootId ?? null } : {}),
+            ...(event.type === 'workspace-prepared' ? { instanceId: event.instanceId } : {}),
+            ...(event.type === 'fact-recorded'
+              ? { key: event.key, kind: event.kind, value: event.value }
+              : {}),
           })
         }
         if (page.next === undefined) return out

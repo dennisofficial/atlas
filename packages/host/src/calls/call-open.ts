@@ -6,6 +6,7 @@ import { scopeDetachOnHandoff } from './call-scope'
 import { callLostAcrossBoot, type DaemonAnswer } from './errors'
 import type { ReadyReply } from './ready-gate'
 import { cancelledResult, type Pending, type Waiter } from './remote-calls-frames'
+import type { RemoteHello } from './remote-calls'
 import { resizeInterruptedResult } from './restart-interrupt'
 
 export type OpenCallArgs = {
@@ -33,11 +34,13 @@ export type CallLane = {
     bootId: string
     version: string
     capabilities?: readonly string[] | undefined
+    protocol?: number | undefined
+    minProtocol?: number | undefined
   }): void
   flushAcks(): number
   flushCancels(bootId: string): void
   logged(fields: { restart: boolean; flushedAcks: number; pending: number }): void
-  helloReady(hello: { bootId: string; restart: boolean }): void
+  helloReady(hello: RemoteHello): void
   listed(): Pending[]
   sendCancel(call: Pending): void
   sendRun(call: Pending): void

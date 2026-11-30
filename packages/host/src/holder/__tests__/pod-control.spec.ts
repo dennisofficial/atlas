@@ -117,6 +117,8 @@ const versionsStub = async (): Promise<Readonly<Record<ECloudSetting, string>>> 
   [ECloudSetting.McpServers]: 'unversioned',
   [ECloudSetting.Skills]: 'unversioned',
   [ECloudSetting.PersonalInstructions]: 'unversioned',
+  [ECloudSetting.Files]: 'unversioned',
+  [ECloudSetting.Signing]: 'unversioned',
 })
 
 const recordingClient = (): PodControlClient & { calls: { threadId: string; port: number }[] } => {

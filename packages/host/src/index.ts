@@ -24,6 +24,7 @@ export {
   type CallTimers,
   type RemoteCallsArgs,
   type RemoteCloseReason,
+  type RemoteHello,
   type EventFrame,
   type ScopeCancelled,
 } from './calls/remote-calls'
