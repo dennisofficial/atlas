@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import type { RunResult } from './run'
 import { mbOf, spreadOf } from './stats'
+import { takeoverTable } from './takeover-report'
 
 const f1 = (value: number): string => (Math.round(value * 10) / 10).toString()
 const lag = (row: RunResult): string =>
@@ -170,6 +171,8 @@ export const renderTables = (results: RunResult[]): string => {
     releaseTable(of('C')),
     '## Send-to-start latency (ms since send, p50/p95/max per hop)',
     latencyTable(latencyRows),
+    '## Take-over laps (p50 ms; settle, commands, decide, seed are after the claim)',
+    takeoverTable(latencyRows),
   ].join('\n\n')
 }
 

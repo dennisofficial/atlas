@@ -4,12 +4,14 @@ import {
   childSummaryOf,
   encodeHostState,
   foldHostState,
+  foldVersionOf,
   initialHostState,
   toThreadId,
   type HostState,
+  type PluginViewFold,
 } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
-import { DEFAULT_FOLD_VERSION, RecordCache } from '@dltech/atlas-host'
+import { RecordCache } from '@dltech/atlas-host'
 
 export type CheckpointSeed =
   | { kind: 'none' }
@@ -28,6 +30,7 @@ const stateAt = async (args: {
   threadId: string
   cache: RecordCache
   atSeq: number
+  views: readonly PluginViewFold[]
 }): Promise<HostState> => {
   if (args.atSeq === args.cache.currentHead().seq) return args.cache.hostState()
   const page = await args.plane.readEvents({
@@ -53,6 +56,7 @@ const stateAt = async (args: {
   return foldHostState({
     state: { ...initialHostState, threadId: toThreadId(args.threadId) },
     events: prefix.map((event) => args.cache.resolvedEvent(event)),
+    views: args.views,
   })
 }
 
@@ -60,11 +64,13 @@ const seedThread = async (args: {
   plane: ControlPlane
   threadId: string
   behind: number
+  views: readonly PluginViewFold[]
 }): Promise<void> => {
   const cache = await RecordCache.load({
     plane: args.plane,
     threadId: toThreadId(args.threadId),
     windowed: false,
+    views: args.views,
   })
   const head = cache.currentHead()
   const atSeq = head.seq - args.behind
@@ -85,7 +91,7 @@ const seedThread = async (args: {
     threadId: args.threadId,
     atSeq,
     headHash: chainHash(at),
-    foldVersion: DEFAULT_FOLD_VERSION,
+    foldVersion: foldVersionOf({ views: args.views }),
     digest: encoded.digest,
     state: encoded.json,
     stateBytes: encoded.bytes,
@@ -100,10 +106,11 @@ export const seedCheckpoints = async (args: {
   plane: ControlPlane
   threadIds: readonly string[]
   seed: CheckpointSeed
+  views: readonly PluginViewFold[]
 }): Promise<void> => {
   if (args.seed.kind === 'none') return
   const behind = args.seed.kind === 'stale' ? args.seed.behind : 0
   for (const threadId of args.threadIds) {
-    await seedThread({ plane: args.plane, threadId, behind })
+    await seedThread({ plane: args.plane, threadId, behind, views: args.views })
   }
 }

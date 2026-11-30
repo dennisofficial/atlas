@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { CheckpointSeed } from './checkpoints'
 import { checkpointSeedOf } from './checkpoints'
 import { ELimit } from './limits'
+import { benchPluginsOf, EBenchPlugins } from './plugins'
 
 export type ProdFixtureRef = { label: string; dir: string }
 
@@ -20,6 +21,7 @@ export type BenchOptions = {
   snapshotDir: string | undefined
   reportOnly: boolean
   checkpoint: CheckpointSeed
+  plugins: EBenchPlugins
 }
 
 const listOf = (value: string): string[] => value.split(',').filter((entry) => entry.length > 0)
@@ -63,5 +65,6 @@ export const parseArgs = (argv: readonly string[]): BenchOptions => {
     snapshotDir: valueOf('--snapshot-dir'),
     reportOnly: argv.includes('--report-only'),
     checkpoint: checkpointSeedOf(valueOf('--checkpoint') ?? 'none'),
+    plugins: benchPluginsOf(valueOf('--plugins') ?? EBenchPlugins.Prod),
   }
 }

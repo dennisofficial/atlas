@@ -14,6 +14,7 @@ import {
   type ProbeStats,
 } from './probe-client'
 import type { CheckpointSeed } from './checkpoints'
+import { pluginKnobsOf, type EBenchPlugins } from './plugins'
 import { startFarm, type Farm } from './farm'
 import { claimsOf, lastIssueOf, takeoversOf, type RecordClaim } from './claims'
 import { createBenchSession, labelOf, type BenchSession, type SessionSource } from './sessions'
@@ -37,6 +38,7 @@ export type RunSpec = {
   releaseAfter: boolean
   snapshotPath: string | undefined
   checkpoint: CheckpointSeed
+  plugins: EBenchPlugins
 }
 
 export type RunResult = {
@@ -46,6 +48,7 @@ export type RunResult = {
   sessions: number
   turns: number
   hold: boolean
+  plugins: EBenchPlugins
   eventsPerSession: number
   bytesPerSession: number
   seedMs: number
@@ -149,7 +152,7 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
     daemonUrl: farm.urls[first.sessionId] ?? '',
     daemonUrls: farm.urls,
     scripts,
-    knobs: { probePort: port },
+    knobs: { probePort: port, ...pluginKnobsOf(spec.plugins) },
     ...(cgroupDir === undefined ? {} : { cgroupDir }),
   })
   const note: string[] = []
@@ -164,6 +167,7 @@ export const runOnce = async (args: { env: BenchEnv; spec: RunSpec }): Promise<R
     sessions: spec.sessions,
     turns: spec.turns,
     hold: spec.hold,
+    plugins: spec.plugins,
     eventsPerSession: Math.round(
       sessions.reduce((sum, item) => sum + item.events, 0) / sessions.length,
     ),

@@ -16,6 +16,7 @@ export const specsOf = (options: BenchOptions): RunSpec[] => {
     releaseAfter: false,
     snapshotPath: undefined,
     checkpoint: options.checkpoint,
+    plugins: options.plugins,
   }
   const ortho = options.fixtures.find((fixture) => fixture.label.startsWith('ortho'))
   for (const limit of options.limits) {

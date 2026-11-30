@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { parseArgs } from '../cli'
 import { ELimit } from '../limits'
+import { EBenchPlugins, pluginKnobsOf } from '../plugins'
 import { specsOf } from '../plan'
 
 describe('bench cli', () => {
@@ -42,5 +43,16 @@ describe('bench cli', () => {
     expect(parseArgs(['--checkpoint=fresh']).checkpoint).toEqual({ kind: 'fresh' })
     expect(parseArgs(['--checkpoint=stale:40']).checkpoint).toEqual({ kind: 'stale', behind: 40 })
     expect(() => parseArgs(['--checkpoint=old'])).toThrow()
+  })
+
+  it('runs the production plugins unless told otherwise', () => {
+    expect(parseArgs([]).plugins).toBe(EBenchPlugins.Prod)
+    expect(parseArgs(['--plugins=none']).plugins).toBe(EBenchPlugins.None)
+    expect(() => parseArgs(['--plugins=some'])).toThrow('unknown --plugins')
+  })
+
+  it('registers the plugins on the rig host only for the production set', () => {
+    expect(pluginKnobsOf(EBenchPlugins.Prod).plugins).toBe(true)
+    expect(pluginKnobsOf(EBenchPlugins.None)).toEqual({})
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ELimit } from '../limits'
+import { EBenchPlugins } from '../plugins'
 import { renderTables } from '../report'
 import type { RunResult } from '../run'
 import { percentileOf, spreadOf } from '../stats'
@@ -14,6 +15,7 @@ const result = (overrides: Partial<RunResult>): RunResult => ({
   sessions: 1,
   turns: 2,
   hold: false,
+  plugins: EBenchPlugins.Prod,
   eventsPerSession: 0,
   bytesPerSession: 0,
   seedMs: 0,
@@ -53,6 +55,8 @@ const result = (overrides: Partial<RunResult>): RunResult => ({
   ],
   cgroup: undefined,
   hostExit: undefined,
+  claims: [],
+  takeovers: [],
   note: undefined,
   ...overrides,
 })
@@ -72,5 +76,22 @@ describe('report', () => {
 
   it('labels a held run as held-idle after its first turn', () => {
     expect(renderTables([result({ hold: true, scenario: 'B' })])).toContain('held-idle')
+  })
+
+  it('names the laps of each take-over and the gap to the model request', () => {
+    const text = renderTables([
+      result({
+        takeovers: [
+          { recordMs: 40, settleMs: 7, firstStepMs: 60 },
+          { recordMs: 20, settleMs: 3, firstStepMs: 30 },
+        ],
+      }),
+    ])
+
+    expect(text).toContain('## Take-over laps')
+    expect(text).toMatch(/\| prod \| cold-claim \| synthetic-0 \| prod \| 1 \|.* 40 \|.* 7 \|/)
+    expect(text).toMatch(
+      /\| prod \| released-reclaim \| synthetic-0 \| prod \| 1 \|.* 20 \|.* 3 \|/,
+    )
   })
 })
