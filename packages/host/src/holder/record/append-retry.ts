@@ -63,10 +63,6 @@ export class AppendRetry {
       if (this.args.isFenced()) {
         throw new LeaseLostError('the holder self-fenced; no append is attempted', 'self-fenced')
       }
-      const deadline = failingSince === undefined ? undefined : this.retryDeadline(failingSince)
-      if (deadline !== undefined && this.args.timers.now() >= deadline) {
-        this.lost(new LeaseLostError('the record store never answered in time', 'retry-exhausted'))
-      }
       const outcome = await this.tryAppend({
         threadId: args.threadId,
         events: args.events,
@@ -86,7 +82,11 @@ export class AppendRetry {
         return
       }
       failingSince ??= this.args.timers.now()
-      await this.sleep({ ms: delayMs, until: this.retryDeadline(failingSince) })
+      const deadline = this.retryDeadline(failingSince)
+      if (this.args.timers.now() >= deadline) {
+        this.lost(new LeaseLostError('the record store never answered in time', 'retry-exhausted'))
+      }
+      await this.sleep({ ms: delayMs, until: deadline })
       delayMs = Math.min(delayMs * 2, 2_000)
     }
   }
