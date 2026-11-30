@@ -1,3 +1,6 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
+import { servicesCoreSlots } from '../../core'
 import { podControlStub } from '@dltech/atlas-plugin-sdk/testing'
 import {
   toThreadId,
@@ -132,7 +135,10 @@ export const rig = (
     notify: async (event, options) => {
       notices.push({ event, key: options.key })
     },
-    events: () => log,
+    ...podLogOf({
+      views: hostViewsOf({ hostViews: servicesCoreSlots.hostViews, resources: [] }),
+      events: () => log,
+    }),
     call,
     live: () => undefined,
     onDaemonEvent: (listener) => {

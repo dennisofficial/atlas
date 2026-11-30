@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import {
   EQualityImpact,
   EToolEffect,
@@ -168,7 +170,10 @@ export function createRig(options: RigOptions = {}) {
     worktrees: EMPTY_WORKTREES,
     append: async () => undefined,
     notify: async () => undefined,
-    events: () => [...(options.events ?? [])] as unknown as RecordEvent[],
+    ...podLogOf({
+      views: hostViewsOf({ hostViews: [], resources: [] }),
+      events: () => [...(options.events ?? [])] as unknown as RecordEvent[],
+    }),
     call: async () => {
       throw new Error('this rig makes no daemon call')
     },

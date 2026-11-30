@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { podControlStub } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
@@ -70,7 +72,7 @@ const rig = (answers: Record<string, ReturnType<typeof exec>>) => {
     notify: async () => undefined,
     sessionId: 's1',
     append,
-    events: () => log,
+    ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => log }),
     call: async (op: CallOp, options) => {
       const argv = op.op === 'exec' ? op.argv.join(' ') : ''
       calls.push(argv)

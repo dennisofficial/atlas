@@ -18,7 +18,7 @@ export const memoryIndexResource: PodResource<MemoryIndexSnapshot> = {
 
 export const withMemoryIndex = (args: {
   assembled: Assembled
-  ctx: Pick<PluginPodContext, 'events'>
+  ctx: Pick<PluginPodContext, 'view'>
 }): Assembled => {
   const snapshot = readResource({ ctx: args.ctx, resource: memoryIndexResource })
   if (snapshot === undefined) return args.assembled

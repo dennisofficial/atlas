@@ -5,7 +5,7 @@ import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { repoAgentListingOf } from './listing'
 import { repoAgentTypesOf } from './resource'
 
-type Ctx = Pick<PluginPodContext, 'events'>
+type Ctx = Pick<PluginPodContext, 'view'>
 
 const ORDER = { stage: EStage.Observe, nudge: 0 }
 

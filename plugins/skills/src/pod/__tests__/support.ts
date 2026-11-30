@@ -14,7 +14,9 @@ import {
   EMPTY_POD_RESOURCES,
   UNVERSIONED_SETTINGS,
   EMPTY_MESSAGES,
+  hostViewsOf,
 } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import {
   ECallStatus,
   type CallOp,
@@ -23,6 +25,7 @@ import {
   type DaemonEventFrame,
 } from '@dltech/atlas-protocol'
 
+import { skillsCoreSlots } from '../../core'
 import { skillsPodOf } from '..'
 import type {
   CloudSkillBody,
@@ -31,6 +34,8 @@ import type {
   CloudSkillText,
   CloudSkillWriter,
 } from '../port'
+
+const VIEWS = hostViewsOf({ hostViews: skillsCoreSlots.hostViews, resources: [] })
 
 export type FakeNode =
   | { kind: 'file'; text: string }
@@ -158,7 +163,7 @@ export const fakeDaemon = (nodes: Record<string, FakeNode>) => {
       for (const draft of drafts) events.push(draft as unknown as RecordEvent)
     },
     notify: async () => undefined,
-    events: () => events,
+    ...podLogOf({ views: VIEWS, events: () => events }),
     call,
     onDaemonEvent: (listener) => {
       watchers.add(listener)

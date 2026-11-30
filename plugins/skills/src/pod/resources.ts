@@ -26,6 +26,7 @@ export const skillsResource = (options: SkillsPodOptions): PodResource<Snapshott
   schema: snapshottedCatalogueSchema,
   watch: (directory) => ({ roots: REPO_SKILL_ROOTS.map((root) => join(directory, root)) }),
   cloud: [ECloudSetting.Skills],
+  announces: ['skills-changed'],
   announce: (snapshot) => [skillsChangedOf(catalogueOfSnapshot(snapshot))],
   load: async ({ ctx, directory, signal }) =>
     snapshottedCatalogueOf(

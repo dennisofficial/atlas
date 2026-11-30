@@ -44,7 +44,7 @@ export class ShellListTool extends SchemaTool<typeof inputSchema> {
   }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
     const listed = await listShells({ ctx: this.ctx, signal })
     if (!listed.ok) return { ok: false, reason: listed.reason }
-    const events = this.ctx.events()
+    const events = await this.ctx.history()
     const shown = listed.value.filter(
       (info) => input.runningOnly !== true || outcomeOf(info).status === EShellStatus.Running,
     )

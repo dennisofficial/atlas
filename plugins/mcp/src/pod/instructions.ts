@@ -1,18 +1,12 @@
-import { EContextSlot, type EventDraft, type RecordEvent } from '@dltech/atlas-core'
+import { EContextSlot, type EventDraft } from '@dltech/atlas-core'
 
+import type { OfferedInstructionsState } from '../core/instructions-offered'
 import { EMcpServerStatus, type McpServerTools } from './snapshot'
 
 const SLOT = EContextSlot.McpInstructions
 
-const offeredOf = (events: readonly RecordEvent[]): ReadonlyMap<string, string> => {
-  const offered = new Map<string, string>()
-  for (const event of events) {
-    if (event.type !== 'context-loaded' || event.slot !== SLOT) continue
-    if (event.content === '') offered.delete(event.key)
-    else offered.set(event.key, event.content)
-  }
-  return offered
-}
+const offeredOf = (state: OfferedInstructionsState): ReadonlyMap<string, string> =>
+  new Map(state.map((entry) => [entry.key, entry.content]))
 
 const draftOf = (args: { key: string; content: string }): EventDraft => ({
   type: 'context-loaded',
@@ -31,10 +25,10 @@ const desiredOf = (args: {
 }
 
 export const mcpInstructionsDraftsOf = (args: {
-  events: readonly RecordEvent[]
+  offered: OfferedInstructionsState
   servers: readonly McpServerTools[]
 }): readonly EventDraft[] => {
-  const offered = offeredOf(args.events)
+  const offered = offeredOf(args.offered)
   const byName = new Map(args.servers.map((server) => [server.name, server]))
   const drafts: EventDraft[] = []
   for (const key of new Set([...byName.keys(), ...offered.keys()])) {

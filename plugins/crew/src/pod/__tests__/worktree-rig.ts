@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { EAgentStatus, toThreadId, type ActiveWorktree, type RecordEvent } from '@dltech/atlas-core'
 import {
   type PluginPodContext,
@@ -170,7 +172,10 @@ export const rig = (
     },
     append: async () => undefined,
     notify: async () => undefined,
-    events: () => args.events ?? [],
+    ...podLogOf({
+      views: hostViewsOf({ hostViews: [], resources: [] }),
+      events: () => args.events ?? [],
+    }),
     call: async () => {
       throw new Error('this rig calls no daemon')
     },

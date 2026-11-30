@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { toThreadId, type RecordEvent } from '@dltech/atlas-core'
 import {
   type MemoryKind,
@@ -127,7 +129,7 @@ export const rig = (memory: PodMemory = fakeMemory().port) => {
       }
     },
     notify: async () => undefined,
-    events: () => log,
+    ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => log }),
     call: async () => {
       throw new Error('this rig calls no daemon')
     },

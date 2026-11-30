@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { toThreadId, type ToolOutcome } from '@dltech/atlas-core'
 import {
   EMPTY_ANALYTICS,
@@ -118,7 +120,7 @@ export const rigOf = (
     worktrees: EMPTY_WORKTREES,
     notify: unsupported,
     append: unsupported,
-    events: () => [],
+    ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => [] }),
     call,
     live: () => undefined,
     onDaemonEvent: () => () => undefined,

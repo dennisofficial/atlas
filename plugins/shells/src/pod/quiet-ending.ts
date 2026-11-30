@@ -13,6 +13,7 @@ export const recordQuietShellEnding = async (args: {
   if (state.endings.has(shell.shellId)) return
   state.endings.add(shell.shellId)
   try {
+    await ctx.history()
     if (hasEnded({ events: ctx.events(), shellId: shell.shellId })) return
     await ctx.notify(
       {

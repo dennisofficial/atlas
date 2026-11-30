@@ -2,13 +2,12 @@ import {
   EKilledBy,
   EShellEndCause,
   EServiceStatus,
-  type Event,
   type EventDraft,
-  lostServicesOf,
   type ServiceLifecycle,
 } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
+import { lostServicesIn, OPEN_SERVICES_VIEW, type OpenServicesState } from '../core'
 import { listServices } from './daemon'
 import { recordServiceFrame } from './frames'
 import type { ServicePodState } from './state'
@@ -25,6 +24,7 @@ export const recordQuietEnding = async (args: {
   if (state.endings.has(serviceId)) return
   state.endings.add(serviceId)
   try {
+    await ctx.history()
     if (hasEnded({ events: ctx.events(), serviceId })) return
     const journal = startedOf({ events: ctx.events(), serviceId })
     const ending: Extract<EventDraft, { type: 'service-ended' }> = {
@@ -54,7 +54,7 @@ export const reconcileServices = async (args: {
   state: ServicePodState
 }): Promise<void> => {
   const { ctx, state } = args
-  const open = lostServicesOf(ctx.events() as readonly Event[])
+  const open = lostServicesIn(ctx.view<OpenServicesState>(OPEN_SERVICES_VIEW))
   if (open.length === 0) return
   const listed = await listServices({ ctx })
   if (!listed.ok) {

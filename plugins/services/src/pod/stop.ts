@@ -25,6 +25,7 @@ export const stopServiceAction = async (args: {
   signal?: AbortSignal | undefined
 }): Promise<ToolOutcome> => {
   const { ctx, state, input } = args
+  await ctx.history()
   const named =
     input.name === undefined
       ? undefined

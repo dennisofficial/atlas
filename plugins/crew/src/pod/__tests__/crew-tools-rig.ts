@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import {
   EAgentStatus,
   EResumeOutcome,
@@ -71,7 +73,10 @@ export const fakeCrew = (args: { queued?: boolean; held?: readonly SubagentSnaps
 export const withEvents = (args: {
   ctx: PluginPodContext
   events: readonly RecordEvent[]
-}): PluginPodContext => ({ ...args.ctx, events: () => args.events })
+}): PluginPodContext => ({
+  ...args.ctx,
+  ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => args.events }),
+})
 
 const HASH = 'a'.repeat(64) as Hash
 
@@ -146,7 +151,7 @@ export const rig = (crew: PodCrew) => {
     },
     append: async () => undefined,
     notify: async () => undefined,
-    events: () => [],
+    ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => [] }),
     call: async () =>
       ({
         status: ECallStatus.Failed,

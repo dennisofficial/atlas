@@ -5,11 +5,11 @@ import {
   type AfterTool,
   type BeforeStep,
   type EventDraft,
-  type RecordEvent,
 } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { readResource } from '@dltech/atlas-plugin-sdk'
 
+import { NESTED_VIEW, nestedRecordsContent, type NestedInstructionsState } from '../core'
 import {
   blockOf,
   GROUP_HEADER,
@@ -25,7 +25,7 @@ import {
 } from './resources'
 import { descentOf, nestedDirectoriesOf, touchedDirectoriesOf } from './sources'
 
-type Ctx = Pick<PluginPodContext, 'events' | 'log'>
+type Ctx = Pick<PluginPodContext, 'view' | 'log'>
 
 const ORDER = { stage: EStage.Observe, nudge: 0 } as const
 
@@ -65,7 +65,7 @@ export const instructionsTouch = (args: {
     const drafts = nestedDraftsOf({
       snapshot,
       touched,
-      recorded: recordedNestedOf(args.ctx.events()),
+      recorded: args.ctx.view<NestedInstructionsState>(NESTED_VIEW),
     })
     return drafts.length === 0 ? {} : { drafts }
   },
@@ -77,19 +77,10 @@ const snapshotOf = (args: {
 }): InstructionsSnapshot | undefined =>
   readResource({ ctx: args.ctx, resource: instructionsResource(args.options) })
 
-const recordedNestedOf = (events: readonly RecordEvent[]): ReadonlyMap<string, string> => {
-  const recorded = new Map<string, string>()
-  for (const event of events) {
-    if (event.type !== 'context-loaded' || event.slot !== NESTED_SLOT) continue
-    recorded.set(event.key, event.content)
-  }
-  return recorded
-}
-
 const nestedDraftsOf = (args: {
   snapshot: InstructionsSnapshot
   touched: readonly string[]
-  recorded: ReadonlyMap<string, string>
+  recorded: NestedInstructionsState
 }): readonly EventDraft[] => {
   const { snapshot } = args
   const directories = nestedDirectoriesOf({
@@ -102,7 +93,7 @@ const nestedDraftsOf = (args: {
   for (const directory of directories) {
     const key = instructionPathOf(directory)
     const content = (snapshot.files[key] ?? '').trim()
-    if (content === '' || args.recorded.get(key) === content) continue
+    if (content === '' || nestedRecordsContent({ state: args.recorded, key, content })) continue
     drafts.push({ type: 'context-loaded', slot: NESTED_SLOT, key, content })
   }
   return drafts

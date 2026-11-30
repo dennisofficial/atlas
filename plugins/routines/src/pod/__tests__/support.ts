@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { toThreadId } from '@dltech/atlas-core'
 import {
   EMPTY_CREW,
@@ -133,7 +135,7 @@ export const rig = (routines: PodRoutines = fakeRoutines().port) => {
     },
     append: async () => undefined,
     notify: async () => undefined,
-    events: () => [],
+    ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => [] }),
     call: async () => {
       throw new Error('this rig calls no daemon')
     },

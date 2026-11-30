@@ -3,7 +3,7 @@ import {
   type McpSignInBegin,
   type PluginPodContext,
 } from '@dltech/atlas-plugin-sdk'
-import { podControlStub } from '@dltech/atlas-plugin-sdk/testing'
+import { podControlStub, podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
 import { EDefinitionOrigin } from '@dltech/atlas-core'
@@ -12,6 +12,7 @@ import { EMcpSignInResult, EMcpViewStatus, type McpCloudRow } from '../../core'
 import { MCP_CONFIG, mcpConfigResource } from '../resources'
 import { McpSignInBook } from '../sign-in-book'
 import { McpSignInTool } from '../sign-in'
+import { MCP_VIEWS } from './rig'
 import { fakeDaemon, invocation, recordingRig, snapshotEventOf } from './support'
 
 const SERVER_URL = 'https://mcp.test/mcp'
@@ -47,7 +48,10 @@ const start = async (
             : await args.begin(),
       },
     },
-    events: () => [snapshotEventOf({ resource: MCP_CONFIG, value: snapshot })],
+    ...podLogOf({
+      views: MCP_VIEWS,
+      events: () => [snapshotEventOf({ resource: MCP_CONFIG, value: snapshot })],
+    }),
     append: async (drafts) => {
       appended.push(...(drafts as unknown as Draft[]))
     },

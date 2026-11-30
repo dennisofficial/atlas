@@ -1,3 +1,5 @@
+import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
+import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { basename, dirname } from 'node:path'
 
 import { EAgentStatus, toThreadId, type Assembled, type RecordEvent } from '@dltech/atlas-core'
@@ -158,7 +160,7 @@ export const rig = (args: { nodes?: Record<string, FakeNode>; crew?: PodCrew } =
       for (const draft of drafts) events.push(draft as unknown as RecordEvent)
     },
     notify: async () => undefined,
-    events: () => events,
+    ...podLogOf({ views: hostViewsOf({ hostViews: [], resources: [] }), events: () => events }),
     call: daemon.call,
     live: () => undefined,
     onDaemonEvent: daemon.onDaemonEvent,

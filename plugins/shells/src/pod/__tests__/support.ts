@@ -1,4 +1,4 @@
-import { podControlStub } from '@dltech/atlas-plugin-sdk/testing'
+import { podControlStub, podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import {
   toThreadId,
   type EventBody,
@@ -17,6 +17,7 @@ import {
   type PluginPodContext,
   EMPTY_POD_RESOURCES,
   EMPTY_MESSAGES,
+  hostViewsOf,
 } from '@dltech/atlas-plugin-sdk'
 import {
   ECallStatus,
@@ -28,6 +29,7 @@ import {
   type ShellInfo,
 } from '@dltech/atlas-protocol'
 
+import { shellsCoreSlots } from '../../core'
 import { shellsPod } from '..'
 import { stateFor } from '../state'
 
@@ -38,6 +40,8 @@ const ok = (op: string, value: unknown): CallResult =>
 
 const failed = (op: string, message: string): CallResult =>
   ({ status: ECallStatus.Failed, op, error: { code: 'not-found', message } }) as CallResult
+
+const VIEWS = hostViewsOf({ hostViews: shellsCoreSlots.hostViews, resources: [] })
 
 export const rig = () => {
   const log: RecordEvent[] = []
@@ -133,7 +137,7 @@ export const rig = () => {
     notify: async (event, options) => {
       notices.push({ event, key: options.key })
     },
-    events: () => log,
+    ...podLogOf({ views: VIEWS, events: () => log }),
     call,
     live: (frame) => liveFrames.push(frame),
     onDaemonEvent: (listener) => {

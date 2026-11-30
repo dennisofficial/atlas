@@ -27,6 +27,5 @@ export const repoAgentTypesResource: PodResource<RepoAgentTypes> = {
     await discoverRepoAgentTypes({ ctx, projectDirectory: directory, signal }),
 }
 
-export const repoAgentTypesOf = (
-  ctx: Pick<PluginPodContext, 'events'>,
-): RepoAgentTypes | undefined => readResource({ ctx, resource: repoAgentTypesResource })
+export const repoAgentTypesOf = (ctx: Pick<PluginPodContext, 'view'>): RepoAgentTypes | undefined =>
+  readResource({ ctx, resource: repoAgentTypesResource })

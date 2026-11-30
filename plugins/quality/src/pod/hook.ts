@@ -128,7 +128,7 @@ export const qualityReviewHook = (args: {
       deadlineMs: args.options.budgetMs,
     })
 
-    const events = args.ctx.events()
+    const events = await args.ctx.history()
     const startedAt = args.options.clock()
     const attempted = await reviewWithinBudget({
       review,
@@ -232,7 +232,7 @@ export const qualityNudgeReactionHook = (args: {
   name: 'quality-nudge-reaction',
   order: { stage: EStage.Observe, nudge: 20 },
   run: async ({ threadId }) => {
-    const properties = nudgeReactionProperties({ events: args.ctx.events(), threadId })
+    const properties = nudgeReactionProperties({ events: await args.ctx.history(), threadId })
     for (const held of properties) {
       args.ctx.analytics.capture({
         event: QUALITY_NUDGE_REACTION,

@@ -44,22 +44,22 @@ export const skillSuggestionTriggerOf = (inboxId: number): string => `inbox:${in
 
 const ELLIPSIS = '…'
 
-const clipped = (args: { text: string; maximum: number }): string => {
+export const clipped = (args: { text: string; maximum: number }): string => {
   const text = args.text.trim()
   if (text.length <= args.maximum) return text
   return `${text.slice(0, args.maximum - 1).trimEnd()}${ELLIPSIS}`
 }
 
-const isOperatorSaid = (event: RecordEvent): event is OperatorSaid =>
+export const isOperatorSaid = (event: RecordEvent): event is OperatorSaid =>
   event.type === 'user-said' && saidBy(event) === EMessageOrigin.Operator
 
-const replyTextOf = (event: AgentSaid): string =>
+export const replyTextOf = (event: AgentSaid): string =>
   event.parts
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
     .join('\n')
     .trim()
 
-const loadedNameOf = (event: RecordEvent): string | undefined => {
+export const loadedNameOf = (event: RecordEvent): string | undefined => {
   if (event.type === 'context-loaded' && event.slot === EContextSlot.Skill) return event.key
   if (event.type !== 'tool-called' || event.name !== 'skill') return undefined
   const input = event.input

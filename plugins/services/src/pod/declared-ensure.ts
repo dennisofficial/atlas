@@ -89,6 +89,7 @@ export const ensureDeclared = async (args: {
   signal?: AbortSignal | undefined
 }): Promise<ToolOutcome> => {
   const { ctx, place } = args
+  await ctx.history()
   const ordered = declaredOrder({ declared: args.declared, name: args.name })
   if (!ordered.ok) {
     return failureOutcome(

@@ -35,6 +35,7 @@ export const adoptedShellHook = (args: {
     if (!parsed.success) return {}
     const adopted = parsed.data
     if (adopted.input === true) args.state.inputs.add(adopted.shellId)
+    await args.ctx.history()
     if (hasStarted({ events: args.ctx.events(), shellId: adopted.shellId })) return {}
     const started: EventDraft = {
       type: 'background-shell-started',

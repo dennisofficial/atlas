@@ -48,6 +48,7 @@ export class ServiceTool extends SchemaTool<typeof serviceInputSchema> {
     projectDirectory,
     activeWorktree,
   }: ToolRun<typeof serviceInputSchema>): Promise<ToolOutcome> {
+    await this.ctx.history()
     const place = placeOf({ projectDirectory, activeWorktree })
     const common = { ctx: this.ctx, state: this.state, input, signal }
     if (input.action === EServiceAction.Start) {
