@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { EEffort } from '@dltech/atlas-core'
 import { ECredentialSource } from '@dltech/atlas-protocol'
-import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 
-import { ConfigReader, SessionNotFoundError } from '../config-reader'
+import { ConfigReader, SessionNotFoundError, sessionModelSourceOf } from '../config-reader'
 import type { SandboxConfig } from '../agent-host-config'
 import type { AgentHostEnv } from '../env'
 import {
@@ -12,6 +12,7 @@ import {
   sealed,
   seedApiKeyAccount,
   seedOwner,
+  seedGroup,
   seedSetting,
   seedSkill,
 } from './config-reader.fixture'
@@ -524,5 +525,43 @@ describe('ConfigReader model read', () => {
     await expect(readerOver().models({ sessionId: 'missing' })).rejects.toBeInstanceOf(
       SessionNotFoundError,
     )
+  })
+
+  it('reads the whole runtime config in six statements however many layers it has', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedGroup(db)
+    await seedApiKeyAccount(db)
+    await seedSetting({ db, scope: 'user', key: 'sandbox.vcpus', value: 4 })
+    await seedSetting({ db, scope: 'project', key: 'agents.type.builder', value: 'openai/gpt-5' })
+    await seedSkill({ db, name: 'zeta', scope: 'user' })
+    const counter = countQueries()
+    await readerOver(db, PLATFORM).read({ sessionId: 's-1' })
+    expect(counter.stop()).toHaveLength(6)
+  })
+
+  it('reads the model source in four statements', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedGroup(db)
+    await seedApiKeyAccount(db)
+    const counter = countQueries()
+    await sessionModelSourceOf({ db, cipher, sessionId: 's-1' })
+    expect(counter.stop()).toHaveLength(4)
+  })
+
+  it('takes the sandbox size from the group layer over the personal layer', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedGroup(db)
+    await seedSetting({ db, scope: 'user', key: 'sandbox.vcpus', value: 2 })
+    await db.orm.public.GroupSetting.create({
+      id: 'g-vcpus',
+      groupId: 'grp-1',
+      key: 'sandbox.vcpus',
+      value: `atlas-setting:v1:${JSON.stringify(8)}`,
+    })
+    const config = await readerOver(db, PLATFORM).read({ sessionId: 's-1' })
+    expect(vcpusOf(config.sandbox)).toBe(8)
   })
 })
