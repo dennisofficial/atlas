@@ -48,14 +48,14 @@ const staleTheView = async (store: InMemoryControlStore): Promise<void> => {
       sessionId: LAST_SESSION,
       threadId: LAST_THREAD,
       atSeq: 0,
-      version: 0,
+      foldKey: null,
       state: 'x',
     }),
   )
 }
 
 describe('a scheduled routine whose last session holds a plugin event', () => {
-  it('starts a new session after a view version bump forces a rebuild of the last one', async () => {
+  it('starts a new session after a fold change forces a rebuild of the last one', async () => {
     const store = new InMemoryControlStore()
     await seedLastSessionWithPluginEvent(store)
     await staleTheView(store)
