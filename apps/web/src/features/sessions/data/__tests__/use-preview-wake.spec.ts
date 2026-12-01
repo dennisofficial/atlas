@@ -1,8 +1,10 @@
 import { mock } from 'bun:test'
 
 import type { PreviewPort } from '@dltech/atlas-ui/ai/preview-browser'
+import type { Root } from 'react-dom/client'
 
 const wakes: string[] = []
+const roots: Root[] = []
 
 const realApiClient = { ...(await import('@/lib/api-client')) }
 
@@ -87,7 +89,9 @@ beforeEach(() => {
   wakes.length = 0
 })
 
-afterEach(() => {
+afterEach(async () => {
+  for (const root of roots) await act(async () => root.unmount())
+  roots.length = 0
   document.body.innerHTML = ''
 })
 
@@ -99,6 +103,7 @@ async function mount(): Promise<{
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
+  roots.push(root)
   return {
     container,
     renderWith: async (node) => {
