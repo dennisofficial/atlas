@@ -14,6 +14,7 @@ const rowViewOf = (summary: SessionSummary): RowView => ({
   status: summary.status?.state,
   sandboxStatus: summary.sandbox?.status,
   branch: summary.primaryBranch ?? undefined,
+  model: summary.model.ref,
   routineId: summary.routineId ?? undefined,
   lastAssistantSeq: summary.lastAssistantSeq ?? 0,
   readSeq: summary.readSeq ?? null,
