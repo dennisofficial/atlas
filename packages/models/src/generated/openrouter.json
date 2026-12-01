@@ -1864,25 +1864,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "inclusionai/ling-3.0-tiny"
-    },
-    "label": "Ling 3.0 Tiny",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 250000,
-    "cost": {
-      "inputPerMillion": 0.015,
-      "outputPerMillion": 0.045,
-      "cacheReadPerMillion": 0.003
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "inclusionai/ling-3.1-flash"
     },
     "label": "Ling 3.1 Flash",
@@ -6669,9 +6650,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.105,
-      "outputPerMillion": 0.34,
-      "cacheReadPerMillion": 0.02
+      "inputPerMillion": 0.0356,
+      "outputPerMillion": 0.0815,
+      "cacheReadPerMillion": 0.03
     },
     "effort": {
       "low": "low",
