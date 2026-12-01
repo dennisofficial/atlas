@@ -14,7 +14,7 @@ import { AtlasIdentityFragment } from './prompt-fragments/identity'
 import { DelegationFragment } from './prompt-fragments/agents'
 import { EnvelopeContractFragment } from './prompt-fragments/envelope-contract'
 import { ContextFolderFragment } from './prompt-fragments/context-folder'
-import { ExecutionLocationFragment, TodayFragment } from './prompt-fragments/environment'
+import { TodayFragment } from './prompt-fragments/environment'
 import { AnswerInTextFragment } from './prompt-fragments/models'
 import { CiteFileAndLineFragment, OutputShapeFragment } from './prompt-fragments/output'
 import { TaskListFragment } from './prompt-fragments/plan'
@@ -42,7 +42,6 @@ const registryOf = (extraFragments: readonly PromptFragment[]): PromptFragmentRe
     new EndTurnMessageFragment(),
     new TaskListFragment(),
     new TodayFragment(),
-    new ExecutionLocationFragment(),
     new ContextFolderFragment(),
     new PreferDedicatedToolsFragment(),
     new PathEnvironmentFragment(),
