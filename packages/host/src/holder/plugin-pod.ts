@@ -3,7 +3,6 @@ import {
   EModelFallbackReason,
   TEAMMATE_AGENT_TYPE,
   pluginViewOf,
-  projectDirectoryOfState,
   type EventBody,
   type EventDraft,
   type ThreadId,
@@ -12,7 +11,6 @@ import {
   mergeHooks,
   type PluginPodContext,
   type PodCrew,
-  type PodResources,
   type PodSlash,
   type PodSubAgent,
 } from '@dltech/atlas-plugin-sdk'
@@ -27,7 +25,7 @@ import { fireLive } from './ports'
 import { pluginCallOf } from './plugin-call'
 import { hostHooksOf, pluginHooksOf, podReadyOf, resourceSyncOf } from './plugin-hooks'
 import { podControlOf } from './pod-control'
-import { reloadResource } from './plugin-resources'
+import { podResourcesOf } from './plugin-resources'
 import { pluginRuntimeOf } from './plugin-runtime'
 import { watchDaemonReady } from './plugin-ready'
 import { analyticsOf, threadKindOf } from './pod-analytics'
@@ -72,30 +70,6 @@ const teammateFallbackOf = (args: {
     ])
   },
 })
-
-const podResourcesOf = (args: {
-  runtime: SessionRuntime
-  record: SessionRecord
-  threadId: ThreadId
-  ctx: () => PluginPodContext
-}): PodResources => {
-  const declared = args.runtime.plugins?.pod.resources ?? []
-  return {
-    reload: async (name) => {
-      const resource = declared.find((candidate) => candidate.name === name)
-      if (resource === undefined) return
-      const state = await args.record.loopState({ threadId: args.threadId })
-      await reloadResource({
-        ctx: args.ctx(),
-        resource,
-        directory: projectDirectoryOfState({
-          state,
-          launchDirectory: args.runtime.launchDirectory,
-        }),
-      })
-    },
-  }
-}
 
 export const pluginPodContextOf = (args: {
   deps: HeldSessionDeps
@@ -164,7 +138,8 @@ export const pluginPodContextOf = (args: {
     worktrees: worktreesOf({
       calls: runtime.remoteCalls,
       step,
-      ...(runtime.workspaceGate === undefined ? {} : { gate: runtime.workspaceGate }),
+      gate: runtime.workspaceGate,
+      env: runtime.env,
     }),
     append,
     ...(args.subAgent === undefined ? {} : { subAgent: args.subAgent }),

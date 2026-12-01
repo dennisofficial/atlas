@@ -13,9 +13,14 @@ export const runGit = async (args: {
   processes: ProcessPort
   cwd: string
   argv: readonly string[]
+  env?: Record<string, string> | undefined
 }): Promise<GitRun> => {
   try {
-    const handle = args.processes.spawn({ cmd: ['git', ...args.argv], cwd: args.cwd })
+    const handle = args.processes.spawn({
+      cmd: ['git', ...args.argv],
+      cwd: args.cwd,
+      ...(args.env === undefined ? {} : { env: args.env }),
+    })
     const [stdout, stderr, code] = await Promise.all([
       textOf(handle.stdout),
       textOf(handle.stderr),

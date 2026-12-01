@@ -1,7 +1,15 @@
 import type { AfterToolHook, RegisteredHook } from '@dltech/atlas-agent'
-import { EStage, type AfterTurn, type BeforeTurn } from '@dltech/atlas-core'
-import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
+import {
+  EStage,
+  projectDirectoryOfState,
+  type AfterTurn,
+  type BeforeTurn,
+  type ThreadId,
+} from '@dltech/atlas-core'
+import type { PluginPodContext, PodResource, PodResources } from '@dltech/atlas-plugin-sdk'
 
+import type { SessionRuntime } from './ports'
+import type { SessionRecord } from './record/record-adapter'
 import { untilAborted } from './until-aborted'
 import { messageOf } from './plugin-resource-probes'
 import { appendReloadedOf, loadedValueOf } from './plugin-resource-loads'
@@ -30,6 +38,30 @@ export const reloadResource = async (args: {
     })
   } catch (failure) {
     args.ctx.log(`plugin resource ${args.resource.name} could not reload: ${messageOf(failure)}`)
+  }
+}
+
+export const podResourcesOf = (args: {
+  runtime: SessionRuntime
+  record: SessionRecord
+  threadId: ThreadId
+  ctx: () => PluginPodContext
+}): PodResources => {
+  const declared = args.runtime.plugins?.pod.resources ?? []
+  return {
+    reload: async (name) => {
+      const resource = declared.find((candidate) => candidate.name === name)
+      if (resource === undefined) return
+      const state = await args.record.loopState({ threadId: args.threadId })
+      await reloadResource({
+        ctx: args.ctx(),
+        resource,
+        directory: projectDirectoryOfState({
+          state,
+          launchDirectory: args.runtime.launchDirectory,
+        }),
+      })
+    },
   }
 }
 
