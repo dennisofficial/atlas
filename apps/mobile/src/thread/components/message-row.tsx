@@ -14,6 +14,7 @@ import { space } from '@dltech/atlas-ui/tokens'
 import { Terminal } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
+import { copyCode } from '../../clipboard/copy-code'
 import { DiagramCard } from '../diagrams/diagram-card'
 import { hasCodeFence } from '../diagrams/diagram-layout'
 import type {
@@ -107,10 +108,20 @@ export const MessageRowView = ({
     return (
       <View style={styles.message}>
         {caption === undefined ? (
-          <Markdown value={row.text} selectable renderDiagram={renderDiagram} />
+          <Markdown
+            value={row.text}
+            selectable
+            renderDiagram={renderDiagram}
+            onCopyCode={copyCode}
+          />
         ) : (
           <InboundBubble caption={caption}>
-            <Markdown value={row.text} selectable renderDiagram={renderDiagram} />
+            <Markdown
+              value={row.text}
+              selectable
+              renderDiagram={renderDiagram}
+              onCopyCode={copyCode}
+            />
           </InboundBubble>
         )}
         <MessageAttachments
@@ -143,7 +154,13 @@ export const MessageRowView = ({
         />
         {row.text.trim().length > 0 ? (
           <Bubble style={bubbleStyle}>
-            <Markdown value={row.text} breaks selectable renderDiagram={renderDiagram} />
+            <Markdown
+              value={row.text}
+              breaks
+              selectable
+              renderDiagram={renderDiagram}
+              onCopyCode={copyCode}
+            />
           </Bubble>
         ) : null}
       </View>
@@ -155,7 +172,13 @@ export const MessageRowView = ({
       <MessageAttachments threadId={threadId} sessionId={sessionId} attachments={row.attachments} />
       {row.text.trim().length > 0 ? (
         <Bubble style={bubbleStyle}>
-          <Markdown value={row.text} breaks selectable renderDiagram={renderDiagram} />
+          <Markdown
+            value={row.text}
+            breaks
+            selectable
+            renderDiagram={renderDiagram}
+            onCopyCode={copyCode}
+          />
         </Bubble>
       ) : null}
       <MessageRowFooter

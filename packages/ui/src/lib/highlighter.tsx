@@ -1,66 +1,32 @@
 import * as React from 'react'
-import { createHighlighterCore, type GrammarState, type HighlighterCore } from 'shiki/core'
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+import type { GrammarState, HighlighterCore } from 'shiki/core'
 
-import { SHIKI_ALIASES, SHIKI_LANGUAGES, type ShikiLanguage } from './shiki-languages'
+import { loadLanguage, SHIKI_THEMES } from '#lib/shiki-core'
+import type { ShikiLanguage } from '#lib/shiki-languages'
 
-let highlighter: Promise<HighlighterCore> | undefined
+export { resolveLanguage } from '#lib/shiki-core'
 
-function getHighlighter() {
-  highlighter ??= createHighlighterCore({
-    themes: [import('shiki/themes/github-light.mjs'), import('shiki/themes/github-dark.mjs')],
-    langs: [],
-    engine: createJavaScriptRegexEngine({ forgiving: true }),
-  })
-
-  return highlighter
-}
-
-const isShikiLanguage = (name: string): name is ShikiLanguage => name in SHIKI_LANGUAGES
-
-export function resolveLanguage(language: string): ShikiLanguage | 'ansi' | null {
-  const name = language.toLowerCase()
-
-  if (name === 'ansi') {
-    return name
-  }
-
-  if (isShikiLanguage(name)) {
-    return name
-  }
-
-  return SHIKI_ALIASES[name] ?? null
-}
-
-// Loads a language and returns a highlighter for it, or null for a language
-// that is not listed.
 export async function loadHighlighter(language: string) {
-  const lang = resolveLanguage(language)
+  const loaded = await loadLanguage(language)
 
-  if (!lang) {
+  if (loaded === null) {
     return null
   }
 
-  const shiki = await getHighlighter()
+  return highlighterOf(loaded)
+}
 
-  if (lang !== 'ansi' && !shiki.getLoadedLanguages().includes(lang)) {
-    await shiki.loadLanguage(SHIKI_LANGUAGES[lang])
-  }
-
+function highlighterOf({ shiki, lang }: { shiki: HighlighterCore; lang: ShikiLanguage | 'ansi' }) {
   return {
-    // Returns one React node per line, and the grammar state after the last
-    // line. Pass that state back to continue where the code left off.
     highlight(code: string, state?: GrammarState) {
       const tokenize = (text: string) =>
         shiki.codeToTokens(text, {
           lang,
-          themes: { light: 'github-light', dark: 'github-dark' },
+          themes: { light: SHIKI_THEMES.light, dark: SHIKI_THEMES.dark },
           defaultColor: false,
           grammarState: state,
         }).tokens
 
-      // ANSI has no grammar state, so each line is tokenized on its own and
-      // gets the same colors whether it arrives in one piece or streams.
       const tokens =
         lang === 'ansi' ? code.split('\n').flatMap((line) => tokenize(line)) : tokenize(code)
 
@@ -82,7 +48,6 @@ export async function loadHighlighter(language: string) {
   }
 }
 
-// Returns one React node per line, or null for a language that is not listed.
 export async function highlightCode(code: string, language: string) {
   const highlighter = await loadHighlighter(language)
 

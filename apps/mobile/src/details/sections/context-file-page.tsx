@@ -10,6 +10,7 @@ import { space } from '@dltech/atlas-ui/tokens'
 import * as WebBrowser from 'expo-web-browser'
 import { Image, StyleSheet, View } from 'react-native'
 
+import { copyCode } from '../../clipboard/copy-code'
 import { DetailsAction } from '../primitives/details-action'
 import { DetailsEmpty } from '../primitives/details-empty'
 import { DetailsLoading } from '../primitives/details-loading'
@@ -60,7 +61,7 @@ const FileBody = ({ view, onRefresh }: { view: ContextFileView; onRefresh: () =>
   if (view.type === EContextFileView.Markdown) {
     return (
       <>
-        <Markdown value={view.content} />
+        <Markdown value={view.content} onCopyCode={copyCode} />
         <TruncatedLine truncated={view.truncated} />
       </>
     )
@@ -68,7 +69,7 @@ const FileBody = ({ view, onRefresh }: { view: ContextFileView; onRefresh: () =>
   if (view.type === EContextFileView.Code) {
     return (
       <>
-        <CodeBlock block={{ language: view.language, value: view.content }} />
+        <CodeBlock block={{ language: view.language, value: view.content }} onCopy={copyCode} />
         <TruncatedLine truncated={view.truncated} />
       </>
     )

@@ -106,8 +106,13 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   codeHeader: {
-    paddingHorizontal: space(2.5),
-    paddingTop: space(2.5),
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space(2),
+    justifyContent: 'space-between',
+    paddingLeft: space(2.5),
+    paddingRight: space(1),
+    paddingTop: space(1),
   },
   codeBody: {
     paddingHorizontal: space(2.5),
