@@ -31,6 +31,7 @@ export interface ThreadRowBodyProps {
   parent?: WireThread | undefined
   collapsed?: boolean
   view?: RowView | undefined
+  teammateViews?: ReadonlyMap<string, RowView> | undefined
   listedNaming?: boolean
 }
 
@@ -43,6 +44,7 @@ export function ThreadRowBody({
   parent,
   collapsed = false,
   view,
+  teammateViews,
   listedNaming = false,
 }: ThreadRowBodyProps) {
   const { onToggleArchive } = useThreadActions()
@@ -87,6 +89,8 @@ export function ThreadRowBody({
       parent={parent}
       collapsed={collapsed}
       states={states}
+      view={view}
+      teammateViews={teammateViews}
       actions={
         <>
           {view === undefined ? null : <RenameAction sessionId={thread.id} title={naming.title} />}
