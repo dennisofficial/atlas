@@ -66,7 +66,7 @@ refuses the whole spawn, so no session is created.
 
 ### The slots
 
-`SESSION_TOOLS` holds the six tool names. The pod entry also exports one class for each tool and `PeerSessionsFragment`.
+`SESSION_TOOLS` holds the six tool names, and `SESSION_CHILD_DENIED` names the two a sub-agent may not call. The pod entry also exports one class for each tool and `PeerSessionsFragment`.
 
 `sessionsPod` gives the six tools and the `sessions.peers` prompt fragment.
 

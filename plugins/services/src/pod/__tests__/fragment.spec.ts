@@ -5,10 +5,6 @@ import { ServicesFragment } from '../fragment'
 const textOf = () => new ServicesFragment().text()
 
 describe('ServicesFragment', () => {
-  it('keeps the lifecycle description of the service tool', () => {
-    expect(textOf()).toContain('`service` with action `start` runs a long-running service')
-  })
-
   it('tells the agent to start a long-running process by declared name', () => {
     const text = textOf()
     expect(text).toContain('.atlas/services.yaml')
@@ -23,8 +19,19 @@ describe('ServicesFragment', () => {
   it('forbids holding a server alive from bash', () => {
     const text = textOf()
     expect(text).toContain('nohup')
-    expect(text).toContain('runInBackground')
+    expect(text).toContain('`background: true`')
     expect(text).toContain('timeoutMs')
     expect(text).toContain('Never keep a server alive')
+  })
+
+  it('names the bash field the agent has, not the one it does not', () => {
+    expect(textOf()).not.toContain('runInBackground')
+  })
+
+  it('leaves the lifecycle and the parameters to the service tool description', () => {
+    const text = textOf()
+    expect(text).not.toContain('runningOnly')
+    expect(text).not.toContain('process group')
+    expect(text).not.toContain('once it answers')
   })
 })

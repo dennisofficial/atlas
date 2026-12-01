@@ -31,9 +31,9 @@ export class WorkLoopFragment extends PromptFragment {
     return [
       'Finish in as few tool calls as the work allows. Read what you need once, in batches. Edit the',
       'files. Run the narrowest test or typecheck that proves the change. Fix the failure and run it',
-      'again. A successful edit already tells you the new content of the file, so do not read the file',
-      'back. Run the full suite once, at the end. Prefer a test over a throwaway probe script. Keep',
-      'reasoning to what decides the next step.',
+      'again. Do not read a file back after an edit: the edit succeeded or the tool says why not. Run',
+      'the full suite once at the end, unless your brief says otherwise. Prefer a test over a',
+      'throwaway probe script. Keep reasoning to what decides the next step.',
     ].join('\n')
   }
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
+import { SUB_AGENT_PROMPT_GROUPS, type EPromptGroup } from '@dltech/atlas-core'
 import { PROBE_FRAGMENT_TEXT, ProbeFragment } from '@dltech/atlas-plugin-sdk/testing'
 
+import { composedPluginsOf } from '../../registered-plugins'
 import { agentHostPrompt } from '../prompt'
 
 const identity = { id: 'anthropic', modelId: 'claude-sonnet-4-5' }
@@ -23,6 +25,26 @@ describe('agentHostPrompt', () => {
       .join('\n\n')
     expect(text).toContain('```mermaid fence')
     expect(text).toContain('double quotes')
+  })
+
+  it('names the file tools the model reads and edits with', () => {
+    const prompt = agentHostPrompt({ identity: identityOf })
+    const text = prompt({ projectDirectory: '/workspace' })
+      .blocks.map((block) => block.text)
+      .join('\n\n')
+    const sentenceFrom = (opening: string): string => {
+      const sentence = text.split(/(?<=\.)\s+/).find((entry) => entry.startsWith(opening))
+      expect(typeof sentence).toBe('string')
+      return sentence ?? ''
+    }
+    expect(sentenceFrom('Use the read, grep and glob tools')).toContain('to read and search files')
+    expect(sentenceFrom('Use the write, edit and multi_edit tools')).toContain(
+      'to create and change files',
+    )
+    expect(text).toContain('Use bash only to run programs, such as tests, builds and git.')
+    expect(text).toContain(
+      'Do not read or change a file with cat, head, tail, sed, awk, echo, tee, python or a heredoc',
+    )
   })
 
   it('memoizes the compiled prompt per project directory', () => {
@@ -61,5 +83,62 @@ describe('agentHostPrompt with plugin fragments', () => {
         extraFragments: [new ProbeFragment(), new ProbeFragment()],
       })
     expect(build).toThrow('two prompt fragments are registered as "probe-fragment"')
+  })
+})
+
+describe('agentHostPrompt for a sub-agent', () => {
+  const plugins = composedPluginsOf({
+    jinaApiKey: undefined,
+    databaseUrl: 'postgres://u:p@localhost/atlas',
+    secretsEncryptionKey: 'k'.repeat(64),
+  })
+  const compiledOf = (groups: readonly EPromptGroup[] | undefined) =>
+    agentHostPrompt({
+      identity: identityOf,
+      extraFragments: plugins.pod.prompts,
+      ...(groups === undefined ? {} : { groups }),
+    })({ projectDirectory: '/workspace' })
+  const main = compiledOf(undefined)
+  const subAgent = compiledOf(SUB_AGENT_PROMPT_GROUPS)
+  const idsOf = (compiled: typeof main): readonly string[] => compiled.parts.map((part) => part.id)
+  const textOf = (compiled: typeof main): string =>
+    compiled.blocks.map((block) => block.text).join('\n\n')
+
+  const subAgentOnly = [
+    'agents.delegation',
+    'crew.subagents',
+    'memory.instructions',
+    'github.ci-feed',
+    'operator.input',
+    'plan.task-list',
+    'sessions.peers',
+  ]
+
+  it('drops the guidance for tools a sub-agent does not have', () => {
+    for (const id of subAgentOnly) {
+      expect(idsOf(main)).toContain(id)
+      expect(idsOf(subAgent)).not.toContain(id)
+    }
+  })
+
+  it('keeps the envelope, safety, tool, shell and service fragments', () => {
+    for (const id of [
+      'envelope.contract',
+      'safety.destructive-actions',
+      'safety.git-etiquette',
+      'tools.prefer-dedicated',
+      'tools.path-environment',
+      'shells.background',
+      'services.lifecycle',
+    ]) {
+      expect(idsOf(subAgent)).toContain(id)
+    }
+  })
+
+  it('speaks to the parent rather than the operator, and says less than the main thread', () => {
+    expect(textOf(subAgent)).toContain('You are Atlas')
+    expect(textOf(subAgent)).toContain('Before a delete or overwrite')
+    expect(textOf(subAgent)).not.toContain('spawn_teammate')
+    expect(textOf(subAgent).length).toBeLessThan(textOf(main).length)
   })
 })
