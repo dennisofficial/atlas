@@ -185,7 +185,8 @@ export const catchUpSessionViewIn = async (args: {
   pluginViews?: readonly PluginViewFold[] | undefined
 }): Promise<SessionViewState> => {
   const { tx, sessionId, row } = args
-  const existing = usableState({ view: args.existing, pluginViews: args.pluginViews })
+  const kept = args.existing?.threadId === row.threadId ? args.existing : undefined
+  const existing = usableState({ view: kept, pluginViews: args.pluginViews })
   if (existing !== undefined && existing.at >= row.headSeq) return existing
 
   let state = existing ?? initialSessionViewState

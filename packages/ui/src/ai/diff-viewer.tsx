@@ -114,10 +114,10 @@ export function DiffViewer({
       {embedded ? null : (
         <div className="flex items-center gap-3 border-b border-border bg-muted/50 px-3 py-1.5">
           <span className="flex-1 truncate text-muted-foreground">{path}</span>
-          {added !== undefined ? (
+          {added !== undefined && added > 0 ? (
             <span className="text-diff-add-foreground tabular-nums">+{added}</span>
           ) : null}
-          {removed !== undefined ? (
+          {removed !== undefined && removed > 0 ? (
             <span className="text-diff-remove-foreground tabular-nums">
               {MINUS}
               {removed}

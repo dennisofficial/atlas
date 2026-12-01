@@ -45,7 +45,7 @@ a thread's event log.
 - A digest listing filters on the archived state, on a search of the title and the first message,
   and on a keyset cursor. `listSessionDigests` adds each session's view only when `withView` is
   true. Pass a `timings: DigestTimings` from `emptyDigestTimings()` to get the phase times.
-- A list never rebuilds a view inside its own transaction. A session whose stored view is stale (null or another `foldKey`) is listed with `view: null` and `timings.staleRows` counts it. The plane then catches each stale session up in the background, one session per transaction, with no timer, and announces it so the sessions stream pushes the caught-up row. `viewCatchUpIdle()` settles that work. A failed catch-up reaches `ControlPlaneParams.onViewCatchUpFailure` as a `ViewCatchUpFailure` and leaves the row stale for the next list.
+- A list never rebuilds a view inside its own transaction. A stale stored view keeps its last readable status and branch while `timings.staleRows` counts it; a missing or unreadable view is listed with `view: null`. The plane catches each stale session up in the background, one session per transaction, with no timer, and announces it so the sessions stream pushes the caught-up row, even when another writer completed the repair first. `viewCatchUpIdle()` settles that work. A failed catch-up reaches `ControlPlaneParams.onViewCatchUpFailure` as a `ViewCatchUpFailure` and leaves the row stale for the next list.
 - `readMarkReadSnapshot({ sessionId })`: the `MarkReadSnapshot` (`readSeq`, `lastTurnSeq`, `headSeq`, `waiting`) of one session in one transaction, without the branch, pull request or sandbox reads of a digest. `readDigestPullRequest({ sessionId })`: only the `pullRequest` field of that session's digest view.
 - `spawnPeer`, `messagePeer`, `reportToSpawner`, `podSessionsPlaced`, `podPeersPlaced`.
 - `messagePeer({ ..., attachments? })` posts canonical `Attachment` references into the peer's inbox message, and `reportToSpawner({ ..., attachments? })` into the spawner's `agent-reported` notice. The files a message carries therefore reach the receiver from durable storage, not from the sender's sandbox.
@@ -79,7 +79,7 @@ a thread's event log.
 
 - `readSessionView({ sessionId, threadId })`: the session view that a follow stream reads.
 - `readTailBase({ sessionId, threadId, tailFrom })`: the `TailBase` of a catch-up frame.
-- `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row is reused only when its `foldKey` equals it. A null or another key is stale, and the next read catches that one session up. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
+- `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row seeds a fold only when its `foldKey` matches. A null or another key is stale, and the next read catches that one session up. Digest listings can display its last readable core projection while repair runs, but never fold from it. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
 - `SessionViewRow` has `foldKey: string | null` and no `version`.
 - `pricedView({ at, value, compute? })`: the priced `SessionViewOutput` of a control session value.
 - `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest. A session

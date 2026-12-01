@@ -16,6 +16,7 @@ export function ChangedFileView(props: {
   onClose: () => void
 }) {
   const live = useLiveChangedFile({ checkoutId: props.checkoutId, file: props.file })
+  const showTotals = live.state !== 'gone' && (live.file.additions > 0 || live.file.deletions > 0)
   return (
     <section
       data-changed-file-view={props.file.path}
@@ -24,15 +25,19 @@ export function ChangedFileView(props: {
     >
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5">
         <PathLabel path={props.file.path} />
-        {live.state === 'gone' ? null : (
+        {showTotals ? (
           <span
             data-changed-file-totals
             className="inline-flex items-baseline gap-2 font-mono text-xs tabular-nums"
           >
-            <span className="text-diff-add-foreground">+{live.file.additions}</span>
-            <span className="text-diff-remove-foreground">−{live.file.deletions}</span>
+            {live.file.additions > 0 ? (
+              <span className="text-diff-add-foreground">+{live.file.additions}</span>
+            ) : null}
+            {live.file.deletions > 0 ? (
+              <span className="text-diff-remove-foreground">−{live.file.deletions}</span>
+            ) : null}
           </span>
-        )}
+        ) : null}
         <Button variant="ghost" size="icon-sm" aria-label="Close file" onClick={props.onClose}>
           <XIcon />
         </Button>
