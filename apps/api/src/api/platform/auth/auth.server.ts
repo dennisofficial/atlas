@@ -43,12 +43,12 @@ if (missingOrigins.length > 0) {
   )
 }
 
-const emailHooks = createAuthEmailHooks({
-  sendEmail: createEmailSender({
-    apiKey: resendApiKey,
-    from: process.env.EMAIL_FROM ?? 'Atlas <noreply@mail.byatlas.io>',
-  }),
+export const authEmailSender = createEmailSender({
+  apiKey: resendApiKey,
+  from: process.env.EMAIL_FROM ?? 'Atlas <noreply@mail.byatlas.io>',
 })
+
+const emailHooks = createAuthEmailHooks({ sendEmail: authEmailSender })
 
 // better-auth defaults the callback to BETTER_AUTH_URL (api.byatlas.io), but Google redirects to the
 // web app's /api/auth/callback rewrite, so the OAuth state cookie is minted on WEB_ORIGIN.
