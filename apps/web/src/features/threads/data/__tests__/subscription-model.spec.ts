@@ -17,7 +17,7 @@ import {
   subscriptionForPullRequest,
 } from '../subscription-model'
 
-import type { PullRequestEntry } from '../pull-request-entries'
+import type { PullRequestEntry } from '@dltech/atlas-session-details'
 
 const row = (over: Partial<SubscriptionWire> = {}): SubscriptionWire => ({
   id: 'sub_1',

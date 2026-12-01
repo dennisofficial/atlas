@@ -13,44 +13,7 @@ import {
   wait,
   WOKEN,
 } from './__tests__/use-pod-power-fixture'
-import { POD_SLEEP_FAILURE, podPowerSettled } from './use-pod-power'
-
-describe('podPowerSettled with a server power phase', () => {
-  it('hands a stop to the server once it reports stopping, asleep or failed', () => {
-    for (const power of [EPodPowerPhase.Stopping, EPodPowerPhase.Asleep, EPodPowerPhase.Failed]) {
-      expect(podPowerSettled({ state: { phase: 'sleeping' }, declared: undefined, power })).toEqual(
-        { phase: 'awake' },
-      )
-    }
-  })
-
-  it('keeps the stop in flight while the server still reports a steady pod', () => {
-    expect(
-      podPowerSettled({
-        state: { phase: 'sleeping' },
-        declared: undefined,
-        power: EPodPowerPhase.Steady,
-      }),
-    ).toEqual({ phase: 'sleeping' })
-  })
-
-  it('hands a wake to the server once it reports the pod starting', () => {
-    expect(
-      podPowerSettled({
-        state: { phase: 'waking' },
-        declared: undefined,
-        power: EPodPowerPhase.Starting,
-      }),
-    ).toEqual({ phase: 'awake' })
-    expect(
-      podPowerSettled({
-        state: { phase: 'waking' },
-        declared: undefined,
-        power: EPodPowerPhase.Asleep,
-      }),
-    ).toEqual({ phase: 'waking' })
-  })
-})
+import { POD_SLEEP_FAILURE } from '@dltech/atlas-session-details'
 
 beforeAll(() => {
   registerDom()

@@ -9,76 +9,20 @@ import type {
   SessionWakeOutput,
 } from '@dltech/atlas-protocol'
 
+import {
+  nextPodPower,
+  podPowerDeadlineOf,
+  podPowerSettled,
+  POD_SLEEP_DEADLINE_MS,
+  POD_TURN_RUNNING,
+  POD_WAKE_DEADLINE_MS,
+  type PodDeclaredState,
+  type PodPowerEvent,
+  type PodPowerState,
+} from '@dltech/atlas-session-details'
+
 import { api, cloudCall } from '@/lib/api-client'
 import { CloudApiError } from '@/lib/cloud-api'
-
-export const POD_TURN_RUNNING = 'TURN_RUNNING'
-export const POD_WAKE_DEADLINE_MS = 60_000
-export const POD_WAKE_FAILURE = 'The pod did not report running. Try again.'
-export const POD_SLEEP_DEADLINE_MS = 30_000
-export const POD_SLEEP_FAILURE = 'The pod did not confirm the stop. Try again.'
-
-export type PodPowerState =
-  | { phase: 'awake' }
-  | { phase: 'confirm' }
-  | { phase: 'sleeping' }
-  | { phase: 'waking' }
-
-export type PodPowerEvent =
-  | { type: 'sleep' }
-  | { type: 'sleeping' }
-  | { type: 'turn-running' }
-  | { type: 'wake' }
-  | { type: 'cancel' }
-
-export type PodDeclaredState = 'running' | 'sleeping' | undefined
-
-export const nextPodPower = (args: {
-  state: PodPowerState
-  event: PodPowerEvent
-}): PodPowerState => {
-  if (args.event.type === 'cancel') return { phase: 'awake' }
-  if (args.event.type === 'turn-running') return { phase: 'confirm' }
-  if (args.event.type === 'wake') return { phase: 'waking' }
-  return { phase: 'sleeping' }
-}
-
-const stopHeldByServer = (power: EPodPowerPhase | undefined): boolean =>
-  power === EPodPowerPhase.Stopping ||
-  power === EPodPowerPhase.Asleep ||
-  power === EPodPowerPhase.Failed
-
-/**
- * A request in flight ends when the pod the session reports reaches the state the request asked
- * for, so the button works again without remounting the panel or reloading the page.
- */
-export const podPowerSettled = (args: {
-  state: PodPowerState
-  declared: PodDeclaredState
-  power?: EPodPowerPhase | undefined
-}): PodPowerState => {
-  const { state, declared, power } = args
-  if (state.phase === 'sleeping' && (declared === 'sleeping' || stopHeldByServer(power))) {
-    return { phase: 'awake' }
-  }
-  if (state.phase === 'waking' && (declared === 'running' || power === EPodPowerPhase.Starting)) {
-    return { phase: 'awake' }
-  }
-  return state
-}
-
-type PodPowerDeadline = { afterMs: number; failure: string }
-
-const deadlineOf = (args: {
-  phase: PodPowerState['phase']
-  wakeDeadlineMs: number
-  sleepDeadlineMs: number
-}): PodPowerDeadline | undefined => {
-  if (args.phase === 'waking') return { afterMs: args.wakeDeadlineMs, failure: POD_WAKE_FAILURE }
-  if (args.phase === 'sleeping')
-    return { afterMs: args.sleepDeadlineMs, failure: POD_SLEEP_FAILURE }
-  return undefined
-}
 
 export const isPodTurnRunning = (failure: unknown): boolean =>
   failure instanceof CloudApiError && failure.code === POD_TURN_RUNNING
@@ -129,7 +73,7 @@ export function usePodPower(args: {
   }, [declared, power, state])
 
   useEffect(() => {
-    const deadline = deadlineOf({ phase: state.phase, wakeDeadlineMs, sleepDeadlineMs })
+    const deadline = podPowerDeadlineOf({ phase: state.phase, wakeDeadlineMs, sleepDeadlineMs })
     if (deadline === undefined) return undefined
     const timer = setTimeout(() => {
       setMessage(deadline.failure)

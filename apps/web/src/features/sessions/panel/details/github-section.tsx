@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import { pullRequestRowOf } from '@/features/threads/data/pull-request-rows'
+import { pullRequestRowOf, subscriptionOf } from '@dltech/atlas-session-details'
 import {
   EPullRequestRowLayout,
   PullRequestRowItem,
@@ -10,7 +10,6 @@ import {
 
 import { useSessionPaneValue } from '../pane-value'
 import { PullRequestBell } from './pull-request-bell'
-import { subscriptionOf } from './pull-request-bell-model'
 import { RowsToggle, SectionHead } from './rows'
 import { RetainedRows, Reveal } from './reveal'
 

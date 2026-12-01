@@ -7,7 +7,7 @@ import {
 import { api } from '@/lib/api-client'
 
 import { prStateWireOfApi } from './pr-states-merge'
-import { pullRequestKeyOf } from './pull-request-entries'
+import { pullRequestKeyOf } from '@dltech/atlas-session-details'
 import { reconnectDelayMs } from './reconnect'
 
 export const subscribePrStatesFromApi: ApiPrStatesSubscribe = (handlers) =>

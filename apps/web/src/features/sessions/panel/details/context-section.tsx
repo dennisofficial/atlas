@@ -5,7 +5,8 @@ import { useState } from 'react'
 
 import { FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-icon'
 
-import { contextTreeOf, useContextMirror, useContextMirrorRefresh } from '../../data/context-files'
+import { contextTreeOf } from '@dltech/atlas-session-details'
+import { useContextMirror, useContextMirrorRefresh } from '../../data/context-files'
 import { recallContextOpen, rememberContextOpen } from '../pane-memory'
 import { useSessionPaneValue } from '../pane-value'
 import { EmptyLine, Row, SectionHead } from './rows'
