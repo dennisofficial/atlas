@@ -80,6 +80,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `liveFrameSchema`, `LiveFrame`: one streamed update of a held session. A `delta` of kind
   `EStreamBlockKind.ToolInput` streams a tool call's input and carries the tool name in `tool`.
 - `sessionLiveChannel(sessionId)`, `panelHoldKey(sessionId)`, `PG_WAKE_CHANNEL`, `PG_CHANGE_CHANNEL`: the names.
+- `PG_CLOUD_CHANGED_CHANNEL`, `cloudChangedSchema`, `cloudChangedOfPayload(payload)`: the notice that
+  the Cloud settings of a session changed. `settings` names the changed `ECloudSetting` values.
+  `cloudChangedOfPayload` returns `undefined` for a payload that it cannot parse.
 - `sessionChangeSchema`, `SessionChange`: one change notice. The optional `domains` (`ESessionChangeDomain`: `Record`, `Worktree`, `PullRequest`) name what the write changed. A change without `domains` is unknown and a reader must refresh everything.
 - `frameStampSchema`, `compareFrameStamp({left, right})`: order two frames.
 

@@ -68,6 +68,11 @@ The source of the five built-in skills is `plugins/skills/skills`. Run `bun run 
 
 ## Plugin contributions
 
+### The core slot
+
+`skillsCoreSlots` declares the `skills-changed` event and the host view `skills.suggestion`
+(`skillSuggestionView`). It declares no view and no command.
+
 ### The tools the model sees
 
 | Tool           | What it does                                                                                                     |
@@ -99,9 +104,10 @@ turns, the loaded skills, the suggested triggers, the queued operator messages a
 recorded suggestions) and the catalogue snapshot; it never reads the log. When the classifier is on, `suggests(ctx)` is not false and
 the latest operator message has no reply and no suggestion yet, it makes one classifier call with a
 `SKILL_SUGGEST_DEADLINE_MS` deadline. A winner is appended as one `context-loaded` event in the
-`skill-suggestion` slot, key `latest`, and the same block is added to this step's messages, so the
-model sees it on the first step. Later steps of the turn find the reply and stay quiet. Any fault is
-logged and the step goes on with no suggestion.
+`skill-suggestion` slot, key `latest`. The same block goes to the messages of the step that finds the
+answer ready, so the model sees it on a later step of the turn. A step that runs before the answer is
+ready adds nothing. A later turn finds the reply and stays quiet. Any fault is logged and the step
+goes on with no suggestion.
 
 `skills-listing` runs before each step. It appends the model-invocable skills to the system prompt
 within `SKILL_LISTING_BUDGET_CHARS`. A skill that sets `disable-model-invocation` stays out.

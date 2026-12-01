@@ -89,9 +89,8 @@ state its fold produces (`foldKeyOf`), so a change to a fold moves the key with 
 A view that reads an event the core corpus lacks (a plugin's own event type) lists `probes`, short
 logs whose last event the view folds; the host spec for the registered views fails when a view
 changes nothing in the corpus. By default a view sees the events that
-`ctx.events()` lists; `events: EPluginViewEvents.Visible` limits it to the visible ones. A resource
-that announces events lists their types in `announces`, because the resources view keeps the latest
-digest of each. Keep each state small, JSON-safe and free of `undefined`: it enters the checkpoint.
+`ctx.events()` lists; `events: EPluginViewEvents.Visible` limits it to the visible ones. Keep each
+state small, JSON-safe and free of `undefined`: it enters the checkpoint.
 `ctx.history()` resolves to the whole log after the host hydrated it, which reads every page below
 the window; call it only where a reader truly needs history (a lookup by id, an analytics pass) and
 read `ctx.events()` after it resolved. `ctx.events()` throws `LogNotHydratedError` before that.
@@ -127,12 +126,13 @@ predicate, and optional `entryFolds`.
 
 ### Load a resource
 
-A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signal})`. Six members are
-optional: `watch(directory)` names the roots and basenames to watch, `announce(value, ctx)` returns
-the events to append, `stale(value)` says if the value is out of date, `background` starts the load
-without blocking the step, `awaitsCloudChange` makes a background resource that follows a changed
-cloud setting finish loading (up to 5 s) before the first step of the turn, and `cloud` names the
-settings it follows. Follow a cloud setting with
+A `PodResource<T>` needs a `name`, a `schema` and a `load({ctx, directory, signal})`. These members
+are optional: `watch(directory)` names the roots and basenames to watch, `announce(value, ctx)`
+returns the events to append, `announces` lists the event types the resource announces,
+`stale(value)` says if the value is out of date, `background` starts the load without blocking the
+step, `awaitsCloudChange` makes a background resource that follows a changed cloud setting finish
+loading (up to 5 s) before the first step of the turn, and `cloud` names the settings it follows.
+Follow a cloud setting with
 `cloud: [ECloudSetting.McpServers]`, `ECloudSetting.Skills` or `ECloudSetting.PersonalInstructions`,
 comparing `ctx.control.settingsVersions()` with `UNVERSIONED_SETTINGS`. `ECloudSetting.Files` and
 `ECloudSetting.Signing` version the Cloud file mounts and the signing key. The host pushes them to the
@@ -152,9 +152,10 @@ host reloads every resource that follows that setting before the call result ret
 - `MacOfflineError`, `PodMcpProxy*`, `McpToken` (`EMcpToken`): the Mac proxy and `mcp.token`. A
   token answer is `granted`, `sign-in`, `refused` (the provider's reason, kept until a new attempt)
   or `unavailable`.
-- `PodMcpControl` and `EMPTY_MCP_CONTROL`: `token`, `begin` and `proxy` for one MCP server.
+- `PodMcpControl` and `EMPTY_MCP_CONTROL`: `token`, `icon`, `begin` and `proxy` for one MCP server.
   `begin({name, url})` starts a sign-in and answers `McpSignInBegin`: a link with an optional
-  `expiresAt`, or a refusal with a `reason`.
+  `expiresAt`, or a refusal with a `reason`. `icon({name, layer, url, serverInfo})` answers the URLs
+  of the server's light and dark icons, which the API resolves and caches, or `undefined`.
 - `EMPTY_*` (`EMPTY_POD`, `EMPTY_CLASSIFIER`, `EMPTY_ANALYTICS`, ...): the default a tier spreads.
 
 ## Usage

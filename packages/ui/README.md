@@ -84,6 +84,7 @@ The package ships TypeScript source with no build step.
   `repairDiagrams={false}` opts one message out, as a streaming reply does.
 - `ai/message-response` also takes `onLinkClick({ href, event })`, `messageId` for the repair handler, and `breaks` to keep a newline as a line break.
 - `ai/message-response` `localImage`: a `ComponentType<LocalImageProps>` that renders a markdown image whose source is not a web URL (a sandbox path such as `/atlas/home/...` or `$ATLAS_CONTEXT_DIR/...`). It gets the raw `path` and `alt`. Without it, such images fall back to Streamdown's "Image not available".
+- `ai/mcp-server-mark`: `McpServerMark({ server, icon })` draws an MCP server's icon, or a letter tile when the server has none. `server` is the roster name. `icon` takes the `light`, `dark`, `lightEdge` and `darkEdge` fields of the server's icon.
 
 - `ai/image-zoom`: `ImageZoom({ src, alt })` shows one image centred and fitted to its container. Wheel or trackpad pinch zooms at the cursor, a drag pans, a touch pinch zooms, and a double-click toggles fit and 250%. `+`, `-` and `0` work while the stage has focus. A floating toolbar offers zoom out, the level, zoom in and fit. Zoom runs from fit (100%) to 800%, panning stops at the image edges, and a new `src` resets to fit.
 

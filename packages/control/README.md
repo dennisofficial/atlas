@@ -25,12 +25,12 @@ a thread's event log.
 
 ## Entry points
 
-| Import                           | Use it for                                                                  |
-| -------------------------------- | --------------------------------------------------------------------------- |
-| `@dltech/atlas-control`          | `ControlPlane`, the store port, the refusal kinds and the routine service.  |
-| `@dltech/atlas-control/postgres` | The Postgres store, `threadOwnerOf` and the session write and view helpers. |
-| `@dltech/atlas-control/testing`  | `InMemoryControlStore`, the conformance suites and the fake content stores. |
-| `@dltech/atlas-control/s3`       | The S3 change and context content stores, and the settings of each.         |
+| Import                           | Use it for                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-control`          | `ControlPlane`, the store port, the refusal kinds and the routine service.                  |
+| `@dltech/atlas-control/postgres` | The Postgres store, `threadOwnerOf`, `NO_EXPIRY_AT` and the session write and view helpers. |
+| `@dltech/atlas-control/testing`  | `InMemoryControlStore`, the conformance suites and the fake content stores.                 |
+| `@dltech/atlas-control/s3`       | The S3 change and context content stores, and the settings of each.                         |
 
 ## Capabilities
 
@@ -41,10 +41,12 @@ a thread's event log.
 - `archiveSpawned({ fromSessionId, sessionId })`: archive a settled session the caller spawned and
   record `session-archived` in its inbox. Returns a `SpawnedArchive`.
 - `listSessions`, `listSessionDigests`, `countSessionBuckets`, `readSession`, `sessionsOf`,
-  `readSessionBusy`. A digest listing can filter on archived, a title search and a keyset cursor.
-  `listSessionDigests` adds each session's view only when `withView` is true. Pass a `timings`
-  from `emptyDigestTimings()` to get the phase times of the call.
-- A list never rebuilds a view inside its own transaction. A session whose stored view is stale (null or another `foldKey`) is listed with `view: null` and `timings.staleRows` counts it. The plane then catches each stale session up in the background, one session per transaction, with no timer, and announces it so the sessions stream pushes the caught-up row. `viewCatchUpIdle()` settles that work. A failed catch-up reaches `ControlPlaneParams.onViewCatchUpFailure` and leaves the row stale for the next list.
+  `readSessionBusy`. `ControlSessionRow` and `ControlSessionDigest` are the rows that `listSessions`
+  and `listSessionDigests` return.
+- A digest listing filters on the archived state, on a search of the title and the first message,
+  and on a keyset cursor. `listSessionDigests` adds each session's view only when `withView` is
+  true. Pass a `timings: DigestTimings` from `emptyDigestTimings()` to get the phase times.
+- A list never rebuilds a view inside its own transaction. A session whose stored view is stale (null or another `foldKey`) is listed with `view: null` and `timings.staleRows` counts it. The plane then catches each stale session up in the background, one session per transaction, with no timer, and announces it so the sessions stream pushes the caught-up row. `viewCatchUpIdle()` settles that work. A failed catch-up reaches `ControlPlaneParams.onViewCatchUpFailure` as a `ViewCatchUpFailure` and leaves the row stale for the next list.
 - `readMarkReadSnapshot({ sessionId })`: the `MarkReadSnapshot` (`readSeq`, `lastTurnSeq`, `headSeq`, `waiting`) of one session in one transaction, without the branch, pull request or sandbox reads of a digest. `readDigestPullRequest({ sessionId })`: only the `pullRequest` field of that session's digest view.
 - `spawnPeer`, `messagePeer`, `reportToSpawner`, `podSessionsPlaced`, `podPeersPlaced`.
 - `setSandboxInstanceId`, `setSandboxStatus`, `recordPodDesired`, `recordPodApplied`,

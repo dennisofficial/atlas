@@ -47,7 +47,8 @@ reaches the API through this package. No client imports `apps/api`.
 ### Follow a session
 
 - `sessionStreamTransport({ client, surface?, handleUnauthorized? })`: returns a
-  `SessionStreamTransport`. The `follow` call takes `sessionId`, `threadId?`, `afterSeq?`,
+  `SessionStreamTransport`. The transport adds its `surface` to every `follow` input. The `follow`
+  call takes `sessionId`, `threadId?`, `afterSeq?`,
   `afterHash?`, `tailViewKey?`, `cache?` (`EStreamCacheOutcome`), `hydrateMs?`, `writeFailures?`, `degraded?`, `skippedEvents?` and `unreadableBase?`, and it resumes from a sequence and hash. Cache telemetry is forwarded unchanged. `list(handlers)`
   follows the session list. `events({ sessionId, threadId?, afterSeq, limit })` reads one page of
   older events, and returns the events and the next sequence.

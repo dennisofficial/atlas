@@ -19,7 +19,7 @@ Puts the instruction files into the system prompt of each step. The plugin reads
 
 | Import                                   | Use it for                                                                   |
 | ---------------------------------------- | ---------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-instructions/core` | `instructionsCoreSlots`: empty event, view and command lists.                |
+| `@dltech/atlas-plugin-instructions/core` | `instructionsCoreSlots`: the nested host view, with no events or commands.   |
 | `@dltech/atlas-plugin-instructions/pod`  | `instructionsPodOf(options)`, the resource, the hooks and the block headers. |
 
 ## Capabilities

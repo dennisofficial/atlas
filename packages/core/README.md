@@ -140,6 +140,12 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   and how the step ended.
 - `BOOT_STEP_ORDER`: the seven steps in order. Settings comes before setup.
 
+### Cap a pod's disk
+
+- `agent37MaxDiskGbOf(shape)`, `agent37ShapesForDiskGb(diskGb)`: the largest disk that Agent37
+  accepts for a pod shape, 60 GB on 2 vCPU and 4 GB and 100 GB on every larger shape, and the
+  shapes that hold a given disk.
+
 ### Name a file a spawn attaches
 
 - `SpawnFile`: one file a spawn hands to the child, `{path, base64}`: any bytes, text or binary.

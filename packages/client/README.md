@@ -248,7 +248,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
 - `SessionWindow`, `applyPage`, `applyPageOutcome`, `RENDER_LIMIT`, `OLDER_PAGE`: the paged window.
 - `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`.
-- `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf(status)`, `sessionStateLineOf(snapshot)`: the work state of a session, and the line that names a wait, failure or lost connection.
+- `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf(status)`, `sessionStateLineOf(snapshot)`, `canReconnectOf(snapshot)`: the work state of a session, the line that names a wait, failure or lost connection, and whether a reconnect can start.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live
   step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite. A tool-input block
   (`EStreamBlockKind.ToolInput`, named by `tool`) becomes a live call whose partial input fills in,
@@ -268,8 +268,30 @@ The headless client library that web, the TUI and the mobile app share.
 - `listSubscriptions({ channel })`, `subscribeTo(args)`, `setSubscriptionStatus(args)`,
   `unsubscribeFrom(args)`, `readGitChanges({ channel, scope })`: the requests on a `RequestChannel`.
 - `EConnectionView`, `ConnectionView`: the state and detail of the pod link. `wakesOnSend(state)` says that a send wakes the sandbox. `isTransitioning(state)` says that a spinner shows.
+- `ECapability`, `supports({ capabilities, capability })`: what the attached serve advertises, which `RemoteDeltaChannel.capabilities()` gives once it is ready. Hide a feature that the serve does not advertise.
 - `startShell`, `readShellOutput`, `killShell`, `stopService`, `restartService`, `listDeclaredServices`, `ensureDeclaredServices`, `readServiceLog`, `openTerminal`: the shell, service and terminal requests on a channel. Each takes named arguments with a `channel`.
 - `EClientRequest`, `ChannelSignal`, `StepSignal`, `TurnOutcome`: the request names, the signals and a turn's outcome.
+
+### Read a tool call
+
+- `classify({ call, cwd })`: the `Classification` of one tool call. It gives the `EToolClass`, the
+  `EGather` clause the call joins, the `line` a row shows, the `alone` label for a row with no
+  column beside it, the `note` and `metric` measure, the `EDetail` renderer and the `failed` flag.
+  An MCP call also gives `mcp`: the `server` and `tool` as shown, and the `key` the roster uses.
+- `segmentsOf({ calls, cwd })`, `sentenceOf(reads)`, `measureOfSentence(reads)`, `runLabel(calls)`:
+  the rows of a run of calls, the sentence its gathered calls make, the total that sentence adds up,
+  and the label of its first row, or `WORKING` while no call settled. `CLAUSES`, `Read` and
+  `Segment` are the words and types.
+- `mcpToolOf(name)`, `toolLabelOf(tool)`, `McpTool`: the server and tool in a
+  `mcp__<server>__<tool>` name, and a tool name as a sentence.
+- `imageOf(call)`, `imageSummary({ call, cwd })`, `humanBytes(byteLength)`, `ReadImage`: the picture
+  a call read, its one-line summary and a byte count. `isMemoryTool(name)` says whether a call is a
+  memory tool.
+- `inputOf(call)`, `outputOf(call)`, `str(value)`, `num(value)`, `strings(value)`, `records(value)`:
+  one part of a call's input or output. `detailOf(call)`, `commandLines(call)`, `commandLabel(call)`,
+  `targetOf({ call, cwd })`, `writtenContentOf(call)`, `dictatedContentOf(call)`, `diffOf(call)`,
+  `diffStatOf(call)`, `reasonOf(call)`, `relativise(path, cwd)`, `hostOf(url)`: the text that a row
+  shows for the call.
 
 ### Build the transcript
 
@@ -288,8 +310,10 @@ The headless client library that web, the TUI and the mobile app share.
 - `entryKeyOf({ eventId, part })`, `eventIdOfEntryKey(key)`: the key of one part of an event's
   entries, and the event id back from a key.
 - `turnFoldSpanOf({ parts, running })`: where an ended agent turn folds, as a `TurnFoldSpan`
-  (`bodyLength`, `startedAt?`, `endedAt?`, `durationMs`, `files`), or null while it must stay open.
-  `parts` is a `TurnPart` list, discriminated by `ETurnPart` (Work, Message, Images).
+  (`bodyLength`, `shownWhenFolded`, `startedAt?`, `endedAt?`, `durationMs`, `files`), or null while it
+  must stay open. `shownWhenFolded` names the body parts that stay out of the fold: every image, and
+  the message that follows an image. `parts` is a `TurnPart` list, discriminated by `ETurnPart`
+  (Work, Message, Images).
 - `editStatOf(call)`: one file-changing `ToolCall` as an `EditStat` (`path`, `added`, `removed`), or
   null. `filesChangedOf(edits)`: the `FilesChanged` summary (`count`, `added`, `removed`) of a turn's
   edits. `isUnsettledCall(call)`: a call that is still pending or awaits approval.

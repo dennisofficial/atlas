@@ -6,7 +6,8 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 
 - The two tools `operator_input` and `operator_shell_input`.
 - The request schema: the `input` kind and the `shell` kind.
-- The events `operator-input-asked` and `operator-input-settled`.
+- The legacy events `operator-input-asked` and `operator-input-settled`, which only a replay of an
+  older log lists.
 - The transcript fold that pairs the ask with its outcome and draws the card.
 - The answer payload that the client posts back: a sealed value, or a cancel.
 - The prompt fragment that tells the model to ask instead of guess.
@@ -57,10 +58,13 @@ calls it by name. `operator_input` is never deferred.
 
 ### Core tier (`operatorCoreSlots`)
 
-| Kind  | Name                     | What it adds                                  |
-| ----- | ------------------------ | --------------------------------------------- |
-| Event | `operator-input-asked`   | The thread holds a question for the operator. |
-| Event | `operator-input-settled` | The question ended with one outcome.          |
+No code records these two events. The ask card and the pending request come from the tool call and
+its result.
+
+| Kind  | Name                     | What it adds                            |
+| ----- | ------------------------ | --------------------------------------- |
+| Event | `operator-input-asked`   | A question that an older log recorded.  |
+| Event | `operator-input-settled` | The outcome that an older log recorded. |
 
 ### Client tier (`operatorClient`)
 

@@ -7,7 +7,7 @@
 - `plugins/skills`: "five built-in skills" matches `src/pod/builtin.generated.ts:24-44`.
 - `plugins/sessions`: "32 files, 2 MB each, 4 MB in all" are decimal units (`packages/core/src/paths/context-files.ts:1-3`).
 - `plugins/memory`: description "at most 200 characters" is the tool limit (`src/pod/write.ts:21-22`). The zod schema allows 300.
-- `plugins/mcp`: `mcpServerPort()` in the example is the real caller (`apps/api/src/agent/registered-plugins.ts:119`).
+- `plugins/mcp`: `mcpServerPort()` in the example is the real caller (`apps/api/src/agent/configured-pods.ts:41`).
 - `plugins/crew`, `packages/host`: the grouped sub-agent wake text is correct (`packages/core/src/agents/ending-hold.ts:47-65`).
 - `packages/core`: "the nine phases" matches `EHookPhase` (`src/hooks/hooks.ts:16-26`).
 - `packages/plugin-sdk`: `composePlugins` drops `entryFolds`, so "collect them yourself" is correct.
@@ -43,6 +43,13 @@
 - `plugins/services`: only the starting sub-agent gets the ending notice; the mirrored main-thread row has `agentId` (`src/pod/frames.ts:84`).
 - `plugins/mcp`: `mcpRosterRows` is the pod export `rowsOf` (`src/pod/index.ts:104`).
 - `plugins/instructions`: project instructions share the `PersonalInstructions` version (`apps/api/src/agent/control/settings-versions.ts:72-100`).
+- `packages/host`: checkpoint rows keyed by `SessionHolderArgs.foldVersion` agree with `RecordCache`'s `foldKeyOf({views})`; both default to core `sha256Hex` (`packages/core/src/record/checkpoint/key/fold-key.ts:181,191`).
+- `packages/host`: "a failed wake records `inboxHead`" still holds after #3279 (`src/holder/held-inbox.ts:101`).
+- `packages/pods`: the `SandboxProvider` abstract set (`wake`, `stop`, `keepAlive`, `resize`, `delete`, `list`) is right; the other members have base answers.
+- `packages/models`: `CodexModelsCatalogue.readCached()` is left out on purpose; only specs call it.
+- `packages/schedule`: "no occurrence within five years" is exact (`SEARCH_DAYS = 5 * 366`, `src/search.ts:6`).
+- `plugins/instructions`: "100 KiB per file, at most 64 files" (`src/pod/sources.ts:11`, `src/pod/resources.ts:11`).
+- `plugins/quality`: the split guard forbids host, classifier, models and credentials (`scripts/split-guard/rules.ts:48-57`).
 
 ## Runs
 
@@ -88,3 +95,11 @@
 - Corrected 30 READMEs (`packages/db` had no drift). Most fixes: omitted public exports (client settings scopes, core browser-return and naming, control `/postgres` and `/s3`, wire boot and sign-in schemas, pods sandbox names) and wrong signatures (`traceTurn`, `serverObservability`, `mcpServersInputOf`, `createPkcePair`).
 - Wrong claims: host disk grow throttle (10 min), sessions spawn limits (2 MB, 4 MB), instructions `project` option, pods `uniqueScopes`, client `pollUntilSettled`, wire sandbox wrapper.
 - Possible bugs: services `previews-ready` has no producer; services resume can start a `needs` service twice; quality debt nudge gives no indicator; `SUBSCRIPTIONS_VIEW` still unregistered.
+
+### 2026-12-01
+
+- Window: 26 h. 37 changed READMEs. Rotation: `packages/models`, `packages/notifications` (no drift).
+- Corrected 23 READMEs. Most fixes: omitted public exports (core agent37 disk caps, protocol cloud-changed bus, wire MCP icon schemas, client tool-call readers and `ECapability`, ui `McpServerMark`, control row types) and host view slots (instructions, services, shells, skills).
+- Wrong claims: skills suggestion on the first step, mcp `data:` icon rule, wire OAuth `surface`, control title-only search, operator events nothing records, crew worktree drafts, plugin-sdk optional count.
+- Removed host `RecordLoadReport`, `ERecordLoadPath`, `CheckpointWriter` and crew `CrewRoom`.
+- Possible bugs: `SUBSCRIPTIONS_VIEW` still unregistered; `skillSuggestionStateOf` has no caller; host `SessionRuntime.cloudChanged` is set by the host on a factory-built runtime; `previews-ready` has no producer.
