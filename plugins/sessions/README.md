@@ -101,7 +101,7 @@ definePlugin({
   caller's `$ATLAS_CONTEXT_DIR`, by relative name; a symlink is followed and its content is sent.
 - Use `spawn_teammate` for a workstream this session owns. Use `spawn_session` only for work that
   belongs to the operator.
-- `send_message` is never deferred. It refuses an id that names no agent or session of the
+- Every session tool is immediately callable. `send_message` refuses an id that names no agent or session of the
   operator's, and the refusal names the tools that list ids.
 - `archive_session` archives only a session this one spawned: a teammate or a `spawn_session`
   session. Any other session is refused, and so is one that is still working.

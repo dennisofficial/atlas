@@ -53,8 +53,7 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 | Prompt     | `operator.input`       | Tells the model to ask for a secret and not to guess, and never to echo it.           |
 | Child deny | both tools             | A sub-agent cannot ask. It asks the parent thread to run the login.                   |
 
-`operator_shell_input` sets `deferred`, so the model loads its schema with `tool_search` and then
-calls it by name. `operator_input` is never deferred.
+Both tools are immediately callable, so the model can ask on any turn.
 
 ### Core tier (`operatorCoreSlots`)
 
