@@ -113,6 +113,11 @@ export const MessageRowView = ({
             <Markdown value={row.text} selectable renderDiagram={renderDiagram} />
           </InboundBubble>
         )}
+        <MessageAttachments
+          threadId={threadId}
+          sessionId={sessionId}
+          attachments={row.attachments}
+        />
         <MessageRowFooter
           at={row.at}
           align="start"

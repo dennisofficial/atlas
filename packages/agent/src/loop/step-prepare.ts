@@ -12,6 +12,7 @@ import {
   type Assembled,
   type AssemblyPipeline,
   type Event,
+  type EventOfType,
   type ModelPort,
   type RuleContext,
   type RunId,
@@ -78,6 +79,11 @@ type FilesInEvents = {
   current: Set<string>
 }
 
+const carriesFiles = (
+  event: Event,
+): event is EventOfType<'user-said'> | EventOfType<'agent-reported'> =>
+  event.type === 'user-said' || event.type === 'agent-reported'
+
 function filesInEvents({
   events,
   threadId,
@@ -92,7 +98,7 @@ function filesInEvents({
   for (const event of events) {
     if (event.threadId !== threadId) continue
     if (event.type === 'assistant-said') current = new Set()
-    if (event.type !== 'user-said') continue
+    if (!carriesFiles(event)) continue
     const attachments = attachmentsOf(event)
     for (const file of mediaFilesOf(attachments)) {
       if (!seenMedia.has(file.hash)) mediaFiles.push(file)
@@ -187,7 +193,7 @@ async function assembleStep({
       : await laps.time('mediaUrls', () =>
           resolveMediaUrls({
             attachments: events.flatMap((event) =>
-              event.type === 'user-said' ? attachmentsOf(event) : [],
+              carriesFiles(event) ? attachmentsOf(event) : [],
             ),
             threadId: args.threadId,
             resolver,

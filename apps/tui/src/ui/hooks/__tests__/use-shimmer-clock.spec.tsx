@@ -1,10 +1,10 @@
 import { testRender } from '@opentui/react/test-utils'
-import { beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, setSystemTime } from 'bun:test'
 import React, { useState } from 'react'
 
 import { letTimersRun } from '../../__tests__/ticking'
 import { frameSettled } from '../../__tests__/waiting'
-import { useShimmerClock } from '../use-shimmer-clock'
+import { useShimmerClock, subscribeTicker } from '../use-shimmer-clock'
 
 const FRAME_MS = 40
 
@@ -33,6 +33,18 @@ function Hideable(props: { probe: Probe }): React.ReactNode {
   return shown ? <Shimmering label="hideable" /> : <text>gone</text>
 }
 
+const TICK_MS = 1_000
+
+const IDLE_FOR_MS = 30_000
+
+const WAKE_MS = 12_000
+
+function Elapsed(props: { startedAt: string }): React.ReactNode {
+  const now = useShimmerClock({ active: true, intervalMs: TICK_MS })
+  const seconds = Math.floor(Math.max(0, now - Date.parse(props.startedAt)) / 1000)
+  return <text>{`elapsed ${seconds}`}</text>
+}
+
 const mounted = async (node: React.ReactNode) => {
   const setup = await testRender(<box flexDirection="column">{node}</box>, { width: 40, height: 6 })
   globalThis.IS_REACT_ACT_ENVIRONMENT = false
@@ -47,6 +59,8 @@ describe('the shared shimmer clock', () => {
     renders.clear()
     seen.clear()
   })
+
+  afterEach(() => setSystemTime())
 
   it('draws one frame per tick however many components are shimmering', async () => {
     const setup = await mounted(
@@ -117,6 +131,19 @@ describe('the shared shimmer clock', () => {
 
       expect(setup.renderer.getStats().frameCount - before).toBe(0)
       expect(new Set(seen.get('idle')).size).toBe(1)
+    } finally {
+      setup.renderer.destroy()
+    }
+  })
+
+  it('hands a fresh subscriber the current clock after the ticker went idle', async () => {
+    subscribeTicker({ intervalMs: TICK_MS, onTick: () => {} })()
+    const startedAt = new Date(Date.now() + IDLE_FOR_MS - WAKE_MS).toISOString()
+    setSystemTime(new Date(Date.now() + IDLE_FOR_MS))
+
+    const setup = await mounted(<Elapsed startedAt={startedAt} />)
+    try {
+      expect(setup.captureCharFrame()).toContain('elapsed 12')
     } finally {
       setup.renderer.destroy()
     }

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { EAgentRestart } from '../agents/restart'
 import { EAgentStart } from '../agents/start'
 import { EAgentStatus } from '../agents/status'
+import { attachmentSchema } from '../attachments/attachment-schema'
 import { EKilledBy } from '../shells/status'
 import { EModelFallbackReason } from './agent-body'
 import { threadIdSchema } from './ids'
@@ -59,6 +60,7 @@ export const agentEventSchemas = [
     intent: z.string(),
     prose: z.string(),
     senderSessionId: z.string().min(1).optional(),
+    attachments: z.array(attachmentSchema).optional(),
     notice: noticeStampSchema.optional(),
   }),
   z.object({

@@ -3,6 +3,7 @@ import {
   HOLDER_STATE_TYPES,
   INBOX_KIND_EVENT,
   inboxEventPayloadOf,
+  type Attachment,
   type EventBody,
   type EventDraft,
   type RecordBody,
@@ -65,12 +66,17 @@ export const reportKeyOf = (args: { agentId: ThreadId; seq: number }): string =>
 export const endingKeyOf = (args: { agentId: ThreadId; seq: number }): string =>
   `agent-ended:${args.agentId}:${args.seq}`
 
-export const messagePayloadOf = (args: { text: string; clientId?: string | undefined }): string =>
+export const messagePayloadOf = (args: {
+  text: string
+  clientId?: string | undefined
+  attachments?: readonly Attachment[] | undefined
+}): string =>
   JSON.stringify(
     inboxMessageSchema.parse({
       text: args.text,
       via: EMessageOrigin.ParentAgent,
       ...(args.clientId === undefined ? {} : { clientId: args.clientId }),
+      ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
     }),
   )
 

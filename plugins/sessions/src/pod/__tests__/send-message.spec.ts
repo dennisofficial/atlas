@@ -2,7 +2,14 @@ import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
 import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { describe, expect, it } from 'bun:test'
 
-import { toThreadId } from '@dltech/atlas-core'
+import {
+  EContentAccess,
+  EPathForm,
+  EPathPresence,
+  MAX_MESSAGE_UPLOADS,
+  toThreadId,
+  type ActiveWorktree,
+} from '@dltech/atlas-core'
 import {
   EMPTY_ANALYTICS,
   EMPTY_CLASSIFIER,
@@ -79,14 +86,20 @@ const rig = (messages: PodMessages = EMPTY_MESSAGES) => {
   return { ctx }
 }
 
-const invoke = async (args: { ctx: PluginPodContext; input: unknown }) => {
+const invoke = async (args: {
+  ctx: PluginPodContext
+  input: unknown
+  projectDirectory?: string
+  activeWorktree?: ActiveWorktree
+}) => {
   const tool = sessionsPod.tools?.(args.ctx).find((candidate) => candidate.name === 'send_message')
   if (tool === undefined) throw new Error('no send_message tool')
   return tool.invoke({
     input: args.input,
     signal: new AbortController().signal,
     idempotencyKey: 'k',
-    projectDirectory: '/work',
+    projectDirectory: args.projectDirectory ?? '/work',
+    ...(args.activeWorktree === undefined ? {} : { activeWorktree: args.activeWorktree }),
     threadId: toThreadId('t1'),
   })
 }
@@ -139,6 +152,133 @@ describe('send_message', () => {
     expect(outcome).toEqual({ ok: false, reason })
   })
 
+  it('sends the named files with the message', async () => {
+    const messages = fakeMessages({ delivered: true, to: 'p1', queued: false })
+    const { ctx } = rig(messages.port)
+    const outcome = await invoke({
+      ctx,
+      input: { to: 'p1', text: 'the shots are in', files: ['shot.png', 'notes.md'] },
+    })
+
+    expect(messages.calls).toEqual([
+      {
+        method: 'send',
+        args: { to: 'p1', text: 'the shots are in', files: ['/work/shot.png', '/work/notes.md'] },
+      },
+    ])
+    expect(outcome.ok && outcome.output).toEqual({ to: 'p1', queued: false, files: 2 })
+    expect(textOf(outcome)).toBe('Sent to p1. It carries 2 files.')
+  })
+
+  it('resolves a relative file against the project directory, which the daemon does not', async () => {
+    const messages = fakeMessages({ delivered: true, to: 'p1', queued: false })
+    const { ctx } = rig(messages.port)
+    await invoke({
+      ctx,
+      input: { to: 'p1', text: 'the report', files: ['report.pdf'] },
+      projectDirectory: '/repo/.atlas/worktrees/feature',
+    })
+
+    expect(messages.calls).toEqual([
+      {
+        method: 'send',
+        args: {
+          to: 'p1',
+          text: 'the report',
+          files: ['/repo/.atlas/worktrees/feature/report.pdf'],
+        },
+      },
+    ])
+  })
+
+  it('resolves a relative file against the active worktree', async () => {
+    const messages = fakeMessages({ delivered: true, to: 'p1', queued: false })
+    const { ctx } = rig(messages.port)
+    await invoke({
+      ctx,
+      input: { to: 'p1', text: 'the shots', files: ['shots/a.png', './b.png'] },
+      projectDirectory: '/repo',
+      activeWorktree: {
+        path: '/repo/.atlas/worktrees/feature',
+        branch: 'me/x',
+        base: undefined,
+        adopted: false,
+      },
+    })
+
+    expect(messages.calls).toEqual([
+      {
+        method: 'send',
+        args: {
+          to: 'p1',
+          text: 'the shots',
+          files: [
+            '/repo/.atlas/worktrees/feature/shots/a.png',
+            '/repo/.atlas/worktrees/feature/b.png',
+          ],
+        },
+      },
+    ])
+  })
+
+  it('keeps an absolute file as the caller named it', async () => {
+    const messages = fakeMessages({ delivered: true, to: 'p1', queued: false })
+    const { ctx } = rig(messages.port)
+    await invoke({
+      ctx,
+      input: { to: 'p1', text: 'the shot', files: ['/tmp/shot.png'] },
+      projectDirectory: '/repo',
+    })
+
+    expect(messages.calls).toEqual([
+      { method: 'send', args: { to: 'p1', text: 'the shot', files: ['/tmp/shot.png'] } },
+    ])
+  })
+
+  it('says a busy receiver reads the files after its current step', async () => {
+    const messages = fakeMessages({ delivered: true, to: 'a1', queued: true })
+    const { ctx } = rig(messages.port)
+    const outcome = await invoke({ ctx, input: { to: 'a1', text: 'look', files: ['a.log'] } })
+
+    expect(textOf(outcome)).toBe(
+      'Sent to a1. It carries 1 file. It is busy, so it reads the message after its current step.',
+    )
+  })
+
+  it('turns a refusal of the files into the tool reason', async () => {
+    const messages = fakeMessages({ refused: 'shot.png is over the 100 MiB limit' })
+    const { ctx } = rig(messages.port)
+    const outcome = await invoke({
+      ctx,
+      input: { to: 'p1', text: 'look', files: ['shot.png'] },
+    })
+
+    expect(outcome).toEqual({ ok: false, reason: 'shot.png is over the 100 MiB limit' })
+  })
+
+  it('declares the files as paths it reads, and refuses an empty name or too many', () => {
+    const { ctx } = rig()
+    const tool = sessionsPod.tools?.(ctx).find((candidate) => candidate.name === 'send_message')
+    if (tool === undefined) throw new Error('no send_message tool')
+
+    expect(tool.pathFields).toEqual([
+      {
+        field: 'files',
+        presence: EPathPresence.Optional,
+        form: EPathForm.Absolute,
+        content: EContentAccess.Reads,
+      },
+    ])
+    expect(tool.inputSchema.safeParse({ to: 'p1', text: 'x', files: [''] }).success).toBe(false)
+    expect(
+      tool.inputSchema.safeParse({
+        to: 'p1',
+        text: 'x',
+        files: Array.from({ length: MAX_MESSAGE_UPLOADS + 1 }, (_unused, index) => `f${index}`),
+      }).success,
+    ).toBe(false)
+  })
+
   it('is eager, and its description says the message wakes the receiver', () => {
     const { ctx } = rig()
     const tool = sessionsPod.tools?.(ctx).find((candidate) => candidate.name === 'send_message')
@@ -147,5 +287,7 @@ describe('send_message', () => {
     expect(tool?.description).toContain('The message wakes the receiver.')
     expect(tool?.description).toContain('"parent"')
     expect(tool?.description).toContain('It cannot reach the operator')
+    expect(tool?.description).toContain('`files` names files of this sandbox to send with it')
+    expect(tool?.description).toContain('the receiver keeps them after this sandbox is archived')
   })
 })

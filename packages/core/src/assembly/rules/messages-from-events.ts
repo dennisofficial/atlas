@@ -27,7 +27,7 @@ import {
   backgroundShellStillRunningBlock,
 } from './background-shell-block'
 import { attachmentPartsOf, type DeliveryContext } from './attachment-parts'
-import { agentReportedBlock } from './agent-reported-block'
+import { agentReportedContent } from './agent-reported-content'
 import { nudgeBlock } from './nudge-block'
 import { operatorStopBlock, spokenPartsOf } from './operator-stop-block'
 import { podOomBlock } from './pod-oom-block'
@@ -38,7 +38,7 @@ import { sandboxSetupBlock } from './sandbox-setup-block'
 import { sessionArchivedBlock } from './session-archived-block'
 import { serviceEndedBlock } from './service-ended-block'
 import { subscriptionBlock, type SubscriptionLabels } from './subscription-block'
-import { attachedFilesBlock } from './attached-files-block'
+import { attachedFilesBlock, SENDER_ATTACHED } from './attached-files-block'
 import type { UploadPlacement } from '../../uploads/placement'
 import { endingsToldByKill } from './shell-kill-coverage'
 
@@ -151,13 +151,13 @@ function saidContent({
 
   const said = [event.text, ...named].join('\n')
   const from = saidBy(event)
-  const text =
-    from === EMessageOrigin.Operator && event.sender === undefined
-      ? operatorSaid({ text: said })
-      : agentSaid({
-          from: laneNameOf({ origin: from, sender: event.sender?.session }).phrase,
-          text: replyHintOf({ from, sender: event.sender?.session, said }),
-        })
+  const fromOperator = from === EMessageOrigin.Operator && event.sender === undefined
+  const text = fromOperator
+    ? operatorSaid({ text: said })
+    : agentSaid({
+        from: laneNameOf({ origin: from, sender: event.sender?.session }).phrase,
+        text: replyHintOf({ from, sender: event.sender?.session, said }),
+      })
 
   return [
     { type: 'text', text },
@@ -166,7 +166,12 @@ function saidContent({
       : [
           {
             type: 'text' as const,
-            text: attachedFilesBlock({ uploads, mediaFiles, placements }),
+            text: attachedFilesBlock({
+              uploads,
+              mediaFiles,
+              placements,
+              intro: fromOperator ? undefined : SENDER_ATTACHED,
+            }),
           },
         ]),
     ...shown,
@@ -405,7 +410,7 @@ function walkEvents({
 
     if (event.type === 'agent-reported') {
       groups.push({
-        message: { role: 'user', content: [{ type: 'text', text: agentReportedBlock(event) }] },
+        message: { role: 'user', content: agentReportedContent({ event, delivery }) },
         origin: originOf(event),
       })
       continue

@@ -77,6 +77,7 @@ export type NoticeRow = {
   tone: ENoticeTone
   working?: true
   copyText?: string
+  attachments?: readonly Attachment[]
 }
 
 export type ImagesRow = {

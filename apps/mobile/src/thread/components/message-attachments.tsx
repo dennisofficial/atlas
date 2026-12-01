@@ -5,25 +5,26 @@ import { Image } from 'expo-image'
 import { FileText } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
-import { type AttachmentView, viewsOf } from '../attachment-views'
+import { type AttachmentView, sourceOf, viewsOf } from '../attachment-views'
 import { describeBytes } from '../composer/attachment-plan'
 import { openPhoto } from '../photos/open-photo'
+import { openFile, openStoredFile } from '../files/open-file'
+import { useAuth } from '../../auth/auth-provider'
 import { useAttachmentSources } from './use-attachment-sources'
 
 const THUMB = 104
 
-const FileChip = ({ view }: { view: AttachmentView }) => {
+const FileChip = ({ view, onOpen }: { view: AttachmentView; onOpen: () => void }) => {
   const theme = useTheme()
-  return (
-    <View
-      style={[
-        styles.file,
-        {
-          backgroundColor: withAlpha({ color: theme.foreground, alpha: 0.04 }),
-          borderColor: withAlpha({ color: theme.foreground, alpha: 0.12 }),
-        },
-      ]}
-    >
+  const surface = [
+    styles.file,
+    {
+      backgroundColor: withAlpha({ color: theme.foreground, alpha: 0.04 }),
+      borderColor: withAlpha({ color: theme.foreground, alpha: 0.12 }),
+    },
+  ]
+  const content = (
+    <>
       <FileText size={16} color={theme.mutedForeground} />
       <View style={styles.fileText}>
         <Text size={ETextRole.Xs} numberOfLines={1} ellipsizeMode="middle">
@@ -33,7 +34,18 @@ const FileChip = ({ view }: { view: AttachmentView }) => {
           {describeBytes(view.size)}
         </Text>
       </View>
-    </View>
+    </>
+  )
+  if (view.uri === undefined) return <View style={surface}>{content}</View>
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${view.name}`}
+      onPress={onOpen}
+      style={({ pressed }) => [surface, pressed ? styles.pressed : null]}
+    >
+      {content}
+    </Pressable>
   )
 }
 
@@ -48,6 +60,22 @@ export const MessageAttachments = ({
 }) => {
   const sources = useAttachmentSources({ threadId, sessionId, attachments })
   const views = viewsOf({ attachments, sources })
+  const { api } = useAuth()
+  const attachmentOf = new Map(attachments.map((attachment) => [attachment.id, attachment]))
+
+  const handleOpen = (view: AttachmentView): void => {
+    const attachment = attachmentOf.get(view.id)
+    const source = attachment === undefined ? undefined : sourceOf(attachment)
+    if (source?.kind !== 'fetch' || threadId === undefined || api === undefined) {
+      openFile(view.uri)
+      return
+    }
+    const pathname = source.pathname
+    void openStoredFile(async () => {
+      const reply = await api.composerUploads.download.mutate({ threadId, pathname })
+      return reply.found ? reply.downloadUrl : undefined
+    })
+  }
 
   if (views.length === 0) return null
   const images = views.filter((view) => view.image && view.uri !== undefined)
@@ -85,7 +113,7 @@ export const MessageAttachments = ({
       {files.length === 0 ? null : (
         <View style={styles.files}>
           {files.map((view) => (
-            <FileChip key={view.key} view={view} />
+            <FileChip key={view.key} view={view} onOpen={() => handleOpen(view)} />
           ))}
         </View>
       )}
@@ -123,5 +151,8 @@ const styles = StyleSheet.create({
   fileText: {
     flexShrink: 1,
     gap: space(0.5),
+  },
+  pressed: {
+    opacity: 0.8,
   },
 })

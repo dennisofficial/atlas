@@ -9,6 +9,7 @@ import * as Clipboard from 'expo-clipboard'
 
 import { ENoticeTone, type NoticeRow } from '../rows'
 import { AgentOpenLink } from './agent-open-link'
+import { MessageAttachments } from './message-attachments'
 
 const COPY_REPORT = 'Copy report'
 
@@ -21,10 +22,14 @@ const toneOf = (tone: ENoticeTone): EHarnessNoticeTone => {
 
 export const NoticeRowView = ({
   row,
+  threadId,
+  sessionId,
   agentId,
   onOpenAgent,
 }: {
   row: NoticeRow
+  threadId: string | undefined
+  sessionId: string | undefined
   agentId?: string | undefined
   onOpenAgent?: ((agentId: string) => void) | undefined
 }) => {
@@ -47,6 +52,13 @@ export const NoticeRowView = ({
         body={row.body}
         working={row.working === true}
       />
+      {row.attachments === undefined ? null : (
+        <MessageAttachments
+          threadId={threadId}
+          sessionId={sessionId}
+          attachments={row.attachments}
+        />
+      )}
       {copyText === undefined ? null : (
         <Button
           label={COPY_REPORT}

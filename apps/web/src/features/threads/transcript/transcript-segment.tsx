@@ -3,6 +3,7 @@
 import { memo } from 'react'
 
 import { AgentMessage } from '@dltech/atlas-ui/ai/message'
+import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
 import { Reasoning } from '@dltech/atlas-ui/ai/reasoning'
 import { WorkSummary } from '@dltech/atlas-ui/ai/work-summary'
 import { eventIdOfEntryKey, formatElapsed, messageTimeOf } from '@dltech/atlas-client/transcript'
@@ -12,6 +13,8 @@ import { isSameItem } from '../data/same-item'
 import { ETranscriptKind } from '../data/transcript'
 import { ESegmentKind, type Segment, type WorkItem as WorkItemData } from '../data/transcript-turns'
 import { workStopped } from '../data/work-stopped'
+import { useAttachmentViews } from '../data/use-attachment-views'
+import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { StoppedLine, workResume, type TranscriptResume } from './stopped-line'
 import { TranscriptMarkdown } from './transcript-markdown'
 import { TranscriptToolPicture } from './transcript-tool-picture'
@@ -62,6 +65,11 @@ export function SegmentView({
 }) {
   const messageId =
     segment.kind === ESegmentKind.Message ? eventIdOfEntryKey(segment.item.id) : null
+  const panel = useOptionalThreadPanel()
+  const attachments = useAttachmentViews({
+    sessionId: panel?.threadId,
+    attachments: segment.kind === ESegmentKind.Message ? segment.item.attachments : undefined,
+  })
   if (segment.kind === ESegmentKind.Message) {
     const { item } = segment
     return (
@@ -81,6 +89,7 @@ export function SegmentView({
           >
             {item.text}
           </TranscriptMarkdown>
+          <MessageAttachments attachments={attachments} />
         </AgentMessage>
         {item.stopped === true ? (
           <StoppedLine resume={item.resume ?? null} action={resume} />

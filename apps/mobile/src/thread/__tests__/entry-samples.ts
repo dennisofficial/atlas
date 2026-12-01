@@ -27,6 +27,7 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     text: 'from the parent',
     sender: 'parent',
     senderSessionId: null,
+    attachments: [],
   },
   [EEntryKind.ModelSaid]: {
     kind: EEntryKind.ModelSaid,
@@ -133,6 +134,7 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     agentId: 'ag_1',
     agentType: 'explore',
     report: 'halfway',
+    attachments: [],
   },
   [EEntryKind.TldrWritten]: {
     kind: EEntryKind.TldrWritten,

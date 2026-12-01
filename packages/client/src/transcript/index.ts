@@ -1,4 +1,5 @@
 export * from './agent-answers'
+export * from './attachment-sources'
 export * from './agent-ended-line'
 export * from './agent-status'
 export * from './derive-transcript'

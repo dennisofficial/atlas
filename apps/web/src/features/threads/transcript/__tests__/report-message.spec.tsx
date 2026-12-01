@@ -2,6 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
 
+import { EAttachmentStore } from '@dltech/atlas-core'
 import { ETranscriptKind, type ReportItem, type TranscriptRow } from '../../data/transcript-items'
 import { ETurnKind, type Turn } from '../../data/transcript-turns'
 import { TurnView, type TranscriptActions } from '../transcript-turn'
@@ -160,6 +161,28 @@ describe('TurnView report routing', () => {
     expect(document.body.textContent).toContain('the sandbox went away')
   })
 
+  it('shows the files a report came with in its expanded body', async () => {
+    const withFile: ReportItem = {
+      ...report,
+      attachments: [
+        {
+          id: 'up_1',
+          name: 'build.log',
+          mediaType: 'text/plain',
+          size: 24,
+          content: { store: EAttachmentStore.Upload, uploadId: 'up_1', pathname: 'a/build.log' },
+        },
+      ],
+    }
+    await mountTurn(reportTurn(withFile))
+
+    expect(document.body.textContent).not.toContain('build.log')
+
+    await click(buttonNamed('explore, vault audit reported'))
+
+    expect(document.body.textContent).toContain('build.log')
+  })
+
   it('keeps the full card for a teammate report', async () => {
     const openAgent = mock((_id: string) => undefined)
     await mountTurn(reportTurn(teammate), { ...ACTIONS, openAgent })
@@ -168,6 +191,25 @@ describe('TurnView report routing', () => {
     expect(document.body.textContent).toContain('History rewrite is done')
     expect(buttonNamed('Open in Agents')).toBeUndefined()
     expect(openAgent).not.toHaveBeenCalled()
+  })
+
+  it('shows the files a teammate report came with on its card', async () => {
+    const withFile: ReportItem = {
+      ...teammate,
+      attachments: [
+        {
+          id: 'up_2',
+          name: 'rewrite-plan.md',
+          mediaType: 'text/markdown',
+          size: 40,
+          content: { store: EAttachmentStore.Upload, uploadId: 'up_2', pathname: 'a/plan.md' },
+        },
+      ],
+    }
+    await mountTurn(reportTurn(withFile))
+
+    expect(captionText()).toBe('From Rewrite: foundation contracts')
+    expect(document.body.textContent).toContain('rewrite-plan.md')
   })
 
   it('leaves a message from a detached session as a card', async () => {

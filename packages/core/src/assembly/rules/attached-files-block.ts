@@ -49,20 +49,28 @@ function lineOf({
   return `- ${path} (${sizeLabel(file.size)}, ${file.mediaType})`
 }
 
+const OPERATOR_ATTACHED = 'The operator attached these files:'
+
+export const SENDER_ATTACHED = 'The sender attached these files:'
+
 export function attachedFilesBlock({
   uploads,
   mediaFiles,
   placements,
+  named = [],
+  intro = OPERATOR_ATTACHED,
 }: {
   uploads: readonly SaidUpload[]
   mediaFiles: readonly SaidMediaFile[]
   placements: ReadonlyMap<string, UploadPlacement> | undefined
+  named?: readonly string[] | undefined
+  intro?: string | undefined
 }): string {
   const files = [...uploads.map(uploadFileOf), ...mediaFiles.map(mediaFileOf)]
-  const lines = files.map((file) => lineOf({ file, placements }))
+  const lines = [...files.map((file) => lineOf({ file, placements })), ...named]
   return systemContext({
     slot: 'uploads',
     key: 'uploads',
-    content: ['The operator attached these files:', ...lines].join('\n'),
+    content: [intro, ...lines].join('\n'),
   })
 }

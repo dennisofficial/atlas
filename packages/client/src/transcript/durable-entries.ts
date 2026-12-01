@@ -126,6 +126,7 @@ export function durableEntries(args: {
           text: event.text,
           sender: agentSenderOf(event),
           senderSessionId: event.sender?.session ?? null,
+          attachments: attachmentsOfSaid(event),
         },
       ]
     }

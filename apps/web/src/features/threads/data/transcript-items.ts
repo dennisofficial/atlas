@@ -70,6 +70,7 @@ export type TranscriptItem = Timed &
         stopped?: true
         resume?: ResumePoint | null
         sender?: string
+        attachments?: readonly Attachment[]
       }
     | {
         kind: ETranscriptKind.Thought
@@ -156,6 +157,7 @@ function textItemOf(args: {
         text: entry.text,
         streaming: false,
         sender: senderLabelOf({ entry, sessionNameOf: args.sessionNameOf }),
+        ...(entry.attachments.length === 0 ? {} : { attachments: entry.attachments }),
       }
     case EEntryKind.ModelSaid:
       return entry.muted || entry.text.trim().length === 0

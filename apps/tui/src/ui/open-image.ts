@@ -49,6 +49,23 @@ function tempFileFor(args: { image: OpenableImage; data: string }): string {
   return target
 }
 
+export function openTarget(args: {
+  target: string
+  spawn?: Spawner
+  platform?: NodeJS.Platform
+}): boolean {
+  try {
+    const command = openerCommand({
+      platform: args.platform ?? process.platform,
+      target: args.target,
+    })
+    ;(args.spawn ?? detachedSpawn)(command)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function openImage(args: {
   image: OpenableImage
   spawn?: Spawner
@@ -63,12 +80,11 @@ export function openImage(args: {
           ? null
           : tempFileFor({ image, data: image.data })
     if (target === null) return false
-    const command = openerCommand({
-      platform: args.platform ?? process.platform,
+    return openTarget({
       target,
+      ...(args.spawn === undefined ? {} : { spawn: args.spawn }),
+      ...(args.platform === undefined ? {} : { platform: args.platform }),
     })
-    ;(args.spawn ?? detachedSpawn)(command)
-    return true
   } catch {
     return false
   }
