@@ -4,9 +4,9 @@ export const DARK_BACKGROUND: Rgb = { r: 0x25, g: 0x25, b: 0x25 }
 
 export const LIGHT_BACKGROUND: Rgb = { r: 0xf2, g: 0xf2, b: 0xf2 }
 
-export const BLENDS_BELOW = 1.5
+export const VISIBLE_CONTRAST_FROM = 1.5
 
-const OPAQUE_FROM = 128
+export const BLENDS_BELOW_SHARE = 0.1
 
 const channelLuminance = (value: number): number => {
   const unit = value / 255
@@ -24,27 +24,7 @@ const contrastRatioOf = (first: Rgb, second: Rgb): number => {
   return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05)
 }
 
-const medianOf = (values: number[]): number => {
-  const sorted = [...values].sort((left, right) => left - right)
-  const middle = Math.floor(sorted.length / 2)
-  const high = sorted[middle] ?? 1
-  if (sorted.length % 2 === 1) return high
-  return ((sorted[middle - 1] ?? high) + high) / 2
-}
-
 export type RasterImage = { width: number; height: number; rgba: Uint8Array }
-
-const isSilhouetteEdge = (args: RasterImage & { x: number; y: number }): boolean => {
-  const { width, height, rgba, x, y } = args
-  if (x === 0 || y === 0 || x === width - 1 || y === height - 1) return true
-  const alphaAt = (px: number, py: number) => rgba[(py * width + px) * 4 + 3] ?? 0
-  return (
-    alphaAt(x - 1, y) < OPAQUE_FROM ||
-    alphaAt(x + 1, y) < OPAQUE_FROM ||
-    alphaAt(x, y - 1) < OPAQUE_FROM ||
-    alphaAt(x, y + 1) < OPAQUE_FROM
-  )
-}
 
 const compositedOver = (args: { rgba: Uint8Array; offset: number; background: Rgb }): Rgb => {
   const { rgba, offset, background } = args
@@ -58,22 +38,21 @@ const compositedOver = (args: { rgba: Uint8Array; offset: number; background: Rg
   }
 }
 
-/** Median WCAG contrast of the opaque silhouette edge against a page background, 1 meaning identical. */
-export const edgeContrastOf = (args: RasterImage & { background: Rgb }): number => {
-  const ratios: number[] = []
-  for (let y = 0; y < args.height; y += 1) {
-    for (let x = 0; x < args.width; x += 1) {
-      const offset = (y * args.width + x) * 4
-      if ((args.rgba[offset + 3] ?? 0) < OPAQUE_FROM) continue
-      if (!isSilhouetteEdge({ ...args, x, y })) continue
-      const over = compositedOver({ rgba: args.rgba, offset, background: args.background })
-      ratios.push(contrastRatioOf(over, args.background))
-    }
+/** Alpha-weighted share of an icon's pixels that stand out from a page background, 0 for an image with no opaque pixel. */
+export const visibleShareOf = (args: RasterImage & { background: Rgb }): number => {
+  let weight = 0
+  let visible = 0
+  for (let offset = 0; offset < args.width * args.height * 4; offset += 4) {
+    const alpha = args.rgba[offset + 3] ?? 0
+    if (alpha === 0) continue
+    weight += alpha
+    const over = compositedOver({ rgba: args.rgba, offset, background: args.background })
+    if (contrastRatioOf(over, args.background) >= VISIBLE_CONTRAST_FROM) visible += alpha
   }
-  return ratios.length === 0 ? 1 : medianOf(ratios)
+  return weight === 0 ? 0 : visible / weight
 }
 
-export type MeasuredIcon = { file: string; contrast: { light: number; dark: number } }
+export type MeasuredIcon = { file: string; visibleShare: { light: number; dark: number } }
 
 export type ThemedIcon = { light: string; dark: string; lightEdge?: true; darkEdge?: true }
 
@@ -82,7 +61,8 @@ enum ETheme {
   Dark = 'dark',
 }
 
-const blendsIn = (icon: MeasuredIcon, theme: ETheme): boolean => icon.contrast[theme] < BLENDS_BELOW
+const blendsIn = (icon: MeasuredIcon, theme: ETheme): boolean =>
+  icon.visibleShare[theme] < BLENDS_BELOW_SHARE
 
 const pickedFor = (args: {
   own: MeasuredIcon | undefined

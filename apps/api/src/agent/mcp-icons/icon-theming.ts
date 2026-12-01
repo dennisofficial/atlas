@@ -1,7 +1,7 @@
 import {
   DARK_BACKGROUND,
   LIGHT_BACKGROUND,
-  edgeContrastOf,
+  visibleShareOf,
   themedIconOf,
   type MeasuredIcon,
   type ThemedIcon,
@@ -14,7 +14,7 @@ export type IconBytes = { bytes: Uint8Array; mediaType: EIconMediaType }
 
 export type IconBytesLoader = (file: string) => Promise<IconBytes | undefined>
 
-const UNMEASURED_CONTRAST = { light: Number.POSITIVE_INFINITY, dark: Number.POSITIVE_INFINITY }
+const UNMEASURED_SHARE = { light: 1, dark: 1 }
 
 const measuredOf = async (args: {
   file: string | null
@@ -23,12 +23,12 @@ const measuredOf = async (args: {
   if (args.file === null) return undefined
   const stored = await args.load(args.file)
   const image = stored === undefined ? undefined : pixelsOf(stored)
-  if (image === undefined) return { file: args.file, contrast: UNMEASURED_CONTRAST }
+  if (image === undefined) return { file: args.file, visibleShare: UNMEASURED_SHARE }
   return {
     file: args.file,
-    contrast: {
-      light: edgeContrastOf({ ...image, background: LIGHT_BACKGROUND }),
-      dark: edgeContrastOf({ ...image, background: DARK_BACKGROUND }),
+    visibleShare: {
+      light: visibleShareOf({ ...image, background: LIGHT_BACKGROUND }),
+      dark: visibleShareOf({ ...image, background: DARK_BACKGROUND }),
     },
   }
 }

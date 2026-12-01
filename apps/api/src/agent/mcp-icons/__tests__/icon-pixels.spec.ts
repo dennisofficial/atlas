@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { edgeContrastOf, LIGHT_BACKGROUND } from '@dltech/atlas-plugin-mcp/core'
+import { LIGHT_BACKGROUND, visibleShareOf } from '@dltech/atlas-plugin-mcp/core'
 
 import { EIconMediaType } from '../icon-files'
 import { pixelsOf } from '../icon-pixels'
@@ -30,10 +30,10 @@ describe('pixelsOf', () => {
       expect(blue).toBeGreaterThan(green + 30)
     })
 
-    it(`reads the same contrast from a ${sample.mediaType} tile`, () => {
+    it(`reads a fully visible share from a ${sample.mediaType} tile`, () => {
       const image = pixelsOf(sample)
       if (image === undefined) throw new Error('did not decode')
-      expect(edgeContrastOf({ ...image, background: LIGHT_BACKGROUND })).toBeGreaterThan(2)
+      expect(visibleShareOf({ ...image, background: LIGHT_BACKGROUND })).toBe(1)
     })
   }
 

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
-  BLENDS_BELOW,
+  BLENDS_BELOW_SHARE,
   DARK_BACKGROUND,
   LIGHT_BACKGROUND,
-  edgeContrastOf,
   themedIconOf,
+  VISIBLE_CONTRAST_FROM,
+  visibleShareOf,
   type Rgb,
 } from '..'
 
@@ -28,102 +29,123 @@ const imageOf = (args: {
 const tileOf = (colour: readonly [number, number, number]) =>
   imageOf({ width: 8, height: 8, pixelAt: () => [colour[0], colour[1], colour[2], 255] })
 
-const contrastOf = (image: ReturnType<typeof imageOf>, background: Rgb) =>
-  edgeContrastOf({ ...image, background })
+const shareOf = (image: ReturnType<typeof imageOf>, background: Rgb) =>
+  visibleShareOf({ ...image, background })
 
-describe('edgeContrastOf', () => {
-  it('measures a black full-bleed tile against both backgrounds', () => {
-    const black = tileOf([0, 0, 0])
-    expect(contrastOf(black, DARK_BACKGROUND)).toBeCloseTo(1.37, 2)
-    expect(contrastOf(black, LIGHT_BACKGROUND)).toBeCloseTo(18.76, 1)
+const blendsIn = (share: number) => share < BLENDS_BELOW_SHARE
+
+describe('visibleShareOf', () => {
+  it('reads 1 for a mid-blue tile on both pages', () => {
+    const blue = tileOf([60, 90, 220])
+    expect(shareOf(blue, DARK_BACKGROUND)).toBe(1)
+    expect(shareOf(blue, LIGHT_BACKGROUND)).toBe(1)
   })
 
-  it('reads 1 for a tile of exactly the background colour', () => {
-    const same = tileOf([37, 37, 37])
-    expect(contrastOf(same, DARK_BACKGROUND)).toBeCloseTo(1, 5)
+  it('reads 0 for a tile of exactly the background colour', () => {
+    expect(shareOf(tileOf([37, 37, 37]), DARK_BACKGROUND)).toBe(0)
   })
 
-  it('measures a white tile against the light background', () => {
-    expect(contrastOf(tileOf([255, 255, 255]), LIGHT_BACKGROUND)).toBeCloseTo(1.12, 2)
+  it('reads 0 for a black tile on the dark page and 1 on the light page', () => {
+    expect(shareOf(tileOf([0, 0, 0]), DARK_BACKGROUND)).toBe(0)
+    expect(shareOf(tileOf([0, 0, 0]), LIGHT_BACKGROUND)).toBe(1)
   })
 
-  it('returns 1 for an image with no opaque pixel', () => {
-    const clear = imageOf({ width: 4, height: 4, pixelAt: () => [255, 0, 0, 127] })
-    expect(contrastOf(clear, DARK_BACKGROUND)).toBe(1)
+  it('reads 0 for a white tile on the light page and 1 on the dark page', () => {
+    expect(shareOf(tileOf([255, 255, 255]), LIGHT_BACKGROUND)).toBe(0)
+    expect(shareOf(tileOf([255, 255, 255]), DARK_BACKGROUND)).toBe(1)
   })
 
-  it('measures only the silhouette of a transparent icon', () => {
-    const triangle = imageOf({
-      width: 12,
-      height: 12,
-      pixelAt: (x, y) => (y >= 2 && x >= 2 && x <= y ? [0, 0, 0, 255] : [255, 255, 255, 0]),
+  it('reads 0 for an image with no opaque pixel', () => {
+    const clear = imageOf({ width: 4, height: 4, pixelAt: () => [255, 0, 0, 0] })
+    expect(shareOf(clear, DARK_BACKGROUND)).toBe(0)
+    expect(shareOf(clear, LIGHT_BACKGROUND)).toBe(0)
+  })
+
+  it('never counts a transparent pixel', () => {
+    const glyph = imageOf({
+      width: 10,
+      height: 10,
+      pixelAt: (x, y) =>
+        x >= 4 && x <= 5 && y >= 4 && y <= 5 ? [255, 255, 255, 255] : [0, 0, 0, 0],
     })
-    expect(contrastOf(triangle, DARK_BACKGROUND)).toBeCloseTo(1.37, 2)
-    expect(contrastOf(triangle, LIGHT_BACKGROUND)).toBeCloseTo(18.76, 1)
+    expect(shareOf(glyph, DARK_BACKGROUND)).toBe(1)
+    expect(blendsIn(shareOf(glyph, DARK_BACKGROUND))).toBe(false)
   })
 
-  it('ignores a bright interior when the rim is dark', () => {
-    const ringed = imageOf({
-      width: 9,
-      height: 9,
+  it('weights each pixel by its alpha', () => {
+    const half = imageOf({
+      width: 2,
+      height: 1,
+      pixelAt: (x) => (x === 0 ? [255, 255, 255, 255] : [37, 37, 37, 255]),
+    })
+    expect(shareOf(half, DARK_BACKGROUND)).toBeCloseTo(0.5, 5)
+    const faint = imageOf({
+      width: 2,
+      height: 1,
+      pixelAt: (x) => (x === 0 ? [255, 255, 255, 255] : [37, 37, 37, 85]),
+    })
+    expect(shareOf(faint, DARK_BACKGROUND)).toBeCloseTo(0.75, 5)
+  })
+
+  it('composites a translucent pixel over the background before measuring', () => {
+    const veil = imageOf({ width: 2, height: 2, pixelAt: () => [255, 255, 255, 12] })
+    expect(shareOf(veil, DARK_BACKGROUND)).toBe(0)
+    const stronger = imageOf({ width: 2, height: 2, pixelAt: () => [255, 255, 255, 128] })
+    expect(shareOf(stronger, DARK_BACKGROUND)).toBe(1)
+  })
+
+  it('flags a near-invisible icon on the dark page and not on the light page', () => {
+    const faint = imageOf({
+      width: 16,
+      height: 16,
       pixelAt: (x, y) => {
-        const rim = x === 0 || y === 0 || x === 8 || y === 8
-        return rim ? [0, 0, 0, 255] : [255, 255, 255, 255]
+        const glyph = x >= 4 && x < 12 && y >= 4 && y < 12
+        return glyph ? [0x2a, 0x2a, 0x2a, 255] : [0x26, 0x26, 0x26, 255]
       },
     })
-    expect(contrastOf(ringed, DARK_BACKGROUND)).toBeCloseTo(1.37, 2)
+    expect(blendsIn(shareOf(faint, DARK_BACKGROUND))).toBe(true)
+    expect(blendsIn(shareOf(faint, LIGHT_BACKGROUND))).toBe(false)
   })
 
-  it('composites a half-covered edge pixel over the background', () => {
-    const soft = imageOf({
-      width: 3,
-      height: 1,
-      pixelAt: (x) => (x === 1 ? [255, 255, 255, 255] : [255, 255, 255, 0]),
+  it('does not flag a dark tile behind a light glyph on the dark page', () => {
+    const tile = imageOf({
+      width: 16,
+      height: 16,
+      pixelAt: (x, y) => {
+        const glyph = x >= 3 && x < 13 && y >= 3 && y < 13
+        return glyph ? [240, 240, 240, 255] : [10, 10, 10, 255]
+      },
     })
-    const hard = contrastOf(soft, DARK_BACKGROUND)
-    const antialiased = imageOf({
-      width: 3,
-      height: 1,
-      pixelAt: (x) => (x === 1 ? [255, 255, 255, 128] : [255, 255, 255, 0]),
-    })
-    expect(contrastOf(antialiased, DARK_BACKGROUND)).toBeLessThan(hard)
-    expect(contrastOf(antialiased, DARK_BACKGROUND)).toBeGreaterThan(1)
+    expect(shareOf(tile, DARK_BACKGROUND)).toBeCloseTo(100 / 256, 5)
+    expect(blendsIn(shareOf(tile, DARK_BACKGROUND))).toBe(false)
   })
 
-  it('takes the median of the edge pixels', () => {
-    const mostlyBlack = imageOf({
-      width: 5,
-      height: 1,
-      pixelAt: (x) => (x === 0 ? [255, 255, 255, 255] : [0, 0, 0, 255]),
-    })
-    expect(contrastOf(mostlyBlack, DARK_BACKGROUND)).toBeCloseTo(1.37, 2)
+  it('flags an icon whose visible part is under a tenth of it', () => {
+    const sliver = (visible: number) =>
+      imageOf({
+        width: 20,
+        height: 10,
+        pixelAt: (x) => (x < visible ? [255, 255, 255, 255] : [37, 37, 37, 255]),
+      })
+    expect(blendsIn(shareOf(sliver(1), DARK_BACKGROUND))).toBe(true)
+    expect(blendsIn(shareOf(sliver(2), DARK_BACKGROUND))).toBe(false)
   })
 })
 
-describe('BLENDS_BELOW', () => {
-  it('counts a black tile on the dark page and a white tile on the light page as blending in', () => {
-    expect(contrastOf(tileOf([0, 0, 0]), DARK_BACKGROUND)).toBeLessThan(BLENDS_BELOW)
-    expect(contrastOf(tileOf([255, 255, 255]), LIGHT_BACKGROUND)).toBeLessThan(BLENDS_BELOW)
-  })
-
-  it('does not count a mid-blue tile as blending in on either page', () => {
-    const blue = tileOf([60, 90, 220])
-    expect(contrastOf(blue, DARK_BACKGROUND)).toBeGreaterThan(BLENDS_BELOW)
-    expect(contrastOf(blue, LIGHT_BACKGROUND)).toBeGreaterThan(BLENDS_BELOW)
-  })
-
-  it('pins the threshold', () => {
-    expect(BLENDS_BELOW).toBe(1.5)
+describe('thresholds', () => {
+  it('pins the visible contrast and the blending share', () => {
+    expect(VISIBLE_CONTRAST_FROM).toBe(1.5)
+    expect(BLENDS_BELOW_SHARE).toBe(0.1)
   })
 })
 
 const measured = (file: string, light: number, dark: number) => ({
   file,
-  contrast: { light, dark },
+  visibleShare: { light, dark },
 })
 
-const CLEAR = 4
-const BLENDING = 1.1
+const CLEAR = 1
+const BLENDING = 0
 
 describe('themedIconOf', () => {
   it('returns undefined without a file', () => {
