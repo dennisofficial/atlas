@@ -5,6 +5,7 @@ import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import {
   ECompactionAnchor,
   chainEvents,
+  initialHostState,
   toRunId,
   toThreadId,
   type LogHead,
@@ -12,7 +13,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { RecordCache } from '../record-cache'
-import { factsOfKindIn } from '../record-facts'
+import { type FactCache, factsOfKindIn } from '../record-facts'
 
 const SESSION = 'session-1'
 const THREAD = toThreadId('thread-1')
@@ -87,6 +88,31 @@ describe('fact-recorded in the record cache', () => {
         key: PLACEMENT.key,
         kind: 'upload-placement',
         value: { state: 'ready', path: '/atlas/home/uploads/a/a.sh' },
+      },
+    ])
+  })
+
+  it('resolves each fact value through the cache', async () => {
+    const cache: FactCache = {
+      hostState: () => ({
+        ...initialHostState,
+        book: {
+          ...initialHostState.book,
+          facts: [
+            { key: 'upload:a', kind: 'upload-placement', seq: 2, value: { ref: 2 } },
+            { key: 'base:/w', kind: 'base', seq: 3, value: 'abc123' },
+          ],
+        },
+      }),
+      factValue: async ({ value }) => ({ resolved: value }),
+    }
+
+    expect(await factsOfKindIn({ cache, kind: 'upload-placement' })).toEqual([
+      {
+        type: 'fact-recorded',
+        key: 'upload:a',
+        kind: 'upload-placement',
+        value: { resolved: { ref: 2 } },
       },
     ])
   })
