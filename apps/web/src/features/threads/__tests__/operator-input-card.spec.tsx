@@ -52,6 +52,17 @@ describe('OperatorInputCard', () => {
     )
   })
 
+  it('ties the refusal alert to the field it belongs to', () => {
+    const html = render({ error: 'the agent host refused the answer (400)' })
+    const describedBy = html.match(/aria-describedby="([^"]+)"/)?.[1]
+
+    expect(describedBy).toBeDefined()
+    expect(html).toContain('aria-invalid="true"')
+    expect(html).toContain(`id="${describedBy}"`)
+    expect(render()).not.toContain('aria-invalid="')
+    expect(render()).not.toContain('aria-describedby=')
+  })
+
   it('offers Cancel only when the caller can cancel', () => {
     expect(render()).not.toContain('Cancel')
     expect(render({ onCancel: () => undefined })).toContain('Cancel')
