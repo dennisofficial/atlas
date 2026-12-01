@@ -6,7 +6,13 @@ import { sideColumnInsetOf, type TInsets } from './posture'
 
 const WindowInsetsContext = createContext<TInsets | null>(null)
 
-const OWN_INSET_ROUTES: ReadonlySet<string> = new Set(['(tabs)', 'new', 'model', 'photo'])
+const OWN_INSET_ROUTES: ReadonlySet<string> = new Set([
+  '(tabs)',
+  'new',
+  'model',
+  'photo',
+  'layout-lab',
+])
 
 type TScreenLayoutProps = { route: { name: string }; children: ReactElement }
 
