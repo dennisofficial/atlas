@@ -1,4 +1,5 @@
-import { retrySleep, type RetryPolicy } from '../constants'
+import { retrySleep } from '../constants'
+import { agent37ExecRetry, agent37RetryDelayOf, type Agent37RetryPolicy } from './agent37-retry'
 import { agent37MetricsClient, type Agent37MetricsClient } from './agent37-metrics'
 import {
   type Agent37Answer,
@@ -69,10 +70,7 @@ export class Agent37Error extends Error {
 export const isAgent37Missing = (failure: unknown): boolean =>
   failure instanceof Agent37Error && (failure.status === 404 || failure.code === 'not_found')
 
-// https://www.agent37.com/docs/agents-api/exec — a `409 try_again` follows a checkpoint or a host
-// move and usually clears within a minute, so an ordinary call spans one. A wake passes `retryUntil`
-// instead: a slow host move took 89 s, so its retries last until the wake deadline.
-export const agent37ExecRetry: RetryPolicy = { attempts: 10, delayMs: 6_000 }
+export { agent37ExecRetry }
 
 export type Agent37RetryReport = { attempt: number; status: number; code: string }
 
@@ -103,7 +101,7 @@ const retryableOf = (args: { status: number; code: string }): boolean =>
 export const liveAgent37Client = (args: {
   apiKey: string
   fetch?: typeof fetch | undefined
-  retry?: RetryPolicy | undefined
+  retry?: Agent37RetryPolicy | undefined
   retryUntil?: AbortSignal | undefined
   onRetry?: ((report: Agent37RetryReport) => void) | undefined
 }): Agent37Client => {
@@ -147,7 +145,11 @@ export const liveAgent37Client = (args: {
         args.retryUntil === undefined ? attempt >= retry.attempts : args.retryUntil.aborted
       if (!retryable || spent) throw refusal()
       args.onRetry?.({ attempt, status: response.status, code })
-      await retrySleep({ ...retry, signal: args.retryUntil })
+      await retrySleep({
+        attempts: retry.attempts,
+        delayMs: agent37RetryDelayOf({ policy: retry, attempt }),
+        signal: args.retryUntil,
+      })
       if (args.retryUntil?.aborted === true) throw refusal()
     }
   }

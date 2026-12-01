@@ -1,4 +1,9 @@
-import { EPodStart, type DaemonEndpoint } from '@dltech/atlas-pods/sandbox/sandbox-provider'
+import {
+  EPodStart,
+  type DaemonEndpoint,
+  type WakeStages,
+} from '@dltech/atlas-pods/sandbox/sandbox-provider'
+import type { WakeFailureReport } from '@dltech/atlas-pods/sandbox/wake-failure'
 import type { PodAnalytics } from '@dltech/atlas-plugin-sdk'
 import type { ProductAnalytics } from '@dltech/atlas-observability'
 
@@ -20,15 +25,51 @@ export const podStartedOf = (args: {
       reason: args.start,
       session_id: args.sessionId,
       wake_ms: args.wakeMs,
-      ...(args.stages?.instanceStartMs === undefined
-        ? {}
-        : { instance_start_ms: args.stages.instanceStartMs }),
-      ...(args.stages?.daemonReadyMs === undefined
-        ? {}
-        : { daemon_ready_ms: args.stages.daemonReadyMs }),
+      ...stagePropertiesOf(args.stages),
     },
   }
 }
+
+const STAGE_PROPERTIES: ReadonlyArray<readonly [keyof WakeStages, string]> = [
+  ['instanceStartMs', 'instance_start_ms'],
+  ['daemonReadyMs', 'daemon_ready_ms'],
+  ['settleWaitMs', 'settle_wait_ms'],
+  ['startCallMs', 'start_call_ms'],
+  ['startRetries', 'start_retries'],
+  ['runningWaitMs', 'running_wait_ms'],
+  ['createCallMs', 'create_call_ms'],
+  ['createRunningMs', 'create_running_ms'],
+  ['retries', 'retries'],
+]
+
+const stagePropertiesOf = (stages: WakeStages | undefined): Record<string, number> => {
+  const properties: Record<string, number> = {}
+  for (const [key, name] of STAGE_PROPERTIES) {
+    const value = stages?.[key]
+    if (value !== undefined) properties[name] = value
+  }
+  return properties
+}
+
+export const podWakeFailedOf = (args: {
+  report: WakeFailureReport
+  sessionId: string
+  wakeMs: number
+}): PodAnalyticsEvent => ({
+  event: 'pod_wake_failed',
+  properties: {
+    session_id: args.sessionId,
+    reason: args.report.reason,
+    stage: args.report.stage,
+    wake_ms: args.wakeMs,
+    elapsed_ms: args.report.elapsedMs,
+    retries: args.report.retries,
+    error: args.report.error,
+    ...(args.report.instanceId === undefined ? {} : { instance_id: args.report.instanceId }),
+    ...(args.report.lastStatus === undefined ? {} : { last_status: args.report.lastStatus }),
+    ...(args.report.lastCode === undefined ? {} : { last_code: args.report.lastCode }),
+  },
+})
 
 export const daemonRestartedOf = (args: { sessionId: string }): PodAnalyticsEvent => ({
   event: 'pod_started',
@@ -44,6 +85,7 @@ export const podLifecycleCaptureOf = (args: {
     wakeMs: number
     stages?: DaemonEndpoint['stages']
   }): void
+  wakeFailed(failure: { report: WakeFailureReport; wakeMs: number }): void
   greeted(hello: { restart: boolean }): void
 } => {
   const capture = (event: PodAnalyticsEvent | undefined): void => {
@@ -52,6 +94,7 @@ export const podLifecycleCaptureOf = (args: {
   const { sessionId } = args
   return {
     woke: (report) => capture(podStartedOf({ ...report, sessionId })),
+    wakeFailed: (failure) => capture(podWakeFailedOf({ ...failure, sessionId })),
     greeted: ({ restart }) => {
       if (restart) capture(daemonRestartedOf({ sessionId }))
     },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ESessionConnection, type SessionSnapshot } from '@dltech/atlas-client/stream'
-import { ESessionStatus } from '@dltech/atlas-core'
+import { ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ERowKind, type ThreadRow } from '../../rows'
 import { eventSchema } from '../registered-plugins'
@@ -88,6 +88,20 @@ describe('viewOf', () => {
       working: true,
       turnRunning: false,
     })
+  })
+
+  it('marks the view waking only while the host waits on a sandbox wake', () => {
+    const lease = { epoch: 1, holderHostId: 1, live: true }
+    const waking: SessionSnapshot = {
+      ...snapshotOf([said]),
+      status: { state: ESessionStatus.WaitingForSandbox, reason: SANDBOX_WAKE_REASON, lease },
+    }
+    const thinking: SessionSnapshot = {
+      ...snapshotOf([said]),
+      status: { state: ESessionStatus.Thinking, lease },
+    }
+    expect(viewAt({ snapshot: waking })).toMatchObject({ waking: true, turnRunning: true })
+    expect(viewAt({ snapshot: thinking })).toMatchObject({ waking: false, turnRunning: true })
   })
 
   it('turns a page into message rows in order', () => {

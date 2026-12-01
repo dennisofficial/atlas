@@ -175,6 +175,25 @@ describe('turnsOf', () => {
     ])
   })
 
+  it('adds no running placeholder while the sandbox wakes', () => {
+    const turns = turnsOf({
+      items: [user('u1', 't0'), notice('wake', 't1')],
+      working: true,
+      waking: true,
+    })
+    expect(turns.map((turn) => turn.kind)).toEqual([ETurnKind.User, ETurnKind.Notice])
+    expect(agentTurns(turns)).toEqual([])
+  })
+
+  it('adds the running placeholder once the sandbox is awake', () => {
+    const turns = turnsOf({
+      items: [user('u1', 't0'), notice('wake', 't1')],
+      working: true,
+      waking: false,
+    })
+    expect(agentTurns(turns).map((turn) => turn.running)).toEqual([true])
+  })
+
   it('adds nothing for a user-only tail when idle', () => {
     expect(turnsOf({ items: [user('u1')], working: false })).toHaveLength(1)
   })

@@ -162,6 +162,7 @@ export const createSessionRuntimeFactory = (
       ...(desiredMemoryGb === undefined ? {} : { memoryGb: desiredMemoryGb }),
       ...(desiredDiskGb === undefined ? {} : { diskGb: desiredDiskGb }),
       onWake,
+      onWakeFailed: lifecycle.wakeFailed,
       onWakeStarted: wakes.track,
       onHello: lifecycle.greeted,
       daemonSecret: args.daemonSecret,

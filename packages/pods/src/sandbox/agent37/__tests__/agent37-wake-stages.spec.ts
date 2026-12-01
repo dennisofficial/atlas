@@ -100,14 +100,30 @@ describe('Agent37 wake stage timings', () => {
   it('measures start until running and leaves the daemon version to the link when the pod resumed', async () => {
     const endpoint = await wakeOf({ sleeping: true })
     expect(endpoint.start).toBe(EPodStart.Woke)
-    expect(endpoint.stages).toEqual({ instanceStartMs: 320, daemonReadyMs: 0 })
+    expect(endpoint.stages).toEqual({
+      instanceStartMs: 320,
+      daemonReadyMs: 0,
+      settleWaitMs: 20,
+      startCallMs: 300,
+      startRetries: 0,
+      runningWaitMs: 20,
+      retries: 0,
+    })
     expect(endpoint.daemonVersionDeferred).toBe(true)
   })
 
   it('reports zero start and zero daemon time for a pod that was already running', async () => {
     const endpoint = await wakeOf({ sleeping: false })
     expect(endpoint.start).toBe(EPodStart.Running)
-    expect(endpoint.stages).toEqual({ instanceStartMs: 0, daemonReadyMs: 0 })
+    expect(endpoint.stages).toEqual({
+      instanceStartMs: 0,
+      daemonReadyMs: 0,
+      settleWaitMs: 20,
+      startCallMs: 0,
+      startRetries: 0,
+      runningWaitMs: 0,
+      retries: 0,
+    })
     expect(endpoint.daemonVersionDeferred).toBe(true)
   })
 
@@ -115,6 +131,8 @@ describe('Agent37 wake stage timings', () => {
     const endpoint = await wakeOf({ sleeping: false, created: true })
     expect(endpoint.start).toBe(EPodStart.Created)
     expect(endpoint.stages?.daemonReadyMs).toBeGreaterThanOrEqual(500)
+    expect(endpoint.stages?.createCallMs).toBe(0)
+    expect(endpoint.stages?.createRunningMs).toBe(20)
     expect(endpoint.daemonVersionDeferred).toBeUndefined()
   })
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
 import { ESessionConnection } from '../session-follower'
-import { sessionStateLineOf, workHintOf } from '../session-state'
+import { isWakingSandbox, sessionStateLineOf, workHintOf } from '../session-state'
 
 const LEASE = { epoch: 1, holderHostId: 1, live: true }
 
@@ -30,5 +30,23 @@ describe('workHintOf', () => {
     expect(workHintOf({ state: ESessionStatus.RunningTool, lease: LEASE })).toBeUndefined()
     expect(workHintOf({ state: ESessionStatus.Thinking, lease: LEASE })).toBeUndefined()
     expect(workHintOf(undefined)).toBeUndefined()
+  })
+})
+
+describe('isWakingSandbox', () => {
+  it('is true only for the sandbox wake wait', () => {
+    expect(
+      isWakingSandbox({
+        state: ESessionStatus.WaitingForSandbox,
+        reason: SANDBOX_WAKE_REASON,
+        lease: LEASE,
+      }),
+    ).toBe(true)
+  })
+
+  it('is false for a tool waiting on the sandbox and for any other status', () => {
+    expect(isWakingSandbox({ state: ESessionStatus.WaitingForSandbox, lease: LEASE })).toBe(false)
+    expect(isWakingSandbox({ state: ESessionStatus.Thinking, lease: LEASE })).toBe(false)
+    expect(isWakingSandbox(undefined)).toBe(false)
   })
 })

@@ -59,6 +59,14 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   `daemonReadyMs` is 0 and `daemonVersionDeferred` is true, so the caller checks the daemon
   version on the link hello with `SandboxProvider.verifyDaemon({ target, signal, hello })`. A
   call without `hello` runs the full wait, which is the fallback when the link cannot connect.
+  `stages` also carries `settleWaitMs`, `startCallMs` (the start call with its `409 try_again`
+  retries), `startRetries`, `runningWaitMs`, `retries` (all retried answers of the wake), and for
+  a created pod `createCallMs` and `createRunningMs`. Agent37 retries a `409 try_again` after 1 s,
+  1 s, 2 s and then every 3 s, and polls the running status every 500 ms.
+- A wake that fails by the deadline or by an Agent37 error throws `WakeFailedError`
+  (`sandbox/wake-failure`), a `SandboxUnavailableError` whose `report` names the `reason`
+  (`EWakeFailure`), the `stage` (`EWakeStage`), the instance id, the elapsed time, the retry count
+  and the last answer. A wake the caller cancelled throws a plain `SandboxUnavailableError`.
 
 ### Read the sandbox config
 

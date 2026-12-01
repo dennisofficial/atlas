@@ -1,6 +1,7 @@
 import {
   isSessionWorking,
   isTurnRunning,
+  isWakingSandbox,
   stagedPlacementOf,
   transcriptEventsOf,
   type SessionSnapshot,
@@ -27,6 +28,7 @@ export type ThreadView = {
   rows: readonly ThreadRow[]
   working: boolean
   turnRunning: boolean
+  waking: boolean
   streaming: boolean
   failure: string | null
   lastUserRowId: string | null
@@ -106,6 +108,7 @@ export const viewOf = (args: {
     rows,
     working: isSessionWorking(args.snapshot.status),
     turnRunning,
+    waking: isWakingSandbox(args.snapshot.status),
     streaming: args.model.streaming,
     failure: args.model.failure,
     lastUserRowId: lastUser?.id ?? null,

@@ -303,6 +303,7 @@ function agentTurnOf(args: {
 export function turnsOf(args: {
   items: readonly TranscriptRow[]
   working: boolean
+  waking?: boolean
   turnStartedAt?: string | undefined
 }): Turn[] {
   const turns: Turn[] = []
@@ -368,7 +369,7 @@ export function turnsOf(args: {
     lastKind === ETurnKind.Report ||
     lastKind === ETurnKind.Notice ||
     lastKind === ETurnKind.Rotation
-  closeRun(args.working && (run.length > 0 || awaitingReply))
+  closeRun(args.working && args.waking !== true && (run.length > 0 || awaitingReply))
   return turns
 }
 

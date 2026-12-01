@@ -4,6 +4,18 @@ export type SandboxCredentials = { apiKey: string }
 
 export type SandboxTarget = { sandboxSessionId: string; credentials: SandboxCredentials }
 
+export type WakeStages = {
+  instanceStartMs?: number | undefined
+  daemonReadyMs?: number | undefined
+  settleWaitMs?: number | undefined
+  startCallMs?: number | undefined
+  startRetries?: number | undefined
+  runningWaitMs?: number | undefined
+  createCallMs?: number | undefined
+  createRunningMs?: number | undefined
+  retries?: number | undefined
+}
+
 export type DaemonEndpoint = {
   url: string
   token: string
@@ -12,7 +24,7 @@ export type DaemonEndpoint = {
   memoryGb?: number | undefined
   diskGb?: number | undefined
   start?: EPodStart | undefined
-  stages?: { instanceStartMs?: number | undefined; daemonReadyMs?: number | undefined } | undefined
+  stages?: WakeStages | undefined
   daemonVersionDeferred?: boolean | undefined
 }
 

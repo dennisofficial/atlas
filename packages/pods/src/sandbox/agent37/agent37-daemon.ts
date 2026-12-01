@@ -10,12 +10,11 @@ import {
 } from '@dltech/atlas-protocol'
 
 import type { Agent37Client } from './agent37-client'
-import { pollPause } from './agent37-poll'
+import { AGENT37_POLL_MS, pollPause } from './agent37-poll'
 import type { Agent37Instance } from './agent37-types'
 
 const DEFAULT_LISTEN_BUDGET_MS = 3 * 60_000
 const LISTEN_POLL_MS = 1_000
-const READY_POLL_MS = 2_000
 export const AGENT37_READY_BUDGET_MS = 2 * 60_000
 const DEFAULT_REPAIR_AFTER_MS = 30_000
 const RESTART_ACCEPTED = new Set([202, 409])
@@ -96,10 +95,12 @@ export const waitForAgent37Instance = async (args: {
   client: Agent37Client
   instanceId: string
   budgetMs?: number | undefined
+  pollMs?: number | undefined
   signal?: AbortSignal | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<Agent37Instance> => {
   const budgetMs = args.budgetMs ?? AGENT37_READY_BUDGET_MS
+  const pollMs = args.pollMs ?? AGENT37_POLL_MS
   const deadline = Date.now() + budgetMs
   let status = 'unknown'
   for (;;) {
@@ -112,7 +113,7 @@ export const waitForAgent37Instance = async (args: {
     }
     if (status === 'stopped') break
     if (Date.now() >= deadline) break
-    await pollPause({ ms: READY_POLL_MS, signal: args.signal })
+    await pollPause({ ms: pollMs, signal: args.signal })
   }
   throw new Error(
     `agent37 instance ${args.instanceId} did not reach a running status within ${Math.floor(

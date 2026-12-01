@@ -245,7 +245,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
 - `SessionWindow`, `applyPage`, `applyPageOutcome`, `RENDER_LIMIT`, `OLDER_PAGE`: the paged window.
 - `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`.
-- `isSessionWorking(status)`, `isTurnRunning(status)`, `isSessionFailed(status)`, `workHintOf(status)`, `sessionStateLineOf(snapshot)`: the work state of a session, and the line that names a wait, failure or lost connection.
+- `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf(status)`, `sessionStateLineOf(snapshot)`: the work state of a session, and the line that names a wait, failure or lost connection.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live
   step overlay. `overlaySignalsOf` and `overlayRewrote` give its step signals, append or rewrite. A tool-input block
   (`EStreamBlockKind.ToolInput`, named by `tool`) becomes a live call whose partial input fills in,

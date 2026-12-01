@@ -92,6 +92,7 @@ export function ThreadTranscript({
   failedLabel,
   pod,
   working,
+  waking = false,
   turnStartedAt,
   background,
   onRetryBoot,
@@ -113,6 +114,7 @@ export function ThreadTranscript({
   failedLabel: string | null
   pod: PodStatus | null
   working: boolean
+  waking?: boolean
   turnStartedAt?: string | undefined
   /** What the session left running: a live row while the turn is over and it is still out there. */
   background: BackgroundWork
@@ -134,8 +136,8 @@ export function ThreadTranscript({
   const roster = useRoster(channel)
   const models = useMemo(() => rosterModelsOf(roster), [roster])
   const turns = useMemo(
-    () => turnsOf({ items, working, turnStartedAt }),
-    [items, working, turnStartedAt],
+    () => turnsOf({ items, working, waking, turnStartedAt }),
+    [items, working, waking, turnStartedAt],
   )
   const settledAt = useMemo(() => lastTurnEndedAt(turns), [turns])
   const boot = useMemo(() => bootTimelineOf({ turns, pod, now: 0 }), [turns, pod])

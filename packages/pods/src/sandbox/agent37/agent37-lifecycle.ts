@@ -1,10 +1,9 @@
 import { EPodStart } from '../sandbox-provider'
 import { isAgent37Missing, type Agent37Client } from './agent37-client'
 import { waitForAgent37Instance } from './agent37-daemon'
-import { pollPause } from './agent37-poll'
+import { AGENT37_POLL_MS, pollPause } from './agent37-poll'
 import type { Agent37Health, Agent37Instance } from './agent37-types'
 
-const POLL_MS = 2_000
 const TRANSIENT_STATUSES: ReadonlySet<string> = new Set([
   'provisioning',
   'starting',
@@ -35,7 +34,7 @@ export const settleAgent37Instance = async (args: {
   log?: ((line: string) => void) | undefined
 }): Promise<Agent37Instance> => {
   const budgetMs = args.budgetMs ?? AGENT37_SETTLE_BUDGET_MS
-  const pollMs = args.pollMs ?? POLL_MS
+  const pollMs = args.pollMs ?? AGENT37_POLL_MS
   const deadline = Date.now() + budgetMs
   for (;;) {
     args.signal?.throwIfAborted()
@@ -66,7 +65,7 @@ export const repairAgent37IfWedged = async (args: {
   log?: ((line: string) => void) | undefined
 }): Promise<boolean> => {
   const budgetMs = args.budgetMs ?? AGENT37_SETTLE_BUDGET_MS
-  const pollMs = args.pollMs ?? POLL_MS
+  const pollMs = args.pollMs ?? AGENT37_POLL_MS
   const health = (await args.client.logs({ id: args.id })).health
   if (!agent37WedgedOf(health)) return false
   const restarts = health === null ? 0 : health.restart_count
@@ -121,6 +120,15 @@ export const agent37StartOf = (args: {
   return args.ready
 }
 
+export type Agent37RunningReport = {
+  instanceStartMs: number
+  startCallMs: number
+  runningWaitMs: number
+  settleWaitMs: number
+  instance: Agent37Instance
+  readAt: string
+}
+
 /**
  * https://www.agent37.com/docs/agents-api/instances/start — a checkpointed instance answers nothing
  * on its ports until it is started, so a wake that only waited for the daemon spent its budget on a
@@ -133,19 +141,20 @@ export const readyAgent37Instance = async (args: {
   pollMs?: number | undefined
   signal?: AbortSignal | undefined
   monotonicNow?: (() => number) | undefined
-  onRunning?:
-    | ((report: { instanceStartMs: number; instance: Agent37Instance; readAt: string }) => void)
-    | undefined
+  onRunning?: ((report: Agent37RunningReport) => void) | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<EPodStart> => {
   const now = args.monotonicNow ?? (() => performance.now())
   const reads = stampedReadsOf(args.client)
+  const settlingAt = now()
   const instance = await settleAgent37Instance({ ...args, client: reads.client })
+  const settleWaitMs = Math.max(0, now() - settlingAt)
   const settledAt = reads.lastReadAt()
   if (ASLEEP_STATUSES.has(instance.status)) {
     args.signal?.throwIfAborted()
     const startingAt = now()
     await args.client.start({ id: args.id })
+    const startedAt = now()
     const running = await waitForAgent37Instance({
       client: reads.client,
       instanceId: args.id,
@@ -153,14 +162,25 @@ export const readyAgent37Instance = async (args: {
       signal: args.signal,
       ...(args.log === undefined ? {} : { log: args.log }),
     })
+    const runningAt = now()
     args.onRunning?.({
-      instanceStartMs: Math.max(0, now() - startingAt),
+      instanceStartMs: Math.max(0, runningAt - startingAt),
+      startCallMs: Math.max(0, startedAt - startingAt),
+      runningWaitMs: Math.max(0, runningAt - startedAt),
+      settleWaitMs,
       instance: running,
       readAt: reads.lastReadAt(),
     })
     return EPodStart.Woke
   }
-  args.onRunning?.({ instanceStartMs: 0, instance, readAt: settledAt })
+  args.onRunning?.({
+    instanceStartMs: 0,
+    startCallMs: 0,
+    runningWaitMs: 0,
+    settleWaitMs,
+    instance,
+    readAt: settledAt,
+  })
   if (instance.status === 'running') {
     const repaired = await repairAgent37IfWedged(args)
     return repaired ? EPodStart.Repaired : EPodStart.Running

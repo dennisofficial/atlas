@@ -3,6 +3,9 @@ import { DAEMON_PORT } from '@dltech/atlas-protocol'
 import type { DaemonEndpoint, EPodStart } from '../sandbox-provider'
 
 import type { Agent37Client } from './agent37-client'
+import type { Agent37InstanceIds } from './agent37-instances'
+import type { Agent37Resolved } from './agent37-resolve'
+import type { Agent37Instance } from './agent37-types'
 
 export const AGENT37_DAEMON_PORT = DAEMON_PORT
 export const AGENT37_SIGNED_TTL_SECONDS = 7 * 24 * 60 * 60
@@ -35,4 +38,37 @@ export const agent37EndpointOf = async (args: {
     ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
     ...(args.start === undefined ? {} : { start: args.start }),
   }
+}
+
+export const agent37SeededEndpointOf = async (args: {
+  client: Agent37Client
+  instances: Agent37InstanceIds
+  podSessionId: string
+  resolved: Agent37Resolved
+  token: string
+  start: EPodStart
+  instance: Agent37Instance
+  readAt: string
+}): Promise<DaemonEndpoint> => {
+  const { resolved, instance } = args
+  const [, endpoint] = await Promise.all([
+    resolved.created
+      ? undefined
+      : args.instances.seedStatus({
+          podSessionId: args.podSessionId,
+          status: instance.status,
+          at: args.readAt,
+        }),
+    agent37EndpointOf({
+      client: args.client,
+      instanceId: resolved.instanceId,
+      token: args.token,
+      sandboxName: resolved.sandboxName,
+      start: args.start,
+      ...(instance.resources?.cpu === undefined ? {} : { vcpus: instance.resources.cpu }),
+      ...(instance.resources?.memory === undefined ? {} : { memoryGb: instance.resources.memory }),
+      ...(instance.resources?.disk === undefined ? {} : { diskGb: instance.resources.disk }),
+    }),
+  ])
+  return endpoint
 }

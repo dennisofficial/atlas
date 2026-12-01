@@ -14,7 +14,7 @@ import {
 } from 'react-native'
 
 import type { MessageActionHandlers } from '../message-actions'
-import { EMessageAuthor, ERowKind, type SessionNameOf, type ThreadRow } from '../rows'
+import type { SessionNameOf, ThreadRow } from '../rows'
 import { listBottomPaddingOf, nativeBottomInsetOf } from '../../layout/transcript-inset'
 import { useKeyboard } from '../../layout/use-keyboard'
 import {
@@ -33,6 +33,7 @@ import { BackgroundWaitRow } from './background-wait-row'
 import { BootRowView } from './boot-row'
 import { useLoadOlder } from './use-load-older'
 import { QueuedTurns, type QueuedTurnsProps } from './queued-turns'
+import { showWorkingOf } from './show-working'
 import { EmptyTranscript, WorkingFooter } from './transcript-placeholders'
 import { ThreadRowView } from './thread-row'
 import { useFirstReveal } from './use-first-reveal'
@@ -49,15 +50,10 @@ const UNMEASURED: TTailPin = { offset: 0, contentHeight: 0, viewportHeight: 0 }
 
 const NO_RETRY = () => undefined
 
-const isStreamingMessage = (row: ThreadRow | undefined): boolean =>
-  row?.kind === ERowKind.Message && row.author === EMessageAuthor.Atlas && row.streaming
-
-const hasRunningWork = (rows: readonly ThreadRow[]): boolean =>
-  rows.some((row) => row.kind === ERowKind.Work && row.running)
-
 export const Transcript = ({
   rows: allRows,
   working,
+  waking = false,
   placeholder,
   now,
   boot,
@@ -77,6 +73,7 @@ export const Transcript = ({
 }: {
   rows: readonly ThreadRow[]
   working: boolean
+  waking?: boolean
   placeholder?: ReactElement | undefined
   now: number
   boot?: BootView | null
@@ -118,7 +115,7 @@ export const Transcript = ({
       indicator: { bottom: padding },
     }
   }, [bottomInset, nativeBottom])
-  const showWorking = working && !isStreamingMessage(rows.at(-1)) && !hasRunningWork(rows)
+  const showWorking = showWorkingOf({ rows, working, waking })
   const renderRow = useCallback<ListRenderItem<ThreadRow>>(
     ({ item }) => (
       <View style={styles.item}>

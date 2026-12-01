@@ -115,6 +115,7 @@ export default function SessionScreen() {
           <Transcript
             rows={session.loaded ? transcriptRows : NO_ROWS}
             working={session.loaded && session.turnRunning}
+            waking={session.loaded && session.waking}
             placeholder={placeholder}
             now={session.now}
             boot={session.loaded ? session.boot : null}
