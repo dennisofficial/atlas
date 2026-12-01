@@ -33,6 +33,7 @@ export function toMcpServer(wire: McpServerWire): McpServer {
     target: targetOf(wire.transport),
     enabled: wire.disabled !== true,
     ...(wire.proxy === true ? { proxy: true } : {}),
+    ...(wire.icon === undefined ? {} : { icon: wire.icon }),
   }
 }
 

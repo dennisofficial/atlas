@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'20f8f5370ea249f82e4013cdfc56f8c4d64df85b7817a0be6c26c9751f5e599c'>;
+  StorageHashBase<'08024c88d5fc007212f40aa919b3bd36685f1b5c54710b15744de18412bc6b42'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -792,12 +792,15 @@ export namespace Models {
   };
   export type public_McpIcon = {
     createdAt: FieldOutputTypes['public']['McpIcon']['createdAt'];
+    darkEdge: FieldOutputTypes['public']['McpIcon']['darkEdge'];
     darkFile: FieldOutputTypes['public']['McpIcon']['darkFile'];
     host: FieldOutputTypes['public']['McpIcon']['host'];
+    lightEdge: FieldOutputTypes['public']['McpIcon']['lightEdge'];
     lightFile: FieldOutputTypes['public']['McpIcon']['lightFile'];
     outcome: FieldOutputTypes['public']['McpIcon']['outcome'];
     resolvedAt: FieldOutputTypes['public']['McpIcon']['resolvedAt'];
     sourceRef: FieldOutputTypes['public']['McpIcon']['sourceRef'];
+    themedAt: FieldOutputTypes['public']['McpIcon']['themedAt'];
     updatedAt: FieldOutputTypes['public']['McpIcon']['updatedAt'];
     readonly [RelationKeys]?: never;
   };
@@ -4974,6 +4977,12 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly darkEdge: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly darkFile: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -4984,6 +4993,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lightEdge: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly lightFile: {
@@ -5009,6 +5024,13 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly themedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -11845,6 +11867,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly darkEdge: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly darkFile: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -11852,6 +11878,10 @@ type ContractBase = Omit<
               readonly host: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lightEdge: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly lightFile: {
                 readonly nullable: true;
@@ -11873,6 +11903,14 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly themedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -11888,12 +11926,15 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
+                readonly darkEdge: { readonly column: 'darkEdge' };
                 readonly darkFile: { readonly column: 'darkFile' };
                 readonly host: { readonly column: 'host' };
+                readonly lightEdge: { readonly column: 'lightEdge' };
                 readonly lightFile: { readonly column: 'lightFile' };
                 readonly outcome: { readonly column: 'outcome' };
                 readonly resolvedAt: { readonly column: 'resolvedAt' };
                 readonly sourceRef: { readonly column: 'sourceRef' };
+                readonly themedAt: { readonly column: 'themedAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };

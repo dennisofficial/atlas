@@ -24,12 +24,12 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 ## Entry points
 
-| Import                             | Use it for                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-mcp/core`    | The entry schemas, the source merge, the row schema, the view fold, and the sign-in events. |
-| `@dltech/atlas-plugin-mcp/pod`     | `mcpPod(args)`, the two resources, the transports, `loadMcpConfig` and the bridge tool.     |
-| `@dltech/atlas-plugin-mcp/control` | `mcpControl`: an empty control slot.                                                        |
-| `@dltech/atlas-plugin-mcp/client`  | `mcpClient` and `mcpSignInEntries`: the client hook and the sign-in transcript fold.        |
+| Import                             | Use it for                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `@dltech/atlas-plugin-mcp/core`    | The entry schemas, the source merge, the row schema, the view fold, and the sign-in events.            |
+| `@dltech/atlas-plugin-mcp/pod`     | `mcpPod(args)`, the two resources, the transports, `loadMcpConfig` and the bridge tool.                |
+| `@dltech/atlas-plugin-mcp/control` | `mcpControl`: an empty control slot.                                                                   |
+| `@dltech/atlas-plugin-mcp/client`  | `mcpClient`, `mcpSignInEntries` and `mcpIconsOfView`: the client hook, the sign-in fold and the icons. |
 
 ## Capabilities
 
@@ -53,8 +53,8 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 ### Read the roster
 
 - `mcpRosterOfEvents(events)` and `mcpRosterRows(snapshot)`: the `mcp` rows from the events and from a tools snapshot.
-- Each row carries `icon` (`{ light?, dark? }`) from `PodMcpControl.icon`, which the pod asks with the server's `serverInfo`.
-- `mcpServerTitleOf(name)` (`/core`): the display name of a server. A known server gets its brand spelling (`posthog` gives `PostHog`, `wispr-flow` gives `Wispr Flow`), matched without case and without a `-mcp` or `_mcp` suffix. Any other name is title-cased word by word, split on `-`, `_` and spaces. The sign-in card shows it as `title`.
+- Each row carries `icon` (`{ light?, dark?, lightEdge?, darkEdge? }`) from `PodMcpControl.icon`, which the pod asks with the server's `serverInfo`.
+- The sign-in card shows the server as `title`, spelled by `mcpServerTitleOf` from `@dltech/atlas-core`.
 - `mcpSignInEntries`: the transcript episode that pairs `mcp-sign-in-started` with `mcp-sign-in-resolved`.
 
 ### Open a sign-in
@@ -62,6 +62,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 A sign-in card links to a browser-return start link (`/return/start/<state>`), not to the provider.
 Each surface opens it with its browser-return opener and reads the result at once; the durable result
 arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
+- `mcpIconsOfView(views)` and `sameMcpIcons(left, right)` (`/client`): the `{ light?, dark?, lightEdge?, darkEdge? }` icon of each roster server by name, and whether two such maps are equal.
 - `signInRetryTextOf(server)` (`/client`): the operator message a failed card's "Try again" sends.
 - `signInResolutionsOf({ sessionId, pending, rows, now })`: the `mcp-sign-in-resolved` events that the server rows settle. A `connected` row gives `connected`. A `failed` row gives `failed` with its reason. A link past its `expiresAt` gives `failed` with `LINK_EXPIRED_REASON`.
 
@@ -71,6 +72,8 @@ These pure `/core` functions give the API its icon rules. The API (`apps/api/src
 - `iconHostOf({ url, serverInfo })`: the lowercase host of the http server url, else the host of an https `serverInfo.websiteUrl`.
 - `serverIconCandidatesOf({ serverInfo, serverUrl })`: the `{ light, dark }` icon lists that pass the MCP icon rules. An https icon needs the server's origin, or the website host when the server has no url. A `data:` image always passes. Raster comes before SVG, then the size nearest 64 px.
 - `brandLogoPickOf(logos)`: picks `{ light, dark }` from a Context.dev `brand.logos` list. It prefers an `icon`, then a near-square `logo`, and never a wide wordmark. `light` means a logo for a light background, as the Context.dev docs define `mode`.
+- `visibleShareOf({ width, height, rgba, background })`: the alpha-weighted share of an icon's pixels whose WCAG contrast against a page background is at least `VISIBLE_CONTRAST_FROM` (1.5), 0 for an icon with no opaque pixel. A transparent pixel never counts. `DARK_BACKGROUND` and `LIGHT_BACKGROUND` are the two page colours, and `BLENDS_BELOW_SHARE` (0.1) is the share under which an icon counts as blending in.
+- `themedIconOf({ light?, dark? })`: from measured variants (`{ file, visibleShare: { light, dark } }`), picks the file for each theme. It swaps in the other variant when the own one blends in, and sets `lightEdge` or `darkEdge` when no variant stands out. It always fills both slots.
 - `iconFreshness({ resolvedAt, outcome, now })`: `fresh` for 30 days after a found icon (`EMcpIconOutcome.Server` or `Brand`), and for 7 days after `None`.
 
 ## Plugin contributions

@@ -33,12 +33,6 @@ const wordsOf = (name: string): string[] => name.split(/[-_\s]+/).filter((word) 
 const capitalised = (word: string): string =>
   word[0] === word[0]?.toUpperCase() ? word : `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`
 
-/** `wispr-flow` is a handle; `Wispr Flow` is what the row says. */
-export function serverLabelOf(server: string): string {
-  const words = wordsOf(server)
-  return words.length === 0 ? server : words.map(capitalised).join(' ')
-}
-
 /** `get_basic_info` reads as a sentence, not as a roster key: `Get basic info`. */
 export function toolLabelOf(tool: string): string {
   const [first, ...rest] = wordsOf(tool)

@@ -1,5 +1,6 @@
 import {
   EMcpTransportKind,
+  type McpServerIconWire,
   type McpServerWire,
   type McpTransportWire,
   type McpUpsertWire,
@@ -13,6 +14,7 @@ export type McpRow = {
   target: string
   enabled: boolean
   proxy?: boolean | undefined
+  icon?: McpServerIconWire | undefined
 }
 
 export type McpRowDraft = {
@@ -64,6 +66,7 @@ export function rowOfServer(server: McpServerWire): McpRow {
     target: targetOf(server.transport),
     enabled: server.disabled !== true,
     proxy: server.proxy === true,
+    ...(server.icon === undefined ? {} : { icon: server.icon }),
   }
 }
 

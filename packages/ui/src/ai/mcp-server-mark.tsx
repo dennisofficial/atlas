@@ -1,47 +1,78 @@
-import type { CSSProperties } from 'react'
+'use client'
+
+import { useState } from 'react'
 import { cn } from 'cn'
 
-/**
- * The hue a server keeps, so its tile is the same colour in every thread and on every surface.
- *
- * FNV-1a over the server's name. The client has the same hash in
- * `packages/client/src/transcript/tools/mcp.ts` — this package does not depend on it, so the two
- * are kept identical by hand rather than by an import that would drag the client into the UI
- * package. Lightness and chroma are fixed here; only the hue varies, which is what keeps a row of
- * tiles looking like one family while each server stays distinguishable.
- */
-const hueOf = (server: string): number => {
-  let hash = 2166136261
-  for (let index = 0; index < server.length; index += 1) {
-    hash ^= server.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return Math.abs(hash % 360)
-}
+import { mcpIconVariantsOf, type McpIconUrls } from './mcp-icon-variants'
 
 export interface McpServerMarkProps {
   server: string
-  /** The server's hue, when the caller has already hashed it. */
-  hue?: number
+  icon?: McpIconUrls | undefined
   className?: string
 }
 
-/** The letter tile an MCP call wears where a tool's icon would be. */
-export function McpServerMark({ server, hue, className }: McpServerMarkProps) {
+const BOX = 'relative flex size-4 shrink-0 overflow-hidden rounded-[4px]'
+const EDGE = 'pointer-events-none absolute inset-0 rounded-[4px] ring-1 ring-inset ring-border/60'
+
+function Edges({ icon }: { icon: McpIconUrls | undefined }) {
+  return (
+    <>
+      {icon?.lightEdge === true && (
+        <span aria-hidden="true" data-edge="light" className={cn(EDGE, 'dark:hidden')} />
+      )}
+      {icon?.darkEdge === true && (
+        <span aria-hidden="true" data-edge="dark" className={cn(EDGE, 'hidden dark:block')} />
+      )}
+    </>
+  )
+}
+
+function Monogram({ server, className }: { server: string; className: string | undefined }) {
   const letter = server.trim().charAt(0).toUpperCase() || '?'
   return (
     <span
       aria-hidden="true"
       data-slot="mcp-server-mark"
-      style={{ '--mcp-hue': hue ?? hueOf(server) } as CSSProperties}
       className={cn(
-        'flex size-4 shrink-0 items-center justify-center rounded-[3px] text-[10px] leading-none font-medium',
-        'bg-[oklch(0.92_0.055_var(--mcp-hue))] text-[oklch(0.48_0.12_var(--mcp-hue))]',
-        'dark:bg-[oklch(0.32_0.06_var(--mcp-hue))] dark:text-[oklch(0.82_0.1_var(--mcp-hue))]',
+        BOX,
+        'items-center justify-center bg-muted text-[10px] leading-none font-medium text-muted-foreground',
         className,
       )}
     >
       {letter}
+    </span>
+  )
+}
+
+/** The icon an MCP call wears where a tool's icon would be, or a letter tile when there is none. */
+export function McpServerMark({ server, icon, className }: McpServerMarkProps) {
+  const variants = mcpIconVariantsOf(icon)
+  const key = variants === null ? null : `${variants.light}|${variants.dark}`
+  const [failedKey, setFailedKey] = useState<string | null>(null)
+  if (variants === null || failedKey === key)
+    return <Monogram server={server} className={className} />
+  const handleError = () => setFailedKey(key)
+  const image = (src: string, visibility: string) => (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={handleError}
+      className={cn('size-full object-cover', visibility)}
+    />
+  )
+  return (
+    <span aria-hidden="true" data-slot="mcp-server-mark" className={cn(BOX, className)}>
+      {variants.light === variants.dark ? (
+        image(variants.light, '')
+      ) : (
+        <>
+          {image(variants.light, 'dark:hidden')}
+          {image(variants.dark, 'hidden dark:block')}
+        </>
+      )}
+      <Edges icon={icon} />
     </span>
   )
 }

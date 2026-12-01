@@ -6,6 +6,9 @@ model McpIcon {
   lightFile  String?
   darkFile   String?
   resolvedAt TimestamptzJsDate(3)
+  lightEdge  Boolean?
+  darkEdge   Boolean?
+  themedAt   TimestamptzJsDate(3)?
   createdAt  TimestamptzJsDate(3) @default(now())
   updatedAt  TimestamptzJsDate(3) @onCreate(now()) @onUpdate(now())
 }

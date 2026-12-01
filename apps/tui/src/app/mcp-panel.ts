@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
   EReturnResult,
+  mcpServerTitleOf,
   stateOfStartLink,
   type Event,
   type RecordEvent,
@@ -12,7 +13,6 @@ import { mcpSignInEntries } from '@dltech/atlas-plugin-mcp/client'
 import {
   MCP_VIEW,
   mcpRosterOfEvents,
-  mcpServerTitleOf,
   mcpServerRowsSchema,
   type McpServerRow,
 } from '@dltech/atlas-plugin-mcp/core'
@@ -79,7 +79,7 @@ export const mcpSignInRowOf = (args: {
   signIn: McpPanelSignIn
   outcome: ReturnOutcome | undefined
 }): ListPanelRow => {
-  const server = args.signIn.server
+  const server = mcpServerTitleOf(args.signIn.server)
   if (args.outcome === undefined)
     return {
       key: 'sign-in:result',
@@ -121,7 +121,7 @@ export const mcpPanelOf = (args: {
     const id = args.ids.get(server.name)
     rows.push({
       key: `server:${server.name}`,
-      label: server.name,
+      label: mcpServerTitleOf(server.name),
       detail: serverDetail(server),
       mark: server.status === 'connected' ? { text: '●', tone: 'ok' } : { text: '○', tone: 'meta' },
     })

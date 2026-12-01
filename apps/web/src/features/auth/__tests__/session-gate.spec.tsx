@@ -2,10 +2,15 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it, jest, mock } from 'bun:test'
 import { act } from 'react'
 
+import * as actualNavigation from 'next/navigation'
+
 import { CLOUD_REQUEST_DEADLINE_MS } from '@/lib/auth-api'
+
+const navigation = { ...actualNavigation }
 
 const replace = mock((_href: string) => {})
 mock.module('next/navigation', () => ({
+  ...navigation,
   useRouter: () => ({ replace }),
   usePathname: () => '/threads/abc',
   useSearchParams: () => new URLSearchParams(),

@@ -2,6 +2,8 @@
 
 import { EllipsisIcon, PlugIcon } from 'lucide-react'
 
+import { mcpServerTitleOf } from '@dltech/atlas-core'
+import { McpServerMark } from '@dltech/atlas-ui/ai/mcp-server-mark'
 import { Badge } from '@dltech/atlas-ui/components/badge'
 import { Button } from '@dltech/atlas-ui/components/button'
 import {
@@ -51,51 +53,55 @@ export function McpServerList({
 
   return (
     <>
-      {servers.map((server) => (
-        <SettingsRow
-          key={server.id}
-          title={
-            <>
-              <Mono className="text-sm">{server.id}</Mono>
-              <Badge variant="outline">{server.transport}</Badge>
-              {server.proxy === true ? <Badge variant="outline">Mac</Badge> : null}
-            </>
-          }
-          description={
-            <Mono className="block truncate text-muted-foreground">{server.target}</Mono>
-          }
-          control={
-            <>
-              <McpOauthControl
-                serverId={server.id}
-                server={server.enabled ? auth.cloudServer(server.id) : undefined}
-                auth={auth}
-              />
-              <Switch
-                size="sm"
-                aria-label={`Enable ${server.id}`}
-                checked={server.enabled}
-                onCheckedChange={(enabled) => onToggle({ id: server.id, enabled })}
-              />
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button variant="ghost" size="icon-sm" aria-label={`${server.id} actions`} />
-                  }
-                >
-                  <EllipsisIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-40">
-                  <McpSignOutItem server={auth.cloudServer(server.id)} auth={auth} />
-                  <DropdownMenuItem variant="destructive" onClick={() => onRemove(server.id)}>
-                    Remove
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          }
-        />
-      ))}
+      {servers.map((server) => {
+        const title = mcpServerTitleOf(server.id)
+        return (
+          <SettingsRow
+            key={server.id}
+            title={
+              <>
+                <McpServerMark server={server.id} icon={server.icon} />
+                <span className="text-sm font-medium">{title}</span>
+                <Badge variant="outline">{server.transport}</Badge>
+                {server.proxy === true ? <Badge variant="outline">Mac</Badge> : null}
+              </>
+            }
+            description={
+              <Mono className="block truncate text-muted-foreground">{server.target}</Mono>
+            }
+            control={
+              <>
+                <McpOauthControl
+                  serverId={server.id}
+                  server={server.enabled ? auth.cloudServer(server.id) : undefined}
+                  auth={auth}
+                />
+                <Switch
+                  size="sm"
+                  aria-label={`Enable ${title}`}
+                  checked={server.enabled}
+                  onCheckedChange={(enabled) => onToggle({ id: server.id, enabled })}
+                />
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button variant="ghost" size="icon-sm" aria-label={`${title} actions`} />
+                    }
+                  >
+                    <EllipsisIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-40">
+                    <McpSignOutItem server={auth.cloudServer(server.id)} auth={auth} />
+                    <DropdownMenuItem variant="destructive" onClick={() => onRemove(server.id)}>
+                      Remove
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            }
+          />
+        )
+      })}
     </>
   )
 }

@@ -36,6 +36,8 @@ export interface McpSpec {
 export interface McpServerIconDto {
   light?: string | undefined
   dark?: string | undefined
+  lightEdge?: boolean | undefined
+  darkEdge?: boolean | undefined
 }
 
 export interface McpServerDto extends McpSpec {

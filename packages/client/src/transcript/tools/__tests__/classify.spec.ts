@@ -245,7 +245,21 @@ describe('the tools that are not bash', () => {
 
     expect(external.klass).toBe(EToolClass.External)
     expect(external.line).toBe('Linear Save issue')
-    expect(external.mcp).toEqual({ server: 'Linear', tool: 'Save issue' })
+    expect(external.mcp).toEqual({ server: 'Linear', key: 'linear', tool: 'Save issue' })
+  })
+
+  it('spells a known server by its brand and a handle in words, keeping the raw key', () => {
+    const brand = reading(aCall({ name: 'mcp__posthog__query_run' }))
+    const handle = reading(aCall({ name: 'mcp__google_calendar__list_events' }))
+    const suffixed = reading(aCall({ name: 'mcp__linear-mcp__save_issue' }))
+
+    expect(brand.mcp).toEqual({ server: 'PostHog', key: 'posthog', tool: 'Query run' })
+    expect(handle.mcp).toEqual({
+      server: 'Google Calendar',
+      key: 'google_calendar',
+      tool: 'List events',
+    })
+    expect(suffixed.mcp).toEqual({ server: 'Linear', key: 'linear-mcp', tool: 'Save issue' })
   })
 
   it('keeps a running MCP call on its own server and name', () => {
@@ -254,7 +268,11 @@ describe('the tools that are not bash', () => {
     )
 
     expect(running.line).toBe('Wispr Flow Search meetings')
-    expect(running.mcp).toEqual({ server: 'Wispr Flow', tool: 'Search meetings' })
+    expect(running.mcp).toEqual({
+      server: 'Wispr Flow',
+      key: 'wispr-flow',
+      tool: 'Search meetings',
+    })
   })
 
   it('keeps a failed MCP call on the same line, marked failed rather than renamed', () => {
@@ -267,7 +285,7 @@ describe('the tools that are not bash', () => {
     )
 
     expect(broken.line).toBe('Paper Get guide')
-    expect(broken.mcp).toEqual({ server: 'Paper', tool: 'Get guide' })
+    expect(broken.mcp).toEqual({ server: 'Paper', key: 'paper', tool: 'Get guide' })
     expect(broken.failed).toBe(true)
     expect(broken.note).toBe('failed')
     expect(broken.detail).toBe(EDetail.Reason)

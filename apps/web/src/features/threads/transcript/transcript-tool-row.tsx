@@ -9,7 +9,6 @@ import {
   qualityNoticeOf,
   type QualityNotice,
 } from '@dltech/atlas-plugin-quality/core'
-import { McpServerMark } from '@dltech/atlas-ui/ai/mcp-server-mark'
 import { EToolKind, EToolState, Tool, ToolLine } from '@dltech/atlas-ui/ai/tool'
 import { DiffViewer } from '@dltech/atlas-ui/ai/diff-viewer'
 import { CodeBlock, CodeBlockContent, CodeBlockLine } from '@dltech/atlas-ui/components/code-block'
@@ -17,6 +16,7 @@ import { Trace } from '@dltech/atlas-ui/components/trace'
 import { useHighlightedCode } from '@dltech/atlas-ui/hooks/use-highlighted-code'
 import { languageOfPath } from '@dltech/atlas-ui/lib/language-of-path'
 
+import { TranscriptMcpMark } from './mcp-icons'
 import { EEditBody, EToolFamily, type EditBody, type ToolCallItem } from '../data/transcript-items'
 
 const ICON_OF_FAMILY: Record<EToolFamily, ReactNode> = {
@@ -150,7 +150,7 @@ function CallRow({
             ICON_OF_FAMILY[call.family]
           )
         ) : (
-          <McpServerMark server={call.mcp.server} />
+          <TranscriptMcpMark server={call.mcp.key} />
         )
       }
       output={call.output}

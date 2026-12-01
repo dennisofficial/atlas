@@ -1,9 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowUpRightIcon, EllipsisIcon, GlobeIcon, PlugIcon, TerminalIcon } from 'lucide-react'
+import { ArrowUpRightIcon, EllipsisIcon, PlugIcon } from 'lucide-react'
 
-import { EMcpTransportKind } from '@dltech/atlas-wire/web'
+import { mcpServerTitleOf } from '@dltech/atlas-core'
+import { McpServerMark } from '@dltech/atlas-ui/ai/mcp-server-mark'
 import { Badge } from '@dltech/atlas-ui/components/badge'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { CardRow } from '@dltech/atlas-ui/components/card'
@@ -43,7 +44,7 @@ import { AddMcpServerDialog, type McpServerDraft } from './mcp-add-dialog'
 import { McpPageSkeleton } from './project-skeletons'
 import { SettingsSection } from '@/features/settings/settings-layout'
 
-function ServerRow({
+export function ServerRow({
   server,
   onToggle,
   onRemove,
@@ -54,16 +55,15 @@ function ServerRow({
   onRemove: () => void
   auth: McpOauth | null
 }) {
-  const TransportIcon = server.kind === EMcpTransportKind.Stdio ? TerminalIcon : GlobeIcon
+  const title = mcpServerTitleOf(server.id)
   const connected = auth === null || !server.enabled ? undefined : auth.cloudServer(server.id)
   return (
     <CardRow className={cn('flex-row items-center', !server.enabled && 'opacity-60')}>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-        <TransportIcon className="size-4" />
-      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-center gap-2">
-          <span className="font-mono text-sm font-medium">{server.id}</span>
+          <McpServerMark server={server.id} icon={server.icon} />
+          <span className="text-sm font-medium">{title}</span>
+          <Badge variant="outline">{server.kind}</Badge>
           {server.proxy === true ? <Badge variant="outline">Mac</Badge> : null}
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground/40" />
@@ -73,14 +73,10 @@ function ServerRow({
         <span className="truncate font-mono text-xs text-muted-foreground">{server.target}</span>
       </div>
       <McpOauthControl serverId={server.id} server={connected} auth={auth} />
-      <Switch
-        aria-label={`Enable ${server.id}`}
-        checked={server.enabled}
-        onCheckedChange={onToggle}
-      />
+      <Switch aria-label={`Enable ${title}`} checked={server.enabled} onCheckedChange={onToggle} />
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${server.id}`} />}
+          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${title}`} />}
         >
           <EllipsisIcon />
         </DropdownMenuTrigger>
@@ -124,15 +120,12 @@ function InheritedMcp({ scope }: { scope: SettingsScope }) {
         const row = rowOfServer(item)
         return (
           <InheritedRow key={item.name} shadow={item.overriddenBy}>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-              {row.kind === EMcpTransportKind.Stdio ? (
-                <TerminalIcon className="size-4" />
-              ) : (
-                <GlobeIcon className="size-4" />
-              )}
-            </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="font-mono text-sm font-medium">{item.name}</span>
+              <span className="flex items-center gap-2">
+                <McpServerMark server={item.name} icon={row.icon} />
+                <span className="text-sm font-medium">{mcpServerTitleOf(item.name)}</span>
+                <Badge variant="outline">{row.kind}</Badge>
+              </span>
               <span className="truncate font-mono text-xs text-muted-foreground">{row.target}</span>
             </div>
             <SourceLabel source={source} />
@@ -155,11 +148,11 @@ function McpContent({
   auth: McpOauth | null
 }) {
   const handleAdd = (draft: McpServerDraft) =>
-    void runAction({ work: () => mcp.add(draft), success: `Saved ${draft.id}` })
+    void runAction({ work: () => mcp.add(draft), success: `Saved ${mcpServerTitleOf(draft.id)}` })
   const handleToggle = (args: { id: string; enabled: boolean }) =>
     void runAction({ work: () => mcp.toggle(args) })
   const handleRemove = (id: string) =>
-    void runAction({ work: () => mcp.remove(id), success: `Removed ${id}` })
+    void runAction({ work: () => mcp.remove(id), success: `Removed ${mcpServerTitleOf(id)}` })
   return (
     <SettingsSection
       title="Servers"

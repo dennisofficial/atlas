@@ -42,7 +42,7 @@ export type ToolCallItem = {
   label: string
   title?: string
   /** The server and tool an MCP call belongs to, when the row can draw them apart. */
-  mcp?: { server: string; tool: string }
+  mcp?: { server: string; key: string; tool: string }
   family?: EToolFamily
   path?: string
   change?: EditBody

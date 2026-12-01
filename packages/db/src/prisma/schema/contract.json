@@ -5043,6 +5043,13 @@
                   }
                 }
               },
+              "darkEdge": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "darkFile": {
                 "nullable": true,
                 "type": {
@@ -5054,6 +5061,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "lightEdge": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/bool@1",
                   "kind": "scalar"
                 }
               },
@@ -5088,6 +5102,16 @@
                   "kind": "scalar"
                 }
               },
+              "themedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -5105,11 +5129,17 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
+                "darkEdge": {
+                  "column": "darkEdge"
+                },
                 "darkFile": {
                   "column": "darkFile"
                 },
                 "host": {
                   "column": "host"
+                },
+                "lightEdge": {
+                  "column": "lightEdge"
                 },
                 "lightFile": {
                   "column": "lightFile"
@@ -5122,6 +5152,9 @@
                 },
                 "sourceRef": {
                   "column": "sourceRef"
+                },
+                "themedAt": {
+                  "column": "themedAt"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -15337,6 +15370,11 @@
                     "precision": 3
                   }
                 },
+                "darkEdge": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "nullable": true
+                },
                 "darkFile": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -15346,6 +15384,11 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "lightEdge": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "nullable": true
                 },
                 "lightFile": {
                   "codecId": "pg/text@1",
@@ -15369,6 +15412,14 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
+                },
+                "themedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -19770,7 +19821,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "20f8f5370ea249f82e4013cdfc56f8c4d64df85b7817a0be6c26c9751f5e599c"
+    "storageHash": "08024c88d5fc007212f40aa919b3bd36685f1b5c54710b15744de18412bc6b42"
   },
   "execution": {
     "executionHash": "c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c",

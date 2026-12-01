@@ -380,7 +380,7 @@ describe('tool titles', () => {
   it('names the MCP server a tool belongs to, not the roster key', () => {
     expect(toolItem('mcp__paper__get_guide', {})).toMatchObject({
       title: 'Paper Get guide',
-      mcp: { server: 'Paper', tool: 'Get guide' },
+      mcp: { server: 'Paper', key: 'paper', tool: 'Get guide' },
     })
   })
 
@@ -411,7 +411,7 @@ describe('tool titles', () => {
     expect(item.calls[0]).toMatchObject({
       state: EToolState.Error,
       title: 'Wispr Flow Search meetings',
-      mcp: { server: 'Wispr Flow', tool: 'Search meetings' },
+      mcp: { server: 'Wispr Flow', key: 'wispr-flow', tool: 'Search meetings' },
       errorText: 'connect timed out',
     })
   })
