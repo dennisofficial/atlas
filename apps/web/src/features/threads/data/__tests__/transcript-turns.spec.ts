@@ -293,6 +293,45 @@ describe('harness notices', () => {
   })
 })
 
+describe('messages from another agent or session', () => {
+  const said = (id: string, at: string): TranscriptItem => ({
+    ...agent(id, at),
+    sender: 'From Rewrite',
+  })
+
+  it('ends the turn before it, so that turn keeps its own answer and fold', () => {
+    const turns = turnsOf({
+      items: [
+        user('u1', '2026-10-28T10:00:00.000Z'),
+        tools('tl1', 1, '2026-10-28T10:00:10.000Z'),
+        agent('a1', '2026-10-28T10:00:56.000Z'),
+        said('m1', '2026-10-28T10:01:00.000Z'),
+        tools('tl2', 1, '2026-10-28T10:01:02.000Z'),
+        agent('a2', '2026-10-28T10:01:05.000Z'),
+      ],
+      working: false,
+    })
+
+    expect(turns.map((turn) => turn.kind)).toEqual([
+      ETurnKind.User,
+      ETurnKind.Agent,
+      ETurnKind.AgentSaid,
+      ETurnKind.Agent,
+    ])
+    expect(shapeOf(agentTurns(turns)[0]?.segments)).toEqual(['work:tl1', 'message:a1'])
+    const reply = agentTurns(turns)[1]?.segments[0]
+    expect(reply?.kind === ESegmentKind.Work ? reply.startedAt : undefined).toBe(
+      '2026-10-28T10:01:00.000Z',
+    )
+  })
+
+  it('awaits a reply after a trailing message while working', () => {
+    const turns = turnsOf({ items: [said('m1', 't1')], working: true })
+
+    expect(turns.map((turn) => turn.kind)).toEqual([ETurnKind.AgentSaid, ETurnKind.Agent])
+  })
+})
+
 describe('fast turns', () => {
   it('marks a turn fast when any agent message in it carries the flag', () => {
     const [turn] = agentTurnsOf([user('u1'), tools('tl1', 1), { ...agent('a1'), fast: true }])

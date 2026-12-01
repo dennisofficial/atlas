@@ -13,6 +13,7 @@ export type WorkItem = ItemOf<ETranscriptKind.Thought> | ItemOf<ETranscriptKind.
 export enum ETurnKind {
   User = 'user',
   Agent = 'agent',
+  AgentSaid = 'agent-said',
   Report = 'report',
   Notice = 'notice',
   SignIn = 'sign-in',
@@ -58,6 +59,12 @@ export type UserTurn = {
   item: ItemOf<ETranscriptKind.User>
 }
 
+export type AgentSaidTurn = {
+  kind: ETurnKind.AgentSaid
+  id: string
+  item: AgentItem
+}
+
 export type ReportTurn = {
   kind: ETurnKind.Report
   id: string
@@ -99,6 +106,7 @@ export type RotationTurn = {
 
 export type Turn =
   | UserTurn
+  | AgentSaidTurn
   | ReportTurn
   | NoticeTurn
   | SignInTurn
@@ -260,6 +268,9 @@ function withRunningTail(args: {
   return [...segments, { ...placeholder, running: true }]
 }
 
+const isAgentSaid = (item: TranscriptRow): item is AgentItem =>
+  item.kind === ETranscriptKind.Agent && item.sender !== undefined
+
 const isFastItem = (item: TranscriptRow): boolean =>
   item.kind === ETranscriptKind.Agent && item.fast === true
 
@@ -311,6 +322,12 @@ export function turnsOf(args: {
       after = item
       continue
     }
+    if (isAgentSaid(item)) {
+      closeRun(false)
+      turns.push({ kind: ETurnKind.AgentSaid, id: item.id, item })
+      after = item
+      continue
+    }
     if (item.kind === ETranscriptKind.Notice) {
       closeRun(false)
       turns.push({ kind: ETurnKind.Notice, id: item.id, item })
@@ -347,6 +364,7 @@ export function turnsOf(args: {
   const lastKind = turns.at(-1)?.kind
   const awaitingReply =
     lastKind === ETurnKind.User ||
+    lastKind === ETurnKind.AgentSaid ||
     lastKind === ETurnKind.Report ||
     lastKind === ETurnKind.Notice ||
     lastKind === ETurnKind.Rotation

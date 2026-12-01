@@ -1,4 +1,5 @@
 import type { ControlPlane, ControlSessionRow } from '@dltech/atlas-control'
+import { agent37MaxDiskGbOf } from '@dltech/atlas-core'
 import { podResizeIdempotencyKey, type PodResizePayload } from '@dltech/atlas-jobs/pod-resize'
 
 export type PodDiskResizeRequestDeps = {
@@ -50,28 +51,32 @@ export const requestPodDiskResize = async (args: {
   const { plane, dispatch } = args.deps
   const session = await plane.readSession({ sessionId: args.podSessionId })
   if (session === undefined) return EPodDiskResizeRequest.NoSession
+  const vcpus = session.podActualVcpus ?? session.podDesiredVcpus
+  const memoryGb = session.podActualMemoryGb ?? session.podDesiredMemoryGb
+  const diskGb =
+    vcpus === null || memoryGb === null
+      ? args.diskGb
+      : Math.min(args.diskGb, agent37MaxDiskGbOf({ vcpus, memoryGb }))
   if (
     session.podDesiredDiskGb !== null &&
-    session.podDesiredDiskGb >= args.diskGb &&
+    session.podDesiredDiskGb >= diskGb &&
     session.podResizeError === null
   ) {
     return await redispatchPending({ session, podSessionId: args.podSessionId, dispatch })
   }
-  const vcpus = session.podActualVcpus ?? session.podDesiredVcpus
-  const memoryGb = session.podActualMemoryGb ?? session.podDesiredMemoryGb
   if (vcpus === null || memoryGb === null) return EPodDiskResizeRequest.ShapeUnknown
   const generation = await plane.recordPodDesired({
     sessionId: args.podSessionId,
     vcpus,
     memoryGb,
-    diskGb: args.diskGb,
+    diskGb,
   })
   const payload: PodResizePayload = {
     sessionId: args.podSessionId,
     generation,
     vcpus,
     memoryGb,
-    diskGb: args.diskGb,
+    diskGb,
   }
   await dispatch({ payload, idempotencyKey: podResizeIdempotencyKey(payload) })
   return EPodDiskResizeRequest.Requested

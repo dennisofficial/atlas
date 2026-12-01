@@ -97,7 +97,7 @@ describe('the mcp panel sign-in', () => {
   it('opens the start link through the loopback opener and shows the result', async () => {
     const count = { servers: 0 }
     const harness = await openedPanel({ startUrl: START_URL, count })
-    expect(control().rows.map((row) => row.label)).toContain('linear')
+    expect(control().rows.map((row) => row.label)).toContain('Linear')
 
     await harness.act(() => control().handlePick(0))
     await settle(harness)
@@ -106,7 +106,7 @@ describe('the mcp panel sign-in', () => {
     expect(moved.opened[0]?.url).toBe(START_URL)
     expect(moved.opened[0]?.copy.connected).toBe('Signed in to Linear')
     expect(moved.opened[0]?.copy.failed('denied')).toBe('Could not sign in to Linear: denied')
-    expect(control().rows.map((row) => row.label)).toContain('signing in to linear')
+    expect(control().rows.map((row) => row.label)).toContain('signing in to Linear')
 
     await harness.act(() => {
       browserReturns.remember({
@@ -116,7 +116,7 @@ describe('the mcp panel sign-in', () => {
     })
     await settle(harness)
 
-    expect(control().rows.map((row) => row.label)).toContain('signed in to linear')
+    expect(control().rows.map((row) => row.label)).toContain('signed in to Linear')
     expect(count.servers).toBe(2)
   }, 30_000)
 
@@ -137,7 +137,7 @@ describe('the mcp panel sign-in', () => {
     await settle(harness)
 
     const failed = control().rows.find((row) => row.key === 'sign-in:result')
-    expect(failed?.label).toBe('could not sign in to linear')
+    expect(failed?.label).toBe('could not sign in to Linear')
     expect(failed?.detail).toBe('access_denied')
   }, 30_000)
 

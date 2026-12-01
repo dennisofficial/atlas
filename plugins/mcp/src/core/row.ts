@@ -14,6 +14,8 @@ export const mcpTransportKindSchema = z.enum(['stdio', 'http'])
 export const mcpServerIconSchema = z.object({
   light: z.string().url().optional(),
   dark: z.string().url().optional(),
+  lightEdge: z.boolean().optional(),
+  darkEdge: z.boolean().optional(),
 })
 
 export type McpServerIcon = z.infer<typeof mcpServerIconSchema>

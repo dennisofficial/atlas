@@ -10,6 +10,7 @@ import {
   samePodShape,
   type UnavailablePodShape,
 } from '../pod-shapes'
+import { PodOptionReason } from './pod-option-reason'
 import { InlineSpinner } from './status-dot'
 import { PodResizeWait } from './pod-resize-wait'
 
@@ -65,6 +66,7 @@ export interface PodSizeControlProps {
   shapes: readonly PodShape[]
   unavailable?: readonly UnavailablePodShape[] | undefined
   pendingShape?: PodShape | undefined
+  retryShape?: PodShape | undefined
   resizeWaiting?: boolean | undefined
   resizeError?: string | undefined
   disabled?: boolean | undefined
@@ -114,14 +116,11 @@ export function PodSizeSelect(props: PodSizeControlProps) {
       </SelectTrigger>
       <SelectContent align="end" className="w-auto min-w-(--anchor-width)">
         {options.map((option) => (
-          <SelectItem key={option.key} value={option.key} disabled={option.disabled}>
-            <span className="flex flex-col">
-              <span className="whitespace-nowrap">{option.label}</span>
-              {option.reason === undefined ? null : (
-                <span className="text-xs text-muted-foreground">{option.reason}</span>
-              )}
-            </span>
-          </SelectItem>
+          <PodOptionReason key={option.key} reason={option.reason}>
+            <SelectItem value={option.key} disabled={option.disabled}>
+              {option.label}
+            </SelectItem>
+          </PodOptionReason>
         ))}
       </SelectContent>
     </Select>
@@ -130,6 +129,7 @@ export function PodSizeSelect(props: PodSizeControlProps) {
 
 export function PodSizeStatus({
   pendingShape,
+  retryShape,
   resizeWaiting,
   resizeError,
   onResize,
@@ -137,8 +137,9 @@ export function PodSizeStatus({
   onCancelResize,
 }: PodSizeControlProps) {
   const handleRetry = () => {
-    if (pendingShape === undefined) return
-    onResize?.(pendingShape)
+    const shape = retryShape ?? pendingShape
+    if (shape === undefined) return
+    onResize?.(shape)
   }
 
   if (resizeError !== undefined) {

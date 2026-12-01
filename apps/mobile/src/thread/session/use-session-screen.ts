@@ -2,12 +2,12 @@ import { clientOnlyReason } from '@dltech/atlas-commands'
 import {
   type BlockingCommand,
   canReconnectOf,
-  ESessionConnection,
   startFailureOf,
   workHintOf,
 } from '@dltech/atlas-client/stream'
-import { sessionBootViewOf, type BootView } from '@dltech/atlas-client/session'
+import type { BootView } from '@dltech/atlas-client/session'
 import type { Attachment } from '@dltech/atlas-core'
+import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 import { randomUUID } from 'expo-crypto'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -22,7 +22,6 @@ import { queuedTranscriptOf, type QueuedTranscript } from './queued-transcript'
 import { stagedRowsOf, type ThreadView } from './rows'
 import { sessionHeaderOf, type SessionHeader } from './session-header'
 import { sessionStream } from './session-stream'
-import { useQuickStopRestore } from './use-quick-stop-restore'
 import { clientIdOfSend, postStagedSend, settlementOf, type StagedSend } from './staged-send'
 import { useSession } from './use-session'
 import { useSessionSyncStatus } from './use-session-sync-status'
@@ -30,12 +29,15 @@ import { useSessionNameOf } from './use-session-name-of'
 import { useSessionRows } from './use-session-rows'
 import type { McpIcons } from '../components/mcp-icons'
 import { useMcpIcons } from './use-mcp-icons'
+import { useSessionBoot } from './use-session-boot'
 import { useThreadView } from './use-thread-view'
+import { type TDetailsFeed, useDetailsFeed } from '../../details/use-details-feed'
 import { useSessionCommands, type SessionCommands } from './use-session-commands'
 import { useOperatorRequest, type OperatorRequestControl } from './use-operator-request'
 import { useQueuedWithdraw } from './use-queued-withdraw'
 import { useRestoredDraft } from './use-restored-draft'
 import { useSessionMessageActions } from './use-session-message-actions'
+import { useQuickStopRestore } from './use-quick-stop-restore'
 import { useRequestedCommand } from './use-requested-command'
 import type { QueuedRestore } from './withdraw-queued'
 
@@ -52,14 +54,17 @@ export type SessionScreen = ThreadView & {
   blocking: BlockingCommand | undefined
   startFailure: { reason: string | undefined } | undefined
   workHint: string | undefined
-  mcpIcons: McpIcons
   loaded: boolean
   fromCache: boolean
   catchingUp: boolean
   failedToLoad: boolean
   stale: boolean
   context: ContextMeter | null
+  view: SessionViewOutput | null
+  status: SessionStatusOutput | undefined
+  feed: TDetailsFeed
   agentLinks: AgentLinks
+  mcpIcons: McpIcons
   stagedRows: ThreadRow[]
   commands: SessionCommands
   operator: OperatorRequestControl
@@ -101,17 +106,9 @@ export function useSessionScreen(args: {
   const [now, setNow] = useState(() => Date.now())
   const view = useThreadView({ snapshot, now })
   const mcpIcons = useMcpIcons(snapshot.view)
+  const feed = useDetailsFeed({ snapshot, working: view.working })
   const requested = useRequestedCommand(snapshot)
-  const boot = useMemo(
-    () =>
-      sessionBootViewOf({
-        events: snapshot.foldable,
-        status: snapshot.status,
-        setupOutput: snapshot.setupOutput,
-        catchingUp: snapshot.connection === ESessionConnection.CatchingUp,
-      }),
-    [snapshot.foldable, snapshot.status, snapshot.setupOutput, snapshot.connection],
-  )
+  const boot = useSessionBoot(snapshot)
   const [staged, setStaged] = useState<readonly StagedSend[]>([])
   const agentLinks = useStable({
     value: useMemo(() => agentLinksOf({ events: snapshot.events }), [snapshot.events]),
@@ -276,6 +273,8 @@ export function useSessionScreen(args: {
     failedToLoad: snapshot.error !== undefined,
     stale: snapshot.skipped > 0,
     context: snapshot.view?.context ?? null,
+    view: snapshot.view ?? null,
+    status: snapshot.status,
     stagedRows,
     commands,
     operator,
@@ -289,5 +288,6 @@ export function useSessionScreen(args: {
     stop,
     retry,
     reconnect,
+    feed,
   }
 }

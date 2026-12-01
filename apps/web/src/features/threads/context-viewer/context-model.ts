@@ -1,6 +1,8 @@
+import { isMarkdownPath } from '@dltech/atlas-session-details'
 import type { ContextFileContentWire } from '@dltech/atlas-wire/web'
 
-const MARKDOWN_PATH = /\.(md|markdown|mdx)$/i
+export { fileSizeLabelOf, isMarkdownPath } from '@dltech/atlas-session-details'
+
 const HTML_PATH = /\.html?$/i
 
 export enum EContextView {
@@ -12,8 +14,6 @@ export enum ERenderKind {
   Markdown = 'markdown',
   Html = 'html',
 }
-
-export const isMarkdownPath = (path: string): boolean => MARKDOWN_PATH.test(path)
 
 export const isHtmlPath = (path: string): boolean => HTML_PATH.test(path)
 
@@ -45,10 +45,4 @@ export const downloadOf = (file: ContextFileContentWire): Blob | null => {
   if (file.type === 'image') return new Blob([base64BytesOf(file.data)], { type: file.mediaType })
   if (file.type === 'binary') return new Blob([base64BytesOf(file.data)])
   return null
-}
-
-export const fileSizeLabelOf = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
 }

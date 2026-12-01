@@ -10,16 +10,15 @@ import { toast } from 'sonner'
 import { messageOf } from '@/features/threads/data/message-of'
 
 import { sessionsApi } from '../../data/sessions-api'
-import type { SubscriptionRow } from '../../data/subscription-rows'
+import {
+  type SubscriptionRow,
+  subscriptionMetaOf,
+  subscriptionTitleOf,
+} from '@dltech/atlas-session-details'
 import { useSessionPaneValue } from '../pane-value'
 import { Row, RowsToggle, SectionHead } from './rows'
 import { Reveal, RevealRows } from './reveal'
-import {
-  iconNameOf,
-  SUBSCRIPTION_TONE_CLASS,
-  subscriptionMetaOf,
-  subscriptionTitleOf,
-} from './subscription-row-model'
+import { iconNameOf, SUBSCRIPTION_TONE_CLASS } from './subscription-row-model'
 
 const VISIBLE_ROWS = 5
 

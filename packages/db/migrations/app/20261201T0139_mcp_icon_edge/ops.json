@@ -1,0 +1,158 @@
+[
+  {
+    "id": "column.public.McpIcon.darkEdge",
+    "label": "Add column \"darkEdge\" to \"McpIcon\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "darkEdge",
+        "table": "McpIcon"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"darkEdge\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "darkEdge"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"darkEdge\"",
+        "sql": "ALTER TABLE \"public\".\"McpIcon\" ADD COLUMN \"darkEdge\" bool"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"darkEdge\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "darkEdge"
+        ]
+      },
+      {
+        "description": "verify column \"darkEdge\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "darkEdge",
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.McpIcon.lightEdge",
+    "label": "Add column \"lightEdge\" to \"McpIcon\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "lightEdge",
+        "table": "McpIcon"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"lightEdge\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "lightEdge"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"lightEdge\"",
+        "sql": "ALTER TABLE \"public\".\"McpIcon\" ADD COLUMN \"lightEdge\" bool"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"lightEdge\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "lightEdge"
+        ]
+      },
+      {
+        "description": "verify column \"lightEdge\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "lightEdge",
+          "boolean"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.McpIcon.themedAt",
+    "label": "Add column \"themedAt\" to \"McpIcon\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "themedAt",
+        "table": "McpIcon"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"themedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "themedAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"themedAt\"",
+        "sql": "ALTER TABLE \"public\".\"McpIcon\" ADD COLUMN \"themedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"themedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "themedAt"
+        ]
+      },
+      {
+        "description": "verify column \"themedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "McpIcon",
+          "themedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  }
+]

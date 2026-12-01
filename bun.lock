@@ -185,6 +185,7 @@
         "@dltech/atlas-plugin-shells": "workspace:*",
         "@dltech/atlas-plugin-skills": "workspace:*",
         "@dltech/atlas-protocol": "workspace:*",
+        "@dltech/atlas-session-details": "workspace:*",
         "@dltech/atlas-ui": "workspace:*",
         "@dltech/atlas-ui-native": "workspace:*",
         "@dltech/atlas-wire": "workspace:*",
@@ -402,6 +403,7 @@
         "@dltech/atlas-plugin-skills": "workspace:*",
         "@dltech/atlas-protocol": "workspace:*",
         "@dltech/atlas-schedule": "workspace:*",
+        "@dltech/atlas-session-details": "workspace:*",
         "@dltech/atlas-ui": "workspace:*",
         "@dltech/atlas-wire": "workspace:*",
         "@tanstack/react-query": "^5.105.0",
@@ -809,6 +811,24 @@
     "packages/schedule": {
       "name": "@dltech/atlas-schedule",
       "version": "0.1.0",
+      "devDependencies": {
+        "@types/bun": "latest",
+      },
+    },
+    "packages/session-details": {
+      "name": "@dltech/atlas-session-details",
+      "version": "0.1.0",
+      "dependencies": {
+        "@dltech/atlas-client": "workspace:*",
+        "@dltech/atlas-core": "workspace:*",
+        "@dltech/atlas-plugin-crew": "workspace:*",
+        "@dltech/atlas-plugin-github": "workspace:*",
+        "@dltech/atlas-plugin-mcp": "workspace:*",
+        "@dltech/atlas-plugin-services": "workspace:*",
+        "@dltech/atlas-plugin-sessions": "workspace:*",
+        "@dltech/atlas-plugin-shells": "workspace:*",
+        "@dltech/atlas-protocol": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "latest",
       },
@@ -1671,6 +1691,8 @@
     "@dltech/atlas-sandbox": ["@dltech/atlas-sandbox@workspace:packages/sandbox"],
 
     "@dltech/atlas-schedule": ["@dltech/atlas-schedule@workspace:packages/schedule"],
+
+    "@dltech/atlas-session-details": ["@dltech/atlas-session-details@workspace:packages/session-details"],
 
     "@dltech/atlas-storybook": ["@dltech/atlas-storybook@workspace:apps/storybook"],
 

@@ -9,11 +9,45 @@ export type McpIconRow = {
   lightFile: string | null
   darkFile: string | null
   resolvedAt: Date
+  lightEdge: boolean | null
+  darkEdge: boolean | null
+  themedAt: Date | null
+}
+
+export type McpIconWrite = {
+  host: string
+  outcome: EMcpIconOutcome
+  sourceRef: string | null
+  lightFile: string | null
+  darkFile: string | null
+  resolvedAt: Date
+  lightEdge: boolean
+  darkEdge: boolean
+  themedAt: Date
+}
+
+export type McpIconTheming = {
+  host: string
+  lightFile: string | null
+  darkFile: string | null
+  lightEdge: boolean
+  darkEdge: boolean
+  themedAt: Date
 }
 
 export type IconOwner = { userId: string; projectId: string | null; groupId: string | null }
 
-const COLUMNS = ['host', 'outcome', 'sourceRef', 'lightFile', 'darkFile', 'resolvedAt'] as const
+const COLUMNS = [
+  'host',
+  'outcome',
+  'sourceRef',
+  'lightFile',
+  'darkFile',
+  'resolvedAt',
+  'lightEdge',
+  'darkEdge',
+  'themedAt',
+] as const
 
 export class McpIconRows {
   constructor(private readonly db: Db) {}
@@ -32,20 +66,18 @@ export class McpIconRows {
       .all()
   }
 
-  async write(args: {
-    host: string
-    outcome: EMcpIconOutcome
-    sourceRef: string | null
-    lightFile: string | null
-    darkFile: string | null
-    resolvedAt: Date
-  }): Promise<void> {
+  async write(args: McpIconWrite): Promise<void> {
     const { host, ...values } = args
     await this.db.orm.public.McpIcon.upsert({
       conflictOn: { host },
       create: { host, ...values },
       update: values,
     })
+  }
+
+  async writeTheming(args: McpIconTheming): Promise<void> {
+    const { host, ...values } = args
+    await this.db.orm.public.McpIcon.where({ host, themedAt: null }).update(values)
   }
 
   async markServer(args: {

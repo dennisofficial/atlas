@@ -20,7 +20,9 @@ export const sameMcpIcons = (
   if (left.size !== right.size) return false
   for (const [name, icon] of left) {
     const other = right.get(name)
-    if (other === undefined || other.light !== icon.light || other.dark !== icon.dark) return false
+    if (other === undefined) return false
+    if (other.light !== icon.light || other.dark !== icon.dark) return false
+    if (other.lightEdge !== icon.lightEdge || other.darkEdge !== icon.darkEdge) return false
   }
   return true
 }

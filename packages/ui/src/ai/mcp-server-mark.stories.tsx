@@ -31,6 +31,14 @@ export const Icon: Story = { args: { server: 'linear', icon: LINEAR } }
 
 export const DarkOnly: Story = { args: { server: 'paper', icon: PAPER } }
 
+export const EdgeInDark: Story = {
+  args: { server: 'linear', icon: { ...LINEAR, darkEdge: true } },
+}
+
+export const EdgeInLight: Story = {
+  args: { server: 'notion', icon: { dark: LINEAR.dark, lightEdge: true } },
+}
+
 export const BrokenImage: Story = {
   args: { server: 'linear', icon: { light: 'https://media.brand.dev/missing.png' } },
 }

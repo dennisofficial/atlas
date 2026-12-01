@@ -1,13 +1,11 @@
 'use client'
 
 import type { SpendTally } from '@dltech/atlas-core'
+import { tokenStatsOf, type SessionContextModel } from '@dltech/atlas-session-details'
 import { Context } from '@dltech/atlas-ui/ai/context'
 import { formatUsd } from '@dltech/atlas-core'
 
 import { Stat, Tokens } from '@/features/threads/panel/details/head-section'
-import { tokenStatsOf } from '@/features/threads/panel/details/details-model'
-
-import type { SessionContextModel } from './data/session-view-model'
 
 export function SessionContext({
   context,

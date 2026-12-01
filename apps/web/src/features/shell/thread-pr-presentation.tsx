@@ -18,8 +18,7 @@ import {
 } from 'lucide-react'
 
 import { ChecksTally } from '@/features/threads/checks-tally'
-import { pullRequestFactsOf } from '@/features/threads/data/header-model'
-import type { PullRequestEntry } from '@/features/threads/data/pull-request-entries'
+import { pullRequestFactsOf, type PullRequestEntry } from '@dltech/atlas-session-details'
 import { PullRequestMergeMarker } from '@/features/threads/pull-request-merge-marker'
 import { latestThreadPullRequestOf } from './thread-pull-requests'
 

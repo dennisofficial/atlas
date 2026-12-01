@@ -14,8 +14,17 @@ export interface McpServerMarkProps {
 const BOX = 'relative flex size-4 shrink-0 overflow-hidden rounded-[4px]'
 const EDGE = 'pointer-events-none absolute inset-0 rounded-[4px] ring-1 ring-inset ring-border/60'
 
-function Edge() {
-  return <span aria-hidden="true" className={EDGE} />
+function Edges({ icon }: { icon: McpIconUrls | undefined }) {
+  return (
+    <>
+      {icon?.lightEdge === true && (
+        <span aria-hidden="true" data-edge="light" className={cn(EDGE, 'dark:hidden')} />
+      )}
+      {icon?.darkEdge === true && (
+        <span aria-hidden="true" data-edge="dark" className={cn(EDGE, 'hidden dark:block')} />
+      )}
+    </>
+  )
 }
 
 function Monogram({ server, className }: { server: string; className: string | undefined }) {
@@ -31,7 +40,6 @@ function Monogram({ server, className }: { server: string; className: string | u
       )}
     >
       {letter}
-      <Edge />
     </span>
   )
 }
@@ -64,7 +72,7 @@ export function McpServerMark({ server, icon, className }: McpServerMarkProps) {
           {image(variants.dark, 'hidden dark:block')}
         </>
       )}
-      <Edge />
+      <Edges icon={icon} />
     </span>
   )
 }

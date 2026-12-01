@@ -1,16 +1,21 @@
-import { quickStopRestoresToApply, type QuickStopEvidence } from '@dltech/atlas-client/session'
+import { quickStopRestoresToApply } from '@dltech/atlas-client/session'
+import type { SessionSnapshot } from '@dltech/atlas-client/stream'
 import type { Attachment } from '@dltech/atlas-core'
-import { useEffect, type RefObject } from 'react'
+import { type MutableRefObject, useEffect } from 'react'
 
 import { handledQuickStopsOf, rememberHandledQuickStops } from './handled-quick-stops'
 
-export const useQuickStopRestore = (args: {
+export const useQuickStopRestore = ({
+  sessionId,
+  quickStops,
+  sent,
+  restore,
+}: {
   sessionId: string
-  quickStops: readonly QuickStopEvidence[]
-  sent: RefObject<ReadonlySet<string>>
+  quickStops: SessionSnapshot['quickStops']
+  sent: MutableRefObject<ReadonlySet<string>>
   restore: (draft: { text: string; attachments: readonly Attachment[] }) => void
-}): void => {
-  const { sessionId, quickStops, sent, restore } = args
+}) => {
   useEffect(() => {
     const pending = quickStopRestoresToApply({
       quickStops,
@@ -26,5 +31,5 @@ export const useQuickStopRestore = (args: {
       text: pending.map((entry) => entry.text).join('\n\n'),
       attachments: pending.flatMap((entry) => [...entry.attachments]),
     })
-  }, [quickStops, sessionId, restore, sent])
+  }, [quickStops, sessionId, sent, restore])
 }

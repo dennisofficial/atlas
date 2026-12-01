@@ -268,12 +268,15 @@ describe('FilesTab context files', () => {
     expect(video.getAttribute('src')).toBe('https://signed.test/play')
     expect(video.hasAttribute('controls')).toBe(true)
     expect(video.getAttribute('preload')).toBe('metadata')
-    expect(host.textContent).toContain('video/mp4')
-    expect(host.textContent).toContain('7.0 KiB')
+    const stage = video.closest('[data-media-stage]')
+    expect(stage?.className).toContain('items-center')
+    expect(stage?.className).toContain('justify-center')
 
-    const download = host.querySelector('[data-context-file] a[download]')
+    const download = host.querySelector('[data-context-file] header a[download]')
     if (!(download instanceof HTMLAnchorElement)) throw new Error('download link missing')
     expect(download.getAttribute('href')).toBe('https://signed.test/download')
+    expect(download.getAttribute('title')).toBe('Download, 7.0 KiB')
+    expect(host.querySelectorAll('[data-context-file] a[download]')).toHaveLength(1)
   })
 
   it('plays audio in the pane and downloads under the real file name', async () => {
@@ -285,9 +288,8 @@ describe('FilesTab context files', () => {
     if (!(audio instanceof HTMLAudioElement)) throw new Error('audio element missing')
     expect(audio.getAttribute('src')).toBe('https://signed.test/play')
     expect(audio.hasAttribute('controls')).toBe(true)
-    expect(host.textContent).toContain('audio/mp4')
 
-    const download = host.querySelector('[data-context-file] a[download]')
+    const download = host.querySelector('[data-context-file] header a[download]')
     if (!(download instanceof HTMLAnchorElement)) throw new Error('download link missing')
     expect(download.getAttribute('href')).toBe('https://signed.test/download')
   })

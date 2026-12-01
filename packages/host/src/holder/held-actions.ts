@@ -3,6 +3,7 @@ import { OPERATOR_STOP_REASON, type LoopTurnRunner, type PauseSignal } from '@dl
 import { EFirstAction } from '@dltech/atlas-observability'
 
 import { retryChildrenIn } from './child-retry'
+import type { DrainInput } from './held-early-intake'
 import type { ContextSeedGate } from './context-seed'
 import type { HeldEnding } from './held-ending'
 import type { HeldObservation } from './held-observation'
@@ -12,7 +13,7 @@ import type { HeldSessionDeps } from './held-session-deps'
 import { readHeldAction } from './held-snapshot'
 import type { HeldTurns } from './held-turns'
 import { preloadModelContext } from './context-preload'
-import { startHeldTurn } from './held-turns'
+import { startHeldTurn } from './held-turn-start'
 import { isResizeEntry } from './held-inbox'
 import { handleResizeEntries, reconcileResizeGate } from './held-resize'
 import { ETakeoverLap, type TakeOverFirstStep } from './held-takeover'
@@ -35,6 +36,7 @@ export class HeldActions {
   private staged: (() => Promise<readonly InboxEntry[] | undefined>) | undefined
   private commands: ((entries: readonly InboxEntry[]) => Promise<boolean>) | undefined
   private retryChild: ((agentId: string) => Promise<boolean>) | undefined
+  private drainInput: DrainInput | undefined
 
   constructor(
     private readonly args: {
@@ -58,10 +60,12 @@ export class HeldActions {
     logStaged: () => Promise<readonly InboxEntry[] | undefined>
     runCommands: (entries: readonly InboxEntry[]) => Promise<boolean>
     retryChild: (agentId: string) => Promise<boolean>
+    drainInput: DrainInput
   }): void {
     this.staged = args.logStaged
     this.commands = args.runCommands
     this.retryChild = args.retryChild
+    this.drainInput = args.drainInput
   }
 
   async step(args: { runner: LoopTurnRunner; threadId: ThreadId; lap: Lapped }): Promise<void> {
@@ -264,6 +268,7 @@ export class HeldActions {
       runtime: this.args.runtime(),
       queuedAt: args.waiting.queuedAt,
       inboxHead: args.inboxHead,
+      drainInput: this.drainInput,
       refreshBranches: () => {
         if (this.args.draining() || ending.outcome !== undefined) return
         this.args.observation()?.refreshBranches()

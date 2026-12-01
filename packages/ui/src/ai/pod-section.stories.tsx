@@ -15,6 +15,8 @@ import { EPodState } from './pod-status'
 const SERIES_END_AT = Date.parse('2026-11-21T14:41:00Z')
 const DISK_LIMIT_GB = 20
 const DISK_FULL_LIMIT_GB = 100
+const SMALL_SHAPE = { vcpus: 2, memoryGb: 4 }
+const SMALL_SHAPE_MAX_DISK_GB = 60
 
 function storySeriesOf({
   samples,
@@ -63,6 +65,17 @@ const DISK_FULL_SERIES = storySeriesOf({
   spikeAt: 220,
   disk: { usedGb: 11, limitGb: DISK_FULL_LIMIT_GB },
 })
+
+const DISK_ON_SMALL_SHAPE_SERIES = storySeriesOf({
+  samples: 300,
+  spikeAt: 220,
+  disk: { usedGb: 11, limitGb: 40 },
+})
+
+const smallShapeDiskReasonOf = (diskGb: number): string | undefined =>
+  diskGb > SMALL_SHAPE_MAX_DISK_GB
+    ? 'Needs 4 vCPU, 8 GB or larger. 2 vCPU, 4 GB holds at most 60 GB.'
+    : undefined
 
 interface PodSectionStoryArgs extends PodSectionProps {
   live: boolean
@@ -151,8 +164,25 @@ export const WaitingForIdle: Story = {
 
 export const ResizeFailed: Story = {
   args: {
-    pendingShape: { vcpus: 8, memoryGb: 64 },
+    retryShape: { vcpus: 8, memoryGb: 64 },
     resizeError: 'The pod did not come back in time',
+  },
+}
+
+export const DiskAboveShapeMax: Story = {
+  args: {
+    shape: SMALL_SHAPE,
+    series: DISK_ON_SMALL_SHAPE_SERIES,
+    diskGrow: true,
+    diskUnavailableReasonOf: smallShapeDiskReasonOf,
+  },
+}
+
+export const ResizeFailedDiskAboveShapeMax: Story = {
+  args: {
+    ...DiskAboveShapeMax.args,
+    retryShape: SMALL_SHAPE,
+    resizeError: 'Disk for the 2 vCPU / 4 GB shape must be a whole number between 2 and 60 GB.',
   },
 }
 
@@ -161,6 +191,20 @@ export const ShapeUnavailable: Story = {
     shape: { vcpus: 4, memoryGb: 8 },
     shapes: POD_SECTION_SMALL_SHAPES,
     unavailable: POD_SECTION_UNAVAILABLE,
+  },
+}
+
+export const ShapeBelowDisk: Story = {
+  args: {
+    shape: { vcpus: 4, memoryGb: 8 },
+    series: DISK_FULL_SERIES,
+    unavailable: [
+      {
+        shape: SMALL_SHAPE,
+        reason: 'Holds at most 60 GB of disk. This pod has 80 GB.',
+      },
+    ],
+    defaultSizeMenuOpen: true,
   },
 }
 

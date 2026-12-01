@@ -17,7 +17,7 @@ import type { OAuthFetch } from '../mcp-oauth/types'
 import { brandDomainOf, isRegistrableHost } from './brand-domain'
 import { EBrandLookup, type BrandLookup } from './context-dev'
 import { IconBytesCache, IconMissCache } from './icon-bytes-cache'
-import { iconMediaTypeOfFile, iconPathnameOf, iconUrlOf } from './icon-files'
+import { iconMediaTypeOfFile, iconPathnameOf, iconUrlOf, type EIconMediaType } from './icon-files'
 import {
   gatherBrandIcons,
   gatherServerIcons,
@@ -26,6 +26,7 @@ import {
   type SlotIcons,
 } from './icon-sources'
 import { IconThrottle, MAX_BACKGROUND_REFRESHES } from './icon-throttle'
+import { themedFilesOf, type IconBytesLoader } from './icon-theming'
 import { McpIconRows, type IconOwner, type McpIconRow } from './mcp-icon-rows'
 
 export type McpIconServiceArgs = {
@@ -77,6 +78,8 @@ export class McpIconService {
 
   private readonly inflight = new Map<string, Promise<Resolution>>()
 
+  private readonly theming = new Map<string, Promise<void>>()
+
   private readonly bytes = new IconBytesCache()
 
   private readonly misses = new IconMissCache(() => this.now().getTime())
@@ -120,6 +123,7 @@ export class McpIconService {
       name: request.name,
       host,
     })
+    this.themeInBackground(settled.row)
     return this.urlsOf(settled.row)
   }
 
@@ -129,7 +133,10 @@ export class McpIconService {
   ): Promise<Map<string, PodMcpIcon>> {
     const wanted = [...new Set(hosts)].filter(isRegistrableHost)
     const found = new Map<string, McpIconRow>()
-    for (const row of await this.rows.readMany(wanted)) found.set(row.host, row)
+    for (const row of await this.rows.readMany(wanted)) {
+      found.set(row.host, row)
+      this.themeInBackground(row)
+    }
     let started = 0
     for (const host of wanted) {
       if (started >= MAX_BACKGROUND_REFRESHES) break
@@ -156,7 +163,9 @@ export class McpIconService {
     return icons
   }
 
-  async bytesOf(file: string): Promise<{ bytes: Uint8Array; mediaType: string } | undefined> {
+  async bytesOf(
+    file: string,
+  ): Promise<{ bytes: Uint8Array; mediaType: EIconMediaType } | undefined> {
     const mediaType = iconMediaTypeOfFile(file)
     if (mediaType === undefined || this.args.media === undefined) return undefined
     const cached = this.bytes.get(file)
@@ -195,7 +204,40 @@ export class McpIconService {
     const light = row.lightFile === null ? undefined : this.urlOf(row.lightFile)
     const dark = row.darkFile === null ? undefined : this.urlOf(row.darkFile)
     if (light === undefined && dark === undefined) return undefined
-    return { ...(light === undefined ? {} : { light }), ...(dark === undefined ? {} : { dark }) }
+    return {
+      ...(light === undefined ? {} : { light }),
+      ...(dark === undefined ? {} : { dark }),
+      ...(row.lightEdge === true ? { lightEdge: true } : {}),
+      ...(row.darkEdge === true ? { darkEdge: true } : {}),
+    }
+  }
+
+  private themeInBackground(row: McpIconRow | undefined): void {
+    if (row === undefined || row.themedAt !== null) return
+    if (row.lightFile === null && row.darkFile === null) return
+    if (this.theming.has(row.host)) return
+    const work = this.themeStored(row)
+      .catch(() => undefined)
+      .finally(() => this.theming.delete(row.host))
+    this.theming.set(row.host, work)
+    this.args.background.keepAlive(work)
+  }
+
+  private async themeStored(row: McpIconRow): Promise<void> {
+    const themed = await themedFilesOf({
+      light: row.lightFile,
+      dark: row.darkFile,
+      load: (file) => this.bytesOf(file),
+    })
+    if (themed === undefined) return
+    await this.rows.writeTheming({
+      host: row.host,
+      lightFile: themed.light,
+      darkFile: themed.dark,
+      lightEdge: themed.lightEdge === true,
+      darkEdge: themed.darkEdge === true,
+      themedAt: this.now(),
+    })
   }
 
   private urlOf(file: string): string {
@@ -279,13 +321,23 @@ export class McpIconService {
         mediaType: icon.mediaType,
       })
     }
+    const load: IconBytesLoader = async (file) => distinct.get(file)
+    const themed = await themedFilesOf({
+      light: args.icons.light?.file ?? null,
+      dark: args.icons.dark?.file ?? null,
+      load,
+    })
+    const now = this.now()
     const row = {
       host: args.host,
       outcome: args.outcome,
       sourceRef: args.serverRef ?? null,
-      lightFile: args.icons.light?.file ?? null,
-      darkFile: args.icons.dark?.file ?? null,
-      resolvedAt: this.now(),
+      lightFile: themed?.light ?? null,
+      darkFile: themed?.dark ?? null,
+      resolvedAt: now,
+      lightEdge: themed?.lightEdge === true,
+      darkEdge: themed?.darkEdge === true,
+      themedAt: now,
     }
     await this.rows.write(row)
     return { row }

@@ -206,6 +206,48 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
         })
       })
 
+      it('drops a disk the failed resize asked for when the next request names none', async () => {
+        await seedSession({ sessionId: SESSION, offsetMs: 0 })
+        const failed = await plane.recordPodDesired({
+          sessionId: SESSION,
+          vcpus: 2,
+          memoryGb: 4,
+          diskGb: 80,
+        })
+        await plane.recordPodFailed({ sessionId: SESSION, generation: failed, error: 'refused' })
+        expect((await plane.readSession({ sessionId: SESSION }))?.podDesiredDiskGb).toBe(80)
+
+        await plane.recordPodDesired({ sessionId: SESSION, vcpus: 4, memoryGb: 8 })
+
+        const row = await plane.readSession({ sessionId: SESSION })
+        expect(row?.podDesiredDiskGb).toBeNull()
+        expect(row?.podResizeError).toBeNull()
+      })
+
+      it('replaces the failed disk with the one the next request names', async () => {
+        await seedSession({ sessionId: SESSION, offsetMs: 0 })
+        const failed = await plane.recordPodDesired({
+          sessionId: SESSION,
+          vcpus: 2,
+          memoryGb: 4,
+          diskGb: 80,
+        })
+        await plane.recordPodFailed({ sessionId: SESSION, generation: failed, error: 'refused' })
+
+        await plane.recordPodDesired({ sessionId: SESSION, vcpus: 2, memoryGb: 4, diskGb: 60 })
+
+        expect((await plane.readSession({ sessionId: SESSION }))?.podDesiredDiskGb).toBe(60)
+      })
+
+      it('keeps the desired disk across a shape-only request when nothing failed', async () => {
+        await seedSession({ sessionId: SESSION, offsetMs: 0 })
+        await plane.recordPodDesired({ sessionId: SESSION, vcpus: 4, memoryGb: 8, diskGb: 60 })
+
+        await plane.recordPodDesired({ sessionId: SESSION, vcpus: 8, memoryGb: 16 })
+
+        expect((await plane.readSession({ sessionId: SESSION }))?.podDesiredDiskGb).toBe(60)
+      })
+
       it('cancels the wait by reverting to the applied shape', async () => {
         await seedSession({ sessionId: SESSION, offsetMs: 0 })
         const applied = await plane.recordPodDesired({

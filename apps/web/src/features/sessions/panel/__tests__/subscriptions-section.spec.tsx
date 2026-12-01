@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
-import type { SubscriptionRow } from '../../data/subscription-rows'
+import type { SubscriptionRow } from '@dltech/atlas-session-details'
 import { SessionSubscriptionsSection, type UnsubscribeRun } from '../details/subscriptions-section'
 import { SessionPaneProvider, type SessionPaneValue } from '../pane-value'
 import { paneValueFixture, populatedPaneValue, subscriptionRowFixture } from './fixture'

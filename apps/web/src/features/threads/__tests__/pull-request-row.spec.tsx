@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { EPullRequestStateWire } from '@dltech/atlas-wire/web'
 
-import type { PullRequestRow } from '../data/pull-request-rows'
+import type { PullRequestRow } from '@dltech/atlas-session-details'
 import { EPullRequestRowLayout, PullRequestRowItem } from '../panel/details/pull-request-row'
 import { ROW_SURFACE } from '@/features/sessions/panel/details/rows'
 

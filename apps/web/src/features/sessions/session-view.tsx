@@ -41,7 +41,6 @@ import { sessionRefusalsOf } from './data/session-refusals'
 import { sessionModelOf } from './data/session-model'
 import { useSessionTranscript } from './data/use-session-transcript'
 import { SessionDiagramRepairProvider } from '@/features/threads/data/session-diagram-repair-provider'
-import { McpIconsProvider } from '@/features/threads/transcript/mcp-icons'
 
 import { useDiagramRepairedTranscript } from './data/use-session-diagram-transcript'
 import { useSessionMarkRead } from './data/use-session-mark-read'
@@ -49,7 +48,7 @@ import { useSessionModelChoice } from './data/use-session-model-choice'
 import { useModelSwitchRetry } from './data/use-model-switch-retry'
 import { useSessionRunFailure } from './data/use-session-run-failure'
 import { useCredentialRepair } from './data/use-credential-repair'
-import { sessionViewModelOf } from './data/session-view-model'
+import { sessionViewModelOf } from '@dltech/atlas-session-details'
 import { retrySessionNow } from './data/use-retry-session'
 import { OperatorRequestDock } from './operator-request-dock'
 import { RepairKeyDialog } from './repair-key-dialog'
@@ -88,6 +87,7 @@ import { SessionContext } from './session-context'
 import { SessionUsage } from './session-usage'
 import { SessionHeader } from './session-header'
 import { StartFailedCard } from './start-failed-card'
+import { McpIconsProvider } from '@/features/threads/transcript/mcp-icons'
 
 export function SessionView({ sessionId }: { sessionId: string }) {
   const { snapshot, loadOlder } = useSessionStream({
@@ -368,7 +368,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                       open={pane.detailsShown}
                       onOpenChanges={() => pane.openTab(ESessionPaneTab.Changes)}
                       viewedContextPath={viewer.path}
-                      onViewContextFile={viewer.view}
+                      onViewContextFile={viewer.toggle}
                     />
                     <div className="@container relative min-h-0 flex-1">
                       <SessionContextViewer

@@ -1,4 +1,9 @@
-export type McpIconUrls = { light?: string | undefined; dark?: string | undefined }
+export type McpIconUrls = {
+  light?: string | undefined
+  dark?: string | undefined
+  lightEdge?: boolean | undefined
+  darkEdge?: boolean | undefined
+}
 
 export type McpIconVariants = { light: string; dark: string }
 

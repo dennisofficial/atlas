@@ -6,7 +6,8 @@ import { ESubscriptionStatusWire, type WireThread } from '@dltech/atlas-wire/web
 
 import type { ApiPrStatesSubscribe } from './api-pr-states-source'
 import type { LiveChannel } from './live-channel'
-import { pullRequestListOf, type PullRequestRow } from './pull-request-rows'
+import type { PullRequestRow } from '@dltech/atlas-session-details'
+import { pullRequestListOf } from './pull-request-rows'
 import {
   pullRequestBellsOf,
   pullRequestTargetOfEntry,

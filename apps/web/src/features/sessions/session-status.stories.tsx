@@ -9,7 +9,7 @@ import { rowOf } from '@/features/shell/session-rows'
 import { SessionHeader } from './session-header'
 import { StartFailedCard } from './start-failed-card'
 import { EHeaderState } from '@/features/threads/data/header-model'
-import type { PullRequestEntry } from '@/features/threads/data/pull-request-entries'
+import type { PullRequestEntry } from '@dltech/atlas-session-details'
 
 const meta = {
   title: 'Sessions/Session status',

@@ -1,6 +1,6 @@
 'use client'
 
-import { EPodPowerPhase, EServiceStatus } from '@dltech/atlas-core'
+import { EServiceStatus } from '@dltech/atlas-core'
 import type { ServiceRow } from '@dltech/atlas-plugin-services/core'
 import {
   Sheet,
@@ -10,6 +10,13 @@ import {
   SheetTitle,
 } from '@dltech/atlas-ui/components/sheet'
 import { Button } from '@dltech/atlas-ui/components/button'
+import {
+  podAsleepOf,
+  restartService,
+  serviceNameOf,
+  servicePausedOf,
+  stopService,
+} from '@dltech/atlas-session-details'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRightIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -18,7 +25,6 @@ import { toast } from 'sonner'
 import { messageOf } from '@/features/threads/data/message-of'
 import { isPodParked } from '@/features/threads/data/file-source'
 
-import { restartService, stopService } from '../../data/service-actions'
 import { fetchServiceLog, serviceLogKey } from '../../data/service-log'
 import { sessionsApi } from '../../data/sessions-api'
 import { useSessionPaneValue } from '../pane-value'
@@ -30,12 +36,6 @@ const TONE: Record<EServiceStatus, string> = {
   [EServiceStatus.Exited]: 'bg-muted-foreground/40',
   [EServiceStatus.Killed]: 'bg-destructive',
 }
-
-const nameOf = (row: ServiceRow): string =>
-  row.name?.trim() || row.command.trim().split(/\s+/)[0] || row.serviceId
-
-const pausedOf = (args: { row: ServiceRow; asleep: boolean }): boolean =>
-  args.asleep && args.row.status === EServiceStatus.Running
 
 function PausedTag() {
   return <span className="text-[11px] text-muted-foreground">paused</span>
@@ -118,7 +118,7 @@ function ServiceLog(props: { sessionId: string; service: ServiceRow }) {
 
 export function SessionServicesSection() {
   const { sessionId, view, status, openBrowser } = useSessionPaneValue()
-  const asleep = status?.pod?.power?.phase === EPodPowerPhase.Asleep
+  const asleep = podAsleepOf(status)
   const [opened, setOpened] = useState<string | undefined>(undefined)
   const selected = view.serviceRows.find((row) => row.serviceId === opened)
   const previewOf = (serviceId: string) =>
@@ -139,8 +139,8 @@ export function SessionServicesSection() {
           rowKey={(row) => row.serviceId}
           render={(row) => {
             const preview = previewOf(row.serviceId)
-            const name = nameOf(row)
-            const paused = pausedOf({ row, asleep })
+            const name = serviceNameOf(row)
+            const paused = servicePausedOf({ row, asleep })
             return (
               <Row
                 key={row.serviceId}
@@ -185,11 +185,11 @@ export function SessionServicesSection() {
             {selected === undefined ? null : (
               <>
                 <SheetHeader>
-                  <SheetTitle className="truncate font-mono">{nameOf(selected)}</SheetTitle>
+                  <SheetTitle className="truncate font-mono">{serviceNameOf(selected)}</SheetTitle>
                   <SheetDescription className="truncate font-mono">
                     {selected.command}
                   </SheetDescription>
-                  {pausedOf({ row: selected, asleep }) ? (
+                  {servicePausedOf({ row: selected, asleep }) ? (
                     <p className="text-[11px] text-muted-foreground">
                       Paused while the pod is asleep. It continues when the pod starts.
                     </p>

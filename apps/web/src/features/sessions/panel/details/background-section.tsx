@@ -1,6 +1,7 @@
 'use client'
 
 import { EShellStatus } from '@dltech/atlas-core'
+import { lastShellLineOf } from '@dltech/atlas-session-details'
 import {
   Sheet,
   SheetContent,
@@ -19,12 +20,6 @@ const TONE: Record<EShellStatus, string> = {
   [EShellStatus.Exited]: 'bg-muted-foreground/40',
   [EShellStatus.Killed]: 'bg-destructive',
   [EShellStatus.Overflowed]: 'bg-destructive',
-}
-
-const lastLineOf = (text: string | undefined): string | undefined => {
-  if (text === undefined) return undefined
-  const lines = text.split('\n').filter((line) => line.trim() !== '')
-  return lines.at(-1)
 }
 
 export function SessionBackgroundSection() {
@@ -51,7 +46,7 @@ export function SessionBackgroundSection() {
               key={row.shellId}
               leading={<Dot className={row.awaitingInput ? 'bg-warning' : TONE[row.status]} />}
               title={<span className="font-mono">{row.name}</span>}
-              meta={lastLineOf(shellTails[row.shellId])}
+              meta={lastShellLineOf(shellTails[row.shellId])}
               label={`Open ${row.name} output`}
               onSelect={() => setOpened(row.shellId)}
             />

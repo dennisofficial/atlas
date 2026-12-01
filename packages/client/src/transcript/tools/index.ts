@@ -12,7 +12,6 @@ export {
 } from './kinds'
 export {
   mcpToolOf,
-  serverLabelOf,
   toolLabelOf,
   type McpTool,
 } from './mcp'

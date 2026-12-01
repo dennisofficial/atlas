@@ -30,7 +30,7 @@ afterEach(async () => {
 
 const PATHS = ['plan.md', 'docs/notes.md', 'heading.md']
 
-type Controls = { view: (path: string) => void }
+type Controls = { view: (path: string) => void; toggle: (path: string) => void }
 
 const mountViewer = async (args: { sessionId?: string; shown?: boolean } = {}) => {
   const value = paneValueFixture(args.sessionId === undefined ? {} : { sessionId: args.sessionId })
@@ -46,10 +46,21 @@ const mountViewer = async (args: { sessionId?: string; shown?: boolean } = {}) =
       },
     })
   }
-  const controls: Controls = { view: () => undefined }
+  client.setQueryData(contextFileKey({ sessionId: value.sessionId, path: 'shot.png' }), {
+    file: {
+      type: 'image',
+      path: 'shot.png',
+      mime: 'image/png',
+      bytes: 2048,
+      url: 'https://signed.test/shot',
+      downloadUrl: 'https://signed.test/shot-download',
+    },
+  })
+  const controls: Controls = { view: () => undefined, toggle: () => undefined }
   function Host() {
     const viewer = useContextViewer(value.sessionId)
     controls.view = viewer.view
+    controls.toggle = viewer.toggle
     return (
       <SessionContextViewer
         sessionId={value.sessionId}
@@ -77,7 +88,20 @@ const mountViewer = async (args: { sessionId?: string; shown?: boolean } = {}) =
     ),
   )
   const view = (path: string) => act(async () => controls.view(path))
-  return { container, view }
+  const toggle = (path: string) => act(async () => controls.toggle(path))
+  return { container, view, toggle }
+}
+
+const viewerOf = (container: HTMLElement) =>
+  container.querySelector('[data-session-context-viewer]')
+
+const expectLeavesAfterAnimation = async (container: HTMLElement) => {
+  const viewer = viewerOf(container)
+  expect(viewer?.hasAttribute('data-leaving')).toBe(true)
+  await act(async () => {
+    viewer?.dispatchEvent(new Event('animationend', { bubbles: true }))
+  })
+  expect(viewerOf(container)).toBeNull()
 }
 
 const viewed = (container: HTMLElement) =>
@@ -118,6 +142,17 @@ describe('SessionContextViewer', () => {
     expect(container.textContent).toContain('# Big title')
   })
 
+  it('shows an image centred with zoom controls', async () => {
+    const { container, view } = await mountViewer()
+    await view('shot.png')
+
+    const stage = container.querySelector('[data-image-zoom-stage]')
+    expect(stage?.className).toContain('items-center')
+    expect(stage?.className).toContain('justify-center')
+    expect(stage?.querySelector('img')?.getAttribute('src')).toBe('https://signed.test/shot')
+    expect(container.querySelector('[role="toolbar"][aria-label="Zoom"]')).not.toBeNull()
+  })
+
   it('closes from the close button', async () => {
     const { container, view } = await mountViewer()
     await view('plan.md')
@@ -128,7 +163,7 @@ describe('SessionContextViewer', () => {
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
 
-    expect(container.querySelector('[data-session-context-viewer]')).toBeNull()
+    await expectLeavesAfterAnimation(container)
   })
 
   it('closes on Escape', async () => {
@@ -141,7 +176,45 @@ describe('SessionContextViewer', () => {
         ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
 
-    expect(container.querySelector('[data-session-context-viewer]')).toBeNull()
+    await expectLeavesAfterAnimation(container)
+  })
+
+  it('closes when the viewed file is picked again, and switches on another one', async () => {
+    const { container, toggle } = await mountViewer()
+    await toggle('plan.md')
+    await toggle('docs/notes.md')
+    expect(viewed(container)).toBe('docs/notes.md')
+
+    await toggle('docs/notes.md')
+
+    await expectLeavesAfterAnimation(container)
+  })
+
+  it('keeps showing the leaving file until its exit animation ends', async () => {
+    const { container, view, toggle } = await mountViewer()
+    await view('plan.md')
+    await toggle('plan.md')
+
+    expect(viewed(container)).toBe('plan.md')
+    expect(viewerOf(container)?.hasAttribute('data-leaving')).toBe(true)
+
+    await view('docs/notes.md')
+
+    expect(viewerOf(container)?.hasAttribute('data-leaving')).toBe(false)
+    expect(viewed(container)).toBe('docs/notes.md')
+  })
+
+  it('offers a copy of a text file and a download of a media file in the header', async () => {
+    const { container, view } = await mountViewer()
+    await view('plan.md')
+    expect(container.querySelector('header [aria-label="Copy content"]')).not.toBeNull()
+    expect(container.querySelector('header a[download]')).toBeNull()
+
+    await view('shot.png')
+    const download = container.querySelector('header a[download]')
+    expect(download?.getAttribute('href')).toBe('https://signed.test/shot-download')
+    expect(download?.getAttribute('aria-label')).toBe('Download shot.png')
+    expect(container.querySelector('header [aria-label="Copy content"]')).toBeNull()
   })
 
   it('stays hidden while the details card is hidden', async () => {

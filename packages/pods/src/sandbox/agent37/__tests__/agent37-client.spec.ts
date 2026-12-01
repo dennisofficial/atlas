@@ -198,6 +198,9 @@ describe('liveAgent37Client', () => {
     expect((failure as Agent37Error).code).toBe('instance_limit_reached')
     expect((failure as Agent37Error).retryable).toBe(false)
     expect((failure as Agent37Error).detail).toBe('instance limit reached: 4 of 4 instances')
+    expect((failure as Agent37Error).message).toBe(
+      'agent37 refused the call: 409 instance_limit_reached: instance limit reached: 4 of 4 instances',
+    )
   })
 
   it('keeps a 503 retryable, since nothing in its body is an answer about the account', async () => {

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   AGENT37_SIZE_OPTIONS,
+  agent37MaxDiskGbOf,
   agent37ShapeOfVcpus,
+  agent37ShapesForDiskGb,
   agent37SizeOptionOf,
   podShapeOfSetting,
 } from '../agent37-sizes'
@@ -74,5 +76,21 @@ describe('AGENT37_SIZE_OPTIONS', () => {
       { value: '4x32', label: '4 vCPU', detail: '32 GB RAM' },
       { value: '8x64', label: '8 vCPU', detail: '64 GB RAM' },
     ])
+  })
+})
+
+describe('agent37MaxDiskGbOf', () => {
+  it('caps the 2 vCPU / 4 GB shape at 60 GB and every larger shape at 100 GB', () => {
+    expect(agent37MaxDiskGbOf({ vcpus: 2, memoryGb: 4 })).toBe(60)
+    expect(agent37MaxDiskGbOf({ vcpus: 4, memoryGb: 8 })).toBe(100)
+    expect(agent37MaxDiskGbOf({ vcpus: 8, memoryGb: 64 })).toBe(100)
+  })
+})
+
+describe('agent37ShapesForDiskGb', () => {
+  it('leaves out the shapes that cannot hold the disk', () => {
+    expect(agent37ShapesForDiskGb(60)).toContainEqual({ vcpus: 2, memoryGb: 4 })
+    expect(agent37ShapesForDiskGb(80)).not.toContainEqual({ vcpus: 2, memoryGb: 4 })
+    expect(agent37ShapesForDiskGb(80)[0]).toEqual({ vcpus: 4, memoryGb: 8 })
   })
 })

@@ -302,4 +302,34 @@ describe('FilesTab', () => {
     expect(sources).toContainEqual({ sessionId: 'ses-1', checkoutId: 'co-2' })
     expect(reads).toContain('src/app.ts')
   })
+
+  it('opens a picked file beside the tree and closes it when the same file is picked again', async () => {
+    const host = await mount(valueOf(true))
+    const fileButton = () =>
+      [...host.querySelectorAll('[data-files-tree] button')].find(
+        (button) => button.textContent === 'src',
+      )
+
+    await act(async () => fileButton()?.click())
+    await settle()
+    expect(host.querySelector('[data-files-open="src"]')).not.toBeNull()
+    expect(host.querySelector('[data-files-tree]')?.className).toContain('@min-[40rem]:w-72')
+
+    await act(async () => fileButton()?.click())
+    expect(host.querySelector('[data-files-open]')).toBeNull()
+    expect(host.querySelector('[data-files-tree]')?.className).not.toContain('@min-[40rem]:w-72')
+  })
+
+  it('closes the open file from its close button and forgets it for the next mount', async () => {
+    const host = await mount(withOpen(valueOf(true), 'src'))
+    expect(host.querySelector('[data-files-open="src"]')).not.toBeNull()
+
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-files-open] [aria-label="Close file"]')?.click()
+    })
+    expect(host.querySelector('[data-files-open]')).toBeNull()
+
+    const again = await mount(valueOf(true))
+    expect(again.querySelector('[data-files-open]')).toBeNull()
+  })
 })

@@ -11,10 +11,9 @@ import type { ShellRoster } from '@dltech/atlas-plugin-shells/client'
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 
 import { EHeaderState } from '@/features/threads/data/header-model'
-import type { PullRequestEntry } from '@/features/threads/data/pull-request-entries'
+import type { PullRequestEntry, SubscriptionRow } from '@dltech/atlas-session-details'
 
 import { CrewPanel } from '../crew-panel'
-import type { SubscriptionRow } from '../data/subscription-rows'
 import { PreviewLinks, SessionHeader } from '../session-header'
 import { ShellTails } from '../shell-tails'
 
