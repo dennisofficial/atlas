@@ -43,7 +43,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   such step is settling: that is the wait a drain takes, so the reply that streamed lands before the
   lease goes back and tool work never holds it.
   A tool call that throws `CallHandedOffError` also ends the turn `relocation-paused`.
-- `TurnDeps.uploads`: a `SaidUploadsPort` places the files of a said message on disk. The loop asks it only for the files the log holds no placement fact for, and appends one `upload-placement` fact per placed file through `AgentRecordPort.appendFacts`.
+- `TurnDeps.uploads`: a `SaidUploadsPort` places on disk the files a said message or an agent report carries. The loop asks it only for the files the log holds no placement fact for, and appends one `upload-placement` fact per placed file through `AgentRecordPort.appendFacts`.
 
 ### Trace a turn
 
@@ -149,7 +149,7 @@ const outcome = await runner.say({ threadId, text: 'What changed?' })
 - Do not write to the log directly. Every draft goes through `AgentRecordPort`.
 - An adapter for `AgentRecordPort` overrides `factsOfKind({threadId, kind})` and
   `appendFacts({threadId, runId, facts})`. The loop keeps where it placed each attached file in them,
-  and the base class keeps none.
+  whether the operator sent it or an agent reported it, and the base class keeps none.
 
 ## See also
 

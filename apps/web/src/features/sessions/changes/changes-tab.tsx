@@ -1,8 +1,9 @@
 'use client'
 
 import { ChangesPanel, type ChangesLayout } from '@dltech/atlas-ui/ai/changes-panel'
+import type { ChangedFile as ChangedFileEntry } from '@dltech/atlas-protocol'
 import { GitCompareIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { isSessionWorking } from '@/features/sessions/data/session-state'
 import { useSessionPaneValue } from '@/features/sessions/panel/pane-value'
@@ -10,8 +11,7 @@ import { TabPlaceholder } from '@/features/threads/panel/tab-placeholder'
 
 import { useCheckoutChoice } from '../checkouts/checkout-choice-context'
 import { CheckoutSelect } from '../checkouts/checkout-select'
-import { recallChanges, rememberChanges, scopedPathsOf, withScopedPaths } from './changes-memory'
-import { DiffBody } from './diff-body'
+import { ESessionFileKind } from '../panel/context-viewer-state'
 import { changedFilesOf } from './rows'
 import { snapshotLabel } from './snapshot-age'
 import type { CheckoutChanges } from './use-changes'
@@ -32,20 +32,19 @@ function Notice(args: { title: string; description: string }) {
 }
 
 function CheckoutSection(args: {
-  sessionId: string
   checkout: CheckoutChanges
   layout: ChangesLayout
   onLayoutChange: (layout: ChangesLayout) => void
-  expanded: string[]
-  onExpandedChange: (paths: string[]) => void
+  selectedPath: string | undefined
+  onSelectFile: (file: ChangedFileEntry) => void
 }) {
   const { checkout } = args
-  const paths = scopedPathsOf({ checkoutId: checkout.checkoutId, expanded: args.expanded })
   const files = changedFilesOf({ files: checkout.files, diffs: new Map() })
-  const handleExpandedChange = (next: string[]) =>
-    args.onExpandedChange(
-      withScopedPaths({ checkoutId: checkout.checkoutId, expanded: args.expanded, paths: next }),
-    )
+  const handleSelectFile = (path: string) => {
+    const entry = checkout.files.find((candidate) => candidate.path === path)
+    if (entry === undefined) return
+    args.onSelectFile(entry)
+  }
   return (
     <section data-changes-checkout={checkout.checkoutId} className="flex min-h-0 flex-col">
       <ChangesPanel
@@ -54,41 +53,37 @@ function CheckoutSection(args: {
         scope={CHANGES_SCOPE}
         layout={args.layout}
         onLayoutChange={args.onLayoutChange}
-        expanded={paths}
-        onExpandedChange={handleExpandedChange}
+        selectedPath={args.selectedPath}
+        onSelectFile={handleSelectFile}
         hideActions
-        renderDiff={(file) => {
-          const entry = checkout.files.find((candidate) => candidate.path === file.path)
-          if (entry === undefined) return null
-          return (
-            <DiffBody sessionId={args.sessionId} checkoutId={checkout.checkoutId} file={entry} />
-          )
-        }}
       />
     </section>
   )
 }
 
 export function ChangesTab() {
-  const { sessionId, status, openRequest, requestOpen, consumeOpenRequest } = useSessionPaneValue()
+  const { sessionId, status, openRequest, requestOpen, consumeOpenRequest, fileViewer } =
+    useSessionPaneValue()
   const { changes, options, selectedId, select } = useCheckoutChoice()
-  const [layout, setLayout] = useState<ChangesLayout>('flat')
-  const [expanded, setExpanded] = useState<string[]>(() => recallChanges(sessionId))
+  const [layout, setLayout] = useState<ChangesLayout>('tree')
+  const viewerOpen = fileViewer.open
+  const openChangedFile = useCallback(
+    (args: { checkoutId: string; file: ChangedFileEntry }) => {
+      viewerOpen({ kind: ESessionFileKind.Changes, checkoutId: args.checkoutId, file: args.file })
+    },
+    [viewerOpen],
+  )
   const scroller = useOpenRequest({
     sessionId,
     changes,
     options,
     selectedId,
     select,
-    expanded,
-    setExpanded,
+    openChangedFile,
     openRequest,
     requestOpen,
     consumeOpenRequest,
   })
-  useEffect(() => {
-    rememberChanges({ sessionId, expanded })
-  }, [sessionId, expanded])
 
   if (changes.status === 'failed' && changes.unavailable) {
     return (
@@ -130,6 +125,13 @@ export function ChangesTab() {
     )
   }
   const live = status !== undefined && isSessionWorking(status)
+  const target = fileViewer.target
+  const active =
+    target?.kind === ESessionFileKind.Changes && shown !== undefined
+      ? target.checkoutId === shown.checkoutId
+        ? target.file
+        : undefined
+      : undefined
   return (
     <div data-changes-tab={empty ? 'empty' : 'ready'} className="flex h-full min-h-0 flex-col">
       <div
@@ -151,12 +153,17 @@ export function ChangesTab() {
       ) : (
         <div ref={scroller} className="min-h-0 flex-1 overflow-auto">
           <CheckoutSection
-            sessionId={sessionId}
             checkout={shown}
             layout={layout}
             onLayoutChange={setLayout}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
+            selectedPath={active?.path}
+            onSelectFile={(file) => {
+              if (active?.path === file.path) {
+                fileViewer.close()
+                return
+              }
+              openChangedFile({ checkoutId: shown.checkoutId, file })
+            }}
           />
         </div>
       )}

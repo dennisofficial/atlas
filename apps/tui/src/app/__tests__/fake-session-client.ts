@@ -72,6 +72,7 @@ import type {
   SettingRow,
   SettingWriteBody,
   SkillCatalogueReply,
+  UploadDownloadBody,
   UploadPresignBody,
   UploadPresignReply,
 } from '../session-api'
@@ -87,6 +88,7 @@ export type FakeCalls = {
   confirmMedia: MediaConfirmInput[]
   mediaUrl: MediaUrlInput[]
   presignUpload: UploadPresignBody[]
+  downloadUpload: UploadDownloadBody[]
   discardUpload: string[]
   loadDraft: string[]
   saveDraft: DraftPutBody[]
@@ -302,6 +304,7 @@ export const fakeSessionClient = (args: {
     mediaUrl: [],
     presignUpload: [],
     discardUpload: [],
+    downloadUpload: [],
     loadDraft: [],
     saveDraft: [],
     clearDraft: [],
@@ -450,6 +453,10 @@ export const fakeSessionClient = (args: {
     },
     discardUpload: async (pathname) => {
       calls.discardUpload.push(pathname)
+    },
+    downloadUpload: async (input) => {
+      calls.downloadUpload.push(input)
+      return { found: false }
     },
     loadDraft: async (scope) => {
       calls.loadDraft.push(scope)

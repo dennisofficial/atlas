@@ -28,6 +28,7 @@ import { normalizeProviderFailure } from '../model/failure'
 import type { ModelTokenService } from '../tokens/model-token-service'
 import type { GithubTokenReader } from '../tokens/github-token-reader'
 import type { SigningKeyReader } from '../tokens/signing-key-reader'
+import { messageFileUploadsOf } from '../uploads/message-file-uploads'
 import { SandboxSaidUploads } from '../uploads/sandbox-said-uploads'
 import { signerUploadBlobs } from '../uploads/upload-blobs'
 import type { ConfigSource } from '../config/agent-host-config'
@@ -422,6 +423,11 @@ export const createSessionRuntimeFactory = (
               userId: config.userId,
             }),
           }),
+      uploadMessageFiles: messageFileUploadsOf({
+        userId: config.userId,
+        files,
+        store: args.mediaStore ?? null,
+      }),
       normalizeFailure: normalizeProviderFailure,
       launchDirectory,
       watchedRepos: () => gitWatch.watchedRepos(),

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { EContextFileKind } from '@dltech/atlas-core'
+import { EContextFileKind, ESessionStatus } from '@dltech/atlas-core'
 import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
@@ -37,11 +37,7 @@ afterEach(async () => {
 
 const sleeper = (): SessionPaneValue =>
   paneValueFixture({
-    status: {
-      state: 'idle' as never,
-      lease: { epoch: 1, holderHostId: null, live: false } as never,
-      sandbox: { status: 'sleeping' } as never,
-    },
+    status: { state: ESessionStatus.Idle, lease: { epoch: 1, holderHostId: 7, live: false } },
   })
 
 const fileOf = (path: string) => ({
@@ -120,6 +116,14 @@ const click = async (element: Element | null) =>
     element?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   })
 
+const treeButton = (scope: Element, name: string): Element => {
+  const button = [...scope.querySelectorAll('button')].find(
+    (held) => held.textContent?.trim() === name,
+  )
+  if (button === undefined) throw new Error(`no tree row named ${name}`)
+  return button
+}
+
 describe('SessionContextSection', () => {
   it('omits the section when the context folder is empty', async () => {
     const container = await mountDetails({ value: paneValueFixture() })
@@ -163,7 +167,7 @@ describe('SessionContextSection', () => {
       value: paneValueFixture(),
       paths: ['sections/01-store.md', 'plan.md'],
     })
-    await click(container.querySelector('[aria-label="Expand sections"]'))
+    await click(treeButton(container, 'sections'))
     expect(container.textContent).toContain('01-store.md')
   })
 
@@ -175,7 +179,7 @@ describe('SessionContextSection', () => {
       opened,
     })
 
-    await click(container.querySelector('[aria-label="Open plan.md"]'))
+    await click(treeButton(container, 'plan.md'))
 
     expect(container.querySelector('[data-context-file="plan.md"]')).not.toBeNull()
     expect(container.textContent).toContain('Body of plan.md')
@@ -193,7 +197,7 @@ describe('SessionContextSection', () => {
       inCard: { onView: (path) => viewed.push(path) },
     })
 
-    await click(container.querySelector('[aria-label="Open plan.md"]'))
+    await click(treeButton(container, 'plan.md'))
 
     expect(viewed).toEqual(['plan.md'])
     expect(opened).toEqual([])
@@ -209,34 +213,14 @@ describe('SessionContextSection', () => {
 
     const current = container.querySelectorAll('[aria-current="true"]')
     expect(current).toHaveLength(1)
-    expect(current[0]?.getAttribute('aria-label')).toBe('Open plan.md')
-
-    const selectedRow = current[0]?.closest('[data-pane-row]')
-    const selectedClasses = Array.from(selectedRow?.classList ?? [])
-    expect(selectedClasses).toContain('bg-accent')
-    expect(selectedClasses).toContain('font-medium')
-    expect(selectedClasses).toContain('text-foreground')
-    expect(selectedClasses).toContain('hover:bg-accent')
-    expect(selectedClasses).toContain('focus-within:bg-accent')
-    expect(selectedClasses).toContain('dark:hover:bg-accent')
-    expect(selectedClasses).toContain('dark:focus-within:bg-accent')
-    expect(selectedClasses.filter((name) => name.includes('bg-muted'))).toEqual([])
-
-    const otherRow = container
-      .querySelector('[aria-label="Open notes.md"]')
-      ?.closest('[data-pane-row]')
-    const otherClasses = Array.from(otherRow?.classList ?? [])
-    expect(otherRow).not.toBeNull()
-    expect(otherClasses).not.toContain('bg-accent')
-    expect(otherClasses).not.toContain('font-medium')
-    expect(otherClasses).toContain('hover:bg-muted')
-    expect(otherClasses).toContain('dark:hover:bg-muted/50')
+    expect(current[0]?.textContent?.trim()).toBe('plan.md')
+    expect(treeButton(container, 'notes.md').getAttribute('aria-current')).toBeNull()
   })
 
   it('keeps a file the card showed before out of the card', async () => {
     const paths = ['plan.md']
     const first = await mountDetails({ value: paneValueFixture(), paths })
-    await click(first.querySelector('[aria-label="Open plan.md"]'))
+    await click(treeButton(first, 'plan.md'))
     for (const unmount of mounted.splice(0)) await act(async () => unmount())
 
     const card = await mountDetails({ value: paneValueFixture(), paths, inCard: {} })
@@ -249,8 +233,8 @@ describe('SessionContextSection', () => {
       value: paneValueFixture(),
       paths: ['sections/01-store.md', 'plan.md'],
     })
-    await click(container.querySelector('[aria-label="Expand sections"]'))
-    await click(container.querySelector('[aria-label="Open 01-store.md"]'))
+    await click(treeButton(container, 'sections'))
+    await click(treeButton(container, '01-store.md'))
     expect(container.querySelector('[data-context-file="sections/01-store.md"]')).not.toBeNull()
 
     await click(container.querySelector('[data-context-file] button'))
@@ -263,7 +247,7 @@ describe('SessionContextSection', () => {
   it('keeps the expanded folders for the next mount of the details tab', async () => {
     const paths = ['sections/01-store.md', 'plan.md']
     const first = await mountDetails({ value: paneValueFixture(), paths })
-    await click(first.querySelector('[aria-label="Expand sections"]'))
+    await click(treeButton(first, 'sections'))
     expect(first.textContent).toContain('01-store.md')
 
     const second = await mountDetails({ value: paneValueFixture(), paths })
@@ -274,7 +258,7 @@ describe('SessionContextSection', () => {
   it('reopens the context file the session showed on its next mount', async () => {
     const paths = ['plan.md']
     const first = await mountDetails({ value: paneValueFixture(), paths })
-    await click(first.querySelector('[aria-label="Open plan.md"]'))
+    await click(treeButton(first, 'plan.md'))
     for (const unmount of mounted.splice(0)) await act(async () => unmount())
 
     const again = await mountDetails({ value: paneValueFixture(), paths })
@@ -289,7 +273,7 @@ describe('SessionContextSection', () => {
   it('keeps the context file of one session out of another', async () => {
     const paths = ['plan.md']
     const first = await mountDetails({ value: paneValueFixture({ sessionId: 'ses-a' }), paths })
-    await click(first.querySelector('[aria-label="Open plan.md"]'))
+    await click(treeButton(first, 'plan.md'))
 
     const other = await mountDetails({ value: paneValueFixture({ sessionId: 'ses-b' }), paths })
     expect(other.querySelector('[data-context-file]')).toBeNull()

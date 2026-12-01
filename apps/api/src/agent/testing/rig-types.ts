@@ -19,6 +19,7 @@ export type ReadEvent = { seq: number; type: string; event: unknown }
 export type PanelBeats = { stop(): Promise<void> }
 
 export type HostKnobs = {
+  daemonUrls?: Record<string, string>
   appendRetryMs?: number
   drainCapMs?: number
   pingMs?: number
@@ -35,6 +36,7 @@ export type HostKnobs = {
   prodPorts?: boolean
   mcpServersFile?: string
   modelRequestsFile?: string
+  mediaStoreRoot?: string
   contextMirrorDir?: string
   notifyLog?: boolean
   podResizeLog?: boolean

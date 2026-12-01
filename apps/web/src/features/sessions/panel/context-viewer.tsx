@@ -1,42 +1,70 @@
 'use client'
 
-import { type AnimationEvent, type KeyboardEvent, useState } from 'react'
+import { type KeyboardEvent, useRef } from 'react'
 
-import { useIsMobile } from '@dltech/atlas-ui/hooks/use-mobile'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
+import { ChangedFileView } from '../changes/changed-file-view'
 import { ContextFileView, EFileDismiss } from '../files/context-file-view'
+import { WorkspaceFileView } from '../files/workspace-file-view'
+import { ESessionFileKind, type SessionFileTarget } from './context-viewer-state'
+import { ENTER_MOTION, EXIT_MOTION, useLeavingTarget, useViewerFocus } from './file-viewer-overlay'
 
-const prefersReducedMotion = (): boolean =>
-  typeof window === 'undefined' ||
-  typeof window.matchMedia !== 'function' ||
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-const ENTER_MOTION =
-  'animate-in fade-in-0 zoom-in-[0.98] slide-in-from-right-4 duration-200 ease-out motion-reduce:animate-none'
-const EXIT_MOTION =
-  'animate-out fade-out-0 zoom-out-[0.98] slide-out-to-right-4 duration-150 ease-in fill-mode-forwards'
-
-function useLeavingPath(path: string | undefined) {
-  const [held, setHeld] = useState(path)
-  if (path !== undefined && path !== held) setHeld(path)
-  if (path === undefined && held !== undefined && prefersReducedMotion()) setHeld(undefined)
-  const leaving = path === undefined && held !== undefined
-  const handleLeft = (event: AnimationEvent) => {
-    if (leaving && event.target === event.currentTarget) setHeld(undefined)
-  }
-  return { shownPath: path ?? held, leaving, handleLeft }
+const labelOf = (target: SessionFileTarget): string => {
+  if (target.kind === ESessionFileKind.Context) return `Context file ${target.path}`
+  if (target.kind === ESessionFileKind.Workspace) return `Workspace file ${target.path}`
+  return `Changed file ${target.file.path}`
 }
 
-export function SessionContextViewer(props: {
+const keyOf = (target: SessionFileTarget): string => {
+  if (target.kind === ESessionFileKind.Context) return `context:${target.path}`
+  if (target.kind === ESessionFileKind.Workspace)
+    return `workspace:${target.checkoutId}:${target.path}`
+  return `changes:${target.checkoutId}:${target.file.path}`
+}
+
+function FileBody(props: { sessionId: string; target: SessionFileTarget; onClose: () => void }) {
+  const { target } = props
+  if (target.kind === ESessionFileKind.Context) {
+    return (
+      <ContextFileView
+        sessionId={props.sessionId}
+        path={target.path}
+        onBack={props.onClose}
+        dismiss={EFileDismiss.Close}
+      />
+    )
+  }
+  if (target.kind === ESessionFileKind.Workspace) {
+    return (
+      <WorkspaceFileView
+        sessionId={props.sessionId}
+        checkoutId={target.checkoutId}
+        path={target.path}
+        onClose={props.onClose}
+      />
+    )
+  }
+  return (
+    <ChangedFileView
+      sessionId={props.sessionId}
+      checkoutId={target.checkoutId}
+      file={target.file}
+      onClose={props.onClose}
+    />
+  )
+}
+
+export function SessionFileViewer(props: {
   sessionId: string
-  path: string | undefined
-  shown: boolean
+  target: SessionFileTarget | undefined
+  reserveDetails: boolean
   onClose: () => void
 }) {
-  const isMobile = useIsMobile()
-  const { shownPath, leaving, handleLeft } = useLeavingPath(props.path)
-  if (!props.shown || isMobile || shownPath === undefined) return null
+  const dialog = useRef<HTMLDivElement | null>(null)
+  const { shown, leaving, handleLeft } = useLeavingTarget(props.target)
+  useViewerFocus({ target: props.target, dialog })
+  if (shown === undefined) return null
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -46,28 +74,27 @@ export function SessionContextViewer(props: {
 
   return (
     <div
-      data-session-context-viewer
+      ref={dialog}
+      data-session-file-viewer
+      data-session-file-kind={shown.kind}
       data-leaving={leaving ? '' : undefined}
       role="dialog"
       aria-modal={false}
-      aria-label={`Context file ${shownPath}`}
+      aria-label={labelOf(shown)}
+      tabIndex={-1}
       onKeyDown={handleKeyDown}
       onAnimationEnd={handleLeft}
       className={cn(
-        'absolute top-17 right-[21.5rem] bottom-3 left-3 z-10 hidden min-h-0 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-border @min-[64rem]:flex',
+        'absolute top-17 bottom-3 left-3 right-3 z-10 flex min-h-0 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-border outline-none',
+        props.reserveDetails && '@min-[64rem]:right-[21.5rem]',
         leaving ? cn(EXIT_MOTION, 'pointer-events-none') : ENTER_MOTION,
       )}
     >
       <div
-        key={shownPath}
+        key={keyOf(shown)}
         className="flex min-h-0 flex-1 flex-col animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none"
       >
-        <ContextFileView
-          sessionId={props.sessionId}
-          path={shownPath}
-          onBack={props.onClose}
-          dismiss={EFileDismiss.Close}
-        />
+        <FileBody sessionId={props.sessionId} target={shown} onClose={props.onClose} />
       </div>
     </div>
   )

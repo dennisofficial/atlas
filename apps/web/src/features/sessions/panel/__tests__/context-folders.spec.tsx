@@ -7,15 +7,8 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { ContextMirrorBody } from '../details/context-section'
 
 const noop = () => undefined
-const HIGHLIGHT = [
-  'bg-accent',
-  'font-medium',
-  'text-foreground',
-  'hover:bg-accent',
-  'focus-within:bg-accent',
-  'dark:hover:bg-accent',
-  'dark:focus-within:bg-accent',
-]
+const TREE_ROW = ['hover:bg-muted', 'aria-[current=true]:bg-muted', 'dark:hover:bg-muted/50']
+const OPEN_FILL = 'aria-expanded:bg-muted'
 
 const mounted: Array<() => void> = []
 
@@ -53,70 +46,65 @@ const renderTree = (args: {
   return container
 }
 
-const buttonOf = ({ container, label }: { container: HTMLElement; label: string }): Element => {
-  const button = container.querySelector(`[aria-label="${label}"]`)
-  if (button === null) throw new Error(`no row button labelled ${label}`)
-  return button
-}
-
-const rowOf = ({ container, label }: { container: HTMLElement; label: string }): Element => {
-  const row = buttonOf({ container, label }).closest('[data-pane-row]')
-  if (row === null) throw new Error(`no row for ${label}`)
+const rowOf = ({ container, name }: { container: Element; name: string }): Element => {
+  const row = [...container.querySelectorAll('button')].find(
+    (held) => held.textContent?.trim() === name,
+  )
+  if (row === undefined) throw new Error(`no tree row named ${name}`)
   return row
 }
 
 const classesOf = (row: Element): string[] => Array.from(row.classList)
 
-const expectHighlighted = (classes: readonly string[]): void => {
-  for (const name of HIGHLIGHT) expect(classes).toContain(name)
-  expect(classes.filter((name) => name.includes('bg-muted'))).toEqual([])
-}
-
-const expectNeutral = (classes: readonly string[]): void => {
-  expect(classes).not.toContain('bg-accent')
-  expect(classes).not.toContain('font-medium')
-  expect(classes).toContain('hover:bg-muted')
-  expect(classes).toContain('dark:hover:bg-muted/50')
+const expectTreeRow = (classes: readonly string[]): void => {
+  for (const name of TREE_ROW) expect(classes).toContain(name)
+  expect(classes).not.toContain(OPEN_FILL)
 }
 
 describe('context folders', () => {
-  it('highlights an open folder exactly as a selected file', () => {
+  it('keeps an open folder neutral while the selected file alone is current', () => {
     const container = renderTree({
       paths: ['sections/01-store.md', 'plan.md'],
       open: ['sections'],
       selectedPath: 'plan.md',
     })
 
-    const folder = classesOf(rowOf({ container, label: 'Expand sections' }))
-    const file = classesOf(rowOf({ container, label: 'Open plan.md' }))
+    const folder = rowOf({ container, name: 'sections' })
+    const file = rowOf({ container, name: 'plan.md' })
 
-    expectHighlighted(folder)
-    expectHighlighted(file)
-    expect([...folder].sort()).toEqual([...file].sort())
+    expect([...classesOf(folder)].sort()).toEqual([...classesOf(file)].sort())
+    expectTreeRow(classesOf(folder))
+    expect(folder.getAttribute('aria-expanded')).toBe('true')
+    expect(folder.getAttribute('aria-current')).toBeNull()
+    expect(file.getAttribute('aria-current')).toBe('true')
+    expect(file.getAttribute('aria-expanded')).toBeNull()
   })
 
-  it('leaves a closed folder neutral and expanded only', () => {
+  it('leaves a closed folder collapsed and neutral', () => {
     const container = renderTree({ paths: ['sections/01-store.md', 'plan.md'], open: [] })
 
-    const folder = buttonOf({ container, label: 'Expand sections' })
-    expectNeutral(classesOf(rowOf({ container, label: 'Expand sections' })))
+    const folder = rowOf({ container, name: 'sections' })
+    expectTreeRow(classesOf(folder))
     expect(folder.getAttribute('aria-expanded')).toBe('false')
     expect(folder.getAttribute('aria-current')).toBeNull()
-    expect(buttonOf({ container, label: 'Open plan.md' }).getAttribute('aria-expanded')).toBeNull()
+    expect(rowOf({ container, name: 'plan.md' }).getAttribute('aria-expanded')).toBeNull()
   })
 
-  it('highlights a nested open folder', () => {
+  it('expands a nested folder without a highlight', () => {
     const container = renderTree({
       paths: ['sections/deep/note.md'],
       open: ['sections', 'sections/deep'],
     })
 
-    expect(buttonOf({ container, label: 'Expand sections' }).getAttribute('aria-expanded')).toBe(
-      'true',
-    )
-    expect(buttonOf({ container, label: 'Expand deep' }).getAttribute('aria-expanded')).toBe('true')
-    expectHighlighted(classesOf(rowOf({ container, label: 'Expand sections' })))
-    expectHighlighted(classesOf(rowOf({ container, label: 'Expand deep' })))
+    const outer = rowOf({ container, name: 'sections' })
+    const inner = rowOf({ container, name: 'deep' })
+
+    expect(outer.getAttribute('aria-expanded')).toBe('true')
+    expect(inner.getAttribute('aria-expanded')).toBe('true')
+    expect(outer.getAttribute('aria-current')).toBeNull()
+    expect(inner.getAttribute('aria-current')).toBeNull()
+    expectTreeRow(classesOf(outer))
+    expectTreeRow(classesOf(inner))
   })
 
   it('keeps one current file while a folder is open', () => {
@@ -128,16 +116,12 @@ describe('context folders', () => {
 
     const current = container.querySelectorAll('[aria-current="true"]')
     expect(current).toHaveLength(1)
-    expect(current[0]?.getAttribute('aria-label')).toBe('Open 01-store.md')
-    expect(
-      buttonOf({ container, label: 'Expand sections' }).getAttribute('aria-current'),
-    ).toBeNull()
-    expect(
-      buttonOf({ container, label: 'Open 01-store.md' }).getAttribute('aria-expanded'),
-    ).toBeNull()
+    expect(current[0]?.textContent?.trim()).toBe('01-store.md')
+    expect(rowOf({ container, name: 'sections' }).getAttribute('aria-current')).toBeNull()
+    expect(rowOf({ container, name: '01-store.md' }).getAttribute('aria-expanded')).toBeNull()
   })
 
-  it('drops the fill when the folder closes and shows a toggled path', async () => {
+  it('collapses an open folder, hides its files and reports the toggled path', async () => {
     const toggled: string[] = []
     const props = {
       state: 'ready' as const,
@@ -157,7 +141,7 @@ describe('context folders', () => {
         <ContextMirrorBody {...props} open={['sections']} onToggle={noop} onOpenFile={noop} />,
       ),
     )
-    expectHighlighted(classesOf(rowOf({ container, label: 'Expand sections' })))
+    expect(rowOf({ container, name: 'sections' }).getAttribute('aria-expanded')).toBe('true')
 
     await act(async () =>
       root.render(
@@ -169,16 +153,18 @@ describe('context folders', () => {
         />,
       ),
     )
-    expectNeutral(classesOf(rowOf({ container, label: 'Expand sections' })))
-    expect(buttonOf({ container, label: 'Expand sections' }).getAttribute('aria-expanded')).toBe(
-      'false',
-    )
-    expect(container.querySelector('[aria-label="Open 01-store.md"]')).toBeNull()
+    const folder = rowOf({ container, name: 'sections' })
+    expect(folder.getAttribute('aria-expanded')).toBe('false')
+    expectTreeRow(classesOf(folder))
+    expect(container.querySelector('[data-context-file]')).toBeNull()
+    expect(
+      [...container.querySelectorAll('button')].some(
+        (held) => held.textContent?.trim() === '01-store.md',
+      ),
+    ).toBe(false)
 
     await act(async () =>
-      buttonOf({ container, label: 'Expand sections' }).dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true }),
-      ),
+      folder.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })),
     )
     expect(toggled).toEqual(['sections'])
   })

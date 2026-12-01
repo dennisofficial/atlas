@@ -5,6 +5,7 @@ import {
   heldDraftOf,
   lostAgentEnding,
   type AgentLost,
+  type Attachment,
   type CrewRoomMember,
   type EventDraft,
   type ThreadId,
@@ -102,6 +103,7 @@ export class CrewRoom {
     text: string
     from?: CrewSender | undefined
     clientId?: string | undefined
+    attachments?: readonly Attachment[] | undefined
   }): Promise<SubagentSaid | undefined> {
     const run = await this.runOrUndefined(args.agentId)
     return run === undefined
@@ -110,6 +112,7 @@ export class CrewRoom {
           text: args.text,
           ...(args.from === undefined ? {} : { from: args.from }),
           ...(args.clientId === undefined ? {} : { clientId: args.clientId }),
+          ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
         })
   }
 

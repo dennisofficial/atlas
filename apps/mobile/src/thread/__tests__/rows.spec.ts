@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import type { ToolRun, TranscriptEntry } from '@dltech/atlas-client/transcript'
 import { EAuthor, EEntryKind } from '@dltech/atlas-client/transcript'
-import { EOomScope } from '@dltech/atlas-core'
+import { EAttachmentStore, EOomScope, type Attachment } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ENoticeTone, ERowKind, rowsOf, senderLabelOf } from '../rows'
 import { sampleEntryOf } from './entry-samples'
@@ -111,6 +111,7 @@ describe('rowsOf', () => {
       text: 'from the laptop',
       sender: 'session ses_peer',
       senderSessionId: 'ses_peer',
+      attachments: [],
     }
     const rows = rowsNow([said('u1', 'hello'), agent])
     expect(rows).toHaveLength(2)
@@ -242,6 +243,7 @@ describe('rowsOf', () => {
       text: 'report',
       sender: 'parent',
       senderSessionId: null,
+      attachments: [],
     } as TranscriptEntry
     const rows = rowsNow([stoppedThought, stoppedReply, reply('m2', 'fine'), agent])
     expect(rows[0]).toMatchObject({ kind: ERowKind.Work, items: [{ stopped: true }] })
@@ -408,5 +410,71 @@ describe('rowsOf', () => {
       '2026-11-08T20:00:00.000Z',
       '2026-11-08T20:00:05.000Z',
     ])
+  })
+})
+
+const log: Attachment = {
+  id: 'up_1',
+  name: 'build.log',
+  mediaType: 'text/plain',
+  size: 24,
+  content: { store: EAttachmentStore.Upload, uploadId: 'up_1', pathname: 'a/build.log' },
+}
+
+describe('a message an agent sent with files', () => {
+  it('carries the files on the agent message row', () => {
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentSaid],
+        key: 'a1',
+        text: 'the failing log',
+        attachments: [log],
+      },
+    ])
+
+    expect(rows).toMatchObject([
+      {
+        kind: ERowKind.Message,
+        author: EMessageAuthor.Atlas,
+        attachments: [{ name: 'build.log' }],
+      },
+    ])
+  })
+
+  it('keeps a message that carries only files', () => {
+    const rows = rowsNow([
+      { ...sampleEntryOf[EEntryKind.AgentSaid], key: 'a1', text: '', attachments: [log] },
+    ])
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: ERowKind.Message, text: '', attachments: [log] })
+  })
+
+  it('carries the files on a sub-agent report', () => {
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentReported],
+        key: 'r1',
+        report: 'found it',
+        attachments: [log],
+      },
+    ])
+
+    expect(rows).toMatchObject([
+      {
+        kind: ERowKind.Notice,
+        title: 'A sub-agent reported',
+        body: 'found it',
+        attachments: [log],
+      },
+    ])
+  })
+
+  it('keeps a report that carries only files', () => {
+    const rows = rowsNow([
+      { ...sampleEntryOf[EEntryKind.AgentReported], key: 'r1', report: '', attachments: [log] },
+    ])
+
+    expect(rows).toMatchObject([{ kind: ERowKind.Notice, body: '', attachments: [log] }])
   })
 })

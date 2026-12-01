@@ -21,6 +21,7 @@ export function useWorkspaceFile(args: {
   const podAwake = args.podAwake ?? true
   const refreshKey = args.refreshKey ?? 0
   const [settled, setSettled] = useState<{
+    source: FileSource
     path: string
     result: LoadedWorkspaceFile
   } | null>(null)
@@ -29,14 +30,16 @@ export function useWorkspaceFile(args: {
     if (source === null || !podAwake) return undefined
     let active = true
     source.read({ path }).then(
-      (file) => active && setSettled({ path, result: { state: 'ready', file } }),
-      () => active && setSettled({ path, result: { state: 'failed' } }),
+      (file) => active && setSettled({ source, path, result: { state: 'ready', file } }),
+      () => active && setSettled({ source, path, result: { state: 'failed' } }),
     )
     return () => {
       active = false
     }
   }, [source, path, refreshKey, podAwake])
 
-  if (settled === null || settled.path !== path) return { state: 'loading' }
+  if (settled === null || settled.source !== source || settled.path !== path) {
+    return { state: 'loading' }
+  }
   return settled.result
 }

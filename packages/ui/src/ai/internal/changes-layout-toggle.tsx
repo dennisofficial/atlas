@@ -16,6 +16,7 @@ export function LayoutToggle({ layout, onLayoutChange }: LayoutToggleProps) {
 
   return (
     <ToggleGroup
+      variant="outline"
       size="sm"
       spacing={0}
       value={[layout]}

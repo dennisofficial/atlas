@@ -13,6 +13,8 @@ export interface MessageImage {
 export interface MessageFile {
   id: string
   name: string
+  href?: string | undefined
+  onActivate?: (() => void) | undefined
 }
 
 export enum EMessageImageSize {
@@ -57,20 +59,53 @@ export function MessageImageThumb({
   )
 }
 
+const FILE_CARD_CLASS =
+  'flex h-24 w-28 flex-col overflow-hidden rounded-lg bg-muted text-left ring-1 ring-foreground/10'
+
+const FILE_CARD_ACTION_CLASS = `${FILE_CARD_CLASS} transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring`
+
 export function MessageFileCard({ file }: { file: MessageFile }) {
-  return (
-    <div
-      data-slot="message-file"
-      title={file.name}
-      className="flex h-24 w-28 flex-col overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10"
-    >
+  const content = (
+    <>
       <div className="flex min-h-0 flex-1 items-center justify-center text-muted-foreground">
         <FileTextIcon aria-hidden className="size-7" />
       </div>
       <p className="truncate border-t border-foreground/10 px-2 py-1 text-center text-xs text-muted-foreground">
         {file.name}
       </p>
-    </div>
+    </>
+  )
+  const { onActivate } = file
+  if (onActivate !== undefined)
+    return (
+      <button
+        type="button"
+        data-slot="message-file"
+        aria-label={`Open ${file.name}`}
+        title={`Open ${file.name}`}
+        onClick={() => onActivate()}
+        className={FILE_CARD_ACTION_CLASS}
+      >
+        {content}
+      </button>
+    )
+  if (file.href === undefined)
+    return (
+      <div data-slot="message-file" title={file.name} className={FILE_CARD_CLASS}>
+        {content}
+      </div>
+    )
+  return (
+    <a
+      data-slot="message-file"
+      href={file.href}
+      target="_blank"
+      rel="noreferrer"
+      title={`Open ${file.name}`}
+      className={FILE_CARD_ACTION_CLASS}
+    >
+      {content}
+    </a>
   )
 }
 
@@ -78,6 +113,8 @@ export interface MessageAttachment {
   id: string
   name: string
   src?: string | undefined
+  href?: string | undefined
+  onActivate?: (() => void) | undefined
 }
 
 export function MessageAttachments({ attachments }: { attachments: readonly MessageAttachment[] }) {
@@ -88,7 +125,12 @@ export function MessageAttachments({ attachments }: { attachments: readonly Mess
         attachment.src === undefined ? (
           <MessageFileCard
             key={attachment.id}
-            file={{ id: attachment.id, name: attachment.name }}
+            file={{
+              id: attachment.id,
+              name: attachment.name,
+              href: attachment.href,
+              onActivate: attachment.onActivate,
+            }}
           />
         ) : (
           <MessageImageThumb

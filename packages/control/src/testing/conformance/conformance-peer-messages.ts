@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
 import {
+  EAttachmentStore,
   EMessageOrigin,
   SPAWN_FILE_MAX_BYTES,
   SPAWN_FILES_MAX_COUNT,
+  type Attachment,
   type SpawnFile,
 } from '@dltech/atlas-core'
 
@@ -13,6 +15,18 @@ import type { ConformanceParams } from './conformance'
 import { createSessionParams, PROJECT, SESSION, THREAD, T0 } from './support'
 
 const LATER = '2026-11-09T11:00:00.000Z'
+
+const ATTACHMENT: Attachment = {
+  id: 'up-1',
+  name: 'shot.png',
+  mediaType: 'image/png',
+  size: 12,
+  content: {
+    store: EAttachmentStore.Upload,
+    uploadId: 'up-1',
+    pathname: 'uploads/user-1/up-1/shot.png',
+  },
+}
 
 export function describeControlPlanePeerMessages(params: ConformanceParams): void {
   describe(`ControlPlane peer messages (${params.name})`, () => {
@@ -153,6 +167,39 @@ export function describeControlPlanePeerMessages(params: ConformanceParams): voi
       expect(JSON.parse(inbox[0]?.payload ?? '{}')).toEqual({
         text: 'hello',
         via: EMessageOrigin.PeerAgent,
+      })
+    })
+
+    it('carries canonical attachments on a message to a peer session', async () => {
+      await spawn({ sessionId: 'peer-1' })
+      const sent = await plane.messagePeer({
+        fromSessionId: SESSION,
+        toSessionId: 'peer-1',
+        text: 'the shot',
+        attachments: [ATTACHMENT],
+      })
+      expect(sent).toEqual({ inboxId: 1, title: 'Peer session' })
+      const inbox = await plane.readInbox({ sessionId: 'peer-1', afterId: 0, limit: 100 })
+      expect(JSON.parse(inbox[0]?.payload ?? '{}')).toEqual({
+        text: 'the shot',
+        via: EMessageOrigin.PeerAgent,
+        attachments: [ATTACHMENT],
+      })
+    })
+
+    it('carries canonical attachments on a report to the spawner', async () => {
+      await spawn({ sessionId: 'peer-1', nested: false })
+      const reported = await plane.reportToSpawner({
+        sessionId: 'peer-1',
+        text: 'the shot',
+        attachments: [ATTACHMENT],
+      })
+      expect(reported).toEqual({ inboxId: 1 })
+      const inbox = await plane.readInbox({ sessionId: SESSION, afterId: 0, limit: 100 })
+      expect(JSON.parse(inbox[0]?.payload ?? '{}').event).toMatchObject({
+        type: 'agent-reported',
+        prose: 'the shot',
+        attachments: [ATTACHMENT],
       })
     })
 

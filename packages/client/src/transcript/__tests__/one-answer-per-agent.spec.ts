@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   EAgentStatus,
+  EAttachmentStore,
   EKilledBy,
   toThreadId,
   type Event,
@@ -37,6 +38,14 @@ const reported = (over: Record<string, unknown> = {}): EventDraft => ({
 
 const kindsOf = (events: readonly Event[]) => durableEntries({ events }).map((entry) => entry.kind)
 
+const patch = {
+  id: 'up_1',
+  name: 'diff.patch',
+  mediaType: 'text/x-diff',
+  size: 240,
+  content: { store: EAttachmentStore.Upload, uploadId: 'up_1', pathname: 'a/diff.patch' },
+} as const
+
 describe('one answer per finished agent', () => {
   it('renders the done report alone when the ending repeats it', () => {
     expect(kindsOf(log([ended(), reported()]))).toEqual([EEntryKind.AgentReported])
@@ -61,6 +70,19 @@ describe('one answer per finished agent', () => {
     expect(kindsOf(log([ended(), reported({ prose: 'a note first' })]))).toEqual([
       EEntryKind.AgentEnded,
       EEntryKind.AgentReported,
+    ])
+  })
+
+  it('keeps the files a report came with, and an empty list when it came with none', () => {
+    const reportedEntries = durableEntries({ events: log([reported({ attachments: [patch] })]) })
+    expect(reportedEntries).toMatchObject([
+      {
+        kind: EEntryKind.AgentReported,
+        attachments: [{ name: 'diff.patch', mediaType: 'text/x-diff' }],
+      },
+    ])
+    expect(durableEntries({ events: log([reported()]) })).toMatchObject([
+      { kind: EEntryKind.AgentReported, attachments: [] },
     ])
   })
 

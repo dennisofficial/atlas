@@ -6,6 +6,7 @@ import type { SessionSnapshot } from '@dltech/atlas-client/stream'
 import { isSessionWorking } from '@dltech/atlas-client/stream'
 import type { SessionViewOutput } from '@dltech/atlas-protocol'
 import type { PreviewPort } from '@dltech/atlas-ui/ai/preview-browser'
+import { useIsMobile } from '@dltech/atlas-ui/hooks/use-mobile'
 
 import {
   type SessionViewModel,
@@ -13,6 +14,7 @@ import {
   contextChangesOf,
 } from '@dltech/atlas-session-details'
 import { openBrowserUrl } from './browser/open-browser'
+import { type SessionFileTarget, useSessionFileViewer } from './context-viewer-state'
 import { ESessionPaneTab } from './pane-tab'
 import type { SessionPaneState } from './pane-state'
 import type { SessionPaneValue } from './pane-value'
@@ -70,6 +72,37 @@ export function useSessionPaneWiring(args: {
     ports,
     open: handleOpen,
   })
+  const isMobile = useIsMobile()
+  const setSheetOpen = pane.setSheetOpen
+  const viewer = useSessionFileViewer(sessionId)
+  const viewerOpen = viewer.open
+  const viewerView = viewer.view
+  const viewerToggle = viewer.toggle
+  const handleFileOpen = useCallback(
+    (target: SessionFileTarget) => {
+      viewerOpen(target)
+      if (isMobile) setSheetOpen(false)
+    },
+    [viewerOpen, isMobile, setSheetOpen],
+  )
+  const handleFileView = useCallback(
+    (path: string) => {
+      viewerView(path)
+      if (isMobile) setSheetOpen(false)
+    },
+    [viewerView, isMobile, setSheetOpen],
+  )
+  const handleFileToggle = useCallback(
+    (path: string) => {
+      viewerToggle(path)
+      if (isMobile) setSheetOpen(false)
+    },
+    [viewerToggle, isMobile, setSheetOpen],
+  )
+  const fileViewer = useMemo(
+    () => ({ ...viewer, open: handleFileOpen, view: handleFileView, toggle: handleFileToggle }),
+    [viewer, handleFileOpen, handleFileView, handleFileToggle],
+  )
   const paneValue = useMemo<SessionPaneValue>(
     () => ({
       sessionId,
@@ -89,6 +122,7 @@ export function useSessionPaneWiring(args: {
       requestOpen,
       consumeOpenRequest,
       openBrowser,
+      fileViewer,
       podSizeRequest: pane.podSizeRequest,
       requestPodSize: pane.requestPodSize,
       consumePodSizeRequest: pane.consumePodSizeRequest,
@@ -110,6 +144,7 @@ export function useSessionPaneWiring(args: {
       requestOpen,
       consumeOpenRequest,
       openBrowser,
+      fileViewer,
       pane.podSizeRequest,
       pane.requestPodSize,
       pane.consumePodSizeRequest,

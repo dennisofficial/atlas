@@ -46,6 +46,10 @@ export type OperatorAnswerBody = Parameters<ApiClient['operatorRequests']['answe
 export type PresenceBody = Parameters<ApiClient['notifications']['reportPresence']['mutate']>[0]
 export type DraftPutBody = { scope: string; text: string }
 export type UploadPresignBody = Parameters<ApiClient['composerUploads']['presign']['mutate']>[0]
+export type UploadDownloadBody = Parameters<ApiClient['composerUploads']['download']['mutate']>[0]
+export type UploadDownloadReply = Awaited<
+  ReturnType<ApiClient['composerUploads']['download']['mutate']>
+>
 export type UploadPresignReply = Awaited<
   ReturnType<ApiClient['composerUploads']['presign']['mutate']>
 >
@@ -99,6 +103,7 @@ export type SessionApi = SessionMcpOauthApi & {
   confirmMedia(input: MediaConfirmInput): Promise<MediaConfirmOutput>
   mediaUrl(input: MediaUrlInput): Promise<MediaUrlOutput>
   presignUpload(input: UploadPresignBody): Promise<UploadPresignReply>
+  downloadUpload(input: UploadDownloadBody): Promise<UploadDownloadReply>
   discardUpload(pathname: string): Promise<void>
   loadDraft(scope: string): Promise<string | null>
   saveDraft(input: { scope: string; text: string }): Promise<void>
@@ -175,6 +180,7 @@ export const sessionApiOf = (args: {
     confirmMedia: (input) => guarded(() => args.api.media.confirm.mutate(input)),
     mediaUrl: (input) => guarded(() => args.api.media.url.query(input)),
     presignUpload: (input) => guarded(() => args.api.composerUploads.presign.mutate(input)),
+    downloadUpload: (input) => guarded(() => args.api.composerUploads.download.mutate(input)),
     discardUpload: async (pathname) => {
       await guarded(() => args.api.composerUploads.discard.mutate({ pathname }))
     },

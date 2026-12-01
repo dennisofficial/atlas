@@ -1,65 +1,24 @@
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { EChangeFileStatus, type SessionChangesOutput } from '@dltech/atlas-protocol'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { act } from 'react'
-import type { Root } from 'react-dom/client'
-import { renderToStaticMarkup } from 'react-dom/server'
 
 import { CloudApiError } from '@/lib/cloud-api'
 
 import { paneValueFixture } from '../../panel/__tests__/fixture'
-import { SessionPaneProvider, type SessionPaneValue } from '../../panel/pane-value'
-
-const changes = { answer: undefined as SessionChangesOutput | Error | undefined }
-const contentCalls: string[] = []
-
-mock.module('@/features/sessions/changes/changes-api', () => ({
-  fetchChanges: async () => {
-    const answer = changes.answer
-    if (answer instanceof Error) throw answer
-    return answer ?? { checkouts: [] }
-  },
-  fetchChangeContent: async (args: { side: string }) => {
-    contentCalls.push(args.side)
-    return {
-      url: `https://signed.test/${args.side}`,
-      hash: args.side,
-      size: 4,
-      validUntil: 0,
-    }
-  },
-}))
-
-const { CheckoutChoiceProvider } = await import('../../checkouts/checkout-choice-context')
-const { ChangesTab } = await import('../changes-tab')
-const { EPaneOpen } = await import('../../panel/pane-open')
-
-const realFetch = globalThis.fetch
-
-const checkout = (overrides: Partial<SessionChangesOutput['checkouts'][number]> = {}) => ({
-  checkoutId: 'co-1',
-  repo: 'owner/atlas',
-  worktreePath: '/work/app',
-  base: 'main',
-  updatedAt: Date.now(),
-  files: [],
-  ...overrides,
-})
-
-const file = (overrides: Record<string, unknown> = {}) => ({
-  path: 'src/app.ts',
-  oldPath: null,
-  status: EChangeFileStatus.Modified,
-  additions: 1,
-  deletions: 1,
-  binary: false,
-  size: 8,
-  baseHash: 'base',
-  currentHash: 'current',
-  ...overrides,
-})
-
-const roots = new Set<Root>()
+import { ESessionFileKind } from '../../panel/context-viewer-state'
+import {
+  changes,
+  checkout,
+  EPaneOpen,
+  file,
+  mount,
+  opened,
+  render,
+  resetChangesTabState,
+  restoreChangesTabModules,
+  settle,
+  unmountChangesTabRoots,
+} from './changes-tab.fixture'
 
 beforeAll(() => {
   registerDom()
@@ -67,53 +26,13 @@ beforeAll(() => {
 })
 
 afterAll(async () => {
-  globalThis.fetch = realFetch
+  restoreChangesTabModules()
   await unregisterDom()
 })
 
-beforeEach(() => {
-  changes.answer = undefined
-  contentCalls.length = 0
-  globalThis.fetch = (async () => new Response('a\nb\n')) as typeof fetch
-})
+beforeEach(() => resetChangesTabState())
 
-afterEach(async () => {
-  for (const root of roots) await act(async () => root.unmount())
-  roots.clear()
-  window.localStorage.clear()
-})
-
-const wrap = (value: SessionPaneValue = paneValueFixture()) => (
-  <SessionPaneProvider value={value}>
-    <CheckoutChoiceProvider
-      sessionId="ses-1"
-      status={value.status}
-      currentWorktreePath={value.checkouts.primary === null ? undefined : '/work/app'}
-    >
-      <ChangesTab />
-    </CheckoutChoiceProvider>
-  </SessionPaneProvider>
-)
-
-const render = (): string => renderToStaticMarkup(wrap())
-
-const settle = async (): Promise<void> => {
-  for (let round = 0; round < 4; round += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    })
-  }
-}
-
-async function mount(value: SessionPaneValue = paneValueFixture()): Promise<HTMLDivElement> {
-  const { createRoot } = await import('react-dom/client')
-  const container = document.createElement('div')
-  const root = createRoot(container)
-  roots.add(root)
-  await act(async () => root.render(wrap(value)))
-  await settle()
-  return container
-}
+afterEach(async () => unmountChangesTabRoots())
 
 describe('ChangesTab', () => {
   it('says it is loading before the list answers', () => {
@@ -166,6 +85,25 @@ describe('ChangesTab', () => {
     expect(container.textContent).toContain('No changes yet')
   })
 
+  it('opens in the folder layout and switches to the flat one and back', async () => {
+    changes.answer = { checkouts: [checkout({ files: [file()] })] }
+    const container = await mount()
+    const folder = () => container.querySelector('[data-changed-folder="src"]')
+    const tree = container.querySelector('[aria-label="Group files by directory"]')
+    const flat = container.querySelector('[aria-label="List files flat"]')
+    if (!(tree instanceof HTMLElement) || !(flat instanceof HTMLElement)) {
+      throw new Error('expected both layout controls')
+    }
+    expect(folder()).not.toBeNull()
+    expect(tree.getAttribute('aria-pressed')).toBe('true')
+    await act(async () => flat.click())
+    expect(folder()).toBeNull()
+    expect(flat.getAttribute('aria-pressed')).toBe('true')
+    await act(async () => tree.click())
+    expect(folder()).not.toBeNull()
+    expect(tree.getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('remembers the chosen checkout', async () => {
     window.localStorage.setItem(
       'atlas:session-checkout',
@@ -198,18 +136,26 @@ describe('ChangesTab', () => {
     expect(sections[0]?.getAttribute('data-changes-checkout')).toBe('co-1')
   })
 
-  it('shows the spinner, then the diff, of a remembered expanded file', async () => {
+  it('opens a changed file in the viewer instead of expanding it inline', async () => {
     changes.answer = { checkouts: [checkout({ files: [file()] })] }
-    window.localStorage.setItem(
-      'atlas:session-changes',
-      JSON.stringify({ 'ses-1': { expanded: ['co-1:src/app.ts'] } }),
-    )
-    const text = (await mount()).textContent ?? ''
-    expect(contentCalls.length).toBeGreaterThan(0)
-    expect(text).toContain('unchanged lines')
+    const container = await mount()
+    const row = container.querySelector('[data-changed-path="src/app.ts"]')
+    if (!(row instanceof HTMLElement)) throw new Error('changed row missing')
+
+    await act(async () => row.click())
+    await settle()
+
+    expect(opened).toHaveLength(1)
+    expect(opened[0]).toMatchObject({
+      kind: ESessionFileKind.Changes,
+      checkoutId: 'co-1',
+      file: { path: 'src/app.ts' },
+    })
+    expect(container.querySelector('[data-diff-body]')).toBeNull()
+    expect(row.hasAttribute('aria-expanded')).toBe(false)
   })
 
-  it('selects and expands the checkout that holds a requested change', async () => {
+  it('opens the change held by the requested checkout in the viewer', async () => {
     changes.answer = {
       checkouts: [
         checkout({ checkoutId: 'co-1', files: [file()] }),
@@ -226,9 +172,13 @@ describe('ChangesTab', () => {
     })
     const section = container.querySelector('[data-changes-checkout]')
     expect(section?.getAttribute('data-changes-checkout')).toBe('co-2')
-    const row = container.querySelector('[data-changed-path="src/b.ts"]')
-    expect(row?.getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('[data-diff-body="src/b.ts"]')).not.toBeNull()
+    expect(opened).toHaveLength(1)
+    expect(opened[0]).toMatchObject({
+      kind: ESessionFileKind.Changes,
+      checkoutId: 'co-2',
+      file: { path: 'src/b.ts' },
+    })
+    expect(container.querySelector('[data-diff-body]')).toBeNull()
   })
 
   it('falls through to the file view when no checkout has the change', async () => {

@@ -1,5 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { act } from 'react'
+import { ESessionStatus } from '@dltech/atlas-core'
+import { ESandboxStatus } from '@dltech/atlas-protocol'
+import { act, useMemo, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
@@ -9,6 +11,8 @@ import { CheckoutChoiceProvider } from '../../checkouts/checkout-choice-context'
 import { EPaneOpen } from '../pane-open'
 import { paneValueFixture } from './fixture'
 import { SessionDetailsTab } from '../details-tab'
+import { SessionFileViewer } from '../context-viewer'
+import { useSessionFileViewer } from '../context-viewer-state'
 import { SessionPaneProvider, type SessionPaneValue } from '../pane-value'
 
 const podCalls: string[] = []
@@ -86,10 +90,10 @@ const podCallsMade = (): readonly string[] =>
 const sleeping = (): SessionPaneValue =>
   paneValueFixture({
     status: {
-      state: 'idle',
+      state: ESessionStatus.Idle,
       lease: { epoch: 1, holderHostId: null, live: false },
-      sandbox: { status: 'sleeping', at: '2026-01-01T00:00:00.000Z' },
-    } as never,
+      sandbox: { status: ESandboxStatus.Sleeping, at: '2026-01-01T00:00:00.000Z' },
+    },
     openRequest: { kind: EPaneOpen.Context, path: 'plan.md', id: 1 },
   })
 
@@ -109,25 +113,50 @@ const settle = async (): Promise<void> => {
   }
 }
 
-const mount = async (value: SessionPaneValue): Promise<HTMLDivElement> => {
+type HostArgs = {
+  value: SessionPaneValue
+  client: ReturnType<typeof createTestQueryClient>
+  consumed: number[]
+}
+
+function Host(props: HostArgs) {
+  const [openRequest, setOpenRequest] = useState(props.value.openRequest)
+  const consumeOpenRequest = (id: number) => {
+    props.consumed.push(id)
+    setOpenRequest((held) => (held?.id === id ? undefined : held))
+  }
+  const viewer = useSessionFileViewer(props.value.sessionId)
+  const fileViewer = useMemo(() => viewer, [viewer])
+  return (
+    <TestQueryProvider client={props.client}>
+      <SessionPaneProvider value={{ ...props.value, openRequest, consumeOpenRequest, fileViewer }}>
+        <CheckoutChoiceProvider sessionId={props.value.sessionId} status={props.value.status}>
+          <SessionDetailsTab onOpenContextFile={viewer.toggle} viewedContextPath={viewer.path} />
+          <FilesTab />
+          <SessionFileViewer
+            sessionId={props.value.sessionId}
+            target={viewer.target}
+            reserveDetails={false}
+            onClose={viewer.close}
+          />
+        </CheckoutChoiceProvider>
+      </SessionPaneProvider>
+    </TestQueryProvider>
+  )
+}
+
+const mount = async (
+  value: SessionPaneValue,
+): Promise<{ host: HTMLDivElement; consumed: number[] }> => {
   const host = document.createElement('div')
   const root = createRoot(host)
   roots.add(root)
-  const consumeOpenRequest = () => undefined
+  const consumed: number[] = []
   await act(async () =>
-    root.render(
-      <TestQueryProvider client={createTestQueryClient()}>
-        <SessionPaneProvider value={{ ...value, consumeOpenRequest }}>
-          <CheckoutChoiceProvider sessionId={value.sessionId} status={value.status}>
-            <SessionDetailsTab />
-            <FilesTab />
-          </CheckoutChoiceProvider>
-        </SessionPaneProvider>
-      </TestQueryProvider>,
-    ),
+    root.render(<Host value={value} client={createTestQueryClient()} consumed={consumed} />),
   )
   await settle()
-  return host
+  return { host, consumed }
 }
 
 beforeAll(() => {
@@ -161,19 +190,22 @@ describe('context reads on a parked session', () => {
   })
 
   it('lists and opens a context file while the pod sleeps without calling the pod', async () => {
-    const host = await mount(sleeping())
+    const { host, consumed } = await mount(sleeping())
 
     expect(host.textContent).toContain('plan.md')
-    expect(host.textContent).toContain('Context, plan.md')
+    expect(host.querySelector('[data-context-file="plan.md"]')).not.toBeNull()
     expect(host.textContent).toContain('The plan')
+    expect(consumed).toEqual([1])
     expect(podCallsMade()).toEqual([])
   })
 
   it('lists and opens a context file with an unknown pod status without calling the pod', async () => {
-    const host = await mount(unknown())
+    const { host, consumed } = await mount(unknown())
 
     expect(host.textContent).toContain('plan.md')
+    expect(host.querySelector('[data-context-file="plan.md"]')).not.toBeNull()
     expect(host.textContent).toContain('The plan')
+    expect(consumed).toEqual([1])
     expect(podCallsMade()).toEqual([])
   })
 })

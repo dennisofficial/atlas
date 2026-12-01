@@ -1,6 +1,7 @@
 import {
   EAgentLostCause,
   type AgentLost,
+  type Attachment,
   type EAgentStatus,
   type EventDraft,
   type IdPort,
@@ -37,6 +38,8 @@ export type ChildRunArgs = {
     agentId: string
     text: string
     from: CrewSender
+    clientId?: string | undefined
+    attachments?: readonly Attachment[] | undefined
   }): Promise<SubagentSaid | undefined>
 }
 

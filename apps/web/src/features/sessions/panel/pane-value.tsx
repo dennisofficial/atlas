@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react'
 import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 
 import type { SessionViewModel, ContextChange } from '@dltech/atlas-session-details'
+import type { SessionFileViewerState } from './context-viewer-state'
 import type { EPaneOpen, PaneOpenRequest } from './pane-open'
 import type { ESessionPaneTab } from './pane-tab'
 
@@ -29,6 +30,7 @@ export type SessionPaneValue = {
   requestOpen: (request: { kind: EPaneOpen; path: string }) => void
   consumeOpenRequest: (id: number) => void
   openBrowser: (url: string) => void
+  fileViewer: SessionFileViewerState
 }
 
 const SessionPaneContext = createContext<SessionPaneValue | null>(null)

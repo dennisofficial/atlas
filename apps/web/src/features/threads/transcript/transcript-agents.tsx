@@ -3,6 +3,7 @@
 import { EAgentStatus, isTeammateType } from '@dltech/atlas-core'
 import { EAgentDisplay } from '@dltech/atlas-ui/ai/agent-status'
 import { AgentMessage } from '@dltech/atlas-ui/ai/message'
+import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
 import { Subagent } from '@dltech/atlas-ui/ai/subagent'
 import { SubagentReports } from '@dltech/atlas-ui/ai/subagent-report'
 import { agentMessageCaption, formatElapsed, messageTimeOf } from '@dltech/atlas-client/transcript'
@@ -10,6 +11,8 @@ import { Button } from '@dltech/atlas-ui/components/button'
 
 import { spanMsOf } from '../data/clock-time'
 import { spawnDomId, type ReportItem, type SpawnItem } from '../data/transcript-agents'
+import { useAttachmentViews } from '../data/use-attachment-views'
+import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { TranscriptMarkdown } from './transcript-markdown'
 
 function outcomeOf(item: SpawnItem) {
@@ -63,6 +66,11 @@ export function ReportNotice({
   item: ReportItem
   onOpenAgent: ((id: string) => void) | null
 }) {
+  const panel = useOptionalThreadPanel()
+  const attachments = useAttachmentViews({
+    sessionId: panel?.threadId,
+    attachments: item.attachments,
+  })
   return (
     <SubagentReports
       reports={[
@@ -74,6 +82,7 @@ export function ReportNotice({
           elapsed: item.elapsed,
           report: item.report,
           errorText: item.errorText,
+          tail: <MessageAttachments attachments={attachments} />,
         },
       ]}
       onOpen={onOpenAgent ?? undefined}
@@ -91,6 +100,11 @@ export function ReportMessage({
   onOpenAgent: ((id: string) => void) | null
 }) {
   const text = item.report ?? ''
+  const panel = useOptionalThreadPanel()
+  const attachments = useAttachmentViews({
+    sessionId: panel?.threadId,
+    attachments: item.attachments,
+  })
   const handleOpen = () => onOpenAgent?.(item.agentId)
   const canOpen = onOpenAgent !== null && !isTeammateType(item.agentType)
   return (
@@ -102,6 +116,7 @@ export function ReportMessage({
     >
       <div className="flex flex-col items-start gap-2">
         <TranscriptMarkdown>{text}</TranscriptMarkdown>
+        <MessageAttachments attachments={attachments} />
         {canOpen ? (
           <Button variant="ghost" size="xs" onClick={handleOpen}>
             Open in Agents

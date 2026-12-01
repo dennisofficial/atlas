@@ -171,6 +171,7 @@ export type AgentSaidEntry = {
   text: string
   sender: string
   senderSessionId: string | null
+  attachments: readonly Attachment[]
 }
 
 export type AgentEndedEntry = {
@@ -194,6 +195,7 @@ export type AgentReportedEntry = {
   agentId: string
   agentType: string
   report: string
+  attachments: readonly Attachment[]
 }
 
 export type ModelFellBackEntry = {

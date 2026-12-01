@@ -33,6 +33,7 @@ import { createRedisPodCallBus } from '../bus/redis-pod-call-bus'
 import { recordingModelOf } from './model-requests'
 import { routedModelOf, scriptRoutesOf } from './script-routing'
 import { rigContextMirrorOf, rigRuntimeFactoryOf } from './rig-session-wiring'
+import { diskMediaOf } from './disk-media-store'
 import { FixedEndpointSandboxProvider } from './fixed-endpoint-sandbox-provider'
 import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
@@ -112,6 +113,13 @@ const notifyOf = () => {
   const path = process.env.NOTIFY_FILE
   if (path === undefined || path === '') return {}
   return { notify: recordingNotifyOf(path) }
+}
+
+const mediaOf = () => {
+  const root = process.env.MEDIA_STORE_ROOT
+  if (root === undefined || root === '') return {}
+  const media = diskMediaOf({ root })
+  return { mediaStore: media.store, media: media.signer }
 }
 
 const recordingNotifyOf =
@@ -255,6 +263,7 @@ const main = async (): Promise<void> => {
         launchDirectory: workspace,
         panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
         plugins: rigPluginsOf(composedPlugins),
+        ...mediaOf(),
         ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
         log,
         pingMs: numberEnv('PING_MS', 10_000),

@@ -12,6 +12,7 @@ const REPORTS: SubagentReportEntry[] = [
     elapsed: '4m 12s',
     report:
       'The cache is keyed on the commit SHA in `scripts/optimize-images.ts:14`, so every deploy misses.',
+    tail: <p className="text-sm text-muted-foreground">build.log, 24 B</p>,
   },
   {
     id: 'a2',

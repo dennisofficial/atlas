@@ -3,6 +3,7 @@ import {
   EKilledBy,
   finishedTurnOf,
   type AgentLost,
+  type Attachment,
   type CrewRoomMember,
   EResumeOutcome,
   EResumePoint,
@@ -178,6 +179,7 @@ export class ChildRun {
     text: string
     from?: CrewSender | undefined
     clientId?: string | undefined
+    attachments?: readonly Attachment[] | undefined
   }): Promise<SubagentSaid> {
     await this.inbox.post({
       ...inboxInputOf(args),
@@ -396,6 +398,7 @@ export class ChildRun {
   private async report(args: {
     text: string
     clientId?: string | undefined
+    attachments?: readonly Attachment[] | undefined
   }): Promise<SubagentSnapshot> {
     await this.posts(() => this.transcript.reported(args))
     return this.snapshot()

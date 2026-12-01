@@ -5,7 +5,11 @@ export type MessageSent =
   | { refused: string }
 
 export type PodMessages = {
-  send(args: { to: string; text: string }): Promise<MessageSent>
+  send(args: {
+    to: string
+    text: string
+    files?: readonly string[] | undefined
+  }): Promise<MessageSent>
 }
 
 export const EMPTY_MESSAGES: PodMessages = Object.freeze({

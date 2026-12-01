@@ -6,6 +6,7 @@ import type { EMark } from '../tool-marks'
 import { AssistantBlock } from './blocks/assistant-block'
 import { CompactedBlock } from './blocks/compacted-block'
 import { NoticeBlock } from './blocks/notice-block'
+import { SaidAttachments } from './blocks/said-attachments'
 import { SandboxWakeBlock } from './blocks/sandbox-wake-block'
 import { SignInCard } from './blocks/sign-in-card'
 import { SystemContextBlock } from './blocks/system-context-block'
@@ -199,15 +200,18 @@ function DerivedEntryView(props: {
 
     case EEntryKind.AgentReported:
       return (
-        <NoticeBlock
-          text={entry.text}
-          body={entry.report}
-          failed={false}
-          width={props.width}
-          openHint={AGENT_REPORT_HINT}
-          expanded={props.expanded ?? true}
-          {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
-        />
+        <box flexDirection="column" flexShrink={0}>
+          <NoticeBlock
+            text={entry.text}
+            body={entry.report}
+            failed={false}
+            width={props.width}
+            openHint={AGENT_REPORT_HINT}
+            expanded={props.expanded ?? true}
+            {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
+          />
+          <SaidAttachments attachments={entry.attachments} />
+        </box>
       )
 
     case EEntryKind.PrEvent:
@@ -319,14 +323,17 @@ function DerivedEntryView(props: {
 
     case EEntryKind.AgentSaid:
       return (
-        <NoticeBlock
-          text={entry.text}
-          body=""
-          failed={false}
-          width={props.width}
-          openHint={AGENT_REPORT_HINT}
-          expanded={false}
-        />
+        <box flexDirection="column" flexShrink={0}>
+          <NoticeBlock
+            text={entry.text}
+            body=""
+            failed={false}
+            width={props.width}
+            openHint={AGENT_REPORT_HINT}
+            expanded={false}
+          />
+          <SaidAttachments attachments={entry.attachments} />
+        </box>
       )
 
     case EEntryKind.Rotated:

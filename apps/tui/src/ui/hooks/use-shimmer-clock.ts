@@ -29,6 +29,7 @@ function createTicker(intervalMs: number): Ticker {
 
   return {
     subscribe: (listener) => {
+      if (timer === null) now = Date.now()
       listeners.add(listener)
       timer ??= setInterval(tick, intervalMs)
       return () => {

@@ -4,6 +4,7 @@ import {
   EAgentStatus,
   EKilledBy,
   EModelFallbackReason,
+  type Attachment,
   type EventDraft,
   type ModelRef,
   type RecordBody,
@@ -114,7 +115,11 @@ export class ChildTranscript {
     ])
   }
 
-  async reported(args: { text: string; clientId?: string | undefined }): Promise<void> {
+  async reported(args: {
+    text: string
+    clientId?: string | undefined
+    attachments?: readonly Attachment[] | undefined
+  }): Promise<void> {
     await postNotice(this.parent, {
       event: {
         type: 'agent-reported',
@@ -122,6 +127,7 @@ export class ChildTranscript {
         agentType: this.args.agentType,
         intent: this.args.intent,
         prose: args.text,
+        ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
       },
       key: args.clientId ?? reportKeyOf({ agentId: this.args.agentId, seq: this.args.lastSeq() }),
       ...(args.clientId === undefined ? {} : { receipt: args.clientId }),

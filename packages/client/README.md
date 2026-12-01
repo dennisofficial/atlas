@@ -44,6 +44,11 @@ The headless client library that web, the TUI and the mobile app share.
 
 ## Capabilities
 
+### Read agent attachments
+
+- `AgentSaidEntry` and `AgentReportedEntry` retain canonical `attachments`, with an empty list for messages without files.
+- `attachmentSourceOf`, `attachmentFetchesOf`, `attachmentUriOf` and `attachmentIsImage` describe inline, stored-upload and media attachments. Surfaces provide authenticated URL transport and platform opening behavior.
+
 ### Follow a session
 
 - `createStreamConnection({ transport, scheduler, networkSignal?, eventSchema?, knownEventTypes?, views? })`:

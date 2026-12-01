@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EMessageOrigin } from '../../../events/body'
 import { EUploadState } from '../../../uploads/placement'
 import type { Assembled } from '../../assembled'
-import { contextFor, log, operatorSaidAs } from '../../__tests__/log-fixture'
+import { agentSaidAs, contextFor, log, operatorSaidAs } from '../../__tests__/log-fixture'
 import { messagesFromEvents } from '../messages-from-events'
 
 const empty: Assembled = { system: [], messages: [] }
@@ -17,16 +18,28 @@ const PDF = {
 
 const textsOf = ({
   uploads,
+  via,
+  sender,
   placements,
 }: {
   uploads?: (typeof PDF)[]
+  via?: EMessageOrigin
+  sender?: { session: string }
   placements?: Map<
     string,
     { state: EUploadState.Ready; path: string } | { state: EUploadState.Missing }
   >
 }): string[] => {
   const base = contextFor({
-    events: log([{ type: 'user-said', text: 'read it', ...(uploads ? { uploads } : {}) }]),
+    events: log([
+      {
+        type: 'user-said',
+        text: 'read it',
+        ...(uploads ? { uploads } : {}),
+        ...(via === undefined ? {} : { via }),
+        ...(sender === undefined ? {} : { sender }),
+      },
+    ]),
   })
   const ctx = placements === undefined ? base : { ...base, uploads: placements }
   const content = messagesFromEvents()(empty, ctx).messages[0]?.message.content
@@ -98,5 +111,31 @@ describe('a message carrying a stored picture', () => {
     expect(textsOf(new Map([[HASH, { state: EUploadState.Missing }]]))[1]).toContain(
       '- shot.png: no longer available',
     )
+  })
+})
+
+describe('files attached by an agent rather than the operator', () => {
+  const placements = new Map([
+    ['u1', { state: EUploadState.Ready, path: '/s/uploads/u1/spec.pdf' }],
+  ])
+
+  it('names the parent agent as the sender of the files', () => {
+    const texts = textsOf({ uploads: [PDF], via: EMessageOrigin.ParentAgent, placements })
+
+    expect(texts[0]).toEqual(agentSaidAs({ from: 'the parent agent', text: 'read it' }))
+    expect(texts[1]).toContain('The sender attached these files:')
+    expect(texts[1]).not.toContain('The operator attached these files:')
+  })
+
+  it('names a peer session as the sender of the files', () => {
+    const texts = textsOf({
+      uploads: [PDF],
+      sender: { session: 'ses_2' },
+      placements,
+    })
+
+    expect(texts[0]).toContain('<agent-said from="session ses_2">')
+    expect(texts[1]).toContain('The sender attached these files:')
+    expect(texts[1]).not.toContain('The operator attached these files:')
   })
 })
