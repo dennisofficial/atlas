@@ -9,8 +9,7 @@ import {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 
-export const DETAILS_OPEN_SPRING = { damping: 20, stiffness: 220 }
-export const DETAILS_CLOSE_MS = 200
+import { DETAILS_CLOSE_MS, DETAILS_OPEN_SPRING } from './details-motion'
 
 export type TDetailsPresence = {
   mounted: boolean
