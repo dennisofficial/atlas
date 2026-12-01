@@ -89,7 +89,7 @@ package.
 ### The pod slot
 
 `skillsPodOf({ cloud, writes, suggests })` gives the two tools, the `SKILLS_RESOURCE` resource, the
-`skills-suggestion` and `skills-listing` hooks and the pod's `slash` source. `SKILL_TOOLS` names the two tools. `skillsResource(options)`
+`skills-suggestion` and `skills-listing` hooks and the pod's `slash` source. `SKILL_TOOLS` names the two tools, and `SKILL_CHILD_DENIED` keeps `skill_manage` off a sub-agent. `skillsResource(options)`
 builds the resource alone. It watches `<project>/.agents/skills` and the cloud `Skills` setting,
 and it announces `skills-changed` with the whole catalogue.
 

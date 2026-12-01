@@ -26,7 +26,10 @@ export const SESSION_TOOLS = [
   'list_teammates',
 ] as const
 
+export const SESSION_CHILD_DENIED = ['spawn_session', 'spawn_teammate'] as const
+
 export const sessionsPod: PodSlot = {
+  childDeny: SESSION_CHILD_DENIED,
   tools: (ctx) => [
     new SendMessageTool(ctx),
     new ArchiveSessionTool(ctx),

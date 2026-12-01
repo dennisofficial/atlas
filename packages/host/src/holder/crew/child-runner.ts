@@ -61,10 +61,10 @@ export const childRunnerOf = (args: {
     steps,
     notify: (event, options) => args.notify(event, options),
   })
-  const registry = new DeniedToolRegistry(
-    pluginToolsOf({ runtime, ctx }),
-    runtime.plugins?.pod.childDeny ?? [],
-  )
+  const registry = new DeniedToolRegistry(pluginToolsOf({ runtime, ctx }), [
+    ...(runtime.plugins?.pod.childDeny ?? []),
+    ...(runtime.childDeny ?? []),
+  ])
   const sync = resourceSyncOf({
     runtime,
     ctx,
@@ -88,7 +88,7 @@ export const childRunnerOf = (args: {
       ...(args.onFallback === undefined ? {} : { onFallback: args.onFallback }),
     }),
     ids: deps.ids,
-    assembly: runtime.assembly,
+    assembly: runtime.childAssembly ?? runtime.assembly,
     hooks,
     tools: () => modelFacingDeclarationsOf(registry.declarations()),
     dispatch: new ScopedToolDispatcher({

@@ -27,7 +27,7 @@ The API composes it as the `routines` plugin.
 
 ## Capabilities
 
-- `ROUTINE_TOOLS`: `['routine']`.
+- `ROUTINE_TOOLS`: `['routine']`. The pod denies it to a sub-agent.
 - `routinesPod`: the tool, with the `PodRoutines` port of the pod context.
 - The other tiers add nothing: `routinesCoreSlots` has empty events, views and commands,
   `routinesControl` is `EMPTY_CONTROL`, and `routinesClient` is `{ hooks: [] }`.

@@ -1,7 +1,11 @@
-import { PromptFragment } from '@dltech/atlas-core'
+import { EPromptGroup, PromptFragment, type PromptContext } from '@dltech/atlas-core'
 
 export class TaskListFragment extends PromptFragment {
   readonly id = 'plan.task-list'
+
+  override applies(ctx: PromptContext): boolean {
+    return ctx.groups.includes(EPromptGroup.MainThread)
+  }
 
   text(): string {
     return [

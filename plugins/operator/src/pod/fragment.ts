@@ -1,7 +1,11 @@
-import { PromptFragment } from '@dltech/atlas-core'
+import { EPromptGroup, PromptFragment, type PromptContext } from '@dltech/atlas-core'
 
 export class OperatorInputFragment extends PromptFragment {
   readonly id = 'operator.input'
+
+  override applies(ctx: PromptContext): boolean {
+    return ctx.groups.includes(EPromptGroup.MainThread)
+  }
 
   text(): string {
     return [
