@@ -8,7 +8,7 @@ import { sessionsPod } from '..'
 import { CONTEXT_DIRECTORY, fakeSessions, invoke, promptCtx, rig, textOf } from './sessions-rig'
 
 describe('the sessions pod', () => {
-  it('declares its six tools and a fragment, and denies a child the two spawn tools', () => {
+  it('declares its seven tools and a fragment, and denies a child the two spawn tools', () => {
     const { ctx } = rig(fakeSessions().port)
     expect(sessionsPod.tools?.(ctx).map((tool) => tool.name)).toEqual([
       'send_message',
@@ -16,6 +16,7 @@ describe('the sessions pod', () => {
       'spawn_session',
       'spawn_teammate',
       'list_sessions',
+      'list_projects',
       'list_teammates',
     ])
     expect(sessionsPod.prompts.map((fragment) => fragment.id)).toEqual(['sessions.peers'])
@@ -32,6 +33,7 @@ describe('the sessions pod', () => {
       ['spawn_session', 'write'],
       ['spawn_teammate', 'write'],
       ['list_sessions', 'read'],
+      ['list_projects', 'read'],
       ['list_teammates', 'read'],
     ])
   })

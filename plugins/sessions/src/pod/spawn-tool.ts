@@ -23,9 +23,7 @@ const inputSchema = z.strictObject({
     .string()
     .min(1)
     .optional()
-    .describe(
-      'The project to create it in, from list_sessions with allProjects: true. Default: this project.',
-    ),
+    .describe('The project to create it in, from list_projects. Default: this project.'),
 })
 
 const description = [
@@ -36,7 +34,8 @@ const description = [
   '`files` names files under $ATLAS_CONTEXT_DIR, text or binary such as screenshots. They are',
   'copied once into its own context folder before its first turn, so it can open them by name,',
   'and they stay its own copies to edit. It starts in this session’s project unless `projectId`',
-  'names another of the operator’s projects; set it only when the work belongs to that project.',
+  'names another of the operator’s projects, which list_projects names with its id; set it only',
+  'when the work belongs to that project.',
 ].join(' ')
 
 const modelTextOf = (args: {

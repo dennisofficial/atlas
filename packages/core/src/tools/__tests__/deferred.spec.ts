@@ -46,6 +46,12 @@ const routine = declaration({ name: 'routine', description: 'Manage routines', d
 
 const declarations = [readFile, exec, meetings, routine]
 
+const shownNamesOf = (text: string): readonly string[] =>
+  text
+    .split('\n\n')
+    .slice(1)
+    .map((block) => block.split('\n')[0] ?? '')
+
 describe('the deferred filter', () => {
   it('drops deferred declarations from the model-facing list and keeps the order of the rest', () => {
     expect(modelFacingDeclarationsOf(declarations).map((entry) => entry.name)).toEqual(['read'])
@@ -149,5 +155,130 @@ describe('tool_search text', () => {
     expect(toolSearchTextOf({ declarations: [readFile], query: '' })).toBe(
       'no deferred tools are in this session.',
     )
+  })
+})
+
+describe('tool_search relevance', () => {
+  const descriptionOnly = (index: number): ToolDeclaration =>
+    declaration({
+      name: `mcp__docs__search_${index}`,
+      description: 'Lists projects and documents',
+      deferred: true,
+    })
+
+  it('shows a late list_projects name inside the five results, displacing later registration-order matches', () => {
+    const distractors = Array.from({ length: 6 }, (_unused, index) => descriptionOnly(index))
+    const listProjects = declaration({
+      name: 'list_projects',
+      description: 'List the Atlas projects',
+      deferred: true,
+    })
+
+    const text = toolSearchTextOf({
+      declarations: [...distractors, listProjects],
+      query: 'list projects',
+    })
+
+    expect(text).toContain('7 deferred tools matched; the first 5:')
+    expect(shownNamesOf(text)[0]).toBe('list_projects')
+    expect(shownNamesOf(text)).not.toContain('mcp__docs__search_4')
+    expect(shownNamesOf(text)).not.toContain('mcp__docs__search_5')
+  })
+
+  it('puts an exact name ahead of an exact MCP local tool name', () => {
+    const mcpList = declaration({
+      name: 'mcp__linear__list_projects',
+      description: 'List the Linear projects',
+      deferred: true,
+    })
+    const atlasList = declaration({
+      name: 'list_projects',
+      description: 'List the Atlas projects',
+      deferred: true,
+    })
+
+    const text = toolSearchTextOf({ declarations: [mcpList, atlasList], query: 'list projects' })
+
+    expect(shownNamesOf(text)).toEqual(['list_projects', 'mcp__linear__list_projects'])
+  })
+
+  it('puts an exact MCP local tool name ahead of a description that carries the same words', () => {
+    const named = declaration({
+      name: 'mcp__wispr-flow__search_meetings',
+      description: 'Search meetings and transcripts',
+      deferred: true,
+    })
+    const mentioned = declaration({
+      name: 'mcp__notes__lookup',
+      description: 'Uses search meetings to find a note',
+      deferred: true,
+    })
+
+    const text = toolSearchTextOf({ declarations: [mentioned, named], query: 'search meetings' })
+
+    expect(shownNamesOf(text)).toEqual(['mcp__wispr-flow__search_meetings', 'mcp__notes__lookup'])
+  })
+
+  it('puts an exact spawn_session name ahead of a description that names it', () => {
+    const archive = declaration({
+      name: 'archive_session',
+      description: 'Archive a session; use spawn_session to start one',
+      deferred: true,
+    })
+    const spawn = declaration({
+      name: 'spawn_session',
+      description: 'Spawn a child session',
+      deferred: true,
+    })
+
+    const text = toolSearchTextOf({ declarations: [archive, spawn], query: 'spawn_session' })
+
+    expect(shownNamesOf(text)).toEqual(['spawn_session', 'archive_session'])
+  })
+
+  it('ranks more query words in the local tool name first, and any name word ahead of a description-only match', () => {
+    const manyWords = declaration({
+      name: 'mcp__docs__list_all_projects',
+      description: 'Everything',
+      deferred: true,
+    })
+    const oneWord = declaration({
+      name: 'mcp__docs__list',
+      description: 'Covers projects too',
+      deferred: true,
+    })
+    const described = declaration({
+      name: 'mcp__docs__report',
+      description: 'Lists projects',
+      deferred: true,
+    })
+
+    const text = toolSearchTextOf({
+      declarations: [described, oneWord, manyWords],
+      query: 'list projects',
+    })
+
+    expect(shownNamesOf(text)).toEqual([
+      'mcp__docs__list_all_projects',
+      'mcp__docs__list',
+      'mcp__docs__report',
+    ])
+  })
+
+  it('keeps registration order when two matches are equally relevant', () => {
+    const alpha = declaration({
+      name: 'mcp__docs__alpha',
+      description: 'Reads documents',
+      deferred: true,
+    })
+    const beta = declaration({
+      name: 'mcp__docs__beta',
+      description: 'Writes documents',
+      deferred: true,
+    })
+
+    const text = toolSearchTextOf({ declarations: [alpha, beta], query: 'documents' })
+
+    expect(shownNamesOf(text)).toEqual(['mcp__docs__alpha', 'mcp__docs__beta'])
   })
 })
