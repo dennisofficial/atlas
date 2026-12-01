@@ -6,13 +6,15 @@
  * edit in four files that will disagree the first time somebody touches one.
  */
 
+import { mcpServerTitleOf } from '@dltech/atlas-core'
+
 import { ECallState, type ToolCall } from '../tool-runs'
 import { awaitingApproval, denied } from './call-state'
 import { agentCall } from './agents'
 import { readShell } from './bash'
 import { imageRead } from './images'
 import { changed, pending } from './classify-change'
-import { mcpToolOf, serverLabelOf, toolLabelOf } from './mcp'
+import { mcpToolOf, toolLabelOf } from './mcp'
 import { memoryCall } from './memory'
 import { EDetail, EGather, EToolClass, type Classification } from './kinds'
 import {
@@ -169,7 +171,7 @@ export function classify(args: { call: ToolCall; cwd: string }): Classification 
 function mcpOf(name: string): Classification['mcp'] {
   const tool = mcpToolOf(name)
   if (tool === null) return undefined
-  return { server: serverLabelOf(tool.server), key: tool.server, tool: toolLabelOf(tool.tool) }
+  return { server: mcpServerTitleOf(tool.server), key: tool.server, tool: toolLabelOf(tool.tool) }
 }
 
 const marked = (classification: Classification, mcp: Classification['mcp']): Classification =>

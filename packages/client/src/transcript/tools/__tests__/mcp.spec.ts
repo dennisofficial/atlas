@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { mcpHueOf, mcpToolOf, serverLabelOf, toolLabelOf } from '../mcp'
+import { mcpHueOf, mcpToolOf, toolLabelOf } from '../mcp'
 
 describe('reading an MCP tool name', () => {
   it('splits the server from the tool', () => {
@@ -29,17 +29,7 @@ describe('reading an MCP tool name', () => {
   })
 })
 
-describe('the words a row shows', () => {
-  it('title-cases each word of a server handle', () => {
-    expect(serverLabelOf('wispr-flow')).toBe('Wispr Flow')
-    expect(serverLabelOf('paper')).toBe('Paper')
-    expect(serverLabelOf('google_calendar')).toBe('Google Calendar')
-  })
-
-  it('leaves a name that already carries its capitals alone', () => {
-    expect(serverLabelOf('Posthog')).toBe('Posthog')
-  })
-
+describe('the words a tool row shows', () => {
   it('leads the tool name with a capital and keeps the rest as written', () => {
     expect(toolLabelOf('get_basic_info')).toBe('Get basic info')
     expect(toolLabelOf('search_meetings')).toBe('Search meetings')

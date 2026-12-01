@@ -54,7 +54,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 - `mcpRosterOfEvents(events)` and `mcpRosterRows(snapshot)`: the `mcp` rows from the events and from a tools snapshot.
 - Each row carries `icon` (`{ light?, dark? }`) from `PodMcpControl.icon`, which the pod asks with the server's `serverInfo`.
-- `mcpServerTitleOf(name)` (`/core`): the display name of a server. A known server gets its brand spelling (`posthog` gives `PostHog`, `wispr-flow` gives `Wispr Flow`), matched without case and without a `-mcp` or `_mcp` suffix. Any other name is title-cased word by word, split on `-`, `_` and spaces. The sign-in card shows it as `title`.
+- The sign-in card shows the server as `title`, spelled by `mcpServerTitleOf` from `@dltech/atlas-core`.
 - `mcpSignInEntries`: the transcript episode that pairs `mcp-sign-in-started` with `mcp-sign-in-resolved`.
 
 ### Open a sign-in

@@ -1,7 +1,6 @@
-import type { Event, RecordEvent } from '@dltech/atlas-core'
+import { mcpServerTitleOf, type Event, type RecordEvent } from '@dltech/atlas-core'
 import { EAuthor, EEntryKind, type SignInEntry } from '@dltech/atlas-client/transcript'
 
-import { mcpServerTitleOf } from '../core/server-title'
 import { EMcpSignInResult } from '../core/sign-in'
 
 type SignInStarted = Extract<RecordEvent, { type: 'mcp-sign-in-started' }>

@@ -170,6 +170,10 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `SESSION_TITLE_INSTRUCTION`, `sanitizedTitle(generated)`: the instruction for the namer model, and a generated title cut to a short title, or `null` for an empty or refused one.
 - `sessionExcerptOf({ events, limit? })`: the first prose line of a session and the newest lines that fit `limit`, with `SESSION_EXCERPT_GAP` between them when lines are skipped. `limit` defaults to `SESSION_EXCERPT_CHARACTER_LIMIT` (6,000 characters).
 
+### Name an MCP server
+
+- `mcpServerTitleOf(name)`: the display name of an MCP server, shared by every surface. A known server gets its brand spelling (`posthog` gives `PostHog`, `wispr-flow` gives `Wispr Flow`), matched without case and without a `-mcp` or `_mcp` suffix. Any other name is title-cased word by word, split on `-`, `_` and spaces. Show it where a reader meets a server. Keep the raw name for keys, icon lookups and actions.
+
 ## Usage
 
 ```ts

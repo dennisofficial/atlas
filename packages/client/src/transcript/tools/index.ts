@@ -13,7 +13,6 @@ export {
 export {
   mcpHueOf,
   mcpToolOf,
-  serverLabelOf,
   toolLabelOf,
   type McpTool,
 } from './mcp'
