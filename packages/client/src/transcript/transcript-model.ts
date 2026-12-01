@@ -180,6 +180,7 @@ export type AgentEndedEntry = {
   text: string
   caption: string
   agentId: string
+  agentType: string
   report: string
   failed: boolean
 }
@@ -191,6 +192,7 @@ export type AgentReportedEntry = {
   text: string
   caption: string
   agentId: string
+  agentType: string
   report: string
 }
 
