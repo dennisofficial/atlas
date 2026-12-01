@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { InMemoryToolRegistry } from '@dltech/atlas-agent'
-import { deferredDeclarationsOf } from '@dltech/atlas-core'
+import { deferredDeclarationsOf, toolSearchTextOf } from '@dltech/atlas-core'
 import { eventTypesOf } from '@dltech/atlas-plugin-sdk'
 
 import { composedPluginsOf, registeredPlugins } from '../registered-plugins'
@@ -72,6 +72,7 @@ describe('the agent host plugin composition', () => {
     expect(deferred).toEqual([
       'agent_list',
       'archive_session',
+      'list_projects',
       'list_sessions',
       'list_teammates',
       'operator_mcp_sign_in',
@@ -82,6 +83,25 @@ describe('the agent host plugin composition', () => {
       'spawn_teammate',
       'worktree_list',
     ])
+  })
+
+  it('finds Atlas projects before unrelated MCP descriptions in the composed registry', () => {
+    const tools = composedPlugins.pod.tools(podContextOf('s-1'))
+    const declarations = new InMemoryToolRegistry(tools).declarations()
+    const projectTool = declarations.find((declaration) => declaration.name === 'list_projects')
+    if (projectTool === undefined) throw new Error('list_projects is not registered')
+    const distractors = Array.from({ length: 6 }, (_, index) => ({
+      ...projectTool,
+      name: `mcp__external__notes_${index}`,
+      description: 'List notes about projects in an external service',
+    }))
+    const text = toolSearchTextOf({
+      declarations: [...distractors, ...declarations],
+      query: 'list projects',
+    })
+
+    expect(text.split('\n\n')[1]?.split('\n')[0]).toBe('list_projects')
+    expect(text).not.toContain('mcp__external__notes_5')
   })
 
   it('registers the skills plugin with its two tools, its resource and its listing hook', () => {

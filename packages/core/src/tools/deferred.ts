@@ -79,6 +79,61 @@ const matchesQuery = (args: {
   return args.words.every((word) => haystack.includes(word))
 }
 
+const normalizedToolTextOf = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[\s_-]+/g, ' ')
+    .trim()
+
+const localToolNameOf = (name: string): string => mcpPartsOf(name)?.tool ?? name
+
+const FULL_NAME_EXACT = 3
+
+const LOCAL_NAME_EXACT = 2
+
+type RankedMatch = {
+  declaration: ToolDeclaration
+  nameRank: number
+  wordsInName: number
+  position: number
+}
+
+const nameRankOf = (args: { declaration: ToolDeclaration; normalizedQuery: string }): number => {
+  if (normalizedToolTextOf(args.declaration.name) === args.normalizedQuery) return FULL_NAME_EXACT
+  const localName = normalizedToolTextOf(localToolNameOf(args.declaration.name))
+  return localName === args.normalizedQuery ? LOCAL_NAME_EXACT : 0
+}
+
+const wordsInNameOf = (args: {
+  declaration: ToolDeclaration
+  words: readonly string[]
+}): number => {
+  const localName = localToolNameOf(args.declaration.name).toLowerCase()
+  return args.words.filter((word) => localName.includes(word)).length
+}
+
+const byRelevance = (left: RankedMatch, right: RankedMatch): number =>
+  right.nameRank - left.nameRank ||
+  right.wordsInName - left.wordsInName ||
+  left.position - right.position
+
+const rankedMatchesOf = (args: {
+  declarations: readonly ToolDeclaration[]
+  query: string
+  words: readonly string[]
+}): readonly ToolDeclaration[] => {
+  const normalizedQuery = normalizedToolTextOf(args.query)
+  return args.declarations
+    .map((declaration, position) => ({
+      declaration,
+      nameRank: nameRankOf({ declaration, normalizedQuery }),
+      wordsInName: wordsInNameOf({ declaration, words: args.words }),
+      position,
+    }))
+    .sort(byRelevance)
+    .map((entry) => entry.declaration)
+}
+
 const renderMatch = (declaration: ToolDeclaration): string =>
   [
     declaration.name,
@@ -107,7 +162,10 @@ export const toolSearchTextOf = (args: {
     return `${missed}${deferredListingTextOf(deferred)}`
   }
 
-  const shown = matches.slice(0, TOOL_SEARCH_LIMIT)
+  const shown = rankedMatchesOf({ declarations: matches, query: args.query, words }).slice(
+    0,
+    TOOL_SEARCH_LIMIT,
+  )
   const noun = shown.length === 1 ? 'tool' : 'tools'
   const header =
     matches.length > shown.length
