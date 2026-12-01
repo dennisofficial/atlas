@@ -42,6 +42,7 @@ export type EffectReceiptEntry = { result: JsonValue } | 'claimed'
 
 export type State = {
   sessions: Map<string, SessionRow>
+  projectNames: Map<string, string>
   threads: Map<string, ThreadRow>
   events: Map<string, StoredEvent[]>
   eventIds: Set<string>
@@ -78,6 +79,7 @@ export const refKey = (params: { sessionId: string; hash: string }): string =>
 
 export const emptyState = (): State => ({
   sessions: new Map(),
+  projectNames: new Map(),
   threads: new Map(),
   events: new Map(),
   eventIds: new Set(),
@@ -104,6 +106,7 @@ export const emptyState = (): State => ({
 
 export const cloneState = (state: State): State => ({
   sessions: new Map([...state.sessions].map(([key, value]) => [key, { ...value }])),
+  projectNames: new Map(state.projectNames),
   threads: new Map([...state.threads].map(([key, value]) => [key, { ...value }])),
   events: new Map([...state.events].map(([key, value]) => [key, [...value]])),
   eventIds: new Set(state.eventIds),

@@ -28,6 +28,7 @@ export type ConformanceParams = {
   nextHostId: () => Promise<number>
   holdPresence: (hostId: number) => Promise<() => Promise<void>>
   seedPrState?: ((row: PrStateRow) => Promise<void>) | undefined
+  seedProject: (project: { projectId: string; name: string }) => Promise<void>
 }
 
 const consumed = (inboxId: number): RecordEventBody => ({ type: 'input-consumed', inboxId })

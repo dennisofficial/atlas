@@ -205,9 +205,22 @@ export const messagePeerIn = async (params: {
 export const sessionsOfIn = async (params: {
   tx: ControlTx
   session: ControlSessionRow
-}): Promise<{ sessions: readonly SessionDigestRow[] }> => ({
-  sessions: await params.tx.listSessionDigests({
+  allProjects: boolean
+  includeArchived: boolean
+}): Promise<{
+  sessions: readonly SessionDigestRow[]
+  projectNames: ReadonlyMap<string, string>
+}> => {
+  const projectId = params.allProjects ? null : params.session.projectId
+  const sessions = await params.tx.listSessionDigests({
     userId: params.session.userId,
+    ...(projectId === null ? {} : { projectId }),
+    ...(params.includeArchived ? {} : { liveOnly: true }),
     limit: 100,
-  }),
-})
+  })
+  const projectIds = [params.session.projectId, ...sessions.map((row) => row.projectId)].filter(
+    (id): id is string => id !== null,
+  )
+  const projectNames = await params.tx.readProjectNames({ projectIds: [...new Set(projectIds)] })
+  return { sessions, projectNames }
+}

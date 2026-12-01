@@ -416,8 +416,9 @@ Done.
   API's command route returns no result, so a control `spawn_session` could not tell the model the
   new session id, and nothing else would call it, so the plugin contributes no control command.
   The same-user check lives in `packages/control` (`peer-sessions.ts`), so every path uses it.
-- **`list_sessions` lists the operator's sessions**, newest first, with the current one marked —
-  the same rows the sidebar shows. `send_message` accepts any session of the same user; messages
+- **`list_sessions` lists the operator's sessions of the caller's project**, newest first, with the
+  current one marked and each teammate indented under its spawner (the sidebar's `nestPeers`). `allProjects: true` lists every project, grouped by
+  project name, and archived sessions show only with `includeArchived: true` (2026-12-01, at the operator's direction). `send_message` accepts any session of the same user; messages
   are unlimited (the 20-message budget the feature first shipped was removed on 2026-11-09 at the
   operator's direction).
 - **A pod parks by its sandbox deadline, not by a release stop.** The idle release stops a sandbox

@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 
-import type { ControlPlane } from '@dltech/atlas-control'
+import type { ControlPlane, ControlSessionDigest } from '@dltech/atlas-control'
 import { refKey, toThreadId, type ThreadId } from '@dltech/atlas-core'
-import type { PodSessions } from '@dltech/atlas-plugin-sdk'
+import type { PodSessions, SessionBrief, SessionProject } from '@dltech/atlas-plugin-sdk'
 
 import type { ParkArchivedPod } from './park-archived'
 import type { RoleModelChoice } from './ports'
@@ -24,6 +24,26 @@ const derivedIdsOf = (args: {
   const seed = [args.spawnerSessionId, args.threadId, args.stepKey].join(':')
   return { sessionId: uuidOf(`${seed}:session`), mainThreadId: uuidOf(`${seed}:thread`) }
 }
+
+const projectLookupOf =
+  (names: ReadonlyMap<string, string>) =>
+  (projectId: string | null): SessionProject | null =>
+    projectId === null ? null : { projectId, name: names.get(projectId) ?? null }
+
+const briefOf = (args: {
+  row: ControlSessionDigest
+  projectOf: (projectId: string | null) => SessionProject | null
+  current: boolean
+}): SessionBrief => ({
+  sessionId: args.row.sessionId,
+  title: args.row.title,
+  project: args.projectOf(args.row.projectId),
+  spawnedBy: args.row.spawnedBySessionId,
+  nested: args.row.nested,
+  archivedAt: args.row.archivedAt,
+  current: args.current,
+  status: args.row.view?.status ?? null,
+})
 
 export const podSessionsOf = (args: {
   plane: ControlPlane
@@ -69,30 +89,25 @@ export const podSessionsOf = (args: {
     if (!archived.already) await args.parkArchived?.({ sessionId })
     return { archived: true, already: archived.already }
   },
-  list: async () => {
-    const roster = await args.plane.sessionsOf({ sessionId: args.sessionId })
-    return roster.sessions.map((row) => ({
-      sessionId: row.sessionId,
-      title: row.title,
-      spawnedBy: row.spawnedBySessionId,
-      nested: row.nested,
-      archivedAt: row.archivedAt,
-      current: row.sessionId === args.sessionId,
-      status: row.view?.status ?? null,
-    }))
+  list: async ({ allProjects, includeArchived }) => {
+    const roster = await args.plane.sessionsOf({
+      sessionId: args.sessionId,
+      allProjects,
+      includeArchived,
+    })
+    const projectOf = projectLookupOf(roster.projectNames)
+    return {
+      project: projectOf(roster.projectId),
+      sessions: roster.sessions.map((row) =>
+        briefOf({ row, projectOf, current: row.sessionId === args.sessionId }),
+      ),
+    }
   },
   teammates: async () => {
     const roster = await args.plane.sessionsOf({ sessionId: args.sessionId })
+    const projectOf = projectLookupOf(roster.projectNames)
     return roster.sessions
       .filter((row) => row.spawnedBySessionId === args.sessionId && row.nested)
-      .map((row) => ({
-        sessionId: row.sessionId,
-        title: row.title,
-        spawnedBy: row.spawnedBySessionId,
-        nested: row.nested,
-        archivedAt: row.archivedAt,
-        current: false,
-        status: row.view?.status ?? null,
-      }))
+      .map((row) => briefOf({ row, projectOf, current: false }))
   },
 })

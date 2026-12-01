@@ -378,6 +378,7 @@ export interface ControlTx {
   clearPodPark(params: { sessionId: string }): Promise<boolean>
   readSession(params: { sessionId: string }): Promise<ControlSessionRow | undefined>
   readNestedChildren(params: { sessionId: string }): Promise<ControlSessionRow[]>
+  readProjectNames(params: { projectIds: readonly string[] }): Promise<ReadonlyMap<string, string>>
   lockSession(sessionId: string): Promise<ControlSessionRow | undefined>
   setSessionPodDesired(params: {
     sessionId: string
