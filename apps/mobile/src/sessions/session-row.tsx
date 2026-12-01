@@ -13,6 +13,7 @@ import { radius, space, typeScale } from '@dltech/atlas-ui/tokens'
 import { type AccessibilityActionEvent, StyleSheet, View } from 'react-native'
 import { Pressable } from 'react-native-gesture-handler'
 
+import { archiveMenuItemOf } from './archive-menu-item'
 import type { ISessionEntry } from './session-groups'
 import { rowFillOf } from './session-row-fill'
 import { ROW_LINE_GAP, ROW_PADDING_Y } from './session-row-layout'
@@ -67,7 +68,7 @@ export const SessionRow = ({
       accessibilityActions={
         onArchive === undefined
           ? undefined
-          : [{ name: ARCHIVE_ACTION, label: archived ? 'Unarchive' : 'Archive' }]
+          : [{ name: ARCHIVE_ACTION, label: archiveMenuItemOf(archived).label }]
       }
       onAccessibilityAction={handleAccessibilityAction}
       onPress={onPress}

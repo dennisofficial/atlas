@@ -65,7 +65,7 @@ in the same PR.
   - [x] 2. Withdraw a queued message: Edit and Remove in the queued bubble's footer
   - [ ] 3. Pin a session. v2 has no pin API, and web only draws a pin icon for a `pinnedAt` that
     nothing sets (optional in `packages/wire/src/session-wire.ts`). Needs Dennis's decision first
-  - [ ] 4. Long-press context menu on a session row with Archive or Unarchive, the iOS pattern
+  - [x] 4. Long-press context menu on a session row with Archive or Unarchive, the iOS pattern
     beside the swipe action
   - [ ] 5. Rename a session, as web's row pencil does (`renameSession` in
     `apps/web/src/features/sessions/data/rename-session.ts`, through `sessions.command`). Move the

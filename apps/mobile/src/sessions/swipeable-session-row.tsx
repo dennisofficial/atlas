@@ -14,6 +14,7 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated'
 
+import { archiveMenuItemOf } from './archive-menu-item'
 import { rowSwipeHitSlopOf } from './drawer-pan'
 import { LIST_EDGE_INSET } from './session-row-layout'
 
@@ -41,7 +42,7 @@ const ArchiveAction = ({
   onPress: () => void
 }) => {
   const theme = useTheme()
-  const label = archived ? 'Unarchive' : 'Archive'
+  const { label } = archiveMenuItemOf(archived)
   const revealStyle = useAnimatedStyle(() => ({
     opacity: interpolate(progress.value, [0, 0.5, 1], [0, 0.6, 1], Extrapolation.CLAMP),
     transform: [{ scale: interpolate(progress.value, [0, 1], [0.85, 1], Extrapolation.CLAMP) }],
