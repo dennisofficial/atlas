@@ -14,19 +14,24 @@ export type PaneOpenRequest = {
 
 const CONTEXT_ENV_PREFIXES: readonly string[] = ['$ATLAS_CONTEXT_DIR/', '${ATLAS_CONTEXT_DIR}/']
 
+const FLAT_CONTEXT_PREFIX = '/atlas/home/context/'
+
 const withoutTrailingSlashes = (path: string): string => path.replace(/\/+$/, '')
 
+const restOf = (args: { path: string; marker: string; at: number }): string | undefined => {
+  const rest = args.path.slice(args.at + args.marker.length)
+  return rest === '' ? undefined : rest
+}
+
 export const contextPathOf = (args: { path: string; sessionId: string }): string | undefined => {
-  const prefix = CONTEXT_ENV_PREFIXES.find((candidate) => args.path.startsWith(candidate))
-  if (prefix !== undefined) {
-    const rest = args.path.slice(prefix.length)
-    return rest === '' ? undefined : rest
-  }
+  const leading = [...CONTEXT_ENV_PREFIXES, FLAT_CONTEXT_PREFIX].find((candidate) =>
+    args.path.startsWith(candidate),
+  )
+  if (leading !== undefined) return restOf({ path: args.path, marker: leading, at: 0 })
   const marker = `/sessions/${args.sessionId}/context/`
   const at = args.path.indexOf(marker)
   if (at === -1) return undefined
-  const rest = args.path.slice(at + marker.length)
-  return rest === '' ? undefined : rest
+  return restOf({ path: args.path, marker, at })
 }
 
 export const checkoutPathOf = (args: {

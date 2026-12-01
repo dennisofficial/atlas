@@ -14,7 +14,7 @@ const PROD_PORT_ENV: Record<string, string> = {
 
 export const hostEnv = (args: {
   home: string
-  sandboxHome: string
+  sandboxHomeParent: string
   databaseUrl: string
   directUrl: string
   presenceUrl: string
@@ -32,7 +32,7 @@ export const hostEnv = (args: {
   const { knobs } = args
   return {
     ATLAS_HOME: args.home,
-    SANDBOX_HOME: args.sandboxHome,
+    SANDBOX_HOME: args.sandboxHomeParent,
     DATABASE_URL: args.databaseUrl,
     DATABASE_DIRECT_URL: args.directUrl,
     PRESENCE_DATABASE_URL: args.presenceUrl,

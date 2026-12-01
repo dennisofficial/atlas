@@ -99,6 +99,10 @@ does not inherit the credential the host uses to drive it. Credentials, settings
 reach a session as control-plane state, and every tool call arrives over the daemon: a pod holds the
 world, the control plane holds the record (0021).
 
+Each session owns one pod and its filesystem. `ATLAS_HOME` and `ATLAS_SESSION_DIR` both name `/atlas/home`; new session files live directly beneath it in `context/`, `images/`, `requests/` and `scratch/`, with thread-private files in `threads/<threadId>/`. Sub-agents share their session's pod and context folder. A teammate is a separate session with its own pod, clone and context; an absolute path in its pod does not address a file in the parent's pod.
+
+The flat layout does not move or delete existing files. Legacy paths remain valid for shells that inherited them. Files left under the old layout do not automatically appear in the flat context browser.
+
 ## 4. Ownership principles
 
 **P1. One writer per fact.** Every piece of state names exactly one writer. Everything else is a
@@ -631,10 +635,7 @@ takes the pod's retirement lock first
 (`packages/control/src/postgres/postgres-pod-retire-lock.ts`), so it waits for a retirement in
 flight and the sweep re-reads the pod inside that lock before it stops or deletes it.
 
-**A3. Archive ends what the session owns.** The control plane ends every subscription row of the
-session with reason `archived` and posts an informational `record`. Owed notices are dropped;
-shells and services stop. Peers placed on the same pod are unaffected; the pod is released only
-when no placed session holds it.
+**A3. Archive ends what the session owns.** The control plane ends every subscription row of the session with reason `archived` and posts an informational `record`. Owed notices are dropped; shells and services stop. The session's pod is released; teammate sessions own separate pods and are unaffected.
 
 **A4. Archive stops the sandbox; retention deletes it.** The sandbox stops at archive, and the
 archive parks the pod. Six hours after archive the sandbox and its snapshots are deleted; the

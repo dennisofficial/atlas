@@ -1,16 +1,29 @@
 import { describe, expect, it } from 'bun:test'
 import { ECallStatus, EFilesRoot, type CallOp } from '@dltech/atlas-protocol'
 
+import type { PodOps } from '../../../agent'
 import {
   asUser,
   CHECKOUT_ROOT,
   listing,
+  ok,
   opsOf,
   setupFiles,
   stageCheckout,
 } from './files.service.fixture'
 
-const contextRootOf = (sessionId: string): string => `/atlas/home/sessions/${sessionId}/context`
+const CONTEXT_ROOT = '/atlas/home/context'
+
+const opsBySessionOf = (seen: { sessionId: string; op: CallOp }[]): PodOps => ({
+  async invoke(args) {
+    seen.push({ sessionId: args.sessionId, op: args.op })
+    return ok(listing(['plan.md']))
+  },
+  follow: async () => null,
+  events: () => null,
+  hold: () => true,
+  servesLocally: async () => true,
+})
 
 const textStat = {
   status: ECallStatus.Ok,
@@ -40,7 +53,7 @@ describe('FilesService with the context root', () => {
       root: EFilesRoot.Context,
     })
 
-    expect(seen[0]).toEqual({ op: 'readDirectory', path: contextRootOf(sessionId) })
+    expect(seen[0]).toEqual({ op: 'readDirectory', path: CONTEXT_ROOT })
     expect(output.entries).toEqual([{ name: 'plan.md', isDirectory: false, changed: false }])
   })
 
@@ -58,7 +71,7 @@ describe('FilesService with the context root', () => {
 
     expect(seen[0]).toEqual({
       op: 'readDirectory',
-      path: `${contextRootOf(sessionId)}/sections`,
+      path: `${CONTEXT_ROOT}/sections`,
     })
   })
 
@@ -77,12 +90,38 @@ describe('FilesService with the context root', () => {
     })
 
     expect(seen).toEqual([
-      { op: 'stat', path: `${contextRootOf(sessionId)}/plan.md` },
-      { op: 'readFile', path: `${contextRootOf(sessionId)}/plan.md` },
+      { op: 'stat', path: `${CONTEXT_ROOT}/plan.md` },
+      { op: 'readFile', path: `${CONTEXT_ROOT}/plan.md` },
     ])
     expect(output).toEqual({
       file: { type: 'text', path: 'plan.md', content: '# Plan', truncated: false, bytes: 9 },
     })
+  })
+
+  it('sends the one flat context path to each session pod', async () => {
+    const seen: { sessionId: string; op: CallOp }[] = []
+    const { files, sessions } = setupFiles(opsBySessionOf(seen))
+    const first = await asUser(sessions)
+    const second = await asUser(sessions)
+
+    await files.tree({
+      userId: 'user-a',
+      sessionId: first,
+      directory: '',
+      root: EFilesRoot.Context,
+    })
+    await files.tree({
+      userId: 'user-a',
+      sessionId: second,
+      directory: '',
+      root: EFilesRoot.Context,
+    })
+
+    expect(first).not.toBe(second)
+    expect(seen).toEqual([
+      { sessionId: first, op: { op: 'readDirectory', path: CONTEXT_ROOT } },
+      { sessionId: second, op: { op: 'readDirectory', path: CONTEXT_ROOT } },
+    ])
   })
 
   it('refuses a context path that escapes the folder without reaching the pod', async () => {

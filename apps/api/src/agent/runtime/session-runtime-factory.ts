@@ -131,7 +131,7 @@ export const createSessionRuntimeFactory = (
       credentials: config.sandbox.credentials,
     }
     const sandboxName = sandboxNameOf(sandboxSessionId)
-    const paths = sessionPathsOf({ sessionId, threadId, home: args.sandboxHome })
+    const paths = sessionPathsOf({ threadId, home: args.sandboxHome })
     const podSize = config.podSize
     const desiredVcpus = podSize?.desiredVcpus ?? config.sandbox.vcpus
     const desiredMemoryGb =

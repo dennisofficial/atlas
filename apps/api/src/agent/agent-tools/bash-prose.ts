@@ -1,4 +1,4 @@
-import { readIdling } from '@dltech/atlas-core'
+import { ATLAS_HOME_ENV, readIdling } from '@dltech/atlas-core'
 
 import {
   ATLAS_CONTEXT_DIR_ENV,
@@ -31,10 +31,15 @@ export function bashDescription({
     'CLI that asks for input, and answer it with shell_input. input implies background.',
     'Background bash is for finite jobs: builds, test runs, installs, migrations. It is not for a server that',
     'runs until stopped; start one with `service` action `start`, which also publishes its port.',
-    `${ATLAS_SESSION_DIR_ENV} and ${ATLAS_CONTEXT_DIR_ENV} name`,
-    `the session directories shared by the session, its sub-agents and its teammates.`,
-    `${ATLAS_THREAD_DIR_ENV} names the thread directory private to the calling thread.`,
-    `Create a scratch file with the write tool in $${ATLAS_SESSION_DIR_ENV}/scratch, never loose in the Atlas home directory.`,
+    'One session owns one pod and its whole filesystem:',
+    `$${ATLAS_SESSION_DIR_ENV} is $${ATLAS_HOME_ENV}, the home directory of that pod.`,
+    `$${ATLAS_CONTEXT_DIR_ENV} is its context child, and $${ATLAS_THREAD_DIR_ENV} is the private`,
+    'storage of the calling thread. The session and every sub-agent it spawns share that disk and its',
+    'context folder. A teammate runs in its own pod with its own clone and its own context folder, so',
+    'the same absolute path in a teammate names a different file.',
+    `Create a scratch file with the write tool in $${ATLAS_SESSION_DIR_ENV}/scratch.`,
+    'A screenshot or log that another session or teammate wrote inside its own pod home is not a file',
+    'here: report what it shows and where it lives, and do not claim it as a path you can open.',
     'Commands that wait idly - sleeps, poll loops, foreground watches, do-nothing ticks - are refused.',
     'shell_output reads a shell that will not end on its own. shell_list shows what is running.',
   ].join(' ')

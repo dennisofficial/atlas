@@ -12,8 +12,8 @@ reminders; `/atlas/workspaces/<repo-name>` alone does not prove location. The op
 what you cannot inspect.
 
 - The terminal client renders the conversation and provisions the sandboxes of terminal-born threads on Agent37.
-- The sandbox runs the harness, model requests, tools, shells, and services. Its drive persists session data.
-  Closing or losing the terminal does not stop remote work.
+- The sandbox executes tools, shells, and services, and holds the workspace. Its drive persists session data.
+- The agent host, in Atlas Cloud, runs the loop and the model requests. Closing or losing the terminal does not stop remote work.
 - The Atlas Cloud backend handles identity, remote control, thread discovery, PR/CI notifications,
   provider OAuth renewal and configuration backup.
   It provisions the sandboxes of web-born threads. It does not proxy model requests.
@@ -111,7 +111,7 @@ use background `bash` only for finite jobs.
 Read `/atlas/home/operational/atlas-serve.log` for persistent Cloud diagnostics; older runtimes may
 use `/opt/atlas/atlas-serve.log`. User skills are Atlas Cloud rows, installed with `skill_install`;
 the sandbox's ordinary home carries none of them.
-Host Atlas home holds global `logs.jsonl` (including driver/wake narration) and `sessions/<id>/logs.jsonl`.
+The durable transcript lives in Atlas Cloud, not on the pod. One session owns one pod and one home: `ATLAS_SESSION_DIR` is `ATLAS_HOME`, and the context folder, images, and per-thread folders are its direct children. Sub-agents of a session share that disk; a teammate has its own. Pod files belong to that session alone and are not a global log of every session.
 Inspect relevant errors without dumping credentials or sensitive headers.
 For setup failures, inspect the image access or quota named by the error. For Git
 failures, check the sandbox's authentication. Distinguish oversized context warnings from upload failures.
