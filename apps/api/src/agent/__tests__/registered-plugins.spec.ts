@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
 import { InMemoryToolRegistry } from '@dltech/atlas-agent'
-import { deferredDeclarationsOf, toolSearchTextOf } from '@dltech/atlas-core'
+import {
+  deferredDeclarationsOf,
+  modelFacingDeclarationsOf,
+  toolSearchTextOf,
+} from '@dltech/atlas-core'
 import { eventTypesOf } from '@dltech/atlas-plugin-sdk'
 
 import { composedPluginsOf, registeredPlugins } from '../registered-plugins'
@@ -62,45 +66,51 @@ describe('the agent host plugin composition', () => {
     expect(reserved).toEqual([])
   })
 
-  it('defers the tools a turn rarely needs, and keeps the rest eager', () => {
+  it('leaves every native tool eager, so each is callable on the first request', () => {
     const tools = composedPlugins.pod.tools(podContextOf('s-1'))
     const declarations = new InMemoryToolRegistry(tools).declarations()
-    const deferred = deferredDeclarationsOf(declarations)
-      .map((declaration) => declaration.name)
-      .sort()
 
-    expect(deferred).toEqual([
-      'agent_list',
-      'archive_session',
-      'list_projects',
-      'list_sessions',
-      'list_teammates',
-      'operator_mcp_sign_in',
-      'operator_shell_input',
-      'routine',
-      'skill_manage',
+    expect(deferredDeclarationsOf(declarations)).toEqual([])
+
+    const eager = modelFacingDeclarationsOf(declarations).map((declaration) => declaration.name)
+    for (const name of [
       'spawn_session',
       'spawn_teammate',
-      'worktree_list',
-    ])
+      'routine',
+      'list_projects',
+      'skill_manage',
+      'operator_shell_input',
+    ]) {
+      expect(eager).toContain(name)
+    }
   })
 
-  it('finds Atlas projects before unrelated MCP descriptions in the composed registry', () => {
+  it('finds a named deferred MCP tool before unrelated MCP descriptions', () => {
     const tools = composedPlugins.pod.tools(podContextOf('s-1'))
-    const declarations = new InMemoryToolRegistry(tools).declarations()
-    const projectTool = declarations.find((declaration) => declaration.name === 'list_projects')
-    if (projectTool === undefined) throw new Error('list_projects is not registered')
-    const distractors = Array.from({ length: 6 }, (_, index) => ({
-      ...projectTool,
-      name: `mcp__external__notes_${index}`,
-      description: 'List notes about projects in an external service',
-    }))
+    const [base] = new InMemoryToolRegistry(tools).declarations()
+    if (base === undefined) throw new Error('no tool is registered')
+    const target = {
+      ...base,
+      name: 'mcp__Linear__list_projects',
+      description: 'List projects in Linear',
+      deferred: true,
+    } as const
+    const distractors = Array.from(
+      { length: 6 },
+      (_, index) =>
+        ({
+          ...base,
+          name: `mcp__external__notes_${index}`,
+          description: 'List notes about projects in an external service',
+          deferred: true,
+        }) as const,
+    )
     const text = toolSearchTextOf({
-      declarations: [...distractors, ...declarations],
+      declarations: [...distractors, target],
       query: 'list projects',
     })
 
-    expect(text.split('\n\n')[1]?.split('\n')[0]).toBe('list_projects')
+    expect(text.split('\n\n')[1]?.split('\n')[0]).toBe('mcp__Linear__list_projects')
     expect(text).not.toContain('mcp__external__notes_5')
   })
 

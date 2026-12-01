@@ -5,6 +5,7 @@ import type { ModelPort } from '@dltech/atlas-core'
 export type RecordedModelRequest = {
   host: string
   sessionId: string
+  toolNames: readonly string[]
   assembled: { system: readonly { text?: string }[]; messages: readonly { message: unknown }[] }
 }
 
@@ -27,6 +28,7 @@ export const recordingModelOf = (args: {
       `${JSON.stringify({
         host: args.host,
         sessionId: args.sessionId,
+        toolNames: stepArgs.tools.map((tool) => tool.name),
         assembled: stepArgs.assembled,
       })}\n`,
     )

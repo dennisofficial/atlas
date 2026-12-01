@@ -2,9 +2,15 @@ import { describe, expect, it } from 'bun:test'
 
 import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
 import {
+  activeDeclarationsOf,
+  DEFERRED_TOOLS_SOURCE,
   EToolEffect,
+  foldHostState,
+  initialHostState,
+  selectedToolNamesOfState,
   TOOL_SEARCH_NAME,
   ToolDefinition,
+  type Assembled,
   type RecordEvent,
   type ToolOutcome,
 } from '@dltech/atlas-core'
@@ -19,6 +25,7 @@ import { z } from 'zod'
 import { flushUntil, makeRig, seedSession, THREAD_ID, type HolderRig } from './holder-rig'
 
 const BASE_PROBE = 'base_deferred_probe'
+const OTHER_PROBE = 'other_deferred_probe'
 const PLUGIN_PROBE = 'plugin_deferred_probe'
 const SEARCH_QUERY = 'deferred'
 
@@ -76,6 +83,19 @@ const searchTextOf = (events: readonly RecordEvent[]): string => {
 const ranTool = (args: { events: readonly RecordEvent[]; name: string }): boolean =>
   args.events.some((event) => event.type === 'tool-result' && event.name === args.name)
 
+const discoveredOf = (events: readonly RecordEvent[]): readonly string[] =>
+  events.flatMap((event) =>
+    event.type === 'tool-result' && event.name === TOOL_SEARCH_NAME
+      ? (event.discoveredTools ?? [])
+      : [],
+  )
+
+const namesOf = (request: { tools: readonly { name: string }[] } | undefined): readonly string[] =>
+  request?.tools.map((declaration) => declaration.name) ?? []
+
+const catalogueOf = (request: { assembled: Assembled } | undefined): string =>
+  request?.assembled.system.find((block) => block.source === DEFERRED_TOOLS_SOURCE)?.text ?? ''
+
 const runTurn = async (args: {
   probe: DeferredProbe
   hostTools?: readonly ToolDefinition[] | undefined
@@ -98,6 +118,32 @@ const runTurn = async (args: {
   return { rig, model, events: await eventsOf(rig) }
 }
 
+const runSearchThenUse = async (args: {
+  probe: DeferredProbe
+  other: DeferredProbe
+  withHostHooks?: boolean | undefined
+}): Promise<{ model: ScriptedModel; events: readonly RecordEvent[] }> => {
+  const model = new ScriptedModel([
+    { calls: [{ callId: 'search', name: TOOL_SEARCH_NAME, input: { query: args.probe.name } }] },
+    { calls: [{ callId: 'use', name: args.probe.name, input: { target: 'after the search' } }] },
+    { text: 'done' },
+  ])
+  const rig = await makeRig({
+    model: () => model,
+    hostTools: [args.probe, args.other],
+    ...(args.withHostHooks === true ? { hooks: {} } : {}),
+  })
+  await seedSession(rig)
+  await rig.post('find it, then use it')
+  await rig.holder.start()
+  await rig.wake()
+  const ended = await flushUntil({
+    check: async () => (await eventsOf(rig)).some((event) => event.type === 'turn-ended'),
+  })
+  expect(ended).toBe(true)
+  return { model, events: await eventsOf(rig) }
+}
+
 describe('the main runner of a session without plugins', () => {
   it('offers the model one tool_search and hides the deferred declaration', async () => {
     const probe = new DeferredProbe(BASE_PROBE)
@@ -116,13 +162,52 @@ describe('the main runner of a session without plugins', () => {
     expect(ranTool({ events, name: BASE_PROBE })).toBe(true)
   })
 
-  it('answers a matching search with the deferred tool and its input schema', async () => {
+  it('answers a matching search with the deferred tool, and records it as discovered', async () => {
     const probe = new DeferredProbe(BASE_PROBE)
     const { events } = await runTurn({ probe, hostTools: [probe] })
 
     const text = searchTextOf(events)
     expect(text).toContain(BASE_PROBE)
-    expect(text).toContain('"target"')
+    expect(discoveredOf(events)).toEqual([BASE_PROBE])
+  })
+
+  it('makes exactly the discovered tool callable on the next step', async () => {
+    const probe = new DeferredProbe(BASE_PROBE)
+    const other = new DeferredProbe(OTHER_PROBE)
+    const { model } = await runSearchThenUse({ probe, other })
+
+    expect(namesOf(model.requests[0])).not.toContain(BASE_PROBE)
+    expect(namesOf(model.requests[1])).toContain(BASE_PROBE)
+    expect(namesOf(model.requests[1])).not.toContain(OTHER_PROBE)
+    expect(probe.calls).toEqual([BASE_PROBE])
+    expect(other.calls).toEqual([])
+  })
+
+  it('keeps the deferred catalogue block identical across the discovery step', async () => {
+    const probe = new DeferredProbe(BASE_PROBE)
+    const other = new DeferredProbe(OTHER_PROBE)
+    const { model } = await runSearchThenUse({ probe, other, withHostHooks: true })
+
+    const before = catalogueOf(model.requests[0])
+    const after = catalogueOf(model.requests[1])
+    expect(before).toContain(BASE_PROBE)
+    expect(before).toContain(OTHER_PROBE)
+    expect(after).toBe(before)
+  })
+
+  it('re-offers the discovered tool from the record alone, as a cold host would', async () => {
+    const probe = new DeferredProbe(BASE_PROBE)
+    const other = new DeferredProbe(OTHER_PROBE)
+    const { events } = await runSearchThenUse({ probe, other })
+
+    const state = foldHostState({ state: initialHostState, events })
+    const offered = activeDeclarationsOf({
+      declarations: [probe, other],
+      selected: selectedToolNamesOfState(state),
+    })
+
+    expect(offered.map((declaration) => declaration.name)).toEqual([BASE_PROBE])
+    expect(offered[0]?.inputSchema.safeParse({ target: 'again' }).success).toBe(true)
   })
 })
 
@@ -144,12 +229,12 @@ describe('the main runner of a session with a plugin', () => {
     expect(ranTool({ events, name: PLUGIN_PROBE })).toBe(true)
   })
 
-  it('answers a matching search with the plugin deferred tool and its input schema', async () => {
+  it('answers a matching search with the plugin deferred tool, and records it as discovered', async () => {
     const probe = new DeferredProbe(PLUGIN_PROBE)
     const { events } = await runTurn({ probe, plugins: composePlugins([probePlugin(probe)]) })
 
     const text = searchTextOf(events)
     expect(text).toContain(PLUGIN_PROBE)
-    expect(text).toContain('"target"')
+    expect(discoveredOf(events)).toEqual([PLUGIN_PROBE])
   })
 })

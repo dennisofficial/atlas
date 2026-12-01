@@ -68,16 +68,20 @@ The package ships TypeScript source with no build step.
 - `brandOfProvider(providerId)`: the brand of a model provider, or `undefined` when it has none.
   Both the web and the native surface read the mark from here.
 
+### Embed a browser viewport
+
+`ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action.
+
 ### Compose an AI pattern
 
 - `ai/message`, `ai/message-response`, `ai/tool`, `ai/reasoning`, `ai/chain-of-thought`.
 - `ai/message-images`: `MessageAttachments` shows image previews when an attachment has `src`; a file with `onActivate` renders an accessible opening button, a file with `href` renders a link, and a file without either remains a static card.
 - `ai/subagent-report`: each `SubagentReportEntry` can supply a `tail` node after its report body inside the expanded row, such as attachment controls.
 - `ai/prompt-input`, `ai/confirmation`, `ai/diff-viewer`, `ai/code-viewer`, `ai/file-tree`.
+- `ai/diff-viewer` `embedded`: drops the card frame, border and path/counts header, so an outer viewer owns the one header and the rows sit edge to edge. Inline diffs keep the card by default, and a zero total is left out of the header.
 - `ai/prompt-input` `onRetryAttachment`: a failed chip shows a visible `Retry` action and an `Upload failed` line beside its name. No retry shows for a ready or uploading chip, without a handler, or while sending. The chip takes the same handler as `onRetry`.
 - `ai/chat`, `ai/plan`, `ai/agents-panel`, `ai/terminal`, `ai/preview-browser`.
-- `ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action.
-- `ai/changes-panel` opens on the folder tree with the outlined layout toggle. `selectedPath` with `onSelectFile` makes each file row select that file for a host-owned viewer: the row shows its file icon and `aria-current`, and no inline diff opens. Without the handler, a row expands its diff.
+- `ai/changes-panel` opens on the folder tree with the outlined layout toggle. `selectedPath` with `onSelectFile` makes each file row select that file for a host-owned viewer: the row shows its file icon and `aria-current`, and no inline diff opens. Without the handler, a row expands its diff. A named status icon sits beside each file name, and every row ends at one trailing stats group that leaves out zero terms.
 - `ai/worked-divider`: `WorkedDivider` is the full-width button that folds an ended turn: "Worked for {duration}" with a chevron, an optional `files` summary (`count`, `added`, `removed`), an optional `marker` node and a hairline. `open` and `onToggle` are controlled.
 - `ai/chat` keeps a scrolled-up reader in place: rows loaded above keep the anchor, rows added below do not move it. `fixedItemCount` names leading children (a header row) that stay first and are not messages.
 - `Chat.topInset` adds a CSS length to the first scroll spacer for an overlaid header, without moving the viewport or changing bottom-follow behavior.

@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-import { toolJsonSchemaOf } from './deferred-input'
 import type { ToolDeclaration } from './tool'
 
 export const TOOL_SEARCH_NAME = 'tool_search'
@@ -135,20 +134,18 @@ const rankedMatchesOf = (args: {
 }
 
 const renderMatch = (declaration: ToolDeclaration): string =>
-  [
-    declaration.name,
-    declaration.description,
-    JSON.stringify(toolJsonSchemaOf(declaration) ?? {}, null, 2),
-  ].join('\n')
+  [declaration.name, declaration.description].join('\n')
 
 const NO_DEFERRED_TOOLS = 'no deferred tools are in this session'
 
-export const toolSearchTextOf = (args: {
+export type ToolSearchAnswer = { text: string; discoveredTools: readonly string[] }
+
+export const toolSearchAnswerOf = (args: {
   declarations: readonly ToolDeclaration[]
   query: string
-}): string => {
+}): ToolSearchAnswer => {
   const deferred = deferredDeclarationsOf(args.declarations)
-  if (deferred.length === 0) return `${NO_DEFERRED_TOOLS}.`
+  if (deferred.length === 0) return { text: `${NO_DEFERRED_TOOLS}.`, discoveredTools: [] }
 
   const words = wordsOf(args.query)
   const matches =
@@ -159,7 +156,7 @@ export const toolSearchTextOf = (args: {
       words.length === 0
         ? ''
         : `No deferred tool matched "${args.query}". Every deferred tool, by server:\n`
-    return `${missed}${deferredListingTextOf(deferred)}`
+    return { text: `${missed}${deferredListingTextOf(deferred)}`, discoveredTools: [] }
   }
 
   const shown = rankedMatchesOf({ declarations: matches, query: args.query, words }).slice(
@@ -169,7 +166,44 @@ export const toolSearchTextOf = (args: {
   const noun = shown.length === 1 ? 'tool' : 'tools'
   const header =
     matches.length > shown.length
-      ? `${matches.length} deferred tools matched; the first ${shown.length}:`
-      : `${matches.length} deferred ${noun} matched:`
-  return [header, ...shown.map(renderMatch)].join('\n\n')
+      ? `${matches.length} deferred tools matched; the first ${shown.length} are callable on your next step:`
+      : `${matches.length} deferred ${noun} matched; callable on your next step:`
+  return {
+    text: [header, ...shown.map(renderMatch)].join('\n\n'),
+    discoveredTools: shown.map((declaration) => declaration.name),
+  }
 }
+
+export const toolSearchTextOf = (args: {
+  declarations: readonly ToolDeclaration[]
+  query: string
+}): string => toolSearchAnswerOf(args).text
+
+const selectedDeclarationsOf = (args: {
+  declarations: readonly ToolDeclaration[]
+  selected: readonly string[]
+}): readonly ToolDeclaration[] => {
+  if (args.selected.length === 0) return []
+  const deferred = new Map(
+    deferredDeclarationsOf(args.declarations).map(
+      (declaration) => [declaration.name, declaration] as const,
+    ),
+  )
+  const seen = new Set<string>()
+  const chosen: ToolDeclaration[] = []
+  for (const name of args.selected) {
+    const declaration = deferred.get(name)
+    if (declaration === undefined || seen.has(name)) continue
+    seen.add(name)
+    chosen.push(declaration)
+  }
+  return chosen
+}
+
+export const activeDeclarationsOf = (args: {
+  declarations: readonly ToolDeclaration[]
+  selected: readonly string[]
+}): readonly ToolDeclaration[] => [
+  ...modelFacingDeclarationsOf(args.declarations),
+  ...selectedDeclarationsOf(args),
+]

@@ -118,5 +118,6 @@ export const hostStateSchema = z.object({
   waits: waitsSchema,
   postedAt: z.object({ recent: z.array(z.tuple([seqSchema, z.string()])) }),
   facts: z.object({}).loose(),
+  tools: z.object({ names: z.array(z.string()) }),
   pluginViews: z.record(z.string(), z.unknown()),
 })

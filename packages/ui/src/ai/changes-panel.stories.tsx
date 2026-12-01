@@ -11,7 +11,7 @@ const meta = {
   args: { files: CHANGED_FILES, scopes: CHANGE_SCOPES, scope: 'all' },
   decorators: [
     (Story) => (
-      <div className="h-[34rem] w-[26rem] max-w-full overflow-hidden rounded-xl border border-border">
+      <div className="h-[34rem] w-[26rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border">
         <Story />
       </div>
     ),
@@ -84,6 +84,16 @@ function SelectablePanel(args: ChangesPanelProps) {
 
 export const FileSelectedForHostViewer: Story = {
   args: { layout: 'tree' },
+  render: (args) => <SelectablePanel {...args} />,
+}
+
+export const MetadataTree: Story = {
+  args: { layout: 'tree', hideActions: true },
+  render: (args) => <SelectablePanel {...args} />,
+}
+
+export const MetadataFlat: Story = {
+  args: { layout: 'flat', hideActions: true },
   render: (args) => <SelectablePanel {...args} />,
 }
 

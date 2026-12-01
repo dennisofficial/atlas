@@ -143,6 +143,8 @@ export const resizeSettledOfState = (args: { state: HostState; generation: numbe
 
 export const meterOfState = (state: HostState) => meterOf(state.meter)
 
+export const selectedToolNamesOfState = (state: HostState): readonly string[] => state.tools.names
+
 export const waitingOfState = (state: HostState) => f14.waitingOfFold(state.waits)
 
 export const openShellCountOfState = (state: HostState): number => state.turn.work.shells.length

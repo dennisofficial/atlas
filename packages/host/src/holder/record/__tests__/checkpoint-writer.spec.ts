@@ -13,9 +13,17 @@ import { CheckpointWriter, ECheckpointReason } from '../checkpoint-writer'
 
 const hashOf = (seq: number): LogHead['hash'] => `h${seq}`.padEnd(64, '0') as LogHead['hash']
 
-const rig = (options: { events?: number; failWrites?: boolean; slowMs?: number } = {}) => {
-  let state: HostState = { ...initialHostState, threadId: 'thread-1', atSeq: 0, eventsFolded: 0 }
-  const writes: { atSeq: number; headHash: string }[] = []
+const rig = (
+  options: { events?: number; failWrites?: boolean; slowMs?: number; huge?: boolean } = {},
+) => {
+  let state: HostState = {
+    ...initialHostState,
+    threadId: 'thread-1',
+    atSeq: 0,
+    eventsFolded: 0,
+    pluginViews: options.huge === true ? { 'big-view': { text: 'x'.repeat(1024 * 1024 + 1) } } : {},
+  }
+  const writes: { atSeq: number; headHash: string; stateBytes: number }[] = []
   const warnings: string[] = []
   const pending: (() => void)[] = []
   const timers: HostTimers = {
@@ -29,8 +37,8 @@ const rig = (options: { events?: number; failWrites?: boolean; slowMs?: number }
   }
   const release: { resolve?: () => void } = {}
   const plane = {
-    writeCheckpoint: async (row: { atSeq: number; headHash: string }) => {
-      writes.push({ atSeq: row.atSeq, headHash: row.headHash })
+    writeCheckpoint: async (row: { atSeq: number; headHash: string; stateBytes: number }) => {
+      writes.push({ atSeq: row.atSeq, headHash: row.headHash, stateBytes: row.stateBytes })
       if (options.failWrites === true) throw new Error('the store is down')
       if (options.slowMs !== undefined)
         await new Promise<void>((resolve) => (release.resolve = resolve))
@@ -143,6 +151,18 @@ describe('CheckpointWriter', () => {
 
     release.resolve?.()
     expect(pending.length).toBeGreaterThan(0)
+  })
+
+  it('writes a valid state above a megabyte in full', async () => {
+    const { writer, writes, warnings, advance } = rig({ huge: true })
+
+    advance(MIN_CHECKPOINT_EVENTS + 5)
+    writer.request(ECheckpointReason.TurnEnd)
+    await writer.flush({ capMs: 10 })
+
+    expect(warnings).toEqual([])
+    expect(writes).toHaveLength(1)
+    expect(writes[0]?.stateBytes).toBeGreaterThan(1024 * 1024)
   })
 
   it('ignores a failed write and warns', async () => {

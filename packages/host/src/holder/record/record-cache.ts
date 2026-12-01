@@ -162,8 +162,8 @@ export class RecordCache {
       resolved: (event) => this.resolvedEvent(event),
     })
     const { loadBase, loadContext } = claimed
-    const base = args.lazyBase || loadBase === undefined ? undefined : await loadBase()
     this.meter.rebuild(() => this.adopt({ ...claimed, state }))
+    const base = args.lazyBase || loadBase === undefined ? undefined : await loadBase()
     const resolved = (event: RecordEvent) => this.resolvedEvent(event)
     if (base !== undefined) this.window.settle({ base, visibility: state.visibility, resolved })
     else if (loadBase !== undefined) {
@@ -222,6 +222,7 @@ export class RecordCache {
       events: claimed.window,
       floor: claimed.floor,
       ceiling: claimed.state.atSeq,
+      pendingBase: claimed.loadBase !== undefined,
       visibility: claimed.state.visibility,
       resolved: (event) => this.resolvedEvent(event),
     })

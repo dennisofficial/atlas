@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { InMemoryToolRegistry } from '@dltech/atlas-agent'
 import { ECloudSetting, toThreadId, type ToolOutcome } from '@dltech/atlas-core'
 import { EMcpServerScope } from '@dltech/atlas-wire/web'
 
@@ -33,8 +34,9 @@ describe('McpEditTool', () => {
     expect(toolFor().name).toBe('mcp-edit')
   })
 
-  it('stays deferred, so its schema costs no prompt space', () => {
-    expect(toolFor().deferred).toBe(true)
+  it('is eager, so the model calls it on the first request', () => {
+    const [declaration] = new InMemoryToolRegistry([toolFor()]).declarations()
+    expect(declaration?.deferred).toBeUndefined()
   })
 
   it('names the mcp servers setting as changed by every action but list', () => {

@@ -22,6 +22,7 @@ import type { LogPort } from '@dltech/atlas-observability'
 
 import { createPartAccumulator } from './accumulator'
 import { toCoreChunk } from './chunk-conversion'
+import { withDiscoveredTools } from './dynamic-tools'
 import { reportsFastSpeed } from './fast-speed'
 import { requireFinish, StreamEndedWithoutFinish } from './stream-ended-without-finish'
 import { toInstructions } from './instructions'
@@ -109,7 +110,8 @@ export async function runModelStream(args: {
   mediaBytes?: MediaBytes | undefined
   missingMedia?: MissingMedia | undefined
 }): Promise<ModelStepResult> {
-  const instructions = toInstructions(args.prompt.instructions)
+  const discovered = withDiscoveredTools({ prompt: args.prompt, tools: args.tools })
+  const instructions = toInstructions(discovered.prompt.instructions)
 
   const timeout = args.streamTimeout ?? DEFAULT_STREAM_TIMEOUT
   const deadlineModel = isV4Model(args.model)
@@ -120,20 +122,20 @@ export async function runModelStream(args: {
   const stream = streamText({
     model,
     ...(instructions.length > 0 ? { instructions } : {}),
-    messages: toModelMessages(args.prompt.messages, {
+    messages: toModelMessages(discovered.prompt.messages, {
       ...(args.mediaUrls === undefined ? {} : { mediaUrls: args.mediaUrls }),
       ...(args.mediaBytes === undefined ? {} : { mediaBytes: args.mediaBytes }),
       ...(args.missingMedia === undefined ? {} : { missingMedia: args.missingMedia }),
     }),
-    tools: toToolSet(args.tools),
+    tools: toToolSet({ declarations: args.tools, omittedTools: discovered.omittedTools }),
     stopWhen: stepCountIs(1),
     abortSignal: args.signal,
     maxRetries: RETRIES_BELONG_TO_THE_POLICY,
     timeout: { firstChunkMs: timeout.firstChunkMs, chunkMs: timeout.chunkMs },
     onError: reportNothing,
-    ...(args.prompt.requestOptions === undefined
+    ...(discovered.prompt.requestOptions === undefined
       ? {}
-      : { providerOptions: args.prompt.requestOptions }),
+      : { providerOptions: discovered.prompt.requestOptions }),
   })
 
   const accumulator = createPartAccumulator()

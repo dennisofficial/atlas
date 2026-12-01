@@ -2,6 +2,7 @@ import { ECompactionAnchor } from '../../../events/body'
 import { toCallId } from '../../../events/ids'
 import type { RecordEvent } from '../../event'
 import { ETurnCause, ETurnEndedBy, ETurnOutcome } from '../../turns'
+import { TOOL_SEARCH_NAME } from '../../../tools/deferred'
 import { chainBodies } from './log-corpus'
 import { rngOf } from './rng'
 import { textOf, type Bodies } from './log-corpus-parts'
@@ -33,6 +34,28 @@ export const orthoShapedLog = (): RecordEvent[] => {
       },
     )
     for (let tool = 0; tool < TOOLS_PER_TURN; tool += 1) {
+      if (tool === 0 && turn % 57 === 0) {
+        call += 1
+        const searchId = toCallId(`call-${call}`)
+        bodies.push(
+          { type: 'assistant-said', parts: [{ type: 'text', text: textOf(rng, 4) }] },
+          {
+            type: 'tool-called',
+            callId: searchId,
+            name: TOOL_SEARCH_NAME,
+            input: { query: 'docs search' },
+            ordinal: 0,
+          },
+          { type: 'tool-dispatched', callId: searchId, name: TOOL_SEARCH_NAME, bootId: 'boot-1' },
+          {
+            type: 'tool-result',
+            callId: searchId,
+            name: TOOL_SEARCH_NAME,
+            output: 'found',
+            discoveredTools: ['mcp__docs__search'],
+          },
+        )
+      }
       call += 1
       const callId = toCallId(`call-${call}`)
       bodies.push(

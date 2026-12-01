@@ -45,7 +45,7 @@ a thread's event log.
 - A digest listing filters on the archived state, on a search of the title and the first message,
   and on a keyset cursor. `listSessionDigests` adds each session's view only when `withView` is
   true. Pass a `timings: DigestTimings` from `emptyDigestTimings()` to get the phase times.
-- A list never rebuilds a view inside its own transaction. A session whose stored view is stale (null or another `foldKey`) is listed with `view: null` and `timings.staleRows` counts it. The plane then catches each stale session up in the background, one session per transaction, with no timer, and announces it so the sessions stream pushes the caught-up row. `viewCatchUpIdle()` settles that work. A failed catch-up reaches `ControlPlaneParams.onViewCatchUpFailure` as a `ViewCatchUpFailure` and leaves the row stale for the next list.
+- A list never rebuilds a view inside its own transaction. A stale stored view keeps its last readable status and branch while `timings.staleRows` counts it; a missing or unreadable view is listed with `view: null`. The plane catches each stale session up in the background, one session per transaction, with no timer, and announces it so the sessions stream pushes the caught-up row, even when another writer completed the repair first. `viewCatchUpIdle()` settles that work. A failed catch-up reaches `ControlPlaneParams.onViewCatchUpFailure` as a `ViewCatchUpFailure` and leaves the row stale for the next list.
 - `readMarkReadSnapshot({ sessionId })`: the `MarkReadSnapshot` (`readSeq`, `lastTurnSeq`, `headSeq`, `waiting`) of one session in one transaction, without the branch, pull request or sandbox reads of a digest. `readDigestPullRequest({ sessionId })`: only the `pullRequest` field of that session's digest view.
 - `spawnPeer`, `messagePeer`, `reportToSpawner`, `podSessionsPlaced`, `podPeersPlaced`.
 - `messagePeer({ ..., attachments? })` posts canonical `Attachment` references into the peer's inbox message, and `reportToSpawner({ ..., attachments? })` into the spawner's `agent-reported` notice. The files a message carries therefore reach the receiver from durable storage, not from the sender's sandbox.
@@ -60,7 +60,7 @@ a thread's event log.
 
 - `createThread({ sessionId, threadId })`, `head({ threadId })`, `readThread({ threadId })`.
 - `readCheckpoints({ threadId, foldVersion })`: the thread head, its visibility and up to three `ThreadCheckpoint` rows of that fold version whose `headHash` still equals `Event.hash` at their `atSeq`, newest first, in one transaction.
-- `writeCheckpoint(row)`: stores a derived host-state row. It refuses (`{ written: false, refusal }`, `ECheckpointRefusal`) a state over `MAX_CHECKPOINT_BYTES`, a digest that does not match, an `atSeq` past the head and a `headHash` that is not the event hash at `atSeq`. An older `atSeq` never replaces a newer row of the same fold version. It keeps the three newest rows and one deep row (at least 1,000 events older) and drops the rows of every other fold version. It holds no lease.
+- `writeCheckpoint(row)`: stores a derived host-state row. It refuses (`{ written: false, refusal }`, `ECheckpointRefusal`) a digest that does not match, an `atSeq` past the head and a `headHash` that is not the event hash at `atSeq`. A row is stored in full at any size. An older `atSeq` never replaces a newer row of the same fold version. It keeps the three newest rows and one deep row (at least 1,000 events older) and drops the rows of every other fold version. It holds no lease.
 - `readThreadSummaries({ threadIds, foldVersion })`: per thread `{ headSeq, headHash, checkpoint?: { atSeq, headHash, pendingInputs, owesEnding } }` from one statement. The checkpoint is fresh when `atSeq` and `headHash` equal the head.
 - `queuedThreadIds({ sessionId })`: the threads of a session with an unconsumed inbox row, each once.
 - `append({ threadId, epoch, events, blobs? })`: returns an `AppendOutcome`. A refused append
@@ -79,7 +79,7 @@ a thread's event log.
 
 - `readSessionView({ sessionId, threadId })`: the session view that a follow stream reads.
 - `readTailBase({ sessionId, threadId, tailFrom })`: the `TailBase` of a catch-up frame.
-- `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row is reused only when its `foldKey` equals it. A null or another key is stale, and the next read catches that one session up. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
+- `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row seeds a fold only when its `foldKey` matches. A null or another key is stale, and the next read catches that one session up. Digest listings can display its last readable core projection while repair runs, but never fold from it. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
 - `SessionViewRow` has `foldKey: string | null` and no `version`.
 - `pricedView({ at, value, compute? })`: the priced `SessionViewOutput` of a control session value.
 - `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest. A session

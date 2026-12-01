@@ -1,6 +1,7 @@
 import {
+  activeDeclarationsOf,
   EHeldAction,
-  modelFacingDeclarationsOf,
+  selectedToolNamesOfState,
   type InboxEntry,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -201,7 +202,11 @@ export const createLoopRunner = (args: {
     ...(runtimeHasHooks(runtime) ? { hooks: pod.hooks } : {}),
     ...(runtime.uploads === undefined ? {} : { uploads: runtime.uploads }),
     ...(runtime.mediaUrls === undefined ? {} : { mediaUrls: runtime.mediaUrls }),
-    tools: () => modelFacingDeclarationsOf(pod.tools.declarations()),
+    tools: () =>
+      activeDeclarationsOf({
+        declarations: pod.tools.declarations(),
+        selected: selectedToolNamesOfState(record.eventCache().hostState()),
+      }),
     dispatch: new ScopedToolDispatcher({
       inner: hookedToolsOf({
         registry: pod.tools,

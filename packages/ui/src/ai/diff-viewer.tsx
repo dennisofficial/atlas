@@ -25,6 +25,7 @@ export interface DiffViewerProps {
   mode?: DiffMode
   hunk?: string
   style?: CSSProperties
+  embedded?: boolean
 }
 
 interface RowProps {
@@ -97,26 +98,33 @@ export function DiffViewer({
   mode = 'inline',
   hunk,
   style,
+  embedded = false,
 }: DiffViewerProps) {
   const highlighted = useDiffHighlight({ lines, language: languageOfPath(path) })
 
   return (
     <div
-      className="min-w-0 overflow-hidden rounded-lg border border-border bg-card font-mono text-xs"
+      data-diff-viewer={embedded ? 'embedded' : 'card'}
+      className={cn(
+        'min-w-0 overflow-hidden font-mono text-xs',
+        !embedded && 'rounded-lg border border-border bg-card',
+      )}
       style={style}
     >
-      <div className="flex items-center gap-3 border-b border-border bg-muted/50 px-3 py-1.5">
-        <span className="flex-1 truncate text-muted-foreground">{path}</span>
-        {added !== undefined ? (
-          <span className="text-diff-add-foreground tabular-nums">+{added}</span>
-        ) : null}
-        {removed !== undefined ? (
-          <span className="text-diff-remove-foreground tabular-nums">
-            {MINUS}
-            {removed}
-          </span>
-        ) : null}
-      </div>
+      {embedded ? null : (
+        <div className="flex items-center gap-3 border-b border-border bg-muted/50 px-3 py-1.5">
+          <span className="flex-1 truncate text-muted-foreground">{path}</span>
+          {added !== undefined && added > 0 ? (
+            <span className="text-diff-add-foreground tabular-nums">+{added}</span>
+          ) : null}
+          {removed !== undefined && removed > 0 ? (
+            <span className="text-diff-remove-foreground tabular-nums">
+              {MINUS}
+              {removed}
+            </span>
+          ) : null}
+        </div>
+      )}
       {hunk ? (
         <div className="bg-diff-band px-3 py-0.5 font-semibold text-primary">{hunk}</div>
       ) : null}
