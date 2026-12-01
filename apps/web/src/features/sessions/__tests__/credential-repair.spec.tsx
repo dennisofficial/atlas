@@ -114,7 +114,6 @@ describe('useCredentialRepair', () => {
     )
 
     expect(controlOf().card?.title).toBe('Atlas could not call claude-opus-5-5')
-    expect(controlOf().strip).not.toBeNull()
   })
 
   it('opens the sign-in dialog instead of leaving the session', async () => {
@@ -215,9 +214,9 @@ describe('useCredentialRepair', () => {
     expect(retried).toEqual([])
   })
 
-  it('clears the card and the strip once the turn starts again', async () => {
+  it('clears the card once the turn starts again', async () => {
     await render(eventsOf([{ type: 'run-failed', failure }]))
-    expect(controlOf().strip?.actions.length).toBe(1)
+    expect(controlOf().card).not.toBeNull()
 
     await render(
       eventsOf([
@@ -227,7 +226,6 @@ describe('useCredentialRepair', () => {
     )
 
     expect(controlOf().card).toBeNull()
-    expect(controlOf().strip).toBeNull()
   })
 
   it('does not render a repair for a failed sub-agent on its own panel', async () => {

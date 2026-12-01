@@ -157,7 +157,7 @@ export async function mountRepair(args: {
       onSwitchModel: args.onSwitchModel,
       retryAfterModel: switchRetry,
     })
-    return <p>{latest.strip?.title ?? ''}</p>
+    return <p>{latest.card?.title ?? ''}</p>
   }
   await act(async () =>
     mounted.render(
