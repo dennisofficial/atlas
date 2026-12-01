@@ -56,6 +56,10 @@ export const SideInsetFrame = ({
 export const SideInsetLayout = ({ route, children }: TScreenLayoutProps) =>
   OWN_INSET_ROUTES.has(route.name) ? children : <SideInsetFrame>{children}</SideInsetFrame>
 
+export const ContentSideInsetLayout = ({ children }: { children: ReactElement }) => (
+  <SideInsetFrame>{children}</SideInsetFrame>
+)
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,

@@ -2,7 +2,7 @@ import { useTheme } from '@dltech/atlas-ui-native'
 import { Stack } from 'expo-router'
 
 import { DETAILS_ROUTE_NAMES } from '../../../../details/details-destination'
-import { SideInsetFrame } from '../../../../layout/side-inset-frame'
+import { ContentSideInsetLayout } from '../../../../layout/side-inset-frame'
 import { barHeaderOptionsOf, usesGlassHeader } from '../../../../navigation/glass-header'
 import { SessionsDrawer } from '../../../../sessions/sessions-drawer'
 
@@ -16,6 +16,7 @@ const SessionsStack = () => {
         gestureEnabled: false,
         contentStyle: { backgroundColor: theme.background },
       }}
+      screenLayout={ContentSideInsetLayout}
     >
       <Stack.Screen
         name="index"
@@ -56,12 +57,9 @@ const SessionsStack = () => {
 }
 
 export default function SessionsLayout() {
-  const theme = useTheme()
   return (
-    <SideInsetFrame background={theme.sidebar}>
-      <SessionsDrawer>
-        <SessionsStack />
-      </SessionsDrawer>
-    </SideInsetFrame>
+    <SessionsDrawer>
+      <SessionsStack />
+    </SessionsDrawer>
   )
 }

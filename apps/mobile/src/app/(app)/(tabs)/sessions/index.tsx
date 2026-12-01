@@ -6,12 +6,11 @@ import { useCallback, useEffect } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 
 import { usePosture } from '../../../../layout/use-posture'
-import { EHeaderLeadingItem, sessionHeaderLeadingOf } from '../../../../navigation/header-leading'
 import { newSessionHeaderItemOf } from '../../../../navigation/header-options'
 import { NewSessionButton } from '../../../../navigation/new-session-button'
 import { sessionsTabHrefOf } from '../../../../navigation/root-navigation'
 import { SessionsButton } from '../../../../navigation/sessions-button'
-import { opensDrawerWithoutSessionOf } from '../../../../sessions/drawer-layout'
+import { opensDrawerWithoutSessionOf, panelBesidePaneOf } from '../../../../sessions/drawer-layout'
 import { useSelectedSession, useSelectedSessionLoaded } from '../../../../sessions/selected-session'
 import { useSessionsDrawer } from '../../../../sessions/sessions-drawer-state'
 import { SPLASH_MARK_ASPECT, splashMarkOf } from '../../../../splash/splash-mark'
@@ -25,10 +24,11 @@ export default function SessionsIndexScreen() {
   const loaded = useSelectedSessionLoaded()
   const posture = usePosture()
   const { open: drawerOpen, setOpen } = useSessionsDrawer()
-  const showsSessions = sessionHeaderLeadingOf({ posture, drawerOpen }).includes(
-    EHeaderLeadingItem.Sessions,
+  const panelBeside = panelBesidePaneOf({ listLayout: posture.sessionsList, drawerOpen })
+  const handleSessionsPress = useCallback(
+    () => setOpen(!panelBesidePaneOf({ listLayout: posture.sessionsList, drawerOpen })),
+    [drawerOpen, posture.sessionsList, setOpen],
   )
-  const handleOpenSessions = useCallback(() => setOpen(true), [setOpen])
 
   useEffect(() => {
     if (!loaded || selected === null) return
@@ -48,31 +48,31 @@ export default function SessionsIndexScreen() {
       <Stack.Screen
         options={{
           unstable_headerLeftItems: () =>
-            showsSessions
+            Platform.OS === 'ios'
               ? [
                   {
                     type: 'custom',
-                    element: <SessionsButton onPress={handleOpenSessions} />,
+                    element: <SessionsButton onPress={handleSessionsPress} />,
                     hidesSharedBackground: false,
                   },
                 ]
               : [],
           unstable_headerRightItems: () =>
-            Platform.OS === 'ios' && showsSessions ? [newSessionHeaderItemOf()] : [],
+            Platform.OS === 'ios' && !panelBeside ? [newSessionHeaderItemOf()] : [],
           headerLeft:
-            showsSessions && Platform.OS !== 'ios'
+            Platform.OS !== 'ios'
               ? () => (
                   <Button
                     label="Sessions"
                     icon={PanelLeft}
                     variant={EButtonVariant.Ghost}
                     size={EButtonSize.IconLg}
-                    onPress={handleOpenSessions}
+                    onPress={handleSessionsPress}
                   />
                 )
               : undefined,
           headerRight:
-            Platform.OS === 'ios' || !showsSessions ? undefined : () => <NewSessionButton />,
+            Platform.OS === 'ios' || panelBeside ? undefined : () => <NewSessionButton />,
         }}
       />
       <Image

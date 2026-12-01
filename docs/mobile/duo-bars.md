@@ -15,7 +15,13 @@ Xcode 27.1 with the iOS 27.1 SDK, on 2026-12-01. The rules come from Apple, link
 - **The right column** is 84 pt wide (Apple calls it the vertical bar; `verticalBarEdge` is
   `trailing`). From top to bottom it holds the status cluster, the back button, the leading and
   trailing bar buttons in order, a gap, and the tab bar. `SideInsetFrame`
-  (`apps/mobile/src/layout/side-inset-frame.tsx`) keeps our stack and its header out of it.
+  (`apps/mobile/src/layout/side-inset-frame.tsx`) keeps our screen content out of it, not the bar.
+- **A bar takes part only at the column edge.** iOS integrates bar items only for a bar that it
+  owns and that reaches the column. A stack wrapped in `SideInsetFrame` is 84 pt short of the
+  edge, so UIKit leaves its items in the top bar. That is why the Layout lab bar, which is not
+  padded, moved its buttons into the column, while the session and the sessions list, whose stacks
+  were wrapped, kept theirs in the top bar (measured 2026-12-01). Our stacks now pass
+  `screenLayout={ContentSideInsetLayout}` and pad the content inside the screen instead.
 - **Only the title pill stays in the top bar** when closed and in open landscape, because it is a
   `custom` item and custom views stay horizontal. Every icon button moves to the column.
 - **Open portrait has no column** (`verticalBarEdge` is `none`). The status cluster is an active
