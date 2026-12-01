@@ -5,12 +5,10 @@ import { Image } from 'expo-image'
 import { FileText } from 'lucide-react-native'
 import { Pressable, StyleSheet, View } from 'react-native'
 
-import { type AttachmentView, sourceOf, viewsOf } from '../attachment-views'
+import { type AttachmentView, viewsOf } from '../attachment-views'
 import { describeBytes } from '../composer/attachment-plan'
-import { openPhoto } from '../photos/open-photo'
-import { openFile, openStoredFile } from '../files/open-file'
-import { useAuth } from '../../auth/auth-provider'
 import { useAttachmentSources } from './use-attachment-sources'
+import { useAttachmentOpen } from './use-attachment-open'
 
 const THUMB = 104
 
@@ -49,34 +47,15 @@ const FileChip = ({ view, onOpen }: { view: AttachmentView; onOpen: () => void }
   )
 }
 
-export const MessageAttachments = ({
-  threadId,
-  sessionId,
-  attachments,
+export const AttachmentRow = ({
+  views,
+  onOpen,
+  onOpenImage,
 }: {
-  threadId: string | undefined
-  sessionId: string | undefined
-  attachments: readonly Attachment[]
+  views: readonly AttachmentView[]
+  onOpen: (view: AttachmentView) => void
+  onOpenImage: (view: AttachmentView) => void
 }) => {
-  const sources = useAttachmentSources({ threadId, sessionId, attachments })
-  const views = viewsOf({ attachments, sources })
-  const { api } = useAuth()
-  const attachmentOf = new Map(attachments.map((attachment) => [attachment.id, attachment]))
-
-  const handleOpen = (view: AttachmentView): void => {
-    const attachment = attachmentOf.get(view.id)
-    const source = attachment === undefined ? undefined : sourceOf(attachment)
-    if (source?.kind !== 'fetch' || threadId === undefined || api === undefined) {
-      openFile(view.uri)
-      return
-    }
-    const pathname = source.pathname
-    void openStoredFile(async () => {
-      const reply = await api.composerUploads.download.mutate({ threadId, pathname })
-      return reply.found ? reply.downloadUrl : undefined
-    })
-  }
-
   if (views.length === 0) return null
   const images = views.filter((view) => view.image && view.uri !== undefined)
   const files = views.filter((view) => !view.image || view.uri === undefined)
@@ -90,15 +69,7 @@ export const MessageAttachments = ({
               key={view.key}
               accessibilityRole="button"
               accessibilityLabel={`Open ${view.name}`}
-              onPress={() => {
-                if (view.uri === undefined) return
-                openPhoto({
-                  uri: view.uri,
-                  name: view.name,
-                  mediaType: view.mediaType,
-                  size: view.size,
-                })
-              }}
+              onPress={() => onOpenImage(view)}
             >
               <Image
                 source={{ uri: view.uri }}
@@ -113,12 +84,27 @@ export const MessageAttachments = ({
       {files.length === 0 ? null : (
         <View style={styles.files}>
           {files.map((view) => (
-            <FileChip key={view.key} view={view} onOpen={() => handleOpen(view)} />
+            <FileChip key={view.key} view={view} onOpen={() => onOpen(view)} />
           ))}
         </View>
       )}
     </View>
   )
+}
+
+export const MessageAttachments = ({
+  threadId,
+  sessionId,
+  attachments,
+}: {
+  threadId: string | undefined
+  sessionId: string | undefined
+  attachments: readonly Attachment[]
+}) => {
+  const sources = useAttachmentSources({ threadId, sessionId, attachments })
+  const views = viewsOf({ attachments, sources })
+  const { open, openImage } = useAttachmentOpen({ threadId, attachments })
+  return <AttachmentRow views={views} onOpen={open} onOpenImage={openImage} />
 }
 
 const styles = StyleSheet.create({

@@ -2,6 +2,8 @@ import { testRender } from '@opentui/react/test-utils'
 import { describe, expect, it } from 'bun:test'
 import React from 'react'
 
+import { EAttachmentStore, type Attachment } from '@dltech/atlas-core'
+
 import {
   EAuthor,
   EEntryKind,
@@ -29,6 +31,7 @@ const ended = (over: Partial<AgentEndedEntry> = {}): AgentEndedEntry => ({
   agentId: 'thread-child',
   agentType: 'explore',
   report: REPORT,
+  attachments: [],
   failed: false,
   ...over,
 })
@@ -64,6 +67,20 @@ describe('a sub-agent ending in the scrollback', () => {
 
     expect(frame).toContain('reported nothing')
     expect(frame).not.toContain('↵ report')
+  })
+
+  it('shows the files the child captured beside its ending', async () => {
+    const shot: Attachment = {
+      id: 'image-1',
+      name: 'shot.png',
+      mediaType: 'image/png',
+      size: 3,
+      source: '/tmp/shot.png',
+      content: { store: EAttachmentStore.Upload, uploadId: 'up-1', pathname: 'uploads/up-1' },
+    }
+    const frame = await shown(<EntryView entry={ended({ attachments: [shot] })} width={110} />)
+
+    expect(frame).toContain('shot.png')
   })
 
   it('waits under the working indicator as a notice, not as something a human typed', async () => {

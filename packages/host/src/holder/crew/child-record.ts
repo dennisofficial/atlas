@@ -67,6 +67,7 @@ export const childRecordOf = (spec: RecordArgs): Promise<SessionRecord> =>
     views: spec.args.deps.pluginViews,
     foldVersion: spec.args.deps.foldVersion,
     ...(spec.args.runtime.pictures === undefined ? {} : { pictures: spec.args.runtime.pictures }),
+    ...(spec.args.runtime.captures === undefined ? {} : { captures: spec.args.runtime.captures }),
     appendRetryMs: spec.args.deps.appendRetryMs,
     onLeaseLost: spec.onLeaseLost,
     nowIso: () => new Date(spec.args.deps.timers.now()).toISOString(),

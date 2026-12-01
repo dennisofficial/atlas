@@ -39,6 +39,7 @@ export const agentEventSchemas = [
     failureKind: z.enum(ERunFailureKind).catch(ERunFailureKind.Other).optional(),
     failure: runFailureSchema.optional(),
     prose: z.string(),
+    attachments: z.array(attachmentSchema).optional(),
     turns: z.number().int().nonnegative(),
     toolCalls: z.number().int().nonnegative(),
     relayed: z.boolean().optional(),

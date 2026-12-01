@@ -155,6 +155,7 @@ export class ChildTranscript {
       intent: this.args.intent,
       status: args.status,
       prose: args.progress.prose,
+      ...(args.progress.attachments.length === 0 ? {} : { attachments: args.progress.attachments }),
       turns: args.progress.turns,
       toolCalls: args.progress.toolCalls,
       ...(args.killedBy === undefined ? {} : { killedBy: args.killedBy }),

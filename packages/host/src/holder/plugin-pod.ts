@@ -32,6 +32,7 @@ import { analyticsOf, threadKindOf } from './pod-analytics'
 import { postNoticeToSession } from './pod-notice'
 import { podSessionsOf } from './plugin-sessions'
 import { heldMessagesOf } from './pod-messages'
+import { currentDirectoryOf } from './record/record-directory'
 import type { RoleModelChoice, SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
 import { recordStep, recordedStepsOf } from './record/call-steps'
@@ -109,7 +110,14 @@ export const pluginPodContextOf = (args: {
     messages: heldMessagesOf({
       deps,
       crew: args.crew,
+      threadId,
       step,
+      ...(runtime.captures === undefined ? {} : { captures: runtime.captures }),
+      baseDirectoryOf: () =>
+        currentDirectoryOf({
+          state: record.eventCache().loopState(),
+          launchDirectory: runtime.launchDirectory,
+        }),
       ...(runtime.uploadMessageFiles === undefined
         ? {}
         : { uploadMessageFiles: runtime.uploadMessageFiles }),

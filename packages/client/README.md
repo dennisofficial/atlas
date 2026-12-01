@@ -44,8 +44,9 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Read agent attachments
 
-- `AgentSaidEntry` and `AgentReportedEntry` retain canonical `attachments`, with an empty list for messages without files.
+- `AgentSaidEntry`, `AgentReportedEntry` and `AgentEndedEntry` retain canonical `attachments`, with an empty list for messages without files.
 - `attachmentSourceOf`, `attachmentFetchesOf`, `attachmentUriOf` and `attachmentIsImage` describe inline, stored-upload and media attachments. Surfaces provide authenticated URL transport and platform opening behavior.
+- `Attachment.reference` marks a source the host captured on its own from the message Markdown. A surface draws it inline where the Markdown names it and skips its standalone attachment card. An explicit upload carries no `reference` and keeps its card.
 
 ### Follow a session
 

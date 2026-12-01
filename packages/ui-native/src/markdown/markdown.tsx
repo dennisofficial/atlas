@@ -7,6 +7,7 @@ import { CodeBlock, List, Table } from './blocks'
 import { EMdBlock, type MdBlock, isMermaidBlock, parseMarkdown } from './parse'
 import { ProseRun, proseStyleOf } from './prose-run'
 import { EMdPiece, piecesOf } from './runs'
+import type { IMarkdownSources } from './sources'
 import { Inline } from './spans'
 import { BODY, type IInlineStyle, styles } from './styles'
 
@@ -21,6 +22,7 @@ export interface IMarkdownProps {
   breaks?: boolean
   tone?: ETextTone
   renderDiagram?: (args: IRenderDiagramArgs) => ReactNode
+  sources?: IMarkdownSources
 }
 
 type RenderDiagram = ((args: IRenderDiagramArgs) => ReactNode) | undefined
@@ -30,21 +32,28 @@ const Block = ({
   selectable,
   tone,
   renderDiagram,
+  sources,
 }: {
   block: MdBlock
   selectable: boolean
   tone: ETextTone
   renderDiagram: RenderDiagram
+  sources: IMarkdownSources | undefined
 }) => {
   const theme = useTheme()
   const style: IInlineStyle = { ...BODY, tone }
   if (block.type === EMdBlock.Paragraph || block.type === EMdBlock.Heading) {
     return (
-      <Inline spans={block.spans} selectable={selectable} style={proseStyleOf({ block, tone })} />
+      <Inline
+        spans={block.spans}
+        selectable={selectable}
+        style={proseStyleOf({ block, tone })}
+        sources={sources}
+      />
     )
   }
   if (block.type === EMdBlock.List) {
-    return <List block={block} selectable={selectable} style={style} />
+    return <List block={block} selectable={selectable} style={style} sources={sources} />
   }
   if (block.type === EMdBlock.Code) {
     if (renderDiagram !== undefined && isMermaidBlock(block)) {
@@ -53,7 +62,7 @@ const Block = ({
     return <CodeBlock block={block} />
   }
   if (block.type === EMdBlock.Table) {
-    return <Table block={block} selectable={selectable} style={style} />
+    return <Table block={block} selectable={selectable} style={style} sources={sources} />
   }
   if (block.type === EMdBlock.Rule) {
     return <View style={[styles.rule, { backgroundColor: theme.border }]} />
@@ -65,6 +74,7 @@ const Block = ({
         selectable={selectable}
         tone={ETextTone.Muted}
         renderDiagram={renderDiagram}
+        sources={sources}
       />
     </View>
   )
@@ -75,15 +85,23 @@ const Pieces = ({
   selectable,
   tone,
   renderDiagram,
+  sources,
 }: {
   blocks: readonly MdBlock[]
   selectable: boolean
   tone: ETextTone
   renderDiagram: RenderDiagram
+  sources: IMarkdownSources | undefined
 }) =>
   piecesOf({ blocks, joinProse: selectable }).map((piece, index) =>
     piece.kind === EMdPiece.Prose ? (
-      <ProseRun key={`prose-${index}`} blocks={piece.blocks} tone={tone} selectable={selectable} />
+      <ProseRun
+        key={`prose-${index}`}
+        blocks={piece.blocks}
+        tone={tone}
+        selectable={selectable}
+        sources={sources}
+      />
     ) : (
       <Block
         key={`${piece.block.type}-${index}`}
@@ -91,6 +109,7 @@ const Pieces = ({
         selectable={selectable}
         tone={tone}
         renderDiagram={renderDiagram}
+        sources={sources}
       />
     ),
   )
@@ -101,11 +120,21 @@ const MarkdownContent = ({
   breaks = false,
   tone = ETextTone.Foreground,
   renderDiagram,
+  sources,
 }: IMarkdownProps) => {
-  const blocks = useMemo(() => parseMarkdown(value, { breaks }), [value, breaks])
+  const blocks = useMemo(
+    () => parseMarkdown(value, { breaks, isCaptured: sources?.isCaptured }),
+    [value, breaks, sources?.isCaptured],
+  )
   return (
     <View style={styles.root}>
-      <Pieces blocks={blocks} selectable={selectable} tone={tone} renderDiagram={renderDiagram} />
+      <Pieces
+        blocks={blocks}
+        selectable={selectable}
+        tone={tone}
+        renderDiagram={renderDiagram}
+        sources={sources}
+      />
     </View>
   )
 }

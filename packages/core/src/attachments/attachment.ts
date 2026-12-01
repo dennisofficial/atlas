@@ -26,6 +26,7 @@ export type Attachment = {
   mediaType: string
   size: number
   source?: string | undefined
+  reference?: true | undefined
   content: AttachmentContent
   image?: { width?: number | undefined; height?: number | undefined } | undefined
 }

@@ -6,6 +6,8 @@ import type { DaemonAck } from './append-retry'
 import { prepareDraft } from './record-commit'
 import { spillForAppend } from './record-spill'
 import { storePictures } from './record-pictures'
+import { storeTranscriptAttachments } from './record-captures'
+import { currentDirectoryOf, directoryAfter } from './record-directory'
 import type { RecordCache } from './record-cache'
 import type { SessionRecordArgs } from './record-adapter'
 
@@ -28,6 +30,10 @@ export const prepareBatch = async (batch: {
   const blobs: BlobWrite[] = []
   const resolved = new Map<string, unknown>()
   const ackDaemons: DaemonAck[] = []
+  let directory = currentDirectoryOf({
+    state: batch.cache.loopState(),
+    launchDirectory: args.captures?.baseDirectoryOf(args.threadId),
+  })
   for (const raw of batch.drafts) {
     const draft = await prepareDraft(
       { cache: batch.cache, daemonTools: args.daemonTools, remoteCalls: args.remoteCalls },
@@ -40,8 +46,17 @@ export const prepareBatch = async (batch: {
       timers: args.timers,
       ...(args.log === undefined ? {} : { log: args.log }),
     })
-    const spilled = spillForAppend({
+    const captured = await storeTranscriptAttachments({
       body,
+      captures: args.captures,
+      ...(directory === undefined ? {} : { baseDirectory: directory }),
+      key: `${args.threadId}:${batch.cache.currentHead().seq + bodies.length + 1}`,
+      threadId: args.threadId,
+      timers: args.timers,
+      ...(args.log === undefined ? {} : { log: args.log }),
+    })
+    const spilled = spillForAppend({
+      body: captured,
       thresholdBytes: args.blobSpillBytes ?? BLOB_SPILL_BYTES,
       ...(args.log === undefined ? {} : { log: args.log }),
     })
@@ -51,6 +66,7 @@ export const prepareBatch = async (batch: {
     if (draft.type === 'tool-result') {
       ackDaemons.push({ callId: draft.callId, name: draft.name, runId: batch.runId })
     }
+    directory = directoryAfter({ directory, drafts: [draft] })
   }
   return { bodies, blobs, resolved, ackDaemons }
 }

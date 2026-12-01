@@ -205,6 +205,52 @@ describe('rowsOf', () => {
     })
   })
 
+  it('keeps the attachments a sub-agent ending captured on its notice', () => {
+    const shot: Attachment = {
+      id: 'image-1',
+      name: 'shot.png',
+      mediaType: 'image/png',
+      size: 3,
+      source: '/tmp/shot.png',
+      content: { store: EAttachmentStore.Upload, uploadId: 'up-1', pathname: 'uploads/up-1' },
+    }
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentEnded],
+        agentType: 'builder',
+        report: 'all done',
+        attachments: [shot],
+      },
+    ])
+    expect(rows[0]).toMatchObject({
+      kind: ERowKind.Notice,
+      title: 'A sub-agent ended',
+      body: 'all done',
+      attachments: [shot],
+    })
+  })
+
+  it('keeps the attachments a teammate ending captured on its message', () => {
+    const shot: Attachment = {
+      id: 'image-1',
+      name: 'shot.png',
+      mediaType: 'image/png',
+      size: 3,
+      source: '/tmp/shot.png',
+      content: { store: EAttachmentStore.Upload, uploadId: 'up-1', pathname: 'uploads/up-1' },
+    }
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentEnded],
+        agentType: 'teammate',
+        report: 'all done',
+        caption: 'From Teammate title',
+        attachments: [shot],
+      },
+    ])
+    expect(rows[0]).toMatchObject({ kind: ERowKind.Message, attachments: [shot] })
+  })
+
   it('keeps a failed sub-agent ending and an empty one as notices', () => {
     const failed = rowsNow([
       { ...sampleEntryOf[EEntryKind.AgentEnded], report: 'boom', failed: true },
@@ -476,5 +522,46 @@ describe('a message an agent sent with files', () => {
     ])
 
     expect(rows).toMatchObject([{ kind: ERowKind.Notice, body: '', attachments: [log] }])
+  })
+})
+
+const refReply = (
+  key: string,
+  text: string,
+  attachments: readonly Attachment[] = [],
+  muted = false,
+): TranscriptEntry => ({
+  kind: EEntryKind.ModelSaid,
+  author: EAuthor.Model,
+  key,
+  text,
+  streaming: false,
+  interrupted: false,
+  muted,
+  ...(attachments.length === 0 ? {} : { attachments }),
+})
+
+describe('a reply that carries captured references', () => {
+  it('carries the attachments on the reply row', () => {
+    const rows = rowsNow([refReply('m1', 'see the build log', [log])])
+    expect(rows).toMatchObject([
+      { kind: ERowKind.Message, author: EMessageAuthor.Atlas, text: 'see the build log' },
+    ])
+    expect(rows[0]).toMatchObject({ attachments: [log] })
+  })
+
+  it('keeps a reply that carries only attachments', () => {
+    const rows = rowsNow([refReply('m1', '   ', [log])])
+    expect(rows).toMatchObject([
+      { kind: ERowKind.Message, author: EMessageAuthor.Atlas, text: '   ', attachments: [log] },
+    ])
+  })
+
+  it('still drops a blank reply without attachments', () => {
+    expect(rowsNow([refReply('m1', '  ')])).toEqual([])
+  })
+
+  it('still drops a muted reply that carries attachments', () => {
+    expect(rowsNow([refReply('m1', 'see the build log', [log], true)])).toEqual([])
   })
 })

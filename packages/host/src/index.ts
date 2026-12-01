@@ -123,4 +123,10 @@ export {
 } from './holder/record/record-adapter'
 export { RecordCache } from './holder/record/record-cache'
 export { storePictures, type PictureStore } from './holder/record/record-pictures'
+export { markdownSourcesOf } from './holder/record/markdown-sources'
+export {
+  ATTACHMENT_CAPTURE_TIMEOUT_MS,
+  storeTranscriptAttachments,
+  type AttachmentCapture,
+} from './holder/record/record-captures'
 export { RecordOnceLedger } from './holder/record/record-once-ledger'

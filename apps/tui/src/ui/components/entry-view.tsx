@@ -3,8 +3,8 @@ import React from 'react'
 import { EEntryKind, type TranscriptEntry } from '../../store'
 import { theme } from '../theme'
 import type { EMark } from '../tool-marks'
-import { AssistantBlock } from './blocks/assistant-block'
 import { CompactedBlock } from './blocks/compacted-block'
+import { ModelSaidBlock } from './blocks/model-said-block'
 import { NoticeBlock } from './blocks/notice-block'
 import { SaidAttachments } from './blocks/said-attachments'
 import { SandboxWakeBlock } from './blocks/sandbox-wake-block'
@@ -67,15 +67,7 @@ function DerivedEntryView(props: {
       )
 
     case EEntryKind.ModelSaid:
-      return (
-        <AssistantBlock
-          text={entry.text}
-          width={props.width}
-          streaming={entry.streaming}
-          interrupted={entry.interrupted}
-          muted={entry.muted}
-        />
-      )
+      return <ModelSaidBlock entry={entry} width={props.width} />
 
     case EEntryKind.ModelThought:
       return (
@@ -186,16 +178,19 @@ function DerivedEntryView(props: {
 
     case EEntryKind.AgentEnded:
       return (
-        <NoticeBlock
-          text={entry.text}
-          body={entry.report}
-          failed={entry.failed}
-          width={props.width}
-          openHint={AGENT_REPORT_HINT}
-          silentNote={REPORTED_NOTHING}
-          expanded={props.expanded ?? false}
-          {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
-        />
+        <box flexDirection="column" flexShrink={0}>
+          <NoticeBlock
+            text={entry.text}
+            body={entry.report}
+            failed={entry.failed}
+            width={props.width}
+            openHint={AGENT_REPORT_HINT}
+            silentNote={REPORTED_NOTHING}
+            expanded={props.expanded ?? false}
+            {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
+          />
+          <SaidAttachments attachments={entry.attachments} />
+        </box>
       )
 
     case EEntryKind.AgentReported:

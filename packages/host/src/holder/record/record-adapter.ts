@@ -23,6 +23,7 @@ import { CheckpointWriter, ECheckpointReason } from './checkpoint-writer'
 import { RecordCache } from './record-cache'
 import { factsOfKindIn } from './record-facts'
 import { type PictureStore } from './record-pictures'
+import type { AttachmentCapture } from './record-captures'
 import { abortErrorOf, type AppendBody } from './append-drafts'
 import { RecordCorruptionError } from './append-drafts'
 import { ackRecordedDaemonResults } from './record-commit'
@@ -54,6 +55,7 @@ export type SessionRecordArgs = {
   remoteCalls: RemoteCalls
   daemonTools: ReadonlySet<string>
   pictures?: PictureStore | undefined
+  captures?: AttachmentCapture | undefined
   blobSpillBytes?: number | undefined
   preloaded?: RecordCache | undefined
   views?: readonly PluginViewFold[] | undefined

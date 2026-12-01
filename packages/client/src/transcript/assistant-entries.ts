@@ -9,7 +9,7 @@ import {
 
 import { entryKeyOf } from './entry-key'
 import { modelEntries } from './model-entries'
-import type { TranscriptEntry } from './transcript-model'
+import { EEntryKind, type TranscriptEntry } from './transcript-model'
 
 type PartRun = { type: AssistantPart['type']; text: string }
 
@@ -31,7 +31,7 @@ function runsOfParts(parts: readonly AssistantPart[]): PartRun[] {
 
 export function entriesOfAssistantEvent(event: EventOfType<'assistant-said'>): TranscriptEntry[] {
   const muted = event.placeholder === EAssistantPlaceholder.NoContent
-  return modelEntries({
+  const entries = modelEntries({
     runs: runsOfParts(event.parts).map((run, index) => ({
       key: entryKeyOf({ eventId: event.id, part: index }),
       text: run.text,
@@ -42,6 +42,13 @@ export function entriesOfAssistantEvent(event: EventOfType<'assistant-said'>): T
     interruptedAtEnd: event.interrupted === true,
     stoppedAtEnd: event.stopped === true,
   })
+  const attachments = event.attachments ?? []
+  if (attachments.length === 0) return entries
+  const said = entries.findLastIndex((entry) => entry.kind === EEntryKind.ModelSaid)
+  if (said === -1) return entries
+  return entries.map((entry, index) =>
+    index === said && entry.kind === EEntryKind.ModelSaid ? { ...entry, attachments } : entry,
+  )
 }
 
 export function saidWhileToolsWereOutstanding(events: readonly Event[]): ReadonlySet<EventId> {

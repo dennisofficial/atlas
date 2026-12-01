@@ -99,6 +99,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     fast: z.literal(true).optional(),
     finish: z.enum(EFinishReason).optional(),
     usage: stepUsageSchema.optional(),
+    attachments: z.array(attachmentSchema).optional(),
   }),
   // Zod 4 requires a z.unknown() key to be present, where Zod 3 inferred it optional. A tool call or
   // result whose input or output is undefined loses the key to JSON.stringify, so both must say .optional()

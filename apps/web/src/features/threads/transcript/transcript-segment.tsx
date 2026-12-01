@@ -13,8 +13,9 @@ import { isSameItem } from '../data/same-item'
 import { ETranscriptKind } from '../data/transcript'
 import { ESegmentKind, type Segment, type WorkItem as WorkItemData } from '../data/transcript-turns'
 import { workStopped } from '../data/work-stopped'
-import { useAttachmentViews } from '../data/use-attachment-views'
+import { useAttachmentSources } from '../data/use-attachment-views'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'
+import { CapturedSourcesProvider } from './captured-sources'
 import { StoppedLine, workResume, type TranscriptResume } from './stopped-line'
 import { TranscriptMarkdown } from './transcript-markdown'
 import { TranscriptToolPicture } from './transcript-tool-picture'
@@ -66,12 +67,15 @@ export function SegmentView({
   const messageId =
     segment.kind === ESegmentKind.Message ? eventIdOfEntryKey(segment.item.id) : null
   const panel = useOptionalThreadPanel()
-  const attachments = useAttachmentViews({
+  const attachments = useAttachmentSources({
     sessionId: panel?.threadId,
     attachments: segment.kind === ESegmentKind.Message ? segment.item.attachments : undefined,
   })
   if (segment.kind === ESegmentKind.Message) {
     const { item } = segment
+    const cards = attachments.views.filter(
+      (_view, index) => item.attachments?.[index]?.reference !== true,
+    )
     return (
       <>
         <AgentMessage
@@ -82,14 +86,20 @@ export function SegmentView({
           caret={false}
           copyText={item.text}
         >
-          <TranscriptMarkdown
-            isAnimating={item.streaming}
-            repairDiagrams={!item.streaming}
-            {...(messageId === null ? {} : { messageId })}
+          <CapturedSourcesProvider
+            attachments={segment.item.attachments}
+            views={attachments.views}
+            query={attachments.query}
           >
-            {item.text}
-          </TranscriptMarkdown>
-          <MessageAttachments attachments={attachments} />
+            <TranscriptMarkdown
+              isAnimating={item.streaming}
+              repairDiagrams={!item.streaming}
+              {...(messageId === null ? {} : { messageId })}
+            >
+              {item.text}
+            </TranscriptMarkdown>
+          </CapturedSourcesProvider>
+          <MessageAttachments attachments={cards} />
         </AgentMessage>
         {item.stopped === true ? (
           <StoppedLine resume={item.resume ?? null} action={resume} />

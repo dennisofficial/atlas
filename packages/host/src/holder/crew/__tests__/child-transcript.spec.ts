@@ -2,9 +2,11 @@ import { describe, expect, it } from 'bun:test'
 import {
   EAgentStart,
   EAgentStatus,
+  EAttachmentStore,
   EEffort,
   EModelFallbackReason,
   refKey,
+  type Attachment,
   type EventDraft,
   type ModelChoice,
   type ThreadId,
@@ -123,7 +125,7 @@ describe('ChildTranscript', () => {
     await transcript.reported({ text: 'stuck' })
     await transcript.ended({
       draft: transcript.endingDraft({
-        progress: { turns: 1, toolCalls: 0, prose: '', lastTool: undefined },
+        progress: { turns: 1, toolCalls: 0, prose: '', lastTool: undefined, attachments: [] },
         status: EAgentStatus.Finished,
         failure: undefined,
         killedBy: undefined,
@@ -134,6 +136,36 @@ describe('ChildTranscript', () => {
     expect(posted[1]).toContain('"agent-ended"')
     expect(JSON.parse(posted[0] ?? '{}').clientId).toBe(`agent-reported:${CHILD}:12`)
     expect(JSON.parse(posted[1] ?? '{}').clientId).toBe(`agent-ended:${CHILD}:12`)
+  })
+
+  it('carries the final answer attachments the child already stored into the ending', () => {
+    const { transcript } = transcriptOf(MAIN, [], 12)
+    const shot: Attachment = {
+      id: 'image-1',
+      name: 'shot.png',
+      mediaType: 'image/png',
+      size: 3,
+      source: '/tmp/shot.png',
+      content: { store: EAttachmentStore.Upload, uploadId: 'up-1', pathname: 'uploads/up-1' },
+    }
+    const draft = transcript.endingDraft({
+      progress: {
+        turns: 1,
+        toolCalls: 0,
+        prose: 'see ![shot](/tmp/shot.png)',
+        lastTool: undefined,
+        attachments: [shot],
+      },
+      status: EAgentStatus.Finished,
+      failure: undefined,
+      killedBy: undefined,
+    })
+
+    expect(draft).toMatchObject({
+      type: 'agent-ended',
+      prose: 'see ![shot](/tmp/shot.png)',
+      attachments: [shot],
+    })
   })
 
   it('keys a report by a receipt only when the report carries a client id', async () => {

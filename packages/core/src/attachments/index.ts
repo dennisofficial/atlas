@@ -1,4 +1,5 @@
 export * from './attachment'
+export * from './captures'
 export * from './from-said'
 export * from './attachment-schema'
 export * from './uploads-of'

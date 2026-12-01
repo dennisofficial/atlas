@@ -164,14 +164,17 @@ function reportItemOf(args: {
     }
   }
   if (event.relayed === false) return null
+  const attachments = attachmentsOf(event)
+  const captured = attachments.length === 0 ? {} : { attachments }
   if (event.status === EAgentStatus.Failed) {
     return {
       ...base,
       failed: true,
       errorText: event.failureCause ?? prose ?? FAILED_FALLBACK,
+      ...captured,
     }
   }
-  return prose === undefined ? null : { ...base, failed: false, report: prose }
+  return prose === undefined ? null : { ...base, failed: false, report: prose, ...captured }
 }
 
 export function reportItemsOf(events: readonly Event[]): Map<string, ReportItem> {

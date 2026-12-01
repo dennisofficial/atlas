@@ -87,7 +87,7 @@ const agentMessageOf = (
   if (entry.kind !== EEntryKind.AgentReported && entry.kind !== EEntryKind.AgentEnded) return null
   if (!isTeammateType(entry.agentType)) return null
   if (entry.kind === EEntryKind.AgentEnded && entry.failed) return null
-  const attachments = entry.kind === EEntryKind.AgentReported ? entry.attachments : []
+  const attachments = entry.attachments
   if (entry.report.trim().length === 0 && attachments.length === 0) return null
   return { text: entry.report, caption: entry.caption, attachments }
 }
@@ -114,7 +114,7 @@ const noticeOf = (args: {
 })
 
 const reportAttachmentsOf = (entry: TranscriptEntry): { attachments?: readonly Attachment[] } => {
-  if (entry.kind !== EEntryKind.AgentReported) return {}
+  if (entry.kind !== EEntryKind.AgentReported && entry.kind !== EEntryKind.AgentEnded) return {}
   return entry.attachments.length === 0 ? {} : { attachments: entry.attachments }
 }
 
@@ -228,9 +228,10 @@ export function rowsOf(args: {
           senderSessionId: entry.senderSessionId,
         })
         continue
-      case EEntryKind.ModelSaid:
+      case EEntryKind.ModelSaid: {
         flush()
-        if (entry.muted || entry.text.trim().length === 0) continue
+        const attachments = entry.attachments ?? []
+        if (entry.muted || (entry.text.trim().length === 0 && attachments.length === 0)) continue
         rows.push({
           kind: ERowKind.Message,
           id: entry.key,
@@ -240,9 +241,10 @@ export function rowsOf(args: {
           streaming: entry.streaming,
           ...(entry.stopped === true ? { stopped: true as const } : {}),
           steer: false,
-          attachments: [],
+          attachments,
         })
         continue
+      }
       case EEntryKind.ModelThought: {
         if (entry.text.trim().length === 0) continue
         const work = open()

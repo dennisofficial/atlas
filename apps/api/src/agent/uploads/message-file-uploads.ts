@@ -94,7 +94,8 @@ export const messageFileUploadsOf = (deps: MessageFileUploadsDeps): MessageFileU
     const mediaType = contentTypeOf(name)
 
     const stored = await args.store.head({ pathname })
-    if (stored !== null) return { uploadId, pathname, name, size: stored.size, mediaType }
+    if (stored !== null)
+      return { uploadId, pathname, name, size: stored.size, mediaType, source: args.path }
 
     const stat = await statOf(args.path)
     if (!stat.isFile()) {
@@ -116,7 +117,7 @@ export const messageFileUploadsOf = (deps: MessageFileUploadsDeps): MessageFileU
       validUntil: Date.now() + UPLOAD_URL_TTL_MS,
     })
     const written = await deps.files.putFile({ path: args.path, url, size: stat.size })
-    return { uploadId, pathname, name, size: written.size, mediaType }
+    return { uploadId, pathname, name, size: written.size, mediaType, source: args.path }
   }
 
   return async ({ paths, key }) => {

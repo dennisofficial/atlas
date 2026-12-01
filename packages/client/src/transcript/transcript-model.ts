@@ -66,6 +66,7 @@ export type ModelSaidEntry = {
   interrupted: boolean
   stopped?: true
   muted: boolean
+  attachments?: readonly Attachment[] | undefined
 }
 
 export type ModelThoughtEntry = {
@@ -183,6 +184,7 @@ export type AgentEndedEntry = {
   agentId: string
   agentType: string
   report: string
+  attachments: readonly Attachment[]
   failed: boolean
 }
 

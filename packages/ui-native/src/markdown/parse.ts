@@ -1,50 +1,17 @@
-import { EMdSpan, type MdSpan, parseInline } from './inline'
+import { FENCE, closesFence, extractDefinitions } from './definitions'
+import { type MdSpan, type SourcePredicate } from './inline'
+import { EMdBlock, type IMdListItem, type MdBlock } from './md-block'
+import {
+  type IParseArgs,
+  type IRead,
+  type IReadArgs,
+  type IRawItem,
+  expandTabs,
+  inline,
+  isBlank,
+  lineGetter,
+} from './md-read'
 
-export enum EMdBlock {
-  Paragraph = 'paragraph',
-  Heading = 'heading',
-  List = 'list',
-  Code = 'code',
-  Quote = 'quote',
-  Rule = 'rule',
-  Table = 'table',
-}
-
-export interface IMdListItem {
-  depth: number
-  marker: string
-  spans: MdSpan[]
-}
-
-export type MdBlock =
-  | { type: EMdBlock.Paragraph; spans: MdSpan[] }
-  | { type: EMdBlock.Heading; level: number; spans: MdSpan[] }
-  | { type: EMdBlock.List; ordered: boolean; items: IMdListItem[] }
-  | { type: EMdBlock.Code; language?: string; value: string; closed: boolean }
-  | { type: EMdBlock.Quote; blocks: MdBlock[] }
-  | { type: EMdBlock.Rule }
-  | { type: EMdBlock.Table; header: MdSpan[][]; rows: MdSpan[][][] }
-
-interface IReadArgs {
-  lines: string[]
-  start: number
-  depth: number
-  breaks: boolean
-}
-
-interface IRead {
-  block: MdBlock
-  next: number
-}
-
-interface IRawItem {
-  depth: number
-  ordered: boolean
-  marker: string
-  text: string
-}
-
-const FENCE = /^\s*(`{3,}|~{3,})\s*([^\s`]*)/
 const HEADING = /^ {0,3}(#{1,6})\s+(.*)$/
 const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/
 const QUOTE = /^ {0,3}>\s?(.*)$/
@@ -52,16 +19,6 @@ const ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/
 const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 const MAX_QUOTE_DEPTH = 8
 const MAX_LIST_DEPTH = 3
-
-const lineGetter = (lines: string[]) => (index: number) => lines[index] ?? ''
-const isBlank = (line: string) => line.trim() === ''
-const expandTabs = (line: string) => line.replace(/^\t+/, (tabs) => '    '.repeat(tabs.length))
-const inline = (text: string) => parseInline({ text, depth: 0 })
-
-const closesFence = ({ line, fence }: { line: string; fence: string }) => {
-  const trimmed = line.trim()
-  return trimmed.length >= fence.length && trimmed === fence.charAt(0).repeat(trimmed.length)
-}
 
 const readFence = ({ lines, start }: IReadArgs): IRead | null => {
   const line = lineGetter(lines)
@@ -84,18 +41,20 @@ const readFence = ({ lines, start }: IReadArgs): IRead | null => {
   return { block, next: index + 1 }
 }
 
-const readHeading = ({ lines, start }: IReadArgs): IRead | null => {
+const readHeading = (args: IReadArgs): IRead | null => {
+  const { lines, start } = args
   const match = HEADING.exec(lineGetter(lines)(start))
   if (!match) return null
   const text = (match[2] ?? '').replace(/\s+#+\s*$/, '').trim()
   const level = (match[1] ?? '#').length
-  return { block: { type: EMdBlock.Heading, level, spans: inline(text) }, next: start + 1 }
+  return { block: { type: EMdBlock.Heading, level, spans: inline(text, args) }, next: start + 1 }
 }
 
 const readRule = ({ lines, start }: IReadArgs): IRead | null =>
   RULE.test(lineGetter(lines)(start)) ? { block: { type: EMdBlock.Rule }, next: start + 1 } : null
 
-const readQuote = ({ lines, start, depth, breaks }: IReadArgs): IRead | null => {
+const readQuote = (args: IReadArgs): IRead | null => {
+  const { lines, start, depth, breaks, definitions, isCaptured } = args
   if (depth >= MAX_QUOTE_DEPTH) return null
   const line = lineGetter(lines)
   const inner: string[] = []
@@ -110,7 +69,7 @@ const readQuote = ({ lines, start, depth, breaks }: IReadArgs): IRead | null => 
   return {
     block: {
       type: EMdBlock.Quote,
-      blocks: parseBlocks({ lines: inner, depth: depth + 1, breaks }),
+      blocks: parseBlocks({ lines: inner, depth: depth + 1, breaks, definitions, isCaptured }),
     },
     next: index,
   }
@@ -139,7 +98,8 @@ const toRawItem = ({
   return { depth, ordered: true, marker: `${number}.`, text }
 }
 
-const readList = ({ lines, start }: IReadArgs): IRead | null => {
+const readList = (args: IReadArgs): IRead | null => {
+  const { lines, start } = args
   const line = lineGetter(lines)
   if (!ITEM.test(expandTabs(line(start)))) return null
   const raw: IRawItem[] = []
@@ -167,7 +127,11 @@ const readList = ({ lines, start }: IReadArgs): IRead | null => {
     index++
     next = index
   }
-  const items = raw.map(({ depth, marker, text }) => ({ depth, marker, spans: inline(text) }))
+  const items = raw.map(({ depth, marker, text }) => ({
+    depth,
+    marker,
+    spans: inline(text, args),
+  }))
   return { block: { type: EMdBlock.List, ordered: raw[0]?.ordered ?? false, items }, next }
 }
 
@@ -196,16 +160,17 @@ const isTableStart = ({ lines, index }: { lines: string[]; index: number }) => {
   return line(index).includes('|') && line(index + 1).includes('|') && DIVIDER.test(line(index + 1))
 }
 
-const readTable = ({ lines, start }: IReadArgs): IRead | null => {
+const readTable = (args: IReadArgs): IRead | null => {
+  const { lines, start } = args
   if (!isTableStart({ lines, index: start })) return null
   const line = lineGetter(lines)
-  const header = splitCells(line(start)).map(inline)
+  const header = splitCells(line(start)).map((cell) => inline(cell, args))
   const rows: MdSpan[][][] = []
   let index = start + 2
   while (index < lines.length && !isBlank(line(index)) && line(index).includes('|')) {
     const cells = splitCells(line(index))
     const width = Math.max(header.length, cells.length)
-    rows.push(Array.from({ length: width }, (_, column) => inline(cells[column] ?? '')))
+    rows.push(Array.from({ length: width }, (_, column) => inline(cells[column] ?? '', args)))
     index++
   }
   return { block: { type: EMdBlock.Table, header, rows }, next: index }
@@ -226,7 +191,8 @@ const startsBlock = ({ lines, index }: { lines: string[]; index: number }) => {
   )
 }
 
-const readParagraph = ({ lines, start, breaks }: IReadArgs): IRead => {
+const readParagraph = (args: IReadArgs): IRead => {
+  const { lines, start, breaks } = args
   const line = lineGetter(lines)
   const clean = (text: string) => (breaks ? expandTabs(text).trimEnd() : text.trim())
   const parts = [clean(line(start))]
@@ -236,20 +202,15 @@ const readParagraph = ({ lines, start, breaks }: IReadArgs): IRead => {
     index++
   }
   const separator = breaks ? '\n' : ' '
-  return { block: { type: EMdBlock.Paragraph, spans: inline(parts.join(separator)) }, next: index }
+  return {
+    block: { type: EMdBlock.Paragraph, spans: inline(parts.join(separator), args) },
+    next: index,
+  }
 }
 
 const READERS = [readFence, readHeading, readRule, readQuote, readList, readTable]
 
-const parseBlocks = ({
-  lines,
-  depth,
-  breaks,
-}: {
-  lines: string[]
-  depth: number
-  breaks: boolean
-}): MdBlock[] => {
+const parseBlocks = ({ lines, depth, breaks, definitions, isCaptured }: IParseArgs): MdBlock[] => {
   const blocks: MdBlock[] = []
   let index = 0
   while (index < lines.length) {
@@ -257,7 +218,7 @@ const parseBlocks = ({
       index++
       continue
     }
-    const args = { lines, start: index, depth, breaks }
+    const args = { lines, start: index, depth, breaks, definitions, isCaptured }
     let read: IRead | null = null
     for (const reader of READERS) {
       read = reader(args)
@@ -273,11 +234,19 @@ const parseBlocks = ({
 export const isMermaidBlock = (block: MdBlock): boolean =>
   block.type === EMdBlock.Code && block.language?.toLowerCase() === 'mermaid'
 
-export const parseMarkdown = (text: string, options?: { breaks?: boolean }): MdBlock[] =>
-  parseBlocks({
-    lines: text.replace(/\r\n?/g, '\n').split('\n'),
+export const parseMarkdown = (
+  text: string,
+  options?: { breaks?: boolean; isCaptured?: SourcePredicate | undefined },
+): MdBlock[] => {
+  const extracted = extractDefinitions(text.replace(/\r\n?/g, '\n').split('\n'))
+  return parseBlocks({
+    lines: extracted.lines,
     depth: 0,
     breaks: options?.breaks === true,
+    definitions: extracted.definitions,
+    isCaptured: options?.isCaptured,
   })
+}
 
-export { EMdSpan, type MdSpan }
+export { EMdBlock, type IMdListItem, type MdBlock }
+export { EMdSpan, type DefinitionMap, type MdSpan, type SourcePredicate } from './inline'

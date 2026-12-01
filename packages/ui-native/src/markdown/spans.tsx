@@ -1,11 +1,12 @@
 import { typeScale } from '@dltech/atlas-ui/tokens'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Linking } from 'react-native'
 
 import { Text, TextSpan } from '../text'
 import { EFontFamily, EFontWeight, ETextTone, RELAXED_LEADING } from '../text-style'
 import { useTheme } from '../use-theme'
 import { EMdSpan, type MdSpan } from './parse'
+import { type IMarkdownSources } from './sources'
 import {
   INLINE_CODE_LEADING_PAD,
   INLINE_CODE_RADIUS,
@@ -17,15 +18,22 @@ export const Spans = ({
   spans,
   style,
   selectable,
+  sources,
 }: {
   spans: MdSpan[]
   style: IInlineStyle
   selectable: boolean
+  sources?: IMarkdownSources | undefined
 }): ReactNode => {
   const theme = useTheme()
   return spans.map((span, index) => {
     const key = `${span.type}-${index}`
     if (span.type === EMdSpan.Text) return <TextSpan key={key}>{span.value}</TextSpan>
+    if (span.type === EMdSpan.Image) {
+      const rendered = sources?.image?.({ source: span.source, alt: span.alt })
+      if (rendered !== undefined) return <Fragment key={key}>{rendered}</Fragment>
+      return <TextSpan key={key}>{span.alt}</TextSpan>
+    }
     if (span.type === EMdSpan.Code) {
       return (
         <Text
@@ -50,7 +58,9 @@ export const Spans = ({
         </Text>
       )
     }
-    const children = <Spans spans={span.children} style={style} selectable={selectable} />
+    const children = (
+      <Spans spans={span.children} style={style} selectable={selectable} sources={sources} />
+    )
     if (span.type === EMdSpan.Strong) {
       return (
         <Text
@@ -92,6 +102,11 @@ export const Spans = ({
         </Text>
       )
     }
+    if (span.type === EMdSpan.Link && span.local === true) {
+      const rendered = sources?.file?.({ source: span.href, children })
+      if (rendered !== undefined) return <Fragment key={key}>{rendered}</Fragment>
+      return <Fragment key={key}>{children}</Fragment>
+    }
     const handlePress = () => {
       void Linking.openURL(span.href).catch(() => undefined)
     }
@@ -129,10 +144,12 @@ export const Inline = ({
   spans,
   selectable,
   style,
+  sources,
 }: {
   spans: MdSpan[]
   selectable: boolean
   style: IInlineStyle
+  sources?: IMarkdownSources | undefined
 }) => (
   <Text
     size={style.size}
@@ -142,6 +159,6 @@ export const Inline = ({
     selectable={selectable}
     style={style.uppercase === true ? styles.uppercase : undefined}
   >
-    <Spans spans={spans} style={style} selectable={selectable} />
+    <Spans spans={spans} style={style} selectable={selectable} sources={sources} />
   </Text>
 )

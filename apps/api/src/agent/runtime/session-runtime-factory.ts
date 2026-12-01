@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import {
   defaultPipeline,
+  MAX_INLINE_BYTES,
   PLAN_TOOL_NAME,
   SUB_AGENT_PROMPT_GROUPS,
   type ModelPort,
@@ -24,6 +25,8 @@ import type { MediaStore } from '@dltech/atlas-media'
 import type { MediaSigner } from '../media/media-signer'
 import { DbPictureRegistry, pictureStoreOf } from '../media/picture-store'
 import { attachmentUrlBinding } from '../media/media-urls'
+import { capturedAttachmentsOf } from '../media/captured-attachments'
+import { imageSourceReaderOf } from '../media/image-source'
 import { normalizeProviderFailure } from '../model/failure'
 import type { ModelTokenService } from '../tokens/model-token-service'
 import type { GithubTokenReader } from '../tokens/github-token-reader'
@@ -364,6 +367,15 @@ export const createSessionRuntimeFactory = (
     })
 
     const promptSpawner = await spawner
+    const pictures =
+      args.mediaStore === undefined
+        ? undefined
+        : pictureStoreOf({
+            store: args.mediaStore,
+            registry: new DbPictureRegistry(),
+            userId: config.userId,
+            readImage: imageSourceReaderOf({ limitBytes: MAX_INLINE_BYTES }),
+          })
     const promptArgs = {
       identity: () => models.main.identity,
       extraFragments: args.plugins?.pod.prompts ?? [],
@@ -414,13 +426,19 @@ export const createSessionRuntimeFactory = (
         blobs: args.media === undefined ? null : signerUploadBlobs(args.media),
       }),
       ...attachmentUrlBinding({ signer: args.media, userId: config.userId }),
-      ...(args.mediaStore === undefined
+      ...(args.mediaStore === undefined || pictures === undefined
         ? {}
         : {
-            pictures: pictureStoreOf({
-              store: args.mediaStore,
-              registry: new DbPictureRegistry(),
+            pictures,
+            captures: capturedAttachmentsOf({
               userId: config.userId,
+              pathsOf: (threadId) => ({
+                baseDirectory: launchDirectory,
+                variables: pathEnvironmentOf(sessionPathsOf({ threadId, home: paths.home })),
+              }),
+              files,
+              mediaStore: args.mediaStore,
+              pictures,
             }),
           }),
       uploadMessageFiles: messageFileUploadsOf({

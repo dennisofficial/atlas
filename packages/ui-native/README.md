@@ -46,12 +46,21 @@ palette and one type scale. `apps/mobile` is the only consumer.
   family and a weight. `tight`, `leading` and `color` override the letter spacing, the line height
   and the tone color. A `selectable` Text on iOS is a `UITextView`
   (`@bsky.app/react-native-uitextview`): a long press selects a word, handles extend the range and
-  the native edit menu acts on it. Nested Text spans keep their style and `onPress`.
+  the native edit menu acts on it. Nested Text spans keep their style and `onPress`. `TextSpan` is
+  that inheriting span: it takes the same `TextProps`, so an inline node can carry its own press
+  without changing the size or colour of the prose around it.
 - `ETextRole`, `ETextTone`, `EFontFamily`, `EFontWeight`: the values of those props.
 - `Markdown` with `IMarkdownProps`: a markdown `value` as native blocks, including code and tables.
   It links bare URLs and email addresses. `selectable` and `tone` pass to the text runs. `breaks` keeps a newline inside a paragraph as a line break. `renderDiagram` takes
   `IRenderDiagramArgs`, `{ source, closed }`, for a fenced block whose language is `mermaid`, so the
   app can draw a real diagram in place of the code. Without it, a mermaid fence draws as code.
+  `sources` with `IMarkdownSources` routes the destinations that are not web links: `isCaptured`
+  marks a destination the caller holds a durable copy of, `image` takes `IMdImageArgs`
+  `{ source, alt }` and `file` takes `IMdFileArgs` `{ source, children }`. Each returns the node to
+  draw; `undefined` keeps the parser's fallback, the alt text for an image and the plain label for a
+  captured link. Images and both inline and reference-style links resolve through one definition
+  table, so `[report][r]` with `[r]: …` reaches the same hook as `[report](…)`. A destination
+  without a safe scheme and without `isCaptured` stays plain text.
 - `CodeBlock`: a fenced code block with its language header and a horizontal scroll body.
 
 ### Draw an action or an entry

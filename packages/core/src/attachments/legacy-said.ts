@@ -26,4 +26,5 @@ export type SaidUpload = {
   name: string
   size: number
   mediaType: string
+  source?: string | undefined
 }

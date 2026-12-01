@@ -144,6 +144,7 @@ export type EventBody =
       fast?: true | undefined
       finish?: EFinishReason | undefined
       usage?: StepReading | undefined
+      attachments?: readonly Attachment[] | undefined
     }
   | {
       type: 'tool-called'

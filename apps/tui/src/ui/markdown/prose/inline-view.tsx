@@ -3,6 +3,7 @@ import React, { useSyncExternalStore } from 'react'
 
 import { linkHoverUrl, subscribeLinkHover } from '../../link-click'
 import { linkHoverStyle } from '../../link-hover-style'
+import { ELinkTarget, useLinkUrl } from '../link-url-override'
 import { glyph, theme } from '../../theme'
 import { EInline, type InlineNode } from './inline'
 import { codeForeground, LINK_ARROW, markAttributes, markForeground } from './prose-style'
@@ -34,12 +35,14 @@ function isSameSpan(
 
 function InnerSpan(props: { node: InlineNode; ground: string; slab: string }): React.ReactNode {
   const { node } = props
-  const href = hrefOf(node)
+  const target = useLinkUrl(hrefOf(node))
+  const href = target.kind === ELinkTarget.Ready ? target.url : null
   const hovered = useSyncExternalStore(
     subscribeLinkHover,
     () => href !== null && linkHoverUrl() === href,
   )
-  const linkInk = hovered ? linkHoverStyle(theme.link) : { fg: theme.link }
+  const linkInk =
+    href === null ? { fg: props.ground } : hovered ? linkHoverStyle(theme.link) : { fg: theme.link }
 
   if (node.kind === EInline.Text) {
     return (
@@ -63,7 +66,7 @@ function InnerSpan(props: { node: InlineNode; ground: string; slab: string }): R
   if (node.kind === EInline.Link) {
     return (
       <>
-        <span {...linkInk} attributes={TextAttributes.UNDERLINE} link={{ url: node.href }}>
+        <span {...linkInk} {...openableLink(href)}>
           {plain(node.label)}
         </span>
         <span fg={theme.hint}>{` ${node.host} ${LINK_ARROW}`}</span>
@@ -72,9 +75,8 @@ function InnerSpan(props: { node: InlineNode; ground: string; slab: string }): R
   }
 
   if (node.kind === EInline.FilePath) {
-    const url = fileHref({ path: node.path, line: node.line })
     return (
-      <span {...linkInk} attributes={TextAttributes.UNDERLINE} link={{ url }}>
+      <span {...linkInk} {...openableLink(href)}>
         {node.text}
       </span>
     )
@@ -97,6 +99,14 @@ function hrefOf(node: InlineNode): string | null {
   if (node.kind === EInline.Link) return node.href
   if (node.kind === EInline.FilePath) return fileHref({ path: node.path, line: node.line })
   return null
+}
+
+function openableLink(href: string | null): {
+  attributes?: TextAttributes
+  link?: { url: string }
+} {
+  if (href === null) return {}
+  return { attributes: TextAttributes.UNDERLINE, link: { url: href } }
 }
 
 function fileHref(args: { path: string; line?: number | undefined }): string {

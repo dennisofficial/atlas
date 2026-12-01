@@ -17,10 +17,21 @@ const storedReport: Attachment = {
   },
 }
 
+const storedShot: Attachment = {
+  id: 'media:0',
+  name: 'chart.png',
+  mediaType: 'image/png',
+  size: 4096,
+  source: '/atlas/home/chart.png',
+  reference: true,
+  content: { store: EAttachmentStore.Media, hash: 'a'.repeat(64) },
+}
+
 afterEach(() => applyAttachmentDownloadSession(undefined))
 
 const clickAttachment = async (args: {
   attachments: readonly Attachment[]
+  needle: string
   opened: string[]
 }): Promise<void> => {
   const { renderOnce, flush, captureCharFrame, mockMouse, renderer } = await testRender(
@@ -34,8 +45,8 @@ const clickAttachment = async (args: {
   )
   await renderOnce()
   const lines = captureCharFrame().split('\n')
-  const row = lines.findIndex((line) => line.includes('report.pdf'))
-  await mockMouse.click((lines[row]?.indexOf('report.pdf') ?? 0) + 1, row)
+  const row = lines.findIndex((line) => line.includes(args.needle))
+  await mockMouse.click((lines[row]?.indexOf(args.needle) ?? 0) + 1, row)
   await flush()
   await Bun.sleep(5)
   await flush()
@@ -53,7 +64,7 @@ describe('opening a stored attachment from the transcript', () => {
       },
     })
     const opened: string[] = []
-    await clickAttachment({ attachments: [storedReport], opened })
+    await clickAttachment({ attachments: [storedReport], needle: 'report.pdf', opened })
     expect(asked).toEqual([{ threadId: 'session-1', pathname: 'composer-uploads/report.pdf' }])
     expect(opened).toEqual(['https://blob/report.pdf'])
   })
@@ -64,7 +75,41 @@ describe('opening a stored attachment from the transcript', () => {
       downloadUpload: async () => ({ found: false }),
     })
     const opened: string[] = []
-    await clickAttachment({ attachments: [storedReport], opened })
+    await clickAttachment({ attachments: [storedReport], needle: 'report.pdf', opened })
+    expect(opened).toEqual([])
+  })
+
+  test('a click on a media chip opens its signed URL, never the sandbox path', async () => {
+    const asked: { sessionId: string; hash: string }[] = []
+    const downloads: { pathname: string }[] = []
+    applyAttachmentDownloadSession({
+      sessionId: 'session-1',
+      downloadUpload: async (input) => {
+        downloads.push(input)
+        return { found: false }
+      },
+      mediaUrl: async (input) => {
+        asked.push(input)
+        return { url: 'https://blob/chart.png' }
+      },
+    })
+    const opened: string[] = []
+    await clickAttachment({ attachments: [storedShot], needle: 'chart.png', opened })
+    expect(asked).toEqual([{ sessionId: 'session-1', hash: 'a'.repeat(64) }])
+    expect(downloads).toEqual([])
+    expect(opened).toEqual(['https://blob/chart.png'])
+  })
+
+  test('a media URL that fails to resolve opens nothing and stops the click', async () => {
+    applyAttachmentDownloadSession({
+      sessionId: 'session-1',
+      downloadUpload: async () => ({ found: false }),
+      mediaUrl: async () => {
+        throw new Error('expired link')
+      },
+    })
+    const opened: string[] = []
+    await clickAttachment({ attachments: [storedShot], needle: 'chart.png', opened })
     expect(opened).toEqual([])
   })
 })

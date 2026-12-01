@@ -3,9 +3,13 @@ import {
   attachmentsOf,
   type Attachment,
   type SaidUpload,
+  type ThreadId,
 } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
 import type { HeldSessionDeps } from './held-session-deps'
+import type { HostTimers } from './ports'
+import type { AttachmentCapture } from './record/record-captures'
+import { storeTranscriptAttachments } from './record/record-captures'
 import type { HostStepPort } from './record/host-step'
 import {
   PARENT_ADDRESS,
@@ -28,6 +32,10 @@ export type PodMessagesSource = {
   plane: Pick<ControlPlane, 'messagePeer' | 'reportToSpawner'>
   step?: HostStepPort | undefined
   uploadMessageFiles?: MessageFilesUploader | undefined
+  captures?: AttachmentCapture | undefined
+  captureThreadId?: ThreadId | undefined
+  baseDirectoryOf?: (() => string | undefined) | undefined
+  timers?: HostTimers | undefined
 }
 
 const messageOf = (error: unknown): string =>
@@ -58,6 +66,39 @@ const attachmentsFor = async (args: {
   } catch (error) {
     return { refused: messageOf(error) }
   }
+}
+
+const capturedFor = async (args: {
+  source: PodMessagesSource
+  text: string
+  clientId?: string | undefined
+}): Promise<readonly Attachment[]> => {
+  const { captures, captureThreadId, timers } = args.source
+  if (captures === undefined || captureThreadId === undefined || timers === undefined) return []
+  const baseDirectory = args.source.baseDirectoryOf?.()
+  const body = await storeTranscriptAttachments({
+    body: { type: 'assistant-said', parts: [{ type: 'text', text: args.text }] },
+    captures,
+    key: `${captureThreadId}:messages.send:${args.clientId ?? 'unkeyed'}`,
+    threadId: captureThreadId,
+    timers,
+    ...(baseDirectory === undefined ? {} : { baseDirectory }),
+  })
+  return body.type === 'assistant-said' ? (body.attachments ?? []) : []
+}
+
+const mergedOf = (args: {
+  explicit: readonly Attachment[]
+  captured: readonly Attachment[]
+}): readonly Attachment[] | undefined => {
+  const explicitSources = new Set(
+    args.explicit.flatMap((one) => (one.source === undefined ? [] : [one.source])),
+  )
+  const added = args.captured.filter(
+    (one) => one.source === undefined || !explicitSources.has(one.source),
+  )
+  const merged = [...args.explicit, ...added]
+  return merged.length === 0 ? undefined : merged
 }
 
 const parentOf = async (params: {
@@ -132,9 +173,14 @@ export const podMessagesOf = (source: PodMessagesSource): PodMessages => ({
     const clientId = step?.key
     const keyed = clientId === undefined ? {} : { clientId }
     const sending = files === undefined || files.length === 0 ? undefined : files
-    const attachments =
+    const explicit =
       sending === undefined ? undefined : await attachmentsFor({ source, files: sending, ...keyed })
-    if (attachments !== undefined && 'refused' in attachments) return attachments
+    if (explicit !== undefined && 'refused' in explicit) return explicit
+    const captured = await capturedFor({ source, text, ...keyed })
+    const attachments = mergedOf({
+      explicit: explicit === undefined ? [] : explicit,
+      captured,
+    })
     if (to === PARENT_ADDRESS)
       return await parentOf({ source, text, ...keyed, ...attachedOf(attachments) })
     return await peerOf({ source, to, text, ...keyed, ...attachedOf(attachments) })
@@ -142,19 +188,26 @@ export const podMessagesOf = (source: PodMessagesSource): PodMessages => ({
 })
 
 export const heldMessagesOf = (args: {
-  deps: Pick<HeldSessionDeps, 'sessionId' | 'plane'>
+  deps: Pick<HeldSessionDeps, 'sessionId' | 'plane' | 'timers'>
   crew: PodCrew
+  threadId: ThreadId
   selfAgentId?: string | undefined
   step?: HostStepPort | undefined
   uploadMessageFiles?: MessageFilesUploader | undefined
+  captures?: AttachmentCapture | undefined
+  baseDirectoryOf?: (() => string | undefined) | undefined
 }): PodMessages =>
   podMessagesOf({
     sessionId: args.deps.sessionId,
     plane: args.deps.plane,
     crew: args.crew,
+    ...(args.deps.timers === undefined ? {} : { timers: args.deps.timers }),
     ...(args.selfAgentId === undefined ? {} : { selfAgentId: args.selfAgentId }),
     ...(args.step === undefined ? {} : { step: args.step }),
     ...(args.uploadMessageFiles === undefined
       ? {}
       : { uploadMessageFiles: args.uploadMessageFiles }),
+    ...(args.captures === undefined ? {} : { captures: args.captures }),
+    captureThreadId: args.threadId,
+    ...(args.baseDirectoryOf === undefined ? {} : { baseDirectoryOf: args.baseDirectoryOf }),
   })

@@ -1,4 +1,5 @@
 import {
+  type IMarkdownSources,
   Bubble,
   EFontFamily,
   EFontWeight,
@@ -8,10 +9,12 @@ import {
   type IRenderDiagramArgs,
   Markdown,
   Text,
+  TextSpan,
   useTheme,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { Terminal } from 'lucide-react-native'
+import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { DiagramCard } from '../diagrams/diagram-card'
@@ -21,6 +24,7 @@ import type {
   MessageActionHandlers,
   QueuedMessageActions,
 } from '../message-actions'
+import { capturedReferencesOf } from '../captured-references'
 import {
   EMessageAuthor,
   senderLabelOf,
@@ -29,8 +33,10 @@ import {
   type SessionNameOf,
 } from '../rows'
 import { InboundBubble } from './inbound-bubble'
-import { MessageAttachments } from './message-attachments'
+import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
+import { useAttachmentOpen } from './use-attachment-open'
+import { useAttachmentSources } from './use-attachment-sources'
 import { useMessageActions } from './use-message-actions'
 
 const NO_ACTIONS: readonly EMessageAction[] = []
@@ -101,23 +107,68 @@ export const MessageRowView = ({
     handlers: messageActions,
     queuedActions,
   })
+  const sources = useAttachmentSources({ threadId, sessionId, attachments: row.attachments })
+  const theme = useTheme()
+  const { bySource, standalone } = useMemo(
+    () => capturedReferencesOf({ attachments: row.attachments, sources }),
+    [row.attachments, sources],
+  )
+  const { open, openImage } = useAttachmentOpen({ threadId, attachments: row.attachments })
+  const markdownSources = useMemo<IMarkdownSources>(
+    () => ({
+      isCaptured: (source) => bySource.has(source),
+      image: ({ source, alt }) => {
+        const view = bySource.get(source)
+        if (view?.uri === undefined) return undefined
+        return (
+          <TextSpan
+            style={{ color: theme.link }}
+            accessibilityRole="link"
+            onPress={() => openImage(view)}
+          >
+            {alt.trim() === '' ? view.name : alt}
+          </TextSpan>
+        )
+      },
+      file: ({ source, children }) => {
+        const view = bySource.get(source)
+        if (view?.uri === undefined) return undefined
+        return (
+          <TextSpan
+            style={{ color: theme.link }}
+            accessibilityRole="link"
+            onPress={() => open(view)}
+          >
+            {children}
+          </TextSpan>
+        )
+      },
+    }),
+    [bySource, open, openImage, theme.link],
+  )
 
   if (row.author === EMessageAuthor.Atlas) {
     const caption = senderLabelOf({ row, sessionNameOf })
     return (
       <View style={styles.message}>
         {caption === undefined ? (
-          <Markdown value={row.text} selectable renderDiagram={renderDiagram} />
+          <Markdown
+            value={row.text}
+            selectable
+            renderDiagram={renderDiagram}
+            sources={markdownSources}
+          />
         ) : (
           <InboundBubble caption={caption}>
-            <Markdown value={row.text} selectable renderDiagram={renderDiagram} />
+            <Markdown
+              value={row.text}
+              selectable
+              renderDiagram={renderDiagram}
+              sources={markdownSources}
+            />
           </InboundBubble>
         )}
-        <MessageAttachments
-          threadId={threadId}
-          sessionId={sessionId}
-          attachments={row.attachments}
-        />
+        <AttachmentRow views={standalone} onOpen={open} onOpenImage={openImage} />
         <MessageRowFooter
           at={row.at}
           align="start"
@@ -136,14 +187,16 @@ export const MessageRowView = ({
   if (row.staged === true) {
     return (
       <View style={[styles.you, styles.staged]}>
-        <MessageAttachments
-          threadId={threadId}
-          sessionId={sessionId}
-          attachments={row.attachments}
-        />
+        <AttachmentRow views={standalone} onOpen={open} onOpenImage={openImage} />
         {row.text.trim().length > 0 ? (
           <Bubble style={bubbleStyle}>
-            <Markdown value={row.text} breaks selectable renderDiagram={renderDiagram} />
+            <Markdown
+              value={row.text}
+              breaks
+              selectable
+              renderDiagram={renderDiagram}
+              sources={markdownSources}
+            />
           </Bubble>
         ) : null}
       </View>
@@ -152,10 +205,16 @@ export const MessageRowView = ({
 
   return (
     <View style={styles.you}>
-      <MessageAttachments threadId={threadId} sessionId={sessionId} attachments={row.attachments} />
+      <AttachmentRow views={standalone} onOpen={open} onOpenImage={openImage} />
       {row.text.trim().length > 0 ? (
         <Bubble style={bubbleStyle}>
-          <Markdown value={row.text} breaks selectable renderDiagram={renderDiagram} />
+          <Markdown
+            value={row.text}
+            breaks
+            selectable
+            renderDiagram={renderDiagram}
+            sources={markdownSources}
+          />
         </Bubble>
       ) : null}
       <MessageRowFooter

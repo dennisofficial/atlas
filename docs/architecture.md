@@ -103,6 +103,8 @@ Each session owns one pod and its filesystem. `ATLAS_HOME` and `ATLAS_SESSION_DI
 
 The flat layout does not move or delete existing files. Legacy paths remain valid for shells that inherited them. Files left under the old layout do not automatically appear in the flat context browser.
 
+Transcript images and local file links are durable snapshots captured by the host before it commits the message, not live reads through the context-folder mirror. The record keeps the original prose and canonical attachment references; clients resolve those references to stored bytes. See [transcript attachments](transcript-attachments.md).
+
 ## 4. Ownership principles
 
 **P1. One writer per fact.** Every piece of state names exactly one writer. Everything else is a
