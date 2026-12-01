@@ -516,7 +516,7 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
   lease. When the turn starts and the wake is still in flight, the host waits on the workspace gate before
   the first model call. A wake that is still running after two seconds is recorded as
-  `sandbox-wake-started{wakeId, provider, instanceId}`, and `sandbox-wake-ended{wakeId, outcome, durationMs}`
+  `sandbox-wake-started{wakeId, provider, instanceId, wakeStartedAt}`, and `sandbox-wake-ended{wakeId, outcome, durationMs}`
   closes it, so clients count "Waking sandbox… N s" from that start and then show "Woke sandbox in N s". A quicker wake, or a pod that
   was already running, records nothing. The wait is bounded by the 5-minute wake deadline. A failed wake
   records `sandbox-wake-ended{outcome: failed, reason, report}` and ends the turn as failed without a model

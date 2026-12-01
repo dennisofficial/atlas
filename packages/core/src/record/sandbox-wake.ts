@@ -17,6 +17,7 @@ export const sandboxWakeStartedSchema = z.object({
   wakeId: z.string().min(1),
   provider: z.string().min(1),
   instanceId: z.string().optional(),
+  wakeStartedAt: z.string().min(1).optional(),
 })
 
 export const sandboxWakeEndedSchema = z.object({
@@ -72,7 +73,7 @@ export const sandboxWakesOf = (events: readonly RecordEvent[]): SandboxWake[] =>
         wakeId: event.wakeId,
         provider: event.provider,
         instanceId: event.instanceId,
-        startedAt: event.at,
+        startedAt: event.wakeStartedAt ?? event.at,
         startedSeq: event.seq,
         state: ESandboxWakeState.Waking,
         stage: ESandboxWakeStage.Wake,
