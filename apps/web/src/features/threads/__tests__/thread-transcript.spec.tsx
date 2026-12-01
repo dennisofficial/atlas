@@ -224,7 +224,8 @@ describe('ThreadTranscript read images', () => {
       },
     ])
 
-    expect(document.body.querySelector('[data-slot="tool-picture"]')).toBeNull()
+    expect(document.body.querySelectorAll('[data-slot="tool-picture"]')).toHaveLength(1)
+    expect(document.body.textContent).not.toContain('ran c2')
     await openFold()
 
     const picture = document.body.querySelector('[data-slot="tool-picture"]')

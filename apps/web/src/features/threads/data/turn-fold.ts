@@ -23,6 +23,7 @@ export type { FilesChanged }
 
 export type TurnFold = {
   body: Segment[]
+  shownWhenFolded: Segment[]
   answer: MessageSegment
   startedAt?: string
   endedAt?: string
@@ -70,8 +71,10 @@ export function turnFoldOf(turn: AgentTurn): TurnFold | null {
   if (answer?.kind !== ESegmentKind.Message || !answer.final) return null
   const span = turnFoldSpanOf({ parts: turn.segments.map(partOf), running: turn.running })
   if (span === null) return null
+  const body = turn.segments.slice(0, span.bodyLength)
   return {
-    body: turn.segments.slice(0, span.bodyLength),
+    body,
+    shownWhenFolded: span.shownWhenFolded.flatMap((index) => body[index] ?? []),
     answer,
     ...(span.startedAt === undefined ? {} : { startedAt: span.startedAt }),
     ...(span.endedAt === undefined ? {} : { endedAt: span.endedAt }),
