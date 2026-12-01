@@ -13,7 +13,6 @@ import type {
 } from 'react'
 import { ArrowUpIcon, PlusIcon, SquareIcon } from 'lucide-react'
 
-import { AttachmentGroup } from '#components/attachment'
 import {
   InputGroup,
   InputGroupAddon,
@@ -24,13 +23,10 @@ import { Spinner } from '#components/spinner'
 import { useIsMobile } from '#hooks/use-mobile'
 import { cn } from '#lib/utils'
 import { readingClasses } from '../tokens'
+import { AttachmentChips } from './internal/attachment-chips'
 import { handleLiteralHyphen } from './internal/literal-hyphen'
 import { useCoarsePointer } from './internal/use-coarse-pointer'
-import {
-  EPromptAttachmentStatus,
-  type PromptAttachment,
-  PromptAttachmentChip,
-} from './prompt-attachment-chip'
+import { EPromptAttachmentStatus, type PromptAttachment } from './prompt-attachment-chip'
 
 export { EPromptAttachmentStatus, type PromptAttachment } from './prompt-attachment-chip'
 
@@ -49,6 +45,7 @@ export interface PromptInputProps {
   onAttachFiles?: (files: File[]) => void
   accept?: string
   onRemoveAttachment?: (id: string) => void
+  onRetryAttachment?: (id: string) => void
   sendsAttachmentsAlone?: boolean
   textareaRef?: Ref<HTMLTextAreaElement>
   onTextareaKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void
@@ -118,6 +115,7 @@ export function PromptInput({
   onAttachFiles,
   accept,
   onRemoveAttachment,
+  onRetryAttachment,
   sendsAttachmentsAlone = false,
   textareaRef,
   onTextareaKeyDown,
@@ -218,15 +216,12 @@ export function PromptInput({
       <InputGroup focus="caret">
         {attachments.length > 0 ? (
           <InputGroupAddon align="block-start">
-            <AttachmentGroup className="flex-wrap">
-              {attachments.map((attachment) => (
-                <PromptAttachmentChip
-                  key={attachment.id}
-                  attachment={attachment}
-                  onRemove={onRemoveAttachment}
-                />
-              ))}
-            </AttachmentGroup>
+            <AttachmentChips
+              className="flex-wrap"
+              attachments={attachments}
+              onRemove={onRemoveAttachment}
+              onRetry={sending ? undefined : onRetryAttachment}
+            />
           </InputGroupAddon>
         ) : null}
         <InputGroupTextarea
