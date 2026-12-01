@@ -28,6 +28,7 @@ import { BlockingStatus } from '../../../../thread/components/blocking-status'
 import { useAttachments } from '../../../../thread/composer/use-attachments'
 import { usePlanUsage } from '../../../../thread/composer/use-plan-usage'
 import { OperatorRequestDock } from '../../../../thread/components/operator-request-card'
+import { RunFailureCard } from '../../../../thread/components/run-failure-card'
 import { StartFailedCard } from '../../../../thread/components/start-failed-card'
 import { SessionSkeleton } from '../../../../thread/components/session-skeleton'
 import { McpIconsProvider } from '../../../../thread/components/mcp-icons'
@@ -136,7 +137,9 @@ export default function SessionScreen() {
         {session.loaded ? (
           <KeyboardDock overlay>
             <View onLayout={handleDockLayout}>
-              {session.failure === null || session.startFailure !== undefined ? null : (
+              {session.startFailure !== undefined ? null : session.runFailure !== null ? (
+                <RunFailureCard card={session.runFailure} />
+              ) : session.failure === null ? null : (
                 <View style={styles.operator}>
                   <GlassSurface style={styles.failure}>
                     <Text

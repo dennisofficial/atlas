@@ -9,6 +9,7 @@ import type { BootView } from '@dltech/atlas-client/session'
 import type { Attachment } from '@dltech/atlas-core'
 import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 import { randomUUID } from 'expo-crypto'
+import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
@@ -33,6 +34,8 @@ import { useSessionBoot } from './use-session-boot'
 import { useThreadView } from './use-thread-view'
 import { type TDetailsFeed, useDetailsFeed } from '../../details/use-details-feed'
 import { useSessionCommands, type SessionCommands } from './use-session-commands'
+import type { RunFailureCardModel } from './run-failure-card-model'
+import { useRunFailure } from './use-run-failure'
 import { useOperatorRequest, type OperatorRequestControl } from './use-operator-request'
 import { useQueuedWithdraw } from './use-queued-withdraw'
 import { useRestoredDraft } from './use-restored-draft'
@@ -69,6 +72,7 @@ export type SessionScreen = ThreadView & {
   commands: SessionCommands
   operator: OperatorRequestControl
   messageActions: MessageActionHandlers
+  runFailure: RunFailureCardModel | null
   restored: { token: number; text: string; attachments: readonly Attachment[] } | undefined
   notice: string | undefined
   loadOlder: () => Promise<number>
@@ -245,6 +249,21 @@ export function useSessionScreen(args: {
     if (api !== undefined) sessionStream(api).reconnect()
   }, [api])
 
+  const handleOpenAgent = useCallback(
+    (agentId: string) => router.push(`/agents/${agentId}?sessionId=${sessionId}`),
+    [sessionId],
+  )
+  const runFailure = useRunFailure({
+    sessionId,
+    mainThreadId: summary?.mainThreadId,
+    events: snapshot.foldable,
+    working: view.working,
+    model: commands.model,
+    onOpenAgent: handleOpenAgent,
+    onNotice: setNotice,
+    send,
+  })
+
   const loaded = snapshot.cursor !== undefined || snapshot.status !== undefined
   const head = snapshot.events.at(-1)?.seq
   useEffect(() => {
@@ -279,6 +298,7 @@ export function useSessionScreen(args: {
     commands,
     operator,
     messageActions,
+    runFailure,
     restored,
     notice,
     loadOlder,

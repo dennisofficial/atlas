@@ -1,8 +1,21 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
+import {
+  ERepairCardAction,
+  accountKindOf,
+  oauthProviderOf,
+  otherAccountsOf,
+  repairProviderIdOf,
+  repairActionSpecsOf,
+  repairCardActionsOf,
+  repairCardViewOf,
+  retryTargetsOf,
+  type RepairActionSpec,
+} from '@dltech/atlas-client/settings'
 import {
   EAuthKind,
   ERepairAction,
@@ -25,20 +38,11 @@ import {
   fetchAccounts,
   replaceApiKey,
 } from '@/features/settings/data/personal/accounts-api'
+import { PROVIDERS_HREF } from '@/features/settings/settings-nav'
 import { messageOf } from '@/features/threads/data/message-of'
 import type { RepairCardProps } from '@/features/threads/transcript/repair-card'
 import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
-import {
-  accountKindOf,
-  oauthProviderOf,
-  otherAccountsOf,
-  providerIdOf,
-  repairActionSpecsOf,
-  repairCardViewOf,
-  retryTargetsOf,
-  type RepairActionSpec,
-} from './credential-repair-view'
 import { retrySession } from './retry-session'
 import { sessionsApi } from './sessions-api'
 import type { ModelSwitchRetry } from './use-model-switch-retry'
@@ -46,14 +50,6 @@ import type { ModelSwitchRetry } from './use-model-switch-retry'
 export enum ERepairDialog {
   SignIn = 'sign-in',
   Key = 'key',
-}
-
-const RETRY_ACTION: RunAttentionAction = {
-  id: 'retry',
-  label: 'Retry',
-  primary: false,
-  disabled: false,
-  onSelect: () => undefined,
 }
 
 export type CredentialRepairControl = {
@@ -89,6 +85,7 @@ export function useCredentialRepair(args: {
   retryAfterModel: ModelSwitchRetry
 }): CredentialRepairControl {
   const { sessionId, mainThreadId, events, onSwitchModel, retryAfterModel } = args
+  const router = useRouter()
   const [dialog, setDialog] = useState<ERepairDialog | null>(null)
   const [failing, setFailing] = useState(false)
   const accounts = useCloudQuery({ key: 'failure-accounts', load: fetchAccounts })
@@ -170,7 +167,7 @@ export function useCredentialRepair(args: {
           setDialog(ERepairDialog.Key)
           return
         case ERepairAction.SwapAccount: {
-          const provider = providerIdOf(repair?.providerId ?? null)
+          const provider = repairProviderIdOf(repair?.providerId ?? null)
           const accountId = spec.accountId
           if (provider === null || accountId === undefined) return
           void runMutation(() => activateAccount({ provider, accountId }))
@@ -194,16 +191,22 @@ export function useCredentialRepair(args: {
 
   const handleModelSelected = retryAfterModel.handleModelSelected
 
-  const actions = useMemo<RunAttentionAction[]>(() => {
-    const offered = specs.map((spec, index) => ({
-      id: spec.id,
-      label: spec.label,
-      primary: index === 0,
-      disabled: failing,
-      onSelect: () => selectAction(spec),
-    }))
-    return [...offered, { ...RETRY_ACTION, disabled: failing, onSelect: handleRetry }]
-  }, [specs, failing, selectAction, handleRetry])
+  const accountKnown = accountKind !== null
+  const actions = useMemo<RunAttentionAction[]>(
+    () =>
+      repairCardActionsOf({ specs, accountKnown }).map((action) => ({
+        id: action.id,
+        label: action.label,
+        primary: action.primary,
+        disabled: failing,
+        onSelect: () => {
+          if (action.kind === ERepairCardAction.Retry) handleRetry()
+          else if (action.kind === ERepairCardAction.Providers) router.push(PROVIDERS_HREF)
+          else if (action.spec !== undefined) selectAction(action.spec)
+        },
+      })),
+    [specs, accountKnown, failing, selectAction, handleRetry, router],
+  )
 
   const card = useMemo<RepairCardProps | null>(() => {
     if (repair === null) return null
@@ -242,7 +245,7 @@ export function useCredentialRepair(args: {
 
   const handleSubmitKey = useCallback(
     (apiKey: string) => {
-      const provider = providerIdOf(repair?.providerId ?? null)
+      const provider = repairProviderIdOf(repair?.providerId ?? null)
       if (repair === null || provider === null) return
       const accountId = repair.accountId
       void runMutation(async () => {
@@ -271,7 +274,7 @@ export function useCredentialRepair(args: {
     card,
     strip,
     canRepair: specs.length > 0,
-    accountKnown: accountKind !== null,
+    accountKnown,
     openPrimary: handleOpenPrimary,
     handleModelSelected,
     dialogs: {
