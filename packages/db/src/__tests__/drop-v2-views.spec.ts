@@ -155,7 +155,7 @@ describe('the v2 compatibility view drop', () => {
   afterAll(async () => {
     await client.end()
     await dropDatabase(DATABASE)
-  })
+  }, 60_000)
 
   it('drops every compatibility view and the v2 schema', async () => {
     for (const [view] of VIEWS) {
@@ -205,7 +205,7 @@ describe('the v2 compatibility view drop refusals', () => {
   afterAll(async () => {
     await client.end()
     await dropDatabase(NEGATIVE)
-  })
+  }, 60_000)
 
   it('refuses a base table where a view should be, and changes nothing', async () => {
     await client.query('DROP VIEW v2."V2Host"')

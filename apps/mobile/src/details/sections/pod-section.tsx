@@ -1,4 +1,4 @@
-import { EPodPowerPhase } from '@dltech/atlas-core'
+import { EPodPowerPhase, podShapeLabel } from '@dltech/atlas-core'
 import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 import {
   declaredPodStateOf,
@@ -10,11 +10,7 @@ import {
   podDiskBasisGbOf,
   podDiskGrowingGbOf,
   podDiskGrowOptionsOf,
-  podDiskUnavailableReasonOf,
   podSectionViewOf,
-  podShapeKey,
-  podShapeOptionsOf,
-  podUnavailableShapesOf,
   podUsageOf,
 } from '@dltech/atlas-session-details'
 import { Button, EButtonVariant, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
@@ -22,11 +18,17 @@ import { space } from '@dltech/atlas-ui/tokens'
 import { StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
+import { EDetailsNavigation } from '../details-mode'
 import { useDetailsNavigation } from '../details-navigation'
+import { useDetailsNavigationMode } from '../use-details-mode'
 import { DetailsSection } from '../primitives/details-section'
 import { PodHeader } from './pod-header'
 import { POD_STOP_BODY, POD_STOP_TITLE, powerFailureTextOf } from './pod-model'
 import { PodResizeStatus } from './pod-resize-status'
+import { PodSizeMenu } from './pod-size-menu'
+import { EPodSizeTrigger } from './pod-size-menu-props'
+import { podSizeMenuOf } from './pod-size-menu-model'
+import { podSizeOptionsOf } from './pod-size-options'
 import { PodSizePage } from './pod-size-page'
 import { PodUsageView } from './pod-usage'
 import { usePodMetrics } from './use-pod-metrics'
@@ -96,43 +98,33 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
       : podDiskGrowOptionsOf({ limitGb: diskSizeGb })
   const diskPressable = !resizeDisabled && growOptions.length > 0
 
+  const sizeOptions = podSizeOptionsOf({ section, diskBasisGb, diskSizeGb, growOptions })
   const handleOpenSize = () => {
     if (resizeDisabled) return
-    const shapes = podShapeOptionsOf({
-      shapes: section.shapes,
-      unavailable: podUnavailableShapesOf({
-        reported: section.unavailable,
-        offered: section.shapes,
-        diskGb: diskBasisGb,
-      }),
-      current: section.shape,
-      pending: section.pendingShape,
-    })
-    const currentDiskGb = diskSizeGb === undefined ? undefined : Math.round(diskSizeGb)
-    const disks =
-      currentDiskGb === undefined
-        ? []
-        : [
-            { diskGb: currentDiskGb, current: true, reason: undefined },
-            ...growOptions.map((diskGb) => ({
-              diskGb,
-              current: false,
-              reason: podDiskUnavailableReasonOf({ shape: section.shape, diskGb }),
-            })),
-          ]
     navigation.push({
       title: 'Pod size',
       render: () => (
         <PodSizePage
-          shapes={shapes}
-          currentShapeKey={podShapeKey(section.shape)}
-          disks={disks.length === 1 ? [] : disks}
+          shapes={sizeOptions.shapes}
+          currentShapeKey={sizeOptions.currentShapeKey}
+          disks={sizeOptions.disks}
           onShape={resize.handleShape}
           onGrow={resize.handleGrow}
         />
       ),
     })
   }
+  const native = useDetailsNavigationMode() === EDetailsNavigation.Native
+  const sizeMenu = (trigger: EPodSizeTrigger) => (
+    <PodSizeMenu
+      menu={podSizeMenuOf(sizeOptions)}
+      trigger={trigger}
+      label={podShapeLabel(section.shape)}
+      disabled={resizeDisabled}
+      onShape={resize.handleShape}
+      onGrow={resize.handleGrow}
+    />
+  )
   const handleRetry = (shape: PodShape) => {
     resize.handleShape(shape)
   }
@@ -147,6 +139,7 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
           sizeDisabled={resizeDisabled}
           onStart={power.wake}
           onStop={power.sleep}
+          sizeMenu={native ? sizeMenu(EPodSizeTrigger.Chip) : undefined}
           onOpenSize={handleOpenSize}
         />
         {section.powerError === undefined ? null : (
@@ -179,7 +172,11 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
             </View>
           </View>
         ) : null}
-        <PodUsageView usage={usage} onPressDisk={diskPressable ? handleOpenSize : undefined} />
+        <PodUsageView
+          usage={usage}
+          onPressDisk={diskPressable && !native ? handleOpenSize : undefined}
+          diskMenu={diskPressable && native ? sizeMenu(EPodSizeTrigger.Disk) : undefined}
+        />
         <PodResizeStatus
           resizeError={section.resizeError}
           resizeWaiting={section.resizeWaiting === true}

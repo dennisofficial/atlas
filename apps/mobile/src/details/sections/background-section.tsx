@@ -1,14 +1,16 @@
 import { ETextRole, ETextTone, Text, useTheme } from '@dltech/atlas-ui-native'
 import type { ShellRow } from '@dltech/atlas-plugin-shells/core'
 import { Terminal } from 'lucide-react-native'
+import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { useDetailsNavigation } from '../details-navigation'
+import { EDetailsDestination } from '../details-destination'
+import { useOpenDetails } from '../use-open-details'
 import { DetailsRow } from '../primitives/details-row'
 import { DetailsSection } from '../primitives/details-section'
 import { FoldedRows } from '../primitives/folded-rows'
 import { EShellTone, type ShellRowView, shellRowViewOf } from './background-model'
-import { ShellOutputPage } from './shell-output-page'
+import { usePublishLiveShells } from './use-live-shells'
 
 const DOT = 8
 
@@ -32,19 +34,16 @@ export const BackgroundSection = ({
   rows: readonly ShellRow[]
   tails: Readonly<Record<string, string>>
 }) => {
-  const navigation = useDetailsNavigation()
+  const openDetails = useOpenDetails()
+  const views = useMemo(() => rows.map((row) => shellRowViewOf({ row, tails })), [rows, tails])
+  usePublishLiveShells({ sessionId, views })
   if (rows.length === 0) return null
   const handleOpen = (view: ShellRowView) =>
-    navigation.push({
+    openDetails({
+      kind: EDetailsDestination.Shell,
+      sessionId,
+      shellId: view.shellId,
       title: view.name,
-      render: () => (
-        <ShellOutputPage
-          sessionId={sessionId}
-          shellId={view.shellId}
-          command={view.command}
-          initialTail={view.tail}
-        />
-      ),
     })
   return (
     <DetailsSection
@@ -56,7 +55,7 @@ export const BackgroundSection = ({
       }
     >
       <FoldedRows
-        rows={rows.map((row) => shellRowViewOf({ row, tails }))}
+        rows={views}
         rowKey={(view) => view.key}
         render={(view) => (
           <DetailsRow

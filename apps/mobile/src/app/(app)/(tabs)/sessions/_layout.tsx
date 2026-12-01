@@ -1,6 +1,7 @@
 import { useTheme } from '@dltech/atlas-ui-native'
 import { Stack } from 'expo-router'
 
+import { DETAILS_ROUTE_NAMES } from '../../../../details/details-destination'
 import { SideInsetFrame } from '../../../../layout/side-inset-frame'
 import { barHeaderOptionsOf, usesGlassHeader } from '../../../../navigation/glass-header'
 import { SessionsDrawer } from '../../../../sessions/sessions-drawer'
@@ -35,6 +36,21 @@ const SessionsStack = () => {
           }),
         }}
       />
+      {DETAILS_ROUTE_NAMES.map((name) => (
+        <Stack.Screen
+          key={name}
+          name={name}
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            ...barHeaderOptionsOf({
+              glass,
+              background: theme.background,
+              foreground: theme.foreground,
+            }),
+          }}
+        />
+      ))}
     </Stack>
   )
 }

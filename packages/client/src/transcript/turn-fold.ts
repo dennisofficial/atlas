@@ -25,6 +25,7 @@ export type FilesChanged = { count: number; added: number; removed: number }
 
 export type TurnFoldSpan = {
   bodyLength: number
+  shownWhenFolded: readonly number[]
   startedAt?: string
   endedAt?: string
   durationMs: number
@@ -92,6 +93,7 @@ export function turnFoldSpanOf(args: {
   const startedAt = startOf(first)
   return {
     bodyLength: body.length,
+    shownWhenFolded: body.flatMap((part, index) => (part.kind === ETurnPart.Images ? [index] : [])),
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(answer.at === undefined ? {} : { endedAt: answer.at }),
     durationMs: spanMsOf({ startedAt, endedAt: answer.at }),

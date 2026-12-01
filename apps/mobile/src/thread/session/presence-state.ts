@@ -1,6 +1,8 @@
 import type { PresenceState } from '@dltech/atlas-notifications/client'
 
-const SESSION_PATH = /\/sessions\/([^/]+)\/?$/
+import { DETAILS_ROUTE_SEGMENTS } from '../../details/details-destination'
+
+const SESSION_PATH = new RegExp(`/sessions/([^/]+)(?:/(?:${DETAILS_ROUTE_SEGMENTS.join('|')}))?/?$`)
 
 const decodeSegment = (segment: string): string => {
   try {

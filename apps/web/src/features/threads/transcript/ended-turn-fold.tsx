@@ -25,6 +25,7 @@ export function EndedTurnFold({
   const [open, setOpen] = useState(false)
   const handleToggle = () => setOpen((value) => !value)
   const duration = formatElapsed(fold.durationMs)
+  const visible = open ? fold.body : fold.shownWhenFolded
   return (
     <>
       <WorkedDivider
@@ -34,17 +35,15 @@ export function EndedTurnFold({
         open={open}
         onToggle={handleToggle}
       />
-      {open
-        ? fold.body.map((segment) => (
-            <SegmentView
-              key={segment.id}
-              segment={segment}
-              now={now}
-              onOpenChanges={onOpenChanges}
-              resume={resume}
-            />
-          ))
-        : null}
+      {visible.map((segment) => (
+        <SegmentView
+          key={segment.id}
+          segment={segment}
+          now={now}
+          onOpenChanges={onOpenChanges}
+          resume={resume}
+        />
+      ))}
     </>
   )
 }

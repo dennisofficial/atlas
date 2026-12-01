@@ -2,13 +2,11 @@ import { EFontWeight, ETextRole, Text } from '@dltech/atlas-ui-native'
 import type { NativeStackHeaderItem, NativeStackNavigationOptions } from 'expo-router'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform } from 'react-native'
 
 import { AccountButton } from './account-button'
-import { leadingTitleWidthOf } from './header-leading'
+import { FittedLeadingTitle } from './fitted-leading-title'
 import { NewSessionButton } from './new-session-button'
-
-export const LEAD_GAP = 10
 
 export const TabHeaderTitle = ({ title }: { title: string }) => (
   <Text size={ETextRole.Base} weight={EFontWeight.Semibold} numberOfLines={1}>
@@ -41,17 +39,13 @@ export const leadingHeaderOptionsOf = ({
 }): NativeStackNavigationOptions => {
   const iosLead = Platform.OS === 'ios' ? lead : undefined
   const titleElement = (
-    <View
-      style={[
-        styles.title,
-        glassTitle ? styles.glassTitle : null,
-        glassTitle && iosLead !== undefined ? styles.glassTitleWithLead : null,
-        { maxWidth: leadingTitleWidthOf({ barWidth, buttons: titleButtons }) },
-      ]}
-    >
-      {iosLead}
-      <View style={styles.titleText}>{title}</View>
-    </View>
+    <FittedLeadingTitle
+      lead={iosLead}
+      title={title}
+      glassTitle={glassTitle}
+      buttons={titleButtons}
+      barWidth={barWidth}
+    />
   )
   return {
     headerTitle: Platform.OS === 'ios' ? '' : () => titleElement,
@@ -105,22 +99,4 @@ export const pushedHeaderOptionsOf = ({
     titleButtons: buttons,
     barWidth,
   }),
-})
-
-const styles = StyleSheet.create({
-  title: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexShrink: 1,
-    gap: LEAD_GAP,
-  },
-  titleText: {
-    flexShrink: 1,
-  },
-  glassTitle: {
-    paddingHorizontal: 12,
-  },
-  glassTitleWithLead: {
-    paddingLeft: 4,
-  },
 })
