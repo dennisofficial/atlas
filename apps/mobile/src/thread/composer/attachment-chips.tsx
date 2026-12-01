@@ -12,6 +12,7 @@ import {
   isVideoMediaType,
   type HeldAttachment,
 } from './attachment-plan'
+import { RetryAction } from './attachment-retry'
 import {
   CHIP_RADIUS,
   CHIP_REMOVE_INSET,
@@ -40,7 +41,17 @@ const FileGlyph = ({ mediaType, color }: { mediaType: string; color: string }) =
     <FileText size={16} color={color} />
   )
 
-const Chip = ({ entry, onRemove }: { entry: HeldAttachment; onRemove: (id: string) => void }) => {
+const Chip = ({
+  entry,
+  onRemove,
+  onRetry,
+  retryDisabled,
+}: {
+  entry: HeldAttachment
+  onRemove: (id: string) => void
+  onRetry: (id: string) => void
+  retryDisabled: boolean
+}) => {
   const theme = useTheme()
   const image = isImageMediaType(entry.mediaType)
   const thumbnail = useVideoThumbnail({ uri: entry.uri, mediaType: entry.mediaType })
@@ -52,6 +63,14 @@ const Chip = ({ entry, onRemove }: { entry: HeldAttachment; onRemove: (id: strin
     : uploading
       ? `Uploading ${Math.round(entry.progress * 100)}%`
       : describeBytes(entry.size)
+  const retry = failed ? (
+    <RetryAction
+      label={`Retry ${entry.name}`}
+      disabled={retryDisabled}
+      compact={image}
+      onPress={() => onRetry(entry.id)}
+    />
+  ) : null
 
   return (
     <View
@@ -72,20 +91,23 @@ const Chip = ({ entry, onRemove }: { entry: HeldAttachment; onRemove: (id: strin
             <VideoThumb uri={thumbnail} />
           )}
           <View style={styles.fileText}>
-            <Text size={ETextRole.Xs} numberOfLines={2} ellipsizeMode="middle">
+            <Text size={ETextRole.Xs} numberOfLines={failed ? 1 : 2} ellipsizeMode="middle">
               {entry.name}
             </Text>
             <Text size={ETextRole.Xs} tone={failed ? ETextTone.Destructive : ETextTone.Muted}>
               {subtitle}
             </Text>
+            {retry}
           </View>
         </View>
       )}
       {image ? (
         <View style={styles.caption}>
-          <Text size={ETextRole.Xs} tone={failed ? ETextTone.Destructive : ETextTone.Muted}>
-            {failed ? 'Failed' : uploading ? `${Math.round(entry.progress * 100)}%` : ''}
-          </Text>
+          {retry ?? (
+            <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+              {uploading ? `${Math.round(entry.progress * 100)}%` : ''}
+            </Text>
+          )}
         </View>
       ) : null}
       {uploading ? (
@@ -114,9 +136,13 @@ const Chip = ({ entry, onRemove }: { entry: HeldAttachment; onRemove: (id: strin
 export const AttachmentChips = ({
   held,
   onRemove,
+  onRetry,
+  retryDisabled = false,
 }: {
   held: readonly HeldAttachment[]
   onRemove: (id: string) => void
+  onRetry: (id: string) => void
+  retryDisabled?: boolean
 }) => {
   if (held.length === 0) return null
   return (
@@ -128,7 +154,13 @@ export const AttachmentChips = ({
       keyboardShouldPersistTaps="handled"
     >
       {held.map((entry) => (
-        <Chip key={entry.id} entry={entry} onRemove={onRemove} />
+        <Chip
+          key={entry.id}
+          entry={entry}
+          onRemove={onRemove}
+          onRetry={onRetry}
+          retryDisabled={retryDisabled}
+        />
       ))}
     </ScrollView>
   )

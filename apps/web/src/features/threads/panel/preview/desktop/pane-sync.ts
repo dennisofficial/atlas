@@ -1,6 +1,6 @@
 import { browserSlotEnvironment, type SlotEnvironment } from '../placement'
 import type { PaneCommand, PaneRect } from './pane-command'
-import { coveredOf, sameRect, windowRectOf, type SamplePoint } from './pane-geometry'
+import { coveredOf, paneRadiusOf, sameRect, windowRectOf, type SamplePoint } from './pane-geometry'
 import { notePaneLocation, paneLocationOf } from './pane-locations'
 
 export type PaneSender = (command: PaneCommand) => Promise<boolean>
@@ -34,6 +34,13 @@ const MEASURE_EVENTS = ['scroll', 'resize'] as const
 
 const requestedUrlByTarget = new Map<string, string>()
 
+type PanePlacement = { rect: PaneRect; radius: number }
+
+const roundedBy = (radius: number): { radius?: number } => (radius > 0 ? { radius } : {})
+
+const samePlacement = ({ a, b }: { a: PanePlacement | undefined; b: PanePlacement }): boolean =>
+  a !== undefined && sameRect(a.rect, b.rect) && a.radius === b.radius
+
 export function createPaneSync(args: {
   element: HTMLElement
   id: string
@@ -44,8 +51,8 @@ export function createPaneSync(args: {
   const { element, send, environment = browserPaneEnvironment } = args
   let url = args.url
   let shown = false
-  let sent: PaneRect | undefined
-  let pending: PaneRect | undefined
+  let sent: PanePlacement | undefined
+  let pending: PanePlacement | undefined
   let frame: number | undefined
   let inFlight = false
   let queued: PaneCommand | undefined
@@ -87,7 +94,7 @@ export function createPaneSync(args: {
 
   const probe = (): void => {
     if (stopped || !shown || sent === undefined) return
-    const next = coveredOf({ slot: element, rect: sent, topAt: environment.topAt })
+    const next = coveredOf({ slot: element, rect: sent.rect, topAt: environment.topAt })
     if (next === obscured) return
     obscured = next
     deliver({ kind: 'setObscured', obscured: next })
@@ -95,11 +102,11 @@ export function createPaneSync(args: {
 
   const flush = (): void => {
     frame = undefined
-    const rect = pending
+    const placement = pending
     pending = undefined
-    if (rect !== undefined && !sameRect(sent, rect)) {
-      sent = rect
-      deliver({ kind: 'setRect', rect })
+    if (placement !== undefined && !samePlacement({ a: sent, b: placement })) {
+      sent = placement
+      deliver({ kind: 'setRect', rect: placement.rect, ...roundedBy(placement.radius) })
     }
     probe()
   }
@@ -113,19 +120,21 @@ export function createPaneSync(args: {
     if (stopped) return
     const rect = windowRectOf(element)
     if (rect.width <= 0 || rect.height <= 0) return
+    const radius = paneRadiusOf(element)
+    const placement = { rect, radius }
     if (!shown) {
       shown = true
-      sent = rect
+      sent = placement
       const previous = requestedUrlByTarget.get(args.id)
-      deliver({ kind: 'show', url, rect })
+      deliver({ kind: 'show', url, rect, ...roundedBy(radius) })
       const moved = previous !== undefined && previous !== url
       if (moved && !alreadyAt(url)) requestNavigation(url)
       requestedUrlByTarget.set(args.id, url)
       probe()
       return
     }
-    if (pending === undefined && sameRect(sent, rect)) return
-    pending = rect
+    if (pending === undefined && samePlacement({ a: sent, b: placement })) return
+    pending = placement
     schedule()
   }
 
