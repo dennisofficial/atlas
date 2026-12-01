@@ -1,7 +1,5 @@
 import UIKit
 
-// Bar item views are private UIKit views. They are found by the accessibility label that the lab
-// screen gives its header items, and by "back" for the back button.
 enum BarItemReader {
   static let labelPrefix = "Lab item"
   private static let backFragment = "back"
