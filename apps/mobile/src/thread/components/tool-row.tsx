@@ -31,7 +31,7 @@ import {
 } from 'lucide-react-native'
 import { ScrollView, StyleSheet } from 'react-native'
 
-import { McpServerMark } from './mcp-server-mark'
+import { TranscriptMcpMark } from './mcp-icons'
 import { AgentOpenLink } from './agent-open-link'
 import { agentIdOfSpawnCall } from '../session/agent-links'
 
@@ -93,7 +93,7 @@ export const ToolRowView = ({
   const icon = isOpen(call) ? (
     <Spinner color={theme.mutedForeground} />
   ) : mcp !== undefined ? (
-    <McpServerMark server={mcp.server} />
+    <TranscriptMcpMark server={mcp.key} />
   ) : (
     <Glyph size={16} color={failed ? theme.destructive : theme.mutedForeground} />
   )

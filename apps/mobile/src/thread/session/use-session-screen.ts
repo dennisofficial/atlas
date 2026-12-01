@@ -2,11 +2,10 @@ import { clientOnlyReason } from '@dltech/atlas-commands'
 import {
   type BlockingCommand,
   canReconnectOf,
-  ESessionConnection,
   startFailureOf,
   workHintOf,
 } from '@dltech/atlas-client/stream'
-import { sessionBootViewOf, type BootView } from '@dltech/atlas-client/session'
+import type { BootView } from '@dltech/atlas-client/session'
 import type { Attachment } from '@dltech/atlas-core'
 import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 import { randomUUID } from 'expo-crypto'
@@ -28,6 +27,9 @@ import { useSession } from './use-session'
 import { useSessionSyncStatus } from './use-session-sync-status'
 import { useSessionNameOf } from './use-session-name-of'
 import { useSessionRows } from './use-session-rows'
+import type { McpIcons } from '../components/mcp-icons'
+import { useMcpIcons } from './use-mcp-icons'
+import { useSessionBoot } from './use-session-boot'
 import { useThreadView } from './use-thread-view'
 import { type TDetailsFeed, useDetailsFeed } from '../../details/use-details-feed'
 import { useSessionCommands, type SessionCommands } from './use-session-commands'
@@ -62,6 +64,7 @@ export type SessionScreen = ThreadView & {
   status: SessionStatusOutput | undefined
   feed: TDetailsFeed
   agentLinks: AgentLinks
+  mcpIcons: McpIcons
   stagedRows: ThreadRow[]
   commands: SessionCommands
   operator: OperatorRequestControl
@@ -102,18 +105,10 @@ export function useSessionScreen(args: {
   const operator = useOperatorRequest({ api, sessionId, events: snapshot.foldable })
   const [now, setNow] = useState(() => Date.now())
   const view = useThreadView({ snapshot, now })
+  const mcpIcons = useMcpIcons(snapshot.view)
   const feed = useDetailsFeed({ snapshot, working: view.working })
   const requested = useRequestedCommand(snapshot)
-  const boot = useMemo(
-    () =>
-      sessionBootViewOf({
-        events: snapshot.foldable,
-        status: snapshot.status,
-        setupOutput: snapshot.setupOutput,
-        catchingUp: snapshot.connection === ESessionConnection.CatchingUp,
-      }),
-    [snapshot.foldable, snapshot.status, snapshot.setupOutput, snapshot.connection],
-  )
+  const boot = useSessionBoot(snapshot)
   const [staged, setStaged] = useState<readonly StagedSend[]>([])
   const agentLinks = useStable({
     value: useMemo(() => agentLinksOf({ events: snapshot.events }), [snapshot.events]),
@@ -272,6 +267,7 @@ export function useSessionScreen(args: {
     workHint: workHintOf(snapshot.status),
     loaded,
     agentLinks,
+    mcpIcons,
     fromCache: snapshot.fromCache,
     catchingUp: syncStatus.catchingUp,
     failedToLoad: snapshot.error !== undefined,

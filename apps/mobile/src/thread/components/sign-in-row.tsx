@@ -13,7 +13,7 @@ import {
   TraceLine,
   useTheme,
 } from '@dltech/atlas-ui-native'
-import { CircleCheck, CircleX, LogIn } from 'lucide-react-native'
+import { CircleCheck, CircleX } from 'lucide-react-native'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -22,11 +22,11 @@ import { useCardOutcome } from '../../browser-return'
 import type { SignInRow } from '../rows'
 import { beginSignIn } from '../sign-in/begin-sign-in'
 import { signInDurableOutcomeOf } from '../sign-in/outcome'
+import { TranscriptMcpMark } from './mcp-icons'
 
 export type SignInAgainHandler = (server: string) => Promise<void>
 
 const PendingSignIn = ({ row }: { row: SignInRow }) => {
-  const theme = useTheme()
   const { api } = useAuth()
   const [opening, setOpening] = useState(false)
 
@@ -39,7 +39,7 @@ const PendingSignIn = ({ row }: { row: SignInRow }) => {
     <View style={styles.pending}>
       <View style={styles.title}>
         <TraceLine
-          icon={<Icon icon={LogIn} size={16} color={theme.mutedForeground} />}
+          icon={<TranscriptMcpMark server={row.subject} />}
           title={`${row.title} needs a sign-in`}
         />
       </View>
