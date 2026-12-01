@@ -516,11 +516,11 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
   lease. When the turn starts and the wake is still in flight, the host waits on the workspace gate before
   the first model call. A wake that is still running after two seconds is recorded as
-  `sandbox-wake-started{wakeId, provider, instanceId, sleptForMs}`, and `sandbox-wake-ended{wakeId, outcome, durationMs}`
-  closes it, so clients show "Waking sandbox" and then "Woke sandbox in N s". `sleptForMs` is how long
+  `sandbox-wake-started{wakeId, provider, instanceId, wakeStartedAt, sleptForMs}`, and `sandbox-wake-ended{wakeId, outcome, durationMs}`
+  closes it, so clients count "Waking sandbox… N s" from that start and then show "Woke sandbox in N s". `sleptForMs` is how long
   the sandbox slept before this wake, read from the provider's own record (`slept_at`) while the pod is
   still asleep. A sandbox that slept 6 hours or more restores slowly on Agent37 (1 to 15 minutes, not
-  a hang), so its live row says "Waking sandbox after 7 h asleep, this can take a few minutes". No row
+  a hang), so its live row says "Waking sandbox after 7 h asleep, this can take a few minutes… N s". No row
   claims cold storage: Agent37 answers the sleep age and nothing about where the image lives. The same
   age rides on the wake's `pod_started` stages as `slept_for_ms`, so wake time can be charted against
   the sleep that preceded it. A quicker wake, or a pod that

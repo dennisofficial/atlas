@@ -10,6 +10,8 @@ const ABORT_GRACE_SECONDS = 15
 
 const MAX_MESSAGE_CHARS = 200
 
+const NO_CONTENT = 'Jina found no content on the page.'
+
 const NO_KEY = 'web_fetch has no Jina key on this host, so it reads pages directly.'
 
 const hostOf = (url: string): string => {
@@ -40,6 +42,11 @@ const headersOf = (args: ReadArgs & { key: string }): Record<string, string> => 
 })
 
 const UNREADABLE_CONTENT = /unexpected content type|failed to interpret/i
+
+const SELECTOR_MATCHED_NOTHING = /no content available for url .* with target selector/i
+
+const selectorMissNoteOf = (selector: string): string =>
+  `The selector ${selector} matched nothing on this page, so the whole page is shown.`
 
 const REFUSALS_OF_READERS = new Set([401, 403, 429])
 
@@ -87,7 +94,9 @@ const pageOf = (args: { url: string; data: Record<string, unknown> }): ReadOutco
   }
 }
 
-const answeredOf = async (args: { response: Response; url: string }): Promise<ReadOutcome> => {
+type JinaAnswer = ReadOutcome | { kind: 'selector-missed' }
+
+const answeredOf = async (args: { response: Response; url: string }): Promise<JinaAnswer> => {
   const payload = await bodyOf(args.response)
   if (payload === undefined) {
     return {
@@ -107,6 +116,7 @@ const answeredOf = async (args: { response: Response; url: string }): Promise<Re
     if (UNREADABLE_CONTENT.test(message)) {
       return { kind: 'unavailable', reason: `Jina cannot read the content of ${hostOf(args.url)}.` }
     }
+    if (SELECTOR_MATCHED_NOTHING.test(message)) return { kind: 'selector-missed' }
     return {
       kind: 'failed',
       reason:
@@ -144,29 +154,37 @@ export const jinaReaderOf = (args: {
   const fetcher = args.fetcher ?? fetch
   const key = args.key
 
+  const readOnce = async (read: ReadArgs & { key: string }): Promise<JinaAnswer> => {
+    const seconds = secondsOf(read)
+    const timer = AbortSignal.timeout((seconds + ABORT_GRACE_SECONDS) * 1000)
+    const signal = AbortSignal.any([read.signal, timer])
+
+    let response: Response
+    try {
+      response = await fetcher(`${ENDPOINT}${read.url}`, { headers: headersOf(read), signal })
+    } catch (error) {
+      if (timer.aborted)
+        return { kind: 'unavailable', reason: 'Jina did not answer the read in time.' }
+      if (read.signal.aborted)
+        return { kind: 'unavailable', reason: 'the operator interrupted the read.' }
+      return { kind: 'unavailable', reason: `could not reach Jina reader: ${messageOf(error)}` }
+    }
+
+    return await answeredOf({ response, url: read.url })
+  }
+
   return {
     read: async (read) => {
       if (key === undefined) return { kind: 'unavailable', reason: NO_KEY }
 
-      const seconds = secondsOf(read)
-      const timer = AbortSignal.timeout((seconds + ABORT_GRACE_SECONDS) * 1000)
-      const signal = AbortSignal.any([read.signal, timer])
+      const answer = await readOnce({ ...read, key })
+      if (answer.kind !== 'selector-missed') return answer
+      if (read.selector === undefined) return { kind: 'unavailable', reason: NO_CONTENT }
 
-      let response: Response
-      try {
-        response = await fetcher(`${ENDPOINT}${read.url}`, {
-          headers: headersOf({ ...read, key }),
-          signal,
-        })
-      } catch (error) {
-        if (timer.aborted)
-          return { kind: 'unavailable', reason: 'Jina did not answer the read in time.' }
-        if (read.signal.aborted)
-          return { kind: 'unavailable', reason: 'the operator interrupted the read.' }
-        return { kind: 'unavailable', reason: `could not reach Jina reader: ${messageOf(error)}` }
-      }
-
-      return await answeredOf({ response, url: read.url })
+      const whole = await readOnce({ ...read, key, selector: undefined })
+      if (whole.kind === 'selector-missed') return { kind: 'unavailable', reason: NO_CONTENT }
+      if (whole.kind !== 'page') return whole
+      return { ...whole, note: selectorMissNoteOf(read.selector) }
     },
   }
 }

@@ -17,12 +17,16 @@ import { NOW, runId, threadId } from './support'
 const log = (bodies: RecordEventBody[]) =>
   chainEvents({ threadId, runId, epoch: 1, at: NOW, bodies })
 
-const started = (wakeId: string, sleptForMs?: number): RecordEventBody => ({
+const started = (
+  wakeId: string,
+  extra: { sleptForMs?: number; wakeStartedAt?: string } = {},
+): RecordEventBody => ({
   type: 'sandbox-wake-started',
   wakeId,
   provider: 'agent37',
   instanceId: '6dg87v4hva',
-  ...(sleptForMs === undefined ? {} : { sleptForMs }),
+  ...(extra.sleptForMs === undefined ? {} : { sleptForMs: extra.sleptForMs }),
+  ...(extra.wakeStartedAt === undefined ? {} : { wakeStartedAt: extra.wakeStartedAt }),
 })
 
 const ended = (wakeId: string, outcome: ESandboxWakeOutcome): RecordEventBody => ({
@@ -52,9 +56,16 @@ describe('sandbox wake events', () => {
   })
 
   it('carries how long the sandbox slept before the wake', () => {
-    const wakes = sandboxWakesOf(log([started('w1', 26_780_000)]))
+    const wakes = sandboxWakesOf(log([started('w1', { sleptForMs: 26_780_000 })]))
     expect(wakes[0]?.sleptForMs).toBe(26_780_000)
     expect(sandboxWakesOf(log([started('w2')]))[0]?.sleptForMs).toBeUndefined()
+  })
+
+  it('starts the wake at the recorded wake start, before the record was written', () => {
+    const wakeStartedAt = '2026-12-01T14:13:39.233Z'
+    const [wake] = sandboxWakesOf(log([started('w1', { wakeStartedAt })]))
+    expect(wake?.startedAt).toBe(wakeStartedAt)
+    expect(sandboxWakesOf(log([started('w1')]))[0]?.startedAt).toBe(NOW)
   })
 
   it('keeps the failure reason and report', () => {

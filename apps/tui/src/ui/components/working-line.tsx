@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { backgroundWaitLabel, type BackgroundWork } from '@dltech/atlas-client/crew'
+import { sandboxWaitLabelOf } from '@dltech/atlas-client/stream'
 import { useClickRegion } from '../hooks/use-click-region'
 import { EKeyGroup, EKeyLayer, useKeyBindings } from '../keys'
 import { retryLabel, type RetryWait } from '../retry-countdown'
@@ -35,6 +36,7 @@ export function WorkingLine(props: {
   lastSeenAt?: number | null | undefined
   /** When the reconnect began, held above this mount. See `WaitingLine`'s `since`. */
   since?: number | null | undefined
+  sandboxSince?: string | null | undefined
   reconnectingAs?: string | undefined
 }): React.ReactNode {
   const { retry } = props
@@ -117,9 +119,13 @@ export function WorkingLine(props: {
   }
 
   if (verb === EWorkingVerb.WaitingForSandbox || verb === EWorkingVerb.WakingSandbox) {
+    const since = props.sandboxSince ?? null
+    const waking = verb === EWorkingVerb.WakingSandbox
+    const label =
+      since === null ? verb : (): string => sandboxWaitLabelOf({ waking, since, now: Date.now() })
     return (
       <box flexDirection="column">
-        <ShimmerLine label={verb} base={theme.warn} />
+        <ShimmerLine label={label} base={theme.warn} />
       </box>
     )
   }

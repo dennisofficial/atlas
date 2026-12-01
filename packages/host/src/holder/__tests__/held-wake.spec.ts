@@ -148,6 +148,7 @@ describe('awaitSandboxWake', () => {
         wakeId: 'wake-7',
         provider: 'agent37',
         instanceId: 'inst-1',
+        wakeStartedAt: new Date(START_MS).toISOString(),
       },
     ])
     expect(result).toBeUndefined()
@@ -280,7 +281,12 @@ describe('awaitSandboxWake', () => {
     rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
     await flush()
     expect(rig.appended).toEqual([
-      { type: 'sandbox-wake-started', wakeId: 'wake-7', provider: 'agent37' },
+      {
+        type: 'sandbox-wake-started',
+        wakeId: 'wake-7',
+        provider: 'agent37',
+        wakeStartedAt: new Date(START_MS).toISOString(),
+      },
     ])
     rig.finishWake(ELastWake.Ok)
     rig.settle({ ok: true })
@@ -315,6 +321,7 @@ describe('awaitSandboxWake', () => {
       provider: 'agent37',
       instanceId: 'inst-1',
       sleptForMs,
+      wakeStartedAt: new Date(START_MS).toISOString(),
     })
     rig.clock.advance(60_000)
     rig.finishWake(ELastWake.Failed)
@@ -345,6 +352,7 @@ describe('awaitSandboxWake', () => {
           wakeId: 'wake-7',
           provider: 'agent37',
           instanceId: 'inst-1',
+          wakeStartedAt: new Date(START_MS).toISOString(),
         },
       ])
       rig.finishWake(ELastWake.Ok)

@@ -167,6 +167,18 @@ describe('WebFetchTool', () => {
     )
   })
 
+  it('shows the note the reader gives with its page', async () => {
+    const note = 'The selector main matched nothing on this page, so the whole page is shown.'
+    const { reader } = readerOf({ kind: 'page', page: pageOf(), note })
+    const tool = new WebFetchTool({ reader })
+
+    const outcome = await invoke(tool, { url: 'https://example.com/doc', selector: 'main' })
+
+    expect(outcome.ok).toBe(true)
+    expect(String(outcome.modelText).startsWith(note)).toBe(true)
+    expect(String(outcome.modelText)).toContain('line two with atlas')
+  })
+
   it('reports a Jina failure about the target without running the direct fetch', async () => {
     const { reader } = readerOf({
       kind: 'failed',

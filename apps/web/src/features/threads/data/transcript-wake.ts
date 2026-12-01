@@ -20,7 +20,9 @@ export const wakeNoticeFieldsOf = (entry: SandboxWakeEntry): Omit<NoticeItem, 'k
   title: entry.text,
   body: bodyOf(entry),
   tone: TONE[entry.state],
-  ...(entry.state === ESandboxWakeState.Waking ? { working: true } : {}),
+  ...(entry.state === ESandboxWakeState.Waking
+    ? { working: true, wakeStartedAt: entry.startedAt }
+    : {}),
   ...(entry.report === undefined || entry.report === ''
     ? {}
     : { copy: { label: COPY_REPORT, text: entry.report } }),

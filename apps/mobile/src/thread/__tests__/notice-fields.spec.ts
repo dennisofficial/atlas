@@ -5,10 +5,16 @@ import {
   EEntryKind,
   type OperatorRequestEntry,
   type SandboxWakeEntry,
+  type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
 import { ESandboxWakeState } from '@dltech/atlas-core'
 
-import { ENoticeTone, noticeFieldsOf } from '../notice-fields'
+import { ENoticeTone, noticeFieldsOf, type NoticeFields } from '../notice-fields'
+
+const NOW = Date.parse('2026-11-30T10:00:12.000Z')
+
+const fieldsOf = (entry: TranscriptEntry): NoticeFields | null =>
+  noticeFieldsOf({ entry, now: NOW })
 
 const requestOf = (extra: Partial<OperatorRequestEntry> = {}): OperatorRequestEntry => ({
   kind: EEntryKind.OperatorRequest,
@@ -23,11 +29,11 @@ const requestOf = (extra: Partial<OperatorRequestEntry> = {}): OperatorRequestEn
 
 describe('noticeFieldsOf for an operator request', () => {
   it('stays off the transcript while the request is pending', () => {
-    expect(noticeFieldsOf(requestOf())).toBeNull()
+    expect(fieldsOf(requestOf())).toBeNull()
   })
 
   it('turns a delivered answer into a quiet notice', () => {
-    expect(noticeFieldsOf(requestOf({ state: 'delivered' }))).toEqual({
+    expect(fieldsOf(requestOf({ state: 'delivered' }))).toEqual({
       title: 'The operator answered',
       body: 'Paste the login code',
       tone: ENoticeTone.Quiet,
@@ -35,7 +41,7 @@ describe('noticeFieldsOf for an operator request', () => {
   })
 
   it('turns a failed delivery into a failed notice carrying the reason', () => {
-    expect(noticeFieldsOf(requestOf({ state: 'failed', reason: 'the shell is gone' }))).toEqual({
+    expect(fieldsOf(requestOf({ state: 'failed', reason: 'the shell is gone' }))).toEqual({
       title: "Could not deliver the operator's value",
       body: 'the shell is gone',
       tone: ENoticeTone.Failed,
@@ -43,7 +49,7 @@ describe('noticeFieldsOf for an operator request', () => {
   })
 
   it('says the session stopped waiting when the request was abandoned', () => {
-    expect(noticeFieldsOf(requestOf({ state: 'abandoned' }))).toMatchObject({
+    expect(fieldsOf(requestOf({ state: 'abandoned' }))).toMatchObject({
       title: 'The session stopped waiting for your answer',
       tone: ENoticeTone.Quiet,
     })
@@ -66,8 +72,8 @@ const wakeOf = (extra: Partial<SandboxWakeEntry> = {}): SandboxWakeEntry => ({
 
 describe('noticeFieldsOf for a sandbox wake', () => {
   it('shows a working row while the wake runs', () => {
-    expect(noticeFieldsOf(wakeOf())).toEqual({
-      title: 'Waking sandbox…',
+    expect(fieldsOf(wakeOf())).toEqual({
+      title: 'Waking sandbox… 12 s',
       body: '',
       tone: ENoticeTone.Quiet,
       working: true,
@@ -76,7 +82,7 @@ describe('noticeFieldsOf for a sandbox wake', () => {
 
   it('shows an ok row once the sandbox woke', () => {
     expect(
-      noticeFieldsOf(
+      fieldsOf(
         wakeOf({
           text: 'Woke sandbox in 89 s',
           state: ESandboxWakeState.Ready,
@@ -88,7 +94,7 @@ describe('noticeFieldsOf for a sandbox wake', () => {
 
   it('carries the reason and a copyable report when the wake failed', () => {
     expect(
-      noticeFieldsOf(
+      fieldsOf(
         wakeOf({
           text: 'Sandbox wake failed',
           state: ESandboxWakeState.Failed,
@@ -106,9 +112,7 @@ describe('noticeFieldsOf for a sandbox wake', () => {
 
   it('marks an interrupted wake as attention', () => {
     expect(
-      noticeFieldsOf(
-        wakeOf({ text: 'Sandbox wake interrupted', state: ESandboxWakeState.Interrupted }),
-      ),
+      fieldsOf(wakeOf({ text: 'Sandbox wake interrupted', state: ESandboxWakeState.Interrupted })),
     ).toMatchObject({ tone: ENoticeTone.Attention })
   })
 })

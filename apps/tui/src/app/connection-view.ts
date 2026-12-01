@@ -11,6 +11,7 @@ export type ConnectionView = {
   waitingForSandbox: boolean
   wakingSandbox: boolean
   stale: boolean
+  sandboxSince: string | null
 }
 
 const ASLEEP = new Set<ESandboxStatus>([ESandboxStatus.Sleeping, ESandboxStatus.Waking])
@@ -33,5 +34,7 @@ export const connectionViewOf = (args: {
       args.status?.state === ESessionStatus.WaitingForSandbox &&
       args.status.reason === SANDBOX_WAKE_REASON,
     stale: args.connection === ESessionConnection.CatchingUp,
+    sandboxSince:
+      args.status?.state === ESessionStatus.WaitingForSandbox ? (args.status.since ?? null) : null,
   }
 }
