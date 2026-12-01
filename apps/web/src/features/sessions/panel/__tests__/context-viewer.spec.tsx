@@ -142,6 +142,17 @@ describe('SessionContextViewer', () => {
     expect(container.textContent).toContain('# Big title')
   })
 
+  it('shows an image centred with zoom controls', async () => {
+    const { container, view } = await mountViewer()
+    await view('shot.png')
+
+    const stage = container.querySelector('[data-image-zoom-stage]')
+    expect(stage?.className).toContain('items-center')
+    expect(stage?.className).toContain('justify-center')
+    expect(stage?.querySelector('img')?.getAttribute('src')).toBe('https://signed.test/shot')
+    expect(container.querySelector('[role="toolbar"][aria-label="Zoom"]')).not.toBeNull()
+  })
+
   it('closes from the close button', async () => {
     const { container, view } = await mountViewer()
     await view('plan.md')

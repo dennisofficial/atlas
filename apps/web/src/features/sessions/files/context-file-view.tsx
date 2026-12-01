@@ -4,6 +4,7 @@ import { ArrowLeftIcon, DownloadIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { CodeViewer } from '@dltech/atlas-ui/ai/code-viewer'
+import { ImageZoom } from '@dltech/atlas-ui/ai/image-zoom'
 import { Button, buttonVariants } from '@dltech/atlas-ui/components/button'
 import { languageOfPath } from '@dltech/atlas-ui/lib/language-of-path'
 
@@ -38,16 +39,7 @@ function TextBody(props: { path: string; content: string; rendered: boolean }) {
 }
 
 function ImageBody(props: { file: Extract<ContextMirrorFile, { type: 'image' }> }) {
-  return (
-    <>
-      {/* biome-ignore lint/performance/noImgElement: next/image cannot optimize a presigned R2 URL */}
-      <img
-        src={props.file.url}
-        alt={props.file.path}
-        className="mx-auto max-h-full max-w-full object-contain"
-      />
-    </>
-  )
+  return <ImageZoom src={props.file.url} alt={props.file.path} />
 }
 
 function BinaryBody(props: { file: Extract<ContextMirrorFile, { type: 'binary' }> }) {
@@ -63,14 +55,14 @@ function BinaryBody(props: { file: Extract<ContextMirrorFile, { type: 'binary' }
 
 function VideoBody(props: { file: Extract<ContextMirrorFile, { type: 'video' }> }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div data-media-stage className="flex h-full min-h-0 items-center justify-center">
       {/* biome-ignore lint/a11y/useMediaCaption: a mirrored context file carries no caption track */}
       <video
         src={props.file.url}
         controls
         preload="metadata"
         playsInline
-        className="mx-auto min-h-0 max-w-full flex-1 object-contain"
+        className="max-h-full max-w-full object-contain"
       />
     </div>
   )
@@ -78,9 +70,9 @@ function VideoBody(props: { file: Extract<ContextMirrorFile, { type: 'video' }> 
 
 function AudioBody(props: { file: Extract<ContextMirrorFile, { type: 'audio' }> }) {
   return (
-    <div className="flex h-full items-center">
+    <div data-media-stage className="flex h-full items-center justify-center">
       {/* biome-ignore lint/a11y/useMediaCaption: a mirrored context file carries no caption track */}
-      <audio src={props.file.url} controls className="w-full" />
+      <audio src={props.file.url} controls className="w-full max-w-xl" />
     </div>
   )
 }
