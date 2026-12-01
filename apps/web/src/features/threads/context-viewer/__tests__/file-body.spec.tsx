@@ -25,6 +25,16 @@ const renderInto = async (node: ReactNode) => {
 const loadedText = (content: string) =>
   ({ state: 'ready', file: { type: 'text', content, truncated: false } }) as const
 
+const clickLink = async (host: HTMLElement, text: string): Promise<boolean> => {
+  const link = [...host.querySelectorAll('a')].find((anchor) => anchor.textContent === text)
+  if (link === undefined) throw new Error(`no link named ${text}`)
+  let prevented = true
+  await act(async () => {
+    prevented = !link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  })
+  return prevented
+}
+
 describe('FileBody', () => {
   it('renders markdown as formatted content when asked to', async () => {
     const { host, unmount } = await renderInto(
@@ -53,6 +63,107 @@ describe('FileBody', () => {
     const frame = host.querySelector('iframe')
     expect(frame?.getAttribute('srcdoc')).toBe('<h1>Hello</h1>')
     expect(frame?.getAttribute('sandbox')).toBe('allow-scripts')
+    await unmount()
+  })
+
+  it('opens a relative file link through the callback and keeps the page', async () => {
+    const opened: string[] = []
+    const { host, unmount } = await renderInto(
+      <FileBody
+        path="artifacts/cpu-benchmark.md"
+        loaded={loadedText('Read the [audit](../evidence/audit.json).')}
+        marks={[]}
+        rendered={ERenderKind.Markdown}
+        onFileLink={(path) => opened.push(path)}
+      />,
+    )
+
+    expect(await clickLink(host, 'audit')).toBe(true)
+    expect(opened).toEqual(['evidence/audit.json'])
+    await unmount()
+  })
+
+  it('leaves an external link and a fragment to the page', async () => {
+    const opened: string[] = []
+    const { host, unmount } = await renderInto(
+      <FileBody
+        path="report.md"
+        loaded={loadedText('[site](https://example.com) and [top](#summary)')}
+        marks={[]}
+        rendered={ERenderKind.Markdown}
+        onFileLink={(path) => opened.push(path)}
+      />,
+    )
+
+    expect(await clickLink(host, 'site')).toBe(false)
+    expect(await clickLink(host, 'top')).toBe(false)
+    expect(opened).toEqual([])
+    await unmount()
+  })
+
+  it('opens a bare relative link from the file directory', async () => {
+    const opened: string[] = []
+    const { host, unmount } = await renderInto(
+      <FileBody
+        path="artifacts/cpu-benchmark.md"
+        loaded={loadedText('[audit](audit.json)')}
+        marks={[]}
+        rendered={ERenderKind.Markdown}
+        onFileLink={(path) => opened.push(path)}
+      />,
+    )
+
+    expect(await clickLink(host, 'audit')).toBe(true)
+    expect(opened).toEqual(['artifacts/audit.json'])
+    await unmount()
+  })
+
+  it('stops a link that walks past the scope root', async () => {
+    const opened: string[] = []
+    const { host, unmount } = await renderInto(
+      <FileBody
+        path="docs/guide.md"
+        loaded={loadedText('[secret](../../secret.md)')}
+        marks={[]}
+        rendered={ERenderKind.Markdown}
+        onFileLink={(path) => opened.push(path)}
+      />,
+    )
+
+    expect(await clickLink(host, 'secret')).toBe(true)
+    expect(opened).toEqual([])
+    await unmount()
+  })
+
+  it('stops a local link with no file target', async () => {
+    const opened: string[] = []
+    const { host, unmount } = await renderInto(
+      <FileBody
+        path="docs/guide.md"
+        loaded={loadedText('[folder](/docs/) and [root](/)')}
+        marks={[]}
+        rendered={ERenderKind.Markdown}
+        onFileLink={(path) => opened.push(path)}
+      />,
+    )
+
+    expect(await clickLink(host, 'folder')).toBe(true)
+    expect(await clickLink(host, 'root')).toBe(true)
+    expect(opened).toEqual(['docs'])
+    await unmount()
+  })
+
+  it('keeps the default link behavior when no file callback is given', async () => {
+    const { host, unmount } = await renderInto(
+      <FileBody
+        path="docs/guide.md"
+        loaded={loadedText('[notes](./notes.md)')}
+        marks={[]}
+        rendered={ERenderKind.Markdown}
+      />,
+    )
+
+    expect(await clickLink(host, 'notes')).toBe(false)
     await unmount()
   })
 })

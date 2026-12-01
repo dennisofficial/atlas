@@ -92,6 +92,7 @@ export * from './media/media-ref'
 
 export * from './files/native'
 export * from './files/fuzzy-path-match'
+export * from './files/file-link'
 export * from './images/attached'
 export * from './images/delivery'
 export * from './images/limits'

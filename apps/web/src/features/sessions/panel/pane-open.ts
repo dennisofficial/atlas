@@ -1,4 +1,7 @@
+import { fileLinkOf } from '@dltech/atlas-core'
+
 import type { CheckoutOption } from '../checkouts/checkout-options'
+import { ESessionFileKind, type SessionFileTarget } from './context-viewer-state'
 
 export enum EPaneOpen {
   Changes = 'changes',
@@ -51,4 +54,43 @@ export const checkoutPathOf = (args: {
     .sort((left, right) => right.root.length - left.root.length)[0]
   if (match === undefined) return undefined
   return { checkoutId: match.option.id, path: args.path.slice(match.root.length + 1) }
+}
+
+const decodedPathOf = (href: string): string | undefined => {
+  const link = fileLinkOf({ href, path: '' })
+  if (link === undefined || link === null) return undefined
+  try {
+    return decodeURIComponent(href.split('#')[0]?.split('?')[0] ?? '')
+  } catch {
+    return undefined
+  }
+}
+
+const normalizedPathOf = (path: string): string | undefined => {
+  const link = fileLinkOf({ href: path, path: '' })
+  return link === undefined || link === null ? undefined : link.path
+}
+
+export const sessionFileTargetOf = (args: {
+  href: string
+  sessionId: string
+  options: readonly CheckoutOption[]
+  selectedId: string | undefined
+}): SessionFileTarget | undefined => {
+  const path = decodedPathOf(args.href)
+  if (path === undefined) return undefined
+
+  const context = contextPathOf({ path, sessionId: args.sessionId })
+  if (context !== undefined) {
+    const contextPath = normalizedPathOf(context)
+    return contextPath === undefined
+      ? undefined
+      : { kind: ESessionFileKind.Context, path: contextPath }
+  }
+
+  const checkout = checkoutPathOf({ path, options: args.options, selectedId: args.selectedId })
+  if (checkout === undefined) return undefined
+  const checkoutPath = normalizedPathOf(checkout.path)
+  if (checkoutPath === undefined) return undefined
+  return { kind: ESessionFileKind.Workspace, checkoutId: checkout.checkoutId, path: checkoutPath }
 }

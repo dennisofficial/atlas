@@ -14,8 +14,9 @@ export function FileBody(props: {
   path: string
   marks: ReturnType<typeof lineMarksOf>
   rendered: ERenderKind | null
+  onFileLink?: (path: string) => void
 }) {
-  const { loaded, path, marks, rendered } = props
+  const { loaded, path, marks, rendered, onFileLink } = props
   if (loaded.state === 'loading') return <Notice>Reading file…</Notice>
   if (loaded.state === 'failed') return <Notice>File unavailable</Notice>
   if (loaded.file.type === 'refused') return <Notice>{loaded.file.reason}</Notice>
@@ -30,7 +31,12 @@ export function FileBody(props: {
             marks={marks}
           />
         ) : (
-          <RenderedFile kind={rendered} content={loaded.file.content} path={path} />
+          <RenderedFile
+            kind={rendered}
+            content={loaded.file.content}
+            path={path}
+            onFileLink={onFileLink}
+          />
         )}
       </div>
       {loaded.file.truncated ? <Notice>Truncated</Notice> : null}
