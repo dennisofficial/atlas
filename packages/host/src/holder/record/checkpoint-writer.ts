@@ -112,13 +112,6 @@ export class CheckpointWriter {
     const head = source.currentHead()
     if (state.atSeq !== head.seq || state.atSeq <= this.lastAtSeq) return
     const encoded = encodeHostStateWith({ state, sha256: nativeSha256Hex })
-    if ('oversize' in encoded) {
-      this.warnOnce({
-        key: 'oversize',
-        message: `the host state of ${this.args.threadId} is ${encoded.bytes} bytes; no checkpoint is written`,
-      })
-      return
-    }
     try {
       const result = await plane.writeCheckpoint({
         threadId: this.args.threadId,

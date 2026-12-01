@@ -1,17 +1,11 @@
 import { createHash } from 'node:crypto'
 
-import {
-  DEEP_ROW_DISTANCE,
-  KEPT_CHECKPOINT_ROWS,
-  MAX_CHECKPOINT_BYTES,
-  type LogHead,
-} from '@dltech/atlas-core'
+import { DEEP_ROW_DISTANCE, KEPT_CHECKPOINT_ROWS, type LogHead } from '@dltech/atlas-core'
 
 import { UnknownThreadError } from './errors'
 import type { CheckpointRow, CheckpointWrite, ControlTx, ThreadRow, ThreadSummaryRow } from './port'
 
 export enum ECheckpointRefusal {
-  Oversize = 'oversize',
   DigestMismatch = 'digest-mismatch',
   AheadOfHead = 'ahead-of-head',
   HashMismatch = 'hash-mismatch',
@@ -58,9 +52,6 @@ const refusalOf = async (params: {
 }): Promise<ECheckpointRefusal | undefined> => {
   const { tx, thread, row } = params
   const bytes = encoder.encode(row.state)
-  if (bytes.byteLength > MAX_CHECKPOINT_BYTES || row.stateBytes > MAX_CHECKPOINT_BYTES) {
-    return ECheckpointRefusal.Oversize
-  }
   if (createHash('sha256').update(bytes).digest('hex') !== row.digest)
     return ECheckpointRefusal.DigestMismatch
   if (row.atSeq < 1 || row.atSeq > thread.headSeq) return ECheckpointRefusal.AheadOfHead

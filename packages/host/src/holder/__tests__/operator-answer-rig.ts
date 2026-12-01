@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import {
+  loopStateOf,
   stampDrafts,
   toCallId,
   toEventId,
@@ -102,6 +103,7 @@ export type AnswerRigOptions = {
   kind?: 'input' | 'shell' | undefined
   drafts?: readonly EventDraft[] | undefined
   failure?: { code: ECallFailure; op: string } | undefined
+  loadLoops?: (() => Promise<void>) | undefined
 }
 
 export const answerRigOf = (options?: AnswerRigOptions) => {
@@ -134,13 +136,25 @@ export const answerRigOf = (options?: AnswerRigOptions) => {
       acked.push(key)
     },
   } as unknown as RemoteCalls
+  let loopsLoaded = options?.loadLoops === undefined
   const record = {
     append: async ({ drafts: added }: { drafts: readonly EventDraft[] }): Promise<never[]> => {
       appended.push(...added)
       drafts.push(...added)
       return []
     },
-    eventCache: () => ({ visibleLoopEvents: () => eventsOf(drafts) }),
+    eventCache: () => ({
+      loopState: () => loopStateOf({ events: eventsOf(drafts) }),
+      loopsReady: async () => {
+        await options?.loadLoops?.()
+        loopsLoaded = true
+      },
+      visibleLoopEvents: () => {
+        if (!loopsLoaded)
+          throw new Error('the record window below the claimed head is still loading')
+        return eventsOf(drafts)
+      },
+    }),
   } as unknown as SessionRecord
 
   return {

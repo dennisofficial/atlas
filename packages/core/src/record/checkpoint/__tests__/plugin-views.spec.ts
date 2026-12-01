@@ -52,7 +52,6 @@ const VERSION = foldKeyOf({ views: VIEWS })
 
 const roundTrip = (state: HostState): HostState => {
   const encoded = encodeHostState(state)
-  if ('oversize' in encoded) throw new Error('oversize')
   const decoded = decodeHostState({
     json: encoded.json,
     digest: encoded.digest,
