@@ -96,6 +96,7 @@ export type ToolOutcome =
       fileChanges?: readonly CapturedFileChange[] | undefined
       fileChangeFaults?: readonly QualityCoverageDiagnostic[] | undefined
       spanDetail?: ToolSpanDetail | undefined
+      discoveredTools?: readonly string[] | undefined
     }
   | {
       ok: false

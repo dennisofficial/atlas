@@ -33,6 +33,9 @@ export function resultDraft(args: {
       output: args.result.output,
       modelText: args.result.modelText,
       ...(args.result.modelParts === undefined ? {} : { modelParts: args.result.modelParts }),
+      ...(args.result.discoveredTools === undefined
+        ? {}
+        : { discoveredTools: args.result.discoveredTools }),
     }
   }
 

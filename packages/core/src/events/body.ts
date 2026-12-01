@@ -175,6 +175,7 @@ export type EventBody =
       modelParts?: readonly UserContentPart[] | undefined
       error?: { message: string } | undefined
       interrupted?: boolean | undefined
+      discoveredTools?: readonly string[] | undefined
       qualityReviews?: readonly CodeQualityReviewedBody[] | undefined
     }
   | {

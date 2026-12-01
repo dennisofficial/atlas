@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { z } from 'zod'
 
 import {
   deferredDeclarationsOf,
@@ -10,47 +9,8 @@ import {
   toolNamesByServerOf,
   toolSearchTextOf,
 } from '../deferred'
-import { EToolEffect, type ToolDeclaration } from '../tool'
-
-const declaration = (args: {
-  name: string
-  description?: string
-  deferred?: true
-  jsonSchema?: unknown
-  inputSchema?: z.ZodType
-}): ToolDeclaration => ({
-  name: args.name,
-  description: args.description ?? `${args.name} does something`,
-  effect: EToolEffect.Read,
-  inputSchema: args.inputSchema ?? z.object({ query: z.string() }),
-  ...(args.deferred === true ? { deferred: true as const } : {}),
-  ...(args.jsonSchema === undefined ? {} : { jsonSchema: args.jsonSchema }),
-})
-
-const exec = declaration({
-  name: 'mcp__posthog__exec',
-  description: 'run any PostHog command',
-  deferred: true,
-  jsonSchema: { type: 'object', properties: { command: { type: 'string' } } },
-})
-
-const meetings = declaration({
-  name: 'mcp__wispr-flow__search_meetings',
-  description: 'Search meetings and transcripts',
-  deferred: true,
-})
-
-const readFile = declaration({ name: 'read', description: 'Read a file' })
-
-const routine = declaration({ name: 'routine', description: 'Manage routines', deferred: true })
-
-const declarations = [readFile, exec, meetings, routine]
-
-const shownNamesOf = (text: string): readonly string[] =>
-  text
-    .split('\n\n')
-    .slice(1)
-    .map((block) => block.split('\n')[0] ?? '')
+import type { ToolDeclaration } from '../tool'
+import { declaration, declarations, readFile, shownNamesOf } from './discovery-fixtures'
 
 describe('the deferred filter', () => {
   it('drops deferred declarations from the model-facing list and keeps the order of the rest', () => {
@@ -110,21 +70,21 @@ describe('the deferred listing text', () => {
 })
 
 describe('tool_search text', () => {
-  it('matches a word from the description and renders the name, the description and the json schema', () => {
+  it('matches a word from the description and renders the name and the description without a schema', () => {
     const text = toolSearchTextOf({ declarations, query: 'posthog' })
 
-    expect(text).toContain('1 deferred tool matched:')
+    expect(text).toContain('1 deferred tool matched; callable on your next step:')
     expect(text).toContain('mcp__posthog__exec')
     expect(text).toContain('run any PostHog command')
-    expect(text).toContain('"command"')
+    expect(text).not.toContain('"command"')
     expect(text).not.toContain('mcp__wispr-flow__search_meetings')
   })
 
-  it('derives the schema when the declaration carries no json schema', () => {
+  it('names a match that carries no description beyond its declaration', () => {
     const text = toolSearchTextOf({ declarations, query: 'transcripts' })
 
     expect(text).toContain('mcp__wispr-flow__search_meetings')
-    expect(text).toContain('"query"')
+    expect(text).toContain('Search meetings and transcripts')
   })
 
   it('lists every deferred name by server for an empty query', () => {
@@ -146,7 +106,7 @@ describe('tool_search text', () => {
 
     const text = toolSearchTextOf({ declarations: many, query: 'documents' })
 
-    expect(text).toContain('7 deferred tools matched; the first 5:')
+    expect(text).toContain('7 deferred tools matched; the first 5 are callable on your next step:')
     expect(text).toContain('mcp__docs__tool_4')
     expect(text).not.toContain('mcp__docs__tool_5')
   })
@@ -179,7 +139,7 @@ describe('tool_search relevance', () => {
       query: 'list projects',
     })
 
-    expect(text).toContain('7 deferred tools matched; the first 5:')
+    expect(text).toContain('7 deferred tools matched; the first 5 are callable on your next step:')
     expect(shownNamesOf(text)[0]).toBe('list_projects')
     expect(shownNamesOf(text)).not.toContain('mcp__docs__search_4')
     expect(shownNamesOf(text)).not.toContain('mcp__docs__search_5')

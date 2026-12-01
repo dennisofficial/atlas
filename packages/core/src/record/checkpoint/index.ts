@@ -15,3 +15,4 @@ export {
 export type { LoopFold } from './folds/f02-loop'
 export { workspaceRecordOfFold } from './folds/f06-workspace'
 export type { PluginViewsFold } from './folds/f17-plugin-views'
+export type { ToolSelectionFold } from './folds/f18-tool-selection'
