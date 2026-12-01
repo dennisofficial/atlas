@@ -5,6 +5,10 @@
 // https://github.com/openai/codex/blob/main/codex-rs/codex-api/src/sse/responses.rs
 export const CODEX_TURN_STATE_HEADER = 'x-codex-turn-state'
 
+// ChatGPT derives prompt cache affinity from the Responses session-id header, separately from the
+// body prompt_cache_key: https://github.com/openai/codex/blob/997204b7f9e54013dd4881fe3091481ca21f6e4c/codex-rs/core/src/client.rs
+export const CODEX_SESSION_ID_HEADER = 'session-id'
+
 export const DEFAULT_TURN_STATE_LIMIT = 2000
 export const DEFAULT_TURN_STATE_TTL_MS = 60 * 60 * 1000
 
@@ -89,6 +93,7 @@ export function withCodexTurnState({
     const key = promptCacheKeyOf(init?.body)
     const known = key === undefined ? undefined : store.read({ key })
     const headers = new Headers(init?.headers)
+    if (key !== undefined) headers.set(CODEX_SESSION_ID_HEADER, key)
     if (known !== undefined) headers.set(CODEX_TURN_STATE_HEADER, known)
 
     const response = await fetch(input, init === undefined ? init : { ...init, headers })

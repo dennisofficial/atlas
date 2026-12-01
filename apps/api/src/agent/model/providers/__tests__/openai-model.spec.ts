@@ -170,11 +170,13 @@ describe('openai provider model', () => {
     await drain((await model.doStream(pinned)).stream)
 
     expect(http.requests[0]?.body).toMatchObject({ prompt_cache_key: 'thread-1' })
+    expect(http.requests[0]?.headers['session-id']).toBe('thread-1')
     expect(http.requests[0]?.headers['x-codex-turn-state']).toBeUndefined()
+    expect(http.requests[1]?.headers['session-id']).toBe('thread-1')
     expect(http.requests[1]?.headers['x-codex-turn-state']).toBe('ts-1')
   })
 
-  it('never sends a codex turn state on the api key path', async () => {
+  it('never sends codex turn state or a session id on the api key path', async () => {
     const http = fakeFetch([
       { body: STREAM, headers: { 'x-codex-turn-state': 'ts-1' } },
       { body: STREAM },
@@ -191,6 +193,10 @@ describe('openai provider model', () => {
     await drain((await model.doStream(pinned)).stream)
 
     expect(http.requests.map((request) => request.headers['x-codex-turn-state'])).toEqual([
+      undefined,
+      undefined,
+    ])
+    expect(http.requests.map((request) => request.headers['session-id'])).toEqual([
       undefined,
       undefined,
     ])
