@@ -1,10 +1,11 @@
 'use client'
 
-import { EAgentStatus } from '@dltech/atlas-core'
+import { EAgentStatus, isTeammateType } from '@dltech/atlas-core'
 import { EAgentDisplay } from '@dltech/atlas-ui/ai/agent-status'
+import { AgentMessage } from '@dltech/atlas-ui/ai/message'
 import { Subagent } from '@dltech/atlas-ui/ai/subagent'
 import { SubagentReports } from '@dltech/atlas-ui/ai/subagent-report'
-import { formatElapsed } from '@dltech/atlas-client/transcript'
+import { agentMessageCaption, formatElapsed, messageTimeOf } from '@dltech/atlas-client/transcript'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { spanMsOf } from '../data/clock-time'
@@ -80,5 +81,36 @@ export function ReportNotice({
       ]}
       onOpen={onOpenAgent ?? undefined}
     />
+  )
+}
+
+export function ReportMessage({
+  item,
+  now,
+  onOpenAgent,
+}: {
+  item: ReportItem
+  now: number
+  onOpenAgent: ((id: string) => void) | null
+}) {
+  const text = item.report ?? ''
+  const handleOpen = () => onOpenAgent?.(item.agentId)
+  const canOpen = onOpenAgent !== null && !isTeammateType(item.agentType)
+  return (
+    <AgentMessage
+      author="Atlas"
+      caption={agentMessageCaption(item)}
+      timestamp={messageTimeOf({ at: item.at, now })}
+      copyText={text}
+    >
+      <div className="flex flex-col items-start gap-2">
+        <TranscriptMarkdown>{text}</TranscriptMarkdown>
+        {canOpen ? (
+          <Button variant="ghost" size="xs" onClick={handleOpen}>
+            Open in Agents
+          </Button>
+        ) : null}
+      </div>
+    </AgentMessage>
   )
 }

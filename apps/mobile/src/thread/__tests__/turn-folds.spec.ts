@@ -166,6 +166,26 @@ describe('foldedRowsOf', () => {
     expect(foldedRowsOf({ rows, running: false, openFolds: NONE })).toEqual(rows)
   })
 
+  it('keeps an earlier answer folded and unhidden when a report arrives before the next answer', () => {
+    const report = message('report', 6, { report: true, caption: 'From explore (map the parser)' })
+    const rows = [
+      you('u1'),
+      work('a', 1),
+      message('first', 5),
+      report,
+      work('b', 7),
+      message('second', 11),
+    ]
+    expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
+      'u1',
+      'fold:first',
+      'first',
+      'report',
+      'fold:second',
+      'second',
+    ])
+  })
+
   it('splits runs at a report message and a notice', () => {
     const report = message('report', 3, { report: true })
     const notice: ThreadRow = {

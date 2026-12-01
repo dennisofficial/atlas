@@ -35,6 +35,7 @@ export type MessageRow = {
   command?: CommandRow | undefined
   sender?: string
   senderSessionId?: string | null
+  caption?: string
 }
 
 export type SessionNameOf = (sessionId: string) => string | undefined

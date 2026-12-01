@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { EAgentStatus, EKilledBy, EServiceStatus } from '@dltech/atlas-core'
 
-import { agentEndedLine } from '../agent-ended-line'
+import { agentEndedLine, agentMessageCaption } from '../agent-ended-line'
 import { serviceEndedLine } from '../service-ended-line'
 
 const service = (killedBy: EKilledBy) =>
@@ -52,5 +52,23 @@ describe('a stop line the operator reads', () => {
       expect(service(killedBy)).not.toContain('your request')
       expect(agent(killedBy)).not.toContain('your request')
     }
+  })
+})
+
+describe('the caption on a message from another agent', () => {
+  it('names a sub-agent by its type and intent', () => {
+    expect(agentMessageCaption({ agentType: 'explore', intent: 'map the parser' })).toBe(
+      'From explore (map the parser)',
+    )
+  })
+
+  it('names a teammate by its session title', () => {
+    expect(
+      agentMessageCaption({ agentType: 'teammate', intent: 'Rewrite: foundation contracts' }),
+    ).toBe('From Rewrite: foundation contracts')
+  })
+
+  it('falls back when a teammate has no title', () => {
+    expect(agentMessageCaption({ agentType: 'teammate', intent: '  ' })).toBe('From a teammate')
   })
 })

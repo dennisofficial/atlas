@@ -5,6 +5,7 @@ import { EAuthor, EEntryKind } from '@dltech/atlas-client/transcript'
 import { EOomScope } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ENoticeTone, ERowKind, rowsOf, senderLabelOf } from '../rows'
+import { sampleEntryOf } from './entry-samples'
 
 const commanded = (key: string, text: string, name: string): TranscriptEntry => ({
   kind: EEntryKind.OperatorSaid,
@@ -119,6 +120,58 @@ describe('rowsOf', () => {
     expect(peer.text).toBe('from the laptop')
     expect(senderLabelOf({ row: peer, sessionNameOf: () => 'Laptop' })).toBe('From Laptop')
     expect(senderLabelOf({ row: peer })).toBe('From another session')
+  })
+
+  it('renders a sub-agent report as an inbound message with its caption', () => {
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentReported],
+        key: 'r1',
+        report: 'found two parsers',
+        caption: 'From explore (map the parser)',
+      },
+    ])
+    expect(rows).toHaveLength(1)
+    const row = rows[0]
+    expect(row).toMatchObject({
+      kind: ERowKind.Message,
+      id: 'r1',
+      author: EMessageAuthor.Atlas,
+      text: 'found two parsers',
+      report: true,
+      streaming: false,
+      steer: false,
+      attachments: [],
+      caption: 'From explore (map the parser)',
+    })
+    if (row?.kind !== ERowKind.Message) return
+    expect(senderLabelOf({ row })).toBe('From explore (map the parser)')
+  })
+
+  it('renders a successful sub-agent ending with a report as an inbound message', () => {
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentEnded],
+        report: 'all done',
+        caption: 'From Teammate title',
+      },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      kind: ERowKind.Message,
+      text: 'all done',
+      report: true,
+      caption: 'From Teammate title',
+    })
+  })
+
+  it('keeps a failed sub-agent ending and an empty one as notices', () => {
+    const failed = rowsNow([
+      { ...sampleEntryOf[EEntryKind.AgentEnded], report: 'boom', failed: true },
+    ])
+    expect(failed[0]).toMatchObject({ kind: ERowKind.Notice, tone: ENoticeTone.Failed })
+    const empty = rowsNow([{ ...sampleEntryOf[EEntryKind.AgentEnded], report: '  ' }])
+    expect(empty[0]?.kind).toBe(ERowKind.Notice)
   })
 
   it('marks a consumed command row with the exact line the operator typed', () => {

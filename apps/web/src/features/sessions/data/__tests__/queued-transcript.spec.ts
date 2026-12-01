@@ -17,7 +17,7 @@ import { noticeEntriesOf } from '@dltech/atlas-client/transcript'
 
 import { EOutgoingPlacement, ESendState } from '@dltech/atlas-client/stream'
 
-import { ESegmentKind, ETurnKind, type Turn } from '@/features/threads/data/transcript-turns'
+import { ETurnKind, type Turn } from '@/features/threads/data/transcript-turns'
 import { noticeItemOf } from '@/features/threads/data/transcript-notices'
 
 import { optimisticUserItemsOf, queuedRowsOf } from '../queued-transcript'
@@ -167,7 +167,7 @@ describe('queuedRowsOf', () => {
     ])
   })
 
-  it('renders a message from another session as the agent turn it lands as', () => {
+  it('renders a message from another session as the From card it lands as', () => {
     const [row] = queuedRowsOf({
       pending: {
         pending: [
@@ -188,13 +188,8 @@ describe('queuedRowsOf', () => {
       sessionNameOf: (id) => (id === 'ses_2' ? 'Fix login' : undefined),
     })
 
-    const caption =
-      row?.turn.kind === ETurnKind.Agent
-        ? row.turn.segments.find((segment) => segment.kind === ESegmentKind.Message)
-        : undefined
-
-    expect(row?.turn.kind).toBe(ETurnKind.Agent)
-    expect(caption?.kind === ESegmentKind.Message ? caption.item.sender : undefined).toBe(
+    expect(row?.turn.kind).toBe(ETurnKind.AgentSaid)
+    expect(row?.turn.kind === ETurnKind.AgentSaid ? row.turn.item.sender : undefined).toBe(
       'From Fix login',
     )
     expect(row?.withdraw).toBeUndefined()

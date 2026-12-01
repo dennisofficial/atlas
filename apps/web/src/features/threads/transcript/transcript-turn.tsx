@@ -11,7 +11,7 @@ import { isSameTurn } from '../data/same-turn'
 import type { TranscriptSummarise } from '../data/use-summarise'
 import { turnFoldOf } from '../data/turn-fold'
 import { ESegmentKind, ETurnKind, type AgentTurn, type Turn } from '../data/transcript-turns'
-import { ReportNotice, SpawnCard } from './transcript-agents'
+import { ReportMessage, ReportNotice, SpawnCard } from './transcript-agents'
 import { TranscriptNotice } from './transcript-notice'
 import { TranscriptRequest } from './transcript-request'
 import { TranscriptSignIn } from './transcript-sign-in'
@@ -143,8 +143,21 @@ function TurnViewBody({
           queued={queued}
         />
       )
+    case ETurnKind.AgentSaid:
+      return (
+        <SegmentView
+          segment={{ kind: ESegmentKind.Message, id: turn.id, item: turn.item, final: true }}
+          now={now}
+          onOpenChanges={actions.openChanges}
+          resume={actions.resume}
+        />
+      )
     case ETurnKind.Report:
-      return <ReportNotice item={turn.item} onOpenAgent={actions.openAgent} />
+      return turn.item.failed ? (
+        <ReportNotice item={turn.item} onOpenAgent={actions.openAgent} />
+      ) : (
+        <ReportMessage item={turn.item} now={now} onOpenAgent={actions.openAgent} />
+      )
     case ETurnKind.Notice:
       return <TranscriptNotice item={turn.item} onChangePodSize={actions.openPodSize} />
     case ETurnKind.SignIn:
