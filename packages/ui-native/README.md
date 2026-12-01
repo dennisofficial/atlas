@@ -53,12 +53,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
   `IRenderDiagramArgs`, `{ source, closed }`, for a fenced block whose language is `mermaid`, so the
   app can draw a real diagram in place of the code. Without it, a mermaid fence draws as code.
   `onCopyCode` is the copy handler every fenced block offers; without it a code block shows no Copy button.
-- `CodeBlock` with `ICodeBlockProps`: a fenced code block with its language header, a Copy button in
-  that header and a horizontal scroll body. `onCopy` receives the raw fence source, never the language,
-  and the button becomes a check for two seconds once it resolves. A closed fence takes the shiki
-  github-light or github-dark token colors, the same as web; an open fence stays plain text until it
-  closes, and so does one over 20 000 characters or 1 000 lines. The body stays one selectable text, so
-  the native long-press selection still works.
+- `CodeBlock` with `ICodeBlockProps` and `IMdCodeBlock`: a fenced code block with its language header, a Copy button in that header and a horizontal scroll body. `onCopy` receives the raw fence source, never the language, and the button becomes a check for two seconds once it resolves. A closed fence takes the shiki github-light or github-dark token colors, the same as web; an open fence stays plain text until it closes, and so does one over 20 000 characters or 1 000 lines. The body stays one selectable text for native long-press selection.
 
 ### Draw an action or an entry
 
