@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { FolderTreeIcon } from 'lucide-react'
 
 import { EFilesRoot } from '@dltech/atlas-protocol'
@@ -11,14 +11,13 @@ import { useCheckoutChoice } from '../checkouts/checkout-choice-context'
 import { usePodHold } from '../data/use-pod-hold'
 import { usePodWake } from '../data/use-pod-wake'
 import { podReady, podAttached } from '../data/pod-attachment'
+import { ESessionFileKind } from '../panel/context-viewer-state'
 import { EPaneOpen, checkoutPathOf, contextPathOf } from '../panel/pane-open'
 import { useSessionPaneValue } from '../panel/pane-value'
 import { PodDisconnected } from '../panel/pod-disconnected'
 import { PodNotReady } from '../panel/pod-not-ready'
 import { useReadyDeadline } from '../data/use-ready-deadline'
-import { ContextFileView } from './context-file-view'
 import { FilesBody, Loading, Notice } from './files-body'
-import { useContextFile } from './use-context-file'
 
 const requestWake = (sessionId: string) => cloudCall(api.sessions.wake.mutate({ sessionId }))
 
@@ -32,10 +31,8 @@ export function FilesTab(
     readyDeadlineMs?: number
   } = {},
 ) {
-  const { sessionId, status, openRequest, consumeOpenRequest } = useSessionPaneValue()
+  const { sessionId, status, openRequest, consumeOpenRequest, fileViewer } = useSessionPaneValue()
   const { changes, options, selectedId, select } = useCheckoutChoice()
-  const [openPath, setOpenPath] = useState<string | undefined>(undefined)
-  const { contextPath, setContextPath } = useContextFile(sessionId)
   const handledOpen = useRef(0)
   const sourceOf = props.sourceOf ?? fileSource
   const source = useMemo(
@@ -45,13 +42,11 @@ export function FilesTab(
   const attached = podAttached(status)
   const ready = podReady(status)
   const { source: readySource, waking } = usePodReadySource({ source })
-  const requestedContextPath =
-    openRequest === undefined
-      ? undefined
-      : (contextPathOf({ path: openRequest.path, sessionId }) ??
-        (openRequest.kind === EPaneOpen.Context ? openRequest.path : undefined))
-  const shownContextPath = contextPath ?? requestedContextPath
-  const showingContext = shownContextPath !== undefined
+  const showingContext =
+    fileViewer.target?.kind === ESessionFileKind.Context ||
+    (openRequest !== undefined &&
+      (openRequest.kind === EPaneOpen.Context ||
+        contextPathOf({ path: openRequest.path, sessionId }) !== undefined))
   usePodHold({ sessionId, active: attached && !showingContext })
   const {
     state,
@@ -70,6 +65,8 @@ export function FilesTab(
     restartReady()
     wakePod()
   }, [restartReady, wakePod])
+  const viewerView = fileViewer.view
+  const viewerOpen = fileViewer.open
   useEffect(() => {
     if (openRequest === undefined) return
     if (openRequest.kind === EPaneOpen.Changes) return
@@ -78,7 +75,7 @@ export function FilesTab(
     if (context !== undefined || openRequest.kind === EPaneOpen.Context) {
       handledOpen.current = openRequest.id
       consumeOpenRequest(openRequest.id)
-      setContextPath(context ?? openRequest.path)
+      viewerView(context ?? openRequest.path)
       return
     }
     if (changes.status !== 'ready') return
@@ -86,9 +83,12 @@ export function FilesTab(
     handledOpen.current = openRequest.id
     consumeOpenRequest(openRequest.id)
     if (target === undefined) return
-    setContextPath(undefined)
     select(target.checkoutId)
-    setOpenPath(target.path)
+    viewerOpen({
+      kind: ESessionFileKind.Workspace,
+      checkoutId: target.checkoutId,
+      path: target.path,
+    })
   }, [
     openRequest,
     changes.status,
@@ -97,14 +97,23 @@ export function FilesTab(
     select,
     consumeOpenRequest,
     sessionId,
-    setContextPath,
+    viewerOpen,
+    viewerView,
   ])
-  const handleOpened = useCallback(() => setOpenPath(undefined), [])
-  const handleBack = useCallback(() => setContextPath(undefined), [setContextPath])
-
-  if (shownContextPath !== undefined) {
-    return <ContextFileView sessionId={sessionId} path={shownContextPath} onBack={handleBack} />
+  const selectedPath =
+    fileViewer.target?.kind === ESessionFileKind.Workspace &&
+    fileViewer.target.checkoutId === selectedId
+      ? fileViewer.target.path
+      : undefined
+  const handleSelectFile = (path: string) => {
+    if (selectedId === undefined) return
+    if (selectedPath === path) {
+      fileViewer.close()
+      return
+    }
+    viewerOpen({ kind: ESessionFileKind.Workspace, checkoutId: selectedId, path })
   }
+
   if (!attached)
     return <PodDisconnected tab="Files" state={state} message={wakeMessage} onWake={wakePod} />
   if (!ready && readyStalled) return <PodNotReady tab="Files" onRetry={handleRetryReady} />
@@ -137,8 +146,8 @@ export function FilesTab(
       source={readySource}
       podAwake={ready}
       waking={waking}
-      openPath={openPath}
-      onOpened={handleOpened}
+      selectedPath={selectedPath}
+      onSelectFile={handleSelectFile}
     />
   )
 }

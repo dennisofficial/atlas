@@ -37,6 +37,8 @@ export const SingleFile: Story = {
 
 export const Tree: Story = { args: { layout: 'tree' } }
 
+export const Flat: Story = { args: { layout: 'flat' } }
+
 export const TreeFileExpanded: Story = {
   args: {
     layout: 'tree',
@@ -75,9 +77,19 @@ export const CustomDiffBody: Story = {
   },
 }
 
+function SelectablePanel(args: ChangesPanelProps) {
+  const [selectedPath, setSelectedPath] = useState('packages/ui/src/ai/task-dock.tsx')
+  return <ChangesPanel {...args} selectedPath={selectedPath} onSelectFile={setSelectedPath} />
+}
+
+export const FileSelectedForHostViewer: Story = {
+  args: { layout: 'tree' },
+  render: (args) => <SelectablePanel {...args} />,
+}
+
 function InteractivePanel(args: ChangesPanelProps) {
   const [scope, setScope] = useState(args.scope)
-  const [layout, setLayout] = useState<ChangesLayout>('flat')
+  const [layout, setLayout] = useState<ChangesLayout>('tree')
   return (
     <ChangesPanel
       {...args}

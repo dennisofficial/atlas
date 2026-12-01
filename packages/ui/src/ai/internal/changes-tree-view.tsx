@@ -16,6 +16,8 @@ interface TreeViewProps {
   onToggleFile: (path: string) => void
   onToggleFolder: (path: string) => void
   renderDiff?: (file: ChangedFile) => ReactNode
+  selectedPath?: string
+  onSelectFile?: (path: string) => void
 }
 
 interface ChangeTreeRow {
@@ -89,6 +91,8 @@ export function ChangesTreeView({
   onToggleFile,
   onToggleFolder,
   renderDiff,
+  selectedPath,
+  onSelectFile,
 }: TreeViewProps) {
   return (
     <ul className="flex flex-col">
@@ -110,6 +114,8 @@ export function ChangesTreeView({
             showDir={false}
             depth={depth}
             renderDiff={renderDiff}
+            selectedPath={selectedPath}
+            onSelectFile={onSelectFile}
           />
         ),
       )}

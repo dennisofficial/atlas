@@ -1,16 +1,17 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { EChangeFileStatus } from '@dltech/atlas-protocol'
 import { act } from 'react'
 
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
-import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
-import { contextFileKey } from '../../data/context-files'
-import { SessionContextViewer } from '../context-viewer'
-import { useContextViewer } from '../context-viewer-state'
-import { SessionPaneProvider } from '../pane-value'
-import { paneValueFixture } from './fixture'
-
-const mounted: Array<() => void> = []
+import { ESessionFileKind } from '../context-viewer-state'
+import {
+  expectLeavesAfterAnimation,
+  mounted,
+  mountViewer,
+  viewed,
+  viewerOf,
+} from './context-viewer.fixture'
 
 beforeAll(() => {
   registerDom()
@@ -28,89 +29,10 @@ afterEach(async () => {
   window.localStorage.clear()
 })
 
-const PATHS = ['plan.md', 'docs/notes.md', 'heading.md']
-
-type Controls = { view: (path: string) => void; toggle: (path: string) => void }
-
-const mountViewer = async (args: { sessionId?: string; shown?: boolean } = {}) => {
-  const value = paneValueFixture(args.sessionId === undefined ? {} : { sessionId: args.sessionId })
-  const client = createTestQueryClient()
-  for (const path of PATHS) {
-    client.setQueryData(contextFileKey({ sessionId: value.sessionId, path }), {
-      file: {
-        type: 'text',
-        path,
-        content: path === 'heading.md' ? '# Big title' : `Body of ${path}`,
-        truncated: false,
-        bytes: 8,
-      },
-    })
-  }
-  client.setQueryData(contextFileKey({ sessionId: value.sessionId, path: 'shot.png' }), {
-    file: {
-      type: 'image',
-      path: 'shot.png',
-      mime: 'image/png',
-      bytes: 2048,
-      url: 'https://signed.test/shot',
-      downloadUrl: 'https://signed.test/shot-download',
-    },
-  })
-  const controls: Controls = { view: () => undefined, toggle: () => undefined }
-  function Host() {
-    const viewer = useContextViewer(value.sessionId)
-    controls.view = viewer.view
-    controls.toggle = viewer.toggle
-    return (
-      <SessionContextViewer
-        sessionId={value.sessionId}
-        path={viewer.path}
-        shown={args.shown ?? true}
-        onClose={viewer.close}
-      />
-    )
-  }
-  const { createRoot } = await import('react-dom/client')
-  const container = document.createElement('div')
-  document.body.append(container)
-  const root = createRoot(container)
-  mounted.push(() => {
-    root.unmount()
-    container.remove()
-  })
-  await act(async () =>
-    root.render(
-      <TestQueryProvider client={client}>
-        <SessionPaneProvider value={value}>
-          <Host />
-        </SessionPaneProvider>
-      </TestQueryProvider>,
-    ),
-  )
-  const view = (path: string) => act(async () => controls.view(path))
-  const toggle = (path: string) => act(async () => controls.toggle(path))
-  return { container, view, toggle }
-}
-
-const viewerOf = (container: HTMLElement) =>
-  container.querySelector('[data-session-context-viewer]')
-
-const expectLeavesAfterAnimation = async (container: HTMLElement) => {
-  const viewer = viewerOf(container)
-  expect(viewer?.hasAttribute('data-leaving')).toBe(true)
-  await act(async () => {
-    viewer?.dispatchEvent(new Event('animationend', { bubbles: true }))
-  })
-  expect(viewerOf(container)).toBeNull()
-}
-
-const viewed = (container: HTMLElement) =>
-  container.querySelector('[data-context-file]')?.getAttribute('data-context-file') ?? null
-
-describe('SessionContextViewer', () => {
+describe('SessionFileViewer', () => {
   it('shows nothing until a file is viewed', async () => {
     const { container } = await mountViewer()
-    expect(container.querySelector('[data-session-context-viewer]')).toBeNull()
+    expect(viewerOf(container)).toBeNull()
   })
 
   it('shows the viewed file and swaps to the next one in place', async () => {
@@ -217,13 +139,87 @@ describe('SessionContextViewer', () => {
     expect(container.querySelector('header [aria-label="Copy content"]')).toBeNull()
   })
 
-  it('stays hidden while the details card is hidden', async () => {
-    const { container, view } = await mountViewer({ shown: false })
+  it('stays open over the transcript while the details card is hidden', async () => {
+    const { container, view } = await mountViewer({ reserveDetails: false })
     await view('plan.md')
-    expect(container.querySelector('[data-session-context-viewer]')).toBeNull()
+    const viewer = viewerOf(container)
+    expect(viewer).not.toBeNull()
+    expect(viewer?.className.split(' ')).not.toContain('hidden')
+    expect(viewer?.className.split(' ')).toContain('right-3')
+    expect(viewer?.className).not.toContain('@min-[64rem]:right-[21.5rem]')
   })
 
-  it('reopens the viewed file on the next mount of the same session only', async () => {
+  it('reserves the details card width only while it is shown', async () => {
+    const { container, view } = await mountViewer({ reserveDetails: true })
+    await view('plan.md')
+    expect(viewerOf(container)?.className.split(' ')).toContain('right-3')
+    expect(viewerOf(container)?.className).toContain('@min-[64rem]:right-[21.5rem]')
+  })
+
+  it('stays visible at a mobile width instead of hiding itself', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 420
+    try {
+      const { container, view } = await mountViewer()
+      await view('plan.md')
+      const viewer = viewerOf(container)
+      expect(viewer).not.toBeNull()
+      expect(viewer?.className.split(' ')).not.toContain('hidden')
+    } finally {
+      window.innerWidth = width
+    }
+  })
+
+  it('switches between context, workspace and changed targets in one dialog', async () => {
+    const { container, view, open } = await mountViewer()
+    await view('plan.md')
+    expect(viewerOf(container)?.getAttribute('data-session-file-kind')).toBe('context')
+
+    await open({ kind: ESessionFileKind.Workspace, checkoutId: 'co-1', path: 'src/app.ts' })
+    expect(container.querySelectorAll('[data-session-file-viewer]')).toHaveLength(1)
+    expect(viewerOf(container)?.getAttribute('data-session-file-kind')).toBe('workspace')
+    expect(container.textContent).toContain('app.ts')
+
+    await open({
+      kind: ESessionFileKind.Changes,
+      checkoutId: 'co-1',
+      file: {
+        path: 'src/app.ts',
+        oldPath: null,
+        status: EChangeFileStatus.Deleted,
+        additions: 0,
+        deletions: 1,
+        binary: false,
+        size: 0,
+        baseHash: 'base',
+        currentHash: null,
+      },
+    })
+    expect(container.querySelectorAll('[data-session-file-viewer]')).toHaveLength(1)
+    expect(viewerOf(container)?.getAttribute('data-session-file-kind')).toBe('changes')
+    expect(container.textContent).toContain('Deleted file')
+  })
+
+  it('moves focus into the viewer and returns it to the opener on close', async () => {
+    const { container, view } = await mountViewer()
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+
+    await view('plan.md')
+    expect(document.activeElement).toBe(viewerOf(container))
+
+    await act(async () => {
+      container
+        .querySelector('[aria-label="Close file"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await expectLeavesAfterAnimation(container)
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
+  it('reopens the viewed context file on the next mount of the same session only', async () => {
     const first = await mountViewer({ sessionId: 'ses-a' })
     await first.view('plan.md')
     for (const unmount of mounted.splice(0)) await act(async () => unmount())
@@ -233,5 +229,15 @@ describe('SessionContextViewer', () => {
 
     const other = await mountViewer({ sessionId: 'ses-b' })
     expect(viewed(other.container)).toBeNull()
+  })
+
+  it('forgets the context file once a workspace target replaces it', async () => {
+    const first = await mountViewer({ sessionId: 'ses-c' })
+    await first.view('plan.md')
+    await first.open({ kind: ESessionFileKind.Workspace, checkoutId: 'co-1', path: 'src/app.ts' })
+    for (const unmount of mounted.splice(0)) await act(async () => unmount())
+
+    const again = await mountViewer({ sessionId: 'ses-c' })
+    expect(viewed(again.container)).toBeNull()
   })
 })

@@ -80,8 +80,7 @@ import { CommandListDialog } from './command-list-dialog'
 import { ConnectionLine } from './connection-line'
 import { RefusalRows } from './refusal-rows'
 import { SessionPreviewsProvider } from './panel/browser/previews-provider'
-import { SessionContextViewer } from './panel/context-viewer'
-import { useContextViewer } from './panel/context-viewer-state'
+import { SessionFileViewer } from './panel/context-viewer'
 import { SessionDetailsCard, detailsCardReserveOf } from './panel/details-card'
 import { COMPOSER_MORPH_CLASS } from './panel/details-morph'
 import { SessionCheckoutScope } from './panel/checkout-scope'
@@ -184,7 +183,6 @@ export function SessionView({ sessionId }: { sessionId: string }) {
       }),
     [snapshot.foldable, snapshot.connection],
   )
-  const viewer = useContextViewer(sessionId)
   const { panel, pane, openAgent, sheetOpenChange } = useSessionAgentWiring({
     sessionId,
     working,
@@ -199,6 +197,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
     snapshot,
     pane,
   })
+  const viewer = wiring.paneValue.fileViewer
   const previewOf = useCallback((hash: string) => mediaUrls.urlOf({ sessionId, hash }), [sessionId])
   const restoreAttachments = useCallback(
     (attachments: readonly Attachment[]) => {
@@ -379,10 +378,10 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                       onViewContextFile={viewer.toggle}
                     />
                     <div className="@container relative min-h-0 flex-1">
-                      <SessionContextViewer
+                      <SessionFileViewer
                         sessionId={sessionId}
-                        path={viewer.path}
-                        shown={pane.detailsShown}
+                        target={viewer.target}
+                        reserveDetails={pane.detailsShown}
                         onClose={viewer.close}
                       />
                       <div className={`h-full ${detailsCardReserveOf(pane.detailsShown)}`}>
