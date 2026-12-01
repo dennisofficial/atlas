@@ -388,7 +388,7 @@ visible-history mapping of P5) is an incremental step function. Its state is kep
 `(epoch, seq)`, advanced in the same transaction as the append, and resumed as checkpoint plus
 suffix. This generalizes P6: a view is a fold, and a fold always runs incrementally.
 
-The CP's own views (`SessionView`) follow that wording. A row carries a `foldKey`, the `sessionViewKeyOf` of the plugin views its plane folds, and a plane reuses a row only when it equals its own. The host's per-thread state does not: it is
+The CP's own views (`SessionView`) follow that wording. A row carries a `foldKey`, the `sessionViewKeyOf` of the plugin views its plane folds, and a plane uses a row as fold input only when that key equals its own. Sidebar reads retain the last readable core projection while a stale row rebuilds in the background; a missing or unreadable row remains unknown. The host's per-thread state does not: it is
 folded from blob-resolved events, which the append transaction does not have, and a state of up to
 1 MiB written on every append would break L2. So the holder writes a `ThreadCheckpoint` row at a
 threshold (500 events or 4 MiB), at turn end, at drain and before an idle release, never inside the

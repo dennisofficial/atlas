@@ -9,6 +9,7 @@ import {
 import { sessionSandboxStatusSchema } from '@dltech/atlas-protocol'
 
 import type { LeaseOps } from './lease-ops'
+import { decodeViewState } from './session-view-codec'
 import type {
   ControlDigestView,
   ControlSessionDigest,
@@ -71,9 +72,20 @@ const currentStateOf = (args: {
   pluginViews?: readonly PluginViewFold[] | undefined
 }): SessionViewState | undefined => {
   if (args.thread === undefined) return undefined
-  if (args.thread.headSeq === 0) return initialSessionViewState
+  if (args.view !== undefined && args.view.threadId !== args.thread.threadId) return undefined
   const cached = usableState({ view: args.view, pluginViews: args.pluginViews })
-  return cached !== undefined && cached.at === args.thread.headSeq ? cached : undefined
+  if (cached !== undefined && cached.at >= args.thread.headSeq) return cached
+  return args.thread.headSeq === 0 ? initialSessionViewState : undefined
+}
+
+const storedStateOf = (args: {
+  row: SessionDigestRow
+  view: SessionViewRow | undefined
+}): SessionViewState | undefined => {
+  const { view } = args
+  if (view === undefined || view.threadId !== args.row.mainThreadId) return undefined
+  const state = decodeViewState(view.state)
+  return state?.at === view.atSeq ? state : undefined
 }
 
 const staleViewsOf = (args: {
@@ -128,19 +140,29 @@ export const digestStatusOf = (args: {
     now: args.now,
   }).status
 
-const digestViewOf = (args: {
+type DigestViewInput = {
   state: SessionViewState
   live: boolean
   queuedSince: string | null
   pullRequest: TrackedPullRequestRow | undefined
   sandbox: ControlDigestView['sandbox']
   now: string
-}): ControlDigestView => {
+}
+
+const digestViewOf = (args: DigestViewInput): ControlDigestView => {
   return {
     status: digestStatusOf(args),
     primaryBranch: checkoutsOf(args.state.checkouts).primary?.branch ?? null,
     pullRequest: pullRequestViewOf(args.pullRequest),
     sandbox: args.sandbox,
+  }
+}
+
+const viewIfReadable = (args: DigestViewInput): ControlDigestView | null => {
+  try {
+    return digestViewOf(args)
+  } catch {
+    return null
   }
 }
 
@@ -188,23 +210,24 @@ export const withDigestViews = async (args: {
   const loopStartedAt = performance.now()
   const digests: ControlSessionDigest[] = []
   for (const row of rows) {
-    const state = currentStateOf({
-      view: views.get(row.sessionId),
-      thread: threads.get(row.mainThreadId),
-      pluginViews: args.pluginViews,
-    })
+    const viewRow = views.get(row.sessionId)
+    const thread = threads.get(row.mainThreadId)
+    const current = currentStateOf({ view: viewRow, thread, pluginViews: args.pluginViews })
+    const state =
+      current ?? (thread === undefined ? undefined : storedStateOf({ row, view: viewRow }))
     if (state === undefined) {
       digests.push({ ...row, view: null })
       continue
     }
-    const view = digestViewOf({
+    const input: DigestViewInput = {
       state,
       live: leases.get(row.sessionId)?.live ?? false,
       queuedSince: queuedSince.get(row.sessionId) ?? null,
       pullRequest: pullRequests.get(row.sessionId)?.[0],
       sandbox: sandboxOf(row),
       now: args.now,
-    })
+    }
+    const view = current === undefined ? viewIfReadable(input) : digestViewOf(input)
     digests.push({ ...row, view })
   }
   stats.phases.rowsMs = Math.round(performance.now() - loopStartedAt)
