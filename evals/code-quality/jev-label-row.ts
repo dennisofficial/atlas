@@ -186,6 +186,23 @@ export function itemOf({ row, state }: { row: JevLabelRow; state: string }): Jev
 
 export const formatJevLabelRow = ({ row }: { row: JevLabelRow }): string => JSON.stringify(row)
 
+export function sampleOf({ row }: { row: JevLabelRow }): JevLabelStratumSample {
+  return {
+    row: {
+      generationId: row.client_item_id,
+      traceId: row.source_trace_id,
+      scopeId: row.scope_id,
+      policyId: row.policy_id,
+      path: row.path,
+      verdict: row.verdict,
+      impact: row.jev_impact,
+      timestamp: row.timestamp,
+    },
+    stratum: row.stratum,
+    inclusionProbability: row.inclusion_probability,
+  }
+}
+
 export function parseJevLabelRows({ text }: { text: string }): readonly JevLabelRow[] {
   return text
     .split('\n')

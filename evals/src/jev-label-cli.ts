@@ -12,7 +12,7 @@ import {
   runJevLabel,
   summarizeJevLabelRows,
 } from '../code-quality/jev-label'
-import { formatJevLabelRow } from '../code-quality/jev-label-row'
+import { formatJevLabelRow, parseJevLabelRows, sampleOf } from '../code-quality/jev-label-row'
 import { createPosthogApi, POSTHOG_KEY_ENV } from '../code-quality/posthog-api'
 
 const JEV_LABEL_SPEC = {
@@ -25,6 +25,7 @@ const JEV_LABEL_SPEC = {
   '--policy': 'value',
   '--definition': 'value',
   '--rubric': 'value',
+  '--replay': 'value',
 } as const
 
 const DEFAULT_RUBRIC_URL = new URL('../code-quality/srp-label-rubric.md', import.meta.url)
@@ -57,7 +58,8 @@ export async function handleJevLabelCommand({
   env?: Record<string, string | undefined>
 }): Promise<number> {
   const args = parseArgs({ argv, spec: JEV_LABEL_SPEC })
-  const since = requireValue({ args, key: '--since' })
+  const replayPath = args.values['--replay']
+  const since = replayPath === undefined ? requireValue({ args, key: '--since' }) : ''
   const outDir = requireValue({ args, key: '--out-dir' })
   const rubricPath = args.values['--rubric'] ?? DEFAULT_RUBRIC_URL
   const rubric = await readFile(rubricPath, 'utf8')
@@ -65,6 +67,12 @@ export async function handleJevLabelCommand({
   const nearMiss = countOf({ raw: args.values['--near-miss'], key: '--near-miss' })
   const random = countOf({ raw: args.values['--random'], key: '--random' })
   const seed = args.values['--seed']
+  const replay =
+    replayPath === undefined
+      ? undefined
+      : parseJevLabelRows({ text: await readFile(replayPath, 'utf8') }).map((row) =>
+          sampleOf({ row }),
+        )
   const api = createPosthogApi({ apiKey: keyOf({ name: POSTHOG_KEY_ENV, env }) })
   const labeller = createGatewayLabeller({
     apiKey: keyOf({ name: JEV_LABEL_GATEWAY_KEY_ENV, env }),
@@ -76,6 +84,7 @@ export async function handleJevLabelCommand({
     since,
     rubric,
     models,
+    ...(replay === undefined ? {} : { replay }),
     policyId: args.values['--policy'] ?? JEV_LABEL_DEFAULT_POLICY_ID,
     scoreDefinitionId: args.values['--definition'] ?? JEV_LABEL_SCORE_DEFINITION_ID,
     ...(nearMiss === undefined ? {} : { nearMiss }),

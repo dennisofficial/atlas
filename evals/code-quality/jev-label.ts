@@ -6,6 +6,7 @@ import {
   JEV_LABEL_DEFAULT_RANDOM,
   JEV_LABEL_DEFAULT_SEED,
   selectJevLabelSample,
+  type JevLabelStratumSample,
 } from './jev-label-sample'
 import { itemOf, labelSample, rowOf, type JevLabelItem, type JevLabelRow } from './jev-label-row'
 import { messageOf, type PosthogApi } from './posthog-api'
@@ -42,11 +43,41 @@ export async function runWithConcurrency<T, R>({
   return results
 }
 
+async function sampleRows({
+  api,
+  since,
+  scoreDefinitionId,
+  policyId,
+  nearMiss,
+  random,
+  seed,
+}: {
+  api: PosthogApi
+  since: string
+  scoreDefinitionId: string
+  policyId: string
+  nearMiss: number
+  random: number
+  seed: string
+}): Promise<readonly JevLabelStratumSample[]> {
+  const reviewed = await reviewedTraces({ api, scoreDefinitionId })
+  const frame = parseFrameRows({
+    rows: await api.hogql({ query: frameQuery({ since, policyId }) }),
+  })
+  return selectJevLabelSample({
+    rows: frame.filter((row) => !reviewed.has(row.traceId)),
+    nearMiss,
+    random,
+    seed,
+  })
+}
+
 export async function runJevLabel({
   api,
   labeller,
   since,
   rubric,
+  replay,
   scoreDefinitionId = JEV_LABEL_SCORE_DEFINITION_ID,
   policyId = JEV_LABEL_DEFAULT_POLICY_ID,
   nearMiss = JEV_LABEL_DEFAULT_NEAR_MISS,
@@ -60,6 +91,7 @@ export async function runJevLabel({
   labeller: JevLabeller
   since: string
   rubric: string
+  replay?: readonly JevLabelStratumSample[]
   scoreDefinitionId?: string
   policyId?: string
   nearMiss?: number
@@ -69,16 +101,9 @@ export async function runJevLabel({
   labelledAt?: string
   concurrency?: number
 }): Promise<JevLabelRun> {
-  const reviewed = await reviewedTraces({ api, scoreDefinitionId })
-  const frame = parseFrameRows({
-    rows: await api.hogql({ query: frameQuery({ since, policyId }) }),
-  })
-  const samples = selectJevLabelSample({
-    rows: frame.filter((row) => !reviewed.has(row.traceId)),
-    nearMiss,
-    random,
-    seed,
-  })
+  const samples =
+    replay ??
+    (await sampleRows({ api, since, scoreDefinitionId, policyId, nearMiss, random, seed }))
   const { states, faults } = await fetchVerifiedStates({
     api,
     generationIds: samples.map((sample) => sample.row.generationId),
