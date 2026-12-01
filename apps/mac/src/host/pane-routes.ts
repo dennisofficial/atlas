@@ -11,12 +11,14 @@ const RECT = z.object({
 
 const URL = z.string().min(1)
 
+const RADIUS = z.number().nonnegative().optional()
+
 const TARGET = { id: z.string().min(1).optional() }
 
 export const paneCommandSchema = z.discriminatedUnion('kind', [
-  z.object({ ...TARGET, kind: z.literal('show'), url: URL, rect: RECT }),
+  z.object({ ...TARGET, kind: z.literal('show'), url: URL, rect: RECT, radius: RADIUS }),
   z.object({ ...TARGET, kind: z.literal('hide') }),
-  z.object({ ...TARGET, kind: z.literal('setRect'), rect: RECT }),
+  z.object({ ...TARGET, kind: z.literal('setRect'), rect: RECT, radius: RADIUS }),
   z.object({ ...TARGET, kind: z.literal('navigate'), url: URL }),
   z.object({ ...TARGET, kind: z.literal('back') }),
   z.object({ ...TARGET, kind: z.literal('forward') }),

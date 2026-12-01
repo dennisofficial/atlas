@@ -139,4 +139,110 @@ describe('trackSlot', () => {
     expect(fake.listenerCount()).toBe(0)
     expect(fake.resizerCount()).toBe(0)
   })
+
+  describe('panel corners', () => {
+    const panelOf = (element: HTMLElement, radius: number) => {
+      const panel = document.createElement('div')
+      panel.style.overflow = 'hidden'
+      panel.style.overflowY = 'hidden'
+      panel.style.borderBottomLeftRadius = `${radius}px`
+      panel.append(element)
+      document.body.append(panel)
+      return panel
+    }
+
+    it('rounds only the bottom corners a panel clips, so the toolbar join stays square', () => {
+      const { element } = slotAt({
+        rect: { left: 10, top: 20, width: 400 },
+        layout: { width: 400, height: 300 },
+      })
+      panelOf(element, 14)
+      const target = frame()
+
+      trackSlot({
+        slot: element,
+        frameOf: () => target,
+        environment: fakeEnvironment().environment,
+      })
+
+      expect(target.style.borderBottomLeftRadius).toBe('14px')
+      expect(target.style.borderBottomRightRadius).toBe('14px')
+      expect(target.style.borderTopLeftRadius).toBe('0px')
+      expect(target.style.borderTopRightRadius).toBe('0px')
+    })
+
+    it('leaves a frame square in a panel that rounds nothing', () => {
+      const { element } = slotAt({
+        rect: { left: 10, top: 20, width: 400 },
+        layout: { width: 400, height: 300 },
+      })
+      panelOf(element, 0)
+      const target = frame()
+
+      trackSlot({
+        slot: element,
+        frameOf: () => target,
+        environment: fakeEnvironment().environment,
+      })
+
+      expect(target.style.borderBottomLeftRadius).toBe('0px')
+    })
+
+    it('scales a panel radius with the frame it draws', () => {
+      const { element } = slotAt({
+        rect: { left: 10, top: 20, width: 800 },
+        layout: { width: 400, height: 300 },
+      })
+      panelOf(element, 14)
+      const target = frame()
+
+      trackSlot({
+        slot: element,
+        frameOf: () => target,
+        environment: fakeEnvironment().environment,
+      })
+
+      expect(target.style.borderBottomLeftRadius).toBe('7px')
+    })
+
+    it('keeps a device preview rounded on every corner', () => {
+      const { element } = slotAt({
+        rect: { left: 10, top: 20, width: 400 },
+        layout: { width: 400, height: 300 },
+      })
+      const device = document.createElement('div')
+      device.dataset.slot = 'preview-stage-device'
+      device.style.overflow = 'hidden'
+      device.style.borderTopLeftRadius = '6px'
+      device.append(element)
+      document.body.append(device)
+      const target = frame()
+
+      trackSlot({
+        slot: element,
+        frameOf: () => target,
+        environment: fakeEnvironment().environment,
+      })
+
+      expect(target.style.borderTopLeftRadius).toBe('6px')
+      expect(target.style.borderTopRightRadius).toBe('6px')
+      expect(target.style.borderBottomLeftRadius).toBe('6px')
+    })
+
+    it('rounds a frame again when only the panel radius changed', () => {
+      const { element } = slotAt({
+        rect: { left: 10, top: 20, width: 400 },
+        layout: { width: 400, height: 300 },
+      })
+      const panel = panelOf(element, 14)
+      const target = frame()
+      const fake = fakeEnvironment()
+      trackSlot({ slot: element, frameOf: () => target, environment: fake.environment })
+
+      panel.style.borderBottomLeftRadius = '4px'
+      fake.resize()
+
+      expect(target.style.borderBottomLeftRadius).toBe('4px')
+    })
+  })
 })

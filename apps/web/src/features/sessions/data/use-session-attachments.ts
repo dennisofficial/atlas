@@ -39,6 +39,14 @@ export function useSessionAttachments({
     [media.remove, files.remove],
   )
 
+  const retry = useCallback(
+    (id: string) => {
+      media.retry(id)
+      files.retry(id)
+    },
+    [media.retry, files.retry],
+  )
+
   const clear = useCallback(() => {
     media.clear()
     files.clear()
@@ -66,6 +74,7 @@ export function useSessionAttachments({
     uploading: media.uploading || files.uploading,
     attach,
     remove,
+    retry,
     clear,
     restore,
     checkSendable,
@@ -73,6 +82,7 @@ export function useSessionAttachments({
       attachments,
       onAttachFiles: attach,
       onRemoveAttachment: remove,
+      onRetryAttachment: retry,
     },
   }
 }

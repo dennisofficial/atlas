@@ -8,10 +8,20 @@ export type StreamHandlerArgs = {
   holder: HandlerHolder
   scheduler: StreamScheduler
   clearWatchdog: (holder: HandlerHolder) => void
+  renews?: ((frame: StreamServerMessage) => boolean) | undefined
   onStall: () => void
   onFrame: (frame: StreamServerMessage) => void
   onFailure: (status: number | undefined) => void
   onEnd: () => void
+}
+
+export const clearWatchdog = (args: {
+  scheduler: StreamScheduler
+  holder: HandlerHolder
+}): void => {
+  if (args.holder.watchdog === undefined) return
+  args.scheduler.clearTimeout(args.holder.watchdog)
+  args.holder.watchdog = undefined
 }
 
 export const createStreamHandlers = (args: StreamHandlerArgs): StreamSubscriptionHandlers => {
@@ -30,7 +40,7 @@ export const createStreamHandlers = (args: StreamHandlerArgs): StreamSubscriptio
   return {
     handleFrame: (frame) => {
       if (!current()) return
-      watchdog()
+      if (args.renews?.(frame) ?? true) watchdog()
       args.onFrame(frame)
     },
     handleFailure: (status) => {

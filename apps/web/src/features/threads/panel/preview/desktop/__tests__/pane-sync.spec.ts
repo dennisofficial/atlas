@@ -61,6 +61,43 @@ describe('createPaneSync', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('clips the pane to the rounded bottom corner of the card that holds it', () => {
+    const { element } = slotAt(RECT)
+    const card = document.createElement('div')
+    card.style.overflow = 'hidden'
+    card.style.overflowY = 'hidden'
+    card.style.borderBottomLeftRadius = '14px'
+    card.append(element)
+    document.body.append(card)
+    const { sent, send } = recorder()
+    createPaneSync({ element, url: URL_A, send, environment: fakeEnvironment().environment })
+    expect(sent).toEqual([
+      { kind: 'show', url: URL_A, rect: { x: 512, y: 64, width: 704, height: 832 }, radius: 14 },
+    ])
+  })
+
+  it('sends a new radius when the card changes without moving the slot', async () => {
+    const { element } = slotAt(RECT)
+    const card = document.createElement('div')
+    card.style.overflow = 'hidden'
+    card.style.overflowY = 'hidden'
+    card.style.borderBottomLeftRadius = '14px'
+    card.append(element)
+    document.body.append(card)
+    const { sent, send } = recorder()
+    const fake = fakeEnvironment()
+    createPaneSync({ element, url: URL_A, send, environment: fake.environment })
+    card.style.borderBottomLeftRadius = '6px'
+    fake.resize()
+    fake.paint()
+    await settle()
+    expect(sent.at(-1)).toEqual({
+      kind: 'setRect',
+      rect: { x: 512, y: 64, width: 704, height: 832 },
+      radius: 6,
+    })
+  })
+
   it('follows a scrolled panel by remeasuring on scroll', async () => {
     const { element, place } = slotAt(RECT)
     const fake = fakeEnvironment()

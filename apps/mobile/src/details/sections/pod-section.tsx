@@ -18,9 +18,6 @@ import { space } from '@dltech/atlas-ui/tokens'
 import { StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
-import { EDetailsNavigation } from '../details-mode'
-import { useDetailsNavigation } from '../details-navigation'
-import { useDetailsNavigationMode } from '../use-details-mode'
 import { DetailsSection } from '../primitives/details-section'
 import { PodHeader } from './pod-header'
 import { POD_STOP_BODY, POD_STOP_TITLE, powerFailureTextOf } from './pod-model'
@@ -29,7 +26,6 @@ import { PodSizeMenu } from './pod-size-menu'
 import { EPodSizeTrigger } from './pod-size-menu-props'
 import { podSizeMenuOf } from './pod-size-menu-model'
 import { podSizeOptionsOf } from './pod-size-options'
-import { PodSizePage } from './pod-size-page'
 import { PodUsageView } from './pod-usage'
 import { usePodMetrics } from './use-pod-metrics'
 import { usePodPower } from './use-pod-power'
@@ -43,7 +39,6 @@ export type TPodSectionProps = {
 
 export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
   const { api } = useAuth()
-  const navigation = useDetailsNavigation()
   const base = podSectionViewOf({
     pod: status?.pod,
     live: status?.lease.live ?? false,
@@ -99,22 +94,6 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
   const diskPressable = !resizeDisabled && growOptions.length > 0
 
   const sizeOptions = podSizeOptionsOf({ section, diskBasisGb, diskSizeGb, growOptions })
-  const handleOpenSize = () => {
-    if (resizeDisabled) return
-    navigation.push({
-      title: 'Pod size',
-      render: () => (
-        <PodSizePage
-          shapes={sizeOptions.shapes}
-          currentShapeKey={sizeOptions.currentShapeKey}
-          disks={sizeOptions.disks}
-          onShape={resize.handleShape}
-          onGrow={resize.handleGrow}
-        />
-      ),
-    })
-  }
-  const native = useDetailsNavigationMode() === EDetailsNavigation.Native
   const sizeMenu = (trigger: EPodSizeTrigger) => (
     <PodSizeMenu
       menu={podSizeMenuOf(sizeOptions)}
@@ -135,12 +114,9 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
         <PodHeader
           flags={flags}
           running={running}
-          shape={section.shape}
-          sizeDisabled={resizeDisabled}
+          sizeMenu={sizeMenu(EPodSizeTrigger.Chip)}
           onStart={power.wake}
           onStop={power.sleep}
-          sizeMenu={native ? sizeMenu(EPodSizeTrigger.Chip) : undefined}
-          onOpenSize={handleOpenSize}
         />
         {section.powerError === undefined ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
@@ -174,8 +150,7 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
         ) : null}
         <PodUsageView
           usage={usage}
-          onPressDisk={diskPressable && !native ? handleOpenSize : undefined}
-          diskMenu={diskPressable && native ? sizeMenu(EPodSizeTrigger.Disk) : undefined}
+          diskMenu={diskPressable ? sizeMenu(EPodSizeTrigger.Disk) : undefined}
         />
         <PodResizeStatus
           resizeError={section.resizeError}

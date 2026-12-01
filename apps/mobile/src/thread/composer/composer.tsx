@@ -208,7 +208,12 @@ export const Composer = ({
       <GlassSurface style={styles.surface}>
         {status}
         {attachments === undefined ? null : (
-          <AttachmentChips held={attachments.held} onRemove={attachments.remove} />
+          <AttachmentChips
+            held={attachments.held}
+            onRemove={attachments.remove}
+            onRetry={attachments.retry}
+            retryDisabled={sending}
+          />
         )}
         {notice === null ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Destructive} style={styles.notice}>

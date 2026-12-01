@@ -1,64 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
-import { createPaneRegistry, PANE_TARGET_LIMIT, validCommand } from '../panes.js'
-
-const fakeView = (id) => {
-  const state = {
-    id,
-    url: '',
-    loads: [],
-    bounds: undefined,
-    visible: false,
-    history: [],
-    handlers: {},
-  }
-  const view = {
-    webContents: {
-      on: (name, handler) => {
-        state.handlers[name] = handler
-      },
-      getURL: () => state.url,
-      loadURL: (url) => {
-        state.loads.push(url)
-        state.url = url
-        return Promise.resolve()
-      },
-      close: () => state.history.push('close'),
-      navigationHistory: {
-        goBack: () => state.history.push('back'),
-        goForward: () => state.history.push('forward'),
-      },
-      reload: () => state.history.push('reload'),
-      stop: () => state.history.push('stop'),
-    },
-    setVisible: (visible) => {
-      state.visible = visible
-    },
-    setBounds: (rect) => {
-      state.bounds = rect
-    },
-  }
-  return { view, state }
-}
-
-const registryWith = (limit, extra = {}) => {
-  const made = new Map()
-  const released = []
-  const registry = createPaneRegistry({
-    create: (id) => {
-      const one = fakeView(id)
-      made.set(id, one)
-      return one.view
-    },
-    release: (view) => {
-      for (const [id, one] of made) if (one.view === view) released.push(id)
-    },
-    ...(limit === undefined ? {} : { limit }),
-    ...extra,
-  })
-  const at = (id) => made.get(id).state
-  return { registry, released, at }
-}
+import { PANE_TARGET_LIMIT, validCommand } from '../panes.js'
+import { registryWith } from './pane-fixture.js'
 
 const RECT = { x: 512, y: 64, width: 704, height: 832 }
 const OTHER_RECT = { x: 0, y: 0, width: 320, height: 200 }
@@ -68,6 +11,13 @@ describe('validCommand', () => {
   test('accepts a command with no target so a released web build keeps working', () => {
     expect(validCommand({ kind: 'hide' })).toBe(true)
     expect(validCommand({ kind: 'show', url: URL_A, rect: RECT })).toBe(true)
+  })
+
+  test('accepts a bottom radius the panel needs, and one it does not', () => {
+    expect(validCommand({ kind: 'show', url: URL_A, rect: RECT, radius: 14 })).toBe(true)
+    expect(validCommand({ kind: 'setRect', rect: RECT, radius: 0 })).toBe(true)
+    expect(validCommand({ kind: 'setRect', rect: RECT, radius: -1 })).toBe(false)
+    expect(validCommand({ kind: 'setRect', rect: RECT, radius: '14px' })).toBe(false)
   })
 
   test('accepts a target id of any string', () => {
@@ -123,7 +73,7 @@ describe('createPaneRegistry', () => {
     registry.apply({ kind: 'hide', id: 'a' })
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: OTHER_RECT })
     expect(at('a').loads).toEqual([URL_A])
-    expect(at('a').bounds).toEqual(OTHER_RECT)
+    expect(at('a').cover).toEqual(OTHER_RECT)
   })
 
   test('navigates a target that is shown with an address it was never asked for', () => {
@@ -160,8 +110,33 @@ describe('createPaneRegistry', () => {
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
     registry.apply({ kind: 'show', id: 'b', url: 'https://example.com/b', rect: RECT })
     registry.apply({ kind: 'setRect', id: 'a', rect: OTHER_RECT })
+    expect(at('a').cover).toEqual(OTHER_RECT)
+    expect(at('b').cover).toEqual(RECT)
+  })
+
+  test('clips the pane to the rounded bottom corner and keeps its own top square', () => {
+    const { registry, at } = registryWith()
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT, radius: 14 })
+    expect(at('a').bounds).toEqual({ x: 0, y: 14, width: 704, height: 832 })
+    expect(at('a').clip).toEqual({ x: 0, y: -14, width: 704, height: 846 })
+    expect(at('a').radius).toBe(14)
+    expect(at('a').cover).toEqual(RECT)
+  })
+
+  test('squares the corners again when the pane moves to a panel without a radius', () => {
+    const { registry, at } = registryWith()
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT, radius: 14 })
+    registry.apply({ kind: 'setRect', id: 'a', rect: OTHER_RECT, radius: 0 })
     expect(at('a').bounds).toEqual(OTHER_RECT)
-    expect(at('b').bounds).toEqual(RECT)
+    expect(at('a').clip).toEqual({ x: 0, y: 0, width: 320, height: 200 })
+    expect(at('a').radius).toBe(0)
+  })
+
+  test('carries a radius the command leaves out as square corners', () => {
+    const { registry, at } = registryWith()
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    expect(at('a').bounds).toEqual({ x: 0, y: 0, width: 704, height: 832 })
+    expect(at('a').radius).toBe(0)
   })
 
   test('routes navigation to its own target', () => {
