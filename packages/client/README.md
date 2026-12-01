@@ -319,6 +319,12 @@ The headless client library that web, the TUI and the mobile app share.
   summary can reach up to, the confirm copy, and the queued command. `SummariseApi`,
   `SummariseCopy`: the types.
 
+### Resume a stopped turn
+
+- `requestResume(args)`, `resumePendingOf(rows)`, `RESUME_COMMAND`: the queued `resume` command for a
+  session or one sub-agent, and whether one is still queued. `ResumeApi`: the type.
+- `STOPPED_LABEL`, `RESUME_LABEL`, `RESUMING_LABEL`: the words of the stopped line and its button.
+
 ### Start a session and upload a composer image
 
 - `sha256Hex(bytes)`, `supportedMediaTypeOf(mediaType)`, `storeImage(args)` (optional `hashOf`

@@ -14,6 +14,7 @@ import {
 } from 'react-native'
 
 import type { MessageActionHandlers } from '../message-actions'
+import type { RowResume } from '../stopped-line'
 import { EMessageAuthor, ERowKind, type SessionNameOf, type ThreadRow } from '../rows'
 import { listBottomPaddingOf, nativeBottomInsetOf } from '../../layout/transcript-inset'
 import { useKeyboard } from '../../layout/use-keyboard'
@@ -72,6 +73,7 @@ export const Transcript = ({
   queued,
   background,
   messageActions,
+  resume,
   onSignInAgain,
   workHint,
 }: {
@@ -91,6 +93,7 @@ export const Transcript = ({
   queued?: QueuedTurnsProps | undefined
   background?: BackgroundWait | null | undefined
   messageActions?: MessageActionHandlers | undefined
+  resume?: RowResume | undefined
   onSignInAgain?: SignInAgainHandler | undefined
   workHint?: string | undefined
 }) => {
@@ -130,6 +133,7 @@ export const Transcript = ({
           sessionNameOf={sessionNameOf}
           onOpenAgent={onOpenAgent}
           messageActions={messageActions}
+          resume={resume}
           onSignInAgain={onSignInAgain}
           workHint={workHint}
           onToggleFold={handleToggleFold}
@@ -143,6 +147,7 @@ export const Transcript = ({
       sessionNameOf,
       onOpenAgent,
       messageActions,
+      resume,
       onSignInAgain,
       workHint,
       handleToggleFold,
