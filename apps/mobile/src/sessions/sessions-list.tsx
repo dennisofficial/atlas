@@ -20,6 +20,7 @@ import { LIST_EDGE_INSET, LIST_ROW_GAP } from './session-row-layout'
 import { EItemKind, type SectionItem, sectionsOf } from './session-sections'
 import { SearchField } from './search-field'
 import { useSessionsDrawer } from './sessions-drawer-state'
+import { SessionRowMenu } from './session-row-menu'
 import { SwipeableSessionRow } from './swipeable-session-row'
 import { useArchiveSession } from './use-archive-session'
 import { useToggledSections } from './use-toggled-sections'
@@ -138,14 +139,16 @@ export const SessionsList = ({
     return (
       <IndentGuides depth={item.depth}>
         <SwipeableSessionRow archived={archived} onArchive={handleRowArchive}>
-          <SessionRow
-            entry={item.entry}
-            now={now}
-            selected={item.entry.id === activeId}
-            archived={archived}
-            onPress={() => onOpen(item.entry)}
-            onArchive={handleRowArchive}
-          />
+          <SessionRowMenu archived={archived} onArchive={handleRowArchive}>
+            <SessionRow
+              entry={item.entry}
+              now={now}
+              selected={item.entry.id === activeId}
+              archived={archived}
+              onPress={() => onOpen(item.entry)}
+              onArchive={handleRowArchive}
+            />
+          </SessionRowMenu>
         </SwipeableSessionRow>
       </IndentGuides>
     )
