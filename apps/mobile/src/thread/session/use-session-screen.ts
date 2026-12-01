@@ -267,7 +267,7 @@ export function useSessionScreen(args: {
     sessionNameOf,
     blocking: requested.blocking,
     startFailure: startFailureOf(snapshot.status),
-    workHint: workHintOf(snapshot.status),
+    workHint: workHintOf({ status: snapshot.status, now }),
     loaded,
     agentLinks,
     mcpIcons,

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { ESandboxWakeStage, ESandboxWakeState, type SandboxWake } from '@dltech/atlas-core'
 
-import { sandboxWakeEntryOf, wakeDurationOf, wakeLabelOf } from '../sandbox-wake-entry'
+import {
+  sandboxWakeEntryOf,
+  wakeDurationOf,
+  wakeElapsedLabelOf,
+  wakeEntryLabelOf,
+  wakeLabelOf,
+  wakingLabelOf,
+} from '../sandbox-wake-entry'
 import { EEntryKind } from '../transcript-model'
 
 const wake = (overrides: Partial<SandboxWake>): SandboxWake => ({
@@ -33,6 +40,66 @@ describe('wakeDurationOf', () => {
   it('reads minutes and seconds past two minutes', () => {
     expect(wakeDurationOf(125_000)).toBe('2 min 5 s')
     expect(wakeDurationOf(300_000)).toBe('5 min 0 s')
+  })
+})
+
+describe('wakeElapsedLabelOf', () => {
+  const startedAt = '2026-11-30T10:00:00.000Z'
+  const atSeconds = (seconds: number): number => Date.parse(startedAt) + seconds * 1000
+
+  it('reads no number until a whole second has passed', () => {
+    expect(wakeElapsedLabelOf({ startedAt, now: Date.parse(startedAt) })).toBe('')
+    expect(wakeElapsedLabelOf({ startedAt, now: atSeconds(0.9) })).toBe('')
+    expect(wakeElapsedLabelOf({ startedAt, now: atSeconds(1) })).toBe('1 s')
+  })
+
+  it('counts whole seconds without a decimal', () => {
+    expect(wakeElapsedLabelOf({ startedAt, now: atSeconds(12.7) })).toBe('12 s')
+    expect(wakeElapsedLabelOf({ startedAt, now: atSeconds(120) })).toBe('120 s')
+  })
+
+  it('reads minutes and seconds past two minutes', () => {
+    expect(wakeElapsedLabelOf({ startedAt, now: atSeconds(125) })).toBe('2 min 5 s')
+  })
+
+  it('clamps a clock that started behind the wake to no elapsed time', () => {
+    expect(wakeElapsedLabelOf({ startedAt, now: atSeconds(-30) })).toBe('')
+  })
+
+  it('reads no number for a start it cannot parse', () => {
+    expect(wakeElapsedLabelOf({ startedAt: 'not a time', now: Date.now() })).toBe('')
+  })
+})
+
+describe('wakingLabelOf', () => {
+  const startedAt = '2026-11-30T10:00:00.000Z'
+
+  it('counts the wake from the start the record carries', () => {
+    expect(wakingLabelOf({ startedAt, now: Date.parse(startedAt) + 12_000 })).toBe(
+      'Waking sandbox… 12 s',
+    )
+  })
+
+  it('says only that the sandbox is waking in the first second', () => {
+    expect(wakingLabelOf({ startedAt, now: Date.parse(startedAt) })).toBe('Waking sandbox…')
+  })
+})
+
+describe('wakeEntryLabelOf', () => {
+  const startedAt = '2026-11-30T10:00:00.000Z'
+  const entry = { state: ESandboxWakeState.Waking, startedAt, text: 'Waking sandbox…' }
+
+  it('counts a wake that is still running', () => {
+    expect(wakeEntryLabelOf({ entry, now: Date.parse(startedAt) + 125_000 })).toBe(
+      'Waking sandbox… 2 min 5 s',
+    )
+  })
+
+  it('keeps the label a finished wake was recorded with', () => {
+    const ready = { ...entry, state: ESandboxWakeState.Ready, text: 'Woke sandbox in 89 s' }
+    expect(wakeEntryLabelOf({ entry: ready, now: Date.parse(startedAt) + 300_000 })).toBe(
+      'Woke sandbox in 89 s',
+    )
   })
 })
 

@@ -30,6 +30,7 @@ export type NoticeItem = {
   working?: boolean
   copy?: NoticeCopy
   at?: string | undefined
+  wakeStartedAt?: string | undefined
 }
 
 const PRINTED_NOTHING = 'printed nothing'
