@@ -36,6 +36,7 @@ bun run --cwd evals eval:jev-real --items <dataset-items.jsonl> --out <results.j
 bun run --cwd evals eval:jev-label --since <iso> --out-dir <scratch-dir> [--near-miss 20] [--random 20] [--seed <string>] [--models a,b]
 bun run --cwd evals eval:jev-label --replay <earlier-labels.jsonl> --out-dir <new-scratch-dir> [--rubric <path>]
 bun run --cwd evals eval:jev-publish --dir <scratch-dir> [--results <results.jsonl>] [--experiment-name <name>]
+bun run --cwd evals eval:jev-relabel --out-dir <scratch-dir> [--models a,b] [--apply]
 ```
 
 - The model defaults to the exported `JEV_QUALITY_MODEL` from `@dltech/atlas-plugin-quality/review`. A `--model`
@@ -54,7 +55,13 @@ bun run --cwd evals eval:jev-publish --dir <scratch-dir> [--results <results.jso
   `items.jsonl` (agreed items in the `eval:jev-real` item shape) into `--out-dir`. That directory holds real
   code and stays outside the repository. `eval:jev-publish` writes the trace reviews on the score definition,
   queues disagreements, adds the agreed items to the dataset and, with `--results`, records the replay as an
-  offline experiment. `code-quality/AGENTS.md` has the details.
+  offline experiment. `eval:jev-relabel` relabels the items the real dataset already holds under the
+  current rubric: it reads each item's stored request state and metadata, labels it blind with both model
+  families, and writes `labels.jsonl` into `--out-dir` with the old and new label counts and the flip count.
+  With `--apply` it PATCHes `expected_output` on every agreed item whose label changed and updates that
+  trace review, archives every disagreed item and queues its trace where PostHog allows. Without `--apply`
+  it writes nothing to PostHog. A second `--apply` on the same `--out-dir` reuses `labels.jsonl` and changes
+  nothing. `code-quality/AGENTS.md` has the details.
 - `eval:jev-real` replays labelled real scopes: it sends the recorded request state verbatim to the pinned Jev
   model through the AI gateway (`AI_GATEWAY_API_KEY`), reapplies the current policy interpretation and thresholds,
   and writes one result row per item plus a summary. It reports precision, the Wilson 95% lower bound,

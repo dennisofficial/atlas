@@ -11,10 +11,10 @@ the code-quality/single-responsibility details.
 - Output: the interpreted `QualityAssessment` list, plus the resolved model and the timing. Grading compares only
   the normalized impact / current-concern / evidence-id fields. It never compares prose, durations or episode UUIDs.
 
-## Labelling real scopes (`eval:jev-label`, `eval:jev-publish`)
+## Labelling real scopes (`eval:jev-label`, `eval:jev-publish`, `eval:jev-relabel`)
 
-The routine "Quality: maintain Jev" labels production scopes with two commands, not with a sub-agent per
-scope. Both are documented in `../AGENTS.md`; this section holds what the labels mean.
+The routine "Quality: maintain Jev" labels production scopes with these commands, not with a sub-agent per
+scope. All are documented in `../AGENTS.md`; this section holds what the labels mean.
 - Sampling reads `quality scope assessed` joined to its `$ai_generation` by (review_id, scope_id), skips
   `code_withheld` calls and traces that already carry a review on the score definition, and takes one item
   per trace: every nudged trace, up to 20 near-miss traces, and up to 20 random traces. The inclusion
@@ -30,6 +30,13 @@ scope. Both are documented in `../AGENTS.md`; this section holds what the labels
   a trace that already holds one. The run's `labels.jsonl` keeps both answers either way.
 - The item shape is the one `eval:jev-real` replays, with `expected_output = { notify, impact }` and
   `client_item_id` = the generation event id, so publishing the same directory twice adds nothing.
+- `eval:jev-relabel` answers the same question again for the items the real dataset already holds, because
+  `eval:jev-publish` skips a `client_item_id` the dataset carries. It reads the active items, labels each
+  one blind from its stored request state, and plans three outcomes. An agreed item whose label changed
+  gets its `expected_output` PATCHed, which PostHog stores as a new item version, and that trace review is
+  updated to the new answer. A disagreed item is archived, never deleted, because a person must settle it.
+  An agreed item whose label did not change is left alone. The command writes `labels.jsonl` before it
+  touches PostHog, and without `--apply` it touches nothing.
 
 ## Expected labels
 
@@ -52,9 +59,12 @@ version, and runs BOTH the baseline and the candidate again.
 - New finding: currentConcern >= 0.8 AND an introduced or worsened impact >= 0.8. An evidence-specific finding also
   needs a supplied focus candidate >= 0.8. Without that candidate the finding is tracked debt, and it sends a debt
   nudge that says the mix predates the edit.
-- Labels made before 2026-11-28 used the introduced-only rubric: they called a mix a `nudge` only when the edit
-  introduced or worsened it. Those items carry a lower nudge expectation than the current rubric, which also nudges
-  pre-existing debt the edit left in place.
+- The rubric follows the cohesive view Dennis settled on 2026-12-01: a business rule together with its own
+  persistence and its own domain event is one job, while a scope carrying two independent reasons to change is
+  still a mix, and pre-existing debt the edit leaves in place still counts. Labels made before 2026-11-28 kept
+  the introduced-only rubric, which nudged a mix only when the edit introduced or worsened it, so that slice of
+  the real dataset carries a lower nudge expectation than the current rubric. `eval:jev-relabel --apply`
+  replaces those labels instead of publishing the items again.
 - Resolution: concern <= 0.2 AND a confident resolved, improved or unchanged verdict (>= 0.8). A band between the two
   never resolves or reopens a finding.
 - The policy thresholds live in `plugins/quality/src/policies/single-responsibility/interpret.ts`, which the quality

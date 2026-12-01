@@ -131,6 +131,10 @@ async function handleDispatch(): Promise<number> {
       const { handleJevPublishCommand } = await import('./jev-publish-cli')
       return handleJevPublishCommand({ argv: rest })
     }
+    case 'jev-relabel': {
+      const { handleJevRelabelCommand } = await import('./jev-relabel-cli')
+      return handleJevRelabelCommand({ argv: rest })
+    }
     case 'export-examples':
     case 'curate':
     case 'label-review':
@@ -140,7 +144,7 @@ async function handleDispatch(): Promise<number> {
     }
     default:
       throw new ArgParseError(
-        `unknown command "${command ?? ''}"; expected run|validate|compare|efficacy-report|jev-real|jev-label|jev-publish|export-examples|curate|label-review|import-history`,
+        `unknown command "${command ?? ''}"; expected run|validate|compare|efficacy-report|jev-real|jev-label|jev-publish|jev-relabel|export-examples|curate|label-review|import-history`,
       )
   }
 }
