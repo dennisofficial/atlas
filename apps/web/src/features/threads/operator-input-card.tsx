@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { useId, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { ExternalLinkIcon } from 'lucide-react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
@@ -34,12 +34,13 @@ export type OperatorInputCardProps = OperatorInputRequest & {
 export function OperatorInputCard(props: OperatorInputCardProps) {
   const { description, url, submitting, error, onSubmit, onCancel } = props
   const [value, setValue] = useState('')
+  const errorId = useId()
   const canSubmit = value.length > 0 && !submitting
+  const shown = submitting ? '' : value
 
   const handleSubmit = () => {
     if (!canSubmit) return
     onSubmit(value)
-    setValue('')
   }
   const handleCancel = () => {
     if (submitting || onCancel === undefined) return
@@ -61,7 +62,7 @@ export function OperatorInputCard(props: OperatorInputCardProps) {
   }
 
   const field = {
-    value,
+    value: shown,
     onChange: handleChange,
     onKeyDown: handleKeyDown,
     disabled: submitting,
@@ -69,6 +70,8 @@ export function OperatorInputCard(props: OperatorInputCardProps) {
     spellCheck: false,
     autoComplete: 'off',
     'aria-label': 'Paste here',
+    'aria-invalid': error === undefined ? undefined : true,
+    'aria-describedby': error === undefined ? undefined : errorId,
     placeholder: 'Paste here',
   }
 
@@ -93,7 +96,7 @@ export function OperatorInputCard(props: OperatorInputCardProps) {
           )}
           <Textarea {...field} />
           {error === undefined ? null : (
-            <p role="alert" className="text-xs text-destructive">
+            <p id={errorId} role="alert" className="text-xs text-destructive">
               {error}
             </p>
           )}
