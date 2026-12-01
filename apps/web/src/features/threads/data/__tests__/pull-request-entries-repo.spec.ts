@@ -4,7 +4,8 @@ import { EPullRequestStateWire, type PrStateWire } from '@dltech/atlas-wire/web'
 
 import { threadOf } from '@/features/shell/__tests__/fixtures'
 
-import { pullRequestEntriesOf, pullRequestKeyOf } from '../pull-request-entries'
+import { pullRequestKeyOf } from '@dltech/atlas-session-details'
+import { pullRequestEntriesOf } from '../pull-request-entries'
 
 const stateOf = (repo: string, number = 7): PrStateWire => ({
   repo,

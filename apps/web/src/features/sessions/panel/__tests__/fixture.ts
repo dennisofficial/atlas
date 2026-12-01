@@ -18,10 +18,12 @@ import type {
   SessionViewOutput,
 } from '@dltech/atlas-protocol'
 
-import type { PullRequestEntry } from '@/features/threads/data/pull-request-entries'
+import type {
+  PullRequestEntry,
+  SessionViewModel,
+  SubscriptionRow,
+} from '@dltech/atlas-session-details'
 
-import type { SessionViewModel } from '../../data/session-view-model'
-import type { SubscriptionRow } from '../../data/subscription-rows'
 import type { SessionPaneValue } from '../pane-value'
 
 export const statusFixture: SessionStatusOutput = {

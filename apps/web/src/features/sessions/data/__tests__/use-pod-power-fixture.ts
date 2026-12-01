@@ -10,12 +10,8 @@ import type {
 
 import { CloudApiError } from '@/lib/cloud-api'
 
-import {
-  POD_TURN_RUNNING,
-  usePodPower,
-  type PodDeclaredState,
-  type PodPower,
-} from '../use-pod-power'
+import { POD_TURN_RUNNING, type PodDeclaredState } from '@dltech/atlas-session-details'
+import { usePodPower, type PodPower } from '../use-pod-power'
 
 export const turnRunning = (): CloudApiError =>
   new CloudApiError({

@@ -4,9 +4,7 @@ import {
   EServiceStatus,
   type Event,
   type FoldableService,
-  type SpendTally,
 } from '@dltech/atlas-core'
-import { formatTokens } from '@dltech/atlas-client/crew'
 import {
   EServiceStatus as EWireServiceStatus,
   type ServiceSnapshotWire,
@@ -16,17 +14,6 @@ export const turnCountOf = (events: readonly Event[]): number =>
   events.filter((event) => event.type === 'user-said').length
 
 export const turnsLabelOf = (turns: number): string => `${turns} ${turns === 1 ? 'turn' : 'turns'}`
-
-export type TokenStats = { input: string; output: string; cached: string | null }
-
-export function tokenStatsOf(spend: SpendTally): TokenStats | null {
-  if (spend.inputTokens === 0 && spend.outputTokens === 0) return null
-  return {
-    input: formatTokens(spend.uncachedInputTokens),
-    output: formatTokens(spend.outputTokens),
-    cached: spend.cacheReadTokens > 0 ? formatTokens(spend.cacheReadTokens) : null,
-  }
-}
 
 export const planCountOf = (tasks: readonly { status: EPlanStatus }[]): string =>
   `${tasks.filter((task) => task.status === EPlanStatus.Completed).length}/${tasks.length}`

@@ -5,7 +5,7 @@ import {
   type PrStateWire,
 } from '@dltech/atlas-wire/web'
 
-import { pullRequestKeyOf } from './pull-request-entries'
+import { pullRequestKeyOf } from '@dltech/atlas-session-details'
 
 const KNOWN_STATES: ReadonlySet<string> = new Set(Object.values(EPullRequestStateWire))
 const KNOWN_CHECKS_STATES: ReadonlySet<string> = new Set(Object.values(EPullRequestChecksStateWire))

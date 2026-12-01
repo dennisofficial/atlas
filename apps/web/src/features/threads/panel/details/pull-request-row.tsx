@@ -21,7 +21,7 @@ import { Row } from '@/features/sessions/panel/details/rows'
 
 import { ChecksTally } from '../../checks-tally'
 import { PullRequestMergeMarker, mergeMarkerOf } from '../../pull-request-merge-marker'
-import type { PullRequestRow } from '../../data/pull-request-rows'
+import type { PullRequestRow } from '@dltech/atlas-session-details'
 import type { PullRequestBell } from '../../data/subscription-model'
 import { BODY_CELL, MID_COLUMN } from './table-parts'
 

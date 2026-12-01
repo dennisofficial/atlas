@@ -1,7 +1,7 @@
 import type { WireThread } from '@dltech/atlas-wire/web'
 
 import { currentBranchOf, isOutsideGit } from './header-model'
-import { pullRequestKeyOf, type PullRequestEntry } from './pull-request-entries'
+import { pullRequestKeyOf, type PullRequestEntry } from '@dltech/atlas-session-details'
 import { UNTITLED } from './untitled'
 
 export type CheckoutView = {

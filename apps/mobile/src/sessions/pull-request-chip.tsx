@@ -27,14 +27,20 @@ import { StyleSheet, View } from 'react-native'
 import type { SessionPullRequest } from './session-groups'
 import { Spinning } from './status-icon'
 
-const GLYPH_ICON: Record<EPullRequestGlyph, LucideIcon> = {
+export const GLYPH_ICON: Record<EPullRequestGlyph, LucideIcon> = {
   [EPullRequestGlyph.Open]: GitPullRequest,
   [EPullRequestGlyph.Draft]: GitPullRequestDraft,
   [EPullRequestGlyph.Merged]: GitMerge,
   [EPullRequestGlyph.Closed]: GitPullRequestClosed,
 }
 
-const toneColorOf = ({ tone, theme }: { tone: EPullRequestTone; theme: SemanticTheme }): string => {
+export const toneColorOf = ({
+  tone,
+  theme,
+}: {
+  tone: EPullRequestTone
+  theme: SemanticTheme
+}): string => {
   if (tone === EPullRequestTone.Open) return theme.prOpen
   if (tone === EPullRequestTone.Merged) return theme.prMerged
   if (tone === EPullRequestTone.Closed) return theme.prClosed
@@ -71,7 +77,7 @@ const Segment = ({
   )
 }
 
-const Checks = ({
+export const Checks = ({
   checks,
   theme,
 }: {

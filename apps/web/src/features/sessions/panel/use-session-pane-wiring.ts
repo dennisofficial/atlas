@@ -7,14 +7,17 @@ import { isSessionWorking } from '@dltech/atlas-client/stream'
 import type { SessionViewOutput } from '@dltech/atlas-protocol'
 import type { PreviewPort } from '@dltech/atlas-ui/ai/preview-browser'
 
-import { type SessionViewModel, shellTailTextOf } from '../data/session-view-model'
+import {
+  type SessionViewModel,
+  shellTailTextOf,
+  contextChangesOf,
+} from '@dltech/atlas-session-details'
 import { openBrowserUrl } from './browser/open-browser'
 import { ESessionPaneTab } from './pane-tab'
 import type { SessionPaneState } from './pane-state'
 import type { SessionPaneValue } from './pane-value'
 import { previewPortsOf } from './preview-ports'
 import { enteredWorktreePathOf } from '../data/entered-worktree'
-import { contextChangesOf } from '../data/context-files'
 import { usePreviewWake } from '../data/use-preview-wake'
 import { useTurnEndCount } from '@/features/threads/data/use-git-changes'
 

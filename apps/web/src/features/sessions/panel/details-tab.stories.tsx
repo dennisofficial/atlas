@@ -1,7 +1,7 @@
 import { ESubscriptionActor, ESubscriptionTone } from '@dltech/atlas-core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-import type { SubscriptionRow } from '../data/subscription-rows'
+import type { SubscriptionRow } from '@dltech/atlas-session-details'
 import { paneValueFixture, populatedPaneValue, subscriptionRowFixture } from './__tests__/fixture'
 import { SessionDetailsTab } from './details-tab'
 import { SessionPaneProvider } from './pane-value'
