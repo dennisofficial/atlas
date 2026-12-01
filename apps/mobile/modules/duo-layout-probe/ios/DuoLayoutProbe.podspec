@@ -7,7 +7,7 @@ Pod::Spec.new do |s|
   s.author         = 'Atlas'
   s.homepage       = 'https://github.com/dennisofficial/atlas'
   s.platforms      = {
-    :ios => '16.4'
+    :ios => '26.0'
   }
   s.swift_version  = '5.9'
   s.source         = { git: '' }

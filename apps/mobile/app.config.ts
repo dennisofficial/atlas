@@ -29,6 +29,7 @@ export default (): ExpoConfig => ({
   },
   plugins: [
     'expo-router',
+    ['expo-build-properties', { ios: { deploymentTarget: '26.0' } }],
     'expo-secure-store',
     ['expo-notifications', { enableBackgroundRemoteNotifications: true }],
     'expo-apple-authentication',

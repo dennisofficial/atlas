@@ -90,6 +90,9 @@ web spinner), never `ActivityIndicator`.
   publishes an OTA update when a store build with the same fingerprint exists, and otherwise makes a
   native build for TestFlight. Do not check fingerprints or run `eas update` by hand, and do not
   avoid a native change to keep a change OTA-only.
+- The app and its local modules (`modules/*`) target iOS 26.0 (`expo-build-properties` in
+  `app.config.ts` and each podspec). Call an API from iOS 26 or older directly. Guard only a newer
+  API with `#available`.
 - Production runs on `main` share one concurrency group. The running one always finishes, only the
   newest later run waits for it, and the runs in between are canceled. A run that waits sees the
   build the run before it made, so a burst of merges makes one native build, not one per merge.
