@@ -7,8 +7,9 @@ export class PreferDedicatedToolsFragment extends PromptFragment {
 
   text(): string {
     return [
-      'Use the file tools to read, search and edit files. The Atlas harness then records each read and',
-      'shows the change to the operator.',
+      'To read and search files, use read, grep and glob.',
+      'To edit files, use edit, multi_edit and write.',
+      'The Atlas harness then records each read and shows the change to the operator.',
     ].join('\n')
   }
 }

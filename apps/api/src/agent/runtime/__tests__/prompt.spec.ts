@@ -25,6 +25,20 @@ describe('agentHostPrompt', () => {
     expect(text).toContain('double quotes')
   })
 
+  it('names the file tools the model reads and edits with', () => {
+    const prompt = agentHostPrompt({ identity: identityOf })
+    const text = prompt({ projectDirectory: '/workspace' })
+      .blocks.map((block) => block.text)
+      .join('\n\n')
+    const sentenceFrom = (opening: string): string => {
+      const sentence = text.split(/(?<=\.)\s+/).find((entry) => entry.startsWith(opening))
+      expect(typeof sentence).toBe('string')
+      return sentence ?? ''
+    }
+    expect(sentenceFrom('To read and search files')).toContain('read, grep and glob')
+    expect(sentenceFrom('To edit files')).toContain('edit, multi_edit and write')
+  })
+
   it('memoizes the compiled prompt per project directory', () => {
     const prompt = agentHostPrompt({ identity: identityOf })
     const first = prompt({ projectDirectory: '/workspace' })
