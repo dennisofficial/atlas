@@ -58,6 +58,13 @@ const BROWSER_STATE = `({
 })`
 
 const spread = (values) => Math.max(...values) - Math.min(...values)
+const collectKeys = (contents) => {
+  const keys = []
+  contents.on('before-input-event', (_event, input) => {
+    if (input.type === 'keyDown' || input.type === 'rawKeyDown') keys.push(input.key)
+  })
+  return keys
+}
 
 async function run() {
   const dir = process.env.ATLAS_BROWSER_E2E_DIR
@@ -71,10 +78,7 @@ async function run() {
     },
   })
   const layers = createWindowLayers({ win, View })
-  const hostKeys = []
-  win.webContents.on('before-input-event', (_event, input) => {
-    if (input.type === 'keyDown' || input.type === 'rawKeyDown') hostKeys.push(input.key)
-  })
+  const hostKeys = collectKeys(win.webContents)
   let appliedOverlay
   let overlayCommands = 0
   ipcMain.handle(PANE_COMMAND, (_event, request) => {
@@ -96,6 +100,7 @@ async function run() {
     webPreferences: paneWebPreferences(),
   })
   const { cover, view: browser } = pane
+  const browserKeys = collectKeys(browser.webContents)
   placePane({ pane, rect: SLOT, radius: RADIUS })
   showPane({ pane, visible: true })
   layers.addCover({ id: SLOT_ID, view: cover, contents: browser.webContents })
@@ -146,12 +151,20 @@ async function run() {
     focusedBefore: browser.webContents.isFocused(),
   }
 
+  app.focus({ steal: true })
+  win.focus()
+  browser.webContents.focus()
+  for (let waited = 0; waited < 5000 && !browser.webContents.isFocused(); waited += 100)
+    await sleep(100)
+  if (!browser.webContents.isFocused()) throw new Error('browser webContents never took focus')
+
   await input.click(P.browser)
   await input.press('Down')
-  const scrolled = await browserState()
+  const atScroll = { ...(await browserState()), focused: browser.webContents.isFocused() }
+  const nativeKeys = [...browserKeys]
   await input.click(P.browserField)
   await input.type('abc')
-  result.browserInput = { ...scrolled, ...(await browserState()) }
+  result.browserInput = { ...atScroll, ...(await browserState()), atScroll, nativeKeys }
 
   await win.webContents.executeJavaScript('window.fixtureOpenModal()')
   await sleep(700)

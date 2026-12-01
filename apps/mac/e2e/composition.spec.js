@@ -117,6 +117,9 @@ describe.skipIf(!ENABLED)('native browser composition', () => {
       expect(result.browserInput.field).toBe('abc')
       expect(result.browserInput.scrollY).toBeGreaterThan(0)
       expect(result.browserInput.active).toBe('field')
+      expect(result.browserInput.atScroll.scrollY).toBeGreaterThan(0)
+      expect(result.browserInput.focused).toBe(true)
+      expect(result.browserInput.nativeKeys).toContain('ArrowDown')
 
       expect(result.focusReturn.opened.host.open).toBe(true)
       expect(result.focusReturn.opened.overlay).toBe(true)
