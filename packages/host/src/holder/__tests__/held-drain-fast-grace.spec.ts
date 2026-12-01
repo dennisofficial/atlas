@@ -134,14 +134,14 @@ const drainWithinGrace = async (args: {
 const capsOf = (log: MemoryLog) =>
   log.entries.filter((entry) => entry.source === 'holder.drain').map((entry) => entry.message)
 
-const sharePlane = (a: HolderRig, script: readonly ScriptedModelStep[]) =>
+const sharePlane = (args: { rig: HolderRig; script: readonly ScriptedModelStep[] }) =>
   makeRig({
-    plane: a.plane,
-    store: a.store,
-    bus: a.bus,
-    clock: a.clock,
-    daemon: a.daemon,
-    script,
+    plane: args.rig.plane,
+    store: args.rig.store,
+    bus: args.rig.bus,
+    clock: args.rig.clock,
+    daemon: args.rig.daemon,
+    script: args.script,
   })
 
 class SpawnProbe extends ToolDefinition {
@@ -151,19 +151,18 @@ class SpawnProbe extends ToolDefinition {
   readonly inputSchema = z.object({})
 
   constructor(
-    private readonly ctx: PluginPodContext,
-    private readonly spawned: { agentId: string | undefined },
+    private readonly args: { ctx: PluginPodContext; spawned: { agentId: string | undefined } },
   ) {
     super()
   }
 
   async invoke(): Promise<ToolOutcome> {
-    const snapshot = await this.ctx.crew.spawn({
+    const snapshot = await this.args.ctx.crew.spawn({
       agentType: 'general-purpose',
       intent: 'drain',
       prompt: CHILD_BRIEF,
     })
-    this.spawned.agentId = snapshot.agentId
+    this.args.spawned.agentId = snapshot.agentId
     return { ok: true, output: { agentId: snapshot.agentId }, modelText: 'spawned' }
   }
 }
@@ -176,7 +175,7 @@ const probePlugin = (spawned: { agentId: string | undefined }): Plugin =>
     commands: [],
     pod: {
       childDeny: [SPAWN_PROBE],
-      tools: (ctx) => [new SpawnProbe(ctx, spawned)],
+      tools: (ctx) => [new SpawnProbe({ ctx, spawned })],
       prompts: [],
     },
     control: { hooks: [], commands: new Map() },
@@ -212,7 +211,7 @@ describe('draining past the fast model grace', () => {
     })
     expect(capsOf(log).join('\n')).toContain('drain cap')
 
-    const b = await sharePlane(a, [{ text: 'b answered' }])
+    const b = await sharePlane({ rig: a, script: [{ text: 'b answered' }] })
     await b.holder.start()
     await b.wake()
 
