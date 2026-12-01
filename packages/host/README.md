@@ -60,7 +60,8 @@ only what it can rebuild or drop.
   whether the pod is ready, and records the `CloudSynced` it answers as `fact-recorded` (`cloud-sync:*`). A
   full prepare answers its mounted versions in `cloud`, which the host records with `workspace-prepared`.
   The same push runs after a successful tool call that declares `ECloudSetting.Files` or `Signing` through
-  `cloudSettingsChangedBy`, before the tool result returns.
+  `cloudSettingsChangedBy`, before the tool result returns, for the main agent and for a sub-agent alike; a
+  sub-agent's facts land on the parent thread, which owns the session's record.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
   `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
   `workspaceGate` alone; the watch only names the provider and instance and says whether the wake

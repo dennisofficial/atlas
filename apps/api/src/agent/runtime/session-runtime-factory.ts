@@ -405,7 +405,7 @@ export const createSessionRuntimeFactory = (
         prompt: agentHostPrompt({ ...promptArgs, groups: SUB_AGENT_PROMPT_GROUPS }),
         launchDirectory,
       }),
-      childDeny: [PLAN_TOOL_NAME, ...configTools.map((tool) => tool.name)],
+      childDeny: [PLAN_TOOL_NAME],
       uploads: new SandboxSaidUploads({
         userId: config.userId,
         home: args.sandboxHome ?? SANDBOX_HOME_PATH,
