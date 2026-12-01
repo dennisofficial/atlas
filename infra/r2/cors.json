@@ -9,6 +9,7 @@
             "origins": [
               "https://byatlas.io",
               "http://127.0.0.1*",
+              "https://127.0.0.1*",
               "http://localhost:3001",
               "https://3001-*.byatlas.dev"
             ],
