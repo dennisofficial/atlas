@@ -30,6 +30,9 @@ on:
       - 'bun.lock'
       - 'patches/**'
 
+concurrency:
+  group: ${{ workflow.filename }}-${{ github.ref }}
+
 jobs:
   fingerprint:
     name: Fingerprint

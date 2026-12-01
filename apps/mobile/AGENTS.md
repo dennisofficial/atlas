@@ -93,6 +93,9 @@ web spinner), never `ActivityIndicator`.
 - The app and its local modules (`modules/*`) target iOS 26.0 (`expo-build-properties` in
   `app.config.ts` and each podspec). Call an API from iOS 26 or older directly. Guard only a newer
   API with `#available`.
+- Production runs on `main` share one concurrency group. The running one always finishes, only the
+  newest later run waits for it, and the runs in between are canceled. A run that waits sees the
+  build the run before it made, so a burst of merges makes one native build, not one per merge.
 - The fingerprint does not see a bun patch on its own: it hashes a dependency's `package.json`,
   not the patched files. `fingerprint.config.js` adds `patches/` to it, so a patch to native code
   makes a native build. #3182 shipped its native patch as an OTA update before this, and the patch
