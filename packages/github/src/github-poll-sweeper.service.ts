@@ -109,6 +109,7 @@ export class GithubPollSweeperService {
           userId: target.userId,
           repoFullName: target.repoFullName,
           prNumber: target.prNumber,
+          token,
         })
         if (result.outcome !== ETargetOutcome.Polled) return result
       }
@@ -151,6 +152,7 @@ export class GithubPollSweeperService {
           userId: args.target.userId,
           repoFullName,
           prNumber: pull.number,
+          token: args.token,
         })
         if (attempt.outcome !== ETargetOutcome.Polled) held = attempt
       }
@@ -231,8 +233,9 @@ export class GithubPollSweeperService {
     userId: string
     repoFullName: string
     prNumber: number
+    token?: string | undefined
   }): Promise<TargetAttempt> {
-    const token = await this.github.findToken({ userId: args.userId })
+    const token = args.token ?? (await this.github.findToken({ userId: args.userId }))
     if (token === undefined) return { outcome: ETargetOutcome.CredentialLimited }
     const repoFullName = normalizedPrRepo(args.repoFullName)
     const [owner, repo] = repoFullName.split('/') as [string, string]

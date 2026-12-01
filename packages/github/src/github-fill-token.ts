@@ -1,11 +1,18 @@
 import { db } from '@dltech/atlas-db'
+import { normalizedPrRepo } from '@dltech/atlas-core'
 
 import { subscriptionLiveWhere } from './github-delivery-routing'
 import type { GithubInstallationTokens } from './github-installation-tokens'
 import { repoPattern } from './github-pr-identity'
 import type { GithubService } from './github.service'
+import { onceInGithubSweep } from './github-sweep-memo'
 
 type FillTokenRequest = { repoFullName: string; installationId: bigint | undefined }
+
+const fillTokenKey = (args: FillTokenRequest): string =>
+  ['fill-token', normalizedPrRepo(args.repoFullName), String(args.installationId ?? '')].join(
+    '\u0000',
+  )
 
 export const findFillToken = async (
   args: FillTokenRequest & {
@@ -48,11 +55,13 @@ export class GithubFillTokens {
   ) {}
 
   find(args: FillTokenRequest): Promise<string | undefined> {
-    return findFillToken({
-      ...args,
-      appToken: (request) => this.appToken(request),
-      findToken: (request) => this.deps.github.findToken(request),
-    })
+    return onceInGithubSweep(fillTokenKey(args), () =>
+      findFillToken({
+        ...args,
+        appToken: (request) => this.appToken(request),
+        findToken: (request) => this.deps.github.findToken(request),
+      }),
+    )
   }
 
   private appToken(args: FillTokenRequest): Promise<string | undefined> {
