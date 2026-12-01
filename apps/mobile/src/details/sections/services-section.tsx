@@ -50,6 +50,7 @@ export const ServicesSection = ({
               leading={<ServiceDot dot={view.dot} />}
               title={view.name}
               meta={view.port}
+              drillIn
               trailing={
                 <>
                   {view.paused ? (

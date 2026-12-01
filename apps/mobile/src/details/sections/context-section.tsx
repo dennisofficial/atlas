@@ -66,6 +66,7 @@ export const ContextSection = ({
               row.isDirectory ? undefined : <FileTypeIcon name={row.name} size={FILE_ICON_SIZE} />
             }
             title={row.name}
+            drillIn={!row.isDirectory}
             onPress={
               row.isDirectory ? () => handleToggle(row.path) : () => handleOpenFile(row.path)
             }

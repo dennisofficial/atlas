@@ -62,6 +62,7 @@ export const BackgroundSection = ({
             icon={Terminal}
             title={view.name}
             {...(view.meta === undefined ? {} : { meta: view.meta })}
+            drillIn
             trailing={<ShellDot tone={view.tone} />}
             onPress={() => handleOpen(view)}
           />

@@ -8,9 +8,11 @@ import {
   type ToolCall,
 } from '@dltech/atlas-client/transcript'
 import {
+  attachmentsOf,
   EAgentStatus,
   reachesModel,
   recordsLifecycle,
+  type Attachment,
   type Event,
   type EventOfType,
 } from '@dltech/atlas-core'
@@ -44,6 +46,7 @@ export type ReportItem = {
   failed: boolean
   report?: string
   errorText?: string
+  attachments?: readonly Attachment[] | undefined
   at?: string | undefined
 }
 
@@ -152,10 +155,12 @@ function reportItemOf(args: {
   }
   const prose = proseOf(event.prose)
   if (event.type === 'agent-reported') {
+    const attachments = attachmentsOf(event)
     return {
       ...base,
       failed: false,
       ...(prose === undefined ? {} : { report: prose }),
+      ...(attachments.length === 0 ? {} : { attachments }),
     }
   }
   if (event.relayed === false) return null

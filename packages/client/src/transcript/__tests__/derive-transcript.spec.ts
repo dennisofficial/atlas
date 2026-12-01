@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EAssistantPlaceholder, EMessageOrigin } from '@dltech/atlas-core'
+import { EAssistantPlaceholder, EAttachmentStore, EMessageOrigin } from '@dltech/atlas-core'
 import { EStepEnd, type StepId, type StepSignal } from '../../channel'
 
 import { deriveTranscript } from '../derive-transcript'
@@ -457,6 +457,42 @@ describe('a message from another agent', () => {
         text: 'second reply ok',
         sender: 'session ses_2',
         senderSessionId: 'ses_2',
+      },
+    ])
+  })
+
+  it('keeps the files a peer session sent alongside its message', () => {
+    const model = deriveTranscript({
+      events: log([
+        {
+          type: 'user-said',
+          text: 'the failing build log',
+          sender: { session: 'ses_2' },
+          via: EMessageOrigin.PeerAgent,
+          attachments: [
+            {
+              id: 'up_1',
+              name: 'build.log',
+              mediaType: 'text/plain',
+              size: 12,
+              content: {
+                store: EAttachmentStore.Upload,
+                uploadId: 'up_1',
+                pathname: 'a/build.log',
+              },
+            },
+          ],
+        },
+      ]),
+      signals: [],
+    })
+
+    expect(model.entries).toMatchObject([
+      {
+        kind: EEntryKind.AgentSaid,
+        author: EAuthor.Model,
+        sender: 'session ses_2',
+        attachments: [{ name: 'build.log', mediaType: 'text/plain' }],
       },
     ])
   })

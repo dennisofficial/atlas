@@ -66,7 +66,6 @@ export function OperatorInputCard(props: OperatorInputCardProps) {
     onChange: handleChange,
     onKeyDown: handleKeyDown,
     disabled: submitting,
-    autoFocus: true,
     spellCheck: false,
     autoComplete: 'off',
     'aria-label': 'Paste here',

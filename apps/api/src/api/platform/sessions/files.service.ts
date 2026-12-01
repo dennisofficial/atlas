@@ -79,7 +79,7 @@ export class FilesService {
     root: EFilesRoot | undefined
   }): Promise<{ base: string | undefined; changed: ReadonlySet<string> }> {
     if (args.root === EFilesRoot.Context)
-      return { base: contextDirOf(args.sessionId), changed: new Set<string>() }
+      return { base: contextDirOf(), changed: new Set<string>() }
     const { checkout, changed } = await this.changes({
       sessionId: args.sessionId,
       checkoutId: args.checkoutId,

@@ -182,7 +182,6 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
           store.update((state) => setCursor(state, terminalId, result.offset + data.length))
           for (const frame of pending.current.get(terminalId) ?? []) write(frame)
           pending.current.delete(terminalId)
-          screen?.focus()
         },
         () => replaying.current.delete(terminalId),
       )

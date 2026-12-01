@@ -12,6 +12,7 @@ import type {
   ModelRole,
   PreparedOn,
   PromptSpawner,
+  SaidUpload,
   SpawnFile,
   ThreadId,
   WorkspaceStepReport,
@@ -133,6 +134,12 @@ export type SessionRuntime = {
   }) => Promise<{ written: number; refused: readonly string[] }>
   mediaUrls?: MediaUrlResolver | undefined
   pictures?: PictureStore | undefined
+  uploadMessageFiles?:
+    | ((args: {
+        paths: readonly string[]
+        key?: string | undefined
+      }) => Promise<readonly SaidUpload[]>)
+    | undefined
   normalizeFailure: NormalizeFailure
   launchDirectory: string
   watchedRepos(): Promise<readonly string[]>

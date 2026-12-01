@@ -14,7 +14,7 @@ const PROD_PORT_ENV: Record<string, string> = {
 
 export const hostEnv = (args: {
   home: string
-  sandboxHome: string
+  sandboxHomeParent: string
   databaseUrl: string
   directUrl: string
   presenceUrl: string
@@ -30,9 +30,10 @@ export const hostEnv = (args: {
   setupScript: string | undefined
 }): Record<string, string> => {
   const { knobs } = args
+  const daemonUrls = args.daemonUrls ?? knobs?.daemonUrls
   return {
     ATLAS_HOME: args.home,
-    SANDBOX_HOME: args.sandboxHome,
+    SANDBOX_HOME: args.sandboxHomeParent,
     DATABASE_URL: args.databaseUrl,
     DATABASE_DIRECT_URL: args.directUrl,
     PRESENCE_DATABASE_URL: args.presenceUrl,
@@ -46,7 +47,7 @@ export const hostEnv = (args: {
     APPEND_RETRY_MS: String(knobs?.appendRetryMs ?? 2_500),
     ...(knobs?.drainCapMs === undefined ? {} : { DRAIN_CAP_MS: String(knobs.drainCapMs) }),
     PING_MS: String(knobs?.pingMs ?? 10_000),
-    ...(args.daemonUrls === undefined ? {} : { DAEMON_URLS: JSON.stringify(args.daemonUrls) }),
+    ...(daemonUrls === undefined ? {} : { DAEMON_URLS: JSON.stringify(daemonUrls) }),
     ...(args.daemonUrlFile === undefined ? {} : { DAEMON_URL_FILE: args.daemonUrlFile }),
     ...(knobs?.noRing === true ? { NO_RING: '1' } : {}),
     ...(knobs?.poolMax === undefined ? {} : { DATABASE_POOL_MAX: String(knobs.poolMax) }),
@@ -70,6 +71,7 @@ export const hostEnv = (args: {
     ...(knobs?.modelRequestsFile === undefined
       ? {}
       : { MODEL_REQUESTS_FILE: knobs.modelRequestsFile }),
+    ...(knobs?.mediaStoreRoot === undefined ? {} : { MEDIA_STORE_ROOT: knobs.mediaStoreRoot }),
     ...(knobs?.contextMirrorDir === undefined
       ? {}
       : { CONTEXT_MIRROR_DIR: knobs.contextMirrorDir }),

@@ -90,6 +90,29 @@ const mount = async (element: ReactElement) => {
   })
 }
 
+const mountLive = async () => {
+  const { createRoot } = await import('react-dom/client')
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = async (request: { callId: string; prompt: string } | null) => {
+    await act(async () => {
+      root.render(
+        <div>
+          <textarea aria-label="Message Atlas" defaultValue="half-written line" />
+          <OperatorRequestDock sessionId={SESSION} request={request} />
+        </div>,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+  return {
+    render,
+    composer: () => container.querySelector('textarea[aria-label="Message Atlas"]'),
+    unmount: async () => act(async () => root.unmount()),
+  }
+}
+
 const field = () => document.querySelector('textarea')
 const buttonNamed = (name: string) =>
   [...document.body.querySelectorAll('button')].find((button) => button.textContent?.includes(name))
@@ -121,6 +144,25 @@ describe('the operator request dock', () => {
     await mount(<OperatorRequestDock sessionId={SESSION} request={null} />)
 
     expect(document.body.textContent).not.toContain('Atlas needs you')
+  })
+
+  it('leaves the composer focused and untouched when a request arrives', async () => {
+    const live = await mountLive()
+    await live.render(null)
+    const composer = live.composer()
+    if (composer === null) throw new Error('no composer')
+    await act(async () => {
+      composer.focus()
+      composer.setSelectionRange(4, 9)
+    })
+
+    await live.render({ callId: 'call_1', prompt: PROMPT })
+    await live.render({ callId: 'call_2', prompt: PROMPT })
+
+    expect(document.activeElement).toBe(composer)
+    expect(composer.value).toBe('half-written line')
+    expect([composer.selectionStart, composer.selectionEnd]).toEqual([4, 9])
+    await live.unmount()
   })
 
   it('posts exactly the session, the call and the value over trpc', async () => {

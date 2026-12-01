@@ -245,8 +245,7 @@ export function describeControlPlanePeers(params: ConformanceParams): void {
         projectId: 'nope',
       })
       expect(unknown).toEqual({
-        refused:
-          'there is no project nope. Find project ids with list_sessions and allProjects: true.',
+        refused: 'there is no project nope. Find project ids with list_projects.',
       })
       expect(await plane.readSession({ sessionId: 'peer-2' })).toBeUndefined()
     })

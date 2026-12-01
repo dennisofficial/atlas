@@ -2,7 +2,7 @@ import { db } from '@dltech/atlas-db'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import type { INestApplication } from '@nestjs/common'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { dataOf, trpcMutation, trpcQuery } from '../session-trpc-test-app'
+import { CONFIRMED_PREFIX, dataOf, trpcMutation, trpcQuery } from '../session-trpc-test-app'
 import { seedSessionUsers } from '../../../test/web-settings.fake-db'
 import { buildProjectsApp, createProjectAs, PROJECT_BODY } from './projects.router.fixture'
 import { MCP_SERVER_COLUMNS } from '../../../_lib/mcp-server-columns'
@@ -156,6 +156,7 @@ describe('project resources router', () => {
     expect(Object.keys(entry ?? {}).sort()).toEqual(['createdAt', 'name', 'updatedAt'])
     const revealed = await query({
       path: 'revealSecret',
+      token: `${CONFIRMED_PREFIX}session-a`,
       input: { projectId, name: 'DATABASE_URL' },
     }).expect(200)
     expect(dataOf(revealed.body)).toEqual({ value: 'postgres://x' })
@@ -212,7 +213,11 @@ describe('project resources router', () => {
     await mutate({ path: 'setSecret', token, input: { projectId, name: 'A', value: 'v' } }).expect(
       404,
     )
-    await query({ path: 'revealSecret', token, input: { projectId, name: 'A' } }).expect(404)
+    await query({
+      path: 'revealSecret',
+      token: `${CONFIRMED_PREFIX}${token}`,
+      input: { projectId, name: 'A' },
+    }).expect(404)
     await mutate({ path: 'removeSecret', token, input: { projectId, name: 'A' } }).expect(404)
     await query({ path: 'listMcpServers', token, input: { projectId } }).expect(404)
     await mutate({

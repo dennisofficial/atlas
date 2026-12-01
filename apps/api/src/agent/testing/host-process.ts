@@ -32,9 +32,8 @@ import { createRedisLiveFrames } from '../bus/redis-live-frames'
 import { createRedisPodCallBus } from '../bus/redis-pod-call-bus'
 import { recordingModelOf } from './model-requests'
 import { routedModelOf, scriptRoutesOf } from './script-routing'
-import { createSessionRuntimeFactory } from '../runtime/session-runtime-factory'
-import { contextDirOf } from '../runtime/session-paths'
-import { DiskContextContentStore } from './disk-context-content-store'
+import { rigContextMirrorOf, rigRuntimeFactoryOf } from './rig-session-wiring'
+import { diskMediaOf } from './disk-media-store'
 import { FixedEndpointSandboxProvider } from './fixed-endpoint-sandbox-provider'
 import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
@@ -116,15 +115,11 @@ const notifyOf = () => {
   return { notify: recordingNotifyOf(path) }
 }
 
-const contextMirrorOf = () => {
-  const root = process.env.CONTEXT_MIRROR_DIR
+const mediaOf = () => {
+  const root = process.env.MEDIA_STORE_ROOT
   if (root === undefined || root === '') return {}
-  return {
-    contextMirror: {
-      content: new DiskContextContentStore({ root }),
-      contextDir: (sessionId: string) => contextDirOf(sessionId, process.env.SANDBOX_HOME),
-    },
-  }
+  const media = diskMediaOf({ root })
+  return { mediaStore: media.store, media: media.signer }
 }
 
 const recordingNotifyOf =
@@ -177,6 +172,7 @@ const main = async (): Promise<void> => {
   const daemonSecret = requireEnv('DAEMON_SECRET')
   const daemonUrl = requireEnv('DAEMON_URL')
   const workspace = requireEnv('WORKSPACE_DIR')
+  const sandboxHomeParent = requireEnv('SANDBOX_HOME')
   const scripts = JSON.parse(readFileSync(requireEnv('SCRIPT_FILE'), 'utf8')) as Record<
     string,
     ScriptedModelStep[]
@@ -233,41 +229,45 @@ const main = async (): Promise<void> => {
   let watch: HostWatch | undefined
   let held: SessionHolder | undefined
   const generations = new Map<string, number>()
+  const modelFor = (args: { sessionId: string }): ModelPort => {
+    const { sessionId } = args
+    const generation = (generations.get(sessionId) ?? 0) + 1
+    generations.set(sessionId, generation)
+    const script = scripts[`${sessionId}@${generation}`] ?? scripts[sessionId] ?? []
+    const plain = (): ModelPort => new ScriptedModel(scriptedStepsOf(script), undefined, existsSync)
+    const routes = scriptRoutesOf({ sessionId, host: holderLabel, scripts })
+    const model =
+      routes.length === 0
+        ? plain()
+        : routedModelOf({ routes, fallback: plain, fileExists: existsSync })
+    return hops.modelOf({
+      model: withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId })),
+      sessionId,
+    })
+  }
   const holder = new SessionHolder({
     presence,
     plane,
     bus,
     timers,
-    runtimes: createSessionRuntimeFactory({
-      config: testSource(),
-      tokens: testTokens(),
-      github: { read: async () => null },
-      sandbox: sandbox,
-      daemonSecret,
-      timers,
-      modelFor: ({ sessionId }) => {
-        const generation = (generations.get(sessionId) ?? 0) + 1
-        generations.set(sessionId, generation)
-        const script = scripts[`${sessionId}@${generation}`] ?? scripts[sessionId] ?? []
-        const plain = (): ModelPort =>
-          new ScriptedModel(scriptedStepsOf(script), undefined, existsSync)
-        const routes = scriptRoutesOf({ sessionId, host: holderLabel, scripts })
-        const model =
-          routes.length === 0
-            ? plain()
-            : routedModelOf({ routes, fallback: plain, fileExists: existsSync })
-        return hops.modelOf({
-          model: withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId })),
-          sessionId,
-        })
+    runtimes: rigRuntimeFactoryOf({
+      sandboxHomeParent,
+      runtimeArgs: {
+        config: testSource(),
+        tokens: testTokens(),
+        github: { read: async () => null },
+        sandbox,
+        daemonSecret,
+        timers,
+        modelFor,
+        launchDirectory: workspace,
+        panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
+        plugins: rigPluginsOf(composedPlugins),
+        ...mediaOf(),
+        ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
+        log,
+        pingMs: numberEnv('PING_MS', 10_000),
       },
-      launchDirectory: workspace,
-      sandboxHome: process.env.SANDBOX_HOME,
-      panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
-      plugins: rigPluginsOf(composedPlugins),
-      ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
-      log,
-      pingMs: numberEnv('PING_MS', 10_000),
     }),
     ids: new RandomIds(),
     appendRetryMs: numberEnv('APPEND_RETRY_MS', 2_500),
@@ -285,7 +285,7 @@ const main = async (): Promise<void> => {
     ]),
     log,
     podCallBus: podCalls,
-    ...contextMirrorOf(),
+    ...rigContextMirrorOf(sandboxHomeParent),
     ...notifyOf(),
     onHostIdChanged: () => watch?.recompute(),
   })

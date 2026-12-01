@@ -16,15 +16,22 @@ describe('detailsCardFrameOf', () => {
     expect(frame).toEqual({ top: 111, right: 12, width: 360, maxHeight: 852 - 111 - 160 - 12 })
   })
 
-  it('caps the width at 360 on the folded Duo and shrinks on a narrower screen', () => {
+  it('caps the width at 360 inside the folded Duo content width', () => {
+    const contentWidth = 382
     const frame = detailsCardFrameOf({
-      screenWidth: 466,
+      screenWidth: contentWidth,
       screenHeight: 678,
       headerBottom: 106,
       bottomInset: BOTTOM_INSET,
       sideInset: 0,
     })
-    expect(frame.width).toBe(360)
+    expect(frame.width).toBe(358)
+    expect(frame.right).toBe(12)
+    expect(frame.right + frame.width).toBeLessThanOrEqual(contentWidth)
+    expect(contentWidth - frame.right - frame.width).toBe(12)
+  })
+
+  it('shrinks on a narrower screen', () => {
     const narrow = detailsCardFrameOf({
       screenWidth: 340,
       screenHeight: 678,

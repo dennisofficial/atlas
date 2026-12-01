@@ -6,6 +6,7 @@ import {
   spawnFilesRefusalOf,
   TEAMMATE_AGENT_TYPE,
   toThreadId,
+  type Attachment,
   type SpawnFile,
 } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
@@ -35,7 +36,7 @@ const spawnProjectRefusalOf = async (params: {
   if (params.projectId === null || params.projectId === params.spawner.projectId) return undefined
   const owner = await params.tx.readProjectOwner({ projectId: params.projectId })
   if (owner === params.spawner.userId) return undefined
-  return `there is no project ${params.projectId}. Find project ids with list_sessions and allProjects: true.`
+  return `there is no project ${params.projectId}. Find project ids with list_projects.`
 }
 
 export const spawnBriefClientIdOf = (sessionId: string): string => `spawn-brief:${sessionId}`
@@ -139,6 +140,7 @@ export const reportToSpawnerIn = async (params: {
   session: ControlSessionRow
   text: string
   clientId?: string | undefined
+  attachments?: readonly Attachment[] | undefined
   at: string
 }): Promise<{ inboxId: number } | PeerRefusal> => {
   const spawnerId = params.session.spawnedBySessionId
@@ -173,6 +175,7 @@ export const reportToSpawnerIn = async (params: {
         intent: params.session.title ?? `session ${params.session.sessionId}`,
         prose: params.text,
         senderSessionId: params.session.sessionId,
+        ...(params.attachments === undefined ? {} : { attachments: params.attachments }),
       },
       ...(params.clientId === undefined ? {} : { clientId: params.clientId }),
     }),
@@ -188,6 +191,7 @@ export const messagePeerIn = async (params: {
   toSessionId: string
   text: string
   clientId?: string | undefined
+  attachments?: readonly Attachment[] | undefined
   at: string
 }): Promise<{ inboxId: number; title: string | null } | PeerRefusal> => {
   const { tx, from } = params
@@ -209,6 +213,7 @@ export const messagePeerIn = async (params: {
       text: params.text,
       via: EMessageOrigin.PeerAgent,
       ...(params.clientId === undefined ? {} : { clientId: params.clientId }),
+      ...(params.attachments === undefined ? {} : { attachments: params.attachments }),
     }),
     at: params.at,
     senderSessionId: from.sessionId,

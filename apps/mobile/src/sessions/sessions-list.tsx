@@ -23,6 +23,7 @@ import { useSessionsDrawer } from './sessions-drawer-state'
 import { SessionRowMenu } from './session-row-menu'
 import { SwipeableSessionRow } from './swipeable-session-row'
 import { useArchiveSession } from './use-archive-session'
+import { useRenameSession } from './use-rename-session'
 import { useToggledSections } from './use-toggled-sections'
 import { ELoadState, useSessions } from './use-sessions'
 
@@ -87,6 +88,7 @@ export const SessionsList = ({
     reload,
     onReopen: onOpen,
   })
+  const { handleRename, failure: renameFailure } = useRenameSession({ reload })
   const { toggled, toggle: handleToggle } = useToggledSections()
   const sections = useMemo(
     () => sectionsOf({ partition, query, toggled }),
@@ -119,6 +121,11 @@ export const SessionsList = ({
           {failure}
         </Text>
       )}
+      {renameFailure === null ? null : (
+        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
+          {renameFailure}
+        </Text>
+      )}
     </View>
   )
 
@@ -136,10 +143,15 @@ export const SessionsList = ({
     }
     const archived = item.entry.archivedAt !== null
     const handleRowArchive = () => void handleArchive({ entry: item.entry, archived: !archived })
+    const handleRowRename = () => handleRename(item.entry)
     return (
       <IndentGuides depth={item.depth}>
         <SwipeableSessionRow archived={archived} onArchive={handleRowArchive}>
-          <SessionRowMenu archived={archived} onArchive={handleRowArchive}>
+          <SessionRowMenu
+            archived={archived}
+            onArchive={handleRowArchive}
+            onRename={handleRowRename}
+          >
             <SessionRow
               entry={item.entry}
               now={now}
@@ -147,6 +159,7 @@ export const SessionsList = ({
               archived={archived}
               onPress={() => onOpen(item.entry)}
               onArchive={handleRowArchive}
+              onRename={handleRowRename}
             />
           </SessionRowMenu>
         </SwipeableSessionRow>

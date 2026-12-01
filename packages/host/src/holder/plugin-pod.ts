@@ -110,6 +110,9 @@ export const pluginPodContextOf = (args: {
       deps,
       crew: args.crew,
       step,
+      ...(runtime.uploadMessageFiles === undefined
+        ? {}
+        : { uploadMessageFiles: runtime.uploadMessageFiles }),
       ...(args.selfAgentId === undefined ? {} : { selfAgentId: args.selfAgentId }),
     }),
     classifier: {

@@ -11,11 +11,12 @@ export class ContextFolderFragment extends PromptFragment {
 
   text(): string {
     return [
-      `${ATLAS_CONTEXT_DIR_ENV} is the shared source of truth for the session and its sub-agents. A`,
-      'teammate has its own context folder, so it does not see this one. The folder survives',
-      'compaction. Write understanding to disk the moment it',
-      'settles, because what you hold only in your head is the first thing lost when the context',
-      'window fills.',
+      `${ATLAS_CONTEXT_DIR_ENV} is the context folder inside this session's pod home.`,
+      'It is the shared source of truth for the session and its sub-agents: they share that pod and',
+      'that folder. A teammate has its own context folder: it has its own pod and clone, so',
+      'it does not see this one. The folder survives compaction. Write understanding to disk the',
+      'moment it settles, because what you hold only in your head is the first thing lost when the',
+      'context window fills.',
       '',
       'The layout:',
       '  plan.md: the index. The goal in one line, the intent, the constraints, what is out of scope,',

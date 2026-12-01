@@ -52,6 +52,7 @@ export * from './web/mcp-oauth-wire.js'
 export * from './web/operator-requests-wire.js'
 
 export * from './web/secrets-wire.js'
+export * from './web/identity-confirmation-wire.js'
 export * from './web/settings-wire.js'
 export * from './web/scoped-resources-wire.js'
 export * from './web/file-mounts-wire.js'

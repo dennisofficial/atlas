@@ -214,6 +214,7 @@ describe('SessionContextSection', () => {
     const current = container.querySelectorAll('[aria-current="true"]')
     expect(current).toHaveLength(1)
     expect(current[0]?.textContent?.trim()).toBe('plan.md')
+    expect(treeButton(container, 'notes.md').getAttribute('aria-current')).toBeNull()
   })
 
   it('keeps a file the card showed before out of the card', async () => {

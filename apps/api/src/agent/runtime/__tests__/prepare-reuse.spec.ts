@@ -32,14 +32,23 @@ class CountingFiles extends StubFileSystemPort {
   }
 }
 
+class LegacyFiles extends CountingFiles {
+  readonly renames: Array<{ from: string; to: string }> = []
+
+  override rename(args: { from: string; to: string }): Promise<void> {
+    this.renames.push(args)
+    return Promise.resolve()
+  }
+}
 const rigOf = (args: {
   preparedOn: PreparedOn | undefined
   instanceId: string | undefined
   origin?: EPodOrigin
   checked?: () => Promise<void>
+  files?: LegacyFiles
 }) => {
   const reads = { github: 0, signing: 0, secrets: 0, projectFiles: 0, steps: 0 }
-  const files = new CountingFiles()
+  const files = args.files ?? new CountingFiles()
   const processes = new RecordingProcessPort()
   const steps = new PrepareSteps()
   steps.subscribe(() => {
@@ -53,10 +62,10 @@ const rigOf = (args: {
     workspace,
     paths: {
       home: '/home/atlas',
-      sessionDir: '/home/atlas/sessions/reuse-1',
-      threadDir: '/home/atlas/sessions/reuse-1/threads/thread-1',
-      contextDir: '/home/atlas/sessions/reuse-1/context',
-      imagesDir: '/home/atlas/sessions/reuse-1/images',
+      sessionDir: '/home/atlas',
+      threadDir: '/home/atlas/threads/thread-1',
+      contextDir: '/home/atlas/context',
+      imagesDir: '/home/atlas/images',
     },
     calls: {
       ready: async () => ({ bootId: 'boot-1', version: 'test' }),
@@ -135,6 +144,28 @@ describe('prepare of a workspace prepared on this instance', () => {
   it('treats a workspace prepared before instances were recorded as this instance', async () => {
     const { controller } = rigOf({ preparedOn: { instanceId: undefined }, instanceId: 'inst-9' })
     expect(await controller.prepare()).toMatchObject({ ok: true, reused: true })
+  })
+})
+
+describe('prepare over a session home in the old nested layout', () => {
+  it('reuses the prepared workspace without moving or removing the old files', async () => {
+    const files = new LegacyFiles()
+    files.directories.add('/home/atlas/sessions/reuse-1/context')
+    files.contents.set('/home/atlas/sessions/reuse-1/context/plan.md', 'the old plan\n')
+    const { controller } = rigOf({
+      preparedOn: { instanceId: 'inst-1' },
+      instanceId: 'inst-1',
+      files,
+    })
+
+    const result = await controller.prepare()
+
+    expect(result).toMatchObject({ ok: true, reused: true })
+    expect(files.renames).toEqual([])
+    expect(files.contents.get('/home/atlas/sessions/reuse-1/context/plan.md')).toBe(
+      'the old plan\n',
+    )
+    expect(files.contents.has('/home/atlas/context/plan.md')).toBe(false)
   })
 })
 

@@ -4,7 +4,6 @@ import { ATLAS_HOME_ENV, type ThreadId } from '@dltech/atlas-core'
 
 import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
 
-export const SESSIONS_DIRECTORY_NAME = 'sessions'
 export const THREADS_DIRECTORY_NAME = 'threads'
 export const CONTEXT_DIRECTORY_NAME = 'context'
 export const IMAGES_DIRECTORY_NAME = 'images'
@@ -29,27 +28,21 @@ export type SessionPaths = {
 
 export type PathEnvironment = Readonly<Record<string, string | undefined>>
 
-export function sessionDirOf(sessionId: string, home: string = SANDBOX_HOME_PATH): string {
-  return join(home, SESSIONS_DIRECTORY_NAME, sessionId)
-}
-
-export function contextDirOf(sessionId: string, home: string = SANDBOX_HOME_PATH): string {
-  return join(sessionDirOf(sessionId, home), CONTEXT_DIRECTORY_NAME)
+export function contextDirOf(home: string = SANDBOX_HOME_PATH): string {
+  return join(home, CONTEXT_DIRECTORY_NAME)
 }
 
 export function sessionPathsOf(args: {
-  sessionId: string
   threadId: ThreadId
   home?: string | undefined
 }): SessionPaths {
   const home = args.home ?? SANDBOX_HOME_PATH
-  const sessionDir = sessionDirOf(args.sessionId, home)
   return {
     home,
-    sessionDir,
-    threadDir: join(sessionDir, THREADS_DIRECTORY_NAME, args.threadId),
-    contextDir: join(sessionDir, CONTEXT_DIRECTORY_NAME),
-    imagesDir: join(sessionDir, IMAGES_DIRECTORY_NAME),
+    sessionDir: home,
+    threadDir: join(home, THREADS_DIRECTORY_NAME, args.threadId),
+    contextDir: join(home, CONTEXT_DIRECTORY_NAME),
+    imagesDir: join(home, IMAGES_DIRECTORY_NAME),
   }
 }
 

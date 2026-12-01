@@ -97,7 +97,9 @@ read `ctx.events()` after it resolved. `ctx.events()` throws `LogNotHydratedErro
 `@dltech/atlas-plugin-sdk/testing` has `podLogOf({ views, events })` for a spec context, and
 `viewLogOf`, `foldedViewOf`, `listedByContext`, `visibleOf` to prove a view against its old reader.
 `ctx.crew` is a `PodCrew`: `spawn` with a `group` wakes the parent once, after every member ends,
-`report({text})` answers the parent, and `say`, `stop`, `list` and `resume` act on one sub-agent.
+`report({text, attachments?})` answers the parent, and `say`, `stop`, `list` and `resume` act on one sub-agent.
+`ctx.messages` is a `PodMessages`: `send({to, text, files?})` delivers a message, and `files` names
+sandbox paths the host uploads before delivery so the receiver keeps them after the sender is gone.
 `ctx.control` is a `PodControl`: `exposePort({port})`, `settingsVersions()`, `memory`,
 `gateway` (`apiKey()`, `imageModel()`), `mcp`, `routines`, `subscriptions`.
 

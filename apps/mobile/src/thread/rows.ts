@@ -1,3 +1,4 @@
+import { type Attachment } from '@dltech/atlas-core'
 import {
   EEntryKind,
   eventIdOfEntryKey,
@@ -5,6 +6,7 @@ import {
   type ToolRun,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
+import { isTeammateType } from '@dltech/atlas-core'
 
 import { type ENoticeTone, noticeFieldsOf } from './notice-fields'
 import {
@@ -79,11 +81,15 @@ type Building = {
   running: boolean
 }
 
-const agentMessageOf = (entry: TranscriptEntry): { text: string; caption: string } | null => {
+const agentMessageOf = (
+  entry: TranscriptEntry,
+): { text: string; caption: string; attachments: readonly Attachment[] } | null => {
   if (entry.kind !== EEntryKind.AgentReported && entry.kind !== EEntryKind.AgentEnded) return null
+  if (!isTeammateType(entry.agentType)) return null
   if (entry.kind === EEntryKind.AgentEnded && entry.failed) return null
-  if (entry.report.trim().length === 0) return null
-  return { text: entry.report, caption: entry.caption }
+  const attachments = entry.kind === EEntryKind.AgentReported ? entry.attachments : []
+  if (entry.report.trim().length === 0 && attachments.length === 0) return null
+  return { text: entry.report, caption: entry.caption, attachments }
 }
 
 const noticeOf = (args: {
@@ -94,6 +100,7 @@ const noticeOf = (args: {
   tone: ENoticeTone
   working?: true
   copyText?: string
+  attachments?: readonly Attachment[]
 }): NoticeRow => ({
   kind: ERowKind.Notice,
   id: args.id,
@@ -103,7 +110,13 @@ const noticeOf = (args: {
   tone: args.tone,
   ...(args.working === undefined ? {} : { working: true as const }),
   ...(args.copyText === undefined ? {} : { copyText: args.copyText }),
+  ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
 })
+
+const reportAttachmentsOf = (entry: TranscriptEntry): { attachments?: readonly Attachment[] } => {
+  if (entry.kind !== EEntryKind.AgentReported) return {}
+  return entry.attachments.length === 0 ? {} : { attachments: entry.attachments }
+}
 
 const elapsedOf = (args: { building: Building; now: number }): string => {
   if (args.building.durationMs !== undefined) return formatElapsed(args.building.durationMs)
@@ -174,7 +187,7 @@ export function rowsOf(args: {
         text: agentMessage.text,
         streaming: false,
         steer: false,
-        attachments: [],
+        attachments: agentMessage.attachments,
         report: true,
         caption: agentMessage.caption,
       })
@@ -200,7 +213,7 @@ export function rowsOf(args: {
         continue
       case EEntryKind.AgentSaid:
         flush()
-        if (entry.text.trim().length === 0) continue
+        if (entry.text.trim().length === 0 && entry.attachments.length === 0) continue
         rows.push({
           kind: ERowKind.Message,
           id: entry.key,
@@ -209,7 +222,7 @@ export function rowsOf(args: {
           text: entry.text,
           streaming: false,
           steer: false,
-          attachments: [],
+          attachments: entry.attachments,
           report: true,
           sender: entry.sender,
           senderSessionId: entry.senderSessionId,
@@ -279,9 +292,11 @@ export function rowsOf(args: {
         continue
       default: {
         const fields = noticeFieldsOf({ entry, now: args.now })
-        if (fields === null || isBlank(fields)) continue
+        const { attachments } = reportAttachmentsOf(entry)
+        if (fields === null) continue
+        if (isBlank(fields) && attachments === undefined) continue
         flush()
-        rows.push(noticeOf({ id: entry.key, at: atOf(entry.key), ...fields }))
+        rows.push(noticeOf({ id: entry.key, at: atOf(entry.key), ...fields, attachments }))
         continue
       }
     }

@@ -1,10 +1,9 @@
 import {
-  EAttachmentStore,
-  inlineData,
-  isImage,
-  mediaHashOf,
-  type Attachment,
-} from '@dltech/atlas-core'
+  attachmentFetchesOf,
+  attachmentSourceOf,
+  attachmentUriOf,
+} from '@dltech/atlas-client/transcript'
+import { isImage, type Attachment } from '@dltech/atlas-core'
 
 export type AttachmentSource =
   | { kind: 'ready'; uri: string }
@@ -27,48 +26,29 @@ export type AttachmentView = {
 }
 
 export function sourceOf(attachment: Attachment): AttachmentSource {
-  const inline = inlineData(attachment)
-  if (inline !== undefined)
-    return { kind: 'ready', uri: `data:${attachment.mediaType};base64,${inline}` }
-  if (attachment.content.store === EAttachmentStore.Upload) {
-    const pathname = attachment.content.pathname
-    return { kind: 'fetch', key: `upload:${pathname}`, pathname }
-  }
-  if (attachment.content.store === EAttachmentStore.Media) {
-    const hash = mediaHashOf(attachment)
-    if (hash !== null) return { kind: 'media', key: `media:${hash}`, hash }
-  }
-  return { kind: 'unavailable' }
+  const source = attachmentSourceOf(attachment)
+  return source.kind === 'upload'
+    ? { kind: 'fetch', key: source.key, pathname: source.pathname }
+    : source
 }
 
 export const fetchableOf = (attachments: readonly Attachment[]): FetchableSource[] =>
-  attachments.flatMap<FetchableSource>((attachment) => {
-    const source = sourceOf(attachment)
-    if (source.kind === 'fetch')
-      return [{ kind: 'upload', key: source.key, pathname: source.pathname }]
-    if (source.kind === 'media') return [{ kind: 'media', key: source.key, hash: source.hash }]
-    return []
-  })
+  attachmentFetchesOf(attachments).map((source) =>
+    source.kind === 'upload'
+      ? { kind: 'upload', key: source.key, pathname: source.pathname }
+      : { kind: 'media', key: source.key, hash: source.hash },
+  )
 
 export const viewsOf = (args: {
   attachments: readonly Attachment[]
   sources: ReadonlyMap<string, string>
 }): AttachmentView[] =>
-  args.attachments.map((attachment, index) => {
-    const source = sourceOf(attachment)
-    const uri =
-      source.kind === 'ready'
-        ? source.uri
-        : source.kind === 'unavailable'
-          ? undefined
-          : args.sources.get(source.key)
-    return {
-      key: `${attachment.id}:${index}`,
-      id: attachment.id,
-      name: attachment.name,
-      mediaType: attachment.mediaType,
-      size: attachment.size,
-      image: isImage(attachment),
-      uri,
-    }
-  })
+  args.attachments.map((attachment, index) => ({
+    key: `${attachment.id}:${index}`,
+    id: attachment.id,
+    name: attachment.name,
+    mediaType: attachment.mediaType,
+    size: attachment.size,
+    image: isImage(attachment),
+    uri: attachmentUriOf({ attachment, sources: args.sources }),
+  }))

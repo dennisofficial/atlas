@@ -1,6 +1,7 @@
 'use client'
 
 import { MessageSquareReplyIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { Button } from '#components/button'
 import { Trace } from '#components/trace'
@@ -16,6 +17,7 @@ export interface SubagentReportEntry {
   elapsed: string
   report?: string
   errorText?: string
+  tail?: ReactNode
 }
 
 export interface SubagentReportsProps {
@@ -65,6 +67,7 @@ function ReportLine({
       contentClassName="flex flex-col items-start gap-3"
     >
       <ReportBody entry={entry} failed={failed} />
+      {entry.tail}
       {onOpen ? (
         <Button variant="ghost" size="xs" onClick={handleOpen}>
           Open in Agents

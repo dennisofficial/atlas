@@ -1,5 +1,6 @@
 import { isTeammateType } from '../agents/kind'
 import { agentLabel } from '../agents/label'
+import { attachmentsOf } from '../attachments'
 import { laneNameOf } from '../context/envelope'
 import { saidBy } from '../events/body'
 import type { Event, EventOfType } from '../events/envelope'
@@ -67,7 +68,15 @@ const SUMMARISED_LINES: {
   'agent-reported': ({ event, limit }) => {
     const named = `${event.agentId} (${agentLabel(event)})`
     const subject = isTeammateType(event.agentType) ? named : `Sub-agent ${named}`
-    return `${subject} reported: ${clipped(event.prose, limit)}`
+    const sent = attachmentsOf(event)
+    const files =
+      sent.length === 0
+        ? ''
+        : ` (attached: ${clipped(
+            sent.map((attachment) => attachment.source ?? attachment.name).join(', '),
+            limit,
+          )})`
+    return `${subject} reported: ${clipped(event.prose, limit)}${files}`
   },
   'background-shell-ended': ({ event, limit }) =>
     `Background shell "${event.command}" ${event.status}: ${clipped(event.output, limit)}`,
