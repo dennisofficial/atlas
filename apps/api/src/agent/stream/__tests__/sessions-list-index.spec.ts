@@ -3,13 +3,19 @@ import { describe, expect, it } from 'bun:test'
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 import { ELogSeverity, LogPort, type LogEntry } from '@dltech/atlas-observability'
-import { EStreamSurface, STREAM_PROTOCOL_VERSION } from '@dltech/atlas-protocol'
+import {
+  EStreamSurface,
+  STREAM_PROTOCOL_VERSION,
+  type SessionSummary,
+} from '@dltech/atlas-protocol'
+import { ESessionStatus } from '@dltech/atlas-core'
 
 import type { FollowDeps, FollowPlane } from '../follow-types'
 import { SessionsListIndex } from '../sessions-list'
 import { SessionsSubscription } from '../sessions-subscription'
 import type { OutgoingFrame, SubscriptionConnection } from '../subscription-port'
 import { FakeTimers } from './fake-timers'
+import { until } from './until'
 
 const NOW = '2026-11-06T12:00:00.000Z'
 const OWNER = 'user-a'
@@ -86,6 +92,8 @@ const rig = async () => {
     index,
     subscription,
     log,
+    plane,
+    announce: (sessionId: string) => index.handleChange({ sessionId }),
     frames,
     ended,
     failRecompute: (value: boolean) => {
@@ -100,7 +108,24 @@ const rig = async () => {
   }
 }
 
+const snapshotRows = (frames: Extract<OutgoingFrame, { type: 'snapshot' }>[]): SessionSummary[] =>
+  frames.flatMap((frame) => frame.rows.map((row) => row as SessionSummary))
+
+const upsertRows = (frames: Extract<OutgoingFrame, { type: 'upsert' }>[]): SessionSummary[] =>
+  frames.map((frame) => frame.row as SessionSummary)
+
 describe('sessions list index', () => {
+  it('answers the snapshot with no view for a stale session and pushes the row once it has caught up', async () => {
+    const { subscription, frames, plane, announce } = await rig()
+    await subscription.begin()
+    expect(snapshotRows(frames('snapshot'))[0]?.status).toBeUndefined()
+
+    await plane.viewCatchUpIdle()
+    announce(SESSION)
+    await until(() => frames('upsert').length === 1, 'catch-up upsert')
+    expect(upsertRows(frames('upsert'))[0]?.status?.state).toBe(ESessionStatus.Preparing)
+  })
+
   it('keeps the user subscription open when one session fails to recompute', async () => {
     const { index, subscription, log, frames, ended, failRecompute, post } = await rig()
     await subscription.begin()

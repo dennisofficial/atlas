@@ -10,5 +10,4 @@ export const digestTimingProperties = (timings: DigestTimings): Record<string, n
   pull_requests_ms: timings.phases.pullRequestsMs,
   rows_ms: timings.phases.rowsMs,
   stale_rows: timings.staleRows,
-  stale_ms: timings.staleMs,
 })

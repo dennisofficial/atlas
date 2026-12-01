@@ -591,6 +591,8 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           await params.seedPrState(prStateOf({ number: 20, state: 'open', updatedAt: T0 }))
         }
 
+        await plane.listSessionDigests({ userId: USER, limit: 100, withView: true })
+        await plane.viewCatchUpIdle()
         const batched = await plane.listSessionDigests({ userId: USER, limit: 100, withView: true })
         expect(batched.map((row) => row.sessionId)).toEqual([...sessionIds].reverse())
         const perRow: typeof batched = []

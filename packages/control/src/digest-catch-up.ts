@@ -1,53 +1,75 @@
 import type { PluginViewFold, RecordEvent } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
-import type { ControlSessionDigest, ControlStorePort } from './port'
-import {
-  EStaleDigestViews,
-  type DigestTimings,
-  type DigestViewsRead,
-  type StaleDigestView,
-} from './session-digest-view'
-import { ensureSessionViewIn } from './session-view-ops'
+import type { ControlStorePort } from './port'
+import type { StaleDigestView } from './session-digest-view'
+import { ensureSessionViewIn, usableState } from './session-view-ops'
 
-type ViewFolding = {
+export type ViewCatchUpFailure = { sessionId: string; error: unknown }
+
+export type ViewCatchUpParams = {
+  store: ControlStorePort
   eventSchema?: z.ZodType<RecordEvent> | undefined
   pluginViews?: readonly PluginViewFold[] | undefined
+  onFailure?: ((failure: ViewCatchUpFailure) => void) | undefined
 }
 
-export const catchUpDigestViews = async (
-  args: ViewFolding & { store: ControlStorePort; stale: readonly StaleDigestView[] },
-): Promise<void> => {
-  for (const view of args.stale) {
-    await args.store.transact(async (tx) => {
-      if ((await tx.lockThread(view.threadId)) === undefined) return
+export class ViewCatchUpQueue {
+  private readonly waiting = new Map<string, StaleDigestView>()
+  private working: string | undefined
+  private draining: Promise<void> | undefined
+
+  constructor(private readonly params: ViewCatchUpParams) {}
+
+  enqueue(stale: readonly StaleDigestView[]): void {
+    for (const view of stale) {
+      if (view.sessionId === this.working || this.waiting.has(view.sessionId)) continue
+      this.waiting.set(view.sessionId, view)
+    }
+    if (this.draining === undefined && this.waiting.size > 0) {
+      this.draining = this.drain()
+    }
+  }
+
+  idle(): Promise<void> {
+    return this.draining ?? Promise.resolve()
+  }
+
+  private async drain(): Promise<void> {
+    for (;;) {
+      const next = this.waiting.entries().next()
+      if (next.done === true) {
+        this.draining = undefined
+        return
+      }
+      const [sessionId, view] = next.value
+      this.waiting.delete(sessionId)
+      this.working = sessionId
+      try {
+        await this.catchUp(view)
+      } catch (error) {
+        this.params.onFailure?.({ sessionId, error })
+      } finally {
+        this.working = undefined
+      }
+    }
+  }
+
+  private async catchUp(view: StaleDigestView): Promise<void> {
+    const { store, eventSchema, pluginViews } = this.params
+    await store.transact(async (tx) => {
+      const thread = await tx.lockThread(view.threadId)
+      if (thread === undefined) return
+      const stored = await tx.readSessionView(view.sessionId)
+      if (usableState({ view: stored, pluginViews })?.at === thread.headSeq) return
       await ensureSessionViewIn({
         tx,
         sessionId: view.sessionId,
         threadId: view.threadId,
-        eventSchema: args.eventSchema,
-        pluginViews: args.pluginViews,
+        eventSchema,
+        pluginViews,
       })
+      await tx.announce({ sessionId: view.sessionId })
     })
   }
-}
-
-export const readDigestsWithCatchUp = async (
-  args: ViewFolding & {
-    store: ControlStorePort
-    read: (staleViews: EStaleDigestViews) => Promise<DigestViewsRead>
-    timings?: DigestTimings | undefined
-  },
-): Promise<ControlSessionDigest[]> => {
-  const first = await args.read(EStaleDigestViews.Report)
-  if (first.stale.length === 0) return first.digests
-  const startedAt = performance.now()
-  await catchUpDigestViews({ ...args, stale: first.stale })
-  const catchUpMs = performance.now() - startedAt
-  const second = await args.read(EStaleDigestViews.CatchUpInline)
-  if (args.timings !== undefined) {
-    args.timings.staleRows = first.stale.length
-    args.timings.staleMs = Math.round(catchUpMs + args.timings.staleMs)
-  }
-  return second.digests
 }
