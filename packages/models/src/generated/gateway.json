@@ -5421,9 +5421,9 @@
     ],
     "maxOutputTokens": 256000,
     "cost": {
-      "inputPerMillion": 0.95,
-      "outputPerMillion": 4,
-      "cacheReadPerMillion": 0.15
+      "inputPerMillion": 1.9,
+      "outputPerMillion": 6,
+      "cacheReadPerMillion": 0.3
     },
     "effort": {
       "off": "none",
@@ -5727,6 +5727,34 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "stepfun/step-5"
+    },
+    "label": "Step 5",
+    "api": "ai-gateway",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 64000,
+    "cost": {
+      "inputPerMillion": 1,
+      "outputPerMillion": 2.7,
+      "cacheReadPerMillion": 0.1
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "stepfun/step-5-preview"
     },
     "label": "Step 5 Preview",
@@ -5744,6 +5772,7 @@
       "cacheReadPerMillion": 0.1
     },
     "effort": {
+      "off": "none",
       "low": "low",
       "medium": "medium",
       "high": "high"
