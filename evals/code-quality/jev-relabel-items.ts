@@ -11,6 +11,7 @@ export type JevRelabelExpected = { notify: boolean; impact: EQualityImpact }
 
 export type JevRelabelStoredItem = {
   id: string
+  version: number
   clientItemId: string
   traceId: string
   timestamp: string
@@ -34,6 +35,7 @@ const metadataSchema = z.looseObject({
 
 const itemSchema = z.object({
   id: z.string().min(1),
+  version: z.number().int().min(1),
   client_item_id: z.string().min(1),
   source_trace_id: z.string().min(1),
   source_timestamp: z.string().min(1),
@@ -60,6 +62,7 @@ type StoredItemRow = z.infer<typeof itemSchema>
 const storedItemOf = ({ parsed }: { parsed: StoredItemRow }): JevRelabelStoredItem => {
   return {
     id: parsed.id,
+    version: parsed.version,
     clientItemId: parsed.client_item_id,
     traceId: parsed.source_trace_id,
     timestamp: parsed.source_timestamp,

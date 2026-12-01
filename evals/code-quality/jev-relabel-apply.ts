@@ -21,6 +21,7 @@ export function relabelBody({
   relabelledAt: string
 }) {
   return {
+    base_version: change.item.version,
     expected_output: change.next,
     metadata: {
       ...change.item.metadata,
@@ -80,9 +81,9 @@ export async function applyJevRelabel({
   for (const change of plan.archives) {
     try {
       await api.request({
-        method: 'PATCH',
-        path: `/dataset_items/${change.item.id}/`,
-        body: { archived: true },
+        method: 'POST',
+        path: `/dataset_items/${change.item.id}/archive/`,
+        body: { base_version: change.item.version },
       })
       archived += 1
     } catch (fault) {
