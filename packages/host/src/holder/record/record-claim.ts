@@ -23,6 +23,7 @@ import type { CheckpointRow, ControlPlane } from '@dltech/atlas-control'
 
 import { nativeChainHash, nativeSha256Hex } from './native-hash'
 import { ERecordLoadPath, type RecordLoadMeter, type RecordLoadReport } from './record-load-meter'
+import { resolveSpilledFacts } from './record-claim-facts'
 import { readPagesOf } from './record-pages'
 
 export type ClaimPort = {
@@ -198,7 +199,9 @@ const tryRow = async (args: {
   if (!verified.ok || verified.head.seq < args.head.seq) return { kind: 'unusable' }
   const cutoff = olderRowCutoffOf(suffix)
   if (cutoff !== undefined && row.atSeq > cutoff) return { kind: 'older', cutoff }
-  const { state, members } = await foldBatch({ port, state: decoded, events: suffix })
+  const factsResolved = await resolveSpilledFacts({ port, state: decoded })
+  if (factsResolved === undefined) return { kind: 'unusable' }
+  const { state, members } = await foldBatch({ port, state: factsResolved, events: suffix })
   return {
     kind: 'claimed',
     claimed: {
