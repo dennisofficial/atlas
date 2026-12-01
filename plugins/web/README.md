@@ -8,7 +8,8 @@ untrusted-content envelope. The API composes it as the `web` plugin.
 
 - `web_search`, which searches the web through Jina AI (`s.jina.ai`) with the platform key.
 - `web_fetch`, which reads a page through the Jina reader (`r.jina.ai`) as markdown, text or raw
-  html, and a pdf as text. A page that Jina cannot answer falls back to the direct fetch.
+  html, and a pdf as text. A page that Jina cannot answer falls back to the direct fetch. A
+  `selector` that matches nothing reads the whole page again, with a note that says so.
 - The `web.browser` prompt fragment, which tells the model to drive Chrome with the `agent-browser`
   command line through bash.
 - The page cache, the html extraction and the pdf text extraction.

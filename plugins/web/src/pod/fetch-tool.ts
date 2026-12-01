@@ -128,7 +128,7 @@ export class WebFetchTool extends SchemaTool<typeof inputSchema> {
     args: ReadArgs,
   ): Promise<ToolOutcome | { page: FetchedPage; note: string | undefined }> {
     const read = await this.reader.read(args)
-    if (read.kind === 'page') return { page: read.page, note: undefined }
+    if (read.kind === 'page') return { page: read.page, note: read.note }
     if (read.kind === 'failed') return { ok: false, reason: read.reason }
 
     const outcome = await this.fetcher({

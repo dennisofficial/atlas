@@ -15,7 +15,7 @@ export type ReadArgs = {
 }
 
 export type ReadOutcome =
-  | { kind: 'page'; page: FetchedPage }
+  | { kind: 'page'; page: FetchedPage; note?: string | undefined }
   | { kind: 'failed'; reason: string }
   | { kind: 'unavailable'; reason: string }
 
