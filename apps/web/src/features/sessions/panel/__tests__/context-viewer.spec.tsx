@@ -6,9 +6,11 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 
 import { ESessionFileKind } from '../context-viewer-state'
 import {
+  AUDIT_PATH,
   expectLeavesAfterAnimation,
   mounted,
   mountViewer,
+  REPORT_PATH,
   viewed,
   viewerOf,
 } from './context-viewer.fixture'
@@ -239,5 +241,22 @@ describe('SessionFileViewer', () => {
 
     const again = await mountViewer({ sessionId: 'ses-c' })
     expect(viewed(again.container)).toBeNull()
+  })
+
+  it('opens a linked file in the same viewer, relative to the open file', async () => {
+    const { container, view } = await mountViewer()
+    await view(REPORT_PATH)
+
+    const link = [...container.querySelectorAll('a')].find(
+      (anchor) => anchor.textContent === 'audit',
+    )
+    expect(link?.getAttribute('href')).toBe('../evidence/cpu-benchmark/audit.json')
+
+    await act(async () => {
+      link?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+
+    expect(viewed(container)).toBe(AUDIT_PATH)
+    expect(container.textContent).toContain('"score": 97')
   })
 })

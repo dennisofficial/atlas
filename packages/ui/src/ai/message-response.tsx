@@ -21,6 +21,7 @@ import {
 } from './internal/markdown-elements'
 import { keepLeadingSpaces } from './internal/markdown-indent'
 import { localImagePathOf, remarkLocalImages } from './internal/markdown-local-images'
+import { remarkLocalLinks } from './internal/markdown-local-links'
 import { nestUnderIndentedListItems } from './internal/markdown-lists'
 import { starRuleHandler } from './internal/markdown-rules'
 import { repairTableDelimiters } from './internal/markdown-tables'
@@ -51,9 +52,10 @@ const remarkPlugins = [
   remarkLiteralHtml,
 ]
 const remarkPluginsWithBreaks = [...remarkPlugins, remarkBreaks]
-const remarkPluginsOf = (args: { breaks: boolean; localImages: boolean }) => {
+const remarkPluginsOf = (args: { breaks: boolean; localImages: boolean; localLinks: boolean }) => {
   const base = args.breaks ? remarkPluginsWithBreaks : remarkPlugins
-  return args.localImages ? [...base, remarkLocalImages] : base
+  const withImages = args.localImages ? [...base, remarkLocalImages] : base
+  return args.localLinks ? [...withImages, remarkLocalLinks] : withImages
 }
 const DefaultImage = defaultComponents.img
 
@@ -92,8 +94,13 @@ export const MessageResponse = memo(
       [components, localImage],
     )
     const remark = useMemo(
-      () => remarkPluginsOf({ breaks, localImages: localImage !== undefined }),
-      [breaks, localImage],
+      () =>
+        remarkPluginsOf({
+          breaks,
+          localImages: localImage !== undefined,
+          localLinks: onLinkClick !== undefined,
+        }),
+      [breaks, localImage, onLinkClick],
     )
     const markdown = useMemo(() => {
       const repaired = nestUnderIndentedListItems(repairTableDelimiters(children ?? ''))

@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef } from 'react'
 
 import { MessageResponse, type MessageResponseProps } from '@dltech/atlas-ui/ai/message-response'
 
+import { useCheckoutChoiceOptional } from '../../sessions/checkouts/checkout-choice-context'
+import { sessionFileTargetOf } from '../../sessions/panel/pane-open'
+import { useSessionPaneOptional } from '../../sessions/panel/pane-value'
 import { ELinkClickTarget, previewLinkRouteOf } from '../data/preview-link'
 import { usePreviewsContext } from '../panel/previews-context'
 import { TranscriptLocalImage } from './transcript-local-image'
@@ -18,14 +21,30 @@ const isAppLink = (href: string): boolean => {
 
 export function TranscriptMarkdown(props: Omit<MessageResponseProps, 'onLinkClick'>) {
   const previews = usePreviewsContext()
-  const latest = useRef(previews)
+  const pane = useSessionPaneOptional()
+  const choice = useCheckoutChoiceOptional()
+  const latest = useRef({ previews, pane, choice })
   useEffect(() => {
-    latest.current = previews
-  }, [previews])
+    latest.current = { previews, pane, choice }
+  }, [previews, pane, choice])
   const handleLinkClick: NonNullable<MessageResponseProps['onLinkClick']> = useCallback(
     ({ href, event }) => {
+      const current = latest.current
+      if (current.pane !== null) {
+        const target = sessionFileTargetOf({
+          href,
+          sessionId: current.pane.sessionId,
+          options: current.choice?.options ?? [],
+          selectedId: current.choice?.selectedId,
+        })
+        if (target !== undefined) {
+          event.preventDefault()
+          current.pane.fileViewer.open(target)
+          return
+        }
+      }
       if (isAppLink(href)) return
-      const { ports, openUrl } = latest.current
+      const { ports, openUrl } = current.previews
       const route = previewLinkRouteOf({ href, ports, click: event })
       if (route === null) return
       event.preventDefault()

@@ -15,6 +15,7 @@ import {
 } from './markdown-blocks'
 import { readingClasses } from '../../tokens'
 import { MarkdownCode } from './markdown-code'
+import { localLinkPathOf } from './markdown-local-links'
 
 const INCOMPLETE_LINK = 'streamdown:incomplete-link'
 
@@ -58,15 +59,16 @@ function MarkdownLink({
 }: ComponentProps<'a'> & ExtraProps) {
   const onLinkClick = useContext(MarkdownLinkClickContext)
   if (href === INCOMPLETE_LINK) return <span>{children}</span>
-  const inPage = href?.startsWith('#') ?? false
+  const authoredHref = localLinkPathOf(href) ?? href
+  const inPage = authoredHref?.startsWith('#') ?? false
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event)
-    if (href !== undefined) onLinkClick?.({ href, event })
+    if (authoredHref !== undefined) onLinkClick?.({ href: authoredHref, event })
   }
 
   return (
     <a
-      href={href}
+      href={authoredHref}
       target={inPage ? undefined : '_blank'}
       rel={inPage ? undefined : 'noreferrer'}
       className={cn(

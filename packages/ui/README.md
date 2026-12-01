@@ -88,6 +88,7 @@ The package ships TypeScript source with no build step.
   handler, and each message hands over its own text, so a broken chart repairs wherever it renders.
   `repairDiagrams={false}` opts one message out, as a streaming reply does.
 - `ai/message-response` also takes `onLinkClick({ href, event })`, `messageId` for the repair handler, and `breaks` to keep a newline as a line break.
+  When `onLinkClick` is supplied, a local file link (`audit.json`, `../evidence/audit.json`, `/atlas/home/...`, `$ATLAS_CONTEXT_DIR/...`) reaches it exactly as authored: no browser-origin resolution and no dot-segment rewriting.
 - `ai/message-response` `localImage`: a `ComponentType<LocalImageProps>` that renders a markdown image whose source is not a web URL (a sandbox path such as `/atlas/home/...` or `$ATLAS_CONTEXT_DIR/...`). It gets the raw `path` and `alt`. Without it, such images fall back to Streamdown's "Image not available".
 - `ai/mcp-server-mark`: `McpServerMark({ server, icon })` draws an MCP server's icon, or a letter tile when the server has none. `server` is the roster name. `icon` takes the `light`, `dark`, `lightEdge` and `darkEdge` fields of the server's icon.
 

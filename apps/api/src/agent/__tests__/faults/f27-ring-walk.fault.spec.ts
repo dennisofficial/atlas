@@ -68,6 +68,11 @@ describe.skipIf(REDIS_URL === undefined)('F27 the ring walks over three consecut
       )
       threads.push(await rig.newSession({ sessionId, text: 'a pending message' }))
       await rig.waitHeldBy({ sessionId, label, timeoutMs: 30_000 })
+      await waitUntil({
+        what: `the watch of ${label} to wait on its successor`,
+        timeoutMs: 30_000,
+        check: async () => (await watchersWaiting({ url: testDb().url })) >= index + 1,
+      })
       victims[victims.length - 1]?.pause()
     }
     hostA.resume()
