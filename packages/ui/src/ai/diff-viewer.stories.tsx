@@ -37,3 +37,5 @@ export const NoCounts: Story = {
 }
 
 export const LongLines: Story = { args: { lines: LONG_DIFF_LINES } }
+
+export const Embedded: Story = { args: { embedded: true, hunk: undefined } }

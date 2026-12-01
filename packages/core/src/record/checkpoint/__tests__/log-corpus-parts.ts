@@ -1,6 +1,7 @@
 import type { RecordEventBody } from '../../event'
 import { toCallId } from '../../../events/ids'
 import { ERetryReason } from '../../../models/retry'
+import { TOOL_SEARCH_NAME } from '../../../tools/deferred'
 import { EWorkspaceStep, EWorkspaceStepState } from '../../workspace'
 import { ETurnCause, ETurnEndedBy, ETurnOutcome } from '../../turns'
 import type { Rng } from './rng'
@@ -166,6 +167,39 @@ export const toolBodies = (args: { sim: SimState; rng: Rng }): Bodies => {
       : { type: 'tool-result', callId, name: 'bash', output: textOf(rng, 4) },
   )
   return bodies
+}
+
+const DISCOVERABLE = [
+  'mcp__docs__search',
+  'mcp__docs__fetch',
+  'mcp__mail__send',
+  'mcp__notes__lookup',
+] as const
+
+export const searchBodies = (args: { sim: SimState; rng: Rng }): Bodies => {
+  const { sim, rng } = args
+  sim.call += 1
+  const callId = toCallId(`call-${sim.call}`)
+  const discovered = Array.from({ length: 1 + rng.int(3) }, () => rng.pick(DISCOVERABLE))
+  return [
+    { type: 'assistant-said', parts: [{ type: 'text', text: textOf(rng, 5) }] },
+    {
+      type: 'tool-called',
+      callId,
+      name: TOOL_SEARCH_NAME,
+      input: { query: textOf(rng, 2) },
+      ordinal: 0,
+    },
+    { type: 'tool-dispatched', callId, name: TOOL_SEARCH_NAME, bootId: 'boot-1' },
+    {
+      type: 'tool-result',
+      callId,
+      name: TOOL_SEARCH_NAME,
+      output: textOf(rng, 4),
+      modelText: 'found',
+      discoveredTools: discovered,
+    },
+  ]
 }
 
 export const settleBodies = (args: { sim: SimState; rng: Rng }): Bodies => {

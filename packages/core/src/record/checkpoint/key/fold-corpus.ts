@@ -1,4 +1,5 @@
 import { EInputConsumed, RECORD_ONLY_TYPES, type RecordEventBody } from '../../event'
+import { TOOL_SEARCH_NAME } from '../../../tools/deferred'
 import { CORE_SAMPLES } from './core-samples'
 import type { FoldCase } from './fold-case'
 import {
@@ -126,6 +127,17 @@ const TOOL_READ: RecordEventBody = {
   usage: UNPRICED_READING,
 }
 
+const DISCOVERY_RESULT: RecordEventBody = {
+  ...CORE_SAMPLES['tool-result'],
+  name: TOOL_SEARCH_NAME,
+  discoveredTools: ['mcp__docs__search', 'mcp__docs__fetch'],
+}
+
+const LATER_DISCOVERY_RESULT: RecordEventBody = {
+  ...DISCOVERY_RESULT,
+  discoveredTools: ['mcp__mail__send'],
+}
+
 const lastOf = (events: Bodies): RecordEventBody => {
   const last = events.at(-1)
   if (last === undefined) throw new Error('a fold scenario needs an event')
@@ -211,6 +223,28 @@ const SCENARIOS: readonly Scenario[] = [
         consumed: EInputConsumed.Command,
         command: { name: 'agent', argumentText: '', text: '/agent' },
       },
+    ],
+  },
+  {
+    name: 'discovery:summary-keeps-selection',
+    events: [
+      ...DISPATCHED,
+      DISCOVERY_RESULT,
+      RECORD_SAMPLES['history-summarised'],
+      { type: 'user-said', text: 'continue', inboxId: 2 },
+    ],
+  },
+  {
+    name: 'discovery:rewind-drops-selection',
+    events: [...DISPATCHED, DISCOVERY_RESULT, { ...RECORD_SAMPLES['history-rewound'], toSeq: 2 }],
+  },
+  {
+    name: 'discovery:rewind-then-new-search',
+    events: [
+      ...DISPATCHED,
+      DISCOVERY_RESULT,
+      { ...RECORD_SAMPLES['history-rewound'], toSeq: 2 },
+      LATER_DISCOVERY_RESULT,
     ],
   },
 ]

@@ -6,6 +6,7 @@ import {
   factBodies,
   initialSim,
   inputBodies,
+  searchBodies,
   settleBodies,
   toolBodies,
   turnEndBodies,
@@ -47,6 +48,7 @@ type Action = { weight: number; run(args: { sim: SimState; rng: Rng }): Bodies }
 
 const ACTIONS: readonly Action[] = [
   { weight: 4, run: toolBodies },
+  { weight: 2, run: searchBodies },
   { weight: 1, run: settleBodies },
   { weight: 1, run: factBodies },
   { weight: 1, run: crewBodies },

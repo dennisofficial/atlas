@@ -2,13 +2,10 @@ import { canonicalJson } from '../canonical'
 import { sha256Hex } from '../../events/event-identity'
 import { hostStateSchema } from './codec-schema'
 import type { HostState } from './host-state'
-import { MAX_CHECKPOINT_BYTES } from './plan'
 import { spillHostState } from './spill'
 import { fromWire, toWire } from './wire'
 
-export type EncodedHostState =
-  | { json: string; bytes: number; digest: string }
-  | { oversize: true; bytes: number }
+export type EncodedHostState = { json: string; bytes: number; digest: string }
 
 export type Sha256Hex = (bytes: Uint8Array) => string
 
@@ -23,7 +20,6 @@ export const encodeHostStateWith = (args: {
 }): EncodedHostState => {
   const json = canonicalJson(toWire(spillHostState(args.state)))
   const bytes = encoder.encode(json).byteLength
-  if (bytes > MAX_CHECKPOINT_BYTES) return { oversize: true, bytes }
   return { json, bytes, digest: digestOf(json, args.sha256) }
 }
 

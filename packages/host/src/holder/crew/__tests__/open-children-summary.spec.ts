@@ -97,7 +97,6 @@ const rig = async () => {
   const writeRow = async (pendingInputs: number): Promise<void> => {
     const state = foldHostState({ state: { ...initialHostState, threadId: CHILD }, events })
     const encoded = encodeHostState(state)
-    if ('oversize' in encoded) throw new Error('oversize')
     const last = events[events.length - 1] as RecordEvent
     await plane.writeCheckpoint({
       threadId: CHILD,

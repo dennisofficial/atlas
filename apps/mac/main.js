@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path'
 
-import { app, BrowserWindow, ipcMain, View, WebContentsView } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import { Notification, pushNotifications, session as electronSession } from 'electron'
 // electron-updater ships CommonJS and builds `autoUpdater` behind a getter, so it is read here
 // rather than destructured by the ESM loader.
@@ -16,7 +16,7 @@ import {
 } from './deep-links.js'
 import { errorPage, startDesktopServer } from './desktop-server.js'
 import { hostEnvironment, resolveBun, resolveHostScript, webRootAt } from './host-paths.js'
-import { ENavigation, paneNavigationOf, sameOrigin, windowNavigationOf } from './links.js'
+import { ENavigation, windowNavigationOf } from './links.js'
 import { attachContextMenu, denyWindow, sendToBrowser } from './window-chrome.js'
 import { createHostLauncher } from './host-launch.js'
 import { swapHost } from './host-swap.js'
@@ -28,6 +28,7 @@ import {
   createSessionOpener,
   revealWindow,
 } from './notification-clicks.js'
+import { createPaneView } from './pane-create.js'
 import { createPaneRegistry } from './panes.js'
 import { createPageNavigation } from './page-navigation.js'
 import { createBinaryUpdater, createDesktopUpdates } from './updates.js'
@@ -98,28 +99,7 @@ async function createWindow({ sessionId, path } = {}) {
   attachContextMenu({ win, contents: win.webContents })
 
   const panes = createPaneRegistry({
-    create: () => {
-      const view = new WebContentsView({
-        webPreferences: { partition: PANE_PARTITION, contextIsolation: true },
-      })
-      view.webContents.setWindowOpenHandler(({ url }) => {
-        if (!sameOrigin(url, view.webContents.getURL())) return denyWindow(url)
-        void view.webContents.loadURL(url)
-        return { action: 'deny' }
-      })
-      view.webContents.on('will-navigate', (event) => {
-        const plan = paneNavigationOf(event.url)
-        if (plan.kind === ENavigation.Browser) sendToBrowser({ event, url: plan.url })
-      })
-      attachContextMenu({ win, contents: view.webContents })
-      const clip = new View()
-      clip.addChildView(view)
-      const cover = new View()
-      cover.addChildView(clip)
-      win.contentView.addChildView(cover)
-      cover.setVisible(false)
-      return { cover, clip, view }
-    },
+    create: () => createPaneView({ win, partition: PANE_PARTITION }),
     release: ({ cover, view }) => {
       if (!win.isDestroyed()) win.contentView.removeChildView(cover)
       if (!view.webContents.isDestroyed()) view.webContents.close()

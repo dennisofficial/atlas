@@ -10,9 +10,9 @@ import {
 } from '@dltech/atlas-core'
 
 const LISTING_INTRO = [
-  'These tools are available but not loaded.',
-  `To get the input schema of a tool, call ${TOOL_SEARCH_NAME}.`,
-  'Then call the tool directly by its name.',
+  `These tools can be found and loaded with ${TOOL_SEARCH_NAME}.`,
+  'A matching search loads the schema and makes the tool callable on the following step.',
+  'A tool you discovered stays callable without another search.',
 ].join(' ')
 
 export const deferredListingHook = (args: {

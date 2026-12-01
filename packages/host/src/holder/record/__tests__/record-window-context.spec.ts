@@ -46,7 +46,6 @@ const seededWith = async (bodies: readonly RecordEventBody[]) => {
   const { events } = await appendTo({ plane, epoch, bodies })
   const state = foldHostState({ state: { ...initialHostState, threadId: THREAD }, events })
   const encoded = encodeHostState(state)
-  if ('oversize' in encoded) throw new Error('the test state is oversize')
   await plane.writeCheckpoint({
     threadId: THREAD as string,
     atSeq: count,

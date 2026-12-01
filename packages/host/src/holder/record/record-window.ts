@@ -39,6 +39,7 @@ export class RecordWindow {
     events: RecordEvent[]
     floor: number
     ceiling: number
+    pendingBase?: boolean | undefined
     visibility: VisibilityState
     resolved: Resolver
   }): void {
@@ -47,7 +48,7 @@ export class RecordWindow {
     this.floor = args.floor
     this.ceiling = args.ceiling
     this.loaded = true
-    this.loopsLoaded = true
+    this.loopsLoaded = args.pendingBase !== true
     this.baseLoad = undefined
     this.contextLoad = undefined
     this.loops.reset()

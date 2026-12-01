@@ -134,6 +134,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     modelParts: z.array(toolResultPartSchema).optional(),
     error: z.object({ message: z.string() }).optional(),
     interrupted: z.boolean().optional(),
+    discoveredTools: z.array(z.string()).optional(),
     qualityReviews: z.array(codeQualityReviewedSchema).optional(),
   }),
   z.object({

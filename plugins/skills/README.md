@@ -82,7 +82,7 @@ The source of the five built-in skills is `plugins/skills/skills`. Run `bun run 
 
 `install` and `edit` need `body`. `edit` replaces `SKILL.md`, or the file that `path` names in the skill directory. A cloud `edit` also needs `baseRevision`. `install` refuses a cloud skill that already exists.
 
-`skill_manage` is a deferred tool. It writes a repo skill to `<repo>/.agents/skills/<name>/SKILL.md` in the clone of this
+`skill_manage` is immediately callable. It writes a repo skill to `<repo>/.agents/skills/<name>/SKILL.md` in the clone of this
 session, and refuses the `repo` layer when the session has no clone. The tool refuses to delete a built-in skill, because Atlas compiles that skill into the
 package.
 

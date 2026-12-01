@@ -131,7 +131,12 @@ export function createDeepLinkOpener({
       if (win.isDestroyed()) return
       apply(
         win,
-        loadedPlanOf({ link, pageUrl: webContents.getURL(), appUrl: navigation.urlOf(win) }),
+        livePlanOf({
+          link,
+          pageUrl: webContents.getURL(),
+          appUrl: navigation.urlOf(win),
+          loading: false,
+        }),
       )
     })
     return true

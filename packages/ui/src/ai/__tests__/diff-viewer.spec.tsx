@@ -36,10 +36,60 @@ describe('DiffViewer', () => {
     expect(html).toContain('@@ -1,2 +1,2 @@')
   })
 
+  it('keeps the card frame, path and counts by default', () => {
+    const html = renderToStaticMarkup(
+      <DiffViewer path="src/a.ts" lines={lines} added={1} removed={1} />,
+    )
+
+    expect(html).toContain('data-diff-viewer="card"')
+    expect(html).toContain('rounded-lg')
+    expect(html).toContain('src/a.ts')
+  })
+
+  it('drops the card chrome and header when embedded', () => {
+    const html = renderToStaticMarkup(
+      <DiffViewer
+        path="src/a.ts"
+        lines={lines}
+        added={1}
+        removed={1}
+        hunk="@@ -2,3 +4,5 @@"
+        embedded
+      />,
+    )
+
+    expect(html).toContain('data-diff-viewer="embedded"')
+    expect(html).not.toContain('rounded-lg')
+    expect(html).not.toContain('bg-card')
+    expect(html).not.toContain('src/a.ts')
+    expect(html).not.toContain('+1')
+    expect(html).not.toContain('−1')
+    expect(html).toContain('@@ -2,3 +4,5 @@')
+    expect(html).toContain('data-kind="add"')
+    expect(html).toContain('data-kind="remove"')
+    expect(html).toContain('data-kind="gap"')
+  })
+
   it('omits counts when not given', () => {
     const html = renderToStaticMarkup(<DiffViewer path="a" lines={lines} />)
 
     expect(html).not.toContain('+1')
+  })
+
+  it('omits a zero term from the header totals', () => {
+    const removedOnly = renderToStaticMarkup(
+      <DiffViewer path="a" lines={lines} added={0} removed={3} />,
+    )
+
+    expect(removedOnly).toContain('−3')
+    expect(removedOnly).not.toContain('+0')
+
+    const addedOnly = renderToStaticMarkup(
+      <DiffViewer path="a" lines={lines} added={3} removed={0} />,
+    )
+
+    expect(addedOnly).toContain('+3')
+    expect(addedOnly).not.toContain('−0')
   })
 
   it('numbers inline rows with one gutter and split rows with two', () => {

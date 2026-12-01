@@ -27,7 +27,6 @@ const rowAt = (args: { events: readonly RecordEvent[]; atSeq: number }) => {
   const upTo = args.events.filter((event) => event.seq <= args.atSeq)
   const state = foldHostState({ state: { ...initialHostState, threadId: THREAD }, events: upTo })
   const encoded = encodeHostState(state)
-  if ('oversize' in encoded) throw new Error('the test state is oversize')
   return {
     threadId: THREAD as string,
     atSeq: args.atSeq,
