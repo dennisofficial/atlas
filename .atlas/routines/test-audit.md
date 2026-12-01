@@ -22,31 +22,41 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-11-30.
-1. **A change to any core file reruns ~1,450 specs.** On main 46372200888, 1,449 of 2,194 reruns
-   named `packages/core/src/record/index.ts` (2 added export lines); on 46370415811, 1,068 named
-   `record/workspace.ts` (1 line). Specs import the `@dltech/atlas-core` barrel, and
-   `import-graph.ts` traces whole files, so every core file is an input of every core importer.
-   A fix traces named imports through `export *`/`export {}` chains to the defining files. Risk: a
-   module-level side effect in an untraced file goes unseen; prove it on a core-only change first.
-2. **`handoff-resume.fault.spec.ts` "survives host A being SIGKILLed" timed out** (34s, "timed out
-   waiting for host a to consume the resume command") on main 46355336212, shard 2.
-3. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-01.
+1. **A change to any core or host file reruns hundreds of specs.** On main 46372200888, 1,449 of
+   2,194 reruns named `packages/core/src/record/index.ts` (2 added export lines); on 46587279974
+   and 46587303562, 421 and 362 named `packages/host/src/holder/checkouts/git.ts` (#3312). Specs
+   import package barrels, and `import-graph.ts` traces whole files, so every file of a package
+   is an input of every importer. A fix traces named imports through `export *`/`export {}`
+   chains to the defining files. Risk: a module-level side effect in an untraced file goes
+   unseen; prove it on a core-only change first.
+2. **Env reruns on AWS-hosted runners.** A shard that lands in `Region: us-east-1` with no
+   `Cloud: Azure` line reruns every spec that spreads `process.env` (46 and 73 env reruns on the
+   two such shards of the last 5 main runs; 0 on 38 Azure shards). #3319 makes the miss name the
+   variable; read it from the next `run … (changed: env (now set: …))` line, then add it to
+   `SESSION_ONLY_ENV` in `fingerprint.ts` if it carries no test semantics.
+3. **Handoff SIGKILL cases time out (flaky).** `handoff-resume.fault.spec.ts` (34s, host a never
+   consumed the resume command) on main 46355336212; the MCP case of
+   `handoff-mcp-call.fault.spec.ts` (34s, "did not answer initialize within 30000 ms") on main
+   46585888145 shard 2: host B re-attached to the already-initialized fixture (`attached: true`,
+   seq 3) and waited for an initialize answer the server sent to host A. Likely a product bug in
+   the MCP re-attach path, so the fix needs a production change.
+4. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
    45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
    or drops while it reads.
-4. **~40 specs are never cached** because they start a child process: `bunx prisma db sign` (17
-   per run), a `/bin/sh -c if command -v nice` helper (16), `ssh-keygen` (5), `tar` (4). Measure
-   what they cost each run, then pick the largest.
-5. **Scan specs go stale under CI's incremental run.** `no-chrome-overrides.spec.ts` went red with
+5. **~30 specs are never cached** because they start a child process: `bunx prisma db sign`
+   (10–11 per run), a `/bin/sh -c if command -v nice` helper (4–7), `ssh-keygen` (5), `tar` (2).
+   Measure what they cost each run, then pick the largest.
+6. **Scan specs go stale under CI's incremental run.** `no-chrome-overrides.spec.ts` went red with
    #2645 while main CI stayed green. Likely cause: it reads sources through `Bun.Glob`/`Bun.file`,
    which the recorder (`packages/bun-test-incremental/src/fs-env-recorder.ts`, `node:fs` only)
    does not see. Confirm first.
-6. **Real-clock upper bounds (flaky).** `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
+7. **Real-clock upper bounds (flaky).** `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
    `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
    `plugin-resources-turn-start.spec.ts:105,136`, daemon `service-ready-exit.spec.ts:36`,
    `ops/services/__tests__/port-probe.spec.ts:67`.
-7. **Real sleeps.** Test-only: `workspace-setup.spec.ts` (23s; 15s poll helpers),
+8. **Real sleeps.** Test-only: `workspace-setup.spec.ts` (23s; 15s poll helpers),
    `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
    `agent37-wake-abort.spec.ts:183,199`, `handoff-bash-deadline.fault.spec.ts:74` (2s),
    `f20b-stop-then-handoff.fault.spec.ts:122` (1.5s), `exec-deadline.spec.ts:77` (1.2s),
@@ -54,16 +64,16 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-11-30.
    `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
    `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
    `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
-8. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
+9. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
    `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
    `move-v2-tables.spec.ts:221` (180s each); the web prototype mirror pairs.
-9. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
-   `holder/held-runner.ts:57` `ranQueuedCommand`, `control/src/inbox-ops.ts`,
-   `holder/staged-log.ts`, `postgres-digests.ts:12` `likePatternOf`.
-10. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
+10. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
+    `holder/held-runner.ts:57` `ranQueuedCommand`, `control/src/inbox-ops.ts`,
+    `holder/staged-log.ts`, `postgres-digests.ts:12` `likePatternOf`.
+11. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
-11. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
+12. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
 
 ## Ruled out — do not re-investigate
 
@@ -79,7 +89,8 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-11-30.
 - **The 13 `adapter.available ? describe : describe.skip` gates** in
   `packages/harness/src/shells/__tests__/` are a deliberate platform seam.
 - **No vault KDF cost in `packages/harness/src/cloud/__tests__/`.** It was retry backoff.
-- **`changed: env` reruns are gone** (former backlog 1): 0 and 2 specs on the last two main runs.
+- **`changed: env` reruns on Azure runners are gone**: 0 on 38 Azure shards of the last 5 main runs.
+  Only AWS-hosted shards still rerun on env (backlog 2).
 - **Main reds of 2026-11-30 are fixed or infra:** `projects-api.spec.ts:69` and the happy-dom
   unregister in `thread-transcript-footer.spec.tsx` were fixed in #3246; shard 2 of 46370415811
   failed before tests on a Docker port bind (55442 in use).
@@ -99,6 +110,17 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-11-30.
 - **Convention drift:** no `.test.ts(x)`, no Vitest outside `evals/`, `noFocusedTests` blocks
   focused tests. Specs outside `__tests__/` are sanctioned by `apps/api/AGENTS.md`.
 
+
+## 2026-12-01
+
+- **Env reruns follow the runner's cloud.** Of 40 shard jobs in the last 5 main runs, the two on
+  AWS (`Region: us-east-1`, no `Cloud: Azure`) reran 46 and 73 specs on `changed: env`; Azure
+  shards reran 0–5. The miss said only "one of 69 variables", so the variable was unknown.
+- **Fix:** a record now stores the names (never values) of the variables set when it passed, and
+  an env miss says `now set: X`, `now unset: Y` or "a value of one of N variables". Old records
+  keep the count message. 6 mutations, each red; listed in #3319.
+- Main test job, last 5 runs: 2m32s–4m53s per shard. 46585888145 red on a flaky MCP handoff
+  SIGKILL case (backlog 3); the other 4 green.
 
 ## 2026-11-30
 
