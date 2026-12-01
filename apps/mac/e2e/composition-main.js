@@ -9,6 +9,7 @@ import { placePane, showPane } from '../pane-view.js'
 import { createWindowLayers } from '../window-layers.js'
 import { createInputDriver, createOsDriver, sleep } from './os-driver.js'
 import { proveBrowserSheet } from './composition-sheet.js'
+import { BROWSER_PAGE, setBrowserBand } from './composition-browser.js'
 
 const SLOT_ID = 'pane:e2e:1'
 const SLOT = { x: 560, y: 120, width: 700, height: 480 }
@@ -28,25 +29,6 @@ const P = {
   hostField: { x: 400, y: 300 },
 }
 
-const BROWSER_PAGE = `data:text/html,${encodeURIComponent(
-  `<html><body style="margin:0;background:rgb(0,0,0)">
-<div id="spacer" style="height:1600px"></div>
-<div id="live" style="position:fixed;right:0;top:0;left:0;bottom:0;background:rgb(0,200,0)"></div>
-<input id="field" style="position:fixed;left:40px;top:40px;width:240px;height:36px;font:14px sans-serif">
-<script>
-window.clicks = 0
-window.ticks = 0
-document.addEventListener('mousedown', () => { window.clicks += 1 })
-const live = document.getElementById('live')
-setInterval(() => {
-  window.ticks += 1
-  const g = Math.round(190 + (56 * (Date.now() % 800)) / 800)
-  live.style.background = 'rgb(0,' + g + ',0)'
-}, 40)
-</script>
-</body></html>`,
-)}`
-
 const HOST_STATE = `({
   open: document.querySelector('[data-slot="dialog-content"]') !== null,
   field: document.getElementById('host-field')?.value ?? null,
@@ -54,6 +36,8 @@ const HOST_STATE = `({
   backdrop: window.hostBackdropClicks ?? 0,
   header: window.hostHeaderClicks ?? 0,
   card: window.hostCardClicks ?? 0,
+  inputValues: window.hostInputValues ?? [],
+  fieldKeys: window.hostFieldKeys ?? [],
   clip: Array.from(document.querySelectorAll('[data-app-root] > *')).map((node) => node.style.clipPath),
   slot: (() => {
     const el = document.querySelector('[data-native-browser-slot]')
@@ -140,8 +124,9 @@ async function run() {
 
   await sleep(900)
   result.contentBounds = box()
+  await setBrowserBand({ browser: browser.webContents, band: 190 })
   const closedA = await os.shot({ box: box(), name: '01-browser-visible' })
-  await sleep(320)
+  await setBrowserBand({ browser: browser.webContents, band: 230 })
   const closedB = await os.shot({ box: box() })
   result.closed = {
     host: await hostState(),
@@ -179,10 +164,11 @@ async function run() {
   await sleep(700)
   result.opened = { host: await hostState(), overlay: layers.hasOverlay() }
 
+  await setBrowserBand({ browser: browser.webContents, band: 190 })
   const openA = await os.shot({ box: box(), name: '02-overlay-open' })
-  await sleep(200)
+  await setBrowserBand({ browser: browser.webContents, band: 230 })
   const openB = await os.shot({ box: box() })
-  await sleep(220)
+  await setBrowserBand({ browser: browser.webContents, band: 200 })
   const openC = await os.shot({ box: box() })
   result.open = {
     browser: openA.green(P.browser),
@@ -257,6 +243,7 @@ async function run() {
   }
 
   result.sheet = await proveBrowserSheet({
+    browser: browser.webContents,
     win,
     layers,
     os,

@@ -4,6 +4,8 @@ import { join } from 'node:path'
 
 import { nativeImage } from 'electron'
 
+import { typingCommandOf } from './input-commands.js'
+
 const run = ({ command, args }) =>
   new Promise((resolve, reject) => {
     const child = spawn(command, args, { env: process.env })
@@ -142,9 +144,7 @@ export function createInputDriver({ platform, box }) {
     await sleep(120)
   }
   const type = async (text) => {
-    const args = platform === 'darwin' ? [`t:${text}`] : ['type', '--delay', '25', text]
-    const command = platform === 'darwin' ? 'cliclick' : 'xdotool'
-    const result = await run({ command, args })
+    const result = await run(typingCommandOf({ platform, text }))
     if (result.code !== 0) throw new Error(`type failed: ${result.stderr.trim()}`)
     await sleep(120)
   }

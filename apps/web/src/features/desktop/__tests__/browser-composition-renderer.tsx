@@ -43,8 +43,28 @@ function useClickCounters() {
       if (target.closest('#host-card') !== null) bump('hostCardClicks')
       if (target.closest('#host-header') !== null) bump('hostHeaderClicks')
     }
+    const inputValues: string[] = []
+    const fieldKeys: string[] = []
+    Reflect.set(window, 'hostInputValues', inputValues)
+    Reflect.set(window, 'hostFieldKeys', fieldKeys)
+    const handleInput = (event: Event) => {
+      if (event.target instanceof HTMLInputElement && event.target.id === 'host-field') {
+        inputValues.push(event.target.value)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement && event.target.id === 'host-field') {
+        fieldKeys.push(event.key)
+      }
+    }
     document.addEventListener('mousedown', handleMouseDown, true)
-    return () => document.removeEventListener('mousedown', handleMouseDown, true)
+    document.addEventListener('input', handleInput, true)
+    document.addEventListener('keydown', handleKeyDown, true)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown, true)
+      document.removeEventListener('input', handleInput, true)
+      document.removeEventListener('keydown', handleKeyDown, true)
+    }
   }, [])
 }
 
