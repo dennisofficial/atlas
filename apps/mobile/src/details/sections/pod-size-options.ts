@@ -7,12 +7,16 @@ import {
   podUnavailableShapesOf,
 } from '@dltech/atlas-session-details'
 
-import type { TDiskOption } from './pod-size-page'
+export type TPodSizeDisk = {
+  diskGb: number
+  current: boolean
+  reason: string | undefined
+}
 
 export type TPodSizeOptions = {
   shapes: PodShapeOption[]
   currentShapeKey: string
-  disks: TDiskOption[]
+  disks: TPodSizeDisk[]
 }
 
 export const podSizeOptionsOf = ({
