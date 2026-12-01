@@ -51,6 +51,26 @@ const PORTS: PreviewPort[] = [
 
 const opened: string[] = []
 
+type Sent = { id?: string; kind: string }
+
+const sent: Sent[] = []
+
+const tick = () => new Promise<void>((done) => setTimeout(done, 0))
+
+const withNativeBridge = (): void => {
+  Reflect.set(window, 'atlasDesktop', {
+    onPaneEvent: () => undefined,
+    sendPaneCommand: (request: Sent) => {
+      sent.push(request)
+      return Promise.resolve(true)
+    },
+  })
+}
+
+const dropNativeBridge = (): void => {
+  Reflect.deleteProperty(window, 'atlasDesktop')
+}
+
 function Probe(props: { power: EPodPowerPhase | undefined }) {
   const open = usePreviewWake({
     sessionId: SESSION,
@@ -90,6 +110,7 @@ beforeEach(() => {
   resetPreviewBrowsers()
   opened.length = 0
   wakes.length = 0
+  sent.length = 0
 })
 
 afterEach(async () => {
@@ -167,6 +188,37 @@ describe('usePreviewWake', () => {
     expect(seqs(container)).toBe('0,1')
     await renderWith(createElement(Probe, { power: EPodPowerPhase.Steady }))
     expect(seqs(container)).toBe('0,1')
+  })
+
+  it('reloads only the affected native tab once on a real wake', async () => {
+    updatePreviewBrowser({
+      threadId: SESSION,
+      change: ({ state }) => openTab({ state, url: PREVIEW }),
+    })
+    updatePreviewBrowser({
+      threadId: 'ses_2',
+      change: ({ state }) => openTab({ state, url: PREVIEW }),
+    })
+    withNativeBridge()
+    try {
+      const { container, renderWith } = await mount()
+      await renderWith(createElement(Probe, { power: EPodPowerPhase.Steady }))
+      await renderWith(createElement(Probe, { power: EPodPowerPhase.Asleep }))
+      await tick()
+      expect(sent).toEqual([])
+      await renderWith(createElement(Probe, { power: EPodPowerPhase.Starting }))
+      await tick()
+      expect(sent).toEqual([])
+      await renderWith(createElement(Probe, { power: EPodPowerPhase.Steady }))
+      await tick()
+      expect(sent).toEqual([{ kind: 'reload', id: 'pane:ses_1:tab-2' }])
+      await renderWith(createElement(Probe, { power: EPodPowerPhase.Steady }))
+      await tick()
+      expect(sent).toEqual([{ kind: 'reload', id: 'pane:ses_1:tab-2' }])
+      expect(seqs(container)).toBe('0,1')
+    } finally {
+      dropNativeBridge()
+    }
   })
 
   it('loads a preview once on the open and not again when the pod wakes', async () => {

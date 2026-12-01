@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import type { EPodPowerPhase } from '@dltech/atlas-core'
 import type { PreviewPort } from '@dltech/atlas-ui/ai/preview-browser'
 
+import type { BrowserState } from '@/features/threads/data/preview-browser/browser-model'
 import {
   EPreviewShift,
   EPreviewWait,
@@ -15,6 +16,7 @@ import {
 } from '@/features/threads/data/preview-browser/preview-wake'
 import { updatePreviewBrowser } from '@/features/threads/data/preview-browser/use-preview-browser'
 import { changeRegistry, withWait } from '@/features/threads/panel/preview/frame-registry'
+import { reloadNativeTabs } from '@/features/threads/panel/preview/desktop/reload-native-tabs'
 import { api, cloudCall } from '@/lib/api-client'
 
 import { usePodWake } from './use-pod-wake'
@@ -22,6 +24,14 @@ import { usePreviewWakeTracking } from './use-preview-wake-tracking'
 
 const requestWake = (sessionId: string): Promise<void> =>
   cloudCall(api.sessions.wakePod.mutate({ sessionId })).then(() => undefined)
+
+const reloadedTabIds = (args: { before: BrowserState; after: BrowserState }): string[] =>
+  args.after.tabs
+    .filter((tab) => {
+      const held = args.before.tabs.find((one) => one.id === tab.id)
+      return held !== undefined && tab.load.seq > held.load.seq
+    })
+    .map((tab) => tab.id)
 
 export function usePreviewWake(args: {
   sessionId: string
@@ -46,11 +56,17 @@ export function usePreviewWake(args: {
     const shift = previewShiftOf({ before: before.current, now: wait })
     before.current = wait
     if (shift === EPreviewShift.None) return
+    let reloaded: string[] = []
     updatePreviewBrowser({
       threadId: sessionId,
       observed: true,
-      change: ({ state }) => previewsShifted({ state, ports: [...ports], shift }),
+      change: ({ state }) => {
+        const next = previewsShifted({ state, ports: [...ports], shift })
+        reloaded = reloadedTabIds({ before: state, after: next })
+        return next
+      },
     })
+    reloadNativeTabs({ threadId: sessionId, tabIds: reloaded })
   }, [wait, sessionId, ports])
 
   return useCallback(

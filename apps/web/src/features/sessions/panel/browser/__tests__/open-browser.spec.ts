@@ -21,6 +21,27 @@ const PORTS: PreviewPort[] = [
   { id: 'service:svc1', port: 4321, label: 'web', url: PREVIEW, status: EPreviewStatus.Live },
 ]
 
+type Sent = { id?: string; kind: string }
+
+const sent: Sent[] = []
+const originalFetch = globalThis.fetch
+
+const tick = () => new Promise<void>((done) => setTimeout(done, 0))
+
+const withNativeBridge = (): void => {
+  Reflect.set(globalThis, 'atlasDesktop', {
+    onPaneEvent: () => undefined,
+    sendPaneCommand: (request: Sent) => {
+      sent.push(request)
+      return Promise.resolve(true)
+    },
+  })
+}
+
+const dropNativeBridge = (): void => {
+  Reflect.deleteProperty(globalThis, 'atlasDesktop')
+}
+
 const stateOf = (): BrowserState => {
   let held: BrowserState | undefined
   updatePreviewBrowser({
@@ -37,6 +58,7 @@ const stateOf = (): BrowserState => {
 describe('openBrowserUrl', () => {
   beforeEach(() => {
     resetPreviewBrowsers()
+    sent.length = 0
   })
 
   it('opens the preview in a tab of its own the first time', () => {
@@ -54,5 +76,39 @@ describe('openBrowserUrl', () => {
     expect(state.tabs).toHaveLength(2)
     expect(state.activeId).toBe('tab-1')
     expect(state.tabs[0]?.load.seq).toBe(2)
+  })
+
+  it('reloads the native page only when it reopens a preview already on screen', async () => {
+    withNativeBridge()
+    try {
+      openBrowserUrl({ sessionId: SESSION, url: PREVIEW, ports: PORTS })
+      expect(sent).toEqual([])
+      openBrowserUrl({ sessionId: SESSION, url: ELSEWHERE, ports: PORTS })
+      expect(sent).toEqual([])
+      openBrowserUrl({ sessionId: SESSION, url: PREVIEW, ports: PORTS })
+      await tick()
+      expect(sent).toEqual([{ kind: 'reload', id: 'pane:ses_1:tab-1' }])
+      expect(stateOf().tabs[0]?.load.seq).toBe(2)
+    } finally {
+      dropNativeBridge()
+    }
+  })
+
+  it('sends nothing on the web without the native bridge', async () => {
+    const calls: string[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      calls.push(String(input))
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }) as typeof fetch
+    try {
+      openBrowserUrl({ sessionId: SESSION, url: PREVIEW, ports: PORTS })
+      openBrowserUrl({ sessionId: SESSION, url: ELSEWHERE, ports: PORTS })
+      openBrowserUrl({ sessionId: SESSION, url: PREVIEW, ports: PORTS })
+      await tick()
+      expect(stateOf().tabs[0]?.load.seq).toBe(2)
+      expect(calls.filter((url) => url === '/desktop/pane')).toEqual([])
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 })
