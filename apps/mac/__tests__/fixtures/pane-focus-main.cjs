@@ -12,6 +12,7 @@ const RECT = { x: 960, y: 0, width: 960, height: 700 }
 const DRAFT = 'typing draft'
 const SELECTION = [2, 5]
 const PROBE_TIMEOUT_MS = 40_000
+const INPUT_ACK_MS = 2_000
 
 const page = (html) => `data:text/html,${encodeURIComponent(html)}`
 const RENDERER_FRAMES = `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`
@@ -50,11 +51,31 @@ const PANE_STATE = `({
   value: document.getElementById('field') === null ? null : document.getElementById('field').value,
 })`
 
+const armInput = (contents) =>
+  contents.executeJavaScript(`(() => {
+    const field = document.activeElement
+    window.__inputAck = new Promise((resolve) => {
+      const handleInput = (event) => {
+        if (event.target === field) settle(true)
+      }
+      const settle = (delivered) => {
+        document.removeEventListener('input', handleInput, true)
+        clearTimeout(timer)
+        resolve(delivered)
+      }
+      const timer = setTimeout(() => settle(false), ${INPUT_ACK_MS})
+      document.addEventListener('input', handleInput, true)
+    })
+    return true
+  })()`)
+
 const typeInto = async ({ contents, keyCode }) => {
+  await armInput(contents)
   contents.sendInputEvent({ type: 'keyDown', keyCode })
   contents.sendInputEvent({ type: 'char', keyCode })
   contents.sendInputEvent({ type: 'keyUp', keyCode })
-  await roundTrip(contents)
+  const delivered = await contents.executeJavaScript('window.__inputAck')
+  if (!delivered) throw new Error(`keyCode ${keyCode} never reached the page`)
 }
 
 async function probe() {
