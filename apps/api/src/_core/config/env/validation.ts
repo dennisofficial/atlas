@@ -21,6 +21,8 @@ import type { IEmailEnv } from './sections/email'
 import { emailEnvSchema } from './sections/email'
 import type { IGithubEnv } from './sections/github'
 import { githubEnvSchema } from './sections/github'
+import type { ILoopWatchdogEnv } from './sections/loop-watchdog'
+import { loopWatchdogEnvSchema } from './sections/loop-watchdog'
 import type { IRedisEnv } from './sections/redis'
 import { redisEnvSchema } from './sections/redis'
 import type { IRuntimeEnv } from './sections/runtime'
@@ -47,6 +49,7 @@ export interface IEnvConfig
     ICryptoEnv,
     IEmailEnv,
     IGithubEnv,
+    ILoopWatchdogEnv,
     IRedisEnv,
     ISandboxEnv,
     ITriggerEnv,
@@ -66,6 +69,7 @@ export const envConfigValidation = Joi.object({
   ...cryptoEnvSchema,
   ...emailEnvSchema,
   ...githubEnvSchema,
+  ...loopWatchdogEnvSchema,
   ...redisEnvSchema,
   ...sandboxEnvSchema,
   ...triggerEnvSchema,
