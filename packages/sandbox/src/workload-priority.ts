@@ -2,7 +2,7 @@ import { mirrorsThreadState } from '@dltech/atlas-core'
 
 import { sandboxWorkloadsEnabled } from './markers'
 
-import { WORKLOAD_CGROUP_ENV } from './workload-cgroups'
+import { BOX_PREFIX, WORKLOAD_CGROUP_ENV, newBoxNonce } from './workload-cgroups'
 
 export type WorkloadPolicy = {
   readonly nice: number | null
@@ -15,6 +15,7 @@ export const WORKLOAD_OOM_SCORE_ADJ = 800
 
 const PRELUDE_SHELL = '/bin/sh'
 const SAFE_CGROUP_PATH = /^\/[A-Za-z0-9/_-]+$/
+const SAFE_BOX_NONCE = /^[a-f0-9]{1,32}$/
 
 export const workloadPolicy = (args: {
   env: Record<string, string | undefined>
@@ -34,16 +35,22 @@ export const workloadPolicy = (args: {
  * that is current when the redirection is opened. `nice` is relative, so the step raises the
  * child to the target niceness measured from what it inherited rather than stacking on top of a
  * serve that runs below zero. Nothing in it can stop the exec: a failed write is ignored, and a
- * missing `nice` falls through to the bare command.
+ * missing `nice` falls through to the bare command. The box is named by the daemon with a nonce
+ * that no earlier command had, so `mkdir` can only create it: a command never joins a box left
+ * behind by a command that had the same pid, and a failed `mkdir` leaves the command unboxed.
  */
-export const preludeScript = (args: { policy: WorkloadPolicy }): string | null => {
+export const preludeScript = (args: {
+  policy: WorkloadPolicy
+  boxNonce: string
+}): string | null => {
   const { nice, oomScoreAdj, cgroup } = args.policy
   const steps: string[] = []
 
   if (cgroup !== null) {
     if (!SAFE_CGROUP_PATH.test(cgroup)) return null
+    if (!SAFE_BOX_NONCE.test(args.boxNonce)) return null
     steps.push(
-      `{ b=${cgroup}/w-$$; mkdir "$b" && echo 1 > "$b/memory.oom.group"; echo $$ > "$b/cgroup.procs"; } 2>/dev/null`,
+      `{ b=${cgroup}/${BOX_PREFIX}$$-${args.boxNonce}; mkdir "$b" && { echo 1 > "$b/memory.oom.group"; echo $$ > "$b/cgroup.procs"; }; } 2>/dev/null`,
     )
   }
 
@@ -81,21 +88,30 @@ export const demotedCommand = (args: {
   cwd?: string | undefined
   env?: Record<string, string | undefined> | undefined
   policy: WorkloadPolicy
+  boxNonce: string
 }): string[] => {
   const [executable] = args.cmd
-  const script = preludeScript({ policy: args.policy })
+  const script = preludeScript({ policy: args.policy, boxNonce: args.boxNonce })
   if (script === null || executable === undefined) return [...args.cmd]
   if (!resolvable({ executable, cwd: args.cwd, env: args.env })) return [...args.cmd]
 
   return [PRELUDE_SHELL, '-c', script, 'sh', ...args.cmd]
 }
 
+export type WorkloadLaunch = { cmd: string[]; boxNonce: string }
+
 export const workloadCommand = (args: {
   cmd: readonly string[]
   cwd?: string | undefined
   env?: Record<string, string | undefined> | undefined
-}): string[] =>
-  demotedCommand({
-    ...args,
-    policy: workloadPolicy({ env: process.env, platform: process.platform }),
-  })
+}): WorkloadLaunch => {
+  const boxNonce = newBoxNonce()
+  return {
+    boxNonce,
+    cmd: demotedCommand({
+      ...args,
+      boxNonce,
+      policy: workloadPolicy({ env: process.env, platform: process.platform }),
+    }),
+  }
+}

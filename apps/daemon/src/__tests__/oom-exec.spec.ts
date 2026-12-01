@@ -90,7 +90,7 @@ describe('an exec that the kernel kills for memory', () => {
     const handle = await oomTarget.start()
     try {
       const session = await openSession(handle)
-      const command = `export BOX=$ATLAS_WORKLOAD_CGROUP/w-$$; sh -c 'echo oom_kill 7 > "$BOX/memory.events"; kill -9 $$'`
+      const command = `export BOX=$(echo "$ATLAS_WORKLOAD_CGROUP"/w-$$-*); sh -c 'echo oom_kill 7 > "$BOX/memory.events"; kill -9 $$'`
       session.send({
         kind: 'run',
         key: 'oom-grandchild',

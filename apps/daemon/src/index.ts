@@ -11,13 +11,15 @@ import {
   EDaemonCapability,
 } from '@dltech/atlas-protocol'
 import { DaemonEngine } from '@dltech/atlas-protocol/engine'
+import { CGROUP_ROOT } from '@dltech/atlas-sandbox'
 
 import { isAtlasVolumeMounted } from './atlas-volume'
+import { startBoxSweeper } from './box-sweeper'
 import { ATLAS_VOLUME_BUN_CACHE, sanitizeChildEnv, withVolumeBunCache } from './child-env'
 import { daemonCpuReadingOf } from './cpu'
 import { DiskCallStore, daemonHomeFromEnv } from './disk-store'
 import { daemonGroups } from './ops'
-import { protectDaemon, workMemory } from './protection'
+import { CGROUP_ROOT_ENV, protectDaemon, workMemory } from './protection'
 import { listenWebSocket } from './transport'
 import { DAEMON_VERSION } from './version'
 
@@ -42,6 +44,7 @@ delete env.DAEMON_TOKEN
 
 const home = daemonHomeFromEnv(env)
 const protection = protectDaemon(env)
+startBoxSweeper({ root: env[CGROUP_ROOT_ENV] ?? CGROUP_ROOT })
 const atlasVolumeMounted = (): boolean => {
   try {
     return isAtlasVolumeMounted(readFileSync('/proc/mounts', 'utf8'))

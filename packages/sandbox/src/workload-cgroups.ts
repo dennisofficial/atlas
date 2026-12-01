@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -193,14 +194,44 @@ export const sweepIdleWorkloadBoxes = (args: {
   }
 }
 
+export const newBoxNonce = (): string => randomBytes(6).toString('hex')
+
+export const workloadBoxName = (args: { pid: number; nonce: string }): string =>
+  `${BOX_PREFIX}${args.pid}-${args.nonce}`
+
+export const workloadBoxDir = (args: {
+  pid: number
+  nonce: string
+  env?: Record<string, string | undefined> | undefined
+}): string | null => {
+  const workGroup = (args.env ?? process.env)[WORKLOAD_CGROUP_ENV]
+  if (workGroup === undefined || workGroup === '') return null
+  return join(workGroup, workloadBoxName(args))
+}
+
 export const killWorkloadBox = (args: {
   pid: number
+  nonce: string
   env?: Record<string, string | undefined> | undefined
 }): void => {
-  const workGroup = (args.env ?? process.env)[WORKLOAD_CGROUP_ENV]
-  if (workGroup === undefined || workGroup === '') return
+  const box = workloadBoxDir(args)
+  if (box === null) return
   try {
-    write({ path: join(workGroup, `${BOX_PREFIX}${args.pid}`, 'cgroup.kill'), value: 1 })
+    write({ path: join(box, 'cgroup.kill'), value: 1 })
+  } catch {
+    return
+  }
+}
+
+export const removeWorkloadBox = (args: {
+  pid: number
+  nonce: string
+  env?: Record<string, string | undefined> | undefined
+}): void => {
+  const box = workloadBoxDir(args)
+  if (box === null) return
+  try {
+    rmdirSync(box)
   } catch {
     return
   }

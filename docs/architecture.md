@@ -324,7 +324,7 @@ sandbox image.)
 **R2. The daemon keeps CPU and process slots.** At every boot (create and resume) the pod empties the root cgroup into an
 `atlas-serve` group (high `cpu.weight`) and spawns every workload into `atlas-work` (low
 `cpu.weight`, `pids.max`), so a fork bomb hits its cap instead of the pod's pid table. Every call
-gets its own box under `atlas-work`, and the daemon kills that box when it kills the process — a
+gets its own box under `atlas-work`, named with a nonce so a reused pid never joins an old box. The daemon removes the box when the call ends if nothing is left in it, sweeps the empty ones that remain at start and every few minutes, and kills that box when it kills the process — a
 cancelled or timed-out call, a stopped shell or service, a terminal — so a workload the daemon kills
 takes its whole tree with it. A call that ends on its own only has its process group killed, so a
 process that detaches with `setsid` — `agent-browser`'s Chrome daemon — survives the call that

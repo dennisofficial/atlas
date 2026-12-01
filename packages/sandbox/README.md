@@ -51,18 +51,26 @@ a higher out-of-memory score. `apps/daemon` calls it.
   `atlas-work/memory.max` is the pod total. The daemon group gets 384 MiB of `memory.min`, and its
   `oom_score_adj` of -900 against +800 for commands makes the kernel kill a command first.
 - `SERVE_GROUP`, `WORK_GROUP`: the cgroup names, `atlas-serve` and `atlas-work`.
-- `sweepIdleWorkloadBoxes({ root?, now?, minAgeMs? })`: removes the boxes that are older than
-  `minAgeMs`.
-- `killWorkloadBox({ pid, env? })`: kills the box of one command.
+- `sweepIdleWorkloadBoxes({ root?, now?, minAgeMs? })`: removes the empty boxes that are older than
+  `minAgeMs`. A box that still holds a process stays.
+- `newBoxNonce()`, `workloadBoxName({ pid, nonce })`, `workloadBoxDir({ pid, nonce, env? })`: the
+  box of one command is `w-<pid>-<nonce>`. The nonce is new for every command, so a reused pid
+  never reaches an old box.
+- `killWorkloadBox({ pid, nonce, env? })`: kills the box of one command.
+- `removeWorkloadBox({ pid, nonce, env? })`: removes that box. It stays when a process still
+  holds it, for the sweep to remove later.
 - `WORKLOAD_CGROUP_ENV`, `WORKLOAD_PIDS_MAX_ENV`, `SANDBOX_WORKLOADS_ENV`: the environment names.
 
 ### Demote a command
 
 - `workloadPolicy({ env, platform })`: the `nice`, `oomScoreAdj` and `cgroup` to apply. Each is
   `null` when it does not apply.
-- `preludeScript({ policy })`: the shell script, or `null` when there is nothing to apply.
-- `demotedCommand({ cmd, cwd?, env?, policy })`: the command, wrapped when a prelude exists.
-- `workloadCommand({ cmd, cwd?, env? })`: the same, with the policy of the current process.
+- `preludeScript({ policy, boxNonce })`: the shell script, or `null` when there is nothing to
+  apply. It creates the box `w-<pid>-<boxNonce>` and joins it only when it created it.
+- `demotedCommand({ cmd, cwd?, env?, policy, boxNonce })`: the command, wrapped when a prelude
+  exists.
+- `workloadCommand({ cmd, cwd?, env? })`: the same, with the policy of the current process and a
+  new nonce. It returns `{ cmd, boxNonce }`. Keep the nonce to find the box later.
 - `sandboxWorkloadsEnabled(env)`: true when `ATLAS_SANDBOX_WORKLOADS` is `1`.
 
 ### Read the CPU counter
@@ -76,7 +84,8 @@ a higher out-of-memory score. `apps/daemon` calls it.
 ```ts
 import { workloadCommand } from '@dltech/atlas-sandbox'
 
-const child = Bun.spawn(workloadCommand({ cmd: ['bash'], cwd, env }), { cwd, env })
+const launch = workloadCommand({ cmd: ['bash'], cwd, env })
+const child = Bun.spawn(launch.cmd, { cwd, env })
 ```
 
 ## Rules

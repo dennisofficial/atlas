@@ -1,62 +1,49 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
 
-import { WORKLOAD_CGROUP_ENV } from '@dltech/atlas-sandbox'
+import {
+  clearWorkGroupEnv,
+  emptyBoxScript,
+  isAlive,
+  makeWorkGroup,
+  spawnInBox,
+  tempRoot,
+  waitForBox,
+  waitUntil,
+} from './box-rig'
 
-import { ManagedProcess } from '../process/managed'
-
-const NOOP = (): void => {}
-
-const tempRoot = (): string => mkdtempSync(join(tmpdir(), 'atlas-process-exit-'))
-
-const isAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
-const waitUntil = async (args: { check: () => boolean; timeoutMs?: number }): Promise<void> => {
-  const deadline = Date.now() + (args.timeoutMs ?? 5_000)
-  while (Date.now() < deadline) {
-    if (args.check()) return
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
-  throw new Error('timed out waiting')
-}
-
-const spawnInBox = (args: { script: string; workGroup: string }): ManagedProcess =>
-  ManagedProcess.spawn({
-    cmd: ['/bin/sh', '-c', args.script],
-    env: { PATH: process.env.PATH ?? '/usr/bin:/bin', [WORKLOAD_CGROUP_ENV]: args.workGroup },
-    onStdout: NOOP,
-    onStderr: NOOP,
-  })
-
-const makeBox = (args: { workGroup: string; pid: number }): string => {
-  const box = join(args.workGroup, `w-${args.pid}`)
-  mkdirSync(box, { recursive: true })
-  return box
-}
+afterEach(clearWorkGroupEnv)
 
 describe('a managed process and its workload box', () => {
-  it('leaves the box alone when the process exits on its own', async () => {
+  it('removes the box at exit once it is empty', async () => {
     const root = tempRoot()
     try {
-      const workGroup = join(root, 'atlas-work')
-      mkdirSync(workGroup, { recursive: true })
-      const child = spawnInBox({ script: 'sleep 0.3', workGroup })
-      const box = makeBox({ workGroup, pid: child.pid })
+      const workGroup = makeWorkGroup(root)
+      const child = spawnInBox({ script: `sleep 0.3; ${emptyBoxScript(workGroup)}`, workGroup })
+      const box = await waitForBox({ workGroup, pid: child.pid })
 
       const exit = await child.exit()
 
       expect(exit.exitCode).toBe(0)
+      expect(existsSync(box)).toBe(false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }, 15_000)
+
+  it('leaves the box alone when the process exits on its own, and keeps it while it is held', async () => {
+    const root = tempRoot()
+    try {
+      const workGroup = makeWorkGroup(root)
+      const child = spawnInBox({ script: 'sleep 0.3', workGroup })
+      const box = await waitForBox({ workGroup, pid: child.pid })
+
+      await child.exit()
+
       expect(existsSync(join(box, 'cgroup.kill'))).toBe(false)
+      expect(existsSync(box)).toBe(true)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -65,10 +52,9 @@ describe('a managed process and its workload box', () => {
   it('kills the box when the process is cancelled, timed out or stopped', async () => {
     const root = tempRoot()
     try {
-      const workGroup = join(root, 'atlas-work')
-      mkdirSync(workGroup, { recursive: true })
+      const workGroup = makeWorkGroup(root)
       const child = spawnInBox({ script: 'sleep 30', workGroup })
-      const box = makeBox({ workGroup, pid: child.pid })
+      const box = await waitForBox({ workGroup, pid: child.pid })
 
       child.kill()
       await child.exit()
@@ -80,22 +66,22 @@ describe('a managed process and its workload box', () => {
     }
   }, 15_000)
 
-  it('lets a process that leaves the group with setsid outlive the call', async () => {
+  it('lets a process that leaves the group with setsid outlive the call, and keeps its box', async () => {
     const root = tempRoot()
     try {
-      const workGroup = join(root, 'atlas-work')
+      const workGroup = makeWorkGroup(root)
       const pidFile = join(root, 'detached.pid')
-      mkdirSync(workGroup, { recursive: true })
       const child = spawnInBox({
         script: `setsid sh -c "echo \\$\\$ > ${pidFile}; exec sleep 30" >/dev/null 2>&1 & while [ ! -s ${pidFile} ]; do :; done`,
         workGroup,
       })
-      makeBox({ workGroup, pid: child.pid })
+      const box = await waitForBox({ workGroup, pid: child.pid })
 
       await child.exit()
       const pid = Number(readFileSync(pidFile, 'utf8').trim())
 
       expect(isAlive(pid)).toBe(true)
+      expect(existsSync(box)).toBe(true)
       process.kill(-pid, 'SIGKILL')
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -105,14 +91,13 @@ describe('a managed process and its workload box', () => {
   it('kills a plain background child with the call', async () => {
     const root = tempRoot()
     try {
-      const workGroup = join(root, 'atlas-work')
+      const workGroup = makeWorkGroup(root)
       const pidFile = join(root, 'grouped.pid')
-      mkdirSync(workGroup, { recursive: true })
       const child = spawnInBox({
         script: `sleep 30 & echo $! > ${pidFile}; while [ ! -s ${pidFile} ]; do :; done`,
         workGroup,
       })
-      makeBox({ workGroup, pid: child.pid })
+      await waitForBox({ workGroup, pid: child.pid })
 
       await child.exit()
       const pid = Number(readFileSync(pidFile, 'utf8').trim())
