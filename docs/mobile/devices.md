@@ -25,16 +25,20 @@ pixel.
 `Source` is `spec` when Apple publishes the pixel size and ios-resolution.com publishes the scale
 factor, and `est` when the value is an estimate. Each estimate states its reason.
 
-| Device        | Posture          | Viewport | DPR | Safe-area insets     | Size class        | Source    |
-| ------------- | ---------------- | -------- | --- | -------------------- | ----------------- | --------- |
-| iPhone 18 Pro | portrait         | 440×956  | 3   | top 62, bottom 34    | compact / regular | spec, est |
-| Max           | landscape        | 956×440  | 3   | sides 62, bottom 21  | regular / compact | spec, est |
-| iPhone Duo    | closed           | 466×678  | 3   | top 62, bottom 34    | compact width     | spec, est |
-|               | closed landscape | 678×466  | 3   | sides 62, bottom 21  | compact width     | spec, est |
-|               | open portrait    | 626×890  | 3   | top ~78, bottom 34   | compact width     | spec, est |
-|               | open landscape   | 890×626  | 3   | right ~80, bottom 21 | regular width     | spec, est |
+| Device        | Posture          | Viewport | DPR | Safe-area insets    | Size class        | Source    |
+| ------------- | ---------------- | -------- | --- | ------------------- | ----------------- | --------- |
+| iPhone 18 Pro | portrait         | 440×956  | 3   | top 62, bottom 34   | compact / regular | spec, est |
+| Max           | landscape        | 956×440  | 3   | sides 62, bottom 21 | regular / compact | spec, est |
+| iPhone Duo    | closed           | 466×678  | 3   | right 84, bottom 34 | compact width     | measured  |
+|               | closed landscape | 678×466  | 3   | sides 62, bottom 21 | compact width     | spec, est |
+|               | open portrait    | 669×951  | 3   | top 82, bottom 34   | regular / regular | measured  |
+|               | open landscape   | 951×669  | 3   | right 84, bottom 34 | regular width     | measured  |
 
-The sizes come out exactly:
+The measured rows come from the Layout lab on an iPhone Duo (iOS 27.2.1, iOS 27.1 SDK) on
+2026-12-01. The window is larger than the published inner display size (669×951, not 626×890).
+In open portrait the status cluster is an occlusion region, not an inset. See `duo-bars.md`.
+
+The published sizes:
 - iPhone 18 Pro Max: 1320×2868 px at scale 3 → 440×956 pt.
 - iPhone Duo outer display: 1398×2034 px at scale 3 → 466×678 pt.
 - iPhone Duo inner display: 1878×2670 px at scale 3 → 626×890 pt. The inner display is wider than
@@ -57,9 +61,8 @@ What is not published, and what to do about it:
   published. A web app leaves the strip blank. Native tabs (`expo-router/native-tabs`) fill it with
   the tab bar, so the app uses native tabs and draws nothing of its own there.
 - **Size classes.** The HIG states that the outer display uses a compact width layout and the
-  inner display a regular width layout. The vertical classes are not published. The open portrait
-  entry is an estimate: 626 pt is narrower than the width at which iPhone switches to regular, and
-  the HIG calls the inner display in portrait the case that keeps standard horizontal bars.
+  inner display a regular width layout. The vertical classes are not published. Measured in open
+  portrait, both classes are regular, and the bars stay horizontal as the HIG says.
 
 ## How to set a viewport
 
@@ -76,15 +79,15 @@ agent-browser set viewport 466 678 3
 # iPhone Duo, closed landscape
 agent-browser set viewport 678 466 3
 # iPhone Duo, open portrait
-agent-browser set viewport 626 890 3
+agent-browser set viewport 669 951 3
 # iPhone Duo, open landscape
-agent-browser set viewport 890 626 3
+agent-browser set viewport 951 669 3
 ```
 
 Then open the app and take a screenshot:
 
 ```sh
-agent-browser set viewport 890 626 3
+agent-browser set viewport 951 669 3
 agent-browser open "$MOBILE_URL"
 agent-browser screenshot duo-open-landscape.png
 ```
@@ -162,9 +165,9 @@ What the web bundle cannot prove:
 
 1. Nothing renders `SplitPanes`. No screen imports it, so no posture is exercised by a live check
    today.
-2. Open portrait does not split. The Duo open portrait viewport is 626 pt wide, under the 640 pt
-   threshold at `pane-layout.ts:5`, so the app shows one pane where Apple's split arrangement
-   stacks two.
+2. The open portrait width was estimated at 626 pt, under the 640 pt threshold at
+   `pane-layout.ts:5`. The measured window is 669 pt wide, over it. The Layout lab still reported
+   the sessions list as an overlay there, so check the split logic against 669 pt.
 3. The split is horizontal only. `split-panes.tsx:22` fixes `flexDirection: 'row'` and `:40` draws a
    left border, so a horizontally folded display would get a vertical border and two narrow columns.
 4. Layout reads hinge status, which both Apple and Expo say not to use for layout
