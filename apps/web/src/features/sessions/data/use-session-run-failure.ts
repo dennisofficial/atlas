@@ -3,23 +3,22 @@
 import { useRouter } from 'next/navigation'
 import { useCallback, useMemo } from 'react'
 
+import { attentionKeyOf, sessionAttentionOf } from '@dltech/atlas-client/transcript'
 import { ERunRemedy, type RecordEvent } from '@dltech/atlas-core'
 
 import { PROVIDERS_HREF } from '@/features/settings/settings-nav'
-import { attentionKeyOf } from '@/features/threads/data/run-attention-pending'
 import { useAccountLabel } from '@/features/threads/data/use-account-label'
 import { usePendingRemedy } from '@/features/threads/data/use-pending-remedy'
 import type { RepairCardProps } from '@/features/threads/transcript/repair-card'
 import type { RunFailureCardProps } from '@/features/threads/transcript/run-failure-card'
 
-import { sessionFailureCardOf, sessionAttentionOf } from './session-run-attention'
+import { sessionFailureCardOf } from './session-run-attention'
 import type { ModelSwitchRetry } from './use-model-switch-retry'
 import { retrySessionNow } from './use-retry-session'
 
 export type SessionRepair = {
   card: RepairCardProps | null
   canRepair: boolean
-  accountKnown: boolean
   openPrimary: () => void
 }
 
@@ -53,9 +52,6 @@ export function useSessionRunFailure(args: {
     retryAfterModel.arm(() => void handleRetry())
     onSwitchModel()
   }, [retryAfterModel, handleRetry, onSwitchModel])
-  const handleOpenProviders = useCallback(() => {
-    router.push(PROVIDERS_HREF)
-  }, [router])
   const handleFixCredential = useCallback(() => {
     if (repair.canRepair) {
       repair.openPrimary()
@@ -90,27 +86,9 @@ export function useSessionRunFailure(args: {
     ],
   )
 
-  const repairCard = useMemo<RepairCardProps | null>(() => {
-    if (repair.card === null) return null
-    if (repair.canRepair || repair.accountKnown) return repair.card
-    return {
-      ...repair.card,
-      actions: [
-        ...repair.card.actions,
-        {
-          id: 'providers',
-          label: 'Update key',
-          primary: false,
-          disabled: false,
-          onSelect: handleOpenProviders,
-        },
-      ],
-    }
-  }, [repair.card, repair.canRepair, repair.accountKnown, handleOpenProviders])
-
   return {
-    card: repairCard === null ? card : null,
-    repairCard,
+    card: repair.card === null ? card : null,
+    repairCard: repair.card,
     failedLabel: null,
   }
 }

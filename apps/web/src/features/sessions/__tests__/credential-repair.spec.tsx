@@ -9,6 +9,7 @@ import {
   type RecordEvent,
 } from '@dltech/atlas-core'
 
+import { PROVIDERS_HREF } from '@/features/settings/settings-nav'
 import { RepairCard } from '@/features/threads/transcript/repair-card'
 
 import {
@@ -255,5 +256,28 @@ describe('useCredentialRepair', () => {
 
     expect(pushed).toEqual([])
     expect(controlOf().card?.actions.some((action) => action.id === 'providers')).toBe(false)
+  })
+
+  it('adds the providers page when there is no account to repair', async () => {
+    await render(
+      eventsOf([
+        {
+          type: 'run-failed',
+          failure: {
+            ...failure,
+            kind: ERunFailureKind.Delivery,
+            providerId: 'openai',
+            accountId: 'acc_gone',
+          },
+        },
+      ]),
+    )
+    const providers = controlOf().card?.actions.find((action) => action.id === 'providers')
+
+    providers?.onSelect()
+
+    expect(providers?.label).toBe('Update key')
+    expect(providers?.primary).toBe(false)
+    expect(pushed).toEqual([PROVIDERS_HREF])
   })
 })

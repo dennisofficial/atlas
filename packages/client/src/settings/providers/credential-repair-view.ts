@@ -9,8 +9,8 @@ import {
 import type { SessionRetryInput } from '@dltech/atlas-protocol'
 import { EOauthProvider } from '@dltech/atlas-wire/web'
 
-import type { Account } from '@/features/settings/data/personal/accounts-api'
-import { EProviderId } from '@/features/settings/fixtures/settings-agent'
+import type { Account } from './accounts'
+import { EProviderId } from './catalogue'
 
 export type RepairActionSpec = {
   id: string
@@ -59,7 +59,7 @@ const REASON_COPY: Readonly<Record<string, string>> = {
 
 export const providerRootOf = (providerId: string): string => providerId.split('.')[0] ?? providerId
 
-export const providerIdOf = (providerId: string | null): EProviderId | null => {
+export const repairProviderIdOf = (providerId: string | null): EProviderId | null => {
   if (providerId === null) return null
   const root = providerRootOf(providerId)
   return PROVIDER_IDS.find((id) => id === root) ?? null
@@ -171,4 +171,47 @@ export function repairCardViewOf(args: {
     detail: parts.filter((part): part is string => part !== undefined && part !== '').join(', '),
     notes: [...args.repair.agents.map(noteOf), ...actionDetailsOf(args.actions ?? [])],
   }
+}
+
+export enum ERepairCardAction {
+  Spec = 'spec',
+  Retry = 'retry',
+  Providers = 'providers',
+}
+
+export type RepairCardAction = {
+  id: string
+  kind: ERepairCardAction
+  label: string
+  primary: boolean
+  spec?: RepairActionSpec
+}
+
+export function repairCardActionsOf(args: {
+  specs: readonly RepairActionSpec[]
+  accountKnown: boolean
+}): RepairCardAction[] {
+  const offered = args.specs.map(
+    (spec, index): RepairCardAction => ({
+      id: spec.id,
+      kind: ERepairCardAction.Spec,
+      label: spec.label,
+      primary: index === 0,
+      spec,
+    }),
+  )
+  const retry: RepairCardAction = {
+    id: ERepairCardAction.Retry,
+    kind: ERepairCardAction.Retry,
+    label: 'Retry',
+    primary: false,
+  }
+  if (args.specs.length > 0 || args.accountKnown) return [...offered, retry]
+  const providers: RepairCardAction = {
+    id: ERepairCardAction.Providers,
+    kind: ERepairCardAction.Providers,
+    label: 'Update key',
+    primary: false,
+  }
+  return [retry, providers]
 }

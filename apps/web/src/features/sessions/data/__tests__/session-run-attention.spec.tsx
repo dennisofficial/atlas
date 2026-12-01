@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { BUSY_REASON } from '@dltech/atlas-client/transcript'
+import { BUSY_REASON, sessionAttentionOf } from '@dltech/atlas-client/transcript'
 import {
   ERunFailureKind,
   ERunRemedy,
@@ -14,7 +14,7 @@ import {
 
 import { RunFailureCard } from '@/features/threads/transcript/run-failure-card'
 
-import { sessionAttentionOf, sessionFailureCardOf } from '../session-run-attention'
+import { sessionFailureCardOf } from '../session-run-attention'
 
 const eventsOf = (bodies: readonly RecordEventBody[]) =>
   chainEvents({

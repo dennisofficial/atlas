@@ -5,7 +5,6 @@ import type { Root } from 'react-dom/client'
 
 import { ERunFailureKind, type RunFailure } from '@dltech/atlas-core'
 
-import { PROVIDERS_HREF } from '@/features/settings/settings-nav'
 import { TestQueryProvider, createTestQueryClient } from '@/lib/__tests__/query-test-provider'
 
 import { counters, errors, eventsOf, pushed, resetProbe, retried, state } from './repair-probe'
@@ -36,11 +35,7 @@ let root: Root | null = null
 let latest: FailureControl | null = null
 let latestSwitch: ModelSwitchRetry | null = null
 
-const mount = async (args: {
-  canRepair: boolean
-  accountKnown: boolean
-  card?: boolean
-}): Promise<void> => {
+const mount = async (args: { canRepair: boolean; card?: boolean }): Promise<void> => {
   const { createRoot } = await import('react-dom/client')
   if (root !== null) {
     const previous = root
@@ -68,7 +63,6 @@ const mount = async (args: {
       repair: {
         card: args.card === false ? null : repairCard,
         canRepair: args.canRepair,
-        accountKnown: args.accountKnown,
         openPrimary: () => {
           counters.opened += 1
         },
@@ -128,7 +122,7 @@ beforeEach(async () => {
 
 describe('useSessionRunFailure', () => {
   it('opens the primary repair action instead of leaving the session', async () => {
-    await mount({ canRepair: true, accountKnown: true, card: false })
+    await mount({ canRepair: true, card: false })
     const fix = controlOf().card?.actions?.find((action) => action.label === 'Update key')
 
     fix?.onSelect()
@@ -138,31 +132,14 @@ describe('useSessionRunFailure', () => {
   })
 
   it('keeps the repair card in place of the generic failure card', async () => {
-    await mount({ canRepair: true, accountKnown: true })
+    await mount({ canRepair: true })
 
     expect(controlOf().card).toBeNull()
     expect(controlOf().repairCard?.actions.map((action) => action.label)).toEqual(['Re-sign in'])
   })
 
-  it('adds the providers page when there is no account to repair', async () => {
-    await mount({ canRepair: false, accountKnown: false })
-    const providers = controlOf().repairCard?.actions.find((action) => action.id === 'providers')
-
-    providers?.onSelect()
-
-    expect(providers?.label).toBe('Update key')
-    expect(providers?.primary).toBe(false)
-    expect(pushed).toEqual([PROVIDERS_HREF])
-  })
-
-  it('keeps the providers page out while the account is known', async () => {
-    await mount({ canRepair: false, accountKnown: true })
-
-    expect(controlOf().repairCard?.actions.some((action) => action.id === 'providers')).toBe(false)
-  })
-
   it('retries once and shows the retry as pending', async () => {
-    await mount({ canRepair: false, accountKnown: true, card: false })
+    await mount({ canRepair: false, card: false })
 
     await act(async () => {
       actionOf('Retry').onSelect()
@@ -177,7 +154,7 @@ describe('useSessionRunFailure', () => {
   })
 
   it('refuses a second retry before the first one answers', async () => {
-    await mount({ canRepair: false, accountKnown: true, card: false })
+    await mount({ canRepair: false, card: false })
 
     await act(async () => {
       const press = actionOf('Retry').onSelect
@@ -191,7 +168,7 @@ describe('useSessionRunFailure', () => {
 
   it('clears the pending retry when the sandbox refused it', async () => {
     state.retryFails = true
-    await mount({ canRepair: false, accountKnown: true, card: false })
+    await mount({ canRepair: false, card: false })
 
     await act(async () => {
       actionOf('Retry').onSelect()
@@ -204,7 +181,7 @@ describe('useSessionRunFailure', () => {
   })
 
   it('retries once after a model switch made from the failure card', async () => {
-    await mount({ canRepair: false, accountKnown: true, card: false })
+    await mount({ canRepair: false, card: false })
 
     await act(async () => actionOf('Switch model').onSelect())
 
@@ -221,7 +198,7 @@ describe('useSessionRunFailure', () => {
   })
 
   it('leaves a model choice made from the composer alone', async () => {
-    await mount({ canRepair: false, accountKnown: true, card: false })
+    await mount({ canRepair: false, card: false })
 
     await act(async () => {
       switchOf().handleModelSelected()
@@ -232,7 +209,7 @@ describe('useSessionRunFailure', () => {
   })
 
   it('drops the retry when the picker closes without a selection', async () => {
-    await mount({ canRepair: false, accountKnown: true, card: false })
+    await mount({ canRepair: false, card: false })
 
     await act(async () => {
       actionOf('Switch model').onSelect()

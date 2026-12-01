@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  EAgentStart,
   EAgentStatus,
+  EModelWaitCause,
+  EProviderFailureKind,
+  EWaitEpisodeKind,
+  toAccountId,
   EAuthKind,
   ERepairAction,
   ERunFailureKind,
@@ -15,14 +20,15 @@ import {
   type RecordEvent,
 } from '@dltech/atlas-core'
 
-import type { Account } from '@/features/settings/data/personal/accounts-api'
-
 import {
+  ERepairCardAction,
   otherAccountsOf,
+  repairCardActionsOf,
   repairActionSpecsOf,
   repairCardViewOf,
   retryTargetsOf,
 } from '../credential-repair-view'
+import type { Account } from '../accounts'
 
 const MAIN = toThreadId('thread-1')
 const CHILD = toThreadId('agent-1')
@@ -137,7 +143,7 @@ describe('retryTargetsOf', () => {
         agentId: CHILD,
         agentType: 'builder',
         intent: 'fix the tests',
-        mode: 'fork',
+        mode: EAgentStart.Fresh,
       },
       {
         type: 'agent-ended',
@@ -225,7 +231,7 @@ describe('repairCardViewOf', () => {
         agentId: CHILD,
         agentType: 'builder',
         intent: 'fix the tests',
-        mode: 'fork',
+        mode: EAgentStart.Fresh,
       },
       {
         type: 'agent-ended',
@@ -251,15 +257,19 @@ describe('repairCardViewOf', () => {
         type: 'model-waiting',
         waiting: {
           episode: {
-            kind: 'credential',
-            key: { accountId: 'acc_1', providerId: 'anthropic', modelId: 'claude-opus-5-5' },
+            kind: EWaitEpisodeKind.Credential,
+            key: {
+              accountId: toAccountId('acc_1'),
+              providerId: 'anthropic',
+              modelId: 'claude-opus-5-5',
+            },
             generation: 0,
           },
-          cause: 'availability',
+          cause: EModelWaitCause.Availability,
           providerId: 'anthropic',
-          accountId: 'acc_1',
+          accountId: toAccountId('acc_1'),
           modelId: 'claude-opus-5-5',
-          reason: 'quota',
+          reason: EProviderFailureKind.Quota,
           resetAt: '2026-11-24T00:00:00.000Z',
           affectedThreadIds: [MAIN],
         },
@@ -293,5 +303,35 @@ describe('otherAccountsOf', () => {
         accountId: 'acc_1',
       }).map((entry) => entry.id),
     ).toEqual(['acc_2'])
+  })
+})
+
+describe('repairCardActionsOf', () => {
+  const specs = repairActionSpecsOf({
+    actions: [ERepairAction.ReSignIn, ERepairAction.SwapModel],
+    otherAccounts: [],
+  })
+
+  it('offers the repair actions then retry, the first repair action primary', () => {
+    const actions = repairCardActionsOf({ specs, accountKnown: true })
+
+    expect(actions.map((action) => [action.label, action.primary, action.kind])).toEqual([
+      ['Re-sign in', true, ERepairCardAction.Spec],
+      ['Switch model', false, ERepairCardAction.Spec],
+      ['Retry', false, ERepairCardAction.Retry],
+    ])
+    expect(actions[0]?.spec).toBe(specs[0])
+  })
+
+  it('offers retry alone when the account is known but nothing can be repaired', () => {
+    expect(
+      repairCardActionsOf({ specs: [], accountKnown: true }).map((action) => action.label),
+    ).toEqual(['Retry'])
+  })
+
+  it('points to the providers settings when the account is unknown and nothing can be repaired', () => {
+    expect(
+      repairCardActionsOf({ specs: [], accountKnown: false }).map((action) => action.kind),
+    ).toEqual([ERepairCardAction.Retry, ERepairCardAction.Providers])
   })
 })

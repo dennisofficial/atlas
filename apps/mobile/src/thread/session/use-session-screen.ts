@@ -23,8 +23,9 @@ import { queuedTranscriptOf, type QueuedTranscript } from './queued-transcript'
 import { stagedRowsOf, type ThreadView } from './rows'
 import { sessionHeaderOf, type SessionHeader } from './session-header'
 import { sessionStream } from './session-stream'
-import { clientIdOfSend, postStagedSend, settlementOf, type StagedSend } from './staged-send'
+import { clientIdOfSend, postStagedSend, type StagedSend } from './staged-send'
 import { useSession } from './use-session'
+import { useStagedSettlement } from './use-staged-settlement'
 import { useSessionSyncStatus } from './use-session-sync-status'
 import { useSessionNameOf } from './use-session-name-of'
 import { useSessionRows } from './use-session-rows'
@@ -34,6 +35,8 @@ import { useSessionBoot } from './use-session-boot'
 import { useThreadView } from './use-thread-view'
 import { type TDetailsFeed, useDetailsFeed } from '../../details/use-details-feed'
 import { useSessionCommands, type SessionCommands } from './use-session-commands'
+import type { RunFailureCardModel } from './run-failure-card-model'
+import { useRunFailure } from './use-run-failure'
 import { useOperatorRequest, type OperatorRequestControl } from './use-operator-request'
 import { useQueuedWithdraw } from './use-queued-withdraw'
 import { useRestoredDraft } from './use-restored-draft'
@@ -71,6 +74,7 @@ export type SessionScreen = ThreadView & {
   commands: SessionCommands
   operator: OperatorRequestControl
   messageActions: MessageActionHandlers
+  runFailure: RunFailureCardModel | null
   resume: RowResume
   restored: { token: number; text: string; attachments: readonly Attachment[] } | undefined
   notice: string | undefined
@@ -169,30 +173,15 @@ export function useSessionScreen(args: {
     onNotice: setNotice,
   })
 
-  useEffect(() => {
-    if (staged.length === 0) return
-    const settlement = settlementOf({
-      staged,
-      events: snapshot.events,
-      unread,
-      ownedInboxIds: withdraw.ownedInboxIds,
-    })
-    if (
-      settlement.kept.length === staged.length &&
-      settlement.restored.length === 0 &&
-      settlement.notices.length === 0
-    ) {
-      return
-    }
-    setStaged(settlement.kept)
-    if (settlement.restored.length > 0) {
-      restore({
-        text: settlement.restored.map((entry) => entry.text).join('\n\n'),
-        attachments: settlement.restored.flatMap((entry) => [...entry.attachments]),
-      })
-    }
-    if (settlement.notices.length > 0) setNotice(settlement.notices.join('\n'))
-  }, [staged, snapshot.events, unread, withdraw.ownedInboxIds, restore])
+  useStagedSettlement({
+    staged,
+    events: snapshot.events,
+    unread,
+    ownedInboxIds: withdraw.ownedInboxIds,
+    onSettled: setStaged,
+    onRestore: restore,
+    onNotice: setNotice,
+  })
   const queued = useMemo(
     () => queuedTranscriptOf({ snapshot, staged, now, hiddenInboxIds: withdraw.hiddenInboxIds }),
     [snapshot, staged, now, withdraw.hiddenInboxIds],
@@ -249,6 +238,16 @@ export function useSessionScreen(args: {
     if (api !== undefined) sessionStream(api).reconnect()
   }, [api])
 
+  const runFailure = useRunFailure({
+    sessionId,
+    mainThreadId: summary?.mainThreadId,
+    events: snapshot.foldable,
+    working: view.working,
+    model: commands.model,
+    onNotice: setNotice,
+    send,
+  })
+
   const loaded = snapshot.cursor !== undefined || snapshot.status !== undefined
   const head = snapshot.events.at(-1)?.seq
   useEffect(() => {
@@ -283,6 +282,7 @@ export function useSessionScreen(args: {
     commands,
     operator,
     messageActions,
+    runFailure,
     resume,
     restored,
     notice,

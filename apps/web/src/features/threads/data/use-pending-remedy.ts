@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { activePendingOf, type PendingAction, type PendingRemedy } from './run-attention-pending'
+import {
+  activePendingOf,
+  type PendingAction,
+  type PendingRemedy,
+} from '@dltech/atlas-client/transcript'
 
 export function usePendingRemedy(args: { key: string | null; working: boolean }): {
   pending: PendingRemedy | null

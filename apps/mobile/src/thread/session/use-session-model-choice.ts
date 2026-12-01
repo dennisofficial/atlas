@@ -10,7 +10,7 @@ export type SessionModelChoice = {
   models: readonly IModelOption[]
   selection: IModelSelection | null
   pinnedRef: string | null
-  onSelect: (selection: IModelSelection) => void
+  onSelect: (selection: IModelSelection) => Promise<boolean>
 }
 
 export const useSessionModelChoice = (args: {
@@ -22,12 +22,20 @@ export const useSessionModelChoice = (args: {
   const [chosen, setChosen] = useState<IModelSelection | undefined>(undefined)
   const pinnedRef = choiceOfSessionRows(rows ?? [], args.sessionId)?.ref ?? null
 
-  const handleSelect = (selection: IModelSelection) => {
+  const handleSelect = async (selection: IModelSelection): Promise<boolean> => {
     setChosen(selection)
-    if (args.api === undefined) return
-    void args.api.sessions.command
-      .mutate({ sessionId: args.sessionId, name: 'model-set', args: modelSetArgsOf(selection) })
-      .catch(() => setChosen(undefined))
+    if (args.api === undefined) return false
+    try {
+      await args.api.sessions.command.mutate({
+        sessionId: args.sessionId,
+        name: 'model-set',
+        args: modelSetArgsOf(selection),
+      })
+      return true
+    } catch {
+      setChosen(undefined)
+      return false
+    }
   }
 
   return {
