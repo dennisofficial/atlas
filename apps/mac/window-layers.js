@@ -1,0 +1,129 @@
+const TRANSPARENT = '#00000000'
+const LAYOUT_EVENTS = ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']
+
+export function createWindowLayers({ win, View, hostBackground = '#252525' }) {
+  const content = win.contentView
+  const host = content.children[0]
+  if (host === undefined) {
+    throw new Error(
+      'createWindowLayers needs a BaseWindow whose host WebContentsView is contentView.children[0]; a BrowserWindow webContents cannot be raised above a child view',
+    )
+  }
+
+  const covers = new Map()
+  let overlayOpen = false
+  let activeId
+  let restoreBrowserFocus = true
+  let lastInput
+  const observeInput = (contents, owner) => {
+    const handleInput = (_event, input) => {
+      if (overlayOpen) return
+      if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(input.type)) lastInput = owner
+    }
+    contents?.on?.('before-mouse-event', handleInput)
+    contents?.on?.('before-input-event', handleInput)
+    return () => {
+      contents?.off?.('before-mouse-event', handleInput)
+      contents?.off?.('before-input-event', handleInput)
+    }
+  }
+  const stopHostInput = observeInput(host.webContents, 'host')
+
+  const raise = (view) => content.addChildView(view)
+  const fit = (view) => {
+    const { width, height } = win.getContentBounds()
+    view.setBounds({ x: 0, y: 0, width, height })
+  }
+
+  const paintHost = (transparent) => {
+    const background = transparent ? TRANSPARENT : hostBackground
+    host.setBackgroundColor(background)
+    host.webContents?.setBackgroundColor?.(background)
+  }
+
+  const applyLayout = () => {
+    fit(host)
+  }
+
+  const stack = () => {
+    applyLayout()
+    if (overlayOpen) {
+      raise(host)
+      return
+    }
+    for (const { view } of covers.values()) raise(view)
+    const active = covers.get(activeId)
+    if (active !== undefined) raise(active.view)
+  }
+
+  const focusTop = () => {
+    if (overlayOpen || covers.size === 0) {
+      host.webContents?.focus?.()
+      return
+    }
+    const top = covers.get(activeId) ?? [...covers.values()].at(-1)
+    top?.contents?.focus?.()
+  }
+
+  const layout = () => stack()
+
+  for (const event of LAYOUT_EVENTS) win.on(event, layout)
+
+  const addCover = (id, view, contents = view.webContents) => {
+    if (typeof id !== 'string' || id === '') throw new TypeError('addCover needs a pane id')
+    if (!(view instanceof View)) throw new TypeError('addCover needs a View')
+    covers.get(id)?.stopInput()
+    covers.set(id, { view, contents, stopInput: observeInput(contents, 'browser') })
+    activeId = id
+    raise(view)
+    applyLayout()
+    if (overlayOpen) raise(host)
+  }
+
+  const removeCover = (id) => {
+    const cover = covers.get(id)
+    if (cover === undefined) return
+    covers.delete(id)
+    cover.stopInput()
+    content.removeChildView(cover.view)
+    if (activeId === id) activeId = [...covers.keys()].at(-1)
+    if (!overlayOpen) focusTop()
+  }
+
+  const setOverlay = (open) => {
+    const next = open === true
+    if (next === overlayOpen) return
+    if (next) {
+      restoreBrowserFocus =
+        lastInput === undefined ? host.webContents?.isFocused?.() !== true : lastInput === 'browser'
+    }
+    overlayOpen = next
+    paintHost(next)
+    stack()
+    if (next || restoreBrowserFocus) focusTop()
+  }
+
+  return {
+    addCover,
+    removeCover,
+    setOverlay,
+    setActive: (id) => {
+      if (!covers.has(id)) return
+      activeId = id
+      if (!overlayOpen) stack()
+    },
+    destroy: () => {
+      for (const event of LAYOUT_EVENTS) win.off(event, layout)
+      for (const { view, stopInput } of covers.values()) {
+        stopInput()
+        content.removeChildView(view)
+      }
+      stopHostInput()
+      covers.clear()
+      if (overlayOpen) paintHost(false)
+      overlayOpen = false
+    },
+    hasOverlay: () => overlayOpen,
+    size: () => covers.size,
+  }
+}

@@ -4,6 +4,7 @@ const fakeView = (id) => {
   const state = {
     id,
     url: '',
+    title: '',
     loads: [],
     bounds: undefined,
     cover: undefined,
@@ -11,23 +12,88 @@ const fakeView = (id) => {
     radius: undefined,
     visible: false,
     history: [],
+    restored: [],
     handlers: {},
+    entries: [],
+    activeIndex: 0,
+    openHandler: undefined,
+    focused: false,
+    destroyed: false,
+    rejectUrls: [],
+    holdUrls: [],
+    restoreError: undefined,
+    restoreReject: undefined,
+  }
+  const alive = () => {
+    if (state.destroyed) throw new Error('Object has been destroyed')
   }
   const view = {
     webContents: {
       on: (name, handler) => {
         state.handlers[name] = handler
       },
-      getURL: () => state.url,
+      setWindowOpenHandler: (handler) => {
+        state.openHandler = handler
+      },
+      getURL: () => {
+        alive()
+        return state.url
+      },
+      getTitle: () => {
+        alive()
+        return state.title
+      },
+      isDestroyed: () => state.destroyed,
+      focus: () => {
+        state.focused = true
+      },
       loadURL: (url) => {
+        alive()
         state.loads.push(url)
+        if (state.rejectUrls.includes(url)) {
+          return Promise.reject(new Error(`ERR_FAILED ${url}`))
+        }
+        if (state.holdUrls.includes(url)) return new Promise(() => undefined)
         state.url = url
         return Promise.resolve()
       },
       close: () => state.history.push('close'),
       navigationHistory: {
-        goBack: () => state.history.push('back'),
-        goForward: () => state.history.push('forward'),
+        goBack: () => {
+          state.activeIndex -= 1
+          state.history.push('back')
+        },
+        goForward: () => {
+          state.activeIndex += 1
+          state.history.push('forward')
+        },
+        canGoBack: () => {
+          alive()
+          return state.activeIndex > 0
+        },
+        canGoForward: () => {
+          alive()
+          return state.activeIndex < state.entries.length - 1
+        },
+        getAllEntries: () => {
+          alive()
+          return state.entries.map((url) => ({ url }))
+        },
+        getActiveIndex: () => {
+          alive()
+          return state.activeIndex
+        },
+        restore: ({ entries, index }) => {
+          if (state.restoreError !== undefined) throw new Error(state.restoreError)
+          if (state.restoreReject !== undefined) {
+            return Promise.reject(new Error(state.restoreReject))
+          }
+          state.restored.push({ entries: entries.map((entry) => entry.url), index })
+          state.entries = entries.map((entry) => entry.url)
+          state.activeIndex = index
+          state.url = entries[index].url
+          return Promise.resolve()
+        },
       },
       reload: () => state.history.push('reload'),
       stop: () => state.history.push('stop'),
@@ -36,6 +102,11 @@ const fakeView = (id) => {
       state.bounds = rect
     },
   }
+  state.destroy = () => {
+    state.destroyed = true
+    state.handlers.destroyed?.()
+  }
+  state.contents = view.webContents
   const clip = {
     setBounds: (rect) => {
       state.clip = rect
@@ -56,13 +127,37 @@ const fakeView = (id) => {
   return { view, state, pane: { cover, clip, view } }
 }
 
+export const RECT = { x: 512, y: 64, width: 704, height: 832 }
+export const OTHER_RECT = { x: 0, y: 0, width: 320, height: 200 }
+export const URL_A = 'https://example.com/a'
+export const URL_B = 'https://example.com/b'
+
+export const statesOf = (events) =>
+  events.filter((event) => event.kind === 'state').map((event) => ({ ...event }))
+
+export const lastStateOf = (events, id) =>
+  statesOf(events)
+    .filter((event) => event.id === id)
+    .at(-1)
+
 export const registryWith = (limit, extra = {}) => {
   const made = new Map()
   const released = []
+  const created = []
+  const popups = []
   const registry = createPaneRegistry({
     create: (id) => {
       const one = fakeView(id)
       made.set(id, one)
+      extra.decorate?.(one.state, id)
+      return one.pane
+    },
+    createPopup: ({ id, options }) => {
+      const one = fakeView(id)
+      made.set(id, one)
+      created.push(id)
+      popups.push({ id, options })
+      extra.decorate?.(one.state, id)
       return one.pane
     },
     release: (pane) => {
@@ -72,5 +167,33 @@ export const registryWith = (limit, extra = {}) => {
     ...extra,
   })
   const at = (id) => made.get(id).state
-  return { registry, released, at }
+  return { registry, released, created, popups, at }
 }
+
+export const layersWith = () => {
+  const added = []
+  const removed = []
+  const overlays = []
+  const covers = new Map()
+  const active = []
+  return {
+    added,
+    removed,
+    overlays,
+    active,
+    covers,
+    addCover: (id, cover, contents) => {
+      added.push(id)
+      covers.set(id, { cover, contents })
+    },
+    removeCover: (id) => removed.push(id),
+    setActive: (id) => active.push(id),
+    setOverlay: (open) => overlays.push(open),
+    destroy: () => undefined,
+  }
+}
+
+export const windowWith = ({ destroyed = false } = {}) => ({
+  isDestroyed: () => destroyed,
+  webContents: { send: () => undefined },
+})

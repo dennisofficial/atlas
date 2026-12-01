@@ -1,0 +1,117 @@
+import { describe, expect, test } from 'bun:test'
+
+import { layersWith, registryWith, RECT, URL_A, URL_B, windowWith } from './pane-fixture.js'
+
+describe('createPaneRegistry binds each cover to its layers', () => {
+  test('hands the layers the cover and the browser that belongs to it', () => {
+    const layers = layersWith()
+    const { registry, at } = registryWith()
+    registry.attach({ win: windowWith(), layers })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    expect([...layers.covers.keys()]).toEqual(['a'])
+    expect(layers.covers.get('a').contents).toBe(at('a').contents)
+    expect(layers.covers.get('a').cover).not.toBeUndefined()
+  })
+
+  test('binds every cover again when the same pages move to another window', () => {
+    const second = layersWith()
+    const { registry, at } = registryWith()
+    registry.attach({ win: windowWith(), layers: layersWith() })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    registry.apply({ kind: 'show', id: 'b', url: URL_B, rect: RECT })
+    registry.attach({ win: windowWith(), layers: second })
+    expect(second.covers.get('a').contents).toBe(at('a').contents)
+    expect(second.covers.get('b').contents).toBe(at('b').contents)
+  })
+
+  test('makes the page it shows the one the window focuses', () => {
+    const layers = layersWith()
+    const { registry } = registryWith()
+    registry.attach({ win: windowWith(), layers })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    registry.apply({ kind: 'show', id: 'b', url: URL_B, rect: RECT })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    expect(layers.active).toEqual(['a', 'b', 'a'])
+  })
+
+  test('presents a page shown before any window was ready once one attaches', () => {
+    const layers = layersWith()
+    const { registry, at } = registryWith()
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    expect(layers.active).toEqual([])
+    registry.attach({ win: windowWith(), layers })
+    expect(layers.covers.get('a').contents).toBe(at('a').contents)
+  })
+})
+
+describe('createPaneRegistry moves presentation between windows', () => {
+  test('takes the covers off the window it leaves', () => {
+    const first = layersWith()
+    const second = layersWith()
+    const { registry } = registryWith()
+    registry.attach({ win: windowWith(), layers: first })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    registry.apply({ kind: 'show', id: 'b', url: URL_B, rect: RECT })
+    registry.attach({ win: windowWith(), layers: second })
+    expect(first.removed).toEqual(['a', 'b'])
+    expect(second.added).toEqual(['a', 'b'])
+  })
+
+  test('leaves the second window presenting when the first one closes', () => {
+    const firstWin = windowWith()
+    const second = layersWith()
+    const { registry } = registryWith()
+    registry.attach({ win: firstWin, layers: layersWith() })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    registry.attach({ win: windowWith(), layers: second })
+    registry.detach(firstWin)
+    registry.apply({ kind: 'overlay', open: true })
+    expect(second.overlays).toEqual([true])
+    expect(second.removed).toEqual([])
+  })
+
+  test('never touches the layers of a window that is already destroyed', () => {
+    const dead = layersWith()
+    const { registry } = registryWith()
+    registry.attach({ win: windowWith({ destroyed: true }), layers: dead })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    registry.detach()
+    expect(dead.removed).toEqual([])
+  })
+
+  test('continues the tab it already holds when another window asks for it', () => {
+    const focused = []
+    const { registry } = registryWith(undefined, { focusWindow: (win) => focused.push(win) })
+    const first = windowWith()
+    registry.attach({ win: first, layers: layersWith() })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    expect(
+      registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT }, { win: windowWith() }),
+    ).toBe(false)
+    expect(focused).toEqual([first])
+    expect(registry.size()).toBe(1)
+  })
+})
+
+describe('createPaneRegistry composition', () => {
+  test('sends an overlay through the window layers, not a hidden page', () => {
+    const layers = layersWith()
+    const { registry, at } = registryWith()
+    registry.attach({ win: windowWith(), layers })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    registry.apply({ kind: 'overlay', open: true })
+    registry.apply({ kind: 'overlay', open: false })
+    expect(layers.overlays).toEqual([true, false])
+    expect(at('a').visible).toBe(true)
+  })
+
+  test('translates the old setObscured into an overlay and keeps the page visible', () => {
+    const layers = layersWith()
+    const { registry, at } = registryWith()
+    registry.attach({ win: windowWith(), layers })
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    registry.apply({ kind: 'setObscured', id: 'a', obscured: true })
+    expect(layers.overlays).toEqual([true])
+    expect(at('a').visible).toBe(true)
+  })
+})

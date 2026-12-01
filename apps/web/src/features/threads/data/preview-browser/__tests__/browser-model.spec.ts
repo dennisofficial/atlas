@@ -113,6 +113,15 @@ describe('browser-model', () => {
     expect(currentUrlOf(next.tabs[1]!)).toBe(NEW_TAB_URL)
   })
 
+  it('keeps the state reference when a change leaves the named tab as it was', () => {
+    const state = openTab({ state: freshBrowser(), url: A })
+    expect(updateTab({ state, id: 'tab-1', change: (tab) => tab })).toBe(state)
+    expect(updateTab({ state, id: 'tab-9', change: (tab) => tab })).toBe(state)
+    expect(updateTab({ state, id: 'tab-1', change: (tab) => navigated({ tab, url: B }) })).not.toBe(
+      state,
+    )
+  })
+
   it('navigates, truncating forward history, and ignores the same url', () => {
     let tab = freshBrowser().tabs[0]!
     tab = navigated({ tab, url: A })
@@ -160,6 +169,9 @@ describe('browser-model', () => {
     const tab = freshBrowser().tabs[0]!
     const viewport = { kind: EViewportKind.Fixed, width: 390, height: 844 } as const
     expect(withViewport({ tab, viewport }).viewport).toEqual(viewport)
+    const held = withViewport({ tab, viewport })
+    expect(withViewport({ tab: held, viewport: { ...viewport } })).toBe(held)
+    expect(withViewport({ tab: held, viewport: { kind: EViewportKind.Full } })).not.toBe(held)
   })
 
   it('bumps load when atlas navigates or steps, never when the page reports', () => {

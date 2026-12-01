@@ -96,6 +96,17 @@ export function PreviewTabBody(props: {
   if (page.kind === ETabPage.NewTab) {
     return <PreviewNewTab ports={ports} onOpen={(port) => onNavigate(port.url)} />
   }
+  // The shell draws a real native page under the slot, so a non-web address the shell opened, such
+  // as an about:blank popup, still renders there instead of the in-page notices.
+  if (inShell) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="min-h-0 flex-1">
+          {collapsed ? null : <PaneSlot id={paneTargetIdOf({ threadId, tabId })} url={url} />}
+        </div>
+      </div>
+    )
+  }
   if (page.kind === ETabPage.Loading) return null
   if (page.kind === ETabPage.External) return <ExternalNotice url={url} />
   if (page.kind === ETabPage.Offline) return <PreviewOffline port={page.port} />
@@ -106,11 +117,7 @@ export function PreviewTabBody(props: {
         <OutsideSessionBar url={url} />
       ) : null}
       <div className="min-h-0 flex-1">
-        {collapsed ? null : paneMode === EPaneMode.Shell ? (
-          <PaneSlot id={paneTargetIdOf({ threadId, tabId })} url={url} />
-        ) : (
-          <PreviewSlot threadId={threadId} tabId={tabId} />
-        )}
+        {collapsed ? null : <PreviewSlot threadId={threadId} tabId={tabId} />}
       </div>
     </div>
   )

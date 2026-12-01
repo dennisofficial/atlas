@@ -394,6 +394,25 @@ jobs:
         run: bun test src/host/__tests__/built-app.spec.ts
         working-directory: apps/mac
 
+      - name: install native browser input driver
+        run: brew install cliclick
+
+      - name: verify native browser startup and live React composition
+        run: bun test e2e/composition.spec.js __tests__/startup.spec.js __tests__/popup-smoke.spec.js
+        working-directory: apps/mac
+        env:
+          ATLAS_BROWSER_E2E: '1'
+          ATLAS_ELECTRON_STARTUP: '1'
+          ATLAS_BROWSER_EVIDENCE: ${{ runner.temp }}/native-browser-evidence
+
+      - name: upload native browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-browser-evidence
+          path: ${{ runner.temp }}/native-browser-evidence
+          if-no-files-found: ignore
+
       - name: list artifacts
         run: ls -la release
         working-directory: apps/mac

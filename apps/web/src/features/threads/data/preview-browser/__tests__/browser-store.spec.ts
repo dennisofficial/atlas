@@ -5,6 +5,7 @@ import {
   NEW_TAB_URL,
   activeTabOf,
   currentUrlOf,
+  freshBrowser,
   navigated,
   openTab,
   updateTab,
@@ -165,5 +166,28 @@ describe('browser-store', () => {
     const [first, second] = parseBrowserState(raw).tabs
     expect(first?.load).toEqual({ url: 'y', seq: 0 })
     expect(second?.load).toEqual({ url: 'y', seq: 4 })
+  })
+
+  it('returns the next workspace from update', () => {
+    const store = storeOn(new FakeStorage())
+    const next = store.update({ threadId: 't1', change: ({ state }) => openTab({ state }) })
+    expect(next).toBe(store.read('t1'))
+    expect(next.tabs).toHaveLength(2)
+  })
+
+  it('replaces a workspace for a session, persists it and notifies once', () => {
+    const storage = new FakeStorage()
+    const store = storeOn(storage)
+    const remote = openTab({ state: freshBrowser(), url: URL_A })
+    let calls = 0
+    store.subscribe(() => {
+      calls += 1
+    })
+    store.set({ threadId: 't1', state: remote })
+    expect(store.read('t1')).toBe(remote)
+    expect(calls).toBe(1)
+    expect(storage.getItem(storageKeyOf('t1'))).toBe(JSON.stringify(remote))
+    store.set({ threadId: 't1', state: remote })
+    expect(calls).toBe(1)
   })
 })

@@ -48,6 +48,7 @@ export function usePreviewWake(args: {
     if (shift === EPreviewShift.None) return
     updatePreviewBrowser({
       threadId: sessionId,
+      observed: true,
       change: ({ state }) => previewsShifted({ state, ports: [...ports], shift }),
     })
   }, [wait, sessionId, ports])

@@ -10,6 +10,12 @@ import type {
 } from '@dltech/atlas-protocol'
 
 import { api, cloudCall } from '@/lib/api-client'
+import {
+  paneNativeEvents,
+  sendPaneCommand,
+} from '@/features/threads/panel/preview/desktop/pane-client'
+
+import { archiveSessionWithBrowser } from './archive-session'
 
 import type { SessionsApi } from './create-session'
 import type { RetryApi } from './retry-session'
@@ -22,7 +28,17 @@ export const fetchSessions = async () =>
   (await cloudCall(api.sessions.list.query({ limit: SESSIONS_LIMIT }))).sessions
 
 export const archiveSession = (args: { sessionId: string; archived: boolean }) =>
-  cloudCall(api.sessions.archive.mutate(args))
+  archiveSessionWithBrowser({
+    ...args,
+    archive: () => cloudCall(api.sessions.archive.mutate(args)),
+    closeBrowser: ({ sessionId }) =>
+      paneNativeEvents()
+        ? sendPaneCommand({
+            id: `pane:${sessionId}:default`,
+            command: { kind: 'closeSession', sessionId },
+          })
+        : Promise.resolve(true),
+  })
 
 export const markSessionRead = async (args: { sessionId: string; seq: number }) => {
   const { readSeq } = await cloudCall(api.sessions.markRead.mutate(args))

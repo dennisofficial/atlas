@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { parsePaneEvent, type PaneEvent } from './pane-events'
+
 const paneNavigationSchema = z.object({ id: z.string().min(1), url: z.string().min(1) })
 const paneTitleSchema = z.object({ id: z.string().min(1), title: z.string() })
 
@@ -65,3 +67,18 @@ export const watchPaneTitles = (args: {
   onReport: (report: PaneTitle) => void
 }): (() => void) =>
   watch({ ...args, on: 'onPaneTitled', off: 'offPaneTitled', parse: parsedInto(paneTitleSchema) })
+
+export const watchPaneEvents = (args: {
+  host: object
+  onEvent: (event: PaneEvent) => void
+}): (() => void) =>
+  watch({
+    ...args,
+    on: 'onPaneEvent',
+    off: 'offPaneEvent',
+    parse: parsePaneEvent,
+    onReport: args.onEvent,
+  })
+
+export const paneEventsSupported = (host: object): boolean =>
+  callOf(bridgeOf(host), 'onPaneEvent') !== null

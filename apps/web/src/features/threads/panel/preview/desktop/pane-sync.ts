@@ -1,6 +1,6 @@
 import { browserSlotEnvironment, type SlotEnvironment } from '../placement'
-import type { PaneCommand, PaneRect } from './pane-command'
-import { coveredOf, paneRadiusOf, sameRect, windowRectOf, type SamplePoint } from './pane-geometry'
+import type { PaneCommand, PaneHistory, PaneRect } from './pane-command'
+import { paneRadiusOf, sameRect, windowRectOf } from './pane-geometry'
 import { notePaneLocation, paneLocationOf } from './pane-locations'
 
 export type PaneSender = (command: PaneCommand) => Promise<boolean>
@@ -8,7 +8,6 @@ export type PaneSender = (command: PaneCommand) => Promise<boolean>
 export type PaneEnvironment = SlotEnvironment & {
   requestFrame: (run: () => void) => number
   cancelFrame: (handle: number) => void
-  topAt: (point: SamplePoint) => Element | null
   observeDocument: (onChange: () => void) => () => void
 }
 
@@ -16,7 +15,6 @@ export const browserPaneEnvironment: PaneEnvironment = {
   ...browserSlotEnvironment,
   requestFrame: (run) => requestAnimationFrame(() => run()),
   cancelFrame: (handle) => cancelAnimationFrame(handle),
-  topAt: ({ x, y }) => document.elementFromPoint(x, y),
   observeDocument: (onChange) => {
     const observer = new MutationObserver(onChange)
     observer.observe(document.documentElement, {
@@ -28,11 +26,20 @@ export const browserPaneEnvironment: PaneEnvironment = {
   },
 }
 
-export type PaneSync = { apply: (url: string) => void; stop: () => void }
+export type PaneOverlayObserver = (open: boolean) => void
+
+export type PaneSync = {
+  apply: (url: string) => void
+  setOverlay: (open: boolean) => void
+  retry: (command: PaneCommand) => void
+  stop: () => void
+}
 
 const MEASURE_EVENTS = ['scroll', 'resize'] as const
 
 const requestedUrlByTarget = new Map<string, string>()
+const ownerGenerations = new Map<string | undefined, number>()
+let generations = 0
 
 type PanePlacement = { rect: PaneRect; radius: number }
 
@@ -43,34 +50,49 @@ const samePlacement = ({ a, b }: { a: PanePlacement | undefined; b: PanePlacemen
 
 export function createPaneSync(args: {
   element: HTMLElement
-  id: string
+  id: string | undefined
   url: string
   send: PaneSender
+  history?: PaneHistory | undefined
   environment?: PaneEnvironment | undefined
 }): PaneSync {
   const { element, send, environment = browserPaneEnvironment } = args
+  const target = args.id
+  const history = args.history
   let url = args.url
   let shown = false
   let sent: PanePlacement | undefined
   let pending: PanePlacement | undefined
   let frame: number | undefined
   let inFlight = false
-  let queued: PaneCommand | undefined
-  let obscured = false
+  const queued: PaneCommand[] = []
+  let overlay = false
   let stopped = false
+
+  generations += 1
+  const generation = generations
+  ownerGenerations.set(target, generation)
 
   // A place the pane is only counts once the shell accepted the command that took it there. Noting
   // the address up front used to make one dropped command permanent: the next attempt saw a location
   // the pane was never at and skipped the navigation.
   const noteDelivered = (command: PaneCommand): void => {
     if (command.kind === 'navigate' || command.kind === 'show')
-      notePaneLocation({ id: args.id, url: command.url })
+      notePaneLocation({ id: target ?? '', url: command.url })
   }
 
+  const push = (command: PaneCommand): void => {
+    const tail = queued[queued.length - 1]
+    if (command.kind === 'setRect' && tail?.kind === 'setRect') queued[queued.length - 1] = command
+    else queued.push(command)
+  }
+
+  const owns = (): boolean => ownerGenerations.get(target) === generation
+
   const deliver = (command: PaneCommand): void => {
-    if (stopped && command.kind !== 'hide') return
+    if (stopped && (command.kind !== 'hide' || !owns())) return
     if (inFlight) {
-      queued = command
+      push(command)
       return
     }
     inFlight = true
@@ -79,25 +101,23 @@ export function createPaneSync(args: {
       .then((accepted) => {
         if (accepted === true) noteDelivered(command)
         inFlight = false
-        const next = queued
-        queued = undefined
+        const next = queued.shift()
         if (next !== undefined) deliver(next)
       })
   }
 
-  const alreadyAt = (target: string): boolean => paneLocationOf(args.id) === target
+  const requestedUrl = (): string | undefined =>
+    target === undefined ? undefined : requestedUrlByTarget.get(target)
 
-  const requestNavigation = (target: string): void => {
-    requestedUrlByTarget.set(args.id, target)
-    deliver({ kind: 'navigate', url: target })
+  const rememberUrl = (next: string): void => {
+    if (target !== undefined) requestedUrlByTarget.set(target, next)
   }
 
-  const probe = (): void => {
-    if (stopped || !shown || sent === undefined) return
-    const next = coveredOf({ slot: element, rect: sent.rect, topAt: environment.topAt })
-    if (next === obscured) return
-    obscured = next
-    deliver({ kind: 'setObscured', obscured: next })
+  const alreadyAt = (next: string): boolean => paneLocationOf(target ?? '') === next
+
+  const requestNavigation = (next: string): void => {
+    rememberUrl(next)
+    deliver({ kind: 'navigate', url: next })
   }
 
   const flush = (): void => {
@@ -108,7 +128,6 @@ export function createPaneSync(args: {
       sent = placement
       deliver({ kind: 'setRect', rect: placement.rect, ...roundedBy(placement.radius) })
     }
-    probe()
   }
 
   const schedule = (): void => {
@@ -125,12 +144,12 @@ export function createPaneSync(args: {
     if (!shown) {
       shown = true
       sent = placement
-      const previous = requestedUrlByTarget.get(args.id)
-      deliver({ kind: 'show', url, rect, ...roundedBy(radius) })
+      const previous = requestedUrl()
+      const restored = history !== undefined && previous === undefined ? { history } : {}
+      deliver({ kind: 'show', url, rect, ...roundedBy(radius), ...restored })
       const moved = previous !== undefined && previous !== url
       if (moved && !alreadyAt(url)) requestNavigation(url)
-      requestedUrlByTarget.set(args.id, url)
-      probe()
+      rememberUrl(url)
       return
     }
     if (pending === undefined && samePlacement({ a: sent, b: placement })) return
@@ -152,10 +171,15 @@ export function createPaneSync(args: {
       url = next
       if (!shown) return
       if (alreadyAt(next)) {
-        requestedUrlByTarget.set(args.id, next)
+        rememberUrl(next)
         return
       }
       requestNavigation(next)
+    },
+    setOverlay: (open) => {
+      if (stopped || overlay === open) return
+      overlay = open
+      deliver({ kind: 'overlay', open })
     },
     stop: () => {
       if (stopped) return
@@ -163,8 +187,14 @@ export function createPaneSync(args: {
       if (frame !== undefined) environment.cancelFrame(frame)
       frame = undefined
       for (const stop of stops) stop()
-      queued = undefined
-      void send({ kind: 'hide' }).catch(() => false)
+      void Promise.resolve().then(() => {
+        if (!owns()) return
+        deliver({ kind: 'hide' })
+      })
+    },
+    retry: (command) => {
+      if (stopped) return
+      deliver(command)
     },
   }
 }

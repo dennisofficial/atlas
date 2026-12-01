@@ -1,6 +1,5 @@
 import type { SlotEnvironment } from '../../placement'
 import type { PaneCommand } from '../pane-command'
-import type { SamplePoint } from '../pane-geometry'
 import type { PaneEnvironment, PaneSender } from '../pane-sync'
 
 export type Rect = { left: number; top: number; width: number; height: number }
@@ -27,7 +26,7 @@ export const slotAt = (rect: Rect) => {
   return { element, place }
 }
 
-export const fakeEnvironment = (topAt: (point: SamplePoint) => Element | null = () => null) => {
+export const fakeEnvironment = () => {
   const resizers: Array<() => void> = []
   const listeners = new Map<string, Array<() => void>>()
   const documents: Array<() => void> = []
@@ -57,7 +56,6 @@ export const fakeEnvironment = (topAt: (point: SamplePoint) => Element | null = 
     cancelFrame: (handle) => {
       frames.delete(handle)
     },
-    topAt,
     observeDocument: (onChange) => {
       documents.push(onChange)
       return () => documents.splice(documents.indexOf(onChange), 1)

@@ -11,6 +11,7 @@ The headless client library that web, the TUI and the mobile app share.
 - The transcript model: the rows of a turn, the tool runs and the thinking folds.
 - The crew readout and the sidebar partition: sub-agent state, background work, teammate nesting.
 - The session rewind, the composer image upload and draft, the message input and the Atlas Cloud device login.
+- The browser workspace sync: one tab workspace per session, its read and its debounced durable write.
 - The browser return: the PKCE pair, the return store and, for Bun clients, the loopback listeners.
 - The settings logic that web and the mobile app share: the pages, the scopes, the drafts and the copy of each page.
 - The chat step types for the AI SDK.
@@ -32,6 +33,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/session`                  | The session create input, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.                |
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
+| `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync and the API it reads and writes.                                                                                                |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                             |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                  |
 | `@dltech/atlas-client/transcript`               | The transcript rows, the tool runs and the turn rows.                                                                                                                         |
@@ -372,6 +374,13 @@ The headless client library that web, the TUI and the mobile app share.
 - `createPkcePair()`: resolves `{ verifier, challenge, state }` for an RFC 7636 sign-in. The verifier is
   32 random bytes and the challenge is its S256 hash. The state is 16 random bytes. All three are unpadded
   base64url, from Web Crypto, so every surface can mint one. `pkceChallengeOf(verifier)` resolves the challenge alone.
+
+### Sync the browser workspace
+
+- `createBrowserSync({ sessionId, api, read, apply, dirty, delayMs?, timers? })`: the `BrowserSync` of one session's tab workspace, as a `BrowserWorkspaceState`. `start()` reads and applies the stored workspace. `change(state)` records a user edit; `observe(state)` saves committed engine observations only after hydration. A dirty local workspace or user edit made during hydration wins over an older remote copy. `flush()` drains writes, `retry()` retries failed reads or writes, and `dispose()` stops coordination.
+- `SessionBrowserApi`: the `get(sessionId)` and `put({ sessionId, state })` transport supplied by a surface.
+- `EBrowserSyncStatus`: `Idle`, `Loading`, `Saving` and `Error`; `BrowserSyncStatus` is its public type. `status()` and `subscribe(listener)` expose the current state.
+- `BROWSER_SYNC_DELAY_MS`: the 400 ms write delay. `BrowserSyncTimers`, `BrowserTimer` and `BrowserDirtyMarker` are the timer and durable local-cache ports.
 
 ### Keep a browser return
 

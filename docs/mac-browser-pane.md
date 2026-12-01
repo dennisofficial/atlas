@@ -1,169 +1,99 @@
-# The Mac browser pane
+# Session browsers
 
-Design for ADR [0013](decisions/0013-host-owns-the-browser-pane.md), built on Chromium as
-ADR [0028](decisions/0028-mac-shell-is-electron.md) chose the shell. Where it lives now:
-- `apps/mac/panes.js` — the registry: one `WebContentsView` per target (`show` re-uses the view,
-  `navigate` moves it), `validCommand` rejects malformed bodies, `PANE_TARGET_LIMIT` bounds it.
-- `apps/mac/main.js` — creates the views (`WebContentsView`, Chromium), serves the guarded
-  `/desktop/pane` route and forwards each event to the shell document.
-- `apps/mac/preload.cjs` — exposes `window.atlasDesktop` for the drag regions the web app asks for.
-- `apps/mac/src/host/pane-routes.ts` — the host half of the route family.
+Atlas Mac embeds Chromium locally. It is not an iframe, a cloud-streamed browser, or the sandbox's agent-browser process. Electron uses separate renderer processes; local embedding does not mean running third-party pages inside the main process.
 
-The sections below that describe `apps/mac/src/main/*` and `pane-engine.ts` are the design history
-of the electrobun shell that ADR 0028 deleted; the contract, the lifecycle rules and the engine
-measurements still hold.
+The engine choice remains [ADR 0028](decisions/0028-mac-shell-is-electron.md). The current window composition uses a `BaseWindow` with an explicit trusted Atlas `WebContentsView` and native website views, so the React interface and the browser can be ordered in the same native hierarchy.
 
-## The contract
+## Ownership
 
-One browser view per window, owned by the shell's main process (`apps/mac/main.js`). The web app
-never holds a native object; it sends commands over the desktop host's guarded route family and
-listens for events.
+- Every Atlas session has its own browser workspace: ordered tabs, active tab, committed history, title and viewport.
+- The control plane stores that workspace in `SessionBrowser`. Browser actions do not enter the agent conversation or require its holder to run.
+- The shared client browser coordinator hydrates the saved workspace, serializes writes and drains them on flush. Renderer storage is a cache and imports existing local tabs when no saved workspace exists. A dirty marker retains unsaved local edits after a failed write; the browser offers Retry when synchronization fails.
+- The Mac runtime owns live pages in an app-lifetime registry keyed by `pane:<sessionId>:<tabId>`. Older variable names called `threadId` contain the session id, not an inner thread id.
+- First presentation creates a page. Switching tabs or sessions changes presentation without reloading retained pages. A tab close releases its actual WebContents. Archiving releases live pages without deleting the saved tab workspace.
+- Moving presentation between windows retains the native page. One WebContents cannot be shown in two windows simultaneously. Closing an older window cannot detach the current owner.
+- App quit ends live pages. Reopening restores saved tabs and history; forms, scroll and arbitrary JavaScript memory are not guaranteed to survive process termination. Hidden tabs are created lazily after restart.
 
-Web → host, `POST /desktop/pane` (same `secret` guard as `/desktop/window`). Every command carries
-`id`, the preview target (`pane:<threadId>:<tabId>`); a command without one acts on a single default
-view, which is only what a released web build older than the id sends:
+There is no silent 20-page eviction cap. Native pages remain live until explicit tab/session disposal or app quit. A future memory-saver policy must expose discards rather than pretend a saved URL is still a live page.
 
-| command                                | body                                            | meaning                                                                                                     |
-| -------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `show`                                 | `{ url, rect: { x, y, width, height }, zoom? }` | create on first use, show at `rect`, and load `url` when it is not the address this view was last asked for |
-| `hide`                                 | `{}`                                            | take the view out of the window's hierarchy                                                                 |
-| `setRect`                              | `{ rect }`                                      | move/resize while shown                                                                                     |
-| `navigate`                             | `{ url }`                                       | load a url (tab switch, typed address)                                                                      |
-| `back` / `forward` / `reload` / `stop` | `{}`                                            | history and loading                                                                                         |
-| `setObscured`                          | `{ obscured }`                                  | a popover or dialog covers the pane                                                                         |
+## Profile policy
 
-Host → web today: the shell main process forwards each view's `did-navigate`, `did-navigate-in-page`,
-`did-fail-load` and `page-title-updated` to the window, and `apps/mac/preload.cjs` hands them to the web app's
-`onPaneNavigated` / `onPaneTitled` listeners on the `window.atlasDesktop` bridge.
-`desktop/pane-reports.tsx` routes them into the tab reducer, so the address bar, the tab title and
-back/forward follow what the browser actually did. `desktop/pane-locations.ts` remembers the address
-each pane is known to be on, so the app never answers a report with a redundant `navigate`.
+Tabs are session-owned; browser storage is intentionally shared. All Mac website views use the operator's persistent browser partition, including popups. Existing profile data is retained so this change does not sign the operator out. Cookies and site storage do not synchronize through `SessionBrowser` or follow the tab record to another device.
 
-The electrobun design below instead folded everything into one dispatched event on the shell
-document:
+Sensitive site permissions are handled separately from trusting Atlas agents. The runtime uses an origin-specific consent policy, not Electron's blanket automatic permission grants. Website content never receives the trusted Atlas preload.
 
-```ts
-window.dispatchEvent(new CustomEvent('atlas-pane:event', { detail: PaneEvent }))
+## Native interface
 
-type PaneEvent =
-  | { kind: 'shown'; url: string }
-  | { kind: 'navigated'; url: string; title: string }
-  | { kind: 'loading'; loading: boolean }
-  | { kind: 'crashed'; reason: string }
-  | { kind: 'failed'; reason: string }
-```
+`apps/mac/preload.cjs` exposes `atlasDesktop.sendPaneCommand`, `onPaneEvent` and `offPaneEvent`. Commands use trusted local IPC; the main process accepts them only from an Atlas host renderer. The host's HTTP compatibility route remains guarded, and the internal loopback listener requires its desktop secret.
 
-`navigated` carries the title because the host already runs in the page: a `WKUserScript` or the
-CEF preload reports `document.title` on change, and the host folds it into the event. The web app's
-existing reducer (`preview-browser/browser-model.ts`, `report-navigation.ts`) keeps working
-unchanged — it is the tab strip, not the transport.
+Commands identify their native pane and use these operations:
+- `show {url, rect, radius?, history?}` creates or presents a retained page. Saved history is restored only for a new native page.
+- `hide` detaches its visible presentation without closing the page.
+- `setRect {rect, radius?}` places it inside the browser slot. The native layer compositor never replaces these bounds with full-window bounds.
+- `navigate {url}`, `back`, `forward`, `reload` and `stop` call Chromium's actual navigation operations.
+- `close` closes one native page and removes its saved tab through the client event.
+- `closeSession {sessionId}` releases runtime pages while retaining the saved workspace.
+- `focus` returns input to the page.
+- `overlay {open}` orders the React host above or below the live website. Legacy payloads may still send `setObscured`; the current client does not use point-based occlusion sampling.
 
-## Lifecycle, the part that matters
+Effectful commands are ordered. Only replaceable geometry updates coalesce. A resize cannot replace a navigation or reload request. Stale cleanup from a previous slot owner cannot hide its replacement.
 
-- **Create once, keep alive.** The first `show` creates the view; every later `show` re-shows it.
-  Switching a tab or a session is a visibility change, never a reload: the only teardown is the
-  target falling past `PANE_TARGET_LIMIT`, or the window closing.
-- **`show` carries the address.** The registry remembers the url each view was last _asked_ for and
-  loads again when it changes, so a remounted slot cannot leave a stale page behind. Comparing
-  against `getURL()` instead would reload on every server-side redirect.
-- **Hide means gone from the hierarchy**, not `toggleHidden`: a hidden view must not paint and must
-  not hit-test. `show` re-adds, sets the frame, then orders it above the web view.
-- **A shell document load does not touch the view.** `clearChildViews` and its document-request
-  hook are deleted. After the reloaded document sends its first `show`, the same view is re-shown
-  at the new rect. This is what removes the `Cmd+R` crash.
-- **Creation failure is an event**, never a half-state: the host destroys the attempt and emits
-  `{ kind: 'failed' }`. The app offers one explicit retry; there are no timers.
-- **A failed load keeps the old page and says so.** `did-fail-load` on the main frame reports the
-  address the view is still on, so the address bar never names a page nobody can see; aborted loads
-  (`ERR_ABORTED`) are noise and are ignored.
-- **Window close or quit** is the only teardown path.
-- `setRect` is coalesced to one call per animation frame on the web side.
+Native events report:
+- `state`: actual URL, title, loading, Back/Forward capability, committed history, error and crash state.
+- `popup`: the adopted native pane id, its opener and initial destination.
+- `closed`: a page actually closed; remove its saved tab.
+- `discarded`: runtime disposal; keep its saved tab for restoration.
 
-## Tabs, history, everything around the view
+The old URL/title listeners remain for installed web payloads. The client distinguishes shell availability from support for the new native event stream, so an older released Mac host does not show a permanent loading indicator. The full browser changes require the new Mac binary, not only a web payload update.
 
-`browser-model.ts` already models tabs as `{ history, index, url, title, viewport }`. That stays and
-becomes the whole truth: a tab is a record, not a live document. Switching tabs sends `navigate`
-(or `back`/`forward` to walk the tab's own history), and the tab strip keeps rendering from the
-same reducer.
+## Navigation feedback
 
-| feature                        | where it lives after the change                              |
-| ------------------------------ | ------------------------------------------------------------ |
-| titles                         | host, folded into `navigated`                                |
-| overlays (popovers, dialogs)   | app sends `setObscured`; the host decides paint and hit-test |
-| viewport presets               | app sends `setRect` from the preset box                      |
-| new window / external links    | host, as today (`external-links`, `in-app-navigation`)       |
-| downloads, `atlas://` callback | host, as today                                               |
+The browser engine drives tab loading feedback. While loading, Stop replaces Reload. Back and Forward reflect native history, including same-document navigation. A static new-tab chooser does not spin.
 
-## What is deleted
+An initial page load has visible loading feedback. Ordinary navigation retains the previous page where Chromium permits it while the tab shows loading. Failed commands retain their destination for Retry; load failures and renderer crashes produce explicit retryable states instead of an indefinite blank panel. Stopping a load is not presented as a load error.
 
-`apps/web/src/features/threads/panel/preview/native/` in full (`native-frame`, `native-frame-layer`,
-`frame-driver`, `frame-ready`, `bind-webview`, `masks`, `clip`, `overlay-sync`, `placement`,
-`native-controls`, `native-diagnostics`, `native-stats`, `webview-handle`, `title-preload`), plus
-`apps/mac/src/main/clear-preview-views.ts` and `preview-views.ts`. The web iframe path
-(`preview-frame-layer.tsx`, `use-frame-reports.ts`) stays for browser clients, so the pane still
-works without the Mac.
+An engine that has not committed its initial or requested navigation does not erase saved history with an empty or stale snapshot. Observed location/title/history updates share the durable queue but do not count as user edits that overwrite an authoritative workspace during hydration.
 
-## What is added
+## React dialogs above live browser content
 
-- `apps/mac/src/main/pane/pane-commands.ts` — parse and validate the command bodies (zod).
-- `apps/mac/src/main/pane/pane-routes.ts` — the guarded route.
-- `apps/mac/src/main/pane/pane-view.ts` — one view behind a small port:
-  `create`, `show`, `hide`, `setRect`, `navigate`, `back`, `forward`, `reload`, `setObscured`,
-  `destroy`, `on` (events). Everything testable against a fake.
-- `apps/mac/src/main/pane/pane-engine.ts` — `IBrowserEngine`, one implementation per renderer.
-- `apps/web/src/features/threads/panel/preview/desktop/pane-client.ts` — send commands, subscribe.
-- `apps/web/src/features/threads/panel/preview/desktop/pane-slot.tsx` — a div that measures itself,
-  sends `show`/`setRect`/`hide`, and tells the client when a dialog covers it.
+The website and Atlas host are sibling native views. The browser normally sits above the host within its measured rectangle. A React modal or menu remains part of the same React document and design system; no SwiftUI/AppKit UI island is used.
 
-## Engine
+When a semantic dialog, sheet or menu opens, the renderer cuts a rounded transparent hole in its non-portal app content at the native browser rectangle. The modal portal remains outside that clipped content. After that paint is committed, the host is ordered above the still-visible website. On close, native ordering is acknowledged before the transparent hole and background are restored. The webpage continues to animate underneath the modal backdrop; it is not replaced by a screenshot.
 
-The pane is already a native view — `renderer="cef"`, and the `cef #2` in the on-screen diagnostics
-is that view's host id. The iframe layer is the browser client's. So the question is not "native
-versus iframe"; it is which native engine, behind the same port.
+Overlay claims are scoped to the presenting renderer/window and released on cleanup. A fault card and a dialog cannot release each other's claim. A sheet containing the browser is its layout surface, not an overlay above its own page. When a second dialog opens, the transparent hole also passes through the containing portal surfaces. Tooltips and toasts do not trigger a whole-window modal switch. Nonmodal menus dismiss an outside click before the browser receives a later click; this is an intentional consequence of temporarily putting the full-window React host above the page.
 
-Measured 2026-11-10 in Claude Desktop's own browser pane, the app this pane is judged against, by
-serving a probe page and reading it back (`window.top === window`, `navigator.userAgentData`,
-`PublicKeyCredential`, a `Partitioned; SameSite=None; Secure` cookie):
+## Popups
 
-| fact                | value                                                                                                                             |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| engine              | Chromium 152.0.7977.167 (`userAgentData.brands` says `Chromium 152`, no Google Chrome brand)                                      |
-| host                | Electron (framework in the bundle), Electron token stripped from the UA: `… Claude/4.23118.1 Chrome/152.0.7977.167 Safari/537.36` |
-| framing             | top-level document, no referrer — a sibling web contents in the app window, not an iframe                                         |
-| partitioned cookies | supported (CHIPS writes and reads back)                                                                                           |
-| WebAuthn            | `PublicKeyCredential` present, platform authenticator `true`, conditional mediation `true`                                        |
-| popups              | blocked; `navigator.webdriver` false                                                                                              |
-| geometry            | content 946×1140 CSS px inside a 2056×1290 window — a split, right-hand pane                                                      |
+Ordinary website new windows use Electron's `createWindow(options)` path and are adopted into the opener session. The runtime adopts the exact `options.webContents` supplied by Electron, preserving negotiated preferences and opener relationships instead of constructing a different guest, denying the popup or loading its URL into an unrelated page. An initial `about:blank` page is legitimate: its opener can write a document before a later navigation. First presentation must not reload that document.
 
-What that settles:
-- **WebKit is not the long-term engine.** It has no `Partitioned` attribute, so a site using CHIPS
-  cannot stay signed in: observed as a 401 loop in our WKWebView pane on 2026-11-09, and as working
-  sign-in in that Chromium pane the next day on the same app.
-- **"WebAuthn is out either way" was wrong and is withdrawn.** A macOS Chromium pane exposes the
-  platform authenticator. Whether a CEF host has to implement the delegate itself is still open; the
-  engine class is not the blocker.
-- The compatibility bar is Chromium, and both reference apps reach it by embedding Chromium rather
-  than using the system web view.
+External protocols and provider policies are distinct from ordinary HTTPS popups. Some identity providers require the system browser regardless of embedding support. Atlas's preview OAuth callback relay remains available for those deliberate flows. No verified cause or user-agent fix for the earlier Linear handoff screen is claimed here.
 
-So the live choice is WKWebView now with a known engine tail, or CEF with parity at the cost of the
-~300 MB bundle, helper-process signing and a lifecycle we have to survive. The seam is identical
-either way; only `pane-engine.ts` differs, so the port ships first and the engine is swapped behind
-it.
+## Preview transport is separate
 
-## Slices
+External HTTPS websites load directly on the Mac. Native URL/title/history/loading observations come from Electron events and never require Cloudflare page-script injection.
 
-1. Host pane module, routes and fake-engine specs. Nothing wired; no behaviour change.
-2. Web pane client and slot, exercised against the web iframe path in tests.
-3. Mac switches to the host view; tabs become records; titles, overlays, viewport, history and
-   loading reach parity. Old per-tab layer deleted in the same PR it stops being used.
-4. Engine decision: one implementation behind `IBrowserEngine`, plus the UA string if WKWebView.
+A dev server inside a cloud sandbox still needs a network route from the operator's machine. The preview tunnel supplies that reachable URL. The preview Worker leaves top-level documents' body, CSP, framing headers, content length and application cookies intact; iframe-only response rewrites and the injected observer remain for the web client. Requests without Fetch Metadata retain the existing embedding behavior deliberately. Tunnel wake handling and the stable `callback.byatlas.dev` OAuth relay are separate concerns.
 
-## Tests
+## Client support
 
-- `pane-commands`: malformed bodies rejected; `rect` bounds sane.
-- `pane-view` on a fake engine: one create across many `show`s, hide removes from the hierarchy,
-  `setRect` ordering, `navigate` per tab switch, creation failure emits `failed` and leaves no view,
-  a document load destroys nothing.
-- `pane-slot` in happy-dom: measures on mount, coalesces rect changes, hides on unmount.
-- Mac rehearsal: the packaged app answers a pane command and reports `shown` with a stub engine.
-- Live check on a Mac is the only proof of painting; note it in the PR that flips slice 3.
+Mac supplies the full native browser. Web and mobile web use the shared workspace and iframe adapter, subject to browser cross-origin and framing restrictions; they cannot become arbitrary-site native browsers inside a browser tab. TUI has no graphical browser viewport. These surfaces can keep their existing external-browser behavior without reimplementing the Mac runtime. Sharing a durable tab workspace is not sharing a live renderer or a website login profile across devices.
+
+## Source map
+
+- `packages/protocol/src/session-browser.ts`: persisted workspace and API schemas.
+- `packages/client/src/browser/`: headless hydration, ordered persistence, flush and dirty-cache coordination.
+- `apps/api/src/api/platform/sessions/session-browser.*`: owned-session persistence, outside the agent log.
+- `apps/mac/app-window.js`, `browser-runtime.js`, `panes.js`: trusted host window, app-owned native pages and lifecycle.
+- `apps/mac/pane-history.js`, `pane-state.js`, `pane-command.js`: native navigation snapshots and interface validation.
+- `apps/mac/window-layers.js`, `pane-view.js`: native ordering versus measured page placement.
+- `apps/web/src/features/threads/panel/preview/desktop/`: native client commands, state, UI and reports.
+- `apps/web/src/features/desktop/browser-overlay.tsx`, `browser-hole.ts`: React/native composition.
+- `apps/preview-worker/src/worker.ts`: iframe-specific response adaptation and sandbox reachability handling.
+
+The inactive Electrobun DOM-webview adapter has been removed. The supported paths are Electron native views on Mac and the iframe adapter in web clients.
+
+## Verification
+
+Package tests cover persistence races and failures, real Postgres ownership and migration behavior, native history/lifecycle/IPC, controls, loading, Retry and popup identities. Full typechecks run cold. Native startup and popup checks run in real Electron when enabled.
+
+The compositor acceptance test runs real Electron with a React host, the production overlay controller and actual native browser placement. It captures OS pixels, checks changing content beneath a dimmed backdrop, and uses OS input for browser/modal hit testing and focus restoration. It also checks stable page identity across repeated overlays and resize. Linux/Xvfb is useful development evidence; the macOS rehearsal is the merge gate for native behavior.
