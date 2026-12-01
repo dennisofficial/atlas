@@ -52,6 +52,27 @@ const repairedNow = async (): Promise<DiagramRepairOutcome> => ({
   repaired: REPAIRED,
 })
 
+class LateSecondReadPlane extends ControlPlane {
+  private reads = 0
+  private release: (() => void) | undefined
+
+  releaseSecondRead(): void {
+    this.release?.()
+  }
+
+  override async readSession(
+    params: Parameters<ControlPlane['readSession']>[0],
+  ): ReturnType<ControlPlane['readSession']> {
+    this.reads += 1
+    if (this.reads === 2) {
+      await new Promise<void>((resolve) => {
+        this.release = resolve
+      })
+    }
+    return await super.readSession(params)
+  }
+}
+
 const INPUT = { sessionId: 's-1', source: SOURCE, error: 'Parse error on line 2' }
 
 describe('DiagramRepairService', () => {
@@ -103,6 +124,63 @@ describe('DiagramRepairService', () => {
 
     expect(calls).toHaveLength(1)
     expect(first).toEqual(second)
+  })
+
+  it('makes one model call when a second ask waits on its ownership check until the first repair fails', async () => {
+    const { db } = await seed()
+    const plane = new LateSecondReadPlane({ store: new PostgresControlStore(db) })
+    const { repairer, calls } = countingRepairer(async () => {
+      throw new Error('This request would exceed your account monthly spend limit')
+    })
+    const service = new DiagramRepairService(plane, repairer)
+
+    const first = service.repair({ userId: 'user-1', input: INPUT })
+    const second = service.repair({ userId: 'user-1', input: INPUT })
+
+    expect(await first).toEqual({
+      kind: EDiagramRepair.Failed,
+      reason: 'This request would exceed your account monthly spend limit',
+    })
+    plane.releaseSecondRead()
+    expect(await second).toEqual(await first)
+
+    expect(calls).toHaveLength(1)
+    expect(await db.orm.public.DiagramRepair.all()).toHaveLength(0)
+  })
+
+  it('repairs for the owner while an ask from another user is being refused', async () => {
+    const { plane } = await seed()
+    const { repairer, calls } = countingRepairer(repairedNow)
+    const service = new DiagramRepairService(plane, repairer)
+
+    const refused = service.repair({ userId: 'user-2', input: INPUT })
+    const owned = service.repair({ userId: 'user-1', input: INPUT })
+
+    await expect(refused).rejects.toBeInstanceOf(NotFoundException)
+    expect(await owned).toEqual({ kind: EDiagramRepair.Repaired, repaired: REPAIRED })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('refuses another user while the owner repair is in flight', async () => {
+    const { plane } = await seed()
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { repairer, calls } = countingRepairer(async () => {
+      await held
+      return await repairedNow()
+    })
+    const service = new DiagramRepairService(plane, repairer)
+
+    const owned = service.repair({ userId: 'user-1', input: INPUT })
+
+    await expect(service.repair({ userId: 'user-2', input: INPUT })).rejects.toBeInstanceOf(
+      NotFoundException,
+    )
+    release()
+    expect(await owned).toEqual({ kind: EDiagramRepair.Repaired, repaired: REPAIRED })
+    expect(calls).toHaveLength(1)
   })
 
   it('stores a failed repair so the diagram is never asked about twice', async () => {
