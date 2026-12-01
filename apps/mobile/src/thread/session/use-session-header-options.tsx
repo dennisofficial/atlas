@@ -37,7 +37,6 @@ export const useSessionHeaderOptions = ({
       lead: showsSessions ? <SessionsButton onPress={handleOpenSessions} /> : undefined,
       title: <SessionTitle header={header} />,
       glassTitle: true,
-      fillsBar: true,
       titleButtons: 1,
       barWidth: paneWidthOf({
         listLayout: posture.sessionsList,
