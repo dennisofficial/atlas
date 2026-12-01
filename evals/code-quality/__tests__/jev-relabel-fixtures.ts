@@ -28,6 +28,7 @@ export const itemOf = ({
   archived?: boolean
 }): Record<string, unknown> => ({
   id: `item-${clientItemId}`,
+  version: 1,
   client_item_id: clientItemId,
   source_trace_id: `trace-${clientItemId}`,
   source_timestamp: '2026-11-29T05:00:00.000000Z',
@@ -102,10 +103,16 @@ export const fakeApi = ({
             .map(([traceId, id]) => ({ trace_id: traceId, id })),
         }
       }
-      if (args.method === 'PATCH' && args.path.startsWith('/dataset_items/')) {
-        const id = args.path.split('/')[2]
+      if (args.path.startsWith('/dataset_items/') && args.method !== 'GET') {
+        const [, , id, action] = args.path.split('/')
         const row = rows.find((candidate) => candidate.id === id)
-        if (row !== undefined) Object.assign(row, args.body as Record<string, unknown>)
+        const { base_version: baseVersion, ...fields } = args.body as Record<string, unknown>
+        if (row === undefined) throw new Error(`posthog 404 on ${args.path}`)
+        if (baseVersion !== row.version)
+          throw new Error(`posthog 400 on ${args.path}: base_version`)
+        if (args.method === 'POST' && action === 'archive') row.archived = true
+        if (args.method === 'PATCH' && action === '') Object.assign(row, fields)
+        row.version = Number(row.version) + 1
         return {}
       }
       const body = args.body as { trace_id?: string } | undefined

@@ -42,6 +42,7 @@ describe('applyJevRelabel', () => {
     const patches = calls.filter((call) => call.method === 'PATCH')
     expect(patches[0]?.path).toBe('/dataset_items/item-gen-a/')
     expect(patches[0]?.body).toMatchObject({
+      base_version: 1,
       expected_output: { notify: true, impact: EQualityImpact.Introduced },
       metadata: {
         labelled_at: AT,
@@ -49,9 +50,9 @@ describe('applyJevRelabel', () => {
       },
     })
     expect(patches[1]?.path).toBe('/llm_analytics/trace_reviews/review-a/')
-    expect(patches[2]).toMatchObject({
-      path: '/dataset_items/item-gen-b/',
-      body: { archived: true },
+    expect(calls.find((call) => call.path === '/dataset_items/item-gen-b/archive/')).toMatchObject({
+      method: 'POST',
+      body: { base_version: 1 },
     })
     expect(outcome).toMatchObject({
       patched: 1,
