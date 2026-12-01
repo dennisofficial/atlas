@@ -106,7 +106,7 @@ export const lastPrepareFailure = (events: readonly RecordEvent[]): PrepareFailu
   return { inboxHead: failed.inboxHead, reason: failed.reason, at: failed.at }
 }
 
-export const WAKE_FAILURES_BEFORE_HOLD = 2
+export const WAKE_FAILURES_BEFORE_HOLD = 1
 
 const resetsWakeFailures = (event: RecordEvent): boolean =>
   event.type === 'user-said' ||
