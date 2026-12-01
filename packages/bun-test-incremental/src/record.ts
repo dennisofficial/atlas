@@ -1,5 +1,11 @@
 import { isAbsolute, relative } from 'node:path'
-import { type DependencyKey, type DependencyKind, envDigest, type Hasher } from './fingerprint'
+import {
+  type DependencyKey,
+  type DependencyKind,
+  envDigest,
+  type Hasher,
+  setEnvNames,
+} from './fingerprint'
 import type { CacheEntry } from './store'
 import { EPathSink, type FileRecord, type PendingOp } from './types'
 
@@ -82,6 +88,7 @@ export function buildEntry(params: {
     deps,
     envKeys,
     envDigest: envDigest(envKeys, env),
+    setEnvNames: setEnvNames(envKeys, env),
     passedAt: new Date().toISOString(),
     durationMs: Date.now() - file.loadedAt,
     tests: file.settled,

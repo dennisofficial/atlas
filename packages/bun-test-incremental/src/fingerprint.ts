@@ -168,3 +168,39 @@ export function envDigest(keys: readonly string[], env: NodeJS.ProcessEnv) {
   }
   return sha256(parts.join('\n'))
 }
+
+export function setEnvNames(keys: readonly string[], env: NodeJS.ProcessEnv) {
+  const unique = new Set(keys)
+  const candidates = unique.has(ENV_NAMES_MARKER)
+    ? Object.keys(env).filter((name) => !SESSION_ONLY_ENV.test(name))
+    : [...unique]
+  return candidates.filter((name) => name !== ENV_NAMES_MARKER && env[name] !== undefined).sort()
+}
+
+const LISTED_ENV_NAMES = 5
+
+function listNames(names: readonly string[]) {
+  const shown = names.slice(0, LISTED_ENV_NAMES).join(', ')
+  const hidden = names.length - LISTED_ENV_NAMES
+  return hidden > 0 ? `${shown} and ${hidden} more` : shown
+}
+
+export function describeEnvChange(params: {
+  keys: readonly string[]
+  setBefore: readonly string[]
+  env: NodeJS.ProcessEnv
+}) {
+  const { keys, setBefore, env } = params
+  const setNow = setEnvNames(keys, env)
+  const before = new Set(setBefore)
+  const now = new Set(setNow)
+  const appeared = setNow.filter((name) => !before.has(name))
+  const vanished = setBefore.filter((name) => !now.has(name))
+  const changes = [
+    appeared.length > 0 ? `now set: ${listNames(appeared)}` : undefined,
+    vanished.length > 0 ? `now unset: ${listNames(vanished)}` : undefined,
+  ].filter((change) => change !== undefined)
+  if (changes.length > 0) return changes.join('; ')
+  const read = keys.filter((key) => key !== ENV_NAMES_MARKER).length
+  return `a value of one of ${read} variables read by the test`
+}

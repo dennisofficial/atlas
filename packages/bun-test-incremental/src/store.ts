@@ -8,7 +8,13 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { type DependencyKey, envDigest, type Hasher, sha256 } from './fingerprint'
+import {
+  type DependencyKey,
+  describeEnvChange,
+  envDigest,
+  type Hasher,
+  sha256,
+} from './fingerprint'
 
 /**
  * Layout: <cacheRoot>/<project>/<globalKey>/<sha256(test path)>.<sha256(record)>.json
@@ -30,6 +36,7 @@ export interface CacheEntry {
   deps: Record<DependencyKey, string>
   envKeys: string[]
   envDigest: string
+  setEnvNames?: string[]
   passedAt: string
   durationMs: number
   tests: number
@@ -167,10 +174,9 @@ function firstChangedInput(entry: CacheEntry, hasher: Hasher, env: NodeJS.Proces
   for (const [key, hash] of Object.entries(entry.deps)) {
     if (hasher.hash(key as DependencyKey) !== hash) return key
   }
-  if (envDigest(entry.envKeys, env) !== entry.envDigest) {
-    return `env (one of ${entry.envKeys.length} variables read by the test)`
-  }
-  return undefined
+  if (envDigest(entry.envKeys, env) === entry.envDigest) return undefined
+  if (!entry.setEnvNames) return `env (one of ${entry.envKeys.length} variables read by the test)`
+  return `env (${describeEnvChange({ keys: entry.envKeys, setBefore: entry.setEnvNames, env })})`
 }
 
 const stemOf = (test: string) => sha256(test, STEM_LENGTH)
@@ -233,6 +239,7 @@ function isCacheEntry(value: unknown): value is CacheEntry {
     isDependencyMap(value.deps) &&
     isStringArray(value.envKeys) &&
     typeof value.envDigest === 'string' &&
+    (value.setEnvNames === undefined || isStringArray(value.setEnvNames)) &&
     typeof value.passedAt === 'string' &&
     typeof value.durationMs === 'number' &&
     typeof value.tests === 'number'

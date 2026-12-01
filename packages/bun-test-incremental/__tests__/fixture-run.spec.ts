@@ -167,6 +167,16 @@ describe('incremental pass cache', () => {
     expect(fixture.run('1', [], { ImageVersion: '20261122.9' }).executed).toEqual([])
   })
 
+  test('an env rerun names the variable that appeared since the pass', () => {
+    const fixture = new Fixture({
+      '__tests__/spread.spec.ts':
+        "import { expect, test } from 'bun:test'\ntest('spread', () => { expect(Object.keys({ ...process.env }).length).toBeGreaterThan(0) })\n",
+    })
+    fixture.run('1')
+    const plan = fixture.run('plan', [], { FX_RUNNER_ONLY: '1' })
+    expect(plan.output).toContain('changed: env (now set: FX_RUNNER_ONLY)')
+  })
+
   test('a spec that starts a child process is never cached', () => {
     const fixture = new Fixture({
       '__tests__/spawn.spec.ts':
