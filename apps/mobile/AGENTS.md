@@ -90,6 +90,9 @@ web spinner), never `ActivityIndicator`.
   publishes an OTA update when a store build with the same fingerprint exists, and otherwise makes a
   native build for TestFlight. Do not check fingerprints or run `eas update` by hand, and do not
   avoid a native change to keep a change OTA-only.
+- Production runs on `main` share one concurrency group. The running one always finishes, only the
+  newest later run waits for it, and the runs in between are canceled. A run that waits sees the
+  build the run before it made, so a burst of merges makes one native build, not one per merge.
 - The fingerprint does not see a bun patch on its own: it hashes a dependency's `package.json`,
   not the patched files. `fingerprint.config.js` adds `patches/` to it, so a patch to native code
   makes a native build. #3182 shipped its native patch as an OTA update before this, and the patch
