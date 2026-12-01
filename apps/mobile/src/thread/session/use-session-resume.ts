@@ -4,8 +4,8 @@ import type { SessionSnapshot } from '@dltech/atlas-client/stream'
 import { resumePointOf } from '@dltech/atlas-core'
 import { useCallback, useMemo } from 'react'
 
-import type { ThreadRow } from '../rows'
 import { type RowResume, resumeRowIdOf } from '../stopped-line'
+import type { ThreadView } from './rows'
 
 const RESUME_FAILED = 'Resume failed. Try again.'
 
@@ -13,12 +13,12 @@ export const useSessionResume = (args: {
   sessionId: string
   api: ApiClient | undefined
   snapshot: Pick<SessionSnapshot, 'foldable' | 'status'>
-  rows: readonly ThreadRow[]
+  view: Pick<ThreadView, 'rows'>
   onNotice: (notice: string) => void
 }): RowResume => {
-  const { sessionId, api, snapshot, rows, onNotice } = args
+  const { sessionId, api, snapshot, view, onNotice } = args
   const point = useMemo(() => resumePointOf({ events: snapshot.foldable }), [snapshot.foldable])
-  const rowId = useMemo(() => resumeRowIdOf({ rows, point }), [rows, point])
+  const rowId = useMemo(() => resumeRowIdOf({ rows: view.rows, point }), [view.rows, point])
   const pending = resumePendingOf(snapshot.status?.commands)
 
   const handleResume = useCallback(() => {

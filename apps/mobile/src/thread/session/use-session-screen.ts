@@ -159,13 +159,7 @@ export function useSessionScreen(args: {
     onRestore: restore,
     onNotice: setNotice,
   })
-  const resume = useSessionResume({
-    sessionId,
-    api,
-    snapshot,
-    rows: view.rows,
-    onNotice: setNotice,
-  })
+  const resume = useSessionResume({ sessionId, api, snapshot, view, onNotice: setNotice })
   const withdraw = useQueuedWithdraw({
     api,
     sessionId,
