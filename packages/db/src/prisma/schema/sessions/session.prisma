@@ -48,6 +48,7 @@ model Session {
   sandboxRuns     SandboxRun[]
   diagramRepairs  DiagramRepair[]
   composerDrafts  SessionDraft[]
+  browser         SessionBrowser?
 
   @@index([mainThreadId], map: "V2Session_mainThreadId_idx_60785a54")
   @@index([userId, createdAt], map: "V2Session_userId_createdAt_idx_f726f04a")

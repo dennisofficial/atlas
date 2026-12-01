@@ -1,0 +1,91 @@
+[
+  {
+    "id": "table.SessionBrowser",
+    "label": "Create table \"SessionBrowser\"",
+    "summary": "Creates table \"SessionBrowser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "SessionBrowser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"SessionBrowser\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SessionBrowser\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"SessionBrowser\"",
+        "sql": "CREATE TABLE \"public\".\"SessionBrowser\" (\n  \"sessionId\" text NOT NULL,\n  \"state\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"sessionId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"SessionBrowser\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"SessionBrowser\"",
+          "r",
+          "p"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.SessionBrowser.SessionBrowser_sessionId_fkey",
+    "label": "Add foreign key \"SessionBrowser_sessionId_fkey\" on \"SessionBrowser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "SessionBrowser_sessionId_fkey",
+        "table": "SessionBrowser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"SessionBrowser_sessionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SessionBrowser_sessionId_fkey",
+          "public",
+          "\"public\".\"SessionBrowser\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"SessionBrowser_sessionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"SessionBrowser\"\nADD CONSTRAINT \"SessionBrowser_sessionId_fkey\"\nFOREIGN KEY (\"sessionId\")\nREFERENCES \"public\".\"Session\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"SessionBrowser_sessionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "SessionBrowser_sessionId_fkey",
+          "public",
+          "\"public\".\"SessionBrowser\"",
+          "f",
+          "[\"sessionId\"]",
+          "\"public\".\"Session\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  }
+]

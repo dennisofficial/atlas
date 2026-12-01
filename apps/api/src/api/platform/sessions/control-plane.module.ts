@@ -52,6 +52,8 @@ import { DiagramsRouter } from './diagrams.router'
 import { DIAGRAM_REPAIRER, DiagramRepairService } from './diagram-repair.service'
 import { SessionDraftsRouter } from './session-drafts.router'
 import { SessionDraftsService } from './session-drafts.service'
+import { SessionBrowserRouter } from './session-browser.router'
+import { SessionBrowserService } from './session-browser.service'
 
 export const controlPlaneProvider: Provider = {
   provide: ControlPlane,
@@ -120,6 +122,8 @@ export const controlPlaneProvider: Provider = {
     DiagramsRouter,
     SessionDraftsService,
     SessionDraftsRouter,
+    SessionBrowserService,
+    SessionBrowserRouter,
   ],
   exports: [ControlPlane, TerminalService, ContextContentStore],
 })
