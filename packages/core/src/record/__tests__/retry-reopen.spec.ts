@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
+import type { EventDraft } from '../../events/body'
 import { ERunFailureKind } from '../../events/run-failure'
 import { chainEvents } from '../chain-events'
 import { EInputConsumed } from '../event'
 import type { RecordEventBody, RecordEvent } from '../event'
-import { RETRY_NUDGE, retryReopenDraftsOf } from '../retry-reopen'
+import { EResumePoint } from '../resume-point'
+import { retryReopenDraftsOf } from '../retry-reopen'
 import { ETurnCause, ETurnEndedBy, ETurnOutcome } from '../turns'
 import { NOW, runId, threadId } from './support'
 
@@ -45,11 +47,25 @@ const turnEnded: RecordEventBody = {
 const draftOf = (bodies: readonly RecordEventBody[]) =>
   retryReopenDraftsOf({ events: eventsOf(bodies) })
 
+const cutSeqOf = (bodies: readonly RecordEventBody[]): number => {
+  const cut = eventsOf(bodies).findLast((event) => event.type === 'assistant-said')
+  if (cut === undefined) throw new Error('no reply in the scripted log')
+  return cut.seq
+}
+
+const reopening = (seq: number): EventDraft[] => [
+  {
+    type: 'resume-marked',
+    point: EResumePoint.Clean,
+    discards: [{ fromSeq: seq, throughSeq: seq }],
+    callIds: [],
+  },
+]
+
 describe('retryReopenDraftsOf', () => {
-  it('reopens a reply the content filter cut short after it was recorded', () => {
-    expect(draftOf([said('do the work'), replied('partial'), runFailed])).toEqual([
-      { type: 'nudge', text: RETRY_NUDGE, lifetimeSteps: 1 },
-    ])
+  it('reopens a reply the content filter cut short by discarding it, with no nudge', () => {
+    const bodies = [said('do the work'), replied('partial'), runFailed]
+    expect(draftOf(bodies)).toEqual(reopening(cutSeqOf(bodies)))
   })
 
   it('leaves a failure with no reply to the ordinary resume', () => {
@@ -62,13 +78,13 @@ describe('retryReopenDraftsOf', () => {
     ).toEqual([])
   })
 
-  it('does nothing when a nudge already reopened the failure', () => {
+  it('does nothing when an earlier retry already reopened the failure', () => {
     expect(
       draftOf([
         said('do the work'),
         replied('partial'),
         runFailed,
-        { type: 'nudge', text: RETRY_NUDGE, lifetimeSteps: 1 },
+        { type: 'resume-marked', point: EResumePoint.Clean, discards: [], callIds: [] },
       ]),
     ).toEqual([])
   })
@@ -78,15 +94,14 @@ describe('retryReopenDraftsOf', () => {
   })
 
   it('reopens a failure whose earlier retry turn took no model step', () => {
-    expect(
-      draftOf([
-        said('do the work'),
-        replied('partial'),
-        runFailed,
-        turnStarted,
-        inputConsumed,
-        turnEnded,
-      ]),
-    ).toEqual([{ type: 'nudge', text: RETRY_NUDGE, lifetimeSteps: 1 }])
+    const bodies = [
+      said('do the work'),
+      replied('partial'),
+      runFailed,
+      turnStarted,
+      inputConsumed,
+      turnEnded,
+    ]
+    expect(draftOf(bodies)).toEqual(reopening(cutSeqOf(bodies)))
   })
 })
