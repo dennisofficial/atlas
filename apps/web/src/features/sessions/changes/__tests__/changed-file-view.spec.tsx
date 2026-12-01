@@ -148,6 +148,40 @@ const mount = async (args: { withTab?: boolean } = {}) => {
 }
 
 describe('ChangedFileView metadata', () => {
+  it('keeps one header with the path once and the live counts over the embedded rows', async () => {
+    const { container } = await mount()
+    const headers = container.querySelectorAll('[data-changed-file-view] header')
+    expect(headers).toHaveLength(1)
+
+    const text = container.querySelector('[data-changed-file-view]')?.textContent ?? ''
+    expect(text.match(/src\/app\.ts/g)).toHaveLength(1)
+    expect(headers[0]?.textContent).toContain('+1')
+    expect(headers[0]?.textContent).toContain('−1')
+
+    expect(container.querySelector('[data-diff-viewer="embedded"]')).not.toBeNull()
+    expect(container.querySelector('[data-diff-viewer="card"]')).toBeNull()
+    expect(
+      container.querySelector('[data-diff-body="src/app.ts"] [data-kind="add"]'),
+    ).not.toBeNull()
+  })
+
+  it('follows header counts from the live metadata and drops them when the file is gone', async () => {
+    const { container, refresh } = await mount()
+    const totals = () => container.querySelector('[data-changed-file-totals]')
+    expect(totals()?.textContent).toContain('+1')
+
+    answer.current = { checkouts: [checkout({ files: [file({ additions: 7, deletions: 3 })] })] }
+    await refresh()
+
+    expect(totals()?.textContent).toContain('+7')
+    expect(totals()?.textContent).toContain('−3')
+
+    answer.current = { checkouts: [checkout({ files: [] })] }
+    await refresh()
+
+    expect(totals()).toBeNull()
+  })
+
   it('follows refreshed hashes from the provider while the Changes tab is unmounted', async () => {
     const { container, refresh } = await mount()
     expect(container.textContent).toContain('first-line')

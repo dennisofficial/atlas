@@ -61,12 +61,28 @@ afterEach(async () => {
   roots.clear()
 })
 
-async function mount(target: ChangedFile, fill: boolean): Promise<HTMLDivElement> {
+async function mount({
+  target,
+  fill,
+  embedded = false,
+}: {
+  target: ChangedFile
+  fill: boolean
+  embedded?: boolean
+}): Promise<HTMLDivElement> {
   const host = document.createElement('div')
   const root = createRoot(host)
   roots.add(root)
   await act(async () =>
-    root.render(<DiffBody sessionId="ses-1" checkoutId="co-1" file={target} fill={fill} />),
+    root.render(
+      <DiffBody
+        sessionId="ses-1"
+        checkoutId="co-1"
+        file={target}
+        fill={fill}
+        embedded={embedded}
+      />,
+    ),
   )
   await settle()
   return host
@@ -74,7 +90,7 @@ async function mount(target: ChangedFile, fill: boolean): Promise<HTMLDivElement
 
 describe('DiffBody fill mode', () => {
   it('fills the overlay height instead of capping the diff', async () => {
-    const host = await mount(file(), true)
+    const host = await mount({ target: file(), fill: true })
     const root = host.querySelector('[data-diff-body]')
     expect(root?.className).toContain('min-h-0')
     expect(root?.className).toContain('flex-1')
@@ -86,26 +102,38 @@ describe('DiffBody fill mode', () => {
   })
 
   it('keeps the inline height cap when fill is not asked for', async () => {
-    const host = await mount(file(), false)
+    const host = await mount({ target: file(), fill: false })
     const scroller = host.querySelector('[data-diff-scroll]')
     expect(scroller?.className).toContain('max-h-96')
     expect(host.querySelector('[data-diff-body]')?.className).not.toContain('flex-1')
   })
 
+  it('keeps the card frame unless embedded is asked for', async () => {
+    const card = await mount({ target: file(), fill: true })
+    expect(card.querySelector('[data-diff-viewer="card"]')).not.toBeNull()
+
+    const embedded = await mount({ target: file(), fill: true, embedded: true })
+    expect(embedded.querySelector('[data-diff-viewer="embedded"]')).not.toBeNull()
+    expect(embedded.querySelector('[data-diff-viewer="card"]')).toBeNull()
+  })
+
   it('keeps the deleted and binary states of a change', async () => {
-    const deleted = await mount(
-      file({ status: EChangeFileStatus.Deleted, currentHash: null }),
-      true,
-    )
+    const deleted = await mount({
+      target: file({ status: EChangeFileStatus.Deleted, currentHash: null }),
+      fill: true,
+    })
     expect(deleted.querySelector('[data-diff-deleted]')?.textContent).toContain('Deleted file')
 
-    const binary = await mount(file({ binary: true, size: 2048 }), true)
+    const binary = await mount({ target: file({ binary: true, size: 2048 }), fill: true })
     expect(binary.querySelector('[data-diff-binary]')?.textContent).toContain('Binary file')
     expect(binary.querySelector('[data-diff-scroll]')).toBeNull()
   })
 
   it('shows the rename of a working tree change', async () => {
-    const renamed = await mount(file({ oldPath: 'src/old.ts', path: 'src/new.ts' }), true)
+    const renamed = await mount({
+      target: file({ oldPath: 'src/old.ts', path: 'src/new.ts' }),
+      fill: true,
+    })
     expect(renamed.querySelector('[data-diff-rename]')?.textContent).toContain(
       'src/old.ts → src/new.ts',
     )

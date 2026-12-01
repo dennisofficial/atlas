@@ -15,13 +15,11 @@ describe('the size of a folded Ortho-shaped log', () => {
 
   it('encodes to less than 256 KiB', () => {
     const encoded = encodeHostState(state)
-    expect('oversize' in encoded).toBe(false)
     expect(encoded.bytes).toBeLessThan(256 * 1024)
   })
 
   it('keeps no resource body and no closed call in the state', () => {
     const encoded = encodeHostState(state)
-    if ('oversize' in encoded) throw new Error('oversize')
     expect(encoded.json.includes('fp-1"')).toBe(false)
     expect(state.book.dispatched.size).toBeLessThan(3)
     expect(state.loop.state.pending.length).toBeLessThan(3)

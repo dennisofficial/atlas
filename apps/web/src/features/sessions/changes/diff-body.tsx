@@ -2,6 +2,7 @@
 
 import { DiffViewer, type DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
 import { type ChangedFile as ChangedFileEntry, EChangeFileStatus } from '@dltech/atlas-protocol'
+import { cn } from '@dltech/atlas-ui/lib/utils'
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react'
 
 import { binaryLabel, renameLabel, workingTreeFileOf } from './rows'
@@ -24,7 +25,12 @@ export function visibleSliceOf(args: { total: number; scrollTop: number; viewpor
   }
 }
 
-function VirtualDiff(args: { file: ChangedFileEntry; lines: DiffLine[]; fill: boolean }) {
+function VirtualDiff(args: {
+  file: ChangedFileEntry
+  lines: DiffLine[]
+  fill: boolean
+  embedded: boolean
+}) {
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewport, setViewport] = useState(DEFAULT_VIEWPORT)
@@ -57,6 +63,7 @@ function VirtualDiff(args: { file: ChangedFileEntry; lines: DiffLine[]; fill: bo
         lines={args.lines.slice(start, end)}
         added={args.file.additions}
         removed={args.file.deletions}
+        embedded={args.embedded}
       />
       <div style={{ height: (args.lines.length - end) * ROW_HEIGHT }} aria-hidden />
     </div>
@@ -85,6 +92,7 @@ export function DiffBody(args: {
   checkoutId: string
   file: ChangedFileEntry
   fill?: boolean
+  embedded?: boolean
 }) {
   const working = workingTreeFileOf(args.file)
   const state = useChangedFile({
@@ -95,11 +103,9 @@ export function DiffBody(args: {
   const rename = renameLabel(working)
   const deleted = args.file.status === EChangeFileStatus.Deleted
   const fill = args.fill ?? false
-  return (
-    <div
-      data-diff-body={args.file.path}
-      className={fill ? 'flex min-h-0 flex-1 flex-col gap-1.5' : 'flex flex-col gap-1.5'}
-    >
+  const embedded = args.embedded ?? false
+  const notices = (
+    <>
       {rename === null ? null : (
         <p className="text-xs text-muted-foreground" data-diff-rename>
           {rename}
@@ -117,8 +123,24 @@ export function DiffBody(args: {
       ) : (
         <Body state={state} />
       )}
+    </>
+  )
+  const hasNotice = rename !== null || deleted || args.file.binary || state.status !== 'ready'
+  const shownNotices = embedded ? (
+    hasNotice ? (
+      <div className="px-3 py-2">{notices}</div>
+    ) : null
+  ) : (
+    notices
+  )
+  return (
+    <div
+      data-diff-body={args.file.path}
+      className={cn('flex flex-col', fill && 'min-h-0 flex-1', !embedded && 'gap-1.5')}
+    >
+      {shownNotices}
       {args.file.binary ? null : state.status === 'ready' ? (
-        <VirtualDiff file={args.file} lines={state.lines} fill={fill} />
+        <VirtualDiff file={args.file} lines={state.lines} fill={fill} embedded={embedded} />
       ) : null}
     </div>
   )

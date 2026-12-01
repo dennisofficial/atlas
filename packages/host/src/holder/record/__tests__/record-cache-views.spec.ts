@@ -29,7 +29,6 @@ const rowOf = (args: { events: readonly RecordEvent[]; atSeq: number; foldVersio
     views: VIEWS,
   })
   const encoded = encodeHostState(state)
-  if ('oversize' in encoded) throw new Error('the test state is oversize')
   return {
     threadId: THREAD as string,
     atSeq: args.atSeq,

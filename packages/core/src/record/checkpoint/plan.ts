@@ -9,7 +9,6 @@ import { turnFloorOf } from './folds/f05-turn'
 export const MIN_CHECKPOINT_EVENTS = 256
 export const CHECKPOINT_EVERY_EVENTS = 500
 export const CHECKPOINT_EVERY_BYTES = 4 * 1024 * 1024
-export const MAX_CHECKPOINT_BYTES = 1024 * 1024
 export const INLINE_VALUE_BYTES = 8 * 1024
 export const INLINE_FACT_BYTES = 512
 export const DEEP_ROW_DISTANCE = 1000
