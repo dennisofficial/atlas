@@ -5,11 +5,9 @@ import { createContext, useContext } from 'react'
 import type { PodStatus } from '@dltech/atlas-wire/web'
 
 import type { DetailsInput } from './details/details-input'
-import type { LiveChannel } from '../data/live-channel'
 
 export type ThreadPanelValue = {
   threadId: string
-  channel: LiveChannel | null
   pod: PodStatus | null
   details: DetailsInput
   loaded: boolean

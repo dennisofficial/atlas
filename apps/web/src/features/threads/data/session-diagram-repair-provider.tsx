@@ -10,7 +10,6 @@ import {
 } from '@dltech/atlas-ui/ai/diagram-repair'
 
 import type { RepairDiagramAction } from './diagram-repair'
-import { useDiagramRepair } from './use-diagram-repair'
 
 export const NO_MESSAGE_ID = ''
 
@@ -46,14 +45,5 @@ export function SessionDiagramRepairProvider({
     <DiagramRepairProvider repair={repairDiagram === null ? undefined : handleRepair}>
       {children}
     </DiagramRepairProvider>
-  )
-}
-
-export function ChannelDiagramRepairProvider({ children }: { children: ReactNode }) {
-  const repairDiagram = useDiagramRepair()
-  return (
-    <SessionDiagramRepairProvider repairDiagram={repairDiagram}>
-      {children}
-    </SessionDiagramRepairProvider>
   )
 }

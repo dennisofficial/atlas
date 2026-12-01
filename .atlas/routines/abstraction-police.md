@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. Dead v1 channel consumers in `apps/web`: `IDLE_LIVE_THREAD.channel` (`features/threads/data/live-thread-view.ts:76`) and `sessions/data/panel-value.ts:22` are always `null`, so every `LiveChannel`/`RemoteDeltaChannel` source (roster, file tree, git changes, subscriptions, spend, context files, diagram repair, summarise, …) and client `session-tools`/`subscription-tools`/`rewind-tools` are unreachable. Delete them, then the `RemoteDeltaChannel` type and its wire imports in `client/src/channel`.
+1. Rest of web's dead v1 channel: `LiveThreadState.channel` (`features/threads/data/live-thread-view.ts:76`, always `null`) still feeds `use-subscriptions`/`use-serve-supports` types; `usePullRequests`, `useSummarise`, `useGitChanges` (channel arm), `requestDiagramRepair`, `channelFileSource` and the `*-source.ts` request wrappers (file tree/search, workspace file, PR states, git changes) have no production caller. Delete them, then `live-channel.ts`, then client `session-tools`/`subscription-tools`/`rewind-tools` and the `RemoteDeltaChannel` type.
 2. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
 3. Remaining `packages/client` wire imports: `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*` (~40 files). Recheck after item 1; move live vocabularies to core in small slices.
 4. `apps/web` and `apps/mobile` import `EBootStep*` from `@dltech/atlas-wire/web` (`boot-view.ts`, `sandbox-boot-props.ts`, `boot-display.ts`); core owns them since 2026-11-27. Retarget.
@@ -24,6 +24,11 @@
 - `packages/plugin-sdk/src/memory.ts` duplicating the memory summary shape as string unions: structural, kept so plugins need no core enums.
 
 ## Log
+
+### 2026-12-01
+
+- Fixed: web's `ThreadPanelValue.channel` (v1 `RemoteDeltaChannel`) was always `null`. Dropped the field and its dead consumers: roster models on spawn cards, `HeadSection` + spend watch, `ContextViewer`/`FileViewer`/`ContextFileBody` + `useContextFile` + context-files source, `ChannelDiagramRepairProvider`/`useDiagramRepair`/`useServeSupports`, `usePreviews`/`useRoster`/roster source. `Stat`/`Tokens` moved to `panel/details/spend-stats.tsx`.
+- Pinned in `thread-transcript.spec.tsx`: a spawn card shows its brief and no model badge (passed on main first). Mutations: non-empty roster model map on main, `model="gpt-5"` on `SpawnCard` on branch (each fails 1 spec).
 
 ### 2026-11-30
 

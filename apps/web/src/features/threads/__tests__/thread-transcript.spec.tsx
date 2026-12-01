@@ -2,6 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 
+import { EAgentStatus } from '@dltech/atlas-core'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 import { EBootStep, EBootStepState, type WireEvent } from '@dltech/atlas-wire/web'
 
@@ -615,5 +616,28 @@ describe('a typed command in the transcript', () => {
     expect(rows[0]?.querySelector('.font-mono')?.textContent).toBe('/rename')
     expect(rows[0]?.textContent).toContain('/rename bench')
     expect(document.body.querySelector('[data-slot="bubble"]')).toBeNull()
+  })
+})
+
+describe('a spawned agent in the transcript', () => {
+  it('shows the brief with no model badge', async () => {
+    await mount(null, [
+      ...items,
+      {
+        kind: ETranscriptKind.Spawn,
+        id: 'evt_3',
+        agentId: 'thr_child',
+        agentType: 'explore',
+        intent: 'vault audit',
+        status: EAgentStatus.Finished,
+        brief: 'Audit the vault',
+        result: 'Found 3 issues',
+        at: '2026-10-28T10:00:03.000Z',
+        endedAt: '2026-10-28T10:00:09.000Z',
+      },
+    ])
+
+    expect(document.body.textContent).toContain('Audit the vault')
+    expect(document.body.querySelector('[data-slot="badge"]')).toBeNull()
   })
 })
