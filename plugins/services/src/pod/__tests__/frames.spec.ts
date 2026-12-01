@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EKilledBy, EServiceStatus } from '@dltech/atlas-core'
+import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { EServiceRunStatus, type DaemonEventFrame, type ServiceInfo } from '@dltech/atlas-protocol'
 
+import { servicesPod } from '..'
 import { recordServiceFrame } from '../frames'
 import { stateFor } from '../state'
 import { invoke, rig, serviceIdOf, settle } from './support'
@@ -35,6 +37,27 @@ const readyFrame = (serviceId: string): DaemonEventFrame => ({
 
 const record = (harness: ReturnType<typeof rig>, frame: DaemonEventFrame) =>
   recordServiceFrame({ ctx: harness.ctx, state: stateFor(harness.ctx), frame })
+
+const unreadableHistory = (harness: ReturnType<typeof rig>, cause: string) => {
+  const messages: string[] = []
+  let fails = true
+  const ctx: PluginPodContext = {
+    ...harness.ctx,
+    history: async () => {
+      if (fails) throw new Error(cause)
+      return harness.ctx.events()
+    },
+    log: (message) => messages.push(message),
+  }
+  return {
+    ctx,
+    state: stateFor(ctx),
+    messages,
+    recover: () => {
+      fails = false
+    },
+  }
+}
 
 const started = async (harness: ReturnType<typeof rig>, command = 'listen') =>
   serviceIdOf(
@@ -168,5 +191,61 @@ describe('recordServiceFrame', () => {
       tail: 'done\n',
       status: EServiceStatus.Exited,
     })
+  })
+
+  it('logs a failed history read for a ready frame and records it once the read recovers', async () => {
+    const harness = rig()
+    const unreadable = unreadableHistory(harness, 'missing blob value for a7af246f')
+    await expect(
+      recordServiceFrame({
+        ctx: unreadable.ctx,
+        state: unreadable.state,
+        frame: readyFrame('svc-x'),
+      }),
+    ).resolves.toBeUndefined()
+    expect(unreadable.messages).toEqual([
+      'services: recording svc-x ready failed: Error: missing blob value for a7af246f',
+    ])
+    expect(harness.log).toEqual([])
+    expect(harness.notices).toEqual([])
+
+    unreadable.recover()
+    await recordServiceFrame({
+      ctx: unreadable.ctx,
+      state: unreadable.state,
+      frame: readyFrame('svc-x'),
+    })
+    expect(harness.log).toMatchObject([{ type: 'service-ready', serviceId: 'svc-x' }])
+  })
+
+  it('logs a failed history read for an ended frame and records it once the read recovers', async () => {
+    const harness = rig()
+    const unreadable = unreadableHistory(harness, 'missing blob value for a7af246f')
+    const frame = endedFrame({ serviceId: 'svc-x' })
+    await expect(
+      recordServiceFrame({ ctx: unreadable.ctx, state: unreadable.state, frame }),
+    ).resolves.toBeUndefined()
+    expect(unreadable.messages).toEqual([
+      'services: recording the ending of svc-x failed: Error: missing blob value for a7af246f',
+    ])
+    expect(harness.notices).toEqual([])
+    expect(harness.log).toEqual([])
+
+    unreadable.recover()
+    await recordServiceFrame({ ctx: unreadable.ctx, state: unreadable.state, frame })
+    expect(harness.notices).toHaveLength(1)
+    expect(harness.notices[0]?.event).toMatchObject({ type: 'service-ended', serviceId: 'svc-x' })
+  })
+
+  it('handles a failed history read from the daemon event hook without an unhandled rejection', async () => {
+    const harness = rig()
+    const unreadable = unreadableHistory(harness, 'missing blob value for a7af246f')
+    servicesPod.hooks?.(unreadable.ctx)
+    for (const listener of harness.listeners) listener(readyFrame('svc-x'))
+    await settle()
+    expect(unreadable.messages).toEqual([
+      'services: recording svc-x ready failed: Error: missing blob value for a7af246f',
+    ])
+    expect(harness.log).toEqual([])
   })
 })
