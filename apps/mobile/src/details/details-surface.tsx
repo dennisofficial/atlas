@@ -5,9 +5,9 @@ import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native'
 import Animated, { type AnimatedStyle } from 'react-native-reanimated'
 
 import type { TDetailsCardFrame } from './details-card-frame'
+import { DETAILS_GLASS_CLOSE_SECONDS, DETAILS_GLASS_OPEN_SECONDS } from './details-motion'
 
 export const DETAILS_CARD_RADIUS = 28
-export const DETAILS_GLASS_SECONDS = 0.3
 
 export const detailsGlassAvailable = (): boolean => isLiquidGlassAvailable()
 
@@ -24,7 +24,7 @@ export const DetailsGlassSurface = ({
     glassEffectStyle={{
       style: shown ? 'regular' : 'none',
       animate: true,
-      animationDuration: DETAILS_GLASS_SECONDS,
+      animationDuration: shown ? DETAILS_GLASS_OPEN_SECONDS : DETAILS_GLASS_CLOSE_SECONDS,
     }}
     style={[styles.card, framed(frame)]}
   >
