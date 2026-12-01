@@ -75,7 +75,9 @@ const foldedRunOf = (args: {
     elapsed: formatElapsed(span.durationMs),
     files: span.files,
   }
-  return open ? [fold, ...args.run.slice(0, -1), answer] : [fold, answer]
+  const body = args.run.slice(0, -1)
+  const shown = span.shownWhenFolded.flatMap((index) => body[index] ?? [])
+  return open ? [fold, ...body, answer] : [fold, ...shown, answer]
 }
 
 export function foldedRowsOf(args: {

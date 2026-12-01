@@ -236,4 +236,34 @@ describe('foldedRowsOf', () => {
       idsOf(foldedRowsOf({ rows, running: false, openFolds: new Set(['fold:answer']) })),
     ).toEqual(['u1', 'fold:answer', 'work:a', 'images:x', 'answer'])
   })
+
+  it('keeps images in view while the fold is closed', () => {
+    const images: ThreadRow = { kind: ERowKind.Images, id: 'images:x', images: [] }
+    const rows = [you('u1'), work('a', 1), images, work('b', 5), message('answer', 9)]
+    expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
+      'u1',
+      'fold:answer',
+      'images:x',
+      'answer',
+    ])
+  })
+
+  it('keeps the message right after an image in view as its caption', () => {
+    const images: ThreadRow = { kind: ERowKind.Images, id: 'images:x', images: [] }
+    const rows = [
+      you('u1'),
+      work('a', 1),
+      images,
+      message('caption', 3),
+      work('b', 5),
+      message('answer', 9),
+    ]
+    expect(idsOf(foldedRowsOf({ rows, running: false, openFolds: NONE }))).toEqual([
+      'u1',
+      'fold:answer',
+      'images:x',
+      'caption',
+      'answer',
+    ])
+  })
 })

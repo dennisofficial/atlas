@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router'
+import { useFocusEffect, useNavigation } from 'expo-router'
 import { useCallback, useState } from 'react'
 
 import { useSessionsDrawer } from '../sessions/sessions-drawer-state'
@@ -7,6 +7,7 @@ import {
   reconciledDetailsCardOf,
   type TDetailsCardState,
 } from './details-card-state'
+import { keepsDetailsOpenOnBlur } from './details-destination'
 
 export type TDetailsCardControl = { open: boolean; toggle: () => void; close: () => void }
 
@@ -20,6 +21,15 @@ export const useDetailsCard = (sessionId: string): TDetailsCardControl => {
     [state.open, sessionId],
   )
   const close = useCallback(() => setHeld(closedDetailsCardOf(sessionId)), [sessionId])
-  useFocusEffect(useCallback(() => close, [close]))
+  const navigation = useNavigation()
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (keepsDetailsOpenOnBlur(navigation.getState()?.routes.at(-1)?.name)) return
+        close()
+      },
+      [close, navigation],
+    ),
+  )
   return { open: state.open, toggle, close }
 }

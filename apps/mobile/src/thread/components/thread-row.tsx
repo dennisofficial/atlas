@@ -3,11 +3,13 @@ import { memo } from 'react'
 
 import type { MessageActionHandlers, QueuedMessageActions } from '../message-actions'
 import { ERowKind, type SessionNameOf, type ThreadRow } from '../rows'
+import { isStoppedRow, type RowResume } from '../stopped-line'
 import type { AgentLinks } from '../session/agent-links'
 import { ImagesRowView } from './images-row'
 import { MessageRowView } from './message-row'
 import { NoticeRowView } from './notice-row'
 import { type SignInAgainHandler, SignInRowView } from './sign-in-row'
+import { StoppedLineView } from './stopped-line-row'
 import { WorkRowView } from './work-row'
 
 const ThreadRowContent = ({
@@ -20,6 +22,7 @@ const ThreadRowContent = ({
   queuedLabel,
   queuedActions,
   messageActions,
+  resume,
   onSignInAgain,
   workHint,
   onToggleFold,
@@ -33,6 +36,7 @@ const ThreadRowContent = ({
   queuedLabel?: string | undefined
   queuedActions?: QueuedMessageActions | undefined
   messageActions?: MessageActionHandlers | undefined
+  resume?: RowResume | undefined
   onSignInAgain?: SignInAgainHandler | undefined
   workHint?: string | undefined
   onToggleFold?: ((id: string) => void) | undefined
@@ -51,6 +55,12 @@ const ThreadRowContent = ({
     ) : null}
     {row.kind === ERowKind.Work ? (
       <WorkRowView row={row} onOpenAgent={onOpenAgent} hint={workHint} />
+    ) : null}
+    {isStoppedRow(row) ? (
+      <StoppedLineView
+        pending={resume?.pending === true}
+        onResume={resume?.rowId === row.id ? resume.onResume : undefined}
+      />
     ) : null}
     {row.kind === ERowKind.Fold ? (
       <WorkedDivider

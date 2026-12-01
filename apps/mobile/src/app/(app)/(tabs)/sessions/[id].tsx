@@ -130,6 +130,7 @@ export default function SessionScreen() {
             queued={session.loaded ? queuedTurns : undefined}
             background={session.loaded ? session.background : undefined}
             messageActions={session.messageActions}
+            resume={session.resume}
             onSignInAgain={handleSignInAgain}
             workHint={session.workHint}
           />

@@ -25,6 +25,7 @@ export type FilesChanged = { count: number; added: number; removed: number }
 
 export type TurnFoldSpan = {
   bodyLength: number
+  shownWhenFolded: readonly number[]
   startedAt?: string
   endedAt?: string
   durationMs: number
@@ -78,6 +79,14 @@ const spanMsOf = (args: { startedAt: string | undefined; endedAt: string | undef
   return Math.max(0, end - start)
 }
 
+const isCaptionOf = (args: { part: TurnPart | undefined; before: TurnPart | undefined }): boolean =>
+  args.part?.kind === ETurnPart.Message && args.before?.kind === ETurnPart.Images
+
+const shownWhenFoldedOf = (body: readonly TurnPart[]): number[] =>
+  body.flatMap((part, index) =>
+    part.kind === ETurnPart.Images || isCaptionOf({ part, before: body[index - 1] }) ? [index] : [],
+  )
+
 /** Where an ended agent turn folds: every part before its final answer, or null when it must stay open. */
 export function turnFoldSpanOf(args: {
   parts: readonly TurnPart[]
@@ -92,6 +101,7 @@ export function turnFoldSpanOf(args: {
   const startedAt = startOf(first)
   return {
     bodyLength: body.length,
+    shownWhenFolded: shownWhenFoldedOf(body),
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(answer.at === undefined ? {} : { endedAt: answer.at }),
     durationMs: spanMsOf({ startedAt, endedAt: answer.at }),

@@ -1,6 +1,7 @@
 export * from './session-media'
 export * from './session-rewind'
 export * from './session-summarise'
+export * from './session-resume'
 export * from './quick-stop-restore'
 export * from './session-create'
 export * from './composer-send-state'

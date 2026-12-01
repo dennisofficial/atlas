@@ -5,12 +5,17 @@ import { useMemo } from 'react'
 import { toast } from 'sonner'
 
 import { NOTHING_IN_BACKGROUND } from '@dltech/atlas-client/crew'
+import {
+  RESUMING_LABEL,
+  RESUME_LABEL,
+  requestResume,
+  resumePendingOf,
+} from '@dltech/atlas-client/session'
 import { agentOf } from '@dltech/atlas-client/transcript'
 import { EAgentStatus, resumableOf, resumePointOf } from '@dltech/atlas-core'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { messageOf } from '@/features/threads/data/message-of'
-import { RESUMING_LABEL, RESUME_LABEL } from '@/features/threads/transcript/stopped-line'
 
 import {
   ThreadPanelProvider,
@@ -23,7 +28,6 @@ import { ThreadTranscript } from '@/features/threads/thread-transcript'
 import { SessionDiagramRepairProvider } from '@/features/threads/data/session-diagram-repair-provider'
 
 import { crewStatusLabelOf } from '../data/crew-status-label'
-import { requestResume, resumePendingOf } from '../data/session-commands'
 import { sessionsApi } from '../data/sessions-api'
 import { sessionStateLineOf } from '../data/session-state'
 import { useSessionTranscript } from '../data/use-session-transcript'

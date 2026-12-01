@@ -2,6 +2,7 @@ import type { PodUsage, PodUsageRow } from '@dltech/atlas-session-details'
 import { ETextRole, ETextTone, Icon, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { TriangleAlert, Zap } from 'lucide-react-native'
+import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { PodSparkline } from './pod-sparkline'
@@ -12,10 +13,12 @@ const UsageRow = ({
   row,
   sampling,
   onPress,
+  menu,
 }: {
   row: PodUsageRow
   sampling: boolean
   onPress?: (() => void) | undefined
+  menu?: ReactNode
 }) => {
   const body = (
     <>
@@ -26,6 +29,7 @@ const UsageRow = ({
         {row.value}
       </Text>
       {sampling && row.percents.length > 0 ? <PodSparkline percents={row.percents} /> : null}
+      {menu}
     </>
   )
   if (onPress === undefined) return <View style={styles.row}>{body}</View>
@@ -68,9 +72,11 @@ const Signal = ({
 export const PodUsageView = ({
   usage,
   onPressDisk,
+  diskMenu,
 }: {
   usage: PodUsage
   onPressDisk: (() => void) | undefined
+  diskMenu?: ReactNode
 }) => (
   <View style={styles.usage}>
     {usage.sampling ? null : (
@@ -84,6 +90,7 @@ export const PodUsageView = ({
         row={row}
         sampling={usage.sampling}
         onPress={row.key === 'disk' ? onPressDisk : undefined}
+        menu={row.key === 'disk' ? diskMenu : undefined}
       />
     ))}
     {usage.throttled ? <Signal icon={Zap} text="Throttled" tone={ETextTone.Warning} /> : null}

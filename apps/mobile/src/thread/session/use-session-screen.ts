@@ -15,6 +15,7 @@ import { useAuth } from '../../auth/auth-provider'
 import { dismissPresentedForSession } from '../../push/notification-handler'
 import type { MessageActionHandlers } from '../message-actions'
 import type { SessionNameOf, ThreadRow } from '../rows'
+import type { RowResume } from '../stopped-line'
 import { agentLinksOf, type AgentLinks } from './agent-links'
 import { sameAgentLinks, useStable } from './stable-values'
 import type { ContextMeter } from '../composer/context-reading'
@@ -37,6 +38,7 @@ import { useOperatorRequest, type OperatorRequestControl } from './use-operator-
 import { useQueuedWithdraw } from './use-queued-withdraw'
 import { useRestoredDraft } from './use-restored-draft'
 import { useSessionMessageActions } from './use-session-message-actions'
+import { useSessionResume } from './use-session-resume'
 import { useQuickStopRestore } from './use-quick-stop-restore'
 import { useRequestedCommand } from './use-requested-command'
 import type { QueuedRestore } from './withdraw-queued'
@@ -69,6 +71,7 @@ export type SessionScreen = ThreadView & {
   commands: SessionCommands
   operator: OperatorRequestControl
   messageActions: MessageActionHandlers
+  resume: RowResume
   restored: { token: number; text: string; attachments: readonly Attachment[] } | undefined
   notice: string | undefined
   loadOlder: () => Promise<number>
@@ -156,6 +159,7 @@ export function useSessionScreen(args: {
     onRestore: restore,
     onNotice: setNotice,
   })
+  const resume = useSessionResume({ sessionId, api, snapshot, view, onNotice: setNotice })
   const withdraw = useQueuedWithdraw({
     api,
     sessionId,
@@ -279,6 +283,7 @@ export function useSessionScreen(args: {
     commands,
     operator,
     messageActions,
+    resume,
     restored,
     notice,
     loadOlder,

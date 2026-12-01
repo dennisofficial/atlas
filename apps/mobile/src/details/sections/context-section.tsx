@@ -5,11 +5,11 @@ import { ChevronDown, ChevronRight } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
 
-import { useDetailsNavigation } from '../details-navigation'
+import { EDetailsDestination } from '../details-destination'
+import { useOpenDetails } from '../use-open-details'
 import { DetailsEmpty } from '../primitives/details-empty'
 import { DetailsRow } from '../primitives/details-row'
 import { DetailsSection } from '../primitives/details-section'
-import { ContextFilePage } from './context-file-page'
 import {
   contextSectionOf,
   EContextSection,
@@ -33,7 +33,7 @@ export const ContextSection = ({
   changed: ContextChange | undefined
   turnEnds: number
 }) => {
-  const navigation = useDetailsNavigation()
+  const openDetails = useOpenDetails()
   const refreshKey = refreshKeyOf({ changed, turnEnds })
   usePublishContextRefreshKey({ sessionId, refreshKey })
   const mirror = useContextMirror({ sessionId, refreshKey })
@@ -49,9 +49,11 @@ export const ContextSection = ({
   }
   const rows = visibleContextRowsOf({ files: mirror.files, open })
   const handleOpenFile = (path: string) =>
-    navigation.push({
+    openDetails({
+      kind: EDetailsDestination.File,
+      sessionId,
+      path,
       title: fileNameOf(path),
-      render: () => <ContextFilePage sessionId={sessionId} path={path} />,
     })
   const handleToggle = (path: string) => setOpen((held) => toggledOpenOf({ open: held, path }))
   return (
