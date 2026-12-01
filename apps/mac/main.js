@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path'
 
-import { app, BrowserWindow, ipcMain, WebContentsView } from 'electron'
+import { app, BrowserWindow, ipcMain, View, WebContentsView } from 'electron'
 import { Notification, pushNotifications, session as electronSession } from 'electron'
 // electron-updater ships CommonJS and builds `autoUpdater` behind a getter, so it is read here
 // rather than destructured by the ESM loader.
@@ -112,12 +112,16 @@ async function createWindow({ sessionId, path } = {}) {
         if (plan.kind === ENavigation.Browser) sendToBrowser({ event, url: plan.url })
       })
       attachContextMenu({ win, contents: view.webContents })
-      win.contentView.addChildView(view)
-      view.setVisible(false)
-      return view
+      const clip = new View()
+      clip.addChildView(view)
+      const cover = new View()
+      cover.addChildView(clip)
+      win.contentView.addChildView(cover)
+      cover.setVisible(false)
+      return { cover, clip, view }
     },
-    release: (view) => {
-      if (!win.isDestroyed()) win.contentView.removeChildView(view)
+    release: ({ cover, view }) => {
+      if (!win.isDestroyed()) win.contentView.removeChildView(cover)
       if (!view.webContents.isDestroyed()) view.webContents.close()
     },
     onNavigate: (report) => {

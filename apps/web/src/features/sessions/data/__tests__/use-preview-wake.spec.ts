@@ -1,5 +1,4 @@
 import { mock } from 'bun:test'
-import type { Root } from 'react-dom/client'
 
 import type { PreviewPort } from '@dltech/atlas-ui/ai/preview-browser'
 
@@ -48,7 +47,7 @@ const PORTS: PreviewPort[] = [
 ]
 
 const opened: string[] = []
-const roots: Root[] = []
+const roots: { unmount: () => void }[] = []
 
 function Probe(props: { power: EPodPowerPhase | undefined }) {
   const open = usePreviewWake({
@@ -90,7 +89,9 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  for (const root of roots) await act(async () => root.unmount())
+  await act(async () => {
+    for (const root of roots) root.unmount()
+  })
   roots.length = 0
   document.body.innerHTML = ''
 })

@@ -26,7 +26,11 @@ export function ThreadComposer({
   ...attach
 }: Pick<
   PromptInputProps,
-  'attachments' | 'onAttachFiles' | 'onRemoveAttachment' | 'sendsAttachmentsAlone'
+  | 'attachments'
+  | 'onAttachFiles'
+  | 'onRemoveAttachment'
+  | 'onRetryAttachment'
+  | 'sendsAttachmentsAlone'
 > & {
   value: string
   onValueChange: (value: string) => void

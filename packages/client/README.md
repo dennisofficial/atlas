@@ -4,7 +4,7 @@ The headless client library that web, the TUI and the mobile app share.
 
 ## Owns
 
-- The stream connection: follow a session, follow the session list, and reconnect with a watchdog.
+- The stream connection: follow a session, follow the session list, a watchdog that stalls a catch-up making no durable progress, and a backoff reconnect after a transient stream error.
 - The client session log: one snapshot plus the events after it, in memory or in IndexedDB.
 - The session window, the overlay of live steps, and the derived session views.
 - The pod channel contract: the delta channel type, its frame codecs and the tool requests on it.

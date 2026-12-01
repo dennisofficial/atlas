@@ -178,6 +178,7 @@ describe('placementFrom', () => {
       layout: { width: 375, height: 667 },
       inSheet: false,
       deviceRadius: 6,
+      paneRadius: 0,
     })
     expect(placement).toEqual({
       left: 10,
@@ -186,6 +187,7 @@ describe('placementFrom', () => {
       height: 667,
       scale: 0.5,
       radius: 12,
+      bottomRadius: 0,
       zIndex: FRAME_Z,
     })
     const inSheet = placementFrom({
@@ -193,6 +195,7 @@ describe('placementFrom', () => {
       layout: { width: 0, height: 0 },
       inSheet: true,
       deviceRadius: 0,
+      paneRadius: 0,
     })
     expect(inSheet.scale).toBe(1)
     expect(inSheet.radius).toBe(0)

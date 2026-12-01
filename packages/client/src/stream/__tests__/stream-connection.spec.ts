@@ -4,6 +4,7 @@ import { type PluginViewFold } from '@dltech/atlas-core'
 import { EStreamCacheOutcome, EStreamErrorCode, STREAM_STALL_MS } from '@dltech/atlas-protocol'
 
 import { EStreamConnectionState } from '../connection-machine'
+import { ESessionConnection } from '../follower-state'
 import { clientViewKeyOf } from '../session-view-key'
 import { createStreamConnection, type StreamConnectionArgs } from '../stream-connection'
 import {
@@ -125,13 +126,17 @@ describe('the stream connection', () => {
     expect(follows[0]?.input?.tailViewKey).not.toBe(clientViewKeyOf([]))
   })
 
-  it('keeps a subscription open while frames and pongs arrive', async () => {
+  it('keeps a live subscription open while pongs arrive', async () => {
     const { connection, clock, follows } = setup()
-    connection.follow({ sessionId: 'session-1' })
+    const followed = connection.follow({ sessionId: 'session-1' })
     await settle()
     follows[0]?.handlers.handleFrame(READY)
+    follows[0]?.handlers.handleFrame(
+      eventsMessage({ id: 's1', events: mintUserEvents({ count: 1 }), live: true }),
+    )
+    expect(followed.getSnapshot().connection).toBe(ESessionConnection.Live)
 
-    for (let beat = 0; beat < 3; beat += 1) {
+    for (let beat = 0; beat < 5; beat += 1) {
       clock.advance(STREAM_STALL_MS - 1_000)
       follows[0]?.handlers.handleFrame({ type: 'pong' })
     }
