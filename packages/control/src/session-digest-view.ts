@@ -1,5 +1,6 @@
 import {
   checkoutsOf,
+  initialSessionViewState,
   queuedSinceOfInbox,
   sessionViewOf,
   type PluginViewFold,
@@ -70,6 +71,7 @@ const currentStateOf = (args: {
   pluginViews?: readonly PluginViewFold[] | undefined
 }): SessionViewState | undefined => {
   if (args.thread === undefined) return undefined
+  if (args.thread.headSeq === 0) return initialSessionViewState
   const cached = usableState({ view: args.view, pluginViews: args.pluginViews })
   return cached !== undefined && cached.at === args.thread.headSeq ? cached : undefined
 }
