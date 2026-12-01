@@ -109,7 +109,7 @@ async function run() {
   const pane = { cover, clip, view: browser }
   placePane({ pane, rect: SLOT, radius: RADIUS })
   showPane({ pane, visible: true })
-  layers.addCover(SLOT_ID, cover, browser.webContents)
+  layers.addCover({ id: SLOT_ID, view: cover, contents: browser.webContents })
 
   let loads = 0
   browser.webContents.on('did-finish-load', () => {
@@ -122,7 +122,7 @@ async function run() {
     platform: process.platform,
     evidence: process.env.ATLAS_BROWSER_EVIDENCE,
   })
-  const input = createInputDriver({ platform: process.platform, box: box() })
+  const input = createInputDriver({ platform: process.platform, box })
   const hostState = () => win.webContents.executeJavaScript(HOST_STATE)
   const browserState = () => browser.webContents.executeJavaScript(BROWSER_STATE)
   const browserId = browser.webContents.id
@@ -139,6 +139,7 @@ async function run() {
   }
 
   await sleep(900)
+  result.contentBounds = box()
   const closedA = await os.shot({ box: box(), name: '01-browser-visible' })
   await sleep(320)
   const closedB = await os.shot({ box: box() })

@@ -182,9 +182,9 @@ export const layersWith = () => {
     overlays,
     active,
     covers,
-    addCover: (id, cover, contents) => {
+    addCover: ({ id, view, contents }) => {
       added.push(id)
-      covers.set(id, { cover, contents })
+      covers.set(id, { cover: view, contents })
     },
     removeCover: (id) => removed.push(id),
     setActive: (id) => active.push(id),

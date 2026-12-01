@@ -389,6 +389,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `SessionBrowserApi`: the `get(sessionId)` and `put({ sessionId, state })` transport supplied by a surface.
 - `EBrowserSyncStatus`: `Idle`, `Loading`, `Saving` and `Error`; `BrowserSyncStatus` is its public type. `status()` and `subscribe(listener)` expose the current state.
 - `BROWSER_SYNC_DELAY_MS`: the 400 ms write delay. `BrowserSyncTimers`, `BrowserTimer` and `BrowserDirtyMarker` are the timer and durable local-cache ports.
+- `BrowserSyncTimers`: the timer port a surface supplies; `after({ ms, run })` schedules `run` and returns a `BrowserTimer` that `cancel()` stops. `BrowserDirtyMarker` is the durable local-cache port.
 
 ### Keep a browser return
 

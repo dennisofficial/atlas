@@ -1,6 +1,6 @@
 export const MAX_PANE_HISTORY = 50
 
-export function boundedHistory({ entries, index }, max = MAX_PANE_HISTORY) {
+export function boundedHistory({ entries, index, max = MAX_PANE_HISTORY }) {
   if (entries.length <= max) return { entries, index }
   const half = Math.floor(max / 2)
   const start = Math.max(0, Math.min(index - half, entries.length - max))

@@ -38,7 +38,7 @@ const manualTimers = () => {
   const pending = new Map<number, () => void>()
   let nextHandle = 1
   const timers: BrowserSyncTimers = {
-    after: (_ms, run) => {
+    after: ({ run }) => {
       const handle = nextHandle
       nextHandle += 1
       pending.set(handle, run)

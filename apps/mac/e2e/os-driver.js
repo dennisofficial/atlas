@@ -129,7 +129,7 @@ const toScreen = (box, point) => ({
 
 export function createInputDriver({ platform, box }) {
   const click = async (point) => {
-    const at = toScreen(box, point)
+    const at = toScreen(box(), point)
     const result =
       platform === 'darwin'
         ? await run({ command: 'cliclick', args: [`c:${at.x},${at.y}`] })

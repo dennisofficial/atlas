@@ -30,14 +30,18 @@ export function createPaneRegistry({
   const attachEntry = (entry) => {
     if (presentation === undefined) return
     entry.layers = presentation.layers
-    presentation.layers.addCover(entry.id, entry.pane.cover, entry.pane.view.webContents)
+    presentation.layers.addCover({
+      id: entry.id,
+      view: entry.pane.cover,
+      contents: entry.pane.view.webContents,
+    })
   }
 
   const detachEntry = (entry) => {
     const layers = entry.layers
     if (layers === undefined) return
     entry.layers = undefined
-    if (presentation !== undefined && presentation.win.isDestroyed()) return
+    if (presentation?.win.isDestroyed()) return
     layers.removeCover(entry.id)
   }
 

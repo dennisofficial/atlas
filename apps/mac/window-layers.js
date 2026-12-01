@@ -69,7 +69,7 @@ export function createWindowLayers({ win, View, hostBackground = '#252525' }) {
 
   for (const event of LAYOUT_EVENTS) win.on(event, layout)
 
-  const addCover = (id, view, contents = view.webContents) => {
+  const addCover = ({ id, view, contents = view.webContents }) => {
     if (typeof id !== 'string' || id === '') throw new TypeError('addCover needs a pane id')
     if (!(view instanceof View)) throw new TypeError('addCover needs a View')
     covers.get(id)?.stopInput()

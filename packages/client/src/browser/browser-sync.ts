@@ -16,7 +16,7 @@ export type BrowserSyncStatus = EBrowserSyncStatus
 export type BrowserTimer = { cancel: () => void }
 
 export type BrowserSyncTimers = {
-  after: (ms: number, run: () => void) => BrowserTimer
+  after: (args: { ms: number; run: () => void }) => BrowserTimer
 }
 
 export type BrowserDirtyMarker = {
@@ -43,7 +43,7 @@ export type BrowserSync = {
 export const BROWSER_SYNC_DELAY_MS = 400
 
 const DOM_TIMERS: BrowserSyncTimers = {
-  after: (ms, run) => {
+  after: ({ ms, run }) => {
     const handle = setTimeout(run, ms)
     return { cancel: () => clearTimeout(handle) }
   },
@@ -114,9 +114,12 @@ export function createBrowserSync(args: {
 
   const schedule = () => {
     cancelTimer()
-    timer = timers.after(delayMs, () => {
-      timer = null
-      void send()
+    timer = timers.after({
+      ms: delayMs,
+      run: () => {
+        timer = null
+        void send()
+      },
     })
   }
 
