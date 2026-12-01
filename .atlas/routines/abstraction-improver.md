@@ -2,16 +2,15 @@
 
 ## Backlog (ranked)
 
-1. Same repo rule copied twice more: `plugins/github/src/core/target-state.ts` `repoFullNameOf` (used by `packages/github/src/github-subscription-target-states.ts` and its spec) and a local `repoFullNameOf` in `packages/core/src/assembly/rules/pr-failed-checks-lines.ts`; both equal core `normalizedPrRepo`.
-2. `packages/host/src/holder/record/record-facts.ts` `factsOfKindsIn` — set-of-kinds generic, only caller passes one kind.
-3. `packages/wire/src/sandbox-sh.ts` — unimported duplicate of pods' `sandbox-sh.ts`.
-4. Dead exports: `plugins/mcp/src/pod/resources.ts` `toolsSnapshotOf`/`serverIdFor`; `packages/pods/src/pods/pod-busy.ts` `readPodBusy` (spec/README only).
-5. `plugins/services/src/pod/status.ts` `hasEvent` — `type` param only takes two constants.
-6. `apps/web/.../setting-fields.ts` `fieldChanges` = `diffChanges`; `apps/tui/src/store/crew-visits.ts` re-export barrel; `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, no fake).
-7. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
+1. `plugins/github/src/core/target-state.ts` `repoFullNameOf` → core `normalizedPrRepo`: safe, because `targetOf`/`runTargetOf` already lowercase every repo. Needs the line in `plugins/github/README.md` (claimed by #3314 on 2026-12-01).
+2. `plugins/services/src/pod/status.ts` `hasEvent` — `type` param only takes two constants.
+3. Dead export: `packages/pods/src/pods/pod-busy.ts` `readPodBusy` (spec/README only).
+4. `apps/web/.../setting-fields.ts` `fieldChanges` = `diffChanges`; `apps/tui/src/store/crew-visits.ts` re-export barrel; `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, no fake).
+5. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
 
 ## Ruled out (earn their keep)
 
+- `packages/core/src/assembly/rules/pr-failed-checks-lines.ts` local `repoFullNameOf` — not `normalizedPrRepo`: it keeps case, and `pr-event` repos come from webhook `full_name` (mixed case possible), so a swap changes the `gh` commands shown.
 - `apps/tui/src/ui/stop-guard-model.ts`, `use-exit-guard.ts`, `use-container-guard.ts` — real state machine / key handling.
 - `apps/web` `use-is-desktop`, `use-has-native-browser`, `useRouteParam`, sidebar context hooks — own sync-store/decoding/provider logic.
 - Single-impl ports with test fakes: `InProcessRefreshLock`, `MediaRegistry`, `SubscriptionSession`, `SandboxWakeBoot`, `sandbox-provider`, `RandomIds`, `ChangeContentStore`.
@@ -76,3 +75,11 @@
 - Deleted `packages/control/src/repo-name.ts` `repoFullNameOf` and the local copy in `postgres-tracking-targets.ts`; 7 control files call `normalizedPrRepo`.
 - Pinned the rule in new `core/src/github/__tests__/pr-repo.spec.ts`; mutation-checked (no lowercase: 3/29/8 fail in core/control/github; no prefix strip: 1/13/1).
 - Open PRs #3249/#3250 touched none of these files.
+
+### 2026-12-01
+
+- Dropped stale backlog items: `packages/wire/src/sandbox-sh.ts` and the mcp `toolsSnapshotOf`/`serverIdFor` exports no longer exist on main.
+- Folded `factsOfKindsIn` (`packages/host/src/holder/record/record-facts.ts`), a set-of-kinds generic whose only caller passed one kind, into `factsOfKindIn`.
+- Pinned value resolution through `factValue` in `record-facts.spec.ts` (new case); mutation-checked kind filter (2 fail) and raw value (1 fail).
+- Split backlog item 1: plugin copy is safe but its README line is claimed by #3314; core copy ruled out (keeps case).
+- Open PRs #3314/#3313/#3291/#3288 touched none of these files.

@@ -4,11 +4,11 @@ import type { RecordCache } from './record-cache'
 
 export type FactCache = Pick<RecordCache, 'hostState' | 'factValue'>
 
-export const factsOfKindsIn = async (args: {
+export const factsOfKindIn = async (args: {
   cache: FactCache
-  kinds: ReadonlySet<string>
+  kind: string
 }): Promise<readonly FactRecord[]> => {
-  const facts = args.cache.hostState().book.facts.filter((fact) => args.kinds.has(fact.kind))
+  const facts = args.cache.hostState().book.facts.filter((fact) => fact.kind === args.kind)
   return await Promise.all(
     facts.map(async (fact) => ({
       type: 'fact-recorded' as const,
@@ -18,9 +18,3 @@ export const factsOfKindsIn = async (args: {
     })),
   )
 }
-
-export const factsOfKindIn = (args: {
-  cache: FactCache
-  kind: string
-}): Promise<readonly FactRecord[]> =>
-  factsOfKindsIn({ cache: args.cache, kinds: new Set([args.kind]) })
