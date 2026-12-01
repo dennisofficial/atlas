@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { mcpMarkSourceOf } from '../mcp-mark-source'
+import { mcpMarkEdgeOf, mcpMarkSourceOf } from '../mcp-mark-source'
 
 describe('mcpMarkSourceOf', () => {
   const both = { light: 'light.png', dark: 'dark.png' }
@@ -30,5 +30,18 @@ describe('mcpMarkSourceOf', () => {
 
   it('tries the source of the other theme after a failure of a different one', () => {
     expect(mcpMarkSourceOf({ icon: both, dark: false, failed: 'dark.png' })).toBe('light.png')
+  })
+})
+
+describe('mcpMarkEdgeOf', () => {
+  it('draws the edge only in the theme the server flagged', () => {
+    const icon = { light: 'light.png', dark: 'dark.png', darkEdge: true }
+    expect(mcpMarkEdgeOf({ icon, dark: true })).toBe(true)
+    expect(mcpMarkEdgeOf({ icon, dark: false })).toBe(false)
+  })
+
+  it('draws no edge for an unflagged icon or none at all', () => {
+    expect(mcpMarkEdgeOf({ icon: { light: 'light.png' }, dark: true })).toBe(false)
+    expect(mcpMarkEdgeOf({ icon: undefined, dark: false })).toBe(false)
   })
 })

@@ -4,6 +4,7 @@ import {
   EButtonSize,
   EButtonVariant,
   EFontFamily,
+  EFontWeight,
   ETextRole,
   ETextTone,
   Icon,
@@ -11,6 +12,7 @@ import {
   Text,
   useTheme,
 } from '@dltech/atlas-ui-native'
+import { mcpServerTitleOf } from '@dltech/atlas-core'
 import { space } from '@dltech/atlas-ui/tokens'
 import { EMcpAuthState, type McpRow } from '@dltech/atlas-client/settings'
 import { EMcpTransportKind, type McpOauthServer } from '@dltech/atlas-wire/web'
@@ -76,7 +78,7 @@ const ServerActions = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => {
       })
       return
     }
-    Alert.alert(row.id, row.target, [
+    Alert.alert(mcpServerTitleOf(row.id), row.target, [
       ...(signedIn
         ? [
             {
@@ -96,7 +98,7 @@ const ServerActions = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Actions for ${row.id}`}
+      accessibilityLabel={`Actions for ${mcpServerTitleOf(row.id)}`}
       hitSlop={8}
       onPress={handlePress}
     >
@@ -110,8 +112,8 @@ export const ServerRow = ({ mcp, row }: { mcp: McpControls; row: McpRow }) => (
     <View style={styles.copy}>
       <View style={styles.head}>
         <McpServerMark server={row.id} icon={row.icon} />
-        <Text size={ETextRole.Sm} family={EFontFamily.Mono}>
-          {row.id}
+        <Text size={ETextRole.Sm} weight={EFontWeight.Medium}>
+          {mcpServerTitleOf(row.id)}
         </Text>
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
           {row.kind === EMcpTransportKind.Http ? 'http' : 'stdio'}

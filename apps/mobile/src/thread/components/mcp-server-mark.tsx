@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { EFontWeight, ETextRole, Text, useIsDark, useTheme } from '@dltech/atlas-ui-native'
 
-import { type McpIconUrls, mcpMarkSourceOf } from './mcp-mark-source'
+import { type McpIconUrls, mcpMarkEdgeOf, mcpMarkSourceOf } from './mcp-mark-source'
 
 const SIZE = 16
 const RADIUS = 4
@@ -14,11 +14,7 @@ const Monogram = ({ server }: { server: string }) => {
   return (
     <View
       accessible={false}
-      style={[
-        styles.mark,
-        styles.monogram,
-        { backgroundColor: theme.muted, borderColor: theme.border },
-      ]}
+      style={[styles.mark, styles.monogram, { backgroundColor: theme.muted }]}
     >
       <Text
         size={ETextRole.Xs}
@@ -55,7 +51,9 @@ export const McpServerMark = ({
         onError={() => setFailed(source)}
         style={styles.image}
       />
-      <View pointerEvents="none" style={[styles.edge, { borderColor: theme.border }]} />
+      {mcpMarkEdgeOf({ icon, dark }) ? (
+        <View pointerEvents="none" style={[styles.edge, { borderColor: theme.border }]} />
+      ) : null}
     </View>
   )
 }
@@ -69,7 +67,6 @@ const styles = StyleSheet.create({
   },
   monogram: {
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
   },
   image: {
