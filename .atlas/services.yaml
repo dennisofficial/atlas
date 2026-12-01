@@ -37,6 +37,7 @@ services:
   storybook:
     command: bun run dev --host 0.0.0.0
     cwd: apps/storybook
+    port: 6006
     health: /
     setup:
       - bun install
