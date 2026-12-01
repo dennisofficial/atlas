@@ -189,6 +189,35 @@ describe('turnFoldOf', () => {
     expect(fold?.shownWhenFolded.map((segment) => segment.kind)).toEqual([ESegmentKind.Images])
     expect(fold?.body.length).toBe(3)
   })
+
+  it('keeps the message right after an image in view as its caption', () => {
+    const shot = call('r1', {
+      kind: EToolKind.Read,
+      label: 'shot.png',
+      image: {
+        id: 'r1#image',
+        picture: {
+          kind: 'media',
+          media: { hash: 'f'.repeat(64), mediaType: 'image/png', size: 4, width: 2, height: 2 },
+        },
+        alt: 'shot.png',
+      },
+    })
+    const fold = turnFoldOf(
+      turnOf([
+        user('u1', 0),
+        tools('t1', 5, [shot]),
+        agent('caption', 6),
+        tools('t2', 8),
+        agent('final', 10),
+      ]),
+    )
+
+    expect(fold?.shownWhenFolded.map((segment) => segment.id)).toEqual([
+      'turn:u1:images:t1',
+      'caption',
+    ])
+  })
 })
 
 describe('turnFoldOf files', () => {

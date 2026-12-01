@@ -81,6 +81,15 @@ describe('turnFoldSpanOf', () => {
     ])
   })
 
+  it('keeps the message right after an image in view as its caption', () => {
+    const images: TurnPart = { kind: ETurnPart.Images, at: at(12) }
+
+    expect(
+      spanOf([message(2), work(5), images, message(13), work(15), message(16), message(20)])
+        ?.shownWhenFolded,
+    ).toEqual([2, 3])
+  })
+
   it('never has a negative duration', () => {
     expect(spanOf([work(30), message(10)])?.durationMs).toBe(0)
   })
