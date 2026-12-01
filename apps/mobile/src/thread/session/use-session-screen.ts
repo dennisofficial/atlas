@@ -9,7 +9,6 @@ import type { BootView } from '@dltech/atlas-client/session'
 import type { Attachment } from '@dltech/atlas-core'
 import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 import { randomUUID } from 'expo-crypto'
-import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
@@ -23,8 +22,9 @@ import { queuedTranscriptOf, type QueuedTranscript } from './queued-transcript'
 import { stagedRowsOf, type ThreadView } from './rows'
 import { sessionHeaderOf, type SessionHeader } from './session-header'
 import { sessionStream } from './session-stream'
-import { clientIdOfSend, postStagedSend, settlementOf, type StagedSend } from './staged-send'
+import { clientIdOfSend, postStagedSend, type StagedSend } from './staged-send'
 import { useSession } from './use-session'
+import { useStagedSettlement } from './use-staged-settlement'
 import { useSessionSyncStatus } from './use-session-sync-status'
 import { useSessionNameOf } from './use-session-name-of'
 import { useSessionRows } from './use-session-rows'
@@ -169,30 +169,15 @@ export function useSessionScreen(args: {
     onNotice: setNotice,
   })
 
-  useEffect(() => {
-    if (staged.length === 0) return
-    const settlement = settlementOf({
-      staged,
-      events: snapshot.events,
-      unread,
-      ownedInboxIds: withdraw.ownedInboxIds,
-    })
-    if (
-      settlement.kept.length === staged.length &&
-      settlement.restored.length === 0 &&
-      settlement.notices.length === 0
-    ) {
-      return
-    }
-    setStaged(settlement.kept)
-    if (settlement.restored.length > 0) {
-      restore({
-        text: settlement.restored.map((entry) => entry.text).join('\n\n'),
-        attachments: settlement.restored.flatMap((entry) => [...entry.attachments]),
-      })
-    }
-    if (settlement.notices.length > 0) setNotice(settlement.notices.join('\n'))
-  }, [staged, snapshot.events, unread, withdraw.ownedInboxIds, restore])
+  useStagedSettlement({
+    staged,
+    events: snapshot.events,
+    unread,
+    ownedInboxIds: withdraw.ownedInboxIds,
+    onSettled: setStaged,
+    onRestore: restore,
+    onNotice: setNotice,
+  })
   const queued = useMemo(
     () => queuedTranscriptOf({ snapshot, staged, now, hiddenInboxIds: withdraw.hiddenInboxIds }),
     [snapshot, staged, now, withdraw.hiddenInboxIds],
@@ -249,17 +234,12 @@ export function useSessionScreen(args: {
     if (api !== undefined) sessionStream(api).reconnect()
   }, [api])
 
-  const handleOpenAgent = useCallback(
-    (agentId: string) => router.push(`/agents/${agentId}?sessionId=${sessionId}`),
-    [sessionId],
-  )
   const runFailure = useRunFailure({
     sessionId,
     mainThreadId: summary?.mainThreadId,
     events: snapshot.foldable,
     working: view.working,
     model: commands.model,
-    onOpenAgent: handleOpenAgent,
     onNotice: setNotice,
     send,
   })

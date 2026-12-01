@@ -42,6 +42,11 @@ import type { SessionModelChoice } from './use-session-model-choice'
 
 const COMPACT_TEXT = '/compact'
 
+const openAgentOf =
+  (sessionId: string) =>
+  (agentId: string): void =>
+    router.push(`/agents/${agentId}?sessionId=${sessionId}`)
+
 const openProviders = (): void => router.push('/settings/providers')
 
 export const useRunFailure = (args: {
@@ -50,11 +55,10 @@ export const useRunFailure = (args: {
   events: readonly RecordEvent[]
   working: boolean
   model: SessionModelChoice
-  onOpenAgent: (agentId: string) => void
   onNotice: (text: string) => void
   send: (message: { text: string; attachments: [] }) => Promise<boolean>
 }): RunFailureCardModel | null => {
-  const { sessionId, mainThreadId, events, working, model, onOpenAgent, onNotice, send } = args
+  const { sessionId, mainThreadId, events, working, model, onNotice, send } = args
   const { api } = useAuth()
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const [repairing, setRepairing] = useState(false)
@@ -217,7 +221,7 @@ export const useRunFailure = (args: {
       retry: () => void handleRetry(),
       fixCredential: handleFixCredential,
       switchModel: () => handleSwitchModel(() => void handleRetry()),
-      openAgent: onOpenAgent,
+      openAgent: openAgentOf(sessionId),
       compact: () => void send({ text: COMPACT_TEXT, attachments: [] }),
     }
     return failureCardOf({
@@ -239,7 +243,7 @@ export const useRunFailure = (args: {
     handleRetry,
     handleFixCredential,
     handleSwitchModel,
-    onOpenAgent,
+    sessionId,
     send,
   ])
 }
