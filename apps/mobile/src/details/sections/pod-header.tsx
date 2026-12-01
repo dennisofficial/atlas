@@ -19,6 +19,7 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { ChevronRight, Play, Square } from 'lucide-react-native'
+import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 export type TPodFlags = {
@@ -34,6 +35,7 @@ export const PodHeader = ({
   running,
   shape,
   sizeDisabled,
+  sizeMenu,
   onStart,
   onStop,
   onOpenSize,
@@ -42,6 +44,7 @@ export const PodHeader = ({
   running: boolean
   shape: PodShape
   sizeDisabled: boolean
+  sizeMenu?: ReactNode
   onStart: () => void
   onStop: () => void
   onOpenSize: () => void
@@ -69,21 +72,28 @@ export const PodHeader = ({
           {podStateTextOf(flags)}
         </Text>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Pod size, ${podShapeLabel(shape)}`}
-        accessibilityState={{ disabled: sizeDisabled }}
-        disabled={sizeDisabled}
-        hitSlop={8}
-        onPress={onOpenSize}
-        style={[styles.size, { opacity: sizeDisabled ? 0.5 : 1 }]}
-      >
-        {flags.resizing ? <Spinner color={theme.mutedForeground} /> : null}
-        <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1}>
-          {podShapeLabel(shape)}
-        </Text>
-        <Icon icon={ChevronRight} size={14} color={theme.mutedForeground} />
-      </Pressable>
+      {sizeMenu === undefined ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Pod size, ${podShapeLabel(shape)}`}
+          accessibilityState={{ disabled: sizeDisabled }}
+          disabled={sizeDisabled}
+          hitSlop={8}
+          onPress={onOpenSize}
+          style={[styles.size, { opacity: sizeDisabled ? 0.5 : 1 }]}
+        >
+          {flags.resizing ? <Spinner color={theme.mutedForeground} /> : null}
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1}>
+            {podShapeLabel(shape)}
+          </Text>
+          <Icon icon={ChevronRight} size={14} color={theme.mutedForeground} />
+        </Pressable>
+      ) : (
+        <View style={styles.size}>
+          {flags.resizing ? <Spinner color={theme.mutedForeground} /> : null}
+          {sizeMenu}
+        </View>
+      )}
     </View>
   )
 }
