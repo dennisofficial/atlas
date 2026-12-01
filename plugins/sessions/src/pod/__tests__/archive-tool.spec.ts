@@ -99,28 +99,49 @@ const invoke = async (args: { sessions: PodSessions; input: unknown }) => {
 
 describe('archive_session', () => {
   it('archives the spawned session and says where it went', async () => {
-    const { port, calls } = fakeSessions(async () => ({ archived: true, already: false }))
+    const { port, calls } = fakeSessions(async () => ({
+      archived: true,
+      already: false,
+      title: 'Peer session',
+    }))
 
     const outcome = await invoke({ sessions: port, input: { sessionId: 'p1' } })
 
     expect(calls).toEqual([{ sessionId: 'p1' }])
     expect(outcome).toEqual({
       ok: true,
-      output: { sessionId: 'p1', already: false },
+      output: { sessionId: 'p1', already: false, name: 'Peer session' },
       modelText:
         'Archived session p1. It folds into Done in the sidebar, its pod sleeps, and the operator can unarchive it.',
     })
   })
 
   it('says a session that was already archived stayed archived', async () => {
-    const { port } = fakeSessions(async () => ({ archived: true, already: true }))
+    const { port } = fakeSessions(async () => ({
+      archived: true,
+      already: true,
+      title: 'Peer session',
+    }))
 
     const outcome = await invoke({ sessions: port, input: { sessionId: 'p1' } })
 
     expect(outcome).toEqual({
       ok: true,
-      output: { sessionId: 'p1', already: true },
+      output: { sessionId: 'p1', already: true, name: 'Peer session' },
       modelText: 'Session p1 was already archived.',
+    })
+  })
+
+  it('keeps the id and leaves the name out when the session has no title', async () => {
+    const { port } = fakeSessions(async () => ({ archived: true, already: false, title: null }))
+
+    const outcome = await invoke({ sessions: port, input: { sessionId: 'p1' } })
+
+    expect(outcome).toEqual({
+      ok: true,
+      output: { sessionId: 'p1', already: false },
+      modelText:
+        'Archived session p1. It folds into Done in the sidebar, its pod sleeps, and the operator can unarchive it.',
     })
   })
 

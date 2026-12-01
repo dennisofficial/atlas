@@ -81,6 +81,8 @@ daemon of this pod advertises, such as `mcp.request`; read it at call time, beca
 hello after the first call. `ctx.analytics.capture({event, properties, links})` sends one product event for the
 session's user. The host adds `session_id` and `thread_id`, or with `links: EAnalyticsLinks.Hashed`
 the hashes `session_hash` and `thread_hash`.
+
+`sessions.archive` returns the archived session's `title` on a success, or null when it has none, so a caller can name the session without another read.
 `ctx.view<T>(name)` reads the fold of a host view in constant time and never touches the log. A
 host view is a `PluginViewFold` that a plugin lists in the optional `hostViews` slot (or the core
 lists: `resources` and `latch`, built by `hostViewsOf({ hostViews, resources })`). The host folds

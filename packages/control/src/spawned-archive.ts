@@ -6,7 +6,7 @@ import { archiveIn } from './session-ops'
 import type { SessionBusyRead } from './session-view-read'
 
 export type SpawnedArchive =
-  | { archived: true; archivedAt: string; already: boolean }
+  | { archived: true; archivedAt: string; already: boolean; title: string | null }
   | { refused: string }
 
 const unknownInProject = (sessionId: string): SpawnedArchive => ({
@@ -24,7 +24,7 @@ const stillWorking = (sessionId: string): SpawnedArchive => ({
 const alreadyArchivedOf = (target: ControlSessionRow): SpawnedArchive | undefined =>
   target.archivedAt === null
     ? undefined
-    : { archived: true, archivedAt: target.archivedAt, already: true }
+    : { archived: true, archivedAt: target.archivedAt, already: true, title: target.title }
 
 const spawnerRefusalOf = (args: {
   caller: ControlSessionRow
@@ -86,6 +86,6 @@ export const archiveSpawnedOf = async (params: {
       at,
       senderSessionId: caller.sessionId,
     })
-    return { archived: true, archivedAt: at, already: false }
+    return { archived: true, archivedAt: at, already: false, title: locked?.title ?? null }
   })
 }

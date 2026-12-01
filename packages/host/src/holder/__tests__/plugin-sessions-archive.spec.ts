@@ -67,7 +67,7 @@ describe('podSessionsOf archive', () => {
 
     const archived = await sessions.archive({ sessionId: child.sessionId })
 
-    expect(archived).toEqual({ archived: true, already: false })
+    expect(archived).toEqual({ archived: true, already: false, title: null })
     expect((await plane.readSession({ sessionId: child.sessionId }))?.archivedAt).toBe(T0)
     expect(parked).toEqual([child.sessionId])
   })
@@ -79,6 +79,7 @@ describe('podSessionsOf archive', () => {
     expect(await sessions.archive({ sessionId: child.sessionId })).toEqual({
       archived: true,
       already: false,
+      title: null,
     })
   })
 
@@ -90,6 +91,7 @@ describe('podSessionsOf archive', () => {
     expect(await sessions.archive({ sessionId: child.sessionId })).toEqual({
       archived: true,
       already: true,
+      title: null,
     })
     expect(parked).toEqual([child.sessionId])
   })

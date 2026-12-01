@@ -91,7 +91,7 @@ export const podSessionsOf = (args: {
     const archived = await args.plane.archiveSpawned({ fromSessionId: args.sessionId, sessionId })
     if ('refused' in archived) return { refused: archived.refused }
     if (!archived.already) await args.parkArchived?.({ sessionId })
-    return { archived: true, already: archived.already }
+    return { archived: true, already: archived.already, title: archived.title }
   },
   list: async ({ allProjects, includeArchived }) => {
     const roster = await args.plane.sessionsOf({

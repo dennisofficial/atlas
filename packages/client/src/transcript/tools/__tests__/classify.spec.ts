@@ -439,8 +439,8 @@ describe('what a sub-agent call reads as', () => {
       }),
     )
 
-    expect(named.line).toBe('Messaged Lexer rewrite')
-    expect(unnamed.line).toBe('Messaged parent')
+    expect(named.line).toBe('Messaged "Lexer rewrite"')
+    expect(unnamed.line).toBe('Messaged the parent')
   })
 
   it('says a message to a busy child is waiting rather than running', () => {
@@ -488,21 +488,21 @@ describe('what a sub-agent call reads as', () => {
       aCall({
         name: 'archive_session',
         input: { sessionId: 'p1' },
-        output: { sessionId: 'p1', already: false },
+        output: { sessionId: 'p1', name: 'Parser port', already: false },
       }),
     )
     const already = reading(
       aCall({
         name: 'archive_session',
         input: { sessionId: 'p1' },
-        output: { sessionId: 'p1', already: true },
+        output: { sessionId: 'p1', name: 'Parser port', already: true },
       }),
     )
 
-    expect(archived.line).toBe('Archived p1')
+    expect(archived.line).toBe('Archived "Parser port"')
     expect(archived.note).toBe('done')
     expect(archived.klass).toBe(EToolClass.External)
-    expect(already.line).toBe('Archived p1')
+    expect(already.line).toBe('Archived "Parser port"')
     expect(already.note).toBe('already archived')
   })
 
