@@ -4,11 +4,11 @@ import { Pencil } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 import { toast } from 'sonner'
 
+import { renameSession } from '@dltech/atlas-client/session'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Input } from '@dltech/atlas-ui/components/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@dltech/atlas-ui/components/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@dltech/atlas-ui/components/tooltip'
-import { renameSession } from '@/features/sessions/data/rename-session'
 import { sessionsApi } from '@/features/sessions/data/sessions-api'
 import { messageOf } from '@/features/threads/data/message-of'
 

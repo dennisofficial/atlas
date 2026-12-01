@@ -4,6 +4,8 @@ export type RenameApi = {
   command(input: SessionCommandInput): Promise<SessionCommandOutput>
 }
 
+export const EMPTY_SESSION_NAME = 'A session needs a name'
+
 export const renameSession = async ({
   api,
   sessionId,
@@ -13,5 +15,7 @@ export const renameSession = async ({
   sessionId: string
   name: string
 }): Promise<void> => {
-  await api.command({ sessionId, name: 'rename', args: { name } })
+  const trimmed = name.trim()
+  if (trimmed.length === 0) throw new Error(EMPTY_SESSION_NAME)
+  await api.command({ sessionId, name: 'rename', args: { name: trimmed } })
 }

@@ -4,12 +4,19 @@ import { Button, ContextMenu, Host, RNHostView } from '@expo/ui/swift-ui'
 import { StyleSheet, View } from 'react-native'
 
 import { archiveMenuItemOf } from './archive-menu-item'
+import { renameMenuItemOf } from './rename-menu-item'
 import type { TSessionRowMenuProps } from './session-row-menu-props'
 
-export const SessionRowMenu = ({ archived, onArchive, children }: TSessionRowMenuProps) => {
+export const SessionRowMenu = ({
+  archived,
+  onArchive,
+  onRename,
+  children,
+}: TSessionRowMenuProps) => {
   const theme = useTheme()
   const dark = useIsDark()
-  const item = archiveMenuItemOf(archived)
+  const archive = archiveMenuItemOf(archived)
+  const rename = renameMenuItemOf()
   return (
     <Host colorScheme={dark ? 'dark' : 'light'} matchContents={{ vertical: true }}>
       <ContextMenu>
@@ -19,7 +26,8 @@ export const SessionRowMenu = ({ archived, onArchive, children }: TSessionRowMen
           </RNHostView>
         </ContextMenu.Trigger>
         <ContextMenu.Items>
-          <Button label={item.label} systemImage={item.systemImage} onPress={onArchive} />
+          <Button label={rename.label} systemImage={rename.systemImage} onPress={onRename} />
+          <Button label={archive.label} systemImage={archive.systemImage} onPress={onArchive} />
         </ContextMenu.Items>
       </ContextMenu>
     </Host>

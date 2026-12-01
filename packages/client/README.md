@@ -29,7 +29,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/channel`                  | The pod delta channel type, the frame codecs and the tool requests.                                                                                                           |
 | `@dltech/atlas-client/chat`                     | The chat transport, the step chunks and the step messages.                                                                                                                    |
 | `@dltech/atlas-client/crew`                     | The crew readout, the sub-agent state and the background work.                                                                                                                |
-| `@dltech/atlas-client/session`                  | The session create input, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.                |
+| `@dltech/atlas-client/session`                  | The session create input, the rename, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.    |
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                             |
@@ -346,6 +346,12 @@ The headless client library that web, the TUI and the mobile app share.
 - `summarisePointsOf(events)`, `summariseCopyOf(pick)`, `requestSummarise(args)`: the messages a
   summary can reach up to, the confirm copy, and the queued command. `SummariseApi`,
   `SummariseCopy`: the types.
+
+### Rename a session
+
+- `renameSession({ api, sessionId, name })`: sends the `rename` control command with the trimmed
+  name. It rejects a name that holds only whitespace, before it calls the API. The API enforces the
+  name length. `RenameApi` is the command port, and `EMPTY_SESSION_NAME` is the refusal text.
 
 ### Resume a stopped turn
 
