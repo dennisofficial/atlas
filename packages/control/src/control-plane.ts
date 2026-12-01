@@ -344,6 +344,7 @@ export class ControlPlane {
     brief?: string | undefined
     nested?: boolean | undefined
     files?: readonly SpawnFile[] | undefined
+    projectId?: string | undefined
   }): Promise<{ inboxId: number | null; already: boolean } | { refused: string }> {
     return this.store.transact(async (tx) => {
       const spawner = await tx.readSession({

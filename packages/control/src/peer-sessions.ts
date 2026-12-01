@@ -27,6 +27,17 @@ const spawnRefusalOf = (params: {
     ? undefined
     : `the session ${params.sessionId} already exists and this session did not create it`
 
+const spawnProjectRefusalOf = async (params: {
+  tx: ControlTx
+  spawner: ControlSessionRow
+  projectId: string | null
+}): Promise<string | undefined> => {
+  if (params.projectId === null || params.projectId === params.spawner.projectId) return undefined
+  const owner = await params.tx.readProjectOwner({ projectId: params.projectId })
+  if (owner === params.spawner.userId) return undefined
+  return `there is no project ${params.projectId}. Find project ids with list_sessions and allProjects: true.`
+}
+
 export const spawnBriefClientIdOf = (sessionId: string): string => `spawn-brief:${sessionId}`
 
 const SPAWN_RECEIPT_NAMESPACE = 'spawn'
@@ -54,12 +65,16 @@ export const spawnPeerIn = async (params: {
   brief?: string | undefined
   nested?: boolean | undefined
   files?: readonly SpawnFile[] | undefined
+  projectId?: string | undefined
   at: string
 }): Promise<{ inboxId: number | null; already: boolean } | PeerRefusal> => {
   const { tx, spawner } = params
   const files = params.files ?? []
   const refusal = spawnFilesRefusalOf(files)
   if (refusal !== null) return { refused: refusal }
+  const projectId = params.projectId ?? spawner.projectId
+  const projectRefusal = await spawnProjectRefusalOf({ tx, spawner, projectId })
+  if (projectRefusal !== undefined) return { refused: projectRefusal }
   let existing = await tx.readSession({ sessionId: params.sessionId })
   if (existing !== undefined) {
     const refused = spawnRefusalOf({ existing, sessionId: params.sessionId, spawner })
@@ -82,7 +97,7 @@ export const spawnPeerIn = async (params: {
       tx,
       sessionId: params.sessionId,
       userId: spawner.userId,
-      projectId: spawner.projectId,
+      projectId,
       ...(params.model === undefined ? {} : { model: params.model }),
       ...(params.title === undefined ? {} : { title: params.title }),
       mainThreadId: params.mainThreadId,
@@ -218,9 +233,6 @@ export const sessionsOfIn = async (params: {
     ...(params.includeArchived ? {} : { liveOnly: true }),
     limit: 100,
   })
-  const projectIds = [params.session.projectId, ...sessions.map((row) => row.projectId)].filter(
-    (id): id is string => id !== null,
-  )
-  const projectNames = await params.tx.readProjectNames({ projectIds: [...new Set(projectIds)] })
+  const projectNames = await params.tx.readOwnedProjects({ userId: params.session.userId })
   return { sessions, projectNames }
 }

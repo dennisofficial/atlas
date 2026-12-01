@@ -19,6 +19,13 @@ const inputSchema = z.strictObject({
   title: z.string().min(1).optional(),
   brief: z.string().min(1).optional(),
   files: z.array(z.string().min(1)).max(SPAWN_FILES_MAX_COUNT).optional(),
+  projectId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'The project to create it in, from list_sessions with allProjects: true. Default: this project.',
+    ),
 })
 
 const description = [
@@ -28,7 +35,8 @@ const description = [
   'of what it knows of this session. You are not responsible for it, and it reports to no one.',
   '`files` names files under $ATLAS_CONTEXT_DIR, text or binary such as screenshots. They are',
   'copied once into its own context folder before its first turn, so it can open them by name,',
-  'and they stay its own copies to edit.',
+  'and they stay its own copies to edit. It starts in this session’s project unless `projectId`',
+  'names another of the operator’s projects; set it only when the work belongs to that project.',
 ].join(' ')
 
 const modelTextOf = (args: {
@@ -70,6 +78,7 @@ export class SpawnSessionTool extends SchemaTool<typeof inputSchema> {
         brief: input.brief,
         nested: false,
         ...(files === undefined ? {} : { files }),
+        ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
       })
       return {
         ok: true,

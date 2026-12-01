@@ -104,7 +104,8 @@ describe('list_sessions', () => {
       briefOf({ sessionId: 'h1', title: 'home', project: null, spawnedBy: null }),
       briefOf({ sessionId: 'c2', title: 'nameless', project: { projectId: 'proj-3', name: null } }),
     ]
-    const sessions = fakeSessions({ briefs })
+    const empty = { projectId: 'proj-4', name: 'dennis-eos' }
+    const sessions = fakeSessions({ briefs, projects: [ATLAS, compNeo, empty] })
     const { ctx } = rig(sessions.port)
     const outcome = await invoke({ ctx, name: 'list_sessions', input: { allProjects: true } })
     expect(sessions.calls).toEqual([
@@ -114,10 +115,10 @@ describe('list_sessions', () => {
       [
         'Sessions of every project, newest first, grouped by project, teammates under their spawner:',
         '',
-        'Project comp-neo',
+        'Project comp-neo (proj-2)',
         'c1  launch  idle',
         '',
-        'Project atlas  this project',
+        'Project atlas (proj-1)  this project',
         's0  here  idle  current',
         '',
         'No project',
@@ -125,6 +126,9 @@ describe('list_sessions', () => {
         '',
         'Project proj-3',
         'c2  nameless  idle  teammate of s1',
+        '',
+        'Project dennis-eos (proj-4)',
+        'no sessions',
         '',
         'Pass includeArchived: true to list archived sessions too.',
       ].join('\n'),

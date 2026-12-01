@@ -39,8 +39,11 @@ export class MemoryTestControls {
     if (row !== undefined) row.deletedAt = new Date().toISOString()
   }
 
-  setProjectName(params: { projectId: string; name: string }): void {
-    this.stateOf().projectNames.set(params.projectId, params.name)
+  setProject(params: { projectId: string; name: string; ownerUserId: string }): void {
+    this.stateOf().projects.set(params.projectId, {
+      name: params.name,
+      ownerUserId: params.ownerUserId,
+    })
   }
 
   setPrState(row: PrStateRow): void {

@@ -37,7 +37,7 @@ const conformanceParams = {
   changes: async (sessionId: string) => store.changesOf(sessionId),
   seedPrState: async (row: PrStateRow) => store.setPrState(row),
   seedProject: async (project: { projectId: string; name: string }) =>
-    store.setProjectName(project),
+    store.setProject({ ...project, ownerUserId: 'user-1' }),
   nextHostId: async () => store.nextHostId(),
   holdPresence: async (hostId: number) => {
     store.markHostPresent(hostId)

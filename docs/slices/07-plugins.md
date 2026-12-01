@@ -399,7 +399,8 @@ Done.
 
 **Settled 2026-11-09 (the open questions above).**
 - **`spawn_session` creates an ordinary session, always.** It is the same as creating a session in
-  the UI — its **own sandbox and a fresh clone**, the spawner's project, its own lifecycle, no tie
+  the UI — its **own sandbox and a fresh clone**, the spawner's project unless `projectId` names
+  another project the operator owns (2026-12-01), its own lifecycle, no tie
   beyond the provenance link — because a session created by another session is a session, not a
   second kind of session sharing a sandbox. `spawnedBySessionId` is provenance that enters the
   sidebar nesting and the child's prompt; it grants or restricts nothing. A spawned session that

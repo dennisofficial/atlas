@@ -230,17 +230,29 @@ describe('podSessionsOf', () => {
 
   it('names the projects and lists other projects only when asked', async () => {
     const { store, plane, sessions } = await rig()
-    store.setProjectName({ projectId: 'p1', name: 'atlas' })
-    store.setProjectName({ projectId: 'p2', name: 'comp-neo' })
+    store.setProject({ projectId: 'p1', name: 'atlas', ownerUserId: 'u1' })
+    store.setProject({ projectId: 'p2', name: 'comp-neo', ownerUserId: 'u1' })
     await plane.createSession({ ...OTHER, projectId: 'p2' })
     const scoped = await sessions.list({ allProjects: false, includeArchived: true })
     expect(scoped.project).toEqual({ projectId: 'p1', name: 'atlas' })
+    expect(scoped.projects).toEqual([
+      { projectId: 'p1', name: 'atlas' },
+      { projectId: 'p2', name: 'comp-neo' },
+    ])
     expect(scoped.sessions.map((brief) => brief.sessionId)).toEqual([SPAWNER.sessionId])
     const every = await sessions.list({ allProjects: true, includeArchived: true })
     expect(every.sessions.find((brief) => brief.sessionId === OTHER.sessionId)?.project).toEqual({
       projectId: 'p2',
       name: 'comp-neo',
     })
+  })
+
+  it('spawns into another project of the same user', async () => {
+    const { store, plane, sessions } = await rig()
+    store.setProject({ projectId: 'p2', name: 'comp-neo', ownerUserId: 'u1' })
+    const spawned = await sessions.spawn({ nested: false, projectId: 'p2' })
+    expect((await plane.readSession({ sessionId: spawned.sessionId }))?.projectId).toBe('p2')
+    await expect(sessions.spawn({ projectId: 'p9' })).rejects.toThrow('there is no project p9')
   })
 
   it('leaves archived sessions out unless asked for them', async () => {

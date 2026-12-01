@@ -15,6 +15,7 @@ export type SessionBrief = {
 
 export type SessionRoster = {
   project: SessionProject | null
+  projects: readonly SessionProject[]
   sessions: readonly SessionBrief[]
 }
 
@@ -28,6 +29,7 @@ export type PodSessions = {
     brief?: string | undefined
     nested?: boolean | undefined
     files?: readonly SpawnFile[] | undefined
+    projectId?: string | undefined
   }): Promise<SpawnedSession>
   list(args: { allProjects: boolean; includeArchived: boolean }): Promise<SessionRoster>
   teammates(): Promise<readonly SessionBrief[]>
@@ -38,7 +40,7 @@ export const EMPTY_SESSIONS: PodSessions = Object.freeze({
   spawn: async () => {
     throw new Error('this session cannot spawn sessions')
   },
-  list: async () => ({ project: null, sessions: [] }),
+  list: async () => ({ project: null, projects: [], sessions: [] }),
   teammates: async () => [],
   archive: async () => ({ refused: 'this session cannot archive sessions' }),
 })
