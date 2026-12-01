@@ -14,7 +14,9 @@ export function bashDescription({
   maximumTimeoutMs: number
 }): string {
   return [
-    'Run a command in bash. Every call starts in the project directory. To run elsewhere, pass workdir rather',
+    'Run a program: tests, builds, git, package managers. Do not use bash to read, search, create or',
+    'change files. Use read, grep, glob, write, edit and multi_edit for that.',
+    'Every call starts in the project directory. To run elsewhere, pass workdir rather',
     'than opening with cd. Nothing carries between calls: a shell variable, a background job or a cd dies',
     'with the call. stdout and stderr come back as one string, all of stdout first, and only the tail is kept',
     'past the cap. A non-zero exit reports its code. A call waits',
@@ -32,7 +34,7 @@ export function bashDescription({
     `${ATLAS_SESSION_DIR_ENV} and ${ATLAS_CONTEXT_DIR_ENV} name`,
     `the session directories shared by the session, its sub-agents and its teammates.`,
     `${ATLAS_THREAD_DIR_ENV} names the thread directory private to the calling thread.`,
-    `Put scratch files, probes and one-off downloads in $${ATLAS_SESSION_DIR_ENV}/scratch, never loose in the Atlas home directory.`,
+    `Create a scratch file with the write tool in $${ATLAS_SESSION_DIR_ENV}/scratch, never loose in the Atlas home directory.`,
     'Commands that wait idly - sleeps, poll loops, foreground watches, do-nothing ticks - are refused.',
     'shell_output reads a shell that will not end on its own. shell_list shows what is running.',
   ].join(' ')
