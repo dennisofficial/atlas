@@ -1,5 +1,5 @@
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
-import { killWorkloadBox, workloadCommand } from '@dltech/atlas-sandbox'
+import { killWorkloadBox, removeWorkloadBox, workloadCommand } from '@dltech/atlas-sandbox'
 
 import type { DaemonOpsDeps } from '../deps'
 
@@ -52,10 +52,10 @@ export const spawnPty = (args: {
   onChunk(bytes: Uint8Array): void
 }): SpawnedTerminal => {
   const env = terminalEnv(args.deps.env)
-  const command = workloadCommand({ cmd: [shellOf(env)], cwd: args.cwd, env })
+  const launch = workloadCommand({ cmd: [shellOf(env)], cwd: args.cwd, env })
   let child: ReturnType<typeof Bun.spawn>
   try {
-    child = Bun.spawn(command, {
+    child = Bun.spawn(launch.cmd, {
       ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
       env,
       terminal: {
@@ -90,7 +90,8 @@ export const spawnPty = (args: {
   }
   void child.exited.then(() => {
     killGroup('SIGKILL')
-    killWorkloadBox({ pid: child.pid, env })
+    killWorkloadBox({ pid: child.pid, nonce: launch.boxNonce, env })
+    removeWorkloadBox({ pid: child.pid, nonce: launch.boxNonce, env })
   })
   let killing = false
   return {

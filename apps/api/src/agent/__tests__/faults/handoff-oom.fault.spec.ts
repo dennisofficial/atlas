@@ -8,7 +8,7 @@ import type { HostProcess } from '../../testing/fault-rig'
 const CALL_ID = 'c1'
 const KILLS = 3
 
-const OOM_EVENTS = `printf 'oom 1\\noom_kill ${KILLS}\\n' > "$ATLAS_WORKLOAD_CGROUP/w-$$/memory.events"`
+const OOM_EVENTS = `printf 'oom 1\\noom_kill ${KILLS}\\n' > "$(echo "$ATLAS_WORKLOAD_CGROUP"/w-$$-*)/memory.events"`
 
 const dispatchesOf = async (ctx: HandoffContext) =>
   (await ctx.events()).filter((row) => row.type === 'tool-dispatched' && callIdOf(row) === CALL_ID)

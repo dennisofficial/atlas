@@ -18,6 +18,7 @@ import {
   killWorkloadBox,
   memoryMaxFor,
   prepareWorkloadCgroups,
+  removeWorkloadBox,
   sweepIdleWorkloadBoxes,
 } from '../workload-cgroups'
 
@@ -213,20 +214,65 @@ describe('sweepIdleWorkloadBoxes', () => {
 })
 
 describe('killWorkloadBox', () => {
-  it('writes 1 to the box cgroup.kill when the split exists', () => {
-    const dir = join(root, 'atlas-work', 'w-42')
+  const env = (): Record<string, string> => ({ ATLAS_WORKLOAD_CGROUP: join(root, 'atlas-work') })
+
+  it('writes 1 to the cgroup.kill of the box with that pid and nonce', () => {
+    const dir = join(root, 'atlas-work', 'w-42-abc123')
     mkdirSync(dir, { recursive: true })
 
-    killWorkloadBox({ pid: 42, env: { ATLAS_WORKLOAD_CGROUP: join(root, 'atlas-work') } })
+    killWorkloadBox({ pid: 42, nonce: 'abc123', env: env() })
 
     expect(readFileSync(join(dir, 'cgroup.kill'), 'utf8')).toBe('1')
   })
 
+  it('never touches a box that has the same pid and another nonce', () => {
+    const foreign = join(root, 'atlas-work', 'w-42-ffffff')
+    mkdirSync(foreign, { recursive: true })
+
+    killWorkloadBox({ pid: 42, nonce: 'abc123', env: env() })
+
+    expect(existsSync(join(foreign, 'cgroup.kill'))).toBe(false)
+  })
+
   it('does nothing without the split and swallows write errors', () => {
-    expect(() => killWorkloadBox({ pid: 42, env: {} })).not.toThrow()
+    expect(() => killWorkloadBox({ pid: 42, nonce: 'abc123', env: {} })).not.toThrow()
     expect(() =>
-      killWorkloadBox({ pid: 42, env: { ATLAS_WORKLOAD_CGROUP: join(root, 'missing') } }),
+      killWorkloadBox({
+        pid: 42,
+        nonce: 'abc123',
+        env: { ATLAS_WORKLOAD_CGROUP: join(root, 'missing') },
+      }),
     ).not.toThrow()
     expect(existsSync(join(root, 'atlas-work'))).toBe(false)
+  })
+})
+
+describe('removeWorkloadBox', () => {
+  const env = (): Record<string, string> => ({ ATLAS_WORKLOAD_CGROUP: join(root, 'atlas-work') })
+
+  it('removes the box of that pid and nonce when it is empty', () => {
+    const dir = join(root, 'atlas-work', 'w-42-abc123')
+    const foreign = join(root, 'atlas-work', 'w-42-ffffff')
+    mkdirSync(dir, { recursive: true })
+    mkdirSync(foreign, { recursive: true })
+
+    removeWorkloadBox({ pid: 42, nonce: 'abc123', env: env() })
+
+    expect(existsSync(dir)).toBe(false)
+    expect(existsSync(foreign)).toBe(true)
+  })
+
+  it('keeps a box that a survivor still holds', () => {
+    const dir = join(root, 'atlas-work', 'w-42-abc123')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'cgroup.procs'), '77\n')
+
+    expect(() => removeWorkloadBox({ pid: 42, nonce: 'abc123', env: env() })).not.toThrow()
+
+    expect(existsSync(dir)).toBe(true)
+  })
+
+  it('does nothing without the split', () => {
+    expect(() => removeWorkloadBox({ pid: 42, nonce: 'abc123', env: {} })).not.toThrow()
   })
 })

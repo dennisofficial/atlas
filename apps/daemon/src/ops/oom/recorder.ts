@@ -3,7 +3,6 @@ import { basename } from 'node:path'
 import { EOomScope, type OomMemory } from '@dltech/atlas-core'
 import type { DaemonEvent } from '@dltech/atlas-protocol'
 
-import { boxOomKillCount } from '../../process/managed'
 import type { DaemonOpsDeps } from '../deps'
 import { OomJournal } from './journal'
 import { commandLimitBytesOf, oomMemoryOf } from './memory'
@@ -21,7 +20,7 @@ const SCRIPT_SHELLS = new Set(['bash', 'dash', 'ksh', 'sh', 'zsh'])
 export type OomRecorder = {
   journal: OomJournal
   command(args: {
-    pid: number
+    processes: number
     command: string
     publish: (event: DaemonEvent) => void
   }): OomMemory | null
@@ -50,7 +49,7 @@ export const createOomRecorder = (args: {
   let watcher: PodOomWatcher | null = null
 
   const command: OomRecorder['command'] = (request) => {
-    const processes = boxOomKillCount({ pid: request.pid, env: args.env })
+    const { processes } = request
     if (processes < 1) return null
     const memory = oomMemoryOf(args.env)
     if (memory === null) return null

@@ -34,4 +34,4 @@ export const expectedMemory = (): { commandLimitBytes: number; podBytes: number 
 })
 
 export const writeOomEvents = (kills: number): string =>
-  `printf 'oom 1\\noom_kill ${kills}\\n' > "$ATLAS_WORKLOAD_CGROUP/w-$$/memory.events"`
+  `printf 'oom 1\\noom_kill ${kills}\\n' > "$(echo "$ATLAS_WORKLOAD_CGROUP"/w-$$-*)/memory.events"`

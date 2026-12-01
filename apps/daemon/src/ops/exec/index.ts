@@ -134,7 +134,7 @@ export const execGroup =
               if (ended.oom) {
                 ctx.publish({ type: 'exec.oom-kill', key: ctx.key })
                 memory = oomRecorderOf(deps).command({
-                  pid: child.pid,
+                  processes: ended.oomKills,
                   command: commandNameOf(op.argv),
                   publish: ctx.publish,
                 })

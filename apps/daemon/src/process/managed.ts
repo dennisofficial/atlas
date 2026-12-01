@@ -1,8 +1,12 @@
 import { readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 
 import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
-import { WORKLOAD_CGROUP_ENV, killWorkloadBox, workloadCommand } from '@dltech/atlas-sandbox'
+import {
+  killWorkloadBox,
+  removeWorkloadBox,
+  workloadBoxDir,
+  workloadCommand,
+} from '@dltech/atlas-sandbox'
 
 const KILL_GRACE_MS = 2000
 const PIPE_DRAIN_MS = 1000
@@ -11,6 +15,7 @@ export type ManagedExit = {
   exitCode: number | null
   signal: string | null
   oom: boolean
+  oomKills: number
 }
 
 type OutputHandler = (bytes: Uint8Array) => void
@@ -48,12 +53,13 @@ const signalGroup = (args: { pid: number; signal: NodeJS.Signals }): void => {
 
 export const boxOomKillCount = (args: {
   pid: number
+  boxNonce: string
   env: Record<string, string | undefined>
 }): number => {
-  const workGroup = args.env[WORKLOAD_CGROUP_ENV]
-  if (workGroup === undefined || workGroup === '') return 0
+  const box = workloadBoxDir({ pid: args.pid, nonce: args.boxNonce, env: args.env })
+  if (box === null) return 0
   try {
-    const events = readFileSync(join(workGroup, `w-${args.pid}`, 'memory.events'), 'utf8')
+    const events = readFileSync(`${box}/memory.events`, 'utf8')
     const match = /^oom_kill\s+(\d+)$/m.exec(events)
     if (match?.[1] === undefined) return 0
     const kills = Number(match[1])
@@ -92,17 +98,26 @@ export class ManagedProcess {
   private readonly child: Bun.Subprocess<'ignore' | 'pipe', 'pipe', 'pipe'>
   private readonly env: Record<string, string | undefined>
   private readonly input: Bun.FileSink | null
+  private readonly boxNonce: string
+  private readonly oomBaseline: number
 
   private constructor(args: {
     child: Bun.Subprocess<'ignore' | 'pipe', 'pipe', 'pipe'>
     input: Bun.FileSink | null
     env: Record<string, string | undefined>
+    boxNonce: string
     onStdout: OutputHandler
     onStderr: OutputHandler
   }) {
     this.child = args.child
     this.input = args.input
     this.env = args.env
+    this.boxNonce = args.boxNonce
+    this.oomBaseline = boxOomKillCount({
+      pid: args.child.pid,
+      boxNonce: args.boxNonce,
+      env: args.env,
+    })
     this.pumps = Promise.all([
       pump({ stream: args.child.stdout, onOutput: args.onStdout, readers: this.readers }),
       pump({ stream: args.child.stderr, onOutput: args.onStderr, readers: this.readers }),
@@ -118,8 +133,9 @@ export class ManagedProcess {
     input?: boolean | undefined
   }): ManagedProcess {
     try {
+      const launch = workloadCommand({ cmd: args.cmd, cwd: args.cwd, env: args.env })
       const options = {
-        cmd: workloadCommand({ cmd: args.cmd, cwd: args.cwd, env: args.env }),
+        cmd: launch.cmd,
         ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
         env: args.env,
         stdout: 'pipe',
@@ -132,6 +148,7 @@ export class ManagedProcess {
         child,
         input: piped?.stdin ?? null,
         env: args.env,
+        boxNonce: launch.boxNonce,
         onStdout: args.onStdout,
         onStderr: args.onStderr,
       })
@@ -189,16 +206,22 @@ export class ManagedProcess {
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), PIPE_DRAIN_MS)),
     ])
     if (!drained) for (const cancel of this.readers) cancel()
-    const oomKills = boxOomKillCount({ pid: this.child.pid, env: this.env })
+    const oomKills = Math.max(
+      0,
+      boxOomKillCount({ pid: this.child.pid, boxNonce: this.boxNonce, env: this.env }) -
+        this.oomBaseline,
+    )
+    removeWorkloadBox({ pid: this.child.pid, nonce: this.boxNonce, env: this.env })
     return {
       exitCode: this.child.exitCode,
       signal: this.child.signalCode === null ? null : String(this.child.signalCode),
       oom: oomKills > 0,
+      oomKills,
     }
   }
 
   private killGroupNow(): void {
     signalGroup({ pid: this.child.pid, signal: 'SIGKILL' })
-    killWorkloadBox({ pid: this.child.pid, env: this.env })
+    killWorkloadBox({ pid: this.child.pid, nonce: this.boxNonce, env: this.env })
   }
 }

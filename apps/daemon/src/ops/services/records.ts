@@ -80,7 +80,7 @@ const settleExit = (args: {
   const info = args.record.info
   const memory = args.exit.oom
     ? oomRecorderOf(args.table.deps).command({
-        pid: info.pid,
+        processes: args.exit.oomKills,
         command: info.command,
         publish: args.table.publish,
       })

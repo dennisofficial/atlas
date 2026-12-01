@@ -219,7 +219,7 @@ export class ShellsRegistry {
         const memory: OomMemory | null =
           exit.oom && shell !== undefined
             ? oomRecorderOf(this.deps).command({
-                pid: args.process.pid,
+                processes: exit.oomKills,
                 command: shell.command,
                 publish: (event) => this.publish(event),
               })
