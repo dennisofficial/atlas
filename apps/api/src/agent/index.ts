@@ -54,6 +54,7 @@ export { podResizerOf, type SandboxResizer } from '@dltech/atlas-pods/sandbox/sa
 export { podOpsOf, type PodOps } from './host/pod-ops'
 export { JsonLog } from './host/json-log'
 export { podResizeOnIdleOf } from './host/pod-resize-on-idle.port'
+export { viewCatchUpFailureLogOf } from './host/view-catch-up-failure'
 export type { TerminalDemand } from '@dltech/atlas-host'
 export {
   OperatorAnswerService,

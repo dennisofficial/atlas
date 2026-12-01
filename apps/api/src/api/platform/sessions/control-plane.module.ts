@@ -13,6 +13,7 @@ import {
   analyticsAppendHook,
   diagramRepairerOf,
   podResizeOnIdleOf,
+  viewCatchUpFailureLogOf,
 } from '../../../agent'
 import { EnvService } from '../../../_core/config/env/env.service'
 import { JobsProjectDispatcher } from '../../../_core/ports/job-dispatcher'
@@ -61,6 +62,7 @@ export const controlPlaneProvider: Provider = {
   ): ControlPlane =>
     new ControlPlane({
       store: new PostgresControlStore(db),
+      onViewCatchUpFailure: viewCatchUpFailureLogOf(new JsonLog()),
       eventSchema: eventSchemaOf(registeredPlugins),
       pluginViews: composedPlugins.views,
       appendHooks: [...composedPlugins.control.hooks, analyticsAppendHook(analytics)],

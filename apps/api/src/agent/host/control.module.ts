@@ -18,6 +18,7 @@ import { JobsProjectDispatcher } from '../../_core/ports/job-dispatcher'
 import { composedPluginsOf, controlEventSchema } from '../registered-plugins'
 import { FollowStack } from './follow-stack'
 import { podResizeOnIdleOf } from './pod-resize-on-idle.port'
+import { viewCatchUpFailureLogOf } from './view-catch-up-failure'
 import {
   AGENT_HOST_ENV,
   CONTROL_PLANE,
@@ -47,6 +48,7 @@ const controlPlaneProvider: Provider = {
       appendHooks: [...composedPlugins.control.hooks, analyticsAppendHook(analytics)],
       viewHooks: [podResizeOnIdleOf({ dispatcher, log })],
       targetStates: githubAppTargetStatesOf(env.githubApp),
+      onViewCatchUpFailure: viewCatchUpFailureLogOf(log),
     })
   },
   inject: [DB, PRODUCT_ANALYTICS, AGENT_HOST_ENV, JobsProjectDispatcher, LOG],

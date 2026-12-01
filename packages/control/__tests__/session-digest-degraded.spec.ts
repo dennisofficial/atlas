@@ -13,7 +13,7 @@ import {
 import { ControlPlane } from '../src'
 import { LeaseOps } from '../src/lease-ops'
 import type { ControlTx, SessionDigestRow } from '../src/port'
-import { EStaleDigestViews, withDigestViews } from '../src/session-digest-view'
+import { withDigestViews } from '../src/session-digest-view'
 import { InMemoryControlStore } from '../src/testing/memory'
 
 const NOW = '2026-11-06T12:00:00.000Z'
@@ -90,7 +90,6 @@ const setup = async () => {
         rows: args.rows(await tx.listSessionDigests({ userId: USER, limit: 10 })),
         now: NOW,
         withView: true,
-        staleViews: EStaleDigestViews.CatchUpInline,
       })
       return read.digests
     })

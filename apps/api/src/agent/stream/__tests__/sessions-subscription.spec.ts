@@ -10,7 +10,7 @@ import {
 
 import type { SessionRow } from '../session-entry'
 import type { SubscriptionSession } from '../subscription-port'
-import { FollowRig, OWNER, SESSION } from './follow-rig'
+import { FollowRig, OWNER, SESSION, THREAD, said } from './follow-rig'
 import { until } from './until'
 
 const AT = '2026-11-02T12:00:00.000Z'
@@ -167,6 +167,27 @@ describe('sessions subscription', () => {
     await rig.plane.titleUntitledSession({ sessionId: SESSION, title: 'Quiet' })
     await rig.settled()
     expect(rig.digestReads).toBe(0)
+  })
+
+  it('answers the snapshot with no view while a stale session catches up, then pushes the view', async () => {
+    await rig.append([said('hello')])
+    await rig.store.transact((tx) =>
+      tx.writeSessionView({
+        sessionId: SESSION,
+        threadId: THREAD,
+        atSeq: 1,
+        foldKey: 'retired',
+        state: '{}',
+      }),
+    )
+    await listen()
+    expect(Object.hasOwn(onlyRow(), 'status')).toBe(false)
+    await rig.plane.viewCatchUpIdle()
+    await until(() => rig.frames('upsert').length === 1, 'catch-up upsert')
+    expect(rig.frames('upsert')[0]?.row).toMatchObject({
+      sessionId: SESSION,
+      status: { state: expect.any(String) },
+    })
   })
 
   it('upserts a session created for the user', async () => {

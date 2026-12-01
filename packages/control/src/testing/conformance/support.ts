@@ -10,6 +10,7 @@ import {
 } from '@dltech/atlas-core'
 
 import type { AppendHook } from '../../append-hooks'
+import type { ViewCatchUpFailure } from '../../digest-catch-up'
 import { ControlPlane } from '../../control-plane'
 import type { z } from 'zod'
 
@@ -32,6 +33,7 @@ export function makeHarness(
     pluginViews?: readonly PluginViewFold[] | undefined
     appendHooks?: readonly AppendHook[] | undefined
     viewHooks?: readonly ViewChangeHook[] | undefined
+    onViewCatchUpFailure?: ((failure: ViewCatchUpFailure) => void) | undefined
   },
 ): Harness {
   let now = T0
@@ -42,6 +44,7 @@ export function makeHarness(
     pluginViews: options?.pluginViews,
     appendHooks: options?.appendHooks,
     viewHooks: options?.viewHooks,
+    onViewCatchUpFailure: options?.onViewCatchUpFailure,
   })
   return { plane, setNow: (iso) => (now = iso) }
 }

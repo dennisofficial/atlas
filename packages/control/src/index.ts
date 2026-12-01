@@ -135,6 +135,7 @@ export type {
 export { emptyDigestTimings } from './session-digest-view'
 export type { MarkReadSnapshot } from './digest-reads'
 export type { DigestPhases, DigestTimings } from './session-digest-view'
+export type { ViewCatchUpFailure } from './digest-catch-up'
 export { sandboxRunRecorderOf, sumCompute } from './sandbox-runs'
 export type {
   CloseSandboxRunParams,
