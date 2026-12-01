@@ -5,7 +5,7 @@ import { chainEvents, toRunId, toThreadId, type RecordEventBody } from '@dltech/
 import { ControlPlane } from '../src'
 import { LeaseOps } from '../src/lease-ops'
 import type { SessionViewRow } from '../src/port'
-import { withDigestViews } from '../src/session-digest-view'
+import { emptyDigestTimings, withDigestViews } from '../src/session-digest-view'
 import { InMemoryControlStore } from '../src/testing/memory'
 
 const NOW = '2026-12-01T00:00:00.000Z'
@@ -117,8 +117,44 @@ describe('a list with an unreadable stale view', () => {
     }))
   })
 
-  it('fails closed when the stored view belongs to another thread', async () => {
-    await expectBadNullAndGoodReadable((view) => ({ ...view, threadId: 'another-thread' }))
+  it('repairs a view that belongs to another thread from the requested thread log', async () => {
+    const { store, plane } = await seeded()
+    await store.transact(async (tx) => {
+      const view = await tx.readSessionView(BAD)
+      if (view === undefined) throw new Error('no stored view')
+      await tx.writeSessionView({ ...view, threadId: `${GOOD}-thread` })
+    })
+    const announced = store.changesOf(BAD).length
+    const listed = async () => {
+      const timings = emptyDigestTimings()
+      const digests = await plane.listSessionDigests({
+        userId: USER,
+        limit: 10,
+        withView: true,
+        timings,
+      })
+      return { digests, staleRows: timings.staleRows }
+    }
+
+    const first = await listed()
+    expect(first.digests.find((row) => row.sessionId === BAD)?.view).toBeNull()
+    expect(first.staleRows).toBe(1)
+
+    await plane.viewCatchUpIdle()
+    expect(store.changesOf(BAD)).toHaveLength(announced + 1)
+
+    const second = await listed()
+    const bad = second.digests.find((row) => row.sessionId === BAD)
+    const good = second.digests.find((row) => row.sessionId === GOOD)
+    expect(bad?.view?.primaryBranch).toBe('feat')
+    expect(bad?.view?.status).toEqual(good?.view?.status)
+    expect(second.staleRows).toBe(0)
+    const stored = await store.transact((tx) => tx.readSessionView(BAD))
+    expect(stored?.threadId).toBe(`${BAD}-thread`)
+
+    await listed()
+    await plane.viewCatchUpIdle()
+    expect(store.changesOf(BAD)).toHaveLength(announced + 1)
   })
 
   it('does not render a retained view when its main thread is missing', async () => {

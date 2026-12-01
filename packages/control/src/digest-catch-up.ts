@@ -61,7 +61,8 @@ export class ViewCatchUpQueue {
       const thread = await tx.lockThread(view.threadId)
       if (thread === undefined) return
       const stored = await tx.readSessionView(view.sessionId)
-      const current = usableState({ view: stored, pluginViews })
+      const current =
+        stored?.threadId === view.threadId ? usableState({ view: stored, pluginViews }) : undefined
       if (current !== undefined && current.at >= thread.headSeq) {
         await tx.announce({ sessionId: view.sessionId })
         return
