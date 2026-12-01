@@ -4,7 +4,9 @@ import type { UsageSummary } from '@dltech/atlas-session-details'
 export const ELAPSED_TICK_MS = 30_000
 export const SANDBOX_TICK_MS = 5_000
 
-export type UsageStatValue = { label: string; value: string }
+export type TUsageStat = { value: string; unit: string }
+
+export type TUsageLine = { start: readonly TUsageStat[]; end: TUsageStat | null }
 
 export const startedAtOf = (args: {
   rows: readonly { sessionId: string; createdAt: string }[] | undefined
@@ -20,15 +22,23 @@ export const usageTickOf = (args: {
   return { enabled: args.startedAt !== undefined, tickMs: ELAPSED_TICK_MS }
 }
 
-export const usageStatsOf = (summary: UsageSummary): readonly UsageStatValue[] => {
-  const stats: UsageStatValue[] = []
-  if (summary.spent !== null) stats.push({ label: 'Spent', value: summary.spent })
-  if (summary.sandbox !== null) stats.push({ label: 'Sandbox', value: summary.sandbox })
-  if (summary.elapsed !== null) stats.push({ label: 'Running', value: summary.elapsed })
-  if (summary.tokens !== null) {
-    stats.push({ label: 'In', value: summary.tokens.input })
-    stats.push({ label: 'Out', value: summary.tokens.output })
+export const usageLinesOf = (summary: UsageSummary): readonly TUsageLine[] => {
+  const cost: TUsageLine = {
+    start: [
+      ...(summary.spent === null ? [] : [{ value: summary.spent, unit: 'spent' }]),
+      ...(summary.sandbox === null ? [] : [{ value: summary.sandbox, unit: 'sandbox' }]),
+    ],
+    end: summary.elapsed === null ? null : { value: summary.elapsed, unit: 'running' },
   }
-  if (summary.cached !== null) stats.push({ label: 'Cached', value: `${summary.cached.percent}%` })
-  return stats
+  const tokens: TUsageLine = {
+    start:
+      summary.tokens === null
+        ? []
+        : [
+            { value: summary.tokens.input, unit: 'in' },
+            { value: summary.tokens.output, unit: 'out' },
+          ],
+    end: summary.cached === null ? null : { value: `${summary.cached.percent}%`, unit: 'cached' },
+  }
+  return [cost, tokens].filter((line) => line.start.length > 0 || line.end !== null)
 }

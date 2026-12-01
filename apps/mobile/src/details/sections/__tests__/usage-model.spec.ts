@@ -5,7 +5,7 @@ import {
   ELAPSED_TICK_MS,
   SANDBOX_TICK_MS,
   startedAtOf,
-  usageStatsOf,
+  usageLinesOf,
   usageTickOf,
 } from '../usage-model'
 
@@ -56,8 +56,8 @@ describe('usageTickOf', () => {
   })
 })
 
-describe('usageStatsOf', () => {
-  it('lists the stats the summary holds, in web order', () => {
+describe('usageLinesOf', () => {
+  it('puts cost and time on one line and tokens on the next, as web does', () => {
     const summary = usageSummaryOf({
       spend: SPEND,
       compute: undefined,
@@ -65,17 +65,14 @@ describe('usageStatsOf', () => {
       now: Date.parse('2026-12-01T10:05:00.000Z'),
     })
     if (summary === null) throw new Error('expected a summary')
-    expect(usageStatsOf(summary).map((stat) => stat.label)).toEqual([
-      'Spent',
-      'Running',
-      'In',
-      'Out',
-      'Cached',
-    ])
-    expect(usageStatsOf(summary).find((stat) => stat.label === 'Cached')?.value).toBe('60%')
+    const [cost, tokens] = usageLinesOf(summary)
+    expect(cost?.start.map((stat) => stat.unit)).toEqual(['spent'])
+    expect(cost?.end?.unit).toBe('running')
+    expect(tokens?.start.map((stat) => stat.unit)).toEqual(['in', 'out'])
+    expect(tokens?.end).toEqual({ value: '60%', unit: 'cached' })
   })
 
-  it('omits what is missing', () => {
+  it('drops a line with nothing on it', () => {
     const summary = usageSummaryOf({
       spend: null,
       compute: undefined,
@@ -83,6 +80,6 @@ describe('usageStatsOf', () => {
       now: Date.parse('2026-12-01T10:00:30.000Z'),
     })
     if (summary === null) throw new Error('expected a summary')
-    expect(usageStatsOf(summary)).toEqual([{ label: 'Running', value: '30s' }])
+    expect(usageLinesOf(summary)).toEqual([{ start: [], end: { value: '30s', unit: 'running' } }])
   })
 })
