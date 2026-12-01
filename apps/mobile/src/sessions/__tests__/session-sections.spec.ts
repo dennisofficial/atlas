@@ -14,6 +14,7 @@ import {
 
 const entry = (id: string, projectName = 'atlas'): ISessionEntry => ({
   id,
+  name: `Session ${id}`,
   title: `Session ${id}`,
   projectName,
   createdAt: '2026-11-03T20:00:00.000Z',

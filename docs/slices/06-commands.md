@@ -169,8 +169,8 @@ command and an inbox handler), composes through `composePlugins`, and its event 
 context had no plane; `model` when summarise needed one, threaded from `runtime.model`
 (`packages/host/src/holder/held-runner.ts:171`) through the holder to the intake. `append` takes
 `EventDraft | RecordBody`, so a handler appends its own record event. There is no `hooks.ts`: each
-web action is a small data module beside its surface (`session-rewind.ts`, `session-summarise.ts`,
-`rename-session.ts`).
+client action is a small data module shared through `@dltech/atlas-client/session`
+(`session-rewind.ts`, `session-summarise.ts`, `session-rename.ts`).
 
 **`handledIn`.** `CommandSpec.handledIn: 'holder' | 'control'` marks the difference. A `control` command
 never enters `byInboxKind`, so a holder can never pick one up; `sessions.command` runs it inline and

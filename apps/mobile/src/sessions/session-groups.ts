@@ -31,6 +31,7 @@ export interface IProjectSummary {
 
 export interface ISessionEntry {
   id: string
+  name: string | null
   title: string
   projectName: string
   createdAt: string
@@ -116,6 +117,7 @@ const entryOf = ({
   })
   return {
     id: summary.sessionId,
+    name: summary.title,
     title: summary.title === null || summary.title.length === 0 ? 'Untitled' : summary.title,
     projectName,
     createdAt: summary.createdAt,
