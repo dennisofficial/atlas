@@ -124,9 +124,10 @@ The script only reports which state you are in.
 ## 7. Later: the GitHub Actions runner (not installed)
 
 Where the jobs are: both macOS jobs live in `.github/workflows/ci.yml`.
-`mac-app-rehearsal` (`ci.yml:291`, `runs-on: macos-latest`) runs on every pull request and is unsigned:
+`mac-app-rehearsal` (`runs-on: macos-latest`) runs on every pull request whose change reaches `apps/mac`, and is unsigned:
 it proves the web export, the payload, the host bundle and `electron-builder` packaging still work.
-`mac-release` (`ci.yml:488`) runs only for a release the `release` job cut, and signs and notarizes.
+The `mac-reach` job decides that on `ubuntu-latest` first, so a pull request the app does not see never waits for a macOS runner.
+`mac-release` runs only for a release the `release` job cut, and signs and notarizes.
 `.github/workflows/release.yml` has no macOS job at all, only `ubuntu-latest`.
 
 What such a runner needs on this machine on top of the setup above:

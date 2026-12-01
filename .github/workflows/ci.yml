@@ -327,6 +327,26 @@ jobs:
           path: .cache/incremental-tests
           key: incremental-tests-s${{ matrix.shard }}-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+  # The gate is the dependency closure of apps/mac — the same question the release asks — rather
+  # than a list of path prefixes, so a change to a package the app does not import skips the build
+  # and no path list can go stale. It runs on Linux because hosted macOS runners queue for minutes
+  # and sometimes are never acquired; a PR the app does not see should not wait for one.
+  mac-reach:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.reach.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2.2.0
+
+      - name: did this change reach the app
+        id: reach
+        run: bun scripts/app-reach.ts --base "${{ github.event.pull_request.base.sha }}" --app apps/mac >> "$GITHUB_OUTPUT"
+
   # Unsigned rehearsal of the mac build on PRs: proves the web export, the OTA payload, the host
   # bundle and electron-builder packaging still work without touching a secret, so fork PRs run it
   # too and it gates merges. Main pushes skip it: the PR run already proved the merge commit and
@@ -335,30 +355,20 @@ jobs:
   # restoring the ~650 MB archive takes longer than a cold install. The Next cache is restore-only
   # here and saved by `mac-release` on main, so PRs never upload one.
   mac-app-rehearsal:
-    if: github.event_name != 'push'
+    needs: [mac-reach]
+    if: github.event_name != 'push' && needs.mac-reach.outputs.run == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2.2.0
 
-      # Packaging the app is most of this job's minutes. The gate is the dependency closure of
-      # apps/mac — the same question the release asks — rather than a list of path prefixes, so a
-      # change to a package the app does not import skips the build and no path list can go stale.
-      - name: did this change reach the app
-        id: reach
-        run: bun scripts/app-reach.ts --base "${{ github.event.pull_request.base.sha }}" --app apps/mac >> "$GITHUB_OUTPUT"
-
       - run: bun install --frozen-lockfile
-        if: steps.reach.outputs.run == 'true'
 
       - uses: actions/cache/restore@v6
-        if: steps.reach.outputs.run == 'true'
         with:
           path: apps/web/.next/cache
           key: next-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ hashFiles('apps/web/src/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/package.json') }}
@@ -367,11 +377,9 @@ jobs:
             next-${{ runner.os }}-
 
       - name: fetch the electron binary
-        if: steps.reach.outputs.run == 'true'
         run: node apps/mac/node_modules/electron/install.js
 
       - name: build unsigned app
-        if: steps.reach.outputs.run == 'true'
         run: |
           set -euo pipefail
           mkdir -p build
@@ -383,12 +391,10 @@ jobs:
         working-directory: apps/mac
 
       - name: verify the built app server answers flight requests
-        if: steps.reach.outputs.run == 'true'
         run: bun test src/host/__tests__/built-app.spec.ts
         working-directory: apps/mac
 
       - name: list artifacts
-        if: steps.reach.outputs.run == 'true'
         run: ls -la release
         working-directory: apps/mac
 
@@ -404,7 +410,7 @@ jobs:
     # run reports workflow_dispatch here, so an event-dependent name would never satisfy the required
     # `ci` check on the pull request it was sent to rescue.
     runs-on: ubuntu-latest
-    needs: [check, binaries, web-build, test, mac-app-rehearsal]
+    needs: [check, binaries, web-build, test, mac-reach, mac-app-rehearsal]
     if: always()
     steps:
       - name: Fail unless every check passed
@@ -414,12 +420,18 @@ jobs:
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$NEEDS" | jq -e --arg event "$EVENT" '
-            to_entries | all(
+            .["mac-reach"].outputs.run as $macReached
+            | to_entries | all(
               .value.result == "success"
               or (
                 .value.result == "skipped"
                 and ($event == "push" or $event == "workflow_dispatch")
-                and (.key == "mac-app-rehearsal" or .key == "web-build")
+                and (.key == "mac-reach" or .key == "mac-app-rehearsal" or .key == "web-build")
+              )
+              or (
+                .value.result == "skipped"
+                and .key == "mac-app-rehearsal"
+                and $macReached == "false"
               )
             )' >/dev/null || { echo "::error::one or more CI checks did not pass"; exit 1; }
           echo "all CI checks passed"
