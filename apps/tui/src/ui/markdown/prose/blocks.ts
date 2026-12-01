@@ -1,6 +1,7 @@
 import { marked, type Token, type Tokens } from 'marked'
 
 import { EInline, type InlineNode, inlineNodes } from './inline'
+import { lazyLinkDestinations, type LinkDestinations } from './link-destinations'
 import { superscriptNumber } from './unicode'
 
 export enum EProseBlock {
@@ -66,7 +67,10 @@ export type ProseBlock =
 const FOOTNOTE_DEFINITION = /^\[\^([^\]\s]+)\]:[ \t]*(.*)$/
 const DEFINITION_LINE = /^:[ \t]+(.*)$/
 
-export type Context = { readonly order: ReadonlyMap<string, number> }
+export type Context = {
+  readonly order: ReadonlyMap<string, number>
+  readonly links: LinkDestinations
+}
 
 export type SourcedBlock = { readonly block: ProseBlock; readonly raw: string }
 
@@ -92,6 +96,7 @@ export function sourcedProseBlocks(source: string): readonly SourcedBlock[] {
 export function contextFor(lifted: LiftedFootnotes): Context {
   return {
     order: new Map([...lifted.definitions.keys()].map((label, index) => [label, index + 1])),
+    links: lazyLinkDestinations(lifted.body),
   }
 }
 
@@ -114,7 +119,7 @@ export function withFootnotes(args: {
   const { order } = args.context
   const notes = [...args.lifted.definitions].map(([label, text]) => ({
     marker: superscriptNumber(order.get(label) ?? 0),
-    content: inlineNodes({ tokens: marked.lexer(text), order }),
+    content: inlineNodes({ tokens: marked.lexer(text), order, links: args.context.links }),
   }))
   return [...args.sourced, { block: { kind: EProseBlock.Footnotes, notes }, raw: '' }]
 }
@@ -149,6 +154,7 @@ function blocksOf(args: { tokens: readonly Token[]; context: Context }): readonl
 function blockOf(args: { token: Token; context: Context }): readonly ProseBlock[] {
   const { token, context } = args
   const order = context.order
+  const links = context.links
 
   if (token.type === 'space') return []
   if (token.type === 'hr') return [{ kind: EProseBlock.Rule }]
@@ -159,7 +165,7 @@ function blockOf(args: { token: Token; context: Context }): readonly ProseBlock[
       {
         kind: EProseBlock.Heading,
         level: heading.depth,
-        content: inlineNodes({ tokens: heading.tokens, order }),
+        content: inlineNodes({ tokens: heading.tokens, order, links }),
       },
     ]
   }
@@ -221,6 +227,7 @@ function listItem(args: { item: Tokens.ListItem; context: Context }): ListItem {
       : inlineNodes({
           tokens: 'tokens' in lead ? (lead.tokens ?? [lead]) : [lead],
           order: args.context.order,
+          links: args.context.links,
         })
 
   return {
@@ -250,7 +257,11 @@ function paragraphBlocks(args: { token: Token; context: Context }): readonly Pro
     'tokens' in args.token && Array.isArray(args.token.tokens) && args.token.tokens.length > 0
       ? args.token.tokens
       : [args.token]
-  const content = inlineNodes({ tokens, order: args.context.order })
+  const content = inlineNodes({
+    tokens,
+    order: args.context.order,
+    links: args.context.links,
+  })
   return content.length === 0 ? [] : [{ kind: EProseBlock.Paragraph, content }]
 }
 
@@ -262,7 +273,11 @@ function definitionList(args: { raw: string; context: Context }): ProseBlock | n
   if (bodies.some((body) => body === undefined)) return null
 
   const inline = (text: string): readonly InlineNode[] =>
-    inlineNodes({ tokens: marked.lexer(text), order: args.context.order })
+    inlineNodes({
+      tokens: marked.lexer(text),
+      order: args.context.order,
+      links: args.context.links,
+    })
 
   return {
     kind: EProseBlock.Definitions,

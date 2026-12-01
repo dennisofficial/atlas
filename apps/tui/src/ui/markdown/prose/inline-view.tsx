@@ -102,7 +102,7 @@ function hrefOf(node: InlineNode): string | null {
 }
 
 function openableLink(href: string | null): {
-  attributes?: TextAttributes
+  attributes?: typeof TextAttributes.UNDERLINE
   link?: { url: string }
 } {
   if (href === null) return {}

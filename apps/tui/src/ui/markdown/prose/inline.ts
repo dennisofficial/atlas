@@ -3,6 +3,7 @@ import type { Token, Tokens } from 'marked'
 import { pathMentions } from '@dltech/atlas-core'
 
 import { resolvePathMention } from '../../path-links'
+import type { LinkDestinations } from './link-destinations'
 import { raiseSuperscripts, subscript, superscriptNumber } from './unicode'
 
 export enum EInline {
@@ -56,14 +57,18 @@ const FOOTNOTE_REFERENCE = /\[\^([^\]\s]+)\]/g
 
 const SINGLE_TILDE = /^~[^~]/
 
+const NO_LINKS: LinkDestinations = { destinationOf: () => undefined }
+
 export function inlineNodes(args: {
   tokens: readonly Token[]
   order?: ReadonlyMap<string, number>
+  links?: LinkDestinations
 }): readonly InlineNode[] {
   return walk({
     tokens: args.tokens,
     marks: {},
     order: args.order ?? new Map(),
+    links: args.links ?? NO_LINKS,
   })
 }
 
@@ -85,6 +90,7 @@ function walk(args: {
   tokens: readonly Token[]
   marks: InlineMarks
   order: ReadonlyMap<string, number>
+  links: LinkDestinations
 }): readonly InlineNode[] {
   return args.tokens.flatMap((token) => nodesOf({ ...args, token }))
 }
@@ -93,14 +99,16 @@ function nodesOf(args: {
   token: Token
   marks: InlineMarks
   order: ReadonlyMap<string, number>
+  links: LinkDestinations
 }): readonly InlineNode[] {
-  const { token, marks, order } = args
+  const { token, marks, order, links } = args
 
   if (token.type === 'strong') {
     return walk({
       tokens: childrenOf(token),
       marks: { ...marks, bold: true },
       order,
+      links,
     })
   }
   if (token.type === 'em') {
@@ -108,9 +116,10 @@ function nodesOf(args: {
       tokens: childrenOf(token),
       marks: { ...marks, italic: true },
       order,
+      links,
     })
   }
-  if (token.type === 'del') return deleted({ token: token as Tokens.Del, marks, order })
+  if (token.type === 'del') return deleted({ token: token as Tokens.Del, marks, order, links })
   if (token.type === 'codespan') {
     /**
      * The design pads this slab with a space either side, which its HTML does with `&nbsp;`. There
@@ -126,7 +135,7 @@ function nodesOf(args: {
       },
     ]
   }
-  if (token.type === 'link') return [linkNode({ token: token as Tokens.Link, marks, order })]
+  if (token.type === 'link') return [linkNode({ token: token as Tokens.Link, marks, order, links })]
   if (token.type === 'image') {
     const image = token as Tokens.Image
     return [{ kind: EInline.Image, alt: image.text, path: image.href }]
@@ -143,7 +152,7 @@ function nodesOf(args: {
     })
   }
   if ('tokens' in token && Array.isArray(token.tokens) && token.tokens.length > 0) {
-    return walk({ tokens: token.tokens, marks, order })
+    return walk({ tokens: token.tokens, marks, order, links })
   }
 
   return textNodes({
@@ -161,6 +170,7 @@ function deleted(args: {
   token: Tokens.Del
   marks: InlineMarks
   order: ReadonlyMap<string, number>
+  links: LinkDestinations
 }): readonly InlineNode[] {
   if (SINGLE_TILDE.test(args.token.raw)) {
     const lowered = subscript(args.token.text)
@@ -170,6 +180,7 @@ function deleted(args: {
     tokens: childrenOf(args.token),
     marks: { ...args.marks, strike: true },
     order: args.order,
+    links: args.links,
   })
 }
 
@@ -177,6 +188,7 @@ function linkNode(args: {
   token: Tokens.Link
   marks: InlineMarks
   order: ReadonlyMap<string, number>
+  links: LinkDestinations
 }): InlineNode {
   return {
     kind: EInline.Link,
@@ -184,9 +196,10 @@ function linkNode(args: {
       tokens: childrenOf(args.token),
       marks: args.marks,
       order: args.order,
+      links: args.links,
     }),
     host: hostOf(args.token.href),
-    href: args.token.href,
+    href: args.links.destinationOf(args.token.raw) ?? args.token.href,
   }
 }
 

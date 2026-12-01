@@ -9,6 +9,9 @@ import {
   chart,
   clicked,
   destination,
+  entityReply,
+  entityReport,
+  escapedReport,
   HASH,
   imageDestination,
   linkAt,
@@ -165,6 +168,60 @@ describe('useStoredUrls', () => {
     } finally {
       await mount.close()
     }
+  })
+})
+
+const BLOB = 'https://blob/a&b.md'
+
+const entitySession = {
+  sessionId: 'session-1',
+  downloadUpload: async (): Promise<{ found: boolean; downloadUrl?: string | undefined }> => ({
+    found: true,
+    downloadUrl: BLOB,
+  }),
+}
+
+describe('a captured destination carrying a character reference', () => {
+  it('opens the stored URL for a named entity', async () => {
+    applyAttachmentDownloadSession(entitySession)
+    const entry = entityReply({ link: '[report](file:///tmp/a&amp;b.md)' })
+    expect(await linkAt({ entry, needle: 'report' })).toBe(BLOB)
+  })
+
+  it('opens the stored URL for a numeric entity', async () => {
+    applyAttachmentDownloadSession(entitySession)
+    const entry = entityReply({ link: '[report](file:///tmp/a&#38;b.md)' })
+    expect(await linkAt({ entry, needle: 'report' })).toBe(BLOB)
+  })
+
+  it('opens the stored URL for a backslash-escaped entity literal', async () => {
+    applyAttachmentDownloadSession(entitySession)
+    const entry = entityReply({
+      link: '[report](file:///tmp/a\\&amp;b.md)',
+      attachment: escapedReport,
+    })
+    expect(await linkAt({ entry, needle: 'report' })).toBe(BLOB)
+  })
+
+  it('opens the stored URL through a reference definition', async () => {
+    applyAttachmentDownloadSession(entitySession)
+    const entry = reply({
+      text: 'the [report][doc]\n\n[doc]: file:///tmp/a&amp;b.md',
+      attachments: [entityReport],
+    })
+    expect(await linkAt({ entry, needle: 'report' })).toBe(BLOB)
+  })
+
+  it('is not a link while the signer is pending', async () => {
+    applyAttachmentDownloadSession(signerPending)
+    const entry = entityReply({ link: '[report](file:///tmp/a&amp;b.md)' })
+    expect(await linkAt({ entry, needle: 'report' })).toBeNull()
+  })
+
+  it('opens no local target when the signer rejected it', async () => {
+    applyAttachmentDownloadSession(signerThrows)
+    const entry = entityReply({ link: '[report](file:///tmp/a&amp;b.md)' })
+    expect(await clicked({ entry, needle: 'report' })).toEqual({ opened: [], openedFiles: [] })
   })
 })
 

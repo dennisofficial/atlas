@@ -180,3 +180,35 @@ export const mountedModelSaid = async (
 }
 
 export const tallyOf = (frame: string, text: string): number => frame.split(text).length - 1
+
+const markdownFile = (args: {
+  id: string
+  name: string
+  source: string
+  pathname: string
+}): Attachment => ({
+  id: args.id,
+  name: args.name,
+  mediaType: 'text/markdown',
+  size: 8,
+  source: args.source,
+  reference: true,
+  content: { store: EAttachmentStore.Upload, uploadId: args.id, pathname: args.pathname },
+})
+
+export const entityReport = markdownFile({
+  id: 'up_entity',
+  name: 'a&b.md',
+  source: 'file:///tmp/a&b.md',
+  pathname: 'a/entity.md',
+})
+
+export const escapedReport = markdownFile({
+  id: 'up_escaped',
+  name: 'a&amp;b.md',
+  source: 'file:///tmp/a&amp;b.md',
+  pathname: 'a/escaped.md',
+})
+
+export const entityReply = (args: { link: string; attachment?: Attachment }): ModelSaidEntry =>
+  reply({ text: `the ${args.link}`, attachments: [args.attachment ?? entityReport] })
