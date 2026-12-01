@@ -41,6 +41,7 @@ export const senderLabelOf = (args: {
   row: MessageRow
   sessionNameOf?: SessionNameOf | undefined
 }): string | undefined => {
+  if (args.row.caption !== undefined) return args.row.caption
   const senderSessionId = args.row.senderSessionId
   if (senderSessionId === undefined) return undefined
   if (senderSessionId === null) return `From ${args.row.sender ?? 'another session'}`
@@ -76,6 +77,13 @@ type Building = {
   endedAt: string | undefined
   durationMs: number | undefined
   running: boolean
+}
+
+const agentMessageOf = (entry: TranscriptEntry): { text: string; caption: string } | null => {
+  if (entry.kind !== EEntryKind.AgentReported && entry.kind !== EEntryKind.AgentEnded) return null
+  if (entry.kind === EEntryKind.AgentEnded && entry.failed) return null
+  if (entry.report.trim().length === 0) return null
+  return { text: entry.report, caption: entry.caption }
 }
 
 const noticeOf = (args: {
@@ -155,6 +163,23 @@ export function rowsOf(args: {
   }
 
   for (const entry of args.entries) {
+    const agentMessage = agentMessageOf(entry)
+    if (agentMessage !== null) {
+      flush()
+      rows.push({
+        kind: ERowKind.Message,
+        id: entry.key,
+        at: atOf(entry.key),
+        author: EMessageAuthor.Atlas,
+        text: agentMessage.text,
+        streaming: false,
+        steer: false,
+        attachments: [],
+        report: true,
+        caption: agentMessage.caption,
+      })
+      continue
+    }
     switch (entry.kind) {
       case EEntryKind.OperatorSaid:
         flush()

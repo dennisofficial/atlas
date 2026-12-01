@@ -50,6 +50,7 @@ export function isSameTurn(args: { previous: Turn; next: Turn }): boolean {
   if (previous.kind !== next.kind || previous.id !== next.id) return false
   switch (previous.kind) {
     case ETurnKind.User:
+    case ETurnKind.AgentSaid:
     case ETurnKind.Notice:
     case ETurnKind.SignIn:
     case ETurnKind.Request:

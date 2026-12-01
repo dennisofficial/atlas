@@ -8,7 +8,12 @@ import {
   type Event,
 } from '@dltech/atlas-core'
 
-import { agentEndedLine, agentEndingFailed, agentReportedLine } from './agent-ended-line'
+import {
+  agentEndedLine,
+  agentEndingFailed,
+  agentMessageCaption,
+  agentReportedLine,
+} from './agent-ended-line'
 import { prEventFailed, prEventLine } from './pr-event-line'
 import { serviceEndedLine } from './service-ended-line'
 import { shellAwaitingInputLine, shellEndedLine, shellEndingFailed } from './shell-ended-line'
@@ -93,6 +98,7 @@ export function noticeEntriesOf(event: Event): TranscriptEntry[] | null {
         author: EAuthor.Model,
         key: event.id,
         text: agentEndedLine(event),
+        caption: agentMessageCaption(event),
         agentId: event.agentId,
         report: event.prose,
         failed: agentEndingFailed(event),
@@ -107,6 +113,7 @@ export function noticeEntriesOf(event: Event): TranscriptEntry[] | null {
         author: EAuthor.Model,
         key: event.id,
         text: agentReportedLine(event),
+        caption: agentMessageCaption(event),
         agentId: event.agentId,
         report: event.prose,
       },

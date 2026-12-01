@@ -178,6 +178,7 @@ export type AgentEndedEntry = {
   author: EAuthor.Model
   key: string
   text: string
+  caption: string
   agentId: string
   report: string
   failed: boolean
@@ -188,6 +189,7 @@ export type AgentReportedEntry = {
   author: EAuthor.Model
   key: string
   text: string
+  caption: string
   agentId: string
   report: string
 }

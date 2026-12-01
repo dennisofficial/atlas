@@ -5,6 +5,7 @@ import {
   EAgentStatus,
   EKilledBy,
   isTeammateType,
+  oneLine,
   type AgentEnding,
 } from '@dltech/atlas-core'
 
@@ -44,6 +45,13 @@ export const agentEndedLine = (ending: AgentEndingRow): string =>
 
 export const agentReportedLine = (report: { agentType: string; intent: string }): string =>
   `${isTeammateType(report.agentType) ? 'Teammate' : 'Sub-agent'} ${agentDisplayName(report)} reported`
+
+export const agentMessageCaption = (agent: { agentType: string; intent: string }): string => {
+  if (!isTeammateType(agent.agentType))
+    return `From ${agent.agentType} (${agentDisplayName(agent)})`
+  const title = oneLine(agent.intent)
+  return title === '' ? 'From a teammate' : `From ${title}`
+}
 
 export const agentEndingFailed = (ending: { status: EAgentStatus }): boolean =>
   NEEDS_ATTENTION[ending.status]

@@ -3,12 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 
 import type { TDetailsCardFrame } from './details-card-frame'
+import { DETAILS_FROM_SCALE } from './details-motion'
 import { DetailsPages } from './details-pages'
 import { DetailsGlassSurface, DetailsPlainSurface, detailsGlassAvailable } from './details-surface'
 import { useDetailsPresence } from './use-details-presence'
-
-export const DETAILS_FROM_SCALE = 0.94
-export const DETAILS_FROM_OFFSET = -8
 
 export const DetailsCard = ({
   open,
@@ -28,10 +26,7 @@ export const DetailsCard = ({
     return {
       opacity: progress.value,
       transformOrigin: 'top right',
-      transform: [
-        { translateY: DETAILS_FROM_OFFSET * (1 - progress.value) },
-        { scale: DETAILS_FROM_SCALE + (1 - DETAILS_FROM_SCALE) * progress.value },
-      ],
+      transform: [{ scale: DETAILS_FROM_SCALE + (1 - DETAILS_FROM_SCALE) * progress.value }],
     }
   }, [reduced])
   if (!mounted) return null
