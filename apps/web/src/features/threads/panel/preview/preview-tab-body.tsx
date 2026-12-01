@@ -14,7 +14,6 @@ import { useHasNativeBrowser } from '@/features/desktop/use-has-native-browser'
 import { liveKeyOf } from '../../data/preview-browser/live-tabs'
 import { usePanelCollapsed } from '../panel-collapsed-context'
 import { PaneSlot } from './desktop/pane-slot'
-import { paneTargetIdOf } from './desktop/pane-target'
 import { EPaneMode, usePaneMode } from './desktop/use-pane-mode'
 import { changeRegistry, hidden, shown, unloaded, useFrameRegistry } from './frame-registry'
 import { ETabPage, type TabPage } from './tab-page'
@@ -107,7 +106,7 @@ export function PreviewTabBody(props: {
       ) : null}
       <div className="min-h-0 flex-1">
         {collapsed ? null : paneMode === EPaneMode.Shell ? (
-          <PaneSlot id={paneTargetIdOf({ threadId, tabId })} url={url} />
+          <PaneSlot threadId={threadId} tabId={tabId} url={url} />
         ) : (
           <PreviewSlot threadId={threadId} tabId={tabId} />
         )}
