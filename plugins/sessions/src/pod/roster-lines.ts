@@ -4,6 +4,7 @@ import type { SessionBrief, SessionProject, SessionRoster } from '@dltech/atlas-
 import { statusOf } from './brief-lines'
 
 const ALL_PROJECTS_HINT = 'Pass allProjects: true to list the sessions of every project.'
+const ARCHIVED_HINT = 'Pass includeArchived: true to list archived sessions too.'
 const INDENT = '  '
 
 const labelOf = (project: SessionProject): string => project.name ?? project.projectId
@@ -64,11 +65,25 @@ const projectLinesOf = (args: { roster: SessionRoster; project: SessionProject }
           `Sessions of project ${label}, newest first, teammates under their spawner:`,
           ...nestedLinesOf(args.roster.sessions),
         ]
-  return [...lines, '', ALL_PROJECTS_HINT]
+  return lines
 }
 
-export const rosterLinesOf = (args: { roster: SessionRoster; allProjects: boolean }): string[] => {
+const listedLinesOf = (args: { roster: SessionRoster; allProjects: boolean }): string[] => {
   const project = args.roster.project
   if (args.allProjects || project === null) return groupedLinesOf(args.roster)
   return projectLinesOf({ roster: args.roster, project })
+}
+
+export const rosterLinesOf = (args: {
+  roster: SessionRoster
+  allProjects: boolean
+  includeArchived: boolean
+}): string[] => {
+  const grouped = args.allProjects || args.roster.project === null
+  const hints = [
+    ...(grouped ? [] : [ALL_PROJECTS_HINT]),
+    ...(args.includeArchived ? [] : [ARCHIVED_HINT]),
+  ]
+  const lines = listedLinesOf(args)
+  return hints.length === 0 ? lines : [...lines, '', ...hints]
 }

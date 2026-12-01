@@ -19,7 +19,7 @@ export class PeerSessionsFragment extends PromptFragment {
       'of the operator’s by its id, and "parent" reaches whoever started you. `list_sessions` lists',
       'the sessions of this project with the current one marked, each teammate indented under the',
       'session that spawned it. Set its `allProjects` only when the work needs a session of another',
-      'project.',
+      'project, and its `includeArchived` to see archived sessions too.',
       '`list_teammates` lists only this session’s nested teammates. Every line names whether the',
       'session is working, idle, failed or archived.',
       '`archive_session` archives a session this one spawned, such as a teammate, once its work is',

@@ -206,6 +206,7 @@ export const sessionsOfIn = async (params: {
   tx: ControlTx
   session: ControlSessionRow
   allProjects: boolean
+  includeArchived: boolean
 }): Promise<{
   sessions: readonly SessionDigestRow[]
   projectNames: ReadonlyMap<string, string>
@@ -214,6 +215,7 @@ export const sessionsOfIn = async (params: {
   const sessions = await params.tx.listSessionDigests({
     userId: params.session.userId,
     ...(projectId === null ? {} : { projectId }),
+    ...(params.includeArchived ? {} : { liveOnly: true }),
     limit: 100,
   })
   const projectIds = [params.session.projectId, ...sessions.map((row) => row.projectId)].filter(

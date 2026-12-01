@@ -50,8 +50,14 @@ describe('list_sessions', () => {
     ]
     const sessions = fakeSessions({ briefs })
     const { ctx } = rig(sessions.port)
-    const outcome = await invoke({ ctx, name: 'list_sessions', input: {} })
-    expect(sessions.calls).toEqual([{ method: 'list', args: { allProjects: false } }])
+    const outcome = await invoke({
+      ctx,
+      name: 'list_sessions',
+      input: { includeArchived: true },
+    })
+    expect(sessions.calls).toEqual([
+      { method: 'list', args: { allProjects: false, includeArchived: true } },
+    ])
     expect(outcome.ok && outcome.output).toEqual({ project: ATLAS, sessions: briefs })
     expect(textOf(outcome)).toBe(
       [
@@ -85,6 +91,7 @@ describe('list_sessions', () => {
         '    └ t2  grandchild  idle',
         '',
         'Pass allProjects: true to list the sessions of every project.',
+        'Pass includeArchived: true to list archived sessions too.',
       ].join('\n'),
     )
   })
@@ -100,7 +107,9 @@ describe('list_sessions', () => {
     const sessions = fakeSessions({ briefs })
     const { ctx } = rig(sessions.port)
     const outcome = await invoke({ ctx, name: 'list_sessions', input: { allProjects: true } })
-    expect(sessions.calls).toEqual([{ method: 'list', args: { allProjects: true } }])
+    expect(sessions.calls).toEqual([
+      { method: 'list', args: { allProjects: true, includeArchived: false } },
+    ])
     expect(textOf(outcome)).toBe(
       [
         'Sessions of every project, newest first, grouped by project, teammates under their spawner:',
@@ -116,6 +125,8 @@ describe('list_sessions', () => {
         '',
         'Project proj-3',
         'c2  nameless  idle  teammate of s1',
+        '',
+        'Pass includeArchived: true to list archived sessions too.',
       ].join('\n'),
     )
   })
@@ -130,13 +141,19 @@ describe('list_sessions', () => {
         '',
         'No project',
         's0  one  idle  current',
+        '',
+        'Pass includeArchived: true to list archived sessions too.',
       ].join('\n'),
     )
   })
 
   it('says so when the operator has no sessions', async () => {
     const { ctx } = rig(fakeSessions({ project: null }).port)
-    const outcome = await invoke({ ctx, name: 'list_sessions', input: { allProjects: true } })
+    const outcome = await invoke({
+      ctx,
+      name: 'list_sessions',
+      input: { allProjects: true, includeArchived: true },
+    })
     expect(textOf(outcome)).toBe('The operator has no sessions.')
   })
 })

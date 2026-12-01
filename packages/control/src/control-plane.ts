@@ -391,7 +391,11 @@ export class ControlPlane {
     })
   }
 
-  async sessionsOf(params: { sessionId: string; allProjects?: boolean | undefined }): Promise<{
+  async sessionsOf(params: {
+    sessionId: string
+    allProjects?: boolean | undefined
+    includeArchived?: boolean | undefined
+  }): Promise<{
     projectId: string | null
     sessions: readonly ControlSessionDigest[]
     projectNames: ReadonlyMap<string, string>
@@ -403,6 +407,7 @@ export class ControlPlane {
         tx,
         session,
         allProjects: params.allProjects === true,
+        includeArchived: params.includeArchived !== false,
       })
       const viewed = await withDigestViews({
         tx,

@@ -29,7 +29,7 @@ export type PodSessions = {
     nested?: boolean | undefined
     files?: readonly SpawnFile[] | undefined
   }): Promise<SpawnedSession>
-  list(args: { allProjects: boolean }): Promise<SessionRoster>
+  list(args: { allProjects: boolean; includeArchived: boolean }): Promise<SessionRoster>
   teammates(): Promise<readonly SessionBrief[]>
   archive(args: { sessionId: string }): Promise<SessionArchive>
 }

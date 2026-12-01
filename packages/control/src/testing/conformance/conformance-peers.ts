@@ -227,6 +227,16 @@ export function describeControlPlanePeers(params: ConformanceParams): void {
       })
     })
 
+    it('leaves archived sessions out of the roster only when asked', async () => {
+      await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
+      await spawn({ sessionId: 'peer-1', mainThreadId: 'peer-thread-1' })
+      await plane.setSessionArchived({ sessionId: 'peer-1', archivedAt: LATER })
+      const live = await plane.sessionsOf({ sessionId: SESSION, includeArchived: false })
+      expect(live.sessions.map((row) => row.sessionId)).toEqual([SESSION])
+      const every = await plane.sessionsOf({ sessionId: SESSION })
+      expect(every.sessions.map((row) => row.sessionId).sort()).toEqual(['peer-1', SESSION])
+    })
+
     it('archives a spawned session without touching its spawner', async () => {
       await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
       await spawn({ sessionId: 'peer-1', mainThreadId: 'peer-thread-1' })

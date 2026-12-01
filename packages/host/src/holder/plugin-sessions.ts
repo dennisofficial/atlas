@@ -89,8 +89,12 @@ export const podSessionsOf = (args: {
     if (!archived.already) await args.parkArchived?.({ sessionId })
     return { archived: true, already: archived.already }
   },
-  list: async ({ allProjects }) => {
-    const roster = await args.plane.sessionsOf({ sessionId: args.sessionId, allProjects })
+  list: async ({ allProjects, includeArchived }) => {
+    const roster = await args.plane.sessionsOf({
+      sessionId: args.sessionId,
+      allProjects,
+      includeArchived,
+    })
     const projectOf = projectLookupOf(roster.projectNames)
     return {
       project: projectOf(roster.projectId),

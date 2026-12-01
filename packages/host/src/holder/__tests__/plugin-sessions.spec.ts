@@ -205,7 +205,7 @@ describe('podSessionsOf', () => {
     const { plane, sessions } = await rig()
     await plane.createSession(OTHER)
     const spawned = await sessions.spawn({ title: 'one' })
-    const { sessions: roster } = await sessions.list({ allProjects: false })
+    const { sessions: roster } = await sessions.list({ allProjects: false, includeArchived: true })
     expect(roster.map((brief) => brief.sessionId).sort()).toEqual(
       [SPAWNER.sessionId, OTHER.sessionId, spawned.sessionId].sort(),
     )
@@ -233,14 +233,25 @@ describe('podSessionsOf', () => {
     store.setProjectName({ projectId: 'p1', name: 'atlas' })
     store.setProjectName({ projectId: 'p2', name: 'comp-neo' })
     await plane.createSession({ ...OTHER, projectId: 'p2' })
-    const scoped = await sessions.list({ allProjects: false })
+    const scoped = await sessions.list({ allProjects: false, includeArchived: true })
     expect(scoped.project).toEqual({ projectId: 'p1', name: 'atlas' })
     expect(scoped.sessions.map((brief) => brief.sessionId)).toEqual([SPAWNER.sessionId])
-    const every = await sessions.list({ allProjects: true })
+    const every = await sessions.list({ allProjects: true, includeArchived: true })
     expect(every.sessions.find((brief) => brief.sessionId === OTHER.sessionId)?.project).toEqual({
       projectId: 'p2',
       name: 'comp-neo',
     })
+  })
+
+  it('leaves archived sessions out unless asked for them', async () => {
+    const { plane, sessions } = await rig()
+    const done = await sessions.spawn({ title: 'done' })
+    await plane.setSessionArchived({ sessionId: done.sessionId, archivedAt: T0 })
+    const live = await sessions.list({ allProjects: false, includeArchived: false })
+    expect(live.sessions.map((brief) => brief.sessionId)).toEqual([SPAWNER.sessionId])
+    const every = await sessions.list({ allProjects: false, includeArchived: true })
+    expect(every.sessions.map((brief) => brief.sessionId)).toContain(done.sessionId)
+    expect((await sessions.teammates()).map((brief) => brief.sessionId)).toEqual([done.sessionId])
   })
 
   it('lists the same roster from a spawned session, with its spawner as provenance', async () => {
@@ -250,7 +261,7 @@ describe('podSessionsOf', () => {
       plane,
       sessionId: peer.sessionId,
       model: () => TEAMMATE_MODEL,
-    }).list({ allProjects: false })
+    }).list({ allProjects: false, includeArchived: true })
     expect(roster.sessions.map((brief) => brief.sessionId)).toContain(SPAWNER.sessionId)
     expect(roster.sessions.find((brief) => brief.sessionId === peer.sessionId)).toMatchObject({
       sessionId: peer.sessionId,

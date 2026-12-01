@@ -115,6 +115,7 @@ const ownedSessionsOf = (params: { state: State } & SessionListParams): SessionR
         row.spawnedBySessionId === params.spawnedBySessionId,
     )
     .filter((row) => params.archivedOnly !== true || matchesArchived(row))
+    .filter((row) => params.liveOnly !== true || !matchesArchived(row))
     .filter((row) => matchesSearch({ state: params.state, row, search: params.search }))
     .filter((row) => params.after === undefined || afterOf({ row, after: params.after }))
 
