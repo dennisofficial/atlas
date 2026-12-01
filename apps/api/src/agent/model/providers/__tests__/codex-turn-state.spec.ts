@@ -172,13 +172,21 @@ describe('codex session id on the wire', () => {
     return { seen, fetch }
   }
 
-  const post = (fetch: ReturnType<typeof recordingFetch>['fetch'], body: string, headers = {}) =>
-    fetch('https://chatgpt.com/backend-api/codex/responses', { method: 'POST', body, headers })
+  const post = (args: {
+    fetch: ReturnType<typeof recordingFetch>['fetch']
+    body: string
+    headers?: Record<string, string>
+  }) =>
+    args.fetch('https://chatgpt.com/backend-api/codex/responses', {
+      method: 'POST',
+      body: args.body,
+      headers: args.headers,
+    })
 
   it('sends the cache key as session id on the first request, before any turn state exists', async () => {
     const { seen, fetch } = recordingFetch(createCodexTurnStateStore())
 
-    await post(fetch, bodyWith('thread-1'))
+    await post({ fetch, body: bodyWith('thread-1') })
 
     expect(seen[0]?.[CODEX_SESSION_ID_HEADER]).toBe('thread-1')
     expect(seen[0]?.[CODEX_TURN_STATE_HEADER]).toBeUndefined()
@@ -187,8 +195,8 @@ describe('codex session id on the wire', () => {
   it('keeps the same session id on successive requests with the same key', async () => {
     const { seen, fetch } = recordingFetch(createCodexTurnStateStore())
 
-    await post(fetch, bodyWith('thread-1'))
-    await post(fetch, bodyWith('thread-1'))
+    await post({ fetch, body: bodyWith('thread-1') })
+    await post({ fetch, body: bodyWith('thread-1') })
 
     expect(seen.map((headers) => headers[CODEX_SESSION_ID_HEADER])).toEqual([
       'thread-1',
@@ -199,8 +207,8 @@ describe('codex session id on the wire', () => {
   it('gives each conversation its own session id', async () => {
     const { seen, fetch } = recordingFetch(createCodexTurnStateStore())
 
-    await post(fetch, bodyWith('thread-1'))
-    await post(fetch, bodyWith('thread-2'))
+    await post({ fetch, body: bodyWith('thread-1') })
+    await post({ fetch, body: bodyWith('thread-2') })
 
     expect(seen.map((headers) => headers[CODEX_SESSION_ID_HEADER])).toEqual([
       'thread-1',
@@ -211,7 +219,11 @@ describe('codex session id on the wire', () => {
   it('leaves a header the request already carried in place', async () => {
     const { seen, fetch } = recordingFetch(createCodexTurnStateStore())
 
-    await post(fetch, bodyWith('thread-1'), { authorization: 'Bearer chatgpt-token' })
+    await post({
+      fetch,
+      body: bodyWith('thread-1'),
+      headers: { authorization: 'Bearer chatgpt-token' },
+    })
 
     expect(seen[0]?.authorization).toBe('Bearer chatgpt-token')
     expect(seen[0]?.[CODEX_SESSION_ID_HEADER]).toBe('thread-1')
@@ -220,8 +232,8 @@ describe('codex session id on the wire', () => {
   it('sends no session id when the request carries no prompt cache key', async () => {
     const { seen, fetch } = recordingFetch(createCodexTurnStateStore())
 
-    await post(fetch, '{}')
-    await post(fetch, bodyWith(''))
+    await post({ fetch, body: '{}' })
+    await post({ fetch, body: bodyWith('') })
 
     expect(seen.every((headers) => headers[CODEX_SESSION_ID_HEADER] === undefined)).toBe(true)
   })
