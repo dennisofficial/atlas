@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'5e3717c8391b6973d0fd94166d5d1a827a4326788ca5273200481bc421ad94ac'>;
+  StorageHashBase<'30af546dd0484ccc97de324625ba4712ef2494a30cb5a33f44d8cd27c7f63b7f'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -1210,7 +1210,6 @@ export namespace Models {
     state: FieldOutputTypes['public']['SessionView']['state'];
     threadId: FieldOutputTypes['public']['SessionView']['threadId'];
     updatedAt: FieldOutputTypes['public']['SessionView']['updatedAt'];
-    version: FieldOutputTypes['public']['SessionView']['version'];
     session: public_Session;
     readonly [RelationKeys]?: 'session';
   };
@@ -7517,16 +7516,6 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: false;
                   readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly version: {
-                  readonly dataType: 'pg/int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
-                  };
                   readonly many: false;
                 };
               };
@@ -14309,10 +14298,6 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
-              readonly version: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
             };
             readonly relations: {
               readonly session: {
@@ -14338,7 +14323,6 @@ type ContractBase = Omit<
                 readonly state: { readonly column: 'state' };
                 readonly threadId: { readonly column: 'threadId' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
-                readonly version: { readonly column: 'version' };
               };
             };
           };

@@ -8933,13 +8933,6 @@
                     "precision": 3
                   }
                 }
-              },
-              "version": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
               }
             },
             "relations": {
@@ -8979,9 +8972,6 @@
                 },
                 "updatedAt": {
                   "column": "updatedAt"
-                },
-                "version": {
-                  "column": "version"
                 }
               },
               "namespaceId": "public",
@@ -18357,15 +18347,6 @@
                   "typeParams": {
                     "precision": 3
                   }
-                },
-                "version": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "default": {
-                    "kind": "literal",
-                    "value": 0
-                  },
-                  "nullable": false
                 }
               },
               "foreignKeys": [
@@ -19840,7 +19821,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5e3717c8391b6973d0fd94166d5d1a827a4326788ca5273200481bc421ad94ac"
+    "storageHash": "30af546dd0484ccc97de324625ba4712ef2494a30cb5a33f44d8cd27c7f63b7f"
   },
   "execution": {
     "executionHash": "c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c",

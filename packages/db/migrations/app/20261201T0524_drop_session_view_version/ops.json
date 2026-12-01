@@ -1,0 +1,44 @@
+[
+  {
+    "id": "dropColumn.SessionView.version",
+    "label": "Drop column \"version\" from \"SessionView\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "version",
+        "table": "SessionView"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"version\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SessionView",
+          "version"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"version\"",
+        "sql": "ALTER TABLE \"public\".\"SessionView\" DROP COLUMN \"version\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"version\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SessionView",
+          "version"
+        ]
+      }
+    ]
+  }
+]
