@@ -24,6 +24,7 @@ const CANDIDATE_BRANCHES = ['main', 'master'] as const
 const CHANGED_PATH_SAMPLE = 5
 
 type Base = { ref: string; fromOrigin: boolean }
+type SessionEnv = () => Promise<Record<string, string>>
 
 const awaitWorkspace = async (gate: WorkspaceGate | undefined): Promise<void> => {
   if (gate === undefined) return
@@ -40,6 +41,7 @@ export class HostWorktrees implements PodWorktrees {
       files: FileSystemPort
       gate?: WorkspaceGate | undefined
       step?: HostStepPort | undefined
+      env?: SessionEnv | undefined
     },
   ) {}
 
@@ -76,8 +78,12 @@ export class HostWorktrees implements PodWorktrees {
     await this.args.files.writeFile({ path: join(home, '.gitignore'), content: '*\n' })
     const fetched = await this.git(repository, ['fetch', ORIGIN])
     const base = await this.baseOf(repository)
+    const branchExisted = await this.resolves(repository, `refs/heads/${args.name}`)
     const added = await this.git(repository, ['worktree', 'add', path, '-b', args.name, base.ref])
-    if (!added.ok) throw new Error(complaintOf(added))
+    if (!added.ok) {
+      if (!branchExisted) await this.git(repository, ['branch', '-D', args.name])
+      throw new Error(complaintOf(added))
+    }
     return { path, branch: args.name, base: base.ref, staleBase: base.fromOrigin && !fetched.ok }
   }
 
@@ -234,7 +240,8 @@ export class HostWorktrees implements PodWorktrees {
 
   private async git(cwd: string, argv: readonly string[]) {
     await awaitWorkspace(this.args.gate)
-    return await runGit({ processes: this.args.processes, cwd, argv })
+    const env = await this.args.env?.()
+    return await runGit({ processes: this.args.processes, cwd, argv, env })
   }
 }
 
@@ -242,6 +249,7 @@ export const worktreesOf = (args: {
   calls: RemoteCalls
   gate?: WorkspaceGate | undefined
   step?: HostStepPort | undefined
+  env?: SessionEnv | undefined
 }): PodWorktrees =>
   new HostWorktrees({
     processes: new DaemonProcessPort({
@@ -251,4 +259,5 @@ export const worktreesOf = (args: {
     files: new DaemonFileSystemPort({ calls: args.calls }),
     ...(args.gate === undefined ? {} : { gate: args.gate }),
     ...(args.step === undefined ? {} : { step: args.step }),
+    ...(args.env === undefined ? {} : { env: args.env }),
   })
