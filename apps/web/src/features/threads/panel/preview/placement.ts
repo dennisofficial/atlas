@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 
+import { paneRadiusOf } from './desktop/pane-geometry'
+
 export const FRAME_Z = 10
 export const SHEET_FRAME_Z = 51
 const SHEET_CONTENT = '[data-slot="sheet-content"]'
@@ -12,6 +14,7 @@ export type Placement = {
   height: number
   scale: number
   radius: number
+  bottomRadius: number
   zIndex: number
 }
 
@@ -20,8 +23,9 @@ export function placementFrom(args: {
   layout: { width: number; height: number }
   inSheet: boolean
   deviceRadius: number
+  paneRadius: number
 }): Placement {
-  const { rect, layout, inSheet, deviceRadius } = args
+  const { rect, layout, inSheet, deviceRadius, paneRadius } = args
   const scale = layout.width > 0 ? rect.width / layout.width : 1
   return {
     left: rect.left,
@@ -30,6 +34,7 @@ export function placementFrom(args: {
     height: layout.height,
     scale,
     radius: scale > 0 ? deviceRadius / scale : deviceRadius,
+    bottomRadius: scale > 0 ? paneRadius / scale : paneRadius,
     zIndex: inSheet ? SHEET_FRAME_Z : FRAME_Z,
   }
 }
@@ -46,10 +51,13 @@ const placementOf = (slot: HTMLElement): Placement =>
     layout: { width: slot.offsetWidth, height: slot.offsetHeight },
     inSheet: slot.closest(SHEET_CONTENT) !== null,
     deviceRadius: deviceRadiusOf(slot),
+    paneRadius: paneRadiusOf(slot),
   })
 
 function applyPlacement(args: { frame: HTMLElement; placement: Placement }): void {
   const { frame, placement } = args
+  const top = `${placement.radius}px`
+  const bottom = `${Math.max(placement.radius, placement.bottomRadius)}px`
   Object.assign(frame.style, {
     left: `${placement.left}px`,
     top: `${placement.top}px`,
@@ -57,7 +65,10 @@ function applyPlacement(args: { frame: HTMLElement; placement: Placement }): voi
     height: `${placement.height}px`,
     transform: `scale(${placement.scale})`,
     transformOrigin: 'top left',
-    borderRadius: `${placement.radius}px`,
+    borderTopLeftRadius: top,
+    borderTopRightRadius: top,
+    borderBottomLeftRadius: bottom,
+    borderBottomRightRadius: bottom,
     zIndex: String(placement.zIndex),
   })
 }
@@ -123,6 +134,8 @@ const samePlacement = (args: { a: Placement; b: Placement }): boolean =>
   args.a.width === args.b.width &&
   args.a.height === args.b.height &&
   args.a.scale === args.b.scale &&
+  args.a.radius === args.b.radius &&
+  args.a.bottomRadius === args.b.bottomRadius &&
   args.a.zIndex === args.b.zIndex
 
 export function useSlotTracking(args: {
