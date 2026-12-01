@@ -168,6 +168,27 @@ describe('turnFoldOf', () => {
       removed: 1,
     })
   })
+
+  it('keeps the images the model read in view while folded', () => {
+    const shot = call('r1', {
+      kind: EToolKind.Read,
+      label: 'shot.png',
+      image: {
+        id: 'r1#image',
+        picture: {
+          kind: 'media',
+          media: { hash: 'f'.repeat(64), mediaType: 'image/png', size: 4, width: 2, height: 2 },
+        },
+        alt: 'shot.png',
+      },
+    })
+    const fold = turnFoldOf(
+      turnOf([user('u1', 0), tools('t1', 5, [shot]), tools('t2', 8), agent('final', 10)]),
+    )
+
+    expect(fold?.shownWhenFolded.map((segment) => segment.kind)).toEqual([ESegmentKind.Images])
+    expect(fold?.body.length).toBe(3)
+  })
 })
 
 describe('turnFoldOf files', () => {

@@ -65,7 +65,20 @@ describe('turnFoldSpanOf', () => {
       { kind: ETurnPart.Message, streaming: false, stopped: false },
     ]
 
-    expect(spanOf(undated)).toEqual({ bodyLength: 1, durationMs: 0, files: null })
+    expect(spanOf(undated)).toEqual({
+      bodyLength: 1,
+      shownWhenFolded: [],
+      durationMs: 0,
+      files: null,
+    })
+  })
+
+  it('keeps the images the model read in view while folded', () => {
+    const images: TurnPart = { kind: ETurnPart.Images, at: at(12) }
+
+    expect(spanOf([work(5), images, work(15), images, message(20)])?.shownWhenFolded).toEqual([
+      1, 3,
+    ])
   })
 
   it('never has a negative duration', () => {
