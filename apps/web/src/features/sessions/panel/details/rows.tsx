@@ -41,13 +41,14 @@ export function Row(props: {
   actionsVisible?: boolean
   label?: string
   selected?: boolean
+  expanded?: boolean | undefined
   onSelect?: (() => void) | undefined
 }) {
   const layout = cn(
     'group relative grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 py-1',
     (props.actions !== undefined || props.onSelect !== undefined) &&
       cn('-mx-1.5 w-[calc(100%+0.75rem)] px-1.5', ROW_SURFACE),
-    props.selected &&
+    (props.selected || props.expanded === true) &&
       'bg-accent font-medium text-foreground hover:bg-accent focus-within:bg-accent dark:hover:bg-accent dark:focus-within:bg-accent',
   )
   const leading = (
@@ -105,6 +106,7 @@ export function Row(props: {
         type="button"
         aria-label={props.label}
         aria-current={props.selected ? 'true' : undefined}
+        aria-expanded={props.expanded}
         onClick={props.onSelect}
         className="col-span-2 grid cursor-pointer grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
