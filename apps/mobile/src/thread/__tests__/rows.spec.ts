@@ -123,13 +123,51 @@ describe('rowsOf', () => {
     expect(senderLabelOf({ row: peer })).toBe('From another session')
   })
 
-  it('renders a sub-agent report as an inbound message with its caption', () => {
+  it('collapses a sub-agent report into one notice that keeps the full body', () => {
     const rows = rowsNow([
       {
         ...sampleEntryOf[EEntryKind.AgentReported],
         key: 'r1',
+        agentType: 'explore',
         report: 'found two parsers',
         caption: 'From explore (map the parser)',
+      },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      kind: ERowKind.Notice,
+      id: 'r1',
+      title: 'A sub-agent reported',
+      body: 'found two parsers',
+      tone: ENoticeTone.Ok,
+    })
+  })
+
+  it('collapses a successful sub-agent ending into one notice that keeps the full body', () => {
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentEnded],
+        agentType: 'builder',
+        report: 'all done',
+      },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      kind: ERowKind.Notice,
+      title: 'A sub-agent ended',
+      body: 'all done',
+      tone: ENoticeTone.Ok,
+    })
+  })
+
+  it('keeps a teammate report as an inbound message with its caption', () => {
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentReported],
+        key: 'r1',
+        agentType: 'teammate',
+        report: 'found two parsers',
+        caption: 'From Teammate title',
       },
     ])
     expect(rows).toHaveLength(1)
@@ -143,16 +181,17 @@ describe('rowsOf', () => {
       streaming: false,
       steer: false,
       attachments: [],
-      caption: 'From explore (map the parser)',
+      caption: 'From Teammate title',
     })
     if (row?.kind !== ERowKind.Message) return
-    expect(senderLabelOf({ row })).toBe('From explore (map the parser)')
+    expect(senderLabelOf({ row })).toBe('From Teammate title')
   })
 
-  it('renders a successful sub-agent ending with a report as an inbound message', () => {
+  it('keeps a successful teammate ending as an inbound message', () => {
     const rows = rowsNow([
       {
         ...sampleEntryOf[EEntryKind.AgentEnded],
+        agentType: 'teammate',
         report: 'all done',
         caption: 'From Teammate title',
       },
@@ -421,7 +460,14 @@ describe('a message an agent sent with files', () => {
       },
     ])
 
-    expect(rows).toMatchObject([{ kind: ERowKind.Message, report: true, attachments: [log] }])
+    expect(rows).toMatchObject([
+      {
+        kind: ERowKind.Notice,
+        title: 'A sub-agent reported',
+        body: 'found it',
+        attachments: [log],
+      },
+    ])
   })
 
   it('keeps a report that carries only files', () => {
@@ -429,6 +475,6 @@ describe('a message an agent sent with files', () => {
       { ...sampleEntryOf[EEntryKind.AgentReported], key: 'r1', report: '', attachments: [log] },
     ])
 
-    expect(rows).toMatchObject([{ kind: ERowKind.Message, report: true, attachments: [log] }])
+    expect(rows).toMatchObject([{ kind: ERowKind.Notice, body: '', attachments: [log] }])
   })
 })

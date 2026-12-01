@@ -225,6 +225,22 @@ describe('partitionSessions', () => {
     expect(byId.get('bare')?.work).toEqual({ kind: EWorkKind.Branch, branch: null })
     expect(byId.get('bare')?.title).toBe('Untitled')
   })
+
+  it('keeps the raw name apart from the display title', () => {
+    const partition = partitionSessions({
+      projects,
+      sessions: [
+        summaryOf({ sessionId: 'named', title: 'Fix login' }),
+        summaryOf({ sessionId: 'unnamed', title: null }),
+        summaryOf({ sessionId: 'literal', title: 'Untitled' }),
+      ],
+    })
+    const byId = new Map(entriesOf(partition).map((entry) => [entry.id, entry]))
+    expect(byId.get('named')?.name).toBe('Fix login')
+    expect(byId.get('unnamed')?.name).toBeNull()
+    expect(byId.get('unnamed')?.title).toBe('Untitled')
+    expect(byId.get('literal')?.name).toBe('Untitled')
+  })
 })
 
 describe('session display', () => {

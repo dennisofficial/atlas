@@ -77,6 +77,8 @@ const ThreadRowContent = ({
     {row.kind === ERowKind.Notice ? (
       <NoticeRowView
         row={row}
+        threadId={threadId}
+        sessionId={sessionId}
         agentId={agentLinks?.byEventId.get(row.id)}
         onOpenAgent={onOpenAgent}
       />

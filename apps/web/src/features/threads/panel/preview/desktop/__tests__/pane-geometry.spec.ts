@@ -2,7 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 
 import type { PaneRect } from '../pane-command'
-import { coveredOf, samplePointsOf, sameRect, windowRectOf } from '../pane-geometry'
+import { coveredOf, paneRadiusOf, samplePointsOf, sameRect, windowRectOf } from '../pane-geometry'
 
 const elementWith = (rect: { left: number; top: number; width: number; height: number }) => {
   const element = document.createElement('div')
@@ -53,6 +53,56 @@ describe('sameRect', () => {
     expect(sameRect(rect, { ...rect })).toBe(true)
     expect(sameRect(rect, { ...rect, y: 2.5 })).toBe(false)
     expect(sameRect(undefined, rect)).toBe(false)
+  })
+})
+
+describe('paneRadiusOf', () => {
+  const panel = (radius: number) => {
+    const element = document.createElement('div')
+    element.style.overflow = 'hidden'
+    element.style.overflowY = 'hidden'
+    element.style.borderBottomLeftRadius = `${radius}px`
+    return element
+  }
+
+  it('reads the radius of the nearest ancestor that clips and rounds', () => {
+    const card = panel(14)
+    const stage = document.createElement('div')
+    const slot = document.createElement('div')
+    stage.append(slot)
+    card.append(stage)
+    document.body.append(card)
+    expect(paneRadiusOf(slot)).toBe(14)
+  })
+
+  it('keeps a square device viewport square inside a rounded card', () => {
+    const card = panel(14)
+    const device = panel(0)
+    device.dataset.slot = 'preview-stage-device'
+    const slot = document.createElement('div')
+    device.append(slot)
+    card.append(device)
+    document.body.append(card)
+    expect(paneRadiusOf(slot)).toBe(0)
+    card.remove()
+  })
+
+  it('reports square corners when no ancestor rounds them', () => {
+    const plain = document.createElement('div')
+    const slot = document.createElement('div')
+    plain.append(slot)
+    document.body.append(plain)
+    expect(paneRadiusOf(slot)).toBe(0)
+  })
+
+  it('ignores a rounded ancestor that does not clip its children', () => {
+    const card = panel(14)
+    card.style.overflow = 'visible'
+    card.style.overflowY = 'visible'
+    const slot = document.createElement('div')
+    card.append(slot)
+    document.body.append(card)
+    expect(paneRadiusOf(slot)).toBe(0)
   })
 })
 

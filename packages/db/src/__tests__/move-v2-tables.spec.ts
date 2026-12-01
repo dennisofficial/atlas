@@ -136,7 +136,7 @@ describe('the v2 table move to public', () => {
     await lane.connect()
     await lane.query(`DROP DATABASE IF EXISTS ${quoteIdent(DATABASE)} WITH (FORCE)`)
     await lane.end()
-  })
+  }, 60_000)
 
   it('moves every row into public under its new name', async () => {
     for (const { table, count } of seeded) {

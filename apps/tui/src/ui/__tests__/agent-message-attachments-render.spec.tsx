@@ -36,6 +36,7 @@ const reported = (over: Partial<AgentReportedEntry> = {}): AgentReportedEntry =>
   text: 'Sub-agent explore reported',
   caption: 'From explore (audit the vault)',
   agentId: 'thread-child',
+  agentType: 'explore',
   report: 'found three issues',
   attachments: [],
   ...over,

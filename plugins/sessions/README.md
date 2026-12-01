@@ -5,8 +5,8 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 
 ## Owns
 
-- Six tools: `send_message`, `archive_session`, `spawn_session`, `spawn_teammate`,
-  `list_sessions` and `list_teammates`.
+- Seven tools: `send_message`, `archive_session`, `spawn_session`, `spawn_teammate`,
+  `list_sessions`, `list_projects` and `list_teammates`.
 - The `plan` view, which folds the plan tasks the model keeps for its turn.
 - `nestPeers`, which builds the tree of teammates under each spawner.
 - The `sessions.peers` prompt fragment, which adds the spawner line to a session that another
@@ -23,7 +23,7 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 | Import                                  | Use it for                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------- |
 | `@dltech/atlas-plugin-sessions/core`    | `sessionsCoreSlots` with the `plan` view, `PLAN_VIEW` and `planViewSchema`. |
-| `@dltech/atlas-plugin-sessions/pod`     | `sessionsPod`: the six tools and the `sessions.peers` prompt fragment.      |
+| `@dltech/atlas-plugin-sessions/pod`     | `sessionsPod`: the seven tools and the `sessions.peers` prompt fragment.    |
 | `@dltech/atlas-plugin-sessions/control` | `sessionsControl`, an empty control slot.                                   |
 | `@dltech/atlas-plugin-sessions/client`  | `nestPeers` and `planOfView`.                                               |
 
@@ -51,9 +51,10 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 | `spawn_session`   | Create an independent session at the top level, like the new-session button. `brief` is its first message. `projectId` creates it in another project of the operator's instead of this one.                                                                                                          |
 | `spawn_teammate`  | Create a teammate nested under this session. It reaches you with `send_message` to `parent`.                                                                                                                                                                                                         |
 | `list_sessions`   | List the sessions of this session's project, with the current one marked and each teammate indented under its spawner. `allProjects: true` lists every project the operator owns, grouped by project with its id, empty projects included. Archived sessions show only with `includeArchived: true`. |
+| `list_projects`   | List every project the operator owns with its id, including a project with no sessions, and mark this session's project. Pass a `projectId` from this list to `spawn_session` to start a session in another project.                                                                                 |
 | `list_teammates`  | List the nested teammates of this session, newest first.                                                                                                                                                                                                                                             |
 
-Every line of a list names whether the session is working, idle, failed or archived.
+Every line of a session list names whether the session is working, idle, failed or archived.
 
 Both spawn tools take an optional `title`, the name of the new session. They take an optional
 `brief`, its first message. A session with no brief waits for a message.
@@ -66,9 +67,9 @@ refuses the whole spawn, so no session is created.
 
 ### The slots
 
-`SESSION_TOOLS` holds the six tool names, and `SESSION_CHILD_DENIED` names the two a sub-agent may not call. The pod entry also exports one class for each tool and `PeerSessionsFragment`.
+`SESSION_TOOLS` holds the seven tool names, and `SESSION_CHILD_DENIED` names the two a sub-agent may not call. The pod entry also exports one class for each tool and `PeerSessionsFragment`.
 
-`sessionsPod` gives the six tools and the `sessions.peers` prompt fragment.
+`sessionsPod` gives the seven tools and the `sessions.peers` prompt fragment.
 
 `sessionsCoreSlots` gives the `plan` view and no events or commands. The client tier gives
 functions, not a slot object; the API passes `client: { hooks: [] }`. The control tier is empty,

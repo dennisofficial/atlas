@@ -29,7 +29,7 @@ describe('the McpServer repo column drop', () => {
        VALUES ('cloud-1', 'docs', 'sealed', 'u1', now())`,
     )
     await applyMigration({ client, directory: MIGRATION })
-  })
+  }, 180_000)
 
   afterAll(async () => {
     await client.end()
@@ -37,7 +37,7 @@ describe('the McpServer repo column drop', () => {
     await lane.connect()
     await lane.query(`DROP DATABASE IF EXISTS ${quoteIdent(DATABASE)} WITH (FORCE)`)
     await lane.end()
-  })
+  }, 60_000)
 
   it('keeps the rows', async () => {
     const rows = await client.query<{ id: string }>(`SELECT id FROM "McpServer" ORDER BY id`)

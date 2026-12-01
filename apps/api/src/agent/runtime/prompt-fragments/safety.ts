@@ -20,9 +20,19 @@ export class GitEtiquetteFragment extends PromptFragment {
 
   text(): string {
     return [
-      'Commit only when the operator or the agent that briefed you asks. Push only when the operator or',
-      'that agent asks. Stage only the intended files, by name. Do not stage the whole project',
-      'directory. This prevents a stray credential or build file from entering the commit.',
+      'A request to change code is approval to publish it. Commit, push and open a draft pull request',
+      'without asking for separate approval. Do not stop with only a local branch, and do not ask the',
+      'operator to create the pull request. Keep the pull request a draft while implementation, review',
+      'or validation is in progress, or while the work is blocked.',
+      'Mark it ready for review once all three are complete. Its draft or ready state is the',
+      "operator's sidebar signal for the work.",
+      '',
+      'An explicit instruction not to commit or publish overrides this default. A sub-agent publishes',
+      'only within the scope its brief names: the parent owns the commit, push and pull request unless',
+      'it delegates them.',
+      '',
+      'Stage only the intended files, by name. Do not stage the whole project directory. This prevents',
+      'a stray credential or build file from entering the commit.',
       '',
       'A failed pre-commit hook means no commit happened. Fix what the hook caught. Stage the fixes.',
       'Commit again. Do not amend the commit or skip the check.',

@@ -36,7 +36,7 @@ const spawnProjectRefusalOf = async (params: {
   if (params.projectId === null || params.projectId === params.spawner.projectId) return undefined
   const owner = await params.tx.readProjectOwner({ projectId: params.projectId })
   if (owner === params.spawner.userId) return undefined
-  return `there is no project ${params.projectId}. Find project ids with list_sessions and allProjects: true.`
+  return `there is no project ${params.projectId}. Find project ids with list_projects.`
 }
 
 export const spawnBriefClientIdOf = (sessionId: string): string => `spawn-brief:${sessionId}`

@@ -132,7 +132,7 @@ const holderProvider: Provider = {
       ...(content instanceof UnavailableChangeContentStore ? {} : { changes: { content } }),
       ...(context instanceof UnavailableContextContentStore
         ? {}
-        : { contextMirror: { content: context, contextDir: contextDirOf } }),
+        : { contextMirror: { content: context, contextDir: () => contextDirOf() } }),
     }),
   inject: [
     AGENT_HOST_ENV,

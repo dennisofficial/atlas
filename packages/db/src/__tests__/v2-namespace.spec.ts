@@ -90,7 +90,7 @@ describe('v2 namespace migration', () => {
         await client.query(`DROP DATABASE IF EXISTS ${quoteIdent(name)} WITH (FORCE)`)
       }
     })
-  })
+  }, 60_000)
 
   it('creates schema v2 with the five tables and leaves public DDL identical', async () => {
     const full = await snapshotOf({ name: FULL, schema: 'v2' })

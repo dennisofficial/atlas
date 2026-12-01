@@ -86,8 +86,13 @@ where the compiler should enforce a dependency rule.
 
 ## Git and releases
 
-- Branch `<you>/<slug>` from `origin/main`. Open a PR. Run `gh pr merge --squash` when CI is green.
-  Keep each PR reviewable in one sitting. Never force-push. Never use `--no-verify`.
+- Branch `<you>/<slug>` from `origin/main`. For requested code changes, commit, push and open a
+  draft PR without asking for separate approval. Do not stop with only a local branch. Keep the PR
+  draft while implementation or verification is in progress, or when the work is blocked. Mark it
+  ready for review once implementation, review and validation are complete. The PR state is the
+  operator's sidebar signal: draft means working, ready means ready for the operator.
+- Run `gh pr merge --squash` when CI is green. Keep each PR reviewable in one sitting. Never
+  force-push. Never use `--no-verify`.
 - Never edit, disable or add a bypass to the `main` ruleset, not even for a few seconds, and never
   use `gh pr merge --admin`. The required `ci` check is the only merge gate. When it is red or stuck,
   fix it or ask the operator. Agents toggled the ruleset to force merges five times (2026-11-04,

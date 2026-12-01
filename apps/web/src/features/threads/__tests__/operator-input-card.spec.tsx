@@ -35,6 +35,7 @@ describe('OperatorInputCard', () => {
   it('always renders the plain textarea, never a masked field', () => {
     const html = render()
     expect(html).toContain('<textarea')
+    expect(html).not.toContain('autofocus')
     expect(html).not.toContain('type="password"')
   })
 
@@ -50,6 +51,17 @@ describe('OperatorInputCard', () => {
     expect(render({ error: 'the agent host refused the answer (400)' })).toContain(
       'the agent host refused the answer (400)',
     )
+  })
+
+  it('ties the refusal alert to the field it belongs to', () => {
+    const html = render({ error: 'the agent host refused the answer (400)' })
+    const describedBy = html.match(/aria-describedby="([^"]+)"/)?.[1]
+
+    expect(describedBy).toBeDefined()
+    expect(html).toContain('aria-invalid="true"')
+    expect(html).toContain(`id="${describedBy}"`)
+    expect(render()).not.toContain('aria-invalid="')
+    expect(render()).not.toContain('aria-describedby=')
   })
 
   it('offers Cancel only when the caller can cancel', () => {

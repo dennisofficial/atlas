@@ -19,11 +19,13 @@ import {
   attachRouteOf,
   attachmentsOf,
   EAttachRoute,
+  fileOf,
   restoredHeldOf,
   startedAttachment,
   withMediaReady,
   withReady,
   withPreview,
+  withRetrying,
   type HeldAttachment,
   type PickedFile,
 } from './attachment-plan'
@@ -43,6 +45,7 @@ export type ComposerAttachments = {
   pick: (source: EAttachSource) => Promise<void>
   attachFiles: (files: readonly PickedFile[]) => void
   remove: (id: string) => void
+  retry: (id: string) => void
   restore: (args: {
     attachments: readonly Attachment[]
     sessionId?: string | null | undefined
@@ -225,6 +228,17 @@ export function useAttachments(): ComposerAttachments {
     [commit, discard],
   )
 
+  const retry = useCallback(
+    (id: string) => {
+      const entry = heldRef.current.find((candidate) => candidate.id === id)
+      if (entry === undefined || entry.status !== EAttachmentStatus.Failed) return
+      setNotice(null)
+      update((current) => withRetrying({ held: current, id }))
+      void upload({ id, file: fileOf(entry) })
+    },
+    [update, upload],
+  )
+
   const restore = useCallback(
     (args: { attachments: readonly Attachment[]; sessionId?: string | null | undefined }) => {
       const incoming = restoredHeldOf(args.attachments)
@@ -267,6 +281,7 @@ export function useAttachments(): ComposerAttachments {
     pick,
     attachFiles,
     remove,
+    retry,
     restore,
     clear,
   }

@@ -50,6 +50,7 @@ const PORTS: PreviewPort[] = [
 ]
 
 const opened: string[] = []
+const roots: { unmount: () => void }[] = []
 
 function Probe(props: { power: EPodPowerPhase | undefined }) {
   const open = usePreviewWake({

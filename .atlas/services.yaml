@@ -1,7 +1,12 @@
 services:
   test-redis:
-    command: docker run --rm -p $PORT:6379 redis:7-alpine
+    command: docker compose up test-redis
+    cwd: apps/api
     port: 55442
+  test-postgres:
+    command: docker compose up test-postgres
+    cwd: packages/db
+    port: 55441
   postgres:
     command: docker compose up postgres
     cwd: apps/api
@@ -32,6 +37,7 @@ services:
   storybook:
     command: bun run dev --host 0.0.0.0
     cwd: apps/storybook
+    port: 6006
     health: /
     setup:
       - bun install

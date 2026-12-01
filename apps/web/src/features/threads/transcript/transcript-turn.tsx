@@ -3,6 +3,7 @@
 import { memo } from 'react'
 import { ZapIcon } from 'lucide-react'
 
+import { isTeammateType } from '@dltech/atlas-core'
 import { messageTimeOf } from '@dltech/atlas-client/transcript'
 
 import { RotationDivider } from '@/features/sessions/rotation-divider'
@@ -143,10 +144,10 @@ function TurnViewBody({
         />
       )
     case ETurnKind.Report:
-      return turn.item.failed ? (
-        <ReportNotice item={turn.item} onOpenAgent={actions.openAgent} />
-      ) : (
+      return !turn.item.failed && isTeammateType(turn.item.agentType) ? (
         <ReportMessage item={turn.item} now={now} onOpenAgent={actions.openAgent} />
+      ) : (
+        <ReportNotice item={turn.item} onOpenAgent={actions.openAgent} />
       )
     case ETurnKind.Notice:
       return <TranscriptNotice item={turn.item} now={now} onChangePodSize={actions.openPodSize} />

@@ -13,15 +13,13 @@ import { radius, space, typeScale } from '@dltech/atlas-ui/tokens'
 import { type AccessibilityActionEvent, StyleSheet, View } from 'react-native'
 import { Pressable } from 'react-native-gesture-handler'
 
-import { archiveMenuItemOf } from './archive-menu-item'
 import type { ISessionEntry } from './session-groups'
 import { rowFillOf } from './session-row-fill'
+import { sessionRowActionsOf } from './session-row-actions'
 import { ROW_LINE_GAP, ROW_PADDING_Y } from './session-row-layout'
 import { rowStatusLabelOf } from './session-status-label'
 import { StatusIcon } from './status-icon'
 import { WorkSummary } from './work-summary'
-
-const ARCHIVE_ACTION = 'archive'
 
 const STATUS_TONE: Record<ESessionDisplay, ETextTone> = {
   [ESessionDisplay.Starting]: ETextTone.Muted,
@@ -43,6 +41,7 @@ export const SessionRow = ({
   archived = false,
   onPress,
   onArchive,
+  onRename,
 }: {
   entry: ISessionEntry
   now: number
@@ -50,6 +49,7 @@ export const SessionRow = ({
   archived?: boolean
   onPress: () => void
   onArchive?: () => void
+  onRename?: () => void
 }) => {
   const theme = useTheme()
   const dark = useIsDark()
@@ -57,19 +57,14 @@ export const SessionRow = ({
   const fill = rowFillOf({ dark })
   const selectedFill = withAlpha({ color: theme[fill.selected.color], alpha: fill.selected.alpha })
   const pressedFill = withAlpha({ color: theme[fill.pressed.color], alpha: fill.pressed.alpha })
-  const handleAccessibilityAction = ({ nativeEvent }: AccessibilityActionEvent) => {
-    if (onArchive === undefined || nativeEvent.actionName !== ARCHIVE_ACTION) return
-    onArchive()
-  }
+  const { actions, run } = sessionRowActionsOf({ archived, onRename, onArchive })
+  const handleAccessibilityAction = ({ nativeEvent }: AccessibilityActionEvent) =>
+    run(nativeEvent.actionName)
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityActions={
-        onArchive === undefined
-          ? undefined
-          : [{ name: ARCHIVE_ACTION, label: archiveMenuItemOf(archived).label }]
-      }
+      accessibilityActions={actions.length === 0 ? undefined : actions}
       onAccessibilityAction={handleAccessibilityAction}
       onPress={onPress}
       style={({ pressed }) => [

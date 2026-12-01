@@ -8,6 +8,7 @@ import { sectionsOf } from '../session-sections'
 
 const entry = (id: string): ISessionEntry => ({
   id,
+  name: `Session ${id}`,
   title: `Session ${id}`,
   projectName: 'atlas',
   createdAt: '2026-11-03T20:00:00.000Z',

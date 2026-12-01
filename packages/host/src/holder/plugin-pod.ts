@@ -190,7 +190,7 @@ export const pluginPodContextOf = (args: {
 export const pluginToolsOf = (args: {
   runtime: SessionRuntime
   ctx: PluginPodContext
-}): ToolRegistry => withDiscoveryTools(composedToolsOf(args))
+}): ToolRegistry => composedToolsOf(args)
 
 const composedToolsOf = (args: {
   runtime: SessionRuntime
@@ -212,7 +212,7 @@ export type PluginPod = {
   ctx?: PluginPodContext | undefined
 }
 
-const cloudSyncOf = (args: {
+export const cloudSyncOf = (args: {
   deps: HeldSessionDeps
   runtime: SessionRuntime
   record: SessionRecord
@@ -258,7 +258,7 @@ export const pluginPodOf = (args: {
     ctx,
     signal: args.signal,
   })
-  const tools = pluginToolsOf({ runtime: args.runtime, ctx })
+  const tools = withDiscoveryTools(pluginToolsOf({ runtime: args.runtime, ctx }))
   const slash = plugins.pod.slash(ctx)
   const sync = resourceSyncOf({
     runtime: args.runtime,

@@ -1,10 +1,10 @@
+import { space } from '@dltech/atlas-ui/tokens'
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 
 import type { TDetailsCardFrame } from './details-card-frame'
 import { DETAILS_FROM_SCALE } from './details-motion'
-import { DetailsPages } from './details-pages'
 import { DetailsSurface } from './details-surface'
 import { useDetailsPresence } from './use-details-presence'
 
@@ -30,7 +30,6 @@ export const DetailsCard = ({
     }
   }, [reduced])
   if (!mounted) return null
-  const pages = <DetailsPages root={children} maxHeight={frame.maxHeight} />
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Pressable
@@ -40,8 +39,25 @@ export const DetailsCard = ({
         style={StyleSheet.absoluteFill}
       />
       <DetailsSurface frame={frame} motion={motion}>
-        {pages}
+        <ScrollView
+          scrollsToTop={false}
+          showsVerticalScrollIndicator={false}
+          style={[styles.list, { maxHeight: frame.maxHeight }]}
+          contentContainerStyle={styles.content}
+        >
+          {children}
+        </ScrollView>
       </DetailsSurface>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  list: {
+    flexShrink: 1,
+  },
+  content: {
+    gap: space(5),
+    padding: space(4),
+  },
+})

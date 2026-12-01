@@ -48,6 +48,7 @@ function ContextDirectory(props: {
               title={entry.name}
               label={entry.isDirectory ? `Expand ${entry.name}` : `Open ${entry.name}`}
               selected={!entry.isDirectory && path === props.selectedPath}
+              expanded={entry.isDirectory ? expanded : undefined}
               onSelect={
                 entry.isDirectory ? () => props.onToggle(path) : () => props.onOpenFile(path)
               }

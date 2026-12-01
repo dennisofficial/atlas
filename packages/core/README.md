@@ -77,6 +77,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `ToolDefinition.cloudSettingsChangedBy(input)`: the `ECloudSetting`s a call changes. `cloudSettingsChangedOf({tool, input, result})` reads them off a successful call, `resourcesChangedBy({changed, resources})` picks the resources that follow them, and `cloudSyncNeededBy(changed)` says whether the change is a file mount or the signing key.
 - `CallHandedOffError`: an append throws it after the holder hands the record back. A tool call that throws it ends the turn as `relocation-paused`, and the loop records no failure.
 - `typedDeferredInputOf({declaration, input})`, `toolJsonSchemaOf(declaration)`: the typed arguments of a deferred tool, and its JSON schema.
+- `toolSearchTextOf({declarations, query})`: the answer `tool_search` gives from the deferred tools that hold every query word, ranked by name relevance — an exact full name first, then an exact MCP local tool name, then the most query words in the local tool name, then registration order — with a description-only match last and at most five shown.
 
 ### Write a prompt fragment and order a hook
 

@@ -28,18 +28,29 @@ const responseOf = (status: number, body: unknown): Response =>
 
 let calls: FetchCall[] = []
 
-const tRPCAnswer = (answer: { status: number; httpStatus?: number }) =>
+type Answer = {
+  status: number
+  httpStatus?: number
+  message?: string
+  details?: Record<string, unknown>
+}
+
+const tRPCAnswer = (answer: Answer) =>
   answer.status < 400
     ? { result: { data: null } }
     : {
         error: {
-          message: 'refused',
+          message: answer.message ?? '',
           code: -32603,
-          data: { code: 'REFUSED', httpStatus: answer.httpStatus ?? answer.status },
+          data: {
+            code: 'REFUSED',
+            httpStatus: answer.httpStatus ?? answer.status,
+            ...(answer.details === undefined ? {} : { details: answer.details }),
+          },
         },
       }
 
-const stubFetch = (answer: { status: number; httpStatus?: number } = { status: 200 }) => {
+const stubFetch = (answer: Answer = { status: 200 }) => {
   calls = []
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -79,6 +90,29 @@ const mount = async (element: ReactElement) => {
   })
 }
 
+const mountLive = async () => {
+  const { createRoot } = await import('react-dom/client')
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const render = async (request: { callId: string; prompt: string } | null) => {
+    await act(async () => {
+      root.render(
+        <div>
+          <textarea aria-label="Message Atlas" defaultValue="half-written line" />
+          <OperatorRequestDock sessionId={SESSION} request={request} />
+        </div>,
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+  return {
+    render,
+    composer: () => container.querySelector('textarea[aria-label="Message Atlas"]'),
+    unmount: async () => act(async () => root.unmount()),
+  }
+}
+
 const field = () => document.querySelector('textarea')
 const buttonNamed = (name: string) =>
   [...document.body.querySelectorAll('button')].find((button) => button.textContent?.includes(name))
@@ -112,6 +146,25 @@ describe('the operator request dock', () => {
     expect(document.body.textContent).not.toContain('Atlas needs you')
   })
 
+  it('leaves the composer focused and untouched when a request arrives', async () => {
+    const live = await mountLive()
+    await live.render(null)
+    const composer = live.composer()
+    if (composer === null) throw new Error('no composer')
+    await act(async () => {
+      composer.focus()
+      composer.setSelectionRange(4, 9)
+    })
+
+    await live.render({ callId: 'call_1', prompt: PROMPT })
+    await live.render({ callId: 'call_2', prompt: PROMPT })
+
+    expect(document.activeElement).toBe(composer)
+    expect(composer.value).toBe('half-written line')
+    expect([composer.selectionStart, composer.selectionEnd]).toEqual([4, 9])
+    await live.unmount()
+  })
+
   it('posts exactly the session, the call and the value over trpc', async () => {
     stubFetch()
     await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
@@ -121,6 +174,7 @@ describe('the operator request dock', () => {
     expect(answers()).toHaveLength(1)
     expect(answers()[0]?.init?.method).toBe('POST')
     expect(bodyOf(answers()[0])).toEqual({ sessionId: SESSION, callId: 'call_1', value: ANSWER })
+    expect(field()?.value).toBe('')
     expect(document.body.innerHTML).not.toContain(ANSWER)
   })
 
@@ -171,5 +225,76 @@ describe('the operator request dock', () => {
     expect(document.body.textContent).not.toContain('body (400)')
     await type(ANSWER)
     expect(buttonNamed('Send')?.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('shows the reason the host gave for refusing the answer', async () => {
+    stubFetch({ status: 409, details: { message: 'the request was already answered' } })
+    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await type(ANSWER)
+    await press('Enter')
+
+    expect(document.body.textContent).toContain('the request was already answered')
+    expect(document.body.textContent).not.toContain('refused the answer (409)')
+  })
+
+  it('falls back to the transport message when the host sent no detail', async () => {
+    stubFetch({ status: 400, message: 'the answer arrived without a value' })
+    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await type(ANSWER)
+    await press('Enter')
+
+    expect(document.body.textContent).toContain('the answer arrived without a value')
+  })
+
+  it('takes the specific reason out of a validation list before the generic message', async () => {
+    stubFetch({
+      status: 400,
+      message: 'the answer was refused (400)',
+      details: { message: ['value is too long'] },
+    })
+    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await type(ANSWER)
+    await press('Enter')
+
+    expect(document.body.textContent).toContain('value is too long')
+    expect(document.body.textContent).not.toContain('the answer was refused (400)')
+  })
+
+  it('does not render a serialized validation dump', async () => {
+    stubFetch({ status: 400, details: { message: ['{"code":"too_big","maximum":65536}'] } })
+    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await type(ANSWER)
+    await press('Enter')
+
+    expect(document.body.textContent).toContain('the agent host refused the answer (400)')
+    expect(document.body.textContent).not.toContain('too_big')
+  })
+
+  it('refuses an answer over the limit locally and keeps it for correction', async () => {
+    stubFetch()
+    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    const oversized = 'x'.repeat(65_537)
+    await type(oversized)
+    await press('Enter')
+
+    expect(answers()).toHaveLength(0)
+    expect(document.body.textContent).toContain(
+      'Your answer is 65,537 characters. The limit is 65,536. Shorten the answer and try again.',
+    )
+    expect(field()?.value).toHaveLength(65_537)
+    expect(buttonNamed('Send')?.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('keeps the refused answer so a retry needs no re-paste', async () => {
+    stubFetch({ status: 400, details: { message: 'the request was already answered' } })
+    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await type(ANSWER)
+    await press('Enter')
+
+    expect(field()?.value).toBe(ANSWER)
+    await press('Enter')
+
+    expect(answers()).toHaveLength(2)
+    expect(bodyOf(answers()[1])).toEqual({ sessionId: SESSION, callId: 'call_1', value: ANSWER })
   })
 })

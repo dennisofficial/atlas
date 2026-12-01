@@ -66,6 +66,11 @@ export function ReportNotice({
   item: ReportItem
   onOpenAgent: ((id: string) => void) | null
 }) {
+  const panel = useOptionalThreadPanel()
+  const attachments = useAttachmentViews({
+    sessionId: panel?.threadId,
+    attachments: item.attachments,
+  })
   return (
     <SubagentReports
       reports={[
@@ -77,6 +82,7 @@ export function ReportNotice({
           elapsed: item.elapsed,
           report: item.report,
           errorText: item.errorText,
+          tail: <MessageAttachments attachments={attachments} />,
         },
       ]}
       onOpen={onOpenAgent ?? undefined}
