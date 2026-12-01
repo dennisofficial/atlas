@@ -168,8 +168,8 @@ only what it can rebuild or drop.
 
 ### Drain and fail
 
-- `DRAIN_IN_FLIGHT_CAP_MS`, `DRAIN_STREAM_ABORT_CAP_MS`, `LEASE_HAND_BACK_MARGIN_MS`,
-  `DRAIN_HANDOFF_BUDGET_MS`: the drain budget; it writes nothing about an open tool call.
+- `DRAIN_IN_FLIGHT_CAP_MS` (1000), `DRAIN_STREAM_ABORT_CAP_MS` (10000), `LEASE_HAND_BACK_MARGIN_MS` (20000), `DRAIN_HANDOFF_BUDGET_MS` (260000): the drain gives an in-flight model step 1 s, aborts only that model request, and gives it 10 s to settle. It writes nothing about an open tool call, which keeps running and is recorded once by the host that collects it.
+- `DRAIN_HANDOFF_BUDGET_MS` is the hard process-durability cleanup budget for the whole hand-off. It stays 260 s and does not shrink with the 1 s model grace.
 - `SandboxUnavailableError`, `SANDBOX_UNREACHABLE_GUIDANCE`, `ReadyTimeoutError`, `FencedError`,
   `OpMismatchError`, `ProtocolViolationError`: the failures of a lost, fenced or broken sandbox.
 - `isReadOnlyOp(op)`: whether an op reads only, so a retry is safe.
