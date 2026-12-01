@@ -72,3 +72,7 @@ export function useCheckoutChoice(): CheckoutChoice {
   if (value === null) throw new Error('useCheckoutChoice needs a CheckoutChoiceProvider')
   return value
 }
+
+export function useCheckoutChoiceOptional(): CheckoutChoice | null {
+  return useContext(CheckoutChoiceContext)
+}

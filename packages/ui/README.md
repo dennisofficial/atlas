@@ -74,6 +74,7 @@ The package ships TypeScript source with no build step.
 - `ai/prompt-input`, `ai/confirmation`, `ai/diff-viewer`, `ai/code-viewer`, `ai/file-tree`.
 - `ai/prompt-input` `onRetryAttachment`: a failed chip shows a visible `Retry` action and an `Upload failed` line beside its name. No retry shows for a ready or uploading chip, without a handler, or while sending. The chip takes the same handler as `onRetry`.
 - `ai/chat`, `ai/plan`, `ai/agents-panel`, `ai/terminal`, `ai/preview-browser`.
+- `ai/changes-panel` opens on the folder tree with the outlined layout toggle. `selectedPath` with `onSelectFile` makes each file row select that file for a host-owned viewer: the row shows its file icon and `aria-current`, and no inline diff opens. Without the handler, a row expands its diff.
 - `ai/worked-divider`: `WorkedDivider` is the full-width button that folds an ended turn: "Worked for {duration}" with a chevron, an optional `files` summary (`count`, `added`, `removed`), an optional `marker` node and a hairline. `open` and `onToggle` are controlled.
 - `ai/chat` keeps a scrolled-up reader in place: rows loaded above keep the anchor, rows added below do not move it. `fixedItemCount` names leading children (a header row) that stay first and are not messages.
 - `Chat.topInset` adds a CSS length to the first scroll spacer for an overlaid header, without moving the viewport or changing bottom-follow behavior.

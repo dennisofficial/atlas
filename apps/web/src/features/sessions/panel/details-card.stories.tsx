@@ -7,8 +7,8 @@ import { contextFileKey, contextMirrorKey } from '../data/context-files'
 import { sessionViewModelOf } from '@dltech/atlas-session-details'
 import { paneValueFixture } from './__tests__/fixture'
 import { SessionCheckoutScope } from './checkout-scope'
-import { SessionContextViewer } from './context-viewer'
-import { useContextViewer } from './context-viewer-state'
+import { SessionFileViewer } from './context-viewer'
+import { useSessionFileViewer } from './context-viewer-state'
 import { SessionDetailsCard } from './details-card'
 import realSession from './details-card.fixture.json'
 import contextPaths from './details-context.fixture.json'
@@ -55,7 +55,7 @@ queryClient.setQueryData(contextFileKey({ sessionId, path: imagePath }), {
 function DetailsCardPreview() {
   const [added, setAdded] = useState(false)
   const [open, setOpen] = useState(true)
-  const viewer = useContextViewer(sessionId)
+  const viewer = useSessionFileViewer(sessionId)
   const handleToggleRows = () => setAdded((current) => !current)
   const handleToggleCard = () => setOpen((current) => !current)
   const crewRows = added
@@ -94,6 +94,7 @@ function DetailsCardPreview() {
     startedAt: '2026-11-27T20:28:00.000Z',
     status: output.status,
     checkouts: output.checkouts,
+    fileViewer: viewer,
     view: {
       ...view,
       crewRows,
@@ -125,12 +126,12 @@ function DetailsCardPreview() {
                 open={open}
                 onOpenChanges={() => undefined}
                 viewedContextPath={viewer.path}
-                onViewContextFile={viewer.view}
+                onViewContextFile={viewer.toggle}
               />
-              <SessionContextViewer
+              <SessionFileViewer
                 sessionId={sessionId}
-                path={viewer.path}
-                shown={open}
+                target={viewer.target}
+                reserveDetails={open}
                 onClose={viewer.close}
               />
             </div>

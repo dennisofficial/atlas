@@ -24,33 +24,41 @@ export function visibleSliceOf(args: { total: number; scrollTop: number; viewpor
   }
 }
 
-function VirtualDiff({ file, lines }: { file: ChangedFileEntry; lines: DiffLine[] }) {
+function VirtualDiff(args: { file: ChangedFileEntry; lines: DiffLine[]; fill: boolean }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewport, setViewport] = useState(DEFAULT_VIEWPORT)
   useEffect(() => {
     const node = scroller.current
-    if (node !== null && node.clientHeight > 0) setViewport(node.clientHeight)
-  }, [])
-  const { start, end } = visibleSliceOf({ total: lines.length, scrollTop, viewport })
+    if (node === null) return undefined
+    const measure = (): void => {
+      if (node.clientHeight > 0) setViewport(node.clientHeight)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [args.fill])
+  const { start, end } = visibleSliceOf({ total: args.lines.length, scrollTop, viewport })
   const handleScroll = (event: SyntheticEvent<HTMLDivElement>) =>
     setScrollTop(event.currentTarget.scrollTop)
   return (
     <div
       ref={scroller}
       onScroll={handleScroll}
-      data-diff-scroll={lines.length}
+      data-diff-scroll={args.lines.length}
       data-diff-window={`${start}:${end}`}
-      className="max-h-96 overflow-auto"
+      className={args.fill ? 'min-h-0 flex-1 overflow-auto' : 'max-h-96 overflow-auto'}
     >
       <div style={{ height: start * ROW_HEIGHT }} aria-hidden />
       <DiffViewer
-        path={file.path}
-        lines={lines.slice(start, end)}
-        added={file.additions}
-        removed={file.deletions}
+        path={args.file.path}
+        lines={args.lines.slice(start, end)}
+        added={args.file.additions}
+        removed={args.file.deletions}
       />
-      <div style={{ height: (lines.length - end) * ROW_HEIGHT }} aria-hidden />
+      <div style={{ height: (args.lines.length - end) * ROW_HEIGHT }} aria-hidden />
     </div>
   )
 }
@@ -72,7 +80,12 @@ function Body({ state }: { state: ChangedFileState }) {
   return null
 }
 
-export function DiffBody(args: { sessionId: string; checkoutId: string; file: ChangedFileEntry }) {
+export function DiffBody(args: {
+  sessionId: string
+  checkoutId: string
+  file: ChangedFileEntry
+  fill?: boolean
+}) {
   const working = workingTreeFileOf(args.file)
   const state = useChangedFile({
     sessionId: args.sessionId,
@@ -81,8 +94,12 @@ export function DiffBody(args: { sessionId: string; checkoutId: string; file: Ch
   })
   const rename = renameLabel(working)
   const deleted = args.file.status === EChangeFileStatus.Deleted
+  const fill = args.fill ?? false
   return (
-    <div data-diff-body={args.file.path} className="flex flex-col gap-1.5">
+    <div
+      data-diff-body={args.file.path}
+      className={fill ? 'flex min-h-0 flex-1 flex-col gap-1.5' : 'flex flex-col gap-1.5'}
+    >
       {rename === null ? null : (
         <p className="text-xs text-muted-foreground" data-diff-rename>
           {rename}
@@ -101,7 +118,7 @@ export function DiffBody(args: { sessionId: string; checkoutId: string; file: Ch
         <Body state={state} />
       )}
       {args.file.binary ? null : state.status === 'ready' ? (
-        <VirtualDiff file={args.file} lines={state.lines} />
+        <VirtualDiff file={args.file} lines={state.lines} fill={fill} />
       ) : null}
     </div>
   )

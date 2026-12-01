@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 
+import type { ChangedFile as ChangedFileEntry } from '@dltech/atlas-protocol'
+
 import {
   findChangedRow,
   resolveChangedPath,
@@ -9,7 +11,6 @@ import {
 
 import type { CheckoutOption } from '../checkouts/checkout-options'
 import { EPaneOpen, type PaneOpenRequest, checkoutPathOf, contextPathOf } from '../panel/pane-open'
-import { scopedPathsOf, withScopedPaths } from './changes-memory'
 import { changedFilesOf } from './rows'
 import type { ChangesState } from './use-changes'
 
@@ -23,8 +24,7 @@ export function useOpenRequest(args: {
   options: CheckoutOption[]
   selectedId: string | undefined
   select: (checkoutId: string) => void
-  expanded: string[]
-  setExpanded: (paths: string[]) => void
+  openChangedFile: (args: { checkoutId: string; file: ChangedFileEntry }) => void
   openRequest: PaneOpenRequest | undefined
   requestOpen: (request: { kind: EPaneOpen; path: string }) => void
   consumeOpenRequest: (id: number) => void
@@ -35,15 +35,15 @@ export function useOpenRequest(args: {
     options,
     selectedId,
     select,
-    expanded,
-    setExpanded,
+    openChangedFile,
     openRequest,
     requestOpen,
     consumeOpenRequest,
   } = args
   const scroller = useRef<HTMLDivElement | null>(null)
-  const pendingScroll = useRef<string | undefined>(undefined)
+  const pendingScroll = useRef<{ checkoutId: string; path: string } | undefined>(undefined)
   const handled = useRef(0)
+  const requestId = openRequest?.id
 
   useEffect(() => {
     if (openRequest === undefined || openRequest.kind !== EPaneOpen.Changes) return
@@ -62,7 +62,16 @@ export function useOpenRequest(args: {
             files: changedFilesOf({ files: checkout.files, diffs: new Map() }),
             path: target.path,
           })
-    if (target === undefined || checkout === undefined || relative === undefined) {
+    const entry =
+      relative === undefined || checkout === undefined
+        ? undefined
+        : checkout.files.find((file) => file.path === relative)
+    if (
+      target === undefined ||
+      checkout === undefined ||
+      relative === undefined ||
+      entry === undefined
+    ) {
       consumeOpenRequest(openRequest.id)
       requestOpen({
         kind:
@@ -74,16 +83,8 @@ export function useOpenRequest(args: {
       return
     }
     select(checkout.checkoutId)
-    setExpanded(
-      withScopedPaths({
-        checkoutId: checkout.checkoutId,
-        expanded,
-        paths: [
-          ...new Set([...scopedPathsOf({ checkoutId: checkout.checkoutId, expanded }), relative]),
-        ],
-      }),
-    )
-    pendingScroll.current = relative
+    openChangedFile({ checkoutId: checkout.checkoutId, file: entry })
+    pendingScroll.current = { checkoutId: checkout.checkoutId, path: relative }
     consumeOpenRequest(openRequest.id)
   }, [
     openRequest,
@@ -91,8 +92,7 @@ export function useOpenRequest(args: {
     options,
     selectedId,
     select,
-    expanded,
-    setExpanded,
+    openChangedFile,
     requestOpen,
     consumeOpenRequest,
     sessionId,
@@ -101,12 +101,16 @@ export function useOpenRequest(args: {
   useEffect(() => {
     const wanted = pendingScroll.current
     const root = scroller.current
-    if (wanted === undefined || root === null) return
-    const row = findChangedRow({ root, path: wanted })
+    if (wanted === undefined || root === null || selectedId !== wanted.checkoutId) return
+    const section = [...root.querySelectorAll('[data-changes-checkout]')].find(
+      (node) => node.getAttribute('data-changes-checkout') === wanted.checkoutId,
+    )
+    if (section === undefined) return
+    const row = findChangedRow({ root: section, path: wanted.path })
     if (row === null) return
     scrolledIntoView(row)
     pendingScroll.current = undefined
-  }, [changes, expanded])
+  }, [changes, selectedId, requestId])
 
   return scroller
 }

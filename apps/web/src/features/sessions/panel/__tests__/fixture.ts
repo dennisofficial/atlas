@@ -25,6 +25,7 @@ import type {
 } from '@dltech/atlas-session-details'
 
 import type { SessionPaneValue } from '../pane-value'
+import type { SessionFileViewerState } from '../context-viewer-state'
 
 export const statusFixture: SessionStatusOutput = {
   state: ESessionStatus.Thinking,
@@ -150,6 +151,18 @@ export const checkoutsFixture = (
   overrides: Partial<SessionViewOutput['checkouts']> = {},
 ): SessionViewOutput['checkouts'] => ({ repos: [], primary: null, ...overrides })
 
+export const emptyFileViewer = (
+  overrides: Partial<SessionFileViewerState> = {},
+): SessionFileViewerState => ({
+  target: undefined,
+  path: undefined,
+  open: () => undefined,
+  view: () => undefined,
+  toggle: () => undefined,
+  close: () => undefined,
+  ...overrides,
+})
+
 export const paneValueFixture = (overrides: Partial<SessionPaneValue> = {}): SessionPaneValue => ({
   sessionId: 'ses-1',
   title: 'Rebase ui on shadcn base-nova',
@@ -168,6 +181,7 @@ export const paneValueFixture = (overrides: Partial<SessionPaneValue> = {}): Ses
   requestOpen: () => undefined,
   consumeOpenRequest: () => undefined,
   openBrowser: () => undefined,
+  fileViewer: emptyFileViewer(),
   podSizeRequest: 0,
   requestPodSize: () => undefined,
   consumePodSizeRequest: () => undefined,

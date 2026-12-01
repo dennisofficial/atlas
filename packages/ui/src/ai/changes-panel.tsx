@@ -33,6 +33,8 @@ export interface ChangesPanelProps {
   expanded?: string[]
   defaultExpanded?: string[]
   onExpandedChange?: (paths: string[]) => void
+  selectedPath?: string
+  onSelectFile?: (path: string) => void
   collapsedFolders?: string[]
   onCollapsedFoldersChange?: (paths: string[]) => void
   onCommit?: () => void
@@ -53,6 +55,8 @@ export function ChangesPanel({
   expanded,
   defaultExpanded,
   onExpandedChange,
+  selectedPath,
+  onSelectFile,
   collapsedFolders,
   onCollapsedFoldersChange,
   onCommit,
@@ -71,7 +75,7 @@ export function ChangesPanel({
     value: collapsedFolders,
     onChange: onCollapsedFoldersChange,
   })
-  const [internalLayout, setInternalLayout] = useState<ChangesLayout>('flat')
+  const [internalLayout, setInternalLayout] = useState<ChangesLayout>('tree')
   const activeLayout = layout ?? internalLayout
   const totals = totalChanges(files)
 
@@ -125,6 +129,8 @@ export function ChangesPanel({
               onToggleFile={openFiles.toggle}
               onToggleFolder={folders.toggle}
               renderDiff={renderDiff}
+              selectedPath={selectedPath}
+              onSelectFile={onSelectFile}
             />
           </div>
         ) : (
@@ -136,6 +142,8 @@ export function ChangesPanel({
                 open={openFiles.current.includes(file.path)}
                 onToggle={openFiles.toggle}
                 renderDiff={renderDiff}
+                selectedPath={selectedPath}
+                onSelectFile={onSelectFile}
               />
             ))}
           </ul>
