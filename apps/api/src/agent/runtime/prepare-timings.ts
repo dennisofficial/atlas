@@ -1,5 +1,7 @@
 export enum EPrepareWork {
   Link = 'link',
+  LinkReady = 'linkReady',
+  Verify = 'verify',
   Reuse = 'reuse',
   Access = 'access',
   Check = 'check',

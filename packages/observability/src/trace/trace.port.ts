@@ -19,6 +19,7 @@ export enum ESpan {
   ToolAfterHooks = 'tool.after-hooks',
   PromptPost = 'prompt.post',
   Takeover = 'holder.takeover',
+  WakeWait = 'holder.wake-wait',
   Prepare = 'holder.prepare',
   Drain = 'holder.drain',
   ResourceStatus = 'resource.status',
