@@ -66,12 +66,18 @@ Two more root spans carry the same service:
 ```
 prompt.post                     one per tRPC send, from apps/api
 holder.takeover                 one per take-over of a session in the holder
+holder.wake-wait                one per turn that waits on a pending workspace gate
 holder.prepare                  one per workspace prepare attempt (sandbox wake to setup start)
 ```
 
 A new session's first prompt waits for `holder.prepare`, so it dominates cold `queuedMs`.
 `prepareMs` minus the step laps is work the steps do not cover (token, signing, secrets, Cloud
 file mounts, `mise install`).
+
+A take-over of an idle session whose pod is awake still waits for a prepare the pod started
+before the take-over: that wait is `holder.wake-wait`, a root of its own. Read it next to the
+`turn` it precedes to see what the turn spent before its first step. It is recorded only when the
+gate was pending; a gate already prepared records nothing, because the wait returns at once.
 
 A sub-agent's turn is its own trace, not a child of the tool call that spawned it. Join them on
 the `turn` span's `threadId`.
@@ -119,6 +125,8 @@ one back.
 | `recordReadMs`, `recordDecodeMs`, `recordBlobMs`, `recordRebuildMs`, `recordHeadMs` | `holder.takeover` | Where `recordMs` went: reading pages from the control plane without decoding, decoding rows into events (zod, inside the plane read), fetching spilled blobs, folding the events into the cache (also the copy of a held cache), and the head reads. They run in sequence, so they add up to about `recordMs` |
 | `recordPath`, `recordEvents`, `recordPages`, `recordBlobs`, `recordBlobBytes` | `holder.takeover` | How the record loaded: `hit` (held cache current, no read), `suffix` (held cache plus a tail read), `cold` (no held cache, full fill), `refill` (held cache failed to resume, then a full fill; its wasted reads count too). Events and pages read from the control plane, blobs fetched and their bytes |
 | `sandboxMs`, `daemonMs`, `cloneMs`, `setupMs`, `stepsMs`, `seedMs`, `recordMs`, `setupEndMs`, `prepareMs` | `holder.prepare` | Each workspace step from its first start report to done, the holder phases after it, and the whole attempt; with `attempt`, `outcome`, `preparedBefore`, `promptWaiting` |
+| `state`, `reused` | `holder.wake-wait` | How the wait on the workspace gate ended: `ready`, `failed` or `aborted`; and whether the prepare attempt found the workspace already prepared on the sandbox instance. `reused` is absent when the attempt had not settled, when it failed, and on an abort |
+| `linkMs`, `linkReadyMs`, `verifyMs`, `reuseMs` | `holder.wake-wait`, `holder.prepare` | Where a prepare spent its time before setup: the whole link and its two parts (the first ready call, which wakes the pod and opens the websocket; then the daemon version check plus the second ready call), and the decision to reuse the prepared workspace |
 | `error.class` | any failed span | Error constructor name only; the message is never exported |
 | `service.version` | resource | The Atlas release. Read it as `resource_attributes['service.version']` |
 

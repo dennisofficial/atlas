@@ -14,6 +14,8 @@ import { createSessionRuntimeFactory } from '../session-runtime-factory'
 
 const PREPARE_TIMINGS = {
   link: expect.any(Number),
+  linkReady: expect.any(Number),
+  verify: expect.any(Number),
   reuse: expect.any(Number),
   access: expect.any(Number),
   check: expect.any(Number),

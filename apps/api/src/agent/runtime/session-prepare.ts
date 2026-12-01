@@ -100,15 +100,20 @@ export const prepareControllerOf = (args: {
       ...(instanceId === undefined ? {} : { instanceId }),
     }
   }
-  const linkReady = async (signal: AbortSignal): Promise<void> => {
-    await abortable(calls.ready(), signal)
-    await abortable(args.daemon.checked(), signal)
-    await abortable(calls.ready(), signal)
+  const linkReady = async (link: {
+    signal: AbortSignal
+    timings: PrepareTimings
+  }): Promise<void> => {
+    await link.timings.time(EPrepareWork.LinkReady, () => abortable(calls.ready(), link.signal))
+    await link.timings.time(EPrepareWork.Verify, async () => {
+      await abortable(args.daemon.checked(), link.signal)
+      await abortable(calls.ready(), link.signal)
+    })
   }
   const attempt = (signal: AbortSignal): Promise<PrepareResult> => {
     const timings = new PrepareTimings()
     return timings
-      .time(EPrepareWork.Link, () => linkReady(signal))
+      .time(EPrepareWork.Link, () => linkReady({ signal, timings }))
       .then(async (): Promise<PrepareResult> => {
         const { reused, instanceId } = await timings.time(EPrepareWork.Reuse, () => reuseOf(signal))
         if (reused) {

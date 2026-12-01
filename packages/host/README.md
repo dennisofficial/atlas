@@ -47,8 +47,8 @@ only what it can rebuild or drop.
 - `SessionRuntime`, `PrepareResult`, `PrepareStepReporter`, `SetupLifecycle`, `CapturedBase`,
   `BootNotice`, `RoleModelRequest`, `RoleModelChoice`: the runtime a factory builds, what `prepare`
   and `subscribeSetup` report, and the model `choiceFor` picks.
-- `SessionRuntime.trace`: the `TracePort` for the turn spans, the `holder.prepare` and `holder.drain`
-  spans, and the hook spans. The host records no span when the runtime omits it.
+- `SessionRuntime.trace`: the `TracePort` for the turn spans, the `holder.prepare`, `holder.drain`
+  and `holder.wake-wait` spans, and the hook spans. The host records no span when the runtime omits it.
 - `PrepareResult.timings`: the durations the runtime timed in `prepare`, by name. The host adds
   each one to the `holder.prepare` span.
 - `PrepareResult.instanceId` and `PrepareResult.reused`: the sandbox instance the prepare ran on, and

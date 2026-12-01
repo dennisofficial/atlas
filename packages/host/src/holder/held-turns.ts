@@ -16,7 +16,8 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { drainInputBeforeWake, type DrainInput } from './held-early-intake'
 import { notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
-import { awaitSandboxWake, EWakeWait, wakeEndingOf } from './held-wake'
+import { EWakeWait, wakeEndingOf } from './held-wake'
+import { awaitWakeWithSpan } from './wake-wait-span'
 import type { SessionRuntime } from './ports'
 import { turnEndDraftsFrom } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
@@ -90,8 +91,10 @@ export class HeldTurns {
         turnStarted: started.recorded,
         log: this.deps.log,
       })
-      const woke = await awaitSandboxWake({
+      const woke = await awaitWakeWithSpan({
         sessionId: this.deps.sessionId,
+        threadId: args.threadId,
+        trace: args.runtime?.trace,
         watch: args.runtime?.sandboxWake,
         gate: args.runtime?.workspaceGate,
         signal: this.turnAbort.signal,

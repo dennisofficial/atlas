@@ -117,14 +117,19 @@ describe('prepare of a workspace prepared on this instance', () => {
     expect(controller.workspaceGate.settled).toBe('prepared')
   })
 
-  it('reports how long the link and the decision took', async () => {
+  it('reports how long the link, its parts and the decision took', async () => {
     const { controller } = rigOf({
       preparedOn: { instanceId: 'inst-1' },
       instanceId: 'inst-1',
     })
     const result = await controller.prepare()
     if (!result.ok) throw new Error(result.reason)
-    expect(Object.keys(result.timings ?? {}).sort()).toEqual(['link', 'reuse'])
+    expect(Object.keys(result.timings ?? {}).sort()).toEqual([
+      'link',
+      'linkReady',
+      'reuse',
+      'verify',
+    ])
   })
 
   it('treats a workspace prepared before instances were recorded as this instance', async () => {
