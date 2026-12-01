@@ -23,8 +23,10 @@ web spinner), never `ActivityIndicator`.
   `HEADER_EDGE_SLACK` covers the bar margins (16 pt a side) and the glass inset (8 pt) with a few
   points to spare, and is the width until the bar reports. Then `BarRoomProbe`
   (`modules/bar-room`) reports the real bar width and margins, and `fittedTitleWidthOf` sizes the
-  title from them (the iPhone Duo reports its side column as an extra trailing margin). With too
-  little room, iOS moves every bar item into one overflow "…" menu.
+  title from the largest of margin, safe area and occlusion on each side (in open portrait the Duo
+  status cluster is an occlusion region only). With too little room, iOS moves every bar item into
+  one overflow "…" menu. Where iOS puts each bar item on the iPhone Duo, and how to ask for a
+  button in a given place, is in `docs/mobile/duo-bars.md`. Read it before placing a bar button.
 - **Hiding the bar on a live screen:** a modal (`fullScreenModal`, `modal`) that shows a header
   renders its content inside a nested native stack (`isHeaderInModal`,
   react-native-screens `ScreenStackItem.tsx:101`). Toggling `headerShown` there swaps that tree and
