@@ -1,38 +1,14 @@
 import { useTheme } from '@dltech/atlas-ui-native'
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
+import { radius } from '@dltech/atlas-ui/tokens'
 import type { ReactNode } from 'react'
-import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native'
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import Animated, { type AnimatedStyle } from 'react-native-reanimated'
 
 import type { TDetailsCardFrame } from './details-card-frame'
-import { DETAILS_GLASS_CLOSE_SECONDS, DETAILS_GLASS_OPEN_SECONDS } from './details-motion'
 
-export const DETAILS_CARD_RADIUS = 28
+export const DETAILS_CARD_RADIUS = radius(1.4)
 
-export const detailsGlassAvailable = (): boolean => isLiquidGlassAvailable()
-
-export const DetailsGlassSurface = ({
-  shown,
-  frame,
-  children,
-}: {
-  shown: boolean
-  frame: TDetailsCardFrame
-  children: ReactNode
-}) => (
-  <GlassView
-    glassEffectStyle={{
-      style: shown ? 'regular' : 'none',
-      animate: true,
-      animationDuration: shown ? DETAILS_GLASS_OPEN_SECONDS : DETAILS_GLASS_CLOSE_SECONDS,
-    }}
-    style={[styles.card, framed(frame)]}
-  >
-    {children}
-  </GlassView>
-)
-
-export const DetailsPlainSurface = ({
+export const DetailsSurface = ({
   frame,
   motion,
   children,
@@ -43,19 +19,10 @@ export const DetailsPlainSurface = ({
 }) => {
   const theme = useTheme()
   return (
-    <Animated.View
-      style={[
-        styles.card,
-        framed(frame),
-        {
-          backgroundColor: theme.card,
-          borderColor: theme.border,
-          borderWidth: StyleSheet.hairlineWidth,
-        },
-        motion,
-      ]}
-    >
-      {children}
+    <Animated.View style={[styles.shadow, framed(frame), motion]}>
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {children}
+      </View>
     </Animated.View>
   )
 }
@@ -68,9 +35,19 @@ const framed = (frame: TDetailsCardFrame): ViewStyle => ({
 })
 
 const styles = StyleSheet.create({
+  shadow: {
+    borderRadius: DETAILS_CARD_RADIUS,
+    elevation: 8,
+    position: 'absolute',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+  },
   card: {
     borderRadius: DETAILS_CARD_RADIUS,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 1,
     overflow: 'hidden',
-    position: 'absolute',
   },
 })

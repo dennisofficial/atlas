@@ -19,6 +19,4 @@ export const appleSpringOf = ({
 
 export const DETAILS_OPEN_SPRING = appleSpringOf({ duration: 0.35, bounce: 0 })
 export const DETAILS_CLOSE_MS = 150
-export const DETAILS_GLASS_OPEN_SECONDS = 0.3
-export const DETAILS_GLASS_CLOSE_SECONDS = DETAILS_CLOSE_MS / 1000
 export const DETAILS_FROM_SCALE = 0.94
