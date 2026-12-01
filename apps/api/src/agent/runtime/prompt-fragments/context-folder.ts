@@ -12,8 +12,8 @@ export class ContextFolderFragment extends PromptFragment {
   text(): string {
     return [
       `${ATLAS_CONTEXT_DIR_ENV} is the shared source of truth for the session and its sub-agents. A`,
-      'teammate has its own context folder: pass it files with the `files` parameter of',
-      '`spawn_teammate`. The folder survives compaction. Write understanding to disk the moment it',
+      'teammate has its own context folder, so it does not see this one. The folder survives',
+      'compaction. Write understanding to disk the moment it',
       'settles, because what you hold only in your head is the first thing lost when the context',
       'window fills.',
       '',

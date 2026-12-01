@@ -66,7 +66,7 @@ describe('ContextFolderFragment', () => {
     const text = new ContextFolderFragment().text()
     expect(text).toContain('the shared source of truth for the session and its sub-agents')
     expect(text).toContain('teammate has its own context folder')
-    expect(text).toContain('`files` parameter of')
+    expect(text).toContain('it does not see this one')
   })
 
   it('keeps a sub-agent inside the files its brief names', () => {
