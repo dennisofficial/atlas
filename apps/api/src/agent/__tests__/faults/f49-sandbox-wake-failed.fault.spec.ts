@@ -42,7 +42,7 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
     await rig.stop()
   })
 
-  it('records the failed wakes, holds the message after the retry, and wakes again on the next message', async () => {
+  it('records the failed wake, holds the message without retrying, and wakes again on the next message', async () => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-f49-'))
     const requests = requestsFileOf('f49')
     writeFileSync(requests, '')
@@ -71,7 +71,7 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
 
       writeFileSync(gate, `${WAKE_GATE_FAIL_PREFIX} ${REASON}`)
       await waitUntil({
-        what: 'the retried turn to end',
+        what: 'the failed turn to end',
         check: async () =>
           (await recordOf()).filter((event) => event.type === 'turn-ended').length ===
           WAKE_FAILURES_BEFORE_HOLD,
@@ -133,7 +133,6 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
       })
       const after = await recordOf()
       expect(sandboxWakesOf(after).map((wake) => wake.state)).toEqual([
-        ESandboxWakeState.Failed,
         ESandboxWakeState.Failed,
         ESandboxWakeState.Ready,
       ])
