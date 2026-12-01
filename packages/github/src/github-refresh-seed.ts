@@ -2,7 +2,6 @@ import { and, db, or, type Row } from '@dltech/atlas-db'
 import { normalizedPrRepo } from '@dltech/atlas-core'
 import { subscriptionLiveWhere } from './github-delivery-routing'
 import { runSelectorOf } from './github-run-selector'
-import { onceInGithubSweep } from './github-sweep-memo'
 import type { TransportSelector } from './github-transport-selector'
 
 type SeedKey = {
@@ -53,19 +52,13 @@ const seedTargetIfChanged = async (args: {
   })
 }
 
-const liveSubscriptions = (now: Date): Promise<Row<'GithubSubscription'>[]> =>
-  onceInGithubSweep('live-subscriptions', () =>
-    db.orm.public.GithubSubscription.where(subscriptionLiveWhere({ now })).all().toArray(),
-  )
-
-const liveSubscriptionsAt = async (now: Date): Promise<Row<'GithubSubscription'>[]> =>
-  (await liveSubscriptions(now)).filter((row) => row.liveUntil.getTime() > now.getTime())
-
 export async function seedSubscriptionTargets(args: {
   transport: TransportSelector
   now: Date
 }): Promise<void> {
-  const subscriptions = await liveSubscriptionsAt(args.now)
+  const subscriptions = await db.orm.public.GithubSubscription.where(
+    subscriptionLiveWhere({ now: args.now }),
+  ).all()
   const seeds: { key: SeedKey; liveUntil: Date }[] = []
   for (const row of subscriptions) {
     const key: SeedKey = {
@@ -114,7 +107,9 @@ export const ensurePullTarget = async (args: {
 
 export async function releaseIdleHooks(now: Date): Promise<void> {
   const active = new Set(
-    (await liveSubscriptionsAt(now)).map((row) => normalizedPrRepo(row.repoFullName)),
+    (await db.orm.public.GithubSubscription.where(subscriptionLiveWhere({ now })).all()).map(
+      (row) => normalizedPrRepo(row.repoFullName),
+    ),
   )
   const held = await db.orm.public.GithubRepoHook.where({ idleSince: null }).all()
   for (const hook of held) {

@@ -5,12 +5,7 @@ import { ETargetOutcome } from '@dltech/atlas-core'
 import { GithubFillTokens } from './github-fill-token'
 import type { GithubInstallationTokens } from './github-installation-tokens'
 import { runInGithubSweep } from './github-sweep-memo'
-import {
-  queueDeps,
-  seedPolledSubscription,
-  seedTarget,
-  sweep,
-} from './github-refresh-queue.fixture'
+import { queueDeps, sweep } from './github-refresh-queue.fixture'
 import type { GithubService } from './github.service'
 import { ensureUsers, seedPrState, seedSubscription } from './testing/github-seed'
 
@@ -118,20 +113,6 @@ describe('sweep-scoped lookups', () => {
 
 describe('sweep-scoped database reads', () => {
   useTestDatabase()
-
-  it('reads the live subscription set once for both the seeding and the hook release', async () => {
-    await ensureUsers('usr_1')
-    await seedPolledSubscription(0)
-    await seedTarget(0)
-    const deps = queueDeps({
-      lookUp: async () => ({ outcome: ETargetOutcome.LookedUp }),
-      refresh: async () => ({ outcome: ETargetOutcome.Polled }),
-    })
-
-    const reads = await readsOf({ table: 'GithubSubscription', run: () => sweep(deps) })
-
-    expect(reads).toBe(1)
-  })
 
   it('reads a PR target state once before the apply and once after it', async () => {
     const repoFullName = 'compai/app'
