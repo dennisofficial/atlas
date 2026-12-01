@@ -38,7 +38,7 @@ export type TSceneReport = {
   interfaceOrientation: string
   effectiveOrientation: string
   coordinateSpaceBounds: TRect
-  effectiveCoordinateSpaceBounds: TRect
+  effectiveCoordinateSpaceBounds?: TRect
   verticalBarEdge: string
   horizontalSizeClass: string
   verticalSizeClass: string
