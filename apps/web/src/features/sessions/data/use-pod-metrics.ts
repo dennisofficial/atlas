@@ -6,7 +6,7 @@ import { podMetricsFrameSchema } from '@dltech/atlas-protocol'
 
 import { api } from '@/lib/api-client'
 
-import { type PodMetricsSample, seriesAfter } from './pod-metrics-series'
+import { type PodMetricsSample, seriesAfter } from '@dltech/atlas-session-details'
 
 const NONE: readonly PodMetricsSample[] = []
 const RESUBSCRIBE_MS = 2_000

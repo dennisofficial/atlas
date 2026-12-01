@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { contextFileKey, contextMirrorKey } from '../data/context-files'
-import { sessionViewModelOf } from '../data/session-view-model'
+import { sessionViewModelOf } from '@dltech/atlas-session-details'
 import { paneValueFixture } from './__tests__/fixture'
 import { SessionCheckoutScope } from './checkout-scope'
 import { SessionContextViewer } from './context-viewer'

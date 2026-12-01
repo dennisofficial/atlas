@@ -6,12 +6,9 @@ import {
   startFailureOf,
   workHintOf,
 } from '@dltech/atlas-client/stream'
-import {
-  quickStopRestoresToApply,
-  sessionBootViewOf,
-  type BootView,
-} from '@dltech/atlas-client/session'
+import { sessionBootViewOf, type BootView } from '@dltech/atlas-client/session'
 import type { Attachment } from '@dltech/atlas-core'
+import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 import { randomUUID } from 'expo-crypto'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -26,18 +23,19 @@ import { queuedTranscriptOf, type QueuedTranscript } from './queued-transcript'
 import { stagedRowsOf, type ThreadView } from './rows'
 import { sessionHeaderOf, type SessionHeader } from './session-header'
 import { sessionStream } from './session-stream'
-import { handledQuickStopsOf, rememberHandledQuickStops } from './handled-quick-stops'
 import { clientIdOfSend, postStagedSend, settlementOf, type StagedSend } from './staged-send'
 import { useSession } from './use-session'
 import { useSessionSyncStatus } from './use-session-sync-status'
 import { useSessionNameOf } from './use-session-name-of'
 import { useSessionRows } from './use-session-rows'
 import { useThreadView } from './use-thread-view'
+import { type TDetailsFeed, useDetailsFeed } from '../../details/use-details-feed'
 import { useSessionCommands, type SessionCommands } from './use-session-commands'
 import { useOperatorRequest, type OperatorRequestControl } from './use-operator-request'
 import { useQueuedWithdraw } from './use-queued-withdraw'
 import { useRestoredDraft } from './use-restored-draft'
 import { useSessionMessageActions } from './use-session-message-actions'
+import { useQuickStopRestore } from './use-quick-stop-restore'
 import { useRequestedCommand } from './use-requested-command'
 import type { QueuedRestore } from './withdraw-queued'
 
@@ -60,6 +58,9 @@ export type SessionScreen = ThreadView & {
   failedToLoad: boolean
   stale: boolean
   context: ContextMeter | null
+  view: SessionViewOutput | null
+  status: SessionStatusOutput | undefined
+  feed: TDetailsFeed
   agentLinks: AgentLinks
   stagedRows: ThreadRow[]
   commands: SessionCommands
@@ -101,6 +102,7 @@ export function useSessionScreen(args: {
   const operator = useOperatorRequest({ api, sessionId, events: snapshot.foldable })
   const [now, setNow] = useState(() => Date.now())
   const view = useThreadView({ snapshot, now })
+  const feed = useDetailsFeed({ snapshot, working: view.working })
   const requested = useRequestedCommand(snapshot)
   const boot = useMemo(
     () =>
@@ -141,22 +143,7 @@ export function useSessionScreen(args: {
     return () => clearInterval(timer)
   }, [view.working, requested.blocking])
 
-  useEffect(() => {
-    const pending = quickStopRestoresToApply({
-      quickStops: snapshot.quickStops,
-      clientIds: [...sent.current],
-      handled: handledQuickStopsOf(sessionId),
-    })
-    if (pending.length === 0) return
-    rememberHandledQuickStops({
-      sessionId,
-      rewindEventIds: pending.map((entry) => entry.rewindEventId),
-    })
-    restore({
-      text: pending.map((entry) => entry.text).join('\n\n'),
-      attachments: pending.flatMap((entry) => [...entry.attachments]),
-    })
-  }, [snapshot.quickStops, sessionId, restore])
+  useQuickStopRestore({ sessionId, quickStops: snapshot.quickStops, sent, restore })
 
   const stagedRows = useMemo(
     () => (staged.length === 0 ? [] : stagedRowsOf({ snapshot, staged, now })),
@@ -290,6 +277,8 @@ export function useSessionScreen(args: {
     failedToLoad: snapshot.error !== undefined,
     stale: snapshot.skipped > 0,
     context: snapshot.view?.context ?? null,
+    view: snapshot.view ?? null,
+    status: snapshot.status,
     stagedRows,
     commands,
     operator,
@@ -303,5 +292,6 @@ export function useSessionScreen(args: {
     stop,
     retry,
     reconnect,
+    feed,
   }
 }

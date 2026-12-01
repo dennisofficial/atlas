@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Spinner } from '@dltech/atlas-ui/components/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@dltech/atlas-ui/components/tooltip'
 
-import type { ChecksTally as ChecksTallyValue } from './data/header-model'
+import type { ChecksTally as ChecksTallyValue } from '@dltech/atlas-session-details'
 
 export function checksTallyLabelOf(checks: ChecksTallyValue): string {
   const counts = `${checks.running} running, ${checks.passed} passed, ${checks.failed} failed`
