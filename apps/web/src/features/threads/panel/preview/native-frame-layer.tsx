@@ -19,7 +19,6 @@ import { NativeFrame } from './native/native-frame'
 import { useNativeOverlaySync } from './native/overlay-sync'
 import { useSlotTracking } from './placement'
 import { reportedState, reportedTitle } from './report-navigation'
-import { usePreviewCallback } from './use-preview-callback'
 
 function handleNavigated(args: { frame: FrameSpec; url: string }) {
   const { frame, url } = args
@@ -53,7 +52,6 @@ export function NativeFrameLayer() {
     [visibleKey],
   )
   useSlotTracking({ slot: registry.visible?.element, frameOf })
-  usePreviewCallback(registry.visible)
   const clipRef = useNativeOverlaySync({
     active: visibleKey !== undefined,
     slot: registry.visible?.element,
