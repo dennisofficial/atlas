@@ -8,13 +8,13 @@ export const closedDetailsCardOf = (sessionId: string): TDetailsCardState => ({
 export const reconciledDetailsCardOf = ({
   state,
   sessionId,
-  drawerOpen,
+  drawerCoversSession,
 }: {
   state: TDetailsCardState
   sessionId: string
-  drawerOpen: boolean
+  drawerCoversSession: boolean
 }): TDetailsCardState => {
   if (state.sessionId !== sessionId) return closedDetailsCardOf(sessionId)
-  if (state.open && drawerOpen) return closedDetailsCardOf(sessionId)
+  if (state.open && drawerCoversSession) return closedDetailsCardOf(sessionId)
   return state
 }

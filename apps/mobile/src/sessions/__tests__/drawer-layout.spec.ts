@@ -12,6 +12,7 @@ import {
   drawerSwipeEnabledOf,
   opensDrawerWithoutSessionOf,
   paneWidthOf,
+  drawerCoversSessionOf,
   panelBesidePaneOf,
   showsHideSessionsButtonOf,
 } from '../drawer-layout'
@@ -201,5 +202,28 @@ describe('paneWidthOf', () => {
     expect(
       paneWidthOf({ listLayout: ESessionsListLayout.Stacked, width: 440, drawerOpen: true }),
     ).toBe(440)
+  })
+})
+
+describe('drawerCoversSessionOf', () => {
+  it('does not cover the session while the panel is docked beside it', () => {
+    expect(drawerCoversSessionOf({ listLayout: ESessionsListLayout.Panel, drawerOpen: true })).toBe(
+      false,
+    )
+  })
+
+  it('covers the session when the list opens over it', () => {
+    expect(
+      drawerCoversSessionOf({ listLayout: ESessionsListLayout.Overlay, drawerOpen: true }),
+    ).toBe(true)
+    expect(
+      drawerCoversSessionOf({ listLayout: ESessionsListLayout.Stacked, drawerOpen: true }),
+    ).toBe(true)
+  })
+
+  it('covers nothing while the list is closed', () => {
+    expect(
+      drawerCoversSessionOf({ listLayout: ESessionsListLayout.Overlay, drawerOpen: false }),
+    ).toBe(false)
   })
 })

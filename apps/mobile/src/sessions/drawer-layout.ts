@@ -42,6 +42,14 @@ export const panelBesidePaneOf = ({
   drawerOpen: boolean
 }): boolean => listLayout === ESessionsListLayout.Panel && drawerOpen
 
+export const drawerCoversSessionOf = ({
+  listLayout,
+  drawerOpen,
+}: {
+  listLayout: ESessionsListLayout
+  drawerOpen: boolean
+}): boolean => drawerOpen && listLayout !== ESessionsListLayout.Panel
+
 export const showsHideSessionsButtonOf = ({
   listLayout,
   selected,
