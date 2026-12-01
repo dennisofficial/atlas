@@ -51,13 +51,22 @@ describe('the host state codec', () => {
   })
 
   it('round trips a state of more than a megabyte in full', () => {
-    const bodies = Array.from({ length: 12_000 }, (_, index) => ({
-      type: 'fact-recorded' as const,
+    const facts = Array.from({ length: 12_000 }, (_, index) => ({
       key: `fact-with-a-long-key-${index}`,
       kind: 'note',
+      seq: index + 1,
       value: { n: index },
     }))
-    const state = foldHostState({ state: initialHostState, events: chainBodies(bodies) })
+    const state = {
+      ...initialHostState,
+      atSeq: facts.length,
+      eventsFolded: facts.length,
+      book: {
+        ...initialHostState.book,
+        facts,
+        firstFacts: new Map(facts.map(({ key, ...first }) => [key, first] as const)),
+      },
+    }
     const encoded = encodeHostState(state)
     expect(encoded.bytes).toBeGreaterThan(1024 * 1024)
     expect(encoded.digest).toBe(digestOf(encoded.json))
