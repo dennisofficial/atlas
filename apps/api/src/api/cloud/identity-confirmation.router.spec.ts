@@ -3,23 +3,23 @@ import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 import type { INestApplication } from '@nestjs/common'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import request from 'supertest'
-import { EnvService } from '../../../_core/config/env/env.service'
+import { EnvService } from '../../_core/config/env/env.service'
 import {
   IDENTITY_CONFIRMATIONS,
   IDENTITY_CONFIRMATION_EMAIL,
-} from '../../../_core/ports/identity-confirmation'
-import { SESSION_VERIFIER } from '../../../_core/ports/session-verifier'
-import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
-import type { IEmailMessage } from '../../../_lib/email/email-sender'
-import { SessionMiddleware } from '../../../_module/session/session.middleware'
+} from '../../_core/ports/identity-confirmation'
+import { SESSION_VERIFIER } from '../../_core/ports/session-verifier'
+import { SecretCipherService } from '../../_lib/crypto/secret-cipher.service'
+import type { IEmailMessage } from '../../_lib/email/email-sender'
+import { SessionMiddleware } from '../../_module/session/session.middleware'
 import {
   createMiddlewareApp,
   UNTHROTTLED_RATE_LIMIT,
-} from '../../../_module/trpc/trpc-middleware.fixture'
-import { SecretsRouter } from '../../cloud/secrets/secrets.router'
-import { SecretsService } from '../../cloud/secrets/secrets.service'
-import { IdentityConfirmationRouter } from './identity-confirmation.router'
-import { IdentityConfirmationService } from './identity-confirmation.service'
+} from '../../_module/trpc/trpc-middleware.fixture'
+import { IdentityConfirmationRouter } from '../platform/auth/identity-confirmation.router'
+import { IdentityConfirmationService } from '../platform/auth/identity-confirmation.service'
+import { SecretsRouter } from './secrets/secrets.router'
+import { SecretsService } from './secrets/secrets.service'
 
 const TOKEN = 'session-a'
 const USER = 'user-a'
@@ -38,19 +38,19 @@ describe('identityConfirmation router', () => {
   const sent: IEmailMessage[] = []
   let app: INestApplication
 
-  const query = (procedure: string, input?: object) => {
+  const query = ({ procedure, input }: { procedure: string; input?: object }) => {
     const call = request(app.getHttpServer()).get(`/v1/trpc/${procedure}`)
     const withInput = input === undefined ? call : call.query({ input: JSON.stringify(input) })
     return withInput.set({ authorization: `Bearer ${TOKEN}` })
   }
-  const mutate = (procedure: string, input?: object) => {
+  const mutate = ({ procedure, input }: { procedure: string; input?: object }) => {
     const call = request(app.getHttpServer())
       .post(`/v1/trpc/${procedure}`)
       .set({ authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' })
     return input === undefined ? call : call.send(input)
   }
   const sendCode = async (): Promise<string> => {
-    await mutate('identityConfirmation.sendEmailCode').expect(200)
+    await mutate({ procedure: 'identityConfirmation.sendEmailCode' }).expect(200)
     const message = sent.at(-1)
     if (message === undefined) throw new Error('nothing sent')
     return codeFrom(message)
@@ -105,43 +105,57 @@ describe('identityConfirmation router', () => {
   })
 
   it('answers the methods from the authenticated account', async () => {
-    const reply = await query('identityConfirmation.methods').expect(200)
+    const reply = await query({ procedure: 'identityConfirmation.methods' }).expect(200)
 
     expect(reply.body.result.data).toEqual({ password: false, emailCode: true, email: EMAIL })
   })
 
   it('sends a code and confirms the current session', async () => {
     const code = await sendCode()
-    const reply = await mutate('identityConfirmation.confirm', {
-      method: 'email-code',
-      code,
+    const reply = await mutate({
+      procedure: 'identityConfirmation.confirm',
+      input: { method: 'email-code', code },
     }).expect(200)
 
     expect(reply.body.result.data).toEqual({ confirmed: true })
   })
 
   it('rejects a malformed code in the schema', async () => {
-    await mutate('identityConfirmation.confirm', { method: 'email-code', code: '12' }).expect(400)
+    await mutate({
+      procedure: 'identityConfirmation.confirm',
+      input: { method: 'email-code', code: '12' },
+    }).expect(400)
   })
 
   it('rejects a method that does not match the input shape', async () => {
-    await mutate('identityConfirmation.confirm', {
-      method: 'password',
-      password: 'x',
-      code: '123456',
+    await mutate({
+      procedure: 'identityConfirmation.confirm',
+      input: { method: 'password', password: 'x', code: '123456' },
     }).expect(400)
   })
 
   it('turns a reveal away with REAUTH_REQUIRED until the same session confirms', async () => {
-    await mutate('secrets.set', { name: 'OPENAI_KEY', value: 'sk-1' }).expect(200)
+    await mutate({
+      procedure: 'secrets.set',
+      input: { name: 'OPENAI_KEY', value: 'sk-1' },
+    }).expect(200)
 
-    const denied = await query('secrets.reveal', { name: 'OPENAI_KEY' }).expect(403)
+    const denied = await query({
+      procedure: 'secrets.reveal',
+      input: { name: 'OPENAI_KEY' },
+    }).expect(403)
     expect(denied.text).toContain('REAUTH_REQUIRED')
     expect(denied.text).not.toContain('sk-1')
 
     const code = await sendCode()
-    await mutate('identityConfirmation.confirm', { method: 'email-code', code }).expect(200)
-    const revealed = await query('secrets.reveal', { name: 'OPENAI_KEY' }).expect(200)
+    await mutate({
+      procedure: 'identityConfirmation.confirm',
+      input: { method: 'email-code', code },
+    }).expect(200)
+    const revealed = await query({
+      procedure: 'secrets.reveal',
+      input: { name: 'OPENAI_KEY' },
+    }).expect(200)
     expect(revealed.body.result.data).toEqual({ value: 'sk-1' })
   })
 })
