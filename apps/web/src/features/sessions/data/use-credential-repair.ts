@@ -26,10 +26,7 @@ import {
   type CredentialRepair,
   type RecordEvent,
 } from '@dltech/atlas-core'
-import type {
-  RunAttentionAction,
-  RunAttentionStripProps,
-} from '@dltech/atlas-ui/ai/run-attention-strip'
+import type { RunAttentionAction } from '@dltech/atlas-ui/ai/run-attention-strip'
 import type { EOauthProvider } from '@dltech/atlas-wire/web'
 
 import {
@@ -55,7 +52,6 @@ export enum ERepairDialog {
 export type CredentialRepairControl = {
   repair: CredentialRepair | null
   card: RepairCardProps | null
-  strip: RunAttentionStripProps | null
   canRepair: boolean
   openPrimary: () => void
   handleModelSelected: () => void
@@ -219,23 +215,6 @@ export function useCredentialRepair(args: {
     return { title: view.title, detail: view.detail, notes: view.notes, actions }
   }, [repair, account, accountKind, specs, actions])
 
-  const primary = actions[0]
-  const primaryDetail = specs[0]?.detail
-  const strip = useMemo<RunAttentionStripProps | null>(() => {
-    if (repair === null || primary === undefined) return null
-    const view = repairCardViewOf({
-      repair,
-      providerLabel: providerLabelOf(repair.providerId ?? undefined),
-      accountLabel: account?.label,
-      accountKind,
-    })
-    return {
-      title: view.title,
-      detail: primaryDetail ?? view.detail,
-      actions: [primary],
-    }
-  }, [repair, primary, primaryDetail, account, accountKind])
-
   const handleSignInRepaired = useCallback(() => {
     setDialog(null)
     reload()
@@ -271,7 +250,6 @@ export function useCredentialRepair(args: {
   return {
     repair,
     card,
-    strip,
     canRepair: specs.length > 0,
     openPrimary: handleOpenPrimary,
     handleModelSelected,

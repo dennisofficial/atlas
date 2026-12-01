@@ -211,11 +211,9 @@ A quota failure never offers `ReSignIn`: the login is fine and the plan is spent
   presentational component, so the two sources cannot drift.
 - **Header.** No new layout. `Needs you` already covers both states
   (`session-state.ts:14-23`). The card carries the detail.
-- **Composer.** One line above the composer, from `@dltech/atlas-ui/ai/run-attention-strip`
-  (`packages/ui/src/ai/run-attention-strip.tsx`, already used by the run attention dock): the
-  account label and the primary action. It is the pointer, not the explanation. Mounted beside
-  `OperatorRequestDock` in `apps/web/src/features/sessions/session-view.tsx:288`, so the two docks
-  share one place and one order.
+- **Composer.** Nothing. The transcript card is the only repair surface, as on mobile. A strip
+  above the composer that repeated the card's title and primary action was removed: with the card
+  drawn after the last row, the operator saw the same failure twice.
 
 ```
 ┌─ transcript ─────────────────────────────────────────────┐
@@ -226,7 +224,6 @@ A quota failure never offers `ReSignIn`: the login is fine and the plan is spent
 │ │   [Re-sign in] [Use work@byatlas.io] [Switch model] │ │
 │ └─────────────────────────────────────────────────────┘ │
 └─────────────────────────────────────────────────────────┘
-  ⚠ Claude login expired · [Re-sign in]        ← composer strip
 ```
 
 ### 4.2 What each action does
@@ -286,7 +283,7 @@ closes between them, the account is repaired and the turn is still failed, so th
 
 ### 4.5 What must never appear
 
-The card, the strip, the dialog error text, any `V2Event`, any tool result and the model's context
+The card, the dialog error text, any `V2Event`, any tool result and the model's context
 carry the account label, the email, the provider, the model and the failure sentence. They never
 carry an access token, a refresh token, an API key, a code, or the sealed secret. The key field is
 `type="password"` and its value lives in one request body. A spec asserts that no `run-failed`,
@@ -344,8 +341,7 @@ are in.
   submits one masked value to `accounts.replaceSecret` and never to a route of its own; `Use
   <account>` calls `setActive` once and shows the "new sessions" line; `Switch model` opens the
   existing picker; every successful action is followed by exactly one `api.retry`, and a failed
-  action is followed by none; the strip shows the primary action and nothing when the repair is
-  cleared;
+  action is followed by none; the card clears when the turn starts again;
 - `__tests__/session-run-attention.spec.tsx` (existing): `FixCredential` calls the repair handler,
   not `router.push`.
 
@@ -555,7 +551,7 @@ The main transcript shows one repair card built from `credentialRepairOf` (slice
 3. `apps/web/src/features/threads/transcript/repair-card.tsx`: renders through `RunFailureCard` (same presentational component). Title e.g. "Atlas could not call <model>" / for agents-only "A sub-agent could not call <model>"; detail "<Provider> · <account label> · <reason copy>" (+ "Resets at <time>" when resetAt) and, when `agents.length>0`, "Waiting: <agentType> — <intent>" list. Never render any secret.
 4. Where shown: when a repair exists, the transcript's failure slot shows the repair card instead of the generic card for that failure (for `source: failure` main stops, and for proxied agents replacing the AgentFailed/OpenAgent card of the same agent), and for `source: waiting` it is drawn as the extra last row. Simplest: in `use-session-run-failure.ts`, when `credentialRepairOf` is non-null, return the repair card props; otherwise today's behaviour. `FixCredential` remedy maps to the repair handler (opens the primary repair action), not `router.push`; keep `PROVIDERS_HREF` only when there is no account at all (accountKind null and no other accounts) as a secondary link.
 5. Dialogs inside `apps/web/src/features/sessions/`: `repair-sign-in-dialog.tsx` (useProviderSignIn; on success → retry plan) and `repair-key-dialog.tsx` (one `type="password"` field; `replaceApiKey` when accountId is known and it is api-key, else `createApiKeyAccount`; on success → retry plan; clear the field value after submit). Use `@dltech/atlas-ui` Dialog components.
-6. Composer strip: `RunAttentionStrip` with the account label and the primary action only, mounted beside `OperatorRequestDock` (session-view.tsx:314). Not shown when repair is null.
+6. No composer strip: the transcript card is the only repair surface (a strip shipped in #2632 and was removed because it repeated the card).
 7. Keep every file ≤300 lines (session-view.tsx is large — add at most a couple of lines; put wiring in the hook).
 8. Update the spec doc: copy `docs/slices/credential-repair.md` from `origin/dennis/v2-parity-specs-2` into this branch ONLY IF #2602 has merged by then (check `gh pr view 2602 --json state`); otherwise write the changes into `$ATLAS_CONTEXT_DIR/spec-updates.md` for the integrator. Changes to record: sub-agent proxy design (agent-ended.failure, child waits on parent thread, retry {agentId}), observer lives in packages/host, ReplaceKey not offered on Quota, SwapModel only when main is stopped, §8 answers per the approval note.
 
