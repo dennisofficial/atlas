@@ -17,7 +17,8 @@
     "eval:efficacy": "bun run src/cli.ts efficacy-report",
     "eval:jev-real": "bun run src/cli.ts jev-real",
     "eval:jev-label": "bun run src/cli.ts jev-label",
-    "eval:jev-publish": "bun run src/cli.ts jev-publish"
+    "eval:jev-publish": "bun run src/cli.ts jev-publish",
+    "eval:jev-relabel": "bun run src/cli.ts jev-relabel"
   },
   "devDependencies": {
     "@types/bun": "latest",

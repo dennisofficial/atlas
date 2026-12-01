@@ -12,6 +12,8 @@ import {
 } from '../jev-label-answer'
 import { runJevLabel, summarizeJevLabelRows } from '../jev-label'
 import type { JevLabeller } from '../jev-label-gateway'
+import { sampleOf } from '../jev-label-row'
+import { EJevLabelStratum } from '../jev-label-sample'
 import { md5Hex } from '../jev-label-state'
 import type { PosthogApi } from '../posthog-api'
 
@@ -136,6 +138,63 @@ describe('runJevLabel', () => {
     expect(jevRealItemSchema.safeParse(run.items[0]).success).toBe(true)
     expect(run.items[0]?.source_timestamp).toBe('2026-11-27T12:00:00.000000Z')
     expect(run.rows[0]?.answers).toHaveLength(2)
+  })
+
+  test('replays a fixed set of rows without sampling or reading trace reviews', async () => {
+    const state = stateOf({ path: 'replayed' })
+    const api: PosthogApi = {
+      request: async () => {
+        throw new Error('a replay must not call the REST routes')
+      },
+      hogql: async ({ query }) => {
+        if (!query.includes('posthog.ai_events'))
+          throw new Error('a replay must not sample the frame')
+        return [
+          {
+            generation_id: 'gen-a',
+            content: contentOf({ state }),
+            md5: md5Hex({ text: contentOf({ state }) }),
+          },
+        ]
+      },
+      listAll: async () => {
+        throw new Error('a replay must not read trace reviews')
+      },
+    }
+    const run = await runJevLabel({
+      api,
+      labeller: agreeingLabeller,
+      since: '',
+      rubric: RUBRIC,
+      models: JEV_LABEL_MODELS,
+      replay: [
+        sampleOf({
+          row: {
+            client_item_id: 'gen-a',
+            source_trace_id: 'trace-a',
+            policy_id: 'single-responsibility',
+            scope_id: 'scope-a',
+            path: 'src/a.ts',
+            stratum: EJevLabelStratum.NearMiss,
+            inclusion_probability: 0.5,
+            timestamp: '2026-11-27 12:00:00.000000',
+            verdict: 'debt_nudged',
+            jev_impact: 'unchanged',
+            label: EJevLabel.Nudge,
+            agreed: false,
+            impact: EQualityImpact.Unchanged,
+            impact_disputed: null,
+            answers: [],
+            labelled_at: '2026-11-27T13:00:00.000Z',
+            error: null,
+          },
+        }),
+      ],
+    })
+    expect(run.rows.map((row) => row.client_item_id)).toEqual(['gen-a'])
+    expect(run.rows[0]?.stratum).toBe(EJevLabelStratum.NearMiss)
+    expect(run.rows[0]?.inclusion_probability).toBe(0.5)
+    expect(run.items[0]?.metadata.stratum).toBe('near_miss')
   })
 
   test('stops an item whose stored state does not match its md5', async () => {

@@ -60,7 +60,6 @@ import { retrySessionNow } from './data/use-retry-session'
 import { OperatorRequestDock } from './operator-request-dock'
 import { RepairKeyDialog } from './repair-key-dialog'
 import { RepairSignInDialog } from './repair-sign-in-dialog'
-import { RepairStrip } from './repair-strip'
 import { SessionUpdateCard } from './session-update-card'
 import { useQueuedTranscript } from './data/use-queued-transcript'
 import { useQuickStopRestore } from './data/use-quick-stop-restore'
@@ -423,7 +422,6 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                           className={`mx-auto flex w-full ${readingClasses.measure} shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--safe-area-bottom))] ${COMPOSER_MORPH_CLASS}`}
                         >
                           <OperatorRequestDock sessionId={sessionId} request={operatorRequest} />
-                          <RepairStrip strip={repair.strip} />
                           {snapshot.skipped > 0 ? (
                             <SessionUpdateCard
                               skipped={snapshot.skipped}

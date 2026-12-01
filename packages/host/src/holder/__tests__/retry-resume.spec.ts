@@ -7,7 +7,6 @@ import {
   EProviderFailureScope,
   EProviderRetry,
   ERunFailureKind,
-  RETRY_NUDGE,
   type RecordEvent,
 } from '@dltech/atlas-core'
 
@@ -93,7 +92,7 @@ describe('a retry after a turn failed on a credential', () => {
     ])
   })
 
-  it('reopens a reply the safety filter cut short', async () => {
+  it('reopens a reply the safety filter cut short without a nudge or the cut text', async () => {
     const model = new ScriptedModel([
       { text: 'partial', finishReason: EFinishReason.ContentFilter },
       { text: 'after the retry' },
@@ -128,10 +127,15 @@ describe('a retry after a turn failed on a credential', () => {
       { parts: [{ type: 'text', text: 'partial' }] },
       { parts: [{ type: 'text', text: 'after the retry' }] },
     ])
-    expect(after.filter((event) => event.type === 'nudge')).toMatchObject([{ text: RETRY_NUDGE }])
+    expect(after.filter((event) => event.type === 'nudge')).toEqual([])
+    expect(after.filter((event) => event.type === 'resume-marked')).toHaveLength(1)
+    const retried = JSON.stringify(model.requests.at(-1)?.assembled.messages)
+    expect(retried).toContain('do the work')
+    expect(retried).not.toContain('partial')
+    expect(model.requests.at(-1)?.assembled.messages.at(-1)?.message.role).toBe('user')
   })
 
-  it('adds one reopening nudge when two retries arrive together', async () => {
+  it('reopens once when two retries arrive together', async () => {
     const model = new ScriptedModel([
       { text: 'partial', finishReason: EFinishReason.ContentFilter },
       { text: 'after the retry' },
@@ -160,7 +164,7 @@ describe('a retry after a turn failed on a credential', () => {
     ).toBe(true)
 
     const events = await eventsOf(rig)
-    expect(events.filter((event) => event.type === 'nudge')).toMatchObject([{ text: RETRY_NUDGE }])
+    expect(events.filter((event) => event.type === 'resume-marked')).toHaveLength(1)
   })
 
   it('keeps the ordinary resume a failure that has no repair', async () => {
