@@ -4,8 +4,10 @@ Design for ADR [0013](decisions/0013-host-owns-the-browser-pane.md), built on Ch
 ADR [0028](decisions/0028-mac-shell-is-electron.md) chose the shell. Where it lives now:
 - `apps/mac/panes.js` — the registry: one `WebContentsView` per target (`show` re-uses the view,
   `navigate` moves it), `validCommand` rejects malformed bodies, `PANE_TARGET_LIMIT` bounds it.
-- `apps/mac/main.js` — creates the views (`WebContentsView`, Chromium), serves the guarded
-  `/desktop/pane` route and forwards each event to the shell document.
+- `apps/mac/pane-create.js` — one pane view: the `WebContentsView`, its clip and cover views, and
+  its window-open, navigation and context-menu handlers.
+- `apps/mac/main.js` — mounts each pane view in the window, serves the guarded `/desktop/pane`
+  route and forwards each event to the shell document.
 - `apps/mac/preload.cjs` — exposes `window.atlasDesktop` for the drag regions the web app asks for.
 - `apps/mac/src/host/pane-routes.ts` — the host half of the route family.
 
@@ -26,7 +28,7 @@ view, which is only what a released web build older than the id sends:
 | command                                | body                                            | meaning                                                                                                     |
 | -------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `show`                                 | `{ url, rect: { x, y, width, height }, zoom? }` | create on first use, show at `rect`, and load `url` when it is not the address this view was last asked for |
-| `hide`                                 | `{}`                                            | take the view out of the window's hierarchy                                                                 |
+| `hide`                                 | `{}`                                            | hide the cover and retain the view                                                                          |
 | `setRect`                              | `{ rect }`                                      | move/resize while shown                                                                                     |
 | `navigate`                             | `{ url }`                                       | load a url (tab switch, typed address)                                                                      |
 | `back` / `forward` / `reload` / `stop` | `{}`                                            | history and loading                                                                                         |
@@ -66,11 +68,11 @@ unchanged — it is the tab strip, not the transport.
 - **`show` carries the address.** The registry remembers the url each view was last _asked_ for and
   loads again when it changes, so a remounted slot cannot leave a stale page behind. Comparing
   against `getURL()` instead would reload on every server-side redirect.
-- **Hide means gone from the hierarchy**, not `toggleHidden`: a hidden view must not paint and must
-  not hit-test. `show` re-adds, sets the frame, then orders it above the web view.
+- **Hide conceals the cover and retains the page.** The view stays in the window's hierarchy with its page loaded. The cover is invisible, so the hidden view does not paint or hit-test. `show` makes the cover visible again.
 - **A shell document load does not touch the view.** `clearChildViews` and its document-request
   hook are deleted. After the reloaded document sends its first `show`, the same view is re-shown
   at the new rect. This is what removes the `Cmd+R` crash.
+- **Preview navigation does not claim the keyboard.** A pane view uses `focusOnNavigation: false`, so a retained preview navigating in the background does not take keyboard focus from the composer. Clicking a visible preview still focuses it. This is shell behaviour: it requires a Mac app update, not an Interface-only update.
 - **Creation failure is an event**, never a half-state: the host destroys the attempt and emits
   `{ kind: 'failed' }`. The app offers one explicit retry; there are no timers.
 - **A failed load keeps the old page and says so.** `did-fail-load` on the main frame reports the
@@ -166,4 +168,5 @@ it.
   a document load destroys nothing.
 - `pane-slot` in happy-dom: measures on mount, coalesces rect changes, hides on unmount.
 - Mac rehearsal: the packaged app answers a pane command and reports `shown` with a stub engine.
+- `pane-focus` (real Electron, `bun run test:focus`): a hidden retained preview navigating to a page whose input has `autofocus` leaves keyboard focus, the draft and selection in the composer; an explicit native focus on a visible preview still takes keyboard input.
 - Live check on a Mac is the only proof of painting; note it in the PR that flips slice 3.
