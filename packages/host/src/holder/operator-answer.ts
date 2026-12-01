@@ -90,16 +90,19 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     await Promise.all(keys.map((key) => args.calls.ack({ key }).catch(() => undefined)))
   }
 
-  const openCalls = () => openParkedCallsOf(args.record.eventCache().visibleLoopEvents())
+  const operatorCalls = async () => {
+    const cache = args.record.eventCache()
+    if (cache.loopState().parked.size === 0) return []
+    await cache.loopsReady()
+    return openParkedCallsOf(cache.visibleLoopEvents()).filter((open) =>
+      OPERATOR_TOOL_NAMES.includes(open.name),
+    )
+  }
 
-  const operatorCalls = (): readonly { callId: CallId; name: string }[] =>
-    openCalls().filter((open) => OPERATOR_TOOL_NAMES.includes(open.name))
-
-  const openCallOf = (callId: string): OpenCall | undefined => {
-    const open = operatorCalls().find((candidate) => candidate.callId === callId)
+  const openCallOf = async (callId: string): Promise<OpenCall | undefined> => {
+    const open = (await operatorCalls()).find((candidate) => candidate.callId === callId)
     if (open === undefined) return undefined
-    const parked = openCalls().find((candidate) => candidate.callId === callId)
-    const parsed = operatorRequestSchema.safeParse(parked?.request)
+    const parsed = operatorRequestSchema.safeParse(open.request)
     if (!parsed.success) return undefined
     return { callId: open.callId, name: open.name, request: parsed.data }
   }
@@ -177,7 +180,7 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
   const handle = async (entry: InboxEntry): Promise<OperatorAnswerOutcome> => {
     const payload = payloadOf(entry.payload)
     if (payload === undefined) return { wakesTurn: false }
-    const call = openCallOf(payload.callId)
+    const call = await openCallOf(payload.callId)
     if (call === undefined) return { wakesTurn: false }
 
     if ('cancel' in payload) {
@@ -221,7 +224,7 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
   }
 
   const cancelOpen = async (params: { reason: string }): Promise<void> => {
-    const open = operatorCalls()
+    const open = await operatorCalls()
     if (open.length === 0) return
     await append(
       open.map((call) =>
