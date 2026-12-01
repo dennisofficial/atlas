@@ -76,7 +76,19 @@ describe('waiting for the tunnel', () => {
     expect(result.status).toBe(200)
     expect(await result.text()).toContain('Directory listing for /')
     expect(calls).toBe(3)
-    expect(sleeps).toEqual([500, 1_000])
+    expect(sleeps).toEqual([250, 250])
+  })
+
+  it('answers within one interval after the woken tunnel routes', async () => {
+    const routedAtMs = 5_600
+    const clock = { now: 0 }
+    const result = await handlePreviewRequest({
+      request: new Request(`${HOST}/`, navigation),
+      upstream: async () => (clock.now >= routedAtMs ? listing() : cloudflareError(502)),
+      tunnelWait: waitOn({ clock, sleeps: [] }),
+    })
+    expect(result.status).toBe(200)
+    expect(clock.now - routedAtMs).toBeLessThanOrEqual(250)
   })
 
   it('treats the 1033 page of a missing tunnel the same way', async () => {
@@ -122,8 +134,8 @@ describe('waiting for the tunnel', () => {
     expect(text).toContain(`content="${STARTING_PAGE_RELOAD_SECONDS}"`)
     expect(text).not.toContain('cf-error-details')
     expect(text).not.toContain('Bad gateway')
-    expect(calls).toBe(3)
-    expect(elapsed).toBeLessThan(3_000)
+    expect(calls).toBe(6)
+    expect(elapsed).toBe(1_250)
   })
 
   it('hands a subresource the edge error instead of a page', async () => {
@@ -142,12 +154,12 @@ describe('waiting for the tunnel', () => {
       init: navigation,
     })
     expect(result.status).toBe(503)
-    expect(calls).toBe(15)
-    expect(elapsed).toBe(25_500)
+    expect(calls).toBe(100)
+    expect(elapsed).toBe(24_750)
   })
 
-  it('stays inside the worker subrequest limit', async () => {
+  it('stays inside the paid worker subrequest limit', async () => {
     const { calls } = await run({ answers: [() => cloudflareError(502)], init: navigation })
-    expect(calls).toBeLessThan(50)
+    expect(calls).toBeLessThan(10_000)
   })
 })

@@ -115,7 +115,7 @@ describe('preview tunnel hold analytics', () => {
             properties: {
               preview_hostname: HOSTNAME,
               tries: 2,
-              hold_ms: 580,
+              hold_ms: 330,
               outcome,
               method: 'GET',
               document,
