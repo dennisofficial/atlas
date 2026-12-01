@@ -103,6 +103,9 @@ export function createWindowLayers({ win, View, hostBackground = '#252525' }) {
     if (next || restoreBrowserFocus) focusTop()
   }
 
+  applyLayout()
+  paintHost(false)
+
   return {
     addCover,
     removeCover,

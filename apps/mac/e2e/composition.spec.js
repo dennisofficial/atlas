@@ -108,8 +108,8 @@ describe.skipIf(!ENABLED)('native browser composition', () => {
       writeFileSync(join(EVIDENCE, 'report.json'), JSON.stringify(result, null, 1))
       if (result.error !== undefined) throw new Error(`${result.error}\n${code}`)
 
-      expect(result.closed.header).toBeLessThan(60)
-      expect(result.closed.chrome).toBeLessThan(60)
+      expect(Math.abs(result.closed.header - 28)).toBeLessThanOrEqual(3)
+      expect(Math.abs(result.closed.chrome - 48)).toBeLessThanOrEqual(3)
       expect(result.closed.browser).toBeGreaterThan(170)
       expect(result.closed.animation).toBeGreaterThanOrEqual(6)
 
@@ -180,8 +180,10 @@ describe.skipIf(!ENABLED)('native browser composition', () => {
 
       expect(result.resize.cover).toEqual(SLOT)
       expect(result.resize.coverBefore).toEqual(SLOT)
-      expect(result.resize.host.width).toBe(1200)
-      expect(result.resize.host.height).toBe(800)
+      expect(result.resize.host.width).toBe(result.resize.content.width)
+      expect(result.resize.host.height).toBe(result.resize.content.height)
+      expect(result.resize.content.width).toBeGreaterThan(0)
+      expect(result.resize.content.height).toBeGreaterThan(0)
       expect(result.resize.frame).toBeGreaterThan(170)
 
       console.log(`evidence: ${EVIDENCE}`)

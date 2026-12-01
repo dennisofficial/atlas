@@ -78,6 +78,14 @@ describe('createWindowLayers', () => {
     expect(() => createWindowLayers({ win, View: FakeView })).toThrow(/BaseWindow/)
   })
 
+  test('sizes and paints the React host before any browser tab exists', () => {
+    const { host, hostFocus, layers } = setup()
+    expect(host.bounds).toEqual({ x: 0, y: 0, width: 1280, height: 820 })
+    expect(host.background).toEqual(['#252525'])
+    expect(hostFocus.calls).toEqual([])
+    expect(layers.size()).toBe(0)
+  })
+
   test('raises each cover without overwriting the measured pane bounds', () => {
     const { win, content, host, layers } = setup()
     const cover = new FakeView()
@@ -98,7 +106,7 @@ describe('createWindowLayers', () => {
     layers.addCover({ id: 'pane:2', view: second })
     layers.setOverlay(true)
     expectStack(content, [first, second, host])
-    expect(host.background).toEqual(['#00000000'])
+    expect(host.background).toEqual(['#252525', '#00000000'])
     expect(hostFocus.calls).toEqual(['host'])
     expect(layers.hasOverlay()).toBe(true)
   })
@@ -111,7 +119,7 @@ describe('createWindowLayers', () => {
     layers.setOverlay(true)
     layers.setOverlay(false)
     expectStack(content, [host, cover])
-    expect(host.background).toEqual(['#00000000', '#252525'])
+    expect(host.background).toEqual(['#252525', '#00000000', '#252525'])
     expect(coverFocus.calls).toEqual(['focus'])
   })
 
@@ -132,7 +140,7 @@ describe('createWindowLayers', () => {
     layers.setOverlay(true)
     layers.setOverlay(true)
     expect(hostFocus.calls).toEqual(['host'])
-    expect(host.background).toEqual(['#00000000'])
+    expect(host.background).toEqual(['#252525', '#00000000'])
   })
 
   test('removes a cover from the window and returns focus to the pane below', () => {
@@ -225,7 +233,7 @@ describe('createWindowLayers', () => {
     layers.destroy()
     expectStack(content, [host])
     expect(win.listenerCount()).toBe(0)
-    expect(host.background).toEqual(['#00000000', '#252525'])
+    expect(host.background).toEqual(['#252525', '#00000000', '#252525'])
     expect(layers.hasOverlay()).toBe(false)
   })
 })
