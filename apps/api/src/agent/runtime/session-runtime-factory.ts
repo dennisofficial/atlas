@@ -1,6 +1,11 @@
 import { join } from 'node:path'
 
-import { defaultPipeline, type ModelPort } from '@dltech/atlas-core'
+import {
+  defaultPipeline,
+  PLAN_TOOL_NAME,
+  SUB_AGENT_PROMPT_GROUPS,
+  type ModelPort,
+} from '@dltech/atlas-core'
 import { InMemoryToolRegistry } from '@dltech/atlas-agent'
 import { classifierOf, classifierStatusOf } from '@dltech/atlas-classifier'
 import {
@@ -307,15 +312,12 @@ export const createSessionRuntimeFactory = (
       launcher: new DaemonShellLauncher({ calls }),
       shellEnv: sessionShellEnv,
     })
-    const tools = [
-      ...daemonToolList,
-      new TaskWriteTool(),
-      ...configToolsOf({
-        store: args.configWrites,
-        projectId: config.projectId,
-        userId: config.userId,
-      }),
-    ]
+    const configTools = configToolsOf({
+      store: args.configWrites,
+      projectId: config.projectId,
+      userId: config.userId,
+    })
+    const tools = [...daemonToolList, new TaskWriteTool(), ...configTools]
     const registry = new InMemoryToolRegistry(tools)
     const byName = new Map(tools.map((tool) => [tool.name, tool]))
 
@@ -361,6 +363,11 @@ export const createSessionRuntimeFactory = (
     })
 
     const promptSpawner = await spawner
+    const promptArgs = {
+      identity: () => models.main.identity,
+      extraFragments: args.plugins?.pod.prompts ?? [],
+      spawner: promptSpawner,
+    }
     return {
       remoteCalls: calls,
       workspaceGate: prepareController.workspaceGate,
@@ -391,13 +398,14 @@ export const createSessionRuntimeFactory = (
       daemonTools: new Set(daemonToolList.map((tool) => tool.name)),
       effectOf: (name) => byName.get(name)?.effect,
       assembly: defaultPipeline({
-        prompt: agentHostPrompt({
-          identity: () => models.main.identity,
-          extraFragments: args.plugins?.pod.prompts ?? [],
-          spawner: promptSpawner,
-        }),
+        prompt: agentHostPrompt({ ...promptArgs }),
         launchDirectory,
       }),
+      childAssembly: defaultPipeline({
+        prompt: agentHostPrompt({ ...promptArgs, groups: SUB_AGENT_PROMPT_GROUPS }),
+        launchDirectory,
+      }),
+      childDeny: [PLAN_TOOL_NAME, ...configTools.map((tool) => tool.name)],
       uploads: new SandboxSaidUploads({
         userId: config.userId,
         home: args.sandboxHome ?? SANDBOX_HOME_PATH,

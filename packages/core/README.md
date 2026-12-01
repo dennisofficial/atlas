@@ -80,7 +80,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Write a prompt fragment and order a hook
 
-- `PromptFragment`: abstract class with `id`, `applies(ctx)`, `text(ctx)`. `PromptContext`: what it reads.
+- `PromptFragment`: abstract class with `id`, `applies(ctx)`, `text(ctx)`. `PromptContext`: what it reads. `EPromptGroup` names the groups a fragment can require in `applies`; `SUB_AGENT_PROMPT_GROUPS` is the set a sub-agent gets, with the main-thread groups left out.
 - `EHookPhase`, `EStage`, `orderHooks(hooks)`: the nine phases and the order inside a stage.
 - `HookOutcome`, `hookOutcomeDrafts({hookName, outcome})`, `HOOK_CONTEXT_KEY`: what a hook hands back.
   `additionalContext` becomes a `context-loaded` event keyed by `contextKey` when the hook names one,

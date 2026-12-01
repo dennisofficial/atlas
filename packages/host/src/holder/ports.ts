@@ -125,6 +125,8 @@ export type SessionRuntime = {
   daemonTools: ReadonlySet<string>
   effectOf: ToolEffectResolver
   assembly: AssemblyPipeline
+  childAssembly?: AssemblyPipeline | undefined
+  childDeny?: readonly string[] | undefined
   uploads?: SaidUploadsPort | undefined
   placeContextFiles?: (args: {
     files: readonly SpawnFile[]

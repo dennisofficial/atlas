@@ -13,10 +13,10 @@ const created = {
 }
 
 describe('the routine tool', () => {
-  it('declares one tool, with no child denial', () => {
+  it('declares one tool, denied to a child', () => {
     const { ctx } = rig()
     expect(routinesPod.tools?.(ctx).map((tool) => tool.name)).toEqual(['routine'])
-    expect(routinesPod.childDeny).toBeUndefined()
+    expect(routinesPod.childDeny).toEqual(['routine'])
   })
 
   it('writes, and only the two read actions are concurrency safe', () => {

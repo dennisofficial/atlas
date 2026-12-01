@@ -1,7 +1,11 @@
-import { PromptFragment } from '@dltech/atlas-core'
+import { EPromptGroup, PromptFragment, type PromptContext } from '@dltech/atlas-core'
 
 export class CiFeedFragment extends PromptFragment {
   readonly id = 'github.ci-feed'
+
+  override applies(ctx: PromptContext): boolean {
+    return ctx.groups.includes(EPromptGroup.MainThread)
+  }
 
   text(): string {
     return [
