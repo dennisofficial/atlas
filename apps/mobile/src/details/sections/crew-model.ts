@@ -42,5 +42,12 @@ export const crewRowViewOf = (args: { row: CrewRow; now: number }): CrewRowView 
 export const activeCrewCountOf = (rows: readonly CrewRow[]): number =>
   rows.filter((row) => isActiveCrewStatus(row.status)).length
 
-export const agentHrefOf = (args: { agentId: string; sessionId: string }): string =>
-  `/agents/${args.agentId}?sessionId=${args.sessionId}`
+export type TAgentHref = {
+  pathname: '/agents/[agentId]'
+  params: { agentId: string; sessionId: string }
+}
+
+export const agentHrefOf = (args: { agentId: string; sessionId: string }): TAgentHref => ({
+  pathname: '/agents/[agentId]',
+  params: { agentId: args.agentId, sessionId: args.sessionId },
+})

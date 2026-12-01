@@ -23,10 +23,18 @@ export type TDetailsRouteParams = {
   shellId?: string | undefined
 }
 
-export type TDetailsHref = {
-  pathname: `/sessions/[id]/${EDetailsDestination}`
-  params: Record<string, string>
+type TDetailsHrefParams = {
+  [EDetailsDestination.File]: { id: string; title: string; path: string }
+  [EDetailsDestination.Service]: { id: string; title: string; serviceId: string }
+  [EDetailsDestination.Shell]: { id: string; title: string; shellId: string }
 }
+
+export type TDetailsHref = {
+  [Kind in EDetailsDestination]: {
+    pathname: `/sessions/[id]/${Kind}`
+    params: TDetailsHrefParams[Kind]
+  }
+}[EDetailsDestination]
 
 export const detailsHrefOf = (destination: TDetailsDestination): TDetailsHref => {
   const base = { id: destination.sessionId, title: destination.title }
