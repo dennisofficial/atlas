@@ -8,11 +8,13 @@ import {
 
 import { logSnapshotOf } from '../session-log-record'
 import { memorySessionLog, SESSION_LOG_STRUCTURE_VERSION } from '../session-log'
+import { clientViewKeyOf } from '../session-view-key'
 import { applyPage, EMPTY_WINDOW } from '../session-window'
 import { headOf, mintUserEvents } from './support'
 
 const snapshotAt = (args: { throughSeq: number; cursorSeq?: number | undefined }) => ({
   version: SESSION_LOG_STRUCTURE_VERSION,
+  viewKey: clientViewKeyOf([]),
   cursor: { seq: args.cursorSeq ?? args.throughSeq, hash: 'h' },
   visibility: EMPTY_VISIBILITY,
   pending: EMPTY_PENDING,

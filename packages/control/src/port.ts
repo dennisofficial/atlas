@@ -72,7 +72,7 @@ export type SessionViewRow = {
   sessionId: string
   threadId: string
   atSeq: number
-  version: number
+  foldKey: string | null
   state: string
 }
 
@@ -310,6 +310,8 @@ export type AppendOpening = {
   view: SessionViewRow | undefined
 }
 
+export type CommittedSessionView = SessionViewRow & { foldKey: string }
+
 export type AppendCommit = {
   events: readonly StoredEvent[]
   head: {
@@ -319,7 +321,7 @@ export type AppendCommit = {
     headHash: Hash
     visibility: string
   }
-  view?: SessionViewRow | undefined
+  view?: CommittedSessionView | undefined
   change: SessionChange
 }
 

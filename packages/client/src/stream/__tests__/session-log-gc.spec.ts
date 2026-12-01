@@ -57,6 +57,7 @@ describe('session log garbage collection', () => {
 
 const snapshotOf = () => ({
   version: 3,
+  viewKey: '',
   cursor: { seq: 1, hash: 'h' },
   visibility: { spans: [] },
   pending: { pending: [] },

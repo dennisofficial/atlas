@@ -9,7 +9,7 @@ import type {
 import type { QuickStopState } from '../session/quick-stop-state'
 import type { SessionCursor } from './session-window'
 
-export const SESSION_LOG_STRUCTURE_VERSION = 6
+export const SESSION_LOG_STRUCTURE_VERSION = 7
 
 export type SessionLogSnapshot = {
   version: number
@@ -17,6 +17,7 @@ export type SessionLogSnapshot = {
   visibility: VisibilityState
   pending: PendingInputsState
   view: SessionViewState
+  viewKey: string
   failureMessage: FailureMessageState
   durable: readonly RecordEvent[]
   commandLog: readonly RecordEvent[]

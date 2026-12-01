@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS session_log_snapshots (
   visibility TEXT NOT NULL,
   pending TEXT NOT NULL,
   view TEXT NOT NULL,
+  view_key TEXT NOT NULL DEFAULT '',
   failure_message TEXT NOT NULL,
   durable TEXT NOT NULL,
   command_log TEXT NOT NULL,
@@ -56,6 +57,7 @@ const snapshotRowOf = (row: Record<string, unknown>): unknown => ({
     visibility: parse(row.visibility),
     pending: parse(row.pending),
     view: parse(row.view),
+    viewKey: row.view_key,
     failureMessage: parse(row.failure_message),
     durable: parse(row.durable),
     commandLog: parse(row.command_log),
@@ -150,14 +152,15 @@ export const createSqliteSessionLog = (args: {
     },
     saveSnapshot: ({ sessionId, snapshot }) =>
       db.runAsync(
-        `INSERT INTO session_log_snapshots (session_id, version, cursor, visibility, pending, view, failure_message, durable, command_log, quick_stops, through_seq, folded_through, head)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        `INSERT INTO session_log_snapshots (session_id, version, cursor, visibility, pending, view, view_key, failure_message, durable, command_log, quick_stops, through_seq, folded_through, head)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
          ON CONFLICT(session_id) DO UPDATE SET
            version = excluded.version,
            cursor = excluded.cursor,
            visibility = excluded.visibility,
            pending = excluded.pending,
            view = excluded.view,
+           view_key = excluded.view_key,
            failure_message = excluded.failure_message,
            durable = excluded.durable,
            command_log = excluded.command_log,
@@ -170,6 +173,7 @@ export const createSqliteSessionLog = (args: {
         JSON.stringify(snapshot.visibility),
         JSON.stringify(snapshot.pending),
         JSON.stringify(snapshot.view),
+        snapshot.viewKey,
         JSON.stringify(snapshot.failureMessage),
         JSON.stringify(snapshot.durable),
         JSON.stringify(snapshot.commandLog),

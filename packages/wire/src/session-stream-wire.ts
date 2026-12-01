@@ -15,6 +15,7 @@ export const sessionStreamFollowInputSchema = z
     afterSeq: z.number().int().min(0).optional(),
     afterHash: z.string().min(1).optional(),
     tailViewVersion: z.number().int().min(1).optional(),
+    tailViewKey: z.string().min(1).optional(),
   })
   .refine((input) => input.afterHash === undefined || input.afterSeq !== undefined, {
     message: 'afterHash requires afterSeq',

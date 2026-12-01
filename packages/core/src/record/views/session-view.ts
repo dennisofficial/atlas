@@ -17,10 +17,7 @@ import { initialStatusFacts, stepStatusFacts, type StatusFacts } from './status-
 import type { PluginViewFold } from './plugin-view'
 import type { SessionStatus } from './status-types'
 
-export const SESSION_VIEW_VERSION = 14
-
 export type SessionViewState = {
-  version: number
   at: number
   facts: StatusFacts
   meter: MeterState
@@ -40,7 +37,6 @@ export type SessionViewValue = {
 }
 
 export const initialSessionViewState: SessionViewState = {
-  version: SESSION_VIEW_VERSION,
   at: 0,
   facts: initialStatusFacts,
   meter: initialMeterState,
@@ -52,7 +48,6 @@ export const initialSessionViewState: SessionViewState = {
 }
 
 export const stepSessionView = (state: SessionViewState, event: RecordEvent): SessionViewState => ({
-  version: state.version,
   at: event.seq,
   facts: stepStatusFacts(state.facts, event),
   meter: stepMeter(state.meter, event),

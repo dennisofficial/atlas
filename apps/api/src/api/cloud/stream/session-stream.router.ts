@@ -50,7 +50,7 @@ export class SessionStreamRouter {
       surface: input.surface,
       afterSeq: input.afterSeq,
       afterHash: input.afterHash,
-      tailViewVersion: input.tailViewVersion,
+      tailViewKey: input.tailViewKey,
       cache: input.cache,
       hydrateMs: input.hydrateMs,
       writeFailures: input.writeFailures,

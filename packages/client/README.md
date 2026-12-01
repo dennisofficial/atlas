@@ -47,6 +47,8 @@ The headless client library that web, the TUI and the mobile app share.
 - `createStreamConnection({ transport, scheduler, networkSignal?, eventSchema?, knownEventTypes?, views? })`:
   the `StreamConnection`. `follow({ sessionId, threadId?, log? })` follows one thread (main by default),
   and a reopen of one of the last 8 closed follows shows it at once; `followSessions()` is the list.
+  The connection asks for a tail with `tailViewKey`, the `sessionViewKeyOf` of its `views`. Pass the same plugin views as the control plane folds, or the server sends no tail.
+  A saved snapshot carries its `viewKey`; a restore refolds the cached view from the log when that key is not the key of the current `views`.
 - `createSessionFollower(args)`: a session's follower, its `SessionSnapshot` and its
   `ESessionConnection` state. `HYDRATE_TIMEOUT_MS` bounds the first load at six seconds. `hydrated` resolves to `{ outcome, ms }`; stream follows report the `EStreamCacheOutcome` and optional `hydrateMs` to the server. Each subscribe also sends the preceding subscription's non-zero `writeFailures` (including retries), `skippedEvents`, `unreadableBase` and true `degraded` from `takeHealth()`; counts reset when read, while degraded stays true for the follower's lifetime, including memory reopens, and a new follower after app restart starts clean. `checkpoint()` saves the snapshot to the log at once; the follower also saves at a tail base, on the first live page and when its subscription closes.
   `createSessionsFeed({ follow, write })` holds the list.

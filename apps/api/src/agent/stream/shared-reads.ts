@@ -41,4 +41,5 @@ export const sharedReads = (plane: FollowPlane): FollowPlane => ({
   readEvents: shareInFlight({ call: (params) => plane.readEvents(params), keyOf: readKey }),
   readEventCursor: (params) => plane.readEventCursor(params),
   readTailBase: (params) => plane.readTailBase(params),
+  sessionViewKey: () => plane.sessionViewKey(),
 })

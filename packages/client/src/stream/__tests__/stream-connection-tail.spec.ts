@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import { initialSessionViewState, SESSION_VIEW_VERSION } from '@dltech/atlas-core'
+import { initialSessionViewState } from '@dltech/atlas-core'
 import { EStreamCacheOutcome, type StreamServerMessage } from '@dltech/atlas-protocol'
 
 import { EStreamConnectionState } from '../connection-machine'
+import { clientViewKeyOf } from '../session-view-key'
 import { createStreamConnection } from '../stream-connection'
 import { createFakeScheduler, createFakeTransport, settle } from './support'
 
@@ -39,7 +40,7 @@ describe('the stream connection tail opt-in', () => {
       sessionId: 'session-1',
       cache: EStreamCacheOutcome.Empty,
       hydrateMs: 0,
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: clientViewKeyOf([]),
     })
   })
 
@@ -80,7 +81,7 @@ describe('the stream connection tail opt-in', () => {
     follows[0]?.handlers.handleFrame(READY)
     follows[0]?.handlers.handleFailure(400)
     await settle()
-    expect(follows.at(-1)?.input?.tailViewVersion).toBe(SESSION_VIEW_VERSION)
+    expect(follows.at(-1)?.input?.tailViewKey).toBe(clientViewKeyOf([]))
     expect(connection.state()).toBe(EStreamConnectionState.Backoff)
   })
 
@@ -123,7 +124,7 @@ describe('the stream connection tail opt-in', () => {
       afterSeq: 4000,
       cache: EStreamCacheOutcome.Resumed,
       afterHash: 'b'.repeat(64),
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: clientViewKeyOf([]),
     })
   })
 })

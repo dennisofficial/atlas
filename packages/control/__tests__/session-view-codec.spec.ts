@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
-import { initialSessionViewState, SESSION_VIEW_VERSION } from '@dltech/atlas-core'
+import { initialSessionViewState, type PluginViewFold } from '@dltech/atlas-core'
 
 import { decodeViewState, encodeViewState } from '../src/session-view-codec'
+import { sessionViewKeyFor } from '../src/session-view-key'
 import { usableState } from '../src/session-view-ops'
 
 const STATE = {
@@ -11,34 +12,70 @@ const STATE = {
   failure: { failureHead: null, prepared: true, afterFailure: true },
 }
 
-const row = (args: { version: number; state: unknown }) => ({
+const SEEN: PluginViewFold<number> = {
+  name: 'seen',
+  initial: 0,
+  fold: (state, event) => (event.type === 'user-said' ? state + 1 : state),
+}
+
+const row = (args: { foldKey: string | null; state: unknown; atSeq?: number }) => ({
   sessionId: 'session-1',
   threadId: 'thread-1',
-  atSeq: STATE.at,
-  version: args.version,
+  atSeq: args.atSeq ?? STATE.at,
+  foldKey: args.foldKey,
   state: JSON.stringify(args.state),
 })
+
+const KEY = sessionViewKeyFor([])
 
 describe('session view codec', () => {
   it('round-trips the failure state', () => {
     expect(decodeViewState(encodeViewState(STATE))).toEqual(STATE)
-    expect(usableState(row({ version: SESSION_VIEW_VERSION, state: STATE }))).toEqual(STATE)
   })
 
-  it('rejects a state of the current version that carries no failure state', () => {
+  it('rejects a state that carries no failure state', () => {
     const { failure: _dropped, ...oldShape } = STATE
     expect(decodeViewState(JSON.stringify(oldShape))).toBeUndefined()
-    expect(usableState(row({ version: SESSION_VIEW_VERSION, state: oldShape }))).toBeUndefined()
   })
 
-  it('rejects a state of the current version whose facts miss a status fact', () => {
-    const { setupRun: _dropped, ...oldFacts } = STATE.facts
-    const oldShape = { ...STATE, facts: oldFacts }
-    expect(decodeViewState(JSON.stringify(oldShape))).toBeUndefined()
-    expect(usableState(row({ version: SESSION_VIEW_VERSION, state: oldShape }))).toBeUndefined()
+  it('rejects text that is not JSON', () => {
+    expect(decodeViewState('x')).toBeUndefined()
+  })
+})
+
+describe('a stored session view', () => {
+  it('is reused when the running fold wrote it', () => {
+    expect(usableState({ view: row({ foldKey: KEY, state: STATE }) })).toEqual(STATE)
   })
 
-  it('rejects a row written by an older view version', () => {
-    expect(usableState(row({ version: SESSION_VIEW_VERSION - 1, state: STATE }))).toBeUndefined()
+  it('is stale when it carries no fold key', () => {
+    expect(usableState({ view: row({ foldKey: null, state: STATE }) })).toBeUndefined()
+  })
+
+  it('is stale when another fold wrote it', () => {
+    expect(usableState({ view: row({ foldKey: 'another-fold', state: STATE }) })).toBeUndefined()
+  })
+
+  it('is stale when a plugin view joined the fold since it was written', () => {
+    const view = row({ foldKey: KEY, state: STATE })
+    expect(usableState({ view, pluginViews: [SEEN] })).toBeUndefined()
+    expect(
+      usableState({
+        view: row({ foldKey: sessionViewKeyFor([SEEN]), state: STATE }),
+        pluginViews: [SEEN],
+      }),
+    ).toEqual(STATE)
+  })
+
+  it('is stale when the state lags the row', () => {
+    expect(usableState({ view: row({ foldKey: KEY, state: STATE, atSeq: 4 }) })).toBeUndefined()
+  })
+
+  it('is stale when the state is unreadable', () => {
+    expect(usableState({ view: row({ foldKey: KEY, state: { at: 3 } }) })).toBeUndefined()
+  })
+
+  it('is absent when there is no row', () => {
+    expect(usableState({ view: undefined })).toBeUndefined()
   })
 })

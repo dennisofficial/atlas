@@ -59,11 +59,11 @@ describe('the tail base', () => {
     expect(all).toHaveLength(TOTAL)
   })
 
-  it('rejects a base built on another view version or a broken window', () => {
+  it('rejects a base with a broken view or a broken window', () => {
     const { base } = setup()
     const message = base as Extract<StreamServerMessage, { type: 'base' }>
     expect(
-      windowOfBase({ message: { ...message, view: { ...message.view, version: 1 } } }),
+      windowOfBase({ message: { ...message, view: { ...message.view, facts: null } } }),
     ).toBeUndefined()
     const broken = { ...message, visibility: 4 } as unknown as typeof message
     expect(windowOfBase({ message: broken })).toBeUndefined()

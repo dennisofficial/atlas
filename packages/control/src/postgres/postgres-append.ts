@@ -25,7 +25,7 @@ const openingRow = {
   viewSessionId: { codecId: 'pg/text@1', nullable: true },
   viewThreadId: { codecId: 'pg/text@1', nullable: true },
   atSeq: { codecId: 'pg/int4@1', nullable: true },
-  version: { codecId: 'pg/int4@1', nullable: true },
+  foldKey: { codecId: 'pg/text@1', nullable: true },
   state: { codecId: 'pg/text@1', nullable: true },
 } as const
 
@@ -33,16 +33,16 @@ const openingViewOf = (row: {
   viewSessionId: string | null
   viewThreadId: string | null
   atSeq: number | null
-  version: number | null
+  foldKey: string | null
   state: string | null
 }): SessionViewRow | undefined => {
   if (row.viewSessionId === null || row.viewThreadId === null) return undefined
-  if (row.atSeq === null || row.version === null || row.state === null) return undefined
+  if (row.atSeq === null || row.state === null) return undefined
   return {
     sessionId: row.viewSessionId,
     threadId: row.viewThreadId,
     atSeq: row.atSeq,
-    version: row.version,
+    foldKey: row.foldKey,
     state: row.state,
   }
 }
@@ -66,7 +66,7 @@ export const openAppendIn = async (params: {
         l."holderHostId" AS "holderHostId", l."wantsHolder" AS "wantsHolder",
         l."attempts" AS "attempts", l."retryAfter" AS "retryAfter",
         v."sessionId" AS "viewSessionId", v."threadId" AS "viewThreadId",
-        v."atSeq" AS "atSeq", v."version" AS "version", v."state" AS "state"
+        v."atSeq" AS "atSeq", v."foldKey" AS "foldKey", v."state" AS "state"
         FROM t
         JOIN "public"."Session" s ON s."id" = t."sessionId"
         LEFT JOIN l ON true
@@ -94,7 +94,7 @@ export const openAppendIn = async (params: {
   }
 }
 
-const NO_VIEW = { threadId: '', atSeq: 0, version: 0, state: '' }
+const NO_VIEW = { threadId: '', atSeq: 0, foldKey: '', state: '' }
 
 export const commitAppendIn = async (params: { tx: Tx } & AppendCommit): Promise<boolean> => {
   const { tx, head } = params
@@ -116,15 +116,15 @@ export const commitAppendIn = async (params: { tx: Tx } & AppendCommit): Promise
             WHERE "id" = ${head.threadId} AND "headSeq" = ${head.expectedHeadSeq}
             RETURNING "id", "sessionId"
         ), view AS (
-          INSERT INTO "public"."SessionView" ("sessionId", "threadId", "atSeq", "version", "state",
+          INSERT INTO "public"."SessionView" ("sessionId", "threadId", "atSeq", "foldKey", "state",
             "updatedAt")
-          SELECT h."sessionId", ${view.threadId}, ${view.atSeq}, ${view.version}, ${view.state},
+          SELECT h."sessionId", ${view.threadId}, ${view.atSeq}, ${view.foldKey}, ${view.state},
             clock_timestamp()
             FROM head h
             WHERE ${params.view !== undefined}::boolean
             ON CONFLICT ("sessionId") DO UPDATE
               SET "threadId" = EXCLUDED."threadId", "atSeq" = EXCLUDED."atSeq",
-                "version" = EXCLUDED."version", "state" = EXCLUDED."state",
+                "foldKey" = EXCLUDED."foldKey", "state" = EXCLUDED."state",
                 "updatedAt" = EXCLUDED."updatedAt"
         ), notified AS (
           SELECT h."id" AS "id", (pg_notify(${PG_CHANGE_CHANNEL}, ${JSON.stringify(

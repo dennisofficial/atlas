@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
-import { SESSION_VIEW_VERSION } from '@dltech/atlas-core'
 import { EStreamCacheOutcome } from '@dltech/atlas-protocol'
 
 import { ESessionConnection } from '../follower-state'
+import { clientViewKeyOf } from '../session-view-key'
 import { createStreamConnection } from '../stream-connection'
 import {
   createFakeScheduler,
@@ -56,7 +56,7 @@ describe('reopening a session the client just closed', () => {
       sessionId: 'session-1',
       afterSeq: head.seq,
       afterHash: head.hash,
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: clientViewKeyOf([]),
       cache: EStreamCacheOutcome.Memory,
     })
   })

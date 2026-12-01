@@ -20,19 +20,20 @@ import {
   SeqConflictError,
   type BlobWrite,
   type ControlTx,
-  type SessionViewRow,
+  type CommittedSessionView,
   type StoredEvent,
   type ThreadRow,
 } from './port'
 import type { AppendOutcome, ControlRefusal } from './refusal'
 import { settleInputRow } from './settle-input-row'
 import { encodeViewState } from './session-view-codec'
+import { sessionViewKeyFor } from './session-view-key'
 import { appendToViewIn, branchRowsOf, catchUpSessionViewIn, foldEvents } from './session-view-ops'
 import { decodeVisibility, toStoredEvent } from './stored-event'
 import { runViewHooks, type ViewChangeHook } from './view-hooks'
 
 type ViewSeat =
-  | { state: SessionViewState; after: SessionViewState; row: SessionViewRow }
+  | { state: SessionViewState; after: SessionViewState; row: CommittedSessionView }
   | { state: SessionViewState; after: undefined; row: undefined }
 
 const viewSeatOf = (args: {
@@ -56,7 +57,7 @@ const viewSeatOf = (args: {
       sessionId: args.sessionId,
       threadId: args.threadId,
       atSeq: folded.state.at,
-      version: folded.state.version,
+      foldKey: sessionViewKeyFor(args.pluginViews),
       state: encodeViewState(folded.state),
     },
   }

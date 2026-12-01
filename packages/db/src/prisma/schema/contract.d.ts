@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'08024c88d5fc007212f40aa919b3bd36685f1b5c54710b15744de18412bc6b42'>;
+  StorageHashBase<'5e3717c8391b6973d0fd94166d5d1a827a4326788ca5273200481bc421ad94ac'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -1205,6 +1205,7 @@ export namespace Models {
   };
   export type public_SessionView = {
     atSeq: FieldOutputTypes['public']['SessionView']['atSeq'];
+    foldKey: FieldOutputTypes['public']['SessionView']['foldKey'];
     sessionId: FieldOutputTypes['public']['SessionView']['sessionId'];
     state: FieldOutputTypes['public']['SessionView']['state'];
     threadId: FieldOutputTypes['public']['SessionView']['threadId'];
@@ -7487,6 +7488,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly foldKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly sessionId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -7516,6 +7523,10 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
                   readonly many: false;
                 };
               };
@@ -14274,6 +14285,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly foldKey: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly sessionId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -14318,6 +14333,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly atSeq: { readonly column: 'atSeq' };
+                readonly foldKey: { readonly column: 'foldKey' };
                 readonly sessionId: { readonly column: 'sessionId' };
                 readonly state: { readonly column: 'state' };
                 readonly threadId: { readonly column: 'threadId' };

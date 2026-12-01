@@ -35,7 +35,7 @@ const setup = () => {
 const unreadableBase = (): StreamServerMessage => {
   const base = tailLogOf().base
   if (base.type !== 'base') throw new Error('expected base')
-  return { ...base, view: { ...base.view, version: 1 } }
+  return { ...base, view: { ...base.view, facts: null } }
 }
 
 describe('stream connection cache health', () => {
@@ -100,7 +100,7 @@ describe('stream connection cache health', () => {
     expect(follows[1]?.input).toMatchObject({ skippedEvents: 1 })
     follows[1]?.handlers.handleFailure(400)
     expect(follows[2]?.input).toMatchObject({ skippedEvents: 1 })
-    expect(follows[2]?.input).not.toHaveProperty('tailViewVersion')
+    expect(follows[2]?.input).not.toHaveProperty('tailViewKey')
     follows[2]?.handlers.handleFrame(READY)
     follows[2]?.handlers.handleFailure(502)
     connection.reconnect()

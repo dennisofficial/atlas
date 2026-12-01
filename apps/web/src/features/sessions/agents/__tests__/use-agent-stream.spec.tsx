@@ -10,7 +10,7 @@ import {
   mintEvents,
   settle,
 } from '@dltech/atlas-client/stream-fixture'
-import { SESSION_VIEW_VERSION } from '@dltech/atlas-core'
+import { sessionViewKeyOf } from '@dltech/atlas-core'
 import { EStreamCacheOutcome, STREAM_PROTOCOL_VERSION } from '@dltech/atlas-protocol'
 
 const clock = createFakeScheduler()
@@ -68,7 +68,7 @@ describe('useAgentStream', () => {
     expect(subscription.input).toEqual({
       sessionId: 'session-1',
       threadId: 'agent-1',
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: sessionViewKeyOf({ views: [] }),
       cache: EStreamCacheOutcome.Empty,
       hydrateMs: 0,
     })

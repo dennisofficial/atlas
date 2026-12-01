@@ -8,6 +8,7 @@ import {
 } from '@dltech/atlas-core'
 import type { QuickStopState } from '../../session/quick-stop-state'
 import { SESSION_LOG_STRUCTURE_VERSION, type SessionLogSnapshot } from '../session-log'
+import { clientViewKeyOf } from '../session-view-key'
 import { createSqliteSessionLog } from '../sqlite-session-log'
 import type { SqlValue, SqliteExecutor } from '../sqlite-executor'
 import { headOf, mintEvents, userSaid } from './support'
@@ -48,6 +49,7 @@ const snapshotAt = (args: {
   quickStops?: QuickStopState | undefined
 }): SessionLogSnapshot => ({
   version: SESSION_LOG_STRUCTURE_VERSION,
+  viewKey: clientViewKeyOf([]),
   cursor: { seq: args.cursorSeq ?? args.throughSeq, hash: 'h' },
   visibility: EMPTY_VISIBILITY,
   pending: EMPTY_PENDING,

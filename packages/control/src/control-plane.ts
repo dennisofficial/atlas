@@ -86,6 +86,7 @@ import {
   type SessionViewRead,
 } from './session-view-read'
 import { readEventsIn, type ReadEventsPage, type ReadEventsTimings } from './read-events'
+import { sessionViewKeyFor } from './session-view-key'
 import { readTailBaseIn, TAIL_BASE_ATTEMPTS, type TailBase } from './tail-base'
 import { runRoutineIn, type RunRoutineParams, type RunRoutineResult } from './routine-ops'
 import {
@@ -528,6 +529,10 @@ export class ControlPlane {
 
   async countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts> {
     return this.store.transact((tx) => tx.countSessionBuckets(params))
+  }
+
+  sessionViewKey(): string {
+    return sessionViewKeyFor(this.pluginViews)
   }
 
   async readSessionView(params: { sessionId: string; threadId: string }): Promise<SessionViewRead> {

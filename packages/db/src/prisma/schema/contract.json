@@ -8896,6 +8896,13 @@
                   "kind": "scalar"
                 }
               },
+              "foldKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "sessionId": {
                 "nullable": false,
                 "type": {
@@ -8957,6 +8964,9 @@
               "fields": {
                 "atSeq": {
                   "column": "atSeq"
+                },
+                "foldKey": {
+                  "column": "foldKey"
                 },
                 "sessionId": {
                   "column": "sessionId"
@@ -18320,6 +18330,11 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "foldKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "sessionId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -18346,6 +18361,10 @@
                 "version": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
                   "nullable": false
                 }
               },
@@ -19821,7 +19840,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "08024c88d5fc007212f40aa919b3bd36685f1b5c54710b15744de18412bc6b42"
+    "storageHash": "5e3717c8391b6973d0fd94166d5d1a827a4326788ca5273200481bc421ad94ac"
   },
   "execution": {
     "executionHash": "c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c",

@@ -1,12 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import pg from 'pg'
 
-import {
-  GENESIS_HASH,
-  SESSION_VIEW_VERSION,
-  type LogHead,
-  type RecordEventBody,
-} from '@dltech/atlas-core'
+import { GENESIS_HASH, type LogHead, type RecordEventBody } from '@dltech/atlas-core'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 import {
   ESessionChangeDomain,
@@ -18,6 +13,7 @@ import {
 import { ControlPlane } from '../src/control-plane'
 import { PostgresControlStore } from '../src/postgres'
 import type { SessionViewRow } from '../src/port'
+import { sessionViewKeyFor } from '../src/session-view-key'
 import { decodeViewState } from '../src/session-view-codec'
 import { mint, said, SESSION, T0, THREAD } from '../src/testing/conformance/support'
 
@@ -106,7 +102,7 @@ describe('control append round trips (postgres)', () => {
     expect(appended.events.map((event) => event.seq)).toEqual([2])
     const view = await readView()
     expect(view?.atSeq).toBe(2)
-    expect(view?.version).toBe(SESSION_VIEW_VERSION)
+    expect(view?.foldKey).toBe(sessionViewKeyFor([]))
     expect(decodeViewState(view?.state ?? '')?.at).toBe(2)
     expect(await announcedSince(before.length)).toEqual([
       { sessionId: SESSION, threadId: THREAD, headSeq: 2, domains: [ESessionChangeDomain.Record] },

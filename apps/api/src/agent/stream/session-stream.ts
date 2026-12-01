@@ -45,7 +45,7 @@ export type SessionStreamFollowArgs = {
   surface?: EStreamSurface | undefined
   afterSeq?: number | undefined
   afterHash?: string | undefined
-  tailViewVersion?: number | undefined
+  tailViewKey?: string | undefined
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined
@@ -183,7 +183,7 @@ export const createSessionStream = (deps: SessionStreamDeps): SessionStream => {
           ...(args.threadId === undefined ? {} : { threadId: args.threadId }),
           ...(args.afterSeq === undefined ? {} : { afterSeq: args.afterSeq }),
           ...(args.afterHash === undefined ? {} : { afterHash: args.afterHash }),
-          ...(args.tailViewVersion === undefined ? {} : { tailViewVersion: args.tailViewVersion }),
+          ...(args.tailViewKey === undefined ? {} : { tailViewKey: args.tailViewKey }),
         }),
       }),
     list: (args) =>

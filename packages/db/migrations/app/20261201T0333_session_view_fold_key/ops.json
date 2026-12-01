@@ -1,0 +1,86 @@
+[
+  {
+    "id": "column.public.SessionView.foldKey",
+    "label": "Add column \"foldKey\" to \"SessionView\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "foldKey",
+        "table": "SessionView"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"foldKey\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SessionView",
+          "foldKey"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"foldKey\"",
+        "sql": "ALTER TABLE \"public\".\"SessionView\" ADD COLUMN \"foldKey\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"foldKey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SessionView",
+          "foldKey"
+        ]
+      },
+      {
+        "description": "verify column \"foldKey\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "SessionView",
+          "foldKey",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.SessionView.version",
+    "label": "Set default on \"SessionView\".\"version\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "version",
+        "table": "SessionView"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"version\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SessionView",
+          "version"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"version\"",
+        "sql": "ALTER TABLE \"public\".\"SessionView\" ALTER COLUMN \"version\" SET DEFAULT 0"
+      }
+    ],
+    "postcheck": []
+  }
+]

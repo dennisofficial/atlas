@@ -77,7 +77,10 @@ export const currentViewIn = async (args: {
   const { tx, sessionId, threadId } = args
   const row = await tx.readThread(threadId)
   if (row === undefined) throw new UnknownThreadError(threadId)
-  const state = usableState(await tx.readSessionView(sessionId))
+  const state = usableState({
+    view: await tx.readSessionView(sessionId),
+    pluginViews: args.pluginViews,
+  })
   if (state !== undefined && state.at === row.headSeq) return state
   await tx.lockThread(threadId)
   return (await ensureSessionViewIn(args)).state
@@ -269,11 +272,15 @@ export const readSessionViewIn = async (args: {
   threadId: string
   now: string
   eventSchema?: z.ZodType<RecordEvent> | undefined
+  pluginViews?: readonly PluginViewFold[] | undefined
 }): Promise<SessionViewRead | undefined> => {
   const { tx, sessionId, threadId } = args
   const row = await tx.readThread(threadId)
   if (row === undefined) throw new UnknownThreadError(threadId)
-  const state = usableState(await tx.readSessionView(sessionId))
+  const state = usableState({
+    view: await tx.readSessionView(sessionId),
+    pluginViews: args.pluginViews,
+  })
   if (state === undefined || state.at !== row.headSeq) return undefined
   const inbox = await tx.firstUnconsumedMessages({ sessionIds: [sessionId] })
   const live = await liveViewIn({ ...args, state, queuedSince: queuedSinceOfInbox(inbox) })
@@ -312,11 +319,15 @@ export const readSessionBusyIn = async (args: {
   sessionId: string
   threadId: string
   now: string
+  pluginViews?: readonly PluginViewFold[] | undefined
 }): Promise<SessionBusyRead | undefined> => {
   const { tx, sessionId, threadId } = args
   const row = await tx.readThread(threadId)
   if (row === undefined) throw new UnknownThreadError(threadId)
-  const state = usableState(await tx.readSessionView(sessionId))
+  const state = usableState({
+    view: await tx.readSessionView(sessionId),
+    pluginViews: args.pluginViews,
+  })
   if (state === undefined || state.at !== row.headSeq) return undefined
   const live = await liveViewIn({ ...args, state })
   return {
@@ -379,6 +390,7 @@ export const readSessionViewWithCatchUp = (args: {
         threadId: args.threadId,
         now: await args.nowIn(tx),
         eventSchema: args.eventSchema,
+        pluginViews: args.pluginViews,
       }),
   })
 
@@ -400,5 +412,6 @@ export const readSessionBusyWithCatchUp = (args: {
         sessionId: args.sessionId,
         threadId: args.threadId,
         now: await args.nowIn(tx),
+        pluginViews: args.pluginViews,
       }),
   })

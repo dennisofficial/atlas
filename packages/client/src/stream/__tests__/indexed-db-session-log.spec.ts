@@ -15,6 +15,7 @@ import {
 } from '../indexed-db-session-log'
 import type { IdbFactory, IdbKeyRangeFactory } from '../indexed-db-types'
 import { SESSION_LOG_STRUCTURE_VERSION } from '../session-log'
+import { clientViewKeyOf } from '../session-view-key'
 import { headOf, mintUserEvents } from './support'
 
 const setup = () => {
@@ -28,6 +29,7 @@ const setup = () => {
 
 const snapshotAt = (throughSeq: number) => ({
   version: SESSION_LOG_STRUCTURE_VERSION,
+  viewKey: clientViewKeyOf([]),
   cursor: { seq: throughSeq, hash: 'h' },
   visibility: EMPTY_VISIBILITY,
   pending: EMPTY_PENDING,

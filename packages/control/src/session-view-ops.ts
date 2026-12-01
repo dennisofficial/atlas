@@ -5,7 +5,6 @@ import {
   rebuildEditSensitive,
   initialSessionViewState,
   refoldRewindable,
-  SESSION_VIEW_VERSION,
   stepSessionView,
   workedHeadsOf,
   type PluginViewFold,
@@ -18,6 +17,7 @@ import { UnknownThreadError } from './errors'
 import type { ControlTx, SessionBranchRow, SessionViewRow, ThreadRow } from './port'
 import { readEventsIn } from './read-events'
 import { decodeViewState, encodeViewState } from './session-view-codec'
+import { sessionViewKeyFor } from './session-view-key'
 import { decodeVisibility } from './stored-event'
 
 export const CATCH_UP_PAGE = 500
@@ -25,11 +25,14 @@ export const VIEW_TAIL_LIMIT = 1000
 
 export type LoadedView = { row: ThreadRow; state: SessionViewState }
 
-export const usableState = (view: SessionViewRow | undefined): SessionViewState | undefined => {
-  if (view === undefined || view.version !== SESSION_VIEW_VERSION) return undefined
+export const usableState = (args: {
+  view: SessionViewRow | undefined
+  pluginViews?: readonly PluginViewFold[] | undefined
+}): SessionViewState | undefined => {
+  const { view } = args
+  if (view === undefined || view.foldKey !== sessionViewKeyFor(args.pluginViews)) return undefined
   const state = decodeViewState(view.state)
-  if (state === undefined || state.version !== SESSION_VIEW_VERSION) return undefined
-  return state.at === view.atSeq ? state : undefined
+  return state?.at === view.atSeq ? state : undefined
 }
 
 const foldPluginViews = (args: {
@@ -158,6 +161,7 @@ const persistIn = async (args: {
   sessionId: string
   threadId: string
   state: SessionViewState
+  pluginViews?: readonly PluginViewFold[] | undefined
   branches: readonly SessionBranchRow[]
 }): Promise<void> => {
   const { tx, state } = args
@@ -165,7 +169,7 @@ const persistIn = async (args: {
     sessionId: args.sessionId,
     threadId: args.threadId,
     atSeq: state.at,
-    version: state.version,
+    foldKey: sessionViewKeyFor(args.pluginViews),
     state: encodeViewState(state),
   })
   if (args.branches.length === 0) return
@@ -181,7 +185,7 @@ export const catchUpSessionViewIn = async (args: {
   pluginViews?: readonly PluginViewFold[] | undefined
 }): Promise<SessionViewState> => {
   const { tx, sessionId, row } = args
-  const existing = usableState(args.existing)
+  const existing = usableState({ view: args.existing, pluginViews: args.pluginViews })
   if (existing !== undefined && existing.at >= row.headSeq) return existing
 
   let state = existing ?? initialSessionViewState
@@ -218,6 +222,7 @@ export const catchUpSessionViewIn = async (args: {
     sessionId,
     threadId: row.threadId,
     state,
+    pluginViews: args.pluginViews,
     branches: branchRowsOf({ sessionId, events: folded }),
   })
   return state
@@ -274,6 +279,7 @@ export const appendToViewIn = async (args: {
     sessionId: args.sessionId,
     threadId: row.threadId,
     state,
+    pluginViews: args.pluginViews,
     branches: branchRowsOf({ sessionId: args.sessionId, events: args.events }),
   })
 }
