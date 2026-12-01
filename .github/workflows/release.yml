@@ -15,6 +15,9 @@ concurrency:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       deploy-preview-worker: ${{ steps.diff.outputs.deploy-preview-worker }}
       deploy-github-hook-relay: ${{ steps.diff.outputs.deploy-github-hook-relay }}
@@ -25,9 +28,11 @@ jobs:
 
       - id: diff
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
         run: |
+          BEFORE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+          [ -n "$BEFORE" ] || BEFORE=missing
           worker='^(apps/preview-worker/|\.github/workflows/release\.yml$)'
           relay='^(apps/github-hook-relay/|\.github/workflows/release\.yml$)'
           artifacts='^(apps/artifacts-host/|packages/artifacts/|\.github/workflows/release\.yml$)'
