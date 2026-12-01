@@ -22,6 +22,7 @@ export const readPagesOf = async (args: {
   afterSeq: number
   visible: boolean
   hiddenTypes?: readonly RecordEventType[] | undefined
+  onlyTypes?: readonly RecordEventType[] | undefined
   excludeTypes?: readonly RecordEventType[] | undefined
   meter?: RecordLoadMeter | undefined
   pageSize?: number | undefined
@@ -40,6 +41,7 @@ export const readPagesOf = async (args: {
         ...(args.maxPageBytes === undefined ? {} : { maxBytes: args.maxPageBytes }),
         visible: args.visible,
         ...(args.hiddenTypes === undefined ? {} : { hiddenTypes: args.hiddenTypes }),
+        ...(args.onlyTypes === undefined ? {} : { onlyTypes: args.onlyTypes }),
         ...(args.excludeTypes === undefined ? {} : { excludeTypes: args.excludeTypes }),
         deferDecode: true,
         timings,

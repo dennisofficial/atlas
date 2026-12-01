@@ -34,6 +34,7 @@ const PersonalFooter = () => {
   const update = useUpdateInfo()
 
   const handleOpenDictationLab = () => router.push('/dictation-lab')
+  const handleOpenLayoutLab = () => router.push('/layout-lab')
   const handleSignOut = () => confirmSignOut(() => void signOut())
 
   return (
@@ -58,6 +59,7 @@ const PersonalFooter = () => {
       </Section>
       <Section title="Labs">
         <NavRow label="Dictation lab" onPress={handleOpenDictationLab} />
+        <NavRow label="Layout lab" onPress={handleOpenLayoutLab} />
       </Section>
       <Section>
         <ActionRow label="Sign out" tone={EActionTone.Destructive} onPress={handleSignOut} />
