@@ -3,7 +3,6 @@ model SessionView {
   sessionId String                @id
   threadId  String
   atSeq     Int
-  version   Int                   @default(0)
   foldKey   String?
   state     String
   updatedAt TimestamptzJsDate(3)
