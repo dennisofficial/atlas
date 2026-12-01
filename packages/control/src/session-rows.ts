@@ -44,6 +44,7 @@ export type SessionListParams = {
   spawnedBySessionId?: string | undefined
   limit: number
   archivedOnly?: boolean | undefined
+  liveOnly?: boolean | undefined
   search?: string | undefined
   after?: SessionPageCursor | undefined
 }

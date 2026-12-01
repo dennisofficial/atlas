@@ -147,6 +147,28 @@ describe('jina reader port', () => {
     expect(outcome.kind).toBe('unavailable')
   })
 
+  it('reads the whole page again with a note when the selector matches nothing', async () => {
+    const message = 'No content available for URL https://example.com/doc with target selector main'
+    const { calls, fetcher } = recordingFetch((request) =>
+      headerOf(request, 'x-target-selector') === null
+        ? json(data)
+        : json({ code: 422, message }, 422),
+    )
+
+    const outcome = await jinaReaderOf({ key: 'jina-key', fetcher }).read(
+      readOf({ selector: 'main', remove: 'nav' }),
+    )
+
+    expect(calls).toHaveLength(2)
+    expect(headerOf(calls[1], 'x-target-selector')).toBeNull()
+    expect(headerOf(calls[1], 'x-remove-selector')).toBe('nav')
+    if (outcome.kind !== 'page') throw new Error('expected a page')
+    expect(outcome.page.body).toBe('the page body')
+    expect(outcome.note).toBe(
+      'The selector main matched nothing on this page, so the whole page is shown.',
+    )
+  })
+
   it('names a domain that does not resolve', async () => {
     const { fetcher } = recordingFetch(() =>
       json({ code: 422, message: 'SubmittedDataMalformedError: could not be resolved' }, 422),

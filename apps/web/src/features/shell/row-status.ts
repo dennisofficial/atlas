@@ -10,6 +10,7 @@ export type RowView = {
   status: ESessionStatus | undefined
   sandboxStatus: ESandboxStatus | undefined
   branch: string | undefined
+  model: string | undefined
   pullRequest: PullRequestEntry | undefined
   routineId: string | undefined
   lastAssistantSeq: number

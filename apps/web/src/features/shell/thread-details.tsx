@@ -6,14 +6,15 @@ import { Separator } from '@dltech/atlas-ui/components/separator'
 import type { PrStateWire, WireThread } from '@dltech/atlas-wire/web'
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
 import { pullRequestKeyOf, type PullRequestEntry } from '@dltech/atlas-session-details'
-import { currentBranchOf, isOutsideGit } from '@/features/threads/data/header-model'
+import { isOutsideGit } from '@/features/threads/data/header-model'
 import { sessionCheckoutsOf } from '@/features/threads/data/session-checkouts'
 import { UNTITLED } from '@/features/threads/data/untitled'
+import type { RowView } from './row-status'
 import { ThreadStatusIcon } from './shell-status-icon'
 import { useThreadFamily } from './shell-thread-family'
+import { threadDetailsModelOf } from './thread-details-model'
 import { threadPullRequestsOf } from './thread-pull-requests'
 import { PullRequestChecks, PullRequestConflict, PullRequestIcon } from './thread-pr-presentation'
-import { threadStatusOf } from './thread-status'
 
 export interface ThreadDetailsProps {
   thread: WireThread
@@ -23,6 +24,8 @@ export interface ThreadDetailsProps {
   parent?: WireThread | undefined
   collapsed?: boolean
   states: readonly PrStateWire[]
+  view?: RowView | undefined
+  teammateViews?: ReadonlyMap<string, RowView> | undefined
 }
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
@@ -85,29 +88,25 @@ export function ThreadDetails({
   parent,
   collapsed = false,
   states,
+  view,
+  teammateViews,
 }: ThreadDetailsProps) {
   const family = useThreadFamily()
+  const details = threadDetailsModelOf({ thread, view, states, family })
+  const teammateDetailsOf = (teammate: WireThread) =>
+    threadDetailsModelOf({
+      thread: teammate,
+      view: teammateViews?.get(teammate.id),
+      states,
+      family,
+    })
   const checkouts = sessionCheckoutsOf({
     thread,
     family: teammates,
     entries: [],
   }).checkouts
-  const own = threadPullRequestsOf({
-    thread,
-    teammates: [],
-    collapsed: false,
-    states,
-    family,
-  })
-  const teammateEntries = teammates.flatMap((teammate) =>
-    threadPullRequestsOf({
-      thread: teammate,
-      teammates: [],
-      collapsed: false,
-      states,
-      family,
-    }),
-  )
+  const own = details.pullRequests
+  const teammateEntries = teammates.flatMap((teammate) => teammateDetailsOf(teammate).pullRequests)
   const represented = new Set([...own, ...teammateEntries].map(pullRequestKeyOf))
   const borrowed = collapsed
     ? threadPullRequestsOf({
@@ -133,11 +132,11 @@ export function ThreadDetails({
       <Separator />
       <div className="flex flex-col gap-1.5">
         <DetailRow label="Run status">
-          <ThreadStatusIcon status={threadStatusOf(thread)} />
-          <span className="capitalize">{threadStatusOf(thread)}</span>
+          <ThreadStatusIcon status={details.status} />
+          <span className="capitalize">{details.status}</span>
         </DetailRow>
         <DetailRow label="Model">
-          <span className="break-all">{thread.model?.ref ?? 'Unknown'}</span>
+          <span className="break-all">{details.model ?? 'Unknown'}</span>
         </DetailRow>
         <DetailRow label="Project">
           <Folder className="size-3.5 shrink-0 text-muted-foreground" />
@@ -151,9 +150,7 @@ export function ThreadDetails({
           ))
         ) : isOutsideGit(thread) ? null : (
           <DetailRow label="Branch">
-            <span className="font-mono break-all">
-              {currentBranchOf(thread) ?? 'No branch yet'}
-            </span>
+            <span className="font-mono break-all">{details.branch ?? 'No branch yet'}</span>
           </DetailRow>
         )}
         {parent ? (
@@ -186,13 +183,14 @@ export function ThreadDetails({
           <ul className="flex flex-col gap-3">
             {teammates.map((teammate) => {
               const teammateParent = teammateParents?.get(teammate.id)
+              const teammateDetails = teammateDetailsOf(teammate)
               return (
                 <li key={teammate.id} className="flex flex-col gap-1.5">
                   <Link
                     href={`/threads/${encodeURIComponent(teammate.id)}`}
                     className="flex items-center gap-1.5 text-xs hover:underline"
                   >
-                    <ThreadStatusIcon status={threadStatusOf(teammate)} />
+                    <ThreadStatusIcon status={teammateDetails.status} />
                     <span className="min-w-0 break-words">{teammate.title || UNTITLED}</span>
                   </Link>
                   {teammateParent && teammateParent.id !== thread.id ? (
@@ -200,15 +198,7 @@ export function ThreadDetails({
                       Teammate of {teammateParent.title ?? UNTITLED}
                     </p>
                   ) : null}
-                  <PullRequestDetails
-                    entries={threadPullRequestsOf({
-                      thread: teammate,
-                      teammates: [],
-                      collapsed: false,
-                      states,
-                      family,
-                    })}
-                  />
+                  <PullRequestDetails entries={teammateDetails.pullRequests} />
                 </li>
               )
             })}

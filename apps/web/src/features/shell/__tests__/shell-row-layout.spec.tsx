@@ -93,6 +93,7 @@ describe('sidebar row action layout', () => {
         mainThreadId: 'thr-a',
         createdAt: agoIso(5),
         updatedAt: agoIso(2),
+        model: { ref: 'anthropic/claude-opus-5-5', effort: 'high', fast: false },
       }),
     })
     expect(html).toContain('Archive thread')

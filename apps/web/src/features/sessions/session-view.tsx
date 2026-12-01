@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { clientOnlyReason } from '@dltech/atlas-commands'
-import type { Attachment } from '@dltech/atlas-core'
+import { ESessionStatus, type Attachment } from '@dltech/atlas-core'
 
 import { liveBackgroundOf } from '@dltech/atlas-client/crew'
 import {
@@ -24,6 +24,7 @@ import { turnStartedAtOf } from '@dltech/atlas-client/transcript'
 import { pendingOperatorRequestOf } from '@dltech/atlas-plugin-operator/client'
 
 import { useSessions } from '@/features/shell/use-sessions'
+import { useNow } from '@/features/threads/data/use-now'
 import { messageOf } from '@/features/threads/data/message-of'
 import { ThreadPanelProvider } from '@/features/threads/panel/thread-panel-context'
 import { mediaUrls } from '@/features/threads/data/media-urls'
@@ -129,6 +130,8 @@ export function SessionView({ sessionId }: { sessionId: string }) {
     return (id: string) => titles.get(id)
   }, [sessions])
   const working = isSessionWorking(snapshot.status)
+  const sandboxNow = useNow(snapshot.status?.state === ESessionStatus.WaitingForSandbox)
+  const workHint = workHintOf({ status: snapshot.status, now: sandboxNow })
   const requested = useRequestedCommand(snapshot)
   const { blocking } = requested
   const composer = useSessionComposer({ sessionId, working })
@@ -394,7 +397,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                             pod={null}
                             working={isTurnRunning(snapshot.status)}
                             waking={isWakingSandbox(snapshot.status)}
-                            workHint={workHintOf(snapshot.status)}
+                            workHint={workHint}
                             turnStartedAt={turnStartedAt}
                             background={background}
                             onRetryBoot={() => void handleRetry()}

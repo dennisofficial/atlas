@@ -2,6 +2,7 @@ import {
   EEntryKind,
   type SandboxWakeEntry,
   type TranscriptEntry,
+  wakeEntryLabelOf,
 } from '@dltech/atlas-client/transcript'
 import { ESandboxWakeState } from '@dltech/atlas-core'
 import { settledRequestTitleOf } from '@dltech/atlas-plugin-operator/client'
@@ -36,15 +37,18 @@ const WAKE_TONE: Record<ESandboxWakeState, ENoticeTone> = {
 const wakeBodyOf = (entry: SandboxWakeEntry): string =>
   [entry.reason, entry.report].filter((part) => part !== undefined && part !== '').join('\n\n')
 
-const wakeNoticeFieldsOf = (entry: SandboxWakeEntry): NoticeFields => ({
-  title: entry.text,
-  body: wakeBodyOf(entry),
-  tone: WAKE_TONE[entry.state],
-  ...(entry.state === ESandboxWakeState.Waking ? { working: true as const } : {}),
-  ...(entry.report === undefined || entry.report === '' ? {} : { copyText: entry.report }),
+const wakeNoticeFieldsOf = (args: { entry: SandboxWakeEntry; now: number }): NoticeFields => ({
+  title: wakeEntryLabelOf({ entry: args.entry, now: args.now }),
+  body: wakeBodyOf(args.entry),
+  tone: WAKE_TONE[args.entry.state],
+  ...(args.entry.state === ESandboxWakeState.Waking ? { working: true as const } : {}),
+  ...(args.entry.report === undefined || args.entry.report === ''
+    ? {}
+    : { copyText: args.entry.report }),
 })
 
-export function noticeFieldsOf(entry: TranscriptEntry): NoticeFields | null {
+export function noticeFieldsOf(args: { entry: TranscriptEntry; now: number }): NoticeFields | null {
+  const { entry } = args
   const quiet: NoticeFields = { title: entry.text, body: '', tone: ENoticeTone.Quiet }
   switch (entry.kind) {
     case EEntryKind.SystemNotice:
@@ -60,7 +64,7 @@ export function noticeFieldsOf(entry: TranscriptEntry): NoticeFields | null {
     case EEntryKind.TldrWritten:
       return quiet
     case EEntryKind.SandboxWake:
-      return wakeNoticeFieldsOf(entry)
+      return wakeNoticeFieldsOf({ entry, now: args.now })
     case EEntryKind.SandboxNotice: {
       const [title = '', ...rest] = entry.text.split('\n\n')
       return {

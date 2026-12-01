@@ -199,6 +199,16 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     return readNestedChildrenIn({ state: this.state, ...params })
   }
 
+  async readProjectNames(params: { projectIds: readonly string[] }) {
+    const names = this.state.projectNames
+    return new Map(
+      params.projectIds.flatMap((id) => {
+        const name = names.get(id)
+        return name === undefined ? [] : [[id, name] as const]
+      }),
+    )
+  }
+
   async podSessionsPlaced(params: { podSessionId: string }) {
     return podSessionsPlacedIn({ state: this.state, ...params })
   }

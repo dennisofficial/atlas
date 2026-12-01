@@ -7,9 +7,12 @@ import { isWakingSandbox, sessionStateLineOf, workHintOf } from '../session-stat
 
 const LEASE = { epoch: 1, holderHostId: 1, live: true }
 
+const SINCE = '2026-11-30T10:00:00.000Z'
+const atSeconds = (seconds: number): number => Date.parse(SINCE) + seconds * 1000
+
 describe('workHintOf', () => {
   it('names the sandbox wait while a tool waits for the sandbox', () => {
-    expect(workHintOf({ state: ESessionStatus.WaitingForSandbox, lease: LEASE })).toBe(
+    expect(workHintOf({ status: { state: ESessionStatus.WaitingForSandbox, lease: LEASE } })).toBe(
       'Waiting for the sandbox to start',
     )
   })
@@ -20,16 +23,35 @@ describe('workHintOf', () => {
       reason: SANDBOX_WAKE_REASON,
       lease: LEASE,
     }
-    expect(workHintOf(status)).toBe('Waking the sandbox')
+    expect(workHintOf({ status })).toBe('Waking the sandbox')
     expect(
       sessionStateLineOf({ status, connection: ESessionConnection.Live, error: undefined }),
     ).toBe('Waking the sandbox')
   })
 
+  it('counts the wait from the instant the status carries', () => {
+    const status = {
+      state: ESessionStatus.WaitingForSandbox,
+      reason: SANDBOX_WAKE_REASON,
+      since: SINCE,
+      lease: LEASE,
+    }
+    expect(workHintOf({ status, now: atSeconds(12) })).toBe('Waking the sandbox 12 s')
+    expect(workHintOf({ status, now: atSeconds(125) })).toBe('Waking the sandbox 2 min 5 s')
+    expect(workHintOf({ status, now: atSeconds(0) })).toBe('Waking the sandbox')
+  })
+
+  it('counts a first start from the step that began it', () => {
+    const status = { state: ESessionStatus.WaitingForSandbox, since: SINCE, lease: LEASE }
+    expect(workHintOf({ status, now: atSeconds(12) })).toBe('Waiting for the sandbox to start 12 s')
+  })
+
   it('has no hint for any other status', () => {
-    expect(workHintOf({ state: ESessionStatus.RunningTool, lease: LEASE })).toBeUndefined()
-    expect(workHintOf({ state: ESessionStatus.Thinking, lease: LEASE })).toBeUndefined()
-    expect(workHintOf(undefined)).toBeUndefined()
+    expect(
+      workHintOf({ status: { state: ESessionStatus.RunningTool, lease: LEASE } }),
+    ).toBeUndefined()
+    expect(workHintOf({ status: { state: ESessionStatus.Thinking, lease: LEASE } })).toBeUndefined()
+    expect(workHintOf({ status: undefined })).toBeUndefined()
   })
 })
 

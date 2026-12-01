@@ -6,6 +6,7 @@ import {
 } from '@dltech/atlas-core'
 import { EStreamErrorCode } from '@dltech/atlas-protocol'
 
+import { wakeElapsedLabelOf } from '../transcript/sandbox-wake-entry'
 import { ESessionConnection, type SessionSnapshot } from './session-follower'
 
 type Status = SessionSnapshot['status']
@@ -57,11 +58,31 @@ const errorLineOf = (error: SessionSnapshot['error']): string | null =>
 const WAITING_FOR_SANDBOX_LINE = 'Waiting for the sandbox to start'
 const WAKING_SANDBOX_LINE = 'Waking the sandbox'
 
-const sandboxLineOf = (status: Status): string =>
-  status?.reason === SANDBOX_WAKE_REASON ? WAKING_SANDBOX_LINE : WAITING_FOR_SANDBOX_LINE
+export const sandboxWaitLabelOf = (args: {
+  waking: boolean
+  since?: string | undefined
+  now?: number | undefined
+}): string => {
+  const line = args.waking ? WAKING_SANDBOX_LINE : WAITING_FOR_SANDBOX_LINE
+  if (args.since === undefined || args.now === undefined) return line
+  const elapsed = wakeElapsedLabelOf({ startedAt: args.since, now: args.now })
+  return elapsed === '' ? line : `${line} ${elapsed}`
+}
 
-export const workHintOf = (status: Status): string | undefined =>
-  status?.state === ESessionStatus.WaitingForSandbox ? sandboxLineOf(status) : undefined
+const sandboxLineOf = (status: Status): string =>
+  sandboxWaitLabelOf({ waking: status?.reason === SANDBOX_WAKE_REASON })
+
+export const workHintOf = (args: {
+  status: Status
+  now?: number | undefined
+}): string | undefined =>
+  args.status?.state === ESessionStatus.WaitingForSandbox
+    ? sandboxWaitLabelOf({
+        waking: args.status.reason === SANDBOX_WAKE_REASON,
+        since: args.status.since,
+        now: args.now,
+      })
+    : undefined
 
 const statusLineOf = (status: Status): string | null => {
   if (status?.state === ESessionStatus.SetupFailed) {

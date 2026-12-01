@@ -17,6 +17,8 @@ export const sandboxWakeStartedSchema = z.object({
   wakeId: z.string().min(1),
   provider: z.string().min(1),
   instanceId: z.string().optional(),
+  sleptForMs: z.number().int().min(0).optional(),
+  wakeStartedAt: z.string().min(1).optional(),
 })
 
 export const sandboxWakeEndedSchema = z.object({
@@ -44,6 +46,7 @@ export type SandboxWake = {
   wakeId: string
   provider: string
   instanceId: string | undefined
+  sleptForMs: number | undefined
   startedAt: string
   startedSeq: number
   state: ESandboxWakeState
@@ -72,7 +75,8 @@ export const sandboxWakesOf = (events: readonly RecordEvent[]): SandboxWake[] =>
         wakeId: event.wakeId,
         provider: event.provider,
         instanceId: event.instanceId,
-        startedAt: event.at,
+        sleptForMs: event.sleptForMs,
+        startedAt: event.wakeStartedAt ?? event.at,
         startedSeq: event.seq,
         state: ESandboxWakeState.Waking,
         stage: ESandboxWakeStage.Wake,
@@ -99,3 +103,14 @@ export const sandboxWakesOf = (events: readonly RecordEvent[]): SandboxWake[] =>
 
 export const openSandboxWakeOf = (events: readonly RecordEvent[]): SandboxWake | undefined =>
   sandboxWakesOf(events).find((wake) => wake.state === ESandboxWakeState.Waking)
+
+const MINUTE_MS = 60_000
+const MINUTES_PER_HOUR = 60
+
+export const sleepAgeLabelOf = (sleptForMs: number): string => {
+  const minutes = Math.round(sleptForMs / MINUTE_MS)
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR)
+  if (hours === 0) return `${minutes} min`
+  const rest = minutes % MINUTES_PER_HOUR
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
+}

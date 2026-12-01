@@ -149,7 +149,7 @@ function TurnViewBody({
         <ReportMessage item={turn.item} now={now} onOpenAgent={actions.openAgent} />
       )
     case ETurnKind.Notice:
-      return <TranscriptNotice item={turn.item} onChangePodSize={actions.openPodSize} />
+      return <TranscriptNotice item={turn.item} now={now} onChangePodSize={actions.openPodSize} />
     case ETurnKind.SignIn:
       return <TranscriptSignIn item={turn.item} />
     case ETurnKind.Request:

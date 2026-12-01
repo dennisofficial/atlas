@@ -278,7 +278,7 @@ export function rowsOf(args: {
         })
         continue
       default: {
-        const fields = noticeFieldsOf(entry)
+        const fields = noticeFieldsOf({ entry, now: args.now })
         if (fields === null || isBlank(fields)) continue
         flush()
         rows.push(noticeOf({ id: entry.key, at: atOf(entry.key), ...fields }))

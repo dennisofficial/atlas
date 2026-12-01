@@ -52,6 +52,7 @@ export const sessionDigestsIn = async (
   const anySpawner = params.spawnedBySessionId === undefined
   const spawnedBySessionId = params.spawnedBySessionId ?? ''
   const anyArchived = params.archivedOnly !== true
+  const anyLive = params.liveOnly !== true
   const anySearch = params.search === undefined || params.search.length === 0
   const search = likePatternOf(params.search ?? '')
   const anyAfter = params.after === undefined
@@ -100,6 +101,7 @@ export const sessionDigestsIn = async (
         AND (${anySession}::boolean OR s."id" = ${sessionId})
         AND (${anySpawner}::boolean OR s."spawnedBySessionId" = ${spawnedBySessionId})
         AND (${anyArchived}::boolean OR s."archivedAt" IS NOT NULL)
+        AND (${anyLive}::boolean OR s."archivedAt" IS NULL)
         AND (${anySearch}::boolean OR s."title" ILIKE ${search} OR first."text" ILIKE ${search})
         AND (${anyAfter}::boolean
           OR (s."createdAt", s."id") < (${afterCreatedAt}::timestamptz, ${afterId}::text))

@@ -109,6 +109,13 @@ const conformanceParams = {
     return lastHostId
   },
   holdPresence: (hostId: number) => holdLock({ hostId, fn: 'pg_advisory_lock' }),
+  seedProject: async (project: { projectId: string; name: string }) => {
+    await testDb().pool.query(
+      `INSERT INTO "public"."Project" ("id", "name", "ownerUserId", "createdAt", "updatedAt")
+       VALUES ($1, $2, 'user-1', now(), now())`,
+      [project.projectId, project.name],
+    )
+  },
   seedPrState: async (row: PrStateRow) => {
     await testDb().pool.query(
       `INSERT INTO "GithubPrState" ("repoFullName", "prNumber", "title", "url", "state", "headBranch", "headRepoFullName", "headSha", "checksRunning", "checksPassed", "checksFailed", "mergeable", "updatedAt", "closedAt", "mergedAt")

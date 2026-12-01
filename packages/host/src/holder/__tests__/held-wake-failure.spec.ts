@@ -18,6 +18,7 @@ const WAKE_FAILED = 'agent37 never answered'
 const WATCH = {
   provider: 'agent37',
   instanceId: async () => 'inst-1',
+  sleptForMs: async () => undefined,
   lastWake: () => ELastWake.Failed,
 }
 

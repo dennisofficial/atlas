@@ -20,6 +20,8 @@ export type Agent37Instance = {
   metadata?: Record<string, string> | undefined
   /** Creation time in epoch seconds. */
   created?: number | undefined
+  /** When the instance went to sleep, in epoch seconds; null or absent while it never slept. */
+  slept_at?: number | null | undefined
   resources?: Agent37Resources | undefined
 }
 
