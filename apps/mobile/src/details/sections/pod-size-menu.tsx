@@ -1,3 +1,12 @@
-import type { TPodSizeMenuProps } from './pod-size-menu-props'
+import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 
-export const PodSizeMenu = (_props: TPodSizeMenuProps) => null
+import { EPodSizeTrigger, type TPodSizeMenuProps } from './pod-size-menu-props'
+
+export const PodSizeMenu = ({ trigger, label }: TPodSizeMenuProps) => {
+  if (trigger !== EPodSizeTrigger.Chip) return null
+  return (
+    <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1}>
+      {label}
+    </Text>
+  )
+}

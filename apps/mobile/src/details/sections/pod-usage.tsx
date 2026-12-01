@@ -3,7 +3,7 @@ import { ETextRole, ETextTone, Icon, Text, useTheme } from '@dltech/atlas-ui-nat
 import { space } from '@dltech/atlas-ui/tokens'
 import { TriangleAlert, Zap } from 'lucide-react-native'
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { PodSparkline } from './pod-sparkline'
 
@@ -12,38 +12,23 @@ const LABEL_WIDTH = 36
 const UsageRow = ({
   row,
   sampling,
-  onPress,
   menu,
 }: {
   row: PodUsageRow
   sampling: boolean
-  onPress?: (() => void) | undefined
   menu?: ReactNode
-}) => {
-  const body = (
-    <>
-      <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.label}>
-        {row.label}
-      </Text>
-      <Text size={ETextRole.Xs} numberOfLines={1} style={styles.value}>
-        {row.value}
-      </Text>
-      {sampling && row.percents.length > 0 ? <PodSparkline percents={row.percents} /> : null}
-      {menu}
-    </>
-  )
-  if (onPress === undefined) return <View style={styles.row}>{body}</View>
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${row.label}, ${row.value}. Change disk size`}
-      onPress={onPress}
-      style={styles.row}
-    >
-      {body}
-    </Pressable>
-  )
-}
+}) => (
+  <View style={styles.row}>
+    <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.label}>
+      {row.label}
+    </Text>
+    <Text size={ETextRole.Xs} numberOfLines={1} style={styles.value}>
+      {row.value}
+    </Text>
+    {sampling && row.percents.length > 0 ? <PodSparkline percents={row.percents} /> : null}
+    {menu}
+  </View>
+)
 
 const Signal = ({
   icon,
@@ -69,15 +54,7 @@ const Signal = ({
   )
 }
 
-export const PodUsageView = ({
-  usage,
-  onPressDisk,
-  diskMenu,
-}: {
-  usage: PodUsage
-  onPressDisk: (() => void) | undefined
-  diskMenu?: ReactNode
-}) => (
+export const PodUsageView = ({ usage, diskMenu }: { usage: PodUsage; diskMenu?: ReactNode }) => (
   <View style={styles.usage}>
     {usage.sampling ? null : (
       <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
@@ -89,7 +66,6 @@ export const PodUsageView = ({
         key={row.key}
         row={row}
         sampling={usage.sampling}
-        onPress={row.key === 'disk' ? onPressDisk : undefined}
         menu={row.key === 'disk' ? diskMenu : undefined}
       />
     ))}

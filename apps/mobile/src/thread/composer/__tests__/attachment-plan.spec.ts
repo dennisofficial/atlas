@@ -9,6 +9,7 @@ import {
   attachmentsOf,
   describeBytes,
   EAttachRoute,
+  fileOf,
   isVideoMediaType,
   restoredHeldOf,
   sendableOf,
@@ -16,6 +17,7 @@ import {
   withMediaReady,
   withPreview,
   withReady,
+  withRetrying,
   type PickedFile,
 } from '../attachment-plan'
 
@@ -214,5 +216,47 @@ describe('isVideoMediaType', () => {
     expect(isVideoMediaType('video/quicktime')).toBe(true)
     expect(isVideoMediaType('image/heic')).toBe(false)
     expect(isVideoMediaType('application/pdf')).toBe(false)
+  })
+})
+
+describe('withRetrying', () => {
+  const blob = new Blob(['shot'])
+  const started = startedAttachment({ id: 'one', file: { ...picked('a.jpg'), blob } })
+  const failed = withFailed({ held: [started], id: 'one' })
+
+  it('returns a failed attachment to uploading from zero progress and keeps its source', () => {
+    const [retried] = withRetrying({ held: failed, id: 'one' })
+    expect(retried?.status).toBe(EAttachmentStatus.Uploading)
+    expect(retried?.progress).toBe(0)
+    expect(retried?.id).toBe('one')
+    expect(retried?.uri).toBe('file:///a.jpg')
+    expect(retried?.blob).toBe(blob)
+  })
+
+  it('ignores a second retry of the same attachment', () => {
+    const retried = withRetrying({ held: failed, id: 'one' })
+    expect(withRetrying({ held: retried, id: 'one' })).toEqual(retried)
+  })
+
+  it('leaves a ready, uploading or missing attachment alone', () => {
+    const ready = withReady({ held: [started], id: 'one', upload: uploadOf('a.jpg') })
+    expect(withRetrying({ held: ready, id: 'one' })).toEqual(ready)
+    expect(withRetrying({ held: [started], id: 'one' })).toEqual([started])
+    expect(withRetrying({ held: failed, id: 'gone' })).toEqual(failed)
+    expect(withRetrying({ held: [], id: 'one' })).toEqual([])
+  })
+})
+
+describe('fileOf', () => {
+  it('rebuilds the picked file including its blob', () => {
+    const blob = new Blob(['shot'])
+    const file = { ...picked('a.jpg'), blob }
+    expect(fileOf(startedAttachment({ id: 'one', file }))).toEqual(file)
+  })
+
+  it('leaves the blob out when the attachment holds none', () => {
+    const file = fileOf(startedAttachment({ id: 'one', file: picked('a.jpg') }))
+    expect(file).toEqual(picked('a.jpg'))
+    expect(file).not.toHaveProperty('blob')
   })
 })

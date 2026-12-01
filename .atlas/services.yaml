@@ -1,4 +1,12 @@
 services:
+  test-redis:
+    command: docker compose up test-redis
+    cwd: apps/api
+    port: 55442
+  test-postgres:
+    command: docker compose up test-postgres
+    cwd: packages/db
+    port: 55441
   postgres:
     command: docker compose up postgres
     cwd: apps/api

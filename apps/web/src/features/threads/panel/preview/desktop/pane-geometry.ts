@@ -2,6 +2,20 @@ import type { PaneRect } from './pane-command'
 
 const SAMPLE_INSET = 1
 
+const CLIPPING_OVERFLOW = new Set(['hidden', 'clip', 'auto', 'scroll'])
+
+export function paneRadiusOf(element: Element): number {
+  if (element.closest('[data-slot="preview-stage-device"]') !== null) return 0
+  let node = element.parentElement
+  while (node !== null) {
+    const style = getComputedStyle(node)
+    const radius = Number.parseFloat(style.borderBottomLeftRadius) || 0
+    if (radius > 0 && CLIPPING_OVERFLOW.has(style.overflowY)) return radius
+    node = node.parentElement
+  }
+  return 0
+}
+
 const CORNER_CLEARANCE = 24
 
 // getBoundingClientRect is already in window coordinates, top-left origin with y growing down, so a scrolled panel needs no scroll offset added.

@@ -64,6 +64,24 @@ export const startedAttachment = (args: { id: string; file: PickedFile }): HeldA
   progress: 0,
 })
 
+export const fileOf = (entry: HeldAttachment): PickedFile => ({
+  name: entry.name,
+  size: entry.size,
+  mediaType: entry.mediaType,
+  uri: entry.uri,
+  ...(entry.blob === undefined ? {} : { blob: entry.blob }),
+})
+
+export const withRetrying = (args: {
+  held: readonly HeldAttachment[]
+  id: string
+}): HeldAttachment[] =>
+  args.held.map((entry) =>
+    entry.id === args.id && entry.status === EAttachmentStatus.Failed
+      ? { ...entry, status: EAttachmentStatus.Uploading, progress: 0 }
+      : entry,
+  )
+
 export const withReady = (args: {
   held: readonly HeldAttachment[]
   id: string
