@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ESessionsListLayout, type TPosture } from '../../layout/posture'
+import type { TBarRoom } from '../bar-room'
 import {
   EHeaderLeadingItem,
   HEADER_BUTTON_SLOT,
   HEADER_EDGE_SLACK,
+  HEADER_FIT_SPARE,
+  HEADER_GLASS_INSET,
   HEADER_TITLE_MIN_WIDTH,
+  fittedTitleWidthOf,
   leadingTitleWidthOf,
   sessionHeaderLeadingOf,
 } from '../header-leading'
@@ -67,5 +71,50 @@ describe('leadingTitleWidthOf', () => {
 
   it('never shrinks the title below its minimum on a very narrow window', () => {
     expect(leadingTitleWidthOf({ barWidth: 200, buttons: 2 })).toBe(HEADER_TITLE_MIN_WIDTH)
+  })
+})
+
+const roomOf = (room: Partial<TBarRoom>): TBarRoom => ({
+  barWidth: 393,
+  leading: 16,
+  trailing: 16,
+  safeLeading: 0,
+  safeTrailing: 0,
+  ...room,
+})
+
+describe('fittedTitleWidthOf', () => {
+  it('leaves the title the bar width minus the margins, the buttons and the glass', () => {
+    expect(fittedTitleWidthOf({ room: roomOf({}), buttons: 2 })).toBe(
+      393 - 16 - 16 - HEADER_BUTTON_SLOT * 2 - HEADER_GLASS_INSET - HEADER_FIT_SPARE,
+    )
+  })
+
+  it('subtracts the side column that a closed Duo reports as a trailing margin', () => {
+    const room = roomOf({ barWidth: 382, trailing: 84 })
+    expect(fittedTitleWidthOf({ room, buttons: 1 })).toBe(
+      382 - 16 - 84 - HEADER_BUTTON_SLOT - HEADER_GLASS_INSET - HEADER_FIT_SPARE,
+    )
+  })
+
+  it('keeps a pill inside the room of a closed Duo', () => {
+    const room = roomOf({ barWidth: 382, trailing: 84 })
+    const pill = fittedTitleWidthOf({ room, buttons: 1 }) + HEADER_GLASS_INSET
+    expect(pill + HEADER_BUTTON_SLOT).toBeLessThanOrEqual(
+      room.barWidth - room.leading - room.trailing,
+    )
+  })
+
+  it('uses the safe area when it is wider than the layout margin', () => {
+    const room = roomOf({ leading: 8, safeLeading: 59, trailing: 8, safeTrailing: 59 })
+    expect(fittedTitleWidthOf({ room, buttons: 0 })).toBe(
+      393 - 59 - 59 - HEADER_GLASS_INSET - HEADER_FIT_SPARE,
+    )
+  })
+
+  it('never shrinks the title below its minimum', () => {
+    expect(fittedTitleWidthOf({ room: roomOf({ barWidth: 200 }), buttons: 2 })).toBe(
+      HEADER_TITLE_MIN_WIDTH,
+    )
   })
 })
