@@ -7,7 +7,12 @@ import { clientOnlyReason } from '@dltech/atlas-commands'
 import type { Attachment } from '@dltech/atlas-core'
 
 import { liveBackgroundOf } from '@dltech/atlas-client/crew'
-import { mergedDraftOf, sessionBootViewOf } from '@dltech/atlas-client/session'
+import {
+  mergedDraftOf,
+  requestResume,
+  resumePendingOf,
+  sessionBootViewOf,
+} from '@dltech/atlas-client/session'
 import {
   ESessionConnection,
   isTurnRunning,
@@ -64,7 +69,7 @@ import { useDraftAttachments } from './data/use-draft-attachments'
 import { useSessionReveal } from './data/use-session-reveal'
 import { useSessionSkills } from './data/use-session-skills'
 import { useSessionCommands } from './data/use-session-commands'
-import { composerEntriesOf, requestResume, resumePendingOf } from './data/session-commands'
+import { composerEntriesOf } from './data/session-commands'
 import { composerActionsOf } from './data/session-composer-actions'
 import { useSessionSummarise } from './data/use-session-summarise'
 import { useRequestedCommand } from './data/use-requested-command'

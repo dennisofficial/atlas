@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'bun:test'
 
-import type { SessionCommandInput, SessionCommandOutput } from '@dltech/atlas-protocol'
+import {
+  ECommandState,
+  type SessionCommandInput,
+  type SessionCommandOutput,
+} from '@dltech/atlas-protocol'
 
-import { requestResume, resumePendingOf } from '../session-commands'
+import {
+  RESUME_LABEL,
+  RESUMING_LABEL,
+  STOPPED_LABEL,
+  requestResume,
+  resumePendingOf,
+} from '../session-resume'
 
 const recordingApi = (calls: SessionCommandInput[]) => ({
   command: (input: SessionCommandInput): Promise<SessionCommandOutput> => {
@@ -37,7 +47,7 @@ describe('resumePendingOf', () => {
           inboxId: 1,
           name: 'resume',
           postedAt: '2026-11-23T10:00:00.000Z',
-          state: 'queued',
+          state: ECommandState.Queued,
         },
       ]),
     ).toBe(true)
@@ -46,5 +56,15 @@ describe('resumePendingOf', () => {
   it('is idle without a resume entry', () => {
     expect(resumePendingOf(undefined)).toBe(false)
     expect(resumePendingOf([])).toBe(false)
+  })
+})
+
+describe('resume labels', () => {
+  it('names the stopped marker and both states of its button', () => {
+    expect([STOPPED_LABEL, RESUME_LABEL, RESUMING_LABEL]).toEqual([
+      'Stopped',
+      'Resume',
+      'Resuming…',
+    ])
   })
 })
