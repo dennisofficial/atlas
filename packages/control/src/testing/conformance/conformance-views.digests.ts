@@ -76,19 +76,19 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
       await seed(row)
     }
 
-    const appendBehindTheView = async (): Promise<void> => {
-      const head = await harness.plane.head({ threadId: THREAD })
-      const events = mint({ bodies: [said('b')], epoch, from: head })
+    const appendBehindTheViewOf = async (threadId: string): Promise<void> => {
+      const head = await harness.plane.head({ threadId })
+      const events = mint({ bodies: [said('b')], epoch, from: head, threadId })
       const last = events[events.length - 1]
       if (last === undefined) throw new Error('no events to insert')
       await params.makeStore().transact(async (tx) => {
-        const row = await tx.lockThread(THREAD)
+        const row = await tx.lockThread(threadId)
         if (row === undefined) throw new Error('missing main thread')
         await tx.insertEvents(
           events.map((event) => toStoredEvent({ event, hash: chainHash(event) })),
         )
         await tx.writeThreadHead({
-          threadId: THREAD,
+          threadId,
           expectedHeadSeq: row.headSeq,
           headSeq: last.seq,
           headHash: chainHash(last),
@@ -96,6 +96,8 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
         })
       })
     }
+
+    const appendBehindTheView = (): Promise<void> => appendBehindTheViewOf(THREAD)
 
     it('lists digests with the view', async () => {
       await seedPr(prStateOf({ number: 7, state: 'open', updatedAt: '2026-11-02T12:00:00.000Z' }))
@@ -170,6 +172,7 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
         await harness.plane.createSession(
           createSessionParams({ sessionId, mainThreadId: `t-${sessionId}` }),
         )
+        await appendBehindTheViewOf(`t-${sessionId}`)
       }
     }
 
@@ -213,8 +216,8 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
       plane.listSessionDigests({ userId: 'user-1', limit: 10, withView: true })
 
     it('catches each stale session up once however many lists find it stale', async () => {
-      const sessionIds = [SESSION, 'unviewed-a', 'unviewed-b']
-      await seedUnviewed(sessionIds.slice(1))
+      const sessionIds = ['unviewed-a', 'unviewed-b']
+      await seedUnviewed(sessionIds)
       const stale = await staleOf(sessionIds)
       expect(stale.length).toBeGreaterThanOrEqual(2)
       const traced = tracedStoreOf({ store: params.makeStore() })
@@ -229,8 +232,8 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
     })
 
     it('announces each caught-up session once and nothing when the view is current', async () => {
-      const sessionIds = [SESSION, 'unviewed-a']
-      await seedUnviewed(sessionIds.slice(1))
+      const sessionIds = ['unviewed-a']
+      await seedUnviewed(sessionIds)
       const stale = await staleOf(sessionIds)
       expect(stale.length).toBeGreaterThanOrEqual(1)
       const countsOf = async (): Promise<number[]> =>
@@ -248,8 +251,8 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
     })
 
     it('lists at once when a catch-up fails, keeps the other views and retries on the next list', async () => {
-      const sessionIds = [SESSION, 'unviewed-a', 'unviewed-b']
-      await seedUnviewed(sessionIds.slice(1))
+      const sessionIds = ['unviewed-a', 'unviewed-b']
+      await seedUnviewed(sessionIds)
       const stale = await staleOf(sessionIds)
       expect(stale.length).toBeGreaterThanOrEqual(2)
       const traced = tracedStoreOf({ store: params.makeStore(), failLockAt: 2 })
@@ -261,7 +264,7 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
       const digests = await listAll(plane)
       await plane.viewCatchUpIdle()
 
-      expect(digests).toHaveLength(sessionIds.length)
+      expect(digests.map((digest) => digest.sessionId)).toEqual(expect.arrayContaining(sessionIds))
       expect(failures).toHaveLength(1)
       expect(String(failures[0]?.error)).toContain('lock refused')
       const after = await staleOf(sessionIds)

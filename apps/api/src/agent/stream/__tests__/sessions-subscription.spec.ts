@@ -10,7 +10,7 @@ import {
 
 import type { SessionRow } from '../session-entry'
 import type { SubscriptionSession } from '../subscription-port'
-import { FollowRig, OWNER, SESSION } from './follow-rig'
+import { FollowRig, OWNER, SESSION, THREAD, said } from './follow-rig'
 import { until } from './until'
 
 const AT = '2026-11-02T12:00:00.000Z'
@@ -30,25 +30,6 @@ describe('sessions subscription', () => {
       ...(args.projectId === undefined ? {} : { projectId: args.projectId }),
     })
   }
-
-  const baseRow = (): SessionRow => ({
-    sessionId: SESSION,
-    projectId: 'project-1',
-    title: null,
-    naming: false,
-    nested: true,
-    mainThreadId: 'thread-1',
-    createdAt: AT,
-    updatedAt: AT,
-    archivedAt: null,
-    lastAssistantSeq: 0,
-    lastTurn: null,
-    headSeq: 0,
-    readSeq: null,
-    spawnedBy: null,
-    routineId: null,
-    model: { ref: 'anthropic/claude-haiku-4-5', effort: 'medium', fast: false },
-  })
 
   const onlyRow = (): SessionRow => {
     const [row] = rig.frames('snapshot')[0]?.rows ?? []
@@ -71,16 +52,23 @@ describe('sessions subscription', () => {
     await listen()
     expect(rig.frames('snapshot')).toHaveLength(1)
     expect(rig.frames('snapshot')[0]?.rows.map((row) => row.sessionId)).toEqual([SESSION])
-    expect(onlyRow()).toEqual({ ...baseRow(), sessionId: SESSION })
-  })
-
-  it('answers the snapshot with no view while a stale session catches up, then pushes the view', async () => {
-    await listen()
-    expect(onlyRow()).toEqual(baseRow())
-    await rig.plane.viewCatchUpIdle()
-    await until(() => rig.frames('upsert').length === 1, 'catch-up upsert')
-    expect(rig.frames('upsert')[0]?.row).toMatchObject({
+    expect(onlyRow()).toEqual({
       sessionId: SESSION,
+      projectId: 'project-1',
+      title: null,
+      naming: false,
+      nested: true,
+      mainThreadId: 'thread-1',
+      createdAt: AT,
+      updatedAt: AT,
+      archivedAt: null,
+      lastAssistantSeq: 0,
+      lastTurn: null,
+      headSeq: 0,
+      readSeq: null,
+      spawnedBy: null,
+      routineId: null,
+      model: { ref: 'anthropic/claude-haiku-4-5', effort: 'medium', fast: false },
       status: { state: ESessionStatus.Preparing },
       primaryBranch: null,
       pullRequest: null,
@@ -125,15 +113,12 @@ describe('sessions subscription', () => {
     })
     await listen({ projectId: 'project-2' })
     expect(rig.frames('snapshot')[0]?.rows.map((row) => row.sessionId)).toEqual(['p2'])
-    await rig.plane.viewCatchUpIdle()
-    await until(() => rig.frames('upsert').length === 1, 'catch-up upsert')
-    const upserts = rig.frames('upsert').length
     await rig.plane.titleUntitledSession({ sessionId: SESSION, title: 'Other Project' })
     await rig.settled()
-    expect(rig.frames('upsert')).toHaveLength(upserts)
+    expect(rig.frames('upsert')).toEqual([])
     await rig.plane.titleUntitledSession({ sessionId: 'p2', title: 'Right Project' })
-    await until(() => rig.frames('upsert').length === upserts + 1, 'upsert')
-    expect(rig.frames('upsert')[upserts]?.row.sessionId).toBe('p2')
+    await until(() => rig.frames('upsert').length === 1, 'upsert')
+    expect(rig.frames('upsert')[0]?.row.sessionId).toBe('p2')
   })
 
   it('pushes one upsert with the new title when a session is titled', async () => {
@@ -170,13 +155,12 @@ describe('sessions subscription', () => {
 
   it('ignores another user session without reading digests', async () => {
     await listen()
-    await rig.settled()
     const reads = rig.digestReads
     await rig.seed({ events: 0, sessionId: 'other', userId: 'user-b' })
     await rig.plane.titleUntitledSession({ sessionId: 'other', title: 'Theirs' })
     await rig.settled()
     expect(rig.digestReads).toBe(reads)
-    expect(rig.frames('upsert').map((frame) => frame.row.sessionId)).not.toContain('other')
+    expect(rig.frames('upsert')).toEqual([])
   })
 
   it('reads nothing when no sessions subscription exists', async () => {
@@ -185,13 +169,32 @@ describe('sessions subscription', () => {
     expect(rig.digestReads).toBe(0)
   })
 
+  it('answers the snapshot with no view while a stale session catches up, then pushes the view', async () => {
+    await rig.append([said('hello')])
+    await rig.store.transact((tx) =>
+      tx.writeSessionView({
+        sessionId: SESSION,
+        threadId: THREAD,
+        atSeq: 1,
+        foldKey: 'retired',
+        state: '{}',
+      }),
+    )
+    await listen()
+    expect(Object.hasOwn(onlyRow(), 'status')).toBe(false)
+    await rig.plane.viewCatchUpIdle()
+    await until(() => rig.frames('upsert').length === 1, 'catch-up upsert')
+    expect(rig.frames('upsert')[0]?.row).toMatchObject({
+      sessionId: SESSION,
+      status: { state: expect.any(String) },
+    })
+  })
+
   it('upserts a session created for the user', async () => {
     await listen()
     await rig.seed({ events: 0, sessionId: 'fresh' })
-    await until(
-      () => rig.frames('upsert').some((frame) => frame.row.sessionId === 'fresh'),
-      'creation upsert',
-    )
+    await until(() => rig.frames('upsert').length === 1, 'creation upsert')
+    expect(rig.frames('upsert')[0]?.row.sessionId).toBe('fresh')
   })
 
   it('sends a fresh snapshot to every sessions subscription on gap', async () => {
