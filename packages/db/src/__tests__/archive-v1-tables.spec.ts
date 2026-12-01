@@ -129,7 +129,7 @@ describe('the v1 table archive migration', () => {
     await lane.connect()
     await lane.query(`DROP DATABASE IF EXISTS ${quoteIdent(DATABASE)} WITH (FORCE)`)
     await lane.end()
-  })
+  }, 60_000)
 
   it('keeps every row in the v1_archive schema', async () => {
     for (const { table, count } of seeded) {

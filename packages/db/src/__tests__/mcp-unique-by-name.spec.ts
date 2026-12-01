@@ -42,7 +42,7 @@ describe('the McpServer unique-by-name migration', () => {
     await lane.connect()
     await lane.query(`DROP DATABASE IF EXISTS ${quoteIdent(DATABASE)} WITH (FORCE)`)
     await lane.end()
-  })
+  }, 60_000)
 
   it('deletes the repo rows and keeps the cloud rows', async () => {
     const rows = await client.query<{ id: string }>(`SELECT id FROM "McpServer" ORDER BY id`)

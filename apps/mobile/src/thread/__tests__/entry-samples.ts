@@ -120,6 +120,7 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     text: 'A sub-agent ended',
     caption: 'From explore (map the parser)',
     agentId: 'ag_1',
+    agentType: 'explore',
     report: 'done',
     failed: false,
   },
@@ -130,6 +131,7 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     text: 'A sub-agent reported',
     caption: 'From explore (map the parser)',
     agentId: 'ag_1',
+    agentType: 'explore',
     report: 'halfway',
   },
   [EEntryKind.TldrWritten]: {

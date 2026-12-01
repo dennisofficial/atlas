@@ -73,7 +73,7 @@ describe('the pg_squeeze migration', () => {
     } finally {
       await client.end()
     }
-  })
+  }, 60_000)
 
   it('skips without error where the server has no pg_squeeze library', async () => {
     await withDatabase(async (client) => {
