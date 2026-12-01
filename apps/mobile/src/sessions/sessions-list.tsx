@@ -1,7 +1,7 @@
 import { ETextRole, ETextTone, Text, useTheme, Spinner } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { RefreshControl, SectionList, StyleSheet, View } from 'react-native'
 import { LayoutAnimationConfig } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -22,6 +22,7 @@ import { SearchField } from './search-field'
 import { useSessionsDrawer } from './sessions-drawer-state'
 import { SwipeableSessionRow } from './swipeable-session-row'
 import { useArchiveSession } from './use-archive-session'
+import { useToggledSections } from './use-toggled-sections'
 import { ELoadState, useSessions } from './use-sessions'
 
 const handleNewSession = (projectId: string) =>
@@ -85,7 +86,7 @@ export const SessionsList = ({
     reload,
     onReopen: onOpen,
   })
-  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
+  const { toggled, toggle: handleToggle } = useToggledSections()
   const sections = useMemo(
     () => sectionsOf({ partition, query, toggled }),
     [partition, query, toggled],
@@ -101,14 +102,6 @@ export const SessionsList = ({
     activeId,
     open,
   })
-
-  const handleToggle = (key: string) =>
-    setToggled((current) => {
-      const next = new Set(current)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
 
   const status = listStatusOf({
     loading: loadState === ELoadState.Loading,
