@@ -83,6 +83,7 @@ const importSideRows = async (args: {
   sessionId: string
   keep: (threadId: unknown) => boolean
   headHashes: ReadonlyMap<string, string>
+  foldKey: string
 }) => {
   const { pool, fixture, map } = args
   const swap = (text: unknown): string => replaceIds({ text: String(text), map })
@@ -107,9 +108,9 @@ const importSideRows = async (args: {
     let state = swap(row.state)
     for (const [oldHash, newHash] of args.headHashes) state = state.replaceAll(oldHash, newHash)
     await pool.query(
-      `INSERT INTO "public"."SessionView" ("sessionId","threadId","atSeq","version","state","updatedAt")
-       VALUES ($1,$2,$3,$4,$5,now()) ON CONFLICT ("sessionId") DO UPDATE SET "threadId" = $2, "atSeq" = $3, "version" = $4, "state" = $5`,
-      [args.sessionId, swap(row.threadId), row.atSeq, row.version, state],
+      `INSERT INTO "public"."SessionView" ("sessionId","threadId","atSeq","foldKey","state","updatedAt")
+       VALUES ($1,$2,$3,$4,$5,now()) ON CONFLICT ("sessionId") DO UPDATE SET "threadId" = $2, "atSeq" = $3, "foldKey" = $4, "state" = $5`,
+      [args.sessionId, swap(row.threadId), row.atSeq, args.foldKey, state],
     )
   }
   for (const blob of fixture.blobs) {
@@ -165,7 +166,15 @@ export const importProdSession = async (args: {
     maxEpoch = Math.max(maxEpoch, imported.maxEpoch)
     if (threadId === fixture.mainThreadId) headSeq = imported.headSeq
   }
-  await importSideRows({ pool: args.pool, fixture, map, sessionId, keep, headHashes })
+  await importSideRows({
+    pool: args.pool,
+    fixture,
+    map,
+    sessionId,
+    keep,
+    headHashes,
+    foldKey: args.plane.sessionViewKey(),
+  })
   await args.pool.query(`UPDATE "public"."Lease" SET "epoch" = $2 WHERE "sessionId" = $1`, [
     sessionId,
     maxEpoch,

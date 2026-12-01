@@ -1,4 +1,4 @@
-import { GENESIS_HASH, SESSION_VIEW_VERSION } from '@dltech/atlas-core'
+import { GENESIS_HASH } from '@dltech/atlas-core'
 import {
   type EStreamCacheOutcome,
   EStreamResetReason,
@@ -11,7 +11,7 @@ import type { FollowPlane } from './follow-types'
 export type StartRequest = {
   afterSeq: number | undefined
   afterHash: string | undefined
-  tailViewVersion?: number | undefined
+  tailViewKey?: string | undefined
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined
@@ -56,7 +56,10 @@ export const resolveStart = async (args: {
     tail: undefined,
   })
   const { afterSeq, afterHash } = request
-  const optedIn = args.isMainThread && request.tailViewVersion === SESSION_VIEW_VERSION
+  const optedIn =
+    args.isMainThread &&
+    request.tailViewKey !== undefined &&
+    request.tailViewKey === plane.sessionViewKey()
   const tooFarBehind = (from: number): boolean => head.seq - from > STREAM_TOO_FAR_BEHIND_EVENTS
   if (afterSeq === undefined)
     return optedIn && head.seq > STREAM_TAIL_EVENTS

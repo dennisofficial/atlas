@@ -109,7 +109,7 @@ describe.skipIf(!enabled)('postgres session view scale (ATLAS_SCALE_TESTS=1)', (
         sessionId: SESSION,
         threadId: THREAD,
         atSeq: 0,
-        version: 0,
+        foldKey: null,
         state: '{}',
       }),
     )

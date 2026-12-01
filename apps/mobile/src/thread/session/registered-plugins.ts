@@ -97,6 +97,8 @@ export const entryFolds: readonly TranscriptEntryFold[] = registeredPlugins.flat
   (plugin) => plugin.client.entryFolds ?? [],
 )
 
+export const views = registeredPlugins.flatMap((plugin) => plugin.views)
+
 export const eventSchema = eventSchemaOf(registeredPlugins)
 
 export const eventTypes: ReadonlySet<string> = new Set(eventTypesOf(registeredPlugins))

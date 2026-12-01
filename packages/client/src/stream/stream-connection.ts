@@ -109,6 +109,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
           handlers.handleFrame(frame)
         },
       },
+      views: args.views,
       tailUnsupported,
       sawFrame: () => opened,
       onUnsupportedTail: () => resnap(entry, { tailUnsupported: true }),

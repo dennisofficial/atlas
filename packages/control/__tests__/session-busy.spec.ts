@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { createRecordEventSchema, type PluginViewFold } from '@dltech/atlas-core'
 
+import { sessionViewKeyFor } from '../src/session-view-key'
 import { InMemoryControlStore } from '../src/testing/memory'
 import {
   appendBodies,
@@ -64,29 +65,43 @@ describe('the session busy read', () => {
     return composed
   }
 
+  const storedKey = async (): Promise<string | null | undefined> =>
+    store.transact(async (tx) => (await tx.readSessionView(SESSION))?.foldKey)
+
   const lagTheView = async (): Promise<void> => {
     await store.transact((tx) =>
       tx.writeSessionView({
         sessionId: SESSION,
         threadId: THREAD,
         atSeq: 0,
-        version: 0,
+        foldKey: null,
         state: 'x',
       }),
     )
   }
 
-  it('answers busy and view reads from a current view on a plane that cannot decode the plugin event', async () => {
+  it('answers busy and view reads from a current view that a plane with the same plugin views wrote', async () => {
     const composed = await seed()
     const view = await composed.plane.readSessionView({ sessionId: SESSION, threadId: THREAD })
-    const core = makeHarness(store)
+    const sibling = composedHarness(store)
+
+    const busy = await sibling.plane.readSessionBusy({ sessionId: SESSION, threadId: THREAD })
+    expect(busy.at).toBe(2)
+    expect(busy.status.state).toBe(view.value.status.state)
+    expect(busy.pluginViews['roster']).toEqual(['storybook'])
+  })
+
+  it('rewrites a view that a plane with other plugin views wrote under its own fold key', async () => {
+    await seed()
+    const core = makeHarness(
+      store,
+      createRecordEventSchema({ pluginBodies: [mcpServerChangedSchema] }),
+    )
 
     const busy = await core.plane.readSessionBusy({ sessionId: SESSION, threadId: THREAD })
     expect(busy.at).toBe(2)
-    expect(busy.status.state).toBe(view.value.status.state)
-
-    const coreView = await core.plane.readSessionView({ sessionId: SESSION, threadId: THREAD })
-    expect(coreView.value.status.state).toBe(view.value.status.state)
+    expect(busy.pluginViews['roster']).toBeUndefined()
+    expect(await storedKey()).toBe(sessionViewKeyFor([]))
   })
 
   it('still refuses to catch a view up over an event it cannot decode', async () => {

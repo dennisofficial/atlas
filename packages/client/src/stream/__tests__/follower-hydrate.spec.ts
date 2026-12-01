@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { SESSION_VIEW_VERSION } from '@dltech/atlas-core'
 import { EStreamCacheOutcome } from '@dltech/atlas-protocol'
 
 import { hydrateFollower, HYDRATE_TIMEOUT_MS } from '../follower-hydrate'
@@ -9,6 +8,7 @@ import {
   type SessionLog,
   type SessionLogSnapshot,
 } from '../session-log'
+import { clientViewKeyOf } from '../session-view-key'
 import { applyPage, EMPTY_WINDOW, type SessionWindow } from '../session-window'
 import { createFakeScheduler, headOf, mintUserEvents, settle } from './support'
 
@@ -19,6 +19,7 @@ const savedSnapshot = () => {
   const window = applyPage({ window: EMPTY_WINDOW, page: { events, head: headOf(events) } })
   const snapshot: SessionLogSnapshot = {
     version: SESSION_LOG_STRUCTURE_VERSION,
+    viewKey: clientViewKeyOf([]),
     ...window,
     throughSeq: 3,
   }
@@ -61,7 +62,7 @@ describe('follower hydration outcomes', () => {
     const { snapshot } = savedSnapshot()
     await log.saveSnapshot({
       sessionId: SESSION,
-      snapshot: { ...snapshot, view: { ...snapshot.view, version: SESSION_VIEW_VERSION - 1 } },
+      snapshot: { ...snapshot, viewKey: 'another-fold' },
     })
     const { hydrated, restored } = setup(log)
     expect(await hydrated).toEqual({ outcome: EStreamCacheOutcome.Unusable, ms: 0 })
@@ -102,7 +103,7 @@ describe('follower hydration outcomes', () => {
     const { snapshot } = savedSnapshot()
     const { hydrated } = setup({
       ...memorySessionLog(),
-      loadSnapshot: async () => ({ ...snapshot, view: { ...snapshot.view, version: 0 } }),
+      loadSnapshot: async () => ({ ...snapshot, viewKey: 'another-fold' }),
       readRange: () => Promise.reject(new Error('read failed')),
     })
     expect(await hydrated).toEqual({ outcome: EStreamCacheOutcome.Failed, ms: 0 })

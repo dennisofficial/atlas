@@ -1,3 +1,5 @@
+import type { PluginViewFold } from '@dltech/atlas-core'
+
 import type { SessionLog } from './session-log'
 import { createSessionLogWriter, type SessionLogWriter } from './session-log-writer'
 import type { SessionWindow } from './session-window'
@@ -16,12 +18,14 @@ export const createFollowerLogWriter = (args: {
   scheduler: StreamScheduler
   windowOf: () => SessionWindow
   writeFailures?: WriteFailureTally | undefined
+  views?: readonly PluginViewFold[] | undefined
 }): FollowerLogWriter => {
   const { scheduler } = args
   const writer = createSessionLogWriter({
     log: args.log,
     sessionId: args.sessionId,
     writeFailures: args.writeFailures,
+    views: args.views,
   })
   let lastSavedAt: number | undefined
   let saveTimer: unknown

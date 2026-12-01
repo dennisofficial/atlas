@@ -40,7 +40,6 @@ const isFailure = (value: unknown): value is FailureMessageState =>
 
 export const isView = (value: unknown): value is SessionViewState =>
   isRecord(value) &&
-  typeof value.version === 'number' &&
   typeof value.at === 'number' &&
   isRecord(value.facts) &&
   isRecord(value.meter) &&
@@ -95,6 +94,7 @@ const snapshotOfValue = (value: unknown): SessionLogSnapshot | undefined => {
   if (value.version !== SESSION_LOG_STRUCTURE_VERSION) return undefined
   if (!isVisibility(value.visibility) || !isPending(value.pending)) return undefined
   if (!isView(value.view) || !isFailure(value.failureMessage)) return undefined
+  if (typeof value.viewKey !== 'string') return undefined
   if (!isEventList(value.commandLog) || !isEventList(value.durable)) return undefined
   if (typeof value.throughSeq !== 'number') return undefined
   if (value.foldedThrough !== undefined && typeof value.foldedThrough !== 'number') return undefined
@@ -107,6 +107,7 @@ const snapshotOfValue = (value: unknown): SessionLogSnapshot | undefined => {
     visibility: value.visibility,
     pending: value.pending,
     view: value.view,
+    viewKey: value.viewKey,
     failureMessage: value.failureMessage,
     durable: value.durable,
     commandLog: value.commandLog,

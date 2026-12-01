@@ -24,7 +24,7 @@ export const readSessionViewIn = async (params: {
     sessionId: row.sessionId,
     threadId: row.threadId,
     atSeq: row.atSeq,
-    version: row.version,
+    foldKey: row.foldKey,
     state: row.state,
   }
 }
@@ -41,7 +41,7 @@ export const readSessionViewsIn = async (params: {
     sessionId: row.sessionId,
     threadId: row.threadId,
     atSeq: row.atSeq,
-    version: row.version,
+    foldKey: row.foldKey,
     state: row.state,
   }))
 }
@@ -54,7 +54,7 @@ export const writeSessionViewIn = async (params: {
   const fields = {
     threadId: row.threadId,
     atSeq: row.atSeq,
-    version: row.version,
+    foldKey: row.foldKey,
     state: row.state,
     updatedAt: new Date(),
   }

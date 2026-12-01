@@ -10,7 +10,22 @@ import {
 import { eventsMessage, headOf, mintEvents, userSaid } from '@dltech/atlas-client/stream-fixture'
 import { streamServerMessageSchema } from '@dltech/atlas-protocol'
 
-import { registeredPluginNames, eventSchema, eventTypes } from '../registered-plugins'
+import { sessionViewKeyOf, type PluginViewFold } from '@dltech/atlas-core'
+import { crewCoreSlots } from '@dltech/atlas-plugin-crew/core'
+import { mcpCoreSlots } from '@dltech/atlas-plugin-mcp/core'
+import { servicesCoreSlots } from '@dltech/atlas-plugin-services/core'
+import { sessionsCoreSlots } from '@dltech/atlas-plugin-sessions/core'
+import { shellsCoreSlots } from '@dltech/atlas-plugin-shells/core'
+
+import { registeredPluginNames, eventSchema, eventTypes, views } from '../registered-plugins'
+
+const apiViews: readonly PluginViewFold[] = [
+  ...crewCoreSlots.views,
+  ...mcpCoreSlots.views,
+  ...servicesCoreSlots.views,
+  ...sessionsCoreSlots.views,
+  ...shellsCoreSlots.views,
+]
 
 const WEB_REGISTRY = join(
   import.meta.dir,
@@ -43,6 +58,10 @@ describe('the plugins this app reads', () => {
     const web = pluginNamesOf(readFileSync(WEB_REGISTRY, 'utf8'))
     expect(web.length).toBeGreaterThan(0)
     expect([...registeredPluginNames].sort()).toEqual([...web].sort())
+  })
+
+  it('computes the session view key that the API computes for the plugin views it composes', () => {
+    expect(sessionViewKeyOf({ views: views })).toBe(sessionViewKeyOf({ views: apiViews }))
   })
 
   it('reads the mcp and operator bodies the pod writes', () => {

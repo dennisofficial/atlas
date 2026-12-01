@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
-import { SESSION_VIEW_VERSION, type PluginViewFold } from '@dltech/atlas-core'
+import { type PluginViewFold } from '@dltech/atlas-core'
 import { EStreamCacheOutcome, EStreamErrorCode, STREAM_STALL_MS } from '@dltech/atlas-protocol'
 
 import { EStreamConnectionState } from '../connection-machine'
+import { clientViewKeyOf } from '../session-view-key'
 import { createStreamConnection, type StreamConnectionArgs } from '../stream-connection'
 import {
   createFakeScheduler,
@@ -112,8 +113,16 @@ describe('the stream connection', () => {
       afterSeq: head.seq,
       afterHash: head.hash,
       cache: EStreamCacheOutcome.Resumed,
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: clientViewKeyOf([]),
     })
+  })
+
+  it('asks for the tail with the key of the plugin views it folds', async () => {
+    const { connection, follows } = setup({ views: [probeView] })
+    connection.follow({ sessionId: 'session-1' })
+    await settle()
+    expect(follows[0]?.input?.tailViewKey).toBe(clientViewKeyOf([probeView]))
+    expect(follows[0]?.input?.tailViewKey).not.toBe(clientViewKeyOf([]))
   })
 
   it('keeps a subscription open while frames and pongs arrive', async () => {

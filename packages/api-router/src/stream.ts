@@ -12,7 +12,7 @@ export type SessionStreamFollowInput = {
   threadId?: string | undefined
   afterSeq?: number | undefined
   afterHash?: string | undefined
-  tailViewVersion?: number | undefined
+  tailViewKey?: string | undefined
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined

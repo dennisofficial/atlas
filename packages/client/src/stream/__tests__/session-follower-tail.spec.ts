@@ -96,7 +96,7 @@ describe('the follower on a tail open', () => {
     const broken = base as Extract<StreamServerMessage, { type: 'base' }>
     follower.handleMessage({
       ...broken,
-      view: { ...broken.view, version: 1 },
+      view: { ...broken.view, facts: null },
     } as StreamServerMessage)
     expect(unsupported).toHaveLength(1)
     expect(follower.getSnapshot().events).toHaveLength(0)

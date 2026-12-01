@@ -107,6 +107,7 @@ export class FollowRig {
         if (this.tailBaseMissing) return undefined
         return this.plane.readTailBase(params)
       },
+      sessionViewKey: () => this.plane.sessionViewKey(),
       readDigestPullRequest: (params) => {
         this.pullRequestReads += 1
         return this.plane.readDigestPullRequest(params)
@@ -217,6 +218,7 @@ export class FollowRig {
     afterSeq?: number
     afterHash?: string
     tailViewVersion?: number
+    tailViewKey?: string
   }): Promise<void> {
     const message: StreamSubscriptionMessage = {
       type: 'subscribe',
@@ -227,6 +229,7 @@ export class FollowRig {
       ...(args.afterSeq === undefined ? {} : { afterSeq: args.afterSeq }),
       ...(args.afterHash === undefined ? {} : { afterHash: args.afterHash }),
       ...(args.tailViewVersion === undefined ? {} : { tailViewVersion: args.tailViewVersion }),
+      ...(args.tailViewKey === undefined ? {} : { tailViewKey: args.tailViewKey }),
     }
     await args.session.handle(message)
   }

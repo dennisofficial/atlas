@@ -1,6 +1,7 @@
-import { SESSION_VIEW_VERSION } from '@dltech/atlas-core'
+import type { PluginViewFold } from '@dltech/atlas-core'
 import type { EStreamCacheOutcome } from '@dltech/atlas-protocol'
 
+import { clientViewKeyOf } from './session-view-key'
 import type { SessionCursor } from './session-window'
 import type {
   CacheHealth,
@@ -54,6 +55,7 @@ export type TailFollowArgs = {
   transport: StreamTransport
   input: StreamFollowInput
   handlers: StreamSubscriptionHandlers
+  views: readonly PluginViewFold[] | undefined
   tailUnsupported: boolean
   sawFrame: () => boolean
   onUnsupportedTail: () => void
@@ -62,7 +64,7 @@ export type TailFollowArgs = {
 export const followWithTailFallback = (args: TailFollowArgs): StreamSubscription => {
   if (args.tailUnsupported) return args.transport.follow(args.input, args.handlers)
   return args.transport.follow(
-    { ...args.input, tailViewVersion: SESSION_VIEW_VERSION },
+    { ...args.input, tailViewKey: clientViewKeyOf(args.views) },
     {
       ...args.handlers,
       handleFailure: (status) => {

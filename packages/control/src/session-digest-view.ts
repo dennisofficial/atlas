@@ -76,8 +76,9 @@ export type DigestViewsRead = {
 const currentStateOf = (args: {
   view: SessionViewRow | undefined
   thread: ThreadRow
+  pluginViews?: readonly PluginViewFold[] | undefined
 }): SessionViewState | undefined => {
-  const cached = usableState(args.view)
+  const cached = usableState({ view: args.view, pluginViews: args.pluginViews })
   return cached !== undefined && cached.at === args.thread.headSeq ? cached : undefined
 }
 
@@ -85,11 +86,13 @@ const staleViewsOf = (args: {
   rows: readonly SessionDigestRow[]
   threads: ReadonlyMap<string, ThreadRow>
   views: ReadonlyMap<string, SessionViewRow>
+  pluginViews?: readonly PluginViewFold[] | undefined
 }): StaleDigestView[] =>
   args.rows.flatMap((row) => {
     const thread = args.threads.get(row.mainThreadId)
     if (thread === undefined) return []
-    if (currentStateOf({ view: args.views.get(row.sessionId), thread }) !== undefined) return []
+    const view = args.views.get(row.sessionId)
+    if (currentStateOf({ view, thread, pluginViews: args.pluginViews }) !== undefined) return []
     return [{ sessionId: row.sessionId, threadId: row.mainThreadId }]
   })
 
@@ -171,7 +174,7 @@ export const withDigestViews = async (args: {
   startedAt = performance.now()
   const views = new Map((await tx.readSessionViews(sessionIds)).map((row) => [row.sessionId, row]))
   markDigestPhase(stats, 'viewsMs', startedAt)
-  const stale = staleViewsOf({ rows, threads, views })
+  const stale = staleViewsOf({ rows, threads, views, pluginViews: args.pluginViews })
   if (args.staleViews === EStaleDigestViews.Report && stale.length > 0) {
     return { digests: [], stale }
   }
@@ -203,7 +206,11 @@ export const withDigestViews = async (args: {
       digests.push({ ...row, view: null })
       continue
     }
-    const cached = currentStateOf({ view: views.get(row.sessionId), thread })
+    const cached = currentStateOf({
+      view: views.get(row.sessionId),
+      thread,
+      pluginViews: args.pluginViews,
+    })
     const cachedIsCurrent = cached !== undefined
     const viewStartedAt = performance.now()
     const state = cachedIsCurrent

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { SESSION_VIEW_VERSION } from '@dltech/atlas-core'
 import { EStreamCacheOutcome } from '@dltech/atlas-protocol'
 
 import { EStreamConnectionState } from '../connection-machine'
 import { HYDRATE_TIMEOUT_MS } from '../follower-hydrate'
 import { memorySessionLog, SESSION_LOG_STRUCTURE_VERSION } from '../session-log'
+import { clientViewKeyOf } from '../session-view-key'
 import { applyPage, EMPTY_WINDOW } from '../session-window'
 import { createStreamConnection } from '../stream-connection'
 import {
@@ -39,7 +39,7 @@ describe('stream connection cache telemetry', () => {
       sessionId: SESSION,
       cache: EStreamCacheOutcome.Empty,
       hydrateMs: 0,
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: clientViewKeyOf([]),
     })
     const events = mintUserEvents({ count: 2 })
     follows[0]?.handlers.handleFrame(READY)
@@ -67,7 +67,7 @@ describe('stream connection cache telemetry', () => {
       afterSeq: head.seq,
       afterHash: head.hash,
       cache: EStreamCacheOutcome.Resumed,
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: clientViewKeyOf([]),
     })
     follows[1]?.handlers.handleFrame(eventsMessage({ id: 's2', events, live: true }))
     expect(followed.getSnapshot().events).toHaveLength(3)
@@ -82,7 +82,7 @@ describe('stream connection cache telemetry', () => {
       threadId: 'child-1',
       cache: EStreamCacheOutcome.Empty,
       hydrateMs: 0,
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: clientViewKeyOf([]),
     })
   })
 
@@ -93,7 +93,12 @@ describe('stream connection cache telemetry', () => {
     await log.appendPage({ sessionId: SESSION, events, head: headOf(events) })
     await log.saveSnapshot({
       sessionId: SESSION,
-      snapshot: { version: SESSION_LOG_STRUCTURE_VERSION, ...window, throughSeq: 2 },
+      snapshot: {
+        version: SESSION_LOG_STRUCTURE_VERSION,
+        viewKey: clientViewKeyOf([]),
+        ...window,
+        throughSeq: 2,
+      },
     })
     const { connection, follows } = setup()
     const followed = connection.follow({ sessionId: SESSION, log })

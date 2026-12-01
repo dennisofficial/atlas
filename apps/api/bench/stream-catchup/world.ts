@@ -178,6 +178,7 @@ export const createBenchWorld = async (args: {
     listSessionDigests: (params) => plane.listSessionDigests(params),
     readDigestPullRequest: (params) => plane.readDigestPullRequest(params),
     readThread: (params) => plane.readThread(params),
+    sessionViewKey: () => plane.sessionViewKey(),
   }
 
   const follow = createFollowSubscriptions({

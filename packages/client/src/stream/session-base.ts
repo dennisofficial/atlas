@@ -1,10 +1,4 @@
-import {
-  foldableOf,
-  retainedOf,
-  SESSION_VIEW_VERSION,
-  recordEventSchema,
-  type RecordEvent,
-} from '@dltech/atlas-core'
+import { foldableOf, retainedOf, recordEventSchema, type RecordEvent } from '@dltech/atlas-core'
 import type { StreamServerMessage } from '@dltech/atlas-protocol'
 import type { z } from 'zod'
 
@@ -30,7 +24,7 @@ export const windowOfBase = (args: {
 }): SessionWindow | undefined => {
   const { message } = args
   if (!isVisibility(message.visibility)) return undefined
-  if (!isView(message.view) || message.view.version !== SESSION_VIEW_VERSION) return undefined
+  if (!isView(message.view)) return undefined
   const eventSchema = args.eventSchema ?? recordEventSchema
   const durable = retainedOf({
     events: readableEventsOf({ raw: message.durable, eventSchema }),

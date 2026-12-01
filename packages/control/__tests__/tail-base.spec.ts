@@ -100,7 +100,6 @@ describe('readTailBase', () => {
     expect(base?.cursor).toEqual({ seq: 40, hash: chainHash(events[39] as RecordEvent) })
     const folded = foldEvents({ state: initialSessionViewState, events }).state
     expect(base?.view.at).toBe(60)
-    expect(base?.view.version).toBe(folded.version)
     expect(base?.view.facts).toEqual(folded.facts)
     expect(base?.view.pending).toEqual(folded.pending)
     expect(base?.view.spend).toEqual(folded.spend)

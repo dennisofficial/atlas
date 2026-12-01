@@ -10,6 +10,7 @@ import {
 import { EStreamResetReason } from '@dltech/atlas-protocol'
 
 import { memorySessionLog, SESSION_LOG_STRUCTURE_VERSION, type SessionLog } from '../session-log'
+import { clientViewKeyOf } from '../session-view-key'
 import { createSessionFollower, type SessionFollower } from '../session-follower'
 import { applyPage, EMPTY_WINDOW, type SessionWindow } from '../session-window'
 import {
@@ -51,6 +52,7 @@ const seedSnapshot = async (args: {
     sessionId: SESSION,
     snapshot: {
       version: SESSION_LOG_STRUCTURE_VERSION,
+      viewKey: clientViewKeyOf([]),
       cursor: window.cursor,
       visibility: window.visibility,
       pending: window.pending,
@@ -215,6 +217,7 @@ describe('the session follower over the local log', () => {
       sessionId: 'other',
       snapshot: {
         version: SESSION_LOG_STRUCTURE_VERSION,
+        viewKey: clientViewKeyOf([]),
         cursor: { seq: 1, hash: 'h' },
         visibility: EMPTY_VISIBILITY,
         pending: EMPTY_PENDING,

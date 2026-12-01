@@ -74,6 +74,8 @@ a thread's event log.
 
 - `readSessionView({ sessionId, threadId })`: the session view that a follow stream reads.
 - `readTailBase({ sessionId, threadId, tailFrom })`: the `TailBase` of a catch-up frame.
+- `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row is reused only when its `foldKey` equals it. A null or another key is stale, and the next read catches that one session up. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
+- `SessionViewRow` has `foldKey: string | null` and no `version`.
 - `pricedView({ at, value, compute? })`: the priced `SessionViewOutput` of a control session value.
 - `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest. A session
   with no title is `naming` for `NAMING_WINDOW_MS` after its first message. `fallbackTitleOf(text)`

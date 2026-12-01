@@ -96,6 +96,36 @@ const consumedCommand: RecordEventBody = {
 
 type Scenario = { name: string; events: Bodies }
 
+const PRICED_READING = {
+  inputTokens: 1200,
+  outputTokens: 300,
+  cacheReadTokens: 700,
+  cacheWriteTokens: 100,
+  contextWindow: 200_000,
+  providerId: 'fold-provider',
+  modelId: 'fold-model',
+  costUsd: 0.25,
+  breakdown: [{ label: 'Conversation', tokens: 1500 }],
+}
+
+const UNPRICED_READING = {
+  inputTokens: 40,
+  outputTokens: 10,
+  providerId: 'fold-provider',
+  modelId: 'fold-model',
+}
+
+const ASSISTANT_READ: RecordEventBody = {
+  type: 'assistant-said',
+  parts: [{ type: 'text', text: 'on it' }],
+  usage: PRICED_READING,
+}
+
+const TOOL_READ: RecordEventBody = {
+  ...CORE_SAMPLES['tool-called'],
+  usage: UNPRICED_READING,
+}
+
 const lastOf = (events: Bodies): RecordEventBody => {
   const last = events.at(-1)
   if (last === undefined) throw new Error('a fold scenario needs an event')
@@ -154,6 +184,22 @@ const SCENARIOS: readonly Scenario[] = [
   {
     name: 'interaction:result-after-turn-end',
     events: [...DISPATCHED, RECORD_SAMPLES['turn-ended'], CORE_SAMPLES['tool-result']],
+  },
+  {
+    name: 'usage:assistant-said',
+    events: [...OPEN_TURN, ASSISTANT_READ],
+  },
+  {
+    name: 'usage:tool-called',
+    events: [...OPEN_TURN, TOOL_READ],
+  },
+  {
+    name: 'usage:second-reading-on-the-same-model',
+    events: [...OPEN_TURN, ASSISTANT_READ, TOOL_READ],
+  },
+  {
+    name: 'usage:summary-after-reading',
+    events: [...OPEN_TURN, ASSISTANT_READ, RECORD_SAMPLES['history-summarised']],
   },
   {
     name: 'interaction:command-consumed',

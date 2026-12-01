@@ -12,7 +12,15 @@ import { FOLD_CASES } from './fold-corpus'
 
 export type FoldContribution = { name: string; digest: string }
 
-export const ADVANCED_BY_EVERY_EVENT: readonly (readonly [string, ...string[]])[] = [
+export type IgnoredPath = readonly [string, ...string[]]
+
+export type FoldSubject<S extends Record<string, unknown>> = {
+  initial: S
+  fold: (args: { state: S; events: readonly RecordEvent[] }) => S
+  ignored: readonly IgnoredPath[]
+}
+
+export const ADVANCED_BY_EVERY_EVENT: readonly IgnoredPath[] = [
   ['threadId'],
   ['atSeq'],
   ['eventsFolded'],
@@ -58,27 +66,27 @@ const withoutPath = (args: { value: unknown; path: readonly string[] }): unknown
     : { ...others, [head]: withoutPath({ value: member, path: rest }) }
 }
 
-const TOP_LEVEL_IGNORED: ReadonlySet<string> = new Set(
-  ADVANCED_BY_EVERY_EVENT.filter((path) => path.length === 1).map(([head]) => head),
-)
+const topLevelIgnoredOf = (ignored: readonly IgnoredPath[]): ReadonlySet<string> =>
+  new Set(ignored.filter((path) => path.length === 1).map(([head]) => head))
 
-const nestedIgnoredOf = (field: string): (readonly string[])[] =>
-  ADVANCED_BY_EVERY_EVENT.filter((path) => path.length > 1 && path[0] === field).map((path) =>
-    path.slice(1),
-  )
+const nestedIgnoredOf = (args: { ignored: readonly IgnoredPath[]; field: string }): string[][] =>
+  args.ignored
+    .filter((path) => path.length > 1 && path[0] === args.field)
+    .map((path) => path.slice(1))
 
-const comparableJsonOf = (args: { field: string; value: unknown }): string =>
+const comparableJsonOf = (args: {
+  ignored: readonly IgnoredPath[]
+  field: string
+  value: unknown
+}): string =>
   canonicalJson(
-    nestedIgnoredOf(args.field).reduce(
+    nestedIgnoredOf(args).reduce(
       (wire, path) => withoutPath({ value: wire, path }),
       toWire(args.value),
     ),
   )
 
-const fieldsOf = (state: HostState): string[] =>
-  Object.keys(state).filter((field) => !TOP_LEVEL_IGNORED.has(field))
-
-const probeCasesOf = (views: readonly PluginViewFold[]): FoldCase[] =>
+export const probeCasesOf = (views: readonly PluginViewFold[]): FoldCase[] =>
   views.flatMap((view) =>
     (view.probes ?? []).flatMap((events, index) => {
       const event = events.at(-1)
@@ -87,54 +95,71 @@ const probeCasesOf = (views: readonly PluginViewFold[]): FoldCase[] =>
     }),
   )
 
-type Folded = { state: HostState; jsons: Map<string, string> }
+type Folded<S> = { state: S; jsons: Map<string, string> }
 
-const foldedPrefixOf = (args: {
+type Memo<S> = Map<readonly RecordEventBody[], Folded<S>>
+
+const foldedPrefixOf = <S extends Record<string, unknown>>(args: {
+  subject: FoldSubject<S>
   prefix: readonly RecordEventBody[]
-  views: readonly PluginViewFold[]
-  memo: Map<readonly RecordEventBody[], Folded>
-}): Folded => {
+  memo: Memo<S>
+}): Folded<S> => {
   const known = args.memo.get(args.prefix)
   if (known !== undefined) return known
-  const events = stamped(args.prefix)
-  const state = foldHostState({ state: initialHostState, events, views: args.views })
+  const state = args.subject.fold({
+    state: args.subject.initial,
+    events: stamped(args.prefix),
+  })
   const folded = { state, jsons: new Map<string, string>() }
   args.memo.set(args.prefix, folded)
   return folded
 }
 
-const beforeJsonOf = (args: { before: Folded; field: string }): string => {
+const beforeJsonOf = <S extends Record<string, unknown>>(args: {
+  ignored: readonly IgnoredPath[]
+  before: Folded<S>
+  field: string
+}): string => {
   const known = args.before.jsons.get(args.field)
   if (known !== undefined) return known
   const json = comparableJsonOf({
+    ignored: args.ignored,
     field: args.field,
-    value: args.before.state[args.field as keyof HostState],
+    value: args.before.state[args.field],
   })
   args.before.jsons.set(args.field, json)
   return json
 }
 
-const changedFieldsOf = (args: {
-  before: Folded
-  after: HostState
-}): { field: string; json: string }[] =>
-  fieldsOf(args.after).flatMap((field) => {
-    const value = args.after[field as keyof HostState]
-    if (value === args.before.state[field as keyof HostState]) return []
-    const json = comparableJsonOf({ field, value })
-    return json === beforeJsonOf({ before: args.before, field }) ? [] : [{ field, json }]
-  })
+const changedFieldsOf = <S extends Record<string, unknown>>(args: {
+  ignored: readonly IgnoredPath[]
+  before: Folded<S>
+  after: S
+}): { field: string; json: string }[] => {
+  const topLevel = topLevelIgnoredOf(args.ignored)
+  return Object.keys(args.after)
+    .filter((field) => !topLevel.has(field))
+    .flatMap((field) => {
+      const value = args.after[field]
+      if (value === args.before.state[field]) return []
+      const json = comparableJsonOf({ ignored: args.ignored, field, value })
+      return json === beforeJsonOf({ ignored: args.ignored, before: args.before, field })
+        ? []
+        : [{ field, json }]
+    })
+}
 
-const contributionOf = (args: {
+const contributionOf = <S extends Record<string, unknown>>(args: {
+  subject: FoldSubject<S>
   fold: FoldCase
-  views: readonly PluginViewFold[]
   sha256: Sha256Hex
-  memo: Map<readonly RecordEventBody[], Folded>
+  memo: Memo<S>
 }): FoldContribution | undefined => {
-  const before = foldedPrefixOf({ prefix: args.fold.prefix, views: args.views, memo: args.memo })
+  const { subject } = args
+  const before = foldedPrefixOf({ subject, prefix: args.fold.prefix, memo: args.memo })
   const event = stampedAt({ body: args.fold.event, seq: args.fold.prefix.length + 1 })
-  const after = foldHostState({ state: before.state, events: [event], views: args.views })
-  const changed = changedFieldsOf({ before, after })
+  const after = subject.fold({ state: before.state, events: [event] })
+  const changed = changedFieldsOf({ ignored: subject.ignored, before, after })
   if (changed.length === 0) return undefined
   const json = changed.map(({ field, json: member }) => `${field}=${member}`).join('\n')
   return { name: args.fold.name, digest: digestJson({ json, sha256: args.sha256 }) }
@@ -143,22 +168,43 @@ const contributionOf = (args: {
 const byName = (left: FoldContribution, right: FoldContribution): number =>
   left.name < right.name ? -1 : left.name > right.name ? 1 : 0
 
+export type FoldKeyOverArgs<S extends Record<string, unknown>> = {
+  subject: FoldSubject<S>
+  views: readonly PluginViewFold[]
+  corpus?: readonly FoldCase[] | undefined
+  sha256?: Sha256Hex | undefined
+}
+
+export const foldContributionsOver = <S extends Record<string, unknown>>(
+  args: FoldKeyOverArgs<S>,
+): FoldContribution[] => {
+  const sha256 = args.sha256 ?? sha256Hex
+  const memo: Memo<S> = new Map()
+  return [...(args.corpus ?? FOLD_CASES), ...probeCasesOf(args.views)]
+    .flatMap((fold) => contributionOf({ subject: args.subject, fold, memo, sha256 }) ?? [])
+    .sort(byName)
+}
+
+export const foldKeyOver = <S extends Record<string, unknown>>(args: FoldKeyOverArgs<S>): string =>
+  digestJson({
+    json: canonicalJson(foldContributionsOver(args).map(({ name, digest }) => [name, digest])),
+    sha256: args.sha256 ?? sha256Hex,
+  })
+
 export type FoldKeyArgs = {
   views: readonly PluginViewFold[]
   corpus?: readonly FoldCase[] | undefined
   sha256?: Sha256Hex | undefined
 }
 
-export const foldContributionsOf = (args: FoldKeyArgs): FoldContribution[] => {
-  const sha256 = args.sha256 ?? sha256Hex
-  const memo = new Map<readonly RecordEventBody[], Folded>()
-  return [...(args.corpus ?? FOLD_CASES), ...probeCasesOf(args.views)]
-    .flatMap((fold) => contributionOf({ fold, views: args.views, memo, sha256 }) ?? [])
-    .sort(byName)
-}
+const hostSubjectOf = (views: readonly PluginViewFold[]): FoldSubject<HostState> => ({
+  initial: initialHostState,
+  fold: ({ state, events }) => foldHostState({ state, events, views }),
+  ignored: ADVANCED_BY_EVERY_EVENT,
+})
+
+export const foldContributionsOf = (args: FoldKeyArgs): FoldContribution[] =>
+  foldContributionsOver({ ...args, subject: hostSubjectOf(args.views) })
 
 export const foldKeyOf = (args: FoldKeyArgs): string =>
-  digestJson({
-    json: canonicalJson(foldContributionsOf(args).map(({ name, digest }) => [name, digest])),
-    sha256: args.sha256 ?? sha256Hex,
-  })
+  foldKeyOver({ ...args, subject: hostSubjectOf(args.views) })

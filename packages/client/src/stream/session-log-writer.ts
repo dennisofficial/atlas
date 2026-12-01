@@ -1,6 +1,7 @@
-import type { RecordEvent } from '@dltech/atlas-core'
+import type { PluginViewFold, RecordEvent } from '@dltech/atlas-core'
 
 import { SESSION_LOG_STRUCTURE_VERSION, type SessionLog } from './session-log'
+import { clientViewKeyOf } from './session-view-key'
 import type { SessionCursor, SessionWindow } from './session-window'
 import type { CacheHealth, WriteFailureTally } from './stream-ports'
 
@@ -18,6 +19,7 @@ export const createSessionLogWriter = (args: {
   log: SessionLog
   sessionId: string
   writeFailures?: WriteFailureTally | undefined
+  views?: readonly PluginViewFold[] | undefined
 }): SessionLogWriter => {
   const { log, sessionId } = args
   const failures = args.writeFailures ?? { count: 0 }
@@ -81,6 +83,7 @@ export const createSessionLogWriter = (args: {
             visibility,
             pending,
             view,
+            viewKey: clientViewKeyOf(args.views),
             failureMessage,
             durable,
             commandLog,

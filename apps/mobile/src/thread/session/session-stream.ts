@@ -6,7 +6,7 @@ import {
   type StreamConnection,
 } from '@dltech/atlas-client/stream'
 
-import { eventSchema, eventTypes } from './registered-plugins'
+import { eventSchema, eventTypes, views } from './registered-plugins'
 
 export { clearSessionLog, sessionLog } from './session-cache'
 
@@ -24,6 +24,7 @@ export const sessionStream = (client: ApiClient): StreamConnection => {
     networkSignal: () => () => {},
     eventSchema: eventSchema,
     knownEventTypes: eventTypes,
+    views,
   })
   held = { client, connection }
   connection.connect()

@@ -11,9 +11,9 @@ import {
   EWorkspaceStepState,
   initialFailureMessage,
   initialSessionViewState,
-  SESSION_VIEW_VERSION,
   stepSessionView,
   workspaceStepsOf,
+  type PluginViewFold,
   type SessionViewState,
   type RecordEventBody,
   type RecordEvent,
@@ -21,12 +21,15 @@ import {
 
 import { quickStopRestoresOf } from '../../session/quick-stop-restore'
 import { memorySessionLog, SESSION_LOG_STRUCTURE_VERSION, type SessionLog } from '../session-log'
+import { clientViewKeyOf } from '../session-view-key'
 import { restoredWindowOf } from '../session-log-restore'
 import { applyPage, EMPTY_WINDOW } from '../session-window'
 import { headOf, mintEvents, mintUserEvents } from './support'
 
 const SESSION = 'session-1'
 const RENDER_LIMIT = 100
+
+const STALE_KEY = 'another-fold'
 
 const foldOf = (events: readonly RecordEvent[]): SessionViewState =>
   events.reduce(stepSessionView, initialSessionViewState)
@@ -35,11 +38,13 @@ const seedSnapshot = async (args: {
   log: SessionLog
   events: readonly RecordEvent[]
   view: SessionViewState
+  viewKey?: string | undefined
 }): Promise<void> =>
   args.log.saveSnapshot({
     sessionId: SESSION,
     snapshot: {
       version: SESSION_LOG_STRUCTURE_VERSION,
+      viewKey: args.viewKey ?? clientViewKeyOf([]),
       cursor: headOf(args.events),
       visibility: EMPTY_VISIBILITY,
       pending: EMPTY_PENDING,
@@ -51,35 +56,34 @@ const seedSnapshot = async (args: {
     },
   })
 
-const seeded = async (args: { version: number; foldedEventCount: number }) => {
+const seeded = async (args: { viewKey: string; foldedEventCount: number }) => {
   const log = memorySessionLog()
   const events = mintUserEvents({ count: 3 })
   await log.appendPage({ sessionId: SESSION, events, head: headOf(events) })
   const folded = foldOf(events.slice(0, args.foldedEventCount))
-  await seedSnapshot({ log, events, view: { ...folded, version: args.version } })
+  await seedSnapshot({ log, events, view: folded, viewKey: args.viewKey })
   return { log, events }
 }
 
 describe('restoring the cached session view', () => {
-  it('keeps a view folded by the current version as the base for the gap', async () => {
-    const { log } = await seeded({ version: SESSION_VIEW_VERSION, foldedEventCount: 1 })
+  it('keeps a view folded under the current key as the base for the gap', async () => {
+    const { log } = await seeded({ viewKey: clientViewKeyOf([]), foldedEventCount: 1 })
     const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT })
     expect(window?.view.at).toBe(1)
     expect(window?.foldedThrough).toBe(0)
   })
 
-  it('refolds a view folded by an older version from the cached log', async () => {
+  it('refolds a view folded under another key from the cached log', async () => {
     const { log, events } = await seeded({
-      version: SESSION_VIEW_VERSION - 1,
+      viewKey: STALE_KEY,
       foldedEventCount: 1,
     })
     const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT })
-    expect(window?.view.version).toBe(SESSION_VIEW_VERSION)
     expect(window?.view).toEqual(foldOf(events))
   })
 
   it('keeps the rest of the snapshot when it refolds the view', async () => {
-    const { log } = await seeded({ version: SESSION_VIEW_VERSION - 1, foldedEventCount: 1 })
+    const { log } = await seeded({ viewKey: STALE_KEY, foldedEventCount: 1 })
     const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT })
     expect(window?.pending).toEqual(EMPTY_PENDING)
     expect(window?.visibility).toEqual(EMPTY_VISIBILITY)
@@ -88,7 +92,7 @@ describe('restoring the cached session view', () => {
   })
 
   it('restores no window when the cached log cannot be read for the refold', async () => {
-    const { log } = await seeded({ version: SESSION_VIEW_VERSION - 1, foldedEventCount: 1 })
+    const { log } = await seeded({ viewKey: STALE_KEY, foldedEventCount: 1 })
     const broken: SessionLog = {
       ...log,
       readRange: () => Promise.reject(new Error('the cache is gone')),
@@ -105,7 +109,8 @@ describe('restoring the cached session view', () => {
     await seedSnapshot({
       log,
       events,
-      view: { ...foldOf(events.slice(0, 1)), version: SESSION_VIEW_VERSION - 1 },
+      view: foldOf(events.slice(0, 1)),
+      viewKey: STALE_KEY,
     })
     expect(
       await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT }),
@@ -113,7 +118,7 @@ describe('restoring the cached session view', () => {
   })
 
   it('refuses an old view when refolding cannot reach its saved fold boundary', async () => {
-    const { log } = await seeded({ version: SESSION_VIEW_VERSION - 1, foldedEventCount: 1 })
+    const { log } = await seeded({ viewKey: STALE_KEY, foldedEventCount: 1 })
     const snapshot = await log.loadSnapshot(SESSION)
     if (snapshot === undefined) throw new Error('snapshot was not seeded')
     await log.saveSnapshot({
@@ -124,6 +129,14 @@ describe('restoring the cached session view', () => {
     expect(
       await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT }),
     ).toBeUndefined()
+  })
+
+  it('refolds a view that was folded without the plugin views the client folds now', async () => {
+    const seen: PluginViewFold<number> = { name: 'seen', initial: 0, fold: (state) => state + 1 }
+    const { log } = await seeded({ viewKey: clientViewKeyOf([]), foldedEventCount: 3 })
+    const views = [seen]
+    const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: 9, views })
+    expect(window?.view.pluginViews).toEqual({ seen: 3 })
   })
 
   it('restores no window from events alone without a snapshot', async () => {
@@ -173,6 +186,7 @@ describe('restoring the durable log', () => {
       sessionId: SESSION,
       snapshot: {
         version: SESSION_LOG_STRUCTURE_VERSION,
+        viewKey: clientViewKeyOf([]),
         cursor: window.cursor,
         visibility: window.visibility,
         pending: window.pending,
@@ -211,6 +225,7 @@ const seedQuickStopSnapshot = async (args: { log: SessionLog; events: readonly R
     sessionId: SESSION,
     snapshot: {
       version: SESSION_LOG_STRUCTURE_VERSION,
+      viewKey: clientViewKeyOf([]),
       cursor: window.cursor,
       visibility: window.visibility,
       pending: window.pending,

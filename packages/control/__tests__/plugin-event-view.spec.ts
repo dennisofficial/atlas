@@ -49,7 +49,7 @@ describe('a plugin event through the session view', () => {
         sessionId: SESSION,
         threadId: THREAD,
         atSeq: 0,
-        version: 0,
+        foldKey: null,
         state: 'x',
       }),
     )

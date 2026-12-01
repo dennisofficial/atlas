@@ -46,6 +46,7 @@ const rig = async () => {
     readSessionView: (params) => plane.readSessionView(params),
     readEventCursor: (params) => plane.readEventCursor(params),
     readTailBase: (params) => plane.readTailBase(params),
+    sessionViewKey: () => plane.sessionViewKey(),
     readDigestPullRequest: (params) => plane.readDigestPullRequest(params),
     listSessionDigests: (params) => {
       if (failing && params.sessionId === SESSION) {

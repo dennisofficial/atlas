@@ -7,14 +7,14 @@ import {
   PLAN_TOOL_NAME,
   planView,
   planViewSchema,
-  SESSION_VIEW_VERSION,
   stepSessionView,
   toCallId,
   type RecordEventBody,
 } from '@dltech/atlas-core'
 
 import { decodeViewState, encodeViewState } from '../../session-view-codec'
-import type { PrStateRow } from '../../port'
+import { sessionViewKeyFor } from '../../session-view-key'
+import type { ControlTx, PrStateRow } from '../../port'
 import type { ConformanceParams } from './conformance'
 import { branches, linked, prStateOf, reading } from './conformance-views.fixture'
 const TURN_STARTED: RecordEventBody = {
@@ -68,6 +68,14 @@ export function describeControlPlaneViews(params: ConformanceParams): void {
       return events.reduce(stepSessionView, initialSessionViewState)
     }
 
+    const storedRow = async () => {
+      let row: Awaited<ReturnType<ControlTx['readSessionView']>>
+      await params.makeStore().transact(async (tx) => {
+        row = await tx.readSessionView(SESSION)
+      })
+      return row
+    }
+
     const storedState = async () => {
       let state: ReturnType<typeof decodeViewState>
       await params.makeStore().transact(async (tx) => {
@@ -88,7 +96,11 @@ export function describeControlPlaneViews(params: ConformanceParams): void {
       { type: 'tool-result', callId: toCallId(args.callId), name: PLAN_TOOL_NAME, output: 'ok' },
     ]
 
-    const overwriteRow = async (patch: { version: number; state: string; atSeq: number }) => {
+    const overwriteRow = async (patch: {
+      foldKey: string | null
+      state: string
+      atSeq: number
+    }) => {
       await params
         .makeStore()
         .transact((tx) => tx.writeSessionView({ sessionId: SESSION, threadId: THREAD, ...patch }))
@@ -207,7 +219,7 @@ export function describeControlPlaneViews(params: ConformanceParams): void {
           sessionId: SESSION,
           threadId: THREAD,
           atSeq: 0,
-          version: 0,
+          foldKey: null,
           state: 'x',
         })
       })
@@ -216,25 +228,35 @@ export function describeControlPlaneViews(params: ConformanceParams): void {
       expect(read.value.spend[0]?.inputTokens).toBe(100)
     })
 
-    it('catches up from an older version and from a lagging row', async () => {
+    it('rebuilds a row that another fold key or no key wrote', async () => {
       await appendBodies({ harness, epoch, bodies: [said('a'), reading(100)] })
       const current = await storedState()
       if (current === undefined) throw new Error('no view row')
-      const stale = { ...current, version: SESSION_VIEW_VERSION - 1 }
-      await overwriteRow({
-        version: SESSION_VIEW_VERSION - 1,
-        state: encodeViewState(stale),
-        atSeq: 2,
-      })
-      const rebuilt = await view()
-      expect(rebuilt.value.spend[0]?.inputTokens).toBe(100)
-      expect((await storedState())?.version).toBe(SESSION_VIEW_VERSION)
+      const wrong = { ...current, spend: initialSessionViewState.spend }
+      for (const foldKey of ['another-fold', null]) {
+        await overwriteRow({ foldKey, state: encodeViewState(wrong), atSeq: 2 })
+        const rebuilt = await view()
+        expect(rebuilt.value.spend[0]?.inputTokens).toBe(100)
+        expect(await storedRow()).toMatchObject({ foldKey: sessionViewKeyFor([]), atSeq: 2 })
+      }
+    })
+
+    it('keeps the row that the running fold wrote', async () => {
+      await appendBodies({ harness, epoch, bodies: [said('a'), reading(100)] })
+      const written = await storedRow()
+      expect(written?.foldKey).toBe(sessionViewKeyFor([]))
+      await view()
+      expect(await storedRow()).toEqual(written)
+    })
+
+    it('catches up from a lagging row', async () => {
+      await appendBodies({ harness, epoch, bodies: [said('a'), reading(100)] })
 
       const partial = (await readAll({ harness, visible: false }))
         .slice(0, 1)
         .reduce(stepSessionView, initialSessionViewState)
       await overwriteRow({
-        version: SESSION_VIEW_VERSION,
+        foldKey: sessionViewKeyFor([]),
         state: encodeViewState(partial),
         atSeq: 1,
       })

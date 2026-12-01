@@ -2,7 +2,6 @@ import {
   initialFailureMessage,
   foldableOf,
   initialSessionViewState,
-  SESSION_VIEW_VERSION,
   isCommandLogEvent,
   retainedOf,
   visibleWithin,
@@ -19,6 +18,7 @@ import {
 
 import { EStreamCacheOutcome } from '@dltech/atlas-protocol'
 
+import { clientViewKeyOf } from './session-view-key'
 import { EMPTY_QUICK_STOP_STATE, stepQuickStop } from '../session/quick-stop-state'
 import type { SessionLog, SessionLogSnapshot } from './session-log'
 import type { SessionWindow } from './session-window'
@@ -48,7 +48,7 @@ const baseViewOf = async (
 ): Promise<SessionViewState | undefined> => {
   const view = args.saved.view
   if (view === undefined) return initialSessionViewState
-  if (view.version === SESSION_VIEW_VERSION) return view
+  if (args.saved.viewKey === clientViewKeyOf(args.views)) return view
   return refoldViewOf({
     ...args,
     throughSeq: Math.max(args.saved.throughSeq, args.saved.foldedThrough ?? 0),

@@ -1,4 +1,4 @@
-import { chainHash, ETurnCause, SESSION_VIEW_VERSION, type RecordEvent } from '@dltech/atlas-core'
+import { chainHash, ETurnCause, sessionViewKeyOf, type RecordEvent } from '@dltech/atlas-core'
 import {
   EStreamResetReason,
   STREAM_TAIL_EVENTS,
@@ -7,6 +7,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { FollowRig, SESSION, said, THREAD } from './follow-rig'
+
+const KEY = sessionViewKeyOf({ views: [] })
 
 const HEAD = STREAM_TOO_FAR_BEHIND_EVENTS + 100
 const TAIL_FROM = HEAD - STREAM_TAIL_EVENTS + 1
@@ -46,7 +48,7 @@ describe('follow tail open', () => {
 
   it('opens a cold, far-behind follow at the base and pages the tail to live', async () => {
     await longLogOf(rig)
-    await rig.subscribe({ session: rig.open(), tailViewVersion: SESSION_VIEW_VERSION })
+    await rig.subscribe({ session: rig.open(), tailViewKey: KEY })
     await rig.untilSeq(HEAD)
     await rig.settled()
 
@@ -83,7 +85,7 @@ describe('follow tail open', () => {
   it('marks the catch-up when an opted-in cold open finds no tail base and replays the log', async () => {
     await longLogOf(rig)
     rig.tailBaseMissing = true
-    await rig.subscribe({ session: rig.open(), tailViewVersion: SESSION_VIEW_VERSION })
+    await rig.subscribe({ session: rig.open(), tailViewKey: KEY })
     await rig.untilSeq(HEAD)
     await rig.settled()
 
@@ -106,11 +108,22 @@ describe('follow tail open', () => {
     expect(rig.tailBaseReads).toBe(0)
   })
 
-  it('replays the whole log when the client view version differs', async () => {
+  it('replays the whole log when the client only sends the retired view version', async () => {
+    await longLogOf(rig)
+    await rig.subscribe({ session: rig.open(), tailViewVersion: 14 })
+    await rig.untilSeq(HEAD)
+    await rig.settled()
+
+    expect(rig.frames('base')).toHaveLength(0)
+    expect(rig.seqs()[0]).toBe(1)
+    expect(rig.tailBaseReads).toBe(0)
+  })
+
+  it('replays the whole log when the client fold key differs', async () => {
     await longLogOf(rig)
     await rig.subscribe({
       session: rig.open(),
-      tailViewVersion: SESSION_VIEW_VERSION - 1,
+      tailViewKey: 'another-fold',
     })
     await rig.untilSeq(HEAD)
     await rig.settled()
@@ -127,7 +140,7 @@ describe('follow tail open', () => {
       session: rig.open(),
       afterSeq,
       afterHash: await hashAtOf({ rig, seq: afterSeq }),
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: KEY,
     })
     await rig.untilSeq(HEAD)
     await rig.settled()
@@ -153,7 +166,7 @@ describe('follow tail open', () => {
       session: rig.open(),
       afterSeq,
       afterHash: await hashAtOf({ rig, seq: afterSeq }),
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: KEY,
     })
     await rig.untilSeq(HEAD)
     await rig.settled()
@@ -172,7 +185,7 @@ describe('follow tail open', () => {
       threadId,
       bodies: Array.from({ length: HEAD }, (_, n) => said(`t${n}`)),
     })
-    await rig.subscribe({ session: rig.open(), threadId, tailViewVersion: SESSION_VIEW_VERSION })
+    await rig.subscribe({ session: rig.open(), threadId, tailViewKey: KEY })
     await rig.untilSeq(HEAD)
     await rig.settled()
 
@@ -183,7 +196,7 @@ describe('follow tail open', () => {
 
   it('opens a cold, opted-in follow at the tail when the head is one past the tail size', async () => {
     await rig.seed({ events: STREAM_TAIL_EVENTS + 1 })
-    await rig.subscribe({ session: rig.open(), tailViewVersion: SESSION_VIEW_VERSION })
+    await rig.subscribe({ session: rig.open(), tailViewKey: KEY })
     await rig.untilSeq(STREAM_TAIL_EVENTS + 1)
     await rig.settled()
 
@@ -199,7 +212,7 @@ describe('follow tail open', () => {
 
   it('replays the whole log when a cold head is exactly the tail size', async () => {
     await rig.seed({ events: STREAM_TAIL_EVENTS })
-    await rig.subscribe({ session: rig.open(), tailViewVersion: SESSION_VIEW_VERSION })
+    await rig.subscribe({ session: rig.open(), tailViewKey: KEY })
     await rig.untilSeq(STREAM_TAIL_EVENTS)
     await rig.settled()
 
@@ -216,7 +229,7 @@ describe('follow tail open', () => {
       session: rig.open(),
       afterSeq,
       afterHash: await hashAtOf({ rig, seq: afterSeq }),
-      tailViewVersion: SESSION_VIEW_VERSION,
+      tailViewKey: KEY,
     })
     await rig.untilSeq(HEAD)
     await rig.settled()
