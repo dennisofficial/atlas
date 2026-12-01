@@ -7,8 +7,8 @@ describe('the crew fragment', () => {
     const text = new CrewFragment().text()
     expect(text).toContain('commit on its own branch')
     expect(text).toContain('push it and open a')
-    expect(text).toContain('pull request with `gh`')
-    expect(text).toContain('must report the URL')
+    expect(text).toContain('open a pull request')
+    expect(text).toContain('with `gh`, and it must report the URL')
   })
 
   it('states the group rule, and that a teammate never joins a group', () => {
