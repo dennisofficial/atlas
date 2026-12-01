@@ -23,6 +23,7 @@ describe('connectionViewOf', () => {
       waitingForSandbox: false,
       wakingSandbox: false,
       stale: false,
+      sandboxSince: null,
     })
     expect(
       connectionViewOf({ connection: ESessionConnection.CatchingUp, status: undefined }),
@@ -34,6 +35,7 @@ describe('connectionViewOf', () => {
       waitingForSandbox: false,
       wakingSandbox: false,
       stale: true,
+      sandboxSince: null,
     })
   })
 
@@ -94,6 +96,27 @@ describe('connectionViewOf', () => {
     })
     expect(view.waitingForSandbox).toBe(true)
     expect(view.wakingSandbox).toBe(true)
+  })
+
+  test('hands the instant the wait began to the working line', () => {
+    const since = '2026-11-30T10:00:00.000Z'
+    const status = {
+      ...statusOf(ESandboxStatus.Waking),
+      state: 'waiting-for-sandbox',
+      since,
+    }
+    expect(
+      connectionViewOf({
+        connection: ESessionConnection.Live,
+        status: status as unknown as SessionStatusOutput,
+      }).sandboxSince,
+    ).toBe(since)
+    expect(
+      connectionViewOf({
+        connection: ESessionConnection.Live,
+        status: statusOf(ESandboxStatus.Waking),
+      }).sandboxSince,
+    ).toBeNull()
   })
 
   test('a running sandbox and a session with no status are not waking', () => {

@@ -46,6 +46,7 @@ function DerivedTranscript(props: {
   waking?: boolean
   waitingForSandbox?: boolean
   wakingSandbox?: boolean
+  sandboxSince?: string | null
   disconnected?: boolean
   stale?: boolean
   reconnectingSince?: number | null
@@ -258,6 +259,7 @@ function DerivedTranscript(props: {
                           : EWorkingVerb.Working
               }
               {...(props.updating === undefined ? {} : { reconnectingAs: props.updating })}
+              sandboxSince={props.sandboxSince ?? null}
               retry={turn.retry}
             />
           </box>

@@ -120,6 +120,7 @@ export const awaitSandboxWake = async (args: {
         type: 'sandbox-wake-started',
         wakeId,
         provider: watch.provider,
+        wakeStartedAt: new Date(startedAtMs).toISOString(),
         ...(instanceId === undefined ? {} : { instanceId }),
       },
     ])

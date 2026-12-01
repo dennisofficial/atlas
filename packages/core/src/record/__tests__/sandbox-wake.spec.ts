@@ -16,11 +16,12 @@ import { NOW, runId, threadId } from './support'
 const log = (bodies: RecordEventBody[]) =>
   chainEvents({ threadId, runId, epoch: 1, at: NOW, bodies })
 
-const started = (wakeId: string): RecordEventBody => ({
+const started = (wakeId: string, wakeStartedAt?: string): RecordEventBody => ({
   type: 'sandbox-wake-started',
   wakeId,
   provider: 'agent37',
   instanceId: '6dg87v4hva',
+  ...(wakeStartedAt === undefined ? {} : { wakeStartedAt }),
 })
 
 const ended = (wakeId: string, outcome: ESandboxWakeOutcome): RecordEventBody => ({
@@ -47,6 +48,13 @@ describe('sandbox wake events', () => {
     expect(wakes).toHaveLength(1)
     expect(wakes[0]?.state).toBe(ESandboxWakeState.Ready)
     expect(wakes[0]?.durationMs).toBe(89_000)
+  })
+
+  it('starts the wake at the recorded wake start, before the record was written', () => {
+    const wakeStartedAt = '2026-12-01T14:13:39.233Z'
+    const [wake] = sandboxWakesOf(log([started('w1', wakeStartedAt)]))
+    expect(wake?.startedAt).toBe(wakeStartedAt)
+    expect(sandboxWakesOf(log([started('w1')]))[0]?.startedAt).toBe(NOW)
   })
 
   it('keeps the failure reason and report', () => {

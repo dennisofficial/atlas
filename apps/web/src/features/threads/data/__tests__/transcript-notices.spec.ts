@@ -235,6 +235,7 @@ describe('noticeItemOf for a sandbox wake', () => {
       body: '',
       tone: ENoticeTone.Quiet,
       working: true,
+      wakeStartedAt: '2026-11-30T10:00:00.000Z',
     })
   })
 
@@ -248,6 +249,7 @@ describe('noticeItemOf for a sandbox wake', () => {
     )
     expect(item).toMatchObject({ title: 'Woke sandbox in 89 s', tone: ENoticeTone.Ok, body: '' })
     expect(item).not.toHaveProperty('working')
+    expect(item).not.toHaveProperty('wakeStartedAt')
   })
 
   it('shows the reason and report in the body and offers a copy of the report on failure', () => {

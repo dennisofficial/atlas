@@ -1,5 +1,7 @@
 import { ENoticeTone as EUiTone, HarnessNotice } from '@dltech/atlas-ui/ai/harness-notice'
 
+import { wakingLabelOf } from '@dltech/atlas-client/transcript'
+
 import {
   ENoticeAction,
   ENoticeTone,
@@ -45,15 +47,21 @@ function actionOf(args: {
 
 export function TranscriptNotice({
   item,
+  now,
   onChangePodSize,
 }: {
   item: NoticeItem
+  now: number
   onChangePodSize?: (() => void) | null
 }) {
   const action = actionOf({ item, onChangePodSize: onChangePodSize ?? null })
+  const title =
+    item.wakeStartedAt === undefined
+      ? item.title
+      : wakingLabelOf({ startedAt: item.wakeStartedAt, now })
   return (
     <HarnessNotice
-      title={item.title}
+      title={title}
       tone={TONE[item.tone]}
       body={item.body}
       emptyNote={item.emptyNote}

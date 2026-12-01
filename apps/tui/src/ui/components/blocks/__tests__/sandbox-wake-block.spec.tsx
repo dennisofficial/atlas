@@ -42,6 +42,11 @@ describe('the wake row in the TUI', () => {
     expect(await frameOf({ entry: entryOf({}) })).toContain('Waking sandbox…')
   })
 
+  test('counts the wake from the instant the record carries', async () => {
+    const startedAt = new Date(Date.now() - 12_000).toISOString()
+    expect(await frameOf({ entry: entryOf({ startedAt }) })).toMatch(/Waking sandbox… \d+ s/)
+  })
+
   test('says how long the wake took once ready', async () => {
     const frame = await frameOf({
       entry: entryOf({
