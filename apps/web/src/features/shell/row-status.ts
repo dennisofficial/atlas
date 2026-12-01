@@ -2,7 +2,7 @@ import { ESessionDisplay, isSessionUnreadOf, sessionDisplayOf } from '@dltech/at
 import type { ESessionStatus } from '@dltech/atlas-core'
 import type { ESandboxStatus } from '@dltech/atlas-protocol'
 
-import type { PullRequestEntry } from '@/features/threads/data/pull-request-entries'
+import type { PullRequestEntry } from '@dltech/atlas-session-details'
 
 import { EThreadStatus } from './thread-status'
 

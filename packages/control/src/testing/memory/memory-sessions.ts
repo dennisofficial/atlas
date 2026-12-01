@@ -53,7 +53,7 @@ export const setSessionPodDesiredIn = (params: {
   sessionId: string
   vcpus: number
   memoryGb: number
-  diskGb?: number | undefined
+  diskGb?: number | null | undefined
   generation: number
 }): boolean => {
   const row = params.state.sessions.get(params.sessionId)

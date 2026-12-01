@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { EShellStatus } from '@dltech/atlas-core'
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 
-import { orderedShellRows } from '../../data/session-view-model'
+import { orderedShellRows } from '@dltech/atlas-session-details'
 import { SessionBackgroundSection } from '../details/background-section'
 import { SessionPaneProvider } from '../pane-value'
 import { paneValueFixture, shellRowFixture } from './fixture'

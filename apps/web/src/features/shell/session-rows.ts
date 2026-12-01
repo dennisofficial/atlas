@@ -2,7 +2,7 @@ import { nestPeers as nestPeerRows } from '@dltech/atlas-client/stream'
 import type { SessionSummary } from '@dltech/atlas-protocol'
 import type { WireThread } from '@dltech/atlas-wire/web'
 
-import { rowPullRequestEntryOf } from '@/features/sessions/data/session-view-model'
+import { rowPullRequestEntryOf } from '@dltech/atlas-session-details'
 
 import type { ProjectThreads, ShellSessionNode } from './thread-partition'
 import type { RowView } from './row-status'

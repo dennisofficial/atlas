@@ -9,7 +9,7 @@ import {
   podResizeFailureMessageOf,
   type PodResizeRequest,
   type PodResizeRequestState,
-} from './pod-resize-request'
+} from '@dltech/atlas-session-details'
 
 export function usePodResizeRequest(args: {
   send: (request: PodResizeRequest) => Promise<void>

@@ -65,6 +65,11 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   the function to run in its stage. `HookChain.beforeTurn` calls every `prepare` first, so reads that
   do not depend on an earlier stage start together with it. Stages, budgets and draft order stay as
   they are; a `prepare` that throws leaves the hook on its plain `run`.
+- `HookChain.beforeStep({assembled, trace, signal})`: `signal` is the abort signal of the turn the step
+  belongs to. It is the same object on every step of one turn and a new one on the next turn, so a
+  hook can start work on one step, collect it on a later step of that turn, and drop it when the
+  signal changes or aborts. A hook keeps such work in its own closure: it lives as long as the held
+  session and is lost on a handoff.
 - `AfterToolHook`: a registered `afterTool` hook with an optional async `capturesFileChanges({call,
   signal})` predicate. `HookChain.capturesFileChanges({call, signal})` answers whether any hook
   wants the tool to capture the file's before and after, under the same budget as the hooks; a

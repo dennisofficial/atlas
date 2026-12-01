@@ -1,0 +1,150 @@
+# @dltech/atlas-session-details
+
+The pure rules behind the session Details card. Web and iOS give it a session view, a session
+status and a clock, and it gives back the rows each section shows. A surface renders the rows and
+decides nothing.
+
+## Owns
+
+- The session view model: pull requests, subscriptions, shells, services, crew, previews, plan,
+  context and spend, read from one `SessionViewOutput`.
+- The pull request entry, its row, its checks tally and its bell command.
+- The subscription rows and the labels that present them.
+- The usage summary: spend, sandbox cost, elapsed time, tokens and cache hit rate.
+- The context file tree and the context change feed.
+- The context file helpers: markdown detection and file size labels.
+- The service rows' name and paused rule, and the stop and restart commands.
+- The pod section view: state, shape, disk, resize request, and the power state machine.
+- The pod metrics series.
+
+## Does not own
+
+- The tRPC client, query keys and hooks. `apps/web` and `apps/mobile` own them. The commands that
+  stop, restart and resize take an injected api port (`ServiceActionApi`, `PodResizeApi`) and make
+  the one `command` call themselves.
+- Tailwind classes, icons and DOM. The surface owns every pixel.
+- The thread-based pull request builders. They read `WireThread` from `@dltech/atlas-wire/web`, and
+  stay in `apps/web`.
+- The plugin views themselves. `@dltech/atlas-plugin-crew`, `-services`, `-sessions`, `-shells` and
+  `-github` own them. This package composes their client views.
+
+## Entry points
+
+| Import                          | Use it for                                    |
+| ------------------------------- | --------------------------------------------- |
+| `@dltech/atlas-session-details` | Every rule and type below. It has no subpath. |
+
+## Capabilities
+
+### Read a session view
+
+- `sessionViewModelOf(view)`: the `SessionViewModel` of a `SessionViewOutput`. Without a view it
+  gives the empty model.
+- `pullRequestEntryOf`, `rowPullRequestEntryOf`: a `PullRequestEntry` from a linked pull request or
+  from a sessions list row.
+- `contextOfView`: the context meter, or `null` when the window is unknown.
+- `orderedShellRows`, `orderedServiceRows`, `groupedServiceRows`: running first, newest first, and
+  one row per declared service.
+- `shellTailTextOf`: the text of each shell tail, by shell id.
+- `lastShellLineOf(text)`: the last non-blank line of a shell tail.
+- `crewElapsedOf({ startedAt, endedAt, now })`: the elapsed label of a sub-agent, or `null` for an
+  unreadable time.
+
+### Show and drive services
+
+- `serviceNameOf(row)`: the service name, else the first word of its command, else its id.
+- `servicePausedOf({ row, asleep })`: a running service is paused while the pod sleeps.
+  `podAsleepOf(status)` reads whether the pod is asleep.
+- `stopService({ api, sessionId, serviceId })`, `restartService(...)`: send the `service` command
+  (`SERVICE_COMMAND`) through the injected `ServiceActionApi`, which only needs
+  `command(input)`.
+
+### Show pull requests
+
+- `PullRequestEntry`, `pullRequestKeyOf`, `repoIdentityOf`: the entry, its stable key and the
+  lower-case `owner/name` of any GitHub spelling.
+- `pullRequestRowOf`: the `PullRequestRow` with label, checks, conflicts and queue flags.
+- `checksTallyOf`, `entryHasConflicts`, `entryIsSettled`, `pullRequestFactsOf`: the checks tally and
+  the settled and conflict facts of an entry.
+- `subscriptionOf`, `bellCommandOf`: the subscription that watches an entry, and the command the bell
+  sends. `PULL_REQUEST_PROVIDER` names the provider.
+
+### Show subscriptions
+
+- `subscriptionRowsOf`: the `SubscriptionRow` list. A pull request subscription takes the icon, tone
+  and title of its pull request.
+- `subscriptionMetaOf`, `subscriptionTitleOf`, `actorLabelOf`: the meta line, the split of `#12 title`
+  and the actor label.
+
+### Show usage
+
+- `usageSummaryOf({ spend, compute, startedAt, now })`: the `UsageSummary` labels, or `null` when
+  there is nothing to show.
+- `sandboxCostLabelOf`, `elapsedLabelOf`: one label each, for a surface that ticks them apart.
+- `cacheHitRateOf`, `tokenStatsOf`: the cache hit rate in percent and the formatted token counts.
+
+### Show context files
+
+- `contextTreeOf({ files, directory })`: the folders and files of one directory, folders first.
+- `contextChangesOf(events)`: the newest `context-changed` seq and its paths.
+- `isMarkdownPath(path)`: whether a file renders as markdown.
+- `fileSizeLabelOf(bytes)`: the size as `B`, `KiB` or `MiB`.
+
+### Show and drive the pod
+
+- `podSectionViewOf({ pod, live, sandbox })`: the `PodSectionView`. `podChipStatusOf` gives the chip
+  status it reads. `EPodState` names the state, and `PodShape` the shape. The package defines its own
+  types so it never imports the design system. A surface maps `EPodState` to its own.
+- `podBusyOfView({ view, status })`: what keeps the pod from resizing at once.
+- `declaredPodStateOf`: the `running` or `sleeping` state a pod declares.
+- `podResizeSettledBy`, `podSectionWithRequestOf`, `podResizeFailureMessageOf`: follow a resize
+  request in flight. `POD_RESIZE_TIMEOUT_MS` and `POD_RESIZE_TIMEOUT_MESSAGE` bound it.
+- `resizePod({ api, sessionId, vcpus, memoryGb, diskGb?, whenIdle })`, `cancelPodResize({ api,
+  sessionId })`: send the `resize` and `cancel-resize` commands through the injected
+  `PodResizeApi`, which only needs `command(input)`.
+- `podShapeKey(shape)`, `podShapeOptionsOf({ shapes, unavailable, current, pending? })`: the
+  stable key of a shape and the `PodShapeOption` list a size picker shows.
+- `podCanResize(state)`: whether the pod state allows a resize.
+- `podDiskGrowOptionsOf({ limitGb })`, `podDiskGrowingGbOf({ limitGb, pendingGb })`: the larger
+  disk sizes on offer and the size a disk is growing to.
+- `podStateTextOf`, `podPowerLabelOf`, `podPowerBusyOf`: the state text, the power button label
+  and whether the power button is busy, from `{ state, starting, stopping, resizing, waiting }`.
+- `podUsageOf({ series, state, shape, diskGb, unavailable })`: the `PodUsage` rows (CPU, RAM, disk)
+  with their percent and text. `podGigabytesOf(gb)` formats a size in GB.
+- `podShapesBelowDiskOf`, `podUnavailableShapesOf`, `podDiskUnavailableReasonOf`,
+  `podDiskBasisGbOf`: which shapes hold the disk.
+- The types `PodShape`, `UnavailablePodShape`, `PodShapeOption`, `PodUsage`, `PodUsageRow`,
+  `PodUsageKey`, `PodMetricsSample`, `PodResizeRequest`, `PodResizeRequestState`, `PodPowerState`,
+  `PodPowerEvent`, `ContextChange`, `ContextTreeEntry`, `SubscriptionRow`, `SubscriptionTitle`,
+  `UsageSummary`, `TokenStats`, `BellCommand`, `SessionViewModel`, `SessionContextModel`,
+  `ChecksTally`, `PodChipStatus`, `SessionPodChipArgs`, `PodDeclaredState`, `PodPowerDeadline`,
+  `PodResizePhase` and `ServiceVerb` describe what these return.
+- The constants `DEFAULT_POD_SHAPE`, `POD_DISK_GROW_SIZES`, `IDLE_POD_RESIZE_REQUEST`,
+  `POD_WAKE_FAILURE` and `POD_SLEEP_FAILURE`.
+- `nextPodPower`, `podPowerSettled`, `podPowerDeadlineOf`: the sleep and wake state machine, with
+  `POD_WAKE_DEADLINE_MS` and `POD_SLEEP_DEADLINE_MS`. `POD_TURN_RUNNING` is the code of a refused
+  sleep.
+- `seriesAfter`, `podMetricsSampleOf`: fold a pod metrics frame into a bounded series of
+  `POD_METRICS_SERIES_LIMIT` samples.
+
+## Usage
+
+### Build the sections of a card
+
+```ts
+import { podSectionViewOf, sessionViewModelOf, usageSummaryOf } from '@dltech/atlas-session-details'
+
+const model = sessionViewModelOf(snapshot.view)
+const usage = usageSummaryOf({ spend: model.spend, compute: model.compute, startedAt, now })
+const pod = podSectionViewOf({
+  pod: snapshot.status?.pod,
+  live: snapshot.status?.lease.live ?? false,
+})
+```
+
+## Rules
+
+- Keep the package pure. It has no React, no DOM, no `@dltech/atlas-ui` and no `@dltech/atlas-wire/web`.
+- Import plugins only through their `/client` or `/core` subpath.
+- Pass the clock in as `now`. The package never reads it.
+- Do not decide in a surface what a section shows. Add the rule here and call it from both surfaces.

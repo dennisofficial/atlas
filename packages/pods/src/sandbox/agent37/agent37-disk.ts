@@ -1,3 +1,5 @@
+import { agent37MaxDiskGbOf } from '@dltech/atlas-core'
+
 import type { Agent37Client, Agent37Instance } from './agent37-client'
 import { AGENT37_DISK_NUDGED_KEY, AGENT37_POD_SESSION_KEY } from './agent37-instances'
 
@@ -14,6 +16,7 @@ export type Agent37PodDisk = {
   instanceId: string
   usedBytes: number | undefined
   limitBytes: number | undefined
+  maxGb?: number | undefined
   stale?: boolean | undefined
   nudgedPercent?: number | undefined
 }
@@ -26,6 +29,12 @@ const nudgedPercentOf = (instance: Agent37Instance): number | undefined => {
   if (raw === undefined) return undefined
   const percent = Number.parseInt(raw, 10)
   return Number.isNaN(percent) ? undefined : percent
+}
+
+const maxDiskGbOf = (instance: Agent37Instance): number | undefined => {
+  const { cpu, memory } = instance.resources ?? {}
+  if (cpu === undefined || memory === undefined) return undefined
+  return agent37MaxDiskGbOf({ vcpus: cpu, memoryGb: memory })
 }
 
 const maxValueSince = (args: {
@@ -47,11 +56,13 @@ const podDiskOf = async (args: {
   podSessionId: string
 }): Promise<Agent37PodDisk> => {
   const nudgedPercent = nudgedPercentOf(args.instance)
+  const maxGb = maxDiskGbOf(args.instance)
   const pod = {
     podSessionId: args.podSessionId,
     instanceId: args.instance.id,
     usedBytes: undefined,
     limitBytes: undefined,
+    ...(maxGb === undefined ? {} : { maxGb }),
     ...(nudgedPercent === undefined ? {} : { nudgedPercent }),
   }
   try {

@@ -157,7 +157,8 @@ export const step = async (args: {
 }): Promise<readonly string[]> => {
   const hooks = hooksOf(args)
   let assembled: Assembled = { system: [], messages: [] }
-  for (const hook of hooks?.beforeStep ?? []) assembled = await hook.run({ assembled, trace: [] })
+  for (const hook of hooks?.beforeStep ?? [])
+    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
   return assembled.system.map((block) => block.text)
 }
 

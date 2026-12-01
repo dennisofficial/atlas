@@ -10,14 +10,15 @@ import {
   useShapeResizeConfirmation,
 } from '@/features/pods/pod-resize-confirmation'
 
-import { cancelPodResize, resizePod } from '../../data/pod-resources'
 import { sessionsApi } from '../../data/sessions-api'
 import {
+  cancelPodResize,
   podResizeSettledBy,
   podSectionWithRequestOf,
+  resizePod,
   type PodResizeRequest,
-} from './pod-resize-request'
-import type { PodSectionView } from './pod-section'
+  type PodSectionView,
+} from '@dltech/atlas-session-details'
 import { usePodResizeRequest } from './use-pod-resize-request'
 
 export function useSessionPodResize(args: {

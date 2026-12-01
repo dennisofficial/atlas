@@ -1,10 +1,7 @@
 import type { PrStateWire, WireThread } from '@dltech/atlas-wire/web'
 
-import {
-  pullRequestEntriesOf,
-  pullRequestKeyOf,
-  type PullRequestEntry,
-} from '@/features/threads/data/pull-request-entries'
+import { pullRequestKeyOf, type PullRequestEntry } from '@dltech/atlas-session-details'
+import { pullRequestEntriesOf } from '@/features/threads/data/pull-request-entries'
 
 export function threadPullRequestsOf(args: {
   thread: WireThread

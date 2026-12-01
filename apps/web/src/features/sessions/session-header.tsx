@@ -18,15 +18,12 @@ import {
   PullRequestIcon,
 } from '@/features/shell/thread-pr-presentation'
 import { EHeaderState, STATE_LABEL } from '@/features/threads/data/header-model'
-import {
-  pinnedPullRequestOf,
-  type PullRequestEntry,
-} from '@/features/threads/data/pull-request-entries'
+import type { PullRequestEntry, SubscriptionRow } from '@dltech/atlas-session-details'
+import { pinnedPullRequestOf } from '@/features/threads/data/pull-request-entries'
 
 import { RenameAction } from '@/features/shell/rename-action'
 
 import { HeaderCrew } from './crew-panel'
-import type { SubscriptionRow } from './data/subscription-rows'
 import { HeaderShells } from './shell-tails'
 
 const BADGE_VARIANT: Record<EHeaderState, 'destructive' | 'default' | 'secondary'> = {

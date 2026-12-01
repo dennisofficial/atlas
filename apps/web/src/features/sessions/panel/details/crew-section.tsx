@@ -1,7 +1,7 @@
 'use client'
 
 import { isActiveCrewStatus } from '@dltech/atlas-plugin-crew/client'
-import { formatElapsed } from '@dltech/atlas-client/transcript'
+import { crewElapsedOf } from '@dltech/atlas-session-details'
 
 import { AgentStatusIcon } from '@/features/shell/shell-status-icon'
 import { useNowEvery } from '@/features/threads/data/use-now'
@@ -36,9 +36,11 @@ export function SessionCrewSection() {
           minVisible={active}
           rowKey={(row) => row.agentId}
           render={(row) => {
-            const end = row.endedAt === undefined ? now : Date.parse(row.endedAt)
-            const started = Date.parse(row.startedAt)
-            const elapsed = Number.isNaN(started) ? null : formatElapsed(Math.max(0, end - started))
+            const elapsed = crewElapsedOf({
+              startedAt: row.startedAt,
+              endedAt: row.endedAt,
+              now,
+            })
             return (
               <Row
                 key={row.agentId}

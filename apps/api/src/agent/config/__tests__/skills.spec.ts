@@ -40,7 +40,8 @@ const readAs = async (args: {
   }
   const hooks = pod.hooks?.(ctx)
   let assembled: Assembled = { system: [], messages: [] }
-  for (const hook of hooks?.beforeStep ?? []) assembled = await hook.run({ assembled, trace: [] })
+  for (const hook of hooks?.beforeStep ?? [])
+    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
   const tool = pod.tools?.(ctx).find((candidate) => candidate.name === 'skill')
   if (tool === undefined) throw new Error('the pod offers no skill tool')
   return {

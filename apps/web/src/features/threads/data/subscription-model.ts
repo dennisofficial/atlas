@@ -5,12 +5,8 @@ import {
   type WireThread,
 } from '@dltech/atlas-wire/web'
 
-import {
-  pinnedPullRequestOf,
-  pullRequestEntriesOf,
-  pullRequestKeyOf,
-  type PullRequestEntry,
-} from './pull-request-entries'
+import { pullRequestKeyOf, type PullRequestEntry } from '@dltech/atlas-session-details'
+import { pinnedPullRequestOf, pullRequestEntriesOf } from './pull-request-entries'
 
 const GITHUB_PREFIX = 'github.com/'
 

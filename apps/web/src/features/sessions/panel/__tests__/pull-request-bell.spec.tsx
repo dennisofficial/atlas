@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client'
 
 import { Row } from '../details/rows'
 import { PullRequestBell } from '../details/pull-request-bell'
-import type { BellCommand } from '../details/pull-request-bell-model'
+import type { BellCommand } from '@dltech/atlas-session-details'
 import { SessionPaneProvider, type SessionPaneValue } from '../pane-value'
 import { paneValueFixture, populatedPaneValue, pullRequestFixture } from './fixture'
 

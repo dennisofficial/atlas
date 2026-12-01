@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import type { PrStateWire, WireThread } from '@dltech/atlas-wire/web'
 
-import { pullRequestKeyOf } from '@/features/threads/data/pull-request-entries'
+import { pullRequestKeyOf } from '@dltech/atlas-session-details'
 
 import { latestThreadPullRequestOf, threadPullRequestsOf } from '../thread-pull-requests'
 import { threadOf } from './fixtures'

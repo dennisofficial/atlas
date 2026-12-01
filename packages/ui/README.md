@@ -85,6 +85,8 @@ The package ships TypeScript source with no build step.
 - `ai/message-response` also takes `onLinkClick({ href, event })`, `messageId` for the repair handler, and `breaks` to keep a newline as a line break.
 - `ai/message-response` `localImage`: a `ComponentType<LocalImageProps>` that renders a markdown image whose source is not a web URL (a sandbox path such as `/atlas/home/...` or `$ATLAS_CONTEXT_DIR/...`). It gets the raw `path` and `alt`. Without it, such images fall back to Streamdown's "Image not available".
 
+- `ai/image-zoom`: `ImageZoom({ src, alt })` shows one image centred and fitted to its container. Wheel or trackpad pinch zooms at the cursor, a drag pans, a touch pinch zooms, and a double-click toggles fit and 250%. `+`, `-` and `0` work while the stage has focus. A floating toolbar offers zoom out, the level, zoom in and fit. Zoom runs from fit (100%) to 800%, panning stops at the image edges, and a new `src` resets to fit.
+
 ### Show a file type icon
 
 `@dltech/atlas-ui/file-icons` exports `fileIconOf({ name, folder })`, `artOf({ icon, open })`, `FILE_ICON_ART`, `EFileIcon` and `EIconPart` for a surface that draws its own icon. `ai/file-type-icon` exports `FileTypeIcon` and `FileIconsProvider`. `name` is a file or folder name, not a path. `folder` and `open` select folder art. Icons inherit the text color by default; wrap an explorer in the provider to use the original colors.

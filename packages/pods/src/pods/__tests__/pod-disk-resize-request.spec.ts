@@ -73,6 +73,46 @@ describe('requestPodDiskResize', () => {
     ])
   })
 
+  it('caps a disk above what a 2 vCPU / 4 GB pod holds at 60 GB', async () => {
+    const { deps, desired, dispatched } = rigOf({
+      row: rowOf({ podActualVcpus: 2, podActualMemoryGb: 4, podDesiredDiskGb: 40 }),
+    })
+
+    const answer = await requestPodDiskResize({ deps, podSessionId: 'pod-a', diskGb: 80 })
+
+    expect(answer).toBe(EPodDiskResizeRequest.Requested)
+    expect(desired).toEqual([{ sessionId: 'pod-a', vcpus: 2, memoryGb: 4, diskGb: 60 }])
+    expect(dispatched[0]?.payload.diskGb).toBe(60)
+  })
+
+  it('asks for nothing when a 2 vCPU / 4 GB pod already has its 60 GB', async () => {
+    const { deps, desired, dispatched } = rigOf({
+      row: rowOf({
+        podActualVcpus: 2,
+        podActualMemoryGb: 4,
+        podDesiredVcpus: 2,
+        podDesiredMemoryGb: 4,
+        podDesiredDiskGb: 60,
+        podSizeGeneration: 7,
+        podAppliedGeneration: 7,
+      }),
+    })
+
+    expect(await requestPodDiskResize({ deps, podSessionId: 'pod-a', diskGb: 80 })).toBe(
+      EPodDiskResizeRequest.AlreadyRequested,
+    )
+    expect(desired).toEqual([])
+    expect(dispatched).toEqual([])
+  })
+
+  it('keeps 80 GB for a pod on a larger shape', async () => {
+    const { deps, desired } = rigOf({ row: rowOf() })
+
+    await requestPodDiskResize({ deps, podSessionId: 'pod-a', diskGb: 80 })
+
+    expect(desired).toEqual([{ sessionId: 'pod-a', vcpus: 4, memoryGb: 16, diskGb: 80 }])
+  })
+
   it('falls back to the desired shape when the pod never reported its actual one', async () => {
     const { deps, desired } = rigOf({
       row: rowOf({

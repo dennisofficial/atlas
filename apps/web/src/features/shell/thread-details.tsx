@@ -5,10 +5,7 @@ import type { ReactNode } from 'react'
 import { Separator } from '@dltech/atlas-ui/components/separator'
 import type { PrStateWire, WireThread } from '@dltech/atlas-wire/web'
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
-import {
-  pullRequestKeyOf,
-  type PullRequestEntry,
-} from '@/features/threads/data/pull-request-entries'
+import { pullRequestKeyOf, type PullRequestEntry } from '@dltech/atlas-session-details'
 import { currentBranchOf, isOutsideGit } from '@/features/threads/data/header-model'
 import { sessionCheckoutsOf } from '@/features/threads/data/session-checkouts'
 import { UNTITLED } from '@/features/threads/data/untitled'

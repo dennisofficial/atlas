@@ -6,11 +6,15 @@ import { useState } from 'react'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@dltech/atlas-ui/components/tooltip'
 
-import type { PullRequestEntry } from '@/features/threads/data/pull-request-entries'
+import {
+  type PullRequestEntry,
+  bellCommandOf,
+  subscriptionOf,
+  type BellCommand,
+} from '@dltech/atlas-session-details'
 
 import { sessionsApi } from '../../data/sessions-api'
 import { useSessionPaneValue } from '../pane-value'
-import { bellCommandOf, subscriptionOf, type BellCommand } from './pull-request-bell-model'
 
 export type BellRun = (args: { sessionId: string; command: BellCommand }) => Promise<void>
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { formatUsd } from '@dltech/atlas-core'
+import { tokenStatsOf, type TokenStats } from '@dltech/atlas-session-details'
 import type { PodStatus } from '@dltech/atlas-wire/web'
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -9,7 +10,7 @@ import { chipStatusOf, podStateLabelOf } from '../../data/pod-chip-model'
 import { useThreadSpend } from '../../data/use-thread-spend'
 import { ThreadPodChip } from '../../thread-pod-chip'
 import { useThreadPanel } from '../thread-panel-context'
-import { tokenStatsOf, turnCountOf, type TokenStats } from './details-model'
+import { turnCountOf } from './details-model'
 
 export function Stat(props: { value: ReactNode; unit: string }) {
   return (

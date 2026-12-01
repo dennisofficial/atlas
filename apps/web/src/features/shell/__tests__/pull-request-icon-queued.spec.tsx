@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import type { PullRequestEntry } from '@/features/threads/data/pull-request-entries'
+import type { PullRequestEntry } from '@dltech/atlas-session-details'
 import { PullRequestIcon } from '../thread-pr-presentation'
 
 const entry = (overrides: Partial<PullRequestEntry>): PullRequestEntry =>

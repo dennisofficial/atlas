@@ -1,10 +1,8 @@
 import { preparedOnOfState, type PreparedOn, type ThreadId } from '@dltech/atlas-core'
 import {
   ESpan,
-  logFieldsOf,
   spanWith,
   EFirstAction,
-  type LogPort,
   type SpanFields,
   type TracePort,
 } from '@dltech/atlas-observability'
@@ -16,6 +14,7 @@ import { SessionRecord } from './record/record-adapter'
 import { RecordCache } from './record/record-cache'
 import type { RecordLoadReport } from './record/record-load-meter'
 import { spawnerOf } from './spawner-of'
+import { StartAttemptsClearer } from './start-attempts-clearer'
 
 type Timed<T> = { value: T; ms: number }
 
@@ -81,7 +80,7 @@ export class TakeOver {
   private readonly startedAt: number
   private trace: TracePort | undefined
   private epoch: number | undefined
-  private cleared = false
+  private readonly startAttempts: StartAttemptsClearer
   private observedAt: number | undefined
   private turnLogged = false
   private configMs = 0
@@ -95,6 +94,11 @@ export class TakeOver {
     private readonly claimMs: number,
   ) {
     this.startedAt = deps.timers.now()
+    this.startAttempts = new StartAttemptsClearer({
+      plane: deps.plane,
+      sessionId: deps.sessionId,
+      log: deps.log,
+    })
   }
 
   async lapped<T>(args: { lap: ETakeoverLap; work: () => Promise<T> }): Promise<T> {
@@ -195,7 +199,7 @@ export class TakeOver {
       appendRetryMs: deps.appendRetryMs,
       nowIso: () => new Date(deps.timers.now()).toISOString(),
       onLeaseLost: args.onLeaseLost,
-      onStepAppended: () => this.forgetFailedStarts(),
+      onStepAppended: () => this.startAttempts.forget({ epoch: this.epoch }),
       views: deps.pluginViews,
       preloaded: cache,
       ...(deps.log === undefined ? {} : { log: deps.log }),
@@ -266,25 +270,6 @@ export class TakeOver {
         branchesMs,
         afterFirstStepMs: this.deps.timers.now() - this.startedAt,
       },
-    })
-  }
-
-  private forgetFailedStarts(): void {
-    if (this.cleared) return
-    this.cleared = true
-    const epoch = this.epoch
-    if (epoch === undefined) return
-    void this.deps.plane
-      .clearStartAttempts({ sessionId: this.deps.sessionId, epoch })
-      .catch((error: unknown) => this.logFault(error))
-  }
-
-  private logFault(error: unknown): void {
-    const log: LogPort | undefined = this.deps.log
-    log?.error({
-      source: 'holder.takeover',
-      message: `clearing the start attempts of ${this.deps.sessionId} failed`,
-      ...logFieldsOf({ error }),
     })
   }
 }

@@ -72,11 +72,17 @@ in the same PR.
     rule into `packages/client` first
   - [ ] 6. Session details, as web's row info popover shows: run status, model, project, branch
     and the session's own pull requests
+- [x] Session Details card: the info button opens a floating card with web's Details sections
+  (usage, pod, todo, pull requests, context files, subscriptions, services, sub-agents and
+  background shells)
 - [ ] Model and effort per session
 - [ ] Changes: diff list and file diffs (`sessions.changes`, `sessions.changeContent`)
-- [ ] Pod controls: sleep, wake, keep awake (`sleepPod`, `wakePod`, `holdPod`)
+- Pod controls
+  - [x] 1. Sleep and wake from the Details card's Pod section
+  - [ ] 2. Keep awake (`holdPod`)
 - [ ] Sub-agents and teammates: open a child session from the transcript
 - [ ] Projects tab
 - [ ] Routines tab
 - [ ] Artifacts tab
-- [ ] Services and previews
+- [x] Services and previews: the Details card lists services with Stop, Restart, Open preview and
+  the service log

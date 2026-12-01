@@ -229,6 +229,7 @@ export const turn = async (args: {
     })
   if (args.refresh !== false) await refresh(args)
   let assembled = args.assembled ?? mainThreadPrompt()
-  for (const hook of hooks?.beforeStep ?? []) assembled = await hook.run({ assembled, trace: [] })
+  for (const hook of hooks?.beforeStep ?? [])
+    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
   return assembled.system.map((block) => block.text)
 }

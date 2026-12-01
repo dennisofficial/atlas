@@ -154,7 +154,7 @@ describe('HookChain', () => {
     })
 
     await chain.beforeTurn({ threadId, projectDirectory: '/repo' })
-    await chain.beforeStep({ assembled, trace: [] })
+    await chain.beforeStep({ assembled, trace: [], signal: new AbortController().signal })
     await chain.beforeRequest({ prompt })
     await chain.onChunk({ chunk: delta })
     await chain.afterTurn({ threadId })
@@ -192,10 +192,31 @@ describe('HookChain', () => {
       ],
     })
 
-    expect(await chain.beforeStep({ assembled, trace: [] })).toEqual({
+    expect(
+      await chain.beforeStep({ assembled, trace: [], signal: new AbortController().signal }),
+    ).toEqual({
       system: [{ text: 'BE BRIEF' }],
       messages: [],
     })
+  })
+
+  it('hands every before-step hook the signal of the step it runs for', async () => {
+    const signals: AbortSignal[] = []
+    const chain = new HookChain({
+      beforeStep: [
+        {
+          name: 'watching',
+          order: observe(0),
+          run: async ({ assembled: given, signal }) => {
+            signals.push(signal)
+            return given
+          },
+        },
+      ],
+    })
+    const turn = new AbortController()
+    await chain.beforeStep({ assembled, trace: [], signal: turn.signal })
+    expect(signals).toEqual([turn.signal])
   })
 
   it('waits for an awaited beforeStep hook past the chain budget, so the step carries its output', async () => {
@@ -222,10 +243,10 @@ describe('HookChain', () => {
       budgetMs: 1,
     })
 
-    expect((await chain.beforeStep({ assembled, trace: [] })).system).toEqual([
-      { text: 'listing' },
-      { text: 'after' },
-    ])
+    expect(
+      (await chain.beforeStep({ assembled, trace: [], signal: new AbortController().signal }))
+        .system,
+    ).toEqual([{ text: 'listing' }, { text: 'after' }])
   })
 
   it('stops at the hook that drops the chunk, leaving the rest unrun', async () => {
@@ -325,7 +346,9 @@ describe('HookChain', () => {
 
     expect(chain.beforeTool).toEqual([])
     expect(chain.afterTool).toEqual([])
-    expect(await chain.beforeStep({ assembled, trace: [] })).toBe(assembled)
+    expect(
+      await chain.beforeStep({ assembled, trace: [], signal: new AbortController().signal }),
+    ).toBe(assembled)
     expect(await chain.beforeRequest({ prompt })).toBe(prompt)
     expect(await chain.onChunk({ chunk: delta })).toBe(delta)
     expect(await chain.beforeTurn({ threadId, projectDirectory: '/repo' })).toEqual([])

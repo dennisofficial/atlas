@@ -30,6 +30,7 @@
     "@dltech/atlas-plugin-skills": "workspace:*",
     "@dltech/atlas-protocol": "workspace:*",
     "@dltech/atlas-schedule": "workspace:*",
+    "@dltech/atlas-session-details": "workspace:*",
     "@dltech/atlas-ui": "workspace:*",
     "@dltech/atlas-wire": "workspace:*",
     "@tanstack/react-query": "^5.105.0",

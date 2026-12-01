@@ -105,7 +105,11 @@ describe('the turn starts from recorded plugin resources', () => {
     const started = Date.now()
     await chain.beforeTurn({ threadId: THREAD, projectDirectory: DIRECTORY })
     const hookMs = Date.now() - started
-    const first = await chain.beforeStep({ assembled: BASE, trace: [] })
+    const first = await chain.beforeStep({
+      assembled: BASE,
+      trace: [],
+      signal: new AbortController().signal,
+    })
 
     expect(mishaps).toEqual([])
     expect(hookMs).toBeGreaterThanOrEqual(LOAD_MS)
@@ -136,7 +140,11 @@ describe('the turn starts from recorded plugin resources', () => {
     const started = Date.now()
     await chain.beforeTurn({ threadId: THREAD, projectDirectory: DIRECTORY })
     const hookMs = Date.now() - started
-    const first = await chain.beforeStep({ assembled: BASE, trace: [] })
+    const first = await chain.beforeStep({
+      assembled: BASE,
+      trace: [],
+      signal: new AbortController().signal,
+    })
 
     expect(mishaps).toEqual([])
     expect(hookMs).toBeLessThan(BUDGET_MS)

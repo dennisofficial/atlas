@@ -10,8 +10,10 @@ frontmatter. The model sees the model-invocable skills in its system prompt and 
 - The skills catalogue: repo skills under `.agents/skills`, cloud skills from the `Skills` setting
   and the built-in skills compiled into this package.
 - The listing of model-invocable skills in the system prompt, before each step.
-- The skill suggestion on a turn's first step: at most one skill named to the model, scored by the
-  classifier role.
+- The skill suggestion for a turn's prompt: at most one skill named to the model, scored by the
+  classifier role. The first step starts the classifier in the background and does not wait for it.
+  The first step of the same turn that finds the answer ready shows it. An answer that is not ready
+  when the turn ends is dropped.
 - The `skills-changed` event, and the pure code that parses, validates, orders and renders skills.
 
 ## Does not own

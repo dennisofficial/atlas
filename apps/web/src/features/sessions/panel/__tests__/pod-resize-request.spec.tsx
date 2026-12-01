@@ -10,8 +10,9 @@ import {
   podResizeSettledBy,
   podSectionWithRequestOf,
   type PodResizeRequest,
-} from '../details/pod-resize-request'
-import { PodPaneSection, podSectionViewOf } from '../details/pod-section'
+  podSectionViewOf,
+} from '@dltech/atlas-session-details'
+import { PodPaneSection } from '../details/pod-section'
 import { usePodResizeRequest } from '../details/use-pod-resize-request'
 
 beforeAll(() => {

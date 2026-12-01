@@ -248,7 +248,7 @@ export const setSessionPodDesiredIn = async (params: {
   sessionId: string
   vcpus: number
   memoryGb: number
-  diskGb?: number | undefined
+  diskGb?: number | null | undefined
   generation: number
 }): Promise<boolean> => {
   const changed = await params.tx.orm.public.Session.where({

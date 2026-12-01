@@ -1,5 +1,6 @@
 import {
   AGENT37_POD_SHAPES,
+  agent37MaxDiskGbOf,
   agent37ShapeOfVcpus as agent37PodShapeOfVcpus,
   podShapeOfSetting,
   type PodShape,
@@ -32,10 +33,12 @@ export const agent37ShapeOfSetting = (args: {
 export const grownDiskOf = (args: {
   current: number | undefined
   wanted: number | undefined
+  maxGb?: number | undefined
 }): number | undefined => {
   if (args.wanted === undefined) return undefined
-  if (args.current !== undefined && args.current >= args.wanted) return undefined
-  return args.wanted
+  const wanted = args.maxGb === undefined ? args.wanted : Math.min(args.wanted, args.maxGb)
+  if (args.current !== undefined && args.current >= wanted) return undefined
+  return wanted
 }
 
 export const AGENT37_HOST_MOVE_BUDGET_MS = 45 * 60_000
@@ -58,7 +61,11 @@ export const resizeAgent37Instance = async (args: {
   const instance = await settleAgent37Instance({ client, id: instanceId, log })
   const cpu = args.shape.vcpus
   const memory = args.shape.memoryGb
-  const disk = grownDiskOf({ current: instance.resources?.disk, wanted: args.diskGb })
+  const disk = grownDiskOf({
+    current: instance.resources?.disk,
+    wanted: args.diskGb,
+    maxGb: agent37MaxDiskGbOf(args.shape),
+  })
   const cpuAtTarget = instance.resources?.cpu === cpu
   const memoryAtTarget = instance.resources?.memory === memory
   if (cpuAtTarget && memoryAtTarget && disk === undefined) return 'unchanged'
