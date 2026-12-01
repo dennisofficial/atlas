@@ -77,6 +77,8 @@ only what it can rebuild or drop.
   resets resources when the daemon boot changes, and disposes them on runtime close or teardown.
   Thread aborts do not stop these resources; durable facts still belong in the record.
 - `SessionRuntime.hooks`: session-owned hooks (the access notice), merged into the plugin hook chain.
+- `SessionRuntime.env`: the environment variables the host adds to an `exec` op, to each `git` call
+  and to `ctx.env()` in a plugin, such as the session's git credentials.
 - `placeContextFiles`, `contextFilesPlacerOf`, `CONTEXT_FILES_PLACED_MARKER`: write the files a
   spawner attached into the context folder of a session, once per sandbox, before its first turn.
   The marker file in the session folder records the placement, so a host takeover never writes
@@ -121,12 +123,12 @@ only what it can rebuild or drop.
   reads in pages of 250 events, folds in slices of 500 and yields to the event loop between them,
   and hashes with `node:crypto`. A history edit reloads the state (`reloadAfterEdit`). Hosts keep
   nothing across a turn: there is no resume cache.
-  `RecordCache.loadMeasured` also returns a `RecordLoadReport`: the load path
-  (`ERecordLoadPath`: cold, checkpoint, checkpoint-older), the checkpoint sequence, suffix and
-  window events, and the time spent reading, decoding, folding, fetching blobs and reading the
-  head. The take-over span reports it as `record*Ms` timings and `record*` fields.
-- `CheckpointWriter`: written by `SessionRecord` at a threshold, at turn end, at drain and before
-  an idle release; single-flight, capped on flush, never inside an append.
+  `RecordCache.loadMeasured` also answers a load report: the load path (cold, checkpoint or
+  checkpoint-older), the checkpoint sequence, the suffix and window events, and the time spent
+  reading, decoding, folding, fetching blobs, rebuilding and reading the head. The take-over span
+  reports it as `record*Ms` timings and `record*` fields.
+- `SessionRecord.checkpoint()`: writes the thread's `ThreadCheckpoint` rows at a threshold, at turn
+  end, at drain and before an idle release; single-flight, capped on flush, never inside an append.
 - `RecordOnceLedger`: the `OnceLedger` backed by the record cache.
 - `PictureStore`, `storePictures`: move a tool result's pictures into the media store at append,
   so the event holds a `MediaPart`; one the store does not take becomes `[picture not kept: …]`.
@@ -150,8 +152,8 @@ only what it can rebuild or drop.
   `HostBus.panelHoldMs` reads another host's hold, so a claim keeps a panel already beating.
 - `HostBus.onCloudChanged`: an announcement that a cloud setting of a session changed outside its
   turn, such as an approved MCP sign-in. A holder that holds the session reloads the resources of
-  that setting at once and starts no turn. A session no host holds picks the change up at its next
-  turn start, through the settings versions.
+  that setting at once, when the pod is ready, and starts no turn. A session no host holds picks
+  the change up at its next turn start, through the settings versions.
 
 ### Route a pod call to its holder
 

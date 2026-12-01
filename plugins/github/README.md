@@ -84,7 +84,8 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 `target` is a pull request reference or a workflow run reference. Leave it out when the provider
 works the target out from the session. A blank `github.workflow-run` target names the newest run
 of the pushed commit. A target that already reached its end (a merged or closed pull request, a
-finished run) gets its final notice at once, the subscription ends, and the reply names that state. `events`
+finished run) gets its final notice at once, the subscription ends, and the reply names that state. Every
+`github.workflow-run` subscription ends after its one notice, whether it names a run or a selector. `events`
 keeps only the named filters.
 
 ### Refuse a CI watch

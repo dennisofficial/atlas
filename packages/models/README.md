@@ -70,8 +70,9 @@ package.
 - `CodexModelsCatalogue`: reads the model list of the Codex backend for a ChatGPT login, and caches
   it for `CODEX_MODELS_TTL_MS`. It has `cards()`, `refresh()`, `subscribe`, `version()` and
   `lastError()`.
-- `codexCatalogueFor({ login, ports, clientVersion })`: builds a `CodexModelsCatalogue`. `ports` is
-  a `CodexModelsPorts`: `fetch`, `cache` (`read` and `write` of one string), `now` and `identityOf`.
+- `codexCatalogueFor({ login, ports, clientVersion })`: builds a `CodexModelsCatalogue`. `login` is
+  a function that reads the current ChatGPT login. `ports` is a `CodexModelsPorts`: `fetch`, `cache`
+  (`read` and `write` of one string), `now` and `identityOf`.
 - `CODEX_VERSION`: the `openai/codex` client version that the catalogue request sends.
 - `defaultModelId({ offered, personalId })`: picks the default model of a surface. It prefers the
   personal model, then `SHIPPED_DEFAULT_REF`, then the first reachable model.

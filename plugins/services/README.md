@@ -74,7 +74,7 @@ its roster and its preview URLs.
 
 ### The core and client slots
 
-`servicesCoreSlots` gives the `service-ready` and `previews-ready` events, the `services` view and one command:
+`servicesCoreSlots` gives the `service-ready` and `previews-ready` events, the `services` view, the `openServicesView` host view and one command:
 
 | Command    | Arguments              | What it does                                                                     |
 | ---------- | ---------------------- | -------------------------------------------------------------------------------- |

@@ -66,9 +66,9 @@ read it.
   finish a flow with a `code`, and poll an attempt. A poll answers `EProviderSignInPoll`
   `pending`, `expired` or `complete` with the account.
 - `mcpOauthBeginInputSchema`, `mcpOauthBeginResultSchema`: begin the OAuth sign-in of an MCP server.
-  `surface` (`EMcpOauthReturnSurface`) and `screen` (`mcpOauthScreenSchema`) name where the browser
-  returns. The result is a `redirect` with `authorizationUrl`, `connected` (the server already holds
-  a working grant), or `unsupported`.
+  `surface` (`EMcpOauthReturnSurface`, `web` or `desktop` on this input) and `screen`
+  (`mcpOauthScreenSchema`) name where the browser returns. The result is a `redirect` with
+  `authorizationUrl`, `connected` (the server already holds a working grant), or `unsupported`.
 - `mcpOauthBeginForSessionInputSchema`: begin the sign-in of a session's MCP server by name, from
   a transcript card. It takes `sessionId`, `server`, and optionally `surface`
   (`EMcpOauthReturnSurface`: `web`, `desktop`, `ios` or `tui`) and the loopback `port` of a
@@ -77,6 +77,9 @@ read it.
   each with an `EMcpOauthGrantStatus`: `connected`, `expired` or `none`.
 - `mcpOauthAccessInputSchema`, `mcpOauthAccessResultSchema`: the access token for a server url, or
   `needs-auth`. `rejectedAccessToken` names a token that the server refused.
+- `mcpServerSchema`, `mcpServerIconSchema`, `McpServerIconWire`: a configured MCP server, with its
+  optional `icon`: a `light` and a `dark` url. `lightEdge` or `darkEdge` is true when that variant
+  nearly blends into the page, and the surface draws an edge around it.
 - `modelsResponseSchema`: the model list of the providers, with the live error.
 - `classifierTestOutputSchema`: the outcome of a classifier connection test, a pass with its model
   and duration or a fault with its detail.

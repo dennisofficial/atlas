@@ -14,7 +14,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
   that feeds them.
 - Repository tracking: hook lifecycle, the refresh queue, the poll sweeper, and the request budget
   that keeps under GitHub's rate limit.
-- Subscriptions of a thread to a repository or a pull request, and the frames that reach a client.
+- Subscriptions of a thread to a repository, a pull request or a workflow run, and the frames that
+  reach a client.
 - Check annotations, review-comment excerpts, and branch protection reads.
 
 ## Does not own
@@ -72,6 +73,9 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
   hook.
 - `GithubSubscriptionsService` subscribes a thread to a pull request or a branch, and writes the
   target's current state.
+- `recordWorkflowRunFinished({ payload })` gives each workflow-run subscription the completed run
+  that matches it, and ends that subscription. The notice carries `subscriptionEnded: true`. A
+  selector takes the first run that is not cancelled and that covers its pinned commit.
 - `GithubSubscriptionTargetStates` reads the current state of a subscription target, and
   `githubAppTargetStatesOf({ appId, appPrivateKey })` builds it from the App credentials.
 - `prStreamFrames` turns a fan-out attachment into the frames of a PR stream, and

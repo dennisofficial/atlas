@@ -6,8 +6,8 @@ decides nothing.
 
 ## Owns
 
-- The session view model: pull requests, subscriptions, shells, services, crew, previews, plan,
-  context and spend, read from one `SessionViewOutput`.
+- The session view model: pull requests, subscriptions, shells, services, crew, previews, MCP
+  server icons, plan, context and spend, read from one `SessionViewOutput`.
 - The pull request entry, its row, its checks tally and its bell command.
 - The subscription rows and the labels that present them.
 - The usage summary: spend, sandbox cost, elapsed time, tokens and cache hit rate.
@@ -25,8 +25,9 @@ decides nothing.
 - Tailwind classes, icons and DOM. The surface owns every pixel.
 - The thread-based pull request builders. They read `WireThread` from `@dltech/atlas-wire/web`, and
   stay in `apps/web`.
-- The plugin views themselves. `@dltech/atlas-plugin-crew`, `-services`, `-sessions`, `-shells` and
-  `-github` own them. This package composes their client views.
+- The plugin views themselves. `@dltech/atlas-plugin-crew`, `-services`, `-sessions`, `-shells`,
+  `-mcp` and `-github` own them. This package composes their client views. `-mcp` also owns the
+  server icons, which `mcpIconsOfView` reads from a view.
 
 ## Entry points
 
@@ -42,6 +43,8 @@ decides nothing.
   gives the empty model.
 - `pullRequestEntryOf`, `rowPullRequestEntryOf`: a `PullRequestEntry` from a linked pull request or
   from a sessions list row.
+- `mcpIcons` on the `SessionViewModel`: a `McpServerIcon` for each server that has one, keyed by the
+  name the roster gives the server. A surface passes it to a mark that draws an icon or a letter.
 - `contextOfView`: the context meter, or `null` when the window is unknown.
 - `orderedShellRows`, `orderedServiceRows`, `groupedServiceRows`: running first, newest first, and
   one row per declared service.

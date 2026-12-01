@@ -68,7 +68,7 @@ a higher out-of-memory score. `apps/daemon` calls it.
 - `preludeScript({ policy, boxNonce })`: the shell script, or `null` when there is nothing to
   apply. It creates the box `w-<pid>-<boxNonce>` and joins it only when it created it.
 - `demotedCommand({ cmd, cwd?, env?, policy, boxNonce })`: the command, wrapped when a prelude
-  exists.
+  exists. It stays unwrapped when the executable does not resolve on `PATH`.
 - `workloadCommand({ cmd, cwd?, env? })`: the same, with the policy of the current process and a
   new nonce. It returns `{ cmd, boxNonce }`. Keep the nonce to find the box later.
 - `sandboxWorkloadsEnabled(env)`: true when `ATLAS_SANDBOX_WORKLOADS` is `1`.

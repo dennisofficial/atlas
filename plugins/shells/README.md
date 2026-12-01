@@ -70,7 +70,7 @@ its roster view.
 `shell_output` marks a shell that waits for input and sends the `background-shell-awaiting-input`
 notice.
 
-`shellsCoreSlots` gives the `shells` view and one command:
+`shellsCoreSlots` gives the `shells` view, the `openShellsView` host view and one command:
 
 | Command       | Argument | What it does                                                          |
 | ------------- | -------- | --------------------------------------------------------------------- |

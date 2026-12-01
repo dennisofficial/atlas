@@ -9,12 +9,14 @@ Gives a thread its sub-agents and its git worktrees. The main thread starts a su
 - The five built-in agent types `general-purpose`, `explore`, `researcher`, `builder` and `reviewer`, each with its prompt contract.
 - The agent types that a repository defines in `.agents/agents/*.md`. Each file needs a `description` and a prompt body.
 - The `crew` view: one row for each sub-agent of the session.
-- The `worktree-entered` and `worktree-exited` event drafts that the worktree tools make.
+- The `crew-worktree-track` hook, which turns the output of the worktree tools into the
+  `worktree-entered` and `worktree-exited` events.
 
 ## Does not own
 
 - Sub-agent execution and the child thread. The `PodCrew` port carries it; `packages/host` runs it.
 - The worktree operations. The `PodWorktrees` port carries them; `packages/host` runs them.
+- The `worktree-entered` record of a sub-agent that `agent_spawn` put in a worktree. `packages/host` appends it to the sub-agent's thread.
 - The display of the `crew` view. A client draws it.
 
 ## Entry points
@@ -60,7 +62,7 @@ at once, and the group stays open. A teammate never joins a group.
 
 Do not report or fix the early wake when a sibling registers late. The loop dispatches the tool
 calls of a step only after the response is complete, and it runs the `agent_spawn` calls of one
-step in parallel. A member that ends before a sibling is in the `CrewRoom` wakes you early. For
+step in parallel. A member that ends before a sibling is in the group wakes you early. For
 this, the member must finish a full model turn while the sibling creates its thread or worktree.
 The result is one extra wake, and no ending is lost. This is accepted behavior.
 
