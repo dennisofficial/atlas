@@ -128,7 +128,7 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
         withView: true,
         timings: stale,
       })
-      expect(digest?.view).toBeNull()
+      expect(digest?.view?.primaryBranch).toBe('feat')
       expect(stale.staleRows).toBe(1)
       expect(stale.phases.digestRowsMs).toBeGreaterThanOrEqual(0)
       expect(stale.phases.threadsMs).toBeGreaterThanOrEqual(0)
@@ -190,7 +190,7 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
         timings,
       })
 
-      expect(digest?.view).toBeNull()
+      expect(digest?.view?.primaryBranch).toBe('feat')
       expect(timings.staleRows).toBe(1)
       const listing = traced.transactions.filter((calls) => calls.includes('listSessionDigests'))
       expect(listing.length).toBe(1)
