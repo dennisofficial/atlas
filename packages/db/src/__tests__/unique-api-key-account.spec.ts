@@ -105,7 +105,7 @@ describe('unique api-key account migration', () => {
     await lane.connect()
     await lane.query(`DROP DATABASE IF EXISTS ${quoteIdent(DATABASE)} WITH (FORCE)`)
     await lane.end()
-  })
+  }, 60_000)
 
   it('keeps the newest row even when the active pointer names an older one', async () => {
     const ids = await idsOf()

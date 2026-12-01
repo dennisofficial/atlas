@@ -110,7 +110,7 @@ describe('access grants backfill migration', () => {
     await lane.connect()
     await lane.query(`DROP DATABASE IF EXISTS ${quoteIdent(DATABASE)} WITH (FORCE)`)
     await lane.end()
-  })
+  }, 60_000)
 
   const grantsOf = async (table: 'UserAccessGrant' | 'ProjectAccessGrant') =>
     (
