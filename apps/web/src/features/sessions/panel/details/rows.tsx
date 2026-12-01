@@ -47,7 +47,8 @@ export function Row(props: {
     'group relative grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 py-1',
     (props.actions !== undefined || props.onSelect !== undefined) &&
       cn('-mx-1.5 w-[calc(100%+0.75rem)] px-1.5', ROW_SURFACE),
-    props.selected && 'bg-muted text-foreground dark:bg-muted/50',
+    props.selected &&
+      'bg-accent font-medium text-foreground hover:bg-accent focus-within:bg-accent dark:hover:bg-accent dark:focus-within:bg-accent',
   )
   const leading = (
     <span className="flex h-4 items-center justify-center text-muted-foreground">
