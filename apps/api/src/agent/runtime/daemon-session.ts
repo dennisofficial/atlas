@@ -14,6 +14,7 @@ import type {
   SandboxProvider,
   SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
+import { WakeFailedError, type WakeFailureReport } from '@dltech/atlas-pods/sandbox/wake-failure'
 import type { PrepareSteps } from './prepare-steps'
 import { podOriginOf } from './pod-origin'
 import { rewakingConnector } from './rewaking-connector'
@@ -28,6 +29,8 @@ export type DaemonSession = {
 
 export type WakeReport = { endpoint: DaemonEndpoint; wakeMs: number }
 
+export type WakeFailure = { report: WakeFailureReport; wakeMs: number }
+
 export const daemonSessionOf = (args: {
   sessionId: string
   epoch: number
@@ -37,6 +40,7 @@ export const daemonSessionOf = (args: {
   memoryGb?: number | undefined
   diskGb?: number | undefined
   onWake?: ((report: WakeReport) => Promise<void>) | undefined
+  onWakeFailed?: ((failure: WakeFailure) => void) | undefined
   onWakeStarted?: ((wake: Promise<DaemonEndpoint>) => void) | undefined
   onHello?: ((hello: { restart: boolean }) => void) | undefined
   daemonSecret: string
@@ -70,13 +74,23 @@ export const daemonSessionOf = (args: {
   }
   const wakeOnce = async (): Promise<DaemonEndpoint> => {
     const startedAt = args.timers.now()
-    const endpoint = await args.provider.wake({
-      target: args.target,
-      signal: args.signal,
-      ...(args.vcpus === undefined ? {} : { vcpus: args.vcpus }),
-      ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),
-      ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
-    })
+    const endpoint = await args.provider
+      .wake({
+        target: args.target,
+        signal: args.signal,
+        ...(args.vcpus === undefined ? {} : { vcpus: args.vcpus }),
+        ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),
+        ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
+      })
+      .catch((error: unknown) => {
+        if (error instanceof WakeFailedError) {
+          args.onWakeFailed?.({
+            report: error.report,
+            wakeMs: Math.max(0, args.timers.now() - startedAt),
+          })
+        }
+        throw error
+      })
     current = endpoint
     if (origin !== EPodOrigin.Created) origin = podOriginOf(endpoint.start)
     versionDeferred = endpoint.daemonVersionDeferred === true

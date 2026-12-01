@@ -28,6 +28,9 @@ export const isSessionWorking = (status: Status): boolean =>
 export const isTurnRunning = (status: Status): boolean =>
   status !== undefined && sessionActivityOf(status.state) === ESessionActivity.Turn
 
+export const isWakingSandbox = (status: Status): boolean =>
+  status?.state === ESessionStatus.WaitingForSandbox && status.reason === SANDBOX_WAKE_REASON
+
 export const isSessionFailed = (status: Status): boolean =>
   status !== undefined && FAILED.has(status.state)
 

@@ -9,7 +9,13 @@ import {
   type Agent37InstanceIds,
 } from './agent37-instances'
 
-export type Agent37Resolved = { instanceId: string; sandboxName: string; created: boolean }
+export type Agent37Resolved = {
+  instanceId: string
+  sandboxName: string
+  created: boolean
+  createCallMs?: number
+  createRunningMs?: number
+}
 
 export const resolveAgent37Instance = async (args: {
   target: SandboxTarget
@@ -20,6 +26,7 @@ export const resolveAgent37Instance = async (args: {
   token: (sandboxName: string) => string
   budgetMs: number
   signal: AbortSignal
+  monotonicNow?: (() => number) | undefined
   vcpus?: number | undefined
   memoryGb?: number | undefined
   diskGb?: number | undefined
@@ -30,6 +37,8 @@ export const resolveAgent37Instance = async (args: {
   const sandboxName = agent37InstanceNameOf(podSessionId)
   const known = await args.instances.find({ podSessionId })
   if (known !== null) return { instanceId: known, sandboxName, created: false }
+  const now = args.monotonicNow ?? (() => performance.now())
+  const creatingAt = now()
   const instance = await client.create(
     agent37CreateBodyOf({
       env: args.env,
@@ -42,6 +51,7 @@ export const resolveAgent37Instance = async (args: {
       ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
     }),
   )
+  const createdAt = now()
   args.log?.(`agent37 created instance ${instance.id} for ${podSessionId}`)
   await args.instances.remember({ podSessionId, instanceId: instance.id })
   await waitForAgent37Instance({
@@ -51,9 +61,16 @@ export const resolveAgent37Instance = async (args: {
     signal: args.signal,
     ...(args.log === undefined ? {} : { log: args.log }),
   })
+  const runningAt = now()
   args.signal.throwIfAborted()
   const readAt = new Date().toISOString()
   const declared = await client.get({ id: instance.id })
   await args.instances.seedStatus({ podSessionId, status: declared.status, at: readAt })
-  return { instanceId: instance.id, sandboxName, created: true }
+  return {
+    instanceId: instance.id,
+    sandboxName,
+    created: true,
+    createCallMs: Math.max(0, createdAt - creatingAt),
+    createRunningMs: Math.max(0, runningAt - createdAt),
+  }
 }

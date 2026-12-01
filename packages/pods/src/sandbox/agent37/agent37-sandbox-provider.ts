@@ -2,8 +2,8 @@ import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
-import type { RetryPolicy } from '../constants'
-import { abortedWake, WAKE_DEADLINE_MS } from '../wake-deadline'
+import { WAKE_DEADLINE_MS } from '../wake-deadline'
+import { EWakeStage } from '../wake-failure'
 import {
   SandboxProvider,
   EPodStart,
@@ -15,46 +15,31 @@ import {
   type SandboxTarget,
 } from '../sandbox-provider'
 
-import type { Agent37DaemonBundle } from './agent37-daemon'
 import { verifyAgent37Daemon } from './agent37-daemon-verify'
-import { agent37EndpointOf } from './agent37-endpoint'
+import { agent37SeededEndpointOf } from './agent37-endpoint'
 import { resolveAgent37Instance } from './agent37-resolve'
 import { listAgent37Instances, removeAgent37Pod, sleepAgent37Pod } from './agent37-instance-sweep'
-import { agent37StartOf, readyAgent37Instance } from './agent37-lifecycle'
+import {
+  agent37StartOf,
+  readyAgent37Instance,
+  type Agent37RunningReport,
+} from './agent37-lifecycle'
 import { resizeAgent37Instance } from './agent37-resize'
 import { agent37ResizeProbe } from './agent37-resize-state'
-import {
-  agent37InstanceNameOf,
-  type Agent37Env,
-  type Agent37InstanceIds,
-} from './agent37-instances'
+import { agent37InstanceNameOf } from './agent37-instances'
+import type { Agent37SandboxProviderArgs } from './agent37-provider-args'
 import { liveAgent37Client, type Agent37Client } from './agent37-client'
-import type { Agent37Instance } from './agent37-types'
+import { startRetryCountingOf, wakeStagesOf } from './agent37-wake-stages'
 import {
   agent37WakeClientOf,
-  capacityMessageOf,
-  unavailable,
-  wakeDetailOf,
+  agent37AbortedWakeOf,
+  wakeErrorOf,
   wakeProgressOf,
   type WakeProgress,
 } from './agent37-wake'
 
 export class Agent37SandboxProvider extends SandboxProvider {
-  constructor(
-    private readonly args: {
-      env: Agent37Env
-      daemonBundle: Agent37DaemonBundle
-      daemonBundleUrl: string
-      daemonSecret: string
-      instances: Agent37InstanceIds
-      client?: Agent37Client | undefined
-      fetch?: typeof fetch | undefined
-      retry?: RetryPolicy | undefined
-      wakeDeadlineMs?: number | undefined
-      monotonicNow?: (() => number) | undefined
-      log?: ((line: string) => void) | undefined
-    },
-  ) {
+  constructor(private readonly args: Agent37SandboxProviderArgs) {
     super()
   }
 
@@ -130,14 +115,15 @@ export class Agent37SandboxProvider extends SandboxProvider {
         fetch: this.args.fetch,
         retry: this.args.retry,
       })
-    const waking = this.wakeWithin({ ...args, signal, client, progress })
+    const waking = this.wakeWithin({ ...args, signal, client, progress, startedAt })
     waking.catch(() => undefined)
     return Promise.race([
       waking,
-      abortedWake({
+      agent37AbortedWakeOf({
         signal,
         caller: args.signal,
-        detail: () => wakeDetailOf({ progress, elapsedMs: now() - startedAt }),
+        progress,
+        elapsedMs: () => now() - startedAt,
       }),
     ])
   }
@@ -146,10 +132,14 @@ export class Agent37SandboxProvider extends SandboxProvider {
     args: Parameters<SandboxProvider['wake']>[0] & {
       client: Agent37Client
       progress: WakeProgress
+      startedAt: number
     },
   ): Promise<DaemonEndpoint> {
     const sessionId = args.target.sandboxSessionId
-    const { client } = args
+    const { progress } = args
+    const now = this.args.monotonicNow ?? (() => performance.now())
+    const counting = startRetryCountingOf({ client: args.client, progress })
+    const { client } = counting
     try {
       const resolved = await resolveAgent37Instance({
         ...args,
@@ -158,13 +148,13 @@ export class Agent37SandboxProvider extends SandboxProvider {
         daemonBundleUrl: this.args.daemonBundleUrl,
         token: (sandboxName) => this.tokenOf(sandboxName),
         budgetMs: this.wakeDeadlineMs,
+        monotonicNow: now,
         log: this.args.log,
       })
-      args.progress.instanceId = resolved.instanceId
-      const now = this.args.monotonicNow ?? (() => performance.now())
-      let instanceStartMs = 0
+      progress.instanceId = resolved.instanceId
+      progress.stage = EWakeStage.Instance
+      let running: Agent37RunningReport | undefined
       let runningAt = now()
-      let read: { instance: Agent37Instance; readAt: string } | undefined
       const ready = await readyAgent37Instance({
         client,
         id: resolved.instanceId,
@@ -172,54 +162,57 @@ export class Agent37SandboxProvider extends SandboxProvider {
         signal: args.signal,
         monotonicNow: now,
         onRunning: (report) => {
-          instanceStartMs = report.instanceStartMs
+          running = report
           runningAt = now()
-          read = { instance: report.instance, readAt: report.readAt }
         },
         log: this.args.log,
       })
+      progress.stage = EWakeStage.Daemon
       const daemonVersionDeferred =
         !resolved.created && (ready === EPodStart.Woke || ready === EPodStart.Running)
       const repairedLater = daemonVersionDeferred
         ? false
         : await this.ensureDaemon({ ...args, instanceId: resolved.instanceId })
       const daemonReadyMs = daemonVersionDeferred ? 0 : Math.max(0, now() - runningAt)
-      if (read === undefined || ready === EPodStart.Repaired || repairedLater) {
-        const instance = await client.get({ id: resolved.instanceId })
-        read = { instance, readAt: new Date().toISOString() }
-      }
+      const read =
+        running === undefined || ready === EPodStart.Repaired || repairedLater
+          ? {
+              instance: await client.get({ id: resolved.instanceId }),
+              readAt: new Date().toISOString(),
+            }
+          : running
+      progress.stage = EWakeStage.Endpoint
       const { instance, readAt } = read
-      const [, endpoint] = await Promise.all([
-        resolved.created
-          ? undefined
-          : this.args.instances.seedStatus({
-              podSessionId: sessionId,
-              status: instance.status,
-              at: readAt,
-            }),
-        agent37EndpointOf({
-          client,
-          instanceId: resolved.instanceId,
-          token: this.tokenOf(resolved.sandboxName),
-          sandboxName: resolved.sandboxName,
-          start: agent37StartOf({ created: resolved.created, ready, repairedLater }),
-          ...(instance.resources?.cpu === undefined ? {} : { vcpus: instance.resources.cpu }),
-          ...(instance.resources?.memory === undefined
-            ? {}
-            : { memoryGb: instance.resources.memory }),
-          ...(instance.resources?.disk === undefined ? {} : { diskGb: instance.resources.disk }),
-        }),
-      ])
+      const endpoint = await agent37SeededEndpointOf({
+        client,
+        instances: this.args.instances,
+        podSessionId: sessionId,
+        resolved,
+        token: this.tokenOf(resolved.sandboxName),
+        start: agent37StartOf({ created: resolved.created, ready, repairedLater }),
+        instance,
+        readAt,
+      })
       return {
         ...endpoint,
-        stages: { instanceStartMs, daemonReadyMs },
+        stages: wakeStagesOf({
+          resolved,
+          instance: running,
+          daemonReadyMs,
+          startRetries: counting.startRetries(),
+          retries: progress.attempts,
+        }),
         ...(daemonVersionDeferred ? { daemonVersionDeferred } : {}),
       }
     } catch (error) {
       if (error instanceof SandboxUnavailableError) throw error
-      const capacity = capacityMessageOf(error)
-      if (capacity !== undefined) throw new SandboxUnavailableError(capacity)
-      throw unavailable({ sessionId, error })
+      throw wakeErrorOf({
+        error,
+        sessionId,
+        progress,
+        elapsedMs: now() - args.startedAt,
+        aborted: args.signal.aborted,
+      })
     }
   }
 
@@ -248,9 +241,8 @@ export class Agent37SandboxProvider extends SandboxProvider {
     shape: PodShape
     diskGb?: number | undefined
   }): Promise<PodResizeOutcome> {
-    const podSessionId = args.target.sandboxSessionId
-    const instanceId = await this.args.instances.find({ podSessionId })
-    if (instanceId === null) return 'absent'
+    const instanceId = await this.instanceIdOf(args)
+    if (instanceId === undefined) return 'absent'
     return resizeAgent37Instance({
       client: this.clientOf(args.target.credentials.apiKey),
       instanceId,
@@ -270,26 +262,24 @@ export class Agent37SandboxProvider extends SandboxProvider {
   }
 
   async keepAlive(args: { target: SandboxTarget; until: number }): Promise<void> {
-    const instanceId = await this.args.instances.find({
-      podSessionId: args.target.sandboxSessionId,
-    })
-    if (instanceId === null) return
+    const instanceId = await this.instanceIdOf(args)
+    if (instanceId === undefined) return
     await this.clientOf(args.target.credentials.apiKey).exec({ id: instanceId, command: 'true' })
   }
 
   async delete(args: { target: SandboxTarget }): Promise<void> {
+    const client = this.clientOf(args.target.credentials.apiKey)
+    const podSessionId = args.target.sandboxSessionId
     await removeAgent37Pod({
-      client: this.clientOf(args.target.credentials.apiKey),
+      client,
       instances: this.args.instances,
-      podSessionId: args.target.sandboxSessionId,
-      ...(this.args.log === undefined ? {} : { log: this.args.log }),
+      podSessionId,
+      log: this.args.log,
     })
   }
 
   async list(args: { credentials: SandboxCredentials }): Promise<readonly SandboxListing[]> {
-    return listAgent37Instances({
-      client: this.clientOf(args.credentials.apiKey),
-      ...(this.args.log === undefined ? {} : { log: this.args.log }),
-    })
+    const client = this.clientOf(args.credentials.apiKey)
+    return listAgent37Instances({ client, log: this.args.log })
   }
 }

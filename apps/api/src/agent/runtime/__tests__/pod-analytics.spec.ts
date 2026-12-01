@@ -4,7 +4,9 @@ import type { ProductAnalytics, ProductAnalyticsProperties } from '@dltech/atlas
 
 import { EPodStart } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 
-import { daemonRestartedOf, podAnalyticsOf, podStartedOf } from '../pod-analytics'
+import { EWakeFailure, EWakeStage } from '@dltech/atlas-pods/sandbox/wake-failure'
+
+import { daemonRestartedOf, podAnalyticsOf, podStartedOf, podWakeFailedOf } from '../pod-analytics'
 
 type Captured = { userId: string; event: string; properties?: ProductAnalyticsProperties }
 
@@ -75,6 +77,40 @@ describe('podStartedOf', () => {
     })
   })
 
+  it('includes the start, running, settle, create and retry stage timings', () => {
+    expect(
+      podStartedOf({
+        start: EPodStart.Created,
+        sessionId: 'session-1',
+        wakeMs: 9_000,
+        stages: {
+          instanceStartMs: 4_000,
+          daemonReadyMs: 500,
+          settleWaitMs: 20,
+          startCallMs: 3_000,
+          startRetries: 3,
+          runningWaitMs: 1_000,
+          createCallMs: 2_000,
+          createRunningMs: 1_500,
+          retries: 4,
+        },
+      })?.properties,
+    ).toEqual({
+      reason: EPodStart.Created,
+      session_id: 'session-1',
+      wake_ms: 9_000,
+      instance_start_ms: 4_000,
+      daemon_ready_ms: 500,
+      settle_wait_ms: 20,
+      start_call_ms: 3_000,
+      start_retries: 3,
+      running_wait_ms: 1_000,
+      create_call_ms: 2_000,
+      create_running_ms: 1_500,
+      retries: 4,
+    })
+  })
+
   it('stays quiet for a pod that was already running or reported nothing', () => {
     const base = { sessionId: 'session-1', wakeMs: 5 }
     expect(podStartedOf({ ...base, start: EPodStart.Running })).toBeUndefined()
@@ -88,5 +124,54 @@ describe('daemonRestartedOf', () => {
       event: 'pod_started',
       properties: { reason: 'daemon_restart', session_id: 'session-1' },
     })
+  })
+})
+
+describe('podWakeFailedOf', () => {
+  const report = {
+    reason: EWakeFailure.Deadline,
+    stage: EWakeStage.Instance,
+    instanceId: 'inst-1',
+    elapsedMs: 300_000,
+    retries: 60,
+    lastStatus: 409,
+    lastCode: 'try_again',
+    error: 'did not finish waking',
+  }
+
+  it('reports where and why the wake failed with the instance, retries and last answer', () => {
+    expect(podWakeFailedOf({ report, sessionId: 'session-1', wakeMs: 300_010 })).toEqual({
+      event: 'pod_wake_failed',
+      properties: {
+        session_id: 'session-1',
+        reason: 'deadline',
+        stage: 'instance',
+        wake_ms: 300_010,
+        elapsed_ms: 300_000,
+        retries: 60,
+        error: 'did not finish waking',
+        instance_id: 'inst-1',
+        last_status: 409,
+        last_code: 'try_again',
+      },
+    })
+  })
+
+  it('leaves out the instance and last answer when there were none', () => {
+    const { properties } = podWakeFailedOf({
+      report: {
+        ...report,
+        instanceId: undefined,
+        lastStatus: undefined,
+        lastCode: undefined,
+        retries: 0,
+      },
+      sessionId: 'session-1',
+      wakeMs: 5,
+    })
+
+    expect(Object.keys(properties)).not.toContain('instance_id')
+    expect(Object.keys(properties)).not.toContain('last_status')
+    expect(Object.keys(properties)).not.toContain('last_code')
   })
 })

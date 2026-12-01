@@ -9,7 +9,12 @@ import {
   type SandboxListing,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 
-import { daemonSessionOf, type DaemonSession, type WakeReport } from '../daemon-session'
+import {
+  daemonSessionOf,
+  type DaemonSession,
+  type WakeFailure,
+  type WakeReport,
+} from '../daemon-session'
 import { PrepareSteps } from '../prepare-steps'
 
 const timers: HostTimers = { now: () => Date.now(), ...systemTimers, random: () => 0 }
@@ -34,9 +39,11 @@ export class FakeSandbox extends SandboxProvider {
   }
 
   start: EPodStart | undefined
+  wakeFailure: Error | undefined
 
   async wake(): Promise<DaemonEndpoint> {
     this.wakes += 1
+    if (this.wakeFailure !== undefined) throw this.wakeFailure
     return {
       ...(this.start === undefined ? {} : { start: this.start }),
       url: this.urlOf(),
@@ -110,6 +117,7 @@ export const sessionOf = (args: {
   daemon: Daemon
   sandbox: FakeSandbox
   onWake?: (report: WakeReport) => Promise<void>
+  onWakeFailed?: (failure: WakeFailure) => void
 }) => {
   const log = new CollectingLog()
   const steps = new PrepareSteps()
@@ -125,6 +133,7 @@ export const sessionOf = (args: {
     steps,
     log,
     onWake: args.onWake,
+    onWakeFailed: args.onWakeFailed,
   })
   opened.push({ session, daemon: args.daemon, controller })
   return { session, log }

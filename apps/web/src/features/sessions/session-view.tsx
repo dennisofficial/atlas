@@ -17,6 +17,7 @@ import {
   ESessionConnection,
   isTurnRunning,
   startFailureOf,
+  isWakingSandbox,
   workHintOf,
 } from '@dltech/atlas-client/stream'
 import { turnStartedAtOf } from '@dltech/atlas-client/transcript'
@@ -392,6 +393,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                             failedLabel={failure.failedLabel}
                             pod={null}
                             working={isTurnRunning(snapshot.status)}
+                            waking={isWakingSandbox(snapshot.status)}
                             workHint={workHintOf(snapshot.status)}
                             turnStartedAt={turnStartedAt}
                             background={background}

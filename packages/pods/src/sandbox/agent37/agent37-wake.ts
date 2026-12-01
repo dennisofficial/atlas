@@ -1,16 +1,21 @@
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
+import { abortedWake } from '../wake-deadline'
+import { EWakeFailure, EWakeStage, WakeFailedError, type WakeFailureReport } from '../wake-failure'
 import { Agent37Error, liveAgent37Client, type Agent37Client } from './agent37-client'
+import type { Agent37RetryPolicy } from './agent37-retry'
 
 export type WakeProgress = {
   instanceId: string | undefined
   attempts: number
+  stage: EWakeStage
   last: { status: number; code: string } | undefined
 }
 
 export const wakeProgressOf = (): WakeProgress => ({
   instanceId: undefined,
   attempts: 0,
+  stage: EWakeStage.Resolve,
   last: undefined,
 })
 
@@ -19,7 +24,7 @@ export const agent37WakeClientOf = (args: {
   signal: AbortSignal
   progress: WakeProgress
   fetch?: typeof fetch | undefined
-  retry?: { attempts: number; delayMs: number } | undefined
+  retry?: Agent37RetryPolicy | undefined
 }): Agent37Client =>
   liveAgent37Client({
     apiKey: args.apiKey,
@@ -43,12 +48,27 @@ export const wakeDetailOf = (args: { progress: WakeProgress; elapsedMs: number }
   ].join(', ')
 }
 
-export const unavailable = (args: { sessionId: string; error: unknown }): SandboxUnavailableError =>
-  new SandboxUnavailableError(
-    `sandbox for ${args.sessionId} is unavailable: ${
-      args.error instanceof Error ? args.error.message : String(args.error)
-    }`,
-  )
+export const wakeFailureReportOf = (args: {
+  progress: WakeProgress
+  elapsedMs: number
+  reason: EWakeFailure
+  error: string
+}): WakeFailureReport => ({
+  reason: args.reason,
+  stage: args.progress.stage,
+  instanceId: args.progress.instanceId,
+  elapsedMs: Math.round(args.elapsedMs),
+  retries: args.progress.attempts,
+  lastStatus: args.progress.last?.status,
+  lastCode: args.progress.last?.code,
+  error: args.error,
+})
+
+export const errorMessageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+export const unavailableReasonOf = (args: { sessionId: string; error: unknown }): string =>
+  `sandbox for ${args.sessionId} is unavailable: ${errorMessageOf(args.error)}`
 
 // https://www.agent37.com/docs/agents-api/errors — the account is out of instances or the region is
 // out of room; neither is the session's fault, so the reader gets the next step instead of a status.
@@ -61,3 +81,44 @@ const CAPACITY_MESSAGES: Record<string, string> = {
 
 export const capacityMessageOf = (error: unknown): string | undefined =>
   error instanceof Agent37Error ? CAPACITY_MESSAGES[error.code] : undefined
+
+export const agent37AbortedWakeOf = (args: {
+  signal: AbortSignal
+  caller: AbortSignal
+  progress: WakeProgress
+  elapsedMs: () => number
+}): Promise<never> =>
+  abortedWake({
+    signal: args.signal,
+    caller: args.caller,
+    detail: () => wakeDetailOf({ progress: args.progress, elapsedMs: args.elapsedMs() }),
+    report: (error) =>
+      wakeFailureReportOf({
+        progress: args.progress,
+        elapsedMs: args.elapsedMs(),
+        reason: EWakeFailure.Deadline,
+        error,
+      }),
+  })
+
+export const wakeErrorOf = (args: {
+  error: unknown
+  sessionId: string
+  progress: WakeProgress
+  elapsedMs: number
+  aborted: boolean
+}): SandboxUnavailableError => {
+  const message =
+    capacityMessageOf(args.error) ??
+    unavailableReasonOf({ sessionId: args.sessionId, error: args.error })
+  if (args.aborted) return new SandboxUnavailableError(message)
+  return new WakeFailedError({
+    message,
+    report: wakeFailureReportOf({
+      progress: args.progress,
+      elapsedMs: args.elapsedMs,
+      reason: EWakeFailure.Error,
+      error: errorMessageOf(args.error),
+    }),
+  })
+}

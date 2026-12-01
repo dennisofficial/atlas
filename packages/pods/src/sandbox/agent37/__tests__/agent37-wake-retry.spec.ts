@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { SandboxTarget } from '../../sandbox-provider'
+import { EWakeFailure, EWakeStage, WakeFailedError } from '../../wake-failure'
 import { Agent37Error, liveAgent37Client } from '../agent37-client'
 import { Agent37SandboxProvider } from '../agent37-sandbox-provider'
 import { wakeDetailOf, wakeProgressOf } from '../agent37-wake'
@@ -120,6 +121,7 @@ describe('wakeDetailOf', () => {
     const progress = {
       instanceId: '6dg87v4hva',
       attempts: 51,
+      stage: EWakeStage.Instance,
       last: { status: 409, code: 'try_again' },
     }
 
@@ -181,6 +183,16 @@ describe('Agent37SandboxProvider.wake while Agent37 answers try_again', () => {
         /^the sandbox did not finish waking within 5 minutes \(agent37 instance inst-1, \d+ s elapsed, \d+ attempts, last 409 try_again\)\./,
       )
       expect(callsOf()).toBeGreaterThan(2)
+      expect(failure).toBeInstanceOf(WakeFailedError)
+      expect(failure.report).toMatchObject({
+        reason: EWakeFailure.Deadline,
+        stage: EWakeStage.Instance,
+        instanceId: 'inst-1',
+        lastStatus: 409,
+        lastCode: 'try_again',
+      })
+      expect(failure.report.retries).toBeGreaterThan(2)
+      expect(failure.report.elapsedMs).toBeGreaterThanOrEqual(100)
     } finally {
       cleanup()
     }
@@ -217,4 +229,69 @@ describe('Agent37SandboxProvider.wake while Agent37 answers try_again', () => {
       cleanup()
     }
   }, 5_000)
+})
+
+const TARGET: SandboxTarget = {
+  sandboxSessionId: 'pod-1',
+  credentials: { apiKey: 'sk_live_test' },
+}
+
+describe('Agent37SandboxProvider.wake stages while start answers try_again', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'atlas-agent37-start-retry-'))
+  const path = join(dir, 'daemon.js')
+  writeFileSync(path, '// daemon bundle\n')
+
+  const providerOf = (fetchImpl: typeof fetch) =>
+    new Agent37SandboxProvider({
+      env: {
+        apiKey: 'sk_live_test',
+        template: 'atlas-sandbox@3',
+        resources: { cpu: 2, memory: 4, disk: 20 },
+      },
+      daemonBundle: { path },
+      daemonBundleUrl: 'https://api.byatlas.io/agent/daemon/bundle',
+      daemonSecret: 'secret',
+      fetch: fetchImpl,
+      retry: { attempts: 2, delayMs: 1 },
+      instances: {
+        find: async () => 'inst-1',
+        remember: async () => undefined,
+        forget: async () => undefined,
+        seedStatus: async () => undefined,
+      },
+    })
+
+  it('counts the start retries and reports the start call and running wait', async () => {
+    let starts = 0
+    let started = false
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      const target = String(url)
+      if (target.endsWith('/start')) {
+        starts += 1
+        if (starts <= 3)
+          return new Response(JSON.stringify({ error: { code: 'try_again' } }), { status: 409 })
+        started = true
+        return new Response(JSON.stringify({ id: 'inst-1', status: 'starting' }), { status: 200 })
+      }
+      if (target.endsWith('/signed-url') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ url: 'https://inst-1-47300.agent37.app' }), {
+          status: 200,
+        })
+      }
+      const status = started ? 'running' : 'sleeping'
+      return new Response(
+        JSON.stringify({ id: 'inst-1', status, url: 'https://inst-1.agent37.app' }),
+        { status: 200 },
+      )
+    }) as unknown as typeof fetch
+
+    const endpoint = await providerOf(fetchImpl).wake({
+      target: TARGET,
+      signal: new AbortController().signal,
+    })
+
+    expect(endpoint.stages).toMatchObject({ startRetries: 3, retries: 3 })
+    expect(endpoint.stages?.startCallMs).toBeGreaterThanOrEqual(0)
+    expect(endpoint.stages?.runningWaitMs).toBeGreaterThanOrEqual(0)
+  }, 8_000)
 })
