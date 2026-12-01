@@ -14,9 +14,6 @@ public final class DuoLayoutProbeView: ExpoView {
   }
 
   private func observeTraits() {
-    guard #available(iOS 17.0, *) else {
-      return
-    }
     registerForTraitChanges(
       [
         UITraitHorizontalSizeClass.self,

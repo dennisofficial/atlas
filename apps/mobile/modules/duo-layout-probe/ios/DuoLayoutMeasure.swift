@@ -71,7 +71,7 @@ enum DuoLayoutMeasure {
 
   private static func sceneReport(of scene: UIWindowScene, probe: UIView) -> [String: Any] {
     let traits = probe.traitCollection
-    var report: [String: Any] = [
+    return [
       "interfaceOrientation": GeometryPayload.orientation(scene.interfaceOrientation),
       "effectiveOrientation": GeometryPayload.orientation(
         scene.effectiveGeometry.interfaceOrientation
@@ -80,13 +80,10 @@ enum DuoLayoutMeasure {
       "verticalBarEdge": VerticalBarEdgeReader.edge(of: traits),
       "horizontalSizeClass": GeometryPayload.sizeClass(traits.horizontalSizeClass),
       "verticalSizeClass": GeometryPayload.sizeClass(traits.verticalSizeClass),
-    ]
-    if #available(iOS 26.0, *) {
-      report["effectiveCoordinateSpaceBounds"] = GeometryPayload.rect(
+      "effectiveCoordinateSpaceBounds": GeometryPayload.rect(
         scene.effectiveGeometry.coordinateSpace.bounds
-      )
-    }
-    return report
+      ),
+    ]
   }
 
   private static func statusBar(of scene: UIWindowScene) -> [String: Any]? {
