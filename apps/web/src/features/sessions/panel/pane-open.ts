@@ -1,4 +1,4 @@
-import { fileLinkOf } from '@dltech/atlas-core'
+import { fileLinkOf, normalizedFilePathOf } from '@dltech/atlas-core'
 
 import type { CheckoutOption } from '../checkouts/checkout-options'
 import { ESessionFileKind, type SessionFileTarget } from './context-viewer-state'
@@ -66,11 +66,6 @@ const decodedPathOf = (href: string): string | undefined => {
   }
 }
 
-const normalizedPathOf = (path: string): string | undefined => {
-  const link = fileLinkOf({ href: path, path: '' })
-  return link === undefined || link === null ? undefined : link.path
-}
-
 export const sessionFileTargetOf = (args: {
   href: string
   sessionId: string
@@ -82,7 +77,7 @@ export const sessionFileTargetOf = (args: {
 
   const context = contextPathOf({ path, sessionId: args.sessionId })
   if (context !== undefined) {
-    const contextPath = normalizedPathOf(context)
+    const contextPath = normalizedFilePathOf(context)
     return contextPath === undefined
       ? undefined
       : { kind: ESessionFileKind.Context, path: contextPath }
@@ -90,7 +85,7 @@ export const sessionFileTargetOf = (args: {
 
   const checkout = checkoutPathOf({ path, options: args.options, selectedId: args.selectedId })
   if (checkout === undefined) return undefined
-  const checkoutPath = normalizedPathOf(checkout.path)
+  const checkoutPath = normalizedFilePathOf(checkout.path)
   if (checkoutPath === undefined) return undefined
   return { kind: ESessionFileKind.Workspace, checkoutId: checkout.checkoutId, path: checkoutPath }
 }

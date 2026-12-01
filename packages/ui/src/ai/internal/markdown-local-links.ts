@@ -21,13 +21,21 @@ export const localLinkPathOf = (href: unknown): string | undefined => {
   return path === null || path === '' ? undefined : path
 }
 
-function collectDefinitions(node: MarkdownNode, definitions: Map<string, string>) {
+type Definitions = Map<string, string>
+
+function collectDefinitions({
+  node,
+  definitions,
+}: {
+  node: MarkdownNode
+  definitions: Definitions
+}) {
   if (node.type === 'definition' && node.identifier !== undefined && node.url !== undefined)
     definitions.set(node.identifier, node.url)
-  for (const child of node.children ?? []) collectDefinitions(child, definitions)
+  for (const child of node.children ?? []) collectDefinitions({ node: child, definitions })
 }
 
-function mark(node: MarkdownNode, definitions: Map<string, string>) {
+function mark({ node, definitions }: { node: MarkdownNode; definitions: Definitions }) {
   if (node.type === 'link' && node.url !== undefined && isLocalLinkHref(node.url))
     node.url = markedHrefOf(node.url)
   if (node.type === 'linkReference' && node.identifier !== undefined) {
@@ -37,13 +45,13 @@ function mark(node: MarkdownNode, definitions: Map<string, string>) {
       node.url = markedHrefOf(url)
     }
   }
-  for (const child of node.children ?? []) mark(child, definitions)
+  for (const child of node.children ?? []) mark({ node: child, definitions })
 }
 
 export function remarkLocalLinks() {
   return (tree: MarkdownNode) => {
-    const definitions = new Map<string, string>()
-    collectDefinitions(tree, definitions)
-    mark(tree, definitions)
+    const definitions: Definitions = new Map()
+    collectDefinitions({ node: tree, definitions })
+    mark({ node: tree, definitions })
   }
 }

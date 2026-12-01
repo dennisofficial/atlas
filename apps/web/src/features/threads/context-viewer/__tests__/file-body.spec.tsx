@@ -25,7 +25,7 @@ const renderInto = async (node: ReactNode) => {
 const loadedText = (content: string) =>
   ({ state: 'ready', file: { type: 'text', content, truncated: false } }) as const
 
-const clickLink = async (host: HTMLElement, text: string): Promise<boolean> => {
+const clickLink = async ({ host, text }: { host: HTMLElement; text: string }): Promise<boolean> => {
   const link = [...host.querySelectorAll('a')].find((anchor) => anchor.textContent === text)
   if (link === undefined) throw new Error(`no link named ${text}`)
   let prevented = true
@@ -78,7 +78,7 @@ describe('FileBody', () => {
       />,
     )
 
-    expect(await clickLink(host, 'audit')).toBe(true)
+    expect(await clickLink({ host, text: 'audit' })).toBe(true)
     expect(opened).toEqual(['evidence/audit.json'])
     await unmount()
   })
@@ -95,8 +95,8 @@ describe('FileBody', () => {
       />,
     )
 
-    expect(await clickLink(host, 'site')).toBe(false)
-    expect(await clickLink(host, 'top')).toBe(false)
+    expect(await clickLink({ host, text: 'site' })).toBe(false)
+    expect(await clickLink({ host, text: 'top' })).toBe(false)
     expect(opened).toEqual([])
     await unmount()
   })
@@ -113,7 +113,7 @@ describe('FileBody', () => {
       />,
     )
 
-    expect(await clickLink(host, 'audit')).toBe(true)
+    expect(await clickLink({ host, text: 'audit' })).toBe(true)
     expect(opened).toEqual(['artifacts/audit.json'])
     await unmount()
   })
@@ -130,7 +130,7 @@ describe('FileBody', () => {
       />,
     )
 
-    expect(await clickLink(host, 'secret')).toBe(true)
+    expect(await clickLink({ host, text: 'secret' })).toBe(true)
     expect(opened).toEqual([])
     await unmount()
   })
@@ -147,8 +147,8 @@ describe('FileBody', () => {
       />,
     )
 
-    expect(await clickLink(host, 'folder')).toBe(true)
-    expect(await clickLink(host, 'root')).toBe(true)
+    expect(await clickLink({ host, text: 'folder' })).toBe(true)
+    expect(await clickLink({ host, text: 'root' })).toBe(true)
     expect(opened).toEqual(['docs'])
     await unmount()
   })
@@ -163,7 +163,7 @@ describe('FileBody', () => {
       />,
     )
 
-    expect(await clickLink(host, 'notes')).toBe(false)
+    expect(await clickLink({ host, text: 'notes' })).toBe(false)
     await unmount()
   })
 })

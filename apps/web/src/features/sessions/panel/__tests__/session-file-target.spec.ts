@@ -109,4 +109,34 @@ describe('sessionFileTargetOf', () => {
       path: 'plan.md',
     })
   })
+
+  it('keeps literal encoded characters in a context filename', () => {
+    for (const [href, path] of [
+      ['/atlas/home/context/artifacts/a%23b.png', 'artifacts/a#b.png'],
+      ['$ATLAS_CONTEXT_DIR/artifacts/a%3Fb.png', 'artifacts/a?b.png'],
+      ['/atlas/home/context/artifacts/a%25b.png', 'artifacts/a%b.png'],
+      ['/atlas/home/context/artifacts/a%2520b.png', 'artifacts/a%20b.png'],
+    ] as const)
+      expect(targetOf({ href })).toEqual({ kind: ESessionFileKind.Context, path })
+  })
+
+  it('keeps literal encoded characters in a checkout filename', () => {
+    for (const [href, path] of [
+      ['/work/atlas/src/a%23b.ts', 'src/a#b.ts'],
+      ['src/a%3Fb.ts', 'src/a?b.ts'],
+      ['/work/atlas/src/a%25b.ts', 'src/a%b.ts'],
+      ['src/a%2520b.ts', 'src/a%20b.ts'],
+    ] as const)
+      expect(targetOf({ href })).toEqual({
+        kind: ESessionFileKind.Workspace,
+        checkoutId: 'co-1',
+        path,
+      })
+  })
+
+  it('refuses an encoded separator that escapes the root', () => {
+    expect(targetOf({ href: '$ATLAS_CONTEXT_DIR/..%2Fsecret' })).toBeUndefined()
+    expect(targetOf({ href: '/work/atlas/..%2F..%2Fetc/passwd' })).toBeUndefined()
+    expect(targetOf({ href: 'src%2F..%2F..%2Fsecret' })).toBeUndefined()
+  })
 })

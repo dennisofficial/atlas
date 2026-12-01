@@ -159,6 +159,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Resolve a link between viewed files
 
 - `fileLinkOf({href, path})`, `FileLink`: the file a Markdown link names, resolved from the viewed file's directory, with a rooted link resolved from its scope root. `undefined` is not a file link; `null` is one that leaves the scope or has no target.
+- `normalizedFilePathOf(path)`: normalize an already decoded slash-separated filesystem path: collapse `.` and `..`, refuse a path that leaves the root or names nothing, and leave literal `?`, `#` and `%` in a filename untouched.
 
 ### Return a browser sign-in to the surface that started it
 

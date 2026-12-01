@@ -2,41 +2,31 @@ export type FileLink = { path: string } | null | undefined
 
 const SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/
 
-const decodedSegment = (segment: string): string | null => {
+const decodedOnce = (value: string): string | null => {
   try {
-    return decodeURIComponent(segment)
+    return decodeURIComponent(value)
   } catch {
     return null
   }
 }
 
-const segmentsOf = (value: string): string[] | null => {
+export const normalizedFilePathOf = (path: string): string | undefined => {
   const segments: string[] = []
-  for (const segment of value.split('/')) {
-    const decoded = decodedSegment(segment)
-    if (decoded === null) return null
-    segments.push(decoded)
-  }
-  return segments
-}
-
-const normalized = (segments: readonly string[]): string[] | null => {
-  const result: string[] = []
-  for (const segment of segments) {
+  for (const segment of path.split('/')) {
     if (segment === '' || segment === '.') continue
     if (segment === '..') {
-      if (result.length === 0) return null
-      result.pop()
+      if (segments.length === 0) return undefined
+      segments.pop()
       continue
     }
-    result.push(segment)
+    segments.push(segment)
   }
-  return result
+  return segments.length === 0 ? undefined : segments.join('/')
 }
 
-const directoryOf = (path: string): string[] => {
+const directoryPrefixOf = (path: string): string => {
   const slash = path.lastIndexOf('/')
-  return slash === -1 ? [] : path.slice(0, slash).split('/')
+  return slash === -1 ? '' : path.slice(0, slash + 1)
 }
 
 export function fileLinkOf(args: { href: string; path: string }): FileLink {
@@ -48,12 +38,10 @@ export function fileLinkOf(args: { href: string; path: string }): FileLink {
   const target = href.split('#')[0]?.split('?')[0] ?? ''
   if (target === '') return null
 
-  const targetSegments = segmentsOf(target)
-  if (targetSegments === null) return null
+  const decoded = decodedOnce(target)
+  if (decoded === null) return null
 
-  const base = target.startsWith('/') ? [] : directoryOf(path)
-  const resolved = normalized([...base, ...targetSegments])
-  if (resolved === null || resolved.length === 0) return null
-
-  return { path: resolved.join('/') }
+  const base = decoded.startsWith('/') ? '' : directoryPrefixOf(path)
+  const resolved = normalizedFilePathOf(`${base}${decoded}`)
+  return resolved === undefined ? null : { path: resolved }
 }

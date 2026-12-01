@@ -20,7 +20,13 @@ afterEach(async () => {
 
 type Click = { href: string }
 
-async function mount(markdown: string, withCallback = true) {
+async function mount({
+  markdown,
+  withCallback = true,
+}: {
+  markdown: string
+  withCallback?: boolean
+}) {
   const { createRoot } = await import('react-dom/client')
   const clicks: Click[] = []
   const container = document.createElement('div')
@@ -69,7 +75,7 @@ const LOCAL_PATHS = [
 describe('MessageResponse local links', () => {
   it('hands the authored local path to onLinkClick', async () => {
     for (const path of LOCAL_PATHS) {
-      const { container, clicks } = await mount(`[file](<${path}>)`)
+      const { container, clicks } = await mount({ markdown: `[file](<${path}>)` })
       const anchor = anchorOf(container)
 
       expect(anchor?.getAttribute('href')).toBe(path)
@@ -82,9 +88,9 @@ describe('MessageResponse local links', () => {
   })
 
   it('keeps a reference-style local link', async () => {
-    const { container, clicks } = await mount(
-      '[audit][evidence]\n\n[evidence]: ../evidence/audit.json',
-    )
+    const { container, clicks } = await mount({
+      markdown: '[audit][evidence]\n\n[evidence]: ../evidence/audit.json',
+    })
     const anchor = anchorOf(container)
 
     expect(anchor?.getAttribute('href')).toBe('../evidence/audit.json')
@@ -95,7 +101,7 @@ describe('MessageResponse local links', () => {
   })
 
   it('lets the callback prevent the default navigation', async () => {
-    const { container } = await mount('[file](../evidence/audit.json)')
+    const { container } = await mount({ markdown: '[file](../evidence/audit.json)' })
     const anchor = anchorOf(container)
     if (anchor === null) throw new Error('no anchor rendered')
 
@@ -110,7 +116,7 @@ describe('MessageResponse local links', () => {
       ['[mail](mailto:someone@example.com)', 'mailto:someone@example.com'],
       ['[section](#heading)', '#heading'],
     ] as const) {
-      const { container, clicks } = await mount(markdown)
+      const { container, clicks } = await mount({ markdown })
       const anchor = anchorOf(container)
 
       expect(anchor?.getAttribute('href')).toBe(href)
@@ -122,7 +128,10 @@ describe('MessageResponse local links', () => {
   })
 
   it('keeps the existing behavior without onLinkClick', async () => {
-    const { container, clicks } = await mount('[web](https://example.com/a)', false)
+    const { container, clicks } = await mount({
+      markdown: '[web](https://example.com/a)',
+      withCallback: false,
+    })
     const anchor = anchorOf(container)
 
     expect(anchor?.getAttribute('href')).toBe('https://example.com/a')
@@ -131,7 +140,7 @@ describe('MessageResponse local links', () => {
   })
 
   it('still blocks a bare local name without onLinkClick', async () => {
-    const { container } = await mount('[audit](audit.json)', false)
+    const { container } = await mount({ markdown: '[audit](audit.json)', withCallback: false })
 
     expect(anchorOf(container)).toBeNull()
     expect(container.textContent).toContain('[blocked]')
