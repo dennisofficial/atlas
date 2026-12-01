@@ -3,8 +3,7 @@ export type Upstream = (request: Request) => Promise<Response>
 export type TunnelWait = {
   budgetMs: number
   tries: number
-  firstDelayMs: number
-  maxDelayMs: number
+  intervalMs: number
   now: () => number
   sleep: (ms: number) => Promise<void>
 }
@@ -18,10 +17,9 @@ const MARKER_SCAN_CHARS = 65_536
 const RETRIED_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD'])
 
 export const DEFAULT_TUNNEL_WAIT: TunnelWait = {
-  budgetMs: 30_000,
-  tries: 15,
-  firstDelayMs: 500,
-  maxDelayMs: 2_000,
+  budgetMs: 25_000,
+  tries: 100,
+  intervalMs: 250,
   now: () => performance.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }
@@ -71,12 +69,10 @@ export const upstreamWaitingForTunnel = async (args: {
   let tunnelError = await isTunnelError(response)
   const firstTunnelError = tunnelError
   const deadline = wait.now() + wait.budgetMs
-  let delay = wait.firstDelayMs
   let tries = 1
   while (repeatsUpstream(request) && tunnelError && tries < wait.tries && wait.now() < deadline) {
     await discardResponse(response)
-    await wait.sleep(delay)
-    delay = Math.min(delay * 2, wait.maxDelayMs)
+    await wait.sleep(wait.intervalMs)
     response = await upstream(request)
     tries += 1
     tunnelError = await isTunnelError(response)
