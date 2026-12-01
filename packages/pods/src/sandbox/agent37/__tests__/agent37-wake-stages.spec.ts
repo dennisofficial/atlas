@@ -12,7 +12,12 @@ const unused = async (): Promise<never> => {
   throw new Error('unused')
 }
 
-const wakeOf = async (args: { sleeping: boolean; restart?: boolean; created?: boolean }) => {
+const wakeOf = async (args: {
+  sleeping: boolean
+  restart?: boolean
+  created?: boolean
+  sleptAt?: number
+}) => {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-agent37-stages-'))
   const path = join(dir, 'daemon.js')
   writeFileSync(path, 'daemon')
@@ -40,7 +45,12 @@ const wakeOf = async (args: { sleeping: boolean; restart?: boolean; created?: bo
       events: unused,
       get: async ({ id }) => {
         time.now += 20
-        return { id, status, url: `https://${id}.agent37.app` }
+        return {
+          id,
+          status,
+          url: `https://${id}.agent37.app`,
+          ...(args.sleptAt === undefined ? {} : { slept_at: args.sleptAt }),
+        }
       },
       start: async ({ id }) => {
         time.now += 300
@@ -110,6 +120,15 @@ describe('Agent37 wake stage timings', () => {
       retries: 0,
     })
     expect(endpoint.daemonVersionDeferred).toBe(true)
+  })
+
+  it('carries how long a sleeping instance slept, and nothing for one that was awake', async () => {
+    const sleptAt = Math.floor(Date.now() / 1000) - 2 * 3_600
+    const woke = await wakeOf({ sleeping: true, sleptAt })
+    expect(woke.stages?.sleptForMs).toBeGreaterThanOrEqual(7_200_000)
+
+    const awake = await wakeOf({ sleeping: false })
+    expect(awake.stages?.sleptForMs).toBeUndefined()
   })
 
   it('reports zero start and zero daemon time for a pod that was already running', async () => {

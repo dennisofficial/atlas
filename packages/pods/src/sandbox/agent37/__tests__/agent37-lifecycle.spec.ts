@@ -4,12 +4,14 @@ import { EPodStart } from '../../sandbox-provider'
 import { Agent37Error, type Agent37Client } from '../agent37-client'
 import {
   AGENT37_WEDGED_RESTARTS,
+  agent37SleptForMsOf,
   agent37StartOf,
   agent37WedgedOf,
   readyAgent37Instance,
   repairAgent37IfWedged,
   settleAgent37Instance,
   sleepAgent37Instance,
+  type Agent37RunningReport,
 } from '../agent37-lifecycle'
 import type { Agent37Health, Agent37Logs, Agent37Status } from '../agent37-types'
 
@@ -208,6 +210,20 @@ describe('repairAgent37IfWedged', () => {
   })
 })
 
+describe('agent37SleptForMsOf', () => {
+  it('measures the sleep from slept_at of an instance that is asleep', () => {
+    const instance = { id: 'inst-1', status: 'sleeping' as const, url: '', slept_at: 1_796_107_687 }
+    expect(agent37SleptForMsOf({ instance, atMs: 1_796_107_687_000 + 900_000 })).toBe(900_000)
+  })
+
+  it('answers undefined for a running instance and for one with no slept_at', () => {
+    const running = { id: 'inst-1', status: 'running' as const, url: '', slept_at: 1_796_107_687 }
+    const unknown = { id: 'inst-1', status: 'sleeping' as const, url: '' }
+    expect(agent37SleptForMsOf({ instance: running, atMs: 1_796_200_000_000 })).toBeUndefined()
+    expect(agent37SleptForMsOf({ instance: unknown, atMs: 1_796_200_000_000 })).toBeUndefined()
+  })
+})
+
 describe('readyAgent37Instance', () => {
   it('starts a sleeping instance and waits for it to run', async () => {
     const { get } = statusesOf(['sleeping', 'running'])
@@ -216,6 +232,47 @@ describe('readyAgent37Instance', () => {
     expect(await readyAgent37Instance({ client, id: 'inst-1' })).toBe(EPodStart.Woke)
 
     expect(started).toEqual(['inst-1'])
+  })
+
+  it('reports how long the instance slept before the wake', async () => {
+    const sleptAt = 1_796_107_687
+    const atMs = sleptAt * 1000 + 7 * 3_600_000
+    let reads = 0
+    const get: Agent37Client['get'] = async ({ id }) => {
+      reads += 1
+      return {
+        id,
+        status: reads === 1 ? 'sleeping' : 'running',
+        url: `https://${id}.agent37.app`,
+        slept_at: sleptAt,
+      }
+    }
+    const { client } = clientOf({ get })
+    const reports: Agent37RunningReport[] = []
+
+    const start = await readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      wallNow: () => atMs,
+      onRunning: (report) => void reports.push(report),
+    })
+
+    expect(start).toBe(EPodStart.Woke)
+    expect(reports[0]?.sleptForMs).toBe(7 * 3_600_000)
+  })
+
+  it('reports no sleep for an instance that was already awake', async () => {
+    const { get } = statusesOf(['running'])
+    const { client } = clientOf({ get })
+    const reports: Agent37RunningReport[] = []
+
+    await readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      onRunning: (report) => void reports.push(report),
+    })
+
+    expect(reports[0]?.sleptForMs).toBeUndefined()
   })
 
   it('repairs a wedged running instance instead of probing it', async () => {

@@ -38,5 +38,6 @@ export const sandboxWakeWatchOf = (args: {
 }): SandboxWakeWatch => ({
   provider: SANDBOX_PROVIDER_NAME,
   instanceId: () => args.provider.instanceIdOf({ target: args.target }),
+  sleptForMs: () => args.provider.sleepAgeMsOf({ target: args.target }),
   lastWake: () => args.wakes.lastWake(),
 })

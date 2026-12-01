@@ -77,7 +77,7 @@ describe('podStartedOf', () => {
     })
   })
 
-  it('includes the start, running, settle, create and retry stage timings', () => {
+  it('includes the start, running, settle, create, retry and sleep stage timings', () => {
     expect(
       podStartedOf({
         start: EPodStart.Created,
@@ -93,6 +93,7 @@ describe('podStartedOf', () => {
           createCallMs: 2_000,
           createRunningMs: 1_500,
           retries: 4,
+          sleptForMs: 26_780_000,
         },
       })?.properties,
     ).toEqual({
@@ -108,6 +109,7 @@ describe('podStartedOf', () => {
       create_call_ms: 2_000,
       create_running_ms: 1_500,
       retries: 4,
+      slept_for_ms: 26_780_000,
     })
   })
 

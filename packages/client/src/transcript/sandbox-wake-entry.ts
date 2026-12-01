@@ -1,6 +1,7 @@
 import {
   ESandboxWakeStage,
   ESandboxWakeState,
+  sleepAgeLabelOf,
   type Event,
   type SandboxWake,
 } from '@dltech/atlas-core'
@@ -10,6 +11,7 @@ import { EAuthor, EEntryKind, type SandboxWakeEntry } from './transcript-model'
 const SECONDS_PER_MINUTE = 60
 const ROUND_UP_FROM_SECONDS = 120
 const DECIMAL_BELOW_MS = 10_000
+const LONG_SLEEP_MS = 6 * 60 * 60 * 1000
 
 export const wakeDurationOf = (durationMs: number): string => {
   if (durationMs < DECIMAL_BELOW_MS) return `${(durationMs / 1000).toFixed(1)} s`
@@ -18,8 +20,14 @@ export const wakeDurationOf = (durationMs: number): string => {
   return `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ${seconds % SECONDS_PER_MINUTE} s`
 }
 
-export const wakeLabelOf = (wake: Pick<SandboxWake, 'state' | 'stage' | 'durationMs'>): string => {
-  if (wake.state === ESandboxWakeState.Waking) return 'Waking sandbox…'
+export const wakeLabelOf = (
+  wake: Pick<SandboxWake, 'state' | 'stage' | 'durationMs' | 'sleptForMs'>,
+): string => {
+  if (wake.state === ESandboxWakeState.Waking) {
+    return wake.sleptForMs !== undefined && wake.sleptForMs >= LONG_SLEEP_MS
+      ? `Waking sandbox after ${sleepAgeLabelOf(wake.sleptForMs)} asleep, this can take a few minutes…`
+      : 'Waking sandbox…'
+  }
   if (wake.state === ESandboxWakeState.Failed) {
     return wake.stage === ESandboxWakeStage.Setup ? 'Sandbox setup failed' : 'Sandbox wake failed'
   }

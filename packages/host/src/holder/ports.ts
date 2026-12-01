@@ -102,6 +102,7 @@ export enum ELastWake {
 export type SandboxWakeWatch = {
   provider: string
   instanceId(): Promise<string | undefined>
+  sleptForMs(): Promise<number | undefined>
   lastWake(): ELastWake
 }
 

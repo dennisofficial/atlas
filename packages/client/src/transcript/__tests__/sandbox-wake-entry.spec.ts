@@ -15,6 +15,7 @@ const wake = (overrides: Partial<SandboxWake>): SandboxWake => ({
   durationMs: undefined,
   reason: undefined,
   report: undefined,
+  sleptForMs: undefined,
   ...overrides,
 })
 
@@ -57,6 +58,19 @@ describe('wakeLabelOf', () => {
     expect(wakeLabelOf(wake({ state: ESandboxWakeState.Interrupted }))).toBe(
       'Sandbox wake interrupted',
     )
+  })
+
+  it('says how long a sandbox that slept a long time slept, and keeps the short label otherwise', () => {
+    const sevenHours = 7 * 3_600_000 + 26 * 60_000
+    expect(wakeLabelOf(wake({ sleptForMs: sevenHours }))).toBe(
+      'Waking sandbox after 7 h 26 min asleep, this can take a few minutes…',
+    )
+    expect(wakeLabelOf(wake({ sleptForMs: 5 * 3_600_000 }))).toBe('Waking sandbox…')
+    expect(
+      wakeLabelOf(
+        wake({ state: ESandboxWakeState.Ready, durationMs: 89_000, sleptForMs: sevenHours }),
+      ),
+    ).toBe('Woke sandbox in 89 s')
   })
 })
 

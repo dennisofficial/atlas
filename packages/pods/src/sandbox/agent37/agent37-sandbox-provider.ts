@@ -20,6 +20,7 @@ import { agent37SeededEndpointOf } from './agent37-endpoint'
 import { resolveAgent37Instance } from './agent37-resolve'
 import { listAgent37Instances, removeAgent37Pod, sleepAgent37Pod } from './agent37-instance-sweep'
 import {
+  agent37SleptForMsOf,
   agent37StartOf,
   readyAgent37Instance,
   type Agent37RunningReport,
@@ -221,6 +222,13 @@ export class Agent37SandboxProvider extends SandboxProvider {
       podSessionId: args.target.sandboxSessionId,
     })
     return instanceId ?? undefined
+  }
+
+  override async sleepAgeMsOf(args: { target: SandboxTarget }): Promise<number | undefined> {
+    const instanceId = await this.instanceIdOf(args)
+    if (instanceId === undefined) return undefined
+    const instance = await this.clientOf(args.target.credentials.apiKey).get({ id: instanceId })
+    return agent37SleptForMsOf({ instance, atMs: Date.now() })
   }
 
   override podDiskGb(): number {
