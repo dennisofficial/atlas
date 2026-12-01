@@ -6,5 +6,6 @@ export const ROUTINE_TOOLS = ['routine'] as const
 
 export const routinesPod: PodSlot = {
   ...EMPTY_POD,
+  childDeny: ROUTINE_TOOLS,
   tools: (ctx) => [new RoutineTool(ctx)],
 }

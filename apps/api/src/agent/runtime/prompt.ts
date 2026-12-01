@@ -2,6 +2,7 @@ import {
   ALL_PROMPT_GROUPS,
   EExecutionLocation,
   ERunner,
+  type EPromptGroup,
   promptContextFor,
   type PromptFragment,
   type PromptSource,
@@ -13,7 +14,7 @@ import { AtlasIdentityFragment } from './prompt-fragments/identity'
 import { DelegationFragment } from './prompt-fragments/agents'
 import { EnvelopeContractFragment } from './prompt-fragments/envelope-contract'
 import { ContextFolderFragment } from './prompt-fragments/context-folder'
-import { ExecutionLocationFragment, TodayFragment } from './prompt-fragments/environment'
+import { TodayFragment } from './prompt-fragments/environment'
 import { AnswerInTextFragment } from './prompt-fragments/models'
 import { CiteFileAndLineFragment, OutputShapeFragment } from './prompt-fragments/output'
 import { TaskListFragment } from './prompt-fragments/plan'
@@ -41,7 +42,6 @@ const registryOf = (extraFragments: readonly PromptFragment[]): PromptFragmentRe
     new EndTurnMessageFragment(),
     new TaskListFragment(),
     new TodayFragment(),
-    new ExecutionLocationFragment(),
     new ContextFolderFragment(),
     new PreferDedicatedToolsFragment(),
     new PathEnvironmentFragment(),
@@ -59,12 +59,13 @@ export const agentHostPrompt = (args: {
   identity: () => ProviderIdentity
   extraFragments?: readonly PromptFragment[] | undefined
   spawner?: PromptSpawner | undefined
+  groups?: readonly EPromptGroup[] | undefined
 }): PromptSource => {
   const registry = registryOf(args.extraFragments ?? [])
   return ({ projectDirectory }) =>
     registry.compile(
       promptContextFor({
-        groups: ALL_PROMPT_GROUPS,
+        groups: args.groups ?? ALL_PROMPT_GROUPS,
         provider: args.identity(),
         projectDirectory,
         placement: EExecutionLocation.Cloud,
