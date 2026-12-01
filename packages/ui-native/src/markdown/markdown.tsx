@@ -3,7 +3,8 @@ import { View } from 'react-native'
 
 import { ETextTone } from '../text-style'
 import { useTheme } from '../use-theme'
-import { CodeBlock, List, Table } from './blocks'
+import { List, Table } from './blocks'
+import { CodeBlock } from './code-block'
 import { EMdBlock, type MdBlock, isMermaidBlock, parseMarkdown } from './parse'
 import { ProseRun, proseStyleOf } from './prose-run'
 import { EMdPiece, piecesOf } from './runs'
@@ -21,20 +22,25 @@ export interface IMarkdownProps {
   breaks?: boolean
   tone?: ETextTone
   renderDiagram?: (args: IRenderDiagramArgs) => ReactNode
+  onCopyCode?: (value: string) => void | Promise<void>
 }
 
 type RenderDiagram = ((args: IRenderDiagramArgs) => ReactNode) | undefined
+
+type CopyCode = ((value: string) => void | Promise<void>) | undefined
 
 const Block = ({
   block,
   selectable,
   tone,
   renderDiagram,
+  onCopyCode,
 }: {
   block: MdBlock
   selectable: boolean
   tone: ETextTone
   renderDiagram: RenderDiagram
+  onCopyCode: CopyCode
 }) => {
   const theme = useTheme()
   const style: IInlineStyle = { ...BODY, tone }
@@ -50,7 +56,7 @@ const Block = ({
     if (renderDiagram !== undefined && isMermaidBlock(block)) {
       return <>{renderDiagram({ source: block.value, closed: block.closed })}</>
     }
-    return <CodeBlock block={block} />
+    return <CodeBlock block={block} onCopy={onCopyCode} />
   }
   if (block.type === EMdBlock.Table) {
     return <Table block={block} selectable={selectable} style={style} />
@@ -65,6 +71,7 @@ const Block = ({
         selectable={selectable}
         tone={ETextTone.Muted}
         renderDiagram={renderDiagram}
+        onCopyCode={onCopyCode}
       />
     </View>
   )
@@ -75,11 +82,13 @@ const Pieces = ({
   selectable,
   tone,
   renderDiagram,
+  onCopyCode,
 }: {
   blocks: readonly MdBlock[]
   selectable: boolean
   tone: ETextTone
   renderDiagram: RenderDiagram
+  onCopyCode: CopyCode
 }) =>
   piecesOf({ blocks, joinProse: selectable }).map((piece, index) =>
     piece.kind === EMdPiece.Prose ? (
@@ -91,6 +100,7 @@ const Pieces = ({
         selectable={selectable}
         tone={tone}
         renderDiagram={renderDiagram}
+        onCopyCode={onCopyCode}
       />
     ),
   )
@@ -101,11 +111,18 @@ const MarkdownContent = ({
   breaks = false,
   tone = ETextTone.Foreground,
   renderDiagram,
+  onCopyCode,
 }: IMarkdownProps) => {
   const blocks = useMemo(() => parseMarkdown(value, { breaks }), [value, breaks])
   return (
     <View style={styles.root}>
-      <Pieces blocks={blocks} selectable={selectable} tone={tone} renderDiagram={renderDiagram} />
+      <Pieces
+        blocks={blocks}
+        selectable={selectable}
+        tone={tone}
+        renderDiagram={renderDiagram}
+        onCopyCode={onCopyCode}
+      />
     </View>
   )
 }

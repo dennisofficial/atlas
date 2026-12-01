@@ -285,6 +285,10 @@ The headless client library that web, the TUI and the mobile app share.
   `EGather` clause the call joins, the `line` a row shows, the `alone` label for a row with no
   column beside it, the `note` and `metric` measure, the `EDetail` renderer and the `failed` flag.
   An MCP call also gives `mcp`: the `server` and `tool` as shown, and the `key` the roster uses.
+- `editBodyOf(call)`, `EEditBody`, `EditBody`: what a write or edit row shows. `Diff` carries the
+  added and removed counts and the hunks with unchanged context collapsed to three lines; `Content`
+  carries the first 20 lines a settled call dictated, or the last 20 while it is still arriving, with
+  the line the text starts at and the total.
 - `segmentsOf({ calls, cwd })`, `sentenceOf(reads)`, `measureOfSentence(reads)`, `runLabel(calls)`:
   the rows of a run of calls, the sentence its gathered calls make, the total that sentence adds up,
   and the label of its first row, or `WORKING` while no call settled. `CLAUSES`, `Read` and

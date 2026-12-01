@@ -1,19 +1,26 @@
-import { dictatedContentOf, diffOf, type ToolCall } from '@dltech/atlas-client/transcript'
-import { collapseUnchanged, EDiffLine, type DiffLine as CoreDiffLine } from '@dltech/atlas-core'
+import {
+  ECallState,
+  EEditBody,
+  editBodyOf as sharedEditBodyOf,
+  type ToolCall,
+} from '@dltech/atlas-client/transcript'
+import { EDiffLine, type DiffLine as CoreDiffLine } from '@dltech/atlas-core'
 import type { DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
 import { EToolState } from '@dltech/atlas-ui/ai/tool'
 
-const BODY_LINES = 20
-const DIFF_CONTEXT = 3
-
-export enum EEditBody {
-  Diff = 'diff',
-  Content = 'content',
-}
+export { EEditBody }
 
 export type EditBody =
   | { kind: EEditBody.Diff; added: number; removed: number; lines: DiffLine[] }
   | { kind: EEditBody.Content; text: string; firstLine: number; total: number }
+
+const STATE_OF_TOOL: Record<EToolState, ECallState> = {
+  [EToolState.Running]: ECallState.Pending,
+  [EToolState.AwaitingApproval]: ECallState.AwaitingApproval,
+  [EToolState.Done]: ECallState.Ok,
+  [EToolState.Error]: ECallState.Failed,
+  [EToolState.Denied]: ECallState.Denied,
+}
 
 const VIEWER_LINE: Record<EDiffLine, DiffLine['kind']> = {
   [EDiffLine.Context]: 'context',
@@ -39,31 +46,15 @@ function viewerLineOf(line: CoreDiffLine): DiffLine {
   }
 }
 
-function contentBodyOf(args: { text: string; running: boolean }): EditBody {
-  const all = args.text.replace(/\n$/, '').split('\n')
-  const shown = args.running ? all.slice(-BODY_LINES) : all.slice(0, BODY_LINES)
-  return {
-    kind: EEditBody.Content,
-    text: shown.join('\n'),
-    firstLine: args.running ? all.length - shown.length + 1 : 1,
-    total: all.length,
-  }
-}
-
 export function editBodyOf(args: { call: ToolCall; state: EToolState }): EditBody | undefined {
-  const { call, state } = args
-  const diff = state === EToolState.Done ? diffOf(call) : null
-  if (diff !== null) {
-    return {
-      kind: EEditBody.Diff,
-      added: diff.added,
-      removed: diff.removed,
-      lines: diff.hunks.flatMap((hunk) =>
-        collapseUnchanged({ hunk, context: DIFF_CONTEXT }).lines.map(viewerLineOf),
-      ),
-    }
+  const shared = sharedEditBodyOf({ ...args.call, state: STATE_OF_TOOL[args.state] })
+  if (shared === undefined) return undefined
+  if (shared.kind === EEditBody.Content) return shared
+
+  return {
+    kind: EEditBody.Diff,
+    added: shared.added,
+    removed: shared.removed,
+    lines: shared.hunks.flatMap((hunk) => hunk.lines.map(viewerLineOf)),
   }
-  const text = dictatedContentOf(call)
-  if (text === undefined) return undefined
-  return contentBodyOf({ text, running: state === EToolState.Running })
 }

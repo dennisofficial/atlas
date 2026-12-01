@@ -32,7 +32,7 @@ The package ships TypeScript source with no build step.
 | `@dltech/atlas-ui/components/*`      | A vendored component, such as `components/button`.                                                       |
 | `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                        |
 | `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                  |
-|                                      | `lib/popup-motion`, `lib/chrome-overrides`.                                                              |
+|                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`.                                      |
 | `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                              |
 | `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`.                                                        |
 | `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                     |
@@ -123,6 +123,8 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
 - `useHighlightedCode(value, language)`: the renderable lines of a code string, once shiki loads.
   A line is a string or a line of React nodes. With no highlighter it returns plain text lines.
 - `lib/highlighter`: `loadHighlighter(language)`, `highlightCode(code, language)` (one node for each line, or `null` for an unlisted language) and `resolveLanguage(language)`.
+- `lib/shiki-core`: the one shiki highlighter, its language loader and `resolveLanguage(language)`. Both the web highlighter and the native code block read it, so one grammar load serves every surface.
+- `lib/highlight-tokens`: `highlightTokens({ code, language, dark })` returns the colored token runs of a fence in the github-light or github-dark palette, or `null` for a language it does not list. The runs join back to the exact source. `@dltech/atlas-ui-native` draws them.
 - `lib/language-of-path`: `languageOfPath(path)` returns a `ShikiLanguage` or `null`.
 - `hooks/use-mobile`: `useIsMobile()` is true below 768 px.
 

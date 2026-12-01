@@ -16,6 +16,7 @@ import { Maximize2 } from 'lucide-react-native'
 import { useCallback, useReducer, useState } from 'react'
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native'
 
+import { copyCode } from '../../clipboard/copy-code'
 import {
   cacheDiagramHeight,
   cachedDiagramHeight,
@@ -87,7 +88,7 @@ const DiagramCardView = ({ source, closed }: IDiagramCardProps) => {
   if (!closed || state.error !== undefined) {
     return (
       <View style={styles.fallback}>
-        <CodeBlock block={{ language: 'mermaid', value: source }} />
+        <CodeBlock block={{ language: 'mermaid', value: source }} onCopy={copyCode} />
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
           {state.error ?? 'Diagram appears when complete'}
         </Text>
