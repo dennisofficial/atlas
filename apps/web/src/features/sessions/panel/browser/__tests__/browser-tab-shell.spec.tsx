@@ -159,6 +159,20 @@ describe('the browser controls against a native shell', () => {
     await act(async () => root.unmount())
   })
 
+  it('settles loading when Stop leaves a pending destination uncommitted', async () => {
+    const { click, host, root } = await mountBrowser()
+    if (host.querySelector('[role="tab"]') === null) await click('New tab')
+    await showPage('https://example.com/requested')
+    await emit(nativeState({ url: URL_A, loading: true, history: { entries: [], index: 0 } }))
+    expect(buttonNamed(host, 'Stop loading')).toBeDefined()
+    await click('Stop loading')
+    await emit(nativeState({ url: URL_A, loading: false, history: { entries: [], index: 0 } }))
+    expect(buttonNamed(host, 'Stop loading')).toBeUndefined()
+    expect(buttonNamed(host, 'Reload')?.disabled).toBe(false)
+    expect(host.querySelector('[role="progressbar"]')).toBeNull()
+    await act(async () => root.unmount())
+  })
+
   it('shows no loading or reload before the tab has a destination', async () => {
     const { click, host, root } = await mountBrowser()
     if (host.querySelector('[role="tab"]') === null) await click('New tab')

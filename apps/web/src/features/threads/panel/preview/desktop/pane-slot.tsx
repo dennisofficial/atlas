@@ -142,7 +142,8 @@ export function PaneSlot(props: { id: string; url: string }) {
     }
   }, [faulted, id])
 
-  const uninitialized = nativeEvents && (native === undefined || native.url === '')
+  const uninitialized =
+    nativeEvents && (native === undefined || (native.url === '' && native.loading))
   useEffect(() => {
     void claimPaneOverlay({ id, source: 'initial-loading', open: uninitialized && !faulted })
     return () => {
@@ -154,8 +155,7 @@ export function PaneSlot(props: { id: string; url: string }) {
     sync.current?.retry(retryCommand.current ?? { kind: 'reload' })
   }
 
-  const awaiting = nativeEvents && native !== undefined && native.url !== url
-  const loading = !faulted && nativeEvents && (native === undefined || native.loading || awaiting)
+  const loading = !faulted && nativeEvents && (native === undefined || native.loading)
 
   return (
     <div className="relative size-full">

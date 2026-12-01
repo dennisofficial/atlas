@@ -92,6 +92,19 @@ describe('createPaneRegistry reports the page it actually shows', () => {
     expect(at('a').history).toEqual(['stop'])
   })
 
+  test('returns a stopped page to the one native history still holds', () => {
+    const { registry, at, events } = start()
+    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
+    at('a').entries = [URL_A]
+    at('a').activeIndex = 0
+    registry.apply({ kind: 'navigate', id: 'a', url: URL_B })
+    registry.apply({ kind: 'stop', id: 'a' })
+    expect(lastStateOf(events, 'a')).toMatchObject({ loading: false, error: null })
+    registry.apply({ kind: 'reload', id: 'a' })
+    expect(at('a').loads).toEqual([URL_A, URL_B, URL_A])
+    expect(at('a').history).toEqual(['stop'])
+  })
+
   test('reports the history the page holds with its title and capabilities', () => {
     const { registry, at, events } = start()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })

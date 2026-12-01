@@ -1,6 +1,6 @@
 import { paneTargetOf, sessionIdOfPane } from './pane-command.js'
 import { validHistory } from './pane-history.js'
-import { loadInto, restoreEntry, retryInto } from './pane-load.js'
+import { loadInto, restoreEntry, retryInto, stopInto } from './pane-load.js'
 import { windowOpenHandlerOf } from './pane-popups.js'
 import { stateEventOf } from './pane-state.js'
 import { placePane, showPane } from './pane-view.js'
@@ -148,9 +148,7 @@ export function createPaneRegistry({
         retryInto({ entry, publish, isCurrent: () => isCurrent(entry) })
         break
       case 'stop':
-        webContents.stop()
-        entry.loading = false
-        publish(entry)
+        stopInto({ entry, publish })
         break
       case 'focus':
         webContents.focus()

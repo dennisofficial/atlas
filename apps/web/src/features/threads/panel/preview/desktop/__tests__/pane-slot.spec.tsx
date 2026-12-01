@@ -111,6 +111,17 @@ afterAll(async () => {
 })
 
 describe('the pane slot', () => {
+  it('does not keep an initial Stop spinning on an uncommitted URL', async () => {
+    const id = 'pane:stopped-initial:tab-1'
+    const { host, root } = await mountSlot({ id, url: URL_B })
+    await act(async () => {
+      applyPaneState({ ...stateEvent({ id, url: '' }), history: { entries: [], index: 0 } })
+    })
+    expect(host.querySelector('[aria-label="Loading page"]')).toBeNull()
+    await act(async () => root.unmount())
+    removePaneState(id)
+  })
+
   it('retries the show that was refused and clears the fault only once it lands', async () => {
     refuse = (request) => request.kind === 'show'
     const { alert, retry, root } = await mountSlot({ id: 'pane:slot-retry:tab-1', url: URL_A })

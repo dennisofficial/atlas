@@ -115,11 +115,10 @@ export function BrowserTab(props: {
     nativeStates.get(paneTargetIdOf({ threadId: sessionId, tabId: id }))?.loading === true
   const isNewTab = url === NEW_TAB_URL
   const nativeReady = shell && nativeEvents
-  const awaiting = nativeReady && native !== undefined && native.url !== url
   const activeLoading = isNewTab
     ? false
     : nativeReady
-      ? native === undefined || native.loading || awaiting
+      ? native === undefined || native.loading
       : page.kind === ETabPage.Loading || isLoading(tab.id)
   const refusal = refused === undefined ? null : 'The browser did not accept that command.'
   const reflect = (command: PaneCommand) => {
