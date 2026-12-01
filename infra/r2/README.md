@@ -16,17 +16,18 @@ The token needs R2 admin access. The `ARTIFACT_S3_*` keys cannot read or write b
 
 ## Origins
 
-| Origin                       | Reader                                                      |
-| ---------------------------- | ----------------------------------------------------------- |
-| `https://byatlas.io`         | production web                                              |
-| `http://127.0.0.1*`          | Mac app, which serves the web app on a random loopback port |
-| `http://localhost:3001`      | local `web` service                                         |
-| `https://3001-*.byatlas.dev` | the `web` service previewed from a cloud sandbox            |
+| Origin                       | Reader                                                                     |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| `https://byatlas.io`         | production web                                                             |
+| `https://127.0.0.1*`         | the Mac app, which serves the web app over HTTPS on a random loopback port |
+| `http://127.0.0.1*`          | HTTP loopback clients on a random port                                     |
+| `http://localhost:3001`      | local `web` service                                                        |
+| `https://3001-*.byatlas.dev` | the `web` service previewed from a cloud sandbox                           |
 
-R2 does not accept a wildcard in a port ([docs](https://developers.cloudflare.com/r2/buckets/cors/#common-issues)),
-so the Mac origin is `http://127.0.0.1*`. It also matches hosts such as `127.0.0.1.example.com`.
-That is acceptable: a signed URL is itself the read credential, and CORS only decides which pages
-may read it from script.
+The Mac app loads the web app from its own HTTPS loopback listener (`apps/mac/src/host/index.ts`), so its page origin is `https://127.0.0.1:<port>`; test and preview clients that still speak HTTP keep the `http://127.0.0.1*` pattern.
+R2 does not accept a wildcard in a port ([docs](https://developers.cloudflare.com/r2/buckets/cors/#common-issues)), so both loopback patterns use a host wildcard instead: `https://127.0.0.1*` and `http://127.0.0.1*`.
+They also match hosts such as `127.0.0.1.example.com`.
+That is acceptable: a signed URL is itself the read credential, and CORS only decides which pages may read it from script.
 
 Only `GET` and `HEAD` are allowed. Uploads to the bucket (artifact pushes, change content) come from
 the pod and the API, not from a browser. Media and composer uploads use Vercel Blob, which answers
