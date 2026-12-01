@@ -4,7 +4,7 @@ Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.m
 `apps/web/CLAUDE.md` = its `AGENTS.md`, `packages/*/AGENTS.md`, `evals/**/AGENTS.md`). `deprecated/` is
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
 the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
-R24 added 2026-11-30.
+R24 added 2026-11-30; R25–R26 added 2026-12-01.
 
 ## Rules
 
@@ -34,20 +34,21 @@ R24 added 2026-11-30.
 | R22 | Mobile: loading uses `Spinner`, never `ActivityIndicator`                        | `apps/mobile/AGENTS.md:7`                  | grep `ActivityIndicator` in `apps/mobile/src`                                      |
 | R23 | Mobile: bar colours only via `barHeaderOptionsOf`, no plain `headerStyle` colour | `apps/mobile/AGENTS.md:56`                 | grep `headerStyle` outside `src/navigation/glass-header.ts`                        |
 | R24 | Mobile: every `ScrollView`/`FlatList`/`SectionList` sets `scrollsToTop={false}`  | `apps/mobile/AGENTS.md:39`                 | `apps/mobile/src/__tests__/scroll-to-top.spec.ts`                                  |
+| R25 | Mobile: `#available` guards only APIs newer than iOS 26                          | `apps/mobile/AGENTS.md:98`                 | grep `#available`/`@available` in `apps/mobile/modules/**/*.swift`                 |
+| R26 | Mobile: no `SideInsetFrame` around a `Stack`, `SessionsDrawer` or `NativeTabs`   | `apps/mobile/AGENTS.md:81`                 | grep `SideInsetFrame` in `apps/mobile/src`                                         |
 
 R3, R4, R6, R8–R12, R14–R16 measured clean 2026-11-20. R17 clean 2026-11-24 (45 packages). R19 clean 2026-11-24.
-R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
+R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 (only `iOS 27.1` guards), R26 clean 2026-12-01. R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
 
 ## Backlog (ranked)
 
-1. R7 — `src/main.ts:25` `startLoopWatchdogFromEnv(process.env)` (#3233, 2026-11-29): the `ATLAS_LOOP_WATCHDOG*` keys
-   have no `sections/*.ts` Joi rule or tier line; add them in lockstep (needs the decrypt key) and read through
-   `validatedEnvService()`. Then `src/agent/config/env.ts:60` default parameter, now used only by the pre-DI boot callers
+1. R7 — `src/agent/config/env.ts:61` `readAgentHostEnv` default parameter, used only by the pre-DI boot callers
    `src/api/host-boot.ts:7` and `src/create-app.ts:67`; then `src/_lib/version/api-version.ts:17` (`ATLAS_APP_VERSION`)
    and `src/_core/config/env/env.module.ts:15` (`NODE_ENV`).
 2. R20 — schema keys with no tier line: `ARTIFACT_DOMAIN` (`sections/artifacts.ts:13`), `CHANGES_S3_BUCKET`,
    `CHANGES_S3_PREFIX`, `CONTEXT_S3_PREFIX`, `CHANGES_GC_GRACE_MS` (`sections/changes.ts:11,12,15,18`), `EMAIL_FROM`
-   (`sections/email.ts:10`), `PREVIEW_DOMAIN` (`sections/cloudflare.ts:14`). Needs the decrypt key to add lines.
+   (`sections/email.ts:10`), `PREVIEW_DOMAIN` (`sections/cloudflare.ts:14`). Re-measured 2026-12-01. A commented
+   `<not-deployed>` line needs no key; first confirm production really runs on the default.
 3. R13 — triage the 105 arbitrary values in `apps/web/src`; e.g. `features/sessions/panel/details/rows.tsx:14,16,23`.
 4. R1 — 49 production source files over 300 lines (2026-11-25). Largest: `packages/control/src/control-plane.ts`,
    `packages/control/src/postgres/postgres-store.ts`, `packages/protocol/src/api.ts`. One split per run.
@@ -65,6 +66,16 @@ R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R13:
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-01
+
+- Instruction edits since 2026-11-30: `apps/mobile` (iOS 26 target: added R25; Duo side inset frames only screen
+  content: added R26; both clean), `apps/api` (MCP icon and client-metadata routes, `CONTEXT_DEV_API_KEY` row: has its
+  Joi rule and tier lines). Prose otherwise.
+- Fixed R7 for `main.ts:25` loop watchdog: `sections/loop-watchdog.ts` validates the five `ATLAS_LOOP_WATCHDOG*` keys
+  (strings, `''` allowed, so junk still boots on defaults), both tiers carry `<not-deployed>` lines, and `main.ts` reads
+  them through `loopWatchdogEnvOf(validatedEnvService())`. `loop-watchdog-env.spec.ts` pinned on main via `process.env`
+  first; 4 mutations (dropped key, dropped switch, `Joi.number()`, no `allow('')`) each failed, restored byte for byte.
 
 ### 2026-11-30
 

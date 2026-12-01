@@ -1,7 +1,7 @@
 import { configureSharedPool, DEFAULT_TRANSACTION_TIMEOUT_MS } from '@dltech/atlas-db'
 import { serverAnalytics } from './agent'
 import { JsonLog } from './agent/host/json-log'
-import { startLoopWatchdogFromEnv } from './agent/host/loop-watchdog'
+import { loopWatchdogEnvOf, startLoopWatchdogFromEnv } from './agent/host/loop-watchdog'
 import { handleTransactionTimeout } from './agent/host/transaction-timeout'
 import { hydrateEnvFromTierFile } from './api/hydrate-env'
 import { assertHostBoot } from './api/host-boot'
@@ -22,7 +22,7 @@ configureSharedPool({
 })
 
 await assertHostBoot()
-startLoopWatchdogFromEnv(process.env)
+startLoopWatchdogFromEnv(loopWatchdogEnvOf(env))
 
 const app = await createApp()
 mountMacLink(app)
