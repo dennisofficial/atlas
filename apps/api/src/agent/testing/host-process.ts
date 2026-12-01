@@ -35,6 +35,7 @@ import { routedModelOf, scriptRoutesOf } from './script-routing'
 import { createSessionRuntimeFactory } from '../runtime/session-runtime-factory'
 import { contextDirOf } from '../runtime/session-paths'
 import { DiskContextContentStore } from './disk-context-content-store'
+import { diskMediaOf } from './disk-media-store'
 import { FixedEndpointSandboxProvider } from './fixed-endpoint-sandbox-provider'
 import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
@@ -114,6 +115,13 @@ const notifyOf = () => {
   const path = process.env.NOTIFY_FILE
   if (path === undefined || path === '') return {}
   return { notify: recordingNotifyOf(path) }
+}
+
+const mediaOf = () => {
+  const root = process.env.MEDIA_STORE_ROOT
+  if (root === undefined || root === '') return {}
+  const media = diskMediaOf({ root })
+  return { mediaStore: media.store, media: media.signer }
 }
 
 const contextMirrorOf = () => {
@@ -266,6 +274,7 @@ const main = async (): Promise<void> => {
       panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
       plugins: rigPluginsOf(composedPlugins),
       ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
+      ...mediaOf(),
       log,
       pingMs: numberEnv('PING_MS', 10_000),
     }),

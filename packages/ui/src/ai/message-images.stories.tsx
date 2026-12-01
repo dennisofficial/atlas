@@ -35,7 +35,7 @@ export const WithFiles: Story = {
   args: {
     attachments: [
       ...(meta.args.attachments ?? []),
-      { id: 'f1', name: 'deploy.sh' },
+      { id: 'f1', name: 'deploy.sh', href: 'https://example.com/deploy.sh' },
       { id: 'f2', name: 'a-very-long-migration-plan-for-the-database.md' },
     ],
   },

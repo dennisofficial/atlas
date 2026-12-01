@@ -1,4 +1,7 @@
 services:
+  test-redis:
+    command: docker run --rm -p $PORT:6379 redis:7-alpine
+    port: 55442
   postgres:
     command: docker compose up postgres
     cwd: apps/api

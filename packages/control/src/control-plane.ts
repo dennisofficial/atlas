@@ -1,4 +1,5 @@
 import {
+  type Attachment,
   type ESubscriptionActor,
   type ESubscriptionEnd,
   type InboxEntry,
@@ -367,6 +368,7 @@ export class ControlPlane {
     toSessionId: string
     text: string
     clientId?: string | undefined
+    attachments?: readonly Attachment[] | undefined
   }): Promise<{ inboxId: number; title: string | null } | { refused: string }> {
     return this.store.transact(async (tx) => {
       const from = await tx.readSession({ sessionId: params.fromSessionId })
@@ -379,6 +381,7 @@ export class ControlPlane {
     sessionId: string
     text: string
     clientId?: string | undefined
+    attachments?: readonly Attachment[] | undefined
   }): Promise<{ inboxId: number } | { refused: string }> {
     return this.store.transact(async (tx) => {
       const session = await tx.readSession({ sessionId: params.sessionId })

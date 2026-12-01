@@ -1,4 +1,5 @@
 import {
+  attachmentsOf,
   EOperatorInputOutcome,
   modelFallbackCopy,
   prEventContent,
@@ -116,6 +117,7 @@ export function noticeEntriesOf(event: Event): TranscriptEntry[] | null {
         caption: agentMessageCaption(event),
         agentId: event.agentId,
         report: event.prose,
+        attachments: attachmentsOf(event),
       },
     ]
   }

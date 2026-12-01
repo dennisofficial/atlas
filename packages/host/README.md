@@ -79,6 +79,9 @@ only what it can rebuild or drop.
 - `SessionRuntime.hooks`: session-owned hooks (the access notice), merged into the plugin hook chain.
 - `SessionRuntime.env`: the environment variables the host adds to an `exec` op, to each `git` call
   and to `ctx.env()` in a plugin, such as the session's git credentials.
+- `SessionRuntime.uploadMessageFiles`: store local sandbox files in the upload blob store and answer
+  the `SaidUpload` references a message carries. A keyed call reuses the bytes already stored under
+  its step key, so a retry or a handoff needs no sender file.
 - `placeContextFiles`, `contextFilesPlacerOf`, `CONTEXT_FILES_PLACED_MARKER`: write the files a
   spawner attached into the context folder of a session, once per sandbox, before its first turn.
   The marker file in the session folder records the placement, so a host takeover never writes

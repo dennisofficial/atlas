@@ -1,6 +1,7 @@
 import type { EAgentRestart } from '../agents/restart'
 import type { EAgentStart } from '../agents/start'
 import type { EAgentStatus } from '../agents/status'
+import type { Attachment } from '../attachments/attachment'
 import type { EKilledBy } from '../shells/status'
 import type { ThreadId } from './ids'
 import type { NoticeStamp } from './notice-stage'
@@ -55,6 +56,7 @@ export type AgentEventBody =
       intent: string
       prose: string
       senderSessionId?: string | undefined
+      attachments?: readonly Attachment[] | undefined
       notice?: NoticeStamp | undefined
     }
   | {

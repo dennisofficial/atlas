@@ -2,6 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
 
+import { EAttachmentStore } from '@dltech/atlas-core'
 import { ETranscriptKind, type ReportItem } from '../../data/transcript-items'
 import { ReportMessage } from '../transcript-agents'
 
@@ -70,6 +71,24 @@ describe('ReportMessage', () => {
     })
 
     expect(openAgent).toHaveBeenCalledWith('thr_child')
+  })
+
+  it('shows the files a report came with', async () => {
+    const withFile: ReportItem = {
+      ...report,
+      attachments: [
+        {
+          id: 'up_1',
+          name: 'build.log',
+          mediaType: 'text/plain',
+          size: 24,
+          content: { store: EAttachmentStore.Upload, uploadId: 'up_1', pathname: 'a/build.log' },
+        },
+      ],
+    }
+    await mount(<ReportMessage item={withFile} now={0} onOpenAgent={null} />)
+
+    expect(document.body.textContent).toContain('build.log')
   })
 
   it('names a teammate by its session title and offers no agent link', async () => {

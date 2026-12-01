@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EAgentStatus } from '@dltech/atlas-core'
+import { EAgentStatus, EMessageOrigin } from '@dltech/atlas-core'
 import { EToolKind } from '@dltech/atlas-ui/ai/tool'
 import type { WireEvent } from '@dltech/atlas-wire/web'
 
@@ -437,5 +437,66 @@ describe('anySpawnRunning', () => {
   it('stops once every spawned agent has ended', () => {
     const rows = rowsOf([said(1), spawnCall(2), spawned(3), spawnResult(4), ended(5)])
     expect(anySpawnRunning(rows)).toBe(false)
+  })
+})
+
+describe('a message an agent sent with files', () => {
+  it('keeps the files on the agent transcript row', () => {
+    const rows = rowsOf([
+      said(1),
+      wire(2, {
+        type: 'user-said',
+        text: 'the failing log',
+        sender: { session: 'ses_2' },
+        via: EMessageOrigin.PeerAgent,
+        attachments: [
+          {
+            id: 'up_1',
+            name: 'build.log',
+            mediaType: 'text/plain',
+            size: 24,
+            content: { store: 'upload', uploadId: 'up_1', pathname: 'a/build.log' },
+          },
+        ],
+      }),
+    ])
+
+    expect(rows.filter((row) => row.kind === ETranscriptKind.Agent)).toMatchObject([
+      {
+        kind: ETranscriptKind.Agent,
+        text: 'the failing log',
+        attachments: [{ name: 'build.log' }],
+      },
+    ])
+  })
+
+  it('keeps the files on a sub-agent report', () => {
+    const rows = rowsOf([
+      said(1),
+      spawnCall(2),
+      spawned(3),
+      spawnResult(4),
+      wire(8, {
+        type: 'agent-reported',
+        agentId: AGENT,
+        agentType: 'explore',
+        intent: 'vault audit',
+        prose: 'found it',
+        kind: 'progress',
+        attachments: [
+          {
+            id: 'up_1',
+            name: 'build.log',
+            mediaType: 'text/plain',
+            size: 24,
+            content: { store: 'upload', uploadId: 'up_1', pathname: 'a/build.log' },
+          },
+        ],
+      }),
+    ])
+
+    expect(rows.filter((row) => row.kind === ETranscriptKind.Report)).toMatchObject([
+      { report: 'found it', attachments: [{ name: 'build.log' }] },
+    ])
   })
 })
