@@ -6,12 +6,13 @@ import {
   type ThreadId,
 } from '@dltech/atlas-core'
 import { idleReleaseGuardOf, type IdleReleaseGuard } from '@dltech/atlas-control'
-import { logFieldsOf } from '@dltech/atlas-observability'
+import { ESpan, logFieldsOf, spanWith } from '@dltech/atlas-observability'
 
 import type { BranchObserver } from './branch-observer'
 import { drainNeedsHolder } from './held-needs-holder'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { HeldTurns } from './held-turns'
+import { LifecycleLaps } from './lifecycle-laps'
 import { closeOpenTurn } from './orphan-turn'
 import type { SessionRuntime } from './ports'
 import type { Reconciler } from './reconciler'
@@ -94,7 +95,36 @@ export class HeldEnding {
   }): Promise<void> {
     const runtime = this.args.runtime()
     if (runtime === undefined) return
-    const current = await this.args.deps.plane.currentLease({ sessionId: this.args.sessionId })
+    await spanWith(runtime.trace, {
+      name: ESpan.Release,
+      root: true,
+      fields: { sessionId: this.args.sessionId },
+      run: async (span) => {
+        const laps = new LifecycleLaps(() => this.args.deps.timers.now())
+        try {
+          await this.releaseOnce({ ...args, runtime, laps })
+        } finally {
+          span.set({
+            timings: laps.values(),
+            ...(this.kind === undefined ? {} : { extra: { outcome: this.kind } }),
+          })
+        }
+      },
+    })
+  }
+
+  private async releaseOnce(args: {
+    entries: readonly InboxEntry[]
+    failure: PrepareFailure | undefined
+    threadId: ThreadId
+    runtime: SessionRuntime
+    laps: LifecycleLaps
+  }): Promise<void> {
+    const { runtime, laps } = args
+    const current = await laps.time({
+      name: 'currentLease',
+      work: () => this.args.deps.plane.currentLease({ sessionId: this.args.sessionId }),
+    })
     if (current.lease.epoch !== this.epochOfLease) return this.lose()
     const guard = idleReleaseGuardOf({
       entries: args.entries,
@@ -107,18 +137,25 @@ export class HeldEnding {
         message: `released ${this.args.sessionId} at Idle while the plane can still claim it: ${guard.reasons.join('; ')}`,
       })
     }
-    await this.args.beforeRelease()
+    await laps.time({ name: 'beforeRelease', work: () => this.args.beforeRelease() })
     if (!this.args.turns.turnRunning)
-      await closeOpenTurn({
-        deps: this.args.deps,
-        record: this.args.record(),
-        ending: ORPHAN_INTERRUPTED,
+      await laps.time({
+        name: 'closeTurn',
+        work: () =>
+          closeOpenTurn({
+            deps: this.args.deps,
+            record: this.args.record(),
+            ending: ORPHAN_INTERRUPTED,
+          }),
       })
     if (guard.reasons.length > 0 || guard.heldIds.length > 0) {
-      await this.markSettled({ guard, threadId: args.threadId })
+      await laps.time({
+        name: 'markSettled',
+        work: () => this.markSettled({ guard, threadId: args.threadId }),
+      })
     }
-    await this.flushCheckpoint()
-    await runtime.release()
+    await laps.time({ name: 'checkpoint', work: () => this.flushCheckpoint() })
+    await laps.time({ name: 'runtimeRelease', work: () => runtime.release() })
     this.wasReleased = true
     this.finish(EHeldOutcome.Idle)
   }

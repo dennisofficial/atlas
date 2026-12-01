@@ -13,7 +13,6 @@ import { ContextSeedGate } from './context-seed'
 import { CrewRoom } from './crew'
 import { logDriveFault, logReconcileFault, wireHeldLoop } from './held-runner'
 import { runTurnPrelude, settleAndAdoptOf } from './takeover-work'
-import { teardownHeld } from './held-teardown'
 import { HeldPrepare } from './held-prepare'
 import { lostOutcome } from './lost-outcome'
 import { Reconciler } from './reconciler'
@@ -23,6 +22,7 @@ import { HeldTurns } from './held-turns'
 import { ETakeoverLap, TakeOver } from './held-takeover'
 import { quarantineOutcome } from './start-failure-record'
 import { HeldEnding } from './held-ending'
+import { cleanupHeld, teardownOf } from './held-cleanup'
 import { HeldObservation } from './held-observation'
 import { HeldActions } from './held-actions'
 import { HeldDrain } from './held-drain'
@@ -30,6 +30,8 @@ import { reconcileResizeGate } from './held-resize'
 import { HeldRotation } from './rotation'
 
 export type { HeldSessionDeps }
+
+type RunArgs = { lease: Lease; threadId: ThreadId; claimMs?: number }
 
 export class HeldSession {
   readonly sessionId: string
@@ -56,6 +58,7 @@ export class HeldSession {
 
   private settleFence = true
   private takeOver: TakeOver | undefined
+  private readonly driveFault = (error: unknown): void => logDriveFault({ deps: this.deps, error })
 
   constructor(deps: HeldSessionDeps) {
     this.deps = deps
@@ -154,7 +157,7 @@ export class HeldSession {
     this.turns.abort('handoff')
   }
 
-  run(args: { lease: Lease; threadId: ThreadId; claimMs?: number }): Promise<HeldOutcome> {
+  run(args: RunArgs): Promise<HeldOutcome> {
     this.ending.begin(args.lease.epoch)
     return this.drive(args)
   }
@@ -169,36 +172,33 @@ export class HeldSession {
     await this.drain.handoff()
   }
 
-  private async drive(args: {
-    lease: Lease
-    threadId: ThreadId
-    claimMs?: number
-  }): Promise<HeldOutcome> {
+  private async drive(args: RunArgs): Promise<HeldOutcome> {
     try {
       await this.scope(args)
     } catch (error) {
       logDriveFault({ deps: this.deps, error })
       if (this.ending.outcome === undefined) await this.ending.settleFault({ ...args, error })
     }
-    await this.observation?.stop()
-    await this.crew
-      ?.close({ draining: this.draining })
-      .catch((error: unknown) => logDriveFault({ deps: this.deps, error }))
-    return teardownHeld({
+    return cleanupHeld({
       deps: this.deps,
-      runtime: this.runtime,
-      record: this.record,
-      turnRunning: this.turns.turnRunning,
-      kind: this.ending.outcome ?? EHeldOutcome.Faulted,
-      handedBackNeedsHolder: this.ending.needsHolderOfHandBack,
-      released: this.ending.released,
-      settleFence: this.settleFence,
-      epoch: this.ending.epoch,
-      fenced: this.fenced,
+      trace: this.runtime?.trace,
+      outcome: () => this.ending.outcome,
+      stopObservation: () => this.observation?.stop(),
+      closeCrew: () => this.crew?.close({ draining: this.draining }).catch(this.driveFault),
+      teardown: () =>
+        teardownOf({
+          deps: this.deps,
+          runtime: this.runtime,
+          record: this.record,
+          turns: this.turns,
+          ending: this.ending,
+          settleFence: this.settleFence,
+          fenced: this.fenced,
+        }),
     })
   }
 
-  private async scope(args: { lease: Lease; threadId: ThreadId; claimMs?: number }): Promise<void> {
+  private async scope(args: RunArgs): Promise<void> {
     const { lease, threadId } = args
     const { deps } = this
     if (crashLooped(lease)) {
