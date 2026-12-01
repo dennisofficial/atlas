@@ -36,12 +36,11 @@ const LATER_TEAMMATE_MODEL = {
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 const rig = async (options: { step?: HostStepPort; threadId?: string } = {}) => {
-  const plane = new ControlPlane({
-    store: new InMemoryControlStore({ clock: () => T0 }),
-    clock: () => T0,
-  })
+  const store = new InMemoryControlStore({ clock: () => T0 })
+  const plane = new ControlPlane({ store, clock: () => T0 })
   await plane.createSession(SPAWNER)
   return {
+    store,
     plane,
     sessions: podSessionsOf({
       plane,
@@ -202,11 +201,11 @@ describe('podSessionsOf', () => {
     })
   })
 
-  it('lists every session of the user with the current one marked', async () => {
+  it('lists every session of this project with the current one marked', async () => {
     const { plane, sessions } = await rig()
     await plane.createSession(OTHER)
     const spawned = await sessions.spawn({ title: 'one' })
-    const roster = await sessions.list()
+    const { sessions: roster } = await sessions.list({ allProjects: false })
     expect(roster.map((brief) => brief.sessionId).sort()).toEqual(
       [SPAWNER.sessionId, OTHER.sessionId, spawned.sessionId].sort(),
     )
@@ -229,6 +228,21 @@ describe('podSessionsOf', () => {
     })
   })
 
+  it('names the projects and lists other projects only when asked', async () => {
+    const { store, plane, sessions } = await rig()
+    store.setProjectName({ projectId: 'p1', name: 'atlas' })
+    store.setProjectName({ projectId: 'p2', name: 'comp-neo' })
+    await plane.createSession({ ...OTHER, projectId: 'p2' })
+    const scoped = await sessions.list({ allProjects: false })
+    expect(scoped.project).toEqual({ projectId: 'p1', name: 'atlas' })
+    expect(scoped.sessions.map((brief) => brief.sessionId)).toEqual([SPAWNER.sessionId])
+    const every = await sessions.list({ allProjects: true })
+    expect(every.sessions.find((brief) => brief.sessionId === OTHER.sessionId)?.project).toEqual({
+      projectId: 'p2',
+      name: 'comp-neo',
+    })
+  })
+
   it('lists the same roster from a spawned session, with its spawner as provenance', async () => {
     const { plane, sessions } = await rig()
     const peer = await sessions.spawn({})
@@ -236,9 +250,9 @@ describe('podSessionsOf', () => {
       plane,
       sessionId: peer.sessionId,
       model: () => TEAMMATE_MODEL,
-    }).list()
-    expect(roster.map((brief) => brief.sessionId)).toContain(SPAWNER.sessionId)
-    expect(roster.find((brief) => brief.sessionId === peer.sessionId)).toMatchObject({
+    }).list({ allProjects: false })
+    expect(roster.sessions.map((brief) => brief.sessionId)).toContain(SPAWNER.sessionId)
+    expect(roster.sessions.find((brief) => brief.sessionId === peer.sessionId)).toMatchObject({
       sessionId: peer.sessionId,
       title: null,
       spawnedBy: SPAWNER.sessionId,

@@ -391,24 +391,31 @@ export class ControlPlane {
     })
   }
 
-  async sessionsOf(params: { sessionId: string }): Promise<{
+  async sessionsOf(params: { sessionId: string; allProjects?: boolean | undefined }): Promise<{
+    projectId: string | null
     sessions: readonly ControlSessionDigest[]
+    projectNames: ReadonlyMap<string, string>
   }> {
     const read = await this.store.transact(async (tx) => {
       const session = await tx.readSession({ sessionId: params.sessionId })
       if (session === undefined) throw new Error(`unknown session ${params.sessionId}`)
-      const { sessions } = await sessionsOfIn({ tx, session })
-      return withDigestViews({
+      const roster = await sessionsOfIn({
+        tx,
+        session,
+        allProjects: params.allProjects === true,
+      })
+      const viewed = await withDigestViews({
         tx,
         leases: this.leases,
-        rows: sessions,
+        rows: roster.sessions,
         now: await this.nowIn(tx),
         withView: true,
         pluginViews: this.pluginViews,
       })
+      return { ...viewed, projectId: session.projectId, projectNames: roster.projectNames }
     })
     this.viewCatchUp.enqueue(read.stale)
-    return { sessions: read.digests }
+    return { projectId: read.projectId, sessions: read.digests, projectNames: read.projectNames }
   }
 
   async podSessionsPlaced(params: { podSessionId: string }) {

@@ -5,22 +5,30 @@ import {
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
-import type { PluginPodContext, SessionBrief } from '@dltech/atlas-plugin-sdk'
+import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
-import { lineOf } from './brief-lines'
 import { sessionsRefusal } from './outcome'
+import { rosterLinesOf } from './roster-lines'
 
-const inputSchema = z.strictObject({})
+const inputSchema = z.strictObject({
+  allProjects: z
+    .boolean()
+    .optional()
+    .describe(
+      'List the sessions of every project, grouped by project. Default: this project only.',
+    ),
+})
 
 const description = [
-  'List the operator’s sessions, newest first, with the current one marked. Each one is an',
-  'independent session with its own sandbox, branch and threads. Each line names the id, the',
-  'title, whether the session is working, idle, failed or archived, and whether it is this session.',
+  'List the operator’s sessions in the project of this session, newest first, with the current one',
+  'marked. Set allProjects to list the sessions of every project, grouped by project. Do that only',
+  'when the work needs a session outside this project. Each one is an independent session with its',
+  'own sandbox, branch and threads. Each line names the id, the title, whether the session is',
+  'working, idle, failed or archived, and whether it is this session. A teammate is indented under',
+  'the session that spawned it, the same tree as the sidebar. A session outside that tree names its',
+  'spawner ("teammate of" or "spawned by").',
 ].join(' ')
-
-const linesOf = (sessions: readonly SessionBrief[]): string[] =>
-  sessions.length === 0 ? ['The operator has no sessions.'] : sessions.map(lineOf)
 
 export class ListSessionsTool extends SchemaTool<typeof inputSchema> {
   readonly name = 'list_sessions'
@@ -35,13 +43,14 @@ export class ListSessionsTool extends SchemaTool<typeof inputSchema> {
     super()
   }
 
-  protected override async run(_args: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+  protected override async run(args: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
+    const allProjects = args.input.allProjects === true
     try {
-      const sessions = await this.ctx.sessions.list()
+      const roster = await this.ctx.sessions.list({ allProjects })
       return {
         ok: true,
-        output: { sessions },
-        modelText: linesOf(sessions).join('\n'),
+        output: { project: roster.project, sessions: roster.sessions },
+        modelText: rosterLinesOf({ roster, allProjects }).join('\n'),
       }
     } catch (error) {
       return sessionsRefusal(error)

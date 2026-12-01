@@ -201,6 +201,32 @@ export function describeControlPlanePeers(params: ConformanceParams): void {
       expect(peer?.view?.status.state).toBeString()
     })
 
+    it('lists only the caller’s project unless asked for every project, with project names', async () => {
+      await params.seedProject({ projectId: PROJECT, name: 'atlas' })
+      await params.seedProject({ projectId: 'project-2', name: 'comp-neo' })
+      await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
+      now = '2026-11-09T10:00:01.000Z'
+      await plane.createSession({
+        ...createSessionParams({ sessionId: 'elsewhere', mainThreadId: 'elsewhere-thread' }),
+        projectId: 'project-2',
+      })
+      now = '2026-11-09T10:00:02.000Z'
+      await plane.createSession({
+        ...createSessionParams({ sessionId: 'home', mainThreadId: 'home-thread' }),
+        projectId: null,
+      })
+      const scoped = await plane.sessionsOf({ sessionId: SESSION })
+      expect(scoped.projectId).toBe(PROJECT)
+      expect(scoped.sessions.map((row) => row.sessionId)).toEqual([SESSION])
+      expect([...scoped.projectNames]).toEqual([[PROJECT, 'atlas']])
+      const every = await plane.sessionsOf({ sessionId: SESSION, allProjects: true })
+      expect(every.sessions.map((row) => row.sessionId)).toEqual(['home', 'elsewhere', SESSION])
+      expect(Object.fromEntries(every.projectNames)).toEqual({
+        [PROJECT]: 'atlas',
+        'project-2': 'comp-neo',
+      })
+    })
+
     it('archives a spawned session without touching its spawner', async () => {
       await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
       await spawn({ sessionId: 'peer-1', mainThreadId: 'peer-thread-1' })

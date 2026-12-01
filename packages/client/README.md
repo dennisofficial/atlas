@@ -55,7 +55,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `StreamTransport`, `StreamScheduler`, `StreamNetworkSignal`, `systemStreamScheduler`,
   `browserNetworkSignal`: the ports that a surface supplies. `StreamTransport.events` is optional.
 - `loadOlder()` on a follower adds one older page to the window and resolves the number of events it added. It reads the log first, then `StreamTransport.events`. It resolves `0` when no older event is visible. A later call continues below the events that it already scanned.
-- `nestPeers(rows)` nests each teammate under its spawner. `peerBucketOf({ row })` and
+- `nestPeers(rows)` nests each teammate under its spawner (re-exported from `@dltech/atlas-core`). `peerBucketOf({ row })` and
   `EPeerBucket` give a row's bucket; `splitTeammates(rows)` gives its active and done teammates.
 
 ### Navigate settings scopes

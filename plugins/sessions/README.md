@@ -44,14 +44,14 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 
 ### The tools the model sees
 
-| Tool              | What it does                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| `send_message`    | Send `{to, text}` to any agent or session of the operator's, or to `parent` for whoever started you.       |
-| `archive_session` | Archive a session this session spawned, once its work is done. Same archive as the operator's button.      |
-| `spawn_session`   | Create an independent session at the top level, like the new-session button. `brief` is its first message. |
-| `spawn_teammate`  | Create a teammate nested under this session. It reaches you with `send_message` to `parent`.               |
-| `list_sessions`   | List the sessions of the operator, with the current one marked.                                            |
-| `list_teammates`  | List the nested teammates of this session, newest first.                                                   |
+| Tool              | What it does                                                                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `send_message`    | Send `{to, text}` to any agent or session of the operator's, or to `parent` for whoever started you.                                                                                |
+| `archive_session` | Archive a session this session spawned, once its work is done. Same archive as the operator's button.                                                                               |
+| `spawn_session`   | Create an independent session at the top level, like the new-session button. `brief` is its first message.                                                                          |
+| `spawn_teammate`  | Create a teammate nested under this session. It reaches you with `send_message` to `parent`.                                                                                        |
+| `list_sessions`   | List the sessions of this session's project, with the current one marked and each teammate indented under its spawner. `allProjects: true` lists every project, grouped by project. |
+| `list_teammates`  | List the nested teammates of this session, newest first.                                                                                                                            |
 
 Every line of a list names whether the session is working, idle, failed or archived.
 

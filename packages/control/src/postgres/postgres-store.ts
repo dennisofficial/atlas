@@ -107,6 +107,7 @@ import {
 import { writeLeaseIn } from './postgres-leases'
 import { announceAllIn, announceIn, notifyWakeIn } from './postgres-notify'
 import { hostPresentIn, hostsPresentIn } from './postgres-presence'
+import { projectNamesIn } from './postgres-projects'
 import { resolveSessionModelIn } from './postgres-session-model'
 import { markReadFactsIn, sessionDigestsIn } from './postgres-digests'
 import { sessionBucketCountsIn } from './postgres-session-buckets'
@@ -342,6 +343,10 @@ export class PostgresTx implements ControlTx {
 
   async readNestedChildren(params: { sessionId: string }): Promise<ControlSessionRow[]> {
     return readNestedChildrenIn({ tx: this.tx, sessionId: params.sessionId })
+  }
+
+  async readProjectNames(params: { projectIds: readonly string[] }) {
+    return projectNamesIn({ tx: this.tx, ...params })
   }
 
   async setSessionArchived(params: { sessionId: string; archivedAt: string | null }) {
