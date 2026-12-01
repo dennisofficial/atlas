@@ -1,6 +1,8 @@
 import { useFocusEffect, useNavigation } from 'expo-router'
 import { useCallback, useState } from 'react'
 
+import { usePosture } from '../layout/use-posture'
+import { drawerCoversSessionOf } from '../sessions/drawer-layout'
 import { useSessionsDrawer } from '../sessions/sessions-drawer-state'
 import {
   closedDetailsCardOf,
@@ -13,8 +15,13 @@ export type TDetailsCardControl = { open: boolean; toggle: () => void; close: ()
 
 export const useDetailsCard = (sessionId: string): TDetailsCardControl => {
   const { open: drawerOpen } = useSessionsDrawer()
+  const posture = usePosture()
+  const drawerCoversSession = drawerCoversSessionOf({
+    listLayout: posture.sessionsList,
+    drawerOpen,
+  })
   const [held, setHeld] = useState<TDetailsCardState>(() => closedDetailsCardOf(sessionId))
-  const state = reconciledDetailsCardOf({ state: held, sessionId, drawerOpen })
+  const state = reconciledDetailsCardOf({ state: held, sessionId, drawerCoversSession })
   if (state !== held) setHeld(state)
   const toggle = useCallback(
     () => setHeld({ open: !state.open, sessionId }),
