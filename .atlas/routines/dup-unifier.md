@@ -8,6 +8,7 @@
 - Context window label (`200k` / `1.5M`): web `threads/data/model-options.ts` and mobile `composer/model-options.ts` now use core `contextWindowLabel` (`packages/core/src/models/context-window-label.ts`). Mobile's effort ladder and labels now come from core `EFFORT_LADDER` / `EFFORT_RUNG_LABEL`.
 - Relative time: mobile `lib/relative-time.ts` (deleted) now uses client `settings/account/relative-time.ts` `relativeTime`; web `settings/data/shared/relative-time.ts` re-exports client `settings/relative-time.ts` `relativeTimeOf`.
 - `oneLine` (`\s+` → space, trim): also control `session-summary`, client `session-rewind`, tui `services-model`, `rewind-model`, `transcript-peek`, quality `typescript-parser`, api `agent-tools/grep`; tui `store/sidebar-text.ts`, `sidebar/crew.tsx`, `lost-children-model.ts`, `lost-shells-model.ts`, `shells-model.ts`, web `details/crew-model.ts`, `data/processes-model.ts` and core `shells/label.ts`, `shells/fallback-shell-name.ts`, `agents/name.ts`, `agents/label.ts`, `naming/session-title.ts`, `classifier/verdict.ts` now use `@dltech/atlas-core` (`packages/core/src/text/one-line.ts`).
+- `repoFullNameOf` (case-sensitive `github.com/` strip): core `assembly/rules/pr-failed-checks-lines.ts`, `plugins/github` `core/target-state.ts` (still re-exports it for `packages/github`) and web `threads/data/subscription-model.ts` (`ownerRepoOf`) now use core `repoFullNameOf` (`packages/core/src/github/pr-repo.ts`).
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -19,6 +20,7 @@
 - Byte formatters (tui `transfer-meter`, tui `push-text`, web `skill-format`, ui `queued-message-ops`): units, divisors and rounding all differ, so no single copy preserves every caller's output.
 - Agent status labels (web `crew-panel`, client `readout` `STATE_LABEL`, client `tools/agents` `STOP_NOTE`): different vocabularies on purpose.
 - Shell-name lookalikes that do a different job: web `preview-ports.ts` `labelOf` (trims the command but does not fold it, clips at 28), core `loop-watch.ts` `labelOf` (no trim, `??`, clips at 80), core `fallbackShellName` (clips at 80, feeds a schema), tui `shells.tsx` `named` (a boolean).
+- `repoFullNameOf` vs core `normalizedPrRepo` (case-insensitive strip, then lowercase): different jobs (display name vs match key); folding them changes the case callers show.
 - Any pair across tiers that only looks similar (`agent` retry-ledger vs `client` connection-machine).
 
 ## Backlog (ranked)
@@ -29,7 +31,7 @@
 4. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64` (first+last vs first two words; `?` vs `''` for empty). Not behaviour-preserving, so it needs a product call.
 5. PR state → icon/label/tone tables (5 web copies plus mobile and tui): aria labels and unknown-state handling diverge.
 6. `trpcBodyOf` test decoder, 3 identical copies: harness `cloud/__tests__/trpc-body.ts`, serve `__tests__/trpc-body.ts`, tui `composition/__tests__/trpc-body.ts` (all v1 side; `api-router` spec has a fourth inline variant).
-7. `repoFullNameOf`: control `repo-name.ts` (case-insensitive, lowercases) vs core `pr-failed-checks-lines.ts:10`.
+7. control `postgres/postgres-subscriptions.ts:15-19` inlines core `normalizedPrRepo` (same regex and lowercase); pin it with a Postgres spec first (`bun run --cwd packages/db db:test:up`).
 8. Remaining `clipText` copies outside core/client: tui `classify-report.ts:23`, `crash-report.ts:40`; web `errors/error-report.ts:14` (`truncate`, default limit), `threads/data/preview-ports.ts:12`; `packages/github` `github-check-annotations.ts:31`; core `failed-check.ts:49` (trims first, `undefined` for blank — keep its wrapper).
 
 ## Runs
@@ -88,3 +90,11 @@
 - Backlog item 2: mobile `relativeTime` → client `relativeTime` (`Date.parse(x)` and `new Date(x).getTime()` agree for every string; mobile always passes `now`). Web shared `relativeTimeOf` was byte-identical to client `relativeTimeOf` → re-export.
 - Pinned first: client `relativeTimeOf` table spec, web `relativeTimeOf` + `daysUntil` spec, client `relativeTime` boundary table, mobile 14 d / 8 w boundaries (all green on main).
 - Mutation-checked 7 ways (round→floor, no year tier, invalid label, week threshold, month threshold, ceil→floor, mobile `at:` key → typecheck); each fails; restored byte for byte.
+
+### 2026-12-01
+
+- Open PRs #3314 (READMEs), #3313, #3291, #3288 touch none of these files; #3314 claims `plugins/github/README.md`, so the plugin keeps exporting `repoFullNameOf` and its README stays true.
+- Backlog item 7: 3 identical `github.com/` strippers (core rule, plugin github, web `ownerRepoOf`) → core `repoFullNameOf`. Same expression, so the truth table matches for every input.
+- Pinned first: core `pr-event-block` log-command repo (prefixed, bare, other host), web bare `O/R` entry, plugin other-host case; all green on main. Then a core table spec.
+- Mutation-checked 4 ways (no strip, case-insensitive strip, strip any first segment, bare repo gains host); each fails at least one spec; restored byte for byte.
+- Found control's inline `normalizedPrRepo` copy; replaced backlog item 7 with it.
