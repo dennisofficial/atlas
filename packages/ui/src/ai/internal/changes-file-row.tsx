@@ -1,4 +1,10 @@
-import { ChevronRightIcon } from 'lucide-react'
+import {
+  ChevronRightIcon,
+  FileMinus2Icon,
+  FilePenLineIcon,
+  FilePlus2Icon,
+  type LucideIcon,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { cn } from '#lib/utils'
@@ -10,12 +16,21 @@ import { splitPath } from './changes-math'
 import type { ChangedFile } from './changes-types'
 import { TreeGuideCells } from './tree-guide'
 
-const CHANGE_MARK: Record<EFileChange, { mark: string; className: string }> = {
-  [EFileChange.Added]: { mark: 'A', className: 'text-diff-add-foreground' },
-  [EFileChange.Modified]: { mark: 'M', className: 'text-warning' },
+const STATUS: Record<EFileChange, { label: string; className: string; Icon: LucideIcon }> = {
+  [EFileChange.Added]: {
+    label: 'Added file',
+    className: 'text-diff-add-foreground',
+    Icon: FilePlus2Icon,
+  },
+  [EFileChange.Modified]: {
+    label: 'Modified file',
+    className: 'text-warning',
+    Icon: FilePenLineIcon,
+  },
   [EFileChange.Deleted]: {
-    mark: 'D',
+    label: 'Deleted file',
     className: 'text-diff-remove-foreground',
+    Icon: FileMinus2Icon,
   },
 }
 
@@ -41,7 +56,8 @@ export function FileRow({
   onSelectFile,
 }: FileRowProps) {
   const { name, dir } = splitPath(file.path)
-  const mark = CHANGE_MARK[file.change]
+  const status = STATUS[file.change]
+  const StatusIcon = status.Icon
   const selectable = onSelectFile !== undefined
   const selected = selectable && file.path === selectedPath
   const highlighted = selectable ? selected : open
@@ -77,19 +93,20 @@ export function FileRow({
           )}
           <span className="flex min-w-0 flex-1 items-baseline gap-2">
             <span className="min-w-0 truncate text-foreground">{name}</span>
+            <span
+              data-change-status={file.change}
+              role="img"
+              aria-label={status.label}
+              title={status.label}
+              className={cn('inline-flex shrink-0 self-center', status.className)}
+            >
+              <StatusIcon className="size-3.5" aria-hidden="true" />
+            </span>
             {showDir && dir ? (
               <span className="min-w-0 truncate text-xs text-muted-foreground">{dir}</span>
             ) : null}
           </span>
-          <Counts added={file.added} removed={file.removed} />
-          <span
-            className={cn(
-              'w-3 shrink-0 text-center font-mono text-xs font-semibold',
-              mark.className,
-            )}
-          >
-            {mark.mark}
-          </span>
+          <Counts added={file.added} removed={file.removed} className="min-w-20 justify-end" />
         </button>
       </div>
       {open && !selectable ? (

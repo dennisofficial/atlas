@@ -182,6 +182,27 @@ describe('ChangedFileView metadata', () => {
     expect(totals()).toBeNull()
   })
 
+  it('shows only the added side when nothing was removed', async () => {
+    answer.current = { checkouts: [checkout({ files: [file({ additions: 5, deletions: 0 })] })] }
+    const { container } = await mount()
+    const totals = container.querySelector('[data-changed-file-totals]')
+
+    expect(totals?.textContent).toContain('+5')
+    expect(totals?.textContent).not.toContain('−')
+  })
+
+  it('hides the totals for a binary file with no line counts', async () => {
+    answer.current = {
+      checkouts: [
+        checkout({ files: [file({ additions: 0, deletions: 0, binary: true, size: null })] }),
+      ],
+    }
+    const { container } = await mount()
+
+    expect(container.querySelector('[data-changed-file-totals]')).toBeNull()
+    expect(container.querySelector('[data-changed-file-gone]')).toBeNull()
+  })
+
   it('follows refreshed hashes from the provider while the Changes tab is unmounted', async () => {
     const { container, refresh } = await mount()
     expect(container.textContent).toContain('first-line')

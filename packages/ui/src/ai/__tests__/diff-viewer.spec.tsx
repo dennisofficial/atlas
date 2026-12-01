@@ -76,6 +76,22 @@ describe('DiffViewer', () => {
     expect(html).not.toContain('+1')
   })
 
+  it('omits a zero term from the header totals', () => {
+    const removedOnly = renderToStaticMarkup(
+      <DiffViewer path="a" lines={lines} added={0} removed={3} />,
+    )
+
+    expect(removedOnly).toContain('−3')
+    expect(removedOnly).not.toContain('+0')
+
+    const addedOnly = renderToStaticMarkup(
+      <DiffViewer path="a" lines={lines} added={3} removed={0} />,
+    )
+
+    expect(addedOnly).toContain('+3')
+    expect(addedOnly).not.toContain('−0')
+  })
+
   it('numbers inline rows with one gutter and split rows with two', () => {
     const [context, remove, add, gap] = lines as [DiffLine, DiffLine, DiffLine, DiffLine]
 
