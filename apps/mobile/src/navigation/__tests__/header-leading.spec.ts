@@ -81,10 +81,19 @@ const roomOf = (room: Partial<TBarRoom>): TBarRoom => ({
   trailing: 16,
   safeLeading: 0,
   safeTrailing: 0,
+  occludedLeading: 0,
+  occludedTrailing: 0,
   ...room,
 })
 
 describe('fittedTitleWidthOf', () => {
+  it('ends before the status cluster that an open Duo in portrait reports as an occlusion', () => {
+    const room = roomOf({ barWidth: 669, leading: 20, trailing: 20, occludedTrailing: 144 })
+    expect(fittedTitleWidthOf({ room, buttons: 1 })).toBe(
+      669 - 20 - 144 - HEADER_BUTTON_SLOT - HEADER_GLASS_INSET - HEADER_FIT_SPARE,
+    )
+  })
+
   it('leaves the title the bar width minus the margins, the buttons and the glass', () => {
     expect(fittedTitleWidthOf({ room: roomOf({}), buttons: 2 })).toBe(
       393 - 16 - 16 - HEADER_BUTTON_SLOT * 2 - HEADER_GLASS_INSET - HEADER_FIT_SPARE,

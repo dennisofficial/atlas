@@ -38,6 +38,7 @@ public final class BarRoomProbeView: ExpoView {
       tracker.frame = bar.bounds
       tracker.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       bar.insertSubview(tracker, at: 0)
+      tracker.setNeedsUpdateConstraints()
     }
     report()
   }
@@ -65,7 +66,7 @@ public final class BarRoomProbeView: ExpoView {
     guard let bar = tracker.superview as? UINavigationBar else {
       return
     }
-    let room = BarRoom(bar: bar)
+    let room = BarRoom(bar: bar, occlusion: tracker.occlusion)
     guard room != lastRoom else {
       return
     }

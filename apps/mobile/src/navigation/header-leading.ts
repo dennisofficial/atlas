@@ -42,8 +42,8 @@ export const fittedTitleWidthOf = ({
   Math.max(
     HEADER_TITLE_MIN_WIDTH,
     room.barWidth -
-      Math.max(room.leading, room.safeLeading) -
-      Math.max(room.trailing, room.safeTrailing) -
+      Math.max(room.leading, room.safeLeading, room.occludedLeading) -
+      Math.max(room.trailing, room.safeTrailing, room.occludedTrailing) -
       HEADER_BUTTON_SLOT * buttons -
       HEADER_GLASS_INSET -
       HEADER_FIT_SPARE,

@@ -4,6 +4,8 @@ export type TBarRoom = {
   trailing: number
   safeLeading: number
   safeTrailing: number
+  occludedLeading: number
+  occludedTrailing: number
 }
 
 let lastReportedRoom: TBarRoom | null = null
