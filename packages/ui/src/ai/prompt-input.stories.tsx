@@ -48,6 +48,7 @@ export const WithAttachments: Story = {
 
 export const UploadStates: Story = {
   args: {
+    onRetryAttachment: () => {},
     attachments: [
       {
         id: '1',

@@ -1,10 +1,11 @@
-import { FileIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
+import { FileIcon, RotateCwIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
 
 import {
   Attachment,
   AttachmentAction,
   AttachmentActions,
   AttachmentContent,
+  AttachmentDescription,
   AttachmentMedia,
   AttachmentTitle,
 } from '#components/attachment'
@@ -64,27 +65,25 @@ function ProgressRing({ progress }: { progress: number }) {
 export function PromptAttachmentChip({
   attachment,
   onRemove,
+  onRetry,
 }: {
   attachment: PromptAttachment
   onRemove?: (id: string) => void
+  onRetry?: (id: string) => void
 }) {
+  const failed = attachment.status === EPromptAttachmentStatus.Failed
+  const uploading = attachment.status === EPromptAttachmentStatus.Uploading
   return (
     <Attachment
       size="xs"
-      state={
-        attachment.status === EPromptAttachmentStatus.Failed
-          ? 'error'
-          : attachment.status === EPromptAttachmentStatus.Uploading
-            ? 'uploading'
-            : 'done'
-      }
-      title={attachment.status === EPromptAttachmentStatus.Failed ? 'Upload failed' : undefined}
+      state={failed ? 'error' : uploading ? 'uploading' : 'done'}
+      title={failed ? 'Upload failed' : undefined}
     >
       {attachment.previewUrl === undefined ? (
         <AttachmentMedia>
-          {attachment.status === EPromptAttachmentStatus.Failed ? (
+          {failed ? (
             <TriangleAlertIcon />
-          ) : attachment.status === EPromptAttachmentStatus.Uploading ? (
+          ) : uploading ? (
             <ProgressRing progress={attachment.progress ?? 0} />
           ) : (
             <FileIcon />
@@ -93,15 +92,25 @@ export function PromptAttachmentChip({
       ) : (
         <AttachmentMedia variant="image">
           <img src={attachment.previewUrl} alt="" />
-          {attachment.status === EPromptAttachmentStatus.Uploading ? (
-            <ProgressRing progress={attachment.progress ?? 0} />
-          ) : null}
+          {uploading ? <ProgressRing progress={attachment.progress ?? 0} /> : null}
         </AttachmentMedia>
       )}
       <AttachmentContent>
         <AttachmentTitle>{attachment.name}</AttachmentTitle>
+        {failed ? <AttachmentDescription>Upload failed</AttachmentDescription> : null}
       </AttachmentContent>
       <AttachmentActions>
+        {failed && onRetry !== undefined ? (
+          <AttachmentAction
+            type="button"
+            size="row"
+            aria-label={`Retry ${attachment.name}`}
+            onClick={() => onRetry(attachment.id)}
+          >
+            <RotateCwIcon data-icon="inline-start" />
+            Retry
+          </AttachmentAction>
+        ) : null}
         <AttachmentAction
           aria-label={`Remove ${attachment.name}`}
           onClick={() => onRemove?.(attachment.id)}

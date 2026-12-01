@@ -197,7 +197,9 @@ export class RemoteCalls {
     detachOnHandoff?: boolean | undefined
     replayed?: boolean | undefined
   }): Promise<CallResult> {
-    return this.state.invoke(args)
+    const called = this.state.invoke(args)
+    called.catch(() => undefined)
+    return called
   }
 
   interruptForRestart(args: { reason: string }): void {

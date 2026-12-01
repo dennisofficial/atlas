@@ -16,6 +16,7 @@ export type HeldMedia = {
   hash?: string | undefined
   mediaType?: string | undefined
   size?: number | undefined
+  file?: File | undefined
 }
 
 export function planImageAttach(args: { files: readonly File[]; held: number }): {
@@ -36,6 +37,7 @@ export const startedMedia = (args: { id: string; file: File }): HeldMedia => ({
   name: args.file.name,
   status: EAttachmentStatus.Uploading,
   progress: 0,
+  file: args.file,
 })
 
 /** A media image already stored by hash, put back in the composer ready to send again. */
@@ -80,6 +82,15 @@ export const withMediaEncoded = (args: {
     }),
   })
 
+export const withMediaRetrying = (args: { held: readonly HeldMedia[]; id: string }): HeldMedia[] =>
+  mapEntry({
+    ...args,
+    change: (entry) =>
+      entry.status === EAttachmentStatus.Failed && entry.file !== undefined
+        ? { ...entry, status: EAttachmentStatus.Uploading, progress: 0 }
+        : entry,
+  })
+
 export const withMediaProgress = (args: {
   held: readonly HeldMedia[]
   id: string
@@ -103,6 +114,7 @@ export const withMediaReady = (args: {
       status: EAttachmentStatus.Ready,
       progress: 1,
       hash: args.hash,
+      file: undefined,
     }),
   })
 

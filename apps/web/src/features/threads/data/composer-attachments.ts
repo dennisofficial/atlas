@@ -16,7 +16,10 @@ export type HeldAttachment = {
   image?: SaidImageWire | undefined
   previewUrl?: string | undefined
   sent?: boolean | undefined
+  file?: File | undefined
 }
+
+export const RETRY_FAILED_FILES = 'Retry or remove failed files first'
 
 export const contentTypeOf = (file: { type: string }): string =>
   file.type === '' ? OCTET_STREAM : file.type
@@ -28,7 +31,18 @@ export const startedAttachment = (args: { id: string; file: File }): HeldAttachm
   mediaType: contentTypeOf(args.file),
   status: EAttachmentStatus.Uploading,
   progress: 0,
+  file: args.file,
 })
+
+export const withRetrying = (args: {
+  held: readonly HeldAttachment[]
+  id: string
+}): HeldAttachment[] =>
+  args.held.map((entry) =>
+    entry.id === args.id && entry.status === EAttachmentStatus.Failed && entry.file !== undefined
+      ? { ...entry, status: EAttachmentStatus.Uploading, progress: 0 }
+      : entry,
+  )
 
 export const withReady = (args: {
   held: readonly HeldAttachment[]
@@ -42,6 +56,7 @@ export const withReady = (args: {
           status: EAttachmentStatus.Ready,
           progress: 1,
           upload: args.upload,
+          file: undefined,
         }
       : entry,
   )
