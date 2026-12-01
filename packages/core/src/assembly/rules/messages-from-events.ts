@@ -100,11 +100,14 @@ function settlementOutput(event: Settlement): ToolResultPart['output'] {
 }
 
 function toolResultPart(event: Settlement, callId: string): ToolResultPart {
+  const discovered =
+    event.type === 'tool-result' && event.error === undefined ? event.discoveredTools : undefined
   return {
     type: 'tool-result',
     toolCallId: callId,
     toolName: event.name,
     output: settlementOutput(event),
+    ...(discovered === undefined ? {} : { discoveredTools: discovered }),
   }
 }
 

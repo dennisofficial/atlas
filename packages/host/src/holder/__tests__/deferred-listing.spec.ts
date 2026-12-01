@@ -37,10 +37,11 @@ describe('the host deferred listing hook', () => {
     expect(next.system).toHaveLength(1)
     expect(next.system[0]?.source).toBe(DEFERRED_TOOLS_SOURCE)
     const text = next.system[0]?.text ?? ''
-    expect(text).toContain('These tools are available but not loaded.')
-    expect(text).toContain('call tool_search')
-    expect(text).toContain('call the tool directly by its name')
+    expect(text).toContain('can be found and loaded with tool_search')
+    expect(text).toContain('callable on the following step')
+    expect(text).toContain('stays callable without another search')
     expect(text).not.toContain('call_tool')
+    expect(text).not.toContain('not loaded')
     expect(text).toContain('docs: mcp__docs__search')
     expect(text).toContain('events: mcp__events__list')
     expect(text).toContain('atlas: routine')
@@ -58,5 +59,16 @@ describe('the host deferred listing hook', () => {
     expect(await hook.run({ assembled, trace: [], signal: new AbortController().signal })).toBe(
       assembled,
     )
+  })
+
+  it('lists every deferred name on every step, discovered or not', async () => {
+    const hook = runner(['mcp__docs__search', 'mcp__events__list'])
+    const first = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
+    const later = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
+
+    expect(first.system).toHaveLength(1)
+    expect(later.system[0]).toEqual(first.system[0])
+    expect(later.system[0]?.text).toContain('docs: mcp__docs__search')
+    expect(later.system[0]?.text).toContain('events: mcp__events__list')
   })
 })

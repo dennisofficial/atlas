@@ -1,6 +1,7 @@
 import { HookChain, LoopTurnRunner, type AgentIntake } from '@dltech/atlas-agent'
 import {
-  modelFacingDeclarationsOf,
+  activeDeclarationsOf,
+  selectedToolNamesOfState,
   type EventBody,
   type ThreadId,
   type ModelRef,
@@ -97,7 +98,11 @@ export const childRunnerOf = (args: {
     ids: deps.ids,
     assembly: runtime.childAssembly ?? runtime.assembly,
     hooks,
-    tools: () => modelFacingDeclarationsOf(registry.declarations()),
+    tools: () =>
+      activeDeclarationsOf({
+        declarations: registry.declarations(),
+        selected: selectedToolNamesOfState(record.eventCache().hostState()),
+      }),
     dispatch: new ScopedToolDispatcher({
       inner: hookedToolsOf({
         registry,

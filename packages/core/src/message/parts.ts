@@ -60,6 +60,7 @@ export type ToolResultPart = {
   toolCallId: string
   toolName: string
   output: ToolResultOutput
+  discoveredTools?: readonly string[] | undefined
   providerOptions?: ProviderOptions | undefined
 }
 

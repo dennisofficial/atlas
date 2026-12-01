@@ -90,3 +90,38 @@ describe('fold(checkpoint(prefix) + suffix) == fold(full)', () => {
     expect(canonOf(stepped)).toBe(canonOf(foldHostState({ state: initialHostState, events: log })))
   })
 })
+
+const discoveredOf = (log: readonly RecordEvent[]): readonly string[] =>
+  log.flatMap((event) =>
+    event.type === 'tool-result' && event.discoveredTools !== undefined
+      ? event.discoveredTools
+      : [],
+  )
+
+describe('the generated corpus exercises a real discovery', () => {
+  it('carries search results whose names the fold selects', () => {
+    const log = generateLog({ seed: 1, turns: 14, edits: false })
+    const state = foldHostState({ state: initialHostState, events: log })
+
+    expect(discoveredOf(log).length).toBeGreaterThan(0)
+    expect(state.tools.names.length).toBeGreaterThan(0)
+    expect(new Set(state.tools.names)).toEqual(new Set(discoveredOf(log)))
+  })
+
+  it('carries discovery into a corpus with edits too', () => {
+    expect(discoveredOf(generateLog({ seed: 1, turns: 14, edits: true })).length).toBeGreaterThan(0)
+  })
+
+  it('keeps the discovery selection equal across every checkpoint prefix', () => {
+    const log = generateLog({ seed: 1, turns: 14, edits: false })
+    const full = foldHostState({ state: initialHostState, events: log })
+
+    for (const k of splitsOf(log)) {
+      const resumed = foldHostState({
+        state: roundTrip(foldPrefix(log, k)),
+        events: log.slice(k),
+      })
+      expect(resumed.tools.names).toEqual(full.tools.names)
+    }
+  })
+})

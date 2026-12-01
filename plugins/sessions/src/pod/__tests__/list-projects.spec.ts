@@ -14,11 +14,11 @@ const toolOf = (ctx: Parameters<typeof invoke>[0]['ctx']) =>
   sessionsPod.tools?.(ctx).find((candidate) => candidate.name === 'list_projects')
 
 describe('list_projects', () => {
-  it('is a deferred, concurrency-safe, pathless read', () => {
+  it('is a concurrency-safe, pathless read', () => {
     const { ctx } = rig(fakeSessions().port)
     const tool = toolOf(ctx)
     expect(tool?.effect).toBe(EToolEffect.Read)
-    expect((tool as { deferred?: true } | undefined)?.deferred).toBe(true)
+    expect((tool as { deferred?: true } | undefined)?.deferred).toBeUndefined()
     expect(tool?.isConcurrencySafe?.({})).toBe(true)
     expect(tool?.pathFields).toBe(TAKES_NO_PATHS)
   })

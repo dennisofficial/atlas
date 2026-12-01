@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { InMemoryToolRegistry } from '@dltech/atlas-agent'
 import { toThreadId, type ToolOutcome } from '@dltech/atlas-core'
 import { EAccessScope } from '@dltech/atlas-wire/web'
 
@@ -57,8 +58,9 @@ describe('CloudConfigTool', () => {
     expect(toolFor().name).toBe('cloud_config')
   })
 
-  it('stays deferred, so its schema costs no prompt space', () => {
-    expect(toolFor().deferred).toBe(true)
+  it('is eager, so the model calls it on the first request', () => {
+    const [declaration] = new InMemoryToolRegistry([toolFor()]).declarations()
+    expect(declaration?.deferred).toBeUndefined()
   })
 
   it('sets a project setting, then lists and reads it back', async () => {

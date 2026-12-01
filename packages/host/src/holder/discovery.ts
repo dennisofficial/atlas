@@ -4,8 +4,8 @@ import {
   SchemaTool,
   TAKES_NO_PATHS,
   TOOL_SEARCH_NAME,
+  toolSearchAnswerOf,
   toolSearchInputSchema,
-  toolSearchTextOf,
   type ToolDeclaration,
   type ToolDefinition,
   type ToolOutcome,
@@ -13,9 +13,9 @@ import {
 } from '@dltech/atlas-core'
 
 const SEARCH_DESCRIPTION = [
-  'Find a tool that is available but not loaded, and read its input schema, without spending prompt space on every schema.',
-  'Pass one or two words from the tool name or from what it does. It answers with up to 5 matching tools: the full name, the description and the input schema of each.',
-  'An empty query, or a query that matches nothing, lists every deferred tool name by group.',
+  'Find a tool that is available but not loaded, without spending prompt space on every schema.',
+  'Pass one or two words from the tool name or from what it does. It answers with up to 5 matching tools and makes them callable on your next step.',
+  'An empty query, or a query that matches nothing, lists every deferred tool name by group, and makes none of them callable.',
   'Then call the tool directly by its name.',
 ].join(' ')
 
@@ -36,8 +36,16 @@ export class ToolSearchTool extends SchemaTool<typeof toolSearchInputSchema> {
   protected override async run({
     input,
   }: ToolRun<typeof toolSearchInputSchema>): Promise<ToolOutcome> {
-    const text = toolSearchTextOf({ declarations: this.declarations(), query: input.query })
-    return { ok: true, output: { text }, modelText: text }
+    const answer = toolSearchAnswerOf({
+      declarations: this.declarations(),
+      query: input.query,
+    })
+    return {
+      ok: true,
+      output: { text: answer.text },
+      modelText: answer.text,
+      ...(answer.discoveredTools.length === 0 ? {} : { discoveredTools: answer.discoveredTools }),
+    }
   }
 }
 

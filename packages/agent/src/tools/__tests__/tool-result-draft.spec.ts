@@ -53,4 +53,29 @@ describe('resultDraft', () => {
       error: { message: 'the command could not be run' },
     })
   })
+
+  it('copies the tools a search discovered onto the record', () => {
+    const draft = resultDraft({
+      call,
+      result: {
+        ok: true,
+        output: { text: 'found one' },
+        modelText: 'found one',
+        discoveredTools: ['mcp__docs__search'],
+      },
+      interrupted: false,
+    })
+
+    expect(draft).toMatchObject({ discoveredTools: ['mcp__docs__search'] })
+  })
+
+  it('leaves the field off a result that discovered nothing', () => {
+    const draft = resultDraft({
+      call,
+      result: { ok: true, output: 'ok', modelText: 'ok' },
+      interrupted: false,
+    })
+
+    expect(draft).not.toHaveProperty('discoveredTools')
+  })
 })

@@ -47,7 +47,6 @@ export class SpawnTeammateTool extends SchemaTool<typeof inputSchema> {
   readonly description = description
   readonly effect = EToolEffect.Write
   readonly inputSchema = inputSchema
-  readonly deferred = true
   override readonly pathFields: readonly DeclaredPathField[] = [
     {
       field: 'files',

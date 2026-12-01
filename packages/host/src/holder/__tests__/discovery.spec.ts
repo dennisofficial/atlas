@@ -61,6 +61,20 @@ describe('the discovery tools on a pod registry', () => {
     expect(outcome).toMatchObject({
       ok: true,
       modelText: expect.stringContaining('mcp__docs__search'),
+      discoveredTools: ['mcp__docs__search'],
     })
+  })
+
+  it('discovers nothing for a search that matches no tool', async () => {
+    const outcome = await registry.find(TOOL_SEARCH_NAME)?.invoke({
+      input: { query: 'kubernetes' },
+      signal: new AbortController().signal,
+      idempotencyKey: 'k',
+      projectDirectory: '/w',
+      threadId: toThreadId('thread-1'),
+    })
+
+    expect(outcome).toMatchObject({ ok: true })
+    expect(outcome).not.toHaveProperty('discoveredTools')
   })
 })

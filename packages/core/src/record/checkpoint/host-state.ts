@@ -18,6 +18,7 @@ import * as f14 from './folds/f14-waits'
 import * as f15 from './folds/f15-posted-at'
 import * as f16 from './folds/f16-facts'
 import * as f17 from './folds/f17-plugin-views'
+import * as f18 from './folds/f18-tool-selection'
 import type { StepInput } from './types'
 
 const NO_VIEWS: readonly PluginViewFold[] = []
@@ -42,6 +43,7 @@ export type HostState = {
   waits: f14.WaitsFold
   postedAt: f15.PostedAtFold
   facts: ReturnType<typeof f16.step>
+  tools: f18.ToolSelectionFold
   pluginViews: f17.PluginViewsFold
 }
 
@@ -65,6 +67,7 @@ export const initialHostState: HostState = {
   waits: f14.initial,
   postedAt: f15.initial,
   facts: f16.initial,
+  tools: f18.initial,
   pluginViews: f17.initial,
 }
 
@@ -101,6 +104,7 @@ const stepWith = (args: {
     waits: input.visible ? f14.stepWaits(state.waits, event) : state.waits,
     postedAt: f15.step(state.postedAt, input),
     facts: f16.step(state.facts, input),
+    tools: f18.step(state.tools, input),
     pluginViews: f17.step({ bag: state.pluginViews, views: args.views, input }),
   }
 }

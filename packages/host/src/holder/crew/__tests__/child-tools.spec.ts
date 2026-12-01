@@ -42,14 +42,17 @@ const registry = childToolsOf({
   deny: ['mcp__secrets__write'],
 })
 
-const searchTextOf = async (query: string): Promise<string> => {
-  const outcome = await registry.find(TOOL_SEARCH_NAME)?.invoke({
+const searchOutcomeOf = async (query: string) =>
+  registry.find(TOOL_SEARCH_NAME)?.invoke({
     input: { query },
     signal: new AbortController().signal,
     idempotencyKey: 'k',
     projectDirectory: '/w',
     threadId: toThreadId('thread-1'),
   })
+
+const searchTextOf = async (query: string): Promise<string> => {
+  const outcome = await searchOutcomeOf(query)
   return outcome?.ok === true ? outcome.modelText : ''
 }
 
@@ -73,12 +76,11 @@ describe('the tool registry a child agent runs on', () => {
     expect(text).toContain('mcp__docs__search')
   })
 
-  it('returns the input schema of a deferred tool the child is allowed', async () => {
-    const text = await searchTextOf('docs')
+  it('discovers a deferred tool the child is allowed, and none it is denied', async () => {
+    const outcome = await searchOutcomeOf('docs')
 
-    expect(text).toContain('mcp__docs__search')
-    expect(text).toContain('"query"')
-    expect(text).not.toContain('mcp__secrets__write')
+    expect(outcome).toMatchObject({ ok: true, discoveredTools: ['mcp__docs__search'] })
+    expect(outcome?.ok === true ? outcome.modelText : '').toContain('mcp__docs__search')
   })
 
   it('leaves a deferred tool the child is denied out of the empty-query listing', async () => {
