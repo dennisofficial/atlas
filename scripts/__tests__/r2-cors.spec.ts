@@ -37,6 +37,36 @@ describe('problemsOf', () => {
   })
 })
 
+const artifactsRulesOf = async (): Promise<readonly CorsRule[]> => {
+  const committed = (await Bun.file(
+    new URL('../../infra/r2/cors.json', import.meta.url),
+  ).json()) as R2CorsConfig
+  const entry = committed.buckets.find((bucket) => bucket.bucket === 'atlas-artifacts')
+  if (entry === undefined) throw new Error('atlas-artifacts is missing from the committed policy')
+  return entry.rules
+}
+
+describe('committed atlas-artifacts policy', () => {
+  it('allows the Mac HTTPS loopback origin for reads only', async () => {
+    const rules = await artifactsRulesOf()
+    const loopback = rules.filter((rule) => rule.allowed.origins.includes('https://127.0.0.1*'))
+    expect(loopback).toHaveLength(1)
+    expect(loopback[0]?.allowed.methods).toEqual(['GET', 'HEAD'])
+  })
+
+  it('keeps every origin the browsers already read from', async () => {
+    const origins = (await artifactsRulesOf()).flatMap((rule) => rule.allowed.origins)
+    expect(origins).toEqual(
+      expect.arrayContaining([
+        'https://byatlas.io',
+        'http://127.0.0.1*',
+        'http://localhost:3001',
+        'https://3001-*.byatlas.dev',
+      ]),
+    )
+  })
+})
+
 describe('sameRules', () => {
   it('ignores the order of origins and methods', () => {
     const wanted = [ruleOf({ origins: ['https://a.io', 'https://b.io'] })]

@@ -65,8 +65,8 @@ function PreviewFrame(props: {
 
 export function PreviewFrameLayer() {
   const pane = usePaneMode()
-  // In the Mac shell the preview is a native view owned by the shell. Drawing frames over it would
-  // put a second, empty browser underneath every preview tab.
+  const registry = useFrameRegistry()
+  usePreviewCallback(registry.visible)
   if (pane !== EPaneMode.InPage) return null
   return <IframeFrameLayer />
 }
@@ -84,7 +84,6 @@ function IframeFrameLayer() {
     [visibleKey],
   )
   useSlotTracking({ slot: registry.visible?.element, frameOf })
-  usePreviewCallback(registry.visible)
 
   return frames.filter(isAllowed).map((frame) => {
     const wait = registry.waits[frame.threadId]

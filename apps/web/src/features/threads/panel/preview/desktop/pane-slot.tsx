@@ -6,6 +6,7 @@ import { Loader2Icon, RotateCwIcon, TriangleAlertIcon } from 'lucide-react'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { usePreviewBrowser } from '../../../data/preview-browser/use-preview-browser'
+import { changeRegistry, hidden, shown } from '../frame-registry'
 import { sendPaneCommand, paneNativeEvents } from './pane-client'
 import type { PaneCommand } from './pane-command'
 import { claimPaneOverlay } from './pane-overlay'
@@ -20,8 +21,13 @@ const destinationOf = (command: PaneCommand): PaneDestination | null =>
     ? { kind: command.kind, url: command.url }
     : null
 
-const sameDestination = (left: PaneDestination, right: PaneDestination): boolean =>
-  left.kind === right.kind && left.url === right.url
+const sameDestination = ({
+  left,
+  right,
+}: {
+  left: PaneDestination
+  right: PaneDestination
+}): boolean => left.kind === right.kind && left.url === right.url
 
 function PaneLoading() {
   return (
@@ -79,6 +85,13 @@ export function PaneSlot(props: { id: string; url: string }) {
   }, [id])
 
   useEffect(() => {
+    const visibleTarget = paneTargetOf(id)
+    if (element === null || visibleTarget === null) return
+    changeRegistry((registry) => shown({ registry, slot: { ...visibleTarget, element } }))
+    return () => changeRegistry((registry) => hidden({ registry, element }))
+  }, [element, id])
+
+  useEffect(() => {
     if (element === null) return
     const held = createPaneSync({
       element,
@@ -96,7 +109,8 @@ export function PaneSlot(props: { id: string; url: string }) {
         }
         const retried =
           retryCommand.current === undefined ? null : destinationOf(retryCommand.current)
-        if (retried === null || !sameDestination(destination, retried)) return delivered
+        if (retried === null || !sameDestination({ left: destination, right: retried }))
+          return delivered
         retryCommand.current = undefined
         setFailed(false)
         return delivered

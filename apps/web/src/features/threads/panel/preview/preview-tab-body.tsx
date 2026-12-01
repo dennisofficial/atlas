@@ -83,8 +83,6 @@ export function PreviewTabBody(props: {
   const nativeBrowser = useHasNativeBrowser()
   const paneMode = usePaneMode()
   const collapsed = usePanelCollapsed()
-  // The shell draws a real browser view under the slot, so neither the embedded-frame fallbacks nor
-  // the "this site blocks embedding" bar describe what is on screen.
   const inShell = paneMode === EPaneMode.Shell
   const key = liveKeyOf({ threadId, tabId })
   const framed =
@@ -96,8 +94,6 @@ export function PreviewTabBody(props: {
   if (page.kind === ETabPage.NewTab) {
     return <PreviewNewTab ports={ports} onOpen={(port) => onNavigate(port.url)} />
   }
-  // The shell draws a real native page under the slot, so a non-web address the shell opened, such
-  // as an about:blank popup, still renders there instead of the in-page notices.
   if (inShell) {
     return (
       <div className="flex h-full min-h-0 flex-col">
