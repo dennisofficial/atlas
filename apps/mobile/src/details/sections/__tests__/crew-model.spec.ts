@@ -67,8 +67,16 @@ describe('activeCrewCountOf', () => {
 
 describe('agentHrefOf', () => {
   it('points at the agent screen of the session', () => {
-    expect(agentHrefOf({ agentId: 'agent_1', sessionId: 'ses_1' })).toBe(
-      '/agents/agent_1?sessionId=ses_1',
-    )
+    expect(agentHrefOf({ agentId: 'agent_1', sessionId: 'ses_1' })).toEqual({
+      pathname: '/agents/[agentId]',
+      params: { agentId: 'agent_1', sessionId: 'ses_1' },
+    })
+  })
+
+  it('hands ids to the router unescaped', () => {
+    expect(agentHrefOf({ agentId: 'agent/1?a', sessionId: 'ses_1&b=c' })).toEqual({
+      pathname: '/agents/[agentId]',
+      params: { agentId: 'agent/1?a', sessionId: 'ses_1&b=c' },
+    })
   })
 })

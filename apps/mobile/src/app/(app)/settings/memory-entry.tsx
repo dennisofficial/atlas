@@ -23,6 +23,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../../auth/auth-provider'
+import { copyCode } from '../../../clipboard/copy-code'
 import { ChoiceRow } from '../../../settings/choice-row'
 import { confirmAction } from '../../../settings/confirm-action'
 import { deleteMemoryEntry, loadMemoryEntry, saveMemoryEntry } from '../../../settings/memory-api'
@@ -167,7 +168,7 @@ const MemoryReader = ({
       {entry.body.trim() === '' ? null : (
         <Section title="Body">
           <View style={styles.padded}>
-            <Markdown value={entry.body} selectable />
+            <Markdown value={entry.body} selectable onCopyCode={copyCode} />
           </View>
         </Section>
       )}

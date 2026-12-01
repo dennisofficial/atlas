@@ -16,6 +16,7 @@ import { type NativeStackHeaderItem, router, Stack, useLocalSearchParams } from 
 import { useCallback, useState } from 'react'
 import { Platform, ScrollView, Share, StyleSheet, View } from 'react-native'
 
+import { copyCode } from '../../clipboard/copy-code'
 import { MERMAID_FONT } from '../../thread/diagrams/diagram-layout'
 import { diagramSourceOf } from '../../thread/diagrams/diagram-store'
 import MermaidView from '../../thread/diagrams/mermaid-view'
@@ -176,7 +177,7 @@ export default function DiagramScreen() {
           <Text size={ETextRole.Xs} tone={ETextTone.Muted} style={styles.sourceLabel}>
             Mermaid source
           </Text>
-          <CodeBlock block={{ language: 'mermaid', value: source }} />
+          <CodeBlock block={{ language: 'mermaid', value: source }} onCopy={copyCode} />
         </ScrollView>
       )}
     </View>

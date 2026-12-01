@@ -17,6 +17,7 @@ import { Terminal } from 'lucide-react-native'
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import { copyCode } from '../../clipboard/copy-code'
 import { DiagramCard } from '../diagrams/diagram-card'
 import { hasCodeFence } from '../diagrams/diagram-layout'
 import type {
@@ -157,6 +158,7 @@ export const MessageRowView = ({
             selectable
             renderDiagram={renderDiagram}
             sources={markdownSources}
+            onCopyCode={copyCode}
           />
         ) : (
           <InboundBubble caption={caption}>
@@ -165,6 +167,7 @@ export const MessageRowView = ({
               selectable
               renderDiagram={renderDiagram}
               sources={markdownSources}
+              onCopyCode={copyCode}
             />
           </InboundBubble>
         )}
@@ -196,6 +199,7 @@ export const MessageRowView = ({
               selectable
               renderDiagram={renderDiagram}
               sources={markdownSources}
+              onCopyCode={copyCode}
             />
           </Bubble>
         ) : null}
@@ -214,6 +218,7 @@ export const MessageRowView = ({
             selectable
             renderDiagram={renderDiagram}
             sources={markdownSources}
+            onCopyCode={copyCode}
           />
         </Bubble>
       ) : null}

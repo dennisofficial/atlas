@@ -1,47 +1,13 @@
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
-import { withAlpha } from '../color'
 import { Text } from '../text'
-import { EFontFamily, EFontWeight, ETextRole, ETextTone, RELAXED_LEADING } from '../text-style'
-import { useIsDark, useTheme } from '../use-theme'
+import { EFontWeight, ETextRole, ETextTone, RELAXED_LEADING } from '../text-style'
+import { useTheme } from '../use-theme'
 import { Inline } from './spans'
 import { listItemIndent, listTextLayout } from './layout'
 import { EMdBlock, type MdBlock } from './parse'
 import { type IMarkdownSources } from './sources'
 import { type IInlineStyle, styles } from './styles'
-
-const CodeBlock = ({ block }: { block: { language?: string; value: string } }) => {
-  const theme = useTheme()
-  const dark = useIsDark()
-  return (
-    <View
-      style={[
-        styles.code,
-        {
-          borderColor: theme.input,
-          backgroundColor: dark ? withAlpha({ color: theme.input, alpha: 0.3 }) : 'transparent',
-        },
-      ]}
-    >
-      <View style={styles.codeHeader}>
-        <Text size={ETextRole.Xs} family={EFontFamily.Mono} tone={ETextTone.Muted}>
-          {block.language === undefined || block.language.length === 0 ? 'text' : block.language}
-        </Text>
-      </View>
-      <ScrollView scrollsToTop={false} horizontal showsHorizontalScrollIndicator={false}>
-        <Text
-          size={ETextRole.Xs}
-          family={EFontFamily.Mono}
-          leading={RELAXED_LEADING}
-          selectable
-          style={styles.codeBody}
-        >
-          {block.value}
-        </Text>
-      </ScrollView>
-    </View>
-  )
-}
 
 const List = ({
   block,
@@ -119,4 +85,4 @@ const Table = ({
   )
 }
 
-export { CodeBlock, List, Table }
+export { List, Table }

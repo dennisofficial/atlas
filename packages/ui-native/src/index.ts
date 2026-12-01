@@ -10,7 +10,7 @@ export { withAlpha } from './color'
 export { FileTypeIcon } from './file-type-icon'
 export { Icon } from './icon'
 export { Input, type IInputProps, type InputRef } from './input'
-export { CodeBlock } from './markdown/blocks'
+export { CodeBlock, type ICodeBlockProps, type IMdCodeBlock } from './markdown/code-block'
 export { type IMarkdownProps, type IRenderDiagramArgs, Markdown } from './markdown/markdown'
 export type {
   IMdFileArgs,

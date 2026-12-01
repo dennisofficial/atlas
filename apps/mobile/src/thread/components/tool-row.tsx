@@ -30,9 +30,12 @@ import {
   Wrench,
 } from 'lucide-react-native'
 import { ScrollView, StyleSheet } from 'react-native'
+import { useMemo } from 'react'
 
 import { TranscriptMcpMark } from './mcp-icons'
 import { AgentOpenLink } from './agent-open-link'
+import { ChangeBody } from './change-body'
+import { changeOf } from './change-rows'
 import { agentIdOfSpawnCall } from '../session/agent-links'
 
 const OUTPUT_MAX_HEIGHT = 240
@@ -81,11 +84,13 @@ export const ToolRowView = ({
 }) => {
   const theme = useTheme()
   const { line, note, failed, mcp } = classify({ call, cwd: '' })
+  const change = useMemo(() => changeOf(call), [call.name, call.input, call.output, call.state])
   const output = call.liveOutput ?? call.modelText
-  const hasOutput = output.length > 0
+  const hasOutput = change === undefined && output.length > 0
   const Glyph = ICON_OF_KIND[callKindOf(call.name)]
   const elapsed = elapsedOf(call)
-  const description = elapsed.length > 0 ? elapsed : note
+  const description =
+    change !== undefined && note.length > 0 ? note : elapsed.length > 0 ? elapsed : note
   const status = failed ? ETraceStatus.Error : isOpen(call) ? ETraceStatus.Running : undefined
   const agentId = agentIdOfSpawnCall(call)
   const handleOpenAgent =
@@ -120,6 +125,7 @@ export const ToolRowView = ({
           </ScrollView>
         ) : undefined}
       </Step>
+      {change === undefined ? null : <ChangeBody body={change} />}
       {handleOpenAgent === undefined ? null : <AgentOpenLink onPress={handleOpenAgent} />}
     </Trace>
   )

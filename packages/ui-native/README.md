@@ -54,14 +54,9 @@ palette and one type scale. `apps/mobile` is the only consumer.
   It links bare URLs and email addresses. `selectable` and `tone` pass to the text runs. `breaks` keeps a newline inside a paragraph as a line break. `renderDiagram` takes
   `IRenderDiagramArgs`, `{ source, closed }`, for a fenced block whose language is `mermaid`, so the
   app can draw a real diagram in place of the code. Without it, a mermaid fence draws as code.
-  `sources` with `IMarkdownSources` routes the destinations that are not web links: `isCaptured`
-  marks a destination the caller holds a durable copy of, `image` takes `IMdImageArgs`
-  `{ source, alt }` and `file` takes `IMdFileArgs` `{ source, children }`. Each returns the node to
-  draw; `undefined` keeps the parser's fallback, the alt text for an image and the plain label for a
-  captured link. Images and both inline and reference-style links resolve through one definition
-  table, so `[report][r]` with `[r]: …` reaches the same hook as `[report](…)`. A destination
-  without a safe scheme and without `isCaptured` stays plain text.
-- `CodeBlock`: a fenced code block with its language header and a horizontal scroll body.
+  `sources` with `IMarkdownSources` routes captured destinations: `isCaptured` marks a destination the caller holds a durable copy of, `image` takes `IMdImageArgs` `{ source, alt }`, and `file` takes `IMdFileArgs` `{ source, children }`. Each returns the node to draw; `undefined` keeps the parser's fallback. Inline and reference-style links share the definition table, and a destination without a safe scheme or `isCaptured` stays plain text.
+  `onCopyCode` is the copy handler every fenced block offers; without it a code block shows no Copy button.
+- `CodeBlock` with `ICodeBlockProps` and `IMdCodeBlock`: a fenced code block with its language header, a Copy button in that header and a horizontal scroll body. `onCopy` receives the raw fence source, never the language, and the button becomes a check for two seconds once it resolves. A closed fence takes the shiki github-light or github-dark token colors, the same as web; an open fence stays plain text until it closes, and so does one over 20 000 characters or 1 000 lines. The body stays one selectable text for native long-press selection.
 
 ### Draw an action or an entry
 
