@@ -34,6 +34,7 @@ bun run --cwd evals eval:compare --baseline <run-dir> --candidate <run-dir>
 bun run --cwd evals eval:efficacy --run <run-dir> --dataset <manifest> --judgments <judgments.jsonl> --output-dir <new-report-dir>
 bun run --cwd evals eval:jev-real --items <dataset-items.jsonl> --out <results.jsonl> [--policy <id>]
 bun run --cwd evals eval:jev-label --since <iso> --out-dir <scratch-dir> [--near-miss 20] [--random 20] [--seed <string>] [--models a,b]
+bun run --cwd evals eval:jev-label --replay <earlier-labels.jsonl> --out-dir <new-scratch-dir> [--rubric <path>]
 bun run --cwd evals eval:jev-publish --dir <scratch-dir> [--results <results.jsonl>] [--experiment-name <name>]
 ```
 
