@@ -2,6 +2,7 @@ import { Button, EButtonSize, EButtonVariant, useTheme } from '@dltech/atlas-ui-
 import { router, Stack, usePathname } from 'expo-router'
 
 import { useAuth } from '../../auth/auth-provider'
+import { layoutLabHeaderOptionsOf } from '../../labs/layout/layout-lab-header'
 import { SideInsetLayout, WindowInsetsProvider } from '../../layout/side-inset-frame'
 import { PostureProvider } from '../../layout/use-posture'
 import { useContentWidth } from '../../layout/use-content-width'
@@ -94,6 +95,13 @@ const AppStack = () => {
         options={{
           ...pushedHeaderOptions,
           ...pushedHeaderOptionsOf({ title: 'Dictation lab', barWidth }),
+        }}
+      />
+      <Stack.Screen
+        name="layout-lab"
+        options={{
+          ...pushedHeaderOptions,
+          ...layoutLabHeaderOptionsOf({ barWidth }),
         }}
       />
       {SETTINGS_STACK_SCREENS.map((screen) => (
