@@ -6,7 +6,12 @@ import {
   type SessionBrowser,
 } from '@dltech/atlas-protocol'
 
-import { createBrowserSync, type BrowserSyncTimers, type SessionBrowserApi } from '../browser-sync'
+import {
+  createBrowserSync,
+  EBrowserSyncStatus,
+  type BrowserSyncTimers,
+  type SessionBrowserApi,
+} from '../browser-sync'
 
 const URL_A = 'https://3000-abcdefghij.byatlas.dev/'
 const URL_B = 'https://6006-abcdefghij.byatlas.dev/'
@@ -124,12 +129,12 @@ describe('createBrowserSync on the workspace state', () => {
   it('hydrates a remote workspace into the surface', async () => {
     const test = harness({ local: workspaceOn(URL_A) })
     test.sync.start()
-    expect(test.sync.status()).toBe('loading')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Loading)
     test.gets[0]!.resolve(stored(workspaceOn(URL_B)))
     await settle()
     expect(test.applied).toEqual([workspaceOn(URL_B)])
     expect(test.local()).toEqual(workspaceOn(URL_B))
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
@@ -146,7 +151,7 @@ describe('createBrowserSync on the workspace state', () => {
     test.puts[0]!.reply.resolve(stored(workspaceOn(URL_B)))
     await settle()
     expect(test.dirty()).toBe(false)
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
@@ -161,7 +166,7 @@ describe('createBrowserSync on the workspace state', () => {
     test.puts[0]!.reply.reject(new Error('offline'))
     await flushed
     expect(test.puts).toHaveLength(1)
-    expect(test.sync.status()).toBe('error')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Error)
     test.sync.retry()
     expect(test.puts).toHaveLength(2)
     expect(test.puts[1]!.state).toEqual(workspaceOn(URL_B))
@@ -175,7 +180,7 @@ describe('createBrowserSync on the workspace state', () => {
     await settle()
     expect(idle.timer.count()).toBe(0)
     expect(idle.puts).toHaveLength(0)
-    expect(idle.sync.status()).toBe('idle')
+    expect(idle.sync.status()).toBe(EBrowserSyncStatus.Idle)
     idle.sync.dispose()
 
     const importing = harness({ local: workspaceOn(URL_A) })

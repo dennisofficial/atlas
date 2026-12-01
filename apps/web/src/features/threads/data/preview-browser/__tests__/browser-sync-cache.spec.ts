@@ -13,7 +13,7 @@ import {
 } from '../browser-model'
 import { storageKeyOf } from '../browser-persistence'
 import { createBrowserStore } from '../browser-store'
-import { createBrowserSync, type BrowserSyncTimers } from '../browser-sync'
+import { createBrowserSync, EBrowserSyncStatus, type BrowserSyncTimers } from '../browser-sync'
 
 const URL_A = 'https://3000-abcdefghij.byatlas.dev/'
 const URL_B = 'https://6006-abcdefghij.byatlas.dev/'
@@ -126,7 +126,7 @@ describe('browser cache durability', () => {
     first.timer.tick()
     calls.puts[0]!.reply.reject(new Error('offline'))
     await settle()
-    expect(first.sync.status()).toBe('error')
+    expect(first.sync.status()).toBe(EBrowserSyncStatus.Error)
     expect(first.store.isDirty(THREAD)).toBe(true)
     first.sync.dispose()
 

@@ -5,7 +5,7 @@ import type { BrowserWorkspaceState, SessionBrowser } from '@dltech/atlas-protoc
 import type { SessionBrowserApi } from '@/features/sessions/data/session-browser-api'
 
 import { freshBrowser, openTab, type BrowserState } from '../browser-model'
-import { createBrowserSync, type BrowserSyncTimers } from '../browser-sync'
+import { createBrowserSync, EBrowserSyncStatus, type BrowserSyncTimers } from '../browser-sync'
 
 const URL_A = 'https://3000-abcdefghij.byatlas.dev/'
 const URL_B = 'https://6006-abcdefghij.byatlas.dev/'
@@ -106,13 +106,13 @@ describe('createBrowserSync', () => {
   it('restores the stored workspace when the session has one', async () => {
     const test = harness({ local: stateOn(URL_A) })
     test.sync.start()
-    expect(test.sync.status()).toBe('loading')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Loading)
     const remote = stateOn(URL_B)
     test.gets[0]!.resolve(stored(remote))
     await settle()
     expect(test.applied).toHaveLength(1)
     expect(test.local().tabs[1]?.history).toEqual([URL_B])
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
@@ -163,7 +163,7 @@ describe('createBrowserSync', () => {
     expect(test.puts[1]!.state.tabs[1]?.history).toEqual([URL_B])
     test.puts[1]!.reply.resolve(stored(test.puts[1]!.state))
     await settle()
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
@@ -178,7 +178,7 @@ describe('createBrowserSync', () => {
     expect(test.puts[0]!.state.tabs[1]?.history).toEqual([URL_A])
     test.puts[0]!.reply.resolve(stored(test.puts[0]!.state))
     await settle()
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
@@ -189,7 +189,7 @@ describe('createBrowserSync', () => {
     await settle()
     expect(test.timer.count()).toBe(0)
     expect(test.puts).toHaveLength(0)
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
@@ -198,13 +198,13 @@ describe('createBrowserSync', () => {
     test.sync.start()
     test.gets[0]!.reject(new Error('offline'))
     await settle()
-    expect(test.sync.status()).toBe('error')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Error)
     expect(test.local().tabs[1]?.history).toEqual([URL_A])
     test.sync.retry()
     expect(test.gets).toHaveLength(2)
     test.gets[1]!.resolve(stored(stateOn(URL_A)))
     await settle()
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
@@ -217,7 +217,7 @@ describe('createBrowserSync', () => {
     test.timer.tick()
     test.puts[0]!.reply.reject(new Error('offline'))
     await settle()
-    expect(test.sync.status()).toBe('error')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Error)
     test.sync.retry()
     expect(test.puts).toHaveLength(2)
     expect(test.puts[1]!.state.tabs[1]?.history).toEqual([URL_B])

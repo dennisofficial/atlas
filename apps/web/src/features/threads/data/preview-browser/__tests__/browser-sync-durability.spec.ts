@@ -5,7 +5,7 @@ import type { BrowserWorkspaceState, SessionBrowser } from '@dltech/atlas-protoc
 import type { SessionBrowserApi } from '@/features/sessions/data/session-browser-api'
 
 import { freshBrowser, openTab, type BrowserState } from '../browser-model'
-import { createBrowserSync, type BrowserSyncTimers } from '../browser-sync'
+import { createBrowserSync, EBrowserSyncStatus, type BrowserSyncTimers } from '../browser-sync'
 import { resetPreviewBrowsers, updatePreviewBrowser } from '../use-preview-browser'
 
 const URL_A = 'https://3000-abcdefghij.byatlas.dev/'
@@ -136,7 +136,7 @@ describe('browser sync durability', () => {
     test.puts[1]!.reply.resolve(stored(test.puts[1]!.state))
     await flushed
     expect(done).toBe(true)
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
@@ -151,7 +151,7 @@ describe('browser sync durability', () => {
     test.puts[0]!.reply.reject(new Error('offline'))
     await flushed
     expect(test.puts).toHaveLength(1)
-    expect(test.sync.status()).toBe('error')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Error)
     test.sync.retry()
     expect(test.puts).toHaveLength(2)
     expect(test.puts[1]!.state.tabs[1]?.history).toEqual([URL_B])
@@ -172,7 +172,7 @@ describe('browser sync durability', () => {
     await settle()
     expect(test.applied).toHaveLength(1)
     expect(test.local().tabs[1]?.history).toEqual([URL_A])
-    expect(test.sync.status()).toBe('idle')
+    expect(test.sync.status()).toBe(EBrowserSyncStatus.Idle)
     test.sync.dispose()
   })
 
