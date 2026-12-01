@@ -1,15 +1,22 @@
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { ECallStatus, type PreviewTunnelRedial } from '@dltech/atlas-protocol'
 
-const captured = new WeakMap<PluginPodContext, Set<string>>()
+const CAPTURED_LIMIT = 500
+const capturedIds = new Set<string>()
+
+const remember = (id: string): void => {
+  capturedIds.add(id)
+  if (capturedIds.size <= CAPTURED_LIMIT) return
+  const oldest = capturedIds.values().next().value
+  if (oldest !== undefined) capturedIds.delete(oldest)
+}
 
 export const capturePreviewRedial = (args: {
   ctx: PluginPodContext
   redial: PreviewTunnelRedial
 }): void => {
   const { ctx, redial } = args
-  const seen = captured.get(ctx) ?? new Set<string>()
-  if (seen.has(redial.id)) return
+  if (capturedIds.has(redial.id)) return
   ctx.analytics.capture({
     event: 'preview_tunnel_redial',
     properties: {
@@ -22,8 +29,7 @@ export const capturePreviewRedial = (args: {
       ok: redial.ok,
     },
   })
-  seen.add(redial.id)
-  captured.set(ctx, seen)
+  remember(redial.id)
 }
 
 export const captureLastPreviewRedial = async (ctx: PluginPodContext): Promise<void> => {
