@@ -4,11 +4,7 @@ import {
   type PrFailedCheck,
   type PrFailedCheckAnnotation,
 } from '../../github/failed-check'
-
-const GITHUB_PREFIX = 'github.com/'
-
-const repoFullNameOf = (repo: string): string =>
-  repo.startsWith(GITHUB_PREFIX) ? repo.slice(GITHUB_PREFIX.length) : repo
+import { repoFullNameOf } from '../../github/pr-repo'
 
 const indented = (text: string): string => text.split('\n').join('\n    ')
 

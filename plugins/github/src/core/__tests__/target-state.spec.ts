@@ -44,6 +44,10 @@ describe('repoFullNameOf', () => {
     expect(repoFullNameOf('github.com/dltech/atlas')).toBe('dltech/atlas')
     expect(repoFullNameOf('dltech/atlas')).toBe('dltech/atlas')
   })
+
+  it('keeps any other host', () => {
+    expect(repoFullNameOf('gitlab.com/dltech/atlas')).toBe('gitlab.com/dltech/atlas')
+  })
 })
 
 describe('pullRequestStateOf', () => {

@@ -198,6 +198,14 @@ describe('pullRequestTargetOfEntry', () => {
       input: 'o/r#4',
     })
   })
+
+  it('adds the github.com/ host to a bare owner/repo', () => {
+    expect(pullRequestTargetOfEntry({ ...entryOf(4), repo: 'O/R' })).toEqual({
+      repo: 'github.com/o/r',
+      number: 4,
+      input: 'o/r#4',
+    })
+  })
 })
 
 describe('pullRequestBellsOf', () => {

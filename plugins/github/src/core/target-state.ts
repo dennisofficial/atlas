@@ -2,17 +2,15 @@ import {
   EPullRequestState,
   EPrEventKind,
   ETargetPhase,
+  repoFullNameOf,
   type SubscriptionTargetState,
   UNKNOWN_TARGET_STATE,
 } from '@dltech/atlas-core'
 
+export { repoFullNameOf }
+
 import type { RunTarget } from './run-target'
 import { labelOf, type PullRequestTarget } from './target'
-
-const GITHUB_HOST = 'github.com'
-
-export const repoFullNameOf = (repo: string): string =>
-  repo.startsWith(`${GITHUB_HOST}/`) ? repo.slice(GITHUB_HOST.length + 1) : repo
 
 export type SubscriptionPullRequest = {
   state: string

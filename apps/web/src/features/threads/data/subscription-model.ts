@@ -4,6 +4,7 @@ import {
   type SubscriptionWire,
   type WireThread,
 } from '@dltech/atlas-wire/web'
+import { repoFullNameOf } from '@dltech/atlas-core'
 
 import { pullRequestKeyOf, type PullRequestEntry } from '@dltech/atlas-session-details'
 import { pinnedPullRequestOf, pullRequestEntriesOf } from './pull-request-entries'
@@ -12,11 +13,8 @@ const GITHUB_PREFIX = 'github.com/'
 
 export type PullRequestTarget = { repo: string; number: number; input: string }
 
-const ownerRepoOf = (repo: string): string =>
-  repo.startsWith(GITHUB_PREFIX) ? repo.slice(GITHUB_PREFIX.length) : repo
-
 export function pullRequestTargetOfEntry(entry: PullRequestEntry): PullRequestTarget {
-  const ownerRepo = ownerRepoOf(entry.repo).toLowerCase()
+  const ownerRepo = repoFullNameOf(entry.repo).toLowerCase()
   return {
     repo: `${GITHUB_PREFIX}${ownerRepo}`,
     number: entry.number,

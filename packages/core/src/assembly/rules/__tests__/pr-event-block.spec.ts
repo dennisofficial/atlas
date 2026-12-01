@@ -366,6 +366,19 @@ describe('naming the checks behind a failed verdict', () => {
     expect(block).toContain('- vercel\n    Build failed')
   })
 
+  it('names the repository in the log command without its github.com/ host', () => {
+    const logsOf = (repo: string) =>
+      failed({
+        settled: true,
+        repo,
+        failedChecks: [{ name: 'test', app: 'github-actions', checkRunId: '8' }],
+      })
+
+    expect(logsOf('github.com/owner/repo')).toContain('-R owner/repo\n')
+    expect(logsOf('owner/repo')).toContain('-R owner/repo\n')
+    expect(logsOf('gitlab.com/owner/repo')).toContain('-R gitlab.com/owner/repo\n')
+  })
+
   it('joins a title and summary on one detail line', () => {
     const block = failed({
       settled: true,
