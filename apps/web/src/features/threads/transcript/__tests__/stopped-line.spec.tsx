@@ -3,11 +3,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { RESUMING_LABEL, RESUME_LABEL, STOPPED_LABEL } from '@dltech/atlas-client/session'
 import { EResumePoint, type ResumePoint } from '@dltech/atlas-core'
 
 import { ETranscriptKind } from '../../data/transcript-kind'
 import { ESegmentKind, ETurnKind, type AgentTurn, type Segment } from '../../data/transcript-turns'
-import { RESUMING_LABEL, RESUME_LABEL, STOPPED_LABEL } from '../stopped-line'
 import { TurnView, type TranscriptActions } from '../transcript-turn'
 
 const ACTIONS: TranscriptActions = {

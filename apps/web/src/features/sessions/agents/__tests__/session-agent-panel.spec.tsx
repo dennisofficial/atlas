@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { RESUMING_LABEL, RESUME_LABEL } from '@/features/threads/transcript/stopped-line'
+import { RESUMING_LABEL, RESUME_LABEL } from '@dltech/atlas-client/session'
 
 import { AgentPanelHeader } from '../session-agent-panel'
 

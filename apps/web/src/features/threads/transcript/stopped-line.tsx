@@ -1,13 +1,10 @@
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Marker, MarkerContent } from '@dltech/atlas-ui/components/marker'
+import { RESUME_LABEL, RESUMING_LABEL, STOPPED_LABEL } from '@dltech/atlas-client/session'
 import { resumableOf, type ResumePoint } from '@dltech/atlas-core'
 
 import { ETranscriptKind } from '../data/transcript-kind'
 import type { WorkItem } from '../data/transcript-turns'
-
-export const STOPPED_LABEL = 'Stopped'
-export const RESUME_LABEL = 'Resume'
-export const RESUMING_LABEL = 'Resuming…'
 
 export type TranscriptResume = {
   pending: boolean

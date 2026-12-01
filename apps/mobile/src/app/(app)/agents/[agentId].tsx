@@ -61,7 +61,13 @@ export default function AgentScreen() {
           onLoadOlder={agent.loadOlder}
           agentLinks={agent.agentLinks}
           onOpenAgent={handleOpenAgent}
+          resume={agent.resume}
         />
+        {agent.notice === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Destructive} style={styles.notice}>
+            {agent.notice}
+          </Text>
+        )}
       </McpIconsProvider>
     </View>
   )
@@ -70,6 +76,10 @@ export default function AgentScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  notice: {
+    paddingHorizontal: space(4),
+    paddingVertical: space(2),
   },
   center: {
     alignItems: 'center',
