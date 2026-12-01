@@ -7,7 +7,9 @@ export class PeerSessionsFragment extends PromptFragment {
     return [
       'The operator\u2019s sessions are independent: each one has its own sandbox, its own clone and its',
       'own threads. A spawned session can commit on its own worktree branch, push it and open a pull',
-      'request with `gh`. It reports back only when its brief asks.',
+      'request with `gh`. It reports back only when its brief asks. `spawn_session` creates a',
+      'top-level session and `spawn_teammate` creates a teammate nested under this one. `spawnedBy`',
+      'on a session is provenance only.',
       ...this.creatorLine(ctx),
     ].join('\n')
   }
