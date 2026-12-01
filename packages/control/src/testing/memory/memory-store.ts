@@ -99,8 +99,8 @@ export class InMemoryControlStore extends ControlStorePort implements ChangeFeed
     return this.controls.onGap(listener)
   }
 
-  setProjectName(params: { projectId: string; name: string }): void {
-    this.controls.setProjectName(params)
+  setProject(params: { projectId: string; name: string; ownerUserId: string }): void {
+    this.controls.setProject(params)
   }
 
   setPrState(row: PrStateRow): void {

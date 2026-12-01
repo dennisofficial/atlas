@@ -1,12 +1,22 @@
 import type { Tx } from '@dltech/atlas-db'
 
-export const projectNamesIn = async (params: {
+export const ownedProjectsIn = async (params: {
   tx: Tx
-  projectIds: readonly string[]
+  userId: string
 }): Promise<ReadonlyMap<string, string>> => {
-  if (params.projectIds.length === 0) return new Map()
   const rows = await params.tx.orm.public.Project.select('id', 'name')
-    .where((project) => project.id.in([...params.projectIds]))
+    .where({ ownerUserId: params.userId })
     .all()
-  return new Map(rows.map((row) => [row.id, row.name]))
+  const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name))
+  return new Map(sorted.map((row) => [row.id, row.name]))
+}
+
+export const projectOwnerIn = async (params: {
+  tx: Tx
+  projectId: string
+}): Promise<string | undefined> => {
+  const row = await params.tx.orm.public.Project.select('ownerUserId').first({
+    id: params.projectId,
+  })
+  return row?.ownerUserId ?? undefined
 }

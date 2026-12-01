@@ -51,6 +51,7 @@ export const fakeSessions = (
   args: {
     briefs?: readonly SessionBrief[] | undefined
     project?: SessionProject | null | undefined
+    projects?: readonly SessionProject[] | undefined
     teammateBriefs?: readonly SessionBrief[] | undefined
   } = {},
 ) => {
@@ -64,6 +65,7 @@ export const fakeSessions = (
       calls.push({ method: 'list', args: listArgs })
       return {
         project: args.project === undefined ? ATLAS : args.project,
+        projects: args.projects ?? [],
         sessions: args.briefs ?? [],
       }
     },

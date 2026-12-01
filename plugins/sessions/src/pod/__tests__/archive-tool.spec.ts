@@ -31,7 +31,7 @@ const fakeSessions = (
     spawn: async () => {
       throw new Error('this rig spawns no session')
     },
-    list: async () => ({ project: null, sessions: [] }),
+    list: async () => ({ project: null, projects: [], sessions: [] }),
     teammates: async () => [],
     archive: async (args) => {
       calls.push({ sessionId: args.sessionId })

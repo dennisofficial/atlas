@@ -218,13 +218,37 @@ export function describeControlPlanePeers(params: ConformanceParams): void {
       const scoped = await plane.sessionsOf({ sessionId: SESSION })
       expect(scoped.projectId).toBe(PROJECT)
       expect(scoped.sessions.map((row) => row.sessionId)).toEqual([SESSION])
-      expect([...scoped.projectNames]).toEqual([[PROJECT, 'atlas']])
       const every = await plane.sessionsOf({ sessionId: SESSION, allProjects: true })
       expect(every.sessions.map((row) => row.sessionId)).toEqual(['home', 'elsewhere', SESSION])
       expect(Object.fromEntries(every.projectNames)).toEqual({
         [PROJECT]: 'atlas',
         'project-2': 'comp-neo',
       })
+    })
+
+    it('spawns into another project of the same user and refuses one it does not know', async () => {
+      await params.seedProject({ projectId: 'project-2', name: 'comp-neo' })
+      await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
+      const spawned = await plane.spawnPeer({
+        spawnerSessionId: SESSION,
+        sessionId: 'peer-1',
+        mainThreadId: 'peer-thread-1',
+        nested: false,
+        projectId: 'project-2',
+      })
+      expect(spawned).toEqual({ inboxId: null, already: false })
+      expect((await plane.readSession({ sessionId: 'peer-1' }))?.projectId).toBe('project-2')
+      const unknown = await plane.spawnPeer({
+        spawnerSessionId: SESSION,
+        sessionId: 'peer-2',
+        mainThreadId: 'peer-thread-2',
+        projectId: 'nope',
+      })
+      expect(unknown).toEqual({
+        refused:
+          'there is no project nope. Find project ids with list_sessions and allProjects: true.',
+      })
+      expect(await plane.readSession({ sessionId: 'peer-2' })).toBeUndefined()
     })
 
     it('leaves archived sessions out of the roster only when asked', async () => {

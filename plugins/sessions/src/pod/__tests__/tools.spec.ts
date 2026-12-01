@@ -98,6 +98,18 @@ describe('spawn_session', () => {
     expect(textOf(outcome)).toContain('first message')
   })
 
+  it('spawns into another project when given its id', async () => {
+    const sessions = fakeSessions()
+    const { ctx } = rig(sessions.port)
+    await invoke({ ctx, name: 'spawn_session', input: { brief: 'go', projectId: 'proj-2' } })
+    expect(sessions.calls).toEqual([
+      {
+        method: 'spawn',
+        args: { title: undefined, brief: 'go', nested: false, projectId: 'proj-2' },
+      },
+    ])
+  })
+
   it('spawns without a brief when none is given', async () => {
     const sessions = fakeSessions()
     const { ctx } = rig(sessions.port)

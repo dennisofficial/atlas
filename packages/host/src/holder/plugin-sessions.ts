@@ -54,9 +54,12 @@ export const podSessionsOf = (args: {
   onFallback?: ((args: { agentId: ThreadId; model: RoleModelChoice }) => Promise<void>) | undefined
   parkArchived?: ParkArchivedPod | undefined
 }): PodSessions => ({
-  spawn: async ({ title, brief, nested, files }) => {
+  spawn: async ({ title, brief, nested, files, projectId }) => {
     const model = args.model()
-    const step = await args.step?.({ op: 'sessions.spawn', input: { title, brief, nested, files } })
+    const step = await args.step?.({
+      op: 'sessions.spawn',
+      input: { title, brief, nested, files, ...(projectId === undefined ? {} : { projectId }) },
+    })
     const ids =
       step === undefined || args.threadId === undefined
         ? { sessionId: randomUUID(), mainThreadId: randomUUID() }
@@ -76,6 +79,7 @@ export const podSessionsOf = (args: {
       brief,
       nested,
       ...(files === undefined ? {} : { files }),
+      ...(projectId === undefined ? {} : { projectId }),
     })
     if ('refused' in spawned) throw new Error(spawned.refused)
     if (model.unavailable !== undefined) {
@@ -98,6 +102,7 @@ export const podSessionsOf = (args: {
     const projectOf = projectLookupOf(roster.projectNames)
     return {
       project: projectOf(roster.projectId),
+      projects: [...roster.projectNames].map(([projectId, name]) => ({ projectId, name })),
       sessions: roster.sessions.map((row) =>
         briefOf({ row, projectOf, current: row.sessionId === args.sessionId }),
       ),

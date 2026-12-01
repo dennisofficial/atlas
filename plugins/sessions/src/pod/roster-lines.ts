@@ -35,11 +35,20 @@ const groupHeadingOf = (args: {
 }): string => {
   if (args.project === null) return 'No project'
   const here = args.project.projectId === args.current?.projectId ? '  this project' : ''
-  return `Project ${labelOf(args.project)}${here}`
+  const id = args.project.name === null ? '' : ` (${args.project.projectId})`
+  return `Project ${labelOf(args.project)}${id}${here}`
+}
+
+const emptyProjectLinesOf = (roster: SessionRoster): string[] => {
+  const listed = new Set(roster.sessions.map((brief) => brief.project?.projectId ?? null))
+  return roster.projects
+    .filter((project) => !listed.has(project.projectId))
+    .flatMap((project) => ['', groupHeadingOf({ project, current: roster.project }), 'no sessions'])
 }
 
 const groupedLinesOf = (roster: SessionRoster): string[] => {
-  if (roster.sessions.length === 0) return ['The operator has no sessions.']
+  const empty = emptyProjectLinesOf(roster)
+  if (roster.sessions.length === 0 && empty.length === 0) return ['The operator has no sessions.']
   const groups = new Map<string | null, SessionBrief[]>()
   for (const brief of roster.sessions) {
     const key = brief.project?.projectId ?? null
@@ -53,6 +62,7 @@ const groupedLinesOf = (roster: SessionRoster): string[] => {
   return [
     'Sessions of every project, newest first, grouped by project, teammates under their spawner:',
     ...sections.flat(),
+    ...empty,
   ]
 }
 
