@@ -202,6 +202,8 @@ The headless client library that web, the TUI and the mobile app share.
 - `linkReturnOf(params)`, `ELinkReturnKind`: the outcome a Google link came back with.
 - `googleLinkMessageOf(outcome)`, `googleReauthCallbackPath(args)`, `confirmationMethodsOf(methods)` and `GoogleReauthBegin`: the shared browser-return copy, forced Google handoff callback and available confirmation methods.
 - `revealWithTemporarySession(args)`: reveal only while a request is pending and always revoke the temporary password or Google session, including failures and cancelled requests.
+- `createRevealConfirmation(deps)`, `ERevealConfirmationStage`, `RevealConfirmationState`, `RevealConfirmationDeps`, `identityCodeOf` and `identityCodeComplete`: the reveal controller a surface drives. It reveals first, asks the server for confirmation methods on `REAUTH_REQUIRED`, sends a code, confirms with a password or a code, retries the original reveal, and drops results that a cancel superseded. It proves the current session in place, with no temporary password or Google session.
+- `createIdentityConfirmationApi({ api })`, `EIdentityConfirmationMethod`, `IdentityConfirmationMethods`, `IdentityConfirmationInput` and `IdentityConfirmationTransport`: the confirmation choices the server allows, a code sent to the account email, and the password or code that proves the current session, through a surface-supplied transport. It confirms without signing in again or replacing the session.
 - `unlinkRefusalOf(args)`, `SESSION_NOT_FRESH`, `UNREACHABLE`: the refusals a settings page names.
 
 ### Read MCP and GitHub settings

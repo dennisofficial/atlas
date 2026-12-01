@@ -8,8 +8,13 @@ import {
   type PersonalFileMountList,
   type PersonalFileMountSetInput,
 } from '@dltech/atlas-wire'
+import { Inject } from '@nestjs/common'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { z } from 'zod'
+import {
+  IDENTITY_CONFIRMATIONS,
+  type IdentityConfirmations,
+} from '../../../_core/ports/identity-confirmation'
 import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session/session.middleware'
 import { assertFreshSession } from '../../../_module/session/fresh-session'
 import { UserFileMountsService } from './user-file-mounts.service'
@@ -17,7 +22,10 @@ import { UserFileMountsService } from './user-file-mounts.service'
 @Router({ alias: 'personalFileMounts' })
 @UseMiddlewares(SessionMiddleware)
 export class UserFileMountsRouter {
-  constructor(private readonly mounts: UserFileMountsService) {}
+  constructor(
+    private readonly mounts: UserFileMountsService,
+    @Inject(IDENTITY_CONFIRMATIONS) private readonly confirmations: IdentityConfirmations,
+  ) {}
 
   @Query({ output: personalFileMountListSchema })
   async list(@Ctx() ctx: SessionTrpcCtx): Promise<PersonalFileMountList> {
@@ -29,7 +37,7 @@ export class UserFileMountsRouter {
     @Input() input: PersonalFileMountKey,
     @Ctx() ctx: SessionTrpcCtx,
   ): Promise<PersonalFileMountContents> {
-    assertFreshSession({ auth: ctx.auth })
+    await assertFreshSession({ auth: ctx.auth, confirmations: this.confirmations })
     const contents = await this.mounts.reveal({ userId: ctx.auth.userId, ...input })
     return { contents }
   }

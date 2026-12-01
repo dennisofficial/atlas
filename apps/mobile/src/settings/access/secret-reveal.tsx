@@ -1,28 +1,19 @@
-import { createApiClient } from '@dltech/atlas-api-router'
 import {
-  acceptRevealRequest,
-  beginRevealRequest,
-  cancelRevealRequest,
-  confirmationMethodsOf,
   createAccessMemberApi,
+  createIdentityConfirmationApi,
+  createRevealConfirmation,
   EAccessMemberKind,
-  ERevealRequestStatus,
-  revealRequestPending,
-  revealWithTemporarySession,
+  EIdentityConfirmationMethod,
+  ERevealConfirmationStage,
+  identityCodeOf,
+  scopeKeyOf,
   type AccessScope,
-  type RevealRequest,
 } from '@dltech/atlas-client/settings'
 import { EFontFamily, ETextRole, Input, Text } from '@dltech/atlas-ui-native'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ScrollView, View } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
-import { EHandoffResult, runHandoffSignIn } from '../../auth/sign-in-flow'
-import { fetchSession, revokeSession, signInWithPassword } from '../../auth/session'
-import { revokeOrPersist } from '../../auth/revoke-queue'
-import { createPendingRevokeStorage } from '../../auth/token-store'
-import { apiOrigin, webOrigin } from '../../config'
-import { useAccountApi } from '../account/use-account-api'
 import { ActionRow } from '../settings-parts'
 import { AccessNote, accessStyles } from './access-parts'
 
@@ -39,178 +30,91 @@ export const SecretReveal = ({
   onEdit?: (value: string) => void
   onHidden?: () => void
 }) => {
-  const { api, user } = useAuth()
-  const account = useAccountApi()
-  const [value, setValue] = useState<string | null>(null)
+  const { api } = useAuth()
   const [password, setPassword] = useState('')
-  const [methods, setMethods] = useState({ password: false, google: false })
-  const [failure, setFailure] = useState('')
-  const [busy, setBusy] = useState(false)
-  const request = useRef<RevealRequest>({ id: 0, status: ERevealRequestStatus.Cancelled })
+  const [code, setCode] = useState('')
+  const controller = useMemo(() => {
+    const confirmation = api === undefined ? undefined : createIdentityConfirmationApi({ api })
+    return createRevealConfirmation({
+      reveal: async () => {
+        if (api === undefined) throw new Error('')
+        const members = createAccessMemberApi({ api, scope })
+        return kind === EAccessMemberKind.File
+          ? members.revealFile(name)
+          : members.revealSecret(name)
+      },
+      methods: async () => {
+        if (confirmation === undefined) throw new Error('')
+        return confirmation.methods()
+      },
+      sendEmailCode: async () => {
+        if (confirmation === undefined) throw new Error('')
+        await confirmation.sendEmailCode()
+      },
+      confirmPassword: async (value) => {
+        if (confirmation === undefined) throw new Error('')
+        await confirmation.confirm({
+          method: EIdentityConfirmationMethod.Password,
+          password: value,
+        })
+      },
+      confirmCode: async (value) => {
+        if (confirmation === undefined) throw new Error('')
+        await confirmation.confirm({ method: EIdentityConfirmationMethod.EmailCode, code: value })
+      },
+    })
+  }, [api, scopeKeyOf(scope), name, kind])
+  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState)
+
+  useEffect(() => {
+    if (state.stage === ERevealConfirmationStage.Idle) {
+      setPassword('')
+      setCode('')
+    }
+  }, [state.stage])
 
   useEffect(
     () => () => {
-      request.current = cancelRevealRequest(request.current)
+      controller.cancel()
     },
-    [],
+    [controller],
   )
 
-  const pending = (id: number) => revealRequestPending({ request: request.current, id })
-  const finish = (id: number) => {
-    if (request.current.id === id && request.current.status !== ERevealRequestStatus.Cancelled) {
-      setBusy(false)
-    }
-  }
-  const reveal = async ({
-    client,
-    id,
-  }: {
-    client: ReturnType<typeof createApiClient>
-    id: number
-  }) => {
-    const members = createAccessMemberApi({ api: client, scope })
-    const revealed = await (kind === EAccessMemberKind.File
-      ? members.revealFile(name)
-      : members.revealSecret(name))
-    if (!pending(id)) return
-    request.current = acceptRevealRequest({ request: request.current, id })
-    setValue(revealed)
-    setMethods({ password: false, google: false })
-  }
-  const handleReveal = async () => {
-    if (api === undefined || busy) return
-    if (value !== null) {
-      setValue(null)
-      onHidden?.()
-      return
-    }
-    request.current = beginRevealRequest(request.current)
-    const { id } = request.current
-    setBusy(true)
-    setFailure('')
-    try {
-      await reveal({ client: api, id })
-    } catch (error) {
-      if (!pending(id)) return
-      if (error instanceof Error && error.message.includes('REAUTH_REQUIRED')) {
-        try {
-          const methods = await account?.listSignInMethods()
-          if (!pending(id)) return
-          const available = confirmationMethodsOf(methods)
-          setMethods(available)
-          if (!available.password && !available.google)
-            setFailure('Sign out and sign back in to reveal values.')
-        } catch {
-          if (pending(id)) setFailure('Your sign-in methods could not be loaded. Try again.')
-        }
-      } else setFailure('The value could not be revealed. Try again.')
-    } finally {
-      finish(id)
-    }
-  }
-  const handleConfirm = async () => {
-    if (user === undefined || busy || password === '') return
-    request.current = beginRevealRequest(request.current)
-    const { id } = request.current
-    setBusy(true)
-    setFailure('')
-    try {
-      const signedIn = await signInWithPassword({ apiOrigin, email: user.email, password })
-      if (!signedIn.ok) {
-        if (pending(id)) setFailure(signedIn.error)
-        return
-      }
-      await revealWithTemporarySession({
-        token: signedIn.token,
-        isPending: () => pending(id),
-        reveal: async (token) => {
-          setPassword('')
-          await reveal({ client: createApiClient({ baseUrl: apiOrigin, token }), id })
-        },
-        revoke: (token) =>
-          revokeOrPersist({
-            storage: createPendingRevokeStorage(),
-            revoke: (value) => revokeSession({ apiOrigin, token: value }),
-            token,
-          }),
-      })
-    } catch {
-      if (pending(id)) setFailure('The value could not be revealed. Try again.')
-    } finally {
-      finish(id)
-    }
-  }
-  const handleGoogle = async () => {
-    if (api === undefined || user === undefined || busy) return
-    request.current = beginRevealRequest(request.current)
-    const { id } = request.current
-    setBusy(true)
-    setFailure('')
-    try {
-      const outcome = await runHandoffSignIn({
-        webOrigin,
-        beginGoogleReauth: (input) => api.desktopAuth.beginGoogleReauth.mutate(input),
-      })
-      if (outcome.kind === EHandoffResult.Cancelled) return
-      if (outcome.kind !== EHandoffResult.Redirect)
-        throw new Error('Google confirmation did not complete')
-      const { token } = await api.desktopAuth.exchange.mutate({
-        code: outcome.code,
-        codeVerifier: outcome.verifier,
-        redirectUri: outcome.redirectUri,
-        requireGoogleReauth: true,
-      })
-      await revealWithTemporarySession({
-        token,
-        isPending: () => pending(id),
-        reveal: async (token) => {
-          const freshUser = await fetchSession({ apiOrigin, token })
-          if (!pending(id)) return
-          if (freshUser?.id !== user.id) throw new Error('Use the Google account linked to Atlas')
-          await reveal({ client: createApiClient({ baseUrl: apiOrigin, token }), id })
-        },
-        revoke: (token) =>
-          revokeOrPersist({
-            storage: createPendingRevokeStorage(),
-            revoke: (value) => revokeSession({ apiOrigin, token: value }),
-            token,
-          }),
-      })
-    } catch {
-      if (pending(id)) setFailure('Google confirmation did not complete. Try again.')
-    } finally {
-      finish(id)
-    }
+  const handleReveal = () => {
+    if (state.value !== null) onHidden?.()
+    void controller.toggle()
   }
   const handleCancel = () => {
-    request.current = cancelRevealRequest(request.current)
-    setMethods({ password: false, google: false })
+    controller.cancel()
     setPassword('')
-    setBusy(false)
+    setCode('')
+  }
+  const handleEdit = () => {
+    if (state.value !== null) onEdit?.(state.value)
   }
   return (
     <>
-      {value !== null && kind === EAccessMemberKind.File ? (
+      {state.value !== null && kind === EAccessMemberKind.File ? (
         <ScrollView scrollsToTop={false} style={{ maxHeight: 160 }} nestedScrollEnabled>
           <Text family={EFontFamily.Mono} size={ETextRole.Sm} style={accessStyles.note} selectable>
-            {value}
+            {state.value}
           </Text>
         </ScrollView>
       ) : (
-        <AccessNote>{value ?? '••••••••••••'}</AccessNote>
+        <AccessNote>{state.value ?? '••••••••••••'}</AccessNote>
       )}
       <ActionRow
-        label={`${value === null ? 'Reveal' : 'Hide'} ${name}`}
-        loading={busy}
-        onPress={() => void handleReveal()}
+        label={`${state.value === null ? 'Reveal' : 'Hide'} ${name}`}
+        loading={state.busy}
+        onPress={handleReveal}
       />
-      {value !== null && onEdit !== undefined ? (
-        <ActionRow label="Edit file" onPress={() => onEdit(value)} loading={busy} />
+      {state.value !== null && onEdit !== undefined ? (
+        <ActionRow label="Edit file" onPress={handleEdit} loading={state.busy} />
       ) : null}
-      {methods.password || methods.google ? (
+      {state.stage === ERevealConfirmationStage.Confirm && state.methods !== null ? (
         <View style={accessStyles.field}>
-          <AccessNote text="Confirm it’s you. Sign in again to reveal this value." />
-          {methods.password ? (
+          <AccessNote text="Confirm it’s you to reveal this value." />
+          {state.methods.password ? (
             <>
               <Input
                 accessibilityLabel="Password"
@@ -218,25 +122,55 @@ export const SecretReveal = ({
                 onChangeText={setPassword}
                 secureTextEntry
                 autoComplete="current-password"
+                textContentType="password"
+                editable={!state.busy}
               />
               <ActionRow
-                label="Confirm password"
-                loading={busy}
-                onPress={() => void handleConfirm()}
+                label="Confirm with password"
+                loading={state.busy}
+                onPress={() => void controller.confirmPassword(password)}
               />
             </>
           ) : null}
-          {methods.google ? (
-            <ActionRow
-              label="Confirm with Google"
-              loading={busy}
-              onPress={() => void handleGoogle()}
-            />
+          {state.methods.emailCode && !state.codeSent ? (
+            <>
+              <AccessNote text={`We can email a six-digit code to ${state.methods.email}.`} />
+              <ActionRow
+                label="Send email code"
+                loading={state.busy}
+                onPress={() => void controller.sendCode()}
+              />
+            </>
+          ) : null}
+          {state.methods.emailCode && state.codeSent ? (
+            <>
+              <AccessNote text={`Enter the six-digit code sent to ${state.methods.email}.`} />
+              <Input
+                accessibilityLabel="Email code"
+                value={code}
+                onChangeText={(text) => setCode(identityCodeOf(text))}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                maxLength={6}
+                editable={!state.busy}
+              />
+              <ActionRow
+                label="Confirm code"
+                loading={state.busy}
+                onPress={() => void controller.confirmCode(code)}
+              />
+              <ActionRow
+                label="Resend code"
+                loading={state.busy}
+                onPress={() => void controller.sendCode()}
+              />
+            </>
           ) : null}
           <ActionRow label="Cancel confirmation" onPress={handleCancel} />
         </View>
       ) : null}
-      {failure ? <AccessNote error>{failure}</AccessNote> : null}
+      {state.failure ? <AccessNote error>{state.failure}</AccessNote> : null}
     </>
   )
 }

@@ -3,7 +3,7 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { stubGlobal, unstubAllGlobals } from '@dltech/bun-test-shims'
 import type { INestApplication } from '@nestjs/common'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test'
-import { dataOf, trpcMutation, trpcQuery } from '../session-trpc-test-app'
+import { CONFIRMED_PREFIX, dataOf, trpcMutation, trpcQuery } from '../session-trpc-test-app'
 import { seedSessionUsers } from '../../../test/web-settings.fake-db'
 import type { GithubRequestCoordinator } from '@dltech/atlas-github'
 import { buildProjectsApp, createProjectAs } from './projects.router.fixture'
@@ -67,6 +67,7 @@ describe('project file mounts router', () => {
 
     const revealed = await query({
       path: 'revealFileMount',
+      token: `${CONFIRMED_PREFIX}session-a`,
       input: { projectId, path: 'b/.env' },
     }).expect(200)
     expect(dataOf(revealed.body)).toEqual({ contents: CONTENTS })
@@ -84,7 +85,11 @@ describe('project file mounts router', () => {
 
     await mutate({ path: 'removeFileMount', input: { projectId, path: 'b/.env' } }).expect(200)
     await mutate({ path: 'removeFileMount', input: { projectId, path: 'b/.env' } }).expect(200)
-    await query({ path: 'revealFileMount', input: { projectId, path: 'b/.env' } }).expect(404)
+    await query({
+      path: 'revealFileMount',
+      token: `${CONFIRMED_PREFIX}session-a`,
+      input: { projectId, path: 'b/.env' },
+    }).expect(404)
   })
 
   it('requires a fresh session to reveal', async () => {
@@ -125,7 +130,11 @@ describe('project file mounts router', () => {
     const projectId = await createProjectAs({ app, token: 'session-a' })
     const token = 'session-b'
     await query({ path: 'listFileMounts', token, input: { projectId } }).expect(404)
-    await query({ path: 'revealFileMount', token, input: { projectId, path: 'a' } }).expect(404)
+    await query({
+      path: 'revealFileMount',
+      token: `${CONFIRMED_PREFIX}${token}`,
+      input: { projectId, path: 'a' },
+    }).expect(404)
     await mutate({
       path: 'setFileMount',
       token,

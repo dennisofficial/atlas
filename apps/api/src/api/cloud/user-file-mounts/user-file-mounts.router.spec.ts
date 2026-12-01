@@ -3,7 +3,7 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import type { INestApplication } from '@nestjs/common'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { seedSessionUsers } from '../../../test/web-settings.fake-db'
-import { STALE_PREFIX } from '../session-trpc-test-app'
+import { CONFIRMED_PREFIX, STALE_PREFIX } from '../session-trpc-test-app'
 import {
   accessGrantApi,
   buildAccessGrantsApp,
@@ -47,6 +47,7 @@ describe('personal file mounts router', () => {
     const revealed = await api
       .personalMountQuery({
         procedure: 'reveal',
+        token: `${CONFIRMED_PREFIX}session-a`,
         input: { path: '~/.config/gh/hosts.yml' },
       })
       .expect(200)
@@ -73,6 +74,17 @@ describe('personal file mounts router', () => {
       .expect(403)
     expect(stale.text).toContain('REAUTH_REQUIRED')
     expect(stale.text).not.toContain('token')
+  })
+
+  it('refuses a brand-new session that has never confirmed identity', async () => {
+    await api
+      .personalMount({ procedure: 'set', input: { path: '~/.npmrc', contents: 'token' } })
+      .expect(200)
+    const denied = await api
+      .personalMountQuery({ procedure: 'reveal', input: { path: '~/.npmrc' }, token: 'session-a' })
+      .expect(403)
+    expect(denied.text).toContain('REAUTH_REQUIRED')
+    expect(denied.text).not.toContain('token')
   })
 
   it('gives a mount a grant of its own and keeps the grant when the mount goes', async () => {
@@ -136,7 +148,11 @@ describe('personal file mounts router', () => {
       .expect(200)
     expect(listed.body.result.data.mounts).toEqual([])
     await api
-      .personalMountQuery({ procedure: 'reveal', input: { path: '~/mine' }, token: 'session-b' })
+      .personalMountQuery({
+        procedure: 'reveal',
+        input: { path: '~/mine' },
+        token: `${CONFIRMED_PREFIX}session-b`,
+      })
       .expect(404)
   })
 })

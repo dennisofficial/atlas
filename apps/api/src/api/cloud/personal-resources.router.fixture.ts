@@ -1,9 +1,9 @@
 import { type INestApplication, type Provider } from '@nestjs/common'
 import request from 'supertest'
 import { EnvService } from '../../_core/config/env/env.service'
+import { IDENTITY_CONFIRMATIONS } from '../../_core/ports/identity-confirmation'
 import { SESSION_VERIFIER } from '../../_core/ports/session-verifier'
 import { SecretCipherService } from '../../_lib/crypto/secret-cipher.service'
-import { FRESH_SESSION_WINDOW_MS } from '../../_module/session/fresh-session'
 import { SessionMiddleware } from '../../_module/session/session.middleware'
 import {
   as,
@@ -13,6 +13,10 @@ import {
 const HEX_KEY = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2'
 
 const STALE_PREFIX = 'stale:'
+
+const CONFIRMED_PREFIX = 'confirmed:'
+
+const CONFIRMED_SESSION_ID = 'ses-confirmed'
 
 const SESSIONS: Record<string, string> = {
   'session-a': 'user-a',
@@ -33,18 +37,32 @@ export const createPersonalApp = (providers: Provider[]): Promise<INestApplicati
       SessionMiddleware,
       { provide: SecretCipherService, useValue: cipher },
       {
+        provide: IDENTITY_CONFIRMATIONS,
+        useValue: {
+          async recentlyConfirmed({ auth }: { auth: { sessionId: string } }) {
+            return auth.sessionId === CONFIRMED_SESSION_ID
+          },
+        },
+      },
+      {
         provide: SESSION_VERIFIER,
         useValue: {
           async verify(req: { headers: { authorization?: string } }) {
             const token = bearerOf(req)
             const stale = token.startsWith(STALE_PREFIX)
-            const userId = SESSIONS[stale ? token.slice(STALE_PREFIX.length) : token]
+            const confirmed = token.startsWith(CONFIRMED_PREFIX)
+            const key = stale
+              ? token.slice(STALE_PREFIX.length)
+              : confirmed
+                ? token.slice(CONFIRMED_PREFIX.length)
+                : token
+            const userId = SESSIONS[key]
             if (userId === undefined) return null
             return {
               userId,
-              sessionId: 'ses',
+              sessionId: confirmed ? CONFIRMED_SESSION_ID : 'ses',
               email: '',
-              sessionCreatedAt: new Date(Date.now() - (stale ? 2 : 0) * FRESH_SESSION_WINDOW_MS),
+              sessionCreatedAt: new Date(),
             }
           },
         },

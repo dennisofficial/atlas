@@ -52,6 +52,7 @@ import { UserFileMountsModule } from './cloud/user-file-mounts/user-file-mounts.
 import { UserFilesModule } from './cloud/user-files/user-files.module'
 import { ControlPlaneModule } from './platform/sessions/control-plane.module'
 import { SessionTitlerModule } from './cloud/thread-titling/session-titler.module'
+import { IdentityConfirmationModule } from './platform/auth/identity-confirmation.module'
 
 @Module({
   imports: [
@@ -76,6 +77,7 @@ import { SessionTitlerModule } from './cloud/thread-titling/session-titler.modul
       sse: { ping: { enabled: true, intervalMs: 20_000 } },
     }),
     AuthModule,
+    IdentityConfirmationModule,
     DesktopAuthModule,
     AccountsModule,
     ClassifierModule,

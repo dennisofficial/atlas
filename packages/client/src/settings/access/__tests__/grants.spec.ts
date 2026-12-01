@@ -71,6 +71,14 @@ describe('scopeKeyOf', () => {
     expect(scopeKeyOf({ kind: EAccessScope.Personal })).toBe('personal')
     expect(scopeKeyOf({ kind: EAccessScope.Project, projectId: 'prj_1' })).toBe('project:prj_1')
   })
+  it('keys equal scopes the same across new objects', () => {
+    expect(scopeKeyOf({ kind: EAccessScope.Personal })).toBe(
+      scopeKeyOf({ kind: EAccessScope.Personal }),
+    )
+    expect(scopeKeyOf({ kind: EAccessScope.Group, groupId: 'grp_1' })).toBe(
+      scopeKeyOf({ kind: EAccessScope.Group, groupId: 'grp_1' }),
+    )
+  })
 })
 
 describe('moveTargetsOf', () => {
