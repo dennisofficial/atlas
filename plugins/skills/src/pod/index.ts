@@ -35,8 +35,11 @@ export { builtInSkillsRoot } from './builtin-skills-root'
 
 export const SKILL_TOOLS = ['skill', 'skill_manage'] as const
 
+export const SKILL_CHILD_DENIED = ['skill_manage'] as const
+
 export const skillsPodOf = (options: SkillsPodOptions): PodSlot => ({
   ...EMPTY_POD,
+  childDeny: SKILL_CHILD_DENIED,
   resources: [skillsResource(options)],
   tools: (ctx) => [new SkillTool(ctx, options), new SkillManageTool(ctx, options)],
   hooks: (ctx) => ({

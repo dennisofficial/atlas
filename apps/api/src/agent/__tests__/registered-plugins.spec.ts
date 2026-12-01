@@ -24,6 +24,21 @@ describe('the agent host plugin composition', () => {
     expect(composedPlugins.pod.childDeny).not.toContain('send_message')
   })
 
+  it('keeps the session-spawning and session-scoped tools off a child', () => {
+    for (const name of [
+      'spawn_session',
+      'spawn_teammate',
+      'routine',
+      'skill_manage',
+      'subscription',
+      'operator_input',
+      'operator_shell_input',
+    ]) {
+      expect(composedPlugins.pod.childDeny).toContain(name)
+    }
+    expect(composedPlugins.pod.childDeny).not.toContain('skill')
+  })
+
   it('registers the peer sessions plugin with its fragment', () => {
     expect(composedPlugins.names).toContain('sessions')
     expect(composedPlugins.pod.prompts.map((fragment) => fragment.id)).toContain('sessions.peers')

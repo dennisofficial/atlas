@@ -1,4 +1,4 @@
-import { PromptFragment } from '@dltech/atlas-core'
+import { EPromptGroup, PromptFragment, type PromptContext } from '@dltech/atlas-core'
 
 import { CREW_AGENT_TYPES } from '../core'
 
@@ -6,6 +6,10 @@ const types = CREW_AGENT_TYPES.map((type) => `- ${type.name}: ${type.whenToUse}`
 
 export class CrewFragment extends PromptFragment {
   readonly id = 'crew.subagents'
+
+  override applies(ctx: PromptContext): boolean {
+    return ctx.groups.includes(EPromptGroup.MainThread)
+  }
 
   text(): string {
     return [

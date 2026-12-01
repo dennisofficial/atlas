@@ -2,6 +2,7 @@ import {
   ALL_PROMPT_GROUPS,
   EExecutionLocation,
   ERunner,
+  type EPromptGroup,
   promptContextFor,
   type PromptFragment,
   type PromptSource,
@@ -59,12 +60,13 @@ export const agentHostPrompt = (args: {
   identity: () => ProviderIdentity
   extraFragments?: readonly PromptFragment[] | undefined
   spawner?: PromptSpawner | undefined
+  groups?: readonly EPromptGroup[] | undefined
 }): PromptSource => {
   const registry = registryOf(args.extraFragments ?? [])
   return ({ projectDirectory }) =>
     registry.compile(
       promptContextFor({
-        groups: ALL_PROMPT_GROUPS,
+        groups: args.groups ?? ALL_PROMPT_GROUPS,
         provider: args.identity(),
         projectDirectory,
         placement: EExecutionLocation.Cloud,

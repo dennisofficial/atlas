@@ -1,7 +1,11 @@
-import { PromptFragment, type PromptContext } from '@dltech/atlas-core'
+import { EPromptGroup, PromptFragment, type PromptContext } from '@dltech/atlas-core'
 
 export class PeerSessionsFragment extends PromptFragment {
   readonly id = 'sessions.peers'
+
+  override applies(ctx: PromptContext): boolean {
+    return ctx.groups.includes(EPromptGroup.MainThread)
+  }
 
   text(ctx: PromptContext): string {
     return [
