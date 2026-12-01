@@ -5,7 +5,7 @@ import type { INestApplication } from '@nestjs/common'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { seedSessionUsers } from '../../../test/web-settings.fake-db'
 import { createProjectAs } from '../projects/projects.router.fixture'
-import { dataOf } from '../session-trpc-test-app'
+import { CONFIRMED_PREFIX, dataOf } from '../session-trpc-test-app'
 import {
   buildGroupResourcesApp,
   groupResourcesApi,
@@ -76,7 +76,11 @@ describe('group resources router', () => {
       .call({ procedure: 'setSecret', input: { groupId, name: 'GROUP_TOKEN', value: 'first' } })
       .expect(200)
     const revealed = await api
-      .query({ procedure: 'revealSecret', input: { groupId, name: 'GROUP_TOKEN' } })
+      .query({
+        procedure: 'revealSecret',
+        token: `${CONFIRMED_PREFIX}session-a`,
+        input: { groupId, name: 'GROUP_TOKEN' },
+      })
       .expect(200)
     expect(dataOf(revealed.body)).toEqual({ value: 'first' })
 
@@ -105,7 +109,11 @@ describe('group resources router', () => {
       })
       .expect(200)
     const revealed = await api
-      .query({ procedure: 'revealFileMount', input: { groupId, path: '~/.grouprc' } })
+      .query({
+        procedure: 'revealFileMount',
+        token: `${CONFIRMED_PREFIX}session-a`,
+        input: { groupId, path: '~/.grouprc' },
+      })
       .expect(200)
     expect(dataOf(revealed.body)).toEqual({ contents: 'contents' })
 

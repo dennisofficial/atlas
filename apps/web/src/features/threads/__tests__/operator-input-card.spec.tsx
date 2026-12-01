@@ -35,6 +35,7 @@ describe('OperatorInputCard', () => {
   it('always renders the plain textarea, never a masked field', () => {
     const html = render()
     expect(html).toContain('<textarea')
+    expect(html).not.toContain('autofocus')
     expect(html).not.toContain('type="password"')
   })
 

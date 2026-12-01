@@ -30,7 +30,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/channel`                  | The pod delta channel type, the frame codecs and the tool requests.                                                                                                           |
 | `@dltech/atlas-client/chat`                     | The chat transport, the step chunks and the step messages.                                                                                                                    |
 | `@dltech/atlas-client/crew`                     | The crew readout, the sub-agent state and the background work.                                                                                                                |
-| `@dltech/atlas-client/session`                  | The session create input, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.                |
+| `@dltech/atlas-client/session`                  | The session create input, the rename, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.    |
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync and the API it reads and writes.                                                                                                |
@@ -204,6 +204,8 @@ The headless client library that web, the TUI and the mobile app share.
 - `linkReturnOf(params)`, `ELinkReturnKind`: the outcome a Google link came back with.
 - `googleLinkMessageOf(outcome)`, `googleReauthCallbackPath(args)`, `confirmationMethodsOf(methods)` and `GoogleReauthBegin`: the shared browser-return copy, forced Google handoff callback and available confirmation methods.
 - `revealWithTemporarySession(args)`: reveal only while a request is pending and always revoke the temporary password or Google session, including failures and cancelled requests.
+- `createRevealConfirmation(deps)`, `ERevealConfirmationStage`, `RevealConfirmationState`, `RevealConfirmationDeps`, `identityCodeOf` and `identityCodeComplete`: the reveal controller a surface drives. It reveals first, asks the server for confirmation methods on `REAUTH_REQUIRED`, sends a code, confirms with a password or a code, retries the original reveal, and drops results that a cancel superseded. It proves the current session in place, with no temporary password or Google session.
+- `createIdentityConfirmationApi({ api })`, `EIdentityConfirmationMethod`, `IdentityConfirmationMethods`, `IdentityConfirmationInput` and `IdentityConfirmationTransport`: the confirmation choices the server allows, a code sent to the account email, and the password or code that proves the current session, through a surface-supplied transport. It confirms without signing in again or replacing the session.
 - `unlinkRefusalOf(args)`, `SESSION_NOT_FRESH`, `UNREACHABLE`: the refusals a settings page names.
 
 ### Read MCP and GitHub settings
@@ -305,7 +307,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `ECallState`, `ECallKind`, `callKindOf(name)`, `ToolCall`, `ToolRun`, `attachmentsOf`: the tool
   runs and their attachments. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
   sub-agent's type, intent, state.
-- `sandboxWakeEntryOf(args)`, `wakeLabelOf(wake)`, `wakeDurationOf(ms)`, `wakingLabelOf({ label?, startedAt, now })`, `wakeElapsedLabelOf({ startedAt, now })`, `wakeEntryLabelOf({ entry, now })`, `carriedWakeOf(event)`, `SANDBOX_WAKE_EVENT_TYPE`: the `SandboxWake` row (waking, ready, failed, interrupted) that `transcriptEventsOf` carries for each wake, and the label a running wake counts up. A waking row that carries `sleptForMs` of 6 hours or more says `Waking sandbox after 7 h 26 min asleep, this can take a few minutes…`, because Agent37 restores a long-slept sandbox slowly; a shorter sleep keeps `Waking sandbox…`. `noticeEntriesOf(event)`: one event's notice rows. `thinkingVisibilityOf`, `foldThoughts`, `toolsAboveThoughts`: the folds.
+- `sandboxWakeEntryOf(args)`, `wakeLabelOf(wake)`, `wakeDurationOf(ms)`, `wakingLabelOf({ label?, startedAt, now })`, `wakeElapsedLabelOf({ startedAt, now })`, `wakeEntryLabelOf({ entry, now })`, `carriedWakeOf(event)`, `SANDBOX_WAKE_EVENT_TYPE`: the `SandboxWake` row (waking, ready, failed, interrupted) that `transcriptEventsOf` carries for each wake, and the label a running wake counts up. A waking row that carries `sleptForMs` of 6 hours or more says `Waking sandbox after 7 h 26 min asleep, this can take a few minutes…`, because Agent37 restores a long-slept sandbox slowly; a shorter sleep keeps `Waking sandbox…`. `noticeEntriesOf(event)`: one event's notice rows. An `AgentEnded` or `AgentReported` row carries its `agentType` beside `caption` and `report`, so a surface tells a teammate from a sub-agent. `thinkingVisibilityOf`, `foldThoughts`, `toolsAboveThoughts`: the folds.
 - `sessionAttentionOf({ events, working })`: the run failure of a session's latest run, with its remedies, or `null`. `runFailureViewOf({ attention, accountLabelOf, pending? })`: the title, detail, meta and the labelled, ordered actions of the run failure card (`RunFailureAction`, `runFailureActionsOf(args)`). Switch model is always offered. `attentionKeyOf(args)`, `activePendingOf(args)`, `PendingRemedy`, `PENDING_LABELS`: the pending Retry or Resume of one failure.
 - `revealedText({ key, text, gate })`, `runAttentionOf(args)`, `plural(many, one, rest?)`,
   `formatElapsed(ms)`: the revealed text and the helpers that a surface also uses. `stabilisedEntries(args)`: an unchanged entry carried onto its previous identity, and `stabilisedBy(args)` for a row.
@@ -348,6 +350,12 @@ The headless client library that web, the TUI and the mobile app share.
 - `summarisePointsOf(events)`, `summariseCopyOf(pick)`, `requestSummarise(args)`: the messages a
   summary can reach up to, the confirm copy, and the queued command. `SummariseApi`,
   `SummariseCopy`: the types.
+
+### Rename a session
+
+- `renameSession({ api, sessionId, name })`: sends the `rename` control command with the trimmed
+  name. It rejects a name that holds only whitespace, before it calls the API. The API enforces the
+  name length. `RenameApi` is the command port, and `EMPTY_SESSION_NAME` is the refusal text.
 
 ### Resume a stopped turn
 

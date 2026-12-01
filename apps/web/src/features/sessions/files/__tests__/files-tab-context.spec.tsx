@@ -214,7 +214,7 @@ describe('FilesTab context files', () => {
   })
 
   it('opens an absolute context path from a file request without holding the pod', async () => {
-    const host = await mount(withOpen(runningValue(), '/atlas/home/sessions/ses-1/context/plan.md'))
+    const host = await mount(withOpen(runningValue(), '/atlas/home/context/plan.md'))
 
     expect(host.textContent).toContain('Context, plan.md')
     expect(host.textContent).toContain('The plan')

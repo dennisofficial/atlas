@@ -28,8 +28,13 @@ import {
   type ProjectSecretValue,
   type SettingList,
 } from '@dltech/atlas-wire'
+import { Inject } from '@nestjs/common'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { z } from 'zod'
+import {
+  IDENTITY_CONFIRMATIONS,
+  type IdentityConfirmations,
+} from '../../../_core/ports/identity-confirmation'
 import { assertFreshSession } from '../../../_module/session/fresh-session'
 import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session/session.middleware'
 import { GroupInstructionsService } from './group-instructions.service'
@@ -43,6 +48,7 @@ export class GroupResourcesRouter {
     private readonly resources: GroupResourcesService,
     private readonly settings: GroupSettingsService,
     private readonly groupInstructions: GroupInstructionsService,
+    @Inject(IDENTITY_CONFIRMATIONS) private readonly confirmations: IdentityConfirmations,
   ) {}
 
   @Query({ input: groupIdInputSchema, output: projectSecretListSchema })
@@ -59,7 +65,7 @@ export class GroupResourcesRouter {
     @Input() input: GroupSecretKey,
     @Ctx() ctx: SessionTrpcCtx,
   ): Promise<ProjectSecretValue> {
-    assertFreshSession({ auth: ctx.auth })
+    await assertFreshSession({ auth: ctx.auth, confirmations: this.confirmations })
     const value = await this.resources.revealSecret({ userId: ctx.auth.userId, ...input })
     return { value }
   }
@@ -88,7 +94,7 @@ export class GroupResourcesRouter {
     @Input() input: GroupFileMountKey,
     @Ctx() ctx: SessionTrpcCtx,
   ): Promise<ProjectFileMountContents> {
-    assertFreshSession({ auth: ctx.auth })
+    await assertFreshSession({ auth: ctx.auth, confirmations: this.confirmations })
     const contents = await this.resources.revealFileMount({ userId: ctx.auth.userId, ...input })
     return { contents }
   }

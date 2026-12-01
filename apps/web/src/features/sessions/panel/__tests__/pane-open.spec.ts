@@ -25,7 +25,16 @@ describe('contextPathOf', () => {
     )
   })
 
-  it('reads the pod path for this session', () => {
+  it('reads the flat context folder of the pod home', () => {
+    expect(contextPathOf({ path: '/atlas/home/context/plan.md', sessionId: 'ses-1' })).toBe(
+      'plan.md',
+    )
+    expect(contextPathOf({ path: '/atlas/home/context/sections/01.md', sessionId: 'ses-1' })).toBe(
+      'sections/01.md',
+    )
+  })
+
+  it('reads the old pod path of this session for a transcript link already written', () => {
     expect(
       contextPathOf({ path: '/atlas/home/sessions/ses-1/context/plan.md', sessionId: 'ses-1' }),
     ).toBe('plan.md')
@@ -37,6 +46,20 @@ describe('contextPathOf', () => {
     ).toBeUndefined()
     expect(contextPathOf({ path: 'src/app.ts', sessionId: 'ses-1' })).toBeUndefined()
     expect(contextPathOf({ path: '$ATLAS_CONTEXT_DIR/', sessionId: 'ses-1' })).toBeUndefined()
+  })
+
+  it('answers nothing for the context folder itself or a path that only contains one', () => {
+    expect(contextPathOf({ path: '/atlas/home/context', sessionId: 'ses-1' })).toBeUndefined()
+    expect(contextPathOf({ path: '/atlas/home/context/', sessionId: 'ses-1' })).toBeUndefined()
+    expect(
+      contextPathOf({ path: '/work/atlas/context/plan.md', sessionId: 'ses-1' }),
+    ).toBeUndefined()
+    expect(
+      contextPathOf({ path: '/atlas/home/checkout/context/plan.md', sessionId: 'ses-1' }),
+    ).toBeUndefined()
+    expect(
+      contextPathOf({ path: '/atlas/home/uploads/shot.png', sessionId: 'ses-1' }),
+    ).toBeUndefined()
   })
 })
 

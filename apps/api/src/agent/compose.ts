@@ -48,7 +48,7 @@ import { CredentialsUnavailableError } from './config/agent-host-credential-port
 import type { JobsProjectDispatcher } from '../_core/ports/job-dispatcher'
 import { podResizeCancelHandlerOf } from '../_lib/pod-resize/pod-resize-cancel-handler'
 import { podResizeHandlerOf } from '../_lib/pod-resize/pod-resize-handler'
-import { sessionDirOf } from './runtime/session-paths'
+import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
 import { startFailureReason } from './start-failure-reason'
 import {
   createSessionRuntimeFactory,
@@ -153,7 +153,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
     control: args.control,
     mcp: (sessionId) => mcpControl.of(sessionId),
     operator: {
-      sessionDir: sessionDirOf,
+      sessionDir: () => SANDBOX_HOME_PATH,
       openValue: (sealed) => cipher.decrypt(sealed),
     },
     ...(args.changes === undefined ? {} : { changes: args.changes }),

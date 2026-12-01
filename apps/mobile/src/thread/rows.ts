@@ -5,6 +5,7 @@ import {
   type ToolRun,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
+import { isTeammateType } from '@dltech/atlas-core'
 
 import { type ENoticeTone, noticeFieldsOf } from './notice-fields'
 import {
@@ -81,6 +82,7 @@ type Building = {
 
 const agentMessageOf = (entry: TranscriptEntry): { text: string; caption: string } | null => {
   if (entry.kind !== EEntryKind.AgentReported && entry.kind !== EEntryKind.AgentEnded) return null
+  if (!isTeammateType(entry.agentType)) return null
   if (entry.kind === EEntryKind.AgentEnded && entry.failed) return null
   if (entry.report.trim().length === 0) return null
   return { text: entry.report, caption: entry.caption }

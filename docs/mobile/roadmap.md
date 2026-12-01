@@ -67,9 +67,9 @@ in the same PR.
     nothing sets (optional in `packages/wire/src/session-wire.ts`). Needs Dennis's decision first
   - [x] 4. Long-press context menu on a session row with Archive or Unarchive, the iOS pattern
     beside the swipe action
-  - [ ] 5. Rename a session, as web's row pencil does (`renameSession` in
-    `apps/web/src/features/sessions/data/rename-session.ts`, through `sessions.command`). Move the
-    rule into `packages/client` first
+  - [x] 5. Rename a session from the row's long-press menu, in the native iOS prompt, as web's row
+    pencil does (`renameSession` in `packages/client/src/session/session-rename.ts`, through
+    `sessions.command`)
   - [ ] 6. Session details, as web's row info popover shows: run status, model, project, branch
     and the session's own pull requests
 - [x] Session Details card: the info button opens a floating card with web's Details sections
