@@ -37,10 +37,46 @@ describe('WorkLoopFragment', () => {
 })
 
 describe('GitEtiquetteFragment', () => {
-  it('lets the agent that briefed a sub-agent ask for the commit', () => {
+  it('treats a request to change code as approval to publish it', () => {
     const text = new GitEtiquetteFragment().text()
-    expect(text).toContain('the operator or the agent that briefed you asks')
-    expect(text).toContain('Push only when the operator or')
+    expect(text).toContain('A request to change code is approval to publish it')
+    expect(text).toContain('without asking for separate approval')
+    expect(text).toContain('Do not stop with only a local branch')
+  })
+
+  it('keeps the pull request a draft until the work is ready', () => {
+    const text = new GitEtiquetteFragment().text()
+    expect(text).toContain('Keep the pull request a draft')
+    expect(text).toContain('or while the work is blocked')
+    expect(text).toContain('Mark it ready for review once all three are complete')
+    expect(text).toContain('sidebar signal')
+  })
+
+  it('drops the old commit and push blockers', () => {
+    const text = new GitEtiquetteFragment().text()
+    expect(text).not.toContain('Commit only when')
+    expect(text).not.toContain('Push only when')
+  })
+
+  it('lets an explicit instruction withhold publishing', () => {
+    expect(new GitEtiquetteFragment().text()).toContain(
+      'An explicit instruction not to commit or publish overrides this default',
+    )
+  })
+
+  it('keeps a sub-agent inside the publishing scope its brief names', () => {
+    const text = new GitEtiquetteFragment().text().replace(/\n/gu, ' ')
+    expect(text).toContain('A sub-agent publishes only within the scope its brief names')
+    expect(text).toContain(
+      'the parent owns the commit, push and pull request unless it delegates them',
+    )
+  })
+
+  it('keeps named-file staging and the failed-hook path', () => {
+    const text = new GitEtiquetteFragment().text()
+    expect(text).toContain('Stage only the intended files, by name')
+    expect(text).toContain('Do not stage the whole project directory')
+    expect(text).toContain('Do not amend the commit or skip the check')
   })
 })
 
