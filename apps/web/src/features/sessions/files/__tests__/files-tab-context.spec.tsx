@@ -268,6 +268,9 @@ describe('FilesTab context files', () => {
     expect(video.getAttribute('src')).toBe('https://signed.test/play')
     expect(video.hasAttribute('controls')).toBe(true)
     expect(video.getAttribute('preload')).toBe('metadata')
+    const stage = video.closest('[data-media-stage]')
+    expect(stage?.className).toContain('items-center')
+    expect(stage?.className).toContain('justify-center')
 
     const download = host.querySelector('[data-context-file] header a[download]')
     if (!(download instanceof HTMLAnchorElement)) throw new Error('download link missing')
