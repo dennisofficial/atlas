@@ -1,10 +1,9 @@
 import { INBOX_KIND_RECORD, inboxEventPayloadOf, isSettledStatus } from '@dltech/atlas-core'
 
 import { postIn } from './inbox-ops'
-import type { LeaseOps } from './lease-ops'
 import type { ControlSessionRow, ControlStorePort, ControlTx } from './port'
 import { archiveIn } from './session-ops'
-import { readSessionBusyWithCatchUp } from './session-view-read'
+import type { SessionBusyRead } from './session-view-read'
 
 export type SpawnedArchive =
   | { archived: true; archivedAt: string; already: boolean }
@@ -40,7 +39,7 @@ const spawnerRefusalOf = (args: {
 
 export const archiveSpawnedOf = async (params: {
   store: ControlStorePort
-  leases: LeaseOps
+  readBusy: (args: { sessionId: string; threadId: string }) => Promise<SessionBusyRead>
   nowIn: (tx: ControlTx) => Promise<string>
   fromSessionId: string
   sessionId: string
@@ -58,10 +57,7 @@ export const archiveSpawnedOf = async (params: {
   const archived = alreadyArchivedOf(target)
   if (archived !== undefined) return archived
 
-  const busy = await readSessionBusyWithCatchUp({
-    store: params.store,
-    leases: params.leases,
-    nowIn: params.nowIn,
+  const busy = await params.readBusy({
     sessionId: params.sessionId,
     threadId: target.mainThreadId,
   })
