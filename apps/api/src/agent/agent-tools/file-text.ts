@@ -2,7 +2,9 @@ import { isAbsolute, resolve } from 'node:path'
 
 import { z } from 'zod'
 
+import { ATLAS_HOME_ENV } from '@dltech/atlas-core'
 import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
+
 import {
   ATLAS_CONTEXT_DIR_ENV,
   ATLAS_SESSION_DIR_ENV,
@@ -14,8 +16,13 @@ export const filePathSchema = z.string().min(1)
 
 export const pathEnvironmentNote = [
   'A path may reference $ATLAS_HOME, the Atlas home directory of the sandbox.',
-  `A path may also reference $${ATLAS_SESSION_DIR_ENV}, $${ATLAS_THREAD_DIR_ENV} and`,
-  `$${ATLAS_CONTEXT_DIR_ENV}, the session, thread and context directories of this session.`,
+  `One session owns one pod and its whole filesystem, and $${ATLAS_SESSION_DIR_ENV} is $${ATLAS_HOME_ENV}: the`,
+  `session and every sub-agent it spawns share that disk. $${ATLAS_CONTEXT_DIR_ENV} is the context`,
+  `folder inside it, and $${ATLAS_THREAD_DIR_ENV} is the private storage of the calling thread.`,
+  'A teammate runs in its own pod with its own clone and its own context folder, so the same absolute',
+  'path in a teammate names a different file, never a shared location.',
+  'A path that another session or teammate wrote inside its own pod home is not readable here: report',
+  'where it lives instead of claiming it as a file of this session.',
   'Any other variable is an error rather than a literal directory name.',
   'A leading ~ is an error rather than a literal directory name.',
 ].join(' ')

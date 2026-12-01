@@ -18,7 +18,7 @@ const LARGE_BYTES = 12 * 1024 * 1024
 const FILES = ['diagram.png', 'large.bin', 'notes.md']
 
 const contextDirOf = (ctx: HandoffContext): string =>
-  `${ctx.rig.sandboxHome}/sessions/${ctx.sessionId}/context`
+  `${ctx.rig.sandboxHomeOf(ctx.sessionId)}/context`
 
 const writeCommand = (args: { dir: string; runs: string; gate: string }): string =>
   [

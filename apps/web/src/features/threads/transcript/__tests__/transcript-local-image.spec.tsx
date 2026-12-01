@@ -41,6 +41,7 @@ const IMAGE: ContextMirrorReadOutput = {
 describe('TranscriptLocalImage', () => {
   it('shows a context image from its mirror url', () => {
     for (const path of [
+      '/atlas/home/context/artifacts/a1.png',
       `/atlas/home/sessions/${SESSION}/context/artifacts/a1.png`,
       '$ATLAS_CONTEXT_DIR/artifacts/a1.png',
     ]) {
@@ -63,5 +64,15 @@ describe('TranscriptLocalImage', () => {
 
     expect(html).toContain('data-slot="local-image-missing"')
     expect(html).toContain('/atlas/home/uploads/shot.png')
+  })
+
+  it('does not read the old context folder of another session', () => {
+    const html = render({
+      path: '/atlas/home/sessions/ses_2/context/artifacts/a1.png',
+      seeded: IMAGE,
+    })
+
+    expect(html).toContain('data-slot="local-image-missing"')
+    expect(html).not.toContain('<img')
   })
 })

@@ -17,7 +17,7 @@ const PLAN = spawnFileOfText({ path: 'plan.md', text: PLAN_TEXT })
 const DECISION = 'a decision the teammate logged'
 const EDITED_PLAN = `${PLAN_TEXT}${DECISION}\n`
 const CONTEXT = (ctx: HandoffContext): string =>
-  `${ctx.rig.sandboxHome}/sessions/${ctx.sessionId}/context/${PLAN.path}`
+  `${ctx.rig.sandboxHomeOf(ctx.sessionId)}/context/${PLAN.path}`
 
 const expectTheEditKept = (ctx: HandoffContext): void => {
   expect(readFileSync(CONTEXT(ctx), 'utf8')).toBe(EDITED_PLAN)
@@ -123,7 +123,7 @@ describe.skipIf(REDIS_URL === undefined)(
       const runs = join(workspace, 'runs')
       const sessionId = `handoff-lost-disk-${RUN}`
       const rig = await startRig({ databaseUrl: testDb().url, redisUrl: REDIS_URL ?? '' })
-      const sessionDir = `${rig.sandboxHome}/sessions/${sessionId}`
+      const sessionDir = rig.sandboxHomeOf(sessionId)
       const contextDirectory = `${sessionDir}/context`
       const contextFile = `${contextDirectory}/${PLAN.path}`
       const blockFirstPlacementWithPlainFileAsContextFolder = (): void => {
