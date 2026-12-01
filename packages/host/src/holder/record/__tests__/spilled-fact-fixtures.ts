@@ -25,7 +25,6 @@ export const checkpointRowOf = (args: { events: readonly RecordEvent[]; atSeq: n
   const upTo = args.events.filter((event) => event.seq <= args.atSeq)
   const state = foldHostState({ state: { ...initialHostState, threadId: THREAD }, events: upTo })
   const encoded = encodeHostState(state)
-  if ('oversize' in encoded) throw new Error('the test state is oversize')
   const at = upTo[upTo.length - 1] as RecordEvent
   return {
     threadId: THREAD as string,

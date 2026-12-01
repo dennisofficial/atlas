@@ -9,11 +9,8 @@ import { chainBodies, generateLog } from './log-corpus'
 
 const VERSION = foldKeyOf({ views: [] })
 
-const encodedOf = (events = generateLog({ seed: 3, turns: 10, edits: true })) => {
-  const encoded = encodeHostState(foldHostState({ state: initialHostState, events }))
-  if ('oversize' in encoded) throw new Error('oversize')
-  return encoded
-}
+const encodedOf = (events = generateLog({ seed: 3, turns: 10, edits: true })) =>
+  encodeHostState(foldHostState({ state: initialHostState, events }))
 
 const decodeWith = (args: { json: string; digest: string; foldVersion?: string }) =>
   decodeHostState({
@@ -53,18 +50,21 @@ describe('the host state codec', () => {
     expect(decodeWith({ json: notJson, digest: digestOf(notJson) })).toBeUndefined()
   })
 
-  it('reports an oversize state instead of a partial one', () => {
+  it('round trips a state of more than a megabyte in full', () => {
     const bodies = Array.from({ length: 12_000 }, (_, index) => ({
       type: 'fact-recorded' as const,
       key: `fact-with-a-long-key-${index}`,
       kind: 'note',
       value: { n: index },
     }))
-    const encoded = encodeHostState(
-      foldHostState({ state: initialHostState, events: chainBodies(bodies) }),
-    )
-    expect('oversize' in encoded).toBe(true)
+    const state = foldHostState({ state: initialHostState, events: chainBodies(bodies) })
+    const encoded = encodeHostState(state)
     expect(encoded.bytes).toBeGreaterThan(1024 * 1024)
+    expect(encoded.digest).toBe(digestOf(encoded.json))
+    const decoded = decodeWith(encoded)
+    expect(decoded).toEqual(state)
+    expect(decoded?.book.facts).toHaveLength(12_000)
+    expect(decoded?.book.firstFacts.size).toBe(12_000)
   })
 
   it('stores a value above its limit as a sequence reference', () => {
@@ -103,7 +103,6 @@ describe('the host state codec with an injected digest', () => {
       events: generateLog({ seed: 3, turns: 10, edits: true }),
     })
     const encoded = encodeHostStateWith({ state, sha256: upper })
-    if ('oversize' in encoded) throw new Error('oversize')
 
     expect(encoded.digest).toBe(`x${encoded.bytes}`)
     expect(

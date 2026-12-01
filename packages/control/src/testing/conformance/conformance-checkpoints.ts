@@ -1,11 +1,5 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
-import {
-  chainHash,
-  digestOf,
-  MAX_CHECKPOINT_BYTES,
-  toThreadId,
-  type RecordEvent,
-} from '@dltech/atlas-core'
+import { chainHash, digestOf, toThreadId, type RecordEvent } from '@dltech/atlas-core'
 
 import { ECheckpointRefusal } from '../../checkpoint-ops'
 import type { CheckpointWrite } from '../../port'
@@ -106,10 +100,17 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
       expect(await readRows(VERSION)).toEqual([])
     })
 
-    it('refuses a state above the byte limit', async () => {
-      const state = 'x'.repeat(MAX_CHECKPOINT_BYTES + 1)
-      const outcome = await write(10, { state, digest: digestOf(state), stateBytes: state.length })
-      expect(outcome).toEqual({ written: false, refusal: ECheckpointRefusal.Oversize })
+    it('reads back a valid state above a megabyte in full', async () => {
+      const state = 'x'.repeat(1024 * 1024 + 1)
+      const outcome = await write(10, {
+        state,
+        digest: digestOf(state),
+        stateBytes: state.length,
+      })
+      expect(outcome).toEqual({ written: true })
+      const read = await harness.plane.readCheckpoints({ threadId: THREAD, foldVersion: VERSION })
+      expect(read.rows[0]?.state).toBe(state)
+      expect(read.rows[0]?.stateBytes).toBe(state.length)
     })
 
     it('refuses a state that does not match its digest', async () => {

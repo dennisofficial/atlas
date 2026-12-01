@@ -153,7 +153,6 @@ const writeCheckpoint = async (args: {
     views: args.views,
   })
   const encoded = encodeHostState(state)
-  if ('oversize' in encoded) throw new Error('the seeded state is oversize')
   const head = args.events[args.events.length - 1] as RecordEvent
   const result = await args.plane.writeCheckpoint({
     threadId: THREAD,
