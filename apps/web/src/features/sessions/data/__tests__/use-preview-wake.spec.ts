@@ -1,5 +1,7 @@
 import { mock } from 'bun:test'
 
+import type { Root } from 'react-dom/client'
+
 import type { PreviewPort } from '@dltech/atlas-ui/ai/preview-browser'
 
 const wakes: string[] = []
@@ -24,6 +26,7 @@ const { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } = awa
   'bun:test'
 )
 const { act, createElement } = await import('react')
+const { createRoot } = await import('react-dom/client')
 const { registerDom, unregisterDom } = await import('@/lib/__tests__/happy-dom-globals')
 const { EPodPowerPhase } = await import('@dltech/atlas-core')
 const { EPreviewStatus } = await import('@dltech/atlas-ui/ai/preview-browser')
@@ -77,6 +80,8 @@ afterAll(async () => {
   await unregisterDom()
 })
 
+const roots: Root[] = []
+
 beforeEach(() => {
   resetPreviewBrowsers()
   try {
@@ -87,7 +92,11 @@ beforeEach(() => {
   wakes.length = 0
 })
 
-afterEach(() => {
+afterEach(async () => {
+  await act(async () => {
+    for (const root of roots) root.unmount()
+  })
+  roots.length = 0
   document.body.innerHTML = ''
 })
 
@@ -95,10 +104,10 @@ async function mount(): Promise<{
   container: HTMLDivElement
   renderWith: (node: unknown) => Promise<void>
 }> {
-  const { createRoot } = await import('react-dom/client')
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
+  roots.push(root)
   return {
     container,
     renderWith: async (node) => {
