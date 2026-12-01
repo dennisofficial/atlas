@@ -8,6 +8,7 @@ import { PromptInput, type PromptInputProps } from '@dltech/atlas-ui/ai/prompt-i
 
 import { CommandMenu, COMMAND_MENU_ID, optionIdOf } from './commands/command-menu'
 import { useCommandMenu } from './commands/use-command-menu'
+import { useComposerFocusTrace } from './data/use-composer-focus-trace'
 
 const NO_ENTRIES: readonly CommandEntry[] = []
 
@@ -49,6 +50,7 @@ export function ThreadComposer({
     entries,
     onComplete: onValueChange,
   })
+  const textareaRef = useComposerFocusTrace()
   const handleSubmit = (text: string) => {
     if (clientActions !== undefined) {
       const action = clientActionOfEntries({ text, entries })
@@ -83,6 +85,7 @@ export function ThreadComposer({
         queueWhileBusy
         onStop={onStop}
         clearOnSubmit={false}
+        textareaRef={textareaRef}
         onTextareaKeyDown={menu.handleKeyDown}
         textareaAria={
           menu.open
