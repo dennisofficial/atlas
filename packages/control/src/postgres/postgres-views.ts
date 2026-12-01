@@ -14,19 +14,25 @@ import type {
 import { trackedPullRequestsOf } from '../tracked-pull-requests'
 import { announceIn } from './postgres-notify'
 
+const SESSION_VIEW_COLUMNS = ['sessionId', 'threadId', 'atSeq', 'foldKey', 'state'] as const
+
+const sessionViewRowOf = (row: SessionViewRow): SessionViewRow => ({
+  sessionId: row.sessionId,
+  threadId: row.threadId,
+  atSeq: row.atSeq,
+  foldKey: row.foldKey,
+  state: row.state,
+})
+
 export const readSessionViewIn = async (params: {
   tx: Tx
   sessionId: string
 }): Promise<SessionViewRow | undefined> => {
-  const row = await params.tx.orm.public.SessionView.first({ sessionId: params.sessionId })
+  const row = await params.tx.orm.public.SessionView.select(...SESSION_VIEW_COLUMNS).first({
+    sessionId: params.sessionId,
+  })
   if (row === null) return undefined
-  return {
-    sessionId: row.sessionId,
-    threadId: row.threadId,
-    atSeq: row.atSeq,
-    foldKey: row.foldKey,
-    state: row.state,
-  }
+  return sessionViewRowOf(row)
 }
 
 export const readSessionViewsIn = async (params: {
@@ -34,16 +40,10 @@ export const readSessionViewsIn = async (params: {
   sessionIds: readonly string[]
 }): Promise<SessionViewRow[]> => {
   if (params.sessionIds.length === 0) return []
-  const rows = await params.tx.orm.public.SessionView.where((view) =>
-    view.sessionId.in([...params.sessionIds]),
-  ).all()
-  return rows.map((row) => ({
-    sessionId: row.sessionId,
-    threadId: row.threadId,
-    atSeq: row.atSeq,
-    foldKey: row.foldKey,
-    state: row.state,
-  }))
+  const rows = await params.tx.orm.public.SessionView.select(...SESSION_VIEW_COLUMNS)
+    .where((view) => view.sessionId.in([...params.sessionIds]))
+    .all()
+  return rows.map(sessionViewRowOf)
 }
 
 export const writeSessionViewIn = async (params: {
@@ -58,7 +58,7 @@ export const writeSessionViewIn = async (params: {
     state: row.state,
     updatedAt: new Date(),
   }
-  await params.tx.orm.public.SessionView.upsert({
+  await params.tx.orm.public.SessionView.select(...SESSION_VIEW_COLUMNS).upsert({
     conflictOn: { sessionId: row.sessionId },
     create: { sessionId: row.sessionId, ...fields },
     update: fields,
