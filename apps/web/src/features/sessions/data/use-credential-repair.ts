@@ -57,7 +57,6 @@ export type CredentialRepairControl = {
   card: RepairCardProps | null
   strip: RunAttentionStripProps | null
   canRepair: boolean
-  accountKnown: boolean
   openPrimary: () => void
   handleModelSelected: () => void
   dialogs: {
@@ -274,7 +273,6 @@ export function useCredentialRepair(args: {
     card,
     strip,
     canRepair: specs.length > 0,
-    accountKnown,
     openPrimary: handleOpenPrimary,
     handleModelSelected,
     dialogs: {

@@ -19,7 +19,11 @@ export type RunFailureView = {
   actions: RunFailureAction[]
 }
 
-const RUN_GATED: ReadonlySet<ERunRemedy> = new Set([ERunRemedy.Retry, ERunRemedy.Resume])
+const RUN_GATED: ReadonlySet<ERunRemedy> = new Set([
+  ERunRemedy.Retry,
+  ERunRemedy.Resume,
+  ERunRemedy.Compact,
+])
 
 const isRunFailed = (event: RecordEvent): event is RunFailedEvent => event.type === 'run-failed'
 

@@ -33,6 +33,12 @@ import { presentModelSheet } from '../../composer/model-sheet-request'
 import { createProviderAccountsApi } from '../../settings/providers/accounts-api'
 import { useApiResource } from '../../settings/use-api-resource'
 import {
+  runExclusive,
+  swapAccountThenRetry,
+  switchModelThenRetry,
+  whileRepairing,
+} from './run-failure-sequences'
+import {
   failureCardOf,
   repairCardOf,
   type RemedyHandlers,
@@ -87,9 +93,16 @@ export const useRunFailure = (args: {
     deps: [api, needsAccounts],
   })
   const { reload } = accounts
+  const needsAccountsRef = useRef(needsAccounts)
+  needsAccountsRef.current = needsAccounts
+  const focusedOnce = useRef(false)
   useFocusEffect(
     useCallback(() => {
-      reload()
+      if (!focusedOnce.current) {
+        focusedOnce.current = true
+        return
+      }
+      if (needsAccountsRef.current) reload()
     }, [reload]),
   )
   const list = useMemo(() => accounts.data ?? [], [accounts.data])
@@ -120,47 +133,68 @@ export const useRunFailure = (args: {
     }
   }, [api, repair, sessionId, onNotice])
 
-  const handleRetry = useCallback(async () => {
-    if (attentionKey === null || guard.current) return
-    guard.current = true
+  const retryPending = useCallback(async (): Promise<boolean> => {
+    if (attentionKey === null) return false
     setPendingAction({ remedy: ERunRemedy.Retry, key: attentionKey })
     const retried = await retryTargets()
-    guard.current = false
     if (!retried) setPendingAction(null)
+    return retried
   }, [attentionKey, retryTargets])
 
-  const handleRepairRetry = useCallback(async () => {
-    setRepairing(true)
-    await retryTargets()
-    setRepairing(false)
-  }, [retryTargets])
+  const retryRepairing = useCallback(
+    () => whileRepairing({ setRepairing, run: retryTargets }),
+    [retryTargets],
+  )
+
+  const handleRetry = useCallback(
+    () => void runExclusive({ guard, run: retryPending }),
+    [retryPending],
+  )
+
+  const handleRepairRetry = useCallback(
+    () => void runExclusive({ guard, run: retryRepairing }),
+    [retryRepairing],
+  )
 
   const handleSwitchModel = useCallback(
-    (retry: () => void) =>
+    (retry: () => Promise<boolean>) =>
       presentModelSheet({
         models: model.models,
         selection: model.selection,
-        onSelect: (selection) => {
-          model.onSelect(selection)
-          retry()
-        },
+        onSelect: (selection) =>
+          void runExclusive({
+            guard,
+            run: () =>
+              switchModelThenRetry({
+                select: model.onSelect,
+                selection,
+                retry,
+                onSelectFailed: () => onNotice('The model could not be changed. Try again.'),
+              }),
+          }),
       }),
-    [model],
+    [model, onNotice],
   )
 
   const handleSwapAccount = useCallback(
-    async (spec: RepairActionSpec) => {
+    (spec: RepairActionSpec) => {
       const provider = repairProviderIdOf(repair?.providerId ?? null)
       if (api === undefined || provider === null || spec.accountId === undefined) return
-      setRepairing(true)
-      try {
-        await createProviderAccountsApi(api).activate({ provider, accountId: spec.accountId })
-        reload()
-        await retryTargets()
-      } catch {
-        onNotice('The account could not be selected. Try again.')
-      }
-      setRepairing(false)
+      const { accountId } = spec
+      void runExclusive({
+        guard,
+        run: () =>
+          whileRepairing({
+            setRepairing,
+            run: () =>
+              swapAccountThenRetry({
+                activate: () => createProviderAccountsApi(api).activate({ provider, accountId }),
+                reload,
+                retry: retryTargets,
+                onActivateFailed: () => onNotice('The account could not be selected. Try again.'),
+              }),
+          }),
+      })
     },
     [api, repair, reload, retryTargets, onNotice],
   )
@@ -180,14 +214,14 @@ export const useRunFailure = (args: {
             params: { accountId, provider, mode: EKeyDialogMode.Replace },
           })
         case ERepairAction.SwapAccount:
-          return void handleSwapAccount(spec)
+          return handleSwapAccount(spec)
         case ERepairAction.SwapModel:
-          return handleSwitchModel(() => void handleRepairRetry())
+          return handleSwitchModel(retryRepairing)
         case ERepairAction.CheckAgain:
-          return void handleRepairRetry()
+          return handleRepairRetry()
       }
     },
-    [repair, handleSwapAccount, handleSwitchModel, handleRepairRetry],
+    [repair, handleSwapAccount, handleSwitchModel, retryRepairing, handleRepairRetry],
   )
 
   const handleFixCredential = useCallback(() => {
@@ -209,7 +243,7 @@ export const useRunFailure = (args: {
         actions: repairCardActionsOf({ specs, accountKnown: accountKind !== null }),
         busy: repairing,
         handlers: {
-          retry: () => void handleRepairRetry(),
+          retry: handleRepairRetry,
           providers: openProviders,
           select: handleSelectRepair,
         },
@@ -218,9 +252,9 @@ export const useRunFailure = (args: {
     if (attention === null) return null
     const accountLabelOf = (accountId: string) => list.find((item) => item.id === accountId)?.label
     const handlers: RemedyHandlers = {
-      retry: () => void handleRetry(),
+      retry: handleRetry,
       fixCredential: handleFixCredential,
-      switchModel: () => handleSwitchModel(() => void handleRetry()),
+      switchModel: () => handleSwitchModel(retryPending),
       openAgent: openAgentOf(sessionId),
       compact: () => void send({ text: COMPACT_TEXT, attachments: [] }),
     }
@@ -241,6 +275,7 @@ export const useRunFailure = (args: {
     handleRepairRetry,
     handleSelectRepair,
     handleRetry,
+    retryPending,
     handleFixCredential,
     handleSwitchModel,
     sessionId,

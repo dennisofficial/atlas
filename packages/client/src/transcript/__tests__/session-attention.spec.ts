@@ -66,6 +66,13 @@ describe('sessionAttentionOf', () => {
     expect(attention.busyReason).toBe(BUSY_REASON)
   })
 
+  it('disables compact while a run is in flight', () => {
+    const overflow = { ...extraUsage, kind: ERunFailureKind.ContextOverflow }
+    const attention = attentionOf(overflow, true)
+
+    expect(attention.remedies).toContainEqual({ remedy: ERunRemedy.Compact, enabled: false })
+  })
+
   it('forgets a failure a later message superseded', () => {
     const attention = sessionAttentionOf({
       events: eventsOf([

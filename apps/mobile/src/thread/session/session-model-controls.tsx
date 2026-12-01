@@ -8,12 +8,12 @@ export const SessionModelControls = ({ model }: { model: SessionModelChoice }) =
 
   const handleEffort = (effort: string) => {
     if (selection === null) return
-    model.onSelect({ ...selection, effort })
+    void model.onSelect({ ...selection, effort })
   }
 
   const handleFast = (fast: boolean) => {
     if (selection === null) return
-    model.onSelect({ ...selection, fast })
+    void model.onSelect({ ...selection, fast })
   }
 
   return (
