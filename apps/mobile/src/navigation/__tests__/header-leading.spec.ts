@@ -12,6 +12,7 @@ import {
   fittedTitleWidthOf,
   leadingTitleWidthOf,
   sessionHeaderLeadingOf,
+  unmeasuredTitleWidthOf,
 } from '../header-leading'
 
 const postureWith = ({ sessionsList }: { sessionsList: ESessionsListLayout }): TPosture => ({
@@ -115,6 +116,50 @@ describe('fittedTitleWidthOf', () => {
   it('never shrinks the title below its minimum', () => {
     expect(fittedTitleWidthOf({ room: roomOf({ barWidth: 200 }), buttons: 2 })).toBe(
       HEADER_TITLE_MIN_WIDTH,
+    )
+  })
+})
+
+describe('unmeasuredTitleWidthOf', () => {
+  it('uses the window estimate before any bar has reported its room', () => {
+    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom: null, buttons: 1 })).toBe(
+      leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),
+    )
+  })
+
+  it('starts no wider than the last measured bar, so the first layout cannot overflow', () => {
+    const lastRoom = roomOf({ barWidth: 382, trailing: 84 })
+    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
+      fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
+    )
+  })
+
+  it('keeps the estimate when it is already narrower than the last bar', () => {
+    const lastRoom = roomOf({ barWidth: 900 })
+    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
+      leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),
+    )
+  })
+})
+
+describe('unmeasuredTitleWidthOf', () => {
+  it('uses the window estimate before any bar has reported its room', () => {
+    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom: null, buttons: 1 })).toBe(
+      leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),
+    )
+  })
+
+  it('starts no wider than the last measured bar, so the first layout cannot overflow', () => {
+    const lastRoom = roomOf({ barWidth: 382, trailing: 84 })
+    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
+      fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
+    )
+  })
+
+  it('keeps the estimate when it is already narrower than the last bar', () => {
+    const lastRoom = roomOf({ barWidth: 900 })
+    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
+      leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),
     )
   })
 })

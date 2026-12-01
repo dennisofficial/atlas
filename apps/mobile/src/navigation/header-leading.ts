@@ -48,3 +48,17 @@ export const fittedTitleWidthOf = ({
       HEADER_GLASS_INSET -
       HEADER_FIT_SPARE,
   )
+
+export const unmeasuredTitleWidthOf = ({
+  barWidth,
+  lastRoom,
+  buttons,
+}: {
+  barWidth: number
+  lastRoom: TBarRoom | null
+  buttons: number
+}): number => {
+  const estimate = leadingTitleWidthOf({ barWidth, buttons })
+  if (lastRoom === null) return estimate
+  return Math.min(estimate, fittedTitleWidthOf({ room: lastRoom, buttons }))
+}

@@ -5,3 +5,11 @@ export type TBarRoom = {
   safeLeading: number
   safeTrailing: number
 }
+
+let lastReportedRoom: TBarRoom | null = null
+
+export const lastBarRoom = (): TBarRoom | null => lastReportedRoom
+
+export const rememberBarRoom = (room: TBarRoom) => {
+  lastReportedRoom = room
+}

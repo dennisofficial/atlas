@@ -31,11 +31,10 @@ public final class BarRoomProbeView: ExpoView {
 
   private func attach() {
     guard window != nil, let bar = enclosingNavigationBar() else {
-      tracker.removeFromSuperview()
-      lastRoom = nil
       return
     }
     if tracker.superview !== bar {
+      lastRoom = nil
       tracker.frame = bar.bounds
       tracker.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       bar.insertSubview(tracker, at: 0)

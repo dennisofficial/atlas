@@ -1,9 +1,9 @@
 import { type ReactNode, useCallback, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import type { TBarRoom } from './bar-room'
+import { lastBarRoom, rememberBarRoom, type TBarRoom } from './bar-room'
 import { BarRoomProbe } from './bar-room-probe'
-import { fittedTitleWidthOf, LEAD_GAP, leadingTitleWidthOf } from './header-leading'
+import { fittedTitleWidthOf, LEAD_GAP, unmeasuredTitleWidthOf } from './header-leading'
 
 export const FittedLeadingTitle = ({
   lead,
@@ -19,10 +19,13 @@ export const FittedLeadingTitle = ({
   barWidth: number
 }) => {
   const [room, setRoom] = useState<TBarRoom | null>(null)
-  const handleRoom = useCallback((next: TBarRoom) => setRoom(next), [])
+  const handleRoom = useCallback((next: TBarRoom) => {
+    rememberBarRoom(next)
+    setRoom(next)
+  }, [])
   const maxWidth =
     room === null
-      ? leadingTitleWidthOf({ barWidth, buttons })
+      ? unmeasuredTitleWidthOf({ barWidth, lastRoom: lastBarRoom(), buttons })
       : fittedTitleWidthOf({ room, buttons })
   return (
     <View
