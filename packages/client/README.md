@@ -8,7 +8,7 @@ The headless client library that web, the TUI and the mobile app share.
 - The client session log: one snapshot plus the events after it, in memory or in IndexedDB.
 - The session window, the overlay of live steps, and the derived session views.
 - The pod channel contract: the delta channel type, its frame codecs and the tool requests on it.
-- The transcript model: the rows of a turn, the tool runs and the thinking folds.
+- The transcript model: the rows of a turn, the tool runs and the thinking folds. Session action rows quote the name of the session they act on, and use an unnamed description rather than an id.
 - The crew readout and the sidebar partition: sub-agent state, background work, teammate nesting.
 - The session rewind, the composer image upload and draft, the message input and the Atlas Cloud device login.
 - The browser return: the PKCE pair, the return store and, for Bun clients, the loopback listeners.

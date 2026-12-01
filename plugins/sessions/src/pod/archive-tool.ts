@@ -44,7 +44,11 @@ export class ArchiveSessionTool extends SchemaTool<typeof inputSchema> {
       if ('refused' in archived) return { ok: false, reason: archived.refused }
       return {
         ok: true,
-        output: { sessionId: input.sessionId, already: archived.already },
+        output: {
+          sessionId: input.sessionId,
+          already: archived.already,
+          ...(archived.title === null ? {} : { name: archived.title }),
+        },
         modelText: modelTextOf({ sessionId: input.sessionId, already: archived.already }),
       }
     } catch (error) {

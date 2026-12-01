@@ -7,10 +7,47 @@ import { count, detailOf, inputOf, outputOf, plural, records, str } from './read
 const AGENT_LINE: Record<string, (named: string) => string> = {
   agent_spawn: (named) => `Spawned ${named}`,
   agent_say: (named) => `Messaged ${named}`,
-  send_message: (named) => `Messaged ${named}`,
-  archive_session: (named) => `Archived ${named}`,
   agent_resume: (named) => `Resumed ${named}`,
   agent_stop: (named) => `Stopped ${named}`,
+}
+
+type SessionAction = {
+  named: (name: string) => string
+  unnamed: (call: ToolCall) => string
+  note: (call: ToolCall) => string
+  titlesFromInput: boolean
+}
+
+const unnamedRecipientOf = (call: ToolCall): string =>
+  (str(outputOf(call).to) ?? str(inputOf(call).to)) === 'parent'
+    ? 'the parent'
+    : 'an unnamed agent or session'
+
+const SESSION_ACTION: Record<string, SessionAction> = {
+  archive_session: {
+    named: (name) => `Archived "${name}"`,
+    unnamed: () => 'Archived an unnamed session',
+    note: (call) => (outputOf(call).already === true ? 'already archived' : 'done'),
+    titlesFromInput: false,
+  },
+  send_message: {
+    named: (name) => `Messaged "${name}"`,
+    unnamed: (call) => `Messaged ${unnamedRecipientOf(call)}`,
+    note: (call) => (outputOf(call).queued === true ? 'queued' : 'running'),
+    titlesFromInput: false,
+  },
+  spawn_session: {
+    named: (name) => `Started "${name}"`,
+    unnamed: () => 'Started an unnamed session',
+    note: () => 'running',
+    titlesFromInput: true,
+  },
+  spawn_teammate: {
+    named: (name) => `Started teammate "${name}"`,
+    unnamed: () => 'Started an unnamed teammate',
+    note: () => 'running',
+    titlesFromInput: true,
+  },
 }
 
 const STOP_NOTE: Record<EAgentStatus, string> = {
@@ -44,8 +81,6 @@ const stopNote = (call: ToolCall): string => {
 const AGENT_NOTE: Record<string, (call: ToolCall) => string> = {
   agent_spawn: () => 'running',
   agent_say: (call) => (outputOf(call).queued === true ? 'queued' : 'running'),
-  send_message: (call) => (outputOf(call).queued === true ? 'queued' : 'running'),
-  archive_session: (call) => (outputOf(call).already === true ? 'already archived' : 'done'),
   agent_resume: () => 'running',
   agent_stop: stopNote,
 }
@@ -69,6 +104,29 @@ const agentNameOf = (args: { call: ToolCall; cwd: string }): string => {
     str(input.sessionId) ??
     'a sub-agent'
   )
+}
+
+const nonBlankName = (value: unknown): string | undefined => {
+  const name = str(value)
+  return name === undefined || name.trim() === '' ? undefined : name
+}
+
+const sessionActionOf = (call: ToolCall): Classification | null => {
+  const action = SESSION_ACTION[call.name]
+  if (action === undefined) return null
+  const name =
+    nonBlankName(outputOf(call).name) ??
+    (action.titlesFromInput ? nonBlankName(inputOf(call).title) : undefined)
+
+  return {
+    klass: EToolClass.External,
+    gather: null,
+    line: name === undefined ? action.unnamed(call) : action.named(name),
+    failed: call.state !== ECallState.Ok,
+    note: call.state === ECallState.Ok ? action.note(call) : 'failed',
+    metric: null,
+    detail: detailOf(call).length > 0 ? EDetail.Output : EDetail.None,
+  }
 }
 
 type Tally = { listed: number; running: number; blocked: number; ended: number }
@@ -111,6 +169,9 @@ export function agentCall(args: { call: ToolCall; cwd: string }): Classification
   const { call } = args
 
   if (call.name === 'agent_list') return agentListing(call)
+
+  const session = sessionActionOf(call)
+  if (session !== null) return session
 
   const phrase = AGENT_LINE[call.name]
   const noted = AGENT_NOTE[call.name]
