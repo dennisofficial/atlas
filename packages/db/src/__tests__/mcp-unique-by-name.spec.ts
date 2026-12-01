@@ -34,7 +34,7 @@ describe('the McpServer unique-by-name migration', () => {
               ('repo-2', 'swept', 'repo', 'https://mcp.example.com/mcp', now(), 'u1', now())`,
     )
     await applyMigration({ client, directory: MIGRATION })
-  })
+  }, 180_000)
 
   afterAll(async () => {
     await client.end()

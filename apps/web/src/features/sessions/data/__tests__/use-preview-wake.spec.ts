@@ -47,6 +47,7 @@ const PORTS: PreviewPort[] = [
 ]
 
 const opened: string[] = []
+const roots: { unmount: () => void }[] = []
 
 function Probe(props: { power: EPodPowerPhase | undefined }) {
   const open = usePreviewWake({
@@ -87,7 +88,11 @@ beforeEach(() => {
   wakes.length = 0
 })
 
-afterEach(() => {
+afterEach(async () => {
+  await act(async () => {
+    for (const root of roots) root.unmount()
+  })
+  roots.length = 0
   document.body.innerHTML = ''
 })
 
@@ -99,6 +104,7 @@ async function mount(): Promise<{
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
+  roots.push(root)
   return {
     container,
     renderWith: async (node) => {

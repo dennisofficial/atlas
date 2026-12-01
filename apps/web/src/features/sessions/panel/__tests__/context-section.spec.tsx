@@ -210,6 +210,27 @@ describe('SessionContextSection', () => {
     const current = container.querySelectorAll('[aria-current="true"]')
     expect(current).toHaveLength(1)
     expect(current[0]?.getAttribute('aria-label')).toBe('Open plan.md')
+
+    const selectedRow = current[0]?.closest('[data-pane-row]')
+    const selectedClasses = Array.from(selectedRow?.classList ?? [])
+    expect(selectedClasses).toContain('bg-accent')
+    expect(selectedClasses).toContain('font-medium')
+    expect(selectedClasses).toContain('text-foreground')
+    expect(selectedClasses).toContain('hover:bg-accent')
+    expect(selectedClasses).toContain('focus-within:bg-accent')
+    expect(selectedClasses).toContain('dark:hover:bg-accent')
+    expect(selectedClasses).toContain('dark:focus-within:bg-accent')
+    expect(selectedClasses.filter((name) => name.includes('bg-muted'))).toEqual([])
+
+    const otherRow = container
+      .querySelector('[aria-label="Open notes.md"]')
+      ?.closest('[data-pane-row]')
+    const otherClasses = Array.from(otherRow?.classList ?? [])
+    expect(otherRow).not.toBeNull()
+    expect(otherClasses).not.toContain('bg-accent')
+    expect(otherClasses).not.toContain('font-medium')
+    expect(otherClasses).toContain('hover:bg-muted')
+    expect(otherClasses).toContain('dark:hover:bg-muted/50')
   })
 
   it('keeps a file the card showed before out of the card', async () => {

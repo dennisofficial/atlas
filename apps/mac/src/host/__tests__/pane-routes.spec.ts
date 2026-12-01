@@ -67,6 +67,23 @@ describe('pane route', () => {
     expect(seen).toEqual([])
   })
 
+  test('carries the panel radius so the shell rounds the pane bottom', async () => {
+    const seen: PaneCommand[] = []
+    const response = await handler(seen)(
+      post({ kind: 'show', url: 'https://x.test', rect, radius: 14 }),
+      PANE_PATH,
+    )
+    expect(seen).toEqual([{ kind: 'show', url: 'https://x.test', rect, radius: 14 }])
+    expect(response?.status).toBe(200)
+  })
+
+  test('rejects a radius that is not a nonnegative number', async () => {
+    const seen: PaneCommand[] = []
+    const response = await handler(seen)(post({ kind: 'setRect', rect, radius: -4 }), PANE_PATH)
+    expect(response?.status).toBe(400)
+    expect(seen).toEqual([])
+  })
+
   test('answers only POST on its own path', async () => {
     const seen: PaneCommand[] = []
     const get = new Request(`http://127.0.0.1:1${PANE_PATH}`)

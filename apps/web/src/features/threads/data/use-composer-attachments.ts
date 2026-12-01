@@ -9,7 +9,6 @@ import {
   hasFailed,
   isUploading,
   planAttach,
-  REMOVE_FAILED_FILES,
   TOO_MANY_FILES,
   tooLargeNotice,
   uploadFailedNotice,
@@ -22,10 +21,12 @@ import {
   chipOf,
   fitsInline,
   restoredAttachmentsOf,
+  RETRY_FAILED_FILES,
   startedAttachment,
   uploadsOf,
   withInline,
   withReady,
+  withRetrying,
   type HeldAttachment,
 } from './composer-attachments'
 import { isImageFile } from './composer-images'
@@ -100,6 +101,18 @@ export function useComposerAttachments() {
     [update],
   )
 
+  const retry = useCallback(
+    (id: string) => {
+      const entry = heldRef.current.find((candidate) => candidate.id === id)
+      if (entry === undefined || entry.status !== EAttachmentStatus.Failed) return
+      const file = entry.file
+      if (file === undefined) return
+      update((current) => withRetrying({ held: current, id }))
+      void upload({ id, file })
+    },
+    [update, upload],
+  )
+
   const attach = useCallback(
     (files: File[]): void => {
       const plan = planAttach({ files, held: heldRef.current.length })
@@ -154,7 +167,7 @@ export function useComposerAttachments() {
   const failed = hasFailed(held)
 
   const checkSendable = (): boolean => {
-    if (failed) toast.error(REMOVE_FAILED_FILES)
+    if (failed) toast.error(RETRY_FAILED_FILES)
     return !failed
   }
 
@@ -164,6 +177,7 @@ export function useComposerAttachments() {
     uploading,
     attach,
     remove,
+    retry,
     clear,
     restore,
     checkSendable,
@@ -171,6 +185,7 @@ export function useComposerAttachments() {
       attachments,
       onAttachFiles: attach,
       onRemoveAttachment: remove,
+      onRetryAttachment: retry,
     },
   }
 }

@@ -131,7 +131,7 @@ export const createSessionRuntimeFactory = (
       credentials: config.sandbox.credentials,
     }
     const sandboxName = sandboxNameOf(sandboxSessionId)
-    const paths = sessionPathsOf({ sessionId, threadId, home: args.sandboxHome })
+    const paths = sessionPathsOf({ threadId, home: args.sandboxHome })
     const podSize = config.podSize
     const desiredVcpus = podSize?.desiredVcpus ?? config.sandbox.vcpus
     const desiredMemoryGb =
@@ -405,7 +405,7 @@ export const createSessionRuntimeFactory = (
         prompt: agentHostPrompt({ ...promptArgs, groups: SUB_AGENT_PROMPT_GROUPS }),
         launchDirectory,
       }),
-      childDeny: [PLAN_TOOL_NAME, ...configTools.map((tool) => tool.name)],
+      childDeny: [PLAN_TOOL_NAME],
       uploads: new SandboxSaidUploads({
         userId: config.userId,
         home: args.sandboxHome ?? SANDBOX_HOME_PATH,

@@ -1,8 +1,13 @@
+import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 
 import { AttachmentGroup } from '#components/attachment'
 
-import { EPromptAttachmentStatus, PromptAttachmentChip } from './prompt-attachment-chip'
+import {
+  EPromptAttachmentStatus,
+  type PromptAttachment,
+  PromptAttachmentChip,
+} from './prompt-attachment-chip'
 
 const meta = {
   title: 'AI/Prompt Attachment Chip',
@@ -36,5 +41,32 @@ export const Uploading: Story = {
 }
 
 export const Failed: Story = {
+  args: {
+    attachment: { id: '3', name: 'huge.zip', status: EPromptAttachmentStatus.Failed },
+    onRetry: () => {},
+  },
+}
+
+export const FailedWithoutRetry: Story = {
   args: { attachment: { id: '3', name: 'huge.zip', status: EPromptAttachmentStatus.Failed } },
+}
+
+function RetryingChip({ attachment }: { attachment: PromptAttachment }) {
+  const [status, setStatus] = useState(attachment.status)
+  const handleRetry = () => {
+    setStatus(EPromptAttachmentStatus.Uploading)
+    window.setTimeout(() => setStatus(EPromptAttachmentStatus.Ready), 1200)
+  }
+  return (
+    <PromptAttachmentChip
+      attachment={{ ...attachment, status }}
+      onRetry={handleRetry}
+      onRemove={() => {}}
+    />
+  )
+}
+
+export const Retry: Story = {
+  args: { attachment: { id: '4', name: 'screenshot.png', status: EPromptAttachmentStatus.Failed } },
+  render: (args) => <RetryingChip {...args} />,
 }

@@ -34,10 +34,10 @@ const controllerOf = (args: {
     workspace,
     paths: {
       home: '/home/atlas',
-      sessionDir: '/home/atlas/sessions/cloud-1',
-      threadDir: '/home/atlas/sessions/cloud-1/threads/thread-1',
-      contextDir: '/home/atlas/sessions/cloud-1/context',
-      imagesDir: '/home/atlas/sessions/cloud-1/images',
+      sessionDir: '/home/atlas',
+      threadDir: '/home/atlas/threads/thread-1',
+      contextDir: '/home/atlas/context',
+      imagesDir: '/home/atlas/images',
     },
     calls: {
       ready: async () => ({ bootId: 'boot-1', version: 'test' }),

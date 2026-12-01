@@ -1,3 +1,5 @@
+import { placePane, showPane } from './pane-view.js'
+
 const DEFAULT_PANE_ID = 'default'
 
 // One view per preview tab, kept alive for as long as the target exists: switching a session or a
@@ -19,12 +21,18 @@ function validRect(rect) {
   )
 }
 
+function validRadius(radius) {
+  return radius === undefined || (typeof radius === 'number' && radius >= 0)
+}
+
 export function validCommand(command) {
   if (typeof command !== 'object' || command === null) return false
   if (command.id !== undefined && typeof command.id !== 'string') return false
   switch (command.kind) {
     case 'show':
-      return typeof command.url === 'string' && validRect(command.rect)
+      return (
+        typeof command.url === 'string' && validRect(command.rect) && validRadius(command.radius)
+      )
     case 'hide':
     case 'back':
     case 'forward':
@@ -32,7 +40,7 @@ export function validCommand(command) {
     case 'stop':
       return true
     case 'setRect':
-      return validRect(command.rect)
+      return validRect(command.rect) && validRadius(command.radius)
     case 'navigate':
       return typeof command.url === 'string'
     case 'setObscured':
@@ -44,14 +52,14 @@ export function validCommand(command) {
 
 function loadInto({ entry, url }) {
   entry.requested = url
-  entry.view.webContents.loadURL(url).catch((error) => {
+  entry.pane.view.webContents.loadURL(url).catch((error) => {
     console.error(`[pane] ${url} did not load`, error)
   })
 }
 
 function watchNavigation({ entry, onNavigate, onTitle }) {
-  const { id, view } = entry
-  const { webContents } = view
+  const { id } = entry
+  const { webContents } = entry.pane.view
   // A page redirects and follows its own links, so what the view was last asked for is not where it
   // is now: `show` has to know the address it actually committed or it reloads the page on every
   // tab switch. Every committed navigation moves the view, so it moves what it was asked for too.
@@ -92,12 +100,12 @@ export function createPaneRegistry({
       }
       if (victim === undefined) return
       held.delete(victim.id)
-      release(victim.view)
+      release(victim.pane)
     }
   }
 
   const createFor = (id) => {
-    const entry = { id, view: create(id), shownAt: ++clock, requested: undefined }
+    const entry = { id, pane: create(id), shownAt: ++clock, requested: undefined }
     watchNavigation({ entry, onNavigate, onTitle })
     held.set(id, entry)
     trim()
@@ -107,12 +115,12 @@ export function createPaneRegistry({
   const show = (command) => {
     const id = paneTargetOf(command)
     for (const [otherId, other] of held) {
-      if (otherId !== id) other.view.setVisible(false)
+      if (otherId !== id) showPane({ pane: other.pane, visible: false })
     }
     const entry = held.get(id) ?? createFor(id)
     if (entry.requested !== command.url) loadInto({ entry, url: command.url })
-    entry.view.setBounds(command.rect)
-    entry.view.setVisible(true)
+    placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
+    showPane({ pane: entry.pane, visible: true })
     entry.shownAt = ++clock
   }
 
@@ -125,28 +133,28 @@ export function createPaneRegistry({
     if (entry === undefined) return
     switch (command.kind) {
       case 'hide':
-        entry.view.setVisible(false)
+        showPane({ pane: entry.pane, visible: false })
         break
       case 'setRect':
-        entry.view.setBounds(command.rect)
+        placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
         break
       case 'navigate':
         loadInto({ entry, url: command.url })
         break
       case 'back':
-        entry.view.webContents.navigationHistory.goBack()
+        entry.pane.view.webContents.navigationHistory.goBack()
         break
       case 'forward':
-        entry.view.webContents.navigationHistory.goForward()
+        entry.pane.view.webContents.navigationHistory.goForward()
         break
       case 'reload':
-        entry.view.webContents.reload()
+        entry.pane.view.webContents.reload()
         break
       case 'stop':
-        entry.view.webContents.stop()
+        entry.pane.view.webContents.stop()
         break
       case 'setObscured':
-        entry.view.setVisible(!command.obscured)
+        showPane({ pane: entry.pane, visible: !command.obscured })
         break
     }
   }
@@ -156,7 +164,7 @@ export function createPaneRegistry({
     size: () => held.size,
     ids: () => [...held.keys()],
     destroy: () => {
-      for (const entry of held.values()) release(entry.view)
+      for (const entry of held.values()) release(entry.pane)
       held.clear()
     },
   }

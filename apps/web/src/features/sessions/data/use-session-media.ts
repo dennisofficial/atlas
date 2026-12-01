@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import { decodeBase64 } from '@dltech/atlas-core'
 import {
+  EAttachmentStatus,
   storeImage,
   supportedMediaTypeOf,
   type MediaUploadApi,
@@ -11,12 +12,8 @@ import {
   type UploadHandle,
 } from '@dltech/atlas-client/session'
 
-import {
-  REMOVE_FAILED_FILES,
-  TOO_MANY_FILES,
-  tooLargeNotice,
-  uploadFailedNotice,
-} from '@dltech/atlas-client/session'
+import { TOO_MANY_FILES, tooLargeNotice, uploadFailedNotice } from '@dltech/atlas-client/session'
+import { RETRY_FAILED_FILES } from '@/features/threads/data/composer-attachments'
 import { putFile } from '@/features/threads/data/composer-uploads-api'
 import { encodeImage } from '@/features/threads/data/image-encode'
 import { api, cloudCall } from '@/lib/api-client'
@@ -34,6 +31,7 @@ import {
   withMediaFailed,
   withMediaProgress,
   withMediaReady,
+  withMediaRetrying,
   type HeldMedia,
 } from './session-media'
 
@@ -137,6 +135,18 @@ export function useSessionMedia({
     [fail, isHeld, onUnreadable, remove, update],
   )
 
+  const retry = useCallback(
+    (id: string) => {
+      const entry = heldRef.current.find((candidate) => candidate.id === id)
+      if (entry === undefined || entry.status !== EAttachmentStatus.Failed) return
+      const file = entry.file
+      if (file === undefined) return
+      update((current) => withMediaRetrying({ held: current, id }))
+      void process({ id, file })
+    },
+    [process, update],
+  )
+
   const attach = useCallback(
     (files: File[]): void => {
       const plan = planImageAttach({ files, held: heldRef.current.length })
@@ -187,7 +197,7 @@ export function useSessionMedia({
   const failed = hasMediaFailed(held)
 
   const checkSendable = (): boolean => {
-    if (failed) toast.error(REMOVE_FAILED_FILES)
+    if (failed) toast.error(RETRY_FAILED_FILES)
     return !failed
   }
 
@@ -196,6 +206,7 @@ export function useSessionMedia({
     uploading: isMediaUploading(held),
     attach,
     remove,
+    retry,
     clear,
     restore,
     checkSendable,
@@ -203,6 +214,7 @@ export function useSessionMedia({
       attachments,
       onAttachFiles: attach,
       onRemoveAttachment: remove,
+      onRetryAttachment: retry,
     },
   }
 }

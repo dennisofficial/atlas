@@ -16,6 +16,7 @@ import { killProcessesUnder, startDaemon, type RigDaemon } from './rig-daemon'
 import { collectLines, hostCommandOf } from './rig-process'
 import { hostEnv, RIG_SECRET } from './rig-host-env'
 import { proxiedDatabaseUrl, startOwnDaemonProxy } from './rig-proxies'
+import { rigSandboxHomeOf } from './rig-sandbox-home'
 
 export type { RigDaemon } from './rig-daemon'
 export type { HostKnobs, HostProcess, PanelBeats, ReadEvent } from './rig-types'
@@ -44,7 +45,7 @@ const replaysAfterTakeOverOf = (host: HostProcess | undefined): number =>
 
 export type FaultRig = {
   plane: ControlPlane
-  sandboxHome: string
+  sandboxHomeOf(sessionId: string): string
   dbProxy: FaultProxy
   newSession(args: NewSessionArgs): Promise<string>
   wake(sessionId: string): Promise<void>
@@ -89,9 +90,9 @@ export const startRig = async (args: {
   const pool: Pool = createPool(args.databaseUrl)
   const store = new PostgresControlStore(createDb(pool))
   const plane = new ControlPlane({ store, eventSchema: controlEventSchema })
-  const sandboxHome = mkdtempSync(join(tmpdir(), 'atlas-fault-rig-sandbox-home-'))
+  const sandboxHomeParent = mkdtempSync(join(tmpdir(), 'atlas-fault-rig-sandbox-home-'))
   const closers: (() => Promise<void>)[] = [
-    async () => rmSync(sandboxHome, { recursive: true, force: true }),
+    async () => rmSync(sandboxHomeParent, { recursive: true, force: true }),
   ]
   const hostsByLabel = new Map<string, HostProcess>()
   const labelOf = async (hostId: number | null): Promise<string | undefined> => {
@@ -131,7 +132,7 @@ export const startRig = async (args: {
 
   return {
     plane,
-    sandboxHome,
+    sandboxHomeOf: (sessionId) => rigSandboxHomeOf({ parent: sandboxHomeParent, sessionId }),
     dbProxy,
     labelOf,
 
@@ -240,7 +241,7 @@ export const startRig = async (args: {
           ...process.env,
           ...hostEnv({
             home: join(dir, 'atlas-home'),
-            sandboxHome,
+            sandboxHomeParent,
             databaseUrl: databaseUrl(),
             directUrl: args.databaseUrl,
             presenceUrl:

@@ -10,7 +10,7 @@ import type { PodCrew } from '@dltech/atlas-plugin-sdk'
 import { dispatchableScopeKey, ScopedToolDispatcher } from '../../calls/call-scope'
 import { InFlightSteps } from '../../calls/step-detach'
 import type { HeldSessionDeps } from '../held-session-deps'
-import { pluginPodContextOf, pluginToolsOf } from '../plugin-pod'
+import { cloudSyncOf, pluginPodContextOf, pluginToolsOf } from '../plugin-pod'
 import { resourcesInBag } from '../plugin-resource-state'
 import { podAppendOf } from '../pod-append'
 import { pluginHooksOf, resourceSyncOf } from '../plugin-hooks'
@@ -22,7 +22,7 @@ import type { SessionRecord } from '../record/record-adapter'
 import { RecordOnceLedger } from '../record/record-once-ledger'
 import { retryDepsFromTimers } from '../timer-sleep'
 import { childModelOf } from './child-model'
-import { DeniedToolRegistry } from './child-tools'
+import { childToolsOf } from './child-tools'
 
 export const childRunnerOf = (args: {
   deps: HeldSessionDeps
@@ -61,10 +61,10 @@ export const childRunnerOf = (args: {
     steps,
     notify: (event, options) => args.notify(event, options),
   })
-  const registry = new DeniedToolRegistry(pluginToolsOf({ runtime, ctx }), [
-    ...(runtime.plugins?.pod.childDeny ?? []),
-    ...(runtime.childDeny ?? []),
-  ])
+  const registry = childToolsOf({
+    base: pluginToolsOf({ runtime, ctx }),
+    deny: [...(runtime.plugins?.pod.childDeny ?? []), ...(runtime.childDeny ?? [])],
+  })
   const sync = resourceSyncOf({
     runtime,
     ctx,
@@ -72,10 +72,17 @@ export const childRunnerOf = (args: {
     signal: args.signal,
     shared: () => resourcesInBag(args.parentRecord.eventCache().hostState().pluginViews),
   })
+  const cloudSync = cloudSyncOf({
+    deps,
+    runtime,
+    record: args.parentRecord,
+    threadId: args.parentThreadId,
+  })
   const hooks: HookChain = pluginHooksOf({
     runtime,
     ctx,
     tools: registry,
+    cloudSync,
     ...(sync === undefined ? {} : { sync }),
   })
   return new LoopTurnRunner({

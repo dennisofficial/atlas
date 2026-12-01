@@ -1,6 +1,8 @@
 import { ToolRegistry } from '@dltech/atlas-agent'
 import type { ToolDeclaration, ToolDefinition } from '@dltech/atlas-core'
 
+import { withDiscoveryTools } from '../discovery'
+
 export class DeniedToolRegistry extends ToolRegistry {
   private readonly denied: ReadonlySet<string>
 
@@ -20,3 +22,6 @@ export class DeniedToolRegistry extends ToolRegistry {
     return this.denied.has(name) ? undefined : this.base.find(name)
   }
 }
+
+export const childToolsOf = (args: { base: ToolRegistry; deny: readonly string[] }): ToolRegistry =>
+  withDiscoveryTools(new DeniedToolRegistry(args.base, args.deny))

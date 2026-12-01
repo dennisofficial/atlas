@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'bun:test'
 
 import { toThreadId, type ProcessPort, type SpawnCommand } from '@dltech/atlas-core'
+import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
 
 import { BashTool } from '../../agent-tools/bash'
 import { bashDescription } from '../../agent-tools/bash-prose'
@@ -22,7 +23,6 @@ import {
   type SessionPaths,
 } from '../session-paths'
 
-const sessionId = 'session-1'
 const threadId = toThreadId('thread-1')
 
 const homeIn = (name: string): Promise<string> => mkdtemp(join(tmpdir(), `atlas-${name}-`))
@@ -52,21 +52,32 @@ const spawnedEnvOf = async (args: {
 }
 
 describe('the session paths of a thread', () => {
-  it('puts the session, its context and images and the thread inside the Atlas home', async () => {
+  it('puts the session and its context, images and thread directly inside the Atlas home', async () => {
     const home = await homeIn('session-paths-layout')
-    const paths = sessionPathsOf({ sessionId, threadId, home })
+    const paths = sessionPathsOf({ threadId, home })
 
-    expect(paths.sessionDir).toBe(join(home, 'sessions', sessionId))
-    expect(paths.threadDir).toBe(join(paths.sessionDir, 'threads', threadId))
-    expect(paths.contextDir).toBe(join(paths.sessionDir, 'context'))
-    expect(paths.imagesDir).toBe(join(paths.sessionDir, 'images'))
+    expect(paths.home).toBe(home)
+    expect(paths.sessionDir).toBe(home)
+    expect(paths.threadDir).toBe(join(home, 'threads', threadId))
+    expect(paths.contextDir).toBe(join(home, 'context'))
+    expect(paths.imagesDir).toBe(join(home, 'images'))
+  })
+
+  it('falls back to the sandbox home when none is injected', () => {
+    const paths = sessionPathsOf({ threadId })
+
+    expect(paths.home).toBe(SANDBOX_HOME_PATH)
+    expect(paths.sessionDir).toBe(SANDBOX_HOME_PATH)
+    expect(paths.contextDir).toBe(join(SANDBOX_HOME_PATH, 'context'))
+    expect(paths.threadDir).toBe(join(SANDBOX_HOME_PATH, 'threads', threadId))
   })
 
   it('shares the session and context directories between two threads and splits the thread ones', async () => {
     const home = await homeIn('session-paths-threads')
-    const first = sessionPathsOf({ sessionId, threadId, home })
-    const second = sessionPathsOf({ sessionId, threadId: toThreadId('thread-2'), home })
+    const first = sessionPathsOf({ threadId, home })
+    const second = sessionPathsOf({ threadId: toThreadId('thread-2'), home })
 
+    expect(sessionEnvironmentOf(first)[ATLAS_SESSION_DIR_ENV]).toBe(home)
     expect(sessionEnvironmentOf(first)[ATLAS_SESSION_DIR_ENV]).toBe(
       sessionEnvironmentOf(second)[ATLAS_SESSION_DIR_ENV],
     )
@@ -83,7 +94,7 @@ describe('the session paths of a thread', () => {
 describe('the env a shell of that thread receives', () => {
   it('expands through the file tools to exactly the directories the resolver computed', async () => {
     const home = await homeIn('session-paths-shell')
-    const paths = sessionPathsOf({ sessionId, threadId, home })
+    const paths = sessionPathsOf({ threadId, home })
     const env = await spawnedEnvOf({ paths, base: { GH_TOKEN: 'gho_abc' } })
 
     expect(env['GH_TOKEN']).toBe('gho_abc')
@@ -98,7 +109,7 @@ describe('the env a shell of that thread receives', () => {
 
   it('reads a file addressed through a session variable', async () => {
     const home = await homeIn('session-paths-read')
-    const paths = sessionPathsOf({ sessionId, threadId, home })
+    const paths = sessionPathsOf({ threadId, home })
     await mkdir(paths.contextDir, { recursive: true })
     await writeFile(join(paths.contextDir, 'plan.md'), 'the context plan\n')
 
@@ -116,7 +127,7 @@ describe('the env a shell of that thread receives', () => {
 
   it('refuses the same path for a file tool built without the session env', async () => {
     const home = await homeIn('session-paths-unset')
-    const paths = sessionPathsOf({ sessionId, threadId, home })
+    const paths = sessionPathsOf({ threadId, home })
 
     const read = await new ReadTool({ files }).invoke({
       input: { path: `$${ATLAS_CONTEXT_DIR_ENV}/plan.md` },
@@ -134,7 +145,7 @@ describe('the env a shell of that thread receives', () => {
 
 describe('the description the prompt carries', () => {
   it('names exactly the variables the file tools expand', async () => {
-    const paths = sessionPathsOf({ sessionId, threadId, home: '/atlas/home' })
+    const paths = sessionPathsOf({ threadId, home: '/atlas/home' })
     const named = [...new Set(pathEnvironmentNote.match(/ATLAS_[A-Z_]+/g) ?? [])].sort()
 
     expect(named).toEqual(Object.keys(pathEnvironmentOf(paths)).sort())
