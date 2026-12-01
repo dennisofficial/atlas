@@ -14,7 +14,8 @@ import {
 import { usePosture } from '../layout/use-posture'
 import { AccountButton } from '../navigation/account-button'
 import { usesGlassHeader } from '../navigation/glass-header'
-import { LEAD_GAP, TabHeaderTitle } from '../navigation/header-options'
+import { LEAD_GAP } from '../navigation/header-leading'
+import { TabHeaderTitle } from '../navigation/header-options'
 import { drawerBarItemsOf, drawerSearchBarPropsOf, usesNativeSearchOf } from './drawer-header-items'
 import { showsHideSessionsButtonOf } from './drawer-layout'
 import {

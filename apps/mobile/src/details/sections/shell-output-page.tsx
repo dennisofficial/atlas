@@ -9,28 +9,25 @@ import {
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import { StyleSheet, View } from 'react-native'
 
+import { DetailsEmpty } from '../primitives/details-empty'
+
 import { shellOutputTextOf } from './background-model'
+import { useLiveShell } from './use-live-shells'
 import { useShellTail } from './use-shell-tails'
+
+const SHELL_GONE_NOTE = 'This shell is no longer listed.'
 
 const OUTPUT_FILL_ALPHA = 0.08
 
-export const ShellOutputPage = ({
-  sessionId,
-  shellId,
-  command,
-  initialTail,
-}: {
-  sessionId: string
-  shellId: string
-  command: string
-  initialTail: string
-}) => {
+export const ShellOutputPage = ({ sessionId, shellId }: { sessionId: string; shellId: string }) => {
   const theme = useTheme()
-  const tail = useShellTail({ sessionId, shellId }) ?? initialTail
+  const live = useLiveShell({ sessionId, shellId })
+  const tail = useShellTail({ sessionId, shellId })
+  if (live === undefined) return <DetailsEmpty text={SHELL_GONE_NOTE} />
   return (
     <View style={styles.page}>
       <Text selectable size={ETextRole.Xs} family={EFontFamily.Mono} tone={ETextTone.Muted}>
-        {command}
+        {live.command}
       </Text>
       <View
         style={[
@@ -39,7 +36,7 @@ export const ShellOutputPage = ({
         ]}
       >
         <Text selectable size={ETextRole.Xs} family={EFontFamily.Mono}>
-          {shellOutputTextOf(tail)}
+          {shellOutputTextOf(tail ?? live.tail)}
         </Text>
       </View>
     </View>

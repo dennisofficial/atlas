@@ -4,12 +4,12 @@ import type { ServiceRow } from '@dltech/atlas-plugin-services/core'
 import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 import { podAsleepOf } from '@dltech/atlas-session-details'
 
-import { useDetailsNavigation } from '../details-navigation'
+import { EDetailsDestination } from '../details-destination'
+import { useOpenDetails } from '../use-open-details'
 import { DetailsRow } from '../primitives/details-row'
 import { DetailsSection } from '../primitives/details-section'
 import { FoldedRows } from '../primitives/folded-rows'
 import { ServiceDot } from './service-dot'
-import { ServiceLogPage } from './service-log-page'
 import { ServiceVerbs } from './service-verbs'
 import { serviceRowViewOf } from './services-model'
 import { useServiceActions } from './use-service-actions'
@@ -26,7 +26,7 @@ export const ServicesSection = ({
   previews: readonly PreviewItem[]
   status: SessionStatusOutput | undefined
 }) => {
-  const navigation = useDetailsNavigation()
+  const openDetails = useOpenDetails()
   const actions = useServiceActions(sessionId)
   const asleep = podAsleepOf(status)
   usePublishLiveServices({ sessionId, rows, asleep, previews })
@@ -66,9 +66,11 @@ export const ServicesSection = ({
                 </>
               }
               onPress={() =>
-                navigation.push({
+                openDetails({
+                  kind: EDetailsDestination.Service,
+                  sessionId,
+                  serviceId: view.serviceId,
                   title: view.name,
-                  render: () => <ServiceLogPage sessionId={sessionId} serviceId={view.serviceId} />,
                 })
               }
             />
