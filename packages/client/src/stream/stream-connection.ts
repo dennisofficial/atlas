@@ -8,15 +8,17 @@ import {
   type ConnectionInput,
   type ConnectionState,
 } from './connection-machine'
+import { createConnectionNetwork } from './connection-network'
 import { createConnectionTimers } from './connection-timers'
 import { createListRetry, type ListRetry } from './list-retry'
 import { memorySessionLog } from './session-log'
 import { createSessionFollower, type SessionFollower } from './session-follower'
 import { fetchOlderOf } from './session-older'
 import { createSessionsList, sessionsListFrameHandler, type SessionsList } from './sessions-list'
-import { createStreamHandlers } from './stream-handlers'
+import { clearWatchdog, createStreamHandlers } from './stream-handlers'
 import type { StreamConnection, StreamConnectionArgs } from './stream-connection-types'
 import { createFollowHealth, followInputOf, followWithTailFallback } from './stream-follow'
+import { lifecycleInputOf, recoversStream, renewsWatchdog } from './stream-recovery'
 import { createWarmFollows } from './warm-follows'
 import { browserNetworkSignal, type FollowArgs, type StreamSubscription } from './stream-ports'
 
@@ -46,7 +48,6 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
   let generation = 0
   let nextId = 0
   let tailUnsupported = false
-  let unsubscribeNetwork: (() => void) | undefined
   const timers = createConnectionTimers({
     scheduler,
     onFire: (timer) => dispatch({ type: 'timer-fired', timer }),
@@ -59,15 +60,9 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
   const stopSubscription = (holder: Followed | Listed): void => {
     if ('retry' in holder) holder.retry.cancel()
     holder.epoch += 1
-    clearWatchdog(holder)
+    clearWatchdog({ scheduler, holder })
     holder.subscription?.close()
     holder.subscription = undefined
-  }
-
-  function clearWatchdog(holder: { watchdog: unknown }): void {
-    if (holder.watchdog === undefined) return
-    scheduler.clearTimeout(holder.watchdog)
-    holder.watchdog = undefined
   }
 
   function dispatch(input: ConnectionInput): void {
@@ -80,6 +75,11 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
     }
     for (const effect of step.effects) run(effect)
   }
+
+  const watchNetwork = createConnectionNetwork({
+    signal: args.networkSignal ?? browserNetworkSignal,
+    onOnline: () => dispatch({ type: 'network-online' }),
+  })
 
   const subscribeFollow = (entry: Followed): void => {
     stopSubscription(entry)
@@ -159,44 +159,42 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
     else timers.cancel(effect.timer)
   }
 
-  const watchNetwork = (phase: EStreamConnectionState): void => {
-    if (phase === EStreamConnectionState.Closed) {
-      unsubscribeNetwork?.()
-      unsubscribeNetwork = undefined
-      return
-    }
-    unsubscribeNetwork ??= (args.networkSignal ?? browserNetworkSignal)(() =>
-      dispatch({ type: 'network-online' }),
-    )
-  }
-
   const handlersOf = (holder: Followed | Listed, onFrame: (frame: StreamServerMessage) => void) =>
     createStreamHandlers({
       holder,
       scheduler,
-      clearWatchdog,
-      onStall: () => {
-        stopSubscription(holder)
-        dispatch({ type: 'failure', status: undefined })
-      },
+      clearWatchdog: (target) => clearWatchdog({ scheduler, holder: target }),
+      renews:
+        'follower' in holder
+          ? (frame) =>
+              renewsWatchdog({ connection: holder.follower.getSnapshot().connection, frame })
+          : undefined,
+      onStall: () => reconnect(holder),
       onFrame: (frame) => {
-        if (lifecycle(holder, frame)) return
+        if (lifecycle(frame)) return
+        if (recovers(holder, frame)) return
         onFrame(frame)
       },
       onFailure: (status) => dispatch({ type: 'failure', status }),
       onEnd: () => dispatch({ type: 'ended' }),
     })
 
-  const lifecycle = (entry: Followed | Listed, frame: StreamServerMessage): boolean => {
-    if (frame.type === 'ready') {
-      dispatch({ type: 'opened' })
-      return true
-    }
-    if (frame.type === 'going-away') {
-      dispatch({ type: 'going-away', reconnectAfterMs: frame.reconnectAfterMs })
-      return true
-    }
-    return false
+  const lifecycle = (frame: StreamServerMessage): boolean => {
+    const input = lifecycleInputOf(frame)
+    if (input === undefined) return false
+    dispatch(input)
+    return true
+  }
+
+  const reconnect = (holder: Followed | Listed): void => {
+    stopSubscription(holder)
+    dispatch({ type: 'failure', status: undefined })
+  }
+
+  const recovers = (holder: Followed | Listed, frame: StreamServerMessage): boolean => {
+    if (!('follower' in holder) || !recoversStream(frame)) return false
+    reconnect(holder)
+    return true
   }
 
   const resnap = (entry: Followed, extra: { tailUnsupported?: boolean } = {}): void => {
