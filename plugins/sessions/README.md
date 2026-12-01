@@ -56,6 +56,8 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 
 Every line of a session list names whether the session is working, idle, failed or archived.
 
+The `archive_session` output carries the archived session's `name` when its title is known; the session id stays in the output and the model text because those are technical references.
+
 Both spawn tools take an optional `title`, the name of the new session. They take an optional
 `brief`, its first message. A session with no brief waits for a message.
 

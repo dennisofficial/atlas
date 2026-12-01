@@ -8,7 +8,7 @@ import { isThirdPartyFrameRequest } from './cookies'
 import { rewriteResponseHeaders } from './headers'
 import { DEFAULT_PREVIEW_DOMAIN, isPreviewHost } from './origins'
 import { scriptHashOf, scriptTagOf } from './script'
-import { startingPage } from './starting-page'
+import { previewUnavailablePage } from './unavailable-page'
 import { trackTunnelHold, type PreviewAnalytics } from './tunnel-analytics'
 import {
   DEFAULT_TUNNEL_WAIT,
@@ -100,7 +100,7 @@ export async function handlePreviewRequest(args: {
   const framed = !isNativeDocument(request)
   const waiting = answer.tunnelError && document
   if (waiting) await discardResponse(answer.response)
-  const response = waiting ? startingPage() : answer.response
+  const response = waiting ? previewUnavailablePage({ url: request.url }) : answer.response
   const html = isHtml(response)
   const headers = rewriteResponseHeaders({
     headers: response.headers,

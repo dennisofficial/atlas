@@ -21,7 +21,9 @@ export type SessionRoster = {
 
 export type SpawnedSession = { sessionId: string; mainThreadId: string }
 
-export type SessionArchive = { archived: true; already: boolean } | { refused: string }
+export type SessionArchive =
+  | { archived: true; already: boolean; title: string | null }
+  | { refused: string }
 
 export type PodSessions = {
   spawn(args: {

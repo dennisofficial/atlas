@@ -71,7 +71,7 @@ export const fakeSessions = (
     },
     archive: async (archiveArgs) => {
       calls.push({ method: 'archive', args: archiveArgs })
-      return { archived: true, already: false }
+      return { archived: true, already: false, title: null }
     },
     teammates: async () => {
       calls.push({ method: 'teammates', args: {} })

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 
-import { STARTING_PAGE_RELOAD_SECONDS } from '../starting-page'
 import { DEFAULT_TUNNEL_WAIT, type TunnelWait } from '../tunnel-wait'
 import { handlePreviewRequest } from '../worker'
 
@@ -65,6 +64,7 @@ async function run(args: {
 }
 
 const navigation = { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' } }
+const framed = { headers: { 'sec-fetch-dest': 'iframe' } }
 const subresource = { headers: { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'script' } }
 
 describe('waiting for the tunnel', () => {
@@ -121,7 +121,7 @@ describe('waiting for the tunnel', () => {
     expect(sleeps).toEqual([])
   })
 
-  it('gives a document that is still waking the starting page', async () => {
+  it('gives an unreachable document the unavailable page', async () => {
     const { result, calls, elapsed } = await run({
       answers: [() => cloudflareError(502)],
       init: navigation,
@@ -129,13 +129,30 @@ describe('waiting for the tunnel', () => {
     })
     const text = await result.text()
     expect(result.status).toBe(503)
-    expect(result.headers.get('retry-after')).toBe(String(STARTING_PAGE_RELOAD_SECONDS))
     expect(result.headers.get('cache-control')).toBe('no-store')
-    expect(text).toContain(`content="${STARTING_PAGE_RELOAD_SECONDS}"`)
+    expect(result.headers.get('retry-after')).toBeNull()
+    expect(text).toContain('<title>Preview unavailable</title>')
+    expect(text).toContain('cannot reach the preview server')
+    expect(text).toContain(`href="${HOST}/"`)
+    expect(text).toContain('>Retry<')
+    expect(text).not.toContain('http-equiv="refresh"')
+    expect(text).not.toContain('The preview is starting')
     expect(text).not.toContain('cf-error-details')
     expect(text).not.toContain('Bad gateway')
     expect(calls).toBe(6)
     expect(elapsed).toBe(1_250)
+  })
+
+  it('gives an unreachable framed document the unavailable page too', async () => {
+    const { result } = await run({
+      answers: [() => cloudflareError(502)],
+      init: framed,
+      budgetMs: 1_200,
+    })
+    const text = await result.text()
+    expect(result.status).toBe(503)
+    expect(text).toContain('<title>Preview unavailable</title>')
+    expect(text).not.toContain('http-equiv="refresh"')
   })
 
   it('hands a subresource the edge error instead of a page', async () => {

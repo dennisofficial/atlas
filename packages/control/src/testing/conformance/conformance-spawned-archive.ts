@@ -48,12 +48,13 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
       sessionId: string
       nested?: boolean | undefined
       prepared?: boolean | undefined
+      title?: string | null | undefined
     }): Promise<void> => {
       const spawned = await plane.spawnPeer({
         spawnerSessionId: args.spawner,
         sessionId: args.sessionId,
         mainThreadId: `t-${args.sessionId}`,
-        title: 'Peer session',
+        ...(args.title === null ? {} : { title: args.title ?? 'Peer session' }),
         ...(args.nested === undefined ? {} : { nested: args.nested }),
       })
       if ('refused' in spawned) throw new Error(spawned.refused)
@@ -94,6 +95,7 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
         archived: true,
         archivedAt: LATER,
         already: false,
+        title: 'Peer session',
       })
       expect(await archivedAtOf(PEER)).toBe(LATER)
       expect(await archivedAtOf(LEAF)).toBe(LATER)
@@ -115,6 +117,7 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
         archived: true,
         archivedAt: LATER,
         already: false,
+        title: 'Peer session',
       })
       expect(await archivedAtOf(PEER)).toBe(LATER)
     })
@@ -179,9 +182,22 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
         archived: true,
         archivedAt: LATER,
         already: true,
+        title: 'Peer session',
       })
       expect(await archivedAtOf(PEER)).toBe(LATER)
       expect(await recordsOf(PEER)).toHaveLength(1)
+    })
+
+    it('reports a null title for a session archived without one', async () => {
+      await spawn({ spawner: SESSION, sessionId: PEER, title: null })
+      setNow(LATER)
+
+      expect(await plane.archiveSpawned({ fromSessionId: SESSION, sessionId: PEER })).toEqual({
+        archived: true,
+        archivedAt: LATER,
+        already: false,
+        title: null,
+      })
     })
 
     it('posts the record as work no holder claims', async () => {
