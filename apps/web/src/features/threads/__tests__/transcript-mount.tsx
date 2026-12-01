@@ -18,7 +18,6 @@ import type { RunFailureCardProps } from '../transcript/run-failure-card'
 
 const panel: ThreadPanelValue = {
   threadId: 'thr_1',
-  channel: null,
   loaded: true,
   error: null,
   pod: null,

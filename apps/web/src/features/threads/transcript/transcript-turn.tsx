@@ -54,12 +54,10 @@ function FastMark({ className }: { className?: string }) {
 function AgentTurnView({
   turn,
   now,
-  models,
   actions,
 }: {
   turn: AgentTurn
   now: number
-  models: ReadonlyMap<string, string>
   actions: TranscriptActions
 }) {
   const final = turn.segments.at(-1)
@@ -94,13 +92,7 @@ function AgentTurnView({
       {turn.spawns.length === 0 ? null : (
         <div className="flex flex-col gap-3">
           {turn.spawns.map((spawn) => (
-            <SpawnCard
-              key={spawn.id}
-              item={spawn}
-              model={models.get(spawn.agentId)}
-              now={now}
-              onOpenAgent={actions.openAgent}
-            />
+            <SpawnCard key={spawn.id} item={spawn} now={now} onOpenAgent={actions.openAgent} />
           ))}
         </div>
       )}
@@ -119,14 +111,12 @@ function AgentTurnView({
 function TurnViewBody({
   turn,
   now,
-  models,
   userName,
   actions,
   queued,
 }: {
   turn: Turn
   now: number
-  models: ReadonlyMap<string, string>
   userName: string | undefined
   actions: TranscriptActions
   queued?: QueuedTurnActions | undefined
@@ -169,7 +159,7 @@ function TurnViewBody({
         <RotationDivider item={turn.item} timestamp={messageTimeOf({ at: turn.item.at, now })} />
       )
     case ETurnKind.Agent:
-      return <AgentTurnView turn={turn} now={now} models={models} actions={actions} />
+      return <AgentTurnView turn={turn} now={now} actions={actions} />
   }
 }
 
@@ -178,7 +168,6 @@ export const TurnView = memo(
   (previous, next) =>
     isSameTurn({ previous: previous.turn, next: next.turn }) &&
     previous.now === next.now &&
-    previous.models === next.models &&
     previous.userName === next.userName &&
     previous.actions === next.actions &&
     previous.queued === next.queued,

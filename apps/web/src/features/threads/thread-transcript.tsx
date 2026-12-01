@@ -16,12 +16,11 @@ import type { QueuedTranscript } from '@/features/sessions/data/queued-transcrip
 
 import { bootTimelineOf, EBootEntryKind, type BootEntry } from './data/boot-timeline'
 import type { BootView } from './data/boot-view'
-import { anySpawnRunning, rosterModelsOf } from './data/transcript-agents'
+import { anySpawnRunning } from './data/transcript-agents'
 import { type TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
 import { ETurnKind, lastTurnEndedAt, turnsOf, type Turn } from './data/transcript-turns'
 import { useNow, useNowEvery } from './data/use-now'
-import { useRoster } from './data/use-roster'
 import { useThreadPanel } from './panel/thread-panel-context'
 import { sandboxBootPropsOf } from './sandbox-boot-props'
 import { BackgroundWaitLine } from './transcript/background-wait-line'
@@ -132,9 +131,7 @@ export function ThreadTranscript({
 }) {
   const { user } = useSessionUser()
   const now = useNow(working || anySpawnRunning(items))
-  const { channel, openChanges, openAgent } = useThreadPanel()
-  const roster = useRoster(channel)
-  const models = useMemo(() => rosterModelsOf(roster), [roster])
+  const { openChanges, openAgent } = useThreadPanel()
   const turns = useMemo(
     () => turnsOf({ items, working, waking, turnStartedAt }),
     [items, working, waking, turnStartedAt],
@@ -179,7 +176,6 @@ export function ThreadTranscript({
             <TurnView
               turn={turn}
               now={isLiveTurn(turn) ? now : 0}
-              models={models}
               userName={userName}
               actions={actions}
             />
@@ -212,7 +208,6 @@ export function ThreadTranscript({
                 <QueuedRowItem
                   row={row}
                   now={now}
-                  models={models}
                   userName={userName}
                   actions={actions}
                   waitLabel={queued.waitLabel}

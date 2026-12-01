@@ -19,7 +19,6 @@ export const panelValueOf = (args: {
   const openPaneFile = (kind: EPaneOpen, path: string) => args.requestOpen({ kind, path })
   return {
     threadId: args.sessionId,
-    channel: null,
     pod: null,
     details: EMPTY_DETAILS,
     loaded: true,

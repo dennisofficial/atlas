@@ -14,7 +14,6 @@ import {
   type Event,
   type EventOfType,
 } from '@dltech/atlas-core'
-import type { RosterWire } from '@dltech/atlas-wire/web'
 
 import { ETranscriptKind } from './transcript-kind'
 
@@ -55,13 +54,6 @@ export const anySpawnRunning = (rows: readonly { kind: ETranscriptKind }[]): boo
   rows.some((row) => isSpawnItem(row) && row.status === EAgentStatus.Running)
 
 export const spawnDomId = (agentId: string): string => `agent-spawn-${agentId}`
-
-export const rosterModelsOf = (roster: RosterWire | null): ReadonlyMap<string, string> =>
-  new Map(
-    (roster?.agents ?? []).flatMap((agent) =>
-      agent.model === undefined ? [] : [[agent.agentId as string, agent.model.modelId] as const],
-    ),
-  )
 
 type History = {
   firstSpawn: Map<string, EventOfType<'agent-spawned'>>

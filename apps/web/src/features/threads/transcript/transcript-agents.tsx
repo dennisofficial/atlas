@@ -21,12 +21,10 @@ function outcomeOf(item: SpawnItem) {
 
 export function SpawnCard({
   item,
-  model,
   now,
   onOpenAgent,
 }: {
   item: SpawnItem
-  model: string | undefined
   now: number
   onOpenAgent: ((id: string) => void) | null
 }) {
@@ -41,7 +39,6 @@ export function SpawnCard({
         name={`${item.agentType} (${item.intent})`}
         running={running}
         elapsed={elapsed}
-        model={model}
         prompt={item.brief}
         result={
           <div className="flex flex-col items-start gap-3">

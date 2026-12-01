@@ -9,7 +9,6 @@ const DIM = 'opacity-45 transition-opacity hover:opacity-100 focus-within:opacit
 export function QueuedRowItem({
   row,
   now,
-  models,
   userName,
   actions,
   waitLabel,
@@ -18,7 +17,6 @@ export function QueuedRowItem({
 }: {
   row: QueuedTurn
   now: number
-  models: ReadonlyMap<string, string>
   userName: string | undefined
   actions: TranscriptActions
   waitLabel?: string | undefined
@@ -37,14 +35,7 @@ export function QueuedRowItem({
         }
   return (
     <section aria-label="Queued" data-queued={row.turn.kind} className={DIM}>
-      <TurnView
-        turn={row.turn}
-        now={now}
-        models={models}
-        userName={userName}
-        actions={actions}
-        queued={queued}
-      />
+      <TurnView turn={row.turn} now={now} userName={userName} actions={actions} queued={queued} />
     </section>
   )
 }

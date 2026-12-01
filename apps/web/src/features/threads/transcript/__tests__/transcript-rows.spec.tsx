@@ -33,7 +33,6 @@ afterEach(() => {
 
 const panelOf = (overrides: Partial<ThreadPanelValue>): ThreadPanelValue => ({
   threadId: 'thr_1',
-  channel: null,
   loaded: true,
   error: null,
   pod: null,
@@ -241,14 +240,13 @@ describe('ToolRow without actions', () => {
 })
 
 describe('SpawnCard', () => {
-  it('carries the spawn DOM id and shows the brief and model', async () => {
+  it('carries the spawn DOM id and shows the brief', async () => {
     await mount({
       panel: panelOf({}),
-      element: <SpawnCard item={spawn} model="gpt-5" now={0} onOpenAgent={null} />,
+      element: <SpawnCard item={spawn} now={0} onOpenAgent={null} />,
     })
     expect(document.getElementById('agent-spawn-thr_child')).not.toBeNull()
     expect(document.body.textContent).toContain('Audit the vault')
-    expect(document.body.textContent).toContain('gpt-5')
     expect(document.body.textContent).toContain('Found 3 issues')
   })
 
@@ -256,7 +254,7 @@ describe('SpawnCard', () => {
     const openAgent = mock((_id: string) => undefined)
     await mount({
       panel: panelOf({ openAgent }),
-      element: <SpawnCard item={spawn} model={undefined} now={0} onOpenAgent={openAgent} />,
+      element: <SpawnCard item={spawn} now={0} onOpenAgent={openAgent} />,
     })
     await click(buttonNamed('Show in agent detail'))
     expect(openAgent).toHaveBeenCalledWith('thr_child')

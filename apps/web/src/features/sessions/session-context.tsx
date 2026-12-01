@@ -5,7 +5,7 @@ import { tokenStatsOf, type SessionContextModel } from '@dltech/atlas-session-de
 import { Context } from '@dltech/atlas-ui/ai/context'
 import { formatUsd } from '@dltech/atlas-core'
 
-import { Stat, Tokens } from '@/features/threads/panel/details/head-section'
+import { Stat, Tokens } from '@/features/threads/panel/details/spend-stats'
 
 export function SessionContext({
   context,

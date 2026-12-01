@@ -2,16 +2,10 @@ import { describe, expect, it } from 'bun:test'
 
 import { EAgentStatus } from '@dltech/atlas-core'
 import { EToolKind } from '@dltech/atlas-ui/ai/tool'
-import type { RosterWire, WireEvent } from '@dltech/atlas-wire/web'
+import type { WireEvent } from '@dltech/atlas-wire/web'
 
 import { eventsFromWire } from '@dltech/atlas-client/transcript'
-import {
-  anySpawnRunning,
-  reportItemsOf,
-  rosterModelsOf,
-  spawnDomId,
-  spawnItemsOf,
-} from '../transcript-agents'
+import { anySpawnRunning, reportItemsOf, spawnDomId, spawnItemsOf } from '../transcript-agents'
 import {
   durableTranscriptOf,
   ETranscriptKind,
@@ -432,18 +426,6 @@ describe('edit tool paths', () => {
   it('leaves an edit call without a path and other tools unpathed', () => {
     expect(editRows('edit', {})?.path).toBeUndefined()
     expect(editRows('read', { path: 'src/a.ts' })?.path).toBeUndefined()
-  })
-})
-
-describe('rosterModelsOf', () => {
-  it('maps agent ids to model ids and tolerates no roster', () => {
-    expect(rosterModelsOf(null).size).toBe(0)
-    const roster = {
-      shells: [],
-      services: [],
-      agents: [{ agentId: 'a', model: { id: 'p', modelId: 'gpt-5' } }, { agentId: 'b' }],
-    } as unknown as RosterWire
-    expect([...rosterModelsOf(roster)]).toEqual([['a', 'gpt-5']])
   })
 })
 

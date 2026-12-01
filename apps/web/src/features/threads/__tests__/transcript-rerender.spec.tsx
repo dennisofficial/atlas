@@ -55,7 +55,6 @@ afterAll(async () => {
 
 const panel = {
   threadId: 'thr_1',
-  channel: null,
   pod: null,
   working: false,
   changesPath: undefined,

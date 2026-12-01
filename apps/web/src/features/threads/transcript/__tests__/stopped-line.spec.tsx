@@ -31,13 +31,7 @@ const turnOf = (segments: Segment[]): AgentTurn => ({
 
 const render = (segments: Segment[], actions: TranscriptActions = ACTIONS) =>
   renderToStaticMarkup(
-    <TurnView
-      turn={turnOf(segments)}
-      now={0}
-      models={new Map()}
-      userName={undefined}
-      actions={actions}
-    />,
+    <TurnView turn={turnOf(segments)} now={0} userName={undefined} actions={actions} />,
   )
 
 const thinking = (stopped: boolean, resume?: ResumePoint | null): Segment => ({
@@ -203,7 +197,6 @@ describe('the Resume action', () => {
         <TurnView
           turn={turnOf([said(true, CLEAN)])}
           now={0}
-          models={new Map()}
           userName={undefined}
           actions={resumeActions(() => calls.push('resume'))}
         />,
