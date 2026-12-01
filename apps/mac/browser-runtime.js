@@ -1,10 +1,7 @@
-import { View, WebContentsView } from 'electron'
-
-import { ENavigation, paneNavigationOf } from './links.js'
 import { validCommand } from './pane-command.js'
+import { createPaneView } from './pane-create.js'
 import { createPaneRegistry } from './panes.js'
 import { paneCommandOf, trustedWindowOf } from './pane-sender.js'
-import { attachContextMenu, sendToBrowser } from './window-chrome.js'
 
 const PANE_EVENT = 'atlas-desktop:pane-event'
 const PANE_NAVIGATED = 'atlas-desktop:pane-navigated'
@@ -20,6 +17,7 @@ const SECURE_WEB_PREFERENCES = {
   nodeIntegrationInSubFrames: false,
   sandbox: true,
   webSecurity: true,
+  focusOnNavigation: false,
   preload: undefined,
 }
 
@@ -37,23 +35,13 @@ export function createBrowserRuntime({ windowNow, windowOf, reveal }) {
     presentedWindow.webContents.send(channel, payload)
   }
 
-  const createPane = ({ options } = {}) => {
-    const view = new WebContentsView({
-      ...(options?.webContents === undefined ? {} : { webContents: options.webContents }),
+  const createPane = ({ options } = {}) =>
+    createPaneView({
+      win: windowNow,
+      partition: BROWSER_PROFILE_PARTITION,
       webPreferences: paneWebPreferences({ options }),
+      webContents: options?.webContents,
     })
-    view.webContents.on('will-navigate', (event) => {
-      const plan = paneNavigationOf(event.url)
-      if (plan.kind === ENavigation.Browser) sendToBrowser({ event, url: plan.url })
-    })
-    attachContextMenu({ win: windowNow, contents: view.webContents })
-    const clip = new View()
-    clip.addChildView(view)
-    const cover = new View()
-    cover.addChildView(clip)
-    cover.setVisible(false)
-    return { cover, clip, view }
-  }
 
   const panes = createPaneRegistry({
     create: () => createPane(),

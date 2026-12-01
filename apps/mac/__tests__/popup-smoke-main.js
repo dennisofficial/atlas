@@ -2,7 +2,8 @@ import { createServer } from 'node:http'
 
 import { app, BaseWindow, View, WebContentsView } from 'electron'
 
-import { paneWebPreferences } from '../browser-runtime.js'
+import { BROWSER_PROFILE_PARTITION, paneWebPreferences } from '../browser-runtime.js'
+import { createPaneView } from '../pane-create.js'
 import { createPaneRegistry } from '../panes.js'
 import { createWindowLayers } from '../window-layers.js'
 
@@ -66,18 +67,13 @@ const listen = () =>
 
 const note = (step) => process.stdout.write(`STEP ${step}\n`)
 
-const makePane = (options) => {
-  const view = new WebContentsView({
-    ...(options?.webContents === undefined ? {} : { webContents: options.webContents }),
+const makePane = ({ options, win }) =>
+  createPaneView({
+    win: () => win,
+    partition: BROWSER_PROFILE_PARTITION,
     webPreferences: paneWebPreferences({ options }),
+    webContents: options?.webContents,
   })
-  const clip = new View()
-  clip.addChildView(view)
-  const cover = new View()
-  cover.addChildView(clip)
-  cover.setVisible(false)
-  return { cover, clip, view }
-}
 
 async function run() {
   await app.whenReady()
@@ -94,15 +90,15 @@ async function run() {
 
   const made = new Map()
   const events = []
-  const paneFor = (id, options) => {
-    const pane = makePane(options)
+  const paneFor = ({ id, options }) => {
+    const pane = makePane({ options, win })
     made.set(id, pane)
     return pane
   }
   const layers = createWindowLayers({ win, View })
   const panes = createPaneRegistry({
-    create: (id) => paneFor(id),
-    createPopup: ({ id, options }) => paneFor(id, options),
+    create: (id) => paneFor({ id }),
+    createPopup: ({ id, options }) => paneFor({ id, options }),
     release: ({ view }) => {
       if (!view.webContents.isDestroyed()) view.webContents.close()
     },

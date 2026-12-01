@@ -1,10 +1,11 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { app, ipcMain, View, WebContentsView } from 'electron'
+import { app, ipcMain, View } from 'electron'
 
 import { createAppWindow } from '../app-window.js'
-import { PANE_COMMAND, paneWebPreferences } from '../browser-runtime.js'
+import { BROWSER_PROFILE_PARTITION, PANE_COMMAND, paneWebPreferences } from '../browser-runtime.js'
+import { createPaneView } from '../pane-create.js'
 import { placePane, showPane } from '../pane-view.js'
 import { createWindowLayers } from '../window-layers.js'
 import { createInputDriver, createOsDriver, sleep } from './os-driver.js'
@@ -89,12 +90,12 @@ async function run() {
 
   await win.loadURL(pathToFileURL(join(dir, 'host.html')).href)
 
-  const browser = new WebContentsView({ webPreferences: paneWebPreferences() })
-  const clip = new View()
-  clip.addChildView(browser)
-  const cover = new View()
-  cover.addChildView(clip)
-  const pane = { cover, clip, view: browser }
+  const pane = createPaneView({
+    win: () => win,
+    partition: BROWSER_PROFILE_PARTITION,
+    webPreferences: paneWebPreferences(),
+  })
+  const { cover, view: browser } = pane
   placePane({ pane, rect: SLOT, radius: RADIUS })
   showPane({ pane, visible: true })
   layers.addCover({ id: SLOT_ID, view: cover, contents: browser.webContents })

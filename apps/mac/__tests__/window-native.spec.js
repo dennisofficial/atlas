@@ -3,7 +3,9 @@ import { describe, expect, test } from 'bun:test'
 import { FakeWebContentsView, poppedUp, views } from './electron-mock.js'
 
 const { createAppWindow, hostOf, windowOf } = await import('../app-window.js')
-const { BROWSER_PROFILE_PARTITION, createBrowserRuntime } = await import('../browser-runtime.js')
+const { BROWSER_PROFILE_PARTITION, createBrowserRuntime, paneWebPreferences } = await import(
+  '../browser-runtime.js'
+)
 
 const RECT = { x: 0, y: 0, width: 640, height: 480 }
 const OPENER = 'pane:s1:tab-1'
@@ -91,6 +93,7 @@ describe('createBrowserRuntime popups', () => {
       nodeIntegrationInSubFrames: false,
       sandbox: true,
       webSecurity: true,
+      focusOnNavigation: false,
       preload: undefined,
     })
     expect(created).toBe(popup.webContents)
@@ -103,6 +106,17 @@ describe('createBrowserRuntime popups', () => {
       .openHandler({ url: 'https://example.com/b', frameName: '', features: '' })
       .createWindow({ webPreferences: { javascript: false } })
     expect(views.at(-1).options.webPreferences.javascript).toBe(false)
+  })
+
+  test('refuses the navigation focus a page asks for', () => {
+    expect(
+      paneWebPreferences({ options: { webPreferences: { focusOnNavigation: true } } }),
+    ).toMatchObject({ focusOnNavigation: false })
+    runtimeWith()
+    opener()
+      .openHandler({ url: 'https://example.com/b', frameName: '', features: '' })
+      .createWindow({ webPreferences: { focusOnNavigation: true } })
+    expect(views.at(-1).options.webPreferences.focusOnNavigation).toBe(false)
   })
 })
 

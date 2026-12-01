@@ -28,7 +28,7 @@ Sensitive site permissions are handled separately from trusting Atlas agents. Th
 
 Commands identify their native pane and use these operations:
 - `show {url, rect, radius?, history?}` creates or presents a retained page. Saved history is restored only for a new native page.
-- `hide` detaches its visible presentation without closing the page.
+- `hide` conceals the cover but retains the native view and its page in the runtime.
 - `setRect {rect, radius?}` places it inside the browser slot. The native layer compositor never replaces these bounds with full-window bounds.
 - `navigate {url}`, `back`, `forward`, `reload` and `stop` call Chromium's actual navigation operations.
 - `close` closes one native page and removes its saved tab through the client event.
@@ -53,6 +53,10 @@ The browser engine drives tab loading feedback. While loading, Stop replaces Rel
 An initial page load has visible loading feedback. Ordinary navigation retains the previous page where Chromium permits it while the tab shows loading. Failed commands retain their destination for Retry; load failures and renderer crashes produce explicit retryable states instead of an indefinite blank panel. Stopping a load is not presented as a load error.
 
 An engine that has not committed its initial or requested navigation does not erase saved history with an empty or stale snapshot. Observed location/title/history updates share the durable queue but do not count as user edits that overwrite an authoritative workspace during hydration.
+
+## Keyboard focus
+
+Preview views use `focusOnNavigation: false`, so a retained background page navigating to an autofocus field cannot claim the composer's keyboard. Explicitly focusing a visible preview still sends input to that page. This is native shell behavior and requires a Mac binary update, not only an interface payload. `bun run test:focus` checks real Electron focus ownership, the same composer element, draft text and selection across hidden navigation.
 
 ## React dialogs above live browser content
 
@@ -83,7 +87,7 @@ Mac supplies the full native browser. Web and mobile web use the shared workspac
 - `packages/protocol/src/session-browser.ts`: persisted workspace and API schemas.
 - `packages/client/src/browser/`: headless hydration, ordered persistence, flush and dirty-cache coordination.
 - `apps/api/src/api/platform/sessions/session-browser.*`: owned-session persistence, outside the agent log.
-- `apps/mac/app-window.js`, `browser-runtime.js`, `panes.js`: trusted host window, app-owned native pages and lifecycle.
+- `apps/mac/app-window.js`, `browser-runtime.js`, `pane-create.js`, `panes.js`: trusted host window, native view construction, app-owned pages and lifecycle.
 - `apps/mac/pane-history.js`, `pane-state.js`, `pane-command.js`: native navigation snapshots and interface validation.
 - `apps/mac/window-layers.js`, `pane-view.js`: native ordering versus measured page placement.
 - `apps/web/src/features/threads/panel/preview/desktop/`: native client commands, state, UI and reports.
@@ -94,6 +98,6 @@ The inactive Electrobun DOM-webview adapter has been removed. The supported path
 
 ## Verification
 
-Package tests cover persistence races and failures, real Postgres ownership and migration behavior, native history/lifecycle/IPC, controls, loading, Retry and popup identities. Full typechecks run cold. Native startup and popup checks run in real Electron when enabled.
+Package tests cover persistence races and failures, real Postgres ownership and migration behavior, native history/lifecycle/IPC, controls, loading, Retry and popup identities. Full typechecks run cold. Native startup, retained-page focus and popup checks run in real Electron when enabled.
 
 The compositor acceptance test runs real Electron with a React host, the production overlay controller and actual native browser placement. It captures OS pixels, checks changing content beneath a dimmed backdrop, and uses OS input for browser/modal hit testing and focus restoration. It also checks stable page identity across repeated overlays and resize. Linux/Xvfb is useful development evidence; the macOS rehearsal is the merge gate for native behavior.

@@ -385,6 +385,10 @@ jobs:
       - name: fetch the electron binary
         run: node apps/mac/node_modules/electron/install.js
 
+      - name: a hidden retained preview keeps the composer's keyboard focus
+        run: ATLAS_ELECTRON_FOCUS=1 bun test __tests__/pane-focus.spec.js
+        working-directory: apps/mac
+
       - name: build unsigned app
         run: |
           set -euo pipefail
