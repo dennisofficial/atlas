@@ -50,6 +50,7 @@ export const CrewSection = ({
               leading={<CrewGlyph glyph={view.glyph} />}
               title={view.title}
               meta={view.meta}
+              drillIn
               trailing={
                 view.elapsed === null ? undefined : (
                   <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
