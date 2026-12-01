@@ -103,6 +103,8 @@ export type PodMcpServerInfo = {
 export type PodMcpIcon = {
   light?: string | undefined
   dark?: string | undefined
+  lightEdge?: boolean | undefined
+  darkEdge?: boolean | undefined
 }
 
 export type PodMcpControl = {

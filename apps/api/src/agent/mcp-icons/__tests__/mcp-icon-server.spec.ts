@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ContextDevClient } from '../context-dev'
+import { EIconMediaType } from '../icon-files'
 import { McpIconService } from '../mcp-icon-service'
 import { dataUriOf, imageResponse, pngOf, publicResolver, svgOf } from './icon-fixtures'
 import { API, DAY_MS, OWNER, request, useIconRig } from './icon-rig'
@@ -186,7 +187,7 @@ describe('McpIconService server icons', () => {
       )
       const file = icon?.light?.split('/').pop() ?? ''
 
-      expect((await service.bytesOf(file))?.mediaType).toBe('image/png')
+      expect((await service.bytesOf(file))?.mediaType).toBe(EIconMediaType.Png)
       expect(await service.bytesOf('../secret.png')).toBeUndefined()
       expect(await service.bytesOf(`${'0'.repeat(64)}.png`)).toBeUndefined()
     })

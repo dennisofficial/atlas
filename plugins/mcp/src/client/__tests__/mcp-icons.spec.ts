@@ -53,4 +53,12 @@ describe('sameMcpIcons', () => {
     expect(sameMcpIcons(base, new Map([...base, ['paper', PAPER]]))).toBe(false)
     expect(sameMcpIcons(base, new Map())).toBe(false)
   })
+
+  it('notices a changed edge flag', () => {
+    const flagged = new Map([['linear', { ...LINEAR, darkEdge: true }]])
+
+    expect(sameMcpIcons(new Map([['linear', LINEAR]]), flagged)).toBe(false)
+    expect(sameMcpIcons(flagged, new Map([['linear', { ...LINEAR, darkEdge: true }]]))).toBe(true)
+    expect(sameMcpIcons(flagged, new Map([['linear', { ...LINEAR, lightEdge: true }]]))).toBe(false)
+  })
 })

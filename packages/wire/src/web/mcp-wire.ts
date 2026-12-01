@@ -31,6 +31,8 @@ export type McpTransportWire = z.infer<typeof mcpTransportSchema>
 export const mcpServerIconSchema = z.object({
   light: z.string().url().optional(),
   dark: z.string().url().optional(),
+  lightEdge: z.boolean().optional(),
+  darkEdge: z.boolean().optional(),
 })
 export type McpServerIconWire = z.infer<typeof mcpServerIconSchema>
 

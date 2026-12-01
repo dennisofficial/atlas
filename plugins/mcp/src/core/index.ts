@@ -5,6 +5,7 @@ import { mcpSignInResolvedSchema, mcpSignInStartedSchema } from './sign-in'
 
 export * from './icon-brand-pick'
 export * from './icon-candidates'
+export * from './icon-contrast'
 export * from './icon-host'
 export * from './icon-outcome'
 export * from './instructions-offered'

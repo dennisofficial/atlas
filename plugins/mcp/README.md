@@ -53,7 +53,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 ### Read the roster
 
 - `mcpRosterOfEvents(events)` and `mcpRosterRows(snapshot)`: the `mcp` rows from the events and from a tools snapshot.
-- Each row carries `icon` (`{ light?, dark? }`) from `PodMcpControl.icon`, which the pod asks with the server's `serverInfo`.
+- Each row carries `icon` (`{ light?, dark?, lightEdge?, darkEdge? }`) from `PodMcpControl.icon`, which the pod asks with the server's `serverInfo`.
 - The sign-in card shows the server as `title`, spelled by `mcpServerTitleOf` from `@dltech/atlas-core`.
 - `mcpSignInEntries`: the transcript episode that pairs `mcp-sign-in-started` with `mcp-sign-in-resolved`.
 
@@ -62,7 +62,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 A sign-in card links to a browser-return start link (`/return/start/<state>`), not to the provider.
 Each surface opens it with its browser-return opener and reads the result at once; the durable result
 arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
-- `mcpIconsOfView(views)` and `sameMcpIcons(left, right)` (`/client`): the `{ light?, dark? }` icon of each roster server by name, and whether two such maps are equal.
+- `mcpIconsOfView(views)` and `sameMcpIcons(left, right)` (`/client`): the `{ light?, dark?, lightEdge?, darkEdge? }` icon of each roster server by name, and whether two such maps are equal.
 - `signInRetryTextOf(server)` (`/client`): the operator message a failed card's "Try again" sends.
 - `signInResolutionsOf({ sessionId, pending, rows, now })`: the `mcp-sign-in-resolved` events that the server rows settle. A `connected` row gives `connected`. A `failed` row gives `failed` with its reason. A link past its `expiresAt` gives `failed` with `LINK_EXPIRED_REASON`.
 
@@ -72,6 +72,8 @@ These pure `/core` functions give the API its icon rules. The API (`apps/api/src
 - `iconHostOf({ url, serverInfo })`: the lowercase host of the http server url, else the host of an https `serverInfo.websiteUrl`.
 - `serverIconCandidatesOf({ serverInfo, serverUrl })`: the `{ light, dark }` icon lists that pass the MCP icon rules. An https icon needs the server's origin, or the website host when the server has no url. A `data:` image always passes. Raster comes before SVG, then the size nearest 64 px.
 - `brandLogoPickOf(logos)`: picks `{ light, dark }` from a Context.dev `brand.logos` list. It prefers an `icon`, then a near-square `logo`, and never a wide wordmark. `light` means a logo for a light background, as the Context.dev docs define `mode`.
+- `edgeContrastOf({ width, height, rgba, background })`: the median WCAG contrast of an icon's opaque silhouette edge against a page background, 1 for an icon with no opaque pixel. `DARK_BACKGROUND` and `LIGHT_BACKGROUND` are the two page colours, and `BLENDS_BELOW` (1.5) is the ratio under which an icon counts as blending in.
+- `themedIconOf({ light?, dark? })`: from measured variants (`{ file, contrast: { light, dark } }`), picks the file for each theme. It swaps in the other variant when the own one blends in, and sets `lightEdge` or `darkEdge` when no variant stands out. It always fills both slots.
 - `iconFreshness({ resolvedAt, outcome, now })`: `fresh` for 30 days after a found icon (`EMcpIconOutcome.Server` or `Brand`), and for 7 days after `None`.
 
 ## Plugin contributions
