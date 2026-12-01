@@ -17,7 +17,6 @@ import { usesGlassHeader } from '../navigation/glass-header'
 import { LEAD_GAP } from '../navigation/header-leading'
 import { TabHeaderTitle } from '../navigation/header-options'
 import { drawerBarItemsOf, drawerSearchBarPropsOf, usesNativeSearchOf } from './drawer-header-items'
-import { showsHideSessionsButtonOf } from './drawer-layout'
 import {
   emptyDrawerSearchOf,
   searchClearedOf,
@@ -26,7 +25,6 @@ import {
   searchTypedOf,
 } from './drawer-search'
 import type { ISessionEntry } from './session-groups'
-import { useSessionsDrawer } from './sessions-drawer-state'
 import { SessionsList } from './sessions-list'
 
 type TDrawerScreenProps = {
@@ -51,7 +49,6 @@ const DrawerScreen = ({ activeId, onOpen }: TDrawerScreenProps) => {
   const searchBarRef = useRef<SearchBarCommands | null>(null)
   const [search, setSearch] = useState(emptyDrawerSearchOf)
   const nativeSearch = usesNativeSearchOf({ listLayout: posture.sessionsList })
-  const { setOpen } = useSessionsDrawer()
   const glass = usesGlassHeader()
 
   const handleNewSession = () => router.push('/new')
@@ -66,14 +63,7 @@ const DrawerScreen = ({ activeId, onOpen }: TDrawerScreenProps) => {
   }
   const handleSearchCancel = () => setSearch(searchClearedOf)
 
-  const handleHide = () => setOpen(false)
-
-  const items = drawerBarItemsOf({
-    onNewSession: handleNewSession,
-    onHide: showsHideSessionsButtonOf({ listLayout: posture.sessionsList, selected: activeId })
-      ? handleHide
-      : undefined,
-  })
+  const items = drawerBarItemsOf({ onNewSession: handleNewSession })
 
   return (
     <ScreenStackItem

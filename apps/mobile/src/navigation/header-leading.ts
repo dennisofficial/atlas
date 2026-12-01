@@ -1,9 +1,4 @@
-import { ESessionsListLayout, type TPosture } from '../layout/posture'
 import type { TBarRoom } from './bar-room'
-
-export enum EHeaderLeadingItem {
-  Sessions = 'sessions',
-}
 
 export const LEAD_GAP = 10
 export const HEADER_BUTTON_SLOT = 52
@@ -11,17 +6,6 @@ export const HEADER_EDGE_SLACK = 48
 export const HEADER_GLASS_INSET = 8
 export const HEADER_FIT_SPARE = 8
 export const HEADER_TITLE_MIN_WIDTH = 120
-
-export const sessionHeaderLeadingOf = ({
-  posture,
-  drawerOpen,
-}: {
-  posture: TPosture
-  drawerOpen: boolean
-}): EHeaderLeadingItem[] =>
-  posture.sessionsList === ESessionsListLayout.Panel && drawerOpen
-    ? []
-    : [EHeaderLeadingItem.Sessions]
 
 export const leadingTitleWidthOf = ({
   barWidth,

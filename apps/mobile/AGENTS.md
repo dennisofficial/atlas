@@ -71,16 +71,19 @@ web spinner), never `ActivityIndicator`.
 
 - Safe areas come from `react-native-safe-area-context`. Never hard-code a status bar or notch size.
 - On iPhone Duo the native tab bar sits in the system column on the right. iOS places the bar but
-  does not keep screen content out of the column: `SideInsetFrame`
-  (`src/layout/side-inset-frame.tsx`) pads the tab's whole `Stack` by `sideColumnInsetOf`
-  (`src/layout/posture.ts:12`), and for sessions the `SessionsDrawer` too, so the native header,
-  the drawer list and the screen content all stop at the column. It wraps the tab's stack in the
-  tab's `_layout.tsx`, never `screenLayout`: `screenLayout` sits inside the native screen, which
-  leaves the native header and a drawer rendered beside the stack at full width. It never wraps
-  `NativeTabs`, and the root stack keeps `screenLayout={SideInsetLayout}`, because a frame there
-  would push `NativeTabs` out of the column. Do not add right padding on a single screen, and do
-  not draw a bar of your own there. Width-dependent layout (`useContentWidth`,
-  `src/layout/use-content-width.ts`) measures the padded frame, not the window.
+  does not keep screen content out of the column, so `SideInsetFrame`
+  (`src/layout/side-inset-frame.tsx`) pads it by `sideColumnInsetOf` (`src/layout/posture.ts:12`).
+  It pads the screen content and never the `Stack`: each tab's `_layout.tsx` passes
+  `screenLayout={ContentSideInsetLayout}`, which sits inside the native screen, so the native header
+  reaches the column edge while every screen's content (list, transcript, composer, empty state)
+  stops at it. A frame wrapped around a `Stack` leaves the bar 84 pt short of the column, and then
+  iOS keeps every icon item of that bar in the top bar instead of moving it into the column
+  (`docs/mobile/duo-bars.md`). So never wrap a `Stack`, the `SessionsDrawer` or `NativeTabs` in a
+  frame: the drawer sizes itself from `useContentWidth` (`src/layout/use-content-width.ts`), which
+  reads the window insets, and the root stack keeps `screenLayout={SideInsetLayout}`, which skips
+  `(tabs)` and the screens that pad themselves. Do not add right padding on a single screen, and do
+  not draw a bar of your own there. Width-dependent layout measures the padded width, not the
+  window.
 - A `fullScreenModal` draws over the tab bar and its column. It wraps itself in its own
   `SafeAreaProvider` so its insets follow the window while it is open, and pads itself by
   `sideColumnInsetOf` of those insets. See `src/app/(app)/photo/index.tsx`.

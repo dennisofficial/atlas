@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionsListLayout, type TPosture } from '../../layout/posture'
 import type { TBarRoom } from '../bar-room'
 import {
-  EHeaderLeadingItem,
   HEADER_BUTTON_SLOT,
   HEADER_EDGE_SLACK,
   HEADER_FIT_SPARE,
@@ -11,48 +9,8 @@ import {
   HEADER_TITLE_MIN_WIDTH,
   fittedTitleWidthOf,
   leadingTitleWidthOf,
-  sessionHeaderLeadingOf,
   unmeasuredTitleWidthOf,
 } from '../header-leading'
-
-const postureWith = ({ sessionsList }: { sessionsList: ESessionsListLayout }): TPosture => ({
-  sessionsList,
-})
-
-describe('sessionHeaderLeadingOf', () => {
-  it('offers the sessions drawer whenever the list is not a fixed panel', () => {
-    expect(
-      sessionHeaderLeadingOf({
-        drawerOpen: true,
-        posture: postureWith({ sessionsList: ESessionsListLayout.Stacked }),
-      }),
-    ).toEqual([EHeaderLeadingItem.Sessions])
-    expect(
-      sessionHeaderLeadingOf({
-        drawerOpen: true,
-        posture: postureWith({ sessionsList: ESessionsListLayout.Overlay }),
-      }),
-    ).toEqual([EHeaderLeadingItem.Sessions])
-  })
-
-  it('offers the sessions button to bring back a hidden fixed panel', () => {
-    expect(
-      sessionHeaderLeadingOf({
-        drawerOpen: false,
-        posture: postureWith({ sessionsList: ESessionsListLayout.Panel }),
-      }),
-    ).toEqual([EHeaderLeadingItem.Sessions])
-  })
-
-  it('offers no drawer button while the fixed panel already shows the list', () => {
-    expect(
-      sessionHeaderLeadingOf({
-        drawerOpen: true,
-        posture: postureWith({ sessionsList: ESessionsListLayout.Panel }),
-      }),
-    ).toEqual([])
-  })
-})
 
 describe('leadingTitleWidthOf', () => {
   it('gives the title the bar width left after the buttons', () => {

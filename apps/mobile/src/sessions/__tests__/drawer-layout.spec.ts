@@ -12,6 +12,7 @@ import {
   drawerSwipeEnabledOf,
   opensDrawerWithoutSessionOf,
   paneWidthOf,
+  panelBesidePaneOf,
   showsHideSessionsButtonOf,
 } from '../drawer-layout'
 
@@ -102,10 +103,13 @@ describe('drawerHidableOf', () => {
 })
 
 describe('showsHideSessionsButtonOf', () => {
-  it('offers the hide button beside the content in the panel', () => {
+  it('leaves the hide button to the session header while the panel is docked', () => {
     expect(
       showsHideSessionsButtonOf({ listLayout: ESessionsListLayout.Panel, selected: null }),
-    ).toBe(true)
+    ).toBe(false)
+    expect(
+      showsHideSessionsButtonOf({ listLayout: ESessionsListLayout.Panel, selected: 'ses_a' }),
+    ).toBe(false)
   })
 
   it('offers the hide button on the full-width list when a session sits behind it', () => {
@@ -148,6 +152,26 @@ describe('drawerScopeOf', () => {
       layout: ESessionsListLayout.Overlay,
       screen: 'ses_a',
     })
+  })
+})
+
+describe('panelBesidePaneOf', () => {
+  it('keeps the sessions button a toggle while the panel sits beside the pane', () => {
+    expect(panelBesidePaneOf({ listLayout: ESessionsListLayout.Panel, drawerOpen: true })).toBe(
+      true,
+    )
+    expect(panelBesidePaneOf({ listLayout: ESessionsListLayout.Panel, drawerOpen: false })).toBe(
+      false,
+    )
+  })
+
+  it('leaves the list floating over the pane in every other layout', () => {
+    expect(panelBesidePaneOf({ listLayout: ESessionsListLayout.Overlay, drawerOpen: true })).toBe(
+      false,
+    )
+    expect(panelBesidePaneOf({ listLayout: ESessionsListLayout.Stacked, drawerOpen: true })).toBe(
+      false,
+    )
   })
 })
 

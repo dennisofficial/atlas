@@ -34,17 +34,22 @@ export const drawerHidableOf = ({
   selected: string | null
 }): boolean => !opensDrawerWithoutSessionOf({ listLayout, selected })
 
+export const panelBesidePaneOf = ({
+  listLayout,
+  drawerOpen,
+}: {
+  listLayout: ESessionsListLayout
+  drawerOpen: boolean
+}): boolean => listLayout === ESessionsListLayout.Panel && drawerOpen
+
 export const showsHideSessionsButtonOf = ({
   listLayout,
   selected,
 }: {
   listLayout: ESessionsListLayout
   selected: string | null
-}): boolean => {
-  if (listLayout === ESessionsListLayout.Panel) return true
-  if (listLayout === ESessionsListLayout.Overlay) return false
-  return drawerHidableOf({ listLayout, selected })
-}
+}): boolean =>
+  listLayout === ESessionsListLayout.Stacked && drawerHidableOf({ listLayout, selected })
 
 export const drawerSwipeEnabledOf = ({
   geometry,
