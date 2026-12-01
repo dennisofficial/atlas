@@ -46,8 +46,11 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A `wake` that
   fails, or that takes longer than `WAKE_DEADLINE_MS` (5 minutes), throws `SandboxUnavailableError`
   from `@dltech/atlas-host`. An Agent37 capacity failure gets a message that names the next step.
-- A provider also answers `instanceIdOf({ target })`, `podDiskGb()` and `resizeState({ target,
-  shape })`. The base class answers `undefined`, `undefined` and `EPodResizeProbe.Unknown`.
+- A provider also answers `instanceIdOf({ target })`, `sleepAgeMsOf({ target })`, `podDiskGb()` and
+  `resizeState({ target, shape })`. `sleepAgeMsOf` is how long the pod has slept, or `undefined`
+  when it is awake or has never slept, because Agent37 restores a long-slept instance slowly and a
+  caller that shows the age turns a slow wake into an explained wait. The base class answers
+  `undefined`, `undefined`, `undefined` and `EPodResizeProbe.Unknown`.
 - `sandboxSleeperOf({ config, sandbox })` and `sandboxResizerOf({ config, sandbox })` take a
   `SandboxConfigSource`.
 - `podSleeperOf({ env, db })` and `podResizerOf({ env, db })` wire the provider and the config
@@ -62,8 +65,10 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   version on the link hello with `SandboxProvider.verifyDaemon({ target, signal, hello })`. A
   call without `hello` runs the full wait, which is the fallback when the link cannot connect.
   `stages` also carries `settleWaitMs`, `startCallMs` (the start call with its `409 try_again`
-  retries), `startRetries`, `runningWaitMs`, `retries` (all retried answers of the wake), and for
-  a created pod `createCallMs` and `createRunningMs`. Agent37 retries a `409 try_again` after 1 s,
+  retries), `startRetries`, `runningWaitMs`, `retries` (all retried answers of the wake), for a
+  created pod `createCallMs` and `createRunningMs`, and `sleptForMs` for a pod that was asleep:
+  the wake start minus Agent37's `slept_at`, so a slow wake can be charted against the sleep it
+  followed. Agent37 retries a `409 try_again` after 1 s,
   1 s, 2 s and then every 3 s, and polls the running status every 500 ms.
 - A wake that fails by the deadline or by any other error throws `WakeFailedError`
   (`sandbox/wake-failure`), a `SandboxUnavailableError` whose `report` names the `reason`

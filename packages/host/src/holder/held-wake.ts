@@ -1,5 +1,11 @@
 import { ETurnStatus } from '@dltech/atlas-agent'
-import { ESandboxWakeOutcome, ESandboxWakeStage, type IdPort, type RunId } from '@dltech/atlas-core'
+import {
+  ESandboxWakeOutcome,
+  ESandboxWakeStage,
+  sleepAgeLabelOf,
+  type IdPort,
+  type RunId,
+} from '@dltech/atlas-core'
 import type { LogPort } from '@dltech/atlas-observability'
 
 import type { WorkspaceGate } from '../calls/workspace-gate'
@@ -9,6 +15,7 @@ import { FAILED_BY_HOST, turnEndingOf, type ETurnAborted, type TurnEnding } from
 
 export const WAKE_VISIBLE_AFTER_MS = 2_000
 export const INSTANCE_ID_WAIT_MS = 2_000
+export const SLEEP_AGE_WAIT_MS = 2_000
 
 export enum EWakeWait {
   Ready = 'ready',
@@ -53,22 +60,54 @@ const lingersPast = (args: {
     void args.gate.wait(args.signal).then(() => finish(false))
   })
 
+const within = <T>(args: {
+  ask: () => Promise<T>
+  fallback: T
+  ms: number
+  timers: HostTimers
+  signal: AbortSignal
+}): Promise<T> =>
+  new Promise<T>((resolve) => {
+    if (args.signal.aborted) return resolve(args.fallback)
+    const finish = (value: T): void => {
+      args.timers.clearTimeout(timer)
+      args.signal.removeEventListener('abort', handleAbort)
+      resolve(value)
+    }
+    const handleAbort = (): void => finish(args.fallback)
+    const timer = args.timers.setTimeout(() => finish(args.fallback), args.ms)
+    args.signal.addEventListener('abort', handleAbort, { once: true })
+    try {
+      args.ask().then(finish, () => finish(args.fallback))
+    } catch {
+      finish(args.fallback)
+    }
+  })
+
 const instanceIdWithin = (args: {
   watch: SandboxWakeWatch
   timers: HostTimers
   signal: AbortSignal
 }): Promise<string | undefined> =>
-  new Promise<string | undefined>((resolve) => {
-    if (args.signal.aborted) return resolve(undefined)
-    const finish = (instanceId: string | undefined): void => {
-      args.timers.clearTimeout(timer)
-      args.signal.removeEventListener('abort', handleAbort)
-      resolve(instanceId)
-    }
-    const handleAbort = (): void => finish(undefined)
-    const timer = args.timers.setTimeout(() => finish(undefined), INSTANCE_ID_WAIT_MS)
-    args.signal.addEventListener('abort', handleAbort, { once: true })
-    args.watch.instanceId().then(finish, () => finish(undefined))
+  within({
+    ask: () => args.watch.instanceId(),
+    fallback: undefined,
+    ms: INSTANCE_ID_WAIT_MS,
+    timers: args.timers,
+    signal: args.signal,
+  })
+
+const sleptForMsWithin = (args: {
+  watch: SandboxWakeWatch
+  timers: HostTimers
+  signal: AbortSignal
+}): Promise<number | undefined> =>
+  within({
+    ask: () => args.watch.sleptForMs(),
+    fallback: undefined,
+    ms: SLEEP_AGE_WAIT_MS,
+    timers: args.timers,
+    signal: args.signal,
   })
 
 const stageOf = (watch: SandboxWakeWatch): ESandboxWakeStage =>
@@ -79,6 +118,7 @@ export const wakeReportOf = (args: {
   sessionId: string
   provider: string
   instanceId: string | undefined
+  sleptForMs?: number | undefined
   startedAtMs: number
   endedAtMs: number
   reason: string
@@ -88,6 +128,7 @@ export const wakeReportOf = (args: {
     `Session: ${args.sessionId}`,
     `Provider: ${args.provider}`,
     `Instance: ${args.instanceId ?? 'unknown'}`,
+    ...(args.sleptForMs === undefined ? [] : [`Slept: ${sleepAgeLabelOf(args.sleptForMs)}`]),
     `Wake started: ${new Date(args.startedAtMs).toISOString()}`,
     `Wake ended: ${new Date(args.endedAtMs).toISOString()}`,
     `Waited: ${Math.round((args.endedAtMs - args.startedAtMs) / 1000)} s`,
@@ -111,10 +152,15 @@ export const awaitSandboxWake = async (args: {
   const startedAtMs = args.timers.now()
   const wakeId = `wake-${String(args.ids.nextEventId())}`
   const instanceIdPending = instanceIdWithin({ watch, timers: args.timers, signal: args.signal })
+  let sleptPending: Promise<number | undefined> | undefined
+  const sleptForMs = (): Promise<number | undefined> => {
+    sleptPending ??= sleptForMsWithin({ watch, timers: args.timers, signal: args.signal })
+    return sleptPending
+  }
   let announced = false
   const announce = async (): Promise<void> => {
     announced = true
-    const instanceId = await instanceIdPending
+    const [instanceId, sleptMs] = await Promise.all([instanceIdPending, sleptForMs()])
     await args.append([
       {
         type: 'sandbox-wake-started',
@@ -122,6 +168,7 @@ export const awaitSandboxWake = async (args: {
         provider: watch.provider,
         wakeStartedAt: new Date(startedAtMs).toISOString(),
         ...(instanceId === undefined ? {} : { instanceId }),
+        ...(sleptMs === undefined ? {} : { sleptForMs: Math.round(sleptMs) }),
       },
     ])
   }
@@ -144,11 +191,13 @@ export const awaitSandboxWake = async (args: {
   if (!announced) await announce()
   const stage = stageOf(watch)
   const instanceId = await instanceIdPending
+  const slept = await sleptForMs()
   const report = wakeReportOf({
     stage,
     sessionId: args.sessionId,
     provider: watch.provider,
     instanceId,
+    ...(slept === undefined ? {} : { sleptForMs: slept }),
     startedAtMs,
     endedAtMs,
     reason: outcome.message,

@@ -58,7 +58,7 @@ export function TranscriptNotice({
   const title =
     item.wakeStartedAt === undefined
       ? item.title
-      : wakingLabelOf({ startedAt: item.wakeStartedAt, now })
+      : wakingLabelOf({ label: item.title, startedAt: item.wakeStartedAt, now })
   return (
     <HarnessNotice
       title={title}

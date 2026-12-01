@@ -40,6 +40,7 @@ export const wakeStagesOf = (args: {
   startRetries: args.startRetries,
   runningWaitMs: args.instance?.runningWaitMs ?? 0,
   retries: args.retries,
+  ...(args.instance?.sleptForMs === undefined ? {} : { sleptForMs: args.instance.sleptForMs }),
   ...(args.resolved.createCallMs === undefined ? {} : { createCallMs: args.resolved.createCallMs }),
   ...(args.resolved.createRunningMs === undefined
     ? {}

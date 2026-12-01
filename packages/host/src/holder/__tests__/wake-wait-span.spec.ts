@@ -38,6 +38,7 @@ const deferred = <T>(): { promise: Promise<T>; settle(value: T): void } => {
 const watch: SandboxWakeWatch = {
   provider: 'agent37',
   instanceId: async () => 'inst-1',
+  sleptForMs: async () => undefined,
   lastWake: () => ELastWake.Pending,
 }
 

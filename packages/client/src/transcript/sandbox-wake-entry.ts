@@ -1,6 +1,7 @@
 import {
   ESandboxWakeStage,
   ESandboxWakeState,
+  sleepAgeLabelOf,
   type Event,
   type SandboxWake,
 } from '@dltech/atlas-core'
@@ -10,6 +11,7 @@ import { EAuthor, EEntryKind, type SandboxWakeEntry } from './transcript-model'
 const SECONDS_PER_MINUTE = 60
 const ROUND_UP_FROM_SECONDS = 120
 const DECIMAL_BELOW_MS = 10_000
+const LONG_SLEEP_MS = 6 * 60 * 60 * 1000
 const WAKING_LABEL = 'Waking sandbox…'
 
 export const wakeDurationOf = (durationMs: number): string => {
@@ -28,9 +30,10 @@ export const wakeElapsedLabelOf = (args: { startedAt: string; now: number }): st
   return `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ${seconds % SECONDS_PER_MINUTE} s`
 }
 
-export const wakingLabelOf = (args: { startedAt: string; now: number }): string => {
+export const wakingLabelOf = (args: { label?: string; startedAt: string; now: number }): string => {
+  const label = args.label ?? WAKING_LABEL
   const elapsed = wakeElapsedLabelOf(args)
-  return elapsed === '' ? WAKING_LABEL : `${WAKING_LABEL} ${elapsed}`
+  return elapsed === '' ? label : `${label} ${elapsed}`
 }
 
 export const wakeEntryLabelOf = (args: {
@@ -38,11 +41,17 @@ export const wakeEntryLabelOf = (args: {
   now: number
 }): string =>
   args.entry.state === ESandboxWakeState.Waking
-    ? wakingLabelOf({ startedAt: args.entry.startedAt, now: args.now })
+    ? wakingLabelOf({ label: args.entry.text, startedAt: args.entry.startedAt, now: args.now })
     : args.entry.text
 
-export const wakeLabelOf = (wake: Pick<SandboxWake, 'state' | 'stage' | 'durationMs'>): string => {
-  if (wake.state === ESandboxWakeState.Waking) return WAKING_LABEL
+export const wakeLabelOf = (
+  wake: Pick<SandboxWake, 'state' | 'stage' | 'durationMs' | 'sleptForMs'>,
+): string => {
+  if (wake.state === ESandboxWakeState.Waking) {
+    return wake.sleptForMs !== undefined && wake.sleptForMs >= LONG_SLEEP_MS
+      ? `Waking sandbox after ${sleepAgeLabelOf(wake.sleptForMs)} asleep, this can take a few minutes…`
+      : WAKING_LABEL
+  }
   if (wake.state === ESandboxWakeState.Failed) {
     return wake.stage === ESandboxWakeStage.Setup ? 'Sandbox setup failed' : 'Sandbox wake failed'
   }

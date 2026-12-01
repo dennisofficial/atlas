@@ -27,6 +27,7 @@ const wakingRuntime = (gate: WorkspaceGate): SessionRuntime =>
     sandboxWake: {
       provider: 'agent37',
       instanceId: async () => 'inst-1',
+      sleptForMs: async () => undefined,
       lastWake: () => ELastWake.Failed,
     },
   }) as unknown as SessionRuntime

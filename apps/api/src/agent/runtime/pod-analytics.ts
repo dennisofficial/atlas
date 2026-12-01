@@ -40,6 +40,7 @@ const STAGE_PROPERTIES: ReadonlyArray<readonly [keyof WakeStages, string]> = [
   ['createCallMs', 'create_call_ms'],
   ['createRunningMs', 'create_running_ms'],
   ['retries', 'retries'],
+  ['sleptForMs', 'slept_for_ms'],
 ]
 
 const stagePropertiesOf = (stages: WakeStages | undefined): Record<string, number> => {

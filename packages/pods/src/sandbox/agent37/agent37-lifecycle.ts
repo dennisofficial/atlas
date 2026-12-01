@@ -22,6 +22,19 @@ const secondsOf = (ms: number): number => Math.floor(ms / 1000)
 export const agent37WedgedOf = (health: Agent37Health | null): boolean =>
   health !== null && !health.running && health.restart_count >= AGENT37_WEDGED_RESTARTS
 
+// https://www.agent37.com/docs/agents-api/instances — `slept_at` is the epoch second the instance
+// went to sleep, and Agent37 rebuilds an instance that slept long before it runs again, so the sleep
+// age is what explains a wake that takes minutes.
+export const agent37SleptForMsOf = (args: {
+  instance: Agent37Instance
+  atMs: number
+}): number | undefined => {
+  if (!ASLEEP_STATUSES.has(args.instance.status)) return undefined
+  const sleptAt = args.instance.slept_at
+  if (sleptAt === undefined || sleptAt === null) return undefined
+  return Math.max(0, args.atMs - sleptAt * 1000)
+}
+
 // https://www.agent37.com/docs/agents-api/instances/resize — a host move leaves the instance in
 // `updating` after the request answers 202, and every call on it answers 409 `try_again` until it
 // settles, so a sleep or exec that starts during the move spends its retries for nothing.
@@ -125,6 +138,7 @@ export type Agent37RunningReport = {
   startCallMs: number
   runningWaitMs: number
   settleWaitMs: number
+  sleptForMs?: number | undefined
   instance: Agent37Instance
   readAt: string
 }
@@ -141,10 +155,12 @@ export const readyAgent37Instance = async (args: {
   pollMs?: number | undefined
   signal?: AbortSignal | undefined
   monotonicNow?: (() => number) | undefined
+  wallNow?: (() => number) | undefined
   onRunning?: ((report: Agent37RunningReport) => void) | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<EPodStart> => {
   const now = args.monotonicNow ?? (() => performance.now())
+  const wallNow = args.wallNow ?? Date.now
   const reads = stampedReadsOf(args.client)
   const settlingAt = now()
   const instance = await settleAgent37Instance({ ...args, client: reads.client })
@@ -152,6 +168,7 @@ export const readyAgent37Instance = async (args: {
   const settledAt = reads.lastReadAt()
   if (ASLEEP_STATUSES.has(instance.status)) {
     args.signal?.throwIfAborted()
+    const sleptForMs = agent37SleptForMsOf({ instance, atMs: wallNow() })
     const startingAt = now()
     await args.client.start({ id: args.id })
     const startedAt = now()
@@ -168,6 +185,7 @@ export const readyAgent37Instance = async (args: {
       startCallMs: Math.max(0, startedAt - startingAt),
       runningWaitMs: Math.max(0, runningAt - startedAt),
       settleWaitMs,
+      ...(sleptForMs === undefined ? {} : { sleptForMs }),
       instance: running,
       readAt: reads.lastReadAt(),
     })

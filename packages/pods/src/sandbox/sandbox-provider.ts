@@ -14,6 +14,7 @@ export type WakeStages = {
   createCallMs?: number | undefined
   createRunningMs?: number | undefined
   retries?: number | undefined
+  sleptForMs?: number | undefined
 }
 
 export type DaemonEndpoint = {
@@ -74,6 +75,10 @@ export abstract class SandboxProvider {
   /** Every pod sandbox this provider created for the credentials, all pages of them. */
   abstract list(args: { credentials: SandboxCredentials }): Promise<readonly SandboxListing[]>
   async instanceIdOf(_args: { target: SandboxTarget }): Promise<string | undefined> {
+    return undefined
+  }
+  /** How long the sandbox has slept, or undefined when it is not asleep. */
+  async sleepAgeMsOf(_args: { target: SandboxTarget }): Promise<number | undefined> {
     return undefined
   }
   async verifyDaemon(_args: {

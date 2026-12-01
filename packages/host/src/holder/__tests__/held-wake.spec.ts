@@ -8,7 +8,13 @@ import {
 import { describe, expect, it } from 'bun:test'
 
 import { WorkspaceGate } from '../../calls/workspace-gate'
-import { awaitSandboxWake, EWakeWait, WAKE_VISIBLE_AFTER_MS, wakeReportOf } from '../held-wake'
+import {
+  awaitSandboxWake,
+  EWakeWait,
+  SLEEP_AGE_WAIT_MS,
+  WAKE_VISIBLE_AFTER_MS,
+  wakeReportOf,
+} from '../held-wake'
 import { ELastWake, type HostTimers, type PrepareResult, type SandboxWakeWatch } from '../ports'
 import type { AppendBody } from '../record/append-drafts'
 
@@ -55,6 +61,7 @@ const setup = (
     waking?: boolean
     lastWake?: ELastWake
     instanceId?: () => Promise<string | undefined>
+    sleptForMs?: () => Promise<number | undefined>
     inboxHead?: number
   } = {},
 ) => {
@@ -65,6 +72,7 @@ const setup = (
   const watch: SandboxWakeWatch = {
     provider: 'agent37',
     instanceId: args.instanceId ?? (async () => 'inst-1'),
+    sleptForMs: args.sleptForMs ?? (async () => undefined),
     lastWake: () => lastWake,
   }
   if (args.waking ?? true) gate.arm(prepare.promise)
@@ -298,6 +306,59 @@ describe('awaitSandboxWake', () => {
     if (end?.type !== 'sandbox-wake-ended') throw new Error('expected a wake end')
     expect(end.stage).toBe(ESandboxWakeStage.Setup)
     expect(end.report?.split('\n')[0]).toBe('Sandbox setup failed')
+  })
+
+  it('says how long the sandbox slept while it wakes, and in its failed report', async () => {
+    const sleptForMs = 7 * 3_600_000 + 26 * 60_000
+    const rig = setup({ waking: true, sleptForMs: async () => sleptForMs })
+    const waiting = rig.wait()
+    await flush()
+    rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
+    await flush()
+    expect(rig.appended[0]).toEqual({
+      type: 'sandbox-wake-started',
+      wakeId: 'wake-7',
+      provider: 'agent37',
+      instanceId: 'inst-1',
+      sleptForMs,
+      wakeStartedAt: new Date(START_MS).toISOString(),
+    })
+    rig.clock.advance(60_000)
+    rig.finishWake(ELastWake.Failed)
+    rig.settle({ ok: false, reason: 'agent37 never answered' })
+    await waiting
+    const end = rig.appended[1]
+    if (end?.type !== 'sandbox-wake-ended') throw new Error('expected a wake end')
+    expect(end.report?.split('\n')).toContain('Slept: 7 h 26 min')
+  })
+
+  it('still shows the wake when the sleep age fails or never arrives', async () => {
+    for (const sleptForMs of [
+      async (): Promise<number | undefined> => {
+        throw new Error('no instance')
+      },
+      async (): Promise<number | undefined> => new Promise(() => undefined),
+    ]) {
+      const rig = setup({ waking: true, sleptForMs })
+      const waiting = rig.wait()
+      await flush()
+      rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
+      await flush()
+      rig.clock.advance(SLEEP_AGE_WAIT_MS)
+      await flush()
+      expect(rig.appended).toEqual([
+        {
+          type: 'sandbox-wake-started',
+          wakeId: 'wake-7',
+          provider: 'agent37',
+          instanceId: 'inst-1',
+          wakeStartedAt: new Date(START_MS).toISOString(),
+        },
+      ])
+      rig.finishWake(ELastWake.Ok)
+      rig.settle({ ok: true })
+      expect(await waiting).toEqual({ state: EWakeWait.Ready })
+    }
   })
 
   it('writes the report one fact per line', () => {
