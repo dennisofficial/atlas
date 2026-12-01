@@ -6,8 +6,10 @@ struct BarRoom: Equatable {
   let trailing: Double
   let safeLeading: Double
   let safeTrailing: Double
+  let occludedLeading: Double
+  let occludedTrailing: Double
 
-  init(bar: UINavigationBar) {
+  init(bar: UINavigationBar, occlusion: BarOcclusion) {
     let margins = bar.directionalLayoutMargins
     let safeArea = bar.safeAreaInsets
     let isRightToLeft = bar.effectiveUserInterfaceLayoutDirection == .rightToLeft
@@ -16,6 +18,8 @@ struct BarRoom: Equatable {
     trailing = Double(margins.trailing)
     safeLeading = Double(isRightToLeft ? safeArea.right : safeArea.left)
     safeTrailing = Double(isRightToLeft ? safeArea.left : safeArea.right)
+    occludedLeading = occlusion.leading
+    occludedTrailing = occlusion.trailing
   }
 
   var payload: [String: Double] {
@@ -25,6 +29,8 @@ struct BarRoom: Equatable {
       "trailing": trailing,
       "safeLeading": safeLeading,
       "safeTrailing": safeTrailing,
+      "occludedLeading": occludedLeading,
+      "occludedTrailing": occludedTrailing,
     ]
   }
 }
