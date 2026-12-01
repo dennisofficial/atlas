@@ -2,45 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { handlePreviewRequest } from '../worker'
 import { SCRIPT_SOURCE, scriptHash } from '../script'
-import type { TunnelWait } from '../tunnel-wait'
-
-const HOST = 'https://3000-abcdefghij.byatlas.dev'
-const INSTANT_TUNNEL_WAIT: TunnelWait = {
-  budgetMs: 0,
-  tries: 1,
-  intervalMs: 0,
-  now: () => 0,
-  sleep: async () => undefined,
-}
-
-function recorder(response: () => Response) {
-  const seen: Request[] = []
-  return {
-    seen,
-    upstream: async (request: Request) => {
-      seen.push(request)
-      return response()
-    },
-  }
-}
-
-async function run(args: {
-  url: string
-  init?: RequestInit
-  response: () => Response
-  domain?: string
-  tunnelWait?: TunnelWait
-}) {
-  const { url, init, response, domain, tunnelWait } = args
-  const upstream = recorder(response)
-  const result = await handlePreviewRequest({
-    request: new Request(url, init),
-    upstream: upstream.upstream,
-    domain,
-    tunnelWait,
-  })
-  return { result, seen: upstream.seen }
-}
+import { HOST, recorder, run } from './worker-harness'
 
 describe('host gate', () => {
   it.each([
@@ -226,83 +188,6 @@ describe('html injection', () => {
     expect(result.headers.get('content-security-policy')).toBe(
       `script-src 'self' ${await scriptHash()}`,
     )
-  })
-})
-
-describe('native documents', () => {
-  const nativeInit: RequestInit = {
-    headers: {
-      'sec-fetch-dest': 'document',
-      'sec-fetch-mode': 'navigate',
-      'sec-fetch-site': 'none',
-    },
-  }
-  const page = '<html><head><title>x</title></head><body>hi</body></html>'
-  const nativePage =
-    (extra: Record<string, string> = {}) =>
-    () =>
-      new Response(page, {
-        headers: {
-          'content-type': 'text/html; charset=utf-8',
-          'content-length': String(page.length),
-          ...extra,
-        },
-      })
-
-  it('leaves a top-level page body and length untouched', async () => {
-    const { result } = await run({ url: `${HOST}/`, init: nativeInit, response: nativePage() })
-    expect(await result.text()).toBe(page)
-    expect(result.headers.get('content-length')).toBe(String(page.length))
-  })
-
-  it('keeps X-Frame-Options and the whole CSP for a top-level page', async () => {
-    const csp = "script-src 'self'; frame-ancestors 'none'"
-    const { result } = await run({
-      url: `${HOST}/`,
-      init: nativeInit,
-      response: nativePage({ 'x-frame-options': 'DENY', 'content-security-policy': csp }),
-    })
-    expect(result.headers.get('x-frame-options')).toBe('DENY')
-    expect(result.headers.get('content-security-policy')).toBe(csp)
-  })
-
-  it('keeps native cookies and only adds the preview marker', async () => {
-    const { result } = await run({
-      url: `${HOST}/`,
-      init: nativeInit,
-      response: nativePage({ 'set-cookie': 'sid=1; SameSite=Lax; HttpOnly' }),
-    })
-    const cookies = result.headers.getSetCookie()
-    expect(cookies).toHaveLength(2)
-    expect(cookies).toContain('sid=1; SameSite=Lax; HttpOnly')
-    expect(cookies.some((cookie) => cookie.startsWith('atlas-preview='))).toBe(true)
-  })
-
-  it('serves the starting page without the preview script while waiting', async () => {
-    const { result } = await run({
-      url: `${HOST}/`,
-      init: nativeInit,
-      response: () =>
-        new Response('<html><body>cf-error-details</body></html>', {
-          status: 530,
-          headers: { 'content-type': 'text/html; charset=utf-8' },
-        }),
-      tunnelWait: INSTANT_TUNNEL_WAIT,
-    })
-    const text = await result.text()
-    expect(result.status).toBe(503)
-    expect(text).toContain('The preview is starting')
-    expect(text).not.toContain(SCRIPT_SOURCE)
-  })
-
-  it('still injects the preview script into an iframe page', async () => {
-    const { result } = await run({
-      url: `${HOST}/`,
-      init: { headers: { 'sec-fetch-dest': 'iframe', 'sec-fetch-site': 'cross-site' } },
-      response: nativePage({ 'x-frame-options': 'DENY' }),
-    })
-    expect(await result.text()).toContain(SCRIPT_SOURCE)
-    expect(result.headers.get('x-frame-options')).toBeNull()
   })
 })
 

@@ -70,6 +70,10 @@ async function run() {
     },
   })
   const layers = createWindowLayers({ win, View })
+  const hostKeys = []
+  win.webContents.on('before-input-event', (_event, input) => {
+    if (input.type === 'keyDown' || input.type === 'rawKeyDown') hostKeys.push(input.key)
+  })
   let appliedOverlay
   let overlayCommands = 0
   ipcMain.handle(PANE_COMMAND, (_event, request) => {
@@ -106,7 +110,11 @@ async function run() {
     platform: process.platform,
     evidence: process.env.ATLAS_BROWSER_EVIDENCE,
   })
-  const input = createInputDriver({ platform: process.platform, box })
+  const input = createInputDriver({
+    platform: process.platform,
+    box,
+    keyboardTool: process.env.ATLAS_MAC_KEYBOARD,
+  })
   const hostState = () => win.webContents.executeJavaScript(HOST_STATE)
   const browserState = () => browser.webContents.executeJavaScript(BROWSER_STATE)
   const browserId = browser.webContents.id
@@ -182,7 +190,7 @@ async function run() {
 
   await input.click(P.hostField)
   await input.type('hello')
-  result.hostTyping = await hostState()
+  result.hostTyping = { ...(await hostState()), nativeKeys: [...hostKeys] }
 
   await input.click(P.headerClick)
   result.headerClick = await hostState()

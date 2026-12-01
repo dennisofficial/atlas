@@ -129,7 +129,7 @@ const toScreen = (box, point) => ({
   y: Math.round(box.y + point.y),
 })
 
-export function createInputDriver({ platform, box }) {
+export function createInputDriver({ platform, box, keyboardTool }) {
   const click = async (point) => {
     const at = toScreen(box(), point)
     const result =
@@ -144,7 +144,7 @@ export function createInputDriver({ platform, box }) {
     await sleep(120)
   }
   const type = async (text) => {
-    const result = await run(typingCommandOf({ platform, text }))
+    const result = await run(typingCommandOf({ platform, text, keyboardTool }))
     if (result.code !== 0) throw new Error(`type failed: ${result.stderr.trim()}`)
     await sleep(120)
   }

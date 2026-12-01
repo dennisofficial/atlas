@@ -12,6 +12,7 @@ const RENDERER = join(WEB, 'src/features/desktop/__tests__/browser-composition-r
 const MAIN = join(HERE, 'composition-main.js')
 const WORK = join(tmpdir(), `atlas-browser-e2e-${process.pid}`)
 const EVIDENCE = process.env.ATLAS_BROWSER_EVIDENCE ?? join(WORK, 'evidence')
+const KEYBOARD = join(WORK, 'type-keys')
 const SLOT = { x: 560, y: 120, width: 700, height: 480 }
 const CARD_GREEN = { min: 145, max: 180 }
 const ENABLED = process.env.ATLAS_BROWSER_E2E === '1'
@@ -30,6 +31,17 @@ async function buildRenderer() {
   })
   if (!build.success) throw new Error(build.logs.map(String).join('\n'))
   copyFileSync(join(HERE, 'composition-host.html'), join(WORK, 'host.html'))
+  if (process.platform === 'darwin') {
+    const compiled = Bun.spawnSync(['swiftc', join(HERE, 'type-keys.swift'), '-o', KEYBOARD], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+    if (compiled.exitCode !== 0) {
+      throw new Error(
+        `macOS keyboard helper compile failed: ${Buffer.from(compiled.stderr).toString()}`,
+      )
+    }
+  }
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -59,6 +71,7 @@ async function runElectron() {
       DISPLAY: process.env.DISPLAY ?? xvfb?.display ?? ':0',
       ATLAS_BROWSER_E2E_DIR: WORK,
       ATLAS_BROWSER_EVIDENCE: EVIDENCE,
+      ATLAS_MAC_KEYBOARD: process.platform === 'darwin' ? KEYBOARD : '',
     },
   })
   child.on('close', () => xvfb?.server.kill('SIGKILL'))
@@ -130,6 +143,7 @@ describe.skipIf(!ENABLED)('native browser composition', () => {
       expect(result.open.animation).toBeGreaterThanOrEqual(4)
 
       expect(result.hostTyping.field).toBe('hello')
+      expect(result.hostTyping.nativeKeys.slice(-5)).toEqual(['h', 'e', 'l', 'l', 'o'])
       expect(result.headerClick.header).toBeGreaterThanOrEqual(1)
       expect(result.reopenedForBackdrop.open).toBe(true)
       expect(result.backdropClick.host.backdrop).toBeGreaterThanOrEqual(1)
