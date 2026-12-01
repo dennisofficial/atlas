@@ -25,6 +25,7 @@ const ended = (over: Partial<AgentEndedEntry> = {}): AgentEndedEntry => ({
   author: EAuthor.Model,
   key: 'e1',
   text: `${HEADLINE} and 12 tool calls`,
+  caption: 'From explore (audit the credential vault)',
   agentId: 'thread-child',
   report: REPORT,
   failed: false,
