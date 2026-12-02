@@ -87,6 +87,31 @@ export type DispatchBootLink = {
   ready(): Promise<unknown>
 }
 
+export const boundDaemonDraftsOf = async (args: {
+  drafts: readonly AppendBody[]
+  daemonTools: ReadonlySet<string>
+  link: DispatchBootLink
+}): Promise<readonly AppendBody[]> => {
+  const bound: AppendBody[] = []
+  for (const draft of args.drafts) {
+    if (draft.type !== 'tool-dispatched' || draft.detached === true) {
+      bound.push(draft)
+      continue
+    }
+    if (!args.daemonTools.has(draft.name) || draft.bootId !== undefined) {
+      bound.push(draft)
+      continue
+    }
+    await args.link.ready()
+    const bootId = args.link.bootId()
+    if (bootId === undefined) {
+      throw new RecordCorruptionError('the daemon link had no bootId after ready() resolved')
+    }
+    bound.push({ ...draft, bootId })
+  }
+  return bound
+}
+
 export const dispatchBootOf = async (args: {
   draft: Extract<AppendBody, { type: 'tool-dispatched' }>
   daemonTools: ReadonlySet<string>

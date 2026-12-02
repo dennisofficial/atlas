@@ -26,7 +26,7 @@ import { type PictureStore } from './record-pictures'
 import type { AttachmentCapture } from './record-captures'
 import { abortErrorOf, type AppendBody } from './append-drafts'
 import { RecordCorruptionError } from './append-drafts'
-import { ackRecordedDaemonResults } from './record-commit'
+import { ackRecordedDaemonResults, boundDaemonDraftsOf } from './record-commit'
 import { stoppedScopesOf, stopOwedDraftOf } from '../stop-debts'
 
 export { LeaseLostError, RecordCorruptionError }
@@ -227,7 +227,12 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     }
     for (;;) {
       await this.admit(args.signal)
-      const events = await this.enqueue(args)
+      const drafts = await boundDaemonDraftsOf({
+        drafts: args.drafts,
+        daemonTools: this.args.daemonTools,
+        link: this.args.remoteCalls,
+      })
+      const events = await this.enqueue({ ...args, drafts })
       if (events !== undefined) return events
     }
   }
