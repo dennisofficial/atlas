@@ -1,4 +1,4 @@
-import { EPodResizeProbe, type ESandboxType, type PodShape } from '@dltech/atlas-core'
+import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
@@ -31,14 +31,9 @@ import { agent37InstanceNameOf } from './agent37-instances'
 import type { Agent37SandboxProviderArgs } from './agent37-provider-args'
 import { seedFailedStartOf } from './agent37-provider-failure'
 import { liveAgent37Client, type Agent37Client } from './agent37-client'
+import { wakeErrorOf } from './agent37-wake'
+import { agent37WakeOf, type Agent37WakeWithin } from './agent37-wake-entry'
 import { startRetryCountingOf, wakeStagesOf } from './agent37-wake-stages'
-import {
-  agent37WakeClientOf,
-  agent37AbortedWakeOf,
-  wakeErrorOf,
-  wakeProgressOf,
-  type WakeProgress,
-} from './agent37-wake'
 
 export class Agent37SandboxProvider extends SandboxProvider {
   constructor(private readonly args: Agent37SandboxProviderArgs) {
@@ -97,46 +92,20 @@ export class Agent37SandboxProvider extends SandboxProvider {
     return this.args.wakeDeadlineMs ?? WAKE_DEADLINE_MS
   }
 
-  async wake(args: {
-    target: SandboxTarget
-    signal: AbortSignal
-    vcpus?: number | undefined
-    memoryGb?: number | undefined
-    diskGb?: number | undefined
-    sandboxType?: ESandboxType | undefined
-  }): Promise<DaemonEndpoint> {
-    const signal = AbortSignal.any([AbortSignal.timeout(this.wakeDeadlineMs), args.signal])
-    const progress = wakeProgressOf()
-    const now = this.args.monotonicNow ?? (() => performance.now())
-    const startedAt = now()
-    const client =
-      this.args.client ??
-      agent37WakeClientOf({
-        apiKey: args.target.credentials.apiKey,
-        signal,
-        progress,
-        fetch: this.args.fetch,
-        retry: this.args.retry,
-      })
-    const waking = this.wakeWithin({ ...args, signal, client, progress, startedAt })
-    waking.catch(() => undefined)
-    return Promise.race([
-      waking,
-      agent37AbortedWakeOf({
-        signal,
-        caller: args.signal,
-        progress,
-        elapsedMs: () => now() - startedAt,
-      }),
-    ])
+  async wake(args: Parameters<SandboxProvider['wake']>[0]): Promise<DaemonEndpoint> {
+    return await agent37WakeOf({
+      wakeArgs: args,
+      ...(this.args.client === undefined ? {} : { client: this.args.client }),
+      fetch: this.args.fetch,
+      retry: this.args.retry,
+      deadlineMs: this.wakeDeadlineMs,
+      ...(this.args.monotonicNow === undefined ? {} : { monotonicNow: this.args.monotonicNow }),
+      within: (within) => this.wakeWithin({ ...args, ...within }),
+    })
   }
 
   private async wakeWithin(
-    args: Parameters<SandboxProvider['wake']>[0] & {
-      client: Agent37Client
-      progress: WakeProgress
-      startedAt: number
-    },
+    args: Parameters<SandboxProvider['wake']>[0] & Agent37WakeWithin,
   ): Promise<DaemonEndpoint> {
     const sessionId = args.target.sandboxSessionId
     const { progress } = args

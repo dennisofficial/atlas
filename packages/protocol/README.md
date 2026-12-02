@@ -116,9 +116,12 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 - `sessionListInputSchema`, `sessionSummarySchema`, `sessionListOutputSchema`: the session list.
 - `sessionCreateInputSchema`, `sessionPostInputSchema`, `sessionEventsInputSchema`,
-  `sessionEventsOutputSchema`: create a session, post a message and read its events.
+  `sessionEventsOutputSchema`: create a session, post a message and read its events. A create may
+  carry `sandboxType`, the pod's Agent37 instance type; when it is absent the server resolves the
+  layered default.
 - `sessionViewInputSchema`, `sessionViewOutputSchema`: the status, context meter, spend, checkouts
-  and linked pull requests of one session.
+  and linked pull requests of one session. The status carries `pod.sandboxType`, the instance type
+  the pod runs on; a status without it is a `vm` pod.
 - `sessionWithdrawInputSchema`, `sessionRetryInputSchema`, `sessionStopInputSchema`,
   `sessionCommandInputSchema`, `sessionCommandsOutputSchema`: withdraw a queued message, retry,
   stop, run a command and list the commands.
