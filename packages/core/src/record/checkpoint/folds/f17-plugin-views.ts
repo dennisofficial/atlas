@@ -5,8 +5,11 @@ export type PluginViewsFold = Readonly<Record<string, unknown>>
 
 export const initial: PluginViewsFold = {}
 
-const seesOf = (args: { view: PluginViewFold; input: StepInput }): boolean =>
-  args.view.events === EPluginViewEvents.Visible ? args.input.visible : isCached(args.input)
+const seesOf = (args: { view: PluginViewFold; input: StepInput }): boolean => {
+  if (args.view.events === EPluginViewEvents.Visible) return args.input.visible
+  if (args.view.events === EPluginViewEvents.Surviving) return args.input.surviving
+  return isCached(args.input)
+}
 
 export const step = (args: {
   bag: PluginViewsFold

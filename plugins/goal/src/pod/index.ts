@@ -4,7 +4,7 @@ import { EMPTY_POD, type PodSlot } from '@dltech/atlas-plugin-sdk'
 import { goal } from '../core/commands'
 import { continuationDraftsOf } from '../core/continuation'
 import { GOAL_VIEW, type OpenGoal } from '../core/view'
-import { goalHandler } from './command'
+import { goalHandlerOf } from './command'
 import { GOAL_COMPLETE_TOOL, GoalCompleteTool } from './complete-tool'
 
 export { GOAL_COMPLETE_TOOL, GoalCompleteTool } from './complete-tool'
@@ -28,7 +28,8 @@ export const goalPod: PodSlot = {
       },
     ],
   }),
-  commands: () => new Map([[goal.inboxKind, goalHandler]]),
+  commands: (ctx) =>
+    new Map([[goal.inboxKind, goalHandlerOf(() => ctx.view<OpenGoal | null>(GOAL_VIEW))]]),
   childDeny: [GOAL_COMPLETE_TOOL],
   prompts: [],
 }

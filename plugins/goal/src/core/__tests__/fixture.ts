@@ -2,7 +2,7 @@ import {
   toEventId,
   toRunId,
   toThreadId,
-  type PluginEventBody,
+  type RecordEventBody,
   type RecordEvent,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -12,7 +12,7 @@ export const OTHER_THREAD = toThreadId('t-other')
 
 let nextSeq = 0
 
-export const recordOf = <TBody extends PluginEventBody>(
+export const recordOf = <TBody extends RecordEventBody>(
   body: TBody,
   threadId: ThreadId = MAIN_THREAD,
 ): RecordEvent => {

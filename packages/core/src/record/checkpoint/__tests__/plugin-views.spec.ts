@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import type { RecordEvent } from '../../event'
 import { EPluginViewEvents, pluginViewOf, UnknownPluginViewError } from '../../views/plugin-view'
 import type { PluginViewFold } from '../../views/plugin-view'
-import { EMPTY_VISIBILITY, isVisible, stepVisibility } from '../../visibility'
+import { EMPTY_VISIBILITY, isSurviving, isVisible, stepVisibility } from '../../visibility'
 import { decodeHostState, encodeHostState } from '../codec'
 import { foldHostState, initialHostState, type HostState } from '../host-state'
 import { foldKeyOf } from '../key'
@@ -24,7 +24,14 @@ const visibleCounts: PluginViewFold<Readonly<Record<string, number>>> = {
     event.type === 'turn-ended' ? state : { ...state, [event.type]: (state[event.type] ?? 0) + 1 },
 }
 
-const VIEWS = [typeCounts, visibleCounts]
+const survivingCounts: PluginViewFold<Readonly<Record<string, number>>> = {
+  name: 'surviving-counts',
+  initial: {},
+  events: EPluginViewEvents.Surviving,
+  fold: (state, event) => ({ ...state, [event.type]: (state[event.type] ?? 0) + 1 }),
+}
+
+const VIEWS = [typeCounts, visibleCounts, survivingCounts]
 
 const countsOf = (events: readonly RecordEvent[]): Record<string, number> => {
   const counts: Record<string, number> = {}
@@ -43,6 +50,11 @@ const cachedOf = (log: readonly RecordEvent[]): RecordEvent[] => {
 const visibleOf = (log: readonly RecordEvent[]): RecordEvent[] => {
   const visibility = finalVisibility(log)
   return log.filter((event) => event.type !== 'turn-ended' && isVisible(visibility, event))
+}
+
+const survivingOf = (log: readonly RecordEvent[]): RecordEvent[] => {
+  const visibility = finalVisibility(log)
+  return log.filter((event) => isSurviving(visibility, event))
 }
 
 const foldOf = (log: readonly RecordEvent[]): HostState =>
@@ -72,6 +84,11 @@ describe('F17 plugin views', () => {
     it(`folds a visible view as the visible events only, seed ${seed}`, () => {
       const log = generateLog({ seed, turns: 12, edits: true })
       expect(foldOf(log).pluginViews['visible-counts']).toEqual(countsOf(visibleOf(log)))
+    })
+
+    it(`folds a surviving view as every event no rewind dropped, seed ${seed}`, () => {
+      const log = generateLog({ seed, turns: 12, edits: true })
+      expect(foldOf(log).pluginViews['surviving-counts']).toEqual(countsOf(survivingOf(log)))
     })
 
     it(`resumes from a stored prefix as in one pass, seed ${seed}`, () => {

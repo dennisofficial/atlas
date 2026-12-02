@@ -1,4 +1,9 @@
-import type { PluginViewFold, RecordEvent, ThreadId } from '@dltech/atlas-core'
+import {
+  EPluginViewEvents,
+  type PluginViewFold,
+  type RecordEvent,
+  type ThreadId,
+} from '@dltech/atlas-core'
 
 export const GOAL_VIEW = 'goal'
 
@@ -20,4 +25,5 @@ export const goalView: PluginViewFold<OpenGoal | null> = {
   name: GOAL_VIEW,
   initial: null,
   fold: foldOpenGoal,
+  events: EPluginViewEvents.Surviving,
 }

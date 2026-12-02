@@ -5,7 +5,8 @@ import type { EventDraft, PluginEventBody, RecordBody, RecordEvent } from '@dlte
 
 import { GOAL_SET_LABEL, GOAL_NUDGE_STEPS, goalNudgeText } from '../../core/continuation'
 import { MAIN_THREAD, recordOf } from '../../core/__tests__/fixture'
-import { REFUSAL_NO_GOAL, goalHandler } from '../command'
+import { openGoalOf } from '../../core/view'
+import { REFUSAL_NO_GOAL, goalHandlerOf } from '../command'
 
 type Appended = EventDraft | RecordBody | PluginEventBody
 
@@ -16,14 +17,14 @@ const run = async (args: { args: unknown; log?: readonly RecordEvent[] | undefin
     sessionId: 'ses_1',
     inboxId: 7,
     visibleEvents: () => [],
-    logEvents: () => args.log ?? [],
+    logEvents: () => [],
     runningChildren: () => 0,
     append: async (drafts) => {
       appended.push(...drafts)
     },
     log: () => undefined,
   }
-  const result = await goalHandler(context)
+  const result = await goalHandlerOf(() => openGoalOf(args.log ?? []))(context)
   return { result, appended }
 }
 
