@@ -19,6 +19,8 @@ export const CALL_ID = 'c1'
 export const INSTANCE_FILE = 'instance-id'
 export const SETUP_SCRIPT = 'echo run >> setup-runs; echo ready'
 export const SETUP_RUNS = 'setup-runs'
+export const HOST_A_TEXT = 'host a finished'
+export const HOST_B_TEXT = 'host b finished'
 
 export const requestsOf = (name: string) => {
   const file = requestsFileOf(name)
@@ -43,7 +45,30 @@ export const scriptOf = (args: { ctx: HandoffContext; finished: string }) => [
 ]
 
 export const callRowsOf = async (ctx: HandoffContext, type: string) =>
-  (await ctx.events()).filter((row) => row.type === type && callIdOf(row) === CALL_ID)
+  (await ctx.record()).filter((row) => row.type === type && callIdOf(row) === CALL_ID)
+
+export const expectTurnRunsWhileTheWakeHolds = async (args: {
+  ctx: HandoffContext
+  requestsFile: string
+}): Promise<void> => {
+  expect(
+    modelRequestsOf({ file: args.requestsFile, sessionId: args.ctx.sessionId }),
+  ).toBeGreaterThan(0)
+  expect(await callRowsOf(args.ctx, 'tool-called')).toHaveLength(1)
+  expect(await callRowsOf(args.ctx, 'tool-dispatched')).toHaveLength(0)
+  expect(await callRowsOf(args.ctx, 'tool-result')).toHaveLength(0)
+}
+
+export const expectWorkStillHeld = async (ctx: HandoffContext): Promise<void> => {
+  expect(await callRowsOf(ctx, 'tool-dispatched')).toHaveLength(0)
+  expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(0)
+}
+
+export const expectOneDispatch = async (ctx: HandoffContext): Promise<void> => {
+  expect(await callRowsOf(ctx, 'tool-called')).toHaveLength(1)
+  expect(await callRowsOf(ctx, 'tool-dispatched')).toHaveLength(1)
+  expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(1)
+}
 
 export const waitForOneDoneResult = async (ctx: HandoffContext): Promise<void> =>
   waitUntil({
@@ -76,7 +101,7 @@ export const startHostAWaking = async (args: {
     daemonUrl: ctx.daemon.url,
     workspace: ctx.workspace,
     knobs: args.knobs,
-    scripts: { [ctx.sessionId]: scriptOf({ ctx, finished: 'host a finished' }) },
+    scripts: { [ctx.sessionId]: scriptOf({ ctx, finished: HOST_A_TEXT }) },
     setupScript: SETUP_SCRIPT,
   })
   await ctx.rig.claim({ sessionId: ctx.sessionId, label: 'host-a', timeoutMs: 30_000 })
@@ -85,7 +110,7 @@ export const startHostAWaking = async (args: {
     what: 'host A to announce the wake it is waiting on',
     states: [ESandboxWakeState.Waking],
   })
-  expect(modelRequestsOf({ file: args.requestsFile, sessionId: ctx.sessionId })).toBe(0)
+  await expectTurnRunsWhileTheWakeHolds({ ctx, requestsFile: args.requestsFile })
   return hostA
 }
 

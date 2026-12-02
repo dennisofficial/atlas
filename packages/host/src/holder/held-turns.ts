@@ -16,8 +16,8 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { drainInputBeforeWake, type DrainInput } from './held-early-intake'
 import { notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
+import { abandonTurnWake, startTurnWake, type SettledWake, type TurnWake } from './held-turn-wake'
 import { EWakeWait, wakeEndingOf } from './held-wake'
-import { awaitWakeWithSpan } from './wake-wait-span'
 import type { SessionRuntime } from './ports'
 import { turnEndDraftsFrom } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
@@ -76,10 +76,12 @@ export class HeldTurns {
     drainInput?: DrainInput | undefined
   }): Promise<void> {
     this.turnAborted = ETurnAborted.Other
-    this.turnAbort = new AbortController()
+    const turnAbort = new AbortController()
+    this.turnAbort = turnAbort
     this.turnRunning = true
     let turnId: string | undefined
     let started: StartedTurn | undefined
+    let wake: TurnWake | undefined
     try {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
@@ -91,40 +93,43 @@ export class HeldTurns {
         turnStarted: started.recorded,
         log: this.deps.log,
       })
-      const woke = await awaitWakeWithSpan({
-        sessionId: this.deps.sessionId,
-        threadId: args.threadId,
-        trace: args.runtime?.trace,
-        watch: args.runtime?.sandboxWake,
-        gate: args.runtime?.workspaceGate,
-        signal: this.turnAbort.signal,
-        timers: this.deps.timers,
-        ids: this.deps.ids,
-        inboxHead: args.inboxHead,
-        append: (drafts) => this.appendQuietly({ record: args.record, drafts }),
-        log: this.deps.log,
+      wake = startTurnWake({
+        wake: {
+          sessionId: this.deps.sessionId,
+          threadId: args.threadId,
+          trace: args.runtime?.trace,
+          watch: args.runtime?.sandboxWake,
+          gate: args.runtime?.workspaceGate,
+          signal: turnAbort.signal,
+          timers: this.deps.timers,
+          ids: this.deps.ids,
+          inboxHead: args.inboxHead,
+          append: (drafts) => this.appendQuietly({ record: args.record, drafts }),
+          log: this.deps.log,
+        },
+        abortTurn: (reason) => this.abortForWake({ turn: turnAbort, reason }),
       })
-      if (woke.state !== EWakeWait.Ready) {
-        await started.recorded
-        await this.endTurn({
-          record: args.record,
-          turnId,
-          ending: wakeEndingOf({
-            woke,
-            aborted: this.turnAborted,
-            runId: this.deps.ids.nextRunId(),
-          }),
-        })
-        return
+      if (!wake.inFlight) {
+        const woke = await wake.settled
+        if (woke.state !== EWakeWait.Ready) {
+          await started.recorded
+          await this.endTurn({ record: args.record, turnId, ending: this.wakeEndingOf(woke) })
+          return
+        }
       }
       const run = {
         threadId: args.threadId,
-        signal: this.turnAbort.signal,
+        signal: turnAbort.signal,
         pause: args.pause,
         ...(args.queuedAt === undefined ? {} : { queuedAt: args.queuedAt }),
       }
       const outcome = args.resume ? await args.runner.resume(run) : await args.runner.runTurn(run)
       await started.recorded
+      const woke = await wake.settled
+      if (woke.state === EWakeWait.Failed) {
+        await this.endTurn({ record: args.record, turnId, ending: this.wakeEndingOf(woke) })
+        return
+      }
       await this.endTurn({
         record: args.record,
         turnId,
@@ -141,6 +146,7 @@ export class HeldTurns {
     } catch (error) {
       if (turnId !== undefined) {
         await started?.recorded
+        await abandonTurnWake({ wake, turn: turnAbort })
         await this.endTurn({ record: args.record, turnId, ending: FAILED_BY_HOST })
       }
       throw error
@@ -149,6 +155,16 @@ export class HeldTurns {
       this.turnRunning = false
       this.turnAbort = undefined
     }
+  }
+
+  private abortForWake(args: { turn: AbortController; reason: string }): void {
+    if (this.turnAbort !== args.turn) return
+    if (args.turn.signal.aborted) return
+    this.abort(args.reason)
+  }
+
+  private wakeEndingOf(woke: SettledWake): TurnEnding | null {
+    return wakeEndingOf({ woke, aborted: this.turnAborted, runId: this.deps.ids.nextRunId() })
   }
 
   private async appendQuietly(args: {

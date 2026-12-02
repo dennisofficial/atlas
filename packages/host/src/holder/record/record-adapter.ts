@@ -1,7 +1,6 @@
 import {
   chainEvents,
   projectedEvents,
-  toLoopEvent,
   type Event,
   type FactRecord,
   type LoopState,
@@ -18,15 +17,15 @@ import type { HostTimers } from '../ports'
 import { AppendRetry } from './append-retry'
 import { prepareBatch } from './record-batch'
 import { LeaseLostError } from './lease-lost-error'
-import { postedInputAtsOf, bytesOf } from './record-adapter-parts'
+import { committedLoopEventsOf, postedInputAtsOf, bytesOf } from './record-adapter-parts'
 import { CheckpointWriter, ECheckpointReason } from './checkpoint-writer'
 import { RecordCache } from './record-cache'
 import { factsOfKindIn } from './record-facts'
 import { type PictureStore } from './record-pictures'
 import type { AttachmentCapture } from './record-captures'
-import { abortErrorOf, type AppendBody } from './append-drafts'
-import { RecordCorruptionError } from './append-drafts'
-import { ackRecordedDaemonResults } from './record-commit'
+import { RecordCorruptionError, type AppendBody } from './append-drafts'
+import { ackRecordedDaemonResults, boundDaemonDraftsOf, hasDaemonDispatchOf } from './record-commit'
+import { admitAppend } from './record-admit'
 import { stoppedScopesOf, stopOwedDraftOf } from '../stop-debts'
 
 export { LeaseLostError, RecordCorruptionError }
@@ -222,22 +221,25 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   }
 
   private async gatedAppend(args: AppendArgs): Promise<Event[]> {
-    if (!args.drafts.some((draft) => this.isDaemonDispatch(draft))) {
+    if (!hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })) {
       return (await this.enqueue(args)) ?? []
     }
     for (;;) {
       await this.admit(args.signal)
-      const events = await this.enqueue(args)
+      const drafts = await boundDaemonDraftsOf({
+        drafts: args.drafts,
+        daemonTools: this.args.daemonTools,
+        link: this.args.remoteCalls,
+        signal: args.signal,
+      })
+      await this.admit(args.signal)
+      const events = await this.enqueue({ ...args, drafts })
       if (events !== undefined) return events
     }
   }
 
-  private async admit(signal: AbortSignal | undefined): Promise<void> {
-    await this.args.remoteCalls.awaitResize({ signal })
-    if (this.fenced) {
-      throw new LeaseLostError('the holder self-fenced; no append is attempted', 'self-fenced')
-    }
-    if (signal?.aborted === true) throw abortErrorOf(signal)
+  private admit(signal: AbortSignal | undefined): Promise<void> {
+    return admitAppend({ remoteCalls: this.args.remoteCalls, fenced: () => this.fenced, signal })
   }
 
   private enqueue(args: AppendArgs): Promise<Event[] | undefined> {
@@ -248,19 +250,11 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     return this.args.remoteCalls.resizeHeld() !== undefined
   }
 
-  private isDaemonDispatch(draft: AppendBody): boolean {
-    return (
-      draft.type === 'tool-dispatched' &&
-      draft.detached !== true &&
-      this.args.daemonTools.has(draft.name)
-    )
-  }
-
   private async appendSerial(args: AppendArgs): Promise<Event[] | undefined> {
     if (this.fenced) {
       throw new LeaseLostError('the holder self-fenced; no append is attempted', 'self-fenced')
     }
-    const gated = args.drafts.some((draft) => this.isDaemonDispatch(draft))
+    const gated = hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })
     if (gated && this.resizeHeld()) return undefined
     const { bodies, blobs, resolved, ackDaemons } = await prepareBatch({
       drafts: args.drafts,
@@ -290,11 +284,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     this.writer.onCommitted({ events: events.length, bytes: bytesOf(events) })
     const first = events[0]
     if (first === undefined) return []
-    const committed: Event[] = []
-    for (const event of this.cache.tail(first.seq - 1)) {
-      const loop = toLoopEvent({ event: this.cache.resolvedEvent(event) })
-      if (loop !== undefined) committed.push(loop)
-    }
+    const committed = committedLoopEventsOf({ cache: this.cache, afterSeq: first.seq - 1 })
     this.noteStep(committed)
     return committed
   }

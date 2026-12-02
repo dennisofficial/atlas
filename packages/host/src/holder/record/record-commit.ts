@@ -3,7 +3,7 @@ import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { markDispatched, scopeKeyOf } from '../../calls/call-scope'
 import type { RemoteCalls } from '../../calls/remote-calls'
-import { RecordCorruptionError, type AppendBody } from './append-drafts'
+import { abortErrorOf, RecordCorruptionError, type AppendBody } from './append-drafts'
 import type { RecordCache } from './record-cache'
 
 export const ackDaemonScope = async (args: {
@@ -87,6 +87,77 @@ export type DispatchBootLink = {
   ready(): Promise<unknown>
 }
 
+export const hasDaemonDispatchOf = (args: {
+  drafts: readonly AppendBody[]
+  daemonTools: ReadonlySet<string>
+}): boolean =>
+  args.drafts.some(
+    (draft) =>
+      draft.type === 'tool-dispatched' &&
+      draft.detached !== true &&
+      args.daemonTools.has(draft.name),
+  )
+
+const readyOrAbort = async (args: {
+  link: DispatchBootLink
+  signal?: AbortSignal | undefined
+}): Promise<void> => {
+  const { signal } = args
+  if (signal === undefined) {
+    await args.link.ready()
+    return
+  }
+  if (signal.aborted) throw abortErrorOf(signal)
+  await new Promise<void>((resolve, reject) => {
+    const handleAbort = (): void => reject(abortErrorOf(signal))
+    signal.addEventListener('abort', handleAbort, { once: true })
+    void args.link.ready().then(
+      () => {
+        signal.removeEventListener('abort', handleAbort)
+        resolve()
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', handleAbort)
+        reject(error)
+      },
+    )
+  })
+}
+
+const boundBootOf = async (args: {
+  link: DispatchBootLink
+  signal?: AbortSignal | undefined
+}): Promise<string> => {
+  await readyOrAbort(args)
+  const bootId = args.link.bootId()
+  if (bootId === undefined) {
+    throw new RecordCorruptionError('the daemon link had no bootId after ready() resolved')
+  }
+  return bootId
+}
+
+export const boundDaemonDraftsOf = async (args: {
+  drafts: readonly AppendBody[]
+  daemonTools: ReadonlySet<string>
+  link: DispatchBootLink
+  signal?: AbortSignal | undefined
+}): Promise<readonly AppendBody[]> => {
+  const bound: AppendBody[] = []
+  for (const draft of args.drafts) {
+    if (draft.type !== 'tool-dispatched' || draft.detached === true) {
+      bound.push(draft)
+      continue
+    }
+    if (!args.daemonTools.has(draft.name) || draft.bootId !== undefined) {
+      bound.push(draft)
+      continue
+    }
+    const bootId = await boundBootOf({ link: args.link, signal: args.signal })
+    bound.push({ ...draft, bootId })
+  }
+  return bound
+}
+
 export const dispatchBootOf = async (args: {
   draft: Extract<AppendBody, { type: 'tool-dispatched' }>
   daemonTools: ReadonlySet<string>
@@ -96,12 +167,7 @@ export const dispatchBootOf = async (args: {
   if (!args.daemonTools.has(args.draft.name)) {
     return args.link.linked() ? args.link.bootId() : undefined
   }
-  await args.link.ready()
-  const bootId = args.link.bootId()
-  if (bootId === undefined) {
-    throw new RecordCorruptionError('the daemon link had no bootId after ready() resolved')
-  }
-  return bootId
+  return await boundBootOf({ link: args.link })
 }
 
 export const resyncHead = async (

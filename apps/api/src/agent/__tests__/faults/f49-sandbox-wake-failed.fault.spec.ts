@@ -67,7 +67,7 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
         what: 'the wake to be announced',
         check: async () => sandboxWakesOf(await recordOf()).length === 1,
       })
-      expect(recordedRequestsOf(requests)).toHaveLength(0)
+      expect(recordedRequestsOf(requests)).toHaveLength(1)
 
       writeFileSync(gate, `${WAKE_GATE_FAIL_PREFIX} ${REASON}`)
       await waitUntil({
@@ -94,7 +94,7 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
         by: ETurnEndedBy.Host,
       })
       const failedTurn = events.slice(0, firstEnd)
-      expect(failedTurn.some((event) => event.type === 'assistant-said')).toBe(false)
+      expect(failedTurn.filter((event) => event.type === 'assistant-said')).toHaveLength(1)
       expect(failedTurn.filter((event) => event.type === 'sandbox-wake-ended')).toHaveLength(1)
       expect(ended[0]).toMatchObject({ inboxHead: expect.any(Number) })
 
@@ -106,7 +106,7 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
       expect(quiet.filter((event) => event.type === 'turn-ended')).toHaveLength(
         WAKE_FAILURES_BEFORE_HOLD,
       )
-      expect(recordedRequestsOf(requests)).toHaveLength(0)
+      expect(recordedRequestsOf(requests)).toHaveLength(1)
 
       rmSync(gate)
       await rig.plane.post({
@@ -121,7 +121,7 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
           sandboxWakesOf(await recordOf()).length === WAKE_FAILURES_BEFORE_HOLD + 1,
         timeoutMs: 60_000,
       })
-      expect(recordedRequestsOf(requests)).toHaveLength(0)
+      expect(recordedRequestsOf(requests)).toHaveLength(2)
 
       writeFileSync(gate, 'go')
       await waitUntil({
@@ -142,9 +142,14 @@ describe.skipIf(REDIS_URL === undefined)('F49 a sandbox wake that fails ends the
       expect(after.filter((event) => event.type === 'turn-ended').at(-1)).toMatchObject({
         outcome: ETurnOutcome.Completed,
       })
+      expect(
+        after.filter(
+          (event) => event.type === 'turn-ended' && event.outcome === ETurnOutcome.Completed,
+        ),
+      ).toHaveLength(1)
       const modelRequests = recordedRequestsOf(requests)
-      expect(modelRequests).toHaveLength(1)
-      const prompt = JSON.stringify(modelRequests[0]?.assembled.messages)
+      expect(modelRequests).toHaveLength(2)
+      const prompt = JSON.stringify(modelRequests.at(-1)?.assembled.messages)
       expect(prompt).toContain('answer once the sandbox is up')
       expect(prompt).toContain(SECOND_MESSAGE)
     } finally {

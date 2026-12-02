@@ -13,7 +13,6 @@ import {
   expectEpochsOrdered,
   expectOneResultPerDispatch,
   isDoneResult,
-  readEvents,
 } from './fault-support'
 import { modelRequestsOf, requestsFileOf, WAKE_GATE, wakeKnobsOf } from './sandbox-wake-support'
 
@@ -54,8 +53,15 @@ describe.skipIf(REDIS_URL === undefined)(
           { text: finished },
         ],
       })
-      const recordOf = async (): Promise<RecordEvent[]> =>
-        (await readEvents({ plane: rig.plane, threadId })).map((row) => row.event as RecordEvent)
+      const recordOf = async (): Promise<RecordEvent[]> => {
+        const page = await rig.plane.readEvents({
+          threadId,
+          afterSeq: 0,
+          limit: 1_000,
+          visible: false,
+        })
+        return page.events.map((row) => row as RecordEvent)
+      }
       const wakeStates = async (): Promise<ESandboxWakeState[]> =>
         sandboxWakesOf(await recordOf()).map((wake) => wake.state)
       const modelCalls = (): number => modelRequestsOf({ file: requests, sessionId })
@@ -73,11 +79,13 @@ describe.skipIf(REDIS_URL === undefined)(
           what: 'host A to announce the wake it is waiting on',
           check: async () => (await wakeStates()).join() === ESandboxWakeState.Waking,
         })
-        expect(modelCalls()).toBe(0)
+        expect(modelCalls()).toBe(1)
         expect(daemon.proxy.connections()).toBe(0)
 
         const waiting = await recordOf()
-        expect(waiting.some((event) => event.type === 'tool-called')).toBe(false)
+        expect(waiting.filter((event) => event.type === 'tool-called')).toHaveLength(1)
+        expect(waiting.some((event) => event.type === 'tool-dispatched')).toBe(false)
+        expect(waiting.some((event) => event.type === 'tool-result')).toBe(false)
         expect(waiting.some((event) => event.type === 'turn-ended')).toBe(false)
 
         const preKill = await rig.plane.currentLease({ sessionId })
@@ -91,7 +99,7 @@ describe.skipIf(REDIS_URL === undefined)(
           daemonUrl: daemon.url,
           workspace: root,
           knobs,
-          scripts: script('host b finished'),
+          scripts: { [sessionId]: [{ text: 'host b finished' }] },
         })
         await rig.claim({ sessionId, label: 'host-b', timeoutMs: 30_000 })
         await waitUntil({
@@ -101,8 +109,10 @@ describe.skipIf(REDIS_URL === undefined)(
             [ESandboxWakeState.Interrupted, ESandboxWakeState.Waking].join(),
           timeoutMs: 60_000,
         })
-        expect(modelCalls()).toBe(0)
-        expect((await recordOf()).some((event) => event.type === 'tool-called')).toBe(false)
+        expect(modelCalls()).toBe(1)
+        const takenOver = await recordOf()
+        expect(takenOver.some((event) => event.type === 'tool-dispatched')).toBe(false)
+        expect(takenOver.some((event) => event.type === 'tool-result')).toBe(false)
 
         writeFileSync(join(root, WAKE_GATE), 'go')
         const events = await rig
@@ -130,6 +140,17 @@ describe.skipIf(REDIS_URL === undefined)(
         ).toHaveLength(1)
         expect(events.filter((row) => callIdOf(row) === 'c1' && isDoneResult(row))).toHaveLength(1)
         expect(modelCalls()).toBe(2)
+        const final = await recordOf()
+        expect(final.filter((event) => event.type === 'tool-called')).toHaveLength(1)
+        expect(final.filter((event) => event.type === 'tool-dispatched')).toHaveLength(1)
+        expect(final.filter((event) => event.type === 'tool-result')).toHaveLength(1)
+        expect(
+          events.filter(
+            (row) =>
+              row.type === 'assistant-said' &&
+              JSON.stringify(row.event).includes('host a finished'),
+          ),
+        ).toHaveLength(0)
 
         const runs = readFileSync(runsFile, 'utf8').trim().split('\n')
         expect(runs).toEqual(['run'])

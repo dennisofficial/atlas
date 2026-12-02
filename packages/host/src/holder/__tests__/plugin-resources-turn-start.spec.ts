@@ -152,6 +152,32 @@ describe('the turn starts from recorded plugin resources', () => {
     expect(textAt({ assembled: first, source: 'skills' })).toBe('one')
   }, 10_000)
 
+  it('returns at once with a waking workspace when every resource is recorded', async () => {
+    const loads: string[] = []
+    const skills = watchedOf({
+      name: 'skills',
+      root: agentsRootOf(DIRECTORY),
+      loads,
+      value: () => 'one',
+    })
+    const turn = rig({ resources: [skills] })
+    await turn.run()
+    turn.daemon.seqs.set(watchIdOf({ roots: [agentsRootOf(DIRECTORY)] }), 1)
+    turn.setPodReady(false)
+    turn.calls.length = 0
+
+    const mishaps: string[] = []
+    const chain = chainOf({ sync: turn.sync, mishaps, steps: [] })
+
+    const started = Date.now()
+    await chain.beforeTurn({ threadId: THREAD, projectDirectory: DIRECTORY })
+    const hookMs = Date.now() - started
+
+    expect(mishaps).toEqual([])
+    expect(hookMs).toBeLessThan(BUDGET_MS)
+    expect(turn.calls).toEqual([])
+  }, 10_000)
+
   it('appends each resource as its own load settles', async () => {
     const resources = [memoryIndexOf(), instructionsOf(LOAD_MS)]
     const turn = rig({ resources })

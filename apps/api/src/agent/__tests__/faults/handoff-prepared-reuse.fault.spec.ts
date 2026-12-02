@@ -3,12 +3,13 @@ import { expect } from 'bun:test'
 import { describeHandoff, type HandoffContext } from '../../testing/handoff-suite'
 import type { HostProcess } from '../../testing/fault-rig'
 import {
-  callRowsOf,
+  expectOneDispatch,
+  expectWorkStillHeld,
+  HOST_B_TEXT,
   preparedInstancesOf,
   recordedEventsOf,
   releaseGate,
   requestsOf,
-  scriptOf,
   SETUP_RUNS,
   startHostAWaking,
   waitForOneDoneResult,
@@ -33,8 +34,8 @@ describeHandoff({
   setupScript: 'echo run >> setup-runs; echo ready',
   knobs: KNOBS,
 
-  takeOverScripts({ sessionId, ctx }) {
-    return { [sessionId]: scriptOf({ ctx, finished: 'host b finished' }) }
+  takeOverScripts({ sessionId }) {
+    return { [sessionId]: [{ text: HOST_B_TEXT }] }
   },
 
   async start(ctx): Promise<HostProcess> {
@@ -43,6 +44,7 @@ describeHandoff({
 
   async inFlight(ctx) {
     await waitForRestartedWake(ctx)
+    await expectWorkStillHeld(ctx)
     await expectNoSetup(ctx)
   },
 
@@ -52,8 +54,7 @@ describeHandoff({
 
   async settled(ctx) {
     await waitForOneDoneResult(ctx)
-    expect(await callRowsOf(ctx, 'tool-called')).toHaveLength(1)
-    expect(await callRowsOf(ctx, 'tool-result')).toHaveLength(1)
+    await expectOneDispatch(ctx)
     await expectNoSetup(ctx)
     expect(await preparedInstancesOf(ctx)).toEqual([INSTANCE])
   },

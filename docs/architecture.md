@@ -513,15 +513,20 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   runtime the `fact-recorded` versions (`cloud-sync:files`, `cloud-sync:signing`) and a flag for the pod
   being ready. When the pod is ready and a version differs, the runtime mounts the files or rewrites the key
   files once, and the host records the new version (the files fact also holds the mount outcomes). A full
-  prepare records both versions after it mounts, so the first turn does nothing. When the pod is not ready,
-  nothing is pushed, and the next turn tries again. A removed mount stays on the pod: a push only writes.
+  prepare records both versions after it mounts, so the first turn does nothing. When the turn starts
+  while the sandbox is still waking, the host pushes once the workspace gate prepares, in the background,
+  so a Cloud change made while the sandbox slept does not lag a turn. When the pod is not ready for another
+  reason, nothing is pushed, and the next turn tries again. A removed mount stays on the pod: a push only writes.
   The access notice reads its mount outcomes from the recorded fact, so a new host needs no pod call.
   A tool that declares `Files` or `Signing` in `cloudSettingsChangedBy` (`cloud_config` for file mounts)
   runs the same push in an awaited `after-tool` hook, so the change reaches the pod before its result returns.
-- **Session prepared before: a sleeping sandbox is waited for in the open.** A session whose record
+- **Session prepared before: a turn starts while a sleeping sandbox wakes.** A session whose record
   holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
-  lease. When the turn starts and the wake is still in flight, the host waits on the workspace gate before
-  the first model call. A wake that is still running after two seconds is recorded as
+  lease. When the turn starts and the wake is still in flight, the turn runs at once: only a call into the pod
+  (a tool, a resource load) waits on the workspace gate, so the first model call does not wait for the wake.
+  The turn end still waits for the wake, so the wake is recorded inside the turn it belongs to. A gate that
+  already failed when the turn starts runs no model call and ends the turn as failed at once. A wake that is
+  still running after two seconds is recorded as
   `sandbox-wake-started{wakeId, provider, instanceId, wakeStartedAt, sleptForMs}`, and `sandbox-wake-ended{wakeId, outcome, durationMs}`
   closes it, so clients count "Waking sandbox… N s" from that start and then show "Woke sandbox in N s". `sleptForMs` is how long
   the sandbox slept before this wake, read from the provider's own record (`slept_at`) while the pod is
@@ -531,8 +536,9 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   age rides on the wake's `pod_started` stages as `slept_for_ms`, so wake time can be charted against
   the sleep that preceded it. A quicker wake, or a pod that
   was already running, records nothing. The wait is bounded by the 5-minute wake deadline. A failed wake
-  records `sandbox-wake-ended{outcome: failed, reason, report}` and ends the turn as failed without a model
-  call. The report names the session, provider, instance, the sleep age, the start and end times, and the
+  aborts the turn, records `sandbox-wake-ended{outcome: failed, reason, report}` and ends that turn as
+  failed by the host, whatever the model had begun. The report names the session, provider, instance, the
+  sleep age, the start and end times, and the
   error, so the operator can forward it. A newer message retries a failed wake. A host that dies mid-wake leaves an
   unmatched start. The pure fold marks it interrupted, and the next holder records its own pair. Plugin
   resources (instructions, skills, MCP tools) come from the record and the pod watchers: the turn reloads
