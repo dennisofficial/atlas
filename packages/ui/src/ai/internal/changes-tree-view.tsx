@@ -77,7 +77,9 @@ function FolderRow(args: {
             className="size-3.5 shrink-0 text-muted-foreground"
           />
           <span className="min-w-0 flex-1 truncate text-foreground">{node.name}</span>
-          <Counts added={node.added} removed={node.removed} className="min-w-20 justify-end" />
+          {open ? null : (
+            <Counts added={node.added} removed={node.removed} className="min-w-20 justify-end" />
+          )}
         </button>
       </div>
     </li>
