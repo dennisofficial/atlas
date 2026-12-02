@@ -161,15 +161,19 @@ export function describeControlPlaneSpawnedArchive(params: ConformanceParams): v
       ).rejects.toThrow('unknown session no-caller')
     })
 
-    it('refuses a child that is still working', async () => {
+    it('archives a child that is still working, like the operator archive does', async () => {
       await spawn({ spawner: SESSION, sessionId: PEER })
       await startedTurn(PEER)
+      setNow(LATER)
 
       expect(await plane.archiveSpawned({ fromSessionId: SESSION, sessionId: PEER })).toEqual({
-        refused: `session ${PEER} is still working; message it with send_message or wait until it is idle`,
+        archived: true,
+        archivedAt: LATER,
+        already: false,
+        title: 'Peer session',
       })
-      expect(await archivedAtOf(PEER)).toBeNull()
-      expect(await recordsOf(PEER)).toEqual([])
+      expect(await archivedAtOf(PEER)).toBe(LATER)
+      expect(await recordsOf(PEER)).toHaveLength(1)
     })
 
     it('reports a repeat archive as already done and posts no second record', async () => {

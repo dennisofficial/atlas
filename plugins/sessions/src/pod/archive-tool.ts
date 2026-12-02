@@ -17,8 +17,9 @@ const inputSchema = z.strictObject({
 const description = [
   'Archive a session this session spawned, a teammate or a `spawn_session` session, once its work is',
   'done. For a teammate, archive it after its work is merged and verified. It is the same archive as',
-  'the operator’s button, so the operator can unarchive it. A session that is still working is',
-  'refused: message it with `send_message` or wait. Any session this one did not spawn is refused.',
+  'the operator’s button, so the operator can unarchive it. It archives a session that is still',
+  'working too, and stops its turn. Going idle never wakes you, so do not wait for that before you',
+  'archive. Any session this one did not spawn is refused.',
 ].join(' ')
 
 const modelTextOf = (args: { sessionId: string; already: boolean }): string =>
