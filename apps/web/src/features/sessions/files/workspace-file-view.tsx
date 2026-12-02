@@ -16,6 +16,7 @@ import { useWorkspaceFile } from '@/features/threads/data/use-workspace-file'
 
 import { podReady } from '../data/pod-attachment'
 import { usePodHold } from '../data/use-pod-hold'
+import { ESessionFileKind } from '../panel/context-viewer-state'
 import { useSessionPaneValue } from '../panel/pane-value'
 import { PathLabel } from './context-file-view'
 
@@ -29,7 +30,7 @@ export function WorkspaceFileView(props: {
   onClose: () => void
   source?: FileSource | null
 }) {
-  const { status } = useSessionPaneValue()
+  const { status, fileViewer } = useSessionPaneValue()
   const ready = podReady(status)
   const checkoutSource = useMemo(
     () => props.source ?? fileSource({ sessionId: props.sessionId, checkoutId: props.checkoutId }),
@@ -43,6 +44,8 @@ export function WorkspaceFileView(props: {
   const rendered = renderKind !== null && sourcePath !== props.path
   const handleViewChange = (next: EContextView) =>
     setSourcePath(next === EContextView.Source ? props.path : null)
+  const handleFileLink = (path: string) =>
+    fileViewer.open({ kind: ESessionFileKind.Workspace, checkoutId: props.checkoutId, path })
   const text = textOf(loaded)
 
   return (
@@ -70,6 +73,7 @@ export function WorkspaceFileView(props: {
           path={props.path}
           marks={lineMarksOf([])}
           rendered={rendered ? renderKind : null}
+          onFileLink={handleFileLink}
         />
       </div>
     </section>

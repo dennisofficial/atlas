@@ -40,10 +40,16 @@ const pathOf = (source: unknown): string | undefined => {
 export const localImagePathOf = pathOf
 export const localFilePathOf = pathOf
 
+export type LocalSourceKinds = {
+  images: boolean
+  links: boolean
+  cacheAllImages: boolean
+}
+
 type ExpandArgs = {
   node: MarkdownNode
   definitions: ReadonlyMap<string, string>
-  cacheAllImages: boolean
+  kinds: LocalSourceKinds
 }
 
 const definitionUrlOf = (args: ExpandArgs): string | undefined => {
@@ -51,16 +57,20 @@ const definitionUrlOf = (args: ExpandArgs): string | undefined => {
   return identifier === undefined ? undefined : args.definitions.get(identifier)
 }
 
-const routesImage = (args: { url: string; cacheAllImages: boolean }): boolean =>
-  isLocalSource(args.url) || (args.cacheAllImages && isRemoteImageSource(args.url))
+const routesImage = (args: { url: string; kinds: LocalSourceKinds }): boolean =>
+  args.kinds.images &&
+  (isLocalSource(args.url) || (args.kinds.cacheAllImages && isRemoteImageSource(args.url)))
+
+const routesLink = (args: { url: string; kinds: LocalSourceKinds }): boolean =>
+  args.kinds.links && isLocalSource(args.url)
 
 const expandedOf = (args: ExpandArgs): MarkdownNode => {
-  const { node, cacheAllImages } = args
+  const { node, kinds } = args
   if (node.type === 'imageReference' || node.type === 'linkReference') {
     const url = definitionUrlOf(args)
     if (url === undefined) return node
     const routes =
-      node.type === 'imageReference' ? routesImage({ url, cacheAllImages }) : isLocalSource(url)
+      node.type === 'imageReference' ? routesImage({ url, kinds }) : routesLink({ url, kinds })
     if (!routes) return node
     return {
       ...node,
@@ -71,8 +81,8 @@ const expandedOf = (args: ExpandArgs): MarkdownNode => {
   if (node.url === undefined) return node
   const routes =
     node.type === 'image'
-      ? routesImage({ url: node.url, cacheAllImages })
-      : node.type === 'link' && isLocalSource(node.url)
+      ? routesImage({ url: node.url, kinds })
+      : node.type === 'link' && routesLink({ url: node.url, kinds })
   return routes ? { ...node, url: markedSourceOf(node.url) } : node
 }
 
@@ -85,27 +95,41 @@ function collectDefinitions(node: MarkdownNode, found: Map<string, string>): voi
 function walk(
   node: MarkdownNode,
   definitions: ReadonlyMap<string, string>,
-  cacheAllImages: boolean,
+  kinds: LocalSourceKinds,
 ) {
   const children = node.children
   if (children === undefined) return
   for (const [index, child] of children.entries())
-    children[index] = expandedOf({ node: child, definitions, cacheAllImages })
-  for (const child of children) walk(child, definitions, cacheAllImages)
+    children[index] = expandedOf({ node: child, definitions, kinds })
+  for (const child of children) walk(child, definitions, kinds)
 }
 
-const routesOf =
-  (cacheAllImages: boolean) =>
-  (root: MarkdownNode): void => {
+type MarkdownTransformer = (root: MarkdownNode) => void
+
+const transformerOf =
+  (kinds: LocalSourceKinds): MarkdownTransformer =>
+  (root) => {
     const definitions = new Map<string, string>()
     collectDefinitions(root, definitions)
-    walk(root, definitions, cacheAllImages)
+    walk(root, definitions, kinds)
   }
 
-export function remarkLocalSources() {
-  return routesOf(false)
+export function remarkLocalSources(): MarkdownTransformer {
+  return transformerOf({ images: true, links: true, cacheAllImages: false })
 }
 
-export function remarkLocalCaptures() {
-  return routesOf(true)
+export function remarkLocalCaptures(): MarkdownTransformer {
+  return transformerOf({ images: true, links: true, cacheAllImages: true })
+}
+
+export function remarkLocalImages(): MarkdownTransformer {
+  return transformerOf({ images: true, links: false, cacheAllImages: false })
+}
+
+export function remarkCapturedImages(): MarkdownTransformer {
+  return transformerOf({ images: true, links: false, cacheAllImages: true })
+}
+
+export function remarkLocalFiles(): MarkdownTransformer {
+  return transformerOf({ images: false, links: true, cacheAllImages: false })
 }

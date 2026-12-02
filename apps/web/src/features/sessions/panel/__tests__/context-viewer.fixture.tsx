@@ -13,6 +13,16 @@ export const mounted: Array<() => void> = []
 
 const PATHS = ['plan.md', 'docs/notes.md', 'heading.md']
 
+export const REPORT_PATH = 'artifacts/cpu-benchmark.md'
+export const AUDIT_PATH = 'evidence/cpu-benchmark/audit.json'
+
+const contentOf = (path: string): string => {
+  if (path === 'heading.md') return '# Big title'
+  if (path === REPORT_PATH) return 'Read the [audit](../evidence/cpu-benchmark/audit.json).'
+  if (path === AUDIT_PATH) return '{"score": 97}'
+  return `Body of ${path}`
+}
+
 type Controls = {
   open: (target: SessionFileTarget) => void
   view: (path: string) => void
@@ -22,12 +32,12 @@ type Controls = {
 export const mountViewer = async (args: { sessionId?: string; reserveDetails?: boolean } = {}) => {
   const value = paneValueFixture(args.sessionId === undefined ? {} : { sessionId: args.sessionId })
   const client = createTestQueryClient()
-  for (const path of PATHS) {
+  for (const path of [...PATHS, REPORT_PATH, AUDIT_PATH]) {
     client.setQueryData(contextFileKey({ sessionId: value.sessionId, path }), {
       file: {
         type: 'text',
         path,
-        content: path === 'heading.md' ? '# Big title' : `Body of ${path}`,
+        content: contentOf(path),
         truncated: false,
         bytes: 8,
       },
@@ -54,12 +64,14 @@ export const mountViewer = async (args: { sessionId?: string; reserveDetails?: b
     controls.view = viewer.view
     controls.toggle = viewer.toggle
     return (
-      <SessionFileViewer
-        sessionId={value.sessionId}
-        target={viewer.target}
-        reserveDetails={args.reserveDetails ?? true}
-        onClose={viewer.close}
-      />
+      <SessionPaneProvider value={{ ...value, fileViewer: viewer }}>
+        <SessionFileViewer
+          sessionId={value.sessionId}
+          target={viewer.target}
+          reserveDetails={args.reserveDetails ?? true}
+          onClose={viewer.close}
+        />
+      </SessionPaneProvider>
     )
   }
   const { createRoot } = await import('react-dom/client')
@@ -73,9 +85,7 @@ export const mountViewer = async (args: { sessionId?: string; reserveDetails?: b
   await act(async () =>
     root.render(
       <TestQueryProvider client={client}>
-        <SessionPaneProvider value={value}>
-          <Host />
-        </SessionPaneProvider>
+        <Host />
       </TestQueryProvider>,
     ),
   )

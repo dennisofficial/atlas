@@ -16,6 +16,7 @@ import { workStopped } from '../data/work-stopped'
 import { useAttachmentSources } from '../data/use-attachment-views'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { CapturedSourcesProvider } from './captured-sources'
+import { LiveFileFallbackProvider } from './live-file-fallback'
 import { StoppedLine, workResume, type TranscriptResume } from './stopped-line'
 import { TranscriptMarkdown } from './transcript-markdown'
 import { TranscriptToolPicture } from './transcript-tool-picture'
@@ -86,19 +87,21 @@ export function SegmentView({
           caret={false}
           copyText={item.text}
         >
-          <CapturedSourcesProvider
-            attachments={segment.item.attachments}
-            views={attachments.views}
-            query={attachments.query}
-          >
-            <TranscriptMarkdown
-              isAnimating={item.streaming}
-              repairDiagrams={!item.streaming}
-              {...(messageId === null ? {} : { messageId })}
+          <LiveFileFallbackProvider allow={item.sender === undefined}>
+            <CapturedSourcesProvider
+              attachments={segment.item.attachments}
+              views={attachments.views}
+              query={attachments.query}
             >
-              {item.text}
-            </TranscriptMarkdown>
-          </CapturedSourcesProvider>
+              <TranscriptMarkdown
+                isAnimating={item.streaming}
+                repairDiagrams={!item.streaming}
+                {...(messageId === null ? {} : { messageId })}
+              >
+                {item.text}
+              </TranscriptMarkdown>
+            </CapturedSourcesProvider>
+          </LiveFileFallbackProvider>
           <MessageAttachments attachments={cards} />
         </AgentMessage>
         {item.stopped === true ? (

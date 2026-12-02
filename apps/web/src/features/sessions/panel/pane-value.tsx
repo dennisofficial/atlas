@@ -37,8 +37,12 @@ const SessionPaneContext = createContext<SessionPaneValue | null>(null)
 
 export const SessionPaneProvider = SessionPaneContext.Provider
 
+export function useSessionPaneOptional(): SessionPaneValue | null {
+  return useContext(SessionPaneContext)
+}
+
 export function useSessionPaneValue(): SessionPaneValue {
-  const value = useContext(SessionPaneContext)
+  const value = useSessionPaneOptional()
   if (value === null) throw new Error('useSessionPaneValue needs a SessionPaneProvider')
   return value
 }

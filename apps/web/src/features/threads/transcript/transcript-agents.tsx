@@ -14,6 +14,7 @@ import { spawnDomId, type ReportItem, type SpawnItem } from '../data/transcript-
 import { useAttachmentSources, useAttachmentViews } from '../data/use-attachment-views'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { CapturedSourcesProvider } from './captured-sources'
+import { LiveFileFallbackProvider } from './live-file-fallback'
 import { TranscriptMarkdown } from './transcript-markdown'
 
 function outcomeOf(item: SpawnItem) {
@@ -124,7 +125,9 @@ export function ReportMessage({
           views={attachments.views}
           query={attachments.query}
         >
-          <TranscriptMarkdown>{text}</TranscriptMarkdown>
+          <LiveFileFallbackProvider allow={false}>
+            <TranscriptMarkdown>{text}</TranscriptMarkdown>
+          </LiveFileFallbackProvider>
         </CapturedSourcesProvider>
         <MessageAttachments attachments={cards} />
         {canOpen ? (

@@ -39,20 +39,33 @@ export class DiagramRepairService {
 
   async repair(args: { userId: string; input: DiagramRepairInput }): Promise<DiagramRepairOutcome> {
     const { userId, input } = args
-    await this.requireOwnedSession({ userId, sessionId: input.sessionId })
     const sourceHash = sourceHashOf(input.source)
-    const stored = await this.stored({ sessionId: input.sessionId, sourceHash })
-    if (stored !== undefined) return outcomeOf(stored)
-
-    const key = `${input.sessionId}\u0000${sourceHash}`
+    const key = `${userId}\u0000${input.sessionId}\u0000${sourceHash}`
     const pending = this.inFlight.get(key)
-    if (pending !== undefined) return await pending
+    if (pending !== undefined) {
+      await this.requireOwnedSession({ userId, sessionId: input.sessionId })
+      return await pending
+    }
 
-    const ask = this.repairOnce({ userId, input, sourceHash }).finally(() => {
+    const ask = this.repairStored({ userId, input, sourceHash }).finally(() => {
       this.inFlight.delete(key)
     })
     this.inFlight.set(key, ask)
     return await ask
+  }
+
+  private async repairStored(args: {
+    userId: string
+    input: DiagramRepairInput
+    sourceHash: string
+  }): Promise<DiagramRepairOutcome> {
+    await this.requireOwnedSession({ userId: args.userId, sessionId: args.input.sessionId })
+    const stored = await this.stored({
+      sessionId: args.input.sessionId,
+      sourceHash: args.sourceHash,
+    })
+    if (stored !== undefined) return outcomeOf(stored)
+    return await this.repairOnce(args)
   }
 
   async list(args: {

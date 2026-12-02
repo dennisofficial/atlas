@@ -23,10 +23,22 @@ import { lineMarksOf } from '@/features/threads/data/line-marks'
 import { useContextFile, useContextMirrorRefresh } from '../data/context-files'
 import { useSessionPaneValue } from '../panel/pane-value'
 
-function TextBody(props: { path: string; content: string; rendered: boolean }) {
+function TextBody(props: {
+  path: string
+  content: string
+  rendered: boolean
+  onFileLink: (path: string) => void
+}) {
   const renderKind = renderKindOf(props.path)
   if (props.rendered && renderKind !== null) {
-    return <RenderedFile kind={renderKind} content={props.content} path={props.path} />
+    return (
+      <RenderedFile
+        kind={renderKind}
+        content={props.content}
+        path={props.path}
+        onFileLink={props.onFileLink}
+      />
+    )
   }
   return (
     <CodeViewer
@@ -94,7 +106,11 @@ function FileActions(props: { file: ContextMirrorFile | undefined }) {
   )
 }
 
-function ContextFileBody(props: { file: ContextMirrorFile; rendered: boolean }) {
+function ContextFileBody(props: {
+  file: ContextMirrorFile
+  rendered: boolean
+  onFileLink: (path: string) => void
+}) {
   const { file } = props
   if (file.type === 'pending') return <Notice>Not mirrored yet</Notice>
   if (file.type === 'image') return <ImageBody file={file} />
@@ -104,7 +120,12 @@ function ContextFileBody(props: { file: ContextMirrorFile; rendered: boolean }) 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1">
-        <TextBody path={file.path} content={file.content} rendered={props.rendered} />
+        <TextBody
+          path={file.path}
+          content={file.content}
+          rendered={props.rendered}
+          onFileLink={props.onFileLink}
+        />
       </div>
       {file.truncated ? <Notice>Truncated</Notice> : null}
     </div>
@@ -134,7 +155,7 @@ export function ContextFileView(props: {
   onBack: () => void
   dismiss?: EFileDismiss
 }) {
-  const { contextChanged, turnEnds } = useSessionPaneValue()
+  const { contextChanged, turnEnds, fileViewer } = useSessionPaneValue()
   useContextMirrorRefresh({ sessionId: props.sessionId, changed: contextChanged, turnEnds })
   const query = useContextFile({ sessionId: props.sessionId, path: props.path })
   const file = query.data?.file
@@ -177,7 +198,9 @@ export function ContextFileView(props: {
       <div className="min-h-0 flex-1 overflow-auto p-2">
         {query.isPending ? <Notice>Reading file…</Notice> : null}
         {query.isError ? <Notice>File unavailable</Notice> : null}
-        {file === undefined ? null : <ContextFileBody file={file} rendered={rendered} />}
+        {file === undefined ? null : (
+          <ContextFileBody file={file} rendered={rendered} onFileLink={fileViewer.view} />
+        )}
       </div>
     </section>
   )

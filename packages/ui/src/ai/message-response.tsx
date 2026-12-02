@@ -29,9 +29,13 @@ import { keepLeadingSpaces } from './internal/markdown-indent'
 import {
   localFilePathOf,
   localImagePathOf,
+  remarkCapturedImages,
   remarkLocalCaptures,
+  remarkLocalFiles,
+  remarkLocalImages,
   remarkLocalSources,
 } from './internal/markdown-local-images'
+import { remarkLocalLinks } from './internal/markdown-local-links'
 import { nestUnderIndentedListItems } from './internal/markdown-lists'
 import { starRuleHandler } from './internal/markdown-rules'
 import { repairTableDelimiters } from './internal/markdown-tables'
@@ -68,14 +72,28 @@ const remarkPlugins = [
   remarkLiteralHtml,
 ]
 const remarkPluginsWithBreaks = [...remarkPlugins, remarkBreaks]
+const capturePluginOf = (args: {
+  cacheAllImages: boolean
+  localImages: boolean
+  localFiles: boolean
+}) => {
+  if (args.localImages && args.localFiles)
+    return args.cacheAllImages ? remarkLocalCaptures : remarkLocalSources
+  if (args.localImages) return args.cacheAllImages ? remarkCapturedImages : remarkLocalImages
+  return args.localFiles ? remarkLocalFiles : undefined
+}
+
 const remarkPluginsOf = (args: {
   breaks: boolean
   cacheAllImages: boolean
-  localSources: boolean
+  localImages: boolean
+  localFiles: boolean
+  localLinks: boolean
 }) => {
   const base = args.breaks ? remarkPluginsWithBreaks : remarkPlugins
-  if (!args.localSources) return base
-  return [...base, args.cacheAllImages ? remarkLocalCaptures : remarkLocalSources]
+  const capture = capturePluginOf(args)
+  const withCaptures = capture === undefined ? base : [...base, capture]
+  return args.localLinks && !args.localFiles ? [...withCaptures, remarkLocalLinks] : withCaptures
 }
 const DefaultImage = defaultComponents.img
 
@@ -139,10 +157,12 @@ export const MessageResponse = memo(
       () =>
         remarkPluginsOf({
           breaks,
-          cacheAllImages: cacheAllImages && localImage !== undefined,
-          localSources: localImage !== undefined || localFile !== undefined || cacheAllImages,
+          cacheAllImages,
+          localImages: localImage !== undefined,
+          localFiles: localFile !== undefined,
+          localLinks: onLinkClick !== undefined,
         }),
-      [breaks, localImage, localFile, cacheAllImages],
+      [breaks, localImage, localFile, cacheAllImages, onLinkClick],
     )
     const markdown = useMemo(() => {
       const repaired = nestUnderIndentedListItems(repairTableDelimiters(children ?? ''))
