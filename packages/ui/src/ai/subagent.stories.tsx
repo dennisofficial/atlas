@@ -9,6 +9,7 @@ const meta = {
   args: {
     name: 'research',
     elapsed: '48s',
+    files: { count: 7, added: 484, removed: 328 },
     defaultOpen: true,
     model: 'claude-sonnet',
     tools: ['bash', 'read'],

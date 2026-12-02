@@ -70,7 +70,7 @@ export function Subagent({
         icon={running ? <LoaderCircleIcon className="animate-spin" /> : <CircleCheckIcon />}
         title={`${running ? 'Running' : 'Ran'} the ${name} agent`}
         description={elapsed}
-        trailing={files === undefined ? undefined : <FilesChangedSummary {...files} />}
+        trailing={files === undefined || running ? undefined : <FilesChangedSummary {...files} />}
         status={running ? 'running' : undefined}
         defaultOpen={defaultOpen ?? running}
         keepMounted

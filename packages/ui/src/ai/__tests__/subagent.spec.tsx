@@ -22,7 +22,14 @@ describe('Subagent with a files summary', () => {
   })
 
   it('shows no summary while the sub-agent runs', () => {
-    const html = renderToStaticMarkup(<Subagent name="explore (find X)" running elapsed="12s" />)
+    const html = renderToStaticMarkup(
+      <Subagent
+        name="explore (find X)"
+        running
+        elapsed="12s"
+        files={{ count: 7, added: 484, removed: 328 }}
+      />,
+    )
 
     expect(html).toContain('Running the explore (find X) agent')
     expect(html).not.toContain('files-changed')
