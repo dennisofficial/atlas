@@ -26,4 +26,11 @@ export const goalView: PluginViewFold<OpenGoal | null> = {
   initial: null,
   fold: foldOpenGoal,
   events: EPluginViewEvents.Surviving,
+  probes: [
+    [{ type: 'goal-set', goalId: 'goal-1', text: 'ship it' }],
+    [
+      { type: 'goal-set', goalId: 'goal-1', text: 'ship it' },
+      { type: 'goal-completed', goalId: 'goal-1', summary: 'shipped' },
+    ],
+  ],
 }
