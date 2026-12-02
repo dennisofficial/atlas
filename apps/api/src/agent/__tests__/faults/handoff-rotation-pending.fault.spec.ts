@@ -60,6 +60,23 @@ const reportedOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
 const saidOf = (events: readonly RecordEvent[], text: string): number =>
   ofType(events, 'assistant-said').filter((event) => JSON.stringify(event).includes(text)).length
 
+const childThreadEventsOf = async (ctx: HandoffContext): Promise<RecordEvent[]> => {
+  const spawned = ofType(await rowsOf(ctx), 'agent-spawned')[0]
+  if (spawned === undefined) throw new Error('the record carries no sub-agent')
+  const page = await ctx.rig.plane.readEvents({
+    threadId: spawned.agentId,
+    afterSeq: 0,
+    limit: 1_000,
+    visible: false,
+  })
+  return page.events
+}
+
+const childDispatchedOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
+  ofType(await childThreadEventsOf(ctx), 'tool-dispatched').filter(
+    (event) => event.callId === REPORT_CALL_ID,
+  )
+
 const settledShape = (events: readonly RecordEvent[]) => {
   const seqs = (type: RecordEvent['type']): number[] =>
     ofType(events, type).map((event) => event.seq)
@@ -123,12 +140,18 @@ describeHandoff({
       check: async () => (await pendingOf(ctx)).length === 1,
       timeoutMs: 60_000,
     })
+    await waitUntil({
+      what: 'the sub-agent to dispatch its gated report call',
+      check: async () => (await childDispatchedOf(ctx)).length === 1,
+      timeoutMs: 60_000,
+    })
     return hostA
   },
 
   async inFlight(ctx) {
     const events = await rowsOf(ctx)
     expect(ofType(events, 'agent-spawned')).toHaveLength(1)
+    expect(await childDispatchedOf(ctx)).toHaveLength(1)
     expect(await pendingOf(ctx)).toHaveLength(1)
     expect(await rotatedOf(ctx)).toHaveLength(0)
     expect(await reportedOf(ctx)).toHaveLength(0)
