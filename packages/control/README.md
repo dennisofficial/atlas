@@ -141,7 +141,7 @@ a thread's event log.
 
 ### Use a store
 
-- `ControlStorePort`, `ControlTx`, `StoredEvent`: the port that a store adapter implements.
+- `ControlStorePort`, `ControlTx`, `StoredEvent`: the port that a store adapter implements. `readThreadWithClock` returns a thread row with the store clock of that read, and `listSessionDigests` returns its rows with the clock of the same statement, so a view, digest or roster read needs no separate clock call.
 - `PostgresControlStore`, `controlTxOf(tx)`: the Postgres adapter, and its transaction wrapper.
 - `InMemoryControlStore`: the in-memory adapter for a spec.
 - `describeControlPlaneConformance(params)`, `describeControlPlaneSessions`,

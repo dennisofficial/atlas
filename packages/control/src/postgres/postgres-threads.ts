@@ -6,8 +6,9 @@ import {
   type ControlSessionRow,
   type ReadEventsParams,
   type StoredEvent,
+  type ThreadWithClock,
 } from '../port'
-import { toSessionRow, toStoredEvent } from './postgres-rows'
+import { iso, toSessionRow, toStoredEvent, toThreadRow } from './postgres-rows'
 
 export const writeThreadHeadIn = async (params: {
   tx: Tx
@@ -64,6 +65,29 @@ export const readEventCursorIn = async (params: { tx: Tx; threadId: string; seq:
     .select('seq', 'hash')
     .first()
   return row === null ? undefined : { seq: row.seq, hash: row.hash as Hash }
+}
+
+export const readThreadWithClockIn = async (params: {
+  tx: Tx
+  threadId: string
+}): Promise<ThreadWithClock | undefined> => {
+  const [row] = await params.tx.query(
+    params.tx.raw.sql`SELECT t."id", t."sessionId", t."headSeq", t."headHash", t."visibility",
+          clock_timestamp() AS "now"
+        FROM "public"."Thread" t
+        WHERE t."id" = ${params.threadId}`
+      .returnsRow({
+        id: 'pg/text@1',
+        sessionId: 'pg/text@1',
+        headSeq: 'pg/int4@1',
+        headHash: 'pg/text@1',
+        visibility: 'pg/text@1',
+        now: 'pg/timestamptz-date@1',
+      })
+      .build(),
+  )
+  if (row === undefined) return undefined
+  return { thread: toThreadRow(row), now: iso(row.now) }
 }
 
 export const readEventsByBytesIn = async (

@@ -87,7 +87,7 @@ const setup = async () => {
       const read = await withDigestViews({
         tx,
         leases: args.leases,
-        rows: args.rows(await tx.listSessionDigests({ userId: USER, limit: 10 })),
+        rows: args.rows((await tx.listSessionDigests({ userId: USER, limit: 10 })).rows),
         now: NOW,
         withView: true,
       })

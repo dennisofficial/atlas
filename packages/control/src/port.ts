@@ -232,6 +232,10 @@ export type ThreadRow = {
   visibility: string
 }
 
+export type ThreadWithClock = { thread: ThreadRow; now: string }
+
+export type SessionDigestPage = { rows: SessionDigestRow[]; now: string }
+
 export type BlobWrite = { hash: string; bytes: Uint8Array }
 
 export type BlobRow = { size: number; bytes: Uint8Array }
@@ -430,7 +434,7 @@ export interface ControlTx {
     projectId?: string | undefined
     limit: number
   }): Promise<ControlSessionRow[]>
-  listSessionDigests(params: SessionListParams): Promise<SessionDigestRow[]>
+  listSessionDigests(params: SessionListParams): Promise<SessionDigestPage>
   readMarkReadFacts(sessionId: string): Promise<MarkReadFacts | undefined>
   countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts>
   podPeersPlaced(params: { podSessionId: string; excludeSessionId: string }): Promise<number>
@@ -451,6 +455,7 @@ export interface ControlTx {
   commitAppend(params: AppendCommit): Promise<boolean>
   lockThread(threadId: string): Promise<ThreadRow | undefined>
   readThread(threadId: string): Promise<ThreadRow | undefined>
+  readThreadWithClock(threadId: string): Promise<ThreadWithClock | undefined>
   readThreads(threadIds: readonly string[]): Promise<ThreadRow[]>
   writeThreadHead(params: {
     threadId: string

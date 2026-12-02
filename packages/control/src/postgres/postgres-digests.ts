@@ -44,7 +44,7 @@ const turnEndingOf = (row: {
 
 export const sessionDigestsIn = async (
   params: { tx: Tx } & SessionListParams,
-): Promise<SessionDigestRow[]> => {
+): Promise<{ rows: SessionDigestRow[]; now: string | null }> => {
   const anyProject = params.projectId == null
   const projectId = params.projectId ?? ''
   const anySession = params.sessionId === undefined
@@ -58,7 +58,7 @@ export const sessionDigestsIn = async (
   const anyAfter = params.after === undefined
   const afterCreatedAt = params.after?.createdAt ?? EPOCH_ISO
   const afterId = params.after?.sessionId ?? ''
-  const rows = await params.tx.query(
+  const rowsIn = await params.tx.query(
     params.tx.raw
       .sql`SELECT s."id", s."userId", s."projectId", s."title", s."mainThreadId", s."createdAt", s."archivedAt",
         s."deletedAt", s."modelRef", s."modelEffort", s."modelFast",
@@ -81,7 +81,8 @@ export const sessionDigestsIn = async (
         last."canonical" ->> 'by' AS "lastTurnBy",
         last."at" AS "lastTurnAt",
         last."canonical" ->> 'notify' AS "lastTurnNotify",
-        first."text" AS "firstMessageText", first."postedAt" AS "firstMessageAt"
+        first."text" AS "firstMessageText", first."postedAt" AS "firstMessageAt",
+        clock_timestamp() AS "now"
       FROM "public"."Session" s
       LEFT JOIN LATERAL (
         SELECT e."seq", e."at", e."canonical"::jsonb AS "canonical"
@@ -150,10 +151,11 @@ export const sessionDigestsIn = async (
         lastTurnNotify: { codecId: 'pg/text@1', nullable: true },
         firstMessageText: { codecId: 'pg/text@1', nullable: true },
         firstMessageAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
+        now: 'pg/timestamptz-date@1',
       })
       .build(),
   )
-  return rows.map((row) => ({
+  const rows = rowsIn.map((row) => ({
     sessionId: row.id,
     userId: row.userId,
     projectId: row.projectId,
@@ -193,6 +195,8 @@ export const sessionDigestsIn = async (
     firstMessageText: row.firstMessageText,
     firstMessageAt: row.firstMessageAt === null ? null : iso(row.firstMessageAt),
   }))
+  const first = rowsIn[0]
+  return { rows, now: first === undefined ? null : iso(first.now) }
 }
 
 export const markReadFactsIn = async (params: {
