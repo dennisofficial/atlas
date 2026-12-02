@@ -94,6 +94,7 @@ export const Step = ({
   const theme = useTheme()
   const [userOpen, setUserOpen] = useState<boolean | undefined>(undefined)
   const openable = children !== undefined && children !== null
+  const pressable = openable || onPress !== undefined
   const expanded = userOpen ?? autoOpen ?? defaultOpen ?? false
 
   const handlePress = () => {
@@ -121,13 +122,13 @@ export const Step = ({
     />
   )
 
-  if (!openable) return line
+  if (!pressable) return line
 
   return (
     <View style={styles.step}>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        accessibilityState={openable ? { expanded } : undefined}
         hitSlop={{ top: space(3), bottom: space(3) }}
         onPress={handlePress}
       >

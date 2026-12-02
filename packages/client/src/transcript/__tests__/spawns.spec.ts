@@ -26,48 +26,60 @@ const envelope = (seq: number) => ({
   prevHash: '0'.repeat(64),
 })
 
-const eventOf = (seq: number, body: Record<string, unknown>): Event =>
-  recordEventSchema.parse({ ...envelope(seq), ...body }) as Event
+const eventOf = (args: { seq: number; body: Record<string, unknown> }): Event =>
+  recordEventSchema.parse({ ...envelope(args.seq), ...args.body }) as Event
 
-const spawned = (seq: number, agentId = AGENT) =>
-  eventOf(seq, {
-    type: 'agent-spawned',
-    agentId,
-    agentType: 'explore',
-    intent: 'vault audit',
-    mode: 'fresh',
+const spawned = (args: { seq: number; agentId?: string }) =>
+  eventOf({
+    seq: args.seq,
+    body: {
+      type: 'agent-spawned',
+      agentId: args.agentId ?? AGENT,
+      agentType: 'explore',
+      intent: 'vault audit',
+      mode: 'fresh',
+    },
   })
 
-const ended = (seq: number, extra: Record<string, unknown> = {}) =>
-  eventOf(seq, {
-    type: 'agent-ended',
-    agentId: AGENT,
-    agentType: 'explore',
-    intent: 'vault audit',
-    status: EAgentStatus.Finished,
-    prose: 'Found 3 issues',
-    turns: 2,
-    toolCalls: 5,
-    ...extra,
+const ended = (args: { seq: number; extra?: Record<string, unknown> }) =>
+  eventOf({
+    seq: args.seq,
+    body: {
+      type: 'agent-ended',
+      agentId: AGENT,
+      agentType: 'explore',
+      intent: 'vault audit',
+      status: EAgentStatus.Finished,
+      prose: 'Found 3 issues',
+      turns: 2,
+      toolCalls: 5,
+      ...args.extra,
+    },
   })
 
-const reported = (seq: number, prose = 'Halfway there') =>
-  eventOf(seq, {
-    type: 'agent-reported',
-    agentId: AGENT,
-    agentType: 'explore',
-    intent: 'vault audit',
-    prose,
-    kind: 'progress',
+const reported = (args: { seq: number; prose?: string }) =>
+  eventOf({
+    seq: args.seq,
+    body: {
+      type: 'agent-reported',
+      agentId: AGENT,
+      agentType: 'explore',
+      intent: 'vault audit',
+      prose: args.prose ?? 'Halfway there',
+      kind: 'progress',
+    },
   })
 
-const restarted = (seq: number, agentId = AGENT) =>
-  eventOf(seq, {
-    type: 'agent-restarted',
-    agentId,
-    agentType: 'explore',
-    intent: 'vault audit',
-    via: 'message',
+const restarted = (args: { seq: number; agentId?: string }) =>
+  eventOf({
+    seq: args.seq,
+    body: {
+      type: 'agent-restarted',
+      agentId: args.agentId ?? AGENT,
+      agentType: 'explore',
+      intent: 'vault audit',
+      via: 'message',
+    },
   })
 
 const callOf = (args: {
@@ -88,17 +100,17 @@ const callOf = (args: {
   attachments: [],
 })
 
-const spawnCallOf = (state: ECallState, output: unknown = {}) =>
+const spawnCallOf = (args: { state: ECallState; output?: unknown }) =>
   callOf({
     name: 'agent_spawn',
-    state,
+    state: args.state,
     input: { agentType: 'explore', intent: 'vault audit', brief: 'Audit the vault' },
-    output,
+    output: args.output ?? {},
   })
 
 describe('spawnItemsOf', () => {
   it('builds one running item for the first agent-spawned', () => {
-    const items = spawnItemsOf({ events: [spawned(3), spawned(6)] })
+    const items = spawnItemsOf({ events: [spawned({ seq: 3 }), spawned({ seq: 6 })] })
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({
       agentId: AGENT,
@@ -110,7 +122,7 @@ describe('spawnItemsOf', () => {
   })
 
   it('takes status, result and the ending time from agent-ended', () => {
-    const [item] = spawnItemsOf({ events: [spawned(3), ended(9)] })
+    const [item] = spawnItemsOf({ events: [spawned({ seq: 3 }), ended({ seq: 9 })] })
     expect(item).toMatchObject({
       status: EAgentStatus.Finished,
       result: 'Found 3 issues',
@@ -119,20 +131,22 @@ describe('spawnItemsOf', () => {
   })
 
   it('shows a progress report as the result while the agent still runs', () => {
-    const [item] = spawnItemsOf({ events: [spawned(3), reported(5)] })
+    const [item] = spawnItemsOf({ events: [spawned({ seq: 3 }), reported({ seq: 5 })] })
     expect(item).toMatchObject({ status: EAgentStatus.Running, result: 'Halfway there' })
   })
 
   it('takes the ended prose over an earlier progress report', () => {
-    const [item] = spawnItemsOf({ events: [spawned(3), reported(5), ended(9)] })
+    const [item] = spawnItemsOf({
+      events: [spawned({ seq: 3 }), reported({ seq: 5 }), ended({ seq: 9 })],
+    })
     expect(item).toMatchObject({ status: EAgentStatus.Finished, result: 'Found 3 issues' })
   })
 
   it('carries the failure cause as error text and no result', () => {
     const [item] = spawnItemsOf({
       events: [
-        spawned(3),
-        ended(5, { status: EAgentStatus.Failed, failureCause: 'boom', prose: '' }),
+        spawned({ seq: 3 }),
+        ended({ seq: 5, extra: { status: EAgentStatus.Failed, failureCause: 'boom', prose: '' } }),
       ],
     })
     expect(item).toMatchObject({ status: EAgentStatus.Failed, errorText: 'boom' })
@@ -142,29 +156,41 @@ describe('spawnItemsOf', () => {
 
   it('falls back to the prose and then to the default error text', () => {
     const prose = spawnItemsOf({
-      events: [spawned(3), ended(5, { status: EAgentStatus.Failed, prose: 'stopped short' })],
+      events: [
+        spawned({ seq: 3 }),
+        ended({ seq: 5, extra: { status: EAgentStatus.Failed, prose: 'stopped short' } }),
+      ],
     })
     expect(prose[0]?.errorText).toBe('stopped short')
     const blank = spawnItemsOf({
-      events: [spawned(3), ended(5, { status: EAgentStatus.Failed, prose: '  ' })],
+      events: [
+        spawned({ seq: 3 }),
+        ended({ seq: 5, extra: { status: EAgentStatus.Failed, prose: '  ' } }),
+      ],
     })
     expect(blank[0]?.errorText).toBe('The sub-agent failed')
   })
 
   it('drops an ending that a later restart superseded', () => {
-    const [item] = spawnItemsOf({ events: [spawned(3), ended(5), restarted(6)] })
+    const [item] = spawnItemsOf({
+      events: [spawned({ seq: 3 }), ended({ seq: 5 }), restarted({ seq: 6 })],
+    })
     expect(item).toMatchObject({ status: EAgentStatus.Running })
     expect(item).not.toHaveProperty('endedAt')
   })
 
   it('carries the files the ending counted', () => {
     const filesChanged = { count: 7, added: 484, removed: 328 }
-    const [item] = spawnItemsOf({ events: [spawned(3), ended(9, { filesChanged })] })
+    const [item] = spawnItemsOf({
+      events: [spawned({ seq: 3 }), ended({ seq: 9, extra: { filesChanged } })],
+    })
     expect(item).toMatchObject({ files: filesChanged })
   })
 
   it('keeps one item per agent when an agent restarted', () => {
-    const items = spawnItemsOf({ events: [spawned(3), ended(5), restarted(6), ended(9)] })
+    const items = spawnItemsOf({
+      events: [spawned({ seq: 3 }), ended({ seq: 5 }), restarted({ seq: 6 }), ended({ seq: 9 })],
+    })
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ status: EAgentStatus.Finished })
   })
@@ -172,12 +198,12 @@ describe('spawnItemsOf', () => {
 
 describe('claimSpawn', () => {
   const poolOf = () =>
-    new Map(spawnItemsOf({ events: [spawned(3)] }).map((item) => [item.agentId, item]))
+    new Map(spawnItemsOf({ events: [spawned({ seq: 3 })] }).map((item) => [item.agentId, item]))
 
   it('matches the settled spawn call by its output agentId and attaches the brief', () => {
     const pool = poolOf()
     const claimed = claimSpawn({
-      call: spawnCallOf(ECallState.Ok, { agentId: AGENT }),
+      call: spawnCallOf({ state: ECallState.Ok, output: { agentId: AGENT } }),
       pool,
     })
     expect(claimed).toMatchObject({ agentId: AGENT, brief: 'Audit the vault' })
@@ -186,14 +212,14 @@ describe('claimSpawn', () => {
 
   it('matches a pending call by its agent type and intent', () => {
     const pool = poolOf()
-    expect(claimSpawn({ call: spawnCallOf(ECallState.Pending), pool })).toMatchObject({
+    expect(claimSpawn({ call: spawnCallOf({ state: ECallState.Pending }), pool })).toMatchObject({
       agentId: AGENT,
     })
   })
 
   it('refuses a settled call that carries no agent id', () => {
     const pool = poolOf()
-    expect(claimSpawn({ call: spawnCallOf(ECallState.Ok), pool })).toBeUndefined()
+    expect(claimSpawn({ call: spawnCallOf({ state: ECallState.Ok }), pool })).toBeUndefined()
     expect(pool.size).toBe(1)
   })
 
@@ -229,13 +255,13 @@ describe('withInserted', () => {
 })
 
 describe('spanMsOf', () => {
-  const at = (hours: number, minutes: number, seconds = 0) =>
-    new Date(2026, 9, 24, hours, minutes, seconds).toISOString()
+  const at = (args: { hours: number; minutes: number; seconds?: number }) =>
+    new Date(2026, 9, 24, args.hours, args.minutes, args.seconds ?? 0).toISOString()
 
   const base = {
-    startedAt: at(10, 0),
-    endedAt: at(10, 0, 30),
-    now: Date.parse(at(10, 5)),
+    startedAt: at({ hours: 10, minutes: 0 }),
+    endedAt: at({ hours: 10, minutes: 0, seconds: 30 }),
+    now: Date.parse(at({ hours: 10, minutes: 5 })),
   }
 
   it('measures a finished span from start to end', () => {
@@ -253,7 +279,7 @@ describe('spanMsOf', () => {
 })
 
 describe('the spawn card clock and title', () => {
-  const item = () => spawnItemsOf({ events: [spawned(3), ended(8)] })[0]
+  const item = () => spawnItemsOf({ events: [spawned({ seq: 3 }), ended({ seq: 8 })] })[0]
 
   it('formats the ended span', () => {
     const spawn = item()
@@ -262,7 +288,7 @@ describe('the spawn card clock and title', () => {
   })
 
   it('reports a spawn as running until an ending lands', () => {
-    const [running] = spawnItemsOf({ events: [spawned(3)] })
+    const [running] = spawnItemsOf({ events: [spawned({ seq: 3 })] })
     if (running === undefined) throw new Error('expected a spawn')
     expect(spawnRunning(running)).toBe(true)
     const settled = item()

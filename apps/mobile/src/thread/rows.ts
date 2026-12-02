@@ -1,31 +1,23 @@
-import { type Attachment } from '@dltech/atlas-core'
+import { type Attachment, isTeammateType } from '@dltech/atlas-core'
 import {
-  claimSpawn,
   EEntryKind,
   eventIdOfEntryKey,
-  type FilesChanged,
-  formatElapsed,
   type SpawnItem,
-  type ToolCall,
-  type ToolRun,
   type TranscriptEntry,
-  withInserted,
+  type ToolRun,
 } from '@dltech/atlas-client/transcript'
-import { isTeammateType } from '@dltech/atlas-core'
 
-import { type ENoticeTone, noticeFieldsOf } from './notice-fields'
+import { noticeRowOf } from './notice-rows'
 import {
   EMessageAuthor,
   ERowKind,
   type MessageRow,
-  type NoticeRow,
   type SessionNameOf,
-  type SpawnRow,
   type ThreadRow,
-  type WorkItem,
-  type WorkRow,
 } from './row-types'
+import { type AnchoredRow, claimCallsOf, spawnPoolOf, withSpawnRows } from './spawn-rows'
 import { picturesIn } from './tool-pictures'
+import { type Building, latestStamp, workRowOf } from './work-rows'
 
 export { ENoticeTone } from './notice-fields'
 export {
@@ -46,6 +38,7 @@ export {
   type WorkItem,
   type WorkRow,
 } from './row-types'
+export { startedAtOf } from './work-rows'
 
 export const senderLabelOf = (args: {
   row: MessageRow
@@ -59,41 +52,6 @@ export const senderLabelOf = (args: {
   return `From ${name === undefined || name.length === 0 ? 'another session' : name}`
 }
 
-const stampOf = (value: string | undefined | null): number | undefined => {
-  if (value === undefined || value === null) return undefined
-  const stamp = Date.parse(value)
-  return Number.isNaN(stamp) ? undefined : stamp
-}
-
-const latestStamp = (values: ReadonlyArray<string | undefined | null>): string | undefined =>
-  values.reduce<string | undefined>((latest, value) => {
-    if (value === undefined || value === null) return latest
-    if (latest === undefined) return value
-    const current = stampOf(latest)
-    const candidate = stampOf(value)
-    if (current === undefined || candidate === undefined) return latest
-    return candidate > current ? value : latest
-  }, undefined)
-
-const isBlank = (fields: { title: string; body: string }): boolean =>
-  fields.title.trim().length === 0 && fields.body.trim().length === 0
-
-const sortKeyOf = (row: ThreadRow): string | undefined => {
-  if (row.kind === ERowKind.Work) return row.startedAt
-  return 'at' in row ? row.at : undefined
-}
-
-const stepsIn = (item: WorkItem): number =>
-  item.kind === EEntryKind.ModelThought ? 1 : item.run.calls.length
-
-type Building = {
-  items: WorkItem[]
-  startedAt: string | undefined
-  endedAt: string | undefined
-  durationMs: number | undefined
-  running: boolean
-}
-
 const agentMessageOf = (
   entry: TranscriptEntry,
 ): { text: string; caption: string; attachments: readonly Attachment[] } | null => {
@@ -105,53 +63,6 @@ const agentMessageOf = (
   return { text: entry.report, caption: entry.caption, attachments }
 }
 
-const noticeOf = (args: {
-  id: string
-  at: string | undefined
-  title: string
-  body?: string
-  tone: ENoticeTone
-  working?: true
-  copyText?: string
-  attachments?: readonly Attachment[]
-  files?: FilesChanged
-}): NoticeRow => ({
-  kind: ERowKind.Notice,
-  id: args.id,
-  at: args.at,
-  title: args.title,
-  body: args.body ?? '',
-  tone: args.tone,
-  ...(args.working === undefined ? {} : { working: true as const }),
-  ...(args.copyText === undefined ? {} : { copyText: args.copyText }),
-  ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
-  ...(args.files === undefined ? {} : { files: args.files }),
-})
-
-const reportAttachmentsOf = (entry: TranscriptEntry): { attachments?: readonly Attachment[] } => {
-  if (entry.kind !== EEntryKind.AgentReported && entry.kind !== EEntryKind.AgentEnded) return {}
-  return entry.attachments.length === 0 ? {} : { attachments: entry.attachments }
-}
-
-const elapsedOf = (args: { building: Building; now: number }): string => {
-  if (args.building.durationMs !== undefined) return formatElapsed(args.building.durationMs)
-  const startedAt = stampOf(args.building.startedAt)
-  if (startedAt === undefined) return ''
-  const endedAt = args.building.running ? args.now : (stampOf(args.building.endedAt) ?? args.now)
-  return formatElapsed(Math.max(0, endedAt - startedAt))
-}
-
-const workRowOf = (args: { building: Building; now: number }): WorkRow => ({
-  kind: ERowKind.Work,
-  id: `work:${args.building.items[0]?.id ?? 'empty'}`,
-  items: args.building.items,
-  stepCount: args.building.items.reduce((total, item) => total + stepsIn(item), 0),
-  running: args.building.running,
-  elapsed: elapsedOf({ building: args.building, now: args.now }),
-  startedAt: args.building.startedAt,
-  endedAt: args.building.endedAt,
-})
-
 export function rowsOf(args: {
   entries: readonly TranscriptEntry[]
   working: boolean
@@ -161,14 +72,18 @@ export function rowsOf(args: {
 }): ThreadRow[] {
   const atOfEvent = args.atOf ?? (() => undefined)
   const atOf = (key: string) => atOfEvent(eventIdOfEntryKey(key))
-  const rows: ThreadRow[] = []
-  const pool = new Map((args.spawns ?? []).map((spawn) => [spawn.agentId, spawn]))
+  const rows: AnchoredRow[] = []
+  const pool = spawnPoolOf(args.spawns)
   const claimed: SpawnItem[] = []
+  let anchor: string | undefined
   let building: Building | null = null
+
+  const push = (row: ThreadRow) => rows.push({ row, at: anchor })
 
   const flush = () => {
     if (building === null) return
-    if (building.items.length > 0) rows.push(workRowOf({ building, now: args.now }))
+    if (building.items.length > 0)
+      rows.push({ row: workRowOf({ building, now: args.now }), at: building.at })
     building = null
   }
 
@@ -185,6 +100,7 @@ export function rowsOf(args: {
     if (building !== null) return building
     building = {
       items: [],
+      at: anchor,
       startedAt: undefined,
       endedAt: undefined,
       durationMs: undefined,
@@ -194,10 +110,11 @@ export function rowsOf(args: {
   }
 
   for (const entry of args.entries) {
+    anchor = atOf(entry.key) ?? anchor
     const agentMessage = agentMessageOf(entry)
     if (agentMessage !== null) {
       flush()
-      rows.push({
+      push({
         kind: ERowKind.Message,
         id: entry.key,
         at: atOf(entry.key),
@@ -215,7 +132,7 @@ export function rowsOf(args: {
       case EEntryKind.OperatorSaid:
         flush()
         if (entry.text.trim().length === 0 && entry.attachments.length === 0) continue
-        rows.push({
+        push({
           kind: ERowKind.Message,
           id: entry.key,
           at: atOf(entry.key),
@@ -232,7 +149,7 @@ export function rowsOf(args: {
       case EEntryKind.AgentSaid:
         flush()
         if (entry.text.trim().length === 0 && entry.attachments.length === 0) continue
-        rows.push({
+        push({
           kind: ERowKind.Message,
           id: entry.key,
           at: atOf(entry.key),
@@ -250,7 +167,7 @@ export function rowsOf(args: {
         flush()
         const attachments = entry.attachments ?? []
         if (entry.muted || (entry.text.trim().length === 0 && attachments.length === 0)) continue
-        rows.push({
+        push({
           kind: ERowKind.Message,
           id: entry.key,
           at: atOf(entry.key),
@@ -277,12 +194,7 @@ export function rowsOf(args: {
         continue
       }
       case EEntryKind.ToolsRan: {
-        const calls: ToolCall[] = []
-        for (const call of entry.run.calls) {
-          const spawn = claimSpawn({ call, pool })
-          if (spawn === undefined) calls.push(call)
-          else claimed.push(spawn)
-        }
+        const calls = claimCallsOf({ calls: entry.run.calls, pool, claimed })
         if (entry.run.calls.length === 0 || calls.length > 0) {
           const work = open()
           work.items.push({
@@ -298,7 +210,7 @@ export function rowsOf(args: {
         const images = picturesIn(entry.run)
         if (images.length === 0) continue
         flush()
-        rows.push({ kind: ERowKind.Images, id: `images:${entry.key}`, images })
+        push({ kind: ERowKind.Images, id: `images:${entry.key}`, images })
         continue
       }
       case EEntryKind.TurnEnded:
@@ -306,7 +218,7 @@ export function rowsOf(args: {
         continue
       case EEntryKind.SignIn:
         flush()
-        rows.push({
+        push({
           kind: ERowKind.SignIn,
           id: entry.key,
           at: atOf(entry.key),
@@ -320,7 +232,7 @@ export function rowsOf(args: {
         continue
       case EEntryKind.Rotated:
         flush()
-        rows.push({
+        push({
           kind: ERowKind.Rotation,
           id: entry.key,
           at: atOf(entry.key),
@@ -330,27 +242,16 @@ export function rowsOf(args: {
         })
         continue
       default: {
-        const fields = noticeFieldsOf({ entry, now: args.now })
-        const { attachments } = reportAttachmentsOf(entry)
-        if (fields === null) continue
-        if (isBlank(fields) && attachments === undefined) continue
-        flush()
-        rows.push(noticeOf({ id: entry.key, at: atOf(entry.key), ...fields, attachments }))
+        const notice = noticeRowOf({ entry, now: args.now, at: anchor })
+        if (notice === null) continue
+        push(notice)
         continue
       }
     }
   }
 
   flush()
-  const spawns = [...claimed, ...pool.values()].map(
-    (spawn): SpawnRow => ({ kind: ERowKind.Spawn, ...spawn }),
-  )
-  return withInserted({
-    items: rows.map((row) => ({ row, at: sortKeyOf(row) })),
-    inserted: spawns.map((row) => ({ row, at: row.at })),
-  }).map((entry) => entry.row)
+  return withSpawnRows({ rows, pool, claimed })
 }
-
-export const startedAtOf = (row: WorkRow): number | undefined => stampOf(row.startedAt)
 
 export type { ToolRun }

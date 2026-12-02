@@ -593,6 +593,7 @@ const toolCallOf = (args: {
   input?: unknown
   output?: unknown
   at?: string
+  image?: ToolCall['image']
 }): ToolCall => ({
   callId: args.callId as ToolCall['callId'],
   name: args.name,
@@ -604,12 +605,13 @@ const toolCallOf = (args: {
   at: args.at ?? '2026-11-08T20:00:00.000Z',
   settledAt: '2026-11-08T20:00:02.000Z',
   attachments: [],
+  image: args.image,
 })
 
-const runOf = (key: string, calls: readonly ToolCall[]): ToolRun => ({
-  key,
-  openedBy: calls[0]?.callId ?? ('call_1' as ToolRun['openedBy']),
-  calls,
+const runOf = (args: { key: string; calls: readonly ToolCall[] }): ToolRun => ({
+  key: args.key,
+  openedBy: args.calls[0]?.callId ?? ('call_1' as ToolRun['openedBy']),
+  calls: args.calls,
 })
 
 const spawnCall = (output: unknown = {}) =>
@@ -635,7 +637,7 @@ describe('rowsOf for a sub-agent spawn', () => {
     const rows = rowsOf({
       entries: [
         said('u1', 'go'),
-        tools('r1', runOf('run-1', [spawnCall({ agentId: 'thr_child' })])),
+        tools('r1', runOf({ key: 'run-1', calls: [spawnCall({ agentId: 'thr_child' })] })),
       ],
       working: false,
       now: Date.parse('2026-11-08T20:00:10.000Z'),
@@ -658,10 +660,13 @@ describe('rowsOf for a sub-agent spawn', () => {
         said('u1', 'go'),
         tools(
           'r1',
-          runOf('run-1', [
-            toolCallOf({ callId: 'call_1', name: 'bash', input: { command: 'ls' } }),
-            spawnCall({ agentId: 'thr_child' }),
-          ]),
+          runOf({
+            key: 'run-1',
+            calls: [
+              toolCallOf({ callId: 'call_1', name: 'bash', input: { command: 'ls' } }),
+              spawnCall({ agentId: 'thr_child' }),
+            ],
+          }),
         ),
       ],
       working: false,
@@ -697,19 +702,90 @@ describe('rowsOf for a sub-agent spawn', () => {
     ])
   })
 
+  it('places a spawn after a thought-only work row from an earlier turn', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'audit the vault'),
+        thought('t1', 'I should spawn an explorer'),
+        reply('m1', 'started it'),
+        said('u2', 'carry on'),
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [spawnOf({ at: '2026-11-08T20:00:04.000Z' })],
+      atOf: (id) =>
+        new Map([
+          ['u1', '2026-11-08T20:00:00.000Z'],
+          ['t1', '2026-11-08T20:00:01.000Z'],
+          ['m1', '2026-11-08T20:00:02.000Z'],
+          ['u2', '2026-11-08T20:00:03.000Z'],
+        ]).get(id),
+    })
+    expect(rows.map((row) => row.id)).toEqual(['u1', 'work:t1', 'm1', 'u2', 'evt_spawn'])
+  })
+
+  it('places a spawn after the image row of an earlier tool run', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'look at the shot'),
+        tools(
+          'r1',
+          runOf({
+            key: 'run-1',
+            calls: [
+              toolCallOf({
+                callId: 'call_pic',
+                name: 'read',
+                output: { path: '/atlas/home/shot.png', mediaType: 'image/png' },
+                image: {
+                  kind: 'media',
+                  media: { hash: 'h1', mediaType: 'image/png', size: 10, width: 1600, height: 800 },
+                },
+              }),
+            ],
+          }),
+        ),
+        reply('m1', 'that is the failure'),
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [spawnOf({ at: '2026-11-08T20:00:03.000Z' })],
+      atOf: (id) =>
+        new Map([
+          ['u1', '2026-11-08T20:00:00.000Z'],
+          ['r1', '2026-11-08T20:00:01.000Z'],
+          ['m1', '2026-11-08T20:00:02.000Z'],
+        ]).get(id),
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Work,
+      ERowKind.Images,
+      ERowKind.Message,
+      ERowKind.Spawn,
+    ])
+  })
+
   it('shows a teammate agent as a spawn row too', () => {
     const rows = rowsOf({
       entries: [
         tools(
           'r1',
-          runOf('run-1', [
-            toolCallOf({
-              callId: 'call_s',
-              name: 'agent_spawn',
-              input: { agentType: 'teammate', intent: 'Lexer rewrite', brief: 'Rewrite the lexer' },
-              output: { agentId: 'ses_teammate' },
-            }),
-          ]),
+          runOf({
+            key: 'run-1',
+            calls: [
+              toolCallOf({
+                callId: 'call_s',
+                name: 'agent_spawn',
+                input: {
+                  agentType: 'teammate',
+                  intent: 'Lexer rewrite',
+                  brief: 'Rewrite the lexer',
+                },
+                output: { agentId: 'ses_teammate' },
+              }),
+            ],
+          }),
         ),
       ],
       working: false,
