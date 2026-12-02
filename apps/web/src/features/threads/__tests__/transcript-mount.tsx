@@ -7,7 +7,6 @@ import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-
 import type { QueuedTranscript } from '@/features/sessions/data/queued-transcript'
 import type { BootView } from '../data/boot-view'
 import { ETranscriptKind, type TranscriptRow } from '../data/transcript-items'
-import { EMPTY_DETAILS } from '../panel/details/details-input'
 import { ThreadPanelProvider, type ThreadPanelValue } from '../panel/thread-panel-context'
 import {
   ThreadTranscript,
@@ -27,7 +26,6 @@ const panel: ThreadPanelValue = {
   openChanges: () => undefined,
   openAgent: () => undefined,
   openDetails: () => undefined,
-  details: EMPTY_DETAILS,
   clearAgent: () => undefined,
   contextPath: undefined,
   openContextFile: () => undefined,
