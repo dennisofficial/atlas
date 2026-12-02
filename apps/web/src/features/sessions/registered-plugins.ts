@@ -9,6 +9,9 @@ import {
 import { crewClient, crewCoreSlots } from '@dltech/atlas-plugin-crew/client'
 import { githubClient } from '@dltech/atlas-plugin-github/client'
 import { githubCoreSlots } from '@dltech/atlas-plugin-github/core'
+import { goalClient } from '@dltech/atlas-plugin-goal/client'
+import { goalControl } from '@dltech/atlas-plugin-goal/control'
+import { goalCoreSlots } from '@dltech/atlas-plugin-goal/core'
 import { mcpClient } from '@dltech/atlas-plugin-mcp/client'
 import { mcpCoreSlots } from '@dltech/atlas-plugin-mcp/core'
 import { operatorClient } from '@dltech/atlas-plugin-operator/client'
@@ -60,6 +63,14 @@ const registeredPlugins: readonly Plugin[] = [
     pod: EMPTY_POD,
     control: operatorControl,
     client: operatorClient,
+    transport: 'none',
+  }),
+  definePlugin({
+    name: 'goal',
+    ...goalCoreSlots,
+    pod: EMPTY_POD,
+    control: goalControl,
+    client: goalClient,
     transport: 'none',
   }),
   definePlugin({
