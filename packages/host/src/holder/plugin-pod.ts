@@ -233,6 +233,7 @@ export const cloudSyncOf = (args: {
     syncCloud: (sync) => runtime.syncCloud?.(sync) ?? Promise.resolve(undefined),
     append: podAppendOf(args),
     podReady: () => podReadyOf(runtime),
+    ...(runtime.workspaceGate === undefined ? {} : { gate: runtime.workspaceGate }),
     log: args.deps.log,
   })
 }

@@ -13,6 +13,7 @@ import {
 } from '@dltech/atlas-core'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
+import type { WorkspaceGate } from '../calls/workspace-gate'
 import type { SessionRecord } from './record/record-adapter'
 import { untilAborted } from './until-aborted'
 
@@ -21,7 +22,7 @@ export type CloudSyncHooks = {
   afterTool(find: (name: string) => ToolDefinition | undefined): AfterToolHook
 }
 
-const cloudSyncPusherOf = (args: {
+type CloudSyncPusherArgs = {
   record: Pick<SessionRecord, 'eventCache'>
   syncCloud: (args: {
     recorded: CloudSynced
@@ -29,8 +30,18 @@ const cloudSyncPusherOf = (args: {
   }) => Promise<CloudSynced | undefined>
   append: (drafts: ReturnType<typeof cloudSyncFactsOf>) => Promise<void>
   podReady(): boolean
+  gate?: WorkspaceGate | undefined
   log?: LogPort | undefined
-}): (() => Promise<void>) => {
+}
+
+const pushWhenPrepared = (args: { gate: WorkspaceGate; push: () => Promise<void> }): void => {
+  void args.gate.result.then(
+    (outcome) => (outcome.ok ? args.push() : undefined),
+    () => undefined,
+  )
+}
+
+const cloudSyncPusherOf = (args: CloudSyncPusherArgs): (() => Promise<void>) => {
   let pushing: Promise<void> = Promise.resolve()
   const push = async (): Promise<void> => {
     try {
@@ -54,7 +65,7 @@ const cloudSyncPusherOf = (args: {
   }
 }
 
-export const cloudSyncHooksOf = (args: Parameters<typeof cloudSyncPusherOf>[0]): CloudSyncHooks => {
+export const cloudSyncHooksOf = (args: CloudSyncPusherArgs): CloudSyncHooks => {
   const push = cloudSyncPusherOf(args)
   return {
     beforeTurn: {
@@ -62,6 +73,11 @@ export const cloudSyncHooksOf = (args: Parameters<typeof cloudSyncPusherOf>[0]):
       order: { stage: EStage.Guard, nudge: 1 },
       awaited: true,
       run: async () => {
+        const { gate } = args
+        if (gate !== undefined && gate.settled === 'pending') {
+          pushWhenPrepared({ gate, push })
+          return {}
+        }
         await push()
         return {}
       },

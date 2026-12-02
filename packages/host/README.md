@@ -59,14 +59,17 @@ only what it can rebuild or drop.
 - `SessionRuntime.syncCloud` and `PrepareResult.cloud`: the push of changed Cloud file mounts and
   signing key. Each turn start the host hands `syncCloud` the `CloudSynced` versions the record holds and
   whether the pod is ready, and records the `CloudSynced` it answers as `fact-recorded` (`cloud-sync:*`). A
-  full prepare answers its mounted versions in `cloud`, which the host records with `workspace-prepared`.
+  turn that starts while a wake is in flight pushes once the workspace gate prepares, in the background,
+  without holding the turn. A full prepare answers its mounted versions in `cloud`, which the host records
+  with `workspace-prepared`.
   The same push runs after a successful tool call that declares `ECloudSetting.Files` or `Signing` through
   `cloudSettingsChangedBy`, before the tool result returns, for the main agent and for a sub-agent alike; a
   sub-agent's facts land on the parent thread, which owns the session's record.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
-  `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
-  `workspaceGate` alone; the watch only names the provider and instance and says whether the wake
-  call or the setup after it failed (`stage` on `sandbox-wake-ended`). A failed wake records
+  `lastWake()` as an `ELastWake`). The turn reads whether a wake is in flight from `workspaceGate`
+  alone, starts the model without waiting for it, and fails the turn when the wake fails; the watch
+  only names the provider and instance and says whether the wake call or the setup after it failed
+  (`stage` on `sandbox-wake-ended`). A failed wake records
   `inboxHead`, which holds the messages up to it until a newer message arrives.
 - `PodCalls`, `PodCallOutcome`: invoke an op on a held session, or listen to its frames.
 - `podControlOf(...)`: the control-plane client that a plugin's `PodControl` reaches.

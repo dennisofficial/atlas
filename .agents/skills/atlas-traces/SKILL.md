@@ -66,7 +66,7 @@ These root spans carry the same service:
 ```
 prompt.post                     one per tRPC send, from apps/api
 holder.takeover                 one per take-over of a session in the holder
-holder.wake-wait                one per turn that waits on a pending workspace gate
+holder.wake-wait                one per turn that starts while the workspace gate is pending
 holder.prepare                  one per workspace prepare attempt (sandbox wake to setup start)
 holder.release                  one per idle release of a session's lease, its laps around the release
 holder.release.prepare          one per final observation of an idle release, started before the release and awaited by it
@@ -78,9 +78,11 @@ A new session's first prompt waits for `holder.prepare`, so it dominates cold `q
 file mounts, `mise install`).
 
 A take-over of an idle session whose pod is awake still waits for a prepare the pod started
-before the take-over: that wait is `holder.wake-wait`, a root of its own. Read it next to the
-`turn` it precedes to see what the turn spent before its first step. It is recorded only when the
-gate was pending; a gate already prepared records nothing, because the wait returns at once.
+before the take-over: that wait is `holder.wake-wait`, a root of its own. A turn on a sleeping
+sandbox starts without waiting for the wake, so this span overlaps the turn: it does not add to
+the stretch from turn start to the first `model.call`, and its `state` says how the wake ended for
+the turn. It is recorded only when the gate was pending; a gate already prepared records nothing,
+because there is no wait.
 
 A sub-agent's turn is its own trace, not a child of the tool call that spawned it. Join them on
 the `turn` span's `threadId`.
@@ -128,7 +130,7 @@ one back.
 | `recordReadMs`, `recordDecodeMs`, `recordBlobMs`, `recordRebuildMs`, `recordHeadMs`, `recordFoldMs` | `holder.takeover` | Where `recordMs` went: reading pages from the control plane without decoding, decoding rows into events, fetching spilled blobs, rebuilding the cache, reading the head and checkpoint rows, and folding the suffix. Deferred model-context hydration is logged separately as `loaded the model context` and is not `context.prepare` |
 | `recordPath`, `recordEvents`, `recordPages`, `recordBlobs`, `recordBlobBytes`, `checkpointAtSeq`, `suffixEvents`, `windowEvents` | `holder.takeover` | How the record loaded: `checkpoint` (newest valid checkpoint plus suffix), `checkpoint-older` (an older retained checkpoint plus suffix after a history edit), or `cold` (full replay). Events and pages read, blobs fetched and their bytes, checkpoint sequence, suffix count and initial window count. A cold claim on a thread below the checkpoint threshold is expected |
 | `sandboxMs`, `daemonMs`, `cloneMs`, `setupMs`, `stepsMs`, `seedMs`, `recordMs`, `setupEndMs`, `prepareMs` | `holder.prepare` | Each workspace step from its first start report to done, the holder phases after it, and the whole attempt; with `attempt`, `outcome`, `preparedBefore`, `promptWaiting` |
-| `state`, `reused` | `holder.wake-wait` | How the wait on the workspace gate ended: `ready`, `failed` or `aborted`; and whether the prepare attempt found the workspace already prepared on the sandbox instance. `reused` is absent when the attempt had not settled, when it failed, and on an abort |
+| `state`, `reused` | `holder.wake-wait` | How the turn's wait on the workspace gate ended: `ready`, `failed` or `aborted`; and whether the prepare attempt found the workspace already prepared on the sandbox instance. `reused` is absent when the attempt had not settled, when it failed, and on an abort |
 | `linkMs`, `linkReadyMs`, `verifyMs`, `reuseMs` | `holder.wake-wait`, `holder.prepare` | Where a prepare spent its time before setup: the whole link and its two parts (the first ready call, which wakes the pod and opens the websocket; then the daemon version check plus the second ready call), and the decision to reuse the prepared workspace |
 | `contextRescanMs`, `branchesRefreshMs` | `holder.release.prepare` | The final observation as a snapshot in the background, while the holder still owns the lease and the runtime: mirroring the context directory once more and refreshing the branch observation the release publishes. It runs beside an arriving turn, so a large value here is not a large `holder.release`. No paths, command text or file content are exported |
 | `currentLeaseMs`, `beforeReleaseMs`, `closeTurnMs`, `markSettledMs`, `checkpointMs`, `runtimeReleaseMs`, `outcome` | `holder.release` | The idle release end to end: reading the lease and its epoch fence, the context rescan and branch refresh before release, closing a turn left open, recording the idle release, flushing the checkpoint, and the runtime release itself. `outcome` is `idle` for a release and `fenced` when the epoch had moved and the holder fenced instead. The rescan and refresh are awaited here only when a snapshot was prepared before the release, so `beforeReleaseMs` is the cheap finalisation, not the observation work |

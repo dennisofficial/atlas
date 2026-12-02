@@ -77,7 +77,7 @@ const rigOf = (log: FakeLog = new FakeLog()): Rig => {
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
 
 describe('a message recorded before the sandbox wake ends', () => {
-  it('says the message while the wake is pending and calls the model only after it', async () => {
+  it('says the message while the wake is pending and starts the model without waiting for it', async () => {
     const gate = new WorkspaceGate()
     let prepared: (result: { ok: true }) => void = () => undefined
     gate.arm(new Promise((resolve) => (prepared = resolve)))
@@ -85,7 +85,8 @@ describe('a message recorded before the sandbox wake ends', () => {
     const driving = rig.drive({ runtime: wakingRuntime(gate) })
     await settle()
 
-    expect(rig.order).toEqual(['drain'])
+    expect(rig.order).toEqual(['drain', 'model'])
+    expect(gate.settled).toBe('pending')
     expect(rig.log.appended.map((draft) => draft.type)).toEqual([
       'turn-started',
       'user-said',
@@ -145,7 +146,7 @@ describe('a message recorded before the sandbox wake ends', () => {
     expect(rig.order).toEqual(['model'])
   })
 
-  it('still waits for the wake and runs the model when the early drain fails', async () => {
+  it('runs the model when the early drain fails while the wake is pending', async () => {
     const gate = new WorkspaceGate()
     let prepared: (result: { ok: true }) => void = () => undefined
     gate.arm(new Promise((resolve) => (prepared = resolve)))
@@ -157,7 +158,7 @@ describe('a message recorded before the sandbox wake ends', () => {
       },
     })
     await settle()
-    expect(rig.order).toEqual([])
+    expect(rig.order).toEqual(['model'])
     prepared({ ok: true })
     await driving
     expect(rig.order).toEqual(['model'])
