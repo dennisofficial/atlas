@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESandboxType } from '@dltech/atlas-core'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
 import { agent37CreateBodyOf } from '../agent37-create'
@@ -22,25 +21,12 @@ describe('agent37CreateBodyOf', () => {
   })
 
   it('asks for a vm with the platform shape, an /atlas mount and the 1800s auto-sleep', () => {
-    expect(body.type).toBe(ESandboxType.Vm)
+    expect(body.type).toBe('vm')
     expect(body.region).toBe('us')
     expect(body.resources).toEqual({ cpu: 2, memory: 4, disk: 20 })
     expect(body.mount_path).toBe('/atlas')
     expect(body.auto_sleep).toBe(true)
     expect(body.idle_timeout_seconds).toBe(1800)
-  })
-
-  it('asks for a performance instance when the session was created with one', () => {
-    const performance = agent37CreateBodyOf({
-      env,
-      podSessionId: 'pod-1',
-      sandboxName: agent37InstanceNameOf('pod-1'),
-      token: daemonToken({ secret: 'secret', sandboxName: agent37InstanceNameOf('pod-1') }),
-      bundleUrl: 'https://api.byatlas.io/agent/daemon/bundle',
-      sandboxType: ESandboxType.Performance,
-    })
-    expect(performance.type).toBe(ESandboxType.Performance)
-    expect(performance.resources).toEqual({ cpu: 2, memory: 4, disk: 20 })
   })
 
   it('creates from the registered template named by env and labels the pod session', () => {

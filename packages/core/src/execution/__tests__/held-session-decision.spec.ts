@@ -12,6 +12,7 @@ const base: HeldSnapshot = {
   parked: false,
   resumable: false,
   idleDue: false,
+  rotationPending: false,
   workspace: EWorkspaceState.Prepared,
   preparedBefore: true,
   retryPending: false,
@@ -258,6 +259,16 @@ const cases: { name: string; snapshot: HeldSnapshot; action: EHeldAction }[] = [
     name: 'a stop on a parked session is consumed first',
     snapshot: { ...base, parked: true, stopPending: true },
     action: EHeldAction.ConsumeStop,
+  },
+  {
+    name: 'a pending rotation waits instead of releasing the pod',
+    snapshot: { ...base, rotationPending: true, idleDue: true },
+    action: EHeldAction.Wait,
+  },
+  {
+    name: 'a pending rotation still starts a turn for the operator',
+    snapshot: { ...base, rotationPending: true, messagePending: true },
+    action: EHeldAction.StartTurn,
   },
   {
     name: 'a parked session does not release while draining',

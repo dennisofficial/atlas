@@ -15,6 +15,7 @@ const contextOf = (args: unknown): CommandContext<unknown> => ({
   visibleEvents: () => [],
   logEvents: () => [],
   runningChildren: () => 1,
+  runningAgents: () => [],
   append: async () => undefined,
   log: () => undefined,
 })

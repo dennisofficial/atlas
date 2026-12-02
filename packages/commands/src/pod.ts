@@ -6,6 +6,7 @@ import type {
   PluginEventBody,
   RecordBody,
   RecordEvent,
+  RotationPendingAgent,
 } from '@dltech/atlas-core'
 
 export type CommandCheckpoints = {
@@ -24,6 +25,7 @@ export type CommandContext<Args> = {
   visibleEvents(): readonly Event[]
   logEvents(): readonly RecordEvent[]
   runningChildren(): number
+  runningAgents(): readonly RotationPendingAgent[]
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
   mainThreadId?: string | undefined
   checkpoints?: CommandCheckpoints | undefined

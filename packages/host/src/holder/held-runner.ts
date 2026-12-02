@@ -192,6 +192,8 @@ export const createLoopRunner = (
     ...(pod.slash === undefined ? {} : { slash: pod.slash }),
     model: runtime.model,
     childrenRunning: args.childrenRunning,
+    childrenAgents: () => args.rotation.runningAgents(),
+    rotation: args.rotation,
     ...(operator === undefined ? {} : { operatorAnswers: operator }),
     crewRunning: () => args.crewRunning(),
     crew: args.crew,

@@ -61,6 +61,8 @@ export const snapshotOf = async (args: {
   parked?: boolean | undefined
   turnRunning?: boolean | undefined
   commandKind?: string | undefined
+  runningAgents?: readonly string[] | undefined
+  rotationPending?: boolean | undefined
 }) => {
   return await readHeldAction({
     deps: depsOf({
@@ -77,6 +79,8 @@ export const snapshotOf = async (args: {
     preparing: false,
     setupRunning: false,
     childrenRunning: 0,
+    runningAgents: args.runningAgents ?? [],
+    rotationPending: args.rotationPending === true,
     shellsOwedSince: undefined,
   })
 }

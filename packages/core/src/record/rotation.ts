@@ -15,6 +15,13 @@ export function projectedEvents(events: readonly Event[]): readonly Event[] {
   return from === NO_ROTATION ? events : events.filter((event) => event.seq >= from)
 }
 
+export function pendingRotationOf(
+  events: readonly Event[],
+): EventOfType<'rotation-pending'> | undefined {
+  const pending = events.findLast((event) => event.type === 'rotation-pending')
+  return pending === undefined || pending.seq < rotationStartSeq(events) ? undefined : pending
+}
+
 const RELIEF_MARKERS: ReadonlySet<string> = new Set(['rotated', 'history-compacted'])
 
 export function latestReliefSeq(events: readonly Event[]): number | undefined {

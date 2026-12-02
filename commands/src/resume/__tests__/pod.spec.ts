@@ -110,6 +110,7 @@ const run = async (params: {
     visibleEvents: () => [],
     logEvents: () => eventsOf(params.bodies),
     runningChildren: () => 0,
+    runningAgents: () => [],
     ...(params.mainThreadId === undefined ? {} : { mainThreadId: params.mainThreadId }),
     ...(params.crew === undefined ? {} : { crew: params.crew }),
     append: async (drafts) => {

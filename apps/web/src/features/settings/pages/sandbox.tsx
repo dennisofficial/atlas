@@ -1,19 +1,13 @@
 'use client'
 
-import { DEFAULT_SANDBOX_TYPE, ESandboxType } from '@dltech/atlas-core'
 import {
   diskValueToSave,
   ESettingsScopeKind,
-  ownSandboxTypeOf,
   SANDBOX_DISK_DESCRIPTION,
   SANDBOX_DISK_OPTIONS,
   SANDBOX_DISK_TITLE,
   SANDBOX_SIZE_DESCRIPTION,
   SANDBOX_SIZE_TITLE,
-  SANDBOX_TYPE_DESCRIPTION,
-  SANDBOX_TYPE_OPTIONS,
-  SANDBOX_TYPE_SETTING_KEY,
-  SANDBOX_TYPE_TITLE,
   sandboxOfValues,
   savedDiskValueOf,
   savedSizeValueOf,
@@ -41,23 +35,6 @@ export function SandboxPage() {
         const saved = sandboxOfValues(values)
         return (
           <SettingsPage>
-            <SandboxChoiceSection
-              title={SANDBOX_TYPE_TITLE}
-              description={SANDBOX_TYPE_DESCRIPTION}
-              controlLabel="Sandbox instance type"
-              kind={EChoiceControl.Segmented}
-              options={SANDBOX_TYPE_OPTIONS}
-              value={ownSandboxTypeOf(values) ?? DEFAULT_SANDBOX_TYPE}
-              badge={BADGE}
-              onSave={(selected) =>
-                settings.save({
-                  [SANDBOX_TYPE_SETTING_KEY]:
-                    selected === ESandboxType.Performance
-                      ? ESandboxType.Performance
-                      : ESandboxType.Vm,
-                })
-              }
-            />
             <SandboxChoiceSection
               title={SANDBOX_SIZE_TITLE}
               description={SANDBOX_SIZE_DESCRIPTION}

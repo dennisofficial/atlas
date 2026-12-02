@@ -1,12 +1,4 @@
-import type {
-  ESandboxType,
-  Hash,
-  InboxEntry,
-  JsonValue,
-  Lease,
-  ModelChoice,
-  ThreadId,
-} from '@dltech/atlas-core'
+import type { Hash, InboxEntry, JsonValue, Lease, ModelChoice, ThreadId } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
 import type { EChangeFileStatus, SessionChange } from '@dltech/atlas-protocol'
 
@@ -367,7 +359,6 @@ export interface ControlTx {
     modelEffort: string
     modelFast: boolean
     credentialSource: string
-    sandboxType?: ESandboxType | undefined
     sandboxInstanceId: string | null
     spawnedBySessionId?: string | undefined
     nested?: boolean | undefined

@@ -4,6 +4,7 @@ import {
   latestReliefSeq,
   latestRotationOf,
   NO_ROTATION,
+  pendingRotationOf,
   projectedEvents,
   reliefSince,
   rotationStartSeq,
@@ -14,6 +15,44 @@ import type { Event } from '../../events/envelope'
 import { chainEvents } from '../chain-events'
 import { toLoopEvent } from '../loop-events'
 import { NOW, runId, threadId } from './support'
+
+const agent = { agentId: 'agent-1', agentType: 'explore', intent: 'find the callers' } as const
+
+describe('pendingRotationOf', () => {
+  it('is undefined when the thread never recorded one', () => {
+    expect(pendingRotationOf(log([{ type: 'user-said', text: 'hi' }]))).toBeUndefined()
+  })
+
+  it('returns the pending notice after the latest boundary', () => {
+    const events = log([
+      { type: 'user-said', text: 'a sub-agent runs' },
+      { type: 'rotation-pending', agents: [agent], auto: { percent: 90 } },
+      { type: 'user-said', text: 'wait' },
+    ])
+
+    expect(pendingRotationOf(events)?.auto).toEqual({ percent: 90 })
+  })
+
+  it('is undefined once a rotation landed after it', () => {
+    const events = log([
+      { type: 'user-said', text: 'a sub-agent runs' },
+      { type: 'rotation-pending', agents: [agent] },
+      { type: 'rotated', handoff: 'the brief' },
+    ])
+
+    expect(pendingRotationOf(events)).toBeUndefined()
+  })
+
+  it('returns the newest pending after the boundary', () => {
+    const events = log([
+      { type: 'rotated', handoff: 'the old brief' },
+      { type: 'rotation-pending', agents: [agent], auto: { percent: 86 } },
+      { type: 'rotation-pending', agents: [agent], instructions: 'ship it' },
+    ])
+
+    expect(pendingRotationOf(events)?.instructions).toBe('ship it')
+  })
+})
 
 const first = log([
   { type: 'user-said', text: 'one' },

@@ -67,9 +67,6 @@ export type SigningKeyStatus = Awaited<ReturnType<ApiClient['sshSigningKey']['st
 export type GithubState = Awaited<ReturnType<ApiClient['github']['get']['query']>>
 export type GithubDeviceCodes = Awaited<ReturnType<ApiClient['github']['beginConnect']['mutate']>>
 export type GithubPollResult = Awaited<ReturnType<ApiClient['github']['pollConnect']['mutate']>>
-export type LayeredSettingsReply = Awaited<
-  ReturnType<ApiClient['projectResources']['layeredSettings']['query']>
->
 export type AccountRow = Awaited<ReturnType<ApiClient['accounts']['list']['query']>>[number]
 export type AccountCreateInput = Parameters<ApiClient['accounts']['create']['mutate']>[0]
 export type SetActiveAccountInput = Parameters<ApiClient['accounts']['setActive']['mutate']>[0]
@@ -120,7 +117,6 @@ export type SessionApi = SessionMcpOauthApi & {
   listProjects(): Promise<readonly ProjectChoice[]>
   createProject(input: ProjectSaveBody): Promise<ProjectChoice>
   listModels(): Promise<ModelsReply>
-  layeredSettings(projectId: string): Promise<LayeredSettingsReply['layers']>
   runCommand(input: SessionCommandInput): Promise<SessionCommandOutput>
   commands(): Promise<readonly CommandEntry[]>
   skills(): Promise<SkillCatalogueReply['skills']>
@@ -234,12 +230,6 @@ export const sessionApiOf = (args: {
       }
     },
     listModels: () => guarded(() => args.api.models.list.query()),
-    layeredSettings: async (projectId) => {
-      const reply = await guarded(() =>
-        args.api.projectResources.layeredSettings.query({ projectId }),
-      )
-      return reply.layers
-    },
     runCommand: (input) => guarded(() => args.api.sessions.command.mutate(input)),
     commands: async () => {
       const reply = await guarded(() => args.api.sessions.commands.query({}))

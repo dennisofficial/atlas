@@ -1,5 +1,3 @@
-import type { ESandboxType } from '@dltech/atlas-core'
-
 export type Agent37Status =
   | 'provisioning'
   | 'starting'
@@ -57,7 +55,7 @@ export type Agent37Logs = {
 
 export type Agent37CreateArgs = {
   template: string
-  type: ESandboxType
+  type: 'vm'
   region: 'us'
   name: string
   metadata: Record<string, string>

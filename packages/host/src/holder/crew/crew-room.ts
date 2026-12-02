@@ -3,11 +3,13 @@ import {
   EKilledBy,
   EResumeOutcome,
   heldDraftOf,
+  isTeammateType,
   lostAgentEnding,
   type AgentLost,
   type Attachment,
   type CrewRoomMember,
   type EventDraft,
+  type RotationPendingAgent,
   type ThreadId,
 } from '@dltech/atlas-core'
 import type { PodCrew, SubagentSaid, SubagentSnapshot } from '@dltech/atlas-plugin-sdk'
@@ -153,6 +155,14 @@ export class CrewRoom {
 
   runningCount(): number {
     return [...this.runs.values()].filter((run) => run.isRunning()).length
+  }
+
+  runningAgents(): readonly RotationPendingAgent[] {
+    return [...this.runs.values()].flatMap((run) => {
+      const member = run.member()
+      if (!run.isRunning() || run.hasEnded() || isTeammateType(member.agentType)) return []
+      return [{ agentId: run.agentId, agentType: member.agentType, intent: run.intent }]
+    })
   }
 
   hasRunning(): boolean {

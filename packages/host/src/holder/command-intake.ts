@@ -18,6 +18,7 @@ import {
   type PluginEventBody,
   type RecordBody,
   type RecordEvent,
+  type RotationPendingAgent,
 } from '@dltech/atlas-core'
 import type { PodSlash } from '@dltech/atlas-plugin-sdk'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
@@ -50,6 +51,7 @@ export type CommandIntakeArgs = {
   mainThreadId?: string | undefined
   checkpoints?: CommandCheckpoints | undefined
   childrenRunning?: (() => number) | undefined
+  childrenAgents?: (() => readonly RotationPendingAgent[]) | undefined
   isLogged(inboxId: number): boolean
   append(drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]): Promise<void>
   log?: LogPort | undefined
@@ -270,6 +272,7 @@ export class CommandIntake {
       visibleEvents: this.args.visibleEvents,
       logEvents: this.args.logEvents,
       runningChildren: () => this.args.childrenRunning?.() ?? 0,
+      runningAgents: () => this.args.childrenAgents?.() ?? [],
       ...(this.args.crew === undefined ? {} : { crew: this.args.crew }),
       ...(this.args.mainThreadId === undefined ? {} : { mainThreadId: this.args.mainThreadId }),
       ...(this.args.checkpoints === undefined ? {} : { checkpoints: this.args.checkpoints }),
