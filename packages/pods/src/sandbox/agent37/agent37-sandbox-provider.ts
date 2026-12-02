@@ -1,4 +1,4 @@
-import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
+import { EPodResizeProbe, type ESandboxType, type PodShape } from '@dltech/atlas-core'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
@@ -103,6 +103,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     vcpus?: number | undefined
     memoryGb?: number | undefined
     diskGb?: number | undefined
+    sandboxType?: ESandboxType | undefined
   }): Promise<DaemonEndpoint> {
     const signal = AbortSignal.any([AbortSignal.timeout(this.wakeDeadlineMs), args.signal])
     const progress = wakeProgressOf()

@@ -1,4 +1,10 @@
-import type { SessionStatus, ETurnEndedBy, ETurnOutcome, TurnNotify } from '@dltech/atlas-core'
+import type {
+  ESandboxType,
+  SessionStatus,
+  ETurnEndedBy,
+  ETurnOutcome,
+  TurnNotify,
+} from '@dltech/atlas-core'
 import type { SessionSandboxStatus } from '@dltech/atlas-protocol'
 
 export type ControlSessionRow = {
@@ -14,6 +20,7 @@ export type ControlSessionRow = {
   modelEffort: string
   modelFast: boolean
   credentialSource: string
+  sandboxType: ESandboxType
   sandboxInstanceId: string | null
   sandboxStatus: string | null
   sandboxStatusAt: string | null

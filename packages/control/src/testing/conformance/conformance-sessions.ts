@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import {
   EPendingWork,
+  ESandboxType,
   ETurnCause,
   ETurnEndedBy,
   ETurnOutcome,
@@ -141,6 +142,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredShape: { vcpus: 4, memoryGb: 8 },
           desiredVcpus: 4,
           phase: 'waiting',
+          sandboxType: ESandboxType.Vm,
           power: { phase: 'asleep' },
           sizing: AGENT37_SIZING,
         })
@@ -160,6 +162,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredShape: { vcpus: 4, memoryGb: 8 },
           desiredVcpus: 4,
           phase: 'steady',
+          sandboxType: ESandboxType.Vm,
           power: { phase: 'asleep' },
           sizing: AGENT37_SIZING,
         })
@@ -179,6 +182,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredShape: { vcpus: 8, memoryGb: 16 },
           desiredVcpus: 8,
           phase: 'resizing',
+          sandboxType: ESandboxType.Vm,
           power: { phase: 'asleep' },
           sizing: AGENT37_SIZING,
         })
@@ -201,6 +205,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredVcpus: 4,
           phase: 'failed',
           error: 'no sandbox',
+          sandboxType: ESandboxType.Vm,
           power: { phase: 'asleep' },
           sizing: AGENT37_SIZING,
         })
@@ -282,6 +287,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredShape: { vcpus: 2, memoryGb: 4 },
           desiredVcpus: 2,
           phase: 'steady',
+          sandboxType: ESandboxType.Vm,
           power: { phase: 'asleep' },
           sizing: AGENT37_SIZING,
         })
@@ -370,6 +376,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
         modelEffort: 'medium',
         modelFast: false,
         credentialSource: 'platform',
+        sandboxType: ESandboxType.Vm,
         sandboxInstanceId: null,
         sandboxStatus: null,
         sandboxStatusAt: null,
@@ -392,6 +399,16 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
       })
       expect(await plane.head({ threadId: THREAD })).toEqual({ seq: 0, hash: expect.any(String) })
       expect(await plane.readSession({ sessionId: 'unknown' })).toBeUndefined()
+    })
+
+    it('stores the sandbox type it is given', async () => {
+      await plane.createSession({
+        ...createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }),
+        sandboxType: ESandboxType.Performance,
+      })
+      expect((await plane.readSession({ sessionId: SESSION }))?.sandboxType).toBe(
+        ESandboxType.Performance,
+      )
     })
 
     it('pins the credential source and stores the instance id', async () => {

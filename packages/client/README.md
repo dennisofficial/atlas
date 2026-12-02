@@ -248,6 +248,12 @@ The headless client library that web, the TUI and the mobile app share.
   `savedSizeValueOf`, `sizeValueToSave`, `savedDiskValueOf`, `diskValueToSave`,
   `sandboxSizeOptionsOf`, `sandboxDiskOptionsOf`: its selections and the options including the
   account default. `DEFAULT_SANDBOX_SIZE`, `defaultDiskGbOf`, `sizeKeyOf`, `INHERIT_VALUE`.
+- `SANDBOX_TYPE_SETTING_KEY`, `sandboxTypeOfLayers(layers)`, `inheritedSandboxTypeOf({ layers, own })`,
+  `ownSandboxTypeOf(values)`, `sandboxTypeSettingValuesOf(type)`: the `sandbox.type` default for new
+  sessions across the layers, and its own and inherited values. `sandboxTypeLabelOf(type)`,
+  `sandboxTypeHintOf(type)`, `SANDBOX_TYPE_OPTIONS`, `toggledSandboxTypeOf(type)`,
+  `SANDBOX_TYPE_TITLE`, `SANDBOX_TYPE_DESCRIPTION`: the VM or Performance toggle, its labels and its
+  tooltips.
 - `prCommentEditorsOf(values)`, `prCommentEditorChanges({ draft })`, `MUTED_EDITORS_KEY`,
   `URGENT_EDITORS_KEY`, `settingChangeOf`: the muted and urgent pull-request comment editors.
 

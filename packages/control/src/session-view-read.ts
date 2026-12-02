@@ -190,6 +190,7 @@ export const podStatusOf = (session: ControlSessionRow | undefined): SessionStat
     ...(actual === undefined ? {} : { shape: actual, actualVcpus: actual.vcpus }),
     ...(desired === undefined ? {} : { desiredShape: desired, desiredVcpus: desired.vcpus }),
     ...(diskGb === undefined ? {} : { diskGb }),
+    sandboxType: session.sandboxType,
     phase,
     ...(session.podResizeError === null ? {} : { error: session.podResizeError }),
     sizing: podSizingOf(),

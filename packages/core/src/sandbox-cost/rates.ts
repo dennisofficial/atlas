@@ -1,3 +1,5 @@
+import { ESandboxType } from '../settings/cloud/setting-enums'
+
 export enum ESandboxCostProvider {
   Vercel = 'vercel',
   Agent37 = 'agent37',
@@ -24,6 +26,7 @@ export type Agent37SandboxRates = {
   diskPerGbMonthUsd: number
   monthHours: number
   typeMultiplier: number
+  performanceTypeMultiplier: number
 }
 
 export type SandboxRates = VercelSandboxRates | Agent37SandboxRates
@@ -45,9 +48,18 @@ export const AGENT37_RATES: Agent37SandboxRates = {
   diskPerGbMonthUsd: 0.09,
   monthHours: 730,
   typeMultiplier: 2.5,
+  performanceTypeMultiplier: 4,
 }
 
 export const SANDBOX_RATES: readonly SandboxRates[] = [VERCEL_RATES, AGENT37_RATES]
+
+export const agent37TypeMultiplierOf = (args: {
+  rates: Agent37SandboxRates
+  sandboxType: ESandboxType | undefined
+}): number =>
+  args.sandboxType === ESandboxType.Performance
+    ? args.rates.performanceTypeMultiplier
+    : args.rates.typeMultiplier
 
 const providerRatesOf = (provider: ESandboxCostProvider): readonly SandboxRates[] =>
   SANDBOX_RATES.filter((rates) => rates.provider === provider)

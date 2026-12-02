@@ -1,5 +1,10 @@
 import type { Db, Tx } from '@dltech/atlas-db'
-import { ESandboxCostProvider, ESandboxCostSource, type SandboxRunRow } from '@dltech/atlas-core'
+import {
+  ESandboxCostProvider,
+  ESandboxCostSource,
+  sandboxTypeOfStored,
+  type SandboxRunRow,
+} from '@dltech/atlas-core'
 
 import type {
   MeterSandboxRunParams,
@@ -76,10 +81,16 @@ export class PostgresSandboxRunStore implements SandboxRunStore {
       .all()) as RunRow[]
   }
 
-  async openRunOf(sessionId: string): Promise<SandboxRunRow | undefined> {
+  private async pricedRowsOfSession(sessionId: string): Promise<SandboxRunRow[]> {
     const rows = await this.rowsForSession(sessionId)
-    const open = rows.find((row) => row.endedAt === null)
-    return open === undefined ? undefined : rowOf(open)
+    const session = await this.db.orm.public.Session.first({ id: sessionId })
+    const sandboxType = sandboxTypeOfStored(session?.sandboxType)
+    return rows.map((row) => ({ ...rowOf(row), sandboxType }))
+  }
+
+  async openRunOf(sessionId: string): Promise<SandboxRunRow | undefined> {
+    const rows = await this.pricedRowsOfSession(sessionId)
+    return rows.find((row) => row.endedAt === null)
   }
 
   async insertRun(params: OpenSandboxRunParams & { id: string }): Promise<void> {
@@ -141,6 +152,6 @@ export class PostgresSandboxRunStore implements SandboxRunStore {
   }
 
   async runsForSession(sessionId: string): Promise<SandboxRunRow[]> {
-    return (await this.rowsForSession(sessionId)).map(rowOf)
+    return this.pricedRowsOfSession(sessionId)
   }
 }

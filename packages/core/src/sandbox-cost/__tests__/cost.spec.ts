@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { ESandboxType } from '../../settings/cloud/setting-enums'
 import { sandboxComputeOf, type SandboxRunRow } from '../compute'
 import { estimateSandboxRunCostUsd, sandboxRunCostUsd } from '../cost'
 import { ESandboxCostProvider, ESandboxCostSource, rateAt } from '../rates'
@@ -61,6 +62,20 @@ describe('sandboxRunCostUsd', () => {
       endedAt: 30 * HOUR,
     })
     const monthly = (0.8 * 2 + 0.7 * 4) * 2.5 + 0.09 * 64
+    expect(cost).toBeCloseTo((monthly / 730) * 30, 6)
+  })
+
+  test('agent37 bills a performance pod at the performance multiplier', () => {
+    const cost = sandboxRunCostUsd({
+      provider: ESandboxCostProvider.Agent37,
+      sandboxType: ESandboxType.Performance,
+      vcpus: 2,
+      memoryGb: 4,
+      diskGb: 64,
+      startedAt: 0,
+      endedAt: 30 * HOUR,
+    })
+    const monthly = (0.8 * 2 + 0.7 * 4) * 4 + 0.09 * 64
     expect(cost).toBeCloseTo((monthly / 730) * 30, 6)
   })
 

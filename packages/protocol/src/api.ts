@@ -2,6 +2,7 @@ import {
   attachmentSchema,
   EAttachmentStore,
   EPodPowerPhase,
+  ESandboxType,
   ETurnEndedBy,
   ETurnOutcome,
   ESessionStatus,
@@ -95,6 +96,7 @@ export const sessionCreateInputSchema = z.strictObject({
   model: z.string().min(1).optional(),
   effort: z.string().min(1).optional(),
   fast: z.boolean().optional(),
+  sandboxType: z.enum(ESandboxType).optional(),
   firstMessage: messageDraftSchema.optional(),
 })
 
@@ -327,6 +329,7 @@ export const sessionStatusOutputSchema = z.strictObject({
   pod: z
     .strictObject({
       shape: podShapeViewSchema.optional(),
+      sandboxType: z.enum(ESandboxType).optional(),
       desiredShape: podShapeSchema.optional(),
       desiredVcpus: z.number().int().min(1).optional(),
       actualVcpus: z.number().int().min(1).optional(),

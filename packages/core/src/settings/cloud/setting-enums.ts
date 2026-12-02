@@ -10,6 +10,16 @@ export enum EEffortLevel {
   Max = 'max',
 }
 
+export enum ESandboxType {
+  Vm = 'vm',
+  Performance = 'performance',
+}
+
+export const DEFAULT_SANDBOX_TYPE = ESandboxType.Vm
+
+export const sandboxTypeOfStored = (stored: string | null | undefined): ESandboxType =>
+  stored === ESandboxType.Performance ? ESandboxType.Performance : DEFAULT_SANDBOX_TYPE
+
 export enum EVerdictTiming {
   FailFast = 'fail-fast',
   Settled = 'settled',
@@ -56,6 +66,8 @@ export const NOTIFY_CHANNEL_IDS = ['inApp', 'push', 'email'] as const
 export const QUIET_HOUR_PATTERN = /^([01]\d|2[0-3]):00$/
 
 export const effortSchema = z.enum(EEffortLevel)
+
+export const sandboxTypeSchema = z.enum(ESandboxType)
 
 export const effortOrInheritSchema = z.union([z.literal(''), effortSchema])
 

@@ -4,6 +4,7 @@ import {
   effortRungOf,
   parseRef,
   revoke,
+  type ESandboxType,
   type ModelChoice,
 } from '@dltech/atlas-core'
 import type { SessionModelAsk } from '@dltech/atlas-models'
@@ -22,6 +23,7 @@ export const createSessionIn = async (params: {
   title?: string | undefined
   mainThreadId: string
   model?: SessionModelAsk | undefined
+  sandboxType?: ESandboxType | undefined
   sandboxInstanceId?: string | null | undefined
   spawnedBySessionId?: string | undefined
   nested?: boolean | undefined

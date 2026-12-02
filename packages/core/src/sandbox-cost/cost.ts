@@ -1,4 +1,5 @@
-import { ESandboxCostProvider, rateAt } from './rates'
+import { agent37TypeMultiplierOf, ESandboxCostProvider, rateAt } from './rates'
+import type { ESandboxType } from '../settings/cloud/setting-enums'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 3_600_000
@@ -14,6 +15,7 @@ export const roundUsd = (usd: number): number => Math.round(usd * USD_SCALE) / U
 
 export type SandboxRunUsage = {
   provider: ESandboxCostProvider
+  sandboxType?: ESandboxType | undefined
   vcpus: number
   memoryGb: number
   diskGb: number
@@ -41,7 +43,7 @@ const agent37CostOf = (args: {
   const { usage, rates } = args
   const compute =
     (rates.vcpuPerMonthUsd * usage.vcpus + rates.memoryPerGbMonthUsd * usage.memoryGb) *
-    rates.typeMultiplier
+    agent37TypeMultiplierOf({ rates, sandboxType: usage.sandboxType })
   const monthly = compute + rates.diskPerGbMonthUsd * usage.diskGb
   const awakeMs = ceilToMinuteMs(usage.awakeMs ?? usage.endedAt - usage.startedAt)
   return (monthly / rates.monthHours) * (awakeMs / HOUR_MS)

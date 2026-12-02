@@ -31,6 +31,10 @@ class FakeProjectAccess extends ProjectAccess {
   async ownerOf(args: { projectId: string }): Promise<string | undefined> {
     return args.projectId === 'proj-a' ? 'user-a' : undefined
   }
+
+  async settingsOf(): Promise<ReadonlyMap<string, string>> {
+    return new Map()
+  }
 }
 
 describe('SessionsService blob reads', () => {
