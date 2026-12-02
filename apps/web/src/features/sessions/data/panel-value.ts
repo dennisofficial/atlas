@@ -1,4 +1,3 @@
-import { EMPTY_DETAILS } from '@/features/threads/panel/details/details-input'
 import type { ThreadPanelValue } from '@/features/threads/panel/thread-panel-context'
 
 import { EPaneOpen } from '../panel/pane-open'
@@ -20,7 +19,6 @@ export const panelValueOf = (args: {
   return {
     threadId: args.sessionId,
     pod: null,
-    details: EMPTY_DETAILS,
     loaded: true,
     error: null,
     working: args.working,

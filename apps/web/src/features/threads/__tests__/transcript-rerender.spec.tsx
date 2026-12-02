@@ -28,7 +28,6 @@ mock.module('@dltech/atlas-ui/ai/message-response', () => ({
 
 const { NOTHING_IN_BACKGROUND } = await import('@dltech/atlas-client/crew')
 const { ETranscriptKind } = await import('../data/transcript-items')
-const { EMPTY_DETAILS } = await import('../panel/details/details-input')
 const { ThreadPanelProvider } = await import('../panel/thread-panel-context')
 const { createTestQueryClient, TestQueryProvider } = await import(
   '@/lib/__tests__/query-test-provider'
@@ -62,7 +61,6 @@ const panel = {
   openChanges: () => undefined,
   openAgent: () => undefined,
   openDetails: () => undefined,
-  details: EMPTY_DETAILS,
   clearAgent: () => undefined,
   contextPath: undefined,
   openContextFile: () => undefined,

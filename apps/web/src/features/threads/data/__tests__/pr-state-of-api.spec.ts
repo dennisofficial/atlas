@@ -4,7 +4,7 @@ import { EPullRequestStateWire, type GithubPrState, type PrStateWire } from '@dl
 
 import { threadOf } from '@/features/shell/__tests__/fixtures'
 
-import { mergePrStates, prStateWireOfApi } from '../pr-states-merge'
+import { prStateWireOfApi } from '../pr-state-of-api'
 import { pullRequestEntriesOf } from '../pull-request-entries'
 import { pullRequestListOf } from '../pull-request-rows'
 
@@ -72,90 +72,15 @@ describe('prStateWireOfApi', () => {
   it('drops states the wire does not know', () => {
     expect(prStateWireOfApi(apiState({ state: 'weird' }))).toBeUndefined()
   })
-})
 
-describe('mergePrStates', () => {
-  it('merges a host-prefixed live state with the bare api state of the same pull request', () => {
-    const merged = mergePrStates({
-      live: [podState({ repo: 'github.com/o/r', checksPassed: 9 })],
-      api: [prStateWireOfApi(apiState())].filter((state) => state !== undefined),
-    })
-    expect(merged).toHaveLength(1)
-    expect(merged[0]?.checksPassed).toBe(9)
-  })
-
-  it('lets the api fill gaps and the live pod win per key', () => {
-    const merged = mergePrStates({
-      live: [podState()],
-      api: [podState({ checksPassed: 1 }), podState({ number: 761, url: 'u761' })],
-    })
-    expect(merged.map((state) => [state.number, state.checksPassed])).toEqual([
-      [760, 9],
-      [761, 9],
-    ])
-  })
-
-  it('retains an available API title when an older pod sends no title', () => {
-    const api = prStateWireOfApi(apiState({ title: 'Available API title' }))
-    const states = mergePrStates({ live: [podState()], api: api === undefined ? [] : [api] })
-    expect(states[0]?.title).toBe('Available API title')
-    expect(states[0]?.checksPassed).toBe(9)
-  })
-
-  it('prefers a title supplied by the live pod over the API fallback', () => {
-    const states = mergePrStates({
-      live: [podState({ title: 'Latest live title' })],
-      api: [podState({ title: 'API fallback' })],
-    })
-    expect(states[0]?.title).toBe('Latest live title')
-  })
-
-  it('keeps the api rollup state when the pod sends none', () => {
-    const api = prStateWireOfApi(apiState({ checksState: 'expected' }))
-    const states = mergePrStates({ live: [podState()], api: api === undefined ? [] : [api] })
-    expect(states[0]?.checksState).toBe('expected')
-  })
-
-  it('carries the api polled marker when the pod reports none', () => {
-    const api = prStateWireOfApi(apiState({ polled: true }))
-    const states = mergePrStates({ live: [podState()], api: api === undefined ? [] : [api] })
-    expect(states[0]?.polled).toBe(true)
+  it('carries the api rollup state and polled marker', () => {
+    const state = prStateWireOfApi(apiState({ checksState: 'expected', polled: true }))
+    expect(state?.checksState).toBe('expected')
+    expect(state?.polled).toBe(true)
   })
 
   it('leaves a pull request the api does not call polled unmarked', () => {
     expect(prStateWireOfApi(apiState())?.polled).toBeUndefined()
-  })
-
-  it('prefers a rollup state the pod sends itself', () => {
-    const states = mergePrStates({
-      live: [podState({ checksState: 'success' })],
-      api: [podState({ checksState: 'expected' })],
-    })
-    expect(states[0]?.checksState).toBe('success')
-  })
-
-  it('keeps a terminal api state over a stale non-terminal live state', () => {
-    const merged = mergePrStates({
-      live: [podState({ state: EPullRequestStateWire.Open })],
-      api: [podState({ state: EPullRequestStateWire.Merged })],
-    })
-    expect(merged.map((state) => state.state)).toEqual([EPullRequestStateWire.Merged])
-  })
-
-  it('lets a terminal live state win over a non-terminal api state', () => {
-    const merged = mergePrStates({
-      live: [podState({ state: EPullRequestStateWire.Merged })],
-      api: [podState({ state: EPullRequestStateWire.Open })],
-    })
-    expect(merged.map((state) => state.state)).toEqual([EPullRequestStateWire.Merged])
-  })
-
-  it('lets live win between non-terminal states', () => {
-    const merged = mergePrStates({
-      live: [podState({ state: EPullRequestStateWire.Draft })],
-      api: [podState({ state: EPullRequestStateWire.Open })],
-    })
-    expect(merged.map((state) => state.state)).toEqual([EPullRequestStateWire.Draft])
   })
 })
 
@@ -172,10 +97,7 @@ describe('parked pod pull request row', () => {
         },
       ],
     })
-    const states = mergePrStates({
-      live: [],
-      api: [podState({ checksFailed: 2 })],
-    })
+    const states = [podState({ checksFailed: 2 })]
     const list = pullRequestListOf({ thread, states })
     expect(list.rows[0]?.checks).toEqual({ running: 0, passed: 9, failed: 2, expected: 0 })
   })

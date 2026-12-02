@@ -1,7 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test'
 
-import { EMPTY_DETAILS } from '@/features/threads/panel/details/details-input'
-
 import { EPaneOpen } from '../../panel/pane-open'
 import { ESessionPaneTab } from '../../panel/pane-tab'
 import { panelValueOf } from '../panel-value'
@@ -44,7 +42,6 @@ describe('panelValueOf', () => {
     panel.clearAgent()
     expect(opened).toEqual(['agent-2'])
     expect(cleared).toBe(1)
-    expect(panel.details).toBe(EMPTY_DETAILS)
   })
 
   it('opens the tab for text with a path and requests the pane for a path', () => {

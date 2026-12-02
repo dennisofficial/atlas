@@ -6,7 +6,7 @@ import {
 
 import { api } from '@/lib/api-client'
 
-import { prStateWireOfApi } from './pr-states-merge'
+import { prStateWireOfApi } from './pr-state-of-api'
 import { pullRequestKeyOf } from '@dltech/atlas-session-details'
 import { reconnectDelayMs } from './reconnect'
 
