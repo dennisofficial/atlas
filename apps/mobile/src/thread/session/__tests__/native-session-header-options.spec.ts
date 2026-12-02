@@ -5,20 +5,13 @@ import { nativeSessionHeaderOptionsOf } from '../native-session-header-options'
 
 const LONG_TITLE = 'One-off: verify agent host latency fixes in production'
 
-const optionsOf = (
-  fields: { title?: string; open?: boolean; presses?: { sessions: number; details: number } } = {},
-) =>
+const optionsOf = (fields: { title?: string; open?: boolean } = {}) =>
   nativeSessionHeaderOptionsOf({
     title: fields.title ?? LONG_TITLE,
     renderTitle: () => 'rendered title',
-    onSessionsPress: () => {
-      if (fields.presses) fields.presses.sessions += 1
-    },
     details: {
       open: fields.open ?? false,
-      toggle: () => {
-        if (fields.presses) fields.presses.details += 1
-      },
+      toggle: () => undefined,
       close: () => undefined,
     },
   })
@@ -42,26 +35,6 @@ describe('nativeSessionHeaderOptionsOf', () => {
     expect(optionsOf().headerBackVisible).toBe(false)
   })
 
-  it('puts only a native Sessions symbol in the leading items', () => {
-    const items = optionsOf().unstable_headerLeftItems?.({})
-    expect(items).toHaveLength(1)
-    expect(items?.[0]).toMatchObject({
-      type: 'button',
-      label: 'Sessions',
-      accessibilityLabel: 'Sessions',
-      icon: { type: 'sfSymbol', name: 'sidebar.left' },
-    })
-    expect(items?.some((item) => item.type === 'custom')).toBe(false)
-  })
-
-  it('opens the sessions drawer from the native Sessions item', () => {
-    const presses = { sessions: 0, details: 0 }
-    const item = optionsOf({ presses }).unstable_headerLeftItems?.({})[0]
-    if (item?.type !== 'button') throw new Error('expected a button item')
-    item.onPress?.()
-    expect(presses.sessions).toBe(1)
-  })
-
   it('shows the outline details symbol while the card is closed', () => {
     expect(optionsOf({ open: false }).unstable_headerRightItems?.({})[0]).toMatchObject({
       type: 'button',
@@ -78,16 +51,21 @@ describe('nativeSessionHeaderOptionsOf', () => {
   })
 
   it('toggles the details card from the native item', () => {
-    const presses = { sessions: 0, details: 0 }
-    const item = optionsOf({ presses }).unstable_headerRightItems?.({})[0]
+    let presses = 0
+    const options = nativeSessionHeaderOptionsOf({
+      title: LONG_TITLE,
+      renderTitle: () => 'rendered title',
+      details: {
+        open: false,
+        toggle: () => {
+          presses += 1
+        },
+        close: () => undefined,
+      },
+    })
+    const item = options.unstable_headerRightItems?.({})[0]
     if (item?.type !== 'button') throw new Error('expected a button item')
     item.onPress?.()
-    expect(presses.details).toBe(1)
-  })
-
-  it('adds no custom leading or trailing controls', () => {
-    const options = optionsOf()
-    expect(options.headerLeft).toBeUndefined()
-    expect(options.headerRight).toBeUndefined()
+    expect(presses).toBe(1)
   })
 })

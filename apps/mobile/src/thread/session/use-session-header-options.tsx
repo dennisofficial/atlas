@@ -7,6 +7,7 @@ import { Platform } from 'react-native'
 import type { TDetailsCardControl } from '../../details/use-details-card'
 import { usePosture } from '../../layout/use-posture'
 import { DETAILS_BUTTON_LABEL } from '../../navigation/details-button'
+import { SessionsButton } from '../../navigation/sessions-button'
 import { panelBesidePaneOf } from '../../sessions/drawer-layout'
 import { useSessionsDrawer } from '../../sessions/sessions-drawer-state'
 import { SessionTitle } from '../components/session-title'
@@ -31,8 +32,12 @@ export const useSessionHeaderOptions = ({
   if (Platform.OS === 'ios')
     return nativeSessionHeaderOptionsOf({
       title: header.title,
-      renderTitle: () => <SessionTitleGlass header={header} />,
-      onSessionsPress: handleSessionsPress,
+      renderTitle: () => (
+        <SessionTitleGlass
+          header={header}
+          lead={<SessionsButton onPress={handleSessionsPress} />}
+        />
+      ),
       details,
     })
   return {
