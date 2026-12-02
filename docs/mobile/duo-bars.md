@@ -22,8 +22,7 @@ Xcode 27.1 with the iOS 27.1 SDK, on 2026-12-01. The rules come from Apple, link
   padded, moved its buttons into the column, while the session and the sessions list, whose stacks
   were wrapped, kept theirs in the top bar (measured 2026-12-01). Our stacks now pass
   `screenLayout={ContentSideInsetLayout}` and pad the content inside the screen instead.
-- **Only the title pill stays in the top bar** when closed and in open landscape, because it is a
-  `custom` item and custom views stay horizontal. Every icon button moves to the column.
+- **Only the title pill stays in the top bar** when closed and in open landscape, because it is a `custom` item and custom views stay horizontal. Every icon button moves to the column. The session screen is the exception: its title is UIKit's own `titleView`, so it stays centred in the top bar and is sized by UIKit.
 - **Open portrait has no column** (`verticalBarEdge` is `none`). The status cluster is an active
   occlusion region at the top right. The window safe area (right 0) and the bar's layout margins
   (20 pt a side) do not include it. UIKit ends the trailing buttons before it on its own.
@@ -71,6 +70,7 @@ width overstates the room in every pose.
 - A `custom` item cannot be squeezed by UIKit (react-native-screens gives it required compression
   resistance), so an item that is too wide moves to the "…" menu, where a custom view shows
   nothing. That is why the cap must never exceed the room.
+- The session screen does not measure at all. It asks for its title in UIKit's title slot (`nativeSessionHeaderOptionsOf`, `apps/mobile/src/thread/session/native-session-header-options.ts`) and lets UIKit centre and size it, with Sessions (`sidebar.left`) and Details (`info.circle`) as native SF Symbol button items. The title carries its branch or pull request line and link inside that native view. Whether UIKit places this title well on the Duo is not verified on a device yet.
 
 ## Measuring a new case
 
