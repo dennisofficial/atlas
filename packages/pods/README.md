@@ -154,7 +154,6 @@ await sleeper.sleep({ sandboxSessionId: 'ses_123' })
 
 ## Rules
 
-- No framework import here. The NestJS wiring belongs in `apps/api`.
 - Build the deps by hand at the caller: this package holds no singleton and no connection.
 - Take the task ids and payload schemas from `@dltech/atlas-jobs`.
 
