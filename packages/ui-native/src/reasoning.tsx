@@ -22,7 +22,7 @@ export const Reasoning = ({ text, live = false }: { text: string; live?: boolean
         />
         {text.length === 0 ? null : (
           <View style={[styles.tail, { borderLeftColor: theme.border }]}>
-            <Text size={ETextRole.Sm} tone={ETextTone.Muted} leading={RELAXED_LEADING}>
+            <Text size={ETextRole.Sm} tone={ETextTone.Muted} leading={RELAXED_LEADING} selectable>
               {text}
             </Text>
           </View>

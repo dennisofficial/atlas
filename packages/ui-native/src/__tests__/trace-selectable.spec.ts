@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import ts from 'typescript'
+
+const UI_NATIVE = join(import.meta.dir, '..')
+const MOBILE_THREAD = join(import.meta.dir, '../../../../apps/mobile/src/thread/components')
+
+interface IJsxElement {
+  attributes: Map<string, string>
+}
+
+const jsxElementsOf = ({
+  path,
+  source,
+  tag,
+}: {
+  path: string
+  source: string
+  tag: string
+}): IJsxElement[] => {
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const elements: IJsxElement[] = []
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const name = node.tagName.getText()
+      if (name === tag) {
+        const attributes = new Map<string, string>()
+        for (const attribute of node.attributes.properties) {
+          if (ts.isJsxAttribute(attribute)) {
+            attributes.set(attribute.name.getText(), attribute.initializer?.getText() ?? 'true')
+          }
+        }
+        elements.push({ attributes })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return elements
+}
+
+const elementsIn = ({ file, tag }: { file: string; tag: string }): IJsxElement[] =>
+  jsxElementsOf({ path: file, source: readFileSync(file, 'utf8'), tag })
+
+const selectable = (elements: IJsxElement[]): IJsxElement[] =>
+  elements.filter((element) => element.attributes.get('selectable') === 'true')
+
+const monoTextsOf = (file: string): IJsxElement[] =>
+  elementsIn({ file, tag: 'Text' }).filter(
+    (element) => element.attributes.get('family') === '{EFontFamily.Mono}',
+  )
+
+describe('trace line selection', () => {
+  it('selects both runs of a trace line, so a held title or elapsed text selects natively', () => {
+    const texts = elementsIn({ file: join(UI_NATIVE, 'trace.tsx'), tag: 'Text' })
+
+    expect(texts.length).toBe(2)
+    expect(selectable(texts).length).toBe(2)
+  })
+
+  it('keeps the title line free of press handlers, so a hold never starts a context menu', () => {
+    const texts = elementsIn({ file: join(UI_NATIVE, 'trace.tsx'), tag: 'Text' })
+
+    expect(texts.filter((text) => text.attributes.has('onPress'))).toEqual([])
+    expect(texts.filter((text) => text.attributes.has('onLongPress'))).toEqual([])
+  })
+
+  it('keeps the row wrapped in one pressable that toggles it', () => {
+    const pressables = elementsIn({ file: join(UI_NATIVE, 'trace.tsx'), tag: 'Pressable' })
+
+    expect(pressables.length).toBe(1)
+    expect(pressables[0]?.attributes.get('onPress')).toBe('{handlePress}')
+  })
+})
+
+describe('reasoning selection', () => {
+  it('selects the live tail and the finished body, so either thought can be copied', () => {
+    const texts = elementsIn({ file: join(UI_NATIVE, 'reasoning.tsx'), tag: 'Text' })
+
+    expect(texts.length).toBe(2)
+    expect(selectable(texts).length).toBe(2)
+  })
+})
+
+describe('detail selection', () => {
+  it('keeps the tool output selectable while the tool title gains selection', () => {
+    const output = monoTextsOf(join(MOBILE_THREAD, 'tool-row.tsx'))
+
+    expect(output.length).toBe(1)
+    expect(selectable(output).length).toBe(1)
+  })
+
+  it('keeps the diff and dictated bodies selectable', () => {
+    const bodies = monoTextsOf(join(MOBILE_THREAD, 'change-body.tsx'))
+
+    expect(selectable(bodies).length).toBe(2)
+  })
+})

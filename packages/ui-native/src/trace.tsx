@@ -49,7 +49,13 @@ export const TraceLine = ({
   return (
     <View style={styles.line}>
       {icon === undefined ? null : <TraceIcon>{icon}</TraceIcon>}
-      <Text size={ETextRole.Sm} tone={toneOf(status)} numberOfLines={1} style={styles.title}>
+      <Text
+        size={ETextRole.Sm}
+        tone={toneOf(status)}
+        numberOfLines={1}
+        selectable
+        style={styles.title}
+      >
         {title}
       </Text>
       {description === undefined || description.length === 0 ? null : (
@@ -57,6 +63,7 @@ export const TraceLine = ({
           size={ETextRole.Sm}
           color={withAlpha({ color: theme.mutedForeground, alpha: 0.7 })}
           numberOfLines={1}
+          selectable
           style={styles.description}
         >
           {description}

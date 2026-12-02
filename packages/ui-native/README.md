@@ -81,8 +81,11 @@ palette and one type scale. `apps/mobile` is the only consumer.
 
 ### Draw a run
 
-- `Trace`, `TraceLine`, `TraceIcon`, `Step`, `ETraceStatus`: the rows of an agent trace.
-- `Reasoning`: a reasoning block.
+- `Trace`, `TraceLine`, `TraceIcon`, `Step`, `ETraceStatus`: the rows of an agent trace. The title
+  and the description of a `TraceLine` are selectable on iOS, so a long press on a tool title or an
+  elapsed time starts native text selection. Keep press handlers off those texts: a selectable text
+  that owns a long press cancels its own selection.
+- `Reasoning`: a reasoning block. The live tail and the finished body are both selectable.
 - `WorkedDivider`: the "Worked for 4m 12s" row that folds an ended turn, with a files-changed
   summary on the right. `files` is `{ count, added, removed }` or `null`. `open` and `onToggle` are
   the caller's; it keeps no state.
