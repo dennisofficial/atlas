@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { isValidElement, type ReactNode } from 'react'
 
 import { ESessionHeaderLayout } from '../../../labs/header/session-header-layout'
+import type { TBarRoom } from '../../../navigation/bar-room'
+import { HEADER_BUTTON_SLOT, HEADER_FIT_SPARE } from '../../../navigation/header-leading'
 import {
   BAR_WIDTH,
   expectDetailsFollowOpen,
@@ -16,10 +18,32 @@ import {
 
 const { sessionHeaderOptionsOf } = await import('../session-header-layouts')
 
+const COLUMN_ROOM: TBarRoom = {
+  barWidth: 466,
+  leading: 20,
+  trailing: 84,
+  safeLeading: 0,
+  safeTrailing: 84,
+  occludedLeading: 0,
+  occludedTrailing: 0,
+}
+
+const OPEN_PORTRAIT_ROOM: TBarRoom = {
+  barWidth: 669,
+  leading: 20,
+  trailing: 20,
+  safeLeading: 0,
+  safeTrailing: 0,
+  occludedLeading: 0,
+  occludedTrailing: 144,
+}
+
 const optionsOf = (fields: {
   layout: ESessionHeaderLayout
   open?: boolean
   onSessionsPress?: () => void
+  sideColumn?: boolean
+  room?: TBarRoom | null
 }) =>
   sessionHeaderOptionsOf({
     layout: fields.layout,
@@ -31,6 +55,8 @@ const optionsOf = (fields: {
     },
     onSessionsPress: fields.onSessionsPress ?? (() => undefined),
     barWidth: BAR_WIDTH,
+    sideColumn: fields.sideColumn ?? true,
+    room: fields.room === undefined ? COLUMN_ROOM : fields.room,
   })
 
 describe('sessionHeaderOptionsOf Native', () => {
@@ -187,5 +213,39 @@ describe('sessionHeaderOptionsOf layout axis', () => {
     const options = optionsOf({ layout: ESessionHeaderLayout.Measured })
     expect(typeof options.headerTitle).not.toBe('function')
     expect(firstLeftItemOf(options)?.type).toBe('custom')
+  })
+})
+
+describe('sessionHeaderOptionsOf in open portrait, where Details sits in the bar', () => {
+  const openPortrait = (room: TBarRoom | null) =>
+    optionsOf({ layout: ESessionHeaderLayout.Measured, sideColumn: false, room })
+
+  it('puts Measured in the title slot, so it can never move into the overflow menu', () => {
+    const options = openPortrait(OPEN_PORTRAIT_ROOM)
+    expect(typeof options.headerTitle).toBe('function')
+    expect(options.unstable_headerLeftItems).toBeUndefined()
+  })
+
+  it('stretches the pill and ends it before the Details button and the status cluster', () => {
+    const props = glassPropsOf(openPortrait(OPEN_PORTRAIT_ROOM))
+    expect(props.stretched).toBe(true)
+    expect(props.trailingInset).toBe(144 - 20 + HEADER_BUTTON_SLOT + HEADER_FIT_SPARE)
+  })
+
+  it('carries the Sessions lead inside the pill', () => {
+    const props = glassPropsOf(openPortrait(OPEN_PORTRAIT_ROOM))
+    if (!isValidElement<{ onPress: () => void }>(props.lead))
+      throw new Error('expected a Sessions lead')
+    expect(props.lead.type).toBe(SessionsButton)
+  })
+
+  it('keeps a content-sized pill until the bar reports its room', () => {
+    const props = glassPropsOf(openPortrait(null))
+    expect(props.stretched).toBe(false)
+    expect(props.trailingInset).toBe(0)
+  })
+
+  it('keeps the Details item in the bar', () => {
+    expectDetailsFollowOpen(openPortrait(OPEN_PORTRAIT_ROOM), false)
   })
 })

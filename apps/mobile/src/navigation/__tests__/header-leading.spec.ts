@@ -11,6 +11,7 @@ import {
   HEADER_TITLE_MIN_WIDTH,
   fittedTitleWidthOf,
   leadingTitleWidthOf,
+  titleSlotTrailingInsetOf,
   unmeasuredTitleWidthOf,
 } from '../header-leading'
 
@@ -135,5 +136,19 @@ describe('unmeasuredTitleWidthOf', () => {
     expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1 })).toBe(
       fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
     )
+  })
+})
+
+describe('titleSlotTrailingInsetOf', () => {
+  it('ends an open-portrait title pill one spare before the Details button gap', () => {
+    const room = roomOf({ barWidth: 669, leading: 20, trailing: 20, occludedTrailing: 144 })
+    const pillEnd = room.barWidth - room.trailing - titleSlotTrailingInsetOf({ room, buttons: 1 })
+    const detailsStart = room.barWidth - room.occludedTrailing - HEADER_BUTTON_WIDTH
+    expect(detailsStart - HEADER_ITEM_GAP - pillEnd).toBe(HEADER_FIT_SPARE)
+  })
+
+  it('keeps only the spare when the buttons sit in the side column', () => {
+    const room = roomOf({ barWidth: 466, trailing: 84, safeTrailing: 84 })
+    expect(titleSlotTrailingInsetOf({ room, buttons: 0 })).toBe(HEADER_FIT_SPARE)
   })
 })
