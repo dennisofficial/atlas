@@ -111,6 +111,13 @@ const AppStack = () => {
           ...layoutLabHeaderOptionsOf({ barWidth }),
         }}
       />
+      <Stack.Screen
+        name="session-header-lab"
+        options={{
+          ...pushedHeaderOptions,
+          ...pushedHeaderOptionsOf({ title: 'Header lab', barWidth }),
+        }}
+      />
       {SETTINGS_STACK_SCREENS.map((screen) => (
         <Stack.Screen
           key={screen.name}

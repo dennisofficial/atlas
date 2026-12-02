@@ -10,11 +10,19 @@ import { SessionTitle } from './session-title'
 export const SessionTitleGlass = ({
   header,
   lead,
+  stretched = true,
 }: {
   header: SessionHeader
   lead?: ReactNode
+  stretched?: boolean
 }) => (
-  <GlassSurface style={[styles.surface, lead !== undefined ? styles.surfaceWithLead : null]}>
+  <GlassSurface
+    style={[
+      styles.surface,
+      lead !== undefined ? styles.surfaceWithLead : null,
+      stretched ? styles.stretched : null,
+    ]}
+  >
     {lead}
     <View style={styles.title}>
       <SessionTitle header={header} />
@@ -25,11 +33,9 @@ export const SessionTitleGlass = ({
 const styles = StyleSheet.create({
   surface: {
     alignItems: 'center',
-    alignSelf: 'stretch',
     borderCurve: 'continuous',
     borderRadius: radius(1),
     flexDirection: 'row',
-    flexGrow: 1,
     flexShrink: 1,
     gap: LEAD_GAP,
     paddingLeft: 12,
@@ -38,6 +44,10 @@ const styles = StyleSheet.create({
   },
   surfaceWithLead: {
     paddingLeft: 4,
+  },
+  stretched: {
+    alignSelf: 'stretch',
+    flexGrow: 1,
   },
   title: {
     flexShrink: 1,
