@@ -8,6 +8,7 @@ import type { AgentLinks } from '../session/agent-links'
 import { ImagesRowView } from './images-row'
 import { MessageRowView } from './message-row'
 import { NoticeRowView } from './notice-row'
+import { RotationRowView } from './rotation-row'
 import { type SignInAgainHandler, SignInRowView } from './sign-in-row'
 import { StoppedLineView } from './stopped-line-row'
 import { WorkRowView } from './work-row'
@@ -74,6 +75,7 @@ const ThreadRowContent = ({
     {row.kind === ERowKind.SignIn ? (
       <SignInRowView row={row} onSignInAgain={onSignInAgain} />
     ) : null}
+    {row.kind === ERowKind.Rotation ? <RotationRowView row={row} /> : null}
     {row.kind === ERowKind.Notice ? (
       <NoticeRowView
         row={row}

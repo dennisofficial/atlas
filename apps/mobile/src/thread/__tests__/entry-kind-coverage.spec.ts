@@ -58,6 +58,28 @@ describe('rowsOf covers every entry kind', () => {
   })
 })
 
+describe('rowsOf for a rotation', () => {
+  const rotated = sampleEntryOf[EEntryKind.Rotated]
+
+  it('carries the label, the handoff brief and the instructions', () => {
+    expect(rowsFor([{ ...rotated, instructions: 'Focus on the cache.' }])).toEqual([
+      {
+        kind: ERowKind.Rotation,
+        id: 'rotated',
+        at: undefined,
+        text: 'Rotated the context',
+        handoff: 'handoff',
+        instructions: 'Focus on the cache.',
+      },
+    ])
+  })
+
+  it('ends a running work row before the rotation', () => {
+    const rows = rowsFor([sampleEntryOf[EEntryKind.ModelThought], rotated])
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Work, ERowKind.Rotation])
+  })
+})
+
 describe('rowsOf for a sign-in', () => {
   const signIn = sampleEntryOf[EEntryKind.SignIn]
 

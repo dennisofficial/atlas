@@ -31,6 +31,7 @@ export {
   type ImagesRow,
   type MessageRow,
   type NoticeRow,
+  type RotationRow,
   type SessionNameOf,
   type SignInRow,
   type ThoughtItem,
@@ -293,6 +294,17 @@ export function rowsOf(args: {
           url: entry.url,
           result: entry.result,
           reason: entry.reason,
+        })
+        continue
+      case EEntryKind.Rotated:
+        flush()
+        rows.push({
+          kind: ERowKind.Rotation,
+          id: entry.key,
+          at: atOf(entry.key),
+          text: entry.text,
+          handoff: entry.handoff,
+          ...(entry.instructions === undefined ? {} : { instructions: entry.instructions }),
         })
         continue
       default: {
