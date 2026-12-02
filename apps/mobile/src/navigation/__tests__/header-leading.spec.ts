@@ -108,17 +108,23 @@ describe('unmeasuredTitleWidthOf', () => {
     )
   })
 
-  it('keeps the window estimate on both sides of a bar measured for another width', () => {
-    const lastRoom = roomOf({ barWidth: 669, leading: 20, trailing: 20 })
-    expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1 })).toBe(
+  it('keeps the window estimate when no bar has reported its room', () => {
+    expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom: null, buttons: 1 })).toBe(
       leadingTitleWidthOf({ barWidth: 453, buttons: 1 }),
     )
   })
 
-  it('never guesses wider than a room measured for the same bar', () => {
-    const lastRoom = roomOf({ barWidth: 900 })
-    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
-      leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),
+  it('never guesses wider than a narrow room measured for the same bar', () => {
+    const lastRoom = roomOf({ barWidth: 453, leading: 16, trailing: 144 })
+    expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1 })).toBe(
+      fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
+    )
+  })
+
+  it('never guesses wider than a narrow room measured for another bar', () => {
+    const lastRoom = roomOf({ barWidth: 382, leading: 16, trailing: 84 })
+    expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1 })).toBe(
+      fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
     )
   })
 })

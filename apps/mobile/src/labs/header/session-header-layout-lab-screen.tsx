@@ -3,6 +3,7 @@ import { space } from '@dltech/atlas-ui/tokens'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
 import type { TBarRoom } from '../../navigation/bar-room'
+import { fittedTitleWidthOf } from '../../navigation/header-leading'
 import { useBarRoom } from '../../navigation/use-bar-room'
 import { type ISelectOption, SelectRows } from '../../settings/select-rows'
 import { Row, Section } from '../../settings/settings-parts'
@@ -38,7 +39,7 @@ const OPTIONS: readonly ISelectOption[] = sessionHeaderLayouts.map((layout) => (
 }))
 
 const ROOM_NOTE =
-  'These numbers come from the last session header that reported its bar room, so open a session and come back. A trailing occlusion of 0 means the bar did not report the status cluster.'
+  'Every header that reports updates these numbers, this screen included, so they show the bar the last header sat in. A trailing occlusion of 0 means the bar did not report the status cluster.'
 
 const RoomRows = ({ room }: { room: TBarRoom | null }) => {
   if (room === null)
@@ -56,6 +57,11 @@ const RoomRows = ({ room }: { room: TBarRoom | null }) => {
       <Row label="safe trailing" value={String(room.safeTrailing)} mono />
       <Row label="occluded leading" value={String(room.occludedLeading)} mono />
       <Row label="occluded trailing" value={String(room.occludedTrailing)} mono />
+      <Row
+        label="measured pill width"
+        value={String(fittedTitleWidthOf({ room, buttons: 1 }))}
+        mono
+      />
     </Section>
   )
 }
