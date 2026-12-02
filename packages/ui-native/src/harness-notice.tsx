@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { Text } from './text'
-import { EFontFamily, ETextRole, ETextTone, RELAXED_LEADING } from './text-style'
+import { EFontFamily, ETextRole, RELAXED_LEADING } from './text-style'
 import { Spinner } from './spinner'
 import { ETraceStatus, Step, Trace } from './trace'
 import { useTheme } from './use-theme'
