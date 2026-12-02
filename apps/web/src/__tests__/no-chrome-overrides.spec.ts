@@ -104,7 +104,7 @@ const ALLOWED: AllowedOverride[] = [
   {
     file: 'features/sessions/rotation-divider.tsx',
     component: 'Collapsible',
-    token: 'gap-2',
+    token: 'gap-3',
     reason:
       'the collapsible root carries no layout of its own, so the rotation divider spaces its rule row above the handoff brief (#2645)',
   },

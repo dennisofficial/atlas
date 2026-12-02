@@ -60,7 +60,6 @@ export function noticeFieldsOf(args: { entry: TranscriptEntry; now: number }): N
         tone: ENoticeTone.Quiet,
       }
     case EEntryKind.SystemContext:
-    case EEntryKind.Rotated:
     case EEntryKind.OperatorInput:
     case EEntryKind.HistoryCompacted:
     case EEntryKind.TldrWritten:

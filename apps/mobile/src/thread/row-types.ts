@@ -11,6 +11,7 @@ export enum ERowKind {
   Images = 'images',
   SignIn = 'sign-in',
   Fold = 'fold',
+  Rotation = 'rotation',
 }
 
 export enum EMessageAuthor {
@@ -107,4 +108,20 @@ export type FoldRow = {
   files: FilesChanged | null
 }
 
-export type ThreadRow = MessageRow | WorkRow | NoticeRow | ImagesRow | SignInRow | FoldRow
+export type RotationRow = {
+  kind: ERowKind.Rotation
+  id: string
+  at: string | undefined
+  text: string
+  handoff: string
+  instructions?: string
+}
+
+export type ThreadRow =
+  | MessageRow
+  | WorkRow
+  | NoticeRow
+  | ImagesRow
+  | SignInRow
+  | FoldRow
+  | RotationRow
