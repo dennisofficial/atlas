@@ -32,6 +32,7 @@ export const observeGateOf = (args: { path: string | undefined }): ObserveGate =
   return {
     modelOf: (inner) => ({
       identity: inner.identity,
+      traits: () => inner.traits?.() ?? {},
       step: (stepArgs) => {
         armed = true
         return inner.step(stepArgs)

@@ -1,0 +1,104 @@
+import {
+  autoRotateBeforeStep,
+  contextPressure,
+  contextWindowOf,
+  EAutoRotate,
+  latestStepReadingOf,
+  projectedRequestTokens,
+  requestSizeOf,
+  type Assembled,
+  type Event,
+  type RunId,
+  type ThreadId,
+  type ToolDeclaration,
+} from '@dltech/atlas-core'
+
+import { EReliefOutcome } from './context-relief'
+import type { PauseSignal } from './pause-signal'
+import { prepareStepAssembly, preparedFailureMessage, type StepPrepareDeps } from './step-prepare'
+import type { TurnPosition } from './turn-position-state'
+import type { TrackedTurnDeps } from './tracked-turn-deps'
+
+export type OpenedStep =
+  | { kind: 'failed'; message: string; cause: unknown }
+  | { kind: 'handoff-paused' }
+  | { kind: 'rotated' }
+  | {
+      kind: 'ready'
+      assembled: Assembled
+      tools: readonly ToolDeclaration[]
+      sizes: Readonly<Record<string, number>>
+    }
+
+type Relief = 'ready' | 'rotated' | 'handoff-paused'
+
+const reliefOutcomeOf = async (args: {
+  deps: TrackedTurnDeps
+  events: readonly Event[]
+  requestChars: number
+  threadId: ThreadId
+  signal: AbortSignal
+  pause: PauseSignal | undefined
+}): Promise<Relief> => {
+  const relief = args.deps.contextRelief
+  if (relief === undefined) return 'ready'
+  const window = contextWindowOf(args.deps.model)
+  const projected = projectedRequestTokens({
+    reading: latestStepReadingOf(args.events),
+    nextRequestChars: args.requestChars,
+  })
+  if (projected === null || window <= 0) return 'ready'
+  if (
+    autoRotateBeforeStep({ projected, window, atPercent: relief.atPercent() }) !==
+    EAutoRotate.BeforeStep
+  )
+    return 'ready'
+  const release = args.pause?.beginStepSettle()
+  try {
+    const outcome = await relief.relieve({
+      threadId: args.threadId,
+      percent: contextPressure({ used: projected, window }).percent,
+      signal: args.signal,
+    })
+    if (args.pause?.paused === true) return 'handoff-paused'
+    return outcome === EReliefOutcome.Rotated ? 'rotated' : 'ready'
+  } catch {
+    return args.pause?.paused === true ? 'handoff-paused' : 'ready'
+  } finally {
+    release?.()
+  }
+}
+
+export async function openStep(args: {
+  deps: TrackedTurnDeps
+  preparedAssembly: StepPrepareDeps
+  position: TurnPosition
+  events: readonly Event[]
+  threadId: ThreadId
+  runId: RunId
+  signal: AbortSignal
+  pause: PauseSignal | undefined
+}): Promise<OpenedStep> {
+  const prepared = await prepareStepAssembly(args.preparedAssembly, {
+    threadId: args.threadId,
+    runId: args.runId,
+    step: args.position.modelSteps,
+    previous: args.position.previous,
+    signal: args.signal,
+  })
+  if (!prepared.ok) return { kind: 'failed', ...preparedFailureMessage(prepared) }
+  const assembled = prepared.assembled
+  args.position.previous = assembled
+  const tools = args.deps.tools()
+  const sizes = requestSizeOf({ assembled, tools })
+  const relief = await reliefOutcomeOf({
+    deps: args.deps,
+    events: args.events,
+    requestChars: sizes.total ?? 0,
+    threadId: args.threadId,
+    signal: args.signal,
+    pause: args.pause,
+  })
+  if (relief !== 'ready') return { kind: relief }
+  return { kind: 'ready', assembled, tools, sizes }
+}

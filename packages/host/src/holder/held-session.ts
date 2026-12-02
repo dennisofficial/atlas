@@ -74,7 +74,7 @@ export class HeldSession {
       runtime: () => this.runtime,
       ids: deps.ids,
       runningChildren: () => this.crew?.runningCount() ?? 0,
-      ...(deps.log === undefined ? {} : { log: deps.log }),
+      log: deps.log,
     })
     this.turns.onTurnStart = () => void this.observation?.turnStarted()
     this.turns.onTurnEnd = async () => {
@@ -242,6 +242,7 @@ export class HeldSession {
       crewRunning: () => crew.runningCount(),
       isDraining: () => this.draining,
       childrenRunning: () => this.crew?.runningCount() ?? 0,
+      rotation: this.rotation,
     })
     this.observation = new HeldObservation({
       deps,

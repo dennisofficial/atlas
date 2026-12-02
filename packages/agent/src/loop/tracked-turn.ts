@@ -4,31 +4,34 @@ import {
   dedupeCallIds,
   EMPTY_STEP_RAW_RETRIES,
   openParkedCallOfState,
-  projectDirectoryOfState,
-  requestSizeOf,
-  settleablePendingOf,
+  reliefSince,
   retriableEmptyStep,
-  withoutRepeatedContext,
   type ThreadId,
   type RunId,
 } from '@dltech/atlas-core'
 
-import { ESpan, spanWith } from '@dltech/atlas-observability'
-
 import { guardRepeatLoop } from './loop-guard'
+import { openTrackedTurn } from './open-turn'
 import type { PauseSignal } from './pause-signal'
 import { appendPending } from './pending-intake'
 import { takeModelStepWithRetry } from './retrying-step'
 import { stepRetryDeps } from './step-retry-deps'
+import { settleBeforeStep } from './step-settle'
 import { stepStreamerFor } from './streamed-chunks'
 import type { TurnSpendTally } from '../ledger/record-turn-spend'
-import { recordAbandonedStep, recordHandoffAborted, watchTurnStep } from './turn-step-helpers'
+import {
+  interruptedOutcomeOf,
+  recordAbandonedStep,
+  recordHandoffAborted,
+  watchTurnStep,
+} from './turn-step-helpers'
 import { draftsFor, OPERATOR_STOP_REASON } from './step-drafts'
-import { prepareStepAssembly, stepPrepareDepsOf, preparedFailureMessage } from './step-prepare'
+import { prepareStepAssembly, stepPrepareDepsOf } from './step-prepare'
+import { openStep } from './step-open'
 import { idleOrSwallowed } from './swallowed-outcome'
 import { waitingIfBlocked } from './waiting-outcome'
-import { messageArrivedAfter, settlePendingCall } from './turn-position'
-import { committedSinceLastPrompt, swallowedSince, tailForLoopGuard } from './turn-reads'
+import { messageArrivedAfter } from './turn-position'
+import { swallowedSince, tailForLoopGuard } from './turn-reads'
 import { ETurnStatus, type TurnOutcome } from './turn-outcome'
 import { closeQuietStep } from './close-quiet-step'
 import { openPosition } from './turn-position-state'
@@ -57,59 +60,24 @@ export async function runTrackedTurn(
   const position = openPosition()
   const preparedAssembly = stepPrepareDepsOf(deps)
 
-  const interrupted = async (): Promise<TurnOutcome> => ({
-    status: ETurnStatus.Interrupted,
-    runId,
-    committed: await committedSinceLastPrompt({ record, threadId }),
-  })
-
-  const opened = await record.loopState({ threadId })
-  const turnStartSeq = opened.lastSeq ?? 0
-  const projectDirectory = projectDirectoryOfState({
-    state: opened,
-    launchDirectory: deps.launchDirectory,
-  })
-
-  const opening = await spanWith(deps.trace, {
-    name: ESpan.TurnHooks,
-    run: async () => (await deps.hooks?.beforeTurn({ threadId, projectDirectory })) ?? [],
-  })
-  if (opening.length > 0) {
-    const drafts = withoutRepeatedContext({
-      events: await record.composedEvents({ threadId }),
-      drafts: opening,
-    })
-    if (drafts.length > 0) await record.append({ threadId, runId, drafts })
-  }
+  const interrupted = () => interruptedOutcomeOf({ deps, threadId, runId })
+  const { turnStartSeq, projectDirectory } = await openTrackedTurn({ deps, threadId, runId })
 
   for (;;) {
     if (pause?.paused === true) return { status: ETurnStatus.HandoffPaused, runId }
 
-    const beforeDrain = await record.composedEvents({ threadId })
-    const before = await record.loopState({ threadId })
-    const pendingBeforeDrain = settleablePendingOf(before)[0]
-
-    const settled = await settlePendingCall({
-      pending: pendingBeforeDrain,
+    const settling = await settleBeforeStep({
+      deps,
+      position,
       threadId,
-      settlePending: deps.settlePending,
-      settleAttempted: position.settleAttempted,
+      runId,
       signal: abortSignal,
-      ...(pause === undefined ? {} : { pause }),
+      interrupted,
+      pause,
     })
-    if (settled.kind === 'handoffPaused') return { status: ETurnStatus.HandoffPaused, runId }
-    if (settled.kind === 'paused')
-      return { status: ETurnStatus.Paused, runId, callId: settled.callId, reason: settled.reason }
-    if (settled.kind === 'stalled') {
-      return { status: ETurnStatus.Failed, runId, message: settled.message, cause: settled.cause }
-    }
-    if (settled.kind === 'interrupted') return interrupted()
-    if (settled.kind === 'parked')
-      return { status: ETurnStatus.Parked, runId, callId: settled.callId }
-    if (settled.kind === 'settled') {
-      position.settleAttempted = pendingBeforeDrain?.callId
-      continue
-    }
+    if (settling.kind === 'outcome') return settling.outcome
+    if (settling.kind === 'restart') continue
+    const { before, beforeDrain } = settling
 
     const intake = await appendPending({
       intake: deps.intake,
@@ -129,6 +97,12 @@ export async function runTrackedTurn(
     const parkedCallId = openParkedCallOfState(state)
     if (parkedCallId !== undefined)
       return { status: ETurnStatus.Parked, runId, callId: parkedCallId }
+
+    if (reliefSince({ events, seq: position.seenThrough })) {
+      position.resetAssembly()
+      position.seenThrough = state.lastSeq
+      continue
+    }
 
     const guarded = await guardRepeatLoop({
       events: await tailForLoopGuard({ deps, threadId, state }),
@@ -195,22 +169,25 @@ export async function runTrackedTurn(
       return prepared
     }
 
-    const prepared = await prepareStepAssembly(preparedAssembly, {
+    const opened = await openStep({
+      deps,
+      preparedAssembly,
+      position,
+      events,
       threadId,
       runId,
-      step: position.modelSteps,
-      previous: position.previous,
       signal: abortSignal,
+      pause,
     })
-    if (!prepared.ok) {
-      const { message, cause } = preparedFailureMessage(prepared)
-      return { status: ETurnStatus.Failed, runId, message, cause }
+    if (opened.kind === 'failed')
+      return { status: ETurnStatus.Failed, runId, message: opened.message, cause: opened.cause }
+    if (opened.kind === 'handoff-paused') return { status: ETurnStatus.HandoffPaused, runId }
+    if (opened.kind === 'rotated') {
+      position.resetAssembly()
+      continue
     }
-    const assembled = prepared.assembled
-    position.previous = assembled
-
+    const { assembled, tools, sizes } = opened
     const stream = stepStreamerFor({ output: deps.streamOutput, runId, step: position.modelSteps })
-    const tools = deps.tools()
 
     const stepOnce = () =>
       takeModelStepWithRetry({
@@ -287,7 +264,7 @@ export async function runTrackedTurn(
       const step = {
         result: stepped.result,
         model: deps.model,
-        sizes: requestSizeOf({ assembled, tools }),
+        sizes,
       }
       const drafts = dedupeCallIds({ drafts: draftsFor(step), taken: callIdsIn(events) })
       if (drafts.length > 0) await record.append({ threadId, runId, drafts })

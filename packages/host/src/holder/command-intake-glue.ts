@@ -9,6 +9,7 @@ import {
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 import type { LogPort } from '@dltech/atlas-observability'
 
+import { noUnansweredCallOf, planAtStepBoundary } from './boundary-command'
 import { isCommandKind, type CommandIntake } from './command-intake'
 import type { SessionRecord } from './record/record-adapter'
 import type { AppendDrafts } from './staged-log'
@@ -25,6 +26,7 @@ export type CommandGlue = {
   commandIntake: CommandIntake | undefined
   appendDrafts: AppendDrafts
   turnOpen: () => Promise<boolean>
+  boundaryOpen: () => Promise<boolean>
   now: () => number
   log?: LogPort | undefined
 }
@@ -44,6 +46,21 @@ export const turnOpenOf = async (params: {
   record: SessionRecord
   threadId: ThreadId
 }): Promise<boolean> => awaitsReplyOf(await params.record.loopState({ threadId: params.threadId }))
+
+export const boundaryOpenOf = async (params: {
+  record: SessionRecord
+  threadId: ThreadId
+}): Promise<boolean> => {
+  const state = await params.record.loopState({ threadId: params.threadId })
+  return awaitsReplyOf(state) && noUnansweredCallOf(state)
+}
+
+export const commandRunsNow = async (
+  params: CommandGlue & { atStepBoundary: boolean },
+): Promise<boolean> => {
+  if (!(await params.turnOpen())) return true
+  return params.atStepBoundary && (await params.boundaryOpen())
+}
 
 export const consumeQuietly = async (params: CommandEntryArgs): Promise<void> => {
   await params.appendDrafts([
@@ -81,7 +98,8 @@ export const runCommand = async (params: CommandEntryArgs): Promise<void> => {
     await leaveUnknownCommand(params)
     return
   }
-  if (await params.turnOpen()) return
+  const atStepBoundary = resolved.command.spec.atStepBoundary === true
+  if (!(await commandRunsNow({ ...params, atStepBoundary }))) return
   await params.commandIntake.run({ entry: params.entry, ...resolved })
 }
 
@@ -89,11 +107,12 @@ export const runLoggedCommands = async (params: LoggedCommandsArgs): Promise<voi
   const intake = params.commandIntake
   if (intake === undefined) return
   for (const input of params.pending.pending) {
-    if (await params.turnOpen()) return
     if (input.kind === INBOX_KIND_MESSAGE) {
       if (input.message === undefined) continue
       const plan = await intake.planText(input.message.text, params.skills)
       if (plan.kind === ETextPlan.Message || plan.kind === ETextPlan.Skill) continue
+      const atStepBoundary = planAtStepBoundary(plan)
+      if (!(await commandRunsNow({ ...params, atStepBoundary }))) continue
       const entry = await params.readEntry(input.inboxId)
       if (entry === undefined || entry.kind !== INBOX_KIND_MESSAGE) continue
       await intake.runText({ entry, message: input.message, plan })

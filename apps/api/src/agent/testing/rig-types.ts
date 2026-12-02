@@ -36,6 +36,7 @@ export type HostKnobs = {
   prodPorts?: boolean
   mcpServersFile?: string
   modelRequestsFile?: string
+  scriptedContextWindow?: number
   mediaStoreRoot?: string
   contextMirrorDir?: string
   notifyLog?: boolean

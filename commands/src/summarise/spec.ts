@@ -25,5 +25,6 @@ export const summarise = defineCommand({
     args: summariseArgs,
     runsIn: ECommandRunsIn.Host,
     fromText: summariseFromText,
+    atStepBoundary: true,
   },
 })

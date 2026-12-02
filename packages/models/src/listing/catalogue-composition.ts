@@ -182,7 +182,7 @@ export const isRefReachable = (args: { catalogue: ComposedCatalogue; ref: ModelR
 
 /**
  * The window the model port reads comes from this card. With no card `contextWindowOf` answers
- * `CONTEXT_WINDOW_UNMEASURED`, which `autoCompactAfterTurn` reads as "hold" and the context meter
+ * `CONTEXT_WINDOW_UNMEASURED`, which the automatic rotation reads as "hold" and the context meter
  * cannot divide by — so both go quiet without anything failing. Worth saying out loud once.
  */
 export const unmeasuredWindowWarning = (args: {

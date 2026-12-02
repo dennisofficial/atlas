@@ -16,6 +16,7 @@ import type { AgentIntake, PendingDrain } from '@dltech/atlas-agent'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 
 import {
+  boundaryOpenOf,
   consumeQuietly,
   runLoggedCommands,
   turnOpenOf,
@@ -229,6 +230,8 @@ export class InboxIntake implements AgentIntake {
       commandIntake: this.commandIntake,
       appendDrafts: (drafts) => this.appendDrafts(drafts),
       turnOpen: () => turnOpenOf({ record: this.args.record, threadId: this.args.threadId }),
+      boundaryOpen: () =>
+        boundaryOpenOf({ record: this.args.record, threadId: this.args.threadId }),
       now: this.args.now ?? Date.now,
       log: this.args.log,
     }

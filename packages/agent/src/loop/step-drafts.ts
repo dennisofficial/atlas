@@ -39,6 +39,7 @@ const costUsdOf = (args: {
 const readingOf = ({ result, model, sizes }: StepDraftsArgs): StepReading | undefined => {
   if (result.usage === undefined) return undefined
   const contextWindow = model === undefined ? 0 : (model.traits?.().contextWindow ?? 0)
+  const requestChars = sizes?.total ?? 0
   const costUsd = costUsdOf({
     usage: result.usage,
     cost: model === undefined ? undefined : costOf(model),
@@ -54,6 +55,7 @@ const readingOf = ({ result, model, sizes }: StepDraftsArgs): StepReading | unde
   return {
     ...result.usage,
     ...(contextWindow > 0 ? { contextWindow } : {}),
+    ...(requestChars > 0 ? { requestChars } : {}),
     ...(model?.identity === undefined
       ? {}
       : { providerId: model.identity.id, modelId: model.identity.modelId }),

@@ -5,6 +5,8 @@ import {
   type ChunkFilter,
   type ModelPort,
   type ModelStepResult,
+  type ModelTraits,
+  type ModelUsage,
   type ProviderIdentity,
   type ToolDeclaration,
 } from '@dltech/atlas-core'
@@ -16,6 +18,7 @@ export type ScriptedModelStep =
       streamMs?: number
       gateFile?: string
       finishReason?: EFinishReason
+      usage?: ModelUsage
     }
   | { throws: unknown }
 
@@ -62,7 +65,12 @@ export class ScriptedModel implements ModelPort {
     private readonly script: readonly ScriptedModelStep[],
     readonly identity: ProviderIdentity = { id: 'scripted', modelId: 'scripted-1' },
     private readonly fileExists?: (path: string) => boolean,
+    private readonly contextWindow?: number,
   ) {}
+
+  traits(): ModelTraits {
+    return this.contextWindow === undefined ? {} : { contextWindow: this.contextWindow }
+  }
 
   step: ModelPort['step'] = async ({ assembled, tools, signal, onChunk }) => {
     this.requests.push({ assembled, tools })
@@ -89,6 +97,7 @@ export class ScriptedModel implements ModelPort {
       toolCalls: calls.map((call) => ({ ...call, callId: toCallId(call.callId) })),
       finishReason:
         scripted.finishReason ?? (calls.length > 0 ? EFinishReason.ToolCalls : EFinishReason.Stop),
+      ...(scripted.usage === undefined ? {} : { usage: scripted.usage }),
     }
     return result
   }

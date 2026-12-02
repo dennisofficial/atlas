@@ -22,6 +22,7 @@ export const recordingModelOf = (args: {
   sessionId: string
 }): ModelPort => ({
   identity: args.inner.identity,
+  traits: () => args.inner.traits?.() ?? {},
   step: (stepArgs) => {
     appendFileSync(
       args.path,

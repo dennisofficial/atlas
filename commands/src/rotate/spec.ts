@@ -21,5 +21,6 @@ export const rotate = defineCommand({
     args: rotateArgs,
     runsIn: ECommandRunsIn.Host,
     fromText: rotateFromText,
+    atStepBoundary: true,
   },
 })

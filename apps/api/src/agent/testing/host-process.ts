@@ -170,17 +170,24 @@ const main = async (): Promise<void> => {
   let held: SessionHolder | undefined
   const generations = new Map<string, number>()
   const observeGate = observeGateOf({ path: process.env.OBSERVE_GATE_FILE })
+  const scriptedContextWindow = numberEnv('SCRIPTED_CONTEXT_WINDOW', 0) || undefined
   const modelFor = (args: { sessionId: string }): ModelPort => {
     const { sessionId } = args
     const generation = (generations.get(sessionId) ?? 0) + 1
     generations.set(sessionId, generation)
     const script = scripts[`${sessionId}@${generation}`] ?? scripts[sessionId] ?? []
-    const plain = (): ModelPort => new ScriptedModel(scriptedStepsOf(script), undefined, existsSync)
+    const plain = (): ModelPort =>
+      new ScriptedModel(scriptedStepsOf(script), undefined, existsSync, scriptedContextWindow)
     const routes = scriptRoutesOf({ sessionId, host: holderLabel, scripts })
     const model =
       routes.length === 0
         ? plain()
-        : routedModelOf({ routes, fallback: plain, fileExists: existsSync })
+        : routedModelOf({
+            routes,
+            fallback: plain,
+            fileExists: existsSync,
+            contextWindow: scriptedContextWindow,
+          })
     return hops.modelOf({
       model: observeGate.modelOf(
         withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId })),

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 
-import { latestRotationOf, NO_ROTATION, projectedEvents, rotationStartSeq } from '../rotation'
+import {
+  latestRotationOf,
+  NO_ROTATION,
+  projectedEvents,
+  reliefSince,
+  rotationStartSeq,
+} from '../rotation'
 import { log } from '../../assembly/__tests__/log-fixture'
+import type { Event } from '../../events/envelope'
 
 const first = log([
   { type: 'user-said', text: 'one' },
@@ -48,5 +55,34 @@ describe('projectedEvents', () => {
 
   it('returns only the later tail when the thread rotated twice', () => {
     expect(projectedEvents(first).map((event) => event.seq)).toEqual([4, 5])
+  })
+})
+
+const summarised: Event = {
+  type: 'history-summarised',
+  seq: 3,
+} as unknown as Event
+
+describe('reliefSince', () => {
+  it('is false for a log without relief', () => {
+    expect(reliefSince({ events: log([{ type: 'user-said', text: 'hi' }]), seq: undefined })).toBe(
+      false,
+    )
+  })
+
+  it('is true for a rotation after the seq', () => {
+    expect(reliefSince({ events: first, seq: 2 })).toBe(true)
+  })
+
+  it('is true for a summary after the seq', () => {
+    const events = [...log([{ type: 'user-said', text: 'one' }]), summarised]
+    expect(reliefSince({ events, seq: 1 })).toBe(true)
+  })
+
+  it('is false when the relief is at or before the seq', () => {
+    expect(reliefSince({ events: first, seq: 4 })).toBe(false)
+    expect(
+      reliefSince({ events: [...log([{ type: 'user-said', text: 'one' }]), summarised], seq: 3 }),
+    ).toBe(false)
   })
 })

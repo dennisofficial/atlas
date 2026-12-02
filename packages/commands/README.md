@@ -36,9 +36,10 @@ message. Native commands and plugin commands both use it.
 - `defineCommand({spec})`: validates the name and the client action, freezes the spec and derives
   `inboxKind`.
 - `CommandSpec`: `name`, `summary`, `group` (`ECommandGroup`), `argumentHint`, `args` (a `zod`
-  schema), `runsIn` (`ECommandRunsIn`), `fromText`, `opens` (`EClientAction`) and `listed`, which
+  schema), `runsIn` (`ECommandRunsIn`), `fromText`, `opens` (`EClientAction`), `listed`, which
   defaults to listed and set to `false` keeps the command out of every catalogue while the host
-  still resolves its name.
+  still resolves its name, and `atStepBoundary`, which lets the agent host run the command between
+  two model steps of a running turn.
 - `TextArgs`: what `fromText` answers — the parsed `args`, or the refusal `reason`.
 - `Command`: the frozen `{ spec, inboxKind }` value that `defineCommand` returns.
 
@@ -131,6 +132,9 @@ const menu = catalogueForSurface({
 ## Rules
 
 - A command name is `^[a-z][a-z0-9-]*$`. `defineCommand` throws on any other name.
+- A command with `atStepBoundary` runs inside a running turn, at the loop's next step boundary, but
+  only while none of that turn's tool calls is unanswered. Every other command waits for the turn
+  to end.
 - A `client` command must name the `EClientAction` it opens. A `host` or `control` command may not.
 - Two commands may not share a name. `composeCommands` throws.
 - The registry indexes only a `host` command by inbox kind.

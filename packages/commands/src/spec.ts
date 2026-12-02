@@ -32,4 +32,6 @@ export type CommandSpec = {
   fromText?: ((argumentText: string) => TextArgs) | undefined
   opens?: EClientAction | undefined
   listed?: boolean | undefined
+  /** Runs between two model steps of a running turn instead of waiting for the turn to end. */
+  atStepBoundary?: boolean | undefined
 }

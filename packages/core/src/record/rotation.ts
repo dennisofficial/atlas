@@ -14,3 +14,10 @@ export function projectedEvents(events: readonly Event[]): readonly Event[] {
   const from = rotationStartSeq(events)
   return from === NO_ROTATION ? events : events.filter((event) => event.seq >= from)
 }
+
+const RELIEF_MARKERS: ReadonlySet<string> = new Set(['rotated', 'history-summarised'])
+
+export function reliefSince(args: { events: readonly Event[]; seq: number | undefined }): boolean {
+  const from = args.seq ?? NO_ROTATION
+  return args.events.some((event) => event.seq > from && RELIEF_MARKERS.has(event.type))
+}

@@ -19,6 +19,7 @@ import { hookedToolsOf } from './hooked-tools'
 import { pluginPodOf } from './plugin-pod'
 import { runtimeHasHooks } from './plugin-hooks'
 import type { HeldSessionDeps } from './held-session-deps'
+import type { HeldRotation } from './rotation'
 import type { TakeOverFirstStep } from './held-takeover'
 import { LeaseLostError } from './record/record-adapter'
 import type { HeldTurns } from './held-turns'
@@ -135,7 +136,7 @@ export const createBranchObserver = (args: {
   })
 }
 
-export const createLoopRunner = (args: {
+type HeldLoopArgs = {
   deps: HeldSessionDeps
   runtime: SessionRuntime
   record: SessionRecord
@@ -147,7 +148,12 @@ export const createLoopRunner = (args: {
   crewRunning(): number
   isDraining(): boolean
   childrenRunning(): number
-}): { runner: LoopTurnRunner; intake: InboxIntake } => {
+  rotation: HeldRotation
+}
+
+export const createLoopRunner = (
+  args: HeldLoopArgs,
+): { runner: LoopTurnRunner; intake: InboxIntake } => {
   const { deps, runtime, record, threadId } = args
   const steps = new InFlightSteps()
   const operator =
@@ -216,6 +222,7 @@ export const createLoopRunner = (args: {
       daemonTools: runtime.daemonTools,
     }),
     intake,
+    contextRelief: args.rotation.contextRelief(),
     output: args.turns.liveOutput({
       headSeq: () => record.eventCache().currentHead().seq,
       epoch: args.epoch,
@@ -242,19 +249,9 @@ export const createLoopRunner = (args: {
   return { runner, intake }
 }
 
-export const wireHeldLoop = (args: {
-  deps: HeldSessionDeps
-  runtime: SessionRuntime
-  record: SessionRecord
-  turns: HeldTurns
-  threadId: ThreadId
-  signal: AbortSignal
-  epoch: number
-  crew: PodCrew
-  crewRunning(): number
-  isDraining(): boolean
-  childrenRunning(): number
-}): {
+export const wireHeldLoop = (
+  args: HeldLoopArgs,
+): {
   runner: LoopTurnRunner
   branches: BranchObserver
   oom: OomObserver

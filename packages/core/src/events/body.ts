@@ -26,6 +26,7 @@ import type { SubscriptionEventBody } from './subscription-body'
 /** What the provider reported for the model call that wrote this event, and the window it ran in. */
 export type StepReading = ModelUsage & {
   contextWindow?: number | undefined
+  requestChars?: number | undefined
   providerId?: string | undefined
   modelId?: string | undefined
   costUsd?: number | undefined

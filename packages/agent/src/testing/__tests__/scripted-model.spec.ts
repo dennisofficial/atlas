@@ -122,6 +122,28 @@ describe('ScriptedModel gateFile', () => {
   })
 })
 
+describe('ScriptedModel usage and context window', () => {
+  it('carries the scripted usage into the step result', async () => {
+    const model = new ScriptedModel([
+      { text: 'pressed', usage: { inputTokens: 950, outputTokens: 10 } },
+    ])
+    const result = await model.step(stepArgs())
+    expect(result.usage).toEqual({ inputTokens: 950, outputTokens: 10 })
+  })
+
+  it('reports no usage and no window unless the script and the constructor set them', async () => {
+    const model = new ScriptedModel([{ text: 'plain' }])
+    const result = await model.step(stepArgs())
+    expect(result.usage).toBeUndefined()
+    expect(model.traits()).toEqual({})
+  })
+
+  it('reports the configured context window as a trait', () => {
+    const model = new ScriptedModel([{ text: 'plain' }], undefined, undefined, 1_000)
+    expect(model.traits()).toEqual({ contextWindow: 1_000 })
+  })
+})
+
 describe('ScriptedModel unchanged behaviour', () => {
   it('returns scripted steps without the new options as before', async () => {
     const model = new ScriptedModel([

@@ -135,7 +135,7 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     group: 'Context window',
     label: 'Rotate the context automatically at',
     description:
-      'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next turn starts from the brief. It checks when a turn ends, so a turn is never interrupted. Set to zero to rotate only when you ask with /rotate. Rotation is the v2 safety net; a summary of the old turns is the manual /summarise.',
+      'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next step of the turn starts from the brief. It checks before each model step and when a turn ends, so the turn goes on from the brief. Set to zero to rotate only when you ask with /rotate. Rotation is the v2 safety net; a summary of the old turns is the manual /summarise.',
     kind: ESettingKind.Range,
     fallback: 85,
     minimum: 0,

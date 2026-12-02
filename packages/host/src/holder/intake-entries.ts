@@ -10,9 +10,16 @@ import {
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 import { INBOX_KIND_OPERATOR_ANSWER } from '@dltech/atlas-plugin-operator/core'
 
+import { planAtStepBoundary } from './boundary-command'
 import { childRetryAgentIdOf } from './child-retry'
 import { isResizeEntry } from './held-inbox'
-import { consumeQuietly, consumeUnknown, runCommand, type CommandGlue } from './command-intake-glue'
+import {
+  commandRunsNow,
+  consumeQuietly,
+  consumeUnknown,
+  runCommand,
+  type CommandGlue,
+} from './command-intake-glue'
 import { ESkillDrafts, isCommandKind } from './command-intake'
 import { EIntakeScope, skipsInChildScope } from './intake-scope'
 import { drainEventEntry, stagedMessageOf, type DraftRelease } from './notice-drain'
@@ -98,7 +105,10 @@ export const drainEntries = async (args: {
         drainable.push(staged)
         continue
       }
-      if (plan.kind === ETextPlan.Command && (await args.glue.turnOpen())) {
+      if (
+        plan.kind === ETextPlan.Command &&
+        !(await commandRunsNow({ ...args.glue, atStepBoundary: planAtStepBoundary(plan) }))
+      ) {
         await intake.stageText({ entry, message: staged.message })
         continue
       }
