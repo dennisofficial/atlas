@@ -2,9 +2,17 @@ import { describe, expect, it } from 'bun:test'
 
 import { callOpSchema, execOpSchema, grepOpSchema, writeFileOpSchema } from '../index'
 import { hostFrameSchema, runFrameSchema } from '../frames'
+import { CP_POD_OPS } from '../live-op'
 
 const roundTrips = <T>(schema: { parse: (value: unknown) => T }, value: unknown): T =>
   schema.parse(JSON.parse(JSON.stringify(value)))
+
+describe('CP_POD_OPS', () => {
+  it('lets the control plane read a file as bytes', () => {
+    expect(CP_POD_OPS).toContain('readBytes')
+    expect(CP_POD_OPS).toContain('readFile')
+  })
+})
 
 describe('callOpSchema', () => {
   it('round-trips every op', () => {

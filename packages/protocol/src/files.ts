@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EContextFileKind } from '@dltech/atlas-core'
 
 export enum EFilesRoot {
   Checkout = 'checkout',
@@ -11,6 +12,14 @@ export const fileContentSchema = z.discriminatedUnion('type', [
     path: z.string(),
     content: z.string(),
     truncated: z.boolean(),
+    bytes: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    type: z.literal('media'),
+    path: z.string(),
+    kind: z.enum([EContextFileKind.Image, EContextFileKind.Video, EContextFileKind.Audio]),
+    mime: z.string().min(1),
+    base64: z.string(),
     bytes: z.number().int().nonnegative(),
   }),
   z.strictObject({ type: z.literal('refused'), path: z.string(), reason: z.string() }),

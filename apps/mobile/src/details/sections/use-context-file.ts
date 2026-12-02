@@ -1,7 +1,8 @@
-import type { ContextMirrorFile, FileContent } from '@dltech/atlas-protocol'
+import type { ContextMirrorFile } from '@dltech/atlas-protocol'
 import { useCallback, useEffect, useState } from 'react'
 
 import { useAuth } from '../../auth/auth-provider'
+import { type TFileRead, workspaceFileOf } from './workspace-file'
 
 export type ContextFileState = {
   file: ContextMirrorFile | undefined
@@ -9,11 +10,6 @@ export type ContextFileState = {
   reason: string | undefined
   refresh: () => void
 }
-
-type TFileRead = { file: ContextMirrorFile | undefined; reason: string | undefined }
-
-const workspaceFileOf = (file: FileContent): TFileRead =>
-  file.type === 'refused' ? { file: undefined, reason: file.reason } : { file, reason: undefined }
 
 export const useContextFile = (args: {
   sessionId: string

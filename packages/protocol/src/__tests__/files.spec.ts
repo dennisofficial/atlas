@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EContextFileKind } from '@dltech/atlas-core'
 import {
   EFilesRoot,
   filesReadInputSchema,
@@ -20,6 +21,22 @@ const file = {
 describe('files schemas', () => {
   it('round-trips a text file', () => {
     expect(filesReadOutputSchema.parse({ file })).toEqual({ file })
+  })
+
+  it('round-trips a media file', () => {
+    const media = {
+      type: 'media',
+      path: 'docs/shot.png',
+      kind: EContextFileKind.Image,
+      mime: 'image/png',
+      base64: 'iVBORw==',
+      bytes: 5,
+    } as const
+    expect(filesReadOutputSchema.parse({ file: media })).toEqual({ file: media })
+    expect(
+      filesReadOutputSchema.safeParse({ file: { ...media, kind: EContextFileKind.Binary } })
+        .success,
+    ).toBe(false)
   })
 
   it('round-trips a tree with the root directory', () => {

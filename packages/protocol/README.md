@@ -101,6 +101,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `filesTreeInputSchema`, `filesSearchInputSchema`, `filesReadInputSchema`: browse, search and read.
   Each takes an optional `checkoutId` for that worktree instead of the launch directory; tree and read
   also take a `root`: `EFilesRoot.Context` reads the session's context folder instead of a checkout.
+- `fileContentSchema`: what a read returns. `text` for a text file, `media` (kind, mime, base64) for
+  an image, video or audio file, or `refused` with the reason.
 - `filesSearchOutputSchema`: the paths in rank order, each with the `positions` of the matched
   characters, and `truncated`. The search includes dotfiles. The `searchFiles` op takes `cwd`, `query`
   and `limit`, and answers with the same shape. `FILES_SEARCH_LIMIT`: the limit that the API sends.

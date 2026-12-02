@@ -87,13 +87,13 @@ export const contextFileKindOf = (args: { path: string; head: Uint8Array }): ECo
   return decodesAsUtf8(args.head) ? EContextFileKind.Text : EContextFileKind.Binary
 }
 
-const MEDIA_KINDS: ReadonlySet<EContextFileKind> = new Set([
-  EContextFileKind.Image,
-  EContextFileKind.Video,
-  EContextFileKind.Audio,
-])
+export type ContextMediaKind =
+  | EContextFileKind.Image
+  | EContextFileKind.Video
+  | EContextFileKind.Audio
 
-export const contextMediaKindOf = (path: string): EContextFileKind | null => {
+export const contextMediaKindOf = (path: string): ContextMediaKind | null => {
   const kind = contextFileKindOf({ path, head: new Uint8Array() })
-  return MEDIA_KINDS.has(kind) ? kind : null
+  if (kind === EContextFileKind.Text || kind === EContextFileKind.Binary) return null
+  return kind
 }
