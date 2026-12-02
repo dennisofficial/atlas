@@ -22,6 +22,7 @@ const entry = (id: string, projectName = 'atlas'): ISessionEntry => ({
   archivedAt: null,
   status: ESessionDisplay.Idle,
   unread: false,
+  routine: false,
   model: null,
   branch: null,
   work: { kind: EWorkKind.Branch, branch: null },

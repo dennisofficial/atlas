@@ -21,6 +21,7 @@ const entryOf = ({
   archivedAt: null,
   status: ESessionDisplay.Idle,
   unread: false,
+  routine: false,
   model: null,
   branch: null,
   work: { kind: EWorkKind.Branch, branch: null } as const,

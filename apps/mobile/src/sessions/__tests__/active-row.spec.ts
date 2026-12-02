@@ -16,6 +16,7 @@ const entry = (id: string): ISessionEntry => ({
   archivedAt: null,
   status: ESessionDisplay.Idle,
   unread: false,
+  routine: false,
   model: 'anthropic/claude-opus-5-5',
   branch: null,
   work: { kind: EWorkKind.Branch, branch: null },

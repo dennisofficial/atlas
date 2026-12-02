@@ -18,6 +18,7 @@ const entryOf = (overrides: Partial<ISessionEntry> = {}): ISessionEntry => ({
   archivedAt: null,
   status: ESessionDisplay.Working,
   unread: false,
+  routine: false,
   model: 'anthropic/claude-opus-5-5',
   branch: 'dennis/fix-login',
   work: { kind: EWorkKind.Branch, branch: 'dennis/fix-login' },
