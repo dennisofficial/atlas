@@ -1,53 +1,31 @@
 import type { BootView } from '@dltech/atlas-client/session'
 import { space } from '@dltech/atlas-ui/tokens'
-import { type ReactElement, useCallback, useEffect, useMemo, useRef } from 'react'
+import { type ReactElement, useCallback, useMemo, useRef } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import {
-  FlatList,
-  Platform,
-  type ListRenderItem,
-  type NativeScrollEvent,
-  type LayoutChangeEvent,
-  type NativeSyntheticEvent,
-  StyleSheet,
-  View,
-} from 'react-native'
+import { FlatList, Platform, type ListRenderItem, StyleSheet, View } from 'react-native'
 
 import type { MessageActionHandlers } from '../message-actions'
 import type { RowResume } from '../stopped-line'
 import type { SessionNameOf, ThreadRow } from '../rows'
 import { listBottomPaddingOf, nativeBottomInsetOf } from '../../layout/transcript-inset'
 import { useKeyboard } from '../../layout/use-keyboard'
-import {
-  EScrollSignal,
-  fillsViewport,
-  FOLLOWING_TAIL,
-  hasMeasuredLayout,
-  pinOffsetOf,
-  tailFollowAfter,
-  type TTailFollow,
-  type TTailPin,
-} from '../tail-follow'
 import type { AgentLinks } from '../session/agent-links'
 import type { BackgroundWait } from '../session/background-wait'
 import { BackgroundWaitRow } from './background-wait-row'
 import { BootRowView } from './boot-row'
-import { useLoadOlder } from './use-load-older'
 import { QueuedTurns, type QueuedTurnsProps } from './queued-turns'
+import { ScrollToEndButton } from './scroll-to-end-button'
 import { showWorkingOf } from './show-working'
 import { EmptyTranscript, WorkingFooter } from './transcript-placeholders'
 import { ThreadRowView } from './thread-row'
 import { useFirstReveal } from './use-first-reveal'
 import { useTailWindow } from './use-tail-window'
+import { useTranscriptTail } from './use-transcript-tail'
 import { useTurnFolds } from './use-turn-folds'
 import type { SignInAgainHandler } from './sign-in-row'
 import { TAIL_WINDOW_ROWS } from '../tail-window'
 
-const NEAR_TOP_PX = 400
-
 const keyOf = (row: ThreadRow): string => row.id
-
-const UNMEASURED: TTailPin = { offset: 0, contentHeight: 0, viewportHeight: 0 }
 
 const NO_RETRY = () => undefined
 
@@ -108,11 +86,32 @@ export const Transcript = ({
   const awaitingFirstReveal = rows.length > 0
   const { revealed, reveal } = useFirstReveal({ threadId, waiting: awaitingFirstReveal })
   const listRef = useRef<FlatList<ThreadRow>>(null)
-  const tail = useRef<TTailFollow>(FOLLOWING_TAIL)
-  const measured = useRef<TTailPin>(UNMEASURED)
   const keyboardVisible = useKeyboard().inset > 0
   const safeArea = useSafeAreaInsets()
   const nativeBottom = nativeBottomInsetOf({ platform: Platform.OS, safeBottom: safeArea.bottom })
+  const {
+    scrollToEndVisible,
+    handleScroll,
+    handleScrollBeginDrag,
+    handleScrollEndDrag,
+    handleMomentumScrollBegin,
+    handleMomentumScrollEnd,
+    handleContentSizeChange,
+    handleLayout,
+    handleJumpToTail,
+  } = useTranscriptTail({
+    listRef,
+    threadId,
+    nativeBottom,
+    keyboardVisible,
+    awaitingFirstReveal,
+    hasEarlier,
+    showEarlier,
+    reveal,
+    revealPrepended,
+    firstRowId: foldedRows[0]?.id,
+    onLoadOlder,
+  })
   const insets = useMemo(() => {
     const padding = listBottomPaddingOf({ clearance: bottomInset, nativeBottom })
     return {
@@ -153,66 +152,6 @@ export const Transcript = ({
     ],
   )
 
-  const pinToTail = () => {
-    if (!tail.current.following) return
-    const offset = pinOffsetOf({ ...measured.current, nativeBottom })
-    if (offset === undefined) return
-    measured.current = { ...measured.current, offset }
-    listRef.current?.scrollToOffset({ offset, animated: false })
-  }
-
-  const settleAtTail = () => {
-    pinToTail()
-    if (!awaitingFirstReveal || !hasMeasuredLayout(measured.current)) return
-    if (hasEarlier && !fillsViewport(measured.current)) {
-      showEarlier()
-      return
-    }
-    reveal()
-  }
-
-  useEffect(() => {
-    tail.current = FOLLOWING_TAIL
-  }, [threadId])
-
-  useEffect(() => {
-    if (keyboardVisible) pinToTail()
-  }, [keyboardVisible])
-
-  const signalOf = (signal: EScrollSignal) => (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    tail.current = tailFollowAfter({ state: tail.current, signal, metrics: event.nativeEvent })
-  }
-
-  const isNearTop = () => !tail.current.following && measured.current.offset <= NEAR_TOP_PX
-
-  const loadOlder = useLoadOlder({
-    onLoadOlder,
-    firstRowId: foldedRows[0]?.id,
-    isNearTop,
-    reveal: revealPrepended,
-  })
-
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    measured.current = { ...measured.current, offset: event.nativeEvent.contentOffset.y }
-    if (tail.current.following) return
-    if (event.nativeEvent.contentOffset.y > NEAR_TOP_PX) return
-    if (hasEarlier) {
-      showEarlier()
-      return
-    }
-    loadOlder()
-  }
-
-  const handleContentSizeChange = (_width: number, contentHeight: number) => {
-    measured.current = { ...measured.current, contentHeight }
-    settleAtTail()
-  }
-
-  const handleLayout = (event: LayoutChangeEvent) => {
-    measured.current = { ...measured.current, viewportHeight: event.nativeEvent.layout.height }
-    settleAtTail()
-  }
-
   const header =
     boot === undefined || boot === null ? null : (
       <BootRowView view={boot} now={now} onRetry={onRetryBoot ?? NO_RETRY} />
@@ -248,40 +187,50 @@ export const Transcript = ({
     ))
 
   return (
-    <FlatList
-      ref={listRef}
-      data={rows}
-      keyExtractor={keyOf}
-      // iOS 27 scrolls this list to the top on any tap on the native bar, header buttons included.
-      // ScrollToTopGuard and a UIControl overlay both failed on the iPhone Duo; only this holds.
-      // Do not remove. https://github.com/react/react-native/issues/56061
-      scrollsToTop={false}
-      renderItem={renderRow}
-      contentInsetAdjustmentBehavior="automatic"
-      scrollToOverflowEnabled
-      style={awaitingFirstReveal && !revealed ? styles.unrevealed : undefined}
-      contentContainerStyle={insets.content}
-      scrollIndicatorInsets={insets.indicator}
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled"
-      onScroll={handleScroll}
-      onScrollBeginDrag={signalOf(EScrollSignal.BeginDrag)}
-      onScrollEndDrag={signalOf(EScrollSignal.EndDrag)}
-      onMomentumScrollBegin={signalOf(EScrollSignal.BeginMomentum)}
-      onMomentumScrollEnd={signalOf(EScrollSignal.EndMomentum)}
-      scrollEventThrottle={16}
-      initialNumToRender={TAIL_WINDOW_ROWS}
-      maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-      onContentSizeChange={handleContentSizeChange}
-      onLayout={handleLayout}
-      ListHeaderComponent={header ?? undefined}
-      ListEmptyComponent={emptyView}
-      ListFooterComponent={footer}
-    />
+    <View style={styles.root}>
+      <FlatList
+        ref={listRef}
+        data={rows}
+        keyExtractor={keyOf}
+        // iOS 27 scrolls this list to the top on any tap on the native bar, header buttons included.
+        // ScrollToTopGuard and a UIControl overlay both failed on the iPhone Duo; only this holds.
+        // Do not remove. https://github.com/react/react-native/issues/56061
+        scrollsToTop={false}
+        renderItem={renderRow}
+        contentInsetAdjustmentBehavior="automatic"
+        scrollToOverflowEnabled
+        style={awaitingFirstReveal && !revealed ? styles.unrevealed : undefined}
+        contentContainerStyle={insets.content}
+        scrollIndicatorInsets={insets.indicator}
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        onScroll={handleScroll}
+        onScrollBeginDrag={handleScrollBeginDrag}
+        onScrollEndDrag={handleScrollEndDrag}
+        onMomentumScrollBegin={handleMomentumScrollBegin}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
+        scrollEventThrottle={16}
+        initialNumToRender={TAIL_WINDOW_ROWS}
+        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+        onContentSizeChange={handleContentSizeChange}
+        onLayout={handleLayout}
+        ListHeaderComponent={header ?? undefined}
+        ListEmptyComponent={emptyView}
+        ListFooterComponent={footer}
+      />
+      <ScrollToEndButton
+        bottom={Math.max(bottomInset, nativeBottom) + space(4)}
+        onPress={handleJumpToTail}
+        visible={scrollToEndVisible}
+      />
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   unrevealed: {
     opacity: 0,
   },

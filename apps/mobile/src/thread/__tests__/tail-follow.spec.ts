@@ -156,3 +156,39 @@ describe('first layout of the transcript', () => {
     expect(fillsViewport({ contentHeight: 800, viewportHeight: 800 })).toBe(true)
   })
 })
+
+describe('jumping to the tail', () => {
+  it('follows the tail again from a glide', () => {
+    const gliding = run([
+      EScrollSignal.BeginDrag,
+      EScrollSignal.EndDrag,
+      EScrollSignal.BeginMomentum,
+    ])
+    expect(
+      tailFollowAfter({ state: gliding, signal: EScrollSignal.JumpToTail, metrics: SHORT_OF_END }),
+    ).toEqual(FOLLOWING_TAIL)
+  })
+
+  it('follows the tail again from a drag', () => {
+    const dragged = run([EScrollSignal.BeginDrag])
+    expect(
+      tailFollowAfter({ state: dragged, signal: EScrollSignal.JumpToTail, metrics: SHORT_OF_END }),
+    ).toEqual(FOLLOWING_TAIL)
+  })
+
+  it('ignores the end of a glide the jump replaced', () => {
+    const gliding = run([
+      EScrollSignal.BeginDrag,
+      EScrollSignal.EndDrag,
+      EScrollSignal.BeginMomentum,
+    ])
+    const jumped = tailFollowAfter({
+      state: gliding,
+      signal: EScrollSignal.JumpToTail,
+      metrics: SHORT_OF_END,
+    })
+    expect(
+      tailFollowAfter({ state: jumped, signal: EScrollSignal.EndMomentum, metrics: SHORT_OF_END }),
+    ).toEqual(FOLLOWING_TAIL)
+  })
+})
