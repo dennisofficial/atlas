@@ -3,6 +3,8 @@ import { EDesktopShortcut, type DesktopShortcut } from './desktop-shortcut'
 export enum EShortcutTargetKind {
   Browser = 'browser',
   File = 'file',
+  Session = 'session',
+  Application = 'application',
 }
 
 export type ShortcutTarget = {
@@ -49,6 +51,15 @@ export const modalOpenOf = (args: { view: Document; panes?: readonly Element[] }
   )
 }
 
+const runFirst = (args: {
+  targets: readonly ShortcutTarget[]
+  kind: EShortcutTargetKind
+  shortcut: DesktopShortcut
+}): boolean => {
+  const target = args.targets.find((held) => held.kind === args.kind)
+  return target === undefined ? false : target.run(args.shortcut)
+}
+
 export function dispatchShortcut(dispatch: ShortcutDispatch): boolean {
   if (dispatch.modalOpen === true) return false
   const isVisible = dispatch.isVisible ?? visibleInDom
@@ -78,8 +89,15 @@ export function dispatchShortcut(dispatch: ShortcutDispatch): boolean {
       target.kind === EShortcutTargetKind.Browser &&
       holds({ element: target.element() as Element, active: dispatch.activeElement ?? null }),
   )
-  if (focused !== undefined) return focused.run(dispatch.shortcut)
-  if (dispatch.shortcut.action !== EDesktopShortcut.CloseTab) return false
-  const file = visible.find((target) => target.kind === EShortcutTargetKind.File)
-  return file === undefined ? false : file.run(dispatch.shortcut)
+  const handledByBrowser = focused?.run(dispatch.shortcut) ?? false
+  if (handledByBrowser) return true
+  const { shortcut } = dispatch
+  if (shortcut.action === EDesktopShortcut.CloseTab) {
+    if (runFirst({ targets: visible, kind: EShortcutTargetKind.File, shortcut })) return true
+    return runFirst({ targets: visible, kind: EShortcutTargetKind.Session, shortcut })
+  }
+  if (shortcut.action === EDesktopShortcut.Back || shortcut.action === EDesktopShortcut.Forward) {
+    return runFirst({ targets: visible, kind: EShortcutTargetKind.Application, shortcut })
+  }
+  return false
 }

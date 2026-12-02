@@ -4,7 +4,12 @@ import { join } from 'node:path'
 
 import { nativeImage } from 'electron'
 
-import { chordCommandOf, pressCommandOf, typingCommandOf } from './input-commands.js'
+import {
+  chordCommandOf,
+  mouseButtonCommandOf,
+  pressCommandOf,
+  typingCommandOf,
+} from './input-commands.js'
 
 const run = ({ command, args }) =>
   new Promise((resolve, reject) => {
@@ -158,7 +163,16 @@ export function createInputDriver({ platform, box, keyboardTool }) {
     if (result.code !== 0) throw new Error(`chord ${key} failed: ${result.stderr.trim()}`)
     await sleep(120)
   }
-  return { click, type, press, chord }
+  const mouseButton = async ({ button, point }) => {
+    const at = toScreen(box(), point)
+    const result = await run(
+      mouseButtonCommandOf({ platform, button, x: at.x, y: at.y, keyboardTool }),
+    )
+    if (result.code !== 0)
+      throw new Error(`mouse ${button} failed at ${at.x},${at.y}: ${result.stderr.trim()}`)
+    await sleep(150)
+  }
+  return { click, type, press, chord, mouseButton }
 }
 
 export { sleep }

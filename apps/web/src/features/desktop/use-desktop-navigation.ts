@@ -5,6 +5,8 @@ import { useEffect } from 'react'
 
 import { DESKTOP_NAVIGATE_EVENT, isInAppPath } from '@dltech/atlas-wire/web'
 
+import { useDesktopHistory } from './use-desktop-history'
+
 export function desktopPathOf(event: Event): string | null {
   const detail = event instanceof CustomEvent ? event.detail : null
   return typeof detail === 'string' && isInAppPath(detail) ? detail : null
@@ -33,6 +35,7 @@ export function watchDesktopNavigation({
 
 export function useDesktopNavigation(desktop: boolean): void {
   const router = useRouter()
+  useDesktopHistory({ enabled: desktop, navigation: router })
   useEffect(() => {
     if (!desktop) return
     const handleNavigate = (event: Event) => {

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { chordCommandOf, pressCommandOf, typingCommandOf } from '../e2e/input-commands.js'
+import {
+  chordCommandOf,
+  mouseButtonCommandOf,
+  pressCommandOf,
+  typingCommandOf,
+} from '../e2e/input-commands.js'
 
 describe('native OS key presses', () => {
   it('posts physical macOS ArrowDown through the native keyboard helper', () => {
@@ -93,6 +98,55 @@ describe('native OS typing commands', () => {
       command: 'xdotool',
       args: ['type', '--delay', '25', 'hello'],
     })
+  })
+})
+
+describe('native OS mouse side buttons', () => {
+  it('posts a physical macOS Back button through the native helper', () => {
+    expect(
+      mouseButtonCommandOf({
+        platform: 'darwin',
+        button: 'back',
+        x: 120,
+        y: 240,
+        keyboardTool: '/tmp/nk',
+      }),
+    ).toEqual({ command: '/tmp/nk', args: ['--mouse-button', 'back', '120', '240'] })
+  })
+
+  it('posts a physical macOS Forward button through the native helper', () => {
+    expect(
+      mouseButtonCommandOf({
+        platform: 'darwin',
+        button: 'forward',
+        x: 12,
+        y: 34,
+        keyboardTool: '/tmp/nk',
+      }),
+    ).toEqual({ command: '/tmp/nk', args: ['--mouse-button', 'forward', '12', '34'] })
+  })
+
+  it('fails clearly if the native helper was not built for a mouse button', () => {
+    expect(() => mouseButtonCommandOf({ platform: 'darwin', button: 'back', x: 1, y: 2 })).toThrow(
+      'not built',
+    )
+  })
+
+  it('clicks X11 button 8 for Back and 9 for Forward on Linux', () => {
+    expect(mouseButtonCommandOf({ platform: 'linux', button: 'back', x: 120, y: 240 })).toEqual({
+      command: 'xdotool',
+      args: ['mousemove', '120', '240', 'click', '8'],
+    })
+    expect(mouseButtonCommandOf({ platform: 'linux', button: 'forward', x: 1, y: 2 })).toEqual({
+      command: 'xdotool',
+      args: ['mousemove', '1', '2', 'click', '9'],
+    })
+  })
+
+  it('rejects an unknown mouse button', () => {
+    expect(() => mouseButtonCommandOf({ platform: 'linux', button: 'middle', x: 1, y: 2 })).toThrow(
+      'Unsupported physical mouse button',
+    )
   })
 })
 

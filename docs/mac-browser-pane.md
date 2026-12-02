@@ -80,7 +80,9 @@ The Mac app owns its application menu instead of inheriting Electron's Close Win
 | ⌘+ / ⌘− / ⌘0         | Zoom in / Zoom out / Reset page zoom                    |
 | ⌘F / ⌘G / ⇧⌘G        | Find in page / Next match / Previous match              |
 
-Outside the browser, ⌘W closes the current file viewer when one is open. With no closeable content it does nothing. It never archives, deletes or stops a session, and it never closes the Atlas window. An open modal protects content beneath it from tab-close shortcuts.
+Outside the browser, ⌘W closes one layer per press: the current file viewer first, then the right tools panel (the session details card returns), then the selected session (Atlas goes to the thread list). With nothing selected it does nothing. It never archives, deletes or stops a session, and it never closes the Atlas window. An empty or unfocused browser lets ⌘W fall through to the same ladder. An open modal protects content beneath it from tab-close shortcuts; the session's own panel sheet does not.
+
+Outside a focused browser page, ⌘[ / ⌘] and the mouse Back / Forward buttons move through Atlas's own navigation history, the same as Back and Forward on the website. A focused browser page keeps its own history. The mouse buttons act on what is under the pointer, and each press moves exactly one step.
 
 ⌘Q and the application menu's Quit action open a React Yes/No confirmation. No, Escape or ⌘W cancels the request. Yes quits Atlas and releases its native pages. Repeated quit requests share one confirmation. The red window close button hides the window without stopping its host or browser pages; the Dock reopens it. An explicitly requested binary-update restart, OS shutdown and process termination do not ask for a second quit confirmation.
 
