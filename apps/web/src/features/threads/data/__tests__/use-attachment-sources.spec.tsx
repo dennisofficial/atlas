@@ -1,28 +1,29 @@
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { act } from 'react'
+import type { Root } from 'react-dom/client'
 
 import { EAttachmentStore, type Attachment } from '@dltech/atlas-core'
 
+import { useAttachmentSources } from '../use-attachment-views'
+
+const FRESH_URL = 'https://blob.example/fresh.md'
+const originalFetch = globalThis.fetch
+
 let downloads = 0
 let firstFails = true
+let root: Root | null = null
+let container: HTMLDivElement | null = null
 
-mock.module('@/lib/api-client', () => ({
-  cloudCall: async <T,>(promise: Promise<T>) => promise,
-  api: {
-    composerUploads: {
-      download: {
-        mutate: () => {
-          downloads += 1
-          if (firstFails && downloads === 1) return Promise.reject(new Error('expired'))
-          return Promise.resolve({ found: true, downloadUrl: 'https://blob.example/fresh.md' })
-        },
-      },
+const stubFetch = (): typeof fetch =>
+  Object.assign(
+    async (): Promise<Response> => {
+      downloads += 1
+      if (firstFails && downloads === 1) throw new Error('expired')
+      return Response.json({ result: { data: { found: true, downloadUrl: FRESH_URL } } })
     },
-  },
-}))
-
-const { useAttachmentSources } = await import('../use-attachment-views')
+    { preconnect: originalFetch.preconnect },
+  )
 
 const attachment: Attachment = {
   id: 'att_1',
@@ -49,11 +50,11 @@ const flush = () => act(async () => new Promise((resolve) => setTimeout(resolve,
 
 const mount = async () => {
   const { createRoot } = await import('react-dom/client')
-  const container = document.createElement('div')
+  container = document.createElement('div')
   document.body.append(container)
-  await act(async () => {
-    createRoot(container).render(<Probe />)
-  })
+  root = createRoot(container)
+  const mounted = root
+  await act(async () => mounted.render(<Probe />))
   await flush()
 }
 
@@ -76,14 +77,21 @@ beforeAll(() => {
 beforeEach(() => {
   downloads = 0
   firstFails = true
+  globalThis.fetch = stubFetch()
+})
+
+afterEach(async () => {
+  const mounted = root
+  root = null
+  if (mounted !== null) await act(async () => mounted.unmount())
+  container?.remove()
+  container = null
+  document.body.innerHTML = ''
+  globalThis.fetch = originalFetch
 })
 
 afterAll(async () => {
   await unregisterDom()
-})
-
-afterEach(() => {
-  document.body.innerHTML = ''
 })
 
 describe('useAttachmentSources transport', () => {
@@ -97,7 +105,7 @@ describe('useAttachmentSources transport', () => {
 
     expect(downloads).toBe(2)
     expect(statusOf()).toBe('ready')
-    expect(uriOf()).toBe('https://blob.example/fresh.md')
+    expect(uriOf()).toBe(FRESH_URL)
   })
 
   it('resolves a stored url on first load', async () => {
@@ -105,6 +113,6 @@ describe('useAttachmentSources transport', () => {
     await mount()
 
     expect(statusOf()).toBe('ready')
-    expect(uriOf()).toBe('https://blob.example/fresh.md')
+    expect(uriOf()).toBe(FRESH_URL)
   })
 })
