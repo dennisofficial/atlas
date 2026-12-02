@@ -27,6 +27,7 @@ import {
 } from './icon-sources'
 import { IconThrottle, MAX_BACKGROUND_REFRESHES } from './icon-throttle'
 import { themedFilesOf, type IconBytesLoader } from './icon-theming'
+import { IconThemingRuns } from './icon-theming-runs'
 import { McpIconRows, type IconOwner, type McpIconRow } from './mcp-icon-rows'
 
 export type McpIconServiceArgs = {
@@ -78,7 +79,7 @@ export class McpIconService {
 
   private readonly inflight = new Map<string, Promise<Resolution>>()
 
-  private readonly theming = new Map<string, Promise<void>>()
+  private readonly theming: IconThemingRuns
 
   private readonly bytes = new IconBytesCache()
 
@@ -89,6 +90,7 @@ export class McpIconService {
   constructor(private readonly args: McpIconServiceArgs) {
     this.rows = new McpIconRows(args.db)
     this.throttle = new IconThrottle(() => this.now().getTime())
+    this.theming = new IconThemingRuns((row) => this.themeStored(row))
     this.guarded = guardedFetch({
       fetch: args.fetch,
       allowLocalTargets: args.allowLocalTargets ?? false,
@@ -213,14 +215,9 @@ export class McpIconService {
   }
 
   private themeInBackground(row: McpIconRow | undefined): void {
-    if (row === undefined || row.themedAt !== null) return
-    if (row.lightFile === null && row.darkFile === null) return
-    if (this.theming.has(row.host)) return
-    const work = this.themeStored(row)
-      .catch(() => undefined)
-      .finally(() => this.theming.delete(row.host))
-    this.theming.set(row.host, work)
-    this.args.background.keepAlive(work)
+    if (row === undefined) return
+    const work = this.theming.request(row)
+    if (work !== undefined) this.args.background.keepAlive(work)
   }
 
   private async themeStored(row: McpIconRow): Promise<void> {

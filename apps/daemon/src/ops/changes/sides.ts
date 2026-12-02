@@ -11,6 +11,7 @@ import { runGit } from '../git/git'
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
 const BASE_CANDIDATES = ['origin/main', 'origin/master', 'main', 'master'] as const
+const COMMIT_SHA = /^[0-9a-f]{40}$/
 
 export type ResolvedSide = { bytes: Uint8Array; hash: string; size: number }
 
@@ -62,20 +63,12 @@ const gitMaybe = async (args: {
   }
 }
 
-export const resolveBase = async (args: {
+const forkPointOf = async (args: {
   deps: DaemonOpsDeps
   repoPath: string
-  base: string | null
+  candidates: readonly string[]
 }): Promise<string | null> => {
-  if (args.base !== null) return args.base
-  const symbolic = await gitMaybe({
-    deps: args.deps,
-    repoPath: args.repoPath,
-    argv: ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'],
-  })
-  const named = symbolic?.trim() ?? ''
-  const candidates = named === '' ? [...BASE_CANDIDATES] : [named, ...BASE_CANDIDATES]
-  for (const candidate of candidates) {
+  for (const candidate of args.candidates) {
     const merged = await gitMaybe({
       deps: args.deps,
       repoPath: args.repoPath,
@@ -84,11 +77,34 @@ export const resolveBase = async (args: {
     const sha = merged?.trim() ?? ''
     if (sha !== '') return sha
   }
-  const head = await gitMaybe({
-    deps: args.deps,
-    repoPath: args.repoPath,
-    argv: ['rev-parse', 'HEAD'],
+  return null
+}
+
+export const resolveBase = async (args: {
+  deps: DaemonOpsDeps
+  repoPath: string
+  base: string | null
+}): Promise<string | null> => {
+  const { deps, repoPath } = args
+  if (args.base !== null && COMMIT_SHA.test(args.base)) return args.base
+  if (args.base !== null) {
+    const named = await forkPointOf({
+      deps,
+      repoPath,
+      candidates: [`origin/${args.base}`, args.base],
+    })
+    if (named !== null) return named
+  }
+  const symbolic = await gitMaybe({
+    deps,
+    repoPath,
+    argv: ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'],
   })
+  const remoteHead = symbolic?.trim() ?? ''
+  const candidates = remoteHead === '' ? [...BASE_CANDIDATES] : [remoteHead, ...BASE_CANDIDATES]
+  const forkPoint = await forkPointOf({ deps, repoPath, candidates })
+  if (forkPoint !== null) return forkPoint
+  const head = await gitMaybe({ deps, repoPath, argv: ['rev-parse', 'HEAD'] })
   const sha = head?.trim() ?? ''
   return sha === '' ? null : sha
 }

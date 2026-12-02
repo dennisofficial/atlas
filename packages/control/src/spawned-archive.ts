@@ -1,9 +1,8 @@
-import { INBOX_KIND_RECORD, inboxEventPayloadOf, isSettledStatus } from '@dltech/atlas-core'
+import { INBOX_KIND_RECORD, inboxEventPayloadOf } from '@dltech/atlas-core'
 
 import { postIn } from './inbox-ops'
 import type { ControlSessionRow, ControlStorePort, ControlTx } from './port'
 import { archiveIn } from './session-ops'
-import type { SessionBusyRead } from './session-view-read'
 
 export type SpawnedArchive =
   | { archived: true; archivedAt: string; already: boolean; title: string | null }
@@ -15,10 +14,6 @@ const unknownInProject = (sessionId: string): SpawnedArchive => ({
 
 const notSpawnedHere = (sessionId: string): SpawnedArchive => ({
   refused: `session ${sessionId} was not spawned by this session, so only the operator can archive it`,
-})
-
-const stillWorking = (sessionId: string): SpawnedArchive => ({
-  refused: `session ${sessionId} is still working; message it with send_message or wait until it is idle`,
 })
 
 const alreadyArchivedOf = (target: ControlSessionRow): SpawnedArchive | undefined =>
@@ -39,7 +34,6 @@ const spawnerRefusalOf = (args: {
 
 export const archiveSpawnedOf = async (params: {
   store: ControlStorePort
-  readBusy: (args: { sessionId: string; threadId: string }) => Promise<SessionBusyRead>
   nowIn: (tx: ControlTx) => Promise<string>
   fromSessionId: string
   sessionId: string
@@ -56,12 +50,6 @@ export const archiveSpawnedOf = async (params: {
   if (target === undefined) return unknownInProject(params.sessionId)
   const archived = alreadyArchivedOf(target)
   if (archived !== undefined) return archived
-
-  const busy = await params.readBusy({
-    sessionId: params.sessionId,
-    threadId: target.mainThreadId,
-  })
-  if (!isSettledStatus(busy.status.state)) return stillWorking(params.sessionId)
 
   return params.store.transact(async (tx) => {
     const at = await params.nowIn(tx)

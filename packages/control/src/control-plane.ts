@@ -463,7 +463,6 @@ export class ControlPlane {
   }): Promise<SpawnedArchive> {
     return archiveSpawnedOf({
       store: this.store,
-      readBusy: (read) => this.readSessionBusy(read),
       nowIn: (tx) => this.nowIn(tx),
       ...params,
     })
