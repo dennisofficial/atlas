@@ -129,3 +129,24 @@ describe('link destinations', () => {
     })
   })
 })
+
+describe('math sources', () => {
+  test('an inline formula hands the renderer its source', () => {
+    expect(spansOf('so $$a^2$$ here')).toEqual([
+      { type: EMdSpan.Text, value: 'so ' },
+      { type: EMdSpan.Math, value: 'a^2' },
+      { type: EMdSpan.Text, value: ' here' },
+    ])
+  })
+
+  test('a block formula hands the renderer its source and keeps its lines', () => {
+    const [block] = parseMarkdown('$$\n\\frac{a}{b}\n+ c\n$$')
+    expect(block).toEqual({ type: EMdBlock.Math, value: '\\frac{a}{b}\n+ c' })
+  })
+
+  test('brackets and parentheses inside a formula stay math', () => {
+    expect(parseMarkdown('$$\\left[x\\right](y)$$')).toEqual([
+      { type: EMdBlock.Math, value: '\\left[x\\right](y)' },
+    ])
+  })
+})

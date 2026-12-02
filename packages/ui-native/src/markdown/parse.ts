@@ -17,6 +17,8 @@ const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/
 const QUOTE = /^ {0,3}>\s?(.*)$/
 const ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/
 const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+const MATH = /^ {0,3}\$\$(.*)$/
+const MATH_CLOSE = /^(.*?)\$\$\s*$/
 const MAX_QUOTE_DEPTH = 8
 const MAX_LIST_DEPTH = 3
 
@@ -39,6 +41,29 @@ const readFence = ({ lines, start }: IReadArgs): IRead | null => {
       ? { type: EMdBlock.Code, value, closed }
       : { type: EMdBlock.Code, language, value, closed }
   return { block, next: index + 1 }
+}
+
+const readMath = ({ lines, start }: IReadArgs): IRead | null => {
+  const line = lineGetter(lines)
+  const open = MATH.exec(line(start))
+  if (!open) return null
+  const single = MATH_CLOSE.exec(open[1] ?? '')
+  const inline = (single?.[1] ?? '').trim()
+  if (inline !== '') return { block: { type: EMdBlock.Math, value: inline }, next: start + 1 }
+  const body: string[] = []
+  let index = start + 1
+  while (index < lines.length) {
+    const close = MATH_CLOSE.exec(line(index))
+    if (close) {
+      body.push(close[1] ?? '')
+      const value = body.join('\n').trim()
+      if (value === '') return null
+      return { block: { type: EMdBlock.Math, value }, next: index + 1 }
+    }
+    body.push(line(index))
+    index++
+  }
+  return null
 }
 
 const readHeading = (args: IReadArgs): IRead | null => {
@@ -183,6 +208,7 @@ const startsBlock = ({ lines, index }: { lines: string[]; index: number }) => {
   const interruptsParagraph = item !== null && (!/^\d/.test(token) || /^1[.)]$/.test(token))
   return (
     FENCE.test(current) ||
+    MATH.test(current) ||
     HEADING.test(current) ||
     RULE.test(current) ||
     QUOTE.test(current) ||
@@ -208,7 +234,7 @@ const readParagraph = (args: IReadArgs): IRead => {
   }
 }
 
-const READERS = [readFence, readHeading, readRule, readQuote, readList, readTable]
+const READERS = [readFence, readMath, readHeading, readRule, readQuote, readList, readTable]
 
 const parseBlocks = ({ lines, depth, breaks, definitions, isCaptured }: IParseArgs): MdBlock[] => {
   const blocks: MdBlock[] = []
