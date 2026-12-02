@@ -43,6 +43,19 @@ describe('hydrateEnvFromTierFile', () => {
     expect(process.env.HYDRATION_PROBE).toBe('hydrated-value')
   })
 
+  it('returns the hydrated process env as the source to validate', () => {
+    process.env.DOTENV_PRIVATE_KEY_PRODUCTION_ENC = privateKey
+    process.env.APP_TIER = 'production'
+    const source = hydrateEnvFromTierFile({ cwd: fixtureDir })
+    expect(source).toBe(process.env)
+    expect(source.HYDRATION_PROBE).toBe('hydrated-value')
+  })
+
+  it('returns the process env untouched without a private key', () => {
+    expect(hydrateEnvFromTierFile({ cwd: fixtureDir })).toBe(process.env)
+    expect(process.env.HYDRATION_PROBE).toBeUndefined()
+  })
+
   it('finds the tier file under apps/api as well', () => {
     const dir = mkdtempSync(join(tmpdir(), 'atlas-hydrate-nested-'))
     mkdirSync(join(dir, 'apps', 'api'), { recursive: true })

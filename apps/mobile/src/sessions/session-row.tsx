@@ -45,6 +45,7 @@ export const SessionRow = ({
   archived = false,
   onPress,
   onArchive,
+  onDetails,
   onRename,
 }: {
   entry: ISessionEntry
@@ -53,6 +54,7 @@ export const SessionRow = ({
   archived?: boolean
   onPress: () => void
   onArchive?: () => void
+  onDetails?: () => void
   onRename?: () => void
 }) => {
   const theme = useTheme()
@@ -61,7 +63,7 @@ export const SessionRow = ({
   const fill = rowFillOf({ dark })
   const selectedFill = withAlpha({ color: theme[fill.selected.color], alpha: fill.selected.alpha })
   const pressedFill = withAlpha({ color: theme[fill.pressed.color], alpha: fill.pressed.alpha })
-  const { actions, run } = sessionRowActionsOf({ archived, onRename, onArchive })
+  const { actions, run } = sessionRowActionsOf({ archived, onDetails, onRename, onArchive })
   const handleAccessibilityAction = ({ nativeEvent }: AccessibilityActionEvent) =>
     run(nativeEvent.actionName)
   return (

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ENV_NAMES_MARKER, envDigest, Hasher } from '../src/fingerprint'
+import { ENV_NAMES_MARKER, envDigest, Hasher, setEnvNames } from '../src/fingerprint'
 
 const root = mkdtempSync(join(tmpdir(), 'bun-test-incremental-fingerprint-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -76,5 +76,13 @@ describe('envDigest', () => {
     expect(envDigest(keys, { A: '1', GITHUB_SHA: 'b', GITHUB_REF: 'r', RUNNER_TEMP: '/t2' })).toBe(
       base,
     )
+  })
+
+  test('the SGX socket of an Azure-hosted runner never invalidates a test that enumerates process.env', () => {
+    const keys = ['A', ENV_NAMES_MARKER]
+    const awsRunner = { A: '1' }
+    const azureRunner = { A: '1', SGX_AESM_ADDR: '1' }
+    expect(envDigest(keys, azureRunner)).toBe(envDigest(keys, awsRunner))
+    expect(setEnvNames(keys, azureRunner)).toEqual(['A'])
   })
 })

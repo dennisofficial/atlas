@@ -7,8 +7,6 @@ import {
   UNKNOWN_TARGET_STATE,
 } from '@dltech/atlas-core'
 
-export { repoFullNameOf }
-
 import type { RunTarget } from './run-target'
 import { labelOf, type PullRequestTarget } from './target'
 

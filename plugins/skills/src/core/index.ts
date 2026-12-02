@@ -6,6 +6,7 @@ export {
 } from './frontmatter'
 export {
   renderSkillListing,
+  SKILL_LISTING_BUDGET_CHARS,
   SKILL_LISTING_MAX_DESCRIPTION_CHARS,
   SKILL_LISTING_MIN_DESCRIPTION_CHARS,
   skillSummaryOf,

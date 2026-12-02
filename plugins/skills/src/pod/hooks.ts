@@ -1,7 +1,8 @@
 import type { RegisteredHook } from '@dltech/atlas-agent'
-import { EStage, SKILL_LISTING_BUDGET_CHARS, type BeforeStep } from '@dltech/atlas-core'
+import { EStage, type BeforeStep } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
+import { SKILL_LISTING_BUDGET_CHARS } from '../core'
 import { catalogueOf } from './catalogue-source'
 import { skillListingOf } from './listing'
 import type { SkillsPodOptions } from './resources'

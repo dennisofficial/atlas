@@ -8,7 +8,7 @@ import {
   type SubscriptionTargetState,
 } from '@dltech/atlas-core'
 
-import { pullRequestStateOf, repoFullNameOf, runStateOf } from '../target-state'
+import { pullRequestStateOf, runStateOf } from '../target-state'
 
 const PR = { repo: 'github.com/dltech/atlas', number: 7 }
 const RUN = { kind: 'run' as const, repo: 'github.com/dltech/atlas', runId: 42 }
@@ -38,17 +38,6 @@ const noticeOf = (state: SubscriptionTargetState): unknown => {
   inboxEventPayloadOf({ event: state.notice })
   return state.notice
 }
-
-describe('repoFullNameOf', () => {
-  it('drops the host from a github.com repository', () => {
-    expect(repoFullNameOf('github.com/dltech/atlas')).toBe('dltech/atlas')
-    expect(repoFullNameOf('dltech/atlas')).toBe('dltech/atlas')
-  })
-
-  it('keeps any other host', () => {
-    expect(repoFullNameOf('gitlab.com/dltech/atlas')).toBe('gitlab.com/dltech/atlas')
-  })
-})
 
 describe('pullRequestStateOf', () => {
   it('reports an open pull request', () => {

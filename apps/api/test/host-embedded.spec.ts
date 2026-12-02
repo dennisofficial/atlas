@@ -41,7 +41,8 @@ type Booted = { app: NestExpressApplication; base: string }
 
 const boot = async (): Promise<Booted> => {
   const { createApp } = await import('../src/create-app')
-  const app = await createApp()
+  const { readAgentHostEnv } = await import('../src/agent')
+  const app = await createApp({ agentEnv: readAgentHostEnv(process.env) })
   await app.listen(0)
   const address = app.getHttpServer().address() as AddressInfo
   return { app, base: `http://127.0.0.1:${address.port}` }
