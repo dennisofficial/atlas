@@ -270,20 +270,29 @@ export const readSessionViewIn = async (args: {
   leases: LeaseOps
   sessionId: string
   threadId: string
-  now: string
+  clock?: (() => string) | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
   pluginViews?: readonly PluginViewFold[] | undefined
 }): Promise<SessionViewRead | undefined> => {
   const { tx, sessionId, threadId } = args
-  const row = await tx.readThread(threadId)
-  if (row === undefined) throw new UnknownThreadError(threadId)
+  const read = await tx.readThreadWithClock(threadId)
+  if (read === undefined) throw new UnknownThreadError(threadId)
   const state = usableState({
     view: await tx.readSessionView(sessionId),
     pluginViews: args.pluginViews,
   })
-  if (state === undefined || state.at !== row.headSeq) return undefined
+  if (state === undefined || state.at !== read.thread.headSeq) return undefined
   const inbox = await tx.firstUnconsumedMessages({ sessionIds: [sessionId] })
-  const live = await liveViewIn({ ...args, state, queuedSince: queuedSinceOfInbox(inbox) })
+  const live = await liveViewIn({
+    tx,
+    leases: args.leases,
+    sessionId,
+    threadId,
+    state,
+    now: args.clock?.() ?? read.now,
+    queuedSince: queuedSinceOfInbox(inbox),
+    eventSchema: args.eventSchema,
+  })
   return {
     at: state.at,
     value: {
@@ -318,18 +327,25 @@ export const readSessionBusyIn = async (args: {
   leases: LeaseOps
   sessionId: string
   threadId: string
-  now: string
+  clock?: (() => string) | undefined
   pluginViews?: readonly PluginViewFold[] | undefined
 }): Promise<SessionBusyRead | undefined> => {
   const { tx, sessionId, threadId } = args
-  const row = await tx.readThread(threadId)
-  if (row === undefined) throw new UnknownThreadError(threadId)
+  const read = await tx.readThreadWithClock(threadId)
+  if (read === undefined) throw new UnknownThreadError(threadId)
   const state = usableState({
     view: await tx.readSessionView(sessionId),
     pluginViews: args.pluginViews,
   })
-  if (state === undefined || state.at !== row.headSeq) return undefined
-  const live = await liveViewIn({ ...args, state })
+  if (state === undefined || state.at !== read.thread.headSeq) return undefined
+  const live = await liveViewIn({
+    tx,
+    leases: args.leases,
+    sessionId,
+    threadId,
+    state,
+    now: args.clock?.() ?? read.now,
+  })
   return {
     at: state.at,
     status: live.value.status,
@@ -374,7 +390,7 @@ const withCatchUp = async <T>(args: CatchUpArgs<T>): Promise<T> => {
 export const readSessionViewWithCatchUp = (args: {
   store: ControlStorePort
   leases: LeaseOps
-  nowIn: (tx: ControlTx) => Promise<string>
+  clock?: (() => string) | undefined
   sessionId: string
   threadId: string
   eventSchema?: z.ZodType<RecordEvent> | undefined
@@ -388,7 +404,7 @@ export const readSessionViewWithCatchUp = (args: {
         leases: args.leases,
         sessionId: args.sessionId,
         threadId: args.threadId,
-        now: await args.nowIn(tx),
+        clock: args.clock,
         eventSchema: args.eventSchema,
         pluginViews: args.pluginViews,
       }),
@@ -397,7 +413,7 @@ export const readSessionViewWithCatchUp = (args: {
 export const readSessionBusyWithCatchUp = (args: {
   store: ControlStorePort
   leases: LeaseOps
-  nowIn: (tx: ControlTx) => Promise<string>
+  clock?: (() => string) | undefined
   sessionId: string
   threadId: string
   eventSchema?: z.ZodType<RecordEvent> | undefined
@@ -411,7 +427,7 @@ export const readSessionBusyWithCatchUp = (args: {
         leases: args.leases,
         sessionId: args.sessionId,
         threadId: args.threadId,
-        now: await args.nowIn(tx),
+        clock: args.clock,
         pluginViews: args.pluginViews,
       }),
   })

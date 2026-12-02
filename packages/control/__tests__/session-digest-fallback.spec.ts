@@ -172,7 +172,7 @@ describe('a list with an unreadable stale view', () => {
           },
         }),
         leases: new LeaseOps({ store }),
-        rows: await tx.listSessionDigests({ userId: USER, limit: 10 }),
+        rows: (await tx.listSessionDigests({ userId: USER, limit: 10 })).rows,
         now: NOW,
         withView: true,
       }),

@@ -417,7 +417,7 @@ export class ControlPlane {
         tx,
         leases: this.leases,
         rows: roster.sessions,
-        now: await this.nowIn(tx),
+        now: this.clock?.() ?? roster.now,
         withView: true,
         pluginViews: this.pluginViews,
       })
@@ -495,7 +495,7 @@ export class ControlPlane {
     const read = await this.store.transact(async (tx) => {
       markDigestPhase(timings, 'transactionMs', calledAt)
       const rowsAt = performance.now()
-      const rows = await tx.listSessionDigests({
+      const page = await tx.listSessionDigests({
         ...list,
         limit: clampSessionLimit(list.limit),
       })
@@ -503,8 +503,8 @@ export class ControlPlane {
       return withDigestViews({
         tx,
         leases: this.leases,
-        rows,
-        now: await this.nowIn(tx),
+        rows: page.rows,
+        now: this.clock?.() ?? page.now,
         withView: withView === true,
         pluginViews: this.pluginViews,
         timings,
@@ -545,7 +545,7 @@ export class ControlPlane {
     return readSessionViewWithCatchUp({
       store: this.store,
       leases: this.leases,
-      nowIn: (tx) => this.nowIn(tx),
+      clock: this.clock,
       ...params,
       eventSchema: this.eventSchema,
       pluginViews: this.pluginViews,
@@ -556,7 +556,7 @@ export class ControlPlane {
     return readSessionBusyWithCatchUp({
       store: this.store,
       leases: this.leases,
-      nowIn: (tx) => this.nowIn(tx),
+      clock: this.clock,
       ...params,
       eventSchema: this.eventSchema,
       pluginViews: this.pluginViews,

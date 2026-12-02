@@ -230,14 +230,15 @@ export const sessionsOfIn = async (params: {
 }): Promise<{
   sessions: readonly SessionDigestRow[]
   projectNames: ReadonlyMap<string, string>
+  now: string
 }> => {
   const projectId = params.allProjects ? null : params.session.projectId
-  const sessions = await params.tx.listSessionDigests({
+  const page = await params.tx.listSessionDigests({
     userId: params.session.userId,
     ...(projectId === null ? {} : { projectId }),
     ...(params.includeArchived ? {} : { liveOnly: true }),
     limit: 100,
   })
   const projectNames = await params.tx.readOwnedProjects({ userId: params.session.userId })
-  return { sessions, projectNames }
+  return { sessions: page.rows, projectNames, now: page.now }
 }

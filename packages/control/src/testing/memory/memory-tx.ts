@@ -28,8 +28,9 @@ import {
   type ReadEventsParams,
   type StoredEvent,
   type ThreadRow,
+  type ThreadWithClock,
   type ControlSessionRow,
-  type SessionDigestRow,
+  type SessionDigestPage,
   type SessionBucketCountParams,
   type MarkReadFacts,
   type SessionBucketCounts,
@@ -282,8 +283,8 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     return listSessionsIn({ state: this.state, ...params })
   }
 
-  async listSessionDigests(params: SessionListParams): Promise<SessionDigestRow[]> {
-    return sessionDigestsIn({ state: this.state, ...params })
+  async listSessionDigests(params: SessionListParams): Promise<SessionDigestPage> {
+    return { rows: sessionDigestsIn({ state: this.state, ...params }), now: this.clock() }
   }
 
   async readMarkReadFacts(sessionId: string): Promise<MarkReadFacts | undefined> {
@@ -332,6 +333,11 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
 
   async readThread(threadId: string): Promise<ThreadRow | undefined> {
     return readThreadIn({ state: this.state, threadId })
+  }
+
+  async readThreadWithClock(threadId: string): Promise<ThreadWithClock | undefined> {
+    const thread = readThreadIn({ state: this.state, threadId })
+    return thread === undefined ? undefined : { thread, now: this.clock() }
   }
 
   async readThreads(threadIds: readonly string[]): Promise<ThreadRow[]> {

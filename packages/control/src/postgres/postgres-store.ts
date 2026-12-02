@@ -41,6 +41,7 @@ import {
   type ReadEventsParams,
   type StoredEvent,
   type ThreadRow,
+  type ThreadWithClock,
   type ControlSessionRow,
   type SubscriptionDraft,
   type SubscriptionKey,
@@ -50,7 +51,7 @@ import {
   type ReleasePullRequestTrackingParams,
   type TrackingTarget,
   type WrittenSubscriptionRow,
-  type SessionDigestRow,
+  type SessionDigestPage,
   type SessionBucketCountParams,
   type SessionBucketCounts,
   type SessionListParams,
@@ -189,6 +190,7 @@ import {
   readEventCursorIn,
   readEventsByBytesIn,
   readEventsIn,
+  readThreadWithClockIn,
   writeThreadHeadIn,
 } from './postgres-threads'
 import {
@@ -385,8 +387,9 @@ export class PostgresTx implements ControlTx {
     return listSessionsIn({ tx: this.tx, ...params })
   }
 
-  async listSessionDigests(params: SessionListParams): Promise<SessionDigestRow[]> {
-    return sessionDigestsIn({ tx: this.tx, ...params })
+  async listSessionDigests(params: SessionListParams): Promise<SessionDigestPage> {
+    const read = await sessionDigestsIn({ tx: this.tx, ...params })
+    return { rows: read.rows, now: read.now ?? (await this.now()) }
   }
 
   async readMarkReadFacts(sessionId: string): Promise<MarkReadFacts | undefined> {
@@ -442,6 +445,10 @@ export class PostgresTx implements ControlTx {
   async readThread(threadId: string): Promise<ThreadRow | undefined> {
     const row = await this.tx.orm.public.Thread.first({ id: threadId })
     return row === null ? undefined : toThreadRow(row)
+  }
+
+  async readThreadWithClock(threadId: string): Promise<ThreadWithClock | undefined> {
+    return readThreadWithClockIn({ tx: this.tx, threadId })
   }
 
   async readThreads(threadIds: readonly string[]): Promise<ThreadRow[]> {
