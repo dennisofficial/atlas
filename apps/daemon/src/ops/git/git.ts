@@ -14,6 +14,7 @@ export type GitRun = {
   argv: readonly string[]
   cwd?: string | undefined
   env?: Record<string, string> | undefined
+  stdin?: string | undefined
 }
 
 export const runGit = async (args: GitRun): Promise<string> => {
@@ -25,6 +26,7 @@ export const runGit = async (args: GitRun): Promise<string> => {
       cmd: ['git', '-C', args.repoPath, ...args.argv],
       ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
       env: { ...args.deps.env, GIT_OPTIONAL_LOCKS: '0', ...args.env },
+      input: args.stdin !== undefined,
       onStdout: (bytes) => stdout.push(Buffer.from(bytes)),
       onStderr: (bytes) => stderr.push(Buffer.from(bytes)),
     })
@@ -33,6 +35,10 @@ export const runGit = async (args: GitRun): Promise<string> => {
       code: ECallFailure.SpawnFailed,
       message: `git could not start: ${messageOf(error)}`,
     })
+  }
+  if (args.stdin !== undefined) {
+    child.writeInput(Buffer.from(args.stdin))
+    child.closeInput()
   }
   const exit = await child.exit()
   if (exit.exitCode === 0) return Buffer.concat(stdout).toString('utf8')
@@ -43,11 +49,7 @@ export const runGit = async (args: GitRun): Promise<string> => {
   })
 }
 
-export const runGitOrEmpty = async (args: {
-  deps: DaemonOpsDeps
-  repoPath: string
-  argv: readonly string[]
-}): Promise<string> => {
+export const runGitOrEmpty = async (args: GitRun): Promise<string> => {
   try {
     return await runGit(args)
   } catch (error) {

@@ -6,10 +6,29 @@ import type { RemoteCalls } from '../calls/remote-calls'
 import { checkpointCallOf } from './checkpoint-calls'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { TurnLog } from './held-turns'
-import type { PrepareResult, SessionRuntime } from './ports'
+import type { PrepareResult, HostTimers, SessionRuntime } from './ports'
 import { currentDirectoryOf } from './record/record-directory'
 
 const PREPARED: PrepareResult = { ok: true }
+
+export const CHECKPOINT_HOLD_MS = 30_000
+
+const heldUntil = (args: {
+  work: Promise<void>
+  signal: AbortSignal
+  timers: HostTimers
+}): Promise<void> =>
+  new Promise((resolve) => {
+    const release = (): void => {
+      args.timers.clearTimeout(timer)
+      args.signal.removeEventListener('abort', release)
+      resolve()
+    }
+    const timer = args.timers.setTimeout(release, CHECKPOINT_HOLD_MS)
+    if (args.signal.aborted) release()
+    args.signal.addEventListener('abort', release, { once: true })
+    void args.work.then(release)
+  })
 
 const turnStartedSeqOf = (args: { record: Pick<TurnLog, 'eventCache'>; turnId: string }) =>
   args.record
@@ -25,6 +44,7 @@ export const takeTurnCheckpoint = async (args: {
   directory(): string | undefined
   prepared(): Promise<PrepareResult>
   remoteCalls: Pick<RemoteCalls, 'invoke' | 'ack'>
+  signal?: AbortSignal | undefined
   log?: LogPort | undefined
 }): Promise<void> => {
   try {
@@ -38,6 +58,7 @@ export const takeTurnCheckpoint = async (args: {
     const result = await checkpointCallOf({
       remoteCalls: args.remoteCalls,
       op: { op: 'git.checkpoint.create', repoPath, ref, keep: CHECKPOINTS_KEPT_PER_THREAD },
+      signal: args.signal,
     })
     if (
       result?.status === ECallStatus.Ok &&
@@ -68,6 +89,7 @@ export const beginTurnCheckpoint = (args: {
     threadId: ThreadId
     runtime?: SessionRuntime | undefined
   }
+  signal: AbortSignal
 }): void => {
   const runtime = args.drive.runtime
   if (runtime === undefined || !args.started.newTurn) return
@@ -83,7 +105,10 @@ export const beginTurnCheckpoint = (args: {
       }),
     prepared: () => runtime.workspaceGate?.result ?? Promise.resolve(PREPARED),
     remoteCalls: runtime.remoteCalls,
+    signal: args.signal,
     ...(args.deps.log === undefined ? {} : { log: args.deps.log }),
   })
-  runtime.workspaceGate?.hold(snapshot)
+  runtime.workspaceGate?.hold(
+    heldUntil({ work: snapshot, signal: args.signal, timers: args.deps.timers }),
+  )
 }

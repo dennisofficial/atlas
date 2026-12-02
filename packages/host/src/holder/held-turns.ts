@@ -87,7 +87,7 @@ export class HeldTurns {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
       this.reportTurnStarted()
-      beginTurnCheckpoint({ deps: this.deps, started, drive: args })
+      beginTurnCheckpoint({ deps: this.deps, started, drive: args, signal: turnAbort.signal })
       await drainInputBeforeWake({
         sessionId: this.deps.sessionId,
         runtime: args.runtime,

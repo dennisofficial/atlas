@@ -16,7 +16,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { WorkspaceGate } from '../../calls/workspace-gate'
 import { HeldTurns } from '../held-turns'
-import type { SessionRuntime } from '../ports'
+import type { HostTimers, SessionRuntime } from '../ports'
 import { toRecordBody, type AppendBody } from '../record/append-drafts'
 import { FakeLog, THREAD, AT, depsOf, fakeCacheOf } from './turn-log-fixture'
 
@@ -126,6 +126,13 @@ const runnerOf = (runTurn: LoopTurnRunner['runTurn']): LoopTurnRunner =>
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
 
+const timersOf = (fireAfterMs?: number): HostTimers => ({
+  now: () => Date.parse(AT),
+  setTimeout: (handler, ms) => setTimeout(handler, fireAfterMs ?? ms),
+  clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+  random: () => 0.5,
+})
+
 const driveOf = (args: {
   log: SeqLog
   calls: Calls
@@ -133,8 +140,14 @@ const driveOf = (args: {
   gate?: WorkspaceGate | undefined
   resume?: boolean | undefined
   logPort?: CollectingLog | undefined
+  turns?: HeldTurns | undefined
 }): Promise<void> =>
-  new HeldTurns(depsOf(args.logPort === undefined ? {} : { log: args.logPort })).drive({
+  (
+    args.turns ??
+    new HeldTurns(
+      depsOf({ timers: timersOf(), ...(args.logPort === undefined ? {} : { log: args.logPort }) }),
+    )
+  ).drive({
     runner: args.runner,
     record: args.log,
     threadId: THREAD,
@@ -287,5 +300,43 @@ describe('snapshot at turn start', () => {
     })
 
     expect(calls.ops).toEqual([])
+  })
+
+  it('releases the gate when the turn stops while the snapshot hangs', async () => {
+    const log = new SeqLog()
+    const calls = new Calls()
+    calls.mode = 'hold'
+    const gate = new WorkspaceGate()
+    gate.arm(Promise.resolve({ ok: true }))
+    const turns = new HeldTurns(depsOf({ timers: timersOf() }))
+    const outcomes: string[] = []
+    const runner = runnerOf(async () => {
+      turns.abort('stop')
+      outcomes.push((await gate.wait()).state)
+      return { status: ETurnStatus.Completed, runId: toRunId('run-1') }
+    })
+
+    await driveOf({ log, calls, runner, gate, turns })
+    await driveOf({ log, calls, runner, gate, turns })
+
+    expect(outcomes).toEqual(['prepared', 'prepared'])
+  })
+
+  it('releases the gate after the hold deadline when the snapshot never answers', async () => {
+    const log = new SeqLog()
+    const calls = new Calls()
+    calls.mode = 'hold'
+    const gate = new WorkspaceGate()
+    gate.arm(Promise.resolve({ ok: true }))
+    const turns = new HeldTurns(depsOf({ timers: timersOf(1) }))
+    const outcomes: string[] = []
+    const runner = runnerOf(async () => {
+      outcomes.push((await gate.wait()).state)
+      return { status: ETurnStatus.Completed, runId: toRunId('run-1') }
+    })
+
+    await driveOf({ log, calls, runner, gate, turns })
+
+    expect(outcomes).toEqual(['prepared'])
   })
 })

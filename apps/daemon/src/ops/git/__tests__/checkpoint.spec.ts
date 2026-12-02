@@ -205,6 +205,64 @@ describe('git checkpoint ops', () => {
     expect(await readFile(join(repoPath, 'file.txt'), 'utf8')).toBe('one')
   })
 
+  it('leaves an ignored file that the checkpoint captured but the operator edited since', async () => {
+    const repoPath = await makeRepo({ dir: join(root, 'ignored-since') })
+    await writeFile(join(repoPath, 'scratch.txt'), 'scratch')
+    const created = (await call({
+      op: 'git.checkpoint.create',
+      repoPath,
+      ref: refOf(1),
+      keep: 50,
+    })) as GitCheckpointCreated
+    if (created.state !== 'created') throw new Error('the checkpoint was not created')
+    await writeFile(join(repoPath, '.gitignore'), 'ignored.txt\nscratch.txt\n')
+    await writeFile(join(repoPath, 'scratch.txt'), 'operator edit')
+    const restored = (await call({
+      op: 'git.checkpoint.restore',
+      repoPath,
+      ref: refOf(1),
+      backupRef: 'refs/atlas/rewind-backups/thread-1/7',
+      keep: 50,
+    })) as GitCheckpointRestored
+    expect(restored.repoPath).toBe(repoPath)
+    expect(await readFile(join(repoPath, 'scratch.txt'), 'utf8')).toBe('operator edit')
+  })
+
+  it('fails before touching the work tree when the work tree gained a nested repository', async () => {
+    const repoPath = await makeRepo({ dir: join(root, 'nested') })
+    const created = (await call({
+      op: 'git.checkpoint.create',
+      repoPath,
+      ref: refOf(1),
+      keep: 50,
+    })) as GitCheckpointCreated
+    if (created.state !== 'created') throw new Error('the checkpoint was not created')
+    await writeFile(join(repoPath, 'file.txt'), 'two')
+    await writeFile(join(repoPath, 'extra.txt'), 'extra')
+    const nested = join(repoPath, 'vendor')
+    await mkdir(nested, { recursive: true })
+    git({ cwd: nested, argv: ['init', '-q', '-b', 'main'] })
+    git({ cwd: nested, argv: ['config', 'user.email', 'spec@atlas.test'] })
+    git({ cwd: nested, argv: ['config', 'user.name', 'spec'] })
+    await writeFile(join(nested, 'lib.txt'), 'lib')
+    git({ cwd: nested, argv: ['add', '.'] })
+    git({ cwd: nested, argv: ['commit', '-qm', 'lib'] })
+    const failure = await call({
+      op: 'git.checkpoint.restore',
+      repoPath,
+      ref: refOf(1),
+      backupRef: 'refs/atlas/rewind-backups/thread-1/7',
+      keep: 50,
+    }).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(CallFailureError)
+    if (!(failure instanceof CallFailureError)) return
+    expect(failure.failure.code).toBe(ECallFailure.InvalidInput)
+    expect(failure.failure.message).toContain('vendor')
+    expect(await readFile(join(repoPath, 'extra.txt'), 'utf8')).toBe('extra')
+    expect(await readFile(join(nested, 'lib.txt'), 'utf8')).toBe('lib')
+    expect(await readFile(join(repoPath, 'file.txt'), 'utf8')).toBe('two')
+  })
+
   it('refuses a checkpoint recorded for another worktree', async () => {
     const repoPath = await makeRepo({ dir: join(root, 'elsewhere') })
     const created = (await call({
