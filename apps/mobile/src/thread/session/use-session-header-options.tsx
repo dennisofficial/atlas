@@ -5,10 +5,12 @@ import { useCallback } from 'react'
 import { Platform } from 'react-native'
 
 import type { TDetailsCardControl } from '../../details/use-details-card'
-import { ESessionHeaderLayout } from '../../labs/header/session-header-layout'
 import { useSessionHeaderLayout } from '../../labs/header/use-session-header-layout'
+import { sideColumnInsetOf } from '../../layout/posture'
+import { useWindowInsets } from '../../layout/side-inset-frame'
 import { useContentWidth } from '../../layout/use-content-width'
 import { usePosture } from '../../layout/use-posture'
+import { useBarRoom } from '../../navigation/use-bar-room'
 import { DETAILS_BUTTON_LABEL } from '../../navigation/details-button'
 import { paneWidthOf, panelBesidePaneOf } from '../../sessions/drawer-layout'
 import { useSessionsDrawer } from '../../sessions/sessions-drawer-state'
@@ -27,6 +29,14 @@ export const useSessionHeaderOptions = ({
   const contentWidth = useContentWidth()
   const { open: drawerOpen, setOpen } = useSessionsDrawer()
   const { layout } = useSessionHeaderLayout()
+  const sideColumn = sideColumnInsetOf(useWindowInsets()) > 0
+  const reportedRoom = useBarRoom()
+  const paneWidth = paneWidthOf({
+    listLayout: posture.sessionsList,
+    width: contentWidth,
+    drawerOpen,
+  })
+  const room = reportedRoom !== null && reportedRoom.barWidth === paneWidth ? reportedRoom : null
   const handleSessionsPress = useCallback(
     () => setOpen(!panelBesidePaneOf({ listLayout: posture.sessionsList, drawerOpen })),
     [drawerOpen, posture.sessionsList, setOpen],
@@ -38,10 +48,9 @@ export const useSessionHeaderOptions = ({
       header,
       details,
       onSessionsPress: handleSessionsPress,
-      barWidth:
-        layout === ESessionHeaderLayout.Measured
-          ? paneWidthOf({ listLayout: posture.sessionsList, width: contentWidth, drawerOpen })
-          : 0,
+      barWidth: paneWidth,
+      sideColumn,
+      room,
     })
   return {
     title: header.title,

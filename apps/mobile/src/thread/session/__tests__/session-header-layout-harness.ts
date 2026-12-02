@@ -133,7 +133,7 @@ export const titleRendererOf = (options: NativeStackNavigationOptions): (() => R
 
 export const glassPropsOf = (options: NativeStackNavigationOptions) => {
   const element = titleRendererOf(options)()
-  if (!isValidElement<{ lead?: ReactNode; stretched?: boolean }>(element))
+  if (!isValidElement<{ lead?: ReactNode; stretched?: boolean; trailingInset?: number }>(element))
     throw new Error('expected a glass title element')
   expect(element.type).toBe(SessionTitleGlass)
   return element.props

@@ -2,6 +2,8 @@ import { radius, space } from '@dltech/atlas-ui/tokens'
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import { rememberBarRoom } from '../../navigation/bar-room'
+import { BarRoomProbe } from '../../navigation/bar-room-probe'
 import { GlassSurface } from '../../navigation/glass-surface'
 import { LEAD_GAP } from '../../navigation/header-leading'
 import type { SessionHeader } from '../session/session-header'
@@ -11,22 +13,26 @@ export const SessionTitleGlass = ({
   header,
   lead,
   stretched = true,
+  trailingInset = 0,
 }: {
   header: SessionHeader
   lead?: ReactNode
   stretched?: boolean
+  trailingInset?: number
 }) => (
   <GlassSurface
     style={[
       styles.surface,
       lead !== undefined ? styles.surfaceWithLead : null,
       stretched ? styles.stretched : null,
+      { marginRight: trailingInset },
     ]}
   >
     {lead}
     <View style={styles.title}>
       <SessionTitle header={header} />
     </View>
+    <BarRoomProbe onRoom={rememberBarRoom} />
   </GlassSurface>
 )
 

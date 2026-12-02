@@ -52,3 +52,14 @@ export const unmeasuredTitleWidthOf = ({
   if (safeStart) return lastRoom.barWidth === barWidth ? fitted : HEADER_TITLE_MIN_WIDTH
   return Math.min(estimate, fitted)
 }
+
+export const titleSlotTrailingInsetOf = ({
+  room,
+  buttons,
+}: {
+  room: TBarRoom
+  buttons: number
+}): number =>
+  Math.max(0, room.occludedTrailing - room.trailing) +
+  HEADER_BUTTON_SLOT * buttons +
+  HEADER_FIT_SPARE
