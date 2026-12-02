@@ -66,7 +66,7 @@ export function StepLine({ icon, title, description, status, trailing }: StepLin
       {description ? (
         <TraceDescription className="min-w-0 flex-1 truncate">{description}</TraceDescription>
       ) : null}
-      {trailing ? <TraceIcon>{trailing}</TraceIcon> : null}
+      {trailing ? <TraceIcon className="w-auto">{trailing}</TraceIcon> : null}
     </TraceLine>
   )
 }

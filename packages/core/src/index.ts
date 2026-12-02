@@ -303,6 +303,7 @@ export * from './threads/read-seq'
 
 export * from './diff/hunk'
 export * from './diff/parse'
+export * from './diff/files-changed'
 export * from './diff/collapse'
 export * from './diff/cap'
 export * from './diff/side-by-side'

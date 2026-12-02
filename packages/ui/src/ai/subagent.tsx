@@ -7,6 +7,7 @@ import { Trace } from '#components/trace'
 import { EToolKind } from './internal/kinds'
 import { Tool, EToolState, type ToolProps } from './tool'
 import { Step } from './internal/step'
+import { FilesChangedSummary, type FilesChanged } from './files-changed'
 import { earlierCallsLabel, visibleCalls } from './subagent-calls'
 
 export { EToolKind, EToolState }
@@ -19,6 +20,7 @@ export interface SubagentProps {
   tools?: string[]
   prompt?: string
   calls?: ToolProps[]
+  files?: FilesChanged
   maxVisibleCalls?: number
   onShowAllCalls?: () => void
   result?: ReactNode
@@ -53,6 +55,7 @@ export function Subagent({
   tools = [],
   prompt,
   calls = [],
+  files,
   maxVisibleCalls,
   onShowAllCalls,
   result,
@@ -67,6 +70,7 @@ export function Subagent({
         icon={running ? <LoaderCircleIcon className="animate-spin" /> : <CircleCheckIcon />}
         title={`${running ? 'Running' : 'Ran'} the ${name} agent`}
         description={elapsed}
+        trailing={files === undefined || running ? undefined : <FilesChangedSummary {...files} />}
         status={running ? 'running' : undefined}
         defaultOpen={defaultOpen ?? running}
         keepMounted

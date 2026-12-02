@@ -259,6 +259,32 @@ describe('SpawnCard', () => {
     await click(buttonNamed('Show in agent detail'))
     expect(openAgent).toHaveBeenCalledWith('thr_child')
   })
+
+  it('shows the files summary of an ended sub-agent', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: (
+        <SpawnCard
+          item={{ ...spawn, files: { count: 7, added: 484, removed: 328 } }}
+          now={0}
+          onOpenAgent={null}
+        />
+      ),
+    })
+    expect(document.body.textContent).toContain('7 files')
+    expect(document.body.textContent).toContain('+484')
+    expect(document.body.textContent).toContain('\u2212328')
+  })
+
+  it('shows no files summary while the sub-agent runs', async () => {
+    await mount({
+      panel: panelOf({}),
+      element: (
+        <SpawnCard item={{ ...spawn, status: EAgentStatus.Running }} now={0} onOpenAgent={null} />
+      ),
+    })
+    expect(document.querySelector('[data-slot="files-changed"]')).toBeNull()
+  })
 })
 
 describe('ReportNotice', () => {

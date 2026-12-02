@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react'
 import { ChevronRightIcon } from 'lucide-react'
 
-export interface WorkedDividerFiles {
-  count: number
-  added: number
-  removed: number
-}
+import { FilesChangedSummary, type FilesChanged } from './files-changed'
+
+export type WorkedDividerFiles = FilesChanged
 
 export interface WorkedDividerProps {
   duration: string
@@ -13,19 +11,6 @@ export interface WorkedDividerProps {
   marker?: ReactNode
   open: boolean
   onToggle: () => void
-}
-
-function FilesSummary({ count, added, removed }: WorkedDividerFiles) {
-  return (
-    <span
-      data-slot="worked-divider-files"
-      className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums"
-    >
-      <span className="text-muted-foreground/70">{count === 1 ? '1 file' : `${count} files`}</span>
-      <span className="text-emerald-500/80">+{added}</span>
-      <span className="text-red-400/80">{`\u2212${removed}`}</span>
-    </span>
-  )
 }
 
 export function WorkedDivider({ duration, files, marker, open, onToggle }: WorkedDividerProps) {
@@ -43,7 +28,7 @@ export function WorkedDivider({ duration, files, marker, open, onToggle }: Worke
           <ChevronRightIcon className="size-3.5 transition-transform duration-150 group-aria-expanded:rotate-90 motion-reduce:transition-none" />
         </span>
         <span className="flex shrink-0 items-center gap-3">
-          {files === undefined ? null : <FilesSummary {...files} />}
+          {files === undefined ? null : <FilesChangedSummary {...files} />}
           {marker}
         </span>
       </span>

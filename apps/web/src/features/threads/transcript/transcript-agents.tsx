@@ -45,6 +45,7 @@ export function SpawnCard({
         running={running}
         elapsed={elapsed}
         prompt={item.brief}
+        {...(item.files === undefined ? {} : { files: item.files })}
         result={
           <div className="flex flex-col items-start gap-3">
             {outcomeOf(item)}
