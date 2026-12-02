@@ -35,12 +35,14 @@ export const TraceLine = ({
   title,
   description,
   status,
+  meta,
   trailing,
 }: {
   icon?: ReactNode
   title: ReactNode
   description?: string | undefined
   status?: ETraceStatus | undefined
+  meta?: ReactNode
   trailing?: ReactNode
 }) => {
   const theme = useTheme()
@@ -60,6 +62,7 @@ export const TraceLine = ({
           {description}
         </Text>
       )}
+      {meta === undefined ? null : <View style={styles.meta}>{meta}</View>}
       {trailing === undefined ? null : <TraceIcon>{trailing}</TraceIcon>}
     </View>
   )
@@ -70,6 +73,7 @@ export const Step = ({
   title,
   description,
   status,
+  meta,
   defaultOpen,
   autoOpen,
   children,
@@ -80,6 +84,7 @@ export const Step = ({
   title: ReactNode
   description?: string | undefined
   status?: ETraceStatus | undefined
+  meta?: ReactNode
   defaultOpen?: boolean
   autoOpen?: boolean
   children?: ReactNode
@@ -105,6 +110,7 @@ export const Step = ({
       title={title}
       description={description}
       status={status}
+      meta={meta}
       trailing={
         openable ? (
           <View style={{ transform: [{ rotate: expanded ? '90deg' : '0deg' }] }}>
@@ -161,6 +167,9 @@ const styles = StyleSheet.create({
   },
   description: {
     fontVariant: ['tabular-nums'],
+    flexShrink: 0,
+  },
+  meta: {
     flexShrink: 0,
   },
   content: {

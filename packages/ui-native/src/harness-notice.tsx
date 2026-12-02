@@ -1,5 +1,6 @@
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import { Bell, CircleAlert, CircleCheck, CircleX } from 'lucide-react-native'
+import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { Text } from './text'
@@ -20,12 +21,14 @@ export const HarnessNotice = ({
   tone,
   body,
   emptyNote,
+  meta,
   working = false,
 }: {
   title: string
   tone: EHarnessNoticeTone
   body?: string | undefined
   emptyNote?: string | undefined
+  meta?: ReactNode
   working?: boolean | undefined
 }) => {
   const theme = useTheme()
@@ -52,6 +55,7 @@ export const HarnessNotice = ({
         icon={working ? <Spinner color={color} /> : <Icon size={16} color={color} />}
         title={title}
         status={status}
+        meta={meta}
         {...(hasBody ? {} : emptyNote === undefined ? {} : { description: emptyNote })}
       >
         {hasBody ? (
