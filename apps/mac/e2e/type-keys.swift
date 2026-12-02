@@ -20,6 +20,7 @@ let characters: [Character: (key: CGKeyCode, shift: Bool)] = [
 let namedKeys: [String: CGKeyCode] = [
     "ArrowDown": 125,
     "Return": 36,
+    "Escape": 53,
 ]
 
 let chordKeys: [String: CGKeyCode] = [
@@ -36,9 +37,64 @@ let chordKeys: [String: CGKeyCode] = [
     "ArrowDown": 125, "ArrowUp": 126, "ArrowLeft": 123, "ArrowRight": 124,
 ]
 
+let modifierKeys: [(code: CGKeyCode, flag: CGEventFlags)] = [
+    (code: 55, flag: .maskCommand),
+    (code: 56, flag: .maskShift),
+    (code: 58, flag: .maskAlternate),
+    (code: 59, flag: .maskControl),
+]
+
+let trackedFlags: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
+
+func postModifier(code: CGKeyCode, down: Bool, flags: CGEventFlags) {
+    guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else {
+        exit(70)
+    }
+    event.type = .flagsChanged
+    event.flags = flags
+    event.post(tap: .cghidEventTap)
+}
+
+func resetModifiers() {
+    for modifier in modifierKeys.reversed() {
+        postModifier(code: modifier.code, down: false, flags: [])
+    }
+}
+
+func pressModifiers(_ flags: CGEventFlags) -> [(code: CGKeyCode, flag: CGEventFlags)] {
+    var pressed: [(code: CGKeyCode, flag: CGEventFlags)] = []
+    var accumulated: CGEventFlags = []
+    for modifier in modifierKeys where flags.contains(modifier.flag) {
+        accumulated.insert(modifier.flag)
+        postModifier(code: modifier.code, down: true, flags: accumulated)
+        pressed.append(modifier)
+        Thread.sleep(forTimeInterval: 0.02)
+    }
+    return pressed
+}
+
+func releaseModifiers(_ pressed: [(code: CGKeyCode, flag: CGEventFlags)]) {
+    var remaining = pressed.reduce(into: CGEventFlags()) { $0.insert($1.flag) }
+    for modifier in pressed.reversed() {
+        remaining.remove(modifier.flag)
+        postModifier(code: modifier.code, down: false, flags: remaining)
+        Thread.sleep(forTimeInterval: 0.02)
+    }
+}
+
+func verifyModifiersReleased() {
+    let stuck = CGEventSource.flagsState(.combinedSessionState).intersection(trackedFlags)
+    if !stuck.isEmpty {
+        fputs("physical modifier flags still pressed after release: \(stuck.rawValue)\n", stderr)
+        exit(69)
+    }
+}
+
 func post(code: CGKeyCode, flags: CGEventFlags) {
+    let pressed = pressModifiers(flags)
     guard let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
           let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else {
+        releaseModifiers(pressed)
         exit(70)
     }
     down.flags = flags
@@ -47,6 +103,7 @@ func post(code: CGKeyCode, flags: CGEventFlags) {
     Thread.sleep(forTimeInterval: 0.06)
     up.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.06)
+    releaseModifiers(pressed)
 }
 
 func flagOf(_ name: String) -> CGEventFlags? {
@@ -85,37 +142,36 @@ func postChord(_ value: String) {
     post(code: code, flags: flags)
 }
 
-let arguments = Array(CommandLine.arguments.dropFirst())
-
-if arguments.count == 1 {
-    for character in arguments[0] {
-        guard let mapped = characters[character] else {
-            fputs("Unsupported physical test key: \(character)\n", stderr)
-            exit(64)
+func perform(_ arguments: [String]) {
+    if arguments.count == 1 {
+        for character in arguments[0] {
+            guard let mapped = characters[character] else {
+                fputs("Unsupported physical test key: \(character)\n", stderr)
+                exit(64)
+            }
+            post(code: mapped.key, flags: mapped.shift ? .maskShift : [])
         }
-        post(code: mapped.key, flags: mapped.shift ? .maskShift : [])
+        return
     }
-    exit(0)
+    if arguments.count == 2 && arguments[0] == "--chord" {
+        postChord(arguments[1])
+        return
+    }
+    guard arguments.count == 2 else {
+        fputs("usage: type-keys <text> | type-keys --key ArrowDown | type-keys --chord Command+W\n", stderr)
+        exit(64)
+    }
+    guard arguments[0] == "--key" else {
+        fputs("Unsupported physical test argument: \(arguments[0])\n", stderr)
+        exit(64)
+    }
+    guard let code = namedKeys[arguments[1]] else {
+        fputs("Unsupported physical test key: \(arguments[1])\n", stderr)
+        exit(64)
+    }
+    post(code: code, flags: [])
 }
 
-if arguments.count == 2 && arguments[0] == "--chord" {
-    postChord(arguments[1])
-    exit(0)
-}
-
-guard arguments.count == 2 else {
-    fputs("usage: type-keys <text> | type-keys --key ArrowDown | type-keys --chord Command+W\n", stderr)
-    exit(64)
-}
-
-guard arguments[0] == "--key" else {
-    fputs("Unsupported physical test argument: \(arguments[0])\n", stderr)
-    exit(64)
-}
-
-guard let code = namedKeys[arguments[1]] else {
-    fputs("Unsupported physical test key: \(arguments[1])\n", stderr)
-    exit(64)
-}
-
-post(code: code, flags: [])
+resetModifiers()
+perform(Array(CommandLine.arguments.dropFirst()))
+verifyModifiersReleased()

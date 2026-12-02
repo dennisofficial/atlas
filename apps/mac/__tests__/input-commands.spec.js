@@ -32,11 +32,17 @@ describe('native OS key presses', () => {
     expect(() => pressCommandOf({ platform: 'darwin', key: 'Return' })).toThrow('not built')
   })
 
-  it('keeps macOS Escape on cliclick', () => {
-    expect(pressCommandOf({ platform: 'darwin', key: 'Escape' })).toEqual({
-      command: 'cliclick',
-      args: ['kp:esc'],
+  it('posts physical macOS Escape through the native keyboard helper', () => {
+    expect(
+      pressCommandOf({ platform: 'darwin', key: 'Escape', keyboardTool: '/tmp/native-keys' }),
+    ).toEqual({
+      command: '/tmp/native-keys',
+      args: ['--key', 'Escape'],
     })
+  })
+
+  it('fails clearly if the native helper was not built for Escape', () => {
+    expect(() => pressCommandOf({ platform: 'darwin', key: 'Escape' })).toThrow('not built')
   })
 
   it('keeps other macOS keys on cliclick', () => {

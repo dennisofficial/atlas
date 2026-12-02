@@ -45,28 +45,57 @@ export async function proveNavigation({ probe, input, origin, loads, hostLoads, 
     'CmdL did not select the whole address',
   )
 
+  const tabId = initial.model.activeId
   const link = await probe.clickPage({ contents: pageA, selector: '#link', bounds })
   await input.click(link)
-  const onB = await probe.waitFor({
-    read: async () => {
-      const state = await probe.host()
-      if (activeUrlOf(state) !== `${origin}/b`) return null
-      return probe.pageOfPath('/b') === undefined ? null : state
-    },
-    message: 'clicking the page anchor did not reach /b',
-  })
+  let anchorLast
+  let onB
+  try {
+    onB = await probe.waitFor({
+      read: async () => {
+        const state = await probe.host()
+        anchorLast = state
+        if (activeUrlOf(state) !== `${origin}/b`) return null
+        return probe.pageOfPath('/b') === undefined ? null : state
+      },
+      message: 'clicking the page anchor did not reach /b',
+    })
+  } catch (error) {
+    throw new Error(`${error.message}\nhost: ${JSON.stringify(anchorLast)}`)
+  }
+  const pageB = probe.pageOfPath('/b')
+  assert(pageB !== undefined, 'no native page exists for /b')
+  assert(
+    onB.model.activeId === tabId,
+    `the anchor click switched active tabs from ${tabId} to ${onB.model.activeId}`,
+  )
+  assert(
+    pageB.id === pageA.id,
+    `the anchor click replaced native page ${pageA.id} with extra page ${pageB.id}`,
+  )
+  assert(
+    probe.pages().length === 1,
+    `the anchor click left ${probe.pages().length} native pages: ${JSON.stringify(probe.pages().map((contents) => contents.id))}`,
+  )
   assert(onB.address === `${origin}/b`, `address showed ${onB.address} on /b`)
 
   await input.chord({ key: '[' })
-  const back = await probe.waitFor({
-    read: async () => {
-      const state = await probe.host()
-      return activeUrlOf(state) === `${origin}/a` && probe.pageOfPath('/a') !== undefined
-        ? state
-        : null
-    },
-    message: 'Cmd[ did not go back to /a',
-  })
+  let backLast
+  let back
+  try {
+    back = await probe.waitFor({
+      read: async () => {
+        const state = await probe.host()
+        backLast = state
+        return activeUrlOf(state) === `${origin}/a` && probe.pageOfPath('/a') !== undefined
+          ? state
+          : null
+      },
+      message: 'Cmd[ did not go back to /a',
+    })
+  } catch (error) {
+    throw new Error(`${error.message}\nhost: ${JSON.stringify(backLast)}`)
+  }
   assert(back.address === `${origin}/a`, `address showed ${back.address} after back`)
 
   await input.chord({ key: ']' })

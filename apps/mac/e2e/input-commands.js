@@ -22,7 +22,10 @@ export function pressCommandOf({ platform, key, keyboardTool }) {
   if (key === 'Return' || key === 'Enter') {
     return { command: nativeKeyboardToolOf({ keyboardTool }), args: ['--key', 'Return'] }
   }
-  return { command: 'cliclick', args: [`kp:${key === 'Escape' ? 'esc' : key}`] }
+  if (key === 'Escape') {
+    return { command: nativeKeyboardToolOf({ keyboardTool }), args: ['--key', 'Escape'] }
+  }
+  return { command: 'cliclick', args: [`kp:${key}`] }
 }
 
 const DARWIN_TOKENS = {

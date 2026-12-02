@@ -110,8 +110,10 @@ describe.skipIf(!ENABLED)('real OS shortcuts against the production Mac browser'
     async () => {
       await buildRenderer()
       const { result, code } = await runElectron()
+      if (result.error !== undefined) {
+        throw new Error(`${result.error}\nexit code: ${code}`)
+      }
       expect(code).toBe(0)
-      if (result.error !== undefined) throw new Error(result.error)
 
       expect(result.navigation.typedAddress).toBe(`${result.origin}/c`)
       expect(result.navigation.back).toBe(`${result.origin}/a`)
@@ -158,8 +160,10 @@ describe.skipIf(!ENABLED)('real OS shortcuts against the production Mac browser'
     async () => {
       await buildRenderer()
       const { result, code } = await runElectron('close-handoff')
+      if (result.error !== undefined) {
+        throw new Error(`${result.error}\nexit code: ${code}`)
+      }
       expect(code).toBe(0)
-      if (result.error !== undefined) throw new Error(result.error)
 
       expect(result.closeHandoff.urls).toEqual([
         `${result.origin}/a`,
