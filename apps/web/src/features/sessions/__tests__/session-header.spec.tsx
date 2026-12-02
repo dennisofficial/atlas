@@ -131,6 +131,14 @@ describe('SessionHeader', () => {
     expect(html).toContain('2 running, 3 passed, 0 failed')
   })
 
+  it('sizes the branch pill to the full branch name and names it on hover', () => {
+    const branch = 'atlas/github-push-fast-ack-with-a-long-name'
+    const html = render({ branch, entries: [] })
+    const pill = html.slice(html.indexOf('data-session-branch'))
+    expect(pill).toContain(`title="${branch}"`)
+    expect(pill.slice(0, pill.indexOf('>'))).not.toContain('max-w-')
+  })
+
   it('shows a merged pull request without checks', () => {
     const html = render({ entries: [entry({ state: 'merged' })] })
     expect(html).toContain('aria-label="Pull request merged"')

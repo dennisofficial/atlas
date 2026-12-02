@@ -198,12 +198,13 @@ export function SessionHeader({
           </Badge>
         )}
       </div>
-      <div className="flex min-w-0 shrink-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         {branch === undefined ? null : (
           <Badge
             variant="secondary"
             data-session-branch
-            className="hidden max-w-48 text-muted-foreground sm:inline-flex"
+            title={branch}
+            className="hidden min-w-0 shrink text-muted-foreground sm:inline-flex"
           >
             <GitBranch aria-hidden />
             <span className="truncate font-mono">{branch}</span>
