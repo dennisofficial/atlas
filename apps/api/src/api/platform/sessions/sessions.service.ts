@@ -24,6 +24,7 @@ import {
   ESubscriptionEnd,
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
+  INBOX_KIND_WAKE_RETRY,
   type Attachment,
 } from '@dltech/atlas-core'
 import { MediaStore } from '@dltech/atlas-media'
@@ -544,7 +545,15 @@ export class SessionsService {
 
   async wake(args: { userId: string; sessionId: string }): Promise<SessionWakeOutput> {
     const session = requireLiveSession(await this.requireOwnedSession(args))
+    const providerFailed = (session.sandboxStatusReason ?? '') !== ''
     await this.plane.clearPodPark({ sessionId: session.podSessionId ?? session.sessionId })
+    await this.plane.clearSandboxStatusReason({ sessionId: session.sessionId })
+    if (providerFailed)
+      await this.plane.post({
+        sessionId: args.sessionId,
+        kind: INBOX_KIND_WAKE_RETRY,
+        payload: '{}',
+      })
     const { lease, live } = await this.plane.currentLease({ sessionId: args.sessionId })
     if (lease.holderHostId !== null && live) return { state: 'elsewhere' }
     await this.plane.revoke({ sessionId: args.sessionId, wantsHolder: true })

@@ -12,7 +12,7 @@ import {
   type IdbTransaction,
 } from './indexed-db-types'
 import { logSnapshotOf } from './session-log-record'
-import { type SessionLog, type SessionLogSnapshot } from './session-log'
+import { type SessionLog, higherCursorOf, type SessionLogSnapshot } from './session-log'
 import {
   createSessionLogDatabase,
   SESSION_LOG_EVENTS_STORE,
@@ -160,11 +160,11 @@ export function createIndexedDbSessionLog(args: {
           }
           const snapshots = tx.objectStore(SESSION_LOG_SNAPSHOTS_STORE)
           const existing = await requestDone(snapshots.get(sessionId))
-          const held = existing === undefined ? undefined : (existing as SnapshotRow).snapshot
+          const row = existing === undefined ? undefined : (existing as SnapshotRow)
           snapshots.put({
             sessionId,
-            snapshot: held,
-            head,
+            snapshot: row?.snapshot,
+            head: higherCursorOf(row?.head, head),
           } satisfies SnapshotRow)
           await done
         },

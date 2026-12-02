@@ -98,6 +98,7 @@ describe('stream connection cache telemetry', () => {
         viewKey: clientViewKeyOf([]),
         ...window,
         throughSeq: 2,
+        completeFrom: 1,
       },
     })
     const { connection, follows } = setup()

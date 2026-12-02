@@ -39,6 +39,7 @@ import {
   isInterrupt,
   isNoticeEntry,
   isStop,
+  isWakeRetryEntry,
   readFullInbox,
   takesTurnEntry,
   understandsCommand,
@@ -98,6 +99,7 @@ export const readHeldAction = async (args: {
   preparedBefore: boolean
   promptWaiting: boolean
   queuedAt: string | undefined
+  wakeRetryPending: boolean
 }> => {
   const { deps } = args
   const cache = args.record?.eventCache()
@@ -176,6 +178,7 @@ export const readHeldAction = async (args: {
       : loopStateOf({ events: cache.loopEventsAfter(args.resumeAfterSeq) }),
   )
   const retryPending = actionable.some((entry) => entry.kind === INBOX_KIND_RETRY)
+  const wakeRetryPending = actionable.some(isWakeRetryEntry)
   const parked = args.turnRunning
     ? false
     : await podParkedOf({ plane: deps.plane, sessionId: deps.sessionId })
@@ -212,5 +215,6 @@ export const readHeldAction = async (args: {
     preparedBefore,
     promptWaiting,
     queuedAt: queuedPromptAtOfState({ state: host, entries, threadId: args.threadId }),
+    wakeRetryPending,
   }
 }

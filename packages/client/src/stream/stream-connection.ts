@@ -259,6 +259,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
         if (!open || followed.get(entry.id) !== entry) return
         open = false
         entry.follower.checkpoint()
+        entry.follower.close()
         followed.delete(entry.id)
         stopSubscription(entry)
         if (entry.follower.getSnapshot().error === undefined) warm.keep({ key: entry, entry })

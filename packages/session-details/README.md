@@ -98,6 +98,10 @@ decides nothing.
 - `podSectionViewOf({ pod, live, sandbox })`: the `PodSectionView`. `podChipStatusOf` gives the chip
   status it reads. `EPodState` names the state, and `PodShape` the shape. The package defines its own
   types so it never imports the design system. A surface maps `EPodState` to its own.
+- A start Agent37 abandoned is a failed start: the pod's power phase is `failed` while the sandbox
+  carries a reason, so `state` is `EPodState.Failed` and `powerFailure` holds the provider message
+  with `Your files are safe.` appended. It wins over Starting until a wake clears the reason.
+  `podStateTextOf` and `podPowerLabelOf` name it and label its one action `Retry`.
 - `podBusyOfView({ view, status })`: what keeps the pod from resizing at once.
 - `declaredPodStateOf`: the `running` or `sleeping` state a pod declares.
 - `podResizeSettledBy`, `podSectionWithRequestOf`, `podResizeFailureMessageOf`: follow a resize

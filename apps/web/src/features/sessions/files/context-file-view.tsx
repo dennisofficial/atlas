@@ -4,10 +4,10 @@ import { ArrowLeftIcon, DownloadIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { CodeViewer } from '@dltech/atlas-ui/ai/code-viewer'
-import { ImageZoom } from '@dltech/atlas-ui/ai/image-zoom'
 import { Button, buttonVariants } from '@dltech/atlas-ui/components/button'
 import { languageOfPath } from '@dltech/atlas-ui/lib/language-of-path'
 
+import { EContextFileKind } from '@dltech/atlas-core'
 import type { ContextMirrorFile } from '@dltech/atlas-protocol'
 
 import {
@@ -21,6 +21,7 @@ import { RenderedFile } from '@/features/threads/context-viewer/rendered-file'
 import { lineMarksOf } from '@/features/threads/data/line-marks'
 
 import { useContextFile, useContextMirrorRefresh } from '../data/context-files'
+import { MediaView } from '../media/media-view'
 import { useSessionPaneValue } from '../panel/pane-value'
 
 function TextBody(props: {
@@ -50,10 +51,6 @@ function TextBody(props: {
   )
 }
 
-function ImageBody(props: { file: Extract<ContextMirrorFile, { type: 'image' }> }) {
-  return <ImageZoom src={props.file.url} alt={props.file.path} />
-}
-
 function BinaryBody(props: { file: Extract<ContextMirrorFile, { type: 'binary' }> }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
@@ -61,30 +58,6 @@ function BinaryBody(props: { file: Extract<ContextMirrorFile, { type: 'binary' }
       <p className="text-xs text-muted-foreground">
         {props.file.mime}, {fileSizeLabelOf(props.file.bytes)}
       </p>
-    </div>
-  )
-}
-
-function VideoBody(props: { file: Extract<ContextMirrorFile, { type: 'video' }> }) {
-  return (
-    <div data-media-stage className="flex h-full min-h-0 items-center justify-center">
-      {/* biome-ignore lint/a11y/useMediaCaption: a mirrored context file carries no caption track */}
-      <video
-        src={props.file.url}
-        controls
-        preload="metadata"
-        playsInline
-        className="max-h-full max-w-full object-contain"
-      />
-    </div>
-  )
-}
-
-function AudioBody(props: { file: Extract<ContextMirrorFile, { type: 'audio' }> }) {
-  return (
-    <div data-media-stage className="flex h-full items-center justify-center">
-      {/* biome-ignore lint/a11y/useMediaCaption: a mirrored context file carries no caption track */}
-      <audio src={props.file.url} controls className="w-full max-w-xl" />
     </div>
   )
 }
@@ -113,10 +86,16 @@ function ContextFileBody(props: {
 }) {
   const { file } = props
   if (file.type === 'pending') return <Notice>Not mirrored yet</Notice>
-  if (file.type === 'image') return <ImageBody file={file} />
+  if (file.type === 'image') {
+    return <MediaView kind={EContextFileKind.Image} src={file.url} alt={file.path} />
+  }
   if (file.type === 'binary') return <BinaryBody file={file} />
-  if (file.type === 'video') return <VideoBody file={file} />
-  if (file.type === 'audio') return <AudioBody file={file} />
+  if (file.type === 'video') {
+    return <MediaView kind={EContextFileKind.Video} src={file.url} alt={file.path} />
+  }
+  if (file.type === 'audio') {
+    return <MediaView kind={EContextFileKind.Audio} src={file.url} alt={file.path} />
+  }
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1">

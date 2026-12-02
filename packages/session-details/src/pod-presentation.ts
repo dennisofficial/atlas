@@ -19,8 +19,13 @@ export const podDiskGrowingGbOf = (args: {
   return Math.round(args.pendingGb) > Math.round(args.limitGb) ? args.pendingGb : undefined
 }
 
+export const POD_START_FAILED_TITLE = "Agent37 couldn't start this pod"
+export const POD_FILES_SAFE = 'Your files are safe.'
+
+export const podStartFailedBodyOf = (reason: string): string => `${reason} ${POD_FILES_SAFE}`
+
 export const podCanResize = (state: EPodState): boolean =>
-  state !== EPodState.Starting && state !== EPodState.Stopped
+  state !== EPodState.Starting && state !== EPodState.Stopped && state !== EPodState.Failed
 
 export const podShapeKey = (shape: PodShape): string => `${shape.vcpus}x${shape.memoryGb}`
 
@@ -91,6 +96,7 @@ export const podStateTextOf = (args: {
   if (args.state === EPodState.Running) return 'Running'
   if (args.state === EPodState.Parked) return 'Sleeping'
   if (args.state === EPodState.Stopped) return 'Stopped'
+  if (args.state === EPodState.Failed) return POD_START_FAILED_TITLE
   return 'Starting'
 }
 
@@ -117,6 +123,7 @@ export const podPowerLabelOf = (args: {
   if (args.resizing) return 'Resizing pod'
   if (args.stopping) return 'Stopping pod'
   if (args.starting || wakingOf(args.state)) return 'Starting pod'
+  if (args.state === EPodState.Failed) return 'Retry'
   return args.state === EPodState.Running ? 'Stop pod' : 'Start pod'
 }
 
@@ -171,6 +178,7 @@ const idleTextOf = (args: { state: EPodState; unavailable: boolean }): string =>
   if (args.state === EPodState.Running) return 'No samples'
   if (args.state === EPodState.Parked) return 'Asleep'
   if (args.state === EPodState.Stopped) return 'Stopped'
+  if (args.state === EPodState.Failed) return 'Failed'
   return 'Starting'
 }
 

@@ -1,19 +1,16 @@
 import type { PluginViewFold, RecordEvent } from '@dltech/atlas-core'
 
-import { SESSION_LOG_STRUCTURE_VERSION, type SessionLog } from './session-log'
+import { SESSION_LOG_STRUCTURE_VERSION, higherCursorOf, type SessionLog } from './session-log'
 import { clientViewKeyOf } from './session-view-key'
 import type { SessionCursor, SessionWindow } from './session-window'
 import type { CacheHealth, WriteFailureTally } from './stream-ports'
 
 export type SessionLogWriter = {
-  append(args: { events: readonly RecordEvent[]; head: SessionCursor }): void
-  save(window: SessionWindow): void
+  append(args: { events: readonly RecordEvent[]; head?: SessionCursor | undefined }): void
+  save(args: { window: SessionWindow; completeFrom: number }): void
   drop(): void
   takeHealth(): Pick<CacheHealth, 'writeFailures' | 'degraded'>
 }
-
-const isQuotaError = (error: unknown): boolean =>
-  error instanceof Error && error.name === 'QuotaExceededError'
 
 export const createSessionLogWriter = (args: {
   log: SessionLog
@@ -24,26 +21,17 @@ export const createSessionLogWriter = (args: {
   const { log, sessionId } = args
   const failures = args.writeFailures ?? { count: 0 }
   let degraded = false
+  let head: SessionCursor | undefined
   let chain: Promise<void> = Promise.resolve()
-
-  const evictOthers = async (): Promise<void> => {
-    const held = await log.listSessions().catch(() => [] as readonly string[])
-    await Promise.all(
-      held
-        .filter((id) => id !== sessionId)
-        .map((id) => log.deleteSession(id).catch(() => undefined)),
-    )
-  }
 
   const attempt = async (run: () => Promise<unknown>): Promise<void> => {
     if (degraded) return
-    const failure = await run().then(
-      () => undefined,
-      (error: unknown) => ({ error }),
+    const failed = await run().then(
+      () => false,
+      () => true,
     )
-    if (failure === undefined) return
+    if (!failed) return
     failures.count += 1
-    if (isQuotaError(failure.error)) await evictOthers()
     await run().catch(() => {
       failures.count += 1
       degraded = true
@@ -60,8 +48,12 @@ export const createSessionLogWriter = (args: {
       failures.count = 0
       return health
     },
-    append: ({ events, head }) => enqueue(() => log.appendPage({ sessionId, events, head })),
-    save: (window) => {
+    append: (appendArgs) => {
+      head = higherCursorOf(head, appendArgs.head)
+      const held = head
+      enqueue(() => log.appendPage({ sessionId, events: appendArgs.events, head: held }))
+    },
+    save: ({ window, completeFrom }) => {
       const {
         cursor,
         visibility,
@@ -90,12 +82,14 @@ export const createSessionLogWriter = (args: {
             quickStops,
             throughSeq: cursor.seq,
             foldedThrough,
+            completeFrom,
           },
         }),
       )
     },
     drop: () => {
-      chain = chain.then(() => log.deleteSession(sessionId).catch(() => undefined))
+      head = undefined
+      enqueue(() => log.deleteSession(sessionId).catch(() => undefined))
     },
   }
 }

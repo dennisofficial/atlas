@@ -15,6 +15,7 @@ export type LiveOpFailure = z.infer<typeof liveOpFailureSchema>
 export const CP_POD_OPS = [
   'stat',
   'readFile',
+  'readBytes',
   'readDirectory',
   'glob',
   'searchFiles',

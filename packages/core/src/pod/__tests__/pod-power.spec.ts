@@ -9,6 +9,7 @@ const factsOf = (over: Partial<PodPowerFacts>): PodPowerFacts => ({
   parkError: null,
   sandboxStatus: undefined,
   sandboxStatusAt: undefined,
+  sandboxStatusReason: undefined,
   live: true,
   wantsHolder: false,
   ...over,
@@ -112,4 +113,56 @@ describe('podPowerOf', () => {
       phase: EPodPowerPhase.Steady,
     })
   })
+
+  it.each(['waking', 'starting'])(
+    'fails a %s sandbox that carries the reason Agent37 gave up on it',
+    (status) => {
+      expect(
+        podPowerOf(
+          factsOf({
+            sandboxStatus: status,
+            sandboxStatusAt: PARKED_AT,
+            sandboxStatusReason: 'The operation timed out before the instance was ready.',
+          }),
+        ),
+      ).toEqual({ phase: EPodPowerPhase.Failed, since: PARKED_AT })
+    },
+  )
+
+  it('starts again once the reason is cleared for the retry', () => {
+    expect(
+      podPowerOf(
+        factsOf({
+          sandboxStatus: 'waking',
+          sandboxStatusAt: PARKED_AT,
+          sandboxStatusReason: undefined,
+        }),
+      ),
+    ).toEqual({ phase: EPodPowerPhase.Starting })
+  })
+
+  it('never reads a resize as a failed start, even with a reason', () => {
+    expect(
+      podPowerOf(
+        factsOf({
+          sandboxStatus: 'updating',
+          sandboxStatusReason: 'The operation timed out before the instance was ready.',
+        }),
+      ),
+    ).toEqual({ phase: EPodPowerPhase.Steady })
+  })
+
+  it.each(['provisioning', 'restarting'])(
+    'starts a %s sandbox that carries a reason instead of failing it',
+    (status) => {
+      expect(
+        podPowerOf(
+          factsOf({
+            sandboxStatus: status,
+            sandboxStatusReason: 'The operation timed out before the instance was ready.',
+          }),
+        ),
+      ).toEqual({ phase: EPodPowerPhase.Starting })
+    },
+  )
 })

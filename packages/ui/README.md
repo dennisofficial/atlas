@@ -119,6 +119,9 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
   progress of the sandbox start group. `sandboxBootDisplayOf(input)` returns the title, summary,
   `open`, `headerError` and `failed` values. `EBootStepState`, `bootStepErrorOf` and `formatElapsed`
   sit beside them. The module has no platform import, so `apps/mobile` reads the same words as `ai/sandbox-boot`.
+- `ai/pod-section`: `PodSection` draws the Pod pane. `powerFailure` is the line a start Agent37
+  abandoned puts above the usage figures, in destructive text in place of `message`, and the caller
+  keeps the power action enabled as Retry. `powerError` stays the stop that failed.
 
 ### Check a diagram
 

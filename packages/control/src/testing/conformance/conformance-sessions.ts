@@ -442,6 +442,23 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
       expect(row?.sandboxStatusReason).toBe('booted')
     })
 
+    it('clears the reason a failed start wrote, without moving the status', async () => {
+      await plane.createSession(createSessionParams({ sessionId: SESSION, mainThreadId: THREAD }))
+      await plane.setSandboxInstanceId({ sessionId: SESSION, sandboxInstanceId: 'inst-1' })
+      await plane.setSandboxStatus({
+        sandboxInstanceId: 'inst-1',
+        status: 'waking',
+        reason: 'The operation timed out before the instance was ready.',
+        at: T0,
+      })
+
+      expect(await plane.clearSandboxStatusReason({ sessionId: SESSION })).toBe(true)
+      const row = await plane.readSession({ sessionId: SESSION })
+      expect(row?.sandboxStatus).toBe('waking')
+      expect(row?.sandboxStatusReason).toBeNull()
+      expect(await plane.clearSandboxStatusReason({ sessionId: SESSION })).toBe(false)
+    })
+
     it('pins the complete model the session was created with', async () => {
       const created = await plane.createSession({
         sessionId: SESSION,

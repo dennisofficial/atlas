@@ -227,4 +227,25 @@ describe('SessionsService.wakePod', () => {
       true,
     )
   })
+
+  it('clears the reason a failed start left, so the pane starts again', async () => {
+    const { plane, service } = setup()
+    const created = await service.create({ userId: 'user-a', projectId: 'proj-a' })
+    await plane.setSandboxInstanceId({
+      sessionId: created.sessionId,
+      sandboxInstanceId: 'inst-1',
+    })
+    await plane.setSandboxStatus({
+      sandboxInstanceId: 'inst-1',
+      status: 'waking',
+      reason: 'The operation timed out before the instance was ready.',
+      at: NOW,
+    })
+
+    await service.wakePod({ userId: 'user-a', sessionId: created.sessionId })
+
+    const row = await plane.readSession({ sessionId: created.sessionId })
+    expect(row?.sandboxStatus).toBe('waking')
+    expect(row?.sandboxStatusReason).toBeNull()
+  })
 })

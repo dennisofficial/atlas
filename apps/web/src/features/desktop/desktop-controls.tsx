@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { EDesktopShortcut, type DesktopShortcut } from './desktop-shortcut'
+import { EDesktopShortcut } from './desktop-shortcut'
 import { answerDesktopQuit, watchDesktopControls } from './desktop-controls-bridge'
+import { watchDesktopMouseHistory, type DesktopShortcutPress } from './desktop-mouse-history'
 import { dispatchShortcut } from './desktop-shortcut-targets'
 import { QuitConfirmation } from './quit-confirmation'
 import { useIsDesktop } from './use-is-desktop'
@@ -34,14 +35,14 @@ export function DesktopControls() {
   )
 
   const handleShortcut = useCallback(
-    (shortcut: DesktopShortcut) => {
+    ({ shortcut, activeElement }: DesktopShortcutPress) => {
       if (shown.current !== undefined) {
         if (shortcut.action === EDesktopShortcut.CloseTab) void settle(false)
         return
       }
       dispatchShortcut({
         shortcut,
-        activeElement: document.activeElement,
+        activeElement,
       })
     },
     [settle],
@@ -49,15 +50,20 @@ export function DesktopControls() {
 
   useEffect(() => {
     if (!desktop) return
-    return watchDesktopControls({
+    const unwatchControls = watchDesktopControls({
       host: window,
-      onShortcut: handleShortcut,
+      onShortcut: (shortcut) => handleShortcut({ shortcut, activeElement: document.activeElement }),
       onQuitRequest: ({ requestId }) => {
         if (requestId === answered.current) return
         if (shown.current?.requestId === requestId) return
         show({ requestId, answering: false })
       },
     })
+    const unwatchMouse = watchDesktopMouseHistory({ view: document, onShortcut: handleShortcut })
+    return () => {
+      unwatchControls()
+      unwatchMouse()
+    }
   }, [desktop, handleShortcut, show])
 
   if (!desktop) return null

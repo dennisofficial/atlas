@@ -13,5 +13,10 @@ export type Agent37InstanceIds = {
   find(args: { podSessionId: string }): Promise<string | null>
   remember(args: { podSessionId: string; instanceId: string }): Promise<void>
   forget(args: { podSessionId: string }): Promise<void>
-  seedStatus(args: { podSessionId: string; status: Agent37Status; at: string }): Promise<void>
+  seedStatus(args: {
+    podSessionId: string
+    status: Agent37Status
+    at: string
+    reason?: string | undefined
+  }): Promise<void>
 }

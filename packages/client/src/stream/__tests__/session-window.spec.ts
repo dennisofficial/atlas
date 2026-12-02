@@ -22,7 +22,6 @@ import {
   applyPageOutcome,
   EMPTY_WINDOW,
   resetWindow,
-  RENDER_LIMIT,
   type SessionWindow,
 } from '../session-window'
 import { headOf, mintEvents, mintUserEvents } from './support'
@@ -175,12 +174,12 @@ describe('applyPage', () => {
     expect(window.view.facts.setupRun).toBeNull()
   })
 
-  it('keeps only the last 200 visible events', () => {
-    const events = mintUserEvents({ count: RENDER_LIMIT + 50 })
+  it('keeps every visible event', () => {
+    const events = mintUserEvents({ count: 250 })
     const window = applyPage({ window: EMPTY_WINDOW, page: page(events) })
-    expect(window.events).toHaveLength(RENDER_LIMIT)
-    expect(window.events[0]?.seq).toBe(51)
-    expect(window.cursor?.seq).toBe(RENDER_LIMIT + 50)
+    expect(window.events).toHaveLength(250)
+    expect(window.events[0]?.seq).toBe(1)
+    expect(window.cursor?.seq).toBe(250)
   })
 
   it('resets to an empty window with no cursor', () => {

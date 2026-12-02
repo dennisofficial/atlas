@@ -58,11 +58,14 @@ export const turnEnded = (
   by: args.by ?? ETurnEndedBy.Agent,
 })
 
-export const sandboxWakeStarted = (args: { wakeId?: string; at?: string } = {}): RecordEvent => ({
+export const sandboxWakeStarted = (
+  args: { wakeId?: string; at?: string; wakeStartedAt?: string } = {},
+): RecordEvent => ({
   ...envelope(args.at),
   type: 'sandbox-wake-started',
   wakeId: args.wakeId ?? 'wake-1',
   provider: 'agent37',
+  ...(args.wakeStartedAt === undefined ? {} : { wakeStartedAt: args.wakeStartedAt }),
 })
 
 export const sandboxWakeEnded = (args: { wakeId?: string; at?: string } = {}): RecordEvent => ({

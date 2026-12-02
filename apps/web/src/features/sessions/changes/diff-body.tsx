@@ -2,10 +2,12 @@
 
 import { DiffViewer, type DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
 import { type ChangedFile as ChangedFileEntry, EChangeFileStatus } from '@dltech/atlas-protocol'
+import { contextMediaKindOf } from '@dltech/atlas-core'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react'
 
-import { binaryLabel, renameLabel, workingTreeFileOf } from './rows'
+import { MediaBody } from './media-body'
+import { binaryLabel, byteSizeLabel, renameLabel, workingTreeFileOf } from './rows'
 import { type ChangedFileState, useChangedFile } from './use-changed-file'
 
 export const ROW_HEIGHT = 20
@@ -101,6 +103,7 @@ export function DiffBody(args: {
   embedded?: boolean
 }) {
   const working = workingTreeFileOf(args.file)
+  const mediaKind = contextMediaKindOf(args.file.path)
   const state = useChangedFile({
     sessionId: args.sessionId,
     checkoutId: args.checkoutId,
@@ -108,6 +111,7 @@ export function DiffBody(args: {
   })
   const rename = renameLabel(working)
   const deleted = args.file.status === EChangeFileStatus.Deleted
+  const binary = args.file.binary && mediaKind === null
   const fill = args.fill ?? false
   const embedded = args.embedded ?? false
   const notices = (
@@ -122,16 +126,29 @@ export function DiffBody(args: {
           Deleted file
         </p>
       ) : null}
-      {args.file.binary ? (
+      {mediaKind === null || args.file.size === null ? null : (
+        <p className="text-xs text-muted-foreground" data-diff-media-size>
+          {byteSizeLabel(args.file.size)}
+        </p>
+      )}
+      {binary ? (
         <p className="text-xs text-muted-foreground" data-diff-binary>
           {binaryLabel(working)}
         </p>
-      ) : (
+      ) : mediaKind === null ? (
         <Body state={state} />
+      ) : (
+        <MediaBody
+          sessionId={args.sessionId}
+          checkoutId={args.checkoutId}
+          file={args.file}
+          kind={mediaKind}
+        />
       )}
     </>
   )
-  const hasNotice = rename !== null || deleted || args.file.binary || state.status !== 'ready'
+  const hasNotice =
+    rename !== null || deleted || binary || mediaKind !== null || state.status !== 'ready'
   const shownNotices = embedded ? (
     hasNotice ? (
       <div className="px-3 py-2">{notices}</div>
@@ -145,9 +162,9 @@ export function DiffBody(args: {
       className={cn('flex flex-col', fill && 'min-h-0 flex-1', !embedded && 'gap-1.5')}
     >
       {shownNotices}
-      {args.file.binary ? null : state.status === 'ready' ? (
+      {binary || mediaKind !== null || state.status !== 'ready' ? null : (
         <VirtualDiff file={args.file} lines={state.lines} fill={fill} embedded={embedded} />
-      ) : null}
+      )}
     </div>
   )
 }

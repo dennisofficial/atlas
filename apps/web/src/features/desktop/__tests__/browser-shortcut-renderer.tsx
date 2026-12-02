@@ -11,6 +11,15 @@ import { usePaneStates } from '@/features/threads/panel/preview/desktop/pane-sta
 
 import { BrowserOverlay } from '../browser-overlay'
 import { DesktopControls } from '../desktop-controls'
+import {
+  AppHistoryRouteSnapshot,
+  NESTED_PATH,
+  SESSION_PATH,
+  SessionFixture,
+  THREADS_PATH,
+  useAppHistoryBridge,
+  useFixtureRoute,
+} from './app-history-fixture'
 
 const SESSION = 'e2e'
 
@@ -133,11 +142,106 @@ function BrowserPane() {
 function Host(props: {
   sheet: boolean
   dialog: boolean
+  onSession: () => void
   onSheet: () => void
   onDialog: () => void
   onSheetChange: (open: boolean) => void
   onDialogChange: (open: boolean) => void
 }) {
+  return (
+    <div data-app-root style={{ display: 'contents' }}>
+      <div id="host-shell" style={SHELL_STYLE}>
+        <button
+          id="fixture-sheet"
+          type="button"
+          onClick={props.onSheet}
+          style={{ ...BUTTON_STYLE, top: 40 }}
+        >
+          Sheet
+        </button>
+        <button
+          id="fixture-dialog"
+          type="button"
+          onClick={props.onDialog}
+          style={{ ...BUTTON_STYLE, top: 78 }}
+        >
+          Dialog
+        </button>
+        <button
+          id="session-link"
+          type="button"
+          onClick={props.onSession}
+          style={{ ...BUTTON_STYLE, top: 20 }}
+        >
+          Open session
+        </button>
+        <textarea id="composer" aria-label="Composer" style={COMPOSER_STYLE} />
+        <div id="browser-host" style={BROWSER_HOST_STYLE}>
+          {props.sheet ? null : <BrowserPane />}
+        </div>
+      </div>
+      <Sheet open={props.sheet} onOpenChange={props.onSheetChange}>
+        <SheetContent showCloseButton={false}>
+          <SheetTitle style={HIDDEN_TITLE}>Session browser</SheetTitle>
+          <div
+            style={{
+              display: 'flex',
+              height: '100%',
+              minHeight: 0,
+              flexDirection: 'column',
+            }}
+          >
+            <div style={SHEET_HEADER_STYLE}>
+              <button
+                id="fixture-dialog-open"
+                type="button"
+                onClick={props.onDialog}
+                style={SHEET_BUTTON_STYLE}
+              >
+                Open dialog
+              </button>
+              <button
+                id="fixture-close-sheet"
+                type="button"
+                onClick={() => props.onSheetChange(false)}
+                style={SHEET_BUTTON_STYLE}
+              >
+                Close sheet
+              </button>
+            </div>
+            <div style={{ position: 'relative', flex: '1 1 0%', minHeight: 0 }}>
+              <BrowserPane />
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+      <Dialog open={props.dialog} onOpenChange={props.onDialogChange}>
+        <DialogContent showCloseButton={false}>
+          <DialogTitle>Shortcut fixture dialog</DialogTitle>
+          <input
+            id="dialog-field"
+            aria-label="Dialog field"
+            style={{ width: '100%', height: 32 }}
+          />
+          <button
+            id="fixture-dismiss-dialog"
+            type="button"
+            onClick={() => props.onDialogChange(false)}
+            style={{ ...SHEET_BUTTON_STYLE, marginTop: 12 }}
+          >
+            Dismiss
+          </button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function Root() {
+  const route = useFixtureRoute()
+  const [sheet, setSheet] = useState(false)
+  const [dialog, setDialog] = useState(false)
+  useAppHistoryBridge()
   return (
     <>
       <BrowserOverlay />
@@ -145,99 +249,25 @@ function Host(props: {
       <ShortcutRecorder />
       <DesktopControls />
       <PaneReports />
-      <div data-app-root style={{ display: 'contents' }}>
-        <div id="host-shell" style={SHELL_STYLE}>
-          <button
-            id="fixture-sheet"
-            type="button"
-            onClick={props.onSheet}
-            style={{ ...BUTTON_STYLE, top: 40 }}
-          >
-            Sheet
-          </button>
-          <button
-            id="fixture-dialog"
-            type="button"
-            onClick={props.onDialog}
-            style={{ ...BUTTON_STYLE, top: 78 }}
-          >
-            Dialog
-          </button>
-          <textarea id="composer" aria-label="Composer" style={COMPOSER_STYLE} />
-          <div id="browser-host" style={BROWSER_HOST_STYLE}>
-            {props.sheet ? null : <BrowserPane />}
-          </div>
-        </div>
-        <Sheet open={props.sheet} onOpenChange={props.onSheetChange}>
-          <SheetContent showCloseButton={false}>
-            <SheetTitle style={HIDDEN_TITLE}>Session browser</SheetTitle>
-            <div
-              style={{
-                display: 'flex',
-                height: '100%',
-                minHeight: 0,
-                flexDirection: 'column',
-              }}
-            >
-              <div style={SHEET_HEADER_STYLE}>
-                <button
-                  id="fixture-dialog-open"
-                  type="button"
-                  onClick={props.onDialog}
-                  style={SHEET_BUTTON_STYLE}
-                >
-                  Open dialog
-                </button>
-                <button
-                  id="fixture-close-sheet"
-                  type="button"
-                  onClick={() => props.onSheetChange(false)}
-                  style={SHEET_BUTTON_STYLE}
-                >
-                  Close sheet
-                </button>
-              </div>
-              <div style={{ position: 'relative', flex: '1 1 0%', minHeight: 0 }}>
-                <BrowserPane />
-              </div>
-            </div>
-          </SheetContent>
-        </Sheet>
-        <Dialog open={props.dialog} onOpenChange={props.onDialogChange}>
-          <DialogContent showCloseButton={false}>
-            <DialogTitle>Shortcut fixture dialog</DialogTitle>
-            <input
-              id="dialog-field"
-              aria-label="Dialog field"
-              style={{ width: '100%', height: 32 }}
-            />
-            <button
-              id="fixture-dismiss-dialog"
-              type="button"
-              onClick={() => props.onDialogChange(false)}
-              style={{ ...SHEET_BUTTON_STYLE, marginTop: 12 }}
-            >
-              Dismiss
-            </button>
-          </DialogContent>
-        </Dialog>
-      </div>
+      <AppHistoryRouteSnapshot path={route.path} />
+      {route.path === THREADS_PATH ? (
+        <Host
+          sheet={sheet}
+          dialog={dialog}
+          onSession={() => route.push(SESSION_PATH)}
+          onSheet={() => setSheet((held) => !held)}
+          onDialog={() => setDialog(true)}
+          onSheetChange={setSheet}
+          onDialogChange={setDialog}
+        />
+      ) : (
+        <SessionFixture
+          path={route.path}
+          push={route.push}
+          onNested={() => route.push(NESTED_PATH)}
+        />
+      )}
     </>
-  )
-}
-
-function Root() {
-  const [sheet, setSheet] = useState(false)
-  const [dialog, setDialog] = useState(false)
-  return (
-    <Host
-      sheet={sheet}
-      dialog={dialog}
-      onSheet={() => setSheet((held) => !held)}
-      onDialog={() => setDialog(true)}
-      onSheetChange={setSheet}
-      onDialogChange={setDialog}
-    />
   )
 }
 

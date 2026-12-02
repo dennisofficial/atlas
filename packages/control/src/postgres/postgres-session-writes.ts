@@ -151,6 +151,24 @@ export const setSandboxStatusIn = async (params: {
   return true
 }
 
+export const clearSandboxStatusReasonIn = async (params: {
+  tx: Tx
+  sessionId: string
+}): Promise<boolean> => {
+  const rows = await params.tx.query(
+    params.tx.raw.sql`UPDATE "public"."Session"
+      SET "sandboxStatusReason" = NULL
+      WHERE "id" = ${params.sessionId}
+        AND "sandboxStatusReason" IS NOT NULL
+      RETURNING "id"`
+      .returnsRow({ id: 'pg/text@1' })
+      .build(),
+  )
+  if (rows.length === 0) return false
+  await announceIn({ tx: params.tx, change: { sessionId: params.sessionId } })
+  return true
+}
+
 export const setSessionPodWaitCancelledIn = async (params: {
   tx: Tx
   sessionId: string

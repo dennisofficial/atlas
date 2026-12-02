@@ -3,6 +3,7 @@ import {
   INBOX_KIND_RECORD,
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
+  INBOX_KIND_WAKE_RETRY,
   retryReopenDraftsOf,
   type InboxEntry,
   type RecordEvent,
@@ -50,6 +51,10 @@ export const drainEntries = async (args: {
       continue
     }
     if (entry.kind === INBOX_KIND_STOP) continue
+    if (entry.kind === INBOX_KIND_WAKE_RETRY) {
+      await consumeQuietly({ ...args.glue, entry })
+      continue
+    }
     if (entry.kind === INBOX_KIND_RETRY) {
       if (childRetryAgentIdOf(entry) !== undefined) continue
       const reopen = reopened ? [] : retryReopenDraftsOf({ events: args.events })

@@ -10,6 +10,7 @@ import { createBrowserRuntime, PANE_COMMAND } from '../browser-runtime.js'
 import { createDesktopControls } from '../desktop-controls.js'
 import { createWindowLayers } from '../window-layers.js'
 import { createInputDriver, createOsDriver } from './os-driver.js'
+import { proveAppHistory } from './shortcut-scenario-app-history.js'
 import { proveModals } from './shortcut-scenario-modals.js'
 import { proveCloseHandoff } from './shortcut-scenario-close-handoff.js'
 import { proveNavigation } from './shortcut-scenario-navigation.js'
@@ -180,6 +181,17 @@ async function run() {
       keyboardTool: process.env.ATLAS_MAC_KEYBOARD,
     })
     result.contentBounds = win.getContentBounds()
+    if (process.env.ATLAS_SHORTCUT_SCENARIO === 'app-history') {
+      result.appHistory = await proveAppHistory({
+        probe,
+        input,
+        origin: server.origin,
+        win,
+      })
+      writeReport({ file: 'app-history-report.json' })
+      app.exit(0)
+      return
+    }
     if (process.env.ATLAS_SHORTCUT_SCENARIO === 'close-handoff') {
       result.closeHandoff = await proveCloseHandoff({
         probe,

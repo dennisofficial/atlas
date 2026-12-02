@@ -51,6 +51,7 @@ const wakingRuntime = (gate: WorkspaceGate): SessionRuntime =>
       instanceId: async () => 'inst-1',
       sleptForMs: async () => undefined,
       lastWake: () => ELastWake.Failed,
+      wakeStartedAtMs: () => undefined,
     },
   }) as unknown as SessionRuntime
 

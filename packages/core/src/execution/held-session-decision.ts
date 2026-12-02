@@ -69,10 +69,16 @@ export type DrainSnapshot = {
   bookkeepingPending: boolean
   workspace: EWorkspaceState
   retryPending: boolean
+  wakeRetryPending: boolean
 }
 
 export const drainWantsHolder = (snapshot: DrainSnapshot): boolean => {
-  if (snapshot.turn === 'running' || snapshot.messagePending || snapshot.bookkeepingPending)
+  if (
+    snapshot.turn === 'running' ||
+    snapshot.messagePending ||
+    snapshot.bookkeepingPending ||
+    snapshot.wakeRetryPending
+  )
     return true
   if (snapshot.parked) return false
   if (snapshot.childrenRunning || snapshot.shellsOpen || snapshot.resumable) return true

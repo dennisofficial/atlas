@@ -175,7 +175,10 @@ const stepTurn = (facts: StatusFacts, event: RecordEvent): StatusFacts => {
 
 const stepSandboxWake = (facts: StatusFacts, event: RecordEvent): StatusFacts => {
   if (event.type === 'sandbox-wake-started') {
-    return { ...facts, sandboxWake: { wakeId: event.wakeId, at: event.at } }
+    return {
+      ...facts,
+      sandboxWake: { wakeId: event.wakeId, at: event.wakeStartedAt ?? event.at },
+    }
   }
   if (facts.sandboxWake === null) return facts
   if (event.type === 'turn-ended') return { ...facts, sandboxWake: null }

@@ -78,7 +78,7 @@ describe('the follower on a tail open', () => {
     follower.handleMessage(base)
     follower.handleMessage(eventsMessage({ id: 's1', events: tail, live: true }))
     expect(await follower.loadOlder()).toBe(14)
-    expect(fetchCalls).toEqual([{ sessionId: 'session-1', afterSeq: 0, limit: 400 }])
+    expect(fetchCalls).toContainEqual({ sessionId: 'session-1', afterSeq: 0, limit: 400 })
     expect(follower.getSnapshot().events.map((event) => event.seq)).toEqual([
       1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
     ])

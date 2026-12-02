@@ -11,6 +11,7 @@ export type PodPowerFacts = {
   parkError: string | null
   sandboxStatus: string | undefined
   sandboxStatusAt: string | undefined
+  sandboxStatusReason: string | undefined
   live: boolean
   wantsHolder: boolean
 }
@@ -26,6 +27,8 @@ const STARTING_STATUSES: ReadonlySet<string> = new Set([
   'provisioning',
 ])
 
+const FAILED_WAKE_STATUSES: ReadonlySet<string> = new Set(['waking', 'starting'])
+
 const runningSinceParkOf = (facts: PodPowerFacts): boolean =>
   facts.sandboxStatus === 'running' &&
   facts.sandboxStatusAt !== undefined &&
@@ -40,8 +43,20 @@ const parkedPhaseOf = (facts: PodPowerFacts, parkedAt: string): PodPower => {
   return { phase: EPodPowerPhase.Stopping, since: parkedAt }
 }
 
+const startedByProviderFailure = (facts: PodPowerFacts): boolean =>
+  facts.sandboxStatus !== undefined &&
+  FAILED_WAKE_STATUSES.has(facts.sandboxStatus) &&
+  facts.sandboxStatusReason !== undefined &&
+  facts.sandboxStatusReason !== ''
+
 const unparkedPhaseOf = (facts: PodPowerFacts): PodPower => {
   const { sandboxStatus } = facts
+  if (startedByProviderFailure(facts)) {
+    return {
+      phase: EPodPowerPhase.Failed,
+      ...(facts.sandboxStatusAt === undefined ? {} : { since: facts.sandboxStatusAt }),
+    }
+  }
   if (sandboxStatus !== undefined && STARTING_STATUSES.has(sandboxStatus)) {
     return { phase: EPodPowerPhase.Starting }
   }
