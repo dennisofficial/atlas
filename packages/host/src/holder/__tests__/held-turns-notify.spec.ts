@@ -168,7 +168,32 @@ describe('notify on a turn boundary', () => {
       turnId: 'turn-event-1',
       outcome: ETurnOutcome.Completed,
       by: ETurnEndedBy.Agent,
-      notify: { pending: [EPendingWork.Shell], operatorTurn: false },
+      notify: { pending: [EPendingWork.Shell], operatorTurn: false, continues: false },
+    })
+  })
+
+  it('records on the turn whether another turn is owed', async () => {
+    const continued = setup({ events: continuedEvents(), headSeq: 9 })
+
+    await drive({
+      turns: continued.turns,
+      log: continued.log,
+      outcome: { status: ETurnStatus.Completed, runId: RUN },
+    })
+
+    expect(continued.log.appended.at(-1)).toMatchObject({
+      type: 'turn-ended',
+      notify: { continues: true },
+    })
+    const answered = setup({ events: saidEvents(), headSeq: 9 })
+    await drive({
+      turns: answered.turns,
+      log: answered.log,
+      outcome: { status: ETurnStatus.Completed, runId: RUN },
+    })
+    expect(answered.log.appended.at(-1)).toMatchObject({
+      type: 'turn-ended',
+      notify: { continues: false },
     })
   })
 

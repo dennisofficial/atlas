@@ -81,6 +81,8 @@ const turnIsNewer = (args: { previous: InAppRow | undefined; row: InAppRow }): b
   return previousTurn === null || lastTurn.seq > previousTurn.seq
 }
 
+const continuesOf = (row: InAppRow): boolean => row.lastTurn?.notify?.continues === true
+
 const momentOfRow = (args: {
   previous: InAppRow | undefined
   row: InAppRow
@@ -91,13 +93,17 @@ const momentOfRow = (args: {
     const moment = notifyMomentOf({
       ending: row.lastTurn,
       status: statusOf(row),
-      continues: false,
+      continues: continuesOf(row),
     })
     return moment === null ? null : { row, moment, seq: row.lastTurn?.seq ?? 0 }
   }
   if (!isWaiting(row.status) || isWaiting(previous.status)) return null
   if (row.headSeq === null) return null
-  const moment = notifyMomentOf({ ending: null, status: statusOf(row), continues: false })
+  const moment = notifyMomentOf({
+    ending: null,
+    status: statusOf(row),
+    continues: continuesOf(row),
+  })
   return moment === null ? null : { row, moment, seq: row.headSeq }
 }
 
@@ -146,7 +152,7 @@ export const dueNoticesOf = (args: {
     const moment = notifyMomentOf({
       ending: row.lastTurn,
       status: statusOf(row),
-      continues: false,
+      continues: continuesOf(row),
     })
     if (moment === null) continue
     const dueAt = stampOf(entry.dueAt)
