@@ -111,6 +111,8 @@ export const Step = ({
     if (openable) setUserOpen(!expanded)
   }
 
+  const handleLongPress = () => {}
+
   const line = (
     <TraceLine
       icon={icon}
@@ -136,6 +138,7 @@ export const Step = ({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         hitSlop={{ top: space(3), bottom: space(3) }}
+        onLongPress={handleLongPress}
         onPress={handlePress}
       >
         {line}

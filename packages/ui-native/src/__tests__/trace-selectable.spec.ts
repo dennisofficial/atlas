@@ -51,6 +51,26 @@ const monoTextsOf = (file: string): IJsxElement[] =>
     (element) => element.attributes.get('family') === '{EFontFamily.Mono}',
   )
 
+const emptyHandlerNames = (file: string): string[] => {
+  const source = readFileSync(file, 'utf8')
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const names: string[] = []
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      const initializer = node.initializer
+      const empty =
+        initializer !== undefined &&
+        ts.isArrowFunction(initializer) &&
+        ts.isBlock(initializer.body) &&
+        initializer.body.statements.length === 0
+      if (empty) names.push(node.name.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parsed)
+  return names
+}
+
 describe('trace line selection', () => {
   it('selects both runs of a trace line, so a held title or elapsed text selects natively', () => {
     const texts = elementsIn({ file: join(UI_NATIVE, 'trace.tsx'), tag: 'Text' })
@@ -66,11 +86,19 @@ describe('trace line selection', () => {
     expect(texts.filter((text) => text.attributes.has('onLongPress'))).toEqual([])
   })
 
-  it('keeps the row wrapped in one pressable that toggles it', () => {
+  it('keeps the row wrapped in one pressable that toggles it on a tap', () => {
     const pressables = elementsIn({ file: join(UI_NATIVE, 'trace.tsx'), tag: 'Pressable' })
 
     expect(pressables.length).toBe(1)
     expect(pressables[0]?.attributes.get('onPress')).toBe('{handlePress}')
+  })
+
+  it('gives the row a long press that does nothing, so a selection hold never toggles it', () => {
+    const trace = join(UI_NATIVE, 'trace.tsx')
+    const [pressable] = elementsIn({ file: trace, tag: 'Pressable' })
+
+    expect(pressable?.attributes.get('onLongPress')).toBe('{handleLongPress}')
+    expect(emptyHandlerNames(trace)).toContain('handleLongPress')
   })
 })
 
