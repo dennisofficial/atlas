@@ -71,7 +71,7 @@ describe('the tail base', () => {
 })
 
 describe('the window foldable list', () => {
-  it('keeps a withdraw answer after the render window has dropped it', () => {
+  it('keeps a withdraw answer in the foldable list', () => {
     const at = '2026-11-25T10:00:00.000Z'
     const bodies: RecordEventBody[] = [
       {
@@ -96,9 +96,13 @@ describe('the window foldable list', () => {
     const window = applyPageOutcome({
       window: EMPTY_WINDOW,
       page: pageOf(events),
-      renderLimit: 1,
     }).window
-    expect(window.events.map((event) => event.type)).toEqual(['assistant-said'])
+    expect(window.events.map((event) => event.type)).toEqual([
+      'input-posted',
+      'input-withdrawn',
+      'user-said',
+      'assistant-said',
+    ])
     expect(window.foldable.some((event) => event.type === 'input-withdrawn')).toBe(true)
   })
 

@@ -14,6 +14,7 @@ import {
   type PluginViewFold,
   type SessionViewState,
   type RecordEvent,
+  type VisibilityState,
 } from '@dltech/atlas-core'
 
 import { EStreamCacheOutcome } from '@dltech/atlas-protocol'
@@ -58,20 +59,19 @@ const baseViewOf = async (
 type RestoreArgs = {
   log: SessionLog
   sessionId: string
-  renderLimit: number
   views?: readonly PluginViewFold[] | undefined
 }
 
 const windowOf = async (
   args: RestoreArgs & { saved: SessionLogSnapshot },
 ): Promise<SessionWindow | undefined> => {
-  const { log, sessionId, renderLimit, saved } = args
+  const { log, sessionId, saved } = args
   const views = args.views ?? []
   const base = await baseViewOf({ log, sessionId, views, throughSeq: saved.throughSeq, saved })
   if (base === undefined) return undefined
-  const from = saved.throughSeq + 1
   const to = saved.cursor?.seq ?? saved.throughSeq
-  const gap = to >= from ? await log.readRange({ sessionId, fromSeq: from, toSeq: to }) : []
+  const cached = await log.readRange({ sessionId, fromSeq: 1, toSeq: to })
+  const gap = cached.filter((event) => event.seq > saved.throughSeq)
   const unfolded = gap.filter((event) => event.seq > (saved.foldedThrough ?? 0))
   const visibility = unfolded.reduce(stepVisibility, saved.visibility)
   const pending = unfolded.reduce(stepPending, saved.pending)
@@ -79,10 +79,9 @@ const windowOf = async (
     (state, event) => stepSessionViewWith({ state, views, event }),
     base,
   )
-  const tail = await log.readTail({ sessionId, count: renderLimit })
-  const events = visibleWithin({ state: visibility, events: tail }).slice(-renderLimit)
+  const events = visibleWithin({ state: visibility, events: cached })
   const durable = retainedOf({
-    events: [...(saved.durable ?? []), ...gap, ...tail],
+    events: [...(saved.durable ?? []), ...cached],
     before: events[0]?.seq ?? Number.POSITIVE_INFINITY,
   })
   const foldable = foldableOf({ visible: events, durable })
@@ -111,24 +110,26 @@ const windowOf = async (
 }
 
 export type SessionLogRestore =
-  | { outcome: EStreamCacheOutcome.Restored; window: SessionWindow }
+  | { outcome: EStreamCacheOutcome.Restored; window: SessionWindow; completeFrom: number }
   | {
       outcome: EStreamCacheOutcome.Empty | EStreamCacheOutcome.Unusable | EStreamCacheOutcome.Failed
       window: undefined
+      completeFrom: undefined
     }
 
 export const restoredWindowResultOf = async (args: RestoreArgs): Promise<SessionLogRestore> => {
   try {
     const saved = await args.log.loadSnapshot(args.sessionId)
-    if (saved === undefined) return { outcome: EStreamCacheOutcome.Empty, window: undefined }
+    if (saved === undefined)
+      return { outcome: EStreamCacheOutcome.Empty, window: undefined, completeFrom: undefined }
     if (saved.cursor === undefined)
-      return { outcome: EStreamCacheOutcome.Unusable, window: undefined }
+      return { outcome: EStreamCacheOutcome.Unusable, window: undefined, completeFrom: undefined }
     const window = await windowOf({ ...args, saved })
     return window === undefined
-      ? { outcome: EStreamCacheOutcome.Unusable, window: undefined }
-      : { outcome: EStreamCacheOutcome.Restored, window }
+      ? { outcome: EStreamCacheOutcome.Unusable, window: undefined, completeFrom: undefined }
+      : { outcome: EStreamCacheOutcome.Restored, window, completeFrom: saved.completeFrom }
   } catch {
-    return { outcome: EStreamCacheOutcome.Failed, window: undefined }
+    return { outcome: EStreamCacheOutcome.Failed, window: undefined, completeFrom: undefined }
   }
 }
 
@@ -148,4 +149,17 @@ export const olderVisibleOf = async (args: {
     .readBefore({ sessionId, seq: oldest, count })
     .catch(() => [] as readonly RecordEvent[])
   return visibleWithin({ state: window.visibility, events: older })
+}
+
+export const cachedBelowOf = async (args: {
+  log: SessionLog
+  sessionId: string
+  toSeq: number
+  visibility: VisibilityState
+}): Promise<readonly RecordEvent[]> => {
+  if (args.toSeq < 1) return []
+  const cached = await args.log
+    .readRange({ sessionId: args.sessionId, fromSeq: 1, toSeq: args.toSeq })
+    .catch(() => [] as readonly RecordEvent[])
+  return visibleWithin({ state: args.visibility, events: cached })
 }

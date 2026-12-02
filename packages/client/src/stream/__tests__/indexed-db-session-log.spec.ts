@@ -38,6 +38,7 @@ const snapshotAt = (throughSeq: number) => ({
   durable: [],
   commandLog: [],
   throughSeq,
+  completeFrom: 1,
 })
 
 const putSnapshotRow = (args: {

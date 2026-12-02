@@ -60,10 +60,11 @@ The headless client library that web, the TUI and the mobile app share.
   A saved snapshot carries its `viewKey`; a restore refolds the cached view from the log when that key is not the key of the current `views`.
 - `createSessionFollower(args)`: a session's follower, its `SessionSnapshot` and its
   `ESessionConnection` state. `HYDRATE_TIMEOUT_MS` bounds the first load at six seconds. `hydrated` resolves to `{ outcome, ms }`; stream follows report the `EStreamCacheOutcome` and optional `hydrateMs` to the server. Each subscribe also sends the preceding subscription's non-zero `writeFailures` (including retries), `skippedEvents`, `unreadableBase` and true `degraded` from `takeHealth()`; counts reset when read, while degraded stays true for the follower's lifetime, including memory reopens, and a new follower after app restart starts clean. `checkpoint()` saves the snapshot to the log at once; the follower also saves at a tail base, on the first live page and when its subscription closes.
+  The log holds every visible event of the session: a restore paints all of it, and once the follower reaches live it fills the rest in the background from seq 1 to the tail, one 1,000-event range at a time. The snapshot's `completeFrom` is the lowest seq at which the log is known to hold every visible event. A failed fill stops and resumes on the next reach-live. `close()` stops it.
   `createSessionsFeed({ follow, write })` holds the list.
 - `StreamTransport`, `StreamScheduler`, `StreamNetworkSignal`, `systemStreamScheduler`,
   `browserNetworkSignal`: the ports that a surface supplies. `StreamTransport.events` is optional.
-- `loadOlder()` on a follower adds one older page to the window and resolves the number of events it added. It reads the log first, then `StreamTransport.events`. It resolves `0` when no older event is visible. A later call continues below the events that it already scanned.
+- `loadOlder()` on a follower adds one older page to the window and resolves the number of events it added. It reads the log first, then `StreamTransport.events`, and writes the events it fetched to the log. It resolves `0` when no older event is visible. A later call continues below the events that it already scanned. The background fill is the usual path; this is the fallback for scrolling up before the fill reaches that range.
 - `nestPeers(rows)` nests each teammate under its spawner (re-exported from `@dltech/atlas-core`). `peerBucketOf({ row })` and
   `EPeerBucket` give a row's bucket; `splitTeammates(rows)` gives its active and done teammates.
 
@@ -254,10 +255,10 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `memorySessionLog()`, `browserSessionLog(eventSchema)`, `createIndexedDbSessionLog(args)`: the
   `SessionLog` implementations. `createSqliteSessionLog({ db })` keeps one behind a `SqliteExecutor`.
-  IndexedDB logs reuse one connection; open and read/write failures reject, while browsers without IndexedDB use the empty fallback. `restoredWindowResultOf` distinguishes restored, empty, unusable and failed cache loads.
+  IndexedDB logs reuse one connection and ask the browser for persistent storage on open, so it does not evict the cache under pressure; open and read/write failures reject, while browsers without IndexedDB use the empty fallback. `restoredWindowResultOf` distinguishes restored, empty, unusable and failed cache loads, and a restored result carries the snapshot's `completeFrom`. A write that runs out of quota degrades the writer without deleting another session's log.
 - Catch-up pages stay off the rendered snapshot until live, with a five-second safety flush. Restored windows and tail bases render at once.
 - `sessionSyncStatusOf({ snapshot, catchUpReady })` gives the status line and its catch-up spinner flag. Surfaces wait `CATCH_UP_STATUS_DELAY_MS` (400 ms) before setting `catchUpReady`; reconnecting, offline, stream errors and session failures show at once.
-- `SessionWindow`, `applyPage`, `applyPageOutcome`, `RENDER_LIMIT`, `OLDER_PAGE`: the paged window.
+- `SessionWindow`, `applyPage`, `applyPageOutcome`, `withOlderEvents`, `OLDER_PAGE`: the paged window. It holds every visible event, with no render cap; a page only re-runs the visibility filter over earlier events when visibility changed.
 - `transcriptEventsOf(events, pluginTypes?)`: the record events as the `Event` list that `deriveTranscript` reads. It carries each sandbox wake as a `sandbox-wake` event. It carries a plugin event only when its type is in `pluginTypes`.
 - `isSessionWorking(status)`, `isTurnRunning(status)`, `isWakingSandbox(status)`, `isSessionFailed(status)`, `workHintOf({ status, now? })`, `sandboxWaitLabelOf({ waking, since?, now? })`, `sessionStateLineOf(snapshot)`, `canReconnectOf(snapshot)`: the work state of a session, the line that names a wait, failure or lost connection, and whether a reconnect can start. A sandbox wait takes `now` and counts the wait from its `since`.
 - `applyOverlayMessage`, `closeOverlay`, `closeOverlayForEvents`, `EMPTY_OVERLAY_STATE`: the live

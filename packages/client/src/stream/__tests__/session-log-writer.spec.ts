@@ -46,12 +46,12 @@ describe('session log writer health', () => {
         },
       },
     })
-    writer.save(window)
+    writer.save({ window, completeFrom: 1 })
     await settle()
     await settle()
 
     expect(writer.takeHealth()).toEqual({ writeFailures: 2, degraded: true })
-    writer.save(window)
+    writer.save({ window, completeFrom: 1 })
     await settle()
     expect(attempts).toBe(2)
     expect(writer.takeHealth()).toEqual({ writeFailures: 0, degraded: true })
@@ -93,7 +93,7 @@ describe('session log writer eviction', () => {
     expect([...(await log.listSessions())].sort()).toEqual(['other', SESSION])
   })
 
-  it("frees other sessions' logs when the store is out of quota", async () => {
+  it("keeps other sessions' logs when the store is out of quota", async () => {
     const { log, failing } = failingOnce(quotaError())
     await log.appendPage({ sessionId: 'other', events, head })
     const writer = createSessionLogWriter({ sessionId: SESSION, log: failing })
@@ -102,7 +102,10 @@ describe('session log writer eviction', () => {
     await settle()
     await settle()
 
-    expect(await log.listSessions()).toEqual([SESSION])
+    expect([...(await log.listSessions())].sort()).toEqual(['other', SESSION])
+    expect(
+      (await log.readTail({ sessionId: SESSION, count: 10 })).map((event) => event.seq),
+    ).toEqual([1])
   })
 
   it('reports a closed writer failure on the next writer that shares the tally', async () => {

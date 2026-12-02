@@ -59,6 +59,7 @@ const snapshotAt = (args: {
   commandLog: [],
   quickStops: args.quickStops,
   throughSeq: args.throughSeq,
+  completeFrom: 1,
 })
 
 describe('the sqlite session log', () => {

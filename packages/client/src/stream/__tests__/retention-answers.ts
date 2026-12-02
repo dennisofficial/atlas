@@ -1,6 +1,6 @@
 import { shellKey, type RecordEvent } from '@dltech/atlas-core'
 
-import { applyPageOutcome, EMPTY_WINDOW, RENDER_LIMIT, type SessionWindow } from '../session-window'
+import { applyPageOutcome, EMPTY_WINDOW, type SessionWindow } from '../session-window'
 import { headOf } from './support'
 
 export type Answers = {
@@ -149,7 +149,6 @@ export const windowOf = (args: {
     window = applyPageOutcome({
       window,
       page: { events: page.map((event) => ({ ...event })), head: headOf(args.events) },
-      renderLimit: RENDER_LIMIT,
     }).window
   }
   return window

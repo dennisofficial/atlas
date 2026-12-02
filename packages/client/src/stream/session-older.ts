@@ -62,12 +62,13 @@ const visibleBetween = (args: {
 
 export type OlderScan = { events: readonly RecordEvent[]; floor: number }
 
-type RangeRead = { events: RecordEvent[]; complete: boolean; requests: number }
+export type RangeRead = { events: RecordEvent[]; complete: boolean; requests: number }
 
-const readRange = async (args: {
+export const readEventRange = async (args: {
   fetchOlder: OlderPageFetch
   afterSeq: number
   beforeSeq: number
+  limit: number
   budget: number
   eventSchema: z.ZodType<RecordEvent>
   visibility: VisibilityState
@@ -78,7 +79,7 @@ const readRange = async (args: {
   while (requests < args.budget) {
     requests += 1
     const page = await args
-      .fetchOlder({ afterSeq: cursor, limit: OLDER_FETCH_LIMIT })
+      .fetchOlder({ afterSeq: cursor, limit: args.limit })
       .catch(() => undefined)
     if (page === undefined) return { events, complete: false, requests }
     events.push(
@@ -106,10 +107,11 @@ export const olderOverHttp = async (args: OlderFetchArgs): Promise<OlderScan> =>
   let remaining = OLDER_FETCH_REQUESTS
   while (remaining > 0 && collected.length < args.count && boundary > 1) {
     const afterSeq = Math.max(0, boundary - 1 - OLDER_FETCH_LIMIT)
-    const range = await readRange({
+    const range = await readEventRange({
       fetchOlder: args.fetchOlder,
       afterSeq,
       beforeSeq: boundary,
+      limit: OLDER_FETCH_LIMIT,
       budget: remaining,
       eventSchema,
       visibility: args.visibility,

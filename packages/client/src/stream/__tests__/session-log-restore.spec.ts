@@ -27,7 +27,6 @@ import { applyPage, EMPTY_WINDOW } from '../session-window'
 import { headOf, mintEvents, mintUserEvents } from './support'
 
 const SESSION = 'session-1'
-const RENDER_LIMIT = 100
 
 const STALE_KEY = 'another-fold'
 
@@ -53,6 +52,7 @@ const seedSnapshot = async (args: {
       durable: [],
       commandLog: [],
       throughSeq: args.events.length,
+      completeFrom: 1,
     },
   })
 
@@ -68,7 +68,7 @@ const seeded = async (args: { viewKey: string; foldedEventCount: number }) => {
 describe('restoring the cached session view', () => {
   it('keeps a view folded under the current key as the base for the gap', async () => {
     const { log } = await seeded({ viewKey: clientViewKeyOf([]), foldedEventCount: 1 })
-    const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT })
+    const window = await restoredWindowOf({ log, sessionId: SESSION })
     expect(window?.view.at).toBe(1)
     expect(window?.foldedThrough).toBe(0)
   })
@@ -78,13 +78,13 @@ describe('restoring the cached session view', () => {
       viewKey: STALE_KEY,
       foldedEventCount: 1,
     })
-    const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT })
+    const window = await restoredWindowOf({ log, sessionId: SESSION })
     expect(window?.view).toEqual(foldOf(events))
   })
 
   it('keeps the rest of the snapshot when it refolds the view', async () => {
     const { log } = await seeded({ viewKey: STALE_KEY, foldedEventCount: 1 })
-    const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT })
+    const window = await restoredWindowOf({ log, sessionId: SESSION })
     expect(window?.pending).toEqual(EMPTY_PENDING)
     expect(window?.visibility).toEqual(EMPTY_VISIBILITY)
     expect(window?.commandLog).toEqual([])
@@ -97,9 +97,7 @@ describe('restoring the cached session view', () => {
       ...log,
       readRange: () => Promise.reject(new Error('the cache is gone')),
     }
-    expect(
-      await restoredWindowOf({ log: broken, sessionId: SESSION, renderLimit: RENDER_LIMIT }),
-    ).toBeUndefined()
+    expect(await restoredWindowOf({ log: broken, sessionId: SESSION })).toBeUndefined()
   })
 
   it('restores no window when the cached log lacks the prefix a refold needs', async () => {
@@ -112,9 +110,7 @@ describe('restoring the cached session view', () => {
       view: foldOf(events.slice(0, 1)),
       viewKey: STALE_KEY,
     })
-    expect(
-      await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT }),
-    ).toBeUndefined()
+    expect(await restoredWindowOf({ log, sessionId: SESSION })).toBeUndefined()
   })
 
   it('refuses an old view when refolding cannot reach its saved fold boundary', async () => {
@@ -126,16 +122,14 @@ describe('restoring the cached session view', () => {
       snapshot: { ...snapshot, foldedThrough: 10 },
     })
 
-    expect(
-      await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT }),
-    ).toBeUndefined()
+    expect(await restoredWindowOf({ log, sessionId: SESSION })).toBeUndefined()
   })
 
   it('refolds a view that was folded without the plugin views the client folds now', async () => {
     const seen: PluginViewFold<number> = { name: 'seen', initial: 0, fold: (state) => state + 1 }
     const { log } = await seeded({ viewKey: clientViewKeyOf([]), foldedEventCount: 3 })
     const views = [seen]
-    const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: 9, views })
+    const window = await restoredWindowOf({ log, sessionId: SESSION, views })
     expect(window?.view.pluginViews).toEqual({ seen: 3 })
   })
 
@@ -143,9 +137,7 @@ describe('restoring the cached session view', () => {
     const log = memorySessionLog()
     const events = mintUserEvents({ count: 3 })
     await log.appendPage({ sessionId: SESSION, events, head: headOf(events) })
-    expect(
-      await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT }),
-    ).toBeUndefined()
+    expect(await restoredWindowOf({ log, sessionId: SESSION })).toBeUndefined()
   })
 })
 
@@ -195,10 +187,11 @@ describe('restoring the durable log', () => {
         durable: window.durable,
         commandLog: window.commandLog,
         throughSeq: window.cursor?.seq ?? 0,
+        completeFrom: 1,
       },
     })
 
-    const restored = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: RENDER_LIMIT })
+    const restored = await restoredWindowOf({ log, sessionId: SESSION })
 
     expect(restored?.durable.map((event) => event.seq)).toEqual([1, 2, 4])
     expect(
@@ -235,6 +228,7 @@ const seedQuickStopSnapshot = async (args: { log: SessionLog; events: readonly R
       commandLog: window.commandLog,
       quickStops: window.quickStops,
       throughSeq: window.cursor?.seq ?? 0,
+      completeFrom: 1,
     },
   })
 }
@@ -258,7 +252,7 @@ describe('restoring the quick stop evidence', () => {
     const events = mintEvents({ bodies: quickStopBodies })
     await seedQuickStopSnapshot({ log, events })
 
-    const window = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: 3 })
+    const window = await restoredWindowOf({ log, sessionId: SESSION })
 
     expect(window?.events.some((event) => event.type === 'user-said')).toBe(false)
     const restores = quickStopRestoresOf({
@@ -274,7 +268,7 @@ describe('restoring the quick stop evidence', () => {
     await seedQuickStopSnapshot({ log, events: events.slice(0, 4) })
     await log.appendPage({ sessionId: SESSION, events: events.slice(4), head: headOf(events) })
 
-    const hydrated = await restoredWindowOf({ log, sessionId: SESSION, renderLimit: 2 })
+    const hydrated = await restoredWindowOf({ log, sessionId: SESSION })
     if (hydrated === undefined) throw new Error('the snapshot did not restore')
 
     expect(hydrated.quickStops.candidates.map((candidate) => candidate.text)).toEqual([

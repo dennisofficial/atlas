@@ -22,6 +22,7 @@ const savedSnapshot = () => {
     viewKey: clientViewKeyOf([]),
     ...window,
     throughSeq: 3,
+    completeFrom: 1,
   }
   return { events, window, snapshot }
 }
@@ -32,9 +33,8 @@ const setup = (log: SessionLog) => {
   const hydrated = hydrateFollower({
     log,
     sessionId: SESSION,
-    renderLimit: 100,
     scheduler: clock.scheduler,
-    restore: (window) => void restored.push(window),
+    restore: (restoredWindow) => void restored.push(restoredWindow.window),
   })
   return { clock, restored, hydrated }
 }
@@ -89,11 +89,11 @@ describe('follower hydration outcomes', () => {
     expect(restored).toEqual([])
   })
 
-  it('reports a throwing tail read as failed, not restored', async () => {
+  it('reports a throwing log read as failed, not restored', async () => {
     const { hydrated, restored } = setup({
       ...memorySessionLog(),
       loadSnapshot: async () => savedSnapshot().snapshot,
-      readTail: () => Promise.reject(new Error('read failed')),
+      readRange: () => Promise.reject(new Error('read failed')),
     })
     expect(await hydrated).toEqual({ outcome: EStreamCacheOutcome.Failed, ms: 0 })
     expect(restored).toEqual([])

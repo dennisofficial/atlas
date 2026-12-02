@@ -66,4 +66,5 @@ const snapshotOf = () => ({
   durable: [],
   commandLog: [],
   throughSeq: 1,
+  completeFrom: 1,
 })

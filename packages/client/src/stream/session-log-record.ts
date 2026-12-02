@@ -98,6 +98,7 @@ const snapshotOfValue = (value: unknown): SessionLogSnapshot | undefined => {
   if (!isEventList(value.commandLog) || !isEventList(value.durable)) return undefined
   if (typeof value.throughSeq !== 'number') return undefined
   if (value.foldedThrough !== undefined && typeof value.foldedThrough !== 'number') return undefined
+  if (typeof value.completeFrom !== 'number') return undefined
   if (value.cursor !== undefined && !isCursor(value.cursor)) return undefined
   const quickStops = readQuickStopRecord(value.quickStops)
   if (value.quickStops !== undefined && quickStops === undefined) return undefined
@@ -114,6 +115,7 @@ const snapshotOfValue = (value: unknown): SessionLogSnapshot | undefined => {
     quickStops,
     throughSeq: value.throughSeq,
     foldedThrough: value.foldedThrough,
+    completeFrom: value.completeFrom,
   }
 }
 
