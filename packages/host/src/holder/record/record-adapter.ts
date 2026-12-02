@@ -23,8 +23,9 @@ import { RecordCache } from './record-cache'
 import { factsOfKindIn } from './record-facts'
 import { type PictureStore } from './record-pictures'
 import type { AttachmentCapture } from './record-captures'
-import { abortErrorOf, RecordCorruptionError, type AppendBody } from './append-drafts'
+import { RecordCorruptionError, type AppendBody } from './append-drafts'
 import { ackRecordedDaemonResults, boundDaemonDraftsOf, hasDaemonDispatchOf } from './record-commit'
+import { admitAppend } from './record-admit'
 import { stoppedScopesOf, stopOwedDraftOf } from '../stop-debts'
 
 export { LeaseLostError, RecordCorruptionError }
@@ -229,18 +230,16 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
         drafts: args.drafts,
         daemonTools: this.args.daemonTools,
         link: this.args.remoteCalls,
+        signal: args.signal,
       })
+      await this.admit(args.signal)
       const events = await this.enqueue({ ...args, drafts })
       if (events !== undefined) return events
     }
   }
 
-  private async admit(signal: AbortSignal | undefined): Promise<void> {
-    await this.args.remoteCalls.awaitResize({ signal })
-    if (this.fenced) {
-      throw new LeaseLostError('the holder self-fenced; no append is attempted', 'self-fenced')
-    }
-    if (signal?.aborted === true) throw abortErrorOf(signal)
+  private admit(signal: AbortSignal | undefined): Promise<void> {
+    return admitAppend({ remoteCalls: this.args.remoteCalls, fenced: () => this.fenced, signal })
   }
 
   private enqueue(args: AppendArgs): Promise<Event[] | undefined> {

@@ -1,4 +1,5 @@
 import { EWakeWait, type WakeWaitResult } from './held-wake'
+import { ETurnAborted } from './turn-boundary'
 import { awaitWakeWithSpan } from './wake-wait-span'
 
 const WAKE_FAILED_REASON = 'the sandbox wake failed'
@@ -27,4 +28,13 @@ export const startTurnWake = (args: {
     () => undefined,
   )
   return { inFlight, settled }
+}
+
+export const abandonTurnWake = async (args: {
+  wake: TurnWake | undefined
+  turn: AbortController
+}): Promise<void> => {
+  if (args.wake === undefined) return
+  if (!args.turn.signal.aborted) args.turn.abort(ETurnAborted.Other)
+  await args.wake.settled.catch(() => undefined)
 }

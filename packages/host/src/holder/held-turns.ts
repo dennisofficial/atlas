@@ -16,7 +16,7 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { drainInputBeforeWake, type DrainInput } from './held-early-intake'
 import { notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
-import { startTurnWake, type SettledWake } from './held-turn-wake'
+import { abandonTurnWake, startTurnWake, type SettledWake, type TurnWake } from './held-turn-wake'
 import { EWakeWait, wakeEndingOf } from './held-wake'
 import type { SessionRuntime } from './ports'
 import { turnEndDraftsFrom } from './turn-end-drafts'
@@ -81,6 +81,7 @@ export class HeldTurns {
     this.turnRunning = true
     let turnId: string | undefined
     let started: StartedTurn | undefined
+    let wake: TurnWake | undefined
     try {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
@@ -92,7 +93,7 @@ export class HeldTurns {
         turnStarted: started.recorded,
         log: this.deps.log,
       })
-      const wake = startTurnWake({
+      wake = startTurnWake({
         wake: {
           sessionId: this.deps.sessionId,
           threadId: args.threadId,
@@ -145,6 +146,7 @@ export class HeldTurns {
     } catch (error) {
       if (turnId !== undefined) {
         await started?.recorded
+        await abandonTurnWake({ wake, turn: turnAbort })
         await this.endTurn({ record: args.record, turnId, ending: FAILED_BY_HOST })
       }
       throw error
