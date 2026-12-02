@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { Attachment, RecordEvent } from '@dltech/atlas-core'
+import type { Attachment, ERewindScope, RecordEvent } from '@dltech/atlas-core'
 
 import {
   requestRewind,
@@ -63,7 +63,7 @@ export function useSessionRewind(args: {
     })
   }, [events, sessionId])
 
-  const send = async (picked: RewindPick) => {
+  const send = async (picked: RewindPick, scope: ERewindScope) => {
     const waiting: Pending = { ...picked.message, inboxId: undefined }
     pending.current = waiting
     try {
@@ -71,6 +71,7 @@ export function useSessionRewind(args: {
         api,
         sessionId,
         toSeq: picked.message.toSeq,
+        scope,
       })
       if (pending.current === waiting) waiting.inboxId = inboxId
     } catch (failure) {
@@ -99,12 +100,12 @@ export function useSessionRewind(args: {
     if (!inFlight.current) setPick(null)
   }
 
-  const handleConfirm = async () => {
+  const handleConfirm = async (scope: ERewindScope) => {
     if (pick === null || inFlight.current) return
     inFlight.current = true
     setApplying(true)
     try {
-      await send(pick)
+      await send(pick, scope)
       setPick(null)
     } finally {
       inFlight.current = false
@@ -114,6 +115,11 @@ export function useSessionRewind(args: {
 
   return {
     ...transcript,
-    dialog: { pick, applying, onCancel: handleCancel, onConfirm: () => void handleConfirm() },
+    dialog: {
+      pick,
+      applying,
+      onCancel: handleCancel,
+      onConfirm: (scope: ERewindScope) => void handleConfirm(scope),
+    },
   }
 }

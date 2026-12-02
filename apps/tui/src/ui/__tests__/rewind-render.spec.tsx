@@ -84,17 +84,10 @@ const prose = (rows: readonly string[]): string =>
     .join(' ')
 
 describe('the panel it opens with', () => {
-  it('says what it is and what it will not touch', async () => {
+  it('says what it is and that the code can come back too', async () => {
     const rows = await rowsOf({ state: stateOf({ index: 2 }) })
     expect(rowWith(rows, HEADING)).not.toBe('')
-    expect(prose(rows)).toContain('Files are left as they are.')
-  })
-
-  it('claims nothing about restoring code', async () => {
-    const rows = await rowsOf({ state: stateOf({ index: 2 }) })
-    for (const lie of ['code restore', 'No code changes', 'restore the code']) {
-      expect(rowWith(rows, lie)).toBe('')
-    }
+    expect(prose(rows)).toContain('with the code too if you choose.')
   })
 
   it('lists every message and marks the selected one once', async () => {
@@ -177,7 +170,7 @@ describe('the panel it opens with', () => {
 })
 
 describe('choosing what to do at that message', () => {
-  const committing = stateOf({ index: 1, verb: ERewindVerb.ToHere })
+  const committing = stateOf({ index: 1, verb: ERewindVerb.CodeAndChat })
 
   it('keeps the chosen message on screen and drops the rest of the list', async () => {
     const rows = await rowsOf({ state: committing })
@@ -188,7 +181,8 @@ describe('choosing what to do at that message', () => {
 
   it('offers every verb this point can act on, with what each would take', async () => {
     const rows = await rowsOf({ state: committing })
-    expect(rowWith(rows, VERB_LABEL[ERewindVerb.ToHere])).toContain('1 lost')
+    expect(rowWith(rows, VERB_LABEL[ERewindVerb.CodeAndChat])).toContain('1 lost')
+    expect(rowWith(rows, VERB_LABEL[ERewindVerb.ChatOnly])).toContain('1 lost')
     expect(rowWith(rows, VERB_LABEL[ERewindVerb.SummariseUpTo])).toContain('1 before')
   })
 
@@ -208,11 +202,12 @@ describe('choosing what to do at that message', () => {
     expect(rowWith(rows, 'returns to the composer')).toBe('')
   })
 
-  it('offers a compaction row only the rewind that undoes it', async () => {
+  it('offers a compaction row only the rewinds that undo it', async () => {
     const rows = await rowsOf({
-      state: stateOf({ points: WATERMARK, index: 1, verb: ERewindVerb.ToHere }),
+      state: stateOf({ points: WATERMARK, index: 1, verb: ERewindVerb.CodeAndChat }),
     })
-    expect(rowWith(rows, VERB_LABEL[ERewindVerb.ToHere])).not.toBe('')
+    expect(rowWith(rows, VERB_LABEL[ERewindVerb.CodeAndChat])).not.toBe('')
+    expect(rowWith(rows, VERB_LABEL[ERewindVerb.ChatOnly])).not.toBe('')
     expect(rowWith(rows, VERB_LABEL[ERewindVerb.SummariseUpTo])).toBe('')
     expect(prose(rows)).toContain('the compaction is undone and 1 later message')
   })

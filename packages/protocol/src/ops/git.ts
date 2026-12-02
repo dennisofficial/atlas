@@ -61,11 +61,69 @@ export const gitDiscoverOpSchema = z
   .object({ op: z.literal('git.discover'), root: repoPathSchema })
   .strict()
 
+export const gitCheckpointCreateOpSchema = z
+  .object({
+    op: z.literal('git.checkpoint.create'),
+    repoPath: repoPathSchema,
+    ref: z.string().min(1),
+    keep: z.number().int().min(1),
+  })
+  .strict()
+
+export const gitCheckpointListOpSchema = z
+  .object({
+    op: z.literal('git.checkpoint.list'),
+    repoPath: repoPathSchema,
+    prefix: z.string().min(1),
+  })
+  .strict()
+
+export const gitCheckpointRestoreOpSchema = z
+  .object({
+    op: z.literal('git.checkpoint.restore'),
+    repoPath: repoPathSchema,
+    ref: z.string().min(1),
+    backupRef: z.string().min(1),
+    keep: z.number().int().min(1),
+  })
+  .strict()
+
+export const gitCheckpointCreatedSchema = z.discriminatedUnion('state', [
+  z
+    .object({
+      state: z.literal('created'),
+      repoPath: z.string().min(1),
+      commit: z.string().min(1),
+      pruned: z.array(z.string().min(1)),
+    })
+    .strict(),
+  z.object({ state: z.literal('not-a-repo') }).strict(),
+])
+
+export const gitCheckpointListSchema = z.object({ refs: z.array(z.string().min(1)) }).strict()
+
+export const gitCheckpointRestoredSchema = z
+  .object({
+    repoPath: z.string().min(1),
+    backupRef: z.string().min(1),
+    backupCommit: z.string().min(1),
+    written: z.number().int().min(0),
+    removed: z.number().int().min(0),
+  })
+  .strict()
+
+export type GitCheckpointCreated = z.infer<typeof gitCheckpointCreatedSchema>
+export type GitCheckpointList = z.infer<typeof gitCheckpointListSchema>
+export type GitCheckpointRestored = z.infer<typeof gitCheckpointRestoredSchema>
+
 export const gitOpSchemas = [
   gitWatchOpSchema,
   gitUnwatchOpSchema,
   gitReadOpSchema,
   gitDiscoverOpSchema,
+  gitCheckpointCreateOpSchema,
+  gitCheckpointListOpSchema,
+  gitCheckpointRestoreOpSchema,
 ] as const
 
 export const gitResultSchemas = [
@@ -73,6 +131,9 @@ export const gitResultSchemas = [
   okResultSchema({ op: 'git.unwatch', value: z.null() }),
   okResultSchema({ op: 'git.read', value: branchSetSchema }),
   okResultSchema({ op: 'git.discover', value: gitRepoScanSchema }),
+  okResultSchema({ op: 'git.checkpoint.create', value: gitCheckpointCreatedSchema }),
+  okResultSchema({ op: 'git.checkpoint.list', value: gitCheckpointListSchema }),
+  okResultSchema({ op: 'git.checkpoint.restore', value: gitCheckpointRestoredSchema }),
 ] as const
 
 export const gitBranchesEventSchema = z
@@ -89,5 +150,8 @@ export type GitWatchOp = z.infer<typeof gitWatchOpSchema>
 export type GitUnwatchOp = z.infer<typeof gitUnwatchOpSchema>
 export type GitReadOp = z.infer<typeof gitReadOpSchema>
 export type GitDiscoverOp = z.infer<typeof gitDiscoverOpSchema>
+export type GitCheckpointCreateOp = z.infer<typeof gitCheckpointCreateOpSchema>
+export type GitCheckpointListOp = z.infer<typeof gitCheckpointListOpSchema>
+export type GitCheckpointRestoreOp = z.infer<typeof gitCheckpointRestoreOpSchema>
 export type GitBranchesEvent = z.infer<typeof gitBranchesEventSchema>
 export type GitRepoFoundEvent = z.infer<typeof gitRepoFoundEventSchema>

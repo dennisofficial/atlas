@@ -15,6 +15,7 @@ import {
   type DaemonConformanceTarget,
 } from './support'
 
+import { describeGitCheckpointConformance } from './git-checkpoint'
 import {
   collectEvents,
   createBranches,
@@ -26,6 +27,7 @@ import {
 } from './git-support'
 
 export const describeGitConformance = (target: DaemonConformanceTarget): void => {
+  describeGitCheckpointConformance(target)
   describe(`git conformance (${target.name})`, () => {
     it('fails git.read on a non-repository', () =>
       withDaemon({

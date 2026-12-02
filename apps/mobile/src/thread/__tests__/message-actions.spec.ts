@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { RewindKillRow } from '@dltech/atlas-client/session'
-import type { SummariseReach } from '@dltech/atlas-core'
+import { ERewindScope, type SummariseReach } from '@dltech/atlas-core'
 
 import {
   EMessageAction,
@@ -9,6 +9,7 @@ import {
   messageActionsOf,
   REWIND_CONFIRM_DESCRIPTION,
   REWIND_CONFIRM_TITLE,
+  rewindChoices,
   rewindConfirmOf,
 } from '../message-actions'
 import { EMessageAuthor, ERowKind, type MessageRow } from '../rows'
@@ -184,6 +185,19 @@ describe('messageActionLabelOf', () => {
         EMessageAction.Remove,
       ].map(messageActionLabelOf),
     ).toEqual(['Edit', 'Copy', 'Rewind to here', 'Summarise up to here', 'Remove'])
+  })
+})
+
+describe('rewindChoices', () => {
+  it('offers code and chat first, then chat only, in the core wording', () => {
+    expect(rewindChoices()).toEqual([
+      { scope: ERewindScope.CodeAndChat, label: 'Rewind code and chat' },
+      { scope: ERewindScope.ChatOnly, label: 'Rewind chat only' },
+    ])
+  })
+
+  it('stops promising that the files stay as they are', () => {
+    expect(REWIND_CONFIRM_DESCRIPTION).not.toContain('Files are left as they are.')
   })
 })
 

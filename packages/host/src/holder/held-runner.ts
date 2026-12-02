@@ -12,6 +12,7 @@ import { composePodCommands } from '@dltech/atlas-plugin-sdk'
 import { dispatchableScopeKey, ScopedToolDispatcher } from '../calls/call-scope'
 import { InFlightSteps } from '../calls/step-detach'
 import { BranchObserver } from './branch-observer'
+import { threadCheckpointsOf } from './command-checkpoints'
 import { crashSettleOf } from './crash-settle'
 import { oomObserverOf, type OomObserver } from './oom-observer'
 import { podSampleObserverOf, type PodSampleObserver } from './pod-sample-observer'
@@ -189,6 +190,7 @@ export const createLoopRunner = (args: {
     crewRunning: () => args.crewRunning(),
     crew: args.crew,
     mainThreadId: threadId,
+    checkpoints: threadCheckpointsOf({ runtime, record, threadId, log: deps.log }),
     now: () => deps.timers.now(),
     ...(deps.log === undefined ? {} : { log: deps.log }),
   })

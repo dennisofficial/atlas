@@ -9,7 +9,7 @@ export {
   skillEntryOf,
   type CommandEntry,
 } from './entry'
-export type { CommandContext, CommandHandler, CommandResult } from './pod'
+export type { CommandCheckpoints, CommandContext, CommandHandler, CommandResult } from './pod'
 export {
   COMMAND_INBOX_PREFIX,
   commandOf,

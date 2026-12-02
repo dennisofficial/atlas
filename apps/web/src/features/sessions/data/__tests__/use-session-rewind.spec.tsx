@@ -4,6 +4,7 @@ import { act } from 'react'
 
 import {
   chainEvents,
+  ERewindScope,
   toRunId,
   toThreadId,
   type RecordEventBody,
@@ -116,11 +117,26 @@ describe('useSessionRewind dialog', () => {
     const view = await mount(recordingApi())
     await act(async () => view.read().onRewind({ eventId: eventAt(view.events, 0).id, text: 'a' }))
     await act(async () => {
-      await view.read().dialog.onConfirm()
+      await view.read().dialog.onConfirm(ERewindScope.CodeAndChat)
     })
-    expect(calls).toEqual([{ sessionId: 'ses-1', name: 'rewind', args: { toSeq: 1 } }])
+    expect(calls).toEqual([
+      { sessionId: 'ses-1', name: 'rewind', args: { toSeq: 1, scope: 'code-and-chat' } },
+    ])
     expect(view.read().dialog.pick).toBeNull()
     expect(view.read().dialog.applying).toBe(false)
+    await view.unmount()
+  })
+
+  it('sends the chat-only scope when that is the button the operator picked', async () => {
+    calls.length = 0
+    const view = await mount(recordingApi())
+    await act(async () => view.read().onRewind({ eventId: eventAt(view.events, 0).id, text: 'a' }))
+    await act(async () => {
+      await view.read().dialog.onConfirm(ERewindScope.ChatOnly)
+    })
+    expect(calls).toEqual([
+      { sessionId: 'ses-1', name: 'rewind', args: { toSeq: 1, scope: 'chat-only' } },
+    ])
     await view.unmount()
   })
 
@@ -131,7 +147,7 @@ describe('useSessionRewind dialog', () => {
     await act(async () => view.read().onRewind({ eventId: eventAt(view.events, 0).id, text: 'a' }))
     let confirming: Promise<void> | undefined
     await act(async () => {
-      confirming = view.read().dialog.onConfirm()
+      confirming = view.read().dialog.onConfirm(ERewindScope.CodeAndChat)
       await Promise.resolve()
     })
     expect(view.read().dialog.applying).toBe(true)

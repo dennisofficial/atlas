@@ -351,7 +351,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `seqByEventIdOf(events)`, `rewoundMessageOf(args)`, `rewindLanded(args)`, `rewindRefused(args)`,
   `rewindKillsOf(args)`, `mergedDraftOf(args)`: the picked message, its sequence, the draft ahead of the composer, and the work the rewind stops.
 - `restorePlanOf(attachments)`, `requestRewind(args)`: the attachments back in their composer
-  stores, and the queued command. `RewindApi`, `RewoundMessage`, `RestorePlan`, `RestoredMedia`,
+  stores, and the queued command with its `ERewindScope`. `RewindApi`, `RewoundMessage`, `RestorePlan`, `RestoredMedia`,
   `RewindKillRow`: the types. `quickStopRestoresOf(args)`, `quickStopRestoresToApply(args)`: the composer text and attachments that a quick stop gives back, one `QuickStopRestore` for each rewind.
 
 ### Summarise a session

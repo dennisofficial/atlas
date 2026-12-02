@@ -4,6 +4,7 @@ import {
   EAttachmentStore,
   shellName,
   type Attachment,
+  type ERewindScope,
   type SaidImage,
   type SaidUpload,
   type RecordEvent,
@@ -145,12 +146,14 @@ export const requestRewind = async ({
   api,
   sessionId,
   toSeq,
+  scope,
 }: {
   api: RewindApi
   sessionId: string
   toSeq: number
+  scope: ERewindScope
 }): Promise<number> => {
-  const { inboxId } = await api.command({ sessionId, name: 'rewind', args: { toSeq } })
+  const { inboxId } = await api.command({ sessionId, name: 'rewind', args: { toSeq, scope } })
   if (inboxId === undefined) throw new Error('rewind was not queued')
   return inboxId
 }

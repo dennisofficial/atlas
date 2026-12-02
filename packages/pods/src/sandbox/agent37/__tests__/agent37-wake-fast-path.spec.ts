@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { DAEMON_LINK_PROTOCOL_MIN_VERSION } from '@dltech/atlas-protocol'
+
 import type { Agent37Answer, Agent37Client, Agent37Status } from '../agent37-client'
 import { agent37BundleVersionOf } from '../agent37-daemon'
 import { Agent37SandboxProvider } from '../agent37-sandbox-provider'
@@ -151,7 +153,11 @@ describe('Agent37SandboxProvider.verifyDaemon', () => {
       await rig.provider.verifyDaemon({
         target: TARGET,
         signal,
-        hello: { version: 'older', protocol: 8, minProtocol: 8 },
+        hello: {
+          version: 'older',
+          protocol: DAEMON_LINK_PROTOCOL_MIN_VERSION,
+          minProtocol: DAEMON_LINK_PROTOCOL_MIN_VERSION,
+        },
       })
 
       expect(rig.calls.probe).toEqual([])

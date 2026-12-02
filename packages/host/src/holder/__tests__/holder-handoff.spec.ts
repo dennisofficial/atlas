@@ -76,7 +76,7 @@ describe('SessionHolder handoff (F12/F15)', () => {
 
     const results = await toolResults(a)
     expect(results.length).toBe(1)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
     expect(b.runtimes.length).toBe(1)
   }, 15_000)
 
@@ -88,7 +88,7 @@ describe('SessionHolder handoff (F12/F15)', () => {
     await a.post('run the long thing')
     await a.wake()
     expect(await startedExec(a)).toBe(true)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
 
     const epochA = (await a.plane.currentLease({ sessionId: SESSION })).lease.epoch
     await drainA(a)
@@ -106,7 +106,7 @@ describe('SessionHolder handoff (F12/F15)', () => {
     const results = (await toolResults(a)) as { error?: unknown; epoch?: number }[]
     expect(results.length).toBe(1)
     expect(results[0]?.error).toBeUndefined()
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
 
     expect((results[0] as { epoch: number }).epoch).toBeGreaterThan(epochA)
     expect(b.runtimes[0]?.ackedScopes.length).toBeGreaterThanOrEqual(1)

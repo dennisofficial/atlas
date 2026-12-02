@@ -1,6 +1,7 @@
 import {
   COMMAND_INBOX_PREFIX,
   type Command,
+  type CommandCheckpoints,
   type CommandContext,
   type CommandHandler,
   type CommandRegistry,
@@ -47,6 +48,7 @@ export type CommandIntakeArgs = {
   logEvents(): readonly RecordEvent[]
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
   mainThreadId?: string | undefined
+  checkpoints?: CommandCheckpoints | undefined
   childrenRunning?: (() => number) | undefined
   isLogged(inboxId: number): boolean
   append(drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]): Promise<void>
@@ -270,6 +272,7 @@ export class CommandIntake {
       runningChildren: () => this.args.childrenRunning?.() ?? 0,
       ...(this.args.crew === undefined ? {} : { crew: this.args.crew }),
       ...(this.args.mainThreadId === undefined ? {} : { mainThreadId: this.args.mainThreadId }),
+      ...(this.args.checkpoints === undefined ? {} : { checkpoints: this.args.checkpoints }),
       append: this.args.append,
       log: (message) =>
         this.args.log?.info({
