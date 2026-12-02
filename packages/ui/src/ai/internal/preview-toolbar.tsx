@@ -6,6 +6,8 @@ import {
   GlobeIcon,
   LockIcon,
   RotateCwIcon,
+  TriangleAlertIcon,
+  XIcon,
 } from 'lucide-react'
 
 import { Button } from '#components/button'
@@ -70,6 +72,9 @@ export interface PreviewToolbarProps {
   onBack: () => void
   onForward: () => void
   onReload: () => void
+  onStop?: () => void
+  onRetry?: () => void
+  error?: string | null
   onAddress: (input: string) => void
   deviceMenu: ReactNode
 }
@@ -84,6 +89,9 @@ export function PreviewToolbar({
   onBack,
   onForward,
   onReload,
+  onStop,
+  onRetry,
+  error = null,
   onAddress,
   deviceMenu,
 }: PreviewToolbarProps) {
@@ -107,17 +115,29 @@ export function PreviewToolbar({
       >
         <ArrowRightIcon />
       </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Reload"
-        disabled={!canReload}
-        onClick={onReload}
-      >
-        <RotateCwIcon />
-      </Button>
+      {loading && onStop !== undefined ? (
+        <Button variant="ghost" size="icon-sm" aria-label="Stop loading" onClick={onStop}>
+          <XIcon />
+        </Button>
+      ) : (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Reload"
+          disabled={!canReload || loading}
+          onClick={onReload}
+        >
+          <RotateCwIcon />
+        </Button>
+      )}
       <AddressBar key={`${activeId ?? ''}|${address}`} address={address} onSubmit={onAddress} />
       {deviceMenu}
+      {error === null || onRetry === undefined ? null : (
+        <Button variant="outline" size="sm" aria-label="Retry loading the page" onClick={onRetry}>
+          <TriangleAlertIcon data-icon="inline-start" />
+          Retry
+        </Button>
+      )}
       {address === '' ? null : (
         <Button
           variant="ghost"

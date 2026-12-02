@@ -39,6 +39,8 @@ const loadsDocument = (request: Request): boolean =>
   TOP_LEVEL_DESTINATIONS.has(fetchDestinationOf(request)) ||
   FRAMED_DESTINATIONS.has(fetchDestinationOf(request))
 
+const isNativeDocument = (request: Request): boolean => fetchDestinationOf(request) === 'document'
+
 function markerCookieFor(args: {
   request: Request
   hostname: string
@@ -95,15 +97,17 @@ export async function handlePreviewRequest(args: {
   if (isWebSocketUpgrade(request) || answer.response.status === SWITCHING_PROTOCOLS_STATUS) {
     return answer.response
   }
+  const framed = !isNativeDocument(request)
   const waiting = answer.tunnelError && document
   if (waiting) await discardResponse(answer.response)
   const response = waiting ? previewUnavailablePage({ url: request.url }) : answer.response
   const html = isHtml(response)
   const headers = rewriteResponseHeaders({
     headers: response.headers,
-    scriptHash: html ? await scriptHashOf(domain) : null,
-    dropContentLength: html,
+    scriptHash: framed && html ? await scriptHashOf(domain) : null,
+    dropContentLength: framed && html,
     partitionCookies: isThirdPartyFrameRequest(request),
+    allowFraming: framed,
   })
   const marker = markerCookieFor({ request, hostname, html, domain })
   if (marker !== null) headers.append('set-cookie', marker)
@@ -112,7 +116,7 @@ export async function handlePreviewRequest(args: {
     statusText: response.statusText,
     headers,
   })
-  return html ? injectScript({ response: rewritten, domain }) : rewritten
+  return framed && html ? injectScript({ response: rewritten, domain }) : rewritten
 }
 
 export default {

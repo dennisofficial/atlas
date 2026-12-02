@@ -8,10 +8,15 @@ export function rewriteResponseHeaders(args: {
   scriptHash: string | null
   dropContentLength: boolean
   partitionCookies: boolean
+  allowFraming: boolean
 }): Headers {
-  const { headers, scriptHash, dropContentLength, partitionCookies } = args
-  const cookies = headers.getSetCookie()
+  const { headers, scriptHash, dropContentLength, partitionCookies, allowFraming } = args
   const next = new Headers(headers)
+  if (!allowFraming) {
+    next.set('cache-control', NO_STORE)
+    return next
+  }
+  const cookies = headers.getSetCookie()
   next.delete('x-frame-options')
   next.delete('set-cookie')
   for (const cookie of cookies) {

@@ -15,8 +15,22 @@ const RADIUS = z.number().nonnegative().optional()
 
 const TARGET = { id: z.string().min(1).optional() }
 
+const HISTORY = z
+  .object({
+    entries: z.array(URL).min(1),
+    index: z.number().int().min(0),
+  })
+  .refine((history) => history.index < history.entries.length, 'index names a history entry')
+
 export const paneCommandSchema = z.discriminatedUnion('kind', [
-  z.object({ ...TARGET, kind: z.literal('show'), url: URL, rect: RECT, radius: RADIUS }),
+  z.object({
+    ...TARGET,
+    kind: z.literal('show'),
+    url: URL,
+    rect: RECT,
+    radius: RADIUS,
+    history: HISTORY.optional(),
+  }),
   z.object({ ...TARGET, kind: z.literal('hide') }),
   z.object({ ...TARGET, kind: z.literal('setRect'), rect: RECT, radius: RADIUS }),
   z.object({ ...TARGET, kind: z.literal('navigate'), url: URL }),
@@ -24,6 +38,10 @@ export const paneCommandSchema = z.discriminatedUnion('kind', [
   z.object({ ...TARGET, kind: z.literal('forward') }),
   z.object({ ...TARGET, kind: z.literal('reload') }),
   z.object({ ...TARGET, kind: z.literal('stop') }),
+  z.object({ ...TARGET, kind: z.literal('focus') }),
+  z.object({ ...TARGET, kind: z.literal('close') }),
+  z.object({ kind: z.literal('closeSession'), sessionId: z.string().min(1).max(200) }),
+  z.object({ kind: z.literal('overlay'), open: z.boolean() }),
   z.object({ ...TARGET, kind: z.literal('setObscured'), obscured: z.boolean() }),
 ])
 

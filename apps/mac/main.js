@@ -1,12 +1,14 @@
 import { join, resolve } from 'node:path'
 
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BaseWindow, dialog, ipcMain, View } from 'electron'
 import { Notification, pushNotifications, session as electronSession } from 'electron'
 // electron-updater ships CommonJS and builds `autoUpdater` behind a getter, so it is read here
 // rather than destructured by the ESM loader.
 import electronUpdater from 'electron-updater'
 
+import { createAppWindow, windowOf } from './app-window.js'
 import { createApnsBridge, sessionIdOfLaunchInfo, userInfoOfLaunchInfo } from './apns.js'
+import { BROWSER_PROFILE_PARTITION, PANE_COMMAND, createBrowserRuntime } from './browser-runtime.js'
 import {
   createDeepLinkOpener,
   deepLinkOf,
@@ -28,8 +30,8 @@ import {
   createSessionOpener,
   revealWindow,
 } from './notification-clicks.js'
-import { createPaneView } from './pane-create.js'
-import { createPaneRegistry } from './panes.js'
+import { applyPanePermissions } from './pane-permissions.js'
+import { createWindowLayers } from './window-layers.js'
 import { createPageNavigation } from './page-navigation.js'
 import { createBinaryUpdater, createDesktopUpdates } from './updates.js'
 import {
@@ -42,9 +44,6 @@ import {
 
 const FULLSCREEN_STATE = 'atlas-desktop:fullscreen'
 const FULLSCREEN_QUERY = 'atlas-desktop:is-fullscreen'
-const PANE_NAVIGATED = 'atlas-desktop:pane-navigated'
-const PANE_TITLED = 'atlas-desktop:pane-titled'
-const PANE_PARTITION = 'persist:spike'
 const WINDOW_WIDTH = 1280
 const WINDOW_HEIGHT = 820
 const navigation = createPageNavigation({ ipcMain, log: (line) => console.error(line) })
@@ -54,6 +53,15 @@ const desktopSecret = process.env.ATLAS_SECRET ?? crypto.randomUUID()
 
 const hostTrust = createHostTrust({ sessionOf: () => electronSession.defaultSession })
 
+const browser = createBrowserRuntime({
+  windowNow: () => windowNow(),
+  windowOf: (contents) => windowOf(contents),
+  reveal: (win) => revealWindow({ app, win }),
+})
+const panes = browser.panes
+
+ipcMain.handle(PANE_COMMAND, (event, request) => browser.handleCommand(event.sender, request))
+
 const apns = createApnsBridge({
   secret: desktopSecret,
   notifications: Notification,
@@ -61,20 +69,18 @@ const apns = createApnsBridge({
 })
 
 ipcMain.on(FULLSCREEN_QUERY, (event) => {
-  event.returnValue = BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false
+  event.returnValue = windowOf(event.sender)?.isFullScreen() ?? false
 })
 
 ipcMain.on(
   FOCUS_WINDOW_CHANNEL,
-  createFocusHandler({ app, windowOf: (contents) => BrowserWindow.fromWebContents(contents) }),
+  createFocusHandler({ app, windowOf: (contents) => windowOf(contents) ?? null }),
 )
 
 async function createWindow({ sessionId, path } = {}) {
-  const win = new BrowserWindow({
+  const win = createAppWindow({
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
-    resizable: true,
-    titleBarStyle: 'hiddenInset',
     webPreferences: {
       preload: join(import.meta.dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -98,19 +104,9 @@ async function createWindow({ sessionId, path } = {}) {
   })
   attachContextMenu({ win, contents: win.webContents })
 
-  const panes = createPaneRegistry({
-    create: () => createPaneView({ win, partition: PANE_PARTITION }),
-    release: ({ cover, view }) => {
-      if (!win.isDestroyed()) win.contentView.removeChildView(cover)
-      if (!view.webContents.isDestroyed()) view.webContents.close()
-    },
-    onNavigate: (report) => {
-      if (!win.isDestroyed()) win.webContents.send(PANE_NAVIGATED, report)
-    },
-    onTitle: (report) => {
-      if (!win.isDestroyed()) win.webContents.send(PANE_TITLED, report)
-    },
-  })
+  const layers = createWindowLayers({ win, View })
+  browser.attachWindow(win)
+  panes.attach({ win, layers })
 
   const script = resolveHostScript({
     env: process.env,
@@ -174,14 +170,16 @@ async function createWindow({ sessionId, path } = {}) {
     binary,
   })
 
-  session = await startDesktopServer({ panes, updates })
+  session = await startDesktopServer({ panes, updates, secret: desktopSecret })
 
   win.on('closed', () => {
     payloads.stop()
     binary.stop()
     void host?.stop()
     session.server.close()
-    panes.destroy()
+    browser.detachWindow(win)
+    panes.detach(win)
+    layers.destroy()
   })
 
   try {
@@ -213,7 +211,24 @@ async function createWindow({ sessionId, path } = {}) {
 
 let launchSessionId
 
-const windowNow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+const windowNow = () => BaseWindow.getFocusedWindow() ?? BaseWindow.getAllWindows()[0]
+
+const requestPanePermission = async ({ origin, permission }) => {
+  const win = windowNow()
+  const options = {
+    type: 'question',
+    buttons: ['Block', 'Allow'],
+    defaultId: 0,
+    cancelId: 0,
+    message: `Allow ${permission} access for ${origin}?`,
+    detail: 'This website runs in the browser panel. Blocking leaves the page usable without it.',
+  }
+  const answer =
+    win === undefined
+      ? await dialog.showMessageBox(options)
+      : await dialog.showMessageBox(win, options)
+  return answer.response === 1
+}
 
 const openDeepLink = createDeepLinkOpener({
   windowNow,
@@ -253,6 +268,10 @@ const clicks = createClickWatcher({
 })
 
 app.whenReady().then(async () => {
+  applyPanePermissions({
+    session: electronSession.fromPartition(BROWSER_PROFILE_PARTITION),
+    requestPermission: requestPanePermission,
+  })
   if (app.isPackaged) {
     void apns.start()
     void clicks.start({ pushes: pushNotifications, app })
@@ -263,11 +282,14 @@ app.whenReady().then(async () => {
   for (const link of launch.replay) openDeepLink(link)
   await created
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) void createWindow()
+    if (BaseWindow.getAllWindows().length === 0) void createWindow()
   })
 })
 
-app.on('before-quit', () => electronSession.defaultSession.flushStorageData())
+app.on('before-quit', () => {
+  electronSession.defaultSession.flushStorageData()
+  panes.destroy()
+})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

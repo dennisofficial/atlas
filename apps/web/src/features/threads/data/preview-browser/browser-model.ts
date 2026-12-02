@@ -1,3 +1,5 @@
+import type { BrowserTabState } from '@dltech/atlas-protocol'
+import { MAX_BROWSER_HISTORY } from '@dltech/atlas-protocol'
 import { EViewportKind, type Viewport } from '@dltech/atlas-ui/ai/preview-browser'
 
 import { parseWebUrl } from './web-url'
@@ -6,14 +8,11 @@ export { EViewportKind, type Viewport }
 
 export const NEW_TAB_URL = 'atlas://new-tab'
 
-export const MAX_HISTORY = 50
+export const MAX_HISTORY = MAX_BROWSER_HISTORY
 
 export type FrameLoad = { url: string; seq: number }
 
-export type BrowserTab = {
-  id: string
-  history: string[]
-  index: number
+export type BrowserTab = Omit<BrowserTabState, 'load' | 'sleptAt' | 'title' | 'viewport'> & {
   load: FrameLoad
   sleptAt: number | undefined
   viewport: Viewport
@@ -53,13 +52,26 @@ export function activeTabOf(state: BrowserState): BrowserTab | undefined {
   return state.tabs.find((tab) => tab.id === state.activeId)
 }
 
-export function openTab(args: { state: BrowserState; url?: string }): BrowserState {
-  const { state, url = NEW_TAB_URL } = args
-  const tab = tabOf({ id: state.nextId, url })
+const nextFreeId = (args: { tabs: BrowserTab[]; nextId: number }): number => {
+  let nextId = args.nextId
+  while (args.tabs.some((tab) => tab.id === `tab-${nextId}`)) nextId += 1
+  return nextId
+}
+
+const inserted = (args: { state: BrowserState; tab: BrowserTab }): BrowserState => {
+  const { state, tab } = args
   const at = state.tabs.findIndex((candidate) => candidate.id === state.activeId)
   const tabs = [...state.tabs]
   tabs.splice(at < 0 ? tabs.length : at + 1, 0, tab)
-  return { tabs, activeId: tab.id, nextId: state.nextId + 1 }
+  return { tabs, activeId: tab.id, nextId: nextFreeId({ tabs, nextId: state.nextId }) }
+}
+
+export function openTab(args: { state: BrowserState; url?: string; id?: string }): BrowserState {
+  const { state, url = NEW_TAB_URL, id } = args
+  if (id !== undefined && state.tabs.some((tab) => tab.id === id)) return activateTab({ state, id })
+  const fresh = tabOf({ id: state.nextId, url })
+  const tab = id === undefined ? fresh : { ...fresh, id }
+  return inserted({ state, tab })
 }
 
 export function closeTab(args: { state: BrowserState; id: string }): BrowserState {
@@ -83,7 +95,14 @@ export function updateTab(args: {
   change: (tab: BrowserTab) => BrowserTab
 }): BrowserState {
   const { state, id, change } = args
-  return { ...state, tabs: state.tabs.map((tab) => (tab.id === id ? change(tab) : tab)) }
+  const at = state.tabs.findIndex((tab) => tab.id === id)
+  const current = state.tabs[at]
+  if (current === undefined) return state
+  const next = change(current)
+  if (next === current) return state
+  const tabs = [...state.tabs]
+  tabs[at] = next
+  return { ...state, tabs }
 }
 
 const comparableOf = (url: string): string | null => {
@@ -142,10 +161,46 @@ export function titled(args: { tab: BrowserTab; title: string }): BrowserTab {
   return tab.title === title ? tab : { ...tab, title }
 }
 
-export const withViewport = (args: { tab: BrowserTab; viewport: Viewport }): BrowserTab => ({
-  ...args.tab,
-  viewport: args.viewport,
-})
+export const withViewport = (args: { tab: BrowserTab; viewport: Viewport }): BrowserTab => {
+  const { tab, viewport } = args
+  const held = tab.viewport
+  const unchanged =
+    held.kind === viewport.kind &&
+    (viewport.kind === EViewportKind.Full ||
+      (held.kind === EViewportKind.Fixed &&
+        held.width === viewport.width &&
+        held.height === viewport.height))
+  return unchanged ? tab : { ...tab, viewport }
+}
+
+const HALF_HISTORY = Math.floor((MAX_HISTORY - 1) / 2)
+
+const boundedHistory = (args: {
+  entries: string[]
+  index: number
+}): { entries: string[]; index: number } => {
+  const { entries } = args
+  const index = Math.min(Math.max(args.index, 0), entries.length - 1)
+  if (entries.length <= MAX_HISTORY) return { entries, index }
+  const start = Math.min(Math.max(index - HALF_HISTORY, 0), entries.length - MAX_HISTORY)
+  return { entries: entries.slice(start, start + MAX_HISTORY), index: index - start }
+}
+
+export function withNativeHistory(args: {
+  tab: BrowserTab
+  history: { entries: string[]; index: number }
+  title?: string
+}): BrowserTab {
+  const { tab, title } = args
+  if (args.history.entries.length === 0) return tab
+  const { entries: history, index } = boundedHistory(args.history)
+  const retitled = title === undefined ? tab : titled({ tab, title })
+  const unchanged =
+    index === retitled.index &&
+    history.length === retitled.history.length &&
+    history.every((url, at) => url === retitled.history[at])
+  return unchanged ? retitled : { ...retitled, history, index }
+}
 
 export const openPageCount = (state: BrowserState): number =>
   state.tabs.filter((tab) => currentUrlOf(tab) !== NEW_TAB_URL).length

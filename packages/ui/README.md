@@ -68,6 +68,10 @@ The package ships TypeScript source with no build step.
 - `brandOfProvider(providerId)`: the brand of a model provider, or `undefined` when it has none.
   Both the web and the native surface read the mark from here.
 
+### Embed a browser viewport
+
+`ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action.
+
 ### Compose an AI pattern
 
 - `ai/message`, `ai/message-response`, `ai/tool`, `ai/reasoning`, `ai/chain-of-thought`.

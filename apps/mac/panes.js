@@ -1,115 +1,115 @@
+import { paneTargetOf, sessionIdOfPane } from './pane-command.js'
+import { validHistory } from './pane-history.js'
+import { loadInto, restoreEntry, retryInto, stopInto } from './pane-load.js'
+import { windowOpenHandlerOf } from './pane-popups.js'
+import { stateEventOf } from './pane-state.js'
 import { placePane, showPane } from './pane-view.js'
-
-const DEFAULT_PANE_ID = 'default'
-
-// One view per preview tab, kept alive for as long as the target exists: switching a session or a
-// tab is a visibility change, never a reload. The cap is memory, not policy — past it the least
-// recently shown view is destroyed, which is the only way a tab ever loses its page.
-export const PANE_TARGET_LIMIT = 20
-
-const ERR_ABORTED = -3
-
-export function paneTargetOf(command) {
-  return typeof command.id === 'string' && command.id !== '' ? command.id : DEFAULT_PANE_ID
-}
-
-function validRect(rect) {
-  return (
-    typeof rect === 'object' &&
-    rect !== null &&
-    ['x', 'y', 'width', 'height'].every((key) => typeof rect[key] === 'number')
-  )
-}
-
-function validRadius(radius) {
-  return radius === undefined || (typeof radius === 'number' && radius >= 0)
-}
-
-export function validCommand(command) {
-  if (typeof command !== 'object' || command === null) return false
-  if (command.id !== undefined && typeof command.id !== 'string') return false
-  switch (command.kind) {
-    case 'show':
-      return (
-        typeof command.url === 'string' && validRect(command.rect) && validRadius(command.radius)
-      )
-    case 'hide':
-    case 'back':
-    case 'forward':
-    case 'reload':
-    case 'stop':
-      return true
-    case 'setRect':
-      return validRect(command.rect) && validRadius(command.radius)
-    case 'navigate':
-      return typeof command.url === 'string'
-    case 'setObscured':
-      return typeof command.obscured === 'boolean'
-    default:
-      return false
-  }
-}
-
-function loadInto({ entry, url }) {
-  entry.requested = url
-  entry.pane.view.webContents.loadURL(url).catch((error) => {
-    console.error(`[pane] ${url} did not load`, error)
-  })
-}
-
-function watchNavigation({ entry, onNavigate, onTitle }) {
-  const { id } = entry
-  const { webContents } = entry.pane.view
-  // A page redirects and follows its own links, so what the view was last asked for is not where it
-  // is now: `show` has to know the address it actually committed or it reloads the page on every
-  // tab switch. Every committed navigation moves the view, so it moves what it was asked for too.
-  const followed = (url) => {
-    entry.requested = url
-    onNavigate({ id, url })
-  }
-  webContents.on('did-navigate', (_event, url) => followed(url))
-  webContents.on('did-fail-load', (_event, errorCode, errorDescription, failedUrl, isMainFrame) => {
-    if (!isMainFrame || errorCode === ERR_ABORTED) return
-    console.error(`[pane] ${failedUrl} answered ${errorCode} ${errorDescription}`)
-    // The view keeps whatever it was showing, so tell the interface where it actually is instead of
-    // leaving an address bar that names a page nobody can see.
-    const at = webContents.getURL()
-    if (at !== '') followed(at)
-  })
-  webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
-    if (isMainFrame) followed(url)
-  })
-  webContents.on('page-title-updated', (_event, title) => onTitle({ id, title }))
-}
+import { watchPane } from './pane-watch.js'
 
 export function createPaneRegistry({
   create,
+  createPopup,
   release,
-  limit = PANE_TARGET_LIMIT,
+  emit = () => undefined,
   onNavigate = () => undefined,
   onTitle = () => undefined,
+  focusWindow = () => undefined,
 }) {
   const held = new Map()
-  let clock = 0
+  let presentation
+  let shownId
 
-  const trim = () => {
-    while (held.size > limit) {
-      let victim
-      for (const entry of held.values()) {
-        if (victim === undefined || entry.shownAt < victim.shownAt) victim = entry
-      }
-      if (victim === undefined) return
-      held.delete(victim.id)
-      release(victim.pane)
-    }
+  const isCurrent = (entry) => held.get(entry.id) === entry
+
+  const publish = (entry) => {
+    if (entry === undefined) return
+    if (entry.pane.view.webContents.isDestroyed()) return
+    emit(stateEventOf({ entry }))
   }
 
-  const createFor = (id) => {
-    const entry = { id, pane: create(id), shownAt: ++clock, requested: undefined }
-    watchNavigation({ entry, onNavigate, onTitle })
+  const attachEntry = (entry) => {
+    if (presentation === undefined) return
+    entry.layers = presentation.layers
+    presentation.layers.addCover({
+      id: entry.id,
+      view: entry.pane.cover,
+      contents: entry.pane.view.webContents,
+    })
+  }
+
+  const detachEntry = (entry) => {
+    const layers = entry.layers
+    if (layers === undefined) return
+    entry.layers = undefined
+    if (presentation?.win.isDestroyed()) return
+    layers.removeCover(entry.id)
+  }
+
+  const forget = (entry, kind = 'closed') => {
+    if (!isCurrent(entry)) return false
+    held.delete(entry.id)
+    detachEntry(entry)
+    emit({ kind, id: entry.id })
+    return true
+  }
+
+  const adopt = ({ id, openerId, pane }) => {
+    const entry = {
+      id,
+      openerId,
+      pane,
+      requested: undefined,
+      loading: false,
+      error: null,
+      crashed: false,
+    }
     held.set(id, entry)
-    trim()
-    return held.get(id) ?? entry
+    watchPane({
+      entry,
+      publish,
+      onNavigate,
+      onTitle,
+      forget,
+      openHandler: windowOpenHandlerOf({ entry, createPopup, adopt, emit, publish }),
+    })
+    attachEntry(entry)
+    return entry
+  }
+
+  const closeEntry = (id, kind) => {
+    const entry = held.get(id)
+    if (entry === undefined) return false
+    forget(entry, kind)
+    release(entry.pane)
+    return true
+  }
+
+  const closeSession = (sessionId) => {
+    let closed = false
+    for (const id of [...held.keys()]) {
+      if (sessionIdOfPane(id) !== sessionId) continue
+      closed = closeEntry(id, 'discarded') || closed
+    }
+    return closed
+  }
+
+  const showEntry = (command) => {
+    const id = paneTargetOf(command)
+    const known = held.get(id)
+    const entry = known ?? adopt({ id, pane: create(id) })
+    const current = () => isCurrent(entry)
+    if (known === undefined && validHistory(command.history)) {
+      entry.requested = command.url
+      restoreEntry({ entry, history: command.history, publish, isCurrent: current })
+    } else if (entry.requested !== command.url) {
+      loadInto({ entry, url: command.url, publish, isCurrent: current })
+    }
+    placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
+    showPane({ pane: entry.pane, visible: true })
+    shownId = id
+    entry.layers?.setActive?.(id)
+    publish(entry)
+    return true
   }
 
   const show = (command) => {
@@ -117,20 +117,11 @@ export function createPaneRegistry({
     for (const [otherId, other] of held) {
       if (otherId !== id) showPane({ pane: other.pane, visible: false })
     }
-    const entry = held.get(id) ?? createFor(id)
-    if (entry.requested !== command.url) loadInto({ entry, url: command.url })
-    placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
-    showPane({ pane: entry.pane, visible: true })
-    entry.shownAt = ++clock
+    return showEntry(command)
   }
 
-  const apply = (command) => {
-    if (command.kind === 'show') {
-      show(command)
-      return
-    }
-    const entry = held.get(paneTargetOf(command))
-    if (entry === undefined) return
+  const applyToEntry = (entry, command) => {
+    const { webContents } = entry.pane.view
     switch (command.kind) {
       case 'hide':
         showPane({ pane: entry.pane, visible: false })
@@ -139,33 +130,81 @@ export function createPaneRegistry({
         placePane({ pane: entry.pane, rect: command.rect, radius: command.radius })
         break
       case 'navigate':
-        loadInto({ entry, url: command.url })
+        loadInto({ entry, url: command.url, publish, isCurrent: () => isCurrent(entry) })
         break
       case 'back':
-        entry.pane.view.webContents.navigationHistory.goBack()
+        if (!webContents.navigationHistory.canGoBack()) break
+        entry.loading = true
+        publish(entry)
+        webContents.navigationHistory.goBack()
         break
       case 'forward':
-        entry.pane.view.webContents.navigationHistory.goForward()
+        if (!webContents.navigationHistory.canGoForward()) break
+        entry.loading = true
+        publish(entry)
+        webContents.navigationHistory.goForward()
         break
       case 'reload':
-        entry.pane.view.webContents.reload()
+        retryInto({ entry, publish, isCurrent: () => isCurrent(entry) })
         break
       case 'stop':
-        entry.pane.view.webContents.stop()
+        stopInto({ entry, publish })
+        break
+      case 'focus':
+        webContents.focus()
         break
       case 'setObscured':
-        showPane({ pane: entry.pane, visible: !command.obscured })
+        presentation?.layers.setOverlay(command.obscured)
         break
     }
+  }
+
+  const apply = (command, { win } = {}) => {
+    if (command.kind === 'closeSession') return closeSession(command.sessionId)
+    if (command.kind === 'overlay') {
+      presentation?.layers.setOverlay(command.open)
+      return true
+    }
+    if (command.kind === 'show') {
+      if (win !== undefined && presentation !== undefined && presentation.win !== win) {
+        focusWindow(presentation.win)
+        return false
+      }
+      return show(command)
+    }
+    const entry = held.get(paneTargetOf(command))
+    if (command.kind === 'close') return closeEntry(paneTargetOf(command), 'closed')
+    if (entry === undefined) return false
+    applyToEntry(entry, command)
+    return true
   }
 
   return {
     apply,
     size: () => held.size,
     ids: () => [...held.keys()],
+    has: (id) => held.has(id),
+    attach: ({ win, layers }) => {
+      if (presentation !== undefined && presentation.win !== win) {
+        for (const entry of held.values()) detachEntry(entry)
+      }
+      presentation = { win, layers }
+      for (const entry of held.values()) attachEntry(entry)
+      publish(held.get(shownId))
+    },
+    detach: (win) => {
+      if (presentation === undefined) return
+      if (win !== undefined && presentation.win !== win) return
+      for (const entry of held.values()) detachEntry(entry)
+      presentation = undefined
+    },
     destroy: () => {
-      for (const entry of held.values()) release(entry.pane)
+      for (const entry of held.values()) {
+        detachEntry(entry)
+        release(entry.pane)
+      }
       held.clear()
+      presentation = undefined
     },
   }
 }

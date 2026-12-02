@@ -36,6 +36,7 @@ export function useFrameReports(): (frame: FrameSpec) => (iframe: HTMLIFrameElem
       })
       updatePreviewBrowser({
         threadId: target.threadId,
+        observed: true,
         change: ({ state }) =>
           reportedState({ state, tabId: target.tabId, url: message.url, title: message.title }),
       })

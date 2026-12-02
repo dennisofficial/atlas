@@ -1,0 +1,239 @@
+import { describe, expect, test } from 'bun:test'
+
+import { createWindowLayers } from '../window-layers.js'
+
+class FakeView {
+  constructor(webContents = { focus: () => undefined }) {
+    this.webContents = webContents
+    this.bounds = undefined
+    this.background = []
+  }
+
+  setBounds(bounds) {
+    this.bounds = bounds
+  }
+
+  setBackgroundColor(color) {
+    this.background.push(color)
+  }
+}
+
+const fakeWindow = ({ width = 1280, height = 820, origin = { x: 0, y: 0 } } = {}) => {
+  const listeners = new Map()
+  const content = {
+    children: [],
+    addChildView(view) {
+      const at = this.children.indexOf(view)
+      if (at !== -1) this.children.splice(at, 1)
+      this.children.push(view)
+    },
+    removeChildView(view) {
+      const at = this.children.indexOf(view)
+      if (at !== -1) this.children.splice(at, 1)
+    },
+  }
+  const win = {
+    contentView: content,
+    size: { width, height },
+    origin,
+    getContentBounds: () => ({
+      x: win.origin.x,
+      y: win.origin.y,
+      width: win.size.width,
+      height: win.size.height,
+    }),
+    on: (event, handler) => listeners.set(event, handler),
+    off: (event, handler) => {
+      if (listeners.get(event) === handler) listeners.delete(event)
+    },
+    emit: (event) => listeners.get(event)?.(),
+    listenerCount: () => listeners.size,
+  }
+  return { win, content, listeners }
+}
+
+const expectStack = (content, views) =>
+  expect(content.children.map((view) => views.indexOf(view))).toEqual(views.map((_, at) => at))
+
+const focused = () => {
+  const calls = []
+  return { calls, webContents: { focus: () => calls.push('focus') } }
+}
+
+const setup = () => {
+  const { win, content } = fakeWindow()
+  const hostFocus = focused()
+  const host = new FakeView(hostFocus.webContents)
+  content.addChildView(host)
+  const hostContents = { setBackgroundColor: () => undefined }
+  Object.defineProperty(hostContents, 'focus', { value: () => hostFocus.calls.push('host') })
+  host.webContents = hostContents
+  const layers = createWindowLayers({ win, View: FakeView })
+  return { win, content, host, layers, hostFocus }
+}
+
+describe('createWindowLayers', () => {
+  test('refuses a BrowserWindow whose host web contents is not a content view child', () => {
+    const { win } = fakeWindow()
+    expect(() => createWindowLayers({ win, View: FakeView })).toThrow(/BaseWindow/)
+  })
+
+  test('sizes and paints the React host before any browser tab exists', () => {
+    const { host, hostFocus, layers } = setup()
+    expect(host.bounds).toEqual({ x: 0, y: 0, width: 1280, height: 820 })
+    expect(host.background).toEqual(['#252525'])
+    expect(hostFocus.calls).toEqual([])
+    expect(layers.size()).toBe(0)
+  })
+
+  test('raises each cover without overwriting the measured pane bounds', () => {
+    const { win, content, host, layers } = setup()
+    const cover = new FakeView()
+    const paneBounds = { x: 512, y: 64, width: 704, height: 700 }
+    cover.setBounds(paneBounds)
+    layers.addCover({ id: 'pane:1', view: cover })
+    expectStack(content, [host, cover])
+    expect(cover.bounds).toEqual(paneBounds)
+    expect(host.bounds).toEqual({ x: 0, y: 0, width: 1280, height: 820 })
+    expect(win.listenerCount()).toBeGreaterThan(0)
+  })
+
+  test('puts the transparent host above every cover while an overlay is open', () => {
+    const { content, host, layers, hostFocus } = setup()
+    const first = new FakeView()
+    const second = new FakeView()
+    layers.addCover({ id: 'pane:1', view: first })
+    layers.addCover({ id: 'pane:2', view: second })
+    layers.setOverlay(true)
+    expectStack(content, [first, second, host])
+    expect(host.background).toEqual(['#252525', '#00000000'])
+    expect(hostFocus.calls).toEqual(['host'])
+    expect(layers.hasOverlay()).toBe(true)
+  })
+
+  test('returns the covers above the host and repaints it when the overlay closes', () => {
+    const { content, host, layers } = setup()
+    const coverFocus = focused()
+    const cover = new FakeView(coverFocus.webContents)
+    layers.addCover({ id: 'pane:1', view: cover })
+    layers.setOverlay(true)
+    layers.setOverlay(false)
+    expectStack(content, [host, cover])
+    expect(host.background).toEqual(['#252525', '#00000000', '#252525'])
+    expect(coverFocus.calls).toEqual(['focus'])
+  })
+
+  test('keeps an open overlay above a cover that arrives while it is open', () => {
+    const { content, host, layers } = setup()
+    const early = new FakeView()
+    const late = new FakeView()
+    layers.addCover({ id: 'pane:1', view: early })
+    layers.setOverlay(true)
+    layers.addCover({ id: 'pane:2', view: late })
+    expectStack(content, [early, late, host])
+  })
+
+  test('does not repaint or refocus when the overlay state repeats', () => {
+    const { host, layers, hostFocus } = setup()
+    const cover = new FakeView()
+    layers.addCover({ id: 'pane:1', view: cover })
+    layers.setOverlay(true)
+    layers.setOverlay(true)
+    expect(hostFocus.calls).toEqual(['host'])
+    expect(host.background).toEqual(['#252525', '#00000000'])
+  })
+
+  test('removes a cover from the window and returns focus to the pane below', () => {
+    const { content, host, layers } = setup()
+    const firstFocus = focused()
+    const lastFocus = focused()
+    const first = new FakeView(firstFocus.webContents)
+    const last = new FakeView(lastFocus.webContents)
+    layers.addCover({ id: 'pane:1', view: first })
+    layers.addCover({ id: 'pane:2', view: last })
+    layers.setOverlay(true)
+    layers.setOverlay(false)
+    firstFocus.calls.length = 0
+    lastFocus.calls.length = 0
+    layers.removeCover('pane:2')
+    expectStack(content, [host, first])
+    expect(lastFocus.calls).toEqual([])
+    expect(firstFocus.calls).toEqual(['focus'])
+    expect(layers.size()).toBe(1)
+  })
+
+  test('places views from the content origin when the window sits elsewhere on screen', () => {
+    const { win, content } = fakeWindow({ origin: { x: 140, y: 404 } })
+    const host = new FakeView()
+    content.addChildView(host)
+    const layers = createWindowLayers({ win, View: FakeView })
+    const cover = new FakeView()
+    layers.addCover({ id: 'pane:1', view: cover })
+    expect(host.bounds).toEqual({ x: 0, y: 0, width: 1280, height: 820 })
+    expect(cover.bounds).toBeUndefined()
+  })
+
+  test('keeps the host fitted on a window resize and inside fullscreen', () => {
+    const { win, host, layers } = setup()
+    const cover = new FakeView()
+    layers.addCover({ id: 'pane:1', view: cover })
+    win.size = { width: 1512, height: 900 }
+    win.emit('resize')
+    win.emit('enter-full-screen')
+    expect(host.bounds).toEqual({ x: 0, y: 0, width: 1512, height: 900 })
+    expect(cover.bounds).toBeUndefined()
+  })
+
+  test('restores focus to the active browser inside a plain cover', () => {
+    const { layers } = setup()
+    const first = focused()
+    const second = focused()
+    const firstCover = new FakeView()
+    const secondCover = new FakeView()
+    delete firstCover.webContents
+    delete secondCover.webContents
+    layers.addCover({ id: 'pane:1', view: firstCover, contents: first.webContents })
+    layers.addCover({ id: 'pane:2', view: secondCover, contents: second.webContents })
+    layers.setActive('pane:1')
+    layers.setOverlay(true)
+    layers.setOverlay(false)
+    expect(first.calls).toEqual(['focus'])
+    expect(second.calls).toEqual([])
+  })
+
+  test('restores the last input owner even when modal autofocus moves focus first', () => {
+    const { win, content } = fakeWindow()
+    const handlers = new Map()
+    const calls = []
+    const browser = {
+      on: (name, callback) => handlers.set(name, callback),
+      off: (name) => handlers.delete(name),
+      focus: () => calls.push('browser'),
+    }
+    const host = new FakeView({
+      focus: () => calls.push('host'),
+      isFocused: () => true,
+    })
+    content.addChildView(host)
+    const layers = createWindowLayers({ win, View: FakeView })
+    layers.addCover({ id: 'pane:1', view: new FakeView(), contents: browser })
+    handlers.get('before-mouse-event')({}, { type: 'mouseDown' })
+    layers.setOverlay(true)
+    layers.setOverlay(false)
+    expect(calls).toEqual(['host', 'browser'])
+    layers.destroy()
+    expect(handlers.size).toBe(0)
+  })
+
+  test('drops every cover, listener and the transparent host on destroy', () => {
+    const { win, content, host, layers } = setup()
+    const cover = new FakeView()
+    layers.addCover({ id: 'pane:1', view: cover })
+    layers.setOverlay(true)
+    layers.destroy()
+    expectStack(content, [host])
+    expect(win.listenerCount()).toBe(0)
+    expect(host.background).toEqual(['#252525', '#00000000', '#252525'])
+    expect(layers.hasOverlay()).toBe(false)
+  })
+})

@@ -91,4 +91,59 @@ describe('pane route', () => {
     expect(await handler(seen)(post({ kind: 'hide' }), '/desktop/other')).toBeUndefined()
     expect(seen).toEqual([])
   })
+
+  test('carries the saved history a reopened tab restores', async () => {
+    const seen: PaneCommand[] = []
+    const history = { entries: ['https://x.test/a', 'https://x.test/b'], index: 1 }
+    const response = await handler(seen)(
+      post({ kind: 'show', id: 'pane:s1:t1', url: 'https://x.test/b', rect, history }),
+      PANE_PATH,
+    )
+    expect(response?.status).toBe(200)
+    expect(seen).toEqual([
+      { kind: 'show', id: 'pane:s1:t1', url: 'https://x.test/b', rect, history },
+    ])
+  })
+
+  test('rejects a history index that names no entry', async () => {
+    const seen: PaneCommand[] = []
+    const response = await handler(seen)(
+      post({
+        kind: 'show',
+        url: 'https://x.test/a',
+        rect,
+        history: { entries: ['https://x.test/a'], index: 1 },
+      }),
+      PANE_PATH,
+    )
+    expect(response?.status).toBe(400)
+    expect(seen).toEqual([])
+  })
+
+  test('closes one tab and closes one session', async () => {
+    const seen: PaneCommand[] = []
+    await handler(seen)(post({ kind: 'close', id: 'pane:s1:t1' }), PANE_PATH)
+    await handler(seen)(post({ kind: 'closeSession', sessionId: 's1' }), PANE_PATH)
+    expect(seen).toEqual([
+      { kind: 'close', id: 'pane:s1:t1' },
+      { kind: 'closeSession', sessionId: 's1' },
+    ])
+  })
+
+  test('carries an overlay and a focus for the native composition', async () => {
+    const seen: PaneCommand[] = []
+    await handler(seen)(post({ kind: 'overlay', open: true }), PANE_PATH)
+    await handler(seen)(post({ kind: 'focus', id: 'pane:s1:t1' }), PANE_PATH)
+    expect(seen).toEqual([
+      { kind: 'overlay', open: true },
+      { kind: 'focus', id: 'pane:s1:t1' },
+    ])
+  })
+
+  test('rejects a close for a session it cannot name', async () => {
+    const seen: PaneCommand[] = []
+    const response = await handler(seen)(post({ kind: 'closeSession', sessionId: '' }), PANE_PATH)
+    expect(response?.status).toBe(400)
+    expect(seen).toEqual([])
+  })
 })
