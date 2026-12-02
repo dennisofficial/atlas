@@ -123,6 +123,29 @@ describe('changes.scan', () => {
     })
   })
 
+  it('diffs a named base from where the branch left the fetched remote, not the stale local branch', async () => {
+    const upstream = repoDir()
+    git(upstream, ['init', '-q', '-b', 'main'])
+    writeFileSync(join(upstream, 'readme.txt'), 'start\n')
+    commit(upstream, 'start')
+    const dir = repoDir()
+    execFileSync('git', ['clone', '-q', upstream, dir])
+
+    writeFileSync(join(upstream, 'merged.txt'), 'someone else\n')
+    commit(upstream, 'merged before the branch')
+    git(dir, ['fetch', '-q', 'origin'])
+    git(dir, ['checkout', '-q', '-b', 'feature', 'origin/main'])
+    writeFileSync(join(dir, 'own.txt'), 'mine\n')
+    commit(dir, 'own')
+    writeFileSync(join(upstream, 'later.txt'), 'merged after the branch\n')
+    commit(upstream, 'merged after the branch')
+    git(dir, ['fetch', '-q', 'origin'])
+
+    const manifest = await scan({ repoPath: dir, base: 'main' })
+    expect(manifest.files.map((file) => file.path)).toEqual(['own.txt'])
+    expect(manifest.base).toBe(git(dir, ['rev-parse', 'HEAD~1']).trim())
+  })
+
   it('hashes a symlink by its target and leaves a submodule without sides', async () => {
     const dir = repoDir()
     git(dir, ['init', '-q', '-b', 'main'])
