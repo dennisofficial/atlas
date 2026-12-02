@@ -27,7 +27,7 @@ const DETAILS: Record<ESessionHeaderLayout, string> = {
   [ESessionHeaderLayout.Inline]:
     "Centred in UIKit's title slot, with Sessions inside the pill, so it can sit under the status cluster.",
   [ESessionHeaderLayout.Stretched]:
-    "Centred in UIKit's title slot and filling the title box, so it can run under the status cluster.",
+    "UIKit's title slot, stretched across the bar and inset from the reported room, so it ends before Details and the status cluster.",
   [ESessionHeaderLayout.Measured]:
     'Folded or landscape: a leading pill sized from the reported room. Open portrait: a stretched pill inset to end before Details and the status cluster.',
 }
