@@ -10,6 +10,7 @@ import {
   type ISandboxOwner,
   type ISandboxSize,
   sandboxSourcesOf,
+  sandboxTypeSourceOf,
   sizeKeyOf,
   sizeValueToSave,
 } from '@dltech/atlas-client/settings'
@@ -17,7 +18,6 @@ import { ESandboxType } from '@dltech/atlas-core'
 import { AGENT37_SIZE_OPTIONS, type LayeredSettingLayer } from '@dltech/atlas-wire/web'
 
 import { ChoiceSection, EChoiceControl } from './choice-section'
-import { sandboxTypeSourceOf } from './sandbox-type-sources'
 
 const sandboxTypeOfKey = (key: string): ESandboxType =>
   key === ESandboxType.Performance ? ESandboxType.Performance : ESandboxType.Vm

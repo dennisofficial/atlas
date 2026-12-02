@@ -123,7 +123,6 @@ describe('the new-session screen', () => {
           projectId: 'project-1',
           model: 'anthropic/claude-opus-5-5',
           effort: 'medium',
-          sandboxType: ESandboxType.Vm,
           firstMessage: { text: 'hello' },
         },
       ])
@@ -132,7 +131,7 @@ describe('the new-session screen', () => {
     }
   })
 
-  test("the project's performance default reaches the header and the create", async () => {
+  test('the project performance default reaches the header and is left to the server', async () => {
     const mounted = await mount({
       launch: launchOf('anthropic/claude-opus-5-5'),
       git: gitOf('git@github.com:a/b.git'),
@@ -151,7 +150,7 @@ describe('the new-session screen', () => {
 
       await frameShowing({ setup: mounted.setup, text: 'session-made', within: WITHIN })
 
-      expect(mounted.client()?.calls.createSession[0]?.sandboxType).toBe(ESandboxType.Performance)
+      expect(mounted.client()?.calls.createSession[0]?.sandboxType).toBeUndefined()
     } finally {
       await teardown(mounted.setup)
     }
@@ -195,6 +194,7 @@ describe('the new-session screen', () => {
 
       mounted.setup.mockInput.pressKey('n', { ctrl: true })
       await frameShowing({ setup: mounted.setup, text: 'new session', within: WITHIN })
+      await frameShowing({ setup: mounted.setup, text: 'ctrl+e Default', within: WITHIN })
 
       await mounted.setup.mockInput.typeText('hello')
       mounted.setup.mockInput.pressEnter()
@@ -219,6 +219,46 @@ describe('the new-session screen', () => {
         { name: 'such', repo: 'no/such', baseBranch: 'main', additionalRepos: [] },
       ])
       expect(calls?.createSession[0]?.projectId).toBe('project-1')
+      expect(calls?.createSession[0]?.sandboxType).toBeUndefined()
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
+
+  test('a project picked in the drawer shows the project default and sends nothing', async () => {
+    const mounted = await mount({
+      launch: launchOf(null),
+      git: gitOf(null),
+      projects: [PROJECT],
+    })
+
+    try {
+      mounted.client()?.pushCreated({ sessionId: 'session-made', mainThreadId: 'thread-1' })
+
+      mounted.setup.mockInput.pressKey('n', { ctrl: true })
+      await frameShowing({ setup: mounted.setup, text: 'ctrl+e Default', within: WITHIN })
+
+      await mounted.setup.mockInput.typeText('hello')
+      mounted.setup.mockInput.pressEnter()
+
+      await frameShowing({
+        setup: mounted.setup,
+        text: 'RUN THIS THREAD IN A PROJECT',
+        within: WITHIN,
+      })
+      mounted.setup.mockInput.pressEnter()
+
+      await frameWhen({
+        setup: mounted.setup,
+        holds: () => (mounted.client()?.calls.createSession.length ?? 0) === 1,
+        describe: 'the session to be created',
+        within: WITHIN,
+      })
+      await frameShowing({ setup: mounted.setup, text: 'session-made', within: WITHIN })
+
+      const calls = mounted.client()?.calls
+      expect(calls?.createSession[0]?.projectId).toBe(PROJECT.id)
+      expect(calls?.createSession[0]?.sandboxType).toBeUndefined()
     } finally {
       await teardown(mounted.setup)
     }

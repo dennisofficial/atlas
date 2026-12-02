@@ -2,9 +2,6 @@
 
 import { ESandboxType } from '@dltech/atlas-core'
 import {
-  inheritedSandboxTypeOf,
-  ownSandboxTypeOf,
-  ownValuesOf,
   SANDBOX_DISK_DESCRIPTION,
   SANDBOX_DISK_OPTIONS,
   SANDBOX_DISK_TITLE,
@@ -14,6 +11,7 @@ import {
   SANDBOX_TYPE_OPTIONS,
   SANDBOX_TYPE_TITLE,
   sandboxSourcesOf,
+  sandboxTypeSourceOf,
   sizeKeyOf,
   sizeValueToSave,
   type ISandboxOwner,
@@ -23,7 +21,6 @@ import { AGENT37_SIZE_OPTIONS, type LayeredSettingLayer } from '@dltech/atlas-wi
 
 import { EChoiceControl } from '../../layout/choice-control'
 import { LayeredChoiceSection } from './layered-choice-section'
-import { sandboxTypeSourceOf } from './sandbox-type-source'
 
 const sandboxTypeOfKey = (key: string): ESandboxType =>
   key === ESandboxType.Performance ? ESandboxType.Performance : ESandboxType.Vm
@@ -42,7 +39,7 @@ export function LayeredSandboxSections({
   onSaveType: (type: ESandboxType | null) => Promise<unknown>
 }) {
   const sources = sandboxSourcesOf({ layers, own })
-  const ownType = ownSandboxTypeOf(ownValuesOf({ layers, own: own.layer }))
+  const type = sandboxTypeSourceOf({ layers, own })
   return (
     <>
       <LayeredChoiceSection
@@ -51,9 +48,9 @@ export function LayeredSandboxSections({
         controlLabel="Sandbox instance type"
         kind={EChoiceControl.Segmented}
         options={SANDBOX_TYPE_OPTIONS}
-        savedKey={ownType === null ? null : ownType}
-        inheritedKey={inheritedSandboxTypeOf({ layers, own: own.layer })}
-        source={sandboxTypeSourceOf({ layers, own: own.layer })}
+        savedKey={type.ownType}
+        inheritedKey={type.inherited}
+        source={type.source}
         onSave={(key) => onSaveType(key === null ? null : sandboxTypeOfKey(key))}
       />
       <LayeredChoiceSection

@@ -11,7 +11,6 @@ import {
   SANDBOX_TYPE_OPTIONS,
   SANDBOX_TYPE_TITLE,
   sandboxOfValues,
-  sandboxTypeSettingValuesOf,
   savedDiskValueOf,
   savedSizeValueOf,
   sizeSettingChangesOf,
@@ -42,11 +41,10 @@ export default function SandboxScreen() {
         savedKey={savedType}
         inheritedKey={DEFAULT_SANDBOX_TYPE}
         onSave={(selected) =>
-          settings.save(
-            sandboxTypeSettingValuesOf(
+          settings.save({
+            'sandbox.type':
               selected === ESandboxType.Performance ? ESandboxType.Performance : ESandboxType.Vm,
-            ),
-          )
+          })
         }
       />
       <ChoiceSection

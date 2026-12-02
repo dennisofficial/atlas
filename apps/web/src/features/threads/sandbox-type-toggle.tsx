@@ -3,7 +3,12 @@
 import { FlameIcon } from 'lucide-react'
 
 import { ESandboxType } from '@dltech/atlas-core'
-import { sandboxTypeHintOf, sandboxTypeLabelOf } from '@dltech/atlas-client/settings'
+import {
+  SANDBOX_TYPE_DEFAULT_HINT,
+  SANDBOX_TYPE_DEFAULT_LABEL,
+  sandboxTypeHintOf,
+  sandboxTypeLabelOf,
+} from '@dltech/atlas-client/settings'
 import { InputGroupButton } from '@dltech/atlas-ui/components/input-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@dltech/atlas-ui/components/tooltip'
 
@@ -11,11 +16,12 @@ export function SandboxTypeToggle({
   type,
   onToggle,
 }: {
-  type: ESandboxType
+  type: ESandboxType | undefined
   onToggle: () => void
 }) {
   const performance = type === ESandboxType.Performance
-  const hint = sandboxTypeHintOf(type)
+  const label = type === undefined ? SANDBOX_TYPE_DEFAULT_LABEL : sandboxTypeLabelOf(type)
+  const hint = type === undefined ? SANDBOX_TYPE_DEFAULT_HINT : sandboxTypeHintOf(type)
   return (
     <Tooltip>
       <TooltipTrigger
@@ -31,7 +37,7 @@ export function SandboxTypeToggle({
         }
       >
         <FlameIcon aria-hidden className={performance ? 'fill-current' : undefined} />
-        <span className="max-md:sr-only">{sandboxTypeLabelOf(type)}</span>
+        <span className="max-md:sr-only">{label}</span>
       </TooltipTrigger>
       <TooltipContent side="bottom">{hint}</TooltipContent>
     </Tooltip>

@@ -7,6 +7,11 @@ import {
   type SettingScalar,
 } from '@dltech/atlas-wire/web'
 
+import { scopeOfLayer } from './list-source'
+import { ownValuesOf } from './sandbox-settings'
+import { SANDBOX_PAGE, type ISandboxOwner } from './sandbox-sources'
+import { valueSourceOf, type IValueSource, type IValueSourceLayer } from './value-source'
+
 export const SANDBOX_TYPE_SETTING_KEY = 'sandbox.type'
 
 export const SANDBOX_TYPE_TITLE = 'Instance type'
@@ -28,6 +33,50 @@ export const SANDBOX_TYPE_OPTIONS: readonly { value: ESandboxType; label: string
 
 export const toggledSandboxTypeOf = (type: ESandboxType): ESandboxType =>
   type === ESandboxType.Performance ? ESandboxType.Vm : ESandboxType.Performance
+
+export const SANDBOX_TYPE_DEFAULT_LABEL = 'Default'
+export const SANDBOX_TYPE_DEFAULT_HINT = 'Project default'
+
+export type SandboxTypeSelection = { chosen?: ESandboxType; chosenFor?: string | null }
+
+export const NO_SANDBOX_TYPE_SELECTION: SandboxTypeSelection = {}
+
+const chosenForProjectOf = ({
+  selection,
+  projectId,
+}: {
+  selection: SandboxTypeSelection
+  projectId: string | null
+}): ESandboxType | undefined => (selection.chosenFor === projectId ? selection.chosen : undefined)
+
+export const sandboxTypeShownOf = ({
+  selection,
+  projectId,
+  resolvedDefault,
+}: {
+  selection: SandboxTypeSelection
+  projectId: string | null
+  resolvedDefault: ESandboxType | undefined
+}): ESandboxType | undefined => chosenForProjectOf({ selection, projectId }) ?? resolvedDefault
+
+export const sandboxTypeSentOf = ({
+  selection,
+  projectId,
+}: {
+  selection: SandboxTypeSelection
+  projectId: string | null
+}): ESandboxType | undefined => chosenForProjectOf({ selection, projectId })
+
+export const toggledSandboxSelectionOf = ({
+  shown,
+  projectId,
+}: {
+  shown: ESandboxType | undefined
+  projectId: string | null
+}): SandboxTypeSelection => ({
+  chosen: toggledSandboxTypeOf(shown ?? DEFAULT_SANDBOX_TYPE),
+  chosenFor: projectId,
+})
 
 const isSandboxType = (value: unknown): value is ESandboxType =>
   value === ESandboxType.Vm || value === ESandboxType.Performance
@@ -68,3 +117,82 @@ export const sandboxTypeSettingValuesOf = (
 ): Record<string, string | null> => ({
   [SANDBOX_TYPE_SETTING_KEY]: type === null ? null : encodeSettingValue(type),
 })
+
+const LAYER_RANK: Readonly<Record<EConfigLayer, number>> = {
+  [EConfigLayer.BuiltIn]: 0,
+  [EConfigLayer.Personal]: 1,
+  [EConfigLayer.Group]: 2,
+  [EConfigLayer.Project]: 3,
+}
+
+const PERSONAL_NAME = 'Personal'
+
+type TTypeAtLayer = {
+  layer: EConfigLayer
+  name: string
+  scope: IValueSourceLayer['scope']
+  type: ESandboxType | null
+}
+
+const typeAtLayerOf = ({
+  layers,
+  layer,
+}: {
+  layers: readonly LayeredSettingLayer[]
+  layer: EConfigLayer
+}): ESandboxType | null => ownSandboxTypeOf(ownValuesOf({ layers, own: layer }))
+
+const lowerTypesOf = ({
+  layers,
+  own,
+}: {
+  layers: readonly LayeredSettingLayer[]
+  own: EConfigLayer
+}): readonly TTypeAtLayer[] =>
+  layers
+    .filter((entry) => LAYER_RANK[entry.layer] < LAYER_RANK[own])
+    .map((entry) => ({
+      layer: entry.layer,
+      name: entry.layer === EConfigLayer.Personal ? PERSONAL_NAME : entry.owner.name,
+      scope: scopeOfLayer(entry),
+      type: typeAtLayerOf({ layers, layer: entry.layer }),
+    }))
+
+export type ISandboxTypeSource = {
+  ownType: ESandboxType | null
+  inherited: ESandboxType
+  source: IValueSource
+}
+
+export const sandboxTypeSourceOf = ({
+  layers,
+  own,
+}: {
+  layers: readonly LayeredSettingLayer[]
+  own: ISandboxOwner
+}): ISandboxTypeSource => {
+  const lower = lowerTypesOf({ layers, own: own.layer })
+  const entries: readonly TTypeAtLayer[] = [
+    ...lower,
+    {
+      layer: own.layer,
+      name: own.name,
+      scope: own.scope,
+      type: typeAtLayerOf({ layers, layer: own.layer }),
+    },
+  ]
+  const source = valueSourceOf({
+    current: own.layer,
+    layers: entries.map((entry) => ({
+      layer: entry.layer,
+      name: entry.name,
+      scope: entry.scope,
+      valueLabel: entry.type === null ? null : sandboxTypeLabelOf(entry.type),
+    })),
+    builtInLabel: sandboxTypeLabelOf(DEFAULT_SANDBOX_TYPE),
+    page: SANDBOX_PAGE,
+  })
+  const inherited =
+    [...lower].reverse().find((entry) => entry.type !== null)?.type ?? DEFAULT_SANDBOX_TYPE
+  return { ownType: entries[entries.length - 1]?.type ?? null, inherited, source }
+}

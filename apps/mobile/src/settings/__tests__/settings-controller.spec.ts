@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { encodeSettingValue } from '@dltech/atlas-wire/web'
+import { SANDBOX_TYPE_SETTING_KEY } from '@dltech/atlas-client/settings'
+import { ESandboxType, sandboxTypeSchema } from '@dltech/atlas-core'
+import { decodeSettingValue, encodeSettingValue } from '@dltech/atlas-wire/web'
 import { z } from 'zod'
 
 import { memoryJsonStore } from '../../storage/json-store'
@@ -181,5 +183,25 @@ describe('the settings controller', () => {
     const controller = createSettingsController({ gateway: () => undefined, storage })
 
     await expect(controller.save({ 'model.fast': true })).rejects.toThrow('signed out')
+  })
+
+  it('saves the sandbox type as one encoded scalar the schema accepts', async () => {
+    const patched: Record<string, string | null>[] = []
+    const { controller } = setup({
+      patch: (values) => {
+        patched.push(values)
+        return Promise.resolve()
+      },
+    })
+
+    await controller.save({ [SANDBOX_TYPE_SETTING_KEY]: ESandboxType.Performance })
+
+    const stored = patched[0]?.[SANDBOX_TYPE_SETTING_KEY] ?? ''
+    const decoded = decodeSettingValue(stored)
+    expect(decoded).toBe(ESandboxType.Performance)
+    expect(sandboxTypeSchema.parse(decoded)).toBe(ESandboxType.Performance)
+    expect(controller.read({ key: SANDBOX_TYPE_SETTING_KEY, schema: sandboxTypeSchema })).toBe(
+      ESandboxType.Performance,
+    )
   })
 })

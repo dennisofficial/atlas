@@ -5,6 +5,13 @@ import { Suspense, useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
 import { initialProjectIdOf } from '@dltech/atlas-client/session'
+import {
+  NO_SANDBOX_TYPE_SELECTION,
+  sandboxTypeSentOf,
+  sandboxTypeShownOf,
+  type SandboxTypeSelection,
+  toggledSandboxSelectionOf,
+} from '@dltech/atlas-client/settings'
 import type { Project } from '@dltech/atlas-wire/web'
 
 import { fetchProjects } from '@/features/projects/data/projects-api'
@@ -22,12 +29,7 @@ import { useCloudQuery } from '@/lib/use-cloud-query'
 import { useNewThreadCommands } from './commands/use-new-thread-commands'
 import { createFieldsOf, defaultSelectionOf, type ModelSelection } from './data/model-selection'
 import { useComposerAttachments } from './data/use-composer-attachments'
-import {
-  sandboxTypeOfChoice,
-  toggledSandboxTypeChoiceOf,
-  useSandboxTypeDefault,
-  type SandboxTypeChoice,
-} from './data/sandbox-type-default'
+import { useSandboxTypeDefault } from './data/sandbox-type-default'
 import { useModelPicker } from './data/use-model-picker'
 import { messageOf } from './data/message-of'
 import { ModelPickerControls } from './model-picker'
@@ -42,7 +44,8 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
   const [selected, setSelected] = useState<string | null | undefined>(undefined)
   const [draft, setDraft] = useState('')
   const [chosen, setChosen] = useState<ModelSelection | null>(null)
-  const [sandboxChoice, setSandboxChoice] = useState<SandboxTypeChoice | null>(null)
+  const [sandboxSelection, setSandboxSelection] =
+    useState<SandboxTypeSelection>(NO_SANDBOX_TYPE_SELECTION)
   const picker = useModelPicker()
   const selection =
     chosen ??
@@ -75,10 +78,10 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
     selected === undefined ? initialProjectIdOf({ projects, preselected }) : selected
   const projectName = projects.find((project) => project.id === projectId)?.name ?? null
   const sandboxTypeDefault = useSandboxTypeDefault(projectId)
-  const sandboxType = sandboxTypeOfChoice({
-    choice: sandboxChoice,
+  const sandboxType = sandboxTypeShownOf({
+    selection: sandboxSelection,
     projectId,
-    fallback: sandboxTypeDefault,
+    resolvedDefault: sandboxTypeDefault,
   })
 
   const clearDraft = useCallback(() => setDraft(''), [])
@@ -86,7 +89,7 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
 
   const handleProjectChange = (next: string | null) => setSelected(next)
   const handleSandboxTypeToggle = () =>
-    setSandboxChoice(toggledSandboxTypeChoiceOf({ projectId, current: sandboxType }))
+    setSandboxSelection(toggledSandboxSelectionOf({ shown: sandboxType, projectId }))
 
   const handleSubmit = async (text: string) => {
     if (await commands.handleCommand(text)) {
@@ -106,7 +109,7 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
         text,
         media,
         uploads,
-        sandboxType,
+        sandboxType: sandboxTypeSentOf({ selection: sandboxSelection, projectId }),
         ...createFieldsOf(selection),
       })
       session.clear()

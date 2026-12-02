@@ -4,7 +4,11 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 
 import { ESandboxType } from '@dltech/atlas-core'
-import { sandboxTypeHintOf } from '@dltech/atlas-client/settings'
+import {
+  SANDBOX_TYPE_DEFAULT_HINT,
+  SANDBOX_TYPE_DEFAULT_LABEL,
+  sandboxTypeHintOf,
+} from '@dltech/atlas-client/settings'
 
 import { SandboxTypeToggle } from '../sandbox-type-toggle'
 
@@ -26,7 +30,7 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
-const mount = async (type: ESandboxType, onToggle: () => void = () => undefined) => {
+const mount = async (type: ESandboxType | undefined, onToggle: () => void = () => undefined) => {
   const { createRoot } = await import('react-dom/client')
   const container = document.createElement('div')
   document.body.append(container)
@@ -53,6 +57,14 @@ describe('SandboxTypeToggle', () => {
     expect(toggle?.getAttribute('aria-pressed')).toBe('true')
     expect(toggle?.getAttribute('aria-label')).toBe(sandboxTypeHintOf(ESandboxType.Performance))
     expect(toggle?.textContent).toContain('Performance')
+  })
+
+  it('shows an unresolved default as off with a project default hint', async () => {
+    await mount(undefined)
+    const toggle = toggleOf()
+    expect(toggle?.getAttribute('aria-pressed')).toBe('false')
+    expect(toggle?.getAttribute('aria-label')).toBe(SANDBOX_TYPE_DEFAULT_HINT)
+    expect(toggle?.textContent).toContain(SANDBOX_TYPE_DEFAULT_LABEL)
   })
 
   it('toggles on click', async () => {

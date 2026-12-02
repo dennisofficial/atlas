@@ -4,13 +4,7 @@ import { EConfigLayer, encodeSettingValue, ESandboxType } from '@dltech/atlas-co
 
 import type { ProjectChoice } from '../../ui/project-prompt-model'
 import type { GitRemote } from '../new-session'
-import {
-  NO_SANDBOX_TYPE_CHOICE,
-  projectSandboxTypeOf,
-  shownSandboxTypeOf,
-  sentSandboxTypeOf,
-  toggledChoiceOf,
-} from '../sandbox-type-toggle'
+import { projectSandboxTypeOf } from '../sandbox-type-toggle'
 import type { LayeredSettingsReply } from '../session-api'
 
 const PROJECT: ProjectChoice = {
@@ -60,67 +54,58 @@ const apiOf = (args: {
   }
 }
 
-describe('the sandbox type choice', () => {
-  test('nothing known shows the server fallback, and nothing is sent', () => {
-    expect(shownSandboxTypeOf(NO_SANDBOX_TYPE_CHOICE)).toBe(ESandboxType.Vm)
-    expect(sentSandboxTypeOf(NO_SANDBOX_TYPE_CHOICE)).toBeUndefined()
-  })
-
-  test('the project default shows, and is sent', () => {
-    const choice = { chosen: null, project: ESandboxType.Performance }
-    expect(shownSandboxTypeOf(choice)).toBe(ESandboxType.Performance)
-    expect(sentSandboxTypeOf(choice)).toBe(ESandboxType.Performance)
-  })
-
-  test('a toggle beats the project default and keeps it for the next toggle', () => {
-    const toggled = toggledChoiceOf({ chosen: null, project: ESandboxType.Performance })
-    expect(toggled).toEqual({ chosen: ESandboxType.Vm, project: ESandboxType.Performance })
-    expect(toggledChoiceOf(toggled)).toEqual({
-      chosen: ESandboxType.Performance,
-      project: ESandboxType.Performance,
-    })
-  })
-})
-
 describe('the project sandbox type', () => {
   test('reads the project that the clone belongs to', async () => {
     const { api, asked } = apiOf({ projects: [PROJECT], type: ESandboxType.Performance })
 
-    const type = await projectSandboxTypeOf({
+    const project = await projectSandboxTypeOf({
       api,
       cwd: CWD,
       git: gitOf('git@github.com:a/b.git'),
       isMounted: () => true,
     })
 
-    expect(type).toBe(ESandboxType.Performance)
+    expect(project).toEqual({ id: PROJECT.id, type: ESandboxType.Performance })
     expect(asked).toEqual([PROJECT.id])
+  })
+
+  test('resolves to the vm fallback for a project that sets no type', async () => {
+    const { api } = apiOf({ projects: [PROJECT], type: null })
+
+    const project = await projectSandboxTypeOf({
+      api,
+      cwd: CWD,
+      git: gitOf('git@github.com:a/b.git'),
+      isMounted: () => true,
+    })
+
+    expect(project).toEqual({ id: PROJECT.id, type: ESandboxType.Vm })
   })
 
   test('asks no project for a clone no project claims', async () => {
     const { api, asked } = apiOf({ projects: [], type: ESandboxType.Performance })
 
-    const type = await projectSandboxTypeOf({
+    const project = await projectSandboxTypeOf({
       api,
       cwd: CWD,
       git: gitOf('git@github.com:no/such.git'),
       isMounted: () => true,
     })
 
-    expect(type).toBeNull()
+    expect(project).toBeNull()
     expect(asked).toEqual([])
   })
 
   test('reads nothing once the screen is gone', async () => {
     const { api } = apiOf({ projects: [PROJECT], type: ESandboxType.Performance })
 
-    const type = await projectSandboxTypeOf({
+    const project = await projectSandboxTypeOf({
       api,
       cwd: CWD,
       git: gitOf('git@github.com:a/b.git'),
       isMounted: () => false,
     })
 
-    expect(type).toBeNull()
+    expect(project).toBeNull()
   })
 })

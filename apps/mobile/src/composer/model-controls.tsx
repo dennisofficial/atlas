@@ -1,4 +1,9 @@
-import { sandboxTypeHintOf, sandboxTypeLabelOf } from '@dltech/atlas-client/settings'
+import {
+  SANDBOX_TYPE_DEFAULT_HINT,
+  SANDBOX_TYPE_DEFAULT_LABEL,
+  sandboxTypeHintOf,
+  sandboxTypeLabelOf,
+} from '@dltech/atlas-client/settings'
 import { ESandboxType } from '@dltech/atlas-core'
 import { useTheme } from '@dltech/atlas-ui-native'
 import { radius } from '@dltech/atlas-ui/tokens'
@@ -38,16 +43,18 @@ export const SandboxTypeToggle = ({
   type,
   onToggle,
 }: {
-  type: ESandboxType
+  type: ESandboxType | undefined
   onToggle: () => void
 }) => {
   const theme = useTheme()
   const performance = type === ESandboxType.Performance
+  const label = type === undefined ? SANDBOX_TYPE_DEFAULT_LABEL : sandboxTypeLabelOf(type)
+  const hint = type === undefined ? SANDBOX_TYPE_DEFAULT_HINT : sandboxTypeHintOf(type)
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Sandbox type: ${sandboxTypeLabelOf(type)}`}
-      accessibilityHint={sandboxTypeHintOf(type)}
+      accessibilityLabel={`Sandbox type: ${label}`}
+      accessibilityHint={hint}
       accessibilityState={{ selected: performance }}
       onPress={onToggle}
       style={({ pressed }) => [styles.trigger, pressed ? { backgroundColor: theme.muted } : null]}

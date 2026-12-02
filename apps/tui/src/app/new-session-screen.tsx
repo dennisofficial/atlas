@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { sandboxTypeLabelOf } from '@dltech/atlas-client/settings'
+import { SANDBOX_TYPE_DEFAULT_LABEL, sandboxTypeLabelOf } from '@dltech/atlas-client/settings'
 import { ESandboxType } from '@dltech/atlas-core'
 import type { SessionModelChoice } from '@dltech/atlas-protocol'
 
@@ -15,16 +15,19 @@ import type { SessionComposer } from './use-session-composer'
 
 const SENTENCE = 'The first message creates the session in the project this clone belongs to.'
 
+const sandboxLabelOf = (type: ESandboxType | undefined): string =>
+  type === undefined ? SANDBOX_TYPE_DEFAULT_LABEL : sandboxTypeLabelOf(type)
+
 const headerSpans = (args: {
   cwd: string
   model: SessionModelChoice | null
   choosingModel: boolean
-  sandboxType: ESandboxType
+  sandboxType: ESandboxType | undefined
 }): readonly Span[] => [
   { text: 'new session', fg: theme.body },
   { text: `   ${args.cwd}`, fg: theme.hint },
   {
-    text: `   ${SANDBOX_TYPE_CHORD} ${sandboxTypeLabelOf(args.sandboxType)}`,
+    text: `   ${SANDBOX_TYPE_CHORD} ${sandboxLabelOf(args.sandboxType)}`,
     fg: args.sandboxType === ESandboxType.Performance ? theme.accent : theme.hint,
   },
   ...(args.model === null
@@ -37,7 +40,7 @@ export function NewSessionScreen(props: {
   cwd: string
   model: SessionModelChoice | null
   choosingModel: boolean
-  sandboxType: ESandboxType
+  sandboxType: ESandboxType | undefined
   composer: SessionComposer
   attachments: SessionAttachments
   prompt: ProjectPromptControl

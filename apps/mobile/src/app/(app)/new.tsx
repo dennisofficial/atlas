@@ -1,10 +1,14 @@
 import { initialProjectIdOf } from '@dltech/atlas-client/session'
 import {
+  NO_SANDBOX_TYPE_SELECTION,
   ownSandboxTypeOf,
+  type SandboxTypeSelection,
   sandboxTypeOfLayers,
-  toggledSandboxTypeOf,
+  sandboxTypeSentOf,
+  sandboxTypeShownOf,
+  toggledSandboxSelectionOf,
 } from '@dltech/atlas-client/settings'
-import { type Attachment, type ESandboxType } from '@dltech/atlas-core'
+import { type Attachment, DEFAULT_SANDBOX_TYPE, type ESandboxType } from '@dltech/atlas-core'
 import { EFontWeight, ETextRole, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, useLocalSearchParams, usePathname } from 'expo-router'
@@ -27,7 +31,6 @@ import {
 import { ModelSelect } from '../../composer/model-picker'
 import type { IProjectOption } from '../../composer/project-options'
 import { ProjectSelect } from '../../composer/project-select'
-import { resolvedSandboxTypeOf } from '../../composer/sandbox-type-choice'
 import { headingFitsOf } from '../../composer/new-session-heading'
 import { useModels } from '../../composer/use-models'
 import { KeyboardDock } from '../../layout/keyboard-dock'
@@ -63,8 +66,9 @@ const NewSession = () => {
   const [modelId, setModelId] = useState<string | null>(null)
   const [effort, setEffort] = useState<string | null>(null)
   const [fast, setFast] = useState<boolean | null>(null)
-  const [sandboxTypeChosen, setSandboxTypeChosen] = useState<ESandboxType | null>(null)
-  const [projectSandboxType, setProjectSandboxType] = useState<ESandboxType | null>(null)
+  const [sandboxSelection, setSandboxSelection] =
+    useState<SandboxTypeSelection>(NO_SANDBOX_TYPE_SELECTION)
+  const [projectSandboxType, setProjectSandboxType] = useState<ESandboxType | undefined>(undefined)
   const { models, ready: modelsReady } = useModels()
   const attachments = useAttachments()
   const settings = useSettings()
@@ -76,10 +80,15 @@ const NewSession = () => {
     fast: fast ?? settings.read({ key: 'model.fast', schema: z.boolean() }),
   })
   const efforts = effortChoicesOf(selection)
-  const sandboxType = resolvedSandboxTypeOf({
-    chosen: sandboxTypeChosen,
-    projectDefault: projectSandboxType,
-    personal: ownSandboxTypeOf(settings.values),
+  const sandboxType = sandboxTypeShownOf({
+    selection: sandboxSelection,
+    projectId,
+    resolvedDefault:
+      projectId === null
+        ? settings.ready
+          ? (ownSandboxTypeOf(settings.values) ?? DEFAULT_SANDBOX_TYPE)
+          : undefined
+        : projectSandboxType,
   })
   const projectName = projects.find((entry) => entry.id === projectId)?.name ?? null
 
@@ -94,7 +103,7 @@ const NewSession = () => {
   }, [api, projectStore])
 
   useEffect(() => {
-    setProjectSandboxType(null)
+    setProjectSandboxType(undefined)
     if (api === undefined || projectId === null) {
       return
     }
@@ -105,7 +114,7 @@ const NewSession = () => {
         if (!cancelled) setProjectSandboxType(sandboxTypeOfLayers(body.layers))
       })
       .catch(() => {
-        if (!cancelled) setProjectSandboxType(null)
+        if (!cancelled) setProjectSandboxType(undefined)
       })
     return () => {
       cancelled = true
@@ -124,11 +133,11 @@ const NewSession = () => {
 
   const handleProjectChange = (next: string | null) => {
     setProjectId(next)
-    setSandboxTypeChosen(null)
     projectStore.save(next)
   }
 
-  const handleSandboxTypeToggle = () => setSandboxTypeChosen(toggledSandboxTypeOf(sandboxType))
+  const handleSandboxTypeToggle = () =>
+    setSandboxSelection(toggledSandboxSelectionOf({ shown: sandboxType, projectId }))
 
   const handleCenterLayout = (event: LayoutChangeEvent) =>
     setAvailable(event.nativeEvent.layout.height)
@@ -153,7 +162,7 @@ const NewSession = () => {
         model: selection?.model.id,
         effort: selection?.effort,
         fast: selection?.fast,
-        sandboxType,
+        sandboxType: sandboxTypeSentOf({ selection: sandboxSelection, projectId }),
       })
       router.dismiss()
       applyNavigation(sessionOpenOf({ pathname, id }))
