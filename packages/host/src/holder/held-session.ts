@@ -290,8 +290,7 @@ export class HeldSession {
   }
 
   private async lapped<T>(args: { lap: ETakeoverLap; work: () => Promise<T> }): Promise<T> {
-    const takeOver = this.takeOver
-    return takeOver === undefined ? args.work() : takeOver.lapped(args)
+    return this.takeOver === undefined ? args.work() : this.takeOver.lapped(args)
   }
 
   losePresence(): void {

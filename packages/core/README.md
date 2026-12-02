@@ -127,7 +127,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Compact the log
 
 - `compactionDisposition`, `ECompactionDisposition`, `compactionTarget`, `compactionWatermark`: what a compaction keeps, summarises and drops, and the range it covers.
-- `planCompaction({events})`, `autoRotateAfterTurn`, `autoRotateBeforeStep`, `projectedRequestTokens({reading, nextRequestChars})`: the plan, and when the budget starts one, at a turn end or before a model step.
+- `planCompaction({events})`, `autoRotateAfterTurn`, `autoRotateBeforeStep`, `projectedRequestTokens({events, nextRequestChars})`: the plan, and when the budget starts one, at a turn end or before a model step.
 - `transcriptOfRange({ events, fromSeq, throughSeq, proseOnly, payloadLimit })`, `proseLinesOf(events)`: the transcript text of a range of events, one line for each event that reaches the model, or the prose lines alone.
 
 ### Read a derived view and the plan of a thread

@@ -29,7 +29,7 @@ class MeasuredModel extends ModelPort {
     super()
   }
 
-  traits = (): ModelTraits => ({ contextWindow: 100 })
+  override traits = (): ModelTraits => ({ contextWindow: 100 })
 
   step: ModelPort['step'] = async ({ assembled, tools }) => {
     this.requests.push({ assembled, tools })

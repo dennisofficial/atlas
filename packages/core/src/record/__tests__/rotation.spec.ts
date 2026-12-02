@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  latestReliefSeq,
   latestRotationOf,
   NO_ROTATION,
   projectedEvents,
@@ -8,7 +9,11 @@ import {
   rotationStartSeq,
 } from '../rotation'
 import { log } from '../../assembly/__tests__/log-fixture'
+import { ECompactionAnchor } from '../../events/body'
 import type { Event } from '../../events/envelope'
+import { chainEvents } from '../chain-events'
+import { toLoopEvent } from '../loop-events'
+import { NOW, runId, threadId } from './support'
 
 const first = log([
   { type: 'user-said', text: 'one' },
@@ -58,10 +63,31 @@ describe('projectedEvents', () => {
   })
 })
 
-const summarised: Event = {
-  type: 'history-summarised',
-  seq: 3,
-} as unknown as Event
+const compactionOf = (): Event | undefined => {
+  const summary = chainEvents({
+    threadId,
+    runId,
+    epoch: 1,
+    at: NOW,
+    bodies: [
+      { type: 'user-said', text: 'one' },
+      {
+        type: 'history-summarised',
+        fromSeq: 1,
+        throughSeq: 1,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'the opening exchange',
+      },
+    ],
+  }).findLast((event) => event.type === 'history-summarised')
+  return summary === undefined ? undefined : toLoopEvent({ event: summary })
+}
+
+const withCompaction = (): Event[] => {
+  const compaction = compactionOf()
+  const opening = log([{ type: 'user-said', text: 'one' }])
+  return compaction === undefined ? opening : [...opening, compaction]
+}
 
 describe('reliefSince', () => {
   it('is false for a log without relief', () => {
@@ -74,15 +100,23 @@ describe('reliefSince', () => {
     expect(reliefSince({ events: first, seq: 2 })).toBe(true)
   })
 
-  it('is true for a summary after the seq', () => {
-    const events = [...log([{ type: 'user-said', text: 'one' }]), summarised]
-    expect(reliefSince({ events, seq: 1 })).toBe(true)
+  it('is true for a compaction after the seq', () => {
+    expect(compactionOf()?.type).toBe('history-compacted')
+    expect(reliefSince({ events: withCompaction(), seq: 1 })).toBe(true)
   })
 
   it('is false when the relief is at or before the seq', () => {
     expect(reliefSince({ events: first, seq: 4 })).toBe(false)
-    expect(
-      reliefSince({ events: [...log([{ type: 'user-said', text: 'one' }]), summarised], seq: 3 }),
-    ).toBe(false)
+    expect(reliefSince({ events: withCompaction(), seq: 2 })).toBe(false)
+  })
+})
+
+describe('latestReliefSeq', () => {
+  it('is undefined without relief', () => {
+    expect(latestReliefSeq(log([{ type: 'user-said', text: 'hi' }]))).toBeUndefined()
+  })
+
+  it('is the seq of the newest marker', () => {
+    expect(latestReliefSeq(first)).toBe(4)
   })
 })

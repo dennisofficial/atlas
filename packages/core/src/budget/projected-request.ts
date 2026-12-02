@@ -1,24 +1,38 @@
 import type { StepReading } from '../events/body'
 import type { Event } from '../events/envelope'
+import { latestReliefSeq } from '../record/rotation'
 
-export function latestStepReadingOf(events: readonly Event[]): StepReading | undefined {
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index]
+const readingOf = (event: Event): StepReading | undefined =>
+  event.type === 'assistant-said' || event.type === 'tool-called' ? event.usage : undefined
+
+const carriesRatio = (reading: StepReading): boolean =>
+  (reading.requestChars ?? 0) > 0 && reading.inputTokens > 0
+
+function newestReading(args: {
+  events: readonly Event[]
+  after?: number | undefined
+  wants?: ((reading: StepReading) => boolean) | undefined
+}): StepReading | undefined {
+  for (let index = args.events.length - 1; index >= 0; index -= 1) {
+    const event = args.events[index]
     if (event === undefined) continue
-    if (event.type !== 'assistant-said' && event.type !== 'tool-called') continue
-    if (event.usage !== undefined) return event.usage
+    if (args.after !== undefined && event.seq <= args.after) continue
+    const reading = readingOf(event)
+    if (reading === undefined) continue
+    if (args.wants === undefined || args.wants(reading)) return reading
   }
   return undefined
 }
 
 export function projectedRequestTokens(args: {
-  reading: StepReading | undefined
+  events: readonly Event[]
   nextRequestChars: number
 }): number | null {
-  const { reading, nextRequestChars } = args
-  if (reading === undefined) return null
-  const requestChars = reading.requestChars ?? 0
-  if (requestChars > 0 && reading.inputTokens > 0)
-    return Math.ceil((nextRequestChars * reading.inputTokens) / requestChars)
-  return reading.inputTokens + reading.outputTokens
+  const ratio = newestReading({ events: args.events, wants: carriesRatio })
+  const ratioChars = ratio?.requestChars ?? 0
+  if (ratio !== undefined && ratioChars > 0)
+    return Math.ceil((args.nextRequestChars * ratio.inputTokens) / ratioChars)
+  const recent = newestReading({ events: args.events, after: latestReliefSeq(args.events) })
+  if (recent === undefined) return null
+  return recent.inputTokens + recent.outputTokens
 }

@@ -10,7 +10,12 @@ import type { ModelAdmissionBlockedError } from '../model/admission-blocked'
 import { ModelStreamError } from '../model/errors'
 
 export type SteppedTurn =
-  | { ok: true; result: ModelStepResult; handoffAborted?: true }
+  | {
+      ok: true
+      result: ModelStepResult
+      assembled?: Assembled | undefined
+      handoffAborted?: true
+    }
   | { ok: false; message: string; cause: unknown; blocked?: ModelAdmissionBlockedError }
 
 export async function takeModelStep(args: {

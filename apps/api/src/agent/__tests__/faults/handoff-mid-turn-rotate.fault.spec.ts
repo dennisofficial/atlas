@@ -51,7 +51,10 @@ const saidOf = (events: readonly RecordEvent[], text: string): number =>
 const expectOneReplyAfterTheRotation = async (ctx: HandoffContext): Promise<void> => {
   await waitUntil({
     what: 'the turn to answer after the rotation',
-    check: async () => saidOf(await rowsOf(ctx), FINAL) >= 1,
+    check: async () => {
+      const rows = await rowsOf(ctx)
+      return saidOf(rows, FINAL) >= 1 && ofType(rows, 'turn-ended').length >= 1
+    },
   })
   const events = await rowsOf(ctx)
   expect(saidOf(events, FINAL)).toBe(1)

@@ -15,9 +15,13 @@ export function projectedEvents(events: readonly Event[]): readonly Event[] {
   return from === NO_ROTATION ? events : events.filter((event) => event.seq >= from)
 }
 
-const RELIEF_MARKERS: ReadonlySet<string> = new Set(['rotated', 'history-summarised'])
+const RELIEF_MARKERS: ReadonlySet<string> = new Set(['rotated', 'history-compacted'])
+
+export function latestReliefSeq(events: readonly Event[]): number | undefined {
+  return events.findLast((event) => RELIEF_MARKERS.has(event.type))?.seq
+}
 
 export function reliefSince(args: { events: readonly Event[]; seq: number | undefined }): boolean {
-  const from = args.seq ?? NO_ROTATION
-  return args.events.some((event) => event.seq > from && RELIEF_MARKERS.has(event.type))
+  const latest = latestReliefSeq(args.events)
+  return latest !== undefined && latest > (args.seq ?? NO_ROTATION)
 }

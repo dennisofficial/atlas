@@ -13,33 +13,21 @@ import {
   type RecordEvent,
 } from '@dltech/atlas-core'
 import type { AgentIntake, PendingDrain } from '@dltech/atlas-agent'
-import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 
 import {
   boundaryOpenOf,
-  consumeQuietly,
   runLoggedCommands,
   turnOpenOf,
   type CommandGlue,
 } from './command-intake-glue'
 import { CommandIntake, isCommandKind } from './command-intake'
 import { EIntakeScope, intakeThreadOf, skipsInChildScope } from './intake-scope'
-import {
-  fetchInboxEntries,
-  INBOX_INTAKE_MAX_PAGES,
-  isQuietNotice,
-  isResizeEntry,
-} from './held-inbox'
+import { fetchInboxEntries, INBOX_INTAKE_MAX_PAGES, isResizeEntry } from './held-inbox'
 import { drainEntries } from './intake-entries'
 import { commandIntakeOf, type InboxIntakeArgs } from './inbox-intake-args'
-import { consumedInboxIdsOf, loggedDrainablesOf, skillsForPassOf } from './logged-drainables'
-import {
-  drainEventEntry,
-  drainLoggedNotices,
-  releaseNothingDraft,
-  stagedMessageOf,
-  type DraftRelease,
-} from './notice-drain'
+import { runIntakeCommands } from './inbox-run-commands'
+import { loggedDrainablesOf, skillsForPassOf } from './logged-drainables'
+import { drainLoggedNotices, releaseNothingDraft, type DraftRelease } from './notice-drain'
 import { recoverUnfinishedCommands } from './recover-unfinished-commands'
 import {
   drainDraftsOf,
@@ -49,7 +37,6 @@ import {
   type AppendDrafts,
 } from './staged-log'
 import { resolveWithdraws, type WithdrawLookup } from './withdraw-plan'
-import { ETextPlan } from './text-command'
 
 export { INBOX_KIND_STOP }
 export type { InboxIntakeArgs }
@@ -107,44 +94,17 @@ export class InboxIntake implements AgentIntake {
 
   /** Runs the commands and quiet notices the holder settles outside a turn, without a model step. */
   async runCommands(entries: readonly InboxEntry[]): Promise<boolean> {
-    const intake = this.commandIntake
     return await this.serial(async () => {
-      const glue = this.commandGlue()
       if (entries.some(needsWindow)) await this.args.record.eventCache().ready()
-      const events = this.events()
-      const skills = skillsForPassOf(intake)
-      const superseded = supersededRewindIdsOfState({ entries, state: this.state() })
-      const consumed = consumedInboxIdsOf(events)
-      let ran = false
-      for (const entry of entries) {
-        if (consumed.has(entry.inboxId)) continue
-        if (isQuietNotice(entry) && !isResizeEntry(entry)) {
-          await drainEventEntry({ entry, appendDrafts: this.append, release: this.releaseOf() })
-          ran = true
-          continue
-        }
-        if (intake === undefined) continue
-        if (entry.kind === INBOX_KIND_MESSAGE) {
-          const staged = await stagedMessageOf({ entry, appendDrafts: this.append })
-          if (staged === undefined) continue
-          const plan = await intake.planText(staged.message.text, skills)
-          if (plan.kind === ETextPlan.Message || plan.kind === ETextPlan.Skill) break
-          await intake.runText({ entry, message: staged.message, plan })
-          ran = true
-          continue
-        }
-        if (!isCommandKind(entry.kind)) continue
-        if (superseded.has(entry.inboxId)) {
-          await consumeQuietly({ ...glue, entry })
-          ran = true
-          continue
-        }
-        const resolved = intake.resolve(entry)
-        if (resolved === undefined) continue
-        await intake.run({ entry, ...resolved })
-        ran = true
-      }
-      return ran
+      return await runIntakeCommands({
+        entries,
+        intake: this.commandIntake,
+        glue: this.commandGlue(),
+        events: this.events(),
+        state: this.state(),
+        appendDrafts: this.append,
+        release: this.releaseOf(),
+      })
     })
   }
 

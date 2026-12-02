@@ -3,7 +3,6 @@ import {
   contextPressure,
   contextWindowOf,
   EAutoRotate,
-  latestStepReadingOf,
   projectedRequestTokens,
   requestSizeOf,
   type Assembled,
@@ -23,12 +22,7 @@ export type OpenedStep =
   | { kind: 'failed'; message: string; cause: unknown }
   | { kind: 'handoff-paused' }
   | { kind: 'rotated' }
-  | {
-      kind: 'ready'
-      assembled: Assembled
-      tools: readonly ToolDeclaration[]
-      sizes: Readonly<Record<string, number>>
-    }
+  | { kind: 'ready'; assembled: Assembled; tools: readonly ToolDeclaration[] }
 
 type Relief = 'ready' | 'rotated' | 'handoff-paused'
 
@@ -44,7 +38,7 @@ const reliefOutcomeOf = async (args: {
   if (relief === undefined) return 'ready'
   const window = contextWindowOf(args.deps.model)
   const projected = projectedRequestTokens({
-    reading: latestStepReadingOf(args.events),
+    events: args.events,
     nextRequestChars: args.requestChars,
   })
   if (projected === null || window <= 0) return 'ready'
@@ -100,5 +94,5 @@ export async function openStep(args: {
     pause: args.pause,
   })
   if (relief !== 'ready') return { kind: relief }
-  return { kind: 'ready', assembled, tools, sizes }
+  return { kind: 'ready', assembled, tools }
 }

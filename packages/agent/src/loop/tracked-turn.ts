@@ -5,6 +5,7 @@ import {
   EMPTY_STEP_RAW_RETRIES,
   openParkedCallOfState,
   reliefSince,
+  requestSizeOf,
   retriableEmptyStep,
   type ThreadId,
   type RunId,
@@ -186,7 +187,7 @@ export async function runTrackedTurn(
       position.resetAssembly()
       continue
     }
-    const { assembled, tools, sizes } = opened
+    const { assembled, tools } = opened
     const stream = stepStreamerFor({ output: deps.streamOutput, runId, step: position.modelSteps })
 
     const stepOnce = () =>
@@ -264,7 +265,7 @@ export async function runTrackedTurn(
       const step = {
         result: stepped.result,
         model: deps.model,
-        sizes,
+        sizes: requestSizeOf({ assembled: stepped.assembled ?? assembled, tools }),
       }
       const drafts = dedupeCallIds({ drafts: draftsFor(step), taken: callIdsIn(events) })
       if (drafts.length > 0) await record.append({ threadId, runId, drafts })
