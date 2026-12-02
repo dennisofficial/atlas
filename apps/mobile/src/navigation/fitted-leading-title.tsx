@@ -12,6 +12,7 @@ export const FittedLeadingTitle = ({
   buttons,
   barWidth,
   safeStart = false,
+  fill = false,
 }: {
   lead?: ReactNode
   title: ReactNode
@@ -19,6 +20,7 @@ export const FittedLeadingTitle = ({
   buttons: number
   barWidth: number
   safeStart?: boolean
+  fill?: boolean
 }) => {
   const [room, setRoom] = useState<TBarRoom | null>(null)
   const handleRoom = useCallback((next: TBarRoom) => {
@@ -35,7 +37,7 @@ export const FittedLeadingTitle = ({
         styles.title,
         glassTitle ? styles.glassTitle : null,
         glassTitle && lead !== undefined ? styles.glassTitleWithLead : null,
-        { maxWidth },
+        fill ? { width: maxWidth } : { maxWidth },
       ]}
     >
       {lead}

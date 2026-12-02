@@ -158,6 +158,7 @@ export const fittedTitleOf = (options: NativeStackNavigationOptions) => {
       buttons: number
       barWidth: number
       safeStart?: boolean
+      fill?: boolean
     }>(item.element)
   )
     throw new Error('expected a fitted leading title element')

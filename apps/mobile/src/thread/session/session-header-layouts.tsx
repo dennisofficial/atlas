@@ -33,6 +33,7 @@ export const sessionHeaderOptionsOf = ({
         titleButtons: 1,
         barWidth,
         safeStart: true,
+        fill: true,
       }),
       headerBackVisible: false,
       unstable_headerRightItems: () => [

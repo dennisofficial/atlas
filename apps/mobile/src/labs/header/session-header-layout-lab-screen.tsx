@@ -86,6 +86,7 @@ export const SessionHeaderLayoutLabScreen = () => {
             value={layout}
             options={OPTIONS}
             onChange={handleChange}
+            stacked
           />
         </Section>
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
