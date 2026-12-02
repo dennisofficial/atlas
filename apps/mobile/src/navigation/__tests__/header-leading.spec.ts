@@ -3,9 +3,11 @@ import { describe, expect, it } from 'bun:test'
 import type { TBarRoom } from '../bar-room'
 import {
   HEADER_BUTTON_SLOT,
+  HEADER_BUTTON_WIDTH,
   HEADER_EDGE_SLACK,
   HEADER_FIT_SPARE,
   HEADER_GLASS_INSET,
+  HEADER_ITEM_GAP,
   HEADER_TITLE_MIN_WIDTH,
   fittedTitleWidthOf,
   leadingTitleWidthOf,
@@ -45,6 +47,13 @@ const roomOf = (room: Partial<TBarRoom>): TBarRoom => ({
 })
 
 describe('fittedTitleWidthOf', () => {
+  it('ends the open-portrait pill a full spare before the Details button', () => {
+    const room = roomOf({ barWidth: 669, leading: 20, trailing: 20, occludedTrailing: 144 })
+    const pillEnd = room.leading + fittedTitleWidthOf({ room, buttons: 1 }) + HEADER_GLASS_INSET
+    const detailsStart = room.barWidth - room.occludedTrailing - HEADER_BUTTON_WIDTH
+    expect(detailsStart - HEADER_ITEM_GAP - pillEnd).toBe(HEADER_FIT_SPARE)
+  })
+
   it('ends before the status cluster that an open Duo in portrait reports as an occlusion', () => {
     const room = roomOf({ barWidth: 669, leading: 20, trailing: 20, occludedTrailing: 144 })
     expect(fittedTitleWidthOf({ room, buttons: 1 })).toBe(
