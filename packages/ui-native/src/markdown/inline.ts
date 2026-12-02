@@ -1,4 +1,5 @@
 import { readAutolink } from './autolink'
+import { isMdLinkHref } from './link-press'
 
 export enum EMdSpan {
   Text = 'text',
@@ -31,7 +32,6 @@ interface IInlineArgs {
 
 const ESCAPABLE = '\\`*_{}[]()#+-.!|~>'
 const DELIMITERS = '`*_~'
-const SAFE_HREF = /^(https?:|mailto:|tel:)/i
 const MAX_EMPHASIS_DEPTH = 2
 
 const isSpace = (char: string | undefined) => char === undefined || /\s/.test(char)
@@ -148,7 +148,7 @@ const tryLink = ({ text, index, depth }: IInlineArgs): IInline | null => {
   const label = text.slice(index + 1, labelEnd)
   const parsed = parseInline({ text: label, depth: depth + 1, inLink: true })
   const children = parsed.length > 0 ? parsed : [{ type: EMdSpan.Text as const, value: target }]
-  const spans: MdSpan[] = SAFE_HREF.test(target)
+  const spans: MdSpan[] = isMdLinkHref(target)
     ? [{ type: EMdSpan.Link, href: target, children }]
     : children
   return { spans, next: end + 1 }
@@ -159,7 +159,7 @@ const tryAutolink = ({ text, index, inLink }: IInlineArgs): IInline | null => {
   const autolink = readAutolink({ text, index })
   if (!autolink) return null
   const label: MdSpan = { type: EMdSpan.Text, value: autolink.label }
-  const spans: MdSpan[] = SAFE_HREF.test(autolink.href)
+  const spans: MdSpan[] = isMdLinkHref(autolink.href)
     ? [{ type: EMdSpan.Link, href: autolink.href, children: [label] }]
     : [label]
   return { spans, next: autolink.next }

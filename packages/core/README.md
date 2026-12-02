@@ -160,6 +160,9 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `fileLinkOf({href, path})`, `FileLink`: the file a Markdown link names, resolved from the viewed file's directory, with a rooted link resolved from its scope root. `undefined` is not a file link; `null` is one that leaves the scope or has no target.
 - `normalizedFilePathOf(path)`: normalize an already decoded slash-separated filesystem path: collapse `.` and `..`, refuse a path that leaves the root or names nothing, and leave literal `?`, `#` and `%` in a filename untouched.
+- `ESessionFileLinkKind` (`context` or `workspace`), `SessionFileLinkTarget`: a file a session link names, either a path in the session's context folder or a checkout id and a path in it.
+- `sessionFileLinkTargetOf({href, sessionId, options, selectedId, base?})`: resolve a transcript href to a session file, stripping a query and a hash and decoding once, so a filename keeps a literal `%`, `?` or `#`. An explicit context path (env prefix, flat context folder or this session's pod path) wins; then a checkout whose root is the longest match for an absolute path. An ordinary relative path resolves from the directory of the optional `base` target and keeps its kind and checkout; without a base it resolves from the selected checkout. A rooted path with a base resolves from that scope root. `undefined` for a link that is not a file, is malformed or leaves its root.
+- `contextPathOf({path, sessionId})`, `checkoutPathOf({path, options, selectedId})`: the context path, or the checkout id and relative path, that an already decoded href names, or `undefined`.
 
 ### Return a browser sign-in to the surface that started it
 
