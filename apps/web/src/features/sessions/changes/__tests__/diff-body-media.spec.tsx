@@ -6,13 +6,18 @@ import { createRoot, type Root } from 'react-dom/client'
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 
 const calls: string[] = []
+const failing = new Set<string>()
+const signing = { validUntil: 0 }
 const realChangesApi = { ...(await import('@/features/sessions/changes/changes-api')) }
 
 mock.module('@/features/sessions/changes/changes-api', () => ({
   fetchChanges: async () => ({ checkouts: [] }),
   fetchChangeContent: async (args: { side: string }) => {
     calls.push(args.side)
-    return { url: `https://signed.test/${args.side}`, hash: args.side, size: 4, validUntil: 0 }
+    if (failing.has(args.side)) throw new Error(`${args.side} could not be signed`)
+    const round = calls.filter((side) => side === args.side).length
+    const url = `https://signed.test/${args.side}${round > 1 ? `?round=${round}` : ''}`
+    return { url, hash: args.side, size: 4, validUntil: signing.validUntil }
   },
 }))
 
@@ -62,6 +67,8 @@ afterAll(async () => {
 beforeEach(() => {
   calls.length = 0
   fetched.length = 0
+  failing.clear()
+  signing.validUntil = 0
 })
 
 afterEach(async () => {
@@ -143,5 +150,45 @@ describe('DiffBody media previews', () => {
     expect(host.querySelector('[data-diff-media]')).toBeNull()
     expect(host.querySelector('img')).toBeNull()
     expect(calls).toEqual([])
+  })
+
+  it('keeps the side that signed when the other side fails', async () => {
+    failing.add('base')
+    const host = await mount(file())
+    const sides = [...host.querySelectorAll('[data-diff-media-side]')]
+
+    expect(sides[0]?.textContent).toContain('base could not be signed')
+    expect(sides[1]?.querySelector('img')?.getAttribute('src')).toBe('https://signed.test/current')
+  })
+
+  it('signs a video again when it fails after its URL expired', async () => {
+    const host = await mount(
+      file({ path: 'clips/demo.mp4', status: EChangeFileStatus.Added, baseHash: null }),
+    )
+    const video = host.querySelector('video')
+    if (!(video instanceof HTMLVideoElement)) throw new Error('video missing')
+    expect(video.getAttribute('src')).toBe('https://signed.test/current')
+
+    await act(async () => video.dispatchEvent(new Event('error')))
+    await settle()
+
+    expect(calls).toEqual(['current', 'current'])
+    expect(host.querySelector('video')?.getAttribute('src')).toBe(
+      'https://signed.test/current?round=2',
+    )
+  })
+
+  it('keeps a video URL that has not expired when the element fails', async () => {
+    signing.validUntil = Date.now() + 60_000
+    const host = await mount(
+      file({ path: 'clips/demo.mp4', status: EChangeFileStatus.Added, baseHash: null }),
+    )
+    const video = host.querySelector('video')
+    if (!(video instanceof HTMLVideoElement)) throw new Error('video missing')
+
+    await act(async () => video.dispatchEvent(new Event('error')))
+    await settle()
+
+    expect(calls).toEqual(['current'])
   })
 })

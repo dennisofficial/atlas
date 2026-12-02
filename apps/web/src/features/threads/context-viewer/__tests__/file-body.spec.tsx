@@ -188,8 +188,17 @@ describe('FileBody', () => {
 
     const image = host.querySelector('img')
     if (!(image instanceof HTMLImageElement)) throw new Error('image missing')
-    expect(image.getAttribute('src')).toStartWith('blob:')
+    const objectUrl = image.getAttribute('src') ?? ''
+    expect(objectUrl).toStartWith('blob:')
     expect(image.getAttribute('alt')).toBe('media/shot.png')
+    const revoked: string[] = []
+    const revoke = URL.revokeObjectURL
+    URL.revokeObjectURL = (url: string) => {
+      revoked.push(url)
+      revoke(url)
+    }
     await unmount()
+    URL.revokeObjectURL = revoke
+    expect(revoked).toEqual([objectUrl])
   })
 })
