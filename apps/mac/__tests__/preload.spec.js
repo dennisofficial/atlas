@@ -1,28 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 
-const exposed = {}
-const sent = []
-const acknowledgements = []
-const handlers = new Map()
-let state = false
-
-mock.module('electron', () => ({
-  contextBridge: {
-    exposeInMainWorld: (key, value) => {
-      exposed[key] = value
-    },
-  },
-  ipcRenderer: {
-    on: (channel, handler) => {
-      handlers.set(channel, handler)
-    },
-    send: (channel, payload) => acknowledgements.push([channel, payload]),
-    sendSync: (channel) => {
-      sent.push(channel)
-      return state
-    },
-  },
-}))
+import { acknowledgements, exposed, fullScreen, handlers, invoked, sent } from './electron-mock.js'
 
 await import('../preload.cjs')
 
@@ -77,9 +55,9 @@ describe('the atlasDesktop bridge', () => {
   })
 
   test('reads full screen from the main process', () => {
-    state = false
+    fullScreen.open = false
     expect(exposed.atlasDesktop.fullScreen()).toBe(false)
-    state = true
+    fullScreen.open = true
     expect(exposed.atlasDesktop.fullScreen()).toBe(true)
     expect(sent).toEqual(['atlas-desktop:is-fullscreen', 'atlas-desktop:is-fullscreen'])
   })
@@ -112,5 +90,22 @@ describe('the atlasDesktop bridge', () => {
     const report = { id: 'pane:thread-1:tab-1', title: 'Inbox' }
     emit('atlas-desktop:pane-titled', report)
     expect(seen).toEqual([report])
+  })
+
+  test('forwards every pane event as an unknown payload', () => {
+    const { seen, listener } = listen('onPaneEvent')
+    const paneEvent = { kind: 'closed', id: 'pane:thread-1:tab-1' }
+    emit('atlas-desktop:pane-event', paneEvent)
+    expect(seen).toEqual([paneEvent])
+    exposed.atlasDesktop.offPaneEvent(listener)
+    emit('atlas-desktop:pane-event', paneEvent)
+    expect(seen).toEqual([paneEvent])
+  })
+
+  test('sends a pane command and answers with the shell verdict', async () => {
+    invoked.length = 0
+    const request = { id: 'pane:thread-1:tab-1', command: { kind: 'hide' } }
+    expect(await exposed.atlasDesktop.sendPaneCommand(request)).toBe(true)
+    expect(invoked).toEqual([['atlas-desktop:pane-command', request]])
   })
 })

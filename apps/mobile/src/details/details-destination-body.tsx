@@ -5,7 +5,13 @@ import { EDetailsDestination, type TDetailsDestination } from './details-destina
 
 export const DetailsDestinationBody = ({ destination }: { destination: TDetailsDestination }) => {
   if (destination.kind === EDetailsDestination.File) {
-    return <ContextFilePage sessionId={destination.sessionId} path={destination.path} />
+    return (
+      <ContextFilePage
+        sessionId={destination.sessionId}
+        path={destination.path}
+        checkoutId={destination.checkoutId}
+      />
+    )
   }
   if (destination.kind === EDetailsDestination.Service) {
     return <ServiceLogPage sessionId={destination.sessionId} serviceId={destination.serviceId} />

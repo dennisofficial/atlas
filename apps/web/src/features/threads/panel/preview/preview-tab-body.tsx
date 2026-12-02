@@ -14,6 +14,7 @@ import { useHasNativeBrowser } from '@/features/desktop/use-has-native-browser'
 import { liveKeyOf } from '../../data/preview-browser/live-tabs'
 import { usePanelCollapsed } from '../panel-collapsed-context'
 import { PaneSlot } from './desktop/pane-slot'
+import { paneTargetIdOf } from './desktop/pane-target'
 import { EPaneMode, usePaneMode } from './desktop/use-pane-mode'
 import { changeRegistry, hidden, shown, unloaded, useFrameRegistry } from './frame-registry'
 import { ETabPage, type TabPage } from './tab-page'
@@ -82,8 +83,6 @@ export function PreviewTabBody(props: {
   const nativeBrowser = useHasNativeBrowser()
   const paneMode = usePaneMode()
   const collapsed = usePanelCollapsed()
-  // The shell draws a real browser view under the slot, so neither the embedded-frame fallbacks nor
-  // the "this site blocks embedding" bar describe what is on screen.
   const inShell = paneMode === EPaneMode.Shell
   const key = liveKeyOf({ threadId, tabId })
   const framed =
@@ -95,6 +94,15 @@ export function PreviewTabBody(props: {
   if (page.kind === ETabPage.NewTab) {
     return <PreviewNewTab ports={ports} onOpen={(port) => onNavigate(port.url)} />
   }
+  if (inShell) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="min-h-0 flex-1">
+          {collapsed ? null : <PaneSlot id={paneTargetIdOf({ threadId, tabId })} url={url} />}
+        </div>
+      </div>
+    )
+  }
   if (page.kind === ETabPage.Loading) return null
   if (page.kind === ETabPage.External) return <ExternalNotice url={url} />
   if (page.kind === ETabPage.Offline) return <PreviewOffline port={page.port} />
@@ -105,11 +113,7 @@ export function PreviewTabBody(props: {
         <OutsideSessionBar url={url} />
       ) : null}
       <div className="min-h-0 flex-1">
-        {collapsed ? null : paneMode === EPaneMode.Shell ? (
-          <PaneSlot threadId={threadId} tabId={tabId} url={url} />
-        ) : (
-          <PreviewSlot threadId={threadId} tabId={tabId} />
-        )}
+        {collapsed ? null : <PreviewSlot threadId={threadId} tabId={tabId} />}
       </div>
     </div>
   )

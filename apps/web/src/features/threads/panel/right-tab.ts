@@ -16,10 +16,7 @@ export const TAB_LABEL: Record<ERightTab, string> = {
   [ERightTab.Preview]: 'Preview',
 }
 
-export const BROWSER_LABEL = 'Browser'
-
-export function tabLabel(args: { tab: ERightTab; nativeBrowser: boolean }): string {
-  if (args.nativeBrowser && args.tab === ERightTab.Preview) return BROWSER_LABEL
+export function tabLabel(args: { tab: ERightTab }): string {
   return TAB_LABEL[args.tab]
 }
 

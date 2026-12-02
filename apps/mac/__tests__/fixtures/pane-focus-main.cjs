@@ -1,7 +1,7 @@
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 
-const { app, BrowserWindow, webContents } = require('electron')
+const { app, View, webContents } = require('electron')
 
 const COMPOSER_HTML = '<textarea id="message">typing draft</textarea>'
 const PREVIEW_HTML = '<input id="field"><div>preview</div>'
@@ -12,6 +12,7 @@ const RECT = { x: 960, y: 0, width: 960, height: 700 }
 const DRAFT = 'typing draft'
 const SELECTION = [2, 5]
 const PROBE_TIMEOUT_MS = 40_000
+const INPUT_ACK_MS = 2_000
 
 const page = (html) => `data:text/html,${encodeURIComponent(html)}`
 const RENDERER_FRAMES = `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`
@@ -50,31 +51,67 @@ const PANE_STATE = `({
   value: document.getElementById('field') === null ? null : document.getElementById('field').value,
 })`
 
+const armInput = (contents) =>
+  contents.executeJavaScript(`(() => {
+    const field = document.activeElement
+    window.__inputAck = new Promise((resolve) => {
+      const handleInput = (event) => {
+        if (event.target === field) settle(true)
+      }
+      const settle = (delivered) => {
+        document.removeEventListener('input', handleInput, true)
+        clearTimeout(timer)
+        resolve(delivered)
+      }
+      const timer = setTimeout(() => settle(false), ${INPUT_ACK_MS})
+      document.addEventListener('input', handleInput, true)
+    })
+    return true
+  })()`)
+
 const typeInto = async ({ contents, keyCode }) => {
+  await armInput(contents)
   contents.sendInputEvent({ type: 'keyDown', keyCode })
   contents.sendInputEvent({ type: 'char', keyCode })
   contents.sendInputEvent({ type: 'keyUp', keyCode })
-  await roundTrip(contents)
+  const delivered = await contents.executeJavaScript('window.__inputAck')
+  if (!delivered) throw new Error(`keyCode ${keyCode} never reached the page`)
 }
 
 async function probe() {
+  const { createAppWindow } = await import(pathToFileURL(join(APP_ROOT, 'app-window.js')).href)
+  const { createWindowLayers } = await import(
+    pathToFileURL(join(APP_ROOT, 'window-layers.js')).href
+  )
   const { createPaneRegistry } = await import(pathToFileURL(join(APP_ROOT, 'panes.js')).href)
   const { createPaneView } = await import(pathToFileURL(join(APP_ROOT, 'pane-create.js')).href)
+  const { paneWebPreferences } = await import(
+    pathToFileURL(join(APP_ROOT, 'browser-runtime.js')).href
+  )
 
   app.focus({ steal: true })
-  const win = new BrowserWindow({ width: 1920, height: 1080 })
+  const win = createAppWindow({
+    width: 1920,
+    height: 1080,
+    webPreferences: { contextIsolation: true },
+  })
+  const layers = createWindowLayers({ win, View })
   const panes = new Map()
   const registry = createPaneRegistry({
     create: (id) => {
-      const pane = createPaneView({ win, partition: PARTITION })
+      const pane = createPaneView({
+        win: () => win,
+        partition: PARTITION,
+        webPreferences: paneWebPreferences(),
+      })
       panes.set(id, pane)
       return pane
     },
-    release: ({ cover, view }) => {
-      if (!win.isDestroyed()) win.contentView.removeChildView(cover)
+    release: ({ view }) => {
       if (!view.webContents.isDestroyed()) view.webContents.close()
     },
   })
+  registry.attach({ win, layers })
   const mainId = win.webContents.id
 
   const focusComposer = async () => {
@@ -192,6 +229,7 @@ async function probe() {
     })
   } finally {
     registry.destroy()
+    layers.destroy()
     win.destroy()
   }
 }

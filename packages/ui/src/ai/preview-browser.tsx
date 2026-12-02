@@ -42,6 +42,9 @@ export interface PreviewBrowserProps {
   onBack: () => void
   onForward: () => void
   onReload: () => void
+  onStop?: () => void
+  onRetry?: () => void
+  error?: string | null
   onAddress: (input: string) => void
   viewport: Viewport
   onViewportChange: (viewport: Viewport) => void
@@ -62,6 +65,9 @@ export function PreviewBrowser({
   onBack,
   onForward,
   onReload,
+  onStop,
+  onRetry,
+  error = null,
   onAddress,
   viewport,
   onViewportChange,
@@ -91,6 +97,9 @@ export function PreviewBrowser({
         onBack={onBack}
         onForward={onForward}
         onReload={onReload}
+        onStop={onStop}
+        onRetry={onRetry}
+        error={error}
         onAddress={onAddress}
         deviceMenu={<PreviewDeviceMenu viewport={viewport} fit={fit} onChange={onViewportChange} />}
       />

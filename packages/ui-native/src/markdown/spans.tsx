@@ -5,6 +5,8 @@ import { Linking } from 'react-native'
 import { Text, TextSpan } from '../text'
 import { EFontFamily, EFontWeight, ETextTone, RELAXED_LEADING } from '../text-style'
 import { useTheme } from '../use-theme'
+import { useMdLinkPress } from './link-context'
+import { EMdLinkTarget, mdLinkTargetOf, pressMdLink } from './link-press'
 import { EMdSpan, type MdSpan } from './parse'
 import { type IMarkdownSources } from './sources'
 import {
@@ -26,6 +28,7 @@ export const Spans = ({
   sources?: IMarkdownSources | undefined
 }): ReactNode => {
   const theme = useTheme()
+  const onLinkPress = useMdLinkPress()
   return spans.map((span, index) => {
     const key = `${span.type}-${index}`
     if (span.type === EMdSpan.Text) return <TextSpan key={key}>{span.value}</TextSpan>
@@ -102,13 +105,30 @@ export const Spans = ({
         </Text>
       )
     }
-    if (span.type === EMdSpan.Link && span.local === true) {
+    if (span.type === EMdSpan.Link && span.captured === true) {
       const rendered = sources?.file?.({ source: span.href, children })
       if (rendered !== undefined) return <Fragment key={key}>{rendered}</Fragment>
       return <Fragment key={key}>{children}</Fragment>
     }
+    const target = mdLinkTargetOf(span.href)
+    const pressable =
+      target === EMdLinkTarget.External ||
+      (target === EMdLinkTarget.Local && onLinkPress !== undefined)
+    if (!pressable) {
+      return (
+        <Text
+          key={key}
+          size={style.size}
+          tone={style.tone}
+          weight={style.weight}
+          selectable={selectable}
+        >
+          {children}
+        </Text>
+      )
+    }
     const handlePress = () => {
-      void Linking.openURL(span.href).catch(() => undefined)
+      pressMdLink({ href: span.href, onLinkPress, openExternal: openExternalUrl })
     }
     return (
       <Text
@@ -124,6 +144,10 @@ export const Spans = ({
       </Text>
     )
   })
+}
+
+const openExternalUrl = (href: string) => {
+  void Linking.openURL(href).catch(() => undefined)
 }
 
 const InlineCodePad = ({

@@ -117,7 +117,7 @@ describe.skipIf(REDIS_URL === undefined)(
       await hostB.exited
     }, 60_000)
 
-    it('exit 3b: SIGTERM mid model stream lets the reply commit whole, without a second answer', async () => {
+    it('exit 3b: SIGTERM within the configured grace commits the reply whole, without a second answer', async () => {
       const sessionId = 'fault-f10-3b'
       const threadId = await rig.newSession({ sessionId, text: 'tell me a story' })
       const daemon = await rig.spawnDaemonFor({ sessionId })
@@ -128,6 +128,7 @@ describe.skipIf(REDIS_URL === undefined)(
         label: 'host-a',
         daemonUrl: daemon.url,
         firstChunkFile: chunkFile,
+        knobs: { drainCapMs: 20_000 },
         scripts: { [sessionId]: [{ text: streamed, streamMs: 15_000 }] },
       })
       await rig.claim({ sessionId, label: 'host-a', timeoutMs: 30_000 })

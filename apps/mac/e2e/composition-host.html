@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Atlas browser composition fixture</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: rgb(37, 37, 37);
+      }
+      #root {
+        position: absolute;
+        inset: 0;
+      }
+      [data-slot="dialog-overlay"] {
+        position: fixed;
+        inset: 0;
+        background: rgb(0 0 0 / 0.45);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./renderer.js"></script>
+  </body>
+</html>

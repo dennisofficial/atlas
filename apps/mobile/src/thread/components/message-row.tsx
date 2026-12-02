@@ -18,6 +18,8 @@ import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { copyCode } from '../../clipboard/copy-code'
+import { useSessionFileLinkPress } from '../links/use-session-file-link-press'
+import { ownsSessionFileLinks } from '../links/session-file-link-owner'
 import { DiagramCard } from '../diagrams/diagram-card'
 import { hasCodeFence } from '../diagrams/diagram-layout'
 import type {
@@ -109,6 +111,7 @@ export const MessageRowView = ({
     queuedActions,
   })
   const sources = useAttachmentSources({ threadId, sessionId, attachments: row.attachments })
+  const fileLinkPress = useSessionFileLinkPress({ sessionId })
   const theme = useTheme()
   const { bySource, standalone } = useMemo(
     () => capturedReferencesOf({ attachments: row.attachments, sources }),
@@ -147,6 +150,11 @@ export const MessageRowView = ({
     }),
     [bySource, open, openImage, theme.link],
   )
+  const linkProps =
+    ownsSessionFileLinks({ senderSessionId: row.senderSessionId, sessionId }) &&
+    fileLinkPress !== undefined
+      ? { onLinkPress: fileLinkPress }
+      : {}
 
   if (row.author === EMessageAuthor.Atlas) {
     const caption = senderLabelOf({ row, sessionNameOf })
@@ -159,6 +167,7 @@ export const MessageRowView = ({
             renderDiagram={renderDiagram}
             sources={markdownSources}
             onCopyCode={copyCode}
+            {...linkProps}
           />
         ) : (
           <InboundBubble caption={caption}>
@@ -168,6 +177,7 @@ export const MessageRowView = ({
               renderDiagram={renderDiagram}
               sources={markdownSources}
               onCopyCode={copyCode}
+              {...linkProps}
             />
           </InboundBubble>
         )}
@@ -200,6 +210,7 @@ export const MessageRowView = ({
               renderDiagram={renderDiagram}
               sources={markdownSources}
               onCopyCode={copyCode}
+              {...linkProps}
             />
           </Bubble>
         ) : null}
@@ -219,6 +230,7 @@ export const MessageRowView = ({
             renderDiagram={renderDiagram}
             sources={markdownSources}
             onCopyCode={copyCode}
+            {...linkProps}
           />
         </Bubble>
       ) : null}

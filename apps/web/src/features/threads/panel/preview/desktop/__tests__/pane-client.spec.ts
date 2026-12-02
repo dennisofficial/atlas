@@ -147,3 +147,64 @@ describe('sendPaneCommand', () => {
     expect(await sendPaneCommand({ id: TARGET, command: { kind: 'hide' } })).toBe(false)
   })
 })
+
+describe('the trusted preload bridge', () => {
+  const withBridge = (send: (request: unknown) => Promise<unknown>) => {
+    Reflect.set(globalThis, 'atlasDesktop', { sendPaneCommand: send })
+  }
+
+  const dropBridge = () => {
+    Reflect.deleteProperty(globalThis, 'atlasDesktop')
+  }
+
+  it('sends the command through the bridge without touching the http route', async () => {
+    const seen: unknown[] = []
+    withBridge(async (request) => {
+      seen.push(request)
+      return true
+    })
+    replyWith(200, { ok: true })
+    try {
+      expect(await sendPaneCommand({ id: TARGET, command: { kind: 'reload' } })).toBe(true)
+      expect(seen).toEqual([{ kind: 'reload', id: TARGET }])
+      expect(calls).toHaveLength(0)
+    } finally {
+      dropBridge()
+    }
+  })
+
+  it('reports the shell as available without a destructive probe', async () => {
+    withBridge(async () => true)
+    replyWith(200, { ok: true })
+    try {
+      expect(await paneAvailable()).toBe(true)
+      expect(calls).toHaveLength(0)
+    } finally {
+      dropBridge()
+    }
+  })
+
+  it('falls back to the http route for an older shell that throws', async () => {
+    withBridge(async () => {
+      throw new Error('no such channel')
+    })
+    replyWith(200, { ok: true })
+    try {
+      expect(await sendPaneCommand({ id: TARGET, command: { kind: 'stop' } })).toBe(true)
+      expect(calls).toHaveLength(1)
+    } finally {
+      dropBridge()
+    }
+  })
+
+  it('reports a refusal from the bridge rather than falling back', async () => {
+    withBridge(async () => false)
+    replyWith(200, { ok: true })
+    try {
+      expect(await sendPaneCommand({ id: TARGET, command: { kind: 'back' } })).toBe(false)
+      expect(calls).toHaveLength(0)
+    } finally {
+      dropBridge()
+    }
+  })
+})

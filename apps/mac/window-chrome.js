@@ -19,6 +19,7 @@ export function denyWindow(url) {
 }
 
 export function attachContextMenu({ win, contents }) {
+  const presentationOf = () => (typeof win === 'function' ? win() : win)
   contents.on('context-menu', (_event, params) => {
     const template = contextMenuTemplate({
       params,
@@ -29,6 +30,8 @@ export function attachContextMenu({ win, contents }) {
       learnSpelling: (word) => contents.session.addWordToSpellCheckerDictionary(word),
     })
     if (template.length === 0) return
-    Menu.buildFromTemplate(template).popup({ window: win })
+    const presenter = presentationOf()
+    const alive = presenter !== undefined && presenter !== null && !presenter.isDestroyed()
+    Menu.buildFromTemplate(template).popup(alive ? { window: presenter } : {})
   })
 }

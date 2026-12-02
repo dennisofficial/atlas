@@ -22,6 +22,8 @@ export enum ESpan {
   WakeWait = 'holder.wake-wait',
   Prepare = 'holder.prepare',
   Drain = 'holder.drain',
+  Release = 'holder.release',
+  Cleanup = 'holder.cleanup',
   ResourceStatus = 'resource.status',
   ResourceVersions = 'resource.versions',
   ResourceArm = 'resource.arm',

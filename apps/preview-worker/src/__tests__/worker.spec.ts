@@ -2,35 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { handlePreviewRequest } from '../worker'
 import { SCRIPT_SOURCE, scriptHash } from '../script'
-
-const HOST = 'https://3000-abcdefghij.byatlas.dev'
-
-function recorder(response: () => Response) {
-  const seen: Request[] = []
-  return {
-    seen,
-    upstream: async (request: Request) => {
-      seen.push(request)
-      return response()
-    },
-  }
-}
-
-async function run(args: {
-  url: string
-  init?: RequestInit
-  response: () => Response
-  domain?: string
-}) {
-  const { url, init, response, domain } = args
-  const upstream = recorder(response)
-  const result = await handlePreviewRequest({
-    request: new Request(url, init),
-    upstream: upstream.upstream,
-    domain,
-  })
-  return { result, seen: upstream.seen }
-}
+import { HOST, recorder, run } from './worker-harness'
 
 describe('host gate', () => {
   it.each([

@@ -6,6 +6,7 @@ import {
   deferred,
   fakeEnvironment,
   orderedSender,
+  recorder,
   RECT,
   settle,
   slotAt,
@@ -42,12 +43,13 @@ describe('createPaneSync', () => {
     ])
   })
 
-  it('sends a stopped sync hide before its replacement shows', async () => {
+  it('replaces the view without hiding it first', async () => {
     const { element } = slotAt(RECT)
     const { sent, send, releaseFirst } = orderedSender()
-    const id = 'pane:collapse:tab-1'
+    const id = 'pane:switch:tab-1'
     const sync = createPaneSync({
       element,
+      id,
       url: URL_A,
       send,
       environment: fakeEnvironment().environment,
@@ -68,7 +70,53 @@ describe('createPaneSync', () => {
     await settle()
     await settle()
 
-    expect(sent.map((command) => command.kind)).toEqual(['show', 'hide', 'show'])
+    expect(sent.map((command) => command.kind)).toEqual(['show', 'show'])
+  })
+
+  it('never delivers a hide the replacement for the same target already superseded', async () => {
+    const { element } = slotAt(RECT)
+    const { sent, send, releaseFirst } = orderedSender()
+    const id = 'pane:stale-hide:tab-1'
+    const sync = createPaneSync({
+      element,
+      id,
+      url: URL_A,
+      send,
+      environment: fakeEnvironment().environment,
+    })
+    await settle()
+    sync.stop()
+    await settle()
+
+    const replacement = slotAt(RECT)
+    createPaneSync({
+      element: replacement.element,
+      id,
+      url: URL_A,
+      send,
+      environment: fakeEnvironment().environment,
+    })
+    releaseFirst()
+    await settle()
+    await settle()
+    await settle()
+
+    expect(sent.map((command) => command.kind)).toEqual(['show', 'show'])
+  })
+
+  it('hides the pane when the slot really goes away', async () => {
+    const { element } = slotAt(RECT)
+    const { sent, send } = recorder()
+    const sync = createPaneSync({
+      element,
+      id: 'pane:collapse-only:tab-1',
+      url: URL_A,
+      send,
+      environment: fakeEnvironment().environment,
+    })
+    sync.stop()
+    await settle()
+    expect(sent.map((command) => command.kind)).toEqual(['show', 'hide'])
   })
 
   it('still hides after a command is left in flight', async () => {

@@ -43,19 +43,37 @@ describe('link destinations', () => {
     ])
   })
 
-  test('a captured local destination becomes a local link', () => {
+  test('a captured local destination becomes a captured link', () => {
     expect(spansOf('[report](/tmp/report.md)', { isCaptured: captured })).toEqual([
       {
         type: EMdSpan.Link,
         href: '/tmp/report.md',
-        local: true,
+        captured: true,
         children: [{ type: EMdSpan.Text, value: 'report' }],
       },
     ])
   })
 
-  test('an uncaptured local destination keeps only its label', () => {
-    expect(spansOf('[report](/tmp/report.md)')).toEqual([{ type: EMdSpan.Text, value: 'report' }])
+  test('a captured file destination survives the inert file scheme', () => {
+    expect(spansOf('[build](file:///tmp/build.log)', { isCaptured: () => true })).toEqual([
+      {
+        type: EMdSpan.Link,
+        href: 'file:///tmp/build.log',
+        captured: true,
+        children: [{ type: EMdSpan.Text, value: 'build' }],
+      },
+    ])
+    expect(spansOf('[build](file:///etc/passwd)')).toEqual([{ type: EMdSpan.Text, value: 'build' }])
+  })
+
+  test('an uncaptured relative destination links with its raw href', () => {
+    expect(spansOf('[report](/tmp/report.md)')).toEqual([
+      {
+        type: EMdSpan.Link,
+        href: '/tmp/report.md',
+        children: [{ type: EMdSpan.Text, value: 'report' }],
+      },
+    ])
   })
 
   test('an unsafe scheme stays blocked even when a predicate is supplied', () => {
@@ -69,7 +87,7 @@ describe('link destinations', () => {
       {
         type: EMdSpan.Link,
         href: '/tmp/report.md',
-        local: true,
+        captured: true,
         children: [{ type: EMdSpan.Text, value: 'report' }],
       },
     ])
@@ -80,7 +98,7 @@ describe('link destinations', () => {
       {
         type: EMdSpan.Link,
         href: '/tmp/report.md',
-        local: true,
+        captured: true,
         children: [{ type: EMdSpan.Text, value: 'report' }],
       },
     ])
@@ -88,7 +106,7 @@ describe('link destinations', () => {
       {
         type: EMdSpan.Link,
         href: '/tmp/report.md',
-        local: true,
+        captured: true,
         children: [{ type: EMdSpan.Text, value: 'report' }],
       },
     ])

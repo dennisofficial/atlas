@@ -1,3 +1,4 @@
+import { ESessionFileLinkKind } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
 import {
@@ -5,6 +6,7 @@ import {
   detailsHrefOf,
   EDetailsDestination,
   keepsDetailsOpenOnBlur,
+  sessionFileRootHrefOf,
   type TDetailsHref,
 } from '../details-destination'
 
@@ -24,6 +26,28 @@ describe('detailsHrefOf', () => {
       pathname: '/sessions/[id]/file',
       params: { id: 's1', title: 'plan.md', path: 'notes/plan.md' },
     })
+  })
+
+  it('routes a workspace file with its checkout and leaves a context file unchanged', () => {
+    expect(
+      detailsHrefOf({
+        kind: EDetailsDestination.File,
+        sessionId: 's1',
+        path: 'src/app.ts',
+        title: 'app.ts',
+        checkoutId: 'c1',
+      }),
+    ).toEqual({
+      pathname: '/sessions/[id]/file',
+      params: { id: 's1', title: 'app.ts', path: 'src/app.ts', checkoutId: 'c1' },
+    })
+    const context = detailsHrefOf({
+      kind: EDetailsDestination.File,
+      sessionId: 's1',
+      path: 'notes/plan.md',
+      title: 'plan.md',
+    })
+    expect(Object.keys(context.params)).toEqual(['id', 'title', 'path'])
   })
 
   it('routes a service log and a shell output', () => {
@@ -90,6 +114,22 @@ describe('detailsDestinationOf', () => {
     ).toEqual(destination)
   })
 
+  it('reads back a workspace file checkout', () => {
+    const destination = {
+      kind: EDetailsDestination.File as const,
+      sessionId: 's1',
+      path: 'src/app.ts',
+      title: 'app.ts',
+      checkoutId: 'c1',
+    }
+    expect(
+      detailsDestinationOf({
+        kind: EDetailsDestination.File,
+        params: detailsHrefOf(destination).params,
+      }),
+    ).toEqual(destination)
+  })
+
   it('answers nothing when a param is missing', () => {
     expect(
       detailsDestinationOf({ kind: EDetailsDestination.Shell, params: { id: 's1' } }),
@@ -100,11 +140,41 @@ describe('detailsDestinationOf', () => {
   })
 })
 
+describe('sessionFileRootHrefOf', () => {
+  it('pushes the root file route with the parent session and the checkout', () => {
+    expect(
+      sessionFileRootHrefOf({
+        sessionId: 's1',
+        target: { kind: ESessionFileLinkKind.Workspace, checkoutId: 'c1', path: 'src/app.ts' },
+      }),
+    ).toEqual({
+      pathname: '/session-file',
+      params: { id: 's1', title: 'app.ts', path: 'src/app.ts', checkoutId: 'c1' },
+    })
+  })
+
+  it('keeps a context target free of a checkout key', () => {
+    const href = sessionFileRootHrefOf({
+      sessionId: 's1',
+      target: { kind: ESessionFileLinkKind.Context, path: 'artifacts/shot.png' },
+    })
+    expect(href.pathname).toBe('/session-file')
+    expect(href.params).toEqual({ id: 's1', title: 'shot.png', path: 'artifacts/shot.png' })
+    expect(detailsDestinationOf({ kind: EDetailsDestination.File, params: href.params })).toEqual({
+      kind: EDetailsDestination.File,
+      sessionId: 's1',
+      path: 'artifacts/shot.png',
+      title: 'shot.png',
+    })
+  })
+})
+
 describe('keepsDetailsOpenOnBlur', () => {
   it('keeps the card open while a details screen is on top', () => {
     expect(keepsDetailsOpenOnBlur('[id]/file')).toBe(true)
     expect(keepsDetailsOpenOnBlur('[id]/service')).toBe(true)
     expect(keepsDetailsOpenOnBlur('[id]/shell')).toBe(true)
+    expect(keepsDetailsOpenOnBlur('session-file')).toBe(true)
   })
 
   it('closes the card for any other screen', () => {

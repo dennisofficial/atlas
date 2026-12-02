@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'30af546dd0484ccc97de324625ba4712ef2494a30cb5a33f44d8cd27c7f63b7f'>;
+  StorageHashBase<'22f73d344a21f60a380fc7e208904f3dd9f5641efeb20f587a7ff51da29364db'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -1152,6 +1152,7 @@ export namespace Models {
     titledFromInboxId: FieldOutputTypes['public']['Session']['titledFromInboxId'];
     userId: FieldOutputTypes['public']['Session']['userId'];
     branches: public_SessionBranch[];
+    browser: public_SessionBrowser | null;
     composerDrafts: public_SessionDraft[];
     contextFiles: public_ContextFile[];
     diagramRepairs: public_DiagramRepair[];
@@ -1165,6 +1166,7 @@ export namespace Models {
     worktreeChanges: public_WorktreeChanges[];
     readonly [RelationKeys]?:
       | 'branches'
+      | 'browser'
       | 'composerDrafts'
       | 'contextFiles'
       | 'diagramRepairs'
@@ -1183,6 +1185,13 @@ export namespace Models {
     firstSeenSeq: FieldOutputTypes['public']['SessionBranch']['firstSeenSeq'];
     headRepo: FieldOutputTypes['public']['SessionBranch']['headRepo'];
     sessionId: FieldOutputTypes['public']['SessionBranch']['sessionId'];
+    session: public_Session;
+    readonly [RelationKeys]?: 'session';
+  };
+  export type public_SessionBrowser = {
+    sessionId: FieldOutputTypes['public']['SessionBrowser']['sessionId'];
+    state: FieldOutputTypes['public']['SessionBrowser']['state'];
+    updatedAt: FieldOutputTypes['public']['SessionBrowser']['updatedAt'];
     session: public_Session;
     readonly [RelationKeys]?: 'session';
   };
@@ -1537,6 +1546,7 @@ export declare const models: {
     SandboxRun: Models.public_SandboxRun;
     Session: Models.public_Session;
     SessionBranch: Models.public_SessionBranch;
+    SessionBrowser: Models.public_SessionBrowser;
     SessionDraft: Models.public_SessionDraft;
     SessionPullRequest: Models.public_SessionPullRequest;
     SessionView: Models.public_SessionView;
@@ -7367,6 +7377,46 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly SessionBrowser: {
+              columns: {
+                readonly sessionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly state: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['sessionId'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'SessionBrowser';
+                    readonly columns: readonly ['sessionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Session';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly SessionDraft: {
               columns: {
                 readonly attachments: {
@@ -8926,6 +8976,10 @@ type ContractBase = Omit<
     readonly SessionBranch: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'SessionBranch';
+    };
+    readonly SessionBrowser: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SessionBrowser';
     };
     readonly SessionDraft: {
       readonly namespace: 'public' & NamespaceId;
@@ -13951,6 +14005,18 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['sessionId'];
                 };
               };
+              readonly browser: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SessionBrowser';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['sessionId'];
+                };
+              };
               readonly composerDrafts: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -14168,6 +14234,49 @@ type ContractBase = Omit<
                 readonly firstSeenSeq: { readonly column: 'firstSeenSeq' };
                 readonly headRepo: { readonly column: 'headRepo' };
                 readonly sessionId: { readonly column: 'sessionId' };
+              };
+            };
+          };
+          readonly SessionBrowser: {
+            readonly fields: {
+              readonly sessionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly state: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly session: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Session';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['sessionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'SessionBrowser';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly sessionId: { readonly column: 'sessionId' };
+                readonly state: { readonly column: 'state' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };

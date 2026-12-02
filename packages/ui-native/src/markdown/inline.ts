@@ -1,5 +1,6 @@
 import { readAutolink } from './autolink'
 import { type DefinitionMap, destinationAt } from './destination'
+import { isMdLinkHref } from './link-press'
 
 export enum EMdSpan {
   Text = 'text',
@@ -17,7 +18,7 @@ export type MdSpan =
   | { type: EMdSpan.Strong; children: MdSpan[] }
   | { type: EMdSpan.Em; children: MdSpan[] }
   | { type: EMdSpan.Strike; children: MdSpan[] }
-  | { type: EMdSpan.Link; href: string; local?: true; children: MdSpan[] }
+  | { type: EMdSpan.Link; href: string; captured?: true; children: MdSpan[] }
   | { type: EMdSpan.Image; source: string; alt: string }
 
 export type { DefinitionMap } from './destination'
@@ -40,7 +41,6 @@ interface IInlineArgs {
 
 const ESCAPABLE = '\\`*_{}[]()#+-.!|~>'
 const DELIMITERS = '`*_~'
-const SAFE_HREF = /^(https?:|mailto:|tel:)/i
 const MAX_EMPHASIS_DEPTH = 2
 const EMPTY_DEFINITIONS: DefinitionMap = new Map()
 
@@ -167,9 +167,10 @@ const linkSpan = ({
   children: MdSpan[]
   isCaptured: SourcePredicate | undefined
 }): MdSpan | null => {
-  if (SAFE_HREF.test(target)) return { type: EMdSpan.Link, href: target, children }
-  if (isCaptured?.(target) === true)
-    return { type: EMdSpan.Link, href: target, local: true, children }
+  if (isCaptured?.(target) === true) {
+    return { type: EMdSpan.Link, href: target, captured: true, children }
+  }
+  if (isMdLinkHref(target)) return { type: EMdSpan.Link, href: target, children }
   return null
 }
 
@@ -208,7 +209,7 @@ const tryAutolink = ({ text, index, inLink }: IInlineArgs): IInline | null => {
   const autolink = readAutolink({ text, index })
   if (!autolink) return null
   const label: MdSpan = { type: EMdSpan.Text, value: autolink.label }
-  const spans: MdSpan[] = SAFE_HREF.test(autolink.href)
+  const spans: MdSpan[] = isMdLinkHref(autolink.href)
     ? [{ type: EMdSpan.Link, href: autolink.href, children: [label] }]
     : [label]
   return { spans, next: autolink.next }

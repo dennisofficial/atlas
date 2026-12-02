@@ -1,10 +1,13 @@
+import { timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 
-import { validCommand } from './panes.js'
+import { paneCommandOf } from './pane-sender.js'
+import { validCommand } from './pane-command.js'
 import { answerUpdate } from './updates.js'
 
 const PANE_PATH = '/pane'
 const DESKTOP_PANE_PATH = '/desktop/pane'
+const SECRET_HEADER = 'x-atlas-desktop-secret'
 
 async function readBody(request) {
   const chunks = []
@@ -21,7 +24,26 @@ function respond(response, status, body) {
   response.end(payload)
 }
 
-export async function startDesktopServer({ panes, updates }) {
+export function secretMatches({ provided, secret }) {
+  if (typeof provided !== 'string' || typeof secret !== 'string') return false
+  const left = Buffer.from(provided)
+  const right = Buffer.from(secret)
+  if (left.length !== right.length) return false
+  return timingSafeEqual(left, right)
+}
+
+function commandOf(body) {
+  let parsed
+  try {
+    parsed = JSON.parse(body)
+  } catch {
+    return null
+  }
+  const command = paneCommandOf(parsed)
+  return command !== null && validCommand(command) ? command : null
+}
+
+export async function startDesktopServer({ panes, updates, secret }) {
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
     const answered = answerUpdate({ updates, request, pathname })
@@ -47,16 +69,14 @@ export async function startDesktopServer({ panes, updates }) {
       respond(response, 405, { ok: false, error: 'method not allowed' })
       return
     }
+    if (!secretMatches({ provided: request.headers[SECRET_HEADER], secret })) {
+      respond(response, 403, { ok: false, error: 'forbidden' })
+      return
+    }
     void readBody(request)
       .then((body) => {
-        let command
-        try {
-          command = JSON.parse(body)
-        } catch {
-          respond(response, 400, { ok: false, error: 'invalid command' })
-          return
-        }
-        if (!validCommand(command)) {
+        const command = commandOf(body)
+        if (command === null) {
           respond(response, 400, { ok: false, error: 'invalid command' })
           return
         }

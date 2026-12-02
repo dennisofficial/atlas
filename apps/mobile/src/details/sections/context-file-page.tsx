@@ -1,3 +1,4 @@
+import { ESessionFileLinkKind, type SessionFileLinkTarget } from '@dltech/atlas-core'
 import {
   CodeBlock,
   ETextRole,
@@ -8,9 +9,11 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import * as WebBrowser from 'expo-web-browser'
+import { useMemo } from 'react'
 import { Image, StyleSheet, View } from 'react-native'
 
 import { copyCode } from '../../clipboard/copy-code'
+import { useSessionFileLinkPress } from '../../thread/links/use-session-file-link-press'
 import { DetailsAction } from '../primitives/details-action'
 import { DetailsEmpty } from '../primitives/details-empty'
 import { DetailsLoading } from '../primitives/details-loading'
@@ -19,6 +22,14 @@ import { useContextRefreshKey } from './use-context-refresh-key'
 import { useContextFile } from './use-context-file'
 
 const IMAGE_HEIGHT = 240
+
+const fileLinkBaseOf = (args: {
+  path: string
+  checkoutId: string | undefined
+}): SessionFileLinkTarget =>
+  args.checkoutId === undefined
+    ? { kind: ESessionFileLinkKind.Context, path: args.path }
+    : { kind: ESessionFileLinkKind.Workspace, checkoutId: args.checkoutId, path: args.path }
 
 const TruncatedLine = ({ truncated }: { truncated: boolean }) =>
   truncated ? <DetailsEmpty text="Truncated" /> : null
@@ -36,12 +47,23 @@ const OpenLine = ({ url, description }: { url: string; description: string }) =>
   )
 }
 
-const FileBody = ({ view, onRefresh }: { view: ContextFileView; onRefresh: () => void }) => {
+const FileBody = ({
+  view,
+  reason,
+  onRefresh,
+  onLinkPress,
+}: {
+  view: ContextFileView
+  reason: string | undefined
+  onRefresh: () => void
+  onLinkPress: ((href: string) => boolean) | undefined
+}) => {
   if (view.type === EContextFileView.Loading) return <DetailsLoading text="Reading file" />
   if (view.type === EContextFileView.Failed) {
     return (
       <View style={styles.reference}>
         <DetailsEmpty text="File unavailable" />
+        {reason === undefined ? null : <DetailsEmpty text={reason} />}
         <View style={styles.actions}>
           <DetailsAction label="Try again" onPress={onRefresh} />
         </View>
@@ -61,7 +83,7 @@ const FileBody = ({ view, onRefresh }: { view: ContextFileView; onRefresh: () =>
   if (view.type === EContextFileView.Markdown) {
     return (
       <>
-        <Markdown value={view.content} onCopyCode={copyCode} />
+        <Markdown value={view.content} onCopyCode={copyCode} onLinkPress={onLinkPress} />
         <TruncatedLine truncated={view.truncated} />
       </>
     )
@@ -85,9 +107,24 @@ const FileBody = ({ view, onRefresh }: { view: ContextFileView; onRefresh: () =>
   return <OpenLine url={view.url} description={view.description} />
 }
 
-export const ContextFilePage = ({ sessionId, path }: { sessionId: string; path: string }) => {
+export const ContextFilePage = ({
+  sessionId,
+  path,
+  checkoutId,
+}: {
+  sessionId: string
+  path: string
+  checkoutId?: string | undefined
+}) => {
   const refreshKey = useContextRefreshKey(sessionId)
-  const { file, failed, refresh } = useContextFile({ sessionId, path, refreshKey })
+  const { file, failed, reason, refresh } = useContextFile({
+    sessionId,
+    path,
+    checkoutId,
+    refreshKey,
+  })
+  const base = useMemo(() => fileLinkBaseOf({ path, checkoutId }), [path, checkoutId])
+  const onLinkPress = useSessionFileLinkPress({ sessionId, base })
   return (
     <View style={styles.page}>
       <Text
@@ -99,7 +136,12 @@ export const ContextFilePage = ({ sessionId, path }: { sessionId: string; path: 
       >
         {path}
       </Text>
-      <FileBody view={contextFileViewOf({ file, failed })} onRefresh={refresh} />
+      <FileBody
+        view={contextFileViewOf({ file, failed })}
+        reason={reason}
+        onRefresh={refresh}
+        onLinkPress={onLinkPress}
+      />
     </View>
   )
 }

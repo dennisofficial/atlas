@@ -74,6 +74,13 @@ const AppStack = () => {
         }}
       />
       <Stack.Screen
+        name="session-file"
+        options={{
+          ...pushedHeaderOptions,
+          ...pushedHeaderOptionsOf({ title: 'File', barWidth }),
+        }}
+      />
+      <Stack.Screen
         name="diagram"
         options={{
           title: 'Diagram',

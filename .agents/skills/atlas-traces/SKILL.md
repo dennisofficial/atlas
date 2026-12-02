@@ -61,13 +61,15 @@ watch-change reload, an after-turn refresh. The span is recorded in the waiting 
 appears under the `turn` or `hook` that waited even when the refresh itself started before that
 turn, outside any trace.
 
-Two more root spans carry the same service:
+These root spans carry the same service:
 
 ```
 prompt.post                     one per tRPC send, from apps/api
 holder.takeover                 one per take-over of a session in the holder
 holder.wake-wait                one per turn that waits on a pending workspace gate
 holder.prepare                  one per workspace prepare attempt (sandbox wake to setup start)
+holder.release                  one per idle release of a session's lease, its laps around the release
+holder.cleanup                  one per holder's post-scope cleanup before teardown
 ```
 
 A new session's first prompt waits for `holder.prepare`, so it dominates cold `queuedMs`.
@@ -127,6 +129,8 @@ one back.
 | `sandboxMs`, `daemonMs`, `cloneMs`, `setupMs`, `stepsMs`, `seedMs`, `recordMs`, `setupEndMs`, `prepareMs` | `holder.prepare` | Each workspace step from its first start report to done, the holder phases after it, and the whole attempt; with `attempt`, `outcome`, `preparedBefore`, `promptWaiting` |
 | `state`, `reused` | `holder.wake-wait` | How the wait on the workspace gate ended: `ready`, `failed` or `aborted`; and whether the prepare attempt found the workspace already prepared on the sandbox instance. `reused` is absent when the attempt had not settled, when it failed, and on an abort |
 | `linkMs`, `linkReadyMs`, `verifyMs`, `reuseMs` | `holder.wake-wait`, `holder.prepare` | Where a prepare spent its time before setup: the whole link and its two parts (the first ready call, which wakes the pod and opens the websocket; then the daemon version check plus the second ready call), and the decision to reuse the prepared workspace |
+| `currentLeaseMs`, `beforeReleaseMs`, `closeTurnMs`, `markSettledMs`, `checkpointMs`, `runtimeReleaseMs`, `outcome` | `holder.release` | The idle release end to end: reading the lease and its epoch fence, the context rescan and branch refresh before release, closing a turn left open, recording the idle release, flushing the checkpoint, and the runtime release itself. `outcome` is `idle` for a release and `fenced` when the epoch had moved and the holder fenced instead |
+| `observationStopMs`, `crewCloseMs`, `teardownMs`, `outcome` | `holder.cleanup` | The holder's cleanup after the scope ends, before and during teardown: stopping the observation, closing the sub-agent crew, and the teardown write. A gap here between the turn end and the next claim is time the holder spent releasing |
 | `error.class` | any failed span | Error constructor name only; the message is never exported |
 | `service.version` | resource | The Atlas release. Read it as `resource_attributes['service.version']` |
 

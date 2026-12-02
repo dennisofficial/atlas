@@ -51,6 +51,8 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
   the async call chain, so a nested call nests its span.
 - Set `root: true` for the first span of a new trace. A non-root span outside an active trace runs
   the callback with `NULL_SPAN_HANDLE` and records nothing.
+- Root spans today: a turn, and the holder's take-over, wake wait, prepare, drain, idle release and
+  cleanup.
 - `spanWith(trace, request)`: runs a span when a tracer exists, and runs the work alone when it does
   not. `request` is a `SpanRequest`. `NULL_SPAN_HANDLE`, `NullTracer`: the empty implementation.
 - `RecordingTracer` from `/testing`: a `TracePort` that keeps each `RecordedSpan` in `spans`.

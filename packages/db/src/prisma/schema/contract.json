@@ -256,6 +256,10 @@
       "model": "SessionBranch",
       "namespace": "public"
     },
+    "SessionBrowser": {
+      "model": "SessionBrowser",
+      "namespace": "public"
+    },
     "SessionDraft": {
       "model": "SessionDraft",
       "namespace": "public"
@@ -8374,6 +8378,22 @@
                   "namespace": "public"
                 }
               },
+              "browser": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "sessionId"
+                  ]
+                },
+                "to": {
+                  "model": "SessionBrowser",
+                  "namespace": "public"
+                }
+              },
               "composerDrafts": {
                 "cardinality": "1:N",
                 "on": {
@@ -8736,6 +8756,67 @@
               },
               "namespaceId": "public",
               "table": "SessionBranch"
+            }
+          },
+          "SessionBrowser": {
+            "fields": {
+              "sessionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "state": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "session": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "sessionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Session",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "sessionId": {
+                  "column": "sessionId"
+                },
+                "state": {
+                  "column": "state"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "SessionBrowser"
             }
           },
           "SessionDraft": {
@@ -18176,6 +18257,58 @@
               },
               "uniques": []
             },
+            "SessionBrowser": {
+              "columns": {
+                "sessionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "state": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "sessionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "SessionBrowser"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Session"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "sessionId"
+                ]
+              },
+              "uniques": []
+            },
             "SessionDraft": {
               "columns": {
                 "attachments": {
@@ -19821,7 +19954,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "30af546dd0484ccc97de324625ba4712ef2494a30cb5a33f44d8cd27c7f63b7f"
+    "storageHash": "22f73d344a21f60a380fc7e208904f3dd9f5641efeb20f587a7ff51da29364db"
   },
   "execution": {
     "executionHash": "c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c",

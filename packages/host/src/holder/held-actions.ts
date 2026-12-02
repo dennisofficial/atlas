@@ -32,6 +32,7 @@ export type Lapped = <T>(args: { lap: ETakeoverLap; work: () => Promise<T> }) =>
 
 export class HeldActions {
   private resumeAfterSeq = 0
+  private startedTurn = false
   private shellsOwedSince: number | undefined
   private staged: (() => Promise<readonly InboxEntry[] | undefined>) | undefined
   private commands: ((entries: readonly InboxEntry[]) => Promise<boolean>) | undefined
@@ -256,7 +257,8 @@ export class HeldActions {
     }
     this.args.takeOverFirstStep({ action: EFirstAction.Turn, ...args.waiting })
     this.resumeAfterSeq = record.eventCache().currentHead().seq ?? this.resumeAfterSeq
-    if (args.waiting.preparedBefore) this.retryWake(args.threadId)
+    if (args.waiting.preparedBefore && this.startedTurn) this.retryWake(args.threadId)
+    this.startedTurn = true
     startHeldTurn({
       deps,
       turns,

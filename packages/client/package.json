@@ -11,6 +11,7 @@
     "./session": "./src/session/index.ts",
     "./account": "./src/account/index.ts",
     "./settings": "./src/settings/index.ts",
+    "./browser": "./src/browser/index.ts",
     "./browser-return": "./src/browser-return/index.ts",
     "./loopback": "./src/loopback/index.ts",
     "./transcript": "./src/transcript/index.ts",

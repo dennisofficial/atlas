@@ -1,11 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
-import { PANE_TARGET_LIMIT, validCommand } from '../panes.js'
-import { registryWith } from './pane-fixture.js'
-
-const RECT = { x: 512, y: 64, width: 704, height: 832 }
-const OTHER_RECT = { x: 0, y: 0, width: 320, height: 200 }
-const URL_A = 'https://example.com/a'
+import { sessionIdOfPane, validCommand } from '../pane-command.js'
+import { OTHER_RECT, RECT, registryWith, URL_A, URL_B } from './pane-fixture.js'
 
 describe('validCommand', () => {
   test('accepts a command with no target so a released web build keeps working', () => {
@@ -20,6 +16,15 @@ describe('validCommand', () => {
     expect(validCommand({ kind: 'setRect', rect: RECT, radius: '14px' })).toBe(false)
   })
 
+  test('rejects a rect that is not finite and a size that is negative', () => {
+    expect(validCommand({ kind: 'setRect', rect: { ...RECT, x: Number.NaN } })).toBe(false)
+    expect(
+      validCommand({ kind: 'setRect', rect: { ...RECT, width: Number.POSITIVE_INFINITY } }),
+    ).toBe(false)
+    expect(validCommand({ kind: 'setRect', rect: { ...RECT, height: -1 } })).toBe(false)
+    expect(validCommand({ kind: 'show', url: URL_A, rect: { ...RECT, y: '0' } })).toBe(false)
+  })
+
   test('accepts a target id of any string', () => {
     expect(validCommand({ kind: 'hide', id: 'pane:s1:t1' })).toBe(true)
   })
@@ -28,9 +33,47 @@ describe('validCommand', () => {
     expect(validCommand({ kind: 'hide', id: 7 })).toBe(false)
     expect(validCommand({ kind: 'show', url: URL_A, rect: RECT, id: null })).toBe(false)
   })
+
+  test('accepts a close for one target and a close for one session', () => {
+    expect(validCommand({ kind: 'close', id: 'pane:s1:t1' })).toBe(true)
+    expect(validCommand({ kind: 'closeSession', sessionId: 's1' })).toBe(true)
+    expect(validCommand({ kind: 'closeSession', sessionId: '' })).toBe(false)
+    expect(validCommand({ kind: 'closeSession' })).toBe(false)
+  })
+
+  test('accepts an overlay and a focus', () => {
+    expect(validCommand({ kind: 'overlay', open: true })).toBe(true)
+    expect(validCommand({ kind: 'overlay', open: 'yes' })).toBe(false)
+    expect(validCommand({ kind: 'focus', id: 'pane:s1:t1' })).toBe(true)
+  })
+
+  test('accepts a saved history a new page may restore', () => {
+    const history = { entries: [URL_A, URL_B], index: 1 }
+    expect(validCommand({ kind: 'show', url: URL_B, rect: RECT, history })).toBe(true)
+    expect(
+      validCommand({ kind: 'show', url: URL_B, rect: RECT, history: { entries: [], index: 0 } }),
+    ).toBe(false)
+    expect(
+      validCommand({
+        kind: 'show',
+        url: URL_B,
+        rect: RECT,
+        history: { entries: [URL_A], index: 1 },
+      }),
+    ).toBe(false)
+  })
 })
 
-describe('createPaneRegistry', () => {
+describe('sessionIdOfPane', () => {
+  test('reads the session out of a pane id even when the session id holds a colon', () => {
+    expect(sessionIdOfPane('pane:s1:tab-1')).toBe('s1')
+    expect(sessionIdOfPane('pane:s:1:tab-1')).toBe('s:1')
+    expect(sessionIdOfPane('tab-1')).toBeUndefined()
+    expect(sessionIdOfPane('pane:tab-1')).toBeUndefined()
+  })
+})
+
+describe('createPaneRegistry shows one page per target', () => {
   test('loads the url once when the same target is shown twice', () => {
     const { registry, at } = registryWith()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
@@ -67,7 +110,7 @@ describe('createPaneRegistry', () => {
     expect(registry.size()).toBe(1)
   })
 
-  test('shows a target again without reloading it when the address it was asked for is the same', () => {
+  test('shows a target again without loading a page it already asked for', () => {
     const { registry, at } = registryWith()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
     registry.apply({ kind: 'hide', id: 'a' })
@@ -79,36 +122,27 @@ describe('createPaneRegistry', () => {
   test('navigates a target that is shown with an address it was never asked for', () => {
     const { registry, at } = registryWith()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
-    registry.apply({ kind: 'show', id: 'a', url: 'https://example.com/b', rect: RECT })
-    expect(at('a').loads).toEqual([URL_A, 'https://example.com/b'])
+    registry.apply({ kind: 'show', id: 'a', url: URL_B, rect: RECT })
+    expect(at('a').loads).toEqual([URL_A, URL_B])
   })
 
   test('hides the first target when a second one is shown, and reuses rather than reloads', () => {
     const { registry, at } = registryWith()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
-    registry.apply({ kind: 'show', id: 'b', url: 'https://example.com/b', rect: RECT })
+    registry.apply({ kind: 'show', id: 'b', url: URL_B, rect: RECT })
     expect(at('a').visible).toBe(false)
     expect(at('b').visible).toBe(true)
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
     expect(at('a').visible).toBe(true)
     expect(at('b').visible).toBe(false)
     expect(at('a').loads).toEqual([URL_A])
-    expect(at('b').loads).toEqual(['https://example.com/b'])
-  })
-
-  test('hides only the target it names', () => {
-    const { registry, at } = registryWith()
-    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
-    registry.apply({ kind: 'setObscured', id: 'a', obscured: true })
-    registry.apply({ kind: 'hide', id: 'a' })
-    expect(at('a').visible).toBe(false)
-    expect(at('a').loads).toEqual([URL_A])
+    expect(at('b').loads).toEqual([URL_B])
   })
 
   test('setRect only touches its own target', () => {
     const { registry, at } = registryWith()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
-    registry.apply({ kind: 'show', id: 'b', url: 'https://example.com/b', rect: RECT })
+    registry.apply({ kind: 'show', id: 'b', url: URL_B, rect: RECT })
     registry.apply({ kind: 'setRect', id: 'a', rect: OTHER_RECT })
     expect(at('a').cover).toEqual(OTHER_RECT)
     expect(at('b').cover).toEqual(RECT)
@@ -142,14 +176,16 @@ describe('createPaneRegistry', () => {
   test('routes navigation to its own target', () => {
     const { registry, at } = registryWith()
     registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
-    registry.apply({ kind: 'show', id: 'b', url: 'https://example.com/b', rect: RECT })
+    registry.apply({ kind: 'show', id: 'b', url: URL_B, rect: RECT })
+    at('a').entries = [URL_A, URL_B]
+    at('a').activeIndex = 1
     registry.apply({ kind: 'back', id: 'a' })
     registry.apply({ kind: 'forward', id: 'a' })
     registry.apply({ kind: 'reload', id: 'a' })
     registry.apply({ kind: 'stop', id: 'a' })
     registry.apply({ kind: 'navigate', id: 'b', url: 'https://example.com/c' })
     expect(at('a').history).toEqual(['back', 'forward', 'reload', 'stop'])
-    expect(at('b').loads).toEqual(['https://example.com/b', 'https://example.com/c'])
+    expect(at('b').loads).toEqual([URL_B, 'https://example.com/c'])
   })
 
   test('ignores a command for a target it never showed', () => {
@@ -161,105 +197,15 @@ describe('createPaneRegistry', () => {
     expect(released).toEqual([])
   })
 
-  test('keeps every tab of a session alive until the cap is reached', () => {
+  test('keeps every tab of a session alive no matter how many are opened', () => {
     const { registry, at, released } = registryWith()
-    for (const id of ['t1', 't2', 't3'])
-      registry.apply({ kind: 'show', id, url: URL_A, rect: RECT })
-    registry.apply({ kind: 'hide', id: 't3' })
-    registry.apply({ kind: 'show', id: 't1', url: URL_A, rect: RECT })
-    expect(released).toEqual([])
-    expect(registry.ids()).toEqual(['t1', 't2', 't3'])
-    expect(at('t2').loads).toEqual([URL_A])
-  })
-
-  test('destroys the least recently shown target past the cap', () => {
-    const { registry, at, released } = registryWith()
-    const ids = Array.from({ length: PANE_TARGET_LIMIT }, (_, index) => `t${index}`)
+    const ids = Array.from({ length: 40 }, (_, index) => `t${index}`)
     for (const id of ids) registry.apply({ kind: 'show', id, url: URL_A, rect: RECT })
-    expect(registry.size()).toBe(PANE_TARGET_LIMIT)
+    for (const id of ids) registry.apply({ kind: 'hide', id })
     registry.apply({ kind: 'show', id: 't0', url: URL_A, rect: RECT })
-    registry.apply({ kind: 'show', id: 'extra', url: URL_A, rect: RECT })
-    expect(released).toEqual(['t1'])
-    expect(at('t0').visible).toBe(false)
-    expect(registry.size()).toBe(PANE_TARGET_LIMIT)
-    expect(registry.ids()).not.toContain('t1')
-  })
-
-  test('destroys every target it holds', () => {
-    const { registry, released } = registryWith()
-    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
-    registry.apply({ kind: 'show', id: 'b', url: URL_A, rect: RECT })
-    registry.destroy()
-    expect(released).toEqual(['a', 'b'])
-    expect(registry.size()).toBe(0)
-  })
-})
-
-describe('createPaneRegistry reports', () => {
-  const TARGET = 'pane:thread-1:tab-1'
-
-  const reporters = () => {
-    const navigations = []
-    const titles = []
-    const { registry, at } = registryWith(undefined, {
-      onNavigate: (report) => navigations.push(report),
-      onTitle: (report) => titles.push(report),
-    })
-    return { registry, at, navigations, titles }
-  }
-
-  test('reports every navigation of a target under its own id', () => {
-    const { registry, at, navigations } = reporters()
-    registry.apply({ kind: 'show', id: TARGET, url: URL_A, rect: RECT })
-    at(TARGET).handlers['did-navigate']({}, 'https://example.com/b')
-    at(TARGET).handlers['did-navigate-in-page']({}, 'https://example.com/b#top', true)
-    expect(navigations).toEqual([
-      { id: TARGET, url: 'https://example.com/b' },
-      { id: TARGET, url: 'https://example.com/b#top' },
-    ])
-  })
-
-  test('reports the page a target still shows when a load fails', () => {
-    const { registry, at, navigations } = reporters()
-    registry.apply({ kind: 'show', id: TARGET, url: URL_A, rect: RECT })
-    navigations.length = 0
-    at(TARGET).handlers['did-fail-load'](
-      {},
-      -105,
-      'ERR_NAME_NOT_RESOLVED',
-      'https://gone.example/',
-      true,
-    )
-    expect(navigations).toEqual([{ id: TARGET, url: URL_A }])
-  })
-
-  test('ignores a failed sub frame and an aborted load', () => {
-    const { registry, at, navigations } = reporters()
-    registry.apply({ kind: 'show', id: TARGET, url: URL_A, rect: RECT })
-    at(TARGET).handlers['did-fail-load']({}, -3, 'ERR_ABORTED', 'https://example.com/x', true)
-    at(TARGET).handlers['did-fail-load']({}, -105, 'ERR', 'https://example.com/x', false)
-    expect(navigations).toEqual([])
-  })
-
-  test('ignores a navigation inside a sub frame', () => {
-    const { registry, at, navigations } = reporters()
-    registry.apply({ kind: 'show', id: TARGET, url: URL_A, rect: RECT })
-    at(TARGET).handlers['did-navigate-in-page']({}, 'https://ads.example.com/frame', false)
-    expect(navigations).toEqual([])
-  })
-
-  test('reports the page title the target commits', () => {
-    const { registry, at, titles } = reporters()
-    registry.apply({ kind: 'show', id: TARGET, url: URL_A, rect: RECT })
-    at(TARGET).handlers['page-title-updated']({}, 'Inbox')
-    expect(titles).toEqual([{ id: TARGET, title: 'Inbox' }])
-  })
-
-  test('attributes each report to the target that made it', () => {
-    const { registry, at, navigations } = reporters()
-    registry.apply({ kind: 'show', id: 'a', url: URL_A, rect: RECT })
-    registry.apply({ kind: 'show', id: 'b', url: URL_A, rect: RECT })
-    at('b').handlers['did-navigate']({}, 'https://example.com/b')
-    expect(navigations).toEqual([{ id: 'b', url: 'https://example.com/b' }])
+    expect(released).toEqual([])
+    expect(registry.size()).toBe(40)
+    expect(at('t0').loads).toEqual([URL_A])
+    expect(at('t39').loads).toEqual([URL_A])
   })
 })

@@ -21,7 +21,7 @@ const pane: IPanePort | undefined =
         send: async (command) => {
           const reply = await fetch(`${paneOrigin}/pane`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': 'application/json', 'x-atlas-desktop-secret': secret },
             body: JSON.stringify(command),
           })
           return (await reply.json()) as PaneReply
