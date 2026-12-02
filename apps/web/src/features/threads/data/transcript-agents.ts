@@ -15,6 +15,7 @@ import {
   type Attachment,
   type Event,
   type EventOfType,
+  type FilesChanged,
 } from '@dltech/atlas-core'
 
 import { ETranscriptKind } from './transcript-kind'
@@ -31,6 +32,7 @@ export type SpawnItem = {
   status: EAgentStatus
   brief?: string
   endedAt?: string
+  files?: FilesChanged
   result?: string
   errorText?: string
   at?: string | undefined
@@ -106,6 +108,7 @@ function currentEnding(args: {
 function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: History }): SpawnItem {
   const { spawn, history } = args
   const ended = currentEnding({ history, agentId: spawn.agentId })
+  const files = ended?.filesChanged
   const status = ended?.status ?? EAgentStatus.Running
   const failed = status === EAgentStatus.Failed
   const reported = proseOf(history.lastReported.get(spawn.agentId)?.prose)
@@ -122,6 +125,7 @@ function spawnItemOf(args: { spawn: EventOfType<'agent-spawned'>; history: Histo
     status,
     at: spawn.at,
     ...(ended === undefined ? {} : { endedAt: ended.at }),
+    ...(files === undefined ? {} : { files }),
     ...(result === undefined || failed ? {} : { result }),
     ...(errorText === undefined ? {} : { errorText }),
   }

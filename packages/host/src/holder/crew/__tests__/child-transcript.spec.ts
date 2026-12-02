@@ -125,7 +125,14 @@ describe('ChildTranscript', () => {
     await transcript.reported({ text: 'stuck' })
     await transcript.ended({
       draft: transcript.endingDraft({
-        progress: { turns: 1, toolCalls: 0, prose: '', lastTool: undefined, attachments: [] },
+        progress: {
+          turns: 1,
+          toolCalls: 0,
+          prose: '',
+          lastTool: undefined,
+          attachments: [],
+          filesChanged: null,
+        },
         status: EAgentStatus.Finished,
         failure: undefined,
         killedBy: undefined,
@@ -155,6 +162,7 @@ describe('ChildTranscript', () => {
         prose: 'see ![shot](/tmp/shot.png)',
         lastTool: undefined,
         attachments: [shot],
+        filesChanged: null,
       },
       status: EAgentStatus.Finished,
       failure: undefined,

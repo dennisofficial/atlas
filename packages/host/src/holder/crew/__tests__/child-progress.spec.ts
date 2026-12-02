@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   EAttachmentStore,
+  toCallId,
   toEventId,
   toRunId,
   toThreadId,
@@ -34,6 +35,7 @@ const FILE: Attachment = {
 }
 
 type SaidRecord = Extract<RecordEvent, { type: 'assistant-said' }>
+type ResultRecord = Extract<RecordEvent, { type: 'tool-result' }>
 
 const assistant = (args: {
   seq: number
@@ -52,6 +54,37 @@ const assistant = (args: {
   parts: [{ type: 'text', text: args.text }],
   ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
 })
+
+const result = (args: { seq: number; output: unknown }): ResultRecord => ({
+  id: toEventId(`evt_${args.seq}`),
+  seq: args.seq,
+  threadId: THREAD,
+  runId: toRunId('run-1'),
+  depth: 0,
+  at: '2026-11-08T20:00:00.000Z',
+  epoch: 0,
+  prevHash: PREV,
+  type: 'tool-result',
+  callId: toCallId('call-1'),
+  name: 'edit',
+  output: args.output,
+})
+
+const PATCH = [
+  'diff --git a/one.ts b/one.ts',
+  '--- a/one.ts',
+  '+++ b/one.ts',
+  '@@ -1 +1,2 @@',
+  '-one',
+  '+uno',
+  '+eins',
+  'diff --git a/two.ts b/two.ts',
+  '--- a/two.ts',
+  '+++ b/two.ts',
+  '@@ -5 +5 @@',
+  '-two',
+  '+dos',
+].join('\n')
 
 const FINAL = 'see ![shot](/tmp/shot.png) and [report](/tmp/report.pdf)'
 
@@ -85,5 +118,22 @@ describe('the progress a child ending reports', () => {
 
     expect(progress.prose).toBe('done')
     expect(progress.attachments).toEqual([])
+  })
+
+  it('counts the files behind the patches its edits returned', () => {
+    const progress = progressOf({ events: [result({ seq: 5, output: { diff: PATCH } })] })
+
+    expect(progress.filesChanged).toEqual({ count: 2, added: 3, removed: 2 })
+  })
+
+  it('reports no files when no result carries a patch', () => {
+    const progress = progressOf({
+      events: [
+        result({ seq: 5, output: { content: 'plain' } }),
+        result({ seq: 6, output: 'text' }),
+      ],
+    })
+
+    expect(progress.filesChanged).toBeNull()
   })
 })

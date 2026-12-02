@@ -4,6 +4,7 @@ import { EAgentRestart } from '../agents/restart'
 import { EAgentStart } from '../agents/start'
 import { EAgentStatus } from '../agents/status'
 import { attachmentSchema } from '../attachments/attachment-schema'
+import { filesChangedSchema } from '../diff/files-changed'
 import { EKilledBy } from '../shells/status'
 import { EModelFallbackReason } from './agent-body'
 import { threadIdSchema } from './ids'
@@ -42,6 +43,7 @@ export const agentEventSchemas = [
     attachments: z.array(attachmentSchema).optional(),
     turns: z.number().int().nonnegative(),
     toolCalls: z.number().int().nonnegative(),
+    filesChanged: filesChangedSchema.optional(),
     relayed: z.boolean().optional(),
     held: z.boolean().optional(),
     leftServices: z.array(z.string()).optional(),

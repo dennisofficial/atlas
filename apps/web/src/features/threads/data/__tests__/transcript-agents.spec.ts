@@ -172,6 +172,23 @@ describe('agent spawn items', () => {
     })
   })
 
+  it('carries the files its edits changed from agent-ended', () => {
+    const filesChanged = { count: 7, added: 484, removed: 328 }
+    const rows = rowsOf([
+      said(1),
+      spawnCall(2),
+      spawned(3),
+      spawnResult(4),
+      ended(9, { filesChanged }),
+    ])
+    expect(rows[1]).toMatchObject({ files: filesChanged })
+  })
+
+  it('carries no files for an ending that counts none', () => {
+    const rows = rowsOf([said(1), spawnCall(2), spawned(3), spawnResult(4), ended(9)])
+    expect(rows[1]).not.toHaveProperty('files')
+  })
+
   it('carries the failure cause as error text and no result', () => {
     const rows = rowsOf([
       said(1),

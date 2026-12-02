@@ -158,6 +158,7 @@ export class ChildTranscript {
       ...(args.progress.attachments.length === 0 ? {} : { attachments: args.progress.attachments }),
       turns: args.progress.turns,
       toolCalls: args.progress.toolCalls,
+      ...(args.progress.filesChanged === null ? {} : { filesChanged: args.progress.filesChanged }),
       ...(args.killedBy === undefined ? {} : { killedBy: args.killedBy }),
       ...(args.failure === undefined ? {} : { failureCause: args.failure }),
       ...(args.runFailure === undefined

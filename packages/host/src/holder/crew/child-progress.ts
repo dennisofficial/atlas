@@ -2,10 +2,12 @@ import {
   EAgentStatus,
   activeWorktreeOf,
   attachmentsOf,
+  filesChangedOf,
   type AssistantPart,
   type Attachment,
   type Event,
   type EventOfType,
+  type FilesChanged,
   type RunFailure,
   type ThreadId,
   type RecordEvent,
@@ -23,6 +25,7 @@ export type Progress = {
   prose: string
   lastTool: string | undefined
   attachments: readonly Attachment[]
+  filesChanged: FilesChanged | null
 }
 
 const spokenText = (parts: readonly AssistantPart[]): string =>
@@ -40,6 +43,14 @@ const answerOf = (
   return { prose, attachments: attachmentsOf(event) }
 }
 
+const patchOf = (event: RecordEvent): string | undefined => {
+  if (event.type !== 'tool-result') return undefined
+  const output = event.output
+  if (typeof output !== 'object' || output === null || !('diff' in output)) return undefined
+  const { diff } = output
+  return typeof diff === 'string' ? diff : undefined
+}
+
 export const progressOf = (args: {
   events: readonly RecordEvent[]
   lastAssistant?: EventOfType<'assistant-said'> | undefined
@@ -49,10 +60,16 @@ export const progressOf = (args: {
   let prose = ''
   let lastTool: string | undefined
   let attachments: readonly Attachment[] = []
+  const patches: string[] = []
   for (const event of args.events) {
     if (event.type === 'tool-called') {
       toolCalls += 1
       lastTool = event.name
+      continue
+    }
+    const patch = patchOf(event)
+    if (patch !== undefined) {
+      patches.push(patch)
       continue
     }
     if (event.type !== 'assistant-said') continue
@@ -67,7 +84,7 @@ export const progressOf = (args: {
     prose = stored.prose
     attachments = stored.attachments
   }
-  return { turns, toolCalls, prose, lastTool, attachments }
+  return { turns, toolCalls, prose, lastTool, attachments, filesChanged: filesChangedOf(patches) }
 }
 
 export const statusOf = (outcome: TurnOutcome): EAgentStatus => {

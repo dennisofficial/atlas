@@ -34,7 +34,7 @@ describe('WorkedDivider', () => {
   it('omits the summary without files', () => {
     const html = renderToStaticMarkup(<WorkedDivider duration="9s" open={false} onToggle={noop} />)
 
-    expect(html).not.toContain('worked-divider-files')
+    expect(html).not.toContain('files-changed')
   })
 
   it('writes a single file in the singular and keeps zero counts', () => {
