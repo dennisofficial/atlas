@@ -64,7 +64,7 @@ width overstates the room in every pose.
 - `BarRoomProbe` (`apps/mobile/modules/bar-room`) sits inside the title, reads the enclosing
   `UINavigationBar`, and reports its width, layout margins, safe area and the active occlusion
   regions that overlap it. It reports again on every bar layout and when a reserved region changes.
-- `fittedTitleWidthOf` (`apps/mobile/src/navigation/header-leading.ts`) takes, on each side, the largest of margin, safe area and occlusion, then subtracts 52 pt per other bar button and the glass inset. Until a bar of the same width reports its room, the first frame is `HEADER_TITLE_MIN_WIDTH` (120 pt), never a room measured on another bar width.
+- `fittedTitleWidthOf` (`apps/mobile/src/navigation/header-leading.ts`) takes, on each side, the largest of margin, safe area and occlusion, then subtracts one button slot per other bar button and the glass inset. A slot is the 48 pt glass button plus the 12 pt gap UIKit keeps between bar items, both measured in the Layout lab on the open Duo on 2026-12-02 (`HEADER_BUTTON_WIDTH`, `HEADER_ITEM_GAP`); with a 52 pt slot the filled session pill ended exactly at the Details button and UIKit moved it into the "…" menu even for a short title. Until a bar of the same width reports its room, the first frame is `HEADER_TITLE_MIN_WIDTH` (120 pt), never a room measured on another bar width.
 - A `custom` item cannot be squeezed by UIKit (react-native-screens gives it required compression
   resistance), so an item that is too wide moves to the "…" menu, where a custom view shows
   nothing. That is why the cap must never exceed the room.

@@ -1,7 +1,9 @@
 import type { TBarRoom } from './bar-room'
 
 export const LEAD_GAP = 10
-export const HEADER_BUTTON_SLOT = 52
+export const HEADER_BUTTON_WIDTH = 48
+export const HEADER_ITEM_GAP = 12
+export const HEADER_BUTTON_SLOT = HEADER_BUTTON_WIDTH + HEADER_ITEM_GAP
 export const HEADER_EDGE_SLACK = 48
 export const HEADER_GLASS_INSET = 8
 export const HEADER_FIT_SPARE = 8
