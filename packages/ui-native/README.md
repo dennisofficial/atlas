@@ -34,7 +34,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
 
 - `Card`, `CardList`, `CardRow`: a card, and the rows of a divided list.
 - `Alert` with `EAlertTone`: a short message with an icon.
-- `HarnessNotice` with `EHarnessNoticeTone`: a notice from the harness.
+- `HarnessNotice` with `EHarnessNoticeTone`: a notice from the harness. `meta` is a node pinned to the
+  end of the notice's first line, such as a files-changed summary.
 - `Separator`, `Rule`: a line between two items.
 - `AtlasMark`: the Atlas mark.
 - `BrandMark`: the mark of a brand from `@dltech/atlas-ui/brand`. It takes the brand, a `size` in
