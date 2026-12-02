@@ -1,3 +1,9 @@
+export enum EBrowserZoomDirection {
+  In = 'in',
+  Out = 'out',
+  Reset = 'reset',
+}
+
 export type PaneRect = { x: number; y: number; width: number; height: number }
 
 export type PaneHistory = { entries: string[]; index: number }
@@ -10,6 +16,10 @@ export type PaneCommand =
   | { kind: 'back' }
   | { kind: 'forward' }
   | { kind: 'reload' }
+  | { kind: 'reloadIgnoringCache' }
+  | { kind: 'zoom'; direction: EBrowserZoomDirection }
+  | { kind: 'find'; text: string; forward: boolean; next: boolean }
+  | { kind: 'stopFind' }
   | { kind: 'stop' }
   | { kind: 'focus' }
   | { kind: 'close' }

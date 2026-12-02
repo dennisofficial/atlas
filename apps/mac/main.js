@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path'
 
-import { app, BaseWindow, dialog, ipcMain, View } from 'electron'
+import { app, BaseWindow, dialog, ipcMain, Menu, powerMonitor, View } from 'electron'
 import { Notification, pushNotifications, session as electronSession } from 'electron'
 // electron-updater ships CommonJS and builds `autoUpdater` behind a getter, so it is read here
 // rather than destructured by the ESM loader.
@@ -34,6 +34,8 @@ import { applyPanePermissions } from './pane-permissions.js'
 import { createWindowLayers } from './window-layers.js'
 import { createPageNavigation } from './page-navigation.js'
 import { createBinaryUpdater, createDesktopUpdates } from './updates.js'
+import { createDesktopControls } from './desktop-controls.js'
+import { requestBrowserPermission } from './request-browser-permission.js'
 import {
   createElectronWebUpdater,
   manifestUrlOf,
@@ -104,9 +106,10 @@ async function createWindow({ sessionId, path } = {}) {
   })
   attachContextMenu({ win, contents: win.webContents })
 
-  const layers = createWindowLayers({ win, View })
+  const layers = createWindowLayers({ win, View, onShortcut: controls.handleInput })
   browser.attachWindow(win)
   panes.attach({ win, layers })
+  controls.attachWindow({ win, layers })
 
   const script = resolveHostScript({
     env: process.env,
@@ -121,7 +124,11 @@ async function createWindow({ sessionId, path } = {}) {
     manifestUrl: manifestUrlOf({ env: process.env }),
     appVersion: app.getVersion(),
   })
-  const binary = createBinaryUpdater({ autoUpdater, enabled: app.isPackaged })
+  const binary = createBinaryUpdater({
+    autoUpdater,
+    enabled: app.isPackaged,
+    beforeRestart: () => controls.allowQuit(),
+  })
 
   let host
   let session
@@ -179,6 +186,7 @@ async function createWindow({ sessionId, path } = {}) {
     session.server.close()
     browser.detachWindow(win)
     panes.detach(win)
+    controls.detachWindow(win)
     layers.destroy()
   })
 
@@ -212,24 +220,22 @@ async function createWindow({ sessionId, path } = {}) {
 let launchSessionId
 
 const windowNow = () => BaseWindow.getFocusedWindow() ?? BaseWindow.getAllWindows()[0]
-
-const requestPanePermission = async ({ origin, permission }) => {
-  const win = windowNow()
-  const options = {
-    type: 'question',
-    buttons: ['Block', 'Allow'],
-    defaultId: 0,
-    cancelId: 0,
-    message: `Allow ${permission} access for ${origin}?`,
-    detail: 'This website runs in the browser panel. Blocking leaves the page usable without it.',
-  }
-  const answer =
-    win === undefined
-      ? await dialog.showMessageBox(options)
-      : await dialog.showMessageBox(win, options)
-  return answer.response === 1
-}
-
+const controls = createDesktopControls({
+  app,
+  ipcMain,
+  Menu,
+  windowNow,
+  windowOf,
+  reveal: (win) => revealWindow({ app, win }),
+  cleanup: () => {
+    electronSession.defaultSession.flushStorageData()
+    panes.destroy()
+  },
+  signals: process,
+})
+powerMonitor.on('shutdown', () => controls.allowQuit())
+const requestPanePermission = ({ origin, permission }) =>
+  requestBrowserPermission({ dialog, win: windowNow(), origin, permission })
 const openDeepLink = createDeepLinkOpener({
   windowNow,
   createWindow,
@@ -268,6 +274,7 @@ const clicks = createClickWatcher({
 })
 
 app.whenReady().then(async () => {
+  controls.start()
   applyPanePermissions({
     session: electronSession.fromPartition(BROWSER_PROFILE_PARTITION),
     requestPermission: requestPanePermission,
@@ -282,13 +289,10 @@ app.whenReady().then(async () => {
   for (const link of launch.replay) openDeepLink(link)
   await created
   app.on('activate', () => {
-    if (BaseWindow.getAllWindows().length === 0) void createWindow()
+    const existing = windowNow()
+    if (existing === undefined) void createWindow()
+    else revealWindow({ app, win: existing })
   })
-})
-
-app.on('before-quit', () => {
-  electronSession.defaultSession.flushStorageData()
-  panes.destroy()
 })
 
 app.on('window-all-closed', () => {

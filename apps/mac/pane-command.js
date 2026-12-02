@@ -48,9 +48,11 @@ export function validCommand(command) {
     case 'back':
     case 'forward':
     case 'reload':
+    case 'reloadIgnoringCache':
     case 'stop':
     case 'focus':
     case 'close':
+    case 'stopFind':
       return true
     case 'closeSession':
       return typeof command.sessionId === 'string' && command.sessionId !== ''
@@ -62,6 +64,15 @@ export function validCommand(command) {
       return typeof command.open === 'boolean'
     case 'setObscured':
       return typeof command.obscured === 'boolean'
+    case 'zoom':
+      return ['in', 'out', 'reset'].includes(command.direction)
+    case 'find':
+      return (
+        typeof command.text === 'string' &&
+        command.text !== '' &&
+        typeof command.forward === 'boolean' &&
+        typeof command.next === 'boolean'
+      )
     default:
       return false
   }

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { nativeImage } from 'electron'
 
-import { pressCommandOf, typingCommandOf } from './input-commands.js'
+import { chordCommandOf, pressCommandOf, typingCommandOf } from './input-commands.js'
 
 const run = ({ command, args }) =>
   new Promise((resolve, reject) => {
@@ -153,7 +153,12 @@ export function createInputDriver({ platform, box, keyboardTool }) {
     if (result.code !== 0) throw new Error(`key ${key} failed: ${result.stderr.trim()}`)
     await sleep(120)
   }
-  return { click, type, press }
+  const chord = async ({ key, shift, alt, control }) => {
+    const result = await run(chordCommandOf({ platform, key, shift, alt, control, keyboardTool }))
+    if (result.code !== 0) throw new Error(`chord ${key} failed: ${result.stderr.trim()}`)
+    await sleep(120)
+  }
+  return { click, type, press, chord }
 }
 
 export { sleep }

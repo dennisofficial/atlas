@@ -63,6 +63,7 @@ export function PaneReports() {
           })
           return
         }
+        if (event.kind === 'find-result') return
         removePaneState(event.id)
         void clearPaneOverlay(event.id)
         if (event.kind !== 'closed') return

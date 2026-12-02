@@ -7,6 +7,8 @@ import {
 import { act, useMemo, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
+import { EDesktopShortcut } from '@/features/desktop/desktop-shortcut'
+import { dispatchShortcut, resetShortcutTargets } from '@/features/desktop/desktop-shortcut-targets'
 import type { FileSource } from '@/features/threads/data/file-source'
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
@@ -141,6 +143,7 @@ beforeEach(() => window.localStorage.clear())
 afterEach(async () => {
   for (const root of roots) await act(async () => root.unmount())
   roots.clear()
+  resetShortcutTargets()
   window.localStorage.clear()
 })
 
@@ -169,6 +172,39 @@ const click = async (node: Element | null | undefined) => {
 }
 
 describe('SessionFileViewer over the transcript', () => {
+  it('closes the current file on the desktop close-tab intent without leaving the session', async () => {
+    const host = await mount()
+    await click(fileRow(host))
+    const viewer = viewerOf(host)
+    let handled = false
+    await act(async () => {
+      handled = dispatchShortcut({
+        shortcut: { action: EDesktopShortcut.CloseTab },
+        modalOpen: false,
+        isVisible: () => true,
+      })
+    })
+    expect(handled).toBe(true)
+    await act(async () => viewer?.dispatchEvent(new Event('animationend', { bubbles: true })))
+    expect(viewerOf(host)).toBeNull()
+    expect(host.textContent).toContain('The transcript')
+    expect(host.querySelector('[data-files-tree]')).not.toBeNull()
+    expect(dispatchShortcut({ shortcut: { action: EDesktopShortcut.CloseTab } })).toBe(false)
+  })
+
+  it('does not close a file for a shortcut owned by another browser pane', async () => {
+    const host = await mount()
+    await click(fileRow(host))
+    expect(
+      dispatchShortcut({
+        shortcut: { action: EDesktopShortcut.CloseTab, paneId: 'pane:other:tab-1' },
+        modalOpen: false,
+        isVisible: () => true,
+      }),
+    ).toBe(false)
+    expect(viewerOf(host)).not.toBeNull()
+  })
+
   it('opens a file from the Files tree over the transcript', async () => {
     const host = await mount()
     await click(fileRow(host))

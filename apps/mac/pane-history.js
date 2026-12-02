@@ -23,7 +23,7 @@ export function validHistory(history) {
 
 export function restoreInto({ navigationHistory, history }) {
   return navigationHistory.restore({
-    entries: history.entries.map((url) => ({ url })),
+    entries: history.entries.map((url) => ({ url, title: url })),
     index: history.index,
   })
 }

@@ -1,7 +1,12 @@
 const TRANSPARENT = '#00000000'
 const LAYOUT_EVENTS = ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']
 
-export function createWindowLayers({ win, View, hostBackground = '#252525' }) {
+export function createWindowLayers({
+  win,
+  View,
+  hostBackground = '#252525',
+  onShortcut = () => false,
+}) {
   const content = win.contentView
   const host = content.children[0]
   if (host === undefined) {
@@ -15,8 +20,12 @@ export function createWindowLayers({ win, View, hostBackground = '#252525' }) {
   let activeId
   let restoreBrowserFocus = true
   let lastInput
-  const observeInput = (contents, owner) => {
-    const handleInput = (_event, input) => {
+  const observeInput = (contents, owner, id) => {
+    const handleInput = (event, input) => {
+      if (input.type === 'keyDown') {
+        const handled = onShortcut({ win, event, input, id, paneId: id, contents }) === true
+        if (handled) event?.preventDefault?.()
+      }
       if (overlayOpen) return
       if (['mouseDown', 'keyDown', 'rawKeyDown'].includes(input.type)) lastInput = owner
     }
@@ -73,7 +82,7 @@ export function createWindowLayers({ win, View, hostBackground = '#252525' }) {
     if (typeof id !== 'string' || id === '') throw new TypeError('addCover needs a pane id')
     if (!(view instanceof View)) throw new TypeError('addCover needs a View')
     covers.get(id)?.stopInput()
-    covers.set(id, { view, contents, stopInput: observeInput(contents, 'browser') })
+    covers.set(id, { view, contents, stopInput: observeInput(contents, 'browser', id) })
     activeId = id
     raise(view)
     applyLayout()
@@ -114,6 +123,14 @@ export function createWindowLayers({ win, View, hostBackground = '#252525' }) {
       if (!covers.has(id)) return
       activeId = id
       if (!overlayOpen) stack()
+    },
+    focusedPaneId: () => {
+      if (overlayOpen) return undefined
+      const cover = covers.get(activeId)
+      if (cover === undefined) return undefined
+      if (cover.contents?.isFocused?.() !== true) return undefined
+      if (cover.view?.getVisible?.() === false) return undefined
+      return activeId
     },
     destroy: () => {
       for (const event of LAYOUT_EVENTS) win.off(event, layout)

@@ -8,12 +8,19 @@ const PANE_COMMAND = 'atlas-desktop:pane-command'
 const PANE_EVENT = 'atlas-desktop:pane-event'
 const PAGE_NAVIGATE = 'atlas-desktop:navigate'
 const FOCUS_WINDOW = 'atlas-desktop:focus-window'
+const SHORTCUT = 'atlas-desktop:shortcut'
+const CONTROLS_READY = 'atlas-desktop:controls-ready'
+const QUIT_REQUEST = 'atlas-desktop:quit-request'
+const QUIT_ANSWER = 'atlas-desktop:quit-answer'
+const FOCUS_HOST = 'atlas-desktop:focus-host'
 
 const listeners = new Set()
 const navigationListeners = new Set()
 const pageNavigationListeners = new Set()
 const titleListeners = new Set()
 const paneEventListeners = new Set()
+const shortcutListeners = new Set()
+const quitListeners = new Set()
 
 ipcRenderer.on(FULLSCREEN_STATE, (_event, fullScreen) => {
   for (const listener of listeners) listener(fullScreen === true)
@@ -39,6 +46,14 @@ ipcRenderer.on(PAGE_NAVIGATE, (_event, request) => {
       return
     } catch {}
   }
+})
+
+ipcRenderer.on(SHORTCUT, (_event, shortcut) => {
+  for (const listener of shortcutListeners) listener(shortcut)
+})
+
+ipcRenderer.on(QUIT_REQUEST, (_event, request) => {
+  for (const listener of quitListeners) listener(request)
 })
 
 contextBridge.exposeInMainWorld('atlasDesktop', {
@@ -77,5 +92,20 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   offPaneEvent: (listener) => {
     paneEventListeners.delete(listener)
   },
+  onShortcut: (listener) => {
+    shortcutListeners.add(listener)
+  },
+  offShortcut: (listener) => {
+    shortcutListeners.delete(listener)
+  },
+  onQuitRequest: (listener) => {
+    quitListeners.add(listener)
+    ipcRenderer.send(CONTROLS_READY)
+  },
+  offQuitRequest: (listener) => {
+    quitListeners.delete(listener)
+  },
+  answerQuit: (request) => ipcRenderer.invoke(QUIT_ANSWER, request),
+  focusHost: () => ipcRenderer.invoke(FOCUS_HOST),
   sendPaneCommand: (request) => ipcRenderer.invoke(PANE_COMMAND, request),
 })

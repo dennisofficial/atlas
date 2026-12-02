@@ -61,7 +61,7 @@ export function stopInto({ entry, publish }) {
   publish(entry)
 }
 
-export function retryInto({ entry, publish, isCurrent }) {
+export function retryInto({ entry, publish, isCurrent, ignoreCache = false }) {
   entry.crashed = false
   const { webContents } = entry.pane.view
   if (typeof entry.requested === 'string' && entry.requested !== webContents.getURL()) {
@@ -72,7 +72,8 @@ export function retryInto({ entry, publish, isCurrent }) {
   entry.error = null
   entry.loading = true
   publish(entry)
-  webContents.reload()
+  if (ignoreCache) webContents.reloadIgnoringCache()
+  else webContents.reload()
 }
 
 export function restoreEntry({ entry, history, publish, isCurrent }) {
