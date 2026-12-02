@@ -571,6 +571,33 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "amazon/ergo-1.0"
+    },
+    "label": "Ergo 1.0",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 131072,
+    "cost": {
+      "inputPerMillion": 1,
+      "outputPerMillion": 3,
+      "cacheReadPerMillion": 0.03,
+      "cacheWritePerMillion": 1.25
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "amazon/nova-2-lite"
     },
     "label": "Nova 2 Lite",
@@ -1580,9 +1607,9 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 2.4,
-      "outputPerMillion": 9.6,
-      "cacheReadPerMillion": 0.048
+      "inputPerMillion": 1.2,
+      "outputPerMillion": 4.8,
+      "cacheReadPerMillion": 0.024
     },
     "effort": {
       "off": "none",
@@ -1957,9 +1984,9 @@
     ],
     "maxOutputTokens": 1000000,
     "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 10,
-      "cacheReadPerMillion": 0.1
+      "inputPerMillion": 4,
+      "outputPerMillion": 20,
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "low": "low",
@@ -1984,9 +2011,9 @@
     ],
     "maxOutputTokens": 1000000,
     "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 10,
-      "cacheReadPerMillion": 0.1
+      "inputPerMillion": 4,
+      "outputPerMillion": 20,
+      "cacheReadPerMillion": 0.2
     },
     "effort": {
       "low": "low",
@@ -5294,8 +5321,9 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0,
-      "outputPerMillion": 0
+      "inputPerMillion": 0.125,
+      "outputPerMillion": 0.4,
+      "cacheReadPerMillion": 0.015
     },
     "effort": {
       "low": "low",
@@ -5308,9 +5336,9 @@
   {
     "ref": {
       "providerId": "gateway",
-      "modelId": "reflection/beam-free"
+      "modelId": "reflection/beam-contributor"
     },
-    "label": "Beam 1.0 (Free)",
+    "label": "Beam 1.0 Contributor",
     "api": "ai-gateway",
     "contextWindow": 1048576,
     "imageTier": "standard",
@@ -5433,6 +5461,23 @@
       "high": "high",
       "xhigh": "xhigh",
       "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "scaledown/toolcall"
+    },
+    "label": "Toolcall",
+    "api": "ai-gateway",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "cost": {
+      "inputPerMillion": 0,
+      "outputPerMillion": 0
     }
   },
   {
