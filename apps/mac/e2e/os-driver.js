@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { nativeImage } from 'electron'
 
-import { typingCommandOf } from './input-commands.js'
+import { pressCommandOf, typingCommandOf } from './input-commands.js'
 
 const run = ({ command, args }) =>
   new Promise((resolve, reject) => {
@@ -149,15 +149,7 @@ export function createInputDriver({ platform, box, keyboardTool }) {
     await sleep(120)
   }
   const press = async (key) => {
-    const keys = {
-      Escape: platform === 'darwin' ? 'esc' : 'Escape',
-      Down: platform === 'darwin' ? 'arrow-down' : 'Down',
-    }
-    const name = keys[key] ?? key
-    const result =
-      platform === 'darwin'
-        ? await run({ command: 'cliclick', args: [`kp:${name}`] })
-        : await run({ command: 'xdotool', args: ['key', name] })
+    const result = await run(pressCommandOf({ platform, key, keyboardTool }))
     if (result.code !== 0) throw new Error(`key ${key} failed: ${result.stderr.trim()}`)
     await sleep(120)
   }

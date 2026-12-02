@@ -10,12 +10,11 @@ let keys: [Character: CGKeyCode] = [
     "z": 6, " ": 49,
 ]
 
-guard CommandLine.arguments.count == 2 else { exit(64) }
-for character in CommandLine.arguments[1] {
-    guard let code = keys[character] else {
-        fputs("Unsupported physical test key: \(character)\n", stderr)
-        exit(64)
-    }
+let namedKeys: [String: CGKeyCode] = [
+    "ArrowDown": 125,
+]
+
+func post(code: CGKeyCode) {
     guard let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
           let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else {
         exit(70)
@@ -27,3 +26,33 @@ for character in CommandLine.arguments[1] {
     up.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.06)
 }
+
+let arguments = Array(CommandLine.arguments.dropFirst())
+
+if arguments.count == 1 {
+    for character in arguments[0] {
+        guard let code = keys[character] else {
+            fputs("Unsupported physical test key: \(character)\n", stderr)
+            exit(64)
+        }
+        post(code: code)
+    }
+    exit(0)
+}
+
+guard arguments.count == 2 else {
+    fputs("usage: type-keys <text> | type-keys --key ArrowDown\n", stderr)
+    exit(64)
+}
+
+guard arguments[0] == "--key" else {
+    fputs("Unsupported physical test argument: \(arguments[0])\n", stderr)
+    exit(64)
+}
+
+guard let code = namedKeys[arguments[1]] else {
+    fputs("Unsupported physical test key: \(arguments[1])\n", stderr)
+    exit(64)
+}
+
+post(code: code)
