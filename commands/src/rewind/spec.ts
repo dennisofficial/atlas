@@ -1,5 +1,5 @@
 import { defineCommand, ECommandGroup, ECommandRunsIn, type TextArgs } from '@dltech/atlas-commands'
-import type { Event } from '@dltech/atlas-core'
+import { ERewindScope, type Event } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 export const REFUSAL_NOT_A_MESSAGE = 'Only one of your messages can be rewound to'
@@ -7,7 +7,10 @@ export const REFUSAL_NOTHING_TO_REWIND = 'Nothing to rewind yet'
 export const REFUSAL_REWIND_NEEDS_LINE =
   'Pick the message to rewind to: /rewind <seq>, or use Rewind on the message'
 
-export const rewindArgs = z.strictObject({ toSeq: z.number().int().min(1) })
+export const rewindArgs = z.strictObject({
+  toSeq: z.number().int().min(1),
+  scope: z.enum(ERewindScope).optional(),
+})
 
 export type RewindArgs = z.infer<typeof rewindArgs>
 

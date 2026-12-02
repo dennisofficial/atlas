@@ -62,6 +62,13 @@ export enum EInputConsumed {
   Command = 'command',
 }
 
+export type RewoundCode = { checkpointRef: string; backupRef: string }
+
+export const rewoundCodeSchema: z.ZodType<RewoundCode> = z.strictObject({
+  checkpointRef: z.string().min(1),
+  backupRef: z.string().min(1),
+})
+
 export type ConsumedCommand = { name: string; argumentText: string; text: string }
 
 export const consumedCommandSchema: z.ZodType<ConsumedCommand> = z.strictObject({
@@ -77,6 +84,7 @@ export type RecordBody =
       draft?: string | undefined
       inboxId?: number | undefined
       cause?: ERewindCause | undefined
+      code?: RewoundCode | undefined
     }
   | {
       type: 'history-summarised'
@@ -152,6 +160,7 @@ const recordBodySchema: z.ZodType<RecordBody> = z.discriminatedUnion('type', [
     draft: z.string().optional(),
     inboxId: z.number().int().min(1).optional(),
     cause: z.enum(ERewindCause).optional(),
+    code: rewoundCodeSchema.optional(),
   }),
   z.object({
     type: z.literal('history-summarised'),

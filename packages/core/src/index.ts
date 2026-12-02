@@ -145,6 +145,7 @@ export * from './workspace/identity'
 export * from './workspace/atlas-home'
 export * from './workspace/setup-notice'
 export * from './workspace/boot-steps'
+export * from './workspace/checkpoints'
 
 export * from './agents/kind'
 export * from './agents/ending-hold'
