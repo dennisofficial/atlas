@@ -83,7 +83,6 @@ export const sandboxRunRecorderOf = (args: {
       (open.provider === ESandboxCostProvider.Agent37 ? params.at - open.startedAt : open.awakeMs)
     const costUsd = sandboxRunCostUsd({
       provider: open.provider,
-      ...(open.sandboxType === undefined ? {} : { sandboxType: open.sandboxType }),
       vcpus: open.vcpus,
       memoryGb: open.memoryGb,
       diskGb: open.diskGb,

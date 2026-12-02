@@ -26,7 +26,6 @@ import {
   INBOX_KIND_STOP,
   INBOX_KIND_WAKE_RETRY,
   type Attachment,
-  type ESandboxType,
 } from '@dltech/atlas-core'
 import { MediaStore } from '@dltech/atlas-media'
 import type { ProductAnalytics, TracePort } from '@dltech/atlas-observability'
@@ -79,7 +78,6 @@ import { modelSet, modelSetArgs, modelSetHandlers } from './model-set'
 import { MediaRegistry } from './media-registry'
 import { badRequestOnUnknownModelRef } from './unknown-model-ref'
 import { ProjectAccess } from './project-access'
-import { sandboxTypeOfCreate } from './sandbox-type-default'
 import { nameSession } from './session-naming'
 import {
   BLOB_READ_DEFAULT_LENGTH,
@@ -135,7 +133,6 @@ export class SessionsService {
     model?: string | undefined
     effort?: string | undefined
     fast?: boolean | undefined
-    sandboxType?: ESandboxType | undefined
     firstMessage?: SessionMessageDraft | undefined
   }) {
     if (args.projectId !== null && args.projectId !== undefined) {
@@ -146,21 +143,13 @@ export class SessionsService {
     }
     const sessionId = randomUUID()
     const mainThreadId = randomUUID()
-    const projectId = args.projectId ?? null
-    const sandboxType =
-      args.sandboxType ??
-      sandboxTypeOfCreate({
-        asked: undefined,
-        settings: await this.projects.settingsOf({ userId: args.userId, projectId }),
-      })
     const session = {
       sessionId,
       userId: args.userId,
-      projectId,
+      projectId: args.projectId ?? null,
       title: args.title,
       mainThreadId,
       model: { ref: args.model, effort: args.effort, fast: args.fast },
-      sandboxType,
       credentialSource: ECredentialSource.Platform,
     }
     if (args.firstMessage === undefined) {

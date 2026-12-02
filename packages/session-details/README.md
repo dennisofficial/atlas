@@ -14,7 +14,7 @@ decides nothing.
 - The context file tree and the context change feed.
 - The context file helpers: markdown detection and file size labels.
 - The service rows' name and paused rule, and the stop and restart commands.
-- The pod section view: state, type, shape, disk, resize request, and the power state machine.
+- The pod section view: state, shape, disk, resize request, and the power state machine.
 - The pod metrics series.
 
 ## Does not own
@@ -98,8 +98,6 @@ decides nothing.
 - `podSectionViewOf({ pod, live, sandbox })`: the `PodSectionView`. `podChipStatusOf` gives the chip
   status it reads. `EPodState` names the state, and `PodShape` the shape. The package defines its own
   types so it never imports the design system. A surface maps `EPodState` to its own.
-- `PodSectionView.sandboxType`: the Agent37 instance type the pod runs on, `vm` or `performance`.
-  A view without it is a `vm` pod.
 - A start Agent37 abandoned is a failed start: the pod's power phase is `failed` while the sandbox
   carries a reason, so `state` is `EPodState.Failed` and `powerFailure` holds the provider message
   with `Your files are safe.` appended. It wins over Starting until a wake clears the reason.

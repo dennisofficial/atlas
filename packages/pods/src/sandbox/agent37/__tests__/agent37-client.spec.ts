@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESandboxType } from '@dltech/atlas-core'
-
 import { Agent37Error, liveAgent37Client } from '../agent37-client'
 
 type Answer = { status: number; body: unknown }
@@ -30,7 +28,7 @@ const instance = { id: 'ab12', status: 'running' as const, url: 'https://ab12.ag
 
 const createArgs = {
   template: 'atlas-sandbox',
-  type: ESandboxType.Vm,
+  type: 'vm' as const,
   region: 'us' as const,
   name: 'atlas-p1',
   metadata: { atlasPodSessionId: 'p1' },

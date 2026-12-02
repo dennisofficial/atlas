@@ -13,10 +13,8 @@ import {
   EVerdictTiming,
   modelRefSettingSchema,
   DEFAULT_SANDBOX_DISK_GB,
-  DEFAULT_SANDBOX_TYPE,
   sandboxDiskGbSchema,
   sandboxMemoryGbSchema,
-  sandboxTypeSchema,
   sandboxVcpusSchema,
 } from './setting-enums'
 
@@ -75,12 +73,6 @@ export const HARNESS_SETTING_ENTRIES = [
     key: 'sandbox.diskGb',
     schema: sandboxDiskGbSchema,
     fallback: DEFAULT_SANDBOX_DISK_GB,
-    consumer: ESettingConsumer.Harness,
-  }),
-  settingEntry({
-    key: 'sandbox.type',
-    schema: sandboxTypeSchema,
-    fallback: DEFAULT_SANDBOX_TYPE,
     consumer: ESettingConsumer.Harness,
   }),
   settingEntry({

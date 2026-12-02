@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { EPodPowerPhase, ESandboxType } from '@dltech/atlas-core'
+import { EPodPowerPhase } from '@dltech/atlas-core'
 
 import { ControlPlane } from '../src/control-plane'
 import { InMemoryControlStore } from '../src/testing'
@@ -42,7 +42,6 @@ describe('pod size', () => {
     expect(await podOf(plane)).toEqual({
       desiredShape: { vcpus: 4, memoryGb: 8 },
       desiredVcpus: 4,
-      sandboxType: ESandboxType.Vm,
       phase: 'resizing',
       power: { phase: EPodPowerPhase.Asleep },
       sizing: AGENT37_SIZING,
@@ -52,7 +51,6 @@ describe('pod size', () => {
     expect(await podOf(plane)).toEqual({
       desiredShape: { vcpus: 8, memoryGb: 64 },
       desiredVcpus: 8,
-      sandboxType: ESandboxType.Vm,
       phase: 'resizing',
       power: { phase: EPodPowerPhase.Asleep },
       sizing: AGENT37_SIZING,
@@ -79,7 +77,6 @@ describe('pod size', () => {
       actualVcpus: 4,
       desiredShape: { vcpus: 4, memoryGb: 16 },
       desiredVcpus: 4,
-      sandboxType: ESandboxType.Vm,
       phase: 'steady',
       power: { phase: EPodPowerPhase.Asleep },
       sizing: AGENT37_SIZING,
@@ -102,7 +99,6 @@ describe('pod size', () => {
     expect(await podOf(plane)).toEqual({
       desiredShape: { vcpus: 8, memoryGb: 64 },
       desiredVcpus: 8,
-      sandboxType: ESandboxType.Vm,
       phase: 'resizing',
       power: { phase: EPodPowerPhase.Asleep },
       sizing: AGENT37_SIZING,
@@ -123,7 +119,6 @@ describe('pod size', () => {
     expect(await podOf(plane)).toEqual({
       desiredShape: { vcpus: 4, memoryGb: 8 },
       desiredVcpus: 4,
-      sandboxType: ESandboxType.Vm,
       phase: 'failed',
       error: 'sandbox refused the resize',
       power: { phase: EPodPowerPhase.Asleep },
@@ -175,7 +170,6 @@ describe('pod size', () => {
     const { plane } = await seed()
 
     expect(await podOf(plane)).toEqual({
-      sandboxType: ESandboxType.Vm,
       phase: 'steady',
       power: { phase: EPodPowerPhase.Asleep },
       sizing: AGENT37_SIZING,
@@ -192,7 +186,6 @@ describe('pod size', () => {
     expect(session?.podSizeGeneration).toBe(0)
     expect(session?.podResizeError).toBeNull()
     expect(await podOf(plane)).toEqual({
-      sandboxType: ESandboxType.Vm,
       phase: 'steady',
       diskGb: 80,
       power: { phase: EPodPowerPhase.Asleep },
