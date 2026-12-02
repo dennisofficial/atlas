@@ -10,6 +10,7 @@ type Row = {
   sandboxInstanceId: string | null
   sandboxStatus: string | null
   sandboxStatusAt: Date | null
+  sandboxStatusReason: string | null
 }
 
 type Predicate = (row: Row) => boolean
@@ -103,6 +104,7 @@ const rowOf = (overrides: Partial<Row> = {}): Row => ({
   sandboxInstanceId: null,
   sandboxStatus: null,
   sandboxStatusAt: null,
+  sandboxStatusReason: null,
   ...overrides,
 })
 
@@ -224,6 +226,30 @@ describe('agent37 seeded status', () => {
     })
 
     expect(announcements).toEqual([])
+  })
+
+  it('writes the reason a failed start carries, and clears it on the running seed', async () => {
+    const row = rowOf()
+    const ids = agent37InstanceIdsOf(fakeDb({ rows: [row] }))
+
+    await ids.seedStatus({
+      podSessionId: 'session-1',
+      status: 'waking',
+      at: '2026-11-21T10:00:00.000Z',
+      reason: 'The operation timed out before the instance was ready.',
+    })
+
+    expect(row.sandboxStatus).toBe('waking')
+    expect(row.sandboxStatusReason).toBe('The operation timed out before the instance was ready.')
+
+    await ids.seedStatus({
+      podSessionId: 'session-1',
+      status: 'running',
+      at: '2026-11-21T10:00:01.000Z',
+    })
+
+    expect(row.sandboxStatus).toBe('running')
+    expect(row.sandboxStatusReason).toBeNull()
   })
 
   it('keeps a webhook that landed while the seed was reading the row', async () => {

@@ -238,3 +238,40 @@ describe('podBusyOfView', () => {
     ).toEqual({ busy: true, running: ['Setup script'] })
   })
 })
+
+describe('podSectionViewOf on a failed start', () => {
+  const REASON = 'The operation timed out before the instance was ready.'
+
+  const failedPod = {
+    phase: 'steady' as const,
+    sizing: { cap: 8, offered: [], unavailable: [] },
+    power: { phase: EPodPowerPhase.Failed, since: '2026-12-02T18:44:00.000Z' },
+  }
+
+  it('shows the failed start over Starting while the sandbox carries a reason', () => {
+    const view = podSectionViewOf({
+      pod: failedPod,
+      live: true,
+      sandbox: {
+        status: ESandboxStatus.Waking,
+        at: '2026-12-02T18:44:00.000Z',
+        reason: REASON,
+      },
+    })
+
+    expect(view.state).toBe(EPodState.Failed)
+    expect(view.powerPhase).toBe(EPodPowerPhase.Failed)
+    expect(view.powerFailure).toBe(`${REASON} Your files are safe.`)
+  })
+
+  it('starts again once the retry clears the reason', () => {
+    const view = podSectionViewOf({
+      pod: { ...failedPod, power: { phase: EPodPowerPhase.Starting } },
+      live: true,
+      sandbox: { status: ESandboxStatus.Waking, at: '2026-12-02T18:44:00.000Z' },
+    })
+
+    expect(view.state).toBe(EPodState.Starting)
+    expect(view.powerFailure).toBeUndefined()
+  })
+})

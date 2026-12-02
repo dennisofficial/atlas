@@ -3,7 +3,7 @@ import { daemonToken } from '@dltech/atlas-protocol/engine'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
 import { WAKE_DEADLINE_MS } from '../wake-deadline'
-import { EWakeStage } from '../wake-failure'
+import { EWakeStage, WakeFailedError, type WakeFailureReport } from '../wake-failure'
 import {
   SandboxProvider,
   EPodStart,
@@ -206,6 +206,8 @@ export class Agent37SandboxProvider extends SandboxProvider {
         ...(daemonVersionDeferred ? { daemonVersionDeferred } : {}),
       }
     } catch (error) {
+      if (error instanceof WakeFailedError)
+        await this.recordStartFailure({ podSessionId: sessionId, report: error.report })
       if (error instanceof SandboxUnavailableError) throw error
       throw wakeErrorOf({
         error,
@@ -215,6 +217,20 @@ export class Agent37SandboxProvider extends SandboxProvider {
         aborted: args.signal.aborted,
       })
     }
+  }
+
+  private async recordStartFailure(args: {
+    podSessionId: string
+    report: WakeFailureReport
+  }): Promise<void> {
+    const reason = args.report.sandboxReason
+    if (reason === undefined) return
+    await this.args.instances.seedStatus({
+      podSessionId: args.podSessionId,
+      status: 'waking',
+      at: new Date().toISOString(),
+      reason,
+    })
   }
 
   override async instanceIdOf(args: { target: SandboxTarget }): Promise<string | undefined> {

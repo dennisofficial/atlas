@@ -222,6 +222,14 @@ export const StopFailed: Story = {
   args: { powerError: 'The agent turn did not stop within 2 minutes.' },
 }
 
+export const StartFailed: Story = {
+  args: {
+    state: EPodState.Failed,
+    powerFailure:
+      'The operation timed out before the instance was ready. Try again, and contact support if it persists. Your files are safe.',
+  },
+}
+
 export const StopConfirm: Story = { args: { confirmAction: EPodAction.Stop } }
 
 export const SizeMenuOpenAgent37: Story = { args: { defaultSizeMenuOpen: true } }

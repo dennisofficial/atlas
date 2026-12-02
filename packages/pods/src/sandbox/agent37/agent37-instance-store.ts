@@ -20,13 +20,18 @@ const seedStatusIn = async (params: {
   sessionId: string
   status: string
   stamped: Date
+  reason?: string | undefined
 }): Promise<void> => {
   const changed = await params.tx.orm.public.Session.where((session) =>
     and(
       session.id.eq(params.sessionId),
       or(session.sandboxStatusAt.isNull(), session.sandboxStatusAt.lt(params.stamped)),
     ),
-  ).updateAndCount({ sandboxStatus: params.status, sandboxStatusAt: params.stamped })
+  ).updateAndCount({
+    sandboxStatus: params.status,
+    sandboxStatusAt: params.stamped,
+    sandboxStatusReason: params.reason ?? null,
+  })
   if (changed === 0) return
   await controlTxOf(params.tx).announce({ sessionId: params.sessionId })
 }
@@ -48,10 +53,10 @@ export const agent37InstanceIdsOf = (db: Db): Agent37InstanceIds => ({
     if (row === null) return
     await db.orm.public.Session.where({ id: row.id }).updateAndCount({ sandboxInstanceId: null })
   },
-  seedStatus: async ({ podSessionId, status, at }) => {
+  seedStatus: async ({ podSessionId, status, at, reason }) => {
     const row = await rowOf(db, podSessionId)
     if (row === null) return
     const stamped = new Date(at)
-    await db.transaction((tx) => seedStatusIn({ tx, sessionId: row.id, status, stamped }))
+    await db.transaction((tx) => seedStatusIn({ tx, sessionId: row.id, status, stamped, reason }))
   },
 })

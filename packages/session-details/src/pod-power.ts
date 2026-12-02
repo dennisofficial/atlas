@@ -45,7 +45,10 @@ export const podPowerSettled = (args: {
   if (state.phase === 'sleeping' && (declared === 'sleeping' || stopHeldByServer(power))) {
     return { phase: 'awake' }
   }
-  if (state.phase === 'waking' && (declared === 'running' || power === EPodPowerPhase.Starting)) {
+  if (
+    state.phase === 'waking' &&
+    (declared === 'running' || power === EPodPowerPhase.Starting || power === EPodPowerPhase.Failed)
+  ) {
     return { phase: 'awake' }
   }
   return state

@@ -12,10 +12,21 @@ export type Agent37Status =
   | 'deleting'
   | 'deleted'
 
+// https://www.agent37.com/docs/agents-api/instances — a status that never settles carries the reason
+// Agent37 failed the operation, e.g. `{ code: "timeout", operation: "start" }` on a stuck wake.
+export type Agent37StatusReason = {
+  code: string
+  message?: string | undefined
+  detail?: string | undefined
+  operation?: string | undefined
+  at?: number | undefined
+}
+
 export type Agent37Instance = {
   id: string
   status: Agent37Status
   url: string
+  status_reason?: Agent37StatusReason | null | undefined
   name?: string | undefined
   metadata?: Record<string, string> | undefined
   /** Creation time in epoch seconds. */

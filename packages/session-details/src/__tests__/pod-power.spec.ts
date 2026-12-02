@@ -71,6 +71,16 @@ describe('podPowerSettled with a server power phase', () => {
       }),
     ).toEqual({ phase: 'waking' })
   })
+
+  it('hands a retry back to the failed state once the server reports it failed again', () => {
+    expect(
+      podPowerSettled({
+        state: { phase: 'waking' },
+        declared: undefined,
+        power: EPodPowerPhase.Failed,
+      }),
+    ).toEqual({ phase: 'awake' })
+  })
 })
 
 describe('nextPodPower', () => {

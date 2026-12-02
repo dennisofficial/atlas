@@ -266,6 +266,10 @@ export class ControlPlane {
     return this.store.transact((tx) => tx.setSandboxStatus(params))
   }
 
+  async clearSandboxStatusReason(params: { sessionId: string }): Promise<boolean> {
+    return this.store.transact((tx) => tx.clearSandboxStatusReason(params))
+  }
+
   async parkPod(params: { sessionId: string }): Promise<{ parkedAt: string }> {
     return this.store.transact(async (tx) =>
       tx.parkPod({ sessionId: params.sessionId, at: await this.nowIn(tx) }),

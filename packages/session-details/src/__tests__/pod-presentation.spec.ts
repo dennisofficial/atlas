@@ -8,6 +8,7 @@ import {
   podPowerBusyOf,
   podPowerLabelOf,
   podShapeOptionsOf,
+  podStartFailedBodyOf,
   podStateTextOf,
   podUsageOf,
 } from '../pod-presentation'
@@ -47,6 +48,7 @@ describe('podCanResize', () => {
     expect(podCanResize(EPodState.Parked)).toBe(true)
     expect(podCanResize(EPodState.Starting)).toBe(false)
     expect(podCanResize(EPodState.Stopped)).toBe(false)
+    expect(podCanResize(EPodState.Failed)).toBe(false)
   })
 })
 
@@ -101,6 +103,20 @@ describe('pod power text', () => {
     expect(podPowerLabelOf({ state: EPodState.Running, ...idleFlags })).toBe('Stop pod')
     expect(podPowerLabelOf({ state: EPodState.Stopped, ...idleFlags })).toBe('Start pod')
     expect(podPowerLabelOf({ state: EPodState.Starting, ...idleFlags })).toBe('Starting pod')
+  })
+
+  it('names a failed start and offers the retry it needs', () => {
+    expect(podStateTextOf({ state: EPodState.Failed, ...idleFlags })).toBe(
+      "Agent37 couldn't start this pod",
+    )
+    expect(podPowerLabelOf({ state: EPodState.Failed, ...idleFlags })).toBe('Retry')
+    expect(podPowerBusyOf({ state: EPodState.Failed, ...idleFlags })).toBe(false)
+    expect(podStateTextOf({ state: EPodState.Failed, ...idleFlags, starting: true })).toBe(
+      'Starting',
+    )
+    expect(podStartFailedBodyOf('Agent37 timed out.')).toBe(
+      'Agent37 timed out. Your files are safe.',
+    )
   })
 
   it('is busy while a power change or resize is in flight', () => {

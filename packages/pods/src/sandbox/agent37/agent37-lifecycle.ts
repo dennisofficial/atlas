@@ -2,6 +2,7 @@ import { EPodStart } from '../sandbox-provider'
 import { isAgent37Missing, type Agent37Client } from './agent37-client'
 import { waitForAgent37Instance } from './agent37-daemon'
 import { AGENT37_POLL_MS, pollPause } from './agent37-poll'
+import { agent37WakeFailureOf } from './agent37-provider-failure'
 import type { Agent37Health, Agent37Instance } from './agent37-types'
 
 const TRANSIENT_STATUSES: ReadonlySet<string> = new Set([
@@ -35,6 +36,8 @@ export const agent37SleptForMsOf = (args: {
   return Math.max(0, args.atMs - sleptAt * 1000)
 }
 
+export type Agent37Transient = { instance: Agent37Instance; waitingForMs: number }
+
 // https://www.agent37.com/docs/agents-api/instances/resize — a host move leaves the instance in
 // `updating` after the request answers 202, and every call on it answers 409 `try_again` until it
 // settles, so a sleep or exec that starts during the move spends its retries for nothing.
@@ -44,11 +47,13 @@ export const settleAgent37Instance = async (args: {
   budgetMs?: number | undefined
   pollMs?: number | undefined
   signal?: AbortSignal | undefined
+  onTransient?: ((args: Agent37Transient) => Promise<void> | void) | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<Agent37Instance> => {
   const budgetMs = args.budgetMs ?? AGENT37_SETTLE_BUDGET_MS
   const pollMs = args.pollMs ?? AGENT37_POLL_MS
-  const deadline = Date.now() + budgetMs
+  const watchingAt = Date.now()
+  const deadline = watchingAt + budgetMs
   for (;;) {
     args.signal?.throwIfAborted()
     const instance = await args.client.get({ id: args.id })
@@ -61,6 +66,7 @@ export const settleAgent37Instance = async (args: {
       )
     }
     args.log?.(`agent37 instance ${args.id} is ${instance.status}; waiting for it to settle`)
+    await args.onTransient?.({ instance, waitingForMs: Date.now() - watchingAt })
     await pollPause({ ms: pollMs, signal: args.signal })
   }
 }
@@ -162,8 +168,19 @@ export const readyAgent37Instance = async (args: {
   const now = args.monotonicNow ?? (() => performance.now())
   const wallNow = args.wallNow ?? Date.now
   const reads = stampedReadsOf(args.client)
+  const failOnProviderFailure = (seen: Agent37Transient): void => {
+    const failure = agent37WakeFailureOf({
+      instance: seen.instance,
+      elapsedMs: seen.waitingForMs,
+    })
+    if (failure !== null) throw failure
+  }
   const settlingAt = now()
-  const instance = await settleAgent37Instance({ ...args, client: reads.client })
+  const instance = await settleAgent37Instance({
+    ...args,
+    client: reads.client,
+    onTransient: failOnProviderFailure,
+  })
   const settleWaitMs = Math.max(0, now() - settlingAt)
   const settledAt = reads.lastReadAt()
   if (ASLEEP_STATUSES.has(instance.status)) {
@@ -172,13 +189,14 @@ export const readyAgent37Instance = async (args: {
     const startingAt = now()
     await args.client.start({ id: args.id })
     const startedAt = now()
-    const running = await waitForAgent37Instance({
+    const running = await settleAgent37Instance({
+      ...args,
       client: reads.client,
-      instanceId: args.id,
-      budgetMs: args.budgetMs,
-      signal: args.signal,
-      ...(args.log === undefined ? {} : { log: args.log }),
+      onTransient: failOnProviderFailure,
     })
+    if (running.status !== 'running') {
+      throw new Error(`agent37 instance ${args.id} woke as "${running.status}" instead of running`)
+    }
     const runningAt = now()
     args.onRunning?.({
       instanceStartMs: Math.max(0, runningAt - startingAt),

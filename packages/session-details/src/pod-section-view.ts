@@ -3,6 +3,7 @@ import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 
 import { podChipStatusOf } from './pod-chip-status'
 import type { PodDeclaredState } from './pod-power'
+import { podStartFailedBodyOf } from './pod-presentation'
 import { EPodState } from './pod-state'
 import type { PodShape, UnavailablePodShape } from './pod-shapes'
 import type { SessionViewModel } from './session-view-model'
@@ -22,6 +23,7 @@ export type PodSectionView = {
   resizeError?: string | undefined
   powerPhase?: EPodPowerPhase
   powerError?: string
+  powerFailure?: string
 }
 
 export const podBusyOfView = (args: {
@@ -73,8 +75,10 @@ export const podSectionViewOf = (args: {
   const { pod, live, sandbox } = args
   const power = pod?.power
   const status = podChipStatusOf({ pod: pod ?? { phase: 'steady' }, live, sandbox })
-  const state =
-    powerStateOf(power?.phase) ?? status?.state ?? (live ? EPodState.Running : EPodState.Parked)
+  const startFailed = power?.phase === EPodPowerPhase.Failed && sandbox?.reason !== undefined
+  const state = startFailed
+    ? EPodState.Failed
+    : (powerStateOf(power?.phase) ?? status?.state ?? (live ? EPodState.Running : EPodState.Parked))
   const offered = pod?.sizing?.offered ?? [DEFAULT_POD_SHAPE]
   const shape = podShapeOfView(pod) ?? pod?.desiredShape ?? offered[0] ?? DEFAULT_POD_SHAPE
   const failed = pod?.phase === 'failed'
@@ -94,5 +98,8 @@ export const podSectionViewOf = (args: {
     ...(pod?.error === undefined ? {} : { resizeError: pod.error }),
     ...(power === undefined ? {} : { powerPhase: power.phase }),
     ...(power?.error === undefined ? {} : { powerError: power.error }),
+    ...(startFailed && sandbox?.reason !== undefined
+      ? { powerFailure: podStartFailedBodyOf(sandbox.reason) }
+      : {}),
   }
 }
