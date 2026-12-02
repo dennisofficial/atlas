@@ -68,8 +68,10 @@ const wantCount = (args: { what: string; got: number; want: number }): void => {
 
 const expectOneAnswer = async (ctx: HandoffContext): Promise<void> => {
   await waitUntil({
-    what: 'the bash call to report its end',
-    check: async () => (await callRowsOf(ctx, 'tool-result')).filter(isDoneResult).length === 1,
+    what: 'the bash call to report its end and host B to answer',
+    check: async () =>
+      (await callRowsOf(ctx, 'tool-result')).filter(isDoneResult).length === 1 &&
+      (await saidRowsOf(ctx, HOST_B_TEXT)).length === 1,
     timeoutMs: 60_000,
   })
   wantCount({
