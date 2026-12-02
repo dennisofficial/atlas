@@ -1,9 +1,9 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { currentWorktreePathOf } from '@dltech/atlas-session-details'
 
 import { CheckoutChoiceProvider } from '../checkouts/checkout-choice-context'
-import { currentWorktreePathOf } from '../checkouts/checkout-options'
 import { useSessionPaneValue } from './pane-value'
 
 export function SessionCheckoutScope({ children }: { children: ReactNode }) {

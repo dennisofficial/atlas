@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 
+import type { CheckoutOption } from '@dltech/atlas-session-details'
 import type { ChangedFile as ChangedFileEntry } from '@dltech/atlas-protocol'
 
 import {
@@ -9,7 +10,6 @@ import {
   resolveChangedPath,
 } from '@/features/threads/panel/changes/focus-changed-path'
 
-import type { CheckoutOption } from '../checkouts/checkout-options'
 import { EPaneOpen, type PaneOpenRequest, checkoutPathOf, contextPathOf } from '../panel/pane-open'
 import { changedFilesOf } from './rows'
 import type { ChangesState } from './use-changes'

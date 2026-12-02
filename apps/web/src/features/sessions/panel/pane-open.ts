@@ -3,8 +3,8 @@ import {
   type SessionFileLinkTarget,
   sessionFileLinkTargetOf,
 } from '@dltech/atlas-core'
+import type { CheckoutOption } from '@dltech/atlas-session-details'
 
-import type { CheckoutOption } from '../checkouts/checkout-options'
 import { ESessionFileKind, type SessionFileTarget } from './context-viewer-state'
 
 export { checkoutPathOf, contextPathOf } from '@dltech/atlas-core'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { diffLines, linesOf, unchangedLabel } from '../line-diff'
+import { diffLines, EChangeDiffLine, linesOf, unchangedLabel } from '../change-line-diff'
 
 describe('linesOf', () => {
   it('keeps a trailing newline as an empty last line', () => {
@@ -13,42 +13,42 @@ describe('linesOf', () => {
 describe('diffLines', () => {
   it('marks a changed line and hides the untouched runs', () => {
     expect(diffLines({ before: 'a\nb\nc\n', after: 'a\nx\nc\n' })).toEqual([
-      { kind: 'gap', text: '1 unchanged line' },
-      { kind: 'remove', text: 'b', oldNumber: 2 },
-      { kind: 'add', text: 'x', newNumber: 2 },
-      { kind: 'gap', text: '2 unchanged lines' },
+      { kind: EChangeDiffLine.Gap, text: '1 unchanged line' },
+      { kind: EChangeDiffLine.Remove, text: 'b', oldNumber: 2 },
+      { kind: EChangeDiffLine.Add, text: 'x', newNumber: 2 },
+      { kind: EChangeDiffLine.Gap, text: '2 unchanged lines' },
     ])
   })
 
   it('reports insertions and deletions in one pass', () => {
     expect(diffLines({ before: 'a\nb\n', after: 'a\nx\ny\n' })).toEqual([
-      { kind: 'gap', text: '1 unchanged line' },
-      { kind: 'remove', text: 'b', oldNumber: 2 },
-      { kind: 'add', text: 'x', newNumber: 2 },
-      { kind: 'add', text: 'y', newNumber: 3 },
-      { kind: 'gap', text: '1 unchanged line' },
+      { kind: EChangeDiffLine.Gap, text: '1 unchanged line' },
+      { kind: EChangeDiffLine.Remove, text: 'b', oldNumber: 2 },
+      { kind: EChangeDiffLine.Add, text: 'x', newNumber: 2 },
+      { kind: EChangeDiffLine.Add, text: 'y', newNumber: 3 },
+      { kind: EChangeDiffLine.Gap, text: '1 unchanged line' },
     ])
   })
 
   it('shows every line of an added file', () => {
     expect(diffLines({ before: '', after: 'one\ntwo\n' })).toEqual([
-      { kind: 'add', text: 'one', newNumber: 1 },
-      { kind: 'add', text: 'two', newNumber: 2 },
-      { kind: 'add', text: '', newNumber: 3 },
+      { kind: EChangeDiffLine.Add, text: 'one', newNumber: 1 },
+      { kind: EChangeDiffLine.Add, text: 'two', newNumber: 2 },
+      { kind: EChangeDiffLine.Add, text: '', newNumber: 3 },
     ])
   })
 
   it('shows every line of a removed file', () => {
     expect(diffLines({ before: 'one\n', after: '' })).toEqual([
-      { kind: 'remove', text: 'one', oldNumber: 1 },
-      { kind: 'remove', text: '', oldNumber: 2 },
+      { kind: EChangeDiffLine.Remove, text: 'one', oldNumber: 1 },
+      { kind: EChangeDiffLine.Remove, text: '', oldNumber: 2 },
     ])
   })
 
   it('treats a missing trailing newline as a change', () => {
     expect(diffLines({ before: 'a', after: 'a\n' })).toEqual([
-      { kind: 'gap', text: '1 unchanged line' },
-      { kind: 'add', text: '', newNumber: 2 },
+      { kind: EChangeDiffLine.Gap, text: '1 unchanged line' },
+      { kind: EChangeDiffLine.Add, text: '', newNumber: 2 },
     ])
   })
 

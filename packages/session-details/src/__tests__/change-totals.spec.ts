@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-
 import { EChangeFileStatus } from '@dltech/atlas-protocol'
 
-import type { CheckoutChanges } from '../../changes/use-changes'
+import type { CheckoutChanges } from '../change-checkouts'
 import { changeTotalsOf } from '../change-totals'
 
 const checkoutOf = (args: { id: string; lines: [number, number][] }): CheckoutChanges => ({
@@ -26,41 +25,34 @@ const checkoutOf = (args: { id: string; lines: [number, number][] }): CheckoutCh
 
 describe('changeTotalsOf', () => {
   it('has no totals until the changes are read', () => {
-    expect(
-      changeTotalsOf({ changes: { status: 'loading' }, selectedId: undefined }),
-    ).toBeUndefined()
+    expect(changeTotalsOf({ checkouts: undefined, selectedId: undefined })).toBeUndefined()
   })
 
   it('sums the files of the selected checkout', () => {
-    const changes = {
-      status: 'ready' as const,
-      checkouts: [
-        checkoutOf({ id: 'a', lines: [[1, 1]] }),
-        checkoutOf({
-          id: 'b',
-          lines: [
-            [10, 2],
-            [5, 0],
-          ],
-        }),
-      ],
-    }
-    expect(changeTotalsOf({ changes, selectedId: 'b' })).toEqual({
-      files: 2,
-      added: 15,
-      removed: 2,
-    })
+    expect(
+      changeTotalsOf({
+        checkouts: [
+          checkoutOf({ id: 'a', lines: [[1, 1]] }),
+          checkoutOf({
+            id: 'b',
+            lines: [
+              [10, 2],
+              [5, 0],
+            ],
+          }),
+        ],
+        selectedId: 'b',
+      }),
+    ).toEqual({ files: 2, added: 15, removed: 2 })
   })
 
   it('falls back to the first checkout', () => {
-    const changes = {
-      status: 'ready' as const,
-      checkouts: [checkoutOf({ id: 'a', lines: [[3, 4]] })],
-    }
-    expect(changeTotalsOf({ changes, selectedId: 'gone' })).toEqual({
-      files: 1,
-      added: 3,
-      removed: 4,
-    })
+    expect(
+      changeTotalsOf({ checkouts: [checkoutOf({ id: 'a', lines: [[3, 4]] })], selectedId: 'gone' }),
+    ).toEqual({ files: 1, added: 3, removed: 4 })
+  })
+
+  it('has no totals without a checkout', () => {
+    expect(changeTotalsOf({ checkouts: [], selectedId: undefined })).toBeUndefined()
   })
 })

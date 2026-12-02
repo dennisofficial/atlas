@@ -3,7 +3,7 @@
 import type { DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
 import type { ChangedFile as ChangedFileEntry } from '@dltech/atlas-protocol'
 import { EChangeSide } from '@dltech/atlas-protocol'
-import { contextMediaKindOf } from '@dltech/atlas-core'
+import { diffKeyOf, hasDiffOf } from '@dltech/atlas-session-details'
 import { useEffect, useState } from 'react'
 
 import { fetchChangeContent } from './changes-api'
@@ -27,14 +27,6 @@ function remember<T>(cache: Map<string, T>, key: string, value: T): void {
     cache.delete(oldest)
   }
 }
-
-export const diffKeyOf = (file: ChangedFileEntry): string =>
-  `${file.baseHash ?? '-'}:${file.currentHash ?? '-'}`
-
-export const hasDiffOf = (file: ChangedFileEntry): boolean =>
-  contextMediaKindOf(file.path) === null &&
-  !file.binary &&
-  (file.baseHash !== null || file.currentHash !== null)
 
 type SideArgs = {
   sessionId: string

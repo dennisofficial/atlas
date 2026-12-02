@@ -1,11 +1,15 @@
 'use client'
 
+import { changeTotalsOf } from '@dltech/atlas-session-details'
+
 import { useCheckoutChoice } from '../checkouts/checkout-choice-context'
-import { changeTotalsOf } from './change-totals'
 
 export function ChangeTotalsLabel({ withFiles = false }: { withFiles?: boolean }) {
   const { changes, selectedId } = useCheckoutChoice()
-  const totals = changeTotalsOf({ changes, selectedId })
+  const totals = changeTotalsOf({
+    checkouts: changes.status === 'ready' ? changes.checkouts : undefined,
+    selectedId,
+  })
   if (totals === undefined || totals.files === 0) return null
   const hasLines = totals.added > 0 || totals.removed > 0
   if (!hasLines && !withFiles) return null

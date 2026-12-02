@@ -82,7 +82,7 @@ in the same PR.
   (usage, pod, todo, pull requests, context files, subscriptions, services, sub-agents and
   background shells)
 - [ ] Model and effort per session
-- [ ] Changes: diff list and file diffs (`sessions.changes`, `sessions.changeContent`)
+- [x] Changes: diff list and file diffs (`sessions.changes`, `sessions.changeContent`)
 - Pod controls
   - [x] 1. Sleep and wake from the Details card's Pod section
   - [ ] 2. Keep awake (`holdPod`)

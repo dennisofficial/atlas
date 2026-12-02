@@ -4,7 +4,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   binaryLabel,
-  byteSizeLabel,
   changeOfStatus,
   changedFilesOf,
   renameLabel,
@@ -77,10 +76,5 @@ describe('binaryLabel', () => {
 
   it('names a binary file without a size', () => {
     expect(binaryLabel(workingTreeFileOf(entry({ binary: true, size: null })))).toBe('Binary file')
-  })
-
-  it('sizes bytes and megabytes', () => {
-    expect(byteSizeLabel(512)).toBe('512 B')
-    expect(byteSizeLabel(3_145_728)).toBe('3.0 MB')
   })
 })

@@ -6,8 +6,9 @@ import { contextMediaKindOf } from '@dltech/atlas-core'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react'
 
+import { byteSizeLabel } from '@dltech/atlas-session-details'
 import { MediaBody } from './media-body'
-import { binaryLabel, byteSizeLabel, renameLabel, workingTreeFileOf } from './rows'
+import { binaryLabel, renameLabel, workingTreeFileOf } from './rows'
 import { type ChangedFileState, useChangedFile } from './use-changed-file'
 
 export const ROW_HEIGHT = 20

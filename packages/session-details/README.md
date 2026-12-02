@@ -13,6 +13,8 @@ decides nothing.
 - The usage summary: spend, sandbox cost, elapsed time, tokens and cache hit rate.
 - The context file tree and the context change feed.
 - The context file helpers: markdown detection and file size labels.
+- The changes card: the line diff, the checkout options, the snapshot age, the change totals and the
+  per-file keys and rules.
 - The service rows' name and paused rule, and the stop and restart commands.
 - The pod section view: state, shape, disk, resize request, and the power state machine.
 - The pod metrics series.
@@ -92,6 +94,22 @@ decides nothing.
 - `contextChangesOf(events)`: the newest `context-changed` seq and its paths.
 - `isMarkdownPath(path)`: whether a file renders as markdown.
 - `fileSizeLabelOf(bytes)`: the size as `B`, `KiB` or `MiB`.
+
+### Show the changes card
+
+- `diffLines({ before, after })`: the `ChangeDiffLine` list of a file pair, with `EChangeDiffLine`
+  naming each kind as `add`, `remove`, `context` or `gap`. `linesOf` splits a text into lines and
+  `unchangedLabel` labels a hidden run. Past `DIFF_CELL_LIMIT` cells it shows every line as removed
+  then added instead of the longest common subsequence.
+- `snapshotLabel({ updatedAt, live, now })`: `live`, `as of 14:32` or `no snapshot yet`.
+- `CheckoutChanges`, `CheckoutOption`, `checkoutOptionsOf({ checkouts, view })`,
+  `currentWorktreePathOf(view)`, `defaultCheckoutIdOf({ options, currentWorktreePath })`: one option
+  per live worktree, labelled with its branch, and the one the card starts on.
+- `changeTotalsOf({ checkouts, selectedId })`: the `ChangeTotals` of the shown checkout, or
+  `undefined` until the changes are read.
+- `diffKeyOf(file)`, `hasDiffOf(file)`: the cache key of a file's diff and whether it has one.
+- `byteSizeLabel(bytes)`: a size as `B`, `KB` or `MB`.
+- `changesSignalOf(status)`: the signal a surface re-reads the changes on.
 
 ### Show and drive the pod
 

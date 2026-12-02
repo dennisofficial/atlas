@@ -1,6 +1,6 @@
-import type { SessionViewOutput } from '@dltech/atlas-protocol'
+import type { SessionChangesOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 
-import type { CheckoutChanges } from '../changes/use-changes'
+export type CheckoutChanges = SessionChangesOutput['checkouts'][number]
 
 export type CheckoutOption = {
   id: string
@@ -34,7 +34,7 @@ const liveWorktreePathsOf = (view: SessionViewOutput['checkouts']): Set<string> 
   return paths
 }
 
-const newestPerWorktree = (checkouts: CheckoutChanges[]): CheckoutChanges[] => {
+const newestPerWorktree = (checkouts: readonly CheckoutChanges[]): CheckoutChanges[] => {
   const newest = new Map<string, CheckoutChanges>()
   for (const checkout of checkouts) {
     const kept = newest.get(checkout.worktreePath)
@@ -46,7 +46,7 @@ const newestPerWorktree = (checkouts: CheckoutChanges[]): CheckoutChanges[] => {
 }
 
 export function checkoutOptionsOf(args: {
-  checkouts: CheckoutChanges[]
+  checkouts: readonly CheckoutChanges[]
   view: SessionViewOutput['checkouts']
 }): CheckoutOption[] {
   const live = liveWorktreePathsOf(args.view)
@@ -76,7 +76,7 @@ export function currentWorktreePathOf(
 }
 
 export const defaultCheckoutIdOf = (args: {
-  options: CheckoutOption[]
+  options: readonly CheckoutOption[]
   currentWorktreePath?: string | undefined
 }): string | undefined =>
   args.options.find((option) => option.path === args.currentWorktreePath)?.id ?? args.options[0]?.id

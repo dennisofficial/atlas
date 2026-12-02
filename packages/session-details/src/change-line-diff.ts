@@ -1,10 +1,26 @@
-import type { DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
+export enum EChangeDiffLine {
+  Add = 'add',
+  Remove = 'remove',
+  Context = 'context',
+  Gap = 'gap',
+}
+
+export type ChangeDiffLine = {
+  kind: EChangeDiffLine
+  text: string
+  oldNumber?: number
+  newNumber?: number
+}
 
 export const DIFF_CELL_LIMIT = 4_000_000
 
-type RowKind = 'same' | 'remove' | 'add'
+enum ERowKind {
+  Same = 'same',
+  Remove = 'remove',
+  Add = 'add',
+}
 
-type Row = { kind: RowKind; text: string }
+type Row = { kind: ERowKind; text: string }
 
 const MAX_RENDERED_LINES = 40_000
 
@@ -17,8 +33,8 @@ const rowOf = ({ kind, text }: Row): Row => ({ kind, text })
 
 function allRows(args: { a: readonly string[]; b: readonly string[] }): Row[] {
   return [
-    ...args.a.map((text) => rowOf({ kind: 'remove', text })),
-    ...args.b.map((text) => rowOf({ kind: 'add', text })),
+    ...args.a.map((text) => rowOf({ kind: ERowKind.Remove, text })),
+    ...args.b.map((text) => rowOf({ kind: ERowKind.Add, text })),
   ]
 }
 
@@ -41,51 +57,51 @@ function lcsRows(args: { a: readonly string[]; b: readonly string[] }): Row[] {
   let j = 0
   while (i < a.length && j < b.length) {
     if (a[i] === b[j]) {
-      rows.push(rowOf({ kind: 'same', text: a[i] ?? '' }))
+      rows.push(rowOf({ kind: ERowKind.Same, text: a[i] ?? '' }))
       i += 1
       j += 1
     } else if ((table[(i + 1) * width + j] ?? 0) >= (table[i * width + j + 1] ?? 0)) {
-      rows.push(rowOf({ kind: 'remove', text: a[i] ?? '' }))
+      rows.push(rowOf({ kind: ERowKind.Remove, text: a[i] ?? '' }))
       i += 1
     } else {
-      rows.push(rowOf({ kind: 'add', text: b[j] ?? '' }))
+      rows.push(rowOf({ kind: ERowKind.Add, text: b[j] ?? '' }))
       j += 1
     }
   }
   while (i < a.length) {
-    rows.push(rowOf({ kind: 'remove', text: a[i] ?? '' }))
+    rows.push(rowOf({ kind: ERowKind.Remove, text: a[i] ?? '' }))
     i += 1
   }
   while (j < b.length) {
-    rows.push(rowOf({ kind: 'add', text: b[j] ?? '' }))
+    rows.push(rowOf({ kind: ERowKind.Add, text: b[j] ?? '' }))
     j += 1
   }
   return rows
 }
 
-function written(args: { rows: readonly Row[]; prefix: number; suffix: number }): DiffLine[] {
-  const lines: DiffLine[] = []
+function written(args: { rows: readonly Row[]; prefix: number; suffix: number }): ChangeDiffLine[] {
+  const lines: ChangeDiffLine[] = []
   let oldNumber = args.prefix + 1
   let newNumber = args.prefix + 1
   let unchanged = args.prefix
   const flush = () => {
     if (unchanged === 0) return
-    lines.push({ kind: 'gap', text: unchangedLabel(unchanged) })
+    lines.push({ kind: EChangeDiffLine.Gap, text: unchangedLabel(unchanged) })
     unchanged = 0
   }
   for (const row of args.rows) {
-    if (row.kind === 'same') {
+    if (row.kind === ERowKind.Same) {
       unchanged += 1
       oldNumber += 1
       newNumber += 1
       continue
     }
     flush()
-    if (row.kind === 'remove') {
-      lines.push({ kind: 'remove', text: row.text, oldNumber })
+    if (row.kind === ERowKind.Remove) {
+      lines.push({ kind: EChangeDiffLine.Remove, text: row.text, oldNumber })
       oldNumber += 1
     } else {
-      lines.push({ kind: 'add', text: row.text, newNumber })
+      lines.push({ kind: EChangeDiffLine.Add, text: row.text, newNumber })
       newNumber += 1
     }
   }
@@ -94,7 +110,7 @@ function written(args: { rows: readonly Row[]; prefix: number; suffix: number })
   return lines
 }
 
-export function diffLines(args: { before: string; after: string }): DiffLine[] {
+export function diffLines(args: { before: string; after: string }): ChangeDiffLine[] {
   const before = linesOf(args.before)
   const after = linesOf(args.after)
   let prefix = 0
@@ -115,5 +131,8 @@ export function diffLines(args: { before: string; after: string }): DiffLine[] {
   })
   const lines = written({ rows, prefix, suffix })
   if (lines.length <= MAX_RENDERED_LINES) return lines
-  return [...lines.slice(0, MAX_RENDERED_LINES), { kind: 'gap', text: 'Diff truncated' }]
+  return [
+    ...lines.slice(0, MAX_RENDERED_LINES),
+    { kind: EChangeDiffLine.Gap, text: 'Diff truncated' },
+  ]
 }

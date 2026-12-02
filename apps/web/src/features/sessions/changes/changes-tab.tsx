@@ -2,6 +2,7 @@
 
 import { ChangesPanel, type ChangesLayout } from '@dltech/atlas-ui/ai/changes-panel'
 import type { ChangedFile as ChangedFileEntry } from '@dltech/atlas-protocol'
+import { type CheckoutChanges, snapshotLabel } from '@dltech/atlas-session-details'
 import { GitCompareIcon } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
@@ -13,8 +14,6 @@ import { useCheckoutChoice } from '../checkouts/checkout-choice-context'
 import { CheckoutSelect } from '../checkouts/checkout-select'
 import { ESessionFileKind } from '../panel/context-viewer-state'
 import { changedFilesOf } from './rows'
-import { snapshotLabel } from './snapshot-age'
-import type { CheckoutChanges } from './use-changes'
 import { useOpenRequest } from './use-open-request'
 
 export const CHANGES_SCOPE = 'branch'

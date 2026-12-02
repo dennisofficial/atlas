@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { snapshotLabel } from '../snapshot-age'
+import { snapshotLabel } from '../change-snapshot-age'
 
 const now = new Date(2026, 10, 18, 15, 0, 0).getTime()
 const today = new Date(2026, 10, 18, 14, 32, 0).getTime()

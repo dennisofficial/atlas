@@ -1,17 +1,17 @@
 'use client'
 
 import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
-
-import { changesSignalOf } from '../changes/changes-signal'
-import { type ChangesState, useChanges } from '../changes/use-changes'
-import { recallCheckout, rememberCheckout } from './checkout-memory'
 import {
   type CheckoutOption,
+  changesSignalOf,
   checkoutOptionsOf,
   currentWorktreePathOf,
   defaultCheckoutIdOf,
-} from './checkout-options'
+} from '@dltech/atlas-session-details'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+
+import { type ChangesState, useChanges } from '../changes/use-changes'
+import { recallCheckout, rememberCheckout } from './checkout-memory'
 
 export type CheckoutChoice = {
   changes: ChangesState

@@ -71,6 +71,26 @@ describe('detailsHrefOf', () => {
       params: { id: 's1', title: 'build', shellId: 'sh1' },
     })
   })
+
+  it('routes a change diff with its checkout and path', () => {
+    const destination = {
+      kind: EDetailsDestination.Change as const,
+      sessionId: 's1',
+      checkoutId: 'c1',
+      path: 'src/app.ts',
+      title: 'app.ts',
+    }
+    expect(detailsHrefOf(destination)).toEqual({
+      pathname: '/sessions/[id]/change',
+      params: { id: 's1', title: 'app.ts', checkoutId: 'c1', path: 'src/app.ts' },
+    })
+    expect(
+      detailsDestinationOf({
+        kind: EDetailsDestination.Change,
+        params: detailsHrefOf(destination).params,
+      }),
+    ).toEqual(destination)
+  })
 })
 
 describe('TDetailsHref', () => {
@@ -137,6 +157,18 @@ describe('detailsDestinationOf', () => {
     expect(
       detailsDestinationOf({ kind: EDetailsDestination.File, params: { path: 'a' } }),
     ).toBeUndefined()
+    expect(
+      detailsDestinationOf({
+        kind: EDetailsDestination.Change,
+        params: { id: 's1', path: 'src/app.ts' },
+      }),
+    ).toBeUndefined()
+    expect(
+      detailsDestinationOf({
+        kind: EDetailsDestination.Change,
+        params: { id: 's1', checkoutId: 'c1' },
+      }),
+    ).toBeUndefined()
   })
 })
 
@@ -174,6 +206,7 @@ describe('keepsDetailsOpenOnBlur', () => {
     expect(keepsDetailsOpenOnBlur('[id]/file')).toBe(true)
     expect(keepsDetailsOpenOnBlur('[id]/service')).toBe(true)
     expect(keepsDetailsOpenOnBlur('[id]/shell')).toBe(true)
+    expect(keepsDetailsOpenOnBlur('[id]/change')).toBe(true)
     expect(keepsDetailsOpenOnBlur('session-file')).toBe(true)
   })
 

@@ -1,15 +1,14 @@
-import type { ChangesState } from '../changes/use-changes'
+import type { CheckoutChanges } from './change-checkouts'
 
 export type ChangeTotals = { files: number; added: number; removed: number }
 
 export function changeTotalsOf(args: {
-  changes: ChangesState
+  checkouts: readonly CheckoutChanges[] | undefined
   selectedId: string | undefined
 }): ChangeTotals | undefined {
-  if (args.changes.status !== 'ready') return undefined
-  const { checkouts } = args.changes
+  if (args.checkouts === undefined) return undefined
   const shown =
-    checkouts.find((checkout) => checkout.checkoutId === args.selectedId) ?? checkouts[0]
+    args.checkouts.find((checkout) => checkout.checkoutId === args.selectedId) ?? args.checkouts[0]
   if (shown === undefined) return undefined
   return shown.files.reduce<ChangeTotals>(
     (totals, file) => ({

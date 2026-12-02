@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import type { CheckoutOption } from '@dltech/atlas-session-details'
 
-import type { CheckoutOption } from '../../checkouts/checkout-options'
 import { checkoutPathOf, contextPathOf } from '../pane-open'
 
 const option = (overrides: Partial<CheckoutOption> = {}): CheckoutOption => ({

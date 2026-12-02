@@ -6,6 +6,7 @@ export enum EDetailsDestination {
   File = 'file',
   Service = 'service',
   Shell = 'shell',
+  Change = 'change',
 }
 
 export const DETAILS_ROUTE_SEGMENTS: readonly string[] = Object.values(EDetailsDestination)
@@ -26,6 +27,13 @@ export type TDetailsDestination =
     }
   | { kind: EDetailsDestination.Service; sessionId: string; serviceId: string; title: string }
   | { kind: EDetailsDestination.Shell; sessionId: string; shellId: string; title: string }
+  | {
+      kind: EDetailsDestination.Change
+      sessionId: string
+      checkoutId: string
+      path: string
+      title: string
+    }
 
 export type TDetailsRouteParams = {
   id?: string | undefined
@@ -45,6 +53,7 @@ type TDetailsHrefParams = {
   }
   [EDetailsDestination.Service]: { id: string; title: string; serviceId: string }
   [EDetailsDestination.Shell]: { id: string; title: string; shellId: string }
+  [EDetailsDestination.Change]: { id: string; title: string; checkoutId: string; path: string }
 }
 
 export type TDetailsHref = {
@@ -72,6 +81,12 @@ export const detailsHrefOf = (destination: TDetailsDestination): TDetailsHref =>
       params: { ...base, serviceId: destination.serviceId },
     }
   }
+  if (destination.kind === EDetailsDestination.Change) {
+    return {
+      pathname: '/sessions/[id]/change',
+      params: { ...base, checkoutId: destination.checkoutId, path: destination.path },
+    }
+  }
   return { pathname: '/sessions/[id]/shell', params: { ...base, shellId: destination.shellId } }
 }
 
@@ -95,6 +110,10 @@ export const detailsDestinationOf = (args: {
   if (kind === EDetailsDestination.Service) {
     if (params.serviceId === undefined) return undefined
     return { kind, sessionId: id, serviceId: params.serviceId, title }
+  }
+  if (kind === EDetailsDestination.Change) {
+    if (params.path === undefined || params.checkoutId === undefined) return undefined
+    return { kind, sessionId: id, checkoutId: params.checkoutId, path: params.path, title }
   }
   if (params.shellId === undefined) return undefined
   return { kind, sessionId: id, shellId: params.shellId, title }

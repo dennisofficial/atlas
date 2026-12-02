@@ -1,3 +1,4 @@
+import { byteSizeLabel } from '@dltech/atlas-session-details'
 import { EFileChange, type ChangedFile } from '@dltech/atlas-ui/ai/changes-panel'
 import type { DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
 import { EChangeFileStatus, type ChangedFile as ChangedFileEntry } from '@dltech/atlas-protocol'
@@ -55,13 +56,6 @@ export function changedFilesOf(args: {
 
 export const renameLabel = (file: WorkingTreeFile): string | null =>
   file.oldPath === null || file.oldPath === file.path ? null : `${file.oldPath} → ${file.path}`
-
-export function byteSizeLabel(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  const kilobytes = bytes / 1024
-  if (kilobytes < 1024) return `${kilobytes.toFixed(1)} KB`
-  return `${(kilobytes / 1024).toFixed(1)} MB`
-}
 
 export const binaryLabel = (file: WorkingTreeFile): string =>
   file.size === null ? 'Binary file' : `Binary file — ${byteSizeLabel(file.size)}`

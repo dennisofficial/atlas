@@ -1,6 +1,6 @@
 'use client'
 
-import type { SessionChangesOutput } from '@dltech/atlas-protocol'
+import type { CheckoutChanges } from '@dltech/atlas-session-details'
 import { useEffect, useState } from 'react'
 
 import { CloudApiError } from '@/lib/cloud-api'
@@ -8,8 +8,6 @@ import { CloudApiError } from '@/lib/cloud-api'
 import { fetchChanges } from './changes-api'
 
 export const REFETCH_DEBOUNCE_MS = 300
-
-export type CheckoutChanges = SessionChangesOutput['checkouts'][number]
 
 export type ChangesState =
   | { status: 'loading' }

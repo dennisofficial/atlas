@@ -1,6 +1,7 @@
 import type { DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
+import { diffLines } from '@dltech/atlas-session-details'
 
-import { diffLines } from './line-diff'
+import { toViewerLines } from './viewer-lines'
 
 export const WORKER_BYTES = 200_000
 
@@ -24,5 +25,5 @@ function inWorker(args: Sides): Promise<DiffLine[]> {
 
 export const diffSides = (args: Sides): Promise<DiffLine[]> =>
   args.before.length > WORKER_BYTES || args.after.length > WORKER_BYTES
-    ? inWorker(args).catch(() => diffLines(args))
-    : Promise.resolve(diffLines(args))
+    ? inWorker(args).catch(() => toViewerLines(diffLines(args)))
+    : Promise.resolve(toViewerLines(diffLines(args)))

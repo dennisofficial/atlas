@@ -3,6 +3,7 @@ import { sessionViewModelOf } from '@dltech/atlas-session-details'
 import { useMemo } from 'react'
 
 import { BackgroundSection } from './sections/background-section'
+import { ChangesSection } from './sections/changes-section'
 import { ContextSection } from './sections/context-section'
 import { CrewSection } from './sections/crew-section'
 import { PodSection } from './sections/pod-section'
@@ -33,6 +34,7 @@ export const DetailsBody = ({ sessionId, view, status, feed }: TDetailsBodyProps
         subscriptionRows={model.subscriptionRows}
         branch={model.branch}
       />
+      <ChangesSection sessionId={sessionId} viewCheckouts={view?.checkouts} status={status} />
       <ContextSection
         sessionId={sessionId}
         changed={feed.contextChanged}

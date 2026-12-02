@@ -1,6 +1,7 @@
+import { diffLines } from '@dltech/atlas-session-details'
 import type { DiffLine } from '@dltech/atlas-ui/ai/diff-viewer'
 
-import { diffLines } from './line-diff'
+import { toViewerLines } from './viewer-lines'
 
 type WorkerScope = {
   onmessage: ((event: MessageEvent<{ before: string; after: string }>) => void) | null
@@ -10,5 +11,5 @@ type WorkerScope = {
 const scope = globalThis as unknown as WorkerScope
 
 scope.onmessage = (event) => {
-  scope.postMessage(diffLines(event.data))
+  scope.postMessage(toViewerLines(diffLines(event.data)))
 }

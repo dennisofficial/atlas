@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'bun:test'
-import type { SessionChangesOutput, SessionViewOutput } from '@dltech/atlas-protocol'
+import type { SessionViewOutput } from '@dltech/atlas-protocol'
 
-import { checkoutOptionsOf, currentWorktreePathOf, defaultCheckoutIdOf } from '../checkout-options'
+import {
+  type CheckoutChanges,
+  checkoutOptionsOf,
+  currentWorktreePathOf,
+  defaultCheckoutIdOf,
+} from '../change-checkouts'
 
-type Checkout = SessionChangesOutput['checkouts'][number]
-
-const checkout = (overrides: Partial<Checkout> = {}): Checkout => ({
+const checkout = (overrides: Partial<CheckoutChanges> = {}): CheckoutChanges => ({
   checkoutId: 'co-1',
   repo: 'owner/atlas',
   worktreePath: '/work/atlas',
