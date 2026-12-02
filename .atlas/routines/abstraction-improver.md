@@ -2,15 +2,14 @@
 
 ## Backlog (ranked)
 
-1. `plugins/github/src/core/target-state.ts` `repoFullNameOf` → core `normalizedPrRepo`: safe, because `targetOf`/`runTargetOf` already lowercase every repo. Needs the line in `plugins/github/README.md` (claimed by #3314 on 2026-12-01).
-2. `plugins/services/src/pod/status.ts` `hasEvent` — `type` param only takes two constants.
-3. Dead export: `packages/pods/src/pods/pod-busy.ts` `readPodBusy` (spec/README only).
-4. `apps/web/.../setting-fields.ts` `fieldChanges` = `diffChanges`; `apps/tui/src/store/crew-visits.ts` re-export barrel; `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, no fake).
-5. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
+1. `plugins/services/src/pod/status.ts` `hasEvent` — `type` param only takes two constants.
+2. Dead export: `packages/pods/src/pods/pod-busy.ts` `readPodBusy` (spec/README only).
+3. `apps/web/.../setting-fields.ts` `fieldChanges` = `diffChanges`; `apps/tui/src/store/crew-visits.ts` re-export barrel; `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, no fake).
+4. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
 
 ## Ruled out (earn their keep)
 
-- `packages/core/src/assembly/rules/pr-failed-checks-lines.ts` local `repoFullNameOf` — not `normalizedPrRepo`: it keeps case, and `pr-event` repos come from webhook `full_name` (mixed case possible), so a swap changes the `gh` commands shown.
+- Core `repoFullNameOf` (`packages/core/src/github/pr-repo.ts`, unified by #3317) — not `normalizedPrRepo`: it keeps case, and `pr-failed-checks-lines.ts` gets webhook `full_name` repos (mixed case possible), so a swap changes the `gh` commands shown.
 - `apps/tui/src/ui/stop-guard-model.ts`, `use-exit-guard.ts`, `use-container-guard.ts` — real state machine / key handling.
 - `apps/web` `use-is-desktop`, `use-has-native-browser`, `useRouteParam`, sidebar context hooks — own sync-store/decoding/provider logic.
 - Single-impl ports with test fakes: `InProcessRefreshLock`, `MediaRegistry`, `SubscriptionSession`, `SandboxWakeBoot`, `sandbox-provider`, `RandomIds`, `ChangeContentStore`.
@@ -83,3 +82,10 @@
 - Pinned value resolution through `factValue` in `record-facts.spec.ts` (new case); mutation-checked kind filter (2 fail) and raw value (1 fail).
 - Split backlog item 1: plugin copy is safe but its README line is claimed by #3314; core copy ruled out (keeps case).
 - Open PRs #3314/#3313/#3291/#3288 touched none of these files.
+
+### 2026-12-02
+
+- Backlog item 1 changed shape: #3317 moved `repoFullNameOf` into core, leaving `plugins/github/src/core/target-state.ts` re-exporting it with a duplicate spec.
+- Dropped the re-export, its duplicate spec block and the README line; `packages/github/src/github-subscription-target-states.ts` imports it from `@dltech/atlas-core`.
+- Mutation-checked: core no-strip fails 2 plugin / 10 github / 1 core specs; each github call site alone fails 8 and 2.
+- No other open PRs at claim time.

@@ -47,6 +47,7 @@ The headless client library that web, the TUI and the mobile app share.
 ### Read agent attachments
 
 - `AgentSaidEntry`, `AgentReportedEntry` and `AgentEndedEntry` retain canonical `attachments`, with an empty list for messages without files.
+- `ModelSaidEntry.attachments` holds the files an assistant message carries, when it has any.
 - `attachmentSourceOf`, `attachmentFetchesOf`, `attachmentUriOf` and `attachmentIsImage` describe inline, stored-upload and media attachments. Surfaces provide authenticated URL transport and platform opening behavior.
 - `Attachment.reference` marks a source the host captured on its own from the message Markdown. A surface draws it inline where the Markdown names it and skips its standalone attachment card. An explicit upload carries no `reference` and keeps its card.
 
@@ -314,7 +315,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `ECallState`, `ECallKind`, `callKindOf(name)`, `ToolCall`, `ToolRun`, `attachmentsOf`: the tool
   runs and their attachments. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
   sub-agent's type, intent, state.
-- `sandboxWakeEntryOf(args)`, `wakeLabelOf(wake)`, `wakeDurationOf(ms)`, `wakingLabelOf({ label?, startedAt, now })`, `wakeElapsedLabelOf({ startedAt, now })`, `wakeEntryLabelOf({ entry, now })`, `carriedWakeOf(event)`, `SANDBOX_WAKE_EVENT_TYPE`: the `SandboxWake` row (waking, ready, failed, interrupted) that `transcriptEventsOf` carries for each wake, and the label a running wake counts up. A waking row that carries `sleptForMs` of 6 hours or more says `Waking sandbox after 7 h 26 min asleep, this can take a few minutes…`, because Agent37 restores a long-slept sandbox slowly; a shorter sleep keeps `Waking sandbox…`. `noticeEntriesOf(event)`: one event's notice rows. An `AgentEnded` or `AgentReported` row carries its `agentType` beside `caption` and `report`, so a surface tells a teammate from a sub-agent. `thinkingVisibilityOf`, `foldThoughts`, `toolsAboveThoughts`: the folds.
+- `sandboxWakeEntryOf(args)`, `wakeLabelOf(wake)`, `wakeDurationOf(ms)`, `wakingLabelOf({ label?, startedAt, now })`, `wakeElapsedLabelOf({ startedAt, now })`, `wakeEntryLabelOf({ entry, now })`, `carriedWakeOf(event)`, `SANDBOX_WAKE_EVENT_TYPE`: the `SandboxWake` row (waking, ready, failed, interrupted) that `transcriptEventsOf` carries for each wake, and the label a running wake counts up. A waking row that carries `sleptForMs` of 6 hours or more says `Waking sandbox after 7 h 26 min asleep, this can take a few minutes…`, because Agent37 restores a long-slept sandbox slowly; a shorter sleep keeps `Waking sandbox…`. `noticeEntriesOf(event)`: one event's notice rows. An `AgentEnded` or `AgentReported` row carries its `agentType` beside `caption` and `report`, so a surface tells a teammate from a sub-agent. An `AgentEnded` row also carries `files`: the number of files the sub-agent changed, with the added and removed lines. `thinkingVisibilityOf`, `foldThoughts`, `toolsAboveThoughts`: the folds.
 - `sessionAttentionOf({ events, working })`: the run failure of a session's latest run, with its remedies, or `null`. `runFailureViewOf({ attention, accountLabelOf, pending? })`: the title, detail, meta and the labelled, ordered actions of the run failure card (`RunFailureAction`, `runFailureActionsOf(args)`). Switch model is always offered. `attentionKeyOf(args)`, `activePendingOf(args)`, `PendingRemedy`, `PENDING_LABELS`: the pending Retry or Resume of one failure.
 - `revealedText({ key, text, gate })`, `runAttentionOf(args)`, `plural(many, one, rest?)`,
   `formatElapsed(ms)`: the revealed text and the helpers that a surface also uses. `stabilisedEntries(args)`: an unchanged entry carried onto its previous identity, and `stabilisedBy(args)` for a row.
@@ -392,12 +393,12 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Sync the browser workspace
 
-- `createBrowserSync({ sessionId, api, read, apply, dirty, delayMs?, timers? })`: the `BrowserSync` of one session's tab workspace, as a `BrowserWorkspaceState`. `start()` reads and applies the stored workspace. `change(state)` records a user edit; `observe(state)` saves committed engine observations only after hydration. A dirty local workspace or user edit made during hydration wins over an older remote copy. `flush()` drains writes, `retry()` retries failed reads or writes, and `dispose()` stops coordination.
+- `createBrowserSync({ sessionId, api, read, apply, dirty, delayMs?, timers? })`: the `BrowserSync` of one session's tab workspace, as a `BrowserWorkspaceState`. `start()` reads and applies the stored workspace. `change(state)` records a user edit; `observe(state)` saves committed engine observations only after hydration. A dirty local workspace or user edit made during hydration wins over an older remote copy. When the server holds no workspace, `start()` writes a local workspace that shows an open page, and leaves a local workspace of empty tabs alone. `flush()` drains writes, `retry()` retries failed reads or writes, and `dispose()` stops coordination.
 - `SessionBrowserApi`: the `get(sessionId)` and `put({ sessionId, state })` transport supplied by a surface.
 - `EBrowserSyncStatus`: `Idle`, `Loading`, `Saving` and `Error`; `BrowserSyncStatus` is its public type. `status()` and `subscribe(listener)` expose the current state.
-- `BROWSER_SYNC_DELAY_MS`: the 400 ms write delay. `BrowserSyncTimers`, `BrowserTimer` and `BrowserDirtyMarker` are the timer and durable local-cache ports.
+- `BROWSER_SYNC_DELAY_MS`: the 400 ms write delay.
 - `relativeBrowserTabId({ tabs, activeId, offset })` and `numberedBrowserTabId({ tabs, index })`: the tab a next, previous or numbered shortcut selects. The cycle wraps at either end, a missing active tab starts at the first one forward and the last one backward, and index 8 is the last tab.
-- `BrowserSyncTimers`: the timer port a surface supplies; `after({ ms, run })` schedules `run` and returns a `BrowserTimer` that `cancel()` stops. `BrowserDirtyMarker` is the durable local-cache port.
+- `BrowserSyncTimers`: the timer port a surface supplies. `after({ ms, run })` schedules `run` and returns a `BrowserTimer` that `cancel()` stops. `BrowserDirtyMarker` is the durable local cache of the dirty flag.
 
 ### Keep a browser return
 

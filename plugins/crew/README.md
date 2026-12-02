@@ -66,6 +66,11 @@ step in parallel. A member that ends before a sibling is in the group wakes you 
 this, the member must finish a full model turn while the sibling creates its thread or worktree.
 The result is one extra wake, and no ending is lost. This is accepted behavior.
 
+### Read the crew view
+
+- `crewOfView(views)`: the `CrewRow` rows of the `crew` view.
+- `crewRosterOf(views)`: the count of running rows and of all rows in the `crew` view.
+
 ### Move the session into a worktree
 
 - `WORKTREE_TOOLS`: the tool names `enter_worktree`, `exit_worktree` and `worktree_list`.
@@ -78,14 +83,14 @@ The result is one extra wake, and no ending is lost. This is accepted behavior.
 | ---------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tool       | `agent_spawn`                          | Starts a sub-agent with `agentType`, `intent`, `brief` and an optional `worktree`, and names its group size. Without `worktree` the sub-agent shares the worktree its parent is in, adopted so it cannot remove it. |
 | Tool       | `agent_stop`                           | Ends a sub-agent after the step it takes.                                                                                                                                                                           |
-| Tool       | `agent_list`                           | Lists the sub-agents of this thread with their status, turns and tool calls.                                                                                                                                        |
+| Tool       | `agent_list`                           | Lists the sub-agents of this thread with their status, turns, tool calls and last tool.                                                                                                                             |
 | Tool       | `enter_worktree`                       | Creates a worktree by `name`, or adopts an existing one by `path`.                                                                                                                                                  |
 | Tool       | `exit_worktree`                        | Leaves the worktree with `keep` or `remove`.                                                                                                                                                                        |
 | Tool       | `worktree_list`                        | Lists the worktrees of the repository with their branch.                                                                                                                                                            |
 | Resource   | `crew-agent-types`                     | Reads `.agents/agents` and reports the types and the refusals.                                                                                                                                                      |
 | Hook       | `crew-repo-agent-listing` (beforeStep) | Adds the repository agent types to the system prompt.                                                                                                                                                               |
 | Hook       | `crew-worktree-track` (afterTool)      | Writes `worktree-entered` and `worktree-exited` from the tool output.                                                                                                                                               |
-| Prompt     | `crew.subagents`                       | Describes the crew tools, the group wake rule and the agent types to the model.                                                                                                                                     |
+| Prompt     | `crew.subagents`                       | Describes the crew tools, the group wake rule and the agent types to the main thread's model.                                                                                                                       |
 | Child deny | three names                            | A sub-agent cannot call `agent_spawn`, `agent_stop` or `agent_list`.                                                                                                                                                |
 
 ### Core tier (`crewCoreSlots`)

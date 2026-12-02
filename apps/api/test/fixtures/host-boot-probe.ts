@@ -1,3 +1,3 @@
-import { assertHostBoot } from '../../src/api/host-boot'
+import { bootableHostEnv } from '../../src/api/host-boot'
 
-await assertHostBoot()
+await bootableHostEnv(process.env)

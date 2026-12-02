@@ -2,15 +2,16 @@
 
 ## Backlog (ranked)
 
-1. Rest of web's dead v1 channel: `LiveThreadState.channel` (`features/threads/data/live-thread-view.ts:76`, always `null`) still feeds `use-subscriptions`/`use-serve-supports` types; `usePullRequests`, `useSummarise`, `useGitChanges` (channel arm), `requestDiagramRepair`, `channelFileSource` and the `*-source.ts` request wrappers (file tree/search, workspace file, PR states, git changes) have no production caller. Delete them, then `live-channel.ts`, then client `session-tools`/`subscription-tools`/`rewind-tools` and the `RemoteDeltaChannel` type.
-2. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
-3. Remaining `packages/client` wire imports: `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*` (~40 files). Recheck after item 1; move live vocabularies to core in small slices.
-4. `apps/web` and `apps/mobile` import `EBootStep*` from `@dltech/atlas-wire/web` (`boot-view.ts`, `sandbox-boot-props.ts`, `boot-display.ts`); core owns them since 2026-11-27. Retarget.
-5. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
-6. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
-7. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
-8. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
-9. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing`.
+1. Rest of web's dead v1 channel: `useSummarise` (`use-summarise.ts`, channel arm), `useGitChanges` (channel arm), `requestDiagramRepair`, `channelFileSource` and the `*-source.ts` request wrappers (file tree/search, workspace file, git changes) have no production caller. Delete them, then client `session-tools`/`subscription-tools`/`rewind-tools` (no web caller since 2026-12-02) and the `RemoteDeltaChannel` type.
+2. Web `subscription-model.ts`: `pullRequestTargetOf`, `pullRequestBellsOf`, `subscriptionForPullRequest`, `detailOf` have no production caller since `usePullRequests` went (2026-12-02); only the `PullRequestBell` type is used (`panel/details/pull-request-row.tsx`). Delete with its spec cases.
+3. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
+4. Remaining `packages/client` wire imports: `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*` (~40 files). Recheck after item 1; move live vocabularies to core in small slices.
+5. `apps/web` and `apps/mobile` import `EBootStep*` from `@dltech/atlas-wire/web` (`boot-view.ts`, `sandbox-boot-props.ts`, `boot-display.ts`); core owns them since 2026-11-27. Retarget.
+6. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
+7. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
+8. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
+9. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+10. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing`.
 
 ## Ruled out
 
@@ -24,6 +25,11 @@
 - `packages/plugin-sdk/src/memory.ts` duplicating the memory summary shape as string unions: structural, kept so plugins need no core enums.
 
 ## Log
+
+### 2026-12-02
+
+- Fixed: web's v1 PR-state and subscription path over the serve channel had no production caller. Deleted `live-thread-view.ts` (always-null `channel`), `live-channel.ts`, `usePullRequests`, `useSubscriptions` + `subscriptions-source`, `usePrStates` + `pr-states-source`, and `mergePrStates` (live arm only). Dropped the never-read `ThreadPanelValue.details` and `details-input.ts`. `pr-states-merge.ts` is now `pr-state-of-api.ts`.
+- Pinned in `pr-state-of-api.spec.ts`: API rollup state and polled marker map through; parked-pod row takes checks from API states directly (`prStateWireOfApi` and the row code are byte-identical to main; only deletions). Mutations: polled forced false, checksState dropped, row ignores state checksFailed (each fails 1 spec).
 
 ### 2026-12-01
 

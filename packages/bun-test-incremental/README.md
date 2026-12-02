@@ -78,8 +78,9 @@ BUN_TEST_INCREMENTAL=1 bun test
   process: its project, its global key, `reused`, `executed` and `failedFiles`.
 - Each passing record is its own file, named by its content. Restoring several copies of the cache
   into one directory, as each CI shard does, therefore never replaces a newer record with a stale
-  one. A miss caused by a changed input names the pass it was compared to. The store keeps the four
-  newest passing records of each spec.
+  one. A miss caused by a changed input names the pass it was compared to. A miss caused by an
+  environment change names the variables that appeared or vanished, and never a value. The store
+  keeps the four newest passing records of each spec.
 - A spec that starts an unknown program with a repository working directory always runs again. The
   recorder cannot see what that program reads.
 - Keep `BUN_TEST_INCREMENTAL` out of a nested `bun test` that a spec spawns as the thing under test.

@@ -60,11 +60,9 @@ export const corsOptionsFor = (args: {
   exposedHeaders: ['set-auth-token', REQUEST_ID_HEADER],
 })
 
-export async function createApp(
-  args: { agentEnv?: AgentHostEnv } = {},
-): Promise<NestExpressApplication> {
+export async function createApp(args: { agentEnv: AgentHostEnv }): Promise<NestExpressApplication> {
+  const { agentEnv } = args
   const { AppModule } = await import('./app.module.js')
-  const agentEnv = args.agentEnv ?? (await import('./agent/index.js')).readAgentHostEnv()
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(agentEnv), {
     rawBody: true,
   })

@@ -6,9 +6,7 @@ import { databaseUrl, laneUrl, quoteIdent } from '../testing/lane'
 import { applyMigration } from '../testing/migrations'
 
 const MIGRATIONS_DIR = join(import.meta.dirname, '..', '..', 'migrations', 'app')
-const DIRECTORY = readdirSync(MIGRATIONS_DIR).find((entry) =>
-  entry.endsWith('_pg_squeeze_github_webhook_inbox'),
-)
+const SLUGS = ['pg_squeeze_github_webhook_inbox', 'pg_squeeze_session_view']
 const NAME = `atlas_test_squeeze_${process.pid}_${Date.now()}`
 
 // The extension's own schema, minus the pg_squeeze domains: enough for squeeze.tables to accept the
@@ -27,9 +25,13 @@ CREATE TABLE squeeze.tables (
 
 type Registration = { tabschema: string; tabname: string; minutes: number[]; hours: number[] }
 
-function scheduled(directory: string | undefined): string {
-  if (directory === undefined) throw new Error('the pg_squeeze migration is missing')
-  return directory
+function squeezeDirectories(): string[] {
+  const entries = readdirSync(MIGRATIONS_DIR)
+  return SLUGS.map((slug) => {
+    const directory = entries.find((entry) => entry.endsWith(`_${slug}`))
+    if (directory === undefined) throw new Error(`the ${slug} migration is missing`)
+    return directory
+  })
 }
 
 async function withDatabase<T>(work: (client: pg.Client) => Promise<T>): Promise<T> {
@@ -43,7 +45,9 @@ async function withDatabase<T>(work: (client: pg.Client) => Promise<T>): Promise
 }
 
 async function migrate(client: pg.Client): Promise<void> {
-  await applyMigration({ client, directory: scheduled(DIRECTORY) })
+  for (const directory of squeezeDirectories()) {
+    await applyMigration({ client, directory })
+  }
 }
 
 async function registrations(client: pg.Client): Promise<Registration[]> {
@@ -85,13 +89,14 @@ describe('the pg_squeeze migration', () => {
     })
   })
 
-  it('registers the webhook inbox for a daily 09:30 UTC squeeze, once', async () => {
+  it('registers the webhook inbox and the session view for daily squeezes, once each', async () => {
     await withDatabase(async (client) => {
       await client.query(SQUEEZE_SCHEMA)
       await migrate(client)
       await migrate(client)
       expect(await registrations(client)).toEqual([
         { tabschema: 'public', tabname: 'GithubWebhookInbox', minutes: [30], hours: [9] },
+        { tabschema: 'public', tabname: 'SessionView', minutes: [45], hours: [9] },
       ])
     })
   })

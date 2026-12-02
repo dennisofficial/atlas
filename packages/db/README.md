@@ -99,9 +99,7 @@ for (const id of ['user-a', 'user-b']) await seedUser({ db, id })
 
 ## Rules
 
-- Import this package only in server-side code. It needs a database connection. `apps/api`, the
-  Trigger.dev worker, `packages/control`, `packages/github`, `packages/memory`, `packages/pods`
-  and `packages/previews` import it.
+- Import this package only in server-side code. It needs a database connection.
 - Never make `db` eager. A build and a type-only import must run without a database.
 - Run the specs against a real Postgres. Do not mock the client.
 - Read a unique violation with `isUniqueViolation`. There is no P2002 code under Prisma 8.

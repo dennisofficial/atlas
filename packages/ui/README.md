@@ -70,12 +70,12 @@ The package ships TypeScript source with no build step.
 
 ### Embed a browser viewport
 
-`ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action. `addressInputRef` reaches the address input without an autofocus of its own, so a host focuses and selects it when it chooses. `toolbarExtra` renders between the toolbar and the stage, for a bar a host owns.
+`ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action. `addressInputRef` reaches the address input without an autofocus of its own, so a host focuses and selects it when it chooses. `toolbarExtra` renders between the toolbar and the stage, for a bar a host owns. The module also exports `EPreviewStatus`, `PREVIEW_STATUS_LABEL` and `PreviewPort`, for the ports a host lists. `EViewportKind` and the `Viewport` type describe the viewport that the host stores.
 
 ### Compose an AI pattern
 
 - `ai/message`, `ai/message-response`, `ai/tool`, `ai/reasoning`, `ai/chain-of-thought`.
-- `ai/message-images`: `MessageAttachments` shows image previews when an attachment has `src`; a file with `onActivate` renders an accessible opening button, a file with `href` renders a link, and a file without either remains a static card.
+- `ai/message-images`: `MessageAttachments` shows image previews when an attachment has `src`; a file with `onActivate` renders an accessible opening button, a file with `href` renders a link, and a file without either remains a static card. `MessageImageThumb({ image, size })` draws one image at `EMessageImageSize.Thumb` or `Preview`, and opens it in a dialog. Use it when a surface renders its own image.
 - `ai/subagent-report`: each `SubagentReportEntry` can supply a `tail` node after its report body inside the expanded row, such as attachment controls.
 - `ai/subagent`: the card reads "Ran the {name} agent" with the elapsed time, and an ended card carries an optional `files` summary (`count`, `added`, `removed`) at the end of that row. A running card shows no summary.
 - `ai/prompt-input`, `ai/confirmation`, `ai/diff-viewer`, `ai/code-viewer`, `ai/file-tree`.
@@ -130,7 +130,7 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
 - `useHighlightedCode(value, language)`: the renderable lines of a code string, once shiki loads.
   A line is a string or a line of React nodes. With no highlighter it returns plain text lines.
 - `lib/highlighter`: `loadHighlighter(language)`, `highlightCode(code, language)` (one node for each line, or `null` for an unlisted language) and `resolveLanguage(language)`.
-- `lib/shiki-core`: the one shiki highlighter, its language loader and `resolveLanguage(language)`. Both the web highlighter and the native code block read it, so one grammar loader serves both surfaces.
+- `lib/shiki-core`: the one shiki highlighter, its language loader and `resolveLanguage(language)`. The web highlighter and `lib/highlight-tokens` read it, so one grammar loader serves both surfaces.
 - `lib/highlight-tokens`: `highlightTokens({ code, language, dark })` returns `CodeTokenLines` of `ICodeToken` colored runs in the github-light or github-dark palette, or `null` for a language it does not list. The runs join back to the exact source. `@dltech/atlas-ui-native` draws them.
 - `lib/language-of-path`: `languageOfPath(path)` returns a `ShikiLanguage` or `null`.
 - `hooks/use-mobile`: `useIsMobile()` is true below 768 px.
