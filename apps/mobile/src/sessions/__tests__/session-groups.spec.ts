@@ -226,6 +226,25 @@ describe('partitionSessions', () => {
     expect(byId.get('bare')?.title).toBe('Untitled')
   })
 
+  it('keeps the session model and branch for the details sheet', () => {
+    const partition = partitionSessions({
+      projects,
+      sessions: [
+        summaryOf({ sessionId: 'modeled', primaryBranch: 'dennis/expo' }),
+        summaryOf({
+          sessionId: 'bare',
+          model: { ref: '', effort: 'high', fast: false },
+          primaryBranch: null,
+        }),
+      ],
+    })
+    const byId = new Map(entriesOf(partition).map((entry) => [entry.id, entry]))
+    expect(byId.get('modeled')?.model).toBe('anthropic/claude-opus-5-5')
+    expect(byId.get('modeled')?.branch).toBe('dennis/expo')
+    expect(byId.get('bare')?.model).toBeNull()
+    expect(byId.get('bare')?.branch).toBeNull()
+  })
+
   it('keeps the raw name apart from the display title', () => {
     const partition = partitionSessions({
       projects,

@@ -1,7 +1,7 @@
 import { ETextRole, ETextTone, Text, useTheme, Spinner } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { RefreshControl, SectionList, StyleSheet, View } from 'react-native'
 import { LayoutAnimationConfig } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -14,6 +14,7 @@ import { EmptyProjectRow } from './empty-project-row'
 import { IndentGuides } from './indent-guides'
 import { EListStatus, listStatusOf } from './list-status'
 import type { ISessionEntry } from './session-groups'
+import { publishSessionPartition } from './session-info-store'
 import { SectionHeader } from './section-header'
 import { BucketProjectLabel, SessionRow } from './session-row'
 import { LIST_EDGE_INSET, LIST_ROW_GAP } from './session-row-layout'
@@ -32,6 +33,9 @@ const handleNewSession = (projectId: string) =>
 
 const handleOpenProjectSettings = (projectId: string) =>
   router.push(`/project-settings/${projectId}`)
+
+const handleOpenDetails = (sessionId: string) =>
+  router.push(`/session-info/${encodeURIComponent(sessionId)}`)
 
 const ListStatusView = ({ status, onRetry }: { status: EListStatus; onRetry: () => void }) => {
   const theme = useTheme()
@@ -90,6 +94,9 @@ export const SessionsList = ({
   })
   const { handleRename, failure: renameFailure } = useRenameSession({ reload })
   const { toggled, toggle: handleToggle } = useToggledSections()
+  useEffect(() => {
+    publishSessionPartition(partition)
+  }, [partition])
   const sections = useMemo(
     () => sectionsOf({ partition, query, toggled }),
     [partition, query, toggled],
@@ -144,12 +151,14 @@ export const SessionsList = ({
     const archived = item.entry.archivedAt !== null
     const handleRowArchive = () => void handleArchive({ entry: item.entry, archived: !archived })
     const handleRowRename = () => handleRename(item.entry)
+    const handleRowDetails = () => handleOpenDetails(item.entry.id)
     return (
       <IndentGuides depth={item.depth}>
         <SwipeableSessionRow archived={archived} onArchive={handleRowArchive}>
           <SessionRowMenu
             archived={archived}
             onArchive={handleRowArchive}
+            onDetails={handleRowDetails}
             onRename={handleRowRename}
           >
             <SessionRow
@@ -159,6 +168,7 @@ export const SessionsList = ({
               archived={archived}
               onPress={() => onOpen(item.entry)}
               onArchive={handleRowArchive}
+              onDetails={handleRowDetails}
               onRename={handleRowRename}
             />
           </SessionRowMenu>
