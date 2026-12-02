@@ -6,10 +6,14 @@ import { AgentMessage } from '@dltech/atlas-ui/ai/message'
 import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
 import { Subagent } from '@dltech/atlas-ui/ai/subagent'
 import { SubagentReports } from '@dltech/atlas-ui/ai/subagent-report'
-import { agentMessageCaption, formatElapsed, messageTimeOf } from '@dltech/atlas-client/transcript'
+import {
+  agentMessageCaption,
+  formatElapsed,
+  messageTimeOf,
+  spanMsOf,
+} from '@dltech/atlas-client/transcript'
 import { Button } from '@dltech/atlas-ui/components/button'
 
-import { spanMsOf } from '../data/clock-time'
 import { spawnDomId, type ReportItem, type SpawnItem } from '../data/transcript-agents'
 import { useAttachmentSources, useAttachmentViews } from '../data/use-attachment-views'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'

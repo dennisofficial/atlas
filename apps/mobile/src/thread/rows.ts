@@ -1,11 +1,15 @@
 import { type Attachment } from '@dltech/atlas-core'
 import {
+  claimSpawn,
   EEntryKind,
   eventIdOfEntryKey,
   type FilesChanged,
   formatElapsed,
+  type SpawnItem,
+  type ToolCall,
   type ToolRun,
   type TranscriptEntry,
+  withInserted,
 } from '@dltech/atlas-client/transcript'
 import { isTeammateType } from '@dltech/atlas-core'
 
@@ -16,6 +20,7 @@ import {
   type MessageRow,
   type NoticeRow,
   type SessionNameOf,
+  type SpawnRow,
   type ThreadRow,
   type WorkItem,
   type WorkRow,
@@ -34,6 +39,7 @@ export {
   type RotationRow,
   type SessionNameOf,
   type SignInRow,
+  type SpawnRow,
   type ThoughtItem,
   type ThreadRow,
   type ToolsItem,
@@ -71,6 +77,11 @@ const latestStamp = (values: ReadonlyArray<string | undefined | null>): string |
 
 const isBlank = (fields: { title: string; body: string }): boolean =>
   fields.title.trim().length === 0 && fields.body.trim().length === 0
+
+const sortKeyOf = (row: ThreadRow): string | undefined => {
+  if (row.kind === ERowKind.Work) return row.startedAt
+  return 'at' in row ? row.at : undefined
+}
 
 const stepsIn = (item: WorkItem): number =>
   item.kind === EEntryKind.ModelThought ? 1 : item.run.calls.length
@@ -145,11 +156,14 @@ export function rowsOf(args: {
   entries: readonly TranscriptEntry[]
   working: boolean
   now: number
+  spawns?: readonly SpawnItem[] | undefined
   atOf?: (id: string) => string | undefined
 }): ThreadRow[] {
   const atOfEvent = args.atOf ?? (() => undefined)
   const atOf = (key: string) => atOfEvent(eventIdOfEntryKey(key))
   const rows: ThreadRow[] = []
+  const pool = new Map((args.spawns ?? []).map((spawn) => [spawn.agentId, spawn]))
+  const claimed: SpawnItem[] = []
   let building: Building | null = null
 
   const flush = () => {
@@ -263,16 +277,24 @@ export function rowsOf(args: {
         continue
       }
       case EEntryKind.ToolsRan: {
-        const work = open()
-        work.items.push({
-          kind: EEntryKind.ToolsRan,
-          id: entry.key,
-          run: entry.run,
-          streaming: entry.streaming,
-        })
-        work.startedAt ??= latestStamp(entry.run.calls.map((call) => call.at))
-        work.endedAt = latestStamp([work.endedAt, ...entry.run.calls.map((call) => call.settledAt)])
-        if (entry.streaming) work.running = true
+        const calls: ToolCall[] = []
+        for (const call of entry.run.calls) {
+          const spawn = claimSpawn({ call, pool })
+          if (spawn === undefined) calls.push(call)
+          else claimed.push(spawn)
+        }
+        if (entry.run.calls.length === 0 || calls.length > 0) {
+          const work = open()
+          work.items.push({
+            kind: EEntryKind.ToolsRan,
+            id: entry.key,
+            run: { ...entry.run, calls },
+            streaming: entry.streaming,
+          })
+          work.startedAt ??= latestStamp(calls.map((call) => call.at))
+          work.endedAt = latestStamp([work.endedAt, ...calls.map((call) => call.settledAt)])
+          if (entry.streaming) work.running = true
+        }
         const images = picturesIn(entry.run)
         if (images.length === 0) continue
         flush()
@@ -320,7 +342,13 @@ export function rowsOf(args: {
   }
 
   flush()
-  return rows
+  const spawns = [...claimed, ...pool.values()].map(
+    (spawn): SpawnRow => ({ kind: ERowKind.Spawn, ...spawn }),
+  )
+  return withInserted({
+    items: rows.map((row) => ({ row, at: sortKeyOf(row) })),
+    inserted: spawns.map((row) => ({ row, at: row.at })),
+  }).map((entry) => entry.row)
 }
 
 export const startedAtOf = (row: WorkRow): number | undefined => stampOf(row.startedAt)
