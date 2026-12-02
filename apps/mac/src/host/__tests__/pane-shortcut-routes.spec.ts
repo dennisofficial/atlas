@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { createPaneHandler, PANE_PATH, type PaneCommand } from '../pane-routes'
 
 const id = 'pane:s1:tab-1'
-const accepted = [
+const accepted: PaneCommand[] = [
   { kind: 'reloadIgnoringCache', id },
   { kind: 'zoom', id, direction: 'in' },
   { kind: 'zoom', id, direction: 'out' },
