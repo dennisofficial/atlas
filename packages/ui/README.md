@@ -121,7 +121,9 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
   sit beside them. The module has no platform import, so `apps/mobile` reads the same words as `ai/sandbox-boot`.
 - `ai/pod-section`: `PodSection` draws the Pod pane. `powerFailure` is the line a start Agent37
   abandoned puts above the usage figures, in destructive text in place of `message`, and the caller
-  keeps the power action enabled as Retry. `powerError` stays the stop that failed.
+  keeps the power action enabled as Retry. `powerError` stays the stop that failed. `sandboxTypeLabel`
+  names the instance type in the header, and `sandboxTypePerformance` marks a dedicated-core pod with
+  a flame icon.
 
 ### Check a diagram
 

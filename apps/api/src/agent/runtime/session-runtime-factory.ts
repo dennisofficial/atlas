@@ -141,6 +141,7 @@ export const createSessionRuntimeFactory = (
     const desiredMemoryGb =
       podSize?.desiredVcpus === undefined ? config.sandbox.memoryGb : podSize.desiredMemoryGb
     const desiredDiskGb = config.sandbox.diskGb
+    const sandboxType = config.sandboxType
     const analytics = podAnalyticsOf({
       analytics: args.analytics,
       userId: config.userId,
@@ -170,6 +171,7 @@ export const createSessionRuntimeFactory = (
       ...(desiredVcpus === undefined ? {} : { vcpus: desiredVcpus }),
       ...(desiredMemoryGb === undefined ? {} : { memoryGb: desiredMemoryGb }),
       ...(desiredDiskGb === undefined ? {} : { diskGb: desiredDiskGb }),
+      ...(sandboxType === undefined ? {} : { sandboxType }),
       onWake,
       onWakeFailed: lifecycle.wakeFailed,
       onWakeStarted: wakes.track,

@@ -1,4 +1,4 @@
-import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
+import { EPodResizeProbe, type ESandboxType, type PodShape } from '@dltech/atlas-core'
 
 export type SandboxCredentials = { apiKey: string }
 
@@ -59,6 +59,7 @@ export abstract class SandboxProvider {
     vcpus?: number | undefined
     memoryGb?: number | undefined
     diskGb?: number | undefined
+    sandboxType?: ESandboxType | undefined
   }): Promise<DaemonEndpoint>
   abstract stop(args: { target: SandboxTarget }): Promise<void>
   abstract keepAlive(args: { target: SandboxTarget; until: number }): Promise<void>

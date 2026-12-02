@@ -248,6 +248,18 @@ The headless client library that web, the TUI and the mobile app share.
   `savedSizeValueOf`, `sizeValueToSave`, `savedDiskValueOf`, `diskValueToSave`,
   `sandboxSizeOptionsOf`, `sandboxDiskOptionsOf`: its selections and the options including the
   account default. `DEFAULT_SANDBOX_SIZE`, `defaultDiskGbOf`, `sizeKeyOf`, `INHERIT_VALUE`.
+- `SANDBOX_TYPE_SETTING_KEY`, `sandboxTypeOfLayers(layers)`, `inheritedSandboxTypeOf({ layers, own })`,
+  `ownSandboxTypeOf(values)`, `sandboxTypeSettingValuesOf(type)`, `sandboxTypeSourceOf({ layers, own })`:
+  the `sandbox.type` default for new sessions across the layers, its own and inherited values, and the
+  value-source chain that the settings pages render. `sandboxTypeLabelOf(type)`,
+  `sandboxTypeHintOf(type)`, `SANDBOX_TYPE_OPTIONS`, `toggledSandboxTypeOf(type)`,
+  `SANDBOX_TYPE_TITLE`, `SANDBOX_TYPE_DESCRIPTION`: the VM or Performance toggle, its labels and its
+  tooltips.
+- `SandboxTypeSelection`, `sandboxTypeShownOf({ selection, projectId, resolvedDefault })`,
+  `sandboxTypeSentOf({ selection, projectId })`, `toggledSandboxSelectionOf({ shown, projectId })`,
+  `SANDBOX_TYPE_DEFAULT_LABEL`, `SANDBOX_TYPE_DEFAULT_HINT`: what the create surfaces show and send.
+  A choice applies only to the project it was made for, and only that choice is sent, so the server
+  resolves the layered default. An unresolved default shows as `Default` and is still not sent.
 - `prCommentEditorsOf(values)`, `prCommentEditorChanges({ draft })`, `MUTED_EDITORS_KEY`,
   `URGENT_EDITORS_KEY`, `settingChangeOf`: the muted and urgent pull-request comment editors.
 

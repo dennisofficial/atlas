@@ -32,6 +32,8 @@ export interface PodSectionProps {
   state: EPodState
   shape: PodShape
   shapes: readonly PodShape[]
+  sandboxTypeLabel?: string | undefined
+  sandboxTypePerformance?: boolean | undefined
   unavailable?: readonly UnavailablePodShape[] | undefined
   series: readonly PodMetricsSample[]
   usageUnavailable?: boolean | undefined
@@ -216,6 +218,8 @@ export function PodSection(props: PodSectionProps) {
         stopping={props.stopping === true}
         resizing={props.pendingShape !== undefined && props.resizeError === undefined}
         waiting={props.resizeWaiting === true}
+        sandboxTypeLabel={props.sandboxTypeLabel}
+        sandboxTypePerformance={props.sandboxTypePerformance === true}
         sizeControl={<PodSizeSelect {...sizeProps} />}
         onStart={props.onStart}
         onStop={props.onStop}

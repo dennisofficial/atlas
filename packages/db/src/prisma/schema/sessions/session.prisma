@@ -14,6 +14,7 @@ model Session {
   modelEffort  String
   modelFast    Boolean
   credentialSource  String                @default("platform")
+  sandboxType       String                @default("vm")
   sandboxInstanceId String?
   sandboxStatus     String?
   sandboxStatusAt   TimestamptzJsDate(3)?

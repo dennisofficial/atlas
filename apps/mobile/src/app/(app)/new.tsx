@@ -1,5 +1,14 @@
 import { initialProjectIdOf } from '@dltech/atlas-client/session'
-import type { Attachment } from '@dltech/atlas-core'
+import {
+  NO_SANDBOX_TYPE_SELECTION,
+  ownSandboxTypeOf,
+  type SandboxTypeSelection,
+  sandboxTypeOfLayers,
+  sandboxTypeSentOf,
+  sandboxTypeShownOf,
+  toggledSandboxSelectionOf,
+} from '@dltech/atlas-client/settings'
+import { type Attachment, DEFAULT_SANDBOX_TYPE, type ESandboxType } from '@dltech/atlas-core'
 import { EFontWeight, ETextRole, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, useLocalSearchParams, usePathname } from 'expo-router'
@@ -11,7 +20,7 @@ import { z } from 'zod'
 import { useAuth } from '../../auth/auth-provider'
 import { createSession } from '../../composer/create-session'
 import { EffortSelect } from '../../composer/effort-select'
-import { FastToggle } from '../../composer/model-controls'
+import { FastToggle, SandboxTypeToggle } from '../../composer/model-controls'
 import {
   defaultModelIdOf,
   effortChoicesOf,
@@ -57,6 +66,9 @@ const NewSession = () => {
   const [modelId, setModelId] = useState<string | null>(null)
   const [effort, setEffort] = useState<string | null>(null)
   const [fast, setFast] = useState<boolean | null>(null)
+  const [sandboxSelection, setSandboxSelection] =
+    useState<SandboxTypeSelection>(NO_SANDBOX_TYPE_SELECTION)
+  const [projectSandboxType, setProjectSandboxType] = useState<ESandboxType | undefined>(undefined)
   const { models, ready: modelsReady } = useModels()
   const attachments = useAttachments()
   const settings = useSettings()
@@ -68,6 +80,16 @@ const NewSession = () => {
     fast: fast ?? settings.read({ key: 'model.fast', schema: z.boolean() }),
   })
   const efforts = effortChoicesOf(selection)
+  const sandboxType = sandboxTypeShownOf({
+    selection: sandboxSelection,
+    projectId,
+    resolvedDefault:
+      projectId === null
+        ? settings.ready
+          ? (ownSandboxTypeOf(settings.values) ?? DEFAULT_SANDBOX_TYPE)
+          : undefined
+        : projectSandboxType,
+  })
   const projectName = projects.find((entry) => entry.id === projectId)?.name ?? null
 
   useEffect(() => {
@@ -79,6 +101,25 @@ const NewSession = () => {
       )
     })
   }, [api, projectStore])
+
+  useEffect(() => {
+    setProjectSandboxType(undefined)
+    if (api === undefined || projectId === null) {
+      return
+    }
+    let cancelled = false
+    api.projectResources.layeredSettings
+      .query({ projectId })
+      .then((body) => {
+        if (!cancelled) setProjectSandboxType(sandboxTypeOfLayers(body.layers))
+      })
+      .catch(() => {
+        if (!cancelled) setProjectSandboxType(undefined)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [api, projectId])
 
   const handleModelSelect = (next: IModelSelection) => {
     setModelId(next.model.id)
@@ -94,6 +135,9 @@ const NewSession = () => {
     setProjectId(next)
     projectStore.save(next)
   }
+
+  const handleSandboxTypeToggle = () =>
+    setSandboxSelection(toggledSandboxSelectionOf({ shown: sandboxType, projectId }))
 
   const handleCenterLayout = (event: LayoutChangeEvent) =>
     setAvailable(event.nativeEvent.layout.height)
@@ -118,6 +162,7 @@ const NewSession = () => {
         model: selection?.model.id,
         effort: selection?.effort,
         fast: selection?.fast,
+        sandboxType: sandboxTypeSentOf({ selection: sandboxSelection, projectId }),
       })
       router.dismiss()
       applyNavigation(sessionOpenOf({ pathname, id }))
@@ -190,6 +235,7 @@ const NewSession = () => {
               {selection?.model.fast === true ? (
                 <FastToggle selection={selection} onToggle={handleFastToggle} />
               ) : null}
+              <SandboxTypeToggle type={sandboxType} onToggle={handleSandboxTypeToggle} />
             </View>
           </Composer>
         </View>

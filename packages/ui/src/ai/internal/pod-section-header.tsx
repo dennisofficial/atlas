@@ -2,7 +2,7 @@
 
 import { Button } from '#components/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip'
-import { PlayIcon, SquareIcon } from 'lucide-react'
+import { PlayIcon, SquareIcon, FlameIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { EPodState } from '../pod-status'
@@ -72,6 +72,8 @@ export interface PodSectionHeaderProps {
   stopping?: boolean | undefined
   resizing?: boolean | undefined
   waiting?: boolean | undefined
+  sandboxTypeLabel?: string | undefined
+  sandboxTypePerformance?: boolean | undefined
   sizeControl?: ReactNode
   onStart?: (() => void) | undefined
   onStop?: (() => void) | undefined
@@ -83,6 +85,8 @@ export function PodSectionHeader({
   stopping = false,
   resizing = false,
   waiting = false,
+  sandboxTypeLabel,
+  sandboxTypePerformance = false,
   sizeControl,
   onStart,
   onStop,
@@ -134,6 +138,17 @@ export function PodSectionHeader({
         >
           {stateTextOf({ state, starting, stopping, resizing, waiting })}
         </span>
+        {sandboxTypeLabel === undefined ? null : (
+          <span
+            data-slot="pod-sandbox-type"
+            className="flex shrink-0 items-center gap-1 text-[11px] leading-4 text-muted-foreground"
+          >
+            {sandboxTypePerformance ? (
+              <FlameIcon aria-hidden className="size-3 text-warning" />
+            ) : null}
+            {sandboxTypeLabel}
+          </span>
+        )}
       </span>
       {sizeControl}
     </div>

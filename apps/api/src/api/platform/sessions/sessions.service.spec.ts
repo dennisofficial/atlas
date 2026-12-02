@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { BadRequestException, NotFoundException } from '@nestjs/common'
 import {
   chainEvents,
+  encodeSettingValue,
+  ESandboxType,
   ESubscriptionActor,
   ETurnCause,
   ETurnEndedBy,
@@ -19,6 +21,7 @@ import {
   RecordingPreviewTeardown,
   setupSessionsService as setup,
 } from './sessions.service.fixture'
+import { SESSION_SANDBOX_TYPE_KEY } from './sandbox-type-default'
 
 describe('SessionsService', () => {
   it('creates, lists, posts and reads events for the owner', async () => {
@@ -47,6 +50,30 @@ describe('SessionsService', () => {
 
     const events = await service.events({ userId: 'user-a', sessionId: created.sessionId })
     expect(events.events).toEqual([])
+  })
+
+  it('creates the session with the sandbox type the client asked for', async () => {
+    const { plane, service } = setup()
+
+    const created = await service.create({
+      userId: 'user-a',
+      projectId: 'proj-a',
+      sandboxType: ESandboxType.Performance,
+    })
+    expect((await plane.readSession({ sessionId: created.sessionId }))?.sandboxType).toBe(
+      ESandboxType.Performance,
+    )
+  })
+
+  it('creates the session with the project sandbox type when the client asks for none', async () => {
+    const { plane, service } = setup({
+      settings: new Map([[SESSION_SANDBOX_TYPE_KEY, encodeSettingValue(ESandboxType.Performance)]]),
+    })
+
+    const created = await service.create({ userId: 'user-a', projectId: 'proj-a' })
+    expect((await plane.readSession({ sessionId: created.sessionId }))?.sandboxType).toBe(
+      ESandboxType.Performance,
+    )
   })
 
   it('creates the session and its first message together, so the message exists when create returns', async () => {

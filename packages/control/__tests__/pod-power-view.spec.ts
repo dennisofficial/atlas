@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EMPTY_PENDING, EPodPowerPhase, ESessionStatus } from '@dltech/atlas-core'
+import { EMPTY_PENDING, EPodPowerPhase, ESandboxType, ESessionStatus } from '@dltech/atlas-core'
 
 import type { ControlSessionRow } from '../src/session-rows'
 import { type LiveView, statusOutputOf } from '../src/session-view-read'
@@ -20,6 +20,7 @@ const rowOf = (overrides: Partial<ControlSessionRow> = {}): ControlSessionRow =>
   modelEffort: 'medium',
   modelFast: false,
   credentialSource: 'platform',
+  sandboxType: ESandboxType.Vm,
   sandboxInstanceId: null,
   sandboxStatus: null,
   sandboxStatusAt: null,
