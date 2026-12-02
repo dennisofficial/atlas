@@ -73,8 +73,11 @@ in the same PR.
   - [x] 5. Rename a session from the row's long-press menu, in the native iOS prompt, as web's row
     pencil does (`renameSession` in `packages/client/src/session/session-rename.ts`, through
     `sessions.command`)
-  - [ ] 6. Session details, as web's row info popover shows: run status, model, project, branch
-    and the session's own pull requests
+  - [x] 6. Session details, as web's row info popover shows: run status, model, project, branch
+    and the session's own pull requests. Details in the row's long-press menu opens a sheet
+  - [ ] 7. The rest of web's row popover in the Details sheet: "Teammate of", the teammates, the
+    pull requests from other sessions, and each pull request's state and check counts ("merged,
+    14 passed") where the sheet shows only the glyph
 - [x] Session Details card: the info button opens a floating card with web's Details sections
   (usage, pod, todo, pull requests, context files, subscriptions, services, sub-agents and
   background shells)
