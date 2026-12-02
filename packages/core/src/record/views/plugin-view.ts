@@ -3,6 +3,7 @@ import type { RecordEvent, RecordEventBody } from '../event'
 export enum EPluginViewEvents {
   Cached = 'cached',
   Visible = 'visible',
+  Surviving = 'surviving',
 }
 
 export type PluginViewFold<TState = unknown> = {

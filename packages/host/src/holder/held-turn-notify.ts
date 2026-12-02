@@ -1,5 +1,6 @@
 import {
   deriveStatus,
+  isResumableOf,
   notifyDecisionOf,
   type TurnNotifyFacts,
   notifyMomentOf,
@@ -14,9 +15,13 @@ import type { TurnEnding } from './turn-boundary'
 
 export { turnNotifyFactsOfState, type TurnNotifyFacts } from '@dltech/atlas-core'
 
-export const turnNotifyRowOf = (facts: TurnNotifyFacts): TurnNotify => ({
-  pending: [...new Set(facts.pending.map((work) => work.kind))],
-  operatorTurn: facts.operatorTurn,
+export const turnNotifyRowOf = (args: {
+  facts: TurnNotifyFacts
+  continues: boolean
+}): TurnNotify => ({
+  pending: [...new Set(args.facts.pending.map((work) => work.kind))],
+  operatorTurn: args.facts.operatorTurn,
+  continues: args.continues,
 })
 
 const statusOf = (args: { deps: HeldSessionDeps; record: TurnLog }): ESessionStatus => {
@@ -45,6 +50,7 @@ export const notifyTurnOf = (args: {
   const moment = notifyMomentOf({
     ending: args.ending,
     status: statusOf({ deps: args.deps, record: args.record }),
+    continues: isResumableOf(args.record.eventCache().hostState().loop.state),
   })
   if (moment === null) return
   const decision = notifyDecisionOf({
