@@ -8,6 +8,7 @@ import type { ContextSeedGate } from './context-seed'
 import type { HeldEnding } from './held-ending'
 import type { HeldObservation } from './held-observation'
 import type { HeldPrepare } from './held-prepare'
+import { commandRunnerOf } from './held-command-runner'
 import { ranQueuedCommand } from './held-runner'
 import type { HeldSessionDeps } from './held-session-deps'
 import { readHeldAction } from './held-snapshot'
@@ -17,8 +18,6 @@ import { startHeldTurn } from './held-turn-start'
 import { isResizeEntry } from './held-inbox'
 import { handleResizeEntries, reconcileResizeGate } from './held-resize'
 import { ETakeoverLap, type TakeOverFirstStep } from './held-takeover'
-
-type FirstStepWaiting = Omit<TakeOverFirstStep, 'action'>
 import { consumeStops } from './held-wait'
 import { settleOperatorOnStop } from './operator-stop'
 import { closeOpenTurn } from './orphan-turn'
@@ -29,6 +28,7 @@ import type { SessionRecord } from './record/record-adapter'
 import { STOPPED_BY_OPERATOR } from './turn-boundary'
 
 export type Lapped = <T>(args: { lap: ETakeoverLap; work: () => Promise<T> }) => Promise<T>
+type FirstStepWaiting = Omit<TakeOverFirstStep, 'action'>
 
 export class HeldActions {
   private resumeAfterSeq = 0
@@ -64,7 +64,7 @@ export class HeldActions {
     drainInput: DrainInput
   }): void {
     this.staged = args.logStaged
-    this.commands = args.runCommands
+    this.commands = commandRunnerOf({ run: args.runCommands, observation: this.args.observation })
     this.retryChild = args.retryChild
     this.drainInput = args.drainInput
   }
