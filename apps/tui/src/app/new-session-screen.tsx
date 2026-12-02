@@ -1,5 +1,7 @@
 import React from 'react'
 
+import { sandboxTypeLabelOf } from '@dltech/atlas-client/settings'
+import { ESandboxType } from '@dltech/atlas-core'
 import type { SessionModelChoice } from '@dltech/atlas-protocol'
 
 import type { ProjectPromptControl } from '../ui/hooks/use-project-prompt'
@@ -7,6 +9,7 @@ import { ProjectPrompt } from '../ui/components/project-prompt'
 import { Spans, type Span } from '../ui/components/spans'
 import { theme } from '../ui/theme'
 import { ComposerPane } from './composer-pane'
+import { SANDBOX_TYPE_CHORD } from './sandbox-type-toggle'
 import type { SessionAttachments } from './use-session-attachments'
 import type { SessionComposer } from './use-session-composer'
 
@@ -16,9 +19,14 @@ const headerSpans = (args: {
   cwd: string
   model: SessionModelChoice | null
   choosingModel: boolean
+  sandboxType: ESandboxType
 }): readonly Span[] => [
   { text: 'new session', fg: theme.body },
   { text: `   ${args.cwd}`, fg: theme.hint },
+  {
+    text: `   ${SANDBOX_TYPE_CHORD} ${sandboxTypeLabelOf(args.sandboxType)}`,
+    fg: args.sandboxType === ESandboxType.Performance ? theme.accent : theme.hint,
+  },
   ...(args.model === null
     ? [{ text: '   first reachable model', fg: theme.hint }]
     : [{ text: `   ${args.model.ref}`, fg: theme.hint }]),
@@ -29,6 +37,7 @@ export function NewSessionScreen(props: {
   cwd: string
   model: SessionModelChoice | null
   choosingModel: boolean
+  sandboxType: ESandboxType
   composer: SessionComposer
   attachments: SessionAttachments
   prompt: ProjectPromptControl
@@ -45,6 +54,7 @@ export function NewSessionScreen(props: {
               cwd: props.cwd,
               model: props.model,
               choosingModel: props.choosingModel,
+              sandboxType: props.sandboxType,
             })}
           />
         </text>

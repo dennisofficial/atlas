@@ -5,9 +5,11 @@ import type { SessionModelChoice } from '@dltech/atlas-protocol'
 
 import { NoticeStack } from '../ui/components/notice-stack'
 import { useProjectPrompt } from '../ui/hooks/use-project-prompt'
+import { chordMatches } from '../ui/keys'
 import { ENoticeTone, notify } from '../ui/notice-store'
 import { NewSessionScreen } from './new-session-screen'
 import type { GitRemote } from './new-session'
+import { SANDBOX_TYPE_CHORD } from './sandbox-type-toggle'
 import type { SessionClient } from './session-client'
 import type { SessionSend } from './use-session-send'
 import { useNewSession } from './use-new-session'
@@ -63,11 +65,16 @@ export function NewSessionHost(props: {
   })
 
   const onBack = props.onBack
+  const toggleSandboxType = session.handleToggleSandboxType
 
   const handleKey = useCallback(
     (key: KeyEvent): boolean => {
       if (prompt.state !== null) {
         prompt.handleKey(key)
+        return true
+      }
+      if (chordMatches({ chord: SANDBOX_TYPE_CHORD, press: key })) {
+        toggleSandboxType()
         return true
       }
       if (composer.handleKey(key)) return true
@@ -81,7 +88,7 @@ export function NewSessionHost(props: {
       }
       return false
     },
-    [composer, onBack, prompt],
+    [composer, onBack, prompt, toggleSandboxType],
   )
 
   const onKeys = props.onKeys
@@ -94,6 +101,7 @@ export function NewSessionHost(props: {
       cwd={props.cwd}
       model={props.model}
       choosingModel={props.choosingModel}
+      sandboxType={session.sandboxType}
       composer={composer}
       attachments={attachments}
       prompt={prompt}

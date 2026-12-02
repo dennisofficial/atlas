@@ -1,6 +1,8 @@
+import { sandboxTypeHintOf, sandboxTypeLabelOf } from '@dltech/atlas-client/settings'
+import { ESandboxType } from '@dltech/atlas-core'
 import { useTheme } from '@dltech/atlas-ui-native'
 import { radius } from '@dltech/atlas-ui/tokens'
-import { Zap } from 'lucide-react-native'
+import { Flame, Zap } from 'lucide-react-native'
 import { Pressable, StyleSheet } from 'react-native'
 
 import type { IModelSelection } from './model-options'
@@ -27,6 +29,34 @@ export const FastToggle = ({
         strokeWidth={2}
         color={selection.fast ? theme.foreground : theme.mutedForeground}
         fill={selection.fast ? theme.foreground : 'none'}
+      />
+    </Pressable>
+  )
+}
+
+export const SandboxTypeToggle = ({
+  type,
+  onToggle,
+}: {
+  type: ESandboxType
+  onToggle: () => void
+}) => {
+  const theme = useTheme()
+  const performance = type === ESandboxType.Performance
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Sandbox type: ${sandboxTypeLabelOf(type)}`}
+      accessibilityHint={sandboxTypeHintOf(type)}
+      accessibilityState={{ selected: performance }}
+      onPress={onToggle}
+      style={({ pressed }) => [styles.trigger, pressed ? { backgroundColor: theme.muted } : null]}
+    >
+      <Flame
+        size={14}
+        strokeWidth={2}
+        color={performance ? theme.primary : theme.mutedForeground}
+        fill={performance ? theme.primary : 'none'}
       />
     </Pressable>
   )

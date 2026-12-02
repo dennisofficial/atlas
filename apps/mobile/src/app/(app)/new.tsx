@@ -1,5 +1,10 @@
 import { initialProjectIdOf } from '@dltech/atlas-client/session'
-import type { Attachment } from '@dltech/atlas-core'
+import {
+  ownSandboxTypeOf,
+  sandboxTypeOfLayers,
+  toggledSandboxTypeOf,
+} from '@dltech/atlas-client/settings'
+import { type Attachment, type ESandboxType } from '@dltech/atlas-core'
 import { EFontWeight, ETextRole, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, useLocalSearchParams, usePathname } from 'expo-router'
@@ -11,7 +16,7 @@ import { z } from 'zod'
 import { useAuth } from '../../auth/auth-provider'
 import { createSession } from '../../composer/create-session'
 import { EffortSelect } from '../../composer/effort-select'
-import { FastToggle } from '../../composer/model-controls'
+import { FastToggle, SandboxTypeToggle } from '../../composer/model-controls'
 import {
   defaultModelIdOf,
   effortChoicesOf,
@@ -22,6 +27,7 @@ import {
 import { ModelSelect } from '../../composer/model-picker'
 import type { IProjectOption } from '../../composer/project-options'
 import { ProjectSelect } from '../../composer/project-select'
+import { resolvedSandboxTypeOf } from '../../composer/sandbox-type-choice'
 import { headingFitsOf } from '../../composer/new-session-heading'
 import { useModels } from '../../composer/use-models'
 import { KeyboardDock } from '../../layout/keyboard-dock'
@@ -57,6 +63,8 @@ const NewSession = () => {
   const [modelId, setModelId] = useState<string | null>(null)
   const [effort, setEffort] = useState<string | null>(null)
   const [fast, setFast] = useState<boolean | null>(null)
+  const [sandboxTypeChosen, setSandboxTypeChosen] = useState<ESandboxType | null>(null)
+  const [projectSandboxType, setProjectSandboxType] = useState<ESandboxType | null>(null)
   const { models, ready: modelsReady } = useModels()
   const attachments = useAttachments()
   const settings = useSettings()
@@ -68,6 +76,11 @@ const NewSession = () => {
     fast: fast ?? settings.read({ key: 'model.fast', schema: z.boolean() }),
   })
   const efforts = effortChoicesOf(selection)
+  const sandboxType = resolvedSandboxTypeOf({
+    chosen: sandboxTypeChosen,
+    projectDefault: projectSandboxType,
+    personal: ownSandboxTypeOf(settings.values),
+  })
   const projectName = projects.find((entry) => entry.id === projectId)?.name ?? null
 
   useEffect(() => {
@@ -79,6 +92,25 @@ const NewSession = () => {
       )
     })
   }, [api, projectStore])
+
+  useEffect(() => {
+    setProjectSandboxType(null)
+    if (api === undefined || projectId === null) {
+      return
+    }
+    let cancelled = false
+    api.projectResources.layeredSettings
+      .query({ projectId })
+      .then((body) => {
+        if (!cancelled) setProjectSandboxType(sandboxTypeOfLayers(body.layers))
+      })
+      .catch(() => {
+        if (!cancelled) setProjectSandboxType(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [api, projectId])
 
   const handleModelSelect = (next: IModelSelection) => {
     setModelId(next.model.id)
@@ -92,8 +124,11 @@ const NewSession = () => {
 
   const handleProjectChange = (next: string | null) => {
     setProjectId(next)
+    setSandboxTypeChosen(null)
     projectStore.save(next)
   }
+
+  const handleSandboxTypeToggle = () => setSandboxTypeChosen(toggledSandboxTypeOf(sandboxType))
 
   const handleCenterLayout = (event: LayoutChangeEvent) =>
     setAvailable(event.nativeEvent.layout.height)
@@ -118,6 +153,7 @@ const NewSession = () => {
         model: selection?.model.id,
         effort: selection?.effort,
         fast: selection?.fast,
+        sandboxType,
       })
       router.dismiss()
       applyNavigation(sessionOpenOf({ pathname, id }))
@@ -190,6 +226,7 @@ const NewSession = () => {
               {selection?.model.fast === true ? (
                 <FastToggle selection={selection} onToggle={handleFastToggle} />
               ) : null}
+              <SandboxTypeToggle type={sandboxType} onToggle={handleSandboxTypeToggle} />
             </View>
           </Composer>
         </View>

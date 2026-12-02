@@ -1,4 +1,4 @@
-import { EPodPowerPhase, podShapeLabel } from '@dltech/atlas-core'
+import { DEFAULT_SANDBOX_TYPE, EPodPowerPhase, podShapeLabel } from '@dltech/atlas-core'
 import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 import {
   declaredPodStateOf,
@@ -26,6 +26,7 @@ import { PodSizeMenu } from './pod-size-menu'
 import { EPodSizeTrigger } from './pod-size-menu-props'
 import { podSizeMenuOf } from './pod-size-menu-model'
 import { podSizeOptionsOf } from './pod-size-options'
+import { PodTypeLabel } from './pod-type-label'
 import { PodUsageView } from './pod-usage'
 import { usePodMetrics } from './use-pod-metrics'
 import { usePodPower } from './use-pod-power'
@@ -114,7 +115,12 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
         <PodHeader
           flags={flags}
           running={running}
-          sizeMenu={sizeMenu(EPodSizeTrigger.Chip)}
+          sizeMenu={
+            <>
+              <PodTypeLabel type={section.sandboxType ?? DEFAULT_SANDBOX_TYPE} />
+              {sizeMenu(EPodSizeTrigger.Chip)}
+            </>
+          }
           onStart={power.wake}
           onStop={power.sleep}
         />

@@ -650,3 +650,21 @@ describe('pod size menu', () => {
     container.remove()
   })
 })
+
+describe('pod section instance type', () => {
+  it('names the instance type in the header', () => {
+    const html = htmlOf({ sandboxTypeLabel: 'VM' })
+    expect(html).toContain('data-slot="pod-sandbox-type"')
+    expect(html).toContain('VM')
+  })
+
+  it('marks a performance pod with a flame beside its label', () => {
+    const html = htmlOf({ sandboxTypeLabel: 'Performance', sandboxTypePerformance: true })
+    expect(html).toContain('Performance')
+    expect(html).toContain('lucide-flame')
+  })
+
+  it('leaves the header without a type when the caller gives none', () => {
+    expect(htmlOf()).not.toContain('pod-sandbox-type')
+  })
+})

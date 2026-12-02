@@ -4,12 +4,16 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { EConfigLayer, encodeSettingValue, ESandboxType } from '@dltech/atlas-core'
+
 import { frameShowing, frameWhen } from '../../ui/__tests__/waiting'
+import type { ProjectChoice } from '../../ui/project-prompt-model'
 import { teardown } from '../../ui/markdown/__tests__/harness'
 import { ACCOUNT_FILE_VERSION, writeAccount, type AccountFile } from '../account/account-file'
 import { AppNext, type SessionClientFactory } from '../app-next'
 import { EOpenMode, type LaunchFlags } from '../launch-flags'
 import type { GitRemote } from '../new-session'
+import type { LayeredSettingsReply } from '../session-api'
 import { fakeSessionClient, type FakeSessionClient } from './fake-session-client'
 
 const API_URL = 'https://api.example.test'
@@ -39,15 +43,38 @@ type Mounted = {
   setup: Awaited<ReturnType<typeof testRender>>
 }
 
-const mount = async (args: { launch: LaunchFlags; git: GitRemote }): Promise<Mounted> => {
+const PROJECT: ProjectChoice = {
+  id: 'project-1',
+  name: 'b',
+  repo: 'a/b',
+  updatedAt: '2026-11-01T00:00:00.000Z',
+}
+
+const projectLayersOf = (type: ESandboxType): LayeredSettingsReply['layers'] => [
+  {
+    layer: EConfigLayer.Project,
+    owner: { id: PROJECT.id, name: PROJECT.name },
+    values: [{ key: 'sandbox.type', value: encodeSettingValue(type), overriddenBy: null }],
+  },
+]
+
+const mount = async (args: {
+  launch: LaunchFlags
+  git: GitRemote
+  projects?: readonly ProjectChoice[]
+  layers?: LayeredSettingsReply['layers']
+}): Promise<Mounted> => {
   const home = mkdtempSync(join(tmpdir(), 'atlas-app-new-session-'))
   const accountPath = join(home, 'account.json')
   writeAccount({ path: accountPath, account: ACCOUNT })
 
   let held: FakeSessionClient | null = null
   const createClient: SessionClientFactory = (clientArgs) => {
-    held = fakeSessionClient({ onAuthLost: clientArgs.onAuthLost })
-    return held
+    const client = fakeSessionClient({ onAuthLost: clientArgs.onAuthLost })
+    client.setProjects(args.projects ?? [])
+    client.setLayeredSettings(args.layers ?? [])
+    held = client
+    return client
   }
 
   const setup = await testRender(
@@ -75,14 +102,10 @@ describe('the new-session screen', () => {
     const mounted = await mount({
       launch: launchOf('anthropic/claude-opus-5-5'),
       git: gitOf('git@github.com:a/b.git'),
+      projects: [PROJECT],
     })
 
     try {
-      mounted
-        .client()
-        ?.setProjects([
-          { id: 'project-1', name: 'b', repo: 'a/b', updatedAt: '2026-11-01T00:00:00.000Z' },
-        ])
       mounted.client()?.pushCreated({ sessionId: 'session-made', mainThreadId: 'thread-1' })
 
       mounted.setup.mockInput.pressKey('n', { ctrl: true })
@@ -100,9 +123,62 @@ describe('the new-session screen', () => {
           projectId: 'project-1',
           model: 'anthropic/claude-opus-5-5',
           effort: 'medium',
+          sandboxType: ESandboxType.Vm,
           firstMessage: { text: 'hello' },
         },
       ])
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
+
+  test("the project's performance default reaches the header and the create", async () => {
+    const mounted = await mount({
+      launch: launchOf('anthropic/claude-opus-5-5'),
+      git: gitOf('git@github.com:a/b.git'),
+      projects: [PROJECT],
+      layers: projectLayersOf(ESandboxType.Performance),
+    })
+
+    try {
+      mounted.client()?.pushCreated({ sessionId: 'session-made', mainThreadId: 'thread-1' })
+
+      mounted.setup.mockInput.pressKey('n', { ctrl: true })
+      await frameShowing({ setup: mounted.setup, text: 'ctrl+e Performance', within: WITHIN })
+
+      await mounted.setup.mockInput.typeText('hello')
+      mounted.setup.mockInput.pressEnter()
+
+      await frameShowing({ setup: mounted.setup, text: 'session-made', within: WITHIN })
+
+      expect(mounted.client()?.calls.createSession[0]?.sandboxType).toBe(ESandboxType.Performance)
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
+
+  test('ctrl+e sends a performance session over a VM default', async () => {
+    const mounted = await mount({
+      launch: launchOf('anthropic/claude-opus-5-5'),
+      git: gitOf('git@github.com:a/b.git'),
+      projects: [PROJECT],
+    })
+
+    try {
+      mounted.client()?.pushCreated({ sessionId: 'session-made', mainThreadId: 'thread-1' })
+
+      mounted.setup.mockInput.pressKey('n', { ctrl: true })
+      await frameShowing({ setup: mounted.setup, text: 'ctrl+e VM', within: WITHIN })
+
+      mounted.setup.mockInput.pressKey('e', { ctrl: true })
+      await frameShowing({ setup: mounted.setup, text: 'ctrl+e Performance', within: WITHIN })
+
+      await mounted.setup.mockInput.typeText('hello')
+      mounted.setup.mockInput.pressEnter()
+
+      await frameShowing({ setup: mounted.setup, text: 'session-made', within: WITHIN })
+
+      expect(mounted.client()?.calls.createSession[0]?.sandboxType).toBe(ESandboxType.Performance)
     } finally {
       await teardown(mounted.setup)
     }

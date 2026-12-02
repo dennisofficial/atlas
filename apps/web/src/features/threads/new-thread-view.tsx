@@ -22,11 +22,18 @@ import { useCloudQuery } from '@/lib/use-cloud-query'
 import { useNewThreadCommands } from './commands/use-new-thread-commands'
 import { createFieldsOf, defaultSelectionOf, type ModelSelection } from './data/model-selection'
 import { useComposerAttachments } from './data/use-composer-attachments'
+import {
+  sandboxTypeOfChoice,
+  toggledSandboxTypeChoiceOf,
+  useSandboxTypeDefault,
+  type SandboxTypeChoice,
+} from './data/sandbox-type-default'
 import { useModelPicker } from './data/use-model-picker'
 import { messageOf } from './data/message-of'
 import { ModelPickerControls } from './model-picker'
 import { NewThreadHero } from './new-thread-hero'
 import { ProjectSelect } from './project-select'
+import { SandboxTypeToggle } from './sandbox-type-toggle'
 import { ThreadComposer } from './thread-composer'
 
 function Welcome({ projects }: { projects: readonly Project[] }) {
@@ -35,6 +42,7 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
   const [selected, setSelected] = useState<string | null | undefined>(undefined)
   const [draft, setDraft] = useState('')
   const [chosen, setChosen] = useState<ModelSelection | null>(null)
+  const [sandboxChoice, setSandboxChoice] = useState<SandboxTypeChoice | null>(null)
   const picker = useModelPicker()
   const selection =
     chosen ??
@@ -66,11 +74,19 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
   const projectId =
     selected === undefined ? initialProjectIdOf({ projects, preselected }) : selected
   const projectName = projects.find((project) => project.id === projectId)?.name ?? null
+  const sandboxTypeDefault = useSandboxTypeDefault(projectId)
+  const sandboxType = sandboxTypeOfChoice({
+    choice: sandboxChoice,
+    projectId,
+    fallback: sandboxTypeDefault,
+  })
 
   const clearDraft = useCallback(() => setDraft(''), [])
   const commands = useNewThreadCommands({ clearDraft })
 
   const handleProjectChange = (next: string | null) => setSelected(next)
+  const handleSandboxTypeToggle = () =>
+    setSandboxChoice(toggledSandboxTypeChoiceOf({ projectId, current: sandboxType }))
 
   const handleSubmit = async (text: string) => {
     if (await commands.handleCommand(text)) {
@@ -90,6 +106,7 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
         text,
         media,
         uploads,
+        sandboxType,
         ...createFieldsOf(selection),
       })
       session.clear()
@@ -121,6 +138,7 @@ function Welcome({ projects }: { projects: readonly Project[] }) {
           open={commands.modelOpen}
           onOpenChange={commands.setModelOpen}
         />
+        <SandboxTypeToggle type={sandboxType} onToggle={handleSandboxTypeToggle} />
         <div className="ml-auto flex min-w-0">
           <ProjectSelect
             projects={projects}
