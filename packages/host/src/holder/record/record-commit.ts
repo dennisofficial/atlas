@@ -87,6 +87,14 @@ export type DispatchBootLink = {
   ready(): Promise<unknown>
 }
 
+export const isDaemonDispatchOf = (args: {
+  draft: AppendBody
+  daemonTools: ReadonlySet<string>
+}): boolean =>
+  args.draft.type === 'tool-dispatched' &&
+  args.draft.detached !== true &&
+  args.daemonTools.has(args.draft.name)
+
 export const boundDaemonDraftsOf = async (args: {
   drafts: readonly AppendBody[]
   daemonTools: ReadonlySet<string>

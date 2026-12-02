@@ -1,4 +1,15 @@
-import type { HostState, RecordEvent } from '@dltech/atlas-core'
+import { toLoopEvent, type Event, type HostState, type RecordEvent } from '@dltech/atlas-core'
+
+import type { RecordCache } from './record-cache'
+
+export const committedLoopEventsOf = (args: { cache: RecordCache; afterSeq: number }): Event[] => {
+  const committed: Event[] = []
+  for (const event of args.cache.tail(args.afterSeq)) {
+    const loop = toLoopEvent({ event: args.cache.resolvedEvent(event) })
+    if (loop !== undefined) committed.push(loop)
+  }
+  return committed
+}
 
 export const postedInputAtsOf = (state: HostState): ReadonlyMap<number, string> =>
   new Map([
