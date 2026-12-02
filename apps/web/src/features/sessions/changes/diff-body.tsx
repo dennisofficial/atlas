@@ -12,6 +12,11 @@ export const ROW_HEIGHT = 20
 export const OVERSCAN = 20
 export const DEFAULT_VIEWPORT = 384
 
+// Chrome scroll anchoring re-pins the scroll to a reused row when the top spacer grows,
+// which fires another scroll and runs the window to the end of the diff.
+// https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-anchor
+const NO_SCROLL_ANCHORING = { overflowAnchor: 'none' } as const
+
 export function visibleSliceOf(args: { total: number; scrollTop: number; viewport: number }): {
   start: number
   end: number
@@ -53,6 +58,7 @@ function VirtualDiff(args: {
     <div
       ref={scroller}
       onScroll={handleScroll}
+      style={NO_SCROLL_ANCHORING}
       data-diff-scroll={args.lines.length}
       data-diff-window={`${start}:${end}`}
       className={args.fill ? 'min-h-0 flex-1 overflow-auto' : 'max-h-96 overflow-auto'}
