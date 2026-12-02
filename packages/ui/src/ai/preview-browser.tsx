@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 import { PreviewDeviceMenu } from './internal/preview-device-menu'
 import type { PreviewBrowserTab } from './internal/preview-browser-types'
@@ -48,6 +48,8 @@ export interface PreviewBrowserProps {
   onAddress: (input: string) => void
   viewport: Viewport
   onViewportChange: (viewport: Viewport) => void
+  addressInputRef?: Ref<HTMLInputElement>
+  toolbarExtra?: ReactNode
   children: ReactNode
 }
 
@@ -71,6 +73,8 @@ export function PreviewBrowser({
   onAddress,
   viewport,
   onViewportChange,
+  addressInputRef,
+  toolbarExtra,
   children,
 }: PreviewBrowserProps) {
   const stage = useStageSize()
@@ -101,8 +105,10 @@ export function PreviewBrowser({
         onRetry={onRetry}
         error={error}
         onAddress={onAddress}
+        addressInputRef={addressInputRef}
         deviceMenu={<PreviewDeviceMenu viewport={viewport} fit={fit} onChange={onViewportChange} />}
       />
+      {toolbarExtra}
       <PreviewStage stageRef={stage.ref} viewport={viewport} fit={fit}>
         {children}
       </PreviewStage>

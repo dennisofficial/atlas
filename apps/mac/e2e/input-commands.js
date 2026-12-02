@@ -19,5 +19,74 @@ export function pressCommandOf({ platform, key, keyboardTool }) {
   if (key === 'Down') {
     return { command: nativeKeyboardToolOf({ keyboardTool }), args: ['--key', 'ArrowDown'] }
   }
+  if (key === 'Return' || key === 'Enter') {
+    return { command: nativeKeyboardToolOf({ keyboardTool }), args: ['--key', 'Return'] }
+  }
   return { command: 'cliclick', args: [`kp:${key === 'Escape' ? 'esc' : key}`] }
+}
+
+const DARWIN_TOKENS = {
+  '[': '[',
+  ']': ']',
+  plus: 'Plus',
+  minus: 'Minus',
+  '=': 'Plus',
+  '-': 'Minus',
+  Tab: 'Tab',
+  Return: 'Return',
+  Enter: 'Return',
+  Escape: 'Escape',
+  ArrowDown: 'ArrowDown',
+  ArrowUp: 'ArrowUp',
+  ArrowLeft: 'ArrowLeft',
+  ArrowRight: 'ArrowRight',
+}
+
+const LINUX_TOKENS = {
+  '[': 'bracketleft',
+  ']': 'bracketright',
+  plus: 'plus',
+  minus: 'minus',
+  '=': 'plus',
+  '-': 'minus',
+  Tab: 'Tab',
+  Return: 'Return',
+  Enter: 'Return',
+  Escape: 'Escape',
+  ArrowDown: 'Down',
+  ArrowUp: 'Up',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+}
+
+const normalizeKey = (key) => {
+  if (key === '+') return 'plus'
+  if (key === 'Left') return 'ArrowLeft'
+  if (key === 'Right') return 'ArrowRight'
+  if (key === 'Up') return 'ArrowUp'
+  if (key === 'Down') return 'ArrowDown'
+  return key
+}
+
+export function chordCommandOf({
+  platform,
+  key,
+  shift = false,
+  alt = false,
+  control = false,
+  keyboardTool,
+}) {
+  const name = normalizeKey(key)
+  if (platform === 'darwin') {
+    const primary = control ? 'Control' : 'Command'
+    const modifiers = [primary, ...(shift ? ['Shift'] : []), ...(alt ? ['Alt'] : [])]
+    const token = DARWIN_TOKENS[name] ?? name.toUpperCase()
+    return {
+      command: nativeKeyboardToolOf({ keyboardTool }),
+      args: ['--chord', [...modifiers, token].join('+')],
+    }
+  }
+  const modifiers = ['ctrl', ...(shift ? ['shift'] : []), ...(alt ? ['alt'] : [])]
+  const token = LINUX_TOKENS[name] ?? name.toLowerCase()
+  return { command: 'xdotool', args: ['key', [...modifiers, token].join('+')] }
 }

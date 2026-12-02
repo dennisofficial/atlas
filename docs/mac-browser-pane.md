@@ -30,7 +30,9 @@ Commands identify their native pane and use these operations:
 - `show {url, rect, radius?, history?}` creates or presents a retained page. Saved history is restored only for a new native page.
 - `hide` conceals the cover but retains the native view and its page in the runtime.
 - `setRect {rect, radius?}` places it inside the browser slot. The native layer compositor never replaces these bounds with full-window bounds.
-- `navigate {url}`, `back`, `forward`, `reload` and `stop` call Chromium's actual navigation operations.
+- `navigate {url}`, `back`, `forward`, `reload` and `stop` call Chromium's actual navigation operations. `reloadIgnoringCache` bypasses Chromium's cache.
+- `zoom {direction}` changes only the target website's page zoom; `direction` is `in`, `out` or `reset`.
+- `find {text, forward, next}` searches the target page, and `stopFind` clears its find selection.
 - `close` closes one native page and removes its saved tab through the client event.
 - `closeSession {sessionId}` releases runtime pages while retaining the saved workspace.
 - `focus` returns input to the page.
@@ -43,6 +45,7 @@ Native events report:
 - `popup`: the adopted native pane id, its opener and initial destination.
 - `closed`: a page actually closed; remove its saved tab.
 - `discarded`: runtime disposal; keep its saved tab for restoration.
+- `find-result`: the current page search text, active match, match count and completion state. Find reports do not clear page state or change saved tabs.
 
 The old URL/title listeners remain for installed web payloads. The client distinguishes shell availability from support for the new native event stream, so an older released Mac host does not show a permanent loading indicator. The full browser changes require the new Mac binary, not only a web payload update.
 
@@ -57,6 +60,31 @@ An engine that has not committed its initial or requested navigation does not er
 ## Keyboard focus
 
 Preview views use `focusOnNavigation: false`, so a retained background page navigating to an autofocus field cannot claim the composer's keyboard. Explicitly focusing a visible preview still sends input to that page. This is native shell behavior and requires a Mac binary update, not only an interface payload. `bun run test:focus` checks real Electron focus ownership, the same composer element, draft text and selection across hidden navigation.
+
+## Keyboard shortcuts and closing
+
+The Mac app owns its application menu instead of inheriting Electron's Close Window and Reload commands. Browser commands use the same handlers as the browser toolbar and saved tab workspace. They target the focused website or browser chrome, not a hidden retained page or the Atlas interface.
+
+| Shortcut             | Action in the focused browser                           |
+| -------------------- | ------------------------------------------------------- |
+| ⌘T                   | Open a tab and focus its address                        |
+| ⌘W                   | Close the active browser tab                            |
+| ⌘[ / ⌘]              | Back / Forward                                          |
+| ⌘L                   | Focus and select the address                            |
+| ⌘R / ⇧⌘R             | Reload / Reload without cache                           |
+| Escape while loading | Stop loading; ordinary website Escape remains available |
+| ⌃Tab / ⇧⌃Tab         | Next / Previous tab                                     |
+| ⇧⌘] / ⇧⌘[            | Next / Previous tab                                     |
+| ⌥⌘→ / ⌥⌘←            | Next / Previous tab                                     |
+| ⌘1–8 / ⌘9            | Select a numbered tab / the last tab                    |
+| ⌘+ / ⌘− / ⌘0         | Zoom in / Zoom out / Reset page zoom                    |
+| ⌘F / ⌘G / ⇧⌘G        | Find in page / Next match / Previous match              |
+
+Outside the browser, ⌘W closes the current file viewer when one is open. With no closeable content it does nothing. It never archives, deletes or stops a session, and it never closes the Atlas window. An open modal protects content beneath it from tab-close shortcuts.
+
+⌘Q and the application menu's Quit action open a React Yes/No confirmation. No, Escape or ⌘W cancels the request. Yes quits Atlas and releases its native pages. Repeated quit requests share one confirmation. The red window close button hides the window without stopping its host or browser pages; the Dock reopens it. An explicitly requested binary-update restart and OS shutdown do not ask for a second quit confirmation.
+
+These shortcuts and the quit gate require the updated Mac binary and interface payload. Web and mobile web retain their host browser's keyboard behavior; TUI retains its terminal key bindings.
 
 ## React dialogs above live browser content
 
@@ -90,6 +118,8 @@ Mac supplies the full native browser. Web and mobile web use the shared workspac
 - `apps/mac/app-window.js`, `browser-runtime.js`, `pane-create.js`, `panes.js`: trusted host window, native view construction, app-owned pages and lifecycle.
 - `apps/mac/pane-history.js`, `pane-state.js`, `pane-command.js`: native navigation snapshots and interface validation.
 - `apps/mac/window-layers.js`, `pane-view.js`: native ordering versus measured page placement.
+- `apps/mac/desktop-controls.js`, `app-menu.js`, `shortcuts.js`, `quit-gate.js`: native shortcut routing and confirmed application quit.
+- `apps/web/src/features/desktop/desktop-controls.tsx`, `quit-confirmation.tsx`: trusted renderer dispatch and the React quit confirmation.
 - `apps/web/src/features/threads/panel/preview/desktop/`: native client commands, state, UI and reports.
 - `apps/web/src/features/desktop/browser-overlay.tsx`, `browser-hole.ts`: React/native composition.
 - `apps/preview-worker/src/worker.ts`: iframe-specific response adaptation and sandbox reachability handling.

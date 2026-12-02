@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -16,9 +16,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '#components/input-
 interface AddressBarProps {
   address: string
   onSubmit: (input: string) => void
+  inputRef?: Ref<HTMLInputElement>
 }
 
-function AddressBar({ address, onSubmit }: AddressBarProps) {
+function AddressBar({ address, onSubmit, inputRef }: AddressBarProps) {
   const [draft, setDraft] = useState(address)
   const secure = address.startsWith('https://')
   const handleSubmit = (event: FormEvent) => {
@@ -35,6 +36,7 @@ function AddressBar({ address, onSubmit }: AddressBarProps) {
       <InputGroup>
         <InputGroupAddon>{secure ? <LockIcon /> : <GlobeIcon />}</InputGroupAddon>
         <InputGroupInput
+          ref={inputRef}
           aria-label="Address"
           value={draft}
           placeholder="Port, path or URL"
@@ -76,6 +78,7 @@ export interface PreviewToolbarProps {
   onRetry?: () => void
   error?: string | null
   onAddress: (input: string) => void
+  addressInputRef?: Ref<HTMLInputElement>
   deviceMenu: ReactNode
 }
 
@@ -93,6 +96,7 @@ export function PreviewToolbar({
   onRetry,
   error = null,
   onAddress,
+  addressInputRef,
   deviceMenu,
 }: PreviewToolbarProps) {
   return (
@@ -130,7 +134,12 @@ export function PreviewToolbar({
           <RotateCwIcon />
         </Button>
       )}
-      <AddressBar key={`${activeId ?? ''}|${address}`} address={address} onSubmit={onAddress} />
+      <AddressBar
+        key={`${activeId ?? ''}|${address}`}
+        address={address}
+        onSubmit={onAddress}
+        inputRef={addressInputRef}
+      />
       {deviceMenu}
       {error === null || onRetry === undefined ? null : (
         <Button variant="outline" size="sm" aria-label="Retry loading the page" onClick={onRetry}>

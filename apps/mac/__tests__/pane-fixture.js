@@ -23,6 +23,10 @@ const fakeView = (id) => {
     holdUrls: [],
     restoreError: undefined,
     restoreReject: undefined,
+    zoomLevel: 0,
+    finds: [],
+    stoppedFinds: [],
+    findRequestId: 0,
   }
   const alive = () => {
     if (state.destroyed) throw new Error('Object has been destroyed')
@@ -96,7 +100,18 @@ const fakeView = (id) => {
         },
       },
       reload: () => state.history.push('reload'),
+      reloadIgnoringCache: () => state.history.push('reload-ignoring-cache'),
       stop: () => state.history.push('stop'),
+      getZoomLevel: () => state.zoomLevel,
+      setZoomLevel: (level) => {
+        state.zoomLevel = level
+      },
+      findInPage: (text, options) => {
+        state.finds.push({ text, options })
+        state.findRequestId += 1
+        return state.findRequestId
+      },
+      stopFindInPage: (action) => state.stoppedFinds.push(action),
     },
     setBounds: (rect) => {
       state.bounds = rect
@@ -123,6 +138,7 @@ const fakeView = (id) => {
     setVisible: (visible) => {
       state.visible = visible
     },
+    getVisible: () => state.visible,
   }
   return { view, state, pane: { cover, clip, view } }
 }

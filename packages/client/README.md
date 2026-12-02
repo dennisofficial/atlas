@@ -33,7 +33,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/session`                  | The session create input, the rename, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.    |
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
-| `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync and the API it reads and writes.                                                                                                |
+| `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                           |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                             |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                  |
 | `@dltech/atlas-client/transcript`               | The transcript rows, the tool runs and the turn rows.                                                                                                                         |
@@ -395,6 +395,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `SessionBrowserApi`: the `get(sessionId)` and `put({ sessionId, state })` transport supplied by a surface.
 - `EBrowserSyncStatus`: `Idle`, `Loading`, `Saving` and `Error`; `BrowserSyncStatus` is its public type. `status()` and `subscribe(listener)` expose the current state.
 - `BROWSER_SYNC_DELAY_MS`: the 400 ms write delay. `BrowserSyncTimers`, `BrowserTimer` and `BrowserDirtyMarker` are the timer and durable local-cache ports.
+- `relativeBrowserTabId({ tabs, activeId, offset })` and `numberedBrowserTabId({ tabs, index })`: the tab a next, previous or numbered shortcut selects. The cycle wraps at either end, a missing active tab starts at the first one forward and the last one backward, and index 8 is the last tab.
 - `BrowserSyncTimers`: the timer port a surface supplies; `after({ ms, run })` schedules `run` and returns a `BrowserTimer` that `cancel()` stops. `BrowserDirtyMarker` is the durable local-cache port.
 
 ### Keep a browser return

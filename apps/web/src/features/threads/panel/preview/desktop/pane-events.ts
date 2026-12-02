@@ -29,16 +29,26 @@ const paneClosedSchema = paneTargetSchema.extend({ kind: z.literal('closed') })
 
 const paneDiscardedSchema = paneTargetSchema.extend({ kind: z.literal('discarded') })
 
+const paneFindResultSchema = paneTargetSchema.extend({
+  kind: z.literal('find-result'),
+  text: z.string(),
+  activeMatchOrdinal: z.number().int().min(0),
+  matches: z.number().int().min(0),
+  finalUpdate: z.boolean(),
+})
+
 export const paneEventSchema = z.discriminatedUnion('kind', [
   paneStateSchema,
   panePopupSchema,
   paneClosedSchema,
   paneDiscardedSchema,
+  paneFindResultSchema,
 ])
 
 export type PaneEvent = z.infer<typeof paneEventSchema>
 export type PaneEventState = Extract<PaneEvent, { kind: 'state' }>
 export type PaneEventPopup = Extract<PaneEvent, { kind: 'popup' }>
+export type PaneEventFindResult = Extract<PaneEvent, { kind: 'find-result' }>
 export type PaneHistory = z.infer<typeof paneHistorySchema>
 
 export function parsePaneEvent(raw: unknown): PaneEvent | null {

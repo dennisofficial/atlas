@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect } from 'react'
 
 import { applyDesktopAttributes } from './desktop-attributes'
+import { DesktopControls } from './desktop-controls'
 import { DESKTOP_DRAG_ATTRIBUTE, DESKTOP_DRAG_CSS } from './desktop-drag-css'
 import { useDesktopFullScreen } from './use-desktop-fullscreen'
 import { useDesktopNavigation } from './use-desktop-navigation'
@@ -31,5 +32,10 @@ export function DesktopChrome() {
     document.addEventListener('dblclick', handleDoubleClick)
     return () => document.removeEventListener('dblclick', handleDoubleClick)
   }, [desktop])
-  return desktop ? <div aria-hidden="true" data-desktop-drag-strip /> : null
+  return desktop ? (
+    <>
+      <div aria-hidden="true" data-desktop-drag-strip />
+      <DesktopControls />
+    </>
+  ) : null
 }
