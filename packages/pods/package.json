@@ -19,7 +19,6 @@
     "@dltech/atlas-jobs": "workspace:*",
     "@dltech/atlas-plugin-crew": "workspace:*",
     "@dltech/atlas-plugin-github": "workspace:*",
-    "@dltech/atlas-plugin-goal": "workspace:*",
     "@dltech/atlas-plugin-mcp": "workspace:*",
     "@dltech/atlas-plugin-operator": "workspace:*",
     "@dltech/atlas-plugin-sdk": "workspace:*",

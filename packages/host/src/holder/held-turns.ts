@@ -6,7 +6,6 @@ import {
 } from '@dltech/atlas-agent'
 import {
   ETurnCause,
-  isResumableOf,
   openTurnOfState,
   turnNotifyFactsOfState,
   type Event,
@@ -257,8 +256,7 @@ export class HeldTurns {
   }): Promise<void> {
     if (args.ending === null) return
     const cache = args.record.eventCache()
-    const state = cache.hostState()
-    const facts = turnNotifyFactsOfState(state)
+    const facts = turnNotifyFactsOfState(cache.hostState())
     try {
       await args.record.append({
         threadId: args.record.threadId,
@@ -267,7 +265,7 @@ export class HeldTurns {
           cache,
           turnId: args.turnId,
           ending: args.ending,
-          notify: turnNotifyRowOf({ facts, continues: isResumableOf(state.loop.state) }),
+          notify: turnNotifyRowOf(facts),
         }),
       })
     } catch (error) {
