@@ -100,6 +100,7 @@ export const rotationOver = (args: {
     threadId: THREAD_ID,
     eventCache: () => ({
       ...fakeEventCache({ events: () => events }),
+      loopsReady: () => Promise.resolve(),
       visibleLoopEvents: () => events,
     }),
     append: async ({ drafts }: { drafts: readonly EventDraft[] }) => {
@@ -116,7 +117,8 @@ export const rotationOver = (args: {
       runtime: () => ({ model: args.model, rotation: { autoRotateAtPercent: args.atPercent } }),
       ids: new SequentialIds(),
       runningAgents: args.runningAgents ?? (() => []),
-      blocked: () => args.turnRunning === true || args.draining === true,
+      turnRunning: () => args.turnRunning === true,
+      draining: () => args.draining === true,
       ...(args.log === undefined ? {} : { log: args.log }),
     }),
     appended,

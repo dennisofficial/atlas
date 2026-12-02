@@ -74,7 +74,8 @@ export class HeldSession {
       runtime: () => this.runtime,
       ids: deps.ids,
       runningAgents: () => this.crew?.runningAgents() ?? [],
-      blocked: () => this.turns.turnRunning || this.draining,
+      turnRunning: () => this.turns.turnRunning,
+      draining: () => this.draining,
       log: deps.log,
     })
     this.turns.onTurnStart = () => void this.observation?.turnStarted()
@@ -121,6 +122,8 @@ export class HeldSession {
       record: () => this.record,
       observation: () => this.observation,
       childrenRunning: () => this.crew?.runningCount() ?? 0,
+      runningAgents: () => this.crew?.runningAgents().map((agent) => agent.agentId) ?? [],
+      rotationPending: () => this.rotation.hasPending(),
       takeOverFirstStep: (first) => this.takeOver?.firstStep(first),
       request: () => this.reconciler?.request(),
     })

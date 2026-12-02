@@ -18,6 +18,7 @@ export type HeldSnapshot = {
   parked: boolean
   resumable: boolean
   idleDue: boolean
+  rotationPending: boolean
   workspace: EWorkspaceState
   preparedBefore: boolean
   retryPending: boolean
@@ -45,6 +46,8 @@ export const decideHeldAction = (snapshot: HeldSnapshot): EHeldAction => {
     return snapshot.turn === 'running' ? EHeldAction.AbortTurn : EHeldAction.ConsumeStop
   }
   if (snapshot.turn === 'running') return EHeldAction.Wait
+  if (snapshot.rotationPending && !snapshot.messagePending && !snapshot.bookkeepingPending)
+    return EHeldAction.Wait
   if (snapshot.parked && !snapshot.messagePending && !snapshot.bookkeepingPending)
     return EHeldAction.Release
   switch (snapshot.workspace) {

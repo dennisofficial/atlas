@@ -6,6 +6,7 @@ import {
   activeFailureOfState,
   decideHeldAction,
   failureHoldsResume,
+  heldByRotationIdsOf,
   isMessageInputKind,
   heldEndingIdsOfState,
   initialHostState,
@@ -87,6 +88,8 @@ export const readHeldAction = async (args: {
   preparing: boolean
   setupRunning: boolean
   childrenRunning: number
+  runningAgents: readonly string[]
+  rotationPending: boolean
   shellsOwedSince: number | undefined
 }): Promise<{
   entries: InboxEntry[]
@@ -119,11 +122,16 @@ export const readHeldAction = async (args: {
   })
   const failure = activeFailureOfState(host)
   const actionable = actionableEntries({ entries: resolvable, failure })
-  const heldEndings = heldEndingIdsOfState({
-    entries: actionable.filter((entry) => !isInterrupt(entry)),
-    state: host,
-    childrenRunning: args.childrenRunning,
-  })
+  const heldEndings = new Set([
+    ...heldEndingIdsOfState({
+      entries: actionable.filter((entry) => !isInterrupt(entry)),
+      state: host,
+      childrenRunning: args.childrenRunning,
+    }),
+    ...(args.rotationPending
+      ? heldByRotationIdsOf({ entries: actionable, running: args.runningAgents })
+      : []),
+  ])
   const promptWaiting =
     actionable.some((entry) => isMessageInputKind(entry.kind) && !heldEndings.has(entry.inboxId)) ||
     waitingInputIdsOf({
@@ -198,6 +206,7 @@ export const readHeldAction = async (args: {
       workspace: workspace.state,
       preparedBefore,
       retryPending: workspace.retryPending,
+      rotationPending: args.rotationPending,
       idleDue: quiet && runningShells === 0 && args.childrenRunning === 0 && !args.setupRunning,
     }),
     setupInFlight: setupInFlightOfState(host) && !parked,

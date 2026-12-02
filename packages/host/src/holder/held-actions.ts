@@ -54,6 +54,8 @@ export class HeldActions {
       record(): SessionRecord | undefined
       observation(): HeldObservation | undefined
       childrenRunning(): number
+      runningAgents(): readonly string[]
+      rotationPending(): Promise<boolean>
       takeOverFirstStep(first: TakeOverFirstStep): void
       request(): void
     },
@@ -78,6 +80,7 @@ export class HeldActions {
     if (ending.outcome !== undefined) return
     const turnRunning = turns.turnRunning
     if (this.args.draining()) return turnRunning ? undefined : ending.finish(EHeldOutcome.Drained)
+    const rotationPending = await this.args.rotationPending()
     const snapshot = await args.lap({
       lap: ETakeoverLap.Decide,
       work: () =>
@@ -92,6 +95,8 @@ export class HeldActions {
           preparing: this.args.prepare.running,
           setupRunning: this.args.prepare.hasSetupRunning,
           childrenRunning: this.args.childrenRunning(),
+          runningAgents: this.args.runningAgents(),
+          rotationPending,
           shellsOwedSince: this.shellsOwedSince,
         }),
     })

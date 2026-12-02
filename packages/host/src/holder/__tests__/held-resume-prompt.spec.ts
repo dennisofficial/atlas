@@ -73,6 +73,7 @@ const decidedOf = (events: readonly RecordEvent[]): EHeldAction =>
     preparedBefore: true,
     retryPending: false,
     parked: false,
+    rotationPending: false,
   })
 
 describe('the resume marker as the prompt', () => {

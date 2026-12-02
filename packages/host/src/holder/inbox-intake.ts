@@ -1,7 +1,9 @@
 import {
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
+  inboxIdsOfAgents,
   logPendingInputIdsOfState,
+  subagentIdsIn,
   postedInboxIdsOfState,
   supersededRewindIdsOfState,
   unheldDraftOf,
@@ -129,7 +131,7 @@ export class InboxIntake implements AgentIntake {
   }
 
   private async drain(): Promise<PendingDrain> {
-    const entries = await this.fetch()
+    const entries = await this.holdByRotation(await this.fetch())
     const resolved = await this.withdrawsOf(entries)
     const before = entries.some(needsWindow) ? await this.window() : []
     const pendingBefore = this.state().pending
@@ -180,6 +182,17 @@ export class InboxIntake implements AgentIntake {
         this.args.plane.readInboxEntry({ sessionId: this.args.sessionId, inboxId }),
     })
     return { drafts: [], wakesTurn: drained.wakesTurn || noticesWake || order.length > 0 }
+  }
+
+  private async holdByRotation(entries: readonly InboxEntry[]): Promise<readonly InboxEntry[]> {
+    const rotation = this.args.rotation
+    if (rotation === undefined || this.args.scope !== EIntakeScope.Main) return entries
+    const delivering = subagentIdsIn(entries)
+    if (delivering.length === 0) return entries
+    const held = await rotation.holdBeforeIntake({ delivering })
+    if (held.size === 0) return entries
+    const ids = inboxIdsOfAgents({ entries, agents: held })
+    return entries.filter((entry) => !ids.has(entry.inboxId))
   }
 
   private async serial<T>(task: () => Promise<T>): Promise<T> {

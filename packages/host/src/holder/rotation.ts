@@ -5,6 +5,7 @@ import {
   autoRotateAfterTurn,
   contextPressure,
   EAutoRotate,
+  heldByRotationOf,
   meterOfState,
   pendingRotationOf,
 } from '@dltech/atlas-core'
@@ -23,31 +24,61 @@ export type HeldRotationArgs = {
   runtime(): HeldRotationRuntime | undefined
   ids: IdPort
   runningAgents(): readonly RotationPendingAgent[]
-  blocked(): boolean
+  turnRunning(): boolean
+  draining(): boolean
   log?: LogPort | undefined
 }
 
 export class HeldRotation {
+  private inFlight: Promise<void> | undefined
+
   constructor(private readonly args: HeldRotationArgs) {}
 
+  /** Runs at turn end, when the turn that just settled no longer holds the rotation back. */
   async maybeAutoRotate(): Promise<void> {
     try {
-      await this.afterTurn()
+      await this.serial(() => this.afterTurn())
     } catch (error) {
       this.warnFailure(error)
+    }
+  }
+
+  /** Runs wherever nothing else holds the record: a lap before it reads the inbox, or an intake. */
+  async releasePending(): Promise<void> {
+    try {
+      await this.serial(() => this.release({ turnRunning: this.blocked() }))
+    } catch (error) {
+      this.warnFailure(error)
+    }
+  }
+
+  async hasPending(): Promise<boolean> {
+    try {
+      return (await this.pending()) !== undefined
+    } catch (error) {
+      this.warnFailure(error)
+      return true
+    }
+  }
+
+  /**
+   * Runs the pending rotation an inbox pass would otherwise cut in front of, and names the
+   * sub-agents whose output that pass has to leave queued until the rotation lands.
+   */
+  async holdBeforeIntake(args: { delivering: readonly string[] }): Promise<ReadonlySet<string>> {
+    try {
+      if ((await this.pending()) === undefined) return new Set()
+      await this.serial(() => this.release({ turnRunning: this.blocked() }))
+      if ((await this.pending()) === undefined) return new Set()
+      return heldByRotationOf({ running: this.agentIds(), delivering: args.delivering })
+    } catch (error) {
+      this.warnFailure(error)
+      return new Set(args.delivering)
     }
   }
 
   runningAgents(): readonly RotationPendingAgent[] {
     return this.args.runningAgents()
-  }
-
-  async releasePending(): Promise<void> {
-    try {
-      await this.release({ turnRunning: this.args.blocked() })
-    } catch (error) {
-      this.warnFailure(error)
-    }
   }
 
   contextRelief(): ContextRelief {
@@ -65,6 +96,14 @@ export class HeldRotation {
     }
   }
 
+  private blocked(): boolean {
+    return this.args.turnRunning() || this.args.draining()
+  }
+
+  private agentIds(): readonly string[] {
+    return this.args.runningAgents().map((agent) => agent.agentId)
+  }
+
   private warnFailure(error: unknown): void {
     this.args.log?.warn({
       source: 'holder.rotation',
@@ -73,8 +112,20 @@ export class HeldRotation {
     })
   }
 
+  private serial(work: () => Promise<void>): Promise<void> {
+    const running = this.inFlight
+    if (running !== undefined) return running
+    const started = work()
+    const settled = started.finally(() => {
+      this.inFlight = undefined
+    })
+    this.inFlight = settled
+    return settled
+  }
+
   private async afterTurn(): Promise<void> {
-    if (this.pending() !== undefined) return await this.release({ turnRunning: false })
+    if (this.args.draining()) return
+    if ((await this.pending()) !== undefined) return await this.release({ turnRunning: false })
     const record = this.args.record()
     const runtime = this.args.runtime()
     if (record === undefined || runtime === undefined) return
@@ -94,7 +145,7 @@ export class HeldRotation {
   }
 
   private async release(args: { turnRunning: boolean }): Promise<void> {
-    const pending = this.pending()
+    const pending = await this.pending()
     if (pending === undefined || args.turnRunning) return
     if (this.args.runningAgents().length > 0) return
     await this.rotateNowWith({
@@ -103,11 +154,11 @@ export class HeldRotation {
     })
   }
 
-  private pending(): PendingRotation | undefined {
+  private async pending(): Promise<PendingRotation | undefined> {
     const record = this.args.record()
-    return record === undefined
-      ? undefined
-      : pendingRotationOf(record.eventCache().visibleLoopEvents())
+    if (record === undefined) return undefined
+    await record.eventCache().loopsReady()
+    return pendingRotationOf(record.eventCache().visibleLoopEvents())
   }
 
   private async appendPending(args: { percent: number }): Promise<void> {

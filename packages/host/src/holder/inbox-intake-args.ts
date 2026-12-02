@@ -19,6 +19,10 @@ import type { EIntakeScope } from './intake-scope'
 import type { OperatorAnswerIntake } from './operator-answer'
 import type { SessionRecord } from './record/record-adapter'
 
+export type RotationHold = {
+  holdBeforeIntake(args: { delivering: readonly string[] }): Promise<ReadonlySet<string>>
+}
+
 export type InboxIntakeArgs = {
   plane: ControlPlane
   sessionId: string
@@ -33,6 +37,7 @@ export type InboxIntakeArgs = {
   model?: ModelPort | undefined
   childrenRunning?: (() => number) | undefined
   childrenAgents?: (() => readonly RotationPendingAgent[]) | undefined
+  rotation?: RotationHold | undefined
   operatorAnswers?: OperatorAnswerIntake | undefined
   crewRunning?: (() => number) | undefined
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined

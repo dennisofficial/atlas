@@ -160,7 +160,7 @@ export class CrewRoom {
   runningAgents(): readonly RotationPendingAgent[] {
     return [...this.runs.values()].flatMap((run) => {
       const member = run.member()
-      if (!run.isRunning() || isTeammateType(member.agentType)) return []
+      if (!run.isRunning() || run.hasEnded() || isTeammateType(member.agentType)) return []
       return [{ agentId: run.agentId, agentType: member.agentType, intent: run.intent }]
     })
   }
