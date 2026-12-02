@@ -2,8 +2,6 @@ import type { Event } from '@dltech/atlas-core'
 import type { TurnSpend } from '@dltech/atlas-client/transcript'
 import { durableEntries, type TranscriptEntry } from '@dltech/atlas-client/transcript'
 
-import { entryFolds } from '../app/registered-plugins'
-
 export function createDurableCache(): (args: {
   events: readonly Event[]
   turns: readonly TurnSpend[]
@@ -19,7 +17,7 @@ export function createDurableCache(): (args: {
       return cached.entries
     }
 
-    const entries = durableEntries({ events, turns, pluginEntries: entryFolds })
+    const entries = durableEntries({ events, turns })
     cached = { events, turns, entries }
     return entries
   }

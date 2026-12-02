@@ -27,7 +27,6 @@
   },
   "devDependencies": {
     "@dltech/atlas-daemon": "workspace:*",
-    "@dltech/atlas-plugin-goal": "workspace:*",
     "@dltech/atlas-plugin-mcp": "workspace:*",
     "@dltech/atlas-plugin-services": "workspace:*",
     "@dltech/atlas-plugin-shells": "workspace:*",
