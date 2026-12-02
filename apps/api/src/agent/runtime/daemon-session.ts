@@ -18,6 +18,7 @@ import { WakeFailedError, type WakeFailureReport } from '@dltech/atlas-pods/sand
 import type { PrepareSteps } from './prepare-steps'
 import { podOriginOf } from './pod-origin'
 import { rewakingConnector } from './rewaking-connector'
+import type { WakeStart } from './sandbox-wake-watch'
 
 export type DaemonSession = {
   calls: RemoteCalls
@@ -41,7 +42,7 @@ export const daemonSessionOf = (args: {
   diskGb?: number | undefined
   onWake?: ((report: WakeReport) => Promise<void>) | undefined
   onWakeFailed?: ((failure: WakeFailure) => void) | undefined
-  onWakeStarted?: ((wake: Promise<DaemonEndpoint>) => void) | undefined
+  onWakeStarted?: ((started: WakeStart) => void) | undefined
   onHello?: ((hello: { restart: boolean }) => void) | undefined
   daemonSecret: string
   timers: HostTimers
@@ -72,8 +73,7 @@ export const daemonSessionOf = (args: {
     }
     void run()
   }
-  const wakeOnce = async (): Promise<DaemonEndpoint> => {
-    const startedAt = args.timers.now()
+  const wakeOnce = async (startedAtMs: number): Promise<DaemonEndpoint> => {
     const endpoint = await args.provider
       .wake({
         target: args.target,
@@ -86,7 +86,7 @@ export const daemonSessionOf = (args: {
         if (error instanceof WakeFailedError) {
           args.onWakeFailed?.({
             report: error.report,
-            wakeMs: Math.max(0, args.timers.now() - startedAt),
+            wakeMs: Math.max(0, args.timers.now() - startedAtMs),
           })
         }
         throw error
@@ -94,7 +94,7 @@ export const daemonSessionOf = (args: {
     current = endpoint
     if (origin !== EPodOrigin.Created) origin = podOriginOf(endpoint.start)
     versionDeferred = endpoint.daemonVersionDeferred === true
-    reportWake({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAt) })
+    reportWake({ endpoint, wakeMs: Math.max(0, args.timers.now() - startedAtMs) })
     return endpoint
   }
   const verifyDaemon = (hello?: DaemonHello): Promise<void> => {
@@ -146,9 +146,10 @@ export const daemonSessionOf = (args: {
   }
   let latestWake: Promise<DaemonEndpoint> | undefined
   const wake = (): Promise<DaemonEndpoint> => {
-    const started = wakeOnce()
+    const startedAtMs = args.timers.now()
+    const started = wakeOnce(startedAtMs)
     latestWake = started
-    args.onWakeStarted?.(started)
+    args.onWakeStarted?.({ wake: started, startedAtMs })
     return started
   }
   args.steps.report({ step: EWorkspaceStep.Sandbox, state: EWorkspaceStepState.Started })

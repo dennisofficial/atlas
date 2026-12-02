@@ -7,18 +7,23 @@ import type {
 
 export const SANDBOX_PROVIDER_NAME = 'agent37'
 
+export type WakeStart = { wake: Promise<DaemonEndpoint>; startedAtMs: number }
+
 export type WakeTracker = {
-  track(wake: Promise<DaemonEndpoint>): void
+  track(started: WakeStart): void
   lastWake(): ELastWake
+  wakeStartedAtMs(): number | undefined
 }
 
+type WakeEntry = WakeStart & { state: ELastWake }
+
 export const wakeTrackerOf = (): WakeTracker => {
-  let latest: { wake: Promise<DaemonEndpoint>; state: ELastWake } | undefined
+  let latest: WakeEntry | undefined
   return {
-    track: (wake) => {
-      const entry = { wake, state: ELastWake.Pending }
+    track: (started) => {
+      const entry: WakeEntry = { ...started, state: ELastWake.Pending }
       latest = entry
-      wake.then(
+      started.wake.then(
         () => {
           entry.state = ELastWake.Ok
         },
@@ -28,6 +33,7 @@ export const wakeTrackerOf = (): WakeTracker => {
       )
     },
     lastWake: () => latest?.state ?? ELastWake.Pending,
+    wakeStartedAtMs: () => latest?.startedAtMs,
   }
 }
 
@@ -40,4 +46,5 @@ export const sandboxWakeWatchOf = (args: {
   instanceId: () => args.provider.instanceIdOf({ target: args.target }),
   sleptForMs: () => args.provider.sleepAgeMsOf({ target: args.target }),
   lastWake: () => args.wakes.lastWake(),
+  wakeStartedAtMs: () => args.wakes.wakeStartedAtMs(),
 })

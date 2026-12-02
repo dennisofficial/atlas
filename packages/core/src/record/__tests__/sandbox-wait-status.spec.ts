@@ -56,6 +56,23 @@ describe('a turn waiting on a sandbox wake', () => {
     })
   })
 
+  it('counts a joined wake from when the provider started it, not when the turn joined', () => {
+    const WAKE_START = '2026-11-03T11:58:00.000Z'
+    const status = statusOf({
+      events: [
+        turnStarted(),
+        userSaid(),
+        sandboxWakeStarted({ at: WAKE_AT, wakeStartedAt: WAKE_START }),
+      ],
+      podStarting: false,
+    })
+    expect(status).toEqual({
+      state: ESessionStatus.WaitingForSandbox,
+      reason: SANDBOX_WAKE_REASON,
+      since: WAKE_START,
+    })
+  })
+
   it('stops waiting once the wake ended', () => {
     const status = statusOf({ events: [...waking, sandboxWakeEnded()] })
     expect(status.state).toBe(ESessionStatus.Thinking)

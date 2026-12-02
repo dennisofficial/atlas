@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 
+import { systemTimers } from '@dltech/atlas-host'
+
 import { closeOpenedSessions, daemonOf, FakeSandbox, sessionOf, until } from './daemon-session-rig'
+
+const START_MS = Date.parse('2026-12-01T09:00:00.000Z')
 
 afterEach(closeOpenedSessions)
 
@@ -40,6 +44,28 @@ describe('daemonSessionOf wake', () => {
     await session.calls.ready()
     await until(() => log.entries.some((entry) => entry.source === 'runtime.wake'))
     expect(log.entries.some((entry) => entry.source === 'runtime.wake')).toBe(true)
+  })
+})
+
+describe('daemonSessionOf wake start', () => {
+  it('hands the wake start instant to the wake tracker, and a fresh one on a re-wake', async () => {
+    const daemon = daemonOf({ reply: { version: 'v' } })
+    const sandbox = new FakeSandbox(() => daemon.url, false)
+    let now = START_MS
+    const starts: number[] = []
+    const { session } = sessionOf({
+      daemon,
+      sandbox,
+      timers: { now: () => now, ...systemTimers, random: () => 0 },
+      onWakeStarted: (started) => starts.push(started.startedAtMs),
+    })
+
+    await session.endpoint
+    expect(starts).toEqual([START_MS])
+
+    now = START_MS + 120_000
+    await session.wake()
+    expect(starts).toEqual([START_MS, START_MS + 120_000])
   })
 })
 

@@ -149,7 +149,7 @@ export const awaitSandboxWake = async (args: {
   const { watch, gate } = args
   if (watch === undefined || gate === undefined) return READY
   if (gate.settled === 'prepared') return READY
-  const startedAtMs = args.timers.now()
+  const startedAtMs = watch.wakeStartedAtMs() ?? args.timers.now()
   const wakeId = `wake-${String(args.ids.nextEventId())}`
   const instanceIdPending = instanceIdWithin({ watch, timers: args.timers, signal: args.signal })
   let sleptPending: Promise<number | undefined> | undefined

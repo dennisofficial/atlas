@@ -16,6 +16,7 @@ import {
   type WakeReport,
 } from '../daemon-session'
 import { PrepareSteps } from '../prepare-steps'
+import type { WakeStart } from '../sandbox-wake-watch'
 
 const timers: HostTimers = { now: () => Date.now(), ...systemTimers, random: () => 0 }
 
@@ -118,6 +119,8 @@ export const sessionOf = (args: {
   sandbox: FakeSandbox
   onWake?: (report: WakeReport) => Promise<void>
   onWakeFailed?: (failure: WakeFailure) => void
+  onWakeStarted?: (started: WakeStart) => void
+  timers?: HostTimers
 }) => {
   const log = new CollectingLog()
   const steps = new PrepareSteps()
@@ -128,12 +131,13 @@ export const sessionOf = (args: {
     provider: args.sandbox,
     target: { sandboxSessionId: 'pod-1', credentials: { apiKey: 'k' } },
     daemonSecret: 'secret',
-    timers,
+    timers: args.timers ?? timers,
     signal: controller.signal,
     steps,
     log,
     onWake: args.onWake,
     onWakeFailed: args.onWakeFailed,
+    onWakeStarted: args.onWakeStarted,
   })
   opened.push({ session, daemon: args.daemon, controller })
   return { session, log }
