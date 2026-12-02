@@ -44,6 +44,7 @@ describe('COMMAND_OUTCOME_EVENT_TYPES', () => {
       'history-summarised',
       'resume-marked',
       'rotated',
+      'rotation-pending',
     ])
   })
 })
@@ -64,6 +65,15 @@ describe('unfinishedCommandIdsOf', () => {
       { type: 'rotated', handoff: 'the brief' },
     ])
     expect(unfinishedCommandIdsOf(finished)).toEqual([])
+  })
+
+  it('finishes a consumed rotate once the pending it recorded lands', () => {
+    const events = logOf([
+      posted({ inboxId: 1, name: 'rotate' }),
+      consumed(1),
+      { type: 'rotation-pending', agents: [{ agentId: 'agent-1' }] },
+    ])
+    expect(unfinishedCommandIdsOf(events)).toEqual([])
   })
 
   it('does not count a consumed command that produces no outcome', () => {
