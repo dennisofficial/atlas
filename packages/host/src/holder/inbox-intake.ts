@@ -131,7 +131,9 @@ export class InboxIntake implements AgentIntake {
   }
 
   private async drain(): Promise<PendingDrain> {
-    const entries = await this.holdByRotation(await this.fetch())
+    const fetched = await this.fetch()
+    const entries = await this.holdByRotation(fetched)
+    const staged = new Set(fetched.map((entry) => entry.inboxId))
     const resolved = await this.withdrawsOf(entries)
     const before = entries.some(needsWindow) ? await this.window() : []
     const pendingBefore = this.state().pending
@@ -156,13 +158,13 @@ export class InboxIntake implements AgentIntake {
     const { pending } = this.state()
     const noticesWake = await drainLoggedNotices({
       pending,
-      staged: new Set(entries.map((entry) => entry.inboxId)),
+      staged,
       appendDrafts: this.append,
       release,
     })
     const logged = await loggedDrainablesOf({
       pending,
-      staged: new Set(entries.map((entry) => entry.inboxId)),
+      staged,
       skills,
       intake: this.commandIntake,
       appendDrafts: this.append,
