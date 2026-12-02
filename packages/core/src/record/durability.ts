@@ -75,6 +75,7 @@ export const EVENT_DURABILITY = {
   nudge: false,
   parked: false,
   rotated: false,
+  'rotation-pending': false,
   'resume-marked': false,
   'command-applied': false,
   'input-posted': false,

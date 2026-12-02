@@ -5,6 +5,7 @@ import type {
   PluginEventBody,
   RecordBody,
   RecordEvent,
+  RotationPendingAgent,
   RunId,
   ThreadId,
 } from '@dltech/atlas-core'
@@ -17,6 +18,10 @@ import { CommandIntake, type CommandHandlers, type ControlHandlers } from './com
 import type { EIntakeScope } from './intake-scope'
 import type { OperatorAnswerIntake } from './operator-answer'
 import type { SessionRecord } from './record/record-adapter'
+
+export type RotationHold = {
+  holdBeforeIntake(args: { delivering: readonly string[] }): Promise<ReadonlySet<string>>
+}
 
 export type InboxIntakeArgs = {
   plane: ControlPlane
@@ -31,6 +36,8 @@ export type InboxIntakeArgs = {
   slash?: PodSlash | undefined
   model?: ModelPort | undefined
   childrenRunning?: (() => number) | undefined
+  childrenAgents?: (() => readonly RotationPendingAgent[]) | undefined
+  rotation?: RotationHold | undefined
   operatorAnswers?: OperatorAnswerIntake | undefined
   crewRunning?: (() => number) | undefined
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
@@ -66,6 +73,7 @@ export const commandIntakeOf = ({
     ...(args.mainThreadId === undefined ? {} : { mainThreadId: args.mainThreadId }),
     ...(args.checkpoints === undefined ? {} : { checkpoints: args.checkpoints }),
     ...(args.childrenRunning === undefined ? {} : { childrenRunning: args.childrenRunning }),
+    ...(args.childrenAgents === undefined ? {} : { childrenAgents: args.childrenAgents }),
     isLogged,
     append,
     log: args.log,

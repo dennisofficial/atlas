@@ -44,6 +44,15 @@ describe('which agent events hand the turn to the parent', () => {
   it('does for every report, which is always a wake', () => {
     expect(isTurnTaking(report())).toBe(true)
   })
+
+  it('does not for the pending rotation notice, which waits for the sub-agents', () => {
+    expect(
+      isTurnTaking({
+        type: 'rotation-pending',
+        agents: [{ agentId: 'thread-child-1', intent: 'build the admin app' }],
+      }),
+    ).toBe(false)
+  })
 })
 
 const serviceEnding = (

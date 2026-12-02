@@ -39,7 +39,7 @@ describe('HeldRotation contextRelief', () => {
       used: 900,
       atPercent: 50,
       model,
-      runningChildren: () => 1,
+      runningAgents: () => [{ agentId: 'agent-1', agentType: 'explore' }],
     })
 
     const outcome = await rotation.contextRelief().relieve({

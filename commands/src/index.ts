@@ -69,7 +69,7 @@ export {
   REFUSAL_REWIND_NEEDS_LINE,
   rewindTargetOf,
 } from './rewind/spec'
-export { REFUSAL_ROTATE_CHILDREN, rotate, rotateArgs } from './rotate/spec'
+export { rotate, rotateArgs } from './rotate/spec'
 export { REFUSAL_RESUME_TEXT, resume, resumeArgs } from './resume/spec'
 export { REFUSAL_RESUME_AGENT, resumeMarkedDraft, resumeNow } from './resume/pod'
 export { REFUSAL_SUMMARISE_ARGS, summariseArgs } from './summarise/spec'

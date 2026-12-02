@@ -96,6 +96,23 @@ describe('noticeItemOf', () => {
     })
   })
 
+  it('renders the pending rotation as a quiet line', () => {
+    const entry: TranscriptEntry = {
+      kind: EEntryKind.RotationPending,
+      author: EAuthor.Model,
+      key: 'evt_4',
+      text: 'context will rotate when 2 sub-agents finish',
+    }
+
+    expect(noticeItemOf(entry)).toEqual({
+      kind: ETranscriptKind.Notice,
+      id: 'evt_4',
+      title: 'context will rotate when 2 sub-agents finish',
+      body: '',
+      tone: ENoticeTone.Quiet,
+    })
+  })
+
   it('keeps a lone pr-event as a single notice', () => {
     const entry = prEntry({
       key: 'evt_1',

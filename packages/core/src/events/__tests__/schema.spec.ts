@@ -96,6 +96,17 @@ const bodies: EventDraft[] = [
     url: 'https://github.com/owner/repo/pull/12',
     state: 'merged',
   },
+  {
+    type: 'rotation-pending',
+    agents: [
+      {
+        agentId: 'thread-child-1',
+        agentType: 'explore',
+        intent: 'audit the settings registry',
+      },
+    ],
+    auto: { percent: 88 },
+  },
   { type: 'rotated', handoff: 'the plan, the files and the branch' },
   {
     type: 'rotated',

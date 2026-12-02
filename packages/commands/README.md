@@ -80,7 +80,8 @@ message. Native commands and plugin commands both use it.
 ### Handle a command
 
 - `CommandHandler<Args>`: runs in the agent host with a `CommandContext<Args>`, which reads the
-  loop events and the whole log, and names the session's main thread and its crew.
+  loop events and the whole log, names the session's main thread and its crew, and counts the
+  running sub-agents with `runningChildren()` and `runningAgents()`.
 - `CommandCheckpoints`: the code checkpoints the host offers through `context.checkpoints` — `list()` returns the refs under the thread's prefix in its current directory, and `restore({ref, backupRef})` puts the files back, once the daemon has backed up the current tree.
 - `CommandResult`: `{kind: 'done'}` or `{kind: 'refused', reason}`.
 - `ControlCommandHandler<Plane, Args>`: runs in the control plane with `{plane, sessionId, args}`.

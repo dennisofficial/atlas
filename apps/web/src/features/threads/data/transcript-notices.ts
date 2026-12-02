@@ -103,6 +103,7 @@ function fieldsOf(entry: TranscriptEntry): NoticeFields | null {
       return { title: entry.text, body: entry.content, tone: ENoticeTone.Attention }
     case EEntryKind.OperatorInput:
     case EEntryKind.HistoryCompacted:
+    case EEntryKind.RotationPending:
       return { title: entry.text, body: '', tone: ENoticeTone.Quiet }
     case EEntryKind.SandboxNotice: {
       const [title = '', ...rest] = entry.text.split('\n\n')

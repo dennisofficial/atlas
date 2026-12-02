@@ -89,6 +89,7 @@ export const EVENT_RETENTION = {
   nudge: ERetention.None,
   parked: ERetention.None,
   rotated: ERetention.None,
+  'rotation-pending': ERetention.None,
   'resume-marked': ERetention.None,
   'command-applied': ERetention.None,
   'input-posted': ERetention.None,

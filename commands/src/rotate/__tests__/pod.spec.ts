@@ -8,7 +8,6 @@ import {
   type RecordBody,
 } from '@dltech/atlas-core'
 
-import { REFUSAL_ROTATE_CHILDREN } from '../spec'
 import {
   REFUSAL_ROTATE_EMPTY,
   REFUSAL_ROTATE_FAILED,
@@ -29,13 +28,16 @@ const run = async ({
   model,
   visibleEvents = conversation,
   runningChildren = 0,
+  runningAgents = [],
 }: {
   args?: unknown
   model?: ModelPort | undefined
   visibleEvents?: () => readonly Event[]
   runningChildren?: number
+  runningAgents?: readonly { agentId: string; agentType?: string; intent?: string }[]
 }) => {
   const appended: (EventDraft | RecordBody)[] = []
+  const logged: string[] = []
   const result = await rotateHandler({
     args,
     sessionId: 's1',
@@ -47,9 +49,12 @@ const run = async ({
       appended.push(...drafts)
     },
     runningChildren: () => runningChildren,
-    log: () => undefined,
+    runningAgents: () => runningAgents,
+    log: (message) => {
+      logged.push(message)
+    },
   })
-  return { appended, result }
+  return { appended, logged, result }
 }
 
 const textOf = (model: ScriptedModel): string =>
@@ -176,12 +181,44 @@ describe('rotateHandler', () => {
     expect(appended).toEqual([])
   })
 
-  it('refuses while a sub-agent runs', async () => {
+  it('waits for the running sub-agents instead of refusing', async () => {
     const model = new ScriptedModel([{ text: 'x' }])
-    const { appended, result } = await run({ model, runningChildren: 1 })
-    expect(result).toEqual({ kind: 'refused', reason: REFUSAL_ROTATE_CHILDREN })
-    expect(appended).toEqual([])
+    const { appended, logged, result } = await run({
+      model,
+      runningChildren: 1,
+      runningAgents: [{ agentId: 'agent-1', agentType: 'explore', intent: 'find the callers' }],
+    })
+    expect(result).toEqual({ kind: 'done' })
+    expect(appended).toEqual([
+      {
+        type: 'rotation-pending',
+        agents: [{ agentId: 'agent-1', agentType: 'explore', intent: 'find the callers' }],
+      },
+    ])
+    expect(logged).toEqual(['the rotation waits for the running sub-agents'])
     expect(model.requests).toHaveLength(0)
+  })
+
+  it('keeps the instructions on the pending rotation', async () => {
+    const { appended } = await run({
+      args: { instructions: 'ship the migration first' },
+      runningChildren: 2,
+      runningAgents: [
+        { agentId: 'agent-1', agentType: 'explore' },
+        { agentId: 'agent-2', agentType: 'builder' },
+      ],
+    })
+
+    expect(appended).toEqual([
+      {
+        type: 'rotation-pending',
+        agents: [
+          { agentId: 'agent-1', agentType: 'explore' },
+          { agentId: 'agent-2', agentType: 'builder' },
+        ],
+        instructions: 'ship the migration first',
+      },
+    ])
   })
 
   it('refuses an empty handoff', async () => {
