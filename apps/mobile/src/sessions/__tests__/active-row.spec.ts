@@ -16,6 +16,7 @@ const entry = (id: string): ISessionEntry => ({
   archivedAt: null,
   status: ESessionDisplay.Idle,
   unread: false,
+  routine: false,
   work: { kind: EWorkKind.Branch, branch: null },
   children: [],
 })

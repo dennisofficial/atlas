@@ -106,6 +106,21 @@ describe('partitionSessions', () => {
     expect(entries.find((entry) => entry.id === 'working')?.unread).toBe(false)
   })
 
+  it('marks a session a routine produced, and only that session', () => {
+    const partition = partitionSessions({
+      projects,
+      sessions: [
+        summaryOf({ sessionId: 'scheduled', routineId: 'rte-1' }),
+        summaryOf({ sessionId: 'manual', routineId: null }),
+        summaryOf({ sessionId: 'legacy' }),
+      ],
+    })
+    const routineOf = (id: string) => entriesOf(partition).find((entry) => entry.id === id)?.routine
+    expect(routineOf('scheduled')).toBe(true)
+    expect(routineOf('manual')).toBe(false)
+    expect(routineOf('legacy')).toBe(false)
+  })
+
   it('keeps a session that spawned itself as a peer at the top level', () => {
     const partition = partitionSessions({
       projects,

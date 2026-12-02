@@ -4,12 +4,14 @@ import {
   EFontFamily,
   ETextRole,
   ETextTone,
+  Icon,
   Text,
   useIsDark,
   useTheme,
   withAlpha,
 } from '@dltech/atlas-ui-native'
 import { radius, space, typeScale } from '@dltech/atlas-ui/tokens'
+import { CalendarClock } from 'lucide-react-native'
 import { type AccessibilityActionEvent, StyleSheet, View } from 'react-native'
 import { Pressable } from 'react-native-gesture-handler'
 
@@ -20,6 +22,8 @@ import { ROW_LINE_GAP, ROW_PADDING_Y } from './session-row-layout'
 import { rowStatusLabelOf } from './session-status-label'
 import { StatusIcon } from './status-icon'
 import { WorkSummary } from './work-summary'
+
+const ROUTINE_ICON_SIZE = 16
 
 const STATUS_TONE: Record<ESessionDisplay, ETextTone> = {
   [ESessionDisplay.Starting]: ETextTone.Muted,
@@ -80,6 +84,11 @@ export const SessionRow = ({
         <Text size={ETextRole.Base} numberOfLines={2} style={styles.title}>
           {entry.title}
         </Text>
+        {entry.routine ? (
+          <View accessibilityLabel="Routine" style={styles.iconSlot}>
+            <Icon icon={CalendarClock} color={theme.mutedForeground} size={ROUTINE_ICON_SIZE} />
+          </View>
+        ) : null}
       </View>
       <View style={styles.secondary}>
         <View style={styles.details}>
