@@ -1,5 +1,3 @@
-import { DEFAULT_SANDBOX_TYPE, type ESandboxType } from '@dltech/atlas-core'
-
 import type { ControlSessionRow } from '../../port'
 import { sessionRowOf, type State } from './memory-state'
 
@@ -250,7 +248,6 @@ export const createSessionIn = (params: {
   modelEffort: string
   modelFast: boolean
   credentialSource: string
-  sandboxType?: ESandboxType | undefined
   sandboxInstanceId: string | null
   spawnedBySessionId?: string | undefined
   nested?: boolean | undefined
@@ -276,7 +273,6 @@ export const createSessionIn = (params: {
     modelEffort: params.modelEffort,
     modelFast: params.modelFast,
     credentialSource: params.credentialSource,
-    sandboxType: params.sandboxType ?? DEFAULT_SANDBOX_TYPE,
     sandboxInstanceId: params.sandboxInstanceId,
     sandboxStatus: null,
     sandboxStatusAt: null,

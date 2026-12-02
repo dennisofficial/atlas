@@ -1,4 +1,4 @@
-import type { EEffort, ESandboxType, ModelRef } from '@dltech/atlas-core'
+import type { EEffort, ModelRef } from '@dltech/atlas-core'
 import type { ClassifierConfig } from '@dltech/atlas-classifier'
 import type { SandboxConfig } from '@dltech/atlas-pods/config/sandbox-config'
 
@@ -44,7 +44,6 @@ export type AgentHostConfig = {
   rotation: RotationConfig
   workspace: WorkspaceConfig
   sandbox: SandboxConfig
-  sandboxType?: ESandboxType | undefined
   podSize?:
     | {
         desiredVcpus: number | undefined

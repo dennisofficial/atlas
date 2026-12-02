@@ -1,5 +1,4 @@
-import { ESettingsScopeKind, sandboxTypeSettingValuesOf } from '@dltech/atlas-client/settings'
-import type { ESandboxType } from '@dltech/atlas-core'
+import { ESettingsScopeKind } from '@dltech/atlas-client/settings'
 import { EConfigLayer, type LayeredSettingLayer, type ProjectSandbox } from '@dltech/atlas-wire/web'
 import { useLocalSearchParams } from 'expo-router'
 
@@ -35,15 +34,6 @@ export default function ProjectSandboxScreen() {
     reload()
   }
 
-  const handleSaveType = async (type: ESandboxType | null) => {
-    if (api === undefined) return
-    await api.projectResources.patchSettings.mutate({
-      projectId,
-      values: sandboxTypeSettingValuesOf(type),
-    })
-    reload()
-  }
-
   const sandbox = data?.sandbox
   const layers = data?.layers ?? []
   const name =
@@ -75,7 +65,6 @@ export default function ProjectSandboxScreen() {
               handleSave({ vcpus: size?.vcpus ?? null, memoryGb: size?.memoryGb ?? null })
             }
             onSaveDisk={(diskGb) => handleSave({ diskGb })}
-            onSaveSandboxType={handleSaveType}
           />
           <SetupScriptSection
             key={`script-${sandbox.setupScript}`}

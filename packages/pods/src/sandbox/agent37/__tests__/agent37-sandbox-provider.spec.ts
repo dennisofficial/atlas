@@ -4,7 +4,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { ESandboxType } from '@dltech/atlas-core'
 import { daemonToken } from '@dltech/atlas-protocol/engine'
 
 import { SandboxUnavailableError } from '@dltech/atlas-host'
@@ -722,36 +721,6 @@ describe('Agent37SandboxProvider.wake size', () => {
     try {
       await provider.wake({ target: TARGET, signal: new AbortController().signal })
       expect(creates[0]?.resources).toEqual(ENV.resources)
-    } finally {
-      cleanup()
-    }
-  })
-
-  it('asks agent37 for a performance instance when the wake carries the session type', async () => {
-    const { bundle: b, cleanup } = bundle()
-    const version = await agent37BundleVersionOf(b.path)
-    const { client, creates } = fakeClient({ version })
-    const { provider } = providerOf({ client, bundlePath: b.path })
-    try {
-      await provider.wake({
-        target: TARGET,
-        signal: new AbortController().signal,
-        sandboxType: ESandboxType.Performance,
-      })
-      expect(creates[0]?.type).toBe(ESandboxType.Performance)
-    } finally {
-      cleanup()
-    }
-  })
-
-  it('asks agent37 for a vm when the wake names no type', async () => {
-    const { bundle: b, cleanup } = bundle()
-    const version = await agent37BundleVersionOf(b.path)
-    const { client, creates } = fakeClient({ version })
-    const { provider } = providerOf({ client, bundlePath: b.path })
-    try {
-      await provider.wake({ target: TARGET, signal: new AbortController().signal })
-      expect(creates[0]?.type).toBe(ESandboxType.Vm)
     } finally {
       cleanup()
     }

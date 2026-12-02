@@ -1,10 +1,4 @@
-import {
-  type Hash,
-  type InboxEntry,
-  type Lease,
-  sandboxTypeOfStored,
-  toThreadId,
-} from '@dltech/atlas-core'
+import { type Hash, type InboxEntry, type Lease, toThreadId } from '@dltech/atlas-core'
 
 import type {
   ControlSessionRow,
@@ -61,7 +55,6 @@ export const toSessionRow = (row: {
   modelEffort: string
   modelFast: boolean
   credentialSource: string
-  sandboxType: string
   sandboxInstanceId: string | null
   sandboxStatus: string | null
   sandboxStatusAt: Date | null
@@ -94,7 +87,6 @@ export const toSessionRow = (row: {
   modelEffort: row.modelEffort,
   modelFast: row.modelFast,
   credentialSource: row.credentialSource,
-  sandboxType: sandboxTypeOfStored(row.sandboxType),
   sandboxInstanceId: row.sandboxInstanceId,
   sandboxStatus: row.sandboxStatus,
   sandboxStatusAt: row.sandboxStatusAt === null ? null : iso(row.sandboxStatusAt),
