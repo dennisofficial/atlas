@@ -1,4 +1,5 @@
 import type { PodsEnv } from '@dltech/atlas-pods/env'
+import { sandboxTypeOfStored } from '@dltech/atlas-core'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { sandboxConfigOf, SessionNotFoundError } from '@dltech/atlas-pods/config/sandbox-config'
 import type { Db } from '@dltech/atlas-db'
@@ -116,6 +117,7 @@ export class ConfigReader implements ConfigSource {
       rotation: rotationConfigOf({ settings }),
       workspace: workspaceOf(project),
       sandbox,
+      sandboxType: sandboxTypeOfStored(session.sandboxType),
       podSize: {
         desiredVcpus: session.podDesiredVcpus ?? undefined,
         desiredMemoryGb: session.podDesiredMemoryGb ?? undefined,

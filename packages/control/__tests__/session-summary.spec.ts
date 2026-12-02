@@ -1,4 +1,4 @@
-import { ESessionStatus } from '@dltech/atlas-core'
+import { ESandboxType, ESessionStatus } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
@@ -21,6 +21,7 @@ const digest = (patch: Partial<ControlSessionDigest> = {}): ControlSessionDigest
   modelEffort: 'medium',
   modelFast: false,
   credentialSource: 'byok',
+  sandboxType: ESandboxType.Vm,
   sandboxInstanceId: null,
   sandboxStatus: null,
   sandboxStatusAt: null,

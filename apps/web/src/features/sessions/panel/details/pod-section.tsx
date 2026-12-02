@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 
-import { EPodPowerPhase } from '@dltech/atlas-core'
+import { EPodPowerPhase, ESandboxType } from '@dltech/atlas-core'
+import { sandboxTypeLabelOf } from '@dltech/atlas-client/settings'
 import {
   declaredPodStateOf,
   EPodState,
@@ -63,6 +64,8 @@ const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
     state: UI_POD_STATE[props.state],
     shape: props.shape,
     shapes: props.shapes,
+    sandboxTypeLabel: sandboxTypeLabelOf(props.sandboxType ?? ESandboxType.Vm),
+    sandboxTypePerformance: props.sandboxType === ESandboxType.Performance,
     unavailable: podUnavailableShapesOf({
       reported: props.unavailable,
       offered: props.shapes,

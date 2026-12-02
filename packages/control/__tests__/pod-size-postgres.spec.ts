@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EPodPowerPhase } from '@dltech/atlas-core'
+import { EPodPowerPhase, ESandboxType } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { ControlPlane } from '../src/control-plane'
@@ -59,6 +59,7 @@ describe('pod size on postgres', () => {
       actualVcpus: 2,
       desiredShape: { vcpus: 2, memoryGb: 4 },
       desiredVcpus: 2,
+      sandboxType: ESandboxType.Vm,
       phase: 'steady',
       power: { phase: EPodPowerPhase.Asleep },
       sizing: AGENT37_SIZING,
@@ -83,6 +84,7 @@ describe('pod size on postgres', () => {
     expect(await podOf(control)).toEqual({
       desiredShape: { vcpus: 2, memoryGb: 4 },
       desiredVcpus: 2,
+      sandboxType: ESandboxType.Vm,
       phase: 'failed',
       error: 'No sandbox to resize',
       power: { phase: EPodPowerPhase.Asleep },
@@ -110,6 +112,7 @@ describe('pod size on postgres', () => {
     expect(await podOf(control)).toEqual({
       desiredShape: { vcpus: 8, memoryGb: 64 },
       desiredVcpus: 8,
+      sandboxType: ESandboxType.Vm,
       phase: 'resizing',
       power: { phase: EPodPowerPhase.Asleep },
       sizing: AGENT37_SIZING,
@@ -125,6 +128,7 @@ describe('pod size on postgres', () => {
     expect(await podOf(control)).toEqual({
       shape: { vcpus: 4, memoryGb: null },
       actualVcpus: 4,
+      sandboxType: ESandboxType.Vm,
       phase: 'steady',
       power: { phase: EPodPowerPhase.Asleep },
       sizing: AGENT37_SIZING,

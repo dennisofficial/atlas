@@ -19,6 +19,7 @@ const sessionRow = () => ({
   modelEffort: 'medium',
   modelFast: false,
   credentialSource: 'platform',
+  sandboxType: 'vm',
   sandboxInstanceId: null,
   sandboxStatus: null,
   sandboxStatusAt: null,

@@ -1,3 +1,5 @@
+import type { ESandboxType } from '@dltech/atlas-core'
+
 import type { SandboxTarget } from '../sandbox-provider'
 
 import type { Agent37Client } from './agent37-client'
@@ -30,6 +32,7 @@ export const resolveAgent37Instance = async (args: {
   vcpus?: number | undefined
   memoryGb?: number | undefined
   diskGb?: number | undefined
+  sandboxType?: ESandboxType | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<Agent37Resolved> => {
   const { client } = args
@@ -49,6 +52,7 @@ export const resolveAgent37Instance = async (args: {
       ...(args.vcpus === undefined ? {} : { vcpus: args.vcpus }),
       ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),
       ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
+      ...(args.sandboxType === undefined ? {} : { sandboxType: args.sandboxType }),
     }),
   )
   const createdAt = now()

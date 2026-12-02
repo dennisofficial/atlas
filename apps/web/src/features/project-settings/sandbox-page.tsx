@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { ArrowUpRightIcon } from 'lucide-react'
 
+import { ESandboxType } from '@dltech/atlas-core'
+import { sandboxTypeSettingValuesOf } from '@dltech/atlas-client/settings'
 import { Badge } from '@dltech/atlas-ui/components/badge'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { CardRow } from '@dltech/atlas-ui/components/card'
@@ -19,6 +21,7 @@ import { SandboxPageSkeleton } from './project-skeletons'
 import { runAction } from '@/features/settings/data/shared/run-action'
 
 import { useProjectContext } from './data/project-context'
+import { useProjectSettings } from './data/use-project-settings'
 import { useSandbox } from './data/use-sandbox'
 import { SettingsSection, UnsavedHint } from '@/features/settings/settings-layout'
 
@@ -82,6 +85,7 @@ export function SandboxPage() {
   const { projectId, project } = useProjectContext()
   const scope = useSettingsScope()
   const { query, save } = useSandbox(projectId)
+  const projectSettings = useProjectSettings(projectId)
   const layers = useSettingLayers(scope)
   return (
     <QueryGate query={query} label="sandbox settings" skeleton={<SandboxPageSkeleton />}>
@@ -108,6 +112,10 @@ export function SandboxPage() {
                   handleSave({ vcpus: size?.vcpus ?? null, memoryGb: size?.memoryGb ?? null })
                 }
                 onSaveDisk={(diskGb) => handleSave({ diskGb })}
+                onSaveType={async (type: ESandboxType | null) => {
+                  await projectSettings.save(sandboxTypeSettingValuesOf(type))
+                  layers.reload()
+                }}
               />
             ) : (
               <SandboxPageSkeleton />

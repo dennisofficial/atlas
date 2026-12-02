@@ -38,6 +38,9 @@ a thread's event log.
 
 - `createSession`, `createSessionWithMessage`, `setSessionModel`, `renameSession`,
   `titleUntitledSession`, `setSessionArchived`, `markSessionRead`.
+- A `createSession` call carries `sandboxType` (`vm` or `performance`) beside its model and
+  credential source. The row defaults to a `vm` when the caller names none, and every later wake
+  reads it from there.
 - `archiveSpawned({ fromSessionId, sessionId })`: archive a settled session the caller spawned and record `session-archived` in its inbox. Returns a `SpawnedArchive` whose success carries the archived session's `title`, or null when it has none.
 - `listSessions`, `listSessionDigests`, `countSessionBuckets`, `readSession`, `sessionsOf`,
   `readSessionBusy`. `ControlSessionRow` and `ControlSessionDigest` are the rows that `listSessions`

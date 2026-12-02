@@ -3,6 +3,7 @@ import {
   ESettingsScopeKind,
   ownValuesOf,
   sandboxOfValues,
+  sandboxTypeSettingValuesOf,
   sizeSettingValuesOf,
 } from '@dltech/atlas-client/settings'
 import { EConfigLayer, type LayeredSettingLayer } from '@dltech/atlas-wire/web'
@@ -60,6 +61,7 @@ export default function GroupSandboxScreen() {
             }}
             onSaveSize={(size) => handleSave(sizeSettingValuesOf(size))}
             onSaveDisk={(diskGb) => handleSave(diskSettingValuesOf(diskGb))}
+            onSaveSandboxType={(type) => handleSave(sandboxTypeSettingValuesOf(type))}
           />
           <SandboxUsageSection viewer={{ kind: ESettingsScopeKind.Group, groupId }} />
         </>

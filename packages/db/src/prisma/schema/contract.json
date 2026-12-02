@@ -8333,6 +8333,13 @@
                   "kind": "scalar"
                 }
               },
+              "sandboxType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "spawnedBySessionId": {
                 "nullable": true,
                 "type": {
@@ -8659,6 +8666,9 @@
                 },
                 "sandboxStatusReason": {
                   "column": "sandboxStatusReason"
+                },
+                "sandboxType": {
+                  "column": "sandboxType"
                 },
                 "spawnedBySessionId": {
                   "column": "spawnedBySessionId"
@@ -18112,6 +18122,15 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "sandboxType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "vm"
+                  },
+                  "nullable": false
+                },
                 "spawnedBySessionId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -19954,7 +19973,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "22f73d344a21f60a380fc7e208904f3dd9f5641efeb20f587a7ff51da29364db"
+    "storageHash": "5e59637d18dd315a108f49cc3bf13c383ce4bdc042e53047ebec382488de99a8"
   },
   "execution": {
     "executionHash": "c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c",

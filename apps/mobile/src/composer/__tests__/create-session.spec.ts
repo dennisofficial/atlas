@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { ESandboxType } from '@dltech/atlas-core'
 
 import { createSession, type CreateSessionApi } from '../create-session'
 
@@ -87,5 +88,18 @@ describe('createSession', () => {
       fast: undefined,
     })
     expect(fake.created).toEqual([{ projectId: 'p1', firstMessage: { text: 'hello' } }])
+  })
+
+  it('carries the chosen sandbox type on create', async () => {
+    const fake = fakeApi()
+    await createSession({
+      api: fake.api,
+      projectId: 'p1',
+      text: 'hello',
+      sandboxType: ESandboxType.Performance,
+    })
+    expect(fake.created).toEqual([
+      { projectId: 'p1', sandboxType: ESandboxType.Performance, firstMessage: { text: 'hello' } },
+    ])
   })
 })

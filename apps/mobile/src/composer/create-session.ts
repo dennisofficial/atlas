@@ -1,5 +1,5 @@
 import { sessionCreateInputOf } from '@dltech/atlas-client/session'
-import type { Attachment } from '@dltech/atlas-core'
+import type { Attachment, ESandboxType } from '@dltech/atlas-core'
 import type { SessionCreateInput } from '@dltech/atlas-protocol'
 
 export type CreateSessionApi = {
@@ -18,6 +18,7 @@ export const createSession = async (args: {
   model?: string | undefined
   effort?: string | undefined
   fast?: boolean | undefined
+  sandboxType?: ESandboxType | undefined
 }): Promise<string> => {
   const attachments = args.attachments ?? []
   const { sessionId } = await args.api.sessions.create.mutate(
@@ -26,6 +27,7 @@ export const createSession = async (args: {
       model: args.model,
       effort: args.effort,
       fast: args.fast,
+      sandboxType: args.sandboxType,
       firstMessage: {
         text: args.text,
         ...(attachments.length === 0 ? {} : { attachments: [...attachments] }),

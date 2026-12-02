@@ -73,9 +73,17 @@ export const postedBody = (args: {
 class RecordingProjectAccess extends ProjectAccess {
   readonly ownerLookups: string[] = []
 
+  constructor(private readonly settings: ReadonlyMap<string, string> = new Map()) {
+    super()
+  }
+
   async ownerOf(args: { projectId: string }): Promise<string | undefined> {
     this.ownerLookups.push(args.projectId)
     return args.projectId === 'proj-a' ? 'user-a' : undefined
+  }
+
+  async settingsOf(): Promise<ReadonlyMap<string, string>> {
+    return this.settings
   }
 }
 
@@ -142,6 +150,7 @@ export const setupSessionsService = (
     analytics?: ProductAnalytics | null
     traceFor?: ((distinctId: string) => TracePort) | null
     previews?: RecordingPreviewTeardown | null
+    settings?: ReadonlyMap<string, string>
   } = {},
 ) => {
   const store = new InMemoryControlStore({ clock: over.clock ?? (() => NOW) })
@@ -149,7 +158,7 @@ export const setupSessionsService = (
   const plane = new ControlPlane({ store })
   const registry = new FakeMediaRegistry()
   const mediaStore = new FakeMediaStore()
-  const projects = new RecordingProjectAccess()
+  const projects = new RecordingProjectAccess(over.settings)
   const dispatcher = over.dispatcher ?? new FakePodResizeDispatcher()
   const podSizing = new PodSizingService(plane, dispatcher as unknown as JobsProjectDispatcher)
   const podPower = new PodPowerService(plane, dispatcher as unknown as JobsProjectDispatcher)

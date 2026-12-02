@@ -1,10 +1,12 @@
 import { estimateSandboxRunCostUsd, roundUsd, type SandboxRunUsage } from './cost'
 import {
+  agent37TypeMultiplierOf,
   ESandboxCostProvider,
   rateAt,
   type Agent37SandboxRates,
   type ESandboxCostSource,
 } from './rates'
+import type { ESandboxType } from '../settings/cloud/setting-enums'
 
 export type SandboxComputeTick = { at: number; rateUsdPerHour: number }
 
@@ -20,6 +22,7 @@ export type SandboxRunRow = {
   userId: string
   provider: ESandboxCostProvider
   sandboxInstanceId: string | null
+  sandboxType?: ESandboxType | undefined
   vcpus: number
   memoryGb: number
   diskGb: number
@@ -35,7 +38,10 @@ const HOUR_MS = 3_600_000
 
 const wallClockMonthlyUsd = (row: SandboxRunRow, rates: Agent37SandboxRates): number => {
   const compute = rates.vcpuPerMonthUsd * row.vcpus + rates.memoryPerGbMonthUsd * row.memoryGb
-  return compute * rates.typeMultiplier + rates.diskPerGbMonthUsd * row.diskGb
+  return (
+    compute * agent37TypeMultiplierOf({ rates, sandboxType: row.sandboxType }) +
+    rates.diskPerGbMonthUsd * row.diskGb
+  )
 }
 
 export const sandboxWallClockRateUsdPerHour = (args: {
@@ -50,6 +56,7 @@ export const sandboxWallClockRateUsdPerHour = (args: {
 
 const usageOf = (row: SandboxRunRow, endedAt: number): SandboxRunUsage => ({
   provider: row.provider,
+  ...(row.sandboxType === undefined ? {} : { sandboxType: row.sandboxType }),
   vcpus: row.vcpus,
   memoryGb: row.memoryGb,
   diskGb: row.diskGb,
