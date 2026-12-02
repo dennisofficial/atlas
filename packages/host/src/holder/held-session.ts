@@ -279,12 +279,10 @@ export class HeldSession {
     const reconciler = heldReconcilerOf({
       deps,
       rotation: this.rotation,
-      step: () =>
-        this.actions.step({
-          runner: wired.runner,
-          threadId,
-          lap: (worked) => this.lapped(worked),
-        }),
+      actions: this.actions,
+      runner: wired.runner,
+      threadId,
+      lap: (worked) => this.lapped(worked),
     })
     this.reconciler = reconciler
     reconciler.request()

@@ -1,3 +1,7 @@
+import type { LoopTurnRunner } from '@dltech/atlas-agent'
+import type { ThreadId } from '@dltech/atlas-core'
+
+import type { HeldActions, Lapped } from './held-actions'
 import type { HeldSessionDeps } from './held-session-deps'
 import { logReconcileFault } from './held-runner'
 import { Reconciler } from './reconciler'
@@ -8,13 +12,16 @@ export type { Reconciler } from './reconciler'
 export const heldReconcilerOf = (args: {
   deps: HeldSessionDeps
   rotation: HeldRotation
-  step(): Promise<void>
+  actions: HeldActions
+  runner: LoopTurnRunner
+  threadId: ThreadId
+  lap: Lapped
 }): Reconciler =>
   new Reconciler({
     timers: args.deps.timers,
     step: async () => {
       await args.rotation.releasePending()
-      await args.step()
+      await args.actions.step({ runner: args.runner, threadId: args.threadId, lap: args.lap })
     },
     onError: (error) => logReconcileFault({ deps: args.deps, error }),
   })
