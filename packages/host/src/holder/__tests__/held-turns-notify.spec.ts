@@ -58,34 +58,6 @@ const parkedEvents = (): RecordEvent[] =>
     },
   ] as RecordEvent[]
 
-const saidEvents = (): RecordEvent[] =>
-  [
-    ...openTurnIn('turn-said'),
-    {
-      type: 'assistant-said',
-      parts: [{ type: 'text', text: 'done' }],
-      id: toEventId('event-said'),
-      seq: 2,
-      at: AT,
-      threadId: THREAD,
-    },
-  ] as RecordEvent[]
-
-const continuedEvents = (): RecordEvent[] =>
-  [
-    ...saidEvents(),
-    {
-      type: 'nudge',
-      text: 'Goal: ship it',
-      lifetimeSteps: 1_000_000,
-      label: 'goal continued',
-      id: toEventId('event-nudge'),
-      seq: 3,
-      at: AT,
-      threadId: THREAD,
-    },
-  ] as RecordEvent[]
-
 const setup = (
   over: { events?: RecordEvent[]; headSeq?: number; failure?: Error } = {},
 ): { sent: NotifyDispatchArgs[]; log: FakeLog; turns: HeldTurns } => {
@@ -135,22 +107,6 @@ describe('notify on a turn boundary', () => {
     ])
   })
 
-  it('dispatches a finished moment when the turn ends on an answer', async () => {
-    const { sent, log, turns } = setup({ events: saidEvents(), headSeq: 9 })
-
-    await drive({ turns, log, outcome: { status: ETurnStatus.Completed, runId: RUN } })
-
-    expect(sent.map((payload) => payload.moment)).toEqual([ENotifyMoment.TurnFinished])
-  })
-
-  it('dispatches nothing when the completed turn owes another turn', async () => {
-    const { sent, log, turns } = setup({ events: continuedEvents(), headSeq: 9 })
-
-    await drive({ turns, log, outcome: { status: ETurnStatus.Completed, runId: RUN } })
-
-    expect(sent).toEqual([])
-  })
-
   it('holds the finished moment while a shell is open, and records the facts on the turn', async () => {
     const { sent, log, turns } = setup({ events: openShellEvents(), headSeq: 12 })
 
@@ -168,32 +124,7 @@ describe('notify on a turn boundary', () => {
       turnId: 'turn-event-1',
       outcome: ETurnOutcome.Completed,
       by: ETurnEndedBy.Agent,
-      notify: { pending: [EPendingWork.Shell], operatorTurn: false, continues: false },
-    })
-  })
-
-  it('records on the turn whether another turn is owed', async () => {
-    const continued = setup({ events: continuedEvents(), headSeq: 9 })
-
-    await drive({
-      turns: continued.turns,
-      log: continued.log,
-      outcome: { status: ETurnStatus.Completed, runId: RUN },
-    })
-
-    expect(continued.log.appended.at(-1)).toMatchObject({
-      type: 'turn-ended',
-      notify: { continues: true },
-    })
-    const answered = setup({ events: saidEvents(), headSeq: 9 })
-    await drive({
-      turns: answered.turns,
-      log: answered.log,
-      outcome: { status: ETurnStatus.Completed, runId: RUN },
-    })
-    expect(answered.log.appended.at(-1)).toMatchObject({
-      type: 'turn-ended',
-      notify: { continues: false },
+      notify: { pending: [EPendingWork.Shell], operatorTurn: false },
     })
   })
 

@@ -30,7 +30,6 @@ export const turnStartedSchema = z.object({
 export const turnNotifySchema = z.object({
   pending: z.array(z.enum(EPendingWork)),
   operatorTurn: z.boolean(),
-  continues: z.boolean().optional(),
 })
 
 export const turnEndedSchema = z.object({

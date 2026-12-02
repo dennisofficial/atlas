@@ -114,16 +114,4 @@ describe('turnEndedSchema', () => {
       operatorTurn: true,
     })
   })
-
-  it('parses the row of a turn that owes another turn', () => {
-    const parsed = turnEndedSchema.parse({
-      type: 'turn-ended',
-      turnId: 'a',
-      outcome: ETurnOutcome.Completed,
-      by: ETurnEndedBy.Agent,
-      notify: { pending: [], operatorTurn: false, continues: true },
-    })
-
-    expect(parsed.notify?.continues).toBe(true)
-  })
 })
