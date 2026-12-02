@@ -43,6 +43,17 @@ describe('the pending rotation line', () => {
     expect(entries[0]?.text).toBe('/rotate waits for 1 sub-agent')
   })
 
+  it('says /rotate waits when the operator typed it with no instructions', () => {
+    const entries = entriesOf([
+      {
+        type: 'rotation-pending',
+        agents: [{ agentId: 'agent-1', agentType: 'explore' }],
+      },
+    ])
+
+    expect(entries[0]?.text).toBe('/rotate waits for 1 sub-agent')
+  })
+
   it('stands where the event landed in the timeline', () => {
     const entries = entriesOf([
       {
