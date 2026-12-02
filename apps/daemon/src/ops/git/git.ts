@@ -8,18 +8,23 @@ import type { DaemonOpsDeps } from '../deps'
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-export const runGit = async (args: {
+export type GitRun = {
   deps: DaemonOpsDeps
   repoPath: string
   argv: readonly string[]
-}): Promise<string> => {
+  cwd?: string | undefined
+  env?: Record<string, string> | undefined
+}
+
+export const runGit = async (args: GitRun): Promise<string> => {
   const stdout: Buffer[] = []
   const stderr: Buffer[] = []
   let child: ManagedProcess
   try {
     child = ManagedProcess.spawn({
       cmd: ['git', '-C', args.repoPath, ...args.argv],
-      env: { ...args.deps.env, GIT_OPTIONAL_LOCKS: '0' },
+      ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
+      env: { ...args.deps.env, GIT_OPTIONAL_LOCKS: '0', ...args.env },
       onStdout: (bytes) => stdout.push(Buffer.from(bytes)),
       onStderr: (bytes) => stderr.push(Buffer.from(bytes)),
     })

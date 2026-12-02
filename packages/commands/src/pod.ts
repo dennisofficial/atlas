@@ -8,6 +8,14 @@ import type {
   RecordEvent,
 } from '@dltech/atlas-core'
 
+export type CommandCheckpoints = {
+  list(): Promise<readonly string[]>
+  restore(args: {
+    ref: string
+    backupRef: string
+  }): Promise<{ ok: true } | { ok: false; reason: string }>
+}
+
 export type CommandContext<Args> = {
   args: Args
   sessionId: string
@@ -18,6 +26,7 @@ export type CommandContext<Args> = {
   runningChildren(): number
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
   mainThreadId?: string | undefined
+  checkpoints?: CommandCheckpoints | undefined
   append(drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]): Promise<void>
   log: (message: string) => void
 }

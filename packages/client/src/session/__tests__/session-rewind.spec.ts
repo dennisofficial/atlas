@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   chainEvents,
   EAgentStart,
+  ERewindScope,
   EShellStatus,
   toRunId,
   toThreadId,
@@ -41,7 +42,7 @@ describe('session rewind', () => {
     expect([...seqByEventIdOf(events).values()]).toEqual([1, 3])
   })
 
-  it('posts the rewind command with the sequence only', async () => {
+  it('posts the rewind command with the sequence and the scope', async () => {
     const calls: unknown[] = []
     const inboxId = await requestRewind({
       api: {
@@ -52,8 +53,11 @@ describe('session rewind', () => {
       },
       sessionId: 's1',
       toSeq: 3,
+      scope: ERewindScope.ChatOnly,
     })
-    expect(calls).toEqual([{ sessionId: 's1', name: 'rewind', args: { toSeq: 3 } }])
+    expect(calls).toEqual([
+      { sessionId: 's1', name: 'rewind', args: { toSeq: 3, scope: 'chat-only' } },
+    ])
     expect(inboxId).toBe(7)
   })
 

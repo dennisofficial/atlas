@@ -9,7 +9,7 @@ import type {
   ThreadId,
 } from '@dltech/atlas-core'
 import type { ControlPlane } from '@dltech/atlas-control'
-import type { CommandRegistry } from '@dltech/atlas-commands'
+import type { CommandRegistry, CommandCheckpoints } from '@dltech/atlas-commands'
 import type { PodSlash } from '@dltech/atlas-plugin-sdk'
 import type { LogPort } from '@dltech/atlas-observability'
 
@@ -35,6 +35,7 @@ export type InboxIntakeArgs = {
   crewRunning?: (() => number) | undefined
   crew?: { resume(args: { agentId: string }): Promise<EResumeOutcome> } | undefined
   mainThreadId?: string | undefined
+  checkpoints?: CommandCheckpoints | undefined
   log?: LogPort | undefined
   now?: (() => number) | undefined
 }
@@ -63,6 +64,7 @@ export const commandIntakeOf = ({
     logEvents,
     ...(args.crew === undefined ? {} : { crew: args.crew }),
     ...(args.mainThreadId === undefined ? {} : { mainThreadId: args.mainThreadId }),
+    ...(args.checkpoints === undefined ? {} : { checkpoints: args.checkpoints }),
     ...(args.childrenRunning === undefined ? {} : { childrenRunning: args.childrenRunning }),
     isLogged,
     append,

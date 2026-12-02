@@ -1,7 +1,9 @@
 import {
   attachmentsOf,
+  ERewindScope,
   inlineImagesOf,
   oneLine,
+  REWIND_SCOPE_LABELS,
   type Event,
   type SaidImage,
 } from '@dltech/atlas-core'
@@ -21,7 +23,8 @@ export const NOTHING_CHANGES = 'nothing changes'
 export const NO_UNDO = 'no undo'
 
 export enum ERewindVerb {
-  ToHere = 'to-here',
+  CodeAndChat = 'code-and-chat',
+  ChatOnly = 'chat-only',
   SummariseUpTo = 'summarise-up-to',
 }
 
@@ -105,14 +108,22 @@ const saidAfter = (args: { points: readonly RewindPoint[]; index: number }): num
 const saidBefore = (args: { points: readonly RewindPoint[]; index: number }): number =>
   saidIn({ points: args.points, from: 0, to: args.index })
 
+const REWIND_VERBS: readonly ERewindVerb[] = [ERewindVerb.CodeAndChat, ERewindVerb.ChatOnly]
+
+export const scopeOfVerb = (verb: ERewindVerb): ERewindScope | undefined => {
+  if (verb === ERewindVerb.CodeAndChat) return ERewindScope.CodeAndChat
+  if (verb === ERewindVerb.ChatOnly) return ERewindScope.ChatOnly
+  return undefined
+}
+
 export function verbsFor(args: { state: RewindState }): readonly ERewindVerb[] {
   const { points, index } = args.state
   const point = selectedPoint(args.state)
   if (point === null) return []
-  if (point.kind === ERewindPointKind.Compacted) return [ERewindVerb.ToHere]
+  if (point.kind === ERewindPointKind.Compacted) return REWIND_VERBS
 
   return [
-    ERewindVerb.ToHere,
+    ...REWIND_VERBS,
     ...(saidBefore({ points, index }) > 0 ? [ERewindVerb.SummariseUpTo] : []),
   ]
 }
@@ -195,7 +206,8 @@ export function pointConsequence(args: { state: RewindState; index: number }): s
 }
 
 export const VERB_LABEL: Readonly<Record<ERewindVerb, string>> = {
-  [ERewindVerb.ToHere]: 'rewind to here',
+  [ERewindVerb.CodeAndChat]: REWIND_SCOPE_LABELS[ERewindScope.CodeAndChat].toLowerCase(),
+  [ERewindVerb.ChatOnly]: REWIND_SCOPE_LABELS[ERewindScope.ChatOnly].toLowerCase(),
   [ERewindVerb.SummariseUpTo]: 'summarise up to here',
 }
 

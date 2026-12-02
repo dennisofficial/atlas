@@ -127,7 +127,7 @@ describe('SessionHolder F8 resync', () => {
 
     const log = await rig.events()
     expect(log.some((event) => event.type === 'tool-result')).toBe(false)
-    expect(rig.daemon.runCount()).toBe(0)
+    expect(rig.runCount()).toBe(0)
     expect(log.filter((event) => event.type === 'user-said').length).toBe(1)
   }, 15_000)
 })

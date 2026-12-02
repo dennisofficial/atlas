@@ -17,6 +17,7 @@ import {
   parseWorktrees,
   watchPathOf,
 } from './branch-set'
+import { createCheckpoint, listCheckpoints, restoreCheckpoint } from './checkpoint'
 import { RepoDiscovery } from './discover'
 import { commonGitDirOf, runGit, runGitOrEmpty } from './git'
 import { readReflogs } from './reflogs'
@@ -211,6 +212,18 @@ export const gitGroup =
         defineOp({
           op: 'git.discover',
           run: async ({ op }) => await discover(op.root),
+        }),
+        defineOp({
+          op: 'git.checkpoint.create',
+          run: async ({ op }) => await createCheckpoint({ deps, op }),
+        }),
+        defineOp({
+          op: 'git.checkpoint.list',
+          run: async ({ op }) => await listCheckpoints({ deps, op }),
+        }),
+        defineOp({
+          op: 'git.checkpoint.restore',
+          run: async ({ op }) => await restoreCheckpoint({ deps, op }),
         }),
       ],
       onConnect: () => {

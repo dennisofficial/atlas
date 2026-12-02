@@ -1,4 +1,9 @@
-import type { SummariseReach } from '@dltech/atlas-core'
+import {
+  REWIND_SCOPE_LABELS,
+  REWIND_SCOPES_IN_ORDER,
+  type ERewindScope,
+  type SummariseReach,
+} from '@dltech/atlas-core'
 import { eventIdOfEntryKey } from '@dltech/atlas-client/transcript'
 import type { RewindKillRow } from '@dltech/atlas-client/session'
 
@@ -27,7 +32,12 @@ export type MessageActionHandlers = {
 export const REWIND_CONFIRM_TITLE = 'Rewind to this message?'
 
 export const REWIND_CONFIRM_DESCRIPTION =
-  'Rewinding stops everything started after this message. Files are left as they are.'
+  'Rewinding stops everything started after this message. Chat only leaves the files as they are.'
+
+export type RewindChoice = { scope: ERewindScope; label: string }
+
+export const rewindChoices = (): readonly RewindChoice[] =>
+  REWIND_SCOPES_IN_ORDER.map((scope) => ({ scope, label: REWIND_SCOPE_LABELS[scope] }))
 
 const KILL_KIND_LABEL: Record<RewindKillRow['kind'], string> = {
   agent: 'Agent',

@@ -59,7 +59,7 @@ describe('SessionHolder crash (F11/F13/F14)', () => {
       check: async () => (await a.events()).some((event) => event.type === 'tool-dispatched'),
     })
     expect(dispatched).toBe(true)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
 
     await crashA(a)
     const b = await claimWith(a, [{ text: 'collected' }])
@@ -70,7 +70,7 @@ describe('SessionHolder crash (F11/F13/F14)', () => {
       attempts: 600,
     })
     expect(settled).toBe(true)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
     const results = (await a.events()).filter((event) => event.type === 'tool-result')
     expect(results.length).toBe(1)
   }, 15_000)

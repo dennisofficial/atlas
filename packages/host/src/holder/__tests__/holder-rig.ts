@@ -54,6 +54,16 @@ export const foldVersionOfViews = (views: readonly PluginViewFold[] | undefined)
 
 export type { RigRuntime, ScriptRef }
 
+const snapshotRuns = new WeakMap<InMemoryDaemon, { count: number }>()
+
+const snapshotRunsOf = (daemon: InMemoryDaemon): { count: number } => {
+  const existing = snapshotRuns.get(daemon)
+  if (existing !== undefined) return existing
+  const created = { count: 0 }
+  snapshotRuns.set(daemon, created)
+  return created
+}
+
 export const THREAD_ID = toThreadId(THREAD)
 
 export type HolderRig = {
@@ -166,12 +176,16 @@ export const makeRig = async (args: {
     }))
   const script: ScriptRef = { current: args.script ?? [{ text: 'ok' }] }
   const runtimes: RigRuntime[] = []
+  const snapshots = snapshotRunsOf(daemon)
   let held: SessionHolder | undefined
   const runtimeFor = makeRuntimeFactory({
     daemon,
     clock,
     script,
     runtimes,
+    onCheckpoint: () => {
+      snapshots.count += 1
+    },
     watchedRepos: args.watchedRepos,
     watchedCheckouts: args.watchedCheckouts,
     runningShells: args.runningShells,
@@ -256,7 +270,7 @@ export const makeRig = async (args: {
     flush: async () => {
       for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 0))
     },
-    runCount: () => daemon.runCount(),
+    runCount: () => daemon.runCount() - snapshots.count,
     events: async () => {
       const out: {
         type: string

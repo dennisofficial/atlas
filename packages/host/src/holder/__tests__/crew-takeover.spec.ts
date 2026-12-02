@@ -358,7 +358,7 @@ describe('a drain with a daemon call outstanding in a sub-agent', () => {
     expect(endingsOf({ events: parent, agentId: childId })).toMatchObject([
       { status: 'finished', prose: CHILD_ANSWER },
     ])
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
 
     const settledChild = await eventsIn({ rig: a, threadId: childId })
     const settledResults = ofType({ events: settledChild, type: 'tool-result' })

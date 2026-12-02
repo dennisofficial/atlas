@@ -22,6 +22,7 @@ import type { SessionRuntime } from './ports'
 import { turnEndDraftsFrom } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
 import type { HeldSessionDeps } from './held-session-deps'
+import { beginTurnCheckpoint } from './turn-checkpoint'
 import type { AppendBody } from './record/append-drafts'
 import type { CheckpointWriter } from './record/checkpoint-writer'
 import { ECheckpointReason } from './record/checkpoint-writer'
@@ -43,12 +44,12 @@ export type TurnLog = {
   }): Promise<Event[]>
   eventCache(): Pick<
     RecordCache,
-    'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince' | 'ready'
+    'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince' | 'ready' | 'loopState'
   >
   checkpoint?(): Pick<CheckpointWriter, 'request'>
 }
 
-type StartedTurn = { turnId: string; recorded: Promise<void> }
+type StartedTurn = { turnId: string; recorded: Promise<void>; newTurn: boolean }
 
 export class HeldTurns {
   private turnAbort: AbortController | undefined
@@ -86,6 +87,7 @@ export class HeldTurns {
       started = this.startTurn({ record: args.record, resume: args.resume })
       turnId = started.turnId
       this.reportTurnStarted()
+      beginTurnCheckpoint({ deps: this.deps, started, drive: args })
       await drainInputBeforeWake({
         sessionId: this.deps.sessionId,
         runtime: args.runtime,
@@ -222,7 +224,7 @@ export class HeldTurns {
 
   private startTurn(args: { record: TurnLog; resume: boolean }): StartedTurn {
     const open = openTurnOfState(args.record.eventCache().hostState())
-    if (open !== null) return { turnId: open.turnId, recorded: Promise.resolve() }
+    if (open !== null) return { turnId: open.turnId, recorded: Promise.resolve(), newTurn: false }
     const turnId = `turn-${String(this.deps.ids.nextEventId())}`
     const recorded = args.record
       .append({
@@ -236,17 +238,15 @@ export class HeldTurns {
           },
         ],
       })
-      .then(
-        () => undefined,
-        (error: unknown) => {
-          this.deps.log?.warn({
-            source: 'holder.turn',
-            message: `recording the start of turn ${turnId} on ${this.deps.sessionId} failed`,
-            ...logFieldsOf({ error }),
-          })
-        },
-      )
-    return { turnId, recorded }
+      .catch((error: unknown): void => {
+        this.deps.log?.warn({
+          source: 'holder.turn',
+          message: `recording the start of turn ${turnId} on ${this.deps.sessionId} failed`,
+          ...logFieldsOf({ error }),
+        })
+      })
+      .then(() => undefined)
+    return { turnId, recorded, newTurn: true }
   }
 
   private async endTurn(args: {

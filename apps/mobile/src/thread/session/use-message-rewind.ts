@@ -1,4 +1,4 @@
-import type { Attachment, RecordEvent } from '@dltech/atlas-core'
+import { ERewindScope, type Attachment, type RecordEvent } from '@dltech/atlas-core'
 import {
   requestRewind,
   rewindKillsOf,
@@ -13,7 +13,7 @@ import { eventIdOfEntryKey } from '@dltech/atlas-client/transcript'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { Alert } from 'react-native'
 
-import { rewindConfirmOf } from '../message-actions'
+import { rewindChoices, rewindConfirmOf } from '../message-actions'
 import type { MessageRow } from '../rows'
 import { sameSet, useStable, useStableCallback } from './stable-values'
 
@@ -23,6 +23,7 @@ const applyRewind = async (args: {
   api: RewindApi
   sessionId: string
   message: RewoundMessage
+  scope: ERewindScope
   pending: RefObject<Pending | undefined>
   onNotice: (notice: string) => void
 }): Promise<void> => {
@@ -33,6 +34,7 @@ const applyRewind = async (args: {
       api: args.api,
       sessionId: args.sessionId,
       toSeq: args.message.toSeq,
+      scope: args.scope,
     })
     if (args.pending.current === waiting) waiting.inboxId = inboxId
   } catch {
@@ -78,11 +80,12 @@ export const useMessageRewind = (args: {
     const confirm = rewindConfirmOf(rewindKillsOf({ events, toSeq: message.toSeq }))
     Alert.alert(confirm.title, confirm.message, [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Rewind',
-        style: 'destructive',
-        onPress: () => void applyRewind({ api, sessionId, message, pending, onNotice }),
-      },
+      ...rewindChoices().map((choice) => ({
+        text: choice.label,
+        ...(choice.scope === ERewindScope.CodeAndChat ? { style: 'destructive' as const } : {}),
+        onPress: () =>
+          void applyRewind({ api, sessionId, message, scope: choice.scope, pending, onNotice }),
+      })),
     ])
   })
 

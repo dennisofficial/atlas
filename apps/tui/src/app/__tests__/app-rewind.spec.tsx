@@ -154,7 +154,7 @@ describe('the rewind drawer', () => {
     }
   }, 30_000)
 
-  test('offers rewind and summarise, since fork was dropped', async () => {
+  test('offers the two rewinds and summarise, since fork was dropped', async () => {
     const mounted = await openSession()
 
     try {
@@ -163,9 +163,10 @@ describe('the rewind drawer', () => {
 
       const frame = await frameShowing({
         setup: mounted.setup,
-        text: 'rewind to here',
+        text: 'rewind code and chat',
         within: WITHIN,
       })
+      expect(frame).toContain('rewind chat only')
       expect(frame).toContain('summarise up to here')
       expect(frame).not.toContain('fork')
     } finally {
@@ -181,7 +182,7 @@ describe('the rewind drawer', () => {
 
       mounted.setup.mockInput.pressArrow('up')
       mounted.setup.mockInput.pressEnter()
-      await frameShowing({ setup: mounted.setup, text: 'rewind to here', within: WITHIN })
+      await frameShowing({ setup: mounted.setup, text: 'rewind code and chat', within: WITHIN })
       mounted.setup.mockInput.pressEnter()
 
       await frameWhen({
@@ -192,7 +193,7 @@ describe('the rewind drawer', () => {
       })
 
       expect(mounted.client()?.calls.runCommand).toEqual([
-        { sessionId: SESSION_ID, name: 'rewind', args: { toSeq: 1 } },
+        { sessionId: SESSION_ID, name: 'rewind', args: { toSeq: 1, scope: 'code-and-chat' } },
       ])
 
       mounted.client()?.pushReset({ sessionId: SESSION_ID })
@@ -221,7 +222,7 @@ describe('the rewind drawer', () => {
 
       mounted.setup.mockInput.pressArrow('up')
       mounted.setup.mockInput.pressEnter()
-      await frameShowing({ setup: mounted.setup, text: 'rewind to here', within: WITHIN })
+      await frameShowing({ setup: mounted.setup, text: 'rewind code and chat', within: WITHIN })
       mounted.setup.mockInput.pressEnter()
 
       await frameWhen({
@@ -276,7 +277,7 @@ describe('the rewind drawer', () => {
 
       mounted.setup.mockInput.pressArrow('up')
       mounted.setup.mockInput.pressEnter()
-      await frameShowing({ setup: mounted.setup, text: 'rewind to here', within: WITHIN })
+      await frameShowing({ setup: mounted.setup, text: 'rewind code and chat', within: WITHIN })
       mounted.setup.mockInput.pressEnter()
 
       await frameWhen({

@@ -2,12 +2,12 @@ export const DAEMON_PORT = 47300
 
 export const DAEMON_PORT_ENV = 'ATLAS_DAEMON_PORT'
 
-export const DAEMON_LINK_PROTOCOL_VERSION = 8
+export const DAEMON_LINK_PROTOCOL_VERSION = 9
 
-export const DAEMON_LINK_PROTOCOL_MIN_VERSION = 8
+export const DAEMON_LINK_PROTOCOL_MIN_VERSION = 9
 
 export const DAEMON_LINK_SCHEMA_HASH =
-  '64ffc1550f4f4224bc84cab170f3e7ba111941bdc174c6d4ac3f61df9b83f687'
+  'aea865f8c8b06f35c833bca35cc7ab1f574ada57dac822f1eb45e5bfaca0ba37'
 
 export const DAEMON_PROTOCOL_HEADER = 'x-atlas-daemon-protocol'
 

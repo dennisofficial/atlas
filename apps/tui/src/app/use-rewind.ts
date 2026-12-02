@@ -20,6 +20,7 @@ import {
   moveSelection,
   openRewind,
   resolve,
+  scopeOfVerb,
   verbsFor,
   type RewindChoice,
   type RewindState,
@@ -100,6 +101,8 @@ export function useRewind(args: {
       }
 
       const point = choice.point
+      const scope = scopeOfVerb(choice.verb)
+      if (scope === undefined) return
       const message =
         point.kind === ERewindPointKind.Said
           ? rewoundMessageOf({ events: latest.current.rawEvents, eventId: point.eventId })
@@ -119,6 +122,7 @@ export function useRewind(args: {
         api: { command: latest.current.api.runCommand },
         sessionId: latest.current.sessionId,
         toSeq: point.seq,
+        scope,
       })
         .then((inboxId) => {
           if (waiting !== null && pending.current === waiting) waiting.inboxId = inboxId

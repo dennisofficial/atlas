@@ -31,6 +31,7 @@ import { inMemoryDaemonToken, type InMemoryDaemon } from '@dltech/atlas-protocol
 import { RemoteCalls } from '../../calls/remote-calls'
 import { WorkspaceGate } from '../../calls/workspace-gate'
 import { scopeDispatchedBootId } from '../../calls/call-scope'
+import { instrumentRigCalls } from './rig-calls'
 import type {
   PrepareResult,
   PrepareStepReporter,
@@ -178,6 +179,7 @@ export const makeRuntimeFactory = (args: {
   trace?: TracePort | undefined
   onPreparedOn?: ((preparedOn: PreparedOn | undefined) => void) | undefined
   eagerPrepare?: boolean | undefined
+  onCheckpoint?: (() => void) | undefined
 }): ((params: {
   sessionId: string
   threadId: ThreadId
@@ -201,12 +203,7 @@ export const makeRuntimeFactory = (args: {
       onFenced: () => {},
     })
     calls.open({ epoch })
-    const ackedScopes: string[] = []
-    const originalAckScope = calls.ackScope.bind(calls)
-    calls.ackScope = async ({ scopeKey, count }) => {
-      await originalAckScope({ scopeKey, count })
-      ackedScopes.push(scopeKey)
-    }
+    const ackedScopes = instrumentRigCalls({ calls, onCheckpoint: args.onCheckpoint })
     const preparePort = args.prepare ?? (async () => ({ ok: true as const }))
     const gate = new WorkspaceGate()
     const attempt = (onStep?: PrepareStepReporter): Promise<PrepareResult> => {

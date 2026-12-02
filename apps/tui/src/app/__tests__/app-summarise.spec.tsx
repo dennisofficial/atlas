@@ -123,7 +123,8 @@ describe('summarising up to a message from the drawer', () => {
       await frameShowing({ setup: mounted.setup, text: 'Rewind', within: WITHIN })
 
       mounted.setup.mockInput.pressEnter()
-      await frameShowing({ setup: mounted.setup, text: 'rewind to here', within: WITHIN })
+      await frameShowing({ setup: mounted.setup, text: 'rewind code and chat', within: WITHIN })
+      mounted.setup.mockInput.pressArrow('down')
       mounted.setup.mockInput.pressArrow('down')
       await frameShowing({ setup: mounted.setup, text: 'summarise up to here', within: WITHIN })
       mounted.setup.mockInput.pressEnter()

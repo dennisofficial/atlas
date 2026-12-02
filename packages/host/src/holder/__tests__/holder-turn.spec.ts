@@ -99,7 +99,7 @@ describe('SessionHolder turn', () => {
     if (result?.type === 'tool-result') {
       expect(result.error).toBeUndefined()
     }
-    expect(rig.daemon.runCount()).toBe(1)
+    expect(rig.runCount()).toBe(1)
     const acked = rig.runtimes.flatMap((runtime) => runtime.ackedScopes)
     expect(acked.includes('call-1')).toBe(true)
   })

@@ -11,10 +11,11 @@ import {
 } from '@dltech/atlas-ui/components/alert-dialog'
 import { Badge } from '@dltech/atlas-ui/components/badge'
 
+import { REWIND_SCOPE_LABELS, REWIND_SCOPES_IN_ORDER, type ERewindScope } from '@dltech/atlas-core'
 import type { RewindKillRow } from '@dltech/atlas-client/session'
 
 export const REWIND_DIALOG_DESCRIPTION =
-  'Rewinding stops everything started after this message. Files are left as they are.'
+  'Rewinding stops everything started after this message. Chat only leaves the files as they are.'
 
 export function RewindKillList({ kills }: { kills: readonly RewindKillRow[] }) {
   return (
@@ -36,16 +37,23 @@ export function RewindKillList({ kills }: { kills: readonly RewindKillRow[] }) {
 export function RewindDialogActions(props: {
   applying: boolean
   onCancel: () => void
-  onConfirm: () => void
+  onConfirm: (scope: ERewindScope) => void
 }) {
   return (
     <>
       <AlertDialogAction variant="outline" disabled={props.applying} onClick={props.onCancel}>
         Cancel
       </AlertDialogAction>
-      <AlertDialogAction variant="destructive" disabled={props.applying} onClick={props.onConfirm}>
-        Rewind
-      </AlertDialogAction>
+      {REWIND_SCOPES_IN_ORDER.map((scope, index) => (
+        <AlertDialogAction
+          key={scope}
+          variant={index === 0 ? 'default' : 'outline'}
+          disabled={props.applying}
+          onClick={() => props.onConfirm(scope)}
+        >
+          {REWIND_SCOPE_LABELS[scope]}
+        </AlertDialogAction>
+      ))}
     </>
   )
 }
@@ -54,7 +62,7 @@ export function RewindDialog(props: {
   pick: { toSeq: number; kills: readonly RewindKillRow[] } | null
   applying: boolean
   onCancel: () => void
-  onConfirm: () => void
+  onConfirm: (scope: ERewindScope) => void
 }) {
   const { pick, applying, onCancel, onConfirm } = props
   const handleOpenChange = (open: boolean) => {

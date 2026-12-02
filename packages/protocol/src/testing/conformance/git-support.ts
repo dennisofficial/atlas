@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { $ } from 'bun'
 import { afterAll } from 'bun:test'
@@ -48,18 +48,50 @@ export const gitOp = (op: 'git.watch' | 'git.unwatch' | 'git.read', repoPath: st
   repoPath,
 })
 
+export const checkpointCreateOp = (args: {
+  repoPath: string
+  ref: string
+  keep: number
+}): CallOp => ({ op: 'git.checkpoint.create', ...args })
+
+export const checkpointListOp = (args: { repoPath: string; prefix: string }): CallOp => ({
+  op: 'git.checkpoint.list',
+  ...args,
+})
+
+export const checkpointRestoreOp = (args: {
+  repoPath: string
+  ref: string
+  backupRef: string
+  keep: number
+}): CallOp => ({ op: 'git.checkpoint.restore', ...args })
+
+export const runCallOp = async (args: { session: DaemonSession; key: string; op: CallOp }) =>
+  await runToEnd({
+    session: args.session,
+    key: args.key,
+    op: args.op,
+    timeoutMs: 15000,
+  })
+
 export const runGitOp = async (args: {
   session: DaemonSession
   key: string
   op: 'git.watch' | 'git.unwatch' | 'git.read'
   repoPath: string
-}) =>
-  await runToEnd({
-    session: args.session,
-    key: args.key,
-    op: gitOp(args.op, args.repoPath),
-    timeoutMs: 15000,
-  })
+}) => await runCallOp({ session: args.session, key: args.key, op: gitOp(args.op, args.repoPath) })
+
+export const gitText = async (args: {
+  repoPath: string
+  argv: readonly string[]
+}): Promise<string> =>
+  (await $`git -C ${args.repoPath} ${args.argv}`.env(gitEnv).quiet().text()).replace(/\n$/, '')
+
+export const writeRepoFile = (args: { repoPath: string; path: string; text: string }): void => {
+  const full = join(args.repoPath, args.path)
+  mkdirSync(dirname(full), { recursive: true })
+  writeFileSync(full, args.text)
+}
 
 export const waitForBranchSet = async (args: {
   session: DaemonSession

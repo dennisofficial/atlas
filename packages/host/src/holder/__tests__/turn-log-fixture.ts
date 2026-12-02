@@ -26,7 +26,10 @@ export const fakeCacheOf = (args: {
   headSeq: number
   queued: string | null
   onReady?: (() => void) | undefined
-}): Pick<RecordCache, 'ready' | 'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince'> => ({
+}): Pick<
+  RecordCache,
+  'ready' | 'windowEvents' | 'hostState' | 'currentHead' | 'queuedSince' | 'loopState'
+> => ({
   ready: async () => args.onReady?.(),
   windowEvents: () => args.events,
   hostState: () =>
@@ -34,6 +37,11 @@ export const fakeCacheOf = (args: {
       state: { ...initialHostState, threadId: args.threadId },
       events: args.events,
     }),
+  loopState: () =>
+    foldHostState({
+      state: { ...initialHostState, threadId: args.threadId },
+      events: args.events,
+    }).loop.state,
   currentHead: () => ({
     seq: args.headSeq,
     hash: '' as ReturnType<RecordCache['currentHead']>['hash'],

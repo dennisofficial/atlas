@@ -30,7 +30,7 @@ describe('SessionHolder daemon ack probe on claim (F9)', () => {
       check: async () => (await a.events()).some((event) => event.type === 'tool-result'),
     })
     expect(resultSaw).toBe(true)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
 
     await a.holder.discard()
     a.presence.lose()
@@ -53,7 +53,7 @@ describe('SessionHolder daemon ack probe on claim (F9)', () => {
       attempts: 200,
     })
     expect(done).toBe(true)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
     const acked = b.runtimes.flatMap((runtime) => runtime.ackedScopes)
     expect(acked.includes('call-1')).toBe(true)
   }, 15_000)

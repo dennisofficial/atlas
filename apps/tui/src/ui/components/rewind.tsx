@@ -30,7 +30,8 @@ const GUTTER_CELLS = 2
 
 export const HEADING = 'Rewind'
 
-export const SUBTITLE = 'Rewind the conversation to an earlier point. Files are left as they are.'
+export const SUBTITLE =
+  'Rewind the conversation to an earlier point, with the code too if you choose.'
 
 const BLANK_MESSAGE = '(blank message)'
 

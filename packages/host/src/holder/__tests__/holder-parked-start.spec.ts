@@ -49,7 +49,7 @@ describe('SessionHolder first turn on a parked sandbox', () => {
     expect(
       beforeGate.some((event) => event.type === 'tool-dispatched' && event.seq > beforeSecondTurn),
     ).toBe(false)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
     expect(b.runtimes.flatMap((runtime) => runtime.ackedScopes)).toEqual([])
 
     gate.resolve()
@@ -58,7 +58,7 @@ describe('SessionHolder first turn on a parked sandbox', () => {
       attempts: 200,
     })
     expect(done).toBe(true)
-    expect(a.daemon.runCount()).toBe(2)
+    expect(a.runCount()).toBe(2)
     const acked = b.runtimes.flatMap((runtime) => runtime.ackedScopes)
     expect(acked.includes('call-1')).toBe(true)
   }, 15_000)

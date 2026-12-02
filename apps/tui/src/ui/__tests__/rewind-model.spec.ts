@@ -27,6 +27,7 @@ import {
   selectedPoint,
   verbConsequence,
   verbsFor,
+  VERB_LABEL,
   type RewindPoint,
   type RewindState,
 } from '../rewind-model'
@@ -180,40 +181,51 @@ describe('the row that changes nothing', () => {
   it('selects no point, offers no verb, and says it costs nothing', () => {
     expect(selectedPoint(current)).toBeNull()
     expect(verbsFor({ state: current })).toEqual([])
-    expect(resolve({ ...current, verb: ERewindVerb.ToHere })).toBeNull()
+    expect(resolve({ ...current, verb: ERewindVerb.CodeAndChat })).toBeNull()
     expect(pointConsequence({ state: current, index: 3 })).toBe(NOTHING_CHANGES)
   })
 })
 
 describe('which verbs a point can offer', () => {
   it('will not summarise up to the oldest point, where there is nothing before it', () => {
-    expect(verbsFor({ state: stateOf({ index: 0 }) })).toEqual([ERewindVerb.ToHere])
+    expect(verbsFor({ state: stateOf({ index: 0 }) })).toEqual([
+      ERewindVerb.CodeAndChat,
+      ERewindVerb.ChatOnly,
+    ])
   })
 
-  it('offers both past the oldest point', () => {
+  it('offers both rewinds past the oldest point, and a summary after it', () => {
     expect(verbsFor({ state: stateOf({ index: 1 }) })).toEqual([
-      ERewindVerb.ToHere,
+      ERewindVerb.CodeAndChat,
+      ERewindVerb.ChatOnly,
       ERewindVerb.SummariseUpTo,
     ])
   })
 
-  it('offers only the rewind on a compaction, which is the row that undoes it', () => {
+  it('offers only the two rewinds on a compaction, which is the row that undoes it', () => {
     expect(verbsFor({ state: stateOf({ points: WATERMARK, index: 0 }) })).toEqual([
-      ERewindVerb.ToHere,
+      ERewindVerb.CodeAndChat,
+      ERewindVerb.ChatOnly,
     ])
   })
 
   it('counts messages, not watermarks, when deciding there is something to summarise', () => {
     expect(verbsFor({ state: stateOf({ points: WATERMARK, index: 1 }) })).toEqual([
-      ERewindVerb.ToHere,
+      ERewindVerb.CodeAndChat,
+      ERewindVerb.ChatOnly,
     ])
+  })
+
+  it('names each rewind the way the other surfaces name it', () => {
+    expect(VERB_LABEL[ERewindVerb.CodeAndChat]).toBe('rewind code and chat')
+    expect(VERB_LABEL[ERewindVerb.ChatOnly]).toBe('rewind chat only')
   })
 })
 
 describe('the two stages', () => {
   it('moves into the verb stage and back out again', () => {
-    const chosen = chooseVerb({ state: opened(), verb: ERewindVerb.ToHere })
-    expect(chosen.verb).toBe(ERewindVerb.ToHere)
+    const chosen = chooseVerb({ state: opened(), verb: ERewindVerb.CodeAndChat })
+    expect(chosen.verb).toBe(ERewindVerb.CodeAndChat)
     expect(chosen.index).toBe(2)
     expect(clearVerb({ state: chosen }).verb).toBeNull()
   })
@@ -224,9 +236,9 @@ describe('the two stages', () => {
   })
 
   it('moves down the verbs, not down the points, and stops at the last on offer', () => {
-    const middle = stateOf({ index: 1, verb: ERewindVerb.ToHere })
+    const middle = stateOf({ index: 1, verb: ERewindVerb.CodeAndChat })
     const moved = moveSelection({ state: middle, delta: 1 })
-    expect(moved.verb).toBe(ERewindVerb.SummariseUpTo)
+    expect(moved.verb).toBe(ERewindVerb.ChatOnly)
     expect(moved.index).toBe(1)
     expect(moveSelection({ state: middle, delta: 9 }).verb).toBe(ERewindVerb.SummariseUpTo)
   })
@@ -251,8 +263,8 @@ describe('how many messages a verb would take', () => {
     })
 
   it('counts what a rewind leaves behind, past the one it hands back', () => {
-    expect(affected({ index: 0, verb: ERewindVerb.ToHere })).toBe(2)
-    expect(affected({ index: 2, verb: ERewindVerb.ToHere })).toBe(0)
+    expect(affected({ index: 0, verb: ERewindVerb.CodeAndChat })).toBe(2)
+    expect(affected({ index: 2, verb: ERewindVerb.CodeAndChat })).toBe(0)
   })
 
   it('counts the messages before the point for a summary', () => {
@@ -260,7 +272,7 @@ describe('how many messages a verb would take', () => {
   })
 
   it('does not count a compaction watermark as a message', () => {
-    expect(affected({ points: AROUND, index: 0, verb: ERewindVerb.ToHere })).toBe(1)
+    expect(affected({ points: AROUND, index: 0, verb: ERewindVerb.CodeAndChat })).toBe(1)
   })
 })
 
@@ -293,7 +305,7 @@ describe('what a row says it will cost', () => {
 describe('what a verb says it will do', () => {
   it('names the composer for a rewind and says a summary deletes rows', () => {
     const state = stateOf({ index: 1 })
-    expect(verbConsequence({ state, verb: ERewindVerb.ToHere })).toContain(
+    expect(verbConsequence({ state, verb: ERewindVerb.CodeAndChat })).toContain(
       'returns to the composer',
     )
     expect(verbConsequence({ state, verb: ERewindVerb.SummariseUpTo })).toContain(
@@ -305,7 +317,7 @@ describe('what a verb says it will do', () => {
     expect(
       verbConsequence({
         state: stateOf({ points: WATERMARK, index: 0 }),
-        verb: ERewindVerb.ToHere,
+        verb: ERewindVerb.CodeAndChat,
       }),
     ).toBe('the compaction is undone and 1 later message and every reply are deleted')
   })

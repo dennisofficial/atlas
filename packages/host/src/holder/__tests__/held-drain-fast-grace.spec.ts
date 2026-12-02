@@ -203,7 +203,7 @@ describe('draining past the fast model grace', () => {
     await a.post('first')
     await a.wake()
     expect(await flushUntil({ check: () => model.started >= 2 })).toBe(true)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
 
     expect(await drainWithinGrace({ rig: a, whileDraining: () => a.post('second') })).toEqual({
       handedBack: true,
@@ -232,7 +232,7 @@ describe('draining past the fast model grace', () => {
     ])
     expect(events.filter((event) => event.type === 'tool-dispatched')).toHaveLength(1)
     expect(events.filter((event) => event.type === 'tool-result')).toHaveLength(1)
-    expect(a.daemon.runCount()).toBe(1)
+    expect(a.runCount()).toBe(1)
   }, 25_000)
 
   it('hands back after 1s with a child stream unsettled, cutting it as a handoff reply', async () => {
