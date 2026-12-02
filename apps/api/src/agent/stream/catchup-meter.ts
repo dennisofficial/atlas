@@ -30,6 +30,7 @@ export type CatchupMeterArgs = {
   skippedEvents?: number | undefined
   unreadableBase?: number | undefined
   hadCursor: boolean
+  viewKeyMatch: boolean | undefined
   startedAt: number
   now: () => number
   analytics: ProductAnalytics | undefined
@@ -114,6 +115,7 @@ export class CatchupMeter {
         skipped_events: this.args.skippedEvents ?? 0,
         unreadable_base: this.args.unreadableBase ?? 0,
         had_cursor: this.args.hadCursor,
+        view_key_match: this.args.viewKeyMatch ?? null,
         reset_reason: this.resetReason ?? null,
         client: this.args.client,
         main_thread: this.args.mainThread,

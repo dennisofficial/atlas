@@ -42,7 +42,7 @@ export const previewTunnelStatusSchema = z
     upAt: z.string().min(1).optional(),
     lastError: z.string().optional(),
     tail: z.string(),
-    lastRedial: previewTunnelRedialSchema.optional(),
+    recentRedial: previewTunnelRedialSchema.optional(),
   })
   .strict()
 

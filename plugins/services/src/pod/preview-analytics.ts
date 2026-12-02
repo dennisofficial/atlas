@@ -32,13 +32,13 @@ export const capturePreviewRedial = (args: {
   remember(redial.id)
 }
 
-export const captureLastPreviewRedial = async (ctx: PluginPodContext): Promise<void> => {
+export const captureRecentPreviewRedial = async (ctx: PluginPodContext): Promise<void> => {
   try {
     const result = await ctx.call({ op: 'previews.status' })
     if (result.status !== ECallStatus.Ok || result.op !== 'previews.status') return
-    if (result.value.lastRedial === undefined) return
-    capturePreviewRedial({ ctx, redial: result.value.lastRedial })
+    if (result.value.recentRedial === undefined) return
+    capturePreviewRedial({ ctx, redial: result.value.recentRedial })
   } catch (error) {
-    ctx.log(`services: reading the last preview redial failed: ${String(error)}`)
+    ctx.log(`services: reading the recent preview redial failed: ${String(error)}`)
   }
 }

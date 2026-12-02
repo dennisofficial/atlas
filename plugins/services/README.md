@@ -13,10 +13,10 @@ its roster and its preview URLs.
   ensures its one tunnel runs (`previews.ensure`).
 - The resume of declared services after the daemon restarts the pod.
 - Sub-agent starts are mirrored to the main thread for the Services panel with the owning `agentId`. Only the starting sub-agent receives its ending notice; the main thread records the ending without a notice and does not resume that declared service.
-- `preview_tunnel_redial` product analytics from daemon redials, including the last redial retained
-  while no host was linked. The hook deduplicates direct and retained delivery by redial id within
-  a plugin context, and carries `redial_id` for correlation across holder changes. It writes no
-  transcript event or notice.
+- `preview_tunnel_redial` product analytics from daemon redials, including a redial the daemon
+  retains for five minutes while no host was linked. The hook deduplicates direct and retained
+  delivery by redial id within the API process, and carries `redial_id` for correlation across
+  holder changes. It writes no transcript event or notice.
 - The `services.lifecycle` prompt fragment, which also tells the agent to start a long-running
   process by its declared name, to add a declaration when the project has none, and never to hold a
   server alive from bash.

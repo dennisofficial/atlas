@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import type { PreviewTunnelRedial } from '@dltech/atlas-protocol'
 
-import { TunnelSupervisor } from '../tunnel-supervisor'
+import { REDIAL_RETAINED_MS, TunnelSupervisor } from '../tunnel-supervisor'
 
 const HEARTBEAT_MS = 10
 
@@ -91,7 +91,17 @@ describe('tunnel freeze detection', () => {
       registerMs: 0,
       ok: true,
     })
-    expect(supervisor.status().lastRedial).toEqual(redials[0])
+    expect(supervisor.status().recentRedial).toEqual(redials[0])
+  })
+
+  it('stops retaining a redial for later hosts once it is older than the retention window', async () => {
+    await supervisor.start('token')
+    advanceClocks({ wallDeltaMs: 16_000, monotonicDeltaMs: 1_000 })
+    await waitForRedial(supervisor)
+    advanceClocks({ wallDeltaMs: 0, monotonicDeltaMs: REDIAL_RETAINED_MS })
+    expect(supervisor.status().recentRedial).toEqual(redials[0])
+    advanceClocks({ wallDeltaMs: 0, monotonicDeltaMs: 1 })
+    expect(supervisor.status().recentRedial).toBeUndefined()
   })
 
   it('redials without waiting for a frozen cloudflared that ignores SIGTERM', async () => {
@@ -150,7 +160,7 @@ describe('tunnel freeze detection', () => {
     }
     expect(redials).toHaveLength(1)
     expect(redials[0]).toMatchObject({ reason: 'freeze', ok: false })
-    expect(supervisor.status().lastRedial).toEqual(redials[0])
+    expect(supervisor.status().recentRedial).toEqual(redials[0])
   })
 
   it('leaves a six-second event-loop stall alone when both clocks advance equally', async () => {

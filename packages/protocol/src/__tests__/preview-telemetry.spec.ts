@@ -21,9 +21,9 @@ describe('preview tunnel telemetry', () => {
   it('retains the last redial in status and accepts status from an older daemon', () => {
     const status = { state: 'up', restarts: 1, tail: '' } as const
     expect(previewTunnelStatusSchema.parse(status)).toEqual(status)
-    expect(previewTunnelStatusSchema.parse({ ...status, lastRedial: redial })).toEqual({
+    expect(previewTunnelStatusSchema.parse({ ...status, recentRedial: redial })).toEqual({
       ...status,
-      lastRedial: redial,
+      recentRedial: redial,
     })
   })
 
