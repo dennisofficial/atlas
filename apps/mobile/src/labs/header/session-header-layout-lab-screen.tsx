@@ -2,8 +2,11 @@ import { ETextRole, ETextTone, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { ScrollView, StyleSheet, View } from 'react-native'
 
+import type { TBarRoom } from '../../navigation/bar-room'
+import { fittedTitleWidthOf } from '../../navigation/header-leading'
+import { useBarRoom } from '../../navigation/use-bar-room'
 import { type ISelectOption, SelectRows } from '../../settings/select-rows'
-import { Section } from '../../settings/settings-parts'
+import { Row, Section } from '../../settings/settings-parts'
 import {
   ESessionHeaderLayout,
   sessionHeaderLayoutOf,
@@ -19,10 +22,14 @@ const LABELS: Record<ESessionHeaderLayout, string> = {
 }
 
 const DETAILS: Record<ESessionHeaderLayout, string> = {
-  [ESessionHeaderLayout.Native]: 'Sessions is its own bar button, the pill fits the title.',
-  [ESessionHeaderLayout.Inline]: 'Sessions leads a pill that fits the title.',
-  [ESessionHeaderLayout.Stretched]: 'Sessions leads a pill that fills the bar.',
-  [ESessionHeaderLayout.Measured]: 'The pill is measured against the bar.',
+  [ESessionHeaderLayout.Native]:
+    "Centred in UIKit's title slot, with Sessions as its own button, so it can sit under the status cluster.",
+  [ESessionHeaderLayout.Inline]:
+    "Centred in UIKit's title slot, with Sessions inside the pill, so it can sit under the status cluster.",
+  [ESessionHeaderLayout.Stretched]:
+    "Centred in UIKit's title slot and filling the title box, so it can run under the status cluster.",
+  [ESessionHeaderLayout.Measured]:
+    'Laid out from the leading edge and sized from the reported room, so it ends before the status cluster.',
 }
 
 const OPTIONS: readonly ISelectOption[] = sessionHeaderLayouts.map((layout) => ({
@@ -31,9 +38,38 @@ const OPTIONS: readonly ISelectOption[] = sessionHeaderLayouts.map((layout) => (
   detail: DETAILS[layout],
 }))
 
+const ROOM_NOTE =
+  'Every header that reports updates these numbers, this screen included, so they show the bar the last header sat in. A trailing occlusion of 0 means the bar did not report the status cluster.'
+
+const RoomRows = ({ room }: { room: TBarRoom | null }) => {
+  if (room === null)
+    return (
+      <Section title="Last reported bar room">
+        <Row label="bar room" value="no bar has reported yet" />
+      </Section>
+    )
+  return (
+    <Section title="Last reported bar room">
+      <Row label="bar width" value={String(room.barWidth)} mono />
+      <Row label="leading margin" value={String(room.leading)} mono />
+      <Row label="trailing margin" value={String(room.trailing)} mono />
+      <Row label="safe leading" value={String(room.safeLeading)} mono />
+      <Row label="safe trailing" value={String(room.safeTrailing)} mono />
+      <Row label="occluded leading" value={String(room.occludedLeading)} mono />
+      <Row label="occluded trailing" value={String(room.occludedTrailing)} mono />
+      <Row
+        label="measured pill width"
+        value={String(fittedTitleWidthOf({ room, buttons: 1 }))}
+        mono
+      />
+    </Section>
+  )
+}
+
 export const SessionHeaderLayoutLabScreen = () => {
   const theme = useTheme()
   const { layout, setLayout } = useSessionHeaderLayout()
+  const room = useBarRoom()
 
   const handleChange = (value: string) => setLayout(sessionHeaderLayoutOf(value))
 
@@ -54,6 +90,10 @@ export const SessionHeaderLayoutLabScreen = () => {
         </Section>
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
           Moving between Measured and the other layouts can need leaving and reopening the session.
+        </Text>
+        <RoomRows room={room} />
+        <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+          {ROOM_NOTE}
         </Text>
       </ScrollView>
     </View>

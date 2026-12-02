@@ -10,9 +10,9 @@ import {
 } from '../session-header-layout'
 
 describe('createSessionHeaderLayoutStore', () => {
-  it('starts on the stretched layout', () => {
+  it('starts on the measured layout', () => {
     expect(createSessionHeaderLayoutStore({ kv: memorySyncKv() }).get()).toBe(
-      ESessionHeaderLayout.Stretched,
+      ESessionHeaderLayout.Measured,
     )
   })
 
@@ -22,10 +22,10 @@ describe('createSessionHeaderLayoutStore', () => {
     expect(createSessionHeaderLayoutStore({ kv }).get()).toBe(ESessionHeaderLayout.Measured)
   })
 
-  it('reads an unknown stored value as the stretched layout', () => {
+  it('reads an unknown stored value as the measured layout', () => {
     const kv = memorySyncKv()
     kv.set({ key: SESSION_HEADER_LAYOUT_KEY, value: 'sideways' })
-    expect(createSessionHeaderLayoutStore({ kv }).get()).toBe(ESessionHeaderLayout.Stretched)
+    expect(createSessionHeaderLayoutStore({ kv }).get()).toBe(ESessionHeaderLayout.Measured)
   })
 
   it('notifies subscribers that a layout changed', () => {
@@ -52,7 +52,7 @@ describe('sessionHeaderLayoutOf', () => {
     for (const layout of sessionHeaderLayouts) expect(sessionHeaderLayoutOf(layout)).toBe(layout)
   })
 
-  it('reads nothing stored as the stretched layout', () => {
-    expect(sessionHeaderLayoutOf(null)).toBe(ESessionHeaderLayout.Stretched)
+  it('reads nothing stored as the measured layout', () => {
+    expect(sessionHeaderLayoutOf(null)).toBe(ESessionHeaderLayout.Measured)
   })
 })

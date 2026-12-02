@@ -144,6 +144,7 @@ describe('sessionHeaderOptionsOf Measured', () => {
     expect(props.barWidth).toBe(BAR_WIDTH)
     expect(props.buttons).toBe(1)
     expect(props.glassTitle).toBe(true)
+    expect(props.safeStart).toBe(true)
   })
 
   it('carries the Sessions lead and the session title in the fitted title', () => {

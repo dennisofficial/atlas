@@ -15,7 +15,7 @@ export const sessionHeaderLayouts = Object.values(ESessionHeaderLayout)
 
 const layoutSchema = z.enum(ESessionHeaderLayout)
 
-const DEFAULT_LAYOUT = ESessionHeaderLayout.Stretched
+const DEFAULT_LAYOUT = ESessionHeaderLayout.Measured
 
 export const sessionHeaderLayoutOf = (raw: string | null): ESessionHeaderLayout => {
   if (raw === null) return DEFAULT_LAYOUT
