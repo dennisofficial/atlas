@@ -115,6 +115,7 @@ import { sessionBucketCountsIn } from './postgres-session-buckets'
 import { podPeersPlacedIn, podSessionsPlacedIn } from './postgres-peers'
 import {
   clearPodParkIn,
+  clearSandboxStatusReasonIn,
   clearTitleFromIn,
   createSessionIn,
   failPodParkIn,
@@ -255,6 +256,10 @@ export class PostgresTx implements ControlTx {
 
   async setSandboxStatus(params: Parameters<ControlTx['setSandboxStatus']>[0]) {
     return setSandboxStatusIn({ tx: this.tx, ...params })
+  }
+
+  async clearSandboxStatusReason(params: Parameters<ControlTx['clearSandboxStatusReason']>[0]) {
+    return clearSandboxStatusReasonIn({ tx: this.tx, ...params })
   }
 
   async parkPod(params: Parameters<ControlTx['parkPod']>[0]) {

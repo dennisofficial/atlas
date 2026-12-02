@@ -48,6 +48,17 @@ export const setSandboxStatusIn = (params: {
   return row.sessionId
 }
 
+export const clearSandboxStatusReasonIn = (params: {
+  state: State
+  sessionId: string
+}): boolean => {
+  const row = params.state.sessions.get(params.sessionId)
+  if (row === undefined) return false
+  if (row.sandboxStatusReason === null) return false
+  row.sandboxStatusReason = null
+  return true
+}
+
 export const setSessionPodDesiredIn = (params: {
   state: State
   sessionId: string

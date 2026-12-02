@@ -123,7 +123,12 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
             {powerFailureTextOf(section.powerError)}
           </Text>
         )}
-        {power.message === undefined ? null : (
+        {section.powerFailure === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
+            {section.powerFailure}
+          </Text>
+        )}
+        {power.message === undefined || section.powerFailure !== undefined ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
             {power.message}
           </Text>

@@ -198,6 +198,23 @@ describe('PodPaneSection', () => {
     expect(html).toContain('disabled')
   })
 
+  it('shows a failed start with an enabled Retry that wakes the pod', async () => {
+    const onStart = mock(() => undefined)
+    const unmount = await mount(
+      sectionOf({
+        state: EPodState.Failed,
+        series: [],
+        powerFailure: 'The operation timed out before the instance was ready. Your files are safe.',
+        onStart,
+      }),
+    )
+    expect(document.body.textContent).toContain('start this pod')
+    expect(document.body.textContent).toContain('Your files are safe.')
+    await click(document.querySelector('[aria-label="Retry"]'))
+    expect(onStart).toHaveBeenCalledTimes(1)
+    await unmount()
+  })
+
   it('reads Stopping… while the server stops the pod', () => {
     const html = renderToStaticMarkup(sectionOf({ powerPhase: EPodPowerPhase.Stopping }))
     expect(html).toContain('Stopping…')

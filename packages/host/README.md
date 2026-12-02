@@ -66,11 +66,14 @@ only what it can rebuild or drop.
   `cloudSettingsChangedBy`, before the tool result returns, for the main agent and for a sub-agent alike; a
   sub-agent's facts land on the parent thread, which owns the session's record.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
-  `sleptForMs()` and `lastWake()` as an `ELastWake`). The turn reads whether a wake is in flight from
+  `sleptForMs()`, `lastWake()` as an `ELastWake`, and `wakeStartedAtMs()`, the wall-clock instant the
+  current wake attempt began). The turn reads whether a wake is in flight from
   `workspaceGate` alone, starts the model without waiting for it, and fails the turn when the wake
   fails; the watch names the provider, the instance and the sleep length, and says whether the wake
   call or the setup after it failed (`stage` on `sandbox-wake-ended`). A failed wake records
-  `inboxHead`, which holds the messages up to it until a newer message arrives.
+  `inboxHead`, which holds the messages up to it until a newer message arrives. The wake card, the
+  wait hint and the failure report count from `wakeStartedAtMs()` when it is set, so a turn that
+  joins a wake already in flight shows the provider's wait, not its own.
 - `PodCalls`, `PodCallOutcome`: invoke an op on a held session, or listen to its frames.
 - `podControlOf(...)`: the control-plane client that a plugin's `PodControl` reaches.
 - `SessionRuntime.classifier`, `SessionRuntime.classifierStatus`: the core `ClassifierPort` of a

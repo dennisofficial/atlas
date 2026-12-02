@@ -13,6 +13,7 @@ const idle: DrainSnapshot = {
   bookkeepingPending: false,
   workspace: EWorkspaceState.Prepared,
   retryPending: false,
+  wakeRetryPending: false,
 }
 
 const cases: { name: string; snapshot: DrainSnapshot; wantsHolder: boolean }[] = [
@@ -60,6 +61,16 @@ const cases: { name: string; snapshot: DrainSnapshot; wantsHolder: boolean }[] =
   {
     name: 'a failed workspace with a newer message asks for a holder',
     snapshot: { ...idle, workspace: EWorkspaceState.Failed, retryPending: true },
+    wantsHolder: true,
+  },
+  {
+    name: 'a wake retry on a prepared session asks for a holder',
+    snapshot: { ...idle, wakeRetryPending: true },
+    wantsHolder: true,
+  },
+  {
+    name: 'a parked session with a wake retry asks for a holder',
+    snapshot: { ...idle, parked: true, wakeRetryPending: true },
     wantsHolder: true,
   },
   {

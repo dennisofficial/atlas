@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { PG_CHANGE_CHANNEL } from '@dltech/atlas-protocol'
 import type { Db } from '@dltech/atlas-db'
 
 import { agent37InstanceIdsOf } from '../agent37-instance-store'
@@ -9,6 +10,7 @@ type Row = {
   sandboxInstanceId: string | null
   sandboxStatus: string | null
   sandboxStatusAt: Date | null
+  sandboxStatusReason: string | null
 }
 
 type Predicate = (row: Row) => boolean
@@ -50,25 +52,49 @@ const matcherOf = (filter: Filter): Predicate =>
         (filter.id === undefined || row.id === filter.id) &&
         (filter.podSessionId === undefined || row.podSessionId === filter.podSessionId)
 
-const fakeDb = (args: { rows: Row[]; beforeUpdate?: (rows: Row[]) => void }): Db => {
+type Announcement = { channel: string; payload: string }
+
+type Statement = { text: string; values: unknown[] }
+
+const sqlOf = (
+  strings: TemplateStringsArray,
+  ...values: unknown[]
+): { returnsRow: () => { build: () => Statement } } => ({
+  returnsRow: () => ({ build: () => ({ text: strings.join('?'), values }) }),
+})
+
+const fakeDb = (args: {
+  rows: Row[]
+  beforeUpdate?: (rows: Row[]) => void
+  announcements?: Announcement[]
+}): Db => {
   const first = async (filter: { id?: string; podSessionId?: string }): Promise<Row | null> =>
     args.rows.find(matcherOf(filter)) ?? null
-  return {
-    orm: {
-      public: {
-        Session: {
-          first,
-          where: (filter: Filter) => ({
-            updateAndCount: async (values: Partial<Row>) => {
-              args.beforeUpdate?.(args.rows)
-              const matched = args.rows.filter(matcherOf(filter)).slice(0, 1)
-              for (const row of matched) Object.assign(row, values)
-              return matched.length
-            },
-          }),
-        },
+  const session = {
+    first,
+    where: (filter: Filter) => ({
+      updateAndCount: async (values: Partial<Row>) => {
+        args.beforeUpdate?.(args.rows)
+        const matched = args.rows.filter(matcherOf(filter)).slice(0, 1)
+        for (const row of matched) Object.assign(row, values)
+        return matched.length
       },
+    }),
+  }
+  const tx = {
+    orm: { public: { Session: session } },
+    raw: { sql: sqlOf },
+    query: async (statement: Statement) => {
+      args.announcements?.push({
+        channel: String(statement.values[0]),
+        payload: String(statement.values[1]),
+      })
+      return [{ sent: '' }]
     },
+  }
+  return {
+    orm: { public: { Session: session } },
+    transaction: async (run: (inner: typeof tx) => Promise<unknown>) => run(tx),
   } as unknown as Db
 }
 
@@ -78,6 +104,7 @@ const rowOf = (overrides: Partial<Row> = {}): Row => ({
   sandboxInstanceId: null,
   sandboxStatus: null,
   sandboxStatusAt: null,
+  sandboxStatusReason: null,
   ...overrides,
 })
 
@@ -152,6 +179,79 @@ describe('agent37 seeded status', () => {
     expect(row.sandboxStatus).toBe('sleeping')
   })
 
+  it('announces the row id once when the seed writes the status', async () => {
+    const row = rowOf()
+    const announcements: Announcement[] = []
+    const ids = agent37InstanceIdsOf(fakeDb({ rows: [row], announcements }))
+
+    await ids.seedStatus({
+      podSessionId: 'session-1',
+      status: 'running',
+      at: '2026-11-21T10:00:00.000Z',
+    })
+
+    expect(announcements).toEqual([
+      { channel: PG_CHANGE_CHANNEL, payload: JSON.stringify({ sessionId: 'session-1' }) },
+    ])
+  })
+
+  it('announces the row id rather than the pod id a resumed session reports', async () => {
+    const row = rowOf({ podSessionId: 'pod-1' })
+    const announcements: Announcement[] = []
+    const ids = agent37InstanceIdsOf(fakeDb({ rows: [row], announcements }))
+
+    await ids.seedStatus({
+      podSessionId: 'pod-1',
+      status: 'running',
+      at: '2026-11-21T10:00:00.000Z',
+    })
+
+    expect(announcements.map((announcement) => JSON.parse(announcement.payload))).toEqual([
+      { sessionId: 'session-1' },
+    ])
+  })
+
+  it('announces nothing when the guard rejects the seed', async () => {
+    const row = rowOf({
+      sandboxStatus: 'sleeping',
+      sandboxStatusAt: new Date('2026-11-21T10:00:05.000Z'),
+    })
+    const announcements: Announcement[] = []
+    const ids = agent37InstanceIdsOf(fakeDb({ rows: [row], announcements }))
+
+    await ids.seedStatus({
+      podSessionId: 'session-1',
+      status: 'running',
+      at: '2026-11-21T10:00:00.000Z',
+    })
+
+    expect(announcements).toEqual([])
+  })
+
+  it('writes the reason a failed start carries, and clears it on the running seed', async () => {
+    const row = rowOf()
+    const ids = agent37InstanceIdsOf(fakeDb({ rows: [row] }))
+
+    await ids.seedStatus({
+      podSessionId: 'session-1',
+      status: 'waking',
+      at: '2026-11-21T10:00:00.000Z',
+      reason: 'The operation timed out before the instance was ready.',
+    })
+
+    expect(row.sandboxStatus).toBe('waking')
+    expect(row.sandboxStatusReason).toBe('The operation timed out before the instance was ready.')
+
+    await ids.seedStatus({
+      podSessionId: 'session-1',
+      status: 'running',
+      at: '2026-11-21T10:00:01.000Z',
+    })
+
+    expect(row.sandboxStatus).toBe('running')
+    expect(row.sandboxStatusReason).toBeNull()
+  })
+
   it('keeps a webhook that landed while the seed was reading the row', async () => {
     const row = rowOf({
       sandboxStatus: 'provisioning',
@@ -175,5 +275,35 @@ describe('agent37 seeded status', () => {
 
     expect(row.sandboxStatus).toBe('running')
     expect(row.sandboxStatusAt).toEqual(new Date('2026-11-21T10:00:01.000Z'))
+  })
+
+  it('leaves a running write that landed after the failing read started', async () => {
+    const row = rowOf({
+      sandboxStatus: 'waking',
+      sandboxStatusAt: new Date('2026-11-21T10:00:00.000Z'),
+    })
+    const announcements: Announcement[] = []
+    const ids = agent37InstanceIdsOf(
+      fakeDb({
+        rows: [row],
+        announcements,
+        beforeUpdate: () => {
+          row.sandboxStatus = 'running'
+          row.sandboxStatusAt = new Date('2026-11-21T10:00:00.900Z')
+          row.sandboxStatusReason = null
+        },
+      }),
+    )
+
+    await ids.seedStatus({
+      podSessionId: 'session-1',
+      status: 'waking',
+      at: '2026-11-21T10:00:00.500Z',
+      reason: 'The operation timed out before the instance was ready.',
+    })
+
+    expect(row.sandboxStatus).toBe('running')
+    expect(row.sandboxStatusReason).toBeNull()
+    expect(announcements).toEqual([])
   })
 })

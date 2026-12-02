@@ -3,6 +3,7 @@ import {
   INBOX_KIND_EVENT,
   INBOX_KIND_RECORD,
   INBOX_KIND_STOP,
+  INBOX_KIND_WAKE_RETRY,
   inboxEventOf,
   isTurnTaking,
   type PodResizeNotice,
@@ -93,7 +94,10 @@ export const isQuietNotice = (entry: InboxEntry): boolean => {
   return read.ok && !holdsEnding(read.event) && !isTurnTaking(read.event)
 }
 
-export const takesTurnEntry = (entry: InboxEntry): boolean => !isQuietNotice(entry)
+export const isWakeRetryEntry = (entry: InboxEntry): boolean => entry.kind === INBOX_KIND_WAKE_RETRY
+
+export const takesTurnEntry = (entry: InboxEntry): boolean =>
+  !isQuietNotice(entry) && !isWakeRetryEntry(entry)
 
 export const waitingInputIdsOf = (args: {
   ids: readonly number[]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { chipLabel, EPodState } from '../pod-status'
+import { canResize, chipLabel, EPodState } from '../pod-status'
 
 describe('chipLabel', () => {
   it('names the state when the provider declared one', () => {
@@ -16,5 +16,10 @@ describe('chipLabel', () => {
     expect(
       chipLabel({ state: EPodState.Running, label: 'Running', phase: 'failed', vcpus: 4 }),
     ).toBe('Resize failed')
+  })
+
+  it('names a failed start and refuses a resize while it is failed', () => {
+    expect(chipLabel({ state: EPodState.Failed, vcpus: 4 })).toBe('Failed')
+    expect(canResize(EPodState.Failed)).toBe(false)
   })
 })

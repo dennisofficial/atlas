@@ -16,6 +16,7 @@ import type { HeldTurns } from './held-turns'
 import { preloadModelContext } from './context-preload'
 import { startHeldTurn } from './held-turn-start'
 import { isResizeEntry } from './held-inbox'
+import { retryFailedWorkspace, settleWakeRetries } from './held-wake-retry'
 import { handleResizeEntries, reconcileResizeGate } from './held-resize'
 import { ETakeoverLap, type TakeOverFirstStep } from './held-takeover'
 import { consumeStops } from './held-wait'
@@ -37,6 +38,7 @@ export class HeldActions {
   private staged: (() => Promise<readonly InboxEntry[] | undefined>) | undefined
   private commands: ((entries: readonly InboxEntry[]) => Promise<boolean>) | undefined
   private retryChild: ((agentId: string) => Promise<boolean>) | undefined
+  private settleRetries: ((entries: readonly InboxEntry[]) => Promise<void>) | undefined
   private drainInput: DrainInput | undefined
 
   constructor(
@@ -61,11 +63,13 @@ export class HeldActions {
     logStaged: () => Promise<readonly InboxEntry[] | undefined>
     runCommands: (entries: readonly InboxEntry[]) => Promise<boolean>
     retryChild: (agentId: string) => Promise<boolean>
+    settleWakeRetries: (entries: readonly InboxEntry[]) => Promise<void>
     drainInput: DrainInput
   }): void {
     this.staged = args.logStaged
     this.commands = commandRunnerOf({ run: args.runCommands, observation: this.args.observation })
     this.retryChild = args.retryChild
+    this.settleRetries = args.settleWakeRetries
     this.drainInput = args.drainInput
   }
 
@@ -96,20 +100,19 @@ export class HeldActions {
     const waiting = { promptWaiting: snapshot.promptWaiting, preparedBefore, queuedAt }
     if (action === EHeldAction.StartTurn) preloadModelContext(this.args.record()?.eventCache())
     reconcileResizeGate({ record: this.args.record(), runtime: this.args.runtime() })
-    if (
-      await handleResizeEntries({
-        entries,
-        record: this.args.record(),
-        calls: this.args.runtime()?.remoteCalls,
-        runId: () => this.args.deps.ids.nextRunId(),
-      })
-    ) {
-      return this.reconciled()
-    }
+    if (await this.resized(entries)) return this.reconciled()
     if (action === EHeldAction.AbortTurn) {
       this.args.observation()?.invalidateRelease()
       return this.stopTurn()
     }
+    const pending = snapshot.wakeRetryPending
+    const retries = {
+      pending,
+      settle: this.settleRetries,
+      held: this.args,
+      threadId: args.threadId,
+    }
+    if (await settleWakeRetries({ action, entries, ...retries })) return this.reconciled()
     if (
       action !== EHeldAction.StartTurn &&
       (await this.settleStagedResize(await this.staged?.()))
@@ -171,14 +174,18 @@ export class HeldActions {
   private async settleStagedResize(entries: readonly InboxEntry[] | undefined): Promise<boolean> {
     const resized = entries?.filter(isResizeEntry) ?? []
     if (resized.length === 0) return false
-    const handled = await handleResizeEntries({
-      entries: resized,
+    const handled = await this.resized(resized)
+    if (handled) this.reconciled()
+    return handled
+  }
+
+  private resized(entries: readonly InboxEntry[]): Promise<boolean> {
+    return handleResizeEntries({
+      entries,
       record: this.args.record(),
       calls: this.args.runtime()?.remoteCalls,
       runId: () => this.args.deps.ids.nextRunId(),
     })
-    if (handled) this.reconciled()
-    return handled
   }
 
   private reconciled(): void {
@@ -266,7 +273,9 @@ export class HeldActions {
     }
     this.args.takeOverFirstStep({ action: EFirstAction.Turn, ...args.waiting })
     this.resumeAfterSeq = record.eventCache().currentHead().seq ?? this.resumeAfterSeq
-    if (args.waiting.preparedBefore && this.startedTurn) this.retryWake(args.threadId)
+    if (args.waiting.preparedBefore && this.startedTurn) {
+      retryFailedWorkspace({ held: this.args, threadId: args.threadId })
+    }
     this.startedTurn = true
     startHeldTurn({
       deps,
@@ -287,14 +296,5 @@ export class HeldActions {
       onFault: () => ending.finish(EHeldOutcome.Faulted),
       onSettled: () => this.args.request(),
     })
-  }
-
-  private retryWake(threadId: ThreadId): void {
-    const runtime = this.args.runtime()
-    const record = this.args.record()
-    if (runtime?.workspaceGate?.settled !== 'failed') return
-    const attempt = runtime.prepare()
-    void attempt.catch(() => undefined)
-    if (record !== undefined) this.args.prepare.followWorkspace({ record, threadId, attempt })
   }
 }

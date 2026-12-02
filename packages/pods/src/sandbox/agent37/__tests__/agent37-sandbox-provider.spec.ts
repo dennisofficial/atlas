@@ -130,7 +130,12 @@ const providerOf = (args: {
   stored?: string | null
 }) => {
   const remembered: Array<{ podSessionId: string; instanceId: string }> = []
-  const seeded: Array<{ podSessionId: string; status: Agent37Status; at: string }> = []
+  const seeded: Array<{
+    podSessionId: string
+    status: Agent37Status
+    at: string
+    reason?: string | undefined
+  }> = []
   let stored = args.stored ?? null
   const provider = new Agent37SandboxProvider({
     env: ENV,
@@ -288,6 +293,34 @@ describe('Agent37SandboxProvider.wake', () => {
     }
   })
 
+  it('fails at once on a waking instance Agent37 gave up on, and records why', async () => {
+    const { bundle: b, cleanup } = bundle()
+    const reason = {
+      code: 'timeout',
+      message: 'The operation timed out before the instance was ready.',
+      operation: 'start',
+    }
+    const { client, started, updated } = fakeClient({
+      version: 'unused',
+      get: async ({ id }) => ({ id, status: 'waking', url: '', status_reason: reason }),
+    })
+    const { provider, seeded } = providerOf({ client, bundlePath: b.path, stored: 'inst-9' })
+    try {
+      const waking = provider.wake({ target: TARGET, signal: new AbortController().signal })
+
+      await expect(waking).rejects.toThrow(
+        'Agent37 could not start this sandbox (timeout on start)',
+      )
+      expect(started).toEqual([])
+      expect(updated).toEqual([])
+      expect(seeded.map((seed) => [seed.podSessionId, seed.status, seed.reason])).toEqual([
+        ['pod-1', 'waking', 'The operation timed out before the instance was ready.'],
+      ])
+    } finally {
+      cleanup()
+    }
+  })
+
   it('carries the bundle URL, the daemon token and the port in the create env', async () => {
     const { bundle: b, cleanup } = bundle()
     const version = await agent37BundleVersionOf(b.path)
@@ -314,6 +347,36 @@ describe('Agent37SandboxProvider.wake', () => {
       expect(endpoint.vcpus).toBe(4)
       expect(endpoint.memoryGb).toBe(32)
       expect(endpoint.diskGb).toBe(20)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('stamps the failure seed with the read that saw it fail, so a running write from after that read wins', async () => {
+    const { bundle: b, cleanup } = bundle()
+    const reason = {
+      code: 'timeout',
+      message: 'The operation timed out before the instance was ready.',
+      operation: 'start',
+    }
+    let readStartedAt = 0
+    const { client } = fakeClient({
+      version: 'unused',
+      get: async ({ id }) => {
+        readStartedAt = Date.now()
+        await new Promise((resolve) => setTimeout(resolve, 25))
+        return { id, status: 'waking', url: '', status_reason: reason }
+      },
+    })
+    const { provider, seeded } = providerOf({ client, bundlePath: b.path, stored: 'inst-9' })
+    try {
+      const waking = provider.wake({ target: TARGET, signal: new AbortController().signal })
+
+      await expect(waking).rejects.toThrow(
+        'Agent37 could not start this sandbox (timeout on start)',
+      )
+      expect(seeded).toHaveLength(1)
+      expect(Date.parse(seeded[0]?.at ?? '')).toBeLessThanOrEqual(readStartedAt + 5)
     } finally {
       cleanup()
     }

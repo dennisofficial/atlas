@@ -63,6 +63,7 @@ const setup = (
     instanceId?: () => Promise<string | undefined>
     sleptForMs?: () => Promise<number | undefined>
     inboxHead?: number
+    wakeStartedAtMs?: number
   } = {},
 ) => {
   const clock = clockOf()
@@ -74,6 +75,7 @@ const setup = (
     instanceId: args.instanceId ?? (async () => 'inst-1'),
     sleptForMs: args.sleptForMs ?? (async () => undefined),
     lastWake: () => lastWake,
+    wakeStartedAtMs: () => args.wakeStartedAtMs,
   }
   if (args.waking ?? true) gate.arm(prepare.promise)
   const appended: AppendBody[] = []
@@ -195,6 +197,44 @@ describe('awaitSandboxWake', () => {
         reason: message,
       }),
     })
+  })
+
+  it('counts a joined wake from the provider wake start, not the turn join', async () => {
+    const wakeStartMs = START_MS - 120_000
+    const rig = setup({ waking: true, wakeStartedAtMs: wakeStartMs })
+    const waiting = rig.wait()
+    await flush()
+    rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
+    await flush()
+    expect(rig.appended[0]).toMatchObject({
+      wakeStartedAt: new Date(wakeStartMs).toISOString(),
+    })
+    rig.clock.advance(60_000)
+    rig.finishWake(ELastWake.Failed)
+    rig.settle({ ok: false, reason: 'agent37 never answered' })
+    const result = await waiting
+    const message = 'the workspace failed to prepare: agent37 never answered'
+    expect(result).toEqual({ state: EWakeWait.Failed, message })
+    expect(rig.appended[1]).toEqual({
+      type: 'sandbox-wake-ended',
+      wakeId: 'wake-7',
+      outcome: ESandboxWakeOutcome.Failed,
+      durationMs: 180_000 + WAKE_VISIBLE_AFTER_MS,
+      reason: message,
+      stage: ESandboxWakeStage.Wake,
+      report: wakeReportOf({
+        stage: ESandboxWakeStage.Wake,
+        sessionId: 'session-1',
+        provider: 'agent37',
+        instanceId: 'inst-1',
+        startedAtMs: wakeStartMs,
+        endedAtMs: START_MS + WAKE_VISIBLE_AFTER_MS + 60_000,
+        reason: message,
+      }),
+    })
+    const end = rig.appended[1]
+    if (end?.type !== 'sandbox-wake-ended') throw new Error('expected a wake end')
+    expect(end.report?.split('\n')).toContain('Waited: 182 s')
   })
 
   it('records the whole pair for a wake that fails before it is worth showing', async () => {

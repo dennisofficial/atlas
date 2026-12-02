@@ -3,6 +3,7 @@ import type { ThreadId } from '../events/ids'
 export const INBOX_KIND_STOP = 'stop'
 export const INBOX_KIND_RETRY = 'retry'
 export const INBOX_KIND_RECORD = 'record'
+export const INBOX_KIND_WAKE_RETRY = 'wake-retry'
 
 export type InboxEntry = {
   sessionId: string

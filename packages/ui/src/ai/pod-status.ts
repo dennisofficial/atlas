@@ -4,6 +4,7 @@ export enum EPodState {
   Resuming = 'resuming',
   Parked = 'parked',
   Stopped = 'stopped',
+  Failed = 'failed',
 }
 
 export class ResizeDeclinedError extends Error {
@@ -35,6 +36,7 @@ export const STATE_LABEL: Record<EPodState, string> = {
   [EPodState.Resuming]: 'Resuming',
   [EPodState.Parked]: 'Parked',
   [EPodState.Stopped]: 'Stopped',
+  [EPodState.Failed]: 'Failed',
 }
 
 export function ramOf(vcpus: number): number {
@@ -69,5 +71,5 @@ export function chipLabel(status: PodStatus): string {
 }
 
 export function canResize(state: EPodState): boolean {
-  return state !== EPodState.Starting && state !== EPodState.Stopped
+  return state !== EPodState.Starting && state !== EPodState.Stopped && state !== EPodState.Failed
 }

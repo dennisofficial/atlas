@@ -232,6 +232,7 @@ const podWithPowerOf = (args: {
       parkError: session.podParkError,
       sandboxStatus: args.sandbox?.status,
       sandboxStatusAt: args.sandbox?.at,
+      sandboxStatusReason: session.sandboxStatusReason ?? undefined,
       live: args.live.live,
       wantsHolder: args.live.lease.wantsHolder,
     }),
