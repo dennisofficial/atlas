@@ -18,13 +18,37 @@ export const SelectRows = ({
   value,
   options,
   onChange,
+  stacked = false,
 }: {
   label: string
   value: string
   options: readonly ISelectOption[]
   onChange: (value: string) => void
+  stacked?: boolean
 }) => {
   const theme = useTheme()
+  const copy = (option: ISelectOption) =>
+    stacked ? (
+      <View style={styles.stack}>
+        <Text size={ETextRole.Base}>{option.label}</Text>
+        {option.detail === undefined ? null : (
+          <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
+            {option.detail}
+          </Text>
+        )}
+      </View>
+    ) : (
+      <>
+        <Text size={ETextRole.Base} style={styles.copy}>
+          {option.label}
+        </Text>
+        {option.detail === undefined ? null : (
+          <Text size={ETextRole.Base} tone={ETextTone.Muted}>
+            {option.detail}
+          </Text>
+        )}
+      </>
+    )
   return (
     <View>
       {options.map((option, index) => {
@@ -40,14 +64,7 @@ export const SelectRows = ({
               onPress={handlePress}
             >
               <CardRow>
-                <Text size={ETextRole.Base} style={styles.copy}>
-                  {option.label}
-                </Text>
-                {option.detail === undefined ? null : (
-                  <Text size={ETextRole.Base} tone={ETextTone.Muted}>
-                    {option.detail}
-                  </Text>
-                )}
+                {copy(option)}
                 <View style={styles.check}>
                   {selected ? <Icon icon={Check} color={theme.foreground} size={18} /> : null}
                 </View>
@@ -63,6 +80,10 @@ export const SelectRows = ({
 const styles = StyleSheet.create({
   copy: {
     flex: 1,
+  },
+  stack: {
+    flex: 1,
+    gap: 2,
   },
   check: {
     alignItems: 'center',
