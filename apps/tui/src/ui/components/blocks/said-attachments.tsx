@@ -1,9 +1,8 @@
-import { attachmentSourceOf } from '@dltech/atlas-client/transcript'
 import { inlineData, isImage, type Attachment } from '@dltech/atlas-core'
 import React from 'react'
 
 import { useClickRegion } from '../../hooks/use-click-region'
-import { attachmentDownloadUrlOf } from '../../attachment-download-store'
+import { attachmentSourceUrlOf, remoteSourceOf } from '../../attachment-download-store'
 import { defaultOpenImage, openTarget } from '../../open-image'
 import { saidImageText } from '../../said-images'
 import { glyph, theme, TRANSCRIPT_INSET } from '../../theme'
@@ -23,21 +22,19 @@ function SaidAttachmentChip(props: {
 }): React.ReactNode {
   const { attachment, onOpenUrl } = props
   const data = inlineData(attachment)
-  const source = attachmentSourceOf(attachment)
+  const remote = remoteSourceOf(attachment)
   const open = onOpenUrl ?? openDefault
   const handleOpen = (): void => {
     if (data !== undefined) {
       defaultOpenImage({ path: attachment.name, mediaType: attachment.mediaType, data })
       return
     }
-    if (source.kind !== 'upload') return
-    void attachmentDownloadUrlOf(source.pathname).then((url) => {
+    if (remote === undefined) return
+    void attachmentSourceUrlOf(remote).then((url) => {
       if (url !== undefined) open(url)
     })
   }
-  const region = useClickRegion(
-    data !== undefined || source.kind === 'upload' ? handleOpen : undefined,
-  )
+  const region = useClickRegion(data !== undefined || remote !== undefined ? handleOpen : undefined)
   return (
     <box
       backgroundColor={region.hovered ? theme.hoverBg : theme.selectedBg}

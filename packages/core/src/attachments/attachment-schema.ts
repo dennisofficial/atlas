@@ -23,6 +23,7 @@ export const attachmentSchema: z.ZodType<Attachment> = z.object({
   mediaType: z.string(),
   size: z.number().int().nonnegative(),
   source: z.string().optional(),
+  reference: z.literal(true).optional(),
   content: contentSchema,
   image: z
     .object({

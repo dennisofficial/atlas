@@ -11,8 +11,10 @@ import { Button } from '@dltech/atlas-ui/components/button'
 
 import { spanMsOf } from '../data/clock-time'
 import { spawnDomId, type ReportItem, type SpawnItem } from '../data/transcript-agents'
-import { useAttachmentViews } from '../data/use-attachment-views'
+import { useAttachmentSources, useAttachmentViews } from '../data/use-attachment-views'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'
+import { CapturedSourcesProvider } from './captured-sources'
+import { LiveFileFallbackProvider } from './live-file-fallback'
 import { TranscriptMarkdown } from './transcript-markdown'
 
 function outcomeOf(item: SpawnItem) {
@@ -101,10 +103,13 @@ export function ReportMessage({
 }) {
   const text = item.report ?? ''
   const panel = useOptionalThreadPanel()
-  const attachments = useAttachmentViews({
+  const attachments = useAttachmentSources({
     sessionId: panel?.threadId,
     attachments: item.attachments,
   })
+  const cards = attachments.views.filter(
+    (_view, index) => item.attachments?.[index]?.reference !== true,
+  )
   const handleOpen = () => onOpenAgent?.(item.agentId)
   const canOpen = onOpenAgent !== null && !isTeammateType(item.agentType)
   return (
@@ -115,8 +120,16 @@ export function ReportMessage({
       copyText={text}
     >
       <div className="flex flex-col items-start gap-2">
-        <TranscriptMarkdown>{text}</TranscriptMarkdown>
-        <MessageAttachments attachments={attachments} />
+        <CapturedSourcesProvider
+          attachments={item.attachments}
+          views={attachments.views}
+          query={attachments.query}
+        >
+          <LiveFileFallbackProvider allow={false}>
+            <TranscriptMarkdown>{text}</TranscriptMarkdown>
+          </LiveFileFallbackProvider>
+        </CapturedSourcesProvider>
+        <MessageAttachments attachments={cards} />
         {canOpen ? (
           <Button variant="ghost" size="xs" onClick={handleOpen}>
             Open in Agents

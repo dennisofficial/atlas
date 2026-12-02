@@ -17,11 +17,13 @@ export type PictureStore = {
     mediaType: string
     signal: AbortSignal
   }): Promise<MediaRef | null>
+  storeUrl?(args: { url: string; signal: AbortSignal }): Promise<MediaRef | null>
 }
 
 const LOG_SOURCE = 'holder.record'
 
 type InlineImagePart = ImagePart & { bytes: { kind: 'inline'; data: string } }
+type UrlImagePart = ImagePart & { bytes: { kind: 'url'; url: string } }
 
 type StoreAttempt =
   | { kind: 'stored'; media: MediaRef | null }
@@ -30,6 +32,9 @@ type StoreAttempt =
 
 const isInlineImage = (part: UserContentPart): part is InlineImagePart =>
   part.type === 'image' && part.bytes.kind === 'inline'
+
+const isUrlImage = (part: UserContentPart): part is UrlImagePart =>
+  part.type === 'image' && part.bytes.kind === 'url'
 
 const asMediaPart = (args: { part: ImagePart; media: MediaRef }): MediaPart => ({
   type: 'media',
@@ -45,10 +50,8 @@ const notKeptPart = (args: { part: ImagePart; reason: string }): UserContentPart
   text: `[picture not kept: ${args.reason}: ${args.part.source ?? args.part.mediaType}]`,
 })
 
-const boundedStore = async (args: {
-  pictures: PictureStore
-  bytes: Uint8Array
-  mediaType: string
+const bounded = async (args: {
+  run: (signal: AbortSignal) => Promise<MediaRef | null>
   timers: HostTimers
   timeoutMs: number
 }): Promise<StoreAttempt> => {
@@ -60,12 +63,10 @@ const boundedStore = async (args: {
       resolve({ kind: 'timedOut' })
     }, args.timeoutMs)
   })
-  const attempted = args.pictures
-    .store({ bytes: args.bytes, mediaType: args.mediaType, signal: controller.signal })
-    .then(
-      (media): StoreAttempt => ({ kind: 'stored', media }),
-      (error): StoreAttempt => ({ kind: 'failed', error }),
-    )
+  const attempted = args.run(controller.signal).then(
+    (media): StoreAttempt => ({ kind: 'stored', media }),
+    (error): StoreAttempt => ({ kind: 'failed', error }),
+  )
   try {
     return await Promise.race([attempted, expired])
   } finally {
@@ -76,61 +77,10 @@ const boundedStore = async (args: {
 const errorTextOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-const storedPart = async (args: {
-  part: UserContentPart
-  pictures?: PictureStore | undefined
-  timers: HostTimers
-  timeoutMs: number
-  log?: LogPort | undefined
-}): Promise<UserContentPart> => {
-  if (!isInlineImage(args.part)) return args.part
-  const part = args.part
-  const bytes = new Uint8Array(Buffer.from(part.bytes.data, 'base64'))
-  if (args.pictures === undefined) {
-    warningOf({
-      log: args.log,
-      part,
-      bytes,
-      message: 'a tool picture was dropped: no picture store is wired',
-    })
-    return notKeptPart({ part, reason: 'no picture store' })
-  }
-  const attempt = await boundedStore({
-    pictures: args.pictures,
-    bytes,
-    mediaType: part.mediaType,
-    timers: args.timers,
-    timeoutMs: args.timeoutMs,
-  })
-  if (attempt.kind === 'stored' && attempt.media !== null)
-    return asMediaPart({ part, media: attempt.media })
-  if (attempt.kind === 'stored') {
-    warningOf({ log: args.log, part, bytes, message: 'a tool picture was refused by the store' })
-    return notKeptPart({ part, reason: 'refused by the store' })
-  }
-  if (attempt.kind === 'timedOut') {
-    warningOf({
-      log: args.log,
-      part,
-      bytes,
-      message: 'a tool picture was not stored within its deadline',
-    })
-    return notKeptPart({ part, reason: 'the store timed out' })
-  }
-  warningOf({
-    log: args.log,
-    part,
-    bytes,
-    message: 'a tool picture could not be stored',
-    error: errorTextOf(attempt.error),
-  })
-  return notKeptPart({ part, reason: 'the store failed' })
-}
-
 const warningOf = (args: {
   log?: LogPort | undefined
   part: ImagePart
-  bytes: Uint8Array
+  size: number
   message: string
   error?: string | undefined
 }): void =>
@@ -138,8 +88,115 @@ const warningOf = (args: {
     source: LOG_SOURCE,
     message: args.message,
     ...(args.error === undefined ? {} : { error: args.error }),
-    data: { mediaType: args.part.mediaType, size: args.bytes.byteLength },
+    data: { mediaType: args.part.mediaType, size: args.size },
   })
+
+const inlineStoredPart = async (args: {
+  part: InlineImagePart
+  pictures?: PictureStore | undefined
+  timers: HostTimers
+  timeoutMs: number
+  log?: LogPort | undefined
+}): Promise<UserContentPart> => {
+  const { part } = args
+  const bytes = new Uint8Array(Buffer.from(part.bytes.data, 'base64'))
+  if (args.pictures === undefined) {
+    warningOf({
+      log: args.log,
+      part,
+      size: bytes.byteLength,
+      message: 'a tool picture was dropped: no picture store is wired',
+    })
+    return notKeptPart({ part, reason: 'no picture store' })
+  }
+  const pictures = args.pictures
+  const attempt = await bounded({
+    run: (signal) => pictures.store({ bytes, mediaType: part.mediaType, signal }),
+    timers: args.timers,
+    timeoutMs: args.timeoutMs,
+  })
+  if (attempt.kind === 'stored' && attempt.media !== null)
+    return asMediaPart({ part, media: attempt.media })
+  if (attempt.kind === 'stored') {
+    warningOf({
+      log: args.log,
+      part,
+      size: bytes.byteLength,
+      message: 'a tool picture was refused by the store',
+    })
+    return notKeptPart({ part, reason: 'refused by the store' })
+  }
+  if (attempt.kind === 'timedOut') {
+    warningOf({
+      log: args.log,
+      part,
+      size: bytes.byteLength,
+      message: 'a tool picture was not stored within its deadline',
+    })
+    return notKeptPart({ part, reason: 'the store timed out' })
+  }
+  warningOf({
+    log: args.log,
+    part,
+    size: bytes.byteLength,
+    message: 'a tool picture could not be stored',
+    error: errorTextOf(attempt.error),
+  })
+  return notKeptPart({ part, reason: 'the store failed' })
+}
+
+const urlStoredPart = async (args: {
+  part: UrlImagePart
+  pictures?: PictureStore | undefined
+  timers: HostTimers
+  timeoutMs: number
+  log?: LogPort | undefined
+}): Promise<UserContentPart> => {
+  const { part } = args
+  const storeUrl = args.pictures?.storeUrl?.bind(args.pictures)
+  if (storeUrl === undefined) {
+    warningOf({
+      log: args.log,
+      part,
+      size: 0,
+      message: 'a tool picture url was dropped: no picture store is wired',
+    })
+    return notKeptPart({ part, reason: 'no picture store' })
+  }
+  const attempt = await bounded({
+    run: (signal) => storeUrl({ url: part.bytes.url, signal }),
+    timers: args.timers,
+    timeoutMs: args.timeoutMs,
+  })
+  if (attempt.kind === 'stored' && attempt.media !== null)
+    return asMediaPart({ part, media: attempt.media })
+  const reason =
+    attempt.kind === 'timedOut'
+      ? 'the store timed out'
+      : attempt.kind === 'failed'
+        ? 'the store failed'
+        : 'refused by the store'
+  warningOf({
+    log: args.log,
+    part,
+    size: 0,
+    message: `a tool picture url was not stored: ${reason}`,
+    ...(attempt.kind === 'failed' ? { error: errorTextOf(attempt.error) } : {}),
+  })
+  return notKeptPart({ part, reason })
+}
+
+const storedPart = async (args: {
+  part: UserContentPart
+  pictures?: PictureStore | undefined
+  timers: HostTimers
+  timeoutMs: number
+  log?: LogPort | undefined
+}): Promise<UserContentPart> => {
+  if (isInlineImage(args.part)) return await inlineStoredPart({ ...args, part: args.part })
+  if (isUrlImage(args.part)) return await urlStoredPart({ ...args, part: args.part })
+  return args.part
+}
 
 const withoutInlinePictures = (parts: readonly UserContentPart[]): readonly UserContentPart[] => {
   const inline = parts.some((part) => part.type === 'image' && part.bytes.kind === 'inline')

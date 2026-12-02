@@ -383,7 +383,10 @@ export class ChildRun {
     killedBy: EKilledBy | undefined
   }): Promise<void> {
     const events = this.record.eventCache().windowEvents()
-    const progress = progressOf(events)
+    const progress = progressOf({
+      events,
+      lastAssistant: this.record.eventCache().loopState().lastAssistant,
+    })
     const runFailure = args.runFailure ?? recordedFailureOf(events)
     this.ending = args.status
     this.endedAt = new Date(this.args.deps.timers.now()).toISOString()

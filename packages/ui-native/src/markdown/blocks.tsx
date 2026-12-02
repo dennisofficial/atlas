@@ -6,16 +6,19 @@ import { useTheme } from '../use-theme'
 import { Inline } from './spans'
 import { listItemIndent, listTextLayout } from './layout'
 import { EMdBlock, type MdBlock } from './parse'
+import { type IMarkdownSources } from './sources'
 import { type IInlineStyle, styles } from './styles'
 
 const List = ({
   block,
   selectable,
   style,
+  sources,
 }: {
   block: Extract<MdBlock, { type: EMdBlock.List }>
   selectable: boolean
   style: IInlineStyle
+  sources?: IMarkdownSources | undefined
 }) => (
   <View style={styles.list}>
     {block.items.map((item, index) => (
@@ -32,7 +35,7 @@ const List = ({
           {item.marker}
         </Text>
         <View style={[styles.listText, listTextLayout]}>
-          <Inline spans={item.spans} selectable={selectable} style={style} />
+          <Inline spans={item.spans} selectable={selectable} style={style} sources={sources} />
         </View>
       </View>
     ))}
@@ -43,10 +46,12 @@ const Table = ({
   block,
   selectable,
   style,
+  sources,
 }: {
   block: Extract<MdBlock, { type: EMdBlock.Table }>
   selectable: boolean
   style: IInlineStyle
+  sources?: IMarkdownSources | undefined
 }) => {
   const theme = useTheme()
   const header: IInlineStyle = { ...style, size: ETextRole.Xs, weight: EFontWeight.Semibold }
@@ -71,7 +76,7 @@ const Table = ({
         >
           {row.cells.map((cell, cellIndex) => (
             <View key={`cell-${cellIndex}`} style={styles.fill}>
-              <Inline spans={cell} selectable={selectable} style={row.style} />
+              <Inline spans={cell} selectable={selectable} style={row.style} sources={sources} />
             </View>
           ))}
         </View>

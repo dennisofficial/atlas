@@ -136,6 +136,8 @@ only what it can rebuild or drop.
 - `RecordOnceLedger`: the `OnceLedger` backed by the record cache.
 - `PictureStore`, `storePictures`: move a tool result's pictures into the media store at append,
   so the event holds a `MediaPart`; one the store does not take becomes `[picture not kept: …]`.
+  A provider image URL is stored too when the store implements `storeUrl({ url, signal })`; without that capability, or when the fetch is refused, fails or times out, the part becomes `[picture not kept: …]` and no provider URL remains in the event.
+- `AttachmentCapture`, `storeTranscriptAttachments`: copy the images and local file links a transcript message names into durable storage before its event is committed, as an `Attachment[]` sidecar keyed by the event's position. `markdownSourcesOf({ text, baseDirectory })` uses the same Markdown parser family as the renderer: code blocks, inline code and definitions inside fences name nothing, and reference and inline forms of one destination share one identity. Relative paths resolve against the directory the recording record last entered; a child agent uses its own worktree, and `send_message` resolves the directory again on each send. Messages another session sent are not recaptured in the receiving pod. Capture is bounded per event, and a failure leaves the prose untouched.
 - `LeaseLostError`, `RecordCorruptionError`: the two failures a record raises. A plugin's
   `ctx.append` reports the failure its own fence caused as `CallHandedOffError`
   (`@dltech/atlas-core`), which leaves the call open for the next holder instead of reporting a

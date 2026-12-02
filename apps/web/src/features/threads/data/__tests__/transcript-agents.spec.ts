@@ -394,6 +394,21 @@ describe('agent notices stamped at arrival and delivery', () => {
     const events = [said(1), spawned(2), ended(5)]
     expect([...reportItemsOf(eventsFromWire(events)).values()]).toMatchObject([{ id: 'evt_5' }])
   })
+
+  it('keeps the attachments the child captured on its ending', () => {
+    const shot = {
+      id: 'image-1',
+      name: 'shot.png',
+      mediaType: 'image/png',
+      size: 3,
+      source: '/tmp/shot.png',
+      content: { store: 'upload', uploadId: 'up-1', pathname: 'uploads/up-1' },
+    }
+    const events = [said(1), spawned(2), ended(5, { attachments: [shot] })]
+    expect([...reportItemsOf(eventsFromWire(events)).values()]).toMatchObject([
+      { id: 'evt_5', report: 'Found 3 issues', attachments: [shot] },
+    ])
+  })
 })
 
 describe('edit tool paths', () => {

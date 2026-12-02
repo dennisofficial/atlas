@@ -9,6 +9,7 @@ import { EMdBlock, type MdBlock, isMermaidBlock, parseMarkdown } from './parse'
 import { MdLinkPressContext } from './link-context'
 import { ProseRun, proseStyleOf } from './prose-run'
 import { EMdPiece, piecesOf } from './runs'
+import type { IMarkdownSources } from './sources'
 import { Inline } from './spans'
 import { BODY, type IInlineStyle, styles } from './styles'
 
@@ -23,6 +24,7 @@ export interface IMarkdownProps {
   breaks?: boolean
   tone?: ETextTone
   renderDiagram?: (args: IRenderDiagramArgs) => ReactNode
+  sources?: IMarkdownSources
   onCopyCode?: (value: string) => void | Promise<void>
   onLinkPress?: (href: string) => boolean
 }
@@ -36,23 +38,30 @@ const Block = ({
   selectable,
   tone,
   renderDiagram,
+  sources,
   onCopyCode,
 }: {
   block: MdBlock
   selectable: boolean
   tone: ETextTone
   renderDiagram: RenderDiagram
+  sources: IMarkdownSources | undefined
   onCopyCode: CopyCode
 }) => {
   const theme = useTheme()
   const style: IInlineStyle = { ...BODY, tone }
   if (block.type === EMdBlock.Paragraph || block.type === EMdBlock.Heading) {
     return (
-      <Inline spans={block.spans} selectable={selectable} style={proseStyleOf({ block, tone })} />
+      <Inline
+        spans={block.spans}
+        selectable={selectable}
+        style={proseStyleOf({ block, tone })}
+        sources={sources}
+      />
     )
   }
   if (block.type === EMdBlock.List) {
-    return <List block={block} selectable={selectable} style={style} />
+    return <List block={block} selectable={selectable} style={style} sources={sources} />
   }
   if (block.type === EMdBlock.Code) {
     if (renderDiagram !== undefined && isMermaidBlock(block)) {
@@ -61,7 +70,7 @@ const Block = ({
     return <CodeBlock block={block} onCopy={onCopyCode} />
   }
   if (block.type === EMdBlock.Table) {
-    return <Table block={block} selectable={selectable} style={style} />
+    return <Table block={block} selectable={selectable} style={style} sources={sources} />
   }
   if (block.type === EMdBlock.Rule) {
     return <View style={[styles.rule, { backgroundColor: theme.border }]} />
@@ -73,6 +82,7 @@ const Block = ({
         selectable={selectable}
         tone={ETextTone.Muted}
         renderDiagram={renderDiagram}
+        sources={sources}
         onCopyCode={onCopyCode}
       />
     </View>
@@ -84,17 +94,25 @@ const Pieces = ({
   selectable,
   tone,
   renderDiagram,
+  sources,
   onCopyCode,
 }: {
   blocks: readonly MdBlock[]
   selectable: boolean
   tone: ETextTone
   renderDiagram: RenderDiagram
+  sources: IMarkdownSources | undefined
   onCopyCode: CopyCode
 }) =>
   piecesOf({ blocks, joinProse: selectable }).map((piece, index) =>
     piece.kind === EMdPiece.Prose ? (
-      <ProseRun key={`prose-${index}`} blocks={piece.blocks} tone={tone} selectable={selectable} />
+      <ProseRun
+        key={`prose-${index}`}
+        blocks={piece.blocks}
+        tone={tone}
+        selectable={selectable}
+        sources={sources}
+      />
     ) : (
       <Block
         key={`${piece.block.type}-${index}`}
@@ -102,6 +120,7 @@ const Pieces = ({
         selectable={selectable}
         tone={tone}
         renderDiagram={renderDiagram}
+        sources={sources}
         onCopyCode={onCopyCode}
       />
     ),
@@ -113,10 +132,14 @@ const MarkdownContent = ({
   breaks = false,
   tone = ETextTone.Foreground,
   renderDiagram,
+  sources,
   onCopyCode,
   onLinkPress,
 }: IMarkdownProps) => {
-  const blocks = useMemo(() => parseMarkdown(value, { breaks }), [value, breaks])
+  const blocks = useMemo(
+    () => parseMarkdown(value, { breaks, isCaptured: sources?.isCaptured }),
+    [value, breaks, sources?.isCaptured],
+  )
   return (
     <MdLinkPressContext.Provider value={onLinkPress}>
       <View style={styles.root}>
@@ -125,6 +148,7 @@ const MarkdownContent = ({
           selectable={selectable}
           tone={tone}
           renderDiagram={renderDiagram}
+          sources={sources}
           onCopyCode={onCopyCode}
         />
       </View>

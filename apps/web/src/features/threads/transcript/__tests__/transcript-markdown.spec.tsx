@@ -90,7 +90,7 @@ describe('TranscriptMarkdown links', () => {
       view({ markdown: `See [the screenshot](${CONTEXT_IMAGE}).`, pane: paneWith(open) }),
     )
 
-    expect(await click(container.querySelector('a'))).toBe(false)
+    expect(await click(container.querySelector('[data-slot="local-file-live"] button'))).toBe(false)
 
     expect(open).toHaveBeenCalledWith({
       kind: 'context',
@@ -141,7 +141,7 @@ describe('TranscriptMarkdown links', () => {
     const { container, render } = await mount(view({ markdown, pane: paneWith(first) }))
 
     await render(view({ markdown, pane: paneWith(second) }))
-    await click(container.querySelector('a'))
+    await click(container.querySelector('[data-slot="local-file-live"] button'))
 
     expect(first).not.toHaveBeenCalled()
     expect(second).toHaveBeenCalledWith({

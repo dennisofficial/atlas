@@ -69,6 +69,7 @@ export function attachmentsOf(said: SaidAttachments): readonly Attachment[] {
       name: upload.name,
       mediaType: upload.mediaType,
       size: upload.size,
+      ...(upload.source === undefined ? {} : { source: upload.source }),
       content: {
         store: EAttachmentStore.Upload,
         uploadId: upload.uploadId,

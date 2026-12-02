@@ -159,23 +159,25 @@ function textItemOf(args: {
         sender: senderLabelOf({ entry, sessionNameOf: args.sessionNameOf }),
         ...(entry.attachments.length === 0 ? {} : { attachments: entry.attachments }),
       }
-    case EEntryKind.ModelSaid:
-      return entry.muted || entry.text.trim().length === 0
-        ? null
-        : {
-            kind: ETranscriptKind.Agent,
-            id: entry.key,
-            text: applyDiagramRepairs({
-              text: entry.text,
-              repairs: repairsForMessage({
-                byMessage: args.repairs,
-                messageId: eventIdOfEntryKey(entry.key),
-              }),
-            }),
-            streaming: entry.streaming,
-            ...(fastEvents.has(eventIdOfEntryKey(entry.key)) ? { fast: true as const } : {}),
-            ...(entry.stopped === true ? { stopped: true as const } : {}),
-          }
+    case EEntryKind.ModelSaid: {
+      const attachments = entry.attachments ?? []
+      if (entry.muted || (entry.text.trim().length === 0 && attachments.length === 0)) return null
+      return {
+        kind: ETranscriptKind.Agent,
+        id: entry.key,
+        text: applyDiagramRepairs({
+          text: entry.text,
+          repairs: repairsForMessage({
+            byMessage: args.repairs,
+            messageId: eventIdOfEntryKey(entry.key),
+          }),
+        }),
+        streaming: entry.streaming,
+        ...(fastEvents.has(eventIdOfEntryKey(entry.key)) ? { fast: true as const } : {}),
+        ...(entry.stopped === true ? { stopped: true as const } : {}),
+        ...(attachments.length === 0 ? {} : { attachments }),
+      }
+    }
     case EEntryKind.SignIn:
       return {
         kind: ETranscriptKind.SignIn,

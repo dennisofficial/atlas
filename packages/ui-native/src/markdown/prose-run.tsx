@@ -2,6 +2,7 @@ import { Text } from '../text'
 import { ETextTone, RELAXED_LEADING } from '../text-style'
 import { EMdBlock } from './parse'
 import type { ProseBlock } from './runs'
+import type { IMarkdownSources } from './sources'
 import { Spans } from './spans'
 import { BODY, FALLBACK_HEADING, HEADINGS, type IInlineStyle, styles } from './styles'
 
@@ -22,11 +23,13 @@ const ProseLine = ({
   tone,
   selectable,
   last,
+  sources,
 }: {
   block: ProseBlock
   tone: ETextTone
   selectable: boolean
   last: boolean
+  sources?: IMarkdownSources | undefined
 }) => {
   const style = proseStyleOf({ block, tone })
   return (
@@ -39,7 +42,7 @@ const ProseLine = ({
         selectable={selectable}
         style={style.uppercase === true ? styles.uppercase : undefined}
       >
-        <Spans spans={block.spans} style={style} selectable={selectable} />
+        <Spans spans={block.spans} style={style} selectable={selectable} sources={sources} />
         {last ? null : '\n'}
       </Text>
       {last ? null : (
@@ -55,10 +58,12 @@ export const ProseRun = ({
   blocks,
   tone = ETextTone.Foreground,
   selectable,
+  sources,
 }: {
   blocks: readonly ProseBlock[]
   tone?: ETextTone
   selectable: boolean
+  sources?: IMarkdownSources | undefined
 }) => (
   <Text
     size={BODY.size}
@@ -74,6 +79,7 @@ export const ProseRun = ({
         tone={tone}
         selectable={selectable}
         last={index === blocks.length - 1}
+        sources={sources}
       />
     ))}
   </Text>

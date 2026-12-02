@@ -1,8 +1,11 @@
 import {
   EAgentStatus,
   activeWorktreeOf,
+  attachmentsOf,
   type AssistantPart,
+  type Attachment,
   type Event,
+  type EventOfType,
   type RunFailure,
   type ThreadId,
   type RecordEvent,
@@ -19,6 +22,7 @@ export type Progress = {
   toolCalls: number
   prose: string
   lastTool: string | undefined
+  attachments: readonly Attachment[]
 }
 
 const spokenText = (parts: readonly AssistantPart[]): string =>
@@ -28,12 +32,24 @@ const spokenText = (parts: readonly AssistantPart[]): string =>
     .join('\n')
     .trim()
 
-export const progressOf = (events: readonly RecordEvent[]): Progress => {
+const answerOf = (
+  event: EventOfType<'assistant-said'>,
+): { prose: string; attachments: readonly Attachment[] } | undefined => {
+  const prose = spokenText(event.parts)
+  if (prose === '') return undefined
+  return { prose, attachments: attachmentsOf(event) }
+}
+
+export const progressOf = (args: {
+  events: readonly RecordEvent[]
+  lastAssistant?: EventOfType<'assistant-said'> | undefined
+}): Progress => {
   let turns = 0
   let toolCalls = 0
   let prose = ''
   let lastTool: string | undefined
-  for (const event of events) {
+  let attachments: readonly Attachment[] = []
+  for (const event of args.events) {
     if (event.type === 'tool-called') {
       toolCalls += 1
       lastTool = event.name
@@ -41,10 +57,17 @@ export const progressOf = (events: readonly RecordEvent[]): Progress => {
     }
     if (event.type !== 'assistant-said') continue
     turns += 1
-    const said = spokenText(event.parts)
-    if (said !== '') prose = said
+    const answer = answerOf(event)
+    if (answer === undefined) continue
+    prose = answer.prose
+    attachments = answer.attachments
   }
-  return { turns, toolCalls, prose, lastTool }
+  const stored = args.lastAssistant === undefined ? undefined : answerOf(args.lastAssistant)
+  if (stored !== undefined) {
+    prose = stored.prose
+    attachments = stored.attachments
+  }
+  return { turns, toolCalls, prose, lastTool, attachments }
 }
 
 export const statusOf = (outcome: TurnOutcome): EAgentStatus => {
@@ -118,7 +141,7 @@ export const snapshotOf = (args: {
   endedAt: string | undefined
   worktree: SubagentWorktree | undefined
 }): SubagentSnapshot => {
-  const progress = progressOf(args.events)
+  const progress = progressOf({ events: args.events })
   return {
     agentId: args.agentId,
     agentType: args.agentType,

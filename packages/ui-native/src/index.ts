@@ -12,12 +12,17 @@ export { Icon } from './icon'
 export { Input, type IInputProps, type InputRef } from './input'
 export { CodeBlock, type ICodeBlockProps, type IMdCodeBlock } from './markdown/code-block'
 export { type IMarkdownProps, type IRenderDiagramArgs, Markdown } from './markdown/markdown'
+export type {
+  IMdFileArgs,
+  IMdImageArgs,
+  IMarkdownSources,
+} from './markdown/sources'
 export { Reasoning } from './reasoning'
 export { Rule, Separator } from './separator'
 export { Spinner } from './spinner'
 export { Switch } from './switch'
 export { type ISwitchColors, switchColorsOf } from './switch-colors'
-export { Text, type ITextProps } from './text'
+export { Text, type ITextProps, TextSpan } from './text'
 export { ETraceStatus, Step, Trace, TraceIcon, TraceLine } from './trace'
 export { WorkedDivider } from './worked-divider'
 export { EFontFamily, EFontWeight, ETextRole, ETextTone } from './text-style'

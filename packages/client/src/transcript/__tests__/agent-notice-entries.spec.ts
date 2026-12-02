@@ -1,12 +1,33 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EAgentStatus, toThreadId } from '@dltech/atlas-core'
+import { EAgentStatus, EAttachmentStore, toThreadId, type Attachment } from '@dltech/atlas-core'
 
 import { noticeEntriesOf } from '../notice-entries'
 import { EEntryKind } from '../transcript-model'
 import { log } from './fixture'
 
-const agentEnded = (over: { agentType: string }) => ({
+const SHOT: Attachment = {
+  id: 'image-1',
+  name: 'shot.png',
+  mediaType: 'image/png',
+  size: 3,
+  source: '/tmp/shot.png',
+  content: { store: EAttachmentStore.Upload, uploadId: 'up-1', pathname: 'uploads/up-1' },
+}
+
+const REPORT: Attachment = {
+  id: 'file-1',
+  name: 'report.pdf',
+  mediaType: 'application/pdf',
+  size: 5,
+  source: '/tmp/report.pdf',
+  content: { store: EAttachmentStore.Upload, uploadId: 'up-2', pathname: 'uploads/up-2' },
+}
+
+const agentEnded = (over: {
+  agentType: string
+  attachments?: readonly Attachment[] | undefined
+}) => ({
   type: 'agent-ended' as const,
   agentId: toThreadId('thread-child'),
   agentType: over.agentType,
@@ -15,6 +36,7 @@ const agentEnded = (over: { agentType: string }) => ({
   prose: 'found two parsers',
   turns: 1,
   toolCalls: 2,
+  ...(over.attachments === undefined ? {} : { attachments: over.attachments }),
 })
 
 const agentReported = (over: { agentType: string }) => ({
@@ -65,5 +87,19 @@ describe('agent notice entries carry the agent type', () => {
       agentType: 'teammate',
       caption: 'From map the parser',
     })
+  })
+
+  it('keeps the durable attachments the child captured on its ending', () => {
+    expect(
+      entryOf(agentEnded({ agentType: 'explore', attachments: [SHOT, REPORT] })),
+    ).toMatchObject({
+      kind: EEntryKind.AgentEnded,
+      report: 'found two parsers',
+      attachments: [SHOT, REPORT],
+    })
+  })
+
+  it('gives an ending without a capture no attachments', () => {
+    expect(entryOf(agentEnded({ agentType: 'explore' }))).toMatchObject({ attachments: [] })
   })
 })

@@ -4,6 +4,7 @@ import { mediaPathname, type MediaRef } from '@dltech/atlas-core'
 import { sha256Hex } from '@dltech/atlas-media'
 import { FakeMediaStore } from '@dltech/atlas-media/testing'
 
+import { imageSourceReaderOf } from '../image-source'
 import { pictureStoreOf, type PictureRegistry } from '../picture-store'
 
 const PNG = Buffer.from(
@@ -127,5 +128,30 @@ describe('pictureStoreOf', () => {
     await pictures.store({ bytes: new Uint8Array(PNG), mediaType: 'image/png', signal: SIGNAL })
 
     expect(store.signals).toEqual([SIGNAL])
+  })
+
+  it('stores a remote image through the injected reader', async () => {
+    const store = new FakeMediaStore()
+    const { rows, registry } = registryOf()
+    const pictures = pictureStoreOf({
+      store,
+      registry,
+      userId: USER,
+      readImage: imageSourceReaderOf({
+        limitBytes: 5 * 1024 * 1024,
+        fetch: (async () =>
+          new Response(new Uint8Array(PNG), {
+            headers: { 'content-type': 'image/png' },
+          })) as unknown as typeof fetch,
+      }),
+    })
+
+    const media = await pictures.storeUrl?.({
+      url: 'https://example.test/a.png',
+      signal: SIGNAL,
+    })
+
+    expect(media?.hash).toBe(HASH)
+    expect(rows.size).toBe(1)
   })
 })

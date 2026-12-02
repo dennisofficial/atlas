@@ -373,6 +373,7 @@
         "@opentui/react": "0.5.12",
         "eventsource": "^3.0.7",
         "marked": "^18.0.7",
+        "mdast-util-from-markdown": "^2.1.0",
         "react": "19.3.0",
       },
       "devDependencies": {
@@ -654,6 +655,7 @@
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-protocol": "workspace:*",
         "async-sema": "3.1.1",
+        "mdast-util-from-markdown": "^2.1.0",
         "zod": "^4.4.3",
       },
       "devDependencies": {

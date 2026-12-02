@@ -196,6 +196,7 @@ export class TakeOver {
       remoteCalls: runtime.remoteCalls,
       daemonTools: runtime.daemonTools,
       ...(runtime.pictures === undefined ? {} : { pictures: runtime.pictures }),
+      ...(runtime.captures === undefined ? {} : { captures: runtime.captures }),
       appendRetryMs: deps.appendRetryMs,
       nowIso: () => new Date(deps.timers.now()).toISOString(),
       onLeaseLost: args.onLeaseLost,

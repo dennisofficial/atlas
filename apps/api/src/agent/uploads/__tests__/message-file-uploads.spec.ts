@@ -30,11 +30,13 @@ describe('messageFileUploadsOf', () => {
     expect(upload.size).toBe(4)
     expect(upload.mediaType).toBe('image/png')
     expect(upload.pathname).toBe(`composer-uploads/${USER}/${upload.uploadId}/shot.png`)
+    expect(upload.source).toBe('/work/shot.png')
     expect(Object.keys(upload).sort()).toEqual([
       'mediaType',
       'name',
       'pathname',
       'size',
+      'source',
       'uploadId',
     ])
     expect([...(store.contents.get(upload.pathname) ?? [])]).toEqual([0, 1, 2, 255])

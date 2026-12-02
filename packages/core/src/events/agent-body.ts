@@ -30,6 +30,7 @@ export type AgentEventBody =
       status: EAgentStatus
       killedBy?: EKilledBy | undefined
       prose: string
+      attachments?: readonly Attachment[] | undefined
       failureCause?: string | undefined
       failureKind?: ERunFailureKind | undefined
       failure?: RunFailure | undefined

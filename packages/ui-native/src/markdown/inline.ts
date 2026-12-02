@@ -1,4 +1,5 @@
 import { readAutolink } from './autolink'
+import { type DefinitionMap, destinationAt } from './destination'
 import { isMdLinkHref } from './link-press'
 
 export enum EMdSpan {
@@ -8,6 +9,7 @@ export enum EMdSpan {
   Em = 'em',
   Strike = 'strike',
   Link = 'link',
+  Image = 'image',
 }
 
 export type MdSpan =
@@ -16,7 +18,12 @@ export type MdSpan =
   | { type: EMdSpan.Strong; children: MdSpan[] }
   | { type: EMdSpan.Em; children: MdSpan[] }
   | { type: EMdSpan.Strike; children: MdSpan[] }
-  | { type: EMdSpan.Link; href: string; children: MdSpan[] }
+  | { type: EMdSpan.Link; href: string; captured?: true; children: MdSpan[] }
+  | { type: EMdSpan.Image; source: string; alt: string }
+
+export type { DefinitionMap } from './destination'
+
+export type SourcePredicate = (source: string) => boolean
 
 interface IInline {
   spans: MdSpan[]
@@ -28,11 +35,14 @@ interface IInlineArgs {
   index: number
   depth: number
   inLink: boolean
+  definitions: DefinitionMap
+  isCaptured: SourcePredicate | undefined
 }
 
 const ESCAPABLE = '\\`*_{}[]()#+-.!|~>'
 const DELIMITERS = '`*_~'
 const MAX_EMPHASIS_DEPTH = 2
+const EMPTY_DEFINITIONS: DefinitionMap = new Map()
 
 const isSpace = (char: string | undefined) => char === undefined || /\s/.test(char)
 const isWord = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}]/u.test(char)
@@ -63,7 +73,19 @@ const tryCode = ({ text, index }: IInlineArgs): IInline | null => {
   return null
 }
 
-const findClose = ({ text, from, marker }: { text: string; from: number; marker: string }) => {
+const findClose = ({
+  text,
+  from,
+  marker,
+  definitions,
+  isCaptured,
+}: {
+  text: string
+  from: number
+  marker: string
+  definitions: DefinitionMap
+  isCaptured: SourcePredicate | undefined
+}) => {
   const char = marker.charAt(0)
   let cursor = from
   while (cursor < text.length) {
@@ -73,7 +95,14 @@ const findClose = ({ text, from, marker }: { text: string; from: number; marker:
       continue
     }
     if (current === '`') {
-      const code = tryCode({ text, index: cursor, depth: 0, inLink: false })
+      const code = tryCode({
+        text,
+        index: cursor,
+        depth: 0,
+        inLink: false,
+        definitions,
+        isCaptured,
+      })
       cursor = code ? code.next : cursor + runLength({ text, index: cursor })
       continue
     }
@@ -108,7 +137,8 @@ const wrapPaired = ({
   return { type: EMdSpan.Em, children: [{ type: EMdSpan.Strong, children }] }
 }
 
-const tryPaired = ({ text, index, depth, inLink }: IInlineArgs): IInline | null => {
+const tryPaired = (args: IInlineArgs): IInline | null => {
+  const { text, index, depth, inLink, definitions, isCaptured } = args
   const char = text.charAt(index)
   if (depth >= MAX_EMPHASIS_DEPTH || (char !== '*' && char !== '_' && char !== '~')) return null
   const run = runLength({ text, index })
@@ -116,42 +146,62 @@ const tryPaired = ({ text, index, depth, inLink }: IInlineArgs): IInline | null 
   const start = index + run
   if (isSpace(text[start])) return null
   if (char === '_' && isWord(text[index - 1])) return null
-  const close = findClose({ text, from: start, marker: char.repeat(run) })
+  const close = findClose({ text, from: start, marker: char.repeat(run), definitions, isCaptured })
   if (close < 0) return null
-  const children = parseInline({ text: text.slice(start, close), depth: depth + 1, inLink })
+  const children = parseInline({
+    text: text.slice(start, close),
+    depth: depth + 1,
+    inLink,
+    definitions,
+    isCaptured,
+  })
   return { spans: [wrapPaired({ char, run, children })], next: close + run }
 }
 
-const findParenEnd = ({ text, from }: { text: string; from: number }) => {
-  let level = 1
-  for (let cursor = from; cursor < text.length; cursor++) {
-    const char = text.charAt(cursor)
-    if (char === '(') level++
-    if (char === ')') level--
-    if (level === 0) return cursor
+const linkSpan = ({
+  target,
+  children,
+  isCaptured,
+}: {
+  target: string
+  children: MdSpan[]
+  isCaptured: SourcePredicate | undefined
+}): MdSpan | null => {
+  if (isCaptured?.(target) === true) {
+    return { type: EMdSpan.Link, href: target, captured: true, children }
   }
-  return -1
+  if (isMdLinkHref(target)) return { type: EMdSpan.Link, href: target, children }
+  return null
 }
 
-const tryLink = ({ text, index, depth }: IInlineArgs): IInline | null => {
+const tryLink = ({ text, index, depth, definitions, isCaptured }: IInlineArgs): IInline | null => {
   if (text.charAt(index) !== '[') return null
   const labelEnd = text.indexOf(']', index + 1)
-  if (labelEnd < 0 || text.charAt(labelEnd + 1) !== '(') return null
-  const end = findParenEnd({ text, from: labelEnd + 2 })
-  if (end < 0) return null
-  const target = (
-    text
-      .slice(labelEnd + 2, end)
-      .trim()
-      .split(/\s+/)[0] ?? ''
-  ).replace(/^<|>$/g, '')
+  if (labelEnd < 0) return null
   const label = text.slice(index + 1, labelEnd)
-  const parsed = parseInline({ text: label, depth: depth + 1, inLink: true })
-  const children = parsed.length > 0 ? parsed : [{ type: EMdSpan.Text as const, value: target }]
-  const spans: MdSpan[] = isMdLinkHref(target)
-    ? [{ type: EMdSpan.Link, href: target, children }]
-    : children
-  return { spans, next: end + 1 }
+  const found = destinationAt({ text, labelEnd, label, definitions })
+  if (found === null) return null
+  const parsed = parseInline({
+    text: label,
+    depth: depth + 1,
+    inLink: true,
+    definitions,
+    isCaptured,
+  })
+  const children =
+    parsed.length > 0 ? parsed : [{ type: EMdSpan.Text as const, value: found.target }]
+  const span = linkSpan({ target: found.target, children, isCaptured })
+  return { spans: span === null ? children : [span], next: found.next }
+}
+
+const tryImage = ({ text, index, inLink, definitions }: IInlineArgs): IInline | null => {
+  if (inLink || text.charAt(index) !== '!' || text.charAt(index + 1) !== '[') return null
+  const labelEnd = text.indexOf(']', index + 2)
+  if (labelEnd < 0) return null
+  const alt = text.slice(index + 2, labelEnd)
+  const found = destinationAt({ text, labelEnd, label: alt, definitions })
+  if (found === null) return null
+  return { spans: [{ type: EMdSpan.Image, source: found.target, alt }], next: found.next }
 }
 
 const tryAutolink = ({ text, index, inLink }: IInlineArgs): IInline | null => {
@@ -169,10 +219,14 @@ export const parseInline = ({
   text,
   depth,
   inLink = false,
+  definitions = EMPTY_DEFINITIONS,
+  isCaptured,
 }: {
   text: string
   depth: number
   inLink?: boolean
+  definitions?: DefinitionMap
+  isCaptured?: SourcePredicate | undefined
 }): MdSpan[] => {
   const spans: MdSpan[] = []
   const push = (span: MdSpan) => {
@@ -189,8 +243,9 @@ export const parseInline = ({
       index += 2
       continue
     }
-    const args = { text, index, depth, inLink }
-    const found = tryCode(args) ?? tryLink(args) ?? tryAutolink(args) ?? tryPaired(args)
+    const args = { text, index, depth, inLink, definitions, isCaptured }
+    const found =
+      tryImage(args) ?? tryCode(args) ?? tryLink(args) ?? tryAutolink(args) ?? tryPaired(args)
     if (found) {
       found.spans.forEach(push)
       index = found.next

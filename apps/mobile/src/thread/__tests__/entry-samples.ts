@@ -123,6 +123,7 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     agentId: 'ag_1',
     agentType: 'explore',
     report: 'done',
+    attachments: [],
     failed: false,
   },
   [EEntryKind.AgentReported]: {

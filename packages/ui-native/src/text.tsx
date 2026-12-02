@@ -55,6 +55,6 @@ export const Text = ({
   )
 }
 
-export const TextSpan = ({ children }: { children: ReactNode }) => (
-  <UITextView>{children}</UITextView>
+export const TextSpan = ({ children, ...props }: TextProps & { children: ReactNode }) => (
+  <UITextView {...props}>{children}</UITextView>
 )
