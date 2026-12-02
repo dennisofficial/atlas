@@ -82,7 +82,7 @@ The Mac app owns its application menu instead of inheriting Electron's Close Win
 
 Outside the browser, ⌘W closes the current file viewer when one is open. With no closeable content it does nothing. It never archives, deletes or stops a session, and it never closes the Atlas window. An open modal protects content beneath it from tab-close shortcuts.
 
-⌘Q and the application menu's Quit action open a React Yes/No confirmation. No, Escape or ⌘W cancels the request. Yes quits Atlas and releases its native pages. Repeated quit requests share one confirmation. The red window close button hides the window without stopping its host or browser pages; the Dock reopens it. An explicitly requested binary-update restart and OS shutdown do not ask for a second quit confirmation.
+⌘Q and the application menu's Quit action open a React Yes/No confirmation. No, Escape or ⌘W cancels the request. Yes quits Atlas and releases its native pages. Repeated quit requests share one confirmation. The red window close button hides the window without stopping its host or browser pages; the Dock reopens it. An explicitly requested binary-update restart, OS shutdown and process termination do not ask for a second quit confirmation.
 
 These shortcuts and the quit gate require the updated Mac binary and interface payload. Web and mobile web retain their host browser's keyboard behavior; TUI retains its terminal key bindings.
 

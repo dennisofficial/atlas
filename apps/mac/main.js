@@ -231,6 +231,7 @@ const controls = createDesktopControls({
     electronSession.defaultSession.flushStorageData()
     panes.destroy()
   },
+  signals: process,
 })
 powerMonitor.on('shutdown', () => controls.allowQuit())
 const requestPanePermission = ({ origin, permission }) =>

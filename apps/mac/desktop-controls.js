@@ -17,6 +17,7 @@ export function createDesktopControls({
   platform = process.platform,
   reveal = () => undefined,
   cleanup = () => undefined,
+  signals,
 }) {
   const layersOf = new Map()
 
@@ -56,6 +57,21 @@ export function createDesktopControls({
     return true
   }
 
+  let terminating = false
+
+  const handleTermination = () => {
+    if (terminating) return
+    terminating = true
+    gate.allowQuit()
+    app.quit()
+  }
+
+  const bindTermination = () => {
+    if (signals === undefined) return
+    signals.on('SIGTERM', handleTermination)
+    signals.on('SIGINT', handleTermination)
+  }
+
   const start = () => {
     Menu.setApplicationMenu(
       Menu.buildFromTemplate(createMenuTemplate({ dispatch, quit: gate.request })),
@@ -81,6 +97,7 @@ export function createDesktopControls({
       return true
     })
     app.on('before-quit', (event) => gate.beforeQuit(event))
+    bindTermination()
   }
 
   return {
