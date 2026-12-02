@@ -71,6 +71,21 @@ const normalizeKey = (key) => {
   return key
 }
 
+export function mouseButtonCommandOf({ platform, button, x, y, keyboardTool }) {
+  const name = button === 'back' ? 'back' : button === 'forward' ? 'forward' : undefined
+  if (name === undefined) throw new Error(`Unsupported physical mouse button: ${button}`)
+  if (platform === 'darwin') {
+    return {
+      command: nativeKeyboardToolOf({ keyboardTool }),
+      args: ['--mouse-button', name, String(x), String(y)],
+    }
+  }
+  return {
+    command: 'xdotool',
+    args: ['mousemove', String(x), String(y), 'click', name === 'back' ? '8' : '9'],
+  }
+}
+
 export function chordCommandOf({
   platform,
   key,

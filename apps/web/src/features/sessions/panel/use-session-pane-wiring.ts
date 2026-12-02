@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
 
 import type { SessionSnapshot } from '@dltech/atlas-client/stream'
 import { isSessionWorking } from '@dltech/atlas-client/stream'
@@ -13,12 +14,14 @@ import {
   shellTailTextOf,
   contextChangesOf,
 } from '@dltech/atlas-session-details'
+import { useIsDesktop } from '@/features/desktop/use-is-desktop'
 import { openBrowserUrl } from './browser/open-browser'
 import { type SessionFileTarget, useSessionFileViewer } from './context-viewer-state'
 import { ESessionPaneTab } from './pane-tab'
 import type { SessionPaneState } from './pane-state'
 import type { SessionPaneValue } from './pane-value'
 import { previewPortsOf } from './preview-ports'
+import { useSessionCloseShortcut } from './use-session-close-shortcut'
 import { enteredWorktreePathOf } from '../data/entered-worktree'
 import { usePreviewWake } from '../data/use-preview-wake'
 import { useTurnEndCount } from '@/features/threads/data/use-git-changes'
@@ -73,6 +76,18 @@ export function useSessionPaneWiring(args: {
     open: handleOpen,
   })
   const isMobile = useIsMobile()
+  const desktop = useIsDesktop()
+  const router = useRouter()
+  const handleDeselect = useCallback(() => {
+    router.push('/threads')
+  }, [router])
+  useSessionCloseShortcut({
+    enabled: desktop,
+    sessionId,
+    pane,
+    isMobile,
+    deselect: handleDeselect,
+  })
   const setSheetOpen = pane.setSheetOpen
   const viewer = useSessionFileViewer(sessionId)
   const viewerOpen = viewer.open

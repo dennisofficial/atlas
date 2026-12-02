@@ -142,7 +142,39 @@ func postChord(_ value: String) {
     post(code: code, flags: flags)
 }
 
+func postMouseButton(_ name: String, _ x: String, _ y: String) {
+    let number: Int64
+    switch name.lowercased() {
+    case "back": number = 3
+    case "forward": number = 4
+    default:
+        fputs("Unsupported physical mouse button: \(name)\n", stderr)
+        exit(64)
+    }
+    guard let pointX = Double(x), let pointY = Double(y) else {
+        fputs("Unsupported physical mouse position: \(x),\(y)\n", stderr)
+        exit(64)
+    }
+    let point = CGPoint(x: pointX, y: pointY)
+    guard let down = CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: point, mouseButton: .center),
+          let up = CGEvent(mouseEventSource: nil, mouseType: .otherMouseUp, mouseCursorPosition: point, mouseButton: .center) else {
+        exit(70)
+    }
+    down.setIntegerValueField(.mouseEventButtonNumber, value: number)
+    up.setIntegerValueField(.mouseEventButtonNumber, value: number)
+    down.flags = []
+    up.flags = []
+    down.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.06)
+    up.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.06)
+}
+
 func perform(_ arguments: [String]) {
+    if arguments.count == 4 && arguments[0] == "--mouse-button" {
+        postMouseButton(arguments[1], arguments[2], arguments[3])
+        return
+    }
     if arguments.count == 1 {
         for character in arguments[0] {
             guard let mapped = characters[character] else {
@@ -158,7 +190,7 @@ func perform(_ arguments: [String]) {
         return
     }
     guard arguments.count == 2 else {
-        fputs("usage: type-keys <text> | type-keys --key ArrowDown | type-keys --chord Command+W\n", stderr)
+        fputs("usage: type-keys <text> | type-keys --key ArrowDown | type-keys --chord Command+W | type-keys --mouse-button back 10 20\n", stderr)
         exit(64)
     }
     guard arguments[0] == "--key" else {
