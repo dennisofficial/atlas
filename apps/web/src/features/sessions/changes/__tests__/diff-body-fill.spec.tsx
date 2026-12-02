@@ -101,6 +101,12 @@ describe('DiffBody fill mode', () => {
     expect(scroller?.className).not.toContain('max-h-96')
   })
 
+  it('turns off scroll anchoring so the virtual window cannot chase its own scroll', async () => {
+    const host = await mount({ target: file(), fill: true })
+    const scroller = host.querySelector<HTMLElement>('[data-diff-scroll]')
+    expect(scroller?.style.overflowAnchor).toBe('none')
+  })
+
   it('keeps the inline height cap when fill is not asked for', async () => {
     const host = await mount({ target: file(), fill: false })
     const scroller = host.querySelector('[data-diff-scroll]')
