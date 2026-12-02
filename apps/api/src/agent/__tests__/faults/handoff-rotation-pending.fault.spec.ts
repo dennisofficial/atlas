@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs'
+
 import type { RecordEvent } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
@@ -16,6 +18,8 @@ const CALL_ID = 's1'
 const REPORT_CALL_ID = 'r1'
 const WINDOW = 1_000
 const USAGE = { inputTokens: 950, outputTokens: 10 }
+const FRESH_USAGE = { inputTokens: 40, outputTokens: 10 }
+const GATE = 'child-go'
 const NEVER = '/nonexistent/rotation-pending-never-opens'
 
 const KNOBS: HostKnobs = { plugins: true, scriptedContextWindow: WINDOW }
@@ -35,11 +39,17 @@ const pendingOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
 const rotatedOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
   ofType(await rowsOf(ctx), 'rotated')
 
+const endedOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
+  ofType(await rowsOf(ctx), 'agent-ended')
+
 const reportedOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
   ofType(await rowsOf(ctx), 'agent-reported')
 
 const saidOf = (events: readonly RecordEvent[], text: string): number =>
   ofType(events, 'assistant-said').filter((event) => JSON.stringify(event).includes(text)).length
+
+const saidAt = (events: readonly RecordEvent[], text: string): number | undefined =>
+  ofType(events, 'assistant-said').find((event) => JSON.stringify(event).includes(text))?.seq
 
 describeHandoff({
   name: 'a pending rotation waits for the last sub-agent, then rotates before its report',
@@ -47,10 +57,11 @@ describeHandoff({
   podRestart: 'survives',
   knobs: KNOBS,
 
-  takeOverScripts({ sessionId }) {
+  takeOverScripts({ sessionId, ctx }) {
     return {
       [`${sessionId}#${HANDOFF_NEEDLE}@host-b`]: [{ text: HANDOFF_BRIEF }],
       [`${sessionId}#${BRIEF}@host-b`]: [
+        { gateFile: ctx.path(GATE), text: 'the gate opened' },
         {
           calls: [
             {
@@ -62,7 +73,7 @@ describeHandoff({
         },
         { text: 'reported' },
       ],
-      [`${sessionId}#${CHILD_REPORT}@host-b`]: [{ text: PARENT_AFTER }],
+      [`${sessionId}#${CHILD_REPORT}@host-b`]: [{ text: PARENT_AFTER, usage: FRESH_USAGE }],
     }
   },
 
@@ -109,18 +120,21 @@ describeHandoff({
     expect(await pendingOf(ctx)).toHaveLength(1)
     expect(await rotatedOf(ctx)).toHaveLength(0)
     expect(await reportedOf(ctx)).toHaveLength(0)
+    expect(await endedOf(ctx)).toHaveLength(0)
   },
 
-  async release() {},
+  async release(ctx) {
+    writeFileSync(ctx.path(GATE), 'go')
+  },
 
   async settled(ctx) {
     await waitUntil({
-      what: 'the rotation to land and the report to wake the fresh turn',
+      what: 'the rotation to land and the ending to wake the fresh turn',
       check: async () => {
         const events = await rowsOf(ctx)
         return (
           ofType(events, 'rotated').length >= 1 &&
-          ofType(events, 'agent-reported').length >= 1 &&
+          ofType(events, 'agent-ended').length >= 1 &&
           saidOf(events, PARENT_AFTER) >= 1
         )
       },
@@ -128,12 +142,15 @@ describeHandoff({
     })
     const events = await rowsOf(ctx)
     const rotated = ofType(events, 'rotated')
+    const ended = ofType(events, 'agent-ended')
     const reported = ofType(events, 'agent-reported')
     expect(rotated).toHaveLength(1)
+    expect(ended).toHaveLength(1)
     expect(reported).toHaveLength(1)
-    expect(rotated[0]?.seq).toBeLessThan(reported[0]?.seq ?? 0)
     expect(await pendingOf(ctx)).toHaveLength(1)
+    expect(rotated[0]?.seq).toBeLessThan(ended[0]?.seq ?? 0)
     expect(saidOf(events, PARENT_AFTER)).toBe(1)
+    expect(saidAt(events, PARENT_AFTER) ?? 0).toBeGreaterThan(ended[0]?.seq ?? 0)
   },
 
   async runs(ctx) {
