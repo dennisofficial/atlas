@@ -47,8 +47,9 @@ only what it can rebuild or drop.
 - `SessionRuntime`, `PrepareResult`, `PrepareStepReporter`, `SetupLifecycle`, `CapturedBase`,
   `BootNotice`, `RoleModelRequest`, `RoleModelChoice`: the runtime a factory builds, what `prepare`
   and `subscribeSetup` report, and the model `choiceFor` picks.
-- `SessionRuntime.trace`: the `TracePort` for the turn spans, the `holder.prepare`, `holder.drain`
-  and `holder.wake-wait` spans, and the hook spans. The host records no span when the runtime omits it.
+- `SessionRuntime.trace`: the `TracePort` for the turn spans, the `holder.prepare`, `holder.drain`,
+  `holder.release`, `holder.release.prepare` and `holder.wake-wait` spans, and the hook spans. The
+  host records no span when the runtime omits it.
 - `PrepareResult.timings`: the durations the runtime timed in `prepare`, by name. The host adds
   each one to the `holder.prepare` span.
 - `PrepareResult.instanceId` and `PrepareResult.reused`: the sandbox instance the prepare ran on, and
@@ -154,6 +155,16 @@ only what it can rebuild or drop.
 - `ChangesSnapshotter`, `fingerprintOf`, `changeCheckoutId`, `changeRepoOf`: snapshot the files a
   session changed. The checkout id is `sha256(sessionId, repo, realpath(worktreePath))`, so it is
   session-scoped: one worktree path keeps two rows for two sessions.
+- `HeldObservation.prepareRelease()`: starts the final observation, the context rescan and branch
+  refresh, as a snapshot in the background while this holder still owns the lease and the runtime.
+  A message that arrives while it runs still starts its turn. `observeBeforeRelease()` quiesces the
+  changes and context mirrors and awaits that snapshot; it never reads again, so the idle release
+  pays only for work that has already happened. `invalidateRelease()` drops a prepared snapshot
+  when a turn starts or a resize, a child retry, a queued command, a stop or a prepare changes the
+  world, so a stale completion cannot release a runtime under that new work. The release still
+  runs only when a fresh reconcile chooses `Release` after the snapshot is ready, and the record,
+  the checkpoint and the runtime release keep their order. `KILL`ing the holder loses the snapshot,
+  and the next holder takes it again.
 - `TerminalDemand`, `PanelDemand`, `PANEL_HOLD_TTL_MS`: keep a pod awake for a terminal or panel.
   `HostBus.panelHoldMs` reads another host's hold, so a claim keeps a panel already beating.
 - `HostBus.onCloudChanged`: an announcement that a cloud setting of a session changed outside its

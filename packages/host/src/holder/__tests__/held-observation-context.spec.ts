@@ -47,6 +47,7 @@ const observationOf = async (args: {
     record,
     threadId: THREAD_ID,
     branches: { refresh: async () => undefined, stop: () => {} } as unknown as BranchObserver,
+    request: () => undefined,
   })
   return { observation, appends, plane }
 }

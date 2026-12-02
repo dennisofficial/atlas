@@ -251,6 +251,7 @@ export class HeldSession {
       branches: wired.branches,
       oom: wired.oom,
       podSamples: wired.podSamples,
+      request: () => this.reconciler?.request(),
     })
     this.observation.start()
     takeOver.observationStarted()

@@ -8,6 +8,7 @@ import type { ContextSeedGate } from './context-seed'
 import type { HeldEnding } from './held-ending'
 import type { HeldObservation } from './held-observation'
 import type { HeldPrepare } from './held-prepare'
+import { commandRunnerOf } from './held-command-runner'
 import { ranQueuedCommand } from './held-runner'
 import type { HeldSessionDeps } from './held-session-deps'
 import { readHeldAction } from './held-snapshot'
@@ -17,8 +18,6 @@ import { startHeldTurn } from './held-turn-start'
 import { isResizeEntry } from './held-inbox'
 import { handleResizeEntries, reconcileResizeGate } from './held-resize'
 import { ETakeoverLap, type TakeOverFirstStep } from './held-takeover'
-
-type FirstStepWaiting = Omit<TakeOverFirstStep, 'action'>
 import { consumeStops } from './held-wait'
 import { settleOperatorOnStop } from './operator-stop'
 import { closeOpenTurn } from './orphan-turn'
@@ -29,6 +28,7 @@ import type { SessionRecord } from './record/record-adapter'
 import { STOPPED_BY_OPERATOR } from './turn-boundary'
 
 export type Lapped = <T>(args: { lap: ETakeoverLap; work: () => Promise<T> }) => Promise<T>
+type FirstStepWaiting = Omit<TakeOverFirstStep, 'action'>
 
 export class HeldActions {
   private resumeAfterSeq = 0
@@ -64,7 +64,7 @@ export class HeldActions {
     drainInput: DrainInput
   }): void {
     this.staged = args.logStaged
-    this.commands = args.runCommands
+    this.commands = commandRunnerOf({ run: args.runCommands, observation: this.args.observation })
     this.retryChild = args.retryChild
     this.drainInput = args.drainInput
   }
@@ -104,10 +104,12 @@ export class HeldActions {
         runId: () => this.args.deps.ids.nextRunId(),
       })
     ) {
-      this.args.request()
-      return
+      return this.reconciled()
     }
-    if (action === EHeldAction.AbortTurn) return this.stopTurn()
+    if (action === EHeldAction.AbortTurn) {
+      this.args.observation()?.invalidateRelease()
+      return this.stopTurn()
+    }
     if (
       action !== EHeldAction.StartTurn &&
       (await this.settleStagedResize(await this.staged?.()))
@@ -115,20 +117,20 @@ export class HeldActions {
       return
     }
     if (!turnRunning && (await this.retryChildren({ entries, threadId: args.threadId }))) {
-      this.args.request()
-      return
+      return this.reconciled()
     }
     const ran = { action, entries, turnRunning, runCommands: this.commands, waiting }
     if (await ranQueuedCommand({ ...ran, firstStep: this.args.takeOverFirstStep })) {
-      this.args.request()
-      return
+      return this.reconciled()
     }
     switch (action) {
       case EHeldAction.ConsumeStop: {
+        this.args.observation()?.invalidateRelease()
         await this.consumeStop({ entries })
         return
       }
       case EHeldAction.Prepare: {
+        this.args.observation()?.invalidateRelease()
         this.prepare({ threadId: args.threadId, inboxHead, waiting })
         return
       }
@@ -145,6 +147,8 @@ export class HeldActions {
         return
       }
       case EHeldAction.Release: {
+        const observation = this.args.observation()
+        if (observation !== undefined && !observation.prepareRelease()) return
         await ending.releaseIdle({ entries, failure, threadId: args.threadId })
         return
       }
@@ -173,8 +177,13 @@ export class HeldActions {
       calls: this.args.runtime()?.remoteCalls,
       runId: () => this.args.deps.ids.nextRunId(),
     })
-    if (handled) this.args.request()
+    if (handled) this.reconciled()
     return handled
+  }
+
+  private reconciled(): void {
+    this.args.observation()?.invalidateRelease()
+    this.args.request()
   }
 
   private async retryChildren(args: {

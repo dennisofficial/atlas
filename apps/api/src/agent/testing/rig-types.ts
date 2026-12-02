@@ -42,5 +42,6 @@ export type HostKnobs = {
   podResizeLog?: boolean
   probePort?: number
   wakeGateFile?: string
+  observeGateFile?: string
   instanceIdFile?: string
 }
