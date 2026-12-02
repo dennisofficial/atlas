@@ -182,7 +182,7 @@ export function durableEntries(args: {
           kind: EEntryKind.SystemNotice,
           author: EAuthor.Model,
           key: event.id,
-          text: event.label ?? 'nudge',
+          text: 'nudge',
           content: event.text,
         },
       ]

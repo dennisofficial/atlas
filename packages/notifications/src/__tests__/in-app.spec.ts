@@ -196,22 +196,6 @@ describe('inAppScanOf', () => {
     expect(scan.notices).toHaveLength(1)
     expect(scan.held).toEqual([])
   })
-
-  it('says nothing for a finished turn that owes another turn', () => {
-    const continued = rowOf({
-      lastTurn: {
-        seq: 9,
-        outcome: ETurnOutcome.Completed,
-        by: ETurnEndedBy.Agent,
-        at: AT,
-        notify: { pending: [], operatorTurn: false, continues: true },
-      },
-    })
-    expect(scanOf({ previous: mapOf(BEFORE), next: [continued] })).toEqual({
-      notices: [],
-      held: [],
-    })
-  })
 })
 
 describe('dueNoticesOf', () => {
@@ -241,19 +225,6 @@ describe('dueNoticesOf', () => {
 
   it('drops the notice when the row is gone', () => {
     expect(dueNoticesOf({ held, rows: [], now: DUE })).toEqual({ moments: [], held: [] })
-  })
-
-  it('drops the notice once the turn is known to owe another turn', () => {
-    const continued = rowOf({
-      lastTurn: {
-        seq: 9,
-        outcome: ETurnOutcome.Completed,
-        by: ETurnEndedBy.Agent,
-        at: AT,
-        notify: { pending: [EPendingWork.Shell], operatorTurn: false, continues: true },
-      },
-    })
-    expect(dueNoticesOf({ held, rows: [continued], now: DUE })).toEqual({ moments: [], held: [] })
   })
 })
 
@@ -298,7 +269,7 @@ describe('inAppRowOf', () => {
           outcome: ETurnOutcome.Interrupted,
           by: ETurnEndedBy.Host,
           at: AT,
-          notify: { pending: [EPendingWork.Agent], operatorTurn: true, continues: true },
+          notify: { pending: [EPendingWork.Agent], operatorTurn: true },
         },
       }),
     ).toEqual({
@@ -313,7 +284,7 @@ describe('inAppRowOf', () => {
         outcome: ETurnOutcome.Interrupted,
         by: ETurnEndedBy.Host,
         at: AT,
-        notify: { pending: [EPendingWork.Agent], operatorTurn: true, continues: true },
+        notify: { pending: [EPendingWork.Agent], operatorTurn: true },
       },
     })
   })
