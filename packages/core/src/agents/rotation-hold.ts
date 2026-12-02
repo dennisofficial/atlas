@@ -10,7 +10,6 @@ const agentOf = (entry: InboxEntry): string | undefined => {
     : undefined
 }
 
-/** The sub-agents whose endings or reports an inbox pass would deliver. */
 export const subagentIdsIn = (entries: readonly InboxEntry[]): readonly string[] => [
   ...new Set(
     entries.flatMap((entry) => {
@@ -20,11 +19,6 @@ export const subagentIdsIn = (entries: readonly InboxEntry[]): readonly string[]
   ),
 ]
 
-/**
- * The sub-agents whose endings and reports an inbox pass may not deliver yet: a pending rotation
- * runs before the last sub-agent's output, so that output lands after the rotation boundary and
- * the turn it wakes reads the fresh context.
- */
 export function heldByRotationOf(args: {
   running: readonly string[]
   delivering: readonly string[]
@@ -35,7 +29,6 @@ export function heldByRotationOf(args: {
   return last === undefined ? new Set(args.delivering) : new Set([last])
 }
 
-/** The inbox entries of the named sub-agents, which a pass leaves queued. */
 export const inboxIdsOfAgents = (args: {
   entries: readonly InboxEntry[]
   agents: ReadonlySet<string>
@@ -47,7 +40,6 @@ export const inboxIdsOfAgents = (args: {
     }),
   )
 
-/** The inbox entries a pass leaves queued while a rotation is pending. */
 export const heldByRotationIdsOf = (args: {
   entries: readonly InboxEntry[]
   running: readonly string[]

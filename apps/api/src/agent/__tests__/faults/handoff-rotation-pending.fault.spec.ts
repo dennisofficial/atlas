@@ -60,8 +60,19 @@ const reportedOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
 const saidOf = (events: readonly RecordEvent[], text: string): number =>
   ofType(events, 'assistant-said').filter((event) => JSON.stringify(event).includes(text)).length
 
-const saidAt = (events: readonly RecordEvent[], text: string): number | undefined =>
-  ofType(events, 'assistant-said').find((event) => JSON.stringify(event).includes(text))?.seq
+const settledShape = (events: readonly RecordEvent[]) => {
+  const seqs = (type: RecordEvent['type']): number[] =>
+    ofType(events, type).map((event) => event.seq)
+  return {
+    rotated: seqs('rotated'),
+    ended: seqs('agent-ended'),
+    reported: seqs('agent-reported'),
+    pending: seqs('rotation-pending'),
+    after: ofType(events, 'assistant-said')
+      .filter((event) => JSON.stringify(event).includes(PARENT_AFTER))
+      .map((event) => event.seq),
+  }
+}
 
 describeHandoff({
   name: 'a pending rotation waits for the last sub-agent, then rotates before its report',
@@ -141,17 +152,16 @@ describeHandoff({
       },
       timeoutMs: 60_000,
     })
-    const events = await rowsOf(ctx)
-    const rotated = ofType(events, 'rotated')
-    const ended = ofType(events, 'agent-ended')
-    const reported = ofType(events, 'agent-reported')
-    expect(rotated).toHaveLength(1)
-    expect(ended).toHaveLength(1)
-    expect(reported).toHaveLength(1)
-    expect(await pendingOf(ctx)).toHaveLength(1)
-    expect(rotated[0]?.seq).toBeLessThan(ended[0]?.seq ?? 0)
-    expect(saidOf(events, PARENT_AFTER)).toBe(1)
-    expect(saidAt(events, PARENT_AFTER) ?? 0).toBeGreaterThan(ended[0]?.seq ?? 0)
+    const shape = settledShape(await rowsOf(ctx))
+    expect(shape).toEqual({
+      rotated: [expect.any(Number)],
+      ended: [expect.any(Number)],
+      reported: [expect.any(Number)],
+      pending: [expect.any(Number)],
+      after: [expect.any(Number)],
+    })
+    expect(shape.rotated[0]).toBeLessThan(shape.ended[0] ?? 0)
+    expect(shape.after[0] ?? 0).toBeGreaterThan(shape.ended[0] ?? 0)
   },
 
   async runs(ctx) {

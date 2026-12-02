@@ -132,4 +132,50 @@ describe('a pending rotation and the last sub-agent report', () => {
     expect(posted.inboxId).toBeGreaterThan(0)
     rig.holder.discard()
   }, 30_000)
+
+  it('drains the report when the pending rotation is refused, instead of holding it', async () => {
+    const rig = await makeRig({
+      rotation: { autoRotateAtPercent: 50 },
+      script: [{ throws: new Error('no handoff') }],
+    })
+    await seedSession(rig)
+    const posted = await rig.plane.post({
+      sessionId: SESSION,
+      kind: 'event',
+      payload: inboxEventPayloadOf({ event: reported, clientId: 'report:1' }),
+    })
+    const { epoch } = await rig.plane.grant({ sessionId: SESSION, hostId: 9002 })
+    const outcome = await rig.plane.append({
+      threadId: THREAD_ID,
+      epoch,
+      events: chainEvents({
+        threadId: THREAD_ID,
+        runId: toRunId('seed-run'),
+        epoch,
+        at: AT,
+        bodies: seeded as readonly RecordEventBody[],
+        from: await rig.plane.head({ threadId: THREAD_ID }),
+      }),
+    })
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusal))
+    await rig.plane.revoke({ sessionId: SESSION, wantsHolder: true })
+
+    await rig.holder.start()
+    await rig.wake()
+    const delivered = await flushUntil({
+      check: async () => {
+        const types = (await rig.events()).map((event) => event.type)
+        return types.includes('agent-reported')
+      },
+      clock: rig.clock,
+      advanceMs: 500,
+      attempts: 400,
+    })
+
+    expect(delivered).toBe(true)
+    const rows = await rig.events()
+    expect(rows.filter((event) => event.type === 'rotated')).toHaveLength(0)
+    expect(posted.inboxId).toBeGreaterThan(0)
+    rig.holder.discard()
+  }, 30_000)
 })

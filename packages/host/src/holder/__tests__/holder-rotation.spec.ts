@@ -143,6 +143,42 @@ describe('HeldRotation', () => {
       true,
     )
   })
+
+  it('stops holding and stops waiting once one attempt at the pending rotation fails', async () => {
+    const model = new ScriptedModel([{ throws: new Error('no handoff') }])
+    let agents = [{ agentId: 'agent-1', agentType: 'explore', intent: 'find the callers' }]
+    const { rotation, appended } = rotationOver({
+      used: 900,
+      atPercent: 50,
+      model,
+      runningAgents: () => agents,
+      pending: { auto: { percent: 90 } },
+    })
+
+    agents = []
+    const held = await rotation.holdBeforeIntake({ delivering: ['agent-1'] })
+    await rotation.releasePending()
+    await rotation.releasePending()
+
+    expect([...held]).toEqual([])
+    expect(await rotation.hasPending()).toBe(false)
+    expect(model.requests).toHaveLength(1)
+    expect(appended).toEqual([])
+  })
+
+  it('queues the turn-end check behind a lap release instead of dropping it', async () => {
+    const agents = [{ agentId: 'agent-1', agentType: 'explore' }]
+    const { rotation, appended } = rotationOver({
+      used: 950,
+      atPercent: 85,
+      model: new ScriptedModel([{ text: 'the brief' }]),
+      runningAgents: () => agents,
+    })
+
+    await Promise.all([rotation.releasePending(), rotation.maybeAutoRotate()])
+
+    expect(appended).toEqual([{ type: 'rotation-pending', agents, auto: { percent: 95 } }])
+  })
 })
 
 describe('HeldRotation before an inbox pass', () => {

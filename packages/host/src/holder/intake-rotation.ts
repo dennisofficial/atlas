@@ -3,10 +3,6 @@ import { inboxIdsOfAgents, subagentIdsIn, type InboxEntry } from '@dltech/atlas-
 import type { RotationHold } from './inbox-intake-args'
 import { EIntakeScope } from './intake-scope'
 
-/**
- * The entries a pass may not drain yet: a pending rotation runs before the last sub-agent's
- * ending and report, so that output lands after the rotation boundary.
- */
 export const heldEntriesOf = async (args: {
   entries: readonly InboxEntry[]
   rotation: RotationHold | undefined
