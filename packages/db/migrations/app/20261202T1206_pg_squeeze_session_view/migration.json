@@ -1,0 +1,9 @@
+{
+  "from": "22f73d344a21f60a380fc7e208904f3dd9f5641efeb20f587a7ff51da29364db",
+  "to": "22f73d344a21f60a380fc7e208904f3dd9f5641efeb20f587a7ff51da29364db",
+  "providedInvariants": [
+    "pg-squeeze-session-view"
+  ],
+  "createdAt": "2026-12-02T12:06:43.918Z",
+  "migrationHash": "4f8d3c1a5e4f69e5f0eeca855cdfb70a81f26efbd4921e25fdc5d14b79af7fbb"
+}
