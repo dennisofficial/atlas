@@ -128,6 +128,28 @@ describe('SessionCrewSection', () => {
     expect(html).toContain('aria-label="Finished"')
   })
 
+  it('shows why a failed sub-agent failed under its task', () => {
+    const html = renderToStaticMarkup(
+      <SessionPaneProvider
+        value={paneValueFixture({
+          view: viewModelFixture({
+            crewRows: [
+              crewRowFixture({
+                status: EAgentStatus.Failed,
+                failureCause: 'provider anthropic returned 401',
+              }),
+            ],
+            crew: { running: 0, total: 1 },
+          }),
+        })}
+      >
+        <SessionCrewSection />
+      </SessionPaneProvider>,
+    )
+    expect(html).toContain('data-row-note')
+    expect(html).toContain('provider anthropic returned 401')
+  })
+
   it('renders nothing when there are no sub-agents', () => {
     expect(
       renderToStaticMarkup(

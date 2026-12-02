@@ -45,6 +45,15 @@ describe('crewRowViewOf', () => {
     })
   })
 
+  it('carries the cause of a failed agent', () => {
+    const view = crewRowViewOf({
+      row: row({ status: EAgentStatus.Failed, failureCause: 'provider returned 402' }),
+      now: Date.parse('2026-12-01T10:00:45.000Z'),
+    })
+    expect(view.failure).toBe('provider returned 402')
+    expect(crewRowViewOf({ row: row(), now: 0 }).failure).toBeUndefined()
+  })
+
   it('stops the clock at the end time', () => {
     const view = crewRowViewOf({
       row: row({ status: EAgentStatus.Finished, endedAt: '2026-12-01T10:02:00.000Z' }),

@@ -23,6 +23,7 @@ export const DetailsRow = ({
   leading,
   title,
   meta,
+  note,
   trailing,
   drillIn = false,
   tone = ETextTone.Foreground,
@@ -33,6 +34,7 @@ export const DetailsRow = ({
   leading?: ReactNode
   title: string
   meta?: string
+  note?: string | undefined
   trailing?: ReactNode
   drillIn?: boolean
   tone?: ETextTone
@@ -57,6 +59,11 @@ export const DetailsRow = ({
             {meta}
           </Text>
         )}
+        {note === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Destructive} numberOfLines={1}>
+            {note}
+          </Text>
+        )}
       </View>
       {drillIn ? (
         <View
@@ -76,7 +83,7 @@ export const DetailsRow = ({
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={meta === undefined ? title : `${title}, ${meta}`}
+          accessibilityLabel={[title, meta, note].filter((part) => part !== undefined).join(', ')}
           onPress={onPress}
           style={({ pressed }) => [
             styles.navigation,

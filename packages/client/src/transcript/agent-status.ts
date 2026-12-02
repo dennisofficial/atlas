@@ -1,10 +1,11 @@
-import type { RecordEvent } from '@dltech/atlas-core'
+import { agentFailureOf, type RecordEvent } from '@dltech/atlas-core'
 
 export type AgentState = {
   agentId: string
   agentType: string
   intent: string
   running: boolean
+  failure: string | undefined
 }
 
 export const agentsOf = (args: {
@@ -19,6 +20,7 @@ export const agentsOf = (args: {
         agentType: event.agentType,
         intent: event.intent,
         running: true,
+        failure: undefined,
       })
       continue
     }
@@ -29,6 +31,7 @@ export const agentsOf = (args: {
       agentType: known?.agentType ?? event.agentType,
       intent: known?.intent ?? event.intent,
       running: false,
+      failure: agentFailureOf({ status: event.status, failureCause: event.failureCause }),
     })
   }
 

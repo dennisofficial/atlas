@@ -1,13 +1,39 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EKilledBy } from '../../shells/status'
-import { agentEnding, attributedStop, EAgentStatus } from '../status'
+import {
+  agentEnding,
+  agentFailureOf,
+  attributedStop,
+  EAgentStatus,
+  NO_RECORDED_FAILURE_CAUSE,
+} from '../status'
 
 const ending = (over: Partial<Parameters<typeof agentEnding>[0]> = {}) => ({
   status: EAgentStatus.Finished,
   turns: 4,
   toolCalls: 11,
   ...over,
+})
+
+describe('the failure an operator reads on a failed sub-agent', () => {
+  it('quotes the recorded cause', () => {
+    expect(
+      agentFailureOf({ status: EAgentStatus.Failed, failureCause: 'provider returned 402' }),
+    ).toBe('provider returned 402')
+  })
+
+  it('says no cause was recorded rather than showing nothing', () => {
+    expect(agentFailureOf({ status: EAgentStatus.Failed, failureCause: undefined })).toBe(
+      NO_RECORDED_FAILURE_CAUSE,
+    )
+  })
+
+  it('has no failure for an agent that did not fail', () => {
+    expect(
+      agentFailureOf({ status: EAgentStatus.Finished, failureCause: 'stale cause' }),
+    ).toBeUndefined()
+  })
 })
 
 describe('the sentence a parent reads about a delegate that stopped', () => {

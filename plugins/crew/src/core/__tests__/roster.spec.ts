@@ -76,6 +76,27 @@ describe('the crew view', () => {
     expect(row?.toolCalls).toBe(7)
   })
 
+  it('keeps the cause a failed agent recorded', () => {
+    const [row] = crewOfEvents([
+      spawned(1),
+      ended(2, { status: EAgentStatus.Failed, failureCause: 'provider returned 402' }),
+    ])
+    expect(row?.status).toBe(EAgentStatus.Failed)
+    expect(row?.failureCause).toBe('provider returned 402')
+  })
+
+  it('drops the failure cause when a failed agent restarts', () => {
+    const state = crewOfEvents([
+      spawned(1),
+      ended(2, { status: EAgentStatus.Failed, failureCause: 'provider returned 402' }),
+      stamp(
+        { type: 'agent-restarted', agentId: 'a1', agentType: 'explore', intent: 'x', via: 'say' },
+        3,
+      ),
+    ])
+    expect(state[0]?.failureCause).toBeUndefined()
+  })
+
   it('records a report without touching the status', () => {
     const state = foldCrew(crewOfEvents([spawned(1)]), reported(2, 'halfway there'))
     expect(state[0]?.prose).toBe('halfway there')

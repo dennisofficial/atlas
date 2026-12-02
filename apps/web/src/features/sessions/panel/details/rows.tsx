@@ -36,6 +36,7 @@ export function Row(props: {
   leading: ReactNode
   title: ReactNode
   meta?: ReactNode
+  note?: ReactNode
   trailing?: ReactNode
   actions?: ReactNode
   actionsVisible?: boolean
@@ -61,6 +62,11 @@ export function Row(props: {
       <span className="truncate text-[13px] leading-4">{props.title}</span>
       {props.meta === undefined ? null : (
         <span className="truncate text-[11px] leading-4 text-muted-foreground">{props.meta}</span>
+      )}
+      {props.note === undefined ? null : (
+        <span data-row-note className="truncate text-[11px] leading-4 text-destructive">
+          {props.note}
+        </span>
       )}
     </span>
   )

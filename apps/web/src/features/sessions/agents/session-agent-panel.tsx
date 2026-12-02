@@ -12,7 +12,8 @@ import {
   resumePendingOf,
 } from '@dltech/atlas-client/session'
 import { agentOf } from '@dltech/atlas-client/transcript'
-import { EAgentStatus, resumableOf, resumePointOf } from '@dltech/atlas-core'
+import { EAgentStatus, agentFailureOf, resumableOf, resumePointOf } from '@dltech/atlas-core'
+import { Alert, AlertDescription, AlertTitle } from '@dltech/atlas-ui/components/alert'
 import { Button } from '@dltech/atlas-ui/components/button'
 
 import { messageOf } from '@/features/threads/data/message-of'
@@ -41,6 +42,7 @@ type AgentIdentity = {
   intent: string | undefined
   status: string | undefined
   working: boolean
+  failure: string | undefined
 }
 
 type BackLabel = { text: string; aria: string }
@@ -97,6 +99,20 @@ export function AgentPanelHeader({
   )
 }
 
+export function AgentFailureNotice({ failure }: { failure: string | undefined }) {
+  if (failure === undefined) return null
+  return (
+    <Alert
+      data-agent-failure
+      variant="destructive"
+      className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-3xl"
+    >
+      <AlertTitle>This sub-agent failed</AlertTitle>
+      <AlertDescription className="break-words whitespace-pre-wrap">{failure}</AlertDescription>
+    </Alert>
+  )
+}
+
 function useMainAgentIdentity(agentId: string): AgentIdentity {
   const { view } = useSessionPaneValue()
   const row = view.agentRows.find((candidate) => candidate.agentId === agentId)
@@ -105,6 +121,10 @@ function useMainAgentIdentity(agentId: string): AgentIdentity {
     intent: row?.intent,
     status: row === undefined ? undefined : crewStatusLabelOf(row.status),
     working: row?.status === EAgentStatus.Running,
+    failure:
+      row === undefined
+        ? undefined
+        : agentFailureOf({ status: row.status, failureCause: row.failureCause }),
   }
 }
 
@@ -120,6 +140,7 @@ function useNestedAgentIdentity(args: { agentId: string; parentAgentId: string }
     intent: agent?.intent,
     status: agent?.running === true ? crewStatusLabelOf(EAgentStatus.Running) : undefined,
     working: agent?.running ?? false,
+    failure: agent?.failure,
   }
 }
 
@@ -173,6 +194,7 @@ function AgentPanelBody({
         onClose={onClose}
       />
       <div className="min-h-0 flex-1 overflow-auto">
+        <AgentFailureNotice failure={identity.failure} />
         {state === EAgentPanelState.Error ? (
           <TabPlaceholder
             icon={<WifiOffIcon />}

@@ -1,5 +1,6 @@
 'use client'
 
+import { agentFailureOf } from '@dltech/atlas-core'
 import { isActiveCrewStatus } from '@dltech/atlas-plugin-crew/client'
 import { crewElapsedOf } from '@dltech/atlas-session-details'
 
@@ -41,14 +42,23 @@ export function SessionCrewSection() {
               endedAt: row.endedAt,
               now,
             })
+            const failure = agentFailureOf({
+              status: row.status,
+              failureCause: row.failureCause,
+            })
             return (
               <Row
                 key={row.agentId}
                 leading={<AgentStatusIcon status={row.status} />}
                 title={row.agentType}
                 meta={row.intent}
+                note={failure}
                 trailing={elapsed}
-                label={`Open the ${row.agentType} sub-agent: ${row.intent}`}
+                label={
+                  failure === undefined
+                    ? `Open the ${row.agentType} sub-agent: ${row.intent}`
+                    : `Open the ${row.agentType} sub-agent: ${row.intent}. It failed: ${failure}`
+                }
                 onSelect={openAgent === undefined ? undefined : () => openAgent(row.agentId)}
               />
             )

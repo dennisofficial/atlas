@@ -5,13 +5,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { RESUMING_LABEL, RESUME_LABEL } from '@dltech/atlas-client/session'
 
-import { AgentPanelHeader } from '../session-agent-panel'
+import { AgentFailureNotice, AgentPanelHeader } from '../session-agent-panel'
 
 const IDENTITY = {
   agentType: 'explore',
   intent: 'find the vault',
   status: 'stopped',
   working: false,
+  failure: undefined,
 }
 const BACK = { text: 'Session', aria: 'Back to session' }
 
@@ -87,5 +88,21 @@ describe('the sub-agent pane header', () => {
     })
 
     expect(calls).toEqual(['resume'])
+  })
+})
+
+describe('the sub-agent failure notice', () => {
+  it('shows why the sub-agent failed', () => {
+    const html = renderToStaticMarkup(
+      <AgentFailureNotice failure="provider anthropic returned 401" />,
+    )
+
+    expect(html).toContain('data-agent-failure')
+    expect(html).toContain('This sub-agent failed')
+    expect(html).toContain('provider anthropic returned 401')
+  })
+
+  it('renders nothing for a sub-agent that did not fail', () => {
+    expect(renderToStaticMarkup(<AgentFailureNotice failure={undefined} />)).toBe('')
   })
 })
