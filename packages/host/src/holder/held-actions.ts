@@ -161,6 +161,9 @@ export class HeldActions {
         return
       }
       case EHeldAction.Wait: {
+        if (rotationPending) {
+          this.args.takeOverFirstStep({ action: EFirstAction.Wait, ...waiting })
+        }
         return
       }
     }
