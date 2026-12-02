@@ -59,6 +59,9 @@ in the same PR.
 - [x] Fold an ended turn behind one "Worked for" divider with the files summary, as on web
   (`apps/web/src/features/threads/data/turn-fold.ts`). Move the fold rule into `packages/client`
   first, so web and iOS share it.
+- [x] Show the files a sub-agent changed on its ending notice, as web shows them on the sub-agent
+  card. The host stamps `filesChanged` on `agent-ended`, `NoticeRow` carries it, and
+  `FilesChangedSummary` draws it.
 - Session actions
   - [x] 1. Archive and unarchive with a swipe on the session row (#3021), and Undo for 8 seconds
     after an archive, as web's toast does. Undo reopens the session when it was the open one

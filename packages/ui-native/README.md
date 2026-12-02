@@ -7,7 +7,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
 ## Owns
 
 - The native components: `Alert`, `Avatar`, `Bubble`, `Button`, `Card`, `CodeBlock`, `HarnessNotice`,
-  `Icon`, `Input`, `Markdown`, `Reasoning`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `AtlasMark`,
+  `Icon`, `Input`, `Markdown`, `Reasoning`, `Separator`, `Spinner`, `Switch`, `Text`, `Trace`, `WorkedDivider`, `FilesChangedSummary`, `AtlasMark`,
   `BrandMark` and `FileTypeIcon`.
 - The native theme hooks: `useTheme`, `useScheme`, `useIsDark`.
 - The text tone enum `ETextTone`. The package re-exports `ETextRole`, `EFontFamily` and
@@ -85,6 +85,8 @@ palette and one type scale. `apps/mobile` is the only consumer.
 - `WorkedDivider`: the "Worked for 4m 12s" row that folds an ended turn, with a files-changed
   summary on the right. `files` is `{ count, added, removed }` or `null`. `open` and `onToggle` are
   the caller's; it keeps no state.
+- `FilesChangedSummary`: the "3 files +12 −4" line `WorkedDivider` puts on its right, for a row
+  that has no divider. `files` is `{ count, added, removed }`.
 
 ### Read the theme
 

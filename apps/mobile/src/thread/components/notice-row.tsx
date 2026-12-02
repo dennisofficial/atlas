@@ -3,9 +3,12 @@ import {
   EButtonSize,
   EButtonVariant,
   EHarnessNoticeTone,
+  FilesChangedSummary,
   HarnessNotice,
 } from '@dltech/atlas-ui-native'
+import { space } from '@dltech/atlas-ui/tokens'
 import * as Clipboard from 'expo-clipboard'
+import { StyleSheet, View } from 'react-native'
 
 import { ENoticeTone, type NoticeRow } from '../rows'
 import { AgentOpenLink } from './agent-open-link'
@@ -52,6 +55,11 @@ export const NoticeRowView = ({
         body={row.body}
         working={row.working === true}
       />
+      {row.files === undefined ? null : (
+        <View style={styles.files}>
+          <FilesChangedSummary files={row.files} />
+        </View>
+      )}
       {row.attachments === undefined ? null : (
         <MessageAttachments
           threadId={threadId}
@@ -73,3 +81,10 @@ export const NoticeRowView = ({
     </>
   )
 }
+
+const styles = StyleSheet.create({
+  files: {
+    alignItems: 'flex-end',
+    marginTop: space(1),
+  },
+})

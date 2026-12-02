@@ -160,6 +160,27 @@ describe('rowsOf', () => {
     })
   })
 
+  it('carries the files a sub-agent changed onto its notice', () => {
+    const files = { count: 2, added: 30, removed: 4 }
+    const rows = rowsNow([
+      {
+        ...sampleEntryOf[EEntryKind.AgentEnded],
+        agentType: 'builder',
+        report: 'all done',
+        files,
+      },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: ERowKind.Notice, body: 'all done', files })
+  })
+
+  it('leaves the files off a notice whose entry changed none', () => {
+    const rows = rowsNow([
+      { ...sampleEntryOf[EEntryKind.AgentEnded], agentType: 'builder', report: 'all done' },
+    ])
+    expect(rows[0]).not.toHaveProperty('files')
+  })
+
   it('keeps a teammate report as an inbound message with its caption', () => {
     const rows = rowsNow([
       {
