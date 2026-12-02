@@ -1,4 +1,4 @@
-import type { RecordEvent } from '@dltech/atlas-core'
+import { visibleWithin, type RecordEvent } from '@dltech/atlas-core'
 import type { z } from 'zod'
 import { EStreamResetReason, type StreamServerMessage } from '@dltech/atlas-protocol'
 
@@ -35,6 +35,7 @@ export const createFollowerResets = (args: {
   onTailUnsupported?: (() => void) | undefined
 }): FollowerResets => {
   const { cache, writer } = args
+  let generation = 0
 
   const dropLog = (): void => {
     writer.drop()
@@ -44,6 +45,7 @@ export const createFollowerResets = (args: {
   }
 
   const handleReset = (message: ResetMessage): void => {
+    generation += 1
     if (message.reason === EStreamResetReason.TooFarBehind) {
       cache.keepOnBase = true
       cache.completeFrom = message.tailFrom
@@ -55,6 +57,7 @@ export const createFollowerResets = (args: {
   }
 
   const paintCached = async (): Promise<void> => {
+    const seen = generation
     const inner = args.innerOf()
     const cached = await cachedBelowOf({
       log: args.log,
@@ -62,10 +65,13 @@ export const createFollowerResets = (args: {
       toSeq: inner.window.cursor?.seq ?? 0,
       visibility: inner.window.visibility,
     })
-    if (cached.length > 0) args.prepend(cached)
+    if (seen !== generation) return
+    const visible = visibleWithin({ state: args.innerOf().window.visibility, events: cached })
+    if (visible.length > 0) args.prepend(visible)
   }
 
   const handleBase = (message: BaseMessage): void => {
+    generation += 1
     const keep = cache.keepOnBase
     cache.keepOnBase = false
     const next = basedStateOf({ inner: args.innerOf(), message, eventSchema: args.eventSchema })

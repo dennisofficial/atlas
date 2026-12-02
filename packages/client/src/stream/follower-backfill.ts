@@ -24,10 +24,12 @@ export const createFollowerBackfill = (args: {
 }): FollowerBackfill => {
   let running = false
   let closed = false
+  let generation = 0
 
   const run = async (): Promise<void> => {
     for (;;) {
       if (closed) return
+      const seen = generation
       const fetchOlder = args.fetchOlder
       const from = args.completeFromOf()
       if (fetchOlder === undefined || from === undefined || from <= 1) return
@@ -41,16 +43,19 @@ export const createFollowerBackfill = (args: {
         eventSchema: args.eventSchema ?? recordEventSchema,
         visibility: args.visibilityOf(),
       })
+      if (closed) return
       if (!range.complete) return
-      if (closed || args.completeFromOf() !== from) return
+      if (seen !== generation || args.completeFromOf() !== from) continue
       args.onRange({ events: range.events, fromSeq: afterSeq + 1 })
     }
   }
 
   const start = (): void => {
-    const from = args.completeFromOf()
-    if (running || from === undefined || from <= 1) return
     closed = false
+    const from = args.completeFromOf()
+    if (from === undefined || from <= 1) return
+    generation += 1
+    if (running) return
     running = true
     void run().finally(() => {
       running = false

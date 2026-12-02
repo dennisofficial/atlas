@@ -88,6 +88,7 @@ export const createSessionLogWriter = (args: {
       )
     },
     drop: () => {
+      head = undefined
       enqueue(() => log.deleteSession(sessionId).catch(() => undefined))
     },
   }

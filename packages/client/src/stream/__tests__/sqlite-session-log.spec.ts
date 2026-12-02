@@ -140,6 +140,20 @@ describe('the sqlite session log', () => {
     expect((await log.loadSnapshot('s1'))?.quickStops).toEqual(quickStops)
   })
 
+  it('starts a fresh head after the session is deleted', async () => {
+    const { log } = await setup()
+    const first = mintEvents({ bodies: [userSaid('a'), userSaid('b'), userSaid('c')] })
+    await log.appendPage({ sessionId: 's1', events: first, head: headOf(first) })
+    await log.saveSnapshot({ sessionId: 's1', snapshot: snapshotAt({ throughSeq: 1 }) })
+
+    await log.deleteSession('s1')
+    const replacement = mintEvents({ bodies: [userSaid('r')] })
+    await log.appendPage({ sessionId: 's1', events: replacement, head: headOf(replacement) })
+    await log.saveSnapshot({ sessionId: 's1', snapshot: snapshotAt({ throughSeq: 1 }) })
+
+    expect((await log.loadSnapshot('s1'))?.cursor).toEqual(headOf(replacement))
+  })
+
   it('forgets a session of another structure version', async () => {
     const { log } = await setup()
     const events = mintEvents({ bodies: [userSaid('a')] })

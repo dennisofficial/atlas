@@ -213,7 +213,9 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     windowOf: () => inner.window,
     fetchOlder: args.fetchOlder,
     eventSchema: args.eventSchema,
-    extend: (visible) => {
+    extend: (older) => {
+      const visible = visibleWithin({ state: inner.window.visibility, events: older })
+      if (visible.length === 0) return
       writer.append({ events: visible, head: inner.window.cursor })
       prepend(visible)
     },
