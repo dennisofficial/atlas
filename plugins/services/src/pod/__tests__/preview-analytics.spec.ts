@@ -5,7 +5,7 @@ import { ECallStatus, EPreviewRedialReason, type PreviewTunnelRedial } from '@dl
 
 import { servicesPod } from '..'
 import { recordServiceFrame } from '../frames'
-import { captureLastPreviewRedial } from '../preview-analytics'
+import { captureRecentPreviewRedial } from '../preview-analytics'
 import { stateFor } from '../state'
 import { rig, settle } from './support'
 
@@ -31,7 +31,7 @@ const harnessOf = (id = 'redial-1') => {
         ? {
             status: ECallStatus.Ok,
             op: op.op,
-            value: { state: 'up', restarts: 1, tail: '', lastRedial: redial },
+            value: { state: 'up', restarts: 1, tail: '', recentRedial: redial },
           }
         : harness.ctx.call(op, options),
   }
@@ -70,7 +70,7 @@ describe('preview redial analytics', () => {
     servicesPod.hooks?.(harness.ctx)
     servicesPod.onDaemonReady?.({ ctx: harness.ctx, hello: { bootId: 'b2', restart: false } })
     await settle()
-    await captureLastPreviewRedial(harness.ctx)
+    await captureRecentPreviewRedial(harness.ctx)
     const frame = {
       kind: 'event',
       event: { type: 'previews.redialed', ...harness.redial },
@@ -84,8 +84,8 @@ describe('preview redial analytics', () => {
 
   it('captures a retained redial once across holders of different contexts', async () => {
     const harness = harnessOf('holder-1')
-    await captureLastPreviewRedial(harness.ctx)
-    await captureLastPreviewRedial({ ...harness.ctx })
+    await captureRecentPreviewRedial(harness.ctx)
+    await captureRecentPreviewRedial({ ...harness.ctx })
     servicesPod.onDaemonReady?.({
       ctx: { ...harness.ctx },
       hello: { bootId: 'b3', restart: false },
@@ -98,9 +98,9 @@ describe('preview redial analytics', () => {
   it('captures each distinct redial id once', async () => {
     const first = harnessOf('distinct-1')
     const second = harnessOf('distinct-2')
-    await captureLastPreviewRedial(first.ctx)
-    await captureLastPreviewRedial(second.ctx)
-    await captureLastPreviewRedial(first.ctx)
+    await captureRecentPreviewRedial(first.ctx)
+    await captureRecentPreviewRedial(second.ctx)
+    await captureRecentPreviewRedial(first.ctx)
     expect(first.captured.map((entry) => entry.properties.redial_id)).toEqual(['distinct-1'])
     expect(second.captured.map((entry) => entry.properties.redial_id)).toEqual(['distinct-2'])
   })
@@ -115,8 +115,8 @@ describe('preview redial analytics', () => {
         value: { state: 'up', restarts: 0, tail: '' },
       }),
     }
-    await captureLastPreviewRedial(ctx)
-    await captureLastPreviewRedial({
+    await captureRecentPreviewRedial(ctx)
+    await captureRecentPreviewRedial({
       ...ctx,
       call: async () => {
         throw new Error('offline')

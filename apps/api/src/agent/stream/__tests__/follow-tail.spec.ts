@@ -70,6 +70,7 @@ describe('follow tail open', () => {
     expect(catchups[0]?.properties?.behind_events).toBe(HEAD)
     expect(catchups[0]?.properties?.reset_reason).toBeNull()
     expect(catchups[0]?.properties?.had_cursor).toBe(false)
+    expect(catchups[0]?.properties?.view_key_match).toBe(true)
     const sizeOf = (frames: readonly unknown[]): number =>
       frames.reduce<number>((total, frame) => total + Buffer.byteLength(JSON.stringify(frame)), 0)
     const baseBytes = sizeOf(bases)
@@ -131,6 +132,16 @@ describe('follow tail open', () => {
     expect(rig.frames('base')).toHaveLength(0)
     expect(rig.seqs()[0]).toBe(1)
     expect(rig.tailBaseReads).toBe(0)
+    expect(rig.analytics.eventsOf('session_catchup')[0]?.properties?.view_key_match).toBe(false)
+  })
+
+  it('records no view key match when the client sends no fold key', async () => {
+    await longLogOf(rig)
+    await rig.subscribe({ session: rig.open() })
+    await rig.untilSeq(HEAD)
+    await rig.settled()
+
+    expect(rig.analytics.eventsOf('session_catchup')[0]?.properties?.view_key_match).toBeNull()
   })
 
   it('resets a warm cursor that is too far behind and then sends the base', async () => {

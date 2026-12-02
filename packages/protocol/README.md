@@ -92,8 +92,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `previews.redialed` carries `PreviewTunnelRedial`: `id`, `reason` (`freeze` or `gap`), `gapMs`,
   `skewMs`, `stopMs`, `registerMs` and `ok`. Stop and registration durations use the daemon's
   monotonic clock; gap and skew compare its wall and monotonic heartbeat deltas.
-- `PreviewTunnelStatus.lastRedial` retains the latest result so a host that links after recovery
-  can collect it through `previews.status`.
+- `PreviewTunnelStatus.recentRedial` holds the latest result for five minutes of daemon uptime, so
+  a host that links during recovery can collect it through `previews.status`, and a host that links
+  later does not report it again.
 
 ### Read a session's files
 

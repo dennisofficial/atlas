@@ -16,6 +16,7 @@ const OUTPUT_TAIL_CHARS = 2_000
 const BACKOFF_START_MS = 1_000
 const BACKOFF_MAX_MS = 30_000
 const HEARTBEAT_MS = 2_000
+export const REDIAL_RETAINED_MS = 5 * 60_000
 const decoder = new TextDecoder()
 
 export type TunnelState = 'stopped' | 'starting' | 'up' | 'failed'
@@ -27,7 +28,7 @@ export type TunnelStatus = {
   upAt?: string
   lastError?: string
   tail: string
-  lastRedial?: PreviewTunnelRedial
+  recentRedial?: PreviewTunnelRedial
 }
 
 export type TunnelSupervisorArgs = TunnelClockArgs & {
@@ -58,7 +59,7 @@ export class TunnelSupervisor {
   private upAt: string | undefined
   private readonly clock: TunnelClock
   private redialing = false
-  private lastRedial: PreviewTunnelRedial | undefined
+  private lastRedial: { redial: PreviewTunnelRedial; at: number } | undefined
   private readonly heartbeat: ReturnType<typeof setInterval>
 
   constructor(private readonly args: TunnelSupervisorArgs) {
@@ -109,8 +110,14 @@ export class TunnelSupervisor {
       ...(this.upAt === undefined ? {} : { upAt: this.upAt }),
       ...(this.lastError === undefined ? {} : { lastError: this.lastError }),
       tail: tailOf(this.output),
-      ...(this.lastRedial === undefined ? {} : { lastRedial: this.lastRedial }),
+      ...this.recentRedial(),
     }
+  }
+
+  private recentRedial(): { recentRedial: PreviewTunnelRedial } | Record<string, never> {
+    if (this.lastRedial === undefined) return {}
+    if (this.clock.now() - this.lastRedial.at > REDIAL_RETAINED_MS) return {}
+    return { recentRedial: this.lastRedial.redial }
   }
 
   async stop(): Promise<void> {
@@ -271,14 +278,15 @@ export class TunnelSupervisor {
       })
       const stopMs = await stopped
       if (this.stopping) return
-      this.lastRedial = {
+      const redial: PreviewTunnelRedial = {
         ...args,
         id: crypto.randomUUID(),
         stopMs,
         registerMs: registeredMs ?? Math.max(0, this.clock.now() - launchingAt),
         ok: status.state === 'up',
       }
-      this.args.onRedial?.(this.lastRedial)
+      this.lastRedial = { redial, at: this.clock.now() }
+      this.args.onRedial?.(redial)
     } finally {
       this.redialing = false
     }

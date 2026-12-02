@@ -78,6 +78,10 @@ export class FollowSubscription implements FollowTarget {
         skippedEvents: this.args.request.skippedEvents,
         unreadableBase: this.args.request.unreadableBase,
         hadCursor: this.args.request.afterSeq !== undefined,
+        viewKeyMatch:
+          this.args.request.tailViewKey === undefined
+            ? undefined
+            : this.args.request.tailViewKey === this.args.deps.plane.sessionViewKey(),
         now: () => this.args.deps.timers.now(),
         analytics: this.args.deps.analytics,
       })
