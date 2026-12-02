@@ -23,7 +23,7 @@ import {
   pullObservationOfRest,
   pullObservationOfWebhook,
 } from './github-pr-observations'
-import { refreshAfterBasePush } from './github-delivery-push'
+import { type GithubDeliveryOutcome, queueBasePushRefresh } from './github-delivery-push'
 import { applyObservedPull } from './github-pr-observed-pull'
 import { GithubPrStore } from './github-pr-store'
 import { GithubInstallationTokens } from './github-installation-tokens'
@@ -118,7 +118,7 @@ export class GithubDeliveryService {
     event: string
     payload: unknown
     replay?: boolean
-  }): Promise<{ handled: boolean }> {
+  }): Promise<GithubDeliveryOutcome> {
     return withGithubRequestBudget({
       store: this.coordinator,
       run: () => this.handleWithinBudget(args),
@@ -129,7 +129,7 @@ export class GithubDeliveryService {
     event: string
     payload: unknown
     replay?: boolean
-  }): Promise<{ handled: boolean }> {
+  }): Promise<GithubDeliveryOutcome> {
     if (!HANDLED_EVENTS.has(args.event)) return { handled: false }
     if (args.event === 'ping') return { handled: true }
 
@@ -156,10 +156,7 @@ export class GithubDeliveryService {
       return { handled: true }
     }
 
-    if (args.event === 'push') {
-      await this.handlePush(args.payload as GithubPushWebhookPayload)
-      return { handled: true }
-    }
+    if (args.event === 'push') return this.handlePush(args.payload as GithubPushWebhookPayload)
     if (args.event === 'check_run') {
       await this.checks.handleCheckRun(args.payload as GithubCheckRunWebhookPayload, installationId)
     }
@@ -257,13 +254,14 @@ export class GithubDeliveryService {
     })
   }
 
-  private async handlePush(payload: GithubPushWebhookPayload): Promise<void> {
-    const ids = await refreshAfterBasePush({
+  private handlePush(payload: GithubPushWebhookPayload): Promise<GithubDeliveryOutcome> {
+    return queueBasePushRefresh({
       repoFullName: normalizedPrRepo(payload.repository.full_name),
       ref: payload.ref,
       after: payload.after,
+      dispatch: (ids) => this.store.dispatch(ids),
+      logger: this.logger,
     })
-    await this.store.dispatch(ids)
   }
 
   private findFillToken(args: {

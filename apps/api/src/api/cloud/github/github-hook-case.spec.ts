@@ -5,6 +5,7 @@ import { describe, expect, it } from 'bun:test'
 import { createRealRedisService } from '../../../../test/real-redis.fixture'
 import { seedRepoHook, seedSubscription } from '../../../../test/github-seed'
 import { GithubHookController } from './github-hook.controller'
+import { ProcessBackgroundWork } from '../../../_lib/background-work/background-work.providers'
 import { GithubWebhookInboxService } from '@dltech/atlas-github'
 import { PULL_REQUEST_PAYLOAD } from '@dltech/atlas-github/testing'
 import { mockGithubHttp, realGithubGraph } from './github-realtime-http.fixture'
@@ -37,6 +38,7 @@ describe('legacy mixed-case hook identity', () => {
         graph.delivery,
         graph.cipher,
         new GithubWebhookInboxService(),
+        new ProcessBackgroundWork(),
       )
       expect(
         await controller.handleDelivery(

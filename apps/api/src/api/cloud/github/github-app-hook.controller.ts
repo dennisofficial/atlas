@@ -28,6 +28,7 @@ import { handleSupplementaryEvent } from '@dltech/atlas-github'
 import type {
   GithubAppInstallationRepositoriesWebhookPayload,
   GithubAppInstallationWebhookPayload,
+  GithubDeliveryOutcome,
 } from '@dltech/atlas-github'
 import type { GithubPrWebhookRequest } from './github-webhook-request'
 
@@ -154,9 +155,10 @@ export class GithubAppHookController {
         payload,
         deliveries: this.deliveries,
       })
-      const outcome = supplementary
+      const outcome: GithubDeliveryOutcome = supplementary
         ? { handled: true }
         : await this.deliveries.handle({ event, payload })
+      if (outcome.followUp !== undefined) this.background.keepAlive(outcome.followUp)
       if (!outcome.handled) this.logger.log(`unhandled github app delivery event=${event}`)
     } catch (failure) {
       if (deliveryId !== undefined)

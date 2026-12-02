@@ -42,12 +42,41 @@ describe('GithubDeliveryService base-branch push', () => {
     await seedHeadChecks({ headSha: 'abc123', passed: 3 })
     await seedPrState({ ...FILLED_PR_STATE, checksRunning: 0, checksPassed: 3, mergeable: true })
 
-    await service.handle({ event: 'push', payload: basePush() })
+    const outcome = await service.handle({ event: 'push', payload: basePush() })
+    await outcome.followUp
 
     const conflicts = await conflictRows()
     expect(conflicts).toHaveLength(1)
     expect(conflicts[0]).toMatchObject({ payload: { mergeable: false } })
     expect((await prStateRows())[0]).toMatchObject({ mergeable: false })
+  })
+
+  it('answers before GitHub is read, with the refresh already durable in the outbox', async () => {
+    let answer = (): void => undefined
+    const githubAnswered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    const readPullRequest = vi.fn(async () => {
+      await githubAnswered
+      return { ...REST_FIELDS, checksRunning: 0, checksPassed: 3, mergeable: false }
+    })
+    const { service } = serviceWith({ tokens: { 'usr-creator': 'ghu_creator' }, readPullRequest })
+    await seedHook({ createdBy: 'usr-creator' })
+    await seedSubscription({ userId: 'usr-a', prNumber: 42 })
+    await seedHeadChecks({ headSha: 'abc123', passed: 3 })
+    await seedPrState({ ...FILLED_PR_STATE, checksRunning: 0, checksPassed: 3, mergeable: true })
+
+    const outcome = await service.handle({ event: 'push', payload: basePush() })
+
+    expect(outcome.followUp).toBeDefined()
+    expect(await conflictRows()).toHaveLength(0)
+    expect(
+      await db.orm.public.GithubPrOutbox.where({ kind: 'mergeability-refresh' }).all(),
+    ).toHaveLength(1)
+
+    answer()
+    await outcome.followUp
+    expect(await conflictRows()).toHaveLength(1)
   })
 
   it('ignores a push to a branch that is no open PR base', async () => {
@@ -81,7 +110,8 @@ describe('GithubDeliveryService base-branch push', () => {
     await seedHeadChecks({ headSha: 'abc123', passed: 3 })
     await seedPrState({ ...FILLED_PR_STATE, checksRunning: 0, checksPassed: 3, mergeable: true })
 
-    await service.handle({ event: 'push', payload: basePush() })
+    const outcome = await service.handle({ event: 'push', payload: basePush() })
+    await outcome.followUp
 
     expect(await conflictRows()).toHaveLength(0)
     const pending = await db.orm.public.GithubPrOutbox.where({

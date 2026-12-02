@@ -11,6 +11,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common'
 import { SkipThrottle } from '@nestjs/throttler'
+import { BackgroundWork } from '../../../_core/ports/background-work'
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
 import { db } from '@dltech/atlas-db'
 import { repoPattern } from '@dltech/atlas-github'
@@ -19,6 +20,7 @@ import { GithubWebhookInboxService } from '@dltech/atlas-github'
 import { parseHookRepoParam } from '@dltech/atlas-github'
 import { verifyGithubSignature } from '@dltech/atlas-github'
 import { handleSupplementaryEvent } from '@dltech/atlas-github'
+import type { GithubDeliveryOutcome } from '@dltech/atlas-github'
 import type { GithubPrWebhookRequest } from './github-webhook-request'
 
 /**
@@ -36,6 +38,7 @@ export class GithubHookController {
     private readonly deliveries: GithubDeliveryService,
     private readonly cipher: SecretCipherService,
     private readonly inbox: GithubWebhookInboxService,
+    private readonly background: BackgroundWork,
   ) {}
 
   @Post(':repo')
@@ -79,9 +82,10 @@ export class GithubHookController {
         payload,
         deliveries: this.deliveries,
       })
-      const outcome = supplementary
+      const outcome: GithubDeliveryOutcome = supplementary
         ? { handled: true }
         : await this.deliveries.handle({ event, payload })
+      if (outcome.followUp !== undefined) this.background.keepAlive(outcome.followUp)
       if (!outcome.handled)
         this.logger.log(`unhandled github delivery event=${event} repo=${repoFullName}`)
     } catch (failure) {

@@ -5,6 +5,7 @@ import { useTestDatabase } from '@dltech/atlas-db/testing'
 import { describe, expect, it } from 'bun:test'
 import { seedRepoHook } from '../../../../test/github-seed'
 import type { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
+import { ProcessBackgroundWork } from '../../../_lib/background-work/background-work.providers'
 import { GithubHookController } from './github-hook.controller'
 import { GithubWebhookInboxService } from '@dltech/atlas-github'
 import type { GithubDeliveryService } from '@dltech/atlas-github'
@@ -27,7 +28,12 @@ function controllerWith(args: { fail?: boolean } = {}): {
     },
   } as unknown as GithubDeliveryService
   return {
-    controller: new GithubHookController(deliveries, CIPHER, new GithubWebhookInboxService()),
+    controller: new GithubHookController(
+      deliveries,
+      CIPHER,
+      new GithubWebhookInboxService(),
+      new ProcessBackgroundWork(),
+    ),
     handled,
   }
 }
