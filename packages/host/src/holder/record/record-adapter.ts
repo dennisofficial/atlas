@@ -23,9 +23,8 @@ import { RecordCache } from './record-cache'
 import { factsOfKindIn } from './record-facts'
 import { type PictureStore } from './record-pictures'
 import type { AttachmentCapture } from './record-captures'
-import { abortErrorOf, type AppendBody } from './append-drafts'
-import { RecordCorruptionError } from './append-drafts'
-import { ackRecordedDaemonResults, boundDaemonDraftsOf, isDaemonDispatchOf } from './record-commit'
+import { abortErrorOf, RecordCorruptionError, type AppendBody } from './append-drafts'
+import { ackRecordedDaemonResults, boundDaemonDraftsOf, hasDaemonDispatchOf } from './record-commit'
 import { stoppedScopesOf, stopOwedDraftOf } from '../stop-debts'
 
 export { LeaseLostError, RecordCorruptionError }
@@ -221,7 +220,7 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
   }
 
   private async gatedAppend(args: AppendArgs): Promise<Event[]> {
-    if (!args.drafts.some((draft) => this.isDaemonDispatch(draft))) {
+    if (!hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })) {
       return (await this.enqueue(args)) ?? []
     }
     for (;;) {
@@ -252,15 +251,11 @@ export class SessionRecord implements AgentRecordPort, ModelContextPort {
     return this.args.remoteCalls.resizeHeld() !== undefined
   }
 
-  private isDaemonDispatch(draft: AppendBody): boolean {
-    return isDaemonDispatchOf({ draft, daemonTools: this.args.daemonTools })
-  }
-
   private async appendSerial(args: AppendArgs): Promise<Event[] | undefined> {
     if (this.fenced) {
       throw new LeaseLostError('the holder self-fenced; no append is attempted', 'self-fenced')
     }
-    const gated = args.drafts.some((draft) => this.isDaemonDispatch(draft))
+    const gated = hasDaemonDispatchOf({ drafts: args.drafts, daemonTools: this.args.daemonTools })
     if (gated && this.resizeHeld()) return undefined
     const { bodies, blobs, resolved, ackDaemons } = await prepareBatch({
       drafts: args.drafts,
