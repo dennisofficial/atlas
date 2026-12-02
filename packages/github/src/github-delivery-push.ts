@@ -2,8 +2,30 @@ import { db, or } from '@dltech/atlas-db'
 
 import { GithubPrOutboxWriter, type PrOutboxEffect } from './github-pr-outbox'
 import { repoPattern } from './github-pr-identity'
+import type { GithubLogger } from './github-log'
 
 const HEADS_REF_PREFIX = 'refs/heads/'
+
+export type GithubDeliveryOutcome = {
+  handled: boolean
+  followUp?: Promise<void>
+}
+
+export async function queueBasePushRefresh(args: {
+  repoFullName: string
+  ref: string
+  after: string | undefined
+  dispatch: (ids: readonly string[]) => Promise<void>
+  logger: GithubLogger
+}): Promise<GithubDeliveryOutcome> {
+  const ids = await refreshAfterBasePush(args)
+  const followUp = args.dispatch(ids).catch((failure: unknown) => {
+    args.logger.warn(
+      `base-branch push refresh for ${args.repoFullName} left ${ids.length} rows to the outbox drain: ${String(failure)}`,
+    )
+  })
+  return { handled: true, followUp }
+}
 
 export function baseBranchOfPush(ref: string): string {
   return ref.startsWith(HEADS_REF_PREFIX) ? ref.slice(HEADS_REF_PREFIX.length) : ''

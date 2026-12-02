@@ -12,9 +12,10 @@ import type { GithubPrWebhookRequest } from './github-webhook-request'
 
 const SECRET = 'app-secret'
 
-function controllerWith() {
+function controllerWith(args: { followUp?: Promise<void> } = {}) {
   const unknown: number[] = []
   const syncNow: number[] = []
+  const followUp = args.followUp
   const pending: Array<Promise<unknown>> = []
   const inserted: Array<{ deliveryId: string; event: string; payload: unknown }> = []
   const handled: Array<{ event: string; payload: unknown }> = []
@@ -30,7 +31,7 @@ function controllerWith() {
     {
       handle: async (args: { event: string; payload: unknown }) => {
         handled.push(args)
-        return { handled: true }
+        return { handled: true, followUp: followUp }
       },
     } as unknown as GithubDeliveryService,
     {
@@ -72,6 +73,25 @@ function deliver(args: { controller: GithubAppHookController; event: string; bod
 }
 
 describe('GithubAppHookController installation sync triggers', () => {
+  it('answers GitHub before the delivery follow-up work finishes', async () => {
+    let finish = (): void => undefined
+    const followUp = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const { controller, settle } = controllerWith({ followUp })
+
+    expect(await deliver({ controller, event: 'push', body: {} })).toEqual({ received: true })
+    let settled = false
+    const settling = settle().then(() => {
+      settled = true
+    })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    finish()
+    await settling
+    expect(settled).toBe(true)
+  })
   it('asks the sync service about the installation id on a delivery', async () => {
     const { controller, unknown, settle } = controllerWith()
 
