@@ -263,4 +263,44 @@ describe('the new-session screen', () => {
       await teardown(mounted.setup)
     }
   })
+
+  test('ctrl+e before the project is picked carries the choice to the picked project', async () => {
+    const mounted = await mount({
+      launch: launchOf(null),
+      git: gitOf(null),
+      projects: [PROJECT],
+    })
+
+    try {
+      mounted.client()?.pushCreated({ sessionId: 'session-made', mainThreadId: 'thread-1' })
+
+      mounted.setup.mockInput.pressKey('n', { ctrl: true })
+      await frameShowing({ setup: mounted.setup, text: 'ctrl+e Default', within: WITHIN })
+      mounted.setup.mockInput.pressKey('e', { ctrl: true })
+      await frameShowing({ setup: mounted.setup, text: 'ctrl+e Performance', within: WITHIN })
+
+      await mounted.setup.mockInput.typeText('hello')
+      mounted.setup.mockInput.pressEnter()
+
+      await frameShowing({
+        setup: mounted.setup,
+        text: 'RUN THIS THREAD IN A PROJECT',
+        within: WITHIN,
+      })
+      mounted.setup.mockInput.pressEnter()
+
+      await frameWhen({
+        setup: mounted.setup,
+        holds: () => (mounted.client()?.calls.createSession.length ?? 0) === 1,
+        describe: 'the session to be created',
+        within: WITHIN,
+      })
+
+      const calls = mounted.client()?.calls
+      expect(calls?.createSession[0]?.projectId).toBe(PROJECT.id)
+      expect(calls?.createSession[0]?.sandboxType).toBe(ESandboxType.Performance)
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
 })

@@ -4,7 +4,6 @@ import { sessionCreateInputOf } from '@dltech/atlas-client/session'
 import {
   NO_SANDBOX_TYPE_SELECTION,
   type SandboxTypeSelection,
-  sandboxTypeSentOf,
   sandboxTypeShownOf,
   toggledSandboxSelectionOf,
 } from '@dltech/atlas-client/settings'
@@ -118,10 +117,7 @@ export function useNewSession(args: {
             ...(model === null
               ? {}
               : { model: model.ref, effort: model.effort, fast: model.fast ? true : undefined }),
-            sandboxType: sandboxTypeSentOf({
-              selection: chosen.current,
-              projectId: resolved.projectId,
-            }),
+            sandboxType: chosen.current.chosen,
             firstMessage: firstMessageOf(message),
           }),
         )
