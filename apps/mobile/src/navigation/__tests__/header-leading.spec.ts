@@ -88,42 +88,34 @@ describe('fittedTitleWidthOf', () => {
 })
 
 describe('unmeasuredTitleWidthOf', () => {
-  it('uses the window estimate before any bar has reported its room', () => {
-    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom: null, buttons: 1 })).toBe(
-      leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),
+  it('starts at the minimum before any bar has reported its room', () => {
+    expect(
+      unmeasuredTitleWidthOf({ barWidth: 382, lastRoom: null, buttons: 1, safeStart: true }),
+    ).toBe(HEADER_TITLE_MIN_WIDTH)
+  })
+
+  it('starts at the minimum when the last room was measured for another bar width', () => {
+    const lastRoom = roomOf({ barWidth: 669, leading: 20, trailing: 20 })
+    expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1, safeStart: true })).toBe(
+      HEADER_TITLE_MIN_WIDTH,
     )
   })
 
-  it('starts no wider than the last measured bar, so the first layout cannot overflow', () => {
+  it('fits the last measured room of the same bar, so the first layout cannot overflow', () => {
     const lastRoom = roomOf({ barWidth: 382, trailing: 84 })
-    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
+    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1, safeStart: true })).toBe(
       fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
     )
   })
 
-  it('keeps the estimate when it is already narrower than the last bar', () => {
-    const lastRoom = roomOf({ barWidth: 900 })
-    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
-      leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),
-    )
-  })
-})
-
-describe('unmeasuredTitleWidthOf', () => {
-  it('uses the window estimate before any bar has reported its room', () => {
-    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom: null, buttons: 1 })).toBe(
-      leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),
+  it('keeps the window estimate on both sides of a bar measured for another width', () => {
+    const lastRoom = roomOf({ barWidth: 669, leading: 20, trailing: 20 })
+    expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1 })).toBe(
+      leadingTitleWidthOf({ barWidth: 453, buttons: 1 }),
     )
   })
 
-  it('starts no wider than the last measured bar, so the first layout cannot overflow', () => {
-    const lastRoom = roomOf({ barWidth: 382, trailing: 84 })
-    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
-      fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
-    )
-  })
-
-  it('keeps the estimate when it is already narrower than the last bar', () => {
+  it('never guesses wider than a room measured for the same bar', () => {
     const lastRoom = roomOf({ barWidth: 900 })
     expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1 })).toBe(
       leadingTitleWidthOf({ barWidth: 382, buttons: 1 }),

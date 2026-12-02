@@ -32,6 +32,7 @@ export const sessionHeaderOptionsOf = ({
         glassTitle: true,
         titleButtons: 1,
         barWidth,
+        safeStart: true,
       }),
       headerBackVisible: false,
       unstable_headerRightItems: () => [

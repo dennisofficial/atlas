@@ -29,6 +29,7 @@ export const leadingHeaderOptionsOf = ({
   glassTitle = false,
   titleButtons,
   barWidth,
+  safeStart = false,
 }: {
   leading?: NativeStackHeaderItem[]
   lead?: ReactNode
@@ -36,6 +37,7 @@ export const leadingHeaderOptionsOf = ({
   glassTitle?: boolean
   titleButtons: number
   barWidth: number
+  safeStart?: boolean
 }): NativeStackNavigationOptions => {
   const iosLead = Platform.OS === 'ios' ? lead : undefined
   const titleElement = (
@@ -45,6 +47,7 @@ export const leadingHeaderOptionsOf = ({
       glassTitle={glassTitle}
       buttons={titleButtons}
       barWidth={barWidth}
+      safeStart={safeStart}
     />
   )
   return {

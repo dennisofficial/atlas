@@ -152,9 +152,13 @@ export const fittedTitleOf = (options: NativeStackNavigationOptions) => {
   const item = firstLeftItemOf(options)
   if (item?.type !== 'custom') throw new Error('expected a custom leading item')
   if (
-    !isValidElement<{ lead?: ReactNode; glassTitle: boolean; buttons: number; barWidth: number }>(
-      item.element,
-    )
+    !isValidElement<{
+      lead?: ReactNode
+      glassTitle: boolean
+      buttons: number
+      barWidth: number
+      safeStart?: boolean
+    }>(item.element)
   )
     throw new Error('expected a fitted leading title element')
   expect(item.element.type).toBe(FittedLeadingTitle)

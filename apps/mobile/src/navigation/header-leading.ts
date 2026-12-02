@@ -37,12 +37,18 @@ export const unmeasuredTitleWidthOf = ({
   barWidth,
   lastRoom,
   buttons,
+  safeStart = false,
 }: {
   barWidth: number
   lastRoom: TBarRoom | null
   buttons: number
+  safeStart?: boolean
 }): number => {
+  const measured =
+    lastRoom !== null && lastRoom.barWidth === barWidth
+      ? fittedTitleWidthOf({ room: lastRoom, buttons })
+      : null
+  if (safeStart) return measured ?? HEADER_TITLE_MIN_WIDTH
   const estimate = leadingTitleWidthOf({ barWidth, buttons })
-  if (lastRoom === null) return estimate
-  return Math.min(estimate, fittedTitleWidthOf({ room: lastRoom, buttons }))
+  return measured === null ? estimate : Math.min(estimate, measured)
 }
