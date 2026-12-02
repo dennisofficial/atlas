@@ -15,6 +15,17 @@ export const tailOf = (output: string): string =>
 export const exitLabelOf = (exit: ManagedExit): string =>
   exit.exitCode !== null ? `code ${exit.exitCode}` : `signal ${exit.signal ?? 'unknown'}`
 
+export const killedExitMs = async (args: {
+  child: ManagedProcess | undefined
+  now: () => number
+}): Promise<number> => {
+  const killedAt = args.now()
+  if (args.child === undefined) return 0
+  args.child.killNow()
+  await args.child.exit().catch(() => undefined)
+  return Math.max(0, args.now() - killedAt)
+}
+
 export const waitForRegistration = (args: {
   child: ManagedProcess
   output: () => string

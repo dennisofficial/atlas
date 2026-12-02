@@ -67,6 +67,16 @@ const AppStack = () => {
         }}
       />
       <Stack.Screen
+        name="session-info/[id]"
+        options={{
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.55, 1],
+          sheetGrabberVisible: true,
+          ...pushedHeaderOptions,
+          ...pushedHeaderOptionsOf({ title: 'Details', barWidth }),
+        }}
+      />
+      <Stack.Screen
         name="agents/[agentId]"
         options={{
           ...pushedHeaderOptions,

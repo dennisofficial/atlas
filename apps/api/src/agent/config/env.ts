@@ -57,9 +57,7 @@ const agent37OfOrThrow = (env: Record<string, string | undefined>): AgentHostEnv
   }
 }
 
-export const readAgentHostEnv = (
-  env: Record<string, string | undefined> = process.env,
-): AgentHostEnv => {
+export const readAgentHostEnv = (env: Record<string, string | undefined>): AgentHostEnv => {
   const databaseUrl = take(env, 'DATABASE_URL')
   const databaseDirectUrl = take(env, 'DATABASE_DIRECT_URL') ?? take(env, 'DIRECT_URL')
   const redisUrl = take(env, 'REDIS_URL')

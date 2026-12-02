@@ -39,6 +39,9 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubAppClient`, built from a `GithubConfig`, signs an App JWT and mints installation tokens.
 - `GithubAppInstallationsService` and `GithubAppSyncService` keep the installation rows current.
 - `GithubInstallationTokens` caches a token per installation until shortly before it expires.
+- `GithubFillTokens.find({ repoFullName, installationId })` gives the token for a repository. It is
+  the App installation token when there is one, else the token of the hook creator or of a live
+  subscriber.
 
 ### Webhooks and delivery
 
@@ -56,6 +59,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 ### Pull-request state
 
 - `GithubPrStore` writes a folded pull-request row and appends its event.
+- `buildPrApplyWiring({ fanout, reads, budget, fillTokenOf })` builds the `store`, `dispatcher`
+  and `mailbox` that apply a pull-request event to a thread.
 - `GithubPrReconcile`, `GithubPrMergeabilityRefresh` and `applyObservedPull` decide what the row
   says next, and `foldStateOfRow` folds a stored row into the fold state.
 - The per-head verdict ledger announces a verdict once per settlement. The outbox holds a green

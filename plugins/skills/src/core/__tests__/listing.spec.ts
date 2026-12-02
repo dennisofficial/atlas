@@ -25,6 +25,54 @@ describe('renderSkillListing', () => {
     ).toBe('- alpha: does alpha Use when: alpha is asked\n- beta: does beta')
   })
 
+  it('renders a bare name when there is nothing to say', () => {
+    expect(renderSkillListing({ entries: [entry('review', '')] })).toBe('- review')
+  })
+
+  it('renders Use when alone when the description is blank', () => {
+    expect(renderSkillListing({ entries: [entry('review', '  ', 'after a rebase')] })).toBe(
+      '- review: Use when: after a rebase',
+    )
+  })
+
+  it('truncates a long description to the given cap, ending in an ellipsis', () => {
+    const rendered = renderSkillListing({
+      entries: [entry('review', 'd'.repeat(50))],
+      maxDescriptionChars: 10,
+    })
+    expect(rendered).toBe(`- review: ${'d'.repeat(9)}…`)
+  })
+
+  it('trims the space before the ellipsis', () => {
+    const rendered = renderSkillListing({
+      entries: [entry('review', 'abcd efgh ijkl')],
+      maxDescriptionChars: 6,
+    })
+    expect(rendered).toBe('- review: abcd…')
+  })
+
+  it('drops descriptions from the end until the listing fits its budget', () => {
+    const entries = [
+      entry('first', 'aaaaaaaaaa'),
+      entry('second', 'bbbbbbbbbb'),
+      entry('third', 'cccccccccc'),
+    ]
+    expect(renderSkillListing({ entries, budgetChars: 40 })).toBe(
+      '- first: aaaaaaaaaa\n- second\n- third',
+    )
+  })
+
+  it('keeps every name when nothing fits', () => {
+    const entries = [entry('first', 'does a thing'), entry('second', 'does a thing')]
+    expect(renderSkillListing({ entries, budgetChars: 1 })).toBe('- first\n- second')
+  })
+
+  it('leaves the listing whole when it is inside the budget', () => {
+    expect(renderSkillListing({ entries: [entry('first', 'a')], budgetChars: 1000 })).toBe(
+      '- first: a',
+    )
+  })
+
   it('caps one description at 1536 characters', () => {
     const rendered = renderSkillListing({ entries: [entry('alpha', 'x'.repeat(4000))] })
     const summary = rendered.replace('- alpha: ', '')

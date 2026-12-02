@@ -151,8 +151,8 @@ describe('ResultStore.lookup env reasons', () => {
 
   test('names a variable that appeared in the env a spec enumerated', () => {
     const keys = ['A', ENV_NAMES_MARKER]
-    expect(envReason({ keys, recorded: { A: '1' }, now: { A: '1', SGX_AESM_ADDR: '1' } })).toBe(
-      `changed: env (now set: SGX_AESM_ADDR), since the pass of ${validEntry().passedAt}`,
+    expect(envReason({ keys, recorded: { A: '1' }, now: { A: '1', DOCKER_HOST: '1' } })).toBe(
+      `changed: env (now set: DOCKER_HOST), since the pass of ${validEntry().passedAt}`,
     )
   })
 

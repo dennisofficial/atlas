@@ -34,6 +34,7 @@ describe('tunnel freeze detection', () => {
       [
         '#!/bin/sh',
         'printf "%s\\n" "$$" >> "$START_PATH"',
+        'if [ -f "$ORPHAN_PATH" ]; then rm "$ORPHAN_PATH"; setsid sleep 2 & fi',
         'while [ -f "$HOLD_PATH" ]; do sleep 0.01; done',
         'printf "%s\\n" "Registered tunnel connection"',
         'exec sleep 60',
@@ -50,6 +51,7 @@ describe('tunnel freeze detection', () => {
         PATH: process.env.PATH,
         START_PATH: join(dir, 'starts'),
         HOLD_PATH: join(dir, 'hold'),
+        ORPHAN_PATH: join(dir, 'orphan'),
       },
       file: join(dir, 'token.json'),
       readyTimeoutMs: 2_000,
@@ -115,6 +117,20 @@ describe('tunnel freeze detection', () => {
     advanceClocks({ wallDeltaMs: 16_000, monotonicDeltaMs: 1_000 })
     await waitForRedial(supervisor)
     expect(performance.now() - frozenAt).toBeLessThan(1_500)
+  })
+
+  it('launches the new cloudflared while the killed one is still exiting', async () => {
+    writeFileSync(join(dir, 'orphan'), '')
+    await supervisor.start('token')
+    const frozenAt = performance.now()
+    advanceClocks({ wallDeltaMs: 16_000, monotonicDeltaMs: 1_000 })
+    await waitForRedial(supervisor)
+    expect(performance.now() - frozenAt).toBeLessThan(700)
+    for (let attempt = 0; attempt < 100 && redials.length === 0; attempt += 1) {
+      await Bun.sleep(20)
+    }
+    expect(redials).toHaveLength(1)
+    expect(redials[0]?.ok).toBe(true)
   })
 
   it('coalesces another freeze heartbeat while a redial is in flight', async () => {

@@ -13,7 +13,6 @@ import {
   type SpawnItem,
 } from '../../data/transcript-items'
 import { ThreadPanelProvider, type ThreadPanelValue } from '../../panel/thread-panel-context'
-import { EMPTY_DETAILS } from '../../panel/details/details-input'
 import { ReportNotice, SpawnCard } from '../transcript-agents'
 import { ToolRow } from '../transcript-tool-row'
 
@@ -42,7 +41,6 @@ const panelOf = (overrides: Partial<ThreadPanelValue>): ThreadPanelValue => ({
   openChanges: () => undefined,
   openAgent: () => undefined,
   openDetails: () => undefined,
-  details: EMPTY_DETAILS,
   clearAgent: () => undefined,
   contextPath: undefined,
   openContextFile: () => undefined,

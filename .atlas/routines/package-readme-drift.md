@@ -50,6 +50,14 @@
 - `packages/schedule`: "no occurrence within five years" is exact (`SEARCH_DAYS = 5 * 366`, `src/search.ts:6`).
 - `plugins/instructions`: "100 KiB per file, at most 64 files" (`src/pod/sources.ts:11`, `src/pod/resources.ts:11`).
 - `plugins/quality`: the split guard forbids host, classifier, models and credentials (`scripts/split-guard/rules.ts:48-57`).
+- `packages/host`: the drain constants 1000/10000/20000/260000 (`src/holder/drain-cap.ts:1-9`) and the 10-minute disk grow throttle (`disk-full-observer.ts:10`).
+- `plugins/sessions`, `plugins/routines`: "immediately callable" tools hold; no session or routine tool is `deferred`.
+- `plugins/mcp`: the `retry: true` carry is on the pod snapshot (`src/pod/snapshot.ts:98`), not on `McpServerRow`.
+- `plugins/mcp`: `McpBridgeTool` stays deferred (`src/pod/bridge-tool.ts:49`); only `operator_mcp_sign_in` lost `deferred`.
+- `plugins/operator`: a bare `session` reason falls back to the status copy (`src/client/request-copy.ts:18,31`).
+- `packages/plugin-sdk`: `SessionRoster.projects` holds only the projects the listed sessions name (`packages/host/src/holder/plugin-sessions.ts:105`).
+- `packages/core`: `WAKE_FAILURES_BEFORE_HOLD` is 1 (`src/record/workspace.ts:109`); "seventeen incremental folds" ends at `f18-tool-selection`.
+- `packages/pods`: `sleepAgeMsOf` is `undefined` when awake or never slept (`src/sandbox/agent37/agent37-lifecycle.ts:27-35`).
 
 ## Runs
 
@@ -103,3 +111,10 @@
 - Wrong claims: skills suggestion on the first step, mcp `data:` icon rule, wire OAuth `surface`, control title-only search, operator events nothing records, crew worktree drafts, plugin-sdk optional count.
 - Removed host `RecordLoadReport`, `ERecordLoadPath`, `CheckpointWriter` and crew `CrewRoom`.
 - Possible bugs: `SUBSCRIPTIONS_VIEW` still unregistered; `skillSuggestionStateOf` has no caller; host `SessionRuntime.cloudChanged` is set by the host on a factory-built runtime; `previews-ready` has no producer.
+
+### 2026-12-02
+
+- Window: 26 h. 29 changed READMEs; skipped `plugins/github` (#3385) and `plugins/skills` (#3387). Rotation: `packages/observability`, `packages/plugin-sdk`.
+- Corrected 18 READMEs. Most fixes: omitted public exports (core diff and GitHub PR areas, `filesChangedOf`, `programNameOf`; github `buildPrApplyWiring`, `GithubFillTokens`; protocol session browser; ui preview and image exports) and main-thread-only fragments (crew, memory, sessions).
+- Wrong claims: host `HeldObservation` methods not exported, mcp `signInResolutionsOf` result, operator tool classes tier, ui `lib/shiki-core` reader, core `announces`.
+- Possible bugs: web `web_fetch` cache hit drops the selector `note`; github run selector encoding defined three times; api-router `ApiCredentials` not exported; `previews-ready` has no producer.

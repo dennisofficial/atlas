@@ -39,6 +39,8 @@ export interface ISessionEntry {
   archivedAt: string | null
   status: ESessionDisplay | undefined
   unread: boolean
+  model: string | null
+  branch: string | null
   work: SessionWork
   children: ISessionEntry[]
 }
@@ -129,6 +131,8 @@ const entryOf = ({
       lastAssistantSeq: summary.lastAssistantSeq ?? 0,
       readSeq: summary.readSeq ?? null,
     }),
+    model: summary.model.ref === '' ? null : summary.model.ref,
+    branch: summary.primaryBranch ?? null,
     work: sessionWorkOf(summary),
     children: children.map((child) => entryOf({ node: child, projectName })),
   }

@@ -33,7 +33,8 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 
 - `OPERATOR_INPUT_TOOL` and `OPERATOR_SHELL_INPUT_TOOL` name the two tools. `OPERATOR_TOOL_NAMES` in
   the core tier and `OPERATOR_TOOLS` in the pod tier hold both.
-- `OperatorInputTool` and `OperatorShellInputTool`: the tool classes themselves.
+- `OperatorInputTool` and `OperatorShellInputTool`: the tool classes themselves, from the pod
+  tier.
 - `EOperatorRequestKind`: the `input` and `shell` kinds. `operatorRequestSchema` is the request that the pod records. The `input` kind holds a prompt; the `shell` kind adds a `shellId`.
 
 ### Read the outcome
@@ -75,6 +76,8 @@ its result.
 
 ### Show and answer a request
 
+- `requestEntriesAt({ events })`: every request entry in the events, keyed by the id of its
+  parked event.
 - `pendingOperatorRequestOf({ events })`: the earliest request still pending, or null. Every surface shows that one; each answer closes its own call.
 - `settledRequestTitleOf(state)`: the one-line title of a settled request, such as `The operator answered`.
 - `answerRefusalOf({ status, reason })`: the sentence a surface shows when the answer was refused, from the HTTP status and any readable reason the host gave, and never a wire code. A blank or serialized reason falls back to the status copy.

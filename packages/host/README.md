@@ -48,8 +48,8 @@ only what it can rebuild or drop.
   `BootNotice`, `RoleModelRequest`, `RoleModelChoice`: the runtime a factory builds, what `prepare`
   and `subscribeSetup` report, and the model `choiceFor` picks.
 - `SessionRuntime.trace`: the `TracePort` for the turn spans, the `holder.prepare`, `holder.drain`,
-  `holder.release`, `holder.release.prepare` and `holder.wake-wait` spans, and the hook spans. The
-  host records no span when the runtime omits it.
+  `holder.release`, `holder.release.prepare`, `holder.cleanup` and `holder.wake-wait` spans, and the
+  hook spans. The host records no span when the runtime omits it.
 - `PrepareResult.timings`: the durations the runtime timed in `prepare`, by name. The host adds
   each one to the `holder.prepare` span.
 - `PrepareResult.instanceId` and `PrepareResult.reused`: the sandbox instance the prepare ran on, and
@@ -64,10 +64,10 @@ only what it can rebuild or drop.
   `cloudSettingsChangedBy`, before the tool result returns, for the main agent and for a sub-agent alike; a
   sub-agent's facts land on the parent thread, which owns the session's record.
 - `SessionRuntime.sandboxWake`: the `SandboxWakeWatch` of the runtime (`provider`, `instanceId()`,
-  `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
-  `workspaceGate` alone; the watch only names the provider and instance and says whether the wake
-  call or the setup after it failed (`stage` on `sandbox-wake-ended`). A failed wake records
-  `inboxHead`, which holds the messages up to it until a newer message arrives.
+  `sleptForMs()` and `lastWake()` as an `ELastWake`). The turn decides whether it waits on the wake from
+  `workspaceGate` alone; the watch names the provider, the instance and the sleep length, and says
+  whether the wake call or the setup after it failed (`stage` on `sandbox-wake-ended`). A failed wake
+  records `inboxHead`, which holds the messages up to it until a newer message arrives.
 - `PodCalls`, `PodCallOutcome`: invoke an op on a held session, or listen to its frames.
 - `podControlOf(...)`: the control-plane client that a plugin's `PodControl` reaches.
 - `SessionRuntime.classifier`, `SessionRuntime.classifierStatus`: the core `ClassifierPort` of a
@@ -81,6 +81,8 @@ only what it can rebuild or drop.
 - `SessionRuntime.hooks`: session-owned hooks (the access notice), merged into the plugin hook chain.
 - `SessionRuntime.env`: the environment variables the host adds to an `exec` op, to each `git` call
   and to `ctx.env()` in a plugin, such as the session's git credentials.
+- `SessionRuntime.childAssembly` and `SessionRuntime.childDeny`: the assembly a sub-agent runs with,
+  which defaults to `assembly`, and the tool names it cannot call, which add to the plugin `childDeny`.
 - `SessionRuntime.uploadMessageFiles`: store local sandbox files in the upload blob store and answer
   the `SaidUpload` references a message carries. A keyed call reuses the bytes already stored under
   its step key, so a retry or a handoff needs no sender file.
@@ -136,9 +138,20 @@ only what it can rebuild or drop.
   end, at drain and before an idle release; single-flight, capped on flush, never inside an append.
 - `RecordOnceLedger`: the `OnceLedger` backed by the record cache.
 - `PictureStore`, `storePictures`: move a tool result's pictures into the media store at append,
-  so the event holds a `MediaPart`; one the store does not take becomes `[picture not kept: …]`.
-  A provider image URL is stored too when the store implements `storeUrl({ url, signal })`; without that capability, or when the fetch is refused, fails or times out, the part becomes `[picture not kept: …]` and no provider URL remains in the event.
-- `AttachmentCapture`, `storeTranscriptAttachments`: copy the images and local file links a transcript message names into durable storage before its event is committed, as an `Attachment[]` sidecar keyed by the event's position. `markdownSourcesOf({ text, baseDirectory })` uses the same Markdown parser family as the renderer: code blocks, inline code and definitions inside fences name nothing, and reference and inline forms of one destination share one identity. Relative paths resolve against the directory the recording record last entered; a child agent uses its own worktree, and `send_message` resolves the directory again on each send. Messages another session sent are not recaptured in the receiving pod. Capture is bounded per event, and a failure leaves the prose untouched.
+  so the event holds a `MediaPart`. One that the store does not take becomes `[picture not kept: …]`.
+  A provider image URL is stored too when the store implements `storeUrl({ url, signal })`. Without
+  that capability, or when the fetch is refused, fails or times out, the part becomes
+  `[picture not kept: …]`. No provider URL then remains in the event.
+- `AttachmentCapture`, `storeTranscriptAttachments`: copy the images and local file links a transcript
+  message names into durable storage before its event is committed, as an `Attachment[]` sidecar keyed
+  by the event's position. `SessionRuntime.captures` supplies the capture; without it, nothing is
+  captured. `markdownSourcesOf({ text, baseDirectory })` parses Markdown as the renderer does. A code
+  block, inline code and a definition inside a fence name nothing. The reference and inline forms of
+  one destination share one identity. A relative path resolves against the directory the record last
+  entered. A child agent uses its own worktree, and `send_message` resolves the directory again on
+  each send. A message another session sent is not captured again in the receiving pod. One event
+  gets `ATTACHMENT_CAPTURE_TIMEOUT_MS` (20000) in all, and a failed or late capture leaves the prose
+  untouched.
 - `LeaseLostError`, `RecordCorruptionError`: the two failures a record raises. A plugin's
   `ctx.append` reports the failure its own fence caused as `CallHandedOffError`
   (`@dltech/atlas-core`), which leaves the call open for the next holder instead of reporting a
@@ -155,16 +168,14 @@ only what it can rebuild or drop.
 - `ChangesSnapshotter`, `fingerprintOf`, `changeCheckoutId`, `changeRepoOf`: snapshot the files a
   session changed. The checkout id is `sha256(sessionId, repo, realpath(worktreePath))`, so it is
   session-scoped: one worktree path keeps two rows for two sessions.
-- `HeldObservation.prepareRelease()`: starts the final observation, the context rescan and branch
-  refresh, as a snapshot in the background while this holder still owns the lease and the runtime.
-  A message that arrives while it runs still starts its turn. `observeBeforeRelease()` quiesces the
-  changes and context mirrors and awaits that snapshot; it never reads again, so the idle release
-  pays only for work that has already happened. `invalidateRelease()` drops a prepared snapshot
-  when a turn starts or a resize, a child retry, a queued command, a stop or a prepare changes the
-  world, so a stale completion cannot release a runtime under that new work. The release still
-  runs only when a fresh reconcile chooses `Release` after the snapshot is ready, and the record,
-  the checkpoint and the runtime release keep their order. `KILL`ing the holder loses the snapshot,
-  and the next holder takes it again.
+- Idle release: while the holder still owns the lease and the runtime, it starts the last context
+  rescan and branch refresh in the background. A message that arrives while it runs still starts its
+  turn. The release quiesces the changes mirror and awaits that work, then quiesces the context
+  mirror. It reads nothing again, so it pays only for work that has already happened. A turn start, a
+  resize, a child retry, a queued command, a stop or a prepare drops the prepared work, so a stale
+  completion cannot release the runtime under that new work. The release runs only when a fresh
+  reconcile chooses `Release` after the work is ready, and the record, the checkpoint and the runtime
+  release keep their order. A `KILL`ed holder loses the work, and the next holder takes it again.
 - `TerminalDemand`, `PanelDemand`, `PANEL_HOLD_TTL_MS`: keep a pod awake for a terminal or panel.
   `HostBus.panelHoldMs` reads another host's hold, so a claim keeps a panel already beating.
 - `HostBus.onCloudChanged`: an announcement that a cloud setting of a session changed outside its

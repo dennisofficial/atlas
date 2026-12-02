@@ -7,7 +7,6 @@ Gives a thread named memory entries that live in Atlas Cloud, and puts the memor
 - The `memory` tool and its four actions: `write`, `read`, `edit` and `delete`.
 - The `memory-index` resource and the `memory-index` hook that adds the index to each step.
 - The `memory-reconcile` notice that tells the model when the index grows too large.
-- `memoryIndexOf({ project, group, memories })`: the text of the index, grouped by scope.
 
 ## Does not own
 
@@ -48,6 +47,8 @@ Gives a thread named memory entries that live in Atlas Cloud, and puts the memor
 | Child deny | `memory`                    | A sub-agent cannot call the tool.                                                        |
 
 A write can also return a system notice of kind `memory-reconcile`. The notice names the entries that need a rewrite, so the index stays small.
+
+The `memory.instructions` prompt reaches the main thread only, so a sub-agent does not get it.
 
 ### Core tier (`memoryCoreSlots`)
 

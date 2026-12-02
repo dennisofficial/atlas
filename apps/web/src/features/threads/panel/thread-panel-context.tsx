@@ -4,12 +4,9 @@ import { createContext, useContext } from 'react'
 
 import type { PodStatus } from '@dltech/atlas-wire/web'
 
-import type { DetailsInput } from './details/details-input'
-
 export type ThreadPanelValue = {
   threadId: string
   pod: PodStatus | null
-  details: DetailsInput
   loaded: boolean
   error: Error | null
   working: boolean
