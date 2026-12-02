@@ -276,4 +276,34 @@ describe('agent37 seeded status', () => {
     expect(row.sandboxStatus).toBe('running')
     expect(row.sandboxStatusAt).toEqual(new Date('2026-11-21T10:00:01.000Z'))
   })
+
+  it('leaves a running write that landed after the failing read started', async () => {
+    const row = rowOf({
+      sandboxStatus: 'waking',
+      sandboxStatusAt: new Date('2026-11-21T10:00:00.000Z'),
+    })
+    const announcements: Announcement[] = []
+    const ids = agent37InstanceIdsOf(
+      fakeDb({
+        rows: [row],
+        announcements,
+        beforeUpdate: () => {
+          row.sandboxStatus = 'running'
+          row.sandboxStatusAt = new Date('2026-11-21T10:00:00.900Z')
+          row.sandboxStatusReason = null
+        },
+      }),
+    )
+
+    await ids.seedStatus({
+      podSessionId: 'session-1',
+      status: 'waking',
+      at: '2026-11-21T10:00:00.500Z',
+      reason: 'The operation timed out before the instance was ready.',
+    })
+
+    expect(row.sandboxStatus).toBe('running')
+    expect(row.sandboxStatusReason).toBeNull()
+    expect(announcements).toEqual([])
+  })
 })

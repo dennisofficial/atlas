@@ -28,6 +28,7 @@ import {
   INBOX_INTAKE_MAX_PAGES,
   isQuietNotice,
   isResizeEntry,
+  isWakeRetryEntry,
 } from './held-inbox'
 import { drainEntries } from './intake-entries'
 import { commandIntakeOf, type InboxIntakeArgs } from './inbox-intake-args'
@@ -144,6 +145,20 @@ export class InboxIntake implements AgentIntake {
         ran = true
       }
       return ran
+    })
+  }
+
+  async settleWakeRetries(entries: readonly InboxEntry[]): Promise<void> {
+    const retries = entries.filter(isWakeRetryEntry)
+    if (retries.length === 0) return
+    await this.serial(async () => {
+      await this.args.record.eventCache().ready()
+      const glue = this.commandGlue()
+      const consumed = consumedInboxIdsOf(this.events())
+      for (const entry of retries) {
+        if (consumed.has(entry.inboxId)) continue
+        await consumeQuietly({ ...glue, entry })
+      }
     })
   }
 

@@ -172,6 +172,7 @@ export const readyAgent37Instance = async (args: {
     const failure = agent37WakeFailureOf({
       instance: seen.instance,
       elapsedMs: seen.waitingForMs,
+      readStartedAt: reads.lastReadAt(),
     })
     if (failure !== null) throw failure
   }

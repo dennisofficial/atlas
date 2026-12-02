@@ -352,6 +352,36 @@ describe('Agent37SandboxProvider.wake', () => {
     }
   })
 
+  it('stamps the failure seed with the read that saw it fail, so a running write from after that read wins', async () => {
+    const { bundle: b, cleanup } = bundle()
+    const reason = {
+      code: 'timeout',
+      message: 'The operation timed out before the instance was ready.',
+      operation: 'start',
+    }
+    let readStartedAt = 0
+    const { client } = fakeClient({
+      version: 'unused',
+      get: async ({ id }) => {
+        readStartedAt = Date.now()
+        await new Promise((resolve) => setTimeout(resolve, 25))
+        return { id, status: 'waking', url: '', status_reason: reason }
+      },
+    })
+    const { provider, seeded } = providerOf({ client, bundlePath: b.path, stored: 'inst-9' })
+    try {
+      const waking = provider.wake({ target: TARGET, signal: new AbortController().signal })
+
+      await expect(waking).rejects.toThrow(
+        'Agent37 could not start this sandbox (timeout on start)',
+      )
+      expect(seeded).toHaveLength(1)
+      expect(Date.parse(seeded[0]?.at ?? '')).toBeLessThanOrEqual(readStartedAt + 5)
+    } finally {
+      cleanup()
+    }
+  })
+
   it('stamps the seed before it reads the instance, so a webhook from after the read wins', async () => {
     const { bundle: b, cleanup } = bundle()
     const version = await agent37BundleVersionOf(b.path)

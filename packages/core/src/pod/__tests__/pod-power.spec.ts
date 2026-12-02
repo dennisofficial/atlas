@@ -151,4 +151,18 @@ describe('podPowerOf', () => {
       ),
     ).toEqual({ phase: EPodPowerPhase.Steady })
   })
+
+  it.each(['provisioning', 'restarting'])(
+    'starts a %s sandbox that carries a reason instead of failing it',
+    (status) => {
+      expect(
+        podPowerOf(
+          factsOf({
+            sandboxStatus: status,
+            sandboxStatusReason: 'The operation timed out before the instance was ready.',
+          }),
+        ),
+      ).toEqual({ phase: EPodPowerPhase.Starting })
+    },
+  )
 })

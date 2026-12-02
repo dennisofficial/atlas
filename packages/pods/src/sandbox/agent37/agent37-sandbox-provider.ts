@@ -3,7 +3,7 @@ import { daemonToken } from '@dltech/atlas-protocol/engine'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
 import { WAKE_DEADLINE_MS } from '../wake-deadline'
-import { EWakeStage, WakeFailedError, type WakeFailureReport } from '../wake-failure'
+import { EWakeStage, WakeFailedError } from '../wake-failure'
 import {
   SandboxProvider,
   EPodStart,
@@ -29,6 +29,7 @@ import { resizeAgent37Instance } from './agent37-resize'
 import { agent37ResizeProbe } from './agent37-resize-state'
 import { agent37InstanceNameOf } from './agent37-instances'
 import type { Agent37SandboxProviderArgs } from './agent37-provider-args'
+import { seedFailedStartOf } from './agent37-provider-failure'
 import { liveAgent37Client, type Agent37Client } from './agent37-client'
 import { startRetryCountingOf, wakeStagesOf } from './agent37-wake-stages'
 import {
@@ -207,7 +208,11 @@ export class Agent37SandboxProvider extends SandboxProvider {
       }
     } catch (error) {
       if (error instanceof WakeFailedError)
-        await this.recordStartFailure({ podSessionId: sessionId, report: error.report })
+        await seedFailedStartOf({
+          instances: this.args.instances,
+          podSessionId: sessionId,
+          report: error.report,
+        })
       if (error instanceof SandboxUnavailableError) throw error
       throw wakeErrorOf({
         error,
@@ -217,20 +222,6 @@ export class Agent37SandboxProvider extends SandboxProvider {
         aborted: args.signal.aborted,
       })
     }
-  }
-
-  private async recordStartFailure(args: {
-    podSessionId: string
-    report: WakeFailureReport
-  }): Promise<void> {
-    const reason = args.report.sandboxReason
-    if (reason === undefined) return
-    await this.args.instances.seedStatus({
-      podSessionId: args.podSessionId,
-      status: 'waking',
-      at: new Date().toISOString(),
-      reason,
-    })
   }
 
   override async instanceIdOf(args: { target: SandboxTarget }): Promise<string | undefined> {

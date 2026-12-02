@@ -27,6 +27,8 @@ const STARTING_STATUSES: ReadonlySet<string> = new Set([
   'provisioning',
 ])
 
+const FAILED_WAKE_STATUSES: ReadonlySet<string> = new Set(['waking', 'starting'])
+
 const runningSinceParkOf = (facts: PodPowerFacts): boolean =>
   facts.sandboxStatus === 'running' &&
   facts.sandboxStatusAt !== undefined &&
@@ -43,7 +45,7 @@ const parkedPhaseOf = (facts: PodPowerFacts, parkedAt: string): PodPower => {
 
 const startedByProviderFailure = (facts: PodPowerFacts): boolean =>
   facts.sandboxStatus !== undefined &&
-  STARTING_STATUSES.has(facts.sandboxStatus) &&
+  FAILED_WAKE_STATUSES.has(facts.sandboxStatus) &&
   facts.sandboxStatusReason !== undefined &&
   facts.sandboxStatusReason !== ''
 

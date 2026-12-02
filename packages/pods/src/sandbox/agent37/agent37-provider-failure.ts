@@ -1,4 +1,5 @@
-import { EWakeFailure, EWakeStage, WakeFailedError } from '../wake-failure'
+import { EWakeFailure, EWakeStage, WakeFailedError, type WakeFailureReport } from '../wake-failure'
+import type { Agent37InstanceIds } from './agent37-instances'
 import type { Agent37Instance, Agent37StatusReason } from './agent37-types'
 
 // https://www.agent37.com/docs/agents-api/instances — a `waking` instance that carries a
@@ -24,6 +25,7 @@ export const agent37FailedMessageOf = (reason: Agent37StatusReason): string =>
 export const agent37WakeFailureOf = (args: {
   instance: Agent37Instance
   elapsedMs: number
+  readStartedAt?: string | undefined
 }): WakeFailedError | null => {
   const reason = agent37WakeReasonOf(args.instance)
   if (reason === null) return null
@@ -40,6 +42,22 @@ export const agent37WakeFailureOf = (args: {
       lastCode: reason.code,
       error: message,
       sandboxReason: agent37FailedNoteOf(reason),
+      ...(args.readStartedAt === undefined ? {} : { readStartedAt: args.readStartedAt }),
     },
+  })
+}
+
+export const seedFailedStartOf = async (args: {
+  instances: Agent37InstanceIds
+  podSessionId: string
+  report: WakeFailureReport
+}): Promise<void> => {
+  const reason = args.report.sandboxReason
+  if (reason === undefined) return
+  await args.instances.seedStatus({
+    podSessionId: args.podSessionId,
+    status: 'waking',
+    at: args.report.readStartedAt ?? new Date().toISOString(),
+    reason,
   })
 }

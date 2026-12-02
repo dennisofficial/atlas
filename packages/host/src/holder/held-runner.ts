@@ -262,6 +262,7 @@ export const wireHeldLoop = (args: {
   branchesStarted: Promise<void>
   recoverCommands(): Promise<void>
   runCommands(entries: readonly InboxEntry[]): Promise<boolean>
+  settleWakeRetries(entries: readonly InboxEntry[]): Promise<void>
   logStaged(): Promise<readonly InboxEntry[] | undefined>
   drainInput(): Promise<unknown>
 } => {
@@ -290,6 +291,7 @@ export const wireHeldLoop = (args: {
     branchesStarted,
     recoverCommands: () => intake.recoverUnfinished(),
     runCommands: (entries) => intake.runCommands(entries),
+    settleWakeRetries: (entries) => intake.settleWakeRetries(entries),
     drainInput: () => intake.prepare(),
     logStaged: () =>
       intake.logStaged({ willDrain: () => !args.turns.turnRunning && prepared(), prepared }),

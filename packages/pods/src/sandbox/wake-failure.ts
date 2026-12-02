@@ -23,6 +23,7 @@ export type WakeFailureReport = {
   lastCode: string | undefined
   error: string
   sandboxReason?: string | undefined
+  readStartedAt?: string | undefined
 }
 
 export class WakeFailedError extends SandboxUnavailableError {
