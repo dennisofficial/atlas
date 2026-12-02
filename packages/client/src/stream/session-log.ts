@@ -9,7 +9,7 @@ import type {
 import type { QuickStopState } from '../session/quick-stop-state'
 import type { SessionCursor } from './session-window'
 
-export const SESSION_LOG_STRUCTURE_VERSION = 7
+export const SESSION_LOG_STRUCTURE_VERSION = 8
 
 export type SessionLogSnapshot = {
   version: number
@@ -24,13 +24,14 @@ export type SessionLogSnapshot = {
   quickStops?: QuickStopState | undefined
   throughSeq: number
   foldedThrough?: number | undefined
+  completeFrom: number
 }
 
 export type SessionLog = {
   appendPage(args: {
     sessionId: string
     events: readonly RecordEvent[]
-    head: SessionCursor
+    head?: SessionCursor | undefined
   }): Promise<void>
   readRange(args: {
     sessionId: string
@@ -48,6 +49,15 @@ export type SessionLog = {
   deleteSession(sessionId: string): Promise<void>
   listSessions(): Promise<readonly string[]>
   clear(): Promise<void>
+}
+
+export const higherCursorOf = (
+  left: SessionCursor | undefined,
+  right: SessionCursor | undefined,
+): SessionCursor | undefined => {
+  if (left === undefined) return right
+  if (right === undefined) return left
+  return right.seq > left.seq ? right : left
 }
 
 type Held = { events: Map<number, RecordEvent>; snapshot: SessionLogSnapshot | undefined }

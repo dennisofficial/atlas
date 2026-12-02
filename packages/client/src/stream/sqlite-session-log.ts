@@ -2,7 +2,8 @@ import { recordEventSchema, type RecordEvent } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
 import { logSnapshotOf } from './session-log-record'
-import { SESSION_LOG_STRUCTURE_VERSION, type SessionLog } from './session-log'
+import { SESSION_LOG_STRUCTURE_VERSION, higherCursorOf, type SessionLog } from './session-log'
+import type { SessionCursor } from './session-window'
 import type { SqliteExecutor } from './sqlite-executor'
 
 const SCHEMA = `
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS session_log_snapshots (
   quick_stops TEXT NOT NULL DEFAULT 'null',
   through_seq INTEGER NOT NULL,
   folded_through INTEGER,
+  complete_from INTEGER NOT NULL DEFAULT 1,
   head TEXT
 );`
 
@@ -40,6 +42,14 @@ const parse = (raw: unknown): unknown => {
 
 const rowOf = (raw: unknown): Record<string, unknown> | undefined =>
   typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : undefined
+
+const cursorOf = (raw: unknown): SessionCursor | undefined => {
+  const value = parse(raw)
+  if (typeof value !== 'object' || value === null) return undefined
+  const seq: unknown = Reflect.get(value, 'seq')
+  const hash: unknown = Reflect.get(value, 'hash')
+  return typeof seq === 'number' && typeof hash === 'string' ? { seq, hash } : undefined
+}
 
 const eventsOf = (
   rows: readonly unknown[],
@@ -64,6 +74,7 @@ const snapshotRowOf = (row: Record<string, unknown>): unknown => ({
     quickStops: parse(row.quick_stops) ?? undefined,
     throughSeq: row.through_seq,
     foldedThrough: row.folded_through ?? undefined,
+    completeFrom: typeof row.complete_from === 'number' ? row.complete_from : 1,
   },
   head: parse(row.head),
 })
@@ -87,6 +98,11 @@ export const createSqliteSessionLog = (args: {
     const columns = await db.getAllAsync('PRAGMA table_info(session_log_snapshots)')
     if (!columns.some((column) => rowOf(column)?.name === 'folded_through')) {
       await db.execAsync('ALTER TABLE session_log_snapshots ADD COLUMN folded_through INTEGER')
+    }
+    if (!columns.some((column) => rowOf(column)?.name === 'complete_from')) {
+      await db.execAsync(
+        'ALTER TABLE session_log_snapshots ADD COLUMN complete_from INTEGER NOT NULL DEFAULT 1',
+      )
     }
   }
 
@@ -112,12 +128,17 @@ export const createSqliteSessionLog = (args: {
             JSON.stringify(event),
           )
         }
+        const [existing] = await db.getAllAsync(
+          'SELECT head FROM session_log_snapshots WHERE session_id = ?',
+          sessionId,
+        )
+        const nextHead = higherCursorOf(cursorOf(rowOf(existing)?.head), head)
         await db.runAsync(
           `INSERT INTO session_log_snapshots (session_id, version, cursor, visibility, pending, view, failure_message, durable, command_log, quick_stops, through_seq, head)
            VALUES (?, 0, 'null', '{}', '{}', '{}', '{}', '[]', '[]', 'null', 0, ?)
            ON CONFLICT(session_id) DO UPDATE SET head = excluded.head`,
           sessionId,
-          JSON.stringify(head),
+          JSON.stringify(nextHead),
         )
       }),
     readRange: async ({ sessionId, fromSeq, toSeq }) => {
@@ -152,8 +173,8 @@ export const createSqliteSessionLog = (args: {
     },
     saveSnapshot: ({ sessionId, snapshot }) =>
       db.runAsync(
-        `INSERT INTO session_log_snapshots (session_id, version, cursor, visibility, pending, view, view_key, failure_message, durable, command_log, quick_stops, through_seq, folded_through, head)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        `INSERT INTO session_log_snapshots (session_id, version, cursor, visibility, pending, view, view_key, failure_message, durable, command_log, quick_stops, through_seq, folded_through, complete_from, head)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
          ON CONFLICT(session_id) DO UPDATE SET
            version = excluded.version,
            cursor = excluded.cursor,
@@ -166,7 +187,8 @@ export const createSqliteSessionLog = (args: {
            command_log = excluded.command_log,
            quick_stops = excluded.quick_stops,
            through_seq = excluded.through_seq,
-           folded_through = excluded.folded_through`,
+           folded_through = excluded.folded_through,
+           complete_from = excluded.complete_from`,
         sessionId,
         snapshot.version,
         JSON.stringify(snapshot.cursor ?? null),
@@ -180,6 +202,7 @@ export const createSqliteSessionLog = (args: {
         JSON.stringify(snapshot.quickStops ?? null),
         snapshot.throughSeq,
         snapshot.foldedThrough ?? null,
+        snapshot.completeFrom,
       ),
     deleteSession: dropSession,
     listSessions: async () => {

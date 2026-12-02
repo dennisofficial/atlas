@@ -6,6 +6,23 @@ export const SESSION_LOG_EVENTS_STORE = 'events'
 export const SESSION_LOG_SNAPSHOTS_STORE = 'snapshots'
 export const SESSION_LOG_LEGACY_STORES = ['windows'] as const
 
+type StorageManagerLike = { persist(): Promise<boolean> }
+
+const isStorageManager = (value: unknown): value is StorageManagerLike =>
+  typeof value === 'object' && value !== null && typeof Reflect.get(value, 'persist') === 'function'
+
+let persistRequested = false
+
+export const requestPersistentStorage = async (): Promise<void> => {
+  if (persistRequested) return
+  persistRequested = true
+  const navigator: unknown = Reflect.get(globalThis, 'navigator')
+  if (typeof navigator !== 'object' || navigator === null) return
+  const storage: unknown = Reflect.get(navigator, 'storage')
+  if (!isStorageManager(storage)) return
+  await storage.persist().catch(() => undefined)
+}
+
 const openDatabase = (factory: IdbFactory): Promise<IdbDatabase> =>
   new Promise((resolve, reject) => {
     const request = factory.open(SESSION_LOG_DB, SESSION_LOG_STRUCTURE_VERSION)
@@ -24,7 +41,10 @@ const openDatabase = (factory: IdbFactory): Promise<IdbDatabase> =>
     }
     request.onsuccess = () => {
       if (failed) request.result.close()
-      else resolve(request.result)
+      else {
+        void requestPersistentStorage()
+        resolve(request.result)
+      }
     }
     request.onerror = () => {
       failed = true

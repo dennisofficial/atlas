@@ -17,6 +17,7 @@ export const createFollowerLogWriter = (args: {
   sessionId: string
   scheduler: StreamScheduler
   windowOf: () => SessionWindow
+  completeFromOf: () => number
   writeFailures?: WriteFailureTally | undefined
   views?: readonly PluginViewFold[] | undefined
 }): FollowerLogWriter => {
@@ -33,7 +34,7 @@ export const createFollowerLogWriter = (args: {
   const save = (): void => {
     saveTimer = undefined
     lastSavedAt = scheduler.now()
-    writer.save(args.windowOf())
+    writer.save({ window: args.windowOf(), completeFrom: args.completeFromOf() })
   }
 
   const saveThrottled = (): void => {

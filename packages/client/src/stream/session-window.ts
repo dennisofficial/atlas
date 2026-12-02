@@ -15,6 +15,7 @@ import {
   stepSessionViewWith,
   stepVisibility,
   recordEventSchema,
+  isRetained,
   type FailureMessageState,
   type PendingInputsState,
   type PluginViewFold,
@@ -29,8 +30,6 @@ import {
   stepQuickStop,
   type QuickStopState,
 } from '../session/quick-stop-state'
-
-export const RENDER_LIMIT = 200
 
 export const OLDER_PAGE = 200
 
@@ -121,6 +120,62 @@ const readPage = (args: {
   return { fresh, last, skipped, issue }
 }
 
+const RETENTION_SENSITIVE: ReadonlySet<string> = new Set([
+  'run-failed',
+  'run-failure-dismissed',
+  'agent-ended',
+])
+
+const durableAfterPage = (args: {
+  window: SessionWindow
+  events: readonly RecordEvent[]
+  before: number
+  full: boolean
+}): readonly RecordEvent[] => {
+  if (args.full) {
+    return retainedOf({
+      events: [...args.window.durable, ...args.window.events, ...args.events],
+      before: args.before,
+    })
+  }
+  const added = args.events.filter((event) => event.seq >= args.before && isRetained(event.type))
+  return added.length === 0 ? args.window.durable : [...args.window.durable, ...added]
+}
+
+const visibleEventsOf = (args: {
+  window: SessionWindow
+  events: readonly RecordEvent[]
+  visibility: VisibilityState
+  changed: boolean
+}): RecordEvent[] => {
+  if (!args.changed) {
+    return [
+      ...args.window.events,
+      ...visibleWithin({ state: args.visibility, events: args.events }),
+    ]
+  }
+  return visibleWithin({
+    state: args.visibility,
+    events: [...args.window.events, ...args.events],
+  })
+}
+
+export const withOlderEvents = (args: {
+  window: SessionWindow
+  events: readonly RecordEvent[]
+}): SessionWindow => {
+  if (args.events.length === 0) return args.window
+  const bySeq = new Map<number, RecordEvent>()
+  for (const event of args.events) bySeq.set(event.seq, event)
+  for (const event of args.window.events) bySeq.set(event.seq, event)
+  const events = [...bySeq.values()].sort((left, right) => left.seq - right.seq)
+  return {
+    ...args.window,
+    events,
+    foldable: foldableOf({ visible: events, durable: args.window.durable }),
+  }
+}
+
 const cursorAfter = (args: { page: EventsPage; last: Seen }): SessionCursor =>
   args.page.cursor ??
   (args.last.seq === args.page.head.seq
@@ -131,7 +186,6 @@ export const applyPageOutcome = (args: {
   window: SessionWindow
   page: EventsPage
   eventSchema?: z.ZodType<RecordEvent> | undefined
-  renderLimit?: number | undefined
   views?: readonly PluginViewFold[] | undefined
 }): PageOutcome => {
   const { window, page } = args
@@ -161,12 +215,18 @@ export const applyPageOutcome = (args: {
     window.view,
   )
   const failureMessage = unfolded.reduce(stepFailureMessage, window.failureMessage)
-  const visible = visibleWithin({ state: visibility, events: [...window.events, ...events] }).slice(
-    -(args.renderLimit ?? RENDER_LIMIT),
-  )
-  const durable = retainedOf({
-    events: [...window.durable, ...window.events, ...events],
-    before: visible[0]?.seq ?? last.seq + 1,
+  const changed = visibility !== window.visibility
+  const visible = visibleEventsOf({ window, events, visibility, changed })
+  const before = visible[0]?.seq ?? last.seq + 1
+  const durable = durableAfterPage({
+    window,
+    events,
+    before,
+    full:
+      window.events.length === 0 ||
+      changed ||
+      before > 1 ||
+      events.some((event) => RETENTION_SENSITIVE.has(event.type)),
   })
   const foldable = foldableOf({ visible, durable })
   return {
