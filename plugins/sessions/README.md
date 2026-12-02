@@ -105,7 +105,7 @@ definePlugin({
 - Every session tool is immediately callable. `send_message` refuses an id that names no agent or session of the
   operator's, and the refusal names the tools that list ids.
 - `archive_session` archives only a session this one spawned: a teammate or a `spawn_session`
-  session. Any other session is refused, and so is one that is still working.
+  session. Any other session is refused. A session that is still working is archived too, and its turn stops.
 - Pass `{ hooks: [] }` as the client slot. This package exports no client slot object.
 
 ## See also
