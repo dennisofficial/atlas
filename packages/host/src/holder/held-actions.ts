@@ -3,6 +3,7 @@ import { OPERATOR_STOP_REASON, type LoopTurnRunner, type PauseSignal } from '@dl
 import { EFirstAction } from '@dltech/atlas-observability'
 
 import { retryChildrenIn } from './child-retry'
+import { consumeStopOf } from './held-actions-stop'
 import type { DrainInput } from './held-early-intake'
 import type { ContextSeedGate } from './context-seed'
 import type { HeldEnding } from './held-ending'
@@ -19,14 +20,10 @@ import { isResizeEntry } from './held-inbox'
 import { retryFailedWorkspace, settleWakeRetries } from './held-wake-retry'
 import { handleResizeEntries, reconcileResizeGate } from './held-resize'
 import { ETakeoverLap, type TakeOverFirstStep } from './held-takeover'
-import { consumeStops } from './held-wait'
-import { settleOperatorOnStop } from './operator-stop'
-import { closeOpenTurn } from './orphan-turn'
 import { oweOwnStoppedTurn } from './stop-debts'
 import type { SessionRuntime } from './ports'
 import { seedFailureOutcome } from './start-failure-record'
 import type { SessionRecord } from './record/record-adapter'
-import { STOPPED_BY_OPERATOR } from './turn-boundary'
 
 export type Lapped = <T>(args: { lap: ETakeoverLap; work: () => Promise<T> }) => Promise<T>
 type FirstStepWaiting = Omit<TakeOverFirstStep, 'action'>
@@ -134,7 +131,12 @@ export class HeldActions {
     switch (action) {
       case EHeldAction.ConsumeStop: {
         this.args.observation()?.invalidateRelease()
-        await this.consumeStop({ entries })
+        this.resumeAfterSeq = await consumeStopOf({
+          ...this.args,
+          entries,
+          resumeAfterSeq: this.resumeAfterSeq,
+        })
+        this.args.request()
         return
       }
       case EHeldAction.Prepare: {
@@ -216,17 +218,6 @@ export class HeldActions {
       retry,
       ...(this.args.deps.log === undefined ? {} : { log: this.args.deps.log }),
     })
-  }
-
-  private async consumeStop(args: { entries: readonly InboxEntry[] }): Promise<void> {
-    const { deps, turns } = this.args
-    const record = this.args.record()
-    await settleOperatorOnStop({ deps, record, runtime: this.args.runtime() })
-    if (!this.args.prepare.resumed) await this.args.prepare.failStopped()
-    await consumeStops({ deps, record, entries: args.entries })
-    if (!turns.turnRunning) await closeOpenTurn({ deps, record, ending: STOPPED_BY_OPERATOR })
-    this.resumeAfterSeq = record?.eventCache().currentHead().seq ?? this.resumeAfterSeq
-    this.args.request()
   }
 
   private prepare(args: {
