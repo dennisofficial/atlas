@@ -89,6 +89,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `AgentIntake`: `prepare({threadId})` returns the pending drain, and an optional `subscribe`.
 - `composeIntake(sources)`: merge several intake sources into one.
 - `PendingDrain`: the drafts, the wake flag and the optional `acknowledge` and `release` of a drain.
+- `TurnDeps.contextRelief`: the mid-turn relief. `atPercent()` reads the `context.autoRotate` setting, and `relieve({threadId, percent, signal})` rotates the log between two model steps, answering `EReliefOutcome.Rotated` or `EReliefOutcome.Held`. The loop asks it before each model step once the projected request reaches the percent, and goes on from the brief when it rotated.
 
 ### Record the spend and the failure
 
@@ -114,9 +115,10 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 ### Test the loop
 
-- `new ScriptedModel(script, identity?, fileExists?)`, `ScriptedModelStep`: a model that answers
-  with a fixed script. The optional positional arguments set the provider identity and a
-  `fileExists` callback.
+- `new ScriptedModel(script, identity?, fileExists?, contextWindow?)`, `ScriptedModelStep`: a model
+  that answers with a fixed script. The optional positional arguments set the provider identity, a
+  `fileExists` callback and the context window its `traits()` report. A step may carry `usage`,
+  which lands on the step result.
 - `InMemoryAgentRecord`, `InMemoryModelContext`, `InMemoryIntake`, `InMemoryOnceLedger`: the
   in-memory ports a spec runs the loop against.
 - `FakeTool`, `fakeToolRegistry(tools)`, `SequentialIds`: a tool and ids for a spec.

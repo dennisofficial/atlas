@@ -19,6 +19,7 @@ import type { AgentRecordPort, ModelContextPort } from '../record/agent-record.p
 import type { DispatchableCall, ToolDispatcher } from '../tools/dispatch'
 import type { SaidUploadsPort } from '../uploads/said-uploads.port'
 import type { AgentOutput } from './agent-output'
+import type { ContextRelief } from './context-relief'
 import type { LoopWatch } from './loop-watchdog'
 import type { ModelWaitObserver, SleepPrevention } from './loop-ports'
 import type { OnceLedger } from './once-ledger.port'
@@ -40,6 +41,7 @@ export type TurnDeps = {
   uploads?: SaidUploadsPort | undefined
   mediaUrls?: MediaUrlResolver | undefined
   intake?: AgentIntake | undefined
+  contextRelief?: ContextRelief | undefined
   expandContext?: ExpandContext | undefined
   spend?: TurnLedgerDeps | undefined
   applyLoopCut?: ApplyLoopCut | undefined

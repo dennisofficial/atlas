@@ -102,7 +102,12 @@ describe('a model step during a hand-off', () => {
     await until(() => model.started > 0)
     pause.abortModelStep()
 
-    expect(await attempt).toEqual({ ok: true, result: partial(), handoffAborted: true })
+    expect(await attempt).toEqual({
+      ok: true,
+      result: partial(),
+      assembled: ASSEMBLED,
+      handoffAborted: true,
+    })
   })
 
   it('reports a stream that finished before the abort as the reply it is', async () => {
@@ -120,6 +125,6 @@ describe('a model step during a hand-off', () => {
       pause,
     })
 
-    expect(attempt).toEqual({ ok: true, result: reply() })
+    expect(attempt).toEqual({ ok: true, result: reply(), assembled: ASSEMBLED })
   })
 })

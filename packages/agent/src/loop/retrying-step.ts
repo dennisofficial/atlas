@@ -62,7 +62,7 @@ export type RetryDeps = {
 }
 
 type StepAttempt =
-  | { ok: true; result: ModelStepResult }
+  | { ok: true; result: ModelStepResult; assembled: Assembled }
   | {
       ok: false
       message: string
@@ -89,7 +89,7 @@ async function attemptModelStep(args: {
 }): Promise<StepAttempt> {
   try {
     const stepped = await takeModelStep(args)
-    if (stepped.ok) return { ok: true, result: stepped.result }
+    if (stepped.ok) return { ok: true, result: stepped.result, assembled: args.assembled }
     return {
       ok: false,
       message: stepped.message,

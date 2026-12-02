@@ -11,8 +11,19 @@ import { watchStepLoop, type WatchOutcome } from './loop-watchdog'
 import { appendShellCompletionNudge } from './shell-completion'
 import { handoffAbortedDrafts, interruptedDrafts } from './step-drafts'
 import type { TrackedTurnDeps } from './tracked-turn-deps'
-import { eventsForLoopWatch } from './turn-reads'
+import { eventsForLoopWatch, committedSinceLastPrompt } from './turn-reads'
+import { ETurnStatus, type TurnOutcome } from './turn-outcome'
 import type { TurnPosition } from './turn-position-state'
+
+export const interruptedOutcomeOf = async (args: {
+  deps: TrackedTurnDeps
+  threadId: ThreadId
+  runId: RunId
+}): Promise<TurnOutcome> => ({
+  status: ETurnStatus.Interrupted,
+  runId: args.runId,
+  committed: await committedSinceLastPrompt({ record: args.deps.record, threadId: args.threadId }),
+})
 
 export async function recordAbandonedStep({
   deps,

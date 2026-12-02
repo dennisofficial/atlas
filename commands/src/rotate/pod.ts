@@ -34,11 +34,13 @@ const handoffFrom = async ({
   origin,
   transcript,
   instructions,
+  signal,
 }: {
   model: ModelPort
   origin: EventRef
   transcript: string
   instructions?: string | undefined
+  signal: AbortSignal
 }): Promise<string> => {
   const content =
     instructions === undefined
@@ -50,7 +52,7 @@ const handoffFrom = async ({
       messages: [{ message: { role: 'user', content: [{ type: 'text', text: content }] }, origin }],
     },
     tools: [],
-    signal: AbortSignal.timeout(ROTATE_TIMEOUT_MS),
+    signal,
   })
   return result.parts
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
@@ -64,6 +66,7 @@ export async function rotateNow(args: {
   append(drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]): Promise<void>
   instructions?: string | undefined
   auto?: { percent: number } | undefined
+  signal?: AbortSignal | undefined
   log?: ((message: string) => void) | undefined
 }): Promise<CommandResult> {
   const events = args.visibleEvents()
@@ -79,6 +82,8 @@ export async function rotateNow(args: {
   }
   const fromSeq = boundary === undefined ? 0 : boundary.seq + 1
   const transcript = transcriptOfRange({ events, fromSeq, throughSeq: head.seq })
+  const timeout = AbortSignal.timeout(ROTATE_TIMEOUT_MS)
+  const signal = args.signal === undefined ? timeout : AbortSignal.any([args.signal, timeout])
   let handoff: string
   try {
     handoff = await handoffFrom({
@@ -86,6 +91,7 @@ export async function rotateNow(args: {
       origin: { eventId: head.id, seq: head.seq },
       transcript,
       instructions: args.instructions,
+      signal,
     })
   } catch (failure) {
     const detail = failure instanceof Error ? failure.message : String(failure)

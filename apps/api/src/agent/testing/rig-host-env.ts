@@ -71,6 +71,9 @@ export const hostEnv = (args: {
     ...(knobs?.modelRequestsFile === undefined
       ? {}
       : { MODEL_REQUESTS_FILE: knobs.modelRequestsFile }),
+    ...(knobs?.scriptedContextWindow === undefined
+      ? {}
+      : { SCRIPTED_CONTEXT_WINDOW: String(knobs.scriptedContextWindow) }),
     ...(knobs?.mediaStoreRoot === undefined ? {} : { MEDIA_STORE_ROOT: knobs.mediaStoreRoot }),
     ...(knobs?.contextMirrorDir === undefined
       ? {}

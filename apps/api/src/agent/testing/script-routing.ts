@@ -27,6 +27,7 @@ export const routedModelOf = (args: {
   routes: readonly ScriptRoute[]
   fallback: () => ModelPort
   fileExists?: (path: string) => boolean
+  contextWindow?: number | undefined
 }): ModelPort => {
   const ports = new Map<string, ModelPort>()
   const portOf = (key: string, build: () => ModelPort): ModelPort => {
@@ -38,6 +39,7 @@ export const routedModelOf = (args: {
   }
   return {
     identity: SCRIPTED_IDENTITY,
+    traits: () => (args.contextWindow === undefined ? {} : { contextWindow: args.contextWindow }),
     step: (stepArgs) => {
       const request = JSON.stringify(stepArgs.assembled)
       const route = args.routes.find((candidate) => request.includes(candidate.needle))

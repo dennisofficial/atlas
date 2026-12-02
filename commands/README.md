@@ -61,8 +61,9 @@ every session.
 ### Rotate the context
 
 - `rotate`: the spec. It takes optional `instructions`, and its text form trims them.
-- `rotateNow({model, visibleEvents, append, instructions, auto, log})`: ask the model for a handoff
-  brief, then append one `rotated` event. The automatic rotation after a turn calls it too.
+- `rotateNow({model, visibleEvents, append, instructions, auto, signal, log})`: ask the model for a
+  handoff brief, then append one `rotated` event. The automatic rotation after a turn calls it too,
+  and so does the pre-step relief of a running turn, which passes its abort `signal`.
 - `REFUSAL_ROTATE_CHILDREN`: the refusal while a sub-agent runs.
 - `REFUSAL_ROTATE_NOTHING`, `REFUSAL_ROTATE_NO_MODEL`, `REFUSAL_ROTATE_UNCHANGED`,
   `REFUSAL_ROTATE_EMPTY`, `REFUSAL_ROTATE_FAILED`: the refusal sentences of the handler.
@@ -102,6 +103,9 @@ const builtinEntries = nativeCommands.map((command) =>
   `command.spec.name`. The two maps never mix.
 - `rewind`, `summarise`, `rotate` and `resume` change the event log of the session. They run in the
   host. `rewind` and `summarise` refuse a sequence number that names no message.
+- `summarise` and `rotate` set `atStepBoundary`, so one sent during a turn runs at that turn's next
+  step boundary once none of its tool calls is unanswered. Every other native command waits for the
+  turn to end.
 
 ## See also
 

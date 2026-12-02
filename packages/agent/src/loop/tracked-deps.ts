@@ -17,6 +17,7 @@ export const trackedDepsOf = (deps: TurnDeps): TrackedTurnDeps => {
     uploads: deps.uploads,
     mediaUrls: deps.mediaUrls,
     intake: deps.intake,
+    contextRelief: deps.contextRelief,
     settlePending:
       deps.dispatch === undefined
         ? undefined

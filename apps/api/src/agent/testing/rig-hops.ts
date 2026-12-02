@@ -41,6 +41,7 @@ export class HopLog {
     if (!this.enabled) return args.model
     return {
       identity: args.model.identity,
+      traits: () => args.model.traits?.() ?? {},
       step: (stepArgs) => {
         this.mark({ kind: 'model-request', sessionId: args.sessionId, at: Date.now() })
         return args.model.step(stepArgs)

@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 
-import { ERunFailureKind, ModelPort } from '@dltech/atlas-core'
+import { ERunFailureKind, ModelPort, type ModelTraits } from '@dltech/atlas-core'
 import { TurnFault } from '@dltech/atlas-agent'
 import type { ScriptedModelStep } from '@dltech/atlas-agent/testing'
 
@@ -20,6 +20,10 @@ export class FirstChunkMarker extends ModelPort {
 
   get identity(): ModelPort['identity'] {
     return this.args.inner.identity
+  }
+
+  override traits(): ModelTraits {
+    return this.args.inner.traits?.() ?? {}
   }
 
   step: ModelPort['step'] = (stepArgs) => {
