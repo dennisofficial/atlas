@@ -42,7 +42,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
   `<workflow>@<branch>`.
 - `pullRequestStateOf({ target, pull })` and `runStateOf({ target, run, failedJobs })`: read a
   target's current phase from a GitHub response, so a subscription made on an already finished
-  target gets its final notice at once. `repoFullNameOf(repo)` drops the `github.com/` prefix.
+  target gets its final notice at once.
 - `pullRequestSnapshotOf(input)` and `runSnapshotOf(jobs)`: the facts a subscribe result shows
   about an open target, and the notice that comes next. `missingRequired` names the required checks
   that have not reported yet, so the snapshot counts them as running. `reviewDecisionOf(reviews)`
