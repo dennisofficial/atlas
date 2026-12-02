@@ -80,6 +80,8 @@ describe('restoreInto', () => {
       navigationHistory: { restore: (value) => restored.push(value) },
       history: { entries: entriesOf(2), index: 1 },
     })
-    expect(restored).toEqual([{ entries: entriesOf(2).map((url) => ({ url })), index: 1 }])
+    expect(restored).toEqual([
+      { entries: entriesOf(2).map((url) => ({ url, title: url })), index: 1 },
+    ])
   })
 })
