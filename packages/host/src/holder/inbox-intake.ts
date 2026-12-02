@@ -23,6 +23,7 @@ import {
 } from './command-intake-glue'
 import { CommandIntake, isCommandKind } from './command-intake'
 import { EIntakeScope, intakeThreadOf, skipsInChildScope } from './intake-scope'
+import { heldEntriesOf } from './intake-rotation'
 import {
   fetchInboxEntries,
   INBOX_INTAKE_MAX_PAGES,
@@ -129,7 +130,9 @@ export class InboxIntake implements AgentIntake {
   }
 
   private async drain(): Promise<PendingDrain> {
-    const entries = await this.fetch()
+    const fetched = await this.fetch()
+    const entries = await this.holdByRotation(fetched)
+    const staged = new Set(fetched.map((entry) => entry.inboxId))
     const resolved = await this.withdrawsOf(entries)
     const before = entries.some(needsWindow) ? await this.window() : []
     const pendingBefore = this.state().pending
@@ -154,13 +157,13 @@ export class InboxIntake implements AgentIntake {
     const { pending } = this.state()
     const noticesWake = await drainLoggedNotices({
       pending,
-      staged: new Set(entries.map((entry) => entry.inboxId)),
+      staged,
       appendDrafts: this.append,
       release,
     })
     const logged = await loggedDrainablesOf({
       pending,
-      staged: new Set(entries.map((entry) => entry.inboxId)),
+      staged,
       skills,
       intake: this.commandIntake,
       appendDrafts: this.append,
@@ -180,6 +183,10 @@ export class InboxIntake implements AgentIntake {
         this.args.plane.readInboxEntry({ sessionId: this.args.sessionId, inboxId }),
     })
     return { drafts: [], wakesTurn: drained.wakesTurn || noticesWake || order.length > 0 }
+  }
+
+  private async holdByRotation(entries: readonly InboxEntry[]): Promise<readonly InboxEntry[]> {
+    return await heldEntriesOf({ entries, rotation: this.args.rotation, scope: this.args.scope })
   }
 
   private async serial<T>(task: () => Promise<T>): Promise<T> {

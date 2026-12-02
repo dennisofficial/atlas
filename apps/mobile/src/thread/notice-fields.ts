@@ -63,6 +63,7 @@ export function noticeFieldsOf(args: { entry: TranscriptEntry; now: number }): N
     case EEntryKind.OperatorInput:
     case EEntryKind.HistoryCompacted:
     case EEntryKind.TldrWritten:
+    case EEntryKind.RotationPending:
       return quiet
     case EEntryKind.SandboxWake:
       return wakeNoticeFieldsOf({ entry, now: args.now })

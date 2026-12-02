@@ -45,6 +45,7 @@ const run = async (args: {
       eventsFrom([said('first'), replied('one'), said('second'), replied('two')]),
     logEvents: () => [],
     runningChildren: () => 0,
+    runningAgents: () => [],
     ...(args.checkpoints === undefined ? {} : { checkpoints: args.checkpoints }),
     mainThreadId: args.mainThreadId ?? 'thread-1',
     append: async (drafts) => {

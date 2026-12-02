@@ -149,6 +149,7 @@ export * from './workspace/checkpoints'
 
 export * from './agents/kind'
 export * from './agents/ending-hold'
+export * from './agents/rotation-hold'
 export * from './agents/restart'
 export * from './agents/start'
 export * from './agents/status'

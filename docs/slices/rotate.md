@@ -1,10 +1,11 @@
 # Slice: /rotate on v2 — a context boundary inside one thread
 
-> **Approved by Dennis 2026-11-23.** In place: one transcript, a rotation marker, the model's context starts at the rotation. Refused while a sub-agent runs. Auto-rotate is a setting (default 85 %, 0 = off). Settled by the main session: auto-rotate replaces the auto-compact row; auto-compact is deleted with v1, because the TUI becomes a v2 client, so no per-surface setting field is needed.
+> **Approved by Dennis 2026-11-23.** In place: one transcript, a rotation marker, the model's context starts at the rotation. A rotation due while a sub-agent runs is pending until the last one ends. Auto-rotate is a setting (default 85 %, 0 = off). Settled by the main session: auto-rotate replaces the auto-compact row; auto-compact is deleted with v1, because the TUI becomes a v2 client, so no per-surface setting field is needed.
 
 Status: **built 2026-11-23** (§11 lists what was built and where it differs). Draft 2 applied Dennis's answers of 2026-11-23 are applied: one transcript, a
 rotation marker, the projection starts at the boundary, no new thread, refuse while a sub-agent
-runs, auto-rotate as a setting. Anchors are `path:line` at `0d7082dc8` (origin/main,
+runs, auto-rotate as a setting. Since 2026-12-02 a rotation due while sub-agents run is pending
+instead of refused: it waits for the last of them and then lands (§1, §5.5, §11). Anchors are `path:line` at `0d7082dc8` (origin/main,
 2026-11-22). Re-check an anchor before you rely on it.
 
 Related contract: `docs/slices/slash-commands.md` (approved 2026-11-23). That file drops
@@ -26,8 +27,8 @@ is optional: `/rotate ship the migration first`.
 
 **What happens.**
 1. The command runs between turns, as every host command does (`text-command.ts` planner →
-   `CommandIntake.run`, `packages/host/src/holder/command-intake.ts:122-140`). It refuses while a
-   sub-agent runs.
+   `CommandIntake.run`, `packages/host/src/holder/command-intake.ts:122-140`). While a sub-agent
+   runs it records a `rotation-pending` event and returns: the rotation lands when the last one ends.
 2. One model call reads the visible transcript and writes a handoff brief (goal, done, next, key
    files, open questions, plan, pointers, dead ends).
 3. The holder appends one `rotated` event to the same thread. The event holds the brief.
@@ -43,7 +44,6 @@ moves. Only the model's window changes.
 
 **Refusals.** One sentence above the composer, from `input-refused`, exactly as `re-summarise` and
 `rewind` refusals render today.
-- `A sub-agent is still running; stop it first.`
 - `There is nothing to rotate: this thread has no messages yet.`
 - `This session has no model to rotate with.`
 - `The handoff came back empty.`
@@ -55,6 +55,13 @@ rotates without a prompt. The event carries the percent, so the divider says
 `rotated automatically at 86% of the window`. A failed auto-rotation never touches the turn: the
 turn is already finished, the refusal lands as `input-refused` on no inbox entry, and the meter stays
 high until the operator acts.
+
+**A rotation that is due while sub-agents run is pending.** The holder appends one
+`rotation-pending` event, naming the running sub-agents, and makes no model call. The model sees a
+system notice on its next step or turn: the context rotates when the sub-agents finish, so it stops
+and waits for their reports. When the last sub-agent ends, the holder rotates before the last report
+is drained, so the report lands after the boundary and wakes the agent in its fresh context. A
+manual `/rotate` while sub-agents run records the same pending event with its `instructions`.
 
 **Contract in one sentence.** Rotation is a boundary inside a thread: the session keeps its world,
 the model keeps only what the brief says.
@@ -133,8 +140,6 @@ New native command, beside summarise and rewind (`commands/src/index.ts:13-18`).
 
 ```ts
 // commands/src/rotate/spec.ts
-export const REFUSAL_ROTATE_CHILDREN = 'A sub-agent is still running; stop it first.'
-
 export const rotateArgs = z.strictObject({ instructions: z.string().max(2000).optional() })
 
 export const rotate = defineCommand({
@@ -347,9 +352,20 @@ The handler wrapper is thin:
 
 ```ts
 export const rotateHandler: CommandHandler<unknown> = async (context) => {
-  if (context.runningChildren() > 0) return { kind: 'refused', reason: REFUSAL_ROTATE_CHILDREN }
   const parsed = rotateArgs.safeParse(context.args)
   if (!parsed.success) return { kind: 'refused', reason: parsed.error.message }
+  if (context.runningChildren() > 0) {
+    await context.append([
+      {
+        type: 'rotation-pending',
+        agents: context.runningAgents(),
+        ...(parsed.data.instructions === undefined
+          ? {}
+          : { instructions: parsed.data.instructions }),
+      },
+    ])
+    return { kind: 'done' }
+  }
   return rotateNow({
     model: context.model,
     visibleEvents: context.visibleEvents,
@@ -515,20 +531,20 @@ special API.
 
 ### 5.9 What carries over
 
-| Thing                                                        | Carries?               | Why                                                                                                    |
-| ------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------ |
-| Session, thread, title, project, sandbox, model, credentials | Yes                    | Untouched; rotate writes one event                                                                     |
-| Repo clone, worktree, branch, uncommitted files              | Yes                    | Pod-owned and keyed by session                                                                         |
-| Task list (plan)                                             | Yes, through the brief | The brief states it; the plan view still folds the whole log (`packages/core/src/plan/from-events.ts`) |
-| Spend rows                                                   | Yes                    | Spend folds the whole log                                                                              |
-| Subscriptions (PRs, CI)                                      | Yes                    | Session-scoped rows; their events land after the boundary and reach the model                          |
-| Running shells, services                                     | Yes                    | Pod processes are keyed by session; their endings are new events, so the model sees them               |
-| Sub-agents                                                   | Not while running      | Refused. Ended children are in the brief                                                               |
-| Messages, tool calls, results, thinking before the boundary  | No                     | That is the point                                                                                      |
-| Context meter reading                                        | No                     | Reset from the projection, window kept                                                                 |
-| Failure message                                              | No                     | `failure` is derived from the visible tail; a new turn clears it                                       |
-| Queued inbox entries                                         | Yes                    | Consumed by the same thread, after the boundary                                                        |
-| Long tool output and blobs                                   | Stays on disk          | The brief names the path, never the bytes                                                              |
+| Thing                                                        | Carries?               | Why                                                                                                                                 |
+| ------------------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Session, thread, title, project, sandbox, model, credentials | Yes                    | Untouched; rotate writes one event                                                                                                  |
+| Repo clone, worktree, branch, uncommitted files              | Yes                    | Pod-owned and keyed by session                                                                                                      |
+| Task list (plan)                                             | Yes, through the brief | The brief states it; the plan view still folds the whole log (`packages/core/src/plan/from-events.ts`)                              |
+| Spend rows                                                   | Yes                    | Spend folds the whole log                                                                                                           |
+| Subscriptions (PRs, CI)                                      | Yes                    | Session-scoped rows; their events land after the boundary and reach the model                                                       |
+| Running shells, services                                     | Yes                    | Pod processes are keyed by session; their endings are new events, so the model sees them                                            |
+| Sub-agents                                                   | Pending while running  | One `rotation-pending` event; the rotation lands after the last report, which follows the boundary. Ended children are in the brief |
+| Messages, tool calls, results, thinking before the boundary  | No                     | That is the point                                                                                                                   |
+| Context meter reading                                        | No                     | Reset from the projection, window kept                                                                                              |
+| Failure message                                              | No                     | `failure` is derived from the visible tail; a new turn clears it                                                                    |
+| Queued inbox entries                                         | Yes                    | Consumed by the same thread, after the boundary                                                                                     |
+| Long tool output and blobs                                   | Stays on disk          | The brief names the path, never the bytes                                                                                           |
 
 ## 6. Slices
 
@@ -582,7 +598,7 @@ Integration owner: this thread, for slices 1–4. Each slice is one PR that leav
 | Layer               | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pure (`core`)       | `rotated` decodes from raw, rejects an empty `handoff`, and accepts `auto` with a percent; `latestRotationOf` returns the last one; `projectedEvents` returns the whole log with no boundary, the boundary and its tail with one, and only the later tail with two; `rotatedHandoff` prepends the brief once and drops no message after the boundary; `meterOf` after a `rotated` returns `{ used: null, window }` and `rebuildMeter` agrees; `autoRotateAfterTurn` holds at 0, holds under the threshold, rotates at it, holds on a null reading and on a zero window |
-| Commands            | the handler refuses with each sentence, including "A sub-agent is still running"; it appends no `rotated` and only a refusal on failure; on success it appends exactly one `rotated` with the brief; a second run with no new events refuses; the instruction reaches the prompt; the model receives the transcript since the previous boundary                                                                                                                                                                                                                        |
+| Commands            | the handler records one `rotation-pending` with the running agents while a sub-agent runs, keeping its instructions; it appends no `rotated` on failure; on success it appends exactly one `rotated` with the brief; a second run with no new events refuses; the instruction reaches the prompt; the model receives the transcript since the previous boundary                                                                                                                                                                                                        |
 | `packages/commands` | `rotate` is `runsIn: 'host'`, is in `byInboxKind`, appears in `catalogueForSurface` for all four surfaces, and is neither hidden nor picked anywhere                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Host                | `read()` returns the projection and `composedEvents()` still returns the whole log; a turn after a rotation assembles from the boundary; a rewind past the boundary restores the whole log; `childrenRunning` reaches the context; auto-rotation fires at the threshold once, not below, and not when the setting is 0; a failed auto-rotation leaves the turn finished and one refusal in the log                                                                                                                                                                     |
 | Client              | the `rotated` event becomes one `Rotated` entry with the brief and the auto copy, at its timeline position; the entry keeps the new fields                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -602,8 +618,8 @@ slice 4.
    the meter empty, spend rows unchanged. The thread id in the session row is the same.
 4. Send one message. The reply shows the agent knows the task, the files and the plan without
    reading them again. The meter reads again. The plan panel still shows the list.
-5. Start a sub-agent, and run `/rotate` while it works: the refusal appears above the composer and
-   the log gains no `rotated` event.
+5. Start a sub-agent, and run `/rotate` while it works: one `rotation-pending` row appears in the
+   transcript and no `rotated` event lands until the sub-agent ends.
 6. Run `/summarise` after a rotation, on the new tail: it summarises only the post-boundary range,
    and the boundary divider stays where it is.
 7. Set `context.autoRotate = 40` on a scratch session, run two turns: the second turn ends and the
@@ -653,13 +669,14 @@ setting definition or the web settings page filters by id. I recommend the `surf
 
 ## 11. As built
 
-| Slice     | PR    | Differences from the spec                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1 core    | #2607 | The brief envelope opens with the "you wake with only this brief" preface. `context.autoRotate` is also in the cloud setting registry (`harness-settings.ts`). `COMMAND_OUTCOMES.rotate = ['rotated']`, so a consumed `/rotate` is replayed after a takeover.                                                                                                                                                            |
-| 2 command | #2644 | The exactly-once guard ignores `rotated` and `history-compacted` after the boundary, so a replay with no new work refuses with "This thread has nothing since the last rotation."                                                                                                                                                                                                                                        |
-| 4 divider | #2645 | The client entry carries `handoff` and `instructions`. The percent lives only in `text`. The web row is its own turn kind and takes its time from the row stamps. The web settings row `context.autoCompact` is now `context.autoRotate` (`apps/web/src/features/settings/fixtures/settings-fields.ts`).                                                                                                                 |
-| 3 host    | #2650 | A failed auto-rotation is logged (`holder.rotation`) and not appended as `input-refused`, because that body needs an `inboxId`. `HeldTurns` awaits the turn-end hook before the next input drains. The fault scenario `handoff-rotate.fault.spec.ts` found that a draining host dropped a consumed command that owed an outcome. `HeldDrain` now asks for a holder in that case, for rotate, rewind and summarise alike. |
-| fix       | #2668 | Found by the live check: `/summarise` after `/rotate` hid the `rotated` event and summarised across it. Now `rotated` is `Keep`, and `summaryTargetOf` and `summaryPointsOf` start after the latest boundary.                                                                                                                                                                                                            |
+| Slice     | PR    | Differences from the spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 core    | #2607 | The brief envelope opens with the "you wake with only this brief" preface. `context.autoRotate` is also in the cloud setting registry (`harness-settings.ts`). `COMMAND_OUTCOMES.rotate = ['rotated']`, so a consumed `/rotate` is replayed after a takeover.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 2 command | #2644 | The exactly-once guard ignores `rotated` and `history-compacted` after the boundary, so a replay with no new work refuses with "This thread has nothing since the last rotation."                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 4 divider | #2645 | The client entry carries `handoff` and `instructions`. The percent lives only in `text`. The web row is its own turn kind and takes its time from the row stamps. The web settings row `context.autoCompact` is now `context.autoRotate` (`apps/web/src/features/settings/fixtures/settings-fields.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 3 host    | #2650 | A failed auto-rotation is logged (`holder.rotation`) and not appended as `input-refused`, because that body needs an `inboxId`. `HeldTurns` awaits the turn-end hook before the next input drains. The fault scenario `handoff-rotate.fault.spec.ts` found that a draining host dropped a consumed command that owed an outcome. `HeldDrain` now asks for a holder in that case, for rotate, rewind and summarise alike.                                                                                                                                                                                                                                                                                                                                                                  |
+| fix       | #2668 | Found by the live check: `/summarise` after `/rotate` hid the `rotated` event and summarised across it. Now `rotated` is `Keep`, and `summaryTargetOf` and `summaryPointsOf` start after the latest boundary.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| pending   | #3417 | A rotation that is due while sub-agents run is one `rotation-pending` event, not a skipped turn-end and not a refusal. The model reads a system notice and waits. A sub-agent counts as finished once its ending is posted, and the intake keeps that ending and its report queued until the rotation lands, so the last report never drains in front of the boundary; the lap, the turn-end hook and the intake all release it, serialised so it lands once. A holder that takes over while the rotation waits reports `wait` as its first action. A pending rotation whose one attempt is refused is not retried on an unchanged lap: that holder stops holding, so the queued report drains and the turn wakes in the old context. Teammates are separate sessions and never block it. |
 
 Live check on production, 2026-11-23, main `2fab56ad4` and then `eb0fb54a8`:
 - Steps 1–5, 7 and 9 pass. A rotation landed at seq 57 with a correct brief. The next turn named the files and the plan with no tool call. A rotate during a sub-agent was refused with the sentence. The web divider and the brief survive a reload.

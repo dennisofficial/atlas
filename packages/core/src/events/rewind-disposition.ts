@@ -36,6 +36,7 @@ export const REWIND_DISPOSITION = {
   'turn-failed': ERewindDisposition.Discard,
   parked: ERewindDisposition.Discard,
   rotated: ERewindDisposition.Discard,
+  'rotation-pending': ERewindDisposition.Discard,
   'permission-granted': ERewindDisposition.Discard,
   'permission-revoked': ERewindDisposition.Discard,
   'pull-request-linked': ERewindDisposition.Discard,

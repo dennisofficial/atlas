@@ -66,6 +66,9 @@ type RigOptions = {
   slash?: PodSlash
   renames?: { sessionId: string; title: string }[]
   now?: number
+  rotation?:
+    | { holdBeforeIntake(args: { delivering: readonly string[] }): Promise<ReadonlySet<string>> }
+    | undefined
   source?: (args: { afterId: number; limit: number }) => Promise<InboxEntry[]>
 }
 
@@ -121,6 +124,7 @@ const rigOf = (entries: readonly InboxEntry[], options: RigOptions = {}) => {
     ...(options.controlHandlers === undefined ? {} : { controlHandlers: options.controlHandlers }),
     ...(options.slash === undefined ? {} : { slash: options.slash }),
     now: () => options.now ?? NOW,
+    ...(options.rotation === undefined ? {} : { rotation: options.rotation }),
     log: {
       warn: (line: { message: string }) => warnings.push(line.message),
       info: (line: { message: string }) => infos.push(line.message),
@@ -1044,5 +1048,69 @@ describe('InboxIntake outside a turn', () => {
     expect(await rig.intake.runCommands([notice])).toBe(false)
 
     expect(rig.appends).toEqual([])
+  })
+})
+
+const reportBodyOf = () => ({
+  type: 'agent-reported' as const,
+  agentId: toThreadId('agent-1'),
+  agentType: 'explore',
+  intent: 'find the callers',
+  prose: 'found the callers',
+})
+
+const reportOf = (inboxId: number): InboxEntry => ({
+  sessionId: 'session-1',
+  inboxId,
+  kind: 'event',
+  payload: JSON.stringify({ event: reportBodyOf() }),
+  postedAt: new Date(NOW).toISOString(),
+  consumedSeq: null,
+  threadId: null,
+  senderSessionId: null,
+})
+
+const loggedReportOf = (inboxId: number): AppendBody => ({
+  type: 'input-posted',
+  inboxId,
+  kind: 'event',
+  postedAt: new Date(NOW).toISOString(),
+  event: reportBodyOf(),
+})
+
+const holdingRotation = (held: readonly string[]) => ({
+  holdBeforeIntake: async (): Promise<ReadonlySet<string>> => new Set(held),
+})
+
+describe('InboxIntake with a pending rotation', () => {
+  it('leaves the last sub-agent report queued until the rotation lands', async () => {
+    const rig = rigOf([reportOf(1)], { rotation: holdingRotation(['agent-1']) })
+
+    const drain = await rig.intake.prepare()
+
+    expect(drain).toEqual({ drafts: [], wakesTurn: false })
+    expect(rig.appended).toEqual([])
+  })
+
+  it('leaves it queued even when the notice was already logged', async () => {
+    const rig = rigOf([reportOf(1)], {
+      source: async () => [reportOf(1)],
+      rotation: holdingRotation(['agent-1']),
+    })
+    await rig.appendExternally([loggedReportOf(1)])
+
+    const drain = await rig.intake.prepare()
+
+    expect(drain.wakesTurn).toBe(false)
+    expect(rig.appended.filter((draft) => draft.type === 'agent-reported')).toEqual([])
+  })
+
+  it('drains the report once the rotation has landed', async () => {
+    const rig = rigOf([reportOf(1)], { rotation: holdingRotation([]) })
+
+    const drain = await rig.intake.prepare()
+
+    expect(drain.wakesTurn).toBe(true)
+    expect(rig.appended.map((draft) => draft.type)).toEqual(['agent-reported', 'input-consumed'])
   })
 })
