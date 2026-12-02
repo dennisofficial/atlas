@@ -198,10 +198,10 @@
     ],
     "maxOutputTokens": 128000,
     "cost": {
-      "inputPerMillion": 4,
-      "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.4,
-      "cacheWritePerMillion": 5
+      "inputPerMillion": 5,
+      "outputPerMillion": 30,
+      "cacheReadPerMillion": 0.5,
+      "cacheWritePerMillion": 6.25
     },
     "effort": {
       "off": "none",
@@ -258,10 +258,10 @@
     ],
     "maxOutputTokens": 128000,
     "cost": {
-      "inputPerMillion": 4,
-      "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.4,
-      "cacheWritePerMillion": 5
+      "inputPerMillion": 5,
+      "outputPerMillion": 30,
+      "cacheReadPerMillion": 0.5,
+      "cacheWritePerMillion": 6.25
     },
     "effort": {
       "off": "none",
@@ -615,65 +615,6 @@
       "cacheWritePerMillion": 2.5
     },
     "effort": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh",
-      "max": "max"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openai",
-      "modelId": "gpt-daybreak-blue-latest"
-    },
-    "label": "Daybreak Blue",
-    "api": "openai-responses",
-    "contextWindow": 1050000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 128000,
-    "cost": {
-      "inputPerMillion": 4,
-      "outputPerMillion": 20,
-      "cacheReadPerMillion": 0.4,
-      "cacheWritePerMillion": 5
-    },
-    "effort": {
-      "off": "none",
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh",
-      "max": "max"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openai",
-      "modelId": "gpt-daybreak-red-latest"
-    },
-    "label": "Daybreak Red",
-    "api": "openai-responses",
-    "contextWindow": 400000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image"
-    ],
-    "maxOutputTokens": 128000,
-    "cost": {
-      "inputPerMillion": 12.5,
-      "outputPerMillion": 75,
-      "cacheReadPerMillion": 1.25,
-      "cacheWritePerMillion": 15.625
-    },
-    "effort": {
-      "off": "none",
       "low": "low",
       "medium": "medium",
       "high": "high",
