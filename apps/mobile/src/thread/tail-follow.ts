@@ -17,6 +17,7 @@ export enum EScrollSignal {
   EndDrag = 'end-drag',
   BeginMomentum = 'begin-momentum',
   EndMomentum = 'end-momentum',
+  JumpToTail = 'jump-to-tail',
 }
 
 export type TTailFollow = { following: boolean; gesture: EScrollGesture }
@@ -38,6 +39,7 @@ export const tailFollowAfter = (args: {
   metrics: TScrollMetrics
 }): TTailFollow => {
   const { state, signal, metrics } = args
+  if (signal === EScrollSignal.JumpToTail) return FOLLOWING_TAIL
   if (signal === EScrollSignal.BeginDrag)
     return { following: false, gesture: EScrollGesture.Dragging }
   if (signal === EScrollSignal.BeginMomentum) {
@@ -76,3 +78,22 @@ export const fillsViewport = ({
   contentHeight,
   viewportHeight,
 }: Pick<TTailPin, 'contentHeight' | 'viewportHeight'>): boolean => contentHeight >= viewportHeight
+
+export const showsScrollToEnd = ({
+  following,
+  hasRows,
+  pin,
+  nativeBottom,
+}: {
+  following: boolean
+  hasRows: boolean
+  pin: TTailPin
+  nativeBottom: number
+}): boolean => {
+  if (!hasRows) return false
+  if (following) return false
+  if (!hasMeasuredLayout(pin)) return false
+  const scrollable = pin.contentHeight + nativeBottom
+  if (scrollable <= pin.viewportHeight) return false
+  return scrollable - pin.viewportHeight - pin.offset >= NEAR_BOTTOM_PX
+}
