@@ -22,9 +22,28 @@ html,body{margin:0;height:100%;background:rgb(0,0,0)}
 window.clicks = 0
 window.ticks = 0
 window.escapes = 0
+window.keys = []
+window.lastClickModifiers = null
 window.fixtureColorBand = 190
-document.addEventListener('mousedown', () => { window.clicks += 1 })
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape') window.escapes += 1 })
+document.addEventListener('mousedown', (event) => {
+  window.clicks += 1
+  window.lastClickModifiers = {
+    meta: event.metaKey,
+    alt: event.altKey,
+    ctrl: event.ctrlKey,
+    shift: event.shiftKey,
+  }
+})
+document.addEventListener('keydown', (event) => {
+  window.keys.push({
+    key: event.key,
+    meta: event.metaKey,
+    alt: event.altKey,
+    ctrl: event.ctrlKey,
+    shift: event.shiftKey,
+  })
+  if (event.key === 'Escape') window.escapes += 1
+})
 const live = document.getElementById('live')
 window.paintFixtureFrame = () => {
   const green = Math.round(window.fixtureColorBand + (20 * (Date.now() % 800)) / 800)

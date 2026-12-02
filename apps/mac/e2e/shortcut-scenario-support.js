@@ -58,6 +58,12 @@ const PAGE_STATE = `({
   ticks: window.ticks ?? 0,
   clicks: window.clicks ?? 0,
   escapes: window.escapes ?? 0,
+  keys: Array.isArray(window.keys) ? window.keys : [],
+  lastClickModifiers: window.lastClickModifiers ?? null,
+  active: (() => {
+    const id = document.activeElement?.id ?? ''
+    return id === '' ? null : id
+  })(),
   focused: document.hasFocus(),
 })`
 

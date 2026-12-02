@@ -1,6 +1,21 @@
-import { activePaneOf, activeUrlOf, assert, pathOfUrl } from './shortcut-scenario-support.js'
+import {
+  activePaneIdOf,
+  activePaneOf,
+  activeUrlOf,
+  assert,
+  pathOfUrl,
+} from './shortcut-scenario-support.js'
 
-export async function proveNavigation({ probe, input, origin, loads, hostLoads, win }) {
+export async function proveNavigation({
+  probe,
+  input,
+  origin,
+  loads,
+  hostLoads,
+  win,
+  native,
+  activateWindow,
+}) {
   const bounds = () => win.getContentBounds()
   let last
   let initial
@@ -22,10 +37,85 @@ export async function proveNavigation({ probe, input, origin, loads, hostLoads, 
   const pageA = probe.pageOfPath('/a')
   assert(pageA !== undefined, 'no native page exists for /a')
 
+  const fieldTrace = async (stage) => {
+    let host
+    let page
+    try {
+      host = await probe.host()
+    } catch (error) {
+      host = { error: String(error) }
+    }
+    try {
+      page = await probe.pageState(pageA)
+    } catch (error) {
+      page = { error: String(error) }
+    }
+    return {
+      stage,
+      windowFocused: win.isFocused() === true,
+      pageContentsFocused: pageA.isFocused() === true,
+      native: native(),
+      host: { active: host?.active ?? null, activeId: host?.model?.activeId ?? null },
+      page,
+    }
+  }
+
+  activateWindow()
+  pageA.focus()
+  try {
+    await probe.waitFor({
+      read: async () => {
+        const page = await probe.pageState(pageA)
+        const host = await probe.host()
+        const slots = native()
+        return win.isFocused() === true &&
+          pageA.isFocused() === true &&
+          page.focused === true &&
+          slots.overlay === false &&
+          slots.focus === activePaneIdOf(host)
+          ? page
+          : null
+      },
+      message: 'the native page never became the focused keyboard target',
+    })
+  } catch (error) {
+    throw new Error(`${error.message}\n${JSON.stringify(await fieldTrace('activation'))}`)
+  }
+
   const field = await probe.clickPage({ contents: pageA, selector: '#field', bounds })
+  const initialNative = native()
+  const beforeClick = await probe.pageState(pageA)
   await input.click(field)
+  let activeField
+  try {
+    activeField = await probe.waitFor({
+      read: async () => {
+        const state = await probe.pageState(pageA)
+        return state.active === 'field' &&
+          state.focused === true &&
+          state.clicks > beforeClick.clicks
+          ? state
+          : null
+      },
+      message: 'the OS click did not make the page field the active input target',
+    })
+  } catch (error) {
+    throw new Error(`${error.message}\n${JSON.stringify(await fieldTrace('field-click'))}`)
+  }
+
   await input.type('abc')
-  const typed = await probe.pageState(pageA)
+  let typed
+  try {
+    typed = await probe.waitFor({
+      read: async () => {
+        const state = await probe.pageState(pageA)
+        return state.field === 'abc' ? state : null
+      },
+      message: 'typing abc did not reach the page field',
+    })
+  } catch (error) {
+    throw new Error(`${error.message}\n${JSON.stringify(await fieldTrace('typing'))}`)
+  }
   assert(typed.field === 'abc', `page field held ${typed.field} after typing`)
   assert(typed.focused === true, 'the OS click did not focus the native page')
 
@@ -167,6 +257,23 @@ export async function proveNavigation({ probe, input, origin, loads, hostLoads, 
     forward: forward.address,
     typedAddress: onC.address,
     pageField: typed.field,
+    fieldInput: {
+      beforeClick: {
+        active: beforeClick.active,
+        focused: beforeClick.focused,
+        clicks: beforeClick.clicks,
+      },
+      afterClick: {
+        active: activeField.active,
+        focused: activeField.focused,
+        clicks: activeField.clicks,
+      },
+      lastClickModifiers: activeField.lastClickModifiers,
+      keys: typed.keys,
+      initialNative,
+      native: native(),
+      windowFocused: win.isFocused() === true,
+    },
     reloads: [(loads.get(pageC) ?? 0) - beforeHard, hostLoads()],
   }
 }

@@ -199,6 +199,11 @@ async function run() {
       loads,
       hostLoads: () => loads.get(win.webContents) ?? 0,
       win,
+      native: nativeOf,
+      activateWindow: () => {
+        app.focus({ steal: true })
+        win.focus()
+      },
     })
     result.pages = probe.pages().map((contents) => ({ id: contents.id, url: contents.getURL() }))
     result.tabs = await proveTabs({ probe, input, origin: server.origin, win })
