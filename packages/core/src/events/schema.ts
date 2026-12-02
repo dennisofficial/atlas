@@ -259,6 +259,20 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     cause: z.enum(ELocationChangeCause).optional(),
   }),
   z.object({
+    type: z.literal('rotation-pending'),
+    agents: z
+      .array(
+        z.object({
+          agentId: z.string().min(1),
+          agentType: z.string().min(1).optional(),
+          intent: z.string().optional(),
+        }),
+      )
+      .min(1),
+    auto: z.object({ percent: z.number().int().min(0).max(100) }).optional(),
+    instructions: z.string().optional(),
+  }),
+  z.object({
     type: z.literal('rotated'),
     handoff: z.string().min(1),
     instructions: z.string().optional(),

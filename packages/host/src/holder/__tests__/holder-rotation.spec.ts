@@ -10,7 +10,9 @@ import {
 } from '@dltech/atlas-commands'
 import {
   chainEvents,
+  inboxEventPayloadOf,
   toRunId,
+  toThreadId,
   type LogHead,
   type RecordEventBody,
   type RecordEvent,
@@ -102,19 +104,90 @@ describe('HeldRotation', () => {
     expect(appended).toEqual([])
   })
 
-  it('skips while a child runs', async () => {
+  it('records one pending rotation while a child runs, and makes no model call', async () => {
     const model = new ScriptedModel([{ text: 'the brief' }])
+    const agents = [{ agentId: 'agent-1', agentType: 'explore', intent: 'find the callers' }]
     const { rotation, appended } = rotationOver({
       used: 900,
       atPercent: 50,
       model,
-      runningChildren: () => 1,
+      runningAgents: () => agents,
     })
 
     await rotation.maybeAutoRotate()
 
     expect(model.requests).toEqual([])
+    expect(appended).toEqual([{ type: 'rotation-pending', agents, auto: { percent: 90 } }])
+  })
+
+  it('records the pending rotation once, however often the turn ends', async () => {
+    const agents = [{ agentId: 'agent-1', agentType: 'explore' }]
+    const { rotation, appended } = rotationOver({
+      used: 900,
+      atPercent: 50,
+      model: new ScriptedModel([]),
+      runningAgents: () => agents,
+    })
+
+    await rotation.maybeAutoRotate()
+    await rotation.maybeAutoRotate()
+
+    expect(appended).toHaveLength(1)
+  })
+
+  it('rotates the pending once the last sub-agent ends, before the report drains', async () => {
+    let agents = [{ agentId: 'agent-1', agentType: 'explore', intent: 'find the callers' }]
+    const { rotation, appended } = rotationOver({
+      used: 900,
+      atPercent: 50,
+      model: new ScriptedModel([{ text: 'the brief' }]),
+      runningAgents: () => agents,
+    })
+
+    await rotation.maybeAutoRotate()
+    agents = []
+    await rotation.releasePending()
+
+    expect(appended.at(-1)).toEqual({
+      type: 'rotated',
+      handoff: 'the brief',
+      auto: { percent: 90 },
+    })
+  })
+
+  it('holds the pending rotation while a turn runs', async () => {
+    const model = new ScriptedModel([{ text: 'the brief' }])
+    const { rotation, appended } = rotationOver({
+      used: 900,
+      atPercent: 50,
+      model,
+      turnRunning: true,
+      pending: { auto: { percent: 90 } },
+    })
+
+    await rotation.releasePending()
+
     expect(appended).toEqual([])
+    expect(model.requests).toEqual([])
+  })
+
+  it('keeps the instructions of a manual rotate on the pending rotation', async () => {
+    const { rotation, appended } = rotationOver({
+      used: 0,
+      atPercent: 50,
+      model: new ScriptedModel([{ text: 'the brief' }]),
+      pending: { instructions: 'ship the migration first' },
+    })
+
+    await rotation.releasePending()
+
+    expect(appended).toEqual([
+      {
+        type: 'rotated',
+        handoff: 'the brief',
+        instructions: 'ship the migration first',
+      },
+    ])
   })
 
   it('appends nothing and logs the refusal when the handoff fails', async () => {
@@ -184,6 +257,7 @@ describe('SessionRecord rotation projection', () => {
 describe('childrenRunning in the command context', () => {
   it('reaches a host command handler', async () => {
     const seen: number[] = []
+    const agents: number[] = []
     const probe = defineCommand({
       spec: {
         name: 'probe',
@@ -195,6 +269,7 @@ describe('childrenRunning in the command context', () => {
     })
     const handler: CommandHandler<unknown> = async (context) => {
       seen.push(context.runningChildren())
+      agents.push(context.runningAgents().length)
       return { kind: 'done' }
     }
     const rig = await makeRig({
@@ -214,5 +289,80 @@ describe('childrenRunning in the command context', () => {
     })
 
     expect(seen).toEqual([0])
+    expect(agents).toEqual([0])
   }, 20_000)
+})
+
+describe('a pending rotation and the last sub-agent report', () => {
+  const reported = {
+    type: 'agent-reported',
+    agentId: toThreadId('agent-1'),
+    agentType: 'explore',
+    intent: 'find the callers',
+    prose: 'found the callers',
+  } as const
+
+  const seeded = [
+    { type: 'workspace-prepared' },
+    { type: 'user-said', text: 'do the work' },
+    {
+      type: 'assistant-said',
+      parts: [{ type: 'text', text: 'work so far' }],
+      usage: { inputTokens: 900, outputTokens: 0, contextWindow: 1_000 },
+    },
+    {
+      type: 'rotation-pending',
+      agents: [{ agentId: 'agent-1', agentType: 'explore', intent: 'find the callers' }],
+      auto: { percent: 90 },
+    },
+  ] as const
+
+  it('rotates before the report lands, so the report wakes the turn in the fresh context', async () => {
+    const rig = await makeRig({
+      rotation: { autoRotateAtPercent: 50 },
+      script: [{ text: 'the brief' }, { text: 'noted the report' }],
+    })
+    await seedSession(rig)
+    const posted = await rig.plane.post({
+      sessionId: SESSION,
+      kind: 'event',
+      payload: inboxEventPayloadOf({ event: reported, clientId: 'report:1' }),
+    })
+    const { epoch } = await rig.plane.grant({ sessionId: SESSION, hostId: 9001 })
+    const outcome = await rig.plane.append({
+      threadId: THREAD_ID,
+      epoch,
+      events: chainEvents({
+        threadId: THREAD_ID,
+        runId: toRunId('seed-run'),
+        epoch,
+        at: AT,
+        bodies: seeded,
+        from: await rig.plane.head({ threadId: THREAD_ID }),
+      }),
+    })
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusal))
+    await rig.plane.revoke({ sessionId: SESSION, wantsHolder: true })
+
+    await rig.holder.start()
+    await rig.wake()
+    const settled = await flushUntil({
+      check: async () => {
+        const types = (await rig.events()).map((event) => event.type)
+        return types.includes('rotated') && types.includes('agent-reported')
+      },
+      clock: rig.clock,
+      advanceMs: 500,
+      attempts: 400,
+    })
+
+    expect(settled).toBe(true)
+    const rows = await rig.events()
+    const rotated = rows.find((event) => event.type === 'rotated')
+    const report = rows.find((event) => event.type === 'agent-reported')
+    expect(rows.filter((event) => event.type === 'rotated')).toHaveLength(1)
+    expect(rotated?.seq).toBeLessThan(report?.seq ?? 0)
+    expect(posted.inboxId).toBeGreaterThan(0)
+    rig.holder.discard()
+  }, 30_000)
 })

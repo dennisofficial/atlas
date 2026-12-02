@@ -197,6 +197,15 @@ export function noticeEntriesOf(event: Event): TranscriptEntry[] | null {
     ]
   }
 
+  if (event.type === 'rotation-pending') {
+    const count = event.agents.length
+    const text =
+      event.instructions === undefined
+        ? `context will rotate when ${count} ${count === 1 ? 'sub-agent finishes' : 'sub-agents finish'}`
+        : `/rotate waits for ${count} ${count === 1 ? 'sub-agent' : 'sub-agents'}`
+    return [{ kind: EEntryKind.RotationPending, author: EAuthor.Model, key: event.id, text }]
+  }
+
   if (event.type === 'operator-input-requested') {
     return [
       {

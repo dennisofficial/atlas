@@ -28,6 +28,7 @@ import {
 } from './background-shell-block'
 import { attachmentPartsOf, type DeliveryContext } from './attachment-parts'
 import { agentReportedContent } from './agent-reported-content'
+import { rotationPendingBlock } from './rotation-pending-block'
 import { nudgeBlock } from './nudge-block'
 import { operatorStopBlock, spokenPartsOf } from './operator-stop-block'
 import { podOomBlock } from './pod-oom-block'
@@ -414,6 +415,14 @@ function walkEvents({
     if (event.type === 'agent-reported') {
       groups.push({
         message: { role: 'user', content: agentReportedContent({ event, delivery }) },
+        origin: originOf(event),
+      })
+      continue
+    }
+
+    if (event.type === 'rotation-pending') {
+      groups.push({
+        message: { role: 'user', content: [{ type: 'text', text: rotationPendingBlock(event) }] },
         origin: originOf(event),
       })
       continue

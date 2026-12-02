@@ -188,6 +188,12 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     text: 'Rotated the context',
     handoff: 'handoff',
   },
+  [EEntryKind.RotationPending]: {
+    kind: EEntryKind.RotationPending,
+    ...model,
+    key: 'rotation-pending',
+    text: 'context will rotate when 1 sub-agent finishes',
+  },
   [EEntryKind.OperatorInput]: {
     kind: EEntryKind.OperatorInput,
     ...model,

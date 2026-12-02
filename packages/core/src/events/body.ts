@@ -120,6 +120,12 @@ export type AssistantPart = TextPart | ReasoningPart
 
 import type { SaidFile, SaidImage, SaidMedia, SaidUpload } from '../attachments/legacy-said'
 
+export type RotationPendingAgent = {
+  agentId: string
+  agentType?: string | undefined
+  intent?: string | undefined
+}
+
 export type EventBody =
   | {
       type: 'user-said'
@@ -259,6 +265,12 @@ export type EventBody =
       remoteUrl?: string | null | undefined
       branch?: string | null | undefined
       cause?: ELocationChangeCause | undefined
+    }
+  | {
+      type: 'rotation-pending'
+      agents: readonly RotationPendingAgent[]
+      auto?: { percent: number } | undefined
+      instructions?: string | undefined
     }
   | {
       type: 'rotated'

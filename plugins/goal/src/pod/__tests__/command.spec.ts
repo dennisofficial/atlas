@@ -19,6 +19,7 @@ const run = async (args: { args: unknown; log?: readonly RecordEvent[] | undefin
     visibleEvents: () => [],
     logEvents: () => [],
     runningChildren: () => 0,
+    runningAgents: () => [],
     append: async (drafts) => {
       appended.push(...drafts)
     },

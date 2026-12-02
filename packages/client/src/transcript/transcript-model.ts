@@ -36,6 +36,7 @@ export enum EEntryKind {
   SandboxWake = 'sandbox-wake',
   ModelFellBack = 'model-fell-back',
   Rotated = 'rotated',
+  RotationPending = 'rotation-pending',
   OperatorInput = 'operator-input',
   OperatorRequest = 'operator-request',
   SignIn = 'sign-in',
@@ -262,6 +263,13 @@ export type RotatedEntry = {
   instructions?: string | undefined
 }
 
+export type RotationPendingEntry = {
+  kind: EEntryKind.RotationPending
+  author: EAuthor.Model
+  key: string
+  text: string
+}
+
 export type OperatorInputEntry = {
   kind: EEntryKind.OperatorInput
   author: EAuthor.Model
@@ -361,6 +369,7 @@ export type TranscriptEntry =
   | SandboxWakeEntry
   | ModelFellBackEntry
   | RotatedEntry
+  | RotationPendingEntry
   | OperatorInputEntry
   | OperatorRequestEntry
   | SignInEntry

@@ -123,6 +123,7 @@ export const fromTheModel = (model: TranscriptModel) =>
       | { kind: EEntryKind.SandboxWake }
       | { kind: EEntryKind.ModelFellBack }
       | { kind: EEntryKind.Rotated }
+      | { kind: EEntryKind.RotationPending }
       | { kind: EEntryKind.AgentReported }
       | { kind: EEntryKind.OperatorInput }
       | { kind: EEntryKind.OperatorRequest }
@@ -148,6 +149,7 @@ export const fromTheModel = (model: TranscriptModel) =>
       entry.kind !== EEntryKind.SandboxWake &&
       entry.kind !== EEntryKind.ModelFellBack &&
       entry.kind !== EEntryKind.Rotated &&
+      entry.kind !== EEntryKind.RotationPending &&
       entry.kind !== EEntryKind.AgentReported &&
       entry.kind !== EEntryKind.OperatorInput &&
       entry.kind !== EEntryKind.OperatorRequest &&

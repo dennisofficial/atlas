@@ -250,6 +250,10 @@ export class ChildRun {
     return this.pump !== undefined
   }
 
+  get intent(): string {
+    return this.args.intent
+  }
+
   member(): CrewRoomMember {
     return {
       agentId: this.agentId,

@@ -1,8 +1,6 @@
 import { defineCommand, ECommandGroup, ECommandRunsIn, type TextArgs } from '@dltech/atlas-commands'
 import { z } from 'zod'
 
-export const REFUSAL_ROTATE_CHILDREN = 'A sub-agent is still running; stop it first.'
-
 export const rotateArgs = z.strictObject({ instructions: z.string().max(2000).optional() })
 
 export type RotateArgs = z.infer<typeof rotateArgs>

@@ -11,11 +11,11 @@ import { FencedSettlement } from './fenced-settlement'
 import type { SessionRuntime } from './ports'
 import { ContextSeedGate } from './context-seed'
 import { CrewRoom } from './crew'
-import { logDriveFault, logReconcileFault, wireHeldLoop } from './held-runner'
+import { logDriveFault, wireHeldLoop } from './held-runner'
 import { runTurnPrelude, settleAndAdoptOf } from './takeover-work'
 import { HeldPrepare } from './held-prepare'
 import { lostOutcome } from './lost-outcome'
-import { Reconciler } from './reconciler'
+import { heldReconcilerOf, type Reconciler } from './held-reconciler'
 import type { SessionRecord } from './record/record-adapter'
 import type { HeldSessionDeps } from './held-session-deps'
 import { HeldTurns } from './held-turns'
@@ -73,7 +73,8 @@ export class HeldSession {
       record: () => this.record,
       runtime: () => this.runtime,
       ids: deps.ids,
-      runningChildren: () => this.crew?.runningCount() ?? 0,
+      runningAgents: () => this.crew?.runningAgents() ?? [],
+      blocked: () => this.turns.turnRunning || this.draining,
       log: deps.log,
     })
     this.turns.onTurnStart = () => void this.observation?.turnStarted()
@@ -275,15 +276,15 @@ export class HeldSession {
     void wired.branchesStarted.then(() => takeOver.branchesSettled())
     const completion = this.ending.waitForDrive()
     if (this.lifetimeAbort.signal.aborted || this.ending.outcome !== undefined) return
-    const reconciler = new Reconciler({
-      timers: deps.timers,
+    const reconciler = heldReconcilerOf({
+      deps,
+      rotation: this.rotation,
       step: () =>
         this.actions.step({
           runner: wired.runner,
           threadId,
           lap: (worked) => this.lapped(worked),
         }),
-      onError: (error) => logReconcileFault({ deps, error }),
     })
     this.reconciler = reconciler
     reconciler.request()
