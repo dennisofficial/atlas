@@ -40,8 +40,12 @@ const momentOfEnding = (args: {
 export const notifyMomentOf = (args: {
   ending: { outcome: ETurnOutcome; by: ETurnEndedBy } | null
   status: ESessionStatus
+  continues: boolean
 }): ENotifyMoment | null => {
-  if (args.ending !== null) return momentOfEnding({ ...args.ending, status: args.status })
+  if (args.ending !== null) {
+    if (args.ending.outcome === ETurnOutcome.Completed && args.continues) return null
+    return momentOfEnding({ ...args.ending, status: args.status })
+  }
   return WAITING_STATUSES.includes(args.status) ? ENotifyMoment.WaitingForYou : null
 }
 

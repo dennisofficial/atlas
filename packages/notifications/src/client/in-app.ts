@@ -88,12 +88,16 @@ const momentOfRow = (args: {
   const { previous, row } = args
   if (previous === undefined) return null
   if (turnIsNewer(args)) {
-    const moment = notifyMomentOf({ ending: row.lastTurn, status: statusOf(row) })
+    const moment = notifyMomentOf({
+      ending: row.lastTurn,
+      status: statusOf(row),
+      continues: false,
+    })
     return moment === null ? null : { row, moment, seq: row.lastTurn?.seq ?? 0 }
   }
   if (!isWaiting(row.status) || isWaiting(previous.status)) return null
   if (row.headSeq === null) return null
-  const moment = notifyMomentOf({ ending: null, status: statusOf(row) })
+  const moment = notifyMomentOf({ ending: null, status: statusOf(row), continues: false })
   return moment === null ? null : { row, moment, seq: row.headSeq }
 }
 
@@ -139,7 +143,11 @@ export const dueNoticesOf = (args: {
     const row = rows.get(entry.sessionId)
     if (row === undefined || row.lastTurn === null) continue
     if (row.lastTurn.seq !== entry.seq || isActive(row)) continue
-    const moment = notifyMomentOf({ ending: row.lastTurn, status: statusOf(row) })
+    const moment = notifyMomentOf({
+      ending: row.lastTurn,
+      status: statusOf(row),
+      continues: false,
+    })
     if (moment === null) continue
     const dueAt = stampOf(entry.dueAt)
     if (dueAt !== null && dueAt > now) {

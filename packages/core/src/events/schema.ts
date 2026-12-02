@@ -166,6 +166,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     type: z.literal('nudge'),
     text: z.string(),
     lifetimeSteps: z.number().int().nonnegative(),
+    label: z.string().min(1).optional(),
   }),
   z.object({
     type: z.literal('pod-ran-out-of-memory'),

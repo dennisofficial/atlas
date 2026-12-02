@@ -1,5 +1,6 @@
 import {
   deriveStatus,
+  isResumableOf,
   notifyDecisionOf,
   type TurnNotifyFacts,
   notifyMomentOf,
@@ -45,6 +46,7 @@ export const notifyTurnOf = (args: {
   const moment = notifyMomentOf({
     ending: args.ending,
     status: statusOf({ deps: args.deps, record: args.record }),
+    continues: isResumableOf(args.record.eventCache().hostState().loop.state),
   })
   if (moment === null) return
   const decision = notifyDecisionOf({

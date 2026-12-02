@@ -195,7 +195,7 @@ export type EventBody =
       content: string
       triggeredBy?: string | undefined
     }
-  | { type: 'nudge'; text: string; lifetimeSteps: number }
+  | { type: 'nudge'; text: string; lifetimeSteps: number; label?: string | undefined }
   | {
       type: 'pod-resize-started'
       vcpus: number
