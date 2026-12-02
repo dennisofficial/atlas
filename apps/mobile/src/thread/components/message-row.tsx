@@ -15,6 +15,7 @@ import { Terminal } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native'
 
 import { copyCode } from '../../clipboard/copy-code'
+import { useSessionFileLinkPress } from '../links/use-session-file-link-press'
 import { DiagramCard } from '../diagrams/diagram-card'
 import { hasCodeFence } from '../diagrams/diagram-layout'
 import type {
@@ -102,6 +103,7 @@ export const MessageRowView = ({
     handlers: messageActions,
     queuedActions,
   })
+  const onLinkPress = useSessionFileLinkPress({ sessionId })
 
   if (row.author === EMessageAuthor.Atlas) {
     const caption = senderLabelOf({ row, sessionNameOf })
@@ -113,6 +115,7 @@ export const MessageRowView = ({
             selectable
             renderDiagram={renderDiagram}
             onCopyCode={copyCode}
+            onLinkPress={onLinkPress}
           />
         ) : (
           <InboundBubble caption={caption}>
@@ -121,6 +124,7 @@ export const MessageRowView = ({
               selectable
               renderDiagram={renderDiagram}
               onCopyCode={copyCode}
+              onLinkPress={onLinkPress}
             />
           </InboundBubble>
         )}
@@ -160,6 +164,7 @@ export const MessageRowView = ({
               selectable
               renderDiagram={renderDiagram}
               onCopyCode={copyCode}
+              onLinkPress={onLinkPress}
             />
           </Bubble>
         ) : null}
@@ -178,6 +183,7 @@ export const MessageRowView = ({
             selectable
             renderDiagram={renderDiagram}
             onCopyCode={copyCode}
+            onLinkPress={onLinkPress}
           />
         </Bubble>
       ) : null}

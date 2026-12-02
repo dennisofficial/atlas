@@ -6,6 +6,7 @@ import { useTheme } from '../use-theme'
 import { List, Table } from './blocks'
 import { CodeBlock } from './code-block'
 import { EMdBlock, type MdBlock, isMermaidBlock, parseMarkdown } from './parse'
+import { MdLinkPressContext } from './link-context'
 import { ProseRun, proseStyleOf } from './prose-run'
 import { EMdPiece, piecesOf } from './runs'
 import { Inline } from './spans'
@@ -23,6 +24,7 @@ export interface IMarkdownProps {
   tone?: ETextTone
   renderDiagram?: (args: IRenderDiagramArgs) => ReactNode
   onCopyCode?: (value: string) => void | Promise<void>
+  onLinkPress?: (href: string) => boolean
 }
 
 type RenderDiagram = ((args: IRenderDiagramArgs) => ReactNode) | undefined
@@ -112,18 +114,21 @@ const MarkdownContent = ({
   tone = ETextTone.Foreground,
   renderDiagram,
   onCopyCode,
+  onLinkPress,
 }: IMarkdownProps) => {
   const blocks = useMemo(() => parseMarkdown(value, { breaks }), [value, breaks])
   return (
-    <View style={styles.root}>
-      <Pieces
-        blocks={blocks}
-        selectable={selectable}
-        tone={tone}
-        renderDiagram={renderDiagram}
-        onCopyCode={onCopyCode}
-      />
-    </View>
+    <MdLinkPressContext.Provider value={onLinkPress}>
+      <View style={styles.root}>
+        <Pieces
+          blocks={blocks}
+          selectable={selectable}
+          tone={tone}
+          renderDiagram={renderDiagram}
+          onCopyCode={onCopyCode}
+        />
+      </View>
+    </MdLinkPressContext.Provider>
   )
 }
 
