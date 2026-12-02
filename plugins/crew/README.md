@@ -68,7 +68,7 @@ The result is one extra wake, and no ending is lost. This is accepted behavior.
 
 ### Read the crew view
 
-- `crewOfView(views)`: the `CrewRow` rows of the `crew` view.
+- `crewOfView(views)`: the `CrewRow` rows of the `crew` view. A failed row carries the `failureCause` its ending recorded.
 - `crewRosterOf(views)`: the count of running rows and of all rows in the `crew` view.
 
 ### Move the session into a worktree

@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native'
 import { useContentWidth } from '../../../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../../../navigation/header-options'
 import { SessionSkeleton } from '../../../thread/components/session-skeleton'
+import { AgentFailureRow } from '../../../thread/components/agent-failure-row'
 import { McpIconsProvider } from '../../../thread/components/mcp-icons'
 import { Transcript } from '../../../thread/components/transcript'
 import type { ThreadRow } from '../../../thread/rows'
@@ -62,6 +63,11 @@ export default function AgentScreen() {
           agentLinks={agent.agentLinks}
           onOpenAgent={handleOpenAgent}
           resume={agent.resume}
+          ending={
+            agent.agentFailure === undefined ? undefined : (
+              <AgentFailureRow failure={agent.agentFailure} />
+            )
+          }
         />
         {agent.notice === undefined ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Destructive} style={styles.notice}>

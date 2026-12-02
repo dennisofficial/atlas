@@ -13,6 +13,7 @@ export const crewRowSchema = z.object({
   startedAt: z.string(),
   endedAt: z.string().optional(),
   prose: z.string().optional(),
+  failureCause: z.string().optional(),
   worktree: z.object({ path: z.string(), branch: z.string() }).optional(),
 })
 
@@ -70,6 +71,7 @@ export const foldCrew = (state: CrewViewState, event: Event | RecordEvent): Crew
       toolCalls: event.toolCalls,
       prose: event.prose,
       endedAt: event.at,
+      ...(event.failureCause === undefined ? {} : { failureCause: event.failureCause }),
     })
   }
   if (event.type === 'agent-reported') {

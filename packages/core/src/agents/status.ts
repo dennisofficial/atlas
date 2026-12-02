@@ -59,6 +59,16 @@ function outcome(ending: AgentEnding): string {
   return 'finished after'
 }
 
+export const NO_RECORDED_FAILURE_CAUSE = 'Atlas recorded no cause for this failure.'
+
+export const agentFailureOf = (args: {
+  status: EAgentStatus
+  failureCause: string | undefined
+}): string | undefined => {
+  if (args.status !== EAgentStatus.Failed) return undefined
+  return args.failureCause ?? NO_RECORDED_FAILURE_CAUSE
+}
+
 export function agentEnding(ending: AgentEnding): string {
   if (ending.status === EAgentStatus.Failed && ending.failureCause !== undefined) {
     return `failed — ${ending.failureCause}`

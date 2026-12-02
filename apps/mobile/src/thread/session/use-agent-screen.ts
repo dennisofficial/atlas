@@ -18,6 +18,7 @@ const TICK_MS = 1_000
 export type AgentScreen = ThreadView & {
   now: number
   title: string
+  agentFailure: string | undefined
   agentLinks: AgentLinks
   mcpIcons: McpIcons
   resume: RowResume
@@ -77,6 +78,7 @@ export function useAgentScreen(args: {
     working,
     now,
     title: agentLabelOf(agent),
+    agentFailure: agent?.failure,
     agentLinks,
     mcpIcons,
     resume,

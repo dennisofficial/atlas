@@ -72,6 +72,7 @@ export const Transcript = ({
   resume,
   onSignInAgain,
   workHint,
+  ending,
 }: {
   rows: readonly ThreadRow[]
   working: boolean
@@ -93,6 +94,7 @@ export const Transcript = ({
   resume?: RowResume | undefined
   onSignInAgain?: SignInAgainHandler | undefined
   workHint?: string | undefined
+  ending?: ReactElement | undefined
 }) => {
   const { rows: foldedRows, handleToggleFold } = useTurnFolds({
     rows: allRows,
@@ -219,8 +221,9 @@ export const Transcript = ({
   const hasQueued = queued !== undefined && queued.queued.rows.length > 0
   const waiting = !working && background !== undefined && background !== null
   const footer =
-    !showWorking && !hasQueued && !waiting ? undefined : (
+    !showWorking && !hasQueued && !waiting && ending === undefined ? undefined : (
       <>
+        {ending}
         {showWorking ? <WorkingFooter /> : null}
         {waiting ? (
           <View style={styles.item}>
@@ -240,7 +243,9 @@ export const Transcript = ({
 
   const emptyView =
     placeholder ??
-    (working || header !== null || hasQueued || waiting ? undefined : <EmptyTranscript />)
+    (working || header !== null || hasQueued || waiting || ending !== undefined ? undefined : (
+      <EmptyTranscript />
+    ))
 
   return (
     <FlatList

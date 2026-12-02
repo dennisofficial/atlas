@@ -1,4 +1,4 @@
-import { EAgentStatus } from '@dltech/atlas-core'
+import { EAgentStatus, agentFailureOf } from '@dltech/atlas-core'
 import { isActiveCrewStatus, type CrewRow } from '@dltech/atlas-plugin-crew/client'
 import { crewElapsedOf } from '@dltech/atlas-session-details'
 
@@ -14,6 +14,7 @@ export type CrewRowView = {
   agentId: string
   title: string
   meta: string
+  failure: string | undefined
   elapsed: string | null
   glyph: ECrewGlyph
 }
@@ -34,6 +35,7 @@ export const crewRowViewOf = (args: { row: CrewRow; now: number }): CrewRowView 
     agentId: row.agentId,
     title: row.agentType,
     meta: row.intent,
+    failure: agentFailureOf({ status: row.status, failureCause: row.failureCause }),
     elapsed: crewElapsedOf({ startedAt: row.startedAt, endedAt: row.endedAt, now }),
     glyph: crewGlyphOf(row.status),
   }
