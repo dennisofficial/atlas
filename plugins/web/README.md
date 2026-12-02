@@ -51,8 +51,8 @@ untrusted-content envelope. The API composes it as the `web` plugin.
 `searchPortOf({ jinaKey, fetcher })` picks it. A later backend is one adapter and one line.
 
 The reader has the same shape. `ReaderPort { read(args) }` is the seam and
-`jinaReaderOf({ key, fetcher })` is the adapter. `readerPortOf({ jinaKey, fetcher })` picks it. The
-code is in `src/pod/read/`.
+`jinaReaderOf({ key, fetcher })` is the adapter. `readerPortOf({ jinaKey, fetcher })` picks it. A
+`page` outcome can carry a `note`, which the tool prints before the body.
 
 ## Plugin contributions
 

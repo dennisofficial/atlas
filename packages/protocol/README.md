@@ -8,7 +8,7 @@ share. Every frame and every call is a `zod` schema here, and the daemon engine 
 - The daemon link frames: host frames, daemon frames, call keys, epochs and error kinds.
 - The call operations the host sends to the daemon, and their results and events.
 - The session API schemas: list, create, post, events, blob, withdraw, archive, status, drafts and
-  the browser workspace (`browserWorkspaceStateSchema` plus the `sessionBrowser` get/put schemas).
+  the browser tab workspace.
 - The live frames, the pod call frames, the bus channel names, and the stream protocol constants.
 - The daemon engine: the call journal, the ledger, fencing and the op groups.
 - The terminal, files, context mirror, media, health, subscription, changes and diagram repair schemas.
@@ -124,6 +124,13 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   metrics stream.
 - `sessionDraftPutInputSchema`, `sessionDraftGetInputSchema`, `sessionDraftClearInputSchema`: the
   unsent message of a session, or of the composer before a session exists.
+- `browserWorkspaceStateSchema`, `BrowserWorkspaceState`, `browserTabSchema` and `BrowserTabState`:
+  the tab workspace of a session. A tab has at least one history entry, and its `index` names one.
+  A tab also has a `viewport`: `full`, or a `fixed` width and height. `BROWSER_NEW_TAB_URL` is the
+  URL of an empty tab. `MAX_BROWSER_HISTORY` (50) is the longest history of a tab.
+- `sessionBrowserGetInputSchema`, `sessionBrowserPutInputSchema`, `sessionBrowserSchema` and
+  `sessionBrowserGetOutputSchema`: the read and the write of that workspace. A stored workspace
+  carries its `updatedAt`. A read answers `browser: null` when no workspace is stored.
 - `sessionChangesInputSchema`, `sessionChangesOutputSchema`, `sessionChangeContentInputSchema`,
   `sessionChangeContentOutputSchema`: the changed files of each checkout, and one file at one side.
 - `sessionSubscriptionSchema`, `sessionSubscribeInputSchema`, `sessionUnsubscribeInputSchema`: a subscription has no expiry. `mediaPresignInputSchema`, `mediaConfirmInputSchema`, `mediaUrlInputSchema`: a composer upload, its confirmation, and the signed read of a stored picture.

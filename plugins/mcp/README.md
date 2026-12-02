@@ -64,7 +64,7 @@ A sign-in card links to a browser-return start link (`/return/start/<state>`), n
 Each surface opens it with its browser-return opener and reads the result at once; the durable result
 arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
 - `signInRetryTextOf(server)` (`/client`): the operator message a failed card's "Try again" sends.
-- `signInResolutionsOf({ sessionId, pending, rows, now })`: the `mcp-sign-in-resolved` events that the server rows settle. A `connected` row gives `connected`. A `failed` row gives `failed` with its reason. A link past its `expiresAt` gives `failed` with `LINK_EXPIRED_REASON`.
+- `signInResolutionsOf({ sessionId, pending, rows, now })`: the `mcp-sign-in-resolved` events that the server rows settle go in `resolved`, and the sign-ins that stay open go in `outstanding`. A `connected` row gives `connected`. A `failed` row gives `failed` with its reason. A link past its `expiresAt` gives `failed` with `LINK_EXPIRED_REASON`.
 
 ### Resolve an icon
 

@@ -9,8 +9,8 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
   `list_sessions`, `list_projects` and `list_teammates`.
 - The `plan` view, which folds the plan tasks the model keeps for its turn.
 - `nestPeers`, which builds the tree of teammates under each spawner.
-- The `sessions.peers` prompt fragment, which adds the spawner line to a session that another
-  session started.
+- The `sessions.peers` prompt fragment. It tells the main thread what `spawn_session` and
+  `spawn_teammate` create. It adds the spawner line to a session that another session started.
 
 ## Does not own
 
@@ -56,7 +56,7 @@ The tools a pod uses to reach other sessions, and the plan view. The API compose
 
 Every line of a session list names whether the session is working, idle, failed or archived.
 
-The `archive_session` output carries the archived session's `name` when its title is known; the session id stays in the output and the model text because those are technical references.
+The `archive_session` output carries the archived session's `name` when its title is known.
 
 Both spawn tools take an optional `title`, the name of the new session. They take an optional
 `brief`, its first message. A session with no brief waits for a message.
@@ -70,8 +70,6 @@ refuses the whole spawn, so no session is created.
 ### The slots
 
 `SESSION_TOOLS` holds the seven tool names, and `SESSION_CHILD_DENIED` names the two a sub-agent may not call. The pod entry also exports one class for each tool and `PeerSessionsFragment`.
-
-`sessionsPod` gives the seven tools and the `sessions.peers` prompt fragment.
 
 `sessionsCoreSlots` gives the `plan` view and no events or commands. The client tier gives
 functions, not a slot object; the API passes `client: { hooks: [] }`. The control tier is empty,
@@ -101,6 +99,7 @@ definePlugin({
   returns a refusal when it reaches no agent or session.
 - A spawn carries at most 32 files, 2 MB each and 4 MB in all. `files` names files under the
   caller's `$ATLAS_CONTEXT_DIR`, by relative name; a symlink is followed and its content is sent.
+- `send_message` carries at most 20 files, and each file is at most 100 MiB.
 - Use `spawn_teammate` for a workstream this session owns. Use `spawn_session` only for work that
   belongs to the operator.
 - Every session tool is immediately callable. `send_message` refuses an id that names no agent or session of the
