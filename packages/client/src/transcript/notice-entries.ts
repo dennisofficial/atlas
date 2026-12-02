@@ -105,6 +105,7 @@ export function noticeEntriesOf(event: Event): TranscriptEntry[] | null {
         report: event.prose,
         attachments: attachmentsOf(event),
         failed: agentEndingFailed(event),
+        ...(event.filesChanged === undefined ? {} : { files: event.filesChanged }),
       },
     ]
   }

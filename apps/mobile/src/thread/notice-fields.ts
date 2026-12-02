@@ -1,5 +1,6 @@
 import {
   EEntryKind,
+  type FilesChanged,
   type SandboxWakeEntry,
   type TranscriptEntry,
   wakeEntryLabelOf,
@@ -25,6 +26,7 @@ export type NoticeFields = {
   tone: ENoticeTone
   working?: true
   copyText?: string
+  files?: FilesChanged
 }
 
 const WAKE_TONE: Record<ESandboxWakeState, ENoticeTone> = {
@@ -82,7 +84,12 @@ export function noticeFieldsOf(args: { entry: TranscriptEntry; now: number }): N
     case EEntryKind.BackgroundShellStillRunning:
       return { title: entry.text, body: entry.output, tone: ENoticeTone.Ok }
     case EEntryKind.AgentEnded:
-      return { title: entry.text, body: entry.report, tone: toneOfFailed(entry.failed) }
+      return {
+        title: entry.text,
+        body: entry.report,
+        tone: toneOfFailed(entry.failed),
+        ...(entry.files === undefined ? {} : { files: entry.files }),
+      }
     case EEntryKind.AgentReported:
       return { title: entry.text, body: entry.report, tone: ENoticeTone.Ok }
     case EEntryKind.ModelFellBack:

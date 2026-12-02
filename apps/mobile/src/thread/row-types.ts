@@ -78,6 +78,7 @@ export type NoticeRow = {
   working?: true
   copyText?: string
   attachments?: readonly Attachment[]
+  files?: FilesChanged
 }
 
 export type ImagesRow = {

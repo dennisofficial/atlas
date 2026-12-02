@@ -24,9 +24,12 @@ const REPORT: Attachment = {
   content: { store: EAttachmentStore.Upload, uploadId: 'up-2', pathname: 'uploads/up-2' },
 }
 
+const FILES_CHANGED = { count: 3, added: 42, removed: 7 }
+
 const agentEnded = (over: {
   agentType: string
   attachments?: readonly Attachment[] | undefined
+  filesChanged?: { count: number; added: number; removed: number } | undefined
 }) => ({
   type: 'agent-ended' as const,
   agentId: toThreadId('thread-child'),
@@ -37,6 +40,7 @@ const agentEnded = (over: {
   turns: 1,
   toolCalls: 2,
   ...(over.attachments === undefined ? {} : { attachments: over.attachments }),
+  ...(over.filesChanged === undefined ? {} : { filesChanged: over.filesChanged }),
 })
 
 const agentReported = (over: { agentType: string }) => ({
@@ -101,5 +105,15 @@ describe('agent notice entries carry the agent type', () => {
 
   it('gives an ending without a capture no attachments', () => {
     expect(entryOf(agentEnded({ agentType: 'explore' }))).toMatchObject({ attachments: [] })
+  })
+
+  it('carries the files the sub-agent changed', () => {
+    expect(
+      entryOf(agentEnded({ agentType: 'builder', filesChanged: FILES_CHANGED })),
+    ).toMatchObject({ kind: EEntryKind.AgentEnded, files: FILES_CHANGED })
+  })
+
+  it('leaves the files off an ending that changed none', () => {
+    expect(entryOf(agentEnded({ agentType: 'explore' }))).not.toHaveProperty('files')
   })
 })

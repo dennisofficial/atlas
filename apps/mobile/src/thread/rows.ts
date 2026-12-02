@@ -2,6 +2,7 @@ import { type Attachment } from '@dltech/atlas-core'
 import {
   EEntryKind,
   eventIdOfEntryKey,
+  type FilesChanged,
   formatElapsed,
   type ToolRun,
   type TranscriptEntry,
@@ -101,6 +102,7 @@ const noticeOf = (args: {
   working?: true
   copyText?: string
   attachments?: readonly Attachment[]
+  files?: FilesChanged
 }): NoticeRow => ({
   kind: ERowKind.Notice,
   id: args.id,
@@ -111,6 +113,7 @@ const noticeOf = (args: {
   ...(args.working === undefined ? {} : { working: true as const }),
   ...(args.copyText === undefined ? {} : { copyText: args.copyText }),
   ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
+  ...(args.files === undefined ? {} : { files: args.files }),
 })
 
 const reportAttachmentsOf = (entry: TranscriptEntry): { attachments?: readonly Attachment[] } => {

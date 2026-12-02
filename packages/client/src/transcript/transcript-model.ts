@@ -8,6 +8,7 @@ import type {
 
 import { runLabel } from './tools'
 import { settled, type ToolRun } from './tool-runs'
+import type { FilesChanged } from './turn-fold'
 
 export enum EAuthor {
   Operator = 'operator',
@@ -186,6 +187,7 @@ export type AgentEndedEntry = {
   report: string
   attachments: readonly Attachment[]
   failed: boolean
+  files?: FilesChanged
 }
 
 export type AgentReportedEntry = {
