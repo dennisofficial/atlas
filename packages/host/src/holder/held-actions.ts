@@ -104,10 +104,12 @@ export class HeldActions {
         runId: () => this.args.deps.ids.nextRunId(),
       })
     ) {
-      this.args.request()
-      return
+      return this.reconciled()
     }
-    if (action === EHeldAction.AbortTurn) return this.stopTurn()
+    if (action === EHeldAction.AbortTurn) {
+      this.args.observation()?.invalidateRelease()
+      return this.stopTurn()
+    }
     if (
       action !== EHeldAction.StartTurn &&
       (await this.settleStagedResize(await this.staged?.()))
@@ -115,20 +117,20 @@ export class HeldActions {
       return
     }
     if (!turnRunning && (await this.retryChildren({ entries, threadId: args.threadId }))) {
-      this.args.request()
-      return
+      return this.reconciled()
     }
     const ran = { action, entries, turnRunning, runCommands: this.commands, waiting }
     if (await ranQueuedCommand({ ...ran, firstStep: this.args.takeOverFirstStep })) {
-      this.args.request()
-      return
+      return this.reconciled()
     }
     switch (action) {
       case EHeldAction.ConsumeStop: {
+        this.args.observation()?.invalidateRelease()
         await this.consumeStop({ entries })
         return
       }
       case EHeldAction.Prepare: {
+        this.args.observation()?.invalidateRelease()
         this.prepare({ threadId: args.threadId, inboxHead, waiting })
         return
       }
@@ -145,6 +147,8 @@ export class HeldActions {
         return
       }
       case EHeldAction.Release: {
+        const observation = this.args.observation()
+        if (observation !== undefined && !observation.prepareRelease()) return
         await ending.releaseIdle({ entries, failure, threadId: args.threadId })
         return
       }
@@ -173,8 +177,13 @@ export class HeldActions {
       calls: this.args.runtime()?.remoteCalls,
       runId: () => this.args.deps.ids.nextRunId(),
     })
-    if (handled) this.args.request()
+    if (handled) this.reconciled()
     return handled
+  }
+
+  private reconciled(): void {
+    this.args.observation()?.invalidateRelease()
+    this.args.request()
   }
 
   private async retryChildren(args: {

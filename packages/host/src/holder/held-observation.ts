@@ -1,4 +1,5 @@
 import type { ThreadId } from '@dltech/atlas-core'
+import { ESpan, spanWith } from '@dltech/atlas-observability'
 
 import { DaemonProcessPort } from '../calls/ports/process'
 import type { BranchObserver } from './branch-observer'
@@ -9,6 +10,8 @@ import { diskFullObserverOf, type DiskFullObserver } from './disk-full-observer'
 import type { OomObserver } from './oom-observer'
 import type { PodSampleObserver } from './pod-sample-observer'
 import { logDriveFault } from './held-runner'
+import { IdleReleasePreparation } from './idle-release-preparation'
+import { LifecycleLaps } from './lifecycle-laps'
 import type { HeldSessionDeps } from './held-session-deps'
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
@@ -91,6 +94,7 @@ export class HeldObservation {
   private readonly podSamples: PodSampleObserver | undefined
   private readonly changes: ChangesSnapshotter | undefined
   private readonly context: ContextMirror | undefined
+  private readonly preparation: IdleReleasePreparation
   private unsubscribeCheckouts: (() => void) | undefined
 
   constructor(args: {
@@ -101,6 +105,7 @@ export class HeldObservation {
     branches: BranchObserver
     oom?: OomObserver | undefined
     podSamples?: PodSampleObserver | undefined
+    request(): void
   }) {
     this.deps = args.deps
     this.runtime = args.runtime
@@ -113,6 +118,11 @@ export class HeldObservation {
     this.podSamples = args.podSamples
     this.changes = createChangesSnapshotter(args)
     this.context = createContextMirror(args)
+    this.preparation = new IdleReleasePreparation({
+      work: () => this.preparedObservation(),
+      faulted: (error: unknown) => this.faulted(error),
+      request: args.request,
+    })
   }
 
   get observer(): BranchObserver {
@@ -127,6 +137,7 @@ export class HeldObservation {
   }
 
   turnStarted(): Promise<void> {
+    this.invalidateRelease()
     return this.podSamples?.turnStarted() ?? Promise.resolve()
   }
 
@@ -141,6 +152,7 @@ export class HeldObservation {
   }
 
   drain(): void {
+    this.preparation.stop()
     this.branches.stop()
     this.oom?.stop()
     this.diskFull?.stop()
@@ -151,6 +163,7 @@ export class HeldObservation {
   }
 
   async stop(): Promise<void> {
+    this.preparation.stop()
     this.branches.stop()
     this.oom?.stop()
     this.diskFull?.stop()
@@ -187,11 +200,45 @@ export class HeldObservation {
     })
   }
 
+  prepareRelease(): boolean {
+    return this.preparation.prepare()
+  }
+
+  invalidateRelease(): void {
+    this.preparation.invalidate()
+  }
+
   async observeBeforeRelease(): Promise<void> {
     this.changes?.quiesce()
-    await this.context?.rescanNow().catch((error: unknown) => this.faulted(error))
+    await this.preparation.settle()
     this.context?.quiesce()
-    await this.branches.refresh().catch((error: unknown) => this.faulted(error))
+  }
+
+  private async preparedObservation(): Promise<void> {
+    const laps = new LifecycleLaps(() => this.deps.timers.now())
+    await spanWith(this.runtime.trace, {
+      name: ESpan.ReleasePrepare,
+      root: true,
+      fields: { sessionId: this.deps.sessionId },
+      run: async (span) => {
+        try {
+          await laps.time({
+            name: 'contextRescan',
+            work: async () => {
+              await this.context?.rescanNow().catch((error: unknown) => this.faulted(error))
+            },
+          })
+          await laps.time({
+            name: 'branchesRefresh',
+            work: async () => {
+              await this.branches.refresh().catch((error: unknown) => this.faulted(error))
+            },
+          })
+        } finally {
+          span.set({ timings: laps.values() })
+        }
+      },
+    })
   }
 
   private releaseCheckouts(): void {

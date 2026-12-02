@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 
 import { composeCommands } from '@dltech/atlas-commands'
 import { ControlPlane } from '@dltech/atlas-control'
@@ -10,7 +10,7 @@ import {
 } from '@dltech/atlas-native-commands'
 import { hostFoldVersionOf } from '../host-fold-version'
 import { composedPluginsOf, controlEventSchema, hostViewsOfComposed } from '../registered-plugins'
-import { ERunFailureKind, ModelPort } from '@dltech/atlas-core'
+import { ModelPort } from '@dltech/atlas-core'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
 import { createDb, createPool } from '@dltech/atlas-db'
 import { RandomIds } from '../runtime/random-ids'
@@ -23,14 +23,13 @@ import {
 import { createPgHostPresence } from '../presence/pg-host-presence'
 import { startHostWatch, type HostWatch } from '../presence/pg-host-watch'
 import { logFieldsOf } from '@dltech/atlas-observability'
-import { TurnFault } from '@dltech/atlas-agent'
 import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testing'
-
 import { createHostBus } from '../bus/host-bus'
 import { startPgWakeListener } from '../bus/pg-wake-listener'
 import { createRedisLiveFrames } from '../bus/redis-live-frames'
 import { createRedisPodCallBus } from '../bus/redis-pod-call-bus'
-import { recordingModelOf } from './model-requests'
+import { recordModelOf, scriptedStepsOf, withFirstChunkMarker } from './rig-model-wrappers'
+import { observeGateOf } from './observe-gate'
 import { routedModelOf, scriptRoutesOf } from './script-routing'
 import { rigContextMirrorOf, rigRuntimeFactoryOf } from './rig-session-wiring'
 import { diskMediaOf } from './disk-media-store'
@@ -52,47 +51,6 @@ const daemonUrls = (): Record<string, string> | undefined => {
   const raw = process.env.DAEMON_URLS
   if (raw === undefined || raw === '') return undefined
   return JSON.parse(raw) as Record<string, string>
-}
-
-class FirstChunkMarker extends ModelPort {
-  private marked = false
-
-  constructor(
-    private readonly inner: ModelPort,
-    private readonly path: string,
-  ) {
-    super()
-  }
-
-  get identity(): ModelPort['identity'] {
-    return this.inner.identity
-  }
-
-  step: ModelPort['step'] = (args) => {
-    const onChunk = args.onChunk
-    return this.inner.step({
-      ...args,
-      onChunk: (chunk) => {
-        if (!this.marked && chunk.type === 'text-delta') {
-          this.marked = true
-          writeFileSync(this.path, '1')
-        }
-        return onChunk?.(chunk) ?? chunk
-      },
-    })
-  }
-}
-
-const withFirstChunkMarker = (model: ModelPort): ModelPort => {
-  const path = process.env.FIRST_CHUNK_FILE
-  if (path === undefined || path === '') return model
-  return new FirstChunkMarker(model, path)
-}
-
-const recordModelOf = (args: { model: ModelPort; host: string; sessionId: string }): ModelPort => {
-  const path = process.env.MODEL_REQUESTS_FILE
-  if (path === undefined || path === '') return args.model
-  return recordingModelOf({ inner: args.model, path, host: args.host, sessionId: args.sessionId })
 }
 
 const tapToolOutput = (liveFrames: ReturnType<typeof createRedisLiveFrames>): void => {
@@ -145,24 +103,6 @@ const testTokens = () => ({
     throw new Error('unused')
   },
 })
-
-const authFaultOf = (thrown: unknown): TurnFault | undefined => {
-  if (typeof thrown !== 'object' || thrown === null) return undefined
-  const fault = (thrown as { fault?: unknown }).fault
-  if (fault !== 'auth') return undefined
-  const message = (thrown as { message?: unknown }).message
-  return new TurnFault({
-    kind: ERunFailureKind.Auth,
-    message: typeof message === 'string' ? message : 'the provider refused the credential',
-  })
-}
-
-const scriptedStepsOf = (steps: readonly ScriptedModelStep[]): ScriptedModelStep[] =>
-  steps.map((step) => {
-    if (!('throws' in step)) return step
-    const fault = authFaultOf(step.throws)
-    return fault === undefined ? step : { throws: fault }
-  })
 
 const main = async (): Promise<void> => {
   const probePort = process.env.PROBE_PORT
@@ -229,6 +169,7 @@ const main = async (): Promise<void> => {
   let watch: HostWatch | undefined
   let held: SessionHolder | undefined
   const generations = new Map<string, number>()
+  const observeGate = observeGateOf({ path: process.env.OBSERVE_GATE_FILE })
   const modelFor = (args: { sessionId: string }): ModelPort => {
     const { sessionId } = args
     const generation = (generations.get(sessionId) ?? 0) + 1
@@ -241,7 +182,9 @@ const main = async (): Promise<void> => {
         ? plain()
         : routedModelOf({ routes, fallback: plain, fileExists: existsSync })
     return hops.modelOf({
-      model: withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId })),
+      model: observeGate.modelOf(
+        withFirstChunkMarker(recordModelOf({ model, host: holderLabel, sessionId })),
+      ),
       sessionId,
     })
   }
@@ -250,25 +193,27 @@ const main = async (): Promise<void> => {
     plane,
     bus,
     timers,
-    runtimes: rigRuntimeFactoryOf({
-      sandboxHomeParent,
-      runtimeArgs: {
-        config: testSource(),
-        tokens: testTokens(),
-        github: { read: async () => null },
-        sandbox,
-        daemonSecret,
-        timers,
-        modelFor,
-        launchDirectory: workspace,
-        panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
-        plugins: rigPluginsOf(composedPlugins),
-        ...mediaOf(),
-        ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
-        log,
-        pingMs: numberEnv('PING_MS', 10_000),
-      },
-    }),
+    runtimes: observeGate.runtimesOf(
+      rigRuntimeFactoryOf({
+        sandboxHomeParent,
+        runtimeArgs: {
+          config: testSource(),
+          tokens: testTokens(),
+          github: { read: async () => null },
+          sandbox,
+          daemonSecret,
+          timers,
+          modelFor,
+          launchDirectory: workspace,
+          panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
+          plugins: rigPluginsOf(composedPlugins),
+          ...mediaOf(),
+          ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
+          log,
+          pingMs: numberEnv('PING_MS', 10_000),
+        },
+      }),
+    ),
     ids: new RandomIds(),
     appendRetryMs: numberEnv('APPEND_RETRY_MS', 2_500),
     drainCapMs: numberEnv('DRAIN_CAP_MS', DRAIN_IN_FLIGHT_CAP_MS),
