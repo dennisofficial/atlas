@@ -42,9 +42,9 @@ R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 
 
 ## Backlog (ranked)
 
-1. R7 — `src/agent/config/env.ts:61` `readAgentHostEnv` default parameter, used only by the pre-DI boot callers
-   `src/api/host-boot.ts:7` and `src/create-app.ts:67`; then `src/_lib/version/api-version.ts:17` (`ATLAS_APP_VERSION`)
-   and `src/_core/config/env/env.module.ts:15` (`NODE_ENV`).
+1. R7 — `src/_lib/version/api-version.ts:17` (`ATLAS_APP_VERSION`, `RENDER_GIT_COMMIT`, `VERCEL_GIT_COMMIT_SHA`;
+   its caller is the lazy `serverAnalytics()` singleton, `agent/analytics/singleton.ts:12`, also reached from
+   `auth.server.ts`) and `src/_core/config/env/env.module.ts:15` (`NODE_ENV` test switch).
 2. R20 — schema keys with no tier line: `ARTIFACT_DOMAIN` (`sections/artifacts.ts:13`), `CHANGES_S3_BUCKET`,
    `CHANGES_S3_PREFIX`, `CONTEXT_S3_PREFIX`, `CHANGES_GC_GRACE_MS` (`sections/changes.ts:11,12,15,18`), `EMAIL_FROM`
    (`sections/email.ts:10`), `PREVIEW_DOMAIN` (`sections/cloudflare.ts:14`). Re-measured 2026-12-01. A commented
@@ -62,10 +62,20 @@ R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 
 - R7 for `src/api/hydrate-env.ts` and `_core/config/env/validated-env.ts` (default source): they load or validate
   `process.env` before anything validated exists. `apps/api/AGENTS.md:256` lists the loaders.
 - R7 for `src/agent/testing/*`: child-process test rigs configured through env by their specs.
+- R7 for `src/api/hydrate-env.ts` returning `process.env`: the loader hands the hydrated source to both validators.
 - `apps/tui` import list (`AGENTS.md:36`, `apps/tui/AGENTS.md:27`): a boundary rule, owned by Abstraction police and
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-02
+
+- Instruction edits since 2026-12-01: root `AGENTS.md` (draft-PR process), `apps/mobile` (session title layouts),
+  `evals` (`eval:jev-relabel`): prose, nothing new to measure. Rule list unchanged.
+- Fixed R7 for the `readAgentHostEnv` default: `hydrateEnvFromTierFile()` returns the hydrated source, `main.ts` hands
+  it to `validatedEnvService` and `bootableHostEnv` (`api/host-boot.ts`), and `createApp({ agentEnv })` takes the env
+  it booted with, so the host env is read once. Pinned the probe boot (exit 0) on main first; mutations (`process.env`
+  in `bootableHostEnv`, a copied record from either `hydrate-env` return, `createApp()` without env) each failed.
 
 ### 2026-12-01
 
