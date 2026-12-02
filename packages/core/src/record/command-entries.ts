@@ -13,7 +13,7 @@ export const commandEntriesOf = (state: PendingInputsState): readonly CommandEnt
 export const COMMAND_OUTCOMES: Readonly<Record<string, readonly string[]>> = {
   rewind: ['history-rewound'],
   summarise: ['history-summarised'],
-  rotate: ['rotated'],
+  rotate: ['rotated', 'rotation-pending'],
   resume: ['resume-marked'],
   agent: ['command-applied'],
   'shell-kill': ['command-applied'],

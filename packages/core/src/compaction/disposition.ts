@@ -15,6 +15,7 @@ export const COMPACTION_DISPOSITION = {
   'location-changed': ECompactionDisposition.Keep,
   'checkout-observed': ECompactionDisposition.Keep,
   rotated: ECompactionDisposition.Keep,
+  'rotation-pending': ECompactionDisposition.Keep,
   'subscription-created': ECompactionDisposition.Keep,
   'subscription-changed': ECompactionDisposition.Keep,
   'subscription-ended': ECompactionDisposition.Keep,

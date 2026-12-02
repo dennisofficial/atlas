@@ -42,6 +42,14 @@ const endedDraft = (agentId: typeof A, held?: boolean): EventDraft => ({
   ...(held === undefined ? {} : { held }),
 })
 
+const reportedDraft = (agentId: typeof A): EventDraft => ({
+  type: 'agent-reported',
+  agentId,
+  agentType: 'explore',
+  intent: String(agentId),
+  prose: 'found the callers',
+})
+
 const entryOf = (args: { inboxId: number; event: EventDraft }): InboxEntry => ({
   sessionId: 'session-1',
   inboxId: args.inboxId,
@@ -98,6 +106,8 @@ const actionOf = async (args: {
   entries: readonly InboxEntry[]
   bodies: readonly RecordEventBody[]
   childrenRunning: number
+  runningAgents?: readonly string[] | undefined
+  rotationPending?: boolean | undefined
 }): Promise<EHeldAction> => {
   const { action } = await readHeldAction({
     deps: depsOf(args.entries),
@@ -110,6 +120,8 @@ const actionOf = async (args: {
     preparing: false,
     setupRunning: false,
     childrenRunning: args.childrenRunning,
+    runningAgents: args.runningAgents ?? [],
+    rotationPending: args.rotationPending === true,
     shellsOwedSince: undefined,
   })
   return action
@@ -193,6 +205,31 @@ describe('the idle snapshot over a held ending', () => {
       entries: [entryOf({ inboxId: 1, event: endedDraft(B) })],
       bodies: [],
       childrenRunning: 1,
+    })
+
+    expect(action).toBe(EHeldAction.StartTurn)
+  })
+})
+
+describe('a pending rotation over the last sub-agent output', () => {
+  it('waits instead of draining the report before the rotation lands', async () => {
+    const action = await actionOf({
+      entries: [entryOf({ inboxId: 1, event: reportedDraft(A) })],
+      bodies: [],
+      childrenRunning: 1,
+      runningAgents: [String(A)],
+      rotationPending: true,
+    })
+
+    expect(action).toBe(EHeldAction.Wait)
+  })
+
+  it('starts the turn for the report once no rotation is pending', async () => {
+    const action = await actionOf({
+      entries: [entryOf({ inboxId: 1, event: reportedDraft(A) })],
+      bodies: [],
+      childrenRunning: 0,
+      rotationPending: false,
     })
 
     expect(action).toBe(EHeldAction.StartTurn)

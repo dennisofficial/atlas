@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ECommandGroup, ECommandRunsIn, type TextArgs } from '@dltech/atlas-commands'
 
-import { REFUSAL_ROTATE_CHILDREN, rotate, rotateArgs } from '../spec'
+import { rotate, rotateArgs } from '../spec'
 
 const fromText = (argumentText: string): TextArgs => {
   const parse = rotate.spec.fromText
@@ -29,10 +29,6 @@ describe('rotate fromText', () => {
     expect(rotate.spec.name).toBe('rotate')
     expect(rotate.spec.runsIn).toBe(ECommandRunsIn.Host)
     expect(rotate.spec.group).toBe(ECommandGroup.Context)
-  })
-
-  it('uses the pinned refusal sentence', () => {
-    expect(REFUSAL_ROTATE_CHILDREN).toBe('A sub-agent is still running; stop it first.')
   })
 })
 

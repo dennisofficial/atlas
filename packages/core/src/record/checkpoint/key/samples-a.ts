@@ -67,6 +67,10 @@ export const SAMPLES_A = {
     to: EExecutionLocation.Cloud,
     cause: ELocationChangeCause.SandboxExpired,
   },
+  'rotation-pending': {
+    type: 'rotation-pending',
+    agents: [{ agentId: CHILD, agentType: 'explore', intent: 'find the callers' }],
+  },
   rotated: { type: 'rotated', handoff: 'the plan, the files and the branch' },
   'resume-marked': { type: 'resume-marked', point: EResumePoint.Clean, discards: [], callIds: [] },
   'command-applied': { type: 'command-applied', inboxId: 1, name: 'agent' },

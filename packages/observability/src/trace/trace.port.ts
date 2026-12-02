@@ -60,6 +60,7 @@ export enum EFirstAction {
   Turn = 'turn',
   Prepare = 'prepare',
   Command = 'command',
+  Wait = 'wait',
 }
 
 export enum ESandboxStart {

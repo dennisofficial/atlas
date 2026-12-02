@@ -64,9 +64,10 @@ every session.
 - `rotateNow({model, visibleEvents, append, instructions, auto, signal, log})`: ask the model for a
   handoff brief, then append one `rotated` event. The automatic rotation after a turn calls it too,
   and so does the pre-step relief of a running turn, which passes its abort `signal`.
-- `REFUSAL_ROTATE_CHILDREN`: the refusal while a sub-agent runs.
 - `REFUSAL_ROTATE_NOTHING`, `REFUSAL_ROTATE_NO_MODEL`, `REFUSAL_ROTATE_UNCHANGED`,
   `REFUSAL_ROTATE_EMPTY`, `REFUSAL_ROTATE_FAILED`: the refusal sentences of the handler.
+- A run while a sub-agent works appends one `rotation-pending` with the running agents and the
+  caller's instructions, and the holder rotates once the last one ends.
 - `ROTATE_TIMEOUT_MS`: the 120-second limit on the model call.
 
 ### Resume a stopped turn

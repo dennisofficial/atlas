@@ -1,11 +1,13 @@
 import { EReliefOutcome, type ContextRelief } from '@dltech/atlas-agent'
-import type { IdPort } from '@dltech/atlas-core'
+import type { EventOfType, IdPort, RotationPendingAgent } from '@dltech/atlas-core'
 import {
   AUTO_ROTATE_OFF,
   autoRotateAfterTurn,
   contextPressure,
   EAutoRotate,
+  heldByRotationOf,
   meterOfState,
+  pendingRotationOf,
 } from '@dltech/atlas-core'
 import { rotateNow } from '@dltech/atlas-native-commands'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
@@ -15,24 +17,63 @@ import type { SessionRecord } from './record/record-adapter'
 
 export type HeldRotationRecord = Pick<SessionRecord, 'threadId' | 'eventCache' | 'append'>
 export type HeldRotationRuntime = Pick<SessionRuntime, 'model' | 'rotation'>
+type PendingRotation = EventOfType<'rotation-pending'>
 
 export type HeldRotationArgs = {
   record(): HeldRotationRecord | undefined
   runtime(): HeldRotationRuntime | undefined
   ids: IdPort
-  runningChildren(): number
+  runningAgents(): readonly RotationPendingAgent[]
+  turnRunning(): boolean
+  draining(): boolean
   log?: LogPort | undefined
 }
 
 export class HeldRotation {
+  private queue: Promise<unknown> = Promise.resolve()
+  private failedPendingSeq: number | undefined
+
   constructor(private readonly args: HeldRotationArgs) {}
 
   async maybeAutoRotate(): Promise<void> {
     try {
-      await this.rotate()
+      await this.serial(() => this.afterTurn())
     } catch (error) {
       this.warnFailure(error)
     }
+  }
+
+  async releasePending(): Promise<void> {
+    try {
+      await this.serial(() => this.release({ turnRunning: this.blocked() }))
+    } catch (error) {
+      this.warnFailure(error)
+    }
+  }
+
+  async hasPending(): Promise<boolean> {
+    try {
+      return (await this.live()) !== undefined
+    } catch (error) {
+      this.warnFailure(error)
+      return true
+    }
+  }
+
+  async holdBeforeIntake(args: { delivering: readonly string[] }): Promise<ReadonlySet<string>> {
+    try {
+      if ((await this.live()) === undefined) return new Set()
+      await this.serial(() => this.release({ turnRunning: this.blocked() }))
+      if ((await this.live()) === undefined) return new Set()
+      return heldByRotationOf({ running: this.agentIds(), delivering: args.delivering })
+    } catch (error) {
+      this.warnFailure(error)
+      return new Set(args.delivering)
+    }
+  }
+
+  runningAgents(): readonly RotationPendingAgent[] {
+    return this.args.runningAgents()
   }
 
   contextRelief(): ContextRelief {
@@ -50,15 +91,31 @@ export class HeldRotation {
     }
   }
 
+  private blocked(): boolean {
+    return this.args.turnRunning() || this.args.draining()
+  }
+
+  private agentIds(): readonly string[] {
+    return this.args.runningAgents().map((agent) => agent.agentId)
+  }
+
   private warnFailure(error: unknown): void {
     this.args.log?.warn({
       source: 'holder.rotation',
-      message: 'the automatic rotation failed, so the context stays as it is',
+      message: 'the rotation failed, so the context stays as it is',
       ...logFieldsOf({ error }),
     })
   }
 
-  private async rotate(): Promise<void> {
+  private serial(work: () => Promise<void>): Promise<void> {
+    const run = this.queue.then(work, work)
+    this.queue = run.catch(() => undefined)
+    return run
+  }
+
+  private async afterTurn(): Promise<void> {
+    if (this.args.draining()) return
+    if ((await this.live()) !== undefined) return await this.release({ turnRunning: false })
     const record = this.args.record()
     const runtime = this.args.runtime()
     if (record === undefined || runtime === undefined) return
@@ -72,14 +129,81 @@ export class HeldRotation {
     })
     if (decision !== EAutoRotate.AtTurnEnd) return
     if (used === null || window === null) return
-    await this.rotateAuto({ percent: contextPressure({ used, window }).percent, signal: undefined })
+    const percent = contextPressure({ used, window }).percent
+    if (this.args.runningAgents().length > 0) return await this.appendPending({ percent })
+    await this.rotateAuto({ percent, signal: undefined })
+  }
+
+  private async release(args: { turnRunning: boolean }): Promise<void> {
+    const pending = await this.live()
+    if (pending === undefined || args.turnRunning) return
+    if (this.args.runningAgents().length > 0) return
+    if (await this.rotatePending(pending)) return
+    this.failedPendingSeq = pending.seq
+  }
+
+  private async rotatePending(pending: PendingRotation): Promise<boolean> {
+    try {
+      return await this.rotateNowWith({
+        ...(pending.instructions === undefined ? {} : { instructions: pending.instructions }),
+        ...(pending.auto === undefined ? {} : { auto: this.percentNow(pending.auto) }),
+      })
+    } catch (error) {
+      this.warnFailure(error)
+      return false
+    }
+  }
+
+  private async live(): Promise<PendingRotation | undefined> {
+    const pending = await this.pending()
+    return pending?.seq === this.failedPendingSeq ? undefined : pending
+  }
+
+  private async pending(): Promise<PendingRotation | undefined> {
+    const record = this.args.record()
+    if (record === undefined) return undefined
+    await record.eventCache().loopsReady()
+    return pendingRotationOf(record.eventCache().visibleLoopEvents())
+  }
+
+  private async appendPending(args: { percent: number }): Promise<void> {
+    const record = this.args.record()
+    if (record === undefined) return
+    await record.append({
+      threadId: record.threadId,
+      runId: this.args.ids.nextRunId(),
+      drafts: [
+        {
+          type: 'rotation-pending',
+          agents: this.args.runningAgents(),
+          auto: { percent: args.percent },
+        },
+      ],
+    })
+  }
+
+  private percentNow(auto: { percent: number }): { percent: number } {
+    const record = this.args.record()
+    const meter = record === undefined ? undefined : meterOfState(record.eventCache().hostState())
+    const used = meter?.used ?? null
+    const window = meter?.window ?? null
+    if (used === null || window === null || window <= 0) return auto
+    return { percent: contextPressure({ used, window }).percent }
   }
 
   private async rotateAuto(args: {
     percent: number
     signal: AbortSignal | undefined
   }): Promise<boolean> {
-    if (this.args.runningChildren() > 0) return false
+    if (this.args.runningAgents().length > 0) return false
+    return await this.rotateNowWith({ auto: { percent: args.percent }, signal: args.signal })
+  }
+
+  private async rotateNowWith(args: {
+    auto?: { percent: number } | undefined
+    instructions?: string | undefined
+    signal?: AbortSignal | undefined
+  }): Promise<boolean> {
     const record = this.args.record()
     const runtime = this.args.runtime()
     if (record === undefined || runtime === undefined) return false
@@ -93,14 +217,15 @@ export class HeldRotation {
           drafts,
         })
       },
-      auto: { percent: args.percent },
+      ...(args.auto === undefined ? {} : { auto: args.auto }),
+      ...(args.instructions === undefined ? {} : { instructions: args.instructions }),
       ...(args.signal === undefined ? {} : { signal: args.signal }),
       log: (message) => this.args.log?.info({ source: 'holder.rotation', message }),
     })
     if (result.kind === 'refused') {
       this.args.log?.warn({
         source: 'holder.rotation',
-        message: `the automatic rotation was refused: ${result.reason}`,
+        message: `the rotation was refused: ${result.reason}`,
       })
       return false
     }

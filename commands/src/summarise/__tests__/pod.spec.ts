@@ -39,6 +39,7 @@ const run = async ({
     visibleEvents,
     logEvents: () => [],
     runningChildren: () => 0,
+    runningAgents: () => [],
     append: async (drafts) => {
       appended.push(...drafts)
     },
@@ -147,6 +148,7 @@ describe('summariseHandler', () => {
       visibleEvents: conversation,
       logEvents: () => [],
       runningChildren: () => 0,
+      runningAgents: () => [],
       append: async () => undefined,
       log: () => undefined,
     })

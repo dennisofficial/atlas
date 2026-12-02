@@ -11,7 +11,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { ROTATE_INSTRUCTION } from './prompt'
-import { REFUSAL_ROTATE_CHILDREN, rotateArgs } from './spec'
+import { rotateArgs } from './spec'
 
 export const REFUSAL_ROTATE_NOTHING = 'There is nothing to rotate: this thread has no messages yet.'
 export const REFUSAL_ROTATE_NO_MODEL = 'This session has no model to rotate with.'
@@ -111,16 +111,25 @@ export async function rotateNow(args: {
 }
 
 export const rotateHandler: CommandHandler<unknown> = async (context) => {
-  if (context.runningChildren() > 0) {
-    return { kind: 'refused', reason: REFUSAL_ROTATE_CHILDREN }
-  }
   const parsed = rotateArgs.safeParse(context.args)
   if (!parsed.success) return { kind: 'refused', reason: parsed.error.message }
+  const instructions = parsed.data.instructions
+  if (context.runningChildren() > 0) {
+    await context.append([
+      {
+        type: 'rotation-pending',
+        agents: context.runningAgents(),
+        ...(instructions === undefined ? {} : { instructions }),
+      },
+    ])
+    context.log('the rotation waits for the running sub-agents')
+    return { kind: 'done' }
+  }
   return rotateNow({
     model: context.model,
     visibleEvents: context.visibleEvents,
     append: context.append,
-    instructions: parsed.data.instructions,
+    ...(instructions === undefined ? {} : { instructions }),
     log: context.log,
   })
 }
