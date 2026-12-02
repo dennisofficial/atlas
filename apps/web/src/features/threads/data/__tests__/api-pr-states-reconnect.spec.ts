@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 
-import type { PrStateWire } from '@dltech/atlas-wire/web'
+import { EGithubPrStatesFrame, type PrStateWire } from '@dltech/atlas-wire/web'
 
-import { subscribeApiPrStates } from '../api-pr-states-source'
+import { subscribeApiPrStates, type ApiPrStatesSubscribe } from '../api-pr-states-source'
 import { prStateFrameOf, prStatesSourceRig } from './api-pr-states.fixture'
+
+const attachAndDrop = (handlers: Parameters<ApiPrStatesSubscribe>[0] | undefined) => {
+  handlers?.onData({ type: EGithubPrStatesFrame.Heartbeat })
+  handlers?.onData(prStateFrameOf(1))
+  handlers?.onComplete()
+}
 
 describe('subscribeApiPrStates reconnect', () => {
   it('shares one subscription between consumers and replays cached states to a newcomer', () => {
@@ -57,6 +63,31 @@ describe('subscribeApiPrStates reconnect', () => {
     expect(rig.peak()).toBe(1)
     stop()
     expect(rig.active()).toBe(0)
+  })
+
+  it('backs off a stream that keeps ending right after its attach replay', async () => {
+    const rig = prStatesSourceRig()
+    const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => {} })
+    attachAndDrop(rig.latest())
+    await Bun.sleep(1100)
+    expect(rig.connections).toHaveLength(2)
+    attachAndDrop(rig.latest())
+    await Bun.sleep(1100)
+    expect(rig.connections).toHaveLength(2)
+    stop()
+  })
+
+  it('keeps the first reconnect fast once a stream delivered a heartbeat past its attach', async () => {
+    const rig = prStatesSourceRig()
+    const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => {} })
+    const stream = rig.latest()
+    stream?.onData({ type: EGithubPrStatesFrame.Heartbeat })
+    stream?.onData(prStateFrameOf(2))
+    stream?.onData({ type: EGithubPrStatesFrame.Heartbeat })
+    attachAndDrop(rig.latest())
+    await Bun.sleep(1100)
+    expect(rig.connections).toHaveLength(2)
+    stop()
   })
 
   it('asks the transport for nothing but frames and endings', () => {
