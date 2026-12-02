@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { EContextFileKind } from '@dltech/atlas-core'
 import {
   ECallFailure,
   ECallStatus,
@@ -132,6 +133,39 @@ describe('FilesService', () => {
     expect(await files.read({ userId: 'user-a', sessionId, path: 'a.ts' })).toEqual({
       file: { type: 'text', path: 'a.ts', content: 'export {}', truncated: false, bytes: 10 },
     })
+  })
+
+  it('returns media bytes as base64 for media paths', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64')
+    const seen: CallOp[] = []
+    const { files, sessions } = setupFiles(
+      opsOf(
+        [
+          {
+            status: ECallStatus.Ok,
+            op: 'stat',
+            value: { size: 4, mode: 0, mtimeMs: 0, isFile: true, isDirectory: false },
+          },
+          { status: ECallStatus.Ok, op: 'readBytes', value: png },
+        ],
+        seen,
+      ),
+    )
+    const sessionId = await asUser(sessions)
+    expect(await files.read({ userId: 'user-a', sessionId, path: 'docs/shot.png' })).toEqual({
+      file: {
+        type: 'media',
+        path: 'docs/shot.png',
+        kind: EContextFileKind.Image,
+        mime: 'image/png',
+        base64: png,
+        bytes: 4,
+      },
+    })
+    expect(seen).toEqual([
+      { op: 'stat', path: 'docs/shot.png' },
+      { op: 'readBytes', path: 'docs/shot.png' },
+    ])
   })
 
   it('asks the pod to rank the query and returns its answer', async () => {

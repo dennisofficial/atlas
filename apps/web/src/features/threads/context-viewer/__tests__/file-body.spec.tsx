@@ -2,6 +2,9 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { act, type ReactNode } from 'react'
 
+import { EContextFileKind } from '@dltech/atlas-core'
+
+import type { LoadedWorkspaceFile } from '../../data/use-workspace-file'
 import { ERenderKind } from '../context-model'
 import { FileBody } from '../file-viewer'
 
@@ -164,6 +167,29 @@ describe('FileBody', () => {
     )
 
     expect(await clickLink({ host, text: 'notes' })).toBe(false)
+    await unmount()
+  })
+
+  it('renders a media file from its base64 as an object URL', async () => {
+    const loaded: LoadedWorkspaceFile = {
+      state: 'ready',
+      file: {
+        type: 'media',
+        path: 'media/shot.png',
+        kind: EContextFileKind.Image,
+        mime: 'image/png',
+        base64: btoa('png'),
+        bytes: 3,
+      },
+    }
+    const { host, unmount } = await renderInto(
+      <FileBody path="media/shot.png" loaded={loaded} marks={[]} rendered={null} />,
+    )
+
+    const image = host.querySelector('img')
+    if (!(image instanceof HTMLImageElement)) throw new Error('image missing')
+    expect(image.getAttribute('src')).toStartWith('blob:')
+    expect(image.getAttribute('alt')).toBe('media/shot.png')
     await unmount()
   })
 })

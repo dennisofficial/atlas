@@ -5,6 +5,7 @@ import type { FileContent } from '@dltech/atlas-protocol'
 
 import { ContextViewer } from '../ui/components/context-viewer'
 import { theme } from '../ui/theme'
+import { viewerContentOf } from './viewer-content'
 
 const VIEWER_Z = 25
 
@@ -34,7 +35,7 @@ export function ContextViewerScreen(props: {
         width={props.width}
         path={props.path}
         loading={props.loading}
-        content={props.content}
+        content={viewerContentOf(props.content)}
         openUrl={props.openUrl}
         onDismiss={props.onDismiss}
         attachScroll={props.attachScroll}

@@ -121,6 +121,30 @@ describe('ChangesService', () => {
     expect(current.validUntil).toBeGreaterThan(Date.now() + CHANGE_CONTENT_TTL_MS - 5_000)
   })
 
+  it('signs a media file with its content type and a text file without one', async () => {
+    const media = serviceOf({
+      plane: planeOf({ file: fileOf({ path: 'docs/shot.png' }) }),
+      sessions: allows(),
+    })
+    const signed = await media.content({
+      userId: 'user-a',
+      sessionId: 'ses-1',
+      checkoutId: 'checkout-1',
+      path: 'docs/shot.png',
+      side: EChangeSide.Current,
+    })
+    expect(signed.url).toContain('contentType=image/png')
+    const text = serviceOf({ plane: planeOf({ file: fileOf() }), sessions: allows() })
+    const plain = await text.content({
+      userId: 'user-a',
+      sessionId: 'ses-1',
+      checkoutId: 'checkout-1',
+      path: 'src/a.ts',
+      side: EChangeSide.Current,
+    })
+    expect(plain.url).not.toContain('contentType=')
+  })
+
   it('refuses a file row that does not exist and a side with no content', async () => {
     const missing = serviceOf({ plane: planeOf({ file: undefined }), sessions: allows() })
     await expect(

@@ -52,6 +52,15 @@ describe('podOpsOf', () => {
     })
   })
 
+  it('routes a readBytes invoke through the pod router', async () => {
+    const { ops, invoke } = opsOf()
+    const op = { op: 'readBytes', path: '/work/shot.png' } as const
+
+    await ops.invoke({ sessionId: 's1', op, waitForHolder: true })
+
+    expect(invoke).toHaveBeenCalledWith({ sessionId: 's1', op, waitForHolder: true })
+  })
+
   it('follows a stream through the pod router', async () => {
     const { ops, follow } = opsOf()
     const listener = (): void => undefined
