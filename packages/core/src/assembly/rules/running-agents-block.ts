@@ -16,7 +16,7 @@ export type RunningAgentsSource = (args: { threadId: ThreadId }) => readonly Run
 const SUB_AGENT_LINE =
   'Each sub-agent’s end-turn message arrives on its own, even after this turn ends. A sub-agent that finishes while nothing else is running opens a turn to deliver it.'
 const TEAMMATE_LINE =
-  'A teammate reports only when it sends an explicit report, and is silent between reports.'
+  'A teammate reports only when it sends an explicit report, and is silent between reports. Going idle never wakes you, so archive a teammate whose work is done now, even while it is still working.'
 const WAITING_LINE =
   'Work that does not depend on them can continue meanwhile. If you are only waiting, say what you are waiting for and end your turn. A message you send it steers one. agent_stop({ agentId }) ends one early.'
 

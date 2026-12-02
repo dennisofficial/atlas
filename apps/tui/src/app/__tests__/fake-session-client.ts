@@ -55,7 +55,6 @@ import type {
   ProviderSignInBegin,
   ProviderSignInBeginInput,
   ProviderSignInCompleteInput,
-  LayeredSettingsReply,
   ProviderSignInPoll,
   ProviderSignInPollInput,
   SetActiveAccountInput,
@@ -101,7 +100,6 @@ export type FakeCalls = {
   createProject: ProjectSaveBody[]
   listProjects: number
   listModels: number
-  layeredSettings: string[]
   commands: number
   skills: number
   subscribe: SessionSubscribeInput[]
@@ -139,7 +137,6 @@ export type FakeSessionClient = SessionClient & {
   calls: FakeCalls
   setProjects: (projects: readonly ProjectChoice[]) => void
   setModels: (models: ModelsReply) => void
-  setLayeredSettings: (layers: LayeredSettingsReply['layers']) => void
   setCommands: (commands: readonly CommandEntry[]) => void
   setSkills: (skills: SkillCatalogueReply['skills']) => void
   setSettings: (rows: readonly SettingRow[]) => void
@@ -318,7 +315,6 @@ export const fakeSessionClient = (args: {
     createProject: [],
     listProjects: 0,
     listModels: 0,
-    layeredSettings: [],
     commands: 0,
     skills: 0,
     subscribe: [],
@@ -371,7 +367,6 @@ export const fakeSessionClient = (args: {
   let serviceLogRefusal: number | null = null
   let projects: readonly ProjectChoice[] = []
   let models: ModelsReply = DEFAULT_MODELS
-  let layeredSettings: LayeredSettingsReply['layers'] = []
   let commandEntries: readonly CommandEntry[] = []
   let skillEntries: SkillCatalogueReply['skills'] = []
   let settingRows: readonly SettingRow[] = []
@@ -505,10 +500,6 @@ export const fakeSessionClient = (args: {
     listModels: async () => {
       calls.listModels += 1
       return models
-    },
-    layeredSettings: async (projectId) => {
-      calls.layeredSettings.push(projectId)
-      return layeredSettings
     },
     runCommand: async (input) => {
       calls.runCommand.push(input)
@@ -718,9 +709,6 @@ export const fakeSessionClient = (args: {
     },
     setModels: (next) => {
       models = next
-    },
-    setLayeredSettings: (next) => {
-      layeredSettings = next
     },
     setCommands: (next) => {
       commandEntries = next

@@ -6,7 +6,6 @@ import {
   ESettingsScopeKind,
   ownValuesOf,
   sandboxOfValues,
-  sandboxTypeSettingValuesOf,
   sizeSettingValuesOf,
 } from '@dltech/atlas-client/settings'
 
@@ -56,7 +55,6 @@ export function GroupSandboxPage() {
         }}
         onSaveSize={(size) => handleSave(sizeSettingValuesOf(size))}
         onSaveDisk={(diskGb) => handleSave(diskSettingValuesOf(diskGb))}
-        onSaveType={(type) => handleSave(sandboxTypeSettingValuesOf(type))}
       />
       <SandboxUsageCard viewer={{ kind: ESettingsScopeKind.Group, groupId: group.id }} />
     </>

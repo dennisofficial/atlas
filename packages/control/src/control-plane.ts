@@ -2,7 +2,6 @@ import {
   type Attachment,
   type ESubscriptionActor,
   type ESubscriptionEnd,
-  type ESandboxType,
   type InboxEntry,
   type JsonValue,
   type Lease,
@@ -201,7 +200,6 @@ export class ControlPlane {
     title?: string | undefined
     mainThreadId: string
     model?: SessionModelAsk | undefined
-    sandboxType?: ESandboxType | undefined
     sandboxInstanceId?: string | null | undefined
     routineId?: string | undefined
   }): Promise<SessionModelRow> {
@@ -217,7 +215,6 @@ export class ControlPlane {
     title?: string | undefined
     mainThreadId: string
     model?: SessionModelAsk | undefined
-    sandboxType?: ESandboxType | undefined
     sandboxInstanceId?: string | null | undefined
     routineId?: string | undefined
     message: { kind: string; payload: string }
@@ -463,7 +460,6 @@ export class ControlPlane {
   }): Promise<SpawnedArchive> {
     return archiveSpawnedOf({
       store: this.store,
-      readBusy: (read) => this.readSessionBusy(read),
       nowIn: (tx) => this.nowIn(tx),
       ...params,
     })

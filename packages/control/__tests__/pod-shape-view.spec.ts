@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESandboxType } from '@dltech/atlas-core'
-
 import type { ControlSessionRow } from '../src/session-rows'
 import { podStatusOf } from '../src/session-view-read'
 
@@ -18,7 +16,6 @@ const rowOf = (overrides: Partial<ControlSessionRow>): ControlSessionRow => ({
   modelEffort: 'medium',
   modelFast: false,
   credentialSource: 'platform',
-  sandboxType: ESandboxType.Vm,
   sandboxInstanceId: null,
   sandboxStatus: null,
   sandboxStatusAt: null,
@@ -44,16 +41,9 @@ const rowOf = (overrides: Partial<ControlSessionRow>): ControlSessionRow => ({
 describe('the actual pod shape in the session view', () => {
   it('reports nothing before a pod reports its cpu', () => {
     expect(podStatusOf(rowOf({}))).toEqual({
-      sandboxType: ESandboxType.Vm,
       phase: 'steady',
       sizing: expect.objectContaining({ cap: 8 }),
     })
-  })
-
-  it('reports the type the session was created with', () => {
-    expect(podStatusOf(rowOf({ sandboxType: ESandboxType.Performance }))?.sandboxType).toBe(
-      ESandboxType.Performance,
-    )
   })
 
   it('reports the disk a pod row records, and none while no row records one', () => {

@@ -101,16 +101,24 @@ describe('change rows metadata', () => {
     expect(row.indexOf('data-change-status')).toBeLessThan(row.indexOf('data-change-counts'))
   })
 
-  it('gives every row the same row-only trailing counts group', () => {
-    const html = render({ layout: 'tree' })
+  it('gives a file row and a closed folder row the same trailing counts group', () => {
+    const html = render({ layout: 'tree', collapsedFolders: ['src/a'] })
     const folder = rowOf(html, 'data-changed-folder="src/a"')
-    const file = rowOf(html, 'data-changed-path="src/a/added.ts"')
+    const file = rowOf(html, 'data-changed-path="src/b/deleted.ts"')
 
     expect(folder).toContain('data-change-counts')
+    expect(folder).toContain('+5')
+    expect(folder).toContain('−1')
     expect(folder).toContain('min-w-20')
     expect(folder).toContain('justify-end')
     expect(file).toContain('min-w-20')
     expect(file).toContain('justify-end')
+  })
+
+  it('leaves the counts of an open folder to the rows inside it', () => {
+    const folder = rowOf(render({ layout: 'tree' }), 'data-changed-folder="src/a"')
+
+    expect(folder).not.toContain('data-change-counts')
   })
 
   it('invents no status for a folder row', () => {

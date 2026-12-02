@@ -3,7 +3,6 @@ import {
   EPodResizeProbe,
   EWorkspaceStep,
   EWorkspaceStepState,
-  type ESandboxType,
   type PodResizeOpen,
 } from '@dltech/atlas-core'
 import { RemoteCalls, type HostTimers, type RemoteHello } from '@dltech/atlas-host'
@@ -41,7 +40,6 @@ export const daemonSessionOf = (args: {
   vcpus?: number | undefined
   memoryGb?: number | undefined
   diskGb?: number | undefined
-  sandboxType?: ESandboxType | undefined
   onWake?: ((report: WakeReport) => Promise<void>) | undefined
   onWakeFailed?: ((failure: WakeFailure) => void) | undefined
   onWakeStarted?: ((started: WakeStart) => void) | undefined
@@ -83,7 +81,6 @@ export const daemonSessionOf = (args: {
         ...(args.vcpus === undefined ? {} : { vcpus: args.vcpus }),
         ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),
         ...(args.diskGb === undefined ? {} : { diskGb: args.diskGb }),
-        ...(args.sandboxType === undefined ? {} : { sandboxType: args.sandboxType }),
       })
       .catch((error: unknown) => {
         if (error instanceof WakeFailedError) {

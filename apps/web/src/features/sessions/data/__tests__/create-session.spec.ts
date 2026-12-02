@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESandboxType } from '@dltech/atlas-core'
-
 import { createSessionWithMessage, type SessionsApi } from '../create-session'
 
 const fakeApi = (params: { createFails?: boolean } = {}) => {
@@ -133,24 +131,6 @@ describe('createSessionWithMessage', () => {
         fast: true,
         firstMessage: { text: 'hello' },
       },
-    ])
-  })
-
-  it('names the sandbox instance type the session starts on', async () => {
-    const { api, calls } = fakeApi()
-
-    await createSessionWithMessage({
-      api,
-      projectId: 'proj-1',
-      text: 'hello',
-      media: [],
-      uploads: [],
-      sandboxType: ESandboxType.Performance,
-    })
-
-    expect(calls[0]).toEqual([
-      'create',
-      { projectId: 'proj-1', sandboxType: 'performance', firstMessage: { text: 'hello' } },
     ])
   })
 

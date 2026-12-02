@@ -1,5 +1,4 @@
 import { DAEMON_PORT, DAEMON_PORT_ENV } from '@dltech/atlas-protocol'
-import { DEFAULT_SANDBOX_TYPE, type ESandboxType } from '@dltech/atlas-core'
 
 import { SANDBOX_HOME_PATH } from '../constants'
 
@@ -24,10 +23,9 @@ export const agent37CreateBodyOf = (args: {
   vcpus?: number | undefined
   memoryGb?: number | undefined
   diskGb?: number | undefined
-  sandboxType?: ESandboxType | undefined
 }): Agent37CreateArgs => ({
   template: args.env.template,
-  type: args.sandboxType ?? DEFAULT_SANDBOX_TYPE,
+  type: 'vm',
   region: 'us',
   name: agent37InstanceNameOf(args.podSessionId),
   metadata: { [AGENT37_POD_SESSION_KEY]: args.podSessionId },

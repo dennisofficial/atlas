@@ -1,10 +1,4 @@
-import {
-  ETurnEndedBy,
-  ETurnOutcome,
-  sandboxTypeOfStored,
-  turnNotifySchema,
-  type TurnNotify,
-} from '@dltech/atlas-core'
+import { ETurnEndedBy, ETurnOutcome, turnNotifySchema, type TurnNotify } from '@dltech/atlas-core'
 import type { Tx } from '@dltech/atlas-db'
 import { z } from 'zod'
 
@@ -68,7 +62,7 @@ export const sessionDigestsIn = async (
     params.tx.raw
       .sql`SELECT s."id", s."userId", s."projectId", s."title", s."mainThreadId", s."createdAt", s."archivedAt",
         s."deletedAt", s."modelRef", s."modelEffort", s."modelFast",
-        s."credentialSource", s."sandboxType", s."sandboxInstanceId", s."sandboxStatus", s."sandboxStatusAt",
+        s."credentialSource", s."sandboxInstanceId", s."sandboxStatus", s."sandboxStatusAt",
         s."sandboxStatusReason",
         s."spawnedBySessionId", s."nested",
         s."podSessionId", s."podDesiredVcpus", s."podDesiredMemoryGb", s."podDesiredDiskGb",
@@ -127,7 +121,6 @@ export const sessionDigestsIn = async (
         modelEffort: 'pg/text@1',
         modelFast: 'pg/bool@1',
         credentialSource: 'pg/text@1',
-        sandboxType: 'pg/text@1',
         sandboxInstanceId: { codecId: 'pg/text@1', nullable: true },
         sandboxStatus: { codecId: 'pg/text@1', nullable: true },
         sandboxStatusAt: { codecId: 'pg/timestamptz-date@1', nullable: true },
@@ -175,7 +168,6 @@ export const sessionDigestsIn = async (
     modelEffort: row.modelEffort,
     modelFast: row.modelFast,
     credentialSource: row.credentialSource,
-    sandboxType: sandboxTypeOfStored(row.sandboxType),
     sandboxInstanceId: row.sandboxInstanceId,
     sandboxStatus: row.sandboxStatus,
     sandboxStatusAt: row.sandboxStatusAt === null ? null : iso(row.sandboxStatusAt),

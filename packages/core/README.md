@@ -164,16 +164,6 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   and how the step ended.
 - `BOOT_STEP_ORDER`: the seven steps in order. Settings comes before setup.
 
-### Name and price a sandbox type
-
-- `ESandboxType` (`vm` or `performance`), `DEFAULT_SANDBOX_TYPE` (`vm`), `sandboxTypeSchema` and
-  `sandboxTypeOfStored(stored)`: the Agent37 instance type that a session's pod runs on. The setting
-  `sandbox.type` layers project, group and user, and falls back to `vm`. A stored value other than
-  `performance` reads as `vm`.
-- `Agent37SandboxRates.performanceTypeMultiplier` and `agent37TypeMultiplierOf({ rates, sandboxType })`:
-  the compute multiplier of an Agent37 cost, 4 for `performance` and 2.5 for `vm`. A cost input
-  carries an optional `sandboxType`; a cost without it prices the `vm` type.
-
 ### Cap a pod's disk
 
 - `agent37MaxDiskGbOf(shape)`, `agent37ShapesForDiskGb(diskGb)`: the largest disk that Agent37
