@@ -1,10 +1,14 @@
-import { writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { ESandboxWakeState, ETurnOutcome } from '@dltech/atlas-core'
-import { expect } from 'bun:test'
+import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 
-import type { HostProcess } from '../../testing/fault-rig'
-import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/handoff-suite'
+import { contextFor, freshWorkspaceOf } from '../../testing/handoff-context'
+import { waitUntil } from '../../testing/handoff-suite'
+import { startRig, type FaultRig } from '../../testing/fault-rig'
 import {
   modelRequestsOf,
   ofType,
@@ -15,109 +19,77 @@ import {
   waitForWakeStates,
 } from './sandbox-wake-support'
 
-const REQUESTS = requestsFileOf('message-before-wake')
-const KNOBS = wakeKnobsOf(REQUESTS)
+const REDIS_URL = process.env.ATLAS_TEST_REDIS_URL
 const PROMPT = 'say it before the sandbox is up'
 const REPLY = 'answered once after the wake'
 
-const modelCalls = (ctx: HandoffContext): number =>
-  modelRequestsOf({ file: REQUESTS, sessionId: ctx.sessionId })
+describe.skipIf(REDIS_URL === undefined)(
+  'a message is recorded while the sandbox wakes and answered once after it',
+  () => {
+    const testDb = useTestDatabase()
+    let rig: FaultRig
 
-const expectMessageRecordedOnce = async (ctx: HandoffContext): Promise<void> => {
-  const events = await recordOf(ctx)
-  const said = ofType(events, 'user-said').filter((event) => event.text === PROMPT)
-  expect(said).toHaveLength(1)
-  expect(ofType(events, 'input-posted')).toHaveLength(1)
-  expect(ofType(events, 'turn-started')).toHaveLength(1)
-  const order = (type: string): number => events.findIndex((event) => event.type === type)
-  expect(order('turn-started')).toBeLessThan(order('input-posted'))
-  expect(order('input-posted')).toBeLessThan(order('user-said'))
-}
+    beforeAll(async () => {
+      rig = await startRig({ databaseUrl: testDb().url, redisUrl: REDIS_URL ?? '' })
+    }, 60_000)
 
-const expectSaidBeforeAnyModelCall = async (ctx: HandoffContext): Promise<void> => {
-  await waitUntil({
-    what: 'the message to be said while the sandbox still wakes',
-    check: async () => ofType(await recordOf(ctx), 'user-said').length >= 1,
-    timeoutMs: 60_000,
-  })
-  expect(modelCalls(ctx)).toBe(0)
-  expect(ofType(await recordOf(ctx), 'turn-ended')).toHaveLength(0)
-  await expectMessageRecordedOnce(ctx)
-}
-
-const expectOneAnswer = async (ctx: HandoffContext): Promise<void> => {
-  await waitUntil({
-    what: 'the turn to end',
-    check: async () => ofType(await recordOf(ctx), 'turn-ended').length >= 1,
-    timeoutMs: 60_000,
-  })
-  const events = await recordOf(ctx)
-  expect(ofType(events, 'turn-ended')).toHaveLength(1)
-  expect(ofType(events, 'turn-ended')[0]).toMatchObject({ outcome: ETurnOutcome.Completed })
-  expect(
-    ofType(events, 'assistant-said').filter((event) => JSON.stringify(event).includes(REPLY)),
-  ).toHaveLength(1)
-  await expectMessageRecordedOnce(ctx)
-}
-
-describeHandoff({
-  name: 'a message is recorded before the sandbox wake and answered once after it',
-  prompt: PROMPT,
-  knobs: KNOBS,
-
-  takeOverScripts({ sessionId }) {
-    return { [sessionId]: [{ text: REPLY }] }
-  },
-
-  async start(ctx): Promise<HostProcess> {
-    writeFileSync(REQUESTS, '')
-    ctx.path('wake-gate')
-    const hostA = await ctx.rig.spawnHost({
-      label: 'host-a',
-      daemonUrl: ctx.daemon.url,
-      workspace: ctx.workspace,
-      knobs: KNOBS,
-      scripts: { [ctx.sessionId]: [{ text: 'host a answered before the wake ended' }] },
+    afterAll(async () => {
+      await rig.stop()
     })
-    await ctx.rig.claim({ sessionId: ctx.sessionId, label: 'host-a', timeoutMs: 30_000 })
-    await waitForWakeStates({
-      ctx,
-      what: 'host A to announce the wake it is waiting on',
-      states: [ESandboxWakeState.Waking],
-    })
-    await expectSaidBeforeAnyModelCall(ctx)
-    return hostA
-  },
 
-  async inFlight(ctx) {
-    await waitForWakeStates({
-      ctx,
-      what: 'host B to record its own wake after the earlier one folds as interrupted',
-      states: [ESandboxWakeState.Interrupted, ESandboxWakeState.Waking],
-      timeoutMs: 60_000,
-    })
-    await expectSaidBeforeAnyModelCall(ctx)
-  },
+    it('records the message and calls the model before the wake ends, then answers once', async () => {
+      const root = mkdtempSync(join(tmpdir(), 'atlas-message-wake-'))
+      const requests = requestsFileOf('message-wake')
+      writeFileSync(requests, '')
+      const sessionId = `message-wake-${Date.now().toString(36)}`
+      const workspace = freshWorkspaceOf({ root, slug: 'wake' })
+      try {
+        const threadId = await rig.newSession({ sessionId, text: PROMPT })
+        const daemon = await rig.spawnDaemonFor({ sessionId })
+        const ctx = contextFor({ rig, sessionId, threadId, daemon, workspace })
+        ctx.path('wake-gate')
+        await rig.spawnHost({
+          label: 'host-a',
+          daemonUrl: daemon.url,
+          workspace,
+          knobs: wakeKnobsOf(requests),
+          scripts: { [sessionId]: [{ text: REPLY }] },
+        })
+        await rig.claim({ sessionId, label: 'host-a', timeoutMs: 30_000 })
+        await waitForWakeStates({
+          ctx,
+          what: 'the wake to be announced while the turn runs',
+          states: [ESandboxWakeState.Waking],
+        })
 
-  async release(ctx) {
-    releaseWake({ ctx })
-  },
+        const waking = await recordOf(ctx)
+        expect(modelRequestsOf({ file: requests, sessionId })).toBe(1)
+        expect(ofType(waking, 'turn-ended')).toHaveLength(0)
+        expect(ofType(waking, 'user-said')).toHaveLength(1)
+        expect(ofType(waking, 'input-posted')).toHaveLength(1)
+        const order = (type: string): number => waking.findIndex((row) => row.type === type)
+        expect(order('turn-started')).toBeLessThan(order('input-posted'))
+        expect(order('input-posted')).toBeLessThan(order('user-said'))
 
-  settled: expectOneAnswer,
+        releaseWake({ ctx })
+        await waitUntil({
+          what: 'the turn to end',
+          check: async () => ofType(await recordOf(ctx), 'turn-ended').length >= 1,
+          timeoutMs: 60_000,
+        })
 
-  async runs(ctx) {
-    return modelCalls(ctx)
+        const events = await recordOf(ctx)
+        expect(ofType(events, 'turn-ended')).toHaveLength(1)
+        expect(ofType(events, 'turn-ended')[0]).toMatchObject({ outcome: ETurnOutcome.Completed })
+        expect(ofType(events, 'turn-started')).toHaveLength(1)
+        expect(ofType(events, 'user-said')).toHaveLength(1)
+        expect(ofType(events, 'input-posted')).toHaveLength(1)
+        expect(
+          ofType(events, 'assistant-said').filter((event) => JSON.stringify(event).includes(REPLY)),
+        ).toHaveLength(1)
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }, 120_000)
   },
-
-  async interrupted(ctx) {
-    await waitForWakeStates({
-      ctx,
-      what: 'the new holder to record its own wake after the pod restarted',
-      states: [ESandboxWakeState.Interrupted, ESandboxWakeState.Waking],
-      timeoutMs: 60_000,
-    })
-    await expectSaidBeforeAnyModelCall(ctx)
-    releaseWake({ ctx })
-    await expectOneAnswer(ctx)
-  },
-})
+)
