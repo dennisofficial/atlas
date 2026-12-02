@@ -50,6 +50,7 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
     generation += 1
     const mine = generation
     const isCurrent = () => !stopped && mine === generation
+    let attachFrameSeen = false
 
     const handleEnded = () => {
       if (!isCurrent()) return
@@ -60,7 +61,8 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
 
     const handleData = (frame: GithubPrStatesFrame) => {
       if (!isCurrent()) return
-      failures = 0
+      if (frame.type === EGithubPrStatesFrame.Heartbeat && attachFrameSeen) failures = 0
+      attachFrameSeen = true
       if (frame.type !== EGithubPrStatesFrame.PrState) return
       const state = prStateWireOfApi(frame.state)
       if (state === undefined) return
