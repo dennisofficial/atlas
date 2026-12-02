@@ -5,7 +5,6 @@ import {
   EAttachmentStore,
   EInputConsumed,
   EPodPowerPhase,
-  ESandboxType,
   ESessionStatus,
   ETurnCause,
   toRunId,
@@ -75,7 +74,6 @@ describe('readSessionStatus', () => {
         state: ESessionStatus.Preparing,
         lease: { epoch: 0, holderHostId: null, live: false },
         pod: {
-          sandboxType: ESandboxType.Vm,
           phase: 'steady',
           power: { phase: EPodPowerPhase.Asleep },
           sizing: {

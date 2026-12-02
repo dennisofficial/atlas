@@ -1,10 +1,4 @@
-import {
-  EPodPowerPhase,
-  type ESandboxType,
-  podBusyFactsOf,
-  podResizeBusyOf,
-  type PodBusy,
-} from '@dltech/atlas-core'
+import { EPodPowerPhase, podBusyFactsOf, podResizeBusyOf, type PodBusy } from '@dltech/atlas-core'
 import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 
 import { podChipStatusOf } from './pod-chip-status'
@@ -18,7 +12,6 @@ export const DEFAULT_POD_SHAPE: PodShape = { vcpus: 2, memoryGb: 4 }
 
 export type PodSectionView = {
   state: EPodState
-  sandboxType?: ESandboxType
   shape: PodShape
   shapes: readonly PodShape[]
   unavailable: readonly UnavailablePodShape[]
@@ -94,7 +87,6 @@ export const podSectionViewOf = (args: {
   const retryShape = failed ? pod?.desiredShape : undefined
   return {
     state,
-    ...(pod?.sandboxType === undefined ? {} : { sandboxType: pod.sandboxType }),
     shape,
     shapes: offered,
     unavailable: pod?.sizing?.unavailable ?? [],

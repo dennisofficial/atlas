@@ -79,9 +79,9 @@ is storage-agnostic so that either answer fits.
 
 ### The pod boundary
 
-A cloud pod is an Agent37 instance (`type` `vm` or `performance`, chosen per session, region `us`)
-from the sandbox template, with the Atlas home mounted at `/atlas` and auto-sleep after 1800 idle
-seconds (`packages/pods/src/sandbox/agent37/agent37-create.ts:18-50`). The image is a runtime toolkit with
+A cloud pod is an Agent37 VM (`type: 'vm'`, region `us`) from the sandbox template, with the Atlas
+home mounted at `/atlas` and auto-sleep after 1800 idle seconds
+(`packages/pods/src/sandbox/agent37/agent37-create.ts:18-50`). The image is a runtime toolkit with
 nothing Atlas-versioned baked in (`infra/sandbox-image/README.md`); the daemon arrives as a bundle
 the API serves at `GET /agent/daemon/bundle` (`apps/api/src/agent/AGENTS.md:83`).
 
