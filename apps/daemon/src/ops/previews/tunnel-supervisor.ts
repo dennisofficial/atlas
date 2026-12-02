@@ -5,6 +5,7 @@ import { TunnelClock, type TunnelClockArgs } from './tunnel-clock'
 import {
   REGISTERED_MARKER,
   exitLabelOf,
+  killedExitMs,
   tailOf,
   waitForRegistration,
   type Readiness,
@@ -259,15 +260,8 @@ export class TunnelSupervisor {
       this.restarts += 1
       this.cancelRestart()
       this.backoffMs = BACKOFF_START_MS
-      const child = this.child
+      const stopped = killedExitMs({ child: this.child, now: () => this.clock.now() })
       this.child = undefined
-      const stoppingAt = this.clock.now()
-      if (child !== undefined) {
-        child.killNow()
-        await child.exit().catch(() => undefined)
-      }
-      const stopMs = Math.max(0, this.clock.now() - stoppingAt)
-      if (this.stopping) return
       const launchingAt = this.clock.now()
       let registeredMs: number | undefined
       const status = await this.launch({
@@ -275,6 +269,8 @@ export class TunnelSupervisor {
           registeredMs = ms
         },
       })
+      const stopMs = await stopped
+      if (this.stopping) return
       this.lastRedial = {
         ...args,
         id: crypto.randomUUID(),
