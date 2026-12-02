@@ -6,6 +6,31 @@ import { stateEventOf } from './pane-state.js'
 import { placePane, showPane } from './pane-view.js'
 import { watchPane } from './pane-watch.js'
 
+const ZOOM_STEP = 0.5
+const ZOOM_MIN = -7
+const ZOOM_MAX = 9
+
+const applyZoom = ({ webContents, direction }) => {
+  if (direction === 'reset') {
+    webContents.setZoomLevel?.(0)
+    return
+  }
+  const current = webContents.getZoomLevel?.() ?? 0
+  const next = current + (direction === 'in' ? ZOOM_STEP : -ZOOM_STEP)
+  webContents.setZoomLevel?.(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)))
+}
+
+const findInto = ({ entry, text, forward, next }) => {
+  const requestId = entry.pane.view.webContents.findInPage?.(text, { forward, findNext: next })
+  entry.findText = text
+  entry.findRequestId = requestId
+}
+
+const stopFindInto = ({ entry }) => {
+  entry.pane.view.webContents.stopFindInPage?.('clearSelection')
+  entry.findRequestId = undefined
+}
+
 export function createPaneRegistry({
   create,
   createPopup,
@@ -62,11 +87,14 @@ export function createPaneRegistry({
       loading: false,
       error: null,
       crashed: false,
+      findText: undefined,
+      findRequestId: undefined,
     }
     held.set(id, entry)
     watchPane({
       entry,
       publish,
+      emit,
       onNavigate,
       onTitle,
       forget,
@@ -147,8 +175,20 @@ export function createPaneRegistry({
       case 'reload':
         retryInto({ entry, publish, isCurrent: () => isCurrent(entry) })
         break
+      case 'reloadIgnoringCache':
+        retryInto({ entry, publish, isCurrent: () => isCurrent(entry), ignoreCache: true })
+        break
       case 'stop':
         stopInto({ entry, publish })
+        break
+      case 'zoom':
+        applyZoom({ webContents, direction: command.direction })
+        break
+      case 'find':
+        findInto({ entry, text: command.text, forward: command.forward, next: command.next })
+        break
+      case 'stopFind':
+        stopFindInto({ entry })
         break
       case 'focus':
         webContents.focus()

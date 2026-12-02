@@ -70,7 +70,7 @@ The package ships TypeScript source with no build step.
 
 ### Embed a browser viewport
 
-`ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action.
+`ai/preview-browser` takes `loading`, `error`, `onStop` and `onRetry` from a native browser shell: while `loading` and `onStop` are given the toolbar shows Stop in place of Reload, and a non-null `error` with `onRetry` shows a Retry action. `addressInputRef` reaches the address input without an autofocus of its own, so a host focuses and selects it when it chooses. `toolbarExtra` renders between the toolbar and the stage, for a bar a host owns.
 
 ### Compose an AI pattern
 

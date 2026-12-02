@@ -81,6 +81,37 @@ describe('createBinaryUpdater', () => {
     expect(binary.status()).toEqual({ state: RESTARTING, version: '1.320.0' })
   })
 
+  test('lets the shell allow the quit immediately before it installs', async () => {
+    const fake = fakeAutoUpdater()
+    const order: string[] = []
+    const autoUpdater = { ...fake.autoUpdater, quitAndInstall: () => order.push('install') }
+    const binary = createBinaryUpdater({
+      autoUpdater,
+      enabled: true,
+      beforeRestart: () => order.push('allow'),
+    })
+    fake.emit('update-downloaded', { version: '1.320.0' })
+
+    await binary.restart()
+
+    expect(order).toEqual(['allow', 'install'])
+  })
+
+  test('leaves the restart hook alone for a check and for a build that cannot restart', async () => {
+    const fake = fakeAutoUpdater()
+    let calls = 0
+    const binary = createBinaryUpdater({
+      autoUpdater: fake.autoUpdater,
+      enabled: false,
+      beforeRestart: () => (calls += 1),
+    })
+
+    await binary.check()
+    await expect(binary.restart()).rejects.toThrow()
+
+    expect(calls).toBe(0)
+  })
+
   test('reports the failure instead of keeping a stale ready state', async () => {
     const fake = fakeAutoUpdater()
     const binary = createBinaryUpdater({ autoUpdater: fake.autoUpdater, enabled: true })

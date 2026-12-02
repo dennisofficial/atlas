@@ -18,6 +18,7 @@ export function createBinaryUpdater({
   autoUpdater,
   enabled,
   intervalMs = BINARY_UPDATE_INTERVAL_MS,
+  beforeRestart = () => undefined,
 }) {
   let state = { state: IDLE }
   let timer
@@ -59,6 +60,7 @@ export function createBinaryUpdater({
     restart: async () => {
       if (!enabled) throw new Error('app updates need a packaged build')
       state = state.version === undefined ? { state: RESTARTING } : { ...state, state: RESTARTING }
+      beforeRestart()
       autoUpdater.quitAndInstall()
     },
   }

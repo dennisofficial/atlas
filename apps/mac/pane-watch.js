@@ -1,9 +1,18 @@
 const ERR_ABORTED = -3
 
-export function watchPane({ entry, publish, onNavigate, onTitle, forget, openHandler }) {
+export function watchPane({
+  entry,
+  publish,
+  onNavigate,
+  onTitle,
+  forget,
+  openHandler,
+  emit = () => undefined,
+}) {
   const { id } = entry
   const { webContents } = entry.pane.view
   const followed = (url) => {
+    entry.findRequestId = undefined
     entry.requested = url
     onNavigate({ id, url })
     publish(entry)
@@ -45,6 +54,20 @@ export function watchPane({ entry, publish, onNavigate, onTitle, forget, openHan
     entry.crashed = true
     entry.loading = false
     publish(entry)
+  })
+  webContents.on('found-in-page', (_event, result) => {
+    if (entry.findRequestId === undefined || result?.requestId !== entry.findRequestId) return
+    emit({
+      kind: 'find-result',
+      id,
+      text: entry.findText,
+      activeMatchOrdinal:
+        Number.isInteger(result.activeMatchOrdinal) && result.activeMatchOrdinal >= 0
+          ? result.activeMatchOrdinal
+          : 0,
+      matches: Number.isInteger(result.matches) && result.matches >= 0 ? result.matches : 0,
+      finalUpdate: result.finalUpdate === true,
+    })
   })
   webContents.on('destroyed', () => forget(entry))
   webContents.setWindowOpenHandler(openHandler)

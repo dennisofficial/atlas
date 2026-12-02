@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { pressCommandOf, typingCommandOf } from '../e2e/input-commands.js'
+import { chordCommandOf, pressCommandOf, typingCommandOf } from '../e2e/input-commands.js'
 
 describe('native OS key presses', () => {
   it('posts physical macOS ArrowDown through the native keyboard helper', () => {
@@ -19,11 +19,30 @@ describe('native OS key presses', () => {
     )
   })
 
-  it('keeps macOS Escape on cliclick', () => {
-    expect(pressCommandOf({ platform: 'darwin', key: 'Escape' })).toEqual({
-      command: 'cliclick',
-      args: ['kp:esc'],
+  it('posts physical macOS Return through the native keyboard helper', () => {
+    expect(
+      pressCommandOf({ platform: 'darwin', key: 'Return', keyboardTool: '/tmp/native-keys' }),
+    ).toEqual({ command: '/tmp/native-keys', args: ['--key', 'Return'] })
+    expect(
+      pressCommandOf({ platform: 'darwin', key: 'Enter', keyboardTool: '/tmp/native-keys' }),
+    ).toEqual({ command: '/tmp/native-keys', args: ['--key', 'Return'] })
+  })
+
+  it('fails clearly if the native helper was not built for Return', () => {
+    expect(() => pressCommandOf({ platform: 'darwin', key: 'Return' })).toThrow('not built')
+  })
+
+  it('posts physical macOS Escape through the native keyboard helper', () => {
+    expect(
+      pressCommandOf({ platform: 'darwin', key: 'Escape', keyboardTool: '/tmp/native-keys' }),
+    ).toEqual({
+      command: '/tmp/native-keys',
+      args: ['--key', 'Escape'],
     })
+  })
+
+  it('fails clearly if the native helper was not built for Escape', () => {
+    expect(() => pressCommandOf({ platform: 'darwin', key: 'Escape' })).toThrow('not built')
   })
 
   it('keeps other macOS keys on cliclick', () => {
@@ -73,6 +92,83 @@ describe('native OS typing commands', () => {
     expect(typingCommandOf({ platform: 'linux', text: 'hello' })).toEqual({
       command: 'xdotool',
       args: ['type', '--delay', '25', 'hello'],
+    })
+  })
+})
+
+describe('native OS chords', () => {
+  it('routes a Command chord through the native keyboard helper', () => {
+    expect(
+      chordCommandOf({ platform: 'darwin', key: 'w', keyboardTool: '/tmp/native-keys' }),
+    ).toEqual({
+      command: '/tmp/native-keys',
+      args: ['--chord', 'Command+W'],
+    })
+  })
+
+  it('adds Shift and Alt to the Command chord', () => {
+    expect(
+      chordCommandOf({
+        platform: 'darwin',
+        key: ']',
+        shift: true,
+        keyboardTool: '/tmp/native-keys',
+      }),
+    ).toEqual({ command: '/tmp/native-keys', args: ['--chord', 'Command+Shift+]'] })
+    expect(
+      chordCommandOf({ platform: 'darwin', key: 'ArrowLeft', alt: true, keyboardTool: '/tmp/nk' }),
+    ).toEqual({ command: '/tmp/nk', args: ['--chord', 'Command+Alt+ArrowLeft'] })
+  })
+
+  it('uses Control for an explicit Ctrl+Tab', () => {
+    expect(
+      chordCommandOf({ platform: 'darwin', key: 'Tab', control: true, keyboardTool: '/tmp/nk' }),
+    ).toEqual({ command: '/tmp/nk', args: ['--chord', 'Control+Tab'] })
+    expect(
+      chordCommandOf({
+        platform: 'darwin',
+        key: 'Tab',
+        control: true,
+        shift: true,
+        keyboardTool: '/tmp/nk',
+      }),
+    ).toEqual({ command: '/tmp/nk', args: ['--chord', 'Control+Shift+Tab'] })
+  })
+
+  it('maps Return and plus to helper tokens', () => {
+    expect(chordCommandOf({ platform: 'darwin', key: 'Return', keyboardTool: '/tmp/nk' })).toEqual({
+      command: '/tmp/nk',
+      args: ['--chord', 'Command+Return'],
+    })
+    expect(chordCommandOf({ platform: 'darwin', key: 'plus', keyboardTool: '/tmp/nk' })).toEqual({
+      command: '/tmp/nk',
+      args: ['--chord', 'Command+Plus'],
+    })
+  })
+
+  it('fails clearly if the native helper was not built for a chord', () => {
+    expect(() => chordCommandOf({ platform: 'darwin', key: 'w' })).toThrow('not built')
+  })
+
+  it('routes Linux chords through xdotool with the Control primary', () => {
+    expect(chordCommandOf({ platform: 'linux', key: 'w' })).toEqual({
+      command: 'xdotool',
+      args: ['key', 'ctrl+w'],
+    })
+    expect(chordCommandOf({ platform: 'linux', key: ']', shift: true })).toEqual({
+      command: 'xdotool',
+      args: ['key', 'ctrl+shift+bracketright'],
+    })
+  })
+
+  it('maps Linux arrows and Return for chords', () => {
+    expect(chordCommandOf({ platform: 'linux', key: 'ArrowDown', alt: true })).toEqual({
+      command: 'xdotool',
+      args: ['key', 'ctrl+alt+Down'],
+    })
+    expect(chordCommandOf({ platform: 'linux', key: 'Return' })).toEqual({
+      command: 'xdotool',
+      args: ['key', 'ctrl+Return'],
     })
   })
 })

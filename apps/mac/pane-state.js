@@ -10,16 +10,19 @@ export function pendingDestinationOf({ entry, webContents }) {
 export function stateEventOf({ entry }) {
   const { webContents } = entry.pane.view
   const { navigationHistory } = webContents
-  const committed = !pendingDestinationOf({ entry, webContents })
+  const url = webContents.getURL()
+  const history = historyOf(navigationHistory)
+  const committed =
+    !pendingDestinationOf({ entry, webContents }) && history.entries[history.index] === url
   return {
     kind: 'state',
     id: entry.id,
-    url: webContents.getURL(),
+    url,
     title: webContents.getTitle(),
     loading: entry.loading,
     canGoBack: committed && navigationHistory.canGoBack(),
     canGoForward: committed && navigationHistory.canGoForward(),
-    history: committed ? historyOf(navigationHistory) : UNCOMMITTED_HISTORY,
+    history: committed ? history : UNCOMMITTED_HISTORY,
     error: entry.error,
     crashed: entry.crashed,
   }

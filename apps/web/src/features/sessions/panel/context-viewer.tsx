@@ -1,8 +1,14 @@
 'use client'
 
-import { type KeyboardEvent, useRef } from 'react'
+import { type KeyboardEvent, useEffect, useRef } from 'react'
 
 import { cn } from '@dltech/atlas-ui/lib/utils'
+
+import { EDesktopShortcut } from '@/features/desktop/desktop-shortcut'
+import {
+  EShortcutTargetKind,
+  registerShortcutTarget,
+} from '@/features/desktop/desktop-shortcut-targets'
 
 import { ChangedFileView } from '../changes/changed-file-view'
 import { ContextFileView, EFileDismiss } from '../files/context-file-view'
@@ -64,6 +70,21 @@ export function SessionFileViewer(props: {
   const dialog = useRef<HTMLDivElement | null>(null)
   const { shown, leaving, handleLeft } = useLeavingTarget(props.target)
   useViewerFocus({ target: props.target, dialog })
+  const target = props.target
+  const { onClose } = props
+  useEffect(() => {
+    if (target === undefined) return
+    return registerShortcutTarget({
+      kind: EShortcutTargetKind.File,
+      element: () => (leaving ? null : dialog.current),
+      paneId: () => undefined,
+      run: (shortcut) => {
+        if (shortcut.action !== EDesktopShortcut.CloseTab) return false
+        onClose()
+        return true
+      },
+    })
+  }, [target, leaving, onClose])
   if (shown === undefined) return null
 
   const handleKeyDown = (event: KeyboardEvent) => {
