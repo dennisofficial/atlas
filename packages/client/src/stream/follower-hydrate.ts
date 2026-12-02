@@ -13,10 +13,9 @@ export type FollowerHydration = { outcome: EStreamCacheOutcome; ms: number }
 export const hydrateFollower = (args: {
   log: SessionLog
   sessionId: string
-  renderLimit: number
   views?: readonly PluginViewFold[] | undefined
   scheduler: StreamScheduler
-  restore: (window: SessionWindow) => void
+  restore: (restored: { window: SessionWindow; completeFrom: number }) => void
 }): Promise<FollowerHydration> => {
   let settled = false
   const startedAt = args.scheduler.now()
@@ -35,12 +34,11 @@ export const hydrateFollower = (args: {
     restoredWindowResultOf({
       log: args.log,
       sessionId: args.sessionId,
-      renderLimit: args.renderLimit,
       views: args.views,
     })
       .then((result) => {
         if (!settle(result.outcome) || result.window === undefined) return
-        args.restore(result.window)
+        args.restore({ window: result.window, completeFrom: result.completeFrom })
       })
       .catch(() => void settle(EStreamCacheOutcome.Failed))
   })

@@ -49,6 +49,7 @@ export interface PodSectionProps {
   starting?: boolean | undefined
   stopping?: boolean | undefined
   powerError?: string | undefined
+  powerFailure?: string | undefined
   message?: string | undefined
   confirmAction?: EPodAction | undefined
   defaultActiveIndex?: number | undefined
@@ -71,6 +72,7 @@ const IDLE_TEXT: Record<EPodState, string> = {
   [EPodState.Resuming]: 'Starting',
   [EPodState.Parked]: 'Asleep',
   [EPodState.Stopped]: 'Stopped',
+  [EPodState.Failed]: 'Failed',
 }
 
 function PodSeriesRow({
@@ -224,7 +226,13 @@ export function PodSection(props: PodSectionProps) {
           <span className="min-w-0 flex-1">Could not stop the pod. {props.powerError}</span>
         </p>
       )}
-      {props.message === undefined ? null : (
+      {props.powerFailure === undefined ? null : (
+        <p className="flex items-start gap-1 text-xs text-destructive">
+          <TriangleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
+          <span className="min-w-0 flex-1">{props.powerFailure}</span>
+        </p>
+      )}
+      {props.message === undefined || props.powerFailure !== undefined ? null : (
         <p className="text-xs text-muted-foreground">{props.message}</p>
       )}
       {sampling ? (

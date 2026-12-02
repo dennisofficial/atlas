@@ -106,6 +106,7 @@ export type SandboxWakeWatch = {
   instanceId(): Promise<string | undefined>
   sleptForMs(): Promise<number | undefined>
   lastWake(): ELastWake
+  wakeStartedAtMs(): number | undefined
 }
 
 export type SessionRuntime = {

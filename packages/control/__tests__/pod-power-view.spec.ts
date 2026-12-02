@@ -133,4 +133,28 @@ describe('the pod power phase in the session view', () => {
     })
     expect(podOf({ session: row })?.power).toEqual({ phase: EPodPowerPhase.Asleep })
   })
+
+  it('reports a failed start from the reason Agent37 wrote, and its message', () => {
+    const row = rowOf({
+      sandboxStatus: 'waking',
+      sandboxStatusAt: PARKED_AT,
+      sandboxStatusReason: 'The operation timed out before the instance was ready.',
+    })
+    const output = statusOutputOf({
+      live: liveOf({ live: true }),
+      pending: EMPTY_PENDING,
+      inbox: [],
+      running: [],
+      session: row,
+    })
+
+    expect(output.pod?.power).toEqual({ phase: EPodPowerPhase.Failed, since: PARKED_AT })
+    expect(output.sandbox?.reason).toBe('The operation timed out before the instance was ready.')
+  })
+
+  it('reports starting again once a retry clears the reason', () => {
+    const row = rowOf({ sandboxStatus: 'waking', sandboxStatusAt: PARKED_AT })
+
+    expect(podOf({ session: row })?.power).toEqual({ phase: EPodPowerPhase.Starting })
+  })
 })

@@ -86,8 +86,7 @@ const followerOf = (log: SessionLog) => {
   return { follower, clock }
 }
 
-const restoreOf = (log: SessionLog) =>
-  restoredWindowOf({ log, sessionId: SESSION, renderLimit: 200 })
+const restoreOf = (log: SessionLog) => restoredWindowOf({ log, sessionId: SESSION })
 
 describe('session cache checkpoints', () => {
   it('saves a base while its cursor is behind the folded view', async () => {
@@ -235,6 +234,7 @@ describe('session cache checkpoints', () => {
       sessionId: SESSION,
       scheduler: clock.scheduler,
       windowOf: () => replayOf(all),
+      completeFromOf: () => 1,
     })
     writer.saveThrottled()
     await settle()
@@ -253,7 +253,10 @@ describe('session cache checkpoints', () => {
     const log = memorySessionLog()
     const { all } = fixtureOf()
     const writer = createSessionLogWriter({ log, sessionId: SESSION })
-    writer.save({ ...replayOf(all), cursor: { seq: 6, hash: 'h6' }, foldedThrough: 18 })
+    writer.save({
+      window: { ...replayOf(all), cursor: { seq: 6, hash: 'h6' }, foldedThrough: 18 },
+      completeFrom: 1,
+    })
     await settle()
     expect((await log.loadSnapshot(SESSION))?.foldedThrough).toBe(18)
     expect((await log.loadSnapshot(SESSION))?.throughSeq).toBe(6)

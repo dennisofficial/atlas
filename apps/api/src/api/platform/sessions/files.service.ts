@@ -1,5 +1,6 @@
 import { Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common'
 import { ControlPlane, type WorktreeChangesRead } from '@dltech/atlas-control'
+import { contextMediaKindOf, contextMimeOf } from '@dltech/atlas-core'
 import {
   ECallFailure,
   ECallStatus,
@@ -31,6 +32,7 @@ type Success = Extract<CallResult, { status: ECallStatus.Ok }>
 type DirectoryResult = Extract<Success, { op: 'readDirectory' }>
 type StatResult = Extract<Success, { op: 'stat' }>
 type ReadFileResult = Extract<Success, { op: 'readFile' }>
+type ReadBytesResult = Extract<Success, { op: 'readBytes' }>
 type SearchFilesResult = Extract<Success, { op: 'searchFiles' }>
 type StatValue = StatResult['value']
 
@@ -174,6 +176,25 @@ export class FilesService {
     const stats = stat as StatResult
     const refusal = refusalOf({ path: args.path, stat: stats.value })
     if (refusal !== undefined) return { file: refusal }
+    const media = contextMediaKindOf(args.path)
+    if (media !== null) {
+      const bytes = await this.invoke({
+        sessionId: args.sessionId,
+        op: { op: 'readBytes', path: target },
+      })
+      if (bytes.status === ECallStatus.Failed)
+        return { file: { type: 'refused', path: args.path, reason: bytes.error.message } }
+      return {
+        file: {
+          type: 'media',
+          path: args.path,
+          kind: media,
+          mime: contextMimeOf(args.path),
+          base64: (bytes as ReadBytesResult).value,
+          bytes: stats.value.size,
+        },
+      }
+    }
     const read = await this.invoke({
       sessionId: args.sessionId,
       op: { op: 'readFile', path: target },

@@ -3,6 +3,7 @@ import { SandboxUnavailableError } from '@dltech/atlas-host'
 export enum EWakeFailure {
   Deadline = 'deadline',
   Error = 'error',
+  Provider = 'provider',
 }
 
 export enum EWakeStage {
@@ -21,6 +22,8 @@ export type WakeFailureReport = {
   lastStatus: number | undefined
   lastCode: string | undefined
   error: string
+  sandboxReason?: string | undefined
+  readStartedAt?: string | undefined
 }
 
 export class WakeFailedError extends SandboxUnavailableError {

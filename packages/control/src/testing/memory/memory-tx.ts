@@ -103,6 +103,7 @@ import { lastTurnOf, sessionBucketCountsIn, sessionDigestsIn } from './memory-di
 import { podPeersPlacedIn, podSessionsPlacedIn } from './memory-peers'
 import { clearPodParkIn, failPodParkIn, parkPodIn } from './memory-pod-park'
 import {
+  clearSandboxStatusReasonIn,
   clearTitleFromIn,
   createSessionIn,
   listSessionsIn,
@@ -171,6 +172,12 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     if (sessionId === null) return false
     this.pending.push({ sessionId })
     return true
+  }
+
+  async clearSandboxStatusReason(params: Parameters<ControlTx['clearSandboxStatusReason']>[0]) {
+    const changed = clearSandboxStatusReasonIn({ state: this.state, ...params })
+    if (changed) this.pending.push({ sessionId: params.sessionId })
+    return changed
   }
 
   async parkPod(params: Parameters<ControlTx['parkPod']>[0]) {

@@ -61,6 +61,7 @@ const seedSnapshot = async (args: {
       durable: window.durable,
       commandLog: window.commandLog,
       throughSeq: args.throughSeq,
+      completeFrom: 1,
     },
   })
   return window
@@ -172,24 +173,15 @@ describe('the session follower over the local log', () => {
     expect(await log.listSessions()).toEqual([])
   })
 
-  it('pages older visible events out of the log on demand', async () => {
+  it('paints the whole cached log on restore', async () => {
     const log = memorySessionLog()
-    const events = mintUserEvents({ count: 30 })
-    await seedSnapshot({ log, events, throughSeq: 30 })
-    const clock = createFakeScheduler()
-    const follower = createSessionFollower({
-      sessionId: SESSION,
-      log,
-      scheduler: clock.scheduler,
-      onResnap: () => undefined,
-      renderLimit: 10,
-    })
+    const events = mintUserEvents({ count: 300 })
+    await seedSnapshot({ log, events, throughSeq: 300 })
+    const { follower } = setup(log)
+
     await follower.hydrated
-    expect(seqsOf(follower)).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29, 30])
 
-    expect(await follower.loadOlder()).toBe(20)
-    expect(seqsOf(follower)[0]).toBe(1)
-
+    expect(seqsOf(follower)).toHaveLength(300)
     expect(await follower.loadOlder()).toBe(0)
   })
 
@@ -200,7 +192,7 @@ describe('the session follower over the local log', () => {
     expect(await follower.loadOlder()).toBe(0)
   })
 
-  it('evicts another session once and stores the page when the log runs out of room', async () => {
+  it('keeps other sessions when the log runs out of room', async () => {
     const inner = memorySessionLog()
     let failures = 1
     const log: SessionLog = {
@@ -226,6 +218,7 @@ describe('the session follower over the local log', () => {
         durable: [],
         commandLog: [],
         throughSeq: 1,
+        completeFrom: 1,
       },
     })
     const { follower } = setup(log)
@@ -235,7 +228,7 @@ describe('the session follower over the local log', () => {
     follower.handleMessage(eventsMessage({ id: 's1', events, live: true }))
     await settle()
 
-    expect(await inner.listSessions()).toEqual([SESSION])
+    expect(await inner.listSessions()).toEqual([SESSION, 'other'].sort())
     expect(
       (await inner.readTail({ sessionId: SESSION, count: 10 })).map((event) => event.seq),
     ).toEqual([1, 2])

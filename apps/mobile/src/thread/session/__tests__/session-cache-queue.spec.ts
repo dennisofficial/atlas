@@ -27,7 +27,7 @@ describe('the queued session log', () => {
       )
     const log = queuedSessionLog({
       ...memorySessionLog(),
-      appendPage: ({ head }) => slow(head.seq),
+      appendPage: ({ head }) => slow(head?.seq ?? 0),
     } satisfies SessionLog)
 
     await Promise.all([
@@ -66,9 +66,10 @@ describe('the queued session log', () => {
       },
     })
 
-    expect(await restoredWindowResultOf({ log, sessionId: 's1', renderLimit: 10 })).toEqual({
+    expect(await restoredWindowResultOf({ log, sessionId: 's1' })).toEqual({
       outcome: EStreamCacheOutcome.Failed,
       window: undefined,
+      completeFrom: undefined,
     })
   })
 

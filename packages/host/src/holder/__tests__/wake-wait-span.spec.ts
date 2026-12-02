@@ -40,6 +40,7 @@ const watch: SandboxWakeWatch = {
   instanceId: async () => 'inst-1',
   sleptForMs: async () => undefined,
   lastWake: () => ELastWake.Pending,
+  wakeStartedAtMs: () => undefined,
 }
 
 const waitOn = (args: { gate: WorkspaceGate; trace: RecordingTracer; signal?: AbortSignal }) => ({

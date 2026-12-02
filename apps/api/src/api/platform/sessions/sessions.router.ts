@@ -100,6 +100,7 @@ import {
   type SessionWithdrawOutput,
 } from '@dltech/atlas-protocol'
 import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session/session.middleware'
+import { meta } from '../../../_module/trpc/procedure-meta'
 import { ChangesService } from './changes.service'
 import { commandCatalogue } from './command-registry'
 import { PodMetricsService } from './pod-metrics.service'
@@ -162,7 +163,11 @@ export class SessionsRouter {
     return this.sessions.markRead({ userId: ctx.auth.userId, ...input })
   }
 
-  @Query({ input: sessionEventsInputSchema, output: sessionEventsOutputSchema })
+  @Query({
+    input: sessionEventsInputSchema,
+    output: sessionEventsOutputSchema,
+    meta: meta({ throttle: { limit: 600, ttlMs: 60_000 } }),
+  })
   events(
     @Input() input: SessionEventsInput,
     @Ctx() ctx: SessionTrpcCtx,

@@ -21,7 +21,7 @@ import { useSessionPaneValue } from '../panel/pane-value'
 import { PathLabel } from './context-file-view'
 
 const textOf = (loaded: ReturnType<typeof useWorkspaceFile>): string | undefined =>
-  loaded.state === 'ready' && loaded.file.type !== 'refused' ? loaded.file.content : undefined
+  loaded.state === 'ready' && loaded.file.type === 'text' ? loaded.file.content : undefined
 
 export function WorkspaceFileView(props: {
   sessionId: string

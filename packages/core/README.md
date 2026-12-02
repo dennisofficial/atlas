@@ -177,7 +177,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `contextFilePathOf({directory, relativePath})`: resolve a name under the context folder, or the reason to refuse it: absolute, `.`, `..`, an empty segment, or more than 200 characters.
 - `spawnFilesRefusalOf(files)`: the reason a payload is unusable, or `null`: a bad path, content that is not base64, or a file over the limits.
 - `SPAWN_FILES_MAX_COUNT` (32), `SPAWN_FILE_MAX_BYTES` (2 MB), `SPAWN_FILES_MAX_BYTES` (4 MB), `ATLAS_CONTEXT_DIR_ENV`: the limits and the folder variable.
-- `attachedFilesLineOf(files)`, `spawnBriefOf({brief, files})`: the line that names the attached paths. `contextFileKindOf({path, head})`, `contextMediaKindOf(path)`, `contextMimeOf(path)`, `EContextFileKind`: whether a context file is text, an image, bytes, video or audio, and its media type. A mirrored file has no size limit.
+- `attachedFilesLineOf(files)`, `spawnBriefOf({brief, files})`: the line that names the attached paths. `contextFileKindOf({path, head})`, `contextMediaKindOf(path)` (a `ContextMediaKind`, or null), `contextMimeOf(path)`, `EContextFileKind`: whether a context file is text, an image, bytes, video or audio, and its media type. A mirrored file has no size limit.
 
 ### Resolve a link between viewed files
 

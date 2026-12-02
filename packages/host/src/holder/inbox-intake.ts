@@ -16,17 +16,23 @@ import type { AgentIntake, PendingDrain } from '@dltech/atlas-agent'
 
 import {
   boundaryOpenOf,
+  consumeQuietly,
   runLoggedCommands,
   turnOpenOf,
   type CommandGlue,
 } from './command-intake-glue'
 import { CommandIntake, isCommandKind } from './command-intake'
 import { EIntakeScope, intakeThreadOf, skipsInChildScope } from './intake-scope'
-import { fetchInboxEntries, INBOX_INTAKE_MAX_PAGES, isResizeEntry } from './held-inbox'
+import {
+  fetchInboxEntries,
+  INBOX_INTAKE_MAX_PAGES,
+  isResizeEntry,
+  isWakeRetryEntry,
+} from './held-inbox'
 import { drainEntries } from './intake-entries'
 import { commandIntakeOf, type InboxIntakeArgs } from './inbox-intake-args'
 import { runIntakeCommands } from './inbox-run-commands'
-import { loggedDrainablesOf, skillsForPassOf } from './logged-drainables'
+import { consumedInboxIdsOf, loggedDrainablesOf, skillsForPassOf } from './logged-drainables'
 import { drainLoggedNotices, releaseNothingDraft, type DraftRelease } from './notice-drain'
 import { recoverUnfinishedCommands } from './recover-unfinished-commands'
 import {
@@ -105,6 +111,20 @@ export class InboxIntake implements AgentIntake {
         appendDrafts: this.append,
         release: this.releaseOf(),
       })
+    })
+  }
+
+  async settleWakeRetries(entries: readonly InboxEntry[]): Promise<void> {
+    const retries = entries.filter(isWakeRetryEntry)
+    if (retries.length === 0) return
+    await this.serial(async () => {
+      await this.args.record.eventCache().ready()
+      const glue = this.commandGlue()
+      const consumed = consumedInboxIdsOf(this.events())
+      for (const entry of retries) {
+        if (consumed.has(entry.inboxId)) continue
+        await consumeQuietly({ ...glue, entry })
+      }
     })
   }
 

@@ -24,6 +24,7 @@ import {
   isNoticeEntry,
   isStop,
   isQuietNotice,
+  isWakeRetryEntry,
   readFullInbox,
   understandsCommand,
   waitingInputIdsOf,
@@ -79,7 +80,10 @@ export const drainNeedsHolder = async (args: {
     const messagePending =
       actionable.some(
         (entry) =>
-          !isQuietNotice(entry) && !isCommandEntry(entry) && !(repairHeld && isNoticeEntry(entry)),
+          !isQuietNotice(entry) &&
+          !isCommandEntry(entry) &&
+          !isWakeRetryEntry(entry) &&
+          !(repairHeld && isNoticeEntry(entry)),
       ) ||
       waitingInputIdsOf({
         ids: logIds.filter((id) => !noticeIds.has(id)),
@@ -105,6 +109,7 @@ export const drainNeedsHolder = async (args: {
       bookkeepingPending: actionable.some(isBookkeepingEntry),
       workspace: workspace.state,
       retryPending: workspace.retryPending,
+      wakeRetryPending: actionable.some(isWakeRetryEntry),
     })
   } catch {
     return true

@@ -51,10 +51,11 @@ a thread's event log.
 - `messagePeer({ ..., attachments? })` posts canonical `Attachment` references into the peer's inbox message, and `reportToSpawner({ ..., attachments? })` into the spawner's `agent-reported` notice. The files a message carries therefore reach the receiver from durable storage, not from the sender's sandbox.
 - `sessionsOf({ sessionId, allProjects?, includeArchived? })`: the roster a session lists, up to 100 digests with views, newest first. It holds only the caller's project unless `allProjects` is true or the caller has no project, and leaves archived sessions out when `includeArchived` is false (the default is true). It returns the caller's `projectId` and `projectNames`, every project the user owns by name.
 - `spawnPeer({ ..., projectId? })` creates the session in the spawner's project, or in `projectId` when the spawner's user owns that project; any other project is refused.
-- `setSandboxInstanceId`, `setSandboxStatus`, `recordPodDesired`, `recordPodApplied`,
-  `recordPodDisk`, `recordPodFailed`, `recordPodWaiting`, `parkPod`, `failPodPark`,
-  `clearPodPark`. `claimPodWait` takes one recorded wait. `cancelPodWait` reverts a resize that
-  waits for the pod to go idle; both return false if none.
+- `setSandboxInstanceId`, `setSandboxStatus`, `clearSandboxStatusReason`, `recordPodDesired`,
+  `recordPodApplied`, `recordPodDisk`, `recordPodFailed`, `recordPodWaiting`, `parkPod`,
+  `failPodPark`, `clearPodPark`. `clearSandboxStatusReason` drops the reason a failed start
+  recorded, so the pod reads as starting again. `claimPodWait` takes one recorded wait.
+  `cancelPodWait` reverts a resize that waits for the pod to go idle; both return false if none.
 
 ### Append to the thread record
 

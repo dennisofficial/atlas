@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ERunFailureKind, recordEventSchema, type RecordEventBody } from '@dltech/atlas-core'
 
-import { RENDER_LIMIT } from '../session-window'
 import { answersOf, windowOf } from './retention-answers'
 import { EPISODES, logOf } from './retention-log-fixture'
 import { mintEvents } from './support'
@@ -34,10 +33,11 @@ describe('a retained tail answers like the whole log', () => {
     expect(answersOf(windowOf({ events, pageSize: events.length }).foldable)).toEqual(whole)
   })
 
-  it('keeps the tail small', () => {
+  it('keeps every visible event', () => {
     const window = windowOf({ events, pageSize: 37 })
-    expect(window.events.length).toBeLessThanOrEqual(RENDER_LIMIT)
-    expect(window.durable.length).toBeLessThan(200)
+    const whole = windowOf({ events, pageSize: events.length })
+    expect(window.events).toEqual(whole.events)
+    expect(window.events.length).toBeGreaterThan(200)
   })
 
   it('keeps the same durable and foldable at every page size', () => {

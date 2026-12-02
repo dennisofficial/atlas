@@ -4,6 +4,7 @@ import {
   chainEvents,
   EInputConsumed,
   ESandboxWakeOutcome,
+  INBOX_KIND_WAKE_RETRY,
   toRunId,
   toThreadId,
   type RecordEvent,
@@ -20,6 +21,7 @@ const WATCH = {
   instanceId: async () => 'inst-1',
   sleptForMs: async () => undefined,
   lastWake: () => ELastWake.Failed,
+  wakeStartedAtMs: () => undefined,
 }
 
 const seedHistory = async (args: {
@@ -92,6 +94,89 @@ const holdAtFailedWake = async (args: { rig: HolderRig; failed: number }): Promi
   await args.rig.flush()
   await args.rig.flush()
 }
+
+describe('a retry of an exhausted provider wake', () => {
+  it('starts exactly one new provider attempt while a panel holds the session', async () => {
+    let up = false
+    const { rig, calls } = await heldRig({ wake: async () => (up ? { ok: true } : FAILED) })
+    rig.bus.deliverPanelHold({ sessionId: SESSION, ttlMs: 600_000 })
+    await holdAtFailedWake({ rig, failed: 1 })
+    const held = calls.prepares
+
+    up = true
+    const retry = await rig.plane.post({
+      sessionId: SESSION,
+      kind: INBOX_KIND_WAKE_RETRY,
+      payload: '{}',
+    })
+    await rig.wake()
+
+    expect(await flushUntil({ check: () => calls.prepares > held, attempts: 200 })).toBe(true)
+    const consumed = await flushUntil({
+      check: async () =>
+        (await eventsOf(rig)).some(
+          (event) => event.type === 'input-consumed' && event.inboxId === retry.inboxId,
+        ),
+      attempts: 200,
+    })
+
+    expect(consumed).toBe(true)
+    expect(calls.prepares).toBe(held + 1)
+    expect(calls.runtimes).toBe(1)
+    expect(await countOf({ rig, type: 'turn-started' })).toBe(1)
+    expect(await countOf({ rig, type: 'user-said' })).toBe(1)
+    expect(await failedWakesOf(rig)).toBe(1)
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      rig.clock.advance(1_000)
+      await rig.flush()
+    }
+
+    expect(calls.prepares).toBe(held + 1)
+    expect(await countOf({ rig, type: 'turn-started' })).toBe(1)
+    rig.holder.discard()
+  }, 15_000)
+
+  it('re-prepares once for a fresh holder that finds the retry in the inbox', async () => {
+    const calls = { prepares: 0 }
+    const rig = await makeRig({
+      sandboxWake: WATCH,
+      sweepMs: 1_000,
+      prepare: async (): Promise<PrepareResult> => {
+        calls.prepares += 1
+        return { ok: true }
+      },
+    })
+    await seedSession(rig)
+    await seedHistory({ rig, bodies: [{ type: 'workspace-prepared' }], wantsHolder: true })
+    const retry = await rig.plane.post({
+      sessionId: SESSION,
+      kind: INBOX_KIND_WAKE_RETRY,
+      payload: '{}',
+    })
+    await rig.holder.start()
+    await rig.wake()
+
+    expect(await flushUntil({ check: () => calls.prepares === 1, attempts: 200 })).toBe(true)
+    const consumed = await flushUntil({
+      check: async () =>
+        (await eventsOf(rig)).some(
+          (event) => event.type === 'input-consumed' && event.inboxId === retry.inboxId,
+        ),
+      attempts: 200,
+    })
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      rig.clock.advance(1_000)
+      await rig.flush()
+    }
+
+    expect(consumed).toBe(true)
+    expect(calls.prepares).toBe(1)
+    expect(await countOf({ rig, type: 'turn-started' })).toBe(0)
+    rig.holder.discard()
+  }, 15_000)
+})
 
 describe('an exhausted wake on a prepared session', () => {
   it('arms the sandbox once for the same input and never again on reconcile or sweep', async () => {

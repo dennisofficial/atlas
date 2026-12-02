@@ -595,6 +595,35 @@ describe('pod memory signals', () => {
   })
 })
 
+describe('pod section on a failed start', () => {
+  const FAILED: Partial<PodSectionProps> = {
+    state: EPodState.Failed,
+    powerFailure: 'The operation timed out before the instance was ready. Your files are safe.',
+  }
+
+  it('names Agent37 as the cause and repeats the provider message with the files safe', () => {
+    const html = htmlOf(FAILED)
+    expect(html).toContain('start this pod')
+    expect(html).toContain(
+      'The operation timed out before the instance was ready. Your files are safe.',
+    )
+    expect(html).not.toContain('Starting…')
+  })
+
+  it('offers an enabled Retry', () => {
+    const retry = controlOf({ html: htmlOf(FAILED), label: 'Retry' })
+    expect(retry).not.toMatch(/disabled=""/)
+    expect(retry).toContain('lucide-play')
+  })
+
+  it('reads Starting while the retry runs', () => {
+    const html = htmlOf({ ...FAILED, starting: true })
+    expect(html).toContain('Starting…')
+    expect(html).toContain('aria-label="Starting pod"')
+    expect(html).not.toContain('aria-label="Retry"')
+  })
+})
+
 describe('pod size menu', () => {
   beforeAll(() => {
     GlobalRegistrator.register()

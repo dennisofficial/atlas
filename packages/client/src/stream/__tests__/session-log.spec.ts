@@ -23,6 +23,7 @@ const snapshotAt = (args: { throughSeq: number; cursorSeq?: number | undefined }
   durable: [],
   commandLog: [],
   throughSeq: args.throughSeq,
+  completeFrom: 1,
 })
 
 describe('the in-memory session log', () => {

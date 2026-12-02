@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'bun:test'
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 
+import { createIndexedDbSessionLog } from '../indexed-db-session-log'
+import type { IdbFactory, IdbKeyRangeFactory } from '../indexed-db-types'
 import { memorySessionLog } from '../session-log'
 import { createSessionLogWriter } from '../session-log-writer'
 import { applyPage, EMPTY_WINDOW } from '../session-window'
-import { headOf, mintUserEvents, settle } from './support'
+import { headOf, mintEvents, mintUserEvents, settle, userSaid } from './support'
 
 const SESSION = 'session-1'
 const events = mintUserEvents({ count: 1 })
@@ -46,12 +49,12 @@ describe('session log writer health', () => {
         },
       },
     })
-    writer.save(window)
+    writer.save({ window, completeFrom: 1 })
     await settle()
     await settle()
 
     expect(writer.takeHealth()).toEqual({ writeFailures: 2, degraded: true })
-    writer.save(window)
+    writer.save({ window, completeFrom: 1 })
     await settle()
     expect(attempts).toBe(2)
     expect(writer.takeHealth()).toEqual({ writeFailures: 0, degraded: true })
@@ -93,7 +96,7 @@ describe('session log writer eviction', () => {
     expect([...(await log.listSessions())].sort()).toEqual(['other', SESSION])
   })
 
-  it("frees other sessions' logs when the store is out of quota", async () => {
+  it("keeps other sessions' logs when the store is out of quota", async () => {
     const { log, failing } = failingOnce(quotaError())
     await log.appendPage({ sessionId: 'other', events, head })
     const writer = createSessionLogWriter({ sessionId: SESSION, log: failing })
@@ -102,7 +105,10 @@ describe('session log writer eviction', () => {
     await settle()
     await settle()
 
-    expect(await log.listSessions()).toEqual([SESSION])
+    expect([...(await log.listSessions())].sort()).toEqual(['other', SESSION])
+    expect(
+      (await log.readTail({ sessionId: SESSION, count: 10 })).map((event) => event.seq),
+    ).toEqual([1])
   })
 
   it('reports a closed writer failure on the next writer that shares the tally', async () => {
@@ -121,5 +127,72 @@ describe('session log writer eviction', () => {
 
     expect(next.takeHealth()).toEqual({ writeFailures: 1, degraded: false })
     expect(closed.takeHealth()).toEqual({ writeFailures: 0, degraded: false })
+  })
+})
+
+const indexedLog = () =>
+  createIndexedDbSessionLog({
+    factory: new IDBFactory() as unknown as IdbFactory,
+    keyRanges: IDBKeyRange as unknown as IdbKeyRangeFactory,
+  })
+
+const replacementOf = (count: number, prefix: string) =>
+  mintEvents({
+    bodies: Array.from({ length: count }, (_, index) => userSaid(`${prefix}${index}`)),
+  })
+
+const drain = async (): Promise<void> => {
+  for (let turn = 0; turn < 4; turn += 1) {
+    await new Promise<void>((done) => setTimeout(done, 0))
+  }
+}
+
+const appendAndSave = async (args: {
+  writer: ReturnType<typeof createSessionLogWriter>
+  events: ReturnType<typeof mintUserEvents>
+}) => {
+  args.writer.append({ events: args.events, head: headOf(args.events) })
+  await drain()
+  args.writer.save({
+    window: applyPage({
+      window: EMPTY_WINDOW,
+      page: { events: args.events, head: headOf(args.events) },
+    }),
+    completeFrom: 1,
+  })
+  await drain()
+}
+
+describe('the session log writer head', () => {
+  it('starts a fresh head when a dropped log is replaced by a shorter one', async () => {
+    const log = indexedLog()
+    const writer = createSessionLogWriter({ sessionId: SESSION, log })
+
+    await appendAndSave({ writer, events: mintUserEvents({ count: 100 }) })
+    writer.drop()
+    await drain()
+
+    const replacement = replacementOf(20, 'r')
+    await appendAndSave({ writer, events: replacement })
+
+    const snapshot = await log.loadSnapshot(SESSION)
+    expect(snapshot?.cursor).toEqual(headOf(replacement))
+    expect(
+      await log.readRange({ sessionId: SESSION, fromSeq: 1, toSeq: snapshot?.cursor?.seq ?? 0 }),
+    ).toHaveLength(20)
+  })
+
+  it('keeps the replacement head when a forked log keeps the same length', async () => {
+    const log = indexedLog()
+    const writer = createSessionLogWriter({ sessionId: SESSION, log })
+
+    await appendAndSave({ writer, events: mintUserEvents({ count: 100 }) })
+    writer.drop()
+    await drain()
+
+    const replacement = replacementOf(100, 'r')
+    await appendAndSave({ writer, events: replacement })
+
+    expect((await log.loadSnapshot(SESSION))?.cursor).toEqual(headOf(replacement))
   })
 })

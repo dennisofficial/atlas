@@ -377,6 +377,7 @@ export interface ControlTx {
     reason?: string | undefined
     at: string
   }): Promise<boolean>
+  clearSandboxStatusReason(params: { sessionId: string }): Promise<boolean>
   parkPod(params: { sessionId: string; at: string }): Promise<{ parkedAt: string }>
   failPodPark(params: { sessionId: string; parkedAt: string; error: string }): Promise<boolean>
   clearPodPark(params: { sessionId: string }): Promise<boolean>

@@ -14,7 +14,10 @@ const STATE_TEXT: Record<EPodState, string> = {
   [EPodState.Resuming]: 'Starting…',
   [EPodState.Parked]: 'Sleeping',
   [EPodState.Stopped]: 'Stopped',
+  [EPodState.Failed]: 'Failed',
 }
+
+export const POD_START_FAILED_TITLE = "Agent37 couldn't start this pod"
 
 function wakingOf(state: EPodState): boolean {
   return state === EPodState.Starting || state === EPodState.Resuming
@@ -36,7 +39,9 @@ function stateTextOf({
   if (waiting) return 'Waiting for idle…'
   if (resizing) return 'Resizing…'
   if (stopping) return 'Stopping…'
-  return starting ? 'Starting…' : STATE_TEXT[state]
+  if (starting) return 'Starting…'
+  if (state === EPodState.Failed) return POD_START_FAILED_TITLE
+  return STATE_TEXT[state]
 }
 
 function powerLabelOf({
@@ -57,6 +62,7 @@ function powerLabelOf({
   if (stopping) return 'Stopping pod'
   if (starting) return 'Starting pod'
   if (wakingOf(state)) return 'Starting pod'
+  if (state === EPodState.Failed) return 'Retry'
   return state === EPodState.Running ? 'Stop pod' : 'Start pod'
 }
 
@@ -119,7 +125,13 @@ export function PodSectionHeader({
             <TooltipContent>{label}</TooltipContent>
           </Tooltip>
         </span>
-        <span className="truncate text-[13px] leading-4">
+        <span
+          className={
+            state === EPodState.Failed
+              ? 'min-w-0 text-[13px] leading-4'
+              : 'truncate text-[13px] leading-4'
+          }
+        >
           {stateTextOf({ state, starting, stopping, resizing, waiting })}
         </span>
       </span>

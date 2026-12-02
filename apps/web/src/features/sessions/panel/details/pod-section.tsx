@@ -49,6 +49,7 @@ const UI_POD_STATE: Record<EPodState, EUiPodState> = {
   [EPodState.Resuming]: EUiPodState.Resuming,
   [EPodState.Parked]: EUiPodState.Parked,
   [EPodState.Stopped]: EUiPodState.Stopped,
+  [EPodState.Failed]: EUiPodState.Failed,
 }
 
 const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
@@ -86,6 +87,7 @@ const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
       props.power.state.phase === 'sleeping' || props.powerPhase === EPodPowerPhase.Stopping,
     starting: props.power.state.phase === 'waking' || props.powerPhase === EPodPowerPhase.Starting,
     powerError: props.powerError,
+    powerFailure: props.powerFailure,
     message: props.power.message,
     confirmAction: props.power.state.phase === 'confirm' ? EPodAction.Stop : undefined,
     onStart: props.onStart,

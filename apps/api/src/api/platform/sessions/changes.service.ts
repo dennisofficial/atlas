@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { ChangeContentStore, ControlPlane } from '@dltech/atlas-control'
+import { contextMediaKindOf, contextMimeOf } from '@dltech/atlas-core'
 import {
   EChangeSide,
   type SessionChangeContentOutput,
@@ -59,7 +60,11 @@ export class ChangesService {
     if (file === undefined) throw new NotFoundException('changed file not found')
     const hash = args.side === EChangeSide.Base ? file.baseHash : file.currentHash
     if (hash === null) throw new NotFoundException('this side has no content')
-    const url = await this.changeStore.presignGet({ hash, ttlMs: CHANGE_CONTENT_TTL_MS })
+    const url = await this.changeStore.presignGet({
+      hash,
+      ttlMs: CHANGE_CONTENT_TTL_MS,
+      ...(contextMediaKindOf(args.path) === null ? {} : { contentType: contextMimeOf(args.path) }),
+    })
     const size =
       args.side === EChangeSide.Current && file.size !== null
         ? file.size
