@@ -10,6 +10,7 @@ import { DETAILS_BUTTON_LABEL } from '../../navigation/details-button'
 import { panelBesidePaneOf } from '../../sessions/drawer-layout'
 import { useSessionsDrawer } from '../../sessions/sessions-drawer-state'
 import { SessionTitle } from '../components/session-title'
+import { SessionTitleGlass } from '../components/session-title-glass'
 import { nativeSessionHeaderOptionsOf } from './native-session-header-options'
 import type { SessionHeader } from './session-header'
 
@@ -30,7 +31,7 @@ export const useSessionHeaderOptions = ({
   if (Platform.OS === 'ios')
     return nativeSessionHeaderOptionsOf({
       title: header.title,
-      renderTitle,
+      renderTitle: () => <SessionTitleGlass header={header} />,
       onSessionsPress: handleSessionsPress,
       details,
     })

@@ -70,7 +70,7 @@ width overstates the room in every pose.
 - A `custom` item cannot be squeezed by UIKit (react-native-screens gives it required compression
   resistance), so an item that is too wide moves to the "…" menu, where a custom view shows
   nothing. That is why the cap must never exceed the room.
-- The session screen does not measure at all. It asks for its title in UIKit's title slot (`nativeSessionHeaderOptionsOf`, `apps/mobile/src/thread/session/native-session-header-options.ts`) and lets UIKit centre and size it, with Sessions (`sidebar.left`) and Details (`info.circle`) as native SF Symbol button items. The title carries its branch or pull request line and link inside that native view. Whether UIKit places this title well on the Duo is not verified on a device yet.
+- The session screen does not measure at all. It asks for its title in UIKit's title slot (`nativeSessionHeaderOptionsOf`, `apps/mobile/src/thread/session/native-session-header-options.ts`) and lets UIKit centre and size it, with Sessions (`sidebar.left`) and Details (`info.circle`) as native SF Symbol button items. The title carries its branch or pull request line and link inside that native view. UIKit sizes the title box; the pill drawn inside that box is our `GlassSurface` (`apps/mobile/src/thread/components/session-title-glass.tsx`), not the bar's own background. Whether UIKit places this title well on the Duo is not verified on a device yet.
 
 ## Measuring a new case
 
