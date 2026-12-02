@@ -1053,7 +1053,7 @@ describe('InboxIntake outside a turn', () => {
 
 const reportBodyOf = () => ({
   type: 'agent-reported' as const,
-  agentId: 'agent-1',
+  agentId: toThreadId('agent-1'),
   agentType: 'explore',
   intent: 'find the callers',
   prose: 'found the callers',

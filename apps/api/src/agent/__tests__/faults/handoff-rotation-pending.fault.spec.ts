@@ -8,7 +8,7 @@ import { describeHandoff, waitUntil, type HandoffContext } from '../../testing/h
 
 const RUN = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
 const PROMPT = `ROTATION-PENDING-${RUN} start one sub-agent and answer`
-const BRIEF = `ROTATION-PENDING-BRIEF-${RUN} work until the gate opens`
+const BRIEF = `ROTATION-PENDING-BRIEF-${RUN} report to the parent`
 const CHILD_REPORT = `ROTATION-PENDING-REPORT-${RUN} the sub-agent finished`
 const PARENT_TEXT = `ROTATION-PENDING-PARENT-${RUN} waiting for the sub-agent`
 const PARENT_AFTER = `ROTATION-PENDING-AFTER-${RUN} read the report in the fresh context`
@@ -20,9 +20,21 @@ const WINDOW = 1_000
 const USAGE = { inputTokens: 950, outputTokens: 10 }
 const FRESH_USAGE = { inputTokens: 40, outputTokens: 10 }
 const GATE = 'child-go'
-const NEVER = '/nonexistent/rotation-pending-never-opens'
 
 const KNOBS: HostKnobs = { plugins: true, scriptedContextWindow: WINDOW }
+
+const childReports = () => [
+  {
+    calls: [
+      {
+        callId: REPORT_CALL_ID,
+        name: 'send_message',
+        input: { to: 'parent', text: CHILD_REPORT },
+      },
+    ],
+  },
+  { text: 'reported' },
+]
 
 const rowsOf = async (ctx: HandoffContext): Promise<RecordEvent[]> =>
   (await ctx.record()).map((row) => row.event as RecordEvent)
@@ -57,27 +69,16 @@ describeHandoff({
   podRestart: 'survives',
   knobs: KNOBS,
 
-  takeOverScripts({ sessionId, ctx }) {
+  takeOverScripts({ sessionId }) {
     return {
       [`${sessionId}#${HANDOFF_NEEDLE}@host-b`]: [{ text: HANDOFF_BRIEF }],
-      [`${sessionId}#${BRIEF}@host-b`]: [
-        { gateFile: ctx.path(GATE), text: 'the gate opened' },
-        {
-          calls: [
-            {
-              callId: REPORT_CALL_ID,
-              name: 'send_message',
-              input: { to: 'parent', text: CHILD_REPORT },
-            },
-          ],
-        },
-        { text: 'reported' },
-      ],
+      [`${sessionId}#${BRIEF}@host-b`]: childReports(),
       [`${sessionId}#${CHILD_REPORT}@host-b`]: [{ text: PARENT_AFTER, usage: FRESH_USAGE }],
     }
   },
 
   async start(ctx): Promise<HostProcess> {
+    KNOBS.pluginToolGate = { tool: 'send_message', waitFor: ctx.path(GATE), phase: 'before' }
     const hostA = await ctx.rig.spawnHost({
       label: 'host-a',
       daemonUrl: ctx.daemon.url,
@@ -97,7 +98,7 @@ describeHandoff({
           },
           { text: PARENT_TEXT },
         ],
-        [`${ctx.sessionId}#${BRIEF}@host-a`]: [{ gateFile: NEVER, text: 'never' }],
+        [`${ctx.sessionId}#${BRIEF}@host-a`]: childReports(),
       },
     })
     await ctx.rig.claim({ sessionId: ctx.sessionId, label: 'host-a', timeoutMs: 30_000 })
