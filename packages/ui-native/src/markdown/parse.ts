@@ -1,4 +1,4 @@
-import { FENCE, closesFence, extractDefinitions } from './definitions'
+import { FENCE, MATH_FENCE, closesFence, closesMath, extractDefinitions } from './definitions'
 import { type MdSpan, type SourcePredicate } from './inline'
 import { EMdBlock, type IMdListItem, type MdBlock } from './md-block'
 import {
@@ -17,8 +17,6 @@ const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/
 const QUOTE = /^ {0,3}>\s?(.*)$/
 const ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/
 const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
-const MATH = /^ {0,3}\$\$(.*)$/
-const MATH_CLOSE = /^(.*?)\$\$\s*$/
 const MAX_QUOTE_DEPTH = 8
 const MAX_LIST_DEPTH = 3
 
@@ -45,20 +43,15 @@ const readFence = ({ lines, start }: IReadArgs): IRead | null => {
 
 const readMath = ({ lines, start }: IReadArgs): IRead | null => {
   const line = lineGetter(lines)
-  const open = MATH.exec(line(start))
+  const open = MATH_FENCE.exec(line(start))
   if (!open) return null
-  const single = MATH_CLOSE.exec(open[1] ?? '')
-  const inline = (single?.[1] ?? '').trim()
-  if (inline !== '') return { block: { type: EMdBlock.Math, value: inline }, next: start + 1 }
+  const fence = open[1] ?? '$$'
   const body: string[] = []
   let index = start + 1
   while (index < lines.length) {
-    const close = MATH_CLOSE.exec(line(index))
-    if (close) {
-      body.push(close[1] ?? '')
+    if (closesMath({ line: line(index), fence })) {
       const value = body.join('\n').trim()
-      if (value === '') return null
-      return { block: { type: EMdBlock.Math, value }, next: index + 1 }
+      return value === '' ? null : { block: { type: EMdBlock.Math, value }, next: index + 1 }
     }
     body.push(line(index))
     index++
@@ -208,7 +201,7 @@ const startsBlock = ({ lines, index }: { lines: string[]; index: number }) => {
   const interruptsParagraph = item !== null && (!/^\d/.test(token) || /^1[.)]$/.test(token))
   return (
     FENCE.test(current) ||
-    MATH.test(current) ||
+    MATH_FENCE.test(current) ||
     HEADING.test(current) ||
     RULE.test(current) ||
     QUOTE.test(current) ||

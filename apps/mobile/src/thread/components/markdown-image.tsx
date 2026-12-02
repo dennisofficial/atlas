@@ -2,23 +2,31 @@ import { ETextRole, ETextTone, Spinner, Text, useTheme, withAlpha } from '@dltec
 import { radius } from '@dltech/atlas-ui/tokens'
 import { Image, type ImageLoadEventData } from 'expo-image'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native'
 
-import { useContentWidth } from '../../layout/use-content-width'
 import { openPhoto } from '../photos/open-photo'
-import { IMAGE_PLACEHOLDER_RATIO, type IImageFrame, imageFrameOf } from './markdown-image-frame'
+import { type IImageFrame, imageFrameOf } from './markdown-image-frame'
 
 export const MarkdownImage = ({ source, alt }: { source: string; alt: string }) => {
   const theme = useTheme()
-  const contentWidth = useContentWidth()
+  const [boxWidth, setBoxWidth] = useState(0)
   const [natural, setNatural] = useState<IImageFrame | null>(null)
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const label = alt.trim() === '' ? 'Image' : alt
   const frame =
-    natural === null
-      ? { width: contentWidth, height: Math.round(contentWidth * IMAGE_PLACEHOLDER_RATIO) }
-      : imageFrameOf({ width: natural.width, height: natural.height, contentWidth })
+    boxWidth === 0
+      ? null
+      : imageFrameOf({
+          width: natural?.width ?? 0,
+          height: natural?.height ?? 0,
+          contentWidth: boxWidth,
+        })
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const width = Math.round(event.nativeEvent.layout.width)
+    if (width > 0) setBoxWidth(width)
+  }
 
   const handleLoad = (event: ImageLoadEventData) => {
     setLoaded(true)
@@ -38,30 +46,34 @@ export const MarkdownImage = ({ source, alt }: { source: string; alt: string }) 
   }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${label}`}
-      onPress={handlePress}
-      style={[
-        styles.frame,
-        frame,
-        { backgroundColor: withAlpha({ color: theme.foreground, alpha: 0.04 }) },
-      ]}
-    >
-      <Image
-        source={{ uri: source }}
-        contentFit="contain"
-        style={styles.picture}
-        onLoad={handleLoad}
-        onError={handleError}
-        accessibilityLabel={label}
-      />
-      {loaded ? null : (
-        <View style={styles.placeholder}>
-          <Spinner color={theme.mutedForeground} size={16} />
-        </View>
+    <View style={styles.measure} onLayout={handleLayout}>
+      {frame === null ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${label}`}
+          onPress={handlePress}
+          style={[
+            styles.frame,
+            frame,
+            { backgroundColor: withAlpha({ color: theme.foreground, alpha: 0.04 }) },
+          ]}
+        >
+          <Image
+            source={{ uri: source }}
+            contentFit="contain"
+            style={styles.picture}
+            onLoad={handleLoad}
+            onError={handleError}
+            accessibilityLabel={label}
+          />
+          {loaded ? null : (
+            <View style={styles.placeholder}>
+              <Spinner color={theme.mutedForeground} size={16} />
+            </View>
+          )}
+        </Pressable>
       )}
-    </Pressable>
+    </View>
   )
 }
 
@@ -69,6 +81,9 @@ const styles = StyleSheet.create({
   frame: {
     borderRadius: radius(1),
     overflow: 'hidden',
+  },
+  measure: {
+    width: '100%',
   },
   picture: {
     height: '100%',

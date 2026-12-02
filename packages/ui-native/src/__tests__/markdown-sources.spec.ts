@@ -146,7 +146,7 @@ describe('math sources', () => {
 
   test('brackets and parentheses inside a formula stay math', () => {
     expect(parseMarkdown('$$\\left[x\\right](y)$$')).toEqual([
-      { type: EMdBlock.Math, value: '\\left[x\\right](y)' },
+      { type: EMdBlock.Paragraph, spans: [{ type: EMdSpan.Math, value: '\\left[x\\right](y)' }] },
     ])
   })
 })

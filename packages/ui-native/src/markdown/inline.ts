@@ -75,6 +75,23 @@ const tryCode = ({ text, index }: IInlineArgs): IInline | null => {
   return null
 }
 
+const tryMath = ({ text, index }: IInlineArgs): IInline | null => {
+  if (text.charAt(index) !== '$' || text.charAt(index + 1) !== '$') return null
+  let cursor = index + 2
+  while (cursor < text.length) {
+    if (text.charAt(cursor) === '\\') {
+      cursor += 2
+      continue
+    }
+    if (text.charAt(cursor) === '$' && text.charAt(cursor + 1) === '$') {
+      const value = text.slice(index + 2, cursor).trim()
+      return value === '' ? null : { spans: [{ type: EMdSpan.Math, value }], next: cursor + 2 }
+    }
+    cursor++
+  }
+  return null
+}
+
 const findClose = ({
   text,
   from,
@@ -106,6 +123,18 @@ const findClose = ({
         isCaptured,
       })
       cursor = code ? code.next : cursor + runLength({ text, index: cursor })
+      continue
+    }
+    if (current === '$' && text.charAt(cursor + 1) === '$') {
+      const math = tryMath({
+        text,
+        index: cursor,
+        depth: 0,
+        inLink: false,
+        definitions,
+        isCaptured,
+      })
+      cursor = math ? math.next : cursor + 2
       continue
     }
     if (current !== char) {
@@ -204,23 +233,6 @@ const tryImage = ({ text, index, inLink, definitions }: IInlineArgs): IInline | 
   const found = destinationAt({ text, labelEnd, label: alt, definitions })
   if (found === null) return null
   return { spans: [{ type: EMdSpan.Image, source: found.target, alt }], next: found.next }
-}
-
-const tryMath = ({ text, index }: IInlineArgs): IInline | null => {
-  if (text.charAt(index) !== '$' || text.charAt(index + 1) !== '$') return null
-  let cursor = index + 2
-  while (cursor < text.length) {
-    if (text.charAt(cursor) === '\\') {
-      cursor += 2
-      continue
-    }
-    if (text.charAt(cursor) === '$' && text.charAt(cursor + 1) === '$') {
-      const value = text.slice(index + 2, cursor).trim()
-      return value === '' ? null : { spans: [{ type: EMdSpan.Math, value }], next: cursor + 2 }
-    }
-    cursor++
-  }
-  return null
 }
 
 const tryAutolink = ({ text, index, inLink }: IInlineArgs): IInline | null => {

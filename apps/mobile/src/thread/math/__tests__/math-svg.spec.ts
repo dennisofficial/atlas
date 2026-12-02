@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { EX_PER_EM, mathSizeOf, mathSvgOf, mathXmlOf } from '../math-svg'
+import { EX_PER_EM, MATH_CACHE_LIMIT, mathSizeOf, mathSvgOf, mathXmlOf } from '../math-svg'
 
 describe('mathSvgOf', () => {
   test('turns LaTeX into an SVG body with its ex size', () => {
@@ -41,6 +41,54 @@ describe('mathSvgOf', () => {
     const display = mathSvgOf({ source: '\\frac{a}{b}', display: true })
     const inline = mathSvgOf({ source: '\\frac{a}{b}', display: false })
     expect(display?.heightEx).toBeGreaterThan(inline?.heightEx ?? 0)
+  })
+
+  test('draws a double-struck letter', () => {
+    const math = mathSvgOf({ source: '\\mathbb{R}', display: false })
+    expect(math?.inner.includes('<path')).toBe(true)
+  })
+
+  test('draws a fraktur letter', () => {
+    const math = mathSvgOf({ source: '\\mathfrak{g}', display: false })
+    expect(math?.inner.includes('<path')).toBe(true)
+  })
+
+  test('draws script, calligraphic and the ell variant', () => {
+    for (const source of ['\\mathscr{F}', '\\mathcal{L}', '\\ell']) {
+      expect(mathSvgOf({ source, display: false })?.inner.includes('<path')).toBe(true)
+    }
+  })
+
+  test('falls back instead of throwing for a range left out to keep the bundle small', () => {
+    expect(mathSvgOf({ source: '\\mathsf{x}', display: false })).toBeNull()
+    expect(mathSvgOf({ source: '\\mathtt{x}', display: false })).toBeNull()
+  })
+
+  test('falls back instead of throwing when a font range is not preloaded', () => {
+    expect(mathSvgOf({ source: '\\text{שלום}', display: false })).toBeNull()
+  })
+})
+
+describe('macro isolation', () => {
+  test('does not carry a definition into the next formula', () => {
+    expect(mathSvgOf({ source: '\\newcommand{\\abc}{y}\\abc', display: false })).not.toBeNull()
+    expect(mathSvgOf({ source: '\\abc', display: false })).toBeNull()
+  })
+
+  test('render order does not change a result', () => {
+    expect(mathSvgOf({ source: '\\zzz', display: false })).toBeNull()
+    expect(mathSvgOf({ source: '\\newcommand{\\zzz}{q}\\zzz', display: false })).not.toBeNull()
+    expect(mathSvgOf({ source: '\\zzz', display: false })).toBeNull()
+  })
+})
+
+describe('cache', () => {
+  test('keeps a bounded number of drawings', () => {
+    const first = mathSvgOf({ source: '\\alpha_1', display: false })
+    for (let index = 0; index < MATH_CACHE_LIMIT; index++) {
+      mathSvgOf({ source: `\\alpha_{${index + 2}}`, display: false })
+    }
+    expect(mathSvgOf({ source: '\\alpha_1', display: false })).not.toBe(first)
   })
 })
 

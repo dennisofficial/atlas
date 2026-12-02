@@ -55,6 +55,12 @@ describe('inline math', () => {
   test('math survives inside emphasis', () => {
     expect(spansOf('**$$x$$**')).toEqual([{ type: EMdSpan.Strong, children: [math('x')] }])
   })
+
+  test('emphasis does not close on a marker inside a formula', () => {
+    expect(spansOf('*a $$x*y$$*')).toEqual([
+      { type: EMdSpan.Em, children: [text('a '), math('x*y')] },
+    ])
+  })
 })
 
 describe('block math', () => {
@@ -64,14 +70,37 @@ describe('block math', () => {
     ])
   })
 
-  test('a formula alone on one line is a math block', () => {
-    expect(parseMarkdown('$$E = mc^2$$')).toEqual([{ type: EMdBlock.Math, value: 'E = mc^2' }])
+  test('a formula alone on one line is inline math inside a paragraph', () => {
+    expect(parseMarkdown('$$E = mc^2$$')).toEqual([
+      { type: EMdBlock.Paragraph, spans: [math('E = mc^2')] },
+    ])
+  })
+
+  test('two formulas on one line stay two inline formulas', () => {
+    expect(parseMarkdown('$$x$$ and $$y$$')).toEqual([
+      { type: EMdBlock.Paragraph, spans: [math('x'), text(' and '), math('y')] },
+    ])
+  })
+
+  test('a line ending in dollars does not close the block', () => {
+    expect(parseMarkdown('$$\nx\\$$\nz\n$$')).toEqual([{ type: EMdBlock.Math, value: 'x\\$$\nz' }])
+  })
+
+  test('a link definition inside a formula stays in the formula', () => {
+    expect(parseMarkdown('$$\n[x]: value\nx\n$$')).toEqual([
+      { type: EMdBlock.Math, value: '[x]: value\nx' },
+    ])
   })
 
   test('an unclosed block stays paragraph text', () => {
     expect(parseMarkdown('$$\nunclosed')).toEqual([
       { type: EMdBlock.Paragraph, spans: [text('$$ unclosed')] },
     ])
+  })
+
+  test('a longer fence closes on a fence at least as long', () => {
+    expect(parseMarkdown('$$$\nx\n$$$')).toEqual([{ type: EMdBlock.Math, value: 'x' }])
+    expect(parseMarkdown('$$\nx\n$$$')).toEqual([{ type: EMdBlock.Math, value: 'x' }])
   })
 
   test('an empty block never becomes math', () => {
