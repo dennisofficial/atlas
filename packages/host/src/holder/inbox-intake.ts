@@ -1,9 +1,7 @@
 import {
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
-  inboxIdsOfAgents,
   logPendingInputIdsOfState,
-  subagentIdsIn,
   postedInboxIdsOfState,
   supersededRewindIdsOfState,
   unheldDraftOf,
@@ -25,6 +23,7 @@ import {
 } from './command-intake-glue'
 import { CommandIntake, isCommandKind } from './command-intake'
 import { EIntakeScope, intakeThreadOf, skipsInChildScope } from './intake-scope'
+import { heldEntriesOf } from './intake-rotation'
 import {
   fetchInboxEntries,
   INBOX_INTAKE_MAX_PAGES,
@@ -187,14 +186,7 @@ export class InboxIntake implements AgentIntake {
   }
 
   private async holdByRotation(entries: readonly InboxEntry[]): Promise<readonly InboxEntry[]> {
-    const rotation = this.args.rotation
-    if (rotation === undefined || this.args.scope !== EIntakeScope.Main) return entries
-    const delivering = subagentIdsIn(entries)
-    if (delivering.length === 0) return entries
-    const held = await rotation.holdBeforeIntake({ delivering })
-    if (held.size === 0) return entries
-    const ids = inboxIdsOfAgents({ entries, agents: held })
-    return entries.filter((entry) => !ids.has(entry.inboxId))
+    return await heldEntriesOf({ entries, rotation: this.args.rotation, scope: this.args.scope })
   }
 
   private async serial<T>(task: () => Promise<T>): Promise<T> {
