@@ -10,6 +10,7 @@ import {
   HEADER_ITEM_GAP,
   HEADER_TITLE_MIN_WIDTH,
   fittedTitleWidthOf,
+  centredTitleWidthOf,
   leadingTitleWidthOf,
   unmeasuredTitleWidthOf,
 } from '../header-leading'
@@ -115,5 +116,24 @@ describe('unmeasuredTitleWidthOf', () => {
     expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1 })).toBe(
       fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
     )
+  })
+})
+
+describe('centredTitleWidthOf', () => {
+  it('leaves a button slot and the edge slack on both sides of a centred title', () => {
+    expect(centredTitleWidthOf({ barWidth: 669, buttonsPerSide: 1 })).toBe(
+      669 - 2 * HEADER_BUTTON_SLOT - HEADER_EDGE_SLACK,
+    )
+  })
+
+  it('ends a centred open-Duo title before the Details button', () => {
+    const width = centredTitleWidthOf({ barWidth: 669, buttonsPerSide: 1 })
+    const titleEnd = (669 + width) / 2
+    const detailsStart = 669 - 20 - HEADER_BUTTON_WIDTH
+    expect(detailsStart - titleEnd).toBeGreaterThanOrEqual(HEADER_ITEM_GAP)
+  })
+
+  it('never goes below the minimum title width on a narrow bar', () => {
+    expect(centredTitleWidthOf({ barWidth: 200, buttonsPerSide: 1 })).toBe(HEADER_TITLE_MIN_WIDTH)
   })
 })

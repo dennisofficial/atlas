@@ -5,8 +5,14 @@ import { GlassSurface } from '../../navigation/glass-surface'
 import type { SessionHeader } from '../session/session-header'
 import { SessionTitle } from './session-title'
 
-export const SessionTitleGlass = ({ header }: { header: SessionHeader }) => (
-  <GlassSurface style={styles.surface}>
+export const SessionTitleGlass = ({
+  header,
+  maxWidth,
+}: {
+  header: SessionHeader
+  maxWidth: number
+}) => (
+  <GlassSurface style={[styles.surface, { maxWidth }]}>
     <View style={styles.title}>
       <SessionTitle header={header} />
     </View>
