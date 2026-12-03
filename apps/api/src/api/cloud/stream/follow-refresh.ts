@@ -5,8 +5,13 @@ type ViewFrame = Extract<StreamServerMessage, { type: 'view' }>
 
 export type SandboxStatusRefresh = (args: { sessionId: string }) => void
 
-const sandboxStatusOf = (frame: ViewFrame): string | undefined =>
-  frame.name === 'session' ? frame.value.status.sandbox?.status : frame.value.sandbox?.status
+type SandboxObservation = { known: false } | { known: true; status: string | undefined }
+
+const sandboxStatusOf = (frame: ViewFrame): SandboxObservation => {
+  if (frame.name === 'session') return { known: true, status: frame.value.status.sandbox?.status }
+  if (frame.name === 'status') return { known: true, status: frame.value.sandbox?.status }
+  return { known: false }
+}
 
 export const refreshedFollowFrames = async function* (args: {
   frames: AsyncGenerator<StreamServerMessage>
@@ -16,8 +21,9 @@ export const refreshedFollowFrames = async function* (args: {
   let transitional = false
   for await (const frame of args.frames) {
     if (frame.type === 'view') {
-      transitional = sandboxStatusIsTransitional(sandboxStatusOf(frame))
-      if (transitional) args.refresh?.({ sessionId: args.sessionId })
+      const observation = sandboxStatusOf(frame)
+      if (observation.known) transitional = sandboxStatusIsTransitional(observation.status)
+      if (observation.known && transitional) args.refresh?.({ sessionId: args.sessionId })
     }
     if (frame.type === 'pong' && transitional) args.refresh?.({ sessionId: args.sessionId })
     yield frame

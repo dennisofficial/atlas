@@ -139,6 +139,26 @@ describe('refreshedFollowFrames', () => {
     expect(refreshed).toEqual([SESSION])
   })
 
+  it('keeps reading on pong after a prompts frame, which carries no pod state', async () => {
+    const refreshed: string[] = []
+    const promptsFrame = streamServerMessageSchema.parse({
+      type: 'view',
+      id: 'sub-2',
+      name: 'prompts',
+      at: 2,
+      value: { prompts: [] },
+    })
+    await drain(
+      refreshedFollowFrames({
+        frames: framesOf([viewFrameOf(ESandboxStatus.Waking), promptsFrame, { type: 'pong' }]),
+        sessionId: SESSION,
+        refresh: ({ sessionId }) => refreshed.push(sessionId),
+      }),
+    )
+
+    expect(refreshed).toEqual([SESSION, SESSION])
+  })
+
   it('passes every frame through untouched when no refresh is mounted', async () => {
     const frames = await drain(
       refreshedFollowFrames({

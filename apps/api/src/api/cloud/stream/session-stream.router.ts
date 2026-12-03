@@ -59,6 +59,7 @@ export class SessionStreamRouter {
         userId: ctx.auth.userId,
         sessionId: input.sessionId,
         threadId: input.threadId,
+        protocolVersion: input.protocolVersion,
         surface: input.surface,
         afterSeq: input.afterSeq,
         afterHash: input.afterHash,

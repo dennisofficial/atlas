@@ -21,6 +21,7 @@ export type FollowPlane = Pick<
   | 'listSessionDigests'
   | 'readDigestPullRequest'
   | 'readSessionView'
+  | 'readPrompts'
   | 'sessionViewKey'
 >
 

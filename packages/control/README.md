@@ -84,6 +84,10 @@ a thread's event log.
 - `sessionViewKey()`: the `sessionViewKeyOf` of the plugin views that this plane folds. A stored `SessionView` row seeds a fold only when its `foldKey` matches. A null or another key is stale, and the next read catches that one session up. Digest listings can display its last readable core projection while repair runs, but never fold from it. Every plane that reads session views needs the same `pluginViews`, or the planes rewrite each other's rows.
 - `SessionViewRow` has `foldKey: string | null` and no `version`.
 - `pricedView({ at, value, compute? })`: the priced `SessionViewOutput` of a control session value.
+
+### Read the operator messages
+
+- `readPrompts({ sessionId, threadId, afterSeq, held? })`: the `PromptMarksRead` of a thread — the `PromptMarkFold` of the `user-said`, `history-rewound` and `history-summarised` rows above `afterSeq`, stepped onto the `held` fold. Its `fold` keeps every mark it met plus the visibility state, so `visiblePromptMarks` still answers what the transcript shows; `throughSeq` is the head it read, so a caller keeps the fold and asks again from there. `PROMPTS_PAGE` is the page the read walks at.
 - `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest. A session
   with no title is `naming` for `NAMING_WINDOW_MS` after its first message. `fallbackTitleOf(text)`
   cuts a message to a title of `FALLBACK_TITLE_CHARS` characters, or returns `null` for blank text.

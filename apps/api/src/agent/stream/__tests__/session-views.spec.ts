@@ -171,10 +171,11 @@ describe('session view', () => {
     const states = Object.fromEntries(
       rig
         .frames('view')
-        .map((frame) => [
-          frame.id,
-          frame.name === 'session' ? frame.value.status.state : frame.value.state,
-        ]),
+        .flatMap((frame) =>
+          frame.name === 'prompts'
+            ? []
+            : [[frame.id, frame.name === 'session' ? frame.value.status.state : frame.value.state]],
+        ),
     )
     expect(states).toEqual({ new: ESessionStatus.StartFailed, old: ESessionStatus.Failed })
     for (const frame of rig.sent) {
@@ -182,5 +183,56 @@ describe('session view', () => {
     }
     const old = rig.frames('view').find((frame) => frame.id === 'old')
     expect(old?.name).toBe('status')
+  })
+
+  const prompts = () =>
+    rig.frames('view').flatMap((frame) => (frame.name === 'prompts' ? [frame] : []))
+
+  it('sends every operator message of the thread as its own part', async () => {
+    await rig.seed({ events: 2 })
+    await rig.subscribe({ session: rig.open() })
+    await rig.settled()
+    expect(prompts().map((frame) => frame.value.prompts.map((mark) => mark.preview))).toEqual([
+      ['m0', 'm1'],
+    ])
+  })
+
+  it('sends the marks again only when they change', async () => {
+    await rig.seed({ events: 1 })
+    await rig.subscribe({ session: rig.open() })
+    await rig.settled()
+    const before = prompts().length
+    await rig.append([{ type: 'fact-recorded', key: 'note', kind: 'note' }])
+    rig.timers.advance(VIEW_COALESCE_MS)
+    await rig.settled()
+    expect(prompts()).toHaveLength(before)
+    await rig.append([said('next')])
+    rig.timers.advance(VIEW_COALESCE_MS)
+    await rig.settled()
+    expect(prompts()).toHaveLength(before + 1)
+    expect(
+      prompts()
+        .at(-1)
+        ?.value.prompts.map((mark) => mark.preview),
+    ).toEqual(['m0', 'next'])
+  })
+
+  it('holds the marks back from a watcher that cannot read the part', async () => {
+    await rig.seed({ events: 2 })
+    await rig.subscribe({ session: rig.open('user-a', 3) })
+    await rig.settled()
+    expect(prompts()).toHaveLength(0)
+  })
+
+  it('gives a second subscriber the cached marks without another read', async () => {
+    await rig.seed({ events: 2 })
+    const session = rig.open()
+    await rig.subscribe({ session })
+    await rig.settled()
+    const reads = rig.promptReads
+    await rig.subscribe({ session, id: 'sub-2' })
+    await rig.settled()
+    expect(rig.promptReads).toBe(reads)
+    expect(prompts().map((frame) => frame.id)).toEqual(['sub-1', 'sub-2'])
   })
 })

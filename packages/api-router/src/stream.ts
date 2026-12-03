@@ -1,4 +1,5 @@
 import {
+  STREAM_PROTOCOL_VERSION,
   streamServerMessageSchema,
   type EStreamCacheOutcome,
   type EStreamSurface,
@@ -10,6 +11,7 @@ import { httpStatusOf, type ApiClient } from './client'
 export type SessionStreamFollowInput = {
   sessionId: string
   threadId?: string | undefined
+  protocolVersion?: number | undefined
   afterSeq?: number | undefined
   afterHash?: string | undefined
   tailViewKey?: string | undefined
@@ -123,7 +125,11 @@ export const sessionStreamTransport = (args: {
         handleUnauthorized: args.handleUnauthorized,
         run: (observer) =>
           follow.subscribe(
-            args.surface === undefined ? input : { ...input, surface: args.surface },
+            {
+              ...input,
+              protocolVersion: STREAM_PROTOCOL_VERSION,
+              ...(args.surface === undefined ? {} : { surface: args.surface }),
+            },
             observer,
           ),
       }),

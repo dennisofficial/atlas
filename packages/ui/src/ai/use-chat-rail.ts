@@ -13,7 +13,7 @@ import type { VListHandle } from 'virtua'
 export interface ChatRailApi {
   anchor: number
   offsetsOf: (ids: readonly string[]) => readonly number[]
-  jumpToId: (id: string) => void
+  jumpToId: (id: string) => boolean
 }
 
 export const RAIL_READ_SHARE = 1 / 3
@@ -58,12 +58,13 @@ export function useChatRail(params: {
     setAnchor(next)
   }
 
-  const jumpToId = (id: string) => {
+  const jumpToId = (id: string): boolean => {
     const list = listRef.current
     const index = itemIdsRef.current.indexOf(id)
-    if (list === null || index < 0) return
+    if (list === null || index < 0) return false
     onJumpAway()
     list.scrollToIndex(index + 1, { align: 'start' })
+    return true
   }
 
   const rail: ChatRailApi = { anchor, offsetsOf, jumpToId }

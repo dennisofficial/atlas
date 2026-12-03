@@ -1,4 +1,4 @@
-import type { PendingInputsState, RecordEvent } from '@dltech/atlas-core'
+import type { PendingInputsState, PromptMark, RecordEvent } from '@dltech/atlas-core'
 import type {
   EStreamErrorCode,
   SessionStatusOutput,
@@ -27,6 +27,7 @@ export type SessionSnapshot = {
   cursor: SessionCursor | undefined
   status: SessionStatusOutput | undefined
   view?: SessionViewOutput | undefined
+  prompts: readonly PromptMark[]
   overlay: OpenOverlay | undefined
   setupOutput?: string | undefined
   shells: Readonly<Record<string, ShellTail>>
@@ -42,6 +43,7 @@ export type FollowedState = {
   overlay: OverlayState
   frame: FrameFacts
   derived: DerivedView
+  prompts: readonly PromptMark[]
   setupOutput: string
   shells: Readonly<Record<string, ShellTail>>
   phase: EStreamConnectionState
@@ -66,6 +68,7 @@ export const snapshotOf = (inner: FollowedState): SessionSnapshot => ({
   cursor: inner.window.cursor,
   status: inner.derived.status,
   view: inner.derived.view,
+  prompts: inner.prompts,
   overlay: inner.overlay.open,
   setupOutput: inner.setupOutput,
   shells: inner.shells,

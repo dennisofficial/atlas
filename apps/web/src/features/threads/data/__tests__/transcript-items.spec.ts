@@ -548,8 +548,8 @@ describe('the rail prompts', () => {
     })
     const userRows = view.items.filter((item) => item.kind === ETranscriptKind.User)
     expect(view.prompts).toEqual([
-      { key: userRows[0]?.id, preview: 'first message', text: 'first  message' },
-      { key: userRows[1]?.id, preview: 'second', text: 'second' },
+      { key: userRows[0]?.id, seq: 0, preview: 'first message', text: 'first  message' },
+      { key: userRows[1]?.id, seq: 0, preview: 'second', text: 'second' },
     ])
   })
 

@@ -1,9 +1,5 @@
-import {
-  railFocusOf,
-  railPositionsOf,
-  railRowsOf,
-  type PromptMark,
-} from '@dltech/atlas-client/transcript'
+import type { RailPromptMark } from '@dltech/atlas-client/stream'
+import { railFocusOf, railPositionsOf, railRowsOf } from '@dltech/atlas-client/transcript'
 
 import { mixHex } from './colour'
 import { theme } from './theme'
@@ -23,7 +19,7 @@ export function railTickColour(focus: number): string {
 }
 
 export function railTicksOf(args: {
-  marks: readonly PromptMark[]
+  marks: readonly RailPromptMark[]
   offsets: readonly number[]
   total: number
   scrollTop: number
@@ -31,21 +27,22 @@ export function railTicksOf(args: {
 }): RailTick[] {
   if (args.rows <= 0) return []
 
+  const unloaded = args.marks.filter((mark) => !mark.loaded).length
+  const band = Math.min(unloaded, Math.max(0, Math.floor(args.rows / 2)), args.rows - 1)
   const rows = railRowsOf({
     positions: railPositionsOf({ offsets: args.offsets, total: args.total }),
-    rows: args.rows,
+    rows: args.rows - band,
   })
   const focus = railFocusOf({
     offsets: args.offsets,
     anchor: args.scrollTop + args.rows * READER_SHARE,
   })
   const ticks = new Map<number, RailTick>()
+  let rank = 0
 
   args.marks.forEach((mark, index) => {
-    const row = rows[index]
-    const lit = focus[index]
-    if (row === undefined || lit === undefined) return
-
+    const row = mark.loaded ? band + (rows[index] ?? 0) : Math.floor((rank++ * band) / unloaded)
+    const lit = mark.loaded ? (focus[index] ?? 0) : 0
     const tick: RailTick = {
       key: mark.key,
       text: mark.text,

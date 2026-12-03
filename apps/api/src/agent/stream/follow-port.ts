@@ -9,6 +9,7 @@ import type {
 } from './follow-types'
 import type { LiveSource } from './live-source'
 import { LiveOverlay } from './overlay/live-overlay'
+import { createPromptMarksReader } from './prompt-cache'
 import { SessionsListIndex } from './sessions-list'
 import { SessionViews } from './session-views'
 import { sharedReads } from './shared-reads'
@@ -25,6 +26,7 @@ export const createFollowSubscriptions = (
 ): FollowSubscriptions => {
   const { timers, log } = args
   const plane = sharedReads(args.plane)
+  const promptMarks = createPromptMarksReader({ plane })
   const overlay =
     args.live === undefined
       ? undefined
@@ -36,13 +38,20 @@ export const createFollowSubscriptions = (
         })
   const sessionViews: SessionViews = new SessionViews({
     read: async ({ sessionId, threadId }) => {
-      const value = await plane.readSessionView({ sessionId, threadId })
-      if (args.compute === undefined) return pricedView(value)
-      return pricedView({ ...value, compute: await args.compute({ sessionId }) })
+      const read = await plane.readSessionView({ sessionId, threadId })
+      const view =
+        args.compute === undefined
+          ? pricedView(read)
+          : pricedView({ ...read, compute: await args.compute({ sessionId }) })
+      const prompts = await promptMarks.of({ sessionId, threadId, throughSeq: read.at })
+      return { at: read.at, view, prompts }
     },
     timers,
     log,
     onLiveness: (liveness) => overlay?.liveness(liveness),
+    onEmpty: (sessionId) => {
+      promptMarks.forget(sessionId)
+    },
   })
   const sessions = new SessionsListIndex({
     plane,

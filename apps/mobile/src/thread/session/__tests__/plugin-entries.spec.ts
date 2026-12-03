@@ -15,6 +15,7 @@ const snapshotOf = (raw: readonly unknown[]): SessionSnapshot => ({
   cursor: undefined,
   status: undefined,
   overlay: undefined,
+  prompts: [],
   shells: {},
   connection: ESessionConnection.Live,
   error: undefined,

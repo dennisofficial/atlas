@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
 
 import { Bubble, BubbleContent } from '#components/bubble'
 import { cn } from '#lib/utils'
@@ -9,8 +9,13 @@ import { readingClasses } from '../tokens'
 import { MessageResponse } from './message-response'
 import {
   RAIL_CARD_MAX_HEIGHT_PX,
+  RAIL_DENSE_TICK_HEIGHT_PX,
   railCardTopOf,
   railCardWidthOf,
+  railDenseIndexOf,
+  railDenseOf,
+  railDenseTopOf,
+  railFitHeightOf,
   railFitsInPane,
   railPitchOf,
   railTickOpacityOf,
@@ -31,6 +36,8 @@ export interface TranscriptRailProps {
   onJump: (key: string) => void
   className?: string
 }
+
+const RAIL_TICK_CLASS = 'block rounded-full transition-[width,opacity] duration-150 ease-out'
 
 interface RailCardProps {
   index: number
@@ -116,6 +123,95 @@ export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRa
   const activeIndex = hoveredIndex < 0 ? null : hoveredIndex
   const active = activeIndex === null ? undefined : marks[activeIndex]
 
+  if (railDenseOf({ count: marks.length, viewportHeight: paneSize.height })) {
+    const railHeight = railFitHeightOf({ viewportHeight: paneSize.height })
+    const indexAtPointer = (event: PointerEvent<HTMLDivElement>): number => {
+      const rect = event.currentTarget.getBoundingClientRect()
+      return railDenseIndexOf({
+        offsetY: event.clientY - rect.top,
+        count: marks.length,
+        height: rect.height,
+      })
+    }
+    const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
+      setHoveredKey(marks[indexAtPointer(event)]?.key ?? null)
+    }
+    const handleClick = (event: PointerEvent<HTMLDivElement>): void => {
+      const mark = marks[indexAtPointer(event)]
+      if (mark !== undefined) onJump(mark.key)
+    }
+    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        const step = event.key === 'ArrowDown' ? 1 : -1
+        const from = activeIndex ?? (step > 0 ? -1 : marks.length)
+        const next = Math.min(marks.length - 1, Math.max(0, from + step))
+        setHoveredKey(marks[next]?.key ?? null)
+        return
+      }
+      if (event.key !== 'Enter' || active === undefined) return
+      event.preventDefault()
+      onJump(active.key)
+    }
+
+    return (
+      <div
+        ref={railRef}
+        data-slot="transcript-rail"
+        data-dense=""
+        role="slider"
+        tabIndex={0}
+        aria-label={active?.preview ?? 'Message marks'}
+        aria-orientation="vertical"
+        aria-valuemin={1}
+        aria-valuemax={marks.length}
+        aria-valuenow={(activeIndex ?? 0) + 1}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={() => setHoveredKey(null)}
+        onClick={handleClick}
+        onFocus={() => {
+          if (activeIndex === null) setHoveredKey(marks[0]?.key ?? null)
+        }}
+        onBlur={() => setHoveredKey(null)}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          'absolute top-1/2 left-4 z-20 w-11 -translate-y-1/2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+          fits ? 'block' : 'hidden',
+          className,
+        )}
+        style={{ height: railHeight }}
+      >
+        {marks.map((mark, index) => (
+          <span
+            key={mark.key}
+            className={cn(
+              RAIL_TICK_CLASS,
+              'pointer-events-none absolute left-0',
+              index === activeIndex ? 'bg-foreground' : 'bg-muted-foreground',
+            )}
+            style={{
+              height: RAIL_DENSE_TICK_HEIGHT_PX,
+              top: railDenseTopOf({ index, count: marks.length, height: railHeight }),
+              width: railTickWidthOf({ index, hoveredIndex: activeIndex }),
+              opacity: index === activeIndex ? 1 : railTickOpacityOf({ focus: focus[index] ?? 0 }),
+            }}
+          />
+        ))}
+        {active === undefined || activeIndex === null ? null : (
+          <RailCard
+            key={active.key}
+            index={activeIndex}
+            count={marks.length}
+            pitch={railHeight / marks.length}
+            paneWidth={paneSize.width}
+            paneHeight={paneSize.height}
+            text={active.text}
+          />
+        )}
+      </div>
+    )
+  }
+
   return (
     <div
       ref={railRef}
@@ -140,7 +236,7 @@ export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRa
           >
             <span
               className={cn(
-                'block h-0.5 rounded-full transition-[width,opacity] duration-150 ease-out',
+                RAIL_TICK_CLASS,
                 index === activeIndex ? 'bg-foreground' : 'bg-muted-foreground',
               )}
               style={{

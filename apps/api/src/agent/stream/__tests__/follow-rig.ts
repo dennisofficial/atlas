@@ -72,6 +72,7 @@ export class FollowRig {
   private head: LogHead = { seq: 0, hash: GENESIS_HASH }
 
   statusReads = 0
+  promptReads = 0
   readonly scriptedViewAt: number[] = []
   digestReads = 0
   pullRequestReads = 0
@@ -101,6 +102,10 @@ export class FollowRig {
         const read = await this.plane.readSessionView(params)
         const at = this.scriptedViewAt.shift()
         return at === undefined ? read : { ...read, at }
+      },
+      readPrompts: (params) => {
+        this.promptReads += 1
+        return this.plane.readPrompts(params)
       },
       readTailBase: async (params) => {
         this.tailBaseReads += 1
@@ -241,7 +246,9 @@ export class FollowRig {
   }
 
   latestLease(): { epoch: number; holderHostId: number | null; live: boolean } | undefined {
-    const frame = this.frames('view').at(-1)
+    const frame = this.frames('view')
+      .filter((held) => held.name !== 'prompts')
+      .at(-1)
     if (frame === undefined) return undefined
     return frame.name === 'session' ? frame.value.status.lease : frame.value.lease
   }

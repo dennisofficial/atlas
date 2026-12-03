@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
-import type { Event, PendingInputsState, RecordEvent } from '@dltech/atlas-core'
+import type { Event, PendingInputsState, PromptMark, RecordEvent } from '@dltech/atlas-core'
 import { EMPTY_PENDING, toThreadId } from '@dltech/atlas-core'
 import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 import {
@@ -29,6 +29,8 @@ const NO_EVENTS: readonly Event[] = Object.freeze([])
 
 const NO_FOLDABLE: readonly RecordEvent[] = Object.freeze([])
 
+const NO_PROMPTS: readonly PromptMark[] = Object.freeze([])
+
 type SessionLive = {
   sessionId: string
   foldable: readonly RecordEvent[]
@@ -46,6 +48,8 @@ export type SessionTranscript = {
   name: string | null
   sessionId: string
   loadOlder: () => Promise<number>
+  loadThrough: (seq: number) => Promise<number>
+  prompts: readonly PromptMark[]
   events: readonly Event[]
   rawEvents: readonly RecordEvent[]
   foldable: readonly RecordEvent[]
@@ -85,6 +89,7 @@ export function useSessionTranscript(args: {
   const followed = useRef<FollowedSession | undefined>(undefined)
   const [connection, setConnection] = useState<ESessionConnection>(NOT_CONNECTED)
   const [rawEvents, setRawEvents] = useState<readonly RecordEvent[]>([])
+  const [prompts, setPrompts] = useState<readonly PromptMark[]>(NO_PROMPTS)
   const [quickStops, setQuickStops] = useState<readonly QuickStopEvidence[]>([])
   const [status, setStatus] = useState<SessionStatusOutput | undefined>(undefined)
   const [live, setLive] = useState<SessionLive>({
@@ -128,6 +133,7 @@ export function useSessionTranscript(args: {
       store.setEvents({ events: mapped.current.events })
       setConnection(snapshot.connection)
       setRawEvents(snapshot.events)
+      setPrompts((current) => (current === snapshot.prompts ? current : snapshot.prompts))
       setQuickStops(snapshot.quickStops)
       setStatus(snapshot.status)
       setLive((current) => {
@@ -163,6 +169,10 @@ export function useSessionTranscript(args: {
   const model = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const turn = useSyncExternalStore(store.subscribe, store.getTurn)
   const loadOlder = useCallback(() => followed.current?.loadOlder() ?? Promise.resolve(0), [])
+  const loadThrough = useCallback(
+    (seq: number) => followed.current?.loadThrough(seq) ?? Promise.resolve(0),
+    [],
+  )
 
   const events = mapped.current?.events ?? NO_EVENTS
 
@@ -174,6 +184,8 @@ export function useSessionTranscript(args: {
     name: title,
     sessionId,
     loadOlder,
+    loadThrough,
+    prompts,
     events,
     rawEvents,
     foldable: live.sessionId === sessionId ? live.foldable : NO_FOLDABLE,

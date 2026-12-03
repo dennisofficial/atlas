@@ -45,6 +45,13 @@ export const createFollowerFrames = (args: {
   }
 
   const handleView = (message: Extract<StreamServerMessage, { type: 'view' }>): void => {
+    if (message.name === 'prompts') {
+      const inner = innerOf()
+      const prompts = message.value.prompts
+      if (inner.prompts === prompts) return
+      commit({ ...inner, prompts })
+      return
+    }
     if (message.name !== 'session') return
     const inner = innerOf()
     const frame: FrameFacts = frameFactsOf(message.value)
