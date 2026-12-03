@@ -40,11 +40,11 @@ export const createThroughLoader = (
         visibility: args.windowOf().visibility,
       })
       remaining -= range.requests
+      if (!range.complete) return loaded
       if (range.events.length > 0) {
         args.extend(range.events)
         loaded += range.events.length
       }
-      if (!range.complete) return loaded
       boundary = afterSeq + 1
       if (afterSeq <= target) return loaded
     }
@@ -52,8 +52,7 @@ export const createThroughLoader = (
   }
 
   return (seq) => {
-    if (inFlight !== undefined) return inFlight
-    const current = run(seq).catch(() => 0)
+    const current = (inFlight ?? Promise.resolve(0)).then(() => run(seq)).catch(() => 0)
     inFlight = current
     void current.finally(() => {
       if (inFlight === current) inFlight = undefined

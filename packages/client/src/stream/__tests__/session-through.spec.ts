@@ -82,6 +82,43 @@ describe('loadThrough', () => {
     expect(server.calls.length).toBeLessThanOrEqual(THROUGH_MAX_REQUESTS)
   })
 
+  it('publishes only the ranges it completed, so a failed page leaves no hole', async () => {
+    const server = serverOf({ pageCap: 100 })
+    let attempts = 0
+    const fetchOlder = (input: { afterSeq: number; limit: number }) => {
+      attempts += 1
+      if (attempts === 2) return Promise.reject(new Error('down'))
+      return server.fetchOlder(input)
+    }
+    const { load, windowOf } = loaderOver({ fetchOlder, tail: tailOf(200) })
+    expect(await load(19_000)).toBe(0)
+    expect(windowOf().events[0]?.seq).toBe(19_801)
+    expect(await load(19_000)).toBeGreaterThan(0)
+    expect(windowOf().events[0]?.seq).toBeLessThanOrEqual(19_000)
+  })
+
+  it('loads a farther target when a nearer load is already in flight', async () => {
+    const server = serverOf({ pageCap: 100 })
+    let release = (): void => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let gated = false
+    const fetchOlder = async (input: { afterSeq: number; limit: number }) => {
+      if (!gated) {
+        gated = true
+        await gate
+      }
+      return server.fetchOlder(input)
+    }
+    const { load, windowOf } = loaderOver({ fetchOlder, tail: tailOf(200) })
+    const near = load(19_000)
+    const far = load(18_000)
+    release()
+    await Promise.all([near, far])
+    expect(windowOf().events[0]?.seq).toBeLessThanOrEqual(18_000)
+  })
+
   it('stops when the endpoint fails', async () => {
     const { load } = loaderOver({
       fetchOlder: () => Promise.reject(new Error('down')),
