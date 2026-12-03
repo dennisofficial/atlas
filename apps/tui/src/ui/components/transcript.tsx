@@ -2,12 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ScrollBoxRenderable } from '@opentui/core'
 
-import {
-  promptMarksOf,
-  settledAtOf,
-  type RunAttention,
-  type SignInEntry,
-} from '@dltech/atlas-client/transcript'
+import type { RailPromptMark } from '@dltech/atlas-client/stream'
+import { settledAtOf, type RunAttention, type SignInEntry } from '@dltech/atlas-client/transcript'
 import { EEntryKind, type PendingRow, type TranscriptModel } from '../../store'
 import {
   isWaiting,
@@ -17,6 +13,8 @@ import {
 } from '@dltech/atlas-client/crew'
 import { useAppearance } from '../hooks/use-appearance'
 import { useEntryWindow } from '../hooks/use-entry-window'
+import { useRailJump } from '../hooks/use-rail-jump'
+import { useRailMarks } from '../hooks/use-rail-marks'
 import { useTranscriptFollow } from '../hooks/use-transcript-follow'
 import { useTranscriptRail } from '../hooks/use-transcript-rail'
 import { useHiddenVerticalScrollbar } from '../hide-scrollbar'
@@ -73,6 +71,8 @@ function DerivedTranscript(props: {
   opened?: ReadonlySet<string>
   onToggle?: (key: string) => void
   onNearTop?: () => void
+  marks?: readonly RailPromptMark[]
+  onLoadThrough?: (seq: number) => Promise<number>
 }): React.ReactNode {
   useAppearance()
   const { model } = props
@@ -123,14 +123,19 @@ function DerivedTranscript(props: {
   })
   const handleScroller = useHiddenVerticalScrollbar(follow.scroller)
 
-  const marks = useMemo(() => promptMarksOf(model.entries), [model.entries])
+  const marks = useRailMarks({ marks: props.marks, entries: model.entries })
   const railed = marks.length >= 2
   const bodyWidth = railed ? Math.max(1, props.width - RAIL_WIDTH) : props.width
+  const handleJumpMark = useRailJump({
+    marks,
+    jumpTo: follow.handleJumpTo,
+    onLoadThrough: props.onLoadThrough,
+  })
   const rail = useTranscriptRail({
     marks,
     scroller,
     ...(windowing.active ? { offsetsOf: windowing.offsetsOf } : {}),
-    onJumpTo: follow.handleJumpTo,
+    onJumpTo: handleJumpMark,
   })
   railTick.current = rail.handleTick
 
@@ -192,7 +197,7 @@ function DerivedTranscript(props: {
             ticks={rail.ticks}
             rows={rail.rows}
             width={props.width}
-            onJumpTo={follow.handleJumpTo}
+            onJumpTo={(key) => void handleJumpMark(key)}
           />
         ) : null}
         <scrollbox
