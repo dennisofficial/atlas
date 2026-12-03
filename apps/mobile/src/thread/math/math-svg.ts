@@ -1,3 +1,4 @@
+import { loadWithoutFatalReport } from './load-without-fatal-report'
 import type { IMathEngine } from './mathjax-engine'
 
 export const EX_PER_EM = 0.442
@@ -94,7 +95,10 @@ export const createMathSvg = ({
 }
 
 const loadMathJax = (): IMathEngine => {
-  const engine: typeof import('./mathjax-engine') = require('./mathjax-engine')
+  const engine: typeof import('./mathjax-engine') | undefined = loadWithoutFatalReport(() =>
+    require('./mathjax-engine'),
+  )
+  if (engine === undefined) throw new Error('MathJax did not load')
   return engine.createMathEngine()
 }
 

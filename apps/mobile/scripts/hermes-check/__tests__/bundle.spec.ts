@@ -53,7 +53,7 @@ describe('reportOf', () => {
       `${EProbe.FormulaOk} \\frac{a}{b}`,
       `${EProbe.Done} 2`,
     ].join('\n')
-    expect(reportOf(output)).toEqual({ routes: 2, failures: [] })
+    expect(reportOf({ output, exitCode: 0 })).toEqual({ routes: 2, failures: [] })
   })
 
   test('names a route that failed to load', () => {
@@ -63,24 +63,40 @@ describe('reportOf', () => {
       `${EProbe.FormulaOk} x`,
       `${EProbe.Done} 2`,
     ].join('\n')
-    expect(reportOf(output).failures).toEqual([
+    expect(reportOf({ output, exitCode: 0 }).failures).toEqual([
       `${EProbe.RouteFail} ./(app)/(tabs)/sessions/[id].tsx: TypeError: x`,
     ])
   })
 
   test('fails a run that never finished', () => {
-    expect(reportOf(`${EProbe.RouteOk} ./a.tsx`).failures).toEqual(['the check never finished'])
+    expect(reportOf({ output: `${EProbe.RouteOk} ./a.tsx`, exitCode: 0 }).failures).toEqual([
+      'the check never finished',
+    ])
   })
 
   test('fails a run where no formula drew', () => {
-    expect(reportOf(`${EProbe.RouteOk} ./a.tsx\n${EProbe.Done} 1`).failures).toEqual([
-      'no formula rendered',
-    ])
+    expect(
+      reportOf({ output: `${EProbe.RouteOk} ./a.tsx\n${EProbe.Done} 1`, exitCode: 0 }).failures,
+    ).toEqual(['no formula rendered'])
   })
 
   test('fails a bundle where no route loaded', () => {
-    expect(reportOf(`${EProbe.FormulaOk} x\n${EProbe.Done} 0`).failures).toEqual([
-      'no route loaded',
+    expect(
+      reportOf({ output: `${EProbe.FormulaOk} x\n${EProbe.Done} 0`, exitCode: 0 }).failures,
+    ).toEqual(['no route loaded'])
+  })
+
+  const healthy = [`${EProbe.RouteOk} ./a.tsx`, `${EProbe.FormulaOk} x`, `${EProbe.Done} 1`]
+
+  test('fails on an error reported as fatal, even when every probe passed', () => {
+    const output = [`${EProbe.Fatal} start 4: TypeError: x`, ...healthy].join('\n')
+    expect(reportOf({ output, exitCode: 0 }).failures).toEqual([
+      `${EProbe.Fatal} start 4: TypeError: x`,
     ])
+  })
+
+  test('fails when the VM exits with an error after the probes passed', () => {
+    const output = [...healthy, 'Uncaught Error: late'].join('\n')
+    expect(reportOf({ output, exitCode: 1 }).failures).toEqual(['the Hermes VM exited with 1'])
   })
 })

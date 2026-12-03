@@ -4,6 +4,7 @@ export enum EProbe {
   StartFail = 'START FAIL',
   FormulaOk = 'FORMULA OK',
   FormulaFail = 'FORMULA FAIL',
+  Fatal = 'FATAL',
   Done = 'DONE',
 }
 
@@ -17,7 +18,12 @@ const ROUTE_CONTEXT =
   /^__d\(function\(g,r,i,a,m,e,d\)\{var t=Object\.defineProperties\(\{\},\{"\.\/.*\},(\d+),\[[\d,]*\]\);$/m
 const MATH_MODULE = /^__d\(.*Object\.defineProperty\(e,"mathSvgOf",.*\},(\d+),\[[\d,]*\]\);$/m
 
-const failingProbes: readonly string[] = [EProbe.RouteFail, EProbe.StartFail, EProbe.FormulaFail]
+const failingProbes: readonly string[] = [
+  EProbe.RouteFail,
+  EProbe.StartFail,
+  EProbe.FormulaFail,
+  EProbe.Fatal,
+]
 
 export const assembledBundleOf = ({
   bundle,
@@ -48,13 +54,20 @@ export const assembledBundleOf = ({
 const probeOf = (line: string): string | undefined =>
   Object.values(EProbe).find((probe) => line.startsWith(`${probe} `))
 
-export const reportOf = (output: string): IHermesReport => {
+export const reportOf = ({
+  output,
+  exitCode,
+}: {
+  output: string
+  exitCode: number | null
+}): IHermesReport => {
   const lines = output.split('\n')
   const failures = lines.filter((line) => failingProbes.includes(probeOf(line) ?? ''))
   const routes = lines.filter((line) => probeOf(line) === EProbe.RouteOk).length
-  if (!lines.some((line) => probeOf(line) === EProbe.Done))
+  if (exitCode !== 0) failures.push(`the Hermes VM exited with ${exitCode}`)
+  else if (!lines.some((line) => probeOf(line) === EProbe.Done)) {
     failures.push('the check never finished')
-  else if (routes === 0) failures.push('no route loaded')
+  } else if (routes === 0) failures.push('no route loaded')
   else if (!lines.some((line) => probeOf(line) === EProbe.FormulaOk)) {
     failures.push('no formula rendered')
   }

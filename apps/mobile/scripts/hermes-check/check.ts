@@ -81,7 +81,7 @@ const check = ({ vm, bundlePath }: { vm: string; bundlePath: string | undefined 
   })
   const output = `${result.stdout.toString()}${result.stderr.toString()}`
   console.log(output)
-  const report = reportOf(output)
+  const report = reportOf({ output, exitCode: result.exitCode })
   if (report.failures.length > 0) {
     console.error(`Hermes check failed:\n${report.failures.join('\n')}`)
     process.exit(1)

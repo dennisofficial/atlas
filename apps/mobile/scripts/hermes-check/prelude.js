@@ -3,8 +3,10 @@ const hermesPrint = globalThis.print
 const stubOf = (path) =>
   new Proxy(function nativeStub() {}, {
     get: (_target, key) => {
-      if (key === Symbol.toPrimitive) return (hint) => (hint === 'number' ? 0 : '{}')
+      if (key === Symbol.toPrimitive)
+        return (hint) => (hint === 'number' ? 0 : 'https://native.stub')
       if (typeof key === 'symbol') return undefined
+      if (key === 'manifestString') return '{}'
       if (key === 'then') return (resolve, reject) => Promise.resolve().then(resolve, reject)
       if (key === '__esModule') return false
       if (key === 'length') return 0

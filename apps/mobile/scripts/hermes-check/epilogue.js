@@ -1,7 +1,20 @@
 ;(() => {
   const { startIds, contextId, mathId } = globalThis.__hermesCheck
   const describe = (error) => (error?.stack ? error.stack : String(error))
-  const reported = []
+  const reports = []
+  const errorUtils = globalThis.ErrorUtils
+  if (errorUtils === undefined) {
+    print('FATAL setup: the bundle installed no ErrorUtils, so fatal reports cannot be seen')
+    return
+  }
+  errorUtils.setGlobalHandler((error, isFatal) => reports.push({ error: describe(error), isFatal }))
+  errorUtils.setGlobalHandler = () => {}
+
+  const printFatalsOf = (phase) => {
+    for (const report of reports.splice(0)) {
+      if (report.isFatal) print(`FATAL ${phase}: ${report.error}`)
+    }
+  }
 
   for (const id of startIds) {
     try {
@@ -9,16 +22,16 @@
     } catch (error) {
       print(`START FAIL ${id}: ${describe(error)}`)
     }
+    printFatalsOf(`start ${id}`)
   }
-  globalThis.ErrorUtils?.setGlobalHandler((error) => reported.push(describe(error)))
 
   const routes = __r(contextId)
   for (const key of routes.keys()) {
-    reported.length = 0
+    reports.length = 0
     try {
       const route = routes(key)
-      if (route == null || reported.length > 0) {
-        print(`ROUTE FAIL ${key}: ${reported[0] ?? 'the module loaded as undefined'}`)
+      if (route == null || reports.length > 0) {
+        print(`ROUTE FAIL ${key}: ${reports[0]?.error ?? 'the module loaded as undefined'}`)
       } else {
         print(`ROUTE OK ${key}`)
       }
@@ -26,6 +39,7 @@
       print(`ROUTE FAIL ${key}: ${describe(error)}`)
     }
   }
+  reports.length = 0
 
   const formulas = [
     { source: 'E = mc^2', display: false },
@@ -43,6 +57,7 @@
     } catch (error) {
       print(`FORMULA FAIL ${formula.source}: ${describe(error)}`)
     }
+    printFatalsOf(`formula ${formula.source}`)
   }
   print(`DONE ${routes.keys().length}`)
 })()
