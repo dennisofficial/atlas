@@ -1526,11 +1526,11 @@
       "image",
       "pdf"
     ],
-    "maxOutputTokens": 1048576,
+    "maxOutputTokens": 32768,
     "cost": {
       "inputPerMillion": 0.3,
       "outputPerMillion": 1.2,
-      "cacheReadPerMillion": 0.006
+      "cacheReadPerMillion": 0.007
     },
     "effort": {
       "off": "none",
@@ -5287,9 +5287,9 @@
   {
     "ref": {
       "providerId": "gateway",
-      "modelId": "recursive/flint-v1.0"
+      "modelId": "recursive/flint-v1.1"
     },
-    "label": "Flint",
+    "label": "Flint v1.1",
     "api": "ai-gateway",
     "contextWindow": 262144,
     "imageTier": "standard",
@@ -5821,6 +5821,32 @@
       "low": "low",
       "medium": "medium",
       "high": "high"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "subquadratic/subq-savant-1.4"
+    },
+    "label": "SubQ Savant 1.4",
+    "api": "ai-gateway",
+    "contextWindow": 4194304,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 4194304,
+    "cost": {
+      "inputPerMillion": 0.1,
+      "outputPerMillion": 0.5,
+      "cacheReadPerMillion": 0.01
+    },
+    "effort": {
+      "low": "low",
+      "high": "high",
+      "max": "max"
     }
   },
   {
@@ -6514,6 +6540,31 @@
       "inputPerMillion": 0.37,
       "outputPerMillion": 1.25,
       "cacheReadPerMillion": 0.075
+    },
+    "effort": {
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "zai/glm-5.4"
+    },
+    "label": "GLM 5.4",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 1.4,
+      "outputPerMillion": 4.4,
+      "cacheReadPerMillion": 0.14
     },
     "effort": {
       "low": "low",

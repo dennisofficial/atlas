@@ -402,6 +402,24 @@
   {
     "ref": {
       "providerId": "inference",
+      "modelId": "ergo-1.0"
+    },
+    "label": "ergo-1.0",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text"
+    ],
+    "maxOutputTokens": 131072,
+    "cost": {
+      "inputPerMillion": 0.9,
+      "outputPerMillion": 2.7
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
       "modelId": "gemini-2.5-flash"
     },
     "label": "gemini-2.5-flash",
