@@ -15,8 +15,8 @@ export const RAIL_EDGE_INSET = 10
 export const RAIL_HIT_WIDTH = 28
 export const RAIL_HIDE_MS = 1500
 export const RAIL_VIEWPORT_PUBLISH_MS = 120
-export const RAIL_PREVIEW_WIDTH = 240
-export const RAIL_PREVIEW_HEIGHT = 84
+export const RAIL_PREVIEW_WIDTH_SHARE = 0.75
+export const RAIL_PREVIEW_HEIGHT_SHARE = 0.4
 export const RAIL_FALLBACK_ROW_HEIGHT = 72
 export const RAIL_SCROLL_RETRY_LIMIT = 3
 export const RAIL_SCROLL_RETRY_MS = 60
@@ -128,6 +128,17 @@ export const railFocusOf = (args: {
     offsets: args.offsets,
     anchor: railAnchorOf({ viewTop: args.viewTop, viewportHeight: args.viewportHeight }),
   })
+
+export const railPreviewSizeOf = (args: {
+  width: number
+  height: number
+}): {
+  width: number
+  maxHeight: number
+} => ({
+  width: Math.round(args.width * RAIL_PREVIEW_WIDTH_SHARE),
+  maxHeight: Math.round(args.height * RAIL_PREVIEW_HEIGHT_SHARE),
+})
 
 export const previewTopOf = (args: { y: number; height: number; cardHeight: number }): number => {
   const max = Math.max(RAIL_EDGE_INSET, args.height - args.cardHeight - RAIL_EDGE_INSET)

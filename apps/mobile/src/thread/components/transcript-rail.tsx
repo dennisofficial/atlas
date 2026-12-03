@@ -61,6 +61,7 @@ export const TranscriptRail = ({
   const live = useRef(false)
   const onJumpRef = useRef(onJump)
   const [measured, setMeasured] = useState(0)
+  const [railWidth, setRailWidth] = useState(0)
   const [railHeight, setRailHeight] = useState(0)
   const [viewport, setViewport] = useState<TViewport>({ top: 0, height: 0 })
   const [shown, setShown] = useState(false)
@@ -214,7 +215,9 @@ export const TranscriptRail = ({
   )
 
   const handleRailLayout = useCallback((event: LayoutChangeEvent) => {
-    setRailHeight(event.nativeEvent.layout.height)
+    const { width, height } = event.nativeEvent.layout
+    setRailWidth(width)
+    setRailHeight(height)
   }, [])
 
   const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
@@ -228,6 +231,7 @@ export const TranscriptRail = ({
           ticks={ticks}
           activeIndex={scrub === null ? null : scrub.index}
           scrubY={scrub === null ? null : scrub.y}
+          railWidth={railWidth}
           railHeight={railHeight}
           focus={focus}
         />

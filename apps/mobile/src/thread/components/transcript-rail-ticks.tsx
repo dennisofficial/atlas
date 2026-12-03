@@ -1,18 +1,15 @@
-import { ETextRole, Text, useTheme, withAlpha } from '@dltech/atlas-ui-native'
-import { radius, space } from '@dltech/atlas-ui/tokens'
+import { useTheme, withAlpha } from '@dltech/atlas-ui-native'
+import { space } from '@dltech/atlas-ui/tokens'
 import { StyleSheet, View } from 'react-native'
 
+import { TranscriptRailPreview } from './transcript-rail-preview'
 import {
-  previewTopOf,
-  RAIL_HIT_WIDTH,
-  RAIL_PREVIEW_HEIGHT,
-  RAIL_PREVIEW_WIDTH,
   RAIL_TICK_HEIGHT,
   RAIL_TICK_SCRUB_HEIGHT,
   RAIL_TICK_SCRUB_WIDTH,
   RAIL_TICK_WIDTH,
-  type RailTick,
   railTickTopOf,
+  type RailTick,
 } from './transcript-rail-model'
 
 const TICK_REST_ALPHA = 0.32
@@ -23,12 +20,14 @@ export const TranscriptRailTicks = ({
   ticks,
   activeIndex,
   scrubY,
+  railWidth,
   railHeight,
   focus,
 }: {
   ticks: readonly RailTick[]
   activeIndex: number | null
   scrubY: number | null
+  railWidth: number
   railHeight: number
   focus: readonly number[]
 }) => {
@@ -58,24 +57,13 @@ export const TranscriptRailTicks = ({
         )
       })}
       {scrubY === null || scrubbed === undefined ? null : (
-        <View
-          style={[
-            styles.preview,
-            {
-              top: previewTopOf({
-                y: scrubY,
-                height: railHeight,
-                cardHeight: RAIL_PREVIEW_HEIGHT,
-              }),
-              backgroundColor: theme.popover,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <Text size={ETextRole.Sm} numberOfLines={2}>
-            {scrubbed.preview}
-          </Text>
-        </View>
+        <TranscriptRailPreview
+          key={scrubbed.key}
+          mark={scrubbed}
+          y={scrubY}
+          railWidth={railWidth}
+          railHeight={railHeight}
+        />
       )}
     </>
   )
@@ -86,14 +74,5 @@ const styles = StyleSheet.create({
     borderRadius: RAIL_TICK_HEIGHT,
     position: 'absolute',
     right: space(1.5),
-  },
-  preview: {
-    borderRadius: radius(1.4),
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space(3),
-    paddingVertical: space(2),
-    position: 'absolute',
-    right: RAIL_HIT_WIDTH + space(2),
-    width: RAIL_PREVIEW_WIDTH,
   },
 })

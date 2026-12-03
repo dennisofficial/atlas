@@ -11,6 +11,7 @@ import {
   railAnchorOf,
   railFocusOf,
   railMarksOf,
+  railPreviewSizeOf,
   railScrollRetryOf,
   railSpansOf,
   railTickTopOf,
@@ -229,7 +230,24 @@ describe('railFocusOf', () => {
   })
 })
 
+describe('railPreviewSizeOf', () => {
+  it('sizes the card to three quarters of the padded width and two fifths of the rail height', () => {
+    expect(railPreviewSizeOf({ width: 428, height: 500 })).toEqual({ width: 321, maxHeight: 200 })
+  })
+
+  it('has no card before the rail measures', () => {
+    expect(railPreviewSizeOf({ width: 0, height: 0 })).toEqual({ width: 0, maxHeight: 0 })
+  })
+})
+
 describe('previewTopOf', () => {
+  it('keeps the tallest card of the measured rail on screen', () => {
+    const maxHeight = railPreviewSizeOf({ width: 428, height: RAIL_HEIGHT }).maxHeight
+    expect(previewTopOf({ y: RAIL_HEIGHT, height: RAIL_HEIGHT, cardHeight: maxHeight })).toBe(
+      RAIL_HEIGHT - maxHeight - RAIL_EDGE_INSET,
+    )
+  })
+
   it('centres the card on the finger inside the rail', () => {
     expect(previewTopOf({ y: 250, height: RAIL_HEIGHT, cardHeight: 80 })).toBe(210)
     expect(previewTopOf({ y: 0, height: RAIL_HEIGHT, cardHeight: 80 })).toBe(RAIL_EDGE_INSET)
