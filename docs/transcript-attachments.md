@@ -26,7 +26,7 @@ Each capture carries `source`, the semantic Markdown destination used by the ren
 - While a stored URL is being signed, the known capture shows a loading state, never the original bytes.
 - Web offers Retry when signing a stored URL fails. Retry is a user action; nothing polls.
 - An uncaptured same-session file link can open the current file in Atlas when the session viewer can resolve it. It is labelled `(not cached)` and does not claim to be a historical snapshot. Uncaptured paths from another session never resolve against the receiving session's files.
-- An image the host never captured shows that it was not cached instead of fetching an original remote URL.
+- An image the host never captured shows "Image not available" with its source on its own line, instead of fetching an original remote URL.
 - Web avoids duplicate cards for inline captured references. Mobile keeps one thumbnail for a captured image because native prose cannot embed that bitmap. Explicit uploads keep their attachment cards.
 
 ## The context panel is separate
