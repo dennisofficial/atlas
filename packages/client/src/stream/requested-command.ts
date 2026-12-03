@@ -1,5 +1,5 @@
 import { COMMAND_OUTCOME_EVENT_TYPES, type RecordEvent } from '@dltech/atlas-core'
-import { ECommandState } from '@dltech/atlas-protocol'
+import { ECommandState, type SessionCommandRow } from '@dltech/atlas-protocol'
 
 import { type BlockingCommand, blockingCommandOf, blockingCopyOf } from './blocking-command'
 import type { SessionSnapshot } from './session-follower'
@@ -36,6 +36,12 @@ const listedRowOf = (args: { requested: RequestedCommand; status: Status }) => {
   return status?.commands?.find((row) => row.inboxId === requested.inboxId)
 }
 
+const waitingEntryOf = (row: SessionCommandRow): BlockingCommand | undefined => {
+  const copy = blockingCopyOf(row.name)
+  if (copy === undefined) return undefined
+  return { inboxId: row.inboxId, name: row.name, startedAt: row.postedAt, copy }
+}
+
 const endsCommand = (event: RecordEvent): boolean =>
   event.type === 'input-refused' || COMMAND_OUTCOME_EVENT_TYPES.has(event.type)
 
@@ -64,7 +70,7 @@ export const shownBlockingOf = (args: {
   const listed = blockingCommandOf(status)
   if (requested === undefined) return listed
   const row = listedRowOf({ requested, status })
-  if (row?.state === ECommandState.Queued) return listed
+  if (row?.state === ECommandState.Queued) return waitingEntryOf(row) ?? listed
   if (listed !== undefined && listed.inboxId === requested.inboxId) {
     return { ...listed, startedAt: earlierOf(listed.startedAt, requested.requestedAt) }
   }

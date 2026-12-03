@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 
 import { elapsedClockOf, type BlockingCommand } from '@dltech/atlas-client/stream'
-import { ECommandState, type SessionCommandRow } from '@dltech/atlas-protocol'
+import { type SessionCommandRow } from '@dltech/atlas-protocol'
 
 import { useNow } from '@/features/threads/data/use-now'
 
@@ -16,9 +16,7 @@ const otherRowsOf = (args: {
 }): readonly SessionCommandRow[] | undefined => {
   const { rows, blocking } = args
   if (rows === undefined || blocking === undefined) return rows
-  return rows.filter(
-    (row) => !(row.state === ECommandState.Running && row.inboxId === blocking.inboxId),
-  )
+  return rows.filter((row) => row.inboxId !== blocking.inboxId)
 }
 
 export function BlockingDock({

@@ -27,6 +27,17 @@ export const COMMAND_OUTCOME_EVENT_TYPES: ReadonlySet<string> = new Set(
 export const producesOutcome = (name: string | undefined): boolean =>
   name === undefined || COMMAND_OUTCOMES[name] !== undefined
 
+export const closedByUnnamedOutcomeOf = (args: {
+  name: string | undefined
+  seq: number
+  unnamedOutcomeSeqs: ReadonlyMap<string, number>
+}): boolean => {
+  if (args.name === undefined) return false
+  return (COMMAND_OUTCOMES[args.name] ?? []).some(
+    (type) => (args.unnamedOutcomeSeqs.get(type) ?? 0) >= args.seq,
+  )
+}
+
 export type CommandOutcomeEvent = {
   type: string
   seq: number
@@ -54,7 +65,7 @@ export const unfinishedCommandIdsOf = (
     }
   }
   const finished = new Set<number>()
-  let unnamedOutcomeSeq = 0
+  const unnamedOutcomeSeqs = new Map<string, number>()
   for (const event of events) {
     if (event.type === 'input-refused') {
       if (event.inboxId !== undefined) finished.add(event.inboxId)
@@ -62,14 +73,18 @@ export const unfinishedCommandIdsOf = (
     }
     if (event.type === 'history-rewound' && event.cause === ERewindCause.QuickStop) continue
     if (!COMMAND_OUTCOME_EVENT_TYPES.has(event.type)) continue
-    if (event.inboxId === undefined) unnamedOutcomeSeq = event.seq
+    if (event.inboxId === undefined) unnamedOutcomeSeqs.set(event.type, event.seq)
     else finished.add(event.inboxId)
   }
   return events.flatMap((event) =>
     event.type === 'input-consumed' &&
     event.inboxId !== undefined &&
     event.consumed === EInputConsumed.Command &&
-    event.seq > unnamedOutcomeSeq &&
+    !closedByUnnamedOutcomeOf({
+      name: names.get(event.inboxId),
+      seq: event.seq,
+      unnamedOutcomeSeqs,
+    }) &&
     !finished.has(event.inboxId) &&
     producesOutcome(names.get(event.inboxId))
       ? [event.inboxId]

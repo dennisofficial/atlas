@@ -8,6 +8,8 @@ import {
 } from '../command-entries'
 import { EInputConsumed, ERewindCause, type RecordEventBody, type RecordEvent } from '../event'
 import { ECompactionAnchor } from '../../events/body'
+import { foldHostState, initialHostState } from '../checkpoint/host-state'
+import { unfinishedCommandIdsOfState } from '../checkpoint/projections'
 import { commandInputKind } from '../input-events'
 import { NOW, runId, threadId } from './support'
 
@@ -100,6 +102,39 @@ describe('unfinishedCommandIdsOf', () => {
   it('drops a consumed command once an outcome without an inboxId follows it', () => {
     const events = logOf([posted({ inboxId: 1, name: 'summarise' }), consumed(1), summarised()])
     expect(unfinishedCommandIdsOf(events)).toEqual([])
+  })
+
+  it('keeps a running summarise when an automatic rotation lands without an inboxId', () => {
+    const events = logOf([
+      posted({ inboxId: 2, name: 'summarise' }),
+      consumed(2),
+      { type: 'rotation-pending', agents: [{ agentId: 'agent-1' }], auto: { percent: 91 } },
+      { type: 'rotated', handoff: 'the brief', auto: { percent: 91 } },
+    ])
+    expect(unfinishedCommandIdsOf(events)).toEqual([2])
+    expect(runningCommandEntriesOf(events)).toEqual([
+      { inboxId: 2, name: 'summarise', postedAt: NOW },
+    ])
+  })
+
+  it('keeps a running rewind when an automatic rotation lands without an inboxId', () => {
+    const events = logOf([
+      posted({ inboxId: 2, name: 'rewind' }),
+      consumed(2),
+      { type: 'rotated', handoff: 'the brief' },
+    ])
+    expect(unfinishedCommandIdsOf(events)).toEqual([2])
+  })
+
+  it('folds the same answer for a rotation that lands during a summarise', () => {
+    const events = logOf([
+      posted({ inboxId: 2, name: 'summarise' }),
+      consumed(2),
+      { type: 'rotated', handoff: 'the brief', auto: { percent: 91 } },
+    ])
+    const state = foldHostState({ state: initialHostState, events })
+    expect(unfinishedCommandIdsOfState(state)).toEqual([2])
+    expect(unfinishedCommandIdsOfState(state)).toEqual(unfinishedCommandIdsOf(events))
   })
 
   it('drops a consumed command once it is refused', () => {

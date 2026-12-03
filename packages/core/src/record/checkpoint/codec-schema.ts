@@ -105,7 +105,7 @@ export const hostStateSchema = z.object({
   commands: z.object({
     names: mapOf,
     consumed: z.array(z.unknown()),
-    unnamedOutcomeSeq: seqSchema,
+    unnamedOutcomeSeqs: mapOf,
   }),
   intake: z.object({ appliedRewindTargets: z.array(seqSchema) }),
   marks: z.object({
