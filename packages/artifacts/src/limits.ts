@@ -6,6 +6,10 @@ export const MAX_FILES_PER_VERSION = 2000
 
 export const MAX_BYTES_PER_USER = 500 * 1024 * 1024
 
+export const MAX_DATA_KEY_CHARS = 200
+
+export const MAX_DATA_VALUE_BYTES = 1024 * 1024
+
 export function exceededBy(entries: readonly ManifestEntry[]): { reason: string } | null {
   if (entries.length > MAX_FILES_PER_VERSION) {
     return { reason: `files ${entries.length} exceeds ${MAX_FILES_PER_VERSION}` }

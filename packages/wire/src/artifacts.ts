@@ -35,12 +35,13 @@ export const artifactRouteSchema = z.strictObject({
   name: z.string().min(1),
   version: z.number().int().positive(),
   serve: artifactServeSchema,
+  runtime: z.enum(['static', 'worker']).default('static'),
+  worker: z.strictObject({ main: z.string().min(1) }).optional(),
 })
 export type ArtifactRoute = z.infer<typeof artifactRouteSchema>
 
 export const artifactBeginPublishInputSchema = z.strictObject({
-  subdomain: z.string().min(1).max(40).optional(),
-  name: z.string().min(1).max(120).optional(),
+  subdomain: artifactSubdomainSchema,
   entries: z.array(artifactEntrySchema).min(1).max(10_000),
 })
 export type ArtifactBeginPublishInput = z.infer<typeof artifactBeginPublishInputSchema>
@@ -122,3 +123,60 @@ export type ArtifactSourceExportOutput = z.infer<typeof artifactSourceExportOutp
 
 export const artifactUnpublishOutputSchema = z.strictObject({ ok: z.literal(true) })
 export type ArtifactUnpublishOutput = z.infer<typeof artifactUnpublishOutputSchema>
+
+export const ARTIFACT_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$/
+
+export const artifactNameSchema = z.string().regex(ARTIFACT_NAME_PATTERN)
+
+export const artifactCreateInputSchema = z.strictObject({ name: artifactNameSchema })
+export type ArtifactCreateInput = z.infer<typeof artifactCreateInputSchema>
+
+export const artifactCreateOutputSchema = z.strictObject({ artifact: artifactSummarySchema })
+export type ArtifactCreateOutput = z.infer<typeof artifactCreateOutputSchema>
+
+export const ARTIFACT_DATA_KEY_MAX_CHARS = 200
+export const ARTIFACT_DATA_VALUE_MAX_BYTES = 1024 * 1024
+
+export const artifactDataKeySchema = z.string().min(1).max(ARTIFACT_DATA_KEY_MAX_CHARS)
+
+export const artifactDataEntrySchema = z.strictObject({
+  key: artifactDataKeySchema,
+  size: z.number().int().nonnegative(),
+  updatedAt: z.string(),
+})
+export type ArtifactDataEntry = z.infer<typeof artifactDataEntrySchema>
+
+export const artifactDataListInputSchema = z.strictObject({
+  subdomain: z.string().min(1).max(120),
+  prefix: z.string().max(ARTIFACT_DATA_KEY_MAX_CHARS).optional(),
+})
+export type ArtifactDataListInput = z.infer<typeof artifactDataListInputSchema>
+
+export const artifactDataListOutputSchema = z.strictObject({
+  entries: z.array(artifactDataEntrySchema),
+})
+export type ArtifactDataListOutput = z.infer<typeof artifactDataListOutputSchema>
+
+export const artifactDataKeyInputSchema = z.strictObject({
+  subdomain: z.string().min(1).max(120),
+  key: artifactDataKeySchema,
+})
+export type ArtifactDataKeyInput = z.infer<typeof artifactDataKeyInputSchema>
+
+export const artifactDataGetOutputSchema = z.strictObject({
+  entry: artifactDataEntrySchema.extend({ value: z.json() }).nullable(),
+})
+export type ArtifactDataGetOutput = z.infer<typeof artifactDataGetOutputSchema>
+
+export const artifactDataSetInputSchema = z.strictObject({
+  subdomain: z.string().min(1).max(120),
+  key: artifactDataKeySchema,
+  value: z.json(),
+})
+export type ArtifactDataSetInput = z.infer<typeof artifactDataSetInputSchema>
+
+export const artifactDataSetOutputSchema = z.strictObject({ entry: artifactDataEntrySchema })
+export type ArtifactDataSetOutput = z.infer<typeof artifactDataSetOutputSchema>
+
+export const artifactDataDeleteOutputSchema = z.strictObject({ deleted: z.boolean() })
+export type ArtifactDataDeleteOutput = z.infer<typeof artifactDataDeleteOutputSchema>

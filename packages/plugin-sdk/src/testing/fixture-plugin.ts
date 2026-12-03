@@ -1,4 +1,4 @@
-import { EMPTY_MCP_CONTROL, EMPTY_ROUTINES } from '@dltech/atlas-plugin-sdk'
+import { EMPTY_ARTIFACTS, EMPTY_MCP_CONTROL, EMPTY_ROUTINES } from '@dltech/atlas-plugin-sdk'
 import { defineCommand, ECommandGroup, ECommandRunsIn } from '@dltech/atlas-commands'
 import {
   EStage,
@@ -187,6 +187,7 @@ export const podControlStub: PodControl = {
   gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
   routines: EMPTY_ROUTINES,
   subscriptions: EMPTY_SUBSCRIPTIONS,
+  artifacts: EMPTY_ARTIFACTS,
   memory: {
     list: noControlPlane,
     read: noControlPlane,

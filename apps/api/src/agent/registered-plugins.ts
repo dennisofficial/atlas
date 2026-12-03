@@ -51,6 +51,10 @@ import { imagesClient } from '@dltech/atlas-plugin-images/client'
 import { imagesControl } from '@dltech/atlas-plugin-images/control'
 import { imagesCoreSlots } from '@dltech/atlas-plugin-images/core'
 import { imagesPod } from '@dltech/atlas-plugin-images/pod'
+import { artifactsClient } from '@dltech/atlas-plugin-artifacts/client'
+import { artifactsControl } from '@dltech/atlas-plugin-artifacts/control'
+import { artifactsCoreSlots } from '@dltech/atlas-plugin-artifacts/core'
+import { artifactsPod } from '@dltech/atlas-plugin-artifacts/pod'
 import { sessionsControl } from '@dltech/atlas-plugin-sessions/control'
 import { sessionsCoreSlots } from '@dltech/atlas-plugin-sessions/core'
 import { sessionsPod } from '@dltech/atlas-plugin-sessions/pod'
@@ -172,6 +176,14 @@ const pluginsOf = (pods: ConfiguredPods): readonly Plugin[] => [
     pod: imagesPod,
     control: imagesControl,
     client: imagesClient,
+    transport: 'none',
+  }),
+  definePlugin({
+    name: 'artifacts',
+    ...artifactsCoreSlots,
+    pod: artifactsPod,
+    control: artifactsControl,
+    client: artifactsClient,
     transport: 'none',
   }),
 ]

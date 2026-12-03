@@ -1,28 +1,21 @@
-import { contentTypeOf, routeCandidatesOf, type RouteCandidate } from '@dltech/atlas-artifacts'
+import {
+  WORKER_DIRECTORY,
+  contentTypeOf,
+  routeCandidatesOf,
+  sanitizeRequestPath,
+  type ArtifactSpec,
+  type RouteCandidate,
+} from '@dltech/atlas-artifacts'
 
 import { cacheHeadersOf } from './cache-headers'
-import { subdomainOf } from './host-label'
+import { injectIntoHtml, injectedEtagOf } from './html-inject'
+import { securityHeaders } from './http-headers'
 import { artifactNotFoundHtml, deploymentNotFoundHtml } from './pages'
-import type { ObjectFetcher, RouteObjectFetcher, StoredObject } from './route-object'
+import type { ObjectFetcher, StoredObject } from './route-object'
 
-export type RespondArgs = {
-  request: Request
-  domain: string | undefined
-  fetchRoute: RouteObjectFetcher
-  fetchObject: ObjectFetcher
-}
+export const SERVED_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD'])
 
-const SERVED_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD'])
-
-const securityHeaders = (): Record<string, string> => ({
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
-})
-
-const hostOf = (request: Request): string =>
-  request.headers.get('host') ?? new URL(request.url).host
-
-const methodNotAllowed = (): Response =>
+export const methodNotAllowed = (): Response =>
   new Response(null, {
     status: 405,
     headers: {
@@ -50,11 +43,17 @@ const htmlResponse = ({
     },
   })
 
-const artifactNotFound = ({ request, host }: { request: Request; host: string }): Response =>
+export const artifactNotFound = ({ request, host }: { request: Request; host: string }): Response =>
   htmlResponse({ request, html: artifactNotFoundHtml({ host }), status: 404 })
 
-const deploymentNotFound = ({ request }: { request: Request }): Response =>
+export const deploymentNotFound = ({ request }: { request: Request }): Response =>
   htmlResponse({ request, html: deploymentNotFoundHtml(), status: 404 })
+
+export function workerPathRequested(pathname: string): boolean {
+  const path = sanitizeRequestPath(pathname)
+  if (path === null) return false
+  return path === WORKER_DIRECTORY || path.startsWith(`${WORKER_DIRECTORY}/`)
+}
 
 const fileHeadersOf = ({
   candidate,
@@ -82,6 +81,48 @@ const etagMatches = ({ header, etag }: { header: string | null; etag: string }):
   })
 }
 
+const injectedResponse = async ({
+  request,
+  candidate,
+  object,
+}: {
+  request: Request
+  candidate: RouteCandidate
+  object: StoredObject
+}): Promise<Response> => {
+  const etag = injectedEtagOf(object.etag)
+  const headers = fileHeadersOf({ candidate, status: 200, etag })
+  if (request.method === 'HEAD') {
+    await object.body.cancel()
+    return new Response(null, { status: 200, headers })
+  }
+  if (etagMatches({ header: request.headers.get('if-none-match'), etag })) {
+    await object.body.cancel()
+    return new Response(null, { status: 304, headers })
+  }
+  const html = await new Response(object.body).text()
+  return new Response(await injectIntoHtml(html), { status: 200, headers })
+}
+
+const streamedResponse = async ({
+  request,
+  candidate,
+  object,
+  status,
+}: {
+  request: Request
+  candidate: RouteCandidate
+  object: StoredObject
+  status: 200 | 404
+}): Promise<Response> => {
+  const headers = fileHeadersOf({ candidate, status, etag: null })
+  if (request.method === 'HEAD') {
+    await object.body.cancel()
+    return new Response(null, { status, headers })
+  }
+  return new Response(object.body, { status, headers })
+}
+
 const storedResponse = async ({
   request,
   candidate,
@@ -93,41 +134,30 @@ const storedResponse = async ({
   object: StoredObject
   status: 200 | 404
 }): Promise<Response> => {
-  const headers = fileHeadersOf({ candidate, status, etag: status === 200 ? object.etag : null })
-  if (request.method === 'HEAD') {
-    await object.body.cancel()
-    return new Response(null, { status, headers })
+  if (status === 200 && contentTypeOf(candidate.path) === 'text/html; charset=utf-8') {
+    return injectedResponse({ request, candidate, object })
   }
-  const revalidates =
-    status === 200 &&
-    etagMatches({ header: request.headers.get('if-none-match'), etag: object.etag })
-  if (revalidates) {
-    await object.body.cancel()
-    return new Response(null, { status: 304, headers })
-  }
-  return new Response(object.body, { status, headers })
+  return streamedResponse({ request, candidate, object, status })
 }
 
-export async function respond({
+export async function staticResponse({
   request,
-  domain,
-  fetchRoute,
+  subdomain,
+  version,
+  serve,
   fetchObject,
-}: RespondArgs): Promise<Response> {
-  if (!SERVED_METHODS.has(request.method)) return methodNotAllowed()
-
-  const host = hostOf(request)
-  const subdomain = subdomainOf({ host, domain })
-  if (subdomain === null) return artifactNotFound({ request, host })
-
-  const route = await fetchRoute(subdomain)
-  if (route === null) return artifactNotFound({ request, host })
-
+}: {
+  request: Request
+  subdomain: string
+  version: number
+  serve: ArtifactSpec['serve']
+  fetchObject: ObjectFetcher
+}): Promise<Response> {
   const resolution = routeCandidatesOf({
     id: subdomain,
-    version: route.version,
+    version,
     pathname: new URL(request.url).pathname,
-    serve: route.serve,
+    serve,
   })
   if (resolution === null) return deploymentNotFound({ request })
 

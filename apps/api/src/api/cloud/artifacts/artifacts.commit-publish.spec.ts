@@ -159,6 +159,27 @@ describe('ArtifactsRouter commitPublish', () => {
       })
     })
 
+    it('writes a static route when the spec names no runtime', async () => {
+      const published = await publishArtifact({ app, blobs })
+
+      expect(blobs.bodyOf(routePathOf({ id: published.subdomain }))).toMatchObject({
+        runtime: 'static',
+      })
+    })
+
+    it('copies the pushed worker runtime and its main into the route object', async () => {
+      const published = await publishArtifact({
+        app,
+        blobs,
+        buildSpec: { runtime: 'worker', worker: { main: '_worker/index.js' } },
+      })
+
+      expect(blobs.bodyOf(routePathOf({ id: published.subdomain }))).toMatchObject({
+        runtime: 'worker',
+        worker: { main: '_worker/index.js' },
+      })
+    })
+
     it('refuses a version an equal or newer one already replaced', async () => {
       const first = await beginPublish({ app })
       const subdomain = await subdomainOf(first.artifactId)

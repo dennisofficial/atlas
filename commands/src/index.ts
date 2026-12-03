@@ -1,5 +1,6 @@
 import type { Command, CommandHandler, ControlCommandHandler } from '@dltech/atlas-commands'
 
+import { artifacts } from './artifacts/spec'
 import { cancelResize, cancelResizeArgs } from './cancel-resize/spec'
 import { help } from './help/spec'
 import { mcp } from './mcp/spec'
@@ -31,6 +32,7 @@ export const nativeCommands: readonly Command[] = [
   skills,
   mcp,
   shells,
+  artifacts,
 ]
 
 export const nativeCommandHandlers: ReadonlyMap<string, CommandHandler<unknown>> = new Map([
@@ -48,6 +50,7 @@ export const nativeControlHandlersOf = (deps: {
 export type { RenamePlane, SessionNameSuggester } from './rename/control'
 
 export {
+  artifacts,
   cancelResize,
   cancelResizeArgs,
   help,

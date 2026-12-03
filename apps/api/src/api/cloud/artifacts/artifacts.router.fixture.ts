@@ -6,11 +6,17 @@ import {
   sourceFilePathOf,
 } from '@dltech/atlas-artifacts'
 import { db } from '@dltech/atlas-db'
-import { artifactBeginPublishOutputSchema, type ArtifactUpload } from '@dltech/atlas-wire'
+import {
+  artifactBeginPublishOutputSchema,
+  artifactCreateOutputSchema,
+  type ArtifactSummary,
+  type ArtifactUpload,
+} from '@dltech/atlas-wire'
 import { EnvService } from '../../../_core/config/env/env.service'
 import { buildSessionTrpcApp, dataOf, trpcMutation } from '../session-trpc-test-app'
 import { ArtifactBlobStore } from './artifact-blob-store'
 import type { FakeArtifactBlobStore } from './artifact-blob-store.fakes'
+import { ArtifactDataService } from './artifact-data.service'
 import { ArtifactLifecycleService } from './artifact-lifecycle.service'
 import { ArtifactLibraryService } from './artifact-library.service'
 import { ArtifactsRouter } from './artifacts.router'
@@ -81,6 +87,7 @@ export const buildArtifactsApp = (args: {
       ArtifactsService,
       ArtifactLibraryService,
       ArtifactLifecycleService,
+      ArtifactDataService,
       { provide: ArtifactBlobStore, useValue: args.blobs },
       {
         provide: EnvService,
@@ -134,16 +141,40 @@ export const typeOf = (path: string): string =>
 
 export const entryOfBody = entryOf
 
+export async function createArtifact(args: {
+  app: INestApplication
+  token?: string
+  name: string
+}): Promise<ArtifactSummary> {
+  const res = await trpcMutation({
+    app: args.app,
+    path: 'artifacts.create',
+    token: args.token ?? OWNER,
+    input: { name: args.name },
+  }).expect(200)
+  return artifactCreateOutputSchema.parse(dataOf(res.body)).artifact
+}
+
 export async function beginPublish(args: {
   app: INestApplication
   token?: string
   input?: unknown
 }): Promise<GrantedPublish> {
+  const token = args.token ?? OWNER
+  const input = (args.input ?? DEFAULT_INPUT) as {
+    subdomain?: string
+    name?: string
+    entries?: readonly { path: string }[]
+  }
+  const entries = input.entries ?? DEFAULT_INPUT.entries
+  const subdomain =
+    input.subdomain ??
+    (await createArtifact({ app: args.app, token, name: input.name ?? 'demo' })).subdomain
   const res = await trpcMutation({
     app: args.app,
     path: 'artifacts.beginPublish',
-    token: args.token ?? OWNER,
-    input: args.input ?? DEFAULT_INPUT,
+    token,
+    input: { subdomain, entries },
   }).expect(200)
   const granted = artifactBeginPublishOutputSchema.parse(dataOf(res.body))
   return { ...granted, token: granted.subdomain }

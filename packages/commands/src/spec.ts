@@ -18,6 +18,7 @@ export enum EClientAction {
   Skills = 'skills',
   Mcp = 'mcp',
   Shells = 'shells',
+  Artifacts = 'artifacts',
 }
 
 export type TextArgs = { ok: true; args: unknown } | { ok: false; reason: string }

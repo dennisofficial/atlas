@@ -198,6 +198,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onShells: panes.shells.handleToggle,
     onSkills: panels.skills.handleOpen,
     onMcp: panels.mcp.handleOpen,
+    onArtifacts: panels.artifacts.handleOpen,
     onSettings: props.onSettings,
     onAuth: props.onAuth,
     onProblem: problemOf,

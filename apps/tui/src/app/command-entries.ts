@@ -26,6 +26,7 @@ const PANEL_ACTIONS: readonly { name: string; action: EClientAction }[] = [
   { name: 'skills', action: EClientAction.Skills },
   { name: 'mcp', action: EClientAction.Mcp },
   { name: 'shells', action: EClientAction.Shells },
+  { name: 'artifacts', action: EClientAction.Artifacts },
 ]
 
 export const panelActionOf = (name: string): EClientAction | null =>

@@ -19,6 +19,7 @@ export const rigPodControlOf = (args: {
         previews: unconstructed(PreviewTunnels),
         reconciler: unconstructed(PreviewReconciler),
         cipher: unconstructed(SecretCipher),
+        artifacts: undefined,
         podOf: async () => {
           throw new Error('this rig has no pod session to expose a port on')
         },

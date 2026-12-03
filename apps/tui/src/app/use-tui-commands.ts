@@ -22,13 +22,14 @@ export function useTuiCommands(args: {
   onShells: () => void
   onSkills: () => void
   onMcp: () => void
+  onArtifacts: () => void
   onSettings: () => void
   onAuth: () => void
   onProblem: (reason: string) => void
 }): TuiCommands {
   const { sessionId, cwd, onProblem } = args
   const { onNew, onSessions, onQuit, onModel, onHelp, onRewind, onWake, onShells } = args
-  const { onSkills, onMcp, onSettings, onAuth } = args
+  const { onSkills, onMcp, onArtifacts, onSettings, onAuth } = args
 
   const run = useCallback(
     (name: string) => {
@@ -108,9 +109,13 @@ export function useTuiCommands(args: {
         onShells()
         return
       }
+      if (picked === EClientAction.Artifacts) {
+        onArtifacts()
+        return
+      }
       onHelp()
     },
-    [onHelp, onMcp, onModel, onShells, onSkills],
+    [onArtifacts, onHelp, onMcp, onModel, onShells, onSkills],
   )
 
   return useMemo(() => ({ run, action }), [action, run])

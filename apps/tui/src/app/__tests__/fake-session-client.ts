@@ -1,4 +1,4 @@
-import type { SaidUpload, RecordEvent } from '@dltech/atlas-core'
+import type { SaidUpload, JsonValue, RecordEvent } from '@dltech/atlas-core'
 import { EStreamResetReason, STREAM_PROTOCOL_MIN_VERSION } from '@dltech/atlas-protocol'
 import type { CommandEntry } from '@dltech/atlas-commands'
 import type {
@@ -42,6 +42,14 @@ import {
 import { eventSchema, eventTypes, views } from '../registered-plugins'
 import type { AuthRefusal, SessionClient } from '../session-client'
 import type { ProjectChoice } from '../../ui/project-prompt-model'
+import type {
+  ArtifactDataKeyBody,
+  ArtifactDataListBody,
+  ArtifactDataRow,
+  ArtifactDataSetBody,
+  ArtifactDataValue,
+  ArtifactRow,
+} from '../session-artifacts-api'
 import type {
   AccountCreateInput,
   AccountRow,
@@ -131,6 +139,11 @@ export type FakeCalls = {
   mcpServers: number
   mcpOauthBegin: McpOauthBeginInput[]
   mcpOauthBeginForSession: McpOauthBeginForSessionInput[]
+  artifactList: number
+  artifactDataList: ArtifactDataListBody[]
+  artifactDataGet: ArtifactDataKeyBody[]
+  artifactDataSet: ArtifactDataSetBody[]
+  artifactDataDelete: ArtifactDataKeyBody[]
 }
 
 export type FakeSessionClient = SessionClient & {
@@ -147,6 +160,8 @@ export type FakeSessionClient = SessionClient & {
   setProviderSignIn: (begin: ProviderSignInBegin) => void
   queueSignInPoll: (answers: readonly ProviderSignInPoll[]) => void
   setMcpServers: (servers: readonly McpOauthServer[]) => void
+  setArtifacts: (rows: readonly ArtifactRow[]) => void
+  setArtifactData: (data: Readonly<Record<string, Readonly<Record<string, JsonValue>>>>) => void
   setMcpOauthBegin: (answer: McpOauthBeginResult) => void
   pushServiceLog: (reply: ServicesLogOutput) => void
   refuseServiceLog: (status: number) => void
@@ -192,6 +207,12 @@ const uploadOf = (body: UploadPresignBody): SaidUpload => ({
 })
 
 const CONNECTED = 'connected' as ModelsProvider['status']
+
+const artifactEntryOf = (args: { key: string; value: JsonValue }): ArtifactDataRow => ({
+  key: args.key,
+  size: new TextEncoder().encode(JSON.stringify(args.value)).byteLength,
+  updatedAt: '2026-12-03T00:00:00.000Z',
+})
 
 const REGISTERED_KEY = {
   state: 'registered',
@@ -346,6 +367,11 @@ export const fakeSessionClient = (args: {
     mcpServers: 0,
     mcpOauthBegin: [],
     mcpOauthBeginForSession: [],
+    artifactList: 0,
+    artifactDataList: [],
+    artifactDataGet: [],
+    artifactDataSet: [],
+    artifactDataDelete: [],
   }
 
   let frames = 0
@@ -387,6 +413,8 @@ export const fakeSessionClient = (args: {
   } as ProviderSignInBegin
   let pollAnswers: readonly ProviderSignInPoll[] = [{ status: 'pending' } as ProviderSignInPoll]
   let mcpServers: readonly McpOauthServer[] = []
+  let artifactRows: readonly ArtifactRow[] = []
+  let artifactData: Readonly<Record<string, Readonly<Record<string, JsonValue>>>> = {}
   let mcpBegin = {
     outcome: 'redirect',
     authorizationUrl: 'https://mcp.example.test/authorize',
@@ -681,6 +709,38 @@ export const fakeSessionClient = (args: {
       calls.mcpOauthBeginForSession.push(input)
       return mcpBeginForSession
     },
+    artifactList: async () => {
+      calls.artifactList += 1
+      return artifactRows
+    },
+    artifactDataList: async (input) => {
+      calls.artifactDataList.push(input)
+      const held = artifactData[input.subdomain] ?? {}
+      return Object.entries(held).map(([key, value]) => artifactEntryOf({ key, value }))
+    },
+    artifactDataGet: async (input): Promise<ArtifactDataValue> => {
+      calls.artifactDataGet.push(input)
+      const held = artifactData[input.subdomain]?.[input.key]
+      if (held === undefined) return null
+      return { ...artifactEntryOf({ key: input.key, value: held }), value: held }
+    },
+    artifactDataSet: async (input) => {
+      calls.artifactDataSet.push(input)
+      artifactData = {
+        ...artifactData,
+        [input.subdomain]: {
+          ...(artifactData[input.subdomain] ?? {}),
+          [input.key]: input.value,
+        },
+      }
+      return artifactEntryOf({ key: input.key, value: input.value })
+    },
+    artifactDataDelete: async (input) => {
+      calls.artifactDataDelete.push(input)
+      const { [input.key]: _removed, ...rest } = artifactData[input.subdomain] ?? {}
+      artifactData = { ...artifactData, [input.subdomain]: rest }
+      return true
+    },
   }
 
   return {
@@ -739,6 +799,12 @@ export const fakeSessionClient = (args: {
     },
     setMcpServers: (next) => {
       mcpServers = next
+    },
+    setArtifacts: (next) => {
+      artifactRows = next
+    },
+    setArtifactData: (next) => {
+      artifactData = next
     },
     setMcpOauthBegin: (next) => {
       mcpBegin = next

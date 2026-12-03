@@ -24,6 +24,7 @@ const WEB_HIDDEN: readonly { name: string; because: EHiddenBecause }[] = [
   { name: 'skills', because: EHiddenBecause.Panel },
   { name: 'mcp', because: EHiddenBecause.Panel },
   { name: 'shells', because: EHiddenBecause.Panel },
+  { name: 'artifacts', because: EHiddenBecause.Panel },
 ]
 
 export const SURFACE_PROFILES: Record<ESurface, SurfaceProfile> = {

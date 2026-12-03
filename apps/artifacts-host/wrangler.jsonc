@@ -20,5 +20,10 @@
       "binding": "ARTIFACTS",
       "bucket_name": "atlas-artifacts"
     }
+  ],
+  "worker_loaders": [
+    {
+      "binding": "LOADER"
+    }
   ]
 }

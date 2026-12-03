@@ -113,6 +113,30 @@ const subscriptionsStub: PodControlClient['subscriptions'] = {
   },
 }
 
+const artifactsStub: PodControlClient['artifacts'] = {
+  list: async () => [],
+  create: async () => {
+    throw new Error('this test creates no artifact')
+  },
+  beginPublish: async () => {
+    throw new Error('this test publishes no artifact')
+  },
+  commitPublish: async () => {
+    throw new Error('this test commits no artifact')
+  },
+  source: async () => {
+    throw new Error('this test exports no artifact source')
+  },
+  data: {
+    list: async () => [],
+    get: async () => null,
+    set: async () => {
+      throw new Error('this test writes no artifact data')
+    },
+    delete: async () => false,
+  },
+}
+
 const versionsStub = async (): Promise<Readonly<Record<ECloudSetting, string>>> => ({
   [ECloudSetting.McpServers]: 'unversioned',
   [ECloudSetting.Skills]: 'unversioned',
@@ -125,6 +149,7 @@ const recordingClient = (): PodControlClient & { calls: { threadId: string; port
   const calls: { threadId: string; port: number }[] = []
   return {
     calls,
+    artifacts: artifactsStub,
     exposePort: async (args) => {
       calls.push({ threadId: args.threadId, port: args.port })
       return { url: `https://${args.port}-abc.byatlas.dev`, tunnelToken: 'tunnel-token' }
@@ -156,6 +181,7 @@ describe('podControlOf', () => {
   it('wraps a client rejection with the port', async () => {
     const control = podControlOf({
       client: {
+        artifacts: artifactsStub,
         memory: memoryStub,
         routines: routinesStub,
         subscriptions: subscriptionsStub,
@@ -202,6 +228,7 @@ describe('a plugin tool reaching ctx.control', () => {
       ],
       plugins: composePlugins([probePlugin]),
       control: {
+        artifacts: artifactsStub,
         memory: memoryStub,
         routines: routinesStub,
         subscriptions: subscriptionsStub,
@@ -237,6 +264,7 @@ describe('podControlOf subscriptions', () => {
   it('calls the client for the holder thread', async () => {
     const seen: string[] = []
     const client: PodControlClient = {
+      artifacts: artifactsStub,
       memory: memoryStub,
       routines: routinesStub,
       settingsVersions: versionsStub,
@@ -292,6 +320,7 @@ describe('podControlOf subscriptions', () => {
 describe('podControlOf wiring', () => {
   it('does not read a thread id from the tool input', async () => {
     const client = {
+      artifacts: artifactsStub,
       memory: memoryStub,
       routines: routinesStub,
       subscriptions: subscriptionsStub,
@@ -442,5 +471,61 @@ describe('a keyed host effect', () => {
     await control.routines.remove({ routineId: 'rt_1' })
 
     expect(calls).toEqual([{ threadId: THREAD, routineId: 'rt_1' }])
+  })
+
+  it('sends the thread and a step key for every keyed artifact call', async () => {
+    const calls: unknown[] = []
+    const client: PodControlClient = {
+      ...recordingClient(),
+      artifacts: {
+        ...artifactsStub,
+        create: async (args) => {
+          calls.push(args)
+          return { name: 'demo', subdomain: 'abc', url: 'https://abc.byatlas.site' }
+        },
+        beginPublish: async (args) => {
+          calls.push(args)
+          return { artifactId: 'art_1', version: 1, uploads: [] }
+        },
+        commitPublish: async (args) => {
+          calls.push(args)
+          return { name: 'demo', subdomain: 'abc', url: 'https://abc.byatlas.site' }
+        },
+        data: {
+          ...artifactsStub.data,
+          set: async (args) => {
+            calls.push(args)
+            return { key: args.key, size: 1, updatedAt: '2026-12-03T00:00:00.000Z' }
+          },
+          delete: async (args) => {
+            calls.push(args)
+            return true
+          },
+        },
+      },
+    }
+    const control = podControlOf({
+      client,
+      threadId: THREAD_ID,
+      step: async (call) => ({ key: `call-1.${call.op}`, replayed: false }),
+    })
+
+    await control.artifacts.create({ name: 'demo' })
+    await control.artifacts.beginPublish({ name: 'demo', files: [] })
+    await control.artifacts.commitPublish({ artifactId: 'art_1', version: 1 })
+    await control.artifacts.data.set({ name: 'demo', key: 'k', value: 1 })
+    await control.artifacts.data.delete({ name: 'demo', key: 'k' })
+
+    expect(calls).toEqual([
+      { threadId: THREAD, stepKey: 'call-1.artifacts.create', name: 'demo' },
+      { threadId: THREAD, stepKey: 'call-1.artifacts.beginPublish', name: 'demo', files: [] },
+      {
+        threadId: THREAD,
+        stepKey: 'call-1.artifacts.commitPublish',
+        commit: { artifactId: 'art_1', version: 1 },
+      },
+      { threadId: THREAD, stepKey: 'call-1.artifacts.data.set', name: 'demo', key: 'k', value: 1 },
+      { threadId: THREAD, stepKey: 'call-1.artifacts.data.delete', name: 'demo', key: 'k' },
+    ])
   })
 })

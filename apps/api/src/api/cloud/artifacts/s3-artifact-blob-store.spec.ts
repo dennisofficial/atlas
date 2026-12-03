@@ -198,8 +198,8 @@ describe('S3ArtifactBlobStore', () => {
     const listed = await storeWith(gateway).list({ prefix: 'routes/' })
 
     expect(listed).toEqual([
-      { pathname: 'routes/a.json', size: 12 },
-      { pathname: 'routes/b.json', size: 34 },
+      { pathname: 'routes/a.json', size: 12, lastModified: new Date(0).toISOString() },
+      { pathname: 'routes/b.json', size: 34, lastModified: new Date(0).toISOString() },
     ])
     expect(gateway.lists.map((command) => command.input)).toEqual([
       { Bucket: SETTINGS.bucket, Prefix: 'routes/', MaxKeys: 1000 },

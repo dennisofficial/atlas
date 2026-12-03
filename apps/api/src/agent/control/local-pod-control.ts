@@ -28,7 +28,9 @@ import type { PreviewReconciler, PreviewTunnels } from '@dltech/atlas-previews'
 import type { MemoryScope } from '@dltech/atlas-plugin-sdk'
 
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
+import type { ArtifactsPort } from './artifacts-port'
 import { gatewayKeyOf } from './gateway-key'
+import { localArtifactsOf } from './local-artifacts-control'
 import { imageModelOf } from './image-model-setting'
 import { settingsVersionsOf } from './settings-versions'
 import { scopedSettingsOf } from '../config/scoped-settings'
@@ -117,6 +119,7 @@ export const localPodControlOf = (args: {
   podOf: (args: { threadId: string }) => Promise<string>
   cipher: SecretCipher
   plane: ControlPlane
+  artifacts: ArtifactsPort | undefined
 }): PodControlClient => {
   const ownerOf = (threadId: string) => threadOwnerOf({ handle: args.db, threadId })
 
@@ -150,6 +153,7 @@ export const localPodControlOf = (args: {
   }
 
   return {
+    artifacts: localArtifactsOf({ artifacts: args.artifacts, ownerOf }),
     settingsVersions: async ({ threadId }) => await settingsVersionsOf({ db: args.db, threadId }),
     exposePort: async ({ threadId, port }) => {
       const owner = await ownerOf(threadId)

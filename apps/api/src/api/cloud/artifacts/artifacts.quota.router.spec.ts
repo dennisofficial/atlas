@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, it } from 'bun:test'
 import { seedSessionUsers } from '../../../test/web-settings.fake-db'
 import { trpcMutation } from '../session-trpc-test-app'
 import { FakeArtifactBlobStore } from './artifact-blob-store.fakes'
-import { buildArtifactsApp, OWNER } from './artifacts.router.fixture'
+import { buildArtifactsApp, createArtifact, OWNER } from './artifacts.router.fixture'
 
 const fullVersion = {
   path: 'index.html',
@@ -22,12 +22,12 @@ describe('ArtifactsRouter per-user ceiling', () => {
   let app: INestApplication
   const blobs = new FakeArtifactBlobStore()
 
-  const begin = (name: string) =>
+  const begin = (subdomain: string) =>
     trpcMutation({
       app,
       path: 'artifacts.beginPublish',
       token: OWNER,
-      input: { name, entries: [fullVersion] },
+      input: { subdomain, entries: [fullVersion] },
     })
 
   beforeEach(async () => {
@@ -39,9 +39,10 @@ describe('ArtifactsRouter per-user ceiling', () => {
   afterEach(() => app.close())
 
   it('counts a source-only push twice and refuses the one past the ceiling', async () => {
+    const artifact = await createArtifact({ app, name: 'bulk' })
     for (let index = 0; index < versionsThatFit; index++) {
-      await begin(`bulk-${index}`).expect(200)
+      await begin(artifact.subdomain).expect(200)
     }
-    await begin('one-too-many').expect(400)
+    await begin(artifact.subdomain).expect(400)
   })
 })

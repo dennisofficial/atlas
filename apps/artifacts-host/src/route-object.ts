@@ -13,6 +13,8 @@ export type RouteObject = {
   name: string
   version: number
   serve: ArtifactSpec['serve']
+  runtime: ArtifactSpec['runtime']
+  worker: { main: string } | null
 }
 
 export type RouteObjectFetcher = (subdomain: HostSubdomain) => Promise<RouteObject | null>
@@ -22,10 +24,32 @@ export type StoredObject = { body: ReadableStream<Uint8Array>; etag: string }
 export type BucketObject = {
   body: ReadableStream<Uint8Array>
   httpEtag: string
+  size: number
+  uploaded: Date
   text(): Promise<string>
+  arrayBuffer(): Promise<ArrayBuffer>
 }
 
-export type ArtifactBucket = { get(key: string): Promise<BucketObject | null> }
+export type BucketListEntry = { key: string; size: number; uploaded: Date }
+
+export type BucketListPage = {
+  objects: readonly BucketListEntry[]
+  truncated: boolean
+  cursor?: string
+}
+
+export type BucketListOptions = { prefix?: string; cursor?: string; limit?: number }
+
+export type ArtifactBucket = {
+  get(key: string): Promise<BucketObject | null>
+  put(
+    key: string,
+    body: Uint8Array,
+    options: { httpMetadata: { contentType: string } },
+  ): Promise<{ uploaded: Date }>
+  delete(key: string): Promise<void>
+  list(options: BucketListOptions): Promise<BucketListPage>
+}
 
 export type ObjectFetcher = (key: string) => Promise<StoredObject | null>
 
@@ -37,9 +61,9 @@ const isFilled = (value: unknown): value is string => typeof value === 'string' 
 const isRouteVersion = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 
-const parseServe = (raw: unknown): ArtifactSpec['serve'] | null => {
+const parseSpecOf = (raw: unknown): ArtifactSpec | null => {
   try {
-    return parseSpec({ serve: raw }).serve
+    return parseSpec(raw)
   } catch {
     return null
   }
@@ -52,9 +76,17 @@ export function parseRouteObject(raw: unknown): RouteObject | null {
   if (!isRouteVersion(version)) return null
   const label = typeof subdomain === 'string' ? subdomainOfLabel(subdomain) : null
   if (label === null) return null
-  const parsedServe = parseServe(serve)
-  if (parsedServe === null) return null
-  return { artifactId, subdomain: label, name, version, serve: parsedServe }
+  const spec = parseSpecOf({ runtime: raw.runtime, worker: raw.worker, serve })
+  if (spec === null) return null
+  return {
+    artifactId,
+    subdomain: label,
+    name,
+    version,
+    serve: spec.serve,
+    runtime: spec.runtime,
+    worker: spec.worker === undefined ? null : { main: spec.worker.main },
+  }
 }
 
 export const createRouteFetcher =
@@ -80,3 +112,22 @@ export const createObjectFetcher =
       return null
     }
   }
+
+export async function listAllKeys({
+  bucket,
+  prefix,
+}: {
+  bucket: ArtifactBucket
+  prefix: string
+}): Promise<BucketListEntry[]> {
+  const entries: BucketListEntry[] = []
+  let cursor: string | undefined
+  for (;;) {
+    const page =
+      cursor === undefined ? await bucket.list({ prefix }) : await bucket.list({ prefix, cursor })
+    entries.push(...page.objects)
+    const next = page.cursor
+    if (!page.truncated || next === undefined || next === cursor) return entries
+    cursor = next
+  }
+}

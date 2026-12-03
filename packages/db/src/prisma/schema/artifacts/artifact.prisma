@@ -11,5 +11,6 @@ model Artifact {
   versions       ArtifactVersion[]
 
   @@unique([subdomain], map: "Artifact_subdomain_key")
+  @@unique([userId, name], map: "Artifact_userId_name_key")
   @@index([userId], map: "Artifact_userId_idx")
 }

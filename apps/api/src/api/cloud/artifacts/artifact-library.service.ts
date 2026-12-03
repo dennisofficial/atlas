@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import { sourcePrefixOf, sourceVersionOfKey, sourceVersionPrefixOf } from '@dltech/atlas-artifacts'
 import { db } from '@dltech/atlas-db'
 import {
+  type ArtifactCreateOutput,
   type ArtifactGetOutput,
   ArtifactListOutput,
   ArtifactSourceExportOutput,
@@ -12,6 +13,7 @@ import type { ArtifactBlobSummary } from './artifact-blob-store'
 import { ArtifactBlobStore } from './artifact-blob-store'
 import { liveVersionOf } from './artifact-route'
 import { buildOf, summaryOf, type ArtifactRow } from './artifact-rows'
+import { createArtifact } from './artifact-record'
 import { buildRowOf, ownedArtifact, urlOf } from './artifact-repository'
 
 export const DOWNLOAD_TTL_MS = 60 * 60 * 1000
@@ -24,6 +26,11 @@ export class ArtifactLibraryService {
     private readonly blobs: ArtifactBlobStore,
     private readonly env: EnvService,
   ) {}
+
+  async create(args: { userId: string; name: string }): Promise<ArtifactCreateOutput> {
+    const artifact = await createArtifact(args)
+    return { artifact: summaryOf({ artifact, build: null, url: this.urlOf(artifact) }) }
+  }
 
   async list(args: { userId: string }): Promise<ArtifactListOutput> {
     const rows = await db.orm.public.Artifact.where({ userId: args.userId })

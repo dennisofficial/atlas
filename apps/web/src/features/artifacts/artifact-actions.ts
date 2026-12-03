@@ -5,11 +5,9 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import { errorMessageOf } from './artifact-format'
 import { ARTIFACTS_KEY, artifactKeyOf, deleteArtifact } from './artifacts-api'
 import { ARTIFACTS_PATH } from './artifacts-path'
-
-const messageOf = (error: unknown, fallback: string): string =>
-  error instanceof Error ? error.message : fallback
 
 export function useArtifactActions(args: { ref: string }) {
   const router = useRouter()
@@ -25,7 +23,7 @@ export function useArtifactActions(args: { ref: string }) {
       toast.success('Artifact deleted')
       router.push(ARTIFACTS_PATH)
     } catch (error) {
-      toast.error(messageOf(error, 'Could not delete this artifact'))
+      toast.error(errorMessageOf(error, 'Could not delete this artifact'))
       setBusy(false)
     }
   }

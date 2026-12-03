@@ -1,6 +1,5 @@
-import { InProgressScreen } from '../../../../navigation/in-progress-screen'
-import { EAppTab } from '../../../../navigation/tabs'
+import { ArtifactsScreen } from '../../../../artifacts/artifacts-screen'
 
-export default function ArtifactsScreen() {
-  return <InProgressScreen tab={EAppTab.Artifacts} />
+export default function ArtifactsTabScreen() {
+  return <ArtifactsScreen />
 }

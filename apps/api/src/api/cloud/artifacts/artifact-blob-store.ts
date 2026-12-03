@@ -6,6 +6,7 @@ export interface PresignedUpload {
 export interface ArtifactBlobSummary {
   pathname: string
   size: number
+  lastModified: string
 }
 
 export abstract class ArtifactBlobStore {
@@ -21,4 +22,5 @@ export abstract class ArtifactBlobStore {
   abstract delete(args: { pathname: string }): Promise<void>
   abstract remove(pathnames: readonly string[]): Promise<void>
   abstract list(args: { prefix: string }): Promise<ArtifactBlobSummary[]>
+  abstract stat(args: { pathname: string }): Promise<ArtifactBlobSummary | null>
 }

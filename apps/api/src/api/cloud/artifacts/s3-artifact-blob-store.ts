@@ -210,11 +210,20 @@ export class S3ArtifactBlobStore extends ArtifactBlobStore {
       )
       for (const object of page.Contents ?? []) {
         if (object.Key === undefined) continue
-        found.push({ pathname: object.Key, size: object.Size ?? 0 })
+        found.push({
+          pathname: object.Key,
+          size: object.Size ?? 0,
+          lastModified: (object.LastModified ?? new Date(0)).toISOString(),
+        })
       }
       if (page.IsTruncated !== true || page.NextContinuationToken === undefined) return found
       token = page.NextContinuationToken
     }
+  }
+
+  async stat(args: { pathname: string }): Promise<ArtifactBlobSummary | null> {
+    const listed = await this.list({ prefix: args.pathname })
+    return listed.find((blob) => blob.pathname === args.pathname) ?? null
   }
 
   private s3(): { gateway: S3Gateway; settings: S3Settings } {

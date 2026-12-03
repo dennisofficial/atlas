@@ -53,8 +53,8 @@ describe('the panel commands', () => {
   it('are hidden on web, mac and mobile because only the app draws their panel', () => {
     for (const surface of [ESurface.Web, ESurface.Mac, ESurface.Mobile]) {
       const names = namesOn(surface)
-      for (const name of ['skills', 'mcp', 'shells']) expect(names).not.toContain(name)
-      for (const name of ['skills', 'mcp', 'shells']) {
+      for (const name of ['skills', 'mcp', 'shells', 'artifacts']) expect(names).not.toContain(name)
+      for (const name of ['skills', 'mcp', 'shells', 'artifacts']) {
         expect(SURFACE_PROFILES[surface].hides).toContainEqual({
           name,
           because: EHiddenBecause.Panel,
@@ -65,7 +65,7 @@ describe('the panel commands', () => {
 
   it('stay in the tui catalogue', () => {
     const names = namesOn(ESurface.Tui)
-    for (const name of ['skills', 'mcp', 'shells']) expect(names).toContain(name)
+    for (const name of ['skills', 'mcp', 'shells', 'artifacts']) expect(names).toContain(name)
   })
 })
 

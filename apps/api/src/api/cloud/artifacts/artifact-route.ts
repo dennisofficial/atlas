@@ -39,6 +39,8 @@ export async function writeArtifactRoute(args: {
     name: args.artifact.name,
     version: args.version,
     serve: serveOf(args.spec),
+    runtime: args.spec.runtime,
+    ...(args.spec.worker === undefined ? {} : { worker: { main: args.spec.worker.main } }),
   }
   await args.blobs.put({
     pathname: routePathOf({ id: args.artifact.subdomain }),

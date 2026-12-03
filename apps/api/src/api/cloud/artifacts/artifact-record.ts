@@ -1,8 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { NotFoundException } from '@nestjs/common'
+import { ConflictException, NotFoundException } from '@nestjs/common'
 import { SUBDOMAIN_LENGTH, subdomainOfBytes } from '@dltech/atlas-artifacts'
-import { db } from '@dltech/atlas-db'
+import { db, violatedConstraint } from '@dltech/atlas-db'
 import type { ArtifactRow } from './artifact-rows'
+
+export const ARTIFACT_NAME_COLLISION = 'Artifact_userId_name_key'
+
+const duplicateName = (name: string): ConflictException =>
+  new ConflictException(`an artifact named ${name} already exists; pull it with artifact_pull`)
 
 export async function ownedById(args: {
   userId: string
@@ -15,28 +20,25 @@ export async function ownedById(args: {
   return artifact
 }
 
-export async function resolveArtifact(args: {
+export async function namedArtifact(args: {
   userId: string
-  subdomain: string | undefined
-  name: string | undefined
-}): Promise<ArtifactRow> {
-  if (args.subdomain !== undefined) {
-    const existing = await db.orm.public.Artifact.first({
-      userId: args.userId,
-      subdomain: args.subdomain,
-    })
-    if (existing === null) throw new NotFoundException(`no artifact ${args.subdomain}`)
-    return existing
-  }
-  return createArtifact({ userId: args.userId, name: args.name ?? 'artifact' })
+  name: string
+}): Promise<ArtifactRow | null> {
+  return await db.orm.public.Artifact.first({ userId: args.userId, name: args.name })
 }
 
 export async function createArtifact(args: { userId: string; name: string }): Promise<ArtifactRow> {
-  return db.orm.public.Artifact.create({
-    id: randomUUID(),
-    userId: args.userId,
-    subdomain: subdomainOfBytes(randomBytes(SUBDOMAIN_LENGTH)),
-    name: args.name,
-    currentVersion: 0,
-  })
+  if ((await namedArtifact(args)) !== null) throw duplicateName(args.name)
+  try {
+    return await db.orm.public.Artifact.create({
+      id: randomUUID(),
+      userId: args.userId,
+      subdomain: subdomainOfBytes(randomBytes(SUBDOMAIN_LENGTH)),
+      name: args.name,
+      currentVersion: 0,
+    })
+  } catch (error) {
+    if (violatedConstraint(error) !== ARTIFACT_NAME_COLLISION) throw error
+    throw duplicateName(args.name)
+  }
 }

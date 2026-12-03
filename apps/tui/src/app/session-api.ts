@@ -40,6 +40,7 @@ import type {
 
 import type { ProjectChoice } from '../ui/project-prompt-model'
 import type { AuthRefusal } from './session-client'
+import { sessionArtifactsApiOf, type SessionArtifactsApi } from './session-artifacts-api'
 import { sessionMcpOauthApiOf, type SessionMcpOauthApi } from './session-mcp-oauth-api'
 
 export type OperatorAnswerBody = Parameters<ApiClient['operatorRequests']['answer']['mutate']>[0]
@@ -86,69 +87,79 @@ export type McpOauthServer = Awaited<
 >['servers'][number]
 
 export type {
+  ArtifactDataKeyBody,
+  ArtifactDataListBody,
+  ArtifactDataRow,
+  ArtifactDataSetBody,
+  ArtifactDataValue,
+  ArtifactRow,
+} from './session-artifacts-api'
+
+export type {
   McpOauthBeginForSessionInput,
   McpOauthBeginForSessionResult,
   McpOauthBeginInput,
   McpOauthBeginResult,
 } from './session-mcp-oauth-api'
 
-export type SessionApi = SessionMcpOauthApi & {
-  post(input: SessionPostInput): Promise<SessionPostOutput>
-  withdraw(input: SessionWithdrawInput): Promise<SessionWithdrawOutput>
-  stop(input: SessionStopInput): Promise<SessionStopOutput>
-  retry(input: SessionRetryInput): Promise<SessionRetryOutput>
-  wakePod(input: SessionWakeInput): Promise<SessionWakeOutput>
-  answerOperator(input: OperatorAnswerBody): Promise<void>
-  presignMedia(input: MediaPresignInput): Promise<MediaPresignOutput>
-  confirmMedia(input: MediaConfirmInput): Promise<MediaConfirmOutput>
-  mediaUrl(input: MediaUrlInput): Promise<MediaUrlOutput>
-  presignUpload(input: UploadPresignBody): Promise<UploadPresignReply>
-  downloadUpload(input: UploadDownloadBody): Promise<UploadDownloadReply>
-  discardUpload(pathname: string): Promise<void>
-  loadDraft(scope: string): Promise<string | null>
-  saveDraft(input: { scope: string; text: string }): Promise<void>
-  clearDraft(scope: string): Promise<void>
-  treeFiles(input: FilesTreeInput): Promise<FilesTreeOutput>
-  searchFiles(input: FilesSearchInput): Promise<FilesSearchOutput>
-  readFile(input: FilesReadInput): Promise<FilesReadOutput>
-  browseContext(input: FilesTreeInput): Promise<FilesTreeOutput>
-  readContext(input: FilesReadInput): Promise<FilesReadOutput>
-  createSession(input: SessionCreateInput): Promise<SessionCreateOutput>
-  listProjects(): Promise<readonly ProjectChoice[]>
-  createProject(input: ProjectSaveBody): Promise<ProjectChoice>
-  listModels(): Promise<ModelsReply>
-  runCommand(input: SessionCommandInput): Promise<SessionCommandOutput>
-  commands(): Promise<readonly CommandEntry[]>
-  skills(): Promise<SkillCatalogueReply['skills']>
-  subscribe(input: SessionSubscribeInput): Promise<SessionSubscribeOutput>
-  unsubscribe(input: SessionUnsubscribeInput): Promise<SessionUnsubscribeOutput>
-  changes(input: SessionChangesInput): Promise<SessionChangesOutput>
-  logService(input: ServicesLogInput): Promise<ServicesLogOutput>
-  reportPresence(input: PresenceBody): Promise<void>
-  listSettings(): Promise<readonly SettingRow[]>
-  setSetting(input: SettingWriteBody): Promise<void>
-  removeSetting(input: SettingRemoveBody): Promise<void>
-  secretNames(): Promise<readonly string[]>
-  putSecret(input: SecretPutBody): Promise<void>
-  removeSecret(input: SecretNameBody): Promise<void>
-  signingKeyStatus(): Promise<SigningKeyStatus>
-  registerSigningKey(input: { privateKey: string }): Promise<SigningKeyStatus>
-  revokeSigningKey(): Promise<void>
-  githubState(): Promise<GithubState>
-  beginGithubRedirect(): Promise<{ url: string }>
-  beginGithubConnect(): Promise<GithubDeviceCodes>
-  pollGithubConnect(input: { deviceCode: string }): Promise<GithubPollResult>
-  disconnectGithub(): Promise<void>
-  accounts(): Promise<readonly AccountRow[]>
-  activeAccount(input: ActiveAccountInput): Promise<ActiveAccount>
-  createAccount(input: AccountCreateInput): Promise<AccountRow>
-  setActiveAccount(input: SetActiveAccountInput): Promise<void>
-  removeAccount(input: { accountId: string }): Promise<void>
-  beginProviderSignIn(input: ProviderSignInBeginInput): Promise<ProviderSignInBegin>
-  completeProviderSignIn(input: ProviderSignInCompleteInput): Promise<AccountRow>
-  pollProviderSignIn(input: ProviderSignInPollInput): Promise<ProviderSignInPoll>
-  mcpServers(): Promise<readonly McpOauthServer[]>
-}
+export type SessionApi = SessionMcpOauthApi &
+  SessionArtifactsApi & {
+    post(input: SessionPostInput): Promise<SessionPostOutput>
+    withdraw(input: SessionWithdrawInput): Promise<SessionWithdrawOutput>
+    stop(input: SessionStopInput): Promise<SessionStopOutput>
+    retry(input: SessionRetryInput): Promise<SessionRetryOutput>
+    wakePod(input: SessionWakeInput): Promise<SessionWakeOutput>
+    answerOperator(input: OperatorAnswerBody): Promise<void>
+    presignMedia(input: MediaPresignInput): Promise<MediaPresignOutput>
+    confirmMedia(input: MediaConfirmInput): Promise<MediaConfirmOutput>
+    mediaUrl(input: MediaUrlInput): Promise<MediaUrlOutput>
+    presignUpload(input: UploadPresignBody): Promise<UploadPresignReply>
+    downloadUpload(input: UploadDownloadBody): Promise<UploadDownloadReply>
+    discardUpload(pathname: string): Promise<void>
+    loadDraft(scope: string): Promise<string | null>
+    saveDraft(input: { scope: string; text: string }): Promise<void>
+    clearDraft(scope: string): Promise<void>
+    treeFiles(input: FilesTreeInput): Promise<FilesTreeOutput>
+    searchFiles(input: FilesSearchInput): Promise<FilesSearchOutput>
+    readFile(input: FilesReadInput): Promise<FilesReadOutput>
+    browseContext(input: FilesTreeInput): Promise<FilesTreeOutput>
+    readContext(input: FilesReadInput): Promise<FilesReadOutput>
+    createSession(input: SessionCreateInput): Promise<SessionCreateOutput>
+    listProjects(): Promise<readonly ProjectChoice[]>
+    createProject(input: ProjectSaveBody): Promise<ProjectChoice>
+    listModels(): Promise<ModelsReply>
+    runCommand(input: SessionCommandInput): Promise<SessionCommandOutput>
+    commands(): Promise<readonly CommandEntry[]>
+    skills(): Promise<SkillCatalogueReply['skills']>
+    subscribe(input: SessionSubscribeInput): Promise<SessionSubscribeOutput>
+    unsubscribe(input: SessionUnsubscribeInput): Promise<SessionUnsubscribeOutput>
+    changes(input: SessionChangesInput): Promise<SessionChangesOutput>
+    logService(input: ServicesLogInput): Promise<ServicesLogOutput>
+    reportPresence(input: PresenceBody): Promise<void>
+    listSettings(): Promise<readonly SettingRow[]>
+    setSetting(input: SettingWriteBody): Promise<void>
+    removeSetting(input: SettingRemoveBody): Promise<void>
+    secretNames(): Promise<readonly string[]>
+    putSecret(input: SecretPutBody): Promise<void>
+    removeSecret(input: SecretNameBody): Promise<void>
+    signingKeyStatus(): Promise<SigningKeyStatus>
+    registerSigningKey(input: { privateKey: string }): Promise<SigningKeyStatus>
+    revokeSigningKey(): Promise<void>
+    githubState(): Promise<GithubState>
+    beginGithubRedirect(): Promise<{ url: string }>
+    beginGithubConnect(): Promise<GithubDeviceCodes>
+    pollGithubConnect(input: { deviceCode: string }): Promise<GithubPollResult>
+    disconnectGithub(): Promise<void>
+    accounts(): Promise<readonly AccountRow[]>
+    activeAccount(input: ActiveAccountInput): Promise<ActiveAccount>
+    createAccount(input: AccountCreateInput): Promise<AccountRow>
+    setActiveAccount(input: SetActiveAccountInput): Promise<void>
+    removeAccount(input: { accountId: string }): Promise<void>
+    beginProviderSignIn(input: ProviderSignInBeginInput): Promise<ProviderSignInBegin>
+    completeProviderSignIn(input: ProviderSignInCompleteInput): Promise<AccountRow>
+    pollProviderSignIn(input: ProviderSignInPollInput): Promise<ProviderSignInPoll>
+    mcpServers(): Promise<readonly McpOauthServer[]>
+  }
 
 const authStatusOf = (failure: unknown): AuthRefusal | null => {
   const status = httpStatusOf(failure)
@@ -300,5 +311,6 @@ export const sessionApiOf = (args: {
       return reply.servers
     },
     ...sessionMcpOauthApiOf({ api: args.api, guarded }),
+    ...sessionArtifactsApiOf({ api: args.api, guarded }),
   }
 }
