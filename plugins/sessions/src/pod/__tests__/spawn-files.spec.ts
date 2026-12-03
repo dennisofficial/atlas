@@ -1,13 +1,32 @@
 import { describe, expect, it } from 'bun:test'
 
-import { SPAWN_FILE_MAX_BYTES } from '@dltech/atlas-core'
+import { EContentAccess, EPathForm, EPathPresence, SPAWN_FILE_MAX_BYTES } from '@dltech/atlas-core'
 import { EMPTY_MESSAGES } from '@dltech/atlas-plugin-sdk'
+
+import { sessionsPod } from '..'
 
 import { CONTEXT_DIRECTORY, fakeSessions, invoke, rig, textOf } from './sessions-rig'
 
 const PLAN = { [`${CONTEXT_DIRECTORY}/plan.md`]: 'the plan' }
 
 describe('the files of a spawn', () => {
+  it('asks for absolute paths and declares them absolute', () => {
+    const { ctx } = rig(fakeSessions().port)
+    for (const name of ['spawn_session', 'spawn_teammate']) {
+      const tool = sessionsPod.tools?.(ctx).find((candidate) => candidate.name === name)
+      expect(tool?.description).toContain('under $ATLAS_CONTEXT_DIR by absolute path')
+      expect(tool?.description).not.toContain('relative')
+      expect(tool?.pathFields).toEqual([
+        {
+          field: 'files',
+          presence: EPathPresence.Optional,
+          form: EPathForm.Absolute,
+          content: EContentAccess.Reads,
+        },
+      ])
+    }
+  })
+
   it('reads the attached files under the context folder and spawns with them', async () => {
     const sessions = fakeSessions()
     const { ctx } = rig(sessions.port, EMPTY_MESSAGES, {
