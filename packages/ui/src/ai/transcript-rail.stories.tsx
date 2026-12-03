@@ -105,19 +105,19 @@ const SCRIPT: ScriptLine[] = [
   },
 ]
 
-function RailStory() {
+function RailStory({ lines }: { lines: readonly ScriptLine[] }) {
   return (
     <div className="@container relative h-[calc(100dvh-2rem)] overflow-hidden bg-background text-foreground">
       <Chat
         renderRail={(rail) => (
           <TranscriptRail
-            marks={SCRIPT.map((line) => ({ key: line.id, preview: line.text }))}
+            marks={lines.map((line) => ({ key: line.id, preview: line.text }))}
             visibleKeys={new Set(rail.visibleIds)}
             onJump={rail.jumpToId}
           />
         )}
       >
-        {SCRIPT.map((line) => (
+        {lines.map((line) => (
           <ChatItem key={line.id} id={line.id}>
             <UserMessage>{line.text}</UserMessage>
             <AgentMessage>{line.reply}</AgentMessage>
@@ -128,11 +128,26 @@ function RailStory() {
   )
 }
 
+const DENSE_SCRIPT: ScriptLine[] = Array.from({ length: 400 }, (_, index) => ({
+  id: `d${index + 1}`,
+  text: `Dense rail message ${index + 1}. The column keeps a mark for every operator message, so a long session needs one.`,
+  reply: `Reply to message ${index + 1}.`,
+}))
+
 export const Default: Story = {
   args: {
     marks: SCRIPT.map((line) => ({ key: line.id, preview: line.text })),
     visibleKeys: new Set(),
     onJump: () => undefined,
   },
-  render: () => <RailStory />,
+  render: () => <RailStory lines={SCRIPT} />,
+}
+
+export const Dense: Story = {
+  args: {
+    marks: DENSE_SCRIPT.map((line) => ({ key: line.id, preview: line.text })),
+    visibleKeys: new Set(),
+    onJump: () => undefined,
+  },
+  render: () => <RailStory lines={DENSE_SCRIPT} />,
 }
