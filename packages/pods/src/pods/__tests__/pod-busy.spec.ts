@@ -17,7 +17,7 @@ import {
 import { ControlPlane } from '@dltech/atlas-control'
 import { InMemoryControlStore } from '@dltech/atlas-control/testing'
 
-import { readPodBusy, readPodRebootFacts, readPodResizeBusy } from '../pod-busy'
+import { readPodRebootFacts, readPodResizeBusy, readPodStopBusy } from '../pod-busy'
 
 const NOW = '2026-11-03T12:00:00.000Z'
 
@@ -80,7 +80,7 @@ describe('pod busy facts of a session running its setup script', () => {
       threadId: 't-1',
       bodies: [{ type: 'workspace-prepared' }, ...setupStarted],
     })
-    expect(await readPodBusy({ plane, session })).toEqual({
+    expect(await readPodStopBusy({ plane, session })).toEqual({
       busy: true,
       running: ['Setup script'],
     })
@@ -113,7 +113,7 @@ describe('pod busy facts of a session running its setup script', () => {
         },
       ],
     })
-    expect(await readPodBusy({ plane, session })).toEqual({ busy: false, running: [] })
+    expect(await readPodStopBusy({ plane, session })).toEqual({ busy: false, running: [] })
     const facts = await readPodRebootFacts({ plane, session })
     expect(facts?.setupRunning).toBe(false)
   })
@@ -140,7 +140,7 @@ describe('pod busy facts a resize reads', () => {
 
   it('lets a resize run under a turn that runs no tool', async () => {
     const { plane, session } = await seeded(turnBodies)
-    expect((await readPodBusy({ plane, session })).running).toEqual(['Agent turn'])
+    expect((await readPodStopBusy({ plane, session })).running).toEqual(['Agent turn'])
     expect(await readPodResizeBusy({ plane, session })).toEqual({ busy: false, running: [] })
   })
 

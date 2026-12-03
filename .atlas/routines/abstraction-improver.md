@@ -2,13 +2,13 @@
 
 ## Backlog (ranked)
 
-1. `plugins/services/src/pod/status.ts` `hasEvent` — `type` param only takes two constants.
-2. Dead export: `packages/pods/src/pods/pod-busy.ts` `readPodBusy` (spec/README only).
-3. `apps/web/.../setting-fields.ts` `fieldChanges` = `diffChanges`; `apps/tui/src/store/crew-visits.ts` re-export barrel; `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, no fake).
-4. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
+1. `apps/web/.../setting-fields.ts` `fieldChanges` = `diffChanges`; `apps/tui/src/store/crew-visits.ts` re-export barrel; `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, no fake).
+2. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
 
 ## Ruled out (earn their keep)
 
+- `plugins/services/src/pod/status.ts` `hasEvent` — private, both callers vary `type`; inlining only duplicates the predicate.
+- Core `podBusyOf` — `apps/web` `thread-pod-chip.tsx` uses it.
 - Core `repoFullNameOf` (`packages/core/src/github/pr-repo.ts`, unified by #3317) — not `normalizedPrRepo`: it keeps case, and `pr-failed-checks-lines.ts` gets webhook `full_name` repos (mixed case possible), so a swap changes the `gh` commands shown.
 - `apps/tui/src/ui/stop-guard-model.ts`, `use-exit-guard.ts`, `use-container-guard.ts` — real state machine / key handling.
 - `apps/web` `use-is-desktop`, `use-has-native-browser`, `useRouteParam`, sidebar context hooks — own sync-store/decoding/provider logic.
@@ -89,3 +89,11 @@
 - Dropped the re-export, its duplicate spec block and the README line; `packages/github/src/github-subscription-target-states.ts` imports it from `@dltech/atlas-core`.
 - Mutation-checked: core no-strip fails 2 plugin / 10 github / 1 core specs; each github call site alone fails 8 and 2.
 - No other open PRs at claim time.
+
+### 2026-12-03
+
+- Ruled out backlog item 1 (`hasEvent`): a private two-caller helper whose callers vary its one parameter.
+- Deleted `readPodBusy` (`packages/pods/src/pods/pod-busy.ts`): no production caller; its spec and README line were the only users.
+- Its spec assertions now go through `readPodStopBusy`, the production stop reader, which had no pods-level spec.
+- Mutation-checked: stop reader on resize rules (1 fail), facts ignoring the setup script (1 fail).
+- Open PRs #3444/#3443/#3442 touched none of these files.

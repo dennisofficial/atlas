@@ -2,7 +2,6 @@ import type { ControlPlane, ControlSessionRow } from '@dltech/atlas-control'
 import {
   podBusyFactsOf,
   podBusyFactsOfView,
-  podBusyOf,
   podResizeBusyOf,
   podStopBusyOf,
   type PodBusy,
@@ -39,11 +38,6 @@ const readPodBusyFacts = async (args: { plane: ControlPlane; session: BusySessio
     servicesRunning: runningServicesOf(busy.pluginViews),
   })
 }
-
-export const readPodBusy = async (args: {
-  plane: ControlPlane
-  session: BusySession
-}): Promise<PodBusy> => podBusyOf(await readPodBusyFacts(args))
 
 export const readPodStopBusy = async (args: {
   plane: ControlPlane
