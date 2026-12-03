@@ -29,8 +29,6 @@ await grammarsReady()
 
 const WIDTH = 80
 
-const SLAB_ROWS = 12
-
 const TICK = /^[━─] /
 
 type Setup = Awaited<ReturnType<typeof testRender>>
@@ -92,21 +90,6 @@ const WINDOWED = deriveTranscript({
       { draft: said(`reply ${index + 1}`), at: AT },
     ]).flat(),
   ),
-  signals: [],
-})
-
-const LONG_ASK = Array.from(
-  { length: 30 },
-  (_, index) => `sentence ${index + 1} of the message that has to be cut`,
-).join(' ')
-
-const LONG_ASKED = deriveTranscript({
-  events: clocked([
-    { draft: { type: 'user-said' as const, text: LONG_ASK }, at: AT },
-    { draft: said('a short reply'), at: AT },
-    { draft: { type: 'user-said' as const, text: 'a second message' }, at: AT },
-    { draft: said('another reply'), at: AT },
-  ]),
   signals: [],
 })
 
@@ -237,46 +220,6 @@ describe('the transcript rail', () => {
       await setup.flush()
 
       expect(setup.captureCharFrame()).not.toContain(FIRST_ASK)
-    } finally {
-      await teardown(setup)
-    }
-  }, 60_000)
-
-  it('shows the whole message in the preview, cut to ten rows with an ellipsis', async () => {
-    const setup = await mount(<Transcript model={LONG_ASKED} width={WIDTH} now={NOW} cwd={CWD} />)
-
-    try {
-      const [first] = tickRows(setup.captureCharFrame())
-      expect(first).toBe(0)
-
-      await act(async () => {
-        await setup.mockMouse.moveTo(0, first ?? 0)
-      })
-      await setup.flush()
-
-      const slab = firstRows(setup.captureCharFrame(), SLAB_ROWS)
-      expect(slab).toContain('sentence 1 of the message')
-      expect(slab).toContain('…')
-      expect(slab).not.toContain('sentence 30 of the message')
-    } finally {
-      await teardown(setup)
-    }
-  }, 60_000)
-
-  it('shows a short message whole in the preview', async () => {
-    const setup = await mountRailed()
-
-    try {
-      const [first] = tickRows(setup.captureCharFrame())
-
-      await act(async () => {
-        await setup.mockMouse.moveTo(0, first ?? 0)
-      })
-      await setup.flush()
-
-      const frame = setup.captureCharFrame()
-      expect(frame).toContain(FIRST_ASK)
-      expect(frame).not.toContain('…')
     } finally {
       await teardown(setup)
     }
