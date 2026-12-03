@@ -34,7 +34,7 @@ describe('artifact_create', () => {
     expect(decoded(page)).toContain('<title>demo</title>')
     expect(decoded(page)).toContain('window.atlas.storage')
     expect(harness.artifacts.commits).toHaveLength(1)
-    expect(harness.artifacts.uploads.size).toBe(1)
+    expect(harness.artifacts.uploads.size).toBe(2)
   })
 
   it('keeps the index.html that the folder already holds', async () => {
@@ -78,8 +78,10 @@ describe('artifact_push', () => {
     const outcome = await invoke({ rig: harness, name: 'artifact_push', input: { name: 'demo' } })
 
     expect(outcome.ok).toBe(true)
-    expect(harness.artifacts.uploads.size).toBe(2)
-    expect([...harness.artifacts.uploads.keys()].every((url) => url.includes('/src/'))).toBe(true)
+    expect(harness.artifacts.uploads.size).toBe(4)
+    const urls = [...harness.artifacts.uploads.keys()]
+    expect(urls.filter((url) => url.includes('/src/'))).toHaveLength(2)
+    expect(urls.filter((url) => url.includes('/dist/'))).toHaveLength(2)
     const commit = harness.artifacts.commits[0]
     expect(commit?.log).toBeUndefined()
     expect(commit?.spec).toBeUndefined()

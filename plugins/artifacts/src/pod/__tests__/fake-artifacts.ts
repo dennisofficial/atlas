@@ -63,10 +63,13 @@ export const fakeArtifacts = (
       if (artifact === undefined) throw new Error(`${name} is not one of your artifacts`)
       const version = (versions.get(artifact.subdomain) ?? 0) + 1
       versions.set(artifact.subdomain, version)
+      const mirrored = files.some((file) => file.tree === 'dist')
+        ? []
+        : files.map((file) => ({ ...file, tree: 'dist' as const }))
       return {
         artifactId: artifact.subdomain,
         version,
-        uploads: files.map((file) => ({
+        uploads: [...files, ...mirrored].map((file) => ({
           path: file.path,
           tree: file.tree,
           url: `https://upload.test/${artifact.subdomain}/${version}/${file.tree}/${file.path}`,
