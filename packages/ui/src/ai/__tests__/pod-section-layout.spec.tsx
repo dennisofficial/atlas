@@ -18,11 +18,15 @@ function htmlOf(overrides: Partial<PodSectionProps> = {}): string {
 }
 
 describe('pod section vertical layout', () => {
-  it('puts a full-width spark above the metric list', () => {
+  it('gives each metric row its own spark between the label and the value', () => {
     const html = htmlOf()
-    expect(html).toContain('relative h-8 w-full')
-    expect(html.indexOf('data-slot="pod-spark-plot"')).toBeLessThan(html.indexOf('>CPU</span>'))
-    expect(html).not.toContain('grid-cols-[1rem_minmax(0,1fr)_auto]')
+    const cpu = html.indexOf('>CPU</span>')
+    const cpuSpark = html.indexOf('aria-label="CPU over the last 15 minutes"')
+    expect(cpu).toBeLessThan(cpuSpark)
+    expect(cpuSpark).toBeLessThan(html.indexOf('35%'))
+    expect(html).toContain('aria-label="RAM over the last 15 minutes"')
+    expect(html).toContain('aria-label="Disk over the last 15 minutes"')
+    expect(html).not.toContain('relative h-8 w-full')
   })
 
   it('keeps the whole RAM value visible without truncation or a command-limit line', () => {
@@ -70,9 +74,15 @@ describe('pod section vertical layout', () => {
     expect(html).toContain('animate-in fade-in-0')
   })
 
-  it('aligns the resize status with the metric text after the swatch', () => {
+  it('keeps the spark slot on every row while idle so the values do not shift', () => {
+    const html = htmlOf({ state: EPodState.Parked })
+    expect(html.match(/data-slot="pod-row-spark"/g)).toHaveLength(3)
+    expect(html).not.toContain('over the last 15 minutes')
+  })
+
+  it('aligns the resize status with the metric labels', () => {
     const html = htmlOf({ throttled: true, oomEvents: 1 })
-    expect(html).toContain('pl-4 empty:hidden')
-    expect(html).not.toContain('pl-[1.625rem]')
+    expect(html).toContain('<div class="empty:hidden">')
+    expect(html).not.toContain('pl-4 empty:hidden')
   })
 })
