@@ -11,7 +11,7 @@ only what it can rebuild or drop.
 - The record adapter, its cache, the once-ledger, and the live step buffer that flushes a streamed answer to the clients.
 - The change snapshotter, and the inbox intake of a held session.
 - The context mirror, which keeps a held session's context folder in the content store and index.
-- Seeding a session's context folder from the files a spawner attached, before its first turn.
+- Seeding a session's context folder from the files a spawner attached, before its first turn. On a session prepared before whose sandbox still wakes, the turn starts at once and the seed holds the workspace gate, so every pod call sees the files.
 - Terminal and panel demand, which keep a pod awake.
 - The drain budget, and the errors a lost sandbox raises.
 

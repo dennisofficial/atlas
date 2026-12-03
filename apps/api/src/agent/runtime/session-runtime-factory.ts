@@ -48,6 +48,7 @@ import { PrepareSteps } from './prepare-steps'
 import { prepareControllerOf } from './session-prepare'
 import { signingRefresher, signingRewriterOf } from './signing-setup'
 import { cloudFilesMounterOf } from './cloud-files-mount'
+import { gatedFilesOf } from './gated-files'
 import { cloudSyncOf, cloudVersionsReaderOf } from './cloud-sync'
 import { countRunningShells } from './running-shells'
 import { startKeepAlive } from './keep-alive'
@@ -291,6 +292,7 @@ export const createSessionRuntimeFactory = (
       log: args.log,
     })
     const gate = prepareController.gate
+    const gatedFiles = gatedFilesOf({ files, gate: prepareController.workspaceGate })
     const gitWatch = watchWorkspaceRepos({
       calls,
       gate,
@@ -436,14 +438,14 @@ export const createSessionRuntimeFactory = (
                 baseDirectory: launchDirectory,
                 variables: pathEnvironmentOf(sessionPathsOf({ threadId, home: paths.home })),
               }),
-              files,
+              files: gatedFiles,
               mediaStore: args.mediaStore,
               pictures,
             }),
           }),
       uploadMessageFiles: messageFileUploadsOf({
         userId: config.userId,
-        files,
+        files: gatedFiles,
         store: args.mediaStore ?? null,
       }),
       normalizeFailure: normalizeProviderFailure,

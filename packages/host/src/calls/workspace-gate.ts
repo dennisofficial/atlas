@@ -11,6 +11,13 @@ export type WorkspaceGateSettled = 'pending' | 'prepared' | 'failed'
 
 const ABORTED = Symbol('aborted')
 
+const PREPARED: PrepareResult = { ok: true }
+
+const failedOf = (error: unknown): PrepareResult => ({
+  ok: false,
+  reason: error instanceof Error ? error.message : String(error),
+})
+
 type Raced = PrepareResult | typeof ABORTED
 
 const raceAbort = (args: {
@@ -41,6 +48,7 @@ export class WorkspaceGate {
   private phase: WorkspaceGateSettled = 'prepared'
   private waiting = 0
   private holds: Promise<void> = Promise.resolve()
+  private checks: Promise<PrepareResult> = Promise.resolve(PREPARED)
 
   get blocked(): boolean {
     return this.waiting > 0
@@ -72,6 +80,13 @@ export class WorkspaceGate {
     this.holds = Promise.all([this.holds, settled]).then(() => undefined)
   }
 
+  require(check: Promise<PrepareResult>): void {
+    const settled = check.catch(failedOf)
+    this.checks = Promise.all([this.checks, settled]).then(([earlier, latest]) =>
+      earlier.ok ? latest : earlier,
+    )
+  }
+
   async wait(signal?: AbortSignal | undefined): Promise<WorkspaceGateOutcome> {
     this.waiting += 1
     try {
@@ -80,11 +95,12 @@ export class WorkspaceGate {
       if (!outcome.ok) {
         return { state: 'failed', message: `the workspace failed to prepare: ${outcome.reason}` }
       }
-      const held = await raceAbort({
-        attempt: this.holds.then((): PrepareResult => ({ ok: true })),
-        signal,
-      })
-      return held === ABORTED ? { state: 'aborted' } : { state: 'prepared' }
+      const held = await raceAbort({ attempt: this.holds.then(() => this.checks), signal })
+      if (held === ABORTED) return { state: 'aborted' }
+      if (!held.ok) {
+        return { state: 'failed', message: `the workspace failed to prepare: ${held.reason}` }
+      }
+      return { state: 'prepared' }
     } finally {
       this.waiting -= 1
     }

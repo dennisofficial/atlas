@@ -9,6 +9,8 @@ import type { SessionRecord } from './record/record-adapter'
 
 export type ContextSeedOutcome = { ok: true } | { ok: false; reason: string }
 
+const SEEDED: ContextSeedOutcome = { ok: true }
+
 const payloadOf = (entry: InboxEntry): unknown => {
   try {
     return JSON.parse(entry.payload)
@@ -94,12 +96,30 @@ export class ContextSeedGate {
     },
   ) {}
 
+  beforeTurn(args: {
+    entries: readonly InboxEntry[]
+    preparedBefore: boolean
+  }): Promise<ContextSeedOutcome> {
+    const gate = this.args.runtime()?.workspaceGate
+    if (!args.preparedBefore || gate?.settled !== 'pending') {
+      return this.ensure({ entries: args.entries })
+    }
+    gate.require(gate.result.then((woke) => (woke.ok ? this.seedAfterWake(args.entries) : SEEDED)))
+    return Promise.resolve(SEEDED)
+  }
+
+  private async seedAfterWake(entries: readonly InboxEntry[]): Promise<ContextSeedOutcome> {
+    const outcome = await this.ensure({ entries })
+    this.logFailure(outcome)
+    return outcome
+  }
+
   ensure(args: { entries?: readonly InboxEntry[] | undefined } = {}): Promise<ContextSeedOutcome> {
-    if (this.seeded) return Promise.resolve({ ok: true })
+    if (this.seeded) return Promise.resolve(SEEDED)
     if (this.running !== undefined) return this.running
     const runtime = this.args.runtime()
     const record = this.args.record()
-    if (runtime === undefined || record === undefined) return Promise.resolve({ ok: true })
+    if (runtime === undefined || record === undefined) return Promise.resolve(SEEDED)
     const running = seedContextFiles({
       deps: this.args.deps,
       runtime,
@@ -112,6 +132,15 @@ export class ContextSeedGate {
     })
     this.running = running
     return running
+  }
+
+  private logFailure(outcome: ContextSeedOutcome): void {
+    if (outcome.ok) return
+    this.args.deps.log?.error({
+      source: 'holder.seed',
+      message: `placing the attached context files of ${this.args.deps.sessionId} failed`,
+      ...logFieldsOf({ error: new Error(outcome.reason) }),
+    })
   }
 }
 

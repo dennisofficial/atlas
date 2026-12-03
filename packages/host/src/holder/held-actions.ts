@@ -255,7 +255,7 @@ export class HeldActions {
     if (record === undefined) return
     const seeded = await args.lap({
       lap: ETakeoverLap.Seed,
-      work: () => this.args.seed.ensure({ entries: args.entries }),
+      work: () => this.args.seed.beforeTurn({ entries: args.entries, ...args.waiting }),
     })
     if (!seeded.ok) {
       ending.finish(
