@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { messageOfFailure } from './git-changes-load'
+import { messageOfFailure } from './message-of'
 import { isSearchUnsupported } from './file-search-source'
 import type { FileSource } from './file-source'
 

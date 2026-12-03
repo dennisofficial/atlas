@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import type { SummariseReach, RecordEvent } from '@dltech/atlas-core'
 
-import type { TranscriptSummarise } from '@/features/threads/data/use-summarise'
+import type { TranscriptSummarise } from '@/features/threads/data/summarise'
 import { messageOf } from '@/features/threads/data/message-of'
 
 import { sessionsApi } from './sessions-api'

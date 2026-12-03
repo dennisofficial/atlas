@@ -7,7 +7,7 @@ import { CommandMessageRow } from '@/features/sessions/command-message-row'
 
 import { useAttachmentViews } from '../data/use-attachment-views'
 import type { UserTurn } from '../data/transcript-turns'
-import type { TranscriptSummarise } from '../data/use-summarise'
+import type { TranscriptSummarise } from '../data/summarise'
 import { useOptionalThreadPanel } from '../panel/thread-panel-context'
 import { TranscriptMarkdown } from './transcript-markdown'
 import type { TranscriptRewind } from './transcript-turn'

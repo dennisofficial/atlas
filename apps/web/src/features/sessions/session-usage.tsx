@@ -21,7 +21,7 @@ import {
 
 import { METER_TONE } from '@/lib/usage-tone'
 
-import { useTurnEndCount } from '@/features/threads/data/use-git-changes'
+import { useTurnEndCount } from '@/features/threads/data/use-turn-end-count'
 
 import { useAccountUsage } from './data/use-account-usage'
 

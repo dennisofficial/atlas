@@ -9,7 +9,7 @@ import { messageTimeOf } from '@dltech/atlas-client/transcript'
 import { RotationDivider } from '@/features/sessions/rotation-divider'
 
 import { isSameTurn } from '../data/same-turn'
-import type { TranscriptSummarise } from '../data/use-summarise'
+import type { TranscriptSummarise } from '../data/summarise'
 import { turnFoldOf } from '../data/turn-fold'
 import { ESegmentKind, ETurnKind, type AgentTurn, type Turn } from '../data/transcript-turns'
 import { ReportMessage, ReportNotice, SpawnCard } from './transcript-agents'

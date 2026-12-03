@@ -24,7 +24,7 @@ import { previewPortsOf } from './preview-ports'
 import { useSessionCloseShortcut } from './use-session-close-shortcut'
 import { enteredWorktreePathOf } from '../data/entered-worktree'
 import { usePreviewWake } from '../data/use-preview-wake'
-import { useTurnEndCount } from '@/features/threads/data/use-git-changes'
+import { useTurnEndCount } from '@/features/threads/data/use-turn-end-count'
 
 export type PaneSnapshot = Pick<SessionSnapshot, 'view' | 'status' | 'shells' | 'foldable'>
 

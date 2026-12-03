@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { recallThreadPanel, rememberThreadPanel } from '../panel/thread-panel-memory'
-import { messageOfFailure } from './git-changes-load'
+import { messageOfFailure } from './message-of'
 import { ROOT_DIRECTORY } from './file-tree-source'
 import type { DirectoryListings } from './file-tree-nodes'
 import type { TreeEntry } from './file-tree-source'

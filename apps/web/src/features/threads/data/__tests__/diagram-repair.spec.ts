@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EClientRequest } from '@dltech/atlas-client/channel'
 import type { WireEvent } from '@dltech/atlas-wire/web'
 
-import { requestDiagramRepair } from '../diagram-repair'
 import { eventsFromWire } from '@dltech/atlas-client/transcript'
 import { durableTranscriptOf, ETranscriptKind, transcriptViewOf } from '../transcript-items'
 
@@ -59,44 +57,5 @@ describe('diagram repairs in the transcript', () => {
       modelId: 'claude-sonnet-4-5',
     })
     expect(agentTextOf([said, replied, other])).toEqual([answer(BROKEN)])
-  })
-})
-
-describe('requestDiagramRepair', () => {
-  it('sends the repair op and returns the repaired source', async () => {
-    const calls: unknown[] = []
-    const repaired = await requestDiagramRepair({
-      request: async (call) => {
-        calls.push(call)
-        return { kind: 'repaired', repaired: FIXED }
-      },
-      threadId: 'thr_1',
-      messageId: 'evt_2',
-      source: BROKEN,
-      error: 'Parse error on line 2',
-    })
-    expect(repaired).toBe(FIXED)
-    expect(calls).toEqual([
-      {
-        op: EClientRequest.RepairDiagram,
-        params: {
-          threadId: 'thr_1',
-          messageId: 'evt_2',
-          source: BROKEN,
-          error: 'Parse error on line 2',
-        },
-      },
-    ])
-  })
-
-  it('throws the model failure so the error view can show it', async () => {
-    const failing = requestDiagramRepair({
-      request: async () => ({ kind: 'failed', reason: 'the model returned no diagram' }),
-      threadId: 'thr_1',
-      messageId: 'evt_2',
-      source: BROKEN,
-      error: 'x',
-    })
-    await expect(failing).rejects.toThrow('the model returned no diagram')
   })
 })
