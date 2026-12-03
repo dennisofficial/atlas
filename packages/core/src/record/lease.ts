@@ -5,7 +5,23 @@ export type Lease = {
   wantsHolder: boolean
   attempts: number
   retryAfter: string | null
+  holdUntil?: string | null
 }
+
+export const START_HOLD_MS = 5 * 60_000
+
+export const startHoldUntil = (params: { now: number; holdMs?: number | undefined }): string =>
+  new Date(params.now + (params.holdMs ?? START_HOLD_MS)).toISOString()
+
+export const holdActive = (params: {
+  holdUntil: string | null | undefined
+  now: number
+}): boolean => params.holdUntil != null && params.now < Date.parse(params.holdUntil)
+
+export const holdLease = (params: { lease: Lease; holdUntil: string | null }): Lease => ({
+  ...params.lease,
+  holdUntil: params.holdUntil,
+})
 
 export type LeaseRefusal = { kind: 'stale-epoch'; current: number }
 
@@ -55,6 +71,13 @@ export const revoke = (params: {
   wantsHolder: params.wantsHolder,
   ...(params.resetRetry === true ? { attempts: 0, retryAfter: null } : {}),
 })
+
+export const clearHoldIfEpoch = (params: { lease: Lease; epoch: number }): LeaseWriteResult => {
+  if (params.epoch !== params.lease.epoch) {
+    return { ok: false, refusal: { kind: 'stale-epoch', current: params.lease.epoch } }
+  }
+  return { ok: true, lease: { ...params.lease, holdUntil: null } }
+}
 
 export const clearAttemptsIfEpoch = (params: { lease: Lease; epoch: number }): LeaseWriteResult => {
   if (params.epoch !== params.lease.epoch) {

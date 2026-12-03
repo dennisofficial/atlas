@@ -54,7 +54,8 @@ a thread's event log.
 - `setSandboxInstanceId`, `setSandboxStatus`, `clearSandboxStatusReason`, `recordPodDesired`,
   `recordPodApplied`, `recordPodDisk`, `recordPodFailed`, `recordPodWaiting`, `parkPod`,
   `failPodPark`, `clearPodPark`. `clearSandboxStatusReason` drops the reason a failed start
-  recorded, so the pod reads as starting again. `claimPodWait` takes one recorded wait.
+  recorded. The pod keeps the status Agent37 last reported, so a `waking` or `starting` status
+  with no reason reads as starting again instead of failed. `claimPodWait` takes one recorded wait.
   `cancelPodWait` reverts a resize that waits for the pod to go idle; both return false if none.
 
 ### Append to the thread record
@@ -97,8 +98,13 @@ a thread's event log.
 
 ### Hold a lease
 
-- `grant`, `revoke`, `currentLease`, `claimNext`, `leasesHeldBy`, `clearStartAttempts`, `wake`,
-  `hostPresent`.
+- `grant`, `revoke`, `currentLease`, `claimNext`, `leasesHeldBy`, `clearStartAttempts`,
+  `clearStartHold`, `wake`, `hostPresent`.
+- `revoke({ sessionId, wantsHolder, holdUntil? })` clears the holder and bumps the epoch in one
+  write. A `holdUntil` also writes the instant until which the wanted lease holds the pod, which
+  is how a Start press keeps the pod up for the message that follows.
+  `clearStartHold({ sessionId, epoch })` drops that instant and refuses with a stale epoch when
+  the lease has moved on since the holder read it.
 - `LeaseConflictError`, `MainThreadOnlyKindError`, `MessageOriginRequiredError`,
   `UnknownThreadError`, `SeqConflictError`, `RecordCorruptError`: the errors a caller must read.
   `RecordCorruptError` means a stored event or its visibility state fails its check.

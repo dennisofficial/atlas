@@ -1,6 +1,7 @@
 import {
   EHeldAction,
   EResume,
+  EWorkspaceState,
   INBOX_KIND_RETRY,
   NO_WORKSPACE_RECORD,
   activeFailureOfState,
@@ -9,6 +10,7 @@ import {
   heldByRotationIdsOf,
   isMessageInputKind,
   heldEndingIdsOfState,
+  holdActive,
   initialHostState,
   isResumablePlan,
   logPendingInputIdsOfState,
@@ -53,6 +55,8 @@ import type { SessionRecord } from './record/record-adapter'
 
 const startsNoTurn = (entry: InboxEntry): boolean => isInterrupt(entry) || carriesPodResized(entry)
 
+const PROBES_SHELLS: readonly EWorkspaceState[] = [EWorkspaceState.Prepared, EWorkspaceState.Failed]
+
 const IDLE_WHILE_SETUP_RUNS: readonly EHeldAction[] = [
   EHeldAction.StartTurn,
   EHeldAction.Wait,
@@ -91,6 +95,8 @@ export const readHeldAction = async (args: {
   runningAgents: readonly string[]
   rotationPending: boolean
   shellsOwedSince: number | undefined
+  holdUntil: string | null
+  signal: AbortSignal
 }): Promise<{
   entries: InboxEntry[]
   action: EHeldAction
@@ -170,13 +176,20 @@ export const readHeldAction = async (args: {
     terminalStreams: args.runtime?.terminalStreams?.() ?? 0,
     panelHolds: args.runtime?.panelHolds?.() ?? 0,
   })
+  const probeAt = deps.timers.now()
+  const holdSpent =
+    args.holdUntil !== null && !holdActive({ holdUntil: args.holdUntil, now: probeAt })
   const hold =
-    quiet && args.runtime !== undefined
+    quiet && args.runtime !== undefined && !holdSpent && PROBES_SHELLS.includes(workspace.state)
       ? shellHoldOf({
-          counted: await countRunningShells({ deps, runtime: args.runtime }),
+          counted: await countRunningShells({
+            deps,
+            runtime: args.runtime,
+            signal: args.signal,
+          }),
           openInLog: openShellCountOfState(host),
           owedSince: args.shellsOwedSince,
-          now: deps.timers.now(),
+          now: probeAt,
         })
       : { holding: 0, owedSince: undefined }
   const runningShells = hold.holding
@@ -190,6 +203,7 @@ export const readHeldAction = async (args: {
   const parked = args.turnRunning
     ? false
     : await podParkedOf({ plane: deps.plane, sessionId: deps.sessionId })
+  const now = deps.timers.now()
   const resumable =
     !stopSettledPromptOfState(host) &&
     !failureHoldsResume({ failure, inputPending: messagePending }) &&
@@ -208,6 +222,8 @@ export const readHeldAction = async (args: {
       retryPending: workspace.retryPending,
       rotationPending: args.rotationPending,
       idleDue: quiet && runningShells === 0 && args.childrenRunning === 0 && !args.setupRunning,
+      holdUntil: args.holdUntil,
+      now,
     }),
     setupInFlight: setupInFlightOfState(host) && !parked,
     preparing: args.preparing,

@@ -31,7 +31,7 @@ describe('podAsleepOf', () => {
     const status = (phase: EPodPowerPhase) =>
       ({ pod: { power: { phase } } }) as unknown as SessionStatusOutput
     expect(podAsleepOf(status(EPodPowerPhase.Asleep))).toBe(true)
-    expect(podAsleepOf(status(EPodPowerPhase.Steady))).toBe(false)
+    expect(podAsleepOf(status(EPodPowerPhase.Running))).toBe(false)
     expect(podAsleepOf(undefined)).toBe(false)
   })
 })

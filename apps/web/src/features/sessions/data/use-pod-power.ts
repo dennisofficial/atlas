@@ -15,7 +15,6 @@ import {
   podPowerSettled,
   POD_SLEEP_DEADLINE_MS,
   POD_TURN_RUNNING,
-  POD_WAKE_DEADLINE_MS,
   type PodDeclaredState,
   type PodPowerEvent,
   type PodPowerState,
@@ -51,7 +50,6 @@ export function usePodPower(args: {
   sessionId: string
   declared?: PodDeclaredState | undefined
   power?: EPodPowerPhase | undefined
-  wakeDeadlineMs?: number | undefined
   sleepDeadlineMs?: number | undefined
   sleep?: (input: SessionSleepPodInput) => Promise<SessionSleepPodOutput>
   wake?: (input: SessionWakeInput) => Promise<SessionWakeOutput>
@@ -59,7 +57,6 @@ export function usePodPower(args: {
   const { sessionId, declared, power } = args
   const sleepCall = args.sleep ?? sleepRequest
   const wakeCall = args.wake ?? wakeRequest
-  const wakeDeadlineMs = args.wakeDeadlineMs ?? POD_WAKE_DEADLINE_MS
   const sleepDeadlineMs = args.sleepDeadlineMs ?? POD_SLEEP_DEADLINE_MS
   const [state, setState] = useState<PodPowerState>({ phase: 'awake' })
   const [message, setMessage] = useState<string | undefined>(undefined)
@@ -73,14 +70,14 @@ export function usePodPower(args: {
   }, [declared, power, state])
 
   useEffect(() => {
-    const deadline = podPowerDeadlineOf({ phase: state.phase, wakeDeadlineMs, sleepDeadlineMs })
+    const deadline = podPowerDeadlineOf({ phase: state.phase, sleepDeadlineMs })
     if (deadline === undefined) return undefined
     const timer = setTimeout(() => {
       setMessage(deadline.failure)
       setState({ phase: 'awake' })
     }, deadline.afterMs)
     return () => clearTimeout(timer)
-  }, [state.phase, wakeDeadlineMs, sleepDeadlineMs])
+  }, [state.phase, sleepDeadlineMs])
 
   const sleep = useCallback(
     (force: boolean) => {
@@ -104,12 +101,12 @@ export function usePodPower(args: {
     forceSleep: useCallback(() => sleep(true), [sleep]),
     wake: useCallback(() => {
       setMessage(undefined)
-      move({ type: 'wake' })
+      move({ type: 'wake', from: power })
       wakeCall({ sessionId }).catch((failure: unknown) => {
         setMessage(failure instanceof Error ? failure.message : undefined)
         move({ type: 'cancel' })
       })
-    }, [sessionId, wakeCall, move]),
+    }, [sessionId, wakeCall, move, power]),
     cancel: useCallback(() => move({ type: 'cancel' }), [move]),
   }
 }

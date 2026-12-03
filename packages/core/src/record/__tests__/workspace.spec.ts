@@ -150,6 +150,8 @@ describe('a record that holds a message and no prepare', () => {
       preparedBefore: preparedBeforeOf(log([said])),
       retryPending: view.retryPending,
       rotationPending: false,
+      holdUntil: null,
+      now: 0,
     }
   }
 
@@ -201,6 +203,8 @@ describe('a prepare that finished with warnings', () => {
         workspace: result.state,
         retryPending: result.retryPending,
         rotationPending: false,
+        holdUntil: null,
+        now: 0,
       }),
     ).toBe(EHeldAction.StartTurn)
   })

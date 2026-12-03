@@ -141,7 +141,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredShape: { vcpus: 4, memoryGb: 8 },
           desiredVcpus: 4,
           phase: 'waiting',
-          power: { phase: 'asleep' },
+          power: { phase: 'unknown' },
           sizing: AGENT37_SIZING,
         })
 
@@ -160,7 +160,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredShape: { vcpus: 4, memoryGb: 8 },
           desiredVcpus: 4,
           phase: 'steady',
-          power: { phase: 'asleep' },
+          power: { phase: 'unknown' },
           sizing: AGENT37_SIZING,
         })
       })
@@ -179,7 +179,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredShape: { vcpus: 8, memoryGb: 16 },
           desiredVcpus: 8,
           phase: 'resizing',
-          power: { phase: 'asleep' },
+          power: { phase: 'unknown' },
           sizing: AGENT37_SIZING,
         })
         expect(second).toBe(first + 1)
@@ -201,7 +201,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredVcpus: 4,
           phase: 'failed',
           error: 'no sandbox',
-          power: { phase: 'asleep' },
+          power: { phase: 'unknown' },
           sizing: AGENT37_SIZING,
         })
       })
@@ -282,7 +282,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
           desiredShape: { vcpus: 2, memoryGb: 4 },
           desiredVcpus: 2,
           phase: 'steady',
-          power: { phase: 'asleep' },
+          power: { phase: 'unknown' },
           sizing: AGENT37_SIZING,
         })
       })

@@ -2,167 +2,82 @@ import { describe, expect, it } from 'bun:test'
 
 import { EPodPowerPhase, podPowerOf, type PodPowerFacts } from '../pod-power'
 
-const PARKED_AT = '2026-11-26T10:00:00.000Z'
+const AT = '2026-11-26T10:00:00.000Z'
 
-const factsOf = (over: Partial<PodPowerFacts>): PodPowerFacts => ({
-  parkedAt: null,
-  parkError: null,
+const factsOf = (over: Partial<PodPowerFacts> = {}): PodPowerFacts => ({
   sandboxStatus: undefined,
   sandboxStatusAt: undefined,
-  sandboxStatusReason: undefined,
-  live: true,
-  wantsHolder: false,
+  sandboxStatusReason: null,
+  parkError: null,
   ...over,
 })
 
 describe('podPowerOf', () => {
-  it('fails on a park error, naming the park it failed', () => {
-    expect(
-      podPowerOf(
-        factsOf({ parkedAt: PARKED_AT, parkError: 'sleep failed', sandboxStatus: 'sleeping' }),
-      ),
-    ).toEqual({ phase: EPodPowerPhase.Failed, error: 'sleep failed', since: PARKED_AT })
+  it.each([
+    ['waking', EPodPowerPhase.Starting],
+    ['starting', EPodPowerPhase.Starting],
+    ['restarting', EPodPowerPhase.Starting],
+    ['provisioning', EPodPowerPhase.Starting],
+    ['running', EPodPowerPhase.Running],
+    ['updating', EPodPowerPhase.Running],
+    ['stopping', EPodPowerPhase.Stopping],
+    ['deleting', EPodPowerPhase.Stopping],
+    ['sleeping', EPodPowerPhase.Asleep],
+    ['stopped', EPodPowerPhase.Asleep],
+    ['deleted', EPodPowerPhase.Asleep],
+    ['failed', EPodPowerPhase.Failed],
+    ['error', EPodPowerPhase.Failed],
+  ])('reports the phase Agent37 reports for a %s sandbox', (sandboxStatus, phase) => {
+    expect(podPowerOf(factsOf({ sandboxStatus, sandboxStatusAt: AT }))).toEqual({
+      phase,
+      since: AT,
+    })
   })
 
-  it('reports a park error with no park record as failed with no since', () => {
+  it('reports a phase nobody has reported as unknown', () => {
+    expect(podPowerOf(factsOf())).toEqual({ phase: EPodPowerPhase.Unknown })
+    expect(podPowerOf(factsOf({ sandboxStatus: 'queued' }))).toEqual({
+      phase: EPodPowerPhase.Unknown,
+    })
+  })
+
+  it('carries a park error without deciding the phase', () => {
+    expect(podPowerOf(factsOf({ sandboxStatus: 'running', parkError: 'sleep failed' }))).toEqual({
+      phase: EPodPowerPhase.Running,
+      error: 'sleep failed',
+    })
     expect(podPowerOf(factsOf({ parkError: 'sleep failed' }))).toEqual({
-      phase: EPodPowerPhase.Failed,
+      phase: EPodPowerPhase.Unknown,
       error: 'sleep failed',
     })
   })
 
-  it.each(['sleeping', 'stopped'])(
-    'reports a parked pod as asleep once the sandbox is %s',
-    (status) => {
-      expect(podPowerOf(factsOf({ parkedAt: PARKED_AT, sandboxStatus: status }))).toEqual({
-        phase: EPodPowerPhase.Asleep,
-      })
-    },
-  )
-
-  it('reports a parked pod whose sandbox woke after the park as steady', () => {
-    expect(
-      podPowerOf(
-        factsOf({
-          parkedAt: PARKED_AT,
-          sandboxStatus: 'running',
-          sandboxStatusAt: '2026-11-26T10:00:01.000Z',
-        }),
-      ),
-    ).toEqual({ phase: EPodPowerPhase.Steady })
-  })
-
-  it.each([
-    ['before the park', '2026-11-26T09:59:59.000Z'],
-    ['at the park', PARKED_AT],
-  ])('keeps a parked pod stopping while the sandbox status is %s', (_name, at) => {
-    expect(
-      podPowerOf(factsOf({ parkedAt: PARKED_AT, sandboxStatus: 'running', sandboxStatusAt: at })),
-    ).toEqual({ phase: EPodPowerPhase.Stopping, since: PARKED_AT })
-  })
-
-  it('keeps a parked pod stopping while the sandbox has no status', () => {
-    expect(podPowerOf(factsOf({ parkedAt: PARKED_AT }))).toEqual({
-      phase: EPodPowerPhase.Stopping,
-      since: PARKED_AT,
-    })
-  })
-
-  it.each(['waking', 'starting', 'restarting', 'provisioning'])(
-    'reports an unparked pod as starting while the sandbox is %s',
-    (status) => {
-      expect(podPowerOf(factsOf({ sandboxStatus: status }))).toEqual({
-        phase: EPodPowerPhase.Starting,
-      })
-    },
-  )
-
-  it('keeps an unparked asleep sandbox asleep when nobody wants a holder', () => {
-    expect(podPowerOf(factsOf({ sandboxStatus: 'sleeping' }))).toEqual({
-      phase: EPodPowerPhase.Asleep,
-    })
-  })
-
-  it('starts an unparked asleep sandbox once a holder is wanted', () => {
-    expect(podPowerOf(factsOf({ sandboxStatus: 'sleeping', wantsHolder: true }))).toEqual({
+  it('keeps a start fresh while Agent37 reports no reason for it', () => {
+    expect(podPowerOf(factsOf({ sandboxStatus: 'waking', sandboxStatusAt: AT }))).toEqual({
       phase: EPodPowerPhase.Starting,
+      since: AT,
     })
-  })
-
-  it('reports a live session without a sandbox status as steady', () => {
-    expect(podPowerOf(factsOf({ live: true }))).toEqual({ phase: EPodPowerPhase.Steady })
-  })
-
-  it.each([true, false])(
-    'reports an unheld session without a sandbox status as starting when wantsHolder is %s',
-    (wantsHolder) => {
-      expect(podPowerOf(factsOf({ live: false, wantsHolder }))).toEqual({
-        phase: wantsHolder ? EPodPowerPhase.Starting : EPodPowerPhase.Asleep,
-      })
-    },
-  )
-
-  it('reports an unparked running sandbox as steady', () => {
-    expect(podPowerOf(factsOf({ sandboxStatus: 'running', sandboxStatusAt: PARKED_AT }))).toEqual({
-      phase: EPodPowerPhase.Steady,
+    expect(podPowerOf(factsOf({ sandboxStatus: 'starting', sandboxStatusAt: AT }))).toEqual({
+      phase: EPodPowerPhase.Starting,
+      since: AT,
     })
+    expect(podPowerOf(factsOf({ sandboxStatus: 'running', sandboxStatusReason: 'stale' }))).toEqual(
+      { phase: EPodPowerPhase.Running },
+    )
   })
 
-  it('reports an unparked stopping sandbox as steady', () => {
-    expect(podPowerOf(factsOf({ sandboxStatus: 'stopping' }))).toEqual({
-      phase: EPodPowerPhase.Steady,
-    })
-  })
+  it('fails a start Agent37 gave up on, keeping its time', () => {
+    const gaveUp = 'The operation timed out before the instance was ready.'
 
-  it.each(['waking', 'starting'])(
-    'fails a %s sandbox that carries the reason Agent37 gave up on it',
-    (status) => {
-      expect(
-        podPowerOf(
-          factsOf({
-            sandboxStatus: status,
-            sandboxStatusAt: PARKED_AT,
-            sandboxStatusReason: 'The operation timed out before the instance was ready.',
-          }),
-        ),
-      ).toEqual({ phase: EPodPowerPhase.Failed, since: PARKED_AT })
-    },
-  )
-
-  it('starts again once the reason is cleared for the retry', () => {
     expect(
       podPowerOf(
-        factsOf({
-          sandboxStatus: 'waking',
-          sandboxStatusAt: PARKED_AT,
-          sandboxStatusReason: undefined,
-        }),
+        factsOf({ sandboxStatus: 'waking', sandboxStatusAt: AT, sandboxStatusReason: gaveUp }),
       ),
-    ).toEqual({ phase: EPodPowerPhase.Starting })
-  })
-
-  it('never reads a resize as a failed start, even with a reason', () => {
+    ).toEqual({ phase: EPodPowerPhase.Failed, since: AT })
     expect(
       podPowerOf(
-        factsOf({
-          sandboxStatus: 'updating',
-          sandboxStatusReason: 'The operation timed out before the instance was ready.',
-        }),
+        factsOf({ sandboxStatus: 'starting', sandboxStatusAt: AT, sandboxStatusReason: gaveUp }),
       ),
-    ).toEqual({ phase: EPodPowerPhase.Steady })
+    ).toEqual({ phase: EPodPowerPhase.Failed, since: AT })
   })
-
-  it.each(['provisioning', 'restarting'])(
-    'starts a %s sandbox that carries a reason instead of failing it',
-    (status) => {
-      expect(
-        podPowerOf(
-          factsOf({
-            sandboxStatus: status,
-            sandboxStatusReason: 'The operation timed out before the instance was ready.',
-          }),
-        ),
-      ).toEqual({ phase: EPodPowerPhase.Starting })
-    },
-  )
 })

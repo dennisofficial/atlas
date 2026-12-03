@@ -43,6 +43,8 @@ import { SessionsService } from './sessions.service'
 import { PodMetricsService } from './pod-metrics.service'
 import { PodPowerService } from './pod-power.service'
 import { PodSizingService } from './pod-sizing.service'
+import { Agent37InstanceStatus, LiveAgent37InstanceStatus } from './agent37-instance-status'
+import { Agent37StatusRefreshService } from './agent37-status-refresh.service'
 import { PreviewsModule } from '../previews/previews.module'
 import { RedisModule } from '../../../_lib/redis/redis.module'
 import { NotificationsRouter } from './notifications.router'
@@ -92,6 +94,13 @@ export const controlPlaneProvider: Provider = {
     PodMetricsService,
     PodSizingService,
     PodPowerService,
+    {
+      provide: Agent37InstanceStatus,
+      useFactory: (env: EnvService): Agent37InstanceStatus =>
+        new LiveAgent37InstanceStatus(env.get('AGENT37_API_KEY')),
+      inject: [EnvService],
+    },
+    Agent37StatusRefreshService,
     SessionsRouter,
     FilesService,
     FilesRouter,
@@ -125,6 +134,6 @@ export const controlPlaneProvider: Provider = {
     SessionBrowserService,
     SessionBrowserRouter,
   ],
-  exports: [ControlPlane, TerminalService, ContextContentStore],
+  exports: [ControlPlane, TerminalService, ContextContentStore, Agent37StatusRefreshService],
 })
 export class ControlPlaneModule {}

@@ -43,7 +43,7 @@ describe('pod size', () => {
       desiredShape: { vcpus: 4, memoryGb: 8 },
       desiredVcpus: 4,
       phase: 'resizing',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
 
@@ -52,7 +52,7 @@ describe('pod size', () => {
       desiredShape: { vcpus: 8, memoryGb: 64 },
       desiredVcpus: 8,
       phase: 'resizing',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })
@@ -78,7 +78,7 @@ describe('pod size', () => {
       desiredShape: { vcpus: 4, memoryGb: 16 },
       desiredVcpus: 4,
       phase: 'steady',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })
@@ -100,7 +100,7 @@ describe('pod size', () => {
       desiredShape: { vcpus: 8, memoryGb: 64 },
       desiredVcpus: 8,
       phase: 'resizing',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })
@@ -121,7 +121,7 @@ describe('pod size', () => {
       desiredVcpus: 4,
       phase: 'failed',
       error: 'sandbox refused the resize',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
 
@@ -171,7 +171,7 @@ describe('pod size', () => {
 
     expect(await podOf(plane)).toEqual({
       phase: 'steady',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })
@@ -188,7 +188,7 @@ describe('pod size', () => {
     expect(await podOf(plane)).toEqual({
       phase: 'steady',
       diskGb: 80,
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })

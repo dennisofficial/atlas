@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'ba2d7b1ed6e20e6ba83dee5041195603b2b808d7cb3bc59fc72bdacaeddb443d'>;
+  StorageHashBase<'0996b766d409e1cf996a007fd3ca7b2c9c152e08c5dc5f0cdc02406cbf86fa35'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -783,6 +783,7 @@ export namespace Models {
   export type public_Lease = {
     attempts: FieldOutputTypes['public']['Lease']['attempts'];
     epoch: FieldOutputTypes['public']['Lease']['epoch'];
+    holdUntil: FieldOutputTypes['public']['Lease']['holdUntil'];
     holderHostId: FieldOutputTypes['public']['Lease']['holderHostId'];
     retryAfter: FieldOutputTypes['public']['Lease']['retryAfter'];
     sessionId: FieldOutputTypes['public']['Lease']['sessionId'];
@@ -4925,6 +4926,13 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly holdUntil: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly holderHostId: {
@@ -11878,6 +11886,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly holdUntil: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly holderHostId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -11919,6 +11935,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly attempts: { readonly column: 'attempts' };
                 readonly epoch: { readonly column: 'epoch' };
+                readonly holdUntil: { readonly column: 'holdUntil' };
                 readonly holderHostId: { readonly column: 'holderHostId' };
                 readonly retryAfter: { readonly column: 'retryAfter' };
                 readonly sessionId: { readonly column: 'sessionId' };

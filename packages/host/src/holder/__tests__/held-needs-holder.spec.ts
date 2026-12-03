@@ -88,6 +88,7 @@ const preparedRecord = (events: readonly RecordEvent[]): SessionRecord =>
   }) as unknown as SessionRecord
 
 const PARK_AT = '2026-11-25T10:00:00.000Z'
+const NOW = '2026-11-12T03:00:00.000Z'
 
 const needsHolder = (params: {
   entries: InboxEntry[]
@@ -95,6 +96,7 @@ const needsHolder = (params: {
   events?: readonly RecordEvent[]
   childEvents?: readonly RecordEvent[]
   parked?: boolean | undefined
+  holdUntil?: string | undefined
 }): Promise<boolean> => {
   const deps = {
     sessionId: 'session-1',
@@ -102,8 +104,21 @@ const needsHolder = (params: {
       readInbox: async () => params.entries,
       readEvents: async () => ({ events: [...(params.childEvents ?? [])], next: undefined }),
       readSession: async () => ({ podParkedAt: params.parked === true ? PARK_AT : null }),
+      currentLease: async () => ({
+        lease: {
+          sessionId: 'session-1',
+          epoch: 0,
+          holderHostId: null,
+          wantsHolder: false,
+          attempts: 0,
+          retryAfter: null,
+          holdUntil: params.holdUntil ?? null,
+        },
+        live: false,
+      }),
       endTerminals: async () => 0,
     }),
+    timers: { now: () => Date.parse(NOW) },
     commands: composeCommands([ping]),
     commandHandlers: params.knowsPing
       ? new Map([[ping.inboxKind, async () => ({ kind: 'done' as const })]])
@@ -136,6 +151,20 @@ describe('drainNeedsHolder on a parked session', () => {
   it('asks for a holder again for a message that reached a parked session', async () => {
     const entries = [entry({ inboxId: 6, kind: 'message' })]
     expect(await needsHolder({ entries, knowsPing: true, parked: true })).toBe(true)
+  })
+})
+
+describe('drainNeedsHolder over a held lease', () => {
+  it('keeps the holder for the start hold a press put on the lease', async () => {
+    expect(
+      await needsHolder({ entries: [], knowsPing: true, holdUntil: '2026-11-12T03:05:00.000Z' }),
+    ).toBe(true)
+  })
+
+  it('hands the holder back once the start hold has passed', async () => {
+    expect(
+      await needsHolder({ entries: [], knowsPing: true, holdUntil: '2026-11-12T02:00:00.000Z' }),
+    ).toBe(false)
   })
 })
 
@@ -349,8 +378,21 @@ const needsHolderOverEndedChild = (params: {
         read.forThread === null ? [] : [...params.rows],
       readEvents: async () => ({ events: [...params.childEvents], next: undefined }),
       readSession: async () => ({ podParkedAt: null }),
+      currentLease: async () => ({
+        lease: {
+          sessionId: 'session-1',
+          epoch: 0,
+          holderHostId: null,
+          wantsHolder: false,
+          attempts: 0,
+          retryAfter: null,
+          holdUntil: null,
+        },
+        live: false,
+      }),
       endTerminals: async () => 0,
     }),
+    timers: { now: () => Date.parse(NOW) },
     commands: composeCommands([ping]),
     commandHandlers: new Map(),
   } as unknown as HeldSessionDeps

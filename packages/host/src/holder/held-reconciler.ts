@@ -1,7 +1,8 @@
 import type { LoopTurnRunner } from '@dltech/atlas-agent'
 import type { ThreadId } from '@dltech/atlas-core'
 
-import type { HeldActions, Lapped } from './held-actions'
+import type { HeldActions } from './held-actions'
+import type { Lapped } from './held-action-args'
 import type { HeldSessionDeps } from './held-session-deps'
 import { logReconcileFault } from './held-runner'
 import { Reconciler } from './reconciler'

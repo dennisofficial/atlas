@@ -10,6 +10,7 @@ import type { HeldSessionDeps } from './held-session-deps'
 import type { HeldTurns } from './held-turns'
 import { CHECKPOINT_FLUSH_CAP_MS, ECheckpointReason } from './record/checkpoint-writer'
 import type { SessionRecord } from './record/record-adapter'
+import type { SessionRuntime } from './ports'
 
 class DrainLaps {
   private readonly ms: Record<string, number> = {}
@@ -157,4 +158,13 @@ export class HeldDrain {
         : `session ${this.args.sessionId} spent ${spentMs}ms recording the step it streamed, past the ${this.args.deps.drainCapMs}ms drain cap; handing back without it`,
     })
   }
+}
+
+export const abortCallsWaitingOnTheWorkspace = (args: {
+  turns: HeldTurns
+  runtime: SessionRuntime | undefined
+}): void => {
+  if (!args.turns.turnRunning) return
+  if (args.runtime?.workspaceGate?.blocked !== true) return
+  args.turns.abort('handoff')
 }

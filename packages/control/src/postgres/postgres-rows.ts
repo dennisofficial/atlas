@@ -18,6 +18,7 @@ export const toLease = (row: {
   wantsHolder: boolean
   attempts: number
   retryAfter: Date | null
+  holdUntil: Date | null
 }): Lease => ({
   sessionId: row.sessionId,
   epoch: row.epoch,
@@ -25,6 +26,7 @@ export const toLease = (row: {
   wantsHolder: row.wantsHolder,
   attempts: row.attempts,
   retryAfter: row.retryAfter === null ? null : iso(row.retryAfter),
+  holdUntil: row.holdUntil === null ? null : iso(row.holdUntil),
 })
 
 export const toInbox = (row: {

@@ -5,6 +5,7 @@ export enum EPodState {
   Parked = 'parked',
   Stopped = 'stopped',
   Failed = 'failed',
+  Unknown = 'unknown',
 }
 
 export class ResizeDeclinedError extends Error {
@@ -37,6 +38,7 @@ export const STATE_LABEL: Record<EPodState, string> = {
   [EPodState.Parked]: 'Parked',
   [EPodState.Stopped]: 'Stopped',
   [EPodState.Failed]: 'Failed',
+  [EPodState.Unknown]: 'Unknown',
 }
 
 export function ramOf(vcpus: number): number {

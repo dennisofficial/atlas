@@ -8,6 +8,7 @@ const DOT_TONE: Record<EPodState, EStatusTone> = {
   [EPodState.Parked]: EStatusTone.Idle,
   [EPodState.Stopped]: EStatusTone.Idle,
   [EPodState.Failed]: EStatusTone.Error,
+  [EPodState.Unknown]: EStatusTone.Idle,
 }
 
 export function ChipIcon({ state }: { state: EPodState }) {

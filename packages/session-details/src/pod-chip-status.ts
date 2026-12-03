@@ -1,3 +1,4 @@
+import { EPodPowerPhase } from '@dltech/atlas-core'
 import { ESandboxStatus, type SessionStatusOutput } from '@dltech/atlas-protocol'
 
 import { EPodState, type PodChipStatus } from './pod-state'
@@ -39,6 +40,11 @@ const declaredStateOf = (args: {
   }
 }
 
+const leaseStateOf = (args: { power: EPodPowerPhase | undefined; live: boolean }): EPodState => {
+  if (args.power === EPodPowerPhase.Unknown) return EPodState.Unknown
+  return args.live ? EPodState.Running : EPodState.Parked
+}
+
 export const podChipStatusOf = (args: SessionPodChipArgs): PodChipStatus | null => {
   const { pod, live, sandbox } = args
   if (pod === undefined) return null
@@ -49,7 +55,7 @@ export const podChipStatusOf = (args: SessionPodChipArgs): PodChipStatus | null 
   const vcpus = pod.actualVcpus ?? pod.desiredVcpus
   const pending = pod.phase === 'steady' ? undefined : pod.desiredVcpus
   return {
-    state: declared?.state ?? (live ? EPodState.Running : EPodState.Parked),
+    state: declared?.state ?? leaseStateOf({ power: pod.power?.phase, live }),
     ...(declared?.label === undefined ? {} : { label: declared.label }),
     ...(declared?.reason === undefined ? {} : { reason: declared.reason }),
     ...(vcpus === undefined ? {} : { vcpus }),

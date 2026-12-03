@@ -117,6 +117,13 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Read the record and decide the next move
 
 - `Lease`, `startVerdict({...})`, `claimGrant({...})`, `revoke({...})`: the lease rules.
+- `START_HOLD_MS` (5 minutes), `startHoldUntil({now})`, `holdActive({holdUntil, now})`,
+  `holdLease({lease, holdUntil})`, `clearHoldIfEpoch({lease, epoch})`: the start hold. A Start
+  press writes `holdUntil` on the lease for `START_HOLD_MS`, and `holdActive` is the only rule
+  that says whether that instant still holds the pod: the held decision and the drain both wait
+  while it does, and the holder stops waiting on a shell count once it has passed.
+  `clearHoldIfEpoch` drops the instant, and refuses with a stale epoch when the lease has moved
+  on since the holder read it.
 - `consume({entry, seq})`, `InboxEntry`, `InboxRefusal`: the inbox rules. A consumed entry is refused. `INBOX_KIND_WAKE_RETRY` marks the entry that retries a sandbox wake which the provider could not start, so the holder wakes again with no message.
 - `decideHeldAction({...})`, `HeldOutcome`, `EExecutionLocation`: the host's next action. `resumePointOf({events})`, `EResumePoint`: how a stopped turn resumes, or the reason it cannot; `resumeMarkedDraft({...})` stamps the resume.
 - `retryReopenDraftsOf({events})`: the drafts that reopen a turn that a provider error cut. It returns one `resume-marked` draft that discards the cut reply, or no draft. It returns no draft when a `user-said`, `assistant-said`, `nudge` or `resume-marked` row follows the failure, when the loop waits for a reply, or when no reply was cut.
@@ -174,6 +181,14 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `EBootStep`, `EBootStepState`, `EBootStepOutcome`: the step of a sandbox boot, the state of a step
   and how the step ended.
 - `BOOT_STEP_ORDER`: the seven steps in order. Settings comes before setup.
+
+### Refresh a stored sandbox status
+
+- The rule that says when a stored sandbox status is stale enough to read again from the
+  provider, and the window between two such reads of one session. A `waking`, `starting` or
+  `stopping` status is stale once it is older than the staleness window, a sleeping status is
+  stale while a wake has been requested for longer than that window, and a settled status is
+  never stale. Both windows are exported as constants.
 
 ### Cap a pod's disk
 

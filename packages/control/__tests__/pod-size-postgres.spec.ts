@@ -60,7 +60,7 @@ describe('pod size on postgres', () => {
       desiredShape: { vcpus: 2, memoryGb: 4 },
       desiredVcpus: 2,
       phase: 'steady',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })
@@ -85,7 +85,7 @@ describe('pod size on postgres', () => {
       desiredVcpus: 2,
       phase: 'failed',
       error: 'No sandbox to resize',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })
@@ -111,7 +111,7 @@ describe('pod size on postgres', () => {
       desiredShape: { vcpus: 8, memoryGb: 64 },
       desiredVcpus: 8,
       phase: 'resizing',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })
@@ -126,7 +126,7 @@ describe('pod size on postgres', () => {
       shape: { vcpus: 4, memoryGb: null },
       actualVcpus: 4,
       phase: 'steady',
-      power: { phase: EPodPowerPhase.Asleep },
+      power: { phase: EPodPowerPhase.Unknown },
       sizing: AGENT37_SIZING,
     })
   })

@@ -22,6 +22,7 @@ const openingRow = {
   wantsHolder: { codecId: 'pg/bool@1', nullable: true },
   attempts: { codecId: 'pg/int4@1', nullable: true },
   retryAfter: { codecId: 'pg/timestamptz-date@1', nullable: true },
+  holdUntil: { codecId: 'pg/timestamptz-date@1', nullable: true },
   viewSessionId: { codecId: 'pg/text@1', nullable: true },
   viewThreadId: { codecId: 'pg/text@1', nullable: true },
   atSeq: { codecId: 'pg/int4@1', nullable: true },
@@ -65,6 +66,7 @@ export const openAppendIn = async (params: {
         l."sessionId" AS "leaseSessionId", l."epoch" AS "epoch",
         l."holderHostId" AS "holderHostId", l."wantsHolder" AS "wantsHolder",
         l."attempts" AS "attempts", l."retryAfter" AS "retryAfter",
+        l."holdUntil" AS "holdUntil",
         v."sessionId" AS "viewSessionId", v."threadId" AS "viewThreadId",
         v."atSeq" AS "atSeq", v."foldKey" AS "foldKey", v."state" AS "state"
         FROM t
@@ -88,6 +90,7 @@ export const openAppendIn = async (params: {
             wantsHolder: row.wantsHolder ?? false,
             attempts: row.attempts ?? 0,
             retryAfter: row.retryAfter,
+            holdUntil: row.holdUntil,
           }),
     mainThreadId: row.mainThreadId,
     view: openingViewOf(row),

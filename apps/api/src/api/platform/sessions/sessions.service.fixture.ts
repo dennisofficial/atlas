@@ -20,6 +20,7 @@ import { PodPowerService } from './pod-power.service'
 import { PodSizingService } from './pod-sizing.service'
 import { JobsProjectDispatcher, type JobDispatch } from '../../../_core/ports/job-dispatcher'
 import type { PreviewTeardownService } from '../previews/preview-teardown.service'
+import type { Agent37StatusRefreshService } from './agent37-status-refresh.service'
 import { ProjectAccess } from './project-access'
 import { modelSet } from './model-set'
 
@@ -142,6 +143,7 @@ export const setupSessionsService = (
     analytics?: ProductAnalytics | null
     traceFor?: ((distinctId: string) => TracePort) | null
     previews?: RecordingPreviewTeardown | null
+    statusRefresh?: Pick<Agent37StatusRefreshService, 'wakeRequested'> | null
   } = {},
 ) => {
   const store = new InMemoryControlStore({ clock: over.clock ?? (() => NOW) })
@@ -168,6 +170,7 @@ export const setupSessionsService = (
     over.analytics ?? null,
     over.traceFor ?? null,
     (over.previews ?? null) as unknown as PreviewTeardownService | null,
+    (over.statusRefresh ?? null) as unknown as Agent37StatusRefreshService | null,
   )
   return {
     plane,

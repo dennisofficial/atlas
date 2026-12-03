@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
+import { START_HOLD_MS } from '../../record/lease'
 import { EWorkspaceState } from '../../record/workspace'
 import { decideHeldAction, EHeldAction, type HeldSnapshot } from '../held-session-decision'
+
+const HOLD = { holdUntil: new Date(START_HOLD_MS).toISOString(), now: 0 }
+const HOLD_EXPIRED = { holdUntil: new Date(START_HOLD_MS).toISOString(), now: START_HOLD_MS }
 
 const base: HeldSnapshot = {
   draining: false,
@@ -16,6 +20,8 @@ const base: HeldSnapshot = {
   workspace: EWorkspaceState.Prepared,
   preparedBefore: true,
   retryPending: false,
+  holdUntil: null,
+  now: 0,
 }
 
 const cases: { name: string; snapshot: HeldSnapshot; action: EHeldAction }[] = [
@@ -279,6 +285,21 @@ const cases: { name: string; snapshot: HeldSnapshot; action: EHeldAction }[] = [
     name: 'an unprepared session does not prepare while draining',
     snapshot: { ...base, workspace: EWorkspaceState.Unprepared, draining: true },
     action: EHeldAction.Wait,
+  },
+  {
+    name: 'an idle session waits out the hold a start press gave it',
+    snapshot: { ...base, idleDue: true, ...HOLD },
+    action: EHeldAction.Wait,
+  },
+  {
+    name: 'an idle session releases once the start hold has passed',
+    snapshot: { ...base, idleDue: true, ...HOLD_EXPIRED },
+    action: EHeldAction.Release,
+  },
+  {
+    name: 'a start hold does not stop a message from starting a turn',
+    snapshot: { ...base, idleDue: true, messagePending: true, ...HOLD },
+    action: EHeldAction.StartTurn,
   },
 ]
 

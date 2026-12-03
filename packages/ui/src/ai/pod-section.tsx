@@ -71,6 +71,7 @@ const IDLE_TEXT: Record<EPodState, string> = {
   [EPodState.Parked]: 'Asleep',
   [EPodState.Stopped]: 'Stopped',
   [EPodState.Failed]: 'Failed',
+  [EPodState.Unknown]: 'Unknown',
 }
 
 function PodSeriesRow({

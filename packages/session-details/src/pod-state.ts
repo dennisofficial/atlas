@@ -5,6 +5,7 @@ export enum EPodState {
   Parked = 'parked',
   Stopped = 'stopped',
   Failed = 'failed',
+  Unknown = 'unknown',
 }
 
 export type PodResizePhase = 'steady' | 'resizing' | 'waiting' | 'failed'

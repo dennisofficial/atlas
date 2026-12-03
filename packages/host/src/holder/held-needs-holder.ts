@@ -52,6 +52,7 @@ export const drainNeedsHolder = async (args: {
 }): Promise<boolean> => {
   const cache = args.record?.eventCache()
   try {
+    const { lease } = await args.deps.plane.currentLease({ sessionId: args.deps.sessionId })
     const parked = args.turnRunning
       ? false
       : await podParkedOf({ plane: args.deps.plane, sessionId: args.deps.sessionId })
@@ -110,6 +111,8 @@ export const drainNeedsHolder = async (args: {
       workspace: workspace.state,
       retryPending: workspace.retryPending,
       wakeRetryPending: actionable.some(isWakeRetryEntry),
+      holdUntil: lease.holdUntil ?? null,
+      now: args.deps.timers.now(),
     })
   } catch {
     return true

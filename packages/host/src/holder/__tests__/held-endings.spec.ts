@@ -123,6 +123,8 @@ const actionOf = async (args: {
     runningAgents: args.runningAgents ?? [],
     rotationPending: args.rotationPending === true,
     shellsOwedSince: undefined,
+    holdUntil: null,
+    signal: new AbortController().signal,
   })
   return action
 }

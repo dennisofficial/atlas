@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
+import { START_HOLD_MS } from '../../record/lease'
 import { EWorkspaceState } from '../../record/workspace'
 import { drainWantsHolder, type DrainSnapshot } from '../held-session-decision'
+
+const HOLD = { holdUntil: new Date(START_HOLD_MS).toISOString(), now: 0 }
+const HOLD_EXPIRED = { holdUntil: new Date(START_HOLD_MS).toISOString(), now: START_HOLD_MS }
 
 const idle: DrainSnapshot = {
   turn: 'idle',
@@ -14,6 +18,8 @@ const idle: DrainSnapshot = {
   workspace: EWorkspaceState.Prepared,
   retryPending: false,
   wakeRetryPending: false,
+  holdUntil: null,
+  now: 0,
 }
 
 const cases: { name: string; snapshot: DrainSnapshot; wantsHolder: boolean }[] = [
@@ -111,6 +117,16 @@ const cases: { name: string; snapshot: DrainSnapshot; wantsHolder: boolean }[] =
   {
     name: 'a failed workspace with nothing newer stays parked',
     snapshot: { ...idle, workspace: EWorkspaceState.Failed },
+    wantsHolder: false,
+  },
+  {
+    name: 'a start hold keeps a holder through a handoff',
+    snapshot: { ...idle, ...HOLD },
+    wantsHolder: true,
+  },
+  {
+    name: 'an expired start hold leaves the session parked',
+    snapshot: { ...idle, ...HOLD_EXPIRED },
     wantsHolder: false,
   },
 ]

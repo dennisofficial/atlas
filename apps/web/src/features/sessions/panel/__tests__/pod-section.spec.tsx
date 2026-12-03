@@ -151,6 +151,14 @@ describe('PodPaneSection', () => {
     expect(html).not.toContain('aria-label="Stop pod"')
   })
 
+  it('says Unknown rather than a state it reads from the lease', () => {
+    const html = renderToStaticMarkup(sectionOf({ state: EPodState.Unknown, series: [] }))
+    expect(html).toContain('Unknown')
+    expect(html).not.toContain('Running')
+    expect(html).not.toContain('Sleeping')
+    expect(html).toContain('aria-label="Start pod"')
+  })
+
   it('shows the disk row and the grow control', () => {
     const html = renderToStaticMarkup(sectionOf({ series: [diskSample()] }))
     expect(html).toContain('Disk')

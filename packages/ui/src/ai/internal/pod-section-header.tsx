@@ -15,6 +15,7 @@ const STATE_TEXT: Record<EPodState, string> = {
   [EPodState.Parked]: 'Sleeping',
   [EPodState.Stopped]: 'Stopped',
   [EPodState.Failed]: 'Failed',
+  [EPodState.Unknown]: 'Unknown',
 }
 
 export const POD_START_FAILED_TITLE = "Agent37 couldn't start this pod"

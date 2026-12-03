@@ -33,6 +33,7 @@ export function describeControlPlaneClaimNext(params: ConformanceParams): void {
         wantsHolder: false,
         attempts: 0,
         retryAfter: null,
+        holdUntil: null,
       })
     })
 
@@ -48,11 +49,50 @@ export function describeControlPlaneClaimNext(params: ConformanceParams): void {
           wantsHolder: false,
           attempts: 1,
           retryAfter: after({ from: T0, ms: SECOND }),
+          holdUntil: null,
         },
       ])
       expect((await harness.plane.claimNext({ hostId, limit: 5 })).leases).toEqual([])
       const current = await harness.plane.currentLease({ sessionId: 'fresh' })
       expect(current).toMatchObject({ live: true, lease: { epoch: 1, holderHostId: hostId } })
+      await releaseAll()
+    })
+
+    it('keeps the start hold on the lease through the claim it asks for', async () => {
+      await newSession('pressed')
+      const holdUntil = after({ from: T0, ms: 5 * 60 * SECOND })
+      await harness.plane.revoke({ sessionId: 'pressed', wantsHolder: true, holdUntil })
+
+      const hostId = await present()
+      const [claimed] = (await harness.plane.claimNext({ hostId, limit: 5 })).leases
+
+      expect(claimed).toMatchObject({ sessionId: 'pressed', holdUntil })
+      expect((await harness.plane.currentLease({ sessionId: 'pressed' })).lease.holdUntil).toBe(
+        holdUntil,
+      )
+      await releaseAll()
+    })
+
+    it('clears the start hold only at the epoch that holds it', async () => {
+      await newSession('pressed')
+      const holdUntil = after({ from: T0, ms: 5 * 60 * SECOND })
+      await harness.plane.revoke({ sessionId: 'pressed', wantsHolder: true, holdUntil })
+      const hostId = await present()
+      await harness.plane.claimNext({ hostId, limit: 5 })
+      const { lease } = await harness.plane.currentLease({ sessionId: 'pressed' })
+
+      expect(
+        await harness.plane.clearStartHold({ sessionId: 'pressed', epoch: lease.epoch - 1 }),
+      ).toMatchObject({ ok: false })
+      expect((await harness.plane.currentLease({ sessionId: 'pressed' })).lease.holdUntil).toBe(
+        holdUntil,
+      )
+      expect(
+        await harness.plane.clearStartHold({ sessionId: 'pressed', epoch: lease.epoch }),
+      ).toMatchObject({ ok: true, lease: { holdUntil: null } })
+      expect(
+        (await harness.plane.currentLease({ sessionId: 'pressed' })).lease.holdUntil,
+      ).toBeNull()
       await releaseAll()
     })
 

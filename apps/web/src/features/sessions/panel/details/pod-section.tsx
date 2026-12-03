@@ -50,6 +50,7 @@ const UI_POD_STATE: Record<EPodState, EUiPodState> = {
   [EPodState.Parked]: EUiPodState.Parked,
   [EPodState.Stopped]: EUiPodState.Stopped,
   [EPodState.Failed]: EUiPodState.Failed,
+  [EPodState.Unknown]: EUiPodState.Unknown,
 }
 
 const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {

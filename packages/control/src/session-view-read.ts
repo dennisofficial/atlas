@@ -219,7 +219,6 @@ const sandboxChoiceOf = (
 const podWithPowerOf = (args: {
   session: ControlSessionRow | undefined
   sandbox: SessionStatusOutput['sandbox']
-  live: LiveView
 }): SessionStatusOutput['pod'] => {
   const { session } = args
   if (session === undefined) return undefined
@@ -228,13 +227,10 @@ const podWithPowerOf = (args: {
   return {
     ...pod,
     power: podPowerOf({
-      parkedAt: session.podParkedAt,
-      parkError: session.podParkError,
       sandboxStatus: args.sandbox?.status,
       sandboxStatusAt: args.sandbox?.at,
-      sandboxStatusReason: session.sandboxStatusReason ?? undefined,
-      live: args.live.live,
-      wantsHolder: args.live.lease.wantsHolder,
+      sandboxStatusReason: args.sandbox?.reason ?? null,
+      parkError: session.podParkError,
     }),
   }
 }
@@ -248,7 +244,7 @@ export const statusOutputOf = (args: {
 }): SessionStatusOutput => {
   const { live } = args
   const sandbox = sandboxOf(args.session)
-  const pod = podWithPowerOf({ session: args.session, sandbox, live })
+  const pod = podWithPowerOf({ session: args.session, sandbox })
   const { status } = live.value
   const queued = queuedRowsOf({ pending: args.pending, inbox: args.inbox })
   const commands = [...args.running, ...commandsOf(args.pending)]

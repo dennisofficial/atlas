@@ -5,7 +5,7 @@ import { EMPTY_PENDING, EPodPowerPhase, ESessionStatus } from '@dltech/atlas-cor
 import type { ControlSessionRow } from '../src/session-rows'
 import { type LiveView, statusOutputOf } from '../src/session-view-read'
 
-const PARKED_AT = '2026-11-26T10:00:00.000Z'
+const AT = '2026-11-26T10:00:00.000Z'
 
 const rowOf = (overrides: Partial<ControlSessionRow> = {}): ControlSessionRow => ({
   sessionId: 'session-1',
@@ -76,68 +76,37 @@ describe('the pod power phase in the session view', () => {
     expect(podOf({ session: undefined })).toBeUndefined()
   })
 
-  it('reports a steady pod for a live session with no park and no sandbox status', () => {
+  it('reports the phase Agent37 reported, with its time', () => {
+    const row = rowOf({ sandboxStatus: 'sleeping', sandboxStatusAt: AT })
+
+    expect(podOf({ session: row })?.power).toEqual({ phase: EPodPowerPhase.Asleep, since: AT })
+  })
+
+  it('reports nothing when Agent37 has reported no status', () => {
     expect(podOf({ session: rowOf(), live: liveOf({ live: true }) })?.power).toEqual({
-      phase: EPodPowerPhase.Steady,
+      phase: EPodPowerPhase.Unknown,
     })
   })
 
-  it('reports a parked pod as stopping until its sandbox sleeps', () => {
-    const parked = rowOf({
-      podParkedAt: PARKED_AT,
-      sandboxStatus: 'running',
-      sandboxStatusAt: PARKED_AT,
-    })
+  it('reports a parked pod by the status, not by the park flag or a wanted holder', () => {
+    const parked = rowOf({ podParkedAt: AT, sandboxStatus: 'running', sandboxStatusAt: AT })
 
     expect(podOf({ session: parked, live: liveOf({ live: true }) })?.power).toEqual({
-      phase: EPodPowerPhase.Stopping,
-      since: PARKED_AT,
+      phase: EPodPowerPhase.Running,
+      since: AT,
+    })
+    const asleep = rowOf({ sandboxStatus: 'sleeping', sandboxStatusAt: AT })
+
+    expect(podOf({ session: asleep, live: liveOf({ wantsHolder: true }) })?.power).toEqual({
+      phase: EPodPowerPhase.Asleep,
+      since: AT,
     })
   })
 
-  it('reports a parked pod as asleep once the sandbox records its sleep', () => {
-    const parked = rowOf({
-      podParkedAt: PARKED_AT,
-      sandboxStatus: 'sleeping',
-      sandboxStatusAt: '2026-11-26T10:00:01.000Z',
-    })
-
-    expect(podOf({ session: parked })?.power).toEqual({ phase: EPodPowerPhase.Asleep })
-  })
-
-  it('keeps the resize phase beside the power phase', () => {
-    const row = rowOf({ podResizeError: 'resize failed', podParkedAt: PARKED_AT })
-
-    expect(podOf({ session: row })?.phase).toBe('failed')
-    expect(podOf({ session: row })?.power).toEqual({
-      phase: EPodPowerPhase.Stopping,
-      since: PARKED_AT,
-    })
-  })
-
-  it('reports a park failure with its error', () => {
-    const parked = rowOf({ podParkedAt: PARKED_AT, podParkError: 'sleep failed' })
-
-    expect(podOf({ session: parked })?.power).toEqual({
-      phase: EPodPowerPhase.Failed,
-      error: 'sleep failed',
-      since: PARKED_AT,
-    })
-  })
-
-  it('reports a sleeping pod that a holder wants as starting', () => {
-    const row = rowOf({ sandboxStatus: 'sleeping', sandboxStatusAt: PARKED_AT })
-
-    expect(podOf({ session: row, live: liveOf({ wantsHolder: true }) })?.power).toEqual({
-      phase: EPodPowerPhase.Starting,
-    })
-    expect(podOf({ session: row })?.power).toEqual({ phase: EPodPowerPhase.Asleep })
-  })
-
-  it('reports a failed start from the reason Agent37 wrote, and its message', () => {
+  it('fails a start Agent37 gave up on, keeping the reason it stored', () => {
     const row = rowOf({
       sandboxStatus: 'waking',
-      sandboxStatusAt: PARKED_AT,
+      sandboxStatusAt: AT,
       sandboxStatusReason: 'The operation timed out before the instance was ready.',
     })
     const output = statusOutputOf({
@@ -148,13 +117,54 @@ describe('the pod power phase in the session view', () => {
       session: row,
     })
 
-    expect(output.pod?.power).toEqual({ phase: EPodPowerPhase.Failed, since: PARKED_AT })
+    expect(output.pod?.power).toEqual({ phase: EPodPowerPhase.Failed, since: AT })
     expect(output.sandbox?.reason).toBe('The operation timed out before the instance was ready.')
   })
 
-  it('reports starting again once a retry clears the reason', () => {
-    const row = rowOf({ sandboxStatus: 'waking', sandboxStatusAt: PARKED_AT })
+  it('fails a start Agent37 reports starting with a reason, and starts one with no reason', () => {
+    const rows = [
+      rowOf({ sandboxStatus: 'starting', sandboxStatusAt: AT, sandboxStatusReason: 'no capacity' }),
+      rowOf({ sandboxStatus: 'starting', sandboxStatusAt: AT }),
+    ]
 
-    expect(podOf({ session: row })?.power).toEqual({ phase: EPodPowerPhase.Starting })
+    expect(rows.map((row) => podOf({ session: row })?.power?.phase)).toEqual([
+      EPodPowerPhase.Failed,
+      EPodPowerPhase.Starting,
+    ])
+  })
+
+  it('fails a sandbox Agent37 reports failed', () => {
+    const row = rowOf({
+      sandboxStatus: 'failed',
+      sandboxStatusAt: AT,
+      sandboxStatusReason: 'The instance could not start.',
+    })
+
+    expect(podOf({ session: row })?.power).toEqual({ phase: EPodPowerPhase.Failed, since: AT })
+  })
+
+  it('carries a park failure without changing the phase', () => {
+    const row = rowOf({
+      podParkError: 'sleep failed',
+      sandboxStatus: 'running',
+      sandboxStatusAt: AT,
+    })
+
+    expect(podOf({ session: row })?.power).toEqual({
+      phase: EPodPowerPhase.Running,
+      since: AT,
+      error: 'sleep failed',
+    })
+  })
+
+  it('keeps the resize phase beside the power phase', () => {
+    const row = rowOf({
+      podResizeError: 'resize failed',
+      sandboxStatus: 'running',
+      sandboxStatusAt: AT,
+    })
+
+    expect(podOf({ session: row })?.phase).toBe('failed')
+    expect(podOf({ session: row })?.power).toEqual({ phase: EPodPowerPhase.Running, since: AT })
   })
 })

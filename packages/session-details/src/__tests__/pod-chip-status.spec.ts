@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { EPodPowerPhase } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 
 import { podChipStatusOf } from '../pod-chip-status'
@@ -169,5 +170,24 @@ describe('podChipStatusOf', () => {
         sandbox: null,
       }),
     ).toEqual({ state: EPodState.Parked, vcpus: 4, phase: 'steady' })
+  })
+
+  it('shows unknown rather than reading the lease when Agent37 has reported nothing', () => {
+    const pod = {
+      desiredVcpus: 4,
+      actualVcpus: 4,
+      phase: 'steady' as const,
+      power: { phase: EPodPowerPhase.Unknown },
+    }
+    expect(podChipStatusOf({ pod, live: true })).toEqual({
+      state: EPodState.Unknown,
+      vcpus: 4,
+      phase: 'steady',
+    })
+    expect(podChipStatusOf({ pod, live: false })).toEqual({
+      state: EPodState.Unknown,
+      vcpus: 4,
+      phase: 'steady',
+    })
   })
 })
