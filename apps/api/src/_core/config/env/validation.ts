@@ -15,6 +15,8 @@ import type { IContextDevEnv } from './sections/context-dev'
 import { contextDevEnvSchema } from './sections/context-dev'
 import type { ICryptoEnv } from './sections/crypto'
 import { cryptoEnvSchema } from './sections/crypto'
+import type { IDeployEnv } from './sections/deploy'
+import { deployEnvSchema } from './sections/deploy'
 import type { IDatabaseEnv } from './sections/database'
 import { databaseEnvSchema } from './sections/database'
 import type { IEmailEnv } from './sections/email'
@@ -46,6 +48,7 @@ export interface IEnvConfig
     ICloudflareEnv,
     IContextDevEnv,
     IDatabaseEnv,
+    IDeployEnv,
     ICryptoEnv,
     IEmailEnv,
     IGithubEnv,
@@ -66,6 +69,7 @@ export const envConfigValidation = Joi.object({
   ...cloudflareEnvSchema,
   ...contextDevEnvSchema,
   ...databaseEnvSchema,
+  ...deployEnvSchema,
   ...cryptoEnvSchema,
   ...emailEnvSchema,
   ...githubEnvSchema,

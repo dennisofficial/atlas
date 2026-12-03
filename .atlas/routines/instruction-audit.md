@@ -4,7 +4,7 @@ Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.m
 `apps/web/CLAUDE.md` = its `AGENTS.md`, `packages/*/AGENTS.md`, `evals/**/AGENTS.md`). `deprecated/` is
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
 the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
-R24 added 2026-11-30; R25–R26 added 2026-12-01.
+R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03.
 
 ## Rules
 
@@ -36,15 +36,15 @@ R24 added 2026-11-30; R25–R26 added 2026-12-01.
 | R24 | Mobile: every `ScrollView`/`FlatList`/`SectionList` sets `scrollsToTop={false}`  | `apps/mobile/AGENTS.md:39`                 | `apps/mobile/src/__tests__/scroll-to-top.spec.ts`                                  |
 | R25 | Mobile: `#available` guards only APIs newer than iOS 26                          | `apps/mobile/AGENTS.md:98`                 | grep `#available`/`@available` in `apps/mobile/modules/**/*.swift`                 |
 | R26 | Mobile: no `SideInsetFrame` around a `Stack`, `SessionsDrawer` or `NativeTabs`   | `apps/mobile/AGENTS.md:81`                 | grep `SideInsetFrame` in `apps/mobile/src`                                         |
+| R27 | Artifacts: only `create` mints a subdomain (`createArtifact`)                    | `apps/api/AGENTS.md:115`                   | grep `createArtifact(` in non-spec `apps/api/src`                                  |
 
 R3, R4, R6, R8–R12, R14–R16 measured clean 2026-11-20. R17 clean 2026-11-24 (45 packages). R19 clean 2026-11-24.
-R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 (only `iOS 27.1` guards), R26 clean 2026-12-01. R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
+R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 (only `iOS 27.1` guards), R26 clean 2026-12-01.
+R27 clean 2026-12-03 (one caller, `artifact-library.service.ts:31`). R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
 
 ## Backlog (ranked)
 
-1. R7 — `src/_lib/version/api-version.ts:17` (`ATLAS_APP_VERSION`, `RENDER_GIT_COMMIT`, `VERCEL_GIT_COMMIT_SHA`;
-   its caller is the lazy `serverAnalytics()` singleton, `agent/analytics/singleton.ts:12`, also reached from
-   `auth.server.ts`) and `src/_core/config/env/env.module.ts:15` (`NODE_ENV` test switch).
+1. R7 — `src/_core/config/env/env.module.ts:15` (`NODE_ENV` test switch that skips Joi validation in specs).
 2. R20 — schema keys with no tier line: `ARTIFACT_DOMAIN` (`sections/artifacts.ts:13`), `CHANGES_S3_BUCKET`,
    `CHANGES_S3_PREFIX`, `CONTEXT_S3_PREFIX`, `CHANGES_GC_GRACE_MS` (`sections/changes.ts:11,12,15,18`), `EMAIL_FROM`
    (`sections/email.ts:10`), `PREVIEW_DOMAIN` (`sections/cloudflare.ts:14`). Re-measured 2026-12-01. A commented
@@ -67,6 +67,16 @@ R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-03
+
+- Instruction edits since 2026-12-02: `apps/api` (artifact data store, `create` alone mints a subdomain: added R27,
+  clean), `apps/mobile` (session title in the native slot: prose), `docs/architecture.md` (wake runs beside the turn).
+- Fixed R7 for `apiVersion`: `sections/deploy.ts` validates `ATLAS_APP_VERSION`, `RENDER_GIT_COMMIT`,
+  `VERCEL_GIT_COMMIT_SHA` (tier lines `<set-by-platform>`, a new recognized reason), and `serverAnalytics(deploy)`
+  takes them from `EnvService` (Nest, `main.ts`) or `process.env` in the sanctioned `auth.server.ts`. Pinned on main via
+  `process.env` (`api-version-env.spec.ts`); 3 mutations (no `allow('')`, swapped key, `process.env` read) each failed.
+- Local services: `docker run` postgres:17 on 55441 (db `atlas_test`) and redis:7 on 55442 run `bun-runtime.spec.ts`.
 
 ### 2026-12-02
 

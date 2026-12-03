@@ -5,7 +5,7 @@ import { ELineFault, lineFaultsOf } from '../scripts/env-tier-lines'
 
 const TIERS = ['local', 'production'] as const
 const RECOGNIZED_PLACEHOLDERS =
-  /^<(not-needed-locally|not-deployed|via-personal-env|TODO-shared-value|TODO-pull-from-aws|TODO-pull-from-gcp)>$/
+  /^<(not-needed-locally|not-deployed|set-by-platform|via-personal-env|TODO-shared-value|TODO-pull-from-aws|TODO-pull-from-gcp)>$/
 
 interface EnvEntry {
   key: string
