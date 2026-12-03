@@ -37,12 +37,6 @@ export const Spans = ({
       if (rendered !== undefined) return <Fragment key={key}>{rendered}</Fragment>
       return <TextSpan key={key}>{span.alt}</TextSpan>
     }
-    if (span.type === EMdSpan.Math) {
-      const rendered = sources?.math?.({ source: span.value, display: false })
-      if (rendered !== undefined) return <Fragment key={key}>{rendered}</Fragment>
-      const literal = `$$${span.value}$$`
-      return <TextSpan key={key}>{literal}</TextSpan>
-    }
     if (span.type === EMdSpan.Code) {
       return (
         <Text

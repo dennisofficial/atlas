@@ -28,7 +28,6 @@ import type {
   QueuedMessageActions,
 } from '../message-actions'
 import { capturedReferencesOf } from '../captured-references'
-import { MathView } from '../math/math-view'
 import {
   EMessageAuthor,
   senderLabelOf,
@@ -37,8 +36,6 @@ import {
   type SessionNameOf,
 } from '../rows'
 import { InboundBubble } from './inbound-bubble'
-import { MarkdownImage } from './markdown-image'
-import { isRemoteImageSource } from './markdown-image-frame'
 import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
 import { useAttachmentOpen } from './use-attachment-open'
@@ -126,21 +123,17 @@ export const MessageRowView = ({
       isCaptured: (source) => bySource.has(source),
       image: ({ source, alt }) => {
         const view = bySource.get(source)
-        if (view?.uri !== undefined) {
-          return (
-            <TextSpan
-              style={{ color: theme.link }}
-              accessibilityRole="link"
-              onPress={() => openImage(view)}
-            >
-              {alt.trim() === '' ? view.name : alt}
-            </TextSpan>
-          )
-        }
-        if (!isRemoteImageSource(source)) return undefined
-        return <MarkdownImage source={source} alt={alt} />
+        if (view?.uri === undefined) return undefined
+        return (
+          <TextSpan
+            style={{ color: theme.link }}
+            accessibilityRole="link"
+            onPress={() => openImage(view)}
+          >
+            {alt.trim() === '' ? view.name : alt}
+          </TextSpan>
+        )
       },
-      math: ({ source, display }) => <MathView source={source} display={display} />,
       file: ({ source, children }) => {
         const view = bySource.get(source)
         if (view?.uri === undefined) return undefined
