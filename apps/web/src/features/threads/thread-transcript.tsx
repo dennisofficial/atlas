@@ -5,7 +5,7 @@ import { CirclePauseIcon } from 'lucide-react'
 
 import { isWaiting, type BackgroundWork } from '@dltech/atlas-client/crew'
 import { bootViewAt } from '@dltech/atlas-client/session'
-import type { PromptMark } from '@dltech/atlas-client/transcript'
+import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
 import { SandboxBoot } from '@dltech/atlas-ui/ai/sandbox-boot'
 import { Chat, ChatItem, type ChatRailApi } from '@dltech/atlas-ui/ai/chat'
 import { TranscriptRail } from '@dltech/atlas-ui/ai/transcript-rail'
@@ -40,6 +40,8 @@ import { ToolPictureSessionProvider } from './transcript/tool-picture-session'
 export type { TranscriptResume, TranscriptRewind, TranscriptSummarise }
 
 const BOOT_TICK_MS = 100
+
+const JUMP_RETRY_FRAMES = 20
 
 const chatKeyOf = (turn: Turn): string =>
   turn.kind === ETurnKind.User && turn.item.clientId !== undefined ? turn.item.clientId : turn.id
@@ -108,10 +110,12 @@ export function ThreadTranscript({
   lastSentClientId,
   workHint,
   marks = [],
+  onRevealMark,
 }: {
   sessionId: string
   items: readonly TranscriptRow[]
-  marks?: readonly PromptMark[]
+  marks?: readonly RailPromptMark[]
+  onRevealMark?: ((mark: RailPromptMark) => Promise<void>) | undefined
   failureCard: RunFailureCardProps | null
   repairCard?: RepairCardProps | null
   failedLabel: string | null
@@ -140,6 +144,19 @@ export function ThreadTranscript({
     () => turnsOf({ items, working, waking, turnStartedAt }),
     [items, working, waking, turnStartedAt],
   )
+  const markByKey = useMemo(() => new Map(marks.map((mark) => [mark.key, mark])), [marks])
+  const handleJumpMark = async (args: { rail: ChatRailApi; key: string }): Promise<void> => {
+    const mark = markByKey.get(args.key)
+    if (mark !== undefined && !mark.loaded) await onRevealMark?.(mark)
+    const candidates = railJumpKeysOf({ marks, key: args.key })
+    let frames = 0
+    const attempt = (): void => {
+      if (candidates.some((candidate) => args.rail.jumpToId(candidate))) return
+      frames += 1
+      if (frames < JUMP_RETRY_FRAMES) requestAnimationFrame(attempt)
+    }
+    attempt()
+  }
   const renderRail =
     marks.length < 2
       ? undefined
@@ -147,7 +164,7 @@ export function ThreadTranscript({
           <TranscriptRail
             marks={marks}
             visibleKeys={new Set(rail.visibleIds)}
-            onJump={rail.jumpToId}
+            onJump={(key) => void handleJumpMark({ rail, key })}
           />
         )
   const settledAt = useMemo(() => lastTurnEndedAt(turns), [turns])

@@ -17,6 +17,7 @@ const NOT_FOLLOWING: SessionSnapshot = {
   pending: { pending: [] },
   cursor: undefined,
   status: undefined,
+  prompts: [],
   overlay: undefined,
   shells: {},
   connection: ESessionConnection.Reconnecting,

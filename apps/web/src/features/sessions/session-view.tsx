@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { clientOnlyReason } from '@dltech/atlas-commands'
-import { ESessionStatus, type Attachment } from '@dltech/atlas-core'
+import { ESessionStatus, promptMarkOf, type Attachment } from '@dltech/atlas-core'
 
 import { liveBackgroundOf } from '@dltech/atlas-client/crew'
 import {
@@ -18,6 +18,8 @@ import {
   isTurnRunning,
   startFailureOf,
   isWakingSandbox,
+  railPromptMarksOf,
+  type RailPromptMark,
   workHintOf,
 } from '@dltech/atlas-client/stream'
 import { turnStartedAtOf } from '@dltech/atlas-client/transcript'
@@ -96,7 +98,7 @@ import { StartFailedCard } from './start-failed-card'
 import { McpIconsProvider } from '@/features/threads/transcript/mcp-icons'
 
 export function SessionView({ sessionId }: { sessionId: string }) {
-  const { snapshot, loadOlder } = useSessionStream({
+  const { snapshot, loadOlder, loadThrough } = useSessionStream({
     sessionId,
     connection: sessionStream,
     log: sessionLog(),
@@ -158,6 +160,19 @@ export function SessionView({ sessionId }: { sessionId: string }) {
   )
   const reveal = useSessionReveal(snapshot)
   const view = useSessionTranscript({ snapshot, reveal, sessionNameOf })
+  const railMarks = useMemo(() => {
+    const prompts =
+      snapshot.prompts.length > 0
+        ? snapshot.prompts
+        : snapshot.events.flatMap((event) => promptMarkOf(event) ?? [])
+    return railPromptMarksOf({ prompts, events: snapshot.events })
+  }, [snapshot.prompts, snapshot.events])
+  const handleRevealMark = useCallback(
+    async (mark: RailPromptMark) => {
+      await loadThrough(mark.seq)
+    },
+    [loadThrough],
+  )
   const { items: transcriptItems, repairDiagram } = useDiagramRepairedTranscript({
     sessionId,
     items: view.items,
@@ -392,7 +407,8 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                           <ThreadTranscript
                             sessionId={sessionId}
                             items={queuedTranscript.transcript}
-                            marks={view.prompts}
+                            marks={railMarks}
+                            onRevealMark={handleRevealMark}
                             failureCard={failure.card}
                             repairCard={failure.repairCard}
                             failedLabel={failure.failedLabel}

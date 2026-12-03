@@ -29,6 +29,7 @@ const snapshotOf = (args: { events?: readonly unknown[]; working?: boolean }): S
       ? { state: ESessionStatus.Thinking, lease: { epoch: 1, holderHostId: 1, live: true } }
       : undefined,
   overlay: undefined,
+  prompts: [],
   shells: {},
   connection: ESessionConnection.Live,
   error: undefined,
