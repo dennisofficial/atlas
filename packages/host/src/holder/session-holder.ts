@@ -204,7 +204,7 @@ export class SessionHolder {
   }
 
   private async handleTick(): Promise<void> {
-    for (const session of this.held.values()) session.notifyWake()
+    for (const session of this.held.values()) session.poll()
     const hostId = this.presence.current()
     if (this.draining || hostId === undefined) return
     await auditOwnLeases({

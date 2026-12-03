@@ -992,6 +992,7 @@ export class ControlPlane {
   revoke(params: {
     sessionId: string
     wantsHolder: boolean
+    holdUntil?: string | undefined
     resetRetry?: boolean | undefined
   }): Promise<Lease>
   revoke(params: {
@@ -1004,6 +1005,7 @@ export class ControlPlane {
     sessionId: string
     wantsHolder: boolean
     epoch?: number | undefined
+    holdUntil?: string | undefined
     resetRetry?: boolean | undefined
   }): Promise<Lease | RevokeResult> {
     if (params.epoch === undefined) return this.leases.revoke(params)
@@ -1020,6 +1022,10 @@ export class ControlPlane {
     epoch: number
   }): Promise<LeaseWriteResult> {
     return this.leases.clearAttemptsIfEpoch(params)
+  }
+
+  async clearStartHold(params: { sessionId: string; epoch: number }): Promise<LeaseWriteResult> {
+    return this.leases.clearStartHold(params)
   }
 
   async currentLease(params: { sessionId: string }): Promise<{ lease: Lease; live: boolean }> {

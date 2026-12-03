@@ -100,10 +100,13 @@ decides nothing.
 - `podSectionViewOf({ pod, live, sandbox })`: the `PodSectionView`. `podChipStatusOf` gives the chip
   status it reads. `EPodState` names the state, and `PodShape` the shape. The package defines its own
   types so it never imports the design system. A surface maps `EPodState` to its own.
-- A start Agent37 abandoned is a failed start: the pod's power phase is `failed` while the sandbox
-  carries a reason, so `state` is `EPodState.Failed` and `powerFailure` holds the provider message
-  with `Your files are safe.` appended. It wins over Starting until a wake clears the reason.
+- A `waking` or `starting` status that carries a reason is a start Agent37 has given up on, so
+  `state` is `EPodState.Failed` and `powerFailure` holds the provider message with
+  `Your files are safe.` appended. A `failed` or `error` status reads Failed the same way.
   `podStateTextOf` and `podPowerLabelOf` name it and label its one action `Retry`.
+- A session Agent37 has reported no status for is `EPodState.Unknown`: the chip takes Running or
+  Sleeping from the lease only when no power phase is pushed at all. `podStateTextOf` says
+  `Unknown` and the one power action stays `Start pod`.
 - `podBusyOfView({ view, status })`: what keeps the pod from resizing at once.
 - `declaredPodStateOf`: the `running` or `sleeping` state a pod declares.
 - `podResizeSettledBy`, `podSectionWithRequestOf`, `podResizeFailureMessageOf`: follow a resize
@@ -128,11 +131,12 @@ decides nothing.
   `UsageSummary`, `TokenStats`, `BellCommand`, `SessionViewModel`, `SessionContextModel`,
   `ChecksTally`, `PodChipStatus`, `SessionPodChipArgs`, `PodDeclaredState`, `PodPowerDeadline`,
   `PodResizePhase` and `ServiceVerb` describe what these return.
-- The constants `DEFAULT_POD_SHAPE`, `POD_DISK_GROW_SIZES`, `IDLE_POD_RESIZE_REQUEST`,
-  `POD_WAKE_FAILURE` and `POD_SLEEP_FAILURE`.
+- The constants `DEFAULT_POD_SHAPE`, `POD_DISK_GROW_SIZES`, `IDLE_POD_RESIZE_REQUEST` and
+  `POD_SLEEP_FAILURE`.
 - `nextPodPower`, `podPowerSettled`, `podPowerDeadlineOf`: the sleep and wake state machine, with
-  `POD_WAKE_DEADLINE_MS` and `POD_SLEEP_DEADLINE_MS`. `POD_TURN_RUNNING` is the code of a refused
-  sleep.
+  `POD_SLEEP_DEADLINE_MS`. `POD_TURN_RUNNING` is the code of a refused sleep. A wake is pending
+  from the press until the server reports a phase other than the one it started at, or the wake
+  call fails; it has no deadline, and it shows no failure of its own.
 - `seriesAfter`, `podMetricsSampleOf`: fold a pod metrics frame into a bounded series of
   `POD_METRICS_SERIES_LIMIT` samples.
 

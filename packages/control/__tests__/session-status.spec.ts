@@ -75,7 +75,7 @@ describe('readSessionStatus', () => {
         lease: { epoch: 0, holderHostId: null, live: false },
         pod: {
           phase: 'steady',
-          power: { phase: EPodPowerPhase.Asleep },
+          power: { phase: EPodPowerPhase.Unknown },
           sizing: {
             cap: 8,
             offered: [

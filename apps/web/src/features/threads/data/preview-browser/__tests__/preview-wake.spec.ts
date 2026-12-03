@@ -51,8 +51,8 @@ describe('previewWaitOf', () => {
     expect(previewWaitOf(EPodPowerPhase.Starting)).toBe(EPreviewWait.Waking)
   })
 
-  it('does not wait when the pod is steady or reports nothing', () => {
-    expect(previewWaitOf(EPodPowerPhase.Steady)).toBe(EPreviewWait.Awake)
+  it('does not wait when the pod runs or reports nothing', () => {
+    expect(previewWaitOf(EPodPowerPhase.Running)).toBe(EPreviewWait.Awake)
     expect(previewWaitOf(undefined)).toBe(EPreviewWait.Awake)
   })
 })
@@ -101,9 +101,9 @@ describe('previewShiftOf', () => {
 describe('previewsShifted', () => {
   it('reloads a tab whose load predates the sleep once the pod wakes', () => {
     const state = stateWith(WEB.url)
-    const slept = drive({ state, phases: [EPodPowerPhase.Steady, EPodPowerPhase.Asleep] })
+    const slept = drive({ state, phases: [EPodPowerPhase.Running, EPodPowerPhase.Asleep] })
     expect(seqsOf(slept)).toEqual([0, 0])
-    const woke = drive({ state: slept, phases: [EPodPowerPhase.Starting, EPodPowerPhase.Steady] })
+    const woke = drive({ state: slept, phases: [EPodPowerPhase.Starting, EPodPowerPhase.Running] })
     expect(seqsOf(woke)).toEqual([0, 1])
   })
 
@@ -112,11 +112,11 @@ describe('previewsShifted', () => {
     const awake = drive({
       state,
       phases: [
-        EPodPowerPhase.Steady,
+        EPodPowerPhase.Running,
         EPodPowerPhase.Asleep,
         EPodPowerPhase.Starting,
-        EPodPowerPhase.Steady,
-        EPodPowerPhase.Steady,
+        EPodPowerPhase.Running,
+        EPodPowerPhase.Running,
       ],
     })
     expect(seqsOf(awake)).toEqual([0, 1])
@@ -127,14 +127,14 @@ describe('previewsShifted', () => {
     const bounced = drive({
       state,
       phases: [
-        EPodPowerPhase.Steady,
+        EPodPowerPhase.Running,
         EPodPowerPhase.Asleep,
         EPodPowerPhase.Starting,
-        EPodPowerPhase.Steady,
+        EPodPowerPhase.Running,
         EPodPowerPhase.Starting,
-        EPodPowerPhase.Steady,
+        EPodPowerPhase.Running,
         EPodPowerPhase.Starting,
-        EPodPowerPhase.Steady,
+        EPodPowerPhase.Running,
       ],
     })
     expect(seqsOf(bounced)).toEqual([0, 1])
@@ -143,24 +143,24 @@ describe('previewsShifted', () => {
   it('leaves a tab alone when its load started while the pod was away', () => {
     const slept = drive({
       state: stateWith(WEB.url),
-      phases: [EPodPowerPhase.Steady, EPodPowerPhase.Asleep],
+      phases: [EPodPowerPhase.Running, EPodPowerPhase.Asleep],
     })
     const opened = revealedPreview({ state: slept, url: WEB.url, ports: [WEB] }) ?? slept
     expect(seqsOf(opened)).toEqual([0, 1])
-    const woke = drive({ state: opened, phases: [EPodPowerPhase.Starting, EPodPowerPhase.Steady] })
+    const woke = drive({ state: opened, phases: [EPodPowerPhase.Starting, EPodPowerPhase.Running] })
     expect(seqsOf(woke)).toEqual([0, 1])
   })
 
   it('leaves a tab that never saw the pod awake alone', () => {
     const state = stateWith(WEB.url)
     expect(
-      seqsOf(drive({ state, phases: [EPodPowerPhase.Asleep, EPodPowerPhase.Steady] })),
+      seqsOf(drive({ state, phases: [EPodPowerPhase.Asleep, EPodPowerPhase.Running] })),
     ).toEqual([0, 0])
   })
 
   it('leaves a tab of another site alone', () => {
     const state = stateWith('https://example.com/')
-    const slept = drive({ state, phases: [EPodPowerPhase.Steady, EPodPowerPhase.Asleep] })
+    const slept = drive({ state, phases: [EPodPowerPhase.Running, EPodPowerPhase.Asleep] })
     expect(slept).toBe(state)
     expect(previewsShifted({ state: slept, ports: [WEB], shift: EPreviewShift.Woke })).toBe(state)
   })

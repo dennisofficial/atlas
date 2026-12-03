@@ -8,18 +8,28 @@ const SHELL_COUNT_DEADLINE_MS = 10_000
 export const countRunningShells = async (args: {
   deps: HeldSessionDeps
   runtime: SessionRuntime
+  signal: AbortSignal
 }): Promise<number | undefined> => {
-  const { deps } = args
+  const { deps, signal } = args
   let timer: unknown
+  let onAbort: (() => void) | undefined
   const deadline = new Promise<never>((_, reject) => {
     timer = deps.timers.setTimeout(
       () => reject(new Error(`shell count not answered within ${SHELL_COUNT_DEADLINE_MS}ms`)),
       SHELL_COUNT_DEADLINE_MS,
     )
   })
+  const interrupted = new Promise<never>((_, reject) => {
+    if (signal.aborted) return reject(signal.reason)
+    onAbort = () => reject(signal.reason)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
   try {
-    return await Promise.race([args.runtime.runningShells(), deadline])
+    const counted = await Promise.race([args.runtime.runningShells(), deadline, interrupted])
+    if (signal.aborted) throw signal.reason
+    return counted
   } catch (error) {
+    if (signal.aborted) throw error
     deps.log?.warn({
       source: 'holder.idle',
       message: `counting running shells of ${deps.sessionId} failed, holding the shells the log has open`,
@@ -28,6 +38,7 @@ export const countRunningShells = async (args: {
     return undefined
   } finally {
     deps.timers.clearTimeout(timer)
+    if (onAbort !== undefined) signal.removeEventListener('abort', onAbort)
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { INBOX_KIND_WAKE_RETRY } from '@dltech/atlas-core'
+import { INBOX_KIND_WAKE_RETRY, START_HOLD_MS } from '@dltech/atlas-core'
 import { setupSessionsService as setup } from './sessions.service.fixture'
 
 const FAILED_START = 'The operation timed out before the instance was ready.'
@@ -89,7 +89,23 @@ describe('SessionsService.wake', () => {
     expect(await service.wake({ userId: 'user-a', sessionId: created.sessionId })).toEqual({
       state: 'waking',
     })
-    expect(revoke).toHaveBeenCalledWith({ sessionId: created.sessionId, wantsHolder: true })
+    expect(revoke).toHaveBeenCalledWith({
+      sessionId: created.sessionId,
+      wantsHolder: true,
+      holdUntil: expect.any(String),
+    })
+  })
+
+  it('holds the lease it asks for until five minutes from the press', async () => {
+    const { plane, service } = setup()
+    const created = await service.create({ userId: 'user-a', projectId: 'proj-a' })
+
+    await service.wake({ userId: 'user-a', sessionId: created.sessionId })
+
+    const { lease } = await plane.currentLease({ sessionId: created.sessionId })
+    const heldMs = Date.parse(lease.holdUntil ?? '') - Date.now()
+    expect(heldMs).toBeGreaterThan(START_HOLD_MS - 5_000)
+    expect(heldMs).toBeLessThanOrEqual(START_HOLD_MS)
   })
 
   it('refuses another user', async () => {
@@ -136,5 +152,23 @@ describe('SessionsService.wake', () => {
     await service.wake({ userId: 'user-a', sessionId: created.sessionId })
 
     expect(await wakeRetriesOf({ plane, sessionId: created.sessionId })).toHaveLength(0)
+  })
+
+  it('records the wake for the agent37 status refresh from a start and from a wake', async () => {
+    const requested: string[] = []
+    const { service } = setup({
+      statusRefresh: {
+        wakeRequested: ({ session }) => {
+          requested.push(session.sessionId)
+        },
+      },
+    })
+    const started = await service.create({ userId: 'user-a', projectId: 'proj-a' })
+    const woken = await service.create({ userId: 'user-a', projectId: 'proj-a' })
+
+    await service.wakePod({ userId: 'user-a', sessionId: started.sessionId })
+    await service.wake({ userId: 'user-a', sessionId: woken.sessionId })
+
+    expect(requested).toEqual([started.sessionId, woken.sessionId])
   })
 })

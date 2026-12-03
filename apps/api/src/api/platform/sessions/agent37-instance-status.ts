@@ -1,0 +1,56 @@
+import { ESandboxStatus } from '@dltech/atlas-protocol'
+import {
+  isAgent37Missing,
+  liveAgent37Client,
+  type Agent37Client,
+} from '@dltech/atlas-pods/sandbox/agent37/agent37-client'
+import type { Agent37Instance } from '@dltech/atlas-pods/sandbox/agent37/agent37-types'
+
+export type Agent37InstanceObservation = {
+  status: ESandboxStatus
+  reason?: string | undefined
+}
+
+export abstract class Agent37InstanceStatus {
+  abstract read(args: { instanceId: string }): Promise<Agent37InstanceObservation | undefined>
+}
+
+export const sandboxStatusOf = (raw: string): ESandboxStatus | undefined => {
+  for (const status of Object.values(ESandboxStatus)) if (status === raw) return status
+  return undefined
+}
+
+export const instanceObservationOf = (
+  instance: Agent37Instance,
+): Agent37InstanceObservation | undefined => {
+  const status = sandboxStatusOf(instance.status)
+  if (status === undefined) return undefined
+  const reason = instance.status_reason?.message
+  return { status, ...(reason === undefined || reason.length === 0 ? {} : { reason }) }
+}
+
+export class LiveAgent37InstanceStatus extends Agent37InstanceStatus {
+  private client: Agent37Client | null = null
+
+  constructor(private readonly apiKey: string | undefined) {
+    super()
+  }
+
+  private clientOf(): Agent37Client | null {
+    if (this.apiKey === undefined) return null
+    this.client ??= liveAgent37Client({ apiKey: this.apiKey })
+    return this.client
+  }
+
+  async read(args: { instanceId: string }): Promise<Agent37InstanceObservation | undefined> {
+    const client = this.clientOf()
+    if (client === null) return undefined
+    try {
+      const instance = await client.get({ id: args.instanceId })
+      return instanceObservationOf(instance)
+    } catch (failure) {
+      if (isAgent37Missing(failure)) return undefined
+      throw failure
+    }
+  }
+}

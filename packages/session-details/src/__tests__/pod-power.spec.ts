@@ -2,17 +2,13 @@ import { describe, expect, it } from 'bun:test'
 
 import { EPodPowerPhase } from '@dltech/atlas-core'
 
-import { nextPodPower, podPowerSettled } from '../pod-power'
+import { nextPodPower, podPowerDeadlineOf, podPowerSettled, POD_SLEEP_FAILURE } from '../pod-power'
+
+const wakingOf = (from: EPodPowerPhase | undefined) => ({ phase: 'waking', from }) as const
 
 describe('podPowerSettled', () => {
   it('clears the stop in flight once the pod reports itself asleep', () => {
     expect(podPowerSettled({ state: { phase: 'sleeping' }, declared: 'sleeping' })).toEqual({
-      phase: 'awake',
-    })
-  })
-
-  it('clears the wake in flight once the pod reports itself running', () => {
-    expect(podPowerSettled({ state: { phase: 'waking' }, declared: 'running' })).toEqual({
       phase: 'awake',
     })
   })
@@ -23,10 +19,44 @@ describe('podPowerSettled', () => {
     })
   })
 
-  it('keeps a wake in flight while the pod is still parked', () => {
-    expect(podPowerSettled({ state: { phase: 'waking' }, declared: 'sleeping' })).toEqual({
-      phase: 'waking',
-    })
+  it('keeps the wake in flight while the server still reports the phase seen at the press', () => {
+    expect(
+      podPowerSettled({
+        state: wakingOf(EPodPowerPhase.Asleep),
+        declared: undefined,
+        power: EPodPowerPhase.Asleep,
+      }),
+    ).toEqual(wakingOf(EPodPowerPhase.Asleep))
+  })
+
+  it('hands the wake back once the server reports any other phase', () => {
+    for (const power of [
+      EPodPowerPhase.Starting,
+      EPodPowerPhase.Running,
+      EPodPowerPhase.Failed,
+      undefined,
+    ]) {
+      expect(
+        podPowerSettled({
+          state: wakingOf(EPodPowerPhase.Asleep),
+          declared: undefined,
+          power,
+        }),
+      ).toEqual({ phase: 'awake' })
+    }
+  })
+
+  it('hands the wake back even when it comes from a phase the card had no answer for', () => {
+    expect(
+      podPowerSettled({
+        state: wakingOf(undefined),
+        declared: undefined,
+        power: EPodPowerPhase.Starting,
+      }),
+    ).toEqual({ phase: 'awake' })
+    expect(
+      podPowerSettled({ state: wakingOf(undefined), declared: undefined, power: undefined }),
+    ).toEqual(wakingOf(undefined))
   })
 
   it('leaves a confirmed stop alone until the operator answers', () => {
@@ -45,41 +75,14 @@ describe('podPowerSettled with a server power phase', () => {
     }
   })
 
-  it('keeps the stop in flight while the server still reports a steady pod', () => {
+  it('keeps the stop in flight while the server still reports the pod running', () => {
     expect(
       podPowerSettled({
         state: { phase: 'sleeping' },
         declared: undefined,
-        power: EPodPowerPhase.Steady,
+        power: EPodPowerPhase.Running,
       }),
     ).toEqual({ phase: 'sleeping' })
-  })
-
-  it('hands a wake to the server once it reports the pod starting', () => {
-    expect(
-      podPowerSettled({
-        state: { phase: 'waking' },
-        declared: undefined,
-        power: EPodPowerPhase.Starting,
-      }),
-    ).toEqual({ phase: 'awake' })
-    expect(
-      podPowerSettled({
-        state: { phase: 'waking' },
-        declared: undefined,
-        power: EPodPowerPhase.Asleep,
-      }),
-    ).toEqual({ phase: 'waking' })
-  })
-
-  it('hands a retry back to the failed state once the server reports it failed again', () => {
-    expect(
-      podPowerSettled({
-        state: { phase: 'waking' },
-        declared: undefined,
-        power: EPodPowerPhase.Failed,
-      }),
-    ).toEqual({ phase: 'awake' })
   })
 })
 
@@ -96,18 +99,32 @@ describe('nextPodPower', () => {
     })
   })
 
-  it('shows the pod waking when the play button is pressed', () => {
-    expect(nextPodPower({ state: { phase: 'sleeping' }, event: { type: 'wake' } })).toEqual({
-      phase: 'waking',
-    })
+  it('shows the pod waking from the phase the server had when the play button was pressed', () => {
+    expect(
+      nextPodPower({
+        state: { phase: 'awake' },
+        event: { type: 'wake', from: EPodPowerPhase.Asleep },
+      }),
+    ).toEqual(wakingOf(EPodPowerPhase.Asleep))
   })
 
   it('goes back to awake when the operator cancels or the call fails', () => {
     expect(nextPodPower({ state: { phase: 'confirm' }, event: { type: 'cancel' } })).toEqual({
       phase: 'awake',
     })
-    expect(nextPodPower({ state: { phase: 'waking' }, event: { type: 'cancel' } })).toEqual({
-      phase: 'awake',
+    expect(
+      nextPodPower({ state: wakingOf(EPodPowerPhase.Asleep), event: { type: 'cancel' } }),
+    ).toEqual({ phase: 'awake' })
+  })
+})
+
+describe('podPowerDeadlineOf', () => {
+  it('bounds the stop, and nothing else', () => {
+    expect(podPowerDeadlineOf({ phase: 'sleeping', sleepDeadlineMs: 30_000 })).toEqual({
+      afterMs: 30_000,
+      failure: POD_SLEEP_FAILURE,
     })
+    expect(podPowerDeadlineOf({ phase: 'waking', sleepDeadlineMs: 30_000 })).toBeUndefined()
+    expect(podPowerDeadlineOf({ phase: 'awake', sleepDeadlineMs: 30_000 })).toBeUndefined()
   })
 })

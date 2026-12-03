@@ -13,6 +13,8 @@ import {
 } from 'nestjs-trpc'
 import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session/session.middleware'
 import { DrainStateService } from '../../platform/health/drain-state.service'
+import { Agent37StatusRefreshService } from '../../platform/sessions/agent37-status-refresh.service'
+import { refreshedFollowFrames } from './follow-refresh'
 
 export const HOST_ABSENT = 'the agent host is not mounted in this process'
 
@@ -35,6 +37,9 @@ export class SessionStreamRouter {
     @Inject(SESSION_STREAM)
     private readonly stream: SessionStream | null = null,
     private readonly drain: DrainStateService,
+    @Optional()
+    @Inject(Agent37StatusRefreshService)
+    private readonly statusRefresh: Agent37StatusRefreshService | null = null,
   ) {}
 
   @Subscription({ input: sessionStreamFollowInputSchema, output: sessionStreamOutputSchema })
@@ -43,23 +48,31 @@ export class SessionStreamRouter {
     @Ctx() ctx: SessionTrpcCtx,
     @Options() opts: ProcedureOptions,
   ): AsyncGenerator<StreamServerMessage> {
-    return streamOf({ host: this.stream, drain: this.drain }).follow({
-      userId: ctx.auth.userId,
+    const refresh = this.statusRefresh
+    return refreshedFollowFrames({
       sessionId: input.sessionId,
-      threadId: input.threadId,
-      surface: input.surface,
-      afterSeq: input.afterSeq,
-      afterHash: input.afterHash,
-      tailViewKey: input.tailViewKey,
-      cache: input.cache,
-      hydrateMs: input.hydrateMs,
-      writeFailures: input.writeFailures,
-      degraded: input.degraded,
-      skippedEvents: input.skippedEvents,
-      unreadableBase: input.unreadableBase,
-      writeError: input.writeError,
-      hydrateError: input.hydrateError,
-      signal: opts.signal,
+      refresh:
+        refresh === null
+          ? undefined
+          : ({ sessionId }) => refresh.refreshSessionIfStale({ sessionId }),
+      frames: streamOf({ host: this.stream, drain: this.drain }).follow({
+        userId: ctx.auth.userId,
+        sessionId: input.sessionId,
+        threadId: input.threadId,
+        surface: input.surface,
+        afterSeq: input.afterSeq,
+        afterHash: input.afterHash,
+        tailViewKey: input.tailViewKey,
+        cache: input.cache,
+        hydrateMs: input.hydrateMs,
+        writeFailures: input.writeFailures,
+        degraded: input.degraded,
+        skippedEvents: input.skippedEvents,
+        unreadableBase: input.unreadableBase,
+        writeError: input.writeError,
+        hydrateError: input.hydrateError,
+        signal: opts.signal,
+      }),
     })
   }
 

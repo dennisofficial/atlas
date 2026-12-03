@@ -97,6 +97,7 @@ export const podStateTextOf = (args: {
   if (args.state === EPodState.Parked) return 'Sleeping'
   if (args.state === EPodState.Stopped) return 'Stopped'
   if (args.state === EPodState.Failed) return POD_START_FAILED_TITLE
+  if (args.state === EPodState.Unknown) return 'Unknown'
   return 'Starting'
 }
 
@@ -179,6 +180,7 @@ const idleTextOf = (args: { state: EPodState; unavailable: boolean }): string =>
   if (args.state === EPodState.Parked) return 'Asleep'
   if (args.state === EPodState.Stopped) return 'Stopped'
   if (args.state === EPodState.Failed) return 'Failed'
+  if (args.state === EPodState.Unknown) return 'Unknown'
   return 'Starting'
 }
 

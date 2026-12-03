@@ -11,6 +11,15 @@ import {
 } from '@dltech/atlas-core'
 
 import { eventsOf, posted, snapshotOf } from './held-snapshot-fixture'
+import type { SessionRuntime } from '../ports'
+
+const runtimeOf = (shells: { asked: number }): SessionRuntime =>
+  ({
+    runningShells: async () => {
+      shells.asked += 1
+      return 0
+    },
+  }) as unknown as SessionRuntime
 
 const actionOf = async (args: {
   events: readonly RecordEvent[]
@@ -239,5 +248,80 @@ describe('readHeldAction over a shell ending that lands after the turn', () => {
   it('does not start another turn for an ending a turn already covered', async () => {
     const events = eventsOf([said('watch it'), replied(), shellEnded()])
     expect(await actionOf({ events, resumeAfterSeq: events.length })).toBe(EHeldAction.Wait)
+  })
+})
+
+describe('the idle shell count', () => {
+  it('probes a prepared, idle workspace', async () => {
+    const shells = { asked: 0 }
+    const snapshot = await snapshotOf({ events: [], runtime: runtimeOf(shells) })
+
+    expect(snapshot.action).toBe(EHeldAction.Release)
+    expect(shells.asked).toBe(1)
+  })
+
+  it('does not probe a workspace that has not prepared yet', async () => {
+    const shells = { asked: 0 }
+    const snapshot = await snapshotOf({
+      events: [],
+      prepared: false,
+      runtime: runtimeOf(shells),
+    })
+
+    expect(snapshot.action).toBe(EHeldAction.Prepare)
+    expect(shells.asked).toBe(0)
+  })
+})
+
+describe('a start hold on the lease', () => {
+  it('waits instead of releasing while the hold runs', async () => {
+    const snapshot = await snapshotOf({
+      events: [],
+      runtime: runtimeOf({ asked: 0 }),
+      holdUntil: '2026-11-12T03:05:00.000Z',
+    })
+
+    expect(snapshot.action).toBe(EHeldAction.Wait)
+  })
+
+  it('releases once the hold has passed', async () => {
+    const snapshot = await snapshotOf({
+      events: [],
+      runtime: runtimeOf({ asked: 0 }),
+      holdUntil: '1969-12-31T23:59:59.000Z',
+    })
+
+    expect(snapshot.action).toBe(EHeldAction.Release)
+  })
+
+  it('decides on the time the slow shell count ends, not on the time it began', async () => {
+    const clock = { now: 0 }
+    const runtime = {
+      runningShells: async () => {
+        clock.now = 10_000
+        return 0
+      },
+    } as unknown as SessionRuntime
+
+    const snapshot = await snapshotOf({
+      events: [],
+      now: () => clock.now,
+      holdUntil: new Date(5_000).toISOString(),
+      runtime,
+    })
+
+    expect(snapshot.action).toBe(EHeldAction.Release)
+  })
+
+  it('does not ask the workspace for a shell count once the hold has ended', async () => {
+    const shells = { asked: 0 }
+    const snapshot = await snapshotOf({
+      events: [],
+      runtime: runtimeOf(shells),
+      holdUntil: '1969-12-31T23:59:59.000Z',
+    })
+
+    expect(snapshot.action).toBe(EHeldAction.Release)
+    expect(shells.asked).toBe(0)
   })
 })

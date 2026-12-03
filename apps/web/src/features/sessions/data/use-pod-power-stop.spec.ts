@@ -42,7 +42,7 @@ describe('usePodPower stop', () => {
     const view = await mountPodPower({ wake: mock(() => Promise.resolve(WOKEN)), sleep })
     await act(async () => view.power().sleep())
     await settlePromises()
-    await view.render('running', EPodPowerPhase.Steady)
+    await view.render('running', EPodPowerPhase.Running)
     expect(view.power().state).toEqual({ phase: 'sleeping' })
     await view.unmount()
   })

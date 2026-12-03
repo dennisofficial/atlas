@@ -25,6 +25,9 @@ const releasedWithin = (rig: HolderRig): Promise<boolean> =>
     advanceMs: 1_000,
   })
 
+const saidCount = async (rig: HolderRig): Promise<number> =>
+  (await rig.events()).filter((event) => event.type === 'user-said').length
+
 describe('SessionHolder idle release with running shells', () => {
   it('keeps a held session while a shell runs and releases it once the shell ends', async () => {
     const shells = { running: 1, asked: 0 }
@@ -81,5 +84,25 @@ describe('SessionHolder idle release with running shells', () => {
     await rig.flush()
     rig.clock.advance(30_000)
     expect(await releasedWithin(rig)).toBe(true)
+  }, 15_000)
+
+  it('starts the turn at once for a message that arrives while the shell count hangs', async () => {
+    const shells = { asked: 0 }
+    const rig = await makeRig({
+      runningShells: () => {
+        shells.asked += 1
+        return new Promise<number>(() => {})
+      },
+    })
+    await settleFirstTurn(rig)
+    await rig.flush()
+    expect(shells.asked).toBeGreaterThanOrEqual(1)
+    expect(await saidCount(rig)).toBe(1)
+    expect(rig.holder.heldIds()).toContain(SESSION)
+
+    await rig.post('again')
+    await rig.wake()
+
+    expect(await flushUntil({ check: async () => (await saidCount(rig)) === 2 })).toBe(true)
   }, 15_000)
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EPodPowerPhase, ESessionStatus } from '@dltech/atlas-core'
+import { EPodPowerPhase, ESessionStatus, podPowerOf } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 
 import { podBusyOfView, podSectionViewOf } from '../pod-section-view'
@@ -152,6 +152,12 @@ describe('podSectionViewOf', () => {
     expect(view?.shape).toEqual({ vcpus: 4, memoryGb: 8 })
   })
 
+  it('shows unknown rather than a lease state when Agent37 has reported nothing', () => {
+    const pod = { phase: 'steady' as const, power: { phase: EPodPowerPhase.Unknown } }
+    expect(podSectionViewOf({ pod, live: true }).state).toBe(EPodState.Unknown)
+    expect(podSectionViewOf({ pod, live: false }).state).toBe(EPodState.Unknown)
+  })
+
   it('carries the power phase the server records', () => {
     const stopping = podSectionViewOf({
       pod: { phase: 'steady', power: { phase: EPodPowerPhase.Stopping } },
@@ -251,6 +257,28 @@ describe('podSectionViewOf on a failed start', () => {
   it('shows the failed start over Starting while the sandbox carries a reason', () => {
     const view = podSectionViewOf({
       pod: failedPod,
+      live: true,
+      sandbox: {
+        status: ESandboxStatus.Waking,
+        at: '2026-12-02T18:44:00.000Z',
+        reason: REASON,
+      },
+    })
+
+    expect(view.state).toBe(EPodState.Failed)
+    expect(view.powerPhase).toBe(EPodPowerPhase.Failed)
+    expect(view.powerFailure).toBe(`${REASON} Your files are safe.`)
+  })
+
+  it('fails a waking sandbox Agent37 gave up on, from its status and reason alone', () => {
+    const power = podPowerOf({
+      sandboxStatus: 'waking',
+      sandboxStatusAt: '2026-12-02T18:44:00.000Z',
+      sandboxStatusReason: REASON,
+      parkError: null,
+    })
+    const view = podSectionViewOf({
+      pod: { phase: 'steady', sizing: { cap: 8, offered: [], unavailable: [] }, power },
       live: true,
       sandbox: {
         status: ESandboxStatus.Waking,

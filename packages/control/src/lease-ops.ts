@@ -1,6 +1,8 @@
 import {
   clearAttemptsIfEpoch,
+  clearHoldIfEpoch,
   grant,
+  holdLease,
   revoke,
   revokeIfEpoch,
   type Lease,
@@ -18,6 +20,7 @@ export const initialLease = (params: { sessionId: string }): Lease => ({
   wantsHolder: false,
   attempts: 0,
   retryAfter: null,
+  holdUntil: null,
 })
 
 export class LeaseOps {
@@ -72,9 +75,17 @@ export class LeaseOps {
     })
   }
 
+  async clearStartHold(params: { sessionId: string; epoch: number }): Promise<LeaseWriteResult> {
+    return this.mutateLease({
+      sessionId: params.sessionId,
+      decide: (lease) => clearHoldIfEpoch({ lease, epoch: params.epoch }),
+    })
+  }
+
   async revoke(params: {
     sessionId: string
     wantsHolder: boolean
+    holdUntil?: string | undefined
     resetRetry?: boolean | undefined
   }): Promise<Lease> {
     const result = await this.mutateLease({
@@ -82,11 +93,21 @@ export class LeaseOps {
       wakeOnWrite: params.wantsHolder,
       decide: (lease) => ({
         ok: true,
-        lease: revoke({
-          lease,
-          wantsHolder: params.wantsHolder,
-          resetRetry: params.resetRetry,
-        }),
+        lease:
+          params.holdUntil === undefined
+            ? revoke({
+                lease,
+                wantsHolder: params.wantsHolder,
+                resetRetry: params.resetRetry,
+              })
+            : holdLease({
+                lease: revoke({
+                  lease,
+                  wantsHolder: params.wantsHolder,
+                  resetRetry: params.resetRetry,
+                }),
+                holdUntil: params.holdUntil,
+              }),
       }),
     })
     if (!result.ok) throw new LeaseConflictError(params.sessionId)

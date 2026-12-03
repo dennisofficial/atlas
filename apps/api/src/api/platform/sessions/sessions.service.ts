@@ -25,6 +25,7 @@ import {
   INBOX_KIND_RETRY,
   INBOX_KIND_STOP,
   INBOX_KIND_WAKE_RETRY,
+  startHoldUntil,
   type Attachment,
 } from '@dltech/atlas-core'
 import { MediaStore } from '@dltech/atlas-media'
@@ -71,6 +72,7 @@ import {
 import { PreviewTeardownService } from '../previews/preview-teardown.service'
 import { PodPowerService, type PodPower } from './pod-power.service'
 import { PodSizingService, type PodSizing } from './pod-sizing.service'
+import { Agent37StatusRefreshService } from './agent37-status-refresh.service'
 import { COMMAND_REGISTRY, postCommand } from './command-registry'
 import { refuseArchivedCommand, requireLiveSession } from './session-archived'
 import { SubscriptionTargetError, resolvedSubscriptionTargetOf } from './subscription-target'
@@ -118,6 +120,9 @@ export class SessionsService {
     @Optional()
     @Inject(PreviewTeardownService)
     private readonly previews: PreviewTeardownService | null = null,
+    @Optional()
+    @Inject(Agent37StatusRefreshService)
+    private readonly statusRefresh: Agent37StatusRefreshService | null = null,
   ) {}
 
   async accessibleProjectId(args: { userId: string; projectId: string }): Promise<string> {
@@ -489,6 +494,7 @@ export class SessionsService {
 
   async status(args: { userId: string; sessionId: string }): Promise<SessionStatusOutput> {
     const session = await this.requireOwnedSession(args)
+    this.statusRefresh?.refreshIfStale({ session })
     const { value } = await readSessionStatus({
       plane: this.plane,
       sessionId: args.sessionId,
@@ -499,6 +505,7 @@ export class SessionsService {
 
   async view(args: { userId: string; sessionId: string }): Promise<SessionViewOutput> {
     const session = await this.requireOwnedSession(args)
+    this.statusRefresh?.refreshIfStale({ session })
     const view = await this.plane.readSessionView({
       sessionId: args.sessionId,
       threadId: session.mainThreadId,
@@ -556,7 +563,12 @@ export class SessionsService {
       })
     const { lease, live } = await this.plane.currentLease({ sessionId: args.sessionId })
     if (lease.holderHostId !== null && live) return { state: 'elsewhere' }
-    await this.plane.revoke({ sessionId: args.sessionId, wantsHolder: true })
+    await this.plane.revoke({
+      sessionId: args.sessionId,
+      wantsHolder: true,
+      holdUntil: startHoldUntil({ now: Date.now() }),
+    })
+    this.statusRefresh?.wakeRequested({ session })
     return { state: 'waking' }
   }
 

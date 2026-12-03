@@ -3,7 +3,6 @@ import type { EPodPowerPhase } from '@dltech/atlas-core'
 import {
   nextPodPower,
   POD_SLEEP_DEADLINE_MS,
-  POD_WAKE_DEADLINE_MS,
   type PodDeclaredState,
   type PodPowerEvent,
   type PodPowerState,
@@ -44,7 +43,6 @@ export const usePodPower = (args: {
   useEffect(() => {
     const deadline = podPowerDeadlineOf({
       phase: state.phase,
-      wakeDeadlineMs: POD_WAKE_DEADLINE_MS,
       sleepDeadlineMs: POD_SLEEP_DEADLINE_MS,
     })
     if (deadline === undefined) return undefined
@@ -82,12 +80,12 @@ export const usePodPower = (args: {
       setMessage(SIGN_IN_REQUIRED)
       return
     }
-    move({ type: 'wake' })
+    move({ type: 'wake', from: power })
     api.sessions.wakePod.mutate({ sessionId }).catch((failure: unknown) => {
       setMessage(podFailureMessageOf(failure))
       move({ type: 'cancel' })
     })
-  }, [api, sessionId, move])
+  }, [api, sessionId, move, power])
   const handleCancel = useCallback(() => move({ type: 'cancel' }), [move])
 
   return {

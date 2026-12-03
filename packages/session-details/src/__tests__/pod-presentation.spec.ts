@@ -105,6 +105,12 @@ describe('pod power text', () => {
     expect(podPowerLabelOf({ state: EPodState.Starting, ...idleFlags })).toBe('Starting pod')
   })
 
+  it('names a state Agent37 has not reported', () => {
+    expect(podStateTextOf({ state: EPodState.Unknown, ...idleFlags })).toBe('Unknown')
+    expect(podPowerLabelOf({ state: EPodState.Unknown, ...idleFlags })).toBe('Start pod')
+    expect(podPowerBusyOf({ state: EPodState.Unknown, ...idleFlags })).toBe(false)
+  })
+
   it('names a failed start and offers the retry it needs', () => {
     expect(podStateTextOf({ state: EPodState.Failed, ...idleFlags })).toBe(
       "Agent37 couldn't start this pod",

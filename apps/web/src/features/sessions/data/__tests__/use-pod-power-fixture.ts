@@ -29,7 +29,6 @@ export const mountPodPower = async (args: {
   power?: EPodPowerPhase | undefined
   wake: (input: SessionWakeInput) => Promise<SessionWakeOutput>
   sleep?: (input: SessionSleepPodInput) => Promise<SessionSleepPodOutput>
-  wakeDeadlineMs?: number | undefined
   sleepDeadlineMs?: number | undefined
 }) => {
   const { createRoot } = await import('react-dom/client')
@@ -48,7 +47,6 @@ export const mountPodPower = async (args: {
       power: props.power,
       wake: args.wake,
       ...(args.sleep === undefined ? {} : { sleep: args.sleep }),
-      ...(args.wakeDeadlineMs === undefined ? {} : { wakeDeadlineMs: args.wakeDeadlineMs }),
       ...(args.sleepDeadlineMs === undefined ? {} : { sleepDeadlineMs: args.sleepDeadlineMs }),
     })
     handle.power = power

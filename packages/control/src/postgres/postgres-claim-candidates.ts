@@ -71,7 +71,7 @@ export const claimCandidatesIn = async (params: {
     params.tx.raw.sql`WITH n AS MATERIALIZED (${needingHolderIn(params.tx)}),
         due AS (SELECT n."id" AS "id", l."epoch" AS "epoch", l."attempts" AS "attempts",
             l."holderHostId" AS "holderHostId", l."wantsHolder" AS "wantsHolder",
-            l."retryAfter" AS "retryAfter" FROM n
+            l."retryAfter" AS "retryAfter", l."holdUntil" AS "holdUntil" FROM n
           JOIN "public"."Lease" l ON l."sessionId" = n."id" AND l."epoch" = n."epoch"
           WHERE n."retryAfter" IS NULL OR n."retryAfter" <= ${params.now}::timestamptz
           ORDER BY n."createdAt" ASC, n."id" ASC
@@ -79,11 +79,13 @@ export const claimCandidatesIn = async (params: {
           FOR UPDATE OF l SKIP LOCKED)
         SELECT 'due' AS "kind", due."id" AS "id", due."epoch" AS "epoch", due."attempts" AS "attempts",
           due."holderHostId" AS "holderHostId", due."wantsHolder" AS "wantsHolder",
-          due."retryAfter" AS "retryAfter", NULL::timestamptz AS "at" FROM due
+          due."retryAfter" AS "retryAfter", due."holdUntil" AS "holdUntil",
+          NULL::timestamptz AS "at" FROM due
         UNION ALL
         SELECT 'next' AS "kind", NULL AS "id", NULL::int AS "epoch", NULL::int AS "attempts",
           NULL::int AS "holderHostId", NULL::boolean AS "wantsHolder",
-          NULL::timestamptz AS "retryAfter", min(n."retryAfter") AS "at" FROM n
+          NULL::timestamptz AS "retryAfter", NULL::timestamptz AS "holdUntil",
+          min(n."retryAfter") AS "at" FROM n
           WHERE n."retryAfter" > ${params.now}::timestamptz`
       .returnsRow({
         kind: 'pg/text@1',
@@ -93,6 +95,7 @@ export const claimCandidatesIn = async (params: {
         holderHostId: { codecId: 'pg/int4@1', nullable: true },
         wantsHolder: { codecId: 'pg/bool@1', nullable: true },
         retryAfter: { codecId: 'pg/timestamptz-date@1', nullable: true },
+        holdUntil: { codecId: 'pg/timestamptz-date@1', nullable: true },
         at: { codecId: 'pg/timestamptz-date@1', nullable: true },
       })
       .build(),
@@ -110,6 +113,7 @@ export const claimCandidatesIn = async (params: {
         wantsHolder: row.wantsHolder ?? false,
         attempts: row.attempts ?? 0,
         retryAfter: row.retryAfter,
+        holdUntil: row.holdUntil,
       }),
     )
   }

@@ -1,3 +1,4 @@
+import { holdActive } from '../record/lease'
 import { EWorkspaceState } from '../record/workspace'
 
 export enum EHeldAction {
@@ -22,18 +23,23 @@ export type HeldSnapshot = {
   workspace: EWorkspaceState
   preparedBefore: boolean
   retryPending: boolean
+  holdUntil: string | null
+  now: number
 }
 
 const afterFailure = (snapshot: HeldSnapshot): EHeldAction => {
   if (snapshot.retryPending) return EHeldAction.Prepare
-  return snapshot.idleDue ? EHeldAction.Release : EHeldAction.Wait
+  return idleOf(snapshot) ? EHeldAction.Release : EHeldAction.Wait
 }
 
 const prepared = (snapshot: HeldSnapshot): EHeldAction => {
   if (snapshot.messagePending || snapshot.resumable) return EHeldAction.StartTurn
   if (snapshot.bookkeepingPending) return EHeldAction.Wait
-  return snapshot.idleDue ? EHeldAction.Release : EHeldAction.Wait
+  return idleOf(snapshot) ? EHeldAction.Release : EHeldAction.Wait
 }
+
+const idleOf = (snapshot: HeldSnapshot): boolean =>
+  snapshot.idleDue && !holdActive({ holdUntil: snapshot.holdUntil, now: snapshot.now })
 
 const preparing = (snapshot: HeldSnapshot): EHeldAction => {
   const wanted = snapshot.messagePending || snapshot.resumable
@@ -73,9 +79,12 @@ export type DrainSnapshot = {
   workspace: EWorkspaceState
   retryPending: boolean
   wakeRetryPending: boolean
+  holdUntil: string | null
+  now: number
 }
 
 export const drainWantsHolder = (snapshot: DrainSnapshot): boolean => {
+  if (holdActive({ holdUntil: snapshot.holdUntil, now: snapshot.now })) return true
   if (
     snapshot.turn === 'running' ||
     snapshot.messagePending ||

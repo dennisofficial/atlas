@@ -300,5 +300,6 @@ export const createSessionIn = (params: {
     wantsHolder: false,
     attempts: 0,
     retryAfter: null,
+    holdUntil: null,
   })
 }
