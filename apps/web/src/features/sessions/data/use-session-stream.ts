@@ -17,6 +17,7 @@ const NOT_FOLLOWING: SessionSnapshot = {
   pending: { pending: [] },
   cursor: undefined,
   status: undefined,
+  prompts: [],
   overlay: undefined,
   shells: {},
   connection: ESessionConnection.Reconnecting,
@@ -31,6 +32,7 @@ const notFollowingSnapshot = (): SessionSnapshot => NOT_FOLLOWING
 export type SessionStream = {
   snapshot: SessionSnapshot
   loadOlder: () => Promise<number>
+  loadThrough: (seq: number) => Promise<number>
 }
 
 export function useSessionStream({
@@ -65,5 +67,9 @@ export function useSessionStream({
   const getSnapshot = followed?.getSnapshot ?? notFollowingSnapshot
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, notFollowingSnapshot)
   const loadOlder = useCallback(() => followedRef.current?.loadOlder() ?? Promise.resolve(0), [])
-  return { snapshot, loadOlder }
+  const loadThrough = useCallback(
+    (seq: number) => followedRef.current?.loadThrough(seq) ?? Promise.resolve(0),
+    [],
+  )
+  return { snapshot, loadOlder, loadThrough }
 }

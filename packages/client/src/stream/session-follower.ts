@@ -25,6 +25,7 @@ import {
 import { defaultKnownEventTypes } from './known-event-types'
 import { logHeadOf } from './log-head'
 import type { OlderFetch } from './session-older'
+import { createThroughLoader } from './session-through'
 import type { CacheHealth, StreamScheduler, WriteFailureTally } from './stream-ports'
 
 export { HYDRATE_TIMEOUT_MS } from './follower-hydrate'
@@ -37,6 +38,7 @@ export type SessionFollower = {
   setServerEventTypes(types: readonly string[] | undefined): void
   markResubscribing(): void
   loadOlder(): Promise<number>
+  loadThrough(seq: number): Promise<number>
   cursor(): SessionCursor | undefined
   checkpoint(): void
   takeHealth(): CacheHealth
@@ -70,6 +72,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     overlay: EMPTY_OVERLAY_STATE,
     frame: EMPTY_FRAME_FACTS,
     derived: { status: undefined, view: undefined },
+    prompts: [],
     setupOutput: '',
     shells: {},
     phase: EStreamConnectionState.Connecting,
@@ -120,6 +123,13 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
 
   const prepend = (visible: readonly RecordEvent[]): void => {
     commit({ ...inner, window: withOlderEvents({ window: inner.window, events: visible }) })
+  }
+
+  const extendOlder = (older: readonly RecordEvent[]): void => {
+    const visible = visibleWithin({ state: inner.window.visibility, events: older })
+    if (visible.length === 0) return
+    writer.append({ events: visible, head: inner.window.cursor })
+    prepend(visible)
   }
 
   const frames = createFollowerFrames({
@@ -213,12 +223,17 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
     windowOf: () => inner.window,
     fetchOlder: args.fetchOlder,
     eventSchema: args.eventSchema,
-    extend: (older) => {
-      const visible = visibleWithin({ state: inner.window.visibility, events: older })
-      if (visible.length === 0) return
-      writer.append({ events: visible, head: inner.window.cursor })
-      prepend(visible)
-    },
+    extend: extendOlder,
+  })
+
+  const olderFetch = args.fetchOlder
+  const loadThrough = createThroughLoader({
+    sessionId,
+    windowOf: () => inner.window,
+    fetchOlder:
+      olderFetch === undefined ? undefined : (input) => olderFetch({ ...input, sessionId }),
+    eventSchema: args.eventSchema,
+    extend: extendOlder,
   })
 
   const backfill = createFollowerBackfill({
@@ -267,6 +282,7 @@ export const createSessionFollower = (args: SessionFollowerArgs): SessionFollowe
       commit({ ...inner, live: false, overlay: { ...inner.overlay, open: undefined } })
     },
     loadOlder,
+    loadThrough,
     cursor: () => inner.window.cursor,
     checkpoint: writer.checkpoint,
     takeHealth: () => {

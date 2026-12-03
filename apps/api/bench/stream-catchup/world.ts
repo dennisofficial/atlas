@@ -170,6 +170,7 @@ export const createBenchWorld = async (args: {
       await delay(args.queryDelayMs)
       return plane.readSessionView(params)
     },
+    readPrompts: (params) => plane.readPrompts(params),
     readTailBase: async (params) => {
       counts.readTailBase += 1
       await delay(args.queryDelayMs)

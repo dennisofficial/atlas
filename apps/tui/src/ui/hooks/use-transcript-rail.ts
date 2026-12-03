@@ -1,7 +1,8 @@
 import type { ScrollBoxRenderable } from '@opentui/core'
+import type { RailPromptMark } from '@dltech/atlas-client/stream'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
-import { steppedMarkKey, type EPromptStep, type PromptMark } from '@dltech/atlas-client/transcript'
+import { steppedMarkKey, type EPromptStep } from '@dltech/atlas-client/transcript'
 
 import { railTicksOf, type RailTick } from '../rail-ticks'
 
@@ -32,7 +33,7 @@ const sameTicks = (left: readonly RailTick[], right: readonly RailTick[]): boole
   })
 
 export function useTranscriptRail(args: {
-  marks: readonly PromptMark[]
+  marks: readonly RailPromptMark[]
   scroller: RefObject<ScrollBoxRenderable | null>
   offsetsOf?: ((keys: readonly string[]) => readonly (number | null)[]) | undefined
   onJumpTo: (key: string) => void
@@ -45,7 +46,7 @@ export function useTranscriptRail(args: {
   const onJumpTo = useRef(args.onJumpTo)
   onJumpTo.current = args.onJumpTo
 
-  const placed = useRef<{ marks: readonly PromptMark[]; offsets: readonly number[] }>({
+  const placed = useRef<{ marks: readonly RailPromptMark[]; offsets: readonly number[] }>({
     marks: [],
     offsets: [],
   })
@@ -68,6 +69,7 @@ export function useTranscriptRail(args: {
     }
     const missing: string[] = []
     const mounted = marks.current.map((mark) => {
+      if (!mark.loaded) return null
       const offset = mountedById.get(mark.key)
       if (offset === undefined) {
         missing.push(mark.key)
@@ -77,12 +79,17 @@ export function useTranscriptRail(args: {
     })
     const estimated = offsetsOf.current?.(missing) ?? []
 
-    const placedMarks: PromptMark[] = []
+    const placedMarks: RailPromptMark[] = []
     const placedOffsets: number[] = []
+    const total = marks.current.length
     let next = 0
     marks.current.forEach((mark, index) => {
-      const mountedOffset = mounted[index]
-      const offset = mountedOffset === null ? estimated[next++] : mountedOffset
+      if (!mark.loaded) {
+        placedMarks.push(mark)
+        placedOffsets.push(index - total)
+        return
+      }
+      const offset = mounted[index] ?? estimated[next++]
       if (offset === null || offset === undefined) return
       placedMarks.push(mark)
       placedOffsets.push(offset)

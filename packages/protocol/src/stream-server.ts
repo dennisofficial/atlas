@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import {
   sessionEventsOutputSchema,
+  sessionPromptsOutputSchema,
   sessionStatusOutputSchema,
   sessionSummarySchema,
   sessionViewOutputSchema,
@@ -38,6 +39,11 @@ export const streamViewMessageSchema = z.discriminatedUnion('name', [
     ...viewFrameShape,
     name: z.literal('session'),
     value: sessionViewOutputSchema,
+  }),
+  z.object({
+    ...viewFrameShape,
+    name: z.literal('prompts'),
+    value: sessionPromptsOutputSchema,
   }),
 ])
 

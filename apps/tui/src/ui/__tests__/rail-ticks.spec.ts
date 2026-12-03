@@ -3,11 +3,15 @@ import { describe, expect, it } from 'bun:test'
 import { railTickColour, railTicksOf } from '../rail-ticks'
 import { theme } from '../theme'
 
-const marks = [
-  { key: 'u1', preview: 'first', text: 'first' },
-  { key: 'u2', preview: 'second', text: 'second' },
-  { key: 'u3', preview: 'third', text: 'third' },
-]
+const prompt = (key: string, text: string, loaded = true) => ({
+  key,
+  seq: 1,
+  preview: text,
+  text,
+  loaded,
+})
+
+const marks = [prompt('u1', 'first'), prompt('u2', 'second'), prompt('u3', 'third')]
 
 const brightness = (colour: string): number =>
   [1, 3, 5].reduce((sum, at) => sum + parseInt(colour.slice(at, at + 2), 16), 0)
@@ -71,6 +75,37 @@ describe('the ticks on the rail', () => {
     expect(ticks).toHaveLength(1)
     expect(ticks[0]?.key).toBe('u1')
     expect(ticks[0]?.focus).toBeGreaterThan(0.9)
+  })
+
+  it('holds a band above the window for the messages it does not hold', () => {
+    const ticks = railTicksOf({
+      marks: [
+        prompt('u1', 'first', false),
+        prompt('u2', 'second', false),
+        prompt('u3', 'third', false),
+        prompt('u4', 'fourth', false),
+        prompt('u5', 'fifth'),
+      ],
+      offsets: [-5, -4, -3, -2, 0],
+      total: 1_000,
+      scrollTop: 0,
+      rows: 30,
+    })
+
+    expect(ticks.map((tick) => tick.row)).toEqual([0, 1, 2, 3, 4])
+    expect(ticks.map((tick) => tick.key)).toEqual(['u1', 'u2', 'u3', 'u4', 'u5'])
+  })
+
+  it('leaves a message the window does not hold unlit', () => {
+    const ticks = railTicksOf({
+      marks: [prompt('u1', 'first', false), prompt('u2', 'second', false), prompt('u3', 'third')],
+      offsets: [-3, -2, 0],
+      total: 1_000,
+      scrollTop: 0,
+      rows: 30,
+    })
+
+    expect(ticks.filter((tick) => tick.focus > 0).map((tick) => tick.key)).toEqual(['u3'])
   })
 
   it('draws nothing into a rail with no rows or no messages', () => {

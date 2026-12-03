@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 
-import { promptMarksOf, type SignInEntry } from '@dltech/atlas-client/transcript'
+import type { SignInEntry } from '@dltech/atlas-client/transcript'
 
 import { ArchivedBanner } from '../ui/components/archived-banner'
 import { NoticeStack } from '../ui/components/notice-stack'
@@ -13,6 +13,7 @@ import { Shells } from '../ui/components/shells'
 import { Sidebar } from '../ui/components/sidebar'
 import { Spans, type Span } from '../ui/components/spans'
 import { Transcript } from '../ui/components/transcript'
+import { useRailMarks } from '../ui/hooks/use-rail-marks'
 import { createKeyRegistry, KeyRegistryContext } from '../ui/keys'
 import type { Hint } from '../ui/hint-layout'
 import { MIN_TRANSCRIPT_WIDTH, theme } from '../ui/theme'
@@ -114,10 +115,12 @@ export function ChatScreen(props: {
 
   const sidebarShells = useMemo(() => shells.rows.filter(isDrawerShellRunning), [shells.rows])
   const selectedShell = useMemo(() => shells.selected, [shells.selected])
-  const railed = useMemo(
-    () => promptMarksOf(transcript.model.entries).length >= 2,
-    [transcript.model.entries],
-  )
+  const railMarks = useRailMarks({
+    prompts: transcript.prompts,
+    entries: transcript.model.entries,
+    events: transcript.rawEvents,
+  })
+  const railed = railMarks.length >= 2
 
   return (
     <KeyRegistryContext.Provider value={registry}>
@@ -163,6 +166,8 @@ export function ChatScreen(props: {
               turn={transcript.turn}
               sends={props.sends}
               pending={props.pending}
+              marks={railMarks}
+              onLoadThrough={transcript.loadThrough}
               onNearTop={() => void transcript.loadOlder()}
               cloudConnected={connection.cloudConnected}
               reconnecting={connection.reconnecting}

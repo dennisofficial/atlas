@@ -143,11 +143,12 @@ const SCRIPT: ScriptLine[] = [
   },
 ]
 
-const MARKS: TranscriptRailMark[] = SCRIPT.map((line) => ({
-  key: line.id,
-  preview: line.text.replace(/\s+/g, ' ').trim(),
-  text: line.text,
-}))
+const marksOf = (lines: readonly ScriptLine[]): TranscriptRailMark[] =>
+  lines.map((line) => ({
+    key: line.id,
+    preview: line.text.replace(/\s+/g, ' ').trim(),
+    text: line.text,
+  }))
 
 const RAIL_REACH_MARKS = 1.5
 
@@ -164,24 +165,24 @@ const focusAroundOf = (offsets: readonly number[], anchor: number): number[] => 
   return offsets.map((_, index) => Math.max(0, 1 - Math.abs(index - place) / RAIL_REACH_MARKS))
 }
 
-function RailStory() {
+const MARKS = marksOf(SCRIPT)
+
+function RailStory({ lines }: { lines: readonly ScriptLine[] }) {
+  const marks = marksOf(lines)
   return (
     <div className="flex h-[calc(100dvh-2rem)] bg-background text-foreground">
       <div aria-hidden className="h-full w-72 shrink-0 border-r border-border bg-sidebar" />
       <div className="min-w-0 flex-1 overflow-hidden">
         <Chat
-          renderRail={(rail) => {
-            const offsets = rail.offsetsOf(MARKS.map((mark) => mark.key))
-            return (
-              <TranscriptRail
-                marks={MARKS}
-                focus={focusAroundOf(offsets, rail.anchor)}
-                onJump={rail.jumpToId}
-              />
-            )
-          }}
+          renderRail={(rail) => (
+            <TranscriptRail
+              marks={marks}
+              focus={focusAroundOf(rail.offsetsOf(marks.map((mark) => mark.key)), rail.anchor)}
+              onJump={rail.jumpToId}
+            />
+          )}
         >
-          {SCRIPT.map((line) => (
+          {lines.map((line) => (
             <ChatItem key={line.id} id={line.id}>
               <UserMessage>{line.text}</UserMessage>
               <AgentMessage>{line.reply}</AgentMessage>
@@ -193,11 +194,28 @@ function RailStory() {
   )
 }
 
+const DENSE_SCRIPT: ScriptLine[] = Array.from({ length: 400 }, (_, index) => ({
+  id: `d${index + 1}`,
+  text: `Dense rail message ${index + 1}. The column keeps a mark for every operator message, so a long session needs one.`,
+  reply: `Reply to message ${index + 1}.`,
+}))
+
+const DENSE_MARKS = marksOf(DENSE_SCRIPT)
+
 export const Default: Story = {
   args: {
     marks: MARKS,
     focus: [],
     onJump: () => undefined,
   },
-  render: () => <RailStory />,
+  render: () => <RailStory lines={SCRIPT} />,
+}
+
+export const Dense: Story = {
+  args: {
+    marks: DENSE_MARKS,
+    focus: [],
+    onJump: () => undefined,
+  },
+  render: () => <RailStory lines={DENSE_SCRIPT} />,
 }

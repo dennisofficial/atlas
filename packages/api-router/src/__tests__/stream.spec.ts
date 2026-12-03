@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import {
   EStreamCacheOutcome,
   EStreamSurface,
+  STREAM_PROTOCOL_VERSION,
   type StreamServerMessage,
 } from '@dltech/atlas-protocol'
 import { createApiClient } from '../client'
@@ -110,7 +111,7 @@ describe('sessionStreamTransport', () => {
     expect(source.readyState).toBe(source.CLOSED)
   })
 
-  it('declares its surface on every follow', async () => {
+  it('declares its surface and protocol version on every follow', async () => {
     const transport = sessionStreamTransport({
       client: createApiClient({ baseUrl: 'https://api.atlas.test', EventSource: FakeEventSource }),
       surface: EStreamSurface.Desktop,
@@ -133,6 +134,7 @@ describe('sessionStreamTransport', () => {
     const input = new URL(source.url).searchParams.get('input') ?? ''
     expect(JSON.parse(input)).toEqual({
       sessionId: 'ses_1',
+      protocolVersion: STREAM_PROTOCOL_VERSION,
       surface: 'desktop',
       cache: 'restored',
       hydrateMs: 225,

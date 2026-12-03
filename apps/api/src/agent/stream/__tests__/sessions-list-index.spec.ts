@@ -44,6 +44,7 @@ const rig = async () => {
     head: (params) => plane.head(params),
     readEvents: (params) => plane.readEvents(params),
     readSessionView: (params) => plane.readSessionView(params),
+    readPrompts: (params) => plane.readPrompts(params),
     readEventCursor: (params) => plane.readEventCursor(params),
     readTailBase: (params) => plane.readTailBase(params),
     sessionViewKey: () => plane.sessionViewKey(),

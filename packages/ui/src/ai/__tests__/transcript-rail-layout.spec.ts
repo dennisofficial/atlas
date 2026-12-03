@@ -3,6 +3,9 @@ import { describe, expect, test } from 'bun:test'
 import {
   railCardTopOf,
   railCardWidthOf,
+  railDenseIndexOf,
+  railDenseOf,
+  railDenseTopOf,
   railFitsInPane,
   railPitchOf,
   railTickOpacityOf,
@@ -74,6 +77,53 @@ describe('railPitchOf', () => {
   test('falls back to the rest pitch without a measured viewport', () => {
     expect(railPitchOf({ count: 1000, viewportHeight: 0 })).toBe(10)
     expect(railPitchOf({ count: 1, viewportHeight: 800 })).toBe(10)
+  })
+})
+
+describe('railDenseOf', () => {
+  test('stays ticked while the minimum pitch still fits', () => {
+    expect(railDenseOf({ count: 100, viewportHeight: 800 })).toBe(false)
+    expect(railDenseOf({ count: 140, viewportHeight: 800 })).toBe(false)
+  })
+
+  test('turns dense once the minimum pitch overflows the fit height', () => {
+    expect(railDenseOf({ count: 141, viewportHeight: 800 })).toBe(true)
+    expect(railDenseOf({ count: 600, viewportHeight: 1080 })).toBe(true)
+  })
+
+  test('stays ticked without a measured viewport', () => {
+    expect(railDenseOf({ count: 600, viewportHeight: 0 })).toBe(false)
+    expect(railDenseOf({ count: 1, viewportHeight: 800 })).toBe(false)
+  })
+})
+
+describe('railDenseTopOf', () => {
+  test('spreads the marks over the whole rail height', () => {
+    expect(railDenseTopOf({ index: 0, count: 600, height: 756 })).toBe(0)
+    expect(railDenseTopOf({ index: 599, count: 600, height: 756 })).toBe(755)
+    expect(railDenseTopOf({ index: 300, count: 601, height: 756 })).toBe(377.5)
+  })
+})
+
+describe('railDenseIndexOf', () => {
+  test('picks the nearest mark over the whole rail', () => {
+    expect(railDenseIndexOf({ offsetY: 0, count: 600, height: 756 })).toBe(0)
+    expect(railDenseIndexOf({ offsetY: 378, count: 600, height: 756 })).toBe(300)
+    expect(railDenseIndexOf({ offsetY: 756, count: 600, height: 756 })).toBe(599)
+  })
+
+  test('clamps a pointer that left the rail', () => {
+    expect(railDenseIndexOf({ offsetY: -40, count: 600, height: 756 })).toBe(0)
+    expect(railDenseIndexOf({ offsetY: 900, count: 600, height: 756 })).toBe(599)
+  })
+
+  test('round trips every mark to its own row', () => {
+    const count = 600
+    const height = 756
+    for (let index = 0; index < count; index += 1) {
+      const top = railDenseTopOf({ index, count, height })
+      expect(railDenseIndexOf({ offsetY: top, count, height })).toBe(index)
+    }
   })
 })
 

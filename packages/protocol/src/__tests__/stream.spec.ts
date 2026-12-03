@@ -10,6 +10,7 @@ import {
   STREAM_MAX_CLIENT_FRAME_BYTES,
   STREAM_MAX_SESSION_SUBSCRIPTIONS,
   STREAM_PAGE_EVENTS,
+  STREAM_PROMPTS_VERSION,
   STREAM_PROTOCOL_MIN_VERSION,
   STREAM_PROTOCOL_VERSION,
   STREAM_SESSION_VIEW_VERSION,
@@ -25,8 +26,9 @@ const roundTrip = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 
 describe('stream constants', () => {
   it('pins the protocol version, limits and close codes', () => {
-    expect(STREAM_PROTOCOL_VERSION).toBe(3)
+    expect(STREAM_PROTOCOL_VERSION).toBe(4)
     expect(STREAM_SESSION_VIEW_VERSION).toBe(2)
+    expect(STREAM_PROMPTS_VERSION).toBe(4)
     expect(STREAM_EVENT_TYPES_VERSION).toBe(3)
     expect(STREAM_PROTOCOL_MIN_VERSION).toBe(1)
     expect(STREAM_MAX_CLIENT_FRAME_BYTES).toBe(65_536)

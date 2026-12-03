@@ -51,6 +51,16 @@ describe('session stream follow telemetry', () => {
     expect(sessionStreamFollowInputSchema.parse(follow)).toEqual(follow)
   })
 
+  it('accepts the client protocol version when it is declared', () => {
+    expect(sessionStreamFollowInputSchema.parse({ ...follow, protocolVersion: 4 })).toEqual({
+      ...follow,
+      protocolVersion: 4,
+    })
+    expect(
+      sessionStreamFollowInputSchema.safeParse({ ...follow, protocolVersion: 0 }).success,
+    ).toBe(false)
+  })
+
   it.each([-1, 0.5, Number.POSITIVE_INFINITY])('rejects hydrateMs %s', (hydrateMs) => {
     expect(sessionStreamFollowInputSchema.safeParse({ ...follow, hydrateMs }).success).toBe(false)
   })

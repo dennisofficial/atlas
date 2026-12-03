@@ -43,8 +43,8 @@ describe('prompt marks', () => {
     ])
 
     expect(marks).toEqual([
-      { key: 'a', preview: 'first line', text: 'first\n\n  line' },
-      { key: 'c', preview: 'second', text: 'second' },
+      { key: 'a', seq: 0, preview: 'first line', text: 'first\n\n  line' },
+      { key: 'c', seq: 0, preview: 'second', text: 'second' },
     ])
   })
 

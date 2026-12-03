@@ -2,7 +2,10 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
 
+import type { RailPromptMark } from '@dltech/atlas-client/stream'
+
 import { useTranscriptRail } from '../components/use-transcript-rail'
+import { railRowMarksOf } from '../components/transcript-rail-model'
 import { EMessageAuthor, ERowKind, type MessageRow, type ThreadRow } from '../row-types'
 
 beforeAll(() => {
@@ -26,6 +29,8 @@ const messageOf = (id: string): MessageRow => ({
 })
 
 const rowsOf = (ids: readonly string[]): ThreadRow[] => ids.map(messageOf)
+
+const ALL_ROWS = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5']
 
 type RailArgs = Parameters<typeof useTranscriptRail>[0]
 type ScrollArgs = Parameters<NonNullable<RailArgs['listRef']['current']>['scrollToIndex']>[0]
@@ -61,9 +66,11 @@ const mountRail = async (
       },
     },
   }
+  const allRows = rowsOf(ALL_ROWS)
   const props: RailArgs = {
-    scrollRows: rowsOf(['r0', 'r1', 'r2', 'r3', 'r4', 'r5']),
-    markRows: rowsOf(['r0', 'r1', 'r2', 'r3', 'r4', 'r5']),
+    scrollRows: allRows,
+    allRows,
+    marks: railRowMarksOf(allRows),
     listRef,
     detachTail: () => {
       detaches.push(true)
@@ -208,6 +215,48 @@ describe('useTranscriptRail failed jump', () => {
 
     expect(mounted.scrolls).toHaveLength(4)
     expect(mounted.offsets).toHaveLength(3)
+    await mounted.unmount()
+  })
+})
+
+describe('useTranscriptRail release', () => {
+  it('loads through an unloaded mark, then jumps once its row arrives', async () => {
+    const loaded: number[] = []
+    const mounted = await mountRail({
+      scrollRows: rowsOf(['r4', 'r5']),
+      marks: [
+        { key: 'p0', seq: 1, preview: 'p0', text: 'p0', loaded: false },
+        { key: 'r5', seq: 9, preview: 'r5', text: 'r5', loaded: true },
+      ],
+      onRevealMark: async (mark: RailPromptMark) => {
+        loaded.push(mark.seq)
+      },
+    })
+
+    await mounted.run(() => mounted.hook().railProps.onJump({ key: 'p0' }))
+
+    expect(loaded).toEqual([1])
+    expect(mounted.scrolls).toEqual([])
+    expect(mounted.reveals).toEqual([])
+
+    await mounted.update({ scrollRows: rowsOf(['p0', 'r4', 'r5']) })
+
+    expect(mounted.scrolls).toEqual([{ index: 0, viewPosition: 0, animated: true }])
+    await mounted.unmount()
+  })
+
+  it('jumps a loaded mark without loading anything', async () => {
+    const loaded: number[] = []
+    const mounted = await mountRail({
+      onRevealMark: async (mark: RailPromptMark) => {
+        loaded.push(mark.seq)
+      },
+    })
+
+    await mounted.run(() => mounted.hook().railProps.onJump({ key: 'r3' }))
+
+    expect(loaded).toEqual([])
+    expect(mounted.scrolls).toEqual([{ index: 3, viewPosition: 0, animated: true }])
     await mounted.unmount()
   })
 })

@@ -12,6 +12,7 @@ import { GENESIS_HASH } from '@dltech/atlas-core'
 import { createSessionStream, messageOf, SessionStreamLimitError } from '../session-stream'
 import { createUserSlots } from '../user-slots'
 import { FollowRig, OWNER, said, SESSION, THREAD } from './follow-rig'
+import { until } from './until'
 
 const pull = async (
   generator: AsyncGenerator<StreamServerMessage>,
@@ -262,5 +263,37 @@ describe('session stream adapters', () => {
     expect((await pull(generator)).type).toBe('ready')
     expect(await liveSeqs(generator)).toEqual([1])
     await generator.return(undefined)
+  })
+
+  const viewNamesOf = async (generator: AsyncGenerator<StreamServerMessage>): Promise<string[]> => {
+    const names: string[] = []
+    let live = false
+    void (async () => {
+      for (;;) {
+        const step = await generator.next()
+        if (step.done === true) return
+        if (step.value.type === 'view') names.push(step.value.name)
+        if (step.value.type === 'events' && step.value.live) live = true
+      }
+    })()
+    await until(() => live && names.includes('session'), 'the session view')
+    for (let tick = 0; tick < 3; tick += 1) await new Promise((resolve) => setImmediate(resolve))
+    return [...names]
+  }
+
+  it('gates the prompts view on the protocol version the follow input declares', async () => {
+    await rig.seed({ events: 2 })
+    const old = await viewNamesOf(streamOf().follow({ userId: OWNER, sessionId: SESSION }))
+    expect(old).toContain('session')
+    expect(old).not.toContain('prompts')
+
+    const fresh = await viewNamesOf(
+      streamOf().follow({
+        userId: OWNER,
+        sessionId: SESSION,
+        protocolVersion: STREAM_PROTOCOL_VERSION,
+      }),
+    )
+    expect(fresh).toContain('prompts')
   })
 })

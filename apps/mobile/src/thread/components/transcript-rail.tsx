@@ -12,6 +12,8 @@ import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 
+import type { RailPromptMark } from '@dltech/atlas-client/stream'
+
 import type { ThreadRow } from '../row-types'
 import type { TScrollMetrics } from '../tail-follow'
 import {
@@ -41,12 +43,14 @@ export type TranscriptRailHandle = {
 
 export const TranscriptRail = ({
   rows,
+  marks,
   windowFirstId,
   handle,
   onJump,
   onVisibleChange,
 }: {
   rows: readonly ThreadRow[]
+  marks: readonly RailPromptMark[]
   windowFirstId: string | undefined
   handle: RefObject<TranscriptRailHandle | null>
   onJump: (args: { key: string }) => void
@@ -148,7 +152,7 @@ export const TranscriptRail = ({
   ])
 
   const spans = useMemo(() => railSpansOf({ rows, heights: heights.current }), [rows, measured])
-  const ticks = useMemo(() => railTicksOf({ rows, spans }), [rows, spans])
+  const ticks = useMemo(() => railTicksOf({ marks, rows, spans }), [marks, rows, spans])
   const windowTop = useMemo(
     () => railWindowTopOf({ rows, spans, rowId: windowFirstId }),
     [rows, spans, windowFirstId],
@@ -160,7 +164,7 @@ export const TranscriptRail = ({
         offsets: ticks.map((tick) => tick.offset),
         viewTop: windowTop + viewport.top,
         viewportHeight: viewport.height,
-      }),
+      }).map((value, index) => (ticks[index]?.mark.loaded === false ? 0 : value)),
     [ticks, viewport, windowTop],
   )
 

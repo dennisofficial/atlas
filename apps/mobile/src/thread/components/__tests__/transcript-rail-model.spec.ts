@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
+import type { RailPromptMark } from '@dltech/atlas-client/stream'
+
 import { EMessageAuthor, ERowKind, type MessageRow, type ThreadRow } from '../../row-types'
 import {
   nearestRailIndex,
@@ -11,6 +13,7 @@ import {
   railAnchorOf,
   railFocusOf,
   railMarksOf,
+  railRowMarksOf,
   railPreviewSizeOf,
   railScrollRetryOf,
   railSpansOf,
@@ -39,13 +42,23 @@ const atlas = (id: string, text: string): MessageRow => ({
 const heightsOf = (heights: Record<string, number>): Map<string, number> =>
   new Map(Object.entries(heights))
 
+const markOf = (key: string, seq: number, loaded: boolean): RailPromptMark => ({
+  key,
+  seq,
+  preview: key,
+  text: key,
+  loaded,
+})
+
 const ticksOf = (args: {
   rows: readonly ThreadRow[]
   heights: ReadonlyMap<string, number>
   total?: number
+  marks?: readonly RailPromptMark[]
 }) => {
   const spans = railSpansOf({ rows: args.rows, heights: args.heights })
   return railTicksOf({
+    marks: args.marks ?? railRowMarksOf(args.rows),
     rows: args.rows,
     spans: args.total === undefined ? spans : { ...spans, total: args.total },
   })
@@ -54,21 +67,43 @@ const ticksOf = (args: {
 const RAIL_HEIGHT = 500
 
 describe('railMarksOf', () => {
+  it('carries the marks the stream holds, loaded or not', () => {
+    const marks = railMarksOf({
+      prompts: [{ key: 'p1', seq: 4, preview: 'first', text: 'first' }],
+      events: [],
+      rows: [you('a', 'from a row')],
+    })
+    expect(marks).toEqual([{ key: 'p1', seq: 4, preview: 'first', text: 'first', loaded: false }])
+  })
+
+  it('falls back to the loaded rows while the stream holds no marks', () => {
+    const marks = railMarksOf({
+      prompts: [],
+      events: [],
+      rows: [you('a', 'from a row'), atlas('b', 'reply')],
+    })
+    expect(marks).toEqual([
+      { key: 'a', seq: 0, preview: 'from a row', text: 'from a row', loaded: true },
+    ])
+  })
+})
+
+describe('railRowMarksOf', () => {
   it('keeps only operator messages, with a one-line preview', () => {
-    const marks = railMarksOf([
+    const marks = railRowMarksOf([
       you('a', '  first\n   question  '),
       atlas('b', 'not a mark'),
       you('c', '   '),
       you('d', 'second'),
     ])
     expect(marks).toEqual([
-      { key: 'a', preview: 'first question', text: 'first\n   question' },
-      { key: 'd', preview: 'second', text: 'second' },
+      { key: 'a', seq: 0, preview: 'first question', text: 'first\n   question', loaded: true },
+      { key: 'd', seq: 0, preview: 'second', text: 'second', loaded: true },
     ])
   })
 
   it('has no marks for a transcript of assistant messages', () => {
-    expect(railMarksOf([atlas('a', 'hello'), atlas('b', 'again')])).toEqual([])
+    expect(railRowMarksOf([atlas('a', 'hello'), atlas('b', 'again')])).toEqual([])
   })
 })
 
@@ -133,6 +168,42 @@ describe('railTicksOf', () => {
     const rows: ThreadRow[] = [you('a', 'one'), you('b', 'two')]
     const ticks = ticksOf({ rows, heights: heightsOf({ a: 40 }), total: 0 })
     expect(ticks.map((tick) => tick.position)).toEqual([0, 0])
+  })
+
+  it('places unloaded marks above the loaded rows, a loaded mark gap apart', () => {
+    const rows: ThreadRow[] = [
+      you('c', 'one'),
+      atlas('x', 'reply'),
+      you('e', 'three'),
+      atlas('y', 'reply'),
+    ]
+    const ticks = ticksOf({
+      rows,
+      heights: heightsOf({ c: 100, x: 100, e: 100, y: 100 }),
+      marks: [
+        markOf('a', 1, false),
+        markOf('b', 2, false),
+        markOf('c', 3, true),
+        markOf('e', 4, true),
+      ],
+    })
+    expect(ticks.map((tick) => tick.mark.key)).toEqual(['a', 'b', 'c', 'e'])
+    expect(ticks.map((tick) => tick.offset)).toEqual([-400, -200, 0, 200])
+    expect(ticks.map((tick) => tick.position)).toEqual([0, 0.25, 0.5, 0.75])
+  })
+
+  it('spaces unloaded marks by the row height before any mark is loaded', () => {
+    const rows: ThreadRow[] = [you('a', 'one'), atlas('b', 'reply')]
+    const ticks = ticksOf({
+      rows,
+      heights: heightsOf({ a: 100, b: 100 }),
+      marks: [markOf('p', 1, false), markOf('q', 2, false)],
+    })
+    expect(ticks.map((tick) => tick.offset)).toEqual([
+      -2 * RAIL_FALLBACK_ROW_HEIGHT,
+      -RAIL_FALLBACK_ROW_HEIGHT,
+    ])
+    expect(ticks.map((tick) => tick.position)).toEqual([0, RAIL_FALLBACK_ROW_HEIGHT / 344])
   })
 })
 

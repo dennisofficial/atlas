@@ -3,6 +3,7 @@ import {
   ESessionStatus,
   type LogHead,
   type PluginViewFold,
+  type PromptMark,
   type SpendTally,
 } from '@dltech/atlas-core'
 import {
@@ -225,5 +226,38 @@ describe('the session follower plugin views', () => {
     const held = follower.getSnapshot().view?.pluginViews
     follower.handleMessage(sessionView({ at: 2, pluginViews: { plan: planState } }))
     expect(follower.getSnapshot().view?.pluginViews).toBe(held)
+  })
+})
+
+const promptsView = (prompts: readonly PromptMark[]): StreamServerMessage => ({
+  type: 'view',
+  id: 's1',
+  name: 'prompts',
+  at: 2,
+  value: { prompts },
+})
+
+describe('the session follower prompt marks', () => {
+  it('starts with no marks of its own', () => {
+    const follower = setup()
+    seed(follower)
+    expect(follower.getSnapshot().prompts).toEqual([])
+  })
+
+  it('keeps the whole-thread marks a prompts part carries', () => {
+    const follower = setup()
+    seed(follower)
+    const marks = [{ key: 'event-1', seq: 1, preview: 'hi', text: 'hi' }]
+    follower.handleMessage(promptsView(marks))
+    expect(follower.getSnapshot().prompts).toEqual(marks)
+  })
+
+  it('leaves the session view alone when a prompts part arrives', () => {
+    const follower = setup()
+    seed(follower)
+    follower.handleMessage(sessionView({ at: 2 }))
+    follower.handleMessage(promptsView([]))
+    expect(follower.getSnapshot().view?.at).toBe(2)
+    expect(follower.getSnapshot().status?.state).toBe(ESessionStatus.Idle)
   })
 })

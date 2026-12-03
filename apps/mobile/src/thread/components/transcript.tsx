@@ -1,4 +1,5 @@
 import type { BootView } from '@dltech/atlas-client/session'
+import type { RailPromptMark } from '@dltech/atlas-client/stream'
 import { space } from '@dltech/atlas-ui/tokens'
 import { type ReactElement, useCallback, useMemo, useRef } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -18,6 +19,7 @@ import { ScrollToEndButton } from './scroll-to-end-button'
 import { showWorkingOf } from './show-working'
 import { EmptyTranscript, WorkingFooter } from './transcript-placeholders'
 import { TranscriptRail } from './transcript-rail'
+import { railRowMarksOf } from './transcript-rail-model'
 import { ThreadRowView } from './thread-row'
 import { useFirstReveal } from './use-first-reveal'
 import { useTailWindow } from './use-tail-window'
@@ -51,6 +53,8 @@ export const Transcript = ({
   resume,
   workHint,
   ending,
+  marks,
+  onRevealMark,
 }: {
   rows: readonly ThreadRow[]
   working: boolean
@@ -72,6 +76,8 @@ export const Transcript = ({
   resume?: RowResume | undefined
   workHint?: string | undefined
   ending?: ReactElement | undefined
+  marks?: readonly RailPromptMark[] | undefined
+  onRevealMark?: ((mark: RailPromptMark) => Promise<void>) | undefined
 }) => {
   const { rows: foldedRows, handleToggleFold } = useTurnFolds({
     rows: allRows,
@@ -112,12 +118,15 @@ export const Transcript = ({
     firstRowId: foldedRows[0]?.id,
     onLoadOlder,
   })
+  const railMarks = useMemo(() => marks ?? railRowMarksOf(foldedRows), [foldedRows, marks])
   const rail = useTranscriptRail({
     scrollRows: rows,
-    markRows: foldedRows,
+    allRows: foldedRows,
+    marks: railMarks,
     listRef,
     detachTail: handleDetachTail,
     revealRow,
+    onRevealMark,
     onScroll: handleTailScroll,
     onScrollBeginDrag: handleTailScrollBeginDrag,
     onMomentumScrollBegin: handleTailMomentumScrollBegin,

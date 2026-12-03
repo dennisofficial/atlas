@@ -259,3 +259,128 @@ describe('TranscriptRail', () => {
     }
   })
 })
+
+const DENSE_MARKS = Array.from({ length: 400 }, (_, index) => ({
+  key: `u${index + 1}`,
+  preview: `Message ${index + 1}`,
+  text: `Message ${index + 1}`,
+}))
+
+const denseRailOf = (host: HTMLElement): HTMLElement => {
+  const rail = host.querySelector<HTMLElement>('[data-slot="transcript-rail"]')
+  if (rail === null) throw new Error('dense rail missing')
+  const rect = {
+    top: 0,
+    left: 0,
+    right: 40,
+    bottom: 630,
+    width: 40,
+    height: 630,
+    x: 0,
+    y: 0,
+    toJSON: () => undefined,
+  }
+  rail.getBoundingClientRect = () => rect
+  return rail
+}
+
+const pointerAt = async (rail: HTMLElement, args: { y: number; type: string }): Promise<void> => {
+  await act(async () => {
+    rail.dispatchEvent(new MouseEvent(args.type, { bubbles: true, clientY: args.y }))
+  })
+}
+
+describe('TranscriptRail dense', () => {
+  it('renders one focusable control without a button per mark', async () => {
+    const view = await mount({ marks: DENSE_MARKS })
+    try {
+      const rail = denseRailOf(view.host)
+      expect(view.host.querySelectorAll('button')).toHaveLength(0)
+      expect(rail.getAttribute('role')).toBe('slider')
+      expect(rail.getAttribute('tabindex')).toBe('0')
+      expect(rail.style.height).toBe('630px')
+      expect(rail.querySelectorAll('span')).toHaveLength(400)
+      expect(rail.querySelector<HTMLElement>('span')?.style.top).toBe('0px')
+      expect([...rail.querySelectorAll<HTMLElement>('span')].at(-1)?.style.top).toBe('629px')
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('previews the message nearest the pointer', async () => {
+    const view = await mount({ marks: DENSE_MARKS })
+    try {
+      const rail = denseRailOf(view.host)
+      await pointerAt(rail, { type: 'pointermove', y: 315 })
+      expect(view.cardOf()?.textContent).toBe('Message 201')
+      await pointerAt(rail, { type: 'pointermove', y: 630 })
+      expect(view.cardOf()?.textContent).toBe('Message 400')
+      await act(async () => {
+        rail.dispatchEvent(
+          new MouseEvent('pointerout', { bubbles: true, relatedTarget: document.body }),
+        )
+      })
+      expect(view.cardOf()).toBeNull()
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('renders the whole hovered message as markdown in the card', async () => {
+    const marks = DENSE_MARKS.map((mark, index) =>
+      index === 200 ? { ...mark, preview: 'What changed', text: MARKDOWN_TEXT } : mark,
+    )
+    const view = await mount({ marks })
+    try {
+      const rail = denseRailOf(view.host)
+      await pointerAt(rail, { type: 'pointermove', y: 315 })
+      const card = view.cardOf()
+      expect(card?.querySelector('h2')?.textContent).toBe('What changed')
+      expect(card?.querySelectorAll('li').length).toBe(2)
+      expect(card?.querySelector('pre')?.textContent).toContain('const pitch = 10')
+      expect(card?.textContent).not.toContain('##')
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('jumps to the mark nearest the click', async () => {
+    const view = await mount({ marks: DENSE_MARKS })
+    try {
+      const rail = denseRailOf(view.host)
+      await pointerAt(rail, { type: 'click', y: 630 })
+      expect(view.jumps).toEqual(['u400'])
+      await pointerAt(rail, { type: 'click', y: 0 })
+      expect(view.jumps).toEqual(['u400', 'u1'])
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('walks the marks with the arrow keys and jumps on Enter', async () => {
+    const view = await mount({ marks: DENSE_MARKS })
+    try {
+      const rail = denseRailOf(view.host)
+      await act(async () => {
+        rail.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      })
+      expect(rail.getAttribute('aria-label')).toBe('Message 1')
+      await act(async () => {
+        rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      })
+      expect(view.cardOf()?.textContent).toBe('Message 2')
+      expect(rail.getAttribute('aria-label')).toBe('Message 2')
+      expect(rail.getAttribute('aria-valuenow')).toBe('2')
+      await act(async () => {
+        rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      })
+      expect(view.jumps).toEqual(['u2'])
+      await act(async () => {
+        rail.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+      })
+      expect(view.cardOf()?.textContent).toBe('Message 1')
+    } finally {
+      await view.done()
+    }
+  })
+})

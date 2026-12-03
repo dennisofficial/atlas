@@ -11,7 +11,7 @@ const NOTHING_TO_PEEK: ReadonlySet<string> = Object.freeze(new Set<string>())
 export type TranscriptFollow = {
   scroller: RefObject<ScrollBoxRenderable | null>
   handleJumpToBottom: () => void
-  handleJumpTo: (key: string) => void
+  handleJumpTo: (key: string) => boolean
 }
 
 const candidatesOf = (
@@ -127,19 +127,20 @@ export function useTranscriptFollow(
    * long message worth jumping back to, so the offset is applied directly.
    */
   const handleJumpTo = useCallback(
-    (key: string) => {
+    (key: string): boolean => {
       const box = scroller.current
-      if (!box) return
+      if (!box) return false
       const child = box.content.findDescendantById(key)
       if (!child) {
         const offset = offsetOfKey.current?.(key)
-        if (offset === null || offset === undefined) return
+        if (offset === null || offset === undefined) return false
         box.scrollTo(Math.max(0, offset))
         evaluate()
-        return
+        return true
       }
       box.scrollTo(Math.max(0, box.scrollTop + (child.y - box.viewport.y)))
       evaluate()
+      return true
     },
     [evaluate],
   )
