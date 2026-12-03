@@ -2,42 +2,46 @@ import { join } from 'node:path'
 
 import type { ManifestEntry, ManifestTree } from '@dltech/atlas-artifacts'
 
-import { mapPool, putFileTo, type DaemonCall, type PodCtx } from './pod'
+import { digestOf, mapPool, putFileTo, type DaemonCall, type PodCtx } from './pod'
 import { UPLOAD_CONCURRENCY } from './source'
+
+type Upload = { path: string; tree: ManifestTree; url: string }
+
+const localPathOf = (args: { folder: string; outDir: string | undefined; upload: Upload }) =>
+  args.upload.tree === 'dist' && args.outDir !== undefined
+    ? join(args.folder, args.outDir, args.upload.path)
+    : join(args.folder, args.upload.path)
 
 export const uploadsOf = async (args: {
   ctx: PodCtx
   folder: string
   outDir: string | undefined
-  uploads: readonly { path: string; tree: ManifestTree; url: string }[]
+  uploads: readonly Upload[]
   entries: readonly ManifestEntry[]
   signal: AbortSignal
 }): Promise<DaemonCall<null>> => {
-  const sizes = new Map(args.entries.map((entry) => [`${entry.tree}\0${entry.path}`, entry.size]))
-  const sizeOf = (upload: { path: string; tree: ManifestTree }): number | undefined =>
-    sizes.get(`${upload.tree}\0${upload.path}`) ??
-    (args.outDir === undefined && upload.tree === 'dist'
-      ? sizes.get(`src\0${upload.path}`)
-      : undefined)
+  const sizes = new Map(args.entries.map((entry) => [`${entry.tree}:${entry.path}`, entry.size]))
   const sent = await mapPool({
     items: args.uploads,
     concurrency: UPLOAD_CONCURRENCY,
-    run: async (upload) => {
-      const size = sizeOf(upload)
-      if (size === undefined) {
+    run: async (upload): Promise<DaemonCall<unknown>> => {
+      const path = localPathOf({ folder: args.folder, outDir: args.outDir, upload })
+      const known = sizes.get(`${upload.tree}:${upload.path}`)
+      const size =
+        known === undefined
+          ? await digestOf({ ctx: args.ctx, path, signal: args.signal })
+          : { ok: true as const, value: { size: known } }
+      if (!size.ok) {
         return {
-          ok: false as const,
-          reason: `the server asked for ${upload.path}, which was not read`,
+          ok: false,
+          reason: `the server asked for ${upload.tree}/${upload.path}, and ${path} could not be read: ${size.reason}`,
         }
       }
       return await putFileTo({
         ctx: args.ctx,
-        path:
-          upload.tree === 'dist'
-            ? join(args.folder, args.outDir ?? '', upload.path)
-            : join(args.folder, upload.path),
+        path,
         url: upload.url,
-        size,
+        size: size.value.size,
         signal: args.signal,
       })
     },
