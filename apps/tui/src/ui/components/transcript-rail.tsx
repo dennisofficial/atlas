@@ -9,8 +9,6 @@ import { wrapCells } from './sidebar/cells'
 
 export const RAIL_WIDTH = 2
 
-const PREVIEW_WIDTH = 80
-
 const PREVIEW_MIN_WIDTH = 10
 
 const PREVIEW_ROWS = 10
@@ -76,7 +74,7 @@ function previewOf(args: { text: string; columns: number }): {
 }
 
 function TickPreview(props: { tick: RailTick; rows: number; width: number }): React.ReactNode {
-  const slab = Math.min(PREVIEW_WIDTH, Math.max(PREVIEW_MIN_WIDTH, props.width - RAIL_WIDTH - 4))
+  const slab = Math.max(PREVIEW_MIN_WIDTH, props.width - RAIL_WIDTH - 2)
   const columns = Math.max(1, slab - PANEL_INSET - PANEL_PAD)
   const preview = previewOf({ text: props.tick.text, columns })
   const top = Math.min(
@@ -85,7 +83,13 @@ function TickPreview(props: { tick: RailTick; rows: number; width: number }): Re
   )
 
   return (
-    <box position="absolute" left={RAIL_WIDTH + 1} top={top} zIndex={10}>
+    <box
+      position="absolute"
+      left={RAIL_WIDTH}
+      top={top}
+      zIndex={10}
+      backgroundColor={theme.panelBg}
+    >
       <Panel rail={theme.court.yours} fill={theme.panelBg} width={slab}>
         <MarkdownView source={preview.source} width={columns} fg={theme.body} bg={theme.panelBg} />
         {preview.cut ? <text fg={theme.dim}>{ELLIPSIS}</text> : null}
