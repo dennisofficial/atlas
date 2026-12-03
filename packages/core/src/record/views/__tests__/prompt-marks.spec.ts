@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'bun:test'
 
+import fc from 'fast-check'
+
 import { ECompactionAnchor, EMessageOrigin } from '../../../events/body'
 import { toRunId, toThreadId } from '../../../events/ids'
 import { EFinishReason } from '../../../stream/chunk'
 import { chainEvents } from '../../chain-events'
 import type { RecordEvent, RecordEventBody } from '../../event'
+import { visibleEvents } from '../../visibility'
 import {
+  EMPTY_PROMPT_FOLD,
   PROMPT_PREVIEW_LIMIT,
   PROMPT_TEXT_LIMIT,
   promptMarkOf,
   type PromptMark,
   stepPromptMarks,
+  visiblePromptMarks,
 } from '../prompt-marks'
 
 const NOW = '2026-11-03T12:00:00.000Z'
@@ -24,10 +29,32 @@ const events = (bodies: readonly RecordEventBody[]): RecordEvent[] =>
     bodies,
   })
 
-const stop: RecordEventBody = { type: 'assistant-said', parts: [], finish: EFinishReason.Stop }
-
 const fold = (bodies: readonly RecordEventBody[]): readonly PromptMark[] =>
-  events(bodies).reduce<readonly PromptMark[]>((marks, event) => stepPromptMarks(marks, event), [])
+  visiblePromptMarks(events(bodies).reduce(stepPromptMarks, EMPTY_PROMPT_FOLD))
+
+const scriptOf = (steps: readonly number[]): RecordEventBody[] => {
+  const bodies: RecordEventBody[] = []
+  for (const step of steps) {
+    const head = bodies.length
+    if (step % 5 === 4 && head > 1) {
+      bodies.push({ type: 'history-rewound', toSeq: 1 + (step % head) })
+      continue
+    }
+    if (step % 7 === 6 && head > 1) {
+      const fromSeq = 1 + (step % head)
+      bodies.push({
+        type: 'history-summarised',
+        fromSeq,
+        throughSeq: Math.min(head, fromSeq + (step % 3)),
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'span',
+      })
+      continue
+    }
+    bodies.push({ type: 'user-said', text: `p${head + 1}` })
+  }
+  return bodies
+}
 
 describe('prompt marks', () => {
   it('takes the event id, seq, preview and text of an operator message', () => {
@@ -58,7 +85,7 @@ describe('prompt marks', () => {
   it('keeps every operator message of the thread in order', () => {
     const marks = fold([
       { type: 'user-said', text: 'one' },
-      stop,
+      { type: 'assistant-said', parts: [], finish: EFinishReason.Stop },
       { type: 'user-said', text: 'two' },
     ])
     expect(marks.map((mark) => [mark.seq, mark.preview])).toEqual([
@@ -93,9 +120,40 @@ describe('prompt marks', () => {
     expect(marks.map((mark) => mark.preview)).toEqual(['three'])
   })
 
-  it('holds the same list when an event carries no prompt', () => {
-    const marks = fold([{ type: 'user-said', text: 'one' }])
-    const [event] = events([stop])
-    expect(event === undefined ? undefined : stepPromptMarks(marks, event)).toBe(marks)
+  it('restores the marks a summary hid when a rewind undoes the summary', () => {
+    const marks = fold([
+      { type: 'user-said', text: 'one' },
+      { type: 'user-said', text: 'two' },
+      { type: 'user-said', text: 'three' },
+      {
+        type: 'history-summarised',
+        fromSeq: 1,
+        throughSeq: 2,
+        anchor: ECompactionAnchor.Prefix,
+        summary: 'both',
+      },
+      { type: 'history-rewound', toSeq: 3 },
+    ])
+    expect(marks.map((mark) => mark.preview)).toEqual(['one', 'two', 'three'])
+  })
+
+  it('gives the operator messages the transcript shows, whatever the rewinds and summaries', () => {
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 0, max: 99 }), { maxLength: 24 }), (steps) => {
+        const sequence = events(scriptOf(steps))
+        const marks = visiblePromptMarks(sequence.reduce(stepPromptMarks, EMPTY_PROMPT_FOLD))
+        const visible = visibleEvents(sequence).flatMap((event) => promptMarkOf(event) ?? [])
+        expect(marks).toEqual(visible)
+      }),
+    )
+  })
+
+  it('holds the same fold when an event carries no prompt and no visibility change', () => {
+    const held = events([{ type: 'user-said', text: 'one' }]).reduce(
+      stepPromptMarks,
+      EMPTY_PROMPT_FOLD,
+    )
+    const [event] = events([{ type: 'assistant-said', parts: [], finish: EFinishReason.Stop }])
+    expect(event === undefined ? undefined : stepPromptMarks(held, event)).toBe(held)
   })
 })

@@ -1,7 +1,8 @@
 import {
+  EMPTY_PROMPT_FOLD,
   PROMPT_EVENT_TYPES,
   stepPromptMarks,
-  type PromptMark,
+  type PromptMarkFold,
   type RecordEvent,
 } from '@dltech/atlas-core'
 import type { z } from 'zod'
@@ -12,7 +13,7 @@ import { readEventsIn } from './read-events'
 export const PROMPTS_PAGE = 500
 
 export type PromptMarksRead = {
-  marks: readonly PromptMark[]
+  fold: PromptMarkFold
   throughSeq: number
 }
 
@@ -44,15 +45,12 @@ export const readPromptsIn = async (args: {
   tx: ControlTx
   row: ThreadRow
   afterSeq: number
-  held?: readonly PromptMark[] | undefined
+  held?: PromptMarkFold | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
 }): Promise<PromptMarksRead> => {
   const events = await eventsIn(args)
   return {
-    marks: events.reduce<readonly PromptMark[]>(
-      (marks, event) => stepPromptMarks(marks, event),
-      args.held ?? [],
-    ),
+    fold: events.reduce(stepPromptMarks, args.held ?? EMPTY_PROMPT_FOLD),
     throughSeq: Math.max(args.row.headSeq, args.afterSeq),
   }
 }

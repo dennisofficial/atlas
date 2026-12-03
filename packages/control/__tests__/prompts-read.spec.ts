@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
-import { ECompactionAnchor, type PromptMark, type RecordEventBody } from '@dltech/atlas-core'
+import {
+  ECompactionAnchor,
+  EFinishReason,
+  EMessageOrigin,
+  visiblePromptMarks,
+  type PromptMarkFold,
+  type RecordEventBody,
+} from '@dltech/atlas-core'
 
+import type { PromptMarksRead } from '../src/prompts-read'
 import { InMemoryControlStore } from '../src/testing/memory'
 import {
   appendBodies,
@@ -13,7 +21,13 @@ import {
   type Harness,
 } from '../src/testing/conformance/support'
 
-const ASSISTANT: RecordEventBody = { type: 'assistant-said', parts: [], finish: 'stop' }
+const ASSISTANT: RecordEventBody = {
+  type: 'assistant-said',
+  parts: [],
+  finish: EFinishReason.Stop,
+}
+
+const marksOf = (read: PromptMarksRead) => visiblePromptMarks(read.fold)
 
 describe('readPrompts', () => {
   let harness: Harness
@@ -24,7 +38,7 @@ describe('readPrompts', () => {
     epoch = await seedGranted(harness)
   })
 
-  const read = (input: { afterSeq?: number; held?: readonly PromptMark[] } = {}) =>
+  const read = (input: { afterSeq?: number; held?: PromptMarkFold } = {}) =>
     harness.plane.readPrompts({
       sessionId: SESSION,
       threadId: THREAD,
@@ -35,19 +49,19 @@ describe('readPrompts', () => {
   it('returns every operator message of the thread with its seq and preview', async () => {
     await appendBodies({ harness, epoch, bodies: [said('one'), ASSISTANT, said('two')] })
     const read1 = await read()
-    expect(read1.marks.map((mark) => [mark.seq, mark.preview])).toEqual([
+    expect(marksOf(read1).map((mark) => [mark.seq, mark.preview])).toEqual([
       [1, 'one'],
       [3, 'two'],
     ])
     expect(read1.throughSeq).toBe(3)
   })
 
-  it('reads only what arrived after the cursor and appends it to the marks it is handed', async () => {
+  it('reads only what arrived after the cursor and appends it to the fold it is handed', async () => {
     await appendBodies({ harness, epoch, bodies: [said('one')] })
     const first = await read()
     await appendBodies({ harness, epoch, bodies: [ASSISTANT, said('two')] })
-    const second = await read({ afterSeq: first.throughSeq, held: first.marks })
-    expect(second.marks.map((mark) => mark.preview)).toEqual(['one', 'two'])
+    const second = await read({ afterSeq: first.throughSeq, held: first.fold })
+    expect(marksOf(second).map((mark) => mark.preview)).toEqual(['one', 'two'])
   })
 
   it('drops the marks a rewind hides', async () => {
@@ -56,7 +70,7 @@ describe('readPrompts', () => {
       epoch,
       bodies: [said('one'), said('two'), { type: 'history-rewound', toSeq: 1 }],
     })
-    expect((await read()).marks.map((mark) => mark.preview)).toEqual(['one'])
+    expect(marksOf(await read()).map((mark) => mark.preview)).toEqual(['one'])
   })
 
   it('drops the marks a summary hides', async () => {
@@ -75,15 +89,36 @@ describe('readPrompts', () => {
         },
       ],
     })
-    expect((await read()).marks).toEqual([])
+    expect(marksOf(await read())).toEqual([])
+  })
+
+  it('restores the marks a summary hid when a later rewind undoes the summary', async () => {
+    await appendBodies({
+      harness,
+      epoch,
+      bodies: [
+        said('one'),
+        said('two'),
+        said('three'),
+        {
+          type: 'history-summarised',
+          fromSeq: 1,
+          throughSeq: 2,
+          anchor: ECompactionAnchor.Prefix,
+          summary: 'both',
+        },
+        { type: 'history-rewound', toSeq: 3 },
+      ],
+    })
+    expect(marksOf(await read()).map((mark) => mark.preview)).toEqual(['one', 'two', 'three'])
   })
 
   it('leaves out what another agent said', async () => {
     await appendBodies({
       harness,
       epoch,
-      bodies: [{ type: 'user-said', text: 'peer', via: 'peer-agent' }, said('mine')],
+      bodies: [{ type: 'user-said', text: 'peer', via: EMessageOrigin.PeerAgent }, said('mine')],
     })
-    expect((await read()).marks.map((mark) => mark.preview)).toEqual(['mine'])
+    expect(marksOf(await read()).map((mark) => mark.preview)).toEqual(['mine'])
   })
 })

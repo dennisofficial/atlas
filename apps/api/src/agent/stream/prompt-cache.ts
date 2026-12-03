@@ -1,8 +1,8 @@
-import type { PromptMark } from '@dltech/atlas-core'
+import { visiblePromptMarks, type PromptMark, type PromptMarkFold } from '@dltech/atlas-core'
 
 import type { FollowPlane } from './follow-types'
 
-type Held = { threadId: string; throughSeq: number; marks: readonly PromptMark[] }
+type Held = { threadId: string; throughSeq: number; fold: PromptMarkFold }
 
 export type PromptMarksReader = {
   of(args: {
@@ -15,7 +15,6 @@ export type PromptMarksReader = {
 
 export const createPromptMarksReader = (args: {
   plane: Pick<FollowPlane, 'readPrompts'>
-  onError?: (args: { sessionId: string; error: unknown }) => void
 }): PromptMarksReader => {
   const held = new Map<string, Held>()
 
@@ -26,24 +25,20 @@ export const createPromptMarksReader = (args: {
   }): Promise<readonly PromptMark[]> => {
     const known = held.get(input.sessionId)
     const state = known !== undefined && known.threadId === input.threadId ? known : undefined
-    if (state !== undefined && state.throughSeq >= input.throughSeq) return state.marks
-    const next = await args.plane
-      .readPrompts({
-        sessionId: input.sessionId,
-        threadId: input.threadId,
-        afterSeq: state?.throughSeq ?? 0,
-        ...(state === undefined ? {} : { held: state.marks }),
-      })
-      .catch((error: unknown) => {
-        args.onError?.({ sessionId: input.sessionId, error })
-        return { marks: state?.marks ?? [], throughSeq: input.throughSeq }
-      })
+    if (state !== undefined && state.throughSeq >= input.throughSeq)
+      return visiblePromptMarks(state.fold)
+    const next = await args.plane.readPrompts({
+      sessionId: input.sessionId,
+      threadId: input.threadId,
+      afterSeq: state?.throughSeq ?? 0,
+      ...(state === undefined ? {} : { held: state.fold }),
+    })
     held.set(input.sessionId, {
       threadId: input.threadId,
       throughSeq: next.throughSeq,
-      marks: next.marks,
+      fold: next.fold,
     })
-    return next.marks
+    return visiblePromptMarks(next.fold)
   }
 
   return {

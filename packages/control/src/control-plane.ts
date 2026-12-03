@@ -8,7 +8,7 @@ import {
   type LeaseWriteResult,
   type LogHead,
   type PluginViewFold,
-  type PromptMark,
+  type PromptMarkFold,
   type RevokeResult,
   type SpawnFile,
   type SubscriptionTargetState,
@@ -558,7 +558,7 @@ export class ControlPlane {
     sessionId: string
     threadId: string
     afterSeq: number
-    held?: readonly PromptMark[] | undefined
+    held?: PromptMarkFold | undefined
   }): Promise<PromptMarksRead> {
     return this.store.transact(async (tx) => {
       const row = await this.requireThread({ tx, threadId: params.threadId })

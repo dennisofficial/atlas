@@ -1,5 +1,4 @@
 import { pricedView, type ChangeFeed } from '@dltech/atlas-control'
-import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { FollowSession } from './follow-session'
 import type {
@@ -27,15 +26,7 @@ export const createFollowSubscriptions = (
 ): FollowSubscriptions => {
   const { timers, log } = args
   const plane = sharedReads(args.plane)
-  const promptMarks = createPromptMarksReader({
-    plane,
-    onError: ({ sessionId, error }) =>
-      log?.error({
-        source: 'stream',
-        message: `prompt marks read failed for ${sessionId}`,
-        ...logFieldsOf({ error }),
-      }),
-  })
+  const promptMarks = createPromptMarksReader({ plane })
   const overlay =
     args.live === undefined
       ? undefined

@@ -86,7 +86,7 @@ a thread's event log.
 
 ### Read the operator messages
 
-- `readPrompts({ sessionId, threadId, afterSeq, held? })`: the `PromptMarksRead` of a thread — the visible operator messages folded from the `user-said`, `history-rewound` and `history-summarised` rows above `afterSeq`, appended to the `held` marks. `throughSeq` is the head it read, so a caller keeps the marks and asks again from there; a rewind or summary after that cursor drops what it hides. `PROMPTS_PAGE` is the page the read walks at.
+- `readPrompts({ sessionId, threadId, afterSeq, held? })`: the `PromptMarksRead` of a thread — the `PromptMarkFold` of the `user-said`, `history-rewound` and `history-summarised` rows above `afterSeq`, stepped onto the `held` fold. Its `fold` keeps every mark it met plus the visibility state, so `visiblePromptMarks` still answers what the transcript shows; `throughSeq` is the head it read, so a caller keeps the fold and asks again from there. `PROMPTS_PAGE` is the page the read walks at.
 - `sessionSummaryOf({ digest, now })`: returns the `SessionSummary` of a session digest. A session
   with no title is `naming` for `NAMING_WINDOW_MS` after its first message. `fallbackTitleOf(text)`
   cuts a message to a title of `FALLBACK_TITLE_CHARS` characters, or returns `null` for blank text.

@@ -1,7 +1,13 @@
 import { EMessageOrigin, saidBy } from '../../events/body'
 import type { RecordEvent, RecordEventType } from '../event'
+import { EMPTY_VISIBILITY, isVisible, stepVisibility, type VisibilityState } from '../visibility'
 
 export type PromptMark = { key: string; seq: number; preview: string; text: string }
+
+export type PromptMarkFold = {
+  marks: readonly PromptMark[]
+  visibility: VisibilityState
+}
 
 export const PROMPT_TEXT_LIMIT = 800
 
@@ -12,6 +18,8 @@ export const PROMPT_EVENT_TYPES: readonly RecordEventType[] = [
   'history-rewound',
   'history-summarised',
 ]
+
+export const EMPTY_PROMPT_FOLD: PromptMarkFold = { marks: [], visibility: EMPTY_VISIBILITY }
 
 export const promptPreviewOf = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
@@ -27,14 +35,15 @@ export const promptMarkOf = (event: RecordEvent): PromptMark | undefined => {
   }
 }
 
-export const stepPromptMarks = (
-  marks: readonly PromptMark[],
-  event: RecordEvent,
-): readonly PromptMark[] => {
+export const visiblePromptMarks = (fold: PromptMarkFold): readonly PromptMark[] =>
+  fold.marks.filter((mark) => isVisible(fold.visibility, { seq: mark.seq, type: 'user-said' }))
+
+export const stepPromptMarks = (fold: PromptMarkFold, event: RecordEvent): PromptMarkFold => {
   const mark = promptMarkOf(event)
-  if (mark !== undefined) return [...marks, mark]
-  if (event.type === 'history-rewound') return marks.filter((held) => held.seq <= event.toSeq)
-  if (event.type === 'history-summarised')
-    return marks.filter((held) => held.seq < event.fromSeq || held.seq > event.throughSeq)
-  return marks
+  const visibility = stepVisibility(fold.visibility, event)
+  if (mark === undefined && visibility === fold.visibility) return fold
+  return {
+    marks: mark === undefined ? fold.marks : [...fold.marks, mark],
+    visibility,
+  }
 }
