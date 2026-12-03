@@ -208,6 +208,7 @@ export class GithubSubscriptionsService {
     const subscriptions = await db.orm.public.GithubSubscription.where({ userId: args.userId })
       .where((subscription) => subscription.prNumber.isNotNull())
       .where(subscriptionLiveWhere({ now: new Date() }))
+      .select('repoFullName', 'prNumber', 'pollBacked')
       .all()
     const polled = new Set(
       subscriptions
@@ -217,22 +218,14 @@ export class GithubSubscriptionsService {
             `${normalizedPrRepo(subscription.repoFullName)}#${subscription.prNumber ?? 0}`,
         ),
     )
-    if (polled.size === 0)
-      return cachedPrStates(
-        subscriptions.flatMap((subscription) =>
-          subscription.prNumber === null
-            ? []
-            : [{ repoFullName: subscription.repoFullName, prNumber: subscription.prNumber }],
-        ),
-      )
-    const installUrl = this.installNotice.installUrl()
-    const states = await cachedPrStates(
-      subscriptions.flatMap((subscription) =>
-        subscription.prNumber === null
-          ? []
-          : [{ repoFullName: subscription.repoFullName, prNumber: subscription.prNumber }],
-      ),
+    const pulls = subscriptions.flatMap((subscription) =>
+      subscription.prNumber === null
+        ? []
+        : [{ repoFullName: subscription.repoFullName, prNumber: subscription.prNumber }],
     )
+    if (polled.size === 0) return cachedPrStates(pulls)
+    const installUrl = this.installNotice.installUrl()
+    const states = await cachedPrStates(pulls)
     return states.map((state) =>
       polled.has(`${normalizedPrRepo(state.repoFullName)}#${state.prNumber}`)
         ? {
