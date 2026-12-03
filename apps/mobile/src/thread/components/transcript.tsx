@@ -1,17 +1,8 @@
 import type { BootView } from '@dltech/atlas-client/session'
 import { space } from '@dltech/atlas-ui/tokens'
-import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react'
+import { type ReactElement, useCallback, useMemo, useRef } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import {
-  FlatList,
-  Platform,
-  type LayoutChangeEvent,
-  type ListRenderItem,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  StyleSheet,
-  View,
-} from 'react-native'
+import { FlatList, type ListRenderItem, Platform, StyleSheet, View } from 'react-native'
 
 import type { MessageActionHandlers } from '../message-actions'
 import type { RowResume } from '../stopped-line'
@@ -26,10 +17,11 @@ import { QueuedTurns, type QueuedTurnsProps } from './queued-turns'
 import { ScrollToEndButton } from './scroll-to-end-button'
 import { showWorkingOf } from './show-working'
 import { EmptyTranscript, WorkingFooter } from './transcript-placeholders'
-import { TranscriptRail, type TranscriptRailHandle } from './transcript-rail'
+import { TranscriptRail } from './transcript-rail'
 import { ThreadRowView } from './thread-row'
 import { useFirstReveal } from './use-first-reveal'
 import { useTailWindow } from './use-tail-window'
+import { useTranscriptRail } from './use-transcript-rail'
 import { useTranscriptTail } from './use-transcript-tail'
 import { useTurnFolds } from './use-turn-folds'
 import { TAIL_WINDOW_ROWS } from '../tail-window'
@@ -86,7 +78,7 @@ export const Transcript = ({
     running: working,
     threadId,
   })
-  const { rows, hasEarlier, showEarlier, revealPrepended } = useTailWindow({
+  const { rows, hasEarlier, showEarlier, revealPrepended, revealRow } = useTailWindow({
     rows: foldedRows,
     threadId,
   })
@@ -120,48 +112,16 @@ export const Transcript = ({
     firstRowId: foldedRows[0]?.id,
     onLoadOlder,
   })
-  const railRef = useRef<TranscriptRailHandle | null>(null)
-  const [railVisible, setRailVisible] = useState(false)
-  const handleItemLayout = useCallback((args: { id: string; event: LayoutChangeEvent }) => {
-    railRef.current?.measureRow({ id: args.id, height: args.event.nativeEvent.layout.height })
-  }, [])
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      handleTailScroll(event)
-      railRef.current?.handleScroll(event)
-    },
-    [handleTailScroll],
-  )
-  const handleScrollBeginDrag = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      handleTailScrollBeginDrag(event)
-      railRef.current?.handleScrollStart()
-    },
-    [handleTailScrollBeginDrag],
-  )
-  const handleMomentumScrollBegin = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      handleTailMomentumScrollBegin(event)
-      railRef.current?.handleScrollStart()
-    },
-    [handleTailMomentumScrollBegin],
-  )
-  const handleContentSizeChange = useCallback(
-    (width: number, height: number) => {
-      handleTailContentSizeChange(width, height)
-      railRef.current?.setContentHeight(height)
-    },
-    [handleTailContentSizeChange],
-  )
-  const handleRailJump = useCallback(
-    (args: { key: string }) => {
-      const index = rows.findIndex((row) => row.id === args.key)
-      if (index < 0) return
-      handleDetachTail()
-      listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: true })
-    },
-    [handleDetachTail, rows],
-  )
+  const rail = useTranscriptRail({
+    scrollRows: rows,
+    markRows: foldedRows,
+    listRef,
+    detachTail: handleDetachTail,
+    revealRow,
+    onScroll: handleTailScroll,
+    onScrollBeginDrag: handleTailScrollBeginDrag,
+    onMomentumScrollBegin: handleTailMomentumScrollBegin,
+  })
   const insets = useMemo(() => {
     const padding = listBottomPaddingOf({ clearance: bottomInset, nativeBottom })
     return {
@@ -172,7 +132,7 @@ export const Transcript = ({
   const showWorking = showWorkingOf({ rows, working, waking })
   const renderRow = useCallback<ListRenderItem<ThreadRow>>(
     ({ item }) => (
-      <View style={styles.item} onLayout={(event) => handleItemLayout({ id: item.id, event })}>
+      <View style={styles.item} onLayout={(event) => rail.handleItemLayout({ id: item.id, event })}>
         <ThreadRowView
           row={item}
           threadId={threadId}
@@ -197,7 +157,7 @@ export const Transcript = ({
       resume,
       workHint,
       handleToggleFold,
-      handleItemLayout,
+      rail.handleItemLayout,
     ],
   )
 
@@ -253,16 +213,16 @@ export const Transcript = ({
         scrollIndicatorInsets={insets.indicator}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={!railVisible}
-        onScroll={handleScroll}
-        onScrollBeginDrag={handleScrollBeginDrag}
+        showsVerticalScrollIndicator={!rail.visible}
+        onScroll={rail.handleScroll}
+        onScrollBeginDrag={rail.handleScrollBeginDrag}
         onScrollEndDrag={handleScrollEndDrag}
-        onMomentumScrollBegin={handleMomentumScrollBegin}
+        onMomentumScrollBegin={rail.handleMomentumScrollBegin}
         onMomentumScrollEnd={handleMomentumScrollEnd}
         scrollEventThrottle={16}
         initialNumToRender={TAIL_WINDOW_ROWS}
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-        onContentSizeChange={handleContentSizeChange}
+        onContentSizeChange={handleTailContentSizeChange}
         onLayout={handleLayout}
         ListHeaderComponent={header ?? undefined}
         ListEmptyComponent={emptyView}
@@ -273,12 +233,7 @@ export const Transcript = ({
         onPress={handleJumpToTail}
         visible={scrollToEndVisible}
       />
-      <TranscriptRail
-        rows={rows}
-        handle={railRef}
-        onJump={handleRailJump}
-        onVisibleChange={setRailVisible}
-      />
+      <TranscriptRail {...rail.railProps} />
     </View>
   )
 }

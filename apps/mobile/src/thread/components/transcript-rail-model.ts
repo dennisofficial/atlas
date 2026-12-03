@@ -1,4 +1,4 @@
-import { type PromptMark, railPositionsOf } from '@dltech/atlas-client/transcript'
+import { type PromptMark, promptPreviewOf, railPositionsOf } from '@dltech/atlas-client/transcript'
 
 import { EMessageAuthor, ERowKind, type ThreadRow } from '../row-types'
 
@@ -16,14 +16,14 @@ export const RAIL_FALLBACK_ROW_HEIGHT = 72
 
 export type RailTick = { mark: PromptMark; offset: number; position: number }
 
+export type RailSpan = { offsets: number[]; total: number }
+
 const clamp = ({ value, min, max }: { value: number; min: number; max: number }): number =>
   Math.min(Math.max(value, min), max)
 
-const collapsedOf = (text: string): string => text.replace(/\s+/g, ' ').trim()
-
 const promptMarkOf = (row: ThreadRow): PromptMark | undefined => {
   if (row.kind !== ERowKind.Message || row.author !== EMessageAuthor.You) return undefined
-  const preview = collapsedOf(row.text)
+  const preview = promptPreviewOf(row.text)
   return preview === '' ? undefined : { key: row.id, preview }
 }
 
@@ -33,11 +33,10 @@ export const railMarksOf = (rows: readonly ThreadRow[]): PromptMark[] =>
     return mark === undefined ? [] : [mark]
   })
 
-export const railTicksOf = (args: {
+export const railSpansOf = (args: {
   rows: readonly ThreadRow[]
   heights: ReadonlyMap<string, number>
-  total: number
-}): RailTick[] => {
+}): RailSpan => {
   const known = args.rows.flatMap((row) => {
     const height = args.heights.get(row.id)
     return height === undefined ? [] : [height]
@@ -47,21 +46,35 @@ export const railTicksOf = (args: {
       ? RAIL_FALLBACK_ROW_HEIGHT
       : known.reduce((sum, height) => sum + height, 0) / known.length
   const offsets: number[] = []
-  let top = 0
+  let total = 0
   for (const row of args.rows) {
-    offsets.push(top)
-    top += args.heights.get(row.id) ?? fallback
+    offsets.push(total)
+    total += args.heights.get(row.id) ?? fallback
   }
-  const positions = railPositionsOf({ offsets, total: args.total })
+  return { offsets, total }
+}
+
+export const railTicksOf = (args: { rows: readonly ThreadRow[]; spans: RailSpan }): RailTick[] => {
+  const positions = railPositionsOf({ offsets: args.spans.offsets, total: args.spans.total })
   const ticks: RailTick[] = []
   args.rows.forEach((row, index) => {
     const mark = promptMarkOf(row)
-    const offset = offsets[index]
+    const offset = args.spans.offsets[index]
     const position = positions[index]
     if (mark === undefined || offset === undefined || position === undefined) return
     ticks.push({ mark, offset, position })
   })
   return ticks
+}
+
+export const railWindowTopOf = (args: {
+  rows: readonly ThreadRow[]
+  spans: RailSpan
+  rowId: string | undefined
+}): number => {
+  if (args.rowId === undefined) return 0
+  const index = args.rows.findIndex((row) => row.id === args.rowId)
+  return index <= 0 ? 0 : (args.spans.offsets[index] ?? 0)
 }
 
 const railSpanOf = (height: number): number =>

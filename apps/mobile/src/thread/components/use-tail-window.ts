@@ -46,5 +46,6 @@ export const useTailWindow = ({
     (firstRowIdBefore: string | undefined) => setPending({ firstRowIdBefore }),
     [],
   )
-  return { rows: visible, hasEarlier: start > 0, showEarlier, revealPrepended }
+  const revealRow = useCallback((rowId: string) => setAnchor({ threadId, rowId }), [threadId])
+  return { rows: visible, hasEarlier: start > 0, showEarlier, revealPrepended, revealRow }
 }

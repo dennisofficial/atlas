@@ -9,9 +9,11 @@ import {
   RAIL_FALLBACK_ROW_HEIGHT,
   RAIL_TICK_HEIGHT,
   railMarksOf,
+  railSpansOf,
   railTickTopOf,
   railPositionOfY,
   railTicksOf,
+  railWindowTopOf,
 } from '../transcript-rail-model'
 
 const you = (id: string, text: string): MessageRow => ({
@@ -32,6 +34,18 @@ const atlas = (id: string, text: string): MessageRow => ({
 
 const heightsOf = (heights: Record<string, number>): Map<string, number> =>
   new Map(Object.entries(heights))
+
+const ticksOf = (args: {
+  rows: readonly ThreadRow[]
+  heights: ReadonlyMap<string, number>
+  total?: number
+}) => {
+  const spans = railSpansOf({ rows: args.rows, heights: args.heights })
+  return railTicksOf({
+    rows: args.rows,
+    spans: args.total === undefined ? spans : { ...spans, total: args.total },
+  })
+}
 
 const RAIL_HEIGHT = 500
 
@@ -54,14 +68,28 @@ describe('railMarksOf', () => {
   })
 })
 
+describe('railSpansOf', () => {
+  it('stacks measured rows and estimates the rest from them', () => {
+    const rows: ThreadRow[] = [you('a', 'one'), atlas('b', 'reply'), you('c', 'three')]
+    expect(railSpansOf({ rows, heights: heightsOf({ b: 50 }) })).toEqual({
+      offsets: [0, 50, 100],
+      total: 150,
+    })
+  })
+
+  it('uses the default height before any row measures', () => {
+    const rows: ThreadRow[] = [you('a', 'one'), you('b', 'two'), you('c', 'three')]
+    expect(railSpansOf({ rows, heights: heightsOf({}) })).toEqual({
+      offsets: [0, RAIL_FALLBACK_ROW_HEIGHT, RAIL_FALLBACK_ROW_HEIGHT * 2],
+      total: RAIL_FALLBACK_ROW_HEIGHT * 3,
+    })
+  })
+})
+
 describe('railTicksOf', () => {
   it('places each operator message at its row offset over the content height', () => {
     const rows: ThreadRow[] = [you('a', 'one'), atlas('b', 'reply'), you('c', 'three')]
-    const ticks = railTicksOf({
-      rows,
-      heights: heightsOf({ a: 100, b: 50, c: 100 }),
-      total: 500,
-    })
+    const ticks = ticksOf({ rows, heights: heightsOf({ a: 100, b: 50, c: 100 }), total: 500 })
     expect(ticks.map((tick) => tick.mark.key)).toEqual(['a', 'c'])
     expect(ticks.map((tick) => tick.offset)).toEqual([0, 150])
     expect(ticks.map((tick) => tick.position)).toEqual([0, 0.3])
@@ -69,25 +97,54 @@ describe('railTicksOf', () => {
 
   it('estimates an unmeasured row from the rows that measured', () => {
     const rows: ThreadRow[] = [you('a', 'one'), atlas('b', 'reply'), you('c', 'three')]
-    const ticks = railTicksOf({ rows, heights: heightsOf({ b: 50 }), total: 400 })
+    const ticks = ticksOf({ rows, heights: heightsOf({ b: 50 }), total: 400 })
     expect(ticks.map((tick) => tick.offset)).toEqual([0, 100])
     expect(ticks.map((tick) => tick.position)).toEqual([0, 0.25])
   })
 
   it('falls back to a default row height before anything measures', () => {
     const rows: ThreadRow[] = [you('a', 'one'), you('b', 'two')]
-    const ticks = railTicksOf({ rows, heights: heightsOf({}), total: RAIL_FALLBACK_ROW_HEIGHT * 4 })
+    const ticks = ticksOf({
+      rows,
+      heights: heightsOf({}),
+      total: RAIL_FALLBACK_ROW_HEIGHT * 4,
+    })
     expect(ticks.map((tick) => tick.offset)).toEqual([0, RAIL_FALLBACK_ROW_HEIGHT])
     expect(ticks.map((tick) => tick.position)).toEqual([0, 0.25])
   })
 
+  it('spreads every row of the transcript, not only the rows that measured', () => {
+    const rows: ThreadRow[] = [
+      you('a', 'one'),
+      atlas('b', 'reply'),
+      atlas('c', 'reply'),
+      you('d', 'four'),
+    ]
+    const ticks = ticksOf({ rows, heights: heightsOf({ d: 30 }) })
+    expect(ticks.map((tick) => tick.mark.key)).toEqual(['a', 'd'])
+    expect(ticks.map((tick) => tick.position)).toEqual([0, 0.75])
+  })
+
   it('reports an offset start when the content height is still unknown', () => {
-    const ticks = railTicksOf({
-      rows: [you('a', 'one'), you('b', 'two')],
-      heights: heightsOf({ a: 40 }),
-      total: 0,
-    })
+    const rows: ThreadRow[] = [you('a', 'one'), you('b', 'two')]
+    const ticks = ticksOf({ rows, heights: heightsOf({ a: 40 }), total: 0 })
     expect(ticks.map((tick) => tick.position)).toEqual([0, 0])
+  })
+})
+
+describe('railWindowTopOf', () => {
+  it('returns the offset where the loaded window starts', () => {
+    const rows: ThreadRow[] = [you('a', 'one'), atlas('b', 'reply'), you('c', 'three')]
+    const spans = railSpansOf({ rows, heights: heightsOf({ a: 100, b: 50, c: 100 }) })
+    expect(railWindowTopOf({ rows, spans, rowId: 'c' })).toBe(150)
+  })
+
+  it('is zero for the first row, a missing row or no window at all', () => {
+    const rows: ThreadRow[] = [you('a', 'one'), atlas('b', 'reply')]
+    const spans = railSpansOf({ rows, heights: heightsOf({ a: 100 }) })
+    expect(railWindowTopOf({ rows, spans, rowId: 'a' })).toBe(0)
+    expect(railWindowTopOf({ rows, spans, rowId: 'gone' })).toBe(0)
+    expect(railWindowTopOf({ rows, spans, rowId: undefined })).toBe(0)
   })
 })
 

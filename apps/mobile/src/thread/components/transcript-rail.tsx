@@ -20,7 +20,9 @@ import {
   RAIL_HIDE_MS,
   RAIL_HIT_WIDTH,
   RAIL_VIEWPORT_PUBLISH_MS,
+  railSpansOf,
   railTicksOf,
+  railWindowTopOf,
 } from './transcript-rail-model'
 import { TranscriptRailTicks } from './transcript-rail-ticks'
 import { useReduceMotion } from './use-reduce-motion'
@@ -35,16 +37,17 @@ export type TranscriptRailHandle = {
   handleScroll: (event: TRailScrollEvent) => void
   handleScrollStart: () => void
   measureRow: (args: { id: string; height: number }) => void
-  setContentHeight: (height: number) => void
 }
 
 export const TranscriptRail = ({
   rows,
+  windowFirstId,
   handle,
   onJump,
   onVisibleChange,
 }: {
   rows: readonly ThreadRow[]
+  windowFirstId: string | undefined
   handle: RefObject<TranscriptRailHandle | null>
   onJump: (args: { key: string }) => void
   onVisibleChange: (visible: boolean) => void
@@ -58,7 +61,6 @@ export const TranscriptRail = ({
   const live = useRef(false)
   const onJumpRef = useRef(onJump)
   const [measured, setMeasured] = useState(0)
-  const [total, setTotal] = useState(0)
   const [railHeight, setRailHeight] = useState(0)
   const [viewport, setViewport] = useState<TViewport>({ top: 0, height: 0 })
   const [shown, setShown] = useState(false)
@@ -138,29 +140,27 @@ export const TranscriptRail = ({
     setMeasured((count) => count + 1)
   }, [])
 
-  const setContentHeight = useCallback((height: number) => {
-    setTotal((current) => (Math.abs(current - height) < 0.5 ? current : height))
-  }, [])
+  useImperativeHandle(handle, () => ({ handleScroll, handleScrollStart, measureRow }), [
+    handleScroll,
+    handleScrollStart,
+    measureRow,
+  ])
 
-  useImperativeHandle(
-    handle,
-    () => ({ handleScroll, handleScrollStart, measureRow, setContentHeight }),
-    [handleScroll, handleScrollStart, measureRow, setContentHeight],
-  )
-
-  const ticks = useMemo(
-    () => railTicksOf({ rows, heights: heights.current, total }),
-    [rows, measured, total],
+  const spans = useMemo(() => railSpansOf({ rows, heights: heights.current }), [rows, measured])
+  const ticks = useMemo(() => railTicksOf({ rows, spans }), [rows, spans])
+  const windowTop = useMemo(
+    () => railWindowTopOf({ rows, spans, rowId: windowFirstId }),
+    [rows, spans, windowFirstId],
   )
 
   const inView = useMemo(
     () =>
       marksInViewOf({
         offsets: ticks.map((tick) => tick.offset),
-        viewTop: viewport.top,
+        viewTop: windowTop + viewport.top,
         viewportHeight: viewport.height,
       }),
-    [ticks, viewport],
+    [ticks, viewport, windowTop],
   )
 
   const jumpTo = useCallback(
@@ -219,7 +219,7 @@ export const TranscriptRail = ({
 
   const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
 
-  if (ticks.length < 2 || total <= 0) return null
+  if (ticks.length < 2) return null
 
   return (
     <View pointerEvents="box-none" style={styles.layer} onLayout={handleRailLayout}>

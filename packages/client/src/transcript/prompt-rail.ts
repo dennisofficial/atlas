@@ -7,12 +7,14 @@ export enum EPromptStep {
   Next = 'next',
 }
 
-const previewOf = (text: string): string => text.replace(/\s+/g, ' ').trim()
+export function promptPreviewOf(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
 
 export function promptMarksOf(entries: readonly TranscriptEntry[]): PromptMark[] {
   return entries.flatMap((entry) => {
     if (entry.kind !== EEntryKind.OperatorSaid) return []
-    const preview = previewOf(entry.text)
+    const preview = promptPreviewOf(entry.text)
     if (preview === '') return []
     return [{ key: entry.key, preview }]
   })
