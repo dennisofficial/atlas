@@ -402,7 +402,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                         reserveDetails={pane.detailsShown}
                         onClose={viewer.close}
                       />
-                      <div className={`h-full ${detailsCardReserveOf(pane.detailsShown)}`}>
+                      <div className={`isolate h-full ${detailsCardReserveOf(pane.detailsShown)}`}>
                         <SessionDiagramRepairProvider repairDiagram={repairDiagram}>
                           <ThreadTranscript
                             sessionId={sessionId}
