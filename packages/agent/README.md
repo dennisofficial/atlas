@@ -48,7 +48,8 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 ### Trace a turn
 
 - `tracedTurnDeps(deps)`: wraps the model, the record, the retry, the intake and the loop watch of
-  a `TurnDeps`, so each call is a span. It returns the deps unchanged when `deps.trace` is absent.
+  a `TurnDeps`, so each call is a span, and it sets its own `firstToken` clock. It returns the deps
+  unchanged when `deps.trace` is absent.
 - `traceTurn({ trace, model, record, threadId, entry, queuedAt?, firstToken?, run })`: runs one turn as the
   root `turn` span. `entry` is `ETurnEntry.Start` or `ETurnEntry.Resume`. `queuedAt` is the ISO time that
   starts the `queuedMs` wait on the span, when the log holds no prompt time.

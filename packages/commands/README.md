@@ -61,8 +61,9 @@ message. Native commands and plugin commands both use it.
   registry keeps every command, so a typed `/agent stop <id>` still runs.
 - `catalogueForSurface({entries, surface})`: drop the names the surface hides.
 - `SURFACE_PROFILES`: each surface's hidden names, with the reason, and the names it picks. A name
-  is hidden `because` it is a message action, or `Panel` because only one surface draws it — web,
-  Mac and mobile hide `skills`, `mcp`, `shells` and `artifacts`, and the TUI keeps them.
+  is hidden `because` it is a message action, or `Panel` because only one surface draws it. Web,
+  Mac and mobile hide `rewind` and `summarise` as message actions, and `skills`, `mcp`, `shells`
+  and `artifacts` as panels. The TUI hides `summarise` and picks `rewind`.
 - `ESurface`, `EHiddenBecause`, `SurfaceProfile`: the surface names, the reason a name is hidden,
   and the shape of a profile. `ECommandSource`, `ECommandEntryKind`, `commandEntrySchema`: the
   source of a row, its kind, and the schema of a row.

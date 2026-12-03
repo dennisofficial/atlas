@@ -58,6 +58,14 @@
 - `packages/plugin-sdk`: `SessionRoster.projects` holds only the projects the listed sessions name (`packages/host/src/holder/plugin-sessions.ts:105`).
 - `packages/core`: `WAKE_FAILURES_BEFORE_HOLD` is 1 (`src/record/workspace.ts:109`); "seventeen incremental folds" ends at `f18-tool-selection`.
 - `packages/pods`: `sleepAgeMsOf` is `undefined` when awake or never slept (`src/sandbox/agent37/agent37-lifecycle.ts:27-35`).
+- `packages/artifacts`: data-store keys under `artifacts/<subdomain>/_data/` are right; callers pass `id: subdomain` (`apps/artifacts-host/src/data-http.ts:98`).
+- `packages/protocol`, `plugins/services`: the five-minute redial hold is `REDIAL_RETAINED_MS` (`apps/daemon/src/ops/previews/tunnel-supervisor.ts:19`).
+- `packages/protocol`: `git.checkpoint.*` ops need no own line; the ops list covers the `git.*` group.
+- `packages/host`: `holder.release`, `.release.prepare`, `.cleanup`, `.wake-wait` spans are `ETraceSource` members (`packages/observability/src/trace/trace.port.ts:22-27`).
+- `packages/plugin-sdk`: "the last 200 inbox entries" is `INBOX_IDEMPOTENCY_LOOKBACK` (`packages/control/src/inbox-ops.ts:18`).
+- `plugins/crew`: "five built-in agent types" is exact; `teammate` is a reserved name only (`src/core/agent-types.ts:59-90`).
+- `plugins/routines`: "more often than every five minutes" is `MINIMUM_ROUTINE_GAP_MINUTES` (`packages/control/src/routine-service.ts:28`).
+- `plugins/skills`: `SKILL_LISTING_BUDGET_CHARS` moved into the plugin (#3387); the README names no package, so it holds.
 
 ## Runs
 
@@ -118,3 +126,10 @@
 - Corrected 18 READMEs. Most fixes: omitted public exports (core diff and GitHub PR areas, `filesChangedOf`, `programNameOf`; github `buildPrApplyWiring`, `GithubFillTokens`; protocol session browser; ui preview and image exports) and main-thread-only fragments (crew, memory, sessions).
 - Wrong claims: host `HeldObservation` methods not exported, mcp `signInResolutionsOf` result, operator tool classes tier, ui `lib/shiki-core` reader, core `announces`.
 - Possible bugs: web `web_fetch` cache hit drops the selector `note`; github run selector encoding defined three times; api-router `ApiCredentials` not exported; `previews-ready` has no producer.
+
+### 2026-12-03
+
+- Window: 26 h. 38 changed READMEs; skipped `packages/client` (#3444). Rotation: `packages/db`, `packages/github`.
+- Corrected 20 READMEs. Most fixes: omitted #3410 rewind surface (core, commands), #3429 artifacts surface (artifacts, wire, plugin), mcp reconnect and sign-in wake, `CREW_TOOLS`/`MEMORY_TOOLS` tier, quality `/pod` vs `/review`.
+- Wrong claims: artifacts tools "deleted with v1", host `SessionHolder` example without `foldVersion`, commands surface profiles, `tracedTurnDeps` `firstToken`. Left the core `skills` line to #3451.
+- Possible bugs: a second mcp sign-in for one server overwrites the open card; `POD_START_FAILED_TITLE` defined twice (ui, session-details); `ApiCredentials`, `previews-ready` still open.

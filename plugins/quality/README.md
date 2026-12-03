@@ -14,7 +14,7 @@ The advisory code-quality review. After a successful file write or edit, the plu
 - The TypeScript source adapter: scopes, diffs, evidence labels and stable scope identity.
 - The default policy registry: the single-responsibility policy and its settings key.
 - The single-responsibility policy itself: its descriptor, scope selection, its three questions, their
-  interpretation and its coaching text. The policy is split across `src/policies/single-responsibility`.
+  interpretation and its coaching text.
 - The question request and answer interpretation that every policy shares: `prepareQualityRequest`,
   `interpretQualityResponse` and their size bounds.
 - The finding ledger: the episode table, its transitions and the fold from records.
@@ -33,11 +33,11 @@ The advisory code-quality review. After a successful file write or edit, the plu
 
 ## Entry points
 
-| Import                                | Use it for                                                                 |
-| ------------------------------------- | -------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-quality/pod`    | `qualityPodOf(options)`, the hook, the engine and the registry.            |
-| `@dltech/atlas-plugin-quality/core`   | Pure data for surfaces: the policy descriptors and the indicator notice.   |
-| `@dltech/atlas-plugin-quality/review` | The engine, the policies, the request and the ledger, for evals and specs. |
+| Import                                | Use it for                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| `@dltech/atlas-plugin-quality/pod`    | `qualityPodOf(options)`, the two hooks and the review budget.                      |
+| `@dltech/atlas-plugin-quality/core`   | The policy descriptors, the indicator notice and the `quality.notified` host view. |
+| `@dltech/atlas-plugin-quality/review` | The engine, the policies, the request and the ledger, for evals and specs.         |
 
 ## Capabilities
 

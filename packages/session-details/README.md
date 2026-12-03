@@ -120,7 +120,7 @@ decides nothing.
   with their percent and text. `podGigabytesOf(gb)` formats a size in GB.
 - `podShapesBelowDiskOf`, `podUnavailableShapesOf`, `podDiskUnavailableReasonOf`,
   `podDiskBasisGbOf`: which shapes hold the disk.
-- The types `PodShape`, `UnavailablePodShape`, `PodShapeOption`, `PodUsage`, `PodUsageRow`,
+- The types `PodSectionView`, `PodShape`, `UnavailablePodShape`, `PodShapeOption`, `PodUsage`, `PodUsageRow`,
   `PodUsageKey`, `PodMetricsSample`, `PodResizeRequest`, `PodResizeRequestState`, `PodPowerState`,
   `PodPowerEvent`, `ContextChange`, `ContextTreeEntry`, `SubscriptionRow`, `SubscriptionTitle`,
   `UsageSummary`, `TokenStats`, `BellCommand`, `SessionViewModel`, `SessionContextModel`,

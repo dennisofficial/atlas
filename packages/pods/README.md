@@ -43,9 +43,9 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 - `sandboxProviderOf({ env, db })` builds the Agent37 provider from the env, or `null` when
   `env.agent37` is `null`.
-- `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A `wake` that
-  fails, or that takes longer than `WAKE_DEADLINE_MS` (5 minutes), throws `SandboxUnavailableError`
-  from `@dltech/atlas-host`. An Agent37 capacity failure gets a message that names the next step.
+- `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A wake must
+  answer within `WAKE_DEADLINE_MS` (5 minutes). An Agent37 capacity failure gets a message that
+  names the next step.
 - A provider also answers `instanceIdOf({ target })`, `sleepAgeMsOf({ target })`, `podDiskGb()` and
   `resizeState({ target, shape })`. `sleepAgeMsOf` is how long the pod has slept, or `undefined`
   when it is awake or has never slept, because Agent37 restores a long-slept instance slowly and a
