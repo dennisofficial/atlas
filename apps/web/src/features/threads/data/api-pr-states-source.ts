@@ -8,7 +8,7 @@ import { api } from '@/lib/api-client'
 
 import { prStateWireOfApi } from './pr-state-of-api'
 import { pullRequestKeyOf } from '@dltech/atlas-session-details'
-import { reconnectDelayMs } from './reconnect'
+import { RECONNECT_CEILING_MS, reconnectDelayMs } from './reconnect'
 
 export const subscribePrStatesFromApi: ApiPrStatesSubscribe = (handlers) =>
   api.githubPrs.states.subscribe(undefined, handlers)
@@ -23,7 +23,16 @@ type Consumer = {
   onStates: (states: readonly PrStateWire[]) => void
 }
 
+type UnprovenEnding = { failures: number; at: number }
+
 const sources = new WeakMap<ApiPrStatesSubscribe, ReturnType<typeof createSource>>()
+const unprovenEndings = new WeakMap<ApiPrStatesSubscribe, UnprovenEnding>()
+
+const retainedFailures = (subscribe: ApiPrStatesSubscribe): number => {
+  const held = unprovenEndings.get(subscribe)
+  if (held === undefined) return 0
+  return Date.now() - held.at < RECONNECT_CEILING_MS ? held.failures : 0
+}
 
 function createSource(subscribe: ApiPrStatesSubscribe) {
   const byKey = new Map<string, PrStateWire>()
@@ -32,9 +41,21 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
   let states: readonly PrStateWire[] = []
   let stopped = false
   let generation = 0
-  let failures = 0
+  let failures = retainedFailures(subscribe)
+  let proven = false
   let current: { unsubscribe: () => void } | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
+
+  const recordEnding = () => {
+    failures += 1
+    unprovenEndings.set(subscribe, { failures, at: Date.now() })
+  }
+
+  const recordHealthy = () => {
+    failures = 0
+    proven = true
+    unprovenEndings.delete(subscribe)
+  }
 
   const close = () => {
     generation += 1
@@ -51,17 +72,18 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
     const mine = generation
     const isCurrent = () => !stopped && mine === generation
     let attachFrameSeen = false
+    proven = false
 
     const handleEnded = () => {
       if (!isCurrent()) return
       close()
-      failures += 1
+      recordEnding()
       retry = setTimeout(open, reconnectDelayMs(failures))
     }
 
     const handleData = (frame: GithubPrStatesFrame) => {
       if (!isCurrent()) return
-      if (frame.type === EGithubPrStatesFrame.Heartbeat && attachFrameSeen) failures = 0
+      if (frame.type === EGithubPrStatesFrame.Heartbeat && attachFrameSeen) recordHealthy()
       attachFrameSeen = true
       if (frame.type !== EGithubPrStatesFrame.PrState) return
       const state = prStateWireOfApi(frame.state)
@@ -88,14 +110,20 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
     }
   }
 
+  const openSoon = () => {
+    if (failures === 0) open()
+    else retry = setTimeout(open, reconnectDelayMs(failures))
+  }
+
   return {
     add: (consumer: Consumer): (() => void) => {
       consumers.add(consumer)
       if (states.length > 0) consumer.onStates(states)
-      if (consumers.size === 1) open()
+      if (consumers.size === 1) openSoon()
       return () => {
         if (!consumers.delete(consumer)) return
         if (consumers.size > 0) return
+        if (!proven && current !== undefined) recordEnding()
         stopped = true
         close()
         sources.delete(subscribe)
