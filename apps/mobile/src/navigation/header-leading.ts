@@ -39,27 +39,12 @@ export const unmeasuredTitleWidthOf = ({
   barWidth,
   lastRoom,
   buttons,
-  safeStart = false,
 }: {
   barWidth: number
   lastRoom: TBarRoom | null
   buttons: number
-  safeStart?: boolean
 }): number => {
   const estimate = leadingTitleWidthOf({ barWidth, buttons })
-  if (lastRoom === null) return safeStart ? HEADER_TITLE_MIN_WIDTH : estimate
-  const fitted = fittedTitleWidthOf({ room: lastRoom, buttons })
-  if (safeStart) return lastRoom.barWidth === barWidth ? fitted : HEADER_TITLE_MIN_WIDTH
-  return Math.min(estimate, fitted)
+  if (lastRoom === null) return estimate
+  return Math.min(estimate, fittedTitleWidthOf({ room: lastRoom, buttons }))
 }
-
-export const titleSlotTrailingInsetOf = ({
-  room,
-  buttons,
-}: {
-  room: TBarRoom
-  buttons: number
-}): number =>
-  Math.max(0, room.occludedTrailing - room.trailing) +
-  HEADER_BUTTON_SLOT * buttons +
-  HEADER_FIT_SPARE

@@ -4,8 +4,6 @@ import type { ReactNode } from 'react'
 import type { TDetailsCardControl } from '../../details/use-details-card'
 import { detailsHeaderItemOf } from '../../navigation/details-button'
 
-export type TSessionsHeaderControl = { kind: 'item'; onPress: () => void } | { kind: 'none' }
-
 const sessionsItemOf = (onPress: () => void): NativeStackHeaderItem => ({
   type: 'button',
   label: 'Sessions',
@@ -17,23 +15,21 @@ const sessionsItemOf = (onPress: () => void): NativeStackHeaderItem => ({
 export const nativeSessionHeaderOptionsOf = ({
   title,
   renderTitle,
-  sessions,
+  onSessionsPress,
   details,
 }: {
   title: string
   renderTitle: () => ReactNode
-  sessions: TSessionsHeaderControl
+  onSessionsPress: () => void
   details: TDetailsCardControl
-}): NativeStackNavigationOptions => {
-  const options: NativeStackNavigationOptions = {
-    title,
-    headerTitle: renderTitle,
-    headerBackVisible: false,
-    unstable_headerRightItems: () => [
-      detailsHeaderItemOf({ open: details.open, onToggle: details.toggle }),
-    ],
-  }
-  if (sessions.kind === 'none') return options
-  const { onPress } = sessions
-  return { ...options, unstable_headerLeftItems: () => [sessionsItemOf(onPress)] }
-}
+}): NativeStackNavigationOptions => ({
+  title,
+  headerTitle: renderTitle,
+  headerBackVisible: false,
+  headerLeft: undefined,
+  headerRight: undefined,
+  unstable_headerLeftItems: () => [sessionsItemOf(onSessionsPress)],
+  unstable_headerRightItems: () => [
+    detailsHeaderItemOf({ open: details.open, onToggle: details.toggle }),
+  ],
+})
