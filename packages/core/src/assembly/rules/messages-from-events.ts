@@ -30,6 +30,7 @@ import { attachmentPartsOf, type DeliveryContext } from './attachment-parts'
 import { agentReportedContent } from './agent-reported-content'
 import { rotationPendingBlock } from './rotation-pending-block'
 import { nudgeBlock } from './nudge-block'
+import { mcpSignInGrantedBlock } from './mcp-sign-in-granted-block'
 import { operatorStopBlock, spokenPartsOf } from './operator-stop-block'
 import { podOomBlock } from './pod-oom-block'
 import { podResizedBlock } from './pod-resized-block'
@@ -286,6 +287,17 @@ function walkEvents({
 
       groups.push({
         message: { role: 'user', content: [{ type: 'text', text: nudgeBlock(event) }] },
+        origin: originOf(event),
+      })
+      continue
+    }
+
+    if (event.type === 'mcp-sign-in-granted') {
+      groups.push({
+        message: {
+          role: 'user',
+          content: [{ type: 'text', text: mcpSignInGrantedBlock(event) }],
+        },
         origin: originOf(event),
       })
       continue

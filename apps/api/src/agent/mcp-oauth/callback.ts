@@ -40,6 +40,9 @@ export type McpOauthCallbackArgs = {
   allowLocalTargets?: boolean | undefined
   resolveHost?: HostResolver | undefined
   onGranted?: ((granted: { sessionId: string }) => Promise<void>) | undefined
+  onSignedIn?:
+    | ((signedIn: { sessionId: string; server: string; pendingId: string }) => Promise<void>)
+    | undefined
   heldSessionsOf?: ((server: McpServerGrantRow) => Promise<readonly string[]>) | undefined
   log?: LogPort | undefined
 }
@@ -116,6 +119,24 @@ export const mcpOauthCallbackOf = (args: McpOauthCallbackArgs) => {
     )
   }
 
+  const notifySignedIn = async (args2: {
+    screen: McpReturnScreen
+    server: McpServerGrantRow
+    pendingId: string
+  }): Promise<void> => {
+    const { onSignedIn } = args
+    if (onSignedIn === undefined || args2.screen.kind !== 'session') return
+    try {
+      await onSignedIn({
+        sessionId: args2.screen.id,
+        server: args2.server.name,
+        pendingId: args2.pendingId,
+      })
+    } catch {
+      warnUnannounced({ server: args2.server, sessionId: args2.screen.id })
+    }
+  }
+
   const answerOf = async (args2: {
     state: string
     cookieHeader: string | undefined
@@ -172,6 +193,11 @@ export const mcpOauthCallbackOf = (args: McpOauthCallbackArgs) => {
     })
     if (!written) return await args2.refuse('server_changed')
     await announceGrant({ screen: sealed.returnTarget.screen, server: row })
+    await notifySignedIn({
+      screen: sealed.returnTarget.screen,
+      server: row,
+      pendingId: pending.id,
+    })
     return await args2.connected()
   }
 

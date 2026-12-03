@@ -13,6 +13,7 @@ describe('rewindDisposition', () => {
     expect(typesWith(ERewindDisposition.Keep)).toEqual([
       'checkout-observed',
       'location-changed',
+      'mcp-sign-in-granted',
       'model-wait-cleared',
       'model-waiting',
       'pod-ran-out-of-memory',

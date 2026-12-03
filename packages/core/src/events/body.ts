@@ -203,6 +203,7 @@ export type EventBody =
       triggeredBy?: string | undefined
     }
   | { type: 'nudge'; text: string; lifetimeSteps: number }
+  | { type: 'mcp-sign-in-granted'; server: string }
   | {
       type: 'pod-resize-started'
       vcpus: number

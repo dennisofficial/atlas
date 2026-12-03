@@ -73,6 +73,7 @@ export const EVENT_DURABILITY = {
   'turn-failed': false,
   'model-fell-back': false,
   nudge: false,
+  'mcp-sign-in-granted': false,
   parked: false,
   rotated: false,
   'rotation-pending': false,

@@ -8,6 +8,7 @@ import { reachesModel } from '../events/notice-stage'
 import { EExecutionLocation } from '../execution/location'
 import { elapsedPhrase } from '../shells/elapsed'
 import { prEventContent } from '../assembly/rules/pr-event-block'
+import { mcpSignInGrantedContent } from '../assembly/rules/mcp-sign-in-granted-block'
 import { runEventContent } from '../assembly/rules/run-event-block'
 import type { SummarisedType } from './disposition'
 import { podOomLine } from '../pod/pod-oom'
@@ -91,6 +92,7 @@ const SUMMARISED_LINES: {
   'pr-event': ({ event }) => prEventContent(event),
   'run-event': ({ event }) => runEventContent(event),
   nudge: ({ event, limit }) => `Harness notice: ${clipped(event.text, limit)}`,
+  'mcp-sign-in-granted': ({ event }) => mcpSignInGrantedContent(event),
   'sandbox-setup-reported': ({ event }) => `Atlas sandbox setup: ${event.text}`,
   'pod-ran-out-of-memory': ({ event }) => podOomLine(event),
   'pod-resized': ({ event }) => podResizedLine(event),

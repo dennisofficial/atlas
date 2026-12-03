@@ -129,6 +129,7 @@ const SURVIVOR_MINIMAL = {
     conclusion: 'success',
   },
   nudge: { type: 'nudge', text: 'wrap up soon', lifetimeSteps: 2 },
+  'mcp-sign-in-granted': { type: 'mcp-sign-in-granted', server: 'docs' },
   'sandbox-setup-reported': {
     type: 'sandbox-setup-reported',
     text: 'installed the toolchain',
