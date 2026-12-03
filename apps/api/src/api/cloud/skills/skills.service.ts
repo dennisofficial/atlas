@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { SKILL_NAME_MAX_LENGTH, EConfigLayer, type LayerItems } from '@dltech/atlas-core'
+import { EConfigLayer, type LayerItems } from '@dltech/atlas-core'
 import {
   BadRequestException,
   ConflictException,
@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common'
 import { db, isUniqueViolation, violatedConstraint, type Row } from '@dltech/atlas-db'
-import { skillSpecOf } from '@dltech/atlas-plugin-skills/core'
+import { SKILL_NAME_MAX_LENGTH, skillSpecOf } from '@dltech/atlas-plugin-skills/core'
 import {
   builtInSkillEntry,
   builtInSkills,

@@ -396,7 +396,6 @@ export * from './paths/context-mirror'
 export * from './yaml/value'
 export * from './yaml/parse'
 export * from './memory'
-export * from './skills'
 export * from './user-layer/conflict-copy-name'
 export * from './user-layer/tree-paths'
 
