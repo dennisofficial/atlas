@@ -1,4 +1,4 @@
-import type { Event } from '@dltech/atlas-core'
+import { type Event, projectDirectoryOf } from '@dltech/atlas-core'
 import type { ChannelSignal, Unsubscribe } from '@dltech/atlas-client/channel'
 import type { TurnSpend } from '@dltech/atlas-client/transcript'
 import {
@@ -70,6 +70,7 @@ export function createConversationStore(args: ConversationStoreArgs): Conversati
 
   let model = assembleTranscript({
     durable: durableNow(),
+    directory: projectDirectoryOf({ events, launchDirectory: '' }),
     persistedFailure: persistedFailureOf(events),
     live: [],
     thinking,
@@ -97,6 +98,7 @@ export function createConversationStore(args: ConversationStoreArgs): Conversati
       previous: model,
       derived: assembleTranscript({
         durable: durableNow(),
+        directory: projectDirectoryOf({ events, launchDirectory: '' }),
         persistedFailure: persistedFailureOf(events),
         live: tracker.live(events),
         reveal: gate,

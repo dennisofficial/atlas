@@ -212,7 +212,7 @@ export function toolRuns(events: readonly Event[]): ToolRun[] {
     }
     if (event.type !== 'tool-called') continue
 
-    const seed = seedOf({ event, cwd: directoryOf(project) })
+    const seed = seedOf({ event, cwd: event.cwd ?? directoryOf(project) })
     if (open) runs.at(-1)?.push(seed)
     else runs.push([seed])
     open = true

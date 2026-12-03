@@ -84,7 +84,7 @@ export function segmentsOf(args: { calls: readonly ToolCall[]; cwd: string }): S
   const segments: Segment[] = []
 
   for (const call of args.calls) {
-    const reading = classify({ call, cwd: args.cwd })
+    const reading = classify({ call, cwd: call.cwd || args.cwd })
     const read: Read = { call, reading }
     const open = segments.at(-1)
 
@@ -193,9 +193,8 @@ export function measureOfSentence(reads: readonly Read[]): string {
  * What the run says in one line — the same words its first row draws.
  *
  * `TranscriptEntry.text` is what the peek line and the jump affordance quote back, so it has to be
- * what the reader can see, not a private summary that says something else. Paths stay absolute here:
- * the entry is built before anyone knows where the session is standing, and no sentence of more than
- * one call contains a path anyway.
+ * what the reader can see, not a private summary that says something else. Each call knows the
+ * directory it ran in, so the path is the one its own row draws.
  */
 export function runLabel(calls: readonly ToolCall[]): string {
   const segments = segmentsOf({ calls, cwd: '' })

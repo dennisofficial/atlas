@@ -26,17 +26,19 @@ export function Attachments(props: {
   opened: ReadonlySet<string>
   onToggle: (key: string) => void
 }): React.ReactNode {
-  const attachments = props.calls.flatMap((call) => call.attachments)
+  const attachments = props.calls.flatMap((call) =>
+    call.attachments.map((attachment) => ({ attachment, cwd: call.cwd || props.cwd })),
+  )
   if (attachments.length === 0) return null
 
   return (
     <>
-      {attachments.map((attachment) => (
+      {attachments.map(({ attachment, cwd }) => (
         <AttachmentRow
           key={attachment.id}
           attachment={attachment}
           inner={props.inner}
-          cwd={props.cwd}
+          cwd={cwd}
           opened={props.opened}
           onToggle={props.onToggle}
         />

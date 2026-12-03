@@ -33,6 +33,7 @@ export async function recordAbandonedStep({
   events,
   seenThrough,
   stopped,
+  cwd,
 }: {
   deps: TrackedTurnDeps
   threadId: ThreadId
@@ -41,10 +42,11 @@ export async function recordAbandonedStep({
   events: readonly Event[]
   seenThrough: number | undefined
   stopped: boolean
+  cwd?: string | undefined
 }): Promise<void> {
   const { record } = deps
   const abandoned = dedupeCallIds({
-    drafts: interruptedDrafts({ result, model: deps.model, stopped }),
+    drafts: interruptedDrafts({ result, model: deps.model, stopped, cwd }),
     taken: callIdsIn(events),
   })
   if (abandoned.length > 0) await record.append({ threadId, runId, drafts: abandoned })

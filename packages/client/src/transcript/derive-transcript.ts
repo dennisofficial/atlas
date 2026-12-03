@@ -1,4 +1,4 @@
-import { EBlockKind, type CallId, type Event } from '@dltech/atlas-core'
+import { EBlockKind, projectDirectoryOf, type CallId, type Event } from '@dltech/atlas-core'
 import { EStepEnd, type StepSignal } from '../channel'
 
 import { durableEntries } from './durable-entries'
@@ -140,6 +140,7 @@ const liveDirectoryOf = (entries: readonly TranscriptEntry[]): string => {
 export function assembleTranscript(args: {
   durable: readonly TranscriptEntry[]
   live: readonly InFlightStep[]
+  directory?: string | undefined
   reveal?: RevealGate | null
   thinking?: EThinkingVisibility
   pendingTldr?: { anchorSeq: number; text: string } | null | undefined
@@ -153,7 +154,7 @@ export function assembleTranscript(args: {
 }): TranscriptModel {
   const reveal = args.reveal ?? null
   const pending = args.pendingTldr ?? null
-  const directory = liveDirectoryOf(args.durable)
+  const directory = args.directory || liveDirectoryOf(args.durable)
   const entries = [
     ...foldThoughts({
       entries: withTldrStatus({
@@ -216,6 +217,7 @@ export function deriveTranscript(args: {
       steps: args.steps ?? stepsOfSignalsAt({ signals: args.signals, now: args.now }),
       events: args.events,
     }),
+    directory: projectDirectoryOf({ events: args.events, launchDirectory: '' }),
     ...(args.reveal === undefined ? {} : { reveal: args.reveal }),
     ...(args.thinking === undefined ? {} : { thinking: args.thinking }),
     ...(args.pendingTldr === undefined ? {} : { pendingTldr: args.pendingTldr }),

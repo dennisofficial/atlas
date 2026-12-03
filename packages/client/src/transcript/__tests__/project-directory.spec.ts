@@ -73,4 +73,38 @@ describe('the directory a tool call was made in', () => {
       'src/b.ts',
     ])
   })
+
+  it('gives the first call still arriving the directory folded through the latest event', () => {
+    const events = log([bornCloud, entered])
+    const signals = [
+      started(stepOne),
+      toolInputStart({ stepId: stepOne, callId: 'live-1', name: 'edit' }),
+      toolInputDelta({ stepId: stepOne, callId: 'live-1', text: `{"path":"${TREE}/src/b.ts",` }),
+    ]
+
+    const live = runs(deriveTranscript({ events, signals }).entries).at(-1)
+
+    expect(live?.run.calls.map((call) => call.cwd)).toEqual([TREE])
+  })
+
+  it('reads a windowed call’s directory off the call, though the fold lost the birth', () => {
+    const events = log([
+      called({
+        n: 1,
+        name: 'edit',
+        input: { path: `${TREE}/src/a.ts`, oldString: 'a', newString: 'b' },
+        cwd: TREE,
+      }),
+      result({ n: 1, name: 'edit', output: { path: `${TREE}/src/a.ts` } }),
+    ])
+
+    const calls = runs(deriveTranscript({ events, signals: [] }).entries).flatMap(
+      (entry) => entry.run.calls,
+    )
+
+    expect(calls.map((call) => call.cwd)).toEqual([TREE])
+    expect(calls.map((call) => classify({ call, cwd: call.cwd ?? '' }).line)).toEqual([
+      'Edited src/a.ts',
+    ])
+  })
 })

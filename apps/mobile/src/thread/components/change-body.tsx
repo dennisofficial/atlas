@@ -266,9 +266,10 @@ const styles = StyleSheet.create({
     paddingVertical: space(1.5),
   },
   path: {
-    flexShrink: 1,
+    flex: 1,
   },
   count: {
+    flexShrink: 0,
     fontVariant: ['tabular-nums'],
   },
   lines: {

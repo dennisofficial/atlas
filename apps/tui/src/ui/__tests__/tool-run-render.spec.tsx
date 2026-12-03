@@ -43,6 +43,7 @@ const call = (args: {
   liveOutput?: string
   image?: ToolCall['image']
   attachments?: readonly ContextAttachment[]
+  cwd?: string
 }): ToolCall => {
   ordinal += 1
   return {
@@ -58,6 +59,7 @@ const call = (args: {
     attachments: args.attachments ?? [],
     ...(args.liveOutput === undefined ? {} : { liveOutput: args.liveOutput }),
     ...(args.image === undefined ? {} : { image: args.image }),
+    ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
   }
 }
 
@@ -213,6 +215,26 @@ describe('a run of tool calls in the transcript', () => {
 
     expect(frame).toContain('Edited src/a.ts')
     expect(frame).toContain('const two = 2')
+  })
+
+  it('labels each call by the directory it ran in, though the run moved mid-way', async () => {
+    const tree = `${CWD}/.atlas/worktrees/x`
+    const edit = (args: { at: string; marker: string }) =>
+      call({
+        name: 'edit',
+        cwd: args.at,
+        output: {
+          path: `${args.at}/src/a.ts`,
+          diff: `--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,1 @@\n-before\n+${args.marker}\n`,
+        },
+      })
+
+    const frame = await frameOf(
+      runOf([edit({ at: CWD, marker: 'first' }), edit({ at: tree, marker: 'second' })]),
+    )
+
+    expect(frame).toContain('Edited src/a.ts')
+    expect(frame).not.toContain('.atlas/worktrees')
   })
 
   it('stacks two passes at one file into a single card with a seam between them', async () => {

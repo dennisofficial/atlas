@@ -97,7 +97,7 @@ const SentenceBlock = React.memo(function SentenceBlock(props: {
               key={read.call.callId}
               read={read}
               inner={props.inner}
-              cwd={props.cwd}
+              cwd={read.call.cwd || props.cwd}
               only={done.length === 1}
               opened={props.opened}
               onToggle={props.onToggle}
@@ -119,6 +119,7 @@ const AloneBlock = React.memo(function AloneBlock(props: {
   onToggle: (key: string) => void
 }): React.ReactNode {
   const { call, reading } = props.read
+  const cwd = call.cwd || props.cwd
   const region = useClickRegion(() => props.onToggle(call.callId))
   const running = !settled(call)
   const standing = reading.alone ?? reading.line
@@ -185,7 +186,7 @@ const AloneBlock = React.memo(function AloneBlock(props: {
         <Attachments
           calls={[call]}
           inner={props.inner}
-          cwd={props.cwd}
+          cwd={cwd}
           opened={props.opened}
           onToggle={props.onToggle}
         />
@@ -195,7 +196,7 @@ const AloneBlock = React.memo(function AloneBlock(props: {
           detail={reading.detail}
           call={call}
           inner={props.inner}
-          cwd={props.cwd}
+          cwd={cwd}
           expanded={
             /**
              * A picture opens by default: the key that unfolds every other detail folds this one,
@@ -251,8 +252,7 @@ export function ToolRunBlock(props: {
   const opened = props.opened ?? NOTHING_OPEN
   const onToggle = props.onToggle ?? ignore
   const inner = Math.max(NARROWEST_BAND, props.width - TRANSCRIPT_INSET)
-  const cwd = calls[0]?.cwd || props.cwd
-  const segments = useMemo(() => segmentsOf({ calls, cwd }), [calls, cwd])
+  const segments = useMemo(() => segmentsOf({ calls, cwd: props.cwd }), [calls, props.cwd])
   const rows = segments.reduce((total, segment) => total + rowsOf(segment, opened), 0)
   const reserved = useHighWater({ rows, live })
   const mark = props.mark ?? SHIPPED_MARK
@@ -266,7 +266,7 @@ export function ToolRunBlock(props: {
               key={segment.key}
               reads={segment.reads}
               inner={inner}
-              cwd={cwd}
+              cwd={props.cwd}
               mark={mark}
               opensCluster={index === 0 && props.continues !== true}
               blockKey={sentenceKey(segment.key)}
@@ -281,7 +281,7 @@ export function ToolRunBlock(props: {
               key={segment.key}
               reads={segment.reads}
               inner={inner}
-              cwd={cwd}
+              cwd={props.cwd}
               mark={mark}
               opensCluster={index === 0 && props.continues !== true}
               opened={opened}
@@ -295,7 +295,7 @@ export function ToolRunBlock(props: {
             read={segment.read}
             repeats={segment.repeats}
             inner={inner}
-            cwd={cwd}
+            cwd={props.cwd}
             mark={mark}
             opensCluster={index === 0 && props.continues !== true}
             opened={opened}

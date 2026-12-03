@@ -11,12 +11,18 @@ import {
 
 export const callId = (n: number): CallId => toCallId(`call-${n}`)
 
-export const called = (args: { n: number; name: string; input?: unknown }): EventDraft => ({
+export const called = (args: {
+  n: number
+  name: string
+  input?: unknown
+  cwd?: string
+}): EventDraft => ({
   type: 'tool-called',
   callId: callId(args.n),
   name: args.name,
   input: args.input ?? {},
   ordinal: args.n,
+  ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
 })
 
 export const result = (args: { n: number; name: string; output?: unknown }): EventDraft => ({

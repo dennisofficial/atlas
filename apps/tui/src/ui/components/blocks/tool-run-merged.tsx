@@ -58,6 +58,7 @@ export const MergedBlock = React.memo(function MergedBlock(props: {
   const room = Math.max(8, props.inner - 2 - note.length - GAP)
   const label = tailOfPath({ path: first.reading.alone ?? first.reading.line, cells: room })
   const pad = ' '.repeat(Math.max(0, room - [...label].length))
+  const cwd = first.call.cwd || props.cwd
 
   return (
     <box flexDirection="column" marginBottom={1} width={props.inner} flexShrink={0}>
@@ -72,15 +73,11 @@ export const MergedBlock = React.memo(function MergedBlock(props: {
       <Attachments
         calls={props.reads.map((read) => read.call)}
         inner={props.inner}
-        cwd={props.cwd}
+        cwd={cwd}
         opened={props.opened}
         onToggle={props.onToggle}
       />
-      <MergedDiff
-        calls={props.reads.map((read) => read.call)}
-        inner={props.inner}
-        cwd={props.cwd}
-      />
+      <MergedDiff calls={props.reads.map((read) => read.call)} inner={props.inner} cwd={cwd} />
     </box>
   )
 })

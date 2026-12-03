@@ -4,6 +4,7 @@ import {
   dedupeCallIds,
   EMPTY_STEP_RAW_RETRIES,
   openParkedCallOfState,
+  projectDirectoryOfState,
   reliefSince,
   requestSizeOf,
   retriableEmptyStep,
@@ -94,6 +95,10 @@ export async function runTrackedTurn(
     const changed = intake.drained || intake.wakesTurn
     const events = changed ? await record.composedEvents({ threadId }) : beforeDrain
     const state = changed ? await record.loopState({ threadId }) : before
+    const directory = projectDirectoryOfState({
+      state,
+      launchDirectory: deps.launchDirectory,
+    })
 
     const parkedCallId = openParkedCallOfState(state)
     if (parkedCallId !== undefined)
@@ -258,6 +263,7 @@ export async function runTrackedTurn(
           events,
           seenThrough: position.seenThrough,
           stopped: abortSignal.reason === OPERATOR_STOP_REASON,
+          cwd: directory,
         })
         return interrupted()
       }
@@ -266,6 +272,7 @@ export async function runTrackedTurn(
         result: stepped.result,
         model: deps.model,
         sizes: requestSizeOf({ assembled: stepped.assembled ?? assembled, tools }),
+        cwd: directory,
       }
       const drafts = dedupeCallIds({ drafts: draftsFor(step), taken: callIdsIn(events) })
       if (drafts.length > 0) await record.append({ threadId, runId, drafts })

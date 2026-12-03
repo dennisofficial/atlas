@@ -17,6 +17,7 @@ import {
 import {
   applyDiagramRepairs,
   diagramRepairsByMessage,
+  projectDirectoryOf,
   repairsForMessage,
   type Attachment,
   type CallId,
@@ -274,6 +275,8 @@ function atOf(args: {
 
 export type DurableTranscript = {
   entries: TranscriptEntry[]
+  /** The directory the session last stood in, folded from the log, '' when it never says. */
+  directory: string
   stamps: ReadonlyMap<string, string>
   spawns: SpawnItem[]
   reports: ReportItem[]
@@ -293,6 +296,7 @@ export const durableTranscriptOf = (args: {
   pluginEntries?: readonly TranscriptEntryFold[] | undefined
 }): DurableTranscript => ({
   entries: durableEntries({ events: args.events, pluginEntries: args.pluginEntries }),
+  directory: projectDirectoryOf({ events: args.events, launchDirectory: '' }),
   stamps: new Map(summariesAtTarget(args.events).map((event) => [event.id as string, event.at])),
   spawns: spawnItemsOf(args.events),
   reports: [...reportItemsOf(args.events).values()],
@@ -357,6 +361,7 @@ export function transcriptViewOf(args: {
   const model = assembleTranscript({
     durable: args.durable.entries,
     live: args.live,
+    directory: args.durable.directory,
     outputs: args.outputs,
     thinking: args.thinking ?? EThinkingVisibility.Stream,
     ...(args.reveal === undefined ? {} : { reveal: args.reveal }),

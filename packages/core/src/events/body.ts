@@ -159,6 +159,7 @@ export type EventBody =
       name: string
       input?: unknown
       ordinal: number
+      cwd?: string | undefined
       usage?: StepReading | undefined
     }
   | {

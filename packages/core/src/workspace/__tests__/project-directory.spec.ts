@@ -4,6 +4,7 @@ import { EWorktreeExit } from '../../events/body'
 import type { Event } from '../../events/envelope'
 import {
   directoryOf,
+  homeDirectoryOf,
   projectDirectoryAfter,
   UNKNOWN_PROJECT_DIRECTORY,
   type ProjectDirectory,
@@ -77,5 +78,16 @@ describe('walking a log for the directory it stands in', () => {
     const events = [bornCloud(REPO), entered(TREE), bornCloud('/atlas/workspaces/other')]
 
     expect(directoryOf(walk(events))).toBe('/atlas/workspaces/other')
+  })
+
+  it('forgets the home directory when a location change carries none', () => {
+    const events = [
+      bornCloud(REPO),
+      entered(TREE),
+      event({ type: 'location-changed', from: 'cloud', to: 'host' }),
+    ]
+
+    expect(directoryOf(walk(events))).toBe('')
+    expect(walk(events).home).toBe(homeDirectoryOf({ events, launchDirectory: '' }))
   })
 })
