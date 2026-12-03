@@ -1,12 +1,14 @@
+import { createHash } from 'node:crypto'
+
 import type { FileSystemPort, ProcessPort } from '@dltech/atlas-core'
 import { runInCallScope, type RemoteCalls } from '@dltech/atlas-host'
 import type { LogPort } from '@dltech/atlas-observability'
 
 import type { ProjectFilesSource } from '../config/project-files'
-import type { ProjectFileOutcome } from './project-files'
-import { mountProjectFiles } from './workspace-mounts'
+import type { ProjectFileOutcome, ScopedFileMount } from './project-files'
+import { mountCheckoutFiles, mountProjectFiles } from './workspace-mounts'
 
-export const cloudFilesMounterOf = (args: {
+type MounterArgs = {
   source: ProjectFilesSource | undefined
   userId: string
   projectId: string | null
@@ -15,12 +17,21 @@ export const cloudFilesMounterOf = (args: {
   processes: ProcessPort
   calls: Pick<RemoteCalls, 'ackScope'>
   log?: LogPort | undefined
-}): ((args: { version: string }) => Promise<readonly ProjectFileOutcome[]>) => {
+}
+
+const checkoutScopeKeyOf = (directory: string): string =>
+  `sync:files:checkout:${createHash('sha256').update(directory).digest('hex').slice(0, 16)}`
+
+const mountsOf = async (args: MounterArgs): Promise<readonly ScopedFileMount[]> =>
+  args.source === undefined
+    ? []
+    : await args.source.read({ userId: args.userId, projectId: args.projectId })
+
+export const cloudFilesMounterOf = (
+  args: MounterArgs,
+): ((args: { version: string }) => Promise<readonly ProjectFileOutcome[]>) => {
   return async ({ version }) => {
-    const mounts =
-      args.source === undefined
-        ? []
-        : await args.source.read({ userId: args.userId, projectId: args.projectId })
+    const mounts = await mountsOf(args)
     const scopeKey = `sync:files:${version}`
     let outcomes: readonly ProjectFileOutcome[] = []
     try {
@@ -40,5 +51,29 @@ export const cloudFilesMounterOf = (args: {
       await args.calls.ackScope({ scopeKey }).catch(() => undefined)
     }
     return outcomes
+  }
+}
+
+export const cloudCheckoutMounterOf = (
+  args: MounterArgs,
+): ((args: { directory: string }) => Promise<void>) | undefined => {
+  if (args.source === undefined) return undefined
+  return async ({ directory }) => {
+    const mounts = await mountsOf(args)
+    if (mounts.length === 0) return
+    const scopeKey = checkoutScopeKeyOf(directory)
+    try {
+      await runInCallScope({
+        scopeKey,
+        body: () =>
+          mountCheckoutFiles({
+            deps: { files: args.files, processes: args.processes, log: args.log },
+            mounts,
+            directory,
+          }),
+      })
+    } finally {
+      await args.calls.ackScope({ scopeKey }).catch(() => undefined)
+    }
   }
 }

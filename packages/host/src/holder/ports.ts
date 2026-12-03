@@ -159,6 +159,7 @@ export type SessionRuntime = {
   prepare(onStep?: PrepareStepReporter): Promise<PrepareResult>
   cloudChanged?: ((changed: readonly ECloudSetting[]) => void) | undefined
   syncCloud?(args: { recorded: CloudSynced; podReady: boolean }): Promise<CloudSynced | undefined>
+  mountCheckout?(args: { directory: string }): Promise<void>
   subscribePrepareOutput?(listener: (text: string) => void): void
   subscribeSetup?(listener: (lifecycle: SetupLifecycle) => void): void
   stop(): Promise<void>

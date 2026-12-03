@@ -47,7 +47,7 @@ import { SandboxNotConfiguredError } from '@dltech/atlas-pods/runtime/sandbox-no
 import { PrepareSteps } from './prepare-steps'
 import { prepareControllerOf } from './session-prepare'
 import { signingRefresher, signingRewriterOf } from './signing-setup'
-import { cloudFilesMounterOf } from './cloud-files-mount'
+import { cloudCheckoutMounterOf, cloudFilesMounterOf } from './cloud-files-mount'
 import { gatedFilesOf } from './gated-files'
 import { cloudSyncOf, cloudVersionsReaderOf } from './cloud-sync'
 import { countRunningShells } from './running-shells'
@@ -265,6 +265,16 @@ export const createSessionRuntimeFactory = (
             onFilesMounted,
             log: args.log,
           })
+    const mountCheckout = cloudCheckoutMounterOf({
+      source: args.projectFiles,
+      userId: config.userId,
+      projectId: config.projectId,
+      launchDirectory,
+      files,
+      processes,
+      calls,
+      log: args.log,
+    })
     const prepareController = prepareControllerOf({
       sessionId,
       userId: config.userId,
@@ -481,6 +491,7 @@ export const createSessionRuntimeFactory = (
       }),
       prepare: prepareController.prepare,
       ...(syncCloud === undefined ? {} : { syncCloud }),
+      ...(mountCheckout === undefined ? {} : { mountCheckout }),
       subscribePrepareOutput: (listener) => steps.subscribeOutput(listener),
       // the setup script may start, or finish, before a replacement host subscribes: replay it
       subscribeSetup: prepareController.subscribeSetup,

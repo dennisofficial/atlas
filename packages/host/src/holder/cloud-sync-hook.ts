@@ -7,6 +7,7 @@ import {
   cloudSyncFactsOf,
   cloudSyncNeededBy,
   cloudSyncedOf,
+  enteredWorktreeOf,
   type BeforeTurn,
   type CloudSynced,
   type ToolDefinition,
@@ -19,15 +20,16 @@ import { untilAborted } from './until-aborted'
 
 export type CloudSyncHooks = {
   beforeTurn: RegisteredHook<BeforeTurn>
-  afterTool(find: (name: string) => ToolDefinition | undefined): AfterToolHook
+  afterTool(find: (name: string) => ToolDefinition | undefined): readonly AfterToolHook[]
 }
 
 type CloudSyncPusherArgs = {
   record: Pick<SessionRecord, 'eventCache'>
-  syncCloud: (args: {
-    recorded: CloudSynced
-    podReady: boolean
-  }) => Promise<CloudSynced | undefined>
+  syncCloud?:
+    | ((args: { recorded: CloudSynced; podReady: boolean }) => Promise<CloudSynced | undefined>)
+    | undefined
+  mountCheckout?: ((args: { directory: string }) => Promise<void>) | undefined
+  mountedCheckouts?: Set<string> | undefined
   append: (drafts: ReturnType<typeof cloudSyncFactsOf>) => Promise<void>
   podReady(): boolean
   gate?: WorkspaceGate | undefined
@@ -44,6 +46,7 @@ const pushWhenPrepared = (args: { gate: WorkspaceGate; push: () => Promise<void>
 const cloudSyncPusherOf = (args: CloudSyncPusherArgs): (() => Promise<void>) => {
   let pushing: Promise<void> = Promise.resolve()
   const push = async (): Promise<void> => {
+    if (args.syncCloud === undefined) return
     try {
       const facts = args.record.eventCache().bookkeeping().factsWithPrefix(CLOUD_SYNC_KEY_PREFIX)
       const changed = await args.syncCloud({
@@ -65,6 +68,40 @@ const cloudSyncPusherOf = (args: CloudSyncPusherArgs): (() => Promise<void>) => 
   }
 }
 
+const worktreeDirectoryOf = (output: unknown): string | undefined => {
+  const entered = enteredWorktreeOf(output)
+  if (entered !== undefined) return entered.path
+  if (typeof output !== 'object' || output === null) return undefined
+  const worktree = (output as { worktree?: unknown }).worktree
+  if (typeof worktree !== 'object' || worktree === null) return undefined
+  const path = (worktree as { path?: unknown }).path
+  return typeof path === 'string' && path.length > 0 ? path : undefined
+}
+
+const checkoutMountHookOf = (args: {
+  mountCheckout: (args: { directory: string }) => Promise<void>
+  mountedCheckouts: Set<string> | undefined
+  log: LogPort | undefined
+}): AfterToolHook => ({
+  name: 'cloud-files-checkout',
+  order: { stage: EStage.Guard, nudge: 2 },
+  awaited: true,
+  run: async ({ result, signal }) => {
+    const directory = worktreeDirectoryOf(result.ok ? result.output : undefined)
+    if (directory === undefined) return {}
+    if (args.mountedCheckouts?.delete(directory) === true) return {}
+    const work = args.mountCheckout({ directory }).catch((error: unknown) => {
+      args.log?.warn({
+        source: 'holder.cloud-sync',
+        message: `writing the Cloud files into ${directory} failed`,
+        ...logFieldsOf({ error }),
+      })
+    })
+    await untilAborted({ work, signal })
+    return {}
+  },
+})
+
 export const cloudSyncHooksOf = (args: CloudSyncPusherArgs): CloudSyncHooks => {
   const push = cloudSyncPusherOf(args)
   return {
@@ -82,20 +119,31 @@ export const cloudSyncHooksOf = (args: CloudSyncPusherArgs): CloudSyncHooks => {
         return {}
       },
     },
-    afterTool: (find) => ({
-      name: 'cloud-sync-edited',
-      order: { stage: EStage.Guard, nudge: 1 },
-      awaited: true,
-      run: async ({ call, result, signal }) => {
-        const changed = cloudSettingsChangedOf({
-          tool: find(call.name),
-          input: call.input,
-          result,
-        })
-        if (!cloudSyncNeededBy(changed)) return {}
-        await untilAborted({ work: push(), signal })
-        return {}
+    afterTool: (find) => [
+      {
+        name: 'cloud-sync-edited',
+        order: { stage: EStage.Guard, nudge: 1 },
+        awaited: true,
+        run: async ({ call, result, signal }) => {
+          const changed = cloudSettingsChangedOf({
+            tool: find(call.name),
+            input: call.input,
+            result,
+          })
+          if (!cloudSyncNeededBy(changed)) return {}
+          await untilAborted({ work: push(), signal })
+          return {}
+        },
       },
-    }),
+      ...(args.mountCheckout === undefined
+        ? []
+        : [
+            checkoutMountHookOf({
+              mountCheckout: args.mountCheckout,
+              mountedCheckouts: args.mountedCheckouts,
+              log: args.log,
+            }),
+          ]),
+    ],
   }
 }

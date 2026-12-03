@@ -207,6 +207,23 @@ describe('CloudConfigTool', () => {
     expect(textOf(removed)).toBe('Removed file mount .env.keys.')
   })
 
+  it('refuses file contents over 64 KiB without writing the mount', async () => {
+    const fake = fakeCloudConfig()
+    const tool = toolFor(fake)
+    await invoke(tool, { kind: 'grant', action: 'set', name: 'dotenvx' })
+
+    const refused = await invoke(tool, {
+      kind: 'file',
+      action: 'set',
+      path: '.env.keys',
+      contents: 'x'.repeat(65 * 1024),
+      grant: 'dotenvx',
+    })
+
+    expect(refused).toEqual({ ok: false, reason: 'File contents must be 64 KiB or less' })
+    expect(fake.mounts.has('.env.keys')).toBe(false)
+  })
+
   it('lists, reads, renames and removes a grant', async () => {
     const tool = toolFor()
 

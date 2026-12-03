@@ -7,7 +7,11 @@ import {
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
-import { EAccessScope, personalFileMountPathProblem } from '@dltech/atlas-wire/web'
+import {
+  EAccessScope,
+  fileMountContentsSchema,
+  personalFileMountPathProblem,
+} from '@dltech/atlas-wire/web'
 import { z } from 'zod'
 
 import type { GrantView } from '../config/cloud-config-grants'
@@ -189,6 +193,9 @@ const files = async (args: { client: CloudConfigClient; input: Input }): Promise
   }
   const contents = need({ value: input.contents, field: 'contents' })
   if (isFailure(contents)) return contents
+  const checked = fileMountContentsSchema.safeParse(contents)
+  if (!checked.success)
+    return fail(checked.error.issues[0]?.message ?? 'the contents are too large')
   const mode =
     input.mode === undefined ? DEFAULT_FILE_MODE : Number.parseInt(input.mode, OCTAL_RADIX)
   await client.setFileMount({ path, contents, mode, grant: input.grant })

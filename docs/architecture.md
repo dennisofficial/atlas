@@ -520,6 +520,12 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   The access notice reads its mount outcomes from the recorded fact, so a new host needs no pod call.
   A tool that declares `Files` or `Signing` in `cloudSettingsChangedBy` (`cloud_config` for file mounts)
   runs the same push in an awaited `after-tool` hook, so the change reaches the pod before its result returns.
+  A repository mount is written into the main checkout and into every git worktree of it. A worktree that
+  `enter_worktree` or `agent_spawn` creates gets the mounts before the tool returns or the child starts, and
+  an adopted worktree gets them in an awaited `after-tool` hook. Each mount is one atomic daemon `writeFile`
+  (`atomic: true`): the daemon stages `.atlas-<hex>.tmp` beside the target and renames it, so a host drain or
+  kill cannot leave a staged copy. The writer first adds `.atlas-*.tmp` to `info/exclude`, so a copy a pod
+  crash leaves is never committable, and it writes no mount of a repository where that line cannot be added.
 - **Session prepared before: a turn starts while a sleeping sandbox wakes.** A session whose record
   holds `workspace-prepared` (a parked or sleeping sandbox) wakes the sandbox while the host takes the
   lease. When the turn starts and the wake is still in flight, the turn runs at once: only a call into the pod

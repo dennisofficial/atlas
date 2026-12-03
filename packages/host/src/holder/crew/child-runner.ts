@@ -43,6 +43,7 @@ export const childRunnerOf = (args: {
 }): LoopTurnRunner => {
   const { deps, runtime, record } = args
   const steps = new InFlightSteps()
+  const mountedCheckouts = new Set<string>()
   const ctx = pluginPodContextOf({
     deps,
     runtime,
@@ -50,6 +51,7 @@ export const childRunnerOf = (args: {
     threadId: args.agentId,
     signal: args.signal,
     crew: args.crew,
+    mountedCheckouts,
     selfAgentId: args.agentId,
     subAgent: {
       agentId: args.agentId,
@@ -78,6 +80,7 @@ export const childRunnerOf = (args: {
     runtime,
     record: args.parentRecord,
     threadId: args.parentThreadId,
+    mountedCheckouts,
   })
   const hooks: HookChain = pluginHooksOf({
     runtime,

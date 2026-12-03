@@ -17,11 +17,15 @@ const LISTING = ['worktree /work', `HEAD ${'1'.repeat(40)}`, 'branch refs/heads/
 type ExecSeen = { argv: string; env: Record<string, string> | undefined }
 type Answer = { stdout?: string; code?: number }
 
-const rigOf = (answers: Record<string, Answer>) => {
+const rigOf = (
+  answers: Record<string, Answer>,
+  extra: { mountCheckout?: (args: { directory: string }) => Promise<void> } = {},
+) => {
   const seen: ExecSeen[] = []
   const runtime = {
     launchDirectory: '/work',
     env: async () => SESSION_ENV,
+    ...(extra.mountCheckout === undefined ? {} : { mountCheckout: extra.mountCheckout }),
     remoteCalls: {
       invoke: async (call: {
         op: { op: string; argv?: readonly string[]; env?: Record<string, string> }
@@ -100,5 +104,21 @@ describe('creating a worktree on the pod', () => {
     await expect(ctx.worktrees.create({ cwd: '/work', name: 'topic' })).rejects.toThrow()
 
     expect(seen.map((exec) => exec.argv)).not.toContain('git branch -D topic')
+  })
+})
+
+describe('the Cloud files a newly created worktree needs', () => {
+  it('are in place before the creation returns', async () => {
+    const mounted: string[] = []
+    const { ctx } = rigOf(answersOf({ code: 0 }), {
+      mountCheckout: async ({ directory }) => {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        mounted.push(directory)
+      },
+    })
+
+    const entry = await ctx.worktrees.create({ cwd: '/work', name: 'topic' })
+
+    expect(mounted).toEqual([entry.path])
   })
 })

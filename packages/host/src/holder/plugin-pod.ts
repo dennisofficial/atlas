@@ -82,6 +82,7 @@ export const pluginPodContextOf = (args: {
   selfAgentId?: string | undefined
   subAgent?: PodSubAgent | undefined
   steps?: InFlightSteps | undefined
+  mountedCheckouts?: Set<string> | undefined
   notify?: ((event: EventBody, options: { key: string }) => Promise<void>) | undefined
 }): PluginPodContext => {
   const { deps, runtime, record, threadId } = args
@@ -151,6 +152,9 @@ export const pluginPodContextOf = (args: {
       step,
       gate: runtime.workspaceGate,
       env: runtime.env,
+      ...(runtime.mountCheckout === undefined ? {} : { mountCheckout: runtime.mountCheckout }),
+      ...(args.mountedCheckouts === undefined ? {} : { mountedCheckouts: args.mountedCheckouts }),
+      ...(deps.log === undefined ? {} : { log: deps.log }),
     }),
     append,
     ...(args.subAgent === undefined ? {} : { subAgent: args.subAgent }),
@@ -225,12 +229,15 @@ export const cloudSyncOf = (args: {
   runtime: SessionRuntime
   record: SessionRecord
   threadId: ThreadId
+  mountedCheckouts?: Set<string> | undefined
 }): CloudSyncHooks | undefined => {
   const { runtime } = args
-  if (runtime.syncCloud === undefined) return undefined
+  if (runtime.syncCloud === undefined && runtime.mountCheckout === undefined) return undefined
   return cloudSyncHooksOf({
     record: args.record,
     syncCloud: (sync) => runtime.syncCloud?.(sync) ?? Promise.resolve(undefined),
+    ...(runtime.mountCheckout === undefined ? {} : { mountCheckout: runtime.mountCheckout }),
+    mountedCheckouts: args.mountedCheckouts,
     append: podAppendOf(args),
     podReady: () => podReadyOf(runtime),
     ...(runtime.workspaceGate === undefined ? {} : { gate: runtime.workspaceGate }),
@@ -248,7 +255,8 @@ export const pluginPodOf = (args: {
   steps?: InFlightSteps | undefined
 }): PluginPod => {
   const { plugins } = args.runtime
-  const cloudSync = cloudSyncOf(args)
+  const mountedCheckouts = new Set<string>()
+  const cloudSync = cloudSyncOf({ ...args, mountedCheckouts })
   if (plugins === undefined) {
     const tools = withDiscoveryTools(args.runtime.tools)
     const host = hostHooksOf({ tools, cloudSync })
@@ -259,7 +267,7 @@ export const pluginPodOf = (args: {
     })
     return { tools, hooks }
   }
-  const ctx = pluginPodContextOf(args)
+  const ctx = pluginPodContextOf({ ...args, mountedCheckouts })
   watchDaemonReady({
     onReady: (listener) => args.runtime.remoteCalls.onReady(listener),
     bootId: () => args.runtime.remoteCalls.bootId(),

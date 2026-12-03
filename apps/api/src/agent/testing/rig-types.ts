@@ -44,5 +44,7 @@ export type HostKnobs = {
   probePort?: number
   wakeGateFile?: string
   observeGateFile?: string
+  projectFilesFile?: string
+  projectFilesGate?: string
   instanceIdFile?: string
 }

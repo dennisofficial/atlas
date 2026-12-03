@@ -1,5 +1,4 @@
-import { randomBytes } from 'node:crypto'
-import { dirname, resolve } from 'node:path'
+import { dirname } from 'node:path'
 
 import type { FileSystemPort, ProcessPort } from '@dltech/atlas-core'
 
@@ -16,6 +15,8 @@ import {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'it failed for a reason it did not name'
 
+const TEMPORARY_GLOB = '.atlas-*.tmp'
+
 const excludeLineOf = (relativePath: string): string =>
   `/${relativePath
     .replace(/[\\*?[]/g, (character) => `\\${character}`)
@@ -30,7 +31,7 @@ const excludeLocally = async (args: {
   if (args.excludeFile === null) throw new Error('git did not name its exclude file')
   const existing = await args.files.readFile({ path: args.excludeFile }).catch(() => '')
   const present = new Set(existing.split('\n').map((entry) => entry.replace(/\r$/, '')))
-  const missing = [...new Set(args.relativePaths.map(excludeLineOf))].filter(
+  const missing = [...new Set([TEMPORARY_GLOB, ...args.relativePaths.map(excludeLineOf)])].filter(
     (line) => !present.has(line),
   )
   if (missing.length === 0) return
@@ -46,16 +47,13 @@ const writeAtomically = async (args: {
   files: FileSystemPort
   write: ProjectFileWrite
 }): Promise<void> => {
-  const directory = dirname(args.write.target)
-  await args.files.mkdir({ path: directory })
-  const staged = resolve(directory, `.atlas-${randomBytes(8).toString('hex')}.tmp`)
-  await args.files.writeFile({ path: staged, content: args.write.contents, mode: args.write.mode })
-  try {
-    await args.files.rename({ from: staged, to: args.write.target })
-  } catch (error) {
-    await args.files.removeFile({ path: staged }).catch(() => undefined)
-    throw error
-  }
+  await args.files.mkdir({ path: dirname(args.write.target) })
+  await args.files.writeFile({
+    path: args.write.target,
+    content: args.write.contents,
+    mode: args.write.mode,
+    atomic: true,
+  })
 }
 
 const writeOne = async (args: {
@@ -110,30 +108,35 @@ const writeInRepository = async (args: {
     relativePaths: writes.map((write) => write.relativePath),
     signal: args.signal,
   })
+  const planned = writes.map((write) => ({ write, refusal: refusalOf({ facts, write }) }))
+  const toExclude = planned.flatMap(({ write, refusal }) =>
+    refusal === null && facts.ignored?.has(write.relativePath) === false ? [write] : [],
+  )
+  const failure = planned.every(({ refusal }) => refusal !== null)
+    ? undefined
+    : await excludeLocally({
+        files,
+        excludeFile: facts.excludeFile,
+        relativePaths: toExclude.map((write) => write.relativePath),
+      }).then(
+        (): string | undefined => undefined,
+        (error: unknown) => messageOf(error),
+      )
+  if (failure !== undefined) {
+    return planned.map(
+      ({ write, refusal }) =>
+        refusal ?? { path: write.path, state: EProjectFileState.Failed, reason: failure },
+    )
+  }
   const written = await Promise.all(
-    writes.map((write) => refusalOf({ facts, write }) ?? writeOne({ files, write })),
-  )
-  const toExclude = writes.filter(
-    (write, index) =>
-      written[index]?.state === EProjectFileState.Written &&
-      facts.ignored?.has(write.relativePath) === false,
-  )
-  if (toExclude.length === 0) return written
-  const failure = await excludeLocally({
-    files,
-    excludeFile: facts.excludeFile,
-    relativePaths: toExclude.map((write) => write.relativePath),
-  }).then(
-    (): string | undefined => undefined,
-    (error: unknown) => messageOf(error),
+    planned.map(({ write, refusal }) => refusal ?? writeOne({ files, write })),
   )
   const excludedPaths = new Set(toExclude.map((write) => write.path))
-  return written.map((outcome) => {
-    if (!excludedPaths.has(outcome.path)) return outcome
-    return failure === undefined
+  return written.map((outcome) =>
+    excludedPaths.has(outcome.path) && outcome.state === EProjectFileState.Written
       ? { path: outcome.path, state: EProjectFileState.WrittenLocallyExcluded }
-      : { path: outcome.path, state: EProjectFileState.WrittenNotExcluded, reason: failure }
-  })
+      : outcome,
+  )
 }
 
 const byRoot = (writes: readonly ProjectFileWrite[]): Map<string, ProjectFileWrite[]> => {
@@ -153,18 +156,19 @@ export const writeProjectFiles = async (args: {
   const plan = projectFilePlanOf({ mounts: args.mounts, roots: args.roots })
   const outcomeOf = new Map<ProjectFileWrite, ProjectFileOutcome>()
   const repositoryGroups = [...byRoot(plan.writes.filter((write) => write.repository))]
-  await Promise.all([
-    ...plan.writes
+  const homeWrites = Promise.all(
+    plan.writes
       .filter((write) => !write.repository)
       .map(async (write) => outcomeOf.set(write, await writeOne({ files: args.files, write }))),
-    ...repositoryGroups.map(async ([root, writes]) => {
-      const outcomes = await writeInRepository({ ...args, root, writes })
-      writes.forEach((write, index) => {
-        const outcome = outcomes[index]
-        if (outcome !== undefined) outcomeOf.set(write, outcome)
-      })
-    }),
-  ])
+  )
+  for (const [root, writes] of repositoryGroups) {
+    const outcomes = await writeInRepository({ ...args, root, writes })
+    writes.forEach((write, index) => {
+      const outcome = outcomes[index]
+      if (outcome !== undefined) outcomeOf.set(write, outcome)
+    })
+  }
+  await homeWrites
   return [
     ...plan.outcomes,
     ...plan.writes.flatMap((write) => {

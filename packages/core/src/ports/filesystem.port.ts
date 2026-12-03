@@ -33,6 +33,7 @@ export abstract class FileSystemPort {
     path: string
     content: string | Uint8Array
     mode?: number
+    atomic?: boolean
   }): Promise<void>
 
   abstract removeFile(args: { path: string }): Promise<void>

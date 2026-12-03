@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import { CallInterruptedError, type FileSystemPort, type ProcessPort } from '@dltech/atlas-core'
+import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import type {
   PodWorktrees,
   WorktreeEntryInfo,
@@ -42,8 +43,26 @@ export class HostWorktrees implements PodWorktrees {
       gate?: WorkspaceGate | undefined
       step?: HostStepPort | undefined
       env?: SessionEnv | undefined
+      mountCheckout?: ((args: { directory: string }) => Promise<void>) | undefined
+      mountedCheckouts?: Set<string> | undefined
+      log?: LogPort | undefined
     },
   ) {}
+
+  private async mountAt(path: string): Promise<void> {
+    const mountCheckout = this.args.mountCheckout
+    if (mountCheckout === undefined) return
+    try {
+      await mountCheckout({ directory: path })
+      this.args.mountedCheckouts?.add(path)
+    } catch (error) {
+      this.args.log?.warn({
+        source: 'holder.worktrees',
+        message: `writing the Cloud files into ${path} failed`,
+        ...logFieldsOf({ error }),
+      })
+    }
+  }
 
   async list(args: { cwd: string }): Promise<WorktreeListing> {
     const run = await this.git(args.cwd, ['worktree', 'list', '--porcelain'])
@@ -67,12 +86,14 @@ export class HostWorktrees implements PodWorktrees {
     const path = join(home, args.name)
     const existing = worktrees.find((worktree) => worktree.path === path)
     if (existing !== undefined) {
-      return await this.existingOf({
+      const entry = await this.existingOf({
         repository,
         path,
         name: args.name,
         branch: existing.branch ?? undefined,
       })
+      await this.mountAt(entry.path)
+      return entry
     }
     await this.args.files.mkdir({ path: home })
     await this.args.files.writeFile({ path: join(home, '.gitignore'), content: '*\n' })
@@ -84,7 +105,14 @@ export class HostWorktrees implements PodWorktrees {
       if (!branchExisted) await this.git(repository, ['branch', '-D', args.name])
       throw new Error(complaintOf(added))
     }
-    return { path, branch: args.name, base: base.ref, staleBase: base.fromOrigin && !fetched.ok }
+    const entry: WorktreeEntryInfo = {
+      path,
+      branch: args.name,
+      base: base.ref,
+      staleBase: base.fromOrigin && !fetched.ok,
+    }
+    await this.mountAt(entry.path)
+    return entry
   }
 
   private async existingOf(args: {
@@ -250,6 +278,9 @@ export const worktreesOf = (args: {
   gate?: WorkspaceGate | undefined
   step?: HostStepPort | undefined
   env?: SessionEnv | undefined
+  mountCheckout?: ((args: { directory: string }) => Promise<void>) | undefined
+  mountedCheckouts?: Set<string> | undefined
+  log?: LogPort | undefined
 }): PodWorktrees =>
   new HostWorktrees({
     processes: new DaemonProcessPort({
@@ -260,4 +291,7 @@ export const worktreesOf = (args: {
     ...(args.gate === undefined ? {} : { gate: args.gate }),
     ...(args.step === undefined ? {} : { step: args.step }),
     ...(args.env === undefined ? {} : { env: args.env }),
+    ...(args.mountCheckout === undefined ? {} : { mountCheckout: args.mountCheckout }),
+    ...(args.mountedCheckouts === undefined ? {} : { mountedCheckouts: args.mountedCheckouts }),
+    ...(args.log === undefined ? {} : { log: args.log }),
   })

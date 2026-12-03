@@ -1,14 +1,4 @@
-import {
-  lstat,
-  mkdir,
-  readFile,
-  readdir,
-  readlink,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, readlink, rename, rm, stat } from 'node:fs/promises'
 
 import { type DaemonGroupFactory, defineOp } from '@dltech/atlas-protocol/engine'
 
@@ -18,6 +8,7 @@ import { fetchToFile } from './fetch-to-file'
 import { grepRipgrep } from './grep'
 import { putFile } from './put-file'
 import { searchFiles } from './search-files'
+import { writeFileOp } from './write-file'
 
 const decodeStrict = (bytes: Uint8Array): string | null => {
   try {
@@ -84,9 +75,7 @@ export const filesGroup =
       defineOp({
         op: 'writeFile',
         run: async ({ op }) => {
-          await writeFile(op.path, Buffer.from(op.content, op.encoding ?? 'utf8'), {
-            ...(op.mode === undefined ? {} : { mode: op.mode }),
-          })
+          await writeFileOp({ op })
           return null
         },
       }),

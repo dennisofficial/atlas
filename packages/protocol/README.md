@@ -48,6 +48,9 @@ The ops are `exec` (`deadlineMs` and `shellId` background it at the deadline), `
 `fetchToFile` keeps a file that is already at its path and fetches nothing. Otherwise it streams the
 url to `<path>.part`, checks the size and renames.
 
+`writeFile` with `atomic: true` stages `.atlas-<hex>.tmp` beside the path, renames it onto the path and
+removes the staged file when the write or the rename fails.
+
 `mcp.request` writes one JSON-RPC request to a stdio MCP server and answers with `response`, `timed-out`
 or `exited`, keyed by the call key so a replay returns the same answer without writing again. A daemon
 that serves it advertises `EDaemonCapability.McpRequest`.
