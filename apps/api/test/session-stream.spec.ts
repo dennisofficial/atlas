@@ -160,6 +160,8 @@ describe('sessionStream over a real http server', () => {
       degraded: true,
       skippedEvents: 3,
       unreadableBase: 1,
+      writeError: 'QuotaExceededError',
+      hydrateError: 'DataCloneError',
     }
     await sseFrames({ base, input })
 

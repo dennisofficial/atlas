@@ -160,7 +160,7 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 ### Speak the stream protocol
 
 - `parseServerMessage(raw)`, `parseClientMessage(raw)`: parse a frame, or refuse it.
-- `EStreamCacheOutcome` identifies a follow's starting cache: `memory`, `restored`, `empty`, `unusable`, `timeout`, `failed` or `resumed`. Session subscribes accept optional `cache`, boolean `degraded` and non-negative integer `hydrateMs`, `writeFailures`, `skippedEvents` and `unreadableBase` telemetry. They accept an optional `tailViewKey`, the `sessionViewKeyOf` of the plugin views that the client folds. The server opens a tail only when the key equals its own. The retired `tailViewVersion` still parses and never opens a tail.
+- `EStreamCacheOutcome` identifies a follow's starting cache: `memory`, `restored`, `empty`, `unusable`, `timeout`, `failed` or `resumed`. Session subscribes accept optional `cache`, boolean `degraded` and non-negative integer `hydrateMs`, `writeFailures`, `skippedEvents` and `unreadableBase` telemetry, and `writeError` and `hydrateError`, each an error name of 64 characters at most. They accept an optional `tailViewKey`, the `sessionViewKeyOf` of the plugin views that the client folds. The server opens a tail only when the key equals its own. The retired `tailViewVersion` still parses and never opens a tail.
 - `STREAM_PROTOCOL_VERSION`, `STREAM_MAX_CLIENT_FRAME_BYTES`, `STREAM_TAIL_EVENTS`: the limits.
 - `EStreamClose`, `EStreamErrorCode`, `EStreamSurface`: the close reason, error and surface. An
   `events` frame carries `cursor`, the stored `{seq, hash}` of its last event, and `head`, the stored

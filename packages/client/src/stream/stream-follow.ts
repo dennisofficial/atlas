@@ -18,11 +18,13 @@ export const createFollowHealth = (takeHealth: () => CacheHealth) => {
   return {
     take: (): CacheHealth => {
       const health = takeHealth()
+      const writeError = pending?.writeError ?? health.writeError
       pending = {
         writeFailures: (pending?.writeFailures ?? 0) + health.writeFailures,
         degraded: (pending?.degraded ?? false) || health.degraded,
         skippedEvents: (pending?.skippedEvents ?? 0) + health.skippedEvents,
         unreadableBase: (pending?.unreadableBase ?? 0) + health.unreadableBase,
+        ...(writeError === undefined ? {} : { writeError }),
       }
       return pending
     },
@@ -38,6 +40,7 @@ export const followInputOf = (args: {
   cursor: SessionCursor | undefined
   cache: EStreamCacheOutcome
   hydrateMs: number | undefined
+  hydrateError?: string | undefined
   health: CacheHealth
 }): StreamFollowInput => ({
   sessionId: args.sessionId,
@@ -46,6 +49,8 @@ export const followInputOf = (args: {
   ...(args.health.degraded ? { degraded: true } : {}),
   ...(args.health.skippedEvents === 0 ? {} : { skippedEvents: args.health.skippedEvents }),
   ...(args.health.unreadableBase === 0 ? {} : { unreadableBase: args.health.unreadableBase }),
+  ...(args.health.writeError === undefined ? {} : { writeError: args.health.writeError }),
+  ...(args.hydrateError === undefined ? {} : { hydrateError: args.hydrateError }),
   ...(args.hydrateMs === undefined ? {} : { hydrateMs: args.hydrateMs }),
   ...(args.threadId === undefined ? {} : { threadId: args.threadId }),
   ...(args.cursor === undefined ? {} : { afterSeq: args.cursor.seq, afterHash: args.cursor.hash }),

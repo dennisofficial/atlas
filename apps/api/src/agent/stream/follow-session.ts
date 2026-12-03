@@ -80,6 +80,8 @@ export class FollowSession implements SubscriptionSession {
         degraded: message.degraded,
         skippedEvents: message.skippedEvents,
         unreadableBase: message.unreadableBase,
+        writeError: message.writeError,
+        hydrateError: message.hydrateError,
       },
       connection: this.connection,
       deps: this.deps,

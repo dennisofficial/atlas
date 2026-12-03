@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EFinishReason, ERunFailureKind, toRunId, type Chunk } from '@dltech/atlas-core'
+import {
+  EFinishReason,
+  ERetryReason,
+  ERunFailureKind,
+  toRunId,
+  type Chunk,
+} from '@dltech/atlas-core'
 import { ESpan, ESpanMark, ESpanOutcome, ESpanSpeed, ETurnEntry } from '@dltech/atlas-observability'
 import { RecordingTracer } from '@dltech/atlas-observability/testing'
 
@@ -54,7 +60,10 @@ describe('traced turn', () => {
     expect(toolSpan?.fields).toMatchObject({ tool: 'read', callId: 'c1', outcome: ESpanOutcome.Ok })
     const [invoke] = trace.named(ESpan.ToolInvoke)
     expect(invoke?.parent).toBe(toolSpan)
-    expect(trace.named(ESpan.ToolHooks)[0]?.parent).toBe(toolSpan)
+    expect(toolSpan?.fields.timings).toMatchObject({
+      beforeHooks: expect.any(Number),
+      afterHooks: expect.any(Number),
+    })
 
     const prepares = trace.named(ESpan.ContextPrepare)
     expect(prepares.length).toBeGreaterThanOrEqual(2)
@@ -65,6 +74,26 @@ describe('traced turn', () => {
     expect(Object.keys(calls[0]?.fields.timings ?? {})).toEqual(['requestSize', 'requestHashes'])
     expect(trace.named(ESpan.RecordAppend).length).toBeGreaterThan(0)
     expect(trace.spans.every((span) => span.ended)).toBe(true)
+  })
+
+  it('names the retry reason and attempt on the backoff span', async () => {
+    const trace = new RecordingTracer()
+    const { runner } = rigOf({
+      script: [{ throws: new Error('connection reset') }, { text: 'done' }],
+      overrides: {
+        trace,
+        retry: { sleep: async () => {}, jitter: () => 0, now: () => 1_000_000 },
+      },
+    })
+
+    await runner.say({ threadId: THREAD, text: 'go' })
+
+    const [backoff] = trace.named(ESpan.ModelBackoff)
+    expect(backoff?.fields).toMatchObject({
+      delayMs: 500,
+      reason: ERetryReason.Network,
+      attempt: 1,
+    })
   })
 
   it('marks a turn resumed from the log apart from one a message started', async () => {

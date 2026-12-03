@@ -29,6 +29,8 @@ export type CatchupMeterArgs = {
   degraded?: boolean | undefined
   skippedEvents?: number | undefined
   unreadableBase?: number | undefined
+  writeError?: string | undefined
+  hydrateError?: string | undefined
   hadCursor: boolean
   viewKeyMatch: boolean | undefined
   startedAt: number
@@ -114,6 +116,8 @@ export class CatchupMeter {
         cache_degraded: this.args.degraded ?? false,
         skipped_events: this.args.skippedEvents ?? 0,
         unreadable_base: this.args.unreadableBase ?? 0,
+        cache_write_error: this.args.writeError ?? null,
+        hydrate_error: this.args.hydrateError ?? null,
         had_cursor: this.args.hadCursor,
         view_key_match: this.args.viewKeyMatch ?? null,
         reset_reason: this.resetReason ?? null,

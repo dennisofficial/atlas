@@ -12,6 +12,8 @@ export const sessionStreamFollowInputSchema = z
     degraded: z.boolean().optional(),
     skippedEvents: z.number().int().min(0).optional(),
     unreadableBase: z.number().int().min(0).optional(),
+    writeError: z.string().max(64).optional(),
+    hydrateError: z.string().max(64).optional(),
     afterSeq: z.number().int().min(0).optional(),
     afterHash: z.string().min(1).optional(),
     tailViewVersion: z.number().int().min(1).optional(),

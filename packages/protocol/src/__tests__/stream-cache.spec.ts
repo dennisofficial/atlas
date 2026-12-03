@@ -37,6 +37,21 @@ describe('stream cache telemetry', () => {
     })
   }
 
+  it('accepts an error name of up to 64 characters and rejects a longer one', () => {
+    const input = {
+      ...subscribe,
+      writeError: 'Q'.repeat(64),
+      hydrateError: 'QuotaExceededError',
+    }
+    expect(streamClientMessageSchema.parse(input)).toEqual(input)
+    for (const field of ['writeError', 'hydrateError']) {
+      expect(
+        streamClientMessageSchema.safeParse({ ...subscribe, [field]: 'Q'.repeat(65) }).success,
+      ).toBe(false)
+      expect(streamClientMessageSchema.safeParse({ ...subscribe, [field]: 7 }).success).toBe(false)
+    }
+  })
+
   it('rejects a non-boolean degraded flag and unknown fields', () => {
     expect(streamClientMessageSchema.safeParse({ ...subscribe, degraded: 1 }).success).toBe(false)
     expect(streamClientMessageSchema.safeParse({ ...subscribe, unknown: 1 }).success).toBe(false)

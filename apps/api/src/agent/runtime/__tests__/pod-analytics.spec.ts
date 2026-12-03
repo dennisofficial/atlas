@@ -151,7 +151,6 @@ describe('podWakeFailedOf', () => {
         wake_ms: 300_010,
         elapsed_ms: 300_000,
         retries: 60,
-        error: 'did not finish waking',
         instance_id: 'inst-1',
         last_status: 409,
         last_code: 'try_again',
@@ -172,6 +171,7 @@ describe('podWakeFailedOf', () => {
       wakeMs: 5,
     })
 
+    expect(Object.keys(properties)).not.toContain('error')
     expect(Object.keys(properties)).not.toContain('instance_id')
     expect(Object.keys(properties)).not.toContain('last_status')
     expect(Object.keys(properties)).not.toContain('last_code')

@@ -32,16 +32,14 @@ turn                            root, one fresh trace per turn
 ├ context.prepare               assembling the step's context (threadId, step)
 ├ model.call                    one per attempt, retries included
 │ └ model.resolve               the branch-model read (provider, model, phase)
-├ model.backoff                 the retry wait between attempts (delayMs)
+├ model.backoff                 the retry wait between attempts (delayMs, reason, attempt)
 ├ record.append                 event-log writes (drafts)
-└ tool                         one per tool call; parallel calls overlap
-  ├ tool.hooks                 before-tool hooks
+└ tool                         one per tool call; parallel calls overlap (beforeHooksMs, afterHooksMs)
   ├ tool.invoke                the tool itself (bash, read, grep, ...)
-  ├ tool.after-hooks           after-tool hooks
   └ record.append              the tool result written back
 ```
 
-A hook is its own span. It nests in `turn.hooks`, `tool.hooks`, `tool.after-hooks` or `turn`:
+A hook is its own span. It nests in `turn.hooks` or `turn`:
 
 ```
 hook                            one per hook (hook, phase)

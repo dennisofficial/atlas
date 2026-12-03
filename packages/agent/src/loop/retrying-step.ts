@@ -30,6 +30,7 @@ import {
   sleepUnlessAborted,
   throwIfHandoff,
   throwIfPaused,
+  type BackoffWait,
   type RetryLedgerRef,
   type Waiting,
 } from './retry-ledger'
@@ -44,7 +45,7 @@ export type ClockJumpDetector = {
 export type RetryDeps = {
   policy?: RetryPolicy | undefined
   onWaiting?: Waiting | undefined
-  sleep?: ((args: { ms: number; signal: AbortSignal }) => Promise<void>) | undefined
+  sleep?: ((args: BackoffWait) => Promise<void>) | undefined
   jitter?: (() => number) | undefined
   clockJumps?: ClockJumpDetector | undefined
   log?:
@@ -285,6 +286,8 @@ export async function takeModelStepWithRetry(args: {
         callerSignal: sleepSignal,
         jumpSignal: wake.signal,
         sleep,
+        reason: decision.reason,
+        attempt: attempts,
       })
       if (wake.signal.aborted) wake = new AbortController()
       throwIfHandoff(args.signal)

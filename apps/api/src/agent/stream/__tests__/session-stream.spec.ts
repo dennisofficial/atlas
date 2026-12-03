@@ -87,6 +87,8 @@ describe('session stream adapters', () => {
       degraded: true,
       skippedEvents: 3,
       unreadableBase: 1,
+      writeError: 'QuotaExceededError',
+      hydrateError: 'DataCloneError',
     })
 
     const ready = await pull(generator)
@@ -103,6 +105,8 @@ describe('session stream adapters', () => {
       cache_degraded: true,
       skipped_events: 3,
       unreadable_base: 1,
+      cache_write_error: 'QuotaExceededError',
+      hydrate_error: 'DataCloneError',
       had_cursor: true,
       reset_reason: null,
       behind_events: 5,

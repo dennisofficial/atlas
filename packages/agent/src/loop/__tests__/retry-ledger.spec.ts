@@ -81,6 +81,27 @@ describe('retry deadlines through OnceLedger', () => {
     ])
   })
 
+  it('hands the retry reason and attempt to the backoff sleep', async () => {
+    const waits: { ms: number; reason: string | undefined; attempt: number | undefined }[] = []
+    const rig = rigOf({
+      script: [{ throws: new Error('boom') }, { text: 'recovered' }],
+      overrides: {
+        retry: {
+          sleep: async (args) => {
+            waits.push({ ms: args.ms, reason: args.reason, attempt: args.attempt })
+          },
+          jitter: () => 0,
+          now: () => 1_000_000,
+        },
+      },
+    })
+    await seedMessage(rig)
+
+    await rig.runner.resume({ threadId: THREAD })
+
+    expect(waits).toEqual([{ ms: 500, reason: ERetryReason.Network, attempt: 1 }])
+  })
+
   it('bases the step key on the last owned assistant-said', async () => {
     const ledger = new InMemoryOnceLedger()
     const nowMs = 1_500_000

@@ -20,6 +20,7 @@ import {
 import { EStreamCacheOutcome } from '@dltech/atlas-protocol'
 
 import { clientViewKeyOf } from './session-view-key'
+import { errorNameOf } from './error-name'
 import { EMPTY_QUICK_STOP_STATE, stepQuickStop } from '../session/quick-stop-state'
 import type { SessionLog, SessionLogSnapshot } from './session-log'
 import type { SessionWindow } from './session-window'
@@ -112,9 +113,15 @@ const windowOf = async (
 export type SessionLogRestore =
   | { outcome: EStreamCacheOutcome.Restored; window: SessionWindow; completeFrom: number }
   | {
-      outcome: EStreamCacheOutcome.Empty | EStreamCacheOutcome.Unusable | EStreamCacheOutcome.Failed
+      outcome: EStreamCacheOutcome.Empty | EStreamCacheOutcome.Unusable
       window: undefined
       completeFrom: undefined
+    }
+  | {
+      outcome: EStreamCacheOutcome.Failed
+      window: undefined
+      completeFrom: undefined
+      reason: string
     }
 
 export const restoredWindowResultOf = async (args: RestoreArgs): Promise<SessionLogRestore> => {
@@ -128,8 +135,13 @@ export const restoredWindowResultOf = async (args: RestoreArgs): Promise<Session
     return window === undefined
       ? { outcome: EStreamCacheOutcome.Unusable, window: undefined, completeFrom: undefined }
       : { outcome: EStreamCacheOutcome.Restored, window, completeFrom: saved.completeFrom }
-  } catch {
-    return { outcome: EStreamCacheOutcome.Failed, window: undefined, completeFrom: undefined }
+  } catch (error) {
+    return {
+      outcome: EStreamCacheOutcome.Failed,
+      window: undefined,
+      completeFrom: undefined,
+      reason: errorNameOf(error),
+    }
   }
 }
 

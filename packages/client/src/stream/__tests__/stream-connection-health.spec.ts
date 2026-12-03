@@ -187,13 +187,14 @@ describe('stream connection cache health', () => {
     const { connection, follows } = setup()
     const log = memorySessionLog()
     let attempts = 0
+    const quota = Object.assign(new Error('quota'), { name: 'QuotaExceededError' })
     connection.follow({
       sessionId: SESSION,
       log: {
         ...log,
         appendPage: async (args) => {
           attempts += 1
-          if (attempts === 1) throw new Error('quota exceeded')
+          if (attempts === 1) throw quota
           await log.appendPage(args)
         },
       },
@@ -207,12 +208,38 @@ describe('stream connection cache health', () => {
     follows[0]?.handlers.handleFailure(502)
     connection.reconnect()
     await settle()
-    expect(follows[1]?.input).toMatchObject({ writeFailures: 1 })
+    expect(follows[1]?.input).toMatchObject({
+      writeFailures: 1,
+      writeError: 'QuotaExceededError',
+    })
     expect(follows[1]?.input).not.toHaveProperty('degraded')
     follows[1]?.handlers.handleFrame(READY)
     follows[1]?.handlers.handleFailure(502)
     connection.reconnect()
     await settle()
     expect(follows[2]?.input).not.toHaveProperty('writeFailures')
+    expect(follows[2]?.input).not.toHaveProperty('writeError')
+  })
+
+  it('reports the hydration failure name once and keeps the message out', async () => {
+    const { connection, follows } = setup()
+    connection.follow({
+      sessionId: SESSION,
+      log: {
+        ...memorySessionLog(),
+        loadSnapshot: () =>
+          Promise.reject(
+            Object.assign(new Error('the snapshot was too large'), { name: 'DataCloneError' }),
+          ),
+      },
+    })
+    await settle()
+
+    expect(follows[0]?.input).toMatchObject({ cache: 'failed', hydrateError: 'DataCloneError' })
+    follows[0]?.handlers.handleFrame(READY)
+    follows[0]?.handlers.handleFailure(502)
+    connection.reconnect()
+    await settle()
+    expect(follows[1]?.input).not.toHaveProperty('hydrateError')
   })
 })

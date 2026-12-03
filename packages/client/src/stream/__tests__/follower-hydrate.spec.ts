@@ -83,9 +83,14 @@ describe('follower hydration outcomes', () => {
   it('reports a throwing snapshot read as failed, not empty', async () => {
     const { hydrated, restored } = setup({
       ...memorySessionLog(),
-      loadSnapshot: () => Promise.reject(new Error('open failed')),
+      loadSnapshot: () =>
+        Promise.reject(Object.assign(new Error('open failed'), { name: 'DataCloneError' })),
     })
-    expect(await hydrated).toEqual({ outcome: EStreamCacheOutcome.Failed, ms: 0 })
+    expect(await hydrated).toEqual({
+      outcome: EStreamCacheOutcome.Failed,
+      ms: 0,
+      reason: 'DataCloneError',
+    })
     expect(restored).toEqual([])
   })
 
@@ -95,7 +100,7 @@ describe('follower hydration outcomes', () => {
       loadSnapshot: async () => savedSnapshot().snapshot,
       readRange: () => Promise.reject(new Error('read failed')),
     })
-    expect(await hydrated).toEqual({ outcome: EStreamCacheOutcome.Failed, ms: 0 })
+    expect(await hydrated).toEqual({ outcome: EStreamCacheOutcome.Failed, ms: 0, reason: 'Error' })
     expect(restored).toEqual([])
   })
 
@@ -106,7 +111,7 @@ describe('follower hydration outcomes', () => {
       loadSnapshot: async () => ({ ...snapshot, viewKey: 'another-fold' }),
       readRange: () => Promise.reject(new Error('read failed')),
     })
-    expect(await hydrated).toEqual({ outcome: EStreamCacheOutcome.Failed, ms: 0 })
+    expect(await hydrated).toEqual({ outcome: EStreamCacheOutcome.Failed, ms: 0, reason: 'Error' })
   })
 
   it('waits up to six seconds and ignores a restore that arrives after timeout', async () => {

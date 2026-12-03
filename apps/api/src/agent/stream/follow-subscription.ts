@@ -77,6 +77,8 @@ export class FollowSubscription implements FollowTarget {
         degraded: this.args.request.degraded,
         skippedEvents: this.args.request.skippedEvents,
         unreadableBase: this.args.request.unreadableBase,
+        writeError: this.args.request.writeError,
+        hydrateError: this.args.request.hydrateError,
         hadCursor: this.args.request.afterSeq !== undefined,
         viewKeyMatch:
           this.args.request.tailViewKey === undefined
