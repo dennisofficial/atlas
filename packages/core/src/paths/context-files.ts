@@ -25,6 +25,22 @@ export const spawnFileOfText = (args: { path: string; text: string }): SpawnFile
   return { path: args.path, base64: btoa(binary) }
 }
 
+const CONTEXT_DIR_REFERENCES = [`$${ATLAS_CONTEXT_DIR_ENV}/`, `\${${ATLAS_CONTEXT_DIR_ENV}}/`]
+
+export function contextRelativePathOf(args: { directory: string; path: string }): ContextFilePath {
+  const directory = args.directory.replace(/\/+$/, '')
+  for (const prefix of [`${directory}/`, ...CONTEXT_DIR_REFERENCES]) {
+    if (args.path.startsWith(prefix)) return { ok: true, path: args.path.slice(prefix.length) }
+  }
+  if (args.path.startsWith('/')) {
+    return {
+      ok: false,
+      reason: `${args.path} is outside $ATLAS_CONTEXT_DIR (${directory}); copy it there first`,
+    }
+  }
+  return { ok: true, path: args.path }
+}
+
 export function contextFilePathOf(args: {
   directory: string
   relativePath: string

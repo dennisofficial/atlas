@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   attachedFilesLineOf,
   contextFilePathOf,
+  contextRelativePathOf,
   SPAWN_FILE_MAX_BYTES,
   SPAWN_FILES_MAX_BYTES,
   SPAWN_FILES_MAX_COUNT,
@@ -74,6 +75,40 @@ describe('contextFilePathOf', () => {
     expect(
       contextFilePathOf({ directory: DIRECTORY, relativePath: `${'a'.repeat(201)}.md` }),
     ).toMatchObject({ ok: false })
+  })
+})
+
+describe('contextRelativePathOf', () => {
+  it('keeps a relative path as it is', () => {
+    expect(contextRelativePathOf({ directory: DIRECTORY, path: 'sections/03-auth.md' })).toEqual({
+      ok: true,
+      path: 'sections/03-auth.md',
+    })
+  })
+
+  it('names an absolute path inside the context folder relative to it', () => {
+    for (const directory of [DIRECTORY, `${DIRECTORY}/`]) {
+      expect(
+        contextRelativePathOf({ directory, path: `${DIRECTORY}/sections/15-redesign-pages.md` }),
+      ).toEqual({ ok: true, path: 'sections/15-redesign-pages.md' })
+    }
+  })
+
+  it('reads the variable the agent wrote out instead of the folder', () => {
+    for (const path of ['$ATLAS_CONTEXT_DIR/plan.md', '${ATLAS_CONTEXT_DIR}/plan.md']) {
+      expect(contextRelativePathOf({ directory: DIRECTORY, path })).toEqual({
+        ok: true,
+        path: 'plan.md',
+      })
+    }
+  })
+
+  it('refuses an absolute path outside the context folder and names the folder', () => {
+    for (const path of ['/etc/hosts', `${DIRECTORY}-other/plan.md`]) {
+      const resolved = contextRelativePathOf({ directory: DIRECTORY, path })
+      expect(resolved).toMatchObject({ ok: false })
+      expect(resolved.ok ? '' : resolved.reason).toContain(DIRECTORY)
+    }
   })
 })
 
