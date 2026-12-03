@@ -67,6 +67,16 @@ describe('the prompt fragment', () => {
     expect(text).not.toContain('\u2014')
   })
 
+  it('shows an example of each way to make an artifact', () => {
+    const text = new ArtifactsFragment().text()
+
+    expect(text).toContain("window.atlas.storage.get('visits')")
+    expect(text).toContain('"build": { "install": "bun install"')
+    expect(text).toContain('"runtime": "worker", "worker": { "main": "_worker/main.js" }')
+    expect(text).toContain('env.STORAGE.get')
+    expect(text).toContain('env.ASSETS.fetch(request)')
+  })
+
   it('applies to a sub-agent prompt as well as the main thread', () => {
     const context = promptContextFor({
       groups: [EPromptGroup.ContextFolder],
