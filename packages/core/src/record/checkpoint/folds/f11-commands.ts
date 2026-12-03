@@ -1,4 +1,8 @@
-import { COMMAND_OUTCOME_EVENT_TYPES, producesOutcome } from '../../command-entries'
+import {
+  closedByUnnamedOutcomeOf,
+  COMMAND_OUTCOME_EVENT_TYPES,
+  producesOutcome,
+} from '../../command-entries'
 import { EInputConsumed, ERewindCause } from '../../event'
 import { commandInputName } from '../../input-events'
 import type { StepInput } from '../types'
@@ -8,10 +12,14 @@ export type ConsumedCommand = { inboxId: number; seq: number; name: string | und
 export type CommandsFold = {
   names: ReadonlyMap<number, string>
   consumed: readonly ConsumedCommand[]
-  unnamedOutcomeSeq: number
+  unnamedOutcomeSeqs: ReadonlyMap<string, number>
 }
 
-export const initial: CommandsFold = { names: new Map(), consumed: [], unnamedOutcomeSeq: 0 }
+export const initial: CommandsFold = {
+  names: new Map(),
+  consumed: [],
+  unnamedOutcomeSeqs: new Map(),
+}
 
 const withName = (fold: CommandsFold, args: { inboxId: number; name: string }): CommandsFold => ({
   ...fold,
@@ -56,14 +64,30 @@ export const step = (fold: CommandsFold, input: StepInput): CommandsFold => {
   if (event.type === 'history-rewound' && event.cause === ERewindCause.QuickStop) return fold
   if (!COMMAND_OUTCOME_EVENT_TYPES.has(event.type)) return fold
   if ('inboxId' in event && event.inboxId !== undefined) return finished(fold, event.inboxId)
+  const unnamedOutcomeSeqs = new Map(fold.unnamedOutcomeSeqs).set(event.type, event.seq)
   return {
     ...fold,
-    unnamedOutcomeSeq: event.seq,
-    consumed: fold.consumed.filter((entry) => entry.seq > event.seq),
+    unnamedOutcomeSeqs,
+    consumed: fold.consumed.filter(
+      (entry) =>
+        !closedByUnnamedOutcomeOf({
+          name: entry.name,
+          seq: entry.seq,
+          unnamedOutcomeSeqs,
+        }),
+    ),
   }
 }
 
 export const unfinishedCommandIdsOfFold = (fold: CommandsFold): readonly number[] =>
   fold.consumed
-    .filter((entry) => entry.seq > fold.unnamedOutcomeSeq && producesOutcome(entry.name))
+    .filter(
+      (entry) =>
+        producesOutcome(entry.name) &&
+        !closedByUnnamedOutcomeOf({
+          name: entry.name,
+          seq: entry.seq,
+          unnamedOutcomeSeqs: fold.unnamedOutcomeSeqs,
+        }),
+    )
     .map((entry) => entry.inboxId)

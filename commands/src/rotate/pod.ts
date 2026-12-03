@@ -66,6 +66,7 @@ export async function rotateNow(args: {
   append(drafts: readonly (EventDraft | RecordBody | PluginEventBody)[]): Promise<void>
   instructions?: string | undefined
   auto?: { percent: number } | undefined
+  inboxId?: number | undefined
   signal?: AbortSignal | undefined
   log?: ((message: string) => void) | undefined
 }): Promise<CommandResult> {
@@ -104,6 +105,7 @@ export async function rotateNow(args: {
       handoff,
       ...(args.instructions === undefined ? {} : { instructions: args.instructions }),
       ...(args.auto === undefined ? {} : { auto: args.auto }),
+      ...(args.inboxId === undefined ? {} : { inboxId: args.inboxId }),
     },
   ])
   args.log?.(`rotated from seq ${fromSeq} through ${head.seq}`)
@@ -120,6 +122,7 @@ export const rotateHandler: CommandHandler<unknown> = async (context) => {
         type: 'rotation-pending',
         agents: context.runningAgents(),
         ...(instructions === undefined ? {} : { instructions }),
+        inboxId: context.inboxId,
       },
     ])
     context.log('the rotation waits for the running sub-agents')
@@ -129,6 +132,7 @@ export const rotateHandler: CommandHandler<unknown> = async (context) => {
     model: context.model,
     visibleEvents: context.visibleEvents,
     append: context.append,
+    inboxId: context.inboxId,
     ...(instructions === undefined ? {} : { instructions }),
     log: context.log,
   })

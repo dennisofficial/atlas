@@ -81,9 +81,14 @@ describe('shownBlockingOf', () => {
     expect(shown?.startedAt).toBe(new Date(REQUESTED).toISOString())
   })
 
-  it('leaves a summarise queued behind a turn to the queued row', () => {
+  it('keeps the strip while the summarise waits behind a turn', () => {
     const status = statusWith([row(ECommandState.Queued)])
-    expect(shownBlockingOf({ requested: accepted, status })).toBeUndefined()
+    expect(shownBlockingOf({ requested: accepted, status })).toEqual({
+      inboxId: INBOX,
+      name: 'summarise',
+      startedAt: CONSUMED,
+      copy: SUMMARISING,
+    })
   })
 
   it('shows another running command as the server reports it', () => {

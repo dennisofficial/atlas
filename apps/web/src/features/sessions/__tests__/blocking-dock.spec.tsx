@@ -42,6 +42,15 @@ const QUEUED_ROW: SessionCommandRow = {
   state: ECommandState.Queued,
 }
 
+const QUEUED_SUMMARISE: BlockingCommand = { ...SUMMARISE, inboxId: 108 }
+
+const QUEUED_SUMMARISE_ROW: SessionCommandRow = {
+  inboxId: 108,
+  name: 'summarise',
+  postedAt: SUMMARISE.startedAt,
+  state: ECommandState.Queued,
+}
+
 const dockWith = (blocking: BlockingCommand | undefined): ReactElement => (
   <BlockingDock blocking={blocking} commands={[RUNNING_ROW, QUEUED_ROW]}>
     <textarea aria-label="composer" />
@@ -66,6 +75,18 @@ describe('BlockingDock', () => {
     expect(document.body.textContent).not.toContain('Summarising…')
     expect(document.body.textContent).toContain('Rewind after this turn')
     expect(document.querySelector('[data-blocking-join]')).not.toBeNull()
+    await act(async () => root.unmount())
+  })
+
+  it('shows one strip for a queued command instead of its queued row', async () => {
+    const root = await mount(
+      <BlockingDock blocking={QUEUED_SUMMARISE} commands={[QUEUED_SUMMARISE_ROW, QUEUED_ROW]}>
+        <textarea aria-label="composer" />
+      </BlockingDock>,
+    )
+    expect(document.querySelector('[aria-label^="Summarising history"]')).not.toBeNull()
+    expect(document.body.textContent).not.toContain('Summarise after this turn')
+    expect(document.body.textContent).toContain('Rewind after this turn')
     await act(async () => root.unmount())
   })
 

@@ -273,12 +273,14 @@ export type EventBody =
       agents: readonly RotationPendingAgent[]
       auto?: { percent: number } | undefined
       instructions?: string | undefined
+      inboxId?: number | undefined
     }
   | {
       type: 'rotated'
       handoff: string
       instructions?: string | undefined
       auto?: { percent: number } | undefined
+      inboxId?: number | undefined
     }
   | {
       type: 'parked'
