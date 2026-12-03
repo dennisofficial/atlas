@@ -70,7 +70,7 @@ export function RewindDialog(props: {
   }
   return (
     <AlertDialog open={pick !== null} onOpenChange={handleOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="data-[size=default]:sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle>Rewind to this message?</AlertDialogTitle>
           <AlertDialogDescription>{REWIND_DIALOG_DESCRIPTION}</AlertDialogDescription>
