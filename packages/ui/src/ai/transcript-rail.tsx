@@ -99,10 +99,10 @@ function RailCard({ index, count, pitch, paneWidth, paneHeight, text }: RailCard
 export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRailProps) {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null)
   const [paneSize, setPaneSize] = useState({ width: 0, height: 0 })
-  const railRef = useRef<HTMLDivElement>(null)
+  const [railNode, setRailNode] = useState<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    const viewport = railRef.current?.parentElement
+    const viewport = railNode?.parentElement
     if (viewport === null || viewport === undefined) return
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]
@@ -113,7 +113,7 @@ export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRa
     const box = viewport.getBoundingClientRect()
     setPaneSize({ width: box.width, height: box.height })
     return () => observer.disconnect()
-  }, [])
+  }, [railNode])
 
   if (marks.length < 2) return null
 
@@ -156,7 +156,7 @@ export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRa
 
     return (
       <div
-        ref={railRef}
+        ref={setRailNode}
         data-slot="transcript-rail"
         data-dense=""
         role="slider"
@@ -214,7 +214,7 @@ export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRa
 
   return (
     <div
-      ref={railRef}
+      ref={setRailNode}
       data-slot="transcript-rail"
       className={cn(
         'absolute top-1/2 left-4 z-20 -translate-y-1/2 flex-col',

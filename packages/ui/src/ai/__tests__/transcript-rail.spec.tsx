@@ -92,6 +92,33 @@ const railClassesOf = (host: HTMLElement): string[] => [
 ]
 
 describe('TranscriptRail', () => {
+  it('measures the pane when the marks arrive after the first render', async () => {
+    const { createRoot } = await import('react-dom/client')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderWith = (marks: typeof MARKS) =>
+      act(async () =>
+        root.render(
+          <div>
+            <TranscriptRail marks={marks} focus={marks.map(() => 0)} onJump={() => undefined} />
+          </div>,
+        ),
+      )
+    try {
+      await renderWith([])
+      await renderWith(MARKS)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(railClassesOf(host)).toContain('flex')
+      expect(railClassesOf(host)).not.toContain('hidden')
+    } finally {
+      await act(async () => root.unmount())
+      host.remove()
+    }
+  })
+
   it('renders nothing for fewer than two marks', async () => {
     const view = await mount({
       marks: [{ key: 'u1', preview: 'Only message', text: 'Only message' }],
