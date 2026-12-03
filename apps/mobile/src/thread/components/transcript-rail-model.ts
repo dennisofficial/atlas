@@ -36,7 +36,7 @@ const clamp = ({ value, min, max }: { value: number; min: number; max: number })
 const promptMarkOf = (row: ThreadRow): PromptMark | undefined => {
   if (row.kind !== ERowKind.Message || row.author !== EMessageAuthor.You) return undefined
   const preview = promptPreviewOf(row.text)
-  return preview === '' ? undefined : { key: row.id, preview }
+  return preview === '' ? undefined : { key: row.id, preview, text: row.text.trim() }
 }
 
 export const railMarksOf = (rows: readonly ThreadRow[]): PromptMark[] =>

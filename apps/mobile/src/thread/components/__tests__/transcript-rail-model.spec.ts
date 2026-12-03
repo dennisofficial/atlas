@@ -61,8 +61,8 @@ describe('railMarksOf', () => {
       you('d', 'second'),
     ])
     expect(marks).toEqual([
-      { key: 'a', preview: 'first question' },
-      { key: 'd', preview: 'second' },
+      { key: 'a', preview: 'first question', text: 'first\n   question' },
+      { key: 'd', preview: 'second', text: 'second' },
     ])
   })
 

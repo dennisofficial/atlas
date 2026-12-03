@@ -1,6 +1,6 @@
 import { EEntryKind, type TranscriptEntry } from './transcript-model'
 
-export type PromptMark = { key: string; preview: string }
+export type PromptMark = { key: string; preview: string; text: string }
 
 export enum EPromptStep {
   Previous = 'previous',
@@ -16,7 +16,7 @@ export function promptMarksOf(entries: readonly TranscriptEntry[]): PromptMark[]
     if (entry.kind !== EEntryKind.OperatorSaid) return []
     const preview = promptPreviewOf(entry.text)
     if (preview === '') return []
-    return [{ key: entry.key, preview }]
+    return [{ key: entry.key, preview, text: entry.text.trim() }]
   })
 }
 

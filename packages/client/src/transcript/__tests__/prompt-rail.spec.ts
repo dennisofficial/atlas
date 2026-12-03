@@ -35,7 +35,7 @@ const model = (key: string): TranscriptEntry => ({
 })
 
 describe('prompt marks', () => {
-  it('keeps only operator messages, as one-line previews', () => {
+  it('keeps only operator messages, as one-line previews and their full text', () => {
     const marks = promptMarksOf([
       operator('a', 'first\n\n  line'),
       model('b'),
@@ -43,8 +43,8 @@ describe('prompt marks', () => {
     ])
 
     expect(marks).toEqual([
-      { key: 'a', preview: 'first line' },
-      { key: 'c', preview: 'second' },
+      { key: 'a', preview: 'first line', text: 'first\n\n  line' },
+      { key: 'c', preview: 'second', text: 'second' },
     ])
   })
 
