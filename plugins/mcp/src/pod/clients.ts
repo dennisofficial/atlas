@@ -202,8 +202,21 @@ export const connectOf = async (args: {
   }
 }
 
+export const releaseClient = async (client: McpTransportClient): Promise<void> => {
+  if (client instanceof StdioClient) {
+    client.detach()
+    return
+  }
+  await client.close().catch(() => undefined)
+}
+
+const grantKeyOf = (entry: LoadedMcpEntry): string =>
+  JSON.stringify([specHashOf(entry), entry.accessToken ?? null])
+
+type HeldClient = { grant: string; opening: Promise<McpTransportClient> }
+
 export class McpClients {
-  private readonly byCtx = new WeakMap<PluginPodContext, Map<string, Promise<McpTransportClient>>>()
+  private readonly byCtx = new WeakMap<PluginPodContext, Map<string, HeldClient>>()
 
   constructor(private readonly args: { timeoutMs?: number | undefined } = {}) {}
 
@@ -211,17 +224,20 @@ export class McpClients {
     entryOf: () => Promise<LoadedMcpEntry>,
     ctx: PluginPodContext,
   ): Promise<McpTransportClient> {
-    const held = this.byCtx.get(ctx) ?? new Map<string, Promise<McpTransportClient>>()
+    const held = this.byCtx.get(ctx) ?? new Map<string, HeldClient>()
     this.byCtx.set(ctx, held)
     const entry = await entryOf()
+    const grant = grantKeyOf(entry)
     const kept = held.get(entry.name)
-    if (kept !== undefined) return await kept
+    if (kept?.grant === grant) return await kept.opening
+    if (kept !== undefined) void kept.opening.then(releaseClient, () => undefined)
     const opening = this.open(ctx, entry)
-    held.set(entry.name, opening)
+    const holding: HeldClient = { grant, opening }
+    held.set(entry.name, holding)
     try {
       return await opening
     } catch (error) {
-      held.delete(entry.name)
+      if (held.get(entry.name) === holding) held.delete(entry.name)
       throw error
     }
   }
