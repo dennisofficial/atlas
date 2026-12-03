@@ -17,6 +17,7 @@ export { type IMarkdownProps, type IRenderDiagramArgs, Markdown } from './markdo
 export type {
   IMdFileArgs,
   IMdImageArgs,
+  IMdMathArgs,
   IMarkdownSources,
 } from './markdown/sources'
 export { Reasoning } from './reasoning'

@@ -8,6 +8,7 @@ export enum EMdBlock {
   Quote = 'quote',
   Rule = 'rule',
   Table = 'table',
+  Math = 'math',
 }
 
 export interface IMdListItem {
@@ -24,3 +25,4 @@ export type MdBlock =
   | { type: EMdBlock.Quote; blocks: MdBlock[] }
   | { type: EMdBlock.Rule }
   | { type: EMdBlock.Table; header: MdSpan[][]; rows: MdSpan[][][] }
+  | { type: EMdBlock.Math; value: string }
