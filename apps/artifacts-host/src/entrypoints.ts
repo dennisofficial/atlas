@@ -31,7 +31,12 @@ export class ArtifactStorage extends WorkerEntrypoint<ArtifactHostEnv, ArtifactS
   }
 
   async get(key: string) {
-    return readData({ bucket: bucketOf(this.env), id: this.ctx.props.subdomain, key })
+    const record = await readData({
+      bucket: bucketOf(this.env),
+      id: this.ctx.props.subdomain,
+      key,
+    })
+    return record === null ? null : record.value
   }
 
   async set(key: string, value: unknown) {
