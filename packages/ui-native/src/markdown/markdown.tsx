@@ -2,6 +2,7 @@ import { memo, type ReactNode, useMemo } from 'react'
 import { View } from 'react-native'
 
 import { ETextTone } from '../text-style'
+import { Text } from '../text'
 import { useTheme } from '../use-theme'
 import { List, Table } from './blocks'
 import { CodeBlock } from './code-block'
@@ -60,6 +61,15 @@ const Block = ({
       />
     )
   }
+  if (block.type === EMdBlock.Math) {
+    const rendered = sources?.math?.({ source: block.value, display: true })
+    if (rendered !== undefined) return <>{rendered}</>
+    return (
+      <Text size={BODY.size} tone={tone} selectable={selectable}>
+        {`$$${block.value}$$`}
+      </Text>
+    )
+  }
   if (block.type === EMdBlock.List) {
     return <List block={block} selectable={selectable} style={style} sources={sources} />
   }
@@ -104,8 +114,16 @@ const Pieces = ({
   sources: IMarkdownSources | undefined
   onCopyCode: CopyCode
 }) =>
-  piecesOf({ blocks, joinProse: selectable }).map((piece, index) =>
-    piece.kind === EMdPiece.Prose ? (
+  piecesOf({ blocks, joinProse: selectable }).map((piece, index) => {
+    if (piece.kind === EMdPiece.Image) {
+      const rendered = sources?.image?.({ source: piece.source, alt: piece.alt })
+      return (
+        <Text key={`image-${index}`} size={BODY.size} tone={tone} selectable={selectable}>
+          {rendered ?? piece.alt}
+        </Text>
+      )
+    }
+    return piece.kind === EMdPiece.Prose ? (
       <ProseRun
         key={`prose-${index}`}
         blocks={piece.blocks}
@@ -123,8 +141,8 @@ const Pieces = ({
         sources={sources}
         onCopyCode={onCopyCode}
       />
-    ),
-  )
+    )
+  })
 
 const MarkdownContent = ({
   value,
