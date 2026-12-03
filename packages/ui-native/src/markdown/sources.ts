@@ -10,8 +10,14 @@ export interface IMdFileArgs {
   children: ReactNode
 }
 
+export interface IMdMathArgs {
+  source: string
+  display: boolean
+}
+
 export interface IMarkdownSources {
   isCaptured?: (source: string) => boolean
   image?: (args: IMdImageArgs) => ReactNode
+  math?: (args: IMdMathArgs) => ReactNode
   file?: (args: IMdFileArgs) => ReactNode
 }

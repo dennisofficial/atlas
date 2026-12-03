@@ -1,5 +1,6 @@
 const path = require('node:path')
 const { getPostHogExpoConfig } = require('posthog-react-native/metro')
+const { resolveMathJax } = require('./mathjax-resolver')
 
 const config = getPostHogExpoConfig(__dirname)
 
@@ -15,5 +16,7 @@ for (const name of duplicated) {
     require.resolve(`${name}/package.json`, { paths: [__dirname] }),
   )
 }
+
+config.resolver.resolveRequest = resolveMathJax
 
 module.exports = config
