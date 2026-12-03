@@ -2,6 +2,7 @@ import type { BootView } from '@dltech/atlas-client/session'
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
 import { space } from '@dltech/atlas-ui/tokens'
 import { type ReactElement, useCallback, useMemo, useRef } from 'react'
+import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/index'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { FlatList, type ListRenderItem, Platform, StyleSheet, View } from 'react-native'
 
@@ -10,6 +11,7 @@ import type { RowResume } from '../stopped-line'
 import type { SessionNameOf, ThreadRow } from '../rows'
 import { listBottomPaddingOf, nativeBottomInsetOf } from '../../layout/transcript-inset'
 import { useKeyboard } from '../../layout/use-keyboard'
+import { usesGlassHeader } from '../../navigation/glass-header'
 import type { AgentLinks } from '../session/agent-links'
 import type { BackgroundWait } from '../session/background-wait'
 import { BackgroundWaitRow } from './background-wait-row'
@@ -93,6 +95,8 @@ export const Transcript = ({
   const listRef = useRef<FlatList<ThreadRow>>(null)
   const keyboardVisible = useKeyboard().inset > 0
   const safeArea = useSafeAreaInsets()
+  const headerHeight = useHeaderHeight()
+  const railTopInset = usesGlassHeader() ? headerHeight : 0
   const nativeBottom = nativeBottomInsetOf({ platform: Platform.OS, safeBottom: safeArea.bottom })
   const {
     scrollToEndVisible,
@@ -124,6 +128,8 @@ export const Transcript = ({
     allRows: foldedRows,
     marks: railMarks,
     listRef,
+    topInset: railTopInset,
+    bottomInset,
     detachTail: handleDetachTail,
     revealRow,
     onRevealMark,

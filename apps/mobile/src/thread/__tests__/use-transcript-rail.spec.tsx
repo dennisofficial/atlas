@@ -1,6 +1,7 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { act } from 'react'
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
 
@@ -72,6 +73,8 @@ const mountRail = async (
     allRows,
     marks: railRowMarksOf(allRows),
     listRef,
+    topInset: 0,
+    bottomInset: 0,
     detachTail: () => {
       detaches.push(true)
     },
@@ -139,7 +142,7 @@ describe('useTranscriptRail jump', () => {
 
     await mounted.run(() => mounted.hook().railProps.onJump({ key: 'r2' }))
 
-    expect(mounted.scrolls).toEqual([{ index: 2, viewPosition: 0, animated: true }])
+    expect(mounted.scrolls).toEqual([{ index: 2, viewPosition: 0.5, animated: true }])
     expect(mounted.detaches).toHaveLength(1)
     expect(mounted.reveals).toEqual([])
     await mounted.unmount()
@@ -155,7 +158,7 @@ describe('useTranscriptRail jump', () => {
 
     await mounted.update({ scrollRows: rowsOf(['r1', 'r2', 'r3', 'r4', 'r5']) })
 
-    expect(mounted.scrolls).toEqual([{ index: 0, viewPosition: 0, animated: true }])
+    expect(mounted.scrolls).toEqual([{ index: 0, viewPosition: 0.5, animated: true }])
     await mounted.unmount()
   })
 
@@ -194,14 +197,14 @@ describe('useTranscriptRail failed jump', () => {
     const mounted = await mountRail({}, { failFromIndex: 4 })
 
     await mounted.run(() => mounted.hook().railProps.onJump({ key: 'r4' }))
-    expect(mounted.scrolls).toEqual([{ index: 4, viewPosition: 0, animated: true }])
-    expect(mounted.offsets).toEqual([{ offset: 160, animated: false }])
+    expect(mounted.scrolls).toEqual([{ index: 4, viewPosition: 0.5, animated: true }])
+    expect(mounted.offsets).toEqual([{ offset: 180, animated: false }])
 
     await mounted.settle()
 
     expect(mounted.scrolls).toEqual([
-      { index: 4, viewPosition: 0, animated: true },
-      { index: 4, viewPosition: 0, animated: true },
+      { index: 4, viewPosition: 0.5, animated: true },
+      { index: 4, viewPosition: 0.5, animated: true },
     ])
     expect(mounted.offsets).toHaveLength(1)
     await mounted.unmount()
@@ -241,7 +244,7 @@ describe('useTranscriptRail release', () => {
 
     await mounted.update({ scrollRows: rowsOf(['p0', 'r4', 'r5']) })
 
-    expect(mounted.scrolls).toEqual([{ index: 0, viewPosition: 0, animated: true }])
+    expect(mounted.scrolls).toEqual([{ index: 0, viewPosition: 0.5, animated: true }])
     await mounted.unmount()
   })
 
@@ -256,7 +259,34 @@ describe('useTranscriptRail release', () => {
     await mounted.run(() => mounted.hook().railProps.onJump({ key: 'r3' }))
 
     expect(loaded).toEqual([])
-    expect(mounted.scrolls).toEqual([{ index: 3, viewPosition: 0, animated: true }])
+    expect(mounted.scrolls).toEqual([{ index: 3, viewPosition: 0.5, animated: true }])
+    await mounted.unmount()
+  })
+})
+
+describe('useTranscriptRail centring', () => {
+  it('tops a row taller than the viewport and centres one that fits', async () => {
+    const mounted = await mountRail()
+    const scroll = (height: number) =>
+      ({
+        nativeEvent: { layoutMeasurement: { height } },
+      }) as unknown as NativeSyntheticEvent<NativeScrollEvent>
+    const layout = (id: string, height: number) =>
+      mounted.hook().handleItemLayout({ id, event: { nativeEvent: { layout: { height } } } })
+
+    await mounted.run(() => mounted.hook().handleScroll(scroll(600)))
+    await mounted.run(() => {
+      layout('r1', 1200)
+      layout('r3', 200)
+    })
+
+    await mounted.run(() => mounted.hook().railProps.onJump({ key: 'r1' }))
+    await mounted.run(() => mounted.hook().railProps.onJump({ key: 'r3' }))
+
+    expect(mounted.scrolls).toEqual([
+      { index: 1, viewPosition: 0, animated: true },
+      { index: 3, viewPosition: 0.5, animated: true },
+    ])
     await mounted.unmount()
   })
 })

@@ -21,11 +21,13 @@ export const RAIL_PREVIEW_HEIGHT_SHARE = 0.4
 export const RAIL_FALLBACK_ROW_HEIGHT = 72
 export const RAIL_SCROLL_RETRY_LIMIT = 3
 export const RAIL_SCROLL_RETRY_MS = 60
-export const RAIL_ANCHOR_SHARE = 1 / 3
+export const RAIL_ANCHOR_SHARE = 1 / 2
 
 export type RailTick = { mark: RailPromptMark; offset: number; position: number }
 
 export type RailSpan = { offsets: number[]; total: number }
+
+export type RailBand = { top: number; bottom: number }
 
 export type RailScrollFailure = { index: number; averageItemLength: number }
 
@@ -126,25 +128,43 @@ export const railWindowTopOf = (args: {
   return index <= 0 ? 0 : (args.spans.offsets[index] ?? 0)
 }
 
-const railSpanOf = (height: number): number =>
-  Math.max(0, height - 2 * RAIL_EDGE_INSET - RAIL_TICK_HEIGHT)
+export const railBandOf = (args: {
+  height: number
+  topInset: number
+  bottomInset: number
+}): RailBand => {
+  const top = clamp({ value: args.topInset, min: 0, max: args.height })
+  return {
+    top,
+    bottom: clamp({
+      value: Math.max(top, args.height - args.bottomInset),
+      min: 0,
+      max: args.height,
+    }),
+  }
+}
 
-export const railTickTopOf = ({ position, height }: { position: number; height: number }): number =>
-  RAIL_EDGE_INSET + clamp({ value: position, min: 0, max: 1 }) * railSpanOf(height)
+const railSpanOf = (band: RailBand): number =>
+  Math.max(0, band.bottom - band.top - 2 * RAIL_EDGE_INSET - RAIL_TICK_HEIGHT)
 
-export const railPositionOfY = ({ y, height }: { y: number; height: number }): number => {
-  const span = railSpanOf(height)
+export const railTickTopOf = (args: { position: number; band: RailBand }): number =>
+  args.band.top +
+  RAIL_EDGE_INSET +
+  clamp({ value: args.position, min: 0, max: 1 }) * railSpanOf(args.band)
+
+export const railPositionOfY = (args: { y: number; band: RailBand }): number => {
+  const span = railSpanOf(args.band)
   if (span <= 0) return 0
-  return clamp({ value: (y - RAIL_EDGE_INSET) / span, min: 0, max: 1 })
+  return clamp({ value: (args.y - args.band.top - RAIL_EDGE_INSET) / span, min: 0, max: 1 })
 }
 
 export const nearestRailIndex = (args: {
   positions: readonly number[]
   y: number
-  height: number
+  band: RailBand
 }): number | undefined => {
   if (args.positions.length === 0) return undefined
-  const target = railPositionOfY({ y: args.y, height: args.height })
+  const target = railPositionOfY({ y: args.y, band: args.band })
   let nearest = 0
   for (let index = 1; index < args.positions.length; index += 1) {
     const distance = Math.abs((args.positions[index] ?? 0) - target)
@@ -168,28 +188,57 @@ export const railFocusOf = (args: {
 
 export const railPreviewSizeOf = (args: {
   width: number
-  height: number
+  band: RailBand
 }): {
   width: number
   maxHeight: number
 } => ({
   width: Math.round(args.width * RAIL_PREVIEW_WIDTH_SHARE),
-  maxHeight: Math.round(args.height * RAIL_PREVIEW_HEIGHT_SHARE),
+  maxHeight: Math.round(Math.max(0, args.band.bottom - args.band.top) * RAIL_PREVIEW_HEIGHT_SHARE),
 })
 
-export const previewTopOf = (args: { y: number; height: number; cardHeight: number }): number => {
-  const max = Math.max(RAIL_EDGE_INSET, args.height - args.cardHeight - RAIL_EDGE_INSET)
-  return clamp({ value: args.y - args.cardHeight / 2, min: RAIL_EDGE_INSET, max })
+export const previewTopOf = (args: { y: number; band: RailBand; cardHeight: number }): number => {
+  const min = args.band.top + RAIL_EDGE_INSET
+  const max = Math.max(min, args.band.bottom - args.cardHeight - RAIL_EDGE_INSET)
+  return clamp({ value: args.y - args.cardHeight / 2, min, max })
+}
+
+export const railViewPositionOf = (args: {
+  rowHeight: number | undefined
+  viewportHeight: number
+}): number =>
+  args.rowHeight !== undefined && args.viewportHeight > 0 && args.rowHeight > args.viewportHeight
+    ? 0
+    : 0.5
+
+export const railScrollOffsetOf = (args: {
+  index: number
+  rowHeight: number
+  viewportHeight: number
+}): number => {
+  const viewPosition = railViewPositionOf({
+    rowHeight: args.rowHeight,
+    viewportHeight: args.viewportHeight,
+  })
+  return Math.max(
+    0,
+    Math.round(args.rowHeight * args.index + viewPosition * (args.rowHeight - args.viewportHeight)),
+  )
 }
 
 export const railScrollRetryOf = (args: {
   failure: RailScrollFailure
   attempt: number
+  viewportHeight: number
 }): RailScrollRetry | null => {
   if (args.attempt >= RAIL_SCROLL_RETRY_LIMIT) return null
   return {
     index: args.failure.index,
-    offset: Math.round(args.failure.averageItemLength * args.failure.index),
+    offset: railScrollOffsetOf({
+      index: args.failure.index,
+      rowHeight: args.failure.averageItemLength,
+      viewportHeight: args.viewportHeight,
+    }),
     attempt: args.attempt + 1,
   }
 }

@@ -20,6 +20,7 @@ import {
   nearestRailIndex,
   RAIL_HIDE_MS,
   RAIL_HIT_WIDTH,
+  railBandOf,
   railFocusOf,
   RAIL_VIEWPORT_PUBLISH_MS,
   railSpansOf,
@@ -45,6 +46,8 @@ export const TranscriptRail = ({
   rows,
   marks,
   windowFirstId,
+  topInset,
+  bottomInset,
   handle,
   onJump,
   onVisibleChange,
@@ -52,6 +55,8 @@ export const TranscriptRail = ({
   rows: readonly ThreadRow[]
   marks: readonly RailPromptMark[]
   windowFirstId: string | undefined
+  topInset: number
+  bottomInset: number
   handle: RefObject<TranscriptRailHandle | null>
   onJump: (args: { key: string }) => void
   onVisibleChange: (visible: boolean) => void
@@ -153,6 +158,10 @@ export const TranscriptRail = ({
 
   const spans = useMemo(() => railSpansOf({ rows, heights: heights.current }), [rows, measured])
   const ticks = useMemo(() => railTicksOf({ marks, rows, spans }), [marks, rows, spans])
+  const band = useMemo(
+    () => railBandOf({ height: railHeight, topInset, bottomInset }),
+    [bottomInset, railHeight, topInset],
+  )
   const windowTop = useMemo(
     () => railWindowTopOf({ rows, spans, rowId: windowFirstId }),
     [rows, spans, windowFirstId],
@@ -182,7 +191,7 @@ export const TranscriptRail = ({
       const index = nearestRailIndex({
         positions: ticks.map((tick) => tick.position),
         y,
-        height: railHeight,
+        band,
       })
       if (index === undefined) return
       const changed = scrubIndex.current !== index
@@ -190,7 +199,7 @@ export const TranscriptRail = ({
       setScrub({ index, y })
       if (changed) void Haptics.selectionAsync().catch(() => undefined)
     },
-    [railHeight, ticks],
+    [band, ticks],
   )
 
   const gesture = useMemo(
@@ -236,7 +245,7 @@ export const TranscriptRail = ({
           activeIndex={scrub === null ? null : scrub.index}
           scrubY={scrub === null ? null : scrub.y}
           railWidth={railWidth}
-          railHeight={railHeight}
+          band={band}
           focus={focus}
         />
       </Animated.View>

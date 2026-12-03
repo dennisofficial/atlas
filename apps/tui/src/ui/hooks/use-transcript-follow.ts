@@ -2,6 +2,7 @@ import type { ScrollBoxRenderable } from '@opentui/core'
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 
 import { isPinnedToBottom } from '../scroll-position'
+import { jumpOffsetOf } from '../jump-offset'
 import { observeScroll } from '../scroll-signal'
 import { peekAbove, type PeekCandidate } from '../transcript-peek'
 import { applyTranscriptViewport, resetTranscriptViewport } from '../transcript-viewport-store'
@@ -134,11 +135,25 @@ export function useTranscriptFollow(
       if (!child) {
         const offset = offsetOfKey.current?.(key)
         if (offset === null || offset === undefined) return false
-        box.scrollTo(Math.max(0, offset))
+        box.scrollTo(
+          jumpOffsetOf({
+            top: offset,
+            height: 0,
+            viewportHeight: box.viewport.height,
+            scrollHeight: box.scrollHeight,
+          }),
+        )
         evaluate()
         return true
       }
-      box.scrollTo(Math.max(0, box.scrollTop + (child.y - box.viewport.y)))
+      box.scrollTo(
+        jumpOffsetOf({
+          top: box.scrollTop + (child.y - box.viewport.y),
+          height: child.height,
+          viewportHeight: box.viewport.height,
+          scrollHeight: box.scrollHeight,
+        }),
+      )
       evaluate()
       return true
     },

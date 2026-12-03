@@ -56,14 +56,15 @@ export function railFocusOf(params: {
 export function steppedMarkKey(params: {
   marks: readonly PromptMark[]
   offsets: readonly number[]
-  viewTop: number
+  ends: readonly number[]
+  anchor: number
   step: EPromptStep
 }): string | undefined {
-  const { marks, offsets, viewTop, step } = params
+  const { marks, offsets, ends, anchor, step } = params
   if (step === EPromptStep.Previous) {
-    const index = offsets.findLastIndex((offset) => offset < viewTop)
+    const index = ends.findLastIndex((end) => end <= anchor)
     return index < 0 ? undefined : marks[index]?.key
   }
-  const index = offsets.findIndex((offset) => offset > viewTop)
+  const index = offsets.findIndex((offset) => offset > anchor)
   return index < 0 ? undefined : marks[index]?.key
 }
