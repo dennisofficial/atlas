@@ -13,10 +13,16 @@ export const RAIL_VIEWPORT_PUBLISH_MS = 120
 export const RAIL_PREVIEW_WIDTH = 240
 export const RAIL_PREVIEW_HEIGHT = 84
 export const RAIL_FALLBACK_ROW_HEIGHT = 72
+export const RAIL_SCROLL_RETRY_LIMIT = 3
+export const RAIL_SCROLL_RETRY_MS = 60
 
 export type RailTick = { mark: PromptMark; offset: number; position: number }
 
 export type RailSpan = { offsets: number[]; total: number }
+
+export type RailScrollFailure = { index: number; averageItemLength: number }
+
+export type RailScrollRetry = { index: number; offset: number; attempt: number }
 
 const clamp = ({ value, min, max }: { value: number; min: number; max: number }): number =>
   Math.min(Math.max(value, min), max)
@@ -116,4 +122,16 @@ export const marksInViewOf = (args: {
 export const previewTopOf = (args: { y: number; height: number; cardHeight: number }): number => {
   const max = Math.max(RAIL_EDGE_INSET, args.height - args.cardHeight - RAIL_EDGE_INSET)
   return clamp({ value: args.y - args.cardHeight / 2, min: RAIL_EDGE_INSET, max })
+}
+
+export const railScrollRetryOf = (args: {
+  failure: RailScrollFailure
+  attempt: number
+}): RailScrollRetry | null => {
+  if (args.attempt >= RAIL_SCROLL_RETRY_LIMIT) return null
+  return {
+    index: args.failure.index,
+    offset: Math.round(args.failure.averageItemLength * args.failure.index),
+    attempt: args.attempt + 1,
+  }
 }

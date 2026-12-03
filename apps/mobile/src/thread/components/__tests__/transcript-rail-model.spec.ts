@@ -7,8 +7,10 @@ import {
   previewTopOf,
   RAIL_EDGE_INSET,
   RAIL_FALLBACK_ROW_HEIGHT,
+  RAIL_SCROLL_RETRY_LIMIT,
   RAIL_TICK_HEIGHT,
   railMarksOf,
+  railScrollRetryOf,
   railSpansOf,
   railTickTopOf,
   railPositionOfY,
@@ -204,5 +206,35 @@ describe('previewTopOf', () => {
     expect(previewTopOf({ y: RAIL_HEIGHT, height: RAIL_HEIGHT, cardHeight: 80 })).toBe(
       RAIL_HEIGHT - 80 - RAIL_EDGE_INSET,
     )
+  })
+})
+
+describe('railScrollRetryOf', () => {
+  const failure = { index: 40, averageItemLength: 72.4 }
+
+  it('scrolls to the estimated offset and counts the attempt', () => {
+    expect(railScrollRetryOf({ failure, attempt: 0 })).toEqual({
+      index: 40,
+      offset: 2896,
+      attempt: 1,
+    })
+    expect(railScrollRetryOf({ failure, attempt: 1 })).toEqual({
+      index: 40,
+      offset: 2896,
+      attempt: 2,
+    })
+  })
+
+  it('gives up after the retry limit', () => {
+    expect(railScrollRetryOf({ failure, attempt: RAIL_SCROLL_RETRY_LIMIT })).toBeNull()
+    expect(railScrollRetryOf({ failure, attempt: RAIL_SCROLL_RETRY_LIMIT + 4 })).toBeNull()
+  })
+
+  it('estimates nothing before any row measured', () => {
+    expect(railScrollRetryOf({ failure: { index: 6, averageItemLength: 0 }, attempt: 0 })).toEqual({
+      index: 6,
+      offset: 0,
+      attempt: 1,
+    })
   })
 })

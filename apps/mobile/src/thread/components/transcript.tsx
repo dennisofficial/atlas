@@ -215,6 +215,7 @@ export const Transcript = ({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={!rail.visible}
         onScroll={rail.handleScroll}
+        onScrollToIndexFailed={rail.handleScrollToIndexFailed}
         onScrollBeginDrag={rail.handleScrollBeginDrag}
         onScrollEndDrag={handleScrollEndDrag}
         onMomentumScrollBegin={rail.handleMomentumScrollBegin}

@@ -29,18 +29,35 @@ const rowsOf = (ids: readonly string[]): ThreadRow[] => ids.map(messageOf)
 
 type RailArgs = Parameters<typeof useTranscriptRail>[0]
 type ScrollArgs = Parameters<NonNullable<RailArgs['listRef']['current']>['scrollToIndex']>[0]
+type OffsetArgs = Parameters<NonNullable<RailArgs['listRef']['current']>['scrollToOffset']>[0]
+
+type TFailHandler = (failure: { index: number; averageItemLength: number }) => void
 
 const NOOP = () => undefined
 
-const mountRail = async (overrides: Partial<RailArgs> = {}) => {
+const mountRail = async (
+  overrides: Partial<RailArgs> = {},
+  jumps: { failFromIndex?: number; alwaysFail?: boolean } = {},
+) => {
   const { createRoot } = await import('react-dom/client')
   const scrolls: ScrollArgs[] = []
+  const offsets: OffsetArgs[] = []
   const detaches: boolean[] = []
   const reveals: string[] = []
+  const failed: { handler: TFailHandler | null } = { handler: null }
   const listRef: RailArgs['listRef'] = {
     current: {
       scrollToIndex: (args) => {
         scrolls.push(args)
+        const unmeasured =
+          jumps.failFromIndex !== undefined &&
+          args.index >= jumps.failFromIndex &&
+          offsets.length === 0
+        if (jumps.alwaysFail === true || unmeasured)
+          failed.handler?.({ index: args.index, averageItemLength: 40 })
+      },
+      scrollToOffset: (args) => {
+        offsets.push(args)
       },
     },
   }
@@ -63,6 +80,7 @@ const mountRail = async (overrides: Partial<RailArgs> = {}) => {
 
   const Probe = () => {
     rail = useTranscriptRail(props)
+    failed.handler = rail.handleScrollToIndexFailed
     return null
   }
 
@@ -86,10 +104,16 @@ const mountRail = async (overrides: Partial<RailArgs> = {}) => {
 
   return {
     scrolls,
+    offsets,
     detaches,
     reveals,
     hook,
     run,
+    settle: async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 400))
+      })
+    },
     update: async (patch: Partial<RailArgs>) => {
       Object.assign(props, patch)
       await commit()
@@ -154,6 +178,36 @@ describe('useTranscriptRail visibility', () => {
 
     await mounted.run(() => mounted.hook().railProps.onVisibleChange(false))
     expect(mounted.hook().visible).toBe(false)
+    await mounted.unmount()
+  })
+})
+
+describe('useTranscriptRail failed jump', () => {
+  it('scrolls to the estimated offset, then lands the jump on the retry', async () => {
+    const mounted = await mountRail({}, { failFromIndex: 4 })
+
+    await mounted.run(() => mounted.hook().railProps.onJump({ key: 'r4' }))
+    expect(mounted.scrolls).toEqual([{ index: 4, viewPosition: 0, animated: true }])
+    expect(mounted.offsets).toEqual([{ offset: 160, animated: false }])
+
+    await mounted.settle()
+
+    expect(mounted.scrolls).toEqual([
+      { index: 4, viewPosition: 0, animated: true },
+      { index: 4, viewPosition: 0, animated: true },
+    ])
+    expect(mounted.offsets).toHaveLength(1)
+    await mounted.unmount()
+  })
+
+  it('stops retrying a jump the list never measures', async () => {
+    const mounted = await mountRail({}, { alwaysFail: true })
+
+    await mounted.run(() => mounted.hook().railProps.onJump({ key: 'r4' }))
+    await mounted.settle()
+
+    expect(mounted.scrolls).toHaveLength(4)
+    expect(mounted.offsets).toHaveLength(3)
     await mounted.unmount()
   })
 })

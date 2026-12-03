@@ -8,12 +8,21 @@ import type {
 
 import type { ThreadRow } from '../rows'
 import type { TranscriptRailHandle } from './transcript-rail'
+import {
+  RAIL_SCROLL_RETRY_MS,
+  type RailScrollFailure,
+  railScrollRetryOf,
+} from './transcript-rail-model'
 
 type TScrollEvent = NativeSyntheticEvent<NativeScrollEvent>
 
 type TScrollHandler = (event: TScrollEvent) => void
 
-type TRailList = { current: Pick<FlatList<ThreadRow>, 'scrollToIndex'> | null }
+type TRailList = {
+  current: Pick<FlatList<ThreadRow>, 'scrollToIndex' | 'scrollToOffset'> | null
+}
+
+type TJump = { index: number; attempt: number }
 
 export const useTranscriptRail = ({
   scrollRows,
@@ -37,14 +46,24 @@ export const useTranscriptRail = ({
   const railRef = useRef<TranscriptRailHandle | null>(null)
   const [visible, setVisible] = useState(false)
   const [pendingKey, setPendingKey] = useState<string | null>(null)
+  const jump = useRef<TJump | null>(null)
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     if (pendingKey === null) return
     const index = scrollRows.findIndex((row) => row.id === pendingKey)
     if (index < 0) return
     setPendingKey(null)
+    jump.current = { index, attempt: 0 }
     listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: true })
   }, [listRef, pendingKey, scrollRows])
+
+  useEffect(
+    () => () => {
+      if (retryTimer.current !== null) clearTimeout(retryTimer.current)
+    },
+    [],
+  )
 
   const handleJump = useCallback(
     (args: { key: string }) => {
@@ -54,6 +73,26 @@ export const useTranscriptRail = ({
       revealRow(args.key)
     },
     [detachTail, revealRow, scrollRows],
+  )
+
+  const handleScrollToIndexFailed = useCallback(
+    (failure: RailScrollFailure) => {
+      const attempt = jump.current?.index === failure.index ? jump.current.attempt : 0
+      const retry = railScrollRetryOf({ failure, attempt })
+      if (retry === null) {
+        jump.current = null
+        return
+      }
+      jump.current = { index: retry.index, attempt: retry.attempt }
+      if (retry.offset > 0)
+        listRef.current?.scrollToOffset({ offset: retry.offset, animated: false })
+      if (retryTimer.current !== null) clearTimeout(retryTimer.current)
+      retryTimer.current = setTimeout(() => {
+        retryTimer.current = null
+        listRef.current?.scrollToIndex({ index: retry.index, viewPosition: 0, animated: true })
+      }, RAIL_SCROLL_RETRY_MS)
+    },
+    [listRef],
   )
 
   const handleItemLayout = useCallback((args: { id: string; event: LayoutChangeEvent }) => {
@@ -90,6 +129,7 @@ export const useTranscriptRail = ({
     handleScrollBeginDrag,
     handleMomentumScrollBegin,
     handleItemLayout,
+    handleScrollToIndexFailed,
     railProps: {
       rows: markRows,
       windowFirstId: scrollRows[0]?.id,
