@@ -80,12 +80,37 @@ const mount = async () => {
 }
 
 describe('Chat rail', () => {
-  it('reports the item ids inside the viewport', async () => {
+  it('reports each mark offset from the start of the list', async () => {
     const view = await mount()
     try {
+      const offsets = view.rail()?.offsetsOf(['0', '4', 'gone'])
+      expect(offsets?.slice(0, 2)).toEqual([80, 400])
+      expect(offsets?.[2]).toBe(0)
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('moves the reading anchor with the scroll offset', async () => {
+    const view = await mount()
+    try {
+      const before = view.rail()?.anchor ?? 0
       await view.scrollTo(160)
-      expect(view.rail()?.visibleIds).toContain('4')
-      expect(view.rail()?.visibleIds).not.toContain('19')
+      expect((view.rail()?.anchor ?? 0) - before).toBe(160)
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('holds the anchor while the reader stays inside one fade step', async () => {
+    const view = await mount()
+    try {
+      view.rail()?.offsetsOf(['0', '4', '8'])
+      const before = view.rail()?.anchor ?? 0
+      await view.scrollTo(4)
+      expect(view.rail()?.anchor).toBe(before)
+      await view.scrollTo(40)
+      expect((view.rail()?.anchor ?? 0) - before).toBe(40)
     } finally {
       await view.done()
     }
