@@ -15,10 +15,10 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import type { ThreadRow } from '../row-types'
 import type { TScrollMetrics } from '../tail-follow'
 import {
-  marksInViewOf,
   nearestRailIndex,
   RAIL_HIDE_MS,
   RAIL_HIT_WIDTH,
+  railFocusOf,
   RAIL_VIEWPORT_PUBLISH_MS,
   railSpansOf,
   railTicksOf,
@@ -153,9 +153,9 @@ export const TranscriptRail = ({
     [rows, spans, windowFirstId],
   )
 
-  const inView = useMemo(
+  const focus = useMemo(
     () =>
-      marksInViewOf({
+      railFocusOf({
         offsets: ticks.map((tick) => tick.offset),
         viewTop: windowTop + viewport.top,
         viewportHeight: viewport.height,
@@ -229,7 +229,7 @@ export const TranscriptRail = ({
           activeIndex={scrub === null ? null : scrub.index}
           scrubY={scrub === null ? null : scrub.y}
           railHeight={railHeight}
-          inView={inView}
+          focus={focus}
         />
       </Animated.View>
       <GestureDetector gesture={gesture}>

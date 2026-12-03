@@ -15,20 +15,22 @@ import {
   railTickTopOf,
 } from './transcript-rail-model'
 
-const TICK_ALPHA = 0.32
+const TICK_REST_ALPHA = 0.32
+
+const tickAlphaOf = (focus: number): number => TICK_REST_ALPHA + (1 - TICK_REST_ALPHA) * focus
 
 export const TranscriptRailTicks = ({
   ticks,
   activeIndex,
   scrubY,
   railHeight,
-  inView,
+  focus,
 }: {
   ticks: readonly RailTick[]
   activeIndex: number | null
   scrubY: number | null
   railHeight: number
-  inView: readonly boolean[]
+  focus: readonly number[]
 }) => {
   const theme = useTheme()
   const scrubbed = activeIndex === null ? undefined : ticks[activeIndex]?.mark
@@ -37,6 +39,7 @@ export const TranscriptRailTicks = ({
       {ticks.map((tick, index) => {
         const active = activeIndex === index
         const height = active ? RAIL_TICK_SCRUB_HEIGHT : RAIL_TICK_HEIGHT
+        const lit = active ? 1 : tickAlphaOf(focus[index] ?? 0)
         return (
           <View
             key={tick.mark.key}
@@ -48,10 +51,7 @@ export const TranscriptRailTicks = ({
                   (height - RAIL_TICK_HEIGHT) / 2,
                 width: active ? RAIL_TICK_SCRUB_WIDTH : RAIL_TICK_WIDTH,
                 height,
-                backgroundColor:
-                  active || inView[index] === true
-                    ? theme.foreground
-                    : withAlpha({ color: theme.foreground, alpha: TICK_ALPHA }),
+                backgroundColor: withAlpha({ color: theme.foreground, alpha: lit }),
               },
             ]}
           />

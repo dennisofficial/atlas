@@ -1,4 +1,9 @@
-import { type PromptMark, promptPreviewOf, railPositionsOf } from '@dltech/atlas-client/transcript'
+import {
+  type PromptMark,
+  promptPreviewOf,
+  railFocusOf as railFocusAround,
+  railPositionsOf,
+} from '@dltech/atlas-client/transcript'
 
 import { EMessageAuthor, ERowKind, type ThreadRow } from '../row-types'
 
@@ -15,6 +20,7 @@ export const RAIL_PREVIEW_HEIGHT = 84
 export const RAIL_FALLBACK_ROW_HEIGHT = 72
 export const RAIL_SCROLL_RETRY_LIMIT = 3
 export const RAIL_SCROLL_RETRY_MS = 60
+export const RAIL_ANCHOR_SHARE = 1 / 3
 
 export type RailTick = { mark: PromptMark; offset: number; position: number }
 
@@ -110,14 +116,18 @@ export const nearestRailIndex = (args: {
   return nearest
 }
 
-export const marksInViewOf = (args: {
+export const railAnchorOf = (args: { viewTop: number; viewportHeight: number }): number =>
+  args.viewTop + args.viewportHeight * RAIL_ANCHOR_SHARE
+
+export const railFocusOf = (args: {
   offsets: readonly number[]
   viewTop: number
   viewportHeight: number
-}): boolean[] =>
-  args.offsets.map(
-    (offset) => offset >= args.viewTop && offset <= args.viewTop + args.viewportHeight,
-  )
+}): number[] =>
+  railFocusAround({
+    offsets: args.offsets,
+    anchor: railAnchorOf({ viewTop: args.viewTop, viewportHeight: args.viewportHeight }),
+  })
 
 export const previewTopOf = (args: { y: number; height: number; cardHeight: number }): number => {
   const max = Math.max(RAIL_EDGE_INSET, args.height - args.cardHeight - RAIL_EDGE_INSET)
