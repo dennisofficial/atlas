@@ -1,16 +1,21 @@
 import type { HostTimers } from '@dltech/atlas-host'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
+import type { PromptMark } from '@dltech/atlas-core'
 import type { SessionChange, SessionViewOutput, StreamServerMessage } from '@dltech/atlas-protocol'
 
 import { EChangeScope, scopeOfChange } from './change-scope'
+import { promptsFrameOf } from './prompts-frame'
 import { viewFrameOf } from './view-frame'
 
 export const VIEW_COALESCE_MS = 250
 
-export type ViewReader = (args: {
-  sessionId: string
-  threadId: string
-}) => Promise<SessionViewOutput>
+export type SessionViewPart = {
+  at: number
+  view: SessionViewOutput
+  prompts: readonly PromptMark[]
+}
+
+export type ViewReader = (args: { sessionId: string; threadId: string }) => Promise<SessionViewPart>
 
 export type ViewWatcher = {
   readonly id: string
@@ -20,10 +25,12 @@ export type ViewWatcher = {
   send(message: StreamServerMessage): void
 }
 
+type Delivered = { view?: string | undefined; prompts?: string | undefined }
+
 type Entry = {
   threadId: string
-  watchers: Map<ViewWatcher, string | undefined>
-  last: SessionViewOutput | undefined
+  watchers: Map<ViewWatcher, Delivered>
+  last: SessionViewPart | undefined
   running: boolean
   dirty: boolean
   lastRunAt: number | undefined
@@ -39,6 +46,7 @@ export class SessionViews {
       timers: HostTimers
       log: LogPort | undefined
       onLiveness?: (args: { sessionId: string; live: boolean }) => void
+      onEmpty?: (sessionId: string) => void
     },
   ) {}
 
@@ -47,12 +55,12 @@ export class SessionViews {
     if (threadId === undefined) return
     const existing = this.entries.get(watcher.sessionId)
     const entry = existing ?? this.created({ sessionId: watcher.sessionId, threadId })
-    entry.watchers.set(watcher, undefined)
+    entry.watchers.set(watcher, {})
     if (existing === undefined) {
       this.request({ sessionId: watcher.sessionId, entry })
       return
     }
-    if (entry.last !== undefined) this.deliver({ watcher, entry, view: entry.last })
+    if (entry.last !== undefined) this.deliver({ watcher, entry, part: entry.last })
   }
 
   remove(watcher: ViewWatcher): void {
@@ -62,6 +70,7 @@ export class SessionViews {
     if (entry.watchers.size > 0) return
     if (entry.timer !== undefined) this.args.timers.clearTimeout(entry.timer)
     this.entries.delete(watcher.sessionId)
+    this.args.onEmpty?.(watcher.sessionId)
   }
 
   handleChange(change: SessionChange): void {
@@ -96,8 +105,9 @@ export class SessionViews {
   }
 
   close(): void {
-    for (const entry of this.entries.values()) {
+    for (const [sessionId, entry] of this.entries) {
       if (entry.timer !== undefined) this.args.timers.clearTimeout(entry.timer)
+      this.args.onEmpty?.(sessionId)
     }
     this.entries.clear()
   }
@@ -142,11 +152,11 @@ export class SessionViews {
     entry.dirty = false
     entry.lastRunAt = this.args.timers.now()
     try {
-      const view = await this.args.read({ sessionId, threadId: entry.threadId })
+      const part = await this.args.read({ sessionId, threadId: entry.threadId })
       if (this.entries.get(sessionId) !== entry) return
-      entry.last = view
-      for (const watcher of [...entry.watchers.keys()]) this.deliver({ watcher, entry, view })
-      this.args.onLiveness?.({ sessionId, live: view.status.lease.live })
+      entry.last = part
+      for (const watcher of [...entry.watchers.keys()]) this.deliver({ watcher, entry, part })
+      this.args.onLiveness?.({ sessionId, live: part.view.status.lease.live })
     } catch (error) {
       this.args.log?.error({
         source: 'stream',
@@ -159,12 +169,43 @@ export class SessionViews {
     }
   }
 
-  private deliver(args: { watcher: ViewWatcher; entry: Entry; view: SessionViewOutput }): void {
-    const { watcher, entry, view } = args
-    const frame = viewFrameOf({ id: watcher.id, protocolVersion: watcher.protocolVersion, view })
+  private deliver(args: { watcher: ViewWatcher; entry: Entry; part: SessionViewPart }): void {
+    const { watcher, entry, part } = args
+    const held = entry.watchers.get(watcher) ?? {}
+    const delivered = this.sendView({ watcher, part, held })
+    entry.watchers.set(watcher, this.sendPrompts({ watcher, part, held: delivered }))
+  }
+
+  private sendView(args: {
+    watcher: ViewWatcher
+    part: SessionViewPart
+    held: Delivered
+  }): Delivered {
+    const frame = viewFrameOf({
+      id: args.watcher.id,
+      protocolVersion: args.watcher.protocolVersion,
+      view: args.part.view,
+    })
     const signature = JSON.stringify(frame)
-    if (entry.watchers.get(watcher) === signature) return
-    entry.watchers.set(watcher, signature)
-    watcher.send(frame)
+    if (args.held.view === signature) return args.held
+    args.watcher.send(frame)
+    return { ...args.held, view: signature }
+  }
+
+  private sendPrompts(args: {
+    watcher: ViewWatcher
+    part: SessionViewPart
+    held: Delivered
+  }): Delivered {
+    const frame = promptsFrameOf({
+      id: args.watcher.id,
+      protocolVersion: args.watcher.protocolVersion,
+      prompts: args.part.prompts,
+    })
+    if (frame === undefined) return args.held
+    const signature = JSON.stringify(frame)
+    if (args.held.prompts === signature) return args.held
+    args.watcher.send(frame)
+    return { ...args.held, prompts: signature }
   }
 }

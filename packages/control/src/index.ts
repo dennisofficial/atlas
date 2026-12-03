@@ -132,6 +132,8 @@ export type {
   SessionBusyRead,
   SessionViewRead,
 } from './session-view-read'
+export { PROMPTS_PAGE, readPromptsIn } from './prompts-read'
+export type { PromptMarksRead } from './prompts-read'
 export { emptyDigestTimings } from './session-digest-view'
 export type { MarkReadSnapshot } from './digest-reads'
 export type { DigestPhases, DigestTimings } from './session-digest-view'

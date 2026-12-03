@@ -122,6 +122,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `sessionEventsOutputSchema`: create a session, post a message and read its events.
 - `sessionViewInputSchema`, `sessionViewOutputSchema`: the status, context meter, spend, checkouts
   and linked pull requests of one session.
+- `promptMarkSchema`, `sessionPromptsOutputSchema`: the visible operator messages of a thread as the
+  `prompts` part of a stream view, which travels on its own so the marks are not resent with every
+  context meter change.
 - `sessionWithdrawInputSchema`, `sessionRetryInputSchema`, `sessionStopInputSchema`,
   `sessionCommandInputSchema`, `sessionCommandsOutputSchema`: withdraw a queued message, retry,
   stop, run a command and list the commands.

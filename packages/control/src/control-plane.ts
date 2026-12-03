@@ -8,6 +8,7 @@ import {
   type LeaseWriteResult,
   type LogHead,
   type PluginViewFold,
+  type PromptMark,
   type RevokeResult,
   type SpawnFile,
   type SubscriptionTargetState,
@@ -82,6 +83,7 @@ import {
   type SessionViewRead,
 } from './session-view-read'
 import { readEventsIn, type ReadEventsPage, type ReadEventsTimings } from './read-events'
+import { readPromptsIn, type PromptMarksRead } from './prompts-read'
 import { sessionViewKeyFor } from './session-view-key'
 import { readTailBaseIn, TAIL_BASE_ATTEMPTS, type TailBase } from './tail-base'
 import { runRoutineIn, type RunRoutineParams, type RunRoutineResult } from './routine-ops'
@@ -549,6 +551,24 @@ export class ControlPlane {
       ...params,
       eventSchema: this.eventSchema,
       pluginViews: this.pluginViews,
+    })
+  }
+
+  async readPrompts(params: {
+    sessionId: string
+    threadId: string
+    afterSeq: number
+    held?: readonly PromptMark[] | undefined
+  }): Promise<PromptMarksRead> {
+    return this.store.transact(async (tx) => {
+      const row = await this.requireThread({ tx, threadId: params.threadId })
+      return readPromptsIn({
+        tx,
+        row,
+        afterSeq: params.afterSeq,
+        held: params.held,
+        eventSchema: this.eventSchema,
+      })
     })
   }
 

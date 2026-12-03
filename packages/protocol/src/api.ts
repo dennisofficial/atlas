@@ -534,6 +534,20 @@ export const sessionViewOutputSchema = z.strictObject({
   pluginViews: z.record(z.string(), z.unknown()),
 })
 
+export const promptMarkSchema = z.strictObject({
+  key: z.string().min(1),
+  seq: z.number().int().min(1),
+  preview: z.string(),
+  text: z.string(),
+})
+
+export const sessionPromptsOutputSchema = z.strictObject({
+  prompts: z.array(promptMarkSchema).readonly(),
+})
+
+export type PromptMarkOutput = z.infer<typeof promptMarkSchema>
+export type SessionPromptsOutput = z.infer<typeof sessionPromptsOutputSchema>
+
 export type SessionRetryInput = z.infer<typeof sessionRetryInputSchema>
 export type SessionRetryOutput = z.infer<typeof sessionRetryOutputSchema>
 export type SessionStopInput = z.infer<typeof sessionStopInputSchema>

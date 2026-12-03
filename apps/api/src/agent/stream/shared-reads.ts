@@ -35,6 +35,7 @@ export const sharedReads = (plane: FollowPlane): FollowPlane => ({
   readSession: (params) => plane.readSession(params),
   readThread: (params) => plane.readThread(params),
   readSessionView: (params) => plane.readSessionView(params),
+  readPrompts: (params) => plane.readPrompts(params),
   listSessionDigests: (params) => plane.listSessionDigests(params),
   readDigestPullRequest: (params) => plane.readDigestPullRequest(params),
   head: shareInFlight({ call: (params) => plane.head(params), keyOf: (params) => params.threadId }),

@@ -88,6 +88,15 @@ export const streamServerFixtures = {
   },
   reset: { type: 'reset', id: 'sub-1', reason: EStreamResetReason.Fork, tailFrom: 100 },
   viewSession: { type: 'view', id: 'sub-1', name: 'session', at: 413, value: sessionViewFixture },
+  viewPrompts: {
+    type: 'view',
+    id: 'sub-1',
+    name: 'prompts',
+    at: 413,
+    value: {
+      prompts: [{ key: 'event-1', seq: 12, preview: 'fix the tests', text: 'fix the tests' }],
+    },
+  },
   view: {
     type: 'view',
     id: 'sub-1',
