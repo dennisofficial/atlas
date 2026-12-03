@@ -64,6 +64,10 @@ describeHandoff({
   },
 
   async inFlight(ctx) {
+    await waitUntil({
+      what: 'the woken turn to reach its held call',
+      check: async () => (await dispatchesOf(ctx)).length === 1,
+    })
     expect(await rowsOf({ ctx, type: 'turn-started' })).toHaveLength(2)
     expect(await rowsOf({ ctx, type: 'mcp-sign-in-granted' })).toHaveLength(1)
     expect(await dispatchesOf(ctx)).toHaveLength(1)
