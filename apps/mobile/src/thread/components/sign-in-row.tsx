@@ -14,63 +14,52 @@ import {
   useTheme,
 } from '@dltech/atlas-ui-native'
 import { CircleCheck, CircleX } from 'lucide-react-native'
-import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { useAuth } from '../../auth/auth-provider'
 import { useCardOutcome } from '../../browser-return'
 import type { SignInRow } from '../rows'
-import { beginSignIn } from '../sign-in/begin-sign-in'
 import { signInDurableOutcomeOf } from '../sign-in/outcome'
+import { useSignIn } from '../sign-in/use-sign-in'
 import { TranscriptMcpMark } from './mcp-icons'
 
-export type SignInAgainHandler = (server: string) => Promise<void>
-
-const PendingSignIn = ({ row }: { row: SignInRow }) => {
-  const { api } = useAuth()
-  const [opening, setOpening] = useState(false)
-
-  const handleSignIn = () => {
-    setOpening(true)
-    void beginSignIn({ api, row }).finally(() => setOpening(false))
-  }
-
-  return (
-    <View style={styles.pending}>
-      <View style={styles.title}>
-        <TraceLine
-          icon={<TranscriptMcpMark server={row.subject} />}
-          title={`${row.title} needs a sign-in`}
-        />
-      </View>
-      <Button
-        label="Sign in"
-        size={EButtonSize.Sm}
-        variant={EButtonVariant.Outline}
-        loading={opening}
-        onPress={handleSignIn}
+const PendingSignIn = ({
+  row,
+  opening,
+  onSignIn,
+}: {
+  row: SignInRow
+  opening: boolean
+  onSignIn: () => void
+}) => (
+  <View style={styles.pending}>
+    <View style={styles.title}>
+      <TraceLine
+        icon={<TranscriptMcpMark server={row.subject} />}
+        title={`${row.title} needs a sign-in`}
       />
     </View>
-  )
-}
+    <Button
+      label="Sign in"
+      size={EButtonSize.Sm}
+      variant={EButtonVariant.Outline}
+      loading={opening}
+      onPress={onSignIn}
+    />
+  </View>
+)
 
 const FailedSignIn = ({
   row,
   reason,
-  onSignInAgain,
+  retrying,
+  onRetry,
 }: {
   row: SignInRow
   reason: string | undefined
-  onSignInAgain: SignInAgainHandler | undefined
+  retrying: boolean
+  onRetry: () => void
 }) => {
   const theme = useTheme()
-  const [retrying, setRetrying] = useState(false)
-
-  const handleRetry = () => {
-    if (onSignInAgain === undefined) return
-    setRetrying(true)
-    void onSignInAgain(row.subject).finally(() => setRetrying(false))
-  }
 
   return (
     <Trace>
@@ -84,30 +73,26 @@ const FailedSignIn = ({
           {reason}
         </Text>
       )}
-      {onSignInAgain === undefined ? null : (
-        <View style={styles.retry}>
-          <Button
-            label="Try again"
-            size={EButtonSize.Sm}
-            variant={EButtonVariant.Outline}
-            loading={retrying}
-            onPress={handleRetry}
-          />
-        </View>
-      )}
+      <View style={styles.retry}>
+        <Button
+          label="Try again"
+          size={EButtonSize.Sm}
+          variant={EButtonVariant.Outline}
+          loading={retrying}
+          onPress={onRetry}
+        />
+      </View>
     </Trace>
   )
 }
 
-export const SignInRowView = ({
-  row,
-  onSignInAgain,
-}: {
-  row: SignInRow
-  onSignInAgain?: SignInAgainHandler | undefined
-}) => {
+export const SignInRowView = ({ row }: { row: SignInRow }) => {
   const theme = useTheme()
-  const outcome = useCardOutcome({ key: row.id, durable: signInDurableOutcomeOf(row) })
+  const { begun, opening, handleSignIn } = useSignIn(row)
+  const outcome = useCardOutcome({
+    key: row.id,
+    durable: begun ? undefined : signInDurableOutcomeOf(row),
+  })
 
   if (outcome?.result === EReturnResult.Connected)
     return (
@@ -120,11 +105,13 @@ export const SignInRowView = ({
     )
 
   if (outcome?.result === EReturnResult.Failed)
-    return <FailedSignIn row={row} reason={outcome.reason} onSignInAgain={onSignInAgain} />
+    return (
+      <FailedSignIn row={row} reason={outcome.reason} retrying={opening} onRetry={handleSignIn} />
+    )
 
   return (
     <Trace>
-      <PendingSignIn row={row} />
+      <PendingSignIn row={row} opening={opening} onSignIn={handleSignIn} />
     </Trace>
   )
 }

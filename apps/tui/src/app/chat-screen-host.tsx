@@ -101,7 +101,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
 
   const panes = useChatPanes({ props, transcript, chrome, actions })
 
-  const signIn = useSignInActions({ api: props.client.api, handleSend: send.handleSend })
+  const signIn = useSignInActions({ api: props.client.api })
   const takeBack = usePendingTakeBack({
     api: props.client.api,
     sessionId: props.sessionId,

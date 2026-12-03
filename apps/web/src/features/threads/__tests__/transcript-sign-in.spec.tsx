@@ -6,7 +6,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:
 import { act } from 'react'
 
 import { ETranscriptKind, type SignInItem } from '../data/transcript-items'
-import { type SignInRetry, SignInRetryContext } from '../sign-in/sign-in-retry'
 import { TranscriptSignIn } from '../transcript/transcript-sign-in'
 
 const STALE_LINK = 'https://api.byatlas.io/return/start/st_stale'
@@ -54,18 +53,12 @@ const itemOf = (extra: Partial<SignInItem> = {}): SignInItem => ({
   ...extra,
 })
 
-const mount = async (args: { item?: SignInItem; retry?: SignInRetry } = {}) => {
+const mount = async (args: { item?: SignInItem } = {}) => {
   const { createRoot } = await import('react-dom/client')
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  await act(async () =>
-    root.render(
-      <SignInRetryContext.Provider value={args.retry ?? null}>
-        <TranscriptSignIn item={args.item ?? itemOf()} />
-      </SignInRetryContext.Provider>,
-    ),
-  )
+  await act(async () => root.render(<TranscriptSignIn item={args.item ?? itemOf()} />))
   return {
     text: (): string => document.body.textContent ?? '',
     click: async (label: string) => {
@@ -230,16 +223,27 @@ describe('the sign-in card', () => {
     await card.unmount()
   })
 
-  it('asks the agent to sign in again when the operator retries', async () => {
-    const retries: string[] = []
-    const card = await mount({
-      item: itemOf({ result: 'failed', reason: 'denied' }),
-      retry: (server) => retries.push(server),
+  it('signs in again directly when the operator retries a failed card', async () => {
+    const opened: unknown[][] = []
+    Reflect.set(window, 'open', (...args: unknown[]) => {
+      opened.push(args)
     })
+    const sent: string[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      sent.push(String(input))
+      return new Response('', { status: 404 })
+    }) as unknown as typeof fetch
+    const card = await mount({ item: itemOf({ result: 'failed', reason: 'denied' }) })
 
     await card.click('Try again')
+    globalThis.fetch = realFetch
 
-    expect(retries).toEqual(['posthog'])
+    expect(begun).toEqual([{ sessionId: 'ses_1', server: 'posthog', surface: 'web' }])
+    expect(opened).toEqual([
+      [`${startLinkOf('st_fresh')}?surface=web`, 'atlas-return-st_fresh', 'noopener,noreferrer'],
+    ])
+    expect(sent).toEqual([])
     await card.unmount()
   })
 })

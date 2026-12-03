@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 
 import type { SignInEntry } from '@dltech/atlas-client/transcript'
 import { EReturnResult, type ReturnOutcome } from '@dltech/atlas-core'
@@ -24,13 +24,15 @@ const durableOutcomeOf = (entry: SignInEntry): ReturnOutcome | undefined => {
 export function SignInCard(props: {
   entry: SignInEntry
   width: number
-  onRetry?: ((server: string) => void) | undefined
   onBegin?: ((entry: SignInEntry) => void) | undefined
 }): React.ReactNode {
   const { entry } = props
-  const server = entry.subject
   const { title: name } = entry
-  const outcome = useCardOutcome({ key: entry.key, durable: durableOutcomeOf(entry) })
+  const [begun, setBegun] = useState(false)
+  const outcome = useCardOutcome({
+    key: entry.key,
+    durable: begun ? undefined : durableOutcomeOf(entry),
+  })
   const connected = outcome?.result === EReturnResult.Connected
   const failed = outcome?.result === EReturnResult.Failed
   const reason = outcome?.result === EReturnResult.Failed ? outcome.reason : undefined
@@ -41,13 +43,15 @@ export function SignInCard(props: {
   }
 
   const handleRetry = () => {
-    props.onRetry?.(server)
+    if (props.onBegin === undefined) return
+    setBegun(true)
+    props.onBegin(entry)
   }
 
   const open = useClickRegion(
     outcome === undefined && props.onBegin !== undefined ? handleOpen : undefined,
   )
-  const retry = useClickRegion(failed && props.onRetry !== undefined ? handleRetry : undefined)
+  const retry = useClickRegion(failed && props.onBegin !== undefined ? handleRetry : undefined)
 
   const marker = connected ? glyph.passed : failed ? glyph.failed : glyph.available
   const mark = connected ? theme.ok : failed ? theme.warn : theme.hint
@@ -68,7 +72,7 @@ export function SignInCard(props: {
       {reason === undefined ? null : (
         <text width={inner} flexShrink={0} fg={theme.dim}>{`${REASON_INDENT}${reason}`}</text>
       )}
-      {failed && props.onRetry !== undefined ? (
+      {failed && props.onBegin !== undefined ? (
         <text wrapMode="none" width={inner} flexShrink={0} {...retry.handlers} {...retry.wash}>
           <span fg={theme.hint}>{`${REASON_INDENT}${glyph.retry} ${TRY_AGAIN_LABEL}`}</span>
         </text>

@@ -3,7 +3,7 @@ import { browserReturns, cardStates } from '@dltech/atlas-client/browser-return'
 import type { SignInEntry } from '@dltech/atlas-client/transcript'
 import { EReturnResult } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
-import React from 'react'
+import React, { act } from 'react'
 
 import { EAuthor, EEntryKind } from '../../store'
 import { EntryView } from '../components/entry-view'
@@ -47,7 +47,7 @@ describe('an MCP sign-in card', () => {
       <EntryView
         entry={card('state-connected', { result: 'connected' })}
         width={110}
-        onRetrySignIn={() => undefined}
+        onBeginSignIn={() => undefined}
       />,
     )
 
@@ -60,7 +60,7 @@ describe('an MCP sign-in card', () => {
       <EntryView
         entry={card('state-refused', { result: 'failed', reason: 'the provider refused' })}
         width={110}
-        onRetrySignIn={() => undefined}
+        onBeginSignIn={() => undefined}
       />,
     )
 
@@ -121,14 +121,14 @@ describe('an MCP sign-in card', () => {
     }
   })
 
-  it('sends the retry for the server when Try again is clicked', async () => {
-    const asked: string[] = []
+  it('begins the sign-in again for the card when Try again is clicked', async () => {
+    const begun: SignInEntry[] = []
     const setup = await testRender(
       <box flexDirection="column">
         <EntryView
           entry={card('state-retry', { result: 'failed', reason: 'the provider refused' })}
           width={110}
-          onRetrySignIn={(server) => asked.push(server)}
+          onBeginSignIn={(entry) => begun.push(entry)}
         />
       </box>,
       WIDE,
@@ -140,9 +140,16 @@ describe('an MCP sign-in card', () => {
       expect(row).toBeGreaterThanOrEqual(0)
       const column = (rows[row] ?? '').indexOf('Try again')
 
-      await setup.mockMouse.click(column + 1, row)
+      await act(async () => {
+        await setup.mockMouse.click(column + 1, row)
+        await setup.flush()
+      })
+      await setup.flush()
 
-      expect(asked).toEqual(['linear'])
+      expect(begun.map((entry) => [entry.key, entry.sessionId, entry.subject])).toEqual([
+        ['sign-in:state-retry', 'ses_card', 'linear'],
+      ])
+      expect(setup.captureCharFrame()).toContain('Linear needs a sign-in')
     } finally {
       await teardown(setup)
     }
