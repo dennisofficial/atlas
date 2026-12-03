@@ -325,7 +325,9 @@ The headless client library that web, the TUI and the mobile app share.
 - `turnsBySeq(args)`, `settledAtOf(entries)`, `turnEndedEntry(turn)`: the turn rows and the settled
   time. `turnStartedAtOf({ events, status? })`: the open turn's start, or a queued session's `since`. `TurnSpend`, `totalSpend`, `SpendTotals` and `NOTHING_SPENT`: what a turn spent.
 - `ECallState`, `ECallKind`, `callKindOf(name)`, `ToolCall`, `ToolRun`, `attachmentsOf`: the tool
-  runs and their attachments. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
+  runs and their attachments. A `ToolCall` carries `cwd`, the project directory the agent stood in
+  when it made the call (`''` when the log never says), so `targetOf({ call, cwd: call.cwd ?? '' })`
+  reads as a path relative to the project. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
   sub-agent's type, intent, state.
 - `spawnItemsOf({ events })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
   `spanMsOf(args)`, `spawnRunning(item)`, `spawnElapsedOf({ item, now })`, `spawnTitleOf({ item })`,

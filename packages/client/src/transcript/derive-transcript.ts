@@ -82,10 +82,14 @@ function interleaved(args: {
   return entries
 }
 
-function entriesOfStep(args: { step: InFlightStep; reveal: RevealGate | null }): TranscriptEntry[] {
+function entriesOfStep(args: {
+  step: InFlightStep
+  reveal: RevealGate | null
+  directory: string
+}): TranscriptEntry[] {
   return interleaved({
     said: saidInStep(args),
-    runs: liveToolRuns(args.step.calls),
+    runs: liveToolRuns({ calls: args.step.calls, cwd: args.directory }),
   })
 }
 
@@ -124,6 +128,15 @@ function withLiveOutputs(
 
 const NO_OUTPUTS: ReadonlyMap<CallId, string> = new Map()
 
+const liveDirectoryOf = (entries: readonly TranscriptEntry[]): string => {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index]
+    if (entry?.kind !== EEntryKind.ToolsRan) continue
+    return entry.run.calls.at(-1)?.cwd ?? ''
+  }
+  return ''
+}
+
 export function assembleTranscript(args: {
   durable: readonly TranscriptEntry[]
   live: readonly InFlightStep[]
@@ -140,6 +153,7 @@ export function assembleTranscript(args: {
 }): TranscriptModel {
   const reveal = args.reveal ?? null
   const pending = args.pendingTldr ?? null
+  const directory = liveDirectoryOf(args.durable)
   const entries = [
     ...foldThoughts({
       entries: withTldrStatus({
@@ -147,7 +161,7 @@ export function assembleTranscript(args: {
           entries: withLiveOutputs(
             toolsAboveThoughts([
               ...args.durable,
-              ...args.live.flatMap((step) => entriesOfStep({ step, reveal })),
+              ...args.live.flatMap((step) => entriesOfStep({ step, reveal, directory })),
             ]),
             args.outputs ?? NO_OUTPUTS,
           ),

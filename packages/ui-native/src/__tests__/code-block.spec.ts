@@ -147,7 +147,7 @@ describe('code block wiring', () => {
   })
 
   it('draws the tokens of the current request, not whatever settled last', () => {
-    const source = markdownSource('code-block.tsx')
+    const source = markdownSource('use-code-highlight.ts')
 
     expect(source).toContain('tokensForRequest({ result, key })')
     expect(source).toContain('highlightable ? highlightKeyOf({ code, language, dark }) : null')

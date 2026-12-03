@@ -251,7 +251,8 @@ export function ToolRunBlock(props: {
   const opened = props.opened ?? NOTHING_OPEN
   const onToggle = props.onToggle ?? ignore
   const inner = Math.max(NARROWEST_BAND, props.width - TRANSCRIPT_INSET)
-  const segments = useMemo(() => segmentsOf({ calls, cwd: props.cwd }), [calls, props.cwd])
+  const cwd = calls[0]?.cwd || props.cwd
+  const segments = useMemo(() => segmentsOf({ calls, cwd }), [calls, cwd])
   const rows = segments.reduce((total, segment) => total + rowsOf(segment, opened), 0)
   const reserved = useHighWater({ rows, live })
   const mark = props.mark ?? SHIPPED_MARK
@@ -265,7 +266,7 @@ export function ToolRunBlock(props: {
               key={segment.key}
               reads={segment.reads}
               inner={inner}
-              cwd={props.cwd}
+              cwd={cwd}
               mark={mark}
               opensCluster={index === 0 && props.continues !== true}
               blockKey={sentenceKey(segment.key)}
@@ -280,7 +281,7 @@ export function ToolRunBlock(props: {
               key={segment.key}
               reads={segment.reads}
               inner={inner}
-              cwd={props.cwd}
+              cwd={cwd}
               mark={mark}
               opensCluster={index === 0 && props.continues !== true}
               opened={opened}
@@ -294,7 +295,7 @@ export function ToolRunBlock(props: {
             read={segment.read}
             repeats={segment.repeats}
             inner={inner}
-            cwd={props.cwd}
+            cwd={cwd}
             mark={mark}
             opensCluster={index === 0 && props.continues !== true}
             opened={opened}

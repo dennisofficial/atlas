@@ -63,6 +63,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
   while `onLinkPress` exists; without it the label stays plain text, and a local href never opens in the
   system app.
 - `CodeBlock` with `ICodeBlockProps` and `IMdCodeBlock`: a fenced code block with its language header, a Copy button in that header and a horizontal scroll body. `onCopy` receives the raw fence source, never the language, and the button becomes a check for two seconds once it resolves. A closed fence takes the shiki github-light or github-dark token colors, the same as web; an open fence stays plain text until it closes, and so does one over 20 000 characters or 1 000 lines. The body stays one selectable text for native long-press selection.
+- `useCodeHighlight({ code, language, dark, highlightable })`: the shiki token lines for one body, cached by language, scheme and source, and `null` until they arrive so the caller draws plain text first. `shouldHighlight({ closed, value })` is the size gate it takes, and `RELAXED_LEADING` is the leading the code bodies use.
 
 ### Draw an action or an entry
 

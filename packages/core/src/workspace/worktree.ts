@@ -98,6 +98,26 @@ export function projectDirectoryOf(args: {
   return activeWorktreeOf(args.events)?.path ?? homeDirectoryOf(args)
 }
 
+export type ProjectDirectory = { home: string; worktree: string | undefined }
+
+export const UNKNOWN_PROJECT_DIRECTORY: ProjectDirectory = { home: '', worktree: undefined }
+
+export const directoryOf = (project: ProjectDirectory): string => project.worktree ?? project.home
+
+export function projectDirectoryAfter(args: {
+  at: ProjectDirectory
+  event: Event
+}): ProjectDirectory {
+  const { at, event } = args
+  if (event.type === 'worktree-entered') return { home: at.home, worktree: event.path }
+  if (event.type === 'worktree-exited') {
+    return { home: event.returnTo ?? at.home, worktree: undefined }
+  }
+  if (event.type === 'directory-changed') return { home: event.path, worktree: undefined }
+  if (event.type === 'location-changed') return { home: event.cwd ?? at.home, worktree: undefined }
+  return at
+}
+
 export type BornCloudGitIdentity = {
   remoteUrl: string
   branch: string

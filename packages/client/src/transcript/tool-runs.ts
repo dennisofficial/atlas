@@ -1,4 +1,7 @@
 import {
+  directoryOf,
+  projectDirectoryAfter,
+  UNKNOWN_PROJECT_DIRECTORY,
   type CallId,
   type CodeQualityReviewedBody,
   type Event,
@@ -31,6 +34,8 @@ export type ToolCall = {
   input: unknown
   output: unknown
   modelText: string
+  /** The project directory the agent stood in when it made the call, '' when the log never says. */
+  cwd?: string | undefined
   image?: ToolPicture | undefined
   state: ECallState
   /** The error or denial reason, when there is one. */
@@ -119,13 +124,14 @@ function settlesOf(events: readonly Event[]): Map<CallId, Settle> {
   return settles
 }
 
-type CallSeed = { callId: CallId; name: string; input: unknown; at: string | null }
+type CallSeed = { callId: CallId; name: string; input: unknown; at: string | null; cwd: string }
 
-const seedOf = (event: EventOfType<'tool-called'>): CallSeed => ({
-  callId: event.callId,
-  name: event.name,
-  input: event.input,
-  at: event.at,
+const seedOf = (args: { event: EventOfType<'tool-called'>; cwd: string }): CallSeed => ({
+  callId: args.event.callId,
+  name: args.event.name,
+  input: args.event.input,
+  at: args.event.at,
+  cwd: args.cwd,
 })
 
 function callOf(args: {
@@ -144,6 +150,7 @@ function callOf(args: {
     input: seed.input,
     output: settle?.output,
     modelText: settle?.modelText ?? '',
+    cwd: seed.cwd,
     state: settle?.state ?? unsettled,
     note: settle?.note ?? awaiting ?? null,
     image: settle?.image,
@@ -194,16 +201,20 @@ export function toolRuns(events: readonly Event[]): ToolRun[] {
   const reviews = qualityReviewsByCall(events)
   const runs: CallSeed[][] = []
   let open = false
+  let project = UNKNOWN_PROJECT_DIRECTORY
 
   for (const event of events) {
+    project = projectDirectoryAfter({ at: project, event })
+
     if (brokenBy(event)) {
       open = false
       continue
     }
     if (event.type !== 'tool-called') continue
 
-    if (open) runs.at(-1)?.push(seedOf(event))
-    else runs.push([seedOf(event)])
+    const seed = seedOf({ event, cwd: directoryOf(project) })
+    if (open) runs.at(-1)?.push(seed)
+    else runs.push([seed])
     open = true
   }
 
@@ -220,11 +231,17 @@ const NO_REVIEWS: readonly CodeQualityReviewedBody[] = Object.freeze([])
 
 const NO_RECORDED_REVIEWS: ReadonlyMap<CallId, readonly CodeQualityReviewedBody[]> = new Map()
 
-export function liveToolRuns(calls: readonly LiveToolCall[]): LiveToolRun[] {
+export function liveToolRuns(args: { calls: readonly LiveToolCall[]; cwd: string }): LiveToolRun[] {
   const runs: { precededByBlocks: number; seeds: CallSeed[] }[] = []
 
-  for (const call of calls) {
-    const seed: CallSeed = { callId: call.callId, name: call.name, input: call.input, at: call.at }
+  for (const call of args.calls) {
+    const seed: CallSeed = {
+      callId: call.callId,
+      name: call.name,
+      input: call.input,
+      at: call.at,
+      cwd: args.cwd,
+    }
     const open = runs.at(-1)
 
     if (open !== undefined && open.precededByBlocks === call.precededByBlocks) open.seeds.push(seed)
