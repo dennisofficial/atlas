@@ -9,7 +9,7 @@ import { ImagesRowView } from './images-row'
 import { MessageRowView } from './message-row'
 import { NoticeRowView } from './notice-row'
 import { RotationRowView } from './rotation-row'
-import { type SignInAgainHandler, SignInRowView } from './sign-in-row'
+import { SignInRowView } from './sign-in-row'
 import { SpawnCardView } from './spawn-card'
 import { StoppedLineView } from './stopped-line-row'
 import { WorkRowView } from './work-row'
@@ -25,7 +25,6 @@ const ThreadRowContent = ({
   queuedActions,
   messageActions,
   resume,
-  onSignInAgain,
   workHint,
   onToggleFold,
 }: {
@@ -39,7 +38,6 @@ const ThreadRowContent = ({
   queuedActions?: QueuedMessageActions | undefined
   messageActions?: MessageActionHandlers | undefined
   resume?: RowResume | undefined
-  onSignInAgain?: SignInAgainHandler | undefined
   workHint?: string | undefined
   onToggleFold?: ((id: string) => void) | undefined
 }) => (
@@ -74,9 +72,7 @@ const ThreadRowContent = ({
       />
     ) : null}
     {row.kind === ERowKind.Images ? <ImagesRowView row={row} sessionId={sessionId} /> : null}
-    {row.kind === ERowKind.SignIn ? (
-      <SignInRowView row={row} onSignInAgain={onSignInAgain} />
-    ) : null}
+    {row.kind === ERowKind.SignIn ? <SignInRowView row={row} /> : null}
     {row.kind === ERowKind.Rotation ? <RotationRowView row={row} /> : null}
     {row.kind === ERowKind.Notice ? (
       <NoticeRowView

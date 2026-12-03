@@ -2,6 +2,7 @@
 
 import { EReturnResult, type ReturnOutcome } from '@dltech/atlas-core'
 import { CircleCheckIcon, CircleXIcon } from 'lucide-react'
+import { useState } from 'react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
 import {
@@ -16,7 +17,6 @@ import { useCardOutcome } from '@/features/auth/browser-return'
 
 import type { SignInItem } from '../data/transcript-items'
 import { beginSignIn } from '../sign-in/begin-sign-in'
-import { useSignInRetry } from '../sign-in/sign-in-retry'
 import { TranscriptMcpMark } from './mcp-icons'
 
 const NEW_TAB = 'opens in a new tab'
@@ -30,15 +30,15 @@ const durableOutcomeOf = (item: SignInItem): ReturnOutcome | undefined => {
 }
 
 export function TranscriptSignIn({ item }: { item: SignInItem }) {
-  const retry = useSignInRetry()
-  const outcome = useCardOutcome({ key: item.id, durable: durableOutcomeOf(item) })
+  const [begun, setBegun] = useState(false)
+  const outcome = useCardOutcome({
+    key: item.id,
+    durable: begun ? undefined : durableOutcomeOf(item),
+  })
 
   const handleSignIn = () => {
+    setBegun(true)
     void beginSignIn(item)
-  }
-
-  const handleTryAgain = () => {
-    if (retry !== null) retry(item.subject)
   }
 
   if (outcome?.result === EReturnResult.Connected)
@@ -66,11 +66,9 @@ export function TranscriptSignIn({ item }: { item: SignInItem }) {
               {outcome.reason}
             </TraceDescription>
           )}
-          {retry === null ? null : (
-            <Button size="xs" variant="outline" onClick={handleTryAgain}>
-              Try again
-            </Button>
-          )}
+          <Button size="xs" variant="outline" onClick={handleSignIn}>
+            Try again
+          </Button>
         </TraceLine>
       </Trace>
     )

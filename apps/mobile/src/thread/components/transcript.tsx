@@ -22,7 +22,6 @@ import { useFirstReveal } from './use-first-reveal'
 import { useTailWindow } from './use-tail-window'
 import { useTranscriptTail } from './use-transcript-tail'
 import { useTurnFolds } from './use-turn-folds'
-import type { SignInAgainHandler } from './sign-in-row'
 import { TAIL_WINDOW_ROWS } from '../tail-window'
 
 const keyOf = (row: ThreadRow): string => row.id
@@ -48,7 +47,6 @@ export const Transcript = ({
   background,
   messageActions,
   resume,
-  onSignInAgain,
   workHint,
   ending,
 }: {
@@ -70,7 +68,6 @@ export const Transcript = ({
   background?: BackgroundWait | null | undefined
   messageActions?: MessageActionHandlers | undefined
   resume?: RowResume | undefined
-  onSignInAgain?: SignInAgainHandler | undefined
   workHint?: string | undefined
   ending?: ReactElement | undefined
 }) => {
@@ -132,7 +129,6 @@ export const Transcript = ({
           onOpenAgent={onOpenAgent}
           messageActions={messageActions}
           resume={resume}
-          onSignInAgain={onSignInAgain}
           workHint={workHint}
           onToggleFold={handleToggleFold}
         />
@@ -146,7 +142,6 @@ export const Transcript = ({
       onOpenAgent,
       messageActions,
       resume,
-      onSignInAgain,
       workHint,
       handleToggleFold,
     ],

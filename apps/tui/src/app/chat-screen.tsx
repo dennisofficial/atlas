@@ -83,7 +83,6 @@ export function ChatScreen(props: {
   services: ServicesDrawer
   context: ContextTreeControl
   openUrl: (url: string) => void
-  onRetrySignIn: (server: string) => void
   onBeginSignIn: (entry: SignInEntry) => void
   onSelectSubagent: (agentId: string) => void
   onOpenTeammate: (sessionId: string) => void
@@ -163,7 +162,6 @@ export function ChatScreen(props: {
                 ? {}
                 : { onDismissFailure: attention.handleDismiss })}
               {...(attention.handleResume === null ? {} : { onResume: attention.handleResume })}
-              onRetrySignIn={props.onRetrySignIn}
               onBeginSignIn={props.onBeginSignIn}
             />
             {operator.state === null ? null : (

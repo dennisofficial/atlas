@@ -63,7 +63,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 A sign-in card links to a browser-return start link (`/return/start/<state>`), not to the provider.
 Each surface opens it with its browser-return opener and reads the result at once; the durable result
 arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
-- `signInRetryTextOf(server)` (`/client`): the operator message a failed card's "Try again" sends.
+- A failed card's "Try again" begins a new sign-in for the same server, exactly as its "Sign in" does, so no message reaches the agent.
 - `signInResolutionsOf({ sessionId, pending, rows, now })`: the `mcp-sign-in-resolved` events that the server rows settle go in `resolved`, and the sign-ins that stay open go in `outstanding`. A `connected` row gives `connected`. A `failed` row gives `failed` with its reason. A link past its `expiresAt` gives `failed` with `LINK_EXPIRED_REASON`.
 
 ### Resolve an icon

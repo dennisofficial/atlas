@@ -9,7 +9,6 @@ import {
   Spinner,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { signInRetryTextOf } from '@dltech/atlas-plugin-mcp/client'
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
@@ -91,13 +90,6 @@ export default function SessionScreen() {
     [id],
   )
 
-  const handleSignInAgain = useCallback(
-    async (server: string) => {
-      await session.send({ text: signInRetryTextOf(server), attachments: [] })
-    },
-    [session.send],
-  )
-
   const placeholder = session.loaded ? undefined : session.failedToLoad ? (
     <View style={styles.center}>
       <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
@@ -132,7 +124,6 @@ export default function SessionScreen() {
             background={session.loaded ? session.background : undefined}
             messageActions={session.messageActions}
             resume={session.resume}
-            onSignInAgain={handleSignInAgain}
             workHint={session.workHint}
           />
         </McpIconsProvider>

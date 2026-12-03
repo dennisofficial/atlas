@@ -60,7 +60,6 @@ function DerivedTranscript(props: {
   accountLabel?: string
   attention?: RunAttention | null
   onRetry?: () => void
-  onRetrySignIn?: (server: string) => void
   onBeginSignIn?: (entry: SignInEntry) => void
   onDismissFailure?: () => void
   onResume?: () => void
@@ -187,7 +186,6 @@ function DerivedTranscript(props: {
                 }
               : {})}
             onToggle={handleToggle}
-            {...(props.onRetrySignIn === undefined ? {} : { onRetrySignIn: props.onRetrySignIn })}
             {...(props.onBeginSignIn === undefined ? {} : { onBeginSignIn: props.onBeginSignIn })}
             cwd={props.cwd}
             continues={model.entries[index - 1]?.kind === EEntryKind.ToolsRan}
