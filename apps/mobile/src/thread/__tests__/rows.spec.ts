@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
-import type { ToolRun, TranscriptEntry } from '@dltech/atlas-client/transcript'
+import type { SpawnItem, ToolCall, ToolRun, TranscriptEntry } from '@dltech/atlas-client/transcript'
 import { EAuthor, EEntryKind } from '@dltech/atlas-client/transcript'
-import { EAttachmentStore, EOomScope, type Attachment } from '@dltech/atlas-core'
+import { EAgentStatus, EAttachmentStore, EOomScope, type Attachment } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ENoticeTone, ERowKind, rowsOf, senderLabelOf } from '../rows'
 import { sampleEntryOf } from './entry-samples'
@@ -584,5 +584,222 @@ describe('a reply that carries captured references', () => {
 
   it('still drops a muted reply that carries attachments', () => {
     expect(rowsNow([refReply('m1', 'see the build log', [log], true)])).toEqual([])
+  })
+})
+
+const toolCallOf = (args: {
+  callId: string
+  name: string
+  input?: unknown
+  output?: unknown
+  at?: string
+  image?: ToolCall['image']
+}): ToolCall => ({
+  callId: args.callId as ToolCall['callId'],
+  name: args.name,
+  input: args.input ?? {},
+  output: args.output ?? {},
+  modelText: '',
+  state: 'ok' as ToolCall['state'],
+  note: null,
+  at: args.at ?? '2026-11-08T20:00:00.000Z',
+  settledAt: '2026-11-08T20:00:02.000Z',
+  attachments: [],
+  image: args.image,
+})
+
+const runOf = (args: { key: string; calls: readonly ToolCall[] }): ToolRun => ({
+  key: args.key,
+  openedBy: args.calls[0]?.callId ?? ('call_1' as ToolRun['openedBy']),
+  calls: args.calls,
+})
+
+const spawnCall = (output: unknown = {}) =>
+  toolCallOf({
+    callId: 'call_s',
+    name: 'agent_spawn',
+    input: { agentType: 'explore', intent: 'vault audit', brief: 'Audit the vault' },
+    output,
+  })
+
+const spawnOf = (extra: Partial<SpawnItem> = {}): SpawnItem => ({
+  id: 'evt_spawn',
+  agentId: 'thr_child',
+  agentType: 'explore',
+  intent: 'vault audit',
+  status: EAgentStatus.Running,
+  at: '2026-11-08T20:00:03.000Z',
+  ...extra,
+})
+
+describe('rowsOf for a sub-agent spawn', () => {
+  it('replaces the agent_spawn call with a spawn row carrying the brief', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'go'),
+        tools('r1', runOf({ key: 'run-1', calls: [spawnCall({ agentId: 'thr_child' })] })),
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [spawnOf()],
+      atOf: () => '2026-11-08T20:00:00.000Z',
+    })
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Spawn])
+    expect(rows[1]).toMatchObject({
+      kind: ERowKind.Spawn,
+      id: 'evt_spawn',
+      agentId: 'thr_child',
+      brief: 'Audit the vault',
+      status: EAgentStatus.Running,
+    })
+  })
+
+  it('keeps a sibling tool call in its own work row', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'go'),
+        tools(
+          'r1',
+          runOf({
+            key: 'run-1',
+            calls: [
+              toolCallOf({ callId: 'call_1', name: 'bash', input: { command: 'ls' } }),
+              spawnCall({ agentId: 'thr_child' }),
+            ],
+          }),
+        ),
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [spawnOf()],
+      atOf: () => '2026-11-08T20:00:00.000Z',
+    })
+    expect(rows.map((row) => row.kind)).toEqual([ERowKind.Message, ERowKind.Work, ERowKind.Spawn])
+    const work = rows[1]
+    if (work?.kind !== ERowKind.Work) throw new Error('expected a work row')
+    expect(work.items).toHaveLength(1)
+    const item = work.items[0]
+    if (item?.kind !== EEntryKind.ToolsRan) throw new Error('expected a tool run')
+    expect(item.run.calls.map((call) => call.name)).toEqual(['bash'])
+  })
+
+  it('inserts a spawn with no tool call by its event time', () => {
+    const rows = rowsOf({
+      entries: [said('u1', 'hello'), reply('m1', 'hi there')],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [spawnOf()],
+      atOf: (id) =>
+        new Map([
+          ['u1', '2026-11-08T20:00:00.000Z'],
+          ['m1', '2026-11-08T20:00:06.000Z'],
+        ]).get(id),
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Spawn,
+      ERowKind.Message,
+    ])
+  })
+
+  it('places a spawn after a thought-only work row from an earlier turn', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'audit the vault'),
+        thought('t1', 'I should spawn an explorer'),
+        reply('m1', 'started it'),
+        said('u2', 'carry on'),
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [spawnOf({ at: '2026-11-08T20:00:04.000Z' })],
+      atOf: (id) =>
+        new Map([
+          ['u1', '2026-11-08T20:00:00.000Z'],
+          ['t1', '2026-11-08T20:00:01.000Z'],
+          ['m1', '2026-11-08T20:00:02.000Z'],
+          ['u2', '2026-11-08T20:00:03.000Z'],
+        ]).get(id),
+    })
+    expect(rows.map((row) => row.id)).toEqual(['u1', 'work:t1', 'm1', 'u2', 'evt_spawn'])
+  })
+
+  it('places a spawn after the image row of an earlier tool run', () => {
+    const rows = rowsOf({
+      entries: [
+        said('u1', 'look at the shot'),
+        tools(
+          'r1',
+          runOf({
+            key: 'run-1',
+            calls: [
+              toolCallOf({
+                callId: 'call_pic',
+                name: 'read',
+                output: { path: '/atlas/home/shot.png', mediaType: 'image/png' },
+                image: {
+                  kind: 'media',
+                  media: { hash: 'h1', mediaType: 'image/png', size: 10, width: 1600, height: 800 },
+                },
+              }),
+            ],
+          }),
+        ),
+        reply('m1', 'that is the failure'),
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [spawnOf({ at: '2026-11-08T20:00:03.000Z' })],
+      atOf: (id) =>
+        new Map([
+          ['u1', '2026-11-08T20:00:00.000Z'],
+          ['r1', '2026-11-08T20:00:01.000Z'],
+          ['m1', '2026-11-08T20:00:02.000Z'],
+        ]).get(id),
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Work,
+      ERowKind.Images,
+      ERowKind.Message,
+      ERowKind.Spawn,
+    ])
+  })
+
+  it('shows a teammate agent as a spawn row too', () => {
+    const rows = rowsOf({
+      entries: [
+        tools(
+          'r1',
+          runOf({
+            key: 'run-1',
+            calls: [
+              toolCallOf({
+                callId: 'call_s',
+                name: 'agent_spawn',
+                input: {
+                  agentType: 'teammate',
+                  intent: 'Lexer rewrite',
+                  brief: 'Rewrite the lexer',
+                },
+                output: { agentId: 'ses_teammate' },
+              }),
+            ],
+          }),
+        ),
+      ],
+      working: false,
+      now: Date.parse('2026-11-08T20:00:10.000Z'),
+      spawns: [
+        spawnOf({
+          id: 'evt_t',
+          agentId: 'ses_teammate',
+          agentType: 'teammate',
+          intent: 'Lexer rewrite',
+        }),
+      ],
+    })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: ERowKind.Spawn, agentType: 'teammate' })
   })
 })

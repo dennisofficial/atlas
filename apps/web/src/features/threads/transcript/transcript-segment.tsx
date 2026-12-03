@@ -6,9 +6,13 @@ import { AgentMessage } from '@dltech/atlas-ui/ai/message'
 import { MessageAttachments } from '@dltech/atlas-ui/ai/message-images'
 import { Reasoning } from '@dltech/atlas-ui/ai/reasoning'
 import { WorkSummary } from '@dltech/atlas-ui/ai/work-summary'
-import { eventIdOfEntryKey, formatElapsed, messageTimeOf } from '@dltech/atlas-client/transcript'
+import {
+  eventIdOfEntryKey,
+  formatElapsed,
+  messageTimeOf,
+  spanMsOf,
+} from '@dltech/atlas-client/transcript'
 
-import { spanMsOf } from '../data/clock-time'
 import { isSameItem } from '../data/same-item'
 import { ETranscriptKind } from '../data/transcript'
 import { ESegmentKind, type Segment, type WorkItem as WorkItemData } from '../data/transcript-turns'

@@ -1,5 +1,5 @@
 import type { Attachment } from '@dltech/atlas-core'
-import type { EEntryKind, FilesChanged, ToolRun } from '@dltech/atlas-client/transcript'
+import type { EEntryKind, FilesChanged, SpawnItem, ToolRun } from '@dltech/atlas-client/transcript'
 
 import type { ENoticeTone } from './notice-fields'
 import type { ToolPictureView } from './tool-pictures'
@@ -7,6 +7,7 @@ import type { ToolPictureView } from './tool-pictures'
 export enum ERowKind {
   Message = 'message',
   Work = 'work',
+  Spawn = 'spawn',
   Notice = 'notice',
   Images = 'images',
   SignIn = 'sign-in',
@@ -69,6 +70,8 @@ export type WorkRow = {
   endedAt: string | undefined
 }
 
+export type SpawnRow = SpawnItem & { kind: ERowKind.Spawn }
+
 export type NoticeRow = {
   kind: ERowKind.Notice
   id: string
@@ -120,6 +123,7 @@ export type RotationRow = {
 export type ThreadRow =
   | MessageRow
   | WorkRow
+  | SpawnRow
   | NoticeRow
   | ImagesRow
   | SignInRow

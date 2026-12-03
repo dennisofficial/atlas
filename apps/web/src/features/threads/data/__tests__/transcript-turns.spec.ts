@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
 import { isSessionWorking, isTurnRunning } from '@dltech/atlas-client/stream'
-import { turnStartedAtOf } from '@dltech/atlas-client/transcript'
+import { spanMsOf, turnStartedAtOf } from '@dltech/atlas-client/transcript'
 import { ESessionStatus } from '@dltech/atlas-core'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
 import { ENoticeTone, ETranscriptKind, type TranscriptItem } from '../transcript-items'
-import { spanMsOf } from '../clock-time'
 import {
   ESegmentKind,
   ETurnKind,
