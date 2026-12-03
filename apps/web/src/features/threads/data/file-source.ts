@@ -6,23 +6,13 @@ import { api, cloudCall } from '@/lib/api-client'
 
 import { CloudApiError } from '@/lib/cloud-api'
 import { POD_PARKED_MESSAGE } from '@dltech/atlas-protocol'
-import { browseDirectory, type FileTreeChannel, type TreeEntry } from './file-tree-source'
-import { searchWorkspaceFiles, type FileSearchChannel } from './file-search-source'
-import { readWorkspaceFile, type WorkspaceFileChannel } from './workspace-file-source'
+import type { TreeEntry } from './file-tree-source'
 
 export type FileSource = {
   browse(args: { directory: string }): Promise<TreeEntry[]>
   search(args: { query: string }): Promise<SearchWorkspaceFilesReply>
   read(args: { path: string }): Promise<FileContent>
 }
-
-export type FileChannel = FileTreeChannel & FileSearchChannel & WorkspaceFileChannel
-
-export const channelFileSource = (channel: FileChannel): FileSource => ({
-  browse: (args) => browseDirectory({ channel, directory: args.directory }),
-  search: (args) => searchWorkspaceFiles({ channel, query: args.query }),
-  read: (args) => readWorkspaceFile({ channel, path: args.path }),
-})
 
 const checkoutScope = (checkoutId: string | undefined) =>
   checkoutId === undefined ? {} : { checkoutId }

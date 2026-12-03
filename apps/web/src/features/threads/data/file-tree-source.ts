@@ -1,14 +1,3 @@
-import { EClientRequest } from '@dltech/atlas-client/channel'
-import type { RemoteDeltaChannel } from '@dltech/atlas-client/channel'
-import { z } from 'zod'
-
-export type FileTreeChannel = Pick<RemoteDeltaChannel, 'request'>
-
-const browseReplySchema = z.object({
-  directory: z.string(),
-  entries: z.array(z.object({ name: z.string(), isDirectory: z.boolean() })),
-})
-
 export type TreeEntry = { name: string; isDirectory: boolean; changed?: boolean }
 
 export const ROOT_DIRECTORY = ''
@@ -28,17 +17,4 @@ export function orderedEntries(entries: readonly TreeEntry[]): TreeEntry[] {
           ? -1
           : 1,
     )
-}
-
-export async function browseDirectory(args: {
-  channel: FileTreeChannel
-  directory: string
-}): Promise<TreeEntry[]> {
-  const reply = browseReplySchema.parse(
-    await args.channel.request({
-      op: EClientRequest.BrowseDirectory,
-      params: { directory: args.directory },
-    }),
-  )
-  return orderedEntries(reply.entries)
 }
