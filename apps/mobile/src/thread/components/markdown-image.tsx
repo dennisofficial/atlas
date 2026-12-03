@@ -7,6 +7,12 @@ import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-nativ
 import { openPhoto } from '../photos/open-photo'
 import { type IImageFrame, imageFrameOf } from './markdown-image-frame'
 
+export const ImageNotAvailable = () => (
+  <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.failed}>
+    Image not available
+  </Text>
+)
+
 export const MarkdownImage = ({ source, alt }: { source: string; alt: string }) => {
   const theme = useTheme()
   const [boxWidth, setBoxWidth] = useState(0)
@@ -37,13 +43,7 @@ export const MarkdownImage = ({ source, alt }: { source: string; alt: string }) 
 
   const handlePress = () => openPhoto({ uri: source, name: label })
 
-  if (failed) {
-    return (
-      <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.failed}>
-        Image not available
-      </Text>
-    )
-  }
+  if (failed) return <ImageNotAvailable />
 
   return (
     <View style={styles.measure} onLayout={handleLayout}>

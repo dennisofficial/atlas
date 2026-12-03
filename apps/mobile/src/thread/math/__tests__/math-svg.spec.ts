@@ -1,6 +1,49 @@
 import { describe, expect, test } from 'bun:test'
 
-import { EX_PER_EM, MATH_CACHE_LIMIT, mathSizeOf, mathSvgOf, mathXmlOf } from '../math-svg'
+import {
+  createMathSvg,
+  EX_PER_EM,
+  MATH_CACHE_LIMIT,
+  mathSizeOf,
+  mathSvgOf,
+  mathXmlOf,
+} from '../math-svg'
+import { createMathEngine } from '../mathjax-engine'
+
+describe('engine loading', () => {
+  test('loads MathJax on the first formula, not before', () => {
+    let loads = 0
+    const math = createMathSvg({
+      loadEngine: () => {
+        loads += 1
+        return createMathEngine()
+      },
+    })
+    expect(loads).toBe(0)
+    expect(math.mathSvgOf({ source: 'x^2', display: false })).not.toBeNull()
+    math.mathSvgOf({ source: 'y^2', display: false })
+    expect(loads).toBe(1)
+  })
+
+  test('falls back for every formula when MathJax cannot start', () => {
+    let loads = 0
+    const math = createMathSvg({
+      loadEngine: () => {
+        loads += 1
+        throw new TypeError("Cannot read property 'includes' of undefined")
+      },
+    })
+    expect(math.mathSvgOf({ source: 'x^2', display: false })).toBeNull()
+    expect(math.mathSvgOf({ source: '\\frac{a}{b}', display: true })).toBeNull()
+    expect(loads).toBe(1)
+  })
+
+  test('the math module imports no MathJax code', async () => {
+    const source = await Bun.file(new URL('../math-svg.ts', import.meta.url)).text()
+    expect(source.includes('@mathjax')).toBe(false)
+    expect(/^import (?!type )[^'\n]*'\.\/mathjax-engine'/m.test(source)).toBe(false)
+  })
+})
 
 describe('mathSvgOf', () => {
   test('turns LaTeX into an SVG body with its ex size', () => {

@@ -8,6 +8,12 @@ import { mathSizeOf, mathSvgOf, mathXmlOf } from './math-svg'
 
 const FONT_SIZE = typeScale[readingRole.body].fontSize
 
+export const MathSource = ({ source }: { source: string }) => (
+  <Text size={ETextRole.Sm} family={EFontFamily.Mono} tone={ETextTone.Muted}>
+    {`$$${source}$$`}
+  </Text>
+)
+
 export const MathView = ({ source, display }: { source: string; display: boolean }) => {
   const theme = useTheme()
   const math = useMemo(() => {
@@ -24,13 +30,7 @@ export const MathView = ({ source, display }: { source: string; display: boolean
     }
   }, [source, display, theme.foreground])
 
-  if (math === null) {
-    return (
-      <Text size={ETextRole.Sm} family={EFontFamily.Mono} tone={ETextTone.Muted}>
-        {`$$${source}$$`}
-      </Text>
-    )
-  }
+  if (math === null) return <MathSource source={source} />
 
   const drawing = (
     <SvgXml

@@ -28,7 +28,7 @@ import type {
   QueuedMessageActions,
 } from '../message-actions'
 import { capturedReferencesOf } from '../captured-references'
-import { MathView } from '../math/math-view'
+import { MathSource, MathView } from '../math/math-view'
 import {
   EMessageAuthor,
   senderLabelOf,
@@ -36,8 +36,9 @@ import {
   type MessageRow,
   type SessionNameOf,
 } from '../rows'
+import { ContentBoundary } from './content-boundary'
 import { InboundBubble } from './inbound-bubble'
-import { MarkdownImage } from './markdown-image'
+import { ImageNotAvailable, MarkdownImage } from './markdown-image'
 import { isRemoteImageSource } from './markdown-image-frame'
 import { AttachmentRow } from './message-attachments'
 import { MessageRowFooter } from './message-footer'
@@ -138,9 +139,17 @@ export const MessageRowView = ({
           )
         }
         if (!isRemoteImageSource(source)) return undefined
-        return <MarkdownImage source={source} alt={alt} />
+        return (
+          <ContentBoundary fallback={<ImageNotAvailable />}>
+            <MarkdownImage source={source} alt={alt} />
+          </ContentBoundary>
+        )
       },
-      math: ({ source, display }) => <MathView source={source} display={display} />,
+      math: ({ source, display }) => (
+        <ContentBoundary fallback={<MathSource source={source} />}>
+          <MathView source={source} display={display} />
+        </ContentBoundary>
+      ),
       file: ({ source, children }) => {
         const view = bySource.get(source)
         if (view?.uri === undefined) return undefined

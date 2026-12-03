@@ -115,3 +115,14 @@ web spinner), never `ActivityIndicator`.
 - `eas/posthog_upload_sourcemaps` reads `dist/_expo/static/js/ios` only. A DOM component also
   exports a web bundle, and its map carries a debug id but no `x_hermes_function_offsets`, so
   posthog-cli's Hermes upload stops on it with `Map is not a hermes sourcemap`.
+- Bun tests, `tsc` and `expo export` do not run the bundle, and the bundle can still crash at
+  launch: React Native sets `window` and a `navigator` that Node does not, so a library that probes
+  the browser at import can throw only on the device (#3428). The `mobile-hermes` CI job loads every
+  route module of the exported iOS bundle in a Hermes VM and draws a formula. To run it locally,
+  build the VM once with `scripts/hermes-check/build-vm.sh "$(bun scripts/hermes-check/check.ts
+  --hermes-tag)" <dir>` (needs cmake, ninja and libicu-dev), then run
+  `bun scripts/hermes-check/check.ts --vm <dir>/hermes`. A route that prints `ROUTE FAIL` would
+  crash expo-router at launch with `Cannot read property 'ErrorBoundary' of undefined`.
+- MathJax loads on the first formula (`src/thread/math/math-svg.ts`), never at import, and a
+  failure falls back to the LaTeX source. Its browser probe `util/context.js` is swapped for
+  `src/thread/math/mathjax-context.ts` in `mathjax-resolver.js`.
