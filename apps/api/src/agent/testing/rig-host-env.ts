@@ -87,6 +87,12 @@ export const hostEnv = (args: {
     ...(knobs?.observeGateFile === undefined
       ? {}
       : { OBSERVE_GATE_FILE: join(args.workspace, knobs.observeGateFile) }),
+    ...(knobs?.projectFilesFile === undefined
+      ? {}
+      : { PROJECT_FILES_FILE: join(args.workspace, knobs.projectFilesFile) }),
+    ...(knobs?.projectFilesGate === undefined
+      ? {}
+      : { PROJECT_FILES_GATE: join(args.workspace, knobs.projectFilesGate) }),
     ...(knobs?.notifyLog === true ? { NOTIFY_FILE: join(args.workspace, 'notify.jsonl') } : {}),
     ...(knobs?.probePort === undefined ? {} : { PROBE_PORT: String(knobs.probePort) }),
     ...(knobs?.podResizeLog === true

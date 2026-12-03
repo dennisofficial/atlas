@@ -20,7 +20,10 @@ export const podReadyOf = (runtime: SessionRuntime): boolean =>
   (runtime.workspaceGate?.settled ?? 'prepared') === 'prepared' && runtime.remoteCalls.linked()
 
 export const runtimeHasHooks = (runtime: SessionRuntime): boolean =>
-  runtime.plugins !== undefined || runtime.hooks !== undefined || runtime.syncCloud !== undefined
+  runtime.plugins !== undefined ||
+  runtime.hooks !== undefined ||
+  runtime.syncCloud !== undefined ||
+  runtime.mountCheckout !== undefined
 
 export const hostHooksOf = (args: {
   tools: Pick<ToolRegistry, 'declarations' | 'find'>
@@ -32,7 +35,7 @@ export const hostHooksOf = (args: {
     new MirrorPlanHook(),
     ...(args.cloudSync === undefined
       ? []
-      : [args.cloudSync.afterTool((name) => args.tools.find(name))]),
+      : args.cloudSync.afterTool((name) => args.tools.find(name))),
   ],
 })
 

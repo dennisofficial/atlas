@@ -68,7 +68,7 @@ export type ProjectFileWrite = {
 }
 
 export type ProjectFileRoots = {
-  repositoryDir: string | null
+  repositoryDirs: readonly string[]
   home: string | null
   atlasHome: string
 }
@@ -80,60 +80,61 @@ export type ProjectFilePlan = {
 
 const isAtlasHome = (path: string): boolean => path.startsWith(ATLAS_HOME_MOUNT_PREFIX)
 
-const rootOf = (args: { path: string; roots: ProjectFileRoots }): string | null => {
-  if (isAtlasHome(args.path)) return args.roots.atlasHome
-  return fileMountTargetOf(args.path) === EFileMountTarget.Home
-    ? args.roots.home
-    : args.roots.repositoryDir
+const rootsOf = (args: { path: string; roots: ProjectFileRoots }): readonly string[] => {
+  if (isAtlasHome(args.path)) return [args.roots.atlasHome]
+  if (fileMountTargetOf(args.path) === EFileMountTarget.Home) {
+    return args.roots.home === null ? [] : [args.roots.home]
+  }
+  return args.roots.repositoryDirs
 }
 
 const plannedOf = (args: {
   mount: ScopedFileMount
   roots: ProjectFileRoots
-}): ProjectFileWrite | ProjectFileOutcome => {
+}): readonly (ProjectFileWrite | ProjectFileOutcome)[] => {
   const { path, mode } = args.mount
   const problem = fileMountPathProblem(path)
-  if (problem !== null) return { path, state: EProjectFileState.Failed, reason: problem }
+  if (problem !== null) return [{ path, state: EProjectFileState.Failed, reason: problem }]
   if (
     fileMountTargetOf(path) === EFileMountTarget.Home &&
     !isAtlasHome(path) &&
     args.roots.home === null
   ) {
-    return { path, state: EProjectFileState.SkippedNoHome, reason: 'the sandbox home is unknown' }
+    return [{ path, state: EProjectFileState.SkippedNoHome, reason: 'the sandbox home is unknown' }]
   }
-  const root = rootOf({ path, roots: args.roots })
-  if (root === null) return { path, state: EProjectFileState.SkippedNoRepository }
+  const roots = rootsOf({ path, roots: args.roots })
+  if (roots.length === 0) return [{ path, state: EProjectFileState.SkippedNoRepository }]
   const relativePath = fileMountRelativePathOf(path)
-  const target = resolve(root, relativePath)
-  if (!isInside({ root, target })) {
-    return { path, state: EProjectFileState.Failed, reason: 'the path leaves its folder' }
-  }
-  return {
-    path,
-    target,
-    relativePath,
-    contents: args.mount.contents,
-    mode,
-    repository: fileMountTargetOf(path) === EFileMountTarget.Repository,
-    root,
-  }
+  return roots.map((root): ProjectFileWrite | ProjectFileOutcome => {
+    const target = resolve(root, relativePath)
+    if (!isInside({ root, target })) {
+      return { path, state: EProjectFileState.Failed, reason: 'the path leaves its folder' }
+    }
+    return {
+      path,
+      target,
+      relativePath,
+      contents: args.mount.contents,
+      mode,
+      repository: fileMountTargetOf(path) === EFileMountTarget.Repository,
+      root,
+    }
+  })
 }
 
 const isWrite = (entry: ProjectFileWrite | ProjectFileOutcome): entry is ProjectFileWrite =>
   'target' in entry
 
+const isOutcome = (entry: ProjectFileWrite | ProjectFileOutcome): entry is ProjectFileOutcome =>
+  !isWrite(entry)
+
 export const projectFilePlanOf = (args: {
   mounts: readonly ScopedFileMount[]
   roots: ProjectFileRoots
 }): ProjectFilePlan => {
-  const writes: ProjectFileWrite[] = []
-  const outcomes: ProjectFileOutcome[] = []
-  for (const entry of args.mounts.map((mount) => plannedOf({ mount, roots: args.roots }))) {
-    if (isWrite(entry)) {
-      writes.push(entry)
-      continue
-    }
-    outcomes.push(entry)
+  const planned = args.mounts.flatMap((mount) => plannedOf({ mount, roots: args.roots }))
+  return {
+    writes: planned.filter(isWrite),
+    outcomes: planned.filter(isOutcome),
   }
-  return { writes, outcomes }
 }

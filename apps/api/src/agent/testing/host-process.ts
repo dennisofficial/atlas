@@ -33,6 +33,7 @@ import { observeGateOf } from './observe-gate'
 import { routedModelOf, scriptRoutesOf } from './script-routing'
 import { rigContextMirrorOf, rigRuntimeFactoryOf } from './rig-session-wiring'
 import { diskMediaOf } from './disk-media-store'
+import { rigProjectFilesSourceOf } from './rig-project-files'
 import { FixedEndpointSandboxProvider } from './fixed-endpoint-sandbox-provider'
 import { faultedPlane, faultSandbox, hostFaultOf } from './host-faults'
 import { podResizeViewHooksOf } from './rig-pod-resize'
@@ -78,6 +79,18 @@ const mediaOf = () => {
   if (root === undefined || root === '') return {}
   const media = diskMediaOf({ root })
   return { mediaStore: media.store, media: media.signer }
+}
+
+const projectFilesOf = () => {
+  const file = process.env.PROJECT_FILES_FILE
+  if (file === undefined || file === '') return {}
+  const gate = process.env.PROJECT_FILES_GATE
+  return {
+    projectFiles: rigProjectFilesSourceOf({
+      file,
+      ...(gate === undefined || gate === '' ? {} : { gate }),
+    }),
+  }
 }
 
 const recordingNotifyOf =
@@ -215,6 +228,7 @@ const main = async (): Promise<void> => {
           panelHolds: (sessionId) => held?.demandOf().panel.countOf(sessionId) ?? 0,
           plugins: rigPluginsOf(composedPlugins),
           ...mediaOf(),
+          ...projectFilesOf(),
           ...(probePort === undefined ? {} : { traceFor: () => new LogTracer(log) }),
           log,
           pingMs: numberEnv('PING_MS', 10_000),

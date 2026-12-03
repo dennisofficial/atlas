@@ -8,6 +8,7 @@ import {
   type ProcessHandle,
   type SpawnCommand,
 } from '@dltech/atlas-core'
+import type { LogPort } from '@dltech/atlas-observability'
 
 import { HostWorktrees } from '../checkouts'
 
@@ -117,10 +118,27 @@ class RecordingFiles extends FileSystemPort {
   }
 }
 
-const rig = (answers: Record<string, Answer>) => {
+const rig = (
+  answers: Record<string, Answer>,
+  extra: {
+    mountCheckout?: ((args: { directory: string }) => Promise<void>) | undefined
+    mountedCheckouts?: Set<string> | undefined
+    log?: LogPort | undefined
+  } = {},
+) => {
   const processes = new ScriptedProcesses(answers)
   const files = new RecordingFiles()
-  return { processes, files, worktrees: new HostWorktrees({ processes, files }) }
+  return {
+    processes,
+    files,
+    worktrees: new HostWorktrees({
+      processes,
+      files,
+      ...(extra.mountCheckout === undefined ? {} : { mountCheckout: extra.mountCheckout }),
+      ...(extra.mountedCheckouts === undefined ? {} : { mountedCheckouts: extra.mountedCheckouts }),
+      ...(extra.log === undefined ? {} : { log: extra.log }),
+    }),
+  }
 }
 
 describe('the host worktrees port', () => {
@@ -414,5 +432,58 @@ describe('the host worktrees port', () => {
 
     expect(removal).toEqual({ branch: 'dennis/wt', branchDeleted: true })
     expect(processes.calls).not.toContain('git branch -D dennis/wt')
+  })
+})
+
+const createdAnswers = (): Record<string, Answer> => ({
+  'git worktree list --porcelain': { stdout: LISTING_WITHOUT_WT },
+  'git fetch origin': { code: 1 },
+  'git symbolic-ref --quiet --short refs/remotes/origin/HEAD': { stdout: 'origin/main\n' },
+  'git worktree add /work/.atlas/worktrees/dennis/new -b dennis/new origin/main': { code: 0 },
+})
+
+describe('creating a worktree with Cloud files to mount', () => {
+  it('mounts the checkout before the creation returns', async () => {
+    const mounted: string[] = []
+    const mountedCheckouts = new Set<string>()
+    const { worktrees } = rig(createdAnswers(), {
+      mountCheckout: async ({ directory }) => {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        mounted.push(directory)
+      },
+      mountedCheckouts,
+    })
+
+    const entry = await worktrees.create({ cwd: '/work', name: 'dennis/new' })
+
+    expect(mounted).toEqual(['/work/.atlas/worktrees/dennis/new'])
+    expect([...mountedCheckouts]).toEqual([entry.path])
+  })
+
+  it('keeps the created worktree when the mount fails, and warns', async () => {
+    const warnings: unknown[] = []
+    const mountedCheckouts = new Set<string>()
+    const { worktrees } = rig(createdAnswers(), {
+      mountCheckout: async () => {
+        throw new Error('the sandbox refused the write')
+      },
+      mountedCheckouts,
+      log: {
+        warn: (line: unknown) => warnings.push(line),
+        info: () => undefined,
+        error: () => undefined,
+      } as unknown as LogPort,
+    })
+
+    const entry = await worktrees.create({ cwd: '/work', name: 'dennis/new' })
+
+    expect(entry).toEqual({
+      path: '/work/.atlas/worktrees/dennis/new',
+      branch: 'dennis/new',
+      base: 'origin/main',
+      staleBase: true,
+    })
+    expect([...mountedCheckouts]).toEqual([])
+    expect(warnings).toHaveLength(1)
   })
 })

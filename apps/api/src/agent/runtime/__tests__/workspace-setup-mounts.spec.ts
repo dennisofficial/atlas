@@ -54,14 +54,10 @@ class OrderedFiles extends StubFileSystemPort {
     path: string
     content: string | Uint8Array
     mode?: number | undefined
+    atomic?: boolean | undefined
   }): Promise<void> {
-    this.log.push(`write ${args.path}`)
+    this.log.push(`write ${args.path}${args.atomic === true ? ' atomic' : ''}`)
     return super.writeFile(args)
-  }
-
-  override rename(args: { from: string; to: string }): Promise<void> {
-    this.log.push(`rename ${args.from} ${args.to}`)
-    return super.rename(args)
   }
 }
 
@@ -90,9 +86,7 @@ describe('ensureWorkspace project file mounts', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     const cloned = log.findIndex((entry) => entry.startsWith('spawn git clone'))
-    const mounted = log.findIndex(
-      (entry) => entry.startsWith('rename ') && entry.endsWith(` ${LAUNCH}/.env.keys`),
-    )
+    const mounted = log.indexOf(`write ${LAUNCH}/.env.keys atomic`)
     const setup = log.indexOf('spawn sh -c echo setup')
 
     expect(cloned).toBeGreaterThanOrEqual(0)

@@ -15,7 +15,12 @@ import { writeProjectFiles } from '../project-file-writer'
 class RecordingFileSystemPort extends FileSystemPort {
   readonly contents = new Map<string, string>()
   readonly modes = new Map<string, number | undefined>()
-  readonly writes: { path: string; content: string; mode: number | undefined }[] = []
+  readonly writes: {
+    path: string
+    content: string
+    mode: number | undefined
+    atomic: boolean
+  }[] = []
   readonly renames: { from: string; to: string }[] = []
 
   override stat(): Promise<FileStat> {
@@ -45,12 +50,18 @@ class RecordingFileSystemPort extends FileSystemPort {
     path: string
     content: string | Uint8Array
     mode?: number | undefined
+    atomic?: boolean | undefined
   }): Promise<void> {
     const content =
       typeof args.content === 'string' ? args.content : new TextDecoder().decode(args.content)
     this.contents.set(args.path, content)
     this.modes.set(args.path, args.mode)
-    this.writes.push({ path: args.path, content, mode: args.mode })
+    this.writes.push({
+      path: args.path,
+      content,
+      mode: args.mode,
+      atomic: args.atomic === true,
+    })
     return Promise.resolve()
   }
 
@@ -88,6 +99,8 @@ type GitRepo = {
   inWorkTree?: boolean
   tracked?: readonly string[]
   ignored?: readonly string[]
+  ignoredByRoot?: Record<string, readonly string[]>
+  excludePath?: string
   failing?: 'ls-files' | 'check-ignore'
 }
 
@@ -102,7 +115,7 @@ class GitProcessPort extends ProcessPort {
 
   override spawn(args: SpawnCommand): ProcessHandle {
     this.spawned.push([...args.cmd])
-    const { code, stdout } = this.answer(args.cmd)
+    const { code, stdout } = this.answer({ cmd: args.cmd, cwd: args.cwd })
     return {
       stdout: new ReadableStream<Uint8Array>({
         start: (sink) => {
@@ -120,10 +133,16 @@ class GitProcessPort extends ProcessPort {
     return null
   }
 
-  private answer(cmd: readonly string[]): { code: number; stdout: string } {
+  private answer(args: { cmd: readonly string[]; cwd: string | undefined }): {
+    code: number
+    stdout: string
+  } {
+    const { cmd } = args
     if (this.repo.inWorkTree === false) return { code: 128, stdout: '' }
     if (cmd.includes('--is-inside-work-tree')) return { code: 0, stdout: 'true\n' }
-    if (cmd.includes('--git-path')) return { code: 0, stdout: '.git/info/exclude\n' }
+    if (cmd.includes('--git-path')) {
+      return { code: 0, stdout: `${this.repo.excludePath ?? '.git/info/exclude'}\n` }
+    }
     if (cmd.includes('ls-files')) {
       if (this.repo.failing === 'ls-files') return { code: 128, stdout: '' }
       const asked = pathsAfterDashes(cmd)
@@ -133,15 +152,36 @@ class GitProcessPort extends ProcessPort {
       return { code: 0, stdout: hits.map((path) => `${path}\0`).join('') }
     }
     if (this.repo.failing === 'check-ignore') return { code: 128, stdout: '' }
-    const hits = cmd.slice(4).filter((path) => this.repo.ignored?.includes(path))
+    const ignored =
+      (args.cwd === undefined ? undefined : this.repo.ignoredByRoot?.[args.cwd]) ??
+      this.repo.ignored
+    const hits = cmd.slice(4).filter((path) => ignored?.includes(path))
     return { code: hits.length === 0 ? 1 : 0, stdout: hits.map((path) => `${path}\0`).join('') }
   }
 }
 
-const roots = { repositoryDir: '/repo', home: '/home/user', atlasHome: '/atlas/home' }
+class RefusingExcludeFileSystemPort extends RecordingFileSystemPort {
+  override writeFile(args: {
+    path: string
+    content: string | Uint8Array
+    mode?: number | undefined
+    atomic?: boolean | undefined
+  }): Promise<void> {
+    if (args.path === '/repo/.git/info/exclude') {
+      return Promise.reject(new Error('the exclude file is read-only'))
+    }
+    return super.writeFile(args)
+  }
+}
+
+const roots = {
+  repositoryDirs: ['/repo'],
+  home: '/home/user',
+  atlasHome: '/atlas/home',
+}
 
 describe('writeProjectFiles', () => {
-  it('writes an untracked, unignored file with its mode and excludes it locally', async () => {
+  it('writes an untracked, unignored file atomically with its mode and excludes it locally', async () => {
     const files = new RecordingFileSystemPort()
     const processes = new GitProcessPort()
 
@@ -157,14 +197,19 @@ describe('writeProjectFiles', () => {
     ])
     expect(files.contents.get('/repo/apps/api/.env.keys')).toBe('KEY=1')
     expect(files.modes.get('/repo/apps/api/.env.keys')).toBe(0o600)
-    expect(files.renames).toHaveLength(1)
-    expect(files.renames[0]?.from.startsWith('/repo/apps/api/.atlas-')).toBe(true)
-    expect(files.renames[0]?.from.endsWith('.tmp')).toBe(true)
-    expect(files.renames[0]?.to).toBe('/repo/apps/api/.env.keys')
-    expect(files.contents.get('/repo/.git/info/exclude')).toBe('/apps/api/.env.keys\n')
+    expect(files.writes.find((write) => write.path === '/repo/apps/api/.env.keys')).toEqual({
+      path: '/repo/apps/api/.env.keys',
+      content: 'KEY=1',
+      mode: 0o600,
+      atomic: true,
+    })
+    expect(files.renames).toEqual([])
+    expect(files.contents.get('/repo/.git/info/exclude')).toBe(
+      '.atlas-*.tmp\n/apps/api/.env.keys\n',
+    )
   })
 
-  it('keeps a wider mode than the staged file', async () => {
+  it('passes the mode of the mount to the write', async () => {
     const files = new RecordingFileSystemPort()
     const processes = new GitProcessPort()
 
@@ -190,7 +235,7 @@ describe('writeProjectFiles', () => {
       roots,
     })
 
-    expect(files.contents.get('/repo/.git/info/exclude')).toBe('/.env\n/.env.keys\n')
+    expect(files.contents.get('/repo/.git/info/exclude')).toBe('/.env\n.atlas-*.tmp\n/.env.keys\n')
   })
 
   it('leaves a tracked file alone', async () => {
@@ -208,7 +253,7 @@ describe('writeProjectFiles', () => {
     expect(files.writes).toEqual([])
   })
 
-  it('writes an ignored file without touching the exclude file', async () => {
+  it('writes an ignored file and still excludes the staged pattern', async () => {
     const files = new RecordingFileSystemPort()
     const processes = new GitProcessPort({ ignored: ['.env'] })
 
@@ -221,7 +266,10 @@ describe('writeProjectFiles', () => {
 
     expect(outcomes).toEqual([{ path: '.env', state: EProjectFileState.Written }])
     expect(files.contents.get('/repo/.env')).toBe('KEY=1')
-    expect(files.contents.has('/repo/.git/info/exclude')).toBe(false)
+    expect(files.contents.get('/repo/.git/info/exclude')).toBe('.atlas-*.tmp\n')
+    expect(
+      files.writes.findIndex((write) => write.path === '/repo/.git/info/exclude'),
+    ).toBeLessThan(files.writes.findIndex((write) => write.path === '/repo/.env'))
   })
 
   it('writes a home file without asking git', async () => {
@@ -277,7 +325,7 @@ describe('writeProjectFiles', () => {
       { path: 'scripts/.env.keys', state: EProjectFileState.WrittenLocallyExcluded },
     ])
     expect(files.contents.get('/repo/.git/info/exclude')).toBe(
-      '/apps/trigger/.env.keys\n/scripts/.env.keys\n',
+      '.atlas-*.tmp\n/apps/trigger/.env.keys\n/scripts/.env.keys\n',
     )
     expect(files.writes.filter((write) => write.path.endsWith('exclude'))).toHaveLength(1)
   })
@@ -316,5 +364,52 @@ describe('writeProjectFiles', () => {
       },
     ])
     expect(files.writes).toEqual([])
+  })
+
+  it('keeps the line each linked checkout needs in the one exclude file they share', async () => {
+    const files = new RecordingFileSystemPort()
+    const processes = new GitProcessPort({
+      ignoredByRoot: {
+        '/repo': ['from-main.env'],
+        '/repo/.atlas/worktrees/a': ['from-worktree.env'],
+      },
+      excludePath: '/repo/.git/info/exclude',
+    })
+
+    await writeProjectFiles({
+      mounts: [
+        { path: 'from-main.env', contents: 'A=1', mode: 0o600 },
+        { path: 'from-worktree.env', contents: 'B=1', mode: 0o600 },
+      ],
+      files,
+      processes,
+      roots: { ...roots, repositoryDirs: ['/repo', '/repo/.atlas/worktrees/a'] },
+    })
+
+    expect(files.contents.get('/repo/.git/info/exclude')).toBe(
+      '.atlas-*.tmp\n/from-worktree.env\n/from-main.env\n',
+    )
+  })
+
+  it('fails every mount of a repository whose exclude file cannot be ensured', async () => {
+    const files = new RefusingExcludeFileSystemPort()
+    const processes = new GitProcessPort({ ignored: ['ignored.env'] })
+
+    const outcomes = await writeProjectFiles({
+      mounts: [{ path: 'ignored.env', contents: 'A=1', mode: 0o600 }],
+      files,
+      processes,
+      roots,
+    })
+
+    expect(outcomes).toEqual([
+      {
+        path: 'ignored.env',
+        state: EProjectFileState.Failed,
+        reason: 'the exclude file is read-only',
+      },
+    ])
+    expect(files.contents.get('/repo/ignored.env')).toBeUndefined()
+    expect(files.writes.filter((write) => write.path === '/repo/ignored.env')).toEqual([])
   })
 })

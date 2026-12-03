@@ -22,7 +22,7 @@ describe('callOpSchema', () => {
       { op: 'readFile', path: '/work/a' },
       { op: 'readBytes', path: '/work/a' },
       { op: 'readTextForEdit', path: '/work/a' },
-      { op: 'writeFile', path: '/work/a', content: 'hello', mode: 0o644 },
+      { op: 'writeFile', path: '/work/a', content: 'hello', mode: 0o644, atomic: true },
       { op: 'remove', path: '/work/a' },
       { op: 'mkdir', path: '/work/a' },
       { op: 'rename', from: '/work/a', to: '/work/b' },
@@ -43,6 +43,10 @@ describe('callOpSchema', () => {
     expect(execOpSchema.safeParse({ op: 'exec', argv: ['ls'], timeoutMs: 0 }).success).toBe(false)
     expect(
       writeFileOpSchema.safeParse({ op: 'writeFile', path: '/a', content: '', mode: 0o1000 })
+        .success,
+    ).toBe(false)
+    expect(
+      writeFileOpSchema.safeParse({ op: 'writeFile', path: '/a', content: '', atomic: 'yes' })
         .success,
     ).toBe(false)
     expect(

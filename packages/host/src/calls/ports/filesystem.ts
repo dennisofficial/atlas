@@ -70,18 +70,18 @@ export class DaemonFileSystemPort extends FileSystemPort {
     path: string
     content: string | Uint8Array
     mode?: number
+    atomic?: boolean
   }): Promise<void> {
-    const body =
-      typeof args.content === 'string'
-        ? { content: args.content }
-        : { content: Buffer.from(args.content).toString('base64'), encoding: 'base64' as const }
     await invoke({
       calls: this.args.calls,
       op: {
         op: 'writeFile',
         path: args.path,
-        ...body,
+        ...(typeof args.content === 'string'
+          ? { content: args.content }
+          : { content: Buffer.from(args.content).toString('base64'), encoding: 'base64' as const }),
         ...(args.mode === undefined ? {} : { mode: args.mode }),
+        ...(args.atomic === true ? { atomic: true } : {}),
       },
     })
   }

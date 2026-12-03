@@ -14,6 +14,7 @@ export class RecordingProcessPort extends ProcessPort {
   constructor(
     private readonly script: {
       chunks?: readonly string[]
+      stdoutOf?: (args: SpawnCommand) => string | undefined
       exitCodeOf?: (args: SpawnCommand) => number
       outcomeOf?: (args: SpawnCommand) => ProcessOutcome | undefined
     } = {},
@@ -24,7 +25,9 @@ export class RecordingProcessPort extends ProcessPort {
   override spawn(args: SpawnCommand): ProcessHandle {
     this.spawned.push(args)
     const encoder = new TextEncoder()
-    const chunks = args.cmd[0] === 'sh' ? (this.script.chunks ?? []) : []
+    const answer = this.script.stdoutOf?.(args)
+    const chunks =
+      answer === undefined ? (args.cmd[0] === 'sh' ? (this.script.chunks ?? []) : []) : [answer]
     const outcome = this.script.outcomeOf?.(args)
     return {
       stdout: new ReadableStream<Uint8Array>({

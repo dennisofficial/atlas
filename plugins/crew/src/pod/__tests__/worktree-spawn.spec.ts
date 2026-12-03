@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
+import type { PodCrew, PodWorktrees } from '@dltech/atlas-plugin-sdk'
+
 import { fakeCrew, fakeWorktrees, inWorktree, invoke, rig } from './worktree-rig'
 
 describe('agent_spawn with a worktree', () => {
@@ -34,6 +36,43 @@ describe('agent_spawn with a worktree', () => {
     expect(outcome.ok ? outcome.modelText : '').toContain(
       'It works in /work/.atlas/worktrees/dennis/child on branch dennis/child.',
     )
+  })
+
+  it('finishes the mount that creating the worktree does before the child starts', async () => {
+    const order: string[] = []
+    const worktrees = fakeWorktrees()
+    const crew = fakeCrew()
+    const mountingWorktrees: PodWorktrees = {
+      ...worktrees.port,
+      create: async (createArgs) => {
+        const entry = await worktrees.port.create(createArgs)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        order.push(`mounted ${entry.path}`)
+        return entry
+      },
+    }
+    const watchedCrew: PodCrew = {
+      ...crew.port,
+      spawn: async (spawnArgs) => {
+        order.push('spawned')
+        return await crew.port.spawn(spawnArgs)
+      },
+    }
+    const { ctx } = rig({ crew: watchedCrew, worktrees: mountingWorktrees })
+
+    const outcome = await invoke({
+      ctx,
+      name: 'agent_spawn',
+      input: {
+        agentType: 'general-purpose',
+        intent: 'work the branch',
+        brief: 'Do the thing.',
+        worktree: 'dennis/child',
+      },
+    })
+
+    expect(outcome.ok).toBe(true)
+    expect(order).toEqual(['mounted /work/.atlas/worktrees/dennis/child', 'spawned'])
   })
 
   it('adopts an existing worktree when the argument matches one git lists', async () => {
