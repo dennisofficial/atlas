@@ -4,15 +4,17 @@ import type { RailPromptMark } from '@dltech/atlas-client/stream'
 
 import { EMessageAuthor, ERowKind, type MessageRow, type ThreadRow } from '../../row-types'
 import {
-  marksInViewOf,
   nearestRailIndex,
   previewTopOf,
   RAIL_EDGE_INSET,
   RAIL_FALLBACK_ROW_HEIGHT,
   RAIL_SCROLL_RETRY_LIMIT,
   RAIL_TICK_HEIGHT,
+  railAnchorOf,
+  railFocusOf,
   railMarksOf,
   railRowMarksOf,
+  railPreviewSizeOf,
   railScrollRetryOf,
   railSpansOf,
   railTickTopOf,
@@ -94,9 +96,9 @@ describe('railRowMarksOf', () => {
       you('c', '   '),
       you('d', 'second'),
     ])
-    expect(marks.map((mark) => ({ key: mark.key, preview: mark.preview }))).toEqual([
-      { key: 'a', preview: 'first question' },
-      { key: 'd', preview: 'second' },
+    expect(marks).toEqual([
+      { key: 'a', seq: 0, preview: 'first question', text: 'first\n   question', loaded: true },
+      { key: 'd', seq: 0, preview: 'second', text: 'second', loaded: true },
     ])
   })
 
@@ -262,15 +264,61 @@ describe('nearestRailIndex', () => {
   })
 })
 
-describe('marksInViewOf', () => {
-  it('marks the offsets inside the viewport, edges included', () => {
-    expect(
-      marksInViewOf({ offsets: [100, 200, 500, 501], viewTop: 100, viewportHeight: 400 }),
-    ).toEqual([true, true, true, false])
+describe('railAnchorOf', () => {
+  it('sits a third of a viewport below the top of the content', () => {
+    expect(railAnchorOf({ viewTop: 300, viewportHeight: 900 })).toBe(600)
+  })
+
+  it('rests at the content top before the viewport measures', () => {
+    expect(railAnchorOf({ viewTop: 120, viewportHeight: 0 })).toBe(120)
+  })
+})
+
+describe('railFocusOf', () => {
+  const offsets = [0, 1000, 2000, 3000]
+
+  it('lights the mark under the reader and fades the rest by distance', () => {
+    const focus = railFocusOf({ offsets, viewTop: 0, viewportHeight: 0 })
+    expect(focus[0]).toBe(1)
+    expect(focus[1]).toBeCloseTo(1 / 3, 5)
+    expect(focus[2]).toBe(0)
+    expect(focus[3]).toBe(0)
+  })
+
+  it('leaves both neighbours between rest and full in the middle of a long turn', () => {
+    const viewportHeight = 900
+    const focus = railFocusOf({
+      offsets: [0, 4000],
+      viewTop: 2000 - viewportHeight / 3,
+      viewportHeight,
+    })
+    expect(focus[0]).toBeCloseTo(2 / 3, 5)
+    expect(focus[1]).toBeCloseTo(2 / 3, 5)
+  })
+
+  it('has nothing to light when the transcript has no marks', () => {
+    expect(railFocusOf({ offsets: [], viewTop: 400, viewportHeight: 900 })).toEqual([])
+  })
+})
+
+describe('railPreviewSizeOf', () => {
+  it('sizes the card to three quarters of the padded width and two fifths of the rail height', () => {
+    expect(railPreviewSizeOf({ width: 428, height: 500 })).toEqual({ width: 321, maxHeight: 200 })
+  })
+
+  it('has no card before the rail measures', () => {
+    expect(railPreviewSizeOf({ width: 0, height: 0 })).toEqual({ width: 0, maxHeight: 0 })
   })
 })
 
 describe('previewTopOf', () => {
+  it('keeps the tallest card of the measured rail on screen', () => {
+    const maxHeight = railPreviewSizeOf({ width: 428, height: RAIL_HEIGHT }).maxHeight
+    expect(previewTopOf({ y: RAIL_HEIGHT, height: RAIL_HEIGHT, cardHeight: maxHeight })).toBe(
+      RAIL_HEIGHT - maxHeight - RAIL_EDGE_INSET,
+    )
+  })
+
   it('centres the card on the finger inside the rail', () => {
     expect(previewTopOf({ y: 250, height: RAIL_HEIGHT, cardHeight: 80 })).toBe(210)
     expect(previewTopOf({ y: 0, height: RAIL_HEIGHT, cardHeight: 80 })).toBe(RAIL_EDGE_INSET)

@@ -6,6 +6,7 @@ import { CirclePauseIcon } from 'lucide-react'
 import { isWaiting, type BackgroundWork } from '@dltech/atlas-client/crew'
 import { bootViewAt } from '@dltech/atlas-client/session'
 import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
+import { railFocusOf } from '@dltech/atlas-client/transcript'
 import { SandboxBoot } from '@dltech/atlas-ui/ai/sandbox-boot'
 import { Chat, ChatItem, type ChatRailApi } from '@dltech/atlas-ui/ai/chat'
 import { TranscriptRail } from '@dltech/atlas-ui/ai/transcript-rail'
@@ -163,7 +164,10 @@ export function ThreadTranscript({
       : (rail: ChatRailApi) => (
           <TranscriptRail
             marks={marks}
-            visibleKeys={new Set(rail.visibleIds)}
+            focus={railFocusOf({
+              offsets: rail.offsetsOf(marks.map((mark) => mark.key)),
+              anchor: rail.anchor,
+            }).map((value, index) => (marks[index]?.loaded === false ? 0 : value))}
             onJump={(key) => void handleJumpMark({ rail, key })}
           />
         )

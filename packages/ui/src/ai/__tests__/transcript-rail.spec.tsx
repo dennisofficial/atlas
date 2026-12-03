@@ -5,11 +5,15 @@ import { act } from 'react'
 import { TranscriptRail } from '../transcript-rail'
 
 let previousObserver: typeof ResizeObserver
+let paneWidth = 1280
 
 class MeasuredResizeObserver {
   constructor(private readonly callback: ResizeObserverCallback) {}
   observe(target: Element) {
-    const entry = { target, contentRect: { width: 1280, height: 900 } } as ResizeObserverEntry
+    const entry = {
+      target,
+      contentRect: { width: paneWidth, height: 900 },
+    } as ResizeObserverEntry
     queueMicrotask(() => this.callback([entry], this as unknown as ResizeObserver))
   }
   unobserve() {}
@@ -29,12 +33,30 @@ afterAll(async () => {
 })
 
 const MARKS = [
-  { key: 'u1', preview: 'First message' },
-  { key: 'u2', preview: 'Second message' },
-  { key: 'u3', preview: 'Third message' },
+  { key: 'u1', preview: 'First message', text: 'First message' },
+  { key: 'u2', preview: 'Second message', text: 'Second message' },
+  { key: 'u3', preview: 'Third message', text: 'Third message' },
 ]
 
-const mount = async (marks: readonly { key: string; preview: string }[] = MARKS) => {
+const MARKDOWN_TEXT = [
+  '## What changed',
+  '',
+  '- the rail hangs on the pane edge',
+  '- the ticks fade by distance',
+  '',
+  '```ts',
+  'const pitch = 10',
+  '```',
+].join('\n')
+
+const mount = async (
+  options: {
+    marks?: readonly { key: string; preview: string; text: string }[]
+    focus?: readonly number[]
+  } = {},
+) => {
+  const marks = options.marks ?? MARKS
+  const focus = options.focus ?? [0, 1, 0]
   const { createRoot } = await import('react-dom/client')
   const host = document.createElement('div')
   document.body.append(host)
@@ -45,7 +67,7 @@ const mount = async (marks: readonly { key: string; preview: string }[] = MARKS)
       <div>
         <TranscriptRail
           marks={marks}
-          visibleKeys={new Set(['u2'])}
+          focus={focus}
           onJump={(key) => {
             jumps.push(key)
           }}
@@ -53,7 +75,7 @@ const mount = async (marks: readonly { key: string; preview: string }[] = MARKS)
       </div>,
     ),
   )
-  const cardOf = () => host.querySelector('[data-slot="transcript-rail"] .rounded-xl')
+  const cardOf = () => host.querySelector('[data-slot="transcript-rail-card"]')
   return {
     host,
     jumps,
@@ -65,9 +87,15 @@ const mount = async (marks: readonly { key: string; preview: string }[] = MARKS)
   }
 }
 
+const railClassesOf = (host: HTMLElement): string[] => [
+  ...(host.querySelector('[data-slot="transcript-rail"]')?.classList ?? []),
+]
+
 describe('TranscriptRail', () => {
   it('renders nothing for fewer than two marks', async () => {
-    const view = await mount([{ key: 'u1', preview: 'Only message' }])
+    const view = await mount({
+      marks: [{ key: 'u1', preview: 'Only message', text: 'Only message' }],
+    })
     try {
       expect(view.host.querySelector('[data-slot="transcript-rail"]')).toBeNull()
     } finally {
@@ -83,6 +111,29 @@ describe('TranscriptRail', () => {
       )
       expect(labels).toEqual(['First message', 'Second message', 'Third message'])
     } finally {
+      await view.done()
+    }
+  })
+
+  it('hangs on the left edge of the transcript pane, not beside the column', async () => {
+    const view = await mount()
+    try {
+      const classes = railClassesOf(view.host)
+      expect(classes).toContain('left-4')
+      expect(classes).toContain('flex')
+      expect(classes).not.toContain('hidden')
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('hides the rail when the gutter left of the column is narrower than the ticks', async () => {
+    paneWidth = 800
+    const view = await mount()
+    try {
+      expect(railClassesOf(view.host)).toContain('hidden')
+    } finally {
+      paneWidth = 1280
       await view.done()
     }
   })
@@ -105,6 +156,18 @@ describe('TranscriptRail', () => {
     }
   })
 
+  it('fades a tick by how near the reader is to its message', async () => {
+    const view = await mount({ focus: [0, 0.5, 1] })
+    try {
+      const opacities = [...view.host.querySelectorAll<HTMLElement>('button span')].map(
+        (tick) => tick.style.opacity,
+      )
+      expect(opacities).toEqual(['0.35', '0.675', '1'])
+    } finally {
+      await view.done()
+    }
+  })
+
   it('draws every tick at rest width before a hover', async () => {
     const view = await mount()
     try {
@@ -112,6 +175,72 @@ describe('TranscriptRail', () => {
         (tick) => tick.style.width,
       )
       expect(widths).toEqual(['12px', '12px', '12px'])
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('gives every tick its whole pitch row as the hit area', async () => {
+    const view = await mount()
+    try {
+      const rows = [
+        ...view.host.querySelectorAll<HTMLElement>('[data-slot="transcript-rail"] > div'),
+      ]
+      expect(rows.map((row) => row.style.height)).toEqual(['10px', '10px', '10px'])
+      expect(view.host.querySelector('button')?.className).toContain('h-full')
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('renders the whole message as markdown in the card', async () => {
+    const view = await mount({
+      marks: [
+        { key: 'u1', preview: 'What changed', text: 'First message' },
+        { key: 'u2', preview: 'What changed', text: MARKDOWN_TEXT },
+      ],
+    })
+    try {
+      const tick = view.host.querySelectorAll('button')[1]
+      await act(async () => {
+        tick?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      })
+      const card = view.cardOf()
+      expect(card?.querySelector('h2')?.textContent).toBe('What changed')
+      expect(card?.querySelectorAll('li').length).toBe(2)
+      expect(card?.querySelector('pre')?.textContent).toContain('const pitch = 10')
+      expect(card?.textContent).not.toContain('##')
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('fades the bottom of a card taller than the cap', async () => {
+    const tall = { configurable: true, get: () => 900 }
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', tall)
+    const view = await mount()
+    try {
+      const tick = view.host.querySelectorAll('button')[0]
+      await act(async () => {
+        tick?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      })
+      const card = view.cardOf()
+      expect(card?.querySelector('[data-clipped]')).not.toBeNull()
+      expect(card?.querySelector('[data-clipped]')?.className).toContain('mask-image')
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight')
+      await view.done()
+    }
+  })
+
+  it('keeps the card off a short message unclipped', async () => {
+    const view = await mount()
+    try {
+      const tick = view.host.querySelectorAll('button')[0]
+      await act(async () => {
+        tick?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      })
+      expect(view.cardOf()?.querySelector('[data-clipped]')).toBeNull()
     } finally {
       await view.done()
     }
@@ -134,6 +263,7 @@ describe('TranscriptRail', () => {
 const DENSE_MARKS = Array.from({ length: 400 }, (_, index) => ({
   key: `u${index + 1}`,
   preview: `Message ${index + 1}`,
+  text: `Message ${index + 1}`,
 }))
 
 const denseRailOf = (host: HTMLElement): HTMLElement => {
@@ -162,7 +292,7 @@ const pointerAt = async (rail: HTMLElement, args: { y: number; type: string }): 
 
 describe('TranscriptRail dense', () => {
   it('renders one focusable control without a button per mark', async () => {
-    const view = await mount(DENSE_MARKS)
+    const view = await mount({ marks: DENSE_MARKS })
     try {
       const rail = denseRailOf(view.host)
       expect(view.host.querySelectorAll('button')).toHaveLength(0)
@@ -178,7 +308,7 @@ describe('TranscriptRail dense', () => {
   })
 
   it('previews the message nearest the pointer', async () => {
-    const view = await mount(DENSE_MARKS)
+    const view = await mount({ marks: DENSE_MARKS })
     try {
       const rail = denseRailOf(view.host)
       await pointerAt(rail, { type: 'pointermove', y: 315 })
@@ -197,7 +327,7 @@ describe('TranscriptRail dense', () => {
   })
 
   it('jumps to the mark nearest the click', async () => {
-    const view = await mount(DENSE_MARKS)
+    const view = await mount({ marks: DENSE_MARKS })
     try {
       const rail = denseRailOf(view.host)
       await pointerAt(rail, { type: 'click', y: 630 })
@@ -210,7 +340,7 @@ describe('TranscriptRail dense', () => {
   })
 
   it('walks the marks with the arrow keys and jumps on Enter', async () => {
-    const view = await mount(DENSE_MARKS)
+    const view = await mount({ marks: DENSE_MARKS })
     try {
       const rail = denseRailOf(view.host)
       await act(async () => {

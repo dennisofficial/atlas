@@ -17,10 +17,10 @@ import type { RailPromptMark } from '@dltech/atlas-client/stream'
 import type { ThreadRow } from '../row-types'
 import type { TScrollMetrics } from '../tail-follow'
 import {
-  marksInViewOf,
   nearestRailIndex,
   RAIL_HIDE_MS,
   RAIL_HIT_WIDTH,
+  railFocusOf,
   RAIL_VIEWPORT_PUBLISH_MS,
   railSpansOf,
   railTicksOf,
@@ -65,6 +65,7 @@ export const TranscriptRail = ({
   const live = useRef(false)
   const onJumpRef = useRef(onJump)
   const [measured, setMeasured] = useState(0)
+  const [railWidth, setRailWidth] = useState(0)
   const [railHeight, setRailHeight] = useState(0)
   const [viewport, setViewport] = useState<TViewport>({ top: 0, height: 0 })
   const [shown, setShown] = useState(false)
@@ -157,13 +158,13 @@ export const TranscriptRail = ({
     [rows, spans, windowFirstId],
   )
 
-  const inView = useMemo(
+  const focus = useMemo(
     () =>
-      marksInViewOf({
+      railFocusOf({
         offsets: ticks.map((tick) => tick.offset),
         viewTop: windowTop + viewport.top,
         viewportHeight: viewport.height,
-      }),
+      }).map((value, index) => (ticks[index]?.mark.loaded === false ? 0 : value)),
     [ticks, viewport, windowTop],
   )
 
@@ -218,7 +219,9 @@ export const TranscriptRail = ({
   )
 
   const handleRailLayout = useCallback((event: LayoutChangeEvent) => {
-    setRailHeight(event.nativeEvent.layout.height)
+    const { width, height } = event.nativeEvent.layout
+    setRailWidth(width)
+    setRailHeight(height)
   }, [])
 
   const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
@@ -232,8 +235,9 @@ export const TranscriptRail = ({
           ticks={ticks}
           activeIndex={scrub === null ? null : scrub.index}
           scrubY={scrub === null ? null : scrub.y}
+          railWidth={railWidth}
           railHeight={railHeight}
-          inView={inView}
+          focus={focus}
         />
       </Animated.View>
       <GestureDetector gesture={gesture}>

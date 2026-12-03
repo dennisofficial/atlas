@@ -5,12 +5,7 @@ import { promptMarksOf } from '@dltech/atlas-client/transcript'
 import type { TranscriptEntry } from '../store'
 
 const promptsFromEntries = (entries: readonly TranscriptEntry[]): readonly PromptMark[] =>
-  promptMarksOf(entries).map((mark) => ({
-    key: mark.key,
-    seq: 0,
-    preview: mark.preview,
-    text: mark.preview,
-  }))
+  promptMarksOf(entries)
 
 export function railMarksOf(args: {
   prompts?: readonly PromptMark[] | undefined

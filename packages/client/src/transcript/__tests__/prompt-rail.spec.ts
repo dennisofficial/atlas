@@ -4,6 +4,8 @@ import {
   EPromptStep,
   promptMarksOf,
   promptPreviewOf,
+  railFocusOf,
+  railPlaceOf,
   railPositionsOf,
   railRowsOf,
   steppedMarkKey,
@@ -33,7 +35,7 @@ const model = (key: string): TranscriptEntry => ({
 })
 
 describe('prompt marks', () => {
-  it('keeps only operator messages, as one-line previews', () => {
+  it('keeps only operator messages, as one-line previews and their full text', () => {
     const marks = promptMarksOf([
       operator('a', 'first\n\n  line'),
       model('b'),
@@ -41,8 +43,8 @@ describe('prompt marks', () => {
     ])
 
     expect(marks).toEqual([
-      { key: 'a', preview: 'first line' },
-      { key: 'c', preview: 'second' },
+      { key: 'a', seq: 0, preview: 'first line', text: 'first\n\n  line' },
+      { key: 'c', seq: 0, preview: 'second', text: 'second' },
     ])
   })
 
@@ -73,6 +75,31 @@ describe('rail positions', () => {
 
   it('maps positions onto terminal rows', () => {
     expect(railRowsOf({ positions: [0, 0.5, 1], rows: 11 })).toEqual([0, 5, 10])
+  })
+})
+
+describe('rail focus', () => {
+  const offsets = [0, 100, 1100]
+
+  it('places the reader between two marks by distance', () => {
+    expect(railPlaceOf({ offsets, anchor: 0 })).toBe(0)
+    expect(railPlaceOf({ offsets, anchor: 600 })).toBe(1.5)
+    expect(railPlaceOf({ offsets, anchor: 5000 })).toBe(2)
+  })
+
+  it('clamps a reader above the first mark', () => {
+    expect(railPlaceOf({ offsets: [200, 400], anchor: 50 })).toBe(0)
+  })
+
+  it('brightens the mark the reader is at and fades the ones further away', () => {
+    expect(railFocusOf({ offsets, anchor: 100 })).toEqual([1 - 1 / 1.5, 1, 1 - 1 / 1.5])
+  })
+
+  it('fades the mark behind and lights the one ahead through a long turn', () => {
+    const early = railFocusOf({ offsets, anchor: 200, reach: 1 })
+    const late = railFocusOf({ offsets, anchor: 1000, reach: 1 })
+    expect(early[1]).toBeGreaterThan(late[1] ?? 0)
+    expect(early[2]).toBeLessThan(late[2] ?? 1)
   })
 })
 

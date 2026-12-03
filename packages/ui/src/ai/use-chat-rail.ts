@@ -11,9 +11,15 @@ import {
 import type { VListHandle } from 'virtua'
 
 export interface ChatRailApi {
-  visibleIds: readonly string[]
+  anchor: number
+  offsetsOf: (ids: readonly string[]) => readonly number[]
   jumpToId: (id: string) => boolean
 }
+
+export const RAIL_READ_SHARE = 1 / 3
+export const RAIL_FOCUS_STEP = 0.02
+
+const RAIL_ANCHOR_STEP_PX = 4
 
 export function useChatRail(params: {
   listRef: RefObject<VListHandle | null>
@@ -22,27 +28,34 @@ export function useChatRail(params: {
   onJumpAway: () => void
 }) {
   const { listRef, content, active, onJumpAway } = params
-  const [visibleIds, setVisibleIds] = useState<readonly string[]>([])
-  const visibleIdsRef = useRef<readonly string[]>([])
+  const [anchor, setAnchor] = useState(0)
+  const anchorRef = useRef(0)
   const itemIdsRef = useRef<readonly (string | null)[]>([])
+  const offsetsRef = useRef<readonly number[]>([])
 
   useLayoutEffect(() => {
     itemIdsRef.current = content.map(itemIdOf)
   })
 
-  const noteVisible = () => {
+  const offsetsOf = (ids: readonly string[]): readonly number[] => {
+    const list = listRef.current
+    const itemIds = itemIdsRef.current
+    if (list === null) return ids.map(() => 0)
+    const offsets = ids.map((id) => {
+      const index = itemIds.indexOf(id)
+      return index < 0 ? 0 : list.getItemOffset(index + 1)
+    })
+    offsetsRef.current = offsets
+    return offsets
+  }
+
+  const noteReading = () => {
     const list = listRef.current
     if (list === null || !active) return
-    const ids = itemIdsRef.current
-    const first = list.findItemIndex(list.scrollOffset)
-    const last = list.findItemIndex(list.scrollOffset + list.viewportSize)
-    const from = Math.max(0, first - 1)
-    const to = Math.min(ids.length - 1, last - 1)
-    const next = to < from ? [] : ids.slice(from, to + 1).filter((id): id is string => id !== null)
-    const current = visibleIdsRef.current
-    if (current.length === next.length && current.every((id, index) => id === next[index])) return
-    visibleIdsRef.current = next
-    setVisibleIds(next)
+    const next = Math.round(list.scrollOffset + list.viewportSize * RAIL_READ_SHARE)
+    if (Math.abs(next - anchorRef.current) < anchorStepOf(offsetsRef.current)) return
+    anchorRef.current = next
+    setAnchor(next)
   }
 
   const jumpToId = (id: string): boolean => {
@@ -54,9 +67,17 @@ export function useChatRail(params: {
     return true
   }
 
-  const rail: ChatRailApi = { visibleIds, jumpToId }
+  const rail: ChatRailApi = { anchor, offsetsOf, jumpToId }
 
-  return { rail, noteVisible }
+  return { rail, noteReading }
+}
+
+const anchorStepOf = (offsets: readonly number[]): number => {
+  const gaps = offsets
+    .slice(1)
+    .map((offset, index) => Math.abs(offset - (offsets[index] ?? offset)))
+  if (gaps.length === 0) return RAIL_ANCHOR_STEP_PX
+  return Math.max(RAIL_ANCHOR_STEP_PX, Math.round(Math.min(...gaps) * RAIL_FOCUS_STEP))
 }
 
 const itemIdOf = (child: ReactNode): string | null =>
