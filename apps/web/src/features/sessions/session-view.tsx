@@ -392,6 +392,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                           <ThreadTranscript
                             sessionId={sessionId}
                             items={queuedTranscript.transcript}
+                            marks={view.prompts}
                             failureCard={failure.card}
                             repairCard={failure.repairCard}
                             failedLabel={failure.failedLabel}

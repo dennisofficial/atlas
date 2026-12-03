@@ -8,6 +8,8 @@ import {
   type OperatorRequestState,
   type OperatorSaidEntry,
   type PrEventEntry,
+  promptMarksOf,
+  type PromptMark,
   type RevealGate,
   type ToolCall,
   type TranscriptEntry,
@@ -127,6 +129,7 @@ export type TranscriptRow = TranscriptItem | SpawnItem | ReportItem
 export type ThreadTranscriptView = {
   items: TranscriptRow[]
   streaming: boolean
+  prompts: PromptMark[]
 }
 
 function userItemOf(entry: OperatorSaidEntry): TranscriptItem | null {
@@ -394,6 +397,7 @@ export function transcriptViewOf(args: {
       resume: args.resume,
     }),
     streaming: model.streaming,
+    prompts: promptMarksOf(model.entries),
   }
 }
 

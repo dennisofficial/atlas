@@ -536,3 +536,29 @@ describe('a picture sent with its upload', () => {
     })
   })
 })
+
+describe('the rail prompts', () => {
+  it('marks each operator message with the key of its own row', () => {
+    const view = viewOf({
+      events: [
+        said(1, '  first  message '),
+        wire(2, { type: 'assistant-said', parts: [{ type: 'text', text: 'ok' }] }),
+        said(3, 'second'),
+      ],
+    })
+    const userRows = view.items.filter((item) => item.kind === ETranscriptKind.User)
+    expect(view.prompts).toEqual([
+      { key: userRows[0]?.id, preview: 'first message' },
+      { key: userRows[1]?.id, preview: 'second' },
+    ])
+  })
+
+  it('leaves a routine prompt off the rail', () => {
+    const view = viewOf({
+      events: [
+        wire(1, { type: 'user-said', text: 'Summarise what happened overnight', via: 'routine' }),
+      ],
+    })
+    expect(view.prompts).toEqual([])
+  })
+})
