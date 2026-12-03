@@ -116,11 +116,11 @@ describe('Chat rail', () => {
     }
   })
 
-  it('jumps a mark to the top of the viewport', async () => {
+  it('jumps a mark to the middle of the viewport', async () => {
     const view = await mount()
     try {
       await act(async () => view.rail()?.jumpToId('10'))
-      expect(view.viewport.scrollTop).toBe(880)
+      expect(view.viewport.scrollTop).toBe(620)
     } finally {
       await view.done()
     }

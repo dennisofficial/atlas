@@ -12,7 +12,7 @@ export type RailTick = {
   colour: string
 }
 
-const READER_SHARE = 1 / 3
+const READER_SHARE = 1 / 2
 
 export function railTickColour(focus: number): string {
   return mixHex({ from: theme.dim, to: theme.accent, amount: focus })

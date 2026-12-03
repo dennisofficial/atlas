@@ -107,6 +107,9 @@ const tickSpans = (setup: Setup): CapturedFrame['lines'][number]['spans'] =>
 const firstRows = (frame: string, count: number): string =>
   frame.split('\n').slice(0, count).join('\n')
 
+const rowOf = (frame: string, text: string): number =>
+  frame.split('\n').findIndex((row) => row.includes(text))
+
 const step = async (setup: Setup, direction: EPromptStep): Promise<string> => {
   await act(async () => {
     stepPrompt(direction)
@@ -160,7 +163,7 @@ describe('the transcript rail', () => {
       const start = scroller.scrollTop + (reply?.y ?? 0) - scroller.viewport.y
 
       await act(async () => {
-        scroller.scrollTo(start + 40 - Math.round(scroller.viewport.height / 3))
+        scroller.scrollTo(start + 40 - Math.round(scroller.viewport.height / 2))
         await setup.flush()
       })
       const frame = await frameWhen({
@@ -246,7 +249,7 @@ describe('the transcript rail', () => {
     }
   }, 60_000)
 
-  it('walks to the message before and after the top of the view', async () => {
+  it('walks to the message before and after the middle of the view', async () => {
     const setup = await mountRailed()
 
     try {
@@ -254,13 +257,13 @@ describe('the transcript rail', () => {
       expect(tail).not.toContain(THIRD_ASK)
 
       const previous = await step(setup, EPromptStep.Previous)
-      expect(firstRows(previous, 3)).toContain(THIRD_ASK)
+      expect(Math.abs(rowOf(previous, THIRD_ASK) - Math.round(HEIGHT / 2))).toBeLessThanOrEqual(4)
 
       const before = await step(setup, EPromptStep.Previous)
-      expect(firstRows(before, 3)).toContain(SECOND_ASK)
+      expect(Math.abs(rowOf(before, SECOND_ASK) - Math.round(HEIGHT / 2))).toBeLessThanOrEqual(4)
 
       const next = await step(setup, EPromptStep.Next)
-      expect(firstRows(next, 3)).toContain(THIRD_ASK)
+      expect(Math.abs(rowOf(next, THIRD_ASK) - Math.round(HEIGHT / 2))).toBeLessThanOrEqual(4)
     } finally {
       await teardown(setup)
     }

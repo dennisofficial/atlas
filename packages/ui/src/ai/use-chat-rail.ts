@@ -16,7 +16,7 @@ export interface ChatRailApi {
   jumpToId: (id: string) => boolean
 }
 
-export const RAIL_READ_SHARE = 1 / 3
+export const RAIL_READ_SHARE = 1 / 2
 export const RAIL_FOCUS_STEP = 0.02
 
 const RAIL_ANCHOR_STEP_PX = 4
@@ -63,7 +63,7 @@ export function useChatRail(params: {
     const index = itemIdsRef.current.indexOf(id)
     if (list === null || index < 0) return false
     onJumpAway()
-    list.scrollToIndex(index + 1, { align: 'start' })
+    list.scrollToIndex(index + 1, { align: alignOf({ list, index: index + 1 }) })
     return true
   }
 
@@ -79,6 +79,9 @@ const anchorStepOf = (offsets: readonly number[]): number => {
   if (gaps.length === 0) return RAIL_ANCHOR_STEP_PX
   return Math.max(RAIL_ANCHOR_STEP_PX, Math.round(Math.min(...gaps) * RAIL_FOCUS_STEP))
 }
+
+const alignOf = (args: { list: VListHandle; index: number }): 'center' | 'start' =>
+  args.list.getItemSize(args.index) > args.list.viewportSize ? 'start' : 'center'
 
 const itemIdOf = (child: ReactNode): string | null =>
   isValidElement<{ id?: unknown }>(child) && typeof child.props.id === 'string'

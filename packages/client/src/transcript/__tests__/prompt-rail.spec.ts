@@ -106,20 +106,33 @@ describe('rail focus', () => {
 describe('stepping between marks', () => {
   const marks = promptMarksOf([operator('a', 'one'), operator('b', 'two'), operator('c', 'three')])
   const offsets = [0, 100, 200]
+  const ends = [40, 140, 240]
 
-  it('steps to the mark above the view top', () => {
-    expect(steppedMarkKey({ marks, offsets, viewTop: 150, step: EPromptStep.Previous })).toBe('b')
-    expect(steppedMarkKey({ marks, offsets, viewTop: 100, step: EPromptStep.Previous })).toBe('a')
+  it('steps to the mark that ends above the reader anchor', () => {
+    expect(steppedMarkKey({ marks, offsets, ends, anchor: 150, step: EPromptStep.Previous })).toBe(
+      'b',
+    )
+    expect(steppedMarkKey({ marks, offsets, ends, anchor: 100, step: EPromptStep.Previous })).toBe(
+      'a',
+    )
   })
 
-  it('steps to the mark below the view top', () => {
-    expect(steppedMarkKey({ marks, offsets, viewTop: 100, step: EPromptStep.Next })).toBe('c')
+  it('steps back out of the mark the anchor sits inside', () => {
+    expect(steppedMarkKey({ marks, offsets, ends, anchor: 120, step: EPromptStep.Previous })).toBe(
+      'a',
+    )
+  })
+
+  it('steps to the mark below the reader anchor', () => {
+    expect(steppedMarkKey({ marks, offsets, ends, anchor: 100, step: EPromptStep.Next })).toBe('c')
   })
 
   it('stops at either end', () => {
-    expect(steppedMarkKey({ marks, offsets, viewTop: 0, step: EPromptStep.Previous })).toBe(
+    expect(steppedMarkKey({ marks, offsets, ends, anchor: 0, step: EPromptStep.Previous })).toBe(
       undefined,
     )
-    expect(steppedMarkKey({ marks, offsets, viewTop: 200, step: EPromptStep.Next })).toBe(undefined)
+    expect(steppedMarkKey({ marks, offsets, ends, anchor: 240, step: EPromptStep.Next })).toBe(
+      undefined,
+    )
   })
 })

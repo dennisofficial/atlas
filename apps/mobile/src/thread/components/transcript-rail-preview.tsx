@@ -5,7 +5,12 @@ import { useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
-import { previewTopOf, RAIL_HIT_WIDTH, railPreviewSizeOf } from './transcript-rail-model'
+import {
+  previewTopOf,
+  RAIL_HIT_WIDTH,
+  railPreviewSizeOf,
+  type RailBand,
+} from './transcript-rail-model'
 
 const FADE_HEIGHT = 40
 const FADE_ID = 'transcript-rail-preview-fade'
@@ -29,14 +34,14 @@ export const TranscriptRailPreview = ({
   mark,
   y,
   railWidth,
-  railHeight,
+  band,
 }: {
   mark: PromptMark
   y: number
   railWidth: number
-  railHeight: number
+  band: RailBand
 }) => {
-  const size = railPreviewSizeOf({ width: railWidth, height: railHeight })
+  const size = railPreviewSizeOf({ width: railWidth, band })
   const [cardHeight, setCardHeight] = useState(0)
   const [contentHeight, setContentHeight] = useState(0)
   const clipped = contentHeight > size.maxHeight
@@ -58,7 +63,7 @@ export const TranscriptRailPreview = ({
           width: size.width,
           top: previewTopOf({
             y,
-            height: railHeight,
+            band,
             cardHeight: cardHeight === 0 ? size.maxHeight : cardHeight,
           }),
         },

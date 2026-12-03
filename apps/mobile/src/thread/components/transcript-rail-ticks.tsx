@@ -8,6 +8,7 @@ import {
   RAIL_TICK_SCRUB_HEIGHT,
   RAIL_TICK_SCRUB_WIDTH,
   RAIL_TICK_WIDTH,
+  type RailBand,
   railTickTopOf,
   type RailTick,
 } from './transcript-rail-model'
@@ -21,14 +22,14 @@ export const TranscriptRailTicks = ({
   activeIndex,
   scrubY,
   railWidth,
-  railHeight,
+  band,
   focus,
 }: {
   ticks: readonly RailTick[]
   activeIndex: number | null
   scrubY: number | null
   railWidth: number
-  railHeight: number
+  band: RailBand
   focus: readonly number[]
 }) => {
   const theme = useTheme()
@@ -46,7 +47,7 @@ export const TranscriptRailTicks = ({
               styles.tick,
               {
                 top:
-                  railTickTopOf({ position: tick.position, height: railHeight }) -
+                  railTickTopOf({ position: tick.position, band }) -
                   (height - RAIL_TICK_HEIGHT) / 2,
                 width: active ? RAIL_TICK_SCRUB_WIDTH : RAIL_TICK_WIDTH,
                 height,
@@ -62,7 +63,7 @@ export const TranscriptRailTicks = ({
           mark={scrubbed}
           y={scrubY}
           railWidth={railWidth}
-          railHeight={railHeight}
+          band={band}
         />
       )}
     </>

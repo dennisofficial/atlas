@@ -11,15 +11,18 @@ import {
   RAIL_SCROLL_RETRY_LIMIT,
   RAIL_TICK_HEIGHT,
   railAnchorOf,
+  railBandOf,
   railFocusOf,
   railMarksOf,
   railRowMarksOf,
   railPreviewSizeOf,
+  railScrollOffsetOf,
   railScrollRetryOf,
   railSpansOf,
   railTickTopOf,
   railPositionOfY,
   railTicksOf,
+  railViewPositionOf,
   railWindowTopOf,
 } from '../transcript-rail-model'
 
@@ -65,6 +68,7 @@ const ticksOf = (args: {
 }
 
 const RAIL_HEIGHT = 500
+const FULL_BAND = railBandOf({ height: RAIL_HEIGHT, topInset: 0, bottomInset: 0 })
 
 describe('railMarksOf', () => {
   it('carries the marks the stream holds, loaded or not', () => {
@@ -223,29 +227,65 @@ describe('railWindowTopOf', () => {
   })
 })
 
+describe('railBandOf', () => {
+  it('spans from below the header to above the composer', () => {
+    expect(railBandOf({ height: 800, topInset: 96, bottomInset: 210 })).toEqual({
+      top: 96,
+      bottom: 590,
+    })
+  })
+
+  it('collapses to the header when the insets leave no room', () => {
+    expect(railBandOf({ height: 300, topInset: 200, bottomInset: 400 })).toEqual({
+      top: 200,
+      bottom: 200,
+    })
+  })
+
+  it('takes the whole layer when neither inset applies', () => {
+    expect(railBandOf({ height: 640, topInset: 0, bottomInset: 0 })).toEqual({
+      top: 0,
+      bottom: 640,
+    })
+  })
+})
+
 describe('railTickTopOf', () => {
   const span = RAIL_HEIGHT - 2 * RAIL_EDGE_INSET - RAIL_TICK_HEIGHT
 
   it('spreads ticks between the rail insets', () => {
-    expect(railTickTopOf({ position: 0, height: RAIL_HEIGHT })).toBe(RAIL_EDGE_INSET)
-    expect(railTickTopOf({ position: 1, height: RAIL_HEIGHT })).toBe(RAIL_EDGE_INSET + span)
-    expect(railTickTopOf({ position: 0.5, height: RAIL_HEIGHT })).toBe(RAIL_EDGE_INSET + span / 2)
+    expect(railTickTopOf({ position: 0, band: FULL_BAND })).toBe(RAIL_EDGE_INSET)
+    expect(railTickTopOf({ position: 1, band: FULL_BAND })).toBe(RAIL_EDGE_INSET + span)
+    expect(railTickTopOf({ position: 0.5, band: FULL_BAND })).toBe(RAIL_EDGE_INSET + span / 2)
   })
 
   it('clamps a position outside the rail', () => {
-    expect(railTickTopOf({ position: 2, height: RAIL_HEIGHT })).toBe(RAIL_EDGE_INSET + span)
+    expect(railTickTopOf({ position: 2, band: FULL_BAND })).toBe(RAIL_EDGE_INSET + span)
+  })
+
+  it('keeps every tick between the header and the composer', () => {
+    const band = railBandOf({ height: RAIL_HEIGHT, topInset: 120, bottomInset: 180 })
+    const insetSpan = RAIL_HEIGHT - 120 - 180 - 2 * RAIL_EDGE_INSET - RAIL_TICK_HEIGHT
+    expect(railTickTopOf({ position: 0, band })).toBe(120 + RAIL_EDGE_INSET)
+    expect(railTickTopOf({ position: 1, band })).toBe(120 + RAIL_EDGE_INSET + insetSpan)
   })
 })
 
 describe('railPositionOfY', () => {
   it('inverts the tick placement', () => {
-    const top = railTickTopOf({ position: 0.4, height: RAIL_HEIGHT })
-    expect(railPositionOfY({ y: top, height: RAIL_HEIGHT })).toBeCloseTo(0.4, 5)
+    const top = railTickTopOf({ position: 0.4, band: FULL_BAND })
+    expect(railPositionOfY({ y: top, band: FULL_BAND })).toBeCloseTo(0.4, 5)
   })
 
   it('clamps above the first tick and below the last', () => {
-    expect(railPositionOfY({ y: 0, height: RAIL_HEIGHT })).toBe(0)
-    expect(railPositionOfY({ y: RAIL_HEIGHT, height: RAIL_HEIGHT })).toBe(1)
+    expect(railPositionOfY({ y: 0, band: FULL_BAND })).toBe(0)
+    expect(railPositionOfY({ y: RAIL_HEIGHT, band: FULL_BAND })).toBe(1)
+  })
+
+  it('maps a finger in an inset band to the nearest end', () => {
+    const band = railBandOf({ height: RAIL_HEIGHT, topInset: 120, bottomInset: 180 })
+    expect(railPositionOfY({ y: 60, band })).toBe(0)
+    expect(railPositionOfY({ y: 400, band })).toBe(1)
   })
 })
 
@@ -253,20 +293,25 @@ describe('nearestRailIndex', () => {
   const positions = [0, 0.25, 0.5, 0.9]
 
   it('picks the tick nearest the finger', () => {
-    expect(nearestRailIndex({ positions, y: 10, height: RAIL_HEIGHT })).toBe(0)
-    const nearHalf = railTickTopOf({ position: 0.52, height: RAIL_HEIGHT })
-    expect(nearestRailIndex({ positions, y: nearHalf, height: RAIL_HEIGHT })).toBe(2)
-    expect(nearestRailIndex({ positions, y: RAIL_HEIGHT, height: RAIL_HEIGHT })).toBe(3)
+    expect(nearestRailIndex({ positions, y: 10, band: FULL_BAND })).toBe(0)
+    const nearHalf = railTickTopOf({ position: 0.52, band: FULL_BAND })
+    expect(nearestRailIndex({ positions, y: nearHalf, band: FULL_BAND })).toBe(2)
+    expect(nearestRailIndex({ positions, y: RAIL_HEIGHT, band: FULL_BAND })).toBe(3)
+  })
+
+  it('picks the last mark for a finger under the composer', () => {
+    const band = railBandOf({ height: RAIL_HEIGHT, topInset: 96, bottomInset: 200 })
+    expect(nearestRailIndex({ positions, y: 460, band })).toBe(3)
   })
 
   it('has no index when nothing is measured', () => {
-    expect(nearestRailIndex({ positions: [], y: 40, height: RAIL_HEIGHT })).toBeUndefined()
+    expect(nearestRailIndex({ positions: [], y: 40, band: FULL_BAND })).toBeUndefined()
   })
 })
 
 describe('railAnchorOf', () => {
-  it('sits a third of a viewport below the top of the content', () => {
-    expect(railAnchorOf({ viewTop: 300, viewportHeight: 900 })).toBe(600)
+  it('sits at the middle of the viewport', () => {
+    expect(railAnchorOf({ viewTop: 300, viewportHeight: 900 })).toBe(750)
   })
 
   it('rests at the content top before the viewport measures', () => {
@@ -289,7 +334,7 @@ describe('railFocusOf', () => {
     const viewportHeight = 900
     const focus = railFocusOf({
       offsets: [0, 4000],
-      viewTop: 2000 - viewportHeight / 3,
+      viewTop: 2000 - viewportHeight / 2,
       viewportHeight,
     })
     expect(focus[0]).toBeCloseTo(2 / 3, 5)
@@ -302,29 +347,69 @@ describe('railFocusOf', () => {
 })
 
 describe('railPreviewSizeOf', () => {
-  it('sizes the card to three quarters of the padded width and two fifths of the rail height', () => {
-    expect(railPreviewSizeOf({ width: 428, height: 500 })).toEqual({ width: 321, maxHeight: 200 })
+  it('sizes the card to three quarters of the padded width and two fifths of the rail span', () => {
+    expect(railPreviewSizeOf({ width: 428, band: FULL_BAND })).toEqual({
+      width: 321,
+      maxHeight: 200,
+    })
+  })
+
+  it('measures the share against the band, not the whole layer', () => {
+    const band = railBandOf({ height: RAIL_HEIGHT, topInset: 96, bottomInset: 154 })
+    expect(railPreviewSizeOf({ width: 428, band }).maxHeight).toBe(100)
   })
 
   it('has no card before the rail measures', () => {
-    expect(railPreviewSizeOf({ width: 0, height: 0 })).toEqual({ width: 0, maxHeight: 0 })
+    const band = railBandOf({ height: 0, topInset: 0, bottomInset: 0 })
+    expect(railPreviewSizeOf({ width: 0, band })).toEqual({ width: 0, maxHeight: 0 })
   })
 })
 
 describe('previewTopOf', () => {
   it('keeps the tallest card of the measured rail on screen', () => {
-    const maxHeight = railPreviewSizeOf({ width: 428, height: RAIL_HEIGHT }).maxHeight
-    expect(previewTopOf({ y: RAIL_HEIGHT, height: RAIL_HEIGHT, cardHeight: maxHeight })).toBe(
+    const maxHeight = railPreviewSizeOf({ width: 428, band: FULL_BAND }).maxHeight
+    expect(previewTopOf({ y: RAIL_HEIGHT, band: FULL_BAND, cardHeight: maxHeight })).toBe(
       RAIL_HEIGHT - maxHeight - RAIL_EDGE_INSET,
     )
   })
 
   it('centres the card on the finger inside the rail', () => {
-    expect(previewTopOf({ y: 250, height: RAIL_HEIGHT, cardHeight: 80 })).toBe(210)
-    expect(previewTopOf({ y: 0, height: RAIL_HEIGHT, cardHeight: 80 })).toBe(RAIL_EDGE_INSET)
-    expect(previewTopOf({ y: RAIL_HEIGHT, height: RAIL_HEIGHT, cardHeight: 80 })).toBe(
+    expect(previewTopOf({ y: 250, band: FULL_BAND, cardHeight: 80 })).toBe(210)
+    expect(previewTopOf({ y: 0, band: FULL_BAND, cardHeight: 80 })).toBe(RAIL_EDGE_INSET)
+    expect(previewTopOf({ y: RAIL_HEIGHT, band: FULL_BAND, cardHeight: 80 })).toBe(
       RAIL_HEIGHT - 80 - RAIL_EDGE_INSET,
     )
+  })
+
+  it('clamps the card inside the band above the composer', () => {
+    const band = railBandOf({ height: RAIL_HEIGHT, topInset: 96, bottomInset: 200 })
+    expect(previewTopOf({ y: 96, band, cardHeight: 80 })).toBe(96 + RAIL_EDGE_INSET)
+    expect(previewTopOf({ y: 460, band, cardHeight: 80 })).toBe(300 - 80 - RAIL_EDGE_INSET)
+  })
+})
+
+describe('railViewPositionOf', () => {
+  it('centres a row that fits the viewport', () => {
+    expect(railViewPositionOf({ rowHeight: 200, viewportHeight: 600 })).toBe(0.5)
+    expect(railViewPositionOf({ rowHeight: undefined, viewportHeight: 600 })).toBe(0.5)
+  })
+
+  it('tops a row taller than the viewport', () => {
+    expect(railViewPositionOf({ rowHeight: 900, viewportHeight: 600 })).toBe(0)
+  })
+})
+
+describe('railScrollOffsetOf', () => {
+  it('centres the estimated row in the viewport', () => {
+    expect(railScrollOffsetOf({ index: 4, rowHeight: 100, viewportHeight: 600 })).toBe(150)
+  })
+
+  it('tops an estimated row taller than the viewport', () => {
+    expect(railScrollOffsetOf({ index: 4, rowHeight: 700, viewportHeight: 600 })).toBe(2800)
+  })
+
+  it('stops at the start of the transcript', () => {
+    expect(railScrollOffsetOf({ index: 0, rowHeight: 100, viewportHeight: 600 })).toBe(0)
   })
 })
 
@@ -332,28 +417,34 @@ describe('railScrollRetryOf', () => {
   const failure = { index: 40, averageItemLength: 72.4 }
 
   it('scrolls to the estimated offset and counts the attempt', () => {
-    expect(railScrollRetryOf({ failure, attempt: 0 })).toEqual({
+    expect(railScrollRetryOf({ failure, attempt: 0, viewportHeight: 900 })).toEqual({
       index: 40,
-      offset: 2896,
+      offset: 2482,
       attempt: 1,
     })
-    expect(railScrollRetryOf({ failure, attempt: 1 })).toEqual({
+    expect(railScrollRetryOf({ failure, attempt: 1, viewportHeight: 900 })).toEqual({
       index: 40,
-      offset: 2896,
+      offset: 2482,
       attempt: 2,
     })
   })
 
   it('gives up after the retry limit', () => {
-    expect(railScrollRetryOf({ failure, attempt: RAIL_SCROLL_RETRY_LIMIT })).toBeNull()
-    expect(railScrollRetryOf({ failure, attempt: RAIL_SCROLL_RETRY_LIMIT + 4 })).toBeNull()
+    expect(
+      railScrollRetryOf({ failure, attempt: RAIL_SCROLL_RETRY_LIMIT, viewportHeight: 900 }),
+    ).toBeNull()
+    expect(
+      railScrollRetryOf({ failure, attempt: RAIL_SCROLL_RETRY_LIMIT + 4, viewportHeight: 900 }),
+    ).toBeNull()
   })
 
   it('estimates nothing before any row measured', () => {
-    expect(railScrollRetryOf({ failure: { index: 6, averageItemLength: 0 }, attempt: 0 })).toEqual({
-      index: 6,
-      offset: 0,
-      attempt: 1,
-    })
+    expect(
+      railScrollRetryOf({
+        failure: { index: 6, averageItemLength: 0 },
+        attempt: 0,
+        viewportHeight: 900,
+      }),
+    ).toEqual({ index: 6, offset: 0, attempt: 1 })
   })
 })
