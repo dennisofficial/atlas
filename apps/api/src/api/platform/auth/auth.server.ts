@@ -1,6 +1,7 @@
 import { sharedPool } from '@dltech/atlas-db'
 import { serverAnalytics } from '../../../agent'
 import { createEmailSender } from '../../../_lib/email/email-sender'
+import { deployEnvOf } from '../../../_lib/version/api-version'
 import { captureSignedIn, captureSignedUp } from './auth-analytics'
 import { createAuthEmailHooks } from './auth-email-hooks'
 import { sessionStorageFromEnv } from './auth-session-storage'
@@ -10,6 +11,7 @@ import { betterAuth } from 'better-auth'
 import { bearer, deviceAuthorization } from 'better-auth/plugins'
 
 const secret = process.env.SECRET_KEY
+const deployEnv = deployEnvOf({ get: (key) => process.env[key] })
 if (!secret || secret.length < 32) {
   throw new Error(
     'SECRET_KEY must be set to at least 32 characters — run through the env:inject script',
@@ -104,7 +106,8 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => ({ data: { ...user, active: false } }),
-        after: async (user, context) => captureSignedUp(serverAnalytics().analytics, user, context),
+        after: async (user, context) =>
+          captureSignedUp(serverAnalytics(deployEnv).analytics, user, context),
       },
     },
     session: {
@@ -116,7 +119,7 @@ export const auth = betterAuth({
             path: context?.path,
             provider: context?.params?.id,
           })
-          captureSignedIn(serverAnalytics().analytics, session, context)
+          captureSignedIn(serverAnalytics(deployEnv).analytics, session, context)
         },
       },
     },

@@ -170,7 +170,8 @@ to main by `commitId`. Background jobs run on trigger.dev. Nothing else hosts At
   (three-try retry, then `prisma db verify --strict`). A failure fails the deploy. The previous
   instance keeps serving, so the schema never half-applies.
 - Render env: `DOTENV_PRIVATE_KEY_PRODUCTION_ENC`, `APP_TIER=production`, `BUN_VERSION`, `NODE_ENV`.
-  The image carries no version stamp; `apiVersion()` reads Render's `RENDER_GIT_COMMIT`.
+  The image carries no version stamp; `apiVersion` reads Render's `RENDER_GIT_COMMIT` through `EnvService`
+  (`sections/deploy.ts`).
 
 `api.byatlas.io` is a Render custom domain on the service, reached through an unproxied Cloudflare
 CNAME to `atlas-api-w2nw.onrender.com`. The MCP OAuth `redirect_uri` is

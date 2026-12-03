@@ -6,6 +6,7 @@ import { handleTransactionTimeout } from './agent/host/transaction-timeout'
 import { hydrateEnvFromTierFile } from './api/hydrate-env'
 import { bootableHostEnv } from './api/host-boot'
 import { validatedEnvService } from './_core/config/env/validated-env'
+import { deployEnvOf } from './_lib/version/api-version'
 import { mountMacLink } from './agent/mac-link/mount'
 import { createApp } from './create-app'
 
@@ -18,7 +19,7 @@ const log = new JsonLog()
 configureSharedPool({
   queryTimeoutMs: SHARED_POOL_QUERY_TIMEOUT_MS,
   onTransactionTimeout: (report) =>
-    handleTransactionTimeout({ report, log, errors: serverAnalytics().errors }),
+    handleTransactionTimeout({ report, log, errors: serverAnalytics(deployEnvOf(env)).errors }),
 })
 
 const agentEnv = await bootableHostEnv(source)
