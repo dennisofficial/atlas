@@ -141,4 +141,24 @@ describe('GithubSubscriptionsService heartbeat, unsubscribe and current states',
       updatedAt: '2026-09-28T00:00:00.000Z',
     })
   })
+
+  it('currentStates marks a poll-backed state and carries the install url', async () => {
+    const service = serviceWith({ token: 'ghu_1' })
+    await seedSubscription({
+      id: 'sub-poll',
+      userId: 'usr_1',
+      prNumber: 42,
+      branch: '#42',
+      pollBacked: true,
+    })
+    await seedPrState({})
+
+    const states = await service.currentStates({ userId: 'usr_1' })
+
+    expect(states).toHaveLength(1)
+    expect(states[0]).toMatchObject({
+      polled: true,
+      pollingInstallUrl: 'https://github.com/apps/atlas-by-dl/installations/new',
+    })
+  })
 })
