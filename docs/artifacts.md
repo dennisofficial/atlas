@@ -1,107 +1,194 @@
 # Artifacts
 
-An artifact is a small app an agent deploys to Atlas with one tool call: a todo app, a calculator,
-a demo, a prototype to share. It has a fixed URL (`<subdomain>.byatlas.site`) for its whole life,
-and its source lives with it, so any session can pull it, change it and push it again. The last
-push wins. There is no version history, no server-side build and no CI.
+An artifact is a small public app that an agent deploys with one tool call: a todo app, a calculator, a demo, a prototype to share. It has a fixed URL (`https://<subdomain>.byatlas.site`) for its whole life, and its source lives with it, so any session can pull it, change it and push it again. Each artifact also has one JSON data store that every visitor shares. An artifact may serve static files only, or run a Worker for server code.
 
-When an app outgrows that, the agent pulls it and moves it into a real repository.
+The name is the handle everywhere: it is unique per user (`Artifact_userId_name_key`), it is the folder name, and it is what every tool takes. A push never mints a URL. Only `artifact_create` mints the subdomain, and the name never changes it.
 
-**Status:** the API (`apps/api/src/api/cloud/artifacts`), `packages/artifacts` and
-`apps/artifacts-host` are live. The tool half went with v1; §Pieces and the flows below describe the
-service a tool drives.
+The migration `20261203T0304_artifact_name_unique` made names unique. It rewrote every existing name into the slug form and gave a repeated name a `-2`, `-3` suffix inside its owner.
 
 ## Pieces
 
 ```mermaid
 flowchart LR
   subgraph Pod["Session pod"]
-    Push["artifact_push<br/>builds in the project folder,<br/>uploads source + output"]
-    Pull["artifact_pull<br/>restores the live source"]
-    Folder[("/atlas/workspaces/artifacts/name")]
+    Tools["artifact tools"]
+    Folder[("one folder per artifact")]
   end
-  API["Atlas API<br/>artifacts.* tRPC"]
+  Plugin["plugins/artifacts"]
+  Control["PodControl.artifacts"]
+  API["Atlas API<br/>artifacts tRPC router"]
   DB[("Postgres<br/>Artifact, ArtifactVersion")]
-  subgraph R2["Cloudflare R2 bucket"]
-    Src["artifacts/sub/_source/vN/<br/>source of version N"]
-    Out["artifacts/sub/_route/vN/<br/>served files of version N"]
-    Ptr["routes/sub.json<br/>live version"]
+  subgraph R2["R2 bucket atlas-artifacts"]
+    Src["artifacts/sub/_source/vN/"]
+    Out["artifacts/sub/_route/vN/"]
+    Data["artifacts/sub/_data/"]
+    Ptr["routes/sub.json"]
   end
-  Host["artifacts-host<br/>Cloudflare Worker, *.byatlas.site"]
-  Web["Atlas web<br/>artifacts page"]
-  Visitor(["Visitor"])
+  Host["artifacts-host<br/>byatlas.site"]
+  Page(["Page in a browser"])
+  Clients["Web, iOS, TUI<br/>Data tab"]
 
-  Folder --> Push
-  Push -->|"begin, commit"| API
-  Push -->|"presigned PUT"| Src
-  Push -->|"presigned PUT"| Out
-  Pull -->|"sourceExport"| API
-  Pull -->|"presigned GET"| Src
-  Pull --> Folder
+  Folder --> Tools
+  Tools --> Plugin
+  Plugin --> Control
+  Control --> API
   API --> DB
-  API -->|"switch under lock"| Ptr
-  Visitor --> Host
+  API --> Src
+  API --> Out
+  API --> Ptr
+  API --> Data
   Host --> Ptr
   Host --> Out
-  Web --> API
+  Host --> Data
+  Page --> Host
+  Host --> Data
+  Clients --> API
 ```
 
-- **Tools**: `artifact_push` and `artifact_pull` were v1 tools and were deleted with the v1 agent
-  host. No v2 plugin implements them, so nothing reaches the API's push path today; the API, the
-  storage and the host below are live and unchanged.
-- **API** is `apps/api/src/api/cloud/artifacts`: it hands out presigned URLs, records versions and
-  switches the live version.
-- **Storage paths and the manifest** are shared code in `packages/artifacts`.
-- **The host** (`apps/artifacts-host`) reads `routes/<subdomain>.json` and serves the files of the
-  version it names.
+- **The tools** are `artifact_create`, `artifact_push`, `artifact_pull`, `artifact_list` and `artifact_data` in `plugins/artifacts/src/pod`.
+- **The port** is `PodControl.artifacts`, typed in `packages/plugin-sdk/src/artifacts.ts` and bound in the API by `ArtifactsModule` to `ArtifactsPodService`.
+- **The API** is `apps/api/src/api/cloud/artifacts`: it mints the artifact, hands out presigned URLs, records versions, switches the live version and serves the data store.
+- **Storage paths** are shared code in `packages/artifacts`.
+- **The host** (`apps/artifacts-host`) reads `routes/<subdomain>.json`, serves the files of the version it names, answers the data API and runs a Worker when the route asks for one.
+
+## The agent flow
+
+The tools own the folders, so the agent never picks a path:
+
+| Where         | Folder                               |
+| ------------- | ------------------------------------ |
+| cloud session | `/atlas/workspaces/artifacts/<name>` |
+| any other pod | `<atlas home>/artifacts/<name>`      |
+- `artifact_create` takes a new name, mints the artifact and its subdomain, makes the folder, writes a starter `index.html` and publishes it at once. The URL is live when the call returns.
+- The agent edits the files in that folder and runs `artifact_push` with the same name. The name is a lowercase slug of 1 to 48 letters, digits and dashes.
+- Static HTML is the default and needs no `artifact.json`. A build and a worker are opt-in.
+- `artifact_pull` replaces the folder with the live source of that name, and its input is the name.
+- `artifact_list` names every artifact the account owns, its URL and the local folder that holds its files.
+- `artifact_data` reads or changes the JSON store: `action` is `list`, `get`, `set` or `delete`.
+
+A folder is the only place an artifact lives. Nothing is written into the session's repository, and use of the artifacts folder never triggers the outside-project notice.
 
 ## A push
 
 ```mermaid
 sequenceDiagram
-  participant T as artifact_push in the pod
+  participant T as artifact_push
   participant API as Atlas API
   participant R2 as R2 bucket
   participant H as artifacts-host
-  T->>T: run build.install and build.cmd in the folder
-  T->>API: beginPublish with source and output entries
+  T->>T: run install and cmd when artifact.json has build
+  T->>API: beginPublish with the manifest
+  API->>API: reserve version N
   API-->>T: version N and presigned upload URLs
-  T->>R2: upload source to _source/vN and output to _route/vN
-  T->>API: commitPublish with the build log
+  T->>R2: upload source and served files
+  T->>API: commitPublish
   API->>R2: check every upload landed
-  API->>R2: point routes/sub.json at vN under the artifact lock
+  API->>R2: write the route at version N under the artifact lock
   API-->>T: ready and the URL
-  API->>R2: prune older version folders
-  H->>R2: next request is served from vN
+  API->>R2: prune older versions
+  H->>R2: the next request reads version N
 ```
 
-- The build runs in the pod with the same environment as the agent's shell (Node, Bun, npm, git).
-  `artifact.json` declares it:
-
-  ```json
-  {
-    "build": { "install": "bun install", "cmd": "bun run build", "outDir": "dist", "timeoutSec": 300 },
-    "serve": { "spa": true }
-  }
-  ```
-
-- Without a `build` block the pushed source is served as it is; the API presigns each source file
-  into the served folder too.
-- A failed build pushes nothing. The tool returns the log tail and the URL keeps serving the
-  current version.
-- The commit is synchronous: when the tool returns, the URL serves the new version. Nothing waits
-  on a job, so nothing polls.
-- Two sessions pushing at once: the per-artifact advisory lock serialises the switch, and a commit
-  whose version is not newer than the live one is refused with 409 ("pull, reapply, push again").
+- Every file in the folder ships, except `.env*` other than `.env.example`, `node_modules`, `.git`, `.venv` and `__pycache__`. `publish.include` and `publish.exclude` in `artifact.json` override that selection.
+- With no `build` block the source is served as it is, and each file is uploaded twice: once as source and once as a served file.
+- With a `build` block the push runs `install` and then `cmd` in the folder, with the environment bash gets in the pod. It uploads the source and everything under `outDir`, and the URL serves `outDir`.
+- The commit is synchronous: the URL serves the new version when the tool returns. Nothing waits on a job, so nothing polls.
+- Two sessions pushing at once are serialised by a per-artifact advisory lock. A commit whose version is not newer than the live one is refused with 409, and the tool tells the agent to pull, reapply and push again.
 - Pruning older folders happens after the switch and never fails a push.
+- An artifact that is refused, fails its build or never commits is never served. The next successful push removes its folders.
 
 ## A pull
 
-`artifact_pull` downloads the source of the live version (never the built output) into
-`/atlas/workspaces/artifacts/<name>` in a cloud session, or `<atlas home>/artifacts/<name>`
-elsewhere. A folder already linked to the same artifact (its `artifact.json` names the subdomain)
-is updated in place; a folder taken by another artifact becomes `<name>-<subdomain>`. Writing under
-the artifacts folder never triggers the "outside the project" notice.
+`artifact_pull` downloads the source of the live version into the folder, replacing whatever the folder held. It never restores build output or dependencies. A cloud session writes to `/atlas/workspaces/artifacts/<name>`, and any other pod writes to `<atlas home>/artifacts/<name>`.
+
+An artifact with no published version has nothing to pull, so the agent runs `artifact_create` with a new name.
+
+## The data store
+
+Every artifact has one JSON store, public to every visitor, with no visitor identity.
+- **Storage**: one R2 object per key at `artifacts/<subdomain>/_data/<URL-encoded key>`. The body is `JSON.stringify(value)` as UTF-8, and the content type is `application/json`. `updatedAt` is the object's last-modified time and `size` is the body's byte length.
+- **Writes**: last write wins. There is no lock and no compare-and-set, and R2 is strongly consistent.
+- **Keys**: at most 200 characters, and a key is any string that is not empty.
+- **Values**: any JSON, at most 1 MiB per value. A larger body is refused with 413.
+
+`apps/artifacts-host` serves the store on the artifact's own origin under `/_atlas/storage`:
+
+| Request                                          | Answer                                    |
+| ------------------------------------------------ | ----------------------------------------- |
+| `GET /_atlas/storage?prefix=`                    | `{ entries: [{ key, size, updatedAt }] }` |
+| `GET /_atlas/storage?key=<key>`                  | `{ key, value, size, updatedAt }`, or 404 |
+| `PUT /_atlas/storage?key=<key>` with a JSON body | the written entry                         |
+| `DELETE /_atlas/storage?key=<key>`               | `{ deleted }`                             |
+
+The key is a query parameter, never a path segment, so every key a page may use survives the
+browser's dot-segment normalisation: `.`, `..`, `/`, spaces and unicode included.
+- **The page SDK** is served at `/_atlas/storage.js` and injected into every HTML response, static or worker, so an artifact needs no script tag. It gives `window.atlas.storage` with `get(key)`, `set(key, value)`, `delete(key)` and `list(prefix?)`.
+- **The agent** reaches the same objects with the `artifact_data` tool, which is bound to `ArtifactsPort.data` and the `artifacts.dataList`, `dataGet`, `dataSet` and `dataDelete` procedures.
+- **The clients** reach them through the same procedures from a Data tab on web, iOS and TUI.
+- **A worker** reads the store through `env.STORAGE`, which is the same objects under the same keys.
+
+## The worker runtime
+
+A page that needs server code opts in with `runtime: "worker"` and a `main` module under `_worker/`.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant H as artifacts-host
+  participant W as Dynamic Worker
+  participant R2 as R2 bucket
+  B->>H: GET /api/todos
+  H->>H: read the route for the subdomain
+  H->>R2: read the modules under the version worker folder
+  H->>W: load id subdomain colon vN and fetch
+  W->>R2: read or write data through the STORAGE stub
+  W->>H: fetch static files through the ASSETS stub
+  W-->>B: the response
+```
+
+- `/_atlas/*` stays with the host. Every other request goes to the Worker.
+- The Worker id is `<subdomain>:v<version>`, so a new version is a new Worker and the old one is never reused.
+- Its modules are every object under `_route/v<N>/_worker/`, read at load time. A module's type follows its extension: `.js` and `.mjs` are ES modules, `.cjs` is CommonJS, `.json` is data, `.wasm` is a Wasm module, and anything else is text.
+- The Worker runs with compatibility date `2026-11-11` and the `nodejs_compat` flag.
+- Its environment is `STORAGE`, `ASSETS` and `ARTIFACT`. `STORAGE` is an RPC stub with `get`, `set`, `delete` and `list` over the data store. `ASSETS` is a fetch stub that serves the static files of the same version. `ARTIFACT` is the subdomain.
+- Outbound `fetch` is allowed.
+- Files under `_worker/` are never served as static files.
+- The runtime is Cloudflare Dynamic Workers through the `worker_loaders` binding in `wrangler.jsonc`. It is an open beta on Workers Paid, which the account has.
+
+## `artifact.json`
+
+The file is optional and appears only to opt in.
+
+**No file: one static page.**
+
+A folder that holds an `index.html` and nothing else is served as it is. There is no `artifact.json` at this level, and the push serves the folder's files unchanged.
+
+**A build, with a single-page fallback.**
+
+```json
+{
+  "build": {
+    "install": "bun install",
+    "cmd": "bun run build",
+    "outDir": "dist",
+    "timeoutSec": 300
+  },
+  "serve": { "spa": true }
+}
+```
+
+`build.timeoutSec` is 10 to 900 and defaults to 300. `serve.spa` serves `index.html` for a path with no file extension. `serve.notFound` names a file to answer with a 404 status.
+
+**A worker.**
+
+```json
+{
+  "runtime": "worker",
+  "worker": { "main": "_worker/index.js" }
+}
+```
+
+`worker.main` is a path under `_worker/`, relative to the served root: the folder itself when there is no build, or `outDir` when there is one. The same applies to every other module: `_worker/` must sit in the served root. The Worker serves anything the static files do not answer, through `env.ASSETS`.
 
 ## Versions
 
@@ -113,17 +200,26 @@ stateDiagram-v2
   uploading --> abandoned: the push never committed
 ```
 
-`ArtifactVersion.status` stores `building` for an upload in progress. Once a version is live, older
-rows and their folders are deleted; only the live version is kept. Abandoned uploads are never
-served, and the next successful push prunes their folders.
+`ArtifactVersion.status` is `building` while an upload is in progress. Once a version is live, older rows and their folders are deleted, so only the live version is kept. `routes/<subdomain>.json` names the live version and copies the spec's `serve`, `runtime` and `worker.main` for the host.
 
 ## Limits
 
-2,000 files and 25 MiB per version (source plus output), 500 MiB per user
-(`packages/artifacts/src/limits.ts`). Build logs are stored up to 64 KiB.
+| Limit                  | Value                           |
+| ---------------------- | ------------------------------- |
+| files per version      | 2,000                           |
+| bytes per version      | 25 MiB, source plus output      |
+| bytes per user, stored | 500 MiB                         |
+| build log kept         | 64 KiB, the tail                |
+| build timeout          | 300 s by default, 900 s at most |
+| data key               | 200 characters                  |
+| data value             | 1 MiB                           |
 
-## Not supported yet
+A version without a build counts twice against the user ceiling, because it is stored both as source and as served files.
 
-Server-rendered apps. The planned route is the same shape: build a Worker bundle in the pod
-(for example with OpenNext for Next.js), push it, and have the API deploy it to Cloudflare Workers
-for Platforms, with `artifacts-host` dispatching each subdomain to its Worker.
+## Known limits
+
+- The data store has no total quota. Only the 1 MiB limit per value applies.
+- Data writes are public. Any visitor of the artifact can write or delete any key.
+- A Worker bundle that fails to load answers a Cloudflare 500. Nothing checks the bundle before the loader runs.
+- Data has no history. The last write wins and an earlier value is not recoverable.
+- One store per artifact, with no per-visitor scope and no viewer identity.

@@ -10,7 +10,7 @@ message. Native commands and plugin commands both use it.
 - The name rule: lowercase letters, digits and hyphens, with no slash.
 - The registry: `composeCommands` and `commandOf`, with the inbox kind `command:<name>`.
 - Where a command runs (`ECommandRunsIn`) and the client action it opens (`EClientAction`:
-  `ModelPicker`, `CommandList`, `Skills`, `Mcp`, `Shells`).
+  `ModelPicker`, `CommandList`, `Skills`, `Mcp`, `Shells`, `Artifacts`).
 - The catalogue row `CommandEntry`, `entryOf`, `skillEntryOf` and the one merge in `catalogueOf`.
 - The surface table `SURFACE_PROFILES` and `catalogueForSurface`.
 - The text layer: `parseInvocation` and `clientActionOf`.
@@ -62,7 +62,7 @@ message. Native commands and plugin commands both use it.
 - `catalogueForSurface({entries, surface})`: drop the names the surface hides.
 - `SURFACE_PROFILES`: each surface's hidden names, with the reason, and the names it picks. A name
   is hidden `because` it is a message action, or `Panel` because only one surface draws it — web,
-  Mac and mobile hide `skills`, `mcp` and `shells`, and the TUI keeps them.
+  Mac and mobile hide `skills`, `mcp`, `shells` and `artifacts`, and the TUI keeps them.
 - `ESurface`, `EHiddenBecause`, `SurfaceProfile`: the surface names, the reason a name is hidden,
   and the shape of a profile. `ECommandSource`, `ECommandEntryKind`, `commandEntrySchema`: the
   source of a row, its kind, and the schema of a row.

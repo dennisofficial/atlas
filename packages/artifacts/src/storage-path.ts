@@ -10,6 +10,20 @@ export class ArtifactPathError extends Error {
   }
 }
 
+export const DATA_TREE = '_data'
+
+export const dataPrefixOf = ({ id }: { id: string }): string =>
+  `${ARTIFACTS_PREFIX}${id}/${DATA_TREE}/`
+
+export const dataPathOf = ({ id, key }: { id: string; key: string }): string =>
+  `${dataPrefixOf({ id })}${encodeURIComponent(key)}`
+
+export const dataKeyOfPath = ({ id, path }: { id: string; path: string }): string | null => {
+  const prefix = dataPrefixOf({ id })
+  if (!path.startsWith(prefix)) return null
+  return decodeURIComponent(path.slice(prefix.length))
+}
+
 export const ROUTE_VERSION_PREFIX = 'v'
 
 export type ArtifactTreeKey = { id: string; path: string }

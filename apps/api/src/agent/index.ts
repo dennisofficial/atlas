@@ -35,6 +35,7 @@ export { digestTimingProperties } from './analytics/digest-timings'
 export { serverAnalytics } from './analytics/singleton'
 export { PRODUCT_ANALYTICS, TRACE_FOR, ERROR_REPORTER } from './analytics/tokens'
 export {
+  ARTIFACTS_PORT,
   MCP_ICONS,
   MCP_OAUTH_BEGIN,
   OPERATOR_ANSWERS,
@@ -52,6 +53,7 @@ export type {
 } from './usage/usage-accounts'
 export { podResizerOf, type SandboxResizer } from '@dltech/atlas-pods/sandbox/sandbox-resizer'
 export { podOpsOf, type PodOps } from './host/pod-ops'
+export type { ArtifactsPort, PodArtifactSource } from './control/artifacts-port'
 export { JsonLog } from './host/json-log'
 export { podResizeOnIdleOf } from './host/pod-resize-on-idle.port'
 export { viewCatchUpFailureLogOf } from './host/view-catch-up-failure'

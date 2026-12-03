@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { composeCommands, EClientAction, ECommandRunsIn } from '@dltech/atlas-commands'
 
-import { help, model, nativeCommandHandlers, nativeCommands, nativeControlHandlersOf } from '..'
+import {
+  artifacts,
+  help,
+  model,
+  nativeCommandHandlers,
+  nativeCommands,
+  nativeControlHandlersOf,
+} from '..'
 
 const CONTROL_HANDLERS_IN_API = new Set(['resize', 'cancel-resize'])
 
@@ -11,6 +18,7 @@ describe('native commands', () => {
   it('compose into a registry without a duplicate', () => {
     const registry = composeCommands(nativeCommands)
     expect([...registry.byName.keys()].sort()).toEqual([
+      'artifacts',
       'cancel-resize',
       'help',
       'mcp',
@@ -62,5 +70,7 @@ describe('native commands', () => {
     expect(model.spec.opens).toBe(EClientAction.ModelPicker)
     expect(help.spec.runsIn).toBe(ECommandRunsIn.Client)
     expect(help.spec.opens).toBe(EClientAction.CommandList)
+    expect(artifacts.spec.runsIn).toBe(ECommandRunsIn.Client)
+    expect(artifacts.spec.opens).toBe(EClientAction.Artifacts)
   })
 })

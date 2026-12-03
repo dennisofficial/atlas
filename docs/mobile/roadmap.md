@@ -9,8 +9,8 @@ in the same PR.
 - **Native, not a web port.** Use iOS patterns: native-stack headers with large titles, sheets,
   context menus, swipe actions, SF Symbols where Expo exposes them.
 - **Navigation.** A native tab bar (`expo-router/native-tabs`) with the four tabs: Sessions,
-  Routines, Projects, Artifacts. Routines, Projects and Artifacts show an in-progress placeholder
-  until their feature ships. Settings and sign-out open from the avatar button in every tab's
+  Routines, Projects, Artifacts. Routines and Projects show an in-progress placeholder until
+  their feature ships. Settings and sign-out open from the avatar button in every tab's
   header.
 - **v2 only.** Use `@dltech/atlas-client` (stream, session follower, sessions feed) and the API
   through `@dltech/atlas-api-router`. Never import v1 (`@dltech/atlas-client/channel`, v1 tRPC
@@ -89,6 +89,6 @@ in the same PR.
 - [ ] Sub-agents and teammates: open a child session from the transcript
 - [ ] Projects tab
 - [ ] Routines tab
-- [ ] Artifacts tab
+- [x] Artifacts tab: the list, the artifact detail and the data value editor
 - [x] Services and previews: the Details card lists services with Stop, Restart, Open preview and
   the service log

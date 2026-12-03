@@ -41,11 +41,27 @@ const publishSchema = z.object({
   exclude: z.array(z.string()).default([]),
 })
 
-export const artifactSpecSchema = z.object({
-  build: buildSchema.optional(),
-  serve: serveSchema.prefault({}),
-  publish: publishSchema.prefault({}),
+export const WORKER_DIRECTORY = '_worker'
+
+const workerSchema = z.object({
+  main: relativePath({ label: 'worker.main', allowDot: false }).refine(
+    (value) => value.startsWith(`${WORKER_DIRECTORY}/`),
+    { message: `worker.main must sit under ${WORKER_DIRECTORY}/` },
+  ),
 })
+
+export const artifactSpecSchema = z
+  .object({
+    runtime: z.enum(['static', 'worker']).default('static'),
+    worker: workerSchema.optional(),
+    build: buildSchema.optional(),
+    serve: serveSchema.prefault({}),
+    publish: publishSchema.prefault({}),
+  })
+  .refine((spec) => spec.runtime === 'static' || spec.worker !== undefined, {
+    message: 'runtime "worker" needs worker.main',
+    path: ['worker'],
+  })
 
 export type ArtifactSpec = z.infer<typeof artifactSpecSchema>
 

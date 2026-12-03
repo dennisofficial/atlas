@@ -1,0 +1,88 @@
+[
+  {
+    "id": "data.slug-artifact-names",
+    "label": "Rewrite every artifact name into the unique-name slug: lowercase, runs of other characters to -, trimmed, 48 characters at most",
+    "operationClass": "data",
+    "target": {
+      "id": "table.Artifact",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Artifact"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Rewrite every artifact name into the unique-name slug: lowercase, runs of other characters to -, trimmed, 48 characters at most",
+        "sql": "UPDATE \"public\".\"Artifact\"\nSET name = COALESCE(\n  NULLIF(\n    trim(\n      both '-'\n      from left(trim(both '-' from regexp_replace(lower(name), '[^a-z0-9]+', '-', 'g')), 48)\n    ),\n    ''\n  ),\n  'artifact'\n)"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "data.dedupe-artifact-names",
+    "label": "Give every artifact whose slug repeats a -2, -3 suffix inside its owner, so (userId, name) is unique",
+    "operationClass": "data",
+    "target": {
+      "id": "table.Artifact",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Artifact"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Give every artifact whose slug repeats a -2, -3 suffix inside its owner, so (userId, name) is unique",
+        "sql": "DO $$\nDECLARE\n  duplicate RECORD;\n  suffix INT;\n  candidate TEXT;\nBEGIN\n  FOR duplicate IN\n    SELECT older.id, older.\"userId\", left(older.name, 48) AS base\n    FROM \"public\".\"Artifact\" AS older\n    WHERE EXISTS (\n      SELECT 1 FROM \"public\".\"Artifact\" AS before\n      WHERE before.\"userId\" = older.\"userId\"\n        AND before.name = older.name\n        AND (before.\"createdAt\", before.id) < (older.\"createdAt\", older.id)\n    )\n    ORDER BY older.\"userId\", older.\"createdAt\", older.id\n  LOOP\n    suffix := 2;\n    LOOP\n      candidate :=\n        left(duplicate.base, GREATEST(48 - length('-' || suffix::text), 1))\n        || '-' || suffix::text;\n      EXIT WHEN NOT EXISTS (\n        SELECT 1 FROM \"public\".\"Artifact\" AS taken\n        WHERE taken.\"userId\" = duplicate.\"userId\" AND taken.name = candidate AND taken.id <> duplicate.id\n      );\n      suffix := suffix + 1;\n    END LOOP;\n    UPDATE \"public\".\"Artifact\" SET name = candidate WHERE id = duplicate.id;\n  END LOOP;\nEND\n$$;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "unique.Artifact.Artifact_userId_name_key",
+    "label": "Add unique constraint on \"Artifact\" (userId, name)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Artifact_userId_name_key",
+        "table": "Artifact"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Artifact_userId_name_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Artifact_userId_name_key",
+          "public",
+          "\"public\".\"Artifact\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Artifact_userId_name_key\"",
+        "sql": "ALTER TABLE \"public\".\"Artifact\" ADD CONSTRAINT \"Artifact_userId_name_key\" UNIQUE (\"userId\", \"name\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Artifact_userId_name_key\" exists on (userId, name)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Artifact_userId_name_key",
+          "public",
+          "\"public\".\"Artifact\"",
+          "u",
+          "[\"userId\",\"name\"]"
+        ]
+      }
+    ]
+  }
+]

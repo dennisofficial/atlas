@@ -19,6 +19,7 @@ import type { AppendHook, ControlPlane } from '@dltech/atlas-control'
 import type { CallOp, CallResult, DaemonEventFrame, LiveFrame } from '@dltech/atlas-protocol'
 
 import type { PodAnalytics } from './analytics'
+import type { PodArtifacts } from './artifacts'
 import type { PodCrew } from './crew'
 import { MacOfflineError, type PodMcpProxyChannel, type PodMcpProxyTransport } from './mcp-proxy'
 import type { PodMemory } from './memory'
@@ -53,6 +54,17 @@ export type {
   WorktreeState,
   WorktreeUnpushed,
 } from './worktrees'
+export { EMPTY_ARTIFACTS } from './artifacts'
+export type {
+  PodArtifact,
+  PodArtifactCommit,
+  PodArtifactData,
+  PodArtifactDataEntry,
+  PodArtifactFile,
+  PodArtifactPublish,
+  PodArtifacts,
+  PodArtifactUpload,
+} from './artifacts'
 export { EMPTY_ROUTINES } from './routines'
 export type { PodRoutineInput, PodRoutines } from './routines'
 export { EMPTY_SUBSCRIPTIONS } from './subscriptions'
@@ -147,6 +159,7 @@ export type PodControl = {
   mcp: PodMcpControl
   routines: PodRoutines
   subscriptions: PodSubscriptions
+  artifacts: PodArtifacts
 }
 
 export const EMPTY_GATEWAY: PodGateway = Object.freeze({

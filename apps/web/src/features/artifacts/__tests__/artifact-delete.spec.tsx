@@ -9,6 +9,7 @@ import type { ArtifactSummary } from '@dltech/atlas-wire/web'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
 import { artifactSummary, buildSummary } from './fixtures'
+import { artifactDataApiMock } from './artifact-data-api-mock'
 
 const calls = { list: 0, deleted: 0 }
 const pushed: string[] = []
@@ -22,6 +23,7 @@ mock.module('next/navigation', () => ({
 mock.module('../artifacts-api', () => ({
   ARTIFACTS_KEY: 'artifacts',
   artifactKeyOf: (subdomain: string) => `artifact:${subdomain}`,
+  ...artifactDataApiMock,
   fetchArtifacts: async () => {
     calls.list += 1
     return { artifacts: state.artifacts }

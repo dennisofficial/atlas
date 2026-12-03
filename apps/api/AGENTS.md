@@ -107,6 +107,17 @@ version. Nothing builds on the server: `artifact_push` builds in the session's p
 directory trees. `commitPublish` switches the live version under a per-artifact advisory lock. See
 `docs/artifacts.md`.
 
+The artifact's data store is one R2 object per key under `artifacts/<id>/_data/<key>`, holding the
+JSON body of one value of 1 MiB at most. `ArtifactDataService` backs the `artifacts.dataList`, `dataGet`,
+`dataSet` and `dataDelete` procedures and the pod port. `apps/artifacts-host` reads and writes the same
+objects through the same path helpers for its `/_atlas/storage` API.
+
+`create` is the only path that mints a subdomain (`createArtifact` in `artifact-record.ts`). Every other
+procedure addresses an owned subdomain: `beginPublish` resolves `ownedArtifact` first, so an artifact
+that this user does not own, or a name with no row, is refused. The pod tools reach all of this through
+`ARTIFACTS_PORT`: `src/agent` owns the port (`src/agent/control/artifacts-port.ts`), `ArtifactsModule`
+binds it to `ArtifactsPodService`, and the host hands it to the tools as `PodControl.artifacts`.
+
 ## Layout
 
 ```

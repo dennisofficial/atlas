@@ -33,9 +33,9 @@ import { ArtifactBlobStore } from './artifact-blob-store'
 import { assertPublishQuota, storedBytesOf } from './artifact-quota'
 import { withArtifactLock } from './artifact-lock'
 import { assertUploaded, pushedSpec } from './artifact-push'
-import { ownedById, resolveArtifact } from './artifact-record'
+import { ownedById } from './artifact-record'
 import type { ArtifactRow } from './artifact-rows'
-import { buildRowOfVersion, urlOf } from './artifact-repository'
+import { buildRowOfVersion, ownedArtifact, urlOf } from './artifact-repository'
 import { liveVersionOf, writeArtifactRoute } from './artifact-route'
 import { pruneBelow, removeTree } from './artifact-tree'
 import { uploadsOf } from './artifact-uploads'
@@ -77,11 +77,7 @@ export class ArtifactsService {
   }): Promise<ArtifactBeginPublishOutput> {
     const entries = this.parseEntries(args.body.entries)
     await assertPublishQuota({ userId: args.userId, entries })
-    const artifact = await resolveArtifact({
-      userId: args.userId,
-      subdomain: args.body.subdomain,
-      name: args.body.name,
-    })
+    const artifact = await ownedArtifact({ userId: args.userId, subdomain: args.body.subdomain })
     const version = await this.openBuild({ artifact, entries })
     return {
       artifactId: artifact.id,

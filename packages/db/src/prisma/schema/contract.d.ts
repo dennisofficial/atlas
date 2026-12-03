@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'5e59637d18dd315a108f49cc3bf13c383ce4bdc042e53047ebec382488de99a8'>;
+  StorageHashBase<'ba2d7b1ed6e20e6ba83dee5041195603b2b808d7cb3bc59fc72bdacaeddb443d'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -1947,6 +1947,10 @@ type ContractBase = Omit<
                 {
                   readonly columns: readonly ['subdomain'];
                   readonly name: 'Artifact_subdomain_key';
+                },
+                {
+                  readonly columns: readonly ['userId', 'name'];
+                  readonly name: 'Artifact_userId_name_key';
                 },
               ];
               indexes: readonly [

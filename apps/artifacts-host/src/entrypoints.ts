@@ -1,0 +1,61 @@
+import { WorkerEntrypoint } from 'cloudflare:workers'
+
+import { listData, readData, removeData, writeData } from './data-store'
+import type { ArtifactHostEnv } from './env'
+import { createObjectFetcher, createRouteFetcher, type ArtifactBucket } from './route-object'
+import {
+  SERVED_METHODS,
+  deploymentNotFound,
+  methodNotAllowed,
+  staticResponse,
+  workerPathRequested,
+} from './static-serve'
+
+export type ArtifactStorageProps = { subdomain: string }
+
+export type ArtifactAssetsProps = { subdomain: string; version: number }
+
+const bucketOf = (env: ArtifactHostEnv): ArtifactBucket => {
+  const bucket = env.ARTIFACTS
+  if (bucket === undefined) throw new Error('artifact bucket is not configured')
+  return bucket
+}
+
+export class ArtifactStorage extends WorkerEntrypoint<ArtifactHostEnv, ArtifactStorageProps> {
+  async list(prefix?: string) {
+    return listData({
+      bucket: bucketOf(this.env),
+      id: this.ctx.props.subdomain,
+      ...(prefix === undefined ? {} : { prefix }),
+    })
+  }
+
+  async get(key: string) {
+    return readData({ bucket: bucketOf(this.env), id: this.ctx.props.subdomain, key })
+  }
+
+  async set(key: string, value: unknown) {
+    return writeData({ bucket: bucketOf(this.env), id: this.ctx.props.subdomain, key, value })
+  }
+
+  async delete(key: string) {
+    return removeData({ bucket: bucketOf(this.env), id: this.ctx.props.subdomain, key })
+  }
+}
+
+export class ArtifactAssets extends WorkerEntrypoint<ArtifactHostEnv, ArtifactAssetsProps> {
+  override async fetch(request: Request): Promise<Response> {
+    const { subdomain, version } = this.ctx.props
+    if (!SERVED_METHODS.has(request.method)) return methodNotAllowed()
+    if (workerPathRequested(new URL(request.url).pathname)) return deploymentNotFound({ request })
+    const bucket = bucketOf(this.env)
+    const route = await createRouteFetcher(bucket)(subdomain)
+    return staticResponse({
+      request,
+      subdomain,
+      version,
+      serve: route === null ? { spa: false } : route.serve,
+      fetchObject: createObjectFetcher(bucket),
+    })
+  }
+}

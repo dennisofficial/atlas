@@ -19,8 +19,19 @@ const route = {
   version: 3,
 }
 
+const parsedRoute = { ...route, runtime: 'static' as const, worker: null }
+
 const failingBucket = (): ArtifactBucket => ({
   get: async () => {
+    throw new Error('r2 unavailable')
+  },
+  put: async () => {
+    throw new Error('r2 unavailable')
+  },
+  delete: async () => {
+    throw new Error('r2 unavailable')
+  },
+  list: async () => {
     throw new Error('r2 unavailable')
   },
 })
@@ -30,13 +41,42 @@ const textOf = async (stream: ReadableStream<Uint8Array>): Promise<string> =>
 
 describe('parseRouteObject', () => {
   test('reads the serve rules from the route object', () => {
-    expect(parseRouteObject(route)).toEqual(route)
+    expect(parseRouteObject(route)).toEqual(parsedRoute)
   })
 
   test('defaults to no serve rules when the object has none', () => {
     const { serve: _serve, ...withoutServe } = route
 
-    expect(parseRouteObject(withoutServe)).toEqual({ ...withoutServe, serve: { spa: false } })
+    expect(parseRouteObject(withoutServe)).toEqual({
+      ...withoutServe,
+      serve: { spa: false },
+      runtime: 'static',
+      worker: null,
+    })
+  })
+
+  test('reads a worker runtime and its main module', () => {
+    const worker = { ...route, runtime: 'worker', worker: { main: '_worker/worker.js' } }
+
+    expect(parseRouteObject(worker)).toEqual({
+      ...parsedRoute,
+      runtime: 'worker',
+      worker: { main: '_worker/worker.js' },
+    })
+  })
+
+  test('rejects a worker runtime without a main module', () => {
+    expect(parseRouteObject({ ...route, runtime: 'worker' })).toBeNull()
+  })
+
+  test('rejects a main module outside the worker folder', () => {
+    expect(
+      parseRouteObject({ ...route, runtime: 'worker', worker: { main: 'index.js' } }),
+    ).toBeNull()
+  })
+
+  test('ignores an unknown runtime value', () => {
+    expect(parseRouteObject({ ...route, runtime: 'container' })).toBeNull()
   })
 
   test('rejects a non-object', () => {
@@ -71,7 +111,7 @@ describe('createRouteFetcher', () => {
   test('reads the route object of the subdomain from the bucket', async () => {
     const bucket = fakeBucketOf({ [ROUTE_KEY]: JSON.stringify(route) })
 
-    expect(await createRouteFetcher(bucket)(SUBDOMAIN)).toEqual(route)
+    expect(await createRouteFetcher(bucket)(SUBDOMAIN)).toEqual(parsedRoute)
     expect(bucket.gets).toEqual([ROUTE_KEY])
   })
 

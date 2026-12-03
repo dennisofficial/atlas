@@ -10,6 +10,7 @@ route resolution and the file selection. The API and the serving worker agree th
 - The version manifest: entries, size limits and manifest hash.
 - The object-storage keys for the source tree, the route tree and the live route pointer.
 - The route candidates for one request, including the SPA and not-found fallbacks.
+- The data-store keys under `artifacts/<subdomain>/_data/`.
 - The rule that decides which files of a project folder an artifact publishes.
 - The subdomain format and its derivation from bytes or a label.
 
@@ -81,6 +82,11 @@ route resolution and the file selection. The API and the serving worker agree th
 - `subdomainOfBytes(bytes)`, `subdomainOfLabel(label)`: a subdomain from random bytes, or the
   normalized label, or `null` when the label is not a subdomain.
 - `subdomainSchema`, `SUBDOMAIN_PATTERN`, `SUBDOMAIN_LENGTH`: the format.
+
+### Type a worker module
+
+- `workerModuleTypeOf(path)`: the module type of a file under `_worker/` for a Dynamic Worker:
+  `js` for `.js` and `.mjs`, `cjs`, `json`, `wasm`, and `text` for every other extension.
 
 ### Link a project folder to an artifact
 

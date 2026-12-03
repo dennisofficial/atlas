@@ -14,6 +14,7 @@ The headless client library that web, the TUI and the mobile app share.
 - The browser workspace sync: one tab workspace per session, its read and its debounced durable write.
 - The browser return: the PKCE pair, the return store and, for Bun clients, the loopback listeners.
 - The settings logic that web and the mobile app share: the pages, the scopes, the drafts and the copy of each page.
+- The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft of one entry.
 - The chat step types for the AI SDK.
 
 ## Does not own
@@ -33,6 +34,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/session`                  | The session create input, the rename, the rewind, the summarise, the image upload, the composer attachments, the message input, the draft sync and the sandbox start view.    |
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
+| `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                     |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                           |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                             |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                  |
@@ -143,6 +145,15 @@ The headless client library that web, the TUI and the mobile app share.
   list, common zones first, searched as a user types.
 - `pickedAdditionalRepository({ repositories, mainRepository, index, value })` applies a repository picker result to an overview draft, rejects duplicate or malformed names, and keeps the additional-repository limit.
 - `repoChoices({ repos, query })`, `parseRepoInput(raw)`, `additionalRepoChoices({ repos, query, taken })` and `repositoryPickerChoices({ repos, query, taken })`: search GitHub repositories, accept pasted GitHub links, and exclude repositories already used by a project. The picker excludes all taken names, even when they match the search exactly.
+
+### Edit an artifact's data
+
+- `formatDataValue(value)`, `parseDataDraft(text)`: the two-space JSON text of a value, and the value back from a draft. The parse refuses empty text, invalid JSON and text over `ARTIFACT_DATA_VALUE_MAX_BYTES` in UTF-8, and gives a short message.
+- `validDataKey(key)`, `EMPTY_DATA_KEY`, `LONG_DATA_KEY`, `PADDED_DATA_KEY`: the key rule of one entry. It refuses an empty key, a key over `ARTIFACT_DATA_KEY_MAX_CHARS` and a key with whitespace at either end. It gives the message, or `null` for a valid key.
+- `dataSizeLabel(bytes)`: a size as `12 B`, `3.4 KB` or `1.0 MB`.
+- `sortedDataEntries(entries)`, `filteredDataEntries({ entries, query })`: the entries in key order, and the entries whose key holds the query, case-insensitive and in key order too. A blank query keeps every entry. `ArtifactDataEntry` is the wire row.
+- `initialDataEditorState`, `dataEditorReducer`, `EDataEditorAction`, `DataEditorState`, `DataEditorAction`: the draft of one entry, with the actions `Loaded`, `Edited`, `SaveStarted`, `Saved`, `SaveFailed` and `Reverted`. `Saved` takes the text that the server kept, so an edit during the save stays dirty.
+- `isDirty(state)`, `canSave(state)`, `draftError(state)`: whether the draft differs from the saved text, whether a save can start (dirty, valid JSON, not saving), and the problem that the parse of the draft gives.
 
 ### Read skills
 
@@ -450,6 +461,28 @@ const connection = createStreamConnection({
   views: sessionViews,
 })
 connection.connect()
+```
+
+From a surface that edits an artifact's data:
+
+```ts
+import {
+  EDataEditorAction,
+  canSave,
+  dataEditorReducer,
+  formatDataValue,
+  initialDataEditorState,
+  parseDataDraft,
+} from '@dltech/atlas-client/artifacts'
+
+let state = dataEditorReducer(initialDataEditorState, {
+  type: EDataEditorAction.Loaded,
+  key: 'model',
+  saved: formatDataValue({ effort: 'high' }),
+})
+state = dataEditorReducer(state, { type: EDataEditorAction.Edited, draft: '{"effort":"low"}' })
+const parsed = parseDataDraft(state.draft)
+if (parsed.ok && canSave(state)) await save({ key: state.key, value: parsed.value })
 ```
 
 ## Rules

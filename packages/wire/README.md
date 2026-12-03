@@ -97,10 +97,15 @@ read it.
   Personal usage includes built-ins. Each inherited layer loads its own scope. A failed usage
   query must not fail a skills list.
 - `memorySummarySchema`, `memoryEntrySchema`, `memoryListSchema`: the memory rows of a list and a
-  read.
-- `memoryPutSchema`, `memoryEditSchema`, `memoryKeySchema`: the memory write and edit payloads. A
+  read.- `memoryPutSchema`, `memoryEditSchema`, `memoryKeySchema`: the memory write and edit payloads. A
   key names its `project` for a project scope or its `groupId` for a group scope, and `EMemoryScope`
   is `global`, `group` or `project`.
+- `artifactCreateInputSchema`, `artifactCreateOutputSchema`, `artifactSummarySchema`: mint an
+  artifact from its unique `name`, and the summary that every artifact reply carries.
+- `artifactDataListInputSchema`, `artifactDataListOutputSchema`, `artifactDataKeyInputSchema`,
+  `artifactDataGetOutputSchema`, `artifactDataSetInputSchema`, `artifactDataSetOutputSchema`,
+  `artifactDataDeleteOutputSchema`, `artifactDataEntrySchema`: the JSON store of one artifact,
+  addressed by `subdomain` and `key`. One value holds at most `ARTIFACT_DATA_VALUE_MAX_BYTES`.
 - `MEMORY_STALE_REVISION_CODE`, `MEMORY_EDIT_NO_MATCH_CODE`, `MEMORY_EDIT_AMBIGUOUS_CODE`: the
   memory error codes. `@dltech/atlas-core` owns these, and wire re-exports them.
 - `accessScopeSchema`, `accessGrantSchema`, `accessGrantSaveSchema`, `accessGrantMoveSchema`,

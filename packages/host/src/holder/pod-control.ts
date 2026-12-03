@@ -13,6 +13,11 @@ import type {
   MemoryKind,
   MemorySnapshot,
   MemorySummary,
+  PodArtifact,
+  PodArtifactCommit,
+  PodArtifactDataEntry,
+  PodArtifactFile,
+  PodArtifactPublish,
   PodControl,
   PodMcpControl,
   PodRoutineInput,
@@ -20,7 +25,9 @@ import type {
   PodSubscriptionLease,
   PodSubscriptions,
 } from '@dltech/atlas-plugin-sdk'
+import { podArtifactsOf } from './pod-artifacts'
 import type { HostStepPort } from './record/host-step'
+import { stepKeyOf } from './step-key'
 import type {
   Routine,
   RoutineRemoveOutput,
@@ -86,19 +93,43 @@ export type PodControlClient = {
     remove(args: Called & { routineId: string }): Promise<RoutineRemoveOutput>
     run(args: Called & { routineId: string }): Promise<RoutineRunOutput>
   }
+  artifacts: {
+    list(args: Called): Promise<readonly PodArtifact[]>
+    create(args: Called & { name: string }): Promise<PodArtifact>
+    beginPublish(
+      args: Called & {
+        name: string
+        files: readonly PodArtifactFile[]
+      },
+    ): Promise<PodArtifactPublish>
+    commitPublish(args: Called & { commit: PodArtifactCommit }): Promise<PodArtifact>
+    source(args: Called & { name: string }): Promise<readonly { path: string; url: string }[]>
+    data: {
+      list(
+        args: Called & {
+          name: string
+          prefix?: string | undefined
+        },
+      ): Promise<readonly PodArtifactDataEntry[]>
+      get(
+        args: Called & {
+          name: string
+          key: string
+        },
+      ): Promise<(PodArtifactDataEntry & { value: JsonValue }) | null>
+      set(
+        args: Called & {
+          name: string
+          key: string
+          value: JsonValue
+        },
+      ): Promise<PodArtifactDataEntry>
+      delete(args: Called & { name: string; key: string }): Promise<boolean>
+    }
+  }
 }
 
 const unreachable = (): Error => new Error('this session cannot reach the control plane')
-
-const stepKeyOf = async (args: {
-  step: HostStepPort | undefined
-  op: string
-  input: object
-}): Promise<{ stepKey?: string | undefined }> => {
-  if (args.step === undefined) return {}
-  const found = await args.step({ op: args.op, input: args.input })
-  return found === undefined ? {} : { stepKey: found.key }
-}
 
 const routinesOf = (args: {
   client: PodControlClient | undefined
@@ -186,6 +217,7 @@ export const podControlOf = (args: {
   },
   mcp: args.mcp ?? EMPTY_MCP_CONTROL,
   routines: routinesOf({ client: args.client, threadId: args.threadId, step: args.step }),
+  artifacts: podArtifactsOf({ client: args.client, threadId: args.threadId, step: args.step }),
   subscriptions: subscriptionsOf({ client: args.client, threadId: args.threadId }),
   gateway: {
     apiKey: async () => {

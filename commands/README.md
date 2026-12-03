@@ -1,12 +1,12 @@
 # @dltech/atlas-native-commands
 
 The native session commands: `rewind`, `summarise`, `rename`, `resize`, `cancel-resize`, `rotate`,
-`resume`, `model`, `help`, `skills`, `mcp` and `shells`. The API adds them to the command registry of
-every session.
+`resume`, `model`, `help`, `skills`, `mcp`, `shells` and `artifacts`. The API adds them to the
+command registry of every session.
 
 ## Owns
 
-- The twelve command specs, their zod arguments, their argument hints and the text form of `rewind`,
+- The thirteen command specs, their zod arguments, their argument hints and the text form of `rewind`,
   `summarise`, `rename`, `resize`, `rotate` and `resume`.
 - The holder handlers for `rewind`, `summarise`, `rotate` and `resume`, which run in the agent host.
 - The control handler for `rename`, which sets the session title. A bare `/rename` asks the caller's
@@ -31,7 +31,7 @@ every session.
 ### The command list
 
 - `nativeCommands`: the specs, in declaration order — `rewind`, `rename`, `summarise`, `rotate`,
-  `resume`, `resize`, `cancel-resize`, `model`, `help`, `skills`, `mcp`, `shells`.
+  `resume`, `resize`, `cancel-resize`, `model`, `help`, `skills`, `mcp`, `shells`, `artifacts`.
 - `nativeCommandHandlers`: one holder handler for each `host` command, keyed by `inboxKind`.
 - `nativeControlHandlersOf({suggestName})`: the `rename` handler, keyed by the command name.
   `suggestName({sessionId})` answers a name for a bare `/rename`, or `null` to refuse.
@@ -41,9 +41,9 @@ every session.
   none for it.
 - `cancelResize`, `cancelResizeArgs`: the cancel spec, which takes an empty argument object and
   cancels a resize that waits for the pod to go idle.
-- `model`, `help`, `skills`, `mcp`, `shells`: the client commands. Each opens one
-  `EClientAction` (`ModelPicker`, `CommandList`, `Skills`, `Mcp`, `Shells`) and none runs anywhere
-  on the server. A surface without the panel hides the name. The TUI opens all five.
+- `model`, `help`, `skills`, `mcp`, `shells`, `artifacts`: the client commands. Each opens one
+  `EClientAction` (`ModelPicker`, `CommandList`, `Skills`, `Mcp`, `Shells`, `Artifacts`) and none runs
+  anywhere on the server. A surface without the panel hides the name. The TUI opens all six.
 
 ### Read a rewind target
 

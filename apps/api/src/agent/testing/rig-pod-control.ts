@@ -5,6 +5,7 @@ import { PreviewReconciler, PreviewTunnels } from '@dltech/atlas-previews'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 
 import { localPodControlOf } from '../control/local-pod-control'
+import { rigArtifactsPortOf } from './rig-artifacts-port'
 
 const unconstructed = <T extends object>(type: { prototype: T }): T => Object.create(type.prototype)
 
@@ -19,6 +20,7 @@ export const rigPodControlOf = (args: {
         previews: unconstructed(PreviewTunnels),
         reconciler: unconstructed(PreviewReconciler),
         cipher: unconstructed(SecretCipher),
+        artifacts: rigArtifactsPortOf({ workspace: process.env.WORKSPACE_DIR }),
         podOf: async () => {
           throw new Error('this rig has no pod session to expose a port on')
         },

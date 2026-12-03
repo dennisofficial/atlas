@@ -20,7 +20,7 @@ import { useSessionComposer } from './use-session-composer'
 import { useSessionSend } from './use-session-send'
 import { useChatKeys } from './use-chat-keys'
 import { useSessionChrome } from './use-session-chrome'
-import { useSessionPanes } from './use-session-panes'
+import { useChatPanes } from './use-chat-panes'
 import { useSessionTranscript } from './use-session-transcript'
 import { useSessionCommands } from './use-session-commands'
 import { useSessionWake } from './use-session-wake'
@@ -99,19 +99,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
 
   const actions = useCommandRunner({ api: props.client.api, sessionId: props.sessionId })
 
-  const panes = useSessionPanes({
-    transcript,
-    api: props.client.api,
-    sessionId: props.sessionId,
-    teammates: props.teammates,
-    sections: chrome.sections,
-    onOpenSession: props.onOpenSession,
-    onStopAgent: actions.stopAgent,
-    onKillShell: actions.killShell,
-    onStopService: actions.stopService,
-    onRestartService: actions.restartService,
-    onProblem: problemOf,
-  })
+  const panes = useChatPanes({ props, transcript, chrome, actions })
 
   const signIn = useSignInActions({ api: props.client.api, handleSend: send.handleSend })
   const takeBack = usePendingTakeBack({
@@ -198,6 +186,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onShells: panes.shells.handleToggle,
     onSkills: panels.skills.handleOpen,
     onMcp: panels.mcp.handleOpen,
+    onArtifacts: panels.artifacts.handleOpen,
     onSettings: props.onSettings,
     onAuth: props.onAuth,
     onProblem: problemOf,

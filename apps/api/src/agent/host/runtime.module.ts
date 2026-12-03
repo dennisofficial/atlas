@@ -20,6 +20,7 @@ import { databaseUrlWithTls } from '../config/database-url'
 import type { AgentHostEnv } from '../config/env'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { localPodControlOf } from '../control/local-pod-control'
+import type { ArtifactsPort } from '../control/artifacts-port'
 import { ControlModule } from './control.module'
 import { createPgHostPresence } from '../presence/pg-host-presence'
 import type { SandboxProvider } from '@dltech/atlas-pods/sandbox/sandbox-provider'
@@ -31,6 +32,7 @@ import { SigningKeyReader } from '../tokens/signing-key-reader'
 import { MediaSignerSource } from './media-signer-source'
 import {
   AGENT_HOST_ENV,
+  ARTIFACTS_PORT,
   CIPHER,
   CONFIG_SOURCE,
   CONTROL_PLANE,
@@ -99,6 +101,7 @@ const podControlProvider: Provider = {
     cipher: SecretCipher,
     plane: ControlPlane,
     reconciler: PreviewReconciler,
+    artifacts: ArtifactsPort | undefined,
   ): PodControlClient =>
     localPodControlOf({
       db,
@@ -106,9 +109,17 @@ const podControlProvider: Provider = {
       cipher,
       plane,
       reconciler,
+      artifacts,
       podOf: ({ threadId }) => db.transaction((tx) => podSessionIdOfThreadIn({ tx, threadId })),
     }),
-  inject: [DB, PREVIEWS, CIPHER, CONTROL_PLANE, PREVIEW_RECONCILER],
+  inject: [
+    DB,
+    PREVIEWS,
+    CIPHER,
+    CONTROL_PLANE,
+    PREVIEW_RECONCILER,
+    { token: ARTIFACTS_PORT, optional: true },
+  ],
 }
 
 const configProvider: Provider = {

@@ -9,6 +9,7 @@ const buildOf = (build: Record<string, unknown>) => ({
 describe('parseSpec', () => {
   it('applies every default', () => {
     expect(parseSpec({})).toEqual({
+      runtime: 'static',
       serve: { spa: false },
       publish: { include: [], exclude: [] },
     })
@@ -16,10 +17,32 @@ describe('parseSpec', () => {
 
   it('applies defaults inside the build block', () => {
     expect(parseSpec(buildOf({}))).toEqual({
+      runtime: 'static',
       build: { runtime: 'node22', cmd: 'bun run build', outDir: 'dist', timeoutSec: 300 },
       serve: { spa: false },
       publish: { include: [], exclude: [] },
     })
+  })
+
+  it('accepts a worker runtime with a main module under the worker folder', () => {
+    const spec = parseSpec({ runtime: 'worker', worker: { main: '_worker/worker.js' } })
+
+    expect(spec.runtime).toBe('worker')
+    expect(spec.worker?.main).toBe('_worker/worker.js')
+  })
+
+  it.each([
+    { name: 'a worker runtime with no main', raw: { runtime: 'worker' } },
+    {
+      name: 'a main module outside the worker folder',
+      raw: { runtime: 'worker', worker: { main: 'index.js' } },
+    },
+    {
+      name: 'an escaping main module',
+      raw: { runtime: 'worker', worker: { main: '_worker/../index.js' } },
+    },
+  ])('rejects $name', ({ raw }) => {
+    expect(() => parseSpec(raw)).toThrow(ArtifactSpecError)
   })
 
   it('accepts a nested outDir and a notFound page', () => {

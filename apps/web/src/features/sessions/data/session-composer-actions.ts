@@ -10,4 +10,5 @@ export const composerActionsOf = (args: {
   [EClientAction.Skills]: () => args.reportHidden('skills'),
   [EClientAction.Mcp]: () => args.reportHidden('mcp'),
   [EClientAction.Shells]: () => args.reportHidden('shells'),
+  [EClientAction.Artifacts]: () => args.reportHidden('artifacts'),
 })

@@ -17,6 +17,7 @@ const ROUTE = {
   name: 'Dashboard',
   version: 3,
   serve: { spa: true, notFound: '404.html' },
+  runtime: 'static' as const,
 }
 
 const SUMMARY = {
@@ -42,6 +43,18 @@ describe('artifactRouteSchema', () => {
 
   it('round-trips serve rules that name no custom 404', () => {
     const route = { ...ROUTE, serve: { spa: false } }
+
+    expect(artifactRouteSchema.parse(route)).toEqual(route)
+  })
+
+  it('defaults a route written before runtimes existed to static', () => {
+    const { runtime: _runtime, ...legacy } = ROUTE
+
+    expect(artifactRouteSchema.parse(legacy).runtime).toBe('static')
+  })
+
+  it('round-trips a worker route with its main', () => {
+    const route = { ...ROUTE, runtime: 'worker' as const, worker: { main: '_worker/index.js' } }
 
     expect(artifactRouteSchema.parse(route)).toEqual(route)
   })

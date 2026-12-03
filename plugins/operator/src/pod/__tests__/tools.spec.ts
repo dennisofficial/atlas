@@ -14,6 +14,7 @@ import {
   type PluginPodContext,
   type PodControl,
   EMPTY_POD_RESOURCES,
+  EMPTY_ARTIFACTS,
   EMPTY_SUBSCRIPTIONS,
   UNVERSIONED_SETTINGS,
   EMPTY_MESSAGES,
@@ -35,6 +36,7 @@ const control: PodControl = {
   gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
   routines: EMPTY_ROUTINES,
   subscriptions: EMPTY_SUBSCRIPTIONS,
+  artifacts: EMPTY_ARTIFACTS,
   memory: {
     list: unavailable,
     read: unavailable,

@@ -29,3 +29,6 @@ export function formatDuration(durationMs: number | null): string {
   if (seconds < 60) return `${seconds.toFixed(1)}s`
   return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`
 }
+
+export const errorMessageOf = (error: unknown, fallback: string): string =>
+  error instanceof Error ? error.message : fallback

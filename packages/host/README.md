@@ -75,7 +75,10 @@ only what it can rebuild or drop.
   wait hint and the failure report count from `wakeStartedAtMs()` when it is set, so a turn that
   joins a wake already in flight shows the provider's wait, not its own.
 - `PodCalls`, `PodCallOutcome`: invoke an op on a held session, or listen to its frames.
-- `podControlOf(...)`: the control-plane client that a plugin's `PodControl` reaches.
+- `podControlOf(...)`: the control-plane client that a plugin's `PodControl` reaches. It passes
+  `artifacts` through: `list`, `create`, `beginPublish`, `commitPublish`, `source` and `data`.
+  The five calls that change an artifact carry a step key, so a replay answers the recorded result,
+  and a read always asks the control plane.
 - `SessionRuntime.classifier`, `SessionRuntime.classifierStatus`: the core `ClassifierPort` of a
   held session, wired into `ctx.classifier` for a plugin. The runtime factory builds the client.
 - `SessionRuntime.analytics`: the `PodAnalytics` a plugin reaches as `ctx.analytics`. The host adds

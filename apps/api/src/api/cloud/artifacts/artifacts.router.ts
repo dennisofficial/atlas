@@ -3,6 +3,15 @@ import {
   artifactBeginPublishOutputSchema,
   artifactCommitPublishInputSchema,
   artifactCommitPublishOutputSchema,
+  artifactCreateInputSchema,
+  artifactCreateOutputSchema,
+  artifactDataDeleteOutputSchema,
+  artifactDataGetOutputSchema,
+  artifactDataKeyInputSchema,
+  artifactDataListInputSchema,
+  artifactDataListOutputSchema,
+  artifactDataSetInputSchema,
+  artifactDataSetOutputSchema,
   artifactGetOutputSchema,
   artifactListOutputSchema,
   artifactSubdomainInputSchema,
@@ -12,6 +21,15 @@ import {
   type ArtifactBeginPublishOutput,
   type ArtifactCommitPublishInput,
   type ArtifactCommitPublishOutput,
+  type ArtifactCreateInput,
+  type ArtifactCreateOutput,
+  type ArtifactDataDeleteOutput,
+  type ArtifactDataGetOutput,
+  type ArtifactDataKeyInput,
+  type ArtifactDataListInput,
+  type ArtifactDataListOutput,
+  type ArtifactDataSetInput,
+  type ArtifactDataSetOutput,
   type ArtifactGetOutput,
   type ArtifactListOutput,
   type ArtifactSubdomainInput,
@@ -20,6 +38,7 @@ import {
 } from '@dltech/atlas-wire'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session/session.middleware'
+import { ArtifactDataService } from './artifact-data.service'
 import { ArtifactLifecycleService } from './artifact-lifecycle.service'
 import { ArtifactLibraryService } from './artifact-library.service'
 import { ArtifactsService } from './artifacts.service'
@@ -30,7 +49,17 @@ export class ArtifactsRouter {
     private readonly artifacts: ArtifactsService,
     private readonly library: ArtifactLibraryService,
     private readonly lifecycle: ArtifactLifecycleService,
+    private readonly data: ArtifactDataService,
   ) {}
+
+  @Mutation({ input: artifactCreateInputSchema, output: artifactCreateOutputSchema })
+  @UseMiddlewares(SessionMiddleware)
+  create(
+    @Input() input: ArtifactCreateInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<ArtifactCreateOutput> {
+    return this.library.create({ userId: ctx.auth.userId, name: input.name })
+  }
 
   @Mutation({
     input: artifactBeginPublishInputSchema,
@@ -93,5 +122,58 @@ export class ArtifactsRouter {
     @Ctx() ctx: SessionTrpcCtx,
   ): Promise<ArtifactUnpublishOutput> {
     return this.lifecycle.unpublish({ userId: ctx.auth.userId, subdomain: input.subdomain })
+  }
+
+  @Query({ input: artifactDataListInputSchema, output: artifactDataListOutputSchema })
+  @UseMiddlewares(SessionMiddleware)
+  dataList(
+    @Input() input: ArtifactDataListInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<ArtifactDataListOutput> {
+    return this.data.list({
+      userId: ctx.auth.userId,
+      subdomain: input.subdomain,
+      prefix: input.prefix,
+    })
+  }
+
+  @Query({ input: artifactDataKeyInputSchema, output: artifactDataGetOutputSchema })
+  @UseMiddlewares(SessionMiddleware)
+  dataGet(
+    @Input() input: ArtifactDataKeyInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<ArtifactDataGetOutput> {
+    return this.data.get({
+      userId: ctx.auth.userId,
+      subdomain: input.subdomain,
+      key: input.key,
+    })
+  }
+
+  @Mutation({ input: artifactDataSetInputSchema, output: artifactDataSetOutputSchema })
+  @UseMiddlewares(SessionMiddleware)
+  dataSet(
+    @Input() input: ArtifactDataSetInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<ArtifactDataSetOutput> {
+    return this.data.set({
+      userId: ctx.auth.userId,
+      subdomain: input.subdomain,
+      key: input.key,
+      value: input.value,
+    })
+  }
+
+  @Mutation({ input: artifactDataKeyInputSchema, output: artifactDataDeleteOutputSchema })
+  @UseMiddlewares(SessionMiddleware)
+  dataDelete(
+    @Input() input: ArtifactDataKeyInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<ArtifactDataDeleteOutput> {
+    return this.data.delete({
+      userId: ctx.auth.userId,
+      subdomain: input.subdomain,
+      key: input.key,
+    })
   }
 }

@@ -10,6 +10,7 @@ import {
   EMPTY_WORKTREES,
   type PluginPodContext,
   EMPTY_MCP_CONTROL,
+  EMPTY_ARTIFACTS,
   EMPTY_ROUTINES,
   EMPTY_SUBSCRIPTIONS,
   EMPTY_POD_RESOURCES,
@@ -21,6 +22,7 @@ export const podContextOf = (sessionId: string): PluginPodContext => ({
   sessionId,
   control: {
     settingsVersions: async () => UNVERSIONED_SETTINGS,
+    artifacts: EMPTY_ARTIFACTS,
     exposePort: async () => {
       throw new Error('this rig exposes no port')
     },

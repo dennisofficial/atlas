@@ -18,6 +18,7 @@ import {
   EMPTY_POD_RESOURCES,
   EMPTY_ROUTINES,
   EMPTY_SESSIONS,
+  EMPTY_ARTIFACTS,
   EMPTY_SUBSCRIPTIONS,
   EMPTY_WORKTREES,
   UNVERSIONED_SETTINGS,
@@ -133,6 +134,7 @@ export const rig = (crew: PodCrew) => {
       gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
       routines: EMPTY_ROUTINES,
       subscriptions: EMPTY_SUBSCRIPTIONS,
+      artifacts: EMPTY_ARTIFACTS,
       settingsVersions: async () => UNVERSIONED_SETTINGS,
       exposePort: async () => {
         throw new Error('this rig exposes no port')

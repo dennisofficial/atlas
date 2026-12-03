@@ -5,7 +5,10 @@ import {
 } from './artifact-blob-store'
 
 export class FakeArtifactBlobStore extends ArtifactBlobStore {
-  readonly stored = new Map<string, { body: string | Buffer; contentType: string }>()
+  readonly stored = new Map<
+    string,
+    { body: string | Buffer; contentType: string; lastModified: string }
+  >()
   readonly requestedUploads: string[] = []
   readonly deleted: string[] = []
   private putHook: ((args: { pathname: string }) => Promise<void>) | null = null
@@ -31,6 +34,7 @@ export class FakeArtifactBlobStore extends ArtifactBlobStore {
     this.stored.set(args.pathname, {
       body: args.body ?? '',
       contentType: 'application/octet-stream',
+      lastModified: new Date().toISOString(),
     })
   }
 
@@ -59,7 +63,11 @@ export class FakeArtifactBlobStore extends ArtifactBlobStore {
     if (!args.allowOverwrite && this.stored.has(args.pathname)) {
       throw new Error(`blob already exists: ${args.pathname}`)
     }
-    this.stored.set(args.pathname, { body: args.body, contentType: args.contentType })
+    this.stored.set(args.pathname, {
+      body: args.body,
+      contentType: args.contentType,
+      lastModified: new Date().toISOString(),
+    })
   }
 
   async read(args: { pathname: string }): Promise<Buffer | null> {
@@ -84,6 +92,12 @@ export class FakeArtifactBlobStore extends ArtifactBlobStore {
       .map(([pathname, blob]) => ({
         pathname,
         size: typeof blob.body === 'string' ? Buffer.byteLength(blob.body) : blob.body.length,
+        lastModified: blob.lastModified,
       }))
+  }
+
+  async stat(args: { pathname: string }): Promise<ArtifactBlobSummary | null> {
+    const listed = await this.list({ prefix: args.pathname })
+    return listed.find((blob) => blob.pathname === args.pathname) ?? null
   }
 }
