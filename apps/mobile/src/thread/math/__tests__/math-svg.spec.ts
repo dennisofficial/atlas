@@ -43,6 +43,12 @@ describe('mathSvgOf', () => {
     expect(display?.heightEx).toBeGreaterThan(inline?.heightEx ?? 0)
   })
 
+  test('drops the data attributes that react-native-svg forwards to the web DOM', () => {
+    const math = mathSvgOf({ source: '\\frac{a}{b} + \\mathbb{R}', display: true })
+    expect(math?.inner.includes('<path')).toBe(true)
+    expect(math?.inner.includes('data-')).toBe(false)
+  })
+
   test('draws a double-struck letter', () => {
     const math = mathSvgOf({ source: '\\mathbb{R}', display: false })
     expect(math?.inner.includes('<path')).toBe(true)

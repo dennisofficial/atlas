@@ -37,6 +37,7 @@ const VIEW_BOX = /viewBox="([^"]+)"/
 const WIDTH_EX = /width="([\d.]+)ex"/
 const HEIGHT_EX = /height="([\d.]+)ex"/
 const BROKEN = /data-mml-node="merror"|data-mjx-error=/
+const DATA_ATTRIBUTES = / data-[\w-]+="[^"]*"/g
 const cache = new Map<string, IMdMathSvg | null>()
 
 const adaptor = liteAdaptor()
@@ -45,9 +46,6 @@ const tex = new TeX({ packages: TEX_PACKAGES })
 const output = new SVG({ fontCache: 'none' })
 const document = mathjax.document('', { InputJax: tex, OutputJax: output })
 
-// MathJax fetches a font range on first use and a synchronous convert cannot wait for it. The imports
-// above replace those loads with local data, so applying them here keeps common math synchronous. A
-// range left out still asks to load, which parseOf turns into the source fallback.
 const PRELOADED_RANGES = ['calligraphic', 'double-struck', 'fraktur', 'script', 'variants']
 
 interface IDynamicRange {
@@ -77,7 +75,6 @@ const forgetMacros = () => {
 
 const parseOf = ({ source, display }: { source: string; display: boolean }): IMdMathSvg | null => {
   try {
-    // MathJax 4 measures text-mode math from its first token only; display mode measures it whole.
     const node = document.convert(display ? source : `\\textstyle ${source}`, { display: true })
     const html = adaptor.outerHTML(node)
     if (BROKEN.test(html)) return null
@@ -92,10 +89,9 @@ const parseOf = ({ source, display }: { source: string; display: boolean }): IMd
       viewBox: viewBox[1] ?? '',
       widthEx: Number(width[1]),
       heightEx: Number(height[1]),
-      inner: html.slice(tag.index + tag[0].length, close),
+      inner: html.slice(tag.index + tag[0].length, close).replace(DATA_ATTRIBUTES, ''),
     }
   } catch {
-    // A font range that is not preloaded asks for an asynchronous load; the caller draws the source.
     return null
   } finally {
     forgetMacros()
