@@ -12,7 +12,7 @@ import type { VListHandle } from 'virtua'
 
 export interface ChatRailApi {
   visibleIds: readonly string[]
-  jumpToId: (id: string) => void
+  jumpToId: (id: string) => boolean
 }
 
 export function useChatRail(params: {
@@ -45,12 +45,13 @@ export function useChatRail(params: {
     setVisibleIds(next)
   }
 
-  const jumpToId = (id: string) => {
+  const jumpToId = (id: string): boolean => {
     const list = listRef.current
     const index = itemIdsRef.current.indexOf(id)
-    if (list === null || index < 0) return
+    if (list === null || index < 0) return false
     onJumpAway()
     list.scrollToIndex(index + 1, { align: 'start' })
+    return true
   }
 
   const rail: ChatRailApi = { visibleIds, jumpToId }
