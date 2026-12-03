@@ -18,6 +18,14 @@ export const leadingTitleWidthOf = ({
 }): number =>
   Math.max(HEADER_TITLE_MIN_WIDTH, barWidth - HEADER_BUTTON_SLOT * buttons - HEADER_EDGE_SLACK)
 
+export const centredTitleWidthOf = ({
+  barWidth,
+  buttonsPerSide,
+}: {
+  barWidth: number
+  buttonsPerSide: number
+}): number => leadingTitleWidthOf({ barWidth, buttons: 2 * buttonsPerSide })
+
 export const fittedTitleWidthOf = ({
   room,
   buttons,
