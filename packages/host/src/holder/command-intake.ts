@@ -23,6 +23,7 @@ import {
 import type { PodSlash } from '@dltech/atlas-plugin-sdk'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
+import { refuseFailedCommand } from './command-failure'
 import {
   ETextPlan,
   lazySkillNamesOf,
@@ -79,9 +80,6 @@ const payloadOf = (payload: string): unknown => {
     return undefined
   }
 }
-
-const reasonOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
 
 export class CommandIntake {
   constructor(private readonly args: CommandIntakeArgs) {}
@@ -247,12 +245,12 @@ export class CommandIntake {
         args: plan.args,
       })
     } catch (error) {
-      const reason = reasonOf(error)
-      this.args.log?.error({
-        source: 'holder.command',
-        message: `${plan.command.spec.name} failed: ${reason}`,
+      await refuseFailedCommand({
+        error,
+        command: plan.command,
+        refuse: (reason) => this.refuse({ inboxId: entry.inboxId, reason }),
+        log: this.args.log,
       })
-      await this.refuse({ inboxId: entry.inboxId, reason })
     }
   }
 
@@ -283,8 +281,17 @@ export class CommandIntake {
           message: `${command.spec.name}: ${message}`,
         }),
     }
-    const result = await handler(context)
-    if (result.kind === 'refused') await this.refuse({ inboxId, reason: result.reason })
+    try {
+      const result = await handler(context)
+      if (result.kind === 'refused') await this.refuse({ inboxId, reason: result.reason })
+    } catch (error) {
+      await refuseFailedCommand({
+        error,
+        command,
+        refuse: (reason) => this.refuse({ inboxId, reason }),
+        log: this.args.log,
+      })
+    }
   }
 
   private async refuse(params: { inboxId: number; reason: string }): Promise<void> {
