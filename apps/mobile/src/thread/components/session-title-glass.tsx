@@ -2,6 +2,7 @@ import { radius, space } from '@dltech/atlas-ui/tokens'
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import { SessionPillFrameProbe } from '../../labs/header/session-pill-frame-probe'
 import { rememberBarRoom } from '../../navigation/bar-room'
 import { BarRoomProbe } from '../../navigation/bar-room-probe'
 import { GlassSurface } from '../../navigation/glass-surface'
@@ -33,6 +34,7 @@ export const SessionTitleGlass = ({
       <SessionTitle header={header} />
     </View>
     <BarRoomProbe onRoom={rememberBarRoom} />
+    <SessionPillFrameProbe />
   </GlassSurface>
 )
 
