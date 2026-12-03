@@ -2,49 +2,13 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
+import { type DiffSide, type DiffSides, diffSides, placeHighlighted } from '#lib/diff-sides'
 import { loadHighlighter } from '#lib/highlighter'
 
 import type { DiffLine } from '../diff-viewer'
 
-export interface DiffSide {
-  texts: string[]
-  rows: number[]
-}
-
-export interface DiffSides {
-  older: DiffSide
-  newer: DiffSide
-}
-
-export function diffSides(lines: readonly DiffLine[]): DiffSides {
-  const older: DiffSide = { texts: [], rows: [] }
-  const newer: DiffSide = { texts: [], rows: [] }
-  lines.forEach((line, index) => {
-    if (line.kind === 'gap') return
-    if (line.kind !== 'add') {
-      older.rows.push(index)
-      older.texts.push(line.text)
-    }
-    if (line.kind !== 'remove') {
-      newer.rows.push(index)
-      newer.texts.push(line.text)
-    }
-  })
-  return { older, newer }
-}
-
-export function placeHighlighted(args: {
-  lineCount: number
-  sides: readonly { side: DiffSide; highlighted: readonly ReactNode[] }[]
-}): (ReactNode | null)[] {
-  const rows: (ReactNode | null)[] = Array.from({ length: args.lineCount }, () => null)
-  for (const { side, highlighted } of args.sides) {
-    side.rows.forEach((row, index) => {
-      rows[row] = highlighted[index] ?? null
-    })
-  }
-  return rows
-}
+export type { DiffSide, DiffSides }
+export { diffSides, placeHighlighted }
 
 interface HighlightedSides {
   language: string

@@ -46,6 +46,15 @@ describe('the finish reason a draft carries', () => {
   })
 })
 
+describe('the directory a draft carries', () => {
+  it('records the directory the call was made in', () => {
+    const drafts = draftsFor({ ...stepOf({ toolCalls: [call] }), cwd: '/atlas/workspaces/repo' })
+
+    expect(drafts[0]).toMatchObject({ type: 'tool-called', cwd: '/atlas/workspaces/repo' })
+    expect(draftsFor(stepOf({ toolCalls: [call] }))[0]).not.toHaveProperty('cwd')
+  })
+})
+
 describe('the step usage a draft carries', () => {
   it('rides on the reply when the step spoke', () => {
     const drafts = draftsFor(stepOf({ parts: [{ type: 'text', text: 'hi' }], toolCalls: [call] }))

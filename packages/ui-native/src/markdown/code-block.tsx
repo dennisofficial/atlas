@@ -9,14 +9,9 @@ import { Text } from '../text'
 import { EFontFamily, ETextRole, ETextTone, RELAXED_LEADING } from '../text-style'
 import { useIsDark, useTheme } from '../use-theme'
 import { copyLabelOf, createCopyFeedback } from './code-copy'
-import {
-  cachedHighlightsOf,
-  highlightKeyOf,
-  type IHighlightResult,
-  shouldHighlight,
-  tokensForRequest,
-} from './code-highlight'
+import { shouldHighlight } from './code-highlight'
 import { styles } from './styles'
+import { useCodeHighlight } from './use-code-highlight'
 
 export interface IMdCodeBlock {
   language?: string
@@ -57,38 +52,6 @@ const TokenLines = ({ tokens }: { tokens: CodeTokenLines }) => (
   </>
 )
 
-const useHighlight = ({
-  code,
-  language,
-  dark,
-  highlightable,
-}: {
-  code: string
-  language: string | undefined
-  dark: boolean
-  highlightable: boolean
-}): CodeTokenLines | null => {
-  const key = highlightable ? highlightKeyOf({ code, language, dark }) : null
-  const [result, setResult] = useState<IHighlightResult | null>(null)
-
-  useEffect(() => {
-    if (key === null) {
-      return
-    }
-    let active = true
-    void cachedHighlightsOf({ code, language, dark }).then((tokens) => {
-      if (active) {
-        setResult({ key, tokens })
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [key, code, language, dark])
-
-  return tokensForRequest({ result, key })
-}
-
 const useCopied = ({
   value,
   onCopy,
@@ -121,7 +84,7 @@ export const CodeBlock = ({ block, onCopy }: ICodeBlockProps) => {
   const dark = useIsDark()
   const { value, language, closed = true } = block
   const highlightable = shouldHighlight({ closed, value })
-  const tokens = useHighlight({ code: value, language, dark, highlightable })
+  const tokens = useCodeHighlight({ code: value, language, dark, highlightable })
   const { copied, handleCopy } = useCopied({ value, onCopy })
   const label = language === undefined || language.length === 0 ? 'text' : language
 

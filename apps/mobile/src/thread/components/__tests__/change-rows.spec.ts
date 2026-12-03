@@ -7,45 +7,37 @@ import { ECallState } from '@dltech/atlas-client/transcript'
 import { EDiffLine, toCallId, type DiffHunk, type DiffLine } from '@dltech/atlas-core'
 
 import type { ToolCall } from '@dltech/atlas-client/transcript'
-import { changeOf, changeRowsOf, DIFF_ROW_CAP } from '../change-rows'
+import { changeOf, changeRowsOf, DIFF_ROW_CAP, pathOf, sideLinesOf } from '../change-rows'
 
 const COMPONENTS = join(import.meta.dir, '..')
 
-const attributesOf = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
-  const attributes = new Map<string, string>()
-  for (const attribute of node.attributes.properties) {
-    if (ts.isJsxAttribute(attribute)) {
-      attributes.set(attribute.name.getText(), attribute.initializer?.getText() ?? 'true')
-    }
-  }
-  return attributes
-}
-
 const sourceOf = (name: string): string => readFileSync(join(COMPONENTS, name), 'utf8')
 
-const sourceFileOf = (name: string): ts.SourceFile =>
-  ts.createSourceFile(name, sourceOf(name), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-
-const textSpansInRows = (name: string): Map<string, string>[] => {
-  const spans: Map<string, string>[] = []
-  const collect = (node: ts.Node) => {
-    if (
-      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      node.tagName.getText() === 'Text'
-    ) {
-      spans.push(attributesOf(node))
-    }
-    ts.forEachChild(node, collect)
-  }
+const jsxOf = (name: string, tag: string): Map<string, string>[] => {
+  const file = ts.createSourceFile(
+    name,
+    sourceOf(name),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  const elements: Map<string, string>[] = []
   const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && node.expression.getText() === 'rows.map') {
-      collect(node)
-      return
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      if (node.tagName.getText() === tag) {
+        const attributes = new Map<string, string>()
+        for (const attribute of node.attributes.properties) {
+          if (ts.isJsxAttribute(attribute)) {
+            attributes.set(attribute.name.getText(), attribute.initializer?.getText() ?? 'true')
+          }
+        }
+        elements.push(attributes)
+      }
     }
     ts.forEachChild(node, visit)
   }
-  visit(sourceFileOf(name))
-  return spans
+  visit(file)
+  return elements
 }
 
 const memoDependenciesOf = (name: string): string[] => {
@@ -57,7 +49,14 @@ const memoDependenciesOf = (name: string): string[] => {
     }
     ts.forEachChild(node, visit)
   }
-  visit(sourceFileOf(name))
+  const file = ts.createSourceFile(
+    name,
+    sourceOf(name),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  visit(file)
   return dependencies
 }
 
@@ -83,11 +82,26 @@ const hunk = (lines: readonly DiffLine[]): DiffHunk => ({
   lines,
 })
 
-const textsOf = (args: Parameters<typeof changeRowsOf>[0]) =>
-  changeRowsOf(args).rows.map((row) => row.text)
+const callOf = (args: {
+  name: string
+  input: unknown
+  output?: unknown
+  state?: ECallState
+}): ToolCall => ({
+  callId: toCallId('c1'),
+  name: args.name,
+  input: args.input,
+  output: args.output,
+  modelText: '',
+  state: args.state ?? ECallState.Ok,
+  note: null,
+  at: null,
+  settledAt: null,
+  attachments: [],
+})
 
 describe('changeRowsOf', () => {
-  it('aligns line numbers and signs the source lines', () => {
+  it('numbers and signs every source line in one column', () => {
     const rows = changeRowsOf({
       hunks: [
         hunk([
@@ -98,38 +112,37 @@ describe('changeRowsOf', () => {
         ]),
       ],
     })
-    expect(rows.rows.map((row) => row.text)).toEqual([
-      '1 1   a',
-      '7   - seven',
-      '  7 + SEVEN',
-      '8 8   eight',
-    ])
-    expect(rows.rows.map((row) => row.kind)).toEqual([
-      EDiffLine.Context,
-      EDiffLine.Removed,
-      EDiffLine.Added,
-      EDiffLine.Context,
+
+    expect(rows.rows).toEqual([
+      { kind: EDiffLine.Context, number: '1', sign: ' ', text: 'a' },
+      { kind: EDiffLine.Removed, number: '7', sign: '−', text: 'seven' },
+      { kind: EDiffLine.Added, number: '7', sign: '+', text: 'SEVEN' },
+      { kind: EDiffLine.Context, number: '8', sign: ' ', text: 'eight' },
     ])
   })
 
-  it('sizes the gutter from the largest line number in the edit', () => {
-    expect(
-      textsOf({
-        hunks: [
-          hunk([
-            context(9, 'a'),
-            line({ kind: EDiffLine.Removed, oldNumber: 100, text: 'gone' }),
-            context(101, 'b'),
-          ]),
-        ],
-      }),
-    ).toEqual(['  9   9   a', '100     - gone', '101 101   b'])
+  it('takes the number a row owns, so a removal and an addition never share a gutter', () => {
+    const rows = changeRowsOf({
+      hunks: [
+        hunk([
+          line({ kind: EDiffLine.Removed, oldNumber: 100, text: 'gone' }),
+          line({ kind: EDiffLine.Added, newNumber: 99, text: 'back' }),
+        ]),
+      ],
+    })
+
+    expect(rows.rows.map((row) => row.number)).toEqual(['100', '99'])
   })
 
-  it('names an elided run of unchanged lines in the singular and the plural', () => {
-    const gap = (elided: number) => line({ kind: EDiffLine.Elision, elided })
-    expect(textsOf({ hunks: [hunk([gap(1)])] })).toEqual(['… 1 unchanged line'])
-    expect(textsOf({ hunks: [hunk([gap(12)])] })).toEqual(['… 12 unchanged lines'])
+  it('draws an elision as a gap row with the ellipsis in the number column', () => {
+    const gap = (elided: number, overflow?: boolean) =>
+      line({ kind: EDiffLine.Elision, elided, ...(overflow === true ? { overflow } : {}) })
+
+    expect(changeRowsOf({ hunks: [hunk([gap(1)])] }).rows).toEqual([
+      { kind: EDiffLine.Elision, number: '⋯', sign: ' ', text: '1 unchanged line' },
+    ])
+    expect(changeRowsOf({ hunks: [hunk([gap(12)])] }).rows[0]?.text).toBe('12 unchanged lines')
+    expect(changeRowsOf({ hunks: [hunk([gap(51, true)])] }).rows[0]?.text).toBe('51 more lines')
   })
 
   it('keeps every hunk of a multi-hunk edit in order', () => {
@@ -139,20 +152,20 @@ describe('changeRowsOf', () => {
         hunk([line({ kind: EDiffLine.Removed, oldNumber: 40, text: 'forty' })]),
       ],
     })
-    expect(rows.rows.map((row) => row.text)).toEqual(['    1 + one', '40    - forty'])
+    expect(rows.rows.map((row) => row.text)).toEqual(['one', 'forty'])
     expect(rows).toMatchObject({ total: 2, hidden: 0 })
   })
 
   it('caps a long edit, says how many lines it hid and keeps the total', () => {
     const rows = changeRowsOf({ hunks: [hunk(addedLines(DIFF_ROW_CAP + 50))], cap: DIFF_ROW_CAP })
     expect(rows.rows).toHaveLength(DIFF_ROW_CAP)
-    expect(rows.rows.at(-1)?.text).toBe('… 51 more lines')
+    expect(rows.rows.at(-1)?.text).toBe('51 more lines')
     expect(rows).toMatchObject({ total: DIFF_ROW_CAP + 50, hidden: 51 })
   })
 
   it('books every source line behind a cap of one as hidden', () => {
     const rows = changeRowsOf({ hunks: [hunk(addedLines(250))], cap: 1 })
-    expect(rows.rows.map((row) => row.text)).toEqual(['… 250 more lines'])
+    expect(rows.rows.map((row) => row.text)).toEqual(['250 more lines'])
     expect(rows).toMatchObject({ total: 250, hidden: 250 })
   })
 
@@ -162,7 +175,7 @@ describe('changeRowsOf', () => {
       cap: 200,
     })
     expect(rows.rows).toHaveLength(200)
-    expect(rows.rows.some((row) => row.text.startsWith('…'))).toBe(false)
+    expect(rows.rows.some((row) => row.kind === EDiffLine.Elision)).toBe(false)
     expect(rows).toMatchObject({ total: 250, hidden: 50 })
   })
 
@@ -171,7 +184,7 @@ describe('changeRowsOf', () => {
       hunks: [hunk(addedLines(50)), hunk(addedLines(300, 500))],
       cap: 200,
     })
-    expect(rows.rows.at(-1)?.text).toBe('… 151 more lines')
+    expect(rows.rows.at(-1)?.text).toBe('151 more lines')
     expect(rows).toMatchObject({ total: 350, hidden: 151 })
   })
 
@@ -181,40 +194,74 @@ describe('changeRowsOf', () => {
   })
 })
 
-describe('change body wiring', () => {
-  it('states the type of every row span, because a nested Text inherits none', () => {
-    const spans = textSpansInRows('change-body.tsx')
+describe('sideLinesOf', () => {
+  it('names each row in the vocabulary the two highlighted sides are split by', () => {
+    const { rows } = changeRowsOf({
+      hunks: [
+        hunk([
+          context(1, 'a'),
+          line({ kind: EDiffLine.Removed, oldNumber: 2, text: 'b' }),
+          line({ kind: EDiffLine.Added, newNumber: 2, text: 'B' }),
+          line({ kind: EDiffLine.Elision, elided: 3 }),
+        ]),
+      ],
+    })
 
-    expect(spans).toHaveLength(1)
-    expect(spans[0]?.get('size')).toBe('{ETextRole.Xs}')
-    expect(spans[0]?.get('family')).toBe('{EFontFamily.Mono}')
-    expect(spans[0]?.get('leading')).toBe('{1.625}')
+    expect(sideLinesOf(rows)).toEqual([
+      { kind: 'context', text: 'a' },
+      { kind: 'remove', text: 'b' },
+      { kind: 'add', text: 'B' },
+      { kind: 'gap', text: '3 unchanged lines' },
+    ])
+  })
+})
+
+describe('pathOf', () => {
+  it('reads the path the call targets, which names the file in the diff header', () => {
+    const pathOfCall = (call: ToolCall) => pathOf({ call, cwd: '' })
+
+    expect(pathOfCall(callOf({ name: 'edit', input: { path: 'src/a.ts' } }))).toBe('src/a.ts')
+    expect(pathOfCall(callOf({ name: 'write', input: { file_path: 'b.ts' } }))).toBe('b.ts')
+    expect(pathOfCall(callOf({ name: 'edit', input: {} }))).toBe('edit')
+  })
+
+  it('drops the project directory the call names, so the header reads like web', () => {
+    expect(
+      pathOf({
+        call: callOf({ name: 'edit', input: { path: '/work/repo/a.ts' } }),
+        cwd: '/work/repo',
+      }),
+    ).toBe('a.ts')
+  })
+})
+
+describe('change body wiring', () => {
+  it('scrolls sideways only, with no height cap of its own', () => {
+    const scrolls = jsxOf('change-body.tsx', 'ScrollView')
+    const source = sourceOf('change-body.tsx')
+
+    expect(scrolls.length).toBeGreaterThan(0)
+    for (const scroll of scrolls) {
+      expect(scroll.get('horizontal')).toBe('true')
+      expect(scroll.get('scrollsToTop')).toBe('{false}')
+    }
+    expect(source).not.toContain('maxHeight')
+    expect(source).not.toContain('nestedScrollEnabled')
+  })
+
+  it('draws the code in the reading colour on every row, sign and gutter coloured apart', () => {
+    const source = sourceOf('change-body.tsx')
+
+    expect(source).toContain('color={gap ? theme.mutedForeground : theme.foreground}')
+    expect(source).toContain('if (kind === EDiffLine.Removed) return theme.diffRemoveForeground')
   })
 
   it('derives the rows once per hunk set and toggle, not on every render', () => {
-    expect(memoDependenciesOf('change-body.tsx')).toEqual(['[hunks, all]'])
+    expect(memoDependenciesOf('change-body.tsx')).toEqual(['[rows]', '[body.hunks, all]'])
   })
 })
 
 describe('changeOf', () => {
-  const callOf = (args: {
-    name: string
-    input: unknown
-    output?: unknown
-    state?: ECallState
-  }): ToolCall => ({
-    callId: toCallId('c1'),
-    name: args.name,
-    input: args.input,
-    output: args.output,
-    modelText: '',
-    state: args.state ?? ECallState.Ok,
-    note: null,
-    at: null,
-    settledAt: null,
-    attachments: [],
-  })
-
   const PATCH = ['--- a/a.ts', '+++ b/a.ts', '@@ -1 +1 @@', '-seven', '+SEVEN', ''].join('\n')
 
   it('reads the shared body of a settled edit', () => {

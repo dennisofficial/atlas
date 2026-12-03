@@ -37,9 +37,10 @@ const said = (args: { key: string; text: string }): TranscriptEntry => ({
 })
 
 const toolsRan = (): TranscriptEntry => {
-  const live = liveToolRuns([
-    { callId: toCallId('call-1'), name: 'bash', input: {}, at: null, precededByBlocks: 0 },
-  ]).at(0)
+  const live = liveToolRuns({
+    calls: [{ callId: toCallId('call-1'), name: 'bash', input: {}, at: null, precededByBlocks: 0 }],
+    cwd: '',
+  }).at(0)
   if (live === undefined) throw new Error('a single call makes a single run')
 
   return toolsRanEntry(live.run)

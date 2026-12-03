@@ -110,6 +110,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     name: z.string(),
     input: z.unknown().optional(),
     ordinal: z.number().int().nonnegative(),
+    cwd: z.string().optional(),
     usage: stepUsageSchema.optional(),
   }),
   z.object({

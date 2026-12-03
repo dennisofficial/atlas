@@ -130,7 +130,7 @@ export function toolCallItemOf(call: ToolCall): ToolCallItem {
   const note = call.note === null ? undefined : clipped(call.note)
   const elapsed = elapsedOf(call)
   const kind = toolKindOf(call.name)
-  const classified = classify({ call, cwd: '' })
+  const classified = classify({ call, cwd: call.cwd ?? '' })
   const path = editPathOf(call)
   const change = kind === EToolKind.Edit ? editBodyOf({ call, state }) : undefined
   const image = pictureOf(call)
@@ -141,7 +141,7 @@ export function toolCallItemOf(call: ToolCall): ToolCallItem {
     ...(kind === undefined ? { family: familyOf(call.name) } : {}),
     ...(classified.mcp === undefined ? {} : { mcp: classified.mcp }),
     ...(kind === undefined && TITLED_STATES.includes(state) ? { title: classified.line } : {}),
-    label: targetOf({ call, cwd: '' }) ?? str(inputOf(call).url) ?? call.name,
+    label: targetOf({ call, cwd: call.cwd ?? '' }) ?? str(inputOf(call).url) ?? call.name,
     ...(path === undefined ? {} : { path }),
     ...(change === undefined ? {} : { change }),
     ...(image === undefined ? {} : { image }),

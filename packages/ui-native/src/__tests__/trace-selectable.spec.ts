@@ -170,9 +170,10 @@ describe('detail selection', () => {
     expect(selectable(output).length).toBe(1)
   })
 
-  it('keeps the diff and dictated bodies selectable', () => {
+  it('keeps the diff rows and the dictated body selectable', () => {
     const bodies = monoTextsOf(join(MOBILE_THREAD, 'change-body.tsx'))
 
-    expect(selectable(bodies).length).toBe(2)
+    expect(bodies.length).toBeGreaterThan(2)
+    expect(selectable(bodies).length).toBe(bodies.length)
   })
 })

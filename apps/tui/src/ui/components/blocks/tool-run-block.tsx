@@ -97,7 +97,7 @@ const SentenceBlock = React.memo(function SentenceBlock(props: {
               key={read.call.callId}
               read={read}
               inner={props.inner}
-              cwd={props.cwd}
+              cwd={read.call.cwd || props.cwd}
               only={done.length === 1}
               opened={props.opened}
               onToggle={props.onToggle}
@@ -119,6 +119,7 @@ const AloneBlock = React.memo(function AloneBlock(props: {
   onToggle: (key: string) => void
 }): React.ReactNode {
   const { call, reading } = props.read
+  const cwd = call.cwd || props.cwd
   const region = useClickRegion(() => props.onToggle(call.callId))
   const running = !settled(call)
   const standing = reading.alone ?? reading.line
@@ -185,7 +186,7 @@ const AloneBlock = React.memo(function AloneBlock(props: {
         <Attachments
           calls={[call]}
           inner={props.inner}
-          cwd={props.cwd}
+          cwd={cwd}
           opened={props.opened}
           onToggle={props.onToggle}
         />
@@ -195,7 +196,7 @@ const AloneBlock = React.memo(function AloneBlock(props: {
           detail={reading.detail}
           call={call}
           inner={props.inner}
-          cwd={props.cwd}
+          cwd={cwd}
           expanded={
             /**
              * A picture opens by default: the key that unfolds every other detail folds this one,

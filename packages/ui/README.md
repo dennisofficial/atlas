@@ -32,7 +32,7 @@ The package ships TypeScript source with no build step.
 | `@dltech/atlas-ui/components/*`      | A vendored component, such as `components/button`.                                                       |
 | `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                        |
 | `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                  |
-|                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`.                                      |
+|                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`, `lib/diff-sides`.                    |
 | `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                              |
 | `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`.                                                        |
 | `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                     |
@@ -136,6 +136,7 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
 - `lib/shiki-core`: the one shiki highlighter, its language loader and `resolveLanguage(language)`. The web highlighter and `lib/highlight-tokens` read it, so one grammar loader serves both surfaces.
 - `lib/highlight-tokens`: `highlightTokens({ code, language, dark })` returns `CodeTokenLines` of `ICodeToken` colored runs in the github-light or github-dark palette, or `null` for a language it does not list. The runs join back to the exact source. `@dltech/atlas-ui-native` draws them.
 - `lib/language-of-path`: `languageOfPath(path)` returns a `ShikiLanguage` or `null`.
+- `lib/diff-sides`: `diffSides(lines)` splits a diff into the file as it was and as it will be, and `placeHighlighted` puts each highlighted side back on its row. Pure, no platform import: the web viewer and iOS draw one diff the same way.
 - `hooks/use-mobile`: `useIsMobile()` is true below 768 px.
 
 ### Find a chrome class

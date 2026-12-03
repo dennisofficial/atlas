@@ -1,64 +1,209 @@
 import { type EditBody, EEditBody } from '@dltech/atlas-client/transcript'
-import { radius, space } from '@dltech/atlas-ui/tokens'
+import type { ICodeToken } from '@dltech/atlas-ui/lib/highlight-tokens'
+import { diffSides, placeHighlighted } from '@dltech/atlas-ui/lib/diff-sides'
+import { languageOfPath } from '@dltech/atlas-ui/lib/language-of-path'
+import { radius, space, type SemanticTheme } from '@dltech/atlas-ui/tokens'
 import {
   EFontFamily,
   ETextRole,
   ETextTone,
+  RELAXED_LEADING,
+  shouldHighlight,
   Text,
+  useCodeHighlight,
+  useIsDark,
   useTheme,
-  type ITextProps,
 } from '@dltech/atlas-ui-native'
-import { EDiffLine, type DiffHunk } from '@dltech/atlas-core'
+import { EDiffLine } from '@dltech/atlas-core'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
-import { changeRowsOf, DIFF_ROW_CAP } from './change-rows'
+import { changeRowsOf, DIFF_ROW_CAP, MINUS, sideLinesOf, type ChangeRow } from './change-rows'
 
-const BODY_MAX_HEIGHT = 240
+type DiffBodyProps = Extract<EditBody, { kind: EEditBody.Diff }>
 
-const DiffBody = ({ hunks }: { hunks: readonly DiffHunk[] }) => {
+const backgroundOf = (kind: EDiffLine, theme: SemanticTheme): string | undefined => {
+  if (kind === EDiffLine.Added) return theme.diffAdd
+  if (kind === EDiffLine.Removed) return theme.diffRemove
+  if (kind === EDiffLine.Elision) return theme.diffBand
+  return undefined
+}
+
+const signColourOf = (kind: EDiffLine, theme: SemanticTheme): string => {
+  if (kind === EDiffLine.Added) return theme.diffAddForeground
+  if (kind === EDiffLine.Removed) return theme.diffRemoveForeground
+  return theme.diffGutter
+}
+
+const useDiffTokens = ({
+  rows,
+  path,
+  dark,
+}: {
+  rows: readonly ChangeRow[]
+  path: string
+  dark: boolean
+}): (readonly ICodeToken[] | null)[] | null => {
+  const sides = useMemo(() => diffSides(sideLinesOf(rows)), [rows])
+  const olderText = sides.older.texts.join('\n')
+  const newerText = sides.newer.texts.join('\n')
+  const language = languageOfPath(path) ?? undefined
+  const highlightable =
+    language !== undefined &&
+    shouldHighlight({ closed: true, value: olderText }) &&
+    shouldHighlight({ closed: true, value: newerText })
+  const older = useCodeHighlight({ code: olderText, language, dark, highlightable })
+  const newer = useCodeHighlight({ code: newerText, language, dark, highlightable })
+
+  if (older === null || newer === null) return null
+  return placeHighlighted({
+    lineCount: rows.length,
+    sides: [
+      { side: sides.older, highlighted: older },
+      { side: sides.newer, highlighted: newer },
+    ],
+  })
+}
+
+const CodeLine = ({
+  text,
+  tokens,
+  color,
+  italic,
+}: {
+  text: string
+  tokens: readonly ICodeToken[] | null
+  color: string
+  italic?: boolean
+}) => (
+  <Text
+    size={ETextRole.Xs}
+    family={EFontFamily.Mono}
+    leading={RELAXED_LEADING}
+    color={color}
+    selectable
+    style={[styles.code, italic === true ? styles.italic : undefined]}
+  >
+    {tokens === null
+      ? text
+      : tokens.map((token, index) => (
+          <Text
+            key={index}
+            size={ETextRole.Xs}
+            family={EFontFamily.Mono}
+            leading={RELAXED_LEADING}
+            color={token.color ?? color}
+            selectable
+          >
+            {token.text}
+          </Text>
+        ))}
+  </Text>
+)
+
+const DiffRow = ({ row, tokens }: { row: ChangeRow; tokens: readonly ICodeToken[] | null }) => {
   const theme = useTheme()
-  const [all, setAll] = useState(false)
-  const { rows, total, hidden } = useMemo(
-    () => changeRowsOf(all ? { hunks } : { hunks, cap: DIFF_ROW_CAP }),
-    [hunks, all],
-  )
-  const handleToggle = () => setAll(!all)
-
-  const styleOf = (kind: EDiffLine): ITextProps => {
-    if (kind === EDiffLine.Added) {
-      return { color: theme.diffAddForeground, style: { backgroundColor: theme.diffAdd } }
-    }
-    if (kind === EDiffLine.Removed) {
-      return { color: theme.diffRemoveForeground, style: { backgroundColor: theme.diffRemove } }
-    }
-    if (kind === EDiffLine.Elision) return { tone: ETextTone.Muted }
-    return {}
-  }
+  const gap = row.kind === EDiffLine.Elision
 
   return (
-    <View style={[styles.body, { backgroundColor: theme.muted }]}>
+    <View style={[styles.row, { backgroundColor: backgroundOf(row.kind, theme) }]}>
+      <Text
+        size={ETextRole.Xs}
+        family={EFontFamily.Mono}
+        leading={RELAXED_LEADING}
+        color={theme.diffGutter}
+        selectable
+        style={styles.number}
+      >
+        {row.number}
+      </Text>
+      <Text
+        size={ETextRole.Xs}
+        family={EFontFamily.Mono}
+        leading={RELAXED_LEADING}
+        color={signColourOf(row.kind, theme)}
+        selectable
+        style={styles.sign}
+      >
+        {row.sign}
+      </Text>
+      <CodeLine
+        text={row.text}
+        tokens={tokens}
+        color={gap ? theme.mutedForeground : theme.foreground}
+        italic={gap}
+      />
+    </View>
+  )
+}
+
+const DiffHeader = ({ path, added, removed }: { path: string; added: number; removed: number }) => {
+  const theme = useTheme()
+
+  return (
+    <View
+      style={[styles.header, { borderBottomColor: theme.border, backgroundColor: theme.muted }]}
+    >
+      <Text
+        size={ETextRole.Xs}
+        family={EFontFamily.Mono}
+        tone={ETextTone.Muted}
+        numberOfLines={1}
+        selectable
+        style={styles.path}
+      >
+        {path}
+      </Text>
+      {added > 0 ? (
+        <Text
+          size={ETextRole.Xs}
+          family={EFontFamily.Mono}
+          color={theme.diffAddForeground}
+          selectable
+          style={styles.count}
+        >
+          {`+${added}`}
+        </Text>
+      ) : null}
+      {removed > 0 ? (
+        <Text
+          size={ETextRole.Xs}
+          family={EFontFamily.Mono}
+          color={theme.diffRemoveForeground}
+          selectable
+          style={styles.count}
+        >
+          {`${MINUS}${removed}`}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+const DiffBody = ({ body, path }: { body: DiffBodyProps; path: string }) => {
+  const theme = useTheme()
+  const dark = useIsDark()
+  const [all, setAll] = useState(false)
+  const { rows, total, hidden } = useMemo(
+    () => changeRowsOf(all ? { hunks: body.hunks } : { hunks: body.hunks, cap: DIFF_ROW_CAP }),
+    [body.hunks, all],
+  )
+  const tokens = useDiffTokens({ rows, path, dark })
+  const handleToggle = () => setAll(!all)
+
+  return (
+    <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.card }]}>
+      <DiffHeader path={path} added={body.added} removed={body.removed} />
       <ScrollView
         scrollsToTop={false}
-        nestedScrollEnabled
-        style={styles.viewport}
-        contentContainerStyle={styles.content}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.lines}
+        contentContainerStyle={styles.linesContent}
       >
-        <ScrollView scrollsToTop={false} horizontal showsHorizontalScrollIndicator={false}>
-          <Text size={ETextRole.Xs} family={EFontFamily.Mono} leading={1.625} selectable>
-            {rows.map((row, index) => (
-              <Text
-                key={index}
-                size={ETextRole.Xs}
-                family={EFontFamily.Mono}
-                leading={1.625}
-                {...styleOf(row.kind)}
-              >
-                {index === rows.length - 1 ? row.text : `${row.text}\n`}
-              </Text>
-            ))}
-          </Text>
-        </ScrollView>
+        {rows.map((row, index) => (
+          <DiffRow key={index} row={row} tokens={tokens?.[index] ?? null} />
+        ))}
       </ScrollView>
       {all || hidden > 0 ? (
         <Pressable accessibilityRole="button" onPress={handleToggle} hitSlop={space(2)}>
@@ -77,7 +222,7 @@ const DictatedBody = ({ body }: { body: Extract<EditBody, { kind: EEditBody.Cont
   const last = body.firstLine + shown - 1
 
   return (
-    <View style={[styles.body, { backgroundColor: theme.muted }]}>
+    <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.card }]}>
       {body.total > shown ? (
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
           {`Lines ${body.firstLine}–${last} of ${body.total}`}
@@ -85,35 +230,72 @@ const DictatedBody = ({ body }: { body: Extract<EditBody, { kind: EEditBody.Cont
       ) : null}
       <ScrollView
         scrollsToTop={false}
-        nestedScrollEnabled
-        style={styles.viewport}
-        contentContainerStyle={styles.content}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.linesContent}
       >
-        <ScrollView scrollsToTop={false} horizontal showsHorizontalScrollIndicator={false}>
-          <Text size={ETextRole.Xs} family={EFontFamily.Mono} leading={1.625} selectable>
-            {body.text}
-          </Text>
-        </ScrollView>
+        <Text
+          size={ETextRole.Xs}
+          family={EFontFamily.Mono}
+          leading={RELAXED_LEADING}
+          selectable
+          style={styles.code}
+        >
+          {body.text}
+        </Text>
       </ScrollView>
     </View>
   )
 }
 
-export const ChangeBody = ({ body }: { body: EditBody }) =>
-  body.kind === EEditBody.Diff ? <DiffBody hunks={body.hunks} /> : <DictatedBody body={body} />
+export const ChangeBody = ({ body, path }: { body: EditBody; path: string }) =>
+  body.kind === EEditBody.Diff ? <DiffBody body={body} path={path} /> : <DictatedBody body={body} />
 
 const styles = StyleSheet.create({
-  body: {
+  card: {
     borderRadius: radius(0.8),
-    gap: space(1),
-    paddingHorizontal: space(2),
-    paddingVertical: space(2),
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  viewport: {
-    flexGrow: 0,
-    maxHeight: BODY_MAX_HEIGHT,
+  header: {
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    gap: space(1.5),
+    paddingHorizontal: space(3),
+    paddingVertical: space(1.5),
   },
-  content: {
+  path: {
+    flex: 1,
+  },
+  count: {
+    flexShrink: 0,
+    fontVariant: ['tabular-nums'],
+  },
+  lines: {
     flexGrow: 0,
+  },
+  linesContent: {
+    flexDirection: 'column',
+    paddingVertical: space(1),
+  },
+  row: {
+    flexDirection: 'row',
+  },
+  number: {
+    paddingLeft: space(1.5),
+    paddingRight: space(1.5),
+    textAlign: 'right',
+    width: 40,
+  },
+  sign: {
+    textAlign: 'center',
+    width: 18,
+  },
+  code: {
+    paddingRight: space(3),
+  },
+  italic: {
+    fontStyle: 'italic',
   },
 })

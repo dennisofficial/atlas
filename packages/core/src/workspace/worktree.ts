@@ -60,13 +60,9 @@ export function homeDirectoryOf(args: {
   events: readonly Event[]
   launchDirectory: string
 }): string {
-  let home = args.launchDirectory
-  for (const event of args.events) {
-    if (event.type === 'location-changed') home = event.cwd ?? args.launchDirectory
-    if (event.type === 'worktree-exited' && event.returnTo !== undefined) home = event.returnTo
-    if (event.type === 'directory-changed') home = event.path
-  }
-  return home
+  let project = projectDirectoryFrom(args.launchDirectory)
+  for (const event of args.events) project = projectDirectoryAfter({ at: project, event })
+  return project.home
 }
 
 export function homeDirectoryAfter(args: { drafts: readonly EventDraft[]; home: string }): string {
@@ -96,6 +92,34 @@ export function projectDirectoryOf(args: {
   launchDirectory: string
 }): string {
   return activeWorktreeOf(args.events)?.path ?? homeDirectoryOf(args)
+}
+
+export type ProjectDirectory = { launch: string; home: string; worktree: string | undefined }
+
+export const projectDirectoryFrom = (launchDirectory: string): ProjectDirectory => ({
+  launch: launchDirectory,
+  home: launchDirectory,
+  worktree: undefined,
+})
+
+export const UNKNOWN_PROJECT_DIRECTORY: ProjectDirectory = projectDirectoryFrom('')
+
+export const directoryOf = (project: ProjectDirectory): string => project.worktree ?? project.home
+
+export function projectDirectoryAfter(args: {
+  at: ProjectDirectory
+  event: Event
+}): ProjectDirectory {
+  const { at, event } = args
+  if (event.type === 'worktree-entered') return { ...at, worktree: event.path }
+  if (event.type === 'worktree-exited') {
+    return { ...at, home: event.returnTo ?? at.home, worktree: undefined }
+  }
+  if (event.type === 'directory-changed') return { ...at, home: event.path, worktree: undefined }
+  if (event.type === 'location-changed') {
+    return { ...at, home: event.cwd ?? at.launch, worktree: undefined }
+  }
+  return at
 }
 
 export type BornCloudGitIdentity = {

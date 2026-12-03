@@ -1,4 +1,4 @@
-import { EBlockKind, type CallId, type Event } from '@dltech/atlas-core'
+import { EBlockKind, projectDirectoryOf, type CallId, type Event } from '@dltech/atlas-core'
 import { EStepEnd, type StepSignal } from '../channel'
 
 import { durableEntries } from './durable-entries'
@@ -82,10 +82,14 @@ function interleaved(args: {
   return entries
 }
 
-function entriesOfStep(args: { step: InFlightStep; reveal: RevealGate | null }): TranscriptEntry[] {
+function entriesOfStep(args: {
+  step: InFlightStep
+  reveal: RevealGate | null
+  directory: string
+}): TranscriptEntry[] {
   return interleaved({
     said: saidInStep(args),
-    runs: liveToolRuns(args.step.calls),
+    runs: liveToolRuns({ calls: args.step.calls, cwd: args.directory }),
   })
 }
 
@@ -124,9 +128,19 @@ function withLiveOutputs(
 
 const NO_OUTPUTS: ReadonlyMap<CallId, string> = new Map()
 
+const liveDirectoryOf = (entries: readonly TranscriptEntry[]): string => {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index]
+    if (entry?.kind !== EEntryKind.ToolsRan) continue
+    return entry.run.calls.at(-1)?.cwd ?? ''
+  }
+  return ''
+}
+
 export function assembleTranscript(args: {
   durable: readonly TranscriptEntry[]
   live: readonly InFlightStep[]
+  directory?: string | undefined
   reveal?: RevealGate | null
   thinking?: EThinkingVisibility
   pendingTldr?: { anchorSeq: number; text: string } | null | undefined
@@ -140,6 +154,7 @@ export function assembleTranscript(args: {
 }): TranscriptModel {
   const reveal = args.reveal ?? null
   const pending = args.pendingTldr ?? null
+  const directory = args.directory || liveDirectoryOf(args.durable)
   const entries = [
     ...foldThoughts({
       entries: withTldrStatus({
@@ -147,7 +162,7 @@ export function assembleTranscript(args: {
           entries: withLiveOutputs(
             toolsAboveThoughts([
               ...args.durable,
-              ...args.live.flatMap((step) => entriesOfStep({ step, reveal })),
+              ...args.live.flatMap((step) => entriesOfStep({ step, reveal, directory })),
             ]),
             args.outputs ?? NO_OUTPUTS,
           ),
@@ -202,6 +217,7 @@ export function deriveTranscript(args: {
       steps: args.steps ?? stepsOfSignalsAt({ signals: args.signals, now: args.now }),
       events: args.events,
     }),
+    directory: projectDirectoryOf({ events: args.events, launchDirectory: '' }),
     ...(args.reveal === undefined ? {} : { reveal: args.reveal }),
     ...(args.thinking === undefined ? {} : { thinking: args.thinking }),
     ...(args.pendingTldr === undefined ? {} : { pendingTldr: args.pendingTldr }),

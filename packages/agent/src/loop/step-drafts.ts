@@ -14,18 +14,24 @@ import {
 
 const INTERRUPTED_BEFORE_RUNNING = 'the developer interrupted the turn before this tool ran'
 
-const calledDraft = ({ call, ordinal }: { call: ModelToolCall; ordinal: number }): EventDraft => ({
+const calledDraft = (args: {
+  call: ModelToolCall
+  ordinal: number
+  cwd?: string | undefined
+}): EventDraft => ({
   type: 'tool-called',
-  callId: call.callId,
-  name: call.name,
-  input: call.input,
-  ordinal,
+  callId: args.call.callId,
+  name: args.call.name,
+  input: args.call.input,
+  ordinal: args.ordinal,
+  ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
 })
 
 export type StepDraftsArgs = {
   result: ModelStepResult
   model?: { identity?: ProviderIdentity; traits?: () => ModelTraits } | undefined
   sizes?: Readonly<Record<string, number>> | undefined
+  cwd?: string | undefined
 }
 
 const costUsdOf = (args: {
@@ -95,7 +101,7 @@ export function draftsFor(step: StepDraftsArgs): EventDraft[] {
     })
 
   result.toolCalls.forEach((call, ordinal) => {
-    drafts.push(calledDraft({ call, ordinal }))
+    drafts.push(calledDraft({ call, ordinal, cwd: step.cwd }))
   })
 
   return withStepUsage({ drafts, step })
@@ -125,7 +131,7 @@ export function interruptedDrafts(step: StepDraftsArgs & { stopped?: boolean }):
     })
 
   result.toolCalls.forEach((call, ordinal) => {
-    drafts.push(calledDraft({ call, ordinal }))
+    drafts.push(calledDraft({ call, ordinal, cwd: step.cwd }))
     drafts.push({
       type: 'tool-denied',
       callId: call.callId,

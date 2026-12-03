@@ -304,7 +304,8 @@ The headless client library that web, the TUI and the mobile app share.
 - `editBodyOf(call)`, `EEditBody`, `EditBody`: what a write or edit row shows. `Diff` carries the added and removed counts and the hunks with unchanged context collapsed to three lines; `Content` carries the first 20 lines a settled call dictated, or the last 20 while it is still arriving, with the line the text starts at and the total.
 - `segmentsOf({ calls, cwd })`, `sentenceOf(reads)`, `measureOfSentence(reads)`, `runLabel(calls)`:
   the rows of a run of calls, the sentence its gathered calls make, the total that sentence adds up,
-  and the label of its first row, or `WORKING` while no call settled. `CLAUSES`, `Read` and
+  and the label of its first row, or `WORKING` while no call settled. Each call is classified in the
+  directory it carries, and `cwd` is the fallback for a call that has none. `CLAUSES`, `Read` and
   `Segment` are the words and types.
 - `mcpToolOf(name)`, `toolLabelOf(tool)`, `McpTool`: the server and tool in a
   `mcp__<server>__<tool>` name, and a tool name as a sentence.
@@ -321,11 +322,15 @@ The headless client library that web, the TUI and the mobile app share.
 
 - `deriveTranscript(args)`, `assembleTranscript(args)`, `durableEntries(args)`, `TranscriptEntry`,
   `EEntryKind`: the transcript rows and the durable rows of a thread; `pluginEntries` adds a plugin's
-  rows. `summariesAtTarget(events)`: the events with each compaction summary at its target.
+  rows. `deriveTranscript` folds the log's directory and passes it as `directory`, which places a
+  call still arriving in the project directory; without it, the last durable call's directory is the
+  fallback. `summariesAtTarget(events)`: the events with each compaction summary at its target.
 - `turnsBySeq(args)`, `settledAtOf(entries)`, `turnEndedEntry(turn)`: the turn rows and the settled
   time. `turnStartedAtOf({ events, status? })`: the open turn's start, or a queued session's `since`. `TurnSpend`, `totalSpend`, `SpendTotals` and `NOTHING_SPENT`: what a turn spent.
 - `ECallState`, `ECallKind`, `callKindOf(name)`, `ToolCall`, `ToolRun`, `attachmentsOf`: the tool
-  runs and their attachments. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
+  runs and their attachments. A `ToolCall` carries `cwd`, the project directory the agent stood in
+  when it made the call (`''` when the log never says), so `targetOf({ call, cwd: call.cwd ?? '' })`
+  reads as a path relative to the project. `agentsOf(args)`, `agentOf(args)`, `agentLabelOf(agent)`: a
   sub-agent's type, intent, state.
 - `spawnItemsOf({ events })`, `claimSpawn({ call, pool })`, `withInserted({ items, inserted })`,
   `spanMsOf(args)`, `spawnRunning(item)`, `spawnElapsedOf({ item, now })`, `spawnTitleOf({ item })`,
