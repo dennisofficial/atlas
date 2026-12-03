@@ -40,7 +40,7 @@ export function frameQuery({ since, policyId }: { since: string; policyId: strin
   SELECT properties.review_id AS review_id, properties.scope_id AS scope_id, any(toString(uuid)) AS gen_id,
          any(properties.$ai_trace_id) AS trace_id, any(timestamp) AS ts, any(properties.path) AS path
   FROM events WHERE event = '$ai_generation' AND timestamp > toDateTime('${at}')
-    AND properties.review_id IS NOT NULL AND NOT (properties.code_withheld = true)
+    AND properties.review_id IS NOT NULL AND properties.code_withheld IS NULL
   GROUP BY review_id, scope_id)
 SELECT g.gen_id AS generation_id, g.trace_id AS trace_id, g.path AS path, toString(g.ts) AS timestamp,
        s.properties.scope_id AS scope_id, s.properties.policy_id AS policy_id,
