@@ -7,7 +7,7 @@ import { contextFileKey } from '@/features/sessions/data/context-files'
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 
 import { ToolPictureSessionProvider } from '../tool-picture-session'
-import { TranscriptLocalImage } from '../transcript-local-image'
+import { IMAGE_NOT_AVAILABLE, TranscriptLocalImage } from '../transcript-local-image'
 
 const SESSION = 'ses_1'
 
@@ -64,6 +64,16 @@ describe('TranscriptLocalImage', () => {
 
     expect(html).toContain('data-slot="local-image-missing"')
     expect(html).toContain('/atlas/home/uploads/shot.png')
+  })
+
+  it('shows an uncached remote image as not available, on its own line', () => {
+    const html = render({ path: 'https://example.invalid/a.png' })
+
+    expect(html).toContain(`<span>${IMAGE_NOT_AVAILABLE}</span>`)
+    expect(html).toContain('https://example.invalid/a.png')
+    expect(html).not.toContain('cached')
+    expect(html).not.toContain('italic')
+    expect(html).toMatch(/data-slot="local-image-missing" class="[^"]*\bflex\b[^"]*\bflex-col\b/)
   })
 
   it('does not read the old context folder of another session', () => {

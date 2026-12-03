@@ -80,7 +80,7 @@ describe('captured transcript sources', () => {
 
     expect(html).toContain('data-slot="local-image-pending"')
     expect(html).not.toContain('<img')
-    expect(html).not.toContain('not cached')
+    expect(html).not.toContain('not available')
   })
 
   it('shows a retryable failure when the stored url cannot be resolved', () => {
@@ -114,7 +114,7 @@ describe('captured transcript sources', () => {
   it('never falls back to a direct remote image when the host saved no capture', () => {
     const html = renderImage({ path: 'https://example.com/logo.png' })
 
-    expect(html).toContain('not cached')
+    expect(html).toContain('Image not available')
     expect(html).not.toContain('src="https://example.com/logo.png"')
   })
 })

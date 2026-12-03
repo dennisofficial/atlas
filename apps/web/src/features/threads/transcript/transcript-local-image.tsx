@@ -12,6 +12,8 @@ import { CaptureRetry } from './capture-retry'
 import { useCapturedSource, type CapturedSource } from './captured-sources'
 import { useToolPictureSession } from './tool-picture-session'
 
+export const IMAGE_NOT_AVAILABLE = 'Image not available'
+
 function ImagePending() {
   return (
     <span
@@ -32,8 +34,12 @@ function ImageNotShown({
   onRetry?: (() => void) | undefined
 }) {
   return (
-    <span data-slot="local-image-missing" className="text-muted-foreground text-xs italic">
-      {reason}: <code>{path}</code>
+    <span
+      data-slot="local-image-missing"
+      className="my-2 flex flex-col gap-0.5 text-muted-foreground text-xs"
+    >
+      <span>{reason}</span>
+      <code className="break-all">{path}</code>
       {onRetry === undefined ? null : <CaptureRetry onRetry={onRetry} />}
     </span>
   )
@@ -83,9 +89,9 @@ export function TranscriptLocalImage({ path, alt }: LocalImageProps) {
     if (captured.uri === undefined) return <ImagePending />
     return <CapturedImage captured={{ ...captured, uri: captured.uri }} path={path} alt={alt} />
   }
-  if (isRemoteImageSource(path)) return <ImageNotShown path={path} reason="Image was not cached" />
+  if (isRemoteImageSource(path)) return <ImageNotShown path={path} reason={IMAGE_NOT_AVAILABLE} />
   const contextPath = sessionId === null ? undefined : contextPathOf({ path, sessionId })
   if (sessionId === null || contextPath === undefined)
-    return <ImageNotShown path={path} reason="Image was not cached" />
+    return <ImageNotShown path={path} reason={IMAGE_NOT_AVAILABLE} />
   return <ContextImage sessionId={sessionId} contextPath={contextPath} path={path} alt={alt} />
 }
