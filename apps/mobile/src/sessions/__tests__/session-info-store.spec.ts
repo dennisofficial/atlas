@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { ESessionDisplay } from '@dltech/atlas-client/stream'
 
 import { EWorkKind, type ISessionEntry, type ISessionPartition } from '../session-groups'
-import { findSessionEntry } from '../session-info-store'
+import { findSessionEntry, findSessionParent } from '../session-info-store'
 
 const entryOf = ({
   id,
@@ -34,7 +34,12 @@ const partition: ISessionPartition = {
       key: 'atlas',
       name: 'atlas',
       projectId: 'atlas',
-      sessions: [entryOf({ id: 'main', children: [entryOf({ id: 'mate' })] })],
+      sessions: [
+        entryOf({
+          id: 'main',
+          children: [entryOf({ id: 'mate', children: [entryOf({ id: 'deep' })] })],
+        }),
+      ],
     },
   ],
   archived: [
@@ -51,5 +56,18 @@ describe('findSessionEntry', () => {
 
   it('finds nothing when the session is not listed', () => {
     expect(findSessionEntry({ partition, id: 'gone' })).toBeUndefined()
+  })
+})
+
+describe('findSessionParent', () => {
+  it('finds the session a teammate belongs to at any depth', () => {
+    expect(findSessionParent({ partition, id: 'mate' })?.id).toBe('main')
+    expect(findSessionParent({ partition, id: 'deep' })?.id).toBe('mate')
+  })
+
+  it('finds no parent for a top-level or unlisted session', () => {
+    expect(findSessionParent({ partition, id: 'main' })).toBeUndefined()
+    expect(findSessionParent({ partition, id: 'old' })).toBeUndefined()
+    expect(findSessionParent({ partition, id: 'gone' })).toBeUndefined()
   })
 })

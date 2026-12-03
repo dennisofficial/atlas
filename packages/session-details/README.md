@@ -69,6 +69,8 @@ decides nothing.
 - `pullRequestRowOf`: the `PullRequestRow` with label, checks, conflicts and queue flags.
 - `checksTallyOf`, `entryHasConflicts`, `entryIsSettled`, `pullRequestFactsOf`: the checks tally and
   the settled and conflict facts of an entry.
+- `pullRequestStatusOf`, `ECheckCountTone`: the state word (or "State unknown") and the "N running,
+  N passed, N failed" parts with their tones, as the session details show them on web and iOS.
 - `subscriptionOf`, `bellCommandOf`: the subscription that watches an entry, and the command the bell
   sends. `PULL_REQUEST_PROVIDER` names the provider.
 

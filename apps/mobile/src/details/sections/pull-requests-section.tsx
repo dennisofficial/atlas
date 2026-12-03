@@ -11,9 +11,16 @@ import { DetailsSection } from '../primitives/details-section'
 import { FoldedRows } from '../primitives/folded-rows'
 import { PullRequestBellButton } from './pull-requests-bell-button'
 import { type PullRequestRowView, pullRequestRowViewOf } from './pull-requests-model'
+import { PullRequestStatusLine } from './pull-request-status-line'
 import { usePullRequestBell } from './use-pull-request-bell'
 
-const PullRequestMarkers = ({ view }: { view: PullRequestRowView }) => {
+const PullRequestMarkers = ({
+  view,
+  detailed,
+}: {
+  view: PullRequestRowView
+  detailed: boolean
+}) => {
   const theme = useTheme()
   const { display } = view
   return (
@@ -21,7 +28,7 @@ const PullRequestMarkers = ({ view }: { view: PullRequestRowView }) => {
       {display.autoMerge ? (
         <Icon icon={FastForward} color={theme.mutedForeground} size={12} />
       ) : null}
-      {display.settled ? null : <Checks checks={display.checks} theme={theme} />}
+      {detailed || display.settled ? null : <Checks checks={display.checks} theme={theme} />}
       {display.conflict ? <Icon icon={TriangleAlert} color={theme.warning} size={12} /> : null}
     </>
   )
@@ -32,18 +39,21 @@ export const PullRequestsSection = ({
   entries,
   subscriptionRows,
   branch,
+  detailed = false,
 }: {
   sessionId: string
   entries: readonly PullRequestEntry[]
   subscriptionRows: readonly SubscriptionRow[]
   branch: string | undefined
+  detailed?: boolean
 }) => {
   const theme = useTheme()
   const bell = usePullRequestBell(sessionId)
   if (entries.length === 0) return null
-  const views = entries.map((entry) =>
-    pullRequestRowViewOf({ entry, checkoutBranch: branch, subscriptionRows }),
-  )
+  const rows = entries.map((entry) => ({
+    entry,
+    view: pullRequestRowViewOf({ entry, checkoutBranch: branch, subscriptionRows }),
+  }))
   return (
     <DetailsSection
       title="Pull requests"
@@ -54,9 +64,9 @@ export const PullRequestsSection = ({
       }
     >
       <FoldedRows
-        rows={views}
-        rowKey={(view) => view.key}
-        render={(view) => {
+        rows={rows}
+        rowKey={({ view }) => view.key}
+        render={({ entry, view }) => {
           const handleOpen = () => void WebBrowser.openBrowserAsync(view.url)
           const handleBell = () => bell.toggle({ key: view.key, command: view.bell })
           return (
@@ -70,9 +80,10 @@ export const PullRequestsSection = ({
               }
               title={view.title}
               meta={view.meta}
+              detail={detailed ? <PullRequestStatusLine entry={entry} /> : undefined}
               trailing={
                 <View style={styles.trailing}>
-                  <PullRequestMarkers view={view} />
+                  <PullRequestMarkers view={view} detailed={detailed} />
                   <PullRequestBellButton
                     label={view.bellLabel}
                     watching={view.watching}

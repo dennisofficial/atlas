@@ -1,3 +1,4 @@
+import { peerFamilyOf } from '@dltech/atlas-core'
 import { SidebarMenuItem } from '@dltech/atlas-ui/components/sidebar'
 import type { WireThread } from '@dltech/atlas-wire/web'
 
@@ -13,17 +14,12 @@ export interface ThreadRowProps {
   activeThreadId: string | null
 }
 
-function teammateParentsOf(session: SessionNode): ReadonlyMap<string, WireThread> {
-  const parents = new Map<string, WireThread>()
-  const visit = (node: SessionNode) => {
-    for (const child of node.teammates) {
-      parents.set(child.mainThread.id, node.mainThread)
-      visit(child)
-    }
-  }
-  visit(session)
-  return parents
-}
+const teammateParentsOf = (session: SessionNode): ReadonlyMap<string, WireThread> =>
+  new Map(
+    peerFamilyOf({ root: session, childrenOf: (node) => node.teammates }).map(
+      ({ member, parent }) => [member.mainThread.id, parent.mainThread],
+    ),
+  )
 
 function teammateViewsOf(session: ShellSessionNode): ReadonlyMap<string, RowView> {
   const views = new Map<string, RowView>()
