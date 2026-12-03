@@ -182,6 +182,7 @@ export function ThreadTranscript({
                 anchor: rail.anchor,
               }).map((value, index) => (offsets[index] === null ? 0 : value))}
               onJump={(key) => void handleJumpMark({ rail, key })}
+              {...(topInset === undefined ? {} : { topInset })}
             />
           )
         }

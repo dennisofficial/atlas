@@ -34,6 +34,7 @@ export interface TranscriptRailProps {
   focus: readonly number[]
   positions: readonly number[]
   onJump: (key: string) => void
+  topInset?: string
   className?: string
 }
 
@@ -94,35 +95,41 @@ function RailCard({ tickTop, railHeight, paneWidth, text }: RailCardProps) {
   )
 }
 
+const railTopOf = (topInset: string | undefined): string =>
+  topInset === undefined ? `${RAIL_EDGE_INSET_PX}px` : `calc(${topInset} + ${RAIL_EDGE_INSET_PX}px)`
+
 export function TranscriptRail({
   marks,
   focus,
   positions,
   onJump,
+  topInset,
   className,
 }: TranscriptRailProps) {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null)
-  const [paneSize, setPaneSize] = useState({ width: 0, height: 0 })
+  const [paneWidth, setPaneWidth] = useState(0)
+  const [railHeight, setRailHeight] = useState(0)
   const [railNode, setRailNode] = useState<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const viewport = railNode?.parentElement
-    if (viewport === null || viewport === undefined) return
+    if (railNode === null || viewport === null || viewport === undefined) return
     const observer = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (entry === undefined) return
-      setPaneSize({ width: entry.contentRect.width, height: entry.contentRect.height })
+      for (const entry of entries) {
+        if (entry.target === viewport) setPaneWidth(entry.contentRect.width)
+        if (entry.target === railNode) setRailHeight(entry.contentRect.height)
+      }
     })
     observer.observe(viewport)
-    const box = viewport.getBoundingClientRect()
-    setPaneSize({ width: box.width, height: box.height })
+    observer.observe(railNode)
+    setPaneWidth(viewport.getBoundingClientRect().width)
+    setRailHeight(railNode.getBoundingClientRect().height)
     return () => observer.disconnect()
   }, [railNode])
 
   if (marks.length < 2) return null
 
-  const railHeight = Math.max(0, paneSize.height - 2 * RAIL_EDGE_INSET_PX)
-  const fits = railFitsInPane({ paneWidth: paneSize.width })
+  const fits = railFitsInPane({ paneWidth })
   const hoveredIndex = marks.findIndex((mark) => mark.key === hoveredKey)
   const activeIndex = hoveredIndex < 0 ? null : hoveredIndex
   const active = activeIndex === null ? undefined : marks[activeIndex]
@@ -187,10 +194,11 @@ export function TranscriptRail({
       onBlur={() => setHoveredKey(null)}
       onKeyDown={handleKeyDown}
       className={cn(
-        'absolute inset-y-2 right-3 z-20 w-7 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+        'absolute bottom-2 right-3 z-20 w-7 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
         fits ? 'block' : 'hidden',
         className,
       )}
+      style={{ top: railTopOf(topInset) }}
     >
       {marks.map((mark, index) => {
         const height = railTickHeightOf({ index, hoveredIndex: activeIndex })
@@ -220,7 +228,7 @@ export function TranscriptRail({
           key={active.key}
           tickTop={activeTop}
           railHeight={railHeight}
-          paneWidth={paneSize.width}
+          paneWidth={paneWidth}
           text={active.text}
         />
       )}
