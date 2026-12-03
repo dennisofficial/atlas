@@ -1,20 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react'
 
 import { useClickRegion } from '../hooks/use-click-region'
+import { MarkdownView } from '../markdown/markdown-view'
 import type { RailTick } from '../rail-ticks'
 import { theme } from '../theme'
-import { PANEL_PAD, Panel } from './panel'
-import { truncateCells } from './sidebar/cells'
+import { PANEL_INSET, PANEL_PAD, Panel } from './panel'
+import { wrapCells } from './sidebar/cells'
 
 export const RAIL_WIDTH = 2
 
-const PREVIEW_WIDTH = 54
+const PREVIEW_WIDTH = 80
 
-const PREVIEW_ROWS = 3
+const PREVIEW_MIN_WIDTH = 10
 
-const TICK_IN_VIEW = '━'
+const PREVIEW_ROWS = 10
 
-const TICK_AWAY = '─'
+const PANEL_EDGE_ROWS = 2
+
+const ELLIPSIS = '…'
+
+const TICK_NEAR = '━'
+
+const TICK_FAR = '─'
+
+const NEAR_FOCUS = 0.5
 
 const BLANK = '  '
 
@@ -29,7 +38,7 @@ function TickRow(props: {
   return (
     <text
       wrapMode="none"
-      fg={props.tick.inView ? theme.accent : theme.dim}
+      fg={props.tick.colour}
       {...(hovered ? { bg: theme.selectedBg } : {})}
       {...handlers}
       onMouseOver={() => {
@@ -41,21 +50,45 @@ function TickRow(props: {
         props.onLeave(props.tick)
       }}
     >
-      {`${props.tick.inView ? TICK_IN_VIEW : TICK_AWAY} `}
+      {`${props.tick.focus >= NEAR_FOCUS ? TICK_NEAR : TICK_FAR} `}
     </text>
   )
 }
 
+function previewOf(args: { text: string; columns: number }): {
+  source: string
+  rows: number
+  cut: boolean
+} {
+  const kept: string[] = []
+  let rows = 0
+  for (const line of args.text.split('\n')) {
+    const wrapped = line.trim() === '' ? [''] : wrapCells({ text: line, cells: args.columns })
+    const room = PREVIEW_ROWS - 1 - rows
+    if (wrapped.length > room) {
+      kept.push(...wrapped.slice(0, Math.max(0, room)))
+      return { source: kept.join('\n'), rows: Math.max(1, rows + Math.max(0, room)) + 1, cut: true }
+    }
+    kept.push(line)
+    rows += wrapped.length
+  }
+  return { source: args.text, rows: Math.max(1, rows), cut: false }
+}
+
 function TickPreview(props: { tick: RailTick; rows: number; width: number }): React.ReactNode {
-  const width = Math.min(PREVIEW_WIDTH, Math.max(10, props.width - RAIL_WIDTH - 2))
-  const top = Math.min(Math.max(0, props.tick.row - 1), Math.max(0, props.rows - PREVIEW_ROWS))
+  const slab = Math.min(PREVIEW_WIDTH, Math.max(PREVIEW_MIN_WIDTH, props.width - RAIL_WIDTH - 4))
+  const columns = Math.max(1, slab - PANEL_INSET - PANEL_PAD)
+  const preview = previewOf({ text: props.tick.text, columns })
+  const top = Math.min(
+    Math.max(0, props.tick.row - 1),
+    Math.max(0, props.rows - preview.rows - PANEL_EDGE_ROWS),
+  )
 
   return (
     <box position="absolute" left={RAIL_WIDTH + 1} top={top} zIndex={10}>
-      <Panel rail={theme.court.yours} fill={theme.panelBg} width={width}>
-        <text fg={theme.body} wrapMode="none">
-          {truncateCells({ text: props.tick.preview, cells: width - PANEL_PAD * 2 })}
-        </text>
+      <Panel rail={theme.court.yours} fill={theme.panelBg} width={slab}>
+        <MarkdownView source={preview.source} width={columns} fg={theme.body} bg={theme.panelBg} />
+        {preview.cut ? <text fg={theme.dim}>{ELLIPSIS}</text> : null}
       </Panel>
     </box>
   )

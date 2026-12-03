@@ -27,7 +27,7 @@ const sameTicks = (left: readonly RailTick[], right: readonly RailTick[]): boole
       other !== undefined &&
       tick.key === other.key &&
       tick.row === other.row &&
-      tick.inView === other.inView
+      tick.colour === other.colour
     )
   })
 

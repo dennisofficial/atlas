@@ -1,4 +1,4 @@
-import { parseColor } from '@opentui/core'
+import { type CapturedFrame, parseColor, type RGBA } from '@opentui/core'
 import { testRender } from '@opentui/react/test-utils'
 import { describe, expect, it } from 'bun:test'
 import React, { act } from 'react'
@@ -29,9 +29,39 @@ await grammarsReady()
 
 const WIDTH = 80
 
+const SLAB_ROWS = 12
+
 const TICK = /^[━─] /
 
 type Setup = Awaited<ReturnType<typeof testRender>>
+
+type ScrollerLike = {
+  scrollTop: number
+  scrollHeight: number
+  viewport: { y: number; height: number }
+  content: { getChildren: () => readonly { id: string; y: number }[] }
+  scrollTo: (offset: number) => void
+}
+
+const isScroller = (node: unknown): node is ScrollerLike =>
+  typeof node === 'object' &&
+  node !== null &&
+  'scrollTo' in node &&
+  'content' in node &&
+  'scrollHeight' in node
+
+function findScroller(node: unknown): ScrollerLike {
+  if (isScroller(node)) return node
+  const children = (node as { getChildren?: () => readonly unknown[] }).getChildren?.() ?? []
+  for (const child of children) {
+    try {
+      return findScroller(child)
+    } catch {
+      // not under this branch
+    }
+  }
+  throw new Error('the transcript scrollbox never mounted')
+}
 
 const mount = async (node: React.ReactNode): Promise<Setup> => {
   const setup = await testRender(
@@ -65,8 +95,31 @@ const WINDOWED = deriveTranscript({
   signals: [],
 })
 
+const LONG_ASK = Array.from(
+  { length: 30 },
+  (_, index) => `sentence ${index + 1} of the message that has to be cut`,
+).join(' ')
+
+const LONG_ASKED = deriveTranscript({
+  events: clocked([
+    { draft: { type: 'user-said' as const, text: LONG_ASK }, at: AT },
+    { draft: said('a short reply'), at: AT },
+    { draft: { type: 'user-said' as const, text: 'a second message' }, at: AT },
+    { draft: said('another reply'), at: AT },
+  ]),
+  signals: [],
+})
+
 const tickRows = (frame: string): number[] =>
   frame.split('\n').flatMap((row, index) => (TICK.test(row) ? [index] : []))
+
+const brightness = (colour: RGBA): number => {
+  const [red, green, blue] = colour.toInts()
+  return red + green + blue
+}
+
+const tickSpans = (setup: Setup): CapturedFrame['lines'][number]['spans'] =>
+  setup.captureSpans().lines.flatMap((line) => line.spans.filter((span) => TICK.test(span.text)))
 
 const firstRows = (frame: string, count: number): string =>
   frame.split('\n').slice(0, count).join('\n')
@@ -90,23 +143,59 @@ describe('the transcript rail', () => {
     }
   }, 60_000)
 
-  it('paints the messages on screen bright and the rest dim', async () => {
+  it('lights the message it jumps to and fades the ones further away', async () => {
     const setup = await mountRailed()
 
     try {
       await step(setup, EPromptStep.Previous)
-      const spans = setup
-        .captureSpans()
-        .lines.flatMap((line) =>
-          line.spans.filter((span) => span.text.includes('━') || span.text.includes('─')),
-        )
-      const onScreen = spans.filter((span) => span.text.includes('━'))
-      const offScreen = spans.filter((span) => span.text.includes('─'))
+      const ticks = tickSpans(setup)
+      expect(ticks).toHaveLength(3)
 
-      expect(onScreen.length).toBeGreaterThan(0)
-      expect(offScreen.length).toBeGreaterThan(0)
-      expect(onScreen.every((span) => span.fg.equals(parseColor(theme.accent)))).toBe(true)
-      expect(offScreen.every((span) => span.fg.equals(parseColor(theme.dim)))).toBe(true)
+      const [away, beside, landed] = ticks
+      expect(landed?.fg.equals(parseColor(theme.accent))).toBe(true)
+      expect(away?.fg.equals(parseColor(theme.dim))).toBe(true)
+      expect(brightness(beside?.fg ?? parseColor(theme.dim))).toBeGreaterThan(
+        brightness(parseColor(theme.dim)),
+      )
+      expect(brightness(beside?.fg ?? parseColor(theme.accent))).toBeLessThan(
+        brightness(parseColor(theme.accent)),
+      )
+      expect(landed?.text.startsWith('━')).toBe(true)
+      expect(beside?.text.startsWith('─')).toBe(true)
+    } finally {
+      await teardown(setup)
+    }
+  }, 60_000)
+
+  it('lights both messages either side of the middle of a long reply', async () => {
+    const setup = await mountRailed()
+
+    try {
+      const scroller = findScroller(setup.renderer.root)
+      const reply = scroller.content.getChildren().find((child) => child.id === 'a1')
+      expect(reply).toBeDefined()
+      const start = scroller.scrollTop + (reply?.y ?? 0) - scroller.viewport.y
+
+      await act(async () => {
+        scroller.scrollTo(start + 40 - Math.round(scroller.viewport.height / 3))
+        await setup.flush()
+      })
+      const frame = await frameWhen({
+        setup,
+        holds: (text) => text.includes('alpha line 20'),
+        describe: 'the middle of the long reply',
+      })
+      expect(frame).not.toContain(SECOND_ASK)
+
+      const dim = brightness(parseColor(theme.dim))
+      const accent = brightness(parseColor(theme.accent))
+      const [before, after] = tickSpans(setup)
+
+      for (const tick of [before, after]) {
+        expect(tick?.text.startsWith('━')).toBe(true)
+        expect(brightness(tick?.fg ?? parseColor(theme.dim))).toBeGreaterThan(dim)
+        expect(brightness(tick?.fg ?? parseColor(theme.accent))).toBeLessThan(accent)
+      }
     } finally {
       await teardown(setup)
     }
@@ -148,6 +237,46 @@ describe('the transcript rail', () => {
       await setup.flush()
 
       expect(setup.captureCharFrame()).not.toContain(FIRST_ASK)
+    } finally {
+      await teardown(setup)
+    }
+  }, 60_000)
+
+  it('shows the whole message in the preview, cut to ten rows with an ellipsis', async () => {
+    const setup = await mount(<Transcript model={LONG_ASKED} width={WIDTH} now={NOW} cwd={CWD} />)
+
+    try {
+      const [first] = tickRows(setup.captureCharFrame())
+      expect(first).toBe(0)
+
+      await act(async () => {
+        await setup.mockMouse.moveTo(0, first ?? 0)
+      })
+      await setup.flush()
+
+      const slab = firstRows(setup.captureCharFrame(), SLAB_ROWS)
+      expect(slab).toContain('sentence 1 of the message')
+      expect(slab).toContain('…')
+      expect(slab).not.toContain('sentence 30 of the message')
+    } finally {
+      await teardown(setup)
+    }
+  }, 60_000)
+
+  it('shows a short message whole in the preview', async () => {
+    const setup = await mountRailed()
+
+    try {
+      const [first] = tickRows(setup.captureCharFrame())
+
+      await act(async () => {
+        await setup.mockMouse.moveTo(0, first ?? 0)
+      })
+      await setup.flush()
+
+      const frame = setup.captureCharFrame()
+      expect(frame).toContain(FIRST_ASK)
+      expect(frame).not.toContain('…')
     } finally {
       await teardown(setup)
     }
