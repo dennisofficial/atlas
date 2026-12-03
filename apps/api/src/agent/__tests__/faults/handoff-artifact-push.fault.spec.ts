@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect } from 'bun:test'
@@ -11,8 +11,10 @@ import {
   type HandoffContext,
 } from '../../testing/handoff-suite'
 import type { HostProcess } from '../../testing/fault-rig'
+import { ARTIFACT_CALLS_FILE } from '../../testing/rig-artifacts-port'
 
 const CALL_ID = 'c1'
+const KNOBS = { plugins: true, prodPorts: true }
 
 const dispatchesOf = async (ctx: HandoffContext) =>
   (await ctx.events()).filter((row) => row.type === 'tool-dispatched' && callIdOf(row) === CALL_ID)
@@ -20,10 +22,25 @@ const dispatchesOf = async (ctx: HandoffContext) =>
 const resultsOf = async (ctx: HandoffContext) =>
   (await ctx.events()).filter((row) => row.type === 'tool-result' && callIdOf(row) === CALL_ID)
 
-const interruptedOf = (row: { event: unknown }): boolean =>
-  (row.event as { interrupted?: boolean }).interrupted === true
+const interruptedOf = (row: { event: unknown }): boolean => bodyOf(row).interrupted === true
+
+type ResultBody = {
+  output?: unknown
+  error?: { message: string } | undefined
+  interrupted?: boolean
+}
+
+const bodyOf = (row: { event: unknown }): ResultBody => row.event as ResultBody
 
 const folderOf = (ctx: HandoffContext): string => join(ctx.workspace, 'artifacts', 'demo')
+
+const callsOf = (ctx: HandoffContext, prefix: string): readonly string[] => {
+  const path = join(ctx.workspace, ARTIFACT_CALLS_FILE)
+  if (!existsSync(path)) return []
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith(prefix))
+}
 
 const buildCommandOf = (ctx: HandoffContext): string => {
   const runs = ctx.path('runs')
@@ -34,7 +51,7 @@ const buildCommandOf = (ctx: HandoffContext): string => {
 describeHandoff({
   name: 'an artifact push that builds in the pod',
   prompt: 'push the artifact',
-  knobs: { plugins: true },
+  knobs: KNOBS,
 
   async start(ctx): Promise<HostProcess> {
     const folder = folderOf(ctx)
@@ -49,7 +66,7 @@ describeHandoff({
       label: 'host-a',
       daemonUrl: ctx.daemon.url,
       workspace: ctx.workspace,
-      knobs: { plugins: true },
+      knobs: KNOBS,
       scripts: {
         [ctx.sessionId]: [
           {
@@ -72,6 +89,7 @@ describeHandoff({
     expect(await dispatchesOf(ctx)).toHaveLength(1)
     expect(await resultsOf(ctx)).toHaveLength(0)
     expect(ctx.runCount('runs')).toBe(1)
+    expect(callsOf(ctx, 'commit:')).toHaveLength(0)
   },
 
   async release(ctx) {
@@ -83,8 +101,14 @@ describeHandoff({
       what: 'the push to report its end',
       check: async () => (await resultsOf(ctx)).length === 1,
     })
+    const results = await resultsOf(ctx)
+    expect(results).toHaveLength(1)
+    const result = bodyOf(results[0] ?? { event: {} })
+    expect(result.error).toBeUndefined()
+    expect(result.output).toMatchObject({ name: 'demo', version: 1 })
     expect(await dispatchesOf(ctx)).toHaveLength(1)
-    expect(await resultsOf(ctx)).toHaveLength(1)
+    expect(callsOf(ctx, 'begin:demo')).toHaveLength(1)
+    expect(callsOf(ctx, 'commit:')).toHaveLength(1)
   },
 
   async runs(ctx) {
@@ -100,5 +124,6 @@ describeHandoff({
     expect(results.filter(interruptedOf)).toHaveLength(1)
     expect(await dispatchesOf(ctx)).toHaveLength(1)
     expect(ctx.runCount('runs')).toBe(1)
+    expect(callsOf(ctx, 'commit:')).toHaveLength(0)
   },
 })

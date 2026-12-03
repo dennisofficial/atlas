@@ -18,16 +18,11 @@ const STORAGE_ROOT = '/_atlas/storage'
 
 type StorageTarget = { kind: 'list' } | { kind: 'key'; key: string } | { kind: 'script' }
 
-export function storageTargetOf(pathname: string): StorageTarget | null {
-  if (pathname === STORAGE_SCRIPT_PATH) return { kind: 'script' }
-  if (pathname === STORAGE_ROOT || pathname === `${STORAGE_ROOT}/`) return { kind: 'list' }
-  const prefix = `${STORAGE_ROOT}/`
-  if (!pathname.startsWith(prefix)) return null
-  try {
-    return { kind: 'key', key: decodeURIComponent(pathname.slice(prefix.length)) }
-  } catch {
-    return null
-  }
+export function storageTargetOf(url: URL): StorageTarget | null {
+  if (url.pathname === STORAGE_SCRIPT_PATH) return { kind: 'script' }
+  if (url.pathname !== STORAGE_ROOT && url.pathname !== `${STORAGE_ROOT}/`) return null
+  const key = url.searchParams.get('key')
+  return key === null ? { kind: 'list' } : { kind: 'key', key }
 }
 
 const jsonResponse = ({
@@ -178,7 +173,7 @@ export async function handleStorageRequest({
   subdomain: string
   bucket: ArtifactBucket
 }): Promise<Response | null> {
-  const target = storageTargetOf(new URL(request.url).pathname)
+  const target = storageTargetOf(new URL(request.url))
   if (target === null) return null
   if (target.kind === 'script') return storageScriptResponse({ request })
 

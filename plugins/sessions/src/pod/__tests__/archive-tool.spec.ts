@@ -11,6 +11,7 @@ import {
   EMPTY_MESSAGES,
   EMPTY_POD_RESOURCES,
   EMPTY_ROUTINES,
+  EMPTY_ARTIFACTS,
   EMPTY_SUBSCRIPTIONS,
   EMPTY_WORKTREES,
   UNVERSIONED_SETTINGS,
@@ -59,6 +60,7 @@ const ctxOf = (sessions: PodSessions): PluginPodContext => ({
     mcp: EMPTY_MCP_CONTROL,
     routines: EMPTY_ROUTINES,
     subscriptions: EMPTY_SUBSCRIPTIONS,
+    artifacts: EMPTY_ARTIFACTS,
     gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
     memory: {
       list: async () => ({ project: null, group: null, memories: [] }),

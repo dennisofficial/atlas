@@ -37,15 +37,33 @@ describe('artifact_create', () => {
     expect(harness.artifacts.uploads.size).toBe(1)
   })
 
-  it('refuses a folder that already holds work', async () => {
-    const harness = createRig()
-    writeFile({ fs: harness.fs, path: `${FOLDER}/index.html`, content: '<html></html>' })
+  it('keeps the index.html that the folder already holds', async () => {
+    const harness = createRig({ artifacts: fakeArtifacts({ existing: ['demo'] }) })
+    writeFile({ fs: harness.fs, path: `${FOLDER}/index.html`, content: '<html>mine</html>' })
 
     const outcome = await invoke({ rig: harness, name: 'artifact_create', input: { name: 'demo' } })
 
-    expect(outcome.ok).toBe(false)
-    expect(textOf(outcome)).toContain('already holds files')
-    expect(harness.artifacts.calls).not.toContain('create:demo')
+    expect(outcome.ok).toBe(true)
+    expect(decoded(harness.fs.readBytes({ path: `${FOLDER}/index.html` }))).toBe(
+      '<html>mine</html>',
+    )
+    expect(harness.artifacts.calls).toContain('create:demo')
+    expect(harness.artifacts.commits).toHaveLength(1)
+  })
+
+  it('writes the starter beside the files the folder already holds', async () => {
+    const harness = createRig()
+    writeFile({ fs: harness.fs, path: `${FOLDER}/other.html`, content: '<html>other</html>' })
+
+    const outcome = await invoke({ rig: harness, name: 'artifact_create', input: { name: 'demo' } })
+
+    expect(outcome.ok).toBe(true)
+    expect(decoded(harness.fs.readBytes({ path: `${FOLDER}/other.html` }))).toBe(
+      '<html>other</html>',
+    )
+    expect(decoded(harness.fs.readBytes({ path: `${FOLDER}/index.html` }))).toContain(
+      '<title>demo</title>',
+    )
   })
 })
 
@@ -102,6 +120,35 @@ describe('artifact_push', () => {
     expect(textOf(outcome)).toContain('1 built files')
   })
 
+  it('gives every build step the spec timeout, so a replay finds the same step', async () => {
+    const harness = createRig({
+      artifacts: fakeArtifacts({ existing: ['demo'] }),
+      commands: {
+        'bun install': { exitCode: 0, output: 'installed\n' },
+        'bun run build': {
+          exitCode: 0,
+          output: 'built\n',
+          files: { 'dist/index.html': '<html>built</html>' },
+        },
+      },
+    })
+    writeFile({
+      fs: harness.fs,
+      path: `${FOLDER}/artifact.json`,
+      content: JSON.stringify({
+        build: { install: 'bun install', cmd: 'bun run build', outDir: 'dist', timeoutSec: 45 },
+      }),
+    })
+    writeFile({ fs: harness.fs, path: `${FOLDER}/main.ts`, content: 'export const a = 1' })
+
+    await invoke({ rig: harness, name: 'artifact_push', input: { name: 'demo' } })
+
+    const timeouts = harness.calls.flatMap((call) =>
+      call.op === 'exec' && call.timeoutMs !== undefined ? [call.timeoutMs] : [],
+    )
+    expect(timeouts).toEqual([45_000, 45_000])
+  })
+
   it('pushes nothing when the build fails, and returns the log', async () => {
     const harness = createRig({
       artifacts: fakeArtifacts({ existing: ['demo'] }),
@@ -120,6 +167,19 @@ describe('artifact_push', () => {
     expect(textOf(outcome)).toContain('failed with exit code 1')
     expect(textOf(outcome)).toContain('boom')
     expect(harness.artifacts.calls).not.toContain('begin:demo')
+    expect(harness.artifacts.commits).toHaveLength(0)
+  })
+
+  it('reports a daemon restart as an interrupted call, not a failed tool', async () => {
+    const harness = createRig({
+      artifacts: fakeArtifacts({ existing: ['demo'] }),
+      interrupted: ['digestFile'],
+    })
+    writeFile({ fs: harness.fs, path: `${FOLDER}/index.html`, content: '<html></html>' })
+
+    await expect(
+      invoke({ rig: harness, name: 'artifact_push', input: { name: 'demo' } }),
+    ).rejects.toThrow('interrupted by a daemon restart')
     expect(harness.artifacts.commits).toHaveLength(0)
   })
 

@@ -112,18 +112,16 @@ export function ArtifactDataEditor({
   })
   const [state, dispatch] = useReducer(dataEditorReducer, initialDataEditorState)
   const [deleting, setDeleting] = useState(false)
-  const loadedOnce = useRef(false)
+  const accepted = useRef<string | null>(null)
   const stored = query.state === EQueryState.Ready ? query.data.entry : null
+  const formatted = stored === null ? null : formatDataValue(stored.value)
 
   useEffect(() => {
-    if (loadedOnce.current || stored === null) return
-    loadedOnce.current = true
-    dispatch({
-      type: EDataEditorAction.Loaded,
-      key: stored.key,
-      saved: formatDataValue(stored.value),
-    })
-  }, [stored])
+    if (formatted === null || accepted.current === formatted) return
+    if (accepted.current !== null && isDirty(state)) return
+    accepted.current = formatted
+    dispatch({ type: EDataEditorAction.Loaded, key: entry.key, saved: formatted })
+  }, [formatted, state, entry.key])
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) =>
     dispatch({ type: EDataEditorAction.Edited, draft: event.target.value })
@@ -140,6 +138,7 @@ export function ArtifactDataEditor({
       dispatch({ type: EDataEditorAction.Edited, draft: formatted })
       dispatch({ type: EDataEditorAction.Saved, saved: formatted })
       toast.success('Saved')
+      query.reload()
       onSaved()
     } catch (error) {
       dispatch({

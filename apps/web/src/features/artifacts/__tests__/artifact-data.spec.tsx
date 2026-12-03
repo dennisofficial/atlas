@@ -206,6 +206,29 @@ describe('the artifact Data tab', () => {
     expect(buttonNamed('Save')?.hasAttribute('disabled')).toBe(true)
   })
 
+  it('shows the value it saved after the key is closed and opened again', async () => {
+    await mount()
+    await openDataTab()
+    await click(rowNamed('visits'))
+    await settle()
+
+    const editor = document.body.querySelector<HTMLTextAreaElement>('textarea')
+    if (editor === null) throw new Error('the value editor did not render')
+    expect(editor.value).toBe('41')
+
+    await typeInto(editor, '42')
+    await click(buttonNamed('Save'))
+    await settle()
+
+    await click(rowNamed('config'))
+    await settle()
+    await click(rowNamed('visits'))
+    await settle()
+
+    const reopened = document.body.querySelector<HTMLTextAreaElement>('textarea')
+    expect(reopened?.value).toBe('42')
+  })
+
   it('keeps save disabled and shows the parse error when the draft is not JSON', async () => {
     await mount()
     await openDataTab()

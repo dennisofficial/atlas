@@ -8,7 +8,11 @@ import { toast } from 'sonner'
 import { filteredDataEntries } from '@dltech/atlas-client/artifacts'
 import type { JsonValue } from '@dltech/atlas-core'
 import { Button } from '@dltech/atlas-ui/components/button'
-import { Input } from '@dltech/atlas-ui/components/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@dltech/atlas-ui/components/input-group'
 import type { ArtifactDataEntry } from '@dltech/atlas-wire/web'
 
 import { QueryGate } from '@/features/settings/data/shared/query-gate'
@@ -94,20 +98,21 @@ export function ArtifactData({ ref }: { ref: string }) {
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
             <div className="flex flex-col gap-3 md:w-64 md:shrink-0">
               <div className="flex items-center gap-1.5">
-                <div className="relative min-w-0 flex-1">
-                  <SearchIcon
-                    aria-hidden
-                    className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                  />
-                  <Input
-                    value={filter}
-                    onChange={handleFilterChange}
-                    aria-label="Filter keys"
-                    placeholder="Filter keys"
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="h-7 pl-7 text-xs"
-                  />
+                <div className="min-w-0 flex-1">
+                  <InputGroup>
+                    <InputGroupAddon>
+                      <SearchIcon />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      value={filter}
+                      onChange={handleFilterChange}
+                      aria-label="Filter keys"
+                      placeholder="Filter keys"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="text-xs"
+                    />
+                  </InputGroup>
                 </div>
                 <Button
                   size="icon-sm"

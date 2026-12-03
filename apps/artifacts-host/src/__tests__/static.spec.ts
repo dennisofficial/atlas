@@ -11,6 +11,7 @@ import {
   requestOf,
   STYLE_CSS,
   VERSION,
+  WORKER_JS,
 } from './host-fixtures'
 import { fakeBucketOf } from './fake-bucket'
 
@@ -113,6 +114,29 @@ describe('static serving', () => {
     expect(await response.text()).toBe(MISSING_HTML)
     expect(response.headers.get('etag')).toBeNull()
     expect(response.headers.get('cache-control')).toBe('no-store')
+  })
+
+  test('answers the deployment page for a worker path whose file exists', async () => {
+    const response = await staticOf({
+      path: '/_worker/main.js',
+      files: indexFile('_worker/main.js', WORKER_JS),
+    })
+
+    expect(response.status).toBe(404)
+    expect(await response.text()).toContain('does not exist on this artifact')
+  })
+
+  test('refuses a not-found file that sits under the worker folder', async () => {
+    const response = await staticOf({
+      path: '/missing.js',
+      serve: { spa: false, notFound: '_worker/main.js' },
+      files: indexFile('_worker/main.js', WORKER_JS),
+    })
+
+    expect(response.status).toBe(404)
+    const html = await response.text()
+    expect(html).toContain('does not exist on this artifact')
+    expect(html).not.toContain(WORKER_JS)
   })
 
   test('answers the deployment not-found page when nothing matches', async () => {

@@ -9,7 +9,7 @@ author reads this package first. Every plugin in `plugins/*` builds its slots wi
 - The pod tier: the pod context, the pod slot, its capabilities and pod resources; the control and
   client tier slot types.
 - The capability types: crew, messages, classifier, analytics, sessions, worktrees, routines,
-  subscriptions and MCP control, each with an `EMPTY_*` default.
+  subscriptions, artifacts and MCP control, each with an `EMPTY_*` default.
 
 ## Does not own
 
@@ -105,7 +105,7 @@ read `ctx.events()` after it resolved. `ctx.events()` throws `LogNotHydratedErro
 `ctx.messages` is a `PodMessages`: `send({to, text, files?})` delivers a message, and `files` names
 sandbox paths the host uploads before delivery so the receiver keeps them after the sender is gone.
 `ctx.control` is a `PodControl`: `exposePort({port})`, `settingsVersions()`, `memory`,
-`gateway` (`apiKey()`, `imageModel()`), `mcp`, `routines`, `subscriptions`.
+`gateway` (`apiKey()`, `imageModel()`), `mcp`, `routines`, `artifacts`, `subscriptions`.
 
 `ctx.subAgent` is present only for a sub-agent: `agentId` identifies it, and `appendToParent(drafts)` records bookkeeping on the main thread without a notice.
 
@@ -117,7 +117,8 @@ runtime release calls `dispose()`, which removes subscriptions and invalidates r
 read cursors and durable facts outside this scope. Without a host scope, build one with `new PodRuntimeScope(ctx)`. It serves that one context only.
 
 A handoff may run a tool body again, so a port that changes something names it first.
-`crew.spawn`, `sessions.spawn`, `messages.send`, `routines.*` and `memory.edit` key it by the step
+`crew.spawn`, `sessions.spawn`, `messages.send`, `routines.*`, `memory.edit` and every artifact
+change (`create`, `beginPublish`, `commitPublish`, `data.set`, `data.delete`) key it by the step
 key; `sessions.archive`, memory writes and deletes, `exposePort`, `subscriptions`, worktrees by
 path, `notify` by its key and a `fact-recorded` draft are keyed by address or name. `notify`
 dedupes by its key only within the last 200 inbox entries of the destination session. `mcp`,
@@ -162,6 +163,11 @@ host reloads every resource that follows that setting before the call result ret
   `begin({name, url})` starts a sign-in and answers `McpSignInBegin`: a link with an optional
   `expiresAt`, or a refusal with a `reason`. `icon({name, layer, url, serverInfo})` answers the URLs
   of the server's light and dark icons, which the API resolves and caches, or `undefined`.
+- `PodArtifacts` and `EMPTY_ARTIFACTS`: the artifact tools' port. `create({name})`,
+  `beginPublish({name, files})`, `commitPublish(commit)`, `source({name})` and `list()`, plus
+  `data` (`list`, `get`, `set`, `delete`) over the JSON store that every visitor of the page
+  shares. Its types are `PodArtifact`, `PodArtifactFile`, `PodArtifactPublish`,
+  `PodArtifactUpload`, `PodArtifactCommit`, `PodArtifactDataEntry` and `PodArtifactData`.
 - `EMPTY_*` (`EMPTY_POD`, `EMPTY_CLASSIFIER`, `EMPTY_ANALYTICS`, ...): the default a tier spreads.
 
 ## Usage

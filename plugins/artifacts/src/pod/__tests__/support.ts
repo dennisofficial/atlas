@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { toThreadId } from '@dltech/atlas-core'
+import { interruptedByRestartMessage, toThreadId } from '@dltech/atlas-core'
 import {
   EMPTY_ANALYTICS,
   EMPTY_CLASSIFIER,
@@ -39,6 +39,7 @@ export type RigOptions = {
   gitPaths?: readonly string[] | undefined
   downloads?: Record<string, string> | undefined
   commands?: Record<string, ExecAnswer> | undefined
+  interrupted?: readonly string[] | undefined
 }
 
 export type Rig = {
@@ -105,6 +106,13 @@ export const rig = (options: RigOptions = {}): Rig => {
     callOptions?: { signal?: AbortSignal; onOutput?(bytes: Uint8Array): void },
   ): Promise<CallResult> => {
     calls.push(op)
+    if (options.interrupted?.includes(op.op) === true) {
+      return {
+        status: ECallStatus.Failed,
+        op: op.op,
+        error: { code: ECallFailure.Interrupted, message: interruptedByRestartMessage(op.op) },
+      } as CallResult
+    }
     try {
       switch (op.op) {
         case 'stat':

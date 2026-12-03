@@ -72,6 +72,12 @@ describe('artifact name migration', () => {
       createdAt: '2026-12-01T00:00:04Z',
     })
     await insertArtifact({
+      id: 'u-6',
+      userId: 'u',
+      name: `${'a'.repeat(47)} b`,
+      createdAt: '2026-12-01T00:00:06Z',
+    })
+    await insertArtifact({
       id: 'v-1',
       userId: 'v',
       name: 'My App',
@@ -92,7 +98,7 @@ describe('artifact name migration', () => {
   it('rewrites every name into the slug pattern', async () => {
     const names = await namesOf('u')
     for (const name of names) expect(name).toMatch(/^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$/)
-    expect(names).toHaveLength(5)
+    expect(names).toHaveLength(6)
   })
 
   it('suffixes a name that slugged into a taken one', async () => {
@@ -110,6 +116,11 @@ describe('artifact name migration', () => {
     expect(names[4]).toHaveLength(48)
   })
 
+  it('trims the dash a truncation leaves at the end', async () => {
+    const names = await namesOf('u')
+    expect(names[5]).toBe('a'.repeat(47))
+  })
+
   it('dedupes inside one user only', async () => {
     expect(await namesOf('v')).toEqual(['my-app'])
   })
@@ -117,7 +128,7 @@ describe('artifact name migration', () => {
   it('rejects a second artifact with the same name for the same user', async () => {
     await expect(
       insertArtifact({
-        id: 'u-6',
+        id: 'u-7',
         userId: 'u',
         name: 'my-app',
         createdAt: '2026-12-02T00:00:00Z',

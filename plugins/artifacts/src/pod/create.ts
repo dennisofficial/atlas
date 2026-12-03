@@ -18,6 +18,7 @@ const description = [
   'Create a new artifact and publish its starter page at once, so its fixed URL is live when this returns.',
   'An artifact is a small public app at a fixed URL, and its files live in one folder under the artifacts root, never inside this session\u2019s repository.',
   'name is a lowercase slug of 1 to 48 letters, digits and dashes, and it is the folder name and the link, so it must be new.',
+  'The folder keeps any index.html it already holds; a starter page is written only when it has none.',
   'After this call, edit the files in the returned folder and run artifact_push with the same name. Static HTML needs nothing else.',
   'Add artifact.json only to opt in: a build block for a bundler, or runtime "worker" with worker.main under _worker/ for server code.',
   'Every page has window.atlas.storage.get/set/delete/list, a JSON store shared by every visitor; artifact_data reads or seeds it.',
@@ -63,14 +64,6 @@ export class ArtifactCreateTool extends SchemaTool<typeof createInputSchema> {
     })
     const folder = artifactFolderOf({ root, name: input.name })
 
-    const existing = await listOf({ ctx: this.ctx, path: folder, signal })
-    if (existing.ok && existing.value.length > 0) {
-      return {
-        ok: false,
-        reason: `${folder} already holds files, so nothing was created. Run artifact_pull with name ${input.name} to work on the live source, or choose another name.`,
-      }
-    }
-
     let artifact
     try {
       artifact = await this.ctx.control.artifacts.create({ name: input.name })
@@ -81,14 +74,19 @@ export class ArtifactCreateTool extends SchemaTool<typeof createInputSchema> {
     const made = await mkdirP({ ctx: this.ctx, path: folder, signal })
     if (!made.ok) return { ok: false, reason: `could not create ${folder}: ${made.reason}` }
 
-    const written = await writeTextOf({
-      ctx: this.ctx,
-      path: join(folder, 'index.html'),
-      content: starterOf(input.name),
-      signal,
-    })
-    if (!written.ok)
-      return { ok: false, reason: `could not write the starter page: ${written.reason}` }
+    const listed = await listOf({ ctx: this.ctx, path: folder, signal })
+    if (!listed.ok) return { ok: false, reason: `could not read ${folder}: ${listed.reason}` }
+
+    if (!listed.value.some((entry) => entry.name === 'index.html')) {
+      const written = await writeTextOf({
+        ctx: this.ctx,
+        path: join(folder, 'index.html'),
+        content: starterOf(input.name),
+        signal,
+      })
+      if (!written.ok)
+        return { ok: false, reason: `could not write the starter page: ${written.reason}` }
+    }
 
     const pushed = await pushArtifact({ ctx: this.ctx, folder, name: input.name, signal })
     if (!pushed.ok) {

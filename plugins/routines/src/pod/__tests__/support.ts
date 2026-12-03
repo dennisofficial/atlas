@@ -7,6 +7,7 @@ import {
   EMPTY_CLASSIFIER,
   EMPTY_MCP_CONTROL,
   EMPTY_SESSIONS,
+  EMPTY_ARTIFACTS,
   EMPTY_SUBSCRIPTIONS,
   EMPTY_WORKTREES,
   type PluginPodContext,
@@ -121,6 +122,7 @@ export const rig = (routines: PodRoutines = fakeRoutines().port) => {
       },
       routines,
       subscriptions: EMPTY_SUBSCRIPTIONS,
+      artifacts: EMPTY_ARTIFACTS,
       memory: {
         list: async () => ({ project: null, group: null, memories: [] }),
         read: async () => null,

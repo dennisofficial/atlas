@@ -10,7 +10,7 @@ const STORAGE_ROOT = '/_atlas/storage'
 
 export const STORAGE_SCRIPT = `(function () {
   var root = '${STORAGE_ROOT}'
-  var pathOf = function (key) { return root + '/' + encodeURIComponent(key) }
+  var pathOf = function (key) { return root + '?key=' + encodeURIComponent(key) }
   var messageOf = async function (response) {
     var body = null
     try { body = await response.json() } catch (error) { body = null }

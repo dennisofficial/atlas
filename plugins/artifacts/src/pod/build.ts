@@ -31,7 +31,7 @@ export const runBuild = async (args: {
   signal: AbortSignal
 }): Promise<BuildOutcome> => {
   const startedAt = Date.now()
-  const deadline = startedAt + args.build.timeoutSec * 1000
+  const stepTimeoutMs = args.build.timeoutSec * 1000
   let log = ''
 
   const settle = (failure: string): BuildOutcome => ({
@@ -44,12 +44,11 @@ export const runBuild = async (args: {
   for (const step of stepsOf(args.build)) {
     if (args.signal.aborted) return settle('the turn was interrupted during the build')
 
-    const remaining = Math.max(1, deadline - Date.now())
     const run = await execCommand({
       ctx: args.ctx,
       command: step.command,
       cwd: args.folder,
-      timeoutMs: remaining,
+      timeoutMs: stepTimeoutMs,
       signal: args.signal,
       onOutput: (bytes) => {
         log = tailOf(log + new TextDecoder().decode(bytes))

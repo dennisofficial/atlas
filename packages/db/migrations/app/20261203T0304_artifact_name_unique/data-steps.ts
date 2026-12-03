@@ -17,12 +17,15 @@ export const slugArtifactNames = rawSql({
     {
       description: slugLabel,
       sql: `UPDATE "public"."Artifact"
-SET name = left(
-  COALESCE(
-    NULLIF(trim(both '-' from regexp_replace(lower(name), '[^a-z0-9]+', '-', 'g')), ''),
-    'artifact'
+SET name = COALESCE(
+  NULLIF(
+    trim(
+      both '-'
+      from left(trim(both '-' from regexp_replace(lower(name), '[^a-z0-9]+', '-', 'g')), 48)
+    ),
+    ''
   ),
-  48
+  'artifact'
 )`,
     },
   ],
@@ -59,7 +62,9 @@ BEGIN
   LOOP
     suffix := 2;
     LOOP
-      candidate := left(duplicate.base, 48 - length('-' || suffix::text)) || '-' || suffix::text;
+      candidate :=
+        left(duplicate.base, GREATEST(48 - length('-' || suffix::text), 1))
+        || '-' || suffix::text;
       EXIT WHEN NOT EXISTS (
         SELECT 1 FROM "public"."Artifact" AS taken
         WHERE taken."userId" = duplicate."userId" AND taken.name = candidate AND taken.id <> duplicate.id

@@ -3,7 +3,6 @@ import {
   dataEditorReducer,
   draftError,
   EDataEditorAction,
-  formatDataValue,
   initialDataEditorState,
   isDirty,
   parseDataDraft,
@@ -24,6 +23,7 @@ import { FormMessage } from '../settings/form-message'
 import { HeaderAction } from '../settings/header-action'
 import { ActionRow, EActionTone, Section, StatusRows } from '../settings/settings-parts'
 import { ArtifactsScroll } from './artifacts-scroll'
+import { loadedDataDraftOf } from './artifact-data-draft'
 import { useArtifactEntry, useArtifactsClient } from './use-artifacts'
 
 export const ArtifactDataScreen = ({
@@ -52,10 +52,7 @@ export const ArtifactDataScreen = ({
     dispatch({
       type: EDataEditorAction.Loaded,
       key: dataKey,
-      saved:
-        loaded.found === null || loaded.found.value === null
-          ? ''
-          : formatDataValue(loaded.found.value),
+      saved: loadedDataDraftOf({ found: loaded.found }),
     })
   }, [loaded, dataKey])
 

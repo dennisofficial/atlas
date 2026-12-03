@@ -15,7 +15,7 @@
     "execute": [
       {
         "description": "Rewrite every artifact name into the unique-name slug: lowercase, runs of other characters to -, trimmed, 48 characters at most",
-        "sql": "UPDATE \"public\".\"Artifact\"\nSET name = left(\n  COALESCE(\n    NULLIF(trim(both '-' from regexp_replace(lower(name), '[^a-z0-9]+', '-', 'g')), ''),\n    'artifact'\n  ),\n  48\n)"
+        "sql": "UPDATE \"public\".\"Artifact\"\nSET name = COALESCE(\n  NULLIF(\n    trim(\n      both '-'\n      from left(trim(both '-' from regexp_replace(lower(name), '[^a-z0-9]+', '-', 'g')), 48)\n    ),\n    ''\n  ),\n  'artifact'\n)"
       }
     ],
     "postcheck": []
@@ -36,7 +36,7 @@
     "execute": [
       {
         "description": "Give every artifact whose slug repeats a -2, -3 suffix inside its owner, so (userId, name) is unique",
-        "sql": "DO $$\nDECLARE\n  duplicate RECORD;\n  suffix INT;\n  candidate TEXT;\nBEGIN\n  FOR duplicate IN\n    SELECT older.id, older.\"userId\", left(older.name, 48) AS base\n    FROM \"public\".\"Artifact\" AS older\n    WHERE EXISTS (\n      SELECT 1 FROM \"public\".\"Artifact\" AS before\n      WHERE before.\"userId\" = older.\"userId\"\n        AND before.name = older.name\n        AND (before.\"createdAt\", before.id) < (older.\"createdAt\", older.id)\n    )\n    ORDER BY older.\"userId\", older.\"createdAt\", older.id\n  LOOP\n    suffix := 2;\n    LOOP\n      candidate := left(duplicate.base, 48 - length('-' || suffix::text)) || '-' || suffix::text;\n      EXIT WHEN NOT EXISTS (\n        SELECT 1 FROM \"public\".\"Artifact\" AS taken\n        WHERE taken.\"userId\" = duplicate.\"userId\" AND taken.name = candidate AND taken.id <> duplicate.id\n      );\n      suffix := suffix + 1;\n    END LOOP;\n    UPDATE \"public\".\"Artifact\" SET name = candidate WHERE id = duplicate.id;\n  END LOOP;\nEND\n$$;"
+        "sql": "DO $$\nDECLARE\n  duplicate RECORD;\n  suffix INT;\n  candidate TEXT;\nBEGIN\n  FOR duplicate IN\n    SELECT older.id, older.\"userId\", left(older.name, 48) AS base\n    FROM \"public\".\"Artifact\" AS older\n    WHERE EXISTS (\n      SELECT 1 FROM \"public\".\"Artifact\" AS before\n      WHERE before.\"userId\" = older.\"userId\"\n        AND before.name = older.name\n        AND (before.\"createdAt\", before.id) < (older.\"createdAt\", older.id)\n    )\n    ORDER BY older.\"userId\", older.\"createdAt\", older.id\n  LOOP\n    suffix := 2;\n    LOOP\n      candidate :=\n        left(duplicate.base, GREATEST(48 - length('-' || suffix::text), 1))\n        || '-' || suffix::text;\n      EXIT WHEN NOT EXISTS (\n        SELECT 1 FROM \"public\".\"Artifact\" AS taken\n        WHERE taken.\"userId\" = duplicate.\"userId\" AND taken.name = candidate AND taken.id <> duplicate.id\n      );\n      suffix := suffix + 1;\n    END LOOP;\n    UPDATE \"public\".\"Artifact\" SET name = candidate WHERE id = duplicate.id;\n  END LOOP;\nEND\n$$;"
       }
     ],
     "postcheck": []

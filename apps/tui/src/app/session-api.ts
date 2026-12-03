@@ -40,7 +40,9 @@ import type {
 
 import type { ProjectChoice } from '../ui/project-prompt-model'
 import type { AuthRefusal } from './session-client'
+import { sessionAccountApiOf, type SessionAccountApi } from './session-account-api'
 import { sessionArtifactsApiOf, type SessionArtifactsApi } from './session-artifacts-api'
+import { sessionGithubApiOf, type SessionGithubApi } from './session-github-api'
 import { sessionMcpOauthApiOf, type SessionMcpOauthApi } from './session-mcp-oauth-api'
 
 export type OperatorAnswerBody = Parameters<ApiClient['operatorRequests']['answer']['mutate']>[0]
@@ -65,26 +67,24 @@ export type SettingRemoveBody = Parameters<ApiClient['settings']['remove']['muta
 export type SecretPutBody = Parameters<ApiClient['secrets']['set']['mutate']>[0]
 export type SecretNameBody = Parameters<ApiClient['secrets']['remove']['mutate']>[0]
 export type SigningKeyStatus = Awaited<ReturnType<ApiClient['sshSigningKey']['status']['query']>>
-export type GithubState = Awaited<ReturnType<ApiClient['github']['get']['query']>>
-export type GithubDeviceCodes = Awaited<ReturnType<ApiClient['github']['beginConnect']['mutate']>>
-export type GithubPollResult = Awaited<ReturnType<ApiClient['github']['pollConnect']['mutate']>>
-export type AccountRow = Awaited<ReturnType<ApiClient['accounts']['list']['query']>>[number]
-export type AccountCreateInput = Parameters<ApiClient['accounts']['create']['mutate']>[0]
-export type SetActiveAccountInput = Parameters<ApiClient['accounts']['setActive']['mutate']>[0]
-export type ActiveAccountInput = Parameters<ApiClient['accounts']['active']['query']>[0]
-export type ProviderSignInBeginInput = Parameters<ApiClient['providerSignIn']['begin']['mutate']>[0]
-export type ProviderSignInCompleteInput = Parameters<
-  ApiClient['providerSignIn']['complete']['mutate']
->[0]
-export type ProviderSignInPollInput = Parameters<ApiClient['providerSignIn']['poll']['mutate']>[0]
-export type ActiveAccount = Awaited<ReturnType<ApiClient['accounts']['active']['query']>>
-export type ProviderSignInBegin = Awaited<
-  ReturnType<ApiClient['providerSignIn']['begin']['mutate']>
->
-export type ProviderSignInPoll = Awaited<ReturnType<ApiClient['providerSignIn']['poll']['mutate']>>
 export type McpOauthServer = Awaited<
   ReturnType<ApiClient['mcpOauth']['servers']['query']>
 >['servers'][number]
+
+export type {
+  AccountCreateInput,
+  AccountRow,
+  ActiveAccount,
+  ActiveAccountInput,
+  ProviderSignInBegin,
+  ProviderSignInBeginInput,
+  ProviderSignInCompleteInput,
+  ProviderSignInPoll,
+  ProviderSignInPollInput,
+  SetActiveAccountInput,
+} from './session-account-api'
+
+export type { GithubDeviceCodes, GithubPollResult, GithubState } from './session-github-api'
 
 export type {
   ArtifactDataKeyBody,
@@ -103,7 +103,9 @@ export type {
 } from './session-mcp-oauth-api'
 
 export type SessionApi = SessionMcpOauthApi &
-  SessionArtifactsApi & {
+  SessionArtifactsApi &
+  SessionAccountApi &
+  SessionGithubApi & {
     post(input: SessionPostInput): Promise<SessionPostOutput>
     withdraw(input: SessionWithdrawInput): Promise<SessionWithdrawOutput>
     stop(input: SessionStopInput): Promise<SessionStopOutput>
@@ -145,19 +147,6 @@ export type SessionApi = SessionMcpOauthApi &
     signingKeyStatus(): Promise<SigningKeyStatus>
     registerSigningKey(input: { privateKey: string }): Promise<SigningKeyStatus>
     revokeSigningKey(): Promise<void>
-    githubState(): Promise<GithubState>
-    beginGithubRedirect(): Promise<{ url: string }>
-    beginGithubConnect(): Promise<GithubDeviceCodes>
-    pollGithubConnect(input: { deviceCode: string }): Promise<GithubPollResult>
-    disconnectGithub(): Promise<void>
-    accounts(): Promise<readonly AccountRow[]>
-    activeAccount(input: ActiveAccountInput): Promise<ActiveAccount>
-    createAccount(input: AccountCreateInput): Promise<AccountRow>
-    setActiveAccount(input: SetActiveAccountInput): Promise<void>
-    removeAccount(input: { accountId: string }): Promise<void>
-    beginProviderSignIn(input: ProviderSignInBeginInput): Promise<ProviderSignInBegin>
-    completeProviderSignIn(input: ProviderSignInCompleteInput): Promise<AccountRow>
-    pollProviderSignIn(input: ProviderSignInPollInput): Promise<ProviderSignInPoll>
     mcpServers(): Promise<readonly McpOauthServer[]>
   }
 
@@ -286,30 +275,12 @@ export const sessionApiOf = (args: {
     revokeSigningKey: async () => {
       await guarded(() => args.api.sshSigningKey.revoke.mutate())
     },
-    githubState: () => guarded(() => args.api.github.get.query()),
-    beginGithubRedirect: () => guarded(() => args.api.github.beginRedirect.mutate()),
-    beginGithubConnect: () => guarded(() => args.api.github.beginConnect.mutate()),
-    pollGithubConnect: (input) => guarded(() => args.api.github.pollConnect.mutate(input)),
-    disconnectGithub: async () => {
-      await guarded(() => args.api.github.disconnect.mutate())
-    },
-    accounts: () => guarded(() => args.api.accounts.list.query()),
-    activeAccount: (input) => guarded(() => args.api.accounts.active.query(input)),
-    createAccount: (input) => guarded(() => args.api.accounts.create.mutate(input)),
-    setActiveAccount: async (input) => {
-      await guarded(() => args.api.accounts.setActive.mutate(input))
-    },
-    removeAccount: async (input) => {
-      await guarded(() => args.api.accounts.remove.mutate(input))
-    },
-    beginProviderSignIn: (input) => guarded(() => args.api.providerSignIn.begin.mutate(input)),
-    completeProviderSignIn: (input) =>
-      guarded(() => args.api.providerSignIn.complete.mutate(input)),
-    pollProviderSignIn: (input) => guarded(() => args.api.providerSignIn.poll.mutate(input)),
     mcpServers: async () => {
       const reply = await guarded(() => args.api.mcpOauth.servers.query({}))
       return reply.servers
     },
+    ...sessionGithubApiOf({ api: args.api, guarded }),
+    ...sessionAccountApiOf({ api: args.api, guarded }),
     ...sessionMcpOauthApiOf({ api: args.api, guarded }),
     ...sessionArtifactsApiOf({ api: args.api, guarded }),
   }

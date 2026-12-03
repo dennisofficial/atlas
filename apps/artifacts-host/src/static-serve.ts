@@ -49,10 +49,13 @@ export const artifactNotFound = ({ request, host }: { request: Request; host: st
 export const deploymentNotFound = ({ request }: { request: Request }): Response =>
   htmlResponse({ request, html: deploymentNotFoundHtml(), status: 404 })
 
+const isWorkerPath = (path: string): boolean =>
+  path === WORKER_DIRECTORY || path.startsWith(`${WORKER_DIRECTORY}/`)
+
 export function workerPathRequested(pathname: string): boolean {
   const path = sanitizeRequestPath(pathname)
   if (path === null) return false
-  return path === WORKER_DIRECTORY || path.startsWith(`${WORKER_DIRECTORY}/`)
+  return isWorkerPath(path)
 }
 
 const fileHeadersOf = ({
@@ -162,15 +165,17 @@ export async function staticResponse({
   if (resolution === null) return deploymentNotFound({ request })
 
   for (const candidate of resolution.candidates) {
+    if (isWorkerPath(candidate.path)) continue
     const object = await fetchObject(candidate.key)
     if (object === null) continue
     return storedResponse({ request, candidate, object, status: 200 })
   }
 
-  if (resolution.notFound !== null) {
-    const object = await fetchObject(resolution.notFound.key)
+  const notFound = resolution.notFound
+  if (notFound !== null && !isWorkerPath(notFound.path)) {
+    const object = await fetchObject(notFound.key)
     if (object !== null) {
-      return storedResponse({ request, candidate: resolution.notFound, object, status: 404 })
+      return storedResponse({ request, candidate: notFound, object, status: 404 })
     }
   }
 

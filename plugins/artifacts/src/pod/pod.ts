@@ -1,5 +1,7 @@
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
+import { CallInterruptedError } from '@dltech/atlas-core'
 import {
+  ECallFailure,
   ECallStatus,
   type CallOp,
   type DigestFileResult,
@@ -29,7 +31,15 @@ const callDaemon = async (args: {
     ...(args.signal === undefined ? {} : { signal: args.signal }),
     ...(args.onOutput === undefined ? {} : { onOutput: args.onOutput }),
   })
-  if (result.status !== ECallStatus.Ok) return { ok: false, reason: result.error.message }
+  if (result.status !== ECallStatus.Ok) {
+    if (result.error.code === ECallFailure.Interrupted) {
+      throw new CallInterruptedError({
+        message: result.error.message,
+        modelMessage: result.error.message,
+      })
+    }
+    return { ok: false, reason: result.error.message }
+  }
   return { ok: true, value: result }
 }
 

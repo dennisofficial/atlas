@@ -113,12 +113,15 @@ Every artifact has one JSON store, public to every visitor, with no visitor iden
 
 `apps/artifacts-host` serves the store on the artifact's own origin under `/_atlas/storage`:
 
-| Request                                      | Answer                                    |
-| -------------------------------------------- | ----------------------------------------- |
-| `GET /_atlas/storage?prefix=`                | `{ entries: [{ key, size, updatedAt }] }` |
-| `GET /_atlas/storage/<key>`                  | `{ key, value, size, updatedAt }`, or 404 |
-| `PUT /_atlas/storage/<key>` with a JSON body | the written entry                         |
-| `DELETE /_atlas/storage/<key>`               | `{ deleted }`                             |
+| Request                                          | Answer                                    |
+| ------------------------------------------------ | ----------------------------------------- |
+| `GET /_atlas/storage?prefix=`                    | `{ entries: [{ key, size, updatedAt }] }` |
+| `GET /_atlas/storage?key=<key>`                  | `{ key, value, size, updatedAt }`, or 404 |
+| `PUT /_atlas/storage?key=<key>` with a JSON body | the written entry                         |
+| `DELETE /_atlas/storage?key=<key>`               | `{ deleted }`                             |
+
+The key is a query parameter, never a path segment, so every key a page may use survives the
+browser's dot-segment normalisation: `.`, `..`, `/`, spaces and unicode included.
 - **The page SDK** is served at `/_atlas/storage.js` and injected into every HTML response, static or worker, so an artifact needs no script tag. It gives `window.atlas.storage` with `get(key)`, `set(key, value)`, `delete(key)` and `list(prefix?)`.
 - **The agent** reaches the same objects with the `artifact_data` tool, which is bound to `ArtifactsPort.data` and the `artifacts.dataList`, `dataGet`, `dataSet` and `dataDelete` procedures.
 - **The clients** reach them through the same procedures from a Data tab on web, iOS and TUI.

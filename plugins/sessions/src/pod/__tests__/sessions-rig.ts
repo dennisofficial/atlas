@@ -15,6 +15,7 @@ import {
   EMPTY_CLASSIFIER,
   EMPTY_MCP_CONTROL,
   EMPTY_ROUTINES,
+  EMPTY_ARTIFACTS,
   EMPTY_SUBSCRIPTIONS,
   EMPTY_WORKTREES,
   EMPTY_POD_RESOURCES,
@@ -105,6 +106,7 @@ export const rig = (
       gateway: { apiKey: async () => undefined, imageModel: async () => undefined },
       routines: EMPTY_ROUTINES,
       subscriptions: EMPTY_SUBSCRIPTIONS,
+      artifacts: EMPTY_ARTIFACTS,
       memory: {
         list: async () => ({ project: null, group: null, memories: [] }),
         read: async () => null,

@@ -34,25 +34,29 @@ function ArtifactTabs({ data }: { data: ArtifactGetOutput }) {
   }
 
   return (
-    <Tabs value={tab} onValueChange={handleTabChange} className="group/tabs flex flex-col gap-4">
-      <div className="flex items-end border-b border-border">
-        <TabsList variant="line">
-          <TabsTrigger value={EArtifactDetailTab.Preview}>Preview</TabsTrigger>
-          <TabsTrigger value={EArtifactDetailTab.Data}>Data</TabsTrigger>
-        </TabsList>
+    <Tabs value={tab} onValueChange={handleTabChange}>
+      <div className="flex flex-col gap-4">
+        <div className="flex items-end border-b border-border">
+          <TabsList variant="line">
+            <TabsTrigger value={EArtifactDetailTab.Preview}>Preview</TabsTrigger>
+            <TabsTrigger value={EArtifactDetailTab.Data}>Data</TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value={EArtifactDetailTab.Preview}>
+          <div className="flex flex-col gap-6">
+            <ArtifactPreview
+              url={artifact.url}
+              name={artifact.name}
+              mode={EPreviewMode.Live}
+              className="aspect-[16/10] w-full"
+            />
+            <ArtifactBuildLog build={build} />
+          </div>
+        </TabsContent>
+        <TabsContent value={EArtifactDetailTab.Data}>
+          <ArtifactData ref={artifact.subdomain} />
+        </TabsContent>
       </div>
-      <TabsContent value={EArtifactDetailTab.Preview} className="flex flex-col gap-6">
-        <ArtifactPreview
-          url={artifact.url}
-          name={artifact.name}
-          mode={EPreviewMode.Live}
-          className="aspect-[16/10] w-full"
-        />
-        <ArtifactBuildLog build={build} />
-      </TabsContent>
-      <TabsContent value={EArtifactDetailTab.Data}>
-        <ArtifactData ref={artifact.subdomain} />
-      </TabsContent>
     </Tabs>
   )
 }
