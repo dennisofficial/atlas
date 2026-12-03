@@ -5,8 +5,10 @@ import { CirclePauseIcon } from 'lucide-react'
 
 import { isWaiting, type BackgroundWork } from '@dltech/atlas-client/crew'
 import { bootViewAt } from '@dltech/atlas-client/session'
+import type { PromptMark } from '@dltech/atlas-client/transcript'
 import { SandboxBoot } from '@dltech/atlas-ui/ai/sandbox-boot'
-import { Chat, ChatItem } from '@dltech/atlas-ui/ai/chat'
+import { Chat, ChatItem, type ChatRailApi } from '@dltech/atlas-ui/ai/chat'
+import { TranscriptRail } from '@dltech/atlas-ui/ai/transcript-rail'
 import { RunFailedMarker } from '@dltech/atlas-ui/ai/run-failed-marker'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@dltech/atlas-ui/components/trace'
 import type { PodStatus } from '@dltech/atlas-wire/web'
@@ -105,9 +107,11 @@ export function ThreadTranscript({
   onOpenPodSize,
   lastSentClientId,
   workHint,
+  marks = [],
 }: {
   sessionId: string
   items: readonly TranscriptRow[]
+  marks?: readonly PromptMark[]
   failureCard: RunFailureCardProps | null
   repairCard?: RepairCardProps | null
   failedLabel: string | null
@@ -136,6 +140,16 @@ export function ThreadTranscript({
     () => turnsOf({ items, working, waking, turnStartedAt }),
     [items, working, waking, turnStartedAt],
   )
+  const renderRail =
+    marks.length < 2
+      ? undefined
+      : (rail: ChatRailApi) => (
+          <TranscriptRail
+            marks={marks}
+            visibleKeys={new Set(rail.visibleIds)}
+            onJump={rail.jumpToId}
+          />
+        )
   const settledAt = useMemo(() => lastTurnEndedAt(turns), [turns])
   const boot = useMemo(() => bootTimelineOf({ turns, pod, now: 0 }), [turns, pod])
   const userName = user?.name
@@ -164,6 +178,7 @@ export function ThreadTranscript({
         jumpKey={lastSentClientId}
         fixedItemCount={fixedItemCount}
         {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
+        {...(renderRail === undefined ? {} : { renderRail })}
       >
         {sessionBoot === undefined || sessionBoot === null ? null : (
           <ChatItem key="session-boot" id="session-boot">

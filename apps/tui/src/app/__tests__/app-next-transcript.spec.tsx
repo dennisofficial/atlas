@@ -122,6 +122,47 @@ describe('opening a v2 session', () => {
     }
   })
 
+  test('offers the keys that walk the operator messages, and walks them', async () => {
+    const mounted = await open()
+
+    try {
+      const filler = Array.from({ length: 40 }, (_, line) => `line ${line} of the answer`).join(
+        '\n\n',
+      )
+      mounted.client()?.pushEvents({
+        sessionId: SESSION_ID,
+        events: mintEvents({
+          bodies: [
+            { type: 'user-said', text: 'the first question' },
+            { type: 'assistant-said', parts: [{ type: 'text', text: filler }] },
+            { type: 'user-said', text: 'the second question' },
+            { type: 'assistant-said', parts: [{ type: 'text', text: filler }] },
+          ],
+        }),
+        live: true,
+      })
+
+      const tail = await frameShowing({
+        setup: mounted.setup,
+        text: 'ctrl+↑↓ your messages',
+        within: WITHIN,
+      })
+      expect(tail).not.toContain('the first question')
+
+      mounted.setup.mockInput.pressArrow('up', { ctrl: true })
+      mounted.setup.mockInput.pressArrow('up', { ctrl: true })
+
+      const walked = await frameShowing({
+        setup: mounted.setup,
+        text: 'the first question',
+        within: WITHIN,
+      })
+      expect(walked.split('\n').slice(0, 5).join('\n')).toContain('the first question')
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
+
   test('esc returns to the list', async () => {
     const mounted = await open()
 

@@ -2,7 +2,6 @@
 
 import {
   Children,
-  isValidElement,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -22,6 +21,7 @@ import { cn } from '#lib/utils'
 
 import { readingClasses } from '../tokens'
 import { LOAD_OLDER_THRESHOLD_PX, useLoadOlder } from './chat-load-older'
+import { prependUpdateOf } from './chat-prepend'
 import { ChatSpacer } from './chat-internals/spacer'
 import { useSettleAtEnd } from './chat-internals/use-settle-at-end'
 import {
@@ -35,6 +35,9 @@ import {
   nextFollow,
   type FollowEvent,
 } from './chat-follow'
+import { useChatRail, type ChatRailApi } from './use-chat-rail'
+
+export type { ChatRailApi }
 
 export interface ChatProps {
   children: ReactNode
@@ -43,6 +46,7 @@ export interface ChatProps {
   onLoadOlder?: () => Promise<number>
   fixedItemCount?: number
   topInset?: string
+  renderRail?: (rail: ChatRailApi) => ReactNode
 }
 
 export interface ChatItemProps {
@@ -57,25 +61,6 @@ function isEditableTarget(target: EventTarget): boolean {
   )
 }
 
-const keyOf = (child: ReactNode) => (isValidElement(child) ? child.key : null)
-
-function prependUpdateOf(args: {
-  previous: ReactNode[]
-  content: ReactNode[]
-  fixedItemCount: number
-}) {
-  const { previous, content, fixedItemCount } = args
-  const firstKey = keyOf(previous[fixedItemCount])
-  const index = content.findIndex((child) => keyOf(child) === firstKey)
-  const added = index - fixedItemCount
-  const unchanged = previous.every((child, position) => {
-    const nextPosition = position < fixedItemCount ? position : position + added
-    return keyOf(child) === keyOf(content[nextPosition])
-  })
-  if (firstKey === null || added <= 0 || !unchanged) return { content, shift: false }
-  return { content: content.slice(0, previous.length + added), shift: true }
-}
-
 export function Chat({
   children,
   jumpKey,
@@ -83,6 +68,7 @@ export function Chat({
   onLoadOlder,
   fixedItemCount = 0,
   topInset,
+  renderRail,
 }: ChatProps) {
   const listRef = useRef<VListHandle>(null)
   const loadOlderIfNearTop = useLoadOlder({ onLoadOlder })
@@ -120,6 +106,13 @@ export function Chat({
     setDetached(next === EChatFollow.Detached)
   }, [])
 
+  const { rail, noteVisible } = useChatRail({
+    listRef,
+    content: update.content,
+    active: renderRail !== undefined,
+    onJumpAway: () => dispatch({ type: EFollowEvent.UserScrolledUp }),
+  })
+
   const followIfAttached = useCallback(() => {
     if (followRef.current !== EChatFollow.Attached) return
     scrollToEnd()
@@ -135,6 +128,7 @@ export function Chat({
     noteResize()
     followIfAttached()
     loadOlderIfShort()
+    noteVisible()
   }
 
   useEffect(() => {
@@ -143,6 +137,7 @@ export function Chat({
 
   useLayoutEffect(() => {
     scrollToEnd()
+    noteVisible()
   }, [])
 
   useLayoutEffect(() => {
@@ -232,6 +227,7 @@ export function Chat({
       }),
       userDriven,
     })
+    noteVisible()
   }
 
   const handleJumpClick = () => {
@@ -277,6 +273,7 @@ export function Chat({
         <ArrowDownIcon />
         <span className="sr-only">Scroll to end</span>
       </Button>
+      {renderRail === undefined ? null : renderRail(rail)}
     </div>
   )
 }

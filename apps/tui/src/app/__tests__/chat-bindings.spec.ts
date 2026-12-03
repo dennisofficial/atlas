@@ -6,13 +6,13 @@ import { chatBindings, chatPressHandled, type ChatHandlers } from '../chat-bindi
 
 type Press = KeyEvent & { prevented: boolean }
 
-const press = (args: { name: string; shift?: boolean }): Press => {
+const press = (args: { name: string; shift?: boolean; ctrl?: boolean }): Press => {
   let prevented = false
   return {
     name: args.name,
     eventType: 'press',
     shift: args.shift ?? false,
-    ctrl: false,
+    ctrl: args.ctrl ?? false,
     meta: false,
     preventDefault: () => {
       prevented = true
@@ -33,6 +33,8 @@ const handed = (args: {
     onTakeBackPending: () => false,
     onAttachImage: () => undefined,
     onEscape: () => undefined,
+    onPreviousPrompt: () => undefined,
+    onNextPrompt: () => undefined,
     ...args.handlers,
   }
   return {
@@ -68,5 +70,32 @@ describe('chatPressHandled', () => {
 
     expect(handled).toBe(false)
     expect(key.prevented).toBe(false)
+  })
+
+  test('ctrl+up and ctrl+down walk the operator messages', () => {
+    const steps: string[] = []
+    const handlers = {
+      onPreviousPrompt: () => steps.push('previous'),
+      onNextPrompt: () => steps.push('next'),
+    }
+
+    const up = press({ name: 'up', ctrl: true })
+    expect(handed({ key: up, handlers }).handled).toBe(true)
+    expect(up.prevented).toBe(true)
+
+    const down = press({ name: 'down', ctrl: true })
+    expect(handed({ key: down, handlers }).handled).toBe(true)
+    expect(down.prevented).toBe(true)
+
+    expect(steps).toEqual(['previous', 'next'])
+  })
+
+  test('leaves a plain arrow to the editor, which moves the caret', () => {
+    const steps: string[] = []
+    const key = press({ name: 'down' })
+    const { handled } = handed({ key, handlers: { onNextPrompt: () => steps.push('next') } })
+
+    expect(handled).toBe(false)
+    expect(steps).toEqual([])
   })
 })

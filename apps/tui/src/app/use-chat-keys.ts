@@ -1,7 +1,10 @@
 import type { KeyEvent } from '@opentui/core'
 import { useCallback, useMemo } from 'react'
 
+import { EPromptStep } from '@dltech/atlas-client/transcript'
+
 import { chordMatches, EKeyGroup, EKeyLayer, type KeyBinding } from '../ui/keys'
+import { stepPrompt } from '../ui/transcript-rail-store'
 import { chatBindings, chatPressHandled } from './chat-bindings'
 import type { ConnectionView } from './connection-view'
 import { dispatchPaneKey } from './pane-keys'
@@ -104,6 +107,8 @@ export function useChatKeys(args: {
         onTakeBackPending: args.handleTakeBack,
         onAttachImage: composer.handleAttachImage,
         onEscape: handleEscape,
+        onPreviousPrompt: () => stepPrompt(EPromptStep.Previous),
+        onNextPrompt: () => stepPrompt(EPromptStep.Next),
       }),
       ...extra,
     ],

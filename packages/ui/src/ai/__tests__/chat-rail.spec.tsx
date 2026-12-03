@@ -1,0 +1,103 @@
+import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { act } from 'react'
+
+import { Chat, ChatItem, type ChatRailApi } from '../chat'
+
+let previousObserver: typeof ResizeObserver
+
+class SizedResizeObserver {
+  constructor(private readonly callback: ResizeObserverCallback) {}
+  observe(target: Element) {
+    const height = target.getAttribute('data-slot') === 'chat-viewport' ? 600 : 80
+    const entry = { target, contentRect: { width: 800, height } } as ResizeObserverEntry
+    queueMicrotask(() => this.callback([entry], this as unknown as ResizeObserver))
+  }
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeAll(() => {
+  GlobalRegistrator.register()
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  previousObserver = globalThis.ResizeObserver
+  globalThis.ResizeObserver = SizedResizeObserver as unknown as typeof ResizeObserver
+  Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+    configurable: true,
+    get() {
+      return this.parentElement
+    },
+  })
+})
+
+afterAll(async () => {
+  globalThis.ResizeObserver = previousObserver
+  Reflect.deleteProperty(HTMLElement.prototype, 'offsetParent')
+  await GlobalRegistrator.unregister()
+})
+
+const mount = async () => {
+  const { createRoot } = await import('react-dom/client')
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const rails: ChatRailApi[] = []
+  await act(async () =>
+    root.render(
+      <Chat
+        renderRail={(rail) => {
+          rails.push(rail)
+          return null
+        }}
+      >
+        {Array.from({ length: 20 }, (_, id) => (
+          <ChatItem key={id} id={String(id)}>
+            message {id}
+          </ChatItem>
+        ))}
+      </Chat>,
+    ),
+  )
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  })
+  const viewport = host.querySelector<HTMLElement>('[data-slot="chat-viewport"]')
+  if (viewport === null) throw new Error('missing viewport')
+  const rail = () => rails.at(-1)
+  return {
+    viewport,
+    rail,
+    scrollTo: async (offset: number) =>
+      act(async () => {
+        viewport.scrollTop = offset
+        viewport.dispatchEvent(new Event('scroll'))
+      }),
+    done: async () => {
+      await act(async () => root.unmount())
+      host.remove()
+    },
+  }
+}
+
+describe('Chat rail', () => {
+  it('reports the item ids inside the viewport', async () => {
+    const view = await mount()
+    try {
+      await view.scrollTo(160)
+      expect(view.rail()?.visibleIds).toContain('4')
+      expect(view.rail()?.visibleIds).not.toContain('19')
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('jumps a mark to the top of the viewport', async () => {
+    const view = await mount()
+    try {
+      await act(async () => view.rail()?.jumpToId('10'))
+      expect(view.viewport.scrollTop).toBe(880)
+    } finally {
+      await view.done()
+    }
+  })
+})

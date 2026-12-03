@@ -8,6 +8,8 @@ export type ChatHandlers = {
   onTakeBackPending: () => boolean
   onAttachImage: () => void
   onEscape: () => void
+  onPreviousPrompt: () => void
+  onNextPrompt: () => void
 }
 
 const chat = (binding: Omit<KeyBinding, 'layer'>): KeyBinding => ({
@@ -46,6 +48,20 @@ export const chatBindings = (handlers: ChatHandlers): readonly KeyBinding[] => [
     describe: 'stop the turn while it runs, or go back to the list',
     group: EKeyGroup.Turn,
     run: handlers.onEscape,
+  }),
+  chat({
+    chord: 'ctrl+up',
+    hint: 'previous message',
+    describe: 'put your previous message at the top of the transcript',
+    group: EKeyGroup.Session,
+    run: handlers.onPreviousPrompt,
+  }),
+  chat({
+    chord: 'ctrl+down',
+    hint: 'next message',
+    describe: 'put your next message at the top of the transcript',
+    group: EKeyGroup.Session,
+    run: handlers.onNextPrompt,
   }),
 ]
 
