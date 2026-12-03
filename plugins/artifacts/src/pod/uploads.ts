@@ -14,11 +14,16 @@ export const uploadsOf = async (args: {
   signal: AbortSignal
 }): Promise<DaemonCall<null>> => {
   const sizes = new Map(args.entries.map((entry) => [`${entry.tree}\0${entry.path}`, entry.size]))
+  const sizeOf = (upload: { path: string; tree: ManifestTree }): number | undefined =>
+    sizes.get(`${upload.tree}\0${upload.path}`) ??
+    (args.outDir === undefined && upload.tree === 'dist'
+      ? sizes.get(`src\0${upload.path}`)
+      : undefined)
   const sent = await mapPool({
     items: args.uploads,
     concurrency: UPLOAD_CONCURRENCY,
     run: async (upload) => {
-      const size = sizes.get(`${upload.tree}\0${upload.path}`)
+      const size = sizeOf(upload)
       if (size === undefined) {
         return {
           ok: false as const,
