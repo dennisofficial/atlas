@@ -177,7 +177,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 ### Link to the Mac app
 
-- `MAC_LINK_PATH`, `jsonRpcMessageSchema`, `macServerTransportSchema`: the relay and its transport.
+- `MAC_LINK_PATH`, `MAC_LINK_PROTOCOL_VERSION`, `jsonRpcMessageSchema`, `macServerTransportSchema`:
+  the relay, the version the Mac app puts in its hello frame, and its transport.
 - `macLinkPresenceKey(userId)`, `macLinkChannel(userId)`: the presence key and channel of a user.
 - `macHostFrameSchema`, `macClientFrameSchema`, `macRelayFrameSchema`: the host frames, the client
   frames, and the relay envelope that carries one frame to a peer.

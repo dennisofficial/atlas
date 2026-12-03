@@ -220,6 +220,7 @@ only what it can rebuild or drop.
 
 ```ts
 import { SessionHolder, systemTimers } from '@dltech/atlas-host'
+import { foldKeyOf } from '@dltech/atlas-core'
 
 const holder = new SessionHolder({
   presence,
@@ -228,6 +229,7 @@ const holder = new SessionHolder({
   timers: { now: () => Date.now(), ...systemTimers },
   runtimes,
   ids,
+  foldVersion: foldKeyOf({ views: [] }),
 })
 
 await holder.start()

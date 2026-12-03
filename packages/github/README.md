@@ -42,6 +42,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubFillTokens.find({ repoFullName, installationId })` gives the token for a repository. It is
   the App installation token when there is one, else the token of the hook creator or of a live
   subscriber.
+- `GithubAppInstallNoticeService` recommends the App for a repository with no App coverage and no
+  hook, once per user and repository, and `dismiss` records that answer.
 
 ### Webhooks and delivery
 

@@ -32,7 +32,7 @@ Gives a thread its sub-agents and its git worktrees. The main thread starts a su
 
 ### Start and steer a sub-agent
 
-- `CREW_TOOLS`: the tool names `agent_spawn`, `agent_stop` and `agent_list`.
+- `CREW_TOOLS` (from `/pod`): the tool names `agent_spawn`, `agent_stop` and `agent_list`.
 - `CREW_AGENT_TYPES` and `crewAgentTypeOf(name)`: the built-in agent types and a lookup by name.
 - `parseRepoAgentType({ text, fallbackName, definedIn })`: reads one `.agents/agents` file. The result holds the type, or the reason the parser refuses the type.
 - `reservationOf(name)`: says why a name is not available to a repository agent type, such as a built-in name.
@@ -73,7 +73,7 @@ The result is one extra wake, and no ending is lost. This is accepted behavior.
 
 ### Move the session into a worktree
 
-- `WORKTREE_TOOLS`: the tool names `enter_worktree`, `exit_worktree` and `worktree_list`.
+- `WORKTREE_TOOLS` (from `/pod`): the tool names `enter_worktree`, `exit_worktree` and `worktree_list`.
 
 ## Plugin contributions
 

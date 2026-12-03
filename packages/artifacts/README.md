@@ -17,8 +17,7 @@ route resolution and the file selection. The API and the serving worker agree th
 ## Does not own
 
 - The object read and write. The API and the serving worker own their storage adapters.
-- The build of an artifact, and the `artifact_push` and `artifact_pull` tools: those were v1 tools,
-  deleted with the v1 agent host, and no plugin replaced them.
+- The build of an artifact, and the `artifact_*` tools. `@dltech/atlas-plugin-artifacts` owns both.
 - The HTTP serve of a request. `apps/artifacts-host` owns that.
 - The database rows. `apps/api` owns them.
 
@@ -36,9 +35,10 @@ route resolution and the file selection. The API and the serving worker agree th
 - `parseSpec(raw)`: returns an `ArtifactSpec` or throws `ArtifactSpecError`.
 - `specHash(spec)`: returns the canonical hash of a spec.
 - `artifactSpecSchema`, `SPEC_FILE_NAME`, `ArtifactSpec`: the schema, the file name
-  `artifact.json` and the inferred type. The `build` fields are `runtime` (`node22`), `install`,
-  `cmd`, `outDir` and `timeoutSec`. `serve` has `spa: false` and an optional `notFound`. `publish`
-  has `include: []` and `exclude: []`.
+  `artifact.json` and the inferred type. `runtime` is `static` (the default) or `worker`, and a
+  worker spec needs `worker.main` under `_worker/`. The `build` fields are `runtime` (`node22`),
+  `install`, `cmd`, `outDir` and `timeoutSec`. `serve` has `spa: false` and an optional `notFound`.
+  `publish` has `include: []` and `exclude: []`.
 - `ManifestEntry`: `path`, `tree` (`'src'` or `'dist'`), `sha256`, `size` and `type`.
 
 ### Check a version
@@ -49,7 +49,9 @@ route resolution and the file selection. The API and the serving worker agree th
 - `entriesByPath(entries, tree)`: the `Map` of the path to the entry in one tree, where `tree` is
   `'src'` or `'dist'`.
 - `exceededBy(entries)`: returns `{ reason }`, or `null` when the version fits.
-- `MAX_FILES_PER_VERSION`, `MAX_BYTES_PER_VERSION`, `MAX_BYTES_PER_USER`: the limits.
+- `MAX_FILES_PER_VERSION`, `MAX_BYTES_PER_VERSION`, `MAX_BYTES_PER_USER`: the version and user
+  limits.
+- `MAX_DATA_KEY_CHARS`, `MAX_DATA_VALUE_BYTES`: the data-store limits, 200 characters and 1 MiB.
 
 ### Build storage keys
 
@@ -58,6 +60,8 @@ route resolution and the file selection. The API and the serving worker agree th
 - `routeFilePathOf`, `sourceFilePathOf`, `routePathOf`: the object key of a file and of the live
   pointer.
 - `routeVersionOfKey`, `sourceVersionOfKey`: the version inside a key, or `null`.
+- `dataPrefixOf({ id })`: the prefix of the data store. `dataPathOf({ id, key })`: the object key of
+  one entry. `dataKeyOfPath({ id, path })`: the entry key of an object path, or `null`.
 
 ### Resolve a request
 
@@ -96,8 +100,9 @@ route resolution and the file selection. The API and the serving worker agree th
 
 ### Walk a project folder (node entry point)
 
-- `selectFiles({ dir })`: the sorted relative paths that a publish sends. It uses the git index
-  when `dir` is a git repository, and the ignore files otherwise.
+- `selectFiles({ dir })`: the sorted relative paths that a publish sends, after the `publish`
+  policy of `artifact.json`. It uses the git index when `dir` is a git repository, and the ignore
+  files otherwise.
 - `walkTree({ root, filter })`: an async iterator of `WalkedFile`.
 - `hashFile(path)`: the SHA-256 hash of a file.
 - `randomToken(bytes)`: an 8-character base-36 token.

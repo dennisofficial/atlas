@@ -96,12 +96,12 @@ keeps only the named filters.
 
 ### Pod tier (`githubPod`)
 
-| Kind       | Name                                 | What it adds                                                                                                          |
-| ---------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Tool       | `subscription`                       | Subscribes the thread to a provider, unsubscribes one, or lists the subscriptions.                                    |
-| Hook       | `github-block-ci-watch` (beforeTool) | Denies a `bash` command that watches or polls CI. The refusal names the subscription that makes the wait unnecessary. |
-| Prompt     | `github.ci-feed`                     | Tells the model how a subscription delivers events, and that a one-shot read stays allowed.                           |
-| Child deny | `subscription`                       | A sub-agent cannot subscribe.                                                                                         |
+| Kind       | Name                                 | What it adds                                                                                                                 |
+| ---------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Tool       | `subscription`                       | Subscribes the thread to a provider, unsubscribes one, or lists the subscriptions.                                           |
+| Hook       | `github-block-ci-watch` (beforeTool) | Denies a `bash` command that watches or polls CI. The refusal names the subscription that makes the wait unnecessary.        |
+| Prompt     | `github.ci-feed`                     | Tells the model how a subscription delivers events, and that a one-shot read stays allowed. Applies to the main thread only. |
+| Child deny | `subscription`                       | A sub-agent cannot subscribe.                                                                                                |
 
 ### Core tier (`githubCoreSlots`)
 

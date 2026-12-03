@@ -31,7 +31,7 @@ Gives a thread named memory entries that live in Atlas Cloud, and puts the memor
 
 ### Use the tool
 
-- `MEMORY_TOOLS`: the list that holds `memory`.
+- `MEMORY_TOOLS` (from `/pod`): the list that holds `memory`.
 - `withMemoryIndex({ assembled, ctx })`: adds the index block to an assembled prompt, or adds nothing when no load of the index has been recorded yet.
 
 ## Plugin contributions

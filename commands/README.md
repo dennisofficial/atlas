@@ -53,6 +53,11 @@ command registry of every session.
 - The `rewind` spec in `nativeCommands` reads the message sequence from its text. An absent or
   non-numeric argument refuses with `REFUSAL_REWIND_NEEDS_LINE`, the sentence that points at the
   picker.
+- The handler takes an optional `scope` of `ERewindScope`. A rewind without a scope changes only
+  the chat. With `code-and-chat`, the handler restores the code from the thread's newest checkpoint
+  before the message. The `history-rewound` event then carries that checkpoint ref and the
+  backup ref. The handler refuses with `REFUSAL_NO_CODE_CHECKPOINT` when no checkpoint covers an
+  earlier message, or when the host has no main thread.
 - The `summarise` spec in `nativeCommands` reads its text too. `/summarise` with no argument targets
   everything before the last message; `/summarise <seq>` targets a named boundary. Any other
   argument refuses with `REFUSAL_SUMMARISE_ARGS`. `summariseArgs` leaves `throughSeq` optional for

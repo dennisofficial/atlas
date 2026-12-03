@@ -12,7 +12,7 @@ root. The API composes it as the `artifacts` plugin, so every session and sub-ag
   by the artifact name.
 - The push flow in the pod: list the source, apply the selection policy, build when `artifact.json`
   declares `build`, upload each file to its presigned URL and commit the version.
-- The prompt fragment that teaches the static-first flow.
+- The prompt fragment that teaches the static, build and worker ways to make an artifact.
 
 ## Does not own
 

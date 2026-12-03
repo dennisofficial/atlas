@@ -97,11 +97,21 @@ read it.
   Personal usage includes built-ins. Each inherited layer loads its own scope. A failed usage
   query must not fail a skills list.
 - `memorySummarySchema`, `memoryEntrySchema`, `memoryListSchema`: the memory rows of a list and a
-  read.- `memoryPutSchema`, `memoryEditSchema`, `memoryKeySchema`: the memory write and edit payloads. A
+  read.
+- `memoryPutSchema`, `memoryEditSchema`, `memoryKeySchema`: the memory write and edit payloads. A
   key names its `project` for a project scope or its `groupId` for a group scope, and `EMemoryScope`
   is `global`, `group` or `project`.
 - `artifactCreateInputSchema`, `artifactCreateOutputSchema`, `artifactSummarySchema`: mint an
   artifact from its unique `name`, and the summary that every artifact reply carries.
+- `artifactEntrySchema`, `artifactBeginPublishInputSchema`, `artifactBeginPublishOutputSchema`,
+  `artifactCommitPublishInputSchema`, `artifactCommitPublishOutputSchema`: a publish in two steps.
+  The begin takes the files of the artifact and answers a token, a version and the uploads that it
+  still needs. The commit stores the spec and the log, at most `ARTIFACT_LOG_MAX_CHARS` characters.
+- `artifactRouteSchema`, `artifactServeSchema`: the route that the edge serves for an artifact,
+  `static`, or `worker` with its `main` file, and the `spa` flag with its optional `notFound` file.
+- `artifactGetOutputSchema`, `artifactListOutputSchema`, `artifactSourceExportOutputSchema`,
+  `artifactUnpublishOutputSchema`: the detail with its build, the list, the source export and the
+  unpublish.
 - `artifactDataListInputSchema`, `artifactDataListOutputSchema`, `artifactDataKeyInputSchema`,
   `artifactDataGetOutputSchema`, `artifactDataSetInputSchema`, `artifactDataSetOutputSchema`,
   `artifactDataDeleteOutputSchema`, `artifactDataEntrySchema`: the JSON store of one artifact,

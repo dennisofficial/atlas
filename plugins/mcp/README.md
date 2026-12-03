@@ -43,7 +43,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 ### Talk to a server
 
 - `McpClients` and `serverIdOf({ sessionId, name })`: the connection pool that keeps one client for
-  each server.
+  each server, and opens a new client when the server's configuration or token changes.
 - `StdioClient`, `HttpClient` and `ProxyClient`: the three transports. `StdioClient` sends
   `tools/call` through the daemon's `mcp.request` op when the daemon advertises it, so the call
   survives a host handoff; the handshake and `tools/list` stay on `mcp.send`.
@@ -64,6 +64,7 @@ A sign-in card links to a browser-return start link (`/return/start/<state>`), n
 Each surface opens it with its browser-return opener and reads the result at once; the durable result
 arrives through `mcp-sign-in-resolved`. See `docs/browser-return.md`.
 - A failed card's "Try again" begins a new sign-in for the same server, exactly as its "Sign in" does, so no message reaches the agent.
+- When the operator approves a sign-in, the API posts one `mcp-sign-in-granted` event to the session, and the event wakes the agent. The model then gets one system notice that names the server.
 - `signInResolutionsOf({ sessionId, pending, rows, now })`: the `mcp-sign-in-resolved` events that the server rows settle go in `resolved`, and the sign-ins that stay open go in `outstanding`. A `connected` row gives `connected`. A `failed` row gives `failed` with its reason. A link past its `expiresAt` gives `failed` with `LINK_EXPIRED_REASON`.
 
 ### Resolve an icon
