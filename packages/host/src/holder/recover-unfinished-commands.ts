@@ -16,8 +16,11 @@ export const recoverUnfinishedCommands = async (params: {
   log?: LogPort | undefined
 }): Promise<void> => {
   const { intake, plane, sessionId, log } = params
+  const unfinished = unfinishedCommandIdsOfState(params.record.eventCache().hostState())
+  if (unfinished.length === 0) return
+  await params.record.eventCache().ready()
   const skills = intake.skillsForPass()
-  for (const inboxId of unfinishedCommandIdsOfState(params.record.eventCache().hostState())) {
+  for (const inboxId of unfinished) {
     try {
       const entry = await plane.readInboxEntry({ sessionId, inboxId })
       if (entry === undefined) continue
