@@ -24,8 +24,8 @@ const TURN_STARTED: RecordEventBody = {
   cause: ETurnCause.Input,
 }
 
-const forgetLeaseOf = (tx: ControlTx, sessionId: string): ControlTx =>
-  new Proxy(tx, {
+const forgetLeaseOf = (args: { tx: ControlTx; sessionId: string }): ControlTx =>
+  new Proxy(args.tx, {
     get(target, property) {
       if (property === 'readDigestViews') {
         return async (
@@ -34,8 +34,8 @@ const forgetLeaseOf = (tx: ControlTx, sessionId: string): ControlTx =>
           const read = await target.readDigestViews(params)
           return {
             ...read,
-            leases: read.leases.filter((lease) => lease.sessionId !== sessionId),
-            liveSessionIds: new Set([...read.liveSessionIds].filter((id) => id !== sessionId)),
+            leases: read.leases.filter((lease) => lease.sessionId !== args.sessionId),
+            liveSessionIds: new Set([...read.liveSessionIds].filter((id) => id !== args.sessionId)),
           }
         }
       }
@@ -122,7 +122,7 @@ describe('degraded session digests', () => {
   it('reads a session with no lease row as not live instead of failing the read', async () => {
     const { digestsWith } = await setup()
     const digests = await digestsWith({
-      tx: (tx) => forgetLeaseOf(tx, ABSENT),
+      tx: (tx) => forgetLeaseOf({ tx, sessionId: ABSENT }),
       rows: (rows) => rows,
     })
     const present = digests.find((digest) => digest.sessionId === PRESENT)

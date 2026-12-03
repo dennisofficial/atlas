@@ -74,7 +74,7 @@ const prStateSchema: z.ZodType<PrStateRow> = z.object({
   headBranch: z.string(),
 })
 
-const ISO_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'`
+const ISO_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'
 
 const emptyRows = (): DigestViewRows => ({
   threads: [],
@@ -145,26 +145,44 @@ export const readDigestViewsIn = async (params: {
         FROM "public"."SessionPullRequest" p
         WHERE p."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb)))
         AS "subscriptions",
-      (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'repo', g."repoFullName", 'number', g."prNumber", 'title', g."title",
-          'state', g."state", 'headSha', g."headSha", 'checksRunning', g."checksRunning",
-          'checksPassed', g."checksPassed", 'checksFailed', g."checksFailed",
-          'checksExpected', g."checksExpected", 'mergeQueued', g."mergeQueued",
-          'autoMerge', g."autoMerge", 'mergeable', g."mergeable",
-          'updatedAt', to_char(g."updatedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'closedAt', to_char(g."closedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'mergedAt', to_char(g."mergedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-          'headRepoFullName', g."headRepoFullName", 'headBranch', g."headBranch")),
-          '[]'::jsonb)::text
-        FROM "public"."GithubPrState" g
-        WHERE EXISTS (
-            SELECT 1 FROM "public"."SessionPullRequest" p
-            WHERE p."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))
-              AND p."repoFullName" = g."repoFullName" AND p."prNumber" = g."prNumber")
-          OR EXISTS (
-            SELECT 1 FROM "public"."SessionBranch" b
-            WHERE b."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))
-              AND b."headRepo" = g."headRepoFullName" AND b."branch" = g."headBranch"))
+      (SELECT coalesce(jsonb_agg(DISTINCT element), '[]'::jsonb)::text
+        FROM (
+          SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object(
+              'repo', g."repoFullName", 'number', g."prNumber", 'title', g."title",
+              'state', g."state", 'headSha', g."headSha", 'checksRunning', g."checksRunning",
+              'checksPassed', g."checksPassed", 'checksFailed', g."checksFailed",
+              'checksExpected', g."checksExpected", 'mergeQueued', g."mergeQueued",
+              'autoMerge', g."autoMerge", 'mergeable', g."mergeable",
+              'updatedAt', to_char(g."updatedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+              'closedAt', to_char(g."closedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+              'mergedAt', to_char(g."mergedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+              'headRepoFullName', g."headRepoFullName", 'headBranch', g."headBranch")),
+              '[]'::jsonb)
+            FROM "public"."GithubPrState" g
+            WHERE g."headRepoFullName" = h."headRepo" AND g."headBranch" = h."branch") AS "states"
+          FROM (SELECT DISTINCT b."headRepo", b."branch"
+                  FROM "public"."SessionBranch" b
+                  WHERE b."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))) h
+          UNION ALL
+          SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object(
+              'repo', g."repoFullName", 'number', g."prNumber", 'title', g."title",
+              'state', g."state", 'headSha', g."headSha", 'checksRunning', g."checksRunning",
+              'checksPassed', g."checksPassed", 'checksFailed', g."checksFailed",
+              'checksExpected', g."checksExpected", 'mergeQueued', g."mergeQueued",
+              'autoMerge', g."autoMerge", 'mergeable', g."mergeable",
+              'updatedAt', to_char(g."updatedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+              'closedAt', to_char(g."closedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+              'mergedAt', to_char(g."mergedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
+              'headRepoFullName', g."headRepoFullName", 'headBranch', g."headBranch")),
+              '[]'::jsonb)
+            FROM "public"."GithubPrState" g
+            WHERE g."repoFullName" = n."repoFullName" AND g."prNumber" = n."prNumber") AS "states"
+          FROM (SELECT DISTINCT lower(regexp_replace(p."repoFullName", '^github[.]com/', '', 'i'))
+                  AS "repoFullName", p."prNumber" AS "prNumber"
+                  FROM "public"."SessionPullRequest" p
+                  WHERE p."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))) n
+        ) matched
+        CROSS JOIN LATERAL jsonb_array_elements(matched."states") AS element)
         AS "prStates"`
       .returnsRow({
         threads: 'pg/text@1',
