@@ -106,7 +106,7 @@ describe('useSessionRewind dialog', () => {
     expect(view.read().dialog.pick).toMatchObject({
       toSeq: 1,
       message: { text: 'a' },
-      kills: [{ kind: 'shell', label: 'bun test', running: true }],
+      kills: [{ kind: 'shell', label: 'bun test' }],
     })
     expect(view.read().dialog.applying).toBe(false)
     await view.unmount()

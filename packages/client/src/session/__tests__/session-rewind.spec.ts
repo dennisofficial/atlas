@@ -3,6 +3,7 @@ import {
   chainEvents,
   EAgentStart,
   ERewindScope,
+  EServiceStatus,
   EShellStatus,
   toRunId,
   toThreadId,
@@ -189,7 +190,7 @@ describe('session rewind', () => {
   })
 
   describe('rewindKillsOf', () => {
-    it('names the sub-agents and shells the rewind stops, running or already done', () => {
+    it('names only the shells and services still running, never a sub-agent', () => {
       const events = eventsOf([
         said('a'),
         {
@@ -200,19 +201,13 @@ describe('session rewind', () => {
           mode: EAgentStart.Fresh,
         },
         { type: 'background-shell-started', shellId: 'shell-1', command: 'bun  test' },
-        {
-          type: 'background-shell-ended',
-          shellId: 'shell-1',
-          command: 'bun  test',
-          status: EShellStatus.Exited,
-          output: '',
-          droppedCharacters: 0,
-          remainingCharacters: 0,
-        },
+        { type: 'service-started', serviceId: 'svc-1', command: 'bun run dev', name: 'dev server' },
+        { type: 'service-started', serviceId: 'svc-2', command: 'bun run api' },
       ])
       expect(rewindKillsOf({ events, toSeq: 1 })).toEqual([
-        { kind: 'agent', label: 'explore "find callers"', running: true },
-        { kind: 'shell', label: 'bun test', running: false },
+        { kind: 'shell', label: 'bun test' },
+        { kind: 'service', label: 'dev server' },
+        { kind: 'service', label: 'bun run api' },
       ])
     })
 
@@ -228,9 +223,34 @@ describe('session rewind', () => {
         },
       ])
       expect(rewindKillsOf({ events, toSeq: 1 })).toEqual([
-        { kind: 'shell', label: 'bun test', running: true },
-        { kind: 'shell', label: 'dev  server', running: true },
+        { kind: 'shell', label: 'bun test' },
+        { kind: 'shell', label: 'dev  server' },
       ])
+    })
+
+    it('leaves out a shell or service that has already ended', () => {
+      const events = eventsOf([
+        said('a'),
+        { type: 'background-shell-started', shellId: 'shell-1', command: 'bun test' },
+        {
+          type: 'background-shell-ended',
+          shellId: 'shell-1',
+          command: 'bun test',
+          status: EShellStatus.Exited,
+          output: '',
+          droppedCharacters: 0,
+          remainingCharacters: 0,
+        },
+        { type: 'service-started', serviceId: 'svc-1', command: 'bun run dev' },
+        {
+          type: 'service-ended',
+          serviceId: 'svc-1',
+          command: 'bun run dev',
+          status: EServiceStatus.Exited,
+          tail: '',
+        },
+      ])
+      expect(rewindKillsOf({ events, toSeq: 1 })).toEqual([])
     })
 
     it('leaves out what started before the picked message', () => {

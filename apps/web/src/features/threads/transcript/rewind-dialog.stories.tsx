@@ -9,7 +9,7 @@ export default meta
 
 const noop = () => {}
 
-export const NothingToStop = {
+export const NothingRunning = {
   render: () => (
     <RewindDialog
       pick={{ toSeq: 12, kills: [] }}
@@ -26,8 +26,8 @@ export const WithRunningWork = {
       pick={{
         toSeq: 12,
         kills: [
-          { kind: 'shell', label: 'bun test --filter rewind', running: true },
-          { kind: 'agent', label: 'Audit the transcript renderer', running: false },
+          { kind: 'shell', label: 'bun test --filter rewind' },
+          { kind: 'service', label: 'web dev server' },
         ],
       }}
       applying={false}

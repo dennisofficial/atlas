@@ -1,5 +1,4 @@
 import {
-  agentLabel,
   attachmentsOf,
   EAttachmentStore,
   shellName,
@@ -16,9 +15,8 @@ export type RewindApi = {
 }
 
 export type RewindKillRow = {
-  kind: 'agent' | 'shell' | 'service'
+  kind: 'shell' | 'service'
   label: string
-  running: boolean
 }
 
 export type RewoundMessage = {
@@ -68,19 +66,6 @@ export const rewindKillsOf = (args: {
   for (const event of args.events) {
     if (event.seq <= args.toSeq) continue
     switch (event.type) {
-      case 'agent-spawned': {
-        const key = `agent:${event.agentId}`
-        seeds.set(key, {
-          kind: 'agent',
-          id: event.agentId,
-          label: agentLabel({ agentType: event.agentType, intent: event.intent }),
-        })
-        running.add(key)
-        break
-      }
-      case 'agent-ended':
-        running.delete(`agent:${event.agentId}`)
-        break
       case 'background-shell-started': {
         const key = `shell:${event.shellId}`
         seeds.set(key, { kind: 'shell', id: event.shellId, label: shellName(event) })
@@ -90,13 +75,26 @@ export const rewindKillsOf = (args: {
       case 'background-shell-ended':
         running.delete(`shell:${event.shellId}`)
         break
+      case 'service-started': {
+        const key = `service:${event.serviceId}`
+        seeds.set(key, {
+          kind: 'service',
+          id: event.serviceId,
+          label: shellName({ command: event.command, description: event.name }),
+        })
+        running.add(key)
+        break
+      }
+      case 'service-ended':
+        running.delete(`service:${event.serviceId}`)
+        break
     }
   }
-  return [...seeds.values()].map((seed) => ({
-    kind: seed.kind,
-    label: seed.label || seed.id,
-    running: running.has(`${seed.kind}:${seed.id}`),
-  }))
+  return [...seeds.values()].flatMap((seed) =>
+    running.has(`${seed.kind}:${seed.id}`)
+      ? [{ kind: seed.kind, label: seed.label || seed.id }]
+      : [],
+  )
 }
 
 export const rewindLanded = (args: { events: readonly RecordEvent[]; eventId: string }): boolean =>
