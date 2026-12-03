@@ -214,6 +214,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Nest teammates under their spawner
 
 - `nestPeers(rows)`, `PeerRow`, `PeerTreeNode`: session rows as a tree by `spawnedBy`, the same nesting on the sidebar and in `list_sessions`. A row with `nested: false`, a row with no spawner, a row whose spawner is not in the rows and a row whose spawner is archived all become a root.
+- `peerFamilyOf({ root, childrenOf })`, `peerParentOf({ roots, childrenOf, isTarget })`: every teammate below a session, depth first, each with its own parent; and the parent of one session in a forest. Any tree shape works through `childrenOf`.
 
 ### Name an MCP server
 

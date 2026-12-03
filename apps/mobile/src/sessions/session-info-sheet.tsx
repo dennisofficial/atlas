@@ -2,7 +2,7 @@ import type { SessionViewOutput } from '@dltech/atlas-protocol'
 import { sessionViewModelOf } from '@dltech/atlas-session-details'
 import { EFontWeight, ETextRole, ETextTone, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
-import { Cpu, Folder, GitBranch } from 'lucide-react-native'
+import { Cpu, Folder, GitBranch, Users } from 'lucide-react-native'
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -14,8 +14,10 @@ import { DetailsRow } from '../details/primitives/details-row'
 import { DetailsSection } from '../details/primitives/details-section'
 import { PullRequestsSection } from '../details/sections/pull-requests-section'
 import type { ISessionEntry } from './session-groups'
+import { teammateRowsOf } from './session-family-model'
 import { sessionInfoOf } from './session-info-model'
 import { StatusIcon } from './status-icon'
+import { TeammatesSection } from './teammates-section'
 
 enum EViewState {
   Loading = 'loading',
@@ -40,6 +42,7 @@ const PullRequestsBody = ({
         entries={model.entries}
         subscriptionRows={model.subscriptionRows}
         branch={model.branch}
+        detailed
       />
     )
   }
@@ -56,13 +59,22 @@ const PullRequestsBody = ({
   )
 }
 
-export const SessionInfoSheet = ({ entry }: { entry: ISessionEntry }) => {
+export const SessionInfoSheet = ({
+  entry,
+  parent,
+  onOpenSession,
+}: {
+  entry: ISessionEntry
+  parent: ISessionEntry | undefined
+  onOpenSession: (sessionId: string) => void
+}) => {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const { api } = useAuth()
   const [state, setState] = useState<EViewState>(EViewState.Loading)
   const [view, setView] = useState<SessionViewOutput | null>(null)
   const info = sessionInfoOf({ entry, now: Date.now() })
+  const teammates = useMemo(() => teammateRowsOf(entry), [entry])
 
   useEffect(() => {
     if (api === undefined) return undefined
@@ -111,8 +123,18 @@ export const SessionInfoSheet = ({ entry }: { entry: ISessionEntry }) => {
         <DetailsRow icon={Cpu} title={info.model} meta="Model" />
         <DetailsRow icon={Folder} title={info.project} meta="Project" />
         <DetailsRow icon={GitBranch} title={info.branch} meta="Branch" />
+        {parent === undefined ? null : (
+          <DetailsRow
+            icon={Users}
+            title={parent.title}
+            meta="Teammate of"
+            drillIn
+            onPress={() => onOpenSession(parent.id)}
+          />
+        )}
       </DetailsSection>
       <PullRequestsBody state={state} sessionId={entry.id} view={view} />
+      <TeammatesSection rows={teammates} onOpenSession={onOpenSession} />
     </ScrollView>
   )
 }

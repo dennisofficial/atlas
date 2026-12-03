@@ -5,7 +5,11 @@ import type { ReactNode } from 'react'
 import { Separator } from '@dltech/atlas-ui/components/separator'
 import type { PrStateWire, WireThread } from '@dltech/atlas-wire/web'
 import { relativeTime } from '@/features/settings/data/personal/relative-time'
-import { pullRequestKeyOf, type PullRequestEntry } from '@dltech/atlas-session-details'
+import {
+  pullRequestKeyOf,
+  pullRequestStatusOf,
+  type PullRequestEntry,
+} from '@dltech/atlas-session-details'
 import { isOutsideGit } from '@/features/threads/data/header-model'
 import { sessionCheckoutsOf } from '@/features/threads/data/session-checkouts'
 import { UNTITLED } from '@/features/threads/data/untitled'
@@ -70,7 +74,7 @@ function PullRequestDetails({ entries }: { entries: readonly PullRequestEntry[] 
                 From {entry.via.title ?? entry.via.threadId}
               </span>
             ) : null}
-            <span className="text-muted-foreground">{entry.state ?? 'State unknown'}</span>
+            <span className="text-muted-foreground">{pullRequestStatusOf(entry).state}</span>
             <PullRequestConflict entry={entry} />
             <PullRequestChecks entry={entry} detailed />
           </div>

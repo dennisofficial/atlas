@@ -23,6 +23,7 @@ export const DetailsRow = ({
   leading,
   title,
   meta,
+  detail,
   note,
   trailing,
   drillIn = false,
@@ -34,6 +35,7 @@ export const DetailsRow = ({
   leading?: ReactNode
   title: string
   meta?: string
+  detail?: ReactNode
   note?: string | undefined
   trailing?: ReactNode
   drillIn?: boolean
@@ -59,6 +61,7 @@ export const DetailsRow = ({
             {meta}
           </Text>
         )}
+        {detail}
         {note === undefined ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Destructive} numberOfLines={1}>
             {note}

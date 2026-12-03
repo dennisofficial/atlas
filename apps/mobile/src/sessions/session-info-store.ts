@@ -1,3 +1,4 @@
+import { peerParentOf } from '@dltech/atlas-core'
 import { useSyncExternalStore } from 'react'
 
 import type { ISessionEntry, ISessionPartition } from './session-groups'
@@ -48,10 +49,31 @@ export const findSessionEntry = ({
   return undefined
 }
 
+export const findSessionParent = ({
+  partition,
+  id,
+}: {
+  partition: ISessionPartition
+  id: string
+}): ISessionEntry | undefined =>
+  peerParentOf({
+    roots: [...partition.groups, ...partition.archived].flatMap((group) => group.sessions),
+    childrenOf: (entry) => entry.children,
+    isTarget: (entry) => entry.id === id,
+  })
+
 export const useSessionInfoEntry = (id: string): ISessionEntry | undefined => {
   const read = (): ISessionEntry | undefined => {
     const partition = snapshotOf()
     return partition === null ? undefined : findSessionEntry({ partition, id })
+  }
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+export const useSessionInfoParent = (id: string): ISessionEntry | undefined => {
+  const read = (): ISessionEntry | undefined => {
+    const partition = snapshotOf()
+    return partition === null ? undefined : findSessionParent({ partition, id })
   }
   return useSyncExternalStore(subscribe, read, read)
 }

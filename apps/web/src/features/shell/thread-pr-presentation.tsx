@@ -18,7 +18,12 @@ import {
 } from 'lucide-react'
 
 import { ChecksTally } from '@/features/threads/checks-tally'
-import { pullRequestFactsOf, type PullRequestEntry } from '@dltech/atlas-session-details'
+import {
+  ECheckCountTone,
+  pullRequestFactsOf,
+  pullRequestStatusOf,
+  type PullRequestEntry,
+} from '@dltech/atlas-session-details'
 import { PullRequestMergeMarker } from '@/features/threads/pull-request-merge-marker'
 import { latestThreadPullRequestOf } from './thread-pull-requests'
 
@@ -36,6 +41,13 @@ const TONE_CLASS: Record<EPullRequestTone, string> = {
   [EPullRequestTone.Closed]: 'text-pr-closed',
   [EPullRequestTone.Queued]: 'text-pr-queued',
   [EPullRequestTone.Unknown]: 'text-muted-foreground',
+}
+
+const CHECK_TONE_CLASS: Record<ECheckCountTone, string> = {
+  [ECheckCountTone.Muted]: 'text-muted-foreground',
+  [ECheckCountTone.Running]: 'text-warning',
+  [ECheckCountTone.Passed]: 'text-success',
+  [ECheckCountTone.Failed]: 'text-destructive',
 }
 
 const stateLabelOf = (word: EPullRequestStateWord): string => {
@@ -73,33 +85,19 @@ export function PullRequestChecks({
       </span>
     )
   }
-  const { checksRunning: running, checksPassed: passed, checksFailed: failed } = entry
-  const complete = running !== undefined && passed !== undefined && failed !== undefined
-  if (running === undefined && passed === undefined && failed === undefined)
-    return <span className="sr-only">Checks unknown</span>
-  const label = `${running ?? 'unknown'} running, ${passed ?? 'unknown'} passed, ${failed ?? 'unknown'} failed`
+  const status = pullRequestStatusOf(entry)
+  if (status.checksLabel === undefined) return <span className="sr-only">Checks unknown</span>
   return (
     <span
       role="img"
-      aria-label={label}
+      aria-label={status.checksLabel}
       className="inline-flex flex-wrap items-center gap-1.5 font-mono tabular-nums"
     >
-      {running !== undefined ? (
-        <span className={running > 0 ? 'text-warning' : 'text-muted-foreground'}>
-          {running} running
+      {status.checks.map((part) => (
+        <span key={part.text} className={CHECK_TONE_CLASS[part.tone]}>
+          {part.text}
         </span>
-      ) : null}
-      {passed !== undefined ? (
-        <span className={complete && passed > 0 ? 'text-success' : 'text-muted-foreground'}>
-          {passed} passed
-        </span>
-      ) : null}
-      {failed !== undefined ? (
-        <span className={failed > 0 ? 'text-destructive' : 'text-muted-foreground'}>
-          {failed} failed
-        </span>
-      ) : null}
-      {!complete ? <span className="text-muted-foreground">Checks incomplete</span> : null}
+      ))}
     </span>
   )
 }
