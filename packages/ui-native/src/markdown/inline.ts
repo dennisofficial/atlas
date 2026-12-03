@@ -10,7 +10,6 @@ export enum EMdSpan {
   Strike = 'strike',
   Link = 'link',
   Image = 'image',
-  Math = 'math',
 }
 
 export type MdSpan =
@@ -21,7 +20,6 @@ export type MdSpan =
   | { type: EMdSpan.Strike; children: MdSpan[] }
   | { type: EMdSpan.Link; href: string; captured?: true; children: MdSpan[] }
   | { type: EMdSpan.Image; source: string; alt: string }
-  | { type: EMdSpan.Math; value: string }
 
 export type { DefinitionMap } from './destination'
 
@@ -41,7 +39,7 @@ interface IInlineArgs {
   isCaptured: SourcePredicate | undefined
 }
 
-const ESCAPABLE = '\\`*_{}[]()#+-.!|~>$'
+const ESCAPABLE = '\\`*_{}[]()#+-.!|~>'
 const DELIMITERS = '`*_~'
 const MAX_EMPHASIS_DEPTH = 2
 const EMPTY_DEFINITIONS: DefinitionMap = new Map()
@@ -71,23 +69,6 @@ const tryCode = ({ text, index }: IInlineArgs): IInline | null => {
       return value === '' ? null : { spans: [{ type: EMdSpan.Code, value }], next: cursor + run }
     }
     cursor += run
-  }
-  return null
-}
-
-const tryMath = ({ text, index }: IInlineArgs): IInline | null => {
-  if (text.charAt(index) !== '$' || text.charAt(index + 1) !== '$') return null
-  let cursor = index + 2
-  while (cursor < text.length) {
-    if (text.charAt(cursor) === '\\') {
-      cursor += 2
-      continue
-    }
-    if (text.charAt(cursor) === '$' && text.charAt(cursor + 1) === '$') {
-      const value = text.slice(index + 2, cursor).trim()
-      return value === '' ? null : { spans: [{ type: EMdSpan.Math, value }], next: cursor + 2 }
-    }
-    cursor++
   }
   return null
 }
@@ -123,18 +104,6 @@ const findClose = ({
         isCaptured,
       })
       cursor = code ? code.next : cursor + runLength({ text, index: cursor })
-      continue
-    }
-    if (current === '$' && text.charAt(cursor + 1) === '$') {
-      const math = tryMath({
-        text,
-        index: cursor,
-        depth: 0,
-        inLink: false,
-        definitions,
-        isCaptured,
-      })
-      cursor = math ? math.next : cursor + 2
       continue
     }
     if (current !== char) {
@@ -276,12 +245,7 @@ export const parseInline = ({
     }
     const args = { text, index, depth, inLink, definitions, isCaptured }
     const found =
-      tryImage(args) ??
-      tryMath(args) ??
-      tryCode(args) ??
-      tryLink(args) ??
-      tryAutolink(args) ??
-      tryPaired(args)
+      tryImage(args) ?? tryCode(args) ?? tryLink(args) ?? tryAutolink(args) ?? tryPaired(args)
     if (found) {
       found.spans.forEach(push)
       index = found.next

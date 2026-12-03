@@ -1,4 +1,4 @@
-import { FENCE, MATH_OPEN, closesFence, closesMath, extractDefinitions } from './definitions'
+import { FENCE, closesFence, extractDefinitions } from './definitions'
 import { type MdSpan, type SourcePredicate } from './inline'
 import { EMdBlock, type IMdListItem, type MdBlock } from './md-block'
 import {
@@ -39,24 +39,6 @@ const readFence = ({ lines, start }: IReadArgs): IRead | null => {
       ? { type: EMdBlock.Code, value, closed }
       : { type: EMdBlock.Code, language, value, closed }
   return { block, next: index + 1 }
-}
-
-const readMath = ({ lines, start }: IReadArgs): IRead | null => {
-  const line = lineGetter(lines)
-  const open = MATH_OPEN.exec(line(start))
-  if (!open) return null
-  const fence = open[1] ?? '$$'
-  const body: string[] = []
-  let index = start + 1
-  while (index < lines.length) {
-    if (closesMath({ line: line(index), fence })) {
-      const value = body.join('\n').trim()
-      return value === '' ? null : { block: { type: EMdBlock.Math, value }, next: index + 1 }
-    }
-    body.push(line(index))
-    index++
-  }
-  return null
 }
 
 const readHeading = (args: IReadArgs): IRead | null => {
@@ -201,7 +183,6 @@ const startsBlock = ({ lines, index }: { lines: string[]; index: number }) => {
   const interruptsParagraph = item !== null && (!/^\d/.test(token) || /^1[.)]$/.test(token))
   return (
     FENCE.test(current) ||
-    MATH_OPEN.test(current) ||
     HEADING.test(current) ||
     RULE.test(current) ||
     QUOTE.test(current) ||
@@ -227,7 +208,7 @@ const readParagraph = (args: IReadArgs): IRead => {
   }
 }
 
-const READERS = [readFence, readMath, readHeading, readRule, readQuote, readList, readTable]
+const READERS = [readFence, readHeading, readRule, readQuote, readList, readTable]
 
 const parseBlocks = ({ lines, depth, breaks, definitions, isCaptured }: IParseArgs): MdBlock[] => {
   const blocks: MdBlock[] = []
