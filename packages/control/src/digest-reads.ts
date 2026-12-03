@@ -1,14 +1,14 @@
 import {
   ESessionStatus,
-  queuedSinceOfInbox,
+  initialSessionViewState,
   type PluginViewFold,
   type RecordEvent,
 } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
-import type { LeaseOps } from './lease-ops'
 import type { ControlDigestView, ControlTx } from './port'
 import { digestStatusOf, pullRequestViewOf } from './session-digest-view'
+import { usableState } from './session-view-ops'
 import { currentViewIn } from './session-view-read'
 
 export type MarkReadSnapshot = {
@@ -25,32 +25,38 @@ const WAITING = new Set<string>([
 
 export const markReadSnapshotIn = async (args: {
   tx: ControlTx
-  leases: LeaseOps
   sessionId: string
   now: string
   eventSchema?: z.ZodType<RecordEvent> | undefined
   pluginViews?: readonly PluginViewFold[] | undefined
 }): Promise<MarkReadSnapshot | undefined> => {
   const { tx, sessionId } = args
-  const facts = await tx.readMarkReadFacts(sessionId)
-  if (facts === undefined) return undefined
-  const thread = await tx.readThread(facts.mainThreadId)
+  const read = await tx.readMarkReadViews(sessionId)
+  if (read === undefined) return undefined
+  const { facts, thread } = read
   if (thread === undefined) {
     return { readSeq: facts.readSeq, lastTurnSeq: null, headSeq: 0, waiting: false }
   }
-  const state = await currentViewIn({
-    tx,
-    sessionId,
-    threadId: facts.mainThreadId,
-    eventSchema: args.eventSchema,
+  const cached = usableState({
+    view: read.view?.threadId === thread.threadId ? read.view : undefined,
     pluginViews: args.pluginViews,
   })
-  const { live } = await args.leases.currentLeaseIn({ tx, sessionId })
-  const [queued] = await tx.firstUnconsumedMessages({ sessionIds: [sessionId] })
+  const state =
+    cached !== undefined && cached.at >= thread.headSeq
+      ? cached
+      : thread.headSeq === 0
+        ? initialSessionViewState
+        : await currentViewIn({
+            tx,
+            sessionId,
+            threadId: facts.mainThreadId,
+            eventSchema: args.eventSchema,
+            pluginViews: args.pluginViews,
+          })
   const status = digestStatusOf({
     state,
-    live,
-    queuedSince: queued === undefined ? null : queuedSinceOfInbox([queued]),
+    live: read.live,
+    queuedSince: read.queuedSince,
     now: args.now,
   })
   return {

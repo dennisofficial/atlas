@@ -35,6 +35,7 @@ import {
   type SessionDigestPage,
   type SessionBucketCountParams,
   type MarkReadFacts,
+  type MarkReadViews,
   type SessionBucketCounts,
   type InsertRoutineRunParams,
   type RoutineRow,
@@ -303,6 +304,22 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
       mainThreadId: row.mainThreadId,
       readSeq: row.readSeq ?? null,
       lastTurnSeq: lastTurnOf({ state: this.state, threadId: row.mainThreadId })?.seq ?? null,
+    }
+  }
+
+  async readMarkReadViews(sessionId: string): Promise<MarkReadViews | undefined> {
+    const facts = await this.readMarkReadFacts(sessionId)
+    if (facts === undefined) return undefined
+    const read = await this.readDigestViews({
+      sessionIds: [sessionId],
+      threadIds: [facts.mainThreadId],
+    })
+    return {
+      facts,
+      thread: read.threads[0],
+      view: read.views[0],
+      live: read.liveSessionIds.has(sessionId),
+      queuedSince: read.queuedSince.get(sessionId) ?? null,
     }
   }
 

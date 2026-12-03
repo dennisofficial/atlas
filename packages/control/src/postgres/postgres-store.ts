@@ -62,6 +62,7 @@ import {
   type EndTerminalParams,
   type TerminalEndedReason,
   type MarkReadFacts,
+  type MarkReadViews,
   type SessionBranchRow,
   type SessionPullRequestRow,
   type CheckpointWrite,
@@ -112,7 +113,7 @@ import { hostPresentIn, hostsPresentIn } from './postgres-presence'
 import { ownedProjectsIn, projectOwnerIn } from './postgres-projects'
 import { resolveSessionModelIn } from './postgres-session-model'
 import { markReadFactsIn, sessionDigestsIn } from './postgres-digests'
-import { readDigestViewsIn } from './postgres-digest-views'
+import { readDigestViewsIn, readMarkReadViewsIn } from './postgres-digest-views'
 import { sessionBucketCountsIn } from './postgres-session-buckets'
 import { podPeersPlacedIn, podSessionsPlacedIn } from './postgres-peers'
 import {
@@ -401,6 +402,10 @@ export class PostgresTx implements ControlTx {
 
   async readMarkReadFacts(sessionId: string): Promise<MarkReadFacts | undefined> {
     return markReadFactsIn({ tx: this.tx, sessionId })
+  }
+
+  async readMarkReadViews(sessionId: string): Promise<MarkReadViews | undefined> {
+    return readMarkReadViewsIn({ tx: this.tx, sessionId })
   }
 
   async countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts> {

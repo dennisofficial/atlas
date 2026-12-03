@@ -15,6 +15,15 @@ const TURN_OUTCOME = z.enum(ETurnOutcome)
 
 const TURN_ENDED_BY = z.enum(ETurnEndedBy)
 
+export const lastTurnSeqOf = (args: {
+  seq: number | null
+  outcome: string | null
+  by: string | null
+}): number | null =>
+  TURN_OUTCOME.safeParse(args.outcome).success && TURN_ENDED_BY.safeParse(args.by).success
+    ? args.seq
+    : null
+
 const notifyOf = (text: string | null): TurnNotify | undefined => {
   if (text === null) return undefined
   const parsed = turnNotifySchema.safeParse(JSON.parse(text))
@@ -224,11 +233,9 @@ export const markReadFactsIn = async (params: {
       .build(),
   )
   if (row === undefined) return undefined
-  const ended =
-    TURN_OUTCOME.safeParse(row.outcome).success && TURN_ENDED_BY.safeParse(row.by).success
   return {
     mainThreadId: row.mainThreadId,
     readSeq: row.readSeq,
-    lastTurnSeq: ended ? row.lastTurnSeq : null,
+    lastTurnSeq: lastTurnSeqOf({ seq: row.lastTurnSeq, outcome: row.outcome, by: row.by }),
   }
 }

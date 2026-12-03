@@ -1,16 +1,31 @@
-import { EInputKind, type Lease } from '@dltech/atlas-core'
+import type { Lease } from '@dltech/atlas-core'
 import type { Tx } from '@dltech/atlas-db'
-import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
 import type {
   DigestViewRows,
+  MarkReadViews,
   PrStateRow,
   SessionBranchRow,
   SessionPullRequestRow,
   SessionViewRow,
+  ThreadRow,
 } from '../port'
 import { trackedPullRequestsOf } from '../tracked-pull-requests'
+import {
+  branchesColumn,
+  leasesColumn,
+  liveSessionsColumn,
+  markReadFactsColumn,
+  prStatesColumn,
+  queuedSinceColumn,
+  scopeOfSessions,
+  subscriptionsColumn,
+  threadsOfIdsColumn,
+  threadsOfSessionsColumn,
+  viewsColumn,
+} from './postgres-digest-view-sql'
+import { lastTurnSeqOf } from './postgres-digests'
 import { toThreadRow } from './postgres-rows'
 
 const threadSchema = z.object({
@@ -74,7 +89,13 @@ const prStateSchema: z.ZodType<PrStateRow> = z.object({
   headBranch: z.string(),
 })
 
-const ISO_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'
+const factsSchema = z.object({
+  mainThreadId: z.string(),
+  readSeq: z.number().nullable(),
+  lastTurnSeq: z.number().nullable(),
+  outcome: z.string().nullable(),
+  by: z.string().nullable(),
+})
 
 const emptyRows = (): DigestViewRows => ({
   threads: [],
@@ -85,105 +106,38 @@ const emptyRows = (): DigestViewRows => ({
   pullRequests: [],
 })
 
+const threadsOf = (rows: string): ThreadRow[] =>
+  z.array(threadSchema).parse(JSON.parse(rows)).map(toThreadRow)
+
+const viewsOf = (rows: string): SessionViewRow[] => z.array(viewSchema).parse(JSON.parse(rows))
+
+const queuedOf = (rows: string): Map<string, string> =>
+  new Map(
+    z
+      .array(queuedSchema)
+      .parse(JSON.parse(rows))
+      .map((entry) => [entry.sessionId, entry.postedAt]),
+  )
+
+const liveOf = (rows: string): Set<string> => new Set(z.array(z.string()).parse(JSON.parse(rows)))
+
 export const readDigestViewsIn = async (params: {
   tx: Tx
   sessionIds: readonly string[]
   threadIds: readonly string[]
 }): Promise<DigestViewRows> => {
   if (params.sessionIds.length === 0) return emptyRows()
-  const sessions = JSON.stringify([...params.sessionIds])
-  const threads = JSON.stringify([...params.threadIds])
+  const scope = scopeOfSessions(params)
   const [row] = await params.tx.query(
     params.tx.raw.sql`SELECT
-      (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'id', t."id", 'sessionId', t."sessionId", 'headSeq', t."headSeq",
-          'headHash', t."headHash", 'visibility', t."visibility")), '[]'::jsonb)::text
-        FROM "public"."Thread" t
-        WHERE t."id" IN (SELECT jsonb_array_elements_text(${threads}::jsonb))) AS "threads",
-      (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'sessionId', v."sessionId", 'threadId', v."threadId", 'atSeq', v."atSeq",
-          'foldKey', v."foldKey", 'state', v."state")), '[]'::jsonb)::text
-        FROM "public"."SessionView" v
-        WHERE v."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))) AS "views",
-      (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'sessionId', l."sessionId", 'epoch', l."epoch", 'holderHostId', l."holderHostId",
-          'wantsHolder', l."wantsHolder", 'attempts', l."attempts",
-          'retryAfter', to_char(l."retryAfter" AT TIME ZONE 'UTC', ${ISO_FORMAT}))),
-          '[]'::jsonb)::text
-        FROM "public"."Lease" l
-        WHERE l."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))) AS "leases",
-      (SELECT coalesce(jsonb_agg(l."sessionId"), '[]'::jsonb)::text
-        FROM "public"."Lease" l
-        WHERE l."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))
-          AND l."holderHostId" IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM pg_locks
-            WHERE locktype = 'advisory' AND granted AND mode = 'ExclusiveLock'
-              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
-              AND classid = ${PG_PRESENCE_LOCK_NAMESPACE}::oid AND objid = l."holderHostId"::oid
-              AND objsubid = 2)) AS "liveSessionIds",
-      (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'sessionId', q."sessionId",
-          'postedAt', to_char(q."postedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}))), '[]'::jsonb)::text
-        FROM (
-          SELECT DISTINCT ON (i."sessionId") i."sessionId", i."postedAt"
-            FROM "public"."InboxEntry" i
-            WHERE i."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))
-              AND i."consumedSeq" IS NULL AND i."kind" = ${EInputKind.Message}
-              AND i."threadId" IS NULL
-            ORDER BY i."sessionId", i."inboxId" ASC) q) AS "queuedSince",
-      (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'sessionId', b."sessionId", 'headRepo', b."headRepo", 'branch', b."branch",
-          'firstSeenSeq', b."firstSeenSeq",
-          'firstSeenAt', to_char(b."firstSeenAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}))),
-          '[]'::jsonb)::text
-        FROM "public"."SessionBranch" b
-        WHERE b."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))) AS "branches",
-      (SELECT coalesce(jsonb_agg(jsonb_build_object(
-          'sessionId', p."sessionId", 'repo', p."repoFullName", 'number', p."prNumber")),
-          '[]'::jsonb)::text
-        FROM "public"."SessionPullRequest" p
-        WHERE p."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb)))
-        AS "subscriptions",
-      (SELECT coalesce(jsonb_agg(DISTINCT element), '[]'::jsonb)::text
-        FROM (
-          SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object(
-              'repo', g."repoFullName", 'number', g."prNumber", 'title', g."title",
-              'state', g."state", 'headSha', g."headSha", 'checksRunning', g."checksRunning",
-              'checksPassed', g."checksPassed", 'checksFailed', g."checksFailed",
-              'checksExpected', g."checksExpected", 'mergeQueued', g."mergeQueued",
-              'autoMerge', g."autoMerge", 'mergeable', g."mergeable",
-              'updatedAt', to_char(g."updatedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-              'closedAt', to_char(g."closedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-              'mergedAt', to_char(g."mergedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-              'headRepoFullName', g."headRepoFullName", 'headBranch', g."headBranch")),
-              '[]'::jsonb)
-            FROM "public"."GithubPrState" g
-            WHERE g."headRepoFullName" = h."headRepo" AND g."headBranch" = h."branch") AS "states"
-          FROM (SELECT DISTINCT b."headRepo", b."branch"
-                  FROM "public"."SessionBranch" b
-                  WHERE b."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))) h
-          UNION ALL
-          SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object(
-              'repo', g."repoFullName", 'number', g."prNumber", 'title', g."title",
-              'state', g."state", 'headSha', g."headSha", 'checksRunning', g."checksRunning",
-              'checksPassed', g."checksPassed", 'checksFailed', g."checksFailed",
-              'checksExpected', g."checksExpected", 'mergeQueued', g."mergeQueued",
-              'autoMerge', g."autoMerge", 'mergeable', g."mergeable",
-              'updatedAt', to_char(g."updatedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-              'closedAt', to_char(g."closedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-              'mergedAt', to_char(g."mergedAt" AT TIME ZONE 'UTC', ${ISO_FORMAT}),
-              'headRepoFullName', g."headRepoFullName", 'headBranch', g."headBranch")),
-              '[]'::jsonb)
-            FROM "public"."GithubPrState" g
-            WHERE g."repoFullName" = n."repoFullName" AND g."prNumber" = n."prNumber") AS "states"
-          FROM (SELECT DISTINCT lower(regexp_replace(p."repoFullName", '^github[.]com/', '', 'i'))
-                  AS "repoFullName", p."prNumber" AS "prNumber"
-                  FROM "public"."SessionPullRequest" p
-                  WHERE p."sessionId" IN (SELECT jsonb_array_elements_text(${sessions}::jsonb))) n
-        ) matched
-        CROSS JOIN LATERAL jsonb_array_elements(matched."states") AS element)
-        AS "prStates"`
+      ${threadsOfIdsColumn({ ...scope, threads: JSON.stringify([...params.threadIds]) })},
+      ${viewsColumn(scope)},
+      ${leasesColumn(scope)},
+      ${liveSessionsColumn(scope)},
+      ${queuedSinceColumn(scope)},
+      ${branchesColumn(scope)},
+      ${subscriptionsColumn(scope)},
+      ${prStatesColumn(scope)}`
       .returnsRow({
         threads: 'pg/text@1',
         views: 'pg/text@1',
@@ -201,16 +155,47 @@ export const readDigestViewsIn = async (params: {
   const subscriptions = z.array(subscriptionSchema).parse(JSON.parse(row.subscriptions))
   const prStates = z.array(prStateSchema).parse(JSON.parse(row.prStates))
   return {
-    threads: z.array(threadSchema).parse(JSON.parse(row.threads)).map(toThreadRow),
-    views: z.array(viewSchema).parse(JSON.parse(row.views)),
+    threads: threadsOf(row.threads),
+    views: viewsOf(row.views),
     leases: z.array(leaseSchema).parse(JSON.parse(row.leases)),
-    liveSessionIds: new Set(z.array(z.string()).parse(JSON.parse(row.liveSessionIds))),
-    queuedSince: new Map(
-      z
-        .array(queuedSchema)
-        .parse(JSON.parse(row.queuedSince))
-        .map((entry) => [entry.sessionId, entry.postedAt]),
-    ),
+    liveSessionIds: liveOf(row.liveSessionIds),
+    queuedSince: queuedOf(row.queuedSince),
     pullRequests: trackedPullRequestsOf({ branches, subscriptions, states: prStates }),
+  }
+}
+
+export const readMarkReadViewsIn = async (params: {
+  tx: Tx
+  sessionId: string
+}): Promise<MarkReadViews | undefined> => {
+  const scope = scopeOfSessions({ tx: params.tx, sessionIds: [params.sessionId] })
+  const [row] = await params.tx.query(
+    params.tx.raw.sql`SELECT
+      ${threadsOfSessionsColumn(scope)},
+      ${viewsColumn(scope)},
+      ${liveSessionsColumn(scope)},
+      ${queuedSinceColumn(scope)},
+      ${markReadFactsColumn({ tx: params.tx, sessionId: params.sessionId })}`
+      .returnsRow({
+        threads: 'pg/text@1',
+        views: 'pg/text@1',
+        liveSessionIds: 'pg/text@1',
+        queuedSince: 'pg/text@1',
+        facts: { codecId: 'pg/text@1', nullable: true },
+      })
+      .build(),
+  )
+  if (row === undefined || row.facts === null) return undefined
+  const facts = factsSchema.parse(JSON.parse(row.facts))
+  return {
+    facts: {
+      mainThreadId: facts.mainThreadId,
+      readSeq: facts.readSeq,
+      lastTurnSeq: lastTurnSeqOf({ seq: facts.lastTurnSeq, outcome: facts.outcome, by: facts.by }),
+    },
+    thread: threadsOf(row.threads)[0],
+    view: viewsOf(row.views)[0],
+    live: liveOf(row.liveSessionIds).has(params.sessionId),
+    queuedSince: queuedOf(row.queuedSince).get(params.sessionId) ?? null,
   }
 }
