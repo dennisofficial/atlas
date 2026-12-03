@@ -10,6 +10,7 @@ import {
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/index'
 import { useCallback, useMemo, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import { useDetailsCard } from '../../../../details/use-details-card'
@@ -19,6 +20,7 @@ import { KeyboardDock } from '../../../../layout/keyboard-dock'
 import { transcriptInsetOf } from '../../../../layout/transcript-inset'
 import { useKeyboard } from '../../../../layout/use-keyboard'
 import { GlassSurface } from '../../../../navigation/glass-surface'
+import { usesGlassHeader } from '../../../../navigation/glass-header'
 import { CommandListSheet } from '../../../../thread/composer/command-list-sheet'
 import { Composer } from '../../../../thread/composer/composer'
 import { ContextRing } from '../../../../thread/composer/context-ring'
@@ -33,6 +35,7 @@ import { SessionSkeleton } from '../../../../thread/components/session-skeleton'
 import { McpIconsProvider } from '../../../../thread/components/mcp-icons'
 import { Transcript } from '../../../../thread/components/transcript'
 import { selectedSessionStore } from '../../../../sessions/selected-session'
+import { ArchivedBanner } from '../../../../thread/session/archived-banner'
 import { SessionModelControls } from '../../../../thread/session/session-model-controls'
 import { useSessionHeaderOptions } from '../../../../thread/session/use-session-header-options'
 import { useSessionScreen } from '../../../../thread/session/use-session-screen'
@@ -52,6 +55,8 @@ export default function SessionScreen() {
   const details = useDetailsCard(id)
   const headerOptions = useSessionHeaderOptions({ header: session.header, details })
   const insets = useSafeAreaInsets()
+  const headerHeight = useHeaderHeight()
+  const archivedBannerTop = usesGlassHeader() ? headerHeight : 0
   const keyboardInset = useKeyboard().inset
   const [dockHeight, setDockHeight] = useState(0)
   const bottomInset = transcriptInsetOf({
@@ -104,6 +109,7 @@ export default function SessionScreen() {
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <Stack.Screen options={headerOptions} />
       <View style={styles.content}>
+        {session.header.archived ? <ArchivedBanner sessionId={id} top={archivedBannerTop} /> : null}
         <McpIconsProvider icons={session.mcpIcons}>
           <Transcript
             rows={session.loaded ? transcriptRows : NO_ROWS}

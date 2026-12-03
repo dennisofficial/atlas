@@ -14,6 +14,8 @@ import type {
   MediaPresignOutput,
   MediaUrlInput,
   MediaUrlOutput,
+  SessionArchiveInput,
+  SessionArchiveOutput,
   SessionChangesInput,
   SessionChangesOutput,
   SessionCommandInput,
@@ -107,6 +109,7 @@ export type SessionApi = SessionMcpOauthApi &
   SessionAccountApi &
   SessionGithubApi & {
     post(input: SessionPostInput): Promise<SessionPostOutput>
+    archive(input: SessionArchiveInput): Promise<SessionArchiveOutput>
     withdraw(input: SessionWithdrawInput): Promise<SessionWithdrawOutput>
     stop(input: SessionStopInput): Promise<SessionStopOutput>
     retry(input: SessionRetryInput): Promise<SessionRetryOutput>
@@ -171,6 +174,7 @@ export const sessionApiOf = (args: {
 
   return {
     post: (input) => guarded(() => args.api.sessions.post.mutate(input)),
+    archive: (input) => guarded(() => args.api.sessions.archive.mutate(input)),
     withdraw: (input) => guarded(() => args.api.sessions.withdraw.mutate(input)),
     stop: (input) => guarded(() => args.api.sessions.stop.mutate(input)),
     retry: (input) => guarded(() => args.api.sessions.retry.mutate(input)),

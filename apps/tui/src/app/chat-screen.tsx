@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 
 import type { SignInEntry } from '@dltech/atlas-client/transcript'
 
+import { ArchivedBanner } from '../ui/components/archived-banner'
 import { NoticeStack } from '../ui/components/notice-stack'
 import { Footer } from '../ui/components/footer'
 import { HeaderBar } from '../ui/components/header-bar'
@@ -32,6 +33,7 @@ import type { ShellsDrawer } from './use-shells-drawer'
 import type { DiffStat } from './header-model'
 import type { FooterStripControl } from './use-footer-strip'
 import type { FooterContext, FooterLayout } from '../ui/footer-layout'
+import type { SessionArchiveControl } from './use-session-archive'
 import { modelWithAttentionFailure, type RunAttentionControl } from './use-run-attention'
 import { EPodWake, type PodWake } from './use-session-wake'
 import { ComposerPane } from './composer-pane'
@@ -62,6 +64,7 @@ export function ChatScreen(props: {
   attention: RunAttentionControl
   connection: ConnectionView
   wake: PodWake
+  archive: SessionArchiveControl
   width: number
   height: number
   cwd: string
@@ -92,7 +95,7 @@ export function ChatScreen(props: {
   footerContext: FooterContext
   footerStrip: FooterStripControl
 }): React.ReactNode {
-  const { composer, transcript, attention, operator, connection, wake } = props
+  const { composer, transcript, attention, operator, connection, wake, archive } = props
   const { menu, rewind, shells, services } = props
   const registry = useMemo(() => createKeyRegistry(), [])
   const hints = controlHints({ working: props.working, wake })
@@ -119,6 +122,13 @@ export function ChatScreen(props: {
           repoRoot={props.header.repo}
           diff={props.header.diff}
         />
+        {archive.archived ? (
+          <ArchivedBanner
+            width={props.width}
+            busy={archive.busy}
+            onUnarchive={archive.handleUnarchive}
+          />
+        ) : null}
         <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} width={props.width}>
           <box
             flexDirection="column"

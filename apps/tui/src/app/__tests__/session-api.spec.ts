@@ -38,6 +38,10 @@ const clientOf = (args: { calls: Call[] }): ApiClient => {
   return {
     sessions: {
       post: { mutate: (input: unknown) => record('sessions.post', input, { inboxId: 7 }) },
+      archive: {
+        mutate: (input: unknown) =>
+          record('sessions.archive', input, { archivedAt: '2026-12-03T09:00:00.000Z' }),
+      },
       withdraw: {
         mutate: (input: unknown) => record('sessions.withdraw', input, { ok: true as const }),
       },
@@ -129,6 +133,20 @@ describe('sessionApiOf', () => {
       { route: 'sessions.post', input: { sessionId: 'session-1', text: 'hello', clientId: 'c1' } },
     ])
     expect(lost).toEqual([])
+  })
+
+  test('archives and unarchives a session through its one route', async () => {
+    const calls: Call[] = []
+    const api: SessionApi = apiOf({ calls, lost: [] })
+
+    const reply = await api.archive({ sessionId: 'session-1', archived: false })
+    await api.archive({ sessionId: 'session-1', archived: true })
+
+    expect(reply).toEqual({ archivedAt: '2026-12-03T09:00:00.000Z' })
+    expect(calls).toEqual([
+      { route: 'sessions.archive', input: { sessionId: 'session-1', archived: false } },
+      { route: 'sessions.archive', input: { sessionId: 'session-1', archived: true } },
+    ])
   })
 
   test('reports a 401 to onAuthLost and still rejects the caller', async () => {
