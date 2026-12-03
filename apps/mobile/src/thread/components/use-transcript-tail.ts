@@ -3,6 +3,7 @@ import type { FlatList } from 'react-native'
 
 import type { ThreadRow } from '../rows'
 import {
+  EScrollGesture,
   EScrollSignal,
   fillsViewport,
   FOLLOWING_TAIL,
@@ -150,6 +151,11 @@ export const useTranscriptTail = ({
     pinToTail()
   }
 
+  const handleDetachTail = () => {
+    tail.current = { following: false, gesture: EScrollGesture.None }
+    publishScrollToEnd()
+  }
+
   return {
     scrollToEndVisible,
     handleScroll,
@@ -160,5 +166,6 @@ export const useTranscriptTail = ({
     handleContentSizeChange,
     handleLayout,
     handleJumpToTail,
+    handleDetachTail,
   }
 }

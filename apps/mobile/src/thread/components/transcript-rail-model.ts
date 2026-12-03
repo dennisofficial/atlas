@@ -1,0 +1,106 @@
+import { type PromptMark, railPositionsOf } from '@dltech/atlas-client/transcript'
+
+import { EMessageAuthor, ERowKind, type ThreadRow } from '../row-types'
+
+export const RAIL_TICK_HEIGHT = 3
+export const RAIL_TICK_WIDTH = 12
+export const RAIL_TICK_SCRUB_WIDTH = 18
+export const RAIL_TICK_SCRUB_HEIGHT = 5
+export const RAIL_EDGE_INSET = 10
+export const RAIL_HIT_WIDTH = 28
+export const RAIL_HIDE_MS = 1500
+export const RAIL_VIEWPORT_PUBLISH_MS = 120
+export const RAIL_PREVIEW_WIDTH = 240
+export const RAIL_PREVIEW_HEIGHT = 84
+export const RAIL_FALLBACK_ROW_HEIGHT = 72
+
+export type RailTick = { mark: PromptMark; offset: number; position: number }
+
+const clamp = ({ value, min, max }: { value: number; min: number; max: number }): number =>
+  Math.min(Math.max(value, min), max)
+
+const collapsedOf = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
+const promptMarkOf = (row: ThreadRow): PromptMark | undefined => {
+  if (row.kind !== ERowKind.Message || row.author !== EMessageAuthor.You) return undefined
+  const preview = collapsedOf(row.text)
+  return preview === '' ? undefined : { key: row.id, preview }
+}
+
+export const railMarksOf = (rows: readonly ThreadRow[]): PromptMark[] =>
+  rows.flatMap((row) => {
+    const mark = promptMarkOf(row)
+    return mark === undefined ? [] : [mark]
+  })
+
+export const railTicksOf = (args: {
+  rows: readonly ThreadRow[]
+  heights: ReadonlyMap<string, number>
+  total: number
+}): RailTick[] => {
+  const known = args.rows.flatMap((row) => {
+    const height = args.heights.get(row.id)
+    return height === undefined ? [] : [height]
+  })
+  const fallback =
+    known.length === 0
+      ? RAIL_FALLBACK_ROW_HEIGHT
+      : known.reduce((sum, height) => sum + height, 0) / known.length
+  const offsets: number[] = []
+  let top = 0
+  for (const row of args.rows) {
+    offsets.push(top)
+    top += args.heights.get(row.id) ?? fallback
+  }
+  const positions = railPositionsOf({ offsets, total: args.total })
+  const ticks: RailTick[] = []
+  args.rows.forEach((row, index) => {
+    const mark = promptMarkOf(row)
+    const offset = offsets[index]
+    const position = positions[index]
+    if (mark === undefined || offset === undefined || position === undefined) return
+    ticks.push({ mark, offset, position })
+  })
+  return ticks
+}
+
+const railSpanOf = (height: number): number =>
+  Math.max(0, height - 2 * RAIL_EDGE_INSET - RAIL_TICK_HEIGHT)
+
+export const railTickTopOf = ({ position, height }: { position: number; height: number }): number =>
+  RAIL_EDGE_INSET + clamp({ value: position, min: 0, max: 1 }) * railSpanOf(height)
+
+export const railPositionOfY = ({ y, height }: { y: number; height: number }): number => {
+  const span = railSpanOf(height)
+  if (span <= 0) return 0
+  return clamp({ value: (y - RAIL_EDGE_INSET) / span, min: 0, max: 1 })
+}
+
+export const nearestRailIndex = (args: {
+  positions: readonly number[]
+  y: number
+  height: number
+}): number | undefined => {
+  if (args.positions.length === 0) return undefined
+  const target = railPositionOfY({ y: args.y, height: args.height })
+  let nearest = 0
+  for (let index = 1; index < args.positions.length; index += 1) {
+    const distance = Math.abs((args.positions[index] ?? 0) - target)
+    if (distance < Math.abs((args.positions[nearest] ?? 0) - target)) nearest = index
+  }
+  return nearest
+}
+
+export const marksInViewOf = (args: {
+  offsets: readonly number[]
+  viewTop: number
+  viewportHeight: number
+}): boolean[] =>
+  args.offsets.map(
+    (offset) => offset >= args.viewTop && offset <= args.viewTop + args.viewportHeight,
+  )
+
+export const previewTopOf = (args: { y: number; height: number; cardHeight: number }): number => {
+  const max = Math.max(RAIL_EDGE_INSET, args.height - args.cardHeight - RAIL_EDGE_INSET)
+  return clamp({ value: args.y - args.cardHeight / 2, min: RAIL_EDGE_INSET, max })
+}
