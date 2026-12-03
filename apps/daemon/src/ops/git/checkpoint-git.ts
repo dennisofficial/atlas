@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, rm, stat, utimes } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 
 import { prunedRefsOf, refPrefixOf } from '@dltech/atlas-core'
@@ -123,11 +123,21 @@ const headOf = async (args: Git): Promise<string | undefined> => {
   }
 }
 
+const copyIndex = async (args: { from: string; to: string }): Promise<void> => {
+  if (!existsSync(args.from)) return
+  const recorded = await stat(args.from)
+  await copyFile(args.from, args.to)
+  // git re-reads an entry only when its mtime is not older than the index file's, so a
+  // fresh copy would hide an edit made in the same tick; the copy keeps the source time.
+  // https://git-scm.com/docs/git-update-index#_racy_git
+  await utimes(args.to, recorded.atime, recorded.mtime)
+}
+
 export const snapshotCommit = async (args: Git & { headline: string }): Promise<string> => {
   const realIndex = await realIndexOf(args)
   const temp = await tempIndexOf({ deps: args.deps })
   try {
-    if (existsSync(realIndex)) await copyFile(realIndex, temp.path)
+    await copyIndex({ from: realIndex, to: temp.path })
     const env = { ...CHECKPOINT_IDENTITY, GIT_INDEX_FILE: temp.path }
     await runGit({ ...args, argv: ['add', '-A'], env })
     const tree = (await runGit({ ...args, argv: ['write-tree'], env })).trim()

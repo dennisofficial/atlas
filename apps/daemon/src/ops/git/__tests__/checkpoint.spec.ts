@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { access, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, unlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -108,6 +108,25 @@ describe('git checkpoint ops', () => {
     expect(git({ cwd: repoPath, argv: ['rev-parse', 'HEAD'] })).toBe(head)
     expect(git({ cwd: repoPath, argv: ['stash', 'list'] })).toBe(stash)
     expect(git({ cwd: repoPath, argv: ['status', '--porcelain'] })).toBe(status)
+  })
+
+  it('snapshots a file whose same-size edit the index stat cache would hide', async () => {
+    const repoPath = await makeRepo({ dir: join(root, 'stat-cache') })
+    git({ cwd: repoPath, argv: ['config', 'core.trustctime', 'false'] })
+    const recorded = new Date(Date.now() - 10_000)
+    await utimes(join(repoPath, 'file.txt'), recorded, recorded)
+    git({ cwd: repoPath, argv: ['add', 'file.txt'] })
+    await utimes(join(repoPath, '.git', 'index'), recorded, recorded)
+    await writeFile(join(repoPath, 'file.txt'), 'two')
+    await utimes(join(repoPath, 'file.txt'), recorded, recorded)
+    const created = (await call({
+      op: 'git.checkpoint.create',
+      repoPath,
+      ref: refOf(1),
+      keep: 50,
+    })) as GitCheckpointCreated
+    if (created.state !== 'created') throw new Error('the checkpoint was not created')
+    expect(git({ cwd: repoPath, argv: ['show', `${created.commit}:file.txt`] }).trim()).toBe('two')
   })
 
   it('creates a parentless commit in a repository with no commits', async () => {
