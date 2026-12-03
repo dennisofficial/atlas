@@ -5,6 +5,7 @@ export const sessionStreamFollowInputSchema = z
   .strictObject({
     sessionId: z.string().min(1),
     threadId: z.string().min(1).optional(),
+    protocolVersion: z.number().int().min(1).optional(),
     surface: z.enum(EStreamSurface).optional(),
     cache: z.enum(EStreamCacheOutcome).optional(),
     hydrateMs: z.number().int().min(0).optional(),

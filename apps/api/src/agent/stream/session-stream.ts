@@ -8,6 +8,7 @@ import {
   EStreamSubscribeKind,
   EStreamSurface,
   STREAM_HEARTBEAT_MS,
+  STREAM_PROMPTS_VERSION,
   STREAM_PROTOCOL_VERSION,
   streamServerMessageSchema,
   type StreamServerMessage,
@@ -42,6 +43,7 @@ export type SessionStreamFollowArgs = {
   userId: string
   sessionId: string
   threadId?: string | undefined
+  protocolVersion?: number | undefined
   surface?: EStreamSurface | undefined
   afterSeq?: number | undefined
   afterHash?: string | undefined
@@ -75,10 +77,13 @@ export type SessionStream = {
 type OpenSubscription = {
   userId: string
   surface: EStreamSurface
+  version: number
   signal: AbortSignal | undefined
   queue: StreamFrameQueue
   subscribe: (id: string) => StreamSubscriptionMessage
 }
+
+const UNVERSIONED_CLIENT_VERSION = STREAM_PROMPTS_VERSION - 1
 
 const isEventsFrame = (
   frame: OutgoingFrame,
@@ -104,7 +109,7 @@ export const createSessionStream = (deps: SessionStreamDeps): SessionStream => {
     }
     const session = subscriptions.open({
       userId: args.userId,
-      version: STREAM_PROTOCOL_VERSION,
+      version: args.version,
       surface: args.surface,
       send: (frame) => {
         const bytes = queue.push(frame)
@@ -169,6 +174,7 @@ export const createSessionStream = (deps: SessionStreamDeps): SessionStream => {
       frames({
         userId: args.userId,
         surface: args.surface ?? EStreamSurface.Web,
+        version: args.protocolVersion ?? UNVERSIONED_CLIENT_VERSION,
         signal: args.signal,
         queue: new StreamFrameQueue(),
         subscribe: (id) => ({
@@ -194,6 +200,7 @@ export const createSessionStream = (deps: SessionStreamDeps): SessionStream => {
       frames({
         userId: args.userId,
         surface: EStreamSurface.Web,
+        version: STREAM_PROTOCOL_VERSION,
         signal: args.signal,
         queue: new StreamFrameQueue(),
         subscribe: (id) => ({ type: 'subscribe', id, kind: EStreamSubscribeKind.Sessions }),
