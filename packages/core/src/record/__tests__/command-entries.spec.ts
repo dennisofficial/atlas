@@ -115,6 +115,36 @@ describe('unfinishedCommandIdsOf', () => {
     expect(runningCommandEntriesOf(events)).toEqual([
       { inboxId: 2, name: 'summarise', postedAt: NOW },
     ])
+    const state = foldHostState({ state: initialHostState, events })
+    expect(state.commands.consumed.map((entry) => entry.name)).toEqual(['summarise'])
+  })
+
+  it('closes a recovered rotate by the inbox its outcome names', () => {
+    const events = logOf([consumed(7), { type: 'rotated', handoff: 'the brief', inboxId: 7 }])
+    expect(unfinishedCommandIdsOf(events)).toEqual([])
+  })
+
+  it('folds a recovered rotate closed and pruned when its outcome names the inbox', () => {
+    const events = logOf([consumed(7), { type: 'rotated', handoff: 'the brief', inboxId: 7 }])
+    const state = foldHostState({ state: initialHostState, events })
+    expect(unfinishedCommandIdsOfState(state)).toEqual([])
+    expect(state.commands.consumed).toEqual([])
+    expect(unfinishedCommandIdsOfState(state)).toEqual(unfinishedCommandIdsOf(events))
+  })
+
+  it('prunes each rotation an unnamed outcome closes from the fold', () => {
+    const events = logOf([
+      posted({ inboxId: 1, name: 'rotate' }),
+      consumed(1),
+      { type: 'rotated', handoff: 'the first brief' },
+      posted({ inboxId: 2, name: 'rotate' }),
+      consumed(2),
+      { type: 'rotated', handoff: 'the second brief' },
+    ])
+    const state = foldHostState({ state: initialHostState, events })
+    expect(state.commands.consumed).toEqual([])
+    expect(unfinishedCommandIdsOfState(state)).toEqual([])
+    expect(unfinishedCommandIdsOfState(state)).toEqual(unfinishedCommandIdsOf(events))
   })
 
   it('keeps a running rewind when an automatic rotation lands without an inboxId', () => {

@@ -271,12 +271,14 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
       .min(1),
     auto: z.object({ percent: z.number().int().min(0).max(100) }).optional(),
     instructions: z.string().optional(),
+    inboxId: z.number().int().min(1).optional(),
   }),
   z.object({
     type: z.literal('rotated'),
     handoff: z.string().min(1),
     instructions: z.string().optional(),
     auto: z.object({ percent: z.number().int().min(0).max(100) }).optional(),
+    inboxId: z.number().int().min(1).optional(),
   }),
   z.object({
     type: z.literal('parked'),

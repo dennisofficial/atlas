@@ -61,11 +61,11 @@ const textOf = (model: ScriptedModel): string =>
   JSON.stringify(model.requests[0]?.assembled.messages[0]?.message ?? '')
 
 describe('rotateHandler', () => {
-  it('appends exactly one rotated event with the trimmed brief', async () => {
+  it('appends exactly one rotated event with the trimmed brief, closed by the command inbox', async () => {
     const model = new ScriptedModel([{ text: '  the brief  ' }])
     const { appended, result } = await run({ model })
     expect(result).toEqual({ kind: 'done' })
-    expect(appended).toEqual([{ type: 'rotated', handoff: 'the brief' }])
+    expect(appended).toEqual([{ type: 'rotated', handoff: 'the brief', inboxId: 7 }])
     expect(model.requests).toHaveLength(1)
     expect(model.requests[0]?.tools).toEqual([])
   })
@@ -100,7 +100,12 @@ describe('rotateHandler', () => {
     expect(result).toEqual({ kind: 'done' })
     expect(textOf(model)).toContain('ship the migration first')
     expect(appended).toEqual([
-      { type: 'rotated', handoff: 'the brief', instructions: 'ship the migration first' },
+      {
+        type: 'rotated',
+        handoff: 'the brief',
+        instructions: 'ship the migration first',
+        inboxId: 7,
+      },
     ])
   })
 
@@ -193,6 +198,7 @@ describe('rotateHandler', () => {
       {
         type: 'rotation-pending',
         agents: [{ agentId: 'agent-1', agentType: 'explore', intent: 'find the callers' }],
+        inboxId: 7,
       },
     ])
     expect(logged).toEqual(['the rotation waits for the running sub-agents'])
@@ -217,6 +223,7 @@ describe('rotateHandler', () => {
           { agentId: 'agent-2', agentType: 'builder' },
         ],
         instructions: 'ship the migration first',
+        inboxId: 7,
       },
     ])
   })

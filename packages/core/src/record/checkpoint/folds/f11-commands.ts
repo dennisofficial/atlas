@@ -64,9 +64,18 @@ export const step = (fold: CommandsFold, input: StepInput): CommandsFold => {
   if (event.type === 'history-rewound' && event.cause === ERewindCause.QuickStop) return fold
   if (!COMMAND_OUTCOME_EVENT_TYPES.has(event.type)) return fold
   if ('inboxId' in event && event.inboxId !== undefined) return finished(fold, event.inboxId)
+  const unnamedOutcomeSeqs = new Map(fold.unnamedOutcomeSeqs).set(event.type, event.seq)
   return {
     ...fold,
-    unnamedOutcomeSeqs: new Map(fold.unnamedOutcomeSeqs).set(event.type, event.seq),
+    unnamedOutcomeSeqs,
+    consumed: fold.consumed.filter(
+      (entry) =>
+        !closedByUnnamedOutcomeOf({
+          name: entry.name,
+          seq: entry.seq,
+          unnamedOutcomeSeqs,
+        }),
+    ),
   }
 }
 
