@@ -86,6 +86,9 @@ palette and one type scale. `apps/mobile` is the only consumer.
   elapsed time starts native text selection. Keep press handlers off those texts: a selectable text
   that owns a long press cancels its own selection. The row's `Pressable` carries a no-op long press
   instead, so lifting the finger after a selection hold does not toggle the row; a tap still does.
+  `titleLines` caps the title at that many lines (1 by default; `Step` passes it through). `detail`
+  draws a second row under the title, aligned with the title's left edge, for facts too long to
+  share the first line, such as an elapsed time and the files changed.
 - `Reasoning`: a reasoning block. The live tail and the finished body are both selectable.
 - `WorkedDivider`: the "Worked for 4m 12s" row that folds an ended turn, with a files-changed
   summary on the right. `files` is `{ count, added, removed }` or `null`. `open` and `onToggle` are

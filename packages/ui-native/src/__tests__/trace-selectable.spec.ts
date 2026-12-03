@@ -51,6 +51,38 @@ const monoTextsOf = (file: string): IJsxElement[] =>
     (element) => element.attributes.get('family') === '{EFontFamily.Mono}',
   )
 
+const parameterDefaultsOf = ({
+  file,
+  name,
+}: {
+  file: string
+  name: string
+}): Map<string, string> => {
+  const source = readFileSync(file, 'utf8')
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const defaults = new Map<string, string>()
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText() === name &&
+      node.initializer !== undefined &&
+      ts.isArrowFunction(node.initializer)
+    ) {
+      const [parameter] = node.initializer.parameters
+      if (parameter !== undefined && ts.isObjectBindingPattern(parameter.name)) {
+        for (const element of parameter.name.elements) {
+          if (element.initializer !== undefined) {
+            defaults.set(element.name.getText(), element.initializer.getText())
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parsed)
+  return defaults
+}
+
 const emptyHandlerNames = (file: string): string[] => {
   const source = readFileSync(file, 'utf8')
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -99,6 +131,25 @@ describe('trace line selection', () => {
 
     expect(pressable?.attributes.get('onLongPress')).toBe('{handleLongPress}')
     expect(emptyHandlerNames(trace)).toContain('handleLongPress')
+  })
+})
+
+describe('trace title width', () => {
+  it('gives the title one line by default and lets the caller ask for more', () => {
+    const trace = join(UI_NATIVE, 'trace.tsx')
+    const lines = elementsIn({ file: trace, tag: 'Text' }).map((text) =>
+      text.attributes.get('numberOfLines'),
+    )
+
+    expect(parameterDefaultsOf({ file: trace, name: 'TraceLine' }).get('titleLines')).toBe('1')
+    expect(lines).toEqual(['{titleLines}', '{1}'])
+  })
+
+  it('draws the second line a step passes through', () => {
+    const [line] = elementsIn({ file: join(UI_NATIVE, 'trace.tsx'), tag: 'TraceLine' })
+
+    expect(line?.attributes.get('titleLines')).toBe('{titleLines}')
+    expect(line?.attributes.get('detail')).toBe('{detail}')
   })
 })
 
