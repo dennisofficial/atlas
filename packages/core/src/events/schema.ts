@@ -167,6 +167,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     text: z.string(),
     lifetimeSteps: z.number().int().nonnegative(),
   }),
+  z.object({ type: z.literal('mcp-sign-in-granted'), server: z.string().min(1) }),
   z.object({
     type: z.literal('pod-ran-out-of-memory'),
     incidentId: z.string().min(1),

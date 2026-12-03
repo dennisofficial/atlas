@@ -1,5 +1,6 @@
 import { Module, type Provider } from '@nestjs/common'
-import { ECloudSetting } from '@dltech/atlas-core'
+import { ECloudSetting, INBOX_KIND_EVENT, inboxEventPayloadOf } from '@dltech/atlas-core'
+import { postInboxEntryIn } from '@dltech/atlas-control/postgres'
 import type { Db } from '@dltech/atlas-db'
 import type { LogPort } from '@dltech/atlas-observability'
 
@@ -33,6 +34,20 @@ const mcpOauthCallbackProvider: Provider = {
           db,
           change: { sessionId, settings: [ECloudSetting.McpServers] },
         }),
+      onSignedIn: async ({ sessionId, server, pendingId }) => {
+        await db.transaction(async (tx) => {
+          await postInboxEntryIn({
+            tx,
+            sessionId,
+            kind: INBOX_KIND_EVENT,
+            payload: inboxEventPayloadOf({
+              event: { type: 'mcp-sign-in-granted', server },
+              clientId: `mcp-sign-in-granted:${pendingId}`,
+            }),
+            at: new Date().toISOString(),
+          })
+        })
+      },
     }),
   inject: [DB, CIPHER, BROWSER_RETURN, LOG],
 }

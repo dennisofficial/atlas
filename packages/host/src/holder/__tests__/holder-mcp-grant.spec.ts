@@ -8,6 +8,8 @@ import {
   createRecordEventSchema,
   ECloudSetting,
   EToolEffect,
+  INBOX_KIND_EVENT,
+  inboxEventPayloadOf,
   SchemaTool,
   TAKES_NO_PATHS,
   toCallId,
@@ -151,6 +153,7 @@ const sessionRig = async (script: ScriptedModelStep[]) => {
   })
   const composed = composePlugins([plugin])
   const store = new InMemoryControlStore()
+  const model = new ScriptedModel(script)
   const rig = await makeRig({
     store,
     plane: new ControlPlane({
@@ -164,7 +167,7 @@ const sessionRig = async (script: ScriptedModelStep[]) => {
     commands: composeCommands(composed.commands),
     podCommands: [composed.pod.commands],
     pluginViews: hostViewsOf({ hostViews: composed.hostViews, resources: composed.pod.resources }),
-    model: () => new ScriptedModel(script),
+    model: () => model,
     mcp: () => ({
       ...EMPTY_MCP_CONTROL,
       token,
@@ -177,7 +180,7 @@ const sessionRig = async (script: ScriptedModelStep[]) => {
     grant.approved = true
     rig.bus.cloudChanged({ sessionId: SESSION, settings: [ECloudSetting.McpServers] })
   }
-  return { rig, park, approve }
+  return { rig, park, model, approve }
 }
 
 type Rig = Awaited<ReturnType<typeof sessionRig>>['rig']
@@ -191,6 +194,17 @@ const ended = async (rig: Rig): Promise<boolean> =>
 
 const countOf = async (rig: Rig, type: RecordEvent['type']): Promise<number> =>
   (await eventsOf(rig)).filter((event) => event.type === type).length
+
+const requestText = (model: ScriptedModel): string =>
+  model.requests
+    .flatMap((request) =>
+      request.assembled.messages.flatMap((entry) =>
+        entry.message.role === 'tool'
+          ? []
+          : entry.message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
+      ),
+    )
+    .join('\n')
 
 describe('an MCP sign-in approved while the session is held', () => {
   let restore: () => void = () => undefined
@@ -234,11 +248,14 @@ describe('an MCP sign-in approved while the session is held', () => {
     expect(await countOf(rig, 'turn-started')).toBe(1)
   })
 
-  it('connects an idle session without starting a turn', async () => {
-    const { rig, approve } = await sessionRig([
+  it('wakes an idle session that started the sign-in and hands it the notice', async () => {
+    const { rig, model, approve } = await sessionRig([
       { calls: [{ callId: 'add', name: 'add-mcp-server', input: { name: 'docs' } }] },
       { calls: [{ callId: 'sign-in', name: 'operator_mcp_sign_in', input: { name: 'docs' } }] },
       { text: 'waiting for the operator to approve' },
+      { calls: [{ callId: 'search', name: 'tool_search', input: { query: 'docs' } }] },
+      { calls: [{ callId: 'use', name: 'mcp__docs__search', input: {} }] },
+      { text: 'signed in and used the tool' },
     ])
 
     rig.bus.deliverPanelHold({ sessionId: SESSION, ttlMs: 60_000 })
@@ -250,13 +267,36 @@ describe('an MCP sign-in approved while the session is held', () => {
     expect(await countOf(rig, 'mcp-sign-in-resolved')).toBe(0)
 
     approve()
+    await rig.plane.post({
+      sessionId: SESSION,
+      kind: INBOX_KIND_EVENT,
+      payload: inboxEventPayloadOf({ event: { type: 'mcp-sign-in-granted', server: 'docs' } }),
+    })
+    await rig.wake()
     await flushUntil({
       attempts: 300,
-      check: async () => (await countOf(rig, 'mcp-sign-in-resolved')) > 0,
+      check: async () => (await countOf(rig, 'turn-started')) === 2,
+    })
+    await flushUntil({
+      attempts: 300,
+      check: async () =>
+        (await eventsOf(rig)).some(
+          (event) => event.type === 'tool-result' && event.callId === toCallId('use'),
+        ),
     })
 
     expect(await countOf(rig, 'mcp-sign-in-resolved')).toBe(1)
-    expect(await countOf(rig, 'turn-started')).toBe(1)
+    expect(requestText(model)).toContain(
+      "The operator signed in to the 'docs' MCP server. Its tools are ready.",
+    )
+    const results = new Map(
+      (await eventsOf(rig)).flatMap((event) =>
+        event.type === 'tool-result' ? [[event.callId, event] as const] : [],
+      ),
+    )
+    expect(results.get(toCallId('use'))).toMatchObject({
+      modelText: expect.stringContaining('found it'),
+    })
   })
 
   it('ignores a grant for a session this host does not hold', async () => {

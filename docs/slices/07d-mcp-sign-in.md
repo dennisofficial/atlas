@@ -324,3 +324,11 @@ archived):
 Not exercised live: approving at the provider (an interactive login), and so the card flipping to
 signed in, `mcp-sign-in-resolved`, and the roster turning connected on the next turn — all three are
 covered only by the specs above.
+
+## 11. A completed sign-in wakes the session that asked for it
+
+Status: **built, 2026-12-03.** Until this change a stored grant only reloaded the session's mcp-tools resource (`onGranted` → `notifyCloudChanged`) and the sign-in card redrew; an idle session stayed asleep and the model was never told. The callback now also posts one inbox event, `mcp-sign-in-granted` (`{server}`), for the session that started the flow, and the wake every inbox entry carries starts a turn whose request reads `<system-notice kind="mcp-sign-in-granted">The operator signed in to the '<server>' MCP server. Its tools are ready.</system-notice>` (the render rule is `mcp-sign-in-granted-block.ts`, applied in `messages-from-events.ts`).
+
+Only the session whose id the pending record sealed as `screen.kind === 'session'` is woken. A Settings-started sign-in wakes nobody, and the other held sessions the grant also reaches keep today's silent reload: no third-party event wakes an agent, but an operator answer to the agent's own request does. The notice is posted once per completed sign-in because `claimPending` claims the pending row exactly once; the replay branch (`claim.kind === 'completed'`) never reaches the exchange that posts it. The port is `McpOauthCallbackArgs.onSignedIn`, wired in `host/http.module.ts` through `postInboxEntryIn`, so the notice is durable and reaches a session whose pod is asleep.
+
+`isTurnTaking` names the event, so the holder reads it as a turn-taking notice; the fold corpus, the pinned host fold key, the compaction and rewind dispositions and the retention table all carry the new type. Proved by `packages/core/src/assembly/rules/__tests__/mcp-sign-in-granted-block.spec.ts`, `apps/api/src/agent/mcp-oauth/__tests__/callback-granted.spec.ts` (one notice for the starter, none on a replay, none for a reached session), `packages/host/src/holder/__tests__/holder-mcp-grant.spec.ts` (an idle session starts a turn that reads the notice and then calls the server's tool), and `apps/api/src/agent/__tests__/faults/handoff-mcp-sign-in-notice.fault.spec.ts`.

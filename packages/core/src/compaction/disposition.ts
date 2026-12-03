@@ -41,6 +41,7 @@ export const COMPACTION_DISPOSITION = {
   'pr-event': ECompactionDisposition.Summarise,
   'run-event': ECompactionDisposition.Summarise,
   nudge: ECompactionDisposition.Summarise,
+  'mcp-sign-in-granted': ECompactionDisposition.Summarise,
   'sandbox-setup-reported': ECompactionDisposition.Summarise,
   'pod-ran-out-of-memory': ECompactionDisposition.Summarise,
   'pod-resize-started': ECompactionDisposition.Drop,

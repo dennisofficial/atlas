@@ -40,6 +40,7 @@ export const SAMPLES_A = {
     content: 'be brief',
   },
   nudge: { type: 'nudge', text: 'keep going', lifetimeSteps: 3 },
+  'mcp-sign-in-granted': { type: 'mcp-sign-in-granted', server: 'docs' },
   'sandbox-setup-reported': { type: 'sandbox-setup-reported', text: 'installed', failed: false },
   'session-archived': { type: 'session-archived', bySessionId: 'ses_2', byTitle: 'the parser' },
   'pod-ran-out-of-memory': {
