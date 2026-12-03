@@ -152,7 +152,6 @@ export function ChatScreen(props: {
               disconnected={connection.disconnected}
               waking={connection.waking}
               waitingForSandbox={connection.waitingForSandbox}
-              wakingSandbox={connection.wakingSandbox}
               sandboxSince={connection.sandboxSince}
               stale={connection.stale}
               onReconnect={props.onReconnect}

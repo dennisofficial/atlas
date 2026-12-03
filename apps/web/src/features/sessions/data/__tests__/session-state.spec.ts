@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 import { EStreamErrorCode } from '@dltech/atlas-protocol'
 import { ESessionConnection, type SessionSnapshot } from '@dltech/atlas-client/stream'
 
@@ -97,6 +97,32 @@ describe('sessionStateLineOf', () => {
   it('asks for credentials', () => {
     expect(sessionStateLineOf(snapshotOf({ state: ESessionStatus.WaitingForCredentials }))).toBe(
       'Waiting for model credentials',
+    )
+  })
+
+  it('leaves a sandbox wake to the transcript row', () => {
+    expect(
+      sessionStateLineOf(
+        snapshotOf({
+          state: ESessionStatus.WaitingForSandbox,
+          reason: SANDBOX_WAKE_REASON,
+        }),
+      ),
+    ).toBeNull()
+    expect(
+      sessionStateLineOf(
+        snapshotOf({
+          state: ESessionStatus.WaitingForSandbox,
+          reason: SANDBOX_WAKE_REASON,
+          connection: ESessionConnection.Reconnecting,
+        }),
+      ),
+    ).toBe('Reconnecting…')
+  })
+
+  it('names a first sandbox start', () => {
+    expect(sessionStateLineOf(snapshotOf({ state: ESessionStatus.WaitingForSandbox }))).toBe(
+      'Waiting for the sandbox to start',
     )
   })
 

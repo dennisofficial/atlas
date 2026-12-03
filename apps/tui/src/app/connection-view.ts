@@ -9,7 +9,6 @@ export type ConnectionView = {
   disconnected: boolean
   waking: boolean
   waitingForSandbox: boolean
-  wakingSandbox: boolean
   stale: boolean
   sandboxSince: string | null
 }
@@ -21,6 +20,9 @@ export const connectionViewOf = (args: {
   status: SessionStatusOutput | undefined
 }): ConnectionView => {
   const sandbox = args.status?.sandbox
+  const startWait =
+    args.status?.state === ESessionStatus.WaitingForSandbox &&
+    args.status.reason !== SANDBOX_WAKE_REASON
 
   return {
     cloudConnected:
@@ -29,12 +31,8 @@ export const connectionViewOf = (args: {
     reconnecting: args.connection === ESessionConnection.Reconnecting,
     disconnected: args.connection === ESessionConnection.Offline,
     waking: sandbox !== null && sandbox !== undefined && ASLEEP.has(sandbox.status),
-    waitingForSandbox: args.status?.state === ESessionStatus.WaitingForSandbox,
-    wakingSandbox:
-      args.status?.state === ESessionStatus.WaitingForSandbox &&
-      args.status.reason === SANDBOX_WAKE_REASON,
+    waitingForSandbox: startWait,
     stale: args.connection === ESessionConnection.CatchingUp,
-    sandboxSince:
-      args.status?.state === ESessionStatus.WaitingForSandbox ? (args.status.since ?? null) : null,
+    sandboxSince: startWait ? (args.status?.since ?? null) : null,
   }
 }
