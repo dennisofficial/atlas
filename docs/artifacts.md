@@ -125,7 +125,7 @@ browser's dot-segment normalisation: `.`, `..`, `/`, spaces and unicode included
 - **The page SDK** is served at `/_atlas/storage.js` and injected into every HTML response, static or worker, so an artifact needs no script tag. It gives `window.atlas.storage` with `get(key)`, `set(key, value)`, `delete(key)` and `list(prefix?)`.
 - **The agent** reaches the same objects with the `artifact_data` tool, which is bound to `ArtifactsPort.data` and the `artifacts.dataList`, `dataGet`, `dataSet` and `dataDelete` procedures.
 - **The clients** reach them through the same procedures from a Data tab on web, iOS and TUI.
-- **A worker** reads the store through `env.STORAGE`, which is the same objects under the same keys.
+- **A worker** reads the store through `env.STORAGE`, which is the same objects under the same keys. `env.STORAGE.get/set/delete/list` answer like the page SDK: `get` resolves the value or `null`.
 
 ## The worker runtime
 

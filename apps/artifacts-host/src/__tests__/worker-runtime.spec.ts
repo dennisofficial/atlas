@@ -111,6 +111,17 @@ describe('worker runtime', () => {
     expect(await response.text()).toContain(STORAGE_SCRIPT_TAG)
   })
 
+  test('injects the storage script once when the worker returns already injected html', async () => {
+    const loader = loaderOf({
+      response: new Response(`<html><head>${STORAGE_SCRIPT_TAG}</head></html>`, {
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
+    })
+    const response = await serveWorker({ loader })
+
+    expect((await response.text()).split(STORAGE_SCRIPT_TAG)).toHaveLength(2)
+  })
+
   test('leaves a non-html worker response alone', async () => {
     const loader = loaderOf({
       response: new Response('{"ok":true}', { headers: { 'content-type': 'application/json' } }),

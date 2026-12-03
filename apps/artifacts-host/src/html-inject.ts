@@ -11,6 +11,7 @@ export const injectedEtagOf = (etag: string): string =>
   etag.endsWith('"') ? `${etag.slice(0, -1)}-atlas"` : `${etag}-atlas`
 
 export async function injectIntoHtml(html: string): Promise<string> {
+  if (html.includes(STORAGE_SCRIPT_TAG)) return html
   if (HEAD_PATTERN.test(html)) {
     const rewriter = new HTMLRewriter().on('head', {
       element(element) {
