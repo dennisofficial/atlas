@@ -419,7 +419,6 @@ export class ControlPlane {
       })
       const viewed = await withDigestViews({
         tx,
-        leases: this.leases,
         rows: roster.sessions,
         now: this.clock?.() ?? roster.now,
         withView: true,
@@ -505,7 +504,6 @@ export class ControlPlane {
       markDigestPhase(timings, 'digestRowsMs', rowsAt)
       return withDigestViews({
         tx,
-        leases: this.leases,
         rows: page.rows,
         now: this.clock?.() ?? page.now,
         withView: withView === true,

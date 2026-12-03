@@ -3,8 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { chainEvents, toRunId, toThreadId, type RecordEventBody } from '@dltech/atlas-core'
 
 import { ControlPlane } from '../src'
-import { LeaseOps } from '../src/lease-ops'
-import type { SessionViewRow } from '../src/port'
+import type { ControlTx, DigestViewRows, SessionViewRow } from '../src/port'
 import { emptyDigestTimings, withDigestViews } from '../src/session-digest-view'
 import { InMemoryControlStore } from '../src/testing/memory'
 
@@ -163,15 +162,21 @@ describe('a list with an unreadable stale view', () => {
       withDigestViews({
         tx: new Proxy(tx, {
           get(target, property) {
-            if (property === 'readThreads') {
-              return async (ids: readonly string[]) =>
-                (await target.readThreads(ids)).filter((row) => row.threadId !== `${BAD}-thread`)
+            if (property === 'readDigestViews') {
+              return async (
+                params: Parameters<ControlTx['readDigestViews']>[0],
+              ): Promise<DigestViewRows> => {
+                const read = await target.readDigestViews(params)
+                return {
+                  ...read,
+                  threads: read.threads.filter((row) => row.threadId !== `${BAD}-thread`),
+                }
+              }
             }
             const value = Reflect.get(target, property, target)
             return typeof value === 'function' ? value.bind(target) : value
           },
         }),
-        leases: new LeaseOps({ store }),
         rows: (await tx.listSessionDigests({ userId: USER, limit: 10 })).rows,
         now: NOW,
         withView: true,

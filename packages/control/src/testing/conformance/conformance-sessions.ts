@@ -637,7 +637,7 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
       }
     })
 
-    it('reads a fresh digest page in a constant number of calls regardless of row count', async () => {
+    it('reads a fresh digest page in one view statement regardless of row count', async () => {
       const counted = countingPlaneOf(params.makeStore())
       for (let index = 0; index < 12; index += 1) {
         const sessionId = `count-${index}`
@@ -656,11 +656,13 @@ export function describeControlPlaneSessions(params: ConformanceParams): void {
       })
 
       expect(digests).toHaveLength(12)
-      expect(counted.counts.readThreads).toBe(1)
-      expect(counted.counts.readSessionViews).toBe(1)
-      expect(counted.counts.readLeases).toBe(1)
-      expect(counted.counts.hostsPresent ?? 0).toBeLessThanOrEqual(1)
-      expect(counted.counts.readTrackedPullRequests).toBe(1)
+      expect(counted.counts.readDigestViews).toBe(1)
+      expect(counted.counts.readThreads ?? 0).toBe(0)
+      expect(counted.counts.readSessionViews ?? 0).toBe(0)
+      expect(counted.counts.readLeases ?? 0).toBe(0)
+      expect(counted.counts.hostsPresent ?? 0).toBe(0)
+      expect(counted.counts.firstUnconsumedMessages ?? 0).toBe(0)
+      expect(counted.counts.readTrackedPullRequests ?? 0).toBe(0)
       expect(counted.counts.readThread ?? 0).toBe(0)
       expect(counted.counts.readSessionView ?? 0).toBe(0)
       expect(counted.counts.readLease ?? 0).toBe(0)

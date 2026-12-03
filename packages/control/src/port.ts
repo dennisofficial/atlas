@@ -236,6 +236,15 @@ export type ThreadWithClock = { thread: ThreadRow; now: string }
 
 export type SessionDigestPage = { rows: SessionDigestRow[]; now: string }
 
+export type DigestViewRows = {
+  threads: ThreadRow[]
+  views: SessionViewRow[]
+  leases: Lease[]
+  liveSessionIds: ReadonlySet<string>
+  queuedSince: ReadonlyMap<string, string>
+  pullRequests: TrackedPullRequestRow[]
+}
+
 export type BlobWrite = { hash: string; bytes: Uint8Array }
 
 export type BlobRow = { size: number; bytes: Uint8Array }
@@ -532,6 +541,10 @@ export interface ControlTx {
   announceAll(changes: readonly SessionChange[]): Promise<void>
   readSessionView(sessionId: string): Promise<SessionViewRow | undefined>
   readSessionViews(sessionIds: readonly string[]): Promise<SessionViewRow[]>
+  readDigestViews(params: {
+    sessionIds: readonly string[]
+    threadIds: readonly string[]
+  }): Promise<DigestViewRows>
   writeSessionView(row: SessionViewRow): Promise<void>
   readCheckpointRows(params: {
     threadId: string

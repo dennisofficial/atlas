@@ -1,14 +1,12 @@
 import {
   checkoutsOf,
   initialSessionViewState,
-  queuedSinceOfInbox,
   sessionViewOf,
   type PluginViewFold,
   type SessionViewState,
 } from '@dltech/atlas-core'
 import { sessionSandboxStatusSchema } from '@dltech/atlas-protocol'
 
-import type { LeaseOps } from './lease-ops'
 import { decodeViewState } from './session-view-codec'
 import type {
   ControlDigestView,
@@ -25,10 +23,7 @@ import { messageAfterFailureIn } from './session-view-read'
 export type DigestPhases = {
   transactionMs: number
   digestRowsMs: number
-  threadsMs: number
   viewsMs: number
-  leasesMs: number
-  pullRequestsMs: number
   rowsMs: number
 }
 
@@ -41,10 +36,7 @@ export const emptyDigestTimings = (): DigestTimings => ({
   phases: {
     transactionMs: 0,
     digestRowsMs: 0,
-    threadsMs: 0,
     viewsMs: 0,
-    leasesMs: 0,
-    pullRequestsMs: 0,
     rowsMs: 0,
   },
   staleRows: 0,
@@ -168,7 +160,6 @@ const viewIfReadable = (args: DigestViewInput): ControlDigestView | null => {
 
 export const withDigestViews = async (args: {
   tx: ControlTx
-  leases: LeaseOps
   rows: readonly SessionDigestRow[]
   now: string
   withView: boolean
@@ -180,32 +171,21 @@ export const withDigestViews = async (args: {
     return { digests: rows.map((row) => ({ ...row, view: null })), stale: [] }
   }
   const stats = args.timings ?? emptyDigestTimings()
-  const threadIds = [...new Set(rows.map((row) => row.mainThreadId))]
-  const sessionIds = rows.map((row) => row.sessionId)
-  let startedAt = performance.now()
-  const threads = new Map((await tx.readThreads(threadIds)).map((row) => [row.threadId, row]))
-  markDigestPhase(stats, 'threadsMs', startedAt)
-  startedAt = performance.now()
-  const views = new Map((await tx.readSessionViews(sessionIds)).map((row) => [row.sessionId, row]))
+  const startedAt = performance.now()
+  const read = await tx.readDigestViews({
+    sessionIds: rows.map((row) => row.sessionId),
+    threadIds: [...new Set(rows.map((row) => row.mainThreadId))],
+  })
   markDigestPhase(stats, 'viewsMs', startedAt)
+  const threads = new Map(read.threads.map((row) => [row.threadId, row]))
+  const views = new Map(read.views.map((row) => [row.sessionId, row]))
   const stale = staleViewsOf({ rows, threads, views, pluginViews: args.pluginViews })
-  startedAt = performance.now()
-  const leases = await args.leases.currentLeasesIn({ tx, sessionIds })
-  markDigestPhase(stats, 'leasesMs', startedAt)
-  startedAt = performance.now()
-  const queuedSince = new Map(
-    (await tx.firstUnconsumedMessages({ sessionIds })).map((entry) => [
-      entry.sessionId,
-      queuedSinceOfInbox([entry]),
-    ]),
-  )
   const pullRequests = new Map<string, TrackedPullRequestRow[]>()
-  for (const row of await tx.readTrackedPullRequests(sessionIds)) {
+  for (const row of read.pullRequests) {
     const list = pullRequests.get(row.sessionId)
     if (list === undefined) pullRequests.set(row.sessionId, [row])
     else list.push(row)
   }
-  markDigestPhase(stats, 'pullRequestsMs', startedAt)
 
   const loopStartedAt = performance.now()
   const digests: ControlSessionDigest[] = []
@@ -221,8 +201,8 @@ export const withDigestViews = async (args: {
     }
     const input: DigestViewInput = {
       state,
-      live: leases.get(row.sessionId)?.live ?? false,
-      queuedSince: queuedSince.get(row.sessionId) ?? null,
+      live: read.liveSessionIds.has(row.sessionId),
+      queuedSince: read.queuedSince.get(row.sessionId) ?? null,
       pullRequest: pullRequests.get(row.sessionId)?.[0],
       sandbox: sandboxOf(row),
       now: args.now,
