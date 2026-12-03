@@ -4,6 +4,8 @@ export const FENCE = /^\s*(`{3,}|~{3,})\s*([^\s`]*)/
 
 export const MATH_FENCE = /^ {0,3}(\${2,})\s*$/
 
+export const MATH_OPEN = /^ {0,3}(\${2,})[ \t]*[^$]*$/
+
 export const closesFence = ({ line, fence }: { line: string; fence: string }) => {
   const trimmed = line.trim()
   return trimmed.length >= fence.length && trimmed === fence.charAt(0).repeat(trimmed.length)
@@ -37,7 +39,7 @@ export const extractDefinitions = (
       fence = open[1] ?? '```'
       return line
     }
-    const formula = MATH_FENCE.exec(line)
+    const formula = MATH_OPEN.exec(line)
     if (formula !== null) {
       math = formula[1] ?? '$$'
       return line

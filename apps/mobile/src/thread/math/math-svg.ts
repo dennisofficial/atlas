@@ -18,7 +18,7 @@ export const MATH_CACHE_LIMIT = 300
 
 const TEX_PACKAGES = ['base', 'ams', 'newcommand', 'configmacros']
 
-const NEW_COMMAND_TABLE = 'new-Command'
+const NEW_DEFINITION_TABLES = ['new-Command', 'new-Environment', 'new-Delimiter']
 
 export interface IMdMathSvg {
   viewBox: string
@@ -69,8 +69,10 @@ const isMacroTable = (value: unknown): value is IMacroTable =>
   value instanceof Object && 'map' in value && (value as IMacroTable).map instanceof Map
 
 const forgetMacros = () => {
-  const table = tex.parseOptions.handlers.retrieve(NEW_COMMAND_TABLE)
-  if (isMacroTable(table)) table.map.clear()
+  for (const name of NEW_DEFINITION_TABLES) {
+    const table = tex.parseOptions.handlers.retrieve(name)
+    if (isMacroTable(table)) table.map.clear()
+  }
 }
 
 const parseOf = ({ source, display }: { source: string; display: boolean }): IMdMathSvg | null => {

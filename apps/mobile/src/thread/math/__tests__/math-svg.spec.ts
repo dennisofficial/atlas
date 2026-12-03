@@ -81,6 +81,21 @@ describe('macro isolation', () => {
     expect(mathSvgOf({ source: '\\abc', display: false })).toBeNull()
   })
 
+  test('does not carry an environment into the next formula', () => {
+    const defined = '\\newenvironment{foo}{x}{y}\\begin{foo}a\\end{foo}'
+    expect(mathSvgOf({ source: defined, display: false })).not.toBeNull()
+    expect(mathSvgOf({ source: '\\begin{foo}b\\end{foo}', display: false })).toBeNull()
+  })
+
+  test('does not carry a redefined delimiter into the next formula', () => {
+    const plain = '\\left\\langle w\\right\\rangle'
+    const fresh = mathSvgOf({ source: plain, display: true })
+    mathSvgOf({ source: '\\let\\langle=\\rangle\\left\\langle v\\right\\rangle', display: true })
+    expect(mathSvgOf({ source: `${plain}\\,`, display: true })?.inner).toContain(
+      fresh?.inner.split('<path')[1]?.slice(0, 40) ?? 'missing',
+    )
+  })
+
   test('render order does not change a result', () => {
     expect(mathSvgOf({ source: '\\zzz', display: false })).toBeNull()
     expect(mathSvgOf({ source: '\\newcommand{\\zzz}{q}\\zzz', display: false })).not.toBeNull()

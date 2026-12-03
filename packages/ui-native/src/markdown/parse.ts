@@ -1,4 +1,4 @@
-import { FENCE, MATH_FENCE, closesFence, closesMath, extractDefinitions } from './definitions'
+import { FENCE, MATH_OPEN, closesFence, closesMath, extractDefinitions } from './definitions'
 import { type MdSpan, type SourcePredicate } from './inline'
 import { EMdBlock, type IMdListItem, type MdBlock } from './md-block'
 import {
@@ -43,7 +43,7 @@ const readFence = ({ lines, start }: IReadArgs): IRead | null => {
 
 const readMath = ({ lines, start }: IReadArgs): IRead | null => {
   const line = lineGetter(lines)
-  const open = MATH_FENCE.exec(line(start))
+  const open = MATH_OPEN.exec(line(start))
   if (!open) return null
   const fence = open[1] ?? '$$'
   const body: string[] = []
@@ -201,7 +201,7 @@ const startsBlock = ({ lines, index }: { lines: string[]; index: number }) => {
   const interruptsParagraph = item !== null && (!/^\d/.test(token) || /^1[.)]$/.test(token))
   return (
     FENCE.test(current) ||
-    MATH_FENCE.test(current) ||
+    MATH_OPEN.test(current) ||
     HEADING.test(current) ||
     RULE.test(current) ||
     QUOTE.test(current) ||

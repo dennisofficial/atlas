@@ -82,6 +82,16 @@ describe('block math', () => {
     ])
   })
 
+  test('an opening fence may carry metadata after its dollars', () => {
+    expect(parseMarkdown('$$asciimath\nx < y\n$$')).toEqual([
+      { type: EMdBlock.Math, value: 'x < y' },
+    ])
+  })
+
+  test('a closing fence with text after its dollars does not close the block', () => {
+    expect(parseMarkdown('$$\nx\n$$ y\n$$')).toEqual([{ type: EMdBlock.Math, value: 'x\n$$ y' }])
+  })
+
   test('a line ending in dollars does not close the block', () => {
     expect(parseMarkdown('$$\nx\\$$\nz\n$$')).toEqual([{ type: EMdBlock.Math, value: 'x\\$$\nz' }])
   })
