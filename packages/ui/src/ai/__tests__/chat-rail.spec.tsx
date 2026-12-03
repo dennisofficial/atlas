@@ -85,7 +85,16 @@ describe('Chat rail', () => {
     try {
       const offsets = view.rail()?.offsetsOf(['0', '4', 'gone'])
       expect(offsets?.slice(0, 2)).toEqual([80, 400])
-      expect(offsets?.[2]).toBe(0)
+      expect(offsets?.[2]).toBeNull()
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('reports the whole scroll size of the list', async () => {
+    const view = await mount()
+    try {
+      expect(view.rail()?.scrollSizeOf()).toBe(1760)
     } finally {
       await view.done()
     }

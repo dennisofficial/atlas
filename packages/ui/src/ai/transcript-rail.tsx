@@ -9,15 +9,14 @@ import { readingClasses } from '../tokens'
 import { MessageResponse } from './message-response'
 import {
   RAIL_CARD_MAX_HEIGHT_PX,
-  RAIL_DENSE_TICK_HEIGHT_PX,
+  RAIL_EDGE_INSET_PX,
+  RAIL_TICK_HEIGHT_PX,
   railCardTopOf,
   railCardWidthOf,
-  railDenseIndexOf,
-  railDenseOf,
-  railDenseTopOf,
-  railFitHeightOf,
   railFitsInPane,
-  railPitchOf,
+  railNearestIndexOf,
+  railTickCentreTopOf,
+  railTickHeightOf,
   railTickOpacityOf,
   railTickWidthOf,
 } from './transcript-rail-layout'
@@ -33,22 +32,21 @@ export interface TranscriptRailMark {
 export interface TranscriptRailProps {
   marks: readonly TranscriptRailMark[]
   focus: readonly number[]
+  positions: readonly number[]
   onJump: (key: string) => void
   className?: string
 }
 
-const RAIL_TICK_CLASS = 'block rounded-full transition-[width,opacity] duration-150 ease-out'
+const RAIL_TICK_CLASS = 'block rounded-full transition-[width,height,opacity] duration-150 ease-out'
 
 interface RailCardProps {
-  index: number
-  count: number
-  pitch: number
+  tickTop: number
+  railHeight: number
   paneWidth: number
-  paneHeight: number
   text: string
 }
 
-function RailCard({ index, count, pitch, paneWidth, paneHeight, text }: RailCardProps) {
+function RailCard({ tickTop, railHeight, paneWidth, text }: RailCardProps) {
   const [box, setBox] = useState({ height: 0, clipped: false })
   const bodyRef = useRef<HTMLDivElement>(null)
 
@@ -72,9 +70,9 @@ function RailCard({ index, count, pitch, paneWidth, paneHeight, text }: RailCard
   return (
     <div
       data-slot="transcript-rail-card"
-      className="pointer-events-none absolute left-full z-30 ml-2"
+      className="pointer-events-none absolute right-full z-30 mr-2"
       style={{
-        top: railCardTopOf({ index, count, pitch, paneHeight, cardHeight: box.height }),
+        top: railCardTopOf({ tickTop, railHeight, cardHeight: box.height }),
         width: railCardWidthOf({ paneWidth }),
       }}
     >
@@ -96,7 +94,13 @@ function RailCard({ index, count, pitch, paneWidth, paneHeight, text }: RailCard
   )
 }
 
-export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRailProps) {
+export function TranscriptRail({
+  marks,
+  focus,
+  positions,
+  onJump,
+  className,
+}: TranscriptRailProps) {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null)
   const [paneSize, setPaneSize] = useState({ width: 0, height: 0 })
   const [railNode, setRailNode] = useState<HTMLDivElement | null>(null)
@@ -117,146 +121,106 @@ export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRa
 
   if (marks.length < 2) return null
 
-  const pitch = railPitchOf({ count: marks.length, viewportHeight: paneSize.height })
+  const railHeight = Math.max(0, paneSize.height - 2 * RAIL_EDGE_INSET_PX)
   const fits = railFitsInPane({ paneWidth: paneSize.width })
   const hoveredIndex = marks.findIndex((mark) => mark.key === hoveredKey)
   const activeIndex = hoveredIndex < 0 ? null : hoveredIndex
   const active = activeIndex === null ? undefined : marks[activeIndex]
+  const activeTop =
+    activeIndex === null
+      ? 0
+      : railTickCentreTopOf({
+          position: positions[activeIndex] ?? 0,
+          railHeight,
+          height: RAIL_TICK_HEIGHT_PX,
+        })
 
-  if (railDenseOf({ count: marks.length, viewportHeight: paneSize.height })) {
-    const railHeight = railFitHeightOf({ viewportHeight: paneSize.height })
-    const indexAtPointer = (event: PointerEvent<HTMLDivElement>): number => {
-      const rect = event.currentTarget.getBoundingClientRect()
-      return railDenseIndexOf({
-        offsetY: event.clientY - rect.top,
-        count: marks.length,
-        height: rect.height,
-      })
-    }
-    const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
-      setHoveredKey(marks[indexAtPointer(event)]?.key ?? null)
-    }
-    const handleClick = (event: PointerEvent<HTMLDivElement>): void => {
-      const mark = marks[indexAtPointer(event)]
-      if (mark !== undefined) onJump(mark.key)
-    }
-    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault()
-        const step = event.key === 'ArrowDown' ? 1 : -1
-        const from = activeIndex ?? (step > 0 ? -1 : marks.length)
-        const next = Math.min(marks.length - 1, Math.max(0, from + step))
-        setHoveredKey(marks[next]?.key ?? null)
-        return
-      }
-      if (event.key !== 'Enter' || active === undefined) return
+  const indexAtPointer = (event: PointerEvent<HTMLDivElement>): number | undefined => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return railNearestIndexOf({
+      positions,
+      offsetY: event.clientY - rect.top,
+      railHeight: rect.height,
+    })
+  }
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
+    const index = indexAtPointer(event)
+    setHoveredKey(index === undefined ? null : (marks[index]?.key ?? null))
+  }
+  const handleClick = (event: PointerEvent<HTMLDivElement>): void => {
+    const index = indexAtPointer(event)
+    if (index === undefined) return
+    const mark = marks[index]
+    if (mark !== undefined) onJump(mark.key)
+  }
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      onJump(active.key)
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      const from = activeIndex ?? (step > 0 ? -1 : marks.length)
+      const next = Math.min(marks.length - 1, Math.max(0, from + step))
+      setHoveredKey(marks[next]?.key ?? null)
+      return
     }
-
-    return (
-      <div
-        ref={setRailNode}
-        data-slot="transcript-rail"
-        data-dense=""
-        role="slider"
-        tabIndex={0}
-        aria-label={active?.preview ?? 'Message marks'}
-        aria-orientation="vertical"
-        aria-valuemin={1}
-        aria-valuemax={marks.length}
-        aria-valuenow={(activeIndex ?? 0) + 1}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={() => setHoveredKey(null)}
-        onClick={handleClick}
-        onFocus={() => {
-          if (activeIndex === null) setHoveredKey(marks[0]?.key ?? null)
-        }}
-        onBlur={() => setHoveredKey(null)}
-        onKeyDown={handleKeyDown}
-        className={cn(
-          'absolute top-1/2 left-4 z-20 w-11 -translate-y-1/2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
-          fits ? 'block' : 'hidden',
-          className,
-        )}
-        style={{ height: railHeight }}
-      >
-        {marks.map((mark, index) => (
-          <span
-            key={mark.key}
-            className={cn(
-              RAIL_TICK_CLASS,
-              'pointer-events-none absolute left-0',
-              index === activeIndex ? 'bg-foreground' : 'bg-muted-foreground',
-            )}
-            style={{
-              height: RAIL_DENSE_TICK_HEIGHT_PX,
-              top: railDenseTopOf({ index, count: marks.length, height: railHeight }),
-              width: railTickWidthOf({ index, hoveredIndex: activeIndex }),
-              opacity: index === activeIndex ? 1 : railTickOpacityOf({ focus: focus[index] ?? 0 }),
-            }}
-          />
-        ))}
-        {active === undefined || activeIndex === null ? null : (
-          <RailCard
-            key={active.key}
-            index={activeIndex}
-            count={marks.length}
-            pitch={railHeight / marks.length}
-            paneWidth={paneSize.width}
-            paneHeight={paneSize.height}
-            text={active.text}
-          />
-        )}
-      </div>
-    )
+    if (event.key !== 'Enter' || active === undefined) return
+    event.preventDefault()
+    onJump(active.key)
   }
 
   return (
     <div
       ref={setRailNode}
       data-slot="transcript-rail"
+      role="slider"
+      tabIndex={0}
+      aria-label={active?.preview ?? 'Message marks'}
+      aria-orientation="vertical"
+      aria-valuemin={1}
+      aria-valuemax={marks.length}
+      aria-valuenow={(activeIndex ?? 0) + 1}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={() => setHoveredKey(null)}
+      onClick={handleClick}
+      onFocus={() => {
+        if (activeIndex === null) setHoveredKey(marks[0]?.key ?? null)
+      }}
+      onBlur={() => setHoveredKey(null)}
+      onKeyDown={handleKeyDown}
       className={cn(
-        'absolute top-1/2 left-4 z-20 -translate-y-1/2 flex-col',
-        fits ? 'flex' : 'hidden',
+        'absolute inset-y-2 right-3 z-20 w-7 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+        fits ? 'block' : 'hidden',
         className,
       )}
     >
-      {marks.map((mark, index) => (
-        <div key={mark.key} className="relative flex items-center" style={{ height: pitch }}>
-          <button
-            type="button"
-            aria-label={mark.preview}
-            onClick={() => onJump(mark.key)}
-            onMouseEnter={() => setHoveredKey(mark.key)}
-            onMouseLeave={() => setHoveredKey(null)}
-            onFocus={() => setHoveredKey(mark.key)}
-            onBlur={() => setHoveredKey(null)}
-            className="flex h-full w-11 cursor-pointer items-center"
-          >
-            <span
-              className={cn(
-                RAIL_TICK_CLASS,
-                'h-0.5',
-                index === activeIndex ? 'bg-foreground' : 'bg-muted-foreground',
-              )}
-              style={{
-                width: railTickWidthOf({ index, hoveredIndex: activeIndex }),
-                opacity:
-                  index === activeIndex ? 1 : railTickOpacityOf({ focus: focus[index] ?? 0 }),
-              }}
-            />
-          </button>
-        </div>
-      ))}
+      {marks.map((mark, index) => {
+        const height = railTickHeightOf({ index, hoveredIndex: activeIndex })
+        return (
+          <span
+            key={mark.key}
+            className={cn(
+              RAIL_TICK_CLASS,
+              'pointer-events-none absolute right-0',
+              index === activeIndex ? 'bg-foreground' : 'bg-muted-foreground',
+            )}
+            style={{
+              height,
+              top: railTickCentreTopOf({
+                position: positions[index] ?? 0,
+                railHeight,
+                height,
+              }),
+              width: railTickWidthOf({ index, hoveredIndex: activeIndex }),
+              opacity: index === activeIndex ? 1 : railTickOpacityOf({ focus: focus[index] ?? 0 }),
+            }}
+          />
+        )
+      })}
       {active === undefined || activeIndex === null ? null : (
         <RailCard
           key={active.key}
-          index={activeIndex}
-          count={marks.length}
-          pitch={pitch}
+          tickTop={activeTop}
+          railHeight={railHeight}
           paneWidth={paneSize.width}
-          paneHeight={paneSize.height}
           text={active.text}
         />
       )}
