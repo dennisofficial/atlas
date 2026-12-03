@@ -106,7 +106,7 @@ export function Chat({
     setDetached(next === EChatFollow.Detached)
   }, [])
 
-  const { rail, noteVisible } = useChatRail({
+  const { rail, noteReading } = useChatRail({
     listRef,
     content: update.content,
     active: renderRail !== undefined,
@@ -128,7 +128,7 @@ export function Chat({
     noteResize()
     followIfAttached()
     loadOlderIfShort()
-    noteVisible()
+    noteReading()
   }
 
   useEffect(() => {
@@ -137,7 +137,7 @@ export function Chat({
 
   useLayoutEffect(() => {
     scrollToEnd()
-    noteVisible()
+    noteReading()
   }, [])
 
   useLayoutEffect(() => {
@@ -227,7 +227,7 @@ export function Chat({
       }),
       userDriven,
     })
-    noteVisible()
+    noteReading()
   }
 
   const handleJumpClick = () => {
