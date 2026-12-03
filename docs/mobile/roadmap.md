@@ -75,9 +75,11 @@ in the same PR.
     `sessions.command`)
   - [x] 6. Session details, as web's row info popover shows: run status, model, project, branch
     and the session's own pull requests. Details in the row's long-press menu opens a sheet
-  - [ ] 7. The rest of web's row popover in the Details sheet: "Teammate of", the teammates, the
+  - [x] 7. The rest of web's row popover in the Details sheet: "Teammate of", the teammates, the
     pull requests from other sessions, and each pull request's state and check counts ("merged,
-    14 passed") where the sheet shows only the glyph
+    14 passed") where the sheet shows only the glyph. Each teammate row carries its own pull
+    request; web's "Pull requests from other threads" stays empty for v2 sessions, because the
+    v2 row thread carries no linked pull requests
 - [x] Session Details card: the info button opens a floating card with web's Details sections
   (usage, pod, todo, pull requests, context files, subscriptions, services, sub-agents and
   background shells)
