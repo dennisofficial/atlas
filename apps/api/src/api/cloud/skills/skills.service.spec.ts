@@ -3,6 +3,7 @@ import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
 import { GithubService } from '@dltech/atlas-github'
 import { ESkillScope, ESkillUsagePeriod } from '@dltech/atlas-wire'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import { createHash } from 'node:crypto'
 import type { INestApplication } from '@nestjs/common'
 import { buildSessionTrpcApp } from '../session-trpc-test-app'
 import { GroupsService } from '../project-groups/project-groups.service'
@@ -86,5 +87,21 @@ describe('SkillsService separate usage', () => {
       skills.usageFor({ ...scope, scope: ESkillScope.Group, groupId: 'missing' }),
     ).rejects.toThrow('group not found')
     expect(usageSpy).not.toHaveBeenCalled()
+  })
+
+  it('puts a skill whose name is 64 characters and refuses one of 65', async () => {
+    const text = '---\nname: long\ndescription: long name\n---\n'
+    const file = {
+      path: 'SKILL.md',
+      content: Buffer.from(text).toString('base64'),
+      contentHash: createHash('sha256').update(text).digest('hex'),
+    }
+
+    await expect(skills.put({ ...scope, ...file, skill: 'a'.repeat(64) })).resolves.toEqual({
+      revision: 1,
+    })
+    await expect(skills.put({ ...scope, ...file, skill: 'a'.repeat(65) })).rejects.toThrow(
+      'be at most 64 characters',
+    )
   })
 })

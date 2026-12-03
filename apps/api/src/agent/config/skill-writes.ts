@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
-import { SKILL_NAME_MAX_LENGTH } from '@dltech/atlas-core'
 import { isUniqueViolation, type Db } from '@dltech/atlas-db'
+import { SKILL_NAME_MAX_LENGTH } from '@dltech/atlas-plugin-skills/core'
 
 import type { SkillOwner, SkillScopeName } from './skill-body'
 

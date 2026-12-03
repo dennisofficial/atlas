@@ -150,6 +150,28 @@ describe('the cloud skill writer', () => {
     expect(outcome.reason).toContain('built in')
   })
 
+  it('writes a skill whose name is 64 characters and refuses one of 65', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    const writer = writerFor({ db })
+    const install = {
+      scope: 'user',
+      path: 'SKILL.md',
+      body: ENTRY,
+      description: null,
+      baseRevision: 0,
+    } as const
+
+    expect(await writer.write({ ...install, name: 'a'.repeat(64) })).toEqual({
+      ok: true,
+      revision: 1,
+    })
+    const refused = await writer.write({ ...install, name: 'a'.repeat(65) })
+    expect(refused.ok).toBe(false)
+    if (refused.ok) throw new Error('the 65-character name was accepted')
+    expect(refused.reason).toContain('be at most 64 characters')
+  })
+
   it('deletes the SkillFile rows with the Skill row', async () => {
     const { db } = testDb()
     await seedOwner(db)
