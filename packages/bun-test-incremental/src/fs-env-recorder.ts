@@ -90,6 +90,28 @@ function installSpawn(context: RecorderContext) {
   }
 }
 
+function globRoot(args: unknown[]): unknown {
+  const [options] = args
+  if (typeof options === 'string') return options
+  if (typeof options === 'object' && options !== null && 'cwd' in options && options.cwd) {
+    return options.cwd
+  }
+  return process.cwd()
+}
+
+function installGlob(context: RecorderContext) {
+  const prototype = Bun.Glob.prototype as unknown as Record<string, Fn | undefined>
+  for (const name of ['scan', 'scanSync']) {
+    const original = prototype[name]
+    if (!original) continue
+    prototype[name] = function (this: unknown, ...args: unknown[]) {
+      const path = toRepoPath({ target: globRoot(args), repoRoot: context.repoRoot })
+      if (path) context.current()?.observe({ path, sink: EPathSink.Trees })
+      return original.apply(this, args)
+    }
+  }
+}
+
 function installEnv(context: RecorderContext) {
   const realEnv = process.env
   const recordKey = (key: string | symbol) => {
@@ -135,6 +157,7 @@ function remockBuiltins() {
 export function installRecorder(context: RecorderContext) {
   installFs(context)
   installSpawn(context)
+  installGlob(context)
   installEnv(context)
   remockBuiltins()
 }
