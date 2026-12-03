@@ -76,14 +76,17 @@ const seedRigOf = (gateState: 'pending' | 'prepared' | 'none') => {
 }
 
 describe('seeding context files before a turn while the sandbox wakes', () => {
-  it('starts the turn at once on a prepared session and holds pod calls until the files are placed', async () => {
+  it('starts the turn at once on a prepared session and places the files once the sandbox woke, before any pod call', async () => {
     const rig = seedRigOf('pending')
 
     expect(await rig.seed.beforeTurn({ entries: [ENTRY], preparedBefore: true })).toEqual({
       ok: true,
     })
-    rig.wake.resolve({ ok: true })
     const podCall = rig.settledOf(rig.gate.wait())
+    await flushed()
+    expect(rig.placements).toHaveLength(0)
+
+    rig.wake.resolve({ ok: true })
     await flushed()
     expect(rig.placements).toHaveLength(1)
     expect(podCall()).toBe(false)
@@ -93,21 +96,34 @@ describe('seeding context files before a turn while the sandbox wakes', () => {
     expect(podCall()).toBe(true)
   })
 
-  it('logs a placement that fails after the turn started and seeds again at the next turn', async () => {
+  it('fails the pod calls with the reason a placement after the wake failed', async () => {
     const rig = seedRigOf('pending')
 
     await rig.seed.beforeTurn({ entries: [ENTRY], preparedBefore: true })
+    rig.wake.resolve({ ok: true })
     await flushed()
     rig.placements[0]?.resolve({ written: 0, refused: ['plan.md is outside the folder'] })
-    rig.wake.resolve({ ok: true })
-    expect(await rig.gate.wait()).toEqual({ state: 'prepared' })
-    expect(rig.errors).toEqual([`placing the attached context files of ${SESSION} failed`])
 
-    const next = rig.seed.beforeTurn({ entries: [ENTRY], preparedBefore: true })
-    await flushed()
-    expect(rig.placements).toHaveLength(2)
-    rig.placements[1]?.resolve({ written: 1, refused: [] })
-    expect(await next).toEqual({ ok: true })
+    expect(await rig.gate.wait()).toEqual({
+      state: 'failed',
+      message:
+        'the workspace failed to prepare: could not place the attached context files: plan.md is outside the folder',
+    })
+    expect(rig.errors).toEqual([`placing the attached context files of ${SESSION} failed`])
+  })
+
+  it('places nothing when the wake fails', async () => {
+    const rig = seedRigOf('pending')
+
+    await rig.seed.beforeTurn({ entries: [ENTRY], preparedBefore: true })
+    rig.wake.resolve({ ok: false, reason: 'agent37 never answered' })
+
+    expect(await rig.gate.wait()).toEqual({
+      state: 'failed',
+      message: 'the workspace failed to prepare: agent37 never answered',
+    })
+    expect(rig.placements).toHaveLength(0)
+    expect(rig.errors).toEqual([])
   })
 
   it('waits for the files of a session that was never prepared', async () => {

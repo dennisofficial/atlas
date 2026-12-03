@@ -100,11 +100,18 @@ export class ContextSeedGate {
     entries: readonly InboxEntry[]
     preparedBefore: boolean
   }): Promise<ContextSeedOutcome> {
-    const seeding = this.ensure({ entries: args.entries })
     const gate = this.args.runtime()?.workspaceGate
-    if (!args.preparedBefore || gate?.settled !== 'pending') return seeding
-    gate.hold(seeding.then((outcome) => this.logFailure(outcome)))
+    if (!args.preparedBefore || gate?.settled !== 'pending') {
+      return this.ensure({ entries: args.entries })
+    }
+    gate.require(gate.result.then((woke) => (woke.ok ? this.seedAfterWake(args.entries) : SEEDED)))
     return Promise.resolve(SEEDED)
+  }
+
+  private async seedAfterWake(entries: readonly InboxEntry[]): Promise<ContextSeedOutcome> {
+    const outcome = await this.ensure({ entries })
+    this.logFailure(outcome)
+    return outcome
   }
 
   ensure(args: { entries?: readonly InboxEntry[] | undefined } = {}): Promise<ContextSeedOutcome> {

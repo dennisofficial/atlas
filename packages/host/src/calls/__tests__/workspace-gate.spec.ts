@@ -128,4 +128,32 @@ describe('WorkspaceGate', () => {
     controller.abort()
     expect(await waiting).toEqual({ state: 'aborted' })
   })
+
+  it('holds a call until a required check passes', async () => {
+    const gate = new WorkspaceGate()
+    const check = deferred()
+    gate.require(check.promise)
+    let through = false
+    const waiting = gate.wait().then((settled) => {
+      through = true
+      return settled
+    })
+    await sleep(0)
+    expect(through).toBe(false)
+    check.resolve({ ok: true })
+    expect(await waiting).toEqual({ state: 'prepared' })
+  })
+
+  it('fails every later call with the reason a required check failed', async () => {
+    const gate = new WorkspaceGate()
+    gate.require(Promise.resolve({ ok: true }))
+    gate.require(Promise.resolve({ ok: false, reason: 'the disk is full' }))
+    gate.require(Promise.reject(new Error('the sandbox did not answer')))
+    const failed = {
+      state: 'failed' as const,
+      message: 'the workspace failed to prepare: the disk is full',
+    }
+    expect(await gate.wait()).toEqual(failed)
+    expect(await gate.wait()).toEqual(failed)
+  })
 })

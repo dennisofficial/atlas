@@ -98,6 +98,8 @@ describe('SessionHolder context files on a sleeping sandbox', () => {
     expect(probe.awakeAtTheStep).toEqual([false])
 
     awake = true
+    second.clock.advance(61_000)
+    await second.flush()
     wake.resolve()
     const gate = second.runtimes[0]?.workspaceGate
     expect(await gate?.wait()).toEqual({ state: 'prepared' })
