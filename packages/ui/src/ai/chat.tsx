@@ -2,7 +2,6 @@
 
 import {
   Children,
-  isValidElement,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -22,6 +21,7 @@ import { cn } from '#lib/utils'
 
 import { readingClasses } from '../tokens'
 import { LOAD_OLDER_THRESHOLD_PX, useLoadOlder } from './chat-load-older'
+import { prependUpdateOf } from './chat-prepend'
 import { ChatSpacer } from './chat-internals/spacer'
 import { useSettleAtEnd } from './chat-internals/use-settle-at-end'
 import {
@@ -35,11 +35,9 @@ import {
   nextFollow,
   type FollowEvent,
 } from './chat-follow'
+import { useChatRail, type ChatRailApi } from './use-chat-rail'
 
-export interface ChatRailApi {
-  visibleIds: readonly string[]
-  jumpToId: (id: string) => void
-}
+export type { ChatRailApi }
 
 export interface ChatProps {
   children: ReactNode
@@ -63,25 +61,6 @@ function isEditableTarget(target: EventTarget): boolean {
   )
 }
 
-const keyOf = (child: ReactNode) => (isValidElement(child) ? child.key : null)
-
-function prependUpdateOf(args: {
-  previous: ReactNode[]
-  content: ReactNode[]
-  fixedItemCount: number
-}) {
-  const { previous, content, fixedItemCount } = args
-  const firstKey = keyOf(previous[fixedItemCount])
-  const index = content.findIndex((child) => keyOf(child) === firstKey)
-  const added = index - fixedItemCount
-  const unchanged = previous.every((child, position) => {
-    const nextPosition = position < fixedItemCount ? position : position + added
-    return keyOf(child) === keyOf(content[nextPosition])
-  })
-  if (firstKey === null || added <= 0 || !unchanged) return { content, shift: false }
-  return { content: content.slice(0, previous.length + added), shift: true }
-}
-
 export function Chat({
   children,
   jumpKey,
@@ -102,9 +81,6 @@ export function Chat({
   const content = Children.toArray(children)
   const previousContent = useRef<ReactNode[]>(content)
   const [, commitAppend] = useState(0)
-  const [visibleIds, setVisibleIds] = useState<readonly string[]>([])
-  const visibleIdsRef = useRef<readonly string[]>([])
-  const itemIdsRef = useRef<readonly (string | null)[]>([])
   const { rootRef, noteResize } = useSettleAtEnd({ hasContent: content.length > fixedItemCount })
   const update =
     onLoadOlder === undefined
@@ -119,32 +95,6 @@ export function Chat({
     ...update.content,
     <ChatSpacer key="chat-end" />,
   ]
-  useLayoutEffect(() => {
-    itemIdsRef.current = update.content.map(itemIdOf)
-  })
-
-  const noteVisible = () => {
-    const list = listRef.current
-    if (list === null || renderRail === undefined) return
-    const ids = itemIdsRef.current
-    const first = list.findItemIndex(list.scrollOffset)
-    const last = list.findItemIndex(list.scrollOffset + list.viewportSize)
-    const from = Math.max(0, first - 1)
-    const to = Math.min(ids.length - 1, last - 1)
-    const next = to < from ? [] : ids.slice(from, to + 1).filter((id): id is string => id !== null)
-    const current = visibleIdsRef.current
-    if (current.length === next.length && current.every((id, index) => id === next[index])) return
-    visibleIdsRef.current = next
-    setVisibleIds(next)
-  }
-
-  const jumpToId = (id: string) => {
-    const list = listRef.current
-    const index = itemIdsRef.current.indexOf(id)
-    if (list === null || index < 0) return
-    dispatch({ type: EFollowEvent.UserScrolledUp })
-    list.scrollToIndex(index + 1, { align: 'start' })
-  }
 
   const scrollToEnd = useCallback(() => {
     listRef.current?.scrollToIndex(items.length - 1, { align: 'end' })
@@ -155,6 +105,13 @@ export function Chat({
     followRef.current = next
     setDetached(next === EChatFollow.Detached)
   }, [])
+
+  const { rail, noteVisible } = useChatRail({
+    listRef,
+    content: update.content,
+    active: renderRail !== undefined,
+    onJumpAway: () => dispatch({ type: EFollowEvent.UserScrolledUp }),
+  })
 
   const followIfAttached = useCallback(() => {
     if (followRef.current !== EChatFollow.Attached) return
@@ -316,13 +273,10 @@ export function Chat({
         <ArrowDownIcon />
         <span className="sr-only">Scroll to end</span>
       </Button>
-      {renderRail === undefined ? null : renderRail({ visibleIds, jumpToId })}
+      {renderRail === undefined ? null : renderRail(rail)}
     </div>
   )
 }
-
-const itemIdOf = (child: ReactNode): string | null =>
-  isValidElement<ChatItemProps>(child) ? child.props.id : null
 
 export function ChatItem({ id, children }: ChatItemProps) {
   return (
