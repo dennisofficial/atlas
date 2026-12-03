@@ -31,7 +31,8 @@ const description = [
   'own threads. It appears at the top level of the operator’s sidebar beside this one, the',
   'same as a session made with the new-session button. `brief` is its first message, and the whole',
   'of what it knows of this session. You are not responsible for it, and it reports to no one.',
-  '`files` names files under $ATLAS_CONTEXT_DIR, text or binary such as screenshots. They are',
+  '`files` names files under $ATLAS_CONTEXT_DIR by absolute path, text or binary such as',
+  'screenshots. They are',
   'copied once into its own context folder before its first turn, so it can open them by name,',
   'and they stay its own copies to edit. It starts in this session’s project unless `projectId`',
   'names another of the operator’s projects, which list_projects names with its id; set it only',
@@ -59,7 +60,7 @@ export class SpawnSessionTool extends SchemaTool<typeof inputSchema> {
     {
       field: 'files',
       presence: EPathPresence.Optional,
-      form: EPathForm.RelativeToBase,
+      form: EPathForm.Absolute,
       content: EContentAccess.Reads,
     },
   ]

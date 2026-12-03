@@ -1,6 +1,7 @@
 import {
   ATLAS_CONTEXT_DIR_ENV,
   contextFilePathOf,
+  contextRelativePathOf,
   SPAWN_FILES_MAX_BYTES,
   SPAWN_FILE_MAX_BYTES,
   spawnFileByteLengthOf,
@@ -59,8 +60,10 @@ export const spawnFilesOf = async (args: {
   const directory = await contextDirectoryOf(args.ctx)
   const files: SpawnFile[] = []
   let total = 0
-  for (const relativePath of args.paths) {
-    const { file, bytes } = await fileOf({ ctx: args.ctx, directory, relativePath })
+  for (const path of args.paths) {
+    const relative = contextRelativePathOf({ directory, path })
+    if (!relative.ok) throw new Error(relative.reason)
+    const { file, bytes } = await fileOf({ ctx: args.ctx, directory, relativePath: relative.path })
     total += bytes
     if (total > SPAWN_FILES_MAX_BYTES) {
       throw new Error(`the attached files are more than ${SPAWN_FILES_MAX_BYTES} bytes in all`)

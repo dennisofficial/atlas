@@ -61,7 +61,8 @@ The `archive_session` output carries the archived session's `name` when its titl
 Both spawn tools take an optional `title`, the name of the new session. A session with no brief
 waits for a message.
 
-Both spawn tools take `files`: paths relative to `$ATLAS_CONTEXT_DIR`, text or binary. The files
+Both spawn tools take `files`: absolute paths under `$ATLAS_CONTEXT_DIR`, text or binary. A
+relative path also resolves against `$ATLAS_CONTEXT_DIR`, never the project directory. The files keep their path relative to the folder. They
 are read as bytes before the spawn, carried on the spawn message as base64, and written once into
 the spawned session's own context folder before its first turn. The spawned session owns those
 copies: a later host takeover does not write them again. An unsafe, missing or oversized file
@@ -98,7 +99,7 @@ definePlugin({
 - A pod with no sessions port refuses `spawn_session` and `spawn_teammate`. `send_message`
   returns a refusal when it reaches no agent or session.
 - A spawn carries at most 32 files, 2 MB each and 4 MB in all. `files` names files under the
-  caller's `$ATLAS_CONTEXT_DIR`, by relative name; a symlink is followed and its content is sent.
+  caller's `$ATLAS_CONTEXT_DIR`, by absolute path; a symlink is followed and its content is sent.
 - `send_message` carries at most 20 files, and each file is at most 100 MiB.
 - Use `spawn_teammate` for a workstream this session owns. Use `spawn_session` only for work that
   belongs to the operator.
