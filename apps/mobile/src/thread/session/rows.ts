@@ -9,6 +9,7 @@ import {
 import {
   deriveTranscript,
   overlayStepOf,
+  spawnItemsOf,
   stabilisedBy,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
@@ -91,12 +92,16 @@ export const viewOf = (args: {
   const atByEntry = new Map<string, string>(
     args.snapshot.events.map((event) => [event.id, event.at]),
   )
+  const spawns = spawnItemsOf({
+    events: transcriptEventsOf(args.snapshot.events, eventTypes),
+  })
   const rows = stabilisedBy({
     previous: args.previous ?? [],
     next: rowsOf({
       entries: args.model.entries,
       working: turnRunning,
       now: args.now,
+      spawns,
       atOf: (id) => atByEntry.get(id),
     }),
     keyOf: (row) => row.id,

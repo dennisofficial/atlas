@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { ESessionConnection, type SessionSnapshot } from '@dltech/atlas-client/stream'
-import { ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
+import { EAgentStatus, ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
 import { EMessageAuthor, ERowKind, type ThreadRow } from '../../rows'
 import { eventSchema } from '../registered-plugins'
@@ -169,5 +169,62 @@ describe('viewOf across a clock tick', () => {
     const next = viewAt({ snapshot: corrected, now: NOW + 1_000, previous: first.rows })
 
     expect(next.rows[0]).not.toBe(first.rows[0])
+  })
+})
+
+const spawned = {
+  ...envelope(3),
+  type: 'agent-spawned',
+  agentId: 'thr_child',
+  agentType: 'explore',
+  intent: 'vault audit',
+  mode: 'fresh',
+}
+
+const childEnded = {
+  ...envelope(5),
+  type: 'agent-ended',
+  agentId: 'thr_child',
+  agentType: 'explore',
+  intent: 'vault audit',
+  status: 'finished',
+  prose: 'Found 3 issues',
+  turns: 1,
+  toolCalls: 2,
+}
+
+describe('viewOf for a sub-agent spawn', () => {
+  it('keeps a spawn that outlives the turn as a running row', () => {
+    const rows = viewAt({ snapshot: snapshotOf([said, answered, spawned]) }).rows
+    expect(rows.map((row) => row.kind)).toEqual([
+      ERowKind.Message,
+      ERowKind.Message,
+      ERowKind.Spawn,
+    ])
+    expect(rows[2]).toMatchObject({
+      agentId: 'thr_child',
+      agentType: 'explore',
+      intent: 'vault audit',
+      status: EAgentStatus.Running,
+    })
+  })
+
+  it('takes the result from the ending that lands later', () => {
+    const rows = viewAt({ snapshot: snapshotOf([said, answered, spawned, childEnded]) }).rows
+    const spawn = rows.find((row) => row.kind === ERowKind.Spawn)
+    expect(spawn).toMatchObject({
+      status: EAgentStatus.Finished,
+      result: 'Found 3 issues',
+      endedAt: '2026-11-08T20:00:05.000Z',
+    })
+  })
+
+  it('holds the identity of a spawn row across a clock tick', () => {
+    const snapshot = snapshotOf([said, answered, spawned])
+    const first = viewAt({ snapshot })
+    const ticked = viewAt({ snapshot, now: NOW + 1_000, previous: first.rows })
+    const spawn = first.rows.find((row) => row.kind === ERowKind.Spawn)
+    expect(spawn).toBeDefined()
+    expect(ticked.rows.find((row) => row.kind === ERowKind.Spawn)).toBe(spawn)
   })
 })

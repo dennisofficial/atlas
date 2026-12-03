@@ -10,6 +10,7 @@ import { MessageRowView } from './message-row'
 import { NoticeRowView } from './notice-row'
 import { RotationRowView } from './rotation-row'
 import { type SignInAgainHandler, SignInRowView } from './sign-in-row'
+import { SpawnCardView } from './spawn-card'
 import { StoppedLineView } from './stopped-line-row'
 import { WorkRowView } from './work-row'
 
@@ -57,6 +58,7 @@ const ThreadRowContent = ({
     {row.kind === ERowKind.Work ? (
       <WorkRowView row={row} onOpenAgent={onOpenAgent} hint={workHint} />
     ) : null}
+    {row.kind === ERowKind.Spawn ? <SpawnCardView row={row} onOpenAgent={onOpenAgent} /> : null}
     {isStoppedRow(row) ? (
       <StoppedLineView
         pending={resume?.pending === true}
