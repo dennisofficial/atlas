@@ -22,20 +22,19 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-02.
-1. **A change to any core or host file reruns hundreds of specs.** On main 46821508579, 2,287
-   reruns named `packages/core/src/events/agent-body.ts`; on 46824933119, 610 named
-   `packages/client/src/transcript/notice-entries.ts`. Earlier: `core/src/record/index.ts` (1,449)
-   and `host/src/holder/checkouts/git.ts` (421, 362). Specs
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-03.
+1. **A change to any core or host file reruns hundreds of specs.** On main 47052761272 and
+   47058961723, 2,485 reruns named `packages/core/src/events/body.ts`; 394 named
+   `commands/rotate/pod.ts`, 365 `step-drafts.ts`. Earlier: `agent-body.ts` (2,287),
+   `core/src/record/index.ts` (1,449). Specs
    import package barrels, and `import-graph.ts` traces whole files, so every file of a package
    is an input of every importer. A fix traces named imports through `export *`/`export {}`
    chains to the defining files. Risk: a module-level side effect in an untraced file goes
    unseen; prove it on a core-only change first.
-2. **Env value reruns on a runner image rollover.** 190 reruns on 2 Azure shards (46813801372-6,
-   46824933119-5) said "a value of one of N variables": both ran ubuntu26 `20261129.15`, their
-   records came from `20261122.9`. The documented image env vars are identical in both readmes,
-   so the variable is unknown (PATH is a suspect). A value miss cannot name it without a
-   per-variable hash; find it by diffing `env` names-and-lengths between the two images first.
+2. **Env value reruns ("a value of one of N variables").** 428 reruns on 9 of 40 shards in the
+   last 5 main runs, 7 of them on image `20261122.9.1`, so it is not only the image rollover.
+   The variable is unknown. A value miss cannot name it without a per-variable hash; record a
+   hash per variable name (never the value) and name the changed ones, as for set/unset.
 3. **F24 stalled-pool fault timed out** on main 46824933119 shard 8 (55s, "timed out waiting for
    a live host to hold the session at a later epoch", `lease-fault-support.ts:23`). First seen.
 4. **Handoff SIGKILL cases time out (flaky).** `handoff-resume.fault.spec.ts` (34s, host a never
@@ -50,17 +49,13 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-02.
 6. **~30 specs are never cached** because they start a child process: `bunx prisma db sign`
    (10–11 per run), a `/bin/sh -c if command -v nice` helper (4–7), `ssh-keygen` (5), `tar` (2).
    156 such lines in the last 5 main runs. Measure what they cost, then pick the largest.
-7. **Scan specs go stale under CI's incremental run.** `no-chrome-overrides.spec.ts` went red with
-   #2645 while main CI stayed green. Likely cause: it reads sources through `Bun.Glob`/`Bun.file`,
-   which the recorder (`packages/bun-test-incremental/src/fs-env-recorder.ts`, `node:fs` only)
-   does not see. Confirm first.
-8. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
+7. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
    `performance.now()`), `use-shimmer-clock.spec.tsx:81`, `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
    `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
    `plugin-resources-turn-start.spec.ts:105,136`, daemon `service-ready-exit.spec.ts:36`,
    `ops/services/__tests__/port-probe.spec.ts:67`.
-9. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
+8. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
    `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
    `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
    `agent37-wake-abort.spec.ts:183,199`, `handoff-bash-deadline.fault.spec.ts:74` (2s),
@@ -69,16 +64,16 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-02.
    `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
    `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
    `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
-10. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
-    `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
-    `move-v2-tables.spec.ts:221` (180s each); the web prototype mirror pairs.
-11. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
+9. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
+   `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
+   `move-v2-tables.spec.ts:221` (180s each); the web prototype mirror pairs.
+10. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
     `holder/held-runner.ts:57` `ranQueuedCommand`, `control/src/inbox-ops.ts`,
     `holder/staged-log.ts`, `postgres-digests.ts:12` `likePatternOf`.
-12. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
+11. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
-13. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
+12. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
 
 ## Ruled out — do not re-investigate
 
@@ -114,7 +109,17 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-02.
 - **No snapshots exist** (`toMatchSnapshot` has no use), so there are no unread snapshots.
 - **Convention drift:** no `.test.ts(x)`, no Vitest outside `evals/`, `noFocusedTests` blocks
   focused tests. Specs outside `__tests__/` are sanctioned by `apps/api/AGENTS.md`.
+- **Bun.Glob patterns that climb out of their root** (`../x/**`) are not traced; no spec does it.
 
+## 2026-12-03
+
+- **Scan specs went stale on a new file** (former backlog 7). `Bun.Glob` `scan`/`scanSync` was
+  not recorded, so ~15 scan specs (no-chrome-overrides, purity, boundary, package) stayed
+  reused when a file was added under their root. The scan root is now a recursive-tree input.
+- Proof on `apps/web/.../no-chrome-overrides.spec.ts`: new `src/zz-audit-probe.tsx`, before:
+  reused; after: run, then reused on the next incremental run.
+- 5 mutations, each red; listed in #3448.
+- Main test job, last 5 runs: 1m26s–5m32s per shard, all green; api is 75–178s of each shard.
 
 ## 2026-12-02
 
