@@ -15,7 +15,7 @@ import { readStored, type StoredTunnel, writeStored } from './tunnel-token'
 const OUTPUT_TAIL_CHARS = 2_000
 const BACKOFF_START_MS = 1_000
 const BACKOFF_MAX_MS = 30_000
-const HEARTBEAT_MS = 2_000
+const HEARTBEAT_MS = 250
 export const REDIAL_RETAINED_MS = 5 * 60_000
 const decoder = new TextDecoder()
 

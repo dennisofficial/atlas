@@ -204,6 +204,33 @@ describe('tunnel freeze detection', () => {
     expect(supervisor.status().restarts).toBe(0)
   })
 
+  it('notices a freeze within a few hundred milliseconds of the pod resuming by default', async () => {
+    await supervisor.stop()
+    supervisor = new TunnelSupervisor({
+      binary: join(dir, 'cloudflared'),
+      env: {
+        PATH: process.env.PATH,
+        START_PATH: join(dir, 'starts'),
+        HOLD_PATH: join(dir, 'hold'),
+        ORPHAN_PATH: join(dir, 'orphan'),
+      },
+      file: join(dir, 'token.json'),
+      readyTimeoutMs: 2_000,
+      wallNow: () => wallMs,
+      monotonicNow: () => monotonicMs,
+      log: (line: string) => logs.push(line),
+    })
+    await supervisor.start('token')
+    writeFileSync(join(dir, 'hold'), '')
+    const resumedAt = performance.now()
+    advanceClocks({ wallDeltaMs: 16_000, monotonicDeltaMs: 1_000 })
+    while (supervisor.status().restarts === 0 && performance.now() - resumedAt < 3_000) {
+      await Bun.sleep(10)
+    }
+    expect(supervisor.status().restarts).toBe(1)
+    expect(performance.now() - resumedAt).toBeLessThan(400)
+  })
+
   it('redials at the skew threshold even for a short freeze', async () => {
     await supervisor.start('token')
     advanceClocks({ wallDeltaMs: 3_000, monotonicDeltaMs: 1_000 })
