@@ -36,6 +36,7 @@ export function useSession(args: {
 }): {
   snapshot: SessionSnapshot
   loadOlder: () => Promise<number>
+  loadThrough: (seq: number) => Promise<number>
 } {
   const [followed, setFollowed] = useState<FollowedSession | undefined>(undefined)
   const followedRef = useRef<FollowedSession | undefined>(undefined)
@@ -61,5 +62,9 @@ export function useSession(args: {
   )
   const snapshot = useSyncExternalStore(subscribe, followed?.getSnapshot ?? notFollowingSnapshot)
   const loadOlder = useCallback(() => followedRef.current?.loadOlder() ?? Promise.resolve(0), [])
-  return { snapshot, loadOlder }
+  const loadThrough = useCallback(
+    (seq: number) => followedRef.current?.loadThrough(seq) ?? Promise.resolve(0),
+    [],
+  )
+  return { snapshot, loadOlder, loadThrough }
 }

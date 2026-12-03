@@ -131,6 +131,8 @@ export default function SessionScreen() {
             messageActions={session.messageActions}
             resume={session.resume}
             workHint={session.workHint}
+            marks={session.rail.marks}
+            onRevealMark={session.rail.revealMark}
           />
         </McpIconsProvider>
         {session.loaded ? (

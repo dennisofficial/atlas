@@ -25,6 +25,7 @@ import { sessionHeaderOf, type SessionHeader } from './session-header'
 import { sessionStream } from './session-stream'
 import { clientIdOfSend, postStagedSend, type StagedSend } from './staged-send'
 import { useSession } from './use-session'
+import { type SessionRail, useSessionRail } from './use-session-rail'
 import { useStagedSettlement } from './use-staged-settlement'
 import { useSessionSyncStatus } from './use-session-sync-status'
 import { useSessionNameOf } from './use-session-name-of'
@@ -79,6 +80,7 @@ export type SessionScreen = ThreadView & {
   restored: { token: number; text: string; attachments: readonly Attachment[] } | undefined
   notice: string | undefined
   loadOlder: () => Promise<number>
+  rail: SessionRail
   withdrawEdit: (inboxId: number) => void
   withdrawRemove: (inboxId: number) => void
   send: (message: { text: string; attachments: Attachment[] }) => Promise<boolean>
@@ -93,7 +95,7 @@ export function useSessionScreen(args: {
 }): SessionScreen {
   const { sessionId, fallbackTitle } = args
   const { api } = useAuth()
-  const { snapshot, loadOlder } = useSession({ sessionId, api })
+  const { snapshot, loadOlder, loadThrough } = useSession({ sessionId, api })
   const syncStatus = useSessionSyncStatus({ sessionId, snapshot })
   const sessionRows = useSessionRows()
   const summary = useMemo(
@@ -103,17 +105,13 @@ export function useSessionScreen(args: {
   const sessionNameOf = useSessionNameOf(sessionRows)
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const reportHidden = useCallback((name: string) => setNotice(clientOnlyReason(name)), [setNotice])
-  const commands = useSessionCommands({
-    api,
-    sessionId,
-    events: snapshot.foldable,
-    reportHidden,
-  })
+  const commands = useSessionCommands({ api, sessionId, events: snapshot.foldable, reportHidden })
   const operator = useOperatorRequest({ api, sessionId, events: snapshot.foldable })
   const [now, setNow] = useState(() => Date.now())
   const view = useThreadView({ snapshot, now })
   const mcpIcons = useMcpIcons(snapshot.view)
   const feed = useDetailsFeed({ snapshot, working: view.working })
+  const rail = useSessionRail({ snapshot, rows: view.rows, loadThrough })
   const requested = useRequestedCommand(snapshot)
   const boot = useSessionBoot(snapshot)
   const [staged, setStaged] = useState<readonly StagedSend[]>([])
@@ -287,6 +285,7 @@ export function useSessionScreen(args: {
     restored,
     notice,
     loadOlder,
+    rail,
     withdrawEdit: withdraw.edit,
     withdrawRemove: withdraw.remove,
     send,

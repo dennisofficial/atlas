@@ -73,7 +73,7 @@ export const TranscriptRailTicks = ({
           ]}
         >
           <Text size={ETextRole.Sm} numberOfLines={2}>
-            {scrubbed.preview}
+            {scrubbed.text}
           </Text>
         </View>
       )}

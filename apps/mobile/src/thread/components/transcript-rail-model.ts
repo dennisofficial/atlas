@@ -1,4 +1,6 @@
-import { type PromptMark, promptPreviewOf, railPositionsOf } from '@dltech/atlas-client/transcript'
+import type { PromptMark, RecordEvent } from '@dltech/atlas-core'
+import { type RailPromptMark, railPromptMarksOf } from '@dltech/atlas-client/stream'
+import { promptPreviewOf, railPositionsOf } from '@dltech/atlas-client/transcript'
 
 import { EMessageAuthor, ERowKind, type ThreadRow } from '../row-types'
 
@@ -16,7 +18,7 @@ export const RAIL_FALLBACK_ROW_HEIGHT = 72
 export const RAIL_SCROLL_RETRY_LIMIT = 3
 export const RAIL_SCROLL_RETRY_MS = 60
 
-export type RailTick = { mark: PromptMark; offset: number; position: number }
+export type RailTick = { mark: RailPromptMark; offset: number; position: number }
 
 export type RailSpan = { offsets: number[]; total: number }
 
@@ -27,17 +29,26 @@ export type RailScrollRetry = { index: number; offset: number; attempt: number }
 const clamp = ({ value, min, max }: { value: number; min: number; max: number }): number =>
   Math.min(Math.max(value, min), max)
 
-const promptMarkOf = (row: ThreadRow): PromptMark | undefined => {
+const ROW_MARK_SEQ = 0
+
+const rowMarkOf = (row: ThreadRow): RailPromptMark | undefined => {
   if (row.kind !== ERowKind.Message || row.author !== EMessageAuthor.You) return undefined
   const preview = promptPreviewOf(row.text)
-  return preview === '' ? undefined : { key: row.id, preview }
+  if (preview === '') return undefined
+  return { key: row.id, seq: ROW_MARK_SEQ, preview, text: row.text, loaded: true }
 }
 
-export const railMarksOf = (rows: readonly ThreadRow[]): PromptMark[] =>
-  rows.flatMap((row) => {
-    const mark = promptMarkOf(row)
-    return mark === undefined ? [] : [mark]
-  })
+export const railRowMarksOf = (rows: readonly ThreadRow[]): RailPromptMark[] =>
+  rows.flatMap((row) => rowMarkOf(row) ?? [])
+
+export const railMarksOf = (args: {
+  prompts: readonly PromptMark[]
+  events: readonly RecordEvent[]
+  rows: readonly ThreadRow[]
+}): RailPromptMark[] =>
+  args.prompts.length === 0
+    ? railRowMarksOf(args.rows)
+    : railPromptMarksOf({ prompts: args.prompts, events: args.events })
 
 export const railSpansOf = (args: {
   rows: readonly ThreadRow[]
@@ -60,17 +71,44 @@ export const railSpansOf = (args: {
   return { offsets, total }
 }
 
-export const railTicksOf = (args: { rows: readonly ThreadRow[]; spans: RailSpan }): RailTick[] => {
-  const positions = railPositionsOf({ offsets: args.spans.offsets, total: args.spans.total })
-  const ticks: RailTick[] = []
-  args.rows.forEach((row, index) => {
-    const mark = promptMarkOf(row)
-    const offset = args.spans.offsets[index]
-    const position = positions[index]
-    if (mark === undefined || offset === undefined || position === undefined) return
-    ticks.push({ mark, offset, position })
+const markGapOf = (offsets: readonly number[]): number => {
+  const first = offsets[0]
+  const last = offsets[offsets.length - 1]
+  if (first === undefined || last === undefined || offsets.length < 2)
+    return RAIL_FALLBACK_ROW_HEIGHT
+  const gap = (last - first) / (offsets.length - 1)
+  return gap > 0 ? gap : RAIL_FALLBACK_ROW_HEIGHT
+}
+
+export const railTicksOf = (args: {
+  marks: readonly RailPromptMark[]
+  rows: readonly ThreadRow[]
+  spans: RailSpan
+}): RailTick[] => {
+  const indexByKey = new Map(args.rows.map((row, index) => [row.id, index]))
+  const offsets = args.marks.map((mark) => {
+    const index = indexByKey.get(mark.key)
+    return index === undefined ? undefined : args.spans.offsets[index]
   })
-  return ticks
+  const placed = offsets.flatMap((offset) => (offset === undefined ? [] : [offset]))
+  const gap = markGapOf(placed)
+  const floor = -gap * (offsets.length - placed.length)
+  let next = floor
+  const resolved = offsets.map((offset) => {
+    if (offset !== undefined) return offset
+    const estimate = next
+    next += gap
+    return estimate
+  })
+  const positions = railPositionsOf({
+    offsets: resolved.map((offset) => offset - floor),
+    total: args.spans.total - floor,
+  })
+  return args.marks.flatMap((mark, index) => {
+    const offset = resolved[index]
+    const position = positions[index]
+    return offset === undefined || position === undefined ? [] : [{ mark, offset, position }]
+  })
 }
 
 export const railWindowTopOf = (args: {

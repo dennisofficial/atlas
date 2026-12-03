@@ -6,8 +6,11 @@ import type {
   NativeSyntheticEvent,
 } from 'react-native'
 
+import type { RailPromptMark } from '@dltech/atlas-client/stream'
+
 import type { ThreadRow } from '../rows'
 import type { TranscriptRailHandle } from './transcript-rail'
+import { ERailJumpStep, railJumpPlanOf, railJumpStepOf } from './transcript-rail-jump'
 import {
   RAIL_SCROLL_RETRY_MS,
   type RailScrollFailure,
@@ -26,37 +29,45 @@ type TJump = { index: number; attempt: number }
 
 export const useTranscriptRail = ({
   scrollRows,
-  markRows,
+  allRows,
+  marks,
   listRef,
   detachTail,
   revealRow,
+  onRevealMark,
   onScroll,
   onScrollBeginDrag,
   onMomentumScrollBegin,
 }: {
   scrollRows: readonly ThreadRow[]
-  markRows: readonly ThreadRow[]
+  allRows: readonly ThreadRow[]
+  marks: readonly RailPromptMark[]
   listRef: TRailList
   detachTail: () => void
   revealRow: (rowId: string) => void
+  onRevealMark?: ((mark: RailPromptMark) => Promise<void>) | undefined
   onScroll: TScrollHandler
   onScrollBeginDrag: TScrollHandler
   onMomentumScrollBegin: TScrollHandler
 }) => {
   const railRef = useRef<TranscriptRailHandle | null>(null)
   const [visible, setVisible] = useState(false)
-  const [pendingKey, setPendingKey] = useState<string | null>(null)
+  const [pending, setPending] = useState<readonly string[] | null>(null)
   const jump = useRef<TJump | null>(null)
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    if (pendingKey === null) return
-    const index = scrollRows.findIndex((row) => row.id === pendingKey)
-    if (index < 0) return
-    setPendingKey(null)
-    jump.current = { index, attempt: 0 }
-    listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: true })
-  }, [listRef, pendingKey, scrollRows])
+    if (pending === null) return
+    const step = railJumpStepOf({ keys: pending, rows: scrollRows, allRows })
+    if (step === null) return
+    if (step.kind === ERailJumpStep.Reveal) {
+      revealRow(step.revealKey)
+      return
+    }
+    setPending(null)
+    jump.current = { index: step.index, attempt: 0 }
+    listRef.current?.scrollToIndex({ index: step.index, viewPosition: 0, animated: true })
+  }, [allRows, listRef, pending, revealRow, scrollRows])
 
   useEffect(
     () => () => {
@@ -68,11 +79,13 @@ export const useTranscriptRail = ({
   const handleJump = useCallback(
     (args: { key: string }) => {
       detachTail()
-      setPendingKey(args.key)
-      if (scrollRows.some((row) => row.id === args.key)) return
-      revealRow(args.key)
+      const plan = railJumpPlanOf({ marks, key: args.key })
+      setPending(plan.keys)
+      const release = plan.release
+      if (release === undefined) return
+      void onRevealMark?.(release)
     },
-    [detachTail, revealRow, scrollRows],
+    [detachTail, marks, onRevealMark],
   )
 
   const handleScrollToIndexFailed = useCallback(
@@ -131,7 +144,8 @@ export const useTranscriptRail = ({
     handleItemLayout,
     handleScrollToIndexFailed,
     railProps: {
-      rows: markRows,
+      rows: allRows,
+      marks,
       windowFirstId: scrollRows[0]?.id,
       handle: railRef,
       onJump: handleJump,
