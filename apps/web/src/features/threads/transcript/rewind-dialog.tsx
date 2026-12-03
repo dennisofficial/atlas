@@ -9,7 +9,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@dltech/atlas-ui/components/alert-dialog'
-import { Badge } from '@dltech/atlas-ui/components/badge'
 
 import { REWIND_SCOPE_LABELS, REWIND_SCOPES_IN_ORDER, type ERewindScope } from '@dltech/atlas-core'
 import type { RewindKillRow } from '@dltech/atlas-client/session'
@@ -27,7 +26,6 @@ export function RewindKillList({ kills }: { kills: readonly RewindKillRow[] }) {
         >
           <span className="shrink-0 font-mono text-xs text-muted-foreground">{row.kind}</span>
           <span className="min-w-0 flex-1 truncate">{row.label}</span>
-          {row.running ? <Badge variant="destructive">Running</Badge> : null}
         </li>
       ))}
     </ul>
@@ -70,12 +68,12 @@ export function RewindDialog(props: {
   }
   return (
     <AlertDialog open={pick !== null} onOpenChange={handleOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="data-[size=default]:sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle>Rewind to this message?</AlertDialogTitle>
           <AlertDialogDescription>{REWIND_DIALOG_DESCRIPTION}</AlertDialogDescription>
         </AlertDialogHeader>
-        <RewindKillList kills={pick?.kills ?? []} />
+        {pick !== null && pick.kills.length > 0 ? <RewindKillList kills={pick.kills} /> : null}
         <AlertDialogFooter>
           <RewindDialogActions applying={applying} onCancel={onCancel} onConfirm={onConfirm} />
         </AlertDialogFooter>

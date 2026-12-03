@@ -202,25 +202,21 @@ describe('rewindChoices', () => {
 })
 
 describe('rewindConfirmOf', () => {
-  const kill = (kind: RewindKillRow['kind'], label: string, running: boolean): RewindKillRow => ({
-    kind,
-    label,
-    running,
-  })
+  const kill = (kind: RewindKillRow['kind'], label: string): RewindKillRow => ({ kind, label })
 
-  it('keeps only the description when nothing is killed', () => {
+  it('keeps only the description when nothing is running', () => {
     expect(rewindConfirmOf([])).toEqual({
       title: REWIND_CONFIRM_TITLE,
       message: REWIND_CONFIRM_DESCRIPTION,
     })
   })
 
-  it('lists each killed thing under the description', () => {
-    expect(
-      rewindConfirmOf([kill('agent', 'Fix the bug', true), kill('shell', 'bun test', false)]),
-    ).toEqual({
-      title: REWIND_CONFIRM_TITLE,
-      message: `${REWIND_CONFIRM_DESCRIPTION}\n\nAgent: Fix the bug (running)\nShell: bun test`,
-    })
+  it('lists each running shell and service under the description', () => {
+    expect(rewindConfirmOf([kill('shell', 'bun test'), kill('service', 'web dev server')])).toEqual(
+      {
+        title: REWIND_CONFIRM_TITLE,
+        message: `${REWIND_CONFIRM_DESCRIPTION}\n\nShell: bun test\nService: web dev server`,
+      },
+    )
   })
 })

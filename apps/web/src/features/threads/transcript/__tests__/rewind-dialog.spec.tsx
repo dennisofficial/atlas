@@ -21,8 +21,8 @@ afterEach(() => {
 })
 
 const kills: RewindKillRow[] = [
-  { kind: 'agent', label: 'explore "vault audit"', running: true },
-  { kind: 'shell', label: 'bun run dev', running: false },
+  { kind: 'shell', label: 'bun test --filter rewind' },
+  { kind: 'service', label: 'web dev server' },
 ]
 
 const buttonNamed = (name: string) =>
@@ -36,12 +36,14 @@ const click = (element: Element | undefined) =>
   })
 
 describe('RewindDialog', () => {
-  it('lists every kill row with its running badge', () => {
+  it('lists the running shells and services the rewind stops', () => {
     const html = renderToStaticMarkup(<RewindKillList kills={kills} />)
 
-    expect(html).toContain('explore &quot;vault audit&quot;')
-    expect(html).toContain('bun run dev')
-    expect(html.match(/Running/g)?.length).toBe(1)
+    expect(html).toContain('shell')
+    expect(html).toContain('bun test --filter rewind')
+    expect(html).toContain('service')
+    expect(html).toContain('web dev server')
+    expect(html).not.toContain('Running')
   })
 
   it('confirms with either scope and cancels through the dialog actions', async () => {

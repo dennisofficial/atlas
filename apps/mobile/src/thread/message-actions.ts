@@ -40,13 +40,11 @@ export const rewindChoices = (): readonly RewindChoice[] =>
   REWIND_SCOPES_IN_ORDER.map((scope) => ({ scope, label: REWIND_SCOPE_LABELS[scope] }))
 
 const KILL_KIND_LABEL: Record<RewindKillRow['kind'], string> = {
-  agent: 'Agent',
   shell: 'Shell',
   service: 'Service',
 }
 
-const killLineOf = (kill: RewindKillRow): string =>
-  `${KILL_KIND_LABEL[kill.kind]}: ${kill.label}${kill.running ? ' (running)' : ''}`
+const killLineOf = (kill: RewindKillRow): string => `${KILL_KIND_LABEL[kill.kind]}: ${kill.label}`
 
 export const rewindConfirmOf = (
   kills: readonly RewindKillRow[],
