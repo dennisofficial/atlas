@@ -2,36 +2,35 @@
   const { startIds, contextId, mathId } = globalThis.__hermesCheck
   const describe = (error) => (error?.stack ? error.stack : String(error))
   const reports = []
+  let phase = 'setup'
   const errorUtils = globalThis.ErrorUtils
   if (errorUtils === undefined) {
     print('FATAL setup: the bundle installed no ErrorUtils, so fatal reports cannot be seen')
     return
   }
-  errorUtils.setGlobalHandler((error, isFatal) => reports.push({ error: describe(error), isFatal }))
+  errorUtils.setGlobalHandler((error, isFatal) => {
+    reports.push(describe(error))
+    if (isFatal) print(`FATAL ${phase}: ${describe(error)}`)
+  })
   errorUtils.setGlobalHandler = () => {}
 
-  const printFatalsOf = (phase) => {
-    for (const report of reports.splice(0)) {
-      if (report.isFatal) print(`FATAL ${phase}: ${report.error}`)
-    }
-  }
-
   for (const id of startIds) {
+    phase = `start ${id}`
     try {
       __r(id)
     } catch (error) {
       print(`START FAIL ${id}: ${describe(error)}`)
     }
-    printFatalsOf(`start ${id}`)
   }
 
   const routes = __r(contextId)
   for (const key of routes.keys()) {
+    phase = `route ${key}`
     reports.length = 0
     try {
       const route = routes(key)
       if (route == null || reports.length > 0) {
-        print(`ROUTE FAIL ${key}: ${reports[0]?.error ?? 'the module loaded as undefined'}`)
+        print(`ROUTE FAIL ${key}: ${reports[0] ?? 'the module loaded as undefined'}`)
       } else {
         print(`ROUTE OK ${key}`)
       }
@@ -47,6 +46,7 @@
     { source: '\\mathbb{R} \\mathfrak{g} \\mathcal{L} \\mathscr{F} \\ell', display: false },
   ]
   for (const formula of formulas) {
+    phase = `formula ${formula.source}`
     try {
       const drawing = __r(mathId).mathSvgOf(formula)
       if (drawing?.inner.includes('<path')) {
@@ -57,7 +57,7 @@
     } catch (error) {
       print(`FORMULA FAIL ${formula.source}: ${describe(error)}`)
     }
-    printFatalsOf(`formula ${formula.source}`)
   }
+  phase = 'after the check'
   print(`DONE ${routes.keys().length}`)
 })()
