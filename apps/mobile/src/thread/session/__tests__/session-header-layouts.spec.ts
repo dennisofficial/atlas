@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import type { NativeStackNavigationOptions } from 'expo-router'
 import { isValidElement, type ReactNode } from 'react'
 
 import { ESessionHeaderLayout } from '../../../labs/header/session-header-layout'
@@ -247,5 +248,46 @@ describe('sessionHeaderOptionsOf in open portrait, where Details sits in the bar
 
   it('keeps the Details item in the bar', () => {
     expectDetailsFollowOpen(openPortrait(OPEN_PORTRAIT_ROOM), false)
+  })
+})
+
+describe('sessionHeaderOptionsOf across a fold', () => {
+  const mergedOptionsOf = (
+    held: NativeStackNavigationOptions,
+    next: NativeStackNavigationOptions,
+  ): NativeStackNavigationOptions => ({ ...held, ...next })
+
+  it('drops the folded leading pill once the phone opens to portrait', () => {
+    const merged = mergedOptionsOf(
+      optionsOf({ layout: ESessionHeaderLayout.Measured, sideColumn: true }),
+      optionsOf({
+        layout: ESessionHeaderLayout.Measured,
+        sideColumn: false,
+        room: OPEN_PORTRAIT_ROOM,
+      }),
+    )
+    expect(merged.unstable_headerLeftItems).toBeUndefined()
+    expect(typeof merged.headerTitle).toBe('function')
+  })
+
+  it('drops the native Sessions item after switching from Native to Stretched', () => {
+    const merged = mergedOptionsOf(
+      optionsOf({ layout: ESessionHeaderLayout.Native }),
+      optionsOf({ layout: ESessionHeaderLayout.Stretched }),
+    )
+    expect(merged.unstable_headerLeftItems).toBeUndefined()
+  })
+
+  it('brings the leading pill back when the phone folds again', () => {
+    const merged = mergedOptionsOf(
+      optionsOf({
+        layout: ESessionHeaderLayout.Measured,
+        sideColumn: false,
+        room: OPEN_PORTRAIT_ROOM,
+      }),
+      optionsOf({ layout: ESessionHeaderLayout.Measured, sideColumn: true }),
+    )
+    expect(merged.headerTitle).toBe('')
+    expect(firstLeftItemOf(merged)?.type).toBe('custom')
   })
 })

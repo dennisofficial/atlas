@@ -39,7 +39,19 @@ const measuredLeadingOptionsOf = ({
   ],
 })
 
-export const sessionHeaderOptionsOf = ({
+const HEADER_KEYS_CLEARED: NativeStackNavigationOptions = {
+  headerTitle: undefined,
+  headerLeft: undefined,
+  headerRight: undefined,
+  unstable_headerLeftItems: undefined,
+  unstable_headerRightItems: undefined,
+}
+
+export const sessionHeaderOptionsOf = (
+  input: Parameters<typeof layoutOptionsOf>[0],
+): NativeStackNavigationOptions => ({ ...HEADER_KEYS_CLEARED, ...layoutOptionsOf(input) })
+
+const layoutOptionsOf = ({
   layout,
   header,
   details,

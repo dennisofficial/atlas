@@ -12,6 +12,8 @@ import {
   sessionHeaderLayoutOf,
   sessionHeaderLayouts,
 } from './session-header-layout'
+import type { TSessionPillFrame } from './session-pill-frame'
+import { useSessionPillFrame } from './session-pill-frame-probe'
 import { useSessionHeaderLayout } from './use-session-header-layout'
 
 const LABELS: Record<ESessionHeaderLayout, string> = {
@@ -66,10 +68,33 @@ const RoomRows = ({ room }: { room: TBarRoom | null }) => {
   )
 }
 
+const PILL_NOTE =
+  'Where the last title-slot session pill landed on screen. The folded leading pill does not report. Open a session unfolded, then come back.'
+
+const PillRows = ({ frame, room }: { frame: TSessionPillFrame | null; room: TBarRoom | null }) => {
+  if (frame === null)
+    return (
+      <Section title="Session pill on screen">
+        <Row label="pill" value="no pill has reported yet" />
+      </Section>
+    )
+  return (
+    <Section title="Session pill on screen">
+      <Row label="left edge" value={String(frame.left)} mono />
+      <Row label="right edge" value={String(frame.right)} mono />
+      <Row label="width" value={String(frame.width)} mono />
+      {room === null ? null : (
+        <Row label="gap to bar end" value={String(room.barWidth - frame.right)} mono />
+      )}
+    </Section>
+  )
+}
+
 export const SessionHeaderLayoutLabScreen = () => {
   const theme = useTheme()
   const { layout, setLayout } = useSessionHeaderLayout()
   const room = useBarRoom()
+  const frame = useSessionPillFrame()
 
   const handleChange = (value: string) => setLayout(sessionHeaderLayoutOf(value))
 
@@ -95,6 +120,10 @@ export const SessionHeaderLayoutLabScreen = () => {
         <RoomRows room={room} />
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
           {ROOM_NOTE}
+        </Text>
+        <PillRows frame={frame} room={room} />
+        <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+          {PILL_NOTE}
         </Text>
       </ScrollView>
     </View>
