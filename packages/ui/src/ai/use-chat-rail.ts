@@ -12,7 +12,8 @@ import type { VListHandle } from 'virtua'
 
 export interface ChatRailApi {
   anchor: number
-  offsetsOf: (ids: readonly string[]) => readonly number[]
+  offsetsOf: (ids: readonly string[]) => readonly (number | null)[]
+  scrollSizeOf: () => number
   jumpToId: (id: string) => boolean
 }
 
@@ -31,23 +32,25 @@ export function useChatRail(params: {
   const [anchor, setAnchor] = useState(0)
   const anchorRef = useRef(0)
   const itemIdsRef = useRef<readonly (string | null)[]>([])
-  const offsetsRef = useRef<readonly number[]>([])
+  const offsetsRef = useRef<readonly (number | null)[]>([])
 
   useLayoutEffect(() => {
     itemIdsRef.current = content.map(itemIdOf)
   })
 
-  const offsetsOf = (ids: readonly string[]): readonly number[] => {
+  const offsetsOf = (ids: readonly string[]): readonly (number | null)[] => {
     const list = listRef.current
     const itemIds = itemIdsRef.current
-    if (list === null) return ids.map(() => 0)
+    if (list === null) return ids.map(() => null)
     const offsets = ids.map((id) => {
       const index = itemIds.indexOf(id)
-      return index < 0 ? 0 : list.getItemOffset(index + 1)
+      return index < 0 ? null : list.getItemOffset(index + 1)
     })
     offsetsRef.current = offsets
     return offsets
   }
+
+  const scrollSizeOf = (): number => listRef.current?.scrollSize ?? 0
 
   const noteReading = () => {
     const list = listRef.current
@@ -67,15 +70,14 @@ export function useChatRail(params: {
     return true
   }
 
-  const rail: ChatRailApi = { anchor, offsetsOf, jumpToId }
+  const rail: ChatRailApi = { anchor, offsetsOf, scrollSizeOf, jumpToId }
 
   return { rail, noteReading }
 }
 
-const anchorStepOf = (offsets: readonly number[]): number => {
-  const gaps = offsets
-    .slice(1)
-    .map((offset, index) => Math.abs(offset - (offsets[index] ?? offset)))
+const anchorStepOf = (offsets: readonly (number | null)[]): number => {
+  const placed = offsets.flatMap((offset) => (offset === null ? [] : [offset]))
+  const gaps = placed.slice(1).map((offset, index) => Math.abs(offset - (placed[index] ?? offset)))
   if (gaps.length === 0) return RAIL_ANCHOR_STEP_PX
   return Math.max(RAIL_ANCHOR_STEP_PX, Math.round(Math.min(...gaps) * RAIL_FOCUS_STEP))
 }

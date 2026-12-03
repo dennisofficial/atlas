@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useRef, type ReactNode } from 'react'
 import { CirclePauseIcon } from 'lucide-react'
 
 import { isWaiting, type BackgroundWork } from '@dltech/atlas-client/crew'
@@ -22,6 +22,7 @@ import type { BootView } from './data/boot-view'
 import { anySpawnRunning } from './data/transcript-agents'
 import { type TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
+import { railMarkPositionsOf } from './data/rail-positions'
 import { ETurnKind, lastTurnEndedAt, turnsOf, type Turn } from './data/transcript-turns'
 import { useNow, useNowEvery } from './data/use-now'
 import { useThreadPanel } from './panel/thread-panel-context'
@@ -146,6 +147,7 @@ export function ThreadTranscript({
     [items, working, waking, turnStartedAt],
   )
   const markByKey = useMemo(() => new Map(marks.map((mark) => [mark.key, mark])), [marks])
+  const railPositions = useRef<{ key: string; positions: number[] }>({ key: '', positions: [] })
   const handleJumpMark = async (args: { rail: ChatRailApi; key: string }): Promise<void> => {
     const mark = markByKey.get(args.key)
     if (mark !== undefined && !mark.loaded) await onRevealMark?.(mark)
@@ -161,16 +163,28 @@ export function ThreadTranscript({
   const renderRail =
     marks.length < 2
       ? undefined
-      : (rail: ChatRailApi) => (
-          <TranscriptRail
-            marks={marks}
-            focus={railFocusOf({
-              offsets: rail.offsetsOf(marks.map((mark) => mark.key)),
-              anchor: rail.anchor,
-            }).map((value, index) => (marks[index]?.loaded === false ? 0 : value))}
-            onJump={(key) => void handleJumpMark({ rail, key })}
-          />
-        )
+      : (rail: ChatRailApi) => {
+          const ids = marks.map((mark) => mark.key)
+          const offsets = rail.offsetsOf(ids)
+          const total = rail.scrollSizeOf()
+          const cache = railPositions.current
+          const key = `${total}:${ids.length}:${offsets[0] ?? 'none'}:${offsets[offsets.length - 1] ?? 'none'}`
+          if (cache.key !== key) {
+            const positions = railMarkPositionsOf({ offsets, total })
+            railPositions.current = { key, positions }
+          }
+          return (
+            <TranscriptRail
+              marks={marks}
+              positions={railPositions.current.positions}
+              focus={railFocusOf({
+                offsets: offsets.map((offset) => offset ?? 0),
+                anchor: rail.anchor,
+              }).map((value, index) => (offsets[index] === null ? 0 : value))}
+              onJump={(key) => void handleJumpMark({ rail, key })}
+            />
+          )
+        }
   const settledAt = useMemo(() => lastTurnEndedAt(turns), [turns])
   const boot = useMemo(() => bootTimelineOf({ turns, pod, now: 0 }), [turns, pod])
   const userName = user?.name
