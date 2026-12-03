@@ -17,33 +17,37 @@ describe('workHintOf', () => {
     )
   })
 
-  it('names the wake while the host waits on a sandbox wake', () => {
-    const status = {
-      state: ESessionStatus.WaitingForSandbox,
-      reason: SANDBOX_WAKE_REASON,
-      lease: LEASE,
-    }
-    expect(workHintOf({ status })).toBe('Waking the sandbox')
-    expect(
-      sessionStateLineOf({ status, connection: ESessionConnection.Live, error: undefined }),
-    ).toBe('Waking the sandbox')
-  })
-
-  it('counts the wait from the instant the status carries', () => {
+  it('has no hint for a sandbox wake, whose one row is the transcript entry', () => {
     const status = {
       state: ESessionStatus.WaitingForSandbox,
       reason: SANDBOX_WAKE_REASON,
       since: SINCE,
       lease: LEASE,
     }
-    expect(workHintOf({ status, now: atSeconds(12) })).toBe('Waking the sandbox 12 s')
-    expect(workHintOf({ status, now: atSeconds(125) })).toBe('Waking the sandbox 2 min 5 s')
-    expect(workHintOf({ status, now: atSeconds(0) })).toBe('Waking the sandbox')
+    expect(workHintOf({ status, now: atSeconds(12) })).toBeUndefined()
+    expect(
+      sessionStateLineOf({ status, connection: ESessionConnection.Live, error: undefined }),
+    ).toBeNull()
   })
 
   it('counts a first start from the step that began it', () => {
     const status = { state: ESessionStatus.WaitingForSandbox, since: SINCE, lease: LEASE }
     expect(workHintOf({ status, now: atSeconds(12) })).toBe('Waiting for the sandbox to start 12 s')
+  })
+
+  it('keeps the connection line under a sandbox wake', () => {
+    const status = {
+      state: ESessionStatus.WaitingForSandbox,
+      reason: SANDBOX_WAKE_REASON,
+      lease: LEASE,
+    }
+    expect(
+      sessionStateLineOf({
+        status,
+        connection: ESessionConnection.Reconnecting,
+        error: undefined,
+      }),
+    ).toBe('Reconnecting…')
   })
 
   it('has no hint for any other status', () => {

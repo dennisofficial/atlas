@@ -16,7 +16,7 @@ const EXPECTED: Record<ESessionStatus, EThreadStatus> = {
   [ESessionStatus.Queued]: EThreadStatus.Running,
   [ESessionStatus.Thinking]: EThreadStatus.Running,
   [ESessionStatus.RunningTool]: EThreadStatus.Running,
-  [ESessionStatus.WaitingForSandbox]: EThreadStatus.Running,
+  [ESessionStatus.WaitingForSandbox]: EThreadStatus.Starting,
   [ESessionStatus.WaitingForBackground]: EThreadStatus.Running,
   [ESessionStatus.WaitingToRetry]: EThreadStatus.Running,
   [ESessionStatus.Resuming]: EThreadStatus.Running,

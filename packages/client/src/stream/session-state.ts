@@ -56,32 +56,22 @@ const errorLineOf = (error: SessionSnapshot['error']): string | null =>
   error === undefined ? null : ERROR_LINE[error]
 
 const WAITING_FOR_SANDBOX_LINE = 'Waiting for the sandbox to start'
-const WAKING_SANDBOX_LINE = 'Waking the sandbox'
 
 export const sandboxWaitLabelOf = (args: {
-  waking: boolean
   since?: string | undefined
   now?: number | undefined
 }): string => {
-  const line = args.waking ? WAKING_SANDBOX_LINE : WAITING_FOR_SANDBOX_LINE
-  if (args.since === undefined || args.now === undefined) return line
+  if (args.since === undefined || args.now === undefined) return WAITING_FOR_SANDBOX_LINE
   const elapsed = wakeElapsedLabelOf({ startedAt: args.since, now: args.now })
-  return elapsed === '' ? line : `${line} ${elapsed}`
+  return elapsed === '' ? WAITING_FOR_SANDBOX_LINE : `${WAITING_FOR_SANDBOX_LINE} ${elapsed}`
 }
-
-const sandboxLineOf = (status: Status): string =>
-  sandboxWaitLabelOf({ waking: status?.reason === SANDBOX_WAKE_REASON })
 
 export const workHintOf = (args: {
   status: Status
   now?: number | undefined
 }): string | undefined =>
-  args.status?.state === ESessionStatus.WaitingForSandbox
-    ? sandboxWaitLabelOf({
-        waking: args.status.reason === SANDBOX_WAKE_REASON,
-        since: args.status.since,
-        now: args.now,
-      })
+  args.status?.state === ESessionStatus.WaitingForSandbox && !isWakingSandbox(args.status)
+    ? sandboxWaitLabelOf({ since: args.status.since, now: args.now })
     : undefined
 
 const statusLineOf = (status: Status): string | null => {
@@ -89,8 +79,8 @@ const statusLineOf = (status: Status): string | null => {
     return status.reason === undefined ? 'Setup failed' : `Setup failed: ${status.reason}`
   }
   if (status?.state === ESessionStatus.WaitingForCredentials) return 'Waiting for model credentials'
-  if (status?.state === ESessionStatus.WaitingForSandbox) {
-    return sandboxLineOf(status)
+  if (status?.state === ESessionStatus.WaitingForSandbox && !isWakingSandbox(status)) {
+    return WAITING_FOR_SANDBOX_LINE
   }
   return null
 }

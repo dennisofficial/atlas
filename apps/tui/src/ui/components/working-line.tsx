@@ -15,7 +15,6 @@ export enum EWorkingVerb {
   Reconnecting = 'Reconnecting',
   Waking = 'Waking the pod',
   WaitingForSandbox = 'Waiting for the sandbox to start',
-  WakingSandbox = 'Waking the sandbox',
   Disconnected = 'Disconnected',
 }
 
@@ -118,11 +117,10 @@ export function WorkingLine(props: {
     )
   }
 
-  if (verb === EWorkingVerb.WaitingForSandbox || verb === EWorkingVerb.WakingSandbox) {
+  if (verb === EWorkingVerb.WaitingForSandbox) {
     const since = props.sandboxSince ?? null
-    const waking = verb === EWorkingVerb.WakingSandbox
     const label =
-      since === null ? verb : (): string => sandboxWaitLabelOf({ waking, since, now: Date.now() })
+      since === null ? verb : (): string => sandboxWaitLabelOf({ since, now: Date.now() })
     return (
       <box flexDirection="column">
         <ShimmerLine label={label} base={theme.warn} />

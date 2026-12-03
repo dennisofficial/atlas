@@ -21,7 +21,6 @@ describe('connectionViewOf', () => {
       disconnected: false,
       waking: false,
       waitingForSandbox: false,
-      wakingSandbox: false,
       stale: false,
       sandboxSince: null,
     })
@@ -33,7 +32,6 @@ describe('connectionViewOf', () => {
       disconnected: false,
       waking: false,
       waitingForSandbox: false,
-      wakingSandbox: false,
       stale: true,
       sandboxSince: null,
     })
@@ -84,7 +82,7 @@ describe('connectionViewOf', () => {
     ).toBe(false)
   })
 
-  test('a turn waiting on a sandbox wake is waiting for the sandbox and waking it', () => {
+  test('a turn waiting on a sandbox wake still waits for the sandbox', () => {
     const status = {
       ...statusOf(ESandboxStatus.Waking),
       state: 'waiting-for-sandbox',
@@ -95,7 +93,6 @@ describe('connectionViewOf', () => {
       status: status as unknown as SessionStatusOutput,
     })
     expect(view.waitingForSandbox).toBe(true)
-    expect(view.wakingSandbox).toBe(true)
   })
 
   test('hands the instant the wait began to the working line', () => {
