@@ -21,7 +21,7 @@ import {
   type MergedMcp,
   type OfferedInstructionsState,
 } from '../core'
-import { connectOf, serverIdOf, withCeiling, type McpOpen } from './clients'
+import { connectOf, releaseClient, serverIdOf, withCeiling, type McpOpen } from './clients'
 import { loadMcpConfig, type McpConfigPort } from './config'
 import { mcpInstructionsDraftsOf } from './instructions'
 import { mcpRosterDraftsOf, rowsOf } from './roster'
@@ -36,7 +36,6 @@ import {
   type McpServerTools,
   type McpToolsSnapshot,
 } from './snapshot'
-import { StdioClient } from './stdio'
 
 export const ICON_TIMEOUT_MS = 5_000
 
@@ -58,13 +57,8 @@ export const resolveMcpServers = async (args: {
   loadMcpConfig({ cloud: await args.config.read({ sessionId: args.ctx.sessionId }) })
 
 const releaseOf = async (opened: McpOpen): Promise<void> => {
-  const client = opened.client
-  if (client === null) return
-  if (client instanceof StdioClient) {
-    client.detach()
-    return
-  }
-  await client.close().catch(() => undefined)
+  if (opened.client === null) return
+  await releaseClient(opened.client)
 }
 
 export const mcpConfigResource = (args: {
