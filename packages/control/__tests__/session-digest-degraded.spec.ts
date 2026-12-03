@@ -6,13 +6,11 @@ import {
   ETurnCause,
   toRunId,
   toThreadId,
-  type Lease,
   type RecordEventBody,
 } from '@dltech/atlas-core'
 
 import { ControlPlane } from '../src'
-import { LeaseOps } from '../src/lease-ops'
-import type { ControlTx, SessionDigestRow } from '../src/port'
+import type { ControlTx, DigestViewRows, SessionDigestRow } from '../src/port'
 import { withDigestViews } from '../src/session-digest-view'
 import { InMemoryControlStore } from '../src/testing/memory'
 
@@ -26,15 +24,25 @@ const TURN_STARTED: RecordEventBody = {
   cause: ETurnCause.Input,
 }
 
-class ForgetfulLeaseOps extends LeaseOps {
-  override async currentLeasesIn(params: {
-    tx: ControlTx
-    sessionIds: readonly string[]
-  }): Promise<Map<string, { lease: Lease; live: boolean }>> {
-    const all = await super.currentLeasesIn(params)
-    return new Map([...all].filter(([sessionId]) => sessionId !== ABSENT))
-  }
-}
+const forgetLeaseOf = (args: { tx: ControlTx; sessionId: string }): ControlTx =>
+  new Proxy(args.tx, {
+    get(target, property) {
+      if (property === 'readDigestViews') {
+        return async (
+          params: Parameters<ControlTx['readDigestViews']>[0],
+        ): Promise<DigestViewRows> => {
+          const read = await target.readDigestViews(params)
+          return {
+            ...read,
+            leases: read.leases.filter((lease) => lease.sessionId !== args.sessionId),
+            liveSessionIds: new Set([...read.liveSessionIds].filter((id) => id !== args.sessionId)),
+          }
+        }
+      }
+      const value = Reflect.get(target, property, target)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
 
 const appendOne = async (args: {
   plane: ControlPlane
@@ -80,13 +88,12 @@ const setup = async () => {
     return epoch
   }
   const digestsWith = async (args: {
-    leases: LeaseOps
+    tx?: ((tx: ControlTx) => ControlTx) | undefined
     rows: (rows: SessionDigestRow[]) => SessionDigestRow[]
   }) =>
     store.transact(async (tx) => {
       const read = await withDigestViews({
-        tx,
-        leases: args.leases,
+        tx: args.tx === undefined ? tx : args.tx(tx),
         rows: args.rows((await tx.listSessionDigests({ userId: USER, limit: 10 })).rows),
         now: NOW,
         withView: true,
@@ -98,9 +105,8 @@ const setup = async () => {
 
 describe('degraded session digests', () => {
   it('returns the other rows when one session has no main thread row', async () => {
-    const { store, digestsWith } = await setup()
+    const { digestsWith } = await setup()
     const digests = await digestsWith({
-      leases: new LeaseOps({ store }),
       rows: (rows) =>
         rows.map((row) =>
           row.sessionId === ABSENT ? { ...row, mainThreadId: 'thread-that-is-gone' } : row,
@@ -114,9 +120,9 @@ describe('degraded session digests', () => {
   })
 
   it('reads a session with no lease row as not live instead of failing the read', async () => {
-    const { store, digestsWith } = await setup()
+    const { digestsWith } = await setup()
     const digests = await digestsWith({
-      leases: new ForgetfulLeaseOps({ store }),
+      tx: (tx) => forgetLeaseOf({ tx, sessionId: ABSENT }),
       rows: (rows) => rows,
     })
     const present = digests.find((digest) => digest.sessionId === PRESENT)

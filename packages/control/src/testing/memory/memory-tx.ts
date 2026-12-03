@@ -1,3 +1,4 @@
+import { queuedSinceOfInbox } from '@dltech/atlas-core'
 import type { InboxEntry, JsonValue, Lease, ThreadId } from '@dltech/atlas-core'
 import { ESessionChangeDomain, type SessionChange } from '@dltech/atlas-protocol'
 
@@ -15,6 +16,7 @@ import {
   type ChangedFileWrite,
   type ClaimedBatch,
   type ControlTx,
+  type DigestViewRows,
   type EffectReceiptClaim,
   type EffectReceiptKey,
   type SubscriptionDraft,
@@ -33,6 +35,7 @@ import {
   type SessionDigestPage,
   type SessionBucketCountParams,
   type MarkReadFacts,
+  type MarkReadViews,
   type SessionBucketCounts,
   type InsertRoutineRunParams,
   type RoutineRow,
@@ -304,6 +307,22 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     }
   }
 
+  async readMarkReadViews(sessionId: string): Promise<MarkReadViews | undefined> {
+    const facts = await this.readMarkReadFacts(sessionId)
+    if (facts === undefined) return undefined
+    const read = await this.readDigestViews({
+      sessionIds: [sessionId],
+      threadIds: [facts.mainThreadId],
+    })
+    return {
+      facts,
+      thread: read.threads[0],
+      view: read.views[0],
+      live: read.liveSessionIds.has(sessionId),
+      queuedSince: read.queuedSince.get(sessionId) ?? null,
+    }
+  }
+
   async countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts> {
     return sessionBucketCountsIn({ state: this.state, ...params })
   }
@@ -491,10 +510,35 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     })
   }
 
+  async readDigestViews(params: {
+    sessionIds: readonly string[]
+    threadIds: readonly string[]
+  }): Promise<DigestViewRows> {
+    const leases = await this.readLeases(params.sessionIds)
+    const queuedSince = new Map<string, string>()
+    for (const entry of await this.firstUnconsumedMessages({ sessionIds: params.sessionIds })) {
+      const since = queuedSinceOfInbox([entry])
+      if (since !== null) queuedSince.set(entry.sessionId, since)
+    }
+    return {
+      threads: await this.readThreads(params.threadIds),
+      views: await this.readSessionViews(params.sessionIds),
+      leases,
+      liveSessionIds: new Set(
+        leases.flatMap((lease) =>
+          lease.holderHostId !== null && this.presentHosts.has(lease.holderHostId)
+            ? [lease.sessionId]
+            : [],
+        ),
+      ),
+      queuedSince,
+      pullRequests: await this.readTrackedPullRequests(params.sessionIds),
+    }
+  }
+
   async leasesHeldBy(params: { hostId: number; limit: number }): Promise<Lease[]> {
     return leasesHeldByIn({ state: this.state, ...params })
   }
-
   async lockLease(sessionId: string): Promise<Lease | undefined> {
     return this.readLease(sessionId)
   }

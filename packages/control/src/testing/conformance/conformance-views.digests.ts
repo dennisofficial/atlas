@@ -131,10 +131,7 @@ export function describeControlPlaneDigests(params: ConformanceParams): void {
       expect(digest?.view?.primaryBranch).toBe('feat')
       expect(stale.staleRows).toBe(1)
       expect(stale.phases.digestRowsMs).toBeGreaterThanOrEqual(0)
-      expect(stale.phases.threadsMs).toBeGreaterThanOrEqual(0)
       expect(stale.phases.viewsMs).toBeGreaterThanOrEqual(0)
-      expect(stale.phases.leasesMs).toBeGreaterThanOrEqual(0)
-      expect(stale.phases.pullRequestsMs).toBeGreaterThanOrEqual(0)
       expect(stale.phases.rowsMs).toBeGreaterThanOrEqual(0)
 
       await harness.plane.viewCatchUpIdle()

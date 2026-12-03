@@ -236,6 +236,15 @@ export type ThreadWithClock = { thread: ThreadRow; now: string }
 
 export type SessionDigestPage = { rows: SessionDigestRow[]; now: string }
 
+export type DigestViewRows = {
+  threads: ThreadRow[]
+  views: SessionViewRow[]
+  leases: Lease[]
+  liveSessionIds: ReadonlySet<string>
+  queuedSince: ReadonlyMap<string, string>
+  pullRequests: TrackedPullRequestRow[]
+}
+
 export type BlobWrite = { hash: string; bytes: Uint8Array }
 
 export type BlobRow = { size: number; bytes: Uint8Array }
@@ -301,6 +310,14 @@ export type MarkReadFacts = {
   mainThreadId: string
   readSeq: number | null
   lastTurnSeq: number | null
+}
+
+export type MarkReadViews = {
+  facts: MarkReadFacts
+  thread: ThreadRow | undefined
+  view: SessionViewRow | undefined
+  live: boolean
+  queuedSince: string | null
 }
 
 export type EventCursor = Pick<StoredEvent, 'seq' | 'hash'>
@@ -437,6 +454,7 @@ export interface ControlTx {
   }): Promise<ControlSessionRow[]>
   listSessionDigests(params: SessionListParams): Promise<SessionDigestPage>
   readMarkReadFacts(sessionId: string): Promise<MarkReadFacts | undefined>
+  readMarkReadViews(sessionId: string): Promise<MarkReadViews | undefined>
   countSessionBuckets(params: SessionBucketCountParams): Promise<SessionBucketCounts>
   podPeersPlaced(params: { podSessionId: string; excludeSessionId: string }): Promise<number>
   podSessionsPlaced(params: { podSessionId: string }): Promise<PodPlacedSession[]>
@@ -532,6 +550,10 @@ export interface ControlTx {
   announceAll(changes: readonly SessionChange[]): Promise<void>
   readSessionView(sessionId: string): Promise<SessionViewRow | undefined>
   readSessionViews(sessionIds: readonly string[]): Promise<SessionViewRow[]>
+  readDigestViews(params: {
+    sessionIds: readonly string[]
+    threadIds: readonly string[]
+  }): Promise<DigestViewRows>
   writeSessionView(row: SessionViewRow): Promise<void>
   readCheckpointRows(params: {
     threadId: string
