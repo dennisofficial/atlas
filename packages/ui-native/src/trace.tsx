@@ -33,26 +33,29 @@ export const TraceIcon = ({ children }: { children: ReactNode }) => (
 export const TraceLine = ({
   icon,
   title,
+  titleLines = 1,
   description,
   status,
   meta,
+  detail,
   trailing,
 }: {
   icon?: ReactNode
   title: ReactNode
+  titleLines?: number | undefined
   description?: string | undefined
   status?: ETraceStatus | undefined
   meta?: ReactNode
+  detail?: ReactNode | undefined
   trailing?: ReactNode
 }) => {
   const theme = useTheme()
-  return (
-    <View style={styles.line}>
-      {icon === undefined ? null : <TraceIcon>{icon}</TraceIcon>}
+  const head = (
+    <>
       <Text
         size={ETextRole.Sm}
         tone={toneOf(status)}
-        numberOfLines={1}
+        numberOfLines={titleLines}
         selectable
         style={styles.title}
       >
@@ -70,6 +73,20 @@ export const TraceLine = ({
         </Text>
       )}
       {meta === undefined ? null : <View style={styles.meta}>{meta}</View>}
+    </>
+  )
+
+  return (
+    <View style={[styles.line, detail === undefined ? null : styles.lineDetail]}>
+      {icon === undefined ? null : <TraceIcon>{icon}</TraceIcon>}
+      {detail === undefined ? (
+        head
+      ) : (
+        <View style={styles.body}>
+          <View style={styles.head}>{head}</View>
+          {detail}
+        </View>
+      )}
       {trailing === undefined ? null : <TraceIcon>{trailing}</TraceIcon>}
     </View>
   )
@@ -78,9 +95,11 @@ export const TraceLine = ({
 export const Step = ({
   icon,
   title,
+  titleLines,
   description,
   status,
   meta,
+  detail,
   defaultOpen,
   autoOpen,
   children,
@@ -89,9 +108,11 @@ export const Step = ({
 }: {
   icon?: ReactNode
   title: ReactNode
+  titleLines?: number | undefined
   description?: string | undefined
   status?: ETraceStatus | undefined
   meta?: ReactNode
+  detail?: ReactNode | undefined
   defaultOpen?: boolean
   autoOpen?: boolean
   children?: ReactNode
@@ -118,9 +139,11 @@ export const Step = ({
     <TraceLine
       icon={icon}
       title={title}
+      titleLines={titleLines}
       description={description}
       status={status}
       meta={meta}
+      detail={detail}
       trailing={
         openable ? (
           <View style={{ transform: [{ rotate: expanded ? '90deg' : '0deg' }] }}>
@@ -175,6 +198,19 @@ const styles = StyleSheet.create({
   },
   title: {
     flexShrink: 1,
+  },
+  lineDetail: {
+    alignItems: 'flex-start',
+  },
+  body: {
+    flexShrink: 1,
+    gap: space(1),
+  },
+  head: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space(2),
+    maxWidth: '100%',
   },
   description: {
     fontVariant: ['tabular-nums'],

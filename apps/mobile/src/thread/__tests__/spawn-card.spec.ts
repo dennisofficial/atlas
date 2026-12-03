@@ -63,6 +63,17 @@ describe('the sub-agent card', () => {
     expect(steps[0]?.selfClosing).toBe(true)
     expect(jsxElementsOf({ path: CARD, tag: 'AgentOpenLink' })).toHaveLength(0)
   })
+
+  it('gives the title two lines and moves the elapsed time and the files to a second line', () => {
+    const [step] = jsxElementsOf({ path: CARD, tag: 'Step' })
+    const detail = step?.attributes.get('detail') ?? ''
+
+    expect(step?.attributes.get('titleLines')).toBe('{2}')
+    expect(step?.attributes.get('description')).toBeUndefined()
+    expect(step?.attributes.get('meta')).toBeUndefined()
+    expect(detail).toContain('spawnElapsedOf')
+    expect(detail).toContain('FilesChangedSummary')
+  })
 })
 
 describe('agentOpenerOf', () => {
