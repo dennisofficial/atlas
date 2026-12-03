@@ -137,8 +137,6 @@ export const Recent: Story = { args: { series: RECENT_SERIES } }
 
 export const FreshPod: Story = { args: { series: FRESH_SERIES } }
 
-export const TooltipOpen: Story = { args: { defaultActiveIndex: 220 } }
-
 export const RunningLive: Story = { args: { live: true } }
 
 export const Throttled: Story = { args: { throttled: true, oomKills: 2 } }
@@ -148,10 +146,6 @@ export const WithDisk: Story = { args: { series: DISK_SERIES } }
 export const DiskGrow: Story = { args: { series: DISK_SERIES, diskGrow: true } }
 
 export const DiskAtMaximum: Story = { args: { series: DISK_FULL_SERIES, diskGrow: true } }
-
-export const TooltipOpenWithDisk: Story = {
-  args: { series: DISK_SERIES, diskGrow: true, defaultActiveIndex: 220 },
-}
 
 export const Resizing: Story = { args: { pendingShape: { vcpus: 8, memoryGb: 64 } } }
 

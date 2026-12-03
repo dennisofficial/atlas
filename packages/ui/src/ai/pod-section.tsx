@@ -8,16 +8,15 @@ import { PodDiskSelect, podDiskGrowingGbOf } from './internal/pod-disk-control'
 import { EPodAction, PodActionConfirm } from './internal/pod-action-confirm'
 import { PodSectionHeader } from './internal/pod-section-header'
 import { PodSizeSelect, PodSizeStatus, type PodSizeControlProps } from './internal/pod-size-control'
-import { PodUsageSpark } from './internal/pod-spark'
+import { PodRowSpark } from './internal/pod-spark'
+import { podRowSparksOf, type PodSparkPoint } from './internal/pod-spark-domain'
 import {
   oomKillsLabelOf,
   oomSignalLabel,
-  diskPercentOf,
   formatRam,
   gigabytes,
   podDiskOf,
   podMetricViewOf,
-  ramPercentOf,
   type PodMetricsSample,
 } from './pod-metrics-model'
 import type { PodShape, UnavailablePodShape } from './pod-shapes'
@@ -52,7 +51,6 @@ export interface PodSectionProps {
   powerFailure?: string | undefined
   message?: string | undefined
   confirmAction?: EPodAction | undefined
-  defaultActiveIndex?: number | undefined
   sizeMenuOpen?: boolean | undefined
   onSizeMenuOpenChange?: ((open: boolean) => void) | undefined
   onStart?: (() => void) | undefined
@@ -78,18 +76,18 @@ const IDLE_TEXT: Record<EPodState, string> = {
 function PodSeriesRow({
   label,
   value,
-  swatch,
+  spark,
   children,
 }: {
   label: string
   value: string
-  swatch: string
+  spark: readonly PodSparkPoint[]
   children?: ReactNode
 }) {
   return (
     <div className="flex w-full items-center gap-2">
-      <span aria-hidden className={`size-2 shrink-0 rounded-[2px] ${swatch}`} />
       <span className="w-8 shrink-0 text-muted-foreground">{label}</span>
+      <PodRowSpark points={spark} label={`${label} over the last 15 minutes`} />
       <span className="min-w-0 flex-1 text-foreground tabular-nums wrap-anywhere">{value}</span>
       {children}
     </div>
@@ -171,15 +169,6 @@ export function PodSection(props: PodSectionProps) {
   })
   const running = props.state === EPodState.Running
   const disk = podDiskOf(props.series)
-  const data = props.series.map((sample) => ({
-    at: sample.t,
-    cpu: sample.cpu,
-    ram: ramPercentOf({ sample, limitGb: view.ramLimitGb }),
-    ramGb: sample.ramGb,
-    disk: sample.diskUsedGb === undefined ? undefined : diskPercentOf({ sample }),
-    diskUsedGb: sample.diskUsedGb,
-    diskLimitGb: sample.diskLimitGb,
-  }))
 
   const sizeProps: PodSizeControlProps = {
     shape: props.shape,
@@ -203,6 +192,9 @@ export function PodSection(props: PodSectionProps) {
   const diskLimitGb = disk?.limitGb ?? props.diskLimitGb
   const diskValue = diskValueOf({ disk, limitGb: diskLimitGb, running })
   const sampling = running && props.usageUnavailable !== true && props.series.length > 0
+  const sparks = sampling
+    ? podRowSparksOf({ series: props.series, ramLimitGb: view.ramLimitGb })
+    : { cpu: [], ram: [], disk: [] }
   const diskGrow = props.diskGrow === true
   const growingDiskGb = podDiskGrowingGbOf({ limitGb: diskLimitGb, pendingGb: props.pendingDiskGb })
   const diskSizeGb =
@@ -235,23 +227,17 @@ export function PodSection(props: PodSectionProps) {
       {props.message === undefined || props.powerFailure !== undefined ? null : (
         <p className="text-xs text-muted-foreground">{props.message}</p>
       )}
-      {sampling ? (
-        <PodUsageSpark
-          data={data}
-          limitGb={view.ramLimitGb}
-          defaultActiveIndex={props.defaultActiveIndex}
-        />
-      ) : (
+      {sampling ? null : (
         <PodUsageIdle state={props.state} unavailable={props.usageUnavailable === true} />
       )}
       <div className="flex flex-col gap-1 text-xs">
-        <PodSeriesRow label="CPU" value={running ? view.cpuLabel : '—'} swatch="bg-primary">
+        <PodSeriesRow label="CPU" value={running ? view.cpuLabel : '—'} spark={sparks.cpu}>
           <ThrottledSignal throttled={props.throttled === true} />
         </PodSeriesRow>
-        <PodSeriesRow label="RAM" value={ramValue} swatch="bg-muted-foreground">
+        <PodSeriesRow label="RAM" value={ramValue} spark={sparks.ram}>
           <OomSignal oomEvents={props.oomEvents} oomKills={props.oomKills ?? 0} />
         </PodSeriesRow>
-        <PodSeriesRow label="Disk" value={diskValue} swatch="bg-chart-2">
+        <PodSeriesRow label="Disk" value={diskValue} spark={sparks.disk}>
           {diskGrow ? (
             <PodDiskSelect
               limitGb={diskSizeGb}
@@ -263,7 +249,7 @@ export function PodSection(props: PodSectionProps) {
           ) : null}
         </PodSeriesRow>
       </div>
-      <div className="pl-4 empty:hidden">
+      <div className="empty:hidden">
         <PodSizeStatus {...sizeProps} />
       </div>
       {props.confirmAction === undefined ? null : (

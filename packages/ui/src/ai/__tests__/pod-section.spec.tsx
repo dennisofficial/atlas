@@ -20,7 +20,6 @@ import {
   POD_SERIES_DISK_FULL,
   POD_SERIES_WITH_DISK,
 } from '../pod-metrics.fixtures'
-import { formatCpu, formatRam } from '../pod-metrics-model'
 import { PodSection, type PodSectionProps } from '../pod-section'
 import { podShapeKey, podShapeLabel } from '../pod-shapes'
 import { EPodState } from '../pod-status'
@@ -34,27 +33,6 @@ const BASE: PodSectionProps = {
 
 function htmlOf(overrides: Partial<PodSectionProps> = {}): string {
   return renderToStaticMarkup(<PodSection {...BASE} {...overrides} />)
-}
-
-function sampleAt(index: number) {
-  const sample = POD_SERIES[index]
-  if (sample === undefined) throw new Error(`the fixture series has no sample ${index}`)
-  return sample
-}
-
-const legendTipOf = (index: number) => {
-  const sample = sampleAt(index)
-  return {
-    cpu: formatCpu(sample.cpu),
-    ram: formatRam({ usedGb: sample.ramGb, limitGb: POD_SECTION_SHAPE.memoryGb }),
-  }
-}
-
-function diskTipOf(index: number): string {
-  const sample = POD_SERIES_WITH_DISK[index]
-  if (sample?.diskUsedGb === undefined || sample.diskLimitGb === undefined)
-    throw new Error(`the fixture series has no disk at sample ${index}`)
-  return formatRam({ usedGb: sample.diskUsedGb, limitGb: sample.diskLimitGb })
 }
 
 function growButtonOf(html: string): string {
@@ -167,8 +145,9 @@ describe('pod section header', () => {
 })
 
 describe('pod section chart', () => {
-  it('draws the live chart only while the pod runs', () => {
-    expect(htmlOf()).toContain('CPU and RAM over the last 15 minutes')
+  it('draws the live sparks only while the pod runs', () => {
+    expect(htmlOf()).toContain('CPU over the last 15 minutes')
+    expect(htmlOf()).toContain('RAM over the last 15 minutes')
   })
 
   it('keeps the same rows while asleep with an empty chart and no stale values', () => {
@@ -177,7 +156,7 @@ describe('pod section chart', () => {
     expect(asleep).toContain('CPU')
     expect(asleep).toContain('— / 16 GB')
     expect(asleep).not.toContain('35%')
-    expect(asleep).not.toContain('CPU and RAM over the last 15 minutes')
+    expect(asleep).not.toContain('CPU over the last 15 minutes')
   })
 
   it('reads the RAM limit off the shape, not off two GB per vCPU', () => {
@@ -188,22 +167,7 @@ describe('pod section chart', () => {
   it('says usage is unavailable instead of drawing an empty chart', () => {
     const html = htmlOf({ usageUnavailable: true, series: [] })
     expect(html).toContain('Usage unavailable')
-    expect(html).not.toContain('CPU and RAM over the last 15 minutes')
-  })
-
-  it('keeps the spark inside a bordered chart box', () => {
-    const html = htmlOf()
-    expect(html).toContain('bg-muted/30')
-    expect(html).toContain('border border-border bg-muted/30 p-1')
-  })
-
-  it('shows the values at the pinned sample, never a stretched history', () => {
-    const html = htmlOf({ defaultActiveIndex: 4 })
-    expect(htmlOf()).not.toContain('data-slot="pod-spark-tip"')
-    expect(html).toContain('data-slot="pod-spark-tip"')
-    const expected = legendTipOf(4)
-    expect(html).toContain(`CPU ${expected.cpu}`)
-    expect(html).toContain(`RAM ${expected.ram}`)
+    expect(html).not.toContain('CPU over the last 15 minutes')
   })
 
   it('keeps the signals footer', () => {
@@ -217,9 +181,12 @@ describe('pod section chart', () => {
 describe('pod disk row', () => {
   it('keeps the disk row with an empty value when the sample reports no disk', () => {
     const html = htmlOf()
-    expect(html).toMatch(/Disk<\/span><span[^>]*>—<\/span>/)
+    expect(html).toMatch(
+      /Disk<\/span><div data-slot="pod-row-spark"[^>]*><\/div><span[^>]*>—<\/span>/,
+    )
     expect(html).not.toContain('aria-label="Disk size"')
-    expect(html).toContain('CPU and RAM over the last 15 minutes')
+    expect(html).toContain('CPU over the last 15 minutes')
+    expect(html).not.toContain('Disk over the last 15 minutes')
   })
 
   it('keeps the disk row and its limit while the pod sleeps', () => {
@@ -239,21 +206,12 @@ describe('pod disk row', () => {
     expect(html).toContain('No samples')
   })
 
-  it('reads used of limit in GB off the sample and adds disk to the chart', () => {
+  it('reads used of limit in GB off the sample and gives disk its own spark', () => {
     const html = htmlOf({ series: POD_SERIES_WITH_DISK, diskGrow: true })
     expect(html).toContain('Disk')
     expect(html).toContain('/ 20 GB')
-    expect(html).toContain('CPU, RAM and disk over the last 15 minutes')
+    expect(html).toContain('Disk over the last 15 minutes')
     expect(html).toContain('aria-label="Disk size"')
-  })
-
-  it('reads the disk of the pinned sample in the tip', () => {
-    const html = htmlOf({ series: POD_SERIES_WITH_DISK, defaultActiveIndex: 4 })
-    expect(html).toContain(`Disk ${diskTipOf(4)}`)
-  })
-
-  it('keeps the disk out of the tip of a pod that reports none', () => {
-    expect(htmlOf({ defaultActiveIndex: 4 })).not.toMatch(/Disk \d/)
   })
 
   it('keeps the grow control off a pod whose provider cannot grow its disk', () => {
@@ -513,66 +471,6 @@ describe('pod action confirm', () => {
       'The current turn stops and running processes end. Files are kept.',
     )
     expect(POD_CONFIRM_LABEL[EPodAction.Resize]).toBe('Restart')
-  })
-})
-
-describe('pod spark on touch', () => {
-  beforeAll(() => {
-    GlobalRegistrator.register()
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  })
-
-  afterAll(async () => {
-    await GlobalRegistrator.unregister()
-  })
-
-  const mount = async (props: Partial<PodSectionProps> = {}) => {
-    const { createRoot } = await import('react-dom/client')
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    await act(async () => root.render(<PodSection {...BASE} {...props} />))
-    return { container, unmount: () => act(async () => root.unmount()) }
-  }
-
-  const plotOf = () => {
-    const plot = document.querySelector('[data-slot="pod-spark-plot"]')
-    if (plot === null) throw new Error('the spark plot did not render')
-    return plot
-  }
-
-  const tipOf = () => document.querySelector('[data-slot="pod-spark-tip"]')
-
-  const tap = async (target: Element) => {
-    await act(async () => {
-      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 40 }))
-    })
-  }
-
-  it('opens the tip with the sample under the finger and closes it on a tap outside', async () => {
-    const { unmount } = await mount()
-    expect(tipOf()).toBeNull()
-
-    await tap(plotOf())
-    const expected = legendTipOf(POD_SERIES.length - 1)
-    expect(tipOf()?.textContent).toContain(`CPU ${expected.cpu}`)
-    expect(tipOf()?.textContent).toContain(`RAM ${expected.ram}`)
-
-    await tap(document.body)
-    expect(tipOf()).toBeNull()
-    await unmount()
-  })
-
-  it('keeps the tip while the finger drags across the plot', async () => {
-    const { unmount } = await mount()
-    await tap(plotOf())
-    await act(async () => {
-      plotOf().dispatchEvent(
-        new PointerEvent('pointermove', { bubbles: true, clientX: 60, pointerType: 'touch' }),
-      )
-    })
-    expect(tipOf()).not.toBeNull()
-    await unmount()
   })
 })
 
