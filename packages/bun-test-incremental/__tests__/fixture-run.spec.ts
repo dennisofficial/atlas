@@ -147,6 +147,22 @@ describe('incremental pass cache', () => {
     }
   })
 
+  test.each([
+    ['scanSync', "[...new Bun.Glob('**/*.txt').scanSync({ cwd: `${import.meta.dir}/../data` })]"],
+    ['scan', "await Array.fromAsync(new Bun.Glob('**/*.txt').scan(`${import.meta.dir}/../data`))"],
+  ])('a file added under a Bun.Glob %s root reruns the scanning spec', (_, scan) => {
+    const fixture = new Fixture({
+      'data/deep/one.txt': 'one',
+      '__tests__/glob.spec.ts': `import { expect, test } from 'bun:test'\ntest('glob', async () => { expect((${scan}).length).toBeGreaterThan(0) })\n`,
+    })
+    expect(fixture.run('1').recorded).toBe(1)
+    expect(fixture.run('1').executed).toEqual([])
+    fixture.write({ 'notes/other.txt': 'outside the scan root' })
+    expect(fixture.run('1').executed).toEqual([])
+    fixture.write({ 'data/deep/two.txt': 'two' })
+    expect(fixture.run('1').executed).toEqual(['__tests__/glob.spec.ts'])
+  })
+
   test('an env var a later preload sets per run does not invalidate a cached pass', () => {
     const fixture = new Fixture({
       'setup.ts': 'process.env.FX_RUN_DB = `db_${process.pid}`\n',
