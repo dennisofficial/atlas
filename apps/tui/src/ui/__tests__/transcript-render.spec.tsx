@@ -9,6 +9,7 @@ import { EEntryKind, EMPTY_TRANSCRIPT, EPendingKind, type TranscriptModel } from
 import { RAIL, RAIL_HEAD, RAIL_TAIL } from '../borders'
 import { Composer } from '../components/composer'
 import { JumpToBottom, NewDivider } from '../components/new-divider'
+import { RAIL_WIDTH } from '../components/transcript-rail'
 import type { TurnClock } from '../turn-clock'
 import { WaitingLine, WorkingLine } from '../components/working-line'
 import type { RetryWait } from '../retry-countdown'
@@ -86,7 +87,7 @@ describe('what the transcript actually says', () => {
 
   it('gives the operator a railed panel and leaves the model as prose', async () => {
     const frame = await frameOf(transcript({ model: SETTLED, width: 80 }), 80)
-    const rows = frame.split('\n')
+    const rows = frame.split('\n').map((row) => row.slice(RAIL_WIDTH))
     expect(rows.some((row) => row.startsWith(RAIL_HEAD))).toBe(true)
     expect(rows.some((row) => row.startsWith(RAIL_TAIL))).toBe(true)
     expect(rows.some((row) => row.startsWith(`${RAIL}  ${LAST_WORDS}`))).toBe(false)

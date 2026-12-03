@@ -129,6 +129,19 @@ export const THREADED = model([
   modelSaid('a2', filler('beta')),
 ])
 
+export const THIRD_ASK = 'third thing I asked'
+
+export const RAILED = model([
+  operatorSaid('u1', FIRST_ASK),
+  modelSaid('a1', filler('alpha')),
+  operatorSaid('u2', SECOND_ASK),
+  modelSaid('a2', filler('beta')),
+  operatorSaid('u3', THIRD_ASK),
+  modelSaid('a3', filler('gamma')),
+])
+
+export const ONCE_SPOKEN = model([operatorSaid('u1', FIRST_ASK), modelSaid('a1', 'done')])
+
 export const TURN_DONE = model([
   operatorSaid('u1', 'go'),
   modelSaid('a1', 'done'),

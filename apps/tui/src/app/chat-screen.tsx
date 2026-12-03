@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 
-import type { SignInEntry } from '@dltech/atlas-client/transcript'
+import { promptMarksOf, type SignInEntry } from '@dltech/atlas-client/transcript'
 
 import { ArchivedBanner } from '../ui/components/archived-banner'
 import { NoticeStack } from '../ui/components/notice-stack'
@@ -41,6 +41,8 @@ import { ComposerPane } from './composer-pane'
 const notDrawn = (): void => undefined
 
 const BACK_HINT = '   esc back'
+
+const RAIL_HINT = '   ctrl+↑↓ your messages'
 
 const SERVICE_HINTS: readonly Hint[] = [
   { key: '↑↓', label: 'pick' },
@@ -112,6 +114,10 @@ export function ChatScreen(props: {
 
   const sidebarShells = useMemo(() => shells.rows.filter(isDrawerShellRunning), [shells.rows])
   const selectedShell = useMemo(() => shells.selected, [shells.selected])
+  const railed = useMemo(
+    () => promptMarksOf(transcript.model.entries).length >= 2,
+    [transcript.model.entries],
+  )
 
   return (
     <KeyRegistryContext.Provider value={registry}>
@@ -143,6 +149,7 @@ export function ChatScreen(props: {
                   spans={[
                     { text: transcript.name ?? transcript.sessionId, fg: theme.body },
                     { text: BACK_HINT, fg: theme.hint },
+                    ...(railed ? [{ text: RAIL_HINT, fg: theme.hint }] : []),
                     ...hints,
                   ]}
                 />

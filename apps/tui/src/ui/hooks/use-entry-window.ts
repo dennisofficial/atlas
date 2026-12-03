@@ -26,6 +26,7 @@ export type EntryWindow = {
   sections: readonly MountSection[]
   handleTick: () => void
   offsetOfKey: (key: string) => number | null
+  offsetsOf: (keys: readonly string[]) => readonly (number | null)[]
   pinToKey: (args: { key: string; offset: number }) => void
 }
 
@@ -245,6 +246,14 @@ export function useEntryWindow(args: {
     return layoutLive.current.tops[index] ?? null
   }, [])
 
+  const offsetsOf = useCallback((keys: readonly string[]): readonly (number | null)[] => {
+    const index = new Map(live.current.entries.map((entry, at) => [entry.key, at]))
+    return keys.map((key) => {
+      const at = index.get(key)
+      return at === undefined ? null : (layoutLive.current.tops[at] ?? null)
+    })
+  }, [])
+
   /**
    * Keep the given entry at the same offset from the viewport top across the layout change the
    * caller just committed — a prepended history page prices itself at the row estimate until its
@@ -264,5 +273,5 @@ export function useEntryWindow(args: {
     [active, layout, spans, args.entries.length],
   )
 
-  return { active, sections, handleTick, offsetOfKey, pinToKey }
+  return { active, sections, handleTick, offsetOfKey, offsetsOf, pinToKey }
 }
