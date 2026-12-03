@@ -29,7 +29,7 @@ function TickRow(props: {
   return (
     <text
       wrapMode="none"
-      fg={theme.accent}
+      fg={props.tick.inView ? theme.accent : theme.dim}
       {...(hovered ? { bg: theme.selectedBg } : {})}
       {...handlers}
       onMouseOver={() => {
@@ -61,11 +61,6 @@ function TickPreview(props: { tick: RailTick; rows: number; width: number }): Re
   )
 }
 
-/**
- * A minimap of the conversation down the left edge: one tick per operator message, at its share of
- * the content height. Bright where the block is on screen, dim where it is above or below. Hovering
- * a tick names the message, and clicking it puts that block at the top of the transcript.
- */
 export function TranscriptRail(props: {
   ticks: readonly RailTick[]
   rows: number

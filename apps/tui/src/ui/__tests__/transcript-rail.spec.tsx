@@ -90,6 +90,28 @@ describe('the transcript rail', () => {
     }
   }, 60_000)
 
+  it('paints the messages on screen bright and the rest dim', async () => {
+    const setup = await mountRailed()
+
+    try {
+      await step(setup, EPromptStep.Previous)
+      const spans = setup
+        .captureSpans()
+        .lines.flatMap((line) =>
+          line.spans.filter((span) => span.text.includes('━') || span.text.includes('─')),
+        )
+      const onScreen = spans.filter((span) => span.text.includes('━'))
+      const offScreen = spans.filter((span) => span.text.includes('─'))
+
+      expect(onScreen.length).toBeGreaterThan(0)
+      expect(offScreen.length).toBeGreaterThan(0)
+      expect(onScreen.every((span) => span.fg.equals(parseColor(theme.accent)))).toBe(true)
+      expect(offScreen.every((span) => span.fg.equals(parseColor(theme.dim)))).toBe(true)
+    } finally {
+      await teardown(setup)
+    }
+  }, 60_000)
+
   it('stays out of the way until there are two messages to walk', async () => {
     const setup = await mount(<Transcript model={ONCE_SPOKEN} width={WIDTH} now={NOW} cwd={CWD} />)
 

@@ -31,11 +31,6 @@ const sameTicks = (left: readonly RailTick[], right: readonly RailTick[]): boole
     )
   })
 
-/**
- * Where each operator block sits in the scroll content, read from the renderables that hold them.
- * A windowed transcript unmounts the far blocks, so their offset comes from the entry layout the
- * spacers are sized with — the two agree on the scroll extent the ticks are placed against.
- */
 export function useTranscriptRail(args: {
   marks: readonly PromptMark[]
   scroller: RefObject<ScrollBoxRenderable | null>
@@ -65,14 +60,20 @@ export function useTranscriptRail(args: {
 
     const scrollTop = box.scrollTop
     const viewportTop = box.viewport.y
+    const mountedById = new Map<string, number>()
+    for (const child of box.content.getChildren()) {
+      const id = child.id
+      if (id === '') continue
+      mountedById.set(id, Math.max(0, scrollTop + child.y - viewportTop))
+    }
     const missing: string[] = []
     const mounted = marks.current.map((mark) => {
-      const child = box.content.findDescendantById(mark.key)
-      if (child === undefined) {
+      const offset = mountedById.get(mark.key)
+      if (offset === undefined) {
         missing.push(mark.key)
         return null
       }
-      return Math.max(0, scrollTop + child.y - viewportTop)
+      return offset
     })
     const estimated = offsetsOf.current?.(missing) ?? []
 

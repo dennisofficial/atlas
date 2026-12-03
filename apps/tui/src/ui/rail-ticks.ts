@@ -7,10 +7,6 @@ export type RailTick = {
   inView: boolean
 }
 
-/**
- * One tick per operator message, placed at its share of the content height. Two messages can round
- * to the same row, and the row then shows the one whose block the reader can see.
- */
 export function railTicksOf(args: {
   marks: readonly PromptMark[]
   offsets: readonly number[]
