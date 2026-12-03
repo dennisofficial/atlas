@@ -65,7 +65,6 @@ export const podWakeFailedOf = (args: {
     wake_ms: args.wakeMs,
     elapsed_ms: args.report.elapsedMs,
     retries: args.report.retries,
-    error: args.report.error,
     ...(args.report.instanceId === undefined ? {} : { instance_id: args.report.instanceId }),
     ...(args.report.lastStatus === undefined ? {} : { last_status: args.report.lastStatus }),
     ...(args.report.lastCode === undefined ? {} : { last_code: args.report.lastCode }),

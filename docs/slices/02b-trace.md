@@ -40,22 +40,20 @@ the telemetry port's `flush` shuts the shared client down, which drains ended sp
 `LoopTurnRunner` constructor decorates its collaborators (`src/trace/`), so the loop body barely
 changes:
 
-| Span               | Source                                                                                       | Fields                                                 |
-| ------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `turn`             | `LoopTurnRunner.runTurn`                                                                     | threadId, runId, provider, model, status               |
-| `turn.hooks`       | before-turn hooks in `runTrackedTurn`                                                        |                                                        |
-| `context.prepare`  | `prepareStepAssembly`                                                                        | threadId, step                                         |
-| `model.call`       | `TracedModel.step` (one per attempt); marks `first-chunk`, `first-reasoning`, `first-output` | provider, model, finishReason, toolCalls, token counts |
-| `model.backoff`    | the retry policy's `sleep`                                                                   | delayMs                                                |
-| `step.intake`      | `AgentIntake.prepare`                                                                        | threadId, drafts                                       |
-| `loop.watch`       | the `LoopWatch` judge                                                                        | outcome (verdict)                                      |
-| `record.append`    | `AgentRecordPort.append`                                                                     | threadId, drafts                                       |
-| `record.read`      | `composedEvents` / `ownEvents`                                                               | threadId, events                                       |
-| `tool`             | `HookedToolDispatcher.dispatch` (takes `trace` in its constructor)                           | threadId, runId, callId, tool, outcome                 |
-| `tool.hooks`       | before-tool hooks                                                                            |                                                        |
-| `tool.invoke`      | the tool itself                                                                              |                                                        |
-| `tool.quality`     | quality review                                                                               |                                                        |
-| `tool.after-hooks` | after-tool hooks                                                                             |                                                        |
+| Span              | Source                                                                                       | Fields                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `turn`            | `LoopTurnRunner.runTurn`                                                                     | threadId, runId, provider, model, status                            |
+| `turn.hooks`      | before-turn hooks in `runTrackedTurn`                                                        |                                                                     |
+| `context.prepare` | `prepareStepAssembly`                                                                        | threadId, step                                                      |
+| `model.call`      | `TracedModel.step` (one per attempt); marks `first-chunk`, `first-reasoning`, `first-output` | provider, model, finishReason, toolCalls, token counts              |
+| `model.backoff`   | the retry policy's `sleep`                                                                   | delayMs, reason, attempt                                            |
+| `step.intake`     | `AgentIntake.prepare`                                                                        | threadId, drafts                                                    |
+| `loop.watch`      | the `LoopWatch` judge                                                                        | outcome (verdict)                                                   |
+| `record.append`   | `AgentRecordPort.append`                                                                     | threadId, drafts                                                    |
+| `record.read`     | `composedEvents` / `ownEvents`                                                               | threadId, events                                                    |
+| `tool`            | `HookedToolDispatcher.dispatch` (takes `trace` in its constructor)                           | threadId, runId, callId, tool, outcome, beforeHooksMs, afterHooksMs |
+| `tool.invoke`     | the tool itself                                                                              |                                                                     |
+| `tool.quality`    | quality review                                                                               |                                                                     |
 
 Harness wiring: `create-harness-container.ts` registers one `Observability` (PostHog when
 telemetry is enabled, null otherwise) and resolves `TelemetryPort` and `TracePort` from it;

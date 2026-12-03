@@ -192,23 +192,22 @@ export class HookedToolDispatcher extends ToolDispatcher {
       threadId: call.threadId,
     }
 
+    const hooksStartedAt = performance.now()
     const { outcome, drafts } = resolveBeforeTool({
       call: candidate,
-      outcomes: await spanWith(this.trace, {
-        name: ESpan.ToolHooks,
-        run: () =>
-          consultBeforeToolHooks({
-            hooks: this.hooks,
-            onMishap: this.onMishap,
-            call: candidate,
-            projectDirectory,
-            events,
-            signal,
-            onceLedger,
-            runId: call.runId,
-          }),
+      outcomes: await consultBeforeToolHooks({
+        hooks: this.hooks,
+        onMishap: this.onMishap,
+        call: candidate,
+        projectDirectory,
+        events,
+        signal,
+        onceLedger,
+        runId: call.runId,
       }),
     })
+    const beforeHooksMs = Math.round(performance.now() - hooksStartedAt)
+    span.set({ timings: { beforeHooks: beforeHooksMs } })
 
     if (outcome.decision === EBeforeToolDecision.Deny) {
       return [
@@ -256,17 +255,20 @@ export class HookedToolDispatcher extends ToolDispatcher {
 
     if (result.spanDetail !== undefined) span.set({ extra: result.spanDetail })
 
-    const afterTool = await spanWith(this.trace, {
-      name: ESpan.ToolAfterHooks,
-      run: () =>
-        observeAfterTool({
-          hooks: this.hooks,
-          onMishap: this.onMishap,
-          call: allowed,
-          result,
-          projectDirectory,
-          signal,
-        }),
+    const afterHooksStartedAt = performance.now()
+    const afterTool = await observeAfterTool({
+      hooks: this.hooks,
+      onMishap: this.onMishap,
+      call: allowed,
+      result,
+      projectDirectory,
+      signal,
+    })
+    span.set({
+      timings: {
+        beforeHooks: beforeHooksMs,
+        afterHooks: Math.round(performance.now() - afterHooksStartedAt),
+      },
     })
 
     return [

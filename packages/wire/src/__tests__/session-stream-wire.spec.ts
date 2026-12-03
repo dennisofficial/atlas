@@ -32,6 +32,16 @@ describe('session stream follow telemetry', () => {
     })
   }
 
+  it('accepts an error name of up to 64 characters and rejects a longer one', () => {
+    const input = { ...follow, writeError: 'Q'.repeat(64), hydrateError: 'DataCloneError' }
+    expect(sessionStreamFollowInputSchema.parse(input)).toEqual(input)
+    for (const field of ['writeError', 'hydrateError']) {
+      expect(
+        sessionStreamFollowInputSchema.safeParse({ ...follow, [field]: 'Q'.repeat(65) }).success,
+      ).toBe(false)
+    }
+  })
+
   it('rejects a non-boolean degraded flag and unknown fields', () => {
     expect(sessionStreamFollowInputSchema.safeParse({ ...follow, degraded: 1 }).success).toBe(false)
     expect(sessionStreamFollowInputSchema.safeParse({ ...follow, unknown: 1 }).success).toBe(false)

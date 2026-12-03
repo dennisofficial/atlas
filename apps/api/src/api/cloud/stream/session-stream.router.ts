@@ -57,6 +57,8 @@ export class SessionStreamRouter {
       degraded: input.degraded,
       skippedEvents: input.skippedEvents,
       unreadableBase: input.unreadableBase,
+      writeError: input.writeError,
+      hydrateError: input.hydrateError,
       signal: opts.signal,
     })
   }

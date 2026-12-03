@@ -1,5 +1,6 @@
 import type { PluginViewFold, RecordEvent } from '@dltech/atlas-core'
 
+import { errorNameOf } from './error-name'
 import { SESSION_LOG_STRUCTURE_VERSION, higherCursorOf, type SessionLog } from './session-log'
 import { clientViewKeyOf } from './session-view-key'
 import type { SessionCursor, SessionWindow } from './session-window'
@@ -9,7 +10,7 @@ export type SessionLogWriter = {
   append(args: { events: readonly RecordEvent[]; head?: SessionCursor | undefined }): void
   save(args: { window: SessionWindow; completeFrom: number }): void
   drop(): void
-  takeHealth(): Pick<CacheHealth, 'writeFailures' | 'degraded'>
+  takeHealth(): Pick<CacheHealth, 'writeFailures' | 'degraded' | 'writeError'>
 }
 
 export const createSessionLogWriter = (args: {
@@ -26,13 +27,15 @@ export const createSessionLogWriter = (args: {
 
   const attempt = async (run: () => Promise<unknown>): Promise<void> => {
     if (degraded) return
-    const failed = await run().then(
-      () => false,
-      () => true,
+    const failure = await run().then(
+      () => undefined,
+      (error: unknown) => ({ error }),
     )
-    if (!failed) return
+    if (failure === undefined) return
+    failures.error ??= errorNameOf(failure.error)
     failures.count += 1
-    await run().catch(() => {
+    await run().catch((error: unknown) => {
+      failures.error ??= errorNameOf(error)
       failures.count += 1
       degraded = true
     })
@@ -44,8 +47,13 @@ export const createSessionLogWriter = (args: {
 
   return {
     takeHealth: () => {
-      const health = { writeFailures: failures.count, degraded }
+      const health = {
+        writeFailures: failures.count,
+        degraded,
+        ...(failures.error === undefined ? {} : { writeError: failures.error }),
+      }
       failures.count = 0
+      failures.error = undefined
       return health
     },
     append: (appendArgs) => {

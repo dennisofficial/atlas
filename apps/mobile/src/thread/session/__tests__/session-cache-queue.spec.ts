@@ -70,6 +70,7 @@ describe('the queued session log', () => {
       outcome: EStreamCacheOutcome.Failed,
       window: undefined,
       completeFrom: undefined,
+      reason: 'Error',
     })
   })
 

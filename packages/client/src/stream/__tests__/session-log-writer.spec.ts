@@ -33,8 +33,67 @@ describe('session log writer health', () => {
     await settle()
 
     expect(attempts).toBe(2)
-    expect(writer.takeHealth()).toEqual({ writeFailures: 1, degraded: false })
+    expect(writer.takeHealth()).toEqual({ writeFailures: 1, degraded: false, writeError: 'Error' })
     expect(writer.takeHealth()).toEqual({ writeFailures: 0, degraded: false })
+  })
+
+  it('reports the first failure name once without its message or a longer prefix', async () => {
+    let attempts = 0
+    const writer = createSessionLogWriter({
+      sessionId: SESSION,
+      log: {
+        ...memorySessionLog(),
+        appendPage: async () => {
+          attempts += 1
+          throw Object.assign(new DOMException('the quota was exceeded', 'QuotaExceededError'), {
+            longName: 'a'.repeat(120),
+          })
+        },
+      },
+    })
+    writer.append({ events, head })
+    await settle()
+    await settle()
+
+    expect(attempts).toBe(2)
+    expect(writer.takeHealth()).toEqual({
+      writeFailures: 2,
+      degraded: true,
+      writeError: 'QuotaExceededError',
+    })
+    expect(writer.takeHealth()).toEqual({ writeFailures: 0, degraded: true })
+  })
+
+  it('names a failure that carries no error object as unknown', async () => {
+    const writer = createSessionLogWriter({
+      sessionId: SESSION,
+      log: { ...memorySessionLog(), appendPage: () => Promise.reject('storage gone') },
+    })
+    writer.append({ events, head })
+    await settle()
+    await settle()
+
+    expect(writer.takeHealth()).toEqual({
+      writeFailures: 2,
+      degraded: true,
+      writeError: 'unknown',
+    })
+  })
+
+  it('truncates a long failure name to 64 characters', async () => {
+    const long = Object.assign(new Error('quota'), { name: 'Q'.repeat(120) })
+    const { failing } = failingOnce(long)
+    const writer = createSessionLogWriter({ sessionId: SESSION, log: failing })
+
+    writer.append({ events, head })
+    await settle()
+    await settle()
+
+    expect(writer.takeHealth()).toEqual({
+      writeFailures: 1,
+      degraded: false,
+      writeError: 'Q'.repeat(64),
+    })
   })
 
   it('counts both failed snapshot attempts and stays degraded without more writes', async () => {
@@ -53,7 +112,7 @@ describe('session log writer health', () => {
     await settle()
     await settle()
 
-    expect(writer.takeHealth()).toEqual({ writeFailures: 2, degraded: true })
+    expect(writer.takeHealth()).toEqual({ writeFailures: 2, degraded: true, writeError: 'Error' })
     writer.save({ window, completeFrom: 1 })
     await settle()
     expect(attempts).toBe(2)
@@ -125,7 +184,7 @@ describe('session log writer eviction', () => {
       writeFailures,
     })
 
-    expect(next.takeHealth()).toEqual({ writeFailures: 1, degraded: false })
+    expect(next.takeHealth()).toEqual({ writeFailures: 1, degraded: false, writeError: 'Error' })
     expect(closed.takeHealth()).toEqual({ writeFailures: 0, degraded: false })
   })
 })

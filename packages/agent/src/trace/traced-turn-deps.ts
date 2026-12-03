@@ -67,7 +67,11 @@ const tracedRetry = ({
     sleep: (args) =>
       trace.span({
         name: ESpan.ModelBackoff,
-        fields: { delayMs: args.ms },
+        fields: {
+          delayMs: args.ms,
+          ...(args.reason === undefined ? {} : { reason: args.reason }),
+          ...(args.attempt === undefined ? {} : { attempt: args.attempt }),
+        },
         run: () => sleep(args),
       }),
   }

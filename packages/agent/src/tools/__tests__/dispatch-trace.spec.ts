@@ -147,6 +147,18 @@ describe('the tool span outcome', () => {
     expect(tool?.fields.outcome).toBe(ESpanOutcome.Error)
   })
 
+  it('times the before and after tool hooks on the tool span, with no span each', async () => {
+    const trace = await dispatchUnder({ signal: new AbortController().signal })
+    const tool = trace.named(ESpan.Tool)[0]
+
+    const names = trace.spans.map((span) => String(span.name))
+    expect(names).not.toContain('tool.hooks')
+    expect(names).not.toContain('tool.after-hooks')
+    expect(Object.keys(tool?.fields.timings ?? {})).toEqual(['beforeHooks', 'afterHooks'])
+    expect(tool?.fields.timings?.beforeHooks).toBeGreaterThanOrEqual(0)
+    expect(tool?.fields.timings?.afterHooks).toBeGreaterThanOrEqual(0)
+  })
+
   it('carries the span detail a tool result reported, next to its outcome', async () => {
     const trace = await dispatchUnder({
       signal: new AbortController().signal,

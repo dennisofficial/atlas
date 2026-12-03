@@ -32,7 +32,14 @@ export const throwIfPaused = (pause: PauseSignal | undefined): void => {
   if (pause?.paused === true) throw new HandoffAborted()
 }
 
-export function sleepUnlessAborted(args: { ms: number; signal: AbortSignal }): Promise<void> {
+export type BackoffWait = {
+  ms: number
+  signal: AbortSignal
+  reason?: ERetryReason | undefined
+  attempt?: number | undefined
+}
+
+export function sleepUnlessAborted(args: BackoffWait): Promise<void> {
   return new Promise<void>((resolve) => {
     if (args.signal.aborted) {
       resolve()
@@ -118,8 +125,15 @@ export function interruptibleSleep(args: {
   ms: number
   callerSignal: AbortSignal
   jumpSignal: AbortSignal
-  sleep: (args: { ms: number; signal: AbortSignal }) => Promise<void>
+  sleep: (args: BackoffWait) => Promise<void>
+  reason?: ERetryReason | undefined
+  attempt?: number | undefined
 }): Promise<void> {
-  if (args.jumpSignal.aborted) return args.sleep({ ms: args.ms, signal: args.callerSignal })
-  return args.sleep({ ms: args.ms, signal: AbortSignal.any([args.callerSignal, args.jumpSignal]) })
+  const carried = {
+    ms: args.ms,
+    ...(args.reason === undefined ? {} : { reason: args.reason }),
+    ...(args.attempt === undefined ? {} : { attempt: args.attempt }),
+  }
+  if (args.jumpSignal.aborted) return args.sleep({ ...carried, signal: args.callerSignal })
+  return args.sleep({ ...carried, signal: AbortSignal.any([args.callerSignal, args.jumpSignal]) })
 }

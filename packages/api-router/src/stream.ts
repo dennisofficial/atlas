@@ -19,6 +19,8 @@ export type SessionStreamFollowInput = {
   degraded?: boolean | undefined
   skippedEvents?: number | undefined
   unreadableBase?: number | undefined
+  writeError?: string | undefined
+  hydrateError?: string | undefined
 }
 
 export type SessionStreamOlderInput = {

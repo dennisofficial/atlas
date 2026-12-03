@@ -52,6 +52,8 @@ export type SessionStreamFollowArgs = {
   degraded?: boolean | undefined
   skippedEvents?: number | undefined
   unreadableBase?: number | undefined
+  writeError?: string | undefined
+  hydrateError?: string | undefined
   signal?: AbortSignal | undefined
 }
 
@@ -180,6 +182,8 @@ export const createSessionStream = (deps: SessionStreamDeps): SessionStream => {
           ...(args.degraded === undefined ? {} : { degraded: args.degraded }),
           ...(args.skippedEvents === undefined ? {} : { skippedEvents: args.skippedEvents }),
           ...(args.unreadableBase === undefined ? {} : { unreadableBase: args.unreadableBase }),
+          ...(args.writeError === undefined ? {} : { writeError: args.writeError }),
+          ...(args.hydrateError === undefined ? {} : { hydrateError: args.hydrateError }),
           ...(args.threadId === undefined ? {} : { threadId: args.threadId }),
           ...(args.afterSeq === undefined ? {} : { afterSeq: args.afterSeq }),
           ...(args.afterHash === undefined ? {} : { afterHash: args.afterHash }),

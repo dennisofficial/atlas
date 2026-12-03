@@ -14,9 +14,7 @@ export enum ESpan {
   LoopWatch = 'loop.watch',
   RecordAppend = 'record.append',
   Tool = 'tool',
-  ToolHooks = 'tool.hooks',
   ToolInvoke = 'tool.invoke',
-  ToolAfterHooks = 'tool.after-hooks',
   PromptPost = 'prompt.post',
   Takeover = 'holder.takeover',
   WakeWait = 'holder.wake-wait',
@@ -113,6 +111,7 @@ export type SpanFields = {
   readonly waitFor?: EResourceWait | undefined
   readonly status?: string | undefined
   readonly failureKind?: string | undefined
+  readonly reason?: string | undefined
   readonly verdict?: string | undefined
   readonly finishReason?: string | undefined
   readonly outcome?: ESpanOutcome | EPrepareOutcome | undefined

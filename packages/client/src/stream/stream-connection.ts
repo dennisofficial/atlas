@@ -36,7 +36,7 @@ type Followed = Held & {
   threadId: string | undefined
   follower: SessionFollower
   cache: EStreamCacheOutcome | undefined
-  hydrateMs: number | undefined
+  hydration: { ms: number; reason: string | undefined } | undefined
   health: ReturnType<typeof createFollowHealth>
 }
 
@@ -88,8 +88,8 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
     const handlers = handlersOf(entry, (frame) => entry.follower.handleMessage(frame))
     const cache = entry.cache ?? EStreamCacheOutcome.Empty
     entry.cache = EStreamCacheOutcome.Resumed
-    const hydrateMs = entry.hydrateMs
-    entry.hydrateMs = undefined
+    const hydration = entry.hydration
+    entry.hydration = undefined
     entry.subscription = followWithTailFallback({
       transport: args.transport,
       input: followInputOf({
@@ -97,7 +97,8 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
         threadId: entry.threadId,
         cursor: entry.follower.cursor(),
         cache,
-        hydrateMs,
+        hydrateMs: hydration?.ms,
+        hydrateError: hydration?.reason,
         health: entry.health.take(),
       }),
       handlers: {
@@ -126,7 +127,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
       if (!live() || born !== generation || followed.get(entry.id) !== entry) return
       if (entry.cache === undefined) {
         entry.cache = result.outcome
-        entry.hydrateMs = result.ms
+        entry.hydration = { ms: result.ms, reason: result.reason }
       }
       subscribeFollow(entry)
     })
@@ -231,7 +232,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
         writeFailures,
       }),
       cache: undefined,
-      hydrateMs: undefined,
+      hydration: undefined,
       health: createFollowHealth(() => entry.follower.takeHealth()),
       subscription: undefined,
       epoch: 0,
@@ -245,7 +246,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
     reused?.follower.markResubscribing()
     if (reused !== undefined) {
       reused.cache = EStreamCacheOutcome.Memory
-      reused.hydrateMs = undefined
+      reused.hydration = undefined
     }
     const entry = reused ?? newEntryOf(followArgs)
     ensureConnected()
