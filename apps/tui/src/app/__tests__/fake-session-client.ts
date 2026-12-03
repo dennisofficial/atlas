@@ -8,6 +8,7 @@ import type {
   MediaConfirmInput,
   MediaPresignInput,
   MediaUrlInput,
+  SessionArchiveInput,
   SessionChangesInput,
   SessionChangesOutput,
   SessionCommandInput,
@@ -86,6 +87,7 @@ import type {
 
 export type FakeCalls = {
   post: SessionPostInput[]
+  archive: SessionArchiveInput[]
   withdraw: SessionWithdrawInput[]
   stop: SessionStopInput[]
   retry: SessionRetryInput[]
@@ -308,6 +310,7 @@ export const fakeSessionClient = (args: {
 
   const calls: FakeCalls = {
     post: [],
+    archive: [],
     withdraw: [],
     stop: [],
     retry: [],
@@ -434,6 +437,10 @@ export const fakeSessionClient = (args: {
 
   const api: SessionApi = {
     post,
+    archive: async (input) => {
+      calls.archive.push(input)
+      return { archivedAt: input.archived ? '2026-12-03T09:00:00.000Z' : null }
+    },
     withdraw: async (input) => {
       calls.withdraw.push(input)
       return { ok: true }

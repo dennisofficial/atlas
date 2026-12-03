@@ -14,6 +14,7 @@ import { useOperatorInput } from './use-operator-input'
 import { usePendingTakeBack } from './use-pending-take-back'
 import { useRunAttention } from './use-run-attention'
 import { useQuickStopRestore } from './use-quick-stop-restore'
+import { useSessionArchive } from './use-session-archive'
 import { useSessionAttachments } from './use-session-attachments'
 import { useRewind } from './use-rewind'
 import { useSessionComposer } from './use-session-composer'
@@ -146,6 +147,13 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     live: connection.cloudConnected,
   })
 
+  const archive = useSessionArchive({
+    api: props.client.api,
+    sessionId: props.sessionId,
+    archived: props.row?.archivedAt != null,
+    onProblem: problemOf,
+  })
+
   useQuickStopRestore({
     sessionId: props.sessionId,
     quickStops: transcript.quickStops,
@@ -255,6 +263,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
         attention={attention}
         connection={connection}
         wake={wake}
+        archive={archive}
         width={props.width}
         height={props.height}
         cwd={props.cwd}

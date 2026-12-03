@@ -7,6 +7,7 @@ export const UNTITLED = 'Untitled'
 export type SessionHeader = {
   title: string
   work: SessionWork
+  archived: boolean
 }
 
 const NO_WORK: SessionWork = { kind: EWorkKind.Branch, branch: null }
@@ -28,4 +29,5 @@ export const sessionHeaderOf = (args: {
 }): SessionHeader => ({
   title: titleOf(args),
   work: args.summary === undefined ? NO_WORK : sessionWorkOf(args.summary),
+  archived: args.summary !== undefined && args.summary.archivedAt !== null,
 })

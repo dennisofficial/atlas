@@ -91,6 +91,7 @@ import { useSessionPaneWiring } from './panel/use-session-pane-wiring'
 import { SessionContext } from './session-context'
 import { SessionUsage } from './session-usage'
 import { SessionHeader } from './session-header'
+import { ArchivedBanner, ARCHIVED_BANNER_TOP_INSET } from './archived-banner'
 import { StartFailedCard } from './start-failed-card'
 import { McpIconsProvider } from '@/features/threads/transcript/mcp-icons'
 
@@ -121,6 +122,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
   useSessionMarkRead({ sessionId, head: snapshot.events.at(-1)?.seq })
   const sessions = useSessions()
   const listed = sessions.find((session) => session.sessionId === sessionId)
+  const archived = listed?.archivedAt !== null && listed?.archivedAt !== undefined
   const sessionNameOf = useMemo(() => {
     const titles = new Map(
       sessions.map((session) => [session.sessionId, session.title ?? undefined]),
@@ -360,6 +362,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                   onOpenDetails={pane.openDetails}
                   onOpenPreview={wiring.openBrowser}
                 />
+                <ArchivedBanner sessionId={sessionId} archived={archived} />
                 <SessionPaneLayout
                   tab={pane.tab}
                   setTab={pane.setTab}
@@ -410,7 +413,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                             }}
                             onLoadOlder={loadOlder}
                             lastSentClientId={composer.lastSentClientId}
-                            topInset="3.5rem"
+                            topInset={archived ? ARCHIVED_BANNER_TOP_INSET : '3.5rem'}
                           />
                         </SessionDiagramRepairProvider>
                       </div>

@@ -41,6 +41,22 @@ describe('sessionHeaderOf title', () => {
   })
 })
 
+describe('sessionHeaderOf archived flag', () => {
+  it('marks a session the feed reports as archived', () => {
+    expect(
+      headerOf({ summary: summaryOf({ archivedAt: '2026-11-24T09:00:00.000Z' }) }).archived,
+    ).toBe(true)
+  })
+
+  it('leaves a live session unmarked', () => {
+    expect(headerOf({ summary: summaryOf({}) }).archived).toBe(false)
+  })
+
+  it('leaves a session unmarked before the feed row arrives', () => {
+    expect(headerOf({ fallbackTitle: 'From the list' }).archived).toBe(false)
+  })
+})
+
 describe('sessionHeaderOf work line', () => {
   it('carries the pull request of the session row', () => {
     const header = headerOf({
