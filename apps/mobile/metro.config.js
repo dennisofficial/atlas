@@ -16,8 +16,7 @@ for (const name of duplicated) {
   )
 }
 
-// MathJax 4 points its `#name/*` imports at bare specifiers, which Metro rejects.
-const packageImports = {
+const mathJaxPackageImports = {
   '#default-font/': '@mathjax/mathjax-newcm-font/mjs/',
   '#mhchem/': 'mhchemparser/esm/',
   '#menu/': 'mj-context-menu/js/',
@@ -27,7 +26,7 @@ const packageImports = {
 }
 
 const targetOfImport = (moduleName) => {
-  for (const [prefix, target] of Object.entries(packageImports)) {
+  for (const [prefix, target] of Object.entries(mathJaxPackageImports)) {
     if (moduleName.startsWith(prefix)) return `${target}${moduleName.slice(prefix.length)}`
   }
   return undefined
