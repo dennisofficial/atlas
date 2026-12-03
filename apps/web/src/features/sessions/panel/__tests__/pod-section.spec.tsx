@@ -111,7 +111,8 @@ describe('PodPaneSection', () => {
     const html = renderToStaticMarkup(sectionOf())
     expect(html).toContain('CPU')
     expect(html).toContain('3 / 16 GB')
-    expect(html).toContain('CPU and RAM over the last 15 minutes')
+    expect(html).toContain('CPU over the last 15 minutes')
+    expect(html).toContain('RAM over the last 15 minutes')
   })
 
   it('shows an empty chart state instead of a blank chart without a series', () => {
@@ -127,7 +128,7 @@ describe('PodPaneSection', () => {
   it('says usage is unavailable when the pod cannot report it', () => {
     const html = renderToStaticMarkup(sectionOf({ usageUnavailable: true, series: [] }))
     expect(html).toContain('Usage unavailable')
-    expect(html).not.toContain('CPU and RAM over the last 15 minutes')
+    expect(html).not.toContain('over the last 15 minutes')
   })
 
   it('keeps the throttle and OOM signals from the latest sample', () => {
