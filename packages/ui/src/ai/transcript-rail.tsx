@@ -39,21 +39,6 @@ export interface TranscriptRailProps {
 
 const RAIL_TICK_CLASS = 'block rounded-full transition-[width,opacity] duration-150 ease-out'
 
-const RAIL_PREVIEW_CLASS =
-  'pointer-events-none absolute left-full z-30 ml-2 w-max max-w-[26rem] -translate-y-1/2 truncate rounded-xl bg-card px-3.5 py-2.5 text-sm text-foreground shadow-lg ring-1 ring-border'
-
-function RailPreview({ preview, top }: { preview: string; top: number | null }) {
-  return (
-    <div
-      data-slot="transcript-rail-card"
-      className={cn(RAIL_PREVIEW_CLASS, top === null ? 'top-1/2' : 'top-0')}
-      style={top === null ? undefined : { top }}
-    >
-      {preview}
-    </div>
-  )
-}
-
 interface RailCardProps {
   index: number
   count: number
@@ -212,14 +197,15 @@ export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRa
             }}
           />
         ))}
-        {active === undefined ? null : (
-          <RailPreview
-            preview={active.preview}
-            top={railDenseTopOf({
-              index: activeIndex ?? 0,
-              count: marks.length,
-              height: railHeight,
-            })}
+        {active === undefined || activeIndex === null ? null : (
+          <RailCard
+            key={active.key}
+            index={activeIndex}
+            count={marks.length}
+            pitch={railHeight / marks.length}
+            paneWidth={paneSize.width}
+            paneHeight={paneSize.height}
+            text={active.text}
           />
         )}
       </div>

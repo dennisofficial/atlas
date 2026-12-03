@@ -326,6 +326,24 @@ describe('TranscriptRail dense', () => {
     }
   })
 
+  it('renders the whole hovered message as markdown in the card', async () => {
+    const marks = DENSE_MARKS.map((mark, index) =>
+      index === 200 ? { ...mark, preview: 'What changed', text: MARKDOWN_TEXT } : mark,
+    )
+    const view = await mount({ marks })
+    try {
+      const rail = denseRailOf(view.host)
+      await pointerAt(rail, { type: 'pointermove', y: 315 })
+      const card = view.cardOf()
+      expect(card?.querySelector('h2')?.textContent).toBe('What changed')
+      expect(card?.querySelectorAll('li').length).toBe(2)
+      expect(card?.querySelector('pre')?.textContent).toContain('const pitch = 10')
+      expect(card?.textContent).not.toContain('##')
+    } finally {
+      await view.done()
+    }
+  })
+
   it('jumps to the mark nearest the click', async () => {
     const view = await mount({ marks: DENSE_MARKS })
     try {
