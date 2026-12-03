@@ -112,7 +112,7 @@ describe('subscribeApiPrStates', () => {
     expect(second.at(-1)?.[0]?.checksPassed).toBe(3)
   })
 
-  it('does not conflate independent transports or retain cache after the last consumer leaves', () => {
+  it('does not conflate independent transports or retain cache after the last consumer leaves', async () => {
     const firstRig = sourceRig()
     const otherRig = sourceRig()
     const first: (readonly PrStateWire[])[] = []
@@ -133,10 +133,46 @@ describe('subscribeApiPrStates', () => {
       subscribe: firstRig.subscribe,
       onStates: (states) => remounted.push(states),
     })
+    await Bun.sleep(1100)
     expect(firstRig.subscriptions).toHaveLength(2)
     expect(remounted).toEqual([])
     stopRemounted()
     stopOther()
+  })
+
+  it('holds a churned consumer to the backoff instead of attaching at once', async () => {
+    const rig = sourceRig()
+    const churn = () => {
+      const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
+      rig.push()?.onData(frameOf({ checksPassed: 1 }))
+      stop()
+    }
+    churn()
+    expect(rig.subscriptions).toHaveLength(1)
+    const restop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
+    expect(rig.subscriptions).toHaveLength(1)
+    await Bun.sleep(1100)
+    expect(rig.subscriptions).toHaveLength(2)
+    restop()
+  })
+
+  it('forgets the churn history once a stream proves healthy', async () => {
+    const rig = sourceRig()
+    const churn = () => {
+      const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
+      stop()
+    }
+    churn()
+    const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
+    await Bun.sleep(1100)
+    expect(rig.subscriptions).toHaveLength(2)
+    rig.push()?.onData({ type: EGithubPrStatesFrame.Heartbeat })
+    rig.push()?.onData(frameOf({ checksPassed: 1 }))
+    rig.push()?.onData({ type: EGithubPrStatesFrame.Heartbeat })
+    stop()
+    const remounted = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
+    expect(rig.subscriptions).toHaveLength(3)
+    remounted()
   })
 
   it('reconnects once for duplicate endings, rejects stale frames, and cancels the final retry', async () => {
