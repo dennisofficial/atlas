@@ -11,7 +11,6 @@ import {
   HEADER_TITLE_MIN_WIDTH,
   fittedTitleWidthOf,
   leadingTitleWidthOf,
-  titleSlotTrailingInsetOf,
   unmeasuredTitleWidthOf,
 } from '../header-leading'
 
@@ -98,26 +97,6 @@ describe('fittedTitleWidthOf', () => {
 })
 
 describe('unmeasuredTitleWidthOf', () => {
-  it('starts at the minimum before any bar has reported its room', () => {
-    expect(
-      unmeasuredTitleWidthOf({ barWidth: 382, lastRoom: null, buttons: 1, safeStart: true }),
-    ).toBe(HEADER_TITLE_MIN_WIDTH)
-  })
-
-  it('starts at the minimum when the last room was measured for another bar width', () => {
-    const lastRoom = roomOf({ barWidth: 669, leading: 20, trailing: 20 })
-    expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1, safeStart: true })).toBe(
-      HEADER_TITLE_MIN_WIDTH,
-    )
-  })
-
-  it('fits the last measured room of the same bar, so the first layout cannot overflow', () => {
-    const lastRoom = roomOf({ barWidth: 382, trailing: 84 })
-    expect(unmeasuredTitleWidthOf({ barWidth: 382, lastRoom, buttons: 1, safeStart: true })).toBe(
-      fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
-    )
-  })
-
   it('keeps the window estimate when no bar has reported its room', () => {
     expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom: null, buttons: 1 })).toBe(
       leadingTitleWidthOf({ barWidth: 453, buttons: 1 }),
@@ -136,19 +115,5 @@ describe('unmeasuredTitleWidthOf', () => {
     expect(unmeasuredTitleWidthOf({ barWidth: 453, lastRoom, buttons: 1 })).toBe(
       fittedTitleWidthOf({ room: lastRoom, buttons: 1 }),
     )
-  })
-})
-
-describe('titleSlotTrailingInsetOf', () => {
-  it('ends an open-portrait title pill one spare before the Details button gap', () => {
-    const room = roomOf({ barWidth: 669, leading: 20, trailing: 20, occludedTrailing: 144 })
-    const pillEnd = room.barWidth - room.trailing - titleSlotTrailingInsetOf({ room, buttons: 1 })
-    const detailsStart = room.barWidth - room.occludedTrailing - HEADER_BUTTON_WIDTH
-    expect(detailsStart - HEADER_ITEM_GAP - pillEnd).toBe(HEADER_FIT_SPARE)
-  })
-
-  it('keeps only the spare when the buttons sit in the side column', () => {
-    const room = roomOf({ barWidth: 466, trailing: 84, safeTrailing: 84 })
-    expect(titleSlotTrailingInsetOf({ room, buttons: 0 })).toBe(HEADER_FIT_SPARE)
   })
 })

@@ -5,17 +5,13 @@ import { useCallback } from 'react'
 import { Platform } from 'react-native'
 
 import type { TDetailsCardControl } from '../../details/use-details-card'
-import { useSessionHeaderLayout } from '../../labs/header/use-session-header-layout'
-import { sideColumnInsetOf } from '../../layout/posture'
-import { useWindowInsets } from '../../layout/side-inset-frame'
-import { useContentWidth } from '../../layout/use-content-width'
 import { usePosture } from '../../layout/use-posture'
-import { useBarRoom } from '../../navigation/use-bar-room'
 import { DETAILS_BUTTON_LABEL } from '../../navigation/details-button'
-import { paneWidthOf, panelBesidePaneOf } from '../../sessions/drawer-layout'
+import { panelBesidePaneOf } from '../../sessions/drawer-layout'
 import { useSessionsDrawer } from '../../sessions/sessions-drawer-state'
 import { SessionTitle } from '../components/session-title'
-import { sessionHeaderOptionsOf } from './session-header-layouts'
+import { SessionTitleGlass } from '../components/session-title-glass'
+import { nativeSessionHeaderOptionsOf } from './native-session-header-options'
 import type { SessionHeader } from './session-header'
 
 export const useSessionHeaderOptions = ({
@@ -26,31 +22,18 @@ export const useSessionHeaderOptions = ({
   details: TDetailsCardControl
 }): NativeStackNavigationOptions => {
   const posture = usePosture()
-  const contentWidth = useContentWidth()
   const { open: drawerOpen, setOpen } = useSessionsDrawer()
-  const { layout } = useSessionHeaderLayout()
-  const sideColumn = sideColumnInsetOf(useWindowInsets()) > 0
-  const reportedRoom = useBarRoom()
-  const paneWidth = paneWidthOf({
-    listLayout: posture.sessionsList,
-    width: contentWidth,
-    drawerOpen,
-  })
-  const room = reportedRoom !== null && reportedRoom.barWidth === paneWidth ? reportedRoom : null
   const handleSessionsPress = useCallback(
     () => setOpen(!panelBesidePaneOf({ listLayout: posture.sessionsList, drawerOpen })),
     [drawerOpen, posture.sessionsList, setOpen],
   )
   const renderTitle = () => <SessionTitle header={header} />
   if (Platform.OS === 'ios')
-    return sessionHeaderOptionsOf({
-      layout,
-      header,
-      details,
+    return nativeSessionHeaderOptionsOf({
+      title: header.title,
+      renderTitle: () => <SessionTitleGlass header={header} />,
       onSessionsPress: handleSessionsPress,
-      barWidth: paneWidth,
-      sideColumn,
-      room,
+      details,
     })
   return {
     title: header.title,
