@@ -82,7 +82,7 @@ describe('connectionViewOf', () => {
     ).toBe(false)
   })
 
-  test('a turn waiting on a sandbox wake still waits for the sandbox', () => {
+  test('a turn waiting on a sandbox wake leaves the wake to its transcript block', () => {
     const status = {
       ...statusOf(ESandboxStatus.Waking),
       state: 'waiting-for-sandbox',
@@ -92,7 +92,8 @@ describe('connectionViewOf', () => {
       connection: ESessionConnection.Live,
       status: status as unknown as SessionStatusOutput,
     })
-    expect(view.waitingForSandbox).toBe(true)
+    expect(view.waitingForSandbox).toBe(false)
+    expect(view.sandboxSince).toBeNull()
   })
 
   test('hands the instant the wait began to the working line', () => {
