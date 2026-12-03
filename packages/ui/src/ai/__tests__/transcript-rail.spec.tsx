@@ -7,12 +7,16 @@ import { TranscriptRail } from '../transcript-rail'
 let previousObserver: typeof ResizeObserver
 let paneWidth = 1280
 
+const PANE_HEIGHT = 900
+const RAIL_HEIGHT = PANE_HEIGHT - 16
+
 class MeasuredResizeObserver {
   constructor(private readonly callback: ResizeObserverCallback) {}
   observe(target: Element) {
+    const isRail = target.getAttribute('data-slot') === 'transcript-rail'
     const entry = {
       target,
-      contentRect: { width: paneWidth, height: 900 },
+      contentRect: { width: paneWidth, height: isRail ? RAIL_HEIGHT : PANE_HEIGHT },
     } as ResizeObserverEntry
     queueMicrotask(() => this.callback([entry], this as unknown as ResizeObserver))
   }
@@ -54,6 +58,7 @@ const mount = async (
     marks?: readonly { key: string; preview: string; text: string }[]
     focus?: readonly number[]
     positions?: readonly number[]
+    topInset?: string
   } = {},
 ) => {
   const marks = options.marks ?? MARKS
@@ -71,6 +76,7 @@ const mount = async (
           marks={marks}
           focus={focus}
           positions={positions}
+          {...(options.topInset === undefined ? {} : { topInset: options.topInset })}
           onJump={(key) => {
             jumps.push(key)
           }}
@@ -210,10 +216,20 @@ describe('TranscriptRail', () => {
     try {
       const classes = railClassesOf(view.host)
       expect(classes).toContain('right-3')
-      expect(classes).toContain('inset-y-2')
+      expect(classes).toContain('bottom-2')
+      expect(view.railOf().style.top).toBe('8px')
       expect(classes).toContain('w-7')
       expect(classes).not.toContain('left-4')
       expect(classes).not.toContain('hidden')
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('starts below a header that overlays the top of the transcript', async () => {
+    const view = await mount({ topInset: '3.5rem' })
+    try {
+      expect(view.railOf().style.top).toBe('calc(3.5rem + 8px)')
     } finally {
       await view.done()
     }
