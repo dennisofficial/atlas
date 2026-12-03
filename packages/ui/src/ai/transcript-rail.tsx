@@ -47,6 +47,7 @@ export function TranscriptRail({ marks, visibleKeys, onJump, className }: Transc
 
   const pitch = railPitchOf({ count: marks.length, viewportHeight })
   const hoveredIndex = marks.findIndex((mark) => mark.key === hoveredKey)
+  const activeIndex = hoveredIndex < 0 ? null : hoveredIndex
 
   return (
     <div
@@ -72,16 +73,16 @@ export function TranscriptRail({ marks, visibleKeys, onJump, className }: Transc
             <span
               className={cn(
                 'block h-0.5 rounded-full transition-[width] duration-150 ease-out',
-                index === hoveredIndex
+                index === activeIndex
                   ? 'bg-foreground'
                   : visibleKeys.has(mark.key)
                     ? 'bg-muted-foreground/80'
                     : 'bg-muted-foreground/35',
               )}
-              style={{ width: railTickWidthOf({ index, hoveredIndex }) }}
+              style={{ width: railTickWidthOf({ index, hoveredIndex: activeIndex }) }}
             />
           </button>
-          {index === hoveredIndex ? <RailPreview preview={mark.preview} /> : null}
+          {index === activeIndex ? <RailPreview preview={mark.preview} /> : null}
         </div>
       ))}
     </div>

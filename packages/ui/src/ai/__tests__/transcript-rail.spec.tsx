@@ -105,6 +105,18 @@ describe('TranscriptRail', () => {
     }
   })
 
+  it('draws every tick at rest width before a hover', async () => {
+    const view = await mount()
+    try {
+      const widths = [...view.host.querySelectorAll<HTMLElement>('button span')].map(
+        (tick) => tick.style.width,
+      )
+      expect(widths).toEqual(['12px', '12px', '12px'])
+    } finally {
+      await view.done()
+    }
+  })
+
   it('jumps to the clicked mark', async () => {
     const view = await mount()
     try {

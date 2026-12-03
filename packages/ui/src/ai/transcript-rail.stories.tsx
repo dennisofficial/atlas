@@ -19,42 +19,87 @@ type ScriptLine = { id: string; text: string; reply: string }
 const SCRIPT: ScriptLine[] = [
   {
     id: 'u1',
-    text: 'Codex has a really nice feature that can let a user jump around the transcript with a scrollbar marked by their messages.',
+    text: 'Codex has a really nice feature that I like that can allow a user to quickly jump around the transcript. It is like a scrollbar with markers for my messages.',
     reply:
-      'Hover a tick to preview a message, and click it to jump so the message sits at the top.',
+      'That is the transcript rail Codex shipped. Each of your messages gets a tick on the left edge of the transcript, and hovering a tick previews the message so you can jump straight to it.',
   },
   {
     id: 'u2',
-    text: 'Keep the rail only on web and desktop for now.',
-    reply: 'The rail is scoped to web and desktop first; iOS is a follow-up.',
+    text: '1. For iOS will be tricky since the transcript is full width',
+    reply:
+      'Noted. On iOS the transcript runs edge to edge, so the rail would have to overlay the content or hide behind a gesture. I will scope this to web and desktop first.',
   },
   {
     id: 'u3',
-    text: 'Also show screenshots of how it will look before working on it.',
-    reply: 'These are the ticks at rest, the hover card, and the in-view highlight.',
+    text: "Also, show screenshots of how it'll look like before working on it",
+    reply:
+      'I will put together screenshots of the rail at rest, on hover with the preview card, and the in-view highlight before touching product code.',
   },
   {
     id: 'u4',
-    text: 'Can the in-view ticks read brighter than the rest?',
-    reply: 'Each tick reads the messages in the viewport and brightens while one is on screen.',
+    text: 'Can the hover card also show how full the context window was at that message?',
+    reply:
+      'The card stays a single line of the message. A context snapshot cannot tell which message benefits from summarising up to here, so no percent and no token count.',
   },
   {
     id: 'u5',
-    text: 'Good. Now make the column compact when a session has many messages.',
-    reply: 'The pitch shrinks to fit, so the column never runs past 70% of the viewport.',
+    text: 'Good, compacted. Now make the ticks brighter while their message is on screen',
+    reply:
+      'Done. Each tick reads the scroll position of its message and brightens while that message is inside the viewport.',
   },
   {
     id: 'u6',
-    text: 'The card should never carry a percentage or a token count.',
-    reply: 'The card holds one line of the message and nothing else.',
+    text: 'The pill card clips at the top of the viewport when I hover the first tick',
+    reply:
+      'The card flips below the tick when there is no room above it, and it never leaves the transcript column.',
   },
   {
     id: 'u7',
-    text: 'Hide the rail below two messages.',
-    reply: 'A single message has nowhere to jump, so the rail renders nothing.',
+    text: 'Keep the rail on web and desktop only for now.',
+    reply: 'The rail is scoped to web and desktop first; iOS is a follow-up in the same release.',
   },
   {
     id: 'u8',
+    text: 'Hide the rail when a session has only one message.',
+    reply: 'A single message has nowhere to jump, so the rail renders nothing below two marks.',
+  },
+  {
+    id: 'u9',
+    text: 'The column should not run past the viewport when a session has many messages.',
+    reply: 'The pitch shrinks to fit, so the column never runs past 70% of the viewport.',
+  },
+  {
+    id: 'u10',
+    text: 'The rail should stay attached to the column when I open the app sidebar.',
+    reply:
+      'The rail anchors to the transcript column, not the window. Widening the pane moves the column and the rail moves with it, and the ticks hide once the gutter gets too narrow.',
+  },
+  {
+    id: 'u11',
+    text: 'What happens to follow mode when I click a tick?',
+    reply:
+      'Clicking a tick detaches follow mode, so the list stays where you put it instead of snapping back to the bottom while a turn is still running.',
+  },
+  {
+    id: 'u12',
+    text: 'And the ticks after I scroll by wheel?',
+    reply:
+      'Every scroll pass reads the visible item range, so the ticks brighten and dim as their messages enter and leave the viewport.',
+  },
+  {
+    id: 'u13',
+    text: 'Can I reach the rail with the keyboard?',
+    reply:
+      'Each tick is a button whose label is the message, so Tab reaches the rail and Enter jumps to the message.',
+  },
+  {
+    id: 'u14',
+    text: 'Show me the story on a narrow window too.',
+    reply:
+      'Below roughly sixty rem of pane width the gutter is narrower than the rail, so the rail hides instead of crowding the message text.',
+  },
+  {
+    id: 'u15',
     text: 'Ship it on web first.',
     reply: 'There are no more questions on the web rail, so this is what ships.',
   },
