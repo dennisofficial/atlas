@@ -142,6 +142,17 @@ describe('TranscriptRail', () => {
     }
   })
 
+  it('gives every tick a visible height', async () => {
+    const view = await mount()
+    try {
+      const ticks = [...view.host.querySelectorAll('button > span')]
+      expect(ticks).toHaveLength(3)
+      for (const tick of ticks) expect(tick.classList.contains('h-0.5')).toBe(true)
+    } finally {
+      await view.done()
+    }
+  })
+
   it('hangs on the left edge of the transcript pane, not beside the column', async () => {
     const view = await mount()
     try {

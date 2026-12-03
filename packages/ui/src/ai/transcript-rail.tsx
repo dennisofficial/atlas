@@ -237,6 +237,7 @@ export function TranscriptRail({ marks, focus, onJump, className }: TranscriptRa
             <span
               className={cn(
                 RAIL_TICK_CLASS,
+                'h-0.5',
                 index === activeIndex ? 'bg-foreground' : 'bg-muted-foreground',
               )}
               style={{
