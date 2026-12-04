@@ -62,12 +62,14 @@ export function assemble({
   ctx,
   onRuleFailure = ERuleFailurePolicy.SkipRule,
   measure = unmeasured,
+  beforeAnnotators,
 }: {
   rules: readonly Rule[]
   annotators?: readonly Annotator[]
   ctx: RuleContext
   onRuleFailure?: ERuleFailurePolicy
   measure?: Measure
+  beforeAnnotators?: ((assembled: Assembled) => Assembled) | undefined
 }): AssemblyRun {
   const trace: AssemblyTraceStep[] = []
   let current = emptyAssembled()
@@ -79,6 +81,8 @@ export function assemble({
     trace.push(traceStep({ stage: EAssemblyStage.Rule, name: rule.ruleName, outcome }))
     current = outcome.assembled
   }
+
+  if (beforeAnnotators !== undefined) current = beforeAnnotators(current)
 
   for (const annotator of annotators) {
     const seen: AssemblyTrace = [...trace]

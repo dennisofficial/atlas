@@ -148,12 +148,28 @@ function gatheredByName(args: { call: ToolCall; cwd: string }): Classification |
   return null
 }
 
+function advisorCall(call: ToolCall): Classification {
+  const pending = call.state === ECallState.Pending
+  const ok = call.state === ECallState.Ok
+
+  return {
+    klass: EToolClass.External,
+    gather: null,
+    line: pending ? 'Asking the advisor' : 'Asked the advisor',
+    failed: !pending && !ok,
+    note: pending ? '' : ok ? 'done' : 'failed',
+    metric: null,
+    detail: EDetail.Output,
+  }
+}
+
 export function classify(args: { call: ToolCall; cwd: string }): Classification {
   const { call } = args
   const mcp = mcpOf(call.name)
 
   if (call.state === ECallState.Denied) return denied(args)
   if (call.state === ECallState.AwaitingApproval) return awaitingApproval(args)
+  if (call.name === 'advisor') return marked(advisorCall(call), mcp)
   if (call.state === ECallState.Pending) return marked(pending(args), mcp)
 
   const settled = settledCall(args)

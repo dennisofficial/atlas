@@ -13,7 +13,12 @@ import {
 } from './definition'
 import { EFFORT_OPTIONS_WITH_INHERIT, INHERIT_EFFORT } from './effort-rows'
 import { EImageModelWire } from './cloud/setting-enums'
-import { compactionRoleRows, quickRoleRows, subagentFastRow } from './model-role-rows'
+import {
+  advisorRoleRows,
+  compactionRoleRows,
+  quickRoleRows,
+  subagentFastRow,
+} from './model-role-rows'
 import { ESettingKind, type SettingOption } from './value'
 
 export const SETTING_PAGES: readonly SettingPage[] = [
@@ -49,6 +54,9 @@ export enum ESettingId {
   CompactionModel = 'model.compactionModel',
   CompactionEffort = 'model.compactionEffort',
   CompactionFast = 'model.compactionFast',
+  AdvisorModel = 'model.advisorModel',
+  AdvisorEffort = 'model.advisorEffort',
+  AdvisorFast = 'model.advisorFast',
   ModelFavourites = 'model.favourites',
   SubagentModel = 'agents.subagentModel',
   SubagentEffort = 'agents.subagentEffort',
@@ -399,6 +407,18 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     unsetLabel: 'follow default',
   },
   ...compactionRoleRows(),
+  {
+    id: ESettingId.AdvisorModel,
+    page: ESettingPage.Models,
+    group: 'Background processes',
+    label: 'Advisor',
+    description:
+      'The model the agent asks for a second opinion through the advisor tool. The advisor reads the thread as the main model does, answers once and runs no tools of its own. Left empty, it runs on Claude Fable 5.2, and an advisor that cannot run leaves the agent on its own model.',
+    kind: ESettingKind.Model,
+    fallback: '',
+    unsetLabel: 'Claude Fable 5.2',
+  },
+  ...advisorRoleRows(),
   {
     id: ESettingId.SubagentModel,
     page: ESettingPage.Models,

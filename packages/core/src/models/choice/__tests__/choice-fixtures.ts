@@ -22,12 +22,14 @@ export const MAIN_REF: ModelRef = { providerId: 'anthropic', modelId: 'claude-op
 export const SUBAGENT_REF: ModelRef = { providerId: 'anthropic', modelId: 'claude-sonnet-5' }
 export const PLAIN_REF: ModelRef = { providerId: 'openai', modelId: 'gpt-5' }
 export const GHOST_REF: ModelRef = { providerId: 'openai', modelId: 'ghost-model' }
+export const FABLE_REF: ModelRef = { providerId: 'anthropic', modelId: 'claude-fable-5-2' }
 export const FALLBACK_REF: ModelRef = { providerId: 'anthropic', modelId: 'claude-sonnet-5' }
 
 export const TEST_CATALOG = catalogOf([
   card({ ...MAIN_REF, effort: { low: 'low', medium: 'medium', high: 'high' }, fast: true }),
   card({ ...SUBAGENT_REF, effort: { low: 'low', high: 'high' } }),
   card({ ...PLAIN_REF, effort: { low: 'low', medium: 'medium' } }),
+  card({ ...FABLE_REF, effort: { low: 'low', medium: 'medium', high: 'high' }, fast: true }),
 ])
 
 export const capabilitiesOf = (

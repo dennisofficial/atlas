@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import {
   defaultPipeline,
+  EModelRole,
   MAX_INLINE_BYTES,
   PLAN_TOOL_NAME,
   SUB_AGENT_PROMPT_GROUPS,
@@ -62,6 +63,7 @@ import { agentHostPrompt } from './prompt'
 import { accessHook } from './access-hook'
 import type { ProjectFileOutcome } from './project-files'
 import { watchWorkspaceRepos } from './git-watch'
+import { AdvisorTool, type AdvisorModel } from '../agent-tools/advisor-tool'
 import { TaskWriteTool } from '../agent-tools/task-write'
 import { configToolsOf } from './config-tools'
 import { daemonToolsOf } from './tools'
@@ -333,7 +335,21 @@ export const createSessionRuntimeFactory = (
       projectId: config.projectId,
       userId: config.userId,
     })
-    const tools = [...daemonToolList, new TaskWriteTool(), ...configTools]
+    let models: SessionModels
+    const advisorModel = (): AdvisorModel => {
+      const choice = models.choiceFor({ role: EModelRole.Advisor })
+      return {
+        port: models.modelOf(choice),
+        ref: choice.ref,
+        ...(choice.unavailable === undefined ? {} : { unavailable: choice.unavailable }),
+      }
+    }
+    const tools = [
+      ...daemonToolList,
+      new TaskWriteTool(),
+      ...configTools,
+      new AdvisorTool({ models: { main: () => models.main, advisor: advisorModel } }),
+    ]
     const registry = new InMemoryToolRegistry(tools)
     const byName = new Map(tools.map((tool) => [tool.name, tool]))
 
@@ -348,7 +364,6 @@ export const createSessionRuntimeFactory = (
           })
 
     const trace = args.traceFor?.(config.userId)
-    let models: SessionModels
     try {
       models = sessionModelsOf({
         override: args.modelFor,

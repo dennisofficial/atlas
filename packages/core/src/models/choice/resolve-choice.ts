@@ -3,6 +3,7 @@ import { DEFAULT_EFFORT } from '../../settings/registry'
 import { clampToRungs, type EEffort } from '../effort-ladder'
 import { parseRef, type ModelRef } from '../ref'
 import type { CapabilitiesOf, ModelCapabilities } from './capabilities'
+import { ROLE_DEFAULT_REFS } from './role-defaults'
 import { EModelRole, parentOf, roleKey, roleKeysOf, type ModelRole } from './roles'
 
 export type ModelChoice = { ref: ModelRef; effort: EEffort; fast: boolean }
@@ -38,6 +39,9 @@ const pinnedRefOf = (args: ResolveModelChoiceArgs, role: ModelRole): ModelRef | 
 
 const ownRefOf = (args: ResolveModelChoiceArgs, role: ModelRole): ModelRef | undefined =>
   refOfValue(args.read(roleKeysOf(role).model)) ?? pinnedRefOf(args, role)
+
+const defaultRefOf = (role: ModelRole): ModelRef | undefined =>
+  typeof role === 'string' ? ROLE_DEFAULT_REFS[role] : undefined
 
 const staleOf = (capabilities: ModelCapabilities | undefined): boolean =>
   capabilities === undefined || !capabilities.runnable
@@ -140,6 +144,30 @@ export function resolveModelChoice(args: ResolveModelChoiceArgs): ResolvedModelC
     const parent = parentOf(role)
     const inherited = parent === undefined ? mainChoice() : resolve(parent)
     const own = ownRefOf(args, role)
+    const defaultRef = defaultRefOf(role)
+
+    if (own === undefined && defaultRef !== undefined) {
+      if (policy === EStalePolicy.Follow && staleOf(args.capabilitiesOf(defaultRef))) {
+        return followedChoice({
+          capabilitiesOf: args.capabilitiesOf,
+          role,
+          parent: mainChoice(),
+          follows: EModelRole.Main,
+          stale: true,
+          unavailable: defaultRef,
+        })
+      }
+
+      return choiceOn({
+        capabilities: args.capabilitiesOf(defaultRef),
+        role,
+        ref: defaultRef,
+        effort: effortReadOf(args, role) ?? DEFAULT_EFFORT,
+        fast: fastReadOf(args, role),
+        source: role,
+        stale: staleOf(args.capabilitiesOf(defaultRef)),
+      })
+    }
 
     if (own === undefined) {
       return followedChoice({

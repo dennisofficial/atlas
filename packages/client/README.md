@@ -117,7 +117,8 @@ The headless client library that web, the TUI and the mobile app share.
   the default routine timezone.
 - `PAGE_ROLES`, `ROLE_GROUPS`, `roleTitleOf(role)`, `roleTipOf(role)`, `resolveRoles({ draft, models })`,
   `choiceOf`, `staleOwnerOf`, `ownsModel`, `affectedOf`: the model roles a Models & Effort page
-  lists, the copy it shows and the model, effort and fast each role resolves to.
+  lists, the copy it shows and the model, effort and fast each role resolves to. The advisor row
+  resolves to its own model while its setting is empty.
 - `modelsDraftFrom(values)`, `modelsChanges({ saved, draft })`, `pickedModelDraft`, `effortDraft`,
   `fastDraft`, `followedDraft`, `unfollowedDraft`: the per-role draft and the flat changes it saves.
   `unfollowedDraft({ draft, role, inherited })` keeps the resolved model, effort and fast when a role stops following.

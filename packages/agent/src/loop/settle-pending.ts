@@ -11,6 +11,7 @@ import {
   type CallId,
   type Event,
   type EventDraft,
+  type ThreadRequestPort,
   type ToolDeclaration,
   type ToolOutputChunk,
 } from '@dltech/atlas-core'
@@ -49,6 +50,7 @@ export function createSettlePending(deps: {
   record: AgentRecordPort
   dispatch: ToolDispatcher
   tools?: (() => readonly ToolDeclaration[]) | undefined
+  threadRequest?: ThreadRequestPort | undefined
   launchDirectory: string
   onToolOutput?: OnToolOutputNotice | undefined
   onceLedger?: OnceLedger | undefined
@@ -80,6 +82,7 @@ export function createSettlePending(deps: {
       events: args.events,
       onceLedger: deps.onceLedger,
       handedOff: args.paused,
+      ...(deps.threadRequest === undefined ? {} : { threadRequest: deps.threadRequest }),
       onDispatchStarted: async (draft) => {
         await deps.record.append({
           threadId: call.threadId,

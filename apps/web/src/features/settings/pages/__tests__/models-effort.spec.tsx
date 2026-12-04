@@ -15,7 +15,7 @@ registerDom()
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const { ModelsEditor } = await import('../models-effort')
-const { settingsValuesOf, modelPickerOf, saveNothing, GPT_5_6 } = await import(
+const { settingsValuesOf, modelPickerOf, saveNothing, CONNECTED_ACCOUNTS, GPT_5_6 } = await import(
   '../../fixtures/settings-models-story'
 )
 const { EProviderId } = await import('../../fixtures/settings-agent')
@@ -61,6 +61,23 @@ const triggerWarnings = () => [
   ...document.body.querySelectorAll<HTMLElement>('[data-slot="model-trigger"] .text-warning'),
 ]
 
+const rowTitled = (title: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('[data-slot="card-row"]')].find(
+    (row) =>
+      row.querySelector('[data-slot="model-trigger"]') !== null &&
+      (row.textContent ?? '').includes(title),
+  )
+
+const click = async (element: Element | null | undefined) => {
+  await act(async () => (element as HTMLElement | null)?.click())
+}
+
+const openPickerOf = async (title: string) => {
+  const row = rowTitled(title)
+  await click(row?.querySelector('[data-slot="model-trigger"]'))
+  return row
+}
+
 describe('ModelsEditor', () => {
   it('renders the grouped skeleton until the picker is ready', async () => {
     await mount(
@@ -97,5 +114,28 @@ describe('ModelsEditor', () => {
     const text = bodyText()
     expect(text).toContain("builder is running on the main agent's model")
     expect(text).toContain("Codex Plan isn't connected, so builder uses the main agent's model")
+  })
+
+  it('offers no follow control on the advisor, which runs on a default of its own', async () => {
+    await editorOn(CONNECTED_ACCOUNTS, {})
+
+    const row = await openPickerOf('Advisor')
+    const options = [...document.body.querySelectorAll('[role="option"]')]
+    const follow = options.find((option) => option.textContent?.includes('Follow'))
+
+    expect(options.length).toBeGreaterThan(0)
+    expect(follow).toBeUndefined()
+    expect(row?.textContent ?? '').not.toContain('Follow')
+  })
+
+  it('keeps the follow control on the roles that inherit from another one', async () => {
+    await editorOn(CONNECTED_ACCOUNTS, {})
+
+    await openPickerOf('Compaction')
+    const follow = [...document.body.querySelectorAll('[role="option"]')].find((option) =>
+      option.textContent?.includes('Follow main agent'),
+    )
+
+    expect(follow).toBeDefined()
   })
 })

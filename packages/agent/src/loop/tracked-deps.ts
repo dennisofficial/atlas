@@ -1,4 +1,5 @@
 import { createSettlePending } from './settle-pending'
+import { threadRequestOf } from './thread-request'
 import type { TrackedTurnDeps } from './tracked-turn-deps'
 import type { TurnDeps } from './turn-deps'
 
@@ -25,6 +26,17 @@ export const trackedDepsOf = (deps: TurnDeps): TrackedTurnDeps => {
             record: deps.record,
             dispatch: deps.dispatch,
             tools,
+            threadRequest: threadRequestOf({
+              deps: {
+                record: deps.record,
+                modelContext: deps.modelContext,
+                assembly: deps.assembly,
+                uploads: deps.uploads,
+                mediaUrls: deps.mediaUrls,
+                trace: deps.trace,
+              },
+              tools,
+            }),
             launchDirectory: deps.launchDirectory,
             onceLedger: deps.onceLedger,
             detachTool: deps.detachTool,

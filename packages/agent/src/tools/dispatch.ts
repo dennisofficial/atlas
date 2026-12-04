@@ -13,6 +13,7 @@ import {
   type RunId,
   type ThreadId,
   type ToolCall,
+  type ThreadRequestPort,
   type OnToolOutput,
   type WorkspacePort,
 } from '@dltech/atlas-core'
@@ -59,6 +60,7 @@ export type DispatchArgs = {
   onDispatchStarted?: ((draft: EventDraft) => Promise<void>) | undefined
   onceLedger?: OnceLedger | undefined
   handedOff?: (() => boolean) | undefined
+  threadRequest?: ThreadRequestPort | undefined
 }
 
 export abstract class ToolDispatcher {
@@ -156,6 +158,7 @@ export class HookedToolDispatcher extends ToolDispatcher {
       onOutput,
       onDispatchStarted,
       onceLedger,
+      threadRequest,
     } = args
     const declaration = this.registry.declarations().find((declared) => declared.name === call.name)
     const definition = this.registry.find(call.name)
@@ -246,6 +249,7 @@ export class HookedToolDispatcher extends ToolDispatcher {
           threadId: call.threadId,
           onOutput,
           captureFileChanges,
+          threadRequest,
         }),
     })
 

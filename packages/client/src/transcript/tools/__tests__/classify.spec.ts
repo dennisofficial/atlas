@@ -731,3 +731,40 @@ describe('the terminal a settled command opens onto', () => {
     expect(moved.detail).toBe(EDetail.Terminal)
   })
 })
+
+describe('what an advisor call reads as', () => {
+  it('names the second opinion it asked for, and opens onto the advice', () => {
+    const asked = reading(
+      aCall({
+        name: 'advisor',
+        input: { question: 'is this the right seam?' },
+        output: { advice: 'Yes, but move the port.' },
+      }),
+    )
+
+    expect(asked.klass).toBe(EToolClass.External)
+    expect(asked.line).toBe('Asked the advisor')
+    expect(asked.note).toBe('done')
+    expect(asked.failed).toBe(false)
+    expect(asked.detail).toBe(EDetail.Output)
+  })
+
+  it('says it is still asking while the call runs', () => {
+    const running = reading(aCall({ name: 'advisor', state: ECallState.Pending }))
+
+    expect(running.line).toBe('Asking the advisor')
+    expect(running.note).toBe('')
+    expect(running.failed).toBe(false)
+  })
+
+  it('marks a failed call failed and still opens onto its output', () => {
+    const broken = reading(
+      aCall({ name: 'advisor', state: ECallState.Failed, note: 'The advisor timed out.' }),
+    )
+
+    expect(broken.line).toBe('Asked the advisor')
+    expect(broken.failed).toBe(true)
+    expect(broken.note).toBe('failed')
+    expect(broken.detail).toBe(EDetail.Output)
+  })
+})

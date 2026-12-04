@@ -5,6 +5,7 @@ import { InvalidResponseDataError, stepCountIs, streamText, type LanguageModel }
 import {
   carriesToolResultImages,
   DEFAULT_IMAGE_TIER,
+  EToolChoice,
   hoistToolResultFiles,
   ModelPort,
   type Assembled,
@@ -105,6 +106,7 @@ export async function runModelStream(args: {
   tools: readonly ToolDeclaration[]
   signal: AbortSignal
   onChunk?: ChunkFilter
+  toolChoice?: EToolChoice | undefined
   streamTimeout?: StreamTimeout | undefined
   mediaUrls?: MediaUrls | undefined
   mediaBytes?: MediaBytes | undefined
@@ -133,6 +135,7 @@ export async function runModelStream(args: {
     maxRetries: RETRIES_BELONG_TO_THE_POLICY,
     timeout: { firstChunkMs: timeout.firstChunkMs, chunkMs: timeout.chunkMs },
     onError: reportNothing,
+    ...(args.toolChoice === undefined ? {} : { toolChoice: args.toolChoice }),
     ...(discovered.prompt.requestOptions === undefined
       ? {}
       : { providerOptions: discovered.prompt.requestOptions }),
@@ -224,12 +227,8 @@ export class AiSdkModelPort extends ModelPort {
     tools,
     signal,
     onChunk,
-  }: {
-    assembled: Assembled
-    tools: readonly ToolDeclaration[]
-    signal: AbortSignal
-    onChunk?: ChunkFilter
-  }): Promise<ModelStepResult> {
+    toolChoice,
+  }: Parameters<ModelPort['step']>[0]): Promise<ModelStepResult> {
     const { prompt, mediaUrls, mediaBytes } = await this.promptFor({ assembled })
     const run = () =>
       runModelStream({
@@ -241,6 +240,7 @@ export class AiSdkModelPort extends ModelPort {
         tools,
         signal,
         ...(onChunk === undefined ? {} : { onChunk }),
+        ...(toolChoice === undefined ? {} : { toolChoice }),
       })
     try {
       return await run()

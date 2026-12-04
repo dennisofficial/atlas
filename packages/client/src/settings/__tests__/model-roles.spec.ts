@@ -2,8 +2,21 @@ import { describe, expect, it } from 'bun:test'
 
 import { EEffort, EModelRole, refKey } from '@dltech/atlas-core'
 
-import { FALLBACK_MODEL, MAIN_MODEL, optionsFixture, STALE_MODEL } from './model-catalog-fixture'
-import { choiceOf, PAGE_ROLES, resolveRoles, staleOwnerOf } from '../model-roles'
+import {
+  ADVISOR_MODEL,
+  FALLBACK_MODEL,
+  MAIN_MODEL,
+  optionsFixture,
+  STALE_MODEL,
+} from './model-catalog-fixture'
+import {
+  choiceOf,
+  followNoteOf,
+  ownsModel,
+  PAGE_ROLES,
+  resolveRoles,
+  staleOwnerOf,
+} from '../model-roles'
 import { modelsDraftFrom, type IModelsDraft } from '../models-settings'
 
 const saved = () => modelsDraftFrom(new Map())
@@ -46,6 +59,33 @@ describe('resolveRoles', () => {
   it('shows the fallback model for main when nothing is stored', () => {
     const choices = resolveRoles({ draft: saved(), models: optionsFixture() })
     expect(refKey(choiceOf({ choices, role: EModelRole.Main }).ref)).toBe(FALLBACK_MODEL)
+  })
+
+  it('runs the advisor on Fable 5.2 when nothing is stored', () => {
+    const choices = resolveRoles({ draft: saved(), models: optionsFixture() })
+    const advisor = choiceOf({ choices, role: EModelRole.Advisor })
+
+    expect(refKey(advisor.ref)).toBe(ADVISOR_MODEL)
+    expect(advisor.follows).toBeUndefined()
+    expect(ownsModel(advisor)).toBe(true)
+    expect(advisor.stale).toBe(false)
+  })
+
+  it('lets a stored advisor model replace the default', () => {
+    const draft = { ...saved(), advisor: { model: MAIN_MODEL, effort: 'high', fast: false } }
+    const choices = resolveRoles({ draft, models: optionsFixture() })
+    const advisor = choiceOf({ choices, role: EModelRole.Advisor })
+
+    expect(refKey(advisor.ref)).toBe(MAIN_MODEL)
+    expect(advisor.effort).toBe(EEffort.High)
+  })
+})
+
+describe('followNoteOf', () => {
+  it('names the role a row follows, and none for a role on a default of its own', () => {
+    expect(followNoteOf(EModelRole.Compaction)).toBe('Follows main agent')
+    expect(followNoteOf({ agentType: 'builder' })).toBe('Follows subagents')
+    expect(followNoteOf(EModelRole.Advisor)).toBeUndefined()
   })
 })
 
