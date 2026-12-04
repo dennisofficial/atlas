@@ -216,7 +216,7 @@ describe('github pod tools', () => {
     expect(after.ok && after.modelText).toContain('no subscriptions')
   })
 
-  it('subscribes to a filtered set of occurrences and labels the filter', async () => {
+  it('subscribes to a filtered set of occurrences, labels the filter and names what it leaves out', async () => {
     const { ctx, subscriptions } = rig({})
     const outcome = await invoke({
       ctx,
@@ -225,14 +225,31 @@ describe('github pod tools', () => {
         action: 'subscribe',
         provider: 'github.pull-request',
         target: 'o/r#4',
-        events: ['state', 'ci'],
+        events: ['state'],
       },
     })
-    expect(outcome.ok && outcome.modelText).toContain('o/r#4 (only: ci, state)')
+    const text = outcome.ok ? outcome.modelText : ''
+    expect(text).toContain('o/r#4 (only: state)')
+    expect(text).toContain(
+      'Notices you get: state (CI verdicts, CI starting again, merge conflicts',
+    )
+    expect(text).toContain(
+      'Notices you do not get: comments (comments, reviews and review comments).',
+    )
     expect([...subscriptions.rows.values()][0]).toMatchObject({
-      label: 'o/r#4 (only: ci, state)',
-      events: ['ci', 'state'],
+      label: 'o/r#4 (only: state)',
+      events: ['state'],
     })
+  })
+
+  it('says nothing is filtered out when events is omitted', async () => {
+    const { ctx } = rig({})
+    const outcome = await invoke({
+      ctx,
+      name: 'subscription',
+      input: { action: 'subscribe', provider: 'github.pull-request', target: 'o/r#4' },
+    })
+    expect(outcome.ok && outcome.modelText).toContain('Nothing is filtered out.')
   })
 
   it('refuses an unknown event, naming the valid ones and subscribing to nothing', async () => {
@@ -244,12 +261,10 @@ describe('github pod tools', () => {
         action: 'subscribe',
         provider: 'github.pull-request',
         target: 'o/r#4',
-        events: ['ci', 'nope'],
+        events: ['state', 'ci'],
       },
     })
-    expect(outcome.ok ? '' : outcome.reason).toContain(
-      'Valid events: ci, comments, mergeability, state',
-    )
+    expect(outcome.ok ? '' : outcome.reason).toContain('Valid events: comments, state')
     expect(subscriptions.rows.size).toBe(0)
   })
 
@@ -262,7 +277,7 @@ describe('github pod tools', () => {
         action: 'subscribe',
         provider: 'github.pull-request',
         target: 'o/r#4',
-        events: ['ci'],
+        events: ['comments'],
       },
     })
     const id = made.ok ? (made.output as { subscriptionId: string }).subscriptionId : ''

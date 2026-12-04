@@ -13,11 +13,33 @@ export type EventFilterResolution =
 const alwaysDeliveredOf = (catalog: SubscriptionEventCatalog): readonly string[] =>
   catalog.filter((spec) => spec.alwaysDelivered === true).map((spec) => spec.name)
 
+const specText = (spec: SubscriptionEventSpec): string => `${spec.name} (${spec.summary})`
+
 export const catalogText = (catalog: SubscriptionEventCatalog): string => {
   if (catalog.length === 0) return ''
-  const named = catalog.map((spec) => spec.name).join(', ')
+  const named = catalog.map(specText).join('; ')
   const always = alwaysDeliveredOf(catalog)
-  return always.length === 0 ? named : `${named} (${always.join(' and ')} always delivered)`
+  return always.length === 0 ? named : `${named}; ${always.join(' and ')} always delivered`
+}
+
+export const deliveredEventsOf = (args: {
+  catalog: SubscriptionEventCatalog
+  events: readonly string[]
+}): SubscriptionEventCatalog =>
+  args.catalog.filter((spec) =>
+    deliversEvent({ catalog: args.catalog, events: args.events, name: spec.name }),
+  )
+
+export const filterCoverageText = (args: {
+  catalog: SubscriptionEventCatalog
+  events: readonly string[]
+}): string => {
+  if (args.catalog.length === 0) return ''
+  const delivered = deliveredEventsOf(args)
+  const left = args.catalog.filter((spec) => !delivered.includes(spec))
+  const gets = ` Notices you get: ${delivered.map(specText).join('; ')}.`
+  if (left.length === 0) return `${gets} Nothing is filtered out.`
+  return `${gets} Notices you do not get: ${left.map(specText).join('; ')}.`
 }
 
 export const filterLabelSuffix = (events: readonly string[]): string => {

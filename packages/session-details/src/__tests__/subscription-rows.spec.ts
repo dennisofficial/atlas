@@ -44,10 +44,10 @@ describe('subscriptionRowsOf', () => {
 
   it('names the events the row follows', () => {
     const [row] = subscriptionRowsOf({
-      subscriptions: [subscriptionOf({ events: ['ci', 'comments'] })],
+      subscriptions: [subscriptionOf({ events: ['state'] })],
       pullRequests: [],
     })
-    expect(row?.presentation.meta).toEqual(['Pull request', 'comments, CI'])
+    expect(row?.presentation.meta).toEqual(['Pull request', 'state'])
   })
 
   it('takes the title and state of the linked pull request', () => {

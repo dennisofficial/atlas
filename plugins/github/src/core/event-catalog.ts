@@ -5,9 +5,12 @@ import { GITHUB_PROVIDER } from './target'
 
 export const PULL_REQUEST_EVENTS: SubscriptionEventCatalog = [
   { name: 'comments', summary: 'comments, reviews and review comments' },
-  { name: 'ci', summary: 'CI verdicts and CI starting again' },
-  { name: 'mergeability', summary: 'merge conflicts and merge queue' },
-  { name: 'state', summary: 'merged, closed or reopened', alwaysDelivered: true },
+  {
+    name: 'state',
+    summary:
+      'CI verdicts, CI starting again, merge conflicts, the merge queue, auto-merge turning off, and the pull request merged, closed or reopened',
+    alwaysDelivered: true,
+  },
 ]
 
 export const WORKFLOW_RUN_EVENTS: SubscriptionEventCatalog = []
@@ -16,11 +19,11 @@ const PR_EVENT_GROUPS: Readonly<Record<EPrEventKind, string>> = {
   [EPrEventKind.Comment]: 'comments',
   [EPrEventKind.Review]: 'comments',
   [EPrEventKind.ReviewComment]: 'comments',
-  [EPrEventKind.Verdict]: 'ci',
-  [EPrEventKind.Mergeability]: 'mergeability',
-  [EPrEventKind.MergeQueue]: 'mergeability',
-  [EPrEventKind.AutoMergeOff]: 'mergeability',
-  [EPrEventKind.CiRestarted]: 'ci',
+  [EPrEventKind.Verdict]: 'state',
+  [EPrEventKind.Mergeability]: 'state',
+  [EPrEventKind.MergeQueue]: 'state',
+  [EPrEventKind.AutoMergeOff]: 'state',
+  [EPrEventKind.CiRestarted]: 'state',
   [EPrEventKind.State]: 'state',
 }
 

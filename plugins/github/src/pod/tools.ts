@@ -1,6 +1,7 @@
 import {
   catalogText,
   EToolEffect,
+  filterCoverageText,
   SchemaTool,
   subscribedTargetText,
   TAKES_NO_PATHS,
@@ -10,7 +11,7 @@ import {
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
-import { GITHUB_PROVIDER, GITHUB_RUN_PROVIDER, PULL_REQUEST_EVENTS } from '../core'
+import { eventCatalogOf, GITHUB_PROVIDER, GITHUB_RUN_PROVIDER, PULL_REQUEST_EVENTS } from '../core'
 import { isGithubProvider, listText, subscribeTo, unsubscribeFrom } from './subscribe'
 
 export enum ESubscriptionAction {
@@ -52,9 +53,9 @@ const description = [
   `The providers are ${GITHUB_PROVIDER} and ${GITHUB_RUN_PROVIDER}.`,
   'target is the source: owner/repo#123, a pull request URL or a run URL. Omit it when the provider works it out from this session, such as the pull request or the run of the current branch.',
   'A target that already reached its end, such as a merged pull request or a finished run, delivers that final notice at once and ends the subscription.',
-  'The result of action subscribe shows the current state of the target, and whether a notice is still coming.',
+  'The result of action subscribe shows the current state of the target, whether a notice is still coming, and which notices you get and do not get.',
   'A subscription lasts until its target completes, you unsubscribe, or its session is archived. Every workflow-run subscription ends after its one notice.',
-  `events keeps only some kinds of occurrence; omit it for every kind. Occurrences that end a subscription, such as a merge, always arrive. ${GITHUB_PROVIDER} takes ${catalogText(PULL_REQUEST_EVENTS)}. ${GITHUB_RUN_PROVIDER} takes no events filter.`,
+  `events keeps only some kinds of occurrence; omit it for every kind. ${GITHUB_PROVIDER} takes ${catalogText(PULL_REQUEST_EVENTS)}. ${GITHUB_RUN_PROVIDER} takes no events filter.`,
   'Subscribing again to the same target returns the existing subscription, or updates its filter when events differ.',
 ].join(' ')
 
@@ -127,7 +128,7 @@ export class SubscriptionTool extends SchemaTool<typeof inputSchema> {
         existed,
         ...(target === undefined ? {} : { target }),
       },
-      modelText: `${headline} ${subscription.label} (id ${subscription.id}).${subscribedTargetText(target)}`,
+      modelText: `${headline} ${subscription.label} (id ${subscription.id}).${filterCoverageText({ catalog: eventCatalogOf(subscription.provider), events: subscription.events })}${subscribedTargetText(target)}`,
     }
   }
 }

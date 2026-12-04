@@ -96,12 +96,12 @@ describe('subscriptions view', () => {
       ['comment', 'comments'],
       ['review', 'comments'],
       ['review-comment', 'comments'],
-      ['verdict', 'ci'],
-      ['mergeability', 'mergeability'],
+      ['verdict', 'state'],
+      ['mergeability', 'state'],
       ['state', 'state'],
-      ['merge-queue', 'mergeability'],
-      ['auto-merge-off', 'mergeability'],
-      ['ci-restarted', 'ci'],
+      ['merge-queue', 'state'],
+      ['auto-merge-off', 'state'],
+      ['ci-restarted', 'state'],
     ])
   })
 

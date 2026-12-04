@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   catalogText,
   deliversEvent,
+  filterCoverageText,
   filterLabelSuffix,
   resolveEventFilter,
   type SubscriptionEventCatalog,
@@ -68,8 +69,23 @@ describe('deliversEvent', () => {
 
 describe('catalog and label text', () => {
   it('lists the catalog and marks the always-delivered events', () => {
-    expect(catalogText(CATALOG)).toBe('comments, ci, state (state always delivered)')
+    expect(catalogText(CATALOG)).toBe(
+      'comments (comments, reviews and review comments); ci (CI verdicts); state (merged, closed or reopened); state always delivered',
+    )
     expect(catalogText([])).toBe('')
+  })
+
+  it('names the notices a filter delivers and the ones it leaves out', () => {
+    expect(filterCoverageText({ catalog: CATALOG, events: ['ci'] })).toBe(
+      ' Notices you get: ci (CI verdicts); state (merged, closed or reopened). Notices you do not get: comments (comments, reviews and review comments).',
+    )
+  })
+
+  it('says nothing is filtered out when every notice is delivered', () => {
+    expect(filterCoverageText({ catalog: CATALOG, events: [] })).toBe(
+      ' Notices you get: comments (comments, reviews and review comments); ci (CI verdicts); state (merged, closed or reopened). Nothing is filtered out.',
+    )
+    expect(filterCoverageText({ catalog: [], events: [] })).toBe('')
   })
 
   it('suffixes a label only when a filter is set', () => {

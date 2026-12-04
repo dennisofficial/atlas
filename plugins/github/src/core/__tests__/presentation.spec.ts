@@ -47,12 +47,19 @@ describe('github pull request presentation', () => {
     })
   })
 
-  it('summarises a filter in catalog order, spelling CI', () => {
-    expect(presentPullRequest(input({ events: ['ci', 'comments'] })).meta).toEqual([
+  it('summarises a filter by the kinds it delivers', () => {
+    expect(presentPullRequest(input({ events: ['comments'] })).meta).toEqual([
       'Pull request',
-      'comments, CI',
+      'all events',
     ])
     expect(presentPullRequest(input({ events: ['state'] })).meta).toEqual(['Pull request', 'state'])
+  })
+
+  it('reads a filter of retired kinds as state only', () => {
+    expect(presentPullRequest(input({ events: ['ci', 'mergeability'] })).meta).toEqual([
+      'Pull request',
+      'state',
+    ])
   })
 
   it('falls back to neutral when the target is not a pull request', () => {

@@ -65,8 +65,12 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 ### Describe a subscription
 
 - `eventCatalogOf(provider)`: the event filters that a provider accepts, each with its summary.
-  `github.pull-request` takes `comments`, `ci`, `mergeability` and `state`; `state` always arrives.
-  `github.workflow-run` takes no filter.
+  `github.pull-request` takes `comments` (comments, reviews and review comments) and `state` (CI
+  verdicts, CI starting again, merge conflicts, the merge queue, auto-merge turning off, and the
+  pull request merged, closed or reopened); `state` always arrives. `github.workflow-run` takes no
+  filter.
+- `filterCoverageText({ catalog, events })` (from `@dltech/atlas-core`): the line the subscribe
+  result carries, naming the notices a subscription gets and the ones its filter leaves out.
 - `githubPresenters`: the title, icon and tone of a subscription row for each provider.
 - `foldSubscriptions(state, event)` and `subscriptionsOfEvents(events)`: the `subscriptions` view
   state of a thread, for every provider in its events.
