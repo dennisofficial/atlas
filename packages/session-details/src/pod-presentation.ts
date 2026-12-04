@@ -171,7 +171,7 @@ const oomLabelOf = (sample: PodMetricsSample | undefined): string | null => {
   if (sample === undefined) return null
   const count = sample.oomEvents ?? sample.oomKills
   if (count === 0) return null
-  return count === 1 ? '1 out-of-memory kill' : `${count} out-of-memory kills`
+  return count === 1 ? '1 OOM kill' : `${count} OOM kills`
 }
 
 const idleTextOf = (args: { state: EPodState; unavailable: boolean }): string => {

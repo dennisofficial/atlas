@@ -179,7 +179,7 @@ describe('podUsageOf', () => {
       series: [sample({ throttled: true, oomKills: 1, oomEvents: 3 })],
     })
     expect(loud.throttled).toBe(true)
-    expect(loud.oomLabel).toBe('3 out-of-memory kills')
+    expect(loud.oomLabel).toBe('3 OOM kills')
   })
 
   it('clamps percents to a full bar', () => {

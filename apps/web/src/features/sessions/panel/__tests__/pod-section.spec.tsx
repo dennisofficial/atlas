@@ -136,7 +136,7 @@ describe('PodPaneSection', () => {
       sectionOf({ series: [sample({ throttled: true, oomEvents: 2, oomKills: 3 })] }),
     )
     expect(html).toContain('Throttled')
-    expect(html).toContain('2 out-of-memory kills (3 processes)')
+    expect(html).toContain('2 OOM kills (3 processes)')
   })
 
   it('shows only used and total pod RAM', () => {
