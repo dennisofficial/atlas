@@ -545,6 +545,34 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "alibaba/qwen4-35b-a3b"
+    },
+    "label": "Qwen 4 35B A3B",
+    "api": "ai-gateway",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.36,
+      "cacheReadPerMillion": 0.003,
+      "cacheWritePerMillion": 0.075
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "xhigh": "xhigh"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "alibaba/qwen4-max"
     },
     "label": "Qwen 4 Max",
@@ -563,6 +591,7 @@
       "cacheWritePerMillion": 1.875
     },
     "effort": {
+      "off": "none",
       "low": "low",
       "high": "high",
       "xhigh": "xhigh"
@@ -2829,6 +2858,33 @@
       "inputPerMillion": 0.15,
       "outputPerMillion": 0.6,
       "cacheReadPerMillion": 0.015
+    },
+    "effort": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
+      "modelId": "minimax/minimax-m4"
+    },
+    "label": "MiniMax M4",
+    "api": "ai-gateway",
+    "contextWindow": 1000000,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 262144,
+    "cost": {
+      "inputPerMillion": 0.8,
+      "outputPerMillion": 3.1,
+      "cacheReadPerMillion": 0.05
     },
     "effort": {
       "low": "low",
