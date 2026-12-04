@@ -17,7 +17,7 @@ export const MINUS = '−'
 
 export const GUTTER_INSET = space(1.5)
 
-const MIN_GUTTER_DIGITS = 3
+const MIN_GUTTER_DIGITS = 1
 
 const JETBRAINS_MONO_ADVANCE_EM = 0.6
 

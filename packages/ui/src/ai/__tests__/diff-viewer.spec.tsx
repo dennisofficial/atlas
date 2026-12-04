@@ -103,8 +103,9 @@ describe('DiffViewer', () => {
     expect(gutterNumbers({ line: gap, mode: 'split' })).toEqual(['⋯'])
   })
 
-  it('sizes the gutter to the widest line number, three digits at least', () => {
-    expect(gutterDigits(lines)).toBe(3)
+  it('sizes the gutter to the widest line number in the diff', () => {
+    expect(gutterDigits(lines)).toBe(1)
+    expect(gutterDigits([{ kind: 'add', text: 'x', newNumber: 120 }])).toBe(3)
     expect(
       gutterDigits([
         { kind: 'remove', text: 'old', oldNumber: 10_012 },

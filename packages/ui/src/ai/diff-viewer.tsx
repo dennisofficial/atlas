@@ -6,7 +6,7 @@ import { cn } from '#lib/utils'
 import { useDiffHighlight } from './internal/diff-highlight'
 
 const MINUS = '−'
-const MIN_GUTTER_DIGITS = 3
+const MIN_GUTTER_DIGITS = 1
 
 export type DiffLineKind = 'add' | 'remove' | 'context' | 'gap'
 export type DiffMode = 'inline' | 'split'

@@ -202,14 +202,13 @@ describe('changeRowsOf', () => {
 })
 
 describe('gutterWidthOf', () => {
-  it('widens the gutter for four and five digit line numbers so they never wrap', () => {
+  it('sizes the gutter to the widest line number in the diff', () => {
     const rowsAt = (...numbers: number[]) =>
       changeRowsOf({ hunks: [hunk(numbers.map((number) => context(number, 'x')))] }).rows
 
-    const three = gutterWidthOf(rowsAt(1, 999))
-
-    expect(gutterWidthOf(rowsAt(1))).toBe(three)
-    expect(gutterWidthOf(rowsAt(999, 1000))).toBeGreaterThan(three)
+    expect(gutterWidthOf(rowsAt(1, 9))).toBeLessThan(gutterWidthOf(rowsAt(9, 10)))
+    expect(gutterWidthOf(rowsAt(10, 99))).toBeLessThan(gutterWidthOf(rowsAt(99, 100)))
+    expect(gutterWidthOf(rowsAt(999, 1000))).toBeGreaterThan(gutterWidthOf(rowsAt(999)))
     expect(gutterWidthOf(rowsAt(10_000))).toBeGreaterThan(gutterWidthOf(rowsAt(1000)))
   })
 })
