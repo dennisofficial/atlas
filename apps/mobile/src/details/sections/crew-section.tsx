@@ -1,4 +1,5 @@
 import type { CrewRoster, CrewRow } from '@dltech/atlas-plugin-crew/client'
+import { CREW_CLOCK_TICK_MS, crewClockRunsOf } from '@dltech/atlas-session-details'
 import { ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
@@ -11,8 +12,6 @@ import { useNowEvery } from '../primitives/use-now-every'
 import { CrewGlyph } from './crew-glyph'
 import { activeCrewCountOf, agentHrefOf, crewRowViewOf } from './crew-model'
 
-const TICK_MS = 30_000
-
 export const CrewSection = ({
   sessionId,
   rows,
@@ -22,7 +21,7 @@ export const CrewSection = ({
   rows: readonly CrewRow[]
   roster: CrewRoster
 }) => {
-  const now = useNowEvery({ enabled: rows.length > 0, tickMs: TICK_MS })
+  const now = useNowEvery({ enabled: crewClockRunsOf(rows), tickMs: CREW_CLOCK_TICK_MS })
   if (rows.length === 0) return null
   return (
     <DetailsSection

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { crewElapsedOf } from '../crew-elapsed'
+import { crewClockRunsOf, crewElapsedOf } from '../crew-elapsed'
 
 const START = '2026-12-01T10:00:00.000Z'
 const MINUTE_MS = 60_000
@@ -19,5 +19,16 @@ describe('crewElapsedOf', () => {
 
   it('returns null for an unreadable start', () => {
     expect(crewElapsedOf({ startedAt: 'x', endedAt: undefined, now: 0 })).toBeNull()
+  })
+})
+
+describe('crewClockRunsOf', () => {
+  it('runs while any sub-agent has not ended', () => {
+    expect(crewClockRunsOf([{ endedAt: START }, { endedAt: undefined }])).toBe(true)
+  })
+
+  it('stops when every sub-agent has ended', () => {
+    expect(crewClockRunsOf([{ endedAt: START }])).toBe(false)
+    expect(crewClockRunsOf([])).toBe(false)
   })
 })
