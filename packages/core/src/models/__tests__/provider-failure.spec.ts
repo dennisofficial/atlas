@@ -36,6 +36,20 @@ describe('classifying provider failures: the table', () => {
     ],
     ['caller abort', { cancelled: true, statusCode: 429 }, Kind.Cancelled, Request, Never],
     [
+      '429 usage limit reached',
+      { statusCode: 429, usageLimitReached: true, authorizationDelivered: true },
+      Kind.Quota,
+      Credential,
+      Never,
+    ],
+    [
+      '429 usage limit reached with no delivered credential',
+      { statusCode: 429, usageLimitReached: true, authorizationDelivered: false },
+      Kind.Delivery,
+      Request,
+      Never,
+    ],
+    [
       'insufficient_quota',
       { statusCode: 429, providerCode: 'insufficient_quota', authorizationDelivered: true },
       Kind.Quota,

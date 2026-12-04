@@ -7,6 +7,7 @@ import {
   activeFailureOfState,
   decideHeldAction,
   failureHoldsResume,
+  failedRunHoldsResumeOfState,
   heldByRotationIdsOf,
   isMessageInputKind,
   heldEndingIdsOfState,
@@ -147,6 +148,7 @@ export const readHeldAction = async (args: {
       failure,
     }).length > 0
   const repairHeld = repairHoldsResumeOfState(host)
+  const failedHeld = repairHeld || failedRunHoldsResumeOfState(host)
   const noticeIds = new Set(repairHeld ? logPendingNoticeIdsOfState(host) : [])
   const messagePending =
     actionable.some(
@@ -207,7 +209,7 @@ export const readHeldAction = async (args: {
   const resumable =
     !stopSettledPromptOfState(host) &&
     !failureHoldsResume({ failure, inputPending: messagePending }) &&
-    (repairHeld ? retryPending && plan.kind === EResume.Continue : isResumablePlan(plan))
+    (failedHeld ? retryPending && plan.kind === EResume.Continue : isResumablePlan(plan))
   const action = resumeSetupIn({
     decided: decideHeldAction({
       draining: args.draining,

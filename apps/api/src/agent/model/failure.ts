@@ -19,7 +19,7 @@ import { MissingKeyError } from './provider-key'
 import { normalizationOf, provenanceOf, rememberNormalization } from './failure-provenance'
 import { networkFailureOf } from './network-failure'
 import { providerErrorOf, providerMessageOf } from './provider-error'
-import { retryAtOf } from './provider-reset'
+import { anthropicUsageLimitOf, retryAtOf } from './provider-reset'
 
 const GENERIC_INVALID_REQUEST: ReadonlySet<string> = new Set([
   'invalid_request_error',
@@ -73,13 +73,16 @@ function providerEvidenceOf(args: {
   if (providerError === undefined) return {}
 
   const { providerCode, providerType } = providerErrorOf(providerError)
+  const headers = responseHeadersOf(providerError)
+  const usageLimit = anthropicUsageLimitOf({ headers, nowMs: args.nowMs })
   return {
     statusCode: providerError.statusCode,
     providerCode: providerCode === undefined ? undefined : String(providerCode),
     providerType,
     providerMessage: providerMessageOf(providerError),
     sdkRetryable: providerError.isRetryable,
-    retryAt: retryAtOf({ headers: responseHeadersOf(providerError), nowMs: args.nowMs }),
+    retryAt: retryAtOf({ headers, nowMs: args.nowMs }),
+    ...(usageLimit === undefined ? {} : { usageLimitReached: true, resetAt: usageLimit.resetAt }),
   }
 }
 

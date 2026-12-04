@@ -99,6 +99,7 @@ export const hostStateSchema = z.object({
     openChild: mapOf,
     spawned: mapOf,
     waits: waitsSchema,
+    failedMain: z.boolean(),
   }),
   meter: z.object({ summaryAfterReading: z.boolean() }).loose(),
   crew: z.object({ children: mapOf, openCalls: mapOf }),

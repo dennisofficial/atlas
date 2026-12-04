@@ -4,6 +4,7 @@ import {
   drainWantsHolder,
   crewChildrenOf,
   failureHoldsResume,
+  failedRunHoldsResumeOfState,
   initialLoopState,
   isResumableOf,
   logPendingInputIdsOfState,
@@ -75,6 +76,7 @@ export const drainNeedsHolder = async (args: {
     const actionable = actionableEntries({ entries, failure })
     const state = cache?.loopState() ?? initialLoopState()
     const repairHeld = host !== undefined && repairHoldsResumeOfState(host)
+    const failedHeld = host !== undefined && (repairHeld || failedRunHoldsResumeOfState(host))
     const noticeIds = new Set(
       host !== undefined && repairHeld ? logPendingNoticeIdsOfState(host) : [],
     )
@@ -104,7 +106,7 @@ export const drainNeedsHolder = async (args: {
       resumable:
         isResumableOf(state) &&
         !(host !== undefined && stopSettledPromptOfState(host)) &&
-        !repairHeld &&
+        !failedHeld &&
         !failureHoldsResume({ failure, inputPending: messagePending }),
       messagePending,
       bookkeepingPending: actionable.some(isBookkeepingEntry),

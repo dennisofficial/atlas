@@ -17,6 +17,7 @@ export type RepairFold = {
   openChild: ReadonlyMap<string, OpenStop>
   spawned: ReadonlyMap<string, RunFailureAgent>
   waits: waits.WaitsFold
+  failedMain: boolean
 }
 
 export const initial: RepairFold = {
@@ -24,6 +25,7 @@ export const initial: RepairFold = {
   openChild: new Map(),
   spawned: new Map(),
   waits: waits.initial,
+  failedMain: false,
 }
 
 const withoutChild = (fold: RepairFold, agentId: string): ReadonlyMap<string, OpenStop> => {
@@ -37,9 +39,14 @@ const stepFailures = (args: { fold: RepairFold; event: RecordEvent; main: string
   const { fold, event } = args
   switch (event.type) {
     case 'run-failed': {
+      if (event.threadId !== args.main) return fold
       const stop = stopOfFailure(event)
-      if (stop === null || event.threadId !== args.main) return fold
-      return { ...fold, openMain: [...fold.openMain.filter((kept) => kept.seq !== stop.seq), stop] }
+      const failed = { ...fold, failedMain: true }
+      if (stop === null) return failed
+      return {
+        ...failed,
+        openMain: [...fold.openMain.filter((kept) => kept.seq !== stop.seq), stop],
+      }
     }
     case 'run-failure-dismissed': {
       const openChild = new Map(fold.openChild)
@@ -53,12 +60,13 @@ const stepFailures = (args: { fold: RepairFold; event: RecordEvent; main: string
       }
     }
     case 'turn-started':
-      return event.threadId === args.main ? { ...fold, openMain: [] } : fold
+      return event.threadId === args.main ? { ...fold, openMain: [], failedMain: false } : fold
     case 'user-said':
       return {
         ...fold,
         openChild: new Map(),
         openMain: event.threadId === args.main ? [] : fold.openMain,
+        ...(event.threadId === args.main ? { failedMain: false } : {}),
       }
     case 'agent-ended': {
       const stop = stopOfEnding(event)
@@ -111,3 +119,5 @@ export const repairHoldsResumeOfFold = (args: {
   fold: RepairFold
   mainThreadId: ThreadId
 }): boolean => credentialRepairOfFold(args)?.main === true
+
+export const failedRunHoldsResumeOfFold = (fold: RepairFold): boolean => fold.failedMain

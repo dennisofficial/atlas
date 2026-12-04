@@ -163,6 +163,66 @@ describe('normalizing whatever the provider threw', () => {
     expect(normalized(cause)).toMatchObject(never(EProviderFailureKind.Other))
   })
 
+  it('reads the Claude plan usage limit as quota with its reset time', () => {
+    expect(
+      normalized(
+        apiError({
+          statusCode: 429,
+          responseHeaders: {
+            'anthropic-ratelimit-unified-status': 'rejected',
+            'anthropic-ratelimit-unified-reset': '1764554400',
+          },
+        }),
+      ),
+    ).toMatchObject({
+      ...never(EProviderFailureKind.Quota),
+      statusCode: 429,
+      resetAt: '2025-12-01T02:00:00.000Z',
+    })
+  })
+
+  it('reads the usage-limit headers case-insensitively', () => {
+    expect(
+      normalized(
+        apiError({
+          statusCode: 429,
+          responseHeaders: {
+            'Anthropic-Ratelimit-Unified-Status': 'REJECTED',
+            'Anthropic-Ratelimit-Unified-Reset': '1764554400',
+          },
+        }),
+      ).resetAt,
+    ).toBe('2025-12-01T02:00:00.000Z')
+  })
+
+  it('keeps an allowed unified status rate limited', () => {
+    expect(
+      normalized(
+        apiError({
+          statusCode: 429,
+          responseHeaders: {
+            'anthropic-ratelimit-unified-status': 'allowed',
+            'anthropic-ratelimit-unified-reset': '1764554400',
+          },
+        }),
+      ),
+    ).toMatchObject(transient(EProviderFailureKind.RateLimited))
+  })
+
+  it('falls back to the retry-after instant when the reset header is missing', () => {
+    expect(
+      normalized(
+        apiError({
+          statusCode: 429,
+          responseHeaders: {
+            'anthropic-ratelimit-unified-status': 'rejected',
+            'retry-after': '120',
+          },
+        }),
+      ).resetAt,
+    ).toBe(new Date(NOW_MS + 120_000).toISOString())
+  })
+
   it('normalizes the same failure object once, so a later clock never recomputes a hint', () => {
     const error = apiError({ statusCode: 429, responseHeaders: { 'retry-after': '30' } })
 
