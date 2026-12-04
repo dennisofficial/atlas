@@ -141,7 +141,7 @@ describe('podUsageOf', () => {
   }
 
   it('labels CPU, RAM and disk from the latest sample', () => {
-    const usage = podUsageOf({ ...base, series: [sample({ cpu: 10 }), sample()] })
+    const usage = podUsageOf({ ...base, series: [sample({ t: 0, cpu: 10 }), sample()] })
     expect(usage.sampling).toBe(true)
     expect(usage.diskLimitGb).toBe(20)
     expect(usage.rows.map((row) => [row.key, row.value])).toEqual([
@@ -149,9 +149,15 @@ describe('podUsageOf', () => {
       ['ram', '1.3 / 8 GB'],
       ['disk', '6 / 20 GB'],
     ])
-    expect(usage.rows[0]?.percents).toEqual([10, 42.4])
-    expect(usage.rows[1]?.percents[1]).toBeCloseTo(15.625)
-    expect(usage.rows[2]?.percents).toEqual([30, 30])
+    expect(usage.rows[0]?.points).toEqual([
+      { at: 0, percent: 10 },
+      { at: 1, percent: 42.4 },
+    ])
+    expect(usage.rows[1]?.points[1]?.percent).toBeCloseTo(15.625)
+    expect(usage.rows[2]?.points).toEqual([
+      { at: 0, percent: 30 },
+      { at: 1, percent: 30 },
+    ])
   })
 
   it('shows only limits while the pod sleeps', () => {
@@ -184,7 +190,7 @@ describe('podUsageOf', () => {
 
   it('clamps percents to a full bar', () => {
     const usage = podUsageOf({ ...base, series: [sample({ cpu: 250, ramGb: 20 })] })
-    expect(usage.rows[0]?.percents).toEqual([100])
-    expect(usage.rows[1]?.percents).toEqual([100])
+    expect(usage.rows[0]?.points).toEqual([{ at: 1, percent: 100 }])
+    expect(usage.rows[1]?.points).toEqual([{ at: 1, percent: 100 }])
   })
 })
