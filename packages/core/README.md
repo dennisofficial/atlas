@@ -76,7 +76,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `ToolDefinition`: abstract class with `name`, `description`, `effect`, `inputSchema`, `invoke`.
 - `SchemaTool`: a `ToolDefinition` that parses its input against its schema.
 - `EToolEffect`: `Read`, `Write`, `Destructive`. `ToolCall`, `ToolRun`: a call and its run.
-- `ToolOutcome`, `ToolSpanDetail`, `ToolInvocation`, `ToolDeclaration`: result, span detail, call, model view.
+- `ToolOutcome`, `ToolSpanDetail`, `ToolInvocation`, `ToolDeclaration`: result, span detail, call, model view. An outcome may carry `usage`, the tokens and cost that a tool spent on another model, so the session spend counts it.
 - `ThreadRequestPort`, `ThreadRequest`: a tool reassembles the thread's own request for a given provider identity, so it can ask another model what the main model sees.
 - `ToolDefinition.cloudSettingsChangedBy(input)`: the `ECloudSetting`s a call changes. `cloudSettingsChangedOf({tool, input, result})` reads them off a successful call, `resourcesChangedBy({changed, resources})` picks the resources that follow them, and `cloudSyncNeededBy(changed)` says whether the change is a file mount or the signing key.
 - `CallHandedOffError`: an append throws it after the holder hands the record back. A tool call that throws it ends the turn as `relocation-paused`, and the loop records no failure.
@@ -101,6 +101,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 ### Bind a port
 
 - `EventLogPort`, `ModelPort`, `ProcessPort`, `FileSystemPort`, `ClockPort`, `ClassifierPort`: the contracts.
+- `EToolChoice` (`auto` or `none`) is the optional `toolChoice` of a `ModelPort.step`. It reaches the provider, so a caller can forbid a tool call for that step.
 - `IdPort`, `CredentialPort`, `AccountStorePort`, `SecretsPort`, `NoticePort`, `DecisionPort`, `JudgePort`, `WorkspaceFactsPort`, `QualityReviewPort`, `AgentFileSystemPort`: the other contracts.
 - `PortRegistryEntries`, `RegisteredPort`, `PortBindings`: the registry that a composition must fill.
 
@@ -189,11 +190,24 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 ### Refresh a stored sandbox status
 
-- The rule that says when a stored sandbox status is stale enough to read again from the
-  provider, and the window between two such reads of one session. A `waking`, `starting` or
-  `stopping` status is stale once it is older than the staleness window, a sleeping status is
-  stale while a wake has been requested for longer than that window, and a settled status is
-  never stale. Both windows are exported as constants.
+- `sandboxStatusIsStale({ sandboxStatus, sandboxStatusAt, wakeRequested, now })`,
+  `SandboxStatusFacts`: whether to read the status again from the provider. A `waking`, `starting`
+  or `stopping` status is stale when it is older than `SANDBOX_STATUS_STALE_AFTER_MS` (20 s), and
+  when it has no time. A `sleeping` or `stopped` status is stale while a wake has been requested.
+  Any other status is never stale.
+- `sandboxStatusReadDue({ lastReadAt, now })`: whether a session may read the status again. A
+  read is due when none is recorded, or when `SANDBOX_STATUS_READ_WINDOW_MS` (10 s) has passed.
+- `sandboxStatusIsTransitional(status)`: whether the provider is still moving the pod, which is
+  true for `waking`, `starting` and `stopping`.
+
+### Report the power phase of a pod
+
+- `podPowerOf({ sandboxStatus, sandboxStatusAt, sandboxStatusReason, parkError })`,
+  `EPodPowerPhase`: the power phase that the stored sandbox status gives. It is `unknown` before
+  the first status and for a status that no phase covers. A `failed` or `error` status gives
+  `failed`, and so does a `waking` or `starting` status that carries a reason. Another known
+  status gives `starting`, `running`, `stopping` or `asleep`. The stored park error rides along
+  as `error`, and the status time as `since`.
 
 ### Cap a pod's disk
 
@@ -206,6 +220,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `SpawnFile`: one file a spawn hands to the child, `{path, base64}`: any bytes, text or binary.
 - `spawnFileOfText({path, text})`, `spawnFileByteLengthOf(file)`: carry a text file, and count the bytes a file decodes to.
 - `contextFilePathOf({directory, relativePath})`: resolve a name under the context folder, or the reason to refuse it: absolute, `.`, `..`, an empty segment, or more than 200 characters.
+- `contextRelativePathOf({directory, path})`: strip the context folder or a `$ATLAS_CONTEXT_DIR/` prefix from a path, so an absolute path inside the context folder becomes a relative one. Another absolute path is refused with the reason.
 - `spawnFilesRefusalOf(files)`: the reason a payload is unusable, or `null`: a bad path, content that is not base64, or a file over the limits.
 - `SPAWN_FILES_MAX_COUNT` (32), `SPAWN_FILE_MAX_BYTES` (2 MB), `SPAWN_FILES_MAX_BYTES` (4 MB), `ATLAS_CONTEXT_DIR_ENV`: the limits and the folder variable.
 - `attachedFilesLineOf(files)`, `spawnBriefOf({brief, files})`: the line that names the attached paths. `contextFileKindOf({path, head})`, `contextMediaKindOf(path)` (a `ContextMediaKind`, or null), `contextMimeOf(path)`, `EContextFileKind`: whether a context file is text, an image, bytes, video or audio, and its media type. A mirrored file has no size limit.

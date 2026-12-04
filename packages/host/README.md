@@ -20,7 +20,7 @@ only what it can rebuild or drop.
 - The loop that runs a turn: `@dltech/atlas-agent`.
 - The wire schemas it exchanges: `@dltech/atlas-protocol`.
 - The lease table and the inbox rows: `@dltech/atlas-control`.
-- The sandbox provider and the daemon bundle: `apps/api` and `apps/daemon`.
+- The sandbox provider: `@dltech/atlas-pods`. The daemon bundle: `apps/daemon`.
 
 ## Entry points
 
@@ -201,8 +201,7 @@ only what it can rebuild or drop.
 
 ### Drain and fail
 
-- `DRAIN_IN_FLIGHT_CAP_MS` (1000), `DRAIN_STREAM_ABORT_CAP_MS` (10000), `LEASE_HAND_BACK_MARGIN_MS` (20000), `DRAIN_HANDOFF_BUDGET_MS` (260000): the drain gives an in-flight model step 1 s, aborts only that model request, and gives it 10 s to settle. It writes nothing about an open tool call, which keeps running and is recorded once by the host that collects it.
-- `DRAIN_HANDOFF_BUDGET_MS` is the hard process-durability cleanup budget for the whole hand-off. It stays 260 s and does not shrink with the 1 s model grace.
+- `DRAIN_IN_FLIGHT_CAP_MS` (1000), `DRAIN_STREAM_ABORT_CAP_MS` (10000), `LEASE_HAND_BACK_MARGIN_MS` (20000), `DRAIN_HANDOFF_BUDGET_MS` (260000): the drain gives an in-flight model step 1 s, aborts only that model request, and gives it 10 s to settle. `DRAIN_HANDOFF_BUDGET_MS` bounds the whole clean-up of the hand-off, so it does not shrink with the 1 s model grace. It writes nothing about an open tool call, which keeps running and is recorded once by the host that collects it.
 - `SandboxUnavailableError`, `SANDBOX_UNREACHABLE_GUIDANCE`, `ReadyTimeoutError`, `FencedError`,
   `OpMismatchError`, `ProtocolViolationError`: the failures of a lost, fenced or broken sandbox.
 - `isReadOnlyOp(op)`: whether an op reads only, so a retry is safe.

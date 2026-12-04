@@ -10,8 +10,7 @@ read it.
   `decodeClientFrame`.
 - The protocol handshake: `CHANNEL_SUBPROTOCOL`, `CHANNEL_PROTOCOL_VERSION`,
   `CHANNEL_PROTOCOL_MIN_VERSION`, `protocolSkewOf` and `negotiatedProtocolOf`.
-- Capability negotiation: `ECapability`, `capabilitySetOf`, `supports` and the downgrade helpers in
-  `agent-compat`.
+- Capability negotiation: `ECapability`, `capabilitySetOf`, `supports` and the downgrade helpers.
 - The HTTP request and response schemas that the API and its clients share.
 - The pod boot progress events and the pod status.
 - The channel ticket that a client presents to a pod.
@@ -24,10 +23,10 @@ read it.
 
 ## Entry points
 
-| Import                   | Use it for                                                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@dltech/atlas-wire`     | The full contract: frames, payload schemas, capabilities and channel tickets.                                                                                |
-| `@dltech/atlas-wire/web` | The browser-safe subset: thread, session, project, project group, settings, model, memory, MCP, secret, file, access grant, GitHub and notification schemas. |
+| Import                   | Use it for                                                                                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-wire`     | The full contract: frames, payload schemas, capabilities and channel tickets.                                                                                          |
+| `@dltech/atlas-wire/web` | The browser-safe subset: thread, session, project, project group, settings, model, memory, MCP, secret, file, access grant, artifact, GitHub and notification schemas. |
 
 ## Capabilities
 
@@ -54,7 +53,7 @@ read it.
 
 ### Share an HTTP payload
 
-- `sessionStreamFollowInputSchema` accepts optional `cache` (`EStreamCacheOutcome`), boolean `degraded` and non-negative integer `hydrateMs`, `writeFailures`, `skippedEvents` and `unreadableBase` telemetry alongside the session cursor. It also accepts `tailViewKey`, which the server compares with its session view key to open a tail, and the retired `tailViewVersion`, which never opens one, plus `protocolVersion`, the stream protocol the client speaks, which gates the view parts the server sends back.
+- `sessionStreamFollowInputSchema` accepts optional `cache` (`EStreamCacheOutcome`), boolean `degraded` and non-negative integer `hydrateMs`, `writeFailures`, `skippedEvents` and `unreadableBase` telemetry alongside the session cursor, and the `writeError` and `hydrateError` error names of 64 characters at most. It also accepts `tailViewKey`, which the server compares with its session view key to open a tail, and the retired `tailViewVersion`, which never opens one, plus `protocolVersion`, the stream protocol the client speaks, which gates the view parts the server sends back.
 - `threadMessageRequestSchema`, `threadMessageReplySchema`: the send of a message to a thread.
 - `beginGoogleLinkInputSchema`, `beginGoogleReauthInputSchema`, `beginGoogleReplySchema`: authenticated Google account linking and fresh PKCE confirmation begins. `authorizeDesktopInputSchema.googleReauth` and `exchangeDesktopCodeInputSchema.requireGoogleReauth` are optional so released Mac and TUI sign-in requests remain valid. A Google reveal sets `requireGoogleReauth: true` so a normal login grant cannot be substituted.
 - `identityConfirmationMethodsSchema`, `identityConfirmationInputSchema`, `identityConfirmationSentSchema`, `identityConfirmationConfirmedSchema` and `EIdentityConfirmationMethod`: the identity confirmation contract. `methods` reports `{ password, emailCode, email }`, `sendEmailCode` answers `{ sent: true }`, and `confirm` takes either a password or a six-digit emailed code and answers `{ confirmed: true }`.

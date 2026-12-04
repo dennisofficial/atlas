@@ -33,6 +33,8 @@ root. The API composes it as the `artifacts` plugin, so every session and sub-ag
 
 ## Capabilities
 
+- `ARTIFACT_TOOLS`: the five tool names.
+
 ### Publish a folder
 
 - `pushArtifact({ ctx, folder, name, signal })`: reads `artifact.json` when it exists, lists the

@@ -37,8 +37,9 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 - `parseMcpRows({ rows, definedIn })`: reads the cloud rows into entries and rejections.
 - `mergeMcpSources({ sources })`: gives the selected server of each name, the shadowed servers and the rejections.
-- `loadMcpConfig({ cloud })`: reads the cloud rows, then merges them.
-- `McpConfigPort`: the port that supplies the cloud rows for a session.
+- `loadMcpConfig({ cloud })`: parses one `McpCloudRead` and merges its rows.
+- `McpCloudRow`: one cloud row, with its `source` (`user`, `group` or `project`), its `spec` and an optional `accessToken`.
+- `McpConfigPort`: the port that supplies the `McpCloudRead` of a session.
 
 ### Talk to a server
 
@@ -53,7 +54,8 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 
 ### Read the roster
 
-- `mcpRosterOfEvents(events)` and `mcpRosterRows(snapshot)`: the `mcp` rows from the events and from a tools snapshot.
+- `MCP_VIEW`, `mcpRosterOfEvents(events)` and `mcpRosterRows(snapshot)`: the view name `mcp`, and its rows from the events and from a tools snapshot.
+- `mcpServerRowsSchema`: the rows of a `mcp` view.
 - Each row carries `icon` (`{ light?, dark?, lightEdge?, darkEdge? }`) from `PodMcpControl.icon`, which the pod asks with the server's `serverInfo`.
 - `mcpIconsOfView(views)` and `sameMcpIcons(left, right)` (`/client`): the icon of each roster server by name, and whether two such maps are equal.
 - The sign-in card shows the server as `title`, spelled by `mcpServerTitleOf` from `@dltech/atlas-core`.

@@ -71,7 +71,6 @@ definePlugin({
 - The tool reaches one project only: the project of this session. No other project is reachable.
 - Give `create` a value for `model`, `effort` and `fast`, or omit the field to follow the project
   default. `create` refuses `null` for these three. `enabled` defaults to `true`.
-- On `update`, a `null` `model`, `effort` or `fast` restores the project default.
 - Read `cron` as five fields in the IANA zone of `timezone`. The control plane refuses a cron that it cannot parse. It refuses an unknown timezone. It refuses a cron that runs more often than every five minutes.
 - A pod whose routines port is empty fails every action with the port's reason.
 

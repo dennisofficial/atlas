@@ -84,7 +84,7 @@ The `./pod` entry exports the first group only. The `./review` entry exports the
   outline and a trimmed evidence list, sized by `MAX_EXCERPT_LINES` and `MAX_OUTLINE_ENTRIES`.
 - `QualitySourceAdapter`: the one method the engine calls to get the scopes of a change.
 - `captureText`, `makeChange`, `captureUnavailableFault`: text capture with its diagnostics.
-- `parseQualitySource`, `scriptKindForPath`, `hashScopeText`, `renderScopeDiff`: the parser helpers.
+- `parseQualitySource`, `scriptKindForPath`, `hashScopeText`, `renderScopeDiff`, `renderUnifiedDiff`: the parser helpers.
 - `MAX_QUALITY_PARSE_CACHE_ENTRIES`, `MAX_QUALITY_PARSE_CACHE_BYTES`, `qualityParseCacheStats`,
   `clearQualityParseCache`: the parse cache, bounded by entries and source bytes. It is keyed by the content and the script kind, so the parse of one write's text serves the next review.
 

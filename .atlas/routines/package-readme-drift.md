@@ -66,6 +66,13 @@
 - `plugins/crew`: "five built-in agent types" is exact; `teammate` is a reserved name only (`src/core/agent-types.ts:59-90`).
 - `plugins/routines`: "more often than every five minutes" is `MINIMUM_ROUTINE_GAP_MINUTES` (`packages/control/src/routine-service.ts:28`).
 - `plugins/skills`: `SKILL_LISTING_BUDGET_CHARS` moved into the plugin (#3387); the README names no package, so it holds.
+- `packages/host`: `RecordCache.loadMeasured` is a static (`src/holder/record/record-cache.ts:95`).
+- `packages/commands`: `source` "`builtin` or `plugin`" holds; only `skillEntryOf` sets `ECommandSource.Skill` (`src/entry.ts:67-74`).
+- `packages/models`: a `CODEX_VERSION` bump is not drift; the README names the constant, not the version.
+- `packages/observability`: the per-session tracer scope lives in `apps/api/src/agent/runtime/session-trace.ts:10`.
+- `packages/session-details`: `POD_METRICS_WINDOW_MS` (900 000 ms) equals `POD_SPARK_WINDOW_MS` (`src/pod-metrics-series.ts:4`).
+- `plugins/github`: the usage example's `client: { hooks: [] }` is right; the API composes no client slot.
+- `packages/control`: exports with no consumer outside the package (`routineOf`, `readPromptsIn`, `subscribeIn` and the like) stay unlisted.
 
 ## Runs
 
@@ -133,3 +140,10 @@
 - Corrected 20 READMEs. Most fixes: omitted #3410 rewind surface (core, commands), #3429 artifacts surface (artifacts, wire, plugin), mcp reconnect and sign-in wake, `CREW_TOOLS`/`MEMORY_TOOLS` tier, quality `/pod` vs `/review`.
 - Wrong claims: artifacts tools "deleted with v1", host `SessionHolder` example without `foldVersion`, commands surface profiles, `tracedTurnDeps` `firstToken`. Left the core `skills` line to #3451.
 - Possible bugs: a second mcp sign-in for one server overwrites the open card; `POD_START_FAILED_TITLE` defined twice (ui, session-details); `ApiCredentials`, `previews-ready` still open.
+
+### 2026-12-04
+
+- Window: 26 h. 27 changed READMEs; skipped `packages/client` (#3495, #3498). Rotation: `packages/host`, `packages/jobs` (no drift).
+- Corrected 17 READMEs. Most fixes: omitted #3471 pod power and status-refresh exports (core), #3483/#3484 `EToolChoice` and `ToolOutcome.usage` (core), #3490 terminal exit and socket env exports (protocol, pods), stream `writeError`/`hydrateError` (wire, api-router), rail `jumpToId`/`topInset` (ui), mcp `McpCloudRow`, `MCP_VIEW`.
+- Wrong claims: previews reconcile always writes ingress, session-details lease fallback, `/summarise` default boundary, `runningAgents()` count, hook budget per phase, host provider owner.
+- Possible bugs: github ci-watch refusal names a `subscribe` tool (`plugins/github/src/pod/ci-watch-hook.ts:22`); `SUBSCRIPTIONS_VIEW`, `ApiCredentials` still open; `filteredToolRegistry` `maxEffect` unused.
