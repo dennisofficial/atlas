@@ -5,10 +5,10 @@ import { TunnelClock, type TunnelClockArgs } from './tunnel-clock'
 import {
   REGISTERED_MARKER,
   exitLabelOf,
+  failureTextOf,
   killedExitMs,
   tailOf,
   waitForRegistration,
-  type Readiness,
 } from './tunnel-readiness'
 import { readStored, type StoredTunnel, writeStored } from './tunnel-token'
 
@@ -178,10 +178,7 @@ export class TunnelSupervisor {
         onStderr: capture,
       })
     } catch (error) {
-      this.state = 'failed'
-      this.lastError = `cloudflared could not start: ${messageOf(error)}`
-      this.args.log(`previews: ${this.lastError}`)
-      return this.status()
+      return this.fail(`cloudflared could not start: ${messageOf(error)}`)
     }
     this.child = child
     void child.exit().then((exit) => this.handleExit({ child, exit }))
@@ -200,19 +197,17 @@ export class TunnelSupervisor {
       this.child = undefined
       child.kill()
     }
-    this.state = 'failed'
-    this.lastError = this.failureText({ readiness })
-    this.args.log(`previews: ${this.lastError}`)
-    return this.status()
+    return this.fail(
+      failureTextOf({ readiness, output: this.output, timeoutMs: this.args.readyTimeoutMs }),
+    )
   }
 
-  private failureText(args: { readiness: Readiness }): string {
-    const tail = tailOf(this.output)
-    if (args.readiness.kind === 'exited') {
-      return `cloudflared exited with ${exitLabelOf(args.readiness.exit)} before its tunnel connected; output: ${tail}`
-    }
-    const waited = args.readiness.kind === 'timeout' ? `${this.args.readyTimeoutMs} ms` : 'the wait'
-    return `cloudflared did not register a tunnel connection within ${waited}; output: ${tail}`
+  private fail(error: string): TunnelStatus {
+    this.state = 'failed'
+    this.lastError = error
+    this.args.log(`previews: ${error}; retrying in ${this.backoffMs} ms`)
+    if (!this.stopping) this.scheduleRestart()
+    return this.status()
   }
 
   private handleExit(args: { child: ManagedProcess; exit: ManagedExit }): void {

@@ -179,6 +179,43 @@ describe('tunnel freeze detection', () => {
     expect(supervisor.status().recentRedial).toEqual(redials[0])
   })
 
+  it('brings the tunnel back up on its own after a redial fails to register', async () => {
+    const binary = join(dir, 'cloudflared')
+    const working = readFileSync(binary, 'utf8')
+    await supervisor.start('token')
+    writeFileSync(binary, '#!/bin/sh\nexit 7\n')
+    advanceClocks({ wallDeltaMs: 16_000, monotonicDeltaMs: 1_000 })
+    for (let attempt = 0; attempt < 100 && redials.length === 0; attempt += 1) {
+      await Bun.sleep(20)
+    }
+    expect(redials[0]?.ok).toBe(false)
+    writeFileSync(binary, working)
+    for (let attempt = 0; attempt < 150 && supervisor.status().state !== 'up'; attempt += 1) {
+      await Bun.sleep(20)
+    }
+    expect(supervisor.status().state).toBe('up')
+    advanceClocks({ wallDeltaMs: 16_000, monotonicDeltaMs: 1_000 })
+    for (let attempt = 0; attempt < 100 && redials.length === 1; attempt += 1) {
+      await Bun.sleep(20)
+    }
+    expect(redials[1]?.ok).toBe(true)
+  })
+
+  it('retries a redial whose cloudflared never registers before the ready timeout', async () => {
+    await supervisor.start('token')
+    writeFileSync(join(dir, 'hold'), '')
+    advanceClocks({ wallDeltaMs: 16_000, monotonicDeltaMs: 1_000 })
+    for (let attempt = 0; attempt < 150 && redials.length === 0; attempt += 1) {
+      await Bun.sleep(20)
+    }
+    expect(redials[0]?.ok).toBe(false)
+    unlinkSync(join(dir, 'hold'))
+    for (let attempt = 0; attempt < 150 && supervisor.status().state !== 'up'; attempt += 1) {
+      await Bun.sleep(20)
+    }
+    expect(supervisor.status().state).toBe('up')
+  }, 10_000)
+
   it('leaves a six-second event-loop stall alone when both clocks advance equally', async () => {
     const first = await supervisor.start('token')
     advanceClocks({ wallDeltaMs: 6_000, monotonicDeltaMs: 6_000 })
