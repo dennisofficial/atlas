@@ -1,4 +1,5 @@
 import {
+  EPodPowerPhase,
   ESessionActivity,
   ESessionStatus,
   SANDBOX_WAKE_REASON,
@@ -30,7 +31,9 @@ export const isTurnRunning = (status: Status): boolean =>
   status !== undefined && sessionActivityOf(status.state) === ESessionActivity.Turn
 
 export const isWakingSandbox = (status: Status): boolean =>
-  status?.state === ESessionStatus.WaitingForSandbox && status.reason === SANDBOX_WAKE_REASON
+  status?.state === ESessionStatus.WaitingForSandbox &&
+  status.reason === SANDBOX_WAKE_REASON &&
+  status.pod?.power?.phase !== EPodPowerPhase.Failed
 
 export const isSessionFailed = (status: Status): boolean =>
   status !== undefined && FAILED.has(status.state)

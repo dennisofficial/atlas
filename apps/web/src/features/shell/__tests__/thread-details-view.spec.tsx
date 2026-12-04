@@ -8,7 +8,7 @@ import { threadOf } from './fixtures'
 
 const view = (overrides: Partial<RowView> = {}): RowView => ({
   status: ESessionStatus.Thinking,
-  sandboxStatus: undefined,
+  power: undefined,
   branch: 'dennis/fix-card',
   model: 'anthropic/claude-opus-5-5',
   pullRequest: {

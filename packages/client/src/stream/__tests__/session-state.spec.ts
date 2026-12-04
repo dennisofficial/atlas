@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { EPodPowerPhase, ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
-import { isSessionWorking, isTurnRunning } from '../session-state'
+import { ESessionConnection } from '../session-follower'
+import {
+  isSessionWorking,
+  isTurnRunning,
+  isWakingSandbox,
+  sessionStateLineOf,
+} from '../session-state'
 
 const statusOf = (state: ESessionStatus) => ({
   state,
@@ -33,5 +39,32 @@ describe('isTurnRunning', () => {
 
   it('reads a missing status as idle', () => {
     expect([isSessionWorking(undefined), isTurnRunning(undefined)]).toEqual([false, false])
+  })
+})
+
+describe('sessionStateLineOf', () => {
+  it('names the sandbox wait of a tool call', () => {
+    const line = sessionStateLineOf({
+      status: statusOf(ESessionStatus.WaitingForSandbox),
+      connection: ESessionConnection.Live,
+      error: undefined,
+    })
+    expect(line).toBe('Waiting for the sandbox to start')
+  })
+})
+
+describe('isWakingSandbox', () => {
+  const wakingOf = (phase?: EPodPowerPhase) => ({
+    ...statusOf(ESessionStatus.WaitingForSandbox),
+    reason: SANDBOX_WAKE_REASON,
+    ...(phase === undefined ? {} : { pod: { phase: 'steady' as const, power: { phase } } }),
+  })
+
+  it('reads a wake in progress as waking', () => {
+    expect(isWakingSandbox(wakingOf(EPodPowerPhase.Starting))).toBe(true)
+  })
+
+  it('stops calling it waking once the pod has failed', () => {
+    expect(isWakingSandbox(wakingOf(EPodPowerPhase.Failed))).toBe(false)
   })
 })

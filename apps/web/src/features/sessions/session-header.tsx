@@ -28,6 +28,8 @@ import { HeaderShells } from './shell-tails'
 
 const BADGE_VARIANT: Record<EHeaderState, 'destructive' | 'default' | 'secondary'> = {
   [EHeaderState.Failed]: 'destructive',
+  [EHeaderState.PodFailed]: 'destructive',
+  [EHeaderState.PodStarting]: 'secondary',
   [EHeaderState.NeedsYou]: 'default',
   [EHeaderState.Running]: 'secondary',
   [EHeaderState.Idle]: 'secondary',
@@ -226,7 +228,9 @@ export function SessionHeader({
         <Badge
           variant={BADGE_VARIANT[state]}
           className={
-            state === EHeaderState.Idle || state === EHeaderState.Running
+            state === EHeaderState.Idle ||
+            state === EHeaderState.Running ||
+            state === EHeaderState.PodStarting
               ? 'text-muted-foreground'
               : undefined
           }

@@ -5,6 +5,7 @@ import type { Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { TerminalRow } from '@dltech/atlas-protocol'
+import { podPowerOf } from '@dltech/atlas-core'
 import { ETerminalConnection } from '@dltech/atlas-ui/ai/terminal-states'
 
 import { paneValueFixture } from '../../panel/__tests__/fixture'
@@ -81,6 +82,15 @@ const valueOf = (live: boolean): SessionPaneValue =>
       state: 'idle',
       lease: { epoch: 1, holderHostId: live ? 7 : null, live },
       sandbox: { status: live ? 'running' : 'sleeping', at: '2026-01-01T00:00:00.000Z' },
+      pod: {
+        phase: 'steady',
+        power: podPowerOf({
+          sandboxStatus: live ? 'running' : 'sleeping',
+          sandboxStatusAt: '2026-01-01T00:00:00.000Z',
+          sandboxStatusReason: null,
+          parkError: null,
+        }),
+      },
     },
   } as never)
 

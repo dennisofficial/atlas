@@ -61,6 +61,11 @@ const PRESENTATION: Record<EThreadStatus, StatusPresentation> = {
     className: 'text-destructive',
     Icon: CircleX,
   },
+  [EThreadStatus.PodFailed]: {
+    label: 'Pod failed to start',
+    className: 'text-destructive',
+    Icon: CircleX,
+  },
   [EThreadStatus.PrClosed]: {
     label: 'Pull request closed',
     className: 'text-muted-foreground',

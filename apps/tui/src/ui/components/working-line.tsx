@@ -112,15 +112,17 @@ export function WorkingLine(props: {
 
   if (verb === EWorkingVerb.Waking) {
     const pod = props.podStart?.pod
-    if (pod?.phase === EPodPowerPhase.Failed && pod.sandboxReason !== undefined) {
+    if (pod?.phase === EPodPowerPhase.Failed) {
       return (
         <box flexDirection="column">
           <text wrapMode="none" flexShrink={0}>
             <span fg={theme.error}>{POD_START_FAILED_TITLE}</span>
           </text>
-          <text wrapMode="none" flexShrink={0}>
-            <span fg={theme.hint}>{podStartFailedBodyOf(pod.sandboxReason)}</span>
-          </text>
+          {pod.sandboxReason === undefined ? null : (
+            <text wrapMode="none" flexShrink={0}>
+              <span fg={theme.hint}>{podStartFailedBodyOf(pod.sandboxReason)}</span>
+            </text>
+          )}
         </box>
       )
     }

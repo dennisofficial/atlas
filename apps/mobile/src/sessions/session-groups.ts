@@ -116,7 +116,7 @@ const entryOf = ({
   const { children, ...summary } = node
   const display = sessionDisplayOf({
     state: summary.status?.state,
-    sandboxStatus: summary.sandbox?.status,
+    power: summary.power,
   })
   return {
     id: summary.sessionId,

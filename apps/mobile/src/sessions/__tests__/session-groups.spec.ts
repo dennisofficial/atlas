@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus as CoreStatus } from '@dltech/atlas-core'
+import { ESessionStatus as CoreStatus, podPowerOf } from '@dltech/atlas-core'
 import { ESessionDisplay } from '@dltech/atlas-client/stream'
 import {
   EChecksSummary,
@@ -298,25 +298,23 @@ describe('session display', () => {
     expect(displayOf({})).toBeUndefined()
   })
 
-  it('lets the pod state override an idle session', () => {
+  it('lets the pod phase override an idle session', () => {
     const idled = { status: { state: CoreStatus.Idle } }
-    expect(
-      displayOf({
-        ...idled,
-        sandbox: { status: ESandboxStatus.Sleeping, at: hoursAgo(1) },
-      }),
-    ).toBe(ESessionDisplay.Parked)
-    expect(
-      displayOf({
-        ...idled,
-        sandbox: { status: ESandboxStatus.Waking, at: hoursAgo(1) },
-      }),
-    ).toBe(ESessionDisplay.Starting)
-    expect(
-      displayOf({
-        ...idled,
-        sandbox: { status: ESandboxStatus.Failed, at: hoursAgo(1) },
-      }),
-    ).toBe(ESessionDisplay.Failed)
+    const powerOf = (sandboxStatus: ESandboxStatus) =>
+      podPowerOf({
+        sandboxStatus,
+        sandboxStatusAt: hoursAgo(1),
+        sandboxStatusReason: null,
+        parkError: null,
+      })
+    expect(displayOf({ ...idled, power: powerOf(ESandboxStatus.Sleeping) })).toBe(
+      ESessionDisplay.Parked,
+    )
+    expect(displayOf({ ...idled, power: powerOf(ESandboxStatus.Waking) })).toBe(
+      ESessionDisplay.Starting,
+    )
+    expect(displayOf({ ...idled, power: powerOf(ESandboxStatus.Failed) })).toBe(
+      ESessionDisplay.PodFailed,
+    )
   })
 })

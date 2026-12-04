@@ -5,7 +5,7 @@ import {
   type SessionChangesOutput,
   type SessionStatusOutput,
 } from '@dltech/atlas-protocol'
-import { ESessionStatus } from '@dltech/atlas-core'
+import { ESessionStatus, podPowerOf } from '@dltech/atlas-core'
 import { act, useMemo, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
@@ -98,6 +98,15 @@ const statusOf = (args: {
   state: ESessionStatus.Idle,
   lease: { epoch: 1, holderHostId: args.holderHostId, live: args.live },
   sandbox: { status: args.sandbox, at: '2026-01-01T00:00:00.000Z' },
+  pod: {
+    phase: 'steady',
+    power: podPowerOf({
+      sandboxStatus: args.sandbox,
+      sandboxStatusAt: '2026-01-01T00:00:00.000Z',
+      sandboxStatusReason: null,
+      parkError: null,
+    }),
+  },
 })
 
 export const valueOf = (live: boolean): SessionPaneValue =>

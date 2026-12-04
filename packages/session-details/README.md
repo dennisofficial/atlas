@@ -104,16 +104,20 @@ decides nothing.
   types so it never imports the design system. A surface maps `EPodState` to its own. `startHint`
   is the caller's slow-start line, which it computes from the open wake and the clock
   (`podStartHintOf` in `@dltech/atlas-client/transcript`).
-- A `waking` or `starting` status that carries a reason is a start Agent37 has given up on, so
-  `state` is `EPodState.Failed` and `powerFailure` holds the provider message with
-  `Your files are safe.` appended. A `failed` or `error` status reads Failed the same way.
+- A `sleeping` or `stopped` pod that carries a reason is a start Agent37 has given up on, so its
+  phase is `failed`: `state` is `EPodState.Failed` and `powerFailure` holds the provider message
+  with `Your files are safe.` appended. A `failed` or `error` status reads Failed the same way.
   `podStateTextOf` and `podPowerLabelOf` name it and label its one action `Retry`. The title and
   body come from `@dltech/atlas-client/transcript` (`POD_START_FAILED_TITLE`,
   `POD_FILES_SAFE`, `podStartFailedBodyOf`), which this package re-exports so the transcript row
   and the panel read one copy.
-- A session Agent37 has reported no status for is `EPodState.Unknown`, because the `unknown` power
-  phase wins over the lease. `podStateTextOf` says `Unknown` and the one power action stays
-  `Start pod`.
+- The state comes from `pod.power.phase` alone: `starting` is `EPodState.Starting`, `running` is
+  `EPodState.Running`, `stopping` is `EPodState.Stopped` labelled `Stopping`, `asleep` is
+  `EPodState.Parked` labelled `Sleeping`, `failed` is `EPodState.Failed`, and `unknown` is
+  `EPodState.Unknown`. A reason on a pod that is still starting does not fail it. A pod with no
+  phase at all falls back to the lease. A session Agent37 has reported no status for is
+  `EPodState.Unknown`, because the `unknown` phase wins over the lease. `podStateTextOf` says
+  `Unknown` and the one power action stays `Start pod`.
 - `podBusyOfView({ view, status })`: what keeps the pod from resizing at once.
 - `declaredPodStateOf`: the `running` or `sleeping` state a pod declares.
 - `podResizeSettledBy`, `podSectionWithRequestOf`, `podResizeFailureMessageOf`: follow a resize

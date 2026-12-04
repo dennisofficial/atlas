@@ -103,7 +103,7 @@ describe('the pod power phase in the session view', () => {
     })
   })
 
-  it('fails a start Agent37 gave up on, keeping the reason it stored', () => {
+  it('starts a waking pod, keeping the reason Agent37 stored', () => {
     const row = rowOf({
       sandboxStatus: 'waking',
       sandboxStatusAt: AT,
@@ -117,18 +117,28 @@ describe('the pod power phase in the session view', () => {
       session: row,
     })
 
-    expect(output.pod?.power).toEqual({ phase: EPodPowerPhase.Failed, since: AT })
+    expect(output.pod?.power).toEqual({ phase: EPodPowerPhase.Starting, since: AT })
     expect(output.sandbox?.reason).toBe('The operation timed out before the instance was ready.')
   })
 
-  it('fails a start Agent37 reports starting with a reason, and starts one with no reason', () => {
+  it('fails a pod Agent37 put back to sleep with a reason', () => {
+    const row = rowOf({
+      sandboxStatus: 'sleeping',
+      sandboxStatusAt: AT,
+      sandboxStatusReason: 'The operation timed out before the instance was ready.',
+    })
+
+    expect(podOf({ session: row })?.power).toEqual({ phase: EPodPowerPhase.Failed, since: AT })
+  })
+
+  it('starts a pod Agent37 reports the stages of, whatever reason it carries', () => {
     const rows = [
       rowOf({ sandboxStatus: 'starting', sandboxStatusAt: AT, sandboxStatusReason: 'no capacity' }),
       rowOf({ sandboxStatus: 'starting', sandboxStatusAt: AT }),
     ]
 
     expect(rows.map((row) => podOf({ session: row })?.power?.phase)).toEqual([
-      EPodPowerPhase.Failed,
+      EPodPowerPhase.Starting,
       EPodPowerPhase.Starting,
     ])
   })

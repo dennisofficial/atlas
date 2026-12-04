@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { ESessionStatus, podPowerOf } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 
@@ -49,15 +49,24 @@ describe('v2 sidebar row', () => {
 
   it('shows the pod state on an idle row', () => {
     const idle = { state: ESessionStatus.Idle }
-    const sandbox = (status: ESandboxStatus) => ({ status, at: agoIso(1) })
-    const asleep = render({ status: idle, sandbox: sandbox(ESandboxStatus.Sleeping) })
+    const power = (status: ESandboxStatus) =>
+      podPowerOf({
+        sandboxStatus: status,
+        sandboxStatusAt: agoIso(1),
+        sandboxStatusReason: null,
+        parkError: null,
+      })
+    const asleep = render({ status: idle, power: power(ESandboxStatus.Sleeping) })
     expect(asleep).toContain('aria-label="Parked"')
     expect(asleep).not.toContain('aria-label="Idle"')
-    const waking = render({ status: idle, sandbox: sandbox(ESandboxStatus.Waking) })
+    const waking = render({ status: idle, power: power(ESandboxStatus.Waking) })
     expect(waking).toContain('aria-label="Starting pod"')
     expect(waking).toContain('animate-spin')
-    expect(render({ status: idle, sandbox: sandbox(ESandboxStatus.Running) })).toContain(
+    expect(render({ status: idle, power: power(ESandboxStatus.Running) })).toContain(
       'aria-label="Idle"',
+    )
+    expect(render({ status: idle, power: power(ESandboxStatus.Failed) })).toContain(
+      'aria-label="Pod failed to start"',
     )
   })
 
@@ -65,7 +74,12 @@ describe('v2 sidebar row', () => {
     expect(
       render({
         status: { state: ESessionStatus.Thinking },
-        sandbox: { status: ESandboxStatus.Sleeping, at: agoIso(1) },
+        power: podPowerOf({
+          sandboxStatus: ESandboxStatus.Sleeping,
+          sandboxStatusAt: agoIso(1),
+          sandboxStatusReason: null,
+          parkError: null,
+        }),
       }),
     ).toContain('aria-label="Working"')
   })

@@ -1,18 +1,15 @@
-import { ESandboxStatus, type SessionStatusOutput } from '@dltech/atlas-protocol'
+import { EPodPowerPhase } from '@dltech/atlas-core'
+import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 
-const PARKED: ReadonlySet<ESandboxStatus> = new Set([
-  ESandboxStatus.Sleeping,
-  ESandboxStatus.Stopped,
-  ESandboxStatus.Stopping,
-  ESandboxStatus.Deleting,
-  ESandboxStatus.Deleted,
-  ESandboxStatus.Failed,
+const PARKED: ReadonlySet<EPodPowerPhase> = new Set([
+  EPodPowerPhase.Asleep,
+  EPodPowerPhase.Stopping,
+  EPodPowerPhase.Failed,
 ])
 
 export const isPodParked = (status: SessionStatusOutput | undefined): boolean => {
-  const sandbox = status?.sandbox
-  if (sandbox === undefined || sandbox === null) return false
-  return PARKED.has(sandbox.status)
+  const phase = status?.pod?.power?.phase
+  return phase !== undefined && PARKED.has(phase)
 }
 
 export const podAttached = (status: SessionStatusOutput | undefined): boolean =>

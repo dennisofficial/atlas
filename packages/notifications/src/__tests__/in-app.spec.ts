@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   EPendingWork,
   ENotifyMoment,
+  EPodPowerPhase,
   ESessionStatus,
   ETurnEndedBy,
   ETurnOutcome,
@@ -29,6 +30,7 @@ const rowOf = (overrides: Partial<InAppRow> = {}): InAppRow => ({
   sessionId: 's-1',
   title: 'Fix the sidebar',
   status: ESessionStatus.Idle,
+  powerPhase: null,
   readSeq: null,
   headSeq: 9,
   nested: false,
@@ -223,6 +225,15 @@ describe('dueNoticesOf', () => {
     expect(dueNoticesOf({ held, rows: [running], now: DUE })).toEqual({ moments: [], held: [] })
   })
 
+  it('releases the notice when the pod failed to start', () => {
+    const failedPod = rowOf({
+      status: ESessionStatus.WaitingForSandbox,
+      powerPhase: EPodPowerPhase.Failed,
+      lastTurn: HELD_ROW.lastTurn,
+    })
+    expect(dueNoticesOf({ held, rows: [failedPod], now: DUE }).held).toEqual([])
+  })
+
   it('drops the notice when the row is gone', () => {
     expect(dueNoticesOf({ held, rows: [], now: DUE })).toEqual({ moments: [], held: [] })
   })
@@ -260,6 +271,7 @@ describe('inAppRowOf', () => {
         sessionId: 's-1',
         title: null,
         status: { state: ESessionStatus.WaitingForCredentials },
+        power: { phase: EPodPowerPhase.Failed },
         readSeq: 3,
         headSeq: 7,
         nested: true,
@@ -276,6 +288,7 @@ describe('inAppRowOf', () => {
       sessionId: 's-1',
       title: null,
       status: ESessionStatus.WaitingForCredentials,
+      powerPhase: EPodPowerPhase.Failed,
       readSeq: 3,
       headSeq: 7,
       nested: true,
@@ -294,6 +307,7 @@ describe('inAppRowOf', () => {
       sessionId: 's-1',
       title: 'Hi',
       status: null,
+      powerPhase: null,
       readSeq: null,
       headSeq: null,
       nested: false,

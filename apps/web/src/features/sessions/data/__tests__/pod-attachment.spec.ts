@@ -1,44 +1,54 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESandboxStatus, type SessionStatusOutput } from '@dltech/atlas-protocol'
+import { podPowerOf } from '@dltech/atlas-core'
+import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 
 import { isPodParked, podAttached, podReady } from '../pod-attachment'
 
-const statusOf = (status: ESandboxStatus): SessionStatusOutput => ({
+const statusOf = (sandboxStatus: string): SessionStatusOutput => ({
   state: 'idle' as SessionStatusOutput['state'],
   lease: { epoch: 1, holderHostId: null, live: false },
-  sandbox: { status, at: '2026-01-01T00:00:00.000Z' },
+  pod: {
+    phase: 'steady',
+    power: podPowerOf({
+      sandboxStatus,
+      sandboxStatusAt: '2026-01-01T00:00:00.000Z',
+      sandboxStatusReason: null,
+      parkError: null,
+    }),
+  },
 })
 
 describe('pod attachment', () => {
   it('treats a missing holder on a running sandbox as attached', () => {
-    expect(podAttached(statusOf(ESandboxStatus.Running))).toBe(true)
-    expect(isPodParked(statusOf(ESandboxStatus.Running))).toBe(false)
+    expect(podAttached(statusOf('running'))).toBe(true)
+    expect(isPodParked(statusOf('running'))).toBe(false)
   })
 
   it('treats a parked sandbox as parked', () => {
-    expect(isPodParked(statusOf(ESandboxStatus.Sleeping))).toBe(true)
-    expect(podAttached(statusOf(ESandboxStatus.Stopped))).toBe(false)
+    expect(isPodParked(statusOf('sleeping'))).toBe(true)
+    expect(podAttached(statusOf('stopped'))).toBe(false)
+    expect(podAttached(statusOf('failed'))).toBe(false)
   })
 
   it('waits for a live holder before it calls the pod ready', () => {
     expect(podReady(undefined)).toBe(false)
-    expect(podReady(statusOf(ESandboxStatus.Running))).toBe(false)
+    expect(podReady(statusOf('running'))).toBe(false)
     expect(
       podReady({
-        ...statusOf(ESandboxStatus.Running),
+        ...statusOf('running'),
         lease: { epoch: 1, holderHostId: 7, live: true },
       }),
     ).toBe(true)
     expect(
       podReady({
-        ...statusOf(ESandboxStatus.Running),
+        ...statusOf('running'),
         lease: { epoch: 1, holderHostId: 7, live: false },
       }),
     ).toBe(false)
     expect(
       podReady({
-        ...statusOf(ESandboxStatus.Sleeping),
+        ...statusOf('sleeping'),
         lease: { epoch: 1, holderHostId: 7, live: true },
       }),
     ).toBe(false)

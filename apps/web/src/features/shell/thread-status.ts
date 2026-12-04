@@ -5,6 +5,7 @@ export enum EThreadStatus {
   Running = 'running',
   Starting = 'starting',
   Failed = 'failed',
+  PodFailed = 'pod-failed',
   PrMerged = 'pr-merged',
   PrOpen = 'pr-open',
   PrClosed = 'pr-closed',

@@ -1,5 +1,6 @@
 import {
   ENotifyMoment,
+  EPodPowerPhase,
   ESessionStatus,
   ETurnEndedBy,
   ETurnOutcome,
@@ -22,6 +23,7 @@ export type InAppRow = {
   sessionId: string
   title: string | null
   status: ESessionStatus | null
+  powerPhase: EPodPowerPhase | null
   readSeq: number | null
   headSeq: number | null
   nested: boolean
@@ -32,6 +34,7 @@ export type InAppRowSource = {
   sessionId: string
   title: string | null
   status?: { state: ESessionStatus } | null | undefined
+  power?: { phase: EPodPowerPhase } | null | undefined
   readSeq?: number | null | undefined
   headSeq?: number | null | undefined
   spawnedBy?: string | null | undefined
@@ -65,7 +68,9 @@ const isWaiting = (status: ESessionStatus | null): boolean =>
   status !== null && WAITING_STATUSES.includes(status)
 
 const isActive = (row: InAppRow): boolean =>
-  row.status !== null && ACTIVE_STATUSES.includes(row.status)
+  row.status !== null &&
+  row.powerPhase !== EPodPowerPhase.Failed &&
+  ACTIVE_STATUSES.includes(row.status)
 
 const statusOf = (row: InAppRow): ESessionStatus => row.status ?? ESessionStatus.Idle
 
@@ -101,6 +106,7 @@ export const inAppRowOf = (source: InAppRowSource): InAppRow => ({
   sessionId: source.sessionId,
   title: source.title,
   status: source.status?.state ?? null,
+  powerPhase: source.power?.phase ?? null,
   readSeq: source.readSeq ?? null,
   headSeq: source.headSeq ?? null,
   nested: source.nested === true && source.spawnedBy != null,

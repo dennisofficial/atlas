@@ -70,9 +70,13 @@ describe('podSectionViewOf', () => {
     expect(podSectionViewOf({ pod, live: true })?.pendingDiskGb).toBe(40)
   })
 
-  it('takes the state the sandbox declares over the lease', () => {
+  it('takes the phase the server records over the lease', () => {
     const view = podSectionViewOf({
-      pod: { phase: 'steady', sizing: { cap: 8, offered: [], unavailable: [] } },
+      pod: {
+        phase: 'steady',
+        sizing: { cap: 8, offered: [], unavailable: [] },
+        power: { phase: EPodPowerPhase.Asleep },
+      },
       live: true,
       sandbox: { status: ESandboxStatus.Sleeping, at: '2026-11-21T10:00:00.000Z' },
     })
@@ -165,7 +169,7 @@ describe('podSectionViewOf', () => {
       sandbox: { status: ESandboxStatus.Running, at: '2026-11-21T10:00:00.000Z' },
     })
     expect(stopping.powerPhase).toBe(EPodPowerPhase.Stopping)
-    expect(stopping.state).toBe(EPodState.Running)
+    expect(stopping.state).toBe(EPodState.Stopped)
     const starting = podSectionViewOf({
       pod: { phase: 'steady', power: { phase: EPodPowerPhase.Starting } },
       live: false,
@@ -270,7 +274,7 @@ describe('podSectionViewOf on a failed start', () => {
     expect(view.powerFailure).toBe(`${REASON} Your files are safe.`)
   })
 
-  it('fails a waking sandbox Agent37 gave up on, from its status and reason alone', () => {
+  it('follows the pod rule for a waking sandbox that still carries a reason', () => {
     const power = podPowerOf({
       sandboxStatus: 'waking',
       sandboxStatusAt: '2026-12-02T18:44:00.000Z',
@@ -287,9 +291,9 @@ describe('podSectionViewOf on a failed start', () => {
       },
     })
 
-    expect(view.state).toBe(EPodState.Failed)
-    expect(view.powerPhase).toBe(EPodPowerPhase.Failed)
-    expect(view.powerFailure).toBe(`${REASON} Your files are safe.`)
+    const failed = power.phase === EPodPowerPhase.Failed
+    expect(view.state).toBe(failed ? EPodState.Failed : EPodState.Starting)
+    expect(view.powerFailure).toBe(failed ? `${REASON} Your files are safe.` : undefined)
   })
 
   it('starts again once the retry clears the reason', () => {

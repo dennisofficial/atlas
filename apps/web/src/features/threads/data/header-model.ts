@@ -2,6 +2,8 @@ import type { WireThread } from '@dltech/atlas-wire/web'
 
 export enum EHeaderState {
   Failed = 'failed',
+  PodFailed = 'pod-failed',
+  PodStarting = 'pod-starting',
   NeedsYou = 'needs-you',
   Running = 'running',
   Idle = 'idle',
@@ -9,6 +11,8 @@ export enum EHeaderState {
 
 export const STATE_LABEL: Record<EHeaderState, string> = {
   [EHeaderState.Failed]: 'Failed',
+  [EHeaderState.PodFailed]: 'Pod failed',
+  [EHeaderState.PodStarting]: 'Starting pod',
   [EHeaderState.NeedsYou]: 'Needs you',
   [EHeaderState.Running]: 'Running',
   [EHeaderState.Idle]: 'Idle',
