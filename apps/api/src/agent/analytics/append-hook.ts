@@ -26,6 +26,13 @@ const endsTurn = (event: RecordEvent): boolean =>
   event.finish !== undefined &&
   event.finish !== EFinishReason.ToolCalls
 
+const retryAfterMsOf = (args: { retryAt: string | undefined; at: string }): number | null => {
+  if (args.retryAt === undefined) return null
+  const waitMs = Date.parse(args.retryAt) - Date.parse(args.at)
+  if (Number.isNaN(waitMs)) return null
+  return Math.max(0, waitMs)
+}
+
 const mappedOf = (event: RecordEvent): Mapped | undefined => {
   switch (event.type) {
     case 'input-posted': {
@@ -66,6 +73,7 @@ const mappedOf = (event: RecordEvent): Mapped | undefined => {
           provider_id: event.failure.providerId,
           model_id: event.failure.modelId,
           status_code: event.failure.statusCode,
+          retry_after_ms: retryAfterMsOf({ retryAt: event.failure.retryAt, at: event.at }),
         },
       }
     case 'tool-denied':
