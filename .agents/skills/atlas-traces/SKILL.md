@@ -97,6 +97,7 @@ one back.
 
 | Field | On | Meaning |
 | --- | --- | --- |
+| `sessionId` | every span of a held session, `prompt.post` | The Atlas session. The host's tracer for a session stamps it on every span, so a sub-agent's spans carry the parent session too |
 | `threadId` | `turn`, `step.intake`, `context.prepare`, `record.append`, `tool` | Join key into the session's event log |
 | `runId` | `turn`, `tool` | The run that wrote the events |
 | `callId` | `tool` | The tool call id in the event log; the full command or input lives there, never in the span |
@@ -298,8 +299,20 @@ WHERE service_name = 'atlas-agent' AND name = 'turn'
 ORDER BY timestamp DESC LIMIT 10
 ```
 
-`prompt.post` carries `sessionId`, not `threadId`. To go from a session to its threads, read the
-session's event log; a session can own several threads.
+Every span of a held session carries `sessionId`, so group by it to count per session. A session
+owns several threads (the main thread and each sub-agent's); `uniq(attributes['threadId'])` on its
+`turn` spans lists them. Spans exported before 2026-12-05 have no `sessionId`.
+
+**Advisor calls per session.**
+
+```sql
+SELECT attributes['sessionId'] AS session, count() AS advisor_calls,
+       uniq(attributes['threadId']) AS threads
+FROM posthog.trace_spans
+WHERE service_name = 'atlas-agent' AND name = 'tool' AND attributes['tool'] = 'advisor'
+  AND timestamp > now() - INTERVAL 30 DAY
+GROUP BY session ORDER BY advisor_calls DESC LIMIT 50
+```
 
 **Compare releases.** Group on the resource attribute:
 

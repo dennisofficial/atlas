@@ -56,6 +56,8 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 - `spanWith(trace, request)`: runs a span when a tracer exists, and runs the work alone when it does
   not. `request` is a `SpanRequest`. `NULL_SPAN_HANDLE`, `NullTracer`: the empty implementation.
 - `RecordingTracer` from `/testing`: a `TracePort` that keeps each `RecordedSpan` in `spans`.
+- `ScopedTracer({ inner, fields })`: a `TracePort` that adds `fields` to every span it opens. A
+  span's own value for a field wins. The agent host scopes each session's tracer to its `sessionId`.
 - `ESpan`, `EResourceWait`, `ESpanMark`, `ESpanOutcome`, `ETurnEntry`, `EWake`, `ESpanSpeed`,
   `EFirstAction`, `ESandboxStart`, `EPrepareOutcome`, `EPreparePhase`, `SpanFields`,
   `SpanHandle`: the span vocabulary.

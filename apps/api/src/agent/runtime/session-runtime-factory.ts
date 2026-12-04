@@ -21,6 +21,7 @@ import {
 } from '@dltech/atlas-host'
 import { type LogPort, type ProductAnalytics, type TracePort } from '@dltech/atlas-observability'
 
+import { sessionTraceOf } from './session-trace'
 import type { MediaStore } from '@dltech/atlas-media'
 
 import type { MediaSigner } from '../media/media-signer'
@@ -363,7 +364,7 @@ export const createSessionRuntimeFactory = (
             log: args.log,
           })
 
-    const trace = args.traceFor?.(config.userId)
+    const trace = sessionTraceOf({ traceFor: args.traceFor, userId: config.userId, sessionId })
     try {
       models = sessionModelsOf({
         override: args.modelFor,
