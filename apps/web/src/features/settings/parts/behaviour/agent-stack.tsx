@@ -5,7 +5,8 @@ import { deviceTimezone } from '@/features/routines/routine-timezones'
 import type { SettingChanges, SettingValues } from '@/lib/cloud-settings'
 
 import { agentSettingsChanges, agentSettingsFrom } from '../../data/personal/agent-settings'
-import { fieldChanges, fieldValuesFrom } from '../../data/personal/setting-fields'
+import { fieldValuesFrom } from '../../data/personal/setting-fields'
+import { diffChanges } from '../../data/personal/settings-values'
 import { routineSettingsChanges, routineSettingsFrom } from '../../data/personal/routine-settings'
 import { usePendingSettings } from '../../data/personal/use-autosave-settings'
 import { useSettingsDraft } from '../../data/personal/use-settings-draft'
@@ -37,7 +38,7 @@ export function AgentStack({
   const fields = usePendingSettings({
     values,
     fromValues: (all) => fieldValuesFrom({ fields: CONTEXT_FIELDS, values: all }),
-    toChanges: fieldChanges,
+    toChanges: diffChanges,
     save,
     run,
   })

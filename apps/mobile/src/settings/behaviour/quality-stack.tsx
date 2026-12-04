@@ -1,4 +1,4 @@
-import { fieldChanges, fieldValuesFrom, qualityFieldsOf } from '@dltech/atlas-client/settings'
+import { diffChanges, fieldValuesFrom, qualityFieldsOf } from '@dltech/atlas-client/settings'
 import { QUALITY_POLICY_DESCRIPTORS } from '@dltech/atlas-plugin-quality/core'
 import type { SettingScalar } from '@dltech/atlas-wire/web'
 
@@ -17,7 +17,7 @@ export const QualityStack = () => {
   const fields = fieldValuesFrom({ fields: FIELDS, values: settings.values })
 
   const handleField = (args: { key: string; next: SettingScalar }) => {
-    void save(fieldChanges({ saved: fields, draft: { ...fields, [args.key]: args.next } }))
+    void save(diffChanges({ saved: fields, draft: { ...fields, [args.key]: args.next } }))
   }
 
   return (

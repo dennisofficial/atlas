@@ -2,7 +2,7 @@
 
 ## Backlog (ranked)
 
-1. `apps/web/.../setting-fields.ts` `fieldChanges` = `diffChanges`; `apps/tui/src/store/crew-visits.ts` re-export barrel; `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, no fake).
+1. `apps/tui/src/store/crew-visits.ts` re-export barrel of `@dltech/atlas-client/crew` (2 importers, one a spec); `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, injected by the class token, fixture builds the real class).
 2. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
 
 ## Ruled out (earn their keep)
@@ -97,3 +97,9 @@
 - Its spec assertions now go through `readPodStopBusy`, the production stop reader, which had no pods-level spec.
 - Mutation-checked: stop reader on resize rules (1 fail), facts ignoring the setup script (1 fail).
 - Open PRs #3444/#3443/#3442 touched none of these files.
+
+### 2026-12-04
+
+- Deleted `fieldChanges` (`packages/client/src/settings/setting-fields.ts`), a pass-through to `diffChanges`, and its web re-export; 2 web and 3 mobile callers call `diffChanges`. README updated.
+- Pinned `fieldValuesFrom` and the field diff in new `client/src/settings/__tests__/setting-fields.spec.ts`; mutation-checked diff keeping unchanged keys (1 fail) and no type fallback (1 fail).
+- Open PRs #3494/#3493 touched none of these files.

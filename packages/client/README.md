@@ -104,9 +104,9 @@ The headless client library that web, the TUI and the mobile app share.
 - `EProjectSettingsSection`, `PROJECT_SECTIONS`: the project settings sections in web order.
 - `GROUP_SECTIONS`, `TGroupSection`: the group settings sections. They are the project sections
   without `EProjectSettingsSection.PullRequests`.
-- `ESettingFieldKind`, `ISettingField`, `fieldValuesFrom({ fields, values })`, `fieldChanges({ saved, draft })`:
-  the toggle, choice, range and text rows a settings page renders, read from and diffed into flat
-  setting keys. `CONTEXT_FIELDS`, `EXPERIMENTAL_FIELDS`, `QUALITY_FIELDS` and
+- `ESettingFieldKind`, `ISettingField`, `fieldValuesFrom({ fields, values })`:
+  the toggle, choice, range and text rows a settings page renders, read from flat setting keys.
+  `diffChanges` turns a field draft into the keys to patch. `CONTEXT_FIELDS`, `EXPERIMENTAL_FIELDS`, `QUALITY_FIELDS` and
   `qualityFieldsOf(policies)` are the field lists the Behaviour and Experimental pages share.
 - `appearanceFrom(values)`, `appearanceChanges({ saved, draft })`, `colorSchemeOf(theme)`:
   the `web.appearance.*` settings, the changes to write, and the colour scheme a theme asks for.

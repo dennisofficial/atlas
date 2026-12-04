@@ -1,4 +1,4 @@
-import { EXPERIMENTAL_FIELDS, fieldChanges, fieldValuesFrom } from '@dltech/atlas-client/settings'
+import { diffChanges, EXPERIMENTAL_FIELDS, fieldValuesFrom } from '@dltech/atlas-client/settings'
 import type { SettingScalar } from '@dltech/atlas-wire/web'
 
 import { Section } from '../../../settings/settings-parts'
@@ -12,7 +12,7 @@ export default function ExperimentalScreen() {
 
   const handleField = (args: { key: string; next: SettingScalar }) => {
     void settings
-      .save(fieldChanges({ saved: fields, draft: { ...fields, [args.key]: args.next } }))
+      .save(diffChanges({ saved: fields, draft: { ...fields, [args.key]: args.next } }))
       .catch(() => undefined)
   }
 
