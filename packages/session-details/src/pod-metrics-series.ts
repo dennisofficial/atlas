@@ -1,6 +1,7 @@
-import type { PodMetricsFrame, PodSample } from '@dltech/atlas-protocol'
+import { METRICS_INTERVAL_MS, type PodMetricsFrame, type PodSample } from '@dltech/atlas-protocol'
 
 export const POD_METRICS_SERIES_LIMIT = 300
+export const POD_METRICS_WINDOW_MS = POD_METRICS_SERIES_LIMIT * METRICS_INTERVAL_MS
 
 const GIGABYTE = 1024 ** 3
 

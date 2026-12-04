@@ -31,17 +31,33 @@ describe('failure text', () => {
 })
 
 describe('sparklinePointsOf', () => {
+  const frame = { windowMs: 1_000, width: 100, height: 22 }
+
   it('draws nothing without samples', () => {
-    expect(sparklinePointsOf({ percents: [], width: 70, height: 20 })).toBe('')
+    expect(sparklinePointsOf({ ...frame, points: [] })).toBe('')
   })
 
-  it('draws a flat line for one sample', () => {
-    expect(sparklinePointsOf({ percents: [50], width: 70, height: 20 })).toBe('0.0,10.0 70.0,10.0')
-  })
-
-  it('puts a full sample at the top and an empty sample at the bottom inside the stroke inset', () => {
-    expect(sparklinePointsOf({ percents: [0, 100, 50], width: 100, height: 22 })).toBe(
-      '0.0,21.0 50.0,1.0 100.0,11.0',
+  it('draws a lone sample as a dot at the right edge', () => {
+    expect(sparklinePointsOf({ ...frame, points: [{ at: 5_000, percent: 50 }] })).toBe(
+      '100.0,11.0 100.0,11.0',
     )
+  })
+
+  it('places samples by time on a fixed window, so a young series fills only the right part', () => {
+    const points = [
+      { at: 5_800, percent: 0 },
+      { at: 5_900, percent: 100 },
+      { at: 6_000, percent: 50 },
+    ]
+    expect(sparklinePointsOf({ ...frame, points })).toBe('80.0,21.0 90.0,1.0 100.0,11.0')
+  })
+
+  it('drops samples older than the window', () => {
+    const points = [
+      { at: 0, percent: 100 },
+      { at: 1_500, percent: 0 },
+      { at: 2_000, percent: 0 },
+    ]
+    expect(sparklinePointsOf({ ...frame, points })).toBe('50.0,21.0 100.0,21.0')
   })
 })

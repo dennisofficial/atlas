@@ -25,7 +25,7 @@ const UsageRow = ({
     <Text size={ETextRole.Xs} numberOfLines={1} style={styles.value}>
       {row.value}
     </Text>
-    {sampling && row.percents.length > 0 ? <PodSparkline percents={row.percents} /> : null}
+    {sampling && row.points.length > 0 ? <PodSparkline points={row.points} /> : null}
     {menu}
   </View>
 )

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { POD_SPARK_DOMAIN, podRowSparksOf, podSparkMarksPoints } from '../internal/pod-spark-domain'
+import {
+  POD_SPARK_DOMAIN,
+  POD_SPARK_WINDOW_MS,
+  podRowSparksOf,
+  podSparkMarksPoints,
+  podSparkWindowOf,
+} from '../internal/pod-spark-domain'
 
 describe('podRowSparksOf', () => {
   it('draws RAM as a share of the pod limit, so 0.5 of 8 GB sits low on the spark', () => {
@@ -28,6 +34,31 @@ describe('podRowSparksOf', () => {
     })
     expect(sparks.disk).toEqual([{ at: 2, percent: 25 }])
     expect(sparks.cpu).toHaveLength(2)
+  })
+})
+
+describe('podSparkWindowOf', () => {
+  it('spans a fixed 15 minutes ending at the latest sample, so a young series fills only the right part', () => {
+    const window = podSparkWindowOf([
+      { at: POD_SPARK_WINDOW_MS + 1_000, percent: 10 },
+      { at: POD_SPARK_WINDOW_MS + 4_000, percent: 20 },
+    ])
+    expect(POD_SPARK_WINDOW_MS).toBe(900_000)
+    expect(window.timeDomain).toEqual([4_000, POD_SPARK_WINDOW_MS + 4_000])
+    expect(window.points).toHaveLength(2)
+  })
+
+  it('drops samples older than the window', () => {
+    const window = podSparkWindowOf([
+      { at: 0, percent: 90 },
+      { at: 3_000, percent: 10 },
+      { at: POD_SPARK_WINDOW_MS + 3_000, percent: 20 },
+    ])
+    expect(window.points.map((point) => point.at)).toEqual([3_000, POD_SPARK_WINDOW_MS + 3_000])
+  })
+
+  it('is empty without samples', () => {
+    expect(podSparkWindowOf([]).points).toEqual([])
   })
 })
 

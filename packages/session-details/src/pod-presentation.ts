@@ -130,11 +130,16 @@ export const podPowerLabelOf = (args: {
 
 export type PodUsageKey = 'cpu' | 'ram' | 'disk'
 
+export type PodUsagePoint = {
+  at: number
+  percent: number
+}
+
 export type PodUsageRow = {
   key: PodUsageKey
   label: string
   value: string
-  percents: number[]
+  points: PodUsagePoint[]
 }
 
 export type PodUsage = {
@@ -214,26 +219,28 @@ export const podUsageOf = (args: {
       : diskLimitGb === undefined
         ? '—'
         : `— / ${podGigabytesOf(diskLimitGb)} GB`
-  const diskPercents = series
-    .map(diskPercentOf)
-    .filter((percent): percent is number => percent !== undefined)
+  const diskPoints = series.flatMap((s) => {
+    const percent = diskPercentOf(s)
+    return percent === undefined ? [] : [{ at: s.t, percent }]
+  })
   return {
     rows: [
       {
         key: 'cpu',
         label: 'CPU',
         value: cpuValue,
-        percents: series.map((s) => clampPercent(s.cpu)),
+        points: series.map((s) => ({ at: s.t, percent: clampPercent(s.cpu) })),
       },
       {
         key: 'ram',
         label: 'RAM',
         value: ramValue,
-        percents: series.map((s) =>
-          ramLimitGb <= 0 ? 0 : clampPercent((s.ramGb / ramLimitGb) * 100),
-        ),
+        points: series.map((s) => ({
+          at: s.t,
+          percent: ramLimitGb <= 0 ? 0 : clampPercent((s.ramGb / ramLimitGb) * 100),
+        })),
       },
-      { key: 'disk', label: 'Disk', value: diskValue, percents: diskPercents },
+      { key: 'disk', label: 'Disk', value: diskValue, points: diskPoints },
     ],
     diskLimitGb,
     sampling: running && !args.unavailable && series.length > 0,

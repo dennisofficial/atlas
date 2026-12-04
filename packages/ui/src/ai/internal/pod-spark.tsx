@@ -1,9 +1,14 @@
 'use client'
 
 import { ChartContainer, type ChartConfig } from '#components/chart'
-import { Area, AreaChart, YAxis } from 'recharts'
+import { Area, AreaChart, XAxis, YAxis } from 'recharts'
 
-import { POD_SPARK_DOMAIN, podSparkMarksPoints, type PodSparkPoint } from './pod-spark-domain'
+import {
+  POD_SPARK_DOMAIN,
+  podSparkMarksPoints,
+  podSparkWindowOf,
+  type PodSparkPoint,
+} from './pod-spark-domain'
 
 const SPARK_CONFIG = {
   percent: { label: 'Usage', color: 'var(--muted-foreground)' },
@@ -15,9 +20,10 @@ export interface PodRowSparkProps {
 }
 
 export function PodRowSpark({ points, label }: PodRowSparkProps) {
+  const spark = podSparkWindowOf(points)
   return (
     <div data-slot="pod-row-spark" className="h-4.5 w-14 shrink-0">
-      {points.length === 0 ? null : (
+      {spark.points.length === 0 ? null : (
         <ChartContainer
           config={SPARK_CONFIG}
           className="aspect-auto h-full w-full"
@@ -25,7 +31,13 @@ export function PodRowSpark({ points, label }: PodRowSparkProps) {
           role="img"
           aria-label={label}
         >
-          <AreaChart data={[...points]} margin={{ top: 1, right: 1, bottom: 1, left: 1 }}>
+          <AreaChart data={spark.points} margin={{ top: 1, right: 1, bottom: 1, left: 1 }}>
+            <XAxis
+              hide
+              type="number"
+              dataKey="at"
+              domain={[spark.timeDomain[0], spark.timeDomain[1]]}
+            />
             <YAxis hide domain={[POD_SPARK_DOMAIN[0], POD_SPARK_DOMAIN[1]]} />
             <Area
               dataKey="percent"
@@ -34,7 +46,7 @@ export function PodRowSpark({ points, label }: PodRowSparkProps) {
               strokeWidth={1.5}
               fill="var(--color-percent)"
               fillOpacity={0.12}
-              dot={podSparkMarksPoints(points)}
+              dot={podSparkMarksPoints(spark.points)}
               isAnimationActive={false}
             />
           </AreaChart>

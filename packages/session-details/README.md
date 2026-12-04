@@ -122,10 +122,10 @@ decides nothing.
 - `podStateTextOf`, `podPowerLabelOf`, `podPowerBusyOf`: the state text, the power button label
   and whether the power button is busy, from `{ state, starting, stopping, resizing, waiting }`.
 - `podUsageOf({ series, state, shape, diskGb, unavailable })`: the `PodUsage` rows (CPU, RAM, disk)
-  with their percent and text. `podGigabytesOf(gb)` formats a size in GB.
+  with their text and their timed `PodUsagePoint` percents. `podGigabytesOf(gb)` formats a size in GB.
 - `podShapesBelowDiskOf`, `podUnavailableShapesOf`, `podDiskUnavailableReasonOf`,
   `podDiskBasisGbOf`: which shapes hold the disk.
-- The types `PodSectionView`, `PodShape`, `UnavailablePodShape`, `PodShapeOption`, `PodUsage`, `PodUsageRow`,
+- The types `PodSectionView`, `PodShape`, `UnavailablePodShape`, `PodShapeOption`, `PodUsage`, `PodUsageRow`, `PodUsagePoint`,
   `PodUsageKey`, `PodMetricsSample`, `PodResizeRequest`, `PodResizeRequestState`, `PodPowerState`,
   `PodPowerEvent`, `ContextChange`, `ContextTreeEntry`, `SubscriptionRow`, `SubscriptionTitle`,
   `UsageSummary`, `TokenStats`, `BellCommand`, `SessionViewModel`, `SessionContextModel`,
@@ -138,7 +138,8 @@ decides nothing.
   from the press until the server reports a phase other than the one it started at, or the wake
   call fails; it has no deadline, and it shows no failure of its own.
 - `seriesAfter`, `podMetricsSampleOf`: fold a pod metrics frame into a bounded series of
-  `POD_METRICS_SERIES_LIMIT` samples.
+  `POD_METRICS_SERIES_LIMIT` samples. `POD_METRICS_WINDOW_MS` is the time that series spans, the
+  fixed width of a sparkline's time axis.
 
 ## Usage
 
