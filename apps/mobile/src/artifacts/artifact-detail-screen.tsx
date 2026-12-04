@@ -22,7 +22,7 @@ import {
 } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { ARTIFACTS_HREF, artifactDataRouteOf } from './artifact-routes'
-import { ArtifactsScroll } from './artifacts-scroll'
+import { TabScroll } from '../layout/tab-scroll'
 import { useArtifactDataResource, useArtifactResource } from './use-artifacts'
 
 export const ArtifactDetailScreen = ({ subdomain }: { subdomain: string }) => {
@@ -83,7 +83,7 @@ export const ArtifactDetailScreen = ({ subdomain }: { subdomain: string }) => {
   }
 
   return (
-    <ArtifactsScroll>
+    <TabScroll>
       <Stack.Screen
         options={pushedHeaderOptionsOf({ title: artifact?.name ?? subdomain, barWidth })}
       />
@@ -135,6 +135,6 @@ export const ArtifactDetailScreen = ({ subdomain }: { subdomain: string }) => {
       )}
       {notice === null ? null : <FormMessage text={notice} />}
       {failure === null ? null : <FormMessage error text={failure} />}
-    </ArtifactsScroll>
+    </TabScroll>
   )
 }

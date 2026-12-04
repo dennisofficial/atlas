@@ -22,7 +22,7 @@ import { confirmAction } from '../settings/confirm-action'
 import { FormMessage } from '../settings/form-message'
 import { HeaderAction } from '../settings/header-action'
 import { ActionRow, EActionTone, Section, StatusRows } from '../settings/settings-parts'
-import { ArtifactsScroll } from './artifacts-scroll'
+import { TabScroll } from '../layout/tab-scroll'
 import { loadedDataDraftOf } from './artifact-data-draft'
 import { useArtifactEntry, useArtifactsClient } from './use-artifacts'
 
@@ -124,7 +124,7 @@ export const ArtifactDataScreen = ({
   }
 
   return (
-    <ArtifactsScroll>
+    <TabScroll>
       <Stack.Screen
         options={pushedHeaderOptionsOf({
           title: currentKey === '' ? 'New key' : currentKey,
@@ -208,7 +208,7 @@ export const ArtifactDataScreen = ({
       {state.error === null ? null : <FormMessage error text={state.error} />}
       {failure === null ? null : <FormMessage error text={failure} />}
       {notice === null ? null : <FormMessage text={notice} />}
-    </ArtifactsScroll>
+    </TabScroll>
   )
 }
 

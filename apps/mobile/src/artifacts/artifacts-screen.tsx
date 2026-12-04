@@ -8,7 +8,7 @@ import { Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { artifactDetailRouteOf } from './artifact-routes'
 import { ArtifactRow } from './artifact-row'
-import { ArtifactsScroll } from './artifacts-scroll'
+import { TabScroll } from '../layout/tab-scroll'
 import { useArtifactsResource } from './use-artifacts'
 
 export const ArtifactsScreen = () => {
@@ -29,7 +29,7 @@ export const ArtifactsScreen = () => {
   }, [reload])
 
   return (
-    <ArtifactsScroll refreshing={refreshing} onRefresh={handleRefresh}>
+    <TabScroll refreshing={refreshing} onRefresh={handleRefresh}>
       <StatusRows state={state} onRetry={reload} failure="Artifacts could not be loaded." />
       {state === EResourceState.Ready && artifacts.length === 0 ? (
         <Section title="Artifacts">
@@ -48,6 +48,6 @@ export const ArtifactsScreen = () => {
           ))}
         </Section>
       ) : null}
-    </ArtifactsScroll>
+    </TabScroll>
   )
 }

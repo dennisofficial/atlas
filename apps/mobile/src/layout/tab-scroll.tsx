@@ -3,7 +3,7 @@ import { space } from '@dltech/atlas-ui/tokens'
 import type { ReactNode } from 'react'
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native'
 
-export const ArtifactsScroll = ({
+export const TabScroll = ({
   children,
   refreshing = false,
   onRefresh,
