@@ -29,6 +29,12 @@ export enum ESpan {
   ResourceLoad = 'resource.load',
   ResourceAppend = 'resource.append',
   ResourceWait = 'resource.wait',
+  ResourceRefresh = 'resource.refresh',
+}
+
+export enum EResourceRefresh {
+  Initial = 'initial',
+  Reconnect = 'reconnect',
 }
 
 export enum EResourceWait {

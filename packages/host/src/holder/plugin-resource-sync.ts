@@ -1,15 +1,15 @@
 import { resourcesChangedBy, type ECloudSetting } from '@dltech/atlas-core'
-import { EResourceWait, type TracePort } from '@dltech/atlas-observability'
+import { EResourceRefresh, EResourceWait, type TracePort } from '@dltech/atlas-observability'
 import type { PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
-import { appendLoadedOf, loadedFingerprintOf } from './plugin-resource-loads'
+import { ResourceAdoptions } from './plugin-resource-adoptions'
 import { messageOf } from './plugin-resource-probes'
 import { ELoadReason } from './plugin-resource-reason'
 import { refresh, watchOf, type Adoption } from './plugin-resource-refresh'
 import { reloadOne } from './plugin-resource-reload'
-import { resourcesOf, type SharedResources } from './plugin-resource-state'
+import type { SharedResources } from './plugin-resource-state'
 import { ResourceTurn } from './plugin-resource-turn'
-import { spanWaitOf, type ResourceWait } from './plugin-resource-waits'
+import { refreshSpanOf, spanWaitOf, type ResourceWait } from './plugin-resource-waits'
 
 type Ctx = PluginPodContext
 
@@ -35,7 +35,7 @@ export class ResourceSync {
   private readonly notified = new Set<Promise<void>>()
   private readonly backgroundLoads = new Map<string, Promise<void>>()
   private readonly refreshLoads = new Map<string, Promise<void>>()
-  private readonly adoptions = new Map<string, Promise<void>>()
+  private readonly adoptions: ResourceAdoptions
   private readonly offs: (() => void)[] = []
   private readonly waitOn: ResourceWait
   private initial: Promise<void> | undefined
@@ -49,6 +49,7 @@ export class ResourceSync {
   constructor(args: ResourceSyncArgs) {
     this.args = args
     this.waitOn = spanWaitOf(args.trace)
+    this.adoptions = new ResourceAdoptions({ ctx: args.ctx, trace: args.trace })
     this.turn = new ResourceTurn({
       ctx: args.ctx,
       resources: args.resources,
@@ -78,7 +79,7 @@ export class ResourceSync {
       }),
     )
     this.offs.push(this.args.reconnect((hello) => this.handleReady(hello)))
-    this.initial = this.refreshStart()
+    this.initial = this.refreshStart(EResourceRefresh.Initial)
   }
 
   stop(): void {
@@ -116,26 +117,7 @@ export class ResourceSync {
   }
 
   adoptOf(adoption: Adoption): Promise<boolean> {
-    const key = `${adoption.resource.name}:${adoption.fingerprint}`
-    const running = this.adoptions.get(key)
-    if (running !== undefined) return running.then(() => true).catch(() => false)
-    const fingerprint = loadedFingerprintOf({
-      ctx: this.args.ctx,
-      state: resourcesOf(this.args.ctx),
-      resource: adoption.resource.name,
-    })
-    if (fingerprint === adoption.fingerprint) return Promise.resolve(true)
-    const attempt = appendLoadedOf({
-      ctx: this.args.ctx,
-      trace: this.args.trace,
-      resource: adoption.resource,
-      value: adoption.value,
-      fingerprint: adoption.fingerprint,
-    }).finally(() => {
-      if (this.adoptions.get(key) === attempt) this.adoptions.delete(key)
-    })
-    this.adoptions.set(key, attempt)
-    return attempt.then(() => true).catch(() => false)
+    return this.adoptions.adopt(adoption)
   }
 
   async settled(): Promise<void> {
@@ -158,7 +140,7 @@ export class ResourceSync {
     }
     if (!hello.restart && !this.retryOnReady) return
     this.retryOnReady = false
-    this.refreshInBackground()
+    void this.refreshStart(EResourceRefresh.Reconnect)
   }
 
   private retryRound(): void {
@@ -168,10 +150,10 @@ export class ResourceSync {
     this.retryQueued = false
     if (!restarted && !(hello && this.retryOnReady)) return
     this.retryOnReady = false
-    this.refreshInBackground()
+    void this.refreshStart(EResourceRefresh.Reconnect)
   }
 
-  private refreshStart(): Promise<void> {
+  private refreshStart(reason?: EResourceRefresh): Promise<void> {
     const running = this.refreshing
     if (running !== undefined) return running
     let planned: () => void = () => undefined
@@ -179,20 +161,25 @@ export class ResourceSync {
       planned = resolve
     })
     this.planned = decided
-    const attempt = refresh({
-      ctx: this.args.ctx,
-      resources: this.args.resources,
-      projectDirectory: this.args.directory(),
+    const attempt = refreshSpanOf({
       trace: this.args.trace,
-      shared: this.args.shared,
-      adopt: (adoption) => this.adoptOf(adoption),
-      loadingOf: (resource) => this.backgroundLoads.has(resource),
-      onBackground: (background) => this.trackBackground(background),
-      onLoad: (load) => this.trackRefreshLoad(load),
-      onPlanned: planned,
-      onUnreached: () => {
-        this.retryOnReady = true
-      },
+      reason,
+      work: () =>
+        refresh({
+          ctx: this.args.ctx,
+          resources: this.args.resources,
+          projectDirectory: this.args.directory(),
+          trace: this.args.trace,
+          shared: this.args.shared,
+          adopt: (adoption) => this.adoptOf(adoption),
+          loadingOf: (resource) => this.backgroundLoads.has(resource),
+          onBackground: (background) => this.trackBackground(background),
+          onLoad: (load) => this.trackRefreshLoad(load),
+          onPlanned: planned,
+          onUnreached: () => {
+            this.retryOnReady = true
+          },
+        }),
     })
       .catch((failure: unknown) => {
         this.args.ctx.log(`plugin resources could not refresh: ${messageOf(failure)}`)

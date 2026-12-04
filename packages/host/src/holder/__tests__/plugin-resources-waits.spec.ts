@@ -281,8 +281,8 @@ describe('the turn times what it waits for on plugin resources', () => {
       { resource: 'mcp-tools', phase: 'missing' },
       { resource: 'skills', phase: 'missing' },
     ])
-    expect(trace.named(ESpan.ResourceLoad).every((span) => span.parent?.name === ESpan.Turn)).toBe(
-      true,
-    )
+    expect(
+      trace.named(ESpan.ResourceLoad).every((span) => span.parent?.name === ESpan.ResourceRefresh),
+    ).toBe(true)
   }, 10_000)
 })
