@@ -89,6 +89,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   for it. Its optional `beforeAnnotators` shapes the messages the tool will not send before the
   annotators place cache breakpoints, so the breakpoints land on the tail that survives.
 - `TurnDeps.onceLedger`: an `OnceLedger` runs one keyed decision once, so a retry does not repeat it.
+- A used-up credential is not retried as it is: the step asks `ModelPort.failover` for another account of the same provider and kind and runs the step again, once per account.
 
 ### Take in an input
 

@@ -1,10 +1,12 @@
 import {
   DEFAULT_RETRY_POLICY,
+  EFailover,
   EProviderFailureKind,
   EProviderFailureScope,
   EProviderRetry,
   planRetry,
   retryReasonOf,
+  rotatesOn,
   type Assembled,
   type ChunkFilter,
   type ModelPort,
@@ -160,6 +162,7 @@ export async function takeModelStepWithRetry(args: {
     let attempts = 0
     let gaveUp = false
     let assembled = args.assembled
+    const tried = new Set<string>()
     const ledger = args.retry?.ledger
 
     if (ledger !== undefined) {
@@ -214,6 +217,21 @@ export async function takeModelStepWithRetry(args: {
         return { ok: false, message: attempt.message, cause: attempt.cause }
       }
 
+      const stoppedByPrepare = async (): Promise<SteppedTurn | undefined> => {
+        if (args.prepare === undefined) return undefined
+        try {
+          args.signal.throwIfAborted()
+          const prepared = await args.prepare()
+          if (!prepared.ok) return { ok: false, ...preparedFailureMessage(prepared) }
+          assembled = prepared.assembled
+          return undefined
+        } catch (error) {
+          throwIfHandoff(args.signal)
+          if (args.signal.aborted) return settled()
+          return { ok: false, message: messageOf(error), cause: error }
+        }
+      }
+
       throwIfHandoff(args.signal)
       throwIfPaused(args.pause)
       if (args.signal.aborted) return settled()
@@ -241,6 +259,23 @@ export async function takeModelStepWithRetry(args: {
       const decision = planRetry({ failure, attempts, policy, jitter: jitter(), nowMs })
 
       if (!decision.retry) {
+        const rotation = rotatesOn(failure)
+          ? await args.model.failover?.({ failure, tried: [...tried] })
+          : undefined
+        if (rotation?.type === EFailover.Switched && !tried.has(rotation.left)) {
+          tried.add(rotation.left)
+          args.retry?.log?.({
+            attempt: attempts,
+            maxAttempts: policy.maxAttempts,
+            reason: retryReasonOf(failure) ?? 'non-retryable',
+            willRetry: true,
+            error: attempt.cause,
+          })
+          attempts = 0
+          const halted = await stoppedByPrepare()
+          if (halted !== undefined) return halted
+          continue
+        }
         const mayConsult = !gaveUp && asksToGiveUp(failure, attempts >= policy.maxAttempts)
         if (mayConsult) gaveUp = true
         const consulted = mayConsult && failover?.() === true
@@ -294,18 +329,8 @@ export async function takeModelStepWithRetry(args: {
       throwIfPaused(args.pause)
       if (args.signal.aborted) return settled()
 
-      if (args.prepare !== undefined) {
-        try {
-          args.signal.throwIfAborted()
-          const prepared = await args.prepare()
-          if (!prepared.ok) return { ok: false, ...preparedFailureMessage(prepared) }
-          assembled = prepared.assembled
-        } catch (error) {
-          throwIfHandoff(args.signal)
-          if (args.signal.aborted) return settled()
-          return { ok: false, message: messageOf(error), cause: error }
-        }
-      }
+      const halted = await stoppedByPrepare()
+      if (halted !== undefined) return halted
     }
   } finally {
     stopWatching?.()

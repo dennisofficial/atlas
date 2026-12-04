@@ -1,15 +1,21 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { MockLanguageModelV4 } from 'ai/test'
 import {
   EAuthKind,
   EEffort,
+  EFailover,
   EImageTier,
+  EProviderFailureKind,
+  EProviderFailureScope,
+  EProviderRetry,
+  toAccountId,
   toEventId,
   type Assembled,
   type ModelCard,
   type ModelStepResult,
+  type NormalizedProviderFailure,
 } from '@dltech/atlas-core'
 
 import type { ModelConfig } from '../../config/agent-host-config'
@@ -257,5 +263,90 @@ describe('LiveModelPort', () => {
     await port.step(stepArgs)
     expect(issued).toEqual(['conn-1', 'conn-2'])
     expect(answers).toEqual(['token-conn-1', 'token-conn-2'])
+  })
+})
+
+const quotaFailure: NormalizedProviderFailure = {
+  kind: EProviderFailureKind.Quota,
+  scope: EProviderFailureScope.Credential,
+  retry: EProviderRetry.Never,
+  message: 'usage limit reached',
+}
+
+describe('LiveModelPort on a used-up account', () => {
+  it('moves the active account and answers from the account it moved to', async () => {
+    const builds: string[] = []
+    const asked: { provider: string; fromAccountId: string; tried: readonly string[] }[] = []
+    let current: ModelConfig = configured({ accountId: 'acct-1' })
+    const port = new LiveModelPort({
+      initial: resolvedOf(current),
+      read: async () => resolvedOf(current),
+      build: (next) => innerFor({ config: next.config, answer: labelOf(next.config), builds }),
+      rotate: async (args) => {
+        asked.push(args)
+        current = configured({ accountId: 'acct-2' })
+        return 'acct-2'
+      },
+    })
+    await port.step(stepArgs)
+
+    const result = await port.failover({ failure: quotaFailure, tried: [] })
+
+    expect(result).toEqual({ type: EFailover.Switched, left: toAccountId('acct-1') })
+    expect(asked).toEqual([{ provider: 'anthropic', fromAccountId: 'acct-1', tried: [] }])
+    expect(textOf(await port.step(stepArgs))).toBe('acct-2')
+    expect(builds).toEqual(['acct-1', 'acct-2'])
+  })
+
+  it('answers no switch when no account is left', async () => {
+    const port = new LiveModelPort({
+      initial: resolvedOf(configured()),
+      read: async () => resolvedOf(configured()),
+      build: (next) => innerFor({ config: next.config, answer: 'kept', builds: [] }),
+      rotate: async () => undefined,
+    })
+
+    expect(await port.failover({ failure: quotaFailure, tried: ['acct-1'] })).toEqual({
+      type: EFailover.None,
+    })
+  })
+
+  it('leaves a rate limit on the same account', async () => {
+    const rotate = mock(async () => 'acct-2')
+    const port = new LiveModelPort({
+      initial: resolvedOf(configured()),
+      read: async () => resolvedOf(configured()),
+      build: (next) => innerFor({ config: next.config, answer: 'kept', builds: [] }),
+      rotate,
+    })
+
+    const result = await port.failover({
+      failure: { ...quotaFailure, kind: EProviderFailureKind.RateLimited },
+      tried: [],
+    })
+
+    expect(result).toEqual({ type: EFailover.None })
+    expect(rotate).not.toHaveBeenCalled()
+  })
+
+  it('answers no switch when the port holds no rotation, and when the model is unconfigured', async () => {
+    const fixed = new LiveModelPort({
+      initial: resolvedOf(configured()),
+      read: async () => resolvedOf(configured()),
+      build: (next) => innerFor({ config: next.config, answer: 'kept', builds: [] }),
+    })
+    const unconfigured = new LiveModelPort({
+      initial: resolvedOf({ configured: false, gap: 'no model account' }),
+      read: async () => resolvedOf({ configured: false, gap: 'no model account' }),
+      build: () => innerFor({ config: configured(), answer: 'kept', builds: [] }),
+      rotate: async () => 'acct-2',
+    })
+
+    expect(await fixed.failover({ failure: quotaFailure, tried: [] })).toEqual({
+      type: EFailover.None,
+    })
+    expect(await unconfigured.failover({ failure: quotaFailure, tried: [] })).toEqual({
+      type: EFailover.None,
+    })
   })
 })

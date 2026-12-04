@@ -25,7 +25,8 @@ export type ModelStepResult = {
   ranFast?: true
 }
 
-import type { EAuthKind } from '../credentials/account'
+import type { AccountId, EAuthKind } from '../credentials/account'
+import type { NormalizedProviderFailure } from '../models/provider-failure'
 
 export type ModelTraits = {
   imageTier?: EImageTier | undefined
@@ -46,10 +47,26 @@ export const contextWindowOf = (model: { traits?: () => ModelTraits }): number =
 export const costOf = (model: { traits?: () => ModelTraits }): ModelCost | undefined =>
   model.traits?.().cost
 
+export enum EFailover {
+  Switched = 'switched',
+  None = 'none',
+}
+
+export type FailoverResult =
+  | { type: EFailover.Switched; left: AccountId }
+  | { type: EFailover.None }
+
+export type FailoverArgs = {
+  failure: NormalizedProviderFailure
+  tried: readonly string[]
+}
+
 export abstract class ModelPort {
   abstract readonly identity: ProviderIdentity
 
   traits?(): ModelTraits
+
+  failover?(args: FailoverArgs): Promise<FailoverResult>
 
   abstract step(args: {
     assembled: Assembled

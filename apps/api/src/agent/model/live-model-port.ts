@@ -1,6 +1,11 @@
 import { ESpan, spanWith, type SpanHandle, type TracePort } from '@dltech/atlas-observability'
 import {
+  EFailover,
   ModelPort,
+  rotatesOn,
+  toAccountId,
+  type FailoverArgs,
+  type FailoverResult,
   type ModelStepResult,
   type ModelTraits,
   type ProviderIdentity,
@@ -9,6 +14,7 @@ import {
 
 import type { ModelConfig } from '../config/agent-host-config'
 import type { ResolvedRoleModel } from '../config/model-config'
+import type { AccountRotation } from './account-rotation'
 import type { AiSdkModelPort } from './ai-sdk-model-port'
 
 const configKeyOf = (config: ModelConfig): string =>
@@ -49,12 +55,14 @@ const withinTimeout = <T>(args: {
 export class LiveModelPort extends ModelPort {
   private inner: AiSdkModelPort
   private key: string
+  private current: ResolvedRoleModel
 
   constructor(
     private readonly args: {
       initial: ResolvedRoleModel
       read: () => Promise<ResolvedRoleModel>
       build: (resolved: ResolvedRoleModel) => AiSdkModelPort
+      rotate?: AccountRotation | undefined
       onReadFailure?: (error: unknown) => void
       onReadTimeout?: (args: { timeoutMs: number }) => void
       readTimeoutMs?: number | undefined
@@ -63,6 +71,7 @@ export class LiveModelPort extends ModelPort {
   ) {
     super()
     this.inner = args.build(args.initial)
+    this.current = args.initial
     this.key = keyOf(args.initial)
   }
 
@@ -77,6 +86,20 @@ export class LiveModelPort extends ModelPort {
   async step(args: Parameters<ModelPort['step']>[0]): Promise<ModelStepResult> {
     await this.refresh()
     return this.inner.step(args)
+  }
+
+  override async failover(args: FailoverArgs): Promise<FailoverResult> {
+    if (!rotatesOn(args.failure)) return { type: EFailover.None }
+    const { config } = this.current
+    if (config.configured !== true || this.args.rotate === undefined)
+      return { type: EFailover.None }
+    const next = await this.args.rotate({
+      provider: config.ref.providerId,
+      fromAccountId: config.accountId,
+      tried: args.tried,
+    })
+    if (next === undefined) return { type: EFailover.None }
+    return { type: EFailover.Switched, left: toAccountId(config.accountId) }
   }
 
   private refresh(): Promise<void> {
@@ -108,6 +131,7 @@ export class LiveModelPort extends ModelPort {
       return
     }
     this.inner = this.args.build(next)
+    this.current = next
     this.key = key
     span.set({
       phase: 'rebuilt',

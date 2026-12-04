@@ -277,6 +277,7 @@ export * from './credentials/credential-availability-policy'
 export * from './credentials/refresh'
 export * from './credentials/provider-loopback'
 export * from './credentials/providers'
+export * from './credentials/rotation'
 export * from './credentials/selection'
 
 export * from './ports/account-store.port'
