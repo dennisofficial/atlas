@@ -72,6 +72,7 @@ const windowOf = async (
   if (base === undefined) return undefined
   const to = saved.cursor?.seq ?? saved.throughSeq
   const cached = await log.readRange({ sessionId, fromSeq: 1, toSeq: to })
+  if (cached.length === 0 && saved.completeFrom <= to) return undefined
   const gap = cached.filter((event) => event.seq > saved.throughSeq)
   const unfolded = gap.filter((event) => event.seq > (saved.foldedThrough ?? 0))
   const visibility = unfolded.reduce(stepVisibility, saved.visibility)
