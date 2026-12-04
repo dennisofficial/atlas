@@ -10,6 +10,8 @@ import {
   terminalReadOutputSchema,
   terminalRenameInputSchema,
   terminalResizeInputSchema,
+  terminalTicketInputSchema,
+  terminalTicketOutputSchema,
   terminalWriteInputSchema,
   type TerminalListInput,
   type TerminalListOutput,
@@ -20,6 +22,8 @@ import {
   type TerminalReadOutput,
   type TerminalRenameInput,
   type TerminalResizeInput,
+  type TerminalTicketInput,
+  type TerminalTicketOutput,
   type TerminalWriteInput,
 } from '@dltech/atlas-protocol'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
@@ -46,6 +50,15 @@ export class TerminalRouter {
   open(@Input() input: TerminalOpenInput, @Ctx() ctx: SessionTrpcCtx): Promise<TerminalOpenOutput> {
     this.refuseBatched(ctx)
     return this.terminals.open({ userId: ctx.auth.userId, ...input })
+  }
+
+  @Mutation({ input: terminalTicketInputSchema, output: terminalTicketOutputSchema })
+  ticket(
+    @Input() input: TerminalTicketInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<TerminalTicketOutput> {
+    this.refuseBatched(ctx)
+    return this.terminals.ticket({ userId: ctx.auth.userId, sessionId: input.sessionId })
   }
 
   @Mutation({ input: terminalRenameInputSchema, output: terminalMutationOutputSchema })

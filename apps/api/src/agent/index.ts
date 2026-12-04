@@ -51,6 +51,13 @@ export type {
   UsageAccounts,
   UsageSessionOwner,
 } from './usage/usage-accounts'
+export {
+  TERMINAL_TICKETS,
+  terminalTicketsOf,
+  type TerminalTicket,
+  type TerminalTicketRequest,
+  type TerminalTickets,
+} from './terminal-tickets'
 export { podResizerOf, type SandboxResizer } from '@dltech/atlas-pods/sandbox/sandbox-resizer'
 export { podOpsOf, type PodOps } from './host/pod-ops'
 export type { ArtifactsPort, PodArtifactSource } from './control/artifacts-port'

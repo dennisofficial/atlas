@@ -185,6 +185,39 @@ describe('preview reconciler', () => {
     expect(row?.lastError).toBeNull()
   })
 
+  it('serializes two reconciles of one pod so neither ingress write sees a stale route list', async () => {
+    const tunnel = await seedTunnel({
+      podSessionId: 'pod-1',
+      tunnelId: 'tun-1',
+      sealed: 'enc:tok-1',
+    })
+    await seedRoute({
+      previewTunnelId: tunnel.id,
+      port: 3000,
+      hostname: '3000-label00001.byatlas.dev',
+    })
+    let release = (): void => undefined
+    let entered = (): void => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const started = new Promise<void>((resolve) => (entered = resolve))
+    cloudflare.putIngress.mockImplementationOnce(async () => {
+      entered()
+      await held
+    })
+
+    const first = reconcilePreviewTunnel(deps(), { podSessionId: 'pod-1' })
+    const second = reconcilePreviewTunnel(deps(), { podSessionId: 'pod-1' })
+    try {
+      await started
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(cloudflare.putIngress).toHaveBeenCalledTimes(1)
+    } finally {
+      release()
+    }
+    await Promise.all([first, second])
+    expect(cloudflare.putIngress).toHaveBeenCalledTimes(2)
+  })
+
   it('recreates a tunnel deleted out of band and seals the new token', async () => {
     await seedTunnel({ podSessionId: 'pod-1', tunnelId: 'tun-gone', sealed: 'enc:old' })
     cloudflare.ensureTunnel.mockResolvedValueOnce({ id: 'tun-new', token: 'tok-new' })

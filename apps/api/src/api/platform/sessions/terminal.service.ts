@@ -14,8 +14,9 @@ import {
   type TerminalOpenOutput,
   type TerminalReadOutput,
   type TerminalRow,
+  type TerminalTicketOutput,
 } from '@dltech/atlas-protocol'
-import { POD_OPS, type PodOps } from '../../../agent'
+import { POD_OPS, TERMINAL_TICKETS, type PodOps, type TerminalTickets } from '../../../agent'
 import { PodNotReadyError, reachablePodOutcome } from './pod-errors'
 import { SessionsService } from './sessions.service'
 
@@ -45,6 +46,7 @@ export class TerminalService {
     @Inject(ControlPlane) private readonly plane: ControlPlane,
     @Inject(SessionsService) private readonly sessions: SessionsService,
     @Optional() @Inject(POD_OPS) private readonly ops: PodOps | null = null,
+    @Optional() @Inject(TERMINAL_TICKETS) private readonly tickets: TerminalTickets | null = null,
   ) {}
 
   private async requireSession(args: { userId: string; sessionId: string }): Promise<void> {
@@ -139,6 +141,12 @@ export class TerminalService {
     const opened = result as OpenResult
     await this.plane.markTerminalOpen({ sessionId: args.sessionId, terminalId })
     return { state: 'open', terminalId: opened.value.terminalId, pid: opened.value.pid }
+  }
+
+  async ticket(args: { userId: string; sessionId: string }): Promise<TerminalTicketOutput> {
+    const row = await this.sessions.requireOwnedSession(args)
+    if (this.tickets === null) throw new ServiceUnavailableException('pod access is not running')
+    return await this.tickets.issue({ row, userId: args.userId })
   }
 
   async rename(args: {

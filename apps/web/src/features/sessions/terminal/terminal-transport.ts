@@ -1,21 +1,22 @@
 import {
   terminalStreamFrameSchema,
-  type TerminalListInput,
-  type TerminalListOutput,
-  type TerminalMutationOutput,
-  type TerminalOpenInput,
   type TerminalOpenOutput,
-  type TerminalReadInput,
   type TerminalReadOutput,
-  type TerminalRenameInput,
-  type TerminalResizeInput,
   type TerminalRow,
   type TerminalStreamAttachInput,
-  type TerminalWriteInput,
 } from '@dltech/atlas-protocol'
 import { ETerminalConnection } from '@dltech/atlas-ui/ai/terminal-states'
 
+import type { TerminalApi } from './terminal-api'
+import { bytesOf } from './terminal-bytes'
 import { ETerminalOp, type TerminalProblem } from './terminal-model'
+import {
+  createTerminalSocketStream,
+  type TerminalSocketArgs,
+  type TerminalSocketStream,
+} from './terminal-socket'
+
+export type { TerminalApi } from './terminal-api'
 
 export type TerminalCursor = { terminalId: string; offset: number }
 
@@ -27,21 +28,12 @@ export type TerminalStreamHandlers = {
   onComplete: () => void
 }
 
-export type TerminalApi = {
-  list: (input: TerminalListInput) => Promise<TerminalListOutput>
-  open: (input: TerminalOpenInput) => Promise<TerminalOpenOutput>
-  rename: (input: TerminalRenameInput) => Promise<TerminalMutationOutput>
-  write: (input: TerminalWriteInput) => Promise<TerminalMutationOutput>
-  resize: (input: TerminalResizeInput) => Promise<TerminalMutationOutput>
-  close: (input: { sessionId: string; terminalId: string }) => Promise<TerminalMutationOutput>
-  read: (input: TerminalReadInput) => Promise<TerminalReadOutput>
-}
-
 export type TerminalStreamClose = 'asleep' | 'restarted' | 'detached'
 
 export type TerminalTransportArgs = {
   sessionId: string
   api: TerminalApi
+  socket?: TerminalSocketArgs | undefined
   subscribe: (
     input: TerminalStreamAttachInput,
     handlers: TerminalStreamHandlers,
@@ -69,12 +61,7 @@ export type TerminalTransport = {
   dispose: () => void
 }
 
-export function bytesOf(base64: string): Uint8Array {
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
-  return bytes
-}
+export { bytesOf } from './terminal-bytes'
 
 const isFrameStream = (value: unknown): value is AsyncIterable<unknown> =>
   typeof (value as { [Symbol.asyncIterator]?: unknown } | null)?.[Symbol.asyncIterator] ===
@@ -143,6 +130,11 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
   }
 
   const catchUp = async (terminalId: string): Promise<void> => {
+    const lane = socketStream
+    if (lane?.ready() === true) {
+      await lane.read(terminalId, cursorOf(terminalId)).catch(() => undefined)
+      return
+    }
     const offset = cursorOf(terminalId)
     const result = await api.read({ sessionId, terminalId, offset })
     if (disposed) return
@@ -202,6 +194,47 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
     })()
   }
 
+  const openStream = (cursors: readonly TerminalCursor[]): void => {
+    const opened = Symbol('terminal-stream')
+    token = opened
+    const stillCurrent = (): boolean => token === opened && !disposed
+    subscription = args.subscribe(
+      { sessionId, cursors: cursors.map((cursor) => ({ ...cursor })) },
+      {
+        onData: (value) => (isFrameStream(value) ? pump(value) : handleValue(value)),
+        onError: (failure) => {
+          if (stillCurrent()) dropStream(failure)
+        },
+        onComplete: () => {
+          if (stillCurrent()) dropStream()
+        },
+      },
+    )
+  }
+
+  const socketStream: TerminalSocketStream | undefined =
+    args.socket === undefined
+      ? undefined
+      : createTerminalSocketStream({
+          sessionId,
+          socket: args.socket,
+          onOpen: () => {
+            args.onProblem(undefined)
+            args.onLink(ETerminalConnection.Connected)
+          },
+          onClose: () => {
+            if (!disposed) dropStream()
+          },
+          onFallback: (cursors) => openStream(cursors),
+          onOutput: args.onOutput,
+          onExit: args.onExit,
+          onLink: args.onLink,
+          onClosed: args.onClosed,
+          cursorOf,
+          advance,
+          decode: bytesOf,
+        })
+
   return {
     list: async () => (await api.list({ sessionId })).terminals,
     open: async (open) => {
@@ -220,43 +253,38 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
       return opened
     },
     write: (terminalId, data) => {
+      if (socketStream?.send({ t: 'input', terminalId, data }) === true) return
       buffered.set(terminalId, (buffered.get(terminalId) ?? '') + data)
       flush(terminalId)
     },
-    resize: (terminalId, cols, rows) =>
-      enqueue(ETerminalOp.Resize, () => api.resize({ sessionId, terminalId, cols, rows })),
+    resize: (terminalId, cols, rows) => {
+      if (socketStream?.send({ t: 'resize', terminalId, cols, rows }) === true) return
+      enqueue(ETerminalOp.Resize, () => api.resize({ sessionId, terminalId, cols, rows }))
+    },
     close: async (terminalId) => {
       await api.close({ sessionId, terminalId })
     },
     rename: async (terminalId, name) => {
       await api.rename({ sessionId, terminalId, name })
     },
-    read: (terminalId, offset) => api.read({ sessionId, terminalId, offset }),
+    read: (terminalId, offset) =>
+      socketStream?.ready() === true
+        ? socketStream.read(terminalId, offset)
+        : api.read({ sessionId, terminalId, offset }),
     reconnect: (cursors) => {
       for (const cursor of cursors) offsets.set(cursor.terminalId, cursor.offset)
       closeSubscription()
+      socketStream?.close()
       if (disposed) return
       args.onLink(ETerminalConnection.Connecting)
-      const opened = Symbol('terminal-stream')
-      token = opened
-      const stillCurrent = (): boolean => token === opened && !disposed
-      subscription = args.subscribe(
-        { sessionId, cursors: cursors.map((cursor) => ({ ...cursor })) },
-        {
-          onData: (value) => (isFrameStream(value) ? pump(value) : handleValue(value)),
-          onError: (failure) => {
-            if (stillCurrent()) dropStream(failure)
-          },
-          onComplete: () => {
-            if (stillCurrent()) dropStream()
-          },
-        },
-      )
+      if (socketStream === undefined) openStream(cursors)
+      else socketStream.connect(cursors)
     },
     dispose: () => {
       disposed = true
       buffered.clear()
       closeSubscription()
+      socketStream?.close()
     },
   }
 }

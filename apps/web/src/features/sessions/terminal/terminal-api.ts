@@ -1,14 +1,35 @@
-import type { TerminalStreamAttachInput } from '@dltech/atlas-protocol'
+import type {
+  TerminalListInput,
+  TerminalListOutput,
+  TerminalMutationOutput,
+  TerminalOpenInput,
+  TerminalOpenOutput,
+  TerminalReadInput,
+  TerminalReadOutput,
+  TerminalRenameInput,
+  TerminalResizeInput,
+  TerminalStreamAttachInput,
+  TerminalWriteInput,
+} from '@dltech/atlas-protocol'
 
 import { api } from '@/lib/api-client'
 
 import {
   createTerminalTransport,
-  type TerminalApi,
   type TerminalStreamHandlers,
   type TerminalTransport,
   type TerminalTransportArgs,
 } from './terminal-transport'
+
+export type TerminalApi = {
+  list: (input: TerminalListInput) => Promise<TerminalListOutput>
+  open: (input: TerminalOpenInput) => Promise<TerminalOpenOutput>
+  rename: (input: TerminalRenameInput) => Promise<TerminalMutationOutput>
+  write: (input: TerminalWriteInput) => Promise<TerminalMutationOutput>
+  resize: (input: TerminalResizeInput) => Promise<TerminalMutationOutput>
+  close: (input: { sessionId: string; terminalId: string }) => Promise<TerminalMutationOutput>
+  read: (input: TerminalReadInput) => Promise<TerminalReadOutput>
+}
 
 const webTerminalApi: TerminalApi = {
   list: (input) => api.terminal.list.query(input),
@@ -25,9 +46,18 @@ const subscribe = (
   handlers: TerminalStreamHandlers,
 ): { unsubscribe: () => void } => api.terminalStream.attach.subscribe(input, handlers)
 
+const terminalSocket = {
+  ticket: (input: { sessionId: string }) => api.terminal.ticket.mutate(input),
+}
+
 export type TerminalTransportOf = (
-  args: Omit<TerminalTransportArgs, 'api' | 'subscribe'>,
+  args: Omit<TerminalTransportArgs, 'api' | 'subscribe' | 'socket'>,
 ) => TerminalTransport
 
 export const terminalTransport: TerminalTransportOf = (args) =>
-  createTerminalTransport({ ...args, api: webTerminalApi, subscribe })
+  createTerminalTransport({
+    ...args,
+    api: webTerminalApi,
+    socket: terminalSocket,
+    subscribe,
+  })

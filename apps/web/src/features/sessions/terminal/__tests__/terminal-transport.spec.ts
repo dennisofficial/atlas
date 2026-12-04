@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
-import type { TerminalStreamAttachInput } from '@dltech/atlas-protocol'
+import type { TerminalStreamAttachInput, TerminalTicketOutput } from '@dltech/atlas-protocol'
 import { ETerminalConnection } from '@dltech/atlas-ui/ai/terminal-states'
 
 import { ETerminalOp, type TerminalProblem } from '../terminal-model'
+import type { TerminalSocketLike } from '../terminal-socket'
 import {
   createTerminalTransport,
   type TerminalApi,
@@ -17,6 +18,50 @@ type Failures = { open?: Error; write?: Error; resize?: Error }
 type Options = Failures & {
   read?: { offset: number; data: string; totalBytes: number }
   writeGate?: Promise<void>
+  ticket?: (input: { sessionId: string }) => Promise<TerminalTicketOutput>
+}
+
+const issuedTicket = (over: Partial<TerminalTicketOutput> = {}): TerminalTicketOutput => ({
+  url: 'wss://47301-label.byatlas.dev',
+  ticket: 'tt1.payload.signature',
+  expiresAt: 1_800_000_000_000,
+  sessionId: 'pod-1',
+  ...over,
+})
+
+type FakeSocket = TerminalSocketLike & {
+  url: string
+  sent: unknown[]
+  open: () => void
+  receive: (frame: unknown) => void
+  shutdown: () => void
+}
+
+const fakeSocketOf = (url: string): FakeSocket => {
+  const listeners = {
+    open: [] as (() => void)[],
+    message: [] as ((data: string) => void)[],
+    close: [] as (() => void)[],
+  }
+  const socket: FakeSocket = {
+    url,
+    sent: [],
+    send: (data) => socket.sent.push(JSON.parse(data)),
+    close: () => undefined,
+    onOpen: (listener) => listeners.open.push(listener),
+    onMessage: (listener) => listeners.message.push(listener),
+    onClose: (listener) => listeners.close.push(listener),
+    open: () => {
+      for (const listener of listeners.open) listener()
+    },
+    receive: (frame) => {
+      for (const listener of listeners.message) listener(JSON.stringify(frame))
+    },
+    shutdown: () => {
+      for (const listener of listeners.close) listener()
+    },
+  }
+  return socket
 }
 
 type Harness = {
@@ -30,6 +75,9 @@ type Harness = {
   links: ETerminalConnection[]
   problems: (TerminalProblem | undefined)[]
   writes: string[]
+  closes: string[]
+  sockets: FakeSocket[]
+  tickets: () => number
 }
 
 function harness(options: Options = {}) {
@@ -38,6 +86,9 @@ function harness(options: Options = {}) {
   const links: ETerminalConnection[] = []
   const problems: (TerminalProblem | undefined)[] = []
   const writes: string[] = []
+  const closes: string[] = []
+  const sockets: FakeSocket[] = []
+  let tickets = 0
   let attachInput: TerminalStreamAttachInput | undefined
   let handlers: TerminalStreamHandlers | undefined
   let closed = 0
@@ -79,6 +130,21 @@ function harness(options: Options = {}) {
   const transport = createTerminalTransport({
     sessionId: 'ses-1',
     api,
+    ...(options.ticket === undefined
+      ? {}
+      : {
+          socket: {
+            ticket: (input: { sessionId: string }) => {
+              tickets += 1
+              return options.ticket?.(input) ?? Promise.resolve(issuedTicket())
+            },
+            socketOf: (url: string) => {
+              const socket = fakeSocketOf(url)
+              sockets.push(socket)
+              return socket
+            },
+          },
+        }),
     subscribe: (input, listen) => {
       attachInput = input
       handlers = listen
@@ -91,7 +157,7 @@ function harness(options: Options = {}) {
         text: Buffer.from(frame.data).toString('utf8'),
       }),
     onExit: () => undefined,
-    onClosed: () => undefined,
+    onClosed: (reason) => closes.push(reason),
     onLink: (state) => links.push(state),
     onProblem: (problem) => problems.push(problem),
   })
@@ -109,6 +175,9 @@ function harness(options: Options = {}) {
     links,
     problems,
     writes,
+    closes,
+    sockets,
+    tickets: () => tickets,
   }
 }
 
@@ -241,5 +310,131 @@ describe('terminal transport', () => {
     test.transport.dispose()
     test.send({ type: 'output', terminalId: 't1', offset: 0, data: encoded('hi') })
     expect(test.outputs).toEqual([])
+  })
+})
+
+describe('terminal transport on the socket lane', () => {
+  const connected = async (test: ReturnType<typeof harness>): Promise<FakeSocket | undefined> => {
+    await tick()
+    test.sockets[0]?.open()
+    return test.sockets[0]
+  }
+
+  it('sends keystrokes straight down the socket without waiting on a write', async () => {
+    let release = (): void => undefined
+    const writeGate = new Promise<void>((resolve) => (release = resolve))
+    const test = harness({ writeGate, ticket: async () => issuedTicket() })
+    await connected(test)
+    test.transport.write('t1', 'a')
+    test.transport.write('t1', 'b')
+    expect(test.writes).toEqual([])
+    expect(test.sockets[0]?.sent).toEqual([
+      {
+        t: 'attach',
+        v: 1,
+        ticket: 'tt1.payload.signature',
+        cursors: [{ terminalId: 't1', offset: 0 }],
+      },
+      { t: 'input', terminalId: 't1', data: 'a' },
+      { t: 'input', terminalId: 't1', data: 'b' },
+    ])
+    release()
+  })
+
+  it('does not serialize two terminals behind one queue', async () => {
+    const test = harness({ ticket: async () => issuedTicket() })
+    await connected(test)
+    test.transport.write('t1', 'a')
+    test.transport.write('t2', 'b')
+    expect(test.sockets[0]?.sent.slice(1)).toEqual([
+      { t: 'input', terminalId: 't1', data: 'a' },
+      { t: 'input', terminalId: 't2', data: 'b' },
+    ])
+  })
+
+  it('mints a fresh ticket and attaches with the current cursors when it reconnects', async () => {
+    const test = harness({ ticket: async () => issuedTicket() })
+    await connected(test)
+    test.transport.reconnect([{ terminalId: 't1', offset: 12 }])
+    await tick()
+    expect(test.tickets()).toBe(2)
+    expect(test.sockets).toHaveLength(2)
+    const second = test.sockets[1]
+    second?.open()
+    expect(second?.sent).toEqual([
+      {
+        t: 'attach',
+        v: 1,
+        ticket: 'tt1.payload.signature',
+        cursors: [{ terminalId: 't1', offset: 12 }],
+      },
+    ])
+  })
+
+  it('falls back to the api and stream lanes when the ticket fails', async () => {
+    const test = harness({ ticket: async () => Promise.reject(new Error('tunnel down')) })
+    await tick()
+    expect(test.attach()).toEqual({
+      sessionId: 'ses-1',
+      cursors: [{ terminalId: 't1', offset: 0 }],
+    })
+    test.transport.write('t1', 'x')
+    await tick()
+    expect(test.writes).toEqual(['x'])
+  })
+
+  it('maps output, gap, read, lost and closed frames onto the stream callbacks', async () => {
+    const test = harness({ ticket: async () => issuedTicket() })
+    const socket = await connected(test)
+    socket?.receive({ t: 'ready', sessionId: 'pod-1', terminals: [] })
+    expect(test.links.at(-1)).toBe(ETerminalConnection.Connected)
+    socket?.receive({ t: 'output', terminalId: 't1', offset: 0, data: encoded('hi') })
+    expect(test.outputs).toEqual([{ terminalId: 't1', offset: 0, text: 'hi' }])
+
+    socket?.receive({ t: 'gap', terminalId: 't1', offset: 2 })
+    expect(socket?.sent.at(-1)).toEqual({ t: 'read', terminalId: 't1', offset: 2, reqId: 'r1' })
+    socket?.receive({
+      t: 'read',
+      terminalId: 't1',
+      reqId: 'r1',
+      offset: 2,
+      data: encoded('yo'),
+      totalBytes: 4,
+      exited: null,
+    })
+    expect(test.outputs.at(-1)).toEqual({ terminalId: 't1', offset: 2, text: 'yo' })
+
+    const reading = test.transport.read('t1', 4)
+    expect(socket?.sent.at(-1)).toEqual({ t: 'read', terminalId: 't1', offset: 4, reqId: 'r2' })
+    socket?.receive({
+      t: 'read',
+      terminalId: 't1',
+      reqId: 'r2',
+      offset: 4,
+      data: encoded('!'),
+      totalBytes: 5,
+      exited: null,
+    })
+    await expect(reading).resolves.toEqual({
+      offset: 4,
+      data: encoded('!'),
+      totalBytes: 5,
+      exited: null,
+    })
+
+    socket?.receive({ t: 'lost', terminalId: 't1' })
+    expect(test.closes.at(-1)).toBe('asleep')
+    expect(test.links.at(-1)).toBe(ETerminalConnection.Disconnected)
+  })
+
+  it('drops to the retry lane when the socket closes', async () => {
+    const test = harness({ ticket: async () => issuedTicket() })
+    const socket = await connected(test)
+    socket?.shutdown()
+    expect(test.links.at(-1)).toBe(ETerminalConnection.Paused)
+    expect(test.problems.at(-1)).toEqual({
+      op: ETerminalOp.Stream,
+      message: "couldn't reach the session — retrying",
+    })
   })
 })

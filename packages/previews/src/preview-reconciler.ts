@@ -1,18 +1,23 @@
 import { type Db, type Row } from '@dltech/atlas-db'
 import { type CloudflareTunnelClient } from './cloudflare-tunnel.client'
 import { EPreviewTunnelState } from './preview-state'
-import {
-  type PreviewSecretCipher,
-  dnsTargetOf,
-  lockPreviews,
-  messageOf,
-  tunnelNameOf,
-} from './preview-rows'
+import { type PreviewSecretCipher, dnsTargetOf, lockPreviews, messageOf } from './preview-rows'
 import { EPreviewSeal, sealPreviewTunnel } from './preview-seal'
+import {
+  previewPodsNeedingWork,
+  sweepPreviewOrphans,
+  type PreviewOrphanSummary,
+} from './preview-sweep'
+
+export {
+  previewPodsNeedingWork,
+  sweepPreviewOrphans,
+  type PreviewOrphanSummary,
+} from './preview-sweep'
 
 const DEFAULT_PASS_LIMIT = 200
-const PREVIEW_TUNNEL_PREFIX = 'atlas-'
-const PREVIEW_LABEL_PATTERN = /^\d+-[0-9a-z]{10}$/
+
+const previewRuns = new Map<string, Promise<void>>()
 
 export type PreviewReconcileDeps = {
   db: Db
@@ -38,39 +43,35 @@ export type PreviewPassSummary = {
   failures: Array<{ podSessionId: string; reason: string }>
 }
 
-export type PreviewOrphanSummary = {
-  dryRun: boolean
-  tunnels: Array<{ id: string; name: string }>
-  dnsRecords: Array<{ id: string; name: string }>
-}
-
 function nowOf(deps: PreviewReconcileDeps): Date {
   return deps.now?.() ?? new Date()
 }
 
-function oldEnough(args: { at: string | undefined; now: Date; graceMs: number }): boolean {
-  if (args.at === undefined) return true
-  const createdAt = Date.parse(args.at)
-  return Number.isNaN(createdAt) || args.now.getTime() - createdAt >= args.graceMs
-}
-
-export async function previewPodsNeedingWork(
-  deps: { db: Db },
-  args: { limit: number },
-): Promise<string[]> {
-  const rows = await deps.db.query(
-    deps.db.raw.sql`SELECT "podSessionId" FROM "public"."PreviewTunnel"
-      WHERE "state" IN (${EPreviewTunnelState.Pending}, ${EPreviewTunnelState.Creating}, ${EPreviewTunnelState.Deleting})
-         OR "syncedAt" IS NULL
-      ORDER BY "updatedAt" ASC
-      LIMIT ${Math.max(1, Math.trunc(args.limit))}`
-      .returnsRow({ podSessionId: 'pg/text@1' })
-      .build(),
-  )
-  return rows.map((row) => row.podSessionId)
-}
-
 export async function reconcilePreviewTunnel(
+  deps: PreviewReconcileDeps,
+  args: { podSessionId: string },
+): Promise<PreviewReconcileOutcome> {
+  return await serialized({
+    podSessionId: args.podSessionId,
+    run: () => reconcilePreviewOnce(deps, args),
+  })
+}
+
+const serialized = async <T>(args: { podSessionId: string; run: () => Promise<T> }): Promise<T> => {
+  const previous = previewRuns.get(args.podSessionId) ?? Promise.resolve()
+  const started = previous.then(args.run, args.run)
+  const settled = started.then(
+    () => undefined,
+    () => undefined,
+  )
+  previewRuns.set(args.podSessionId, settled)
+  void settled.then(() => {
+    if (previewRuns.get(args.podSessionId) === settled) previewRuns.delete(args.podSessionId)
+  })
+  return await started
+}
+
+async function reconcilePreviewOnce(
   deps: PreviewReconcileDeps,
   args: { podSessionId: string },
 ): Promise<PreviewReconcileOutcome> {
@@ -230,39 +231,6 @@ export async function runPreviewPass(
     `preview pass: checked ${summary.checked}, synced ${summary.synced}, deleted ${summary.deleted}, skipped ${summary.skipped}, failed ${summary.failed}`,
   )
   return summary
-}
-
-export async function sweepPreviewOrphans(
-  deps: PreviewReconcileDeps,
-  args: { graceMs: number; dryRun: boolean },
-): Promise<PreviewOrphanSummary> {
-  const now = nowOf(deps)
-  const rows = await deps.db.orm.public.PreviewTunnel.all()
-  const tunnelNames = new Set(rows.map((row) => tunnelNameOf(row.podSessionId)))
-  const routes = await deps.db.orm.public.PreviewRoute.all()
-  const previewHostnames = new Set(routes.map((route) => route.hostname))
-  const summary: PreviewOrphanSummary = { dryRun: args.dryRun, tunnels: [], dnsRecords: [] }
-  for (const tunnel of await deps.cloudflare.listTunnels({ namePrefix: PREVIEW_TUNNEL_PREFIX })) {
-    if (tunnelNames.has(tunnel.name)) continue
-    if (!oldEnough({ at: tunnel.createdAt, now, graceMs: args.graceMs })) continue
-    summary.tunnels.push({ id: tunnel.id, name: tunnel.name })
-    if (!args.dryRun) await deps.cloudflare.deleteTunnel({ tunnelId: tunnel.id })
-  }
-  const records = await deps.cloudflare.listDnsRecords({ nameSuffix: `.${deps.domain}` })
-  for (const record of records) {
-    if (!isPreviewHostname({ hostname: record.name, domain: deps.domain })) continue
-    if (previewHostnames.has(record.name)) continue
-    if (!oldEnough({ at: record.createdAt, now, graceMs: args.graceMs })) continue
-    summary.dnsRecords.push({ id: record.id, name: record.name })
-    if (!args.dryRun) await deps.cloudflare.deleteDnsRecord({ recordId: record.id })
-  }
-  return summary
-}
-
-function isPreviewHostname(args: { hostname: string; domain: string }): boolean {
-  const suffix = `.${args.domain}`
-  if (!args.hostname.endsWith(suffix)) return false
-  return PREVIEW_LABEL_PATTERN.test(args.hostname.slice(0, -suffix.length))
 }
 
 export class PreviewReconciler {

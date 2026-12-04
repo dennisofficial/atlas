@@ -32,6 +32,7 @@ import type { SandboxProvider } from '@dltech/atlas-pods/sandbox/sandbox-provide
 import type { GithubTokenReader } from '../tokens/github-token-reader'
 import type { ModelTokenService } from '../tokens/model-token-service'
 import type { SigningKeyReader } from '../tokens/signing-key-reader'
+import { TERMINAL_TICKETS } from '../terminal-tickets'
 import { UnavailableChangeContentStore } from '../../_lib/changes/change-content.provider'
 import {
   contextContentStoreProvider,
@@ -205,6 +206,7 @@ const podMetricsRelayProvider: Provider = {
     POD_METRICS_BUS,
     POD_METRICS_RELAY,
     TERMINAL_DEMAND,
+    TERMINAL_TICKETS,
     ContextContentStore,
   ],
 })

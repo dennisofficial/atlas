@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'bun:test'
-import type { ControlPlane, ControlTerminalRow } from '@dltech/atlas-control'
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common'
+import type { ControlPlane, ControlSessionRow, ControlTerminalRow } from '@dltech/atlas-control'
 import type { PodCallOutcome } from '@dltech/atlas-host'
 import {
   ECallFailure,
@@ -9,7 +10,7 @@ import {
   type CallOp,
   type CallResult,
 } from '@dltech/atlas-protocol'
-import type { PodOps } from '../../../agent'
+import type { PodOps, TerminalTickets } from '../../../agent'
 import { PodNotReadyError } from './pod-errors'
 import { TerminalService } from './terminal.service'
 import type { SessionsService } from './sessions.service'
@@ -58,12 +59,31 @@ const opsOf = (answer: (op: CallOp) => PodCallOutcome) => ({
 
 const owned = () => ({ requireOwnedSession: vi.fn(async () => undefined) })
 
-const serviceOf = (plane: ReturnType<typeof planeOf>, ops: ReturnType<typeof opsOf>) =>
+const serviceOf = (
+  plane: ReturnType<typeof planeOf>,
+  ops: ReturnType<typeof opsOf>,
+  extra: { sessions?: unknown; tickets?: unknown } = {},
+) =>
   new TerminalService(
     plane as unknown as ControlPlane,
-    owned() as unknown as SessionsService,
+    (extra.sessions ?? owned()) as unknown as SessionsService,
     ops as unknown as PodOps,
+    (extra.tickets ?? null) as TerminalTickets | null,
   )
+
+const sessionRowOf = (over: Partial<ControlSessionRow> = {}): ControlSessionRow =>
+  ({
+    sessionId: 's1',
+    userId: 'u1',
+    mainThreadId: 'th1',
+    podSessionId: 'pod-1',
+    archivedAt: null,
+    deletedAt: null,
+    ...over,
+  }) as unknown as ControlSessionRow
+
+const ticketsOf = (issue: (args: { row: ControlSessionRow; userId: string }) => Promise<unknown>) =>
+  ({ issue: vi.fn(issue) }) as unknown as TerminalTickets & { issue: ReturnType<typeof vi.fn> }
 
 describe('TerminalService', () => {
   it('lists rows without touching the pod', async () => {
@@ -295,5 +315,69 @@ describe('TerminalService', () => {
       .read({ userId: 'u1', sessionId: 's1', terminalId: 't1', offset: 0 })
       .catch(() => undefined)
     expect(plane.revoke).not.toHaveBeenCalled()
+  })
+
+  it('mints a socket ticket for the callers pod session', async () => {
+    const plane = planeOf()
+    const ops = opsOf(() => parked)
+    const row = sessionRowOf()
+    const tickets = ticketsOf(async () => ({
+      url: 'wss://47301-label.byatlas.dev',
+      ticket: 'tt1.payload.signature',
+      expiresAt: 1_800_000_000_000,
+      sessionId: 'pod-1',
+    }))
+    const out = await serviceOf(plane, ops, {
+      sessions: { requireOwnedSession: vi.fn(async () => row) },
+      tickets,
+    }).ticket({ userId: 'u1', sessionId: 's1' })
+    expect(tickets.issue).toHaveBeenCalledWith({ row, userId: 'u1' })
+    expect(out).toEqual({
+      url: 'wss://47301-label.byatlas.dev',
+      ticket: 'tt1.payload.signature',
+      expiresAt: 1_800_000_000_000,
+      sessionId: 'pod-1',
+    })
+  })
+
+  it('refuses a session the caller does not own without touching the pod', async () => {
+    const plane = planeOf()
+    const ops = opsOf(() => parked)
+    const tickets = ticketsOf(async () => ({}) as never)
+    await expect(
+      serviceOf(plane, ops, {
+        sessions: {
+          requireOwnedSession: vi.fn(async () =>
+            Promise.reject(new NotFoundException('session not found')),
+          ),
+        },
+        tickets,
+      }).ticket({ userId: 'u2', sessionId: 's1' }),
+    ).rejects.toBeInstanceOf(NotFoundException)
+    expect(tickets.issue).not.toHaveBeenCalled()
+  })
+
+  it('surfaces a tunnel failure as a retryable service error', async () => {
+    const plane = planeOf()
+    const ops = opsOf(() => parked)
+    const tickets = ticketsOf(async () => {
+      throw new ServiceUnavailableException('the tunnel of this pod is failed')
+    })
+    await expect(
+      serviceOf(plane, ops, {
+        sessions: { requireOwnedSession: vi.fn(async () => sessionRowOf()) },
+        tickets,
+      }).ticket({ userId: 'u1', sessionId: 's1' }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException)
+  })
+
+  it('reports missing pod access instead of minting a ticket', async () => {
+    const plane = planeOf()
+    const ops = opsOf(() => parked)
+    await expect(
+      serviceOf(plane, ops, {
+        sessions: { requireOwnedSession: vi.fn(async () => sessionRowOf()) },
+      }).ticket({ userId: 'u1', sessionId: 's1' }),
+    ).rejects.toMatchObject({ status: 503 })
   })
 })
