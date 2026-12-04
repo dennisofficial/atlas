@@ -23,7 +23,7 @@ export const resolveAgent37Instance = async (args: {
   env: Agent37Env
   instances: Agent37InstanceIds
   daemonBundleUrl: string
-  token: (sandboxName: string) => string
+  token: (args: { podSessionId: string }) => string
   budgetMs: number
   signal: AbortSignal
   monotonicNow?: (() => number) | undefined
@@ -44,7 +44,7 @@ export const resolveAgent37Instance = async (args: {
       env: args.env,
       podSessionId,
       sandboxName,
-      token: args.token(sandboxName),
+      token: args.token({ podSessionId }),
       bundleUrl: args.daemonBundleUrl,
       ...(args.vcpus === undefined ? {} : { vcpus: args.vcpus }),
       ...(args.memoryGb === undefined ? {} : { memoryGb: args.memoryGb }),

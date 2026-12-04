@@ -1,12 +1,8 @@
 import { ServiceUnavailableException } from '@nestjs/common'
 import type { ControlSessionRow } from '@dltech/atlas-control'
 import { ECallStatus, TERMINAL_SOCKET_PORT } from '@dltech/atlas-protocol'
-import {
-  TERMINAL_TICKET_TTL_SECONDS,
-  daemonToken,
-  mintTerminalTicket,
-} from '@dltech/atlas-protocol/engine'
-import { sandboxNameOf } from '@dltech/atlas-pods/sandbox/sandbox-names'
+import { TERMINAL_TICKET_TTL_SECONDS, mintTerminalTicket } from '@dltech/atlas-protocol/engine'
+import { agent37DaemonToken } from '@dltech/atlas-pods/sandbox/agent37/agent37-instances'
 import type { PreviewReconciler, PreviewTunnels } from '@dltech/atlas-previews'
 
 import type { AgentHostEnv } from './config/env'
@@ -71,9 +67,9 @@ export const terminalTicketsOf = (args: {
       tunnelToken: exposed.tunnelToken,
     })
     const minted = mintTerminalTicket({
-      daemonToken: daemonToken({
+      daemonToken: agent37DaemonToken({
         secret: args.env.daemonSecret,
-        sandboxName: sandboxNameOf(podSessionId),
+        podSessionId,
       }),
       sessionId: podSessionId,
       userId,

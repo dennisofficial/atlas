@@ -1,7 +1,12 @@
 import { type Db, type Row } from '@dltech/atlas-db'
 import { type CloudflareTunnelClient } from './cloudflare-tunnel.client'
 import { EPreviewTunnelState } from './preview-state'
-import { type PreviewSecretCipher, dnsTargetOf, lockPreviews, messageOf } from './preview-rows'
+import { type PreviewSecretCipher, lockPreviews, messageOf } from './preview-rows'
+import {
+  type PreviewIngressDeps,
+  previewIngressSynced,
+  syncPreviewIngress,
+} from './preview-ingress'
 import { EPreviewSeal, sealPreviewTunnel } from './preview-seal'
 import {
   previewPodsNeedingWork,
@@ -46,6 +51,12 @@ export type PreviewPassSummary = {
 function nowOf(deps: PreviewReconcileDeps): Date {
   return deps.now?.() ?? new Date()
 }
+
+const ingressDepsOf = (deps: PreviewReconcileDeps): PreviewIngressDeps => ({
+  db: deps.db,
+  cloudflare: deps.cloudflare,
+  now: () => nowOf(deps),
+})
 
 export async function reconcilePreviewTunnel(
   deps: PreviewReconcileDeps,
@@ -141,12 +152,14 @@ async function syncPreview(
       seal: EPreviewSeal.Verify,
     })
     if (sealed.kind === 'claimed-elsewhere') return { kind: 'skipped' }
-    const rules = await syncRoutes(deps, { previewTunnelId: row.id, tunnelId: sealed.tunnelId })
-    await deps.cloudflare.putIngress({ tunnelId: sealed.tunnelId, rules })
-    await deps.db.orm.public.PreviewTunnel.where({ id: row.id }).updateAndCount({
-      state: EPreviewTunnelState.Ready,
-      syncedAt: nowOf(deps),
-      lastError: null,
+    const ingressDeps = ingressDepsOf(deps)
+    if (await previewIngressSynced({ deps: ingressDeps, row, tunnelId: sealed.tunnelId }))
+      return { kind: 'synced' }
+    await syncPreviewIngress({
+      deps: ingressDeps,
+      podSessionId: row.podSessionId,
+      previewTunnelId: row.id,
+      tunnelId: sealed.tunnelId,
     })
     return { kind: 'synced' }
   } catch (failure) {
@@ -156,46 +169,6 @@ async function syncPreview(
     })
     return { kind: 'failed', reason }
   }
-}
-
-async function syncRoutes(
-  deps: PreviewReconcileDeps,
-  args: { previewTunnelId: string; tunnelId: string },
-): Promise<Array<{ hostname: string; port: number }>> {
-  const routes = await deps.db.orm.public.PreviewRoute.where({
-    previewTunnelId: args.previewTunnelId,
-  }).all()
-  for (const route of routes) {
-    const dnsRecordId = await syncDnsRecord(deps, {
-      hostname: route.hostname,
-      tunnelId: args.tunnelId,
-    })
-    if (dnsRecordId === route.dnsRecordId) continue
-    await deps.db.orm.public.PreviewRoute.where({ id: route.id }).updateAndCount({ dnsRecordId })
-  }
-  return routes.map((route) => ({ hostname: route.hostname, port: route.port }))
-}
-
-async function syncDnsRecord(
-  deps: PreviewReconcileDeps,
-  args: { hostname: string; tunnelId: string },
-): Promise<string> {
-  const target = dnsTargetOf(args.tunnelId)
-  const existing = await deps.cloudflare.findDnsRecord({ hostname: args.hostname })
-  if (existing === undefined) {
-    const created = await deps.cloudflare.createCname({
-      hostname: args.hostname,
-      tunnelId: args.tunnelId,
-    })
-    return created.id
-  }
-  if (existing.content === target) return existing.id
-  await deps.cloudflare.repointCname({
-    recordId: existing.id,
-    hostname: args.hostname,
-    tunnelId: args.tunnelId,
-  })
-  return existing.id
 }
 
 export async function runPreviewPass(

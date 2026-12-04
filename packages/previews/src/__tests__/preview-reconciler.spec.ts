@@ -215,7 +215,69 @@ describe('preview reconciler', () => {
       release()
     }
     await Promise.all([first, second])
+    expect(cloudflare.putIngress).toHaveBeenCalledTimes(1)
+  })
+
+  it('does no cloudflare work when the pod ingress is already synced', async () => {
+    const tunnel = await seedTunnel({
+      podSessionId: 'pod-1',
+      tunnelId: 'tun-1',
+      sealed: 'enc:tok-1',
+      syncedAt: NOW,
+    })
+    await seedRoute({
+      previewTunnelId: tunnel.id,
+      port: 3000,
+      hostname: '3000-label00001.byatlas.dev',
+      dnsRecordId: 'rec-3000-label00001.byatlas.dev',
+    })
+
+    expect(await reconcilePreviewTunnel(deps(), { podSessionId: 'pod-1' })).toEqual({
+      kind: 'synced',
+    })
+
+    expect(touched).not.toContain('putIngress')
+    expect(touched).not.toContain('findDnsRecord')
+    expect(touched).not.toContain('createCname')
+    expect(touched).not.toContain('repointCname')
+  })
+
+  it('puts the ingress again when the route set grows while the put is in flight', async () => {
+    const tunnel = await seedTunnel({
+      podSessionId: 'pod-1',
+      state: EPreviewTunnelState.Pending,
+      tunnelId: 'tun-1',
+      sealed: 'enc:tok-1',
+    })
+    await seedRoute({
+      previewTunnelId: tunnel.id,
+      port: 3000,
+      hostname: '3000-label00001.byatlas.dev',
+    })
+    cloudflare.putIngress.mockImplementationOnce(async () => {
+      await currentDb().db.orm.public.PreviewRoute.create({
+        previewTunnelId: tunnel.id,
+        port: 4000,
+        hostname: '4000-label00001.byatlas.dev',
+      })
+    })
+
+    expect(await reconcilePreviewTunnel(deps(), { podSessionId: 'pod-1' })).toEqual({
+      kind: 'synced',
+    })
+
     expect(cloudflare.putIngress).toHaveBeenCalledTimes(2)
+    expect(cloudflare.putIngress.mock.calls[1]?.[0]).toEqual({
+      tunnelId: 'tun-1',
+      rules: [
+        { hostname: '3000-label00001.byatlas.dev', port: 3000 },
+        { hostname: '4000-label00001.byatlas.dev', port: 4000 },
+      ],
+    })
+    const row = await currentDb()
+      .db.orm.public.PreviewTunnel.where({ podSessionId: 'pod-1' })
+      .first()
+    expect(row?.syncedAt).toEqual(NOW)
   })
 
   it('recreates a tunnel deleted out of band and seals the new token', async () => {
