@@ -9,10 +9,17 @@ import {
 } from '@dltech/atlas-client/transcript'
 import { capHunks, EDiffLine, type DiffHunk, type DiffLine } from '@dltech/atlas-core'
 import type { DiffSideKind, DiffSideLine } from '@dltech/atlas-ui/lib/diff-sides'
+import { ETextRole, space, typeScale } from '@dltech/atlas-ui/tokens'
 
 export const DIFF_ROW_CAP = 200
 
 export const MINUS = '−'
+
+export const GUTTER_INSET = space(1.5)
+
+const MIN_GUTTER_DIGITS = 1
+
+const JETBRAINS_MONO_ADVANCE_EM = 0.6
 
 export type ChangeRow = {
   kind: EDiffLine
@@ -57,6 +64,15 @@ const rowOf = (line: DiffLine): ChangeRow => {
 
 export const sideLinesOf = (rows: readonly ChangeRow[]): DiffSideLine[] =>
   rows.map((row) => ({ kind: SIDE_KIND[row.kind], text: row.text }))
+
+export const gutterWidthOf = (rows: readonly ChangeRow[]): number => {
+  const digits = rows.reduce(
+    (widest, row) => Math.max(widest, row.number.length),
+    MIN_GUTTER_DIGITS,
+  )
+  const advance = typeScale[ETextRole.Xs].fontSize * JETBRAINS_MONO_ADVANCE_EM
+  return Math.ceil(digits * advance) + GUTTER_INSET * 2
+}
 
 export function changeRowsOf(args: { hunks: readonly DiffHunk[]; cap?: number }): ChangeRows {
   const total = args.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0)

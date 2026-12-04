@@ -7,7 +7,14 @@ import { ECallState } from '@dltech/atlas-client/transcript'
 import { EDiffLine, toCallId, type DiffHunk, type DiffLine } from '@dltech/atlas-core'
 
 import type { ToolCall } from '@dltech/atlas-client/transcript'
-import { changeOf, changeRowsOf, DIFF_ROW_CAP, pathOf, sideLinesOf } from '../change-rows'
+import {
+  changeOf,
+  changeRowsOf,
+  DIFF_ROW_CAP,
+  gutterWidthOf,
+  pathOf,
+  sideLinesOf,
+} from '../change-rows'
 
 const COMPONENTS = join(import.meta.dir, '..')
 
@@ -191,6 +198,18 @@ describe('changeRowsOf', () => {
   it('hides nothing from a short edit', () => {
     const rows = changeRowsOf({ hunks: [hunk([context(1, 'a')])], cap: DIFF_ROW_CAP })
     expect(rows).toMatchObject({ total: 1, hidden: 0 })
+  })
+})
+
+describe('gutterWidthOf', () => {
+  it('sizes the gutter to the widest line number in the diff', () => {
+    const rowsAt = (...numbers: number[]) =>
+      changeRowsOf({ hunks: [hunk(numbers.map((number) => context(number, 'x')))] }).rows
+
+    expect(gutterWidthOf(rowsAt(1, 9))).toBeLessThan(gutterWidthOf(rowsAt(9, 10)))
+    expect(gutterWidthOf(rowsAt(10, 99))).toBeLessThan(gutterWidthOf(rowsAt(99, 100)))
+    expect(gutterWidthOf(rowsAt(999, 1000))).toBeGreaterThan(gutterWidthOf(rowsAt(999)))
+    expect(gutterWidthOf(rowsAt(10_000))).toBeGreaterThan(gutterWidthOf(rowsAt(1000)))
   })
 })
 
