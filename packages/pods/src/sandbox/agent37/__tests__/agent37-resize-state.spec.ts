@@ -91,4 +91,24 @@ describe('Agent37SandboxProvider.resizeState', () => {
       EPodResizeProbe.Unknown,
     )
   })
+
+  it('reports a disk resize whose disk has not grown yet, though the shape matches', async () => {
+    const { provider } = providerOf({
+      instance: { status: 'running', resources: { cpu: 8, memory: 32, disk: 20 } },
+    })
+
+    expect(await provider.resizeState({ target: TARGET, shape: SHAPE, diskGb: 58 })).toBe(
+      EPodResizeProbe.NotAtTarget,
+    )
+  })
+
+  it('reads a disk resize as done once the disk reached the target', async () => {
+    const { provider } = providerOf({
+      instance: { status: 'running', resources: { cpu: 8, memory: 32, disk: 58 } },
+    })
+
+    expect(await provider.resizeState({ target: TARGET, shape: SHAPE, diskGb: 58 })).toBe(
+      EPodResizeProbe.AtTarget,
+    )
+  })
 })

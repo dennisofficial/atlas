@@ -222,6 +222,58 @@ describe('runPodResize', () => {
     expect(failures).toEqual([])
     expect(wakes).toEqual([])
   })
+
+  it('tells no session the resize failed while another attempt will retry it', async () => {
+    const { deps, notices } = depsOf({
+      resize: async () => {
+        throw new Error('fetch failed')
+      },
+    })
+
+    await expect(runPodResize({ payload, deps, finalAttempt: false })).rejects.toThrow(
+      'fetch failed',
+    )
+    expect(notices).toEqual([])
+  })
+
+  it('tells the sessions the resize failed on the last attempt', async () => {
+    const { deps, notices } = depsOf({
+      resize: async () => {
+        throw new Error('fetch failed')
+      },
+    })
+
+    await expect(runPodResize({ payload, deps, finalAttempt: true })).rejects.toThrow(
+      'fetch failed',
+    )
+    expect(notices).toEqual([
+      {
+        sessionId: 'session-a',
+        notice: {
+          vcpus: 4,
+          memoryGb: 16,
+          generation: 2,
+          outcome: EPodResizeNotice.Failed,
+          error: 'fetch failed',
+        },
+      },
+    ])
+  })
+
+  it('wakes a pod whose holder let go while the resize ran', async () => {
+    const { deps, wakes, heldIds, epochs } = depsOf({
+      resize: async () => {
+        heldIds.delete('session-a')
+        epochs.set('session-a', 62)
+        return 'restarted'
+      },
+    })
+    heldIds.add('session-a')
+    epochs.set('session-a', 61)
+
+    expect(await runPodResize({ payload, deps })).toEqual({ outcome: EPodResizeOutcome.Applied })
+    expect(wakes).toEqual([{ sessionId: 'session-a', epoch: 62 }])
+  })
 })
 
 describe('runPodResize of a sleeping pod', () => {

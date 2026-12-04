@@ -186,6 +186,7 @@ export const createSessionRuntimeFactory = (
         provider.resizeState({
           target,
           shape: { vcpus: probe.open.vcpus, memoryGb: probe.open.memoryGb },
+          diskGb: probe.open.diskGb,
         }),
       ...(args.log === undefined ? {} : { log: args.log }),
       ...(args.pingMs === undefined ? {} : { pingMs: args.pingMs }),

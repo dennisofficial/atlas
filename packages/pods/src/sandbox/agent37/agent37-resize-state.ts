@@ -8,6 +8,7 @@ export const agent37ResizeProbe = async (args: {
   instances: Agent37InstanceIds
   podSessionId: string
   shape: PodShape
+  diskGb?: number | undefined
 }): Promise<EPodResizeProbe> => {
   const instanceId = await args.instances.find({ podSessionId: args.podSessionId })
   if (instanceId === null) return EPodResizeProbe.Unknown
@@ -17,8 +18,9 @@ export const agent37ResizeProbe = async (args: {
     .catch(() => undefined)
   if (instance === undefined) return EPodResizeProbe.Unknown
   if (instance.status === 'updating') return EPodResizeProbe.Updating
+  const resources = instance.resources
+  const diskAtTarget = args.diskGb === undefined || (resources?.disk ?? 0) >= args.diskGb
   const atTarget =
-    instance.resources?.cpu === args.shape.vcpus &&
-    instance.resources?.memory === args.shape.memoryGb
+    resources?.cpu === args.shape.vcpus && resources?.memory === args.shape.memoryGb && diskAtTarget
   return atTarget ? EPodResizeProbe.AtTarget : EPodResizeProbe.NotAtTarget
 }

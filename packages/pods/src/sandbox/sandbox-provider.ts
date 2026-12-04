@@ -91,7 +91,11 @@ export abstract class SandboxProvider {
     return undefined
   }
 
-  async resizeState(_args: { target: SandboxTarget; shape: PodShape }): Promise<EPodResizeProbe> {
+  async resizeState(_args: {
+    target: SandboxTarget
+    shape: PodShape
+    diskGb?: number | undefined
+  }): Promise<EPodResizeProbe> {
     return EPodResizeProbe.Unknown
   }
 }
