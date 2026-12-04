@@ -1,4 +1,4 @@
-import { checkpointsToDelete } from '../../checkpoint-ops'
+import { checkpointsToDelete, STALE_CHECKPOINT_AGE_MS } from '../../checkpoint-ops'
 import type { CheckpointRow, CheckpointWrite, ThreadSummaryRow } from '../../port'
 import type { State } from './memory-state'
 
@@ -51,6 +51,29 @@ export const pruneCheckpointsIn = (params: {
         !doomed.some((gone) => gone.atSeq === row.atSeq && gone.foldVersion === row.foldVersion),
     ),
   )
+}
+
+const checkpointKey = (row: { threadId: string; foldVersion: string; atSeq: number }): string =>
+  `${row.threadId} ${row.foldVersion} ${row.atSeq}`
+
+export const sweepStaleCheckpointsIn = (params: {
+  state: State
+  foldVersion: string
+  limit: number
+  now: string
+}): void => {
+  const cutoff = Date.parse(params.now) - STALE_CHECKPOINT_AGE_MS
+  const stale = [...params.state.checkpoints.values()].flatMap((rows) =>
+    rows.filter(
+      (row) => row.foldVersion !== params.foldVersion && Date.parse(row.createdAt) < cutoff,
+    ),
+  )
+  stale.sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
+  const doomed = new Set(stale.slice(0, params.limit).map(checkpointKey))
+  for (const [threadId, rows] of params.state.checkpoints) {
+    const kept = rows.filter((row) => !doomed.has(checkpointKey(row)))
+    if (kept.length !== rows.length) params.state.checkpoints.set(threadId, kept)
+  }
 }
 
 export const readThreadSummariesIn = (params: {

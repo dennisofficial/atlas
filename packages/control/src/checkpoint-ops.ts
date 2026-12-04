@@ -5,6 +5,10 @@ import { DEEP_ROW_DISTANCE, KEPT_CHECKPOINT_ROWS, type LogHead } from '@dltech/a
 import { UnknownThreadError } from './errors'
 import type { CheckpointRow, CheckpointWrite, ControlTx, ThreadRow, ThreadSummaryRow } from './port'
 
+export const STALE_CHECKPOINT_AGE_MS = 60 * 60 * 1000
+
+const STALE_CHECKPOINT_SWEEP_ROWS = 20
+
 export enum ECheckpointRefusal {
   DigestMismatch = 'digest-mismatch',
   AheadOfHead = 'ahead-of-head',
@@ -74,6 +78,10 @@ export const writeCheckpointIn = async (params: {
     foldVersion: row.foldVersion,
     keepNewest: KEPT_CHECKPOINT_ROWS,
     deepBefore: row.atSeq - DEEP_ROW_DISTANCE,
+  })
+  await tx.sweepStaleCheckpoints({
+    foldVersion: row.foldVersion,
+    limit: STALE_CHECKPOINT_SWEEP_ROWS,
   })
   return { written: true }
 }

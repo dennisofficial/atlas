@@ -567,6 +567,7 @@ export interface ControlTx {
     keepNewest: number
     deepBefore: number
   }): Promise<void>
+  sweepStaleCheckpoints(params: { foldVersion: string; limit: number }): Promise<void>
   readThreadSummaries(params: {
     threadIds: readonly string[]
     foldVersion: string

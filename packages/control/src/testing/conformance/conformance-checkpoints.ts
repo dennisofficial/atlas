@@ -7,6 +7,7 @@ import type { ConformanceParams } from './conformance'
 import {
   appendBodies,
   makeHarness,
+  mint,
   said,
   seedGranted,
   SESSION,
@@ -140,6 +141,38 @@ export function describeControlPlaneCheckpoints(params: ConformanceParams): void
       expect(await readRows('a'.repeat(64))).toEqual([])
       expect(await readRows('b'.repeat(64))).toEqual([])
       expect((await readRows(VERSION)).map((row) => row.atSeq)).toEqual([7])
+    })
+
+    it('keeps a fresh row of a version no thread writes any more', async () => {
+      await harness.plane.createThread({ threadId: CHILD, sessionId: SESSION })
+      const head = await harness.plane.head({ threadId: CHILD })
+      const childEvents = mint({ bodies: [said('c0')], epoch, from: head, threadId: CHILD })
+      const appended = await harness.plane.append({
+        threadId: CHILD,
+        epoch,
+        events: childEvents,
+      })
+      if (!appended.ok) throw new Error('append refused')
+      await write(5, { foldVersion: 'a'.repeat(64) })
+      const event = childEvents[0]
+      if (event === undefined) throw new Error('no such event')
+      const state = JSON.stringify({ at: 1 })
+      await harness.plane.writeCheckpoint({
+        threadId: CHILD,
+        atSeq: 1,
+        headHash: chainHash(event),
+        foldVersion: VERSION,
+        digest: digestOf(state),
+        state,
+        stateBytes: state.length,
+        eventsFolded: 1,
+        pendingInputs: 0,
+        owesEnding: false,
+        epoch,
+      })
+      expect((await readRows('a'.repeat(64))).map((row) => row.atSeq)).toEqual([5])
+      const child = await harness.plane.readCheckpoints({ threadId: CHILD, foldVersion: VERSION })
+      expect(child.rows.map((row) => row.atSeq)).toEqual([1])
     })
 
     it('summarises fresh and stale rows and a thread without one', async () => {

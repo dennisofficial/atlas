@@ -1,6 +1,6 @@
 import { and, type Tx } from '@dltech/atlas-db'
 
-import { checkpointsToDelete } from '../checkpoint-ops'
+import { checkpointsToDelete, STALE_CHECKPOINT_AGE_MS } from '../checkpoint-ops'
 import type { CheckpointRow, CheckpointWrite, ThreadSummaryRow } from '../port'
 import { iso } from './postgres-rows'
 
@@ -101,6 +101,25 @@ export const pruneCheckpointsIn = async (params: {
       atSeq: row.atSeq,
     }).deleteAll()
   }
+}
+
+export const sweepStaleCheckpointsIn = async (params: {
+  tx: Tx
+  foldVersion: string
+  limit: number
+}): Promise<void> => {
+  const cutoff = new Date(Date.now() - STALE_CHECKPOINT_AGE_MS).toISOString()
+  await params.tx.execute(
+    params.tx.raw.sql`DELETE FROM "public"."ThreadCheckpoint"
+      WHERE ("threadId", "foldVersion", "atSeq") IN (
+        SELECT "threadId", "foldVersion", "atSeq" FROM "public"."ThreadCheckpoint"
+        WHERE "foldVersion" <> ${params.foldVersion}
+          AND "createdAt" < ${cutoff}
+        ORDER BY "createdAt" LIMIT ${params.limit}
+      )`
+      .affectedCount()
+      .build(),
+  )
 }
 
 export const readThreadSummariesIn = async (params: {

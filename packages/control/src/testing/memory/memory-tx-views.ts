@@ -13,6 +13,7 @@ import {
   queuedThreadIdsIn,
   readCheckpointRowsIn,
   readThreadSummariesIn,
+  sweepStaleCheckpointsIn,
   upsertCheckpointIn,
 } from './memory-checkpoints'
 import type { State } from './memory-state'
@@ -28,9 +29,11 @@ import {
 
 export class MemoryTxViews {
   protected readonly state: State
+  protected readonly clock: () => string
 
-  constructor(state: State) {
+  constructor(state: State, clock: () => string) {
     this.state = state
+    this.clock = clock
   }
 
   async readSessionView(sessionId: string): Promise<SessionViewRow | undefined> {
@@ -49,11 +52,17 @@ export class MemoryTxViews {
   }
 
   async upsertCheckpoint(row: CheckpointWrite): Promise<boolean> {
-    return upsertCheckpointIn({ state: this.state, row, now: new Date().toISOString() })
+    return upsertCheckpointIn({ state: this.state, row, now: this.clock() })
   }
 
   async pruneCheckpoints(params: Parameters<ControlTx['pruneCheckpoints']>[0]): Promise<void> {
     pruneCheckpointsIn({ state: this.state, ...params })
+  }
+
+  async sweepStaleCheckpoints(
+    params: Parameters<ControlTx['sweepStaleCheckpoints']>[0],
+  ): Promise<void> {
+    sweepStaleCheckpointsIn({ state: this.state, now: this.clock(), ...params })
   }
 
   async readThreadSummaries(params: Parameters<ControlTx['readThreadSummaries']>[0]) {
