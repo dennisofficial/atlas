@@ -163,12 +163,25 @@ describe('TranscriptRail', () => {
     }
   })
 
-  it('renders nothing for fewer than two marks', async () => {
-    const view = await mount({
-      marks: [{ key: 'u1', preview: 'Only message', text: 'Only message' }],
-    })
+  it('renders nothing without marks', async () => {
+    const view = await mount({ marks: [], focus: [], positions: [] })
     try {
       expect(view.host.querySelector('[data-slot="transcript-rail"]')).toBeNull()
+    } finally {
+      await view.done()
+    }
+  })
+
+  it('maps a lone mark to its place in the transcript', async () => {
+    const view = await mount({
+      marks: [{ key: 'u1', preview: 'Only message', text: 'Only message' }],
+      focus: [1],
+      positions: [0.25],
+    })
+    try {
+      const ticks = view.railOf().querySelectorAll('span')
+      expect(ticks).toHaveLength(1)
+      expect(ticks[0]?.style.top).toBe(`${0.25 * (RAIL_HEIGHT - 2)}px`)
     } finally {
       await view.done()
     }

@@ -120,7 +120,7 @@ export function ChatScreen(props: {
     entries: transcript.model.entries,
     events: transcript.rawEvents,
   })
-  const railed = railMarks.length >= 2
+  const railed = railMarks.length > 0
 
   return (
     <KeyRegistryContext.Provider value={registry}>

@@ -127,7 +127,7 @@ export function TranscriptRail({
     return () => observer.disconnect()
   }, [railNode])
 
-  if (marks.length < 2) return null
+  if (marks.length === 0) return null
 
   const fits = railFitsInPane({ paneWidth })
   const hoveredIndex = marks.findIndex((mark) => mark.key === hoveredKey)
