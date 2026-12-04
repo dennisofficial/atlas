@@ -66,7 +66,7 @@ describe('pod section vertical layout', () => {
     const ram = html.indexOf('>RAM</span>')
     const disk = html.indexOf('>Disk</span>')
     const throttled = html.indexOf('Throttled')
-    const kills = html.indexOf('5 out-of-memory kills')
+    const kills = html.indexOf('5 OOM kills')
     expect(cpu).toBeLessThan(throttled)
     expect(throttled).toBeLessThan(ram)
     expect(ram).toBeLessThan(kills)

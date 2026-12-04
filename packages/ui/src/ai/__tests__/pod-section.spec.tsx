@@ -173,7 +173,7 @@ describe('pod section chart', () => {
   it('keeps the signals footer', () => {
     const loud = htmlOf({ throttled: true, oomEvents: 1, oomKills: 3 })
     expect(loud).toContain('Throttled')
-    expect(loud).toContain('1 out-of-memory kill (3 processes)')
+    expect(loud).toContain('1 OOM kill (3 processes)')
     expect(htmlOf()).not.toContain('Throttled')
   })
 })
@@ -476,9 +476,9 @@ describe('pod action confirm', () => {
 
 describe('pod memory signals', () => {
   it('counts out-of-memory events, not killed processes', () => {
-    expect(htmlOf({ oomEvents: 1, oomKills: 12 })).toContain('1 out-of-memory kill (12 processes)')
-    expect(htmlOf({ oomEvents: 2, oomKills: 14 })).toContain('2 out-of-memory kills (14 processes)')
-    expect(htmlOf({ oomEvents: 2 })).toContain('2 out-of-memory kills')
+    expect(htmlOf({ oomEvents: 1, oomKills: 12 })).toContain('1 OOM kill (12 processes)')
+    expect(htmlOf({ oomEvents: 2, oomKills: 14 })).toContain('2 OOM kills (14 processes)')
+    expect(htmlOf({ oomEvents: 2 })).toContain('2 OOM kills')
   })
 
   it('falls back to the killed processes for a pod that reports no events', () => {

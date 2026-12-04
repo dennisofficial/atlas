@@ -83,7 +83,7 @@ export function oomSignalLabel({
     return oomKills === 0 ? null : `${processCount(oomKills)} killed for memory`
   }
   if (oomEvents === 0) return null
-  const kills = oomEvents === 1 ? '1 out-of-memory kill' : `${oomEvents} out-of-memory kills`
+  const kills = oomEvents === 1 ? '1 OOM kill' : `${oomEvents} OOM kills`
   return oomKills === 0 ? kills : `${kills} (${processCount(oomKills)})`
 }
 
@@ -93,7 +93,7 @@ export const oomKillsLabelOf = (args: {
 }): string | null => {
   const count = args.oomEvents ?? args.oomKills
   if (count === 0) return null
-  return count === 1 ? '1 out-of-memory kill' : `${count} out-of-memory kills`
+  return count === 1 ? '1 OOM kill' : `${count} OOM kills`
 }
 
 export function podMetricViewOf({
