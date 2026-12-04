@@ -137,8 +137,14 @@ describe('noticeItemOf', () => {
       key: 'evt_4',
       text: "Pod ran out of memory: the kernel killed `turbo run` (commands may use 2.3 GB of the pod's 4 GB)",
       command: 'bunx turbo run typecheck',
-      scope: EOomScope.Command,
-      processes: 3,
+      kills: [
+        {
+          scope: EOomScope.Command,
+          command: 'bunx turbo run typecheck',
+          processes: 3,
+          memory: { commandLimitBytes: 2.3 * 1024 ** 3, podBytes: 4 * 1024 ** 3 },
+        },
+      ],
     }
 
     expect(noticeItemOf(entry)).toEqual({

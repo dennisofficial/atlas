@@ -111,8 +111,13 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     key: 'pod-oom',
     text: 'Out of memory',
     command: undefined,
-    scope: EOomScope.Pod,
-    processes: 4,
+    kills: [
+      {
+        scope: EOomScope.Pod,
+        processes: 4,
+        memory: { commandLimitBytes: 2.3 * 1024 ** 3, podBytes: 4 * 1024 ** 3 },
+      },
+    ],
   },
   [EEntryKind.AgentEnded]: {
     kind: EEntryKind.AgentEnded,

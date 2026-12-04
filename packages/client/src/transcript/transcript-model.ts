@@ -1,11 +1,11 @@
 import type {
   Attachment,
   ConsumedCommand,
-  EOomScope,
   ESandboxWakeFailure,
   ESandboxWakeStage,
   ESandboxWakeState,
   ETldrStatus,
+  PodOomKills,
 } from '@dltech/atlas-core'
 
 import { runLabel } from './tools'
@@ -165,8 +165,7 @@ export type PodOomEntry = {
   key: string
   text: string
   command: string | undefined
-  scope: EOomScope
-  processes: number
+  kills: PodOomKills
 }
 
 export type AgentSaidEntry = {

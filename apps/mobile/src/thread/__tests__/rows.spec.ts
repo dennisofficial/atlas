@@ -388,8 +388,14 @@ describe('rowsOf', () => {
         key: 'oom',
         text,
         command: 'bunx turbo run typecheck',
-        scope: EOomScope.Command,
-        processes: 12,
+        kills: [
+          {
+            scope: EOomScope.Command,
+            command: 'bunx turbo run typecheck',
+            processes: 12,
+            memory: { commandLimitBytes: 2.3 * 1024 ** 3, podBytes: 4 * 1024 ** 3 },
+          },
+        ],
       },
     ])
     expect(rows[0]).toMatchObject({

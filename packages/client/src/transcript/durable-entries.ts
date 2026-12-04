@@ -20,7 +20,7 @@ import { contextLoadedWith, contextRuns, NOTHING_ATTACHED } from './context-entr
 import { inOneBreath } from './entry-folds'
 import type { TranscriptEntryFold } from './entry-builders'
 import { noticeEntriesOf } from './notice-entries'
-import { podOomEntryOf } from './pod-oom-entry'
+import { podOomEntryOf, withPodOomsGrouped } from './pod-oom-entry'
 import { carriedWakeOf, sandboxWakeEntryOf } from './sandbox-wake-entry'
 import { sessionArchivedEntryOf } from './session-archived-entry'
 import { summariesAtTarget } from './summary-placement'
@@ -253,5 +253,5 @@ export function durableEntries(args: {
       return turn === undefined ? withFooter : [...withFooter, turnEndedEntry(turn)]
     })
 
-  return inOneBreath(flat())
+  return inOneBreath(withPodOomsGrouped(flat()))
 }
