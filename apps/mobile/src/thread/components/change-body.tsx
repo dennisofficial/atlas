@@ -18,7 +18,15 @@ import { EDiffLine } from '@dltech/atlas-core'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
-import { changeRowsOf, DIFF_ROW_CAP, MINUS, sideLinesOf, type ChangeRow } from './change-rows'
+import {
+  changeRowsOf,
+  DIFF_ROW_CAP,
+  GUTTER_INSET,
+  gutterWidthOf,
+  MINUS,
+  sideLinesOf,
+  type ChangeRow,
+} from './change-rows'
 
 type DiffBodyProps = Extract<EditBody, { kind: EEditBody.Diff }>
 
@@ -101,7 +109,15 @@ const CodeLine = ({
   </Text>
 )
 
-const DiffRow = ({ row, tokens }: { row: ChangeRow; tokens: readonly ICodeToken[] | null }) => {
+const DiffRow = ({
+  row,
+  tokens,
+  gutterWidth,
+}: {
+  row: ChangeRow
+  tokens: readonly ICodeToken[] | null
+  gutterWidth: number
+}) => {
   const theme = useTheme()
   const gap = row.kind === EDiffLine.Elision
 
@@ -113,7 +129,8 @@ const DiffRow = ({ row, tokens }: { row: ChangeRow; tokens: readonly ICodeToken[
         leading={RELAXED_LEADING}
         color={theme.diffGutter}
         selectable
-        style={styles.number}
+        numberOfLines={1}
+        style={[styles.number, { width: gutterWidth }]}
       >
         {row.number}
       </Text>
@@ -189,6 +206,7 @@ const DiffBody = ({ body, path }: { body: DiffBodyProps; path: string }) => {
     [body.hunks, all],
   )
   const tokens = useDiffTokens({ rows, path, dark })
+  const gutterWidth = gutterWidthOf(rows)
   const handleToggle = () => setAll(!all)
 
   return (
@@ -202,7 +220,12 @@ const DiffBody = ({ body, path }: { body: DiffBodyProps; path: string }) => {
         contentContainerStyle={styles.linesContent}
       >
         {rows.map((row, index) => (
-          <DiffRow key={index} row={row} tokens={tokens?.[index] ?? null} />
+          <DiffRow
+            key={index}
+            row={row}
+            tokens={tokens?.[index] ?? null}
+            gutterWidth={gutterWidth}
+          />
         ))}
       </ScrollView>
       {all || hidden > 0 ? (
@@ -283,10 +306,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   number: {
-    paddingLeft: space(1.5),
-    paddingRight: space(1.5),
+    paddingLeft: GUTTER_INSET,
+    paddingRight: GUTTER_INSET,
     textAlign: 'right',
-    width: 40,
   },
   sign: {
     textAlign: 'center',

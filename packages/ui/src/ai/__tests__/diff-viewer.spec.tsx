@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { DiffViewer, gutterNumbers, type DiffLine } from '../diff-viewer'
+import { DiffViewer, gutterDigits, gutterNumbers, type DiffLine } from '../diff-viewer'
 
 const lines: DiffLine[] = [
   { kind: 'context', text: 'keep', oldNumber: 1, newNumber: 1 },
@@ -101,6 +101,25 @@ describe('DiffViewer', () => {
     expect(gutterNumbers({ line: remove, mode: 'split' })).toEqual(['2', ''])
     expect(gutterNumbers({ line: add, mode: 'split' })).toEqual(['', '2'])
     expect(gutterNumbers({ line: gap, mode: 'split' })).toEqual(['⋯'])
+  })
+
+  it('sizes the gutter to the widest line number, three digits at least', () => {
+    expect(gutterDigits(lines)).toBe(3)
+    expect(
+      gutterDigits([
+        { kind: 'remove', text: 'old', oldNumber: 10_012 },
+        { kind: 'add', text: 'new', newNumber: 1003 },
+      ]),
+    ).toBe(5)
+  })
+
+  it('gives every gutter the same width so a long number never wraps', () => {
+    const html = renderToStaticMarkup(
+      <DiffViewer path="a" lines={[{ kind: 'add', text: 'x', newNumber: 1013 }]} />,
+    )
+
+    expect(html).toContain('width:calc(4ch + 1rem)')
+    expect(html).toContain('whitespace-nowrap')
   })
 
   it('uses no removed surface utilities', () => {

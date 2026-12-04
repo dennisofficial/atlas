@@ -6,6 +6,7 @@ import { cn } from '#lib/utils'
 import { useDiffHighlight } from './internal/diff-highlight'
 
 const MINUS = '−'
+const MIN_GUTTER_DIGITS = 3
 
 export type DiffLineKind = 'add' | 'remove' | 'context' | 'gap'
 export type DiffMode = 'inline' | 'split'
@@ -32,6 +33,7 @@ interface RowProps {
   line: DiffLine
   mode: DiffMode
   highlighted: ReactNode | null
+  gutterWidth: string
 }
 
 interface GutterInput {
@@ -45,7 +47,15 @@ export function gutterNumbers({ line, mode }: GutterInput): string[] {
   return [`${line.newNumber ?? line.oldNumber ?? ''}`]
 }
 
-function Row({ line, mode, highlighted }: RowProps) {
+export function gutterDigits(lines: readonly DiffLine[]): number {
+  return lines.reduce(
+    (widest, line) =>
+      Math.max(widest, `${line.oldNumber ?? ''}`.length, `${line.newNumber ?? ''}`.length),
+    MIN_GUTTER_DIGITS,
+  )
+}
+
+function Row({ line, mode, highlighted, gutterWidth }: RowProps) {
   const added = line.kind === 'add'
   const removed = line.kind === 'remove'
   const gap = line.kind === 'gap'
@@ -63,7 +73,8 @@ function Row({ line, mode, highlighted }: RowProps) {
       {gutterNumbers({ line, mode }).map((number, index) => (
         <span
           key={index}
-          className="w-10 shrink-0 px-2 text-right text-diff-gutter tabular-nums select-none"
+          className="shrink-0 px-2 text-right whitespace-nowrap text-diff-gutter tabular-nums select-none"
+          style={{ width: gutterWidth }}
         >
           {number}
         </span>
@@ -101,6 +112,7 @@ export function DiffViewer({
   embedded = false,
 }: DiffViewerProps) {
   const highlighted = useDiffHighlight({ lines, language: languageOfPath(path) })
+  const gutterWidth = `calc(${gutterDigits(lines)}ch + 1rem)`
 
   return (
     <div
@@ -130,7 +142,13 @@ export function DiffViewer({
       ) : null}
       <div className="overflow-auto py-1 leading-relaxed">
         {lines.map((line, index) => (
-          <Row key={index} line={line} mode={mode} highlighted={highlighted?.[index] ?? null} />
+          <Row
+            key={index}
+            line={line}
+            mode={mode}
+            highlighted={highlighted?.[index] ?? null}
+            gutterWidth={gutterWidth}
+          />
         ))}
       </div>
     </div>
