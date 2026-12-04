@@ -102,6 +102,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `EventLogPort`, `ModelPort`, `ProcessPort`, `FileSystemPort`, `ClockPort`, `ClassifierPort`: the contracts.
 - `EToolChoice` (`auto` or `none`) is the optional `toolChoice` of a `ModelPort.step`. It reaches the provider, so a caller can forbid a tool call for that step.
+- `ModelPort.failover?({ failure, tried })` is the optional way a port offers another credential after a failure, and it answers `EFailover.Switched` with the account it left, or `EFailover.None`.
 - `IdPort`, `CredentialPort`, `AccountStorePort`, `SecretsPort`, `NoticePort`, `DecisionPort`, `JudgePort`, `WorkspaceFactsPort`, `QualityReviewPort`, `AgentFileSystemPort`: the other contracts.
 - `PortRegistryEntries`, `RegisteredPort`, `PortBindings`: the registry that a composition must fill.
 
@@ -113,6 +114,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   A role with a default ref (the advisor, on Claude Fable 5.2) runs on it while its setting is
   empty, and a default that cannot run falls back to Main under `EStalePolicy.Follow`.
 - `Account`, `accountOf`, `chooseAccount`, `refreshDecision`, `EAccountStatus`: the account a turn uses.
+- `rotatesOn(failure)`, `nextRotationAccountOf({ accounts, fromAccountId, tried })`: whether a failure is a used-up credential, and the next account of the same provider and kind to move it to, skipping `expired` and tried accounts.
 - `formatUtilization(value)`: a usage figure for the operator.
 - `formatCountdown({ resetsAt, now })`: how long a usage window has left. `shownWindowsOf(usage)`: the plan windows to show; a window that the plan does not report is hidden, and both show when none is reported.
 - `UsageReport`: a reading and the time it was fetched, so a surface can show its age.

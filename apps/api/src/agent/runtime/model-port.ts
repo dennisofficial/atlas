@@ -16,6 +16,7 @@ import type { ModelSource, ResolvedRoleModel } from '../config/model-config'
 import type { MediaSigner } from '../media/media-signer'
 import { signerUrls } from '../media/media-urls'
 import { AiSdkModelPort } from '../model/ai-sdk-model-port'
+import { accountRotationFor } from '../model/account-rotation'
 import { LiveModelPort } from '../model/live-model-port'
 import type { FastRefusal } from '../model/providers/fast-fallback'
 import { createProviderModel } from '../model/providers'
@@ -111,11 +112,13 @@ export const liveSessionModelsOf = (
   }
   const onReadFailure = readFailureLogOf(args.log)
   const onReadTimeout = readTimeoutLogOf(args.log)
+  const rotate = accountRotationFor({ userId: args.userId, log: args.log })
   const liveFor = (pick: (source: ModelSource) => ResolvedRoleModel): ModelPort =>
     new LiveModelPort({
       initial: pick(latest),
       read: async () => pick(await refreshed()),
       build: (resolved) => modelPortOf({ ...args, resolved }),
+      rotate,
       ...(onReadFailure === undefined ? {} : { onReadFailure }),
       ...(onReadTimeout === undefined ? {} : { onReadTimeout }),
       ...(args.trace === undefined ? {} : { trace: args.trace }),
