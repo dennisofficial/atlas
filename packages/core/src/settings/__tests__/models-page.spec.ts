@@ -45,6 +45,9 @@ describe('the models settings page', () => {
       ESettingId.CompactionModel,
       ESettingId.CompactionEffort,
       ESettingId.CompactionFast,
+      ESettingId.AdvisorModel,
+      ESettingId.AdvisorEffort,
+      ESettingId.AdvisorFast,
       ESettingId.SubagentModel,
       ESettingId.SubagentEffort,
       ESettingId.SubagentFast,
@@ -64,6 +67,8 @@ describe('the models settings page', () => {
       ESettingId.QuickFast,
       ESettingId.CompactionEffort,
       ESettingId.CompactionFast,
+      ESettingId.AdvisorEffort,
+      ESettingId.AdvisorFast,
       ESettingId.SubagentFast,
     ])
 
@@ -76,8 +81,12 @@ describe('the models settings page', () => {
 describe('the background role effort and fast rows', () => {
   const rowOf = (id: ESettingId) => modelsRows().find((row) => row.id === id)
 
-  it('offers an effort choice with inherit for quick calls and compaction', () => {
-    for (const id of [ESettingId.QuickEffort, ESettingId.CompactionEffort]) {
+  it('offers an effort choice with inherit for quick calls, compaction and the advisor', () => {
+    for (const id of [
+      ESettingId.QuickEffort,
+      ESettingId.CompactionEffort,
+      ESettingId.AdvisorEffort,
+    ]) {
       const row = rowOf(id) as ChoiceDefinition
       expect(row.kind).toBe(ESettingKind.Choice)
       expect(row.group).toBe('Background processes')
@@ -86,8 +95,13 @@ describe('the background role effort and fast rows', () => {
     }
   })
 
-  it('offers a fast toggle that starts off for quick calls, compaction and sub-agents', () => {
-    for (const id of [ESettingId.QuickFast, ESettingId.CompactionFast, ESettingId.SubagentFast]) {
+  it('offers a fast toggle that starts off for quick calls, compaction, the advisor and sub-agents', () => {
+    for (const id of [
+      ESettingId.QuickFast,
+      ESettingId.CompactionFast,
+      ESettingId.AdvisorFast,
+      ESettingId.SubagentFast,
+    ]) {
       const row = rowOf(id)
       expect(row?.kind).toBe(ESettingKind.Toggle)
       expect(row?.group).toBe('Background processes')
@@ -101,12 +115,22 @@ describe('the background role effort and fast rows', () => {
       ESettingId.QuickFast,
       ESettingId.CompactionEffort,
       ESettingId.CompactionFast,
+      ESettingId.AdvisorEffort,
+      ESettingId.AdvisorFast,
       ESettingId.SubagentFast,
     ]) {
       const description = rowOf(id)?.description ?? ''
       expect(description.length).toBeGreaterThan(40)
       expect(description).not.toContain('not wired')
     }
+  })
+
+  it('names the model the advisor runs on when nothing is stored', () => {
+    const row = rowOf(ESettingId.AdvisorModel)
+
+    expect(row?.kind).toBe(ESettingKind.Model)
+    expect(row?.group).toBe('Background processes')
+    expect(row?.kind === ESettingKind.Model ? row.unsetLabel : undefined).toBe('Claude Fable 5.2')
   })
 })
 

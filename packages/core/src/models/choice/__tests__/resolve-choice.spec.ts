@@ -6,6 +6,7 @@ import { EModelRole, roleKey } from '../roles'
 import type { CapabilitiesOf } from '../capabilities'
 import {
   capabilitiesOf,
+  FABLE_REF,
   FALLBACK_REF,
   GHOST_REF,
   MAIN_REF,
@@ -210,6 +211,54 @@ describe('resolveModelChoice', () => {
 
     expect(choice.stale).toBe(true)
     expect(choice.ref).toEqual(MAIN_REF)
+  })
+
+  it('runs the advisor on its shipped default when nothing is stored', () => {
+    const choice = choiceOf({ role: EModelRole.Advisor })
+
+    expect(choice.ref).toEqual(FABLE_REF)
+    expect(choice.effort).toBe(EEffort.Medium)
+    expect(choice.follows).toBeUndefined()
+    expect(roleKey(choice.source)).toBe('advisor')
+    expect(choice.stale).toBe(false)
+  })
+
+  it('lets a stored advisor model replace the shipped default', () => {
+    const choice = choiceOf({
+      role: EModelRole.Advisor,
+      values: {
+        ...main,
+        'model.advisorModel': 'anthropic/claude-sonnet-5',
+        'model.advisorEffort': 'high',
+      },
+    })
+
+    expect(choice.ref).toEqual(SUBAGENT_REF)
+    expect(choice.effort).toBe(EEffort.High)
+    expect(roleKey(choice.source)).toBe('advisor')
+  })
+
+  it('keeps an unrunnable advisor default under the keep policy', () => {
+    const choice = choiceOf({
+      role: EModelRole.Advisor,
+      capabilitiesOf: capabilitiesOf((providerId) => providerId !== 'anthropic'),
+    })
+
+    expect(choice.ref).toEqual(FABLE_REF)
+    expect(choice.stale).toBe(true)
+  })
+
+  it('falls an unrunnable advisor default back to main under the follow policy', () => {
+    const choice = choiceOf({
+      role: EModelRole.Advisor,
+      stale: EStalePolicy.Follow,
+      capabilitiesOf: capabilitiesOf((providerId) => providerId !== 'anthropic'),
+    })
+
+    expect(choice.ref).toEqual(MAIN_REF)
+    expect(choice.follows).toEqual(EModelRole.Main)
+    expect(choice.stale).toBe(true)
+    expect(choice.unavailable).toEqual(FABLE_REF)
   })
 
   it('resolves many roles into one map keyed by role', () => {

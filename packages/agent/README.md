@@ -83,6 +83,11 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `ToolDispatcher`: the abstract dispatcher. `HookedToolDispatcher` runs the hook phases around
   each call, and asks the tool to capture file changes when an after-tool hook wants them.
 - `DispatchArgs`, `DispatchableCall`: what a dispatcher receives for one call.
+- `DispatchArgs.threadRequest`, `ThreadRequestPort`: a dispatcher hands each tool a port that
+  reassembles this thread's own request for the provider identity the tool names, from the same
+  rules and annotators the main step uses, and without `beforeStep` so a once-only hook never runs
+  for it. Its optional `beforeAnnotators` shapes the messages the tool will not send before the
+  annotators place cache breakpoints, so the breakpoints land on the tail that survives.
 - `TurnDeps.onceLedger`: an `OnceLedger` runs one keyed decision once, so a retry does not repeat it.
 
 ### Take in an input

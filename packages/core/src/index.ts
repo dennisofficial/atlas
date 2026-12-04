@@ -107,6 +107,7 @@ export * from './media/sign-window'
 export * from './media/media-path'
 
 export * from './assembly/assembled'
+export * from './advisor/request'
 export * from './assembly/context-breakdown'
 export * from './assembly/request-size'
 export * from './assembly/request-hash'
@@ -328,6 +329,7 @@ export { EModelRole, parentOf as parentRoleOf, roleKey, roleKeysOf } from './mod
 export type { ModelRole, RoleKeys } from './models/choice/roles'
 export * from './models/choice/capabilities'
 export * from './models/choice/resolve-choice'
+export * from './models/choice/role-defaults'
 export * from './models/choice/effort-labels'
 export * from './models/choice/unavailable-copy'
 

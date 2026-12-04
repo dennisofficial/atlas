@@ -11,6 +11,7 @@ import {
 } from '@dltech/atlas-core'
 
 import { AtlasIdentityFragment } from './prompt-fragments/identity'
+import { AdvisorFragment } from './prompt-fragments/advisor'
 import { DelegationFragment } from './prompt-fragments/agents'
 import { EnvelopeContractFragment } from './prompt-fragments/envelope-contract'
 import { ContextFolderFragment } from './prompt-fragments/context-folder'
@@ -44,6 +45,7 @@ const registryOf = (extraFragments: readonly PromptFragment[]): PromptFragmentRe
     new TodayFragment(),
     new ContextFolderFragment(),
     new PreferDedicatedToolsFragment(),
+    new AdvisorFragment(),
     new PathEnvironmentFragment(),
     new ParallelToolCallsFragment(),
     new DelegationFragment(),

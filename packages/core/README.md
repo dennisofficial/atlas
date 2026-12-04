@@ -69,6 +69,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `defaultPipeline({...})`, `defaultRules(...)`, `defaultAnnotators()`: the pipeline Atlas uses.
 - `ERuleFailurePolicy`, `EAssemblyStage`, `AssemblyTrace`: how the pipeline reports a failed rule.
 - `Assembled`, `ProviderPrompt`, `Chunk`: the request a provider gets and the answer it streams back. `requestSizeOf({assembled, tools})` measures it in characters, and `contextBreakdownOf({sizes, inputTokens, outputTokens})` splits the reported tokens by that measure.
+- `advisorRequestOf({assembled, question, keepReasoning})`, `ADVISOR_INSTRUCTION`: the advisor's request built from the main one. The system, the tools and the message order stay identical; an unsettled call and its placeholder result are dropped, reasoning too unless the advisor is the main model, and the instruction plus the question are appended as the last user message.
 
 ### Declare a tool
 
@@ -76,6 +77,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `SchemaTool`: a `ToolDefinition` that parses its input against its schema.
 - `EToolEffect`: `Read`, `Write`, `Destructive`. `ToolCall`, `ToolRun`: a call and its run.
 - `ToolOutcome`, `ToolSpanDetail`, `ToolInvocation`, `ToolDeclaration`: result, span detail, call, model view.
+- `ThreadRequestPort`, `ThreadRequest`: a tool reassembles the thread's own request for a given provider identity, so it can ask another model what the main model sees.
 - `ToolDefinition.cloudSettingsChangedBy(input)`: the `ECloudSetting`s a call changes. `cloudSettingsChangedOf({tool, input, result})` reads them off a successful call, `resourcesChangedBy({changed, resources})` picks the resources that follow them, and `cloudSyncNeededBy(changed)` says whether the change is a file mount or the signing key.
 - `CallHandedOffError`: an append throws it after the holder hands the record back. A tool call that throws it ends the turn as `relocation-paused`, and the loop records no failure.
 - `typedDeferredInputOf({declaration, input})`, `toolJsonSchemaOf(declaration)`: the typed arguments of a deferred tool, and its JSON schema.
@@ -106,6 +108,9 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `EModelRole`, `ModelCard`, `EEffort`: the model a role resolves to. `contextWindowLabel(tokens)`:
   the label of a context window in a picker, such as `200k` or `1.5M`.
+- `resolveModelChoice`, `resolveModelChoices`, `EStalePolicy`, `ROLE_DEFAULT_REFS`: that resolution.
+  A role with a default ref (the advisor, on Claude Fable 5.2) runs on it while its setting is
+  empty, and a default that cannot run falls back to Main under `EStalePolicy.Follow`.
 - `Account`, `accountOf`, `chooseAccount`, `refreshDecision`, `EAccountStatus`: the account a turn uses.
 - `formatUtilization(value)`: a usage figure for the operator.
 - `formatCountdown({ resetsAt, now })`: how long a usage window has left. `shownWindowsOf(usage)`: the plan windows to show; a window that the plan does not report is hidden, and both show when none is reported.

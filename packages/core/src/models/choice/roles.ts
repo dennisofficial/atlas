@@ -5,12 +5,14 @@ import {
   agentTypeSettingId,
 } from '../../settings/agent-type-rows'
 import { ESettingId } from '../../settings/registry'
+import { ROLE_DEFAULT_REFS } from './role-defaults'
 
 export enum EModelRole {
   Main = 'main',
   Subagents = 'subagents',
   Quick = 'quick',
   Compaction = 'compaction',
+  Advisor = 'advisor',
 }
 
 export type ModelRole = EModelRole | { agentType: string }
@@ -38,6 +40,11 @@ const ROLE_KEYS: Readonly<Record<EModelRole, RoleKeys>> = {
     effort: ESettingId.CompactionEffort,
     fast: ESettingId.CompactionFast,
   },
+  [EModelRole.Advisor]: {
+    model: ESettingId.AdvisorModel,
+    effort: ESettingId.AdvisorEffort,
+    fast: ESettingId.AdvisorFast,
+  },
 }
 
 const isNamedRole = (role: ModelRole): role is EModelRole => typeof role === 'string'
@@ -51,11 +58,13 @@ export const roleKeysOf = (role: ModelRole): RoleKeys =>
         fast: agentTypeFastSettingId(role.agentType),
       }
 
+const followsDefaultRef = (role: EModelRole): boolean => ROLE_DEFAULT_REFS[role] !== undefined
+
 export const parentOf = (role: ModelRole): ModelRole | undefined => {
   if (role === EModelRole.Main) return undefined
   if (!isNamedRole(role))
     return isTeammateType(role.agentType) ? EModelRole.Main : EModelRole.Subagents
-  return EModelRole.Main
+  return followsDefaultRef(role) ? undefined : EModelRole.Main
 }
 
 export const roleKey = (role: ModelRole): string =>

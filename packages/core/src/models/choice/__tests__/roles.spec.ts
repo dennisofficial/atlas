@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EModelRole, parentOf, roleKey, roleKeysOf } from '../roles'
+import { ROLE_DEFAULT_REFS } from '../role-defaults'
 
 describe('the model role graph', () => {
   it('names a model, an effort and a fast key for every role', () => {
@@ -24,6 +25,11 @@ describe('the model role graph', () => {
       effort: 'model.compactionEffort',
       fast: 'model.compactionFast',
     })
+    expect(roleKeysOf(EModelRole.Advisor)).toEqual({
+      model: 'model.advisorModel',
+      effort: 'model.advisorEffort',
+      fast: 'model.advisorFast',
+    })
     expect(roleKeysOf({ agentType: 'builder' })).toEqual({
       model: 'agents.type.builder',
       effort: 'agents.type.builder.effort',
@@ -31,13 +37,23 @@ describe('the model role graph', () => {
     })
   })
 
-  it('hangs every role under main except an ordinary agent type', () => {
+  it('hangs every role under main except one with a default of its own and an ordinary agent type', () => {
     expect(parentOf(EModelRole.Main)).toBeUndefined()
     expect(parentOf(EModelRole.Subagents)).toBe(EModelRole.Main)
     expect(parentOf(EModelRole.Quick)).toBe(EModelRole.Main)
     expect(parentOf(EModelRole.Compaction)).toBe(EModelRole.Main)
+    expect(parentOf(EModelRole.Advisor)).toBeUndefined()
     expect(parentOf({ agentType: 'teammate' })).toBe(EModelRole.Main)
     expect(parentOf({ agentType: 'builder' })).toBe(EModelRole.Subagents)
+  })
+
+  it('gives no parent to a role that runs on a built-in default of its own', () => {
+    for (const role of Object.keys(ROLE_DEFAULT_REFS) as EModelRole[]) {
+      expect(parentOf(role)).toBeUndefined()
+    }
+    for (const role of [EModelRole.Subagents, EModelRole.Quick, EModelRole.Compaction]) {
+      expect(parentOf(role)).toBe(EModelRole.Main)
+    }
   })
 
   it('keys an agent type apart from the named roles', () => {

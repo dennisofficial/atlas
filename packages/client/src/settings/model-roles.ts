@@ -44,6 +44,7 @@ export const PAGE_ROLES: readonly ModelRole[] = [
   TEAMMATE_ROLE,
   EModelRole.Quick,
   EModelRole.Compaction,
+  EModelRole.Advisor,
   EModelRole.Subagents,
   ...BUILT_IN_ROLES,
 ]
@@ -162,6 +163,7 @@ const groupOfRole = (role: ModelRole): string => {
   }
   if (role === EModelRole.Quick) return groupOfSetting(ESettingId.QuickModel)
   if (role === EModelRole.Compaction) return groupOfSetting(ESettingId.CompactionModel)
+  if (role === EModelRole.Advisor) return groupOfSetting(ESettingId.AdvisorModel)
   if (role === EModelRole.Subagents) return groupOfSetting(ESettingId.SubagentModel)
   return groupOfSetting(ESettingId.ModelId)
 }
@@ -184,6 +186,7 @@ const TITLES: Readonly<Record<string, string>> = {
   [agentKey(TEAMMATE_TYPE)]: 'Teammates',
   quick: 'Quick calls',
   compaction: 'Compaction',
+  advisor: 'Advisor',
   subagents: 'Subagents',
   [agentKey(EBuiltInAgentType.Builder)]: 'builder',
   [agentKey(EBuiltInAgentType.Explore)]: 'explore',
@@ -200,6 +203,8 @@ const TIPS: Readonly<Record<string, string>> = {
   quick: 'Background calls: session titles, tl;dr footers and the nudge judge.',
   compaction:
     'Summarises older turns when the context fills, for both auto and /compact. The summary is all the next turn sees.',
+  advisor:
+    'A second opinion the agent asks for: the advisor reads the thread as the main model does, answers once and runs no tools of its own.',
   subagents:
     'Parallel workers the main agent spawns for search, review, and builds. The default for every sub-agent, which the agent types follow.',
   [agentKey(EBuiltInAgentType.Builder)]:

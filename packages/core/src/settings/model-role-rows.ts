@@ -69,6 +69,21 @@ export const compactionRoleRows = (): readonly SettingDefinition[] => [
   }),
 ]
 
+export const advisorRoleRows = (): readonly SettingDefinition[] => [
+  effortRow({
+    id: ESettingId.AdvisorEffort,
+    label: 'Advisor effort',
+    description:
+      'How hard the advisor thinks before it answers. Left on inherit it uses the default effort on the built-in default model, and follows the main agent\u2019s effort once you give it a model of its own. A model that offers no budget ignores it.',
+  }),
+  fastRow({
+    id: ESettingId.AdvisorFast,
+    label: 'Advisor fast mode',
+    description:
+      'Run the advisor in fast mode when its model offers it. The same model answers sooner at a higher price, and a model without a fast tier ignores it.',
+  }),
+]
+
 export const subagentFastRow = (): ToggleDefinition =>
   fastRow({
     id: ESettingId.SubagentFast,

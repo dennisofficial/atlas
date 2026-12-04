@@ -1,9 +1,12 @@
 import { z, type ZodType } from 'zod'
 
+import type { Assembled } from '../assembly/assembled'
 import { EWorktreeExit } from '../events/body'
 import type { CallId, ThreadId } from '../events/ids'
+import type { ImageCapabilities } from '../images/delivery'
 import type { JsonValue } from '../json/value'
 import type { UserContentPart } from '../message/parts'
+import type { ProviderIdentity } from '../provider'
 import type { CapturedFileChange } from '../quality/change'
 import type { QualityCoverageDiagnostic } from '../quality/policy'
 import type { EDeed, DeedTarget } from '../policy/classifier/deed'
@@ -191,6 +194,20 @@ export type ToolOutputChunk = { stream: 'stdout' | 'stderr'; text: string }
 
 export type OnToolOutput = (chunk: ToolOutputChunk) => void
 
+export type ThreadRequest = {
+  assembled: Assembled
+  tools: readonly ToolDeclaration[]
+}
+
+export type ThreadRequestArgs = {
+  threadId: ThreadId
+  provider: ProviderIdentity
+  imageCapabilities?: ImageCapabilities | undefined
+  beforeAnnotators?: ((assembled: Assembled) => Assembled) | undefined
+}
+
+export type ThreadRequestPort = (args: ThreadRequestArgs) => Promise<ThreadRequest>
+
 export type ToolInvocation = {
   input: unknown
   signal: AbortSignal
@@ -201,6 +218,7 @@ export type ToolInvocation = {
   threadId: ThreadId
   onOutput?: OnToolOutput | undefined
   captureFileChanges?: boolean | undefined
+  threadRequest?: ThreadRequestPort | undefined
 }
 
 export type ToolRun<TSchema extends ZodType> = {
@@ -213,6 +231,7 @@ export type ToolRun<TSchema extends ZodType> = {
   threadId: ThreadId
   onOutput?: OnToolOutput | undefined
   captureFileChanges?: boolean | undefined
+  threadRequest?: ThreadRequestPort | undefined
 }
 
 export abstract class ToolDefinition<TSchema extends ZodType = ZodType> {
@@ -247,6 +266,7 @@ export abstract class SchemaTool<
     threadId,
     onOutput,
     captureFileChanges,
+    threadRequest,
   }: ToolInvocation): Promise<ToolOutcome> {
     const parsed = this.inputSchema.safeParse(input)
     if (!parsed.success) {
@@ -266,6 +286,7 @@ export abstract class SchemaTool<
       threadId,
       onOutput,
       captureFileChanges,
+      threadRequest,
     })
   }
 }

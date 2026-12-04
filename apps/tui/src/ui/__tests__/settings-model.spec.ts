@@ -85,7 +85,7 @@ describe('settingsModel', () => {
     expect(models?.page.id).toBe(ESettingPage.Models)
     expect(models?.groups.map((group) => [group.label, group.rows.length])).toEqual([
       ['Model', 3],
-      ['Background processes', 9],
+      ['Background processes', 12],
     ])
     expect(models?.rows.map((row) => row.definition.id)).toEqual([
       ESettingId.ModelId,
@@ -97,6 +97,9 @@ describe('settingsModel', () => {
       ESettingId.CompactionModel,
       ESettingId.CompactionEffort,
       ESettingId.CompactionFast,
+      ESettingId.AdvisorModel,
+      ESettingId.AdvisorEffort,
+      ESettingId.AdvisorFast,
       ESettingId.SubagentModel,
       ESettingId.SubagentEffort,
       ESettingId.SubagentFast,
@@ -119,7 +122,7 @@ describe('settingsModel', () => {
 
     expect(models?.groups.map((group) => [group.label, group.rows.length])).toEqual([
       ['Model', 6],
-      ['Background processes', 9],
+      ['Background processes', 12],
       ['Built-in sub-agents', 6],
     ])
     expect(models?.rows.map((row) => row.definition.id)).toEqual([
@@ -135,6 +138,9 @@ describe('settingsModel', () => {
       ESettingId.CompactionModel,
       ESettingId.CompactionEffort,
       ESettingId.CompactionFast,
+      ESettingId.AdvisorModel,
+      ESettingId.AdvisorEffort,
+      ESettingId.AdvisorFast,
       ESettingId.SubagentModel,
       ESettingId.SubagentEffort,
       ESettingId.SubagentFast,

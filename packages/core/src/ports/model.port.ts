@@ -10,6 +10,11 @@ import type { ToolDeclaration } from '../tools/tool'
 
 export type ModelToolCall = { callId: CallId; name: string; input: unknown }
 
+export enum EToolChoice {
+  Auto = 'auto',
+  None = 'none',
+}
+
 export type ChunkFilter = (chunk: Chunk) => Chunk | null
 
 export type ModelStepResult = {
@@ -51,5 +56,6 @@ export abstract class ModelPort {
     tools: readonly ToolDeclaration[]
     signal: AbortSignal
     onChunk?: ChunkFilter
+    toolChoice?: EToolChoice | undefined
   }): Promise<ModelStepResult>
 }

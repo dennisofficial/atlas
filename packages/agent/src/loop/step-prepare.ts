@@ -8,12 +8,15 @@ import {
   UPLOAD_PLACEMENT_KIND,
   uploadPlacementsOf,
   uploadsOf,
+  type AssemblyTrace,
   type MediaUrlResolver,
   type Assembled,
   type AssemblyPipeline,
   type Event,
   type EventOfType,
+  type ImageCapabilities,
   type ModelPort,
+  type ProviderIdentity,
   type RuleContext,
   type RunId,
   type SaidMediaFile,
@@ -61,6 +64,11 @@ export type StepPrepareDeps = {
   mediaUrls?: MediaUrlResolver | undefined
   trace?: TracePort | undefined
 }
+
+export type ContextAssemblyDeps = Pick<
+  StepPrepareDeps,
+  'record' | 'modelContext' | 'assembly' | 'uploads' | 'mediaUrls' | 'trace'
+>
 
 export const stepPrepareDepsOf = (deps: TrackedTurnDeps): StepPrepareDeps => ({
   record: deps.record,
@@ -138,16 +146,16 @@ export function prepareStepAssembly(
   })
 }
 
-async function placementsForStep(args: {
-  deps: StepPrepareDeps
-  args: StepPrepareArgs
+async function placementsForContext(args: {
+  deps: ContextAssemblyDeps
+  threadId: ThreadId
   files: FilesInEvents
+  place: { runId: RunId; signal: AbortSignal } | undefined
 }): Promise<ReadonlyMap<string, UploadPlacement> | undefined> {
-  const { deps, files } = args
-  const { threadId, runId, signal } = args.args
+  const { deps, files, place, threadId } = args
   if (files.uploads.length === 0 && files.mediaFiles.length === 0) return undefined
   const { uploads } = deps
-  if (uploads === undefined) {
+  if (uploads === undefined || place === undefined) {
     const known = uploadPlacementsOf(
       await deps.record.factsOfKind({ threadId, kind: UPLOAD_PLACEMENT_KIND }),
     )
@@ -161,30 +169,41 @@ async function placementsForStep(args: {
     },
     {
       threadId,
-      runId,
+      runId: place.runId,
       uploads: files.uploads,
       mediaFiles: files.mediaFiles,
       currentFileIds: files.current,
-      signal,
+      signal: place.signal,
     },
   )
   return placements.size === 0 ? undefined : placements
 }
 
-async function assembleStep({
-  deps,
-  args,
-  laps,
-}: {
-  deps: StepPrepareDeps
-  args: StepPrepareArgs
-  laps: Laps
-}): Promise<PreparedStep> {
+export type ContextAssembly = { assembled: Assembled; trace: AssemblyTrace }
+
+export type ContextAssemblyArgs = {
+  threadId: ThreadId
+  step: number
+  provider: ProviderIdentity
+  imageCapabilities?: ImageCapabilities | undefined
+  previous?: Assembled | undefined
+  place?: { runId: RunId; signal: AbortSignal } | undefined
+  laps?: Laps | undefined
+  beforeAnnotators?: ((assembled: Assembled) => Assembled) | undefined
+}
+
+export async function assembleContext(
+  deps: ContextAssemblyDeps,
+  args: ContextAssemblyArgs,
+): Promise<ContextAssembly> {
+  const laps = args.laps ?? new Laps()
   const { events } = await laps.time('read', () =>
     deps.modelContext.read({ threadId: args.threadId }),
   )
   const files = laps.measure('files', () => filesInEvents({ events, threadId: args.threadId }))
-  const placements = await laps.time('placements', () => placementsForStep({ deps, args, files }))
+  const placements = await laps.time('placements', () =>
+    placementsForContext({ deps, threadId: args.threadId, files, place: args.place }),
+  )
 
   const resolver = deps.mediaUrls
   const mediaUrls =
@@ -205,21 +224,42 @@ async function assembleStep({
     events,
     threadId: args.threadId,
     step: args.step,
-    provider: deps.model.identity,
-    imageCapabilities: deps.model.traits?.().image,
+    provider: args.provider,
+    imageCapabilities: args.imageCapabilities,
     ...(mediaUrls === undefined ? {} : { mediaUrls }),
     ...(placements === undefined ? {} : { uploads: placements }),
     ...(args.previous === undefined ? {} : { previous: args.previous }),
   }
 
-  const { assembled: projected, trace } = laps.measure('assemble', () =>
+  return laps.measure('assemble', () =>
     assemble({
       rules: deps.assembly.rules,
       annotators: deps.assembly.annotators,
       ctx,
       measure: laps.measure,
+      ...(args.beforeAnnotators === undefined ? {} : { beforeAnnotators: args.beforeAnnotators }),
     }),
   )
+}
+
+async function assembleStep({
+  deps,
+  args,
+  laps,
+}: {
+  deps: StepPrepareDeps
+  args: StepPrepareArgs
+  laps: Laps
+}): Promise<PreparedStep> {
+  const { assembled: projected, trace } = await assembleContext(deps, {
+    threadId: args.threadId,
+    step: args.step,
+    provider: deps.model.identity,
+    imageCapabilities: deps.model.traits?.().image,
+    ...(args.previous === undefined ? {} : { previous: args.previous }),
+    place: { runId: args.runId, signal: args.signal },
+    laps,
+  })
 
   const assembled = await laps.time(
     'beforeStep',

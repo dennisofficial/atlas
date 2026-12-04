@@ -4,6 +4,7 @@ import {
   type ActiveWorktree,
   type OnToolOutput,
   type ThreadId,
+  type ThreadRequestPort,
   type ToolCall,
   type ToolDefinition,
   type ToolOutcome,
@@ -26,6 +27,7 @@ export async function invokeTool(args: {
   threadId: ThreadId
   onOutput: OnToolOutput | undefined
   captureFileChanges: boolean
+  threadRequest?: ThreadRequestPort | undefined
   logPort: LogPort | undefined
 }): Promise<ToolOutcome> {
   try {
@@ -39,6 +41,7 @@ export async function invokeTool(args: {
       threadId: args.threadId,
       onOutput: args.onOutput,
       ...(args.captureFileChanges ? { captureFileChanges: true } : {}),
+      ...(args.threadRequest === undefined ? {} : { threadRequest: args.threadRequest }),
     })
   } catch (error) {
     if (error instanceof CallInterruptedError) throw error
