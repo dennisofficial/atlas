@@ -10,7 +10,7 @@ import { ApiLatencyInterceptor } from './api/api-latency.interceptor'
 import { GlobalExceptionFilter } from './api/global-exception.filter'
 import { trustedOriginsOf } from './api/platform/desktop-auth/trusted-origins'
 import { REQUEST_ID_HEADER, requestIdMiddleware } from './api/request-id.middleware'
-import { EnvService } from './_core/config/env/env.service'
+import type { EnvService } from './_core/config/env/env.service'
 import { decodeAtlasB64Body } from './_lib/atlas-b64-body'
 import { JSON_BODY_LIMIT } from './_lib/body-limits'
 import { sseCompression } from './_lib/http/sse-compression'
@@ -60,17 +60,23 @@ export const corsOptionsFor = (args: {
   exposedHeaders: ['set-auth-token', REQUEST_ID_HEADER],
 })
 
-export async function createApp(args: { agentEnv: AgentHostEnv }): Promise<NestExpressApplication> {
-  const { agentEnv } = args
+export async function createApp(args: {
+  agentEnv: AgentHostEnv
+  env: EnvService
+}): Promise<NestExpressApplication> {
+  const { agentEnv, env } = args
   const { AppModule } = await import('./app.module.js')
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(agentEnv), {
-    rawBody: true,
-  })
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule.forRoot({ agentEnv, env }),
+    {
+      rawBody: true,
+    },
+  )
 
   app.use(requestIdMiddleware())
   app.use(helmet())
   app.use(sseCompression())
-  const trustedOrigins = trustedOriginsOf(app.get(EnvService))
+  const trustedOrigins = trustedOriginsOf(env)
   // The web app calls api.byatlas.io cross-origin with the session cookie, so credentialed CORS
   // needs a specific echoed origin: TRUSTED_ORIGINS ∪ WEB_ORIGIN, plus the agent's own list.
   app.enableCors(corsOptionsFor({ trustedOrigins, agentOrigins: agentEnv.trustedOrigins }))

@@ -1,30 +1,15 @@
-import type { DynamicModule, Type } from '@nestjs/common'
+import type { DynamicModule } from '@nestjs/common'
 import { Global, Module } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
-import type { ObjectSchema } from 'joi'
-
-export interface EnvModuleOptions {
-  envService: Type<unknown>
-  validationSchema: ObjectSchema
-}
+import { EnvService } from './env.service'
 
 @Global()
 @Module({})
 export class EnvModule {
-  static forRoot({ envService, validationSchema }: EnvModuleOptions): DynamicModule {
-    const isTest = process.env.NODE_ENV === 'test'
-
+  static forRoot(env: EnvService): DynamicModule {
     return {
       module: EnvModule,
-      imports: [
-        ConfigModule.forRoot({
-          isGlobal: true,
-          ignoreEnvFile: true,
-          ...(isTest ? {} : { validationSchema }),
-        }),
-      ],
-      providers: [envService],
-      exports: [envService],
+      providers: [{ provide: EnvService, useValue: env }],
+      exports: [EnvService],
     }
   }
 }

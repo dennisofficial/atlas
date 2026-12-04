@@ -1,10 +1,10 @@
+import type { DynamicModule } from '@nestjs/common'
 import { Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 import { TRPCModule } from 'nestjs-trpc'
 import { EnvModule } from '../_core/config/env/env.module'
 import { EnvService } from '../_core/config/env/env.service'
-import { envConfigValidation } from '../_core/config/env/validation'
 import { CryptoModule } from '../_lib/crypto/crypto.module'
 import { TriggerModule } from '../_lib/trigger/trigger.module'
 import { ClientVersionGuard } from '../_module/client-version/client-version.guard'
@@ -56,10 +56,6 @@ import { IdentityConfirmationModule } from './platform/auth/identity-confirmatio
 
 @Module({
   imports: [
-    EnvModule.forRoot({
-      envService: EnvService,
-      validationSchema: envConfigValidation,
-    }),
     ThrottlerModule.forRootAsync({
       inject: [EnvService],
       useFactory: (env: EnvService) => [{ ttl: 60_000, limit: env.get('RATE_LIMIT_PER_MINUTE') }],
@@ -119,4 +115,8 @@ import { IdentityConfirmationModule } from './platform/auth/identity-confirmatio
     { provide: APP_GUARD, useClass: ClientVersionGuard },
   ],
 })
-export class ApiModule {}
+export class ApiModule {
+  static forRoot(env: EnvService): DynamicModule {
+    return { module: ApiModule, imports: [EnvModule.forRoot(env)] }
+  }
+}

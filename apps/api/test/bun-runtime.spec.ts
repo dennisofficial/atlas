@@ -166,6 +166,7 @@ describeWithHost('api under the bun runtime', () => {
       expect(probe.status, probe.stderr).toBe(0)
       expect(JSON.parse(probe.stdout.trim().split('\n').pop() ?? '{}')).toEqual({
         sessionMiddlewareVerifier: true,
+        served: { port, rateLimitPerMinute: 100, emailFrom: 'Atlas <noreply@mail.byatlas.io>' },
       })
     },
     BOOT_TIMEOUT_MS + 5_000,
