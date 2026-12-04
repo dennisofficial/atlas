@@ -96,6 +96,24 @@ export class TerminalService {
     })
   }
 
+  async exited(args: {
+    userId: string
+    sessionId: string
+    terminalId: string
+    exitCode: number | null
+    signal: string | null
+  }): Promise<TerminalMutationOutput> {
+    await this.requireSession(args)
+    await this.requireRow(args)
+    await this.recordExit({
+      sessionId: args.sessionId,
+      terminalId: args.terminalId,
+      exitCode: args.exitCode,
+      signal: args.signal,
+    })
+    return { state: 'done' }
+  }
+
   async list(args: { userId: string; sessionId: string }): Promise<TerminalListOutput> {
     await this.requireSession(args)
     const rows = await this.plane.listTerminals({ sessionId: args.sessionId })

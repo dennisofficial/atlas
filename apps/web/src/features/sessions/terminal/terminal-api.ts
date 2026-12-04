@@ -1,4 +1,5 @@
 import type {
+  TerminalExitInput,
   TerminalListInput,
   TerminalListOutput,
   TerminalMutationOutput,
@@ -29,6 +30,7 @@ export type TerminalApi = {
   resize: (input: TerminalResizeInput) => Promise<TerminalMutationOutput>
   close: (input: { sessionId: string; terminalId: string }) => Promise<TerminalMutationOutput>
   read: (input: TerminalReadInput) => Promise<TerminalReadOutput>
+  exited: (input: TerminalExitInput) => Promise<TerminalMutationOutput>
 }
 
 const webTerminalApi: TerminalApi = {
@@ -39,6 +41,7 @@ const webTerminalApi: TerminalApi = {
   resize: (input) => api.terminal.resize.mutate(input),
   close: (input) => api.terminal.close.mutate(input),
   read: (input) => api.terminal.read.query(input),
+  exited: (input) => api.terminal.exited.mutate(input),
 }
 
 const subscribe = (

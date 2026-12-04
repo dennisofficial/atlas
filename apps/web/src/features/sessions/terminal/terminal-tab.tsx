@@ -25,6 +25,7 @@ import {
   activeTab,
   advanceCursor,
   applyExit,
+  applyLost,
   canOpen,
   closeTab,
   cursorOf,
@@ -117,6 +118,11 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
     [store],
   )
 
+  const handleLost = useCallback(
+    (terminalId: string) => store.update((state) => applyLost(state, terminalId)),
+    [store],
+  )
+
   const { transport, refresh } = useTerminalConnection({
     live: attached,
     sessionId,
@@ -127,6 +133,7 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
     cursors: cursorsNow,
     onOutput: handleOutput,
     onExit: handleExit,
+    onLost: handleLost,
   })
 
   const handleNew = useCallback(() => {

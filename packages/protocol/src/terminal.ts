@@ -76,6 +76,13 @@ export type TerminalCloseInput = z.infer<typeof terminalCloseInputSchema>
 export const terminalReadInputSchema = terminalRefInputSchema.extend({
   offset: z.number().int().min(0),
 })
+
+export const terminalExitInputSchema = terminalRefInputSchema.extend({
+  exitCode: z.number().int().nullable(),
+  signal: z.string().min(1).nullable(),
+})
+export type TerminalExitInput = z.infer<typeof terminalExitInputSchema>
+
 export type TerminalReadInput = z.infer<typeof terminalReadInputSchema>
 export const terminalReadOutputSchema = terminalReadResultSchema
 export type TerminalReadOutput = z.infer<typeof terminalReadOutputSchema>

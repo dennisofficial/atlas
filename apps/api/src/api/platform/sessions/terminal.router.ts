@@ -1,6 +1,7 @@
 import { TRPCError } from '@trpc/server'
 import {
   terminalCloseInputSchema,
+  terminalExitInputSchema,
   terminalListInputSchema,
   terminalListOutputSchema,
   terminalMutationOutputSchema,
@@ -13,6 +14,7 @@ import {
   terminalTicketInputSchema,
   terminalTicketOutputSchema,
   terminalWriteInputSchema,
+  type TerminalExitInput,
   type TerminalListInput,
   type TerminalListOutput,
   type TerminalMutationOutput,
@@ -99,5 +101,14 @@ export class TerminalRouter {
   @Query({ input: terminalReadInputSchema, output: terminalReadOutputSchema })
   read(@Input() input: TerminalReadInput, @Ctx() ctx: SessionTrpcCtx): Promise<TerminalReadOutput> {
     return this.terminals.read({ userId: ctx.auth.userId, ...input })
+  }
+
+  @Mutation({ input: terminalExitInputSchema, output: terminalMutationOutputSchema })
+  exited(
+    @Input() input: TerminalExitInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<TerminalMutationOutput> {
+    this.refuseBatched(ctx)
+    return this.terminals.exited({ userId: ctx.auth.userId, ...input })
   }
 }

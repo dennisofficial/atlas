@@ -1,80 +1,29 @@
-import {
-  terminalStreamFrameSchema,
-  type TerminalOpenOutput,
-  type TerminalReadOutput,
-  type TerminalRow,
-  type TerminalStreamAttachInput,
-} from '@dltech/atlas-protocol'
+import { terminalStreamFrameSchema } from '@dltech/atlas-protocol'
 import { ETerminalConnection } from '@dltech/atlas-ui/ai/terminal-states'
 
-import type { TerminalApi } from './terminal-api'
 import { bytesOf } from './terminal-bytes'
-import { ETerminalOp, type TerminalProblem } from './terminal-model'
-import {
-  createTerminalSocketStream,
-  type TerminalSocketArgs,
-  type TerminalSocketStream,
-} from './terminal-socket'
+import { ETerminalOp } from './terminal-model'
+import { createTerminalSocketStream, type TerminalSocketStream } from './terminal-socket'
+import { isFrameStream, messageOf, PARKED_REASONS } from './terminal-stream-frames'
+import type {
+  TerminalCursor,
+  TerminalStreamSubscription,
+  TerminalTransport,
+  TerminalTransportArgs,
+} from './terminal-transport-types'
+
+export type {
+  TerminalCursor,
+  TerminalStreamClose,
+  TerminalStreamHandlers,
+  TerminalStreamSubscription,
+  TerminalTransport,
+  TerminalTransportArgs,
+} from './terminal-transport-types'
 
 export type { TerminalApi } from './terminal-api'
 
-export type TerminalCursor = { terminalId: string; offset: number }
-
-export type TerminalStreamSubscription = { unsubscribe(): void }
-
-export type TerminalStreamHandlers = {
-  onData: (value: unknown) => void
-  onError: (failure: unknown) => void
-  onComplete: () => void
-}
-
-export type TerminalStreamClose = 'asleep' | 'restarted' | 'detached'
-
-export type TerminalTransportArgs = {
-  sessionId: string
-  api: TerminalApi
-  socket?: TerminalSocketArgs | undefined
-  subscribe: (
-    input: TerminalStreamAttachInput,
-    handlers: TerminalStreamHandlers,
-  ) => TerminalStreamSubscription
-  onOutput: (frame: { terminalId: string; offset: number; data: Uint8Array }) => void
-  onExit: (frame: { terminalId: string; exitCode: number | null; signal: string | null }) => void
-  onClosed: (reason: TerminalStreamClose) => void
-  onLink: (state: ETerminalConnection) => void
-  onProblem: (problem: TerminalProblem | undefined) => void
-}
-
-export type TerminalTransport = {
-  list: () => Promise<TerminalRow[]>
-  open: (args: {
-    cols: number
-    rows: number
-    cwd?: string | undefined
-  }) => Promise<TerminalOpenOutput>
-  write: (terminalId: string, data: string) => void
-  resize: (terminalId: string, cols: number, rows: number) => void
-  close: (terminalId: string) => Promise<void>
-  rename: (terminalId: string, name: string) => Promise<void>
-  read: (terminalId: string, offset: number) => Promise<TerminalReadOutput>
-  reconnect: (cursors: readonly TerminalCursor[]) => void
-  dispose: () => void
-}
-
 export { bytesOf } from './terminal-bytes'
-
-const isFrameStream = (value: unknown): value is AsyncIterable<unknown> =>
-  typeof (value as { [Symbol.asyncIterator]?: unknown } | null)?.[Symbol.asyncIterator] ===
-  'function'
-
-const PARKED_REASONS: readonly TerminalStreamClose[] = ['asleep']
-
-const UNREACHABLE = "couldn't reach the session — retrying"
-
-const messageOf = (failure: unknown): string => {
-  const message = failure instanceof Error ? failure.message : undefined
-  return message === undefined || message.length === 0 ? UNREACHABLE : message
-}
 
 export function createTerminalTransport(args: TerminalTransportArgs): TerminalTransport {
   const { sessionId, api } = args
@@ -85,6 +34,8 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
   let queue: Promise<unknown> = Promise.resolve()
   const buffered = new Map<string, string>()
   const writing = new Set<string>()
+  const socketInput: { terminalId: string; data: string }[] = []
+  let socketDead = false
 
   const report = (op: ETerminalOp, failure: unknown): void =>
     args.onProblem({ op, message: messageOf(failure) })
@@ -94,6 +45,11 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
       () => args.onProblem(undefined),
       (failure: unknown) => report(op, failure),
     )
+  }
+
+  const queueInput = (terminalId: string, data: string): void => {
+    buffered.set(terminalId, (buffered.get(terminalId) ?? '') + data)
+    flush(terminalId)
   }
 
   const flush = (terminalId: string): void => {
@@ -212,6 +168,41 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
     )
   }
 
+  const socketLive = (): boolean => socketStream !== undefined && !socketDead
+
+  const flushSocketInput = (): void => {
+    for (const frame of socketInput.splice(0)) {
+      if (socketStream?.send({ t: 'input', ...frame }) !== true)
+        queueInput(frame.terminalId, frame.data)
+    }
+  }
+
+  const abandonSocket = (): void => {
+    socketDead = true
+    for (const frame of socketInput.splice(0)) queueInput(frame.terminalId, frame.data)
+  }
+
+  const handleSocketExit = (frame: {
+    terminalId: string
+    exitCode: number | null
+    signal: string | null
+  }): void => {
+    args.onExit(frame)
+    void api
+      .exited({
+        sessionId,
+        terminalId: frame.terminalId,
+        exitCode: frame.exitCode,
+        signal: frame.signal,
+      })
+      .catch(() => undefined)
+  }
+
+  const handleSocketLost = (terminalId: string): void => {
+    args.onLost(terminalId)
+    void api.read({ sessionId, terminalId, offset: cursorOf(terminalId) }).catch(() => undefined)
+  }
+
   const socketStream: TerminalSocketStream | undefined =
     args.socket === undefined
       ? undefined
@@ -221,13 +212,18 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
           onOpen: () => {
             args.onProblem(undefined)
             args.onLink(ETerminalConnection.Connected)
+            flushSocketInput()
           },
           onClose: () => {
             if (!disposed) dropStream()
           },
-          onFallback: (cursors) => openStream(cursors),
+          onFallback: (cursors) => {
+            abandonSocket()
+            if (!disposed) openStream(cursors)
+          },
+          onLost: handleSocketLost,
           onOutput: args.onOutput,
-          onExit: args.onExit,
+          onExit: handleSocketExit,
           onLink: args.onLink,
           onClosed: args.onClosed,
           cursorOf,
@@ -253,9 +249,12 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
       return opened
     },
     write: (terminalId, data) => {
-      if (socketStream?.send({ t: 'input', terminalId, data }) === true) return
-      buffered.set(terminalId, (buffered.get(terminalId) ?? '') + data)
-      flush(terminalId)
+      if (socketLive()) {
+        if (socketStream?.send({ t: 'input', terminalId, data }) === true) return
+        socketInput.push({ terminalId, data })
+        return
+      }
+      queueInput(terminalId, data)
     },
     resize: (terminalId, cols, rows) => {
       if (socketStream?.send({ t: 'resize', terminalId, cols, rows }) === true) return
@@ -277,12 +276,13 @@ export function createTerminalTransport(args: TerminalTransportArgs): TerminalTr
       socketStream?.close()
       if (disposed) return
       args.onLink(ETerminalConnection.Connecting)
-      if (socketStream === undefined) openStream(cursors)
-      else socketStream.connect(cursors)
+      if (!socketLive()) openStream(cursors)
+      else socketStream?.connect(cursors)
     },
     dispose: () => {
       disposed = true
       buffered.clear()
+      socketInput.length = 0
       closeSubscription()
       socketStream?.close()
     },

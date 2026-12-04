@@ -130,6 +130,26 @@ export const applyExit = (
   ),
 })
 
+export const applyLost = (snapshot: TerminalSnapshot, terminalId: string): TerminalSnapshot => ({
+  ...snapshot,
+  tabs: snapshot.tabs.map((tab) =>
+    tab.row.terminalId === terminalId
+      ? {
+          ...tab,
+          state: ETerminalTabState.Ended,
+          row: {
+            ...tab.row,
+            state: 'ended',
+            exitCode: null,
+            signal: null,
+            endedReason: 'pod-slept',
+            endedAt: Date.now(),
+          },
+        }
+      : tab,
+  ),
+})
+
 export const withLink = (
   snapshot: TerminalSnapshot,
   link: ETerminalConnection,

@@ -10,6 +10,7 @@ import {
   activeTab,
   advanceCursor,
   applyExit,
+  applyLost,
   canOpen,
   closeTab,
   cursorOf,
@@ -91,6 +92,13 @@ describe('terminal model', () => {
     expect(tab?.state).toBe(ETerminalTabState.Ended)
     expect(tab?.row.exitCode).toBe(3)
     expect(tab?.row.endedReason).toBe('exited')
+  })
+
+  it('marks one lost terminal ended as pod-slept and leaves the others live', () => {
+    const lost = applyLost(loaded([row(), row({ terminalId: 't2', ordinal: 2 })]), 't1')
+    expect(lost.tabs[0]?.row.endedReason).toBe('pod-slept')
+    expect(lost.tabs[0]?.state).toBe(ETerminalTabState.Ended)
+    expect(lost.tabs[1]?.state).toBe(ETerminalTabState.Open)
   })
 
   it('keeps the terminal snapshot free of read cursors', () => {

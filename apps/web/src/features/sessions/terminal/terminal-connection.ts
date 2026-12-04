@@ -27,10 +27,12 @@ type TerminalConnectionArgs = {
   cursors: () => readonly TerminalCursor[]
   onOutput: (frame: PendingFrame) => void
   onExit: (frame: { terminalId: string; exitCode: number | null; signal: string | null }) => void
+  onLost: (terminalId: string) => void
 }
 
 export function useTerminalConnection(args: TerminalConnectionArgs) {
-  const { live, sessionId, transportOf, store, link, cwdOf, cursors, onOutput, onExit } = args
+  const { live, sessionId, transportOf, store, link, cwdOf, cursors, onOutput, onExit, onLost } =
+    args
   const transport = useRef<TerminalTransport | undefined>(undefined)
   const attempts = useRef(0)
 
@@ -71,6 +73,7 @@ export function useTerminalConnection(args: TerminalConnectionArgs) {
       sessionId,
       onOutput,
       onExit,
+      onLost,
       onClosed: handleClosed,
       onLink: handleLink,
       onProblem: handleProblem,
@@ -99,6 +102,7 @@ export function useTerminalConnection(args: TerminalConnectionArgs) {
     cursors,
     onOutput,
     onExit,
+    onLost,
     handleClosed,
     handleLink,
     handleProblem,
