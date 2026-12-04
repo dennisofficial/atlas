@@ -1,7 +1,11 @@
 import {
+  addUsage,
   advisorRequestOf,
+  costOf,
+  estimateCostUsd,
   EToolChoice,
   EToolEffect,
+  NOTHING_BILLED,
   refKey,
   SchemaTool,
   TAKES_NO_PATHS,
@@ -10,6 +14,7 @@ import {
   type ModelRef,
   type ModelUsage,
   type ProviderIdentity,
+  type StepReading,
   type ToolOutcome,
   type ToolRun,
   type ToolSpanDetail,
@@ -70,6 +75,28 @@ const usageDetailOf = (usage: ModelUsage | undefined): ToolSpanDetail =>
 const durationOf = (timeoutMs: number): string =>
   timeoutMs < 60_000 ? '' : ` after ${Math.round(timeoutMs / 60_000)} minutes`
 
+const unread = (usage: ModelUsage): boolean =>
+  usage.inputTokens === 0 &&
+  usage.outputTokens === 0 &&
+  (usage.cacheReadTokens ?? 0) === 0 &&
+  (usage.cacheWriteTokens ?? 0) === 0
+
+const readingOf = (args: {
+  usage: ModelUsage | undefined
+  advisor: AdvisorModel
+}): StepReading | undefined => {
+  if (args.usage === undefined || unread(args.usage)) return undefined
+  const billed = addUsage({ billed: NOTHING_BILLED, step: args.usage })
+  const cost = costOf(args.advisor.port)
+  const costUsd = cost === undefined ? undefined : estimateCostUsd({ spend: billed, cost })
+  return {
+    ...billed,
+    providerId: args.advisor.port.identity.id,
+    modelId: args.advisor.port.identity.modelId,
+    ...(costUsd === undefined ? {} : { costUsd }),
+  }
+}
+
 const stoppedOf = (args: {
   deadline: AbortSignal
   signal: AbortSignal
@@ -98,6 +125,7 @@ const failedOf = (args: {
   outcome: string
   advisor: AdvisorModel
   unavailable?: string | undefined
+  usage?: StepReading | undefined
 }): ToolOutcome => ({
   ok: false,
   reason: `the advisor did not answer: ${args.reason}. Carry on without it.`,
@@ -106,6 +134,7 @@ const failedOf = (args: {
     'advisor.model': args.advisor.ref.modelId,
     ...(args.unavailable === undefined ? {} : { 'advisor.unavailable': args.unavailable }),
   },
+  ...(args.usage === undefined ? {} : { usage: args.usage }),
 })
 
 export class AdvisorTool extends SchemaTool<typeof inputSchema> {
@@ -169,18 +198,26 @@ export class AdvisorTool extends SchemaTool<typeof inputSchema> {
       })
 
       const stopped = stoppedOf({ deadline, signal, timeoutMs: this.timeoutMs })
+      const reading = readingOf({ usage: stepped.usage, advisor })
       if (stopped !== undefined) {
         return failedOf({
           reason: stopped,
           outcome: deadline.aborted ? 'timeout' : 'aborted',
           advisor,
           unavailable,
+          ...(reading === undefined ? {} : { usage: reading }),
         })
       }
 
       const advice = textOf(stepped.parts)
       if (advice.trim() === '') {
-        return failedOf({ reason: 'it answered nothing', outcome: 'empty', advisor, unavailable })
+        return failedOf({
+          reason: 'it answered nothing',
+          outcome: 'empty',
+          advisor,
+          unavailable,
+          ...(reading === undefined ? {} : { usage: reading }),
+        })
       }
 
       const warning = fallbackOf(advisor)
@@ -193,6 +230,7 @@ export class AdvisorTool extends SchemaTool<typeof inputSchema> {
           ...(warning === undefined ? {} : { warning }),
         },
         modelText: warning === undefined ? advice : `${warning}\n\n${advice}`,
+        ...(reading === undefined ? {} : { usage: reading }),
         spanDetail: {
           'advisor.model': advisor.ref.modelId,
           'advisor.keptReasoning': keptReasoning,

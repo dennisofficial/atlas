@@ -186,6 +186,7 @@ export type EventBody =
       interrupted?: boolean | undefined
       discoveredTools?: readonly string[] | undefined
       qualityReviews?: readonly CodeQualityReviewedBody[] | undefined
+      usage?: StepReading | undefined
     }
   | {
       type: 'tool-denied'

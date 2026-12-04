@@ -137,6 +137,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     interrupted: z.boolean().optional(),
     discoveredTools: z.array(z.string()).optional(),
     qualityReviews: z.array(codeQualityReviewedSchema).optional(),
+    usage: stepUsageSchema.optional(),
   }),
   z.object({
     type: z.literal('tool-denied'),

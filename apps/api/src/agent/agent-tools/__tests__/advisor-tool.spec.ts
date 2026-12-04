@@ -1,5 +1,6 @@
 import type {
   Assembled,
+  ModelCost,
   ModelPort,
   ModelRef,
   ModelStepResult,
@@ -72,17 +73,21 @@ const portOf = (args: {
   identity: ProviderIdentity
   answer?: string
   seen?: Parameters<ModelPort['step']>[0][]
+  cost?: ModelCost
+  usage?: ModelUsage | null
 }): ModelPort => ({
   identity: args.identity,
+  ...(args.cost === undefined ? {} : { traits: () => ({ cost: args.cost }) }),
   step: async (stepArgs): Promise<ModelStepResult> => {
     args.seen?.push(stepArgs)
     const answer = args.answer ?? 'this approach misses the evidence'
     stepArgs.onChunk?.({ type: 'text-delta', id: 't1', text: answer })
+    const reported = args.usage === undefined ? usage : args.usage
     return {
       parts: answer === '' ? [] : [{ type: 'text', text: answer }],
       toolCalls: [],
       finishReason: EFinishReason.Stop,
-      usage,
+      ...(reported === null ? {} : { usage: reported }),
     }
   },
 })
@@ -172,6 +177,54 @@ describe('AdvisorTool', () => {
     expect(outcome.ok && outcome.spanDetail).toMatchObject({ 'advisor.inputTokens': 120 })
   })
 
+  it('reports the spend reading of the model that answered, priced at its rate', async () => {
+    const outcome = await invoke({
+      main: portOf({ identity: mainIdentity }),
+      advisor: portOf({
+        identity: advisorIdentity,
+        cost: {
+          inputPerMillion: 1_000,
+          outputPerMillion: 2_000,
+          cacheReadPerMillion: 100,
+          cacheWritePerMillion: 1_250,
+        },
+      }),
+    })
+
+    expect(outcome.ok && outcome.usage).toMatchObject({
+      inputTokens: 120,
+      outputTokens: 30,
+      cacheReadTokens: 100,
+      cacheWriteTokens: 20,
+      providerId: 'anthropic',
+      modelId: 'claude-fable-5',
+    })
+    expect(outcome.ok && outcome.usage?.costUsd).toBeCloseTo(0.095)
+  })
+
+  it('reports the spend reading of the model that answered after a fallback', async () => {
+    const outcome = await invoke({
+      main: portOf({ identity: mainIdentity }),
+      advisor: portOf({ identity: mainIdentity }),
+      ref: mainRef,
+      unavailable: advisorRef,
+    })
+
+    expect(outcome.ok && outcome.usage).toMatchObject({
+      providerId: 'anthropic',
+      modelId: 'claude-opus-5-5',
+    })
+  })
+
+  it('reports no spend reading when the provider reported no usage', async () => {
+    const outcome = await invoke({
+      main: portOf({ identity: mainIdentity }),
+      advisor: portOf({ identity: advisorIdentity, usage: null }),
+    })
+
+    expect(outcome).not.toHaveProperty('usage')
+  })
+
   it('streams the advice as tool output', async () => {
     const chunks: string[] = []
     await invoke({
@@ -216,6 +269,7 @@ describe('AdvisorTool', () => {
     })
 
     expect(outcome).toMatchObject({ ok: false, spanDetail: { 'advisor.outcome': 'aborted' } })
+    expect(outcome).toMatchObject({ usage: { inputTokens: 120, outputTokens: 30 } })
     const reason = outcome.ok ? '' : outcome.reason
     expect(reason).toContain('the turn stopped')
     expect(reason).toContain('Carry on without it')

@@ -2,6 +2,7 @@ import { z, type ZodType } from 'zod'
 
 import type { Assembled } from '../assembly/assembled'
 import { EWorktreeExit } from '../events/body'
+import type { StepReading } from '../events/body'
 import type { CallId, ThreadId } from '../events/ids'
 import type { ImageCapabilities } from '../images/delivery'
 import type { JsonValue } from '../json/value'
@@ -100,12 +101,14 @@ export type ToolOutcome =
       fileChangeFaults?: readonly QualityCoverageDiagnostic[] | undefined
       spanDetail?: ToolSpanDetail | undefined
       discoveredTools?: readonly string[] | undefined
+      usage?: StepReading | undefined
     }
   | {
       ok: false
       reason: string
       parked?: false | undefined
       spanDetail?: ToolSpanDetail | undefined
+      usage?: StepReading | undefined
     }
   | ParkedToolOutcome
 
