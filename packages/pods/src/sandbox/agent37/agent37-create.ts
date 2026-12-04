@@ -1,4 +1,11 @@
-import { DAEMON_PORT, DAEMON_PORT_ENV } from '@dltech/atlas-protocol'
+import {
+  DAEMON_PORT,
+  DAEMON_PORT_ENV,
+  DEFAULT_WEB_ORIGINS,
+  TERMINAL_SOCKET_PORT,
+  TERMINAL_SOCKET_PORT_ENV,
+  WEB_ORIGINS_ENV,
+} from '@dltech/atlas-protocol'
 
 import { SANDBOX_HOME_PATH } from '../constants'
 
@@ -47,5 +54,7 @@ export const agent37CreateBodyOf = (args: {
     ATLAS_SANDBOX_NAME: args.sandboxName,
     ATLAS_DAEMON_HOME: AGENT37_DAEMON_HOME,
     [DAEMON_PORT_ENV]: String(DAEMON_PORT),
+    [TERMINAL_SOCKET_PORT_ENV]: String(TERMINAL_SOCKET_PORT),
+    [WEB_ORIGINS_ENV]: DEFAULT_WEB_ORIGINS.join(','),
   },
 })

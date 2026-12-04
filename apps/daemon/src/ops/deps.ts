@@ -1,3 +1,5 @@
+import type { TerminalHub } from './terminal/hub'
+
 export const RG_PATH_ENV = 'ATLAS_RG_PATH'
 export const CLOUDFLARED_PATH = '/usr/local/bin/cloudflared'
 export const PREVIEW_READY_TIMEOUT_MS = 20_000
@@ -5,6 +7,7 @@ export const PREVIEW_READY_TIMEOUT_MS = 20_000
 export type DaemonOpsDeps = {
   env: Record<string, string | undefined>
   home: string
+  terminals?: TerminalHub | undefined
   cloudflaredPath?: string | undefined
   previewReadyTimeoutMs?: number | undefined
   previewHeartbeatMs?: number | undefined

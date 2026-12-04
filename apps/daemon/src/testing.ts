@@ -82,6 +82,7 @@ export const daemonTestEnv = (
   ...(options?.workloads === true ? { ATLAS_SANDBOX_WORKLOADS: '1' } : {}),
   ATLAS_RG_PATH: rgPath,
   ATLAS_DAEMON_PORT: '0',
+  ATLAS_TERMINAL_SOCKET_PORT: '0',
 })
 
 export const connectWebSocket = async (port: number): Promise<DaemonSession> => {

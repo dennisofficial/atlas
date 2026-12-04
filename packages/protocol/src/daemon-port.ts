@@ -4,6 +4,16 @@ export const TERMINAL_SOCKET_PORT = 47301
 
 export const DAEMON_PORT_ENV = 'ATLAS_DAEMON_PORT'
 
+export const TERMINAL_SOCKET_PORT_ENV = 'ATLAS_TERMINAL_SOCKET_PORT'
+
+export const WEB_ORIGINS_ENV = 'ATLAS_WEB_ORIGINS'
+
+export const DEFAULT_WEB_ORIGINS = [
+  'https://byatlas.io',
+  'https://*.byatlas.dev',
+  'http://localhost:*',
+] as const
+
 export const DAEMON_LINK_PROTOCOL_VERSION = 10
 
 export const DAEMON_LINK_PROTOCOL_MIN_VERSION = 10
