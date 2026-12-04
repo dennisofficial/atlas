@@ -1,4 +1,5 @@
 import type { DynamicModule } from '@nestjs/common'
+import type { EnvService } from './_core/config/env/env.service'
 import { AgentModule } from './agent'
 import type { AgentHostEnv } from './agent'
 import { AnalyticsModule } from './agent'
@@ -8,10 +9,15 @@ import { DrainStateService } from './api/platform/health/drain-state.service'
 import { HealthModule } from './api/platform/health/health.module'
 
 export class AppModule {
-  static forRoot(env: AgentHostEnv): DynamicModule {
+  static forRoot({ agentEnv, env }: { agentEnv: AgentHostEnv; env: EnvService }): DynamicModule {
     return {
       module: AppModule,
-      imports: [AnalyticsModule, ApiModule, HealthModule, AgentModule.forRoot(env)],
+      imports: [
+        AnalyticsModule,
+        ApiModule.forRoot(env),
+        HealthModule,
+        AgentModule.forRoot(agentEnv),
+      ],
       providers: [
         {
           provide: HostDrainHook,

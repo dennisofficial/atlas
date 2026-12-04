@@ -25,7 +25,7 @@ configureSharedPool({
 const agentEnv = await bootableHostEnv(source)
 startLoopWatchdogFromEnv(loopWatchdogEnvOf(env))
 
-const app = await createApp({ agentEnv })
+const app = await createApp({ agentEnv, env })
 mountMacLink(app)
 
 await app.listen(env.get('PORT'))

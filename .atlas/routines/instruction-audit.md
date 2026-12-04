@@ -4,7 +4,7 @@ Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.m
 `apps/web/CLAUDE.md` = its `AGENTS.md`, `packages/*/AGENTS.md`, `evals/**/AGENTS.md`). `deprecated/` is
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
 the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
-R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03.
+R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 added 2026-12-04.
 
 ## Rules
 
@@ -37,22 +37,23 @@ R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03.
 | R25 | Mobile: `#available` guards only APIs newer than iOS 26                          | `apps/mobile/AGENTS.md:98`                 | grep `#available`/`@available` in `apps/mobile/modules/**/*.swift`                 |
 | R26 | Mobile: no `SideInsetFrame` around a `Stack`, `SessionsDrawer` or `NativeTabs`   | `apps/mobile/AGENTS.md:81`                 | grep `SideInsetFrame` in `apps/mobile/src`                                         |
 | R27 | Artifacts: only `create` mints a subdomain (`createArtifact`)                    | `apps/api/AGENTS.md:115`                   | grep `createArtifact(` in non-spec `apps/api/src`                                  |
+| R28 | Mobile: MathJax loads on the first formula, never at import                      | `apps/mobile/AGENTS.md:126`                | grep `@mathjax` in `apps/mobile/src` (only `mathjax-engine.ts`, `require`d lazily) |
 
 R3, R4, R6, R8–R12, R14–R16 measured clean 2026-11-20. R17 clean 2026-11-24 (45 packages). R19 clean 2026-11-24.
 R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 (only `iOS 27.1` guards), R26 clean 2026-12-01.
-R27 clean 2026-12-03 (one caller, `artifact-library.service.ts:31`). R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
+R27 clean 2026-12-03 (one caller, `artifact-library.service.ts:31`). R28 clean 2026-12-04 (`math-svg.spec.ts` also enforces it).
+R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
 
 ## Backlog (ranked)
 
-1. R7 — `src/_core/config/env/env.module.ts:15` (`NODE_ENV` test switch that skips Joi validation in specs).
-2. R20 — schema keys with no tier line: `ARTIFACT_DOMAIN` (`sections/artifacts.ts:13`), `CHANGES_S3_BUCKET`,
+1. R20 — schema keys with no tier line: `ARTIFACT_DOMAIN` (`sections/artifacts.ts:13`), `CHANGES_S3_BUCKET`,
    `CHANGES_S3_PREFIX`, `CONTEXT_S3_PREFIX`, `CHANGES_GC_GRACE_MS` (`sections/changes.ts:11,12,15,18`), `EMAIL_FROM`
    (`sections/email.ts:10`), `PREVIEW_DOMAIN` (`sections/cloudflare.ts:14`). Re-measured 2026-12-01. A commented
    `<not-deployed>` line needs no key; first confirm production really runs on the default.
-3. R13 — triage the 105 arbitrary values in `apps/web/src`; e.g. `features/sessions/panel/details/rows.tsx:14,16,23`.
-4. R1 — 49 production source files over 300 lines (2026-11-25). Largest: `packages/control/src/control-plane.ts`,
+2. R13 — triage the 105 arbitrary values in `apps/web/src`; e.g. `features/sessions/panel/details/rows.tsx:14,16,23`.
+3. R1 — 49 production source files over 300 lines (2026-11-25). Largest: `packages/control/src/control-plane.ts`,
    `packages/control/src/postgres/postgres-store.ts`, `packages/protocol/src/api.ts`. One split per run.
-5. R5 — comment lines in ~430 package source files; pick per-file alongside R1 splits.
+4. R5 — comment lines in ~430 package source files; pick per-file alongside R1 splits.
 
 ## Ruled out
 
@@ -67,6 +68,16 @@ R27 clean 2026-12-03 (one caller, `artifact-library.service.ts:31`). R13: 0 raw 
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-04
+
+- Instruction edits since 2026-12-03: `apps/api` (`apiVersion` through `EnvService`: last run's fix), `apps/mobile`
+  (title pill cap, Hermes launch check, MathJax lazy load: added R28, clean). Rule list otherwise unchanged.
+- Fixed R7 for `env.module.ts:15`: the `NODE_ENV === 'test'` switch and the second Joi pass are gone. `EnvModule.forRoot`
+  binds the `EnvService` that `main.ts` validated (`createApp({ agentEnv, env })` → `AppModule` → `ApiModule.forRoot`).
+  Pinned on main via `bun-di-probe` (served `PORT` number, Joi defaults); mutations (empty `EnvService`, unvalidated
+  provider, string `PORT`) each failed, restored byte for byte. Specs now boot the module on a validated env too.
+- Local services: `docker run` postgres:17 on 55441 and redis:7 on 55442 (`audit-pg`, `audit-redis`).
 
 ### 2026-12-03
 

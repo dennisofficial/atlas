@@ -1,5 +1,7 @@
 import { Test } from '@nestjs/testing'
 import { describe, expect, it } from 'bun:test'
+import { EnvService } from '../src/_core/config/env/env.service'
+import { validatedEnvService } from '../src/_core/config/env/validated-env'
 import { AppModule } from '../src/app.module'
 import type { AgentHostEnv } from '../src/agent'
 import { ApiModule } from '../src/api/api.module'
@@ -36,7 +38,7 @@ describe('AppModule', () => {
     for (const [key, value] of Object.entries(AGENT_ENV_KEYS)) process.env[key] = value
     try {
       const module = await Test.createTestingModule({
-        imports: [AppModule.forRoot(agentEnv)],
+        imports: [AppModule.forRoot({ agentEnv, env: validatedEnvService() })],
       }).compile()
       expect(module).toBeDefined()
       await module.close()
@@ -47,9 +49,10 @@ describe('AppModule', () => {
 })
 
 describe('ApiModule', () => {
-  it('resolves without the agent', async () => {
-    const module = await Test.createTestingModule({ imports: [ApiModule] }).compile()
-    expect(module).toBeDefined()
+  it('resolves without the agent and serves the env it is given', async () => {
+    const env = validatedEnvService()
+    const module = await Test.createTestingModule({ imports: [ApiModule.forRoot(env)] }).compile()
+    expect(module.get(EnvService)).toBe(env)
     await module.close()
   }, 30_000)
 })
