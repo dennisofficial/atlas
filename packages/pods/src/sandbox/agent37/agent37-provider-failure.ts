@@ -9,9 +9,8 @@ import type { Agent37Instance, Agent37StatusReason } from './agent37-types'
 const FAILING_WAKE_STATUSES: ReadonlySet<string> = new Set(['starting', 'waking'])
 const ASLEEP_STATUSES: ReadonlySet<string> = new Set(['sleeping', 'stopped'])
 
-// A reason on an asleep instance is only this wake's failure when Agent37 stamped it after the wake
-// began: a wake that starts with the instance asleep is a start call, and a reason left from an
-// earlier start must not stop it.
+const secondsOf = (ms: number): number => Math.floor(ms / 1000)
+
 export const agent37WakeReasonOf = (args: {
   instance: Agent37Instance
   wakeStartedAtMs?: number | undefined
@@ -21,7 +20,7 @@ export const agent37WakeReasonOf = (args: {
   if (FAILING_WAKE_STATUSES.has(args.instance.status)) return reason
   if (!ASLEEP_STATUSES.has(args.instance.status)) return null
   if (args.wakeStartedAtMs === undefined || reason.at === undefined) return null
-  return reason.at * 1000 >= args.wakeStartedAtMs ? reason : null
+  return reason.at >= secondsOf(args.wakeStartedAtMs) ? reason : null
 }
 
 const operationOf = (reason: Agent37StatusReason): string =>

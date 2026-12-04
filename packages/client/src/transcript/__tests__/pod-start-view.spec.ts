@@ -15,7 +15,6 @@ import {
   POD_START_SLOW_HINT,
   podStartFactsOf,
   podStartFailedBodyOf,
-  podStartHintOf,
   wakeRowViewOf,
 } from '../pod-start-view'
 import type { SandboxWakeEntry } from '../transcript-model'
@@ -290,43 +289,5 @@ describe('wakeRowViewOf on a closed wake', () => {
       title: 'Sandbox wake interrupted',
       tone: EWakeRowTone.Attention,
     })
-  })
-})
-
-describe('podStartHintOf', () => {
-  const openWake = { startedAt: STARTED_AT }
-
-  it('hints once Agent37 has been starting the pod past the slow threshold', () => {
-    expect(
-      podStartHintOf({
-        pod: { phase: EPodPowerPhase.Starting, sandboxReason: undefined },
-        openWake,
-        now: START_MS + POD_START_SLOW_AFTER_MS - 1,
-      }),
-    ).toBeUndefined()
-    expect(
-      podStartHintOf({
-        pod: { phase: EPodPowerPhase.Starting, sandboxReason: undefined },
-        openWake,
-        now: START_MS + POD_START_SLOW_AFTER_MS,
-      }),
-    ).toBe(POD_START_SLOW_HINT)
-  })
-
-  it('says nothing without an open wake or before the provider starts', () => {
-    expect(
-      podStartHintOf({
-        pod: { phase: EPodPowerPhase.Starting, sandboxReason: undefined },
-        openWake: undefined,
-        now: START_MS + 300_000,
-      }),
-    ).toBeUndefined()
-    expect(
-      podStartHintOf({
-        pod: { phase: EPodPowerPhase.Asleep, sandboxReason: undefined },
-        openWake,
-        now: START_MS + 300_000,
-      }),
-    ).toBeUndefined()
   })
 })

@@ -65,14 +65,14 @@ const retryOf = (args: { latest: boolean; pod: PodStartFacts }): EWakeRowAction 
     ? EWakeRowAction.Retry
     : undefined
 
-const rowOf = (
-  entry: SandboxWakeEntry,
-  fields: Omit<WakeRowView, 'report' | 'startedAt' | 'working'>,
-): WakeRowView => ({
-  ...fields,
+const rowOf = (args: {
+  entry: SandboxWakeEntry
+  fields: Omit<WakeRowView, 'report' | 'startedAt' | 'working'>
+}): WakeRowView => ({
+  ...args.fields,
   working: false,
   startedAt: undefined,
-  report: entry.report,
+  report: args.entry.report,
 })
 
 const slowOf = (args: { startedAt: string; now: number }): boolean => {
@@ -88,12 +88,15 @@ const wakingRowOf = (args: {
 }): WakeRowView => {
   const { entry, pod, now } = args
   if (args.latest && pod.phase === EPodPowerPhase.Failed && pod.sandboxReason !== undefined) {
-    return rowOf(entry, {
-      state: ESandboxWakeState.Failed,
-      title: POD_START_FAILED_TITLE,
-      body: podStartFailedBodyOf(pod.sandboxReason),
-      tone: EWakeRowTone.Failed,
-      action: EWakeRowAction.Retry,
+    return rowOf({
+      entry,
+      fields: {
+        state: ESandboxWakeState.Failed,
+        title: POD_START_FAILED_TITLE,
+        body: podStartFailedBodyOf(pod.sandboxReason),
+        tone: EWakeRowTone.Failed,
+        action: EWakeRowAction.Retry,
+      },
     })
   }
   return {
@@ -116,42 +119,54 @@ const failedRowOf = (args: {
   const { entry, pod, latest } = args
   const action = retryOf({ latest, pod })
   if (entry.stage === ESandboxWakeStage.Setup) {
-    return rowOf(entry, {
-      state: ESandboxWakeState.Failed,
-      title: 'Sandbox setup failed',
-      body: entry.reason ?? '',
-      tone: EWakeRowTone.Failed,
-      action,
+    return rowOf({
+      entry,
+      fields: {
+        state: ESandboxWakeState.Failed,
+        title: 'Sandbox setup failed',
+        body: entry.reason ?? '',
+        tone: EWakeRowTone.Failed,
+        action,
+      },
     })
   }
   const reason = entry.sandboxReason ?? entry.reason
   if (entry.failure === 'provider' || entry.sandboxReason !== undefined) {
-    return rowOf(entry, {
-      state: ESandboxWakeState.Failed,
-      title: POD_START_FAILED_TITLE,
-      body: reason === undefined ? '' : podStartFailedBodyOf(reason),
-      tone: EWakeRowTone.Failed,
-      action,
+    return rowOf({
+      entry,
+      fields: {
+        state: ESandboxWakeState.Failed,
+        title: POD_START_FAILED_TITLE,
+        body: reason === undefined ? '' : podStartFailedBodyOf(reason),
+        tone: EWakeRowTone.Failed,
+        action,
+      },
     })
   }
   if (entry.failure === 'deadline') {
-    return rowOf(entry, {
-      state: ESandboxWakeState.Failed,
-      title:
-        entry.durationMs === undefined
-          ? 'Stopped waiting for the pod'
-          : `Stopped waiting for the pod after ${wakeDurationOf(entry.durationMs)}`,
-      body: TIMEOUT_BODY,
-      tone: EWakeRowTone.Attention,
-      action,
+    return rowOf({
+      entry,
+      fields: {
+        state: ESandboxWakeState.Failed,
+        title:
+          entry.durationMs === undefined
+            ? 'Stopped waiting for the pod'
+            : `Stopped waiting for the pod after ${wakeDurationOf(entry.durationMs)}`,
+        body: TIMEOUT_BODY,
+        tone: EWakeRowTone.Attention,
+        action,
+      },
     })
   }
-  return rowOf(entry, {
-    state: ESandboxWakeState.Failed,
-    title: 'Sandbox wake failed',
-    body: entry.reason ?? '',
-    tone: EWakeRowTone.Failed,
-    action,
+  return rowOf({
+    entry,
+    fields: {
+      state: ESandboxWakeState.Failed,
+      title: 'Sandbox wake failed',
+      body: entry.reason ?? '',
+      tone: EWakeRowTone.Failed,
+      action,
+    },
   })
 }
 
@@ -164,12 +179,15 @@ export const wakeRowViewOf = (args: {
   const { entry } = args
   if (entry.state === ESandboxWakeState.Waking) return wakingRowOf(args)
   if (entry.state === ESandboxWakeState.Failed) return failedRowOf(args)
-  return rowOf(entry, {
-    state: entry.state,
-    title: entry.text,
-    body: '',
-    tone: entry.state === ESandboxWakeState.Ready ? EWakeRowTone.Ok : EWakeRowTone.Attention,
-    action: undefined,
+  return rowOf({
+    entry,
+    fields: {
+      state: entry.state,
+      title: entry.text,
+      body: '',
+      tone: entry.state === ESandboxWakeState.Ready ? EWakeRowTone.Ok : EWakeRowTone.Attention,
+      action: undefined,
+    },
   })
 }
 

@@ -128,6 +128,37 @@ describe('agent37WakeReasonOf', () => {
     ).toEqual(START_TIMEOUT)
   })
 
+  it('counts a reason stamped in the second the wake began', () => {
+    const sameSecond = START_STAMP_MS + 900
+    expect(
+      agent37WakeReasonOf({
+        instance: instanceOf('sleeping', START_TIMEOUT),
+        wakeStartedAtMs: sameSecond,
+      }),
+    ).toEqual(START_TIMEOUT)
+    expect(
+      agent37WakeReasonOf({
+        instance: instanceOf('sleeping', START_TIMEOUT),
+        wakeStartedAtMs: START_STAMP_MS,
+      }),
+    ).toEqual(START_TIMEOUT)
+  })
+
+  it('leaves a reason stamped a second before the wake began to the start call', () => {
+    expect(
+      agent37WakeReasonOf({
+        instance: instanceOf('sleeping', START_TIMEOUT),
+        wakeStartedAtMs: START_STAMP_MS + 1_000 + 1,
+      }),
+    ).toBeNull()
+    expect(
+      agent37WakeReasonOf({
+        instance: instanceOf('sleeping', START_TIMEOUT),
+        wakeStartedAtMs: START_STAMP_MS + 1_000,
+      }),
+    ).toBeNull()
+  })
+
   it('leaves a stale reason on an asleep instance to the start call', () => {
     expect(
       agent37WakeReasonOf({
@@ -202,6 +233,33 @@ describe('readyAgent37Instance on a provider-stuck wake', () => {
     await expect(waking).rejects.toThrow('Agent37 could not start this sandbox (timeout on start)')
     expect(started).toEqual([])
     expect(updates).toEqual([])
+  })
+
+  it('calls off the start call once a read reports the provider verdict', async () => {
+    let startCalled = false
+    const { client } = clientOf({
+      read: () =>
+        instanceOf(startCalled ? 'waking' : 'sleeping', startCalled ? START_TIMEOUT : null),
+    })
+    const attempts: Array<string | undefined> = []
+    const starting: Agent37Client = {
+      ...client,
+      start: async ({ id, retryUntil }) => {
+        startCalled = true
+        for (;;) {
+          if (retryUntil?.aborted === true) throw new Error('the start was called off')
+          attempts.push(id)
+          await new Promise((resolve) => setTimeout(resolve, 1))
+        }
+      },
+    }
+
+    const waking = readyAgent37Instance({ client: starting, id: 'inst-1', pollMs: 1 })
+
+    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox')
+    const atVerdict = attempts.length
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(attempts).toHaveLength(atVerdict)
   })
 
   it('fails a wake whose start turns into a stuck waking instance', async () => {

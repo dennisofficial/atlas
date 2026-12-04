@@ -151,19 +151,19 @@ export type Agent37RunningReport = {
 }
 
 const startWatchingGivenUpOf = async (args: {
-  start: Promise<unknown>
+  start: (signal: AbortSignal) => Promise<unknown>
   givenUp: () => Promise<WakeFailedError | null>
   pollMs: number
   signal?: AbortSignal | undefined
 }): Promise<void> => {
-  const started = args.start
-  started.catch(() => undefined)
   const stopped = new AbortController()
-  const pauseSignal =
+  const stopSignal =
     args.signal === undefined ? stopped.signal : AbortSignal.any([stopped.signal, args.signal])
+  const started = args.start(stopSignal)
+  started.catch(() => undefined)
   const watching = (async (): Promise<void> => {
     for (;;) {
-      await pollPause({ ms: args.pollMs, signal: pauseSignal })
+      await pollPause({ ms: args.pollMs, signal: stopSignal })
       const failure = await args.givenUp()
       if (failure !== null) throw failure
     }
@@ -227,7 +227,7 @@ export const readyAgent37Instance = async (args: {
     const sleptForMs = agent37SleptForMsOf({ instance, atMs: wallNow() })
     const startingAt = now()
     await startWatchingGivenUpOf({
-      start: args.client.start({ id: args.id }),
+      start: (startSignal) => args.client.start({ id: args.id, retryUntil: startSignal }),
       pollMs,
       ...(args.signal === undefined ? {} : { signal: args.signal }),
       givenUp: async () => {

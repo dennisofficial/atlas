@@ -161,6 +161,29 @@ describe('liveAgent37Client', () => {
     expect(started.status).toBe('running')
   })
 
+  it('stops a start retrying once its own signal aborts, though the client carries no deadline', async () => {
+    let starts = 0
+    const fetchImpl = (async (input: string | URL | Request) => {
+      if (String(input).endsWith('/start')) starts += 1
+      return new Response(JSON.stringify({ error: { code: 'try_again' } }), { status: 409 })
+    }) as unknown as typeof fetch
+    const client = liveAgent37Client({
+      apiKey: 'sk_live_12',
+      fetch: fetchImpl,
+      retry: { attempts: 1, delayMs: 2 },
+    })
+    const call = new AbortController()
+
+    const starting = client.start({ id: 'ab12', retryUntil: call.signal })
+    setTimeout(() => call.abort(), 20)
+    await starting.catch(() => undefined)
+
+    expect(starts).toBeGreaterThan(1)
+    const atAbort = starts
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(starts).toBe(atAbort)
+  })
+
   it('retries a 409 try_again once and returns the answer that follows', async () => {
     const { fetchImpl, calls } = fakeFetch([
       { status: 409, body: { error: { code: 'try_again' } } },

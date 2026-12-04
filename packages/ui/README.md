@@ -123,7 +123,13 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
   sit beside them. The module has no platform import, so `apps/mobile` reads the same words as `ai/sandbox-boot`.
 - `ai/pod-section`: `PodSection` draws the Pod pane. `powerFailure` is the line a start Agent37
   abandoned puts above the usage figures, in destructive text in place of `message`, and the caller
-  keeps the power action enabled as Retry. `powerError` stays the stop that failed.
+  keeps the power action enabled as Retry. `powerError` stays the stop that failed. `failedTitle`
+  replaces the header's `Failed` label with the provider's own title, and `startHint` is a muted
+  line under the header, such as the slow-start note while Agent37 starts the pod.
+- `ai/harness-notice`: `HarnessNotice({ title, tone })` draws one event of a run, with `body` in mono
+  text and one step per `sections` entry. `actions` is the row of buttons under the notice, each
+  `{ label, onClick }`; `action` is a single button for a notice that offers one, and a notice with
+  neither draws none. `working` spins the tone icon and marks the step running.
 
 ### Check a diagram
 
