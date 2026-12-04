@@ -180,6 +180,34 @@ const captureQueries = (): { queries: CapturedQuery[]; stop: () => CapturedQuery
   }
 }
 
+const seedDigestPressure = async (): Promise<void> => {
+  await testDb().pool.query(
+    `INSERT INTO "Session" ("id", "userId", "mainThreadId", "nextInboxId", "createdAt",
+       "modelRef", "modelEffort", "modelFast", "credentialSource", "sandboxType", "nested",
+       "lastSurface", "podSizeGeneration")
+     SELECT 'bulk-' || n, 'user_bulk', 'bulk-thr-' || n, 1, now(),
+       'anthropic/claude-haiku-4-5', 'medium', false, 'platform', 'vm', true, 'web', 0
+       FROM generate_series(1, 5000) AS n`,
+  )
+  await testDb().pool.query(
+    `INSERT INTO "SessionBranch" ("sessionId", "headRepo", "branch", "firstSeenSeq", "firstSeenAt")
+     SELECT 'bulk-' || n, 'bulk/repo', 'bulk-' || n, 0, now() FROM generate_series(1, 5000) AS n`,
+  )
+  await testDb().pool.query(
+    `INSERT INTO "SessionPullRequest" ("sessionId", "repoFullName", "prNumber")
+     SELECT 'bulk-' || n, 'bulk/repo', n FROM generate_series(1, 5000) AS n`,
+  )
+  await testDb().pool.query(
+    `INSERT INTO "Lease" ("sessionId", "epoch", "holderHostId", "wantsHolder")
+     SELECT 'bulk-' || n, 0, NULL, false FROM generate_series(1, 5000) AS n`,
+  )
+  for (const table of ['Session', 'SessionBranch', 'SessionPullRequest', 'Lease'])
+    await testDb().pool.query(`ANALYZE "${table}"`)
+}
+
+const indexScanOn = (index: string): RegExp =>
+  new RegExp(`Index (Only )?Scan (using|on) "${index}"`)
+
 const digestViewStatementOf = async (plane: ControlPlane): Promise<CapturedQuery> => {
   const capture = captureQueries()
   await plane.listSessionDigests({ userId: USER, limit: 10, withView: true })
@@ -285,5 +313,16 @@ describe('digest recompute statements (postgres)', () => {
     expect(plan).not.toContain('Seq Scan on "GithubPrState"')
     expect(plan).toContain('Index Scan using "GithubPrState_headRepoFullName_headBranch_idx')
     expect(plan).toContain('Index Scan using "GithubPrState_pkey"')
+  }, 30_000)
+
+  it('reaches the branch, subscription and lease tables by index, not a sequential scan', async () => {
+    const { plane } = await seeded()
+    await seedDigestPressure()
+    const plan = await explainedPlanOf(await digestViewStatementOf(plane))
+
+    expect(plan).not.toMatch(/Seq Scan on "(SessionBranch|SessionPullRequest|Lease)"/)
+    expect(plan).toMatch(indexScanOn('V2SessionBranch_pkey'))
+    expect(plan).toMatch(indexScanOn('V2SessionPullRequest_pkey'))
+    expect(plan).toMatch(indexScanOn('V2Lease_pkey'))
   }, 30_000)
 })
