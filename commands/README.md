@@ -59,9 +59,9 @@ command registry of every session.
   backup ref. The handler refuses with `REFUSAL_NO_CODE_CHECKPOINT` when no checkpoint covers an
   earlier message, or when the host has no main thread.
 - The `summarise` spec in `nativeCommands` reads its text too. `/summarise` with no argument targets
-  everything before the last message; `/summarise <seq>` targets a named boundary. Any other
-  argument refuses with `REFUSAL_SUMMARISE_ARGS`. `summariseArgs` leaves `throughSeq` optional for
-  the default.
+  everything before the last of your messages; `/summarise <seq>` targets a named boundary. Any
+  other argument refuses with `REFUSAL_SUMMARISE_ARGS`. `summariseArgs` leaves `throughSeq` optional
+  for the default.
 
 ### Rotate the context
 

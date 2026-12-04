@@ -120,7 +120,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `terminalRowSchema`, `terminalListOutputSchema`, `terminalOpenOutputSchema`,
   `terminalMutationOutputSchema`, `terminalReadOutputSchema`: the terminal rows, and the open, close,
   rename, write, resize and read of one. `terminalReadOutputSchema` answers `offset`, `data` (base64),
-  `totalBytes` and the `exited` exit, or `null`.
+  `totalBytes` and the `exited` exit, or `null`. `terminalExitInputSchema`: the `exitCode` and
+  `signal` that a client records for a terminal that ended.
 - `terminalStreamFrameSchema`, `terminalStreamOutputSchema`, `terminalStreamAttachInputSchema`: the
   SSE fallback lane — `ready`, `parked`, `output`, `exit`, `closed` and `gap`, the async iterable of
   those frames, and the cursors a client attaches with. `TERMINAL_STREAM_BUFFER_BYTES` (262 144) caps
@@ -137,6 +138,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `terminalSocketCloseReasonSchema` names the `closed` reasons.
 - `TERMINAL_SOCKET_CLOSE`: the close codes of the socket, `unauthorized` (4401) and `replaced` (4409).
   `TERMINAL_SOCKET_PORT` (47301): the daemon's terminal socket port, separate from the daemon link.
+  `TERMINAL_SOCKET_PORT_ENV` and `WEB_ORIGINS_ENV` name the variables that give the daemon that port
+  and the browser origins it accepts; `DEFAULT_WEB_ORIGINS` is the default list.
 
 ### Speak the session API
 
@@ -190,7 +193,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 - `parseServerMessage(raw)`, `parseClientMessage(raw)`: parse a frame, or refuse it.
 - `EStreamCacheOutcome` identifies a follow's starting cache: `memory`, `restored`, `empty`, `unusable`, `timeout`, `failed` or `resumed`. Session subscribes accept optional `cache`, boolean `degraded` and non-negative integer `hydrateMs`, `writeFailures`, `skippedEvents` and `unreadableBase` telemetry, and `writeError` and `hydrateError`, each an error name of 64 characters at most. They accept an optional `tailViewKey`, the `sessionViewKeyOf` of the plugin views that the client folds. The server opens a tail only when the key equals its own. The retired `tailViewVersion` still parses and never opens a tail.
-- `STREAM_PROTOCOL_VERSION`, `STREAM_MAX_CLIENT_FRAME_BYTES`, `STREAM_TAIL_EVENTS`: the limits.
+- `STREAM_PROTOCOL_VERSION`, `STREAM_PROMPTS_VERSION` (4), `STREAM_MAX_CLIENT_FRAME_BYTES`,
+  `STREAM_TAIL_EVENTS`: the limits. A server sends the `prompts` view only to a client that declares
+  `STREAM_PROMPTS_VERSION` or a higher version.
 - `EStreamClose`, `EStreamErrorCode`, `EStreamSurface`: the close reason, error and surface. An
   `events` frame carries `cursor`, the stored `{seq, hash}` of its last event, and `head`, the stored
   position at the head of the thread. A client resumes from `cursor` or `head`, not from a hash of
@@ -200,7 +205,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 
 - `DaemonEngine`: the engine that holds a connection, replays the journal and runs the ops.
 - `defineOp({op, run})`, `DaemonGroup`, `DaemonGroupFactory`, `CallContext`: one op in one group.
-- `MemoryCallStore`, `CallJournal`, `ECallJournalState`: the journal a restart replays.
+- `MemoryCallStore`, `CallStore`, `CallJournal`, `parseCallJournal`, `ECallJournalState`: the journal
+  a restart replays, the port of a stored one, and the parse of a stored one.
 - `daemonToken({secret, sandboxName})`, `daemonTokenMatches({want, token})`: the token the host
   presents, derived from the sandbox name.
 - `mintTerminalTicket({daemonToken, sessionId, userId, ttlSeconds, nowMs})`,

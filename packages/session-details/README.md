@@ -106,9 +106,9 @@ decides nothing.
   `state` is `EPodState.Failed` and `powerFailure` holds the provider message with
   `Your files are safe.` appended. A `failed` or `error` status reads Failed the same way.
   `podStateTextOf` and `podPowerLabelOf` name it and label its one action `Retry`.
-- A session Agent37 has reported no status for is `EPodState.Unknown`: the chip takes Running or
-  Sleeping from the lease only when no power phase is pushed at all. `podStateTextOf` says
-  `Unknown` and the one power action stays `Start pod`.
+- A session Agent37 has reported no status for is `EPodState.Unknown`, because the `unknown` power
+  phase wins over the lease. `podStateTextOf` says `Unknown` and the one power action stays
+  `Start pod`.
 - `podBusyOfView({ view, status })`: what keeps the pod from resizing at once.
 - `declaredPodStateOf`: the `running` or `sleeping` state a pod declares.
 - `podResizeSettledBy`, `podSectionWithRequestOf`, `podResizeFailureMessageOf`: follow a resize

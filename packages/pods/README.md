@@ -95,6 +95,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 - `sandboxNameOf(sandboxSessionId)`, `isPodSandboxName(name)` and `podSessionIdOfSandboxName(name)`
   convert between a pod session id and its sandbox name (`POD_SANDBOX_PREFIX`).
+- `agent37DaemonToken({ secret, podSessionId })`: the daemon token that the Agent37 instance of that
+  pod presents, derived from the secret and the instance name.
 - `SANDBOX_HOME_PATH`, `WORKSPACES_PATH` and `workspaceDirectoryOf({ remoteUrl })` give the paths
   inside a sandbox. `githubCloneUrlOf(repo)` gives a clone URL.
 - `DAEMON_BUNDLE_ROUTE` and `DAEMON_VERSION_HEADER` name the daemon bundle route and its version

@@ -43,7 +43,8 @@ records that no row owns. The API's preview path and the `preview-reconcile` tri
   runs waits for the same seal and makes no second Cloudflare call. A second process waits for the
   claim of the first, and throws `PreviewTunnelClaimedError` when the claim outlasts its wait. A
   `Deleting` row comes back as `Pending` with its sealed token cleared, so the token is read from
-  Cloudflare again. A repeated port returns the same hostname and makes no Cloudflare call.
+  Cloudflare again. A repeated port returns the same hostname and makes no Cloudflare call. It writes
+  rows only. Run `reconcilePreviewTunnel` after it to make the URL resolve.
 - `markDeleting({ podSessionId })`, `clearDeleting({ podSessionId })`: one row update each, no
   Cloudflare call, safe to repeat.
 - `teardown({ podSessionId })`: marks the row deleting and runs one reconcile pass over it. It
@@ -57,7 +58,11 @@ records that no row owns. The API's preview path and the `preview-reconcile` tri
   records, then its tunnel, then its rows, and skips while a peer is live. A `Pending`, `Creating`
   or `Ready` row claims the row, adopts or creates the tunnel by name, re-seals a lost token,
   creates or repoints each route's CNAME, writes the ingress, and stamps `syncedAt`. It answers
-  `{ kind: 'skipped' }` while another process holds the claim, so the next pass is the retry.
+  `{ kind: 'skipped' }` while another process holds the claim, so the next pass is the retry. It
+  skips the DNS and ingress work when the row is `Ready`, was synced, and every route holds its DNS
+  record. Otherwise it clears `syncedAt`, writes the ingress, and stamps `syncedAt` only when the
+  route set did not change during the write; it writes again, at most three times. A failed write
+  leaves `syncedAt` null, so the next pass takes the pod again.
 - `previewPodsNeedingWork({ db }, { limit })`: the pods whose row is `Pending`, is `Creating`, is
   `Deleting`, or was never synced, oldest `updatedAt` first. A `Creating` row older than the claim
   lifetime is retried, which converges a tunnel whose creating process died.
@@ -133,6 +138,8 @@ await tunnels.markDeleting({ podSessionId: 'ses_pod' })
 - Keep one tunnel for each pod, named `atlas-<podSessionId>`. `expose` takes a per-pod advisory
   lock for the row, and one pod's concurrent calls share a single seal, so two concurrent calls
   make one tunnel and one route per port.
+- Two `reconcilePreviewTunnel` calls for one pod in one process run one after the other, so neither
+  writes an ingress list that misses a route the other added.
 - Rows are desired state. Only the reconciler creates CNAMEs, writes ingress and deletes
   anything, and it runs its Cloudflare calls outside any transaction.
 - Two drivers call the pass: the agent host after a row write, awaited, and the

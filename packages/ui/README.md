@@ -89,8 +89,8 @@ The package ships TypeScript source with no build step.
 - `ai/chat` `onLoadOlder` returns the count of rows it loaded. Chat calls it when the viewport is within 400 px of the top. A load of 0 rows or a failure delays the next call by 1 s.
 - `ai/chat` `jumpKey`: a change to a non-null value reattaches the follow and scrolls to the end.
 - `ai/chat` sets `data-settling` on its root, which hides the viewport with `visibility`, from the first commit that has rows until the rows are measured and scrolled to the end (at most 8 frames), so the first visible frame is the newest message.
-- `ai/chat` `renderRail` receives `anchor`, `offsetsOf(ids)` with one offset per id (`null` when that row is not in the list) and `scrollSizeOf()` for the whole list, so a surface can place its marks on a minimap of the transcript.
-- `ai/transcript-rail` draws the marks of one transcript on the right edge, each tick at its message's share of the scroll size. One slider control covers the rail: the nearest mark previews under the pointer, a click jumps to it, and the arrow keys walk the same marks.
+- `ai/chat` `renderRail` receives `anchor`, `jumpToId(id)`, `offsetsOf(ids)` with one offset per id (`null` when that row is not in the list) and `scrollSizeOf()` for the whole list, so a surface can place its marks on a minimap of the transcript.
+- `ai/transcript-rail` draws the marks of one transcript on its right edge as one slider. A mark holds a `key` (the row to jump to), a `preview` (the slider's name) and the `text` its card shows. `positions` gives each mark its share of the scroll size, and `focus` sets its opacity. Hover or the arrow keys select the nearest mark, and a click or Enter jumps to it. The rail hides when the pane has no room for its gutter, and `topInset` starts it below an overlaid header.
 - `ai/diagram-repair`: `DiagramRepairProvider` gives every `ai/message-response` below it a repair
   handler, and each message hands over its own text, so a broken chart repairs wherever it renders.
   `repairDiagrams={false}` opts one message out, as a streaming reply does.
