@@ -34,6 +34,12 @@ export class WorkLoopFragment extends PromptFragment {
       'again. Do not read a file back after an edit: the edit succeeded or the tool says why not. Run',
       'the full suite once at the end, unless your brief says otherwise. Prefer a test over a',
       'throwaway probe script. Keep reasoning to what decides the next step.',
+      '',
+      'Before every push, run locally every command that the required CI checks run. Fix the failures',
+      'until all of them pass, then push once. Use the local CI command of the project when it has',
+      'one. If it has none, read the CI workflow files and run their commands. CI confirms a push that',
+      'is already green. It is not your test loop. Leave to CI only a check that cannot run here, such',
+      'as one that needs a macOS runner, and name that check when you report.',
     ].join('\n')
   }
 }

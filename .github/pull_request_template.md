@@ -15,6 +15,7 @@
   - [ ] Each of those exceptions is documented in `docs/` (link it here)
 - [ ] Code quality
   - [ ] Tests added and passing (`bun test` inside each touched package)
+  - [ ] `bun run ci:local` passes before every push
   - [ ] Feature logic lives below the surfaces; no client reimplements it
   - [ ] No comments, `as any`, `@ts-ignore` or `@ts-expect-error`, and no file over 300 lines
   - [ ] No polling: state reaches clients by push (stream, subscription, LISTEN/NOTIFY), never a timer that re-fetches
