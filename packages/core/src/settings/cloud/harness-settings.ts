@@ -166,6 +166,24 @@ export const HARNESS_SETTING_ENTRIES = [
     consumer: ESettingConsumer.Harness,
   }),
   settingEntry({
+    key: 'model.advisorModel',
+    schema: modelRefSettingSchema,
+    fallback: '',
+    consumer: ESettingConsumer.Harness,
+  }),
+  settingEntry({
+    key: 'model.advisorEffort',
+    schema: effortOrInheritSchema,
+    fallback: '',
+    consumer: ESettingConsumer.Harness,
+  }),
+  settingEntry({
+    key: 'model.advisorFast',
+    schema: z.boolean(),
+    fallback: false,
+    consumer: ESettingConsumer.Harness,
+  }),
+  settingEntry({
     key: 'agents.subagentFast',
     schema: z.boolean(),
     fallback: false,
