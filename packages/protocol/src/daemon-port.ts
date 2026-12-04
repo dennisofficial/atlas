@@ -1,5 +1,7 @@
 export const DAEMON_PORT = 47300
 
+export const TERMINAL_SOCKET_PORT = 47301
+
 export const DAEMON_PORT_ENV = 'ATLAS_DAEMON_PORT'
 
 export const DAEMON_LINK_PROTOCOL_VERSION = 10

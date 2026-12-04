@@ -123,4 +123,15 @@ export const terminalStreamAttachInputSchema = z.strictObject({
 })
 export type TerminalStreamAttachInput = z.infer<typeof terminalStreamAttachInputSchema>
 
+export const terminalTicketInputSchema = z.strictObject({ sessionId: sessionIdSchema })
+export type TerminalTicketInput = z.infer<typeof terminalTicketInputSchema>
+
+export const terminalTicketOutputSchema = z.strictObject({
+  url: z.string().regex(/^wss?:\/\//),
+  ticket: z.string().min(1),
+  expiresAt: z.number().int().min(0),
+  sessionId: sessionIdSchema,
+})
+export type TerminalTicketOutput = z.infer<typeof terminalTicketOutputSchema>
+
 export const TERMINAL_STREAM_BUFFER_BYTES = 262_144
