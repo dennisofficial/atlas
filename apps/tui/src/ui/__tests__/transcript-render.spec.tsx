@@ -349,7 +349,7 @@ describe('what the transcript actually says', () => {
     ).split('\n')
 
     const working = rows.findIndex((row) => row.includes('Working for'))
-    const queued = rows.slice(working)
+    const queued = rows.slice(working).map((row) => row.slice(RAIL_WIDTH))
 
     expect(queued.filter((row) => row.startsWith(RAIL_HEAD)).length).toBe(1)
     expect(queued.filter((row) => row.startsWith(RAIL_TAIL)).length).toBe(1)

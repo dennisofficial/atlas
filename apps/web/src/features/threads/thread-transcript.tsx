@@ -161,7 +161,7 @@ export function ThreadTranscript({
     attempt()
   }
   const renderRail =
-    marks.length < 2
+    marks.length === 0
       ? undefined
       : (rail: ChatRailApi) => {
           const ids = marks.map((mark) => mark.key)

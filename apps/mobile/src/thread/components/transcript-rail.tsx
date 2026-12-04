@@ -235,7 +235,7 @@ export const TranscriptRail = ({
 
   const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
 
-  if (ticks.length < 2) return null
+  if (ticks.length === 0) return null
 
   return (
     <View pointerEvents="box-none" style={styles.layer} onLayout={handleRailLayout}>

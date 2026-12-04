@@ -187,13 +187,11 @@ describe('the transcript rail', () => {
     }
   }, 60_000)
 
-  it('stays out of the way until there are two messages to walk', async () => {
+  it('marks a lone message too', async () => {
     const setup = await mount(<Transcript model={ONCE_SPOKEN} width={WIDTH} now={NOW} cwd={CWD} />)
 
     try {
-      const frame = setup.captureCharFrame()
-      expect(tickRows(frame)).toEqual([])
-      expect(frame.split('\n')[0]).not.toMatch(TICK)
+      expect(tickRows(setup.captureCharFrame())).toHaveLength(1)
     } finally {
       await teardown(setup)
     }

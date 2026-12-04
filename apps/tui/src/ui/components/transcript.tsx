@@ -124,7 +124,7 @@ function DerivedTranscript(props: {
   const handleScroller = useHiddenVerticalScrollbar(follow.scroller)
 
   const marks = useRailMarks({ marks: props.marks, entries: model.entries })
-  const railed = marks.length >= 2
+  const railed = marks.length > 0
   const bodyWidth = railed ? Math.max(1, props.width - RAIL_WIDTH) : props.width
   const handleJumpMark = useRailJump({
     marks,
