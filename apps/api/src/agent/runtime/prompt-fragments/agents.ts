@@ -44,7 +44,9 @@ export class DelegationFragment extends PromptFragment {
       '',
       'Whatever a sub-agent needs — paths, constraints, what a good answer looks like — goes in its',
       'brief. Do not delegate work you could finish faster than you can describe it. Do not repeat a',
-      'search you have handed over.',
+      'search you have handed over. A brief for work that ends in a push names the exact commands',
+      'that prove it: the local CI command, or the commands of the CI workflow files. Never write',
+      '"run the touched tests" in such a brief.',
     ].join('\n')
   }
 }

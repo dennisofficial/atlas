@@ -31,6 +31,15 @@ describe('WorkLoopFragment', () => {
     expect(text).not.toContain('Run the full suite once, at the end')
   })
 
+  it('runs every CI command locally before a push instead of using CI as the test loop', () => {
+    const text = new WorkLoopFragment().text().replace(/\n/gu, ' ')
+    expect(text).toContain(
+      'Before every push, run locally every command that the required CI checks run',
+    )
+    expect(text).toContain('Use the local CI command of the project')
+    expect(text).toContain('It is not your test loop')
+  })
+
   it('does not claim an edit shows the new content of a file', () => {
     expect(new WorkLoopFragment().text()).not.toContain('tells you the new content')
   })
@@ -115,5 +124,11 @@ describe('DelegationFragment', () => {
     const text = new DelegationFragment().text()
     expect(text).toContain('Work you do yourself fills your context twice')
     expect(text).not.toContain('costs it twice')
+  })
+
+  it('makes a brief that ends in a push name the exact proving commands', () => {
+    const text = new DelegationFragment().text().replace(/\n/gu, ' ')
+    expect(text).toContain('A brief for work that ends in a push names the exact commands')
+    expect(text).toContain('Never write "run the touched tests"')
   })
 })

@@ -487,6 +487,8 @@ jobs:
   # the PR run's (ortho-backend-v3 learned this on a promotion PR mergeable four seconds after
   # opening).
   ci:
+    # scripts/ci-local-plan.ts runs these jobs locally (`bun run ci:local`), and
+    # scripts/__tests__/ci-local.spec.ts fails when this needs list changes without it.
     # One constant name: the ci-watchdog re-dispatches a stalled pull-request run, and a dispatched
     # run reports workflow_dispatch here, so an event-dependent name would never satisfy the required
     # `ci` check on the pull request it was sent to rescue.
