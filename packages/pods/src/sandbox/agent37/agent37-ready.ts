@@ -50,7 +50,9 @@ const startRefusalSwallowedOf = (error: unknown): boolean =>
 
 // https://www.agent37.com/docs/agents-api/instances/start — the answer only names the instance and
 // its status, and a call that times out can leave Agent37 bringing the instance up all the same, so
-// the start is followed by reads of the instance rather than by its answer.
+// the start is followed by reads of the instance rather than by its answer. Agent37 leaves the
+// instance asleep until it acts on the call, so a read that finds it asleep while the call is
+// pending is not yet an answer.
 const startWatchingGivenUpOf = async (args: {
   start: (signal: AbortSignal) => Promise<unknown>
   read: () => Promise<Agent37Instance | null>
@@ -61,9 +63,13 @@ const startWatchingGivenUpOf = async (args: {
   const stopped = new AbortController()
   const stopSignal =
     args.signal === undefined ? stopped.signal : AbortSignal.any([stopped.signal, args.signal])
+  let startSettled = false
   const started = args.start(stopSignal).then(
-    () => undefined,
+    () => {
+      startSettled = true
+    },
     (error: unknown) => {
+      startSettled = true
       if (!startRefusalSwallowedOf(error)) throw error
     },
   )
@@ -75,7 +81,9 @@ const startWatchingGivenUpOf = async (args: {
       if (seen === null) continue
       const failure = args.givenUp(seen)
       if (failure !== null) throw failure
-      if (!TRANSIENT_STATUSES.has(seen.status)) return
+      if (TRANSIENT_STATUSES.has(seen.status)) continue
+      if (ASLEEP_STATUSES.has(seen.status) && !startSettled) continue
+      return
     }
   })()
   watching.catch(() => undefined)

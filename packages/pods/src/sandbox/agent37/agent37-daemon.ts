@@ -111,7 +111,7 @@ export const waitForAgent37Instance = async (args: {
   let status = 'unknown'
   for (;;) {
     args.signal?.throwIfAborted()
-    const instance = await args.client.get({ id: args.instanceId })
+    const instance = await args.client.get({ id: args.instanceId, retryUntil: args.signal })
     status = instance.status
     if (status === 'running') {
       statusNote(status)

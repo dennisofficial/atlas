@@ -23,7 +23,7 @@ export const AGENT37_LONG_CALL_TIMEOUT_MS = 15 * 60_000
 export type Agent37Client = Agent37UsageClient &
   Agent37MetricsClient & {
     create(args: Agent37CreateArgs): Promise<Agent37Instance>
-    get(args: { id: string }): Promise<Agent37Instance>
+    get(args: { id: string; retryUntil?: AbortSignal | undefined }): Promise<Agent37Instance>
     list(args?: { cursor?: string }): Promise<{ data: Agent37Instance[]; next?: string }>
     remove(args: { id: string }): Promise<void>
     sleep(args: { id: string }): Promise<void>
@@ -32,9 +32,12 @@ export type Agent37Client = Agent37UsageClient &
       retryUntil?: AbortSignal | undefined
     }): Promise<Pick<Agent37Instance, 'id' | 'status'>>
     resize(args: Agent37ResizeArgs): Promise<Agent37Instance>
-    update(args: { id: string }): Promise<Pick<Agent37Instance, 'id' | 'status'>>
+    update(args: {
+      id: string
+      retryUntil?: AbortSignal | undefined
+    }): Promise<Pick<Agent37Instance, 'id' | 'status'>>
     edit(args: { id: string; metadata: Record<string, string> }): Promise<Agent37Instance>
-    logs(args: { id: string }): Promise<Agent37Logs>
+    logs(args: { id: string; retryUntil?: AbortSignal | undefined }): Promise<Agent37Logs>
     exec(args: Agent37ExecArgs): Promise<Agent37ExecResult | Agent37Pid>
     probe(args: {
       id: string
@@ -171,11 +174,12 @@ export const liveAgent37Client = (args: {
         body,
         timeoutMs: AGENT37_LONG_CALL_TIMEOUT_MS,
       }) as Promise<Agent37Instance>,
-    get: ({ id }) =>
+    get: ({ id, retryUntil }) =>
       call({
         url: api(`/v1/instances/${id}`),
         method: 'GET',
         headers: bearer,
+        retryUntil,
       }) as Promise<Agent37Instance>,
     list: ({ cursor } = {}) =>
       call({
@@ -214,12 +218,13 @@ export const liveAgent37Client = (args: {
       }) as Promise<Agent37Instance>,
     // https://www.agent37.com/docs/agents-api/instances/update.md — resets the operating system
     // layer while preserving the disk at mount_path, which repairs a pod whose os layer is full.
-    update: ({ id }) =>
+    update: ({ id, retryUntil }) =>
       call({
         url: api(`/v1/instances/${id}/update`),
         method: 'POST',
         headers: bearer,
         timeoutMs: AGENT37_LONG_CALL_TIMEOUT_MS,
+        retryUntil,
       }) as Promise<Pick<Agent37Instance, 'id' | 'status'>>,
     // https://www.agent37.com/docs/agents-api/instances/edit.md — metadata replaces the stored map
     // rather than merging into it, never touches the container, and keeps the vm running.
@@ -232,11 +237,12 @@ export const liveAgent37Client = (args: {
       }) as Promise<Agent37Instance>,
     // https://www.agent37.com/docs/agents-api/logs.md — answers in any instance state, including
     // one whose container crash-loops, which is the only read that shows why it is wedged.
-    logs: ({ id }) =>
+    logs: ({ id, retryUntil }) =>
       call({
         url: api(`/v1/instances/${id}/logs`),
         method: 'GET',
         headers: bearer,
+        retryUntil,
       }) as Promise<Agent37Logs>,
     exec: (body) =>
       call({

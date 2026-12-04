@@ -72,8 +72,6 @@ Redis and sends the pushes.
 - `dueNoticesOf`: turns the held notices that are due into moments, and drops the ones a newer
   turn replaced, or whose session runs again. A row whose pod phase is `failed` is not active, so a
   pod that died does not count as running again and its held notice still arrives.
-- `dueNoticesOf`: turns the held notices that are due into moments, and drops the ones a newer
-  turn replaced, or whose session runs again.
 - `earliestDueAt`: the first due time in a held list, so a caller arms one timer.
 - `dueDelayMs`: the wait until a due time, never below zero.
 - `staleNoticeIdsOf`: gives the session ids whose notice must go: its session opened, or the read

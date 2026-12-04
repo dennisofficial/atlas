@@ -88,14 +88,14 @@ export const repairAgent37IfWedged = async (args: {
 }): Promise<boolean> => {
   const budgetMs = args.budgetMs ?? AGENT37_SETTLE_BUDGET_MS
   const pollMs = args.pollMs ?? AGENT37_POLL_MS
-  const health = (await args.client.logs({ id: args.id })).health
+  const health = (await args.client.logs({ id: args.id, retryUntil: args.signal })).health
   if (!agent37WedgedOf(health)) return false
   const restarts = health === null ? 0 : health.restart_count
   args.log?.(
     `agent37 instance ${args.id} crash-loops (restart_count ${restarts}); resetting its os layer`,
   )
   args.signal?.throwIfAborted()
-  await args.client.update({ id: args.id })
+  await args.client.update({ id: args.id, retryUntil: args.signal })
   await waitForAgent37Instance({
     client: args.client,
     instanceId: args.id,
@@ -106,7 +106,8 @@ export const repairAgent37IfWedged = async (args: {
   const deadline = Date.now() + budgetMs
   for (;;) {
     args.signal?.throwIfAborted()
-    if ((await args.client.logs({ id: args.id })).health?.running === true) return true
+    const afterReset = await args.client.logs({ id: args.id, retryUntil: args.signal })
+    if (afterReset.health?.running === true) return true
     if (Date.now() >= deadline) {
       throw new Error(
         `agent37 instance ${args.id} did not run after its os layer was reset within ${secondsOf(
