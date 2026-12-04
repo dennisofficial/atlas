@@ -48,7 +48,7 @@ type StatusEventBody = {
     id: string
     status: string
     previous_status?: string | undefined
-    status_reason?: { message?: string } | undefined
+    status_reason?: { code?: string; message?: string; at?: number } | undefined
   }
 }
 
@@ -60,7 +60,15 @@ function eventOf(patch: { type?: string; status?: string; reason?: string } = {}
       id: INSTANCE,
       status: patch.status ?? 'running',
       previous_status: 'starting',
-      ...(patch.reason === undefined ? {} : { status_reason: { message: patch.reason } }),
+      ...(patch.reason === undefined
+        ? {}
+        : {
+            status_reason: {
+              code: 'idle',
+              message: patch.reason,
+              at: Math.floor(Date.parse(AT) / 1000),
+            },
+          }),
     },
   }
 }
@@ -107,7 +115,7 @@ describe('Agent37WebhookController', () => {
     expect(await deliver({ controller, body })).toEqual({ received: true })
   })
 
-  it('carries the declared status reason through to the session write', async () => {
+  it('carries a reason Agent37 stamped on the status change through to the session write', async () => {
     const { controller, applied } = controllerWith()
 
     expect(
@@ -121,6 +129,15 @@ describe('Agent37WebhookController', () => {
         at: AT,
       },
     ])
+  })
+
+  it('writes no reason for a status Agent37 reports as still starting', async () => {
+    const { controller, applied } = controllerWith()
+
+    expect(
+      await deliver({ controller, body: eventOf({ status: 'waking', reason: 'idle timeout' }) }),
+    ).toEqual({ received: true })
+    expect(applied).toEqual([{ instanceId: INSTANCE, status: ESandboxStatus.Waking, at: AT }])
   })
 
   it('refuses a delivery when the secret is not configured', async () => {

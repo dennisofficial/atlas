@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { SandboxTarget } from '../../sandbox-provider'
+import { EWakeFailure, EWakeStage, WakeFailedError } from '../../wake-failure'
 import type { Agent37Answer, Agent37Client, Agent37Health, Agent37Status } from '../agent37-client'
 import { waitForAgent37Daemon, waitForAgent37Instance } from '../agent37-daemon'
 import { repairAgent37IfWedged, settleAgent37Instance } from '../agent37-lifecycle'
@@ -144,8 +145,12 @@ describe('agent37 waits stop polling once their signal aborts', () => {
   })
 })
 
-describe('Agent37SandboxProvider.wake past its deadline', () => {
-  const providerOf = (client: Agent37Client) => {
+describe('Agent37SandboxProvider.wake with no deadline of its own', () => {
+  const providerOf = (args: {
+    client: Agent37Client
+    daemonDeadlineMs?: number
+    stored?: string | null
+  }) => {
     const dir = mkdtempSync(join(tmpdir(), 'atlas-agent37-bundle-'))
     const path = join(dir, 'daemon.js')
     writeFileSync(path, '// daemon bundle\n')
@@ -158,10 +163,10 @@ describe('Agent37SandboxProvider.wake past its deadline', () => {
       daemonBundle: { path },
       daemonBundleUrl: 'https://api.byatlas.io/agent/daemon/bundle',
       daemonSecret: 'secret',
-      client,
-      wakeDeadlineMs: 50,
+      client: args.client,
+      ...(args.daemonDeadlineMs === undefined ? {} : { daemonDeadlineMs: args.daemonDeadlineMs }),
       instances: {
-        find: async () => 'inst-1',
+        find: async () => (args.stored === undefined ? 'inst-1' : args.stored),
         remember: async () => undefined,
         forget: async () => undefined,
         seedStatus: async () => undefined,
@@ -170,15 +175,19 @@ describe('Agent37SandboxProvider.wake past its deadline', () => {
     return { provider, cleanup: () => rmSync(dir, { recursive: true }) }
   }
 
-  it('stops reading an instance stuck in a host move', async () => {
+  it('keeps reading an instance stuck in a host move until the caller stops it', async () => {
     const { client, calls } = countingClient({ status: 'updating' })
-    const { provider, cleanup } = providerOf(client)
+    const { provider, cleanup } = providerOf({ client })
     try {
-      await expect(
-        provider.wake({ target: TARGET, signal: new AbortController().signal }),
-      ).rejects.toThrow('did not finish waking')
+      const caller = new AbortController()
+      const waking = provider.wake({ target: TARGET, signal: caller.signal })
+      await pause(2_000)
       const reads = calls.get
-      await pause(2_200)
+      expect(reads).toBeGreaterThan(2)
+      caller.abort()
+
+      await expect(waking).rejects.toThrow('waking the sandbox was cancelled')
+      await pause(200)
 
       expect(calls.get).toBe(reads)
     } finally {
@@ -186,9 +195,31 @@ describe('Agent37SandboxProvider.wake past its deadline', () => {
     }
   }, 5_000)
 
+  it('fails a wake whose daemon does not answer before the daemon deadline', async () => {
+    const { client } = countingClient({ status: 'running' })
+    const silent: Agent37Client = { ...client, probe: () => new Promise<Agent37Answer>(() => {}) }
+    const { provider, cleanup } = providerOf({ client: silent, daemonDeadlineMs: 30, stored: null })
+    try {
+      const failure = await provider
+        .wake({ target: TARGET, signal: new AbortController().signal })
+        .catch((error) => error)
+
+      expect(failure).toBeInstanceOf(WakeFailedError)
+      expect(failure.message).toContain(
+        'Agent37 started the pod, but the Atlas daemon in it did not answer within 2 minutes',
+      )
+      expect(failure.report).toMatchObject({
+        reason: EWakeFailure.Deadline,
+        stage: EWakeStage.Daemon,
+      })
+    } finally {
+      cleanup()
+    }
+  }, 5_000)
+
   it('stops probing a daemon that the router cannot reach yet', async () => {
     const { client, calls } = countingClient({ status: 'running' })
-    const { provider, cleanup } = providerOf(client)
+    const { provider, cleanup } = providerOf({ client, daemonDeadlineMs: 50 })
     try {
       await expect(
         provider.verifyDaemon({ target: TARGET, signal: new AbortController().signal }),

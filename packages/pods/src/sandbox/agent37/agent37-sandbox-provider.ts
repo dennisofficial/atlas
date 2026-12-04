@@ -1,6 +1,6 @@
 import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
 
-import { WAKE_DEADLINE_MS } from '../wake-deadline'
+import { DAEMON_READY_DEADLINE_MS } from '../wake-deadline'
 import {
   SandboxProvider,
   type DaemonEndpoint,
@@ -45,7 +45,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
       target: args.target,
       client: this.clientOf(args.target.credentials.apiKey),
       instanceId,
-      signal: AbortSignal.any([AbortSignal.timeout(this.wakeDeadlineMs), args.signal]),
+      signal: AbortSignal.any([AbortSignal.timeout(this.daemonDeadlineMs), args.signal]),
       hello: args.hello,
     })
   }
@@ -66,15 +66,15 @@ export class Agent37SandboxProvider extends SandboxProvider {
       }),
       bundle: this.args.daemonBundle,
       bundleUrl: this.args.daemonBundleUrl,
-      budgetMs: this.wakeDeadlineMs,
+      budgetMs: this.daemonDeadlineMs,
       signal: args.signal,
       hello: args.hello,
       ...(this.args.log === undefined ? {} : { log: this.args.log }),
     })
   }
 
-  private get wakeDeadlineMs(): number {
-    return this.args.wakeDeadlineMs ?? WAKE_DEADLINE_MS
+  private get daemonDeadlineMs(): number {
+    return this.args.daemonDeadlineMs ?? DAEMON_READY_DEADLINE_MS
   }
 
   async wake(args: {
@@ -86,7 +86,6 @@ export class Agent37SandboxProvider extends SandboxProvider {
   }): Promise<DaemonEndpoint> {
     return await wakeAgent37Pod({
       provider: this.args,
-      wakeDeadlineMs: this.wakeDeadlineMs,
       target: args.target,
       signal: args.signal,
       ...(args.vcpus === undefined ? {} : { vcpus: args.vcpus }),

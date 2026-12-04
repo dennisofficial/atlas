@@ -7,12 +7,11 @@ import {
   agent37SleptForMsOf,
   agent37StartOf,
   agent37WedgedOf,
-  readyAgent37Instance,
   repairAgent37IfWedged,
   settleAgent37Instance,
   sleepAgent37Instance,
-  type Agent37RunningReport,
 } from '../agent37-lifecycle'
+import { readyAgent37Instance, type Agent37RunningReport } from '../agent37-ready'
 import type {
   Agent37Health,
   Agent37Logs,
@@ -327,14 +326,14 @@ describe('readyAgent37Instance', () => {
     expect(started).toEqual(['inst-1'])
   })
 
-  it('fails a start that is still in flight as soon as a read shows waking with a reason', async () => {
+  it('keeps a start in flight while a read shows waking with an older reason', async () => {
     const reason: Agent37StatusReason = {
       code: 'timeout',
       operation: 'start',
       message: 'The operation timed out',
       at: 1_796_236_934,
     }
-    const { get } = statusesOf(['sleeping', 'waking'])
+    const { get } = statusesOf(['sleeping', 'waking', 'running'])
     let reads = 0
     const { client } = clientOf({
       get: async (args) => {
@@ -344,9 +343,14 @@ describe('readyAgent37Instance', () => {
     })
     const starting: Agent37Client = { ...client, start: () => new Promise(() => undefined) }
 
-    const waking = readyAgent37Instance({ client: starting, id: 'inst-1', pollMs: 1 })
+    const waking = readyAgent37Instance({
+      client: starting,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: 1_796_236_934_000 + 60_000,
+    })
 
-    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox (timeout on start)')
+    expect(await waking).toBe(EPodStart.Woke)
   })
 
   it('repairs a wedged running instance instead of probing it', async () => {

@@ -2,20 +2,19 @@ import { SandboxUnavailableError } from '@dltech/atlas-host'
 
 import type { DaemonEndpoint, SandboxTarget } from '../sandbox-provider'
 import { EPodStart } from '../sandbox-provider'
+import { DAEMON_READY_DEADLINE_MS, withinDeadline } from '../wake-deadline'
 import { EWakeStage, WakeFailedError } from '../wake-failure'
 import type { Agent37Client } from './agent37-client'
 import { agent37SeededEndpointOf } from './agent37-endpoint'
 import { agent37DaemonToken } from './agent37-instances'
-import {
-  agent37StartOf,
-  readyAgent37Instance,
-  type Agent37RunningReport,
-} from './agent37-lifecycle'
+import { agent37StartOf } from './agent37-lifecycle'
 import type { Agent37SandboxProviderArgs } from './agent37-provider-args'
 import { seedFailedStartOf } from './agent37-provider-failure'
+import { readyAgent37Instance, type Agent37RunningReport } from './agent37-ready'
 import { resolveAgent37Instance } from './agent37-resolve'
 import {
   agent37AbortedWakeOf,
+  agent37DaemonDeadlineOf,
   agent37WakeClientOf,
   wakeErrorOf,
   wakeProgressOf,
@@ -25,7 +24,6 @@ import { startRetryCountingOf, wakeStagesOf } from './agent37-wake-stages'
 
 export type Agent37WakeRequest = {
   provider: Agent37SandboxProviderArgs
-  wakeDeadlineMs: number
   target: SandboxTarget
   signal: AbortSignal
   vcpus?: number | undefined
@@ -41,7 +39,6 @@ export type Agent37WakeRequest = {
 
 export const wakeAgent37Pod = async (args: Agent37WakeRequest): Promise<DaemonEndpoint> => {
   const provider = args.provider
-  const signal = AbortSignal.any([AbortSignal.timeout(args.wakeDeadlineMs), args.signal])
   const progress = wakeProgressOf()
   const now = provider.monotonicNow ?? (() => performance.now())
   const startedAt = now()
@@ -50,14 +47,13 @@ export const wakeAgent37Pod = async (args: Agent37WakeRequest): Promise<DaemonEn
     provider.client ??
     agent37WakeClientOf({
       apiKey: args.target.credentials.apiKey,
-      signal,
+      signal: args.signal,
       progress,
       fetch: provider.fetch,
       retry: provider.retry,
     })
   const waking = wakeWithin({
     ...args,
-    signal,
     client,
     progress,
     startedAt,
@@ -67,8 +63,7 @@ export const wakeAgent37Pod = async (args: Agent37WakeRequest): Promise<DaemonEn
   return Promise.race([
     waking,
     agent37AbortedWakeOf({
-      signal,
-      caller: args.signal,
+      signal: args.signal,
       progress,
       elapsedMs: () => now() - startedAt,
     }),
@@ -77,7 +72,6 @@ export const wakeAgent37Pod = async (args: Agent37WakeRequest): Promise<DaemonEn
 
 const wakeWithin = async (
   args: Agent37WakeRequest & {
-    signal: AbortSignal
     client: Agent37Client
     progress: WakeProgress
     startedAt: number
@@ -99,7 +93,6 @@ const wakeWithin = async (
       daemonBundleUrl: provider.daemonBundleUrl,
       token: ({ podSessionId }) =>
         agent37DaemonToken({ secret: provider.daemonSecret, podSessionId }),
-      budgetMs: args.wakeDeadlineMs,
       signal: args.signal,
       monotonicNow: now,
       log: provider.log,
@@ -114,7 +107,6 @@ const wakeWithin = async (
     const ready = await readyAgent37Instance({
       client,
       id: resolved.instanceId,
-      budgetMs: args.wakeDeadlineMs,
       signal: args.signal,
       monotonicNow: now,
       wakeStartedAtMs: args.startedAtWallMs,
@@ -129,11 +121,20 @@ const wakeWithin = async (
       !resolved.created && (ready === EPodStart.Woke || ready === EPodStart.Running)
     const repairedLater = daemonVersionDeferred
       ? false
-      : await args.ensureDaemon({
-          target: args.target,
-          client,
-          instanceId: resolved.instanceId,
-          signal: args.signal,
+      : await withinDeadline({
+          work: args.ensureDaemon({
+            target: args.target,
+            client,
+            instanceId: resolved.instanceId,
+            signal: args.signal,
+          }),
+          ms: provider.daemonDeadlineMs ?? DAEMON_READY_DEADLINE_MS,
+          onDeadline: () =>
+            agent37DaemonDeadlineOf({
+              progress,
+              instanceId: resolved.instanceId,
+              elapsedMs: Math.max(0, now() - runningAt),
+            }),
         })
     const daemonReadyMs = daemonVersionDeferred ? 0 : Math.max(0, now() - runningAt)
     const read =

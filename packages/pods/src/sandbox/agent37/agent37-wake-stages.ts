@@ -1,7 +1,7 @@
 import type { WakeStages } from '../sandbox-provider'
 
 import type { Agent37Client } from './agent37-client'
-import type { Agent37RunningReport } from './agent37-lifecycle'
+import type { Agent37RunningReport } from './agent37-ready'
 import type { Agent37Resolved } from './agent37-resolve'
 import type { WakeProgress } from './agent37-wake'
 

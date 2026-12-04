@@ -12,7 +12,7 @@ export type Agent37SandboxProviderArgs = {
   client?: Agent37Client | undefined
   fetch?: typeof fetch | undefined
   retry?: Agent37RetryPolicy | undefined
-  wakeDeadlineMs?: number | undefined
+  daemonDeadlineMs?: number | undefined
   monotonicNow?: (() => number) | undefined
   log?: ((line: string) => void) | undefined
 }

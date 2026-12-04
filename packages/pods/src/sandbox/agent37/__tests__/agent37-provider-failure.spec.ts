@@ -3,8 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import { EWakeFailure, EWakeStage, WakeFailedError } from '../../wake-failure'
 import {
   agent37FailedMessageOf,
+  agent37StartFailureOf,
   agent37WakeFailureOf,
-  agent37WakeReasonOf,
 } from '../agent37-provider-failure'
 import type { Agent37Instance, Agent37Status, Agent37StatusReason } from '../agent37-types'
 
@@ -22,93 +22,101 @@ const START_TIMEOUT: Agent37StatusReason = {
 const instanceOf = (
   status: Agent37Status,
   reason?: Agent37StatusReason | null,
+  sleptAt?: number | null,
 ): Agent37Instance => ({
   id: 'inst-1',
   status,
   url: 'https://inst-1.agent37.app',
   ...(reason === undefined ? {} : { status_reason: reason }),
+  ...(sleptAt === undefined ? {} : { slept_at: sleptAt }),
 })
 
-describe('agent37WakeReasonOf', () => {
-  it('reads the reason off a waking or starting instance', () => {
-    expect(agent37WakeReasonOf({ instance: instanceOf('waking', START_TIMEOUT) })).toEqual(
-      START_TIMEOUT,
-    )
-    expect(
-      agent37WakeReasonOf({ instance: instanceOf('starting', { code: 'start_failed' }) }),
-    ).toEqual({
-      code: 'start_failed',
-    })
+describe('agent37StartFailureOf', () => {
+  it('never fails an instance Agent37 reports as still starting, whatever its reason says', () => {
+    for (const status of ['waking', 'starting', 'provisioning', 'restarting', 'updating'])
+      expect(
+        agent37StartFailureOf({
+          status,
+          reason: START_TIMEOUT,
+          enteredStatusAtMs: START_STAMP_MS,
+        }),
+      ).toBeNull()
   })
 
-  it('never treats a resize, a create or a running instance as a failed start', () => {
-    expect(agent37WakeReasonOf({ instance: instanceOf('updating', START_TIMEOUT) })).toBeNull()
-    expect(agent37WakeReasonOf({ instance: instanceOf('provisioning', START_TIMEOUT) })).toBeNull()
-    expect(agent37WakeReasonOf({ instance: instanceOf('running', START_TIMEOUT) })).toBeNull()
-  })
-
-  it('waits on a waking instance that carries no reason', () => {
-    expect(agent37WakeReasonOf({ instance: instanceOf('waking') })).toBeNull()
-    expect(agent37WakeReasonOf({ instance: instanceOf('waking', null) })).toBeNull()
-  })
-
-  it('counts a reason on an asleep instance only when Agent37 stamped it after the wake began', () => {
-    const wakeStartedAtMs = START_STAMP_MS - 1_000
+  it('never fails a running instance that carries a reason from an earlier attempt', () => {
     expect(
-      agent37WakeReasonOf({ instance: instanceOf('sleeping', START_TIMEOUT), wakeStartedAtMs }),
-    ).toEqual(START_TIMEOUT)
-    expect(
-      agent37WakeReasonOf({ instance: instanceOf('stopped', START_TIMEOUT), wakeStartedAtMs }),
-    ).toEqual(START_TIMEOUT)
-  })
-
-  it('counts a reason stamped in the second the wake began', () => {
-    const sameSecond = START_STAMP_MS + 900
-    expect(
-      agent37WakeReasonOf({
-        instance: instanceOf('sleeping', START_TIMEOUT),
-        wakeStartedAtMs: sameSecond,
-      }),
-    ).toEqual(START_TIMEOUT)
-    expect(
-      agent37WakeReasonOf({
-        instance: instanceOf('sleeping', START_TIMEOUT),
-        wakeStartedAtMs: START_STAMP_MS,
-      }),
-    ).toEqual(START_TIMEOUT)
-  })
-
-  it('leaves a reason stamped a second before the wake began to the start call', () => {
-    expect(
-      agent37WakeReasonOf({
-        instance: instanceOf('sleeping', START_TIMEOUT),
-        wakeStartedAtMs: START_STAMP_MS + 1_000 + 1,
-      }),
-    ).toBeNull()
-    expect(
-      agent37WakeReasonOf({
-        instance: instanceOf('sleeping', START_TIMEOUT),
-        wakeStartedAtMs: START_STAMP_MS + 1_000,
+      agent37StartFailureOf({
+        status: 'running',
+        reason: START_TIMEOUT,
+        enteredStatusAtMs: START_STAMP_MS,
       }),
     ).toBeNull()
   })
 
-  it('leaves a stale reason on an asleep instance to the start call', () => {
+  it('fails an instance Agent37 reports as failed, with a reason of its own when it gives none', () => {
     expect(
-      agent37WakeReasonOf({
-        instance: instanceOf('sleeping', START_TIMEOUT),
-        wakeStartedAtMs: START_STAMP_MS + 60_000,
+      agent37StartFailureOf({
+        status: 'failed',
+        reason: START_TIMEOUT,
+        enteredStatusAtMs: undefined,
       }),
-    ).toBeNull()
-    expect(agent37WakeReasonOf({ instance: instanceOf('sleeping', START_TIMEOUT) })).toBeNull()
+    ).toEqual(START_TIMEOUT)
+    expect(
+      agent37StartFailureOf({ status: 'error', reason: null, enteredStatusAtMs: undefined }),
+    ).toEqual({ code: 'failed', message: 'Agent37 reports the instance failed' })
   })
 
-  it('leaves a reason with no timestamp on an asleep instance to the start call', () => {
+  it('fails an instance that went back to sleep after Agent37 stamped the reason', () => {
     expect(
-      agent37WakeReasonOf({
-        instance: instanceOf('sleeping', { code: 'timeout', operation: 'start' }),
-        wakeStartedAtMs: 1,
+      agent37StartFailureOf({
+        status: 'sleeping',
+        reason: START_TIMEOUT,
+        enteredStatusAtMs: START_STAMP_MS - 1_000,
       }),
+    ).toEqual(START_TIMEOUT)
+    expect(
+      agent37StartFailureOf({
+        status: 'stopped',
+        reason: START_TIMEOUT,
+        enteredStatusAtMs: START_STAMP_MS,
+      }),
+    ).toEqual(START_TIMEOUT)
+  })
+
+  it('counts a reason stamped in the second the instance entered the status', () => {
+    expect(
+      agent37StartFailureOf({
+        status: 'sleeping',
+        reason: START_TIMEOUT,
+        enteredStatusAtMs: START_STAMP_MS + 900,
+      }),
+    ).toEqual(START_TIMEOUT)
+  })
+
+  it('leaves a reason stamped before the instance entered the status to the next start', () => {
+    expect(
+      agent37StartFailureOf({
+        status: 'sleeping',
+        reason: START_TIMEOUT,
+        enteredStatusAtMs: START_STAMP_MS + 1_000 + 1,
+      }),
+    ).toBeNull()
+    expect(
+      agent37StartFailureOf({
+        status: 'sleeping',
+        reason: { code: 'timeout', operation: 'start' },
+        enteredStatusAtMs: 1,
+      }),
+    ).toBeNull()
+    expect(
+      agent37StartFailureOf({
+        status: 'sleeping',
+        reason: START_TIMEOUT,
+        enteredStatusAtMs: undefined,
+      }),
+    ).toBeNull()
+    expect(
+      agent37StartFailureOf({ status: 'sleeping', reason: null, enteredStatusAtMs: 1 }),
     ).toBeNull()
   })
 })
@@ -128,15 +136,14 @@ describe('agent37FailedMessageOf', () => {
 })
 
 describe('agent37WakeFailureOf', () => {
-  it('reports the provider failure with the operator text and the provider note', () => {
+  it('follows the rule: a sleeping instance with a fresh reason has failed its start', () => {
     const failure = agent37WakeFailureOf({
-      instance: instanceOf('waking', START_TIMEOUT),
+      instance: instanceOf('sleeping', START_TIMEOUT, 1_796_236_900),
       elapsedMs: 1_600,
+      wakeStartedAtMs: START_STAMP_MS - 60_000,
     })
     if (!(failure instanceof WakeFailedError)) throw new Error('expected a wake failure')
-    expect(
-      failure.message.startsWith(`${agent37FailedMessageOf(START_TIMEOUT)}. Nothing ran.`),
-    ).toBe(true)
+    expect(failure.message.startsWith(agent37FailedMessageOf(START_TIMEOUT))).toBe(true)
     expect(failure.report).toEqual({
       reason: EWakeFailure.Provider,
       stage: EWakeStage.Instance,
@@ -151,7 +158,20 @@ describe('agent37WakeFailureOf', () => {
     })
   })
 
-  it('reports nothing for an instance still on its way', () => {
+  it('reports nothing for an instance still on its way, even with a reason on it', () => {
     expect(agent37WakeFailureOf({ instance: instanceOf('waking'), elapsedMs: 0 })).toBeNull()
+    expect(
+      agent37WakeFailureOf({ instance: instanceOf('waking', START_TIMEOUT), elapsedMs: 0 }),
+    ).toBeNull()
+  })
+
+  it('reads the sleep the instance entered, not only the wake, when the reason must be stamped', () => {
+    expect(
+      agent37WakeFailureOf({
+        instance: instanceOf('sleeping', START_TIMEOUT, 1_796_236_999),
+        elapsedMs: 0,
+        wakeStartedAtMs: START_STAMP_MS,
+      }),
+    ).toBeNull()
   })
 })

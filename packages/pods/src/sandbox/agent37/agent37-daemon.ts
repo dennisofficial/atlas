@@ -10,7 +10,7 @@ import {
 } from '@dltech/atlas-protocol'
 
 import type { Agent37Client } from './agent37-client'
-import { AGENT37_POLL_MS, pollPause } from './agent37-poll'
+import { AGENT37_POLL_MS, agent37StatusLogOf, pollPause } from './agent37-poll'
 import type { Agent37Instance } from './agent37-types'
 
 const DEFAULT_LISTEN_BUDGET_MS = 3 * 60_000
@@ -102,17 +102,22 @@ export const waitForAgent37Instance = async (args: {
   const budgetMs = args.budgetMs ?? AGENT37_READY_BUDGET_MS
   const pollMs = args.pollMs ?? AGENT37_POLL_MS
   const deadline = Date.now() + budgetMs
+  const statusNote = agent37StatusLogOf({
+    instanceId: args.instanceId,
+    ...(args.log === undefined ? {} : { log: args.log }),
+  })
   let status = 'unknown'
   for (;;) {
     args.signal?.throwIfAborted()
     const instance = await args.client.get({ id: args.instanceId })
     status = instance.status
     if (status === 'running') {
-      args.log?.(`agent37 instance ${args.instanceId} is running`)
+      statusNote(status)
       return instance
     }
     if (status === 'stopped') break
     if (Date.now() >= deadline) break
+    statusNote(status)
     await pollPause({ ms: pollMs, signal: args.signal })
   }
   throw new Error(

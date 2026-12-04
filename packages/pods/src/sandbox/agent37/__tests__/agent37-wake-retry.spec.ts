@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { SandboxTarget } from '../../sandbox-provider'
-import { EWakeFailure, EWakeStage, WakeFailedError } from '../../wake-failure'
+import { EWakeStage, WakeFailedError } from '../../wake-failure'
 import { Agent37Error, liveAgent37Client } from '../agent37-client'
 import { Agent37SandboxProvider } from '../agent37-sandbox-provider'
 import { wakeDetailOf, wakeProgressOf } from '../agent37-wake'
@@ -145,7 +145,7 @@ describe('Agent37SandboxProvider.wake while Agent37 answers try_again', () => {
     credentials: { apiKey: 'sk_live_test' },
   }
 
-  const providerOf = (args: { fetchImpl: typeof fetch; wakeDeadlineMs: number }) => {
+  const providerOf = (args: { fetchImpl: typeof fetch }) => {
     const dir = mkdtempSync(join(tmpdir(), 'atlas-agent37-bundle-'))
     const path = join(dir, 'daemon.js')
     writeFileSync(path, '// daemon bundle\n')
@@ -160,7 +160,6 @@ describe('Agent37SandboxProvider.wake while Agent37 answers try_again', () => {
       daemonSecret: 'secret',
       fetch: args.fetchImpl,
       retry: { attempts: 2, delayMs: 2 },
-      wakeDeadlineMs: args.wakeDeadlineMs,
       instances: {
         find: async () => 'inst-1',
         remember: async () => undefined,
@@ -171,28 +170,19 @@ describe('Agent37SandboxProvider.wake while Agent37 answers try_again', () => {
     return { provider, cleanup: () => rmSync(dir, { recursive: true }) }
   }
 
-  it('retries past the exec attempt budget and reports the instance, attempts and last answer at the deadline', async () => {
+  it('keeps retrying try_again past the exec attempt budget until the caller stops the wake', async () => {
     const { fetchImpl, callsOf } = answering(() => ({ status: 409, body: TRY_AGAIN }))
-    const { provider, cleanup } = providerOf({ fetchImpl, wakeDeadlineMs: 120 })
+    const { provider, cleanup } = providerOf({ fetchImpl })
     try {
+      const caller = new AbortController()
+      setTimeout(() => caller.abort(), 200)
       const failure = await provider
-        .wake({ target: TARGET, signal: new AbortController().signal })
+        .wake({ target: TARGET, signal: caller.signal })
         .catch((error) => error)
 
-      expect(failure.message).toMatch(
-        /^the sandbox did not finish waking within 5 minutes \(agent37 instance inst-1, \d+ s elapsed, \d+ attempts, last 409 try_again\)\./,
-      )
+      expect(failure.message).toContain('waking the sandbox was cancelled')
       expect(callsOf()).toBeGreaterThan(2)
-      expect(failure).toBeInstanceOf(WakeFailedError)
-      expect(failure.report).toMatchObject({
-        reason: EWakeFailure.Deadline,
-        stage: EWakeStage.Instance,
-        instanceId: 'inst-1',
-        lastStatus: 409,
-        lastCode: 'try_again',
-      })
-      expect(failure.report.retries).toBeGreaterThan(2)
-      expect(failure.report.elapsedMs).toBeGreaterThanOrEqual(100)
+      expect(failure).not.toBeInstanceOf(WakeFailedError)
     } finally {
       cleanup()
     }
@@ -203,7 +193,7 @@ describe('Agent37SandboxProvider.wake while Agent37 answers try_again', () => {
       if (call <= 6) return { status: 409, body: TRY_AGAIN }
       return { status: 200, body: { ...running, id: 'inst-1', status: 'running' } }
     })
-    const { provider, cleanup } = providerOf({ fetchImpl, wakeDeadlineMs: 2_000 })
+    const { provider, cleanup } = providerOf({ fetchImpl })
     try {
       const failure = await provider
         .wake({ target: TARGET, signal: new AbortController().signal })
@@ -218,7 +208,7 @@ describe('Agent37SandboxProvider.wake while Agent37 answers try_again', () => {
 
   it('does not add a report to a wake the caller cancelled', async () => {
     const { fetchImpl } = answering(() => ({ status: 409, body: TRY_AGAIN }))
-    const { provider, cleanup } = providerOf({ fetchImpl, wakeDeadlineMs: 5_000 })
+    const { provider, cleanup } = providerOf({ fetchImpl })
     try {
       const caller = new AbortController()
       const waking = provider.wake({ target: TARGET, signal: caller.signal })

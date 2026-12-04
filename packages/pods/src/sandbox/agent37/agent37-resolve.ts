@@ -8,6 +8,7 @@ import {
   type Agent37Env,
   type Agent37InstanceIds,
 } from './agent37-instances'
+import { AGENT37_NO_DEADLINE_MS } from './agent37-poll'
 
 export type Agent37Resolved = {
   instanceId: string
@@ -24,7 +25,6 @@ export const resolveAgent37Instance = async (args: {
   instances: Agent37InstanceIds
   daemonBundleUrl: string
   token: (args: { podSessionId: string }) => string
-  budgetMs: number
   signal: AbortSignal
   monotonicNow?: (() => number) | undefined
   vcpus?: number | undefined
@@ -57,7 +57,7 @@ export const resolveAgent37Instance = async (args: {
   await waitForAgent37Instance({
     client,
     instanceId: instance.id,
-    budgetMs: args.budgetMs,
+    budgetMs: AGENT37_NO_DEADLINE_MS,
     signal: args.signal,
     ...(args.log === undefined ? {} : { log: args.log }),
   })

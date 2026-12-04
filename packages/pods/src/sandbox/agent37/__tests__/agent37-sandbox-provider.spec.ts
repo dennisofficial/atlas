@@ -293,16 +293,21 @@ describe('Agent37SandboxProvider.wake', () => {
     }
   })
 
-  it('fails at once on a waking instance Agent37 gave up on, and records why', async () => {
+  it('fails at once on a sleeping instance that Agent37 gave up waking, and records why', async () => {
     const { bundle: b, cleanup } = bundle()
-    const reason = {
-      code: 'timeout',
-      message: 'The operation timed out before the instance was ready.',
-      operation: 'start',
-    }
     const { client, started, updated } = fakeClient({
       version: 'unused',
-      get: async ({ id }) => ({ id, status: 'waking', url: '', status_reason: reason }),
+      get: async ({ id }) => ({
+        id,
+        status: 'sleeping',
+        url: '',
+        status_reason: {
+          code: 'timeout',
+          message: 'The operation timed out before the instance was ready.',
+          operation: 'start',
+          at: Math.floor(Date.now() / 1000),
+        },
+      }),
     })
     const { provider, seeded } = providerOf({ client, bundlePath: b.path, stored: 'inst-9' })
     try {
@@ -314,7 +319,7 @@ describe('Agent37SandboxProvider.wake', () => {
       expect(started).toEqual([])
       expect(updated).toEqual([])
       expect(seeded.map((seed) => [seed.podSessionId, seed.status, seed.reason])).toEqual([
-        ['pod-1', 'waking', 'The operation timed out before the instance was ready.'],
+        ['pod-1', 'sleeping', 'The operation timed out before the instance was ready.'],
       ])
     } finally {
       cleanup()
@@ -354,18 +359,23 @@ describe('Agent37SandboxProvider.wake', () => {
 
   it('stamps the failure seed with the read that saw it fail, so a running write from after that read wins', async () => {
     const { bundle: b, cleanup } = bundle()
-    const reason = {
-      code: 'timeout',
-      message: 'The operation timed out before the instance was ready.',
-      operation: 'start',
-    }
     let readStartedAt = 0
     const { client } = fakeClient({
       version: 'unused',
       get: async ({ id }) => {
         readStartedAt = Date.now()
         await new Promise((resolve) => setTimeout(resolve, 25))
-        return { id, status: 'waking', url: '', status_reason: reason }
+        return {
+          id,
+          status: 'sleeping',
+          url: '',
+          status_reason: {
+            code: 'timeout',
+            message: 'The operation timed out before the instance was ready.',
+            operation: 'start',
+            at: Math.floor(Date.now() / 1000),
+          },
+        }
       },
     })
     const { provider, seeded } = providerOf({ client, bundlePath: b.path, stored: 'inst-9' })
