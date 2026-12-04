@@ -1,4 +1,10 @@
-import { EResourceWait, ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
+import {
+  EResourceWait,
+  ESpan,
+  spanWith,
+  type EResourceRefresh,
+  type TracePort,
+} from '@dltech/atlas-observability'
 
 export type ResourceWait = <T>(args: {
   waitFor: EResourceWait
@@ -15,6 +21,20 @@ export const waitingOn = <T>(args: {
   args.wait === undefined
     ? args.work()
     : args.wait({ waitFor: args.waitFor, resource: args.resource, work: args.work })
+
+export const refreshSpanOf = (args: {
+  trace: TracePort | undefined
+  reason: EResourceRefresh | undefined
+  work: () => Promise<void>
+}): Promise<void> =>
+  args.reason === undefined
+    ? args.work()
+    : spanWith(args.trace, {
+        name: ESpan.ResourceRefresh,
+        root: true,
+        fields: { reason: args.reason },
+        run: args.work,
+      })
 
 export const spanWaitOf =
   (trace: TracePort | undefined): ResourceWait =>

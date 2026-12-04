@@ -30,6 +30,7 @@ turn                            root, one fresh trace per turn
 ├ step.intake                   draining queued operator input and notices
 ├ loop.watch                    the loop-watch judge, only when it runs
 ├ context.prepare               assembling the step's context (threadId, step)
+│ └ uploads.place               fetching attached files into the sandbox (files, fetched)
 ├ model.call                    one per attempt, retries included
 │ └ model.resolve               the branch-model read (provider, model, phase)
 ├ model.backoff                 the retry wait between attempts (delayMs, reason, attempt)
@@ -51,7 +52,11 @@ hook                            one per hook (hook, phase)
 ```
 
 The `resource.*` spans are plugin resources refreshing. They also appear under `tool.invoke` when
-a tool triggers the refresh. `resource.wait` is the time a turn start was blocked: the initial
+a tool triggers the refresh. A refresh that no turn starts is a root `resource.refresh` span with
+`reason`: `initial` for the refresh a take-over starts, `reconnect` for the one after a daemon
+restart. Its `resource.status`, `resource.load` and `resource.append` children say where a turn's
+`resource.wait` with `waitFor=initial-refresh` went: join them on `sessionId` and time, because
+the wait sits in the turn's trace and the loads in the refresh's. `resource.wait` is the time a turn start was blocked: the initial
 refresh, a background load of one resource, the load of the resource whose cloud setting changed,
 or every attempt to settle. A wait the turn does not block on records no `resource.wait`: a reload
 started in the background because the pod is not ready, a background resource such as mcp-tools, a
@@ -69,6 +74,7 @@ holder.prepare                  one per workspace prepare attempt (sandbox wake 
 holder.release                  one per idle release of a session's lease, its laps around the release
 holder.release.prepare          one per final observation of an idle release, started before the release and awaited by it
 holder.cleanup                  one per holder's post-scope cleanup before teardown
+resource.refresh                one per plugin-resource refresh that no turn started (reason)
 ```
 
 A new session's first prompt waits for `holder.prepare`, so it dominates cold `queuedMs`.

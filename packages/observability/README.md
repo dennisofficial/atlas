@@ -58,8 +58,8 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 - `RecordingTracer` from `/testing`: a `TracePort` that keeps each `RecordedSpan` in `spans`.
 - `ScopedTracer({ inner, fields })`: a `TracePort` that adds `fields` to every span it opens. A
   span's own value for a field wins. The agent host scopes each session's tracer to its `sessionId`.
-- `ESpan`, `EResourceWait`, `ESpanMark`, `ESpanOutcome`, `ETurnEntry`, `EWake`, `ESpanSpeed`,
-  `EFirstAction`, `ESandboxStart`, `EPrepareOutcome`, `EPreparePhase`, `SpanFields`,
+- `ESpan`, `EResourceWait`, `EResourceRefresh`, `ESpanMark`, `ESpanOutcome`, `ETurnEntry`, `EWake`,
+  `ESpanSpeed`, `EFirstAction`, `ESandboxStart`, `EPrepareOutcome`, `EPreparePhase`, `SpanFields`,
   `SpanHandle`: the span vocabulary.
 - `spanAttributesOf(fields)`, `markAttributeOf(mark)`, `errorClassOf(error)`: the attribute helpers.
 
