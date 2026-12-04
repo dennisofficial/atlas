@@ -10,6 +10,7 @@
 - `oneLine` (`\s+` → space, trim): also control `session-summary`, client `session-rewind`, tui `services-model`, `rewind-model`, `transcript-peek`, quality `typescript-parser`, api `agent-tools/grep`; tui `store/sidebar-text.ts`, `sidebar/crew.tsx`, `lost-children-model.ts`, `lost-shells-model.ts`, `shells-model.ts`, web `details/crew-model.ts`, `data/processes-model.ts` and core `shells/label.ts`, `shells/fallback-shell-name.ts`, `agents/name.ts`, `agents/label.ts`, `naming/session-title.ts`, `classifier/verdict.ts` now use `@dltech/atlas-core` (`packages/core/src/text/one-line.ts`).
 - `repoFullNameOf` (case-sensitive `github.com/` strip): core `assembly/rules/pr-failed-checks-lines.ts`, `plugins/github` `core/target-state.ts` (still re-exports it for `packages/github`) and web `threads/data/subscription-model.ts` (`ownerRepoOf`) now use core `repoFullNameOf` (`packages/core/src/github/pr-repo.ts`).
 - Skill listing: core `skills/listing.ts` (same code as the plugin) and core `skills/suggestion.ts` (old gate/rerank classifier, no callers) are deleted; `plugins/skills/src/core/listing.ts` is the one copy and now owns `SKILL_LISTING_BUDGET_CHARS`.
+- `clipText`, last copies: tui `crash-report` `clipped`, web `error-report` `truncate` (deleted; `summaryOf` calls core), web `preview-ports` and plugin services client `labelOf` clips, `packages/github` annotation `clipped`, and the clip inside core `clipCheckText` (its trim/blank wrapper stays).
 - Skill spec/parse/validate/roots: the core `skills/` folder is gone. The api's two name checks import `SKILL_NAME_MAX_LENGTH` from `@dltech/atlas-plugin-skills/core`, the one copy. Core `yaml/` stays (core `commands/frontmatter` and `yaml/parse` use it).
 
 ## Ruled out (intentional divergence — do not re-investigate)
@@ -32,9 +33,9 @@
 3. `parseRepoInput`, identical in web and prototype `new-project-repos.ts`; no package is shared by both apps yet, so it needs a home decision.
 4. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64` (first+last vs first two words; `?` vs `''` for empty). Not behaviour-preserving, so it needs a product call.
 5. PR state → icon/label/tone tables (5 web copies plus mobile and tui): aria labels and unknown-state handling diverge.
-6. `trpcBodyOf` test decoder, 3 identical copies: harness `cloud/__tests__/trpc-body.ts`, serve `__tests__/trpc-body.ts`, tui `composition/__tests__/trpc-body.ts` (all v1 side; `api-router` spec has a fourth inline variant).
+6. `trpcBodyOf` test decoder: harness and serve are deleted; re-check tui `composition/__tests__/trpc-body.ts` against the `api-router` spec's inline variant.
 7. control `postgres/postgres-subscriptions.ts:15-19` inlines core `normalizedPrRepo` (same regex and lowercase); pin it with a Postgres spec first (`bun run --cwd packages/db db:test:up`).
-8. Remaining `clipText` copies outside core/client: tui `crash-report.ts:40`; web `errors/error-report.ts:14` (`truncate`, default limit), `threads/data/preview-ports.ts:12`, plugin services `client/index.ts:37` (same 28-char `labelOf` clip as web preview-ports); `packages/github` `github-check-annotations.ts:31`; core `failed-check.ts:49` (trims first, `undefined` for blank — keep its wrapper).
+8. Code-point-safe clips: tui `list-panel.tsx:78` (`Math.max(0, cells - 1)`, spreads code points) vs client `transcript/tools/reading.ts:44`; check whether one helper serves both.
 
 ## Runs
 
@@ -115,3 +116,11 @@
 - Backlog item 1: deleted core `skills/{spec,parse,validate,roots}.ts`, their 3 specs and `discovery/__tests__/cloud-skill-precedence.spec.ts` (it tested only the dead `skillRootPlan`; `resolveShadowing` keeps `shadowing.spec.ts`). Only outside use: `SKILL_NAME_MAX_LENGTH` (64 in both copies) in api `skill-writes.ts` and `skills.service.ts`, now from the plugin.
 - Pinned first: 64-character name accepted, 65 refused, in both api specs; green on main.
 - Mutation-checked 3 ways (plugin limit 65, plugin limit 63, `>=` at both api call sites); each fails both specs; restored byte for byte.
+
+### 2026-12-04
+
+- Open PR #3493 (attribution bump) touches none of these files. #3494 is this run.
+- Backlog item 8: 6 inline `len <= limit ? text : slice(0, limit - 1) + …` copies (tui, 2 web, plugin services, `packages/github`, core `clipCheckText`) now call core `clipText`. `len > max ? clip : text` is the same split, so the truth table matches for every input.
+- Pinned first: exact-limit and limit+1 cases in every caller spec plus a new core `clipCheckText` spec; all green on main.
+- Mutation-checked 5 ways (`<` for `<=`, keep `limit` chars, `...` for `…`, no trim, blank → `''`); each fails; restored byte for byte.
+- harness and serve no longer exist, so backlog item 6 shrank; added item 8 (code-point-safe clips).
