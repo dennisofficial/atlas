@@ -15,6 +15,18 @@ export const tailOf = (output: string): string =>
 export const exitLabelOf = (exit: ManagedExit): string =>
   exit.exitCode !== null ? `code ${exit.exitCode}` : `signal ${exit.signal ?? 'unknown'}`
 
+export const failureTextOf = (args: {
+  readiness: Readiness
+  output: string
+  timeoutMs: number
+}): string => {
+  const tail = tailOf(args.output)
+  if (args.readiness.kind === 'exited') {
+    return `cloudflared exited with ${exitLabelOf(args.readiness.exit)} before its tunnel connected; output: ${tail}`
+  }
+  return `cloudflared did not register a tunnel connection within ${args.timeoutMs} ms; output: ${tail}`
+}
+
 export const killedExitMs = async (args: {
   child: ManagedProcess | undefined
   now: () => number
