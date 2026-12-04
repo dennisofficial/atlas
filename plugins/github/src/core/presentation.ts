@@ -1,5 +1,4 @@
 import {
-  deliveredEventsOf,
   ESubscriptionTone,
   neutralPresentationOf,
   type SubscriptionPresentation,
@@ -7,16 +6,8 @@ import {
   type SubscriptionPresenters,
 } from '@dltech/atlas-core'
 
-import { eventCatalogOf } from './event-catalog'
 import { GITHUB_RUN_PROVIDER, runSelectorTitleOf, runTargetOf, type RunTarget } from './run-target'
 import { GITHUB_PROVIDER, labelOf, targetOf } from './target'
-
-const filterSummaryOf = (provider: string, events: readonly string[]): string => {
-  const catalog = eventCatalogOf(provider)
-  const delivered = deliveredEventsOf({ catalog, events })
-  if (delivered.length === catalog.length) return 'all events'
-  return delivered.map((spec) => spec.name).join(', ')
-}
 
 const runTitleOf = (target: RunTarget): string =>
   target.kind === 'run' ? `run ${target.runId}` : runSelectorTitleOf(target)
@@ -30,7 +21,7 @@ export const presentPullRequest = (
     icon: 'git-pull-request',
     tone: ESubscriptionTone.Open,
     title: labelOf(target),
-    meta: ['Pull request', filterSummaryOf(input.provider, input.events)],
+    meta: ['Pull request'],
   }
 }
 

@@ -18,7 +18,7 @@ const subscriptionOf = (overrides: Partial<SessionSubscription> = {}): SessionSu
 })
 
 describe('subscriptionRowsOf', () => {
-  it('titles a pull request row with its label and shows all events', () => {
+  it('titles a pull request row with its label', () => {
     expect(subscriptionRowsOf({ subscriptions: [subscriptionOf()], pullRequests: [] })).toEqual([
       {
         id: 'sub_7',
@@ -28,7 +28,7 @@ describe('subscriptionRowsOf', () => {
           icon: 'git-pull-request',
           tone: ESubscriptionTone.Open,
           title: 'owner/atlas#7',
-          meta: ['Pull request', 'all events'],
+          meta: ['Pull request'],
         },
       },
     ])
@@ -42,14 +42,6 @@ describe('subscriptionRowsOf', () => {
     expect(row?.presentation.title).toBe('owner/atlas#7')
   })
 
-  it('names the events the row follows', () => {
-    const [row] = subscriptionRowsOf({
-      subscriptions: [subscriptionOf({ events: ['state'] })],
-      pullRequests: [],
-    })
-    expect(row?.presentation.meta).toEqual(['Pull request', 'state'])
-  })
-
   it('takes the title and state of the linked pull request', () => {
     const [row] = subscriptionRowsOf({
       subscriptions: [subscriptionOf()],
@@ -59,7 +51,7 @@ describe('subscriptionRowsOf', () => {
       icon: 'git-merge',
       tone: ESubscriptionTone.Merged,
       title: '#7 Fix it',
-      meta: ['Pull request', 'all events'],
+      meta: ['Pull request'],
     })
   })
 

@@ -216,7 +216,20 @@ describe('github pod tools', () => {
     expect(after.ok && after.modelText).toContain('no subscriptions')
   })
 
-  it('subscribes to a filtered set of occurrences, labels the filter and names what it leaves out', async () => {
+  it('names every notice a pull request subscription delivers', async () => {
+    const { ctx, subscriptions } = rig({})
+    const outcome = await invoke({
+      ctx,
+      name: 'subscription',
+      input: { action: 'subscribe', provider: 'github.pull-request', target: 'o/r#4' },
+    })
+    const text = outcome.ok ? outcome.modelText : ''
+    expect(text).toContain('Subscribed to o/r#4')
+    expect(text).toContain('You get every notice: CI verdicts, CI starting again, merge conflicts')
+    expect([...subscriptions.rows.values()][0]).toMatchObject({ label: 'o/r#4' })
+  })
+
+  it('refuses an events filter, subscribing to nothing', async () => {
     const { ctx, subscriptions } = rig({})
     const outcome = await invoke({
       ctx,
@@ -228,119 +241,26 @@ describe('github pod tools', () => {
         events: ['state'],
       },
     })
-    const text = outcome.ok ? outcome.modelText : ''
-    expect(text).toContain('o/r#4 (only: state)')
-    expect(text).toContain(
-      'Notices you get: state (CI verdicts, CI starting again, merge conflicts',
-    )
-    expect(text).toContain(
-      'Notices you do not get: comments (comments, reviews and review comments).',
-    )
-    expect([...subscriptions.rows.values()][0]).toMatchObject({
-      label: 'o/r#4 (only: state)',
-      events: ['state'],
-    })
-  })
-
-  it('says nothing is filtered out when events is omitted', async () => {
-    const { ctx } = rig({})
-    const outcome = await invoke({
-      ctx,
-      name: 'subscription',
-      input: { action: 'subscribe', provider: 'github.pull-request', target: 'o/r#4' },
-    })
-    expect(outcome.ok && outcome.modelText).toContain('Nothing is filtered out.')
-  })
-
-  it('refuses an unknown event, naming the valid ones and subscribing to nothing', async () => {
-    const { ctx, subscriptions } = rig({})
-    const outcome = await invoke({
-      ctx,
-      name: 'subscription',
-      input: {
-        action: 'subscribe',
-        provider: 'github.pull-request',
-        target: 'o/r#4',
-        events: ['state', 'ci'],
-      },
-    })
-    expect(outcome.ok ? '' : outcome.reason).toContain('Valid events: comments, state')
+    expect(outcome.ok).toBe(false)
     expect(subscriptions.rows.size).toBe(0)
   })
 
-  it('replaces the filter on re-subscribe with the same id, and the list shows it', async () => {
+  it('returns the held subscription when subscribing to the same target again', async () => {
     const { ctx, subscriptions } = rig({})
     const made = await invoke({
       ctx,
       name: 'subscription',
-      input: {
-        action: 'subscribe',
-        provider: 'github.pull-request',
-        target: 'o/r#4',
-        events: ['comments'],
-      },
+      input: { action: 'subscribe', provider: 'github.pull-request', target: 'o/r#4' },
     })
     const id = made.ok ? (made.output as { subscriptionId: string }).subscriptionId : ''
     const again = await invoke({
       ctx,
       name: 'subscription',
-      input: {
-        action: 'subscribe',
-        provider: 'github.pull-request',
-        target: 'o/r#4',
-        events: ['state'],
-      },
-    })
-    expect(again.ok && again.modelText).toContain('Updated o/r#4 (only: state)')
-    expect(again.ok && (again.output as { subscriptionId: string }).subscriptionId).toBe(id)
-    expect(again.ok && (again.output as { existed: boolean }).existed).toBe(true)
-    expect([...subscriptions.rows.values()][0]).toMatchObject({
-      id,
-      label: 'o/r#4 (only: state)',
-      events: ['state'],
-    })
-    const listed = await invoke({ ctx, name: 'subscription', input: { action: 'list' } })
-    expect(listed.ok && listed.modelText).toContain('o/r#4 (only: state)')
-  })
-
-  it('keeps the held filter when re-subscribing without events', async () => {
-    const { ctx, subscriptions } = rig({})
-    await invoke({
-      ctx,
-      name: 'subscription',
-      input: {
-        action: 'subscribe',
-        provider: 'github.pull-request',
-        target: 'o/r#4',
-        events: ['state'],
-      },
-    })
-    const again = await invoke({
-      ctx,
-      name: 'subscription',
       input: { action: 'subscribe', provider: 'github.pull-request', target: 'o/r#4' },
     })
-    expect(again.ok && again.modelText).toContain('Already subscribed to')
-    expect([...subscriptions.rows.values()][0]).toMatchObject({ events: ['state'] })
-  })
-
-  it('refuses an events filter on a provider that has no filter', async () => {
-    const { ctx } = rig({})
-    expect(
-      await invoke({
-        ctx,
-        name: 'subscription',
-        input: {
-          action: 'subscribe',
-          provider: 'github.workflow-run',
-          target: '#run:1',
-          events: ['ci'],
-        },
-      }),
-    ).toMatchObject({
-      ok: false,
-      reason: 'github.workflow-run has no event filter; it delivers every occurrence.',
-    })
+    expect(again.ok && again.modelText).toContain('Already subscribed to o/r#4')
+    expect(again.ok && (again.output as { subscriptionId: string }).subscriptionId).toBe(id)
+    expect(subscriptions.rows.size).toBe(1)
   })
 
   it('declares one write tool, with only list safe to run beside another call', () => {

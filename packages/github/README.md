@@ -47,8 +47,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 
 ### Webhooks and delivery
 
-- `verifyGithubSignature` and `wantsPrEvent` decide whether a delivery is authentic and
-  interesting.
+- `verifyGithubSignature` decides whether a delivery is authentic. Every subscriber of a pull
+  request gets every notice for it; there is no event filter.
 - `GithubDeliveryService` turns a webhook payload into store writes and queued outbox rows. Its
   `handle` can return a `followUp` promise: work that already sits durable in the outbox, such as
   the mergeability re-reads after a base-branch push. The webhook controller answers GitHub at once

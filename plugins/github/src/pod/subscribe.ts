@@ -1,19 +1,10 @@
-import {
-  catalogText,
-  filterLabelSuffix,
-  resolveEventFilter,
-  type Event,
-  type SubscribedTarget,
-  type RecordEvent,
-} from '@dltech/atlas-core'
+import { type Event, type SubscribedTarget, type RecordEvent } from '@dltech/atlas-core'
 import type { PluginPodContext, PodSubscriptionLease } from '@dltech/atlas-plugin-sdk'
 import type { SessionSubscription } from '@dltech/atlas-protocol'
 
 import {
-  eventCatalogOf,
   GITHUB_PROVIDER,
   GITHUB_RUN_PROVIDER,
-  PULL_REQUEST_EVENTS,
   runSelectorOf,
   subscriptionsOfEvents,
   type PullRequestTarget,
@@ -83,15 +74,8 @@ export const subscribeTo = async (args: {
   provider?: string | undefined
   cwd?: string | undefined
   explicitOnly?: boolean | undefined
-  requestedEvents?: readonly string[] | undefined
 }): Promise<SubscribeOutcome> => {
   const provider = args.provider ?? GITHUB_PROVIDER
-  const filter = resolveEventFilter({
-    catalog: eventCatalogOf(provider),
-    requested: args.requestedEvents,
-    provider,
-  })
-  if (!filter.ok) return { ok: false, error: filter.error }
   const resolved = await resolveProviderTarget({
     ctx: args.ctx,
     provider,
@@ -103,8 +87,7 @@ export const subscribeTo = async (args: {
   const subscribed = await args.ctx.control.subscriptions.subscribe({
     provider,
     target: resolved.target,
-    label: resolved.label + filterLabelSuffix(filter.events),
-    ...(args.requestedEvents === undefined ? {} : { events: filter.events }),
+    label: resolved.label,
     lease: leaseOf(resolved.target),
   })
   return { ok: true, ...subscribed }
@@ -133,8 +116,11 @@ const PULL_REQUEST_HINT =
 const RUN_HINT =
   'Blank for this push\u2019s run, or #<run id>, owner/repo#<run id> or a run URL for that one run, or <workflow>@<branch> for the first run of that workflow that covers the tip of that branch now.'
 
+export const PULL_REQUEST_NOTICES =
+  'CI verdicts, CI starting again, merge conflicts, the merge queue, auto-merge turning off, comments, reviews, review comments, and the pull request merging, closing or reopening'
+
 const PROVIDER_LINES: readonly string[] = [
-  `${GITHUB_PROVIDER}  a GitHub pull request  target: ${PULL_REQUEST_HINT}  events: ${catalogText(PULL_REQUEST_EVENTS)}`,
+  `${GITHUB_PROVIDER}  a GitHub pull request; every notice: ${PULL_REQUEST_NOTICES}  target: ${PULL_REQUEST_HINT}`,
   `${GITHUB_RUN_PROVIDER}  a workflow run finishing; every subscription ends after its one notice  target: ${RUN_HINT}`,
 ]
 

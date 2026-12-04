@@ -1,5 +1,4 @@
 export * from './ci-watch'
-export * from './event-catalog'
 export * from './presentation'
 export * from './pull-request-display'
 export * from './pull-request-snapshot'

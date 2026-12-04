@@ -1,12 +1,12 @@
 # @dltech/atlas-plugin-github
 
-Subscribe a thread to a GitHub pull request or workflow run, so the events reach the thread as notices. The plugin holds the two providers, the target parsers, the event catalog, the presentation and the `subscription` tool.
+Subscribe a thread to a GitHub pull request or workflow run, so the events reach the thread as notices. The plugin holds the two providers, the target parsers, the presentation and the `subscription` tool.
 
 ## Owns
 
 - The providers `github.pull-request` and `github.workflow-run`, and the labels that the `subscription` tool shows for them.
 - `parseTargetInput` and `parseRunTargetInput`: the pull request and the run references that a caller can pass.
-- The event catalog of each provider, and `prEventGroupOf(kind)`: the rule that maps a pull request event kind to a filter group.
+- The pull request notice list (`PULL_REQUEST_NOTICES`): a subscription delivers every notice; there is no filter.
 - The `subscription` tool: `subscribe`, `unsubscribe` and `list`.
 - The `subscriptions` view fold for GitHub rows.
 - The policy hook that denies a `bash` call which watches or polls CI.
@@ -24,12 +24,12 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 
 ## Entry points
 
-| Import                                | Use it for                                                                                                                |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-github/core`    | The providers, `parseTargetInput`, `parseRunTargetInput`, the event catalog, the presenters and the `subscriptions` fold. |
-| `@dltech/atlas-plugin-github/pod`     | `githubPod`: the `subscription` tool, the CI hook, the prompt fragment and `githubIdentityLookup`.                        |
-| `@dltech/atlas-plugin-github/control` | `githubControl` and `trackingTargetHook`: the hook that records the tracking targets.                                     |
-| `@dltech/atlas-plugin-github/client`  | `githubClient`: the client hook for the `subscription-*` events.                                                          |
+| Import                                | Use it for                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `@dltech/atlas-plugin-github/core`    | The providers, `parseTargetInput`, `parseRunTargetInput`, the presenters and the `subscriptions` fold. |
+| `@dltech/atlas-plugin-github/pod`     | `githubPod`: the `subscription` tool, the CI hook, the prompt fragment and `githubIdentityLookup`.     |
+| `@dltech/atlas-plugin-github/control` | `githubControl` and `trackingTargetHook`: the hook that records the tracking targets.                  |
+| `@dltech/atlas-plugin-github/client`  | `githubClient`: the client hook for the `subscription-*` events.                                       |
 
 ## Capabilities
 
@@ -64,13 +64,6 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 
 ### Describe a subscription
 
-- `eventCatalogOf(provider)`: the event filters that a provider accepts, each with its summary.
-  `github.pull-request` takes `comments` (comments, reviews and review comments) and `state` (CI
-  verdicts, CI starting again, merge conflicts, the merge queue, auto-merge turning off, and the
-  pull request merged, closed or reopened); `state` always arrives. `github.workflow-run` takes no
-  filter.
-- `filterCoverageText({ catalog, events })` (from `@dltech/atlas-core`): the line the subscribe
-  result carries, naming the notices a subscription gets and the ones its filter leaves out.
 - `githubPresenters`: the title, icon and tone of a subscription row for each provider.
 - `foldSubscriptions(state, event)` and `subscriptionsOfEvents(events)`: the `subscriptions` view
   state of a thread, for every provider in its events.
@@ -81,7 +74,7 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 
 | Action        | Needs            | What it does                                                             |
 | ------------- | ---------------- | ------------------------------------------------------------------------ |
-| `subscribe`   | `provider`       | Subscribe the thread. Also takes `target` and `events`.                  |
+| `subscribe`   | `provider`       | Subscribe the thread. Also takes `target`.                               |
 | `unsubscribe` | `subscriptionId` | End one subscription.                                                    |
 | `list`        | nothing          | Show each subscription and the providers that a thread can subscribe to. |
 
@@ -89,8 +82,8 @@ Subscribe a thread to a GitHub pull request or workflow run, so the events reach
 works the target out from the session. A blank `github.workflow-run` target names the newest run
 of the pushed commit. A target that already reached its end (a merged or closed pull request, a
 finished run) gets its final notice at once, the subscription ends, and the reply names that state. Every
-`github.workflow-run` subscription ends after its one notice, whether it names a run or a selector. `events`
-keeps only the named filters.
+`github.workflow-run` subscription ends after its one notice, whether it names a run or a selector. A
+`github.pull-request` subscription delivers every notice, and its reply lists them.
 
 ### Refuse a CI watch
 
