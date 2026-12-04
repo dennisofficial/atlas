@@ -1,3 +1,5 @@
+import { clipText } from '@dltech/atlas-core'
+
 import { webBuild, versionLines } from '@/lib/build-info'
 import { CloudApiError } from '@/lib/cloud-api'
 
@@ -11,15 +13,12 @@ export interface IErrorReport {
   requestId: string | undefined
 }
 
-export const truncate = (text: string, max: number = MAX_SUMMARY_LENGTH): string =>
-  text.length <= max ? text : `${text.slice(0, max - 1)}…`
-
 export const newReferenceId = (): string =>
   `err_${crypto.randomUUID().replaceAll('-', '').slice(0, REFERENCE_ID_LENGTH)}`
 
 export const summaryOf = (error: Error): string => {
   const message = error.message.length > 0 ? error.message : EMPTY_MESSAGE
-  return truncate(`${error.name}: ${message}`)
+  return clipText({ text: `${error.name}: ${message}`, limit: MAX_SUMMARY_LENGTH })
 }
 
 export const requestIdOf = (error: unknown): string | undefined =>

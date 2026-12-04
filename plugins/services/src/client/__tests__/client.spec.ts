@@ -79,4 +79,12 @@ describe('previewsOfView', () => {
     ])
     expect(item?.label).toBe('bun run a-very-long-command…')
   })
+
+  it.each([
+    ['x'.repeat(28), 'x'.repeat(28)],
+    ['x'.repeat(29), `${'x'.repeat(27)}…`],
+  ])('labels a %p command as %p', (command, label) => {
+    const [item] = previewsOf([row({ name: undefined, command })])
+    expect(item?.label).toBe(label)
+  })
 })

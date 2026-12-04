@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { clipText } from '../text/clip-text'
+
 export const GITHUB_ACTIONS_APP = 'github-actions'
 
 export const FAILED_CHECK_LIMIT = 10
@@ -49,9 +51,7 @@ export const prFailedCheckSchema = z.object({
 export const clipCheckText = (text: string | null | undefined): string | undefined => {
   const trimmed = text?.trim() ?? ''
   if (trimmed === '') return undefined
-  return trimmed.length <= FAILED_CHECK_TEXT_LIMIT
-    ? trimmed
-    : `${trimmed.slice(0, FAILED_CHECK_TEXT_LIMIT - 1)}…`
+  return clipText({ text: trimmed, limit: FAILED_CHECK_TEXT_LIMIT })
 }
 
 const CONCLUSION_LABELS: Record<string, string> = {
