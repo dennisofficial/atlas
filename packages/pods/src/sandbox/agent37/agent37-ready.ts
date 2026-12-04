@@ -1,7 +1,12 @@
 import { EPodStart } from '../sandbox-provider'
 import type { WakeFailedError } from '../wake-failure'
-import type { Agent37Client } from './agent37-client'
-import { AGENT37_POLL_MS, AGENT37_NO_DEADLINE_MS, pollPause } from './agent37-poll'
+import { Agent37Error, type Agent37Client } from './agent37-client'
+import {
+  AGENT37_POLL_MS,
+  AGENT37_NO_DEADLINE_MS,
+  AGENT37_REISSUE_POLLS,
+  pollPause,
+} from './agent37-poll'
 import { agent37WakeFailureOf } from './agent37-provider-failure'
 import type { Agent37Instance } from './agent37-types'
 import {
@@ -37,6 +42,12 @@ export type Agent37RunningReport = {
   readAt: string
 }
 
+// https://www.agent37.com/docs/agents-api/errors — a call that times out, a 202 `starting` and a 409
+// `try_again` are all answers another start can change. A 401 or a capacity refusal is not, and
+// watching the instance for it spends the wake on an answer that will not change.
+const startRefusalSwallowedOf = (error: unknown): boolean =>
+  error instanceof Agent37Error ? error.retryable : true
+
 // https://www.agent37.com/docs/agents-api/instances/start — the answer only names the instance and
 // its status, and a call that times out can leave Agent37 bringing the instance up all the same, so
 // the start is followed by reads of the instance rather than by its answer.
@@ -52,7 +63,9 @@ const startWatchingGivenUpOf = async (args: {
     args.signal === undefined ? stopped.signal : AbortSignal.any([stopped.signal, args.signal])
   const started = args.start(stopSignal).then(
     () => undefined,
-    () => undefined,
+    (error: unknown) => {
+      if (!startRefusalSwallowedOf(error)) throw error
+    },
   )
   started.catch(() => undefined)
   const watching = (async (): Promise<void> => {
@@ -119,12 +132,13 @@ export const readyAgent37Instance = async (args: {
   const instance = await settleNow()
   const settleWaitMs = Math.max(0, now() - settlingAt)
   const settledAt = reads.lastReadAt()
+  const settledFailure = failureOf(instance, settleWaitMs)
+  if (settledFailure !== null) throw settledFailure
   if (ASLEEP_STATUSES.has(instance.status)) {
     args.signal?.throwIfAborted()
-    const atRest = failureOf(instance, settleWaitMs)
-    if (atRest !== null) throw atRest
     const sleptForMs = agent37SleptForMsOf({ instance, atMs: wallNow() })
     const startingAt = now()
+    const reissueMs = pollMs * AGENT37_REISSUE_POLLS
     for (;;) {
       const attemptAt = now()
       await startWatchingGivenUpOf({
@@ -134,14 +148,14 @@ export const readyAgent37Instance = async (args: {
         ...(args.signal === undefined ? {} : { signal: args.signal }),
         givenUp: (seen) => failureOf(seen, Math.max(0, now() - startingAt)),
       })
-      const startedAt = now()
+      const startedCallAt = now()
       const running = await settleNow()
       if (running.status === 'running') {
         const runningAt = now()
         args.onRunning?.({
           instanceStartMs: Math.max(0, runningAt - attemptAt),
-          startCallMs: Math.max(0, startedAt - attemptAt),
-          runningWaitMs: Math.max(0, runningAt - startedAt),
+          startCallMs: Math.max(0, startedCallAt - attemptAt),
+          runningWaitMs: Math.max(0, runningAt - startedCallAt),
           settleWaitMs,
           ...(sleptForMs === undefined ? {} : { sleptForMs }),
           instance: running,
@@ -160,10 +174,13 @@ export const readyAgent37Instance = async (args: {
         `agent37 instance ${args.id} is ${running.status} again after a start; starting it again`,
       )
       await pollPause({
-        ms: pollMs,
+        ms: Math.max(reissueMs - (now() - attemptAt), pollMs),
         ...(args.signal === undefined ? {} : { signal: args.signal }),
       })
     }
+  }
+  if (instance.status !== 'running') {
+    throw new Error(`agent37 instance ${args.id} is ${instance.status} instead of running`)
   }
   args.onRunning?.({
     instanceStartMs: 0,
@@ -173,15 +190,12 @@ export const readyAgent37Instance = async (args: {
     instance,
     readAt: settledAt,
   })
-  if (instance.status === 'running') {
-    const repaired = await repairAgent37IfWedged({
-      client: args.client,
-      id: args.id,
-      ...(args.pollMs === undefined ? {} : { pollMs: args.pollMs }),
-      ...(args.signal === undefined ? {} : { signal: args.signal }),
-      ...(args.log === undefined ? {} : { log: args.log }),
-    })
-    return repaired ? EPodStart.Repaired : EPodStart.Running
-  }
-  return EPodStart.Running
+  const repaired = await repairAgent37IfWedged({
+    client: args.client,
+    id: args.id,
+    ...(args.pollMs === undefined ? {} : { pollMs: args.pollMs }),
+    ...(args.signal === undefined ? {} : { signal: args.signal }),
+    ...(args.log === undefined ? {} : { log: args.log }),
+  })
+  return repaired ? EPodStart.Repaired : EPodStart.Running
 }

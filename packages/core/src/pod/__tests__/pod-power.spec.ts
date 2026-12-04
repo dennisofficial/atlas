@@ -19,7 +19,7 @@ describe('podPowerOf', () => {
     ['restarting', EPodPowerPhase.Starting],
     ['provisioning', EPodPowerPhase.Starting],
     ['running', EPodPowerPhase.Running],
-    ['updating', EPodPowerPhase.Running],
+    ['updating', EPodPowerPhase.Starting],
     ['stopping', EPodPowerPhase.Stopping],
     ['deleting', EPodPowerPhase.Stopping],
     ['sleeping', EPodPowerPhase.Asleep],

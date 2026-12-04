@@ -1,6 +1,6 @@
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
-import { abortedWake, DAEMON_READY_DEADLINE_MESSAGE } from '../wake-deadline'
+import { abortedWake, daemonDeadlineFailureOf } from '../wake-deadline'
 import { EWakeFailure, EWakeStage, WakeFailedError, type WakeFailureReport } from '../wake-failure'
 import { Agent37Error, liveAgent37Client, type Agent37Client } from './agent37-client'
 import type { Agent37RetryPolicy } from './agent37-retry'
@@ -97,14 +97,11 @@ export const agent37DaemonDeadlineOf = (args: {
   instanceId: string
   elapsedMs: number
 }): WakeFailedError =>
-  new WakeFailedError({
-    message: DAEMON_READY_DEADLINE_MESSAGE,
-    report: wakeFailureReportOf({
-      progress: { ...args.progress, instanceId: args.instanceId, stage: EWakeStage.Daemon },
-      elapsedMs: args.elapsedMs,
-      reason: EWakeFailure.Deadline,
-      error: DAEMON_READY_DEADLINE_MESSAGE,
-    }),
+  daemonDeadlineFailureOf({
+    instanceId: args.instanceId,
+    elapsedMs: args.elapsedMs,
+    retries: args.progress.attempts,
+    ...(args.progress.last === undefined ? {} : { last: args.progress.last }),
   })
 
 export const wakeErrorOf = (args: {

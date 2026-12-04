@@ -10,6 +10,11 @@ export {
   type SandboxWakeFailure,
 } from './calls/errors'
 export {
+  DAEMON_READY_DEADLINE_MS,
+  POD_RESTART_TIMEOUT_MS,
+  READY_TIMEOUT_MS,
+} from './calls/ready-deadline'
+export {
   ScopedToolDispatcher,
   dispatchableScopeKey,
   markDispatched,

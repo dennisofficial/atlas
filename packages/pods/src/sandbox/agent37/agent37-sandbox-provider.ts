@@ -1,6 +1,6 @@
 import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
 
-import { DAEMON_READY_DEADLINE_MS } from '../wake-deadline'
+import { DAEMON_READY_DEADLINE_MS, daemonDeadlineFailureOf, withinDeadline } from '../wake-deadline'
 import {
   SandboxProvider,
   type DaemonEndpoint,
@@ -17,6 +17,7 @@ import { agent37SleptForMsOf } from './agent37-lifecycle'
 import { resizeAgent37Instance } from './agent37-resize'
 import { agent37ResizeProbe } from './agent37-resize-state'
 import { agent37DaemonToken } from './agent37-instances'
+import { AGENT37_NO_DEADLINE_MS } from './agent37-poll'
 import type { Agent37SandboxProviderArgs } from './agent37-provider-args'
 import { liveAgent37Client, type Agent37Client } from './agent37-client'
 import { wakeAgent37Pod } from './agent37-wake-run'
@@ -41,12 +42,19 @@ export class Agent37SandboxProvider extends SandboxProvider {
     const podSessionId = args.target.sandboxSessionId
     const instanceId = await this.args.instances.find({ podSessionId })
     if (instanceId === null) throw new Error(`no agent37 instance is recorded for ${podSessionId}`)
-    await this.ensureDaemon({
-      target: args.target,
-      client: this.clientOf(args.target.credentials.apiKey),
-      instanceId,
-      signal: AbortSignal.any([AbortSignal.timeout(this.daemonDeadlineMs), args.signal]),
-      hello: args.hello,
+    const startedAt = Date.now()
+    await withinDeadline({
+      work: (signal) =>
+        this.ensureDaemon({
+          target: args.target,
+          client: this.clientOf(args.target.credentials.apiKey),
+          instanceId,
+          signal,
+          ...(args.hello === undefined ? {} : { hello: args.hello }),
+        }),
+      ms: this.daemonDeadlineMs,
+      signal: args.signal,
+      onDeadline: () => daemonDeadlineFailureOf({ instanceId, elapsedMs: Date.now() - startedAt }),
     })
   }
 
@@ -66,7 +74,9 @@ export class Agent37SandboxProvider extends SandboxProvider {
       }),
       bundle: this.args.daemonBundle,
       bundleUrl: this.args.daemonBundleUrl,
-      budgetMs: this.daemonDeadlineMs,
+      // the withinDeadline around every caller owns the daemon deadline, so a second timer here
+      // would race it and answer with a probe error instead of the daemon message
+      budgetMs: AGENT37_NO_DEADLINE_MS,
       signal: args.signal,
       hello: args.hello,
       ...(this.args.log === undefined ? {} : { log: this.args.log }),

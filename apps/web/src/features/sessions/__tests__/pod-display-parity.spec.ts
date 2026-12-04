@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EPodPowerPhase, ESessionStatus, type PodPower, podPowerOf } from '@dltech/atlas-core'
+import {
+  EPodPowerPhase,
+  ESandboxWakeStage,
+  ESandboxWakeState,
+  ESessionStatus,
+  type PodPower,
+  podPowerOf,
+} from '@dltech/atlas-core'
 import { ESessionDisplay, sessionDisplayOf } from '@dltech/atlas-client/stream'
+import {
+  EAuthor,
+  EEntryKind,
+  type SandboxWakeEntry,
+  podStartFactsOf,
+  wakeRowViewOf,
+} from '@dltech/atlas-client/transcript'
 import { EPodState, podSectionViewOf } from '@dltech/atlas-session-details'
 import {
   ESandboxStatus,
@@ -75,6 +89,23 @@ const statusOf = (power: PodPower | undefined): SessionStatusOutput =>
     ...(power === undefined ? {} : { pod: { phase: 'steady' as const, power } }),
   }) as SessionStatusOutput
 
+const wakeEntry = (): SandboxWakeEntry => ({
+  kind: EEntryKind.SandboxWake,
+  author: EAuthor.Model,
+  key: 'evt_wake',
+  text: 'Waking sandbox…',
+  state: ESandboxWakeState.Waking,
+  provider: 'agent37',
+  startedAt: AT,
+  stage: ESandboxWakeStage.Wake,
+  sleptForMs: undefined,
+  durationMs: undefined,
+  reason: undefined,
+  report: undefined,
+  failure: undefined,
+  sandboxReason: undefined,
+})
+
 const CASES: readonly PodCase[] = [
   { name: 'waking with no reason', sandboxStatus: ESandboxStatus.Waking },
   { name: 'waking with a stale reason', sandboxStatus: ESandboxStatus.Waking, reason: 'timed out' },
@@ -86,6 +117,7 @@ const CASES: readonly PodCase[] = [
   { name: 'asleep', sandboxStatus: ESandboxStatus.Sleeping },
   { name: 'running', sandboxStatus: ESandboxStatus.Running },
   { name: 'failed', sandboxStatus: ESandboxStatus.Failed, reason: 'no capacity in us' },
+  { name: 'failed with no reason', sandboxStatus: ESandboxStatus.Failed },
   { name: 'stopping', sandboxStatus: ESandboxStatus.Stopping },
   { name: 'no status at all' },
 ]
@@ -141,5 +173,24 @@ describe('the pod phase every surface shows', () => {
         sandbox: sandboxOf({ sandboxStatus: ESandboxStatus.Sleeping }),
       }).state,
     ).toBe(EPodState.Parked)
+  })
+
+  it('names a failed pod that gave no reason on the row and in the panel', () => {
+    const power = powerOf({ sandboxStatus: ESandboxStatus.Failed })
+    if (power === undefined) throw new Error('fixture drift')
+    const row = wakeRowViewOf({
+      entry: wakeEntry(),
+      latest: true,
+      pod: podStartFactsOf(statusOf(power)),
+      now: Date.parse(AT),
+    })
+    const panel = podSectionViewOf({
+      pod: { phase: 'steady', power },
+      live: true,
+      sandbox: sandboxOf({ name: 'failed with no reason', sandboxStatus: ESandboxStatus.Failed }),
+    })
+
+    expect(panel.powerFailure).toBe(row.body)
+    expect(row.body).toBe('Agent37 reports the pod failed. Your files are safe.')
   })
 })

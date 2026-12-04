@@ -91,8 +91,8 @@ export const podSectionViewOf = (args: {
     ...(pod?.error === undefined ? {} : { resizeError: pod.error }),
     ...(power === undefined ? {} : { powerPhase: power.phase }),
     ...(power?.error === undefined ? {} : { powerError: power.error }),
-    ...(power?.phase === EPodPowerPhase.Failed && sandbox?.reason !== undefined
-      ? { powerFailure: podStartFailedBodyOf(sandbox.reason) }
+    ...(power?.phase === EPodPowerPhase.Failed
+      ? { powerFailure: podStartFailedBodyOf(sandbox?.reason) }
       : {}),
     ...(args.startHint === undefined ? {} : { startHint: args.startHint }),
   }

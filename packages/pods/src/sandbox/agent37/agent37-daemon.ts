@@ -97,11 +97,13 @@ export const waitForAgent37Instance = async (args: {
   budgetMs?: number | undefined
   pollMs?: number | undefined
   signal?: AbortSignal | undefined
+  givenUp?: ((args: { instance: Agent37Instance; waitedMs: number }) => Error | null) | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<Agent37Instance> => {
   const budgetMs = args.budgetMs ?? AGENT37_READY_BUDGET_MS
   const pollMs = args.pollMs ?? AGENT37_POLL_MS
-  const deadline = Date.now() + budgetMs
+  const watchingAt = Date.now()
+  const deadline = watchingAt + budgetMs
   const statusNote = agent37StatusLogOf({
     instanceId: args.instanceId,
     ...(args.log === undefined ? {} : { log: args.log }),
@@ -115,6 +117,8 @@ export const waitForAgent37Instance = async (args: {
       statusNote(status)
       return instance
     }
+    const givenUp = args.givenUp?.({ instance, waitedMs: Date.now() - watchingAt }) ?? null
+    if (givenUp !== null) throw givenUp
     if (status === 'stopped') break
     if (Date.now() >= deadline) break
     statusNote(status)

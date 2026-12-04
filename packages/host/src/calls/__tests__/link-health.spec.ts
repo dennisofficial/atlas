@@ -6,7 +6,7 @@ import { createInMemoryDaemon, inMemoryDaemonToken } from '@dltech/atlas-protoco
 import { RemoteCalls, type DaemonConnector, type DaemonSocket } from '../..'
 import type { DaemonLinkHandlers } from '../socket'
 import { DaemonLink, HANDSHAKE_MS } from '../link'
-import { READY_TIMEOUT_MS } from '../ready-deadline'
+import { DAEMON_READY_DEADLINE_MS, READY_TIMEOUT_MS } from '../ready-deadline'
 import { fakeTimers } from '../../testing'
 
 const SANDBOX = 'atlas-v2-health-test'
@@ -54,7 +54,8 @@ describe('link health on a fake clock', () => {
       timers: {
         ...timers,
         setTimeout: (handler: () => void, ms: number) => {
-          if (![10_000, HANDSHAKE_MS, READY_TIMEOUT_MS].includes(ms)) waits.push(ms)
+          if (![10_000, HANDSHAKE_MS, READY_TIMEOUT_MS, DAEMON_READY_DEADLINE_MS].includes(ms))
+            waits.push(ms)
           return timers.setTimeout(handler, ms)
         },
       },
@@ -105,7 +106,8 @@ describe('link health on a fake clock', () => {
       timers: {
         ...timers,
         setTimeout: (handler: () => void, ms: number) => {
-          if (![10_000, HANDSHAKE_MS, READY_TIMEOUT_MS].includes(ms)) waits.push(ms)
+          if (![10_000, HANDSHAKE_MS, READY_TIMEOUT_MS, DAEMON_READY_DEADLINE_MS].includes(ms))
+            waits.push(ms)
           return timers.setTimeout(handler, ms)
         },
       },

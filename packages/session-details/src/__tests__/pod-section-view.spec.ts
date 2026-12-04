@@ -296,6 +296,17 @@ describe('podSectionViewOf on a failed start', () => {
     expect(view.powerFailure).toBe(failed ? `${REASON} Your files are safe.` : undefined)
   })
 
+  it('names the failure for a pod Agent37 reported as failed with no reason', () => {
+    const view = podSectionViewOf({
+      pod: { ...failedPod, power: { phase: EPodPowerPhase.Failed } },
+      live: true,
+      sandbox: { status: ESandboxStatus.Failed, at: '2026-12-02T18:44:00.000Z' },
+    })
+
+    expect(view.state).toBe(EPodState.Failed)
+    expect(view.powerFailure).toBe('Agent37 reports the pod failed. Your files are safe.')
+  })
+
   it('starts again once the retry clears the reason', () => {
     const view = podSectionViewOf({
       pod: { ...failedPod, power: { phase: EPodPowerPhase.Starting } },

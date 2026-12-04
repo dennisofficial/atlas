@@ -118,11 +118,9 @@ export function WorkingLine(props: {
           <text wrapMode="none" flexShrink={0}>
             <span fg={theme.error}>{POD_START_FAILED_TITLE}</span>
           </text>
-          {pod.sandboxReason === undefined ? null : (
-            <text wrapMode="none" flexShrink={0}>
-              <span fg={theme.hint}>{podStartFailedBodyOf(pod.sandboxReason)}</span>
-            </text>
-          )}
+          <text wrapMode="none" flexShrink={0}>
+            <span fg={theme.hint}>{podStartFailedBodyOf(pod.sandboxReason)}</span>
+          </text>
         </box>
       )
     }

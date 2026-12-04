@@ -46,11 +46,19 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A wake has no
   deadline of its own while Agent37 reports an in-progress status (`provisioning`, `starting`,
   `waking`, `restarting`, `updating`, `stopping`): it keeps polling every 500 ms until Agent37
-  settles the instance, so only the caller's signal (turn stop, lease loss, drain) ends that wait.
+  settles the instance. Only the signal of the caller that owns the sandbox ends that wait: a lease
+  loss, a drain or a runtime stop closes it. A turn stop does not, because it ends only that turn's
+  wait on the setup gate.
   Once Agent37 reports `running`, the Atlas daemon in the pod must answer within
-  `DAEMON_READY_DEADLINE_MS` (2 minutes). A start call that times out or answers `202 starting` is
-  not a failure: the wake reads the instance instead of trusting the answer. An Agent37 capacity
-  failure gets a message that names the next step.
+  `DAEMON_READY_DEADLINE_MS` (2 minutes). A wake that created or repaired the pod waits for it
+  itself, and a resumed pod's wake returns at `running` with `daemonVersionDeferred`, deferring the
+  version probe to the link hello. The same `DAEMON_READY_DEADLINE_MS` bounds the host's first link
+  readiness after that wake, so a daemon that never answers fails the prepare as
+  `EWakeFailure.Deadline` at stage `daemon`, whichever path the wake took. A start call that times
+  out or answers `202 starting` is not a failure: the wake reads the instance instead of trusting
+  the answer. A start refusal the account cannot change, such as `401` or `capacity_unavailable`,
+  fails the wake at once instead of re-issuing the start. An Agent37 capacity failure gets a message
+  that names the next step.
 - A provider also answers `instanceIdOf({ target })`, `sleepAgeMsOf({ target })`, `podDiskGb()` and
   `resizeState({ target, shape })`. `sleepAgeMsOf` is how long the pod has slept, or `undefined`
   when it is awake or has never slept, because Agent37 restores a long-slept instance slowly and a

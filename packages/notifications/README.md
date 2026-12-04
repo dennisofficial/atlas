@@ -61,13 +61,17 @@ Redis and sends the pushes.
 
 ### Find the moment in a sessions list
 
-- `InAppRow`: one row of the list. It holds the session id, the title, the status, the read marker,
-  the head seq, the nested flag, and the last turn with its time and its notify facts.
+- `InAppRow`: one row of the list. It holds the session id, the title, the status, the pod power
+  phase (`powerPhase`, `null` before Agent37 reports one), the read marker, the head seq, the
+  nested flag, and the last turn with its time and its notify facts.
 - `inAppRowOf`: reads a session summary into a row.
 - `HeldNotice`: a notice that waits for its turn: the session id, the turn seq and the due time.
 - `inAppScanOf`: gives the notices to show now and the held notices to keep. It says nothing for
   the first list or a new row. A row gives a moment when its last turn ending is newer, or when its
   status newly waits for the operator. `inAppDueOf` decides to show, to stay silent or to wait.
+- `dueNoticesOf`: turns the held notices that are due into moments, and drops the ones a newer
+  turn replaced, or whose session runs again. A row whose pod phase is `failed` is not active, so a
+  pod that died does not count as running again and its held notice still arrives.
 - `dueNoticesOf`: turns the held notices that are due into moments, and drops the ones a newer
   turn replaced, or whose session runs again.
 - `earliestDueAt`: the first due time in a held list, so a caller arms one timer.

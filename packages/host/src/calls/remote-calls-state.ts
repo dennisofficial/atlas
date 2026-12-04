@@ -9,7 +9,7 @@ import { scopeDispatchedBootId } from './call-scope'
 import { FencedError, ProtocolViolationError } from './errors'
 import { handleHello } from './hello-reply'
 import { DaemonLink } from './link'
-import { READY_TIMEOUT_MS, withReadyDeadline } from './ready-deadline'
+import { DAEMON_READY_DEADLINE_MS, READY_TIMEOUT_MS, withReadyDeadline } from './ready-deadline'
 import { ReadyGate, type ReadyReply } from './ready-gate'
 import {
   handedOffResult,
@@ -151,7 +151,7 @@ export class RemoteCallsState {
     this.reopenIfDown()
     const reply = await withReadyDeadline({
       promise: this.gate.promise,
-      timeoutMs: this.args.readyTimeoutMs ?? READY_TIMEOUT_MS,
+      timeoutMs: this.args.readyTimeoutMs ?? DAEMON_READY_DEADLINE_MS,
       timers: this.args.timers,
       ...(this.args.started === undefined ? {} : { armedAfter: this.args.started() }),
     })

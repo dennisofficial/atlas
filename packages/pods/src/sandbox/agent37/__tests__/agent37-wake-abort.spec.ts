@@ -6,7 +6,13 @@ import { join } from 'node:path'
 
 import type { SandboxTarget } from '../../sandbox-provider'
 import { EWakeFailure, EWakeStage, WakeFailedError } from '../../wake-failure'
-import type { Agent37Answer, Agent37Client, Agent37Health, Agent37Status } from '../agent37-client'
+import {
+  Agent37Error,
+  type Agent37Answer,
+  type Agent37Client,
+  type Agent37Health,
+  type Agent37Status,
+} from '../agent37-client'
 import { waitForAgent37Daemon, waitForAgent37Instance } from '../agent37-daemon'
 import { repairAgent37IfWedged, settleAgent37Instance } from '../agent37-lifecycle'
 import { Agent37SandboxProvider } from '../agent37-sandbox-provider'
@@ -145,36 +151,36 @@ describe('agent37 waits stop polling once their signal aborts', () => {
   })
 })
 
-describe('Agent37SandboxProvider.wake with no deadline of its own', () => {
-  const providerOf = (args: {
-    client: Agent37Client
-    daemonDeadlineMs?: number
-    stored?: string | null
-  }) => {
-    const dir = mkdtempSync(join(tmpdir(), 'atlas-agent37-bundle-'))
-    const path = join(dir, 'daemon.js')
-    writeFileSync(path, '// daemon bundle\n')
-    const provider = new Agent37SandboxProvider({
-      env: {
-        apiKey: 'sk_live_test',
-        template: 'atlas-sandbox@3',
-        resources: { cpu: 2, memory: 4, disk: 20 },
-      },
-      daemonBundle: { path },
-      daemonBundleUrl: 'https://api.byatlas.io/agent/daemon/bundle',
-      daemonSecret: 'secret',
-      client: args.client,
-      ...(args.daemonDeadlineMs === undefined ? {} : { daemonDeadlineMs: args.daemonDeadlineMs }),
-      instances: {
-        find: async () => (args.stored === undefined ? 'inst-1' : args.stored),
-        remember: async () => undefined,
-        forget: async () => undefined,
-        seedStatus: async () => undefined,
-      },
-    })
-    return { provider, cleanup: () => rmSync(dir, { recursive: true }) }
-  }
+const providerOf = (args: {
+  client: Agent37Client
+  daemonDeadlineMs?: number
+  stored?: string | null
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'atlas-agent37-bundle-'))
+  const path = join(dir, 'daemon.js')
+  writeFileSync(path, '// daemon bundle\n')
+  const provider = new Agent37SandboxProvider({
+    env: {
+      apiKey: 'sk_live_test',
+      template: 'atlas-sandbox@3',
+      resources: { cpu: 2, memory: 4, disk: 20 },
+    },
+    daemonBundle: { path },
+    daemonBundleUrl: 'https://api.byatlas.io/agent/daemon/bundle',
+    daemonSecret: 'secret',
+    client: args.client,
+    ...(args.daemonDeadlineMs === undefined ? {} : { daemonDeadlineMs: args.daemonDeadlineMs }),
+    instances: {
+      find: async () => (args.stored === undefined ? 'inst-1' : args.stored),
+      remember: async () => undefined,
+      forget: async () => undefined,
+      seedStatus: async () => undefined,
+    },
+  })
+  return { provider, cleanup: () => rmSync(dir, { recursive: true }) }
+}
 
+describe('Agent37SandboxProvider.wake with no deadline of its own', () => {
   it('keeps reading an instance stuck in a host move until the caller stops it', async () => {
     const { client, calls } = countingClient({ status: 'updating' })
     const { provider, cleanup } = providerOf({ client })
@@ -228,6 +234,112 @@ describe('Agent37SandboxProvider.wake with no deadline of its own', () => {
       await pause(1_200)
 
       expect(calls.probe).toBe(probes)
+    } finally {
+      cleanup()
+    }
+  }, 5_000)
+})
+
+describe('Agent37SandboxProvider.wake over reads that report a per-instance truth', () => {
+  it('fails a wake at once on a start refusal the account cannot change', async () => {
+    const { client } = countingClient({ status: 'sleeping' })
+    let starts = 0
+    const refused: Agent37Client = {
+      ...client,
+      start: async () => {
+        starts += 1
+        throw new Agent37Error({ status: 409, code: 'capacity_unavailable', retryable: false })
+      },
+    }
+    const { provider, cleanup } = providerOf({ client: refused })
+    try {
+      const failure = await provider
+        .wake({ target: TARGET, signal: new AbortController().signal })
+        .catch((error) => error)
+
+      expect(failure).toBeInstanceOf(WakeFailedError)
+      expect(failure.message).toContain(
+        'Agent37 has no capacity for this sandbox right now. Retry in a minute',
+      )
+      expect(starts).toBe(1)
+    } finally {
+      cleanup()
+    }
+  }, 5_000)
+
+  it('fails a created instance that Agent37 reports as failed', async () => {
+    const { client } = countingClient({ status: 'failed' })
+    const { provider, cleanup } = providerOf({ client, stored: null })
+    try {
+      const failure = await provider
+        .wake({ target: TARGET, signal: new AbortController().signal })
+        .catch((error) => error)
+
+      expect(failure).toBeInstanceOf(WakeFailedError)
+      expect(failure.report).toMatchObject({
+        reason: EWakeFailure.Provider,
+        stage: EWakeStage.Instance,
+      })
+    } finally {
+      cleanup()
+    }
+  }, 5_000)
+
+  it('fails a created instance that Agent37 put back to sleep with a fresh reason', async () => {
+    const sleptAt = Math.floor(Date.now() / 1000)
+    const { client } = countingClient({ status: 'provisioning' })
+    const asleep: Agent37Client = {
+      ...client,
+      get: async ({ id }) => ({
+        id,
+        status: 'sleeping',
+        url: `https://${id}.agent37.app`,
+        slept_at: sleptAt,
+        status_reason: {
+          code: 'timeout',
+          message: 'The operation timed out before the instance was ready',
+          operation: 'start',
+          at: sleptAt + 60,
+        },
+      }),
+    }
+    const { provider, cleanup } = providerOf({ client: asleep, stored: null })
+    try {
+      const failure = await provider
+        .wake({ target: TARGET, signal: new AbortController().signal })
+        .catch((error) => error)
+
+      expect(failure).toBeInstanceOf(WakeFailedError)
+      expect(failure.message).toContain('Agent37 could not start this sandbox')
+      expect(failure.report).toMatchObject({ reason: EWakeFailure.Provider })
+    } finally {
+      cleanup()
+    }
+  }, 5_000)
+
+  it('gives a resumed pod the same daemon deadline and the daemon message', async () => {
+    const { client } = countingClient({ status: 'running' })
+    const silent: Agent37Client = { ...client, probe: () => new Promise<Agent37Answer>(() => {}) }
+    const { provider, cleanup } = providerOf({ client: silent, daemonDeadlineMs: 30 })
+    try {
+      const endpoint = await provider.wake({
+        target: TARGET,
+        signal: new AbortController().signal,
+      })
+      expect(endpoint.daemonVersionDeferred).toBe(true)
+
+      const failure = await provider
+        .verifyDaemon({ target: TARGET, signal: new AbortController().signal })
+        .catch((error) => error)
+
+      expect(failure).toBeInstanceOf(WakeFailedError)
+      expect(failure.report).toMatchObject({
+        reason: EWakeFailure.Deadline,
+        stage: EWakeStage.Daemon,
+      })
+      expect(failure.message).toContain(
+        'Agent37 started the pod, but the Atlas daemon in it did not answer within 2 minutes',
+      )
     } finally {
       cleanup()
     }

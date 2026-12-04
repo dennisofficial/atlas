@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EPodPowerPhase, ESessionStatus, podPowerOf } from '@dltech/atlas-core'
+import { ESessionStatus, podPowerOf } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 
 import { EThreadStatus } from '../thread-status'
@@ -78,11 +78,15 @@ describe('statusIconOf with a pod phase', () => {
     })
   }
 
-  it('reads a pod whose status the rule does not call starting off its phase', () => {
-    const power = powerOf({ sandboxStatus: ESandboxStatus.Updating })
-    const expected =
-      power.phase === EPodPowerPhase.Starting ? EThreadStatus.Starting : EThreadStatus.Idle
-    expect(statusIconOf(view({ status: ESessionStatus.Idle, power }))).toBe(expected)
+  it('shows a spinning ring for a pod Agent37 is updating on an idle row', () => {
+    expect(
+      statusIconOf(
+        view({
+          status: ESessionStatus.Idle,
+          power: powerOf({ sandboxStatus: ESandboxStatus.Updating }),
+        }),
+      ),
+    ).toBe(EThreadStatus.Starting)
   })
 
   it('keeps the idle circle for a running pod or no pod at all', () => {

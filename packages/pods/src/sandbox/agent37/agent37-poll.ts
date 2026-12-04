@@ -7,6 +7,8 @@ export const pollPause = (args: { ms: number; signal?: Agent37PollSignal }): Pro
 
 export const AGENT37_POLL_MS = 500
 
+export const AGENT37_REISSUE_POLLS = 20
+
 export const AGENT37_NO_DEADLINE_MS = Number.POSITIVE_INFINITY
 
 export const agent37StatusLogOf = (args: {

@@ -74,11 +74,10 @@ describe('sessionDisplayOf with a pod phase', () => {
     }
   })
 
-  it('reads a pod whose status the rule does not call starting off its phase', () => {
-    const updating = powerOf({ sandboxStatus: 'updating' })
-    const expected =
-      updating.phase === EPodPowerPhase.Starting ? ESessionDisplay.Starting : ESessionDisplay.Idle
-    expect(displayOf({ state: ESessionStatus.Idle, power: updating })).toBe(expected)
+  it('starts an idle session whose pod Agent37 is updating', () => {
+    expect(
+      displayOf({ state: ESessionStatus.Idle, power: powerOf({ sandboxStatus: 'updating' }) }),
+    ).toBe(ESessionDisplay.Starting)
   })
 
   it('keeps an idle session idle beside a running pod', () => {

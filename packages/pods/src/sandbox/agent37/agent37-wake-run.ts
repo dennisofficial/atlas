@@ -122,13 +122,15 @@ const wakeWithin = async (
     const repairedLater = daemonVersionDeferred
       ? false
       : await withinDeadline({
-          work: args.ensureDaemon({
-            target: args.target,
-            client,
-            instanceId: resolved.instanceId,
-            signal: args.signal,
-          }),
+          work: (signal) =>
+            args.ensureDaemon({
+              target: args.target,
+              client,
+              instanceId: resolved.instanceId,
+              signal,
+            }),
           ms: provider.daemonDeadlineMs ?? DAEMON_READY_DEADLINE_MS,
+          signal: args.signal,
           onDeadline: () =>
             agent37DaemonDeadlineOf({
               progress,
