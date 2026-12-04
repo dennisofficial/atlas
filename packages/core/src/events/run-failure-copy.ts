@@ -29,10 +29,15 @@ function wordsOf(args: {
         detail: `${subject} rejected the API key for ${account}. Update it in Settings → Providers, then retry.`,
       }
     case ERunFailureKind.Quota:
-      return {
-        title: `${account === FALLBACK_ACCOUNT ? subject : account} is out of credits`,
-        detail: `${subject} reports no remaining credits or quota for ${account}. Top up in Settings → Providers or switch model, then retry.`,
-      }
+      return failure.resetAt === undefined
+        ? {
+            title: `${account === FALLBACK_ACCOUNT ? subject : account} is out of credits`,
+            detail: `${subject} reports no remaining credits or quota for ${account}. Top up in Settings → Providers or switch model, then retry.`,
+          }
+        : {
+            title: `${account === FALLBACK_ACCOUNT ? subject : account} reached its usage limit`,
+            detail: `${subject} reports that ${account} has used up its plan's usage. It resets later; use another account or switch model to continue now, or retry after the reset.`,
+          }
     case ERunFailureKind.MissingCredential:
       return {
         title: `${provider} isn't connected`,

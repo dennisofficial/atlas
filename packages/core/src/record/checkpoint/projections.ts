@@ -84,6 +84,9 @@ export const repairHoldsResumeOfState = (state: HostState): boolean =>
   state.threadId !== undefined &&
   f08.repairHoldsResumeOfFold({ fold: state.repair, mainThreadId: state.threadId as ThreadId })
 
+export const failedRunHoldsResumeOfState = (state: HostState): boolean =>
+  f08.failedRunHoldsResumeOfFold(state.repair)
+
 export const unfinishedCommandIdsOfState = (state: HostState): readonly number[] =>
   f11.unfinishedCommandIdsOfFold(state.commands)
 

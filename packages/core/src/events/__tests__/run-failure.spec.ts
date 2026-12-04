@@ -190,6 +190,32 @@ describe('runFailureCopy', () => {
     expect(remediesOf(kind)).toEqual(remedies)
   })
 
+  it('says a quota failure with a reset time is a usage limit, not missing credits', () => {
+    const copy = runFailureCopy({
+      failure: {
+        kind: ERunFailureKind.Quota,
+        message: '429',
+        resetAt: '2025-12-01T02:00:00.000Z',
+      },
+      providerLabel: 'Anthropic',
+      accountLabel: 'work',
+    })
+    expect(copy.title).toBe('work reached its usage limit')
+    expect(copy.detail).toContain("has used up its plan's usage")
+    expect(copy.detail).not.toContain('credits')
+    expect(copy.remedies).toEqual(remediesOf(ERunFailureKind.Quota))
+  })
+
+  it('keeps the credits wording for a quota failure with no reset time', () => {
+    const copy = runFailureCopy({
+      failure: failure(ERunFailureKind.Quota),
+      providerLabel: 'OpenAI',
+      accountLabel: 'work',
+    })
+    expect(copy.title).toBe('work is out of credits')
+    expect(copy.detail).toContain('no remaining credits')
+  })
+
   it('says the request was too large rather than that the conversation is too long', () => {
     const copy = runFailureCopy({ failure: failure(ERunFailureKind.RequestTooLarge) })
 

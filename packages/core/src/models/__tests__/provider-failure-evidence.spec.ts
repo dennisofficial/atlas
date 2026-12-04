@@ -177,9 +177,28 @@ describe('trusting an SDK retryable flag', () => {
 })
 
 describe('reset and retry hints', () => {
-  it('never produces resetAt, even for hard quota and when evidence supplies one', () => {
-    expect(anthropicMonthly().resetAt).toBeUndefined()
-    expect(anthropicMonthly({ resetAt: '2026-11-01T00:00:00.000Z' })).not.toHaveProperty('resetAt')
+  it('keeps a supplied resetAt once it is a valid instant', () => {
+    expect(anthropicMonthly()).not.toHaveProperty('resetAt')
+    expect(anthropicMonthly({ resetAt: '2026-11-01T00:00:00.000Z' }).resetAt).toBe(
+      '2026-11-01T00:00:00.000Z',
+    )
+    expect(anthropicMonthly({ resetAt: 'later' })).not.toHaveProperty('resetAt')
+  })
+
+  it('reads a usage limit as quota and keeps its reset time', () => {
+    expect(
+      classify({
+        statusCode: 429,
+        usageLimitReached: true,
+        authorizationDelivered: true,
+        resetAt: '2025-12-01T02:00:00.000Z',
+      }),
+    ).toMatchObject({
+      kind: Kind.Quota,
+      scope: Credential,
+      retry: Never,
+      resetAt: '2025-12-01T02:00:00.000Z',
+    })
   })
 
   it('does not scrape a date out of provider prose', () => {

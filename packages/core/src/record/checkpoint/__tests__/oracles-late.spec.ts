@@ -4,6 +4,7 @@ import { toThreadId } from '../../../events/ids'
 import type { Event } from '../../../events/envelope'
 import { projectWaiting } from '../../../model-recovery/waiting-projector'
 import { credentialRepairOf } from '../../../repair/repair-episode'
+import { failedRunHoldsResume } from '../../../repair/repair-resume'
 import { stepStatusFacts, initialStatusFacts } from '../../views/status-facts'
 import { foldableEvents } from '../../visibility'
 import { unfinishedCommandIdsOf } from '../../command-entries'
@@ -17,6 +18,7 @@ import * as f14 from '../folds/f14-waits'
 import { answeredCallIdsOf, firstPostedMessageOf, spawnedChildrenOf } from '../oracles'
 import {
   crewChildrenOf,
+  failedRunHoldsResumeOfState,
   repairHoldsResumeOfState,
   unfinishedCommandIdsOfState,
   owedStopScopesOfState,
@@ -56,6 +58,9 @@ describe('each late fold equals its batch oracle', () => {
       )
       expect(repairHoldsResumeOfState(state)).toBe(
         credentialRepairOf({ mainThreadId: THREAD, events: cached })?.main === true,
+      )
+      expect(failedRunHoldsResumeOfState(state)).toBe(
+        failedRunHoldsResume({ mainThreadId: THREAD, events: cached }),
       )
     })
   })

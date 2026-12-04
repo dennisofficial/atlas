@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 
-import { MAX_START_ATTEMPTS } from '@dltech/atlas-core'
-
 import { flushUntil, makeRig, seedSession, SESSION, type HolderRig } from './holder-rig'
 
 const answered = async (rig: HolderRig): Promise<boolean> =>
@@ -71,7 +69,7 @@ describe('SessionHolder settles the lease on every exit', () => {
     expect(recovered).toBe(true)
   }, 20_000)
 
-  it('a session that keeps faulting backs off and is quarantined', async () => {
+  it('a session whose run keeps faulting starts no second turn', async () => {
     const rig = await makeRig({
       model: () =>
         ({
@@ -86,16 +84,23 @@ describe('SessionHolder settles the lease on every exit', () => {
     await rig.post('first')
     await rig.wake()
 
-    expect(await tickUntil(rig, () => quarantined(rig))).toBe(true)
+    expect(
+      await flushUntil({
+        check: async () => (await rig.events()).some((event) => event.type === 'run-failed'),
+        clock: rig.clock,
+        advanceMs: 30_000,
+        attempts: 200,
+      }),
+    ).toBe(true)
     await rig.flush()
-    expect(rig.runtimes.length).toBe(MAX_START_ATTEMPTS)
-    expect(await rig.plane.currentLease({ sessionId: SESSION })).toMatchObject({
-      lease: { holderHostId: null, wantsHolder: false },
-    })
-    expect(rig.holder.heldIds()).toEqual([])
+    expect((await rig.events()).filter((event) => event.type === 'turn-started')).toHaveLength(1)
+    const runtimes = rig.runtimes.length
+
     rig.clock.advance(10 * 60_000)
     await rig.flush()
-    expect(rig.runtimes.length).toBe(MAX_START_ATTEMPTS)
+    expect(rig.runtimes.length).toBe(runtimes)
+    expect((await rig.events()).filter((event) => event.type === 'turn-started')).toHaveLength(1)
+    expect(await quarantined(rig)).toBe(false)
   }, 30_000)
 
   it('an idle release whose runtime.release throws is retried until the lease is revoked (F29a)', async () => {

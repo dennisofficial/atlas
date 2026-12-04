@@ -42,6 +42,9 @@ const finishFailed = async (rig: HolderRig): Promise<boolean> =>
     (event) => event.type === 'run-failed' && event.failure.kind === ERunFailureKind.FinishFault,
   )
 
+const brokenFailed = async (rig: HolderRig): Promise<boolean> =>
+  (await eventsOf(rig)).some((event) => event.type === 'run-failed')
+
 const retryOf = async (rig: HolderRig, payload: string) => {
   const { inboxId } = await rig.plane.post({ sessionId: SESSION, kind: 'retry', payload })
   await rig.wake()
@@ -167,17 +170,29 @@ describe('a retry after a turn failed on a credential', () => {
     expect(events.filter((event) => event.type === 'resume-marked')).toHaveLength(1)
   })
 
-  it('keeps the ordinary resume a failure that has no repair', async () => {
+  it('keeps the ordinary resume for a retry when the failure has no repair', async () => {
     const model = new ScriptedModel([
       { calls: [{ callId: CALL_ID, name: 'bash', input: { command: 'echo run >> runs' } }] },
       { throws: new Error('the request was malformed') },
-      { text: 'resumed without a retry' },
+      { text: 'resumed after the retry' },
     ])
     const rig = await makeRig({ model: () => model, normalizeFailure: brokenFailure })
     await seedSession(rig)
     await rig.post('do the work')
     await rig.holder.start()
     await rig.wake()
+    expect(await flushUntil({ check: async () => await brokenFailed(rig), clock: rig.clock })).toBe(
+      true,
+    )
+    await rig.flush()
+    rig.clock.advance(60_000)
+    await rig.flush()
+
+    const held = await eventsOf(rig)
+    expect(held.filter((event) => event.type === 'assistant-said')).toEqual([])
+    expect(held.filter((event) => event.type === 'turn-started')).toHaveLength(1)
+
+    await retryOf(rig, '{}')
     expect(
       await flushUntil({
         check: async () => (await eventsOf(rig)).some((event) => event.type === 'assistant-said'),
@@ -189,12 +204,11 @@ describe('a retry after a turn failed on a credential', () => {
 
     const events = await eventsOf(rig)
     expect(events.filter((event) => event.type === 'assistant-said')).toMatchObject([
-      { parts: [{ type: 'text', text: 'resumed without a retry' }] },
+      { parts: [{ type: 'text', text: 'resumed after the retry' }] },
     ])
     expect(
       events.filter((event) => event.type === 'tool-dispatched' && event.callId === CALL_ID),
     ).toHaveLength(1)
-    expect(events.filter((event) => event.type === 'input-consumed')).toEqual([])
   })
 
   it('never turns the retry into a user message', async () => {

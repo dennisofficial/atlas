@@ -18,9 +18,13 @@ import {
   foldHostState,
   initialHostState,
   initialLoopState,
+  loopStateOf,
   unfinishedCommandIdsOfState,
+  ERunFailureKind,
+  ETurnCause,
   toRunId,
   toThreadId,
+  type Event,
   type InboxEntry,
   type RecordEventBody,
   type RecordEvent,
@@ -73,17 +77,26 @@ const entry = (params: { inboxId: number; kind: string }): InboxEntry => ({
   senderSessionId: null,
 })
 
-const preparedRecord = (events: readonly RecordEvent[]): SessionRecord =>
+const preparedRecord = (args: {
+  events: readonly RecordEvent[]
+  resumable?: boolean | undefined
+}): SessionRecord =>
   ({
     eventCache: () => ({
       threadId: () => THREAD,
       bookkeeping: () => ({ workspace: () => ({ prepared: true, failure: undefined }) }),
-      loopState: () => initialLoopState(),
-      windowEvents: () => [...events],
+      loopState: () =>
+        args.resumable === true
+          ? loopStateOf({ events: [...args.events] as unknown as Event[] })
+          : initialLoopState(),
+      windowEvents: () => [...args.events],
       hostState: () =>
-        foldHostState({ state: { ...initialHostState, threadId: THREAD }, events: [...events] }),
-      loopEventsAfter: () => [...events],
-      visibleLoopEvents: () => [...events],
+        foldHostState({
+          state: { ...initialHostState, threadId: THREAD },
+          events: [...args.events],
+        }),
+      loopEventsAfter: () => [...args.events],
+      visibleLoopEvents: () => [...args.events],
     }),
   }) as unknown as SessionRecord
 
@@ -96,6 +109,7 @@ const needsHolder = (params: {
   events?: readonly RecordEvent[]
   childEvents?: readonly RecordEvent[]
   parked?: boolean | undefined
+  resumable?: boolean | undefined
   holdUntil?: string | undefined
 }): Promise<boolean> => {
   const deps = {
@@ -126,7 +140,10 @@ const needsHolder = (params: {
   } as unknown as HeldSessionDeps
   return drainNeedsHolder({
     deps,
-    record: preparedRecord(params.events ?? []),
+    record: preparedRecord({
+      events: params.events ?? [],
+      resumable: params.resumable === true,
+    }),
     turnRunning: false,
   })
 }
@@ -165,6 +182,46 @@ describe('drainNeedsHolder over a held lease', () => {
     expect(
       await needsHolder({ entries: [], knowsPing: true, holdUntil: '2026-11-12T02:00:00.000Z' }),
     ).toBe(false)
+  })
+})
+
+describe('drainNeedsHolder after a run failed', () => {
+  const failedRun = (): RecordEvent[] =>
+    eventsOf([
+      { type: 'turn-started', turnId: 'turn-1', cause: ETurnCause.Input },
+      { type: 'user-said', text: 'go', inboxId: 1 },
+      {
+        type: 'run-failed',
+        failure: { kind: ERunFailureKind.RateLimited, message: 'usage limit reached' },
+      },
+    ])
+
+  it('hands the holder back for a thread whose run failed', async () => {
+    expect(
+      await needsHolder({ entries: [], knowsPing: true, events: failedRun(), resumable: true }),
+    ).toBe(false)
+  })
+
+  it('wants the holder for a retry of the failed run', async () => {
+    expect(
+      await needsHolder({
+        entries: [entry({ inboxId: 2, kind: 'retry' })],
+        knowsPing: true,
+        events: failedRun(),
+        resumable: true,
+      }),
+    ).toBe(true)
+  })
+
+  it('wants the holder for a message that arrives after the failure', async () => {
+    expect(
+      await needsHolder({
+        entries: [entry({ inboxId: 2, kind: 'message' })],
+        knowsPing: true,
+        events: failedRun(),
+        resumable: true,
+      }),
+    ).toBe(true)
   })
 })
 
@@ -346,7 +403,11 @@ describe('drainNeedsHolder over the children a takeover left open', () => {
       commandHandlers: new Map(),
     } as unknown as HeldSessionDeps
     expect(
-      await drainNeedsHolder({ deps, record: preparedRecord(events), turnRunning: false }),
+      await drainNeedsHolder({
+        deps,
+        record: preparedRecord({ events: events }),
+        turnRunning: false,
+      }),
     ).toBe(true)
   })
 })
@@ -398,7 +459,7 @@ const needsHolderOverEndedChild = (params: {
   } as unknown as HeldSessionDeps
   return drainNeedsHolder({
     deps,
-    record: preparedRecord(eventsOf([spawnedChild(), endedChild()])),
+    record: preparedRecord({ events: eventsOf([spawnedChild(), endedChild()]) }),
     turnRunning: false,
   })
 }

@@ -84,6 +84,7 @@ export type ProviderFailureEvidence = {
   message: string
   retryAt?: string | undefined
   resetAt?: string | undefined
+  usageLimitReached?: boolean | undefined
   sdkRetryable?: boolean | undefined
   transport?: boolean | undefined
   stalled?: boolean | undefined
@@ -176,6 +177,7 @@ function verdictOf(args: {
   if (evidence.delivery === true || saysMissingAuthHeader(evidence.providerMessage)) return DELIVERY
 
   const quotaEvidence =
+    evidence.usageLimitReached === true ||
     named(QUOTA_IDENTIFIERS) ||
     isMonthlySpendLimit({
       providerId: evidence.providerId,
@@ -235,6 +237,7 @@ export function classifyProviderFailure(args: {
   const providerCode = normalizedIdentifier(evidence.providerCode)
   const providerType = normalizedIdentifier(evidence.providerType)
   const retryAt = validInstantOf(evidence.retryAt)
+  const resetAt = validInstantOf(evidence.resetAt)
 
   return {
     ...verdictOf({
@@ -250,5 +253,6 @@ export function classifyProviderFailure(args: {
     ...(evidence.modelId === undefined ? {} : { modelId: evidence.modelId }),
     ...(evidence.accountId === undefined ? {} : { accountId: evidence.accountId }),
     ...(retryAt === undefined ? {} : { retryAt }),
+    ...(resetAt === undefined ? {} : { resetAt }),
   }
 }
