@@ -8,7 +8,15 @@ import {
 } from '@dltech/atlas-core'
 import { z } from 'zod'
 
-import { contentWithoutPictureData, renderCall } from './render'
+import type { ResultSaver } from './full-result'
+import {
+  cappedOf,
+  contentWithoutPictureData,
+  fileTextOf,
+  isOverLimit,
+  previewOf,
+  renderCall,
+} from './render'
 import {
   McpUnauthorizedError,
   McpUnavailableError,
@@ -26,6 +34,7 @@ export type McpToolCaller = {
     input: unknown
     signal?: AbortSignal | undefined
   }): Promise<McpCallResult>
+  save?: ResultSaver | undefined
 }
 
 const effectOf = (info: McpToolInfo): EToolEffect => {
@@ -87,9 +96,18 @@ export class McpBridgeTool extends ToolDefinition {
     }
 
     const rendered = renderCall(result)
-    if (result.isError === true) return { ok: false, reason: rendered.text }
+    if (result.isError === true) return { ok: false, reason: cappedOf(rendered.text) }
 
-    const parts: readonly ModelPart[] = rendered.parts
+    const modelText = await this.modelTextOf({
+      caller,
+      result,
+      text: rendered.text,
+      name: `${this.server}-${this.tool}-${args.idempotencyKey}`,
+      signal: args.signal,
+    })
+    const parts: readonly ModelPart[] = rendered.parts.map((part) =>
+      part.type === 'text' ? { ...part, text: modelText } : part,
+    )
     return {
       ok: true,
       output: {
@@ -99,8 +117,25 @@ export class McpBridgeTool extends ToolDefinition {
           ? { structuredContent: result.structuredContent }
           : { content: contentWithoutPictureData(result.content) }),
       },
-      modelText: rendered.text,
+      modelText,
       ...(parts.length > 0 ? { modelParts: parts } : {}),
     }
+  }
+
+  private async modelTextOf(args: {
+    caller: McpToolCaller
+    result: McpCallResult
+    text: string
+    name: string
+    signal: AbortSignal
+  }): Promise<string> {
+    if (!isOverLimit(args.text)) return args.text
+    if (args.caller.save === undefined) return cappedOf(args.text)
+    const saved = await args.caller.save({
+      name: args.name,
+      text: fileTextOf(args.result),
+      signal: args.signal,
+    })
+    return previewOf({ text: args.text, saved })
   }
 }
