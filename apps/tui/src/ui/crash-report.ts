@@ -1,3 +1,5 @@
+import { clipText } from '@dltech/atlas-core'
+
 export type CrashFrame = {
   file: string
   line: number
@@ -37,9 +39,6 @@ export function isOwnFrame(frame: CrashFrame): boolean {
   return /\.(tsx?|jsx?|mts|cts)$/.test(frame.file)
 }
 
-const clipped = (args: { text: string; cells: number }): string =>
-  args.text.length <= args.cells ? args.text : `${args.text.slice(0, args.cells - 1)}…`
-
 export function codeFrame(args: {
   source: string
   line: number
@@ -59,11 +58,11 @@ export function codeFrame(args: {
     const number = String(at).padStart(gutter, ' ')
     const head = `${INDENT}${focused ? FOCUS_MARKER : ' '} ${number}${GUTTER_SEPARATOR}`
     const text = (lines[at - 1] ?? '').replace(/\t/g, '  ')
-    rendered.push(clipped({ text: `${head}${text}`, cells: args.cells }))
+    rendered.push(clipText({ text: `${head}${text}`, limit: args.cells }))
 
     if (!focused) continue
     const caret = `${' '.repeat(head.length + Math.max(0, args.column - 1))}^`
-    rendered.push(clipped({ text: caret, cells: args.cells }))
+    rendered.push(clipText({ text: caret, limit: args.cells }))
   }
 
   return rendered

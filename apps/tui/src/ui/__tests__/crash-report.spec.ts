@@ -65,6 +65,14 @@ describe('codeFrame', () => {
 
     expect(wide.every((line) => line.length <= 40)).toBe(true)
   })
+
+  it('keeps a line that fills the width and clips one cell more with an ellipsis', () => {
+    const fits = codeFrame({ source: `${'x'.repeat(30)}\n`, line: 1, column: 1, cells: 40 })
+    const over = codeFrame({ source: `${'x'.repeat(31)}\n`, line: 1, column: 1, cells: 40 })
+
+    expect(fits[0]).toBe(`    › 1 │ ${'x'.repeat(30)}`)
+    expect(over[0]).toBe(`    › 1 │ ${'x'.repeat(29)}…`)
+  })
 })
 
 describe('annotateCrashStack', () => {

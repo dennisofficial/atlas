@@ -65,6 +65,16 @@ describe('previewPortsOf', () => {
     expect(port?.label.endsWith('…')).toBe(true)
   })
 
+  test.each([
+    ['x'.repeat(28), 'x'.repeat(28)],
+    ['x'.repeat(29), `${'x'.repeat(27)}…`],
+  ])('labels a %p description as %p', (description, label) => {
+    const [port] = previewPortsOf(
+      roster({ services: [service({ description, exposure: exposure(8080) })] }),
+    )
+    expect(port?.label).toBe(label)
+  })
+
   test('one entry per port: a live process beats a stopped one, then the newest wins', () => {
     const ports = previewPortsOf(
       roster({

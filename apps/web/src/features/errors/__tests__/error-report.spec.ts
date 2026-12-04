@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 
 import { CloudApiError } from '@/lib/cloud-api'
 
-import { detailsTextOf, errorReportOf, newReferenceId, summaryOf, truncate } from '../error-report'
+import { detailsTextOf, errorReportOf, newReferenceId, summaryOf } from '../error-report'
 
 describe('summaryOf', () => {
   it('names the error and its message', () => {
@@ -13,12 +13,9 @@ describe('summaryOf', () => {
     expect(summaryOf(new Error(''))).toBe('Error: (no message)')
   })
 
-  it('truncates a long message', () => {
-    expect(truncate('a'.repeat(10), 4)).toBe('aaa…')
-  })
-
-  it('keeps a message that fits', () => {
-    expect(truncate('boom', 4)).toBe('boom')
+  it('keeps a 240-character summary and clips a 241-character one', () => {
+    expect(summaryOf(new Error('a'.repeat(233)))).toBe(`Error: ${'a'.repeat(233)}`)
+    expect(summaryOf(new Error('a'.repeat(234)))).toBe(`Error: ${'a'.repeat(232)}…`)
   })
 })
 

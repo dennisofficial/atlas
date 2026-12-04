@@ -1,4 +1,5 @@
 import {
+  clipText,
   normalizedPrRepo,
   ECheckOutcome,
   FAILED_CHECK_ANNOTATION_LIMIT,
@@ -25,11 +26,6 @@ export type FetchAnnotations = (args: {
 
 const GENERIC_EXIT = /^Process completed with exit code \d+\.?$/
 
-const clipped = (message: string): string =>
-  message.length <= FAILED_CHECK_ANNOTATION_MESSAGE_LIMIT
-    ? message
-    : `${message.slice(0, FAILED_CHECK_ANNOTATION_MESSAGE_LIMIT - 1)}…`
-
 export function failureAnnotationsOf(
   raw: readonly RawCheckAnnotation[],
 ): GithubPrCheckAnnotation[] {
@@ -40,7 +36,7 @@ export function failureAnnotationsOf(
     if (message === '' || GENERIC_EXIT.test(message)) continue
     const title = annotation.title?.trim() ?? ''
     kept.push({
-      message: clipped(message),
+      message: clipText({ text: message, limit: FAILED_CHECK_ANNOTATION_MESSAGE_LIMIT }),
       ...(annotation.path ? { path: annotation.path } : {}),
       ...(annotation.path && annotation.start_line ? { line: annotation.start_line } : {}),
       ...(title === '' ? {} : { title }),

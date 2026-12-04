@@ -39,6 +39,18 @@ describe('failureAnnotationsOf', () => {
     expect(kept[0]?.message.endsWith('…')).toBe(true)
   })
 
+  it('keeps a 300-character message and clips a 301-character one', () => {
+    const kept = failureAnnotationsOf([
+      failure({ message: 'a'.repeat(300) }),
+      failure({ message: 'b'.repeat(301) }),
+    ])
+
+    expect(kept.map((annotation) => annotation.message)).toEqual([
+      'a'.repeat(300),
+      `${'b'.repeat(299)}…`,
+    ])
+  })
+
   it('omits the line when the annotation has no path', () => {
     expect(failureAnnotationsOf([failure({ start_line: 4, message: 'boom' })])).toEqual([
       { message: 'boom' },

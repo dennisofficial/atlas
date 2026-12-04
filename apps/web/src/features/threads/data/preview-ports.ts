@@ -1,3 +1,4 @@
+import { clipText } from '@dltech/atlas-core'
 import { EPreviewStatus, type PreviewPort } from '@dltech/atlas-ui/ai/preview-browser'
 import { EServiceStatus, type RosterWire, type ServiceSnapshotWire } from '@dltech/atlas-wire/web'
 
@@ -7,10 +8,8 @@ type Candidate = { port: PreviewPort; startedAt: string }
 
 export const previewIdOf = (serviceId: string): string => `service:${serviceId}`
 
-const labelOf = (args: { description: string; command: string }): string => {
-  const text = args.description.trim() || args.command.trim()
-  return text.length > MAX_LABEL ? `${text.slice(0, MAX_LABEL - 1)}…` : text
-}
+const labelOf = (args: { description: string; command: string }): string =>
+  clipText({ text: args.description.trim() || args.command.trim(), limit: MAX_LABEL })
 
 const statusOf = (running: boolean): EPreviewStatus =>
   running ? EPreviewStatus.Live : EPreviewStatus.Stopped

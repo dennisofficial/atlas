@@ -1,7 +1,7 @@
 import { pluginViewOf } from '@dltech/atlas-client/stream'
 import type { ClientSlot } from '@dltech/atlas-plugin-sdk'
 
-import { EServiceStatus } from '@dltech/atlas-core'
+import { clipText, EServiceStatus } from '@dltech/atlas-core'
 
 import { SERVICES_VIEW, serviceLabelOf, servicesViewSchema, type ServiceRow } from '../core'
 
@@ -32,10 +32,8 @@ export type PreviewItem = {
 
 const MAX_LABEL = 28
 
-const labelOf = (row: ServiceRow): string => {
-  const text = serviceLabelOf(row)
-  return text.length > MAX_LABEL ? `${text.slice(0, MAX_LABEL - 1)}…` : text
-}
+const labelOf = (row: ServiceRow): string =>
+  clipText({ text: serviceLabelOf(row), limit: MAX_LABEL })
 
 type Candidate = { item: PreviewItem; changedAt: string }
 
