@@ -105,6 +105,7 @@ import {
   queuedThreadIdsIn,
   readCheckpointRowsIn,
   readThreadSummariesIn,
+  sweepStaleCheckpointsIn,
   upsertCheckpointIn,
 } from './postgres-checkpoints'
 import { writeLeaseIn } from './postgres-leases'
@@ -713,6 +714,12 @@ export class PostgresTx implements ControlTx {
 
   async pruneCheckpoints(params: Parameters<ControlTx['pruneCheckpoints']>[0]): Promise<void> {
     await pruneCheckpointsIn({ tx: this.tx, ...params })
+  }
+
+  async sweepStaleCheckpoints(
+    params: Parameters<ControlTx['sweepStaleCheckpoints']>[0],
+  ): Promise<void> {
+    await sweepStaleCheckpointsIn({ tx: this.tx, ...params })
   }
 
   async readThreadSummaries(params: Parameters<ControlTx['readThreadSummaries']>[0]) {

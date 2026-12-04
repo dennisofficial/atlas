@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { chainHash, digestOf } from '@dltech/atlas-core'
+import { chainHash, digestOf, toThreadId } from '@dltech/atlas-core'
 import { countQueries, useTestDatabase } from '@dltech/atlas-db/testing'
 
 import { ControlPlane } from '../src/control-plane'
@@ -28,15 +28,21 @@ const sealed = async () => {
   return { plane, epoch: lease.epoch, events }
 }
 
-const rowOf = (args: { events: ReturnType<typeof mint>; epoch: number; atSeq: number }) => {
+const rowOf = (args: {
+  events: ReturnType<typeof mint>
+  epoch: number
+  atSeq: number
+  threadId?: string
+  foldVersion?: string
+}) => {
   const state = JSON.stringify({ at: args.atSeq })
   const event = args.events[args.atSeq - 1]
   if (event === undefined) throw new Error('no such event')
   return {
-    threadId: THREAD,
+    threadId: args.threadId ?? THREAD,
     atSeq: args.atSeq,
     headHash: chainHash(event),
-    foldVersion: '1',
+    foldVersion: args.foldVersion ?? '1',
     digest: digestOf(state),
     state,
     stateBytes: state.length,
@@ -46,6 +52,22 @@ const rowOf = (args: { events: ReturnType<typeof mint>; epoch: number; atSeq: nu
     epoch: args.epoch,
   }
 }
+
+const childWithEvents = async (args: { plane: ControlPlane; epoch: number }) => {
+  const threadId = toThreadId('thread-child')
+  await args.plane.createThread({ threadId, sessionId: SESSION })
+  const head = await args.plane.head({ threadId })
+  const events = mint({ bodies: [said('c0')], epoch: args.epoch, from: head, threadId })
+  const outcome = await args.plane.append({ threadId, epoch: args.epoch, events })
+  if (!outcome.ok) throw new Error('append refused')
+  return { threadId, events }
+}
+
+const rowsOf = async (args: {
+  plane: ControlPlane
+  threadId: string
+  foldVersion: string
+}): Promise<number[]> => (await args.plane.readCheckpoints(args)).rows.map((row) => row.atSeq)
 
 describe('thread checkpoints (postgres)', () => {
   it('cascades the rows with their thread, as the event rows do', async () => {
@@ -63,6 +85,46 @@ describe('thread checkpoints (postgres)', () => {
     const statements = counter.stop()
     expect(read.rows.map((row) => row.atSeq)).toEqual([10, 8, 6])
     expect(statements.length).toBeLessThanOrEqual(8)
+  })
+
+  it('sweeps the aged rows of a fold version no thread writes any more', async () => {
+    const { plane, epoch, events } = await sealed()
+    const child = await childWithEvents({ plane, epoch })
+    await plane.writeCheckpoint(rowOf({ events, epoch, atSeq: 6, foldVersion: 'a'.repeat(64) }))
+    await testDb().pool.query(
+      `UPDATE "public"."ThreadCheckpoint" SET "createdAt" = now() - interval '2 hours'
+        WHERE "threadId" = $1 AND "foldVersion" = $2`,
+      [THREAD, 'a'.repeat(64)],
+    )
+    await plane.writeCheckpoint(
+      rowOf({
+        events: child.events,
+        epoch,
+        atSeq: 1,
+        threadId: child.threadId,
+        foldVersion: 'b'.repeat(64),
+      }),
+    )
+    expect(await rowsOf({ plane, threadId: THREAD, foldVersion: 'a'.repeat(64) })).toEqual([])
+    expect(await rowsOf({ plane, threadId: child.threadId, foldVersion: 'b'.repeat(64) })).toEqual([
+      1,
+    ])
+  })
+
+  it('keeps a stale-version row younger than the sweep age', async () => {
+    const { plane, epoch, events } = await sealed()
+    const child = await childWithEvents({ plane, epoch })
+    await plane.writeCheckpoint(rowOf({ events, epoch, atSeq: 5, foldVersion: 'a'.repeat(64) }))
+    await plane.writeCheckpoint(
+      rowOf({
+        events: child.events,
+        epoch,
+        atSeq: 1,
+        threadId: child.threadId,
+        foldVersion: 'b'.repeat(64),
+      }),
+    )
+    expect(await rowsOf({ plane, threadId: THREAD, foldVersion: 'a'.repeat(64) })).toEqual([5])
   })
 
   it('answers a summary of many threads in one statement', async () => {

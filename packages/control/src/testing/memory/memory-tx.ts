@@ -131,7 +131,6 @@ import { resolveSessionModelIn, setSessionModelIn } from './memory-session-model
 import { MemoryTxViews } from './memory-tx-views'
 
 export class MemoryTx extends MemoryTxViews implements ControlTx {
-  private readonly clock: () => string
   private readonly presentHosts: ReadonlySet<number>
   private readonly pending: SessionChange[]
 
@@ -141,8 +140,7 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
     presentHosts: ReadonlySet<number>
     pending: SessionChange[]
   }) {
-    super(params.state)
-    this.clock = params.clock
+    super(params.state, params.clock)
     this.presentHosts = params.presentHosts
     this.pending = params.pending
   }
