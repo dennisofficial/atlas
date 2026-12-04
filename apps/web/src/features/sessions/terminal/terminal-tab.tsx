@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useRef } from 'react'
 
+import type { TerminalReadOutput } from '@dltech/atlas-protocol'
 import { ETerminalConnection } from '@dltech/atlas-ui/ai/terminal-states'
 import type { TerminalScreenHandle, TerminalSize } from '@dltech/atlas-ui/ai/terminal-screen'
 
@@ -30,6 +31,7 @@ import {
   closeTab,
   cursorOf,
   isLiveTab,
+  outputSliceOf,
   renameTab,
   selectTab,
 } from './terminal-model'
@@ -61,7 +63,7 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
 
   const screens = useRef(new Map<string, TerminalScreenHandle>())
   const pending = useRef(new Map<string, PendingFrame[]>())
-  const replaying = useRef(new Set<string>())
+  const replayed = useRef(new Set<string>())
   const cwdMemory = useRef(new Map<string, string>())
 
   const cwd = useMemo(() => {
@@ -77,15 +79,22 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
 
   const write = useCallback(
     (frame: PendingFrame) => {
-      const cursor = cursorOf(store.cursors, frame.terminalId)
-      const skip = Math.max(0, cursor - frame.offset)
-      if (skip < frame.data.length) {
-        screens.current.get(frame.terminalId)?.write(frame.data.subarray(skip))
-      }
+      const visible = outputSliceOf({
+        offset: frame.offset,
+        data: frame.data,
+        cursor: cursorOf(store.cursors, frame.terminalId),
+      })
+      if (visible !== undefined) screens.current.get(frame.terminalId)?.write(visible)
       advanceCursor(store.cursors, frame.terminalId, frame.offset + frame.data.length)
     },
     [store],
   )
+
+  const buffer = useCallback((frame: PendingFrame) => {
+    const list = pending.current.get(frame.terminalId) ?? []
+    list.push(frame)
+    pending.current.set(frame.terminalId, list)
+  }, [])
 
   const cursorsNow = useCallback(
     () =>
@@ -101,15 +110,13 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
 
   const handleOutput = useCallback(
     (frame: PendingFrame) => {
-      if (replaying.current.has(frame.terminalId)) {
-        const list = pending.current.get(frame.terminalId) ?? []
-        list.push(frame)
-        pending.current.set(frame.terminalId, list)
+      if (!replayed.current.has(frame.terminalId)) {
+        buffer(frame)
         return
       }
       write(frame)
     },
-    [write],
+    [buffer, write],
   )
 
   const handleExit = useCallback(
@@ -158,6 +165,8 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
     (terminalId: string) => {
       store.update((state) => closeTab(state, terminalId))
       screens.current.delete(terminalId)
+      pending.current.delete(terminalId)
+      replayed.current.delete(terminalId)
       store.cursors.delete(terminalId)
       const active = transport.current
       if (active === undefined) return
@@ -187,26 +196,33 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
     else screens.current.set(terminalId, handle)
   }, [])
 
+  const finishReplay = useCallback(
+    (terminalId: string, result: TerminalReadOutput | undefined) => {
+      if (result !== undefined) {
+        const data = bytesOf(result.data)
+        if (data.length > 0) screens.current.get(terminalId)?.write(data)
+        advanceCursor(store.cursors, terminalId, result.offset + data.length)
+      }
+      replayed.current.add(terminalId)
+      const buffered = pending.current.get(terminalId) ?? []
+      pending.current.delete(terminalId)
+      for (const frame of buffered) write(frame)
+    },
+    [store, write],
+  )
+
   const handleScreenReady = useCallback(
     (terminalId: string) => {
       const active = transport.current
       if (active === undefined) return
-      replaying.current.add(terminalId)
+      replayed.current.delete(terminalId)
       store.cursors.delete(terminalId)
       void active.read(terminalId, 0).then(
-        (result) => {
-          replaying.current.delete(terminalId)
-          const data = bytesOf(result.data)
-          const screen = screens.current.get(terminalId)
-          if (data.length > 0) screen?.write(data)
-          advanceCursor(store.cursors, terminalId, result.offset + data.length)
-          for (const frame of pending.current.get(terminalId) ?? []) write(frame)
-          pending.current.delete(terminalId)
-        },
-        () => replaying.current.delete(terminalId),
+        (result) => finishReplay(terminalId, result),
+        () => finishReplay(terminalId, undefined),
       )
     },
-    [store, transport, write],
+    [finishReplay, store, transport],
   )
 
   const handleData = useCallback(

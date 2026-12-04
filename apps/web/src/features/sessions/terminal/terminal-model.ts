@@ -175,6 +175,15 @@ export const advanceCursor = (
   if (offset > cursorOf(cursors, terminalId)) cursors.set(terminalId, offset)
 }
 
+export const outputSliceOf = (args: {
+  offset: number
+  data: Uint8Array
+  cursor: number
+}): Uint8Array | undefined => {
+  const skip = Math.max(0, args.cursor - args.offset)
+  return skip < args.data.length ? args.data.subarray(skip) : undefined
+}
+
 export const tabLabelOf = (row: TerminalRow): string => `Terminal ${row.ordinal}`
 
 export const exitLabelOf = (row: TerminalRow): string => {

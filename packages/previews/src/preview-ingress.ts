@@ -53,9 +53,23 @@ export async function syncPreviewIngress(args: {
       previewTunnelId: args.previewTunnelId,
       tunnelId: args.tunnelId,
     })
+    await markUnsynced(args)
     await args.deps.cloudflare.putIngress({ tunnelId: args.tunnelId, rules })
     if (await markSynced({ ...args, rules })) return
   }
+}
+
+async function markUnsynced(args: {
+  deps: PreviewIngressDeps
+  podSessionId: string
+  previewTunnelId: string
+}): Promise<void> {
+  await args.deps.db.transaction(async (tx) => {
+    await lockPreviews({ tx, podSessionId: args.podSessionId })
+    await tx.orm.public.PreviewTunnel.where({ id: args.previewTunnelId }).updateAndCount({
+      syncedAt: null,
+    })
+  })
 }
 
 async function markSynced(args: {

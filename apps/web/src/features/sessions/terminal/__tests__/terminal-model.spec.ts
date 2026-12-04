@@ -14,6 +14,7 @@ import {
   canOpen,
   closeTab,
   cursorOf,
+  outputSliceOf,
   retryDelayMs,
   selectTab,
   tabStateOf,
@@ -84,6 +85,21 @@ describe('terminal model', () => {
     expect(cursorOf(cursors, 't1')).toBe(12)
     advanceCursor(cursors, 't1', 4)
     expect(cursorOf(cursors, 't1')).toBe(12)
+  })
+
+  it('slices a frame down to the bytes the cursor has not shown', () => {
+    const frame = (offset: number, text: string) => ({
+      offset,
+      data: new TextEncoder().encode(text),
+    })
+    const decode = (bytes: Uint8Array | undefined) =>
+      bytes === undefined ? undefined : new TextDecoder().decode(bytes)
+
+    expect(decode(outputSliceOf({ ...frame(0, 'hello'), cursor: 0 }))).toBe('hello')
+    expect(decode(outputSliceOf({ ...frame(0, 'hello'), cursor: 3 }))).toBe('lo')
+    expect(outputSliceOf({ ...frame(0, 'hello'), cursor: 5 })).toBeUndefined()
+    expect(outputSliceOf({ ...frame(0, 'hello'), cursor: 9 })).toBeUndefined()
+    expect(decode(outputSliceOf({ ...frame(5, 'world'), cursor: 2 }))).toBe('world')
   })
 
   it('marks a terminal ended with its exit code', () => {

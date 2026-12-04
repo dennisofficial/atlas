@@ -280,6 +280,47 @@ describe('preview reconciler', () => {
     expect(row?.syncedAt).toEqual(NOW)
   })
 
+  it('keeps the ingress unsynced when a later round fails, so the next pass repairs', async () => {
+    const tunnel = await seedTunnel({
+      podSessionId: 'pod-1',
+      tunnelId: 'tun-1',
+      sealed: 'enc:tok-1',
+      syncedAt: NOW,
+    })
+    await seedRoute({
+      previewTunnelId: tunnel.id,
+      port: 3000,
+      hostname: '3000-label00001.byatlas.dev',
+    })
+    cloudflare.putIngress.mockImplementationOnce(async () => {
+      await currentDb().db.orm.public.PreviewRoute.create({
+        previewTunnelId: tunnel.id,
+        port: 4000,
+        hostname: '4000-label00001.byatlas.dev',
+      })
+    })
+    cloudflare.putIngress.mockRejectedValueOnce(new Error('cf down'))
+
+    expect(await reconcilePreviewTunnel(deps(), { podSessionId: 'pod-1' })).toEqual({
+      kind: 'failed',
+      reason: 'cf down',
+    })
+
+    const stuck = await currentDb()
+      .db.orm.public.PreviewTunnel.where({ podSessionId: 'pod-1' })
+      .first()
+    expect(stuck?.syncedAt).toBeNull()
+    expect(await previewPodsNeedingWork(deps(), { limit: 10 })).toContain('pod-1')
+
+    expect(await reconcilePreviewTunnel(deps(), { podSessionId: 'pod-1' })).toEqual({
+      kind: 'synced',
+    })
+    const repaired = await currentDb()
+      .db.orm.public.PreviewTunnel.where({ podSessionId: 'pod-1' })
+      .first()
+    expect(repaired?.syncedAt).toEqual(NOW)
+  })
+
   it('recreates a tunnel deleted out of band and seals the new token', async () => {
     await seedTunnel({ podSessionId: 'pod-1', tunnelId: 'tun-gone', sealed: 'enc:old' })
     cloudflare.ensureTunnel.mockResolvedValueOnce({ id: 'tun-new', token: 'tok-new' })

@@ -136,6 +136,7 @@ export const endTerminalIn = async (
   const changed = await params.tx.orm.public.Terminal.where({
     sessionId: params.sessionId,
     terminalId: params.terminalId,
+    endedAt: null,
   }).updateAndCount({
     state: 'ended',
     endedReason: params.reason,
