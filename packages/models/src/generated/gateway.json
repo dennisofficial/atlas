@@ -6620,7 +6620,7 @@
     "cost": {
       "inputPerMillion": 1.4,
       "outputPerMillion": 4.4,
-      "cacheReadPerMillion": 0.14
+      "cacheReadPerMillion": 0.18
     },
     "effort": {
       "low": "low",

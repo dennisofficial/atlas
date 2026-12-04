@@ -1030,9 +1030,9 @@
     ],
     "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.13,
-      "outputPerMillion": 0.23,
-      "cacheReadPerMillion": 0.125
+      "inputPerMillion": 0.0458,
+      "outputPerMillion": 0.27,
+      "cacheReadPerMillion": 0.035
     },
     "effort": {
       "off": "none",
@@ -1081,9 +1081,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.89,
-      "outputPerMillion": 1.5069,
-      "cacheReadPerMillion": 0.2
+      "inputPerMillion": 0.75726,
+      "outputPerMillion": 1.5005,
+      "cacheReadPerMillion": 0.21
     },
     "effort": {
       "off": "none",
@@ -1105,9 +1105,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.2948,
+      "inputPerMillion": 0.1307,
       "outputPerMillion": 4.4,
-      "cacheReadPerMillion": 0.29
+      "cacheReadPerMillion": 0.13
     },
     "effort": {
       "off": "none",
@@ -1131,7 +1131,7 @@
     ],
     "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.0505,
+      "inputPerMillion": 0.0503,
       "outputPerMillion": 0.48,
       "cacheReadPerMillion": 0.018
     },
@@ -4561,7 +4561,7 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 0.07,
       "outputPerMillion": 0.5,
@@ -4590,7 +4590,7 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 943718,
+    "maxOutputTokens": 131072,
     "cost": {
       "inputPerMillion": 0,
       "outputPerMillion": 0
@@ -5142,9 +5142,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.12,
-      "outputPerMillion": 0.9,
-      "cacheReadPerMillion": 0.108
+      "inputPerMillion": 0.117,
+      "outputPerMillion": 0.875,
+      "cacheReadPerMillion": 0.105
     }
   },
   {
@@ -5415,6 +5415,33 @@
       "low": 1024,
       "medium": 2048,
       "high": 16384
+    }
+  },
+  {
+    "ref": {
+      "providerId": "openrouter",
+      "modelId": "qwen/qwen4-35b-a3b"
+    },
+    "label": "Qwen4 35B-A3B",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "maxOutputTokens": 65536,
+    "cost": {
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.36,
+      "cacheReadPerMillion": 0.003
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "xhigh": "xhigh"
     }
   },
   {
@@ -5713,7 +5740,7 @@
       "image",
       "video"
     ],
-    "maxOutputTokens": 64000,
+    "maxOutputTokens": 65536,
     "cost": {
       "inputPerMillion": 1,
       "outputPerMillion": 2.7,
@@ -6792,9 +6819,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.2948,
+      "inputPerMillion": 0.1307,
       "outputPerMillion": 4.4,
-      "cacheReadPerMillion": 0.29
+      "cacheReadPerMillion": 0.13
     },
     "effort": {
       "off": "none",
@@ -6815,9 +6842,9 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 384000,
+    "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.0456,
+      "inputPerMillion": 0.0458,
       "outputPerMillion": 0.27,
       "cacheReadPerMillion": 0.035
     },
