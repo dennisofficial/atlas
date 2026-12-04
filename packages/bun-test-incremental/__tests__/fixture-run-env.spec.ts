@@ -1,0 +1,55 @@
+import { describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { Fixture } from './fixture-support'
+
+setDefaultTimeout(60_000)
+
+const SPREAD_SPEC =
+  "import { expect, test } from 'bun:test'\ntest('spread', () => { expect(Object.keys({ ...process.env }).length).toBeGreaterThan(0) })\n"
+
+describe('incremental pass cache env inputs', () => {
+  test('an env var a later preload sets per run does not invalidate a cached pass', () => {
+    const fixture = new Fixture({
+      'setup.ts': 'process.env.FX_RUN_DB = `db_${process.pid}`\n',
+      '__tests__/db.spec.ts':
+        "import { expect, test } from 'bun:test'\ntest('db', () => { expect(process.env.FX_RUN_DB).toStartWith('db_') })\n",
+    })
+    const preload = ['--preload', './setup.ts']
+    expect(fixture.run('1', preload).recorded).toBe(1)
+    expect(fixture.run('1', preload).executed).toEqual([])
+  })
+
+  test('the runner image version is not an input of a spec that enumerates env', () => {
+    const fixture = new Fixture({ '__tests__/spread.spec.ts': SPREAD_SPEC })
+    fixture.run('1', [], { ImageVersion: '20261116.202' })
+    expect(fixture.run('1', [], { ImageVersion: '20261122.9' }).executed).toEqual([])
+  })
+
+  test('an env rerun names the variable that appeared since the pass', () => {
+    const fixture = new Fixture({ '__tests__/spread.spec.ts': SPREAD_SPEC })
+    fixture.run('1')
+    const plan = fixture.run('plan', [], { FX_RUNNER_ONLY: '1' })
+    expect(plan.output).toContain('changed: env (now set: FX_RUNNER_ONLY)')
+  })
+
+  test('an env rerun names the read variable whose value changed, not the value', () => {
+    const fixture = new Fixture({
+      '__tests__/read.spec.ts':
+        "import { expect, test } from 'bun:test'\ntest('read', () => { expect(process.env.FX_MODE).toBeDefined() })\n",
+    })
+    fixture.run('1', [], { FX_MODE: 'first-mode' })
+    const plan = fixture.run('plan', [], { FX_MODE: 'second-mode' })
+    expect(plan.output).toContain('changed: env (value changed: FX_MODE)')
+    expect(plan.output).not.toContain('second-mode')
+  })
+
+  test('an env var a spec sets after reading it does not invalidate its own cached pass', () => {
+    const fixture = new Fixture({
+      '__tests__/mutate.spec.ts':
+        "import { expect, test } from 'bun:test'\ntest('mutate', () => {\n  expect(typeof (process.env.FX_COUNTER ?? '')).toBe('string')\n  process.env.FX_COUNTER = String(Math.random())\n})\n",
+    })
+    expect(fixture.run('1').recorded).toBe(1)
+    const warm = fixture.run('1')
+    expect(warm.executed).toEqual([])
+    expect(warm.reused).toBe(1)
+  })
+})

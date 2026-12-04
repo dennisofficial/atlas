@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ENV_NAMES_MARKER, envDigest, Hasher, setEnvNames } from '../src/fingerprint'
+import { ENV_NAMES_MARKER, envDigest, envValueTags, Hasher, setEnvNames } from '../src/fingerprint'
 
 const root = mkdtempSync(join(tmpdir(), 'bun-test-incremental-fingerprint-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -84,5 +84,21 @@ describe('envDigest', () => {
     const azureRunner = { A: '1', SGX_AESM_ADDR: '1' }
     expect(envDigest(keys, azureRunner)).toBe(envDigest(keys, awsRunner))
     expect(setEnvNames(keys, azureRunner)).toEqual(['A'])
+  })
+})
+
+describe('envValueTags', () => {
+  test('tags each set variable the test read with two hex digits, never the value', () => {
+    const tags = envValueTags(['TOKEN', 'UNSET', ENV_NAMES_MARKER], {
+      TOKEN: 'hunter2',
+      OTHER: 'x',
+    })
+    expect(Object.keys(tags)).toEqual(['TOKEN'])
+    expect(tags.TOKEN).toMatch(/^[0-9a-f]{2}$/)
+    expect(JSON.stringify(tags)).not.toContain('hunter2')
+  })
+
+  test('a changed value moves its tag', () => {
+    expect(envValueTags(['A'], { A: '1' }).A).not.toBe(envValueTags(['A'], { A: '2' }).A)
   })
 })

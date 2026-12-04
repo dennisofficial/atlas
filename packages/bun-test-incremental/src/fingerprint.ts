@@ -148,8 +148,8 @@ export class Hasher {
 }
 
 /**
- * One digest over the named variables, so no per-variable hash of a secret is
- * stored. With ENV_NAMES_MARKER among the keys it also covers the sorted set of
+ * One digest over the named variables, so no full per-variable hash of a secret
+ * is stored. With ENV_NAMES_MARKER among the keys it also covers the sorted set of
  * variable names present (minus session-only ones), for tests that enumerate
  * process.env.
  */
@@ -178,6 +178,33 @@ export function setEnvNames(keys: readonly string[], env: NodeJS.ProcessEnv) {
   return candidates.filter((name) => name !== ENV_NAMES_MARKER && env[name] !== undefined).sort()
 }
 
+const VALUE_TAG_LENGTH = 2
+
+const valueTag = (value: string) => sha256(value, VALUE_TAG_LENGTH)
+
+/** An 8-bit tag per set variable: it names a changed variable and cannot recover a secret. */
+export function envValueTags(keys: readonly string[], env: NodeJS.ProcessEnv) {
+  const tags: Record<string, string> = {}
+  for (const name of [...new Set(keys)].sort()) {
+    const value = env[name]
+    if (value !== undefined) tags[name] = valueTag(value)
+  }
+  return tags
+}
+
+function changedValueNames(params: {
+  tagsBefore: Readonly<Record<string, string>>
+  env: NodeJS.ProcessEnv
+}) {
+  return Object.entries(params.tagsBefore)
+    .filter(([name, tag]) => {
+      const value = params.env[name]
+      return value !== undefined && valueTag(value) !== tag
+    })
+    .map(([name]) => name)
+    .sort()
+}
+
 const LISTED_ENV_NAMES = 5
 
 function listNames(names: readonly string[]) {
@@ -189,17 +216,20 @@ function listNames(names: readonly string[]) {
 export function describeEnvChange(params: {
   keys: readonly string[]
   setBefore: readonly string[]
+  tagsBefore: Readonly<Record<string, string>> | undefined
   env: NodeJS.ProcessEnv
 }) {
-  const { keys, setBefore, env } = params
+  const { keys, setBefore, tagsBefore, env } = params
   const setNow = setEnvNames(keys, env)
   const before = new Set(setBefore)
   const now = new Set(setNow)
   const appeared = setNow.filter((name) => !before.has(name))
   const vanished = setBefore.filter((name) => !now.has(name))
+  const revalued = tagsBefore ? changedValueNames({ tagsBefore, env }) : []
   const changes = [
     appeared.length > 0 ? `now set: ${listNames(appeared)}` : undefined,
     vanished.length > 0 ? `now unset: ${listNames(vanished)}` : undefined,
+    revalued.length > 0 ? `value changed: ${listNames(revalued)}` : undefined,
   ].filter((change) => change !== undefined)
   if (changes.length > 0) return changes.join('; ')
   const read = keys.filter((key) => key !== ENV_NAMES_MARKER).length
