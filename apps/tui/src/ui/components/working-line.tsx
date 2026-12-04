@@ -1,9 +1,12 @@
 import React from 'react'
 
 import { backgroundWaitLabel, type BackgroundWork } from '@dltech/atlas-client/crew'
+import { POD_START_FAILED_TITLE, podStartFailedBodyOf } from '@dltech/atlas-client/transcript'
 import { sandboxWaitLabelOf } from '@dltech/atlas-client/stream'
+import { EPodPowerPhase } from '@dltech/atlas-core'
 import { useClickRegion } from '../hooks/use-click-region'
 import { EKeyGroup, EKeyLayer, useKeyBindings } from '../keys'
+import type { PodStartSignal } from '../pod-start-signal'
 import { retryLabel, type RetryWait } from '../retry-countdown'
 import { formatElapsed, formatTokens, glyph, theme } from '../theme'
 import { ShimmerLine, SpinnerGlyph } from './shimmer-line'
@@ -36,6 +39,7 @@ export function WorkingLine(props: {
   /** When the reconnect began, held above this mount. See `WaitingLine`'s `since`. */
   since?: number | null | undefined
   sandboxSince?: string | null | undefined
+  podStart?: PodStartSignal | undefined
   reconnectingAs?: string | undefined
 }): React.ReactNode {
   const { retry } = props
@@ -107,12 +111,31 @@ export function WorkingLine(props: {
   }
 
   if (verb === EWorkingVerb.Waking) {
+    const pod = props.podStart?.pod
+    if (pod?.phase === EPodPowerPhase.Failed && pod.sandboxReason !== undefined) {
+      return (
+        <box flexDirection="column">
+          <text wrapMode="none" flexShrink={0}>
+            <span fg={theme.error}>{POD_START_FAILED_TITLE}</span>
+          </text>
+          <text wrapMode="none" flexShrink={0}>
+            <span fg={theme.hint}>{podStartFailedBodyOf(pod.sandboxReason)}</span>
+          </text>
+        </box>
+      )
+    }
+    const slowHint = props.podStart?.slowHint
     return (
       <box flexDirection="column">
         <ShimmerLine
           label={`Waking the pod for ${formatElapsed(props.elapsedMs)}`}
           base={theme.warn}
         />
+        {slowHint === undefined ? null : (
+          <text wrapMode="none" flexShrink={0}>
+            <span fg={theme.hint}>{slowHint}</span>
+          </text>
+        )}
       </box>
     )
   }

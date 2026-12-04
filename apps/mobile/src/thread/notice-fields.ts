@@ -1,11 +1,13 @@
 import {
   EEntryKind,
+  EWakeRowAction,
+  EWakeRowTone,
   type FilesChanged,
+  type PodStartFacts,
   type SandboxWakeEntry,
   type TranscriptEntry,
-  wakeEntryLabelOf,
+  wakeRowViewOf,
 } from '@dltech/atlas-client/transcript'
-import { ESandboxWakeState } from '@dltech/atlas-core'
 import { settledRequestTitleOf } from '@dltech/atlas-plugin-operator/client'
 
 export enum ENoticeTone {
@@ -26,30 +28,47 @@ export type NoticeFields = {
   tone: ENoticeTone
   working?: true
   copyText?: string
+  retry?: true
   files?: FilesChanged
 }
 
-const WAKE_TONE: Record<ESandboxWakeState, ENoticeTone> = {
-  [ESandboxWakeState.Waking]: ENoticeTone.Quiet,
-  [ESandboxWakeState.Ready]: ENoticeTone.Ok,
-  [ESandboxWakeState.Failed]: ENoticeTone.Failed,
-  [ESandboxWakeState.Interrupted]: ENoticeTone.Attention,
+const WAKE_TONE: Record<EWakeRowTone, ENoticeTone> = {
+  [EWakeRowTone.Quiet]: ENoticeTone.Quiet,
+  [EWakeRowTone.Ok]: ENoticeTone.Ok,
+  [EWakeRowTone.Attention]: ENoticeTone.Attention,
+  [EWakeRowTone.Failed]: ENoticeTone.Failed,
 }
 
-const wakeBodyOf = (entry: SandboxWakeEntry): string =>
-  [entry.reason, entry.report].filter((part) => part !== undefined && part !== '').join('\n\n')
+const NO_POD: PodStartFacts = { phase: undefined, sandboxReason: undefined }
 
-const wakeNoticeFieldsOf = (args: { entry: SandboxWakeEntry; now: number }): NoticeFields => ({
-  title: wakeEntryLabelOf({ entry: args.entry, now: args.now }),
-  body: wakeBodyOf(args.entry),
-  tone: WAKE_TONE[args.entry.state],
-  ...(args.entry.state === ESandboxWakeState.Waking ? { working: true as const } : {}),
-  ...(args.entry.report === undefined || args.entry.report === ''
-    ? {}
-    : { copyText: args.entry.report }),
-})
+const wakeNoticeFieldsOf = (args: {
+  entry: SandboxWakeEntry
+  now: number
+  pod: PodStartFacts
+  latest: boolean
+}): NoticeFields => {
+  const row = wakeRowViewOf({
+    entry: args.entry,
+    latest: args.latest,
+    pod: args.pod,
+    now: args.now,
+  })
+  return {
+    title: row.title,
+    body: row.body,
+    tone: WAKE_TONE[row.tone],
+    ...(row.working ? { working: true as const } : {}),
+    ...(row.report === undefined || row.report === '' ? {} : { copyText: row.report }),
+    ...(row.action === EWakeRowAction.Retry ? { retry: true as const } : {}),
+  }
+}
 
-export function noticeFieldsOf(args: { entry: TranscriptEntry; now: number }): NoticeFields | null {
+export function noticeFieldsOf(args: {
+  entry: TranscriptEntry
+  now: number
+  pod?: PodStartFacts | undefined
+  latest?: boolean | undefined
+}): NoticeFields | null {
   const { entry } = args
   const quiet: NoticeFields = { title: entry.text, body: '', tone: ENoticeTone.Quiet }
   switch (entry.kind) {
@@ -66,7 +85,12 @@ export function noticeFieldsOf(args: { entry: TranscriptEntry; now: number }): N
     case EEntryKind.RotationPending:
       return quiet
     case EEntryKind.SandboxWake:
-      return wakeNoticeFieldsOf({ entry, now: args.now })
+      return wakeNoticeFieldsOf({
+        entry,
+        now: args.now,
+        pod: args.pod ?? NO_POD,
+        latest: args.latest === true,
+      })
     case EEntryKind.SandboxNotice: {
       const [title = '', ...rest] = entry.text.split('\n\n')
       return {

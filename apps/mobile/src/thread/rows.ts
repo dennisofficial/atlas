@@ -2,6 +2,7 @@ import { type Attachment, isTeammateType } from '@dltech/atlas-core'
 import {
   EEntryKind,
   eventIdOfEntryKey,
+  type PodStartFacts,
   type SpawnItem,
   type TranscriptEntry,
   type ToolRun,
@@ -67,11 +68,13 @@ export function rowsOf(args: {
   entries: readonly TranscriptEntry[]
   working: boolean
   now: number
+  pod?: PodStartFacts | undefined
   spawns?: readonly SpawnItem[] | undefined
   atOf?: (id: string) => string | undefined
 }): ThreadRow[] {
   const atOfEvent = args.atOf ?? (() => undefined)
   const atOf = (key: string) => atOfEvent(eventIdOfEntryKey(key))
+  const latestWakeKey = args.entries.findLast((entry) => entry.kind === EEntryKind.SandboxWake)?.key
   const rows: AnchoredRow[] = []
   const pool = spawnPoolOf(args.spawns)
   const claimed: SpawnItem[] = []
@@ -242,7 +245,13 @@ export function rowsOf(args: {
         })
         continue
       default: {
-        const notice = noticeRowOf({ entry, now: args.now, at: anchor })
+        const notice = noticeRowOf({
+          entry,
+          now: args.now,
+          at: anchor,
+          ...(args.pod === undefined ? {} : { pod: args.pod }),
+          latest: entry.key === latestWakeKey,
+        })
         if (notice === null) continue
         push(notice)
         continue

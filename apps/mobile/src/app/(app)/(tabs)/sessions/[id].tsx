@@ -14,6 +14,7 @@ import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/ind
 import { useCallback, useMemo, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import { useDetailsCard } from '../../../../details/use-details-card'
+import { requestPodWake } from '../../../../details/sections/request-pod-wake'
 import { SessionDetailsLayer } from '../../../../details/session-details-layer'
 import { useAuth } from '../../../../auth/auth-provider'
 import { KeyboardDock } from '../../../../layout/keyboard-dock'
@@ -95,6 +96,10 @@ export default function SessionScreen() {
     [id],
   )
 
+  const retryWake = useCallback(() => {
+    void requestPodWake({ api, sessionId: id }).catch(() => undefined)
+  }, [api, id])
+
   const placeholder = session.loaded ? undefined : session.failedToLoad ? (
     <View style={styles.center}>
       <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
@@ -133,6 +138,7 @@ export default function SessionScreen() {
             workHint={session.workHint}
             marks={session.rail.marks}
             onRevealMark={session.rail.revealMark}
+            onRetryWake={retryWake}
           />
         </McpIconsProvider>
         {session.loaded ? (

@@ -22,6 +22,7 @@ import { TRANSCRIPT_PADDING } from '../theme'
 import { useTranscriptViewport } from '../transcript-viewport-store'
 import { applyPromptStepper } from '../transcript-rail-store'
 import { applyTranscriptBounds } from '../viewport-rows-store'
+import type { PodStartSignal } from '../pod-start-signal'
 import { PendingBlock } from './blocks/pending-block'
 import { RunAttentionSection } from './blocks/run-attention-section'
 import type { OpenedInjections } from './blocks/system-context-expansion'
@@ -51,6 +52,7 @@ function DerivedTranscript(props: {
   updating?: string
   waking?: boolean
   waitingForSandbox?: boolean
+  podStart?: PodStartSignal
   sandboxSince?: string | null
   disconnected?: boolean
   stale?: boolean
@@ -185,6 +187,7 @@ function DerivedTranscript(props: {
     onToggle: handleToggle,
     ...(props.onBeginSignIn === undefined ? {} : { onBeginSignIn: props.onBeginSignIn }),
     cwd: props.cwd,
+    ...(props.podStart === undefined ? {} : { podStart: props.podStart }),
     faded: props.disconnected === true || props.stale === true,
   })
 
@@ -257,6 +260,7 @@ function DerivedTranscript(props: {
                           : EWorkingVerb.Working
                 }
                 {...(props.updating === undefined ? {} : { reconnectingAs: props.updating })}
+                {...(props.podStart === undefined ? {} : { podStart: props.podStart })}
                 sandboxSince={props.sandboxSince ?? null}
                 retry={turn.retry}
               />

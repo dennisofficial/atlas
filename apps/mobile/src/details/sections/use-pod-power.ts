@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 
 import { isPodTurnRunning, podFailureMessageOf, SIGN_IN_REQUIRED } from './pod-failure'
+import { requestPodWake } from './request-pod-wake'
 
 export type PodPower = {
   state: PodPowerState
@@ -81,7 +82,7 @@ export const usePodPower = (args: {
       return
     }
     move({ type: 'wake', from: power })
-    api.sessions.wakePod.mutate({ sessionId }).catch((failure: unknown) => {
+    requestPodWake({ api, sessionId }).catch((failure: unknown) => {
       setMessage(podFailureMessageOf(failure))
       move({ type: 'cancel' })
     })

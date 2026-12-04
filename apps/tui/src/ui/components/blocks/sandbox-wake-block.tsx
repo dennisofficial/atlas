@@ -1,8 +1,15 @@
-import { type SandboxWakeEntry, wakeEntryLabelOf } from '@dltech/atlas-client/transcript'
-import { ESandboxWakeState } from '@dltech/atlas-core'
+import {
+  EWakeRowAction,
+  EWakeRowTone,
+  type PodStartFacts,
+  type SandboxWakeEntry,
+  wakeRowViewOf,
+} from '@dltech/atlas-client/transcript'
+import { EPodPowerPhase, ESandboxWakeState } from '@dltech/atlas-core'
 import React from 'react'
 
 import { useShimmerClock } from '../../hooks/use-shimmer-clock'
+import type { PodStartSignal } from '../../pod-start-signal'
 import { theme, TRANSCRIPT_INSET } from '../../theme'
 import { SpinnerGlyph } from '../shimmer-line'
 import { NoticeBlock } from './notice-block'
@@ -13,36 +20,56 @@ const NARROWEST_BAND = 24
 
 const TICK_MS = 1_000
 
-const bodyOf = (entry: SandboxWakeEntry): string =>
-  [entry.reason, entry.report].filter((part) => part !== undefined && part !== '').join('\n\n')
+const NO_POD: PodStartFacts = { phase: undefined, sandboxReason: undefined }
+
+const failedByProviderOf = (pod: PodStartFacts): boolean =>
+  pod.phase === EPodPowerPhase.Failed && pod.sandboxReason !== undefined
 
 export function SandboxWakeBlock(props: {
   entry: SandboxWakeEntry
   width: number
   expanded: boolean
+  latest?: boolean
+  podStart?: PodStartSignal
   onToggle?: () => void
 }): React.ReactNode {
-  const { entry } = props
-  const waking = entry.state === ESandboxWakeState.Waking
-  const now = useShimmerClock({ active: waking, intervalMs: TICK_MS })
-  if (waking) {
+  const pod = props.podStart?.pod ?? NO_POD
+  const working = props.entry.state === ESandboxWakeState.Waking && !failedByProviderOf(pod)
+  const now = useShimmerClock({ active: working, intervalMs: TICK_MS })
+  const row = wakeRowViewOf({
+    entry: props.entry,
+    latest: props.latest === true,
+    pod,
+    now,
+  })
+  if (row.working) {
     return (
-      <box flexDirection="row" marginBottom={1} flexShrink={0}>
-        <text wrapMode="none" width={Math.max(NARROWEST_BAND, props.width - TRANSCRIPT_INSET)}>
-          <SpinnerGlyph fg={theme.warn} />{' '}
-          <span fg={theme.meta}>{wakeEntryLabelOf({ entry, now })}</span>
+      <box flexDirection="column" marginBottom={1} flexShrink={0}>
+        <text
+          wrapMode="none"
+          width={Math.max(NARROWEST_BAND, props.width - TRANSCRIPT_INSET)}
+          flexShrink={0}
+        >
+          <SpinnerGlyph fg={theme.warn} /> <span fg={theme.meta}>{row.title}</span>
         </text>
+        {row.body === '' ? null : (
+          <text wrapMode="none" width={Math.max(NARROWEST_BAND, props.width - TRANSCRIPT_INSET)}>
+            <span fg={theme.hint}>{row.body}</span>
+          </text>
+        )}
       </box>
     )
   }
   return (
     <NoticeBlock
-      text={entry.text}
-      body={bodyOf(entry)}
-      failed={entry.state === ESandboxWakeState.Failed}
-      attention={entry.state === ESandboxWakeState.Interrupted}
+      text={row.title}
+      note={row.body}
+      body={row.report ?? ''}
+      failed={row.tone === EWakeRowTone.Failed}
+      attention={row.tone === EWakeRowTone.Attention}
       width={props.width}
       openHint={REPORT_HINT}
+      actionHint={row.action === EWakeRowAction.Retry ? (props.podStart?.retryHint ?? '') : ''}
       expanded={props.expanded}
       {...(props.onToggle === undefined ? {} : { onToggle: props.onToggle })}
     />

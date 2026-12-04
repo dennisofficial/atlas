@@ -57,6 +57,7 @@ export const Transcript = ({
   ending,
   marks,
   onRevealMark,
+  onRetryWake,
 }: {
   rows: readonly ThreadRow[]
   working: boolean
@@ -80,6 +81,7 @@ export const Transcript = ({
   ending?: ReactElement | undefined
   marks?: readonly RailPromptMark[] | undefined
   onRevealMark?: ((mark: RailPromptMark) => Promise<void>) | undefined
+  onRetryWake?: (() => void) | undefined
 }) => {
   const { rows: foldedRows, handleToggleFold } = useTurnFolds({
     rows: allRows,
@@ -158,6 +160,7 @@ export const Transcript = ({
           messageActions={messageActions}
           resume={resume}
           workHint={workHint}
+          onRetryWake={onRetryWake}
           onToggleFold={handleToggleFold}
         />
       </View>
@@ -171,6 +174,7 @@ export const Transcript = ({
       messageActions,
       resume,
       workHint,
+      onRetryWake,
       handleToggleFold,
       rail.handleItemLayout,
     ],

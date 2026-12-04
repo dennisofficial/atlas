@@ -37,6 +37,7 @@ import type { FooterContext, FooterLayout } from '../ui/footer-layout'
 import type { SessionArchiveControl } from './use-session-archive'
 import { modelWithAttentionFailure, type RunAttentionControl } from './use-run-attention'
 import { EPodWake, type PodWake } from './use-session-wake'
+import { podStartSignalOf, WAKE_RETRY_HINT, WAKE_RETRY_HINT_WITH_KEY } from '../ui/pod-start-signal'
 import { ComposerPane } from './composer-pane'
 
 const notDrawn = (): void => undefined
@@ -102,6 +103,12 @@ export function ChatScreen(props: {
   const { menu, rewind, shells, services } = props
   const registry = useMemo(() => createKeyRegistry(), [])
   const hints = controlHints({ working: props.working, wake })
+  const podStart = podStartSignalOf({
+    status: transcript.status,
+    entries: transcript.model.entries,
+    now: props.now,
+    retryHint: wake.state === EPodWake.Asleep ? WAKE_RETRY_HINT : WAKE_RETRY_HINT_WITH_KEY,
+  })
   const model = modelWithAttentionFailure({
     model: transcript.model,
     attention: attention.attention,
@@ -173,6 +180,7 @@ export function ChatScreen(props: {
               reconnecting={connection.reconnecting}
               disconnected={connection.disconnected}
               waking={connection.waking}
+              podStart={podStart}
               waitingForSandbox={connection.waitingForSandbox}
               sandboxSince={connection.sandboxSince}
               stale={connection.stale}

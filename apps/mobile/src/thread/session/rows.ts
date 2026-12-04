@@ -9,6 +9,7 @@ import {
 import {
   deriveTranscript,
   overlayStepOf,
+  podStartFactsOf,
   spawnItemsOf,
   stabilisedBy,
   type TranscriptEntry,
@@ -101,6 +102,7 @@ export const viewOf = (args: {
       entries: args.model.entries,
       working: turnRunning,
       now: args.now,
+      pod: podStartFactsOf(args.snapshot.status),
       spawns,
       atOf: (id) => atByEntry.get(id),
     }),

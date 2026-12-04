@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { EEntryKind, type TranscriptEntry } from '../../store'
+import type { PodStartSignal } from '../pod-start-signal'
 import { theme } from '../theme'
 import type { EMark } from '../tool-marks'
 import { CompactedBlock } from './blocks/compacted-block'
@@ -49,6 +50,8 @@ function DerivedEntryView(props: {
   continues?: boolean
   /** How loudly a tool row's gutter should speak. Defaults to the shipped style. */
   mark?: EMark
+  latestWake?: boolean
+  podStart?: PodStartSignal
   onBeginSignIn?: React.ComponentProps<typeof SignInCard>['onBegin']
 }): React.ReactNode {
   const { entry, onToggle, onBeginSignIn: onBegin } = props
@@ -268,6 +271,8 @@ function DerivedEntryView(props: {
           entry={entry}
           width={props.width}
           expanded={props.expanded ?? false}
+          latest={props.latestWake === true}
+          {...(props.podStart === undefined ? {} : { podStart: props.podStart })}
           {...(onToggle ? { onToggle: () => onToggle(entry.key) } : {})}
         />
       )

@@ -26,6 +26,7 @@ const ThreadRowContent = ({
   messageActions,
   resume,
   workHint,
+  onRetryWake,
   onToggleFold,
 }: {
   row: ThreadRow
@@ -39,6 +40,7 @@ const ThreadRowContent = ({
   messageActions?: MessageActionHandlers | undefined
   resume?: RowResume | undefined
   workHint?: string | undefined
+  onRetryWake?: (() => void) | undefined
   onToggleFold?: ((id: string) => void) | undefined
 }) => (
   <>
@@ -81,6 +83,7 @@ const ThreadRowContent = ({
         sessionId={sessionId}
         agentId={agentLinks?.byEventId.get(row.id)}
         onOpenAgent={onOpenAgent}
+        onRetryWake={onRetryWake}
       />
     ) : null}
   </>

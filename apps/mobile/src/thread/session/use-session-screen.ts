@@ -137,11 +137,11 @@ export function useSessionScreen(args: {
   }, [sessionId])
 
   useEffect(() => {
-    if (!view.working && requested.blocking === undefined) return undefined
+    if (!view.working && !view.waking && requested.blocking === undefined) return undefined
     setNow(Date.now())
     const timer = setInterval(() => setNow(Date.now()), TICK_MS)
     return () => clearInterval(timer)
-  }, [view.working, requested.blocking])
+  }, [view.working, view.waking, requested.blocking])
 
   useQuickStopRestore({ sessionId, quickStops: snapshot.quickStops, sent, restore })
 

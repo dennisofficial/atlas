@@ -20,6 +20,8 @@ export function NoticeBlock(props: {
   width: number
   openHint: string
   silentNote?: string
+  note?: string
+  actionHint?: string
   expanded?: boolean
   onToggle?: () => void
   pending?: boolean
@@ -28,6 +30,7 @@ export function NoticeBlock(props: {
 }): React.ReactNode {
   const inner = Math.max(NARROWEST_BAND, props.width - TRANSCRIPT_INSET)
   const body = props.body?.trimEnd() ?? ''
+  const note = props.note?.trimEnd() ?? ''
   const { handlers, hovered } = useClickRegion(
     props.pending === true || body === '' ? undefined : props.onToggle,
   )
@@ -46,7 +49,9 @@ export function NoticeBlock(props: {
         dimmed={props.pending === true}
         quiet={props.quiet === true}
         attention={props.attention === true}
+        actionHint={props.actionHint ?? ''}
       />
+      {note === '' ? null : <Body text={note} inner={inner} />}
       {props.pending === true ? (
         <>
           {preview.map((line, index) => (
@@ -83,6 +88,7 @@ function HeadingRow(props: {
   dimmed: boolean
   quiet: boolean
   attention: boolean
+  actionHint: string
 }): React.ReactNode {
   const mark = props.quiet
     ? theme.dim
@@ -104,6 +110,7 @@ function HeadingRow(props: {
       <span fg={mark}>{`${marker} `}</span>
       <span fg={props.hovered ? theme.hover : heading}>{props.text}</span>
       {props.affordance ? <span fg={theme.dim}>{`  ${props.hint}`}</span> : null}
+      {props.actionHint === '' ? null : <span fg={theme.accent}>{`  ${props.actionHint}`}</span>}
       {props.dimmed ? <span fg={theme.dim}>{QUEUED}</span> : null}
     </text>
   )
