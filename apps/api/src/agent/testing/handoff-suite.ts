@@ -46,8 +46,11 @@ export const waitUntil = async (args: {
 
 export type HandoffScenario = {
   name: string
-  /** the operator message the session starts with */
-  prompt?: string
+  /**
+   * the operator message the session starts with; `null` starts a session with no prompt and wakes
+   * its pod the way the panel's play press does, so the wake itself is the work under test
+   */
+  prompt?: string | null
   files?: readonly SpawnFile[] | undefined
   /** whether the workspace is already prepared when the session starts (default true) */
   prepared?: boolean
@@ -106,15 +109,17 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
     }): Promise<HandoffContext> => {
       const workspace = freshWorkspaceOf({ root: args.root, slug: args.slug })
       const sessionId = `handoff-${args.slug}-${RUN}`
+      const prompt = scenario.prompt === undefined ? 'do the work' : scenario.prompt
       const threadId = await args.rig.newSession({
         sessionId,
-        text: scenario.prompt ?? 'do the work',
+        ...(prompt === null ? {} : { text: prompt }),
         prepared: scenario.prepared !== false,
         ...(scenario.preparedInstanceId === undefined
           ? {}
           : { preparedInstanceId: scenario.preparedInstanceId }),
         ...(scenario.files === undefined ? {} : { files: scenario.files }),
       })
+      if (prompt === null) await args.rig.wakePod(sessionId)
       const daemon = await args.rig.spawnDaemonFor({ sessionId })
       return contextFor({
         rig: args.rig,

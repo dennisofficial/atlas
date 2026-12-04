@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { CirclePauseIcon } from 'lucide-react'
 
-import { ESandboxWakeState } from '@dltech/atlas-core'
 import { isWaiting, type BackgroundWork } from '@dltech/atlas-client/crew'
 import { bootViewAt } from '@dltech/atlas-client/session'
 import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
@@ -21,12 +20,12 @@ import type { QueuedTranscript } from '@/features/sessions/data/queued-transcrip
 
 import { bootTimelineOf, EBootEntryKind, type BootEntry } from './data/boot-timeline'
 import type { BootView } from './data/boot-view'
-import { anySpawnRunning } from './data/transcript-agents'
-import { ETranscriptKind, type TranscriptRow } from './data/transcript'
+import type { TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
 import { railMarkPositionsOf } from './data/rail-positions'
 import { ETurnKind, lastTurnEndedAt, turnsOf, type Turn } from './data/transcript-turns'
-import { useNow, useNowEvery } from './data/use-now'
+import { useTranscriptNow } from './data/use-transcript-now'
+import { useNowEvery } from './data/use-now'
 import { useThreadPanel } from './panel/thread-panel-context'
 import { sandboxBootPropsOf } from './sandbox-boot-props'
 import { BackgroundWaitLine } from './transcript/background-wait-line'
@@ -144,17 +143,7 @@ export function ThreadTranscript({
   topInset?: string
 }) {
   const { user } = useSessionUser()
-  const wakeRowOpen = useMemo(
-    () =>
-      items.some(
-        (row) =>
-          row.kind === ETranscriptKind.Notice &&
-          row.wakeLatest === true &&
-          row.wake?.state === ESandboxWakeState.Waking,
-      ),
-    [items],
-  )
-  const now = useNow(working || anySpawnRunning(items) || wakeRowOpen)
+  const now = useTranscriptNow({ items, working })
   const handleRetryWake = useCallback(() => {
     void requestPodWake(sessionId).catch(() => undefined)
   }, [sessionId])

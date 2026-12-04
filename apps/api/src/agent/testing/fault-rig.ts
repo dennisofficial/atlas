@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import type { ScriptedModelStep } from '@dltech/atlas-agent/testing'
 import { ControlPlane } from '@dltech/atlas-control'
+import { startHoldUntil } from '@dltech/atlas-core'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
 import { createDb, createPool, type Pool } from '@dltech/atlas-db'
 import { FaultProxy } from '@dltech/atlas-host/testing'
@@ -49,6 +50,7 @@ export type FaultRig = {
   dbProxy: FaultProxy
   newSession(args: NewSessionArgs): Promise<string>
   wake(sessionId: string): Promise<void>
+  wakePod(sessionId: string): Promise<void>
   claim(args: { sessionId: string; label: string; timeoutMs?: number }): Promise<void>
   waitHeldBy(args: { sessionId: string; label: string; timeoutMs?: number }): Promise<void>
   labelOf(hostId: number | null): Promise<string | undefined>
@@ -142,6 +144,14 @@ export const startRig = async (args: {
 
     async wake(sessionId) {
       await plane.wake({ sessionIds: [sessionId] })
+    },
+
+    async wakePod(sessionId) {
+      await plane.revoke({
+        sessionId,
+        wantsHolder: true,
+        holdUntil: startHoldUntil({ now: Date.now() }),
+      })
     },
 
     claim({ sessionId, label, timeoutMs }) {
