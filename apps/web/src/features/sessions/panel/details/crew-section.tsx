@@ -2,7 +2,7 @@
 
 import { agentFailureOf } from '@dltech/atlas-core'
 import { isActiveCrewStatus } from '@dltech/atlas-plugin-crew/client'
-import { crewElapsedOf } from '@dltech/atlas-session-details'
+import { CREW_CLOCK_TICK_MS, crewClockRunsOf, crewElapsedOf } from '@dltech/atlas-session-details'
 
 import { AgentStatusIcon } from '@/features/shell/shell-status-icon'
 import { useNowEvery } from '@/features/threads/data/use-now'
@@ -11,8 +11,6 @@ import { useOptionalThreadPanel } from '@/features/threads/panel/thread-panel-co
 import { useSessionPaneValue } from '../pane-value'
 import { FoldedRows, Row, SectionHead } from './rows'
 import { Reveal } from './reveal'
-
-const TICK_MS = 30_000
 
 export function SessionCrewSection() {
   const { view } = useSessionPaneValue()
@@ -27,7 +25,10 @@ export function SessionCrewSection() {
     ) : (
       view.crew.total
     )
-  const now = useNowEvery({ enabled: view.crewRows.length > 0, tickMs: TICK_MS })
+  const now = useNowEvery({
+    enabled: crewClockRunsOf(view.crewRows),
+    tickMs: CREW_CLOCK_TICK_MS,
+  })
   return (
     <Reveal open={view.crewRows.length > 0} section>
       <section data-session-crew aria-label="Sub-agents" className="flex flex-col">

@@ -52,6 +52,8 @@ decides nothing.
 - `lastShellLineOf(text)`: the last non-blank line of a shell tail.
 - `crewElapsedOf({ startedAt, endedAt, now })`: the elapsed label of a sub-agent, or `null` for an
   unreadable time.
+- `crewClockRunsOf(rows)`: whether any sub-agent has not ended, so its elapsed label must tick.
+  `CREW_CLOCK_TICK_MS` is the tick, one second, because the label shows seconds.
 
 ### Show and drive services
 
