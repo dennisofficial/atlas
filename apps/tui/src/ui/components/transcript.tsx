@@ -3,14 +3,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 
 import type { RailPromptMark } from '@dltech/atlas-client/stream'
-import { settledAtOf, type RunAttention, type SignInEntry } from '@dltech/atlas-client/transcript'
+import { type RunAttention, type SignInEntry } from '@dltech/atlas-client/transcript'
 import { EEntryKind, type PendingRow, type TranscriptModel } from '../../store'
-import {
-  isWaiting,
-  NOTHING_IN_BACKGROUND,
-  waitStartedAt,
-  type BackgroundWork,
-} from '@dltech/atlas-client/crew'
+import type { BackgroundWork } from '@dltech/atlas-client/crew'
 import { useAppearance } from '../hooks/use-appearance'
 import { useEntryWindow } from '../hooks/use-entry-window'
 import { useRailJump } from '../hooks/use-rail-jump'
@@ -23,8 +18,6 @@ import { useTranscriptViewport } from '../transcript-viewport-store'
 import { applyPromptStepper } from '../transcript-rail-store'
 import { applyTranscriptBounds } from '../viewport-rows-store'
 import type { PodStartSignal } from '../pod-start-signal'
-import { PendingBlock } from './blocks/pending-block'
-import { RunAttentionSection } from './blocks/run-attention-section'
 import type { OpenedInjections } from './blocks/system-context-expansion'
 import type { OpenedSubsets } from './blocks/tool-run-expansion'
 import { JumpToBottom, UNSEEN_ANCHOR_ID } from './new-divider'
@@ -33,12 +26,10 @@ import { TranscriptRail, RAIL_WIDTH } from './transcript-rail'
 import { PeekLine } from './peek-line'
 import type { RetryWait } from '../retry-countdown'
 import { IDLE_TURN, type TurnClock } from '../turn-clock'
-import { RotatingLine, type Rotating } from './rotating-line'
-import { EWorkingVerb, WaitingLine, WorkingLine } from './working-line'
+import type { Rotating } from './rotating-line'
+import { TranscriptStatus } from './transcript-status'
 
 export type { RetryWait }
-
-const NOTHING_PENDING: readonly PendingRow[] = Object.freeze([])
 
 function DerivedTranscript(props: {
   model: TranscriptModel
@@ -216,81 +207,32 @@ function DerivedTranscript(props: {
         >
           {mounted}
 
-          <RunAttentionSection
+          <TranscriptStatus
             model={model}
             turn={turn}
             width={bodyWidth}
-            attention={props.attention ?? null}
+            now={props.now}
+            rotating={props.rotating}
+            attention={props.attention}
             accountLabel={props.accountLabel}
             onRetry={props.onRetry}
             onDismiss={props.onDismissFailure}
             onResume={props.onResume}
+            disconnected={props.disconnected}
+            stale={props.stale}
+            reconnecting={props.reconnecting}
+            waking={props.waking}
+            updating={props.updating}
+            waitingForSandbox={props.waitingForSandbox}
+            podStart={props.podStart}
+            sandboxSince={props.sandboxSince}
+            lastSeenAt={props.lastSeenAt}
+            onReconnect={props.onReconnect}
+            reconnectingSince={props.reconnectingSince}
+            background={props.background}
+            waitingSince={props.waitingSince}
+            pending={props.pending}
           />
-
-          {model.failure === null && props.rotating !== null && props.rotating !== undefined ? (
-            <box flexDirection="row" marginTop={1} marginBottom={1}>
-              <RotatingLine rotating={props.rotating} now={props.now} />
-            </box>
-          ) : model.failure === null && props.disconnected === true ? (
-            <box flexDirection="row" marginTop={1} marginBottom={1}>
-              <WorkingLine
-                elapsedMs={0}
-                outputTokens={0}
-                interrupting={false}
-                verb={EWorkingVerb.Disconnected}
-                {...(props.lastSeenAt === undefined ? {} : { lastSeenAt: props.lastSeenAt })}
-                {...(props.onReconnect === undefined ? {} : { onReconnect: props.onReconnect })}
-              />
-            </box>
-          ) : model.failure === null && model.streaming && turn.startedAt !== null ? (
-            <box flexDirection="row" marginTop={1} marginBottom={1}>
-              <WorkingLine
-                elapsedMs={props.now - turn.startedAt}
-                outputTokens={turn.outputTokens}
-                interrupting={turn.interrupting}
-                verb={
-                  props.waitingForSandbox === true
-                    ? EWorkingVerb.WaitingForSandbox
-                    : props.waking === true
-                      ? EWorkingVerb.Waking
-                      : props.reconnecting === true
-                        ? EWorkingVerb.Reconnecting
-                        : turn.reasoning
-                          ? EWorkingVerb.Thinking
-                          : EWorkingVerb.Working
-                }
-                {...(props.updating === undefined ? {} : { reconnectingAs: props.updating })}
-                {...(props.podStart === undefined ? {} : { podStart: props.podStart })}
-                sandboxSince={props.sandboxSince ?? null}
-                retry={turn.retry}
-              />
-            </box>
-          ) : props.reconnecting === true && props.stale !== true ? (
-            <box flexDirection="row" marginTop={1} marginBottom={1}>
-              <WorkingLine
-                elapsedMs={0}
-                outputTokens={0}
-                interrupting={false}
-                verb={EWorkingVerb.Reconnecting}
-                {...(props.updating === undefined ? {} : { reconnectingAs: props.updating })}
-                since={props.reconnectingSince ?? null}
-              />
-            </box>
-          ) : (
-            <WaitingLine
-              work={props.background ?? NOTHING_IN_BACKGROUND}
-              since={
-                isWaiting(props.background ?? NOTHING_IN_BACKGROUND)
-                  ? waitStartedAt({
-                      settledAt: settledAtOf(props.model.entries),
-                      held: props.waitingSince ?? null,
-                    })
-                  : null
-              }
-            />
-          )}
-
-          <PendingBlock rows={props.pending ?? NOTHING_PENDING} width={bodyWidth} />
         </scrollbox>
       </box>
 

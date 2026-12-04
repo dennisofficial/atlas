@@ -8,19 +8,16 @@ import { Footer } from '../ui/components/footer'
 import { HeaderBar } from '../ui/components/header-bar'
 import { OperatorInputOverlay } from '../ui/components/operator-input'
 import { Rewind } from '../ui/components/rewind'
-import { Services } from '../ui/components/services'
-import { Shells } from '../ui/components/shells'
 import { Sidebar } from '../ui/components/sidebar'
 import { Spans, type Span } from '../ui/components/spans'
 import { Transcript } from '../ui/components/transcript'
 import { useRailMarks } from '../ui/hooks/use-rail-marks'
 import { createKeyRegistry, KeyRegistryContext } from '../ui/keys'
-import type { Hint } from '../ui/hint-layout'
 import { MIN_TRANSCRIPT_WIDTH, theme } from '../ui/theme'
 import { sidebarWidth } from '../ui/sidebar-width-store'
 import type { PendingRow, SidebarModel } from '../store'
 import { isDrawerShellRunning } from './drawer-shells'
-import { ContextViewerScreen } from './context-viewer-screen'
+import { ChatOverlays } from './chat-overlays'
 import type { ConnectionView } from './connection-view'
 import { SlashMenu } from './slash-menu-view'
 import type { CommandMenu } from './use-command-menu'
@@ -40,18 +37,9 @@ import { EPodWake, type PodWake } from './use-session-wake'
 import { podStartSignalOf, WAKE_RETRY_HINT, WAKE_RETRY_HINT_WITH_KEY } from '../ui/pod-start-signal'
 import { ComposerPane } from './composer-pane'
 
-const notDrawn = (): void => undefined
-
 const BACK_HINT = '   esc back'
 
 const RAIL_HINT = '   ctrl+↑↓ your messages'
-
-const SERVICE_HINTS: readonly Hint[] = [
-  { key: '↑↓', label: 'pick' },
-  { key: 's', label: 'stop' },
-  { key: 'r', label: 'restart' },
-  { key: 'esc', label: 'close' },
-]
 
 const noop = (): void => undefined
 
@@ -258,47 +246,17 @@ export function ChatScreen(props: {
             />
           )}
         </box>
-        {shells.open ? (
-          <Shells
-            width={props.width}
-            shells={sidebarShells}
-            now={props.paneNow}
-            selected={selectedShell}
-            output={shells.output}
-            scroll={shells.scroll}
-            overlay
-            onKill={props.onShellKill}
-            onDismiss={shells.handleDismiss}
-          />
-        ) : null}
-        {services.open ? (
-          <Services
-            width={props.width}
-            rows={services.rows}
-            now={props.paneNow}
-            selected={services.selected}
-            log={services.log}
-            notice={services.notice}
-            scroll={services.scroll}
-            overlay
-            hints={SERVICE_HINTS}
-            onStart={notDrawn}
-            onRestart={services.onRestart}
-            onStop={services.onStop}
-            onDismiss={services.handleDismiss}
-          />
-        ) : null}
-        {props.context.viewer === null ? null : (
-          <ContextViewerScreen
-            width={props.width}
-            path={props.context.viewer.path}
-            loading={props.context.viewer.loading}
-            content={props.context.viewer.content}
-            openUrl={props.openUrl}
-            onDismiss={props.context.handleDismiss}
-            attachScroll={props.context.attachScroll}
-          />
-        )}
+        <ChatOverlays
+          width={props.width}
+          now={props.paneNow}
+          shells={shells}
+          runningShells={sidebarShells}
+          selectedShell={selectedShell}
+          services={services}
+          context={props.context}
+          openUrl={props.openUrl}
+          onShellKill={props.onShellKill}
+        />
       </box>
     </KeyRegistryContext.Provider>
   )
