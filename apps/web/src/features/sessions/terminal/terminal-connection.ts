@@ -7,13 +7,12 @@ import { ETerminalConnection } from '@dltech/atlas-ui/ai/terminal-states'
 import type { TerminalTransportOf } from './terminal-api'
 import {
   type TerminalProblem,
-  cursorsOf,
   retryDelayMs,
   withLink,
   withProblem,
   withRows,
 } from './terminal-model'
-import type { TerminalTransport } from './terminal-transport'
+import type { TerminalCursor, TerminalTransport } from './terminal-transport'
 import type { TerminalStore } from './terminals-store'
 
 export type PendingFrame = { terminalId: string; offset: number; data: Uint8Array }
@@ -25,12 +24,13 @@ type TerminalConnectionArgs = {
   store: TerminalStore
   link: ETerminalConnection
   cwdOf: (terminalId: string) => string | undefined
+  cursors: () => readonly TerminalCursor[]
   onOutput: (frame: PendingFrame) => void
   onExit: (frame: { terminalId: string; exitCode: number | null; signal: string | null }) => void
 }
 
 export function useTerminalConnection(args: TerminalConnectionArgs) {
-  const { live, sessionId, transportOf, store, link, cwdOf, onOutput, onExit } = args
+  const { live, sessionId, transportOf, store, link, cwdOf, cursors, onOutput, onExit } = args
   const transport = useRef<TerminalTransport | undefined>(undefined)
   const attempts = useRef(0)
 
@@ -47,9 +47,9 @@ export function useTerminalConnection(args: TerminalConnectionArgs) {
       if (reason !== 'restarted') return
       const active = transport.current
       if (active === undefined) return
-      void refresh().then(() => active.reconnect(cursorsOf(store.snapshot())))
+      void refresh().then(() => active.reconnect(cursors()))
     },
-    [refresh, store],
+    [cursors, refresh],
   )
 
   const handleLink = useCallback(
@@ -81,7 +81,7 @@ export function useTerminalConnection(args: TerminalConnectionArgs) {
       (rows) => {
         if (cancelled || transport.current !== opened) return
         store.update((state) => withRows({ snapshot: state, rows, cwdOf }))
-        opened.reconnect(cursorsOf(store.snapshot()))
+        opened.reconnect(cursors())
       },
       () => undefined,
     )
@@ -96,6 +96,7 @@ export function useTerminalConnection(args: TerminalConnectionArgs) {
     transportOf,
     store,
     cwdOf,
+    cursors,
     onOutput,
     onExit,
     handleClosed,
@@ -108,10 +109,10 @@ export function useTerminalConnection(args: TerminalConnectionArgs) {
     const timer = setTimeout(() => {
       attempts.current += 1
       const active = transport.current
-      if (active !== undefined) active.reconnect(cursorsOf(store.snapshot()))
+      if (active !== undefined) active.reconnect(cursors())
     }, retryDelayMs(attempts.current))
     return () => clearTimeout(timer)
-  }, [live, link, store])
+  }, [cursors, live, link])
 
   return { transport, refresh }
 }

@@ -23,17 +23,16 @@ import { type PendingFrame, useTerminalConnection } from './terminal-connection'
 import {
   ETerminalTabState,
   activeTab,
+  advanceCursor,
   applyExit,
   canOpen,
   closeTab,
   cursorOf,
   isLiveTab,
   renameTab,
-  resetCursor,
   selectTab,
-  setCursor,
 } from './terminal-model'
-import { TerminalBreadcrumb, TerminalProblemBar, TerminalStatusBar } from './terminal-status'
+import { TerminalProblemBar, TerminalStatusBar } from './terminal-status'
 import { TerminalStrip } from './terminal-strip'
 import { bytesOf, type TerminalTransportArgs } from './terminal-transport'
 import { useTerminalStore, useTerminals } from './terminals-store'
@@ -77,13 +76,25 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
 
   const write = useCallback(
     (frame: PendingFrame) => {
-      const cursor = cursorOf(store.snapshot(), frame.terminalId)
+      const cursor = cursorOf(store.cursors, frame.terminalId)
       const skip = Math.max(0, cursor - frame.offset)
       if (skip < frame.data.length) {
         screens.current.get(frame.terminalId)?.write(frame.data.subarray(skip))
       }
-      store.update((state) => setCursor(state, frame.terminalId, frame.offset + frame.data.length))
+      advanceCursor(store.cursors, frame.terminalId, frame.offset + frame.data.length)
     },
+    [store],
+  )
+
+  const cursorsNow = useCallback(
+    () =>
+      store
+        .snapshot()
+        .tabs.filter(isLiveTab)
+        .map((tab) => ({
+          terminalId: tab.row.terminalId,
+          offset: cursorOf(store.cursors, tab.row.terminalId),
+        })),
     [store],
   )
 
@@ -113,6 +124,7 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
     store,
     link: snapshot.link,
     cwdOf,
+    cursors: cursorsNow,
     onOutput: handleOutput,
     onExit: handleExit,
   })
@@ -139,6 +151,7 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
     (terminalId: string) => {
       store.update((state) => closeTab(state, terminalId))
       screens.current.delete(terminalId)
+      store.cursors.delete(terminalId)
       const active = transport.current
       if (active === undefined) return
       void active.close(terminalId).then(
@@ -172,14 +185,14 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
       const active = transport.current
       if (active === undefined) return
       replaying.current.add(terminalId)
-      store.update((state) => resetCursor(state, terminalId))
+      store.cursors.delete(terminalId)
       void active.read(terminalId, 0).then(
         (result) => {
           replaying.current.delete(terminalId)
           const data = bytesOf(result.data)
           const screen = screens.current.get(terminalId)
           if (data.length > 0) screen?.write(data)
-          store.update((state) => setCursor(state, terminalId, result.offset + data.length))
+          advanceCursor(store.cursors, terminalId, result.offset + data.length)
           for (const frame of pending.current.get(terminalId) ?? []) write(frame)
           pending.current.delete(terminalId)
         },
@@ -214,18 +227,15 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       {snapshot.tabs.length > 0 ? (
-        <>
-          <TerminalStrip
-            tabs={snapshot.tabs}
-            activeId={snapshot.activeId}
-            canCreate={canOpen(snapshot)}
-            onSelect={handleSelect}
-            onClose={handleClose}
-            onRename={handleRename}
-            onNew={handleNew}
-          />
-          {active?.cwd === undefined ? null : <TerminalBreadcrumb cwd={active.cwd} />}
-        </>
+        <TerminalStrip
+          tabs={snapshot.tabs}
+          activeId={snapshot.activeId}
+          canCreate={canOpen(snapshot)}
+          onSelect={handleSelect}
+          onClose={handleClose}
+          onRename={handleRename}
+          onNew={handleNew}
+        />
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col">
         {snapshot.tabs.length === 0 ? (

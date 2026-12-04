@@ -32,7 +32,8 @@ export interface TerminalScreenProps {
 }
 
 const DEFAULT_SCROLLBACK = 5000
-const DEFAULT_FONT_SIZE = 12
+const DEFAULT_FONT_SIZE = 13
+const LINE_HEIGHT = 1.25
 
 type WriteOp = { kind: 'write'; data: string | Uint8Array } | { kind: 'clear' }
 
@@ -95,6 +96,7 @@ export function TerminalScreen({
       const terminal = new XTerm({
         scrollback,
         fontSize,
+        lineHeight: LINE_HEIGHT,
         fontFamily: readVariable(MONO_FONT_VARIABLE),
         theme: terminalThemeOf({ read: readVariable }),
         cursorBlink: true,
@@ -138,6 +140,12 @@ export function TerminalScreen({
       }
       queueRef.current = []
       callbacksRef.current.onReady?.(sizeOf(terminal))
+
+      if (document.fonts !== undefined) {
+        void document.fonts.ready.then(() => {
+          if (!disposed) refit()
+        })
+      }
 
       cleanup = () => {
         observer.disconnect()

@@ -6,6 +6,7 @@ export type TerminalStore = {
   snapshot: () => TerminalSnapshot
   subscribe: (listener: () => void) => () => void
   update: (change: (snapshot: TerminalSnapshot) => TerminalSnapshot) => void
+  cursors: Map<string, number>
 }
 
 const createStore = (): TerminalStore => {
@@ -23,6 +24,7 @@ const createStore = (): TerminalStore => {
       state = next
       for (const listener of listeners) listener()
     },
+    cursors: new Map(),
   }
 }
 

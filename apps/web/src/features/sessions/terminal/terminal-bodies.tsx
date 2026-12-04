@@ -38,7 +38,6 @@ export function TerminalScreens(props: {
               onReady={() => props.onReady(terminalId)}
               onData={(data) => props.onData(terminalId, data)}
               onResize={(size) => props.onResize(terminalId, size)}
-              className="px-0 py-0"
             />
           </div>
         )

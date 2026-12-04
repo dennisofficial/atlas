@@ -8,15 +8,13 @@ import {
   ETerminalOp,
   ETerminalTabState,
   activeTab,
+  advanceCursor,
   applyExit,
   canOpen,
   closeTab,
   cursorOf,
-  cursorsOf,
-  resetCursor,
   retryDelayMs,
   selectTab,
-  setCursor,
   tabStateOf,
   withProblem,
   withRows,
@@ -78,13 +76,13 @@ describe('terminal model', () => {
     expect(withEnded.tabs[0]?.state).toBe(ETerminalTabState.Ended)
   })
 
-  it('advances cursors by decoded bytes and never rewinds them', () => {
-    const base = loaded([row()])
-    const advanced = setCursor(base, 't1', 12)
-    expect(cursorOf(advanced, 't1')).toBe(12)
-    expect(cursorOf(setCursor(advanced, 't1', 4), 't1')).toBe(12)
-    expect(cursorsOf(advanced)).toEqual([{ terminalId: 't1', offset: 12 }])
-    expect(cursorOf(resetCursor(advanced, 't1'), 't1')).toBe(0)
+  it('advances a cursor map by decoded bytes and never rewinds it', () => {
+    const cursors = new Map<string, number>()
+    expect(cursorOf(cursors, 't1')).toBe(0)
+    advanceCursor(cursors, 't1', 12)
+    expect(cursorOf(cursors, 't1')).toBe(12)
+    advanceCursor(cursors, 't1', 4)
+    expect(cursorOf(cursors, 't1')).toBe(12)
   })
 
   it('marks a terminal ended with its exit code', () => {
@@ -95,11 +93,15 @@ describe('terminal model', () => {
     expect(tab?.row.endedReason).toBe('exited')
   })
 
-  it('drops a closed terminal and its cursor', () => {
-    const both = setCursor(loaded([row(), row({ terminalId: 't2', ordinal: 2 })]), 't2', 8)
+  it('keeps the terminal snapshot free of read cursors', () => {
+    const snapshot = loaded([row()])
+    expect(Object.keys(snapshot)).not.toContain('cursors')
+  })
+
+  it('drops a closed terminal', () => {
+    const both = loaded([row(), row({ terminalId: 't2', ordinal: 2 })])
     const closed = closeTab(selectTab(both, 't2'), 't2')
     expect(closed.tabs.map((tab) => tab.row.terminalId)).toEqual(['t1'])
-    expect(closed.cursors.t2).toBeUndefined()
     expect(closed.activeId).toBe('t1')
   })
 

@@ -10,9 +10,11 @@ import { ETerminalConnection } from '@dltech/atlas-ui/ai/terminal-states'
 import { paneValueFixture } from '../../panel/__tests__/fixture'
 import { SessionPaneProvider, type SessionPaneValue } from '../../panel/pane-value'
 import type { TerminalTransportOf } from '../terminal-api'
+import type { PendingFrame } from '../terminal-connection'
 import { ETerminalOp, type TerminalProblem } from '../terminal-model'
-import { forgetTerminalStore } from '../terminals-store'
 import { TerminalTab } from '../terminal-tab'
+import { forgetTerminalStore, terminalStoreOf } from '../terminals-store'
+import * as terminalStatus from '../terminal-status'
 import type { TerminalTransport } from '../terminal-transport'
 
 const row = (overrides: Partial<TerminalRow> = {}): TerminalRow => ({
@@ -32,8 +34,10 @@ function fakeTransportOf(initial: TerminalRow[]) {
   const rows = [...initial]
   const calls = { open: 0, close: [] as string[], rename: [] as string[], reconnect: 0 }
   let raise: ((problem: TerminalProblem | undefined) => void) | undefined
+  let onOutput: ((frame: PendingFrame) => void) | undefined
   const transportOf: TerminalTransportOf = (args) => {
     raise = args.onProblem
+    onOutput = args.onOutput
     const transport: TerminalTransport = {
       list: async () => [...rows],
       open: async () => {
@@ -67,6 +71,7 @@ function fakeTransportOf(initial: TerminalRow[]) {
     calls,
     rows,
     raise: (problem: TerminalProblem | undefined) => raise?.(problem),
+    emitOutput: (frame: PendingFrame) => onOutput?.(frame),
   }
 }
 
@@ -222,5 +227,38 @@ describe('TerminalTab', () => {
     await flush()
     expect(fake.calls.rename).toEqual(['dev server'])
     expect(container.textContent).toContain('dev server')
+  })
+
+  it('writes output frames without touching the store snapshot', async () => {
+    const fake = fakeTransportOf([row()])
+    await mount({ live: true, transportOf: fake.transportOf })
+    const store = terminalStoreOf('ses-1')
+    const before = store.snapshot()
+    let notified = 0
+    const unsubscribe = store.subscribe(() => {
+      notified += 1
+    })
+    try {
+      await act(async () => {
+        fake.emitOutput({
+          terminalId: 't1',
+          offset: 0,
+          data: new TextEncoder().encode('$ ls\r\n'),
+        })
+      })
+    } finally {
+      unsubscribe()
+    }
+    expect(notified).toBe(0)
+    expect(store.snapshot()).toBe(before)
+    expect(store.cursors.get('t1')).toBe(6)
+  })
+
+  it('drops the cwd breadcrumb and keeps the status bar', async () => {
+    const fake = fakeTransportOf([row()])
+    const { container } = await mount({ live: true, transportOf: fake.transportOf })
+    expect('TerminalBreadcrumb' in terminalStatus).toBe(false)
+    expect(container.textContent).toContain('zsh')
+    expect(container.textContent).toContain('1 terminal')
   })
 })
