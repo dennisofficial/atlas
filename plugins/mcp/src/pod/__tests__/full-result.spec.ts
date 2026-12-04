@@ -6,7 +6,7 @@ import { ECallStatus, type CallOp } from '@dltech/atlas-protocol'
 
 import { McpBridgeTool } from '../bridge-tool'
 import { resultSaverOf, type ResultSaver } from '../full-result'
-import { readableTextOf } from '../readable'
+import { MAX_FILE_LINE_CHARACTERS, readableTextOf, wrappedLinesOf } from '../readable'
 import { MAX_MODEL_TEXT_CHARACTERS } from '../render'
 import type { McpCallResult } from '../types'
 
@@ -102,6 +102,46 @@ describe('the readable text of a saved result', () => {
 
   it('keeps plain text as it is', () => {
     expect(readableTextOf('plain\ntext')).toBe('plain\ntext')
+  })
+})
+
+describe('the line wrap of a saved result', () => {
+  const words = Array.from({ length: 600 }, (_, index) => `word${index}`).join(' ')
+
+  it('breaks a long line at spaces, so every line fits one read line and no word splits', () => {
+    const lines = wrappedLinesOf(words).split('\n')
+
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.every((line) => line.length <= MAX_FILE_LINE_CHARACTERS)).toBe(true)
+    expect(lines.join(' ')).toBe(words)
+  })
+
+  it('cuts a long line with no space at the limit', () => {
+    const lines = wrappedLinesOf('x'.repeat(2_500)).split('\n')
+
+    expect(lines.map((line) => line.length)).toEqual([1_000, 1_000, 500])
+  })
+
+  it('leaves short lines and their breaks alone', () => {
+    expect(wrappedLinesOf('a\n\nb')).toBe('a\n\nb')
+  })
+
+  it('wraps the file a long result is saved to', async () => {
+    let savedText = ''
+    const tool = toolAnswering({
+      result: { content: [{ type: 'text', text: words.repeat(10) }] },
+      save: async ({ text }) => {
+        savedText = text
+        return { ok: true, path: '/x' }
+      },
+    })
+
+    const text = modelTextOf(await tool.invoke(invocation))
+
+    expect(savedText.split('\n').every((line) => line.length <= MAX_FILE_LINE_CHARACTERS)).toBe(
+      true,
+    )
+    expect(text).toContain(`lines over ${MAX_FILE_LINE_CHARACTERS} characters wrapped at a space`)
   })
 })
 

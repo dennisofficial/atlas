@@ -1,5 +1,27 @@
 const LONG_TEXT_CHARACTERS = 200
 
+export const MAX_FILE_LINE_CHARACTERS = 1_000
+
+const breakPointOf = (line: string): number => {
+  const space = line.lastIndexOf(' ', MAX_FILE_LINE_CHARACTERS)
+  return space > 0 ? space + 1 : MAX_FILE_LINE_CHARACTERS
+}
+
+const wrappedLineOf = (line: string): string[] => {
+  const pieces: string[] = []
+  let rest = line
+  while (rest.length > MAX_FILE_LINE_CHARACTERS) {
+    const at = breakPointOf(rest)
+    pieces.push(rest.slice(0, at).trimEnd())
+    rest = rest.slice(at)
+  }
+  pieces.push(rest)
+  return pieces
+}
+
+export const wrappedLinesOf = (text: string): string =>
+  text.split('\n').flatMap(wrappedLineOf).join('\n')
+
 type Section = { path: string; text: string }
 
 const isLongText = (text: string): boolean =>
