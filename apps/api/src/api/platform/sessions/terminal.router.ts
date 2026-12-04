@@ -1,6 +1,7 @@
 import { TRPCError } from '@trpc/server'
 import {
   terminalCloseInputSchema,
+  terminalExitInputSchema,
   terminalListInputSchema,
   terminalListOutputSchema,
   terminalMutationOutputSchema,
@@ -10,7 +11,10 @@ import {
   terminalReadOutputSchema,
   terminalRenameInputSchema,
   terminalResizeInputSchema,
+  terminalTicketInputSchema,
+  terminalTicketOutputSchema,
   terminalWriteInputSchema,
+  type TerminalExitInput,
   type TerminalListInput,
   type TerminalListOutput,
   type TerminalMutationOutput,
@@ -20,6 +24,8 @@ import {
   type TerminalReadOutput,
   type TerminalRenameInput,
   type TerminalResizeInput,
+  type TerminalTicketInput,
+  type TerminalTicketOutput,
   type TerminalWriteInput,
 } from '@dltech/atlas-protocol'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
@@ -46,6 +52,15 @@ export class TerminalRouter {
   open(@Input() input: TerminalOpenInput, @Ctx() ctx: SessionTrpcCtx): Promise<TerminalOpenOutput> {
     this.refuseBatched(ctx)
     return this.terminals.open({ userId: ctx.auth.userId, ...input })
+  }
+
+  @Mutation({ input: terminalTicketInputSchema, output: terminalTicketOutputSchema })
+  ticket(
+    @Input() input: TerminalTicketInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<TerminalTicketOutput> {
+    this.refuseBatched(ctx)
+    return this.terminals.ticket({ userId: ctx.auth.userId, sessionId: input.sessionId })
   }
 
   @Mutation({ input: terminalRenameInputSchema, output: terminalMutationOutputSchema })
@@ -86,5 +101,14 @@ export class TerminalRouter {
   @Query({ input: terminalReadInputSchema, output: terminalReadOutputSchema })
   read(@Input() input: TerminalReadInput, @Ctx() ctx: SessionTrpcCtx): Promise<TerminalReadOutput> {
     return this.terminals.read({ userId: ctx.auth.userId, ...input })
+  }
+
+  @Mutation({ input: terminalExitInputSchema, output: terminalMutationOutputSchema })
+  exited(
+    @Input() input: TerminalExitInput,
+    @Ctx() ctx: SessionTrpcCtx,
+  ): Promise<TerminalMutationOutput> {
+    this.refuseBatched(ctx)
+    return this.terminals.exited({ userId: ctx.auth.userId, ...input })
   }
 }

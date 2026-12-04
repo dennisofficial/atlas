@@ -62,6 +62,10 @@ export class TerminalRegistry {
     return this.terminals.size
   }
 
+  has(terminalId: string): boolean {
+    return this.scrollbacks.has(terminalId)
+  }
+
   add(args: { terminalId: string; held: HeldTerminal }): void {
     if (this.terminals.has(args.terminalId) || this.scrollbacks.has(args.terminalId)) {
       throw new CallFailureError({

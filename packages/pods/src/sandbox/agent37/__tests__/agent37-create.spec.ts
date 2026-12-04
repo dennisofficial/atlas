@@ -41,6 +41,10 @@ describe('agent37CreateBodyOf', () => {
     )
     expect(body.env.ATLAS_SANDBOX_NAME).toBe('atlas-pod-1')
     expect(body.env.ATLAS_DAEMON_PORT).toBe('47300')
+    expect(body.env.ATLAS_TERMINAL_SOCKET_PORT).toBe('47301')
+    expect(body.env.ATLAS_WEB_ORIGINS).toBe(
+      'https://byatlas.io,https://*.byatlas.dev,http://localhost:*',
+    )
     expect(body.env.PORT).toBeUndefined()
     expect(body.env.ATLAS_DAEMON_BUNDLE_URL).toBe('https://api.byatlas.io/agent/daemon/bundle')
     expect(body.env.ATLAS_DAEMON_HOME).toBe('/atlas/home/.atlas/daemon')

@@ -17,6 +17,8 @@ export const terminals = {
   resize: vi.fn(),
   close: vi.fn(),
   read: vi.fn(),
+  ticket: vi.fn(),
+  exited: vi.fn(),
 }
 
 export const createTerminalApp = (): Promise<NestExpressApplication> =>

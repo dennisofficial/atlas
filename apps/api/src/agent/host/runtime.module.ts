@@ -21,8 +21,10 @@ import type { AgentHostEnv } from '../config/env'
 import type { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { localPodControlOf } from '../control/local-pod-control'
 import type { ArtifactsPort } from '../control/artifacts-port'
+import { TERMINAL_TICKETS, terminalTicketsOf, type TerminalTickets } from '../terminal-tickets'
 import { ControlModule } from './control.module'
 import { createPgHostPresence } from '../presence/pg-host-presence'
+import type { PodOps } from './pod-ops'
 import type { SandboxProvider } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 import { sandboxProviderOf } from '@dltech/atlas-pods/sandbox/sandbox-providers'
 import { GithubTokenReader } from '../tokens/github-token-reader'
@@ -42,6 +44,7 @@ import {
   MEDIA_SIGNER,
   MODEL_TOKENS,
   POD_CONTROL,
+  POD_OPS,
   PREVIEWS,
   PREVIEW_RECONCILER,
   PRESENCE,
@@ -122,6 +125,17 @@ const podControlProvider: Provider = {
   ],
 }
 
+const terminalTicketsProvider: Provider = {
+  provide: TERMINAL_TICKETS,
+  useFactory: (
+    env: AgentHostEnv,
+    previews: PreviewTunnels,
+    reconciler: PreviewReconciler,
+    ops: PodOps | null,
+  ): TerminalTickets => terminalTicketsOf({ env, previews, reconciler, ops }),
+  inject: [AGENT_HOST_ENV, PREVIEWS, PREVIEW_RECONCILER, { token: POD_OPS, optional: true }],
+}
+
 const configProvider: Provider = {
   provide: CONFIG_SOURCE,
   useFactory: (env: AgentHostEnv, db: Db, cipher: SecretCipher): ConfigSource =>
@@ -178,6 +192,7 @@ export const runtimeProviders: readonly Provider[] = [
   previewsProvider,
   previewReconcilerProvider,
   podControlProvider,
+  terminalTicketsProvider,
   configProvider,
   githubTokensProvider,
   signingKeysProvider,
@@ -191,6 +206,7 @@ export const runtimeExports: readonly symbol[] = [
   SANDBOX,
   PREVIEWS,
   POD_CONTROL,
+  TERMINAL_TICKETS,
   CONFIG_SOURCE,
   GITHUB_TOKENS,
   SIGNING_KEYS,

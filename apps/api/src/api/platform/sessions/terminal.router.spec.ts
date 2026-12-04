@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { ServiceUnavailableException } from '@nestjs/common'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import request from 'supertest'
 import { as } from '../../../_module/trpc/trpc-middleware.fixture'
@@ -88,5 +89,60 @@ describe('TerminalRouter', () => {
     })
     expect(response.status).toBe(400)
     expect(terminals.rename).not.toHaveBeenCalled()
+  })
+
+  it('mints a socket ticket for the owner', async () => {
+    terminals.ticket.mockResolvedValue({
+      url: 'wss://47301-label.byatlas.dev',
+      ticket: 'tt1.payload.signature',
+      expiresAt: 1_800_000_000_000,
+      sessionId: 'pod-1',
+    })
+    const response = await mutate({
+      path: 'terminal.ticket',
+      token: 'session-a',
+      input: { sessionId: 's1' },
+    })
+    expect(response.status).toBe(200)
+    expect(terminals.ticket).toHaveBeenCalledWith({ userId: 'user-a', sessionId: 's1' })
+    expect(response.body.result.data.sessionId).toBe('pod-1')
+  })
+
+  it('answers a tunnel failure with SERVICE_UNAVAILABLE', async () => {
+    terminals.ticket.mockRejectedValue(new ServiceUnavailableException('the tunnel is failed'))
+    const response = await mutate({
+      path: 'terminal.ticket',
+      token: 'session-a',
+      input: { sessionId: 's1' },
+    })
+    expect(response.status).toBe(503)
+  })
+
+  it('records an exit the socket lane reports for the owner', async () => {
+    terminals.exited.mockResolvedValue({ state: 'done' })
+    const response = await mutate({
+      path: 'terminal.exited',
+      token: 'session-a',
+      input: { sessionId: 's1', terminalId: 't1', exitCode: 0, signal: null },
+    })
+    expect(response.status).toBe(200)
+    expect(terminals.exited).toHaveBeenCalledWith({
+      userId: 'user-a',
+      sessionId: 's1',
+      terminalId: 't1',
+      exitCode: 0,
+      signal: null,
+    })
+  })
+
+  it('refuses a batched exit call', async () => {
+    const response = await mutate({
+      path: 'terminal.exited',
+      token: 'session-a',
+      input: { sessionId: 's1', terminalId: 't1', exitCode: 0, signal: null },
+      batch: true,
+    })
+    expect(response.status).toBe(400)
+    expect(terminals.exited).not.toHaveBeenCalled()
   })
 })

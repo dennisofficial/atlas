@@ -18,6 +18,12 @@ export {
 } from './connection'
 export { DaemonEngine } from './daemon-engine'
 export {
+  TERMINAL_TICKET_TTL_SECONDS,
+  mintTerminalTicket,
+  terminalTicketValid,
+  type TerminalTicketClaims,
+} from './terminal-ticket'
+export {
   defineOp,
   type CallContext,
   type DaemonGroup,

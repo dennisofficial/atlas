@@ -76,6 +76,13 @@ export type TerminalCloseInput = z.infer<typeof terminalCloseInputSchema>
 export const terminalReadInputSchema = terminalRefInputSchema.extend({
   offset: z.number().int().min(0),
 })
+
+export const terminalExitInputSchema = terminalRefInputSchema.extend({
+  exitCode: z.number().int().nullable(),
+  signal: z.string().min(1).nullable(),
+})
+export type TerminalExitInput = z.infer<typeof terminalExitInputSchema>
+
 export type TerminalReadInput = z.infer<typeof terminalReadInputSchema>
 export const terminalReadOutputSchema = terminalReadResultSchema
 export type TerminalReadOutput = z.infer<typeof terminalReadOutputSchema>
@@ -122,5 +129,16 @@ export const terminalStreamAttachInputSchema = z.strictObject({
   ),
 })
 export type TerminalStreamAttachInput = z.infer<typeof terminalStreamAttachInputSchema>
+
+export const terminalTicketInputSchema = z.strictObject({ sessionId: sessionIdSchema })
+export type TerminalTicketInput = z.infer<typeof terminalTicketInputSchema>
+
+export const terminalTicketOutputSchema = z.strictObject({
+  url: z.string().regex(/^wss?:\/\//),
+  ticket: z.string().min(1),
+  expiresAt: z.number().int().min(0),
+  sessionId: sessionIdSchema,
+})
+export type TerminalTicketOutput = z.infer<typeof terminalTicketOutputSchema>
 
 export const TERMINAL_STREAM_BUFFER_BYTES = 262_144

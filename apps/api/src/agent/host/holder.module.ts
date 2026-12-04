@@ -199,6 +199,7 @@ const podMetricsRelayProvider: Provider = {
     contextContentStoreProvider,
   ],
   exports: [
+    RuntimeModule,
     HOST_WATCH,
     HOLDER,
     POD_OPS,

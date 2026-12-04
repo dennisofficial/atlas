@@ -9,6 +9,9 @@ import {
   DAEMON_PORT_ENV,
   DAEMON_RESTART_HINT_ENV,
   EDaemonCapability,
+  TERMINAL_SOCKET_PORT,
+  TERMINAL_SOCKET_PORT_ENV,
+  WEB_ORIGINS_ENV,
 } from '@dltech/atlas-protocol'
 import { DaemonEngine } from '@dltech/atlas-protocol/engine'
 import { CGROUP_ROOT } from '@dltech/atlas-sandbox'
@@ -19,7 +22,9 @@ import { ATLAS_VOLUME_BUN_CACHE, sanitizeChildEnv, withVolumeBunCache } from './
 import { daemonCpuReadingOf } from './cpu'
 import { DiskCallStore, daemonHomeFromEnv } from './disk-store'
 import { daemonGroups } from './ops'
+import { TerminalHub } from './ops/terminal/hub'
 import { CGROUP_ROOT_ENV, protectDaemon, workMemory } from './protection'
+import { listenTerminalSocket, webOriginsOf } from './terminal-socket'
 import { listenWebSocket } from './transport'
 import { DAEMON_VERSION } from './version'
 
@@ -63,6 +68,7 @@ const atlasVolume = atlasVolumeMounted()
 if (atlasVolume) ensureBunCacheDir()
 const childEnv = withVolumeBunCache({ env: sanitizeChildEnv(env), atlasVolume })
 const bootId = randomUUID()
+const terminals = new TerminalHub()
 const engine = new DaemonEngine({
   bootId,
   version: DAEMON_VERSION,
@@ -70,7 +76,7 @@ const engine = new DaemonEngine({
   minProtocol: DAEMON_LINK_PROTOCOL_MIN_VERSION,
   token,
   store: new DiskCallStore(home),
-  groups: daemonGroups({ env: childEnv, home }),
+  groups: daemonGroups({ env: childEnv, home, terminals }),
   capabilities: [
     EDaemonCapability.ExecDeadline,
     EDaemonCapability.McpRequest,
@@ -86,6 +92,13 @@ const engine = new DaemonEngine({
 })
 await engine.open()
 
+const terminalSocket = listenTerminalSocket({
+  port: Number(env[TERMINAL_SOCKET_PORT_ENV] ?? TERMINAL_SOCKET_PORT),
+  daemonToken: token,
+  webOrigins: webOriginsOf(env[WEB_ORIGINS_ENV]),
+  terminals,
+})
+
 let drained = false
 const handleDrain = (deadlineMs: number): void => {
   if (drained) return
@@ -94,6 +107,7 @@ const handleDrain = (deadlineMs: number): void => {
   void engine
     .drain({ deadlineMs })
     .then(() => {
+      terminalSocket.closeAll('draining')
       listener.stop()
       return engine.stop()
     })
@@ -110,6 +124,7 @@ const handleRestart = async (bundleUrl?: string | undefined): Promise<void> => {
     })
   }
   console.log('atlas-daemon restarting')
+  terminalSocket.closeAll('restarted')
   setTimeout(() => {
     listener.stop()
     void engine.stop().then(() => process.exit(0))
@@ -130,11 +145,12 @@ const listener = listenWebSocket({
 
 const handleSignal = (): void => {
   listener.stop()
+  terminalSocket.closeAll('draining')
   void engine.stop().then(() => process.exit(0))
 }
 process.on('SIGTERM', handleSignal)
 process.on('SIGINT', handleSignal)
 
 console.log(
-  `atlas-daemon ${DAEMON_VERSION} listening on ${listener.port} bootId=${bootId} protection=${JSON.stringify(protection)}`,
+  `atlas-daemon ${DAEMON_VERSION} listening on ${listener.port} bootId=${bootId} protection=${JSON.stringify(protection)} terminalSocket=${terminalSocket.port}`,
 )

@@ -27,6 +27,8 @@ export const CP_POD_OPS = [
   'metrics.subscribe',
   'metrics.unsubscribe',
   'services.log',
+  'previews.ensure',
+  'previews.status',
 ] as const
 
 export enum EPodNotReady {

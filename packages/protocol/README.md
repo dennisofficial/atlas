@@ -115,6 +115,29 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `servicesLogInputSchema`, `servicesLogOutputSchema`: the session and service, and the last 64 KiB
   of that service's log as `text`, with `truncated` set when earlier output was dropped.
 
+### Stream a terminal
+
+- `terminalRowSchema`, `terminalListOutputSchema`, `terminalOpenOutputSchema`,
+  `terminalMutationOutputSchema`, `terminalReadOutputSchema`: the terminal rows, and the open, close,
+  rename, write, resize and read of one. `terminalReadOutputSchema` answers `offset`, `data` (base64),
+  `totalBytes` and the `exited` exit, or `null`.
+- `terminalStreamFrameSchema`, `terminalStreamOutputSchema`, `terminalStreamAttachInputSchema`: the
+  SSE fallback lane — `ready`, `parked`, `output`, `exit`, `closed` and `gap`, the async iterable of
+  those frames, and the cursors a client attaches with. `TERMINAL_STREAM_BUFFER_BYTES` (262 144) caps
+  one socket's outbound queue.
+- `terminalTicketInputSchema`, `terminalTicketOutputSchema`: the ticket that opens the browser socket to
+  the pod. The input is `{sessionId}`; the output is the `wss` `url`, the `ticket`, its `expiresAt` in
+  epoch ms, and the `sessionId` the daemon echoes back.
+- `terminalSocketClientFrameSchema`, `TerminalSocketClientFrame`: the browser frames, tagged `t` —
+  `attach` (`v: 1`, the ticket, and the cursors), `input`, `resize`, `read` with its `reqId`, and
+  `ping`.
+- `terminalSocketServerFrameSchema`, `TerminalSocketServerFrame`, `terminalSocketReadyTerminalSchema`:
+  the daemon frames — `ready` with the terminals and their offsets, `output`, `exit`, `read` with its
+  `reqId`, `lost`, `gap`, `closed` with `restarted`, `draining` or `replaced`, and `pong`.
+  `terminalSocketCloseReasonSchema` names the `closed` reasons.
+- `TERMINAL_SOCKET_CLOSE`: the close codes of the socket, `unauthorized` (4401) and `replaced` (4409).
+  `TERMINAL_SOCKET_PORT` (47301): the daemon's terminal socket port, separate from the daemon link.
+
 ### Speak the session API
 
 - `sessionListInputSchema`, `sessionSummarySchema`, `sessionListOutputSchema`: the session list.
@@ -180,6 +203,10 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 - `MemoryCallStore`, `CallJournal`, `ECallJournalState`: the journal a restart replays.
 - `daemonToken({secret, sandboxName})`, `daemonTokenMatches({want, token})`: the token the host
   presents, derived from the sandbox name.
+- `mintTerminalTicket({daemonToken, sessionId, userId, ttlSeconds, nowMs})`,
+  `terminalTicketValid({daemonToken, ticket, nowMs})`, `TERMINAL_TICKET_TTL_SECONDS` (60): the `tt1`
+  ticket the API mints and the daemon verifies offline for one pod. It rides the `./engine` subpath
+  only, because it signs with `node:crypto`.
 
 ### Link to the Mac app
 

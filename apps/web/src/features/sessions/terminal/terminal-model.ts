@@ -30,7 +30,6 @@ export type TerminalSnapshot = {
   loaded: boolean
   link: ETerminalConnection
   problem: TerminalProblem | undefined
-  cursors: Readonly<Record<string, number>>
 }
 
 export const EMPTY_TERMINALS: TerminalSnapshot = {
@@ -39,7 +38,6 @@ export const EMPTY_TERMINALS: TerminalSnapshot = {
   loaded: false,
   link: ETerminalConnection.Connecting,
   problem: undefined,
-  cursors: {},
 }
 
 const RETRY_BASE_MS = 1000
@@ -87,16 +85,11 @@ export function withRows(args: {
     state: tabStateOf(row),
     cwd: cwdOf?.(row.terminalId) ?? cwdById.get(row.terminalId),
   }))
-  const alive = new Set(tabs.map((tab) => tab.row.terminalId))
-  const cursors = Object.fromEntries(
-    Object.entries(snapshot.cursors).filter(([terminalId]) => alive.has(terminalId)),
-  )
   return {
     ...snapshot,
     tabs,
     activeId: pickActive({ tabs, activeId: snapshot.activeId }),
     loaded: true,
-    cursors,
   }
 }
 
@@ -107,13 +100,9 @@ export const selectTab = (snapshot: TerminalSnapshot, terminalId: string): Termi
 
 export function closeTab(snapshot: TerminalSnapshot, terminalId: string): TerminalSnapshot {
   const tabs = snapshot.tabs.filter((tab) => tab.row.terminalId !== terminalId)
-  const cursors = Object.fromEntries(
-    Object.entries(snapshot.cursors).filter(([id]) => id !== terminalId),
-  )
   return {
     ...snapshot,
     tabs,
-    cursors,
     activeId: pickActive({ tabs, activeId: snapshot.activeId }),
   }
 }
@@ -141,6 +130,26 @@ export const applyExit = (
   ),
 })
 
+export const applyLost = (snapshot: TerminalSnapshot, terminalId: string): TerminalSnapshot => ({
+  ...snapshot,
+  tabs: snapshot.tabs.map((tab) =>
+    tab.row.terminalId === terminalId
+      ? {
+          ...tab,
+          state: ETerminalTabState.Ended,
+          row: {
+            ...tab.row,
+            state: 'ended',
+            exitCode: null,
+            signal: null,
+            endedReason: 'pod-slept',
+            endedAt: Date.now(),
+          },
+        }
+      : tab,
+  ),
+})
+
 export const withLink = (
   snapshot: TerminalSnapshot,
   link: ETerminalConnection,
@@ -155,23 +164,25 @@ export const withProblem = (
 ): TerminalSnapshot =>
   sameProblem(snapshot.problem, problem) ? snapshot : { ...snapshot, problem }
 
-export const cursorOf = (snapshot: TerminalSnapshot, terminalId: string): number =>
-  snapshot.cursors[terminalId] ?? 0
+export const cursorOf = (cursors: ReadonlyMap<string, number>, terminalId: string): number =>
+  cursors.get(terminalId) ?? 0
 
-export const setCursor = (
-  snapshot: TerminalSnapshot,
+export const advanceCursor = (
+  cursors: Map<string, number>,
   terminalId: string,
   offset: number,
-): TerminalSnapshot => {
-  if (offset <= cursorOf(snapshot, terminalId)) return snapshot
-  return { ...snapshot, cursors: { ...snapshot.cursors, [terminalId]: offset } }
+): void => {
+  if (offset > cursorOf(cursors, terminalId)) cursors.set(terminalId, offset)
 }
 
-export const cursorsOf = (snapshot: TerminalSnapshot): { terminalId: string; offset: number }[] =>
-  snapshot.tabs.filter(isLiveTab).map((tab) => ({
-    terminalId: tab.row.terminalId,
-    offset: cursorOf(snapshot, tab.row.terminalId),
-  }))
+export const outputSliceOf = (args: {
+  offset: number
+  data: Uint8Array
+  cursor: number
+}): Uint8Array | undefined => {
+  const skip = Math.max(0, args.cursor - args.offset)
+  return skip < args.data.length ? args.data.subarray(skip) : undefined
+}
 
 export const tabLabelOf = (row: TerminalRow): string => `Terminal ${row.ordinal}`
 
@@ -199,10 +210,3 @@ export const renameTab = (
     tab.row.terminalId === terminalId ? { ...tab, row: { ...tab.row, name } } : tab,
   ),
 })
-
-export function resetCursor(snapshot: TerminalSnapshot, terminalId: string): TerminalSnapshot {
-  if (snapshot.cursors[terminalId] === undefined) return snapshot
-  const cursors = { ...snapshot.cursors }
-  delete cursors[terminalId]
-  return { ...snapshot, cursors }
-}

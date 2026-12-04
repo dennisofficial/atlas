@@ -1,5 +1,4 @@
 import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
-import { daemonToken } from '@dltech/atlas-protocol/engine'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
 import { WAKE_DEADLINE_MS } from '../wake-deadline'
@@ -27,7 +26,7 @@ import {
 } from './agent37-lifecycle'
 import { resizeAgent37Instance } from './agent37-resize'
 import { agent37ResizeProbe } from './agent37-resize-state'
-import { agent37InstanceNameOf } from './agent37-instances'
+import { agent37DaemonToken } from './agent37-instances'
 import type { Agent37SandboxProviderArgs } from './agent37-provider-args'
 import { seedFailedStartOf } from './agent37-provider-failure'
 import { liveAgent37Client, type Agent37Client } from './agent37-client'
@@ -50,10 +49,6 @@ export class Agent37SandboxProvider extends SandboxProvider {
       this.args.client ??
       liveAgent37Client({ apiKey, fetch: this.args.fetch, retry: this.args.retry })
     )
-  }
-
-  private tokenOf(sandboxName: string): string {
-    return daemonToken({ secret: this.args.daemonSecret, sandboxName })
   }
 
   override async verifyDaemon(args: {
@@ -83,7 +78,10 @@ export class Agent37SandboxProvider extends SandboxProvider {
     return await verifyAgent37Daemon({
       client: args.client,
       instanceId: args.instanceId,
-      token: this.tokenOf(agent37InstanceNameOf(args.target.sandboxSessionId)),
+      token: agent37DaemonToken({
+        secret: this.args.daemonSecret,
+        podSessionId: args.target.sandboxSessionId,
+      }),
       bundle: this.args.daemonBundle,
       bundleUrl: this.args.daemonBundleUrl,
       budgetMs: this.wakeDeadlineMs,
@@ -148,7 +146,8 @@ export class Agent37SandboxProvider extends SandboxProvider {
         env: this.args.env,
         instances: this.args.instances,
         daemonBundleUrl: this.args.daemonBundleUrl,
-        token: (sandboxName) => this.tokenOf(sandboxName),
+        token: ({ podSessionId }) =>
+          agent37DaemonToken({ secret: this.args.daemonSecret, podSessionId }),
         budgetMs: this.wakeDeadlineMs,
         monotonicNow: now,
         log: this.args.log,
@@ -190,7 +189,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
         instances: this.args.instances,
         podSessionId: sessionId,
         resolved,
-        token: this.tokenOf(resolved.sandboxName),
+        token: agent37DaemonToken({ secret: this.args.daemonSecret, podSessionId: sessionId }),
         start: agent37StartOf({ created: resolved.created, ready, repairedLater }),
         instance,
         readAt,

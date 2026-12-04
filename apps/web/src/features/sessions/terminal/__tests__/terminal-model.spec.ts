@@ -8,15 +8,15 @@ import {
   ETerminalOp,
   ETerminalTabState,
   activeTab,
+  advanceCursor,
   applyExit,
+  applyLost,
   canOpen,
   closeTab,
   cursorOf,
-  cursorsOf,
-  resetCursor,
+  outputSliceOf,
   retryDelayMs,
   selectTab,
-  setCursor,
   tabStateOf,
   withProblem,
   withRows,
@@ -78,13 +78,28 @@ describe('terminal model', () => {
     expect(withEnded.tabs[0]?.state).toBe(ETerminalTabState.Ended)
   })
 
-  it('advances cursors by decoded bytes and never rewinds them', () => {
-    const base = loaded([row()])
-    const advanced = setCursor(base, 't1', 12)
-    expect(cursorOf(advanced, 't1')).toBe(12)
-    expect(cursorOf(setCursor(advanced, 't1', 4), 't1')).toBe(12)
-    expect(cursorsOf(advanced)).toEqual([{ terminalId: 't1', offset: 12 }])
-    expect(cursorOf(resetCursor(advanced, 't1'), 't1')).toBe(0)
+  it('advances a cursor map by decoded bytes and never rewinds it', () => {
+    const cursors = new Map<string, number>()
+    expect(cursorOf(cursors, 't1')).toBe(0)
+    advanceCursor(cursors, 't1', 12)
+    expect(cursorOf(cursors, 't1')).toBe(12)
+    advanceCursor(cursors, 't1', 4)
+    expect(cursorOf(cursors, 't1')).toBe(12)
+  })
+
+  it('slices a frame down to the bytes the cursor has not shown', () => {
+    const frame = (offset: number, text: string) => ({
+      offset,
+      data: new TextEncoder().encode(text),
+    })
+    const decode = (bytes: Uint8Array | undefined) =>
+      bytes === undefined ? undefined : new TextDecoder().decode(bytes)
+
+    expect(decode(outputSliceOf({ ...frame(0, 'hello'), cursor: 0 }))).toBe('hello')
+    expect(decode(outputSliceOf({ ...frame(0, 'hello'), cursor: 3 }))).toBe('lo')
+    expect(outputSliceOf({ ...frame(0, 'hello'), cursor: 5 })).toBeUndefined()
+    expect(outputSliceOf({ ...frame(0, 'hello'), cursor: 9 })).toBeUndefined()
+    expect(decode(outputSliceOf({ ...frame(5, 'world'), cursor: 2 }))).toBe('world')
   })
 
   it('marks a terminal ended with its exit code', () => {
@@ -95,11 +110,22 @@ describe('terminal model', () => {
     expect(tab?.row.endedReason).toBe('exited')
   })
 
-  it('drops a closed terminal and its cursor', () => {
-    const both = setCursor(loaded([row(), row({ terminalId: 't2', ordinal: 2 })]), 't2', 8)
+  it('marks one lost terminal ended as pod-slept and leaves the others live', () => {
+    const lost = applyLost(loaded([row(), row({ terminalId: 't2', ordinal: 2 })]), 't1')
+    expect(lost.tabs[0]?.row.endedReason).toBe('pod-slept')
+    expect(lost.tabs[0]?.state).toBe(ETerminalTabState.Ended)
+    expect(lost.tabs[1]?.state).toBe(ETerminalTabState.Open)
+  })
+
+  it('keeps the terminal snapshot free of read cursors', () => {
+    const snapshot = loaded([row()])
+    expect(Object.keys(snapshot)).not.toContain('cursors')
+  })
+
+  it('drops a closed terminal', () => {
+    const both = loaded([row(), row({ terminalId: 't2', ordinal: 2 })])
     const closed = closeTab(selectTab(both, 't2'), 't2')
     expect(closed.tabs.map((tab) => tab.row.terminalId)).toEqual(['t1'])
-    expect(closed.cursors.t2).toBeUndefined()
     expect(closed.activeId).toBe('t1')
   })
 

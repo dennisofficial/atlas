@@ -57,12 +57,18 @@ function TerminalChip(props: {
   return (
     <div
       className={cn(
-        'group/tab relative flex h-full max-w-40 shrink-0 items-center border-r border-border text-xs',
-        active ? 'bg-background text-foreground' : 'text-muted-foreground hover:text-foreground',
+        'group/tab relative flex h-full max-w-40 shrink-0 items-center pl-2 text-xs',
+        active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
         ended && !active && 'opacity-60',
       )}
     >
-      {active ? <span aria-hidden className="absolute inset-x-0 top-0 h-px bg-primary" /> : null}
+      <span
+        aria-hidden
+        className={cn(
+          'absolute inset-x-2 bottom-0 h-0.5 bg-foreground transition-opacity',
+          active ? 'opacity-100' : 'opacity-0',
+        )}
+      />
       <span className={cn('size-1.5 shrink-0 rounded-full', DOT_CLASS[tab.state])} />
       {editing ? (
         <input
@@ -84,7 +90,7 @@ function TerminalChip(props: {
           onDoubleClick={handleDoubleClick}
           aria-pressed={active}
           title={label}
-          className="flex h-full min-w-0 items-center gap-1.5 pr-1 pl-1.5 whitespace-nowrap outline-none"
+          className="flex h-full min-w-0 items-center gap-1.5 bg-transparent pr-1 pl-1.5 whitespace-nowrap outline-none"
         >
           <span className={cn('truncate', ended && 'line-through decoration-muted-foreground/50')}>
             {label}
@@ -96,7 +102,7 @@ function TerminalChip(props: {
         aria-label={`Close ${label}`}
         onClick={props.onClose}
         className={cn(
-          'mr-1 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground',
+          'flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground',
           active
             ? 'opacity-100'
             : 'opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100',
@@ -183,7 +189,7 @@ export function TerminalStrip(props: {
   }
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border bg-muted/30 pr-1.5">
+    <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-2">
       <div ref={ref} className="flex h-full min-w-0 flex-1 items-stretch overflow-hidden">
         {tabs.map((tab) => (
           <TerminalChip

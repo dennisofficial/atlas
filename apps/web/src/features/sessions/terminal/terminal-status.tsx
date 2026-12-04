@@ -1,34 +1,8 @@
 'use client'
 
-import { ChevronRightIcon, FolderIcon, TriangleAlertIcon } from 'lucide-react'
-
-import { cn } from '@dltech/atlas-ui/lib/utils'
+import { TriangleAlertIcon } from 'lucide-react'
 
 import { type TerminalProblem, type TerminalTab, isLiveTab, shellStateOf } from './terminal-model'
-
-export function TerminalBreadcrumb({ cwd }: { cwd: string }) {
-  const segments = cwd.split('/').filter((segment) => segment.length > 0)
-  return (
-    <div className="flex h-7 shrink-0 items-center gap-1 border-b border-border/70 px-2">
-      <FolderIcon className="size-3 shrink-0 text-muted-foreground/70" />
-      {segments.map((segment, index) => (
-        <span key={`${segment}-${index}`} className="flex min-w-0 items-center gap-1">
-          {index > 0 ? (
-            <ChevronRightIcon className="size-2.5 shrink-0 text-muted-foreground/40" />
-          ) : null}
-          <span
-            className={cn(
-              'truncate font-mono text-[11px]',
-              index === segments.length - 1 ? 'text-foreground' : 'text-muted-foreground',
-            )}
-          >
-            {segment}
-          </span>
-        </span>
-      ))}
-    </div>
-  )
-}
 
 export function TerminalProblemBar({ problem }: { problem: TerminalProblem }) {
   return (
