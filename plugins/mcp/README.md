@@ -48,6 +48,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
   `tools/call` through the daemon's `mcp.request` op when the daemon advertises it, so the call
   survives a host handoff; the handshake and `tools/list` stay on `mcp.send`.
 - `McpBridgeTool` and `MCP_NAME_PREFIX`: the model tool for one tool of one server, and the `mcp__` prefix of its name.
+- A result longer than `MAX_MODEL_TEXT_CHARACTERS` reaches the model as its front plus a note. The note names the file under `$ATLAS_SESSION_DIR/mcp-results/` that holds the whole result, with long text fields written out line by line (`readableTextOf`), so the model can read or grep it.
 - `McpSignInTool`: the `operator_mcp_sign_in` tool.
 
 ### Read the roster

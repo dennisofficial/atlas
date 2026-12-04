@@ -14,6 +14,7 @@ import { McpSignInBook } from './sign-in-book'
 import { McpSignInTool } from './sign-in'
 import { CONNECT_TIMEOUT_MS, McpClients } from './clients'
 import { bridgeToolsOf } from './tools-of'
+import { resultSaverOf } from './full-result'
 import { McpTransportError } from './types'
 
 export { MCP_NAME_PREFIX, McpBridgeTool } from './bridge-tool'
@@ -94,6 +95,7 @@ export const mcpPod = (args: McpPodArgs): PodSlot => {
               ...(call.signal === undefined ? {} : { signal: call.signal }),
             })
           },
+          save: resultSaverOf(ctx),
         }),
         new McpSignInTool({ ctx, resource: config, signIns }),
       ]

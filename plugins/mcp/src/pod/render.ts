@@ -1,10 +1,9 @@
 import type { ImagePart, ModelPart, TextPart } from '@dltech/atlas-core'
 
+import { readableTextOf } from './readable'
 import { asRecord, type McpCallResult } from './types'
 
 export const MAX_MODEL_TEXT_CHARACTERS = 30_000
-
-const TRUNCATION_NOTE = `[the result exceeded ${MAX_MODEL_TEXT_CHARACTERS} characters, so this text is the front of it]`
 
 export type RenderedResult = {
   text: string
@@ -12,10 +11,7 @@ export type RenderedResult = {
   hasImages: boolean
 }
 
-const capText = (text: string): string =>
-  text.length <= MAX_MODEL_TEXT_CHARACTERS
-    ? text
-    : `${text.slice(0, MAX_MODEL_TEXT_CHARACTERS)}\n${TRUNCATION_NOTE}`
+export type SavedResult = { ok: true; path: string } | { ok: false; reason: string }
 
 const textBlockOf = (block: unknown): string | undefined => {
   const record = asRecord(block)
@@ -45,7 +41,7 @@ export const renderContent = (raw: unknown): RenderedResult => {
   if (raw === undefined) return { text: '', parts: [], hasImages: false }
 
   if (!Array.isArray(raw)) {
-    const text = capText(stringifyRaw(raw))
+    const text = stringifyRaw(raw)
     return { text, parts: [{ type: 'text', text }], hasImages: false }
   }
 
@@ -63,12 +59,38 @@ export const renderContent = (raw: unknown): RenderedResult => {
   const notes = dropped.map(
     (name) => `[one ${name} block was dropped because Atlas renders text and images only]`,
   )
-  const text = capText([...texts.map((part) => part.text), ...notes].join('\n'))
+  const text = [...texts.map((part) => part.text), ...notes].join('\n')
   return { text, parts: [{ type: 'text', text }, ...images], hasImages: images.length > 0 }
 }
 
 export const renderCall = (result: McpCallResult): RenderedResult =>
   renderContent(result.structuredContent ?? result.content)
+
+export const isOverLimit = (text: string): boolean => text.length > MAX_MODEL_TEXT_CHARACTERS
+
+export const fileTextOf = (result: McpCallResult): string => {
+  if (result.structuredContent !== undefined) return readableTextOf(result.structuredContent)
+  if (!Array.isArray(result.content)) return readableTextOf(result.content)
+  return result.content
+    .map(textBlockOf)
+    .filter((text): text is string => text !== undefined)
+    .map(readableTextOf)
+    .join('\n\n')
+}
+
+const noteOf = (args: { total: number; saved: SavedResult }): string => {
+  const head = `[Only the first ${MAX_MODEL_TEXT_CHARACTERS} of ${args.total} characters are shown.`
+  if (!args.saved.ok) return `${head} The full result could not be saved: ${args.saved.reason}]`
+  return `${head} The full result is saved at ${args.saved.path}, with long text fields written out line by line. Use read or grep on that path for anything you do not see here.]`
+}
+
+export const previewOf = (args: { text: string; saved: SavedResult }): string =>
+  `${args.text.slice(0, MAX_MODEL_TEXT_CHARACTERS)}\n${noteOf({ total: args.text.length, saved: args.saved })}`
+
+export const cappedOf = (text: string): string =>
+  isOverLimit(text)
+    ? `${text.slice(0, MAX_MODEL_TEXT_CHARACTERS)}\n[Only the first ${MAX_MODEL_TEXT_CHARACTERS} of ${text.length} characters are shown.]`
+    : text
 
 const withoutInlineData = (block: unknown): unknown => {
   const record = asRecord(block)
