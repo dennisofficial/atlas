@@ -186,6 +186,30 @@ describe('analytics append hook', () => {
     expect(analytics.captured).toEqual([])
   })
 
+  it('reports how long a rate-limited failure was told to wait', async () => {
+    const epoch = await seed(plane)
+    await append(plane, epoch, [
+      {
+        type: 'run-failed',
+        failure: {
+          kind: ERunFailureKind.RateLimited,
+          message: 'slow down',
+          statusCode: 429,
+          retryAt: '2026-11-19T12:00:30.000Z',
+        },
+      },
+      {
+        type: 'run-failed',
+        failure: { kind: ERunFailureKind.RateLimited, message: 'slow down', statusCode: 429 },
+      },
+    ])
+
+    expect(analytics.captured.map((entry) => entry.properties.retry_after_ms)).toEqual([
+      30_000,
+      null,
+    ])
+  })
+
   it('maps failures, denials, agents and pull requests', async () => {
     const epoch = await seed(plane)
     await append(plane, epoch, [
