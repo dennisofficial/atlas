@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 
 import { messageOfFailure } from './message-of'
-import { isSearchUnsupported } from './file-search-source'
 import type { FileSource } from './file-source'
 
 export const SEARCH_DEBOUNCE_MS = 120
@@ -12,7 +11,6 @@ export enum EFileSearchStatus {
   Idle = 'idle',
   Loading = 'loading',
   Ready = 'ready',
-  Unsupported = 'unsupported',
   Failed = 'failed',
 }
 
@@ -24,7 +22,6 @@ export type FileSearchView =
       paths: { path: string; positions: number[] }[]
       truncated: boolean
     }
-  | { status: EFileSearchStatus.Unsupported }
   | { status: EFileSearchStatus.Failed; message: string }
 
 type Settled = { query: string; view: FileSearchView }
@@ -54,9 +51,7 @@ export function useFileSearch(args: {
           active &&
           setSettled({
             query,
-            view: isSearchUnsupported(failure)
-              ? { status: EFileSearchStatus.Unsupported }
-              : { status: EFileSearchStatus.Failed, message: messageOfFailure(failure) },
+            view: { status: EFileSearchStatus.Failed, message: messageOfFailure(failure) },
           }),
       )
     }, SEARCH_DEBOUNCE_MS)
