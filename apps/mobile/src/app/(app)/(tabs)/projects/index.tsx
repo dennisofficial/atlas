@@ -1,6 +1,5 @@
-import { InProgressScreen } from '../../../../navigation/in-progress-screen'
-import { EAppTab } from '../../../../navigation/tabs'
+import { ProjectsScreen } from '../../../../projects/projects-screen'
 
-export default function ProjectsScreen() {
-  return <InProgressScreen tab={EAppTab.Projects} />
+export default function ProjectsTabScreen() {
+  return <ProjectsScreen />
 }

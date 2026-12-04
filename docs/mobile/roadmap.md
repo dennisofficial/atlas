@@ -9,8 +9,8 @@ in the same PR.
 - **Native, not a web port.** Use iOS patterns: native-stack headers with large titles, sheets,
   context menus, swipe actions, SF Symbols where Expo exposes them.
 - **Navigation.** A native tab bar (`expo-router/native-tabs`) with the four tabs: Sessions,
-  Routines, Projects, Artifacts. Routines and Projects show an in-progress placeholder until
-  their feature ships. Settings and sign-out open from the avatar button in every tab's
+  Routines, Projects, Artifacts. Routines shows an in-progress placeholder until its feature
+  ships. Settings and sign-out open from the avatar button in every tab's
   header.
 - **v2 only.** Use `@dltech/atlas-client` (stream, session follower, sessions feed) and the API
   through `@dltech/atlas-api-router`. Never import v1 (`@dltech/atlas-client/channel`, v1 tRPC
@@ -83,13 +83,22 @@ in the same PR.
 - [x] Session Details card: the info button opens a floating card with web's Details sections
   (usage, pod, todo, pull requests, context files, subscriptions, services, sub-agents and
   background shells)
-- [ ] Model and effort per session
-- [ ] Changes: diff list and file diffs (`sessions.changes`, `sessions.changeContent`)
+- [x] Model and effort per session: the session composer's model, effort and fast controls send
+  `model-set` (`session-model-controls.tsx`)
+- Changes, files, terminal and browser stay on web and Mac only (Dennis, 2026-12-02, #3418). iOS
+  has the session Details pane only
 - Pod controls
   - [x] 1. Sleep and wake from the Details card's Pod section
-  - [ ] 2. Keep awake (`holdPod`)
-- [ ] Sub-agents and teammates: open a child session from the transcript
-- [ ] Projects tab
+  - Keep awake: web has no such control. `holdPod` is only the heartbeat of the Files and Terminal
+    tabs, which stay on web and Mac
+- [x] Sub-agents and teammates: a spawn row and an ending notice open the sub-agent transcript;
+  the Details sheet opens the parent and each teammate session. Web does not link a teammate's
+  spawn row either
+- Projects tab
+  - [x] 1. The project list: avatar, repository and last update, a tap starts a session in the
+    project, the gear and the long-press menu open its settings
+  - [ ] 2. New project, as web's New project dialog: source, repository, details and secrets
+    (`projects.create`)
 - [ ] Routines tab
 - [x] Artifacts tab: the list, the artifact detail and the data value editor
 - [x] Services and previews: the Details card lists services with Stop, Restart, Open preview and
