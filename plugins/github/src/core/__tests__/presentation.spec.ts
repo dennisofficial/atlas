@@ -43,16 +43,12 @@ describe('github pull request presentation', () => {
       icon: 'git-pull-request',
       tone: ESubscriptionTone.Open,
       title: 'owner/atlas#4',
-      meta: ['Pull request', 'all events'],
+      meta: ['Pull request'],
     })
   })
 
-  it('summarises a filter in catalog order, spelling CI', () => {
-    expect(presentPullRequest(input({ events: ['ci', 'comments'] })).meta).toEqual([
-      'Pull request',
-      'comments, CI',
-    ])
-    expect(presentPullRequest(input({ events: ['state'] })).meta).toEqual(['Pull request', 'state'])
+  it('ignores a filter saved before filters were removed', () => {
+    expect(presentPullRequest(input({ events: ['state'] })).meta).toEqual(['Pull request'])
   })
 
   it('falls back to neutral when the target is not a pull request', () => {
@@ -137,7 +133,7 @@ describe('subscription rows carry their presentation', () => {
       icon: 'git-pull-request',
       tone: ESubscriptionTone.Open,
       title: 'owner/atlas#4',
-      meta: ['Pull request', 'all events'],
+      meta: ['Pull request'],
     })
     expect(row?.held).toBe(0)
   })

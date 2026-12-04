@@ -15,7 +15,6 @@ import type { Row, Tx } from '@dltech/atlas-db'
 import { z } from 'zod'
 
 import { subscriptionLiveWhere } from './github-delivery-routing'
-import { wantsPrEvent } from './github-event-filter'
 import { repoPattern } from './github-pr-identity'
 import { EPrEventKind as EApiPrEventKind, type GithubPrEventPayload } from './github-realtime.types'
 
@@ -100,7 +99,7 @@ const subscribedSessions = async (args: {
   now: Date
 }): Promise<Array<{ threadId: string; sessionId: string }>> => {
   const { tx, event } = args
-  const held = await tx.orm.public.GithubSubscription.where({
+  const subscriptions = await tx.orm.public.GithubSubscription.where({
     userId: event.userId,
     prNumber: event.prNumber,
   })
@@ -108,9 +107,6 @@ const subscribedSessions = async (args: {
     .where((subscription) => subscription.threadId.neq(''))
     .where(subscriptionLiveWhere({ now: args.now }))
     .all()
-  const subscriptions = held.filter((subscription) =>
-    wantsPrEvent({ events: subscription.events, kind: event.kind }),
-  )
   if (subscriptions.length === 0) return []
   const threadIds = [...new Set(subscriptions.map((subscription) => subscription.threadId))]
   const threads = await tx.orm.public.Thread.where((thread) => thread.id.in(threadIds)).all()

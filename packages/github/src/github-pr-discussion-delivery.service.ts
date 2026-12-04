@@ -1,7 +1,6 @@
 import { and, db, or, type Row } from '@dltech/atlas-db'
 import { editExcerptOf } from './github-comment-edit-excerpt'
 import { subscriptionLiveWhere } from './github-delivery-routing'
-import { wantsPrEvent } from './github-event-filter'
 import { GithubPrEventMailboxService } from './github-pr-event-mailbox.service'
 import { reviewCommentLocationOf } from './github-review-comment-location'
 import { EPrEventKind, type GithubPrEventPayload } from './github-realtime.types'
@@ -157,10 +156,7 @@ export class GithubPrDiscussionDeliveryService {
             subscribers,
             prNumber: args.prNumber,
           })
-    const wanted = matched.filter((subscriber) =>
-      wantsPrEvent({ events: subscriber.events, kind: args.kind }),
-    )
-    return [...new Set(wanted.map((subscriber) => subscriber.userId))]
+    return [...new Set(matched.map((subscriber) => subscriber.userId))]
   }
 
   private async subscribersOnHeadBranch(args: {

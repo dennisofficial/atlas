@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   chainEvents,
-  EPrEventKind,
   ESubscriptionActor,
   ESubscriptionEnd,
   ESubscriptionStatus,
@@ -16,7 +15,6 @@ import {
   ECiWatch,
   foldSubscriptions,
   parseTargetInput,
-  prEventGroupOf,
   subscriptionsOfEvents,
   subscriptionsViewSchema,
   targetOfRepo,
@@ -89,20 +87,6 @@ describe('subscriptions view', () => {
     expect(
       subscriptionsOfEvents(eventsOf([created(['ci']), created(['state'])]))[0]?.events,
     ).toEqual(['state'])
-  })
-
-  it('groups every pull request event kind into a catalog event', () => {
-    expect(Object.values(EPrEventKind).map((kind) => [kind, prEventGroupOf(kind)])).toEqual([
-      ['comment', 'comments'],
-      ['review', 'comments'],
-      ['review-comment', 'comments'],
-      ['verdict', 'ci'],
-      ['mergeability', 'mergeability'],
-      ['state', 'state'],
-      ['merge-queue', 'mergeability'],
-      ['auto-merge-off', 'mergeability'],
-      ['ci-restarted', 'ci'],
-    ])
   })
 
   it('leaves state untouched for unrelated events and round-trips its schema', () => {

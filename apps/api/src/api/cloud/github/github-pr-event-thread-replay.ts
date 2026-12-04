@@ -1,6 +1,5 @@
 import { db, type Row } from '@dltech/atlas-db'
 import { PARK_WAKE_WINDOW_MS } from '@dltech/atlas-github'
-import { wantsPrEvent } from '@dltech/atlas-github'
 import { eventDtoOf, REPLAY_LEASE_MS } from '@dltech/atlas-github'
 import { claimDeliveries } from '@dltech/atlas-github'
 import type { GithubPrEventDto } from '@dltech/atlas-github'
@@ -67,9 +66,7 @@ async function replayLinked(args: {
     })
       .where((event) => event.createdAt.gte(since))
       .all()
-    candidates.push(
-      ...rows.filter((row) => wantsPrEvent({ events: subscription.events, kind: row.kind })),
-    )
+    candidates.push(...rows)
   }
   if (candidates.length === 0) return []
 

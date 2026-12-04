@@ -175,12 +175,11 @@ describe('v2 session notice for a PR event', () => {
     expect(await inboxOf(SESSION)).toHaveLength(1)
   })
 
-  it('says nothing to a subscription that filtered the kind out', async () => {
+  it('notifies a subscription saved with an old filter about every kind', async () => {
     await seedWatchedPr({ events: ['state'] })
 
-    expect(await noticeOf('comment')).toBe(0)
-    expect(await noticeOf('verdict')).toBe(0)
-    expect(await inboxOf(SESSION)).toEqual([])
+    expect(await noticeOf('comment')).toBe(1)
+    expect(await noticeOf('verdict')).toBe(1)
   })
 
   it('notifies a subscription with no filter about every kind', async () => {
