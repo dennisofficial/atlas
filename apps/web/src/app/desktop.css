@@ -106,6 +106,10 @@ html[data-vibrancy]
   height: var(--desktop-titlebar-height);
 }
 
+html[data-fullscreen] [data-desktop-drag-strip] {
+  display: none;
+}
+
 /* A native webview is a rectangle painted above the page, so it cannot follow a rounded frame. */
 html[data-native-browser] [data-slot="preview-stage-device"] {
   border-radius: 0;
