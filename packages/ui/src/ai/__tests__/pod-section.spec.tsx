@@ -496,6 +496,7 @@ describe('pod memory signals', () => {
 describe('pod section on a failed start', () => {
   const FAILED: Partial<PodSectionProps> = {
     state: EPodState.Failed,
+    failedTitle: "Agent37 couldn't start this pod",
     powerFailure: 'The operation timed out before the instance was ready. Your files are safe.',
   }
 
@@ -519,6 +520,20 @@ describe('pod section on a failed start', () => {
     expect(html).toContain('Starting…')
     expect(html).toContain('aria-label="Starting pod"')
     expect(html).not.toContain('aria-label="Retry"')
+  })
+
+  it('takes the failed title from the caller, who owns the copy', () => {
+    expect(htmlOf({ ...FAILED, failedTitle: 'Agent37 could not start this pod' })).toContain(
+      'Agent37 could not start this pod',
+    )
+    expect(htmlOf({ state: EPodState.Failed })).toContain('>Failed<')
+  })
+
+  it('draws the slow-start hint as a muted line under the header', () => {
+    const hint = 'Agent37 is still starting the pod. This is taking longer than usual.'
+    const html = htmlOf({ state: EPodState.Starting, startHint: hint })
+    expect(html).toContain(`<p class="text-xs text-muted-foreground">${hint}</p>`)
+    expect(htmlOf()).not.toContain(hint)
   })
 })
 

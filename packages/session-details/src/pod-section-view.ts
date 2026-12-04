@@ -24,6 +24,7 @@ export type PodSectionView = {
   powerPhase?: EPodPowerPhase
   powerError?: string
   powerFailure?: string
+  startHint?: string | undefined
 }
 
 export const podBusyOfView = (args: {
@@ -71,6 +72,7 @@ export const podSectionViewOf = (args: {
   pod: SessionStatusOutput['pod']
   live: boolean
   sandbox?: SessionStatusOutput['sandbox']
+  startHint?: string | undefined
 }): PodSectionView => {
   const { pod, live, sandbox } = args
   const power = pod?.power
@@ -101,5 +103,6 @@ export const podSectionViewOf = (args: {
     ...(startFailed && sandbox?.reason !== undefined
       ? { powerFailure: podStartFailedBodyOf(sandbox.reason) }
       : {}),
+    ...(args.startHint === undefined ? {} : { startHint: args.startHint }),
   }
 }

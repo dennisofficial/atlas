@@ -13,16 +13,11 @@ const TONE: Record<ESandboxWakeState, ENoticeTone> = {
   [ESandboxWakeState.Interrupted]: ENoticeTone.Attention,
 }
 
-const bodyOf = (entry: SandboxWakeEntry): string =>
-  [entry.reason, entry.report].filter((part) => part !== undefined && part !== '').join('\n\n')
-
 export const wakeNoticeFieldsOf = (entry: SandboxWakeEntry): Omit<NoticeItem, 'kind' | 'id'> => ({
   title: entry.text,
-  body: bodyOf(entry),
+  body: '',
   tone: TONE[entry.state],
-  ...(entry.state === ESandboxWakeState.Waking
-    ? { working: true, wakeStartedAt: entry.startedAt }
-    : {}),
+  wake: entry,
   ...(entry.report === undefined || entry.report === ''
     ? {}
     : { copy: { label: COPY_REPORT, text: entry.report } }),

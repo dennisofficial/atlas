@@ -11,7 +11,7 @@ import {
   requestResume,
   resumePendingOf,
 } from '@dltech/atlas-client/session'
-import { agentOf } from '@dltech/atlas-client/transcript'
+import { agentOf, podStartFactsOf } from '@dltech/atlas-client/transcript'
 import { EAgentStatus, agentFailureOf, resumableOf, resumePointOf } from '@dltech/atlas-core'
 import { Alert, AlertDescription, AlertTitle } from '@dltech/atlas-ui/components/alert'
 import { Button } from '@dltech/atlas-ui/components/button'
@@ -219,6 +219,7 @@ function AgentPanelBody({
                 failureCard={null}
                 failedLabel={null}
                 pod={null}
+                podStart={podStartFactsOf(status)}
                 working={identity.working}
                 background={NOTHING_IN_BACKGROUND}
                 onRetryBoot={() => undefined}

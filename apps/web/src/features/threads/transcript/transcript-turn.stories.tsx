@@ -16,6 +16,8 @@ const ACTIONS: TranscriptActions = {
   openChanges: null,
   openAgent: () => undefined,
   openPodSize: null,
+  podStart: { phase: undefined, sandboxReason: undefined },
+  retryWake: null,
 }
 
 const explore: ReportItem = {

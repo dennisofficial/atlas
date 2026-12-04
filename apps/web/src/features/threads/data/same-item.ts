@@ -75,7 +75,9 @@ export function isSameItem(args: { previous: TranscriptItem; next: TranscriptIte
       previous.title === next.title &&
       previous.body === next.body &&
       previous.tone === next.tone &&
-      previous.contexts === next.contexts
+      previous.contexts === next.contexts &&
+      previous.wakeLatest === next.wakeLatest &&
+      previous.wake?.state === next.wake?.state
     )
   if (previous.text !== next.text) return false
   if (next.kind === ETranscriptKind.User || previous.kind === ETranscriptKind.User)

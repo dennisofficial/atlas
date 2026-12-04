@@ -26,6 +26,7 @@ const snapshot: PaneSnapshot = {
   status: STORY_STATUS,
   shells: {},
   foldable: [],
+  events: [],
 }
 
 const model = viewModelFixture({ branch: 'atlas/changes-folder-default' })

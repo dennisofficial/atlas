@@ -173,6 +173,7 @@ export const paneValueFixture = (overrides: Partial<SessionPaneValue> = {}): Ses
   checkouts: checkoutsFixture(),
   threadWorktreePath: undefined,
   status: statusFixture,
+  events: [],
   contextChanged: undefined,
   turnEnds: 0,
   shellTails: {},

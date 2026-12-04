@@ -4,7 +4,7 @@ import { memo } from 'react'
 import { ZapIcon } from 'lucide-react'
 
 import { isTeammateType } from '@dltech/atlas-core'
-import { messageTimeOf } from '@dltech/atlas-client/transcript'
+import { messageTimeOf, type PodStartFacts } from '@dltech/atlas-client/transcript'
 
 import { RotationDivider } from '@/features/sessions/rotation-divider'
 
@@ -36,6 +36,8 @@ export type TranscriptActions = {
   openChanges: ((path: string) => void) | null
   openAgent: ((id: string) => void) | null
   openPodSize: (() => void) | null
+  podStart: PodStartFacts
+  retryWake: (() => void) | null
   workHint?: string | undefined
 }
 
@@ -150,7 +152,15 @@ function TurnViewBody({
         <ReportNotice item={turn.item} onOpenAgent={actions.openAgent} />
       )
     case ETurnKind.Notice:
-      return <TranscriptNotice item={turn.item} now={now} onChangePodSize={actions.openPodSize} />
+      return (
+        <TranscriptNotice
+          item={turn.item}
+          now={now}
+          pod={actions.podStart}
+          onChangePodSize={actions.openPodSize}
+          onRetryWake={actions.retryWake}
+        />
+      )
     case ETurnKind.SignIn:
       return <TranscriptSignIn item={turn.item} />
     case ETurnKind.Request:

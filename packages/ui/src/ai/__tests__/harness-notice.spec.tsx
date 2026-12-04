@@ -119,4 +119,33 @@ describe('HarnessNotice action', () => {
     )
     expect(html).not.toContain('Change pod size')
   })
+
+  it('draws every action it is given, and calls the one pressed', async () => {
+    const { createRoot } = await import('react-dom/client')
+    const container = document.createElement('div')
+    document.body.append(container)
+    let retries = 0
+    let copies = 0
+    const root = createRoot(container)
+    await act(async () =>
+      root.render(
+        <HarnessNotice
+          title="Agent37 couldn't start this pod"
+          tone={ENoticeTone.Failed}
+          actions={[
+            { label: 'Retry', onClick: () => (retries += 1) },
+            { label: 'Copy report', onClick: () => (copies += 1) },
+          ]}
+        />,
+      ),
+    )
+    const buttons = [...container.querySelectorAll('button')]
+    expect(buttons.map((button) => button.textContent)).toEqual(['Retry', 'Copy report'])
+    const retry = buttons.find((candidate) => candidate.textContent === 'Retry')
+    await act(async () => retry?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(retries).toBe(1)
+    expect(copies).toBe(0)
+    await act(async () => root.unmount())
+    container.remove()
+  })
 })

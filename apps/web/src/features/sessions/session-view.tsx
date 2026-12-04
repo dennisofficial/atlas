@@ -22,7 +22,7 @@ import {
   type RailPromptMark,
   workHintOf,
 } from '@dltech/atlas-client/stream'
-import { turnStartedAtOf } from '@dltech/atlas-client/transcript'
+import { podStartFactsOf, turnStartedAtOf } from '@dltech/atlas-client/transcript'
 import { pendingOperatorRequestOf } from '@dltech/atlas-plugin-operator/client'
 
 import { useSessions } from '@/features/shell/use-sessions'
@@ -158,6 +158,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
     () => turnStartedAtOf({ events: snapshot.foldable, status: snapshot.status }),
     [snapshot.foldable, snapshot.status],
   )
+  const podStart = useMemo(() => podStartFactsOf(snapshot.status), [snapshot.status])
   const reveal = useSessionReveal(snapshot)
   const view = useSessionTranscript({ snapshot, reveal, sessionNameOf })
   const railMarks = useMemo(() => {
@@ -413,6 +414,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                             repairCard={failure.repairCard}
                             failedLabel={failure.failedLabel}
                             pod={null}
+                            podStart={podStart}
                             working={isTurnRunning(snapshot.status)}
                             waking={isWakingSandbox(snapshot.status)}
                             workHint={workHint}

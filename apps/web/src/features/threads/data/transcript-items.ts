@@ -388,10 +388,18 @@ export function transcriptViewOf(args: {
           ].flatMap((item) => (item === null ? [] : [item]))
     for (const row of found) rows.push(stamped({ row, at: atOf({ row, stamps }) }))
   }
+  const latestWakeId = rows.findLast(
+    (row): row is NoticeItem => row.kind === ETranscriptKind.Notice && row.wake !== undefined,
+  )?.id
+  const withLatestWake = rows.map((row) =>
+    row.kind === ETranscriptKind.Notice && row.id === latestWakeId
+      ? { ...row, wakeLatest: true }
+      : row,
+  )
   return {
     items: withResumePoint({
       items: withInserted({
-        items: rows,
+        items: withLatestWake,
         inserted: [...pool.values(), ...args.durable.reports],
       }),
       resume: args.resume,

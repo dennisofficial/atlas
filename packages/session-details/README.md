@@ -99,13 +99,18 @@ decides nothing.
 
 ### Show and drive the pod
 
-- `podSectionViewOf({ pod, live, sandbox })`: the `PodSectionView`. `podChipStatusOf` gives the chip
+- `podSectionViewOf({ pod, live, sandbox, startHint? })`: the `PodSectionView`. `podChipStatusOf` gives the chip
   status it reads. `EPodState` names the state, and `PodShape` the shape. The package defines its own
-  types so it never imports the design system. A surface maps `EPodState` to its own.
+  types so it never imports the design system. A surface maps `EPodState` to its own. `startHint`
+  is the caller's slow-start line, which it computes from the open wake and the clock
+  (`podStartHintOf` in `@dltech/atlas-client/transcript`).
 - A `waking` or `starting` status that carries a reason is a start Agent37 has given up on, so
   `state` is `EPodState.Failed` and `powerFailure` holds the provider message with
   `Your files are safe.` appended. A `failed` or `error` status reads Failed the same way.
-  `podStateTextOf` and `podPowerLabelOf` name it and label its one action `Retry`.
+  `podStateTextOf` and `podPowerLabelOf` name it and label its one action `Retry`. The title and
+  body come from `@dltech/atlas-client/transcript` (`POD_START_FAILED_TITLE`,
+  `POD_FILES_SAFE`, `podStartFailedBodyOf`), which this package re-exports so the transcript row
+  and the panel read one copy.
 - A session Agent37 has reported no status for is `EPodState.Unknown`, because the `unknown` power
   phase wins over the lease. `podStateTextOf` says `Unknown` and the one power action stays
   `Start pod`.

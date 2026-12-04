@@ -69,9 +69,13 @@ export const sandboxWakeEntryOf = (args: { key: string; wake: SandboxWake }): Sa
   state: args.wake.state,
   provider: args.wake.provider,
   startedAt: args.wake.startedAt,
+  stage: args.wake.stage,
+  sleptForMs: args.wake.sleptForMs,
   durationMs: args.wake.durationMs,
   reason: args.wake.reason,
   report: args.wake.report,
+  failure: args.wake.failure,
+  sandboxReason: args.wake.sandboxReason,
 })
 
 export const SANDBOX_WAKE_EVENT_TYPE = 'sandbox-wake'

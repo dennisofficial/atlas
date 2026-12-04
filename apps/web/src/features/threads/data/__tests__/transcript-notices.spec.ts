@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EOomScope, ESandboxWakeState } from '@dltech/atlas-core'
+import { EOomScope, ESandboxWakeStage, ESandboxWakeState } from '@dltech/atlas-core'
 
 import {
   EEntryKind,
@@ -237,23 +237,23 @@ const wakeEntry = (over: Partial<SandboxWakeEntry>): SandboxWakeEntry => ({
   state: ESandboxWakeState.Waking,
   provider: 'agent37',
   startedAt: '2026-11-30T10:00:00.000Z',
+  stage: ESandboxWakeStage.Wake,
+  sleptForMs: undefined,
   durationMs: undefined,
   reason: undefined,
   report: undefined,
+  failure: undefined,
+  sandboxReason: undefined,
   ...over,
 })
 
 describe('noticeItemOf for a sandbox wake', () => {
-  it('shows a working row while the wake runs', () => {
-    expect(noticeItemOf(wakeEntry({}))).toEqual({
-      kind: ETranscriptKind.Notice,
-      id: 'evt_wake',
-      title: 'Waking sandbox…',
-      body: '',
-      tone: ENoticeTone.Quiet,
-      working: true,
-      wakeStartedAt: '2026-11-30T10:00:00.000Z',
-    })
+  it('carries the wake so the row view decides its copy at render', () => {
+    const entry = wakeEntry({})
+    const item = noticeItemOf(entry)
+    expect(item).toMatchObject({ title: 'Waking sandbox…', body: '', tone: ENoticeTone.Quiet })
+    expect(item?.wake).toBe(entry)
+    expect(item).not.toHaveProperty('wakeStartedAt')
   })
 
   it('shows an ok row with the duration once ready', () => {
@@ -266,10 +266,9 @@ describe('noticeItemOf for a sandbox wake', () => {
     )
     expect(item).toMatchObject({ title: 'Woke sandbox in 89 s', tone: ENoticeTone.Ok, body: '' })
     expect(item).not.toHaveProperty('working')
-    expect(item).not.toHaveProperty('wakeStartedAt')
   })
 
-  it('shows the reason and report in the body and offers a copy of the report on failure', () => {
+  it('offers a copy of the report on failure and keeps the record reason off the body', () => {
     const item = noticeItemOf(
       wakeEntry({
         text: 'Sandbox wake failed',
@@ -280,7 +279,7 @@ describe('noticeItemOf for a sandbox wake', () => {
     )
     expect(item).toMatchObject({
       title: 'Sandbox wake failed',
-      body: 'timed out\n\nsession s1',
+      body: '',
       tone: ENoticeTone.Failed,
       copy: { label: 'Copy report', text: 'session s1' },
     })

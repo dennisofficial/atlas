@@ -43,3 +43,15 @@ export const Context: Story = {
     ],
   },
 }
+
+export const Actions: Story = {
+  args: {
+    title: "Agent37 couldn't start this pod",
+    tone: ENoticeTone.Failed,
+    body: 'The operation timed out before the instance was ready. Your files are safe.',
+    actions: [
+      { label: 'Retry', onClick: () => {} },
+      { label: 'Copy report', onClick: () => {} },
+    ],
+  },
+}

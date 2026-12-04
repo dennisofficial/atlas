@@ -26,7 +26,10 @@ import { enteredWorktreePathOf } from '../data/entered-worktree'
 import { usePreviewWake } from '../data/use-preview-wake'
 import { useTurnEndCount } from '@/features/threads/data/use-turn-end-count'
 
-export type PaneSnapshot = Pick<SessionSnapshot, 'view' | 'status' | 'shells' | 'foldable'>
+export type PaneSnapshot = Pick<
+  SessionSnapshot,
+  'view' | 'status' | 'shells' | 'foldable' | 'events'
+>
 
 const NO_CHECKOUTS: SessionViewOutput['checkouts'] = { repos: [], primary: null }
 
@@ -129,6 +132,7 @@ export function useSessionPaneWiring(args: {
       checkouts: viewOutput?.checkouts ?? NO_CHECKOUTS,
       threadWorktreePath,
       status,
+      events: snapshot.events,
       contextChanged,
       turnEnds,
       shellTails,
@@ -151,6 +155,7 @@ export function useSessionPaneWiring(args: {
       viewOutput,
       threadWorktreePath,
       status,
+      snapshot.events,
       contextChanged,
       turnEnds,
       shellTails,

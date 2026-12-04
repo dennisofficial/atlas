@@ -1,6 +1,15 @@
-import { ENoticeTone as EUiTone, HarnessNotice } from '@dltech/atlas-ui/ai/harness-notice'
-
-import { wakingLabelOf } from '@dltech/atlas-client/transcript'
+import {
+  EWakeRowAction,
+  EWakeRowTone,
+  type PodStartFacts,
+  type WakeRowView,
+  wakeRowViewOf,
+} from '@dltech/atlas-client/transcript'
+import {
+  ENoticeTone as EUiTone,
+  HarnessNotice,
+  type HarnessNoticeAction,
+} from '@dltech/atlas-ui/ai/harness-notice'
 
 import {
   ENoticeAction,
@@ -20,6 +29,13 @@ const TONE: Record<ENoticeTone, EUiTone> = {
   [ENoticeTone.Quiet]: EUiTone.Quiet,
 }
 
+const WAKE_TONE: Record<EWakeRowTone, EUiTone> = {
+  [EWakeRowTone.Ok]: EUiTone.Ok,
+  [EWakeRowTone.Failed]: EUiTone.Failed,
+  [EWakeRowTone.Attention]: EUiTone.Attention,
+  [EWakeRowTone.Quiet]: EUiTone.Quiet,
+}
+
 const ACTION_LABEL: Record<ENoticeAction, string> = {
   [ENoticeAction.ChangePodSize]: 'Change pod size',
 }
@@ -37,7 +53,7 @@ const writeToClipboard = (text: string): void => {
 function actionOf(args: {
   item: NoticeItem
   onChangePodSize: (() => void) | null
-}): { label: string; onClick: () => void } | undefined {
+}): HarnessNoticeAction | undefined {
   const { copy } = args.item
   if (copy !== undefined) return { label: copy.label, onClick: () => writeToClipboard(copy.text) }
   const action = args.item.action
@@ -45,34 +61,63 @@ function actionOf(args: {
   return { label: ACTION_LABEL[action], onClick: args.onChangePodSize }
 }
 
+function actionsOf(args: {
+  item: NoticeItem
+  row: WakeRowView | undefined
+  onChangePodSize: (() => void) | null
+  onRetryWake: (() => void) | null
+}): HarnessNoticeAction[] {
+  const actions: HarnessNoticeAction[] = []
+  if (args.row?.action === EWakeRowAction.Retry && args.onRetryWake !== null) {
+    actions.push({ label: 'Retry', onClick: args.onRetryWake })
+  }
+  const action = actionOf({ item: args.item, onChangePodSize: args.onChangePodSize })
+  if (action !== undefined) actions.push(action)
+  return actions
+}
+
 export function TranscriptNotice({
   item,
   now,
+  pod,
   onChangePodSize,
+  onRetryWake,
 }: {
   item: NoticeItem
   now: number
+  pod: PodStartFacts
   onChangePodSize?: (() => void) | null
+  onRetryWake?: (() => void) | null
 }) {
-  const action = actionOf({ item, onChangePodSize: onChangePodSize ?? null })
-  const title =
-    item.wakeStartedAt === undefined
-      ? item.title
-      : wakingLabelOf({ label: item.title, startedAt: item.wakeStartedAt, now })
+  const row =
+    item.wake === undefined
+      ? undefined
+      : wakeRowViewOf({
+          entry: item.wake,
+          latest: item.wakeLatest === true,
+          pod,
+          now,
+        })
+  const actions = actionsOf({
+    item,
+    row,
+    onChangePodSize: onChangePodSize ?? null,
+    onRetryWake: onRetryWake ?? null,
+  })
   return (
     <HarnessNotice
-      title={title}
-      tone={TONE[item.tone]}
-      body={item.body}
+      title={row?.title ?? item.title}
+      tone={row === undefined ? TONE[item.tone] : WAKE_TONE[row.tone]}
+      body={row?.body ?? item.body}
       emptyNote={item.emptyNote}
-      working={item.working === true}
+      working={row?.working ?? item.working === true}
       sections={item.contexts?.map((context) => ({
         id: context.id,
         label: context.label,
         content: context.content,
         ...noteOf(context),
       }))}
-      {...(action === undefined ? {} : { action })}
+      {...(actions.length === 0 ? {} : { actions })}
     />
   )
 }
