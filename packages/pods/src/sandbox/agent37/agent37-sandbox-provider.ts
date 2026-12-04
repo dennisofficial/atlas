@@ -148,12 +148,17 @@ export class Agent37SandboxProvider extends SandboxProvider {
     })
   }
 
-  override resizeState(args: { target: SandboxTarget; shape: PodShape }): Promise<EPodResizeProbe> {
+  override resizeState(args: {
+    target: SandboxTarget
+    shape: PodShape
+    diskGb?: number | undefined
+  }): Promise<EPodResizeProbe> {
     return agent37ResizeProbe({
       client: () => this.clientOf(args.target.credentials.apiKey),
       instances: this.args.instances,
       podSessionId: args.target.sandboxSessionId,
       shape: args.shape,
+      diskGb: args.diskGb,
     })
   }
 

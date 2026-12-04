@@ -60,7 +60,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   fails the wake at once instead of re-issuing the start. An Agent37 capacity failure gets a message
   that names the next step.
 - A provider also answers `instanceIdOf({ target })`, `sleepAgeMsOf({ target })`, `podDiskGb()` and
-  `resizeState({ target, shape })`. `sleepAgeMsOf` is how long the pod has slept, or `undefined`
+  `resizeState({ target, shape, diskGb })`. `resizeState` reads a disk resize as done only once the
+  disk reached `diskGb`. `sleepAgeMsOf` is how long the pod has slept, or `undefined`
   when it is awake or has never slept, because Agent37 restores a long-slept instance slowly and a
   caller that shows the age turns a slow wake into an explained wait. The base class answers
   `undefined`, `undefined`, `undefined` and `EPodResizeProbe.Unknown`.

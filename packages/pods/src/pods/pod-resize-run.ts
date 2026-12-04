@@ -78,6 +78,7 @@ export const failureText = (failure: unknown): string =>
 export const runPodResize = async (args: {
   payload: PodResizePayload
   deps: PodResizeDeps
+  finalAttempt?: boolean | undefined
 }): Promise<PodResizeOutput> => {
   const { payload, deps } = args
   const session = await deps.session({ sessionId: payload.sessionId })
@@ -133,7 +134,9 @@ export const runPodResize = async (args: {
     })
   } catch (failure) {
     if (await superseded()) return { outcome: EPodResizeOutcome.Superseded }
-    await notice({ outcome: EPodResizeNotice.Failed, error: failureText(failure) })
+    if (args.finalAttempt !== false) {
+      await notice({ outcome: EPodResizeNotice.Failed, error: failureText(failure) })
+    }
     throw failure
   }
   if (resized === 'absent') {
@@ -161,20 +164,18 @@ export const runPodResize = async (args: {
   if (await superseded()) return { outcome: EPodResizeOutcome.Superseded }
   await notice({ outcome: EPodResizeNotice.Applied })
   if (resized === 'unchanged') return { outcome: EPodResizeOutcome.Applied }
-  if (resized === 'stored' && !live(sandboxSessionId)) {
+  const lease = await deps.lease({ sessionId: sandboxSessionId })
+  if (resized === 'stored' && !lease.live) {
     return { outcome: EPodResizeOutcome.Deferred }
   }
-  if (session.archivedAt !== null || live(sandboxSessionId)) {
+  if (session.archivedAt !== null || lease.live) {
     return { outcome: EPodResizeOutcome.Applied }
   }
   if (wasAsleep) {
     await deps.park({ sandboxSessionId })
     return { outcome: EPodResizeOutcome.Applied }
   }
-  await deps.wake({
-    sessionId: sandboxSessionId,
-    epoch: epochOf({ leases, sessionId: sandboxSessionId }),
-  })
+  await deps.wake({ sessionId: sandboxSessionId, epoch: lease.epoch })
   return { outcome: EPodResizeOutcome.Applied }
 }
 
@@ -209,11 +210,6 @@ const leasesOf = async (args: {
   }
   return leases
 }
-
-const epochOf = (args: {
-  leases: ReadonlyMap<string, PodResizeLease>
-  sessionId: string
-}): number => args.leases.get(args.sessionId)?.epoch ?? 0
 
 const postNotices = async (args: {
   deps: PodResizeDeps

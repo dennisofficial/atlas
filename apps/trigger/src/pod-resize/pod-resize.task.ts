@@ -5,17 +5,26 @@ import { failureText, POD_RESIZE_MAX_DURATION_SECONDS, runPodResize } from '@dlt
 import '../init'
 import { buildPodResizeGraph } from './pod-resize-graph'
 
-export async function runPodResizeTask(payload: PodResizePayload): Promise<PodResizeOutput> {
+const POD_RESIZE_MAX_ATTEMPTS = 3
+
+export async function runPodResizeTask(
+  payload: PodResizePayload,
+  attempt: { number: number },
+): Promise<PodResizeOutput> {
   const { deps } = buildPodResizeGraph()
-  return runPodResize({ payload, deps })
+  return runPodResize({
+    payload,
+    deps,
+    finalAttempt: attempt.number >= POD_RESIZE_MAX_ATTEMPTS,
+  })
 }
 
 export const podResizeTask = schemaTask({
   id: POD_RESIZE_TASK_ID,
   schema: podResizePayloadSchema,
-  retry: { maxAttempts: 3 },
+  retry: { maxAttempts: POD_RESIZE_MAX_ATTEMPTS },
   maxDuration: POD_RESIZE_MAX_DURATION_SECONDS,
-  run: runPodResizeTask,
+  run: (payload, { ctx }) => runPodResizeTask(payload, ctx.attempt),
   onFailure: async ({ payload, error }) => {
     const { deps } = buildPodResizeGraph()
     await deps.recordFailed({
