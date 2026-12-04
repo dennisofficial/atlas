@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { StepReading } from '../../../events/body'
-import { toRunId, toThreadId } from '../../../events/ids'
+import { toCallId, toRunId, toThreadId } from '../../../events/ids'
 import type { SpendRow } from '../../../models/spend-tally'
 import { chainEvents } from '../../chain-events'
 import type { RecordEventBody } from '../../event'
@@ -102,5 +102,46 @@ describe('folding a step into the spend rows', () => {
       'anthropic/claude-sonnet-4-5',
       'openai/gpt-5',
     ])
+  })
+
+  it('adds a model call a tool reported as its own row', () => {
+    const advisor: StepReading = {
+      ...NAMED,
+      inputTokens: 500,
+      outputTokens: 50,
+      modelId: 'claude-fable-5',
+    }
+    const state = chainEvents({
+      threadId: THREAD,
+      runId: RUN,
+      epoch: 1,
+      at: AT,
+      bodies: [
+        { type: 'assistant-said', parts: [], usage: NAMED },
+        { type: 'tool-result', callId: toCallId('call-1'), name: 'advisor', usage: advisor },
+      ] as RecordEventBody[],
+    }).reduce(stepSpend, initialSpendState)
+
+    expect(state.rows.map((row) => `${row.providerId}/${row.modelId}`)).toEqual([
+      'anthropic/claude-sonnet-4-5',
+      'anthropic/claude-fable-5',
+    ])
+    expect(state.rows[0]?.inputTokens).toBe(1_000)
+    expect(state.rows[1]?.inputTokens).toBe(500)
+    expect(state.rows[1]?.outputTokens).toBe(50)
+  })
+
+  it('leaves a tool result without usage out of the rows', () => {
+    const state = chainEvents({
+      threadId: THREAD,
+      runId: RUN,
+      epoch: 1,
+      at: AT,
+      bodies: [
+        { type: 'tool-result', callId: toCallId('call-1'), name: 'bash', output: 'ok' },
+      ] as RecordEventBody[],
+    }).reduce(stepSpend, initialSpendState)
+
+    expect(state.rows).toEqual([])
   })
 })

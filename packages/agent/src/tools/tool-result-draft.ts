@@ -36,6 +36,7 @@ export function resultDraft(args: {
       ...(args.result.discoveredTools === undefined
         ? {}
         : { discoveredTools: args.result.discoveredTools }),
+      ...(args.result.usage === undefined ? {} : { usage: args.result.usage }),
     }
   }
 
@@ -46,5 +47,6 @@ export function resultDraft(args: {
     output: undefined,
     error: { message: args.result.reason },
     ...(args.interrupted ? { interrupted: true } : {}),
+    ...(args.result.usage === undefined ? {} : { usage: args.result.usage }),
   }
 }

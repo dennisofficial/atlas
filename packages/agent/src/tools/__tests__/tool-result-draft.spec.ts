@@ -54,6 +54,37 @@ describe('resultDraft', () => {
     })
   })
 
+  it('carries the usage a model call inside the tool reported', () => {
+    const usage = {
+      inputTokens: 120,
+      outputTokens: 30,
+      cacheReadTokens: 100,
+      cacheWriteTokens: 20,
+      providerId: 'anthropic',
+      modelId: 'claude-fable-5',
+    }
+
+    const draft = resultDraft({
+      call,
+      result: { ok: true, output: 'advice', modelText: 'advice', usage },
+      interrupted: false,
+    })
+
+    expect(draft).toMatchObject({ usage })
+  })
+
+  it('carries it on a failed result too', () => {
+    const usage = { inputTokens: 120, outputTokens: 0 }
+
+    const draft = resultDraft({
+      call,
+      result: { ok: false, reason: 'it timed out', usage },
+      interrupted: true,
+    })
+
+    expect(draft).toMatchObject({ usage, interrupted: true })
+  })
+
   it('copies the tools a search discovered onto the record', () => {
     const draft = resultDraft({
       call,

@@ -37,6 +37,23 @@ describe('tallying spend', () => {
     expect(tally.uncachedInputTokens).toBe(600_000)
     expect(tally.cacheReadTokens).toBe(400_000)
   })
+
+  it('prices a turn row and an advisor row each at its own rate', () => {
+    const rates: Record<string, ModelCost> = {
+      main: { inputPerMillion: 1, outputPerMillion: 2 },
+      fable: { inputPerMillion: 10, outputPerMillion: 20 },
+    }
+    const rows = [
+      row({ modelId: 'main' }),
+      row({ modelId: 'fable', inputTokens: 500_000, outputTokens: 500_000 }),
+    ]
+
+    const tally = tallySpend({ rows, priceOf: (ref) => rates[ref.modelId] })
+
+    expect(tally.inputTokens).toBe(1_500_000)
+    expect(tally.outputTokens).toBe(1_500_000)
+    expect(tally.costUsd).toBeCloseTo(18)
+  })
 })
 
 const priced = (costUsd: number): SpendRow => ({

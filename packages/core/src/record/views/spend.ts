@@ -1,5 +1,6 @@
 import { tokenSpendOf, type TokenSpend } from '../../models/cost'
 import { unpricedTokensOf, type SpendRow } from '../../models/spend-tally'
+import type { StepReading } from '../../events/body'
 import type { RecordEvent } from '../event'
 import { stepReadingOf } from './step-reading'
 
@@ -28,8 +29,11 @@ const storedCost = (row: SpendRow, costUsd: number | undefined): number | undefi
   return (row.costUsd ?? 0) + (costUsd ?? 0)
 }
 
+const spendReadingOf = (event: RecordEvent): StepReading | undefined =>
+  stepReadingOf(event) ?? (event.type === 'tool-result' ? event.usage : undefined)
+
 export const stepSpend = (state: SpendState, event: RecordEvent): SpendState => {
-  const reading = stepReadingOf(event)
+  const reading = spendReadingOf(event)
   if (reading === undefined) return state
   const providerId = reading.providerId ?? UNKNOWN_MODEL
   const modelId = reading.modelId ?? UNKNOWN_MODEL
