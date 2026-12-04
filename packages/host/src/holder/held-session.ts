@@ -39,6 +39,7 @@ export class HeldSession {
   readonly sessionId: string
   private readonly deps: HeldSessionDeps
   private readonly lifetimeAbort = new AbortController()
+  private readonly wakeAbort = new AbortController()
   private readonly pause = new PauseSignal()
   private readonly turns: HeldTurns
   private readonly prepare: HeldPrepare
@@ -126,7 +127,7 @@ export class HeldSession {
       seed: this.seed,
       ending: this.ending,
       pause: this.pause,
-      signal: this.lifetimeAbort.signal,
+      wakeSignal: AbortSignal.any([this.lifetimeAbort.signal, this.wakeAbort.signal]),
       draining: () => this.draining,
       runtime: () => this.runtime,
       record: () => this.record,
@@ -172,7 +173,11 @@ export class HeldSession {
     this.observation?.drain()
     this.pause.pause()
     this.record?.markDraining()
-    abortCallsWaitingOnTheWorkspace({ turns: this.turns, runtime: this.runtime })
+    abortCallsWaitingOnTheWorkspace({
+      turns: this.turns,
+      runtime: this.runtime,
+      abandonWake: this.wakeAbort,
+    })
     this.reconciler?.request()
   }
 
@@ -199,6 +204,7 @@ export class HeldSession {
       if (this.ending.outcome === undefined) await this.ending.settleFault({ ...args, error })
     }
     this.hold.clearTimer()
+    this.wakeAbort.abort()
     return cleanupHeld({
       deps: this.deps,
       trace: this.runtime?.trace,

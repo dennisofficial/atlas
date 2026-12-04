@@ -163,8 +163,9 @@ export class HeldDrain {
 export const abortCallsWaitingOnTheWorkspace = (args: {
   turns: HeldTurns
   runtime: SessionRuntime | undefined
+  abandonWake: AbortController
 }): void => {
-  if (!args.turns.turnRunning) return
   if (args.runtime?.workspaceGate?.blocked !== true) return
-  args.turns.abort('handoff')
+  args.abandonWake.abort()
+  if (args.turns.turnRunning) args.turns.abort('handoff')
 }

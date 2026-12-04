@@ -9,7 +9,7 @@ import type { SessionRecord } from './record/record-adapter'
 
 type HeldWorkspace = {
   deps: HeldSessionDeps
-  signal: AbortSignal
+  wakeSignal: AbortSignal
   runtime(): SessionRuntime | undefined
   record(): SessionRecord | undefined
   prepare: HeldPrepare
@@ -27,7 +27,7 @@ export const retryFailedWorkspace = (args: { held: HeldWorkspace; threadId: Thre
     record,
     threadId: args.threadId,
     runtime,
-    signal: args.held.signal,
+    signal: args.held.wakeSignal,
   })
   args.held.prepare.followWorkspace({ record, threadId: args.threadId, attempt })
 }

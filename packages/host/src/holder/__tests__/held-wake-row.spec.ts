@@ -2,7 +2,10 @@ import { ESandboxWakeOutcome, toEventId, toRunId, toThreadId } from '@dltech/atl
 import { describe, expect, it } from 'bun:test'
 
 import { WorkspaceGate } from '../../calls/workspace-gate'
+import { abortCallsWaitingOnTheWorkspace } from '../held-drain'
 import type { HeldSessionDeps } from '../held-session-deps'
+import type { HeldTurns } from '../held-turns'
+import { EWakeWait } from '../held-wake'
 import { recordHeldWake } from '../held-wake-row'
 import { ELastWake, type HostTimers, type PrepareResult, type SessionRuntime } from '../ports'
 import type { AppendArgs, SessionRecord } from '../record/record-adapter'
@@ -63,7 +66,7 @@ const rigOf = () => {
   } as unknown as SessionRuntime
   const recordWake = (signal = new AbortController().signal): void =>
     recordHeldWake({ deps, record, threadId: THREAD, runtime, signal })
-  return { clock, appended, prepare, recordWake }
+  return { clock, appended, prepare, recordWake, runtime }
 }
 
 const flush = async (): Promise<void> => {
@@ -125,5 +128,32 @@ describe('recording a wake a holder performs with no turn running', () => {
     await flush()
 
     expect(rig.appended).toEqual([])
+  })
+
+  it('writes no failed end for a wake the holder abandons as it drains', async () => {
+    const rig = rigOf()
+    const abandonWake = new AbortController()
+
+    rig.recordWake(abandonWake.signal)
+    await flush()
+    rig.clock.advance(2_000)
+    await flush()
+    expect(rig.appended.map((entry) => entry.drafts.map((draft) => draft.type))).toEqual([
+      ['sandbox-wake-started'],
+    ])
+
+    abortCallsWaitingOnTheWorkspace({
+      turns: { turnRunning: false } as unknown as HeldTurns,
+      runtime: rig.runtime,
+      abandonWake,
+    })
+    rig.prepare.resolve({ ok: false, reason: 'session session-1 closed its daemon link' })
+    await flush()
+    await flush()
+
+    expect(await rig.runtime.workspaceGate?.wakeRow).toEqual({ state: EWakeWait.Aborted })
+    expect(rig.appended.map((entry) => entry.drafts.map((draft) => draft.type))).toEqual([
+      ['sandbox-wake-started'],
+    ])
   })
 })

@@ -42,7 +42,7 @@ export class HeldActionTurns {
         record,
         threadId: args.threadId,
         runtime,
-        signal: this.args.signal,
+        signal: this.args.wakeSignal,
       })
       this.args.request()
     }
