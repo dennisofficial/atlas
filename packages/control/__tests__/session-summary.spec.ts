@@ -1,4 +1,4 @@
-import { ESessionStatus } from '@dltech/atlas-core'
+import { EPodPowerPhase, ESessionStatus } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
@@ -91,6 +91,27 @@ describe('sessionSummaryOf', () => {
 
     expect(summary.sandbox).toEqual(sandbox)
     expect(sessionSummaryOf({ digest: digest(), now: postedMs }).sandbox).toBeUndefined()
+  })
+
+  it('carries the pod phase the row reports, and nothing before a pod is known', () => {
+    const waking = digest({ sandboxStatus: 'waking', sandboxStatusAt: POSTED })
+    expect(sessionSummaryOf({ digest: waking, now: postedMs }).power).toEqual({
+      phase: EPodPowerPhase.Starting,
+      since: POSTED,
+    })
+    expect(sessionSummaryOf({ digest: digest(), now: postedMs }).power).toBeUndefined()
+  })
+
+  it('fails the phase of a pod Agent37 put back to sleep with a reason', () => {
+    const failed = digest({
+      sandboxStatus: 'sleeping',
+      sandboxStatusAt: POSTED,
+      sandboxStatusReason: 'The operation timed out before the instance was ready.',
+    })
+    expect(sessionSummaryOf({ digest: failed, now: postedMs }).power).toEqual({
+      phase: EPodPowerPhase.Failed,
+      since: POSTED,
+    })
   })
 
   it('carries the assistant seq and read cursor', () => {

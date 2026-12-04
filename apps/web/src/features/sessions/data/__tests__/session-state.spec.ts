@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
+import {
+  EPodPowerPhase,
+  ESessionStatus,
+  SANDBOX_WAKE_REASON,
+  type PodPower,
+} from '@dltech/atlas-core'
 import { EStreamErrorCode } from '@dltech/atlas-protocol'
 import { ESessionConnection, type SessionSnapshot } from '@dltech/atlas-client/stream'
 
@@ -18,6 +23,7 @@ const LEASE = { epoch: 1, holderHostId: 1, live: true }
 const snapshotOf = (params: {
   state?: ESessionStatus | undefined
   reason?: string
+  power?: PodPower
   connection?: ESessionConnection
   error?: EStreamErrorCode
 }): Pick<SessionSnapshot, 'status' | 'connection' | 'error'> => ({
@@ -28,6 +34,9 @@ const snapshotOf = (params: {
           state: params.state,
           lease: LEASE,
           ...(params.reason === undefined ? {} : { reason: params.reason }),
+          ...(params.power === undefined
+            ? {}
+            : { pod: { phase: 'steady' as const, power: params.power } }),
         },
   connection: params.connection ?? ESessionConnection.Live,
   error: params.error,
@@ -194,5 +203,23 @@ describe('headerStateOfSession', () => {
       EHeaderState.Idle,
     )
     expect(headerStateOfSession(undefined)).toBe(EHeaderState.Idle)
+  })
+
+  it('reads the pod phase when no turn is running', () => {
+    const starting: PodPower = { phase: EPodPowerPhase.Starting }
+    const failed: PodPower = { phase: EPodPowerPhase.Failed }
+    const asleep: PodPower = { phase: EPodPowerPhase.Asleep }
+    expect(
+      headerStateOfSession(snapshotOf({ state: ESessionStatus.Idle, power: starting }).status),
+    ).toBe(EHeaderState.PodStarting)
+    expect(
+      headerStateOfSession(snapshotOf({ state: ESessionStatus.Idle, power: failed }).status),
+    ).toBe(EHeaderState.PodFailed)
+    expect(
+      headerStateOfSession(snapshotOf({ state: ESessionStatus.Thinking, power: failed }).status),
+    ).toBe(EHeaderState.Running)
+    expect(
+      headerStateOfSession(snapshotOf({ state: ESessionStatus.Idle, power: asleep }).status),
+    ).toBe(EHeaderState.Idle)
   })
 })

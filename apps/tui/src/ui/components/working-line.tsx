@@ -112,7 +112,7 @@ export function WorkingLine(props: {
 
   if (verb === EWorkingVerb.Waking) {
     const pod = props.podStart?.pod
-    if (pod?.phase === EPodPowerPhase.Failed && pod.sandboxReason !== undefined) {
+    if (pod?.phase === EPodPowerPhase.Failed) {
       return (
         <box flexDirection="column">
           <text wrapMode="none" flexShrink={0}>

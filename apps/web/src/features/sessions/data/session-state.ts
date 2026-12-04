@@ -1,7 +1,6 @@
-import { ESessionStatus } from '@dltech/atlas-core'
 import {
-  isSessionFailed,
-  isSessionWorking,
+  ESessionDisplay,
+  sessionDisplayOf,
   type SessionSnapshot,
 } from '@dltech/atlas-client/stream'
 
@@ -11,12 +10,19 @@ export { canReconnectOf, isSessionWorking, sessionStateLineOf } from '@dltech/at
 
 type Status = SessionSnapshot['status']
 
+const HEADER_OF_DISPLAY: Record<ESessionDisplay, EHeaderState> = {
+  [ESessionDisplay.Starting]: EHeaderState.PodStarting,
+  [ESessionDisplay.StartFailed]: EHeaderState.Failed,
+  [ESessionDisplay.PodFailed]: EHeaderState.PodFailed,
+  [ESessionDisplay.Working]: EHeaderState.Running,
+  [ESessionDisplay.WaitingForYou]: EHeaderState.NeedsYou,
+  [ESessionDisplay.Idle]: EHeaderState.Idle,
+  [ESessionDisplay.Parked]: EHeaderState.Idle,
+  [ESessionDisplay.Failed]: EHeaderState.Failed,
+}
+
 export const headerStateOfSession = (status: Status): EHeaderState => {
   if (status === undefined) return EHeaderState.Idle
-  if (isSessionFailed(status)) {
-    return EHeaderState.Failed
-  }
-  if (status.state === ESessionStatus.WaitingForCredentials) return EHeaderState.NeedsYou
-  if (status.state === ESessionStatus.WaitingForOperator) return EHeaderState.NeedsYou
-  return isSessionWorking(status) ? EHeaderState.Running : EHeaderState.Idle
+  const display = sessionDisplayOf({ state: status.state, power: status.pod?.power })
+  return display === undefined ? EHeaderState.Idle : HEADER_OF_DISPLAY[display]
 }

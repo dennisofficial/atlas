@@ -1,6 +1,5 @@
 import { ESessionDisplay, isSessionUnreadOf, sessionDisplayOf } from '@dltech/atlas-client/stream'
-import type { ESessionStatus } from '@dltech/atlas-core'
-import type { ESandboxStatus } from '@dltech/atlas-protocol'
+import type { ESessionStatus, PodPower } from '@dltech/atlas-core'
 
 import type { PullRequestEntry } from '@dltech/atlas-session-details'
 
@@ -8,7 +7,7 @@ import { EThreadStatus } from './thread-status'
 
 export type RowView = {
   status: ESessionStatus | undefined
-  sandboxStatus: ESandboxStatus | undefined
+  power: PodPower | undefined
   branch: string | undefined
   model: string | undefined
   pullRequest: PullRequestEntry | undefined
@@ -20,6 +19,7 @@ export type RowView = {
 const ICON: Record<ESessionDisplay, EThreadStatus> = {
   [ESessionDisplay.Starting]: EThreadStatus.Starting,
   [ESessionDisplay.StartFailed]: EThreadStatus.Failed,
+  [ESessionDisplay.PodFailed]: EThreadStatus.PodFailed,
   [ESessionDisplay.Working]: EThreadStatus.Running,
   [ESessionDisplay.WaitingForYou]: EThreadStatus.Awaiting,
   [ESessionDisplay.Idle]: EThreadStatus.Idle,
@@ -28,7 +28,7 @@ const ICON: Record<ESessionDisplay, EThreadStatus> = {
 }
 
 const displayOf = (view: RowView): ESessionDisplay | undefined =>
-  sessionDisplayOf({ state: view.status, sandboxStatus: view.sandboxStatus })
+  sessionDisplayOf({ state: view.status, power: view.power })
 
 export const statusIconOf = (view: RowView | undefined): EThreadStatus | undefined => {
   if (view === undefined) return undefined

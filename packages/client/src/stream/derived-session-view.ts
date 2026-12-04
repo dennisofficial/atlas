@@ -2,6 +2,7 @@ import {
   checkoutsOf,
   commandEntriesOf,
   deriveStatus,
+  EPodPowerPhase,
   meterOf,
   messageAfterFailureOf,
   pendingMessagesOf,
@@ -17,7 +18,6 @@ import {
   type SessionViewOutput,
 } from '@dltech/atlas-protocol'
 
-import { isSandboxStartingOf } from './sandbox-starting'
 import type { SessionWindow } from './session-window'
 
 export type FrameFacts = {
@@ -103,7 +103,7 @@ export const deriveStatusOf = (args: {
     queuedSince: queuedSinceOf(unlogged),
     pending: args.window.pending,
     messageAfterFailure: messageAfterFailureOf(args.window.failureMessage),
-    podStarting: isSandboxStartingOf(args.frame.sandbox?.status),
+    podStarting: args.frame.pod?.power?.phase === EPodPowerPhase.Starting,
     now: new Date(args.now).toISOString(),
   })
   const commands = commandsOf(args.window)

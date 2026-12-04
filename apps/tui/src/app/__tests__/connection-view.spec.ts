@@ -2,15 +2,30 @@ import { describe, expect, test } from 'bun:test'
 
 import { ESandboxStatus, type SessionStatusOutput } from '@dltech/atlas-protocol'
 import { ESessionConnection } from '@dltech/atlas-client/stream'
-import { SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
+import { podPowerOf, SANDBOX_WAKE_REASON } from '@dltech/atlas-core'
 
 import { connectionViewOf } from '../connection-view'
+
+const AT = '2026-11-20T00:00:00.000Z'
 
 const statusOf = (sandbox: ESandboxStatus | null): SessionStatusOutput =>
   ({
     state: 'idle',
     lease: { epoch: 1, holderHostId: null, live: false },
-    ...(sandbox === null ? {} : { sandbox: { status: sandbox, at: '2026-11-20T00:00:00.000Z' } }),
+    ...(sandbox === null
+      ? {}
+      : {
+          sandbox: { status: sandbox, at: AT },
+          pod: {
+            phase: 'steady',
+            power: podPowerOf({
+              sandboxStatus: sandbox,
+              sandboxStatusAt: AT,
+              sandboxStatusReason: null,
+              parkError: null,
+            }),
+          },
+        }),
   }) as unknown as SessionStatusOutput
 
 describe('connectionViewOf', () => {

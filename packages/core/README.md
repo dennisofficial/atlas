@@ -205,9 +205,11 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `podPowerOf({ sandboxStatus, sandboxStatusAt, sandboxStatusReason, parkError })`,
   `EPodPowerPhase`: the power phase that the stored sandbox status gives. It is `unknown` before
   the first status and for a status that no phase covers. A `failed` or `error` status gives
-  `failed`, and so does a `waking` or `starting` status that carries a reason. Another known
-  status gives `starting`, `running`, `stopping` or `asleep`. The stored park error rides along
-  as `error`, and the status time as `since`.
+  `failed`, and so does a `sleeping` or `stopped` status that carries a reason, which is how
+  Agent37 reports a wake it gave up on; a `waking`, `starting` or `updating` status gives
+  `starting` whatever reason the row still carries, because Agent37 is still working on the
+  instance. Another known status gives `starting`, `running`, `stopping` or `asleep`. The stored
+  park error rides along as `error`, and the status time as `since`.
 
 ### Cap a pod's disk
 

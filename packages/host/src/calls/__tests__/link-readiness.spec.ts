@@ -5,6 +5,7 @@ import { ECallStatus } from '@dltech/atlas-protocol'
 import { createInMemoryDaemon, inMemoryDaemonToken } from '@dltech/atlas-protocol/testing'
 
 import { ReadyTimeoutError, RemoteCalls, type DaemonConnector } from '../..'
+import { DAEMON_READY_DEADLINE_MS, READY_TIMEOUT_MS } from '../ready-deadline'
 import { ACK_TIMEOUT_MS } from '../remote-calls-state'
 import { fakeTimers } from '../../testing'
 
@@ -204,6 +205,39 @@ describe('daemon link readiness', () => {
     await flush()
 
     expect(hungSignals[0]?.aborted).toBe(true)
+    calls.close()
+  })
+})
+
+describe('the first link readiness after a wake', () => {
+  const openWithSilentDaemon = () => {
+    const timers = fakeTimers()
+    const hang: DaemonConnector = () => new Promise(() => {})
+    const calls = new RemoteCalls({
+      sessionId: 's-daemon-deadline',
+      token: 'token',
+      connector: () => Promise.resolve(hang),
+      started: () => Promise.resolve(),
+      timers,
+      onFenced: () => {},
+    })
+    calls.open({ epoch: 1 })
+    return { calls, timers }
+  }
+
+  it('gives the daemon its own deadline rather than the one a call waits on', async () => {
+    const { calls, timers } = openWithSilentDaemon()
+    const ready = outcomeOf(calls.ready())
+    await flush()
+
+    timers.advance(READY_TIMEOUT_MS)
+    await flush()
+    expect(ready.value).toBe('pending')
+
+    timers.advance(DAEMON_READY_DEADLINE_MS - READY_TIMEOUT_MS)
+    await flush()
+    expect(ready.value).toBeInstanceOf(ReadyTimeoutError)
+    expect((ready.value as Error).message).toContain('within 120s')
     calls.close()
   })
 })

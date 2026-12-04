@@ -62,12 +62,6 @@ const podShapeOfView = (pod: SessionStatusOutput['pod']): PodShape | undefined =
   return (pod?.sizing?.offered ?? []).find((offered) => offered.vcpus === actual.vcpus)
 }
 
-const powerStateOf = (phase: EPodPowerPhase | undefined): EPodState | undefined => {
-  if (phase === EPodPowerPhase.Asleep) return EPodState.Parked
-  if (phase === EPodPowerPhase.Starting) return EPodState.Starting
-  return undefined
-}
-
 export const podSectionViewOf = (args: {
   pod: SessionStatusOutput['pod']
   live: boolean
@@ -77,10 +71,7 @@ export const podSectionViewOf = (args: {
   const { pod, live, sandbox } = args
   const power = pod?.power
   const status = podChipStatusOf({ pod: pod ?? { phase: 'steady' }, live, sandbox })
-  const startFailed = power?.phase === EPodPowerPhase.Failed && sandbox?.reason !== undefined
-  const state = startFailed
-    ? EPodState.Failed
-    : (powerStateOf(power?.phase) ?? status?.state ?? (live ? EPodState.Running : EPodState.Parked))
+  const state = status?.state ?? (live ? EPodState.Running : EPodState.Parked)
   const offered = pod?.sizing?.offered ?? [DEFAULT_POD_SHAPE]
   const shape = podShapeOfView(pod) ?? pod?.desiredShape ?? offered[0] ?? DEFAULT_POD_SHAPE
   const failed = pod?.phase === 'failed'
@@ -100,8 +91,8 @@ export const podSectionViewOf = (args: {
     ...(pod?.error === undefined ? {} : { resizeError: pod.error }),
     ...(power === undefined ? {} : { powerPhase: power.phase }),
     ...(power?.error === undefined ? {} : { powerError: power.error }),
-    ...(startFailed && sandbox?.reason !== undefined
-      ? { powerFailure: podStartFailedBodyOf(sandbox.reason) }
+    ...(power?.phase === EPodPowerPhase.Failed
+      ? { powerFailure: podStartFailedBodyOf(sandbox?.reason) }
       : {}),
     ...(args.startHint === undefined ? {} : { startHint: args.startHint }),
   }

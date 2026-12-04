@@ -8,6 +8,8 @@ import {
   type Agent37Env,
   type Agent37InstanceIds,
 } from './agent37-instances'
+import { AGENT37_NO_DEADLINE_MS } from './agent37-poll'
+import { agent37WakeFailureOf } from './agent37-provider-failure'
 
 export type Agent37Resolved = {
   instanceId: string
@@ -24,7 +26,6 @@ export const resolveAgent37Instance = async (args: {
   instances: Agent37InstanceIds
   daemonBundleUrl: string
   token: (args: { podSessionId: string }) => string
-  budgetMs: number
   signal: AbortSignal
   monotonicNow?: (() => number) | undefined
   vcpus?: number | undefined
@@ -39,6 +40,7 @@ export const resolveAgent37Instance = async (args: {
   if (known !== null) return { instanceId: known, sandboxName, created: false }
   const now = args.monotonicNow ?? (() => performance.now())
   const creatingAt = now()
+  const creatingAtWallMs = Date.now()
   const instance = await client.create(
     agent37CreateBodyOf({
       env: args.env,
@@ -57,8 +59,14 @@ export const resolveAgent37Instance = async (args: {
   await waitForAgent37Instance({
     client,
     instanceId: instance.id,
-    budgetMs: args.budgetMs,
+    budgetMs: AGENT37_NO_DEADLINE_MS,
     signal: args.signal,
+    givenUp: ({ instance: seen, waitedMs }) =>
+      agent37WakeFailureOf({
+        instance: seen,
+        elapsedMs: waitedMs,
+        wakeStartedAtMs: creatingAtWallMs,
+      }),
     ...(args.log === undefined ? {} : { log: args.log }),
   })
   const runningAt = now()

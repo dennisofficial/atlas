@@ -2,25 +2,41 @@ import { EWakeFailure, EWakeStage, WakeFailedError, type WakeFailureReport } fro
 import type { Agent37InstanceIds } from './agent37-instances'
 import type { Agent37Instance, Agent37StatusReason } from './agent37-types'
 
-// https://www.agent37.com/docs/agents-api/instances — a `waking` instance that carries a
-// `status_reason` is one Agent37 has already given up on: every lifecycle call answers 409
-// `try_again` or 400 until Agent37 itself settles it, so a wake that keeps polling burns its
-// budget against a host operation that already timed out.
-const FAILING_WAKE_STATUSES: ReadonlySet<string> = new Set(['starting', 'waking'])
+// https://www.agent37.com/docs/agents-api/instances/object.md — `status_reason` is the most recent
+// lifecycle failure and lingers after Agent37 has moved on, so it names a failed start only when
+// the instance failed outright or went back to sleep once Agent37 had stamped it.
+const FAILED_STATUSES: ReadonlySet<string> = new Set(['failed', 'error'])
 const ASLEEP_STATUSES: ReadonlySet<string> = new Set(['sleeping', 'stopped'])
 
 const secondsOf = (ms: number): number => Math.floor(ms / 1000)
 
-export const agent37WakeReasonOf = (args: {
-  instance: Agent37Instance
-  wakeStartedAtMs?: number | undefined
+const failedReasonOf = (reason: Agent37StatusReason | null | undefined): Agent37StatusReason =>
+  reason ?? { code: 'failed', message: 'Agent37 reports the instance failed' }
+
+export const agent37StartFailureOf = (args: {
+  status: string
+  reason: Agent37StatusReason | null | undefined
+  enteredStatusAtMs: number | undefined
 }): Agent37StatusReason | null => {
-  const reason = args.instance.status_reason
+  if (FAILED_STATUSES.has(args.status)) return failedReasonOf(args.reason)
+  if (!ASLEEP_STATUSES.has(args.status)) return null
+  const reason = args.reason
   if (reason === null || reason === undefined) return null
-  if (FAILING_WAKE_STATUSES.has(args.instance.status)) return reason
-  if (!ASLEEP_STATUSES.has(args.instance.status)) return null
-  if (args.wakeStartedAtMs === undefined || reason.at === undefined) return null
-  return reason.at >= secondsOf(args.wakeStartedAtMs) ? reason : null
+  if (args.enteredStatusAtMs === undefined || reason.at === undefined) return null
+  return reason.at >= secondsOf(args.enteredStatusAtMs) ? reason : null
+}
+
+// https://www.agent37.com/docs/agents-api/instances/object.md — `slept_at` is the epoch second the
+// instance went to sleep, so an instance that goes back to sleep during the wake entered that
+// status when it slept, not when the wake began.
+export const agent37EnteredStatusAtMsOf = (args: {
+  instance: Agent37Instance
+  wakeStartedAtMs: number | undefined
+}): number | undefined => {
+  const sleptAt = args.instance.slept_at
+  const sleptAtMs = sleptAt === undefined || sleptAt === null ? undefined : sleptAt * 1000
+  const known = [args.wakeStartedAtMs, sleptAtMs].filter((at): at is number => at !== undefined)
+  return known.length === 0 ? undefined : Math.max(...known)
 }
 
 const operationOf = (reason: Agent37StatusReason): string =>
@@ -40,9 +56,13 @@ export const agent37WakeFailureOf = (args: {
   readStartedAt?: string | undefined
   wakeStartedAtMs?: number | undefined
 }): WakeFailedError | null => {
-  const reason = agent37WakeReasonOf({
-    instance: args.instance,
-    ...(args.wakeStartedAtMs === undefined ? {} : { wakeStartedAtMs: args.wakeStartedAtMs }),
+  const reason = agent37StartFailureOf({
+    status: args.instance.status,
+    reason: args.instance.status_reason,
+    enteredStatusAtMs: agent37EnteredStatusAtMsOf({
+      instance: args.instance,
+      wakeStartedAtMs: args.wakeStartedAtMs,
+    }),
   })
   if (reason === null) return null
   const message = agent37FailedMessageOf(reason)
@@ -72,7 +92,7 @@ export const seedFailedStartOf = async (args: {
   if (reason === undefined) return
   await args.instances.seedStatus({
     podSessionId: args.podSessionId,
-    status: 'waking',
+    status: 'sleeping',
     at: args.report.readStartedAt ?? new Date().toISOString(),
     reason,
   })

@@ -22,7 +22,7 @@ const PHASE_OF_SANDBOX_STATUS: Readonly<Record<string, EPodPowerPhase>> = {
   restarting: EPodPowerPhase.Starting,
   provisioning: EPodPowerPhase.Starting,
   running: EPodPowerPhase.Running,
-  updating: EPodPowerPhase.Running,
+  updating: EPodPowerPhase.Starting,
   stopping: EPodPowerPhase.Stopping,
   deleting: EPodPowerPhase.Stopping,
   sleeping: EPodPowerPhase.Asleep,
@@ -32,16 +32,22 @@ const PHASE_OF_SANDBOX_STATUS: Readonly<Record<string, EPodPowerPhase>> = {
   error: EPodPowerPhase.Failed,
 }
 
-const FAILED_START_STATUSES: ReadonlySet<string> = new Set(['waking', 'starting'])
+const FAILED_STATUSES: ReadonlySet<string> = new Set(['failed', 'error'])
 
-const failedStartOf = (facts: PodPowerFacts): boolean =>
+// https://www.agent37.com/docs/agents-api/instances/object.md — Agent37 returns an instance whose
+// start it gave up on to `sleeping`, so an asleep instance that carries a reason is the failure;
+// any other reason is one it has since moved past.
+const ASLEEP_STATUSES: ReadonlySet<string> = new Set(['sleeping', 'stopped'])
+
+const failedAtRest = (facts: PodPowerFacts): boolean =>
   facts.sandboxStatus !== undefined &&
-  facts.sandboxStatusReason !== null &&
-  FAILED_START_STATUSES.has(facts.sandboxStatus)
+  ASLEEP_STATUSES.has(facts.sandboxStatus) &&
+  (facts.sandboxStatusReason ?? '') !== ''
 
 const phaseOf = (facts: PodPowerFacts): EPodPowerPhase => {
   if (facts.sandboxStatus === undefined) return EPodPowerPhase.Unknown
-  if (failedStartOf(facts)) return EPodPowerPhase.Failed
+  if (FAILED_STATUSES.has(facts.sandboxStatus)) return EPodPowerPhase.Failed
+  if (failedAtRest(facts)) return EPodPowerPhase.Failed
   return PHASE_OF_SANDBOX_STATUS[facts.sandboxStatus] ?? EPodPowerPhase.Unknown
 }
 

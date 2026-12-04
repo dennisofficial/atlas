@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus } from '@dltech/atlas-core'
+import { ESessionStatus, podPowerOf } from '@dltech/atlas-core'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 
 import { EThreadStatus } from '../thread-status'
 import { type RowView, isSessionUnread, statusIconOf } from '../row-status'
+
+const AT = '2026-12-04T14:48:50.000Z'
+
+const powerOf = (args: {
+  sandboxStatus?: ESandboxStatus | undefined
+  reason?: string | undefined
+}) =>
+  podPowerOf({
+    sandboxStatus: args.sandboxStatus,
+    sandboxStatusAt: args.sandboxStatus === undefined ? undefined : AT,
+    sandboxStatusReason: args.reason ?? null,
+    parkError: null,
+  })
 
 const EXPECTED: Record<ESessionStatus, EThreadStatus> = {
   [ESessionStatus.Failed]: EThreadStatus.Failed,
@@ -37,7 +50,7 @@ describe('statusIconOf', () => {
   })
 })
 
-describe('statusIconOf with a pod state', () => {
+describe('statusIconOf with a pod phase', () => {
   for (const sandboxStatus of [
     ESandboxStatus.Sleeping,
     ESandboxStatus.Stopping,
@@ -46,9 +59,9 @@ describe('statusIconOf with a pod state', () => {
     ESandboxStatus.Deleted,
   ]) {
     it(`shows a sleeping pod for ${sandboxStatus} on an idle row`, () => {
-      expect(statusIconOf(view({ status: ESessionStatus.Idle, sandboxStatus }))).toBe(
-        EThreadStatus.Parked,
-      )
+      expect(
+        statusIconOf(view({ status: ESessionStatus.Idle, power: powerOf({ sandboxStatus }) })),
+      ).toBe(EThreadStatus.Parked)
     })
   }
 
@@ -56,57 +69,77 @@ describe('statusIconOf with a pod state', () => {
     ESandboxStatus.Provisioning,
     ESandboxStatus.Starting,
     ESandboxStatus.Restarting,
-    ESandboxStatus.Updating,
     ESandboxStatus.Waking,
   ]) {
     it(`shows a spinning ring for ${sandboxStatus} on an idle row`, () => {
-      expect(statusIconOf(view({ status: ESessionStatus.Idle, sandboxStatus }))).toBe(
-        EThreadStatus.Starting,
-      )
+      expect(
+        statusIconOf(view({ status: ESessionStatus.Idle, power: powerOf({ sandboxStatus }) })),
+      ).toBe(EThreadStatus.Starting)
     })
   }
 
+  it('shows a spinning ring for a pod Agent37 is updating on an idle row', () => {
+    expect(
+      statusIconOf(
+        view({
+          status: ESessionStatus.Idle,
+          power: powerOf({ sandboxStatus: ESandboxStatus.Updating }),
+        }),
+      ),
+    ).toBe(EThreadStatus.Starting)
+  })
+
   it('keeps the idle circle for a running pod or no pod at all', () => {
     expect(
-      statusIconOf(view({ status: ESessionStatus.Idle, sandboxStatus: ESandboxStatus.Running })),
+      statusIconOf(
+        view({
+          status: ESessionStatus.Idle,
+          power: powerOf({ sandboxStatus: ESandboxStatus.Running }),
+        }),
+      ),
     ).toBe(EThreadStatus.Idle)
     expect(statusIconOf(view({ status: ESessionStatus.Idle }))).toBe(EThreadStatus.Idle)
   })
 
   it('reports a failed pod on an idle row', () => {
     expect(
-      statusIconOf(view({ status: ESessionStatus.Idle, sandboxStatus: ESandboxStatus.Failed })),
-    ).toBe(EThreadStatus.Failed)
+      statusIconOf(
+        view({
+          status: ESessionStatus.Idle,
+          power: powerOf({ sandboxStatus: ESandboxStatus.Failed }),
+        }),
+      ),
+    ).toBe(EThreadStatus.PodFailed)
   })
 
   it('keeps the session state when the session is not idle', () => {
-    const asleep = ESandboxStatus.Sleeping
-    expect(statusIconOf(view({ status: ESessionStatus.Thinking, sandboxStatus: asleep }))).toBe(
+    const asleep = powerOf({ sandboxStatus: ESandboxStatus.Sleeping })
+    expect(statusIconOf(view({ status: ESessionStatus.Thinking, power: asleep }))).toBe(
       EThreadStatus.Running,
     )
-    expect(
-      statusIconOf(view({ status: ESessionStatus.WaitingForOperator, sandboxStatus: asleep })),
-    ).toBe(EThreadStatus.Awaiting)
-    expect(statusIconOf(view({ status: ESessionStatus.Failed, sandboxStatus: asleep }))).toBe(
+    expect(statusIconOf(view({ status: ESessionStatus.WaitingForOperator, power: asleep }))).toBe(
+      EThreadStatus.Awaiting,
+    )
+    expect(statusIconOf(view({ status: ESessionStatus.Failed, power: asleep }))).toBe(
       EThreadStatus.Failed,
     )
-    expect(
-      statusIconOf(
-        view({ status: ESessionStatus.Preparing, sandboxStatus: ESandboxStatus.Sleeping }),
-      ),
-    ).toBe(EThreadStatus.Starting)
+    expect(statusIconOf(view({ status: ESessionStatus.Preparing, power: asleep }))).toBe(
+      EThreadStatus.Starting,
+    )
   })
 
-  it('has no icon for a pod state on a row with no session status', () => {
-    expect(statusIconOf(view({ status: undefined, sandboxStatus: ESandboxStatus.Sleeping }))).toBe(
-      undefined,
-    )
+  it('has no icon for a pod phase on a row with no session status', () => {
+    expect(
+      statusIconOf(
+        view({ status: undefined, power: powerOf({ sandboxStatus: ESandboxStatus.Sleeping }) }),
+      ),
+    ).toBeUndefined()
   })
 })
 
 const view = (overrides: Partial<RowView> = {}): RowView => ({
   status: undefined,
-  sandboxStatus: undefined,
+  power: undefined,
   branch: undefined,
   model: undefined,
   pullRequest: undefined,

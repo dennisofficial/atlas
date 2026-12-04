@@ -144,6 +144,9 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 ### Speak the session API
 
 - `sessionListInputSchema`, `sessionSummarySchema`, `sessionListOutputSchema`: the session list.
+- `podPowerSchema`, `PodPowerOutput`: the power phase of a session's pod as the API reports it — the
+  phase, the time it began as `since`, and the park error — which `sessionSummarySchema` carries as
+  its optional `power`.
 - `sessionCreateInputSchema`, `sessionPostInputSchema`, `sessionEventsInputSchema`,
   `sessionEventsOutputSchema`: create a session, post a message and read its events.
 - `sessionViewInputSchema`, `sessionViewOutputSchema`: the status, context meter, spend, checkouts

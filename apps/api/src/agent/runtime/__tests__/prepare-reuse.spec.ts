@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EPodOrigin, type PreparedOn } from '@dltech/atlas-core'
-import { systemTimers } from '@dltech/atlas-host'
+import { ESandboxWakeFailure, EPodOrigin, type PreparedOn } from '@dltech/atlas-core'
+import {
+  DAEMON_READY_DEADLINE_MS,
+  ReadyTimeoutError,
+  systemTimers,
+  type HostTimers,
+} from '@dltech/atlas-host'
+import { DAEMON_READY_DEADLINE_MESSAGE } from '@dltech/atlas-pods/sandbox/wake-deadline'
 
 import type { WorkspaceConfig } from '../../config/agent-host-config'
 import { PrepareSteps } from '../prepare-steps'
@@ -40,11 +46,44 @@ class LegacyFiles extends CountingFiles {
     return Promise.resolve()
   }
 }
+const clockOf = () => {
+  let now = 0
+  let next = 1
+  const due: Array<{ id: number; at: number; run: () => void; live: boolean }> = []
+  const timers: HostTimers = {
+    now: () => now,
+    setTimeout: (run, ms) => {
+      due.push({ id: next, at: now + ms, run, live: true })
+      next += 1
+      return next - 1
+    },
+    clearTimeout: (id) => {
+      const entry = due.find((candidate) => candidate.id === id)
+      if (entry !== undefined) entry.live = false
+    },
+    random: () => 0,
+  }
+  return {
+    timers,
+    advance: (ms: number): void => {
+      now += ms
+      for (const entry of [...due].sort((one, two) => one.at - two.at)) {
+        if (!entry.live || entry.at > now) continue
+        entry.live = false
+        entry.run()
+      }
+    },
+  }
+}
+
 const rigOf = (args: {
   preparedOn: PreparedOn | undefined
   instanceId: string | undefined
   origin?: EPodOrigin
   checked?: () => Promise<void>
+  ready?: () => Promise<{ bootId: string; version: string }>
+  timers?: HostTimers
+  setupDeadlineMs?: number
   files?: LegacyFiles
 }) => {
   const reads = { github: 0, signing: 0, secrets: 0, projectFiles: 0, steps: 0 }
@@ -68,7 +107,7 @@ const rigOf = (args: {
       imagesDir: '/home/atlas/images',
     },
     calls: {
-      ready: async () => ({ bootId: 'boot-1', version: 'test' }),
+      ready: args.ready ?? (async () => ({ bootId: 'boot-1', version: 'test' })),
       ackScope: async () => {},
     },
     daemon: {
@@ -105,8 +144,8 @@ const rigOf = (args: {
     },
     preparedOn: Promise.resolve(args.preparedOn),
     instanceId: async () => args.instanceId,
-    timers: { now: () => Date.now(), ...systemTimers },
-    setupDeadlineMs: 30_000,
+    timers: args.timers ?? { now: () => Date.now(), ...systemTimers },
+    setupDeadlineMs: args.setupDeadlineMs ?? 30_000,
     log: undefined,
   })
   return { controller, reads, files, processes }
@@ -267,5 +306,43 @@ describe('prepare of a workspace that this instance never saw', () => {
     const { controller } = rigOf({ preparedOn: { instanceId: 'inst-1' }, instanceId: undefined })
     const result = await controller.prepare()
     expect(result.ok && result.reused).toBeFalsy()
+  })
+})
+
+describe('the setup budget over a slow wake', () => {
+  it('counts from the daemon link, not from a provider wake that outlasts it', async () => {
+    const clock = clockOf()
+    const link = Promise.withResolvers<{ bootId: string; version: string }>()
+    const { controller } = rigOf({
+      preparedOn: { instanceId: 'inst-1' },
+      instanceId: 'inst-1',
+      ready: () => link.promise,
+      timers: clock.timers,
+      setupDeadlineMs: 15 * 60_000,
+    })
+
+    const preparing = controller.prepare()
+    clock.advance(16 * 60_000)
+    link.resolve({ bootId: 'boot-1', version: 'test' })
+
+    expect(await preparing).toMatchObject({ ok: true, reused: true, instanceId: 'inst-1' })
+  })
+})
+
+describe('the setup over a daemon that never answers the link', () => {
+  it('reports the deadline as a wake failure with the daemon message', async () => {
+    const { controller } = rigOf({
+      preparedOn: { instanceId: 'inst-1' },
+      instanceId: 'inst-1',
+      ready: async () => {
+        throw new ReadyTimeoutError(DAEMON_READY_DEADLINE_MS)
+      },
+    })
+
+    const result = await controller.prepare()
+    expect(result.ok).toBe(false)
+    if (result.ok) throw new Error('the prepare succeeded')
+    expect(result.reason).toContain(DAEMON_READY_DEADLINE_MESSAGE)
+    expect(result.wakeFailure).toEqual({ failure: ESandboxWakeFailure.Deadline })
   })
 })

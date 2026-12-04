@@ -12,7 +12,7 @@ export const sessionHref = (sessionId: string): string =>
 
 const rowViewOf = (summary: SessionSummary): RowView => ({
   status: summary.status?.state,
-  sandboxStatus: summary.sandbox?.status,
+  power: summary.power,
   branch: summary.primaryBranch ?? undefined,
   model: summary.model.ref,
   routineId: summary.routineId ?? undefined,

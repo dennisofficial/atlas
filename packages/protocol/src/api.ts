@@ -209,6 +209,14 @@ export const sessionSandboxStatusSchema = z.strictObject({
 
 export type SessionSandboxStatus = z.infer<typeof sessionSandboxStatusSchema>
 
+export const podPowerSchema = z.strictObject({
+  phase: z.enum(EPodPowerPhase),
+  since: z.string().optional(),
+  error: z.string().optional(),
+})
+
+export type PodPowerOutput = z.infer<typeof podPowerSchema>
+
 export const sessionTurnEndingSchema = z.strictObject({
   seq: z.number().int().min(0),
   outcome: z.enum(ETurnOutcome),
@@ -238,6 +246,7 @@ export const sessionSummarySchema = z.strictObject({
   primaryBranch: z.string().nullable().optional(),
   pullRequest: sessionRowPullRequestSchema.nullable().optional(),
   sandbox: sessionSandboxStatusSchema.nullable().optional(),
+  power: podPowerSchema.optional(),
 })
 
 export const sessionListOutputSchema = z.strictObject({
@@ -333,13 +342,7 @@ export const sessionStatusOutputSchema = z.strictObject({
       diskGb: z.number().int().min(1).optional(),
       phase: z.enum(['steady', 'resizing', 'waiting', 'failed']),
       error: z.string().optional(),
-      power: z
-        .strictObject({
-          phase: z.enum(EPodPowerPhase),
-          since: z.string().optional(),
-          error: z.string().optional(),
-        })
-        .optional(),
+      power: podPowerSchema.optional(),
       sizing: podSizingOutputSchema.optional(),
     })
     .optional(),

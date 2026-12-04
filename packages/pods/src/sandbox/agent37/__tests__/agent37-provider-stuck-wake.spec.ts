@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EPodStart } from '../../sandbox-provider'
-import type { Agent37Client } from '../agent37-client'
-import { readyAgent37Instance } from '../agent37-lifecycle'
+import { EWakeFailure, EWakeStage, WakeFailedError } from '../../wake-failure'
+import { Agent37Error, type Agent37Client } from '../agent37-client'
+import { readyAgent37Instance } from '../agent37-ready'
 import type {
   Agent37Health,
   Agent37Instance,
@@ -11,13 +12,16 @@ import type {
   Agent37StatusReason,
 } from '../agent37-types'
 
+const START_STAMP_MS = 1_796_236_934_000
+const START_TIMEOUT_AT = 1_796_236_934
+
 const START_TIMEOUT: Agent37StatusReason = {
   code: 'timeout',
   message:
     'The operation timed out before the instance was ready. Try again, and contact support if it persists.',
   detail: 'host operation timed out after 1599557ms',
   operation: 'start',
-  at: 1_796_236_934,
+  at: START_TIMEOUT_AT,
 }
 
 const HEALTHY: Agent37Health = {
@@ -30,11 +34,13 @@ const HEALTHY: Agent37Health = {
 const instanceOf = (
   status: Agent37Status,
   reason?: Agent37StatusReason | null,
+  sleptAt?: number | null,
 ): Agent37Instance => ({
   id: 'inst-1',
   status,
   url: 'https://inst-1.agent37.app',
   ...(reason === undefined ? {} : { status_reason: reason }),
+  ...(sleptAt === undefined ? {} : { slept_at: sleptAt }),
 })
 
 const clientOf = (args: {
@@ -86,29 +92,60 @@ const clientOf = (args: {
 }
 
 describe('readyAgent37Instance on a provider-stuck wake', () => {
-  it('fails the wake on the first poll, without a start or an update', async () => {
+  it('keeps waiting on a waking instance whose reason is from an earlier attempt', async () => {
     const { client, started, updates } = clientOf({
-      read: () => instanceOf('waking', START_TIMEOUT),
+      read: ({ count }) =>
+        count < 3 ? instanceOf('waking', START_TIMEOUT) : instanceOf('running'),
     })
 
-    const waking = readyAgent37Instance({ client, id: 'inst-1', pollMs: 1 })
+    const waking = readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: START_STAMP_MS,
+    })
 
-    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox (timeout on start)')
+    expect(await waking).toBe(EPodStart.Running)
     expect(started).toEqual([])
     expect(updates).toEqual([])
   })
 
-  it('calls off the start call once a read reports the provider verdict', async () => {
-    let startCalled = false
+  it('waits through a start that takes far longer than five minutes', async () => {
+    let clock = 0
+    let reads = 0
     const { client } = clientOf({
-      read: () =>
-        instanceOf(startCalled ? 'waking' : 'sleeping', startCalled ? START_TIMEOUT : null),
+      read: () => {
+        reads += 1
+        return reads < 4 ? instanceOf('waking') : instanceOf('running')
+      },
+    })
+
+    const waking = readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      monotonicNow: () => (clock += 6 * 60_000),
+      wakeStartedAtMs: START_STAMP_MS,
+    })
+
+    expect(await waking).toBe(EPodStart.Running)
+  })
+
+  it('calls off the start call once a read reports the instance running', async () => {
+    let starting = false
+    let afterStart = 0
+    const { client } = clientOf({
+      read: () => {
+        if (!starting) return instanceOf('sleeping')
+        afterStart += 1
+        return afterStart >= 2 ? instanceOf('running') : instanceOf('waking')
+      },
     })
     const attempts: Array<string | undefined> = []
-    const starting: Agent37Client = {
+    const startingClient: Agent37Client = {
       ...client,
       start: async ({ id, retryUntil }) => {
-        startCalled = true
+        starting = true
         for (;;) {
           if (retryUntil?.aborted === true) throw new Error('the start was called off')
           attempts.push(id)
@@ -117,28 +154,68 @@ describe('readyAgent37Instance on a provider-stuck wake', () => {
       },
     }
 
-    const waking = readyAgent37Instance({ client: starting, id: 'inst-1', pollMs: 1 })
+    const waking = readyAgent37Instance({ client: startingClient, id: 'inst-1', pollMs: 1 })
 
-    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox')
+    expect(await waking).toBe(EPodStart.Woke)
     const atVerdict = attempts.length
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(attempts).toHaveLength(atVerdict)
   })
 
-  it('fails a wake whose start turns into a stuck waking instance', async () => {
-    let afterStart = 0
+  it('fails the wake at once when the start leaves the instance asleep with a fresh reason', async () => {
     const { client } = clientOf({
+      read: ({ started: startCalled }) =>
+        startCalled
+          ? instanceOf('sleeping', START_TIMEOUT, START_TIMEOUT_AT)
+          : instanceOf('sleeping'),
+    })
+
+    const waking = readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: START_STAMP_MS,
+    })
+
+    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox')
+  })
+
+  it('starts an instance that went to sleep before Agent37 stamped the reason', async () => {
+    const { client, started } = clientOf({
+      read: ({ started: startCalled }) =>
+        startCalled ? instanceOf('running') : instanceOf('sleeping', { ...START_TIMEOUT, at: 1 }),
+    })
+
+    const waking = readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: START_STAMP_MS,
+    })
+
+    expect(await waking).toBe(EPodStart.Woke)
+    expect(started).toEqual(['inst-1'])
+  })
+
+  it('starts again when Agent37 puts the instance back to sleep with no fresh reason', async () => {
+    let afterStart = 0
+    const { client, started } = clientOf({
       read: ({ started: startCalled }) => {
         if (!startCalled) return instanceOf('sleeping')
         afterStart += 1
-        return instanceOf('waking', START_TIMEOUT)
+        return afterStart >= 2 ? instanceOf('running') : instanceOf('sleeping')
       },
     })
 
-    const waking = readyAgent37Instance({ client, id: 'inst-1', pollMs: 1 })
+    const waking = readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: START_STAMP_MS,
+    })
 
-    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox')
-    expect(afterStart).toBe(1)
+    expect(await waking).toBe(EPodStart.Woke)
+    expect(started).toEqual(['inst-1', 'inst-1'])
   })
 
   it('keeps waiting on a waking instance that carries no reason', async () => {
@@ -164,5 +241,143 @@ describe('readyAgent37Instance on a provider-stuck wake', () => {
     })
 
     expect(await readyAgent37Instance({ client, id: 'inst-1', pollMs: 1 })).toBe(EPodStart.Running)
+  })
+
+  it('fails a settled instance that Agent37 reports as failed instead of reporting it running', async () => {
+    const { client } = clientOf({ read: () => instanceOf('failed', START_TIMEOUT) })
+
+    const failure = await readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: START_STAMP_MS,
+    }).catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(WakeFailedError)
+    expect((failure as WakeFailedError).report).toMatchObject({
+      reason: EWakeFailure.Provider,
+      stage: EWakeStage.Instance,
+    })
+  })
+})
+
+describe('readyAgent37Instance on a start that does not take', () => {
+  it('fails at once on a refusal the account cannot change', async () => {
+    let starts = 0
+    const { client } = clientOf({ read: () => instanceOf('sleeping') })
+    const refused: Agent37Client = {
+      ...client,
+      start: async () => {
+        starts += 1
+        throw new Agent37Error({ status: 409, code: 'capacity_unavailable', retryable: false })
+      },
+    }
+
+    const failure = await readyAgent37Instance({
+      client: refused,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: START_STAMP_MS,
+    }).catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(Agent37Error)
+    expect((failure as Agent37Error).code).toBe('capacity_unavailable')
+    expect(starts).toBe(1)
+  })
+
+  it('keeps polling after a start call times out', async () => {
+    let starts = 0
+    const { client } = clientOf({ read: () => instanceOf(starts >= 2 ? 'running' : 'sleeping') })
+    const timingOut: Agent37Client = {
+      ...client,
+      start: async () => {
+        starts += 1
+        throw new DOMException('The operation timed out', 'TimeoutError')
+      },
+    }
+
+    const start = await readyAgent37Instance({
+      client: timingOut,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: START_STAMP_MS,
+    })
+
+    expect(start).toBe(EPodStart.Woke)
+    expect(starts).toBe(2)
+  })
+
+  it('reports a refusal that lands after several asleep reads, having started once', async () => {
+    let starts = 0
+    const { client } = clientOf({ read: () => instanceOf('sleeping') })
+    const refusedLater: Agent37Client = {
+      ...client,
+      start: async () => {
+        starts += 1
+        await new Promise((resolve) => setTimeout(resolve, 15))
+        throw new Agent37Error({ status: 409, code: 'capacity_unavailable', retryable: false })
+      },
+    }
+
+    const failure = await readyAgent37Instance({
+      client: refusedLater,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: START_STAMP_MS,
+    }).catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(Agent37Error)
+    expect((failure as Agent37Error).code).toBe('capacity_unavailable')
+    expect(starts).toBe(1)
+  })
+
+  it('waits out an asleep read while the start call is still in flight', async () => {
+    let starts = 0
+    let answered = false
+    const { client } = clientOf({
+      read: () => instanceOf(answered ? 'running' : 'sleeping'),
+    })
+    const slowStart: Agent37Client = {
+      ...client,
+      start: async ({ id }) => {
+        starts += 1
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        answered = true
+        return { id, status: 'starting' }
+      },
+    }
+
+    const start = await readyAgent37Instance({ client: slowStart, id: 'inst-1', pollMs: 1 })
+
+    expect(start).toBe(EPodStart.Woke)
+    expect(starts).toBe(1)
+  })
+
+  it('re-issues a start at most once per poll window and logs each re-issue once', async () => {
+    const startedAt: number[] = []
+    const lines: string[] = []
+    const { client } = clientOf({
+      read: () => instanceOf(startedAt.length >= 3 ? 'running' : 'sleeping'),
+    })
+    const counting: Agent37Client = {
+      ...client,
+      start: async ({ id }) => {
+        startedAt.push(performance.now())
+        return { id, status: 'sleeping' }
+      },
+    }
+
+    const start = await readyAgent37Instance({
+      client: counting,
+      id: 'inst-1',
+      pollMs: 5,
+      wakeStartedAtMs: START_STAMP_MS,
+      log: (line) => lines.push(line),
+    })
+
+    expect(start).toBe(EPodStart.Woke)
+    expect(startedAt).toHaveLength(3)
+    expect((startedAt[2] ?? 0) - (startedAt[0] ?? 0)).toBeGreaterThanOrEqual(150)
+    expect(lines.filter((line) => line.includes('starting it again'))).toHaveLength(2)
   })
 })

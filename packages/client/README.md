@@ -280,7 +280,11 @@ The headless client library that web, the TUI and the mobile app share.
   (`EStreamBlockKind.ToolInput`, named by `tool`) becomes a live call whose partial input fills in,
   or `tool-input-start` and `tool-input-delta` signals.
 - `derivedViewOf`, `deriveViewOf`, `deriveStatusOf`, `frameFactsOf`: the view of a followed session.
-  `sessionDisplayOf`, `isSessionUnreadOf`, `startFailureOf`: the status, unread mark, start failure;
+  `sessionDisplayOf({ state, power })`, `isSessionUnreadOf`, `startFailureOf`: the status, unread
+  mark, start failure. `sessionDisplayOf` reads the pod's `power.phase` as the one pod state:
+  `starting` starts the row, `asleep` and `stopping` park it, `failed` is
+  `ESessionDisplay.PodFailed` unless a turn, command or setup still runs, and a session with no
+  status has no display;
   `blockingCommandOf`, `elapsedClockOf`: the command that holds the next turn, and its clock.
   `requestedCommandOf`, `acceptedCommandOf`, `failedCommandOf`, `requestedCommandDone` and
   `shownBlockingOf` show a blocking command from the moment the operator requests it, before the

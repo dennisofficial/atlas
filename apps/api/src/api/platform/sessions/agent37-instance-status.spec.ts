@@ -14,15 +14,45 @@ describe('sandboxStatusOf', () => {
 })
 
 describe('instanceObservationOf', () => {
-  it('carries the status and the status_reason message', () => {
+  it('never carries the reason of a status Agent37 reports as still starting', () => {
     expect(
       instanceObservationOf({
         id: INSTANCE,
         status: 'waking',
         url: 'https://example.test',
-        status_reason: { code: 'timeout', message: 'boot timed out' },
+        status_reason: { code: 'timeout', message: 'boot timed out', at: 1_796_236_934 },
       }),
-    ).toEqual({ status: ESandboxStatus.Waking, reason: 'boot timed out' })
+    ).toEqual({ status: ESandboxStatus.Waking })
+  })
+
+  it('carries the reason a sleeping instance went to sleep with', () => {
+    expect(
+      instanceObservationOf({
+        id: INSTANCE,
+        status: 'sleeping',
+        url: 'https://example.test',
+        slept_at: 1_796_236_934,
+        status_reason: { code: 'timeout', message: 'boot timed out', at: 1_796_236_934 },
+      }),
+    ).toEqual({ status: ESandboxStatus.Sleeping, reason: 'boot timed out' })
+  })
+
+  it('leaves a reason stamped before the instance slept off the row', () => {
+    expect(
+      instanceObservationOf({
+        id: INSTANCE,
+        status: 'sleeping',
+        url: 'https://example.test',
+        slept_at: 1_796_237_000,
+        status_reason: { code: 'timeout', message: 'boot timed out', at: 1_796_236_934 },
+      }),
+    ).toEqual({ status: ESandboxStatus.Sleeping })
+  })
+
+  it('names a failed instance Agent37 gave no reason for', () => {
+    expect(
+      instanceObservationOf({ id: INSTANCE, status: 'failed', url: 'https://example.test' }),
+    ).toEqual({ status: ESandboxStatus.Failed, reason: 'Agent37 reports the instance failed' })
   })
 
   it('leaves the reason off a healthy instance', () => {

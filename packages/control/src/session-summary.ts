@@ -2,6 +2,7 @@ import { oneLine } from '@dltech/atlas-core'
 import { sessionModelChoiceOf, type SessionSummary } from '@dltech/atlas-protocol'
 
 import type { ControlDigestView, ControlSessionDigest } from './port'
+import { digestPowerOf } from './session-digest-view'
 
 export const NAMING_WINDOW_MS = 60_000
 export const FALLBACK_TITLE_CHARS = 40
@@ -40,6 +41,7 @@ export const sessionSummaryOf = (args: {
   const naming = namingOf(args)
   const view = digest.view
   const fallback = naming ? null : fallbackTitleOf(digest.firstMessageText ?? '')
+  const power = digest.sandboxStatus === null ? undefined : digestPowerOf(digest)
   return {
     sessionId: digest.sessionId,
     projectId: digest.projectId,
@@ -58,5 +60,6 @@ export const sessionSummaryOf = (args: {
     routineId: digest.routineId ?? null,
     model: sessionModelChoiceOf(digest),
     ...(view === null || view === undefined ? {} : rowViewOf(view)),
+    ...(power === undefined ? {} : { power }),
   }
 }

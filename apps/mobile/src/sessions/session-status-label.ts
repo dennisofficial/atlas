@@ -3,6 +3,7 @@ import { ESessionDisplay } from '@dltech/atlas-client/stream'
 const LABEL: Record<ESessionDisplay, string> = {
   [ESessionDisplay.Starting]: 'Starting',
   [ESessionDisplay.StartFailed]: 'Start failed',
+  [ESessionDisplay.PodFailed]: 'Pod failed to start',
   [ESessionDisplay.Working]: 'Working',
   [ESessionDisplay.WaitingForYou]: 'Waiting for you',
   [ESessionDisplay.Idle]: 'Idle',

@@ -9,6 +9,7 @@ import {
   initialStatusFacts,
   isCommandLogEvent,
   pendingInputsOf,
+  podPowerOf,
   stepStatusFacts,
   toCallId,
   toEventId,
@@ -156,6 +157,15 @@ describe('a dispatched tool while the sandbox wakes in a derived session view', 
     ...EMPTY_FRAME_FACTS,
     lease: { epoch: 1, holderHostId: 1, live: true },
     sandbox: { status, at: NOW },
+    pod: {
+      phase: 'steady' as const,
+      power: podPowerOf({
+        sandboxStatus: status,
+        sandboxStatusAt: NOW,
+        sandboxStatusReason: null,
+        parkError: null,
+      }),
+    },
   })
 
   it('reads waiting for the sandbox while it is waking', () => {

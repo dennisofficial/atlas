@@ -1,9 +1,15 @@
-import { ESessionStatus } from '@dltech/atlas-core'
-import { ESandboxStatus } from '@dltech/atlas-protocol'
+import {
+  EPodPowerPhase,
+  ESessionActivity,
+  ESessionStatus,
+  sessionActivityOf,
+  type PodPower,
+} from '@dltech/atlas-core'
 
 export enum ESessionDisplay {
   Starting = 'starting',
   StartFailed = 'start-failed',
+  PodFailed = 'pod-failed',
   Working = 'working',
   WaitingForYou = 'waiting-for-you',
   Idle = 'idle',
@@ -29,33 +35,36 @@ const BASE: Record<ESessionStatus, ESessionDisplay> = {
   [ESessionStatus.Idle]: ESessionDisplay.Idle,
 }
 
+const RUNNING_ACTIVITY: ReadonlySet<ESessionActivity> = new Set([
+  ESessionActivity.Setup,
+  ESessionActivity.Turn,
+  ESessionActivity.Command,
+])
+
 const TURN_LESS: ReadonlySet<ESessionStatus> = new Set([
   ESessionStatus.Idle,
   ESessionStatus.WaitingForBackground,
 ])
 
-const POD: Partial<Record<ESandboxStatus, ESessionDisplay>> = {
-  [ESandboxStatus.Provisioning]: ESessionDisplay.Starting,
-  [ESandboxStatus.Starting]: ESessionDisplay.Starting,
-  [ESandboxStatus.Restarting]: ESessionDisplay.Starting,
-  [ESandboxStatus.Updating]: ESessionDisplay.Starting,
-  [ESandboxStatus.Waking]: ESessionDisplay.Starting,
-  [ESandboxStatus.Sleeping]: ESessionDisplay.Parked,
-  [ESandboxStatus.Stopping]: ESessionDisplay.Parked,
-  [ESandboxStatus.Stopped]: ESessionDisplay.Parked,
-  [ESandboxStatus.Deleting]: ESessionDisplay.Parked,
-  [ESandboxStatus.Deleted]: ESessionDisplay.Parked,
-  [ESandboxStatus.Failed]: ESessionDisplay.Failed,
+const PHASE: Partial<Record<EPodPowerPhase, ESessionDisplay>> = {
+  [EPodPowerPhase.Starting]: ESessionDisplay.Starting,
+  [EPodPowerPhase.Asleep]: ESessionDisplay.Parked,
+  [EPodPowerPhase.Stopping]: ESessionDisplay.Parked,
 }
 
 export const sessionDisplayOf = (args: {
   state: ESessionStatus | undefined
-  sandboxStatus: ESandboxStatus | undefined
+  power: PodPower | undefined
 }): ESessionDisplay | undefined => {
-  if (args.state === undefined) return undefined
-  const display = BASE[args.state]
-  if (!TURN_LESS.has(args.state) || args.sandboxStatus === undefined) return display
-  return POD[args.sandboxStatus] ?? display
+  const { state, power } = args
+  if (state === undefined) return undefined
+  const phase = power?.phase
+  if (phase === EPodPowerPhase.Failed && !RUNNING_ACTIVITY.has(sessionActivityOf(state))) {
+    return ESessionDisplay.PodFailed
+  }
+  const display = BASE[state]
+  if (phase === undefined || !TURN_LESS.has(state)) return display
+  return PHASE[phase] ?? display
 }
 
 export const isSessionUnreadOf = (args: {

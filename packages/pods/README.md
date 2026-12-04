@@ -43,9 +43,22 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 - `sandboxProviderOf({ env, db })` builds the Agent37 provider from the env, or `null` when
   `env.agent37` is `null`.
-- `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A wake must
-  answer within `WAKE_DEADLINE_MS` (5 minutes). An Agent37 capacity failure gets a message that
-  names the next step.
+- `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A wake has no
+  deadline of its own while Agent37 reports an in-progress status (`provisioning`, `starting`,
+  `waking`, `restarting`, `updating`, `stopping`): it keeps polling every 500 ms until Agent37
+  settles the instance. Only the signal of the caller that owns the sandbox ends that wait: a lease
+  loss, a drain or a runtime stop closes it. A turn stop does not, because it ends only that turn's
+  wait on the setup gate.
+  Once Agent37 reports `running`, the Atlas daemon in the pod must answer within
+  `DAEMON_READY_DEADLINE_MS` (2 minutes). A wake that created or repaired the pod waits for it
+  itself, and a resumed pod's wake returns at `running` with `daemonVersionDeferred`, deferring the
+  version probe to the link hello. The same `DAEMON_READY_DEADLINE_MS` bounds the host's first link
+  readiness after that wake, so a daemon that never answers fails the prepare as
+  `EWakeFailure.Deadline` at stage `daemon`, whichever path the wake took. A start call that times
+  out or answers `202 starting` is not a failure: the wake reads the instance instead of trusting
+  the answer. A start refusal the account cannot change, such as `401` or `capacity_unavailable`,
+  fails the wake at once instead of re-issuing the start. An Agent37 capacity failure gets a message
+  that names the next step.
 - A provider also answers `instanceIdOf({ target })`, `sleepAgeMsOf({ target })`, `podDiskGb()` and
   `resizeState({ target, shape })`. `sleepAgeMsOf` is how long the pod has slept, or `undefined`
   when it is awake or has never slept, because Agent37 restores a long-slept instance slowly and a
@@ -70,22 +83,24 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   the wake start minus Agent37's `slept_at`, so a slow wake can be charted against the sleep it
   followed. Agent37 retries a `409 try_again` after 1 s,
   1 s, 2 s and then every 3 s, and polls the running status every 500 ms.
-- A wake that fails by the deadline or by any other error throws `WakeFailedError`
-  (`sandbox/wake-failure`), a `SandboxUnavailableError` whose `report` names the `reason`
-  (`EWakeFailure`), the `stage` (`EWakeStage`), the instance id, the elapsed time, the retry count
-  and the last answer, and whose `wakeFailure` carries that side with the provider's own message as
-  `sandboxReason`. A wake the caller cancelled throws a plain `SandboxUnavailableError`.
-- A `waking` or `starting` instance that carries a `status_reason` is one Agent37 has given up on:
-  every lifecycle call answers `409 try_again` until Agent37 settles it, so the wake fails at once
-  as `EWakeFailure.Provider` instead of polling to the deadline. The report carries `sandboxReason`,
-  the provider's own note, and `readStartedAt`, the instant of the read that saw the reason. An
-  `updating` (resize) or `provisioning` (create) instance never counts.
-- The same reason on a `sleeping` or `stopped` instance counts only when Agent37 stamped it after
-  this wake began (`status_reason.at`), because the wake of an asleep instance is a `start` call
-  that may yet succeed; a stale reason still starts it. While that `start` is in flight the wake
-  reads the instance every 500 ms, so a `waking` instance with a reason ends it at once instead of
-  waiting out the start call's 15 minute HTTP timeout.
-- On that failure the provider seeds the session's sandbox status as `waking` with the
+- A wake that fails throws `WakeFailedError` (`sandbox/wake-failure`), a `SandboxUnavailableError`
+  whose `report` names the `reason` (`EWakeFailure`), the `stage` (`EWakeStage`), the instance id,
+  the elapsed time, the retry count and the last answer, and whose `wakeFailure` carries that side
+  with the provider's own message as `sandboxReason`. A daemon that misses its deadline reports
+  `EWakeFailure.Deadline` at stage `daemon`, with a message that names the daemon. A wake the
+  caller cancelled throws a plain `SandboxUnavailableError`.
+- `agent37StartFailureOf({ status, reason, enteredStatusAtMs })` is the one rule for a failed
+  start: a `failed` or `error` status, or an asleep (`sleeping`, `stopped`) status whose
+  `status_reason` Agent37 stamped at or after the instance entered it. Agent37 keeps the most
+  recent lifecycle failure in `status_reason` after it has moved on and returns an instance whose
+  start it gave up on to `sleeping`, so a `waking`, `starting`, `provisioning`, `restarting`,
+  `updating` or `running` status never counts, whatever the reason says. The wake fails at once as
+  `EWakeFailure.Provider` when the rule holds, carrying `sandboxReason`, the provider's own note,
+  and `readStartedAt`, the instant of the read that saw the reason. An instance that goes back to
+  sleep without a reason Agent37 stamped after it slept is started again rather than failed; while
+  that `start` is in flight the wake reads the instance every 500 ms, so the start call's 15 minute
+  HTTP timeout never becomes the wake's.
+- On that failure the provider seeds the session's sandbox status as `sleeping` with the
   `sandboxReason` stamped at `readStartedAt`, so a `running` write that landed after that read wins
   the guard (`seedFailedStartOf` in `sandbox/agent37/agent37-provider-failure`).
 

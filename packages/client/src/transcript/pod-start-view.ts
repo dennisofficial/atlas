@@ -11,8 +11,15 @@ import type { SandboxWakeEntry } from './transcript-model'
 
 export const POD_START_FAILED_TITLE = "Agent37 couldn't start this pod"
 export const POD_FILES_SAFE = 'Your files are safe.'
+export const POD_START_FAILED_NO_REASON = 'Agent37 reports the pod failed.'
 
-export const podStartFailedBodyOf = (reason: string): string => `${reason} ${POD_FILES_SAFE}`
+const failedReasonOf = (reason: string | undefined): string => {
+  const trimmed = reason?.trim()
+  return trimmed === undefined || trimmed.length === 0 ? POD_START_FAILED_NO_REASON : trimmed
+}
+
+export const podStartFailedBodyOf = (reason: string | undefined): string =>
+  `${failedReasonOf(reason)} ${POD_FILES_SAFE}`
 
 export type PodStartFacts = {
   phase: EPodPowerPhase | undefined
@@ -87,7 +94,7 @@ const wakingRowOf = (args: {
   now: number
 }): WakeRowView => {
   const { entry, pod, now } = args
-  if (args.latest && pod.phase === EPodPowerPhase.Failed && pod.sandboxReason !== undefined) {
+  if (args.latest && pod.phase === EPodPowerPhase.Failed) {
     return rowOf({
       entry,
       fields: {
@@ -130,14 +137,13 @@ const failedRowOf = (args: {
       },
     })
   }
-  const reason = entry.sandboxReason ?? entry.reason
   if (entry.failure === 'provider' || entry.sandboxReason !== undefined) {
     return rowOf({
       entry,
       fields: {
         state: ESandboxWakeState.Failed,
         title: POD_START_FAILED_TITLE,
-        body: reason === undefined ? '' : podStartFailedBodyOf(reason),
+        body: podStartFailedBodyOf(entry.sandboxReason),
         tone: EWakeRowTone.Failed,
         action,
       },

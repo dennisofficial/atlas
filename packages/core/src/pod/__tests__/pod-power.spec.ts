@@ -19,7 +19,7 @@ describe('podPowerOf', () => {
     ['restarting', EPodPowerPhase.Starting],
     ['provisioning', EPodPowerPhase.Starting],
     ['running', EPodPowerPhase.Running],
-    ['updating', EPodPowerPhase.Running],
+    ['updating', EPodPowerPhase.Starting],
     ['stopping', EPodPowerPhase.Stopping],
     ['deleting', EPodPowerPhase.Stopping],
     ['sleeping', EPodPowerPhase.Asleep],
@@ -66,18 +66,50 @@ describe('podPowerOf', () => {
     )
   })
 
-  it('fails a start Agent37 gave up on, keeping its time', () => {
+  it('fails an asleep instance that carries the reason Agent37 gave up on', () => {
     const gaveUp = 'The operation timed out before the instance was ready.'
 
     expect(
       podPowerOf(
-        factsOf({ sandboxStatus: 'waking', sandboxStatusAt: AT, sandboxStatusReason: gaveUp }),
+        factsOf({ sandboxStatus: 'sleeping', sandboxStatusAt: AT, sandboxStatusReason: gaveUp }),
       ),
     ).toEqual({ phase: EPodPowerPhase.Failed, since: AT })
     expect(
       podPowerOf(
-        factsOf({ sandboxStatus: 'starting', sandboxStatusAt: AT, sandboxStatusReason: gaveUp }),
+        factsOf({ sandboxStatus: 'stopped', sandboxStatusAt: AT, sandboxStatusReason: gaveUp }),
       ),
     ).toEqual({ phase: EPodPowerPhase.Failed, since: AT })
+  })
+
+  it('keeps an asleep instance asleep while it carries no reason', () => {
+    expect(podPowerOf(factsOf({ sandboxStatus: 'sleeping', sandboxStatusAt: AT }))).toEqual({
+      phase: EPodPowerPhase.Asleep,
+      since: AT,
+    })
+    expect(
+      podPowerOf(
+        factsOf({ sandboxStatus: 'sleeping', sandboxStatusAt: AT, sandboxStatusReason: '' }),
+      ),
+    ).toEqual({ phase: EPodPowerPhase.Asleep, since: AT })
+  })
+
+  it('keeps a start Agent37 is still working on as starting, whatever the reason says', () => {
+    const stale = 'The operation timed out before the instance was ready.'
+
+    expect(
+      podPowerOf(
+        factsOf({ sandboxStatus: 'waking', sandboxStatusAt: AT, sandboxStatusReason: stale }),
+      ),
+    ).toEqual({ phase: EPodPowerPhase.Starting, since: AT })
+    expect(
+      podPowerOf(
+        factsOf({ sandboxStatus: 'starting', sandboxStatusAt: AT, sandboxStatusReason: stale }),
+      ),
+    ).toEqual({ phase: EPodPowerPhase.Starting, since: AT })
+    expect(
+      podPowerOf(
+        factsOf({ sandboxStatus: 'provisioning', sandboxStatusAt: AT, sandboxStatusReason: stale }),
+      ),
+    ).toEqual({ phase: EPodPowerPhase.Starting, since: AT })
   })
 })

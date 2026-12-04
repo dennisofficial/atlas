@@ -91,6 +91,23 @@ describe('wakeRowViewOf on an open wake', () => {
     })
   })
 
+  it('says the pod failed when Agent37 gave no reason for it', () => {
+    const row = wakeRowViewOf({
+      entry: entry(),
+      latest: true,
+      pod: { phase: EPodPowerPhase.Failed, sandboxReason: undefined },
+      now: START_MS + 10_000,
+    })
+    expect(row).toMatchObject({
+      state: ESandboxWakeState.Failed,
+      title: POD_START_FAILED_TITLE,
+      body: podStartFailedBodyOf(undefined),
+      action: EWakeRowAction.Retry,
+      tone: EWakeRowTone.Failed,
+    })
+    expect(row.body).toBe('Agent37 reports the pod failed. Your files are safe.')
+  })
+
   it('counts the wait and stays quiet until the slow threshold', () => {
     const early = wakeRowViewOf({
       entry: entry(),

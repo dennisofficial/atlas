@@ -10,6 +10,7 @@ import {
 } from '@dltech/atlas-core'
 import {
   RemoteCalls,
+  ReadyTimeoutError,
   WorkspaceGate,
   sandboxWakeFailureOf,
   type HostTimers,
@@ -18,6 +19,7 @@ import {
   type SetupLifecycle,
 } from '@dltech/atlas-host'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
+import { daemonDeadlineFailureOf } from '@dltech/atlas-pods/sandbox/wake-deadline'
 
 import type { WorkspaceConfig } from '../config/agent-host-config'
 import type { ProjectFilesSource } from '../config/project-files'
@@ -101,20 +103,32 @@ export const prepareControllerOf = (args: {
       ...(instanceId === undefined ? {} : { instanceId }),
     }
   }
+  const linkUp = async (link: { signal: AbortSignal }): Promise<void> => {
+    try {
+      await abortable(calls.ready(), link.signal)
+    } catch (error) {
+      if (error instanceof ReadyTimeoutError) throw daemonDeadlineFailureOf({})
+      throw error
+    }
+  }
   const linkReady = async (link: {
     signal: AbortSignal
     timings: PrepareTimings
+    onLinkUp: () => void
   }): Promise<void> => {
-    await link.timings.time(EPrepareWork.LinkReady, () => abortable(calls.ready(), link.signal))
+    await link.timings.time(EPrepareWork.LinkReady, async () => {
+      await linkUp(link)
+      link.onLinkUp()
+    })
     await link.timings.time(EPrepareWork.Verify, async () => {
       await abortable(args.daemon.checked(), link.signal)
-      await abortable(calls.ready(), link.signal)
+      await linkUp(link)
     })
   }
-  const attempt = (signal: AbortSignal): Promise<PrepareResult> => {
+  const attempt = (signal: AbortSignal, onLinkUp: () => void): Promise<PrepareResult> => {
     const timings = new PrepareTimings()
     return timings
-      .time(EPrepareWork.Link, () => linkReady({ signal, timings }))
+      .time(EPrepareWork.Link, () => linkReady({ signal, timings, onLinkUp }))
       .then(async (): Promise<PrepareResult> => {
         const { reused, instanceId } = await timings.time(EPrepareWork.Reuse, () => reuseOf(signal))
         if (reused) {
@@ -207,9 +221,12 @@ export const prepareControllerOf = (args: {
   const workspaceGate = new WorkspaceGate()
   const start = (previous: Promise<unknown>): Promise<PrepareResult> => {
     const controller = new AbortController()
-    const running = previous.then(() => attempt(controller.signal))
     let deadline: unknown
-    const expired = new Promise<PrepareResult>((resolve) => {
+    let expired: (result: PrepareResult) => void = () => undefined
+    const armed = new Promise<PrepareResult>((resolve) => {
+      expired = resolve
+    })
+    const armSetupBudget = (): void => {
       deadline = args.timers.setTimeout(() => {
         args.log?.error({
           source: 'runtime.workspace-setup',
@@ -217,13 +234,14 @@ export const prepareControllerOf = (args: {
         })
         controller.abort(new Error(`workspace setup did not finish within ${deadlineMs}ms`))
         steps.failOpen(`workspace setup did not finish within ${deadlineMs}ms`)
-        resolve({
+        expired({
           ok: false,
           reason: `workspace setup did not finish within ${deadlineMs}ms`,
         })
       }, deadlineMs)
-    })
-    const outcome = Promise.race([running, expired]).then((result) => {
+    }
+    const running = previous.then(() => attempt(controller.signal, armSetupBudget))
+    const outcome = Promise.race([running, armed]).then((result) => {
       args.timers.clearTimeout(deadline)
       if (!result.ok) failedAttempt = running
       return result

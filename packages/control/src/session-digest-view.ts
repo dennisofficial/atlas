@@ -1,7 +1,10 @@
 import {
   checkoutsOf,
+  deriveStatus,
   initialSessionViewState,
-  sessionViewOf,
+  EPodPowerPhase,
+  podPowerOf,
+  type PodPower,
   type PluginViewFold,
   type SessionViewState,
 } from '@dltech/atlas-core'
@@ -98,9 +101,18 @@ const sandboxOf = (row: SessionDigestRow): ControlDigestView['sandbox'] => {
   const parsed = sessionSandboxStatusSchema.safeParse({
     status: row.sandboxStatus,
     at: row.sandboxStatusAt,
+    ...(row.sandboxStatusReason === null ? {} : { reason: row.sandboxStatusReason }),
   })
   return parsed.success ? parsed.data : null
 }
+
+export const digestPowerOf = (row: SessionDigestRow): PodPower =>
+  podPowerOf({
+    sandboxStatus: row.sandboxStatus ?? undefined,
+    sandboxStatusAt: row.sandboxStatusAt ?? undefined,
+    sandboxStatusReason: row.sandboxStatusReason,
+    parkError: row.podParkError,
+  })
 
 export const pullRequestViewOf = (
   row: TrackedPullRequestRow | undefined,
@@ -122,20 +134,24 @@ export const digestStatusOf = (args: {
   state: SessionViewState
   live: boolean
   queuedSince: string | null
+  podStarting?: boolean | undefined
   now: string
 }): ControlDigestView['status'] =>
-  sessionViewOf({
-    state: args.state,
+  deriveStatus({
+    facts: args.state.facts,
     live: args.live,
     queuedSince: args.queuedSince,
+    pending: args.state.pending,
     messageAfterFailure: messageAfterFailureIn({ state: args.state }),
+    podStarting: args.podStarting === true,
     now: args.now,
-  }).status
+  })
 
 type DigestViewInput = {
   state: SessionViewState
   live: boolean
   queuedSince: string | null
+  podStarting: boolean
   pullRequest: TrackedPullRequestRow | undefined
   sandbox: ControlDigestView['sandbox']
   now: string
@@ -203,6 +219,7 @@ export const withDigestViews = async (args: {
       state,
       live: read.liveSessionIds.has(row.sessionId),
       queuedSince: read.queuedSince.get(row.sessionId) ?? null,
+      podStarting: digestPowerOf(row).phase === EPodPowerPhase.Starting,
       pullRequest: pullRequests.get(row.sessionId)?.[0],
       sandbox: sandboxOf(row),
       now: args.now,

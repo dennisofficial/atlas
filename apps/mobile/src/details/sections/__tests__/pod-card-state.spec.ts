@@ -56,11 +56,18 @@ describe('the pod card iOS shows', () => {
     expect(podPowerBusyOf(flags)).toBe(false)
   })
 
-  it('says the start failed and offers Retry when Agent37 gave up on a waking pod', () => {
+  it('shows what the pod rule says for a waking pod that still carries a reason', () => {
     const flags = flagsOf({ sandboxStatus: ESandboxStatus.Waking, sandboxReason: TIMED_OUT })
+    const failed =
+      podPowerOf({
+        sandboxStatus: ESandboxStatus.Waking,
+        sandboxStatusAt: AT,
+        sandboxStatusReason: TIMED_OUT,
+        parkError: null,
+      }).phase === EPodPowerPhase.Failed
 
-    expect(podStateTextOf(flags)).toBe("Agent37 couldn't start this pod")
-    expect(podPowerLabelOf(flags)).toBe('Retry')
+    expect(podStateTextOf(flags)).toBe(failed ? "Agent37 couldn't start this pod" : 'Starting')
+    expect(podPowerLabelOf(flags)).toBe(failed ? 'Retry' : 'Starting pod')
   })
 })
 

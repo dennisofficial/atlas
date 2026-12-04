@@ -28,6 +28,7 @@ const ROUTINE_ICON_SIZE = 16
 const STATUS_TONE: Record<ESessionDisplay, ETextTone> = {
   [ESessionDisplay.Starting]: ETextTone.Muted,
   [ESessionDisplay.StartFailed]: ETextTone.Destructive,
+  [ESessionDisplay.PodFailed]: ETextTone.Destructive,
   [ESessionDisplay.Working]: ETextTone.Primary,
   [ESessionDisplay.WaitingForYou]: ETextTone.Warning,
   [ESessionDisplay.Idle]: ETextTone.Muted,

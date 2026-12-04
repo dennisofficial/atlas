@@ -1,9 +1,28 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus } from '@dltech/atlas-core'
-import { ESandboxStatus } from '@dltech/atlas-protocol'
+import {
+  EPodPowerPhase,
+  ESessionStatus,
+  podPowerOf,
+  type PodPower,
+  type PodPowerFacts,
+} from '@dltech/atlas-core'
 
 import { ESessionDisplay, isSessionUnreadOf, sessionDisplayOf } from '../session-display'
+
+const AT = '2026-12-04T14:48:50.000Z'
+
+const powerOf = (args: { sandboxStatus?: string | undefined; reason?: string | undefined }) => {
+  const facts: PodPowerFacts = {
+    sandboxStatus: args.sandboxStatus,
+    sandboxStatusAt: args.sandboxStatus === undefined ? undefined : AT,
+    sandboxStatusReason: args.reason ?? null,
+    parkError: null,
+  }
+  return podPowerOf(facts)
+}
+
+const NO_POD: PodPower | undefined = undefined
 
 const EXPECTED: Record<ESessionStatus, ESessionDisplay> = {
   [ESessionStatus.Failed]: ESessionDisplay.Failed,
@@ -23,69 +42,61 @@ const EXPECTED: Record<ESessionStatus, ESessionDisplay> = {
   [ESessionStatus.Idle]: ESessionDisplay.Idle,
 }
 
-const displayOf = (args: { state?: ESessionStatus; sandboxStatus?: ESandboxStatus }) =>
-  sessionDisplayOf({ state: args.state, sandboxStatus: args.sandboxStatus })
+const displayOf = (args: { state?: ESessionStatus; power?: PodPower | undefined }) =>
+  sessionDisplayOf({ state: args.state, power: args.power })
 
 describe('sessionDisplayOf', () => {
   for (const state of Object.values(ESessionStatus)) {
     it(`maps ${state}`, () => {
-      expect(displayOf({ state })).toBe(EXPECTED[state])
+      expect(displayOf({ state, power: NO_POD })).toBe(EXPECTED[state])
     })
   }
 
   it('has no display when the row carries no status', () => {
-    expect(displayOf({})).toBeUndefined()
-  })
-
-  it('has no display for a pod state on a row with no session status', () => {
-    expect(displayOf({ sandboxStatus: ESandboxStatus.Sleeping })).toBeUndefined()
+    expect(displayOf({ power: powerOf({ sandboxStatus: 'waking' }) })).toBeUndefined()
   })
 })
 
-describe('sessionDisplayOf with a pod state', () => {
-  for (const sandboxStatus of [
-    ESandboxStatus.Sleeping,
-    ESandboxStatus.Stopping,
-    ESandboxStatus.Stopped,
-    ESandboxStatus.Deleting,
-    ESandboxStatus.Deleted,
-  ]) {
-    it(`parks an idle session whose pod is ${sandboxStatus}`, () => {
-      expect(displayOf({ state: ESessionStatus.Idle, sandboxStatus })).toBe(ESessionDisplay.Parked)
-    })
-  }
-
-  for (const sandboxStatus of [
-    ESandboxStatus.Provisioning,
-    ESandboxStatus.Starting,
-    ESandboxStatus.Restarting,
-    ESandboxStatus.Updating,
-    ESandboxStatus.Waking,
-  ]) {
-    it(`starts an idle session whose pod is ${sandboxStatus}`, () => {
-      expect(displayOf({ state: ESessionStatus.Idle, sandboxStatus })).toBe(
-        ESessionDisplay.Starting,
+describe('sessionDisplayOf with a pod phase', () => {
+  it('parks an idle session whose pod is asleep or stopping', () => {
+    for (const sandboxStatus of ['sleeping', 'stopped', 'stopping', 'deleting', 'deleted']) {
+      expect(displayOf({ state: ESessionStatus.Idle, power: powerOf({ sandboxStatus }) })).toBe(
+        ESessionDisplay.Parked,
       )
-    })
-  }
-
-  it('keeps an idle session idle beside a running pod', () => {
-    expect(displayOf({ state: ESessionStatus.Idle, sandboxStatus: ESandboxStatus.Running })).toBe(
-      ESessionDisplay.Idle,
-    )
+    }
   })
 
-  it('fails an idle session whose pod failed', () => {
-    expect(displayOf({ state: ESessionStatus.Idle, sandboxStatus: ESandboxStatus.Failed })).toBe(
-      ESessionDisplay.Failed,
-    )
+  it('starts an idle session whose pod is coming up', () => {
+    for (const sandboxStatus of ['provisioning', 'starting', 'restarting', 'waking']) {
+      expect(displayOf({ state: ESessionStatus.Idle, power: powerOf({ sandboxStatus }) })).toBe(
+        ESessionDisplay.Starting,
+      )
+    }
+  })
+
+  it('starts an idle session whose pod Agent37 is updating', () => {
+    expect(
+      displayOf({ state: ESessionStatus.Idle, power: powerOf({ sandboxStatus: 'updating' }) }),
+    ).toBe(ESessionDisplay.Starting)
+  })
+
+  it('keeps an idle session idle beside a running pod', () => {
+    expect(
+      displayOf({ state: ESessionStatus.Idle, power: powerOf({ sandboxStatus: 'running' }) }),
+    ).toBe(ESessionDisplay.Idle)
+  })
+
+  it('flags a failed pod as a pod failure, not a failed turn', () => {
+    expect(
+      displayOf({ state: ESessionStatus.Idle, power: powerOf({ sandboxStatus: 'failed' }) }),
+    ).toBe(ESessionDisplay.PodFailed)
   })
 
   it('parks background work whose pod went to sleep', () => {
     expect(
       displayOf({
         state: ESessionStatus.WaitingForBackground,
-        sandboxStatus: ESandboxStatus.Sleeping,
+        power: powerOf({ sandboxStatus: 'sleeping' }),
       }),
     ).toBe(ESessionDisplay.Parked)
   })
@@ -94,28 +105,59 @@ describe('sessionDisplayOf with a pod state', () => {
     expect(
       displayOf({
         state: ESessionStatus.WaitingForBackground,
-        sandboxStatus: ESandboxStatus.Running,
+        power: powerOf({ sandboxStatus: 'running' }),
       }),
     ).toBe(ESessionDisplay.Working)
   })
 
   it('keeps the session display when the session is not idle', () => {
-    const asleep = ESandboxStatus.Sleeping
-    expect(displayOf({ state: ESessionStatus.Thinking, sandboxStatus: asleep })).toBe(
+    const asleep = powerOf({ sandboxStatus: 'sleeping' })
+    expect(displayOf({ state: ESessionStatus.Thinking, power: asleep })).toBe(
       ESessionDisplay.Working,
     )
-    expect(displayOf({ state: ESessionStatus.WaitingForOperator, sandboxStatus: asleep })).toBe(
+    expect(displayOf({ state: ESessionStatus.WaitingForOperator, power: asleep })).toBe(
       ESessionDisplay.WaitingForYou,
     )
-    expect(displayOf({ state: ESessionStatus.Failed, sandboxStatus: asleep })).toBe(
-      ESessionDisplay.Failed,
-    )
-    expect(displayOf({ state: ESessionStatus.Preparing, sandboxStatus: asleep })).toBe(
+    expect(displayOf({ state: ESessionStatus.Failed, power: asleep })).toBe(ESessionDisplay.Failed)
+    expect(displayOf({ state: ESessionStatus.Preparing, power: asleep })).toBe(
       ESessionDisplay.Starting,
     )
-    expect(displayOf({ state: ESessionStatus.StartFailed, sandboxStatus: asleep })).toBe(
+    expect(displayOf({ state: ESessionStatus.StartFailed, power: asleep })).toBe(
       ESessionDisplay.StartFailed,
     )
+  })
+})
+
+describe('sessionDisplayOf with a failed pod', () => {
+  const failed = powerOf({ sandboxStatus: 'failed' })
+
+  it('shows the pod failure over a settled turn or a failed one', () => {
+    expect(displayOf({ state: ESessionStatus.Idle, power: failed })).toBe(ESessionDisplay.PodFailed)
+    expect(displayOf({ state: ESessionStatus.Failed, power: failed })).toBe(
+      ESessionDisplay.PodFailed,
+    )
+    expect(displayOf({ state: ESessionStatus.StartFailed, power: failed })).toBe(
+      ESessionDisplay.PodFailed,
+    )
+  })
+
+  it('lets a running turn keep the row', () => {
+    for (const state of [
+      ESessionStatus.Queued,
+      ESessionStatus.Thinking,
+      ESessionStatus.RunningTool,
+      ESessionStatus.RunningCommand,
+      ESessionStatus.Preparing,
+    ]) {
+      expect(displayOf({ state, power: failed })).toBe(EXPECTED[state])
+    }
+  })
+
+  it('holds whatever phase the pod rule gives a waking pod that carries a reason', () => {
+    const waking = powerOf({ sandboxStatus: 'waking', reason: 'the last wake timed out' })
+    const expected =
+      waking.phase === EPodPowerPhase.Failed ? ESessionDisplay.PodFailed : ESessionDisplay.Starting
+    expect(displayOf({ state: ESessionStatus.Idle, power: waking })).toBe(expected)
   })
 })
 
@@ -146,6 +188,7 @@ describe('isSessionUnreadOf', () => {
     expect(unreadOf({ display: ESessionDisplay.Working })).toBe(false)
     expect(unreadOf({ display: ESessionDisplay.WaitingForYou })).toBe(true)
     expect(unreadOf({ display: ESessionDisplay.StartFailed })).toBe(true)
+    expect(unreadOf({ display: ESessionDisplay.PodFailed })).toBe(true)
     expect(unreadOf({ display: ESessionDisplay.Parked })).toBe(true)
   })
 })

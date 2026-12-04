@@ -47,7 +47,11 @@ export const StatusIcon = ({
       return <Spinning>{glyph(CircleDashed, theme.mutedForeground)}</Spinning>
     }
     if (status === ESessionDisplay.WaitingForYou) return glyph(CircleAlert, theme.warning)
-    if (status === ESessionDisplay.Failed || status === ESessionDisplay.StartFailed) {
+    if (
+      status === ESessionDisplay.Failed ||
+      status === ESessionDisplay.StartFailed ||
+      status === ESessionDisplay.PodFailed
+    ) {
       return glyph(CircleX, theme.destructive)
     }
     if (status === ESessionDisplay.Parked) {
