@@ -17,6 +17,8 @@ import type {
   Agent37StatusReason,
 } from '../agent37-types'
 
+const START_STAMP_MS = 1_796_236_934_000
+
 const START_TIMEOUT: Agent37StatusReason = {
   code: 'timeout',
   message:
@@ -95,21 +97,54 @@ const clientOf = (args: {
 
 describe('agent37WakeReasonOf', () => {
   it('reads the reason off a waking or starting instance', () => {
-    expect(agent37WakeReasonOf(instanceOf('waking', START_TIMEOUT))).toEqual(START_TIMEOUT)
-    expect(agent37WakeReasonOf(instanceOf('starting', { code: 'start_failed' }))).toEqual({
+    expect(agent37WakeReasonOf({ instance: instanceOf('waking', START_TIMEOUT) })).toEqual(
+      START_TIMEOUT,
+    )
+    expect(
+      agent37WakeReasonOf({ instance: instanceOf('starting', { code: 'start_failed' }) }),
+    ).toEqual({
       code: 'start_failed',
     })
   })
 
   it('never treats a resize, a create or a running instance as a failed start', () => {
-    expect(agent37WakeReasonOf(instanceOf('updating', START_TIMEOUT))).toBeNull()
-    expect(agent37WakeReasonOf(instanceOf('provisioning', START_TIMEOUT))).toBeNull()
-    expect(agent37WakeReasonOf(instanceOf('running', START_TIMEOUT))).toBeNull()
+    expect(agent37WakeReasonOf({ instance: instanceOf('updating', START_TIMEOUT) })).toBeNull()
+    expect(agent37WakeReasonOf({ instance: instanceOf('provisioning', START_TIMEOUT) })).toBeNull()
+    expect(agent37WakeReasonOf({ instance: instanceOf('running', START_TIMEOUT) })).toBeNull()
   })
 
   it('waits on a waking instance that carries no reason', () => {
-    expect(agent37WakeReasonOf(instanceOf('waking'))).toBeNull()
-    expect(agent37WakeReasonOf(instanceOf('waking', null))).toBeNull()
+    expect(agent37WakeReasonOf({ instance: instanceOf('waking') })).toBeNull()
+    expect(agent37WakeReasonOf({ instance: instanceOf('waking', null) })).toBeNull()
+  })
+
+  it('counts a reason on an asleep instance only when Agent37 stamped it after the wake began', () => {
+    const wakeStartedAtMs = START_STAMP_MS - 1_000
+    expect(
+      agent37WakeReasonOf({ instance: instanceOf('sleeping', START_TIMEOUT), wakeStartedAtMs }),
+    ).toEqual(START_TIMEOUT)
+    expect(
+      agent37WakeReasonOf({ instance: instanceOf('stopped', START_TIMEOUT), wakeStartedAtMs }),
+    ).toEqual(START_TIMEOUT)
+  })
+
+  it('leaves a stale reason on an asleep instance to the start call', () => {
+    expect(
+      agent37WakeReasonOf({
+        instance: instanceOf('sleeping', START_TIMEOUT),
+        wakeStartedAtMs: START_STAMP_MS + 60_000,
+      }),
+    ).toBeNull()
+    expect(agent37WakeReasonOf({ instance: instanceOf('sleeping', START_TIMEOUT) })).toBeNull()
+  })
+
+  it('leaves a reason with no timestamp on an asleep instance to the start call', () => {
+    expect(
+      agent37WakeReasonOf({
+        instance: instanceOf('sleeping', { code: 'timeout', operation: 'start' }),
+        wakeStartedAtMs: 1,
+      }),
+    ).toBeNull()
   })
 })
 

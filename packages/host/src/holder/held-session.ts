@@ -126,6 +126,7 @@ export class HeldSession {
       seed: this.seed,
       ending: this.ending,
       pause: this.pause,
+      signal: this.lifetimeAbort.signal,
       draining: () => this.draining,
       runtime: () => this.runtime,
       record: () => this.record,

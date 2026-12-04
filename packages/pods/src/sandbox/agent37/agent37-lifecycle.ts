@@ -1,4 +1,5 @@
 import { EPodStart } from '../sandbox-provider'
+import type { WakeFailedError } from '../wake-failure'
 import { isAgent37Missing, type Agent37Client } from './agent37-client'
 import { waitForAgent37Instance } from './agent37-daemon'
 import { AGENT37_POLL_MS, pollPause } from './agent37-poll'
@@ -149,6 +150,32 @@ export type Agent37RunningReport = {
   readAt: string
 }
 
+const startWatchingGivenUpOf = async (args: {
+  start: Promise<unknown>
+  givenUp: () => Promise<WakeFailedError | null>
+  pollMs: number
+  signal?: AbortSignal | undefined
+}): Promise<void> => {
+  const started = args.start
+  started.catch(() => undefined)
+  const stopped = new AbortController()
+  const pauseSignal =
+    args.signal === undefined ? stopped.signal : AbortSignal.any([stopped.signal, args.signal])
+  const watching = (async (): Promise<void> => {
+    for (;;) {
+      await pollPause({ ms: args.pollMs, signal: pauseSignal })
+      const failure = await args.givenUp()
+      if (failure !== null) throw failure
+    }
+  })()
+  watching.catch(() => undefined)
+  try {
+    await Promise.race([started, watching])
+  } finally {
+    stopped.abort()
+  }
+}
+
 /**
  * https://www.agent37.com/docs/agents-api/instances/start — a checkpointed instance answers nothing
  * on its ports until it is started, so a wake that only waited for the daemon spent its budget on a
@@ -162,17 +189,21 @@ export const readyAgent37Instance = async (args: {
   signal?: AbortSignal | undefined
   monotonicNow?: (() => number) | undefined
   wallNow?: (() => number) | undefined
+  wakeStartedAtMs?: number | undefined
   onRunning?: ((report: Agent37RunningReport) => void) | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<EPodStart> => {
   const now = args.monotonicNow ?? (() => performance.now())
   const wallNow = args.wallNow ?? Date.now
+  const pollMs = args.pollMs ?? AGENT37_POLL_MS
+  const wakeStartedAtMs = args.wakeStartedAtMs ?? wallNow()
   const reads = stampedReadsOf(args.client)
   const failOnProviderFailure = (seen: Agent37Transient): void => {
     const failure = agent37WakeFailureOf({
       instance: seen.instance,
       elapsedMs: seen.waitingForMs,
       readStartedAt: reads.lastReadAt(),
+      wakeStartedAtMs,
     })
     if (failure !== null) throw failure
   }
@@ -186,9 +217,30 @@ export const readyAgent37Instance = async (args: {
   const settledAt = reads.lastReadAt()
   if (ASLEEP_STATUSES.has(instance.status)) {
     args.signal?.throwIfAborted()
+    const givenUp = agent37WakeFailureOf({
+      instance,
+      elapsedMs: settleWaitMs,
+      readStartedAt: settledAt,
+      wakeStartedAtMs,
+    })
+    if (givenUp !== null) throw givenUp
     const sleptForMs = agent37SleptForMsOf({ instance, atMs: wallNow() })
     const startingAt = now()
-    await args.client.start({ id: args.id })
+    await startWatchingGivenUpOf({
+      start: args.client.start({ id: args.id }),
+      pollMs,
+      ...(args.signal === undefined ? {} : { signal: args.signal }),
+      givenUp: async () => {
+        const seen = await reads.client.get({ id: args.id }).catch(() => null)
+        if (seen === null) return null
+        return agent37WakeFailureOf({
+          instance: seen,
+          elapsedMs: Math.max(0, now() - startingAt),
+          readStartedAt: reads.lastReadAt(),
+          wakeStartedAtMs,
+        })
+      },
+    })
     const startedAt = now()
     const running = await settleAgent37Instance({
       ...args,

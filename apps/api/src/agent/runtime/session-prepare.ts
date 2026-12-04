@@ -11,6 +11,7 @@ import {
 import {
   RemoteCalls,
   WorkspaceGate,
+  sandboxWakeFailureOf,
   type HostTimers,
   type PrepareResult,
   type PrepareStepReporter,
@@ -193,9 +194,11 @@ export const prepareControllerOf = (args: {
           message: `workspace setup for ${sessionId} failed`,
           ...logFieldsOf({ error }),
         })
+        const wakeFailure = sandboxWakeFailureOf(error)
         return {
           ok: false,
           reason: error instanceof Error ? error.message : String(error),
+          ...(wakeFailure === undefined ? {} : { wakeFailure }),
         }
       })
   }

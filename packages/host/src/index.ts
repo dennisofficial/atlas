@@ -6,6 +6,8 @@ export {
   SANDBOX_UNREACHABLE_GUIDANCE,
   SandboxUnavailableError,
   isReadOnlyOp,
+  sandboxWakeFailureOf,
+  type SandboxWakeFailure,
 } from './calls/errors'
 export {
   ScopedToolDispatcher,

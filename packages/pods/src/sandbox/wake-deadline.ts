@@ -1,3 +1,4 @@
+import { ESandboxWakeFailure } from '@dltech/atlas-core'
 import { SandboxUnavailableError } from '@dltech/atlas-host'
 
 import { WakeFailedError, type WakeFailureReport } from './wake-failure'
@@ -17,8 +18,11 @@ export const abortedWake = (args: {
       const message = `the sandbox did not finish waking within 5 minutes${
         args.detail === undefined ? '' : ` (${args.detail()})`
       }`
-      if (args.report === undefined) return reject(new SandboxUnavailableError(message))
-      reject(new WakeFailedError({ message, report: args.report(message) }))
+      if (args.report !== undefined)
+        return reject(new WakeFailedError({ message, report: args.report(message) }))
+      const expired = new SandboxUnavailableError(message)
+      expired.wakeFailure = { failure: ESandboxWakeFailure.Deadline }
+      reject(expired)
     }
     if (args.signal.aborted) fail()
     else args.signal.addEventListener('abort', fail, { once: true })

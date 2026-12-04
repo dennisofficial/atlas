@@ -5,6 +5,7 @@ import { EFirstAction } from '@dltech/atlas-observability'
 import type { HeldActionArgs, Lapped } from './held-action-args'
 import type { DrainInput } from './held-early-intake'
 import { ETakeoverLap, type TakeOverFirstStep } from './held-takeover'
+import { recordHeldWake } from './held-wake-row'
 import { startHeldTurn } from './held-turn-start'
 import { retryFailedWorkspace } from './held-wake-retry'
 import { seedFailureOutcome } from './start-failure-record'
@@ -35,7 +36,16 @@ export class HeldActionTurns {
       inboxHead: args.inboxHead,
       promptWaiting: args.waiting.promptWaiting,
     })
-    if (started && this.args.prepare.running) this.args.request()
+    if (started && this.args.prepare.running) {
+      recordHeldWake({
+        deps: this.args.deps,
+        record,
+        threadId: args.threadId,
+        runtime,
+        signal: this.args.signal,
+      })
+      this.args.request()
+    }
   }
 
   async start(args: {

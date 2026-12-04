@@ -7,9 +7,22 @@ import type { Agent37Instance, Agent37StatusReason } from './agent37-types'
 // `try_again` or 400 until Agent37 itself settles it, so a wake that keeps polling burns its
 // budget against a host operation that already timed out.
 const FAILING_WAKE_STATUSES: ReadonlySet<string> = new Set(['starting', 'waking'])
+const ASLEEP_STATUSES: ReadonlySet<string> = new Set(['sleeping', 'stopped'])
 
-export const agent37WakeReasonOf = (instance: Agent37Instance): Agent37StatusReason | null =>
-  FAILING_WAKE_STATUSES.has(instance.status) ? (instance.status_reason ?? null) : null
+// A reason on an asleep instance is only this wake's failure when Agent37 stamped it after the wake
+// began: a wake that starts with the instance asleep is a start call, and a reason left from an
+// earlier start must not stop it.
+export const agent37WakeReasonOf = (args: {
+  instance: Agent37Instance
+  wakeStartedAtMs?: number | undefined
+}): Agent37StatusReason | null => {
+  const reason = args.instance.status_reason
+  if (reason === null || reason === undefined) return null
+  if (FAILING_WAKE_STATUSES.has(args.instance.status)) return reason
+  if (!ASLEEP_STATUSES.has(args.instance.status)) return null
+  if (args.wakeStartedAtMs === undefined || reason.at === undefined) return null
+  return reason.at * 1000 >= args.wakeStartedAtMs ? reason : null
+}
 
 const operationOf = (reason: Agent37StatusReason): string =>
   reason.operation === undefined ? `(${reason.code})` : `(${reason.code} on ${reason.operation})`
@@ -26,8 +39,12 @@ export const agent37WakeFailureOf = (args: {
   instance: Agent37Instance
   elapsedMs: number
   readStartedAt?: string | undefined
+  wakeStartedAtMs?: number | undefined
 }): WakeFailedError | null => {
-  const reason = agent37WakeReasonOf(args.instance)
+  const reason = agent37WakeReasonOf({
+    instance: args.instance,
+    ...(args.wakeStartedAtMs === undefined ? {} : { wakeStartedAtMs: args.wakeStartedAtMs }),
+  })
   if (reason === null) return null
   const message = agent37FailedMessageOf(reason)
   return new WakeFailedError({

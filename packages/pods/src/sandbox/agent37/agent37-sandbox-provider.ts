@@ -106,6 +106,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     const progress = wakeProgressOf()
     const now = this.args.monotonicNow ?? (() => performance.now())
     const startedAt = now()
+    const startedAtWallMs = Date.now()
     const client =
       this.args.client ??
       agent37WakeClientOf({
@@ -115,7 +116,14 @@ export class Agent37SandboxProvider extends SandboxProvider {
         fetch: this.args.fetch,
         retry: this.args.retry,
       })
-    const waking = this.wakeWithin({ ...args, signal, client, progress, startedAt })
+    const waking = this.wakeWithin({
+      ...args,
+      signal,
+      client,
+      progress,
+      startedAt,
+      startedAtWallMs,
+    })
     waking.catch(() => undefined)
     return Promise.race([
       waking,
@@ -133,6 +141,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
       client: Agent37Client
       progress: WakeProgress
       startedAt: number
+      startedAtWallMs: number
     },
   ): Promise<DaemonEndpoint> {
     const sessionId = args.target.sandboxSessionId
@@ -162,6 +171,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
         budgetMs: this.wakeDeadlineMs,
         signal: args.signal,
         monotonicNow: now,
+        wakeStartedAtMs: args.startedAtWallMs,
         onRunning: (report) => {
           running = report
           runningAt = now()

@@ -70,9 +70,12 @@ only what it can rebuild or drop.
   current wake attempt began). The turn reads whether a wake is in flight from
   `workspaceGate` alone, starts the model without waiting for it, and fails the turn when the wake
   fails; the watch names the provider, the instance and the sleep length, and says whether the wake
-  call or the setup after it failed (`stage` on `sandbox-wake-ended`). A failed wake records
-  `inboxHead`, which holds the messages up to it until a newer message arrives. The wake card, the
-  wait hint and the failure report count from `wakeStartedAtMs()` when it is set, so a turn that
+  call or the setup after it failed (`stage` on `sandbox-wake-ended`) and which side failed it
+  (`failure`: `provider`, `deadline` or `error`, with Agent37's own message as `sandboxReason`). A
+  failed wake records `inboxHead`, which holds the messages up to it until a newer message arrives.
+  The same pair is recorded for a wake a holder starts with no turn running, such as a wake the pod
+  panel asked for, and a later turn joins that one row instead of writing a second. The wake card,
+  the wait hint and the failure report count from `wakeStartedAtMs()` when it is set, so a turn that
   joins a wake already in flight shows the provider's wait, not its own.
 - `PodCalls`, `PodCallOutcome`: invoke an op on a held session, or listen to its frames.
 - `podControlOf(...)`: the control-plane client that a plugin's `PodControl` reaches. It passes
@@ -204,6 +207,8 @@ only what it can rebuild or drop.
 - `DRAIN_IN_FLIGHT_CAP_MS` (1000), `DRAIN_STREAM_ABORT_CAP_MS` (10000), `LEASE_HAND_BACK_MARGIN_MS` (20000), `DRAIN_HANDOFF_BUDGET_MS` (260000): the drain gives an in-flight model step 1 s, aborts only that model request, and gives it 10 s to settle. `DRAIN_HANDOFF_BUDGET_MS` bounds the whole clean-up of the hand-off, so it does not shrink with the 1 s model grace. It writes nothing about an open tool call, which keeps running and is recorded once by the host that collects it.
 - `SandboxUnavailableError`, `SANDBOX_UNREACHABLE_GUIDANCE`, `ReadyTimeoutError`, `FencedError`,
   `OpMismatchError`, `ProtocolViolationError`: the failures of a lost, fenced or broken sandbox.
+  `SandboxUnavailableError.wakeFailure` names why a wake failed (`provider`, `deadline` or `error`)
+  with the provider's own message, and `sandboxWakeFailureOf(error)` reads it off an unknown error.
 - `isReadOnlyOp(op)`: whether an op reads only, so a retry is safe.
 
 ### Test a host

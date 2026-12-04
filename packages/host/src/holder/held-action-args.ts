@@ -19,6 +19,7 @@ export type HeldActionArgs = {
   seed: ContextSeedGate
   ending: HeldEnding
   pause: PauseSignal
+  signal: AbortSignal
   draining(): boolean
   runtime(): SessionRuntime | undefined
   record(): SessionRecord | undefined

@@ -2,10 +2,14 @@ import { EHeldAction, type InboxEntry, type ThreadId } from '@dltech/atlas-core'
 
 import { isWakeRetryEntry } from './held-inbox'
 import type { HeldPrepare } from './held-prepare'
+import type { HeldSessionDeps } from './held-session-deps'
+import { recordHeldWake } from './held-wake-row'
 import type { SessionRuntime } from './ports'
 import type { SessionRecord } from './record/record-adapter'
 
 type HeldWorkspace = {
+  deps: HeldSessionDeps
+  signal: AbortSignal
   runtime(): SessionRuntime | undefined
   record(): SessionRecord | undefined
   prepare: HeldPrepare
@@ -18,6 +22,13 @@ export const retryFailedWorkspace = (args: { held: HeldWorkspace; threadId: Thre
   void attempt.catch(() => undefined)
   const record = args.held.record()
   if (record === undefined) return
+  recordHeldWake({
+    deps: args.held.deps,
+    record,
+    threadId: args.threadId,
+    runtime,
+    signal: args.held.signal,
+  })
   args.held.prepare.followWorkspace({ record, threadId: args.threadId, attempt })
 }
 
