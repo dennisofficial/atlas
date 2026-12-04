@@ -37,4 +37,9 @@ describe('desktop.css titlebar band', () => {
     expect(hidden).toContain('display: none')
     expect(css).not.toMatch(/html\[data-desktop\] \[data-desktop-wordmark\]/)
   })
+
+  it('drops the drag strip while the window is full screen so it cannot swallow clicks', () => {
+    const strip = blockOf('html[data-fullscreen] [data-desktop-drag-strip] {')
+    expect(strip).toContain('display: none')
+  })
 })
