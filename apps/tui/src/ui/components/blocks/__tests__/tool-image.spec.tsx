@@ -71,6 +71,22 @@ const settle = async (flush: () => Promise<void>): Promise<void> => {
   }
 }
 
+const PAINT_DEADLINE_MS = 3_000
+
+const paintedFrame = async (rig: {
+  flush: () => Promise<void>
+  captureCharFrame: () => string
+}): Promise<string> => {
+  const deadline = performance.now() + PAINT_DEADLINE_MS
+  let frame = rig.captureCharFrame()
+  while (!frame.includes('█') && performance.now() < deadline) {
+    await Bun.sleep(1)
+    await rig.flush()
+    frame = rig.captureCharFrame()
+  }
+  return frame
+}
+
 describe('an opened image read', () => {
   test('paints the picture, not just its name', async () => {
     const path = writeRedPng({ name: 'shot.png', width: 32, height: 32 })
@@ -84,9 +100,7 @@ describe('an opened image read', () => {
     )
 
     await renderOnce()
-    await settle(flush)
-
-    const frame = captureCharFrame()
+    const frame = await paintedFrame({ flush, captureCharFrame })
 
     expect(frame).toContain('shot.png')
     expect(frame).toContain('█')
@@ -104,9 +118,7 @@ describe('an opened image read', () => {
     )
 
     await renderOnce()
-    await settle(flush)
-
-    const frame = captureCharFrame()
+    const frame = await paintedFrame({ flush, captureCharFrame })
 
     expect(frame).toContain('photo.jpg')
     expect(frame).toContain('█')
@@ -125,8 +137,9 @@ describe('an opened image read', () => {
       { width: 44, height: 20 },
     )
     await open.renderOnce()
-    await settle(open.flush)
-    expect(open.captureCharFrame()).toContain('▾ wide.png')
+    const painted = await paintedFrame(open)
+    expect(painted).toContain('▾ wide.png')
+    expect(painted).toContain('█')
     open.renderer.destroy()
 
     const shut = await testRender(

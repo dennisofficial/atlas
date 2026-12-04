@@ -37,6 +37,7 @@ export interface CacheEntry {
   envKeys: string[]
   envDigest: string
   setEnvNames?: string[]
+  envValueTags?: Record<string, string>
   passedAt: string
   durationMs: number
   tests: number
@@ -176,7 +177,13 @@ function firstChangedInput(entry: CacheEntry, hasher: Hasher, env: NodeJS.Proces
   }
   if (envDigest(entry.envKeys, env) === entry.envDigest) return undefined
   if (!entry.setEnvNames) return `env (one of ${entry.envKeys.length} variables read by the test)`
-  return `env (${describeEnvChange({ keys: entry.envKeys, setBefore: entry.setEnvNames, env })})`
+  const change = describeEnvChange({
+    keys: entry.envKeys,
+    setBefore: entry.setEnvNames,
+    tagsBefore: entry.envValueTags,
+    env,
+  })
+  return `env (${change})`
 }
 
 const stemOf = (test: string) => sha256(test, STEM_LENGTH)
@@ -233,6 +240,10 @@ function isDependencyMap(value: unknown): value is Record<DependencyKey, string>
   return isRecord(value) && Object.values(value).every((hash) => typeof hash === 'string')
 }
 
+function isStringMap(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every((item) => typeof item === 'string')
+}
+
 function isCacheEntry(value: unknown): value is CacheEntry {
   return (
     isRecord(value) &&
@@ -240,6 +251,7 @@ function isCacheEntry(value: unknown): value is CacheEntry {
     isStringArray(value.envKeys) &&
     typeof value.envDigest === 'string' &&
     (value.setEnvNames === undefined || isStringArray(value.setEnvNames)) &&
+    (value.envValueTags === undefined || isStringMap(value.envValueTags)) &&
     typeof value.passedAt === 'string' &&
     typeof value.durationMs === 'number' &&
     typeof value.tests === 'number'

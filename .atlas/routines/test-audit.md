@@ -22,39 +22,40 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-03.
-1. **A change to any core or host file reruns hundreds of specs.** On main 47052761272 and
-   47058961723, 2,485 reruns named `packages/core/src/events/body.ts`; 394 named
-   `commands/rotate/pod.ts`, 365 `step-drafts.ts`. Earlier: `agent-body.ts` (2,287),
-   `core/src/record/index.ts` (1,449). Specs
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-04.
+1. **A change to any core or host file reruns hundreds of specs.** On main 47270078246 and
+   47270381078, 1,125 and 1,182 reruns named `packages/core/src/settings/cloud/harness-settings.ts`;
+   on 47279679276, 792 named `packages/protocol/src/daemon-port.ts`. Earlier: `core/src/events/body.ts`
+   (2,485), `agent-body.ts` (2,287). Specs
    import package barrels, and `import-graph.ts` traces whole files, so every file of a package
    is an input of every importer. A fix traces named imports through `export *`/`export {}`
    chains to the defining files. Risk: a module-level side effect in an untraced file goes
-   unseen; prove it on a core-only change first.
-2. **Env value reruns ("a value of one of N variables").** 428 reruns on 9 of 40 shards in the
-   last 5 main runs, 7 of them on image `20261122.9.1`, so it is not only the image rollover.
-   The variable is unknown. A value miss cannot name it without a per-variable hash; record a
-   hash per variable name (never the value) and name the changed ones, as for set/unset.
-3. **F24 stalled-pool fault timed out** on main 46824933119 shard 8 (55s, "timed out waiting for
-   a live host to hold the session at a later epoch", `lease-fault-support.ts:23`). First seen.
-4. **Handoff SIGKILL cases time out (flaky).** `handoff-resume.fault.spec.ts` (34s, host a never
-   consumed the resume command) on main 46355336212; the MCP case of
-   `handoff-mcp-call.fault.spec.ts` (34s, "did not answer initialize within 30000 ms") on main
-   46585888145 shard 2: host B re-attached to the already-initialized fixture (`attached: true`,
-   seq 3) and waited for an initialize answer the server sent to host A. Likely a product bug in
-   the MCP re-attach path, so the fix needs a production change.
+   unseen; prove it on a core-only change first. `harness-settings.ts` reaches most specs through
+   `settings-registry.ts`, so measure the gain on `daemon-port.ts` before building it.
+2. **Env value reruns: read the names.** Records now store an 8-bit tag per read variable, and a
+   miss says `value changed: X`. 206 env reruns on 4 of 8 shards of main 47273202717 (96 of them
+   "one of 67 variables"). After the first post-merge refill, group `value changed:` names and add
+   per-run ones to `SESSION_ONLY_ENV` or fix the reader.
+3. **Handoff and lease faults time out (flaky).** F24 stalled pool (`lease-fault-support.ts:23`,
+   main 46824933119); `handoff-resume.fault.spec.ts` and the MCP case of
+   `handoff-mcp-call.fault.spec.ts` (host B waits for an initialize answer sent to host A, likely a
+   product bug); new on PR run 47295531532 shard 1 (a version-constant bump): `agent-host.e2e.spec.ts:181`
+   drained mid-turn handoff (61s) and F37 poison session (`fault-rig.ts:125`, 62s).
+4. **`github-subscriptions` "heartbeat pushes the expiry out five minutes" hit the 5s timeout** on PR
+   run 47277346704 shard 1. First seen.
 5. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
    45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
    or drops while it reads.
 6. **~30 specs are never cached** because they start a child process: `bunx prisma db sign`
-   (10–11 per run), a `/bin/sh -c if command -v nice` helper (4–7), `ssh-keygen` (5), `tar` (2).
-   156 such lines in the last 5 main runs. Measure what they cost, then pick the largest.
+   (39 in the last 5 main runs), a `/bin/sh -c if command -v nice` helper (18), daemon `sleep 30`
+   (4), `bun -e setTimeout` (3), `ssh-keygen`, `tar`. Measure what they cost, then pick the largest.
 7. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
    `performance.now()`), `use-shimmer-clock.spec.tsx:81`, `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
    `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
    `plugin-resources-turn-start.spec.ts:105,136`, daemon `service-ready-exit.spec.ts:36`,
-   `ops/services/__tests__/port-probe.spec.ts:67`.
+   `ops/services/__tests__/port-probe.spec.ts:67`. Same shape: a fixed tick budget against an
+   async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
 8. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
    `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
    `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
@@ -110,6 +111,17 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-03.
 - **Convention drift:** no `.test.ts(x)`, no Vitest outside `evals/`, `noFocusedTests` blocks
   focused tests. Specs outside `__tests__/` are sanctioned by `apps/api/AGENTS.md`.
 - **Bun.Glob patterns that climb out of their root** (`../x/**`) are not traced; no spec does it.
+
+## 2026-12-04
+
+- **Main 47279679276 went red on `tool-image.spec.tsx:92`**: the picture decodes asynchronously,
+  and the spec waited a fixed 8 ticks. It now waits for the paint (3s bound); the collapse case
+  first proves the open image paints. A picture decoded 40 ms late: old spec 2 red, new spec green.
+- **An env value miss now names the variable** (`value changed: X`) from an 8-bit tag per read
+  variable; a tag cannot recover a secret, and a collision keeps the count message.
+- 8 mutations, each red; listed in #3502. Split `fixture-run` and `store` specs under 300 lines.
+- Main test job, last 5 runs: 2m35s–6m10s per shard. Reruns per run: 460–1,207, mostly one
+  shared file (backlog 1).
 
 ## 2026-12-03
 

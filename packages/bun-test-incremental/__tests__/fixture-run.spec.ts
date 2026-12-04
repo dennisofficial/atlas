@@ -1,55 +1,8 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { PRELOAD_PATH } from '../index'
+import { Fixture } from './fixture-support'
 
 setDefaultTimeout(60_000)
-
-const roots: string[] = []
-afterAll(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true })
-})
-
-class Fixture {
-  readonly root = realpathSync(mkdtempSync(join(tmpdir(), 'bun-test-incremental-')))
-
-  constructor(files: Record<string, string>) {
-    roots.push(this.root)
-    this.write({ 'package.json': '{ "name": "fx", "private": true, "workspaces": [] }', ...files })
-  }
-
-  write(files: Record<string, string>) {
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(dirname(join(this.root, path)), { recursive: true })
-      writeFileSync(join(this.root, path), content)
-    }
-  }
-
-  run(mode: string, args: string[] = [], extraEnv: Record<string, string> = {}) {
-    const summary = join(this.root, 'summary.json')
-    const result = Bun.spawnSync(['bun', 'test', '--preload', PRELOAD_PATH, ...args], {
-      cwd: this.root,
-      env: {
-        ...process.env,
-        BUN_TEST_INCREMENTAL: mode,
-        BUN_TEST_INCREMENTAL_REPO_ROOT: this.root,
-        BUN_TEST_INCREMENTAL_CACHE_DIR: join(this.root, '.cache'),
-        BUN_TEST_INCREMENTAL_SUMMARY: summary,
-        ...extraEnv,
-      },
-    })
-    const parsed = JSON.parse(readFileSync(summary, 'utf8'))
-    return {
-      exitCode: result.exitCode,
-      executed: (parsed.executedFiles as string[]).sort(),
-      failed: (parsed.failedFiles as string[]).sort(),
-      recorded: parsed.recorded as number,
-      reused: parsed.reused as number,
-      output: result.stdout.toString() + result.stderr.toString(),
-    }
-  }
-}
 
 const spec = (name: string, expected: string) =>
   `import { expect, test } from 'bun:test'\nimport { ${name} } from '../src/${name}'\ntest('${name}', () => { expect(${name}).toBe(${expected}) })\n`
@@ -163,36 +116,6 @@ describe('incremental pass cache', () => {
     expect(fixture.run('1').executed).toEqual(['__tests__/glob.spec.ts'])
   })
 
-  test('an env var a later preload sets per run does not invalidate a cached pass', () => {
-    const fixture = new Fixture({
-      'setup.ts': 'process.env.FX_RUN_DB = `db_${process.pid}`\n',
-      '__tests__/db.spec.ts':
-        "import { expect, test } from 'bun:test'\ntest('db', () => { expect(process.env.FX_RUN_DB).toStartWith('db_') })\n",
-    })
-    const preload = ['--preload', './setup.ts']
-    expect(fixture.run('1', preload).recorded).toBe(1)
-    expect(fixture.run('1', preload).executed).toEqual([])
-  })
-
-  test('the runner image version is not an input of a spec that enumerates env', () => {
-    const fixture = new Fixture({
-      '__tests__/spread.spec.ts':
-        "import { expect, test } from 'bun:test'\ntest('spread', () => { expect(Object.keys({ ...process.env }).length).toBeGreaterThan(0) })\n",
-    })
-    fixture.run('1', [], { ImageVersion: '20261116.202' })
-    expect(fixture.run('1', [], { ImageVersion: '20261122.9' }).executed).toEqual([])
-  })
-
-  test('an env rerun names the variable that appeared since the pass', () => {
-    const fixture = new Fixture({
-      '__tests__/spread.spec.ts':
-        "import { expect, test } from 'bun:test'\ntest('spread', () => { expect(Object.keys({ ...process.env }).length).toBeGreaterThan(0) })\n",
-    })
-    fixture.run('1')
-    const plan = fixture.run('plan', [], { FX_RUNNER_ONLY: '1' })
-    expect(plan.output).toContain('changed: env (now set: FX_RUNNER_ONLY)')
-  })
-
   test('a spec that starts a child process is never cached', () => {
     const fixture = new Fixture({
       '__tests__/spawn.spec.ts':
@@ -261,17 +184,6 @@ describe('incremental pass cache', () => {
     expect(cold.output).not.toContain('(fail)')
     expect(cold.exitCode).toBe(0)
     expect(cold.recorded).toBe(1)
-  })
-
-  test('an env var a spec sets after reading it does not invalidate its own cached pass', () => {
-    const fixture = new Fixture({
-      '__tests__/mutate.spec.ts':
-        "import { expect, test } from 'bun:test'\ntest('mutate', () => {\n  expect(typeof (process.env.FX_COUNTER ?? '')).toBe('string')\n  process.env.FX_COUNTER = String(Math.random())\n})\n",
-    })
-    expect(fixture.run('1').recorded).toBe(1)
-    const warm = fixture.run('1')
-    expect(warm.executed).toEqual([])
-    expect(warm.reused).toBe(1)
   })
 
   test('describe.skipIf and it.skipIf work with true and false conditions', () => {

@@ -79,7 +79,8 @@ BUN_TEST_INCREMENTAL=1 bun test
 - Each passing record is its own file, named by its content. Restoring several copies of the cache
   into one directory, as each CI shard does, therefore never replaces a newer record with a stale
   one. A miss caused by a changed input names the pass it was compared to. A miss caused by an
-  environment change names the variables that appeared or vanished, and never a value. The store
+  environment change names the variables that appeared, vanished or changed value, and never a
+  value. A record keeps an 8-bit tag of each value it read, too short to recover a secret. The store
   keeps the four newest passing records of each spec.
 - A spec that starts an unknown program with a repository working directory always runs again. The
   recorder cannot see what that program reads.

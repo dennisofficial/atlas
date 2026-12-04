@@ -3,6 +3,7 @@ import {
   type DependencyKey,
   type DependencyKind,
   envDigest,
+  envValueTags,
   type Hasher,
   setEnvNames,
 } from './fingerprint'
@@ -89,6 +90,7 @@ export function buildEntry(params: {
     envKeys,
     envDigest: envDigest(envKeys, env),
     setEnvNames: setEnvNames(envKeys, env),
+    envValueTags: envValueTags(envKeys, env),
     passedAt: new Date().toISOString(),
     durationMs: Date.now() - file.loadedAt,
     tests: file.settled,
