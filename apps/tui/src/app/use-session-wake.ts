@@ -14,7 +14,7 @@ export const WAKE_TIMEOUT_MS = 300_000
 export type PodWake = { state: EPodWake; handleWake: () => void }
 
 export function useSessionWake(args: {
-  api: SessionApi
+  api: Pick<SessionApi, 'wakePod'>
   sessionId: string
   live: boolean
   timeoutMs?: number
@@ -22,8 +22,7 @@ export function useSessionWake(args: {
   const { api, sessionId, live } = args
   const timeoutMs = args.timeoutMs ?? WAKE_TIMEOUT_MS
   const [local, setLocal] = useState<EPodWake | null>(null)
-  const waking = useRef(false)
-  waking.current = local === EPodWake.Waking
+  const inFlight = useRef(false)
 
   useEffect(() => {
     setLocal(null)
@@ -40,13 +39,16 @@ export function useSessionWake(args: {
   }, [local, timeoutMs])
 
   const handleWake = useCallback(() => {
-    if (waking.current) return
+    if (inFlight.current) return
+    inFlight.current = true
     setLocal(EPodWake.Waking)
     void api.wakePod({ sessionId }).then(
       (reply) => {
+        inFlight.current = false
         if (reply.state === 'elsewhere') setLocal(EPodWake.Elsewhere)
       },
       () => {
+        inFlight.current = false
         setLocal(EPodWake.Timeout)
       },
     )

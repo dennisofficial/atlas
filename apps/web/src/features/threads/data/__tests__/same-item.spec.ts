@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
+import { ESandboxWakeStage, ESandboxWakeState } from '@dltech/atlas-core'
+import { sandboxWakeEntryOf, type SandboxWakeEntry } from '@dltech/atlas-client/transcript'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
 import { isSameItem } from '../same-item'
+import { ENoticeTone } from '../transcript-kind'
+import type { NoticeItem } from '../transcript-notices'
 import {
   EToolFamily,
   ETranscriptKind,
@@ -64,5 +68,50 @@ describe('isSameItem', () => {
       expect(isSameItem({ previous: base, next: tools([changed]) })).toBe(false)
     }
     expect(isSameItem({ previous: base, next: tools([call(), call({ id: 'c2' })]) })).toBe(false)
+  })
+})
+
+const wakeEntry = (state: ESandboxWakeState): SandboxWakeEntry =>
+  sandboxWakeEntryOf({
+    key: 'evt_wake',
+    wake: {
+      wakeId: 'wake-1',
+      provider: 'agent37',
+      instanceId: undefined,
+      sleptForMs: undefined,
+      startedAt: '2026-12-04T14:48:47.901Z',
+      startedSeq: 3145,
+      state,
+      stage: ESandboxWakeStage.Wake,
+      durationMs: undefined,
+      reason: undefined,
+      report: undefined,
+      failure: undefined,
+      sandboxReason: undefined,
+    },
+  })
+
+const wakeNotice = (over: Partial<NoticeItem> = {}): TranscriptItem => ({
+  kind: ETranscriptKind.Notice,
+  id: 'evt_wake',
+  title: 'Waking sandbox…',
+  body: '',
+  tone: ENoticeTone.Quiet,
+  wake: wakeEntry(ESandboxWakeState.Waking),
+  wakeLatest: true,
+  ...over,
+})
+
+describe('isSameItem for a wake row', () => {
+  it('redraws when the row stops being the latest or its wake settles', () => {
+    const base = wakeNotice()
+    expect(isSameItem({ previous: base, next: wakeNotice() })).toBe(true)
+    expect(isSameItem({ previous: base, next: wakeNotice({ wakeLatest: false }) })).toBe(false)
+    expect(
+      isSameItem({
+        previous: base,
+        next: wakeNotice({ wake: wakeEntry(ESandboxWakeState.Failed) }),
+      }),
+    ).toBe(false)
   })
 })

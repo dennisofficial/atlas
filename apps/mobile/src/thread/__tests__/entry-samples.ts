@@ -4,7 +4,7 @@ import {
   type ToolRun,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
-import { EOomScope, ESandboxWakeState } from '@dltech/atlas-core'
+import { EOomScope, ESandboxWakeStage, ESandboxWakeState } from '@dltech/atlas-core'
 
 const model = { author: EAuthor.Model } as const
 
@@ -170,9 +170,13 @@ export const sampleEntryOf: { [K in EEntryKind]: Extract<TranscriptEntry, { kind
     state: ESandboxWakeState.Ready,
     provider: 'agent37',
     startedAt: '2026-11-30T10:00:00.000Z',
+    stage: ESandboxWakeStage.Wake,
+    sleptForMs: undefined,
     durationMs: 89_000,
     reason: undefined,
     report: undefined,
+    failure: undefined,
+    sandboxReason: undefined,
   },
   [EEntryKind.ModelFellBack]: {
     kind: EEntryKind.ModelFellBack,

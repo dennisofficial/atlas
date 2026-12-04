@@ -37,6 +37,7 @@ export interface HarnessNoticeProps {
   emptyNote?: string
   sections?: HarnessNoticeSection[]
   action?: HarnessNoticeAction | undefined
+  actions?: HarnessNoticeAction[] | undefined
   working?: boolean
 }
 
@@ -103,7 +104,7 @@ function SingleSectionNotice({
 
 function NoticeAction({ action }: { action: HarnessNoticeAction }) {
   return (
-    <Button variant="outline" size="xs" onClick={action.onClick} className="ml-6">
+    <Button variant="outline" size="xs" onClick={action.onClick}>
       {action.label}
     </Button>
   )
@@ -116,6 +117,7 @@ export function HarnessNotice({
   emptyNote,
   sections,
   action,
+  actions,
   working,
 }: HarnessNoticeProps) {
   const hasBody = hasText(body)
@@ -146,11 +148,16 @@ export function HarnessNotice({
         </Step>
       </Trace>
     )
-  if (action === undefined) return notice
+  if (action === undefined && (actions === undefined || actions.length === 0)) return notice
+  const list = actions ?? (action === undefined ? [] : [action])
   return (
     <div className="flex flex-col items-start gap-1.5">
       {notice}
-      <NoticeAction action={action} />
+      <div className="ml-6 flex flex-wrap items-center gap-1.5">
+        {list.map((entry, index) => (
+          <NoticeAction key={`${entry.label}:${index}`} action={entry} />
+        ))}
+      </div>
     </div>
   )
 }

@@ -14,6 +14,8 @@ import { MessageAttachments } from './message-attachments'
 
 const COPY_REPORT = 'Copy report'
 
+const RETRY = 'Retry'
+
 const toneOf = (tone: ENoticeTone): EHarnessNoticeTone => {
   if (tone === ENoticeTone.Attention) return EHarnessNoticeTone.Attention
   if (tone === ENoticeTone.Failed) return EHarnessNoticeTone.Failed
@@ -27,12 +29,14 @@ export const NoticeRowView = ({
   sessionId,
   agentId,
   onOpenAgent,
+  onRetryWake,
 }: {
   row: NoticeRow
   threadId: string | undefined
   sessionId: string | undefined
   agentId?: string | undefined
   onOpenAgent?: ((agentId: string) => void) | undefined
+  onRetryWake?: (() => void) | undefined
 }) => {
   const handleOpenAgent = () => {
     if (agentId === undefined || onOpenAgent === undefined) return
@@ -61,6 +65,14 @@ export const NoticeRowView = ({
           attachments={row.attachments}
         />
       )}
+      {row.retry === true && onRetryWake !== undefined ? (
+        <Button
+          label={RETRY}
+          onPress={onRetryWake}
+          variant={EButtonVariant.Outline}
+          size={EButtonSize.Sm}
+        />
+      ) : null}
       {copyText === undefined ? null : (
         <Button
           label={COPY_REPORT}

@@ -1,5 +1,6 @@
 import { ETurnStatus } from '@dltech/atlas-agent'
 import {
+  ESandboxWakeFailure,
   ESandboxWakeOutcome,
   ESandboxWakeStage,
   sleepAgeLabelOf,
@@ -135,7 +136,7 @@ export const wakeReportOf = (args: {
     `Error: ${args.reason}`,
   ].join('\n')
 
-export const awaitSandboxWake = async (args: {
+export type SandboxWakeArgs = {
   sessionId: string
   watch: SandboxWakeWatch | undefined
   gate: WorkspaceGate | undefined
@@ -145,7 +146,15 @@ export const awaitSandboxWake = async (args: {
   inboxHead?: number | undefined
   append(drafts: readonly AppendBody[]): Promise<void>
   log?: LogPort | undefined
-}): Promise<WakeWaitResult> => {
+}
+
+export const awaitSandboxWake = (args: SandboxWakeArgs): Promise<WakeWaitResult> => {
+  const { gate } = args
+  if (gate === undefined || gate.settled === 'prepared') return sandboxWakeWaitOf(args)
+  return (gate.wakeRow ??= sandboxWakeWaitOf(args))
+}
+
+const sandboxWakeWaitOf = async (args: SandboxWakeArgs): Promise<WakeWaitResult> => {
   const { watch, gate } = args
   if (watch === undefined || gate === undefined) return READY
   if (gate.settled === 'prepared') return READY
@@ -192,6 +201,7 @@ export const awaitSandboxWake = async (args: {
   const stage = stageOf(watch)
   const instanceId = await instanceIdPending
   const slept = await sleptForMs()
+  const wakeFailure = outcome.wakeFailure
   const report = wakeReportOf({
     stage,
     sessionId: args.sessionId,
@@ -211,6 +221,10 @@ export const awaitSandboxWake = async (args: {
       reason: outcome.message,
       report,
       stage,
+      failure: wakeFailure?.failure ?? ESandboxWakeFailure.Error,
+      ...(wakeFailure?.sandboxReason === undefined
+        ? {}
+        : { sandboxReason: wakeFailure.sandboxReason }),
       ...(args.inboxHead === undefined ? {} : { inboxHead: args.inboxHead }),
     },
   ])

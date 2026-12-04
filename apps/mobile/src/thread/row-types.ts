@@ -81,6 +81,7 @@ export type NoticeRow = {
   tone: ENoticeTone
   working?: true
   copyText?: string
+  retry?: true
   attachments?: readonly Attachment[]
   files?: FilesChanged
 }

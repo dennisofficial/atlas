@@ -1,12 +1,12 @@
 'use client'
 
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { CirclePauseIcon } from 'lucide-react'
 
 import { isWaiting, type BackgroundWork } from '@dltech/atlas-client/crew'
 import { bootViewAt } from '@dltech/atlas-client/session'
 import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
-import { railFocusOf } from '@dltech/atlas-client/transcript'
+import { railFocusOf, type PodStartFacts } from '@dltech/atlas-client/transcript'
 import { SandboxBoot } from '@dltech/atlas-ui/ai/sandbox-boot'
 import { Chat, ChatItem, type ChatRailApi } from '@dltech/atlas-ui/ai/chat'
 import { TranscriptRail } from '@dltech/atlas-ui/ai/transcript-rail'
@@ -15,16 +15,17 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from '@dltech/atlas-ui/compon
 import type { PodStatus } from '@dltech/atlas-wire/web'
 
 import { useSessionUser } from '@/features/settings/session/use-session-identity'
+import { requestPodWake } from '@/features/sessions/data/use-pod-power'
 import type { QueuedTranscript } from '@/features/sessions/data/queued-transcript'
 
 import { bootTimelineOf, EBootEntryKind, type BootEntry } from './data/boot-timeline'
 import type { BootView } from './data/boot-view'
-import { anySpawnRunning } from './data/transcript-agents'
-import { type TranscriptRow } from './data/transcript'
+import type { TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
 import { railMarkPositionsOf } from './data/rail-positions'
 import { ETurnKind, lastTurnEndedAt, turnsOf, type Turn } from './data/transcript-turns'
-import { useNow, useNowEvery } from './data/use-now'
+import { useTranscriptNow } from './data/use-transcript-now'
+import { useNowEvery } from './data/use-now'
 import { useThreadPanel } from './panel/thread-panel-context'
 import { sandboxBootPropsOf } from './sandbox-boot-props'
 import { BackgroundWaitLine } from './transcript/background-wait-line'
@@ -96,6 +97,7 @@ export function ThreadTranscript({
   repairCard,
   failedLabel,
   pod,
+  podStart,
   working,
   waking = false,
   turnStartedAt,
@@ -122,6 +124,7 @@ export function ThreadTranscript({
   repairCard?: RepairCardProps | null
   failedLabel: string | null
   pod: PodStatus | null
+  podStart: PodStartFacts
   working: boolean
   waking?: boolean
   turnStartedAt?: string | undefined
@@ -140,7 +143,10 @@ export function ThreadTranscript({
   topInset?: string
 }) {
   const { user } = useSessionUser()
-  const now = useNow(working || anySpawnRunning(items))
+  const now = useTranscriptNow({ items, working })
+  const handleRetryWake = useCallback(() => {
+    void requestPodWake(sessionId).catch(() => undefined)
+  }, [sessionId])
   const { openChanges, openAgent } = useThreadPanel()
   const turns = useMemo(
     () => turnsOf({ items, working, waking, turnStartedAt }),
@@ -197,9 +203,21 @@ export function ThreadTranscript({
       openChanges,
       openAgent,
       openPodSize: onOpenPodSize ?? null,
+      podStart,
+      retryWake: handleRetryWake,
       workHint,
     }),
-    [rewind, summarise, resume, openChanges, openAgent, onOpenPodSize, workHint],
+    [
+      rewind,
+      summarise,
+      resume,
+      openChanges,
+      openAgent,
+      onOpenPodSize,
+      podStart,
+      handleRetryWake,
+      workHint,
+    ],
   )
   const bootAfter = (index: number): ReactNode[] =>
     boot
@@ -226,7 +244,7 @@ export function ThreadTranscript({
           <ChatItem key={chatKeyOf(turn)} id={turn.id}>
             <TurnView
               turn={turn}
-              now={isLiveTurn(turn) ? now : 0}
+              now={isLiveTurn(turn) || turn.kind === ETurnKind.Notice ? now : 0}
               userName={userName}
               actions={actions}
             />

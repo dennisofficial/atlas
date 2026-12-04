@@ -65,7 +65,7 @@ function Probe(props: { sessionId: string }) {
     startedAt: '2026-12-02T09:00:00.000Z',
     projectId: 'proj-close',
     model: viewModelFixture(),
-    snapshot: { view: undefined, status: statusFixture, shells: {}, foldable: [] },
+    snapshot: { view: undefined, status: statusFixture, shells: {}, foldable: [], events: [] },
     mainThreadId: undefined,
     pane,
   })

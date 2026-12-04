@@ -4,6 +4,7 @@ import {
   declaredPodStateOf,
   EPodState,
   type PodShape,
+  type PodSectionView,
   type SessionViewModel,
   podBusyOfView,
   podCanResize,
@@ -18,9 +19,11 @@ import { space } from '@dltech/atlas-ui/tokens'
 import { StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../auth/auth-provider'
+import type { TDetailsFeed } from '../use-details-feed'
 import { DetailsSection } from '../primitives/details-section'
+import { useNowEvery } from '../primitives/use-now-every'
 import { PodHeader } from './pod-header'
-import { POD_STOP_BODY, POD_STOP_TITLE, powerFailureTextOf } from './pod-model'
+import { POD_STOP_BODY, POD_STOP_TITLE, podStartHintForOf, powerFailureTextOf } from './pod-model'
 import { PodResizeStatus } from './pod-resize-status'
 import { PodSizeMenu } from './pod-size-menu'
 import { EPodSizeTrigger } from './pod-size-menu-props'
@@ -35,24 +38,38 @@ export type TPodSectionProps = {
   sessionId: string
   view: Pick<SessionViewModel, 'shells' | 'previews'>
   status: SessionStatusOutput | undefined
+  feed: TDetailsFeed
 }
 
-export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
+const POD_CLOCK_TICK_MS = 1_000
+
+export const PodSection = ({ sessionId, view, status, feed }: TPodSectionProps) => {
   const { api } = useAuth()
   const base = podSectionViewOf({
     pod: status?.pod,
     live: status?.lease.live ?? false,
     sandbox: status?.sandbox,
   })
+  const now = useNowEvery({
+    enabled: base.powerPhase === EPodPowerPhase.Starting && feed.openWake !== undefined,
+    tickMs: POD_CLOCK_TICK_MS,
+  })
+  const startHint = podStartHintForOf({ status, openWake: feed.openWake, now })
+  const start: PodSectionView = startHint === undefined ? base : { ...base, startHint }
   const power = usePodPower({
     api,
     sessionId,
-    declared: declaredPodStateOf(base.state),
-    power: base.powerPhase,
+    declared: declaredPodStateOf(start.state),
+    power: start.powerPhase,
   })
-  const running = base.state === EPodState.Running
+  const running = start.state === EPodState.Running
   const metrics = usePodMetrics({ api, sessionId, enabled: running })
-  const resize = usePodResize({ api, sessionId, busy: podBusyOfView({ view, status }), view: base })
+  const resize = usePodResize({
+    api,
+    sessionId,
+    busy: podBusyOfView({ view, status }),
+    view: start,
+  })
   const section = resize.section
 
   const latest = metrics.series.at(-1)
@@ -118,6 +135,11 @@ export const PodSection = ({ sessionId, view, status }: TPodSectionProps) => {
           onStart={power.wake}
           onStop={power.sleep}
         />
+        {section.startHint === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+            {section.startHint}
+          </Text>
+        )}
         {section.powerError === undefined ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
             {powerFailureTextOf(section.powerError)}

@@ -1,4 +1,5 @@
 import { podShapeEquals, podShapeLabel } from '@dltech/atlas-core'
+import { POD_START_FAILED_TITLE } from '@dltech/atlas-client/transcript'
 
 import type { PodMetricsSample } from './pod-metrics-series'
 import type { PodShape, UnavailablePodShape } from './pod-shapes'
@@ -19,10 +20,11 @@ export const podDiskGrowingGbOf = (args: {
   return Math.round(args.pendingGb) > Math.round(args.limitGb) ? args.pendingGb : undefined
 }
 
-export const POD_START_FAILED_TITLE = "Agent37 couldn't start this pod"
-export const POD_FILES_SAFE = 'Your files are safe.'
-
-export const podStartFailedBodyOf = (reason: string): string => `${reason} ${POD_FILES_SAFE}`
+export {
+  POD_FILES_SAFE,
+  POD_START_FAILED_TITLE,
+  podStartFailedBodyOf,
+} from '@dltech/atlas-client/transcript'
 
 export const podCanResize = (state: EPodState): boolean =>
   state !== EPodState.Starting && state !== EPodState.Stopped && state !== EPodState.Failed

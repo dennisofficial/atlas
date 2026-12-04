@@ -29,6 +29,7 @@ import type { ComposedPlugins, PodAnalytics, PodRuntimeScope } from '@dltech/atl
 import type { CloudChanged, LiveFrame } from '@dltech/atlas-protocol'
 
 import type { RemoteCalls } from '../calls/remote-calls'
+import type { SandboxWakeFailure } from '../calls/errors'
 import type { WorkspaceGate } from '../calls/workspace-gate'
 import type { PictureStore } from './record/record-pictures'
 import type { AttachmentCapture } from './record/record-captures'
@@ -77,7 +78,7 @@ export type PrepareResult =
       reused?: boolean | undefined
       cloud?: CloudSynced | undefined
     }
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; wakeFailure?: SandboxWakeFailure | undefined }
 
 export type SetupLifecycle =
   | { phase: ESetupPhase.Started; script: string }

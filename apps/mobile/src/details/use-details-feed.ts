@@ -1,4 +1,4 @@
-import type { RecordEvent } from '@dltech/atlas-core'
+import { openSandboxWakeOf, type RecordEvent, type SandboxWake } from '@dltech/atlas-core'
 import {
   type ContextChange,
   contextChangesOf,
@@ -7,6 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 export type TDetailsFeed = {
+  openWake: SandboxWake | undefined
   contextChanged: ContextChange | undefined
   turnEnds: number
   shellTails: Readonly<Record<string, string>>
@@ -27,17 +28,19 @@ export const useDetailsFeed = ({
   working,
 }: {
   snapshot: {
+    events: readonly RecordEvent[]
     foldable: readonly RecordEvent[]
     shells: Readonly<Record<string, { text: string }>>
   }
   working: boolean
 }): TDetailsFeed => {
-  const { foldable, shells } = snapshot
+  const { events, foldable, shells } = snapshot
+  const openWake = useMemo(() => openSandboxWakeOf(events), [events])
   const contextChanged = useMemo(() => contextChangesOf(foldable), [foldable])
   const shellTails = useMemo(() => shellTailTextOf(shells), [shells])
   const turnEnds = useTurnEndCount(working)
   return useMemo(
-    () => ({ contextChanged, turnEnds, shellTails }),
-    [contextChanged, turnEnds, shellTails],
+    () => ({ openWake, contextChanged, turnEnds, shellTails }),
+    [openWake, contextChanged, turnEnds, shellTails],
   )
 }

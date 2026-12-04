@@ -25,7 +25,7 @@ export const DetailsBody = ({ sessionId, view, status, feed }: TDetailsBodyProps
   return (
     <>
       <UsageSection sessionId={sessionId} spend={model.spend} compute={model.compute} />
-      <PodSection sessionId={sessionId} view={model} status={status} />
+      <PodSection sessionId={sessionId} view={model} status={status} feed={feed} />
       <TodoSection tasks={model.plan} />
       <PullRequestsSection
         sessionId={sessionId}

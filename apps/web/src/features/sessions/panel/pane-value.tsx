@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from 'react'
 
+import type { SessionSnapshot } from '@dltech/atlas-client/stream'
 import type { SessionStatusOutput, SessionViewOutput } from '@dltech/atlas-protocol'
 
 import type { SessionViewModel, ContextChange } from '@dltech/atlas-session-details'
@@ -19,6 +20,7 @@ export type SessionPaneValue = {
   checkouts: SessionViewOutput['checkouts']
   threadWorktreePath: string | undefined
   status: SessionStatusOutput | undefined
+  events: SessionSnapshot['events']
   contextChanged: ContextChange | undefined
   turnEnds: number
   shellTails: Readonly<Record<string, string>>

@@ -27,7 +27,10 @@ export type Agent37Client = Agent37UsageClient &
     list(args?: { cursor?: string }): Promise<{ data: Agent37Instance[]; next?: string }>
     remove(args: { id: string }): Promise<void>
     sleep(args: { id: string }): Promise<void>
-    start(args: { id: string }): Promise<Pick<Agent37Instance, 'id' | 'status'>>
+    start(args: {
+      id: string
+      retryUntil?: AbortSignal | undefined
+    }): Promise<Pick<Agent37Instance, 'id' | 'status'>>
     resize(args: Agent37ResizeArgs): Promise<Agent37Instance>
     update(args: { id: string }): Promise<Pick<Agent37Instance, 'id' | 'status'>>
     edit(args: { id: string; metadata: Record<string, string> }): Promise<Agent37Instance>
@@ -114,7 +117,9 @@ export const liveAgent37Client = (args: {
     headers: Record<string, string>
     body?: unknown
     timeoutMs?: number
+    retryUntil?: AbortSignal | undefined
   }): Promise<unknown> => {
+    const retryUntil = request.retryUntil ?? args.retryUntil
     for (let attempt = 1; ; attempt += 1) {
       const timeout = AbortSignal.timeout(request.timeoutMs ?? QUICK_TIMEOUT_MS)
       const response = await transport(request.url, {
@@ -124,8 +129,7 @@ export const liveAgent37Client = (args: {
           ...(request.body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
         ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
-        signal:
-          args.retryUntil === undefined ? timeout : AbortSignal.any([timeout, args.retryUntil]),
+        signal: retryUntil === undefined ? timeout : AbortSignal.any([timeout, retryUntil]),
       })
       const text = await response.text()
       const body: unknown = text === '' ? undefined : JSON.parse(text)
@@ -141,16 +145,15 @@ export const liveAgent37Client = (args: {
           ...(detail === undefined ? {} : { detail }),
         })
       }
-      const spent =
-        args.retryUntil === undefined ? attempt >= retry.attempts : args.retryUntil.aborted
+      const spent = retryUntil === undefined ? attempt >= retry.attempts : retryUntil.aborted
       if (!retryable || spent) throw refusal()
       args.onRetry?.({ attempt, status: response.status, code })
       await retrySleep({
         attempts: retry.attempts,
         delayMs: agent37RetryDelayOf({ policy: retry, attempt }),
-        signal: args.retryUntil,
+        signal: retryUntil,
       })
-      if (args.retryUntil?.aborted === true) throw refusal()
+      if (retryUntil?.aborted === true) throw refusal()
     }
   }
 
@@ -187,12 +190,13 @@ export const liveAgent37Client = (args: {
       await call({ url: api(`/v1/instances/${id}/sleep`), method: 'POST', headers: bearer })
     },
     // https://www.agent37.com/docs/agents-api/instances/start — answers only `id` and `status`.
-    start: ({ id }) =>
+    start: ({ id, retryUntil }) =>
       call({
         url: api(`/v1/instances/${id}/start`),
         method: 'POST',
         headers: bearer,
         timeoutMs: AGENT37_LONG_CALL_TIMEOUT_MS,
+        retryUntil,
       }) as Promise<Pick<Agent37Instance, 'id' | 'status'>>,
     // https://www.agent37.com/docs/agents-api/instances/resize — a host move can run past the
     // request and answer 202 while the instance is still `updating`, so this waits like create.

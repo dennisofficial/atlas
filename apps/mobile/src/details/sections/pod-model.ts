@@ -1,3 +1,7 @@
+import { podStartFactsOf, podStartHintOf } from '@dltech/atlas-client/transcript'
+import type { SandboxWake } from '@dltech/atlas-core'
+import type { SessionStatusOutput } from '@dltech/atlas-protocol'
+
 export const POD_RESTART_BODY =
   'Running shells and services stop while the sandbox restarts. Files are kept and the agent keeps working.'
 
@@ -21,3 +25,14 @@ export const resizeFailureTextOf = (error: string): string =>
   error === '' ? 'Could not resize the pod.' : `Could not resize the pod. ${error}`
 
 export const powerFailureTextOf = (error: string): string => `Could not stop the pod. ${error}`
+
+export const podStartHintForOf = (args: {
+  status: Pick<SessionStatusOutput, 'pod' | 'sandbox'> | undefined
+  openWake: Pick<SandboxWake, 'startedAt'> | undefined
+  now: number
+}): string | undefined =>
+  podStartHintOf({
+    pod: podStartFactsOf(args.status),
+    openWake: args.openWake,
+    now: args.now,
+  })

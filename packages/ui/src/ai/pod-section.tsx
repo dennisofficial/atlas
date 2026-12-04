@@ -49,6 +49,8 @@ export interface PodSectionProps {
   stopping?: boolean | undefined
   powerError?: string | undefined
   powerFailure?: string | undefined
+  failedTitle?: string | undefined
+  startHint?: string | undefined
   message?: string | undefined
   confirmAction?: EPodAction | undefined
   sizeMenuOpen?: boolean | undefined
@@ -209,10 +211,14 @@ export function PodSection(props: PodSectionProps) {
         stopping={props.stopping === true}
         resizing={props.pendingShape !== undefined && props.resizeError === undefined}
         waiting={props.resizeWaiting === true}
+        failedTitle={props.failedTitle}
         sizeControl={<PodSizeSelect {...sizeProps} />}
         onStart={props.onStart}
         onStop={props.onStop}
       />
+      {props.startHint === undefined ? null : (
+        <p className="text-xs text-muted-foreground">{props.startHint}</p>
+      )}
       {props.powerError === undefined ? null : (
         <p className="flex items-start gap-1 text-xs text-destructive">
           <TriangleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0" />

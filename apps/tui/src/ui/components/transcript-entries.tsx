@@ -3,6 +3,7 @@ import React from 'react'
 import { EEntryKind, type SignInEntry, type TranscriptEntry } from '@dltech/atlas-client/transcript'
 
 import type { MountSection } from '../entry-window'
+import { latestWakeOf, type PodStartSignal } from '../pod-start-signal'
 import { openedInjectionsOf, type OpenedInjections } from './blocks/system-context-expansion'
 import { openedSubsetOf, type OpenedSubsets } from './blocks/tool-run-expansion'
 import { EntryView } from './entry-view'
@@ -20,8 +21,10 @@ export function mountedEntriesOf(args: {
   onBeginSignIn?: (entry: SignInEntry) => void
   cwd: string
   faded: boolean
+  podStart?: PodStartSignal
 }): React.ReactNode[] {
   const mounted: React.ReactNode[] = []
+  const latestWakeKey = latestWakeOf(args.entries)?.key ?? null
 
   args.sections.forEach((section, sectionIndex) => {
     if (section.kind === 'spacer') {
@@ -65,6 +68,10 @@ export function mountedEntriesOf(args: {
             onToggle={args.onToggle}
             {...(args.onBeginSignIn === undefined ? {} : { onBeginSignIn: args.onBeginSignIn })}
             cwd={args.cwd}
+            {...(entry.kind === EEntryKind.SandboxWake && args.podStart !== undefined
+              ? { podStart: args.podStart }
+              : {})}
+            latestWake={entry.kind === EEntryKind.SandboxWake && entry.key === latestWakeKey}
             continues={args.entries[index - 1]?.kind === EEntryKind.ToolsRan}
           />
         </box>,

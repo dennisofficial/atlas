@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'bun:test'
+import { ESandboxWakeOutcome, ETurnCause, type RecordEventBody } from '@dltech/atlas-core'
+import { transcriptEventsOf } from '@dltech/atlas-client/stream'
+import { mintEvents } from '@dltech/atlas-client/stream-fixture'
+
+import { durableTranscriptOf, transcriptViewOf } from '../transcript-items'
+import { transcriptClockTicks } from '../use-transcript-now'
+
+const turnStarted: RecordEventBody = { type: 'turn-started', turnId: 't1', cause: ETurnCause.Input }
+const user: RecordEventBody = { type: 'user-said', text: 'go' }
+const wakeStarted: RecordEventBody = {
+  type: 'sandbox-wake-started',
+  wakeId: 'wake-1',
+  provider: 'agent37',
+  wakeStartedAt: '2026-12-04T14:48:47.901Z',
+}
+const wakeEnded: RecordEventBody = {
+  type: 'sandbox-wake-ended',
+  wakeId: 'wake-1',
+  outcome: ESandboxWakeOutcome.Ready,
+  durationMs: 4_000,
+}
+
+const itemsOf = (bodies: readonly RecordEventBody[]) =>
+  transcriptViewOf({
+    durable: durableTranscriptOf({ events: transcriptEventsOf(mintEvents({ bodies })) }),
+    live: [],
+  }).items
+
+describe('the transcript clock', () => {
+  it('ticks while the latest wake row is still open', () => {
+    expect(
+      transcriptClockTicks({ items: itemsOf([turnStarted, user, wakeStarted]), working: false }),
+    ).toBe(true)
+  })
+
+  it('stops once the wake row closes', () => {
+    expect(
+      transcriptClockTicks({
+        items: itemsOf([turnStarted, user, wakeStarted, wakeEnded]),
+        working: false,
+      }),
+    ).toBe(false)
+  })
+
+  it('does not tick for a transcript with nothing live', () => {
+    expect(transcriptClockTicks({ items: itemsOf([turnStarted, user]), working: false })).toBe(
+      false,
+    )
+  })
+
+  it('ticks while the turn is working, whatever the rows say', () => {
+    expect(transcriptClockTicks({ items: [], working: true })).toBe(true)
+  })
+})

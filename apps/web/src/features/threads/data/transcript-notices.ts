@@ -1,6 +1,7 @@
 import {
   EEntryKind,
   type PrEventEntry,
+  type SandboxWakeEntry,
   type TranscriptEntry,
 } from '@dltech/atlas-client/transcript'
 
@@ -30,7 +31,8 @@ export type NoticeItem = {
   working?: boolean
   copy?: NoticeCopy
   at?: string | undefined
-  wakeStartedAt?: string | undefined
+  wake?: SandboxWakeEntry
+  wakeLatest?: boolean
 }
 
 const PRINTED_NOTHING = 'printed nothing'

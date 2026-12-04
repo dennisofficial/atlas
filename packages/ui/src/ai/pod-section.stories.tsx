@@ -219,8 +219,16 @@ export const StopFailed: Story = {
 export const StartFailed: Story = {
   args: {
     state: EPodState.Failed,
+    failedTitle: "Agent37 couldn't start this pod",
     powerFailure:
       'The operation timed out before the instance was ready. Try again, and contact support if it persists. Your files are safe.',
+  },
+}
+
+export const StartSlow: Story = {
+  args: {
+    state: EPodState.Starting,
+    startHint: 'Agent37 is still starting the pod. This is taking longer than usual.',
   },
 }
 

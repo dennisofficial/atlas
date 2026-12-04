@@ -1,8 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-import { EPodPowerPhase } from '@dltech/atlas-core'
+import { EPodPowerPhase, openSandboxWakeOf } from '@dltech/atlas-core'
+import {
+  POD_START_FAILED_TITLE,
+  podStartFactsOf,
+  podStartHintOf,
+} from '@dltech/atlas-client/transcript'
 import {
   declaredPodStateOf,
   EPodState,
@@ -19,6 +24,7 @@ import { EPodAction, PodSection, type PodSectionProps } from '@dltech/atlas-ui/a
 import { EPodState as EUiPodState } from '@dltech/atlas-ui/ai/pod-status-chip'
 
 import { POD_RESTART_BODY, ResizeBusyDialog } from '@/features/pods/pod-resize-confirmation'
+import { useNow } from '@/features/threads/data/use-now'
 
 import { usePodMetrics } from '../../data/use-pod-metrics'
 import { usePodPower, type PodPower } from '../../data/use-pod-power'
@@ -89,6 +95,8 @@ const sectionOf = (props: PodPaneSectionProps): PodSectionProps => {
     starting: props.power.state.phase === 'waking' || props.powerPhase === EPodPowerPhase.Starting,
     powerError: props.powerError,
     powerFailure: props.powerFailure,
+    failedTitle: POD_START_FAILED_TITLE,
+    startHint: props.startHint,
     message: props.power.message,
     confirmAction: props.power.state.phase === 'confirm' ? EPodAction.Stop : undefined,
     onStart: props.onStart,
@@ -124,7 +132,8 @@ export function PodPaneSection(props: PodPaneSectionProps) {
 }
 
 export function SessionPodSection() {
-  const { sessionId, view, status, podSizeRequest, consumePodSizeRequest } = useSessionPaneValue()
+  const { sessionId, view, status, events, podSizeRequest, consumePodSizeRequest } =
+    useSessionPaneValue()
   const [sizeMenuOpen, setSizeMenuOpen] = useState(false)
   const handleSizeMenuOpenChange = (open: boolean) => setSizeMenuOpen(open)
   useEffect(() => {
@@ -133,10 +142,13 @@ export function SessionPodSection() {
     document.querySelector('[data-session-pod]')?.scrollIntoView({ block: 'nearest' })
     setSizeMenuOpen(true)
   }, [podSizeRequest, consumePodSizeRequest])
+  const openWake = useMemo(() => openSandboxWakeOf(events), [events])
+  const now = useNow(openWake !== undefined)
   const section = podSectionViewOf({
     pod: status?.pod,
     live: status?.lease.live ?? false,
     sandbox: status?.sandbox,
+    startHint: podStartHintOf({ pod: podStartFactsOf(status), openWake, now }),
   })
   const power = usePodPower({
     sessionId,

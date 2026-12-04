@@ -1,8 +1,10 @@
 import type { PrepareResult } from '../holder/ports'
+import type { WakeWaitResult } from '../holder/held-wake'
+import { sandboxWakeFailureOf, type SandboxWakeFailure } from './errors'
 
 export type WorkspaceGateOutcome =
   | { state: 'prepared' }
-  | { state: 'failed'; message: string }
+  | { state: 'failed'; message: string; wakeFailure?: SandboxWakeFailure | undefined }
   | { state: 'aborted' }
 
 export const POD_WAIT_INTERRUPTED = 'interrupted while waiting for the pod'
@@ -13,9 +15,19 @@ const ABORTED = Symbol('aborted')
 
 const PREPARED: PrepareResult = { ok: true }
 
-const failedOf = (error: unknown): PrepareResult => ({
-  ok: false,
-  reason: error instanceof Error ? error.message : String(error),
+const failedOf = (error: unknown): PrepareResult => {
+  const wakeFailure = sandboxWakeFailureOf(error)
+  return {
+    ok: false,
+    reason: error instanceof Error ? error.message : String(error),
+    ...(wakeFailure === undefined ? {} : { wakeFailure }),
+  }
+}
+
+const failedOutcomeOf = (result: Extract<PrepareResult, { ok: false }>): WorkspaceGateOutcome => ({
+  state: 'failed',
+  message: `the workspace failed to prepare: ${result.reason}`,
+  ...(result.wakeFailure === undefined ? {} : { wakeFailure: result.wakeFailure }),
 })
 
 type Raced = PrepareResult | typeof ABORTED
@@ -49,6 +61,7 @@ export class WorkspaceGate {
   private waiting = 0
   private holds: Promise<void> = Promise.resolve()
   private checks: Promise<PrepareResult> = Promise.resolve(PREPARED)
+  wakeRow: Promise<WakeWaitResult> | undefined
 
   get blocked(): boolean {
     return this.waiting > 0
@@ -65,6 +78,7 @@ export class WorkspaceGate {
   arm(attempt: Promise<PrepareResult>): void {
     this.attempt = attempt
     this.phase = 'pending'
+    this.wakeRow = undefined
     void attempt.then(
       (outcome) => {
         this.phase = outcome.ok ? 'prepared' : 'failed'
@@ -92,14 +106,10 @@ export class WorkspaceGate {
     try {
       const outcome = await raceAbort({ attempt: this.attempt, signal })
       if (outcome === ABORTED) return { state: 'aborted' }
-      if (!outcome.ok) {
-        return { state: 'failed', message: `the workspace failed to prepare: ${outcome.reason}` }
-      }
+      if (!outcome.ok) return failedOutcomeOf(outcome)
       const held = await raceAbort({ attempt: this.holds.then(() => this.checks), signal })
       if (held === ABORTED) return { state: 'aborted' }
-      if (!held.ok) {
-        return { state: 'failed', message: `the workspace failed to prepare: ${held.reason}` }
-      }
+      if (!held.ok) return failedOutcomeOf(held)
       return { state: 'prepared' }
     } finally {
       this.waiting -= 1

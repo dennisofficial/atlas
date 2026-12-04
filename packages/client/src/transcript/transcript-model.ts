@@ -2,6 +2,8 @@ import type {
   Attachment,
   ConsumedCommand,
   EOomScope,
+  ESandboxWakeFailure,
+  ESandboxWakeStage,
   ESandboxWakeState,
   ETldrStatus,
 } from '@dltech/atlas-core'
@@ -249,9 +251,13 @@ export type SandboxWakeEntry = {
   state: ESandboxWakeState
   provider: string
   startedAt: string
+  stage: ESandboxWakeStage
+  sleptForMs: number | undefined
   durationMs: number | undefined
   reason: string | undefined
   report: string | undefined
+  failure: ESandboxWakeFailure | undefined
+  sandboxReason: string | undefined
 }
 
 export type RotatedEntry = {

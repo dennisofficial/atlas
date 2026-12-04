@@ -12,6 +12,7 @@ import {
 import { EPreparePhase, logFieldsOf } from '@dltech/atlas-observability'
 import { setupOutputCallId } from '@dltech/atlas-protocol'
 
+import { sandboxWakeFailureOf } from '../calls/errors'
 import { appendAttemptStarted, appendSetupStep } from './prepare-attempt'
 import type { HeldSessionDeps } from './held-session-deps'
 import {
@@ -175,7 +176,12 @@ export class HeldPrepare {
         message: `preparing ${deps.sessionId} threw`,
         ...logFieldsOf({ error }),
       })
-      return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+      const wakeFailure = sandboxWakeFailureOf(error)
+      return {
+        ok: false,
+        reason: error instanceof Error ? error.message : String(error),
+        ...(wakeFailure === undefined ? {} : { wakeFailure }),
+      }
     })
     if (result.ok) this.span?.work(result.timings)
     try {

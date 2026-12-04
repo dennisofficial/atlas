@@ -13,7 +13,12 @@ import {
   sleepAgent37Instance,
   type Agent37RunningReport,
 } from '../agent37-lifecycle'
-import type { Agent37Health, Agent37Logs, Agent37Status } from '../agent37-types'
+import type {
+  Agent37Health,
+  Agent37Logs,
+  Agent37Status,
+  Agent37StatusReason,
+} from '../agent37-types'
 
 const HEALTHY: Agent37Health = {
   running: true,
@@ -273,6 +278,75 @@ describe('readyAgent37Instance', () => {
     })
 
     expect(reports[0]?.sleptForMs).toBeUndefined()
+  })
+
+  it('fails an asleep instance Agent37 stamped with a fresh reason, without calling start', async () => {
+    const stampedAt = 1_796_236_934
+    const reason: Agent37StatusReason = {
+      code: 'timeout',
+      operation: 'start',
+      message: 'The operation timed out',
+      at: stampedAt,
+    }
+    const { get } = statusesOf(['sleeping'])
+    const { client, started } = clientOf({
+      get: async (args) => ({ ...(await get(args)), status_reason: reason }),
+    })
+
+    const waking = readyAgent37Instance({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      wakeStartedAtMs: stampedAt * 1000 - 1_000,
+    })
+
+    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox (timeout on start)')
+    expect(started).toEqual([])
+  })
+
+  it('starts an asleep instance whose status reason predates the wake', async () => {
+    const stampedAt = 1_796_236_934
+    const reason: Agent37StatusReason = { code: 'timeout', operation: 'start', at: stampedAt }
+    const { get } = statusesOf(['sleeping', 'running'])
+    let reads = 0
+    const { client, started } = clientOf({
+      get: async (args) => {
+        reads += 1
+        return { ...(await get(args)), ...(reads === 1 ? { status_reason: reason } : {}) }
+      },
+    })
+
+    expect(
+      await readyAgent37Instance({
+        client,
+        id: 'inst-1',
+        pollMs: 1,
+        wakeStartedAtMs: stampedAt * 1000 + 60_000,
+      }),
+    ).toBe(EPodStart.Woke)
+    expect(started).toEqual(['inst-1'])
+  })
+
+  it('fails a start that is still in flight as soon as a read shows waking with a reason', async () => {
+    const reason: Agent37StatusReason = {
+      code: 'timeout',
+      operation: 'start',
+      message: 'The operation timed out',
+      at: 1_796_236_934,
+    }
+    const { get } = statusesOf(['sleeping', 'waking'])
+    let reads = 0
+    const { client } = clientOf({
+      get: async (args) => {
+        reads += 1
+        return { ...(await get(args)), ...(reads >= 2 ? { status_reason: reason } : {}) }
+      },
+    })
+    const starting: Agent37Client = { ...client, start: () => new Promise(() => undefined) }
+
+    const waking = readyAgent37Instance({ client: starting, id: 'inst-1', pollMs: 1 })
+
+    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox (timeout on start)')
   })
 
   it('repairs a wedged running instance instead of probing it', async () => {

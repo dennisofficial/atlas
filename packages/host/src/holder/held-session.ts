@@ -1,10 +1,4 @@
-import {
-  crashLooped,
-  EHeldOutcome,
-  type HeldOutcome,
-  type Lease,
-  type ThreadId,
-} from '@dltech/atlas-core'
+import { crashLooped, type HeldOutcome, type Lease, type ThreadId } from '@dltech/atlas-core'
 import { PauseSignal } from '@dltech/atlas-agent'
 
 import { FencedSettlement } from './fenced-settlement'
@@ -26,6 +20,7 @@ import { cleanupHeld, teardownOf } from './held-cleanup'
 import type { HeldObservation } from './held-observation'
 import { HeldActions } from './held-actions'
 import { HeldStartHold } from './held-start-hold'
+import { heldSessionWiringOf } from './held-session-wiring'
 import { wireHeldRun } from './held-wiring'
 import { HeldDrain, abortCallsWaitingOnTheWorkspace } from './held-drain'
 import { reconcileResizeGate } from './held-resize'
@@ -39,6 +34,7 @@ export class HeldSession {
   readonly sessionId: string
   private readonly deps: HeldSessionDeps
   private readonly lifetimeAbort = new AbortController()
+  private readonly wakeAbort = new AbortController()
   private readonly pause = new PauseSignal()
   private readonly turns: HeldTurns
   private readonly prepare: HeldPrepare
@@ -66,90 +62,29 @@ export class HeldSession {
   constructor(deps: HeldSessionDeps) {
     this.deps = deps
     this.sessionId = deps.sessionId
-    this.turns = new HeldTurns(deps)
-    this.seed = new ContextSeedGate({
+    const wiring = heldSessionWiringOf({
       deps,
-      runtime: () => this.runtime,
-      record: () => this.record,
-    })
-    this.rotation = new HeldRotation({
-      record: () => this.record,
-      runtime: () => this.runtime,
-      ids: deps.ids,
-      runningAgents: () => this.crew?.runningAgents() ?? [],
-      turnRunning: () => this.turns.turnRunning,
-      draining: () => this.draining,
-      log: deps.log,
-    })
-    this.turns.onTurnStart = () => void this.observation?.turnStarted()
-    this.turns.onTurnEnd = async () => {
-      void this.observation?.turnEnded()
-      await this.rotation.maybeAutoRotate()
-      this.reconciler?.request()
-    }
-    this.prepare = new HeldPrepare({
-      deps,
-      seed: this.seed,
-      abandoned: () => this.draining || this.ending.outcome !== undefined,
-      onSettled: ({ failed }) => {
-        if (failed && !this.prepare.resumed) this.ending.finish(EHeldOutcome.Idle)
-        else this.reconciler?.request()
-      },
-      onSetupEnded: () => {
-        this.reconciler?.request()
-      },
-    })
-    this.fenced = new FencedSettlement(deps)
-    this.ending = new HeldEnding({
       sessionId: this.sessionId,
-      deps,
       lifetimeAbort: this.lifetimeAbort,
-      turns: this.turns,
-      isDraining: () => this.draining,
-      childrenHandoff: () => this.crew?.handoffAll(),
-      branches: () => this.observation?.observer,
-      record: () => this.record,
-      runtime: () => this.runtime,
-      reconciler: () => this.reconciler,
-      beforeRelease: () => this.observation?.observeBeforeRelease() ?? Promise.resolve(),
-    })
-    this.hold = new HeldStartHold({
-      deps,
-      epoch: () => this.ending.epoch,
-      interrupt: () => this.actions.interrupt(),
-      request: () => this.reconciler?.request(),
-    })
-    this.actions = new HeldActions({
-      deps,
-      turns: this.turns,
-      prepare: this.prepare,
-      seed: this.seed,
-      ending: this.ending,
+      wakeAbort: this.wakeAbort,
       pause: this.pause,
       draining: () => this.draining,
       runtime: () => this.runtime,
       record: () => this.record,
       observation: () => this.observation,
-      childrenRunning: () => this.crew?.runningCount() ?? 0,
-      runningAgents: () => this.crew?.runningAgents().map((agent) => agent.agentId) ?? [],
-      rotationPending: () => this.rotation.hasPending(),
-      holdUntil: () => this.hold.current(),
-      clearHold: () => this.hold.clear(),
+      crew: () => this.crew,
+      reconciler: () => this.reconciler,
       takeOverFirstStep: (first) => this.takeOver?.firstStep(first),
-      request: () => this.reconciler?.request(),
     })
-    this.drain = new HeldDrain({
-      deps,
-      sessionId: this.sessionId,
-      pause: this.pause,
-      turns: this.turns,
-      ending: this.ending,
-      record: () => this.record,
-      childrenPause: () => this.crew?.pauseAll(),
-      childrenRunning: () => this.crew?.runningCount() ?? 0,
-      pendingHandoff: () => this.runtime?.remoteCalls.handoff(),
-      trace: () => this.runtime?.trace,
-    })
+    this.turns = wiring.turns
+    this.prepare = wiring.prepare
+    this.seed = wiring.seed
+    this.actions = wiring.actions
+    this.drain = wiring.drain
+    this.rotation = wiring.rotation
+    this.fenced = wiring.fenced
+    this.ending = wiring.ending
+    this.hold = wiring.hold
   }
 
   notifyWake(): void {
@@ -171,7 +106,11 @@ export class HeldSession {
     this.observation?.drain()
     this.pause.pause()
     this.record?.markDraining()
-    abortCallsWaitingOnTheWorkspace({ turns: this.turns, runtime: this.runtime })
+    abortCallsWaitingOnTheWorkspace({
+      turns: this.turns,
+      runtime: this.runtime,
+      abandonWake: this.wakeAbort,
+    })
     this.reconciler?.request()
   }
 
@@ -198,6 +137,7 @@ export class HeldSession {
       if (this.ending.outcome === undefined) await this.ending.settleFault({ ...args, error })
     }
     this.hold.clearTimer()
+    this.wakeAbort.abort()
     return cleanupHeld({
       deps: this.deps,
       trace: this.runtime?.trace,

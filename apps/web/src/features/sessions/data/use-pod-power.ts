@@ -32,6 +32,9 @@ const sleepRequest = (input: SessionSleepPodInput): Promise<SessionSleepPodOutpu
 const wakeRequest = (input: SessionWakeInput): Promise<SessionWakeOutput> =>
   cloudCall(api.sessions.wakePod.mutate(input))
 
+export const requestPodWake = (sessionId: string): Promise<SessionWakeOutput> =>
+  wakeRequest({ sessionId })
+
 export type PodPower = {
   state: PodPowerState
   /** what atlas said when the pod refused to sleep, such as what is still running */

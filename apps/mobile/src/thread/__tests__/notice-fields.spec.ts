@@ -3,15 +3,28 @@ import { describe, expect, it } from 'bun:test'
 import {
   EAuthor,
   EEntryKind,
+  POD_FILES_SAFE,
+  POD_START_FAILED_TITLE,
+  POD_START_SLOW_HINT,
   type OperatorRequestEntry,
+  type PodStartFacts,
   type SandboxWakeEntry,
   type TranscriptEntry,
+  podStartFailedBodyOf,
 } from '@dltech/atlas-client/transcript'
-import { ESandboxWakeState } from '@dltech/atlas-core'
+import {
+  EPodPowerPhase,
+  ESandboxWakeFailure,
+  ESandboxWakeStage,
+  ESandboxWakeState,
+} from '@dltech/atlas-core'
 
 import { ENoticeTone, noticeFieldsOf, type NoticeFields } from '../notice-fields'
 
-const NOW = Date.parse('2026-11-30T10:00:12.000Z')
+const START_MS = Date.parse('2026-11-30T10:00:00.000Z')
+const NOW = START_MS + 12_000
+const AGENT37_REASON = 'The operation timed out before the instance was ready.'
+const NO_POD: PodStartFacts = { phase: undefined, sandboxReason: undefined }
 
 const fieldsOf = (entry: TranscriptEntry): NoticeFields | null =>
   noticeFieldsOf({ entry, now: NOW })
@@ -64,11 +77,22 @@ const wakeOf = (extra: Partial<SandboxWakeEntry> = {}): SandboxWakeEntry => ({
   state: ESandboxWakeState.Waking,
   provider: 'agent37',
   startedAt: '2026-11-30T10:00:00.000Z',
+  stage: ESandboxWakeStage.Wake,
+  sleptForMs: undefined,
   durationMs: undefined,
   reason: undefined,
   report: undefined,
+  failure: undefined,
+  sandboxReason: undefined,
   ...extra,
 })
+
+const fieldsWithPodOf = (args: {
+  entry: TranscriptEntry
+  pod: PodStartFacts
+  latest: boolean
+}): NoticeFields | null =>
+  noticeFieldsOf({ entry: args.entry, now: NOW, pod: args.pod, latest: args.latest })
 
 describe('noticeFieldsOf for a sandbox wake', () => {
   it('shows a working row while the wake runs', () => {
@@ -104,7 +128,7 @@ describe('noticeFieldsOf for a sandbox wake', () => {
       ),
     ).toEqual({
       title: 'Sandbox wake failed',
-      body: 'timed out\n\nsession s1',
+      body: 'timed out',
       tone: ENoticeTone.Failed,
       copyText: 'session s1',
     })
@@ -114,5 +138,72 @@ describe('noticeFieldsOf for a sandbox wake', () => {
     expect(
       fieldsOf(wakeOf({ text: 'Sandbox wake interrupted', state: ESandboxWakeState.Interrupted })),
     ).toMatchObject({ tone: ENoticeTone.Attention })
+  })
+
+  it('says what the panel says when Agent37 gave up, with Retry on the latest row', () => {
+    const fields = fieldsWithPodOf({
+      entry: wakeOf({ report: 'session s1' }),
+      pod: { phase: EPodPowerPhase.Failed, sandboxReason: AGENT37_REASON },
+      latest: true,
+    })
+
+    expect(podStartFailedBodyOf(AGENT37_REASON)).toContain(POD_FILES_SAFE)
+    expect(fields).toEqual({
+      title: POD_START_FAILED_TITLE,
+      body: podStartFailedBodyOf(AGENT37_REASON),
+      tone: ENoticeTone.Failed,
+      copyText: 'session s1',
+      retry: true,
+    })
+  })
+
+  it('offers Retry only on the latest failed row', () => {
+    const entry = wakeOf({ state: ESandboxWakeState.Failed, failure: ESandboxWakeFailure.Provider })
+
+    expect(fieldsWithPodOf({ entry, pod: NO_POD, latest: false })?.retry).toBeUndefined()
+    expect(fieldsWithPodOf({ entry, pod: NO_POD, latest: true })?.retry).toBe(true)
+  })
+
+  it('says it stopped waiting when the deadline fired', () => {
+    expect(
+      fieldsWithPodOf({
+        entry: wakeOf({
+          state: ESandboxWakeState.Failed,
+          failure: ESandboxWakeFailure.Deadline,
+          durationMs: 300_000,
+        }),
+        pod: NO_POD,
+        latest: true,
+      }),
+    ).toEqual({
+      title: 'Stopped waiting for the pod after 5 min 0 s',
+      body: 'Agent37 was still starting it. Send a message or press Start pod to check again.',
+      tone: ENoticeTone.Attention,
+      retry: true,
+    })
+  })
+
+  it('counts the wait and then says the start is slow', () => {
+    expect(
+      noticeFieldsOf({ entry: wakeOf(), now: START_MS + 12_000, pod: NO_POD, latest: true }),
+    ).toEqual({
+      title: 'Waking sandbox… 12 s',
+      body: '',
+      tone: ENoticeTone.Quiet,
+      working: true,
+    })
+    expect(
+      noticeFieldsOf({
+        entry: wakeOf(),
+        now: START_MS + 150_000,
+        pod: { phase: EPodPowerPhase.Starting, sandboxReason: undefined },
+        latest: true,
+      }),
+    ).toEqual({
+      title: 'Waking sandbox… 2 min 30 s',
+      body: POD_START_SLOW_HINT,
+      tone: ENoticeTone.Quiet,
+      working: true,
+    })
   })
 })

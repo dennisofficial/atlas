@@ -1,4 +1,5 @@
 import {
+  ESandboxWakeFailure,
   ESandboxWakeOutcome,
   ESandboxWakeStage,
   toEventId,
@@ -117,6 +118,20 @@ const flush = async (): Promise<void> => {
   for (let turn = 0; turn < 5; turn += 1) await Promise.resolve()
 }
 
+const failedEndOf = async (result: PrepareResult): Promise<AppendBody> => {
+  const rig = setup({ waking: true })
+  const waiting = rig.wait()
+  await flush()
+  rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
+  await flush()
+  rig.finishWake(ELastWake.Failed)
+  rig.settle(result)
+  await waiting
+  const end = rig.appended[1]
+  if (end === undefined) throw new Error('expected a wake end')
+  return end
+}
+
 describe('awaitSandboxWake', () => {
   it('records nothing when the gate is prepared', async () => {
     const rig = setup({ waking: false })
@@ -187,6 +202,7 @@ describe('awaitSandboxWake', () => {
       durationMs: WAKE_VISIBLE_AFTER_MS + 60_000,
       reason: message,
       stage: ESandboxWakeStage.Wake,
+      failure: ESandboxWakeFailure.Error,
       report: wakeReportOf({
         stage: ESandboxWakeStage.Wake,
         sessionId: 'session-1',
@@ -222,6 +238,7 @@ describe('awaitSandboxWake', () => {
       durationMs: 180_000 + WAKE_VISIBLE_AFTER_MS,
       reason: message,
       stage: ESandboxWakeStage.Wake,
+      failure: ESandboxWakeFailure.Error,
       report: wakeReportOf({
         stage: ESandboxWakeStage.Wake,
         sessionId: 'session-1',
@@ -399,6 +416,53 @@ describe('awaitSandboxWake', () => {
       rig.settle({ ok: true })
       expect(await waiting).toEqual({ state: EWakeWait.Ready })
     }
+  })
+
+  it('writes one wake row for two waits on the same attempt', async () => {
+    const rig = setup({ waking: true })
+    const first = rig.wait()
+    const second = rig.wait()
+    await flush()
+    rig.clock.advance(WAKE_VISIBLE_AFTER_MS)
+    await flush()
+    rig.finishWake(ELastWake.Ok)
+    rig.settle({ ok: true })
+    expect(await first).toEqual({ state: EWakeWait.Ready })
+    expect(await second).toEqual({ state: EWakeWait.Ready })
+    expect(rig.appended.map((draft) => draft.type)).toEqual([
+      'sandbox-wake-started',
+      'sandbox-wake-ended',
+    ])
+  })
+
+  it('names Agent37 as the failing side, with the message Agent37 gave', async () => {
+    const end = await failedEndOf({
+      ok: false,
+      reason: 'agent37 never answered',
+      wakeFailure: {
+        failure: ESandboxWakeFailure.Provider,
+        sandboxReason: 'The operation timed out before the instance was ready',
+      },
+    })
+    expect(end).toMatchObject({
+      failure: ESandboxWakeFailure.Provider,
+      sandboxReason: 'The operation timed out before the instance was ready',
+    })
+  })
+
+  it('names the wake deadline', async () => {
+    const end = await failedEndOf({
+      ok: false,
+      reason: 'the sandbox did not finish waking within 5 minutes',
+      wakeFailure: { failure: ESandboxWakeFailure.Deadline },
+    })
+    expect(end).toMatchObject({ failure: ESandboxWakeFailure.Deadline })
+    expect('sandboxReason' in end).toBe(false)
+  })
+
+  it('falls back to a plain error for a failure that names no side', async () => {
+    const end = await failedEndOf({ ok: false, reason: 'the clone failed' })
+    expect(end).toMatchObject({ failure: ESandboxWakeFailure.Error })
   })
 
   it('writes the report one fact per line', () => {

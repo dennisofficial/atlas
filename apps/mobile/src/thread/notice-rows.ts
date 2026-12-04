@@ -1,5 +1,9 @@
 import { type Attachment } from '@dltech/atlas-core'
-import { EEntryKind, type TranscriptEntry } from '@dltech/atlas-client/transcript'
+import {
+  EEntryKind,
+  type PodStartFacts,
+  type TranscriptEntry,
+} from '@dltech/atlas-client/transcript'
 
 import { type NoticeFields, noticeFieldsOf } from './notice-fields'
 import { ERowKind, type NoticeRow } from './row-types'
@@ -26,6 +30,7 @@ const noticeOf = (args: {
   tone: args.fields.tone,
   ...(args.fields.working === undefined ? {} : { working: true as const }),
   ...(args.fields.copyText === undefined ? {} : { copyText: args.fields.copyText }),
+  ...(args.fields.retry === undefined ? {} : { retry: true as const }),
   ...(args.attachments === undefined ? {} : { attachments: args.attachments }),
   ...(args.fields.files === undefined ? {} : { files: args.fields.files }),
 })
@@ -34,8 +39,15 @@ export const noticeRowOf = (args: {
   entry: TranscriptEntry
   now: number
   at: string | undefined
+  pod?: PodStartFacts | undefined
+  latest?: boolean | undefined
 }): NoticeRow | null => {
-  const fields = noticeFieldsOf({ entry: args.entry, now: args.now })
+  const fields = noticeFieldsOf({
+    entry: args.entry,
+    now: args.now,
+    ...(args.pod === undefined ? {} : { pod: args.pod }),
+    latest: args.latest === true,
+  })
   const { attachments } = reportAttachmentsOf(args.entry)
   if (fields === null) return null
   if (isBlank(fields) && attachments === undefined) return null

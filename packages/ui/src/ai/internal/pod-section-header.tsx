@@ -18,8 +18,6 @@ const STATE_TEXT: Record<EPodState, string> = {
   [EPodState.Unknown]: 'Unknown',
 }
 
-export const POD_START_FAILED_TITLE = "Agent37 couldn't start this pod"
-
 function wakingOf(state: EPodState): boolean {
   return state === EPodState.Starting || state === EPodState.Resuming
 }
@@ -30,18 +28,20 @@ function stateTextOf({
   stopping,
   resizing,
   waiting,
+  failedTitle,
 }: {
   state: EPodState
   starting: boolean
   stopping: boolean
   resizing: boolean
   waiting: boolean
+  failedTitle: string | undefined
 }): string {
   if (waiting) return 'Waiting for idle…'
   if (resizing) return 'Resizing…'
   if (stopping) return 'Stopping…'
   if (starting) return 'Starting…'
-  if (state === EPodState.Failed) return POD_START_FAILED_TITLE
+  if (state === EPodState.Failed) return failedTitle ?? STATE_TEXT[state]
   return STATE_TEXT[state]
 }
 
@@ -73,6 +73,7 @@ export interface PodSectionHeaderProps {
   stopping?: boolean | undefined
   resizing?: boolean | undefined
   waiting?: boolean | undefined
+  failedTitle?: string | undefined
   sizeControl?: ReactNode
   onStart?: (() => void) | undefined
   onStop?: (() => void) | undefined
@@ -84,6 +85,7 @@ export function PodSectionHeader({
   stopping = false,
   resizing = false,
   waiting = false,
+  failedTitle,
   sizeControl,
   onStart,
   onStop,
@@ -133,7 +135,7 @@ export function PodSectionHeader({
               : 'truncate text-[13px] leading-4'
           }
         >
-          {stateTextOf({ state, starting, stopping, resizing, waiting })}
+          {stateTextOf({ state, starting, stopping, resizing, waiting, failedTitle })}
         </span>
       </span>
       {sizeControl}

@@ -22,6 +22,8 @@ const wake = (overrides: Partial<SandboxWake>): SandboxWake => ({
   durationMs: undefined,
   reason: undefined,
   report: undefined,
+  failure: undefined,
+  sandboxReason: undefined,
   sleptForMs: undefined,
   ...overrides,
 })
