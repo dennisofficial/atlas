@@ -1,6 +1,6 @@
 import type { ImagePart, ModelPart, TextPart } from '@dltech/atlas-core'
 
-import { readableTextOf } from './readable'
+import { MAX_FILE_LINE_CHARACTERS, readableTextOf, wrappedLinesOf } from './readable'
 import { asRecord, type McpCallResult } from './types'
 
 export const MAX_MODEL_TEXT_CHARACTERS = 30_000
@@ -68,7 +68,7 @@ export const renderCall = (result: McpCallResult): RenderedResult =>
 
 export const isOverLimit = (text: string): boolean => text.length > MAX_MODEL_TEXT_CHARACTERS
 
-export const fileTextOf = (result: McpCallResult): string => {
+const unwrappedFileTextOf = (result: McpCallResult): string => {
   if (result.structuredContent !== undefined) return readableTextOf(result.structuredContent)
   if (!Array.isArray(result.content)) return readableTextOf(result.content)
   return result.content
@@ -78,10 +78,13 @@ export const fileTextOf = (result: McpCallResult): string => {
     .join('\n\n')
 }
 
+export const fileTextOf = (result: McpCallResult): string =>
+  wrappedLinesOf(unwrappedFileTextOf(result))
+
 const noteOf = (args: { total: number; saved: SavedResult }): string => {
   const head = `[Only the first ${MAX_MODEL_TEXT_CHARACTERS} of ${args.total} characters are shown.`
   if (!args.saved.ok) return `${head} The full result could not be saved: ${args.saved.reason}]`
-  return `${head} The full result is saved at ${args.saved.path}, with long text fields written out line by line. Use read or grep on that path for anything you do not see here.]`
+  return `${head} The full result is saved at ${args.saved.path}, with long text fields written out line by line and lines over ${MAX_FILE_LINE_CHARACTERS} characters wrapped at a space. Use read or grep on that path for anything you do not see here.]`
 }
 
 export const previewOf = (args: { text: string; saved: SavedResult }): string =>
