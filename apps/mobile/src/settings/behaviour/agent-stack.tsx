@@ -4,7 +4,7 @@ import {
   ROUTINE_TIMEZONE_KEY,
   agentSettingsChanges,
   agentSettingsFrom,
-  fieldChanges,
+  diffChanges,
   fieldValuesFrom,
   routineSettingsFrom,
 } from '@dltech/atlas-client/settings'
@@ -32,7 +32,7 @@ export const AgentStack = () => {
     void save(agentSettingsChanges({ saved: agent, draft: { ...agent, imageModel } }))
   }
   const handleField = (args: { key: string; next: SettingScalar }) => {
-    void save(fieldChanges({ saved: fields, draft: { ...fields, [args.key]: args.next } }))
+    void save(diffChanges({ saved: fields, draft: { ...fields, [args.key]: args.next } }))
   }
   const handleZone = (timezone: string) => save({ [ROUTINE_TIMEZONE_KEY]: timezone })
 

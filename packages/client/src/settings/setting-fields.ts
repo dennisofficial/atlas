@@ -1,6 +1,6 @@
 import type { SettingScalar } from '@dltech/atlas-wire/web'
 
-import { diffChanges, type ISettingChanges, type ISettingValues } from './setting-values'
+import type { ISettingValues } from './setting-values'
 
 export enum ESettingFieldKind {
   Toggle = 'toggle',
@@ -49,8 +49,4 @@ export function fieldValuesFrom(args: {
       typeof stored === typeof field.fallback ? (stored ?? field.fallback) : field.fallback
   }
   return result
-}
-
-export function fieldChanges(args: { saved: IFieldValues; draft: IFieldValues }): ISettingChanges {
-  return diffChanges({ saved: args.saved, draft: args.draft })
 }

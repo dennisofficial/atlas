@@ -2,7 +2,8 @@
 
 import type { SettingChanges, SettingValues } from '@/lib/cloud-settings'
 
-import { fieldChanges, fieldValuesFrom, type SettingField } from '../data/personal/setting-fields'
+import { fieldValuesFrom, type SettingField } from '../data/personal/setting-fields'
+import { diffChanges } from '../data/personal/settings-values'
 import { usePendingSettings } from '../data/personal/use-autosave-settings'
 import type { AutosaveRun } from '../layout/use-autosave'
 import { SettingsSection } from '../settings-layout'
@@ -26,7 +27,7 @@ export function SettingFieldsEditor({
   const { value, setValue } = usePendingSettings({
     values,
     fromValues: (all) => fieldValuesFrom({ fields, values: all }),
-    toChanges: fieldChanges,
+    toChanges: diffChanges,
     save,
     run,
   })
