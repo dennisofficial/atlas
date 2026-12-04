@@ -77,7 +77,7 @@ export const createTerminalOutbound = (args: {
 
 export class TerminalHub {
   private readonly registry = new TerminalRegistry()
-  private readonly listeners = new Map<string, Set<TerminalHubListener>>()
+  private readonly listeners = new Set<TerminalHubListener>()
 
   size(): number {
     return this.registry.size()
@@ -122,21 +122,17 @@ export class TerminalHub {
     }
   }
 
-  subscribe(args: { terminalId: string; listener: TerminalHubListener }): () => void {
-    const held = this.listeners.get(args.terminalId) ?? new Set<TerminalHubListener>()
-    held.add(args.listener)
-    this.listeners.set(args.terminalId, held)
+  subscribeAll(args: { listener: TerminalHubListener }): () => void {
+    this.listeners.add(args.listener)
     return () => {
-      held.delete(args.listener)
-      if (held.size === 0) this.listeners.delete(args.terminalId)
+      this.listeners.delete(args.listener)
     }
   }
 
   fanout(event: TerminalHubEvent): void {
-    const listeners = this.listeners.get(event.terminalId)
-    if (listeners === undefined) return
+    if (this.listeners.size === 0) return
     const frame = frameOf(event)
-    for (const listener of [...listeners]) listener(frame)
+    for (const listener of [...this.listeners]) listener(frame)
   }
 
   async closeAll(): Promise<void> {

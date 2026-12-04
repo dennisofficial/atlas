@@ -93,6 +93,7 @@ export const listenTerminalSocket = (args: {
   terminals: TerminalHub
 }): TerminalSocketListener => {
   const sockets = new Set<Bun.ServerWebSocket<SocketData>>()
+  const attached = new Set<Bun.ServerWebSocket<SocketData>>()
 
   const closeSocket = (args2: {
     ws: Bun.ServerWebSocket<SocketData>
@@ -111,17 +112,14 @@ export const listenTerminalSocket = (args: {
   }): void => {
     const { ws } = args2
     const ready: TerminalSocketReadyTerminal[] = []
+    ws.data.unsubscribes.push(
+      args.terminals.subscribeAll({ listener: (frame) => ws.data.outbound.push(frame) }),
+    )
     for (const cursor of args2.cursors) {
       if (!args.terminals.has(cursor.terminalId)) {
         ws.data.outbound.push({ t: 'lost', terminalId: cursor.terminalId })
         continue
       }
-      ws.data.unsubscribes.push(
-        args.terminals.subscribe({
-          terminalId: cursor.terminalId,
-          listener: (frame) => ws.data.outbound.push(frame),
-        }),
-      )
       const scrollback = args.terminals.scrollbackOf(cursor.terminalId)
       const { offset, bytes } = scrollback.slice({ from: cursor.offset })
       ws.data.outbound.push({
@@ -201,12 +199,6 @@ export const listenTerminalSocket = (args: {
       open(ws) {
         ws.data.socket.current = ws
         sockets.add(ws)
-        if (sockets.size > MAX_OPEN_SOCKETS) {
-          const oldest = sockets.values().next().value
-          if (oldest !== undefined) {
-            closeSocket({ ws: oldest, code: TERMINAL_SOCKET_CLOSE.replaced, reason: 'replaced' })
-          }
-        }
         ws.data.attachTimer = setTimeout(() => {
           if (!ws.data.attached) {
             closeSocket({ ws, code: TERMINAL_SOCKET_CLOSE.unauthorized, reason: 'unauthorized' })
@@ -243,6 +235,13 @@ export const listenTerminalSocket = (args: {
           ws.data.attachTimer = null
         }
         ws.data.attached = true
+        attached.add(ws)
+        if (attached.size > MAX_OPEN_SOCKETS) {
+          const oldest = attached.values().next().value
+          if (oldest !== undefined) {
+            closeSocket({ ws: oldest, code: TERMINAL_SOCKET_CLOSE.replaced, reason: 'replaced' })
+          }
+        }
         attach({ ws, cursors: frame.cursors, sessionId: claims.sessionId })
       },
       close(ws) {
@@ -251,6 +250,7 @@ export const listenTerminalSocket = (args: {
           ws.data.attachTimer = null
         }
         for (const unsubscribe of ws.data.unsubscribes.splice(0)) unsubscribe()
+        attached.delete(ws)
         sockets.delete(ws)
       },
     },

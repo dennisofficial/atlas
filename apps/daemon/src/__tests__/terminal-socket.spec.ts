@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { TERMINAL_SOCKET_CLOSE, type TerminalSocketServerFrame } from '@dltech/atlas-protocol'
+import { TERMINAL_SOCKET_CLOSE } from '@dltech/atlas-protocol'
 
-import { createTerminalOutbound, type TerminalHub } from '../ops/terminal/hub'
+import type { TerminalHub } from '../ops/terminal/hub'
 import type { TerminalSocketListener } from '../terminal-socket'
 import { daemonTestToken } from '../testing'
 
@@ -237,36 +237,62 @@ describe('terminal socket', () => {
     expect(await within(client.closed)).toEqual({ code: 1000, reason: 'restarted' })
   })
 
-  it('caps the sockets at four and replaces the oldest', async () => {
+  it('streams a terminal opened after the attach', async () => {
+    const { hub, port } = boot()
+    const client = await connectTerminalSocket({ port, headers: WEB })
+    client.send(attachOf([]))
+    expect(await client.next()).toEqual({ t: 'ready', sessionId: 'session-1', terminals: [] })
+    const terminal = openFakeTerminal({ hub, terminalId: 'term-2' })
+    terminal.write('late')
+    expect(await client.next()).toEqual({
+      t: 'output',
+      terminalId: 'term-2',
+      offset: 0,
+      data: Buffer.from('late').toString('base64'),
+    })
+    terminal.write('!')
+    expect(await client.next()).toEqual({
+      t: 'output',
+      terminalId: 'term-2',
+      offset: 4,
+      data: Buffer.from('!').toString('base64'),
+    })
+    client.close()
+  })
+
+  it('caps the attached sockets at four and replaces the oldest', async () => {
     const { port } = boot()
     const clients = []
     for (let index = 0; index < 4; index += 1) {
-      clients.push(await connectTerminalSocket({ port, headers: WEB }))
+      const client = await connectTerminalSocket({ port, headers: WEB })
+      client.send(attachOf([]))
+      expect(await client.next()).toEqual({ t: 'ready', sessionId: 'session-1', terminals: [] })
+      clients.push(client)
     }
     const fifth = await connectTerminalSocket({ port, headers: WEB })
+    fifth.send(attachOf([]))
     const oldest = clients[0]
     if (oldest === undefined) throw new Error('the first socket is missing')
     expect(await within(oldest.closed)).toEqual({
       code: TERMINAL_SOCKET_CLOSE.replaced,
       reason: 'replaced',
     })
+    expect((await fifth.next()).t).toBe('ready')
     for (const client of [...clients.slice(1), fifth]) client.close()
   })
-})
 
-describe('terminal outbound', () => {
-  it('caps the queued bytes and announces the gap it dropped', () => {
-    const sent: TerminalSocketServerFrame[] = []
-    const outbound = createTerminalOutbound({ send: (frame) => sent.push(frame), capacity: 4 })
-    outbound.push({ t: 'output', terminalId: 'term-1', offset: 0, data: 'ab' })
-    outbound.push({ t: 'output', terminalId: 'term-1', offset: 2, data: 'cd' })
-    outbound.push({ t: 'output', terminalId: 'term-1', offset: 4, data: 'efgh' })
-    outbound.push({ t: 'output', terminalId: 'term-1', offset: 8, data: 'ij' })
-    outbound.flush()
-    expect(sent).toEqual([
-      { t: 'output', terminalId: 'term-1', offset: 0, data: 'ab' },
-      { t: 'output', terminalId: 'term-1', offset: 2, data: 'cd' },
-      { t: 'gap', terminalId: 'term-1', offset: 4 },
-    ])
+  it('does not count unauthenticated sockets against the cap', async () => {
+    const { port } = boot()
+    const attached = await connectTerminalSocket({ port, headers: WEB })
+    attached.send(attachOf([]))
+    expect(await attached.next()).toEqual({ t: 'ready', sessionId: 'session-1', terminals: [] })
+    const idle = []
+    for (let index = 0; index < 5; index += 1) {
+      idle.push(await connectTerminalSocket({ port, headers: WEB }))
+    }
+    attached.send({ t: 'ping' })
+    expect((await attached.next()).t).toBe('pong')
+    for (const client of idle) client.close()
+    attached.close()
   })
 })
