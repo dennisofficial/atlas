@@ -35,7 +35,17 @@ export const ackRecordedDaemonResults = async (args: {
   remoteCalls: RemoteCalls
   log?: LogPort | undefined
 }): Promise<void> => {
-  await args.cache.whenLoaded()
+  try {
+    await args.cache.whenLoaded()
+  } catch (error) {
+    args.log?.error({
+      source: 'holder.record',
+      message:
+        'the record never loaded, so its daemon scopes stay unacked; the daemon prunes them at boot',
+      ...logFieldsOf({ error }),
+    })
+    return
+  }
   const events = args.cache.tail(args.cache.bookkeeping().lastUserSaidSeq())
   const dispatched = new Map<string, { runId: string; name: string }>()
   for (const event of events) {

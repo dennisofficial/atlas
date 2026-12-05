@@ -21,12 +21,16 @@ export const servicesPod: PodSlot = {
     const state = stateFor(ctx)
     ctx.onDaemonEvent((frame) => void recordServiceFrame({ ctx, state, frame }))
     void captureRecentPreviewRedial(ctx)
-    void reconcileServices({ ctx, state })
+    reconcileServices({ ctx, state }).catch((error: unknown) =>
+      ctx.log(`services: takeover reconcile failed: ${String(error)}`),
+    )
     return {}
   },
   onDaemonReady: ({ ctx }) => {
     void captureRecentPreviewRedial(ctx)
-    void resumeDeclaredServices({ ctx, state: stateFor(ctx) })
+    resumeDeclaredServices({ ctx, state: stateFor(ctx) }).catch((error: unknown) =>
+      ctx.log(`services: resuming declared services failed: ${String(error)}`),
+    )
   },
   commands: (ctx) => new Map([[service.inboxKind, serviceHandlerOf(ctx)]]),
   prompts: [new ServicesFragment()],
