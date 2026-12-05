@@ -9,15 +9,23 @@ import {
   DAEMON_PROTOCOL_HEADER,
 } from '@dltech/atlas-protocol'
 
+import type { DeadlineHold } from '../wake-deadline'
 import type { Agent37Client } from './agent37-client'
-import { AGENT37_POLL_MS, agent37StatusLogOf, pollPause } from './agent37-poll'
+import {
+  AGENT37_NO_DEADLINE_MS,
+  AGENT37_POLL_MS,
+  agent37PollReadOf,
+  agent37StatusLogOf,
+  pollPause,
+  TRANSIENT_STATUSES,
+} from './agent37-poll'
 import type { Agent37Instance } from './agent37-types'
 
 const DEFAULT_LISTEN_BUDGET_MS = 3 * 60_000
 const LISTEN_POLL_MS = 1_000
-export const AGENT37_READY_BUDGET_MS = 2 * 60_000
 const DEFAULT_REPAIR_AFTER_MS = 30_000
 const RESTART_ACCEPTED = new Set([202, 409])
+const ENDED_STATUSES: ReadonlySet<string> = new Set(['stopped', 'failed', 'deleting', 'deleted'])
 
 export type Agent37DaemonBundle = { path: string }
 
@@ -98,9 +106,10 @@ export const waitForAgent37Instance = async (args: {
   pollMs?: number | undefined
   signal?: AbortSignal | undefined
   givenUp?: ((args: { instance: Agent37Instance; waitedMs: number }) => Error | null) | undefined
+  hold?: DeadlineHold | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<Agent37Instance> => {
-  const budgetMs = args.budgetMs ?? AGENT37_READY_BUDGET_MS
+  const budgetMs = args.budgetMs ?? AGENT37_NO_DEADLINE_MS
   const pollMs = args.pollMs ?? AGENT37_POLL_MS
   const watchingAt = Date.now()
   const deadline = watchingAt + budgetMs
@@ -111,7 +120,16 @@ export const waitForAgent37Instance = async (args: {
   let status = 'unknown'
   for (;;) {
     args.signal?.throwIfAborted()
-    const instance = await args.client.get({ id: args.instanceId, retryUntil: args.signal })
+    const instance = await agent37PollReadOf({
+      read: () => args.client.get({ id: args.instanceId, retryUntil: args.signal }),
+      instanceId: args.instanceId,
+      signal: args.signal,
+      log: args.log,
+    })
+    if (instance === null) {
+      await pollPause({ ms: pollMs, signal: args.signal })
+      continue
+    }
     status = instance.status
     if (status === 'running') {
       statusNote(status)
@@ -119,10 +137,18 @@ export const waitForAgent37Instance = async (args: {
     }
     const givenUp = args.givenUp?.({ instance, waitedMs: Date.now() - watchingAt }) ?? null
     if (givenUp !== null) throw givenUp
-    if (status === 'stopped') break
+    if (ENDED_STATUSES.has(status)) {
+      throw new Error(`agent37 instance ${args.instanceId} ended; last status "${status}"`)
+    }
+    if (!TRANSIENT_STATUSES.has(status)) {
+      throw new Error(
+        `agent37 instance ${args.instanceId} did not reach a running status; last status "${status}"`,
+      )
+    }
     if (Date.now() >= deadline) break
     statusNote(status)
-    await pollPause({ ms: pollMs, signal: args.signal })
+    const pausing = pollPause({ ms: pollMs, signal: args.signal })
+    await (args.hold === undefined ? pausing : args.hold(pausing))
   }
   throw new Error(
     `agent37 instance ${args.instanceId} did not reach a running status within ${Math.floor(

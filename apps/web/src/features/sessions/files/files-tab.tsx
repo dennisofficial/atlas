@@ -15,6 +15,7 @@ import { ESessionFileKind } from '../panel/context-viewer-state'
 import { EPaneOpen, checkoutPathOf, contextPathOf } from '../panel/pane-open'
 import { useSessionPaneValue } from '../panel/pane-value'
 import { PodDisconnected } from '../panel/pod-disconnected'
+import { usePodWakingLine } from '../panel/use-pod-waking-line'
 import { PodNotReady } from '../panel/pod-not-ready'
 import { useReadyDeadline } from '../data/use-ready-deadline'
 import { FilesBody, Loading, Notice } from './files-body'
@@ -57,6 +58,7 @@ export function FilesTab(
     live: ready,
     wake: () => requestWake(sessionId).then(() => undefined),
   })
+  const wakingLine = usePodWakingLine()
   const { stalled: readyStalled, restart: restartReady } = useReadyDeadline({
     waiting: attached && !ready,
     deadlineMs: props.readyDeadlineMs,
@@ -115,7 +117,15 @@ export function FilesTab(
   }
 
   if (!attached)
-    return <PodDisconnected tab="Files" state={state} message={wakeMessage} onWake={wakePod} />
+    return (
+      <PodDisconnected
+        tab="Files"
+        state={state}
+        message={wakeMessage}
+        wakingLine={wakingLine}
+        onWake={wakePod}
+      />
+    )
   if (!ready && readyStalled) return <PodNotReady tab="Files" onRetry={handleRetryReady} />
   if (!ready) return <Loading waking />
   if (changes.status === 'loading') return <Loading waking={false} />

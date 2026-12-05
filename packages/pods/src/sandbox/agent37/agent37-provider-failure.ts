@@ -1,6 +1,6 @@
 import { EWakeFailure, EWakeStage, WakeFailedError, type WakeFailureReport } from '../wake-failure'
 import type { Agent37InstanceIds } from './agent37-instances'
-import type { Agent37Instance, Agent37StatusReason } from './agent37-types'
+import type { Agent37Instance, Agent37Status, Agent37StatusReason } from './agent37-types'
 
 // https://www.agent37.com/docs/agents-api/instances/object.md — `status_reason` is the most recent
 // lifecycle failure and lingers after Agent37 has moved on, so it names a failed start only when
@@ -78,9 +78,17 @@ export const agent37WakeFailureOf = (args: {
       lastCode: reason.code,
       error: message,
       sandboxReason: agent37FailedNoteOf(reason),
+      sandboxStatus: args.instance.status,
       ...(args.readStartedAt === undefined ? {} : { readStartedAt: args.readStartedAt }),
     },
   })
+}
+
+const SEEDED_STATUS_OF: Readonly<Record<string, Agent37Status>> = {
+  failed: 'failed',
+  error: 'failed',
+  sleeping: 'sleeping',
+  stopped: 'stopped',
 }
 
 export const seedFailedStartOf = async (args: {
@@ -90,9 +98,14 @@ export const seedFailedStartOf = async (args: {
 }): Promise<void> => {
   const reason = args.report.sandboxReason
   if (reason === undefined) return
+  const status =
+    args.report.sandboxStatus === undefined
+      ? undefined
+      : SEEDED_STATUS_OF[args.report.sandboxStatus]
+  if (status === undefined) return
   await args.instances.seedStatus({
     podSessionId: args.podSessionId,
-    status: 'sleeping',
+    status,
     at: args.report.readStartedAt ?? new Date().toISOString(),
     reason,
   })

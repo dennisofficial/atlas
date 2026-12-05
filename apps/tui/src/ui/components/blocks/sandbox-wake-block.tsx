@@ -20,7 +20,11 @@ const NARROWEST_BAND = 24
 
 const TICK_MS = 1_000
 
-const NO_POD: PodStartFacts = { phase: undefined, sandboxReason: undefined }
+const NO_POD: PodStartFacts = {
+  phase: undefined,
+  sandboxReason: undefined,
+  agent37Status: undefined,
+}
 
 const failedByProviderOf = (pod: PodStartFacts): boolean =>
   pod.phase === EPodPowerPhase.Failed && pod.sandboxReason !== undefined
@@ -53,7 +57,7 @@ export function SandboxWakeBlock(props: {
           <SpinnerGlyph fg={theme.warn} /> <span fg={theme.meta}>{row.title}</span>
         </text>
         {row.body === '' ? null : (
-          <text wrapMode="none" width={Math.max(NARROWEST_BAND, props.width - TRANSCRIPT_INSET)}>
+          <text wrapMode="word" width={Math.max(NARROWEST_BAND, props.width - TRANSCRIPT_INSET)}>
             <span fg={theme.hint}>{row.body}</span>
           </text>
         )}

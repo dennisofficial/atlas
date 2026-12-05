@@ -4,9 +4,9 @@ import {
   ESandboxWakeState,
   type SandboxWake,
 } from '@dltech/atlas-core'
-import type { SessionStatusOutput } from '@dltech/atlas-protocol'
+import type { ESandboxStatus, SessionStatusOutput } from '@dltech/atlas-protocol'
 
-import { wakeDurationOf, wakingLabelOf } from './sandbox-wake-entry'
+import { wakeDurationOf, wakeWaitLabelOf, wakingLabelOf } from './sandbox-wake-entry'
 import type { SandboxWakeEntry } from './transcript-model'
 
 export const POD_START_FAILED_TITLE = "Agent37 couldn't start this pod"
@@ -24,6 +24,7 @@ export const podStartFailedBodyOf = (reason: string | undefined): string =>
 export type PodStartFacts = {
   phase: EPodPowerPhase | undefined
   sandboxReason: string | undefined
+  agent37Status: ESandboxStatus | undefined
 }
 
 const nonEmptyOf = (value: string | null | undefined): string | undefined =>
@@ -34,11 +35,32 @@ export const podStartFactsOf = (
 ): PodStartFacts => ({
   phase: status?.pod?.power?.phase,
   sandboxReason: nonEmptyOf(status?.sandbox?.reason),
+  agent37Status: status?.sandbox?.status,
 })
 
 export const POD_START_SLOW_AFTER_MS = 120_000
-export const POD_START_SLOW_HINT =
-  'Agent37 is still starting the pod. This is taking longer than usual.'
+export const POD_START_SLOW_NOTE = 'This is taking longer than usual.'
+const FALLBACK_AGENT37_STATUS = 'starting'
+
+export const podStartStatusLineOf = (args: {
+  pod: PodStartFacts
+  elapsedMs: number | undefined
+}): string => {
+  const { pod, elapsedMs } = args
+  const status = pod.agent37Status ?? FALLBACK_AGENT37_STATUS
+  const wait = elapsedMs === undefined ? '' : wakeWaitLabelOf(elapsedMs)
+  const forPart = wait === '' ? '' : ` for ${wait}`
+  const parts = [`Agent37 reports the pod ${status}${forPart}.`]
+  if (elapsedMs !== undefined && elapsedMs >= POD_START_SLOW_AFTER_MS) {
+    parts.push(POD_START_SLOW_NOTE)
+  }
+  if (pod.sandboxReason !== undefined) parts.push(`Agent37 note: ${pod.sandboxReason}`)
+  return parts.join(' ')
+}
+
+export const POD_DEADLINE_NO_REASON =
+  'Agent37 reports the pod running, but Atlas could not reach it.'
+export const POD_DEADLINE_RETRY = 'Send a message or press Start pod to try again.'
 
 export enum EWakeRowAction {
   Retry = 'retry',
@@ -62,8 +84,7 @@ export type WakeRowView = {
   tone: EWakeRowTone
 }
 
-const TIMEOUT_BODY =
-  'Agent37 was still starting it. Send a message or press Start pod to check again.'
+const DEADLINE_BODY = `${POD_DEADLINE_NO_REASON} ${POD_DEADLINE_RETRY}`
 
 const retryOf = (args: { latest: boolean; pod: PodStartFacts }): EWakeRowAction | undefined =>
   args.latest &&
@@ -82,9 +103,9 @@ const rowOf = (args: {
   report: args.entry.report,
 })
 
-const slowOf = (args: { startedAt: string; now: number }): boolean => {
+const elapsedOf = (args: { startedAt: string; now: number }): number | undefined => {
   const started = Date.parse(args.startedAt)
-  return !Number.isNaN(started) && args.now - started >= POD_START_SLOW_AFTER_MS
+  return Number.isNaN(started) ? undefined : args.now - started
 }
 
 const wakingRowOf = (args: {
@@ -109,7 +130,7 @@ const wakingRowOf = (args: {
   return {
     state: ESandboxWakeState.Waking,
     title: wakingLabelOf({ label: entry.text, startedAt: entry.startedAt, now }),
-    body: slowOf({ startedAt: entry.startedAt, now }) ? POD_START_SLOW_HINT : '',
+    body: podStartStatusLineOf({ pod, elapsedMs: elapsedOf({ startedAt: entry.startedAt, now }) }),
     working: true,
     startedAt: entry.startedAt,
     action: undefined,
@@ -156,9 +177,9 @@ const failedRowOf = (args: {
         state: ESandboxWakeState.Failed,
         title:
           entry.durationMs === undefined
-            ? 'Stopped waiting for the pod'
-            : `Stopped waiting for the pod after ${wakeDurationOf(entry.durationMs)}`,
-        body: TIMEOUT_BODY,
+            ? 'Atlas stopped waiting for the pod'
+            : `Atlas stopped waiting for the pod after ${wakeDurationOf(entry.durationMs)}`,
+        body: DEADLINE_BODY,
         tone: EWakeRowTone.Attention,
         action,
       },
@@ -197,12 +218,15 @@ export const wakeRowViewOf = (args: {
   })
 }
 
+export const podStartHintShowsOf = (phase: EPodPowerPhase | undefined): boolean =>
+  phase === EPodPowerPhase.Starting || phase === EPodPowerPhase.Stopping
+
 export const podStartHintOf = (args: {
   pod: PodStartFacts
   openWake: Pick<SandboxWake, 'startedAt'> | undefined
   now: number
 }): string | undefined => {
   const { pod, openWake, now } = args
-  if (pod.phase !== EPodPowerPhase.Starting || openWake === undefined) return undefined
-  return slowOf({ startedAt: openWake.startedAt, now }) ? POD_START_SLOW_HINT : undefined
+  if (!podStartHintShowsOf(pod.phase) || openWake === undefined) return undefined
+  return podStartStatusLineOf({ pod, elapsedMs: elapsedOf({ startedAt: openWake.startedAt, now }) })
 }

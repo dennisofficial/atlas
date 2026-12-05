@@ -5,6 +5,7 @@ import {
   ESandboxWakeStage,
   ESandboxWakeState,
 } from '@dltech/atlas-core'
+import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { testRender } from '@opentui/react/test-utils'
 import { afterAll, describe, expect, test } from 'bun:test'
 import React from 'react'
@@ -40,11 +41,20 @@ const entryOf = (extra: Partial<SandboxWakeEntry>): SandboxWakeEntry => ({
 })
 
 const signalOf = (extra: Partial<PodStartSignal>): PodStartSignal => ({
-  pod: { phase: undefined, sandboxReason: undefined },
+  pod: { phase: undefined, sandboxReason: undefined, agent37Status: undefined },
   retryHint: 'press /wake to retry',
-  slowHint: undefined,
+  startLine: undefined,
   ...extra,
 })
+
+const failedSignal = (): PodStartSignal =>
+  signalOf({
+    pod: {
+      phase: EPodPowerPhase.Failed,
+      sandboxReason: 'Agent37 timed out',
+      agent37Status: ESandboxStatus.Failed,
+    },
+  })
 
 const frameOfNode = async (node: React.ReactNode): Promise<string> => {
   const setup = await testRender(node, { width: 80, height: 12 })
@@ -120,9 +130,7 @@ describe('the wake row in the TUI', () => {
     const frame = await frameOf({
       entry: entryOf({ startedAt: new Date(Date.now() - 7_000).toISOString() }),
       latest: true,
-      podStart: signalOf({
-        pod: { phase: EPodPowerPhase.Failed, sandboxReason: 'Agent37 timed out' },
-      }),
+      podStart: failedSignal(),
     })
     expect(frame).toContain("Agent37 couldn't start this pod")
     expect(frame).toContain('Agent37 timed out')
@@ -131,7 +139,7 @@ describe('the wake row in the TUI', () => {
     expect(frame).not.toContain('Waking sandbox…')
   })
 
-  test('says how long a wake waited before the deadline stopped it', async () => {
+  test('names Atlas when its own deadline stopped the wait', async () => {
     const frame = await frameOf({
       entry: entryOf({
         text: 'Sandbox wake failed',
@@ -142,9 +150,28 @@ describe('the wake row in the TUI', () => {
       latest: true,
       podStart: signalOf({}),
     })
-    expect(frame).toContain('Stopped waiting for the pod after 5 min 0 s')
-    expect(frame).toContain('Agent37 was still starting it')
+    expect(frame).toContain('Atlas stopped waiting for the pod after 5 min 0 s')
+    expect(frame).toContain('Agent37 reports the pod running')
+    expect(frame).not.toContain('still starting')
     expect(frame).toContain('press /wake to retry')
+  })
+
+  test('keeps waking past half an hour while Agent37 says waking, and shows its status', async () => {
+    const frame = await frameOf({
+      entry: entryOf({ startedAt: new Date(Date.now() - 27 * 60_000).toISOString() }),
+      latest: true,
+      podStart: signalOf({
+        pod: {
+          phase: EPodPowerPhase.Starting,
+          sandboxReason: undefined,
+          agent37Status: ESandboxStatus.Waking,
+        },
+      }),
+    })
+    expect(frame).toMatch(/Waking sandbox… 2[67] min/)
+    expect(frame).toMatch(/Agent37 reports the pod waking for 2[67] min/)
+    expect(frame).toContain('This is taking longer than')
+    expect(frame).not.toContain("couldn't start")
   })
 })
 
@@ -156,13 +183,24 @@ describe('the working line while the pod fails', () => {
         outputTokens={0}
         interrupting={false}
         verb={EWorkingVerb.Waking}
-        podStart={signalOf({
-          pod: { phase: EPodPowerPhase.Failed, sandboxReason: 'Agent37 timed out' },
-        })}
+        podStart={failedSignal()}
       />,
     )
     expect(frame).toContain("Agent37 couldn't start this pod")
     expect(frame).toContain('Agent37 timed out')
     expect(frame).not.toContain('Waking the pod for')
+  })
+
+  test('shows the Agent37 status line under the waking count', async () => {
+    const frame = await frameOfNode(
+      <WorkingLine
+        elapsedMs={10_000}
+        outputTokens={0}
+        interrupting={false}
+        verb={EWorkingVerb.Waking}
+        podStart={signalOf({ startLine: 'Agent37 reports the pod waking for 10 s.' })}
+      />,
+    )
+    expect(frame).toContain('Agent37 reports the pod waking for 10 s.')
   })
 })

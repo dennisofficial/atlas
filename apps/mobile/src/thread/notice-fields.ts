@@ -39,7 +39,11 @@ const WAKE_TONE: Record<EWakeRowTone, ENoticeTone> = {
   [EWakeRowTone.Failed]: ENoticeTone.Failed,
 }
 
-const NO_POD: PodStartFacts = { phase: undefined, sandboxReason: undefined }
+const NO_POD: PodStartFacts = {
+  phase: undefined,
+  sandboxReason: undefined,
+  agent37Status: undefined,
+}
 
 const wakeNoticeFieldsOf = (args: {
   entry: SandboxWakeEntry

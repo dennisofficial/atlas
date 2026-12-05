@@ -124,16 +124,16 @@ export function WorkingLine(props: {
         </box>
       )
     }
-    const slowHint = props.podStart?.slowHint
+    const startLine = props.podStart?.startLine
     return (
       <box flexDirection="column">
         <ShimmerLine
           label={`Waking the pod for ${formatElapsed(props.elapsedMs)}`}
           base={theme.warn}
         />
-        {slowHint === undefined ? null : (
-          <text wrapMode="none" flexShrink={0}>
-            <span fg={theme.hint}>{slowHint}</span>
+        {startLine === undefined ? null : (
+          <text wrapMode="word" flexShrink={0}>
+            <span fg={theme.hint}>{startLine}</span>
           </text>
         )}
       </box>

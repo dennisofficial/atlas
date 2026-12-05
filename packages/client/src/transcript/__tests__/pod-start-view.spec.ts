@@ -12,7 +12,6 @@ import {
   EWakeRowTone,
   POD_START_FAILED_TITLE,
   POD_START_SLOW_AFTER_MS,
-  POD_START_SLOW_HINT,
   podStartFactsOf,
   podStartFailedBodyOf,
   wakeRowViewOf,
@@ -44,9 +43,13 @@ const entry = (overrides: Partial<SandboxWakeEntry> = {}): SandboxWakeEntry => (
   ...overrides,
 })
 
-const noPod = { phase: undefined, sandboxReason: undefined }
+const noPod = { phase: undefined, sandboxReason: undefined, agent37Status: undefined }
 
-const failedPod = { phase: EPodPowerPhase.Failed, sandboxReason: AGENT37_REASON }
+const failedPod = {
+  phase: EPodPowerPhase.Failed,
+  sandboxReason: AGENT37_REASON,
+  agent37Status: ESandboxStatus.Failed,
+}
 
 describe('podStartFactsOf', () => {
   it('reads the power phase and the sandbox reason the panel reads', () => {
@@ -59,17 +62,25 @@ describe('podStartFactsOf', () => {
           reason: AGENT37_REASON,
         },
       }),
-    ).toEqual({ phase: EPodPowerPhase.Failed, sandboxReason: AGENT37_REASON })
+    ).toEqual({
+      phase: EPodPowerPhase.Failed,
+      sandboxReason: AGENT37_REASON,
+      agent37Status: ESandboxStatus.Waking,
+    })
   })
 
   it('carries no reason the provider did not give', () => {
-    expect(podStartFactsOf(undefined)).toEqual({ phase: undefined, sandboxReason: undefined })
+    expect(podStartFactsOf(undefined)).toEqual({
+      phase: undefined,
+      sandboxReason: undefined,
+      agent37Status: undefined,
+    })
     expect(
       podStartFactsOf({
         pod: { phase: 'steady' },
         sandbox: { status: ESandboxStatus.Waking, at: '2026-12-04T14:48:50.000Z', reason: '  ' },
       }),
-    ).toEqual({ phase: undefined, sandboxReason: undefined })
+    ).toEqual({ phase: undefined, sandboxReason: undefined, agent37Status: ESandboxStatus.Waking })
   })
 })
 
@@ -95,7 +106,7 @@ describe('wakeRowViewOf on an open wake', () => {
     const row = wakeRowViewOf({
       entry: entry(),
       latest: true,
-      pod: { phase: EPodPowerPhase.Failed, sandboxReason: undefined },
+      pod: { phase: EPodPowerPhase.Failed, sandboxReason: undefined, agent37Status: undefined },
       now: START_MS + 10_000,
     })
     expect(row).toMatchObject({
@@ -108,7 +119,7 @@ describe('wakeRowViewOf on an open wake', () => {
     expect(row.body).toBe('Agent37 reports the pod failed. Your files are safe.')
   })
 
-  it('counts the wait and stays quiet until the slow threshold', () => {
+  it('shows the Agent37 status and the wait, and says it is slow past the threshold', () => {
     const early = wakeRowViewOf({
       entry: entry(),
       latest: true,
@@ -118,7 +129,7 @@ describe('wakeRowViewOf on an open wake', () => {
     expect(early).toMatchObject({
       state: ESandboxWakeState.Waking,
       title: 'Waking sandbox… 12 s',
-      body: '',
+      body: 'Agent37 reports the pod starting for 12 s.',
       working: true,
       startedAt: STARTED_AT,
       tone: EWakeRowTone.Quiet,
@@ -129,7 +140,9 @@ describe('wakeRowViewOf on an open wake', () => {
       pod: noPod,
       now: START_MS + POD_START_SLOW_AFTER_MS,
     })
-    expect(late.body).toBe(POD_START_SLOW_HINT)
+    expect(late.body).toBe(
+      'Agent37 reports the pod starting for 120 s. This is taking longer than usual.',
+    )
   })
 
   it('keeps the long-sleep label with the elapsed count', () => {
@@ -147,7 +160,7 @@ describe('wakeRowViewOf on an open wake', () => {
     const row = wakeRowViewOf({
       entry: entry(),
       latest: true,
-      pod: { phase: EPodPowerPhase.Starting, sandboxReason: undefined },
+      pod: { phase: EPodPowerPhase.Starting, sandboxReason: undefined, agent37Status: undefined },
       now: START_MS + 1_000,
     })
     expect(row.state).toBe(ESandboxWakeState.Waking)
@@ -188,24 +201,38 @@ describe('wakeRowViewOf on a closed wake', () => {
     })
   })
 
-  it('reads a deadline as attention and says the host stopped waiting', () => {
+  it('reads a deadline as attention and names Atlas, not Agent37, as the one that stopped', () => {
     const row = wakeRowViewOf({
       entry: entry({
         state: ESandboxWakeState.Failed,
         failure: ESandboxWakeFailure.Deadline,
         durationMs: 300_005,
-        reason: 'the model-facing blob',
       }),
       latest: true,
-      pod: { phase: EPodPowerPhase.Unknown, sandboxReason: undefined },
+      pod: { phase: EPodPowerPhase.Unknown, sandboxReason: undefined, agent37Status: undefined },
       now: START_MS + 300_000,
     })
     expect(row).toMatchObject({
       state: ESandboxWakeState.Failed,
-      title: 'Stopped waiting for the pod after 5 min 0 s',
-      body: 'Agent37 was still starting it. Send a message or press Start pod to check again.',
+      title: 'Atlas stopped waiting for the pod after 5 min 0 s',
+      body: 'Agent37 reports the pod running, but Atlas could not reach it. Send a message or press Start pod to try again.',
       tone: EWakeRowTone.Attention,
     })
+    expect(row.body).not.toContain('still starting')
+  })
+
+  it('never shows the model-facing reason of a deadline', () => {
+    const row = wakeRowViewOf({
+      entry: entry({
+        state: ESandboxWakeState.Failed,
+        failure: ESandboxWakeFailure.Deadline,
+        reason: 'the model-facing blob',
+      }),
+      latest: false,
+      pod: noPod,
+      now: START_MS,
+    })
+    expect(row.title).toBe('Atlas stopped waiting for the pod')
     expect(row.body).not.toContain('the model-facing blob')
   })
 
@@ -259,7 +286,7 @@ describe('wakeRowViewOf on a closed wake', () => {
       wakeRowViewOf({
         entry: deadline,
         latest: args.latest,
-        pod: { phase: args.phase, sandboxReason: undefined },
+        pod: { phase: args.phase, sandboxReason: undefined, agent37Status: undefined },
         now: START_MS,
       }).action
     expect(retryWhen({ latest: true, phase: EPodPowerPhase.Unknown })).toBe(EWakeRowAction.Retry)

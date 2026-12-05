@@ -7,16 +7,20 @@ import { Spinner } from '@dltech/atlas-ui/components/spinner'
 
 import type { PodWakeState } from '../data/use-pod-wake'
 
+export const POD_WAKING_FALLBACK = 'Waking the pod…'
+export const POD_WAKE_REQUEST_FAILED = 'Could not ask Agent37 to start the pod'
+
 export function PodDisconnected(props: {
   tab: string
   state: PodWakeState
   message?: string | undefined
+  wakingLine?: string | undefined
   onWake: () => void
 }) {
   const handleWake = () => props.onWake()
   const asleep = props.state === 'asleep'
   const waking = props.state === 'waking'
-  const timeout = props.state === 'timeout'
+  const failed = props.state === 'failed'
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
       <PlugZapIcon className="text-muted-foreground" aria-hidden />
@@ -32,15 +36,18 @@ export function PodDisconnected(props: {
       {waking ? (
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           <Spinner />
-          Waking pod…
+          {props.wakingLine ?? POD_WAKING_FALLBACK}
         </span>
       ) : null}
-      {timeout ? (
-        <p className="text-xs text-muted-foreground">{props.message ?? 'Pod did not wake'}</p>
+      {failed ? (
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <p>{POD_WAKE_REQUEST_FAILED}</p>
+          {props.message === undefined ? null : <p>{props.message}</p>}
+        </div>
       ) : null}
-      {asleep || timeout ? (
+      {asleep || failed ? (
         <Button size="sm" variant="outline" onClick={handleWake}>
-          {timeout ? 'Try again' : 'Wake pod'}
+          {failed ? 'Try again' : 'Wake pod'}
         </Button>
       ) : null}
     </div>

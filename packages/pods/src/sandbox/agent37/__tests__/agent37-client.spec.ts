@@ -239,4 +239,42 @@ describe('liveAgent37Client', () => {
     await client.exec({ id: 'ab12', command: 'true' })
     expect(calls).toHaveLength(2)
   })
+
+  const htmlFetch = (answers: Array<{ status: number; text: string }>) => {
+    let calls = 0
+    const fetchImpl = (async () => {
+      const answer = answers[Math.min(calls, answers.length - 1)] ?? { status: 500, text: '' }
+      calls += 1
+      return new Response(answer.text, { status: answer.status })
+    }) as unknown as typeof fetch
+    return { fetchImpl, callsOf: () => calls }
+  }
+
+  it('throws a 401 with a non-JSON body as a refusal, not a parse error', async () => {
+    const { fetchImpl, callsOf } = htmlFetch([{ status: 401, text: '<html>Unauthorized</html>' }])
+    const client = liveAgent37Client({
+      apiKey: 'sk_live_12',
+      fetch: fetchImpl,
+      retry: { attempts: 5, delayMs: 1 },
+    })
+    const failure = await client.get({ id: 'ab12' }).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(Agent37Error)
+    expect((failure as Agent37Error).status).toBe(401)
+    expect((failure as Agent37Error).retryable).toBe(false)
+    expect(callsOf()).toBe(1)
+  })
+
+  it('retries a 503 with a non-JSON body', async () => {
+    const { fetchImpl, callsOf } = htmlFetch([
+      { status: 503, text: '<html>Service Unavailable</html>' },
+      { status: 200, text: JSON.stringify({ id: 'ab12', status: 'running', url: '' }) },
+    ])
+    const client = liveAgent37Client({
+      apiKey: 'sk_live_13',
+      fetch: fetchImpl,
+      retry: { attempts: 2, delayMs: 1 },
+    })
+    expect((await client.get({ id: 'ab12' })).status).toBe('running')
+    expect(callsOf()).toBe(2)
+  })
 })

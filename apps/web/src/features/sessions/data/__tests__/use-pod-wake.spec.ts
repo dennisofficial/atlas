@@ -13,9 +13,9 @@ describe('nextPodWakeState', () => {
     expect(nextPodWakeState({ previous: 'waking', event: 'live' })).toBe('asleep')
   })
 
-  it('times out only while waking', () => {
-    expect(nextPodWakeState({ previous: 'waking', event: 'timeout' })).toBe('timeout')
-    expect(nextPodWakeState({ previous: 'asleep', event: 'timeout' })).toBe('asleep')
+  it('fails only when the wake request itself was refused while waking', () => {
+    expect(nextPodWakeState({ previous: 'waking', event: 'refused' })).toBe('failed')
+    expect(nextPodWakeState({ previous: 'asleep', event: 'refused' })).toBe('asleep')
   })
 
   it('reports a pod held elsewhere', () => {

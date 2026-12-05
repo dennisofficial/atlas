@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, setSystemTime } from 'bun:test'
 
 import { EPodStart } from '../../sandbox-provider'
+import { EWakeFailure, WakeFailedError } from '../../wake-failure'
 import { Agent37Error, type Agent37Client } from '../agent37-client'
 import {
+  AGENT37_REPAIR_HEALTH_BUDGET_MS,
   AGENT37_WEDGED_RESTARTS,
+  agent37RepairHealthFailureOf,
   agent37SleptForMsOf,
   agent37StartOf,
   agent37WedgedOf,
@@ -109,13 +112,89 @@ describe('settleAgent37Instance', () => {
     expect(reads()).toBe(3)
   })
 
-  it('fails with the status it stayed in when the instance never settles', async () => {
+  it('keeps waiting on a transient status past any budget of its own until Agent37 settles it', async () => {
+    const startAt = Date.now()
+    let reads = 0
+    const get: Agent37Client['get'] = async ({ id }) => {
+      reads += 1
+      setSystemTime(new Date(startAt + reads * 10 * 60_000))
+      return { id, status: reads <= 4 ? 'updating' : 'running', url: '' }
+    }
+    const { client } = clientOf({ get })
+
+    try {
+      const instance = await settleAgent37Instance({ client, id: 'inst-1', pollMs: 1 })
+
+      expect(instance.status).toBe('running')
+      expect(reads).toBe(5)
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  it('fails with the status it stayed in when the caller gives it a budget', async () => {
     const { get } = statusesOf(['updating'])
     const { client } = clientOf({ get })
 
     await expect(
       settleAgent37Instance({ client, id: 'inst-1', budgetMs: 5, pollMs: 1 }),
     ).rejects.toThrow('stayed updating for 0s instead of settling')
+  })
+
+  it('reads again after a read that times out or cannot reach Agent37', async () => {
+    const failures: unknown[] = [
+      new DOMException('The operation timed out', 'TimeoutError'),
+      Object.assign(new TypeError('ECONNREFUSED: Unable to connect'), { code: 'ECONNREFUSED' }),
+      new Agent37Error({ status: 503, code: 'unknown', retryable: true }),
+    ]
+    const lines: string[] = []
+    const get: Agent37Client['get'] = async ({ id }) => {
+      const failure = failures.shift()
+      if (failure !== undefined) throw failure
+      return { id, status: 'running', url: '' }
+    }
+    const { client } = clientOf({ get })
+
+    const instance = await settleAgent37Instance({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      log: (line) => lines.push(line),
+    })
+
+    expect(instance.status).toBe('running')
+    expect(lines.filter((line) => line.includes('reading it again'))).toHaveLength(3)
+  })
+
+  it('fails on a refusal that another read cannot change', async () => {
+    const get: Agent37Client['get'] = async () => {
+      throw new Agent37Error({ status: 401, code: 'unauthorized', retryable: false })
+    }
+    const { client } = clientOf({ get })
+
+    await expect(settleAgent37Instance({ client, id: 'inst-1', pollMs: 1 })).rejects.toThrow(
+      '401 unauthorized',
+    )
+  })
+
+  it.each([
+    ['a TypeError not from fetch', new TypeError('instance.status is not a function')],
+    ['a parse error', new SyntaxError('Unexpected token <')],
+    [
+      'a coded error that is not a network failure',
+      Object.assign(new Error('bad'), { code: 'ERR_INVALID_ARG_VALUE' }),
+    ],
+    ['an abort', new DOMException('aborted', 'AbortError')],
+  ])('fails on %s instead of reading again', async (_name, thrown) => {
+    let reads = 0
+    const get: Agent37Client['get'] = async () => {
+      reads += 1
+      throw thrown
+    }
+    const { client } = clientOf({ get })
+
+    await expect(settleAgent37Instance({ client, id: 'inst-1', pollMs: 1 })).rejects.toBe(thrown)
+    expect(reads).toBe(1)
   })
 })
 
@@ -210,6 +289,92 @@ describe('repairAgent37IfWedged', () => {
     expect(updates).toEqual(['inst-1'])
     expect(lines).toContain(
       'agent37 instance inst-1 crash-loops (restart_count 62); resetting its os layer',
+    )
+  })
+
+  it('waits for an os reset that keeps the instance updating far past 10 minutes', async () => {
+    const startAt = Date.now()
+    let reads = 0
+    const get: Agent37Client['get'] = async ({ id }) => {
+      reads += 1
+      setSystemTime(new Date(startAt + reads * 10 * 60_000))
+      return { id, status: reads <= 4 ? 'updating' : 'running', url: '' }
+    }
+    let logReads = 0
+    const { client } = clientOf({
+      get,
+      logs: () => {
+        logReads += 1
+        return logsOf(logReads === 1 ? { ...HEALTHY, running: false, restart_count: 5 } : HEALTHY)
+      },
+    })
+
+    try {
+      expect(await repairAgent37IfWedged({ client, id: 'inst-1', pollMs: 1 })).toBe(true)
+      expect(reads).toBe(5)
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  it('fails as a provider failure when the reset leaves the instance asleep with a fresh reason', async () => {
+    const reason: Agent37StatusReason = {
+      code: 'timeout',
+      operation: 'update',
+      message: 'The operation timed out',
+      at: Math.ceil(Date.now() / 1000) + 60,
+    }
+    const get: Agent37Client['get'] = async ({ id }) => ({
+      id,
+      status: 'sleeping',
+      url: '',
+      status_reason: reason,
+    })
+    const { client } = clientOf({
+      get,
+      logs: () => logsOf({ ...HEALTHY, running: false, restart_count: 5 }),
+    })
+
+    const failure = await repairAgent37IfWedged({ client, id: 'inst-1', pollMs: 1 }).catch(
+      (error: unknown) => error,
+    )
+
+    expect(failure).toBeInstanceOf(WakeFailedError)
+    expect((failure as WakeFailedError).report.reason).toBe(EWakeFailure.Provider)
+  })
+
+  it('fails as an Atlas deadline when Agent37 reports running but health stays down', async () => {
+    const { get } = statusesOf(['running'])
+    const { client } = clientOf({
+      get,
+      logs: () => logsOf({ ...HEALTHY, running: false, restart_count: 5 }),
+    })
+
+    const failure = await repairAgent37IfWedged({
+      client,
+      id: 'inst-1',
+      pollMs: 1,
+      healthBudgetMs: 5,
+    }).catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(WakeFailedError)
+    const report = (failure as WakeFailedError).report
+    expect(report.reason).toBe(EWakeFailure.Deadline)
+    expect(report.sandboxReason).toBeUndefined()
+    expect(report.error).toBe(
+      'Agent37 reports the pod running, but its health check did not pass within 0 min after Atlas reset it',
+    )
+  })
+
+  it('names 10 minutes as the health budget after a reset', () => {
+    expect(AGENT37_REPAIR_HEALTH_BUDGET_MS).toBe(10 * 60_000)
+    expect(
+      agent37RepairHealthFailureOf({
+        instanceId: 'inst-1',
+        budgetMs: AGENT37_REPAIR_HEALTH_BUDGET_MS,
+      }).report.error,
+    ).toBe(
+      'Agent37 reports the pod running, but its health check did not pass within 10 min after Atlas reset it',
     )
   })
 })

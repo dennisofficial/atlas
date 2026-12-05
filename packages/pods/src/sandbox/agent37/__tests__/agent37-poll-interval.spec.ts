@@ -30,7 +30,7 @@ describe('Agent37 running poll interval', () => {
   it('polls the running status every 500 ms by default', async () => {
     const { client, times } = clientOf(['starting', 'starting', 'running'])
 
-    await waitForAgent37Instance({ client, instanceId: 'inst-1', budgetMs: 10_000 })
+    await waitForAgent37Instance({ client, instanceId: 'inst-1' })
 
     const [first = 0, second = 0] = gapsOf(times)
     expect(times).toHaveLength(3)

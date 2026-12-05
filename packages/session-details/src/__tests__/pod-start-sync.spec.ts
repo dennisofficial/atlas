@@ -5,7 +5,7 @@ import {
   ESandboxWakeStage,
   ESandboxWakeState,
 } from '@dltech/atlas-core'
-import { sandboxWakeEntryOf, wakeRowViewOf } from '@dltech/atlas-client/transcript'
+import { podStartHintOf, sandboxWakeEntryOf, wakeRowViewOf } from '@dltech/atlas-client/transcript'
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 
 import { podStateTextOf } from '../pod-presentation'
@@ -20,6 +20,12 @@ const sandbox = {
   status: ESandboxStatus.Waking,
   at: '2026-12-04T14:48:50.000Z',
   reason: AGENT37_REASON,
+}
+
+const failedFacts = {
+  phase: EPodPowerPhase.Failed,
+  sandboxReason: AGENT37_REASON,
+  agent37Status: ESandboxStatus.Failed,
 }
 
 const entry = sandboxWakeEntryOf({
@@ -55,7 +61,7 @@ describe('the transcript row and the pod section on a failed start', () => {
     const row = wakeRowViewOf({
       entry,
       latest: true,
-      pod: { phase: EPodPowerPhase.Failed, sandboxReason: AGENT37_REASON },
+      pod: failedFacts,
       now: Date.parse(entry.startedAt) + 3_000,
     })
     expect(section.state).toBe(EPodState.Failed)
@@ -66,7 +72,7 @@ describe('the transcript row and the pod section on a failed start', () => {
     const row = wakeRowViewOf({
       entry,
       latest: true,
-      pod: { phase: EPodPowerPhase.Failed, sandboxReason: AGENT37_REASON },
+      pod: failedFacts,
       now: Date.parse(entry.startedAt) + 3_000,
     })
     expect(section.powerFailure).toBeDefined()
@@ -82,7 +88,7 @@ describe('the transcript row and the pod section on a failed start', () => {
         durationMs: 300_005,
       },
       latest: true,
-      pod: { phase: EPodPowerPhase.Failed, sandboxReason: AGENT37_REASON },
+      pod: failedFacts,
       now: Date.parse(entry.startedAt) + 600_000,
     })
     expect(row.title).not.toBe(section.powerFailure)
@@ -91,9 +97,18 @@ describe('the transcript row and the pod section on a failed start', () => {
 })
 
 describe('podSectionViewOf start hint', () => {
-  it('carries the hint the caller computed', () => {
-    const view = podSectionViewOf({ pod: undefined, live: false, startHint: 'still starting' })
-    expect(view.startHint).toBe('still starting')
+  it('carries the Agent37 status line the caller computed', () => {
+    const startHint = podStartHintOf({
+      pod: {
+        phase: EPodPowerPhase.Starting,
+        sandboxReason: undefined,
+        agent37Status: ESandboxStatus.Waking,
+      },
+      openWake: { startedAt: entry.startedAt },
+      now: Date.parse(entry.startedAt) + 30_000,
+    })
+    const view = podSectionViewOf({ pod: undefined, live: false, startHint })
+    expect(view.startHint).toBe('Agent37 reports the pod waking for 30 s.')
     expect(podSectionViewOf({ pod: undefined, live: false }).startHint).toBeUndefined()
   })
 })

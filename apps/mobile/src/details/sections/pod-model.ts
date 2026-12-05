@@ -1,5 +1,9 @@
-import { podStartFactsOf, podStartHintOf } from '@dltech/atlas-client/transcript'
-import type { SandboxWake } from '@dltech/atlas-core'
+import {
+  podStartFactsOf,
+  podStartHintOf,
+  podStartHintShowsOf,
+} from '@dltech/atlas-client/transcript'
+import type { EPodPowerPhase, SandboxWake } from '@dltech/atlas-core'
 import type { SessionStatusOutput } from '@dltech/atlas-protocol'
 
 export const POD_RESTART_BODY =
@@ -25,6 +29,11 @@ export const resizeFailureTextOf = (error: string): string =>
   error === '' ? 'Could not resize the pod.' : `Could not resize the pod. ${error}`
 
 export const powerFailureTextOf = (error: string): string => `Could not stop the pod. ${error}`
+
+export const podStartClockTicksOf = (args: {
+  powerPhase: EPodPowerPhase | undefined
+  openWake: Pick<SandboxWake, 'startedAt'> | undefined
+}): boolean => podStartHintShowsOf(args.powerPhase) && args.openWake !== undefined
 
 export const podStartHintForOf = (args: {
   status: Pick<SessionStatusOutput, 'pod' | 'sandbox'> | undefined

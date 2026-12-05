@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, setSystemTime } from 'bun:test'
 
 import { EPodStart } from '../../sandbox-provider'
 import { EWakeFailure, EWakeStage, WakeFailedError } from '../../wake-failure'
@@ -110,26 +110,41 @@ describe('readyAgent37Instance on a provider-stuck wake', () => {
     expect(updates).toEqual([])
   })
 
-  it('waits through a start that takes far longer than the waking limit', async () => {
-    let clock = 0
-    let reads = 0
-    const { client } = clientOf({
-      read: () => {
-        reads += 1
-        return reads < 4 ? instanceOf('starting') : instanceOf('running')
-      },
-    })
+  it.each(['provisioning', 'starting', 'waking', 'updating', 'restarting'] as const)(
+    'waits past 10 minutes of %s with a timeout reason and resolves once Agent37 reports running',
+    async (status) => {
+      const wakeAt = START_STAMP_MS
+      const reason: Agent37StatusReason = { ...START_TIMEOUT, at: START_TIMEOUT_AT + 60 }
+      let clock = 0
+      let reads = 0
+      const { client, started, updates } = clientOf({
+        read: () => {
+          reads += 1
+          setSystemTime(new Date(wakeAt + reads * 6 * 60_000))
+          return reads <= 5 ? instanceOf(status, reason) : instanceOf('running')
+        },
+      })
 
-    const waking = readyAgent37Instance({
-      client,
-      id: 'inst-1',
-      pollMs: 1,
-      monotonicNow: () => (clock += 6 * 60_000),
-      wakeStartedAtMs: START_STAMP_MS,
-    })
+      try {
+        const waking = await readyAgent37Instance({
+          client,
+          id: 'inst-1',
+          pollMs: 1,
+          monotonicNow: () => (clock += 6 * 60_000),
+          wallNow: () => Date.now(),
+          wakeStartedAtMs: wakeAt,
+        })
 
-    expect(await waking).toBe(EPodStart.Running)
-  })
+        expect(waking).toBe(EPodStart.Running)
+        expect(reads).toBe(6)
+        expect(Date.now() - wakeAt).toBeGreaterThanOrEqual(30 * 60_000)
+        expect(started).toEqual([])
+        expect(updates).toEqual([])
+      } finally {
+        setSystemTime()
+      }
+    },
+  )
 
   it('calls off the start call once a read reports the instance running', async () => {
     let starting = false

@@ -13,6 +13,7 @@ import { usePodWake } from '../data/use-pod-wake'
 import { podAttached } from '../data/pod-attachment'
 import { useSessionPaneValue } from '../panel/pane-value'
 import { PodDisconnected } from '../panel/pod-disconnected'
+import { usePodWakingLine } from '../panel/use-pod-waking-line'
 import { terminalTransport, type TerminalTransportOf } from './terminal-api'
 import {
   TerminalEmptyBody,
@@ -60,6 +61,7 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
     live: attached,
     wake: () => requestWake(sessionId).then(() => undefined),
   })
+  const wakingLine = usePodWakingLine()
 
   const screens = useRef(new Map<string, TerminalScreenHandle>())
   const pending = useRef(new Map<string, PendingFrame[]>())
@@ -239,7 +241,13 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
 
   if (!attached || snapshot.link === ETerminalConnection.Disconnected) {
     return (
-      <PodDisconnected tab="Terminal" state={wakeState} message={wakeMessage} onWake={wakePod} />
+      <PodDisconnected
+        tab="Terminal"
+        state={wakeState}
+        message={wakeMessage}
+        wakingLine={wakingLine}
+        onWake={wakePod}
+      />
     )
   }
 

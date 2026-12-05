@@ -30,6 +30,7 @@ export type WakeFailureReport = {
   lastCode: string | undefined
   error: string
   sandboxReason?: string | undefined
+  sandboxStatus?: string | undefined
   readStartedAt?: string | undefined
 }
 

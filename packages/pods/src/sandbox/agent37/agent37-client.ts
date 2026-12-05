@@ -99,6 +99,14 @@ const errorDetailOf = (body: unknown): string | undefined => {
   return typeof error.message === 'string' ? error.message : undefined
 }
 
+const refusalBodyOf = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
 // Only a 409 `try_again` clears on its own: `instance_limit_reached` and `capacity_unavailable`
 // are answers about the account, so retrying them for a minute spends the wake without changing it.
 const retryableOf = (args: { status: number; code: string }): boolean =>
@@ -135,19 +143,12 @@ export const liveAgent37Client = (args: {
         signal: retryUntil === undefined ? timeout : AbortSignal.any([timeout, retryUntil]),
       })
       const text = await response.text()
-      const body: unknown = text === '' ? undefined : JSON.parse(text)
-      if (response.ok) return body
+      if (response.ok) return text === '' ? undefined : JSON.parse(text)
+      const body = refusalBodyOf(text)
       const code = errorCodeOf(body) ?? 'unknown'
       const retryable = retryableOf({ status: response.status, code })
-      const refusal = (): Agent37Error => {
-        const detail = errorDetailOf(body)
-        return new Agent37Error({
-          status: response.status,
-          code,
-          retryable,
-          ...(detail === undefined ? {} : { detail }),
-        })
-      }
+      const refusal = (): Agent37Error =>
+        new Agent37Error({ status: response.status, code, retryable, detail: errorDetailOf(body) })
       const spent = retryUntil === undefined ? attempt >= retry.attempts : retryUntil.aborted
       if (!retryable || spent) throw refusal()
       args.onRetry?.({ attempt, status: response.status, code })

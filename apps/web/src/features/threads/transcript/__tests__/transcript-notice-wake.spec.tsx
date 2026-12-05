@@ -4,11 +4,8 @@ import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { EPodPowerPhase, ESandboxWakeStage, ESandboxWakeState } from '@dltech/atlas-core'
-import {
-  POD_START_SLOW_HINT,
-  sandboxWakeEntryOf,
-  type PodStartFacts,
-} from '@dltech/atlas-client/transcript'
+import { sandboxWakeEntryOf, type PodStartFacts } from '@dltech/atlas-client/transcript'
+import { ESandboxStatus } from '@dltech/atlas-protocol'
 
 import { ENoticeTone, type NoticeItem } from '../../data/transcript-items'
 import { ETranscriptKind } from '../../data/transcript-kind'
@@ -64,8 +61,12 @@ const itemOf = (over: Partial<NoticeItem> = {}): NoticeItem => ({
   ...over,
 })
 
-const failedPod = { phase: EPodPowerPhase.Failed, sandboxReason: AGENT37_REASON }
-const noPod = { phase: undefined, sandboxReason: undefined }
+const failedPod = {
+  phase: EPodPowerPhase.Failed,
+  sandboxReason: AGENT37_REASON,
+  agent37Status: ESandboxStatus.Failed,
+}
+const noPod = { phase: undefined, sandboxReason: undefined, agent37Status: undefined }
 
 const expandedTextOf = async (args: {
   item: NoticeItem
@@ -104,7 +105,7 @@ describe('the wake row on the web transcript', () => {
     expect(text).toContain('Your files are safe.')
   })
 
-  it('counts the wait and shows the slow hint from the live clock', async () => {
+  it('counts the wait and shows the Agent37 status and the slow note from the live clock', async () => {
     const early = renderToStaticMarkup(
       <TranscriptNotice item={itemOf()} now={START_MS + 12_000} pod={noPod} />,
     )
@@ -114,10 +115,16 @@ describe('the wake row on the web transcript', () => {
     const late = await expandedTextOf({
       item: itemOf(),
       now: START_MS + 150_000,
-      pod: { phase: EPodPowerPhase.Starting, sandboxReason: undefined },
+      pod: {
+        phase: EPodPowerPhase.Starting,
+        sandboxReason: undefined,
+        agent37Status: ESandboxStatus.Waking,
+      },
     })
     expect(late).toContain('Waking sandbox… 2 min 30 s')
-    expect(late).toContain(POD_START_SLOW_HINT)
+    expect(late).toContain(
+      'Agent37 reports the pod waking for 2 min 30 s. This is taking longer than usual.',
+    )
   })
 
   it('calls the same wake action the panel play button calls', async () => {

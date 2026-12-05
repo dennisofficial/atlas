@@ -21,13 +21,17 @@ export const wakeDurationOf = (durationMs: number): string => {
   return `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ${seconds % SECONDS_PER_MINUTE} s`
 }
 
-export const wakeElapsedLabelOf = (args: { startedAt: string; now: number }): string => {
-  const started = Date.parse(args.startedAt)
-  if (Number.isNaN(started)) return ''
-  const seconds = Math.floor(Math.max(0, args.now - started) / 1000)
+export const wakeWaitLabelOf = (elapsedMs: number): string => {
+  const seconds = Math.floor(Math.max(0, elapsedMs) / 1000)
   if (seconds < 1) return ''
   if (seconds <= ROUND_UP_FROM_SECONDS) return `${seconds} s`
   return `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ${seconds % SECONDS_PER_MINUTE} s`
+}
+
+export const wakeElapsedLabelOf = (args: { startedAt: string; now: number }): string => {
+  const started = Date.parse(args.startedAt)
+  if (Number.isNaN(started)) return ''
+  return wakeWaitLabelOf(args.now - started)
 }
 
 export const wakingLabelOf = (args: { label?: string; startedAt: string; now: number }): string => {
