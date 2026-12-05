@@ -5,8 +5,9 @@ import { useAuth } from '../auth/auth-provider'
 import { TabScroll } from '../layout/tab-scroll'
 import { EResourceState } from '../settings/api-resource-state'
 import { NoteRow } from '../settings/note-row'
-import { Section, StatusRows } from '../settings/settings-parts'
+import { ActionRow, Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
+import { NEW_PROJECT_ROUTE } from './new-project-flow'
 import { newSessionRouteOf, projectSettingsRouteOf } from './project-routes'
 import { ProjectRow } from './project-row'
 import { useProjectsResource } from './use-projects'
@@ -36,6 +37,7 @@ export const ProjectsScreen = () => {
       {state === EResourceState.Ready && projects.length === 0 ? (
         <Section title="Projects">
           <NoteRow text={NO_PROJECTS_NOTE} />
+          <ActionRow label="New project" onPress={() => router.push(NEW_PROJECT_ROUTE)} />
         </Section>
       ) : null}
       {projects.length > 0 ? (

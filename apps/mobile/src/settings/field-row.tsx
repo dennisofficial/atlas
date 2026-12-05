@@ -7,8 +7,9 @@ export const FieldRow = ({
   label,
   description,
   hint,
+  error,
   ...input
-}: { label: string; description?: string; hint?: string } & Omit<
+}: { label: string; description?: string; hint?: string; error?: string } & Omit<
   ComponentProps<typeof Input>,
   'accessibilityLabel'
 >) => (
@@ -24,7 +25,12 @@ export const FieldRow = ({
         {description}
       </Text>
     )}
-    <Input accessibilityLabel={label} {...input} />
+    <Input accessibilityLabel={label} accessibilityHint={error} {...input} />
+    {error === undefined ? null : (
+      <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
+        {error}
+      </Text>
+    )}
     {hint === undefined ? null : (
       <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
         {hint}

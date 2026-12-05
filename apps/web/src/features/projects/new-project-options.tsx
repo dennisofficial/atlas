@@ -1,6 +1,13 @@
 'use client'
 
 import {
+  BAD_ADDITIONAL_REPOS_MESSAGE,
+  draftAdditionalReposOf,
+  draftRepoOf,
+  type ProjectDraft,
+  type ProjectDraftPatch,
+} from '@dltech/atlas-client/settings'
+import {
   FieldDescription,
   FieldError,
   FieldLegend,
@@ -9,13 +16,16 @@ import {
 
 import { AdditionalRepositories } from '@/features/project-settings/overview-repositories'
 
-import { additionalReposOf, BAD_ADDITIONAL_REPOS_MESSAGE, repoOf } from './new-project-draft'
-import type { DraftPatch, ProjectDraft } from './new-project-types'
-
-export function RepositoryOptions({ draft, patch }: { draft: ProjectDraft; patch: DraftPatch }) {
-  const mainRepository = repoOf(draft)
+export function RepositoryOptions({
+  draft,
+  patch,
+}: {
+  draft: ProjectDraft
+  patch: ProjectDraftPatch
+}) {
+  const mainRepository = draftRepoOf(draft)
   if (mainRepository === null) return null
-  const invalid = additionalReposOf(draft) === null
+  const invalid = draftAdditionalReposOf(draft) === null
   const handleReposChange = (next: readonly string[]) => patch({ additionalRepos: next })
   return (
     <FieldSet data-invalid={invalid ? true : undefined}>

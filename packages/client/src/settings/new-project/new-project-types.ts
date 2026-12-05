@@ -1,4 +1,4 @@
-import type { SecretPair } from './new-project-secrets'
+import type { SecretPair } from '../access/secrets'
 
 export enum ENewProjectStep {
   Source = 'Source',
@@ -23,4 +23,4 @@ export interface ProjectDraft {
   secrets: readonly SecretPair[]
 }
 
-export type DraftPatch = (patch: Partial<ProjectDraft>) => void
+export type ProjectDraftPatch = (patch: Partial<ProjectDraft>) => void

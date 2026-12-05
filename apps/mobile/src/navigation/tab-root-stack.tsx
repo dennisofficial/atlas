@@ -4,9 +4,15 @@ import { Stack } from 'expo-router'
 import { ContentSideInsetLayout } from '../layout/side-inset-frame'
 import { useContentWidth } from '../layout/use-content-width'
 import { barHeaderOptionsOf, usesGlassHeader } from './glass-header'
-import { tabHeaderOptionsOf } from './header-options'
+import { type TabHeaderAction, tabHeaderOptionsOf } from './header-options'
 
-export const TabRootStack = ({ title }: { title: string }) => {
+export const TabRootStack = ({
+  title,
+  actions,
+}: {
+  title: string
+  actions?: readonly TabHeaderAction[]
+}) => {
   const theme = useTheme()
   const contentWidth = useContentWidth()
   return (
@@ -23,7 +29,10 @@ export const TabRootStack = ({ title }: { title: string }) => {
     >
       <Stack.Screen
         name="index"
-        options={{ ...tabHeaderOptionsOf({ title, barWidth: contentWidth }), animation: 'none' }}
+        options={{
+          ...tabHeaderOptionsOf({ title, barWidth: contentWidth, actions }),
+          animation: 'none',
+        }}
       />
     </Stack>
   )

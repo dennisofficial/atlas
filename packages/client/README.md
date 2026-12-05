@@ -250,6 +250,10 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Edit a project or a group
 
+- `ProjectDraft`, `emptyProjectDraft()`, `projectNameOf`, `projectNameErrorOf`, `canCreateProject`,
+  `nextProjectStep`, `projectSaveBodyOf`, `projectSecretsErrorOf` and `submitProject`: the New project
+  flow's draft, steps, validation and the create-then-save-secrets submission that a retry resumes.
+
 - `overviewDraftOf(project)`, `overviewSaveBodyOf({ project, draft })`, `overviewDraftsEqual`,
   `overviewDraftIsValid`, `identityOf(project)`: the project overview draft and its save body.
 - `additionalRepositoryProblem({ value })`, `canAddAdditionalRepository`,

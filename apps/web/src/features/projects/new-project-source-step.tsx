@@ -1,7 +1,6 @@
+import { EProjectSource } from '@dltech/atlas-client/settings'
 import { ChevronRightIcon, FolderGit2Icon, FolderXIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-
-import { EProjectSource } from './new-project-types'
 
 interface SourceOption {
   source: EProjectSource

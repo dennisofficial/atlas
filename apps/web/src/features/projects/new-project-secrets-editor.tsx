@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { EyeIcon, EyeOffIcon, PlusIcon, XIcon } from 'lucide-react'
 
+import {
+  parseEnvLines,
+  type ProjectDraft,
+  type ProjectDraftPatch,
+  projectSecretsErrorOf,
+  type SecretPair,
+} from '@dltech/atlas-client/settings'
 import { Button } from '@dltech/atlas-ui/components/button'
 import {
   Field,
@@ -13,14 +20,11 @@ import {
 import { Input } from '@dltech/atlas-ui/components/input'
 import { Textarea } from '@dltech/atlas-ui/components/textarea'
 
-import { parseEnvLines, secretsErrorOf, type SecretPair } from './new-project-secrets'
-import type { DraftPatch, ProjectDraft } from './new-project-types'
-
-export function SecretsEditor({ draft, patch }: { draft: ProjectDraft; patch: DraftPatch }) {
+export function SecretsEditor({ draft, patch }: { draft: ProjectDraft; patch: ProjectDraftPatch }) {
   const [pasting, setPasting] = useState(false)
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null)
   const [pasteError, setPasteError] = useState<string | null>(null)
-  const error = secretsErrorOf(draft.secrets)
+  const error = projectSecretsErrorOf(draft.secrets)
   const handleChange = ({ index, changes }: { index: number; changes: Partial<SecretPair> }) =>
     patch({
       secrets: draft.secrets.map((pair, row) => (row === index ? { ...pair, ...changes } : pair)),

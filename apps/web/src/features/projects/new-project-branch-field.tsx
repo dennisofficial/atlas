@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 
+import type { ProjectDraft, ProjectDraftPatch } from '@dltech/atlas-client/settings'
 import type { GithubRepoSummary } from '@dltech/atlas-wire/web'
 import { Field, FieldDescription, FieldLabel } from '@dltech/atlas-ui/components/field'
 import { NativeSelect, NativeSelectOption } from '@dltech/atlas-ui/components/native-select'
@@ -8,7 +9,6 @@ import { useCloudQuery } from '@/lib/use-cloud-query'
 
 import { fetchGithubBranches } from './data/github-repos-api'
 import { branchChoices, defaultBranchOf } from './new-project-repos'
-import type { DraftPatch, ProjectDraft } from './new-project-types'
 
 function useBranches(repo: string) {
   const load = useCallback(() => fetchGithubBranches(repo), [repo])
@@ -24,7 +24,7 @@ function RepoBranchSelect({
   repo: string
   repos: readonly GithubRepoSummary[]
   draft: ProjectDraft
-  patch: DraftPatch
+  patch: ProjectDraftPatch
 }) {
   const query = useBranches(repo)
   const defaultBranch = defaultBranchOf({ repos, repo })
@@ -58,7 +58,7 @@ function RepoBranchSelect({
 export function BranchField(props: {
   repos: readonly GithubRepoSummary[]
   draft: ProjectDraft
-  patch: DraftPatch
+  patch: ProjectDraftPatch
 }) {
   const { draft } = props
   if (!draft.repo) return null

@@ -2,10 +2,15 @@ import { Field, FieldError, FieldLabel } from '@dltech/atlas-ui/components/field
 import { Input } from '@dltech/atlas-ui/components/input'
 import { Textarea } from '@dltech/atlas-ui/components/textarea'
 
-import { ENameError, NAME_ERROR_MESSAGES } from './new-project-draft'
+import {
+  type EProjectNameError,
+  PROJECT_NAME_ERROR_MESSAGES,
+  type ProjectDraft,
+  type ProjectDraftPatch,
+} from '@dltech/atlas-client/settings'
+
 import { RepositoryOptions } from './new-project-options'
 import { SecretsEditor } from './new-project-secrets-editor'
-import type { DraftPatch, ProjectDraft } from './new-project-types'
 
 export function DetailsStep({
   draft,
@@ -13,8 +18,8 @@ export function DetailsStep({
   nameError,
 }: {
   draft: ProjectDraft
-  patch: DraftPatch
-  nameError: ENameError | null
+  patch: ProjectDraftPatch
+  nameError: EProjectNameError | null
 }) {
   const handleNameChange = (event: React.ChangeEvent<HTMLInputElement>) =>
     patch({ name: event.target.value, nameTouched: true })
@@ -33,7 +38,7 @@ export function DetailsStep({
           aria-invalid={nameError ? true : undefined}
           autoComplete="off"
         />
-        {nameError ? <FieldError>{NAME_ERROR_MESSAGES[nameError]}</FieldError> : null}
+        {nameError ? <FieldError>{PROJECT_NAME_ERROR_MESSAGES[nameError]}</FieldError> : null}
       </Field>
       <Field>
         <FieldLabel htmlFor="project-description">

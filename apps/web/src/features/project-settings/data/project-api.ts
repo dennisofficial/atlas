@@ -3,6 +3,7 @@ import {
   encodeSettingValue,
   type Project,
   type ProjectSandbox,
+  type ProjectSave,
   type SettingScalar,
 } from '@dltech/atlas-wire/web'
 
@@ -20,9 +21,7 @@ export type SaveProjectBody = {
   description: string
 }
 
-export type CreateProjectBody = SaveProjectBody
-
-export const createProject = (body: CreateProjectBody): Promise<ProjectView> =>
+export const createProject = (body: ProjectSave): Promise<ProjectView> =>
   cloudCall(api.projects.create.mutate(body))
 
 export const fetchProject = (projectId: string): Promise<ProjectView> =>

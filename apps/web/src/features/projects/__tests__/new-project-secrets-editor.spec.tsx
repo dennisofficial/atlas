@@ -3,13 +3,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act, useState } from 'react'
 import type { Root } from 'react-dom/client'
 
-import { emptyDraft } from '../new-project-draft'
-import type { ProjectDraft } from '../new-project-types'
+import { emptyProjectDraft, type ProjectDraft } from '@dltech/atlas-client/settings'
 
 let SecretsEditor: typeof import('../new-project-secrets-editor').SecretsEditor
 let root: Root | null = null
 let container: HTMLDivElement | null = null
-let current: ProjectDraft = emptyDraft()
+let current: ProjectDraft = emptyProjectDraft()
 
 beforeAll(async () => {
   registerDom()
@@ -29,7 +28,7 @@ afterAll(async () => {
 })
 
 function Editor() {
-  const [draft, setDraft] = useState(emptyDraft)
+  const [draft, setDraft] = useState(emptyProjectDraft)
   current = draft
   return (
     <SecretsEditor

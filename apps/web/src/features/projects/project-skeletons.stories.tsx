@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { EProjectSource, type ProjectDraft } from '@dltech/atlas-client/settings'
+
 import {
   PROJECT_LIST_CLASS,
   ProjectListSkeleton,
@@ -9,7 +11,6 @@ import type { GithubRepoSummary } from '@dltech/atlas-wire/web'
 
 import { ProjectRow } from './project-row'
 import { RecentTiles, RepoPicker } from './new-project-repository-step'
-import { EProjectSource, type ProjectDraft } from './new-project-types'
 import { ProjectOverviewSkeleton } from '../project-settings/project-skeletons'
 
 function Pair({ loading, loaded }: { loading: ReactNode; loaded: ReactNode }) {

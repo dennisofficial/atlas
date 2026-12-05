@@ -9,6 +9,7 @@ const WindowInsetsContext = createContext<TInsets | null>(null)
 const OWN_INSET_ROUTES: ReadonlySet<string> = new Set([
   '(tabs)',
   'new',
+  'new-project',
   'model',
   'photo',
   'layout-lab',
