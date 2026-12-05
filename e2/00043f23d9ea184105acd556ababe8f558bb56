@@ -1,0 +1,21 @@
+apps/api/src/agent/host/process-crash.ts
+  s_adede7886f1b09::t_5c69d128329d3a 1,29-39,54-60
+apps/api/src/agent/host/__tests__/process-crash.spec.ts
+  s_adede7886f1b09::t_5c69d128329d3a 2,73-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e200043f23d9ea184105acd556ababe8f558bb56",
+  "prompts": {},
+  "sessions": {
+    "s_adede7886f1b09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d39b0289-916a-4215-9927-dbf94d3af2cd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dennis Lysenko <dennislysenko@hotmail.com>"
+    }
+  }
+}
