@@ -3,6 +3,7 @@ import pg from 'pg'
 
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import type { HostPresence } from '@dltech/atlas-host'
+import { LogPort, type LogEntry } from '@dltech/atlas-observability'
 import { PG_PRESENCE_LOCK_NAMESPACE } from '@dltech/atlas-protocol'
 
 import { startPgWakeListener, type PgWakeListener } from '../../bus/pg-wake-listener'
@@ -23,6 +24,14 @@ const waitFor = async (args: { check: () => Promise<boolean> | boolean; timeoutM
 }
 
 const settle = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+class RecordingLog extends LogPort {
+  readonly entries: LogEntry[] = []
+
+  record(entry: LogEntry): void {
+    this.entries.push(entry)
+  }
+}
 
 describe('pg host watch', () => {
   const presences: HostPresence[] = []
@@ -57,7 +66,11 @@ describe('pg host watch', () => {
     return { id: await presence.register(), presence }
   }
 
-  const startWatch = (args: { selfId: () => number | undefined }): HostWatch => {
+  const startWatch = (args: {
+    selfId: () => number | undefined
+    waitSliceMs?: number
+    log?: LogPort
+  }): HostWatch => {
     const listener = startPgWakeListener({ url: testDb().url })
     listeners.push(listener)
     const watch = startHostWatch({
@@ -67,6 +80,8 @@ describe('pg host watch', () => {
         rings += 1
       },
       onHostChange: (handler) => listener.onHostChange(handler),
+      waitSliceMs: args.waitSliceMs,
+      log: args.log,
     })
     watches.push(watch)
     return watch
@@ -224,6 +239,53 @@ describe('pg host watch', () => {
       [WATCH_APP],
     )
     expect(rows).toEqual([])
+  }, 30_000)
+
+  const watchBackend = async (): Promise<{ pid: number; xmin: number | undefined } | undefined> => {
+    const { rows } = await (await sql()).query<{ pid: number; xmin: string | null }>(
+      `SELECT pid, backend_xmin::text AS xmin FROM pg_stat_activity
+       WHERE application_name = $1 AND datname = current_database()`,
+      [WATCH_APP],
+    )
+    const row = rows[0]
+    if (row === undefined || rows.length > 1) return undefined
+    return { pid: row.pid, xmin: row.xmin === null ? undefined : Number(row.xmin) }
+  }
+
+  it('re-arms the wait after each lock-timeout slice on the same connection and still reaps', async () => {
+    const a = await host('a')
+    const b = await host('b')
+    const log = new RecordingLog()
+    startWatch({ selfId: () => a.id, waitSliceMs: 200, log })
+    expect(await armed(1)).toBe(true)
+    await settle(500)
+    const seen: { first?: Awaited<ReturnType<typeof watchBackend>> } = {}
+    expect(
+      await waitFor({
+        check: async () => (seen.first = await watchBackend())?.xmin !== undefined,
+      }),
+    ).toBe(true)
+    rings = 0
+
+    const renewed = await waitFor({
+      check: async () => {
+        await (await sql()).query('SELECT txid_current()')
+        const now = await watchBackend()
+        return (now?.xmin ?? 0) > (seen.first?.xmin ?? Number.POSITIVE_INFINITY)
+      },
+    })
+    expect(renewed).toBe(true)
+    await settle(1_000)
+
+    expect((await watchBackend())?.pid).toBe(seen.first?.pid)
+    expect(log.entries).toEqual([])
+    expect(rings).toBe(0)
+
+    await kill(b.id)
+
+    expect(await waitFor({ check: () => rings >= 1 })).toBe(true)
+    expect(await hostRows()).toEqual([a.id])
+    expect(log.entries).toEqual([])
   }, 30_000)
 
   it('close ends the waiter', async () => {

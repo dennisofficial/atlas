@@ -12,10 +12,23 @@ export type HostWatch = {
 
 export const HOST_WATCH_APPLICATION_NAME = 'atlas-host-watch'
 
+export const HOST_WATCH_WAIT_SLICE_MS = 300_000
+
 const RETRY_BASE_MS = 250
 const RETRY_CAP_MS = 5_000
 
-const SESSION_SETTINGS = ['SET statement_timeout = 0', 'SET lock_timeout = 0']
+const LOCK_NOT_AVAILABLE = '55P03'
+
+const sessionSettings = (waitSliceMs: number): string[] => [
+  'SET statement_timeout = 0',
+  `SET lock_timeout = ${Math.max(1, Math.floor(waitSliceMs))}`,
+]
+
+const isLockTimeout = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'code' in error &&
+  error.code === LOCK_NOT_AVAILABLE
 
 const SUCCESSOR_SQL = `SELECT id FROM "public"."Host" WHERE id <> $1::int
   ORDER BY (id < $1::int), id LIMIT 1`
@@ -35,7 +48,9 @@ export const startHostWatch = (args: {
   onHostChange(listener: () => void): () => void
   createClient?: (() => PgPresenceClient) | undefined
   log?: LogPort | undefined
+  waitSliceMs?: number | undefined
 }): HostWatch => {
+  const settings = sessionSettings(args.waitSliceMs ?? HOST_WATCH_WAIT_SLICE_MS)
   let closed = false
   let client: PgPresenceClient | undefined
   let reap: { owner: PgPresenceClient; successor: number } | undefined
@@ -104,6 +119,25 @@ export const startHostWatch = (args: {
     void pump()
   }
 
+  const awaitSuccessorDeath = (params: { owner: PgPresenceClient; successor: number }): void => {
+    params.owner
+      .query('SELECT pg_advisory_lock_shared($1::int, $2::int)', [
+        PG_PRESENCE_LOCK_NAMESPACE,
+        params.successor,
+      ])
+      .then(
+        () => handleDeath(params),
+        (error: unknown) => {
+          if (!isLockTimeout(error)) {
+            fail({ owner: params.owner, message: 'host watch wait failed', error })
+            return
+          }
+          if (closed || client !== params.owner) return
+          awaitSuccessorDeath(params)
+        },
+      )
+  }
+
   const reapDead = async (params: { owner: PgPresenceClient; successor: number }) => {
     try {
       await params.owner.query('DELETE FROM "public"."Host" WHERE id = $1', [params.successor])
@@ -125,7 +159,7 @@ export const startHostWatch = (args: {
     owner.on('end', () => fail({ owner, message: 'host watch connection ended' }))
     try {
       await owner.connect()
-      for (const statement of SESSION_SETTINGS) await owner.query(statement)
+      for (const statement of settings) await owner.query(statement)
       const backend = await owner.query('SELECT pg_backend_pid() AS "pid"')
       const pid = backend.rows[0]?.pid
       if (typeof pid === 'number') pids.set(owner, pid)
@@ -137,15 +171,7 @@ export const startHostWatch = (args: {
         await endClient(owner)
         return
       }
-      owner
-        .query('SELECT pg_advisory_lock_shared($1::int, $2::int)', [
-          PG_PRESENCE_LOCK_NAMESPACE,
-          successor,
-        ])
-        .then(
-          () => handleDeath({ owner, successor }),
-          (error: unknown) => fail({ owner, message: 'host watch wait failed', error }),
-        )
+      awaitSuccessorDeath({ owner, successor })
     } catch (error) {
       fail({ owner, message: 'host watch failed', error })
     }

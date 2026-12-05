@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'bun:test'
 
+import { LogPort, type LogEntry } from '@dltech/atlas-observability'
+
 import type { PgPresenceClient } from '../pg-host-presence'
 import { startHostWatch } from '../pg-host-watch'
 
-type FakeClient = PgPresenceClient & { waiting: boolean; ended: boolean; die(): void }
+type FakeClient = PgPresenceClient & {
+  waiting: boolean
+  ended: boolean
+  waits: number
+  die(): void
+  failWait(error: Error): void
+}
 
 const until = async (check: () => boolean): Promise<void> => {
   for (let i = 0; i < 400; i += 1) {
@@ -31,14 +39,20 @@ const makeFleet = (args: { peers: number[]; notifyFails?: boolean; endGate?: Pro
     const client: FakeClient = {
       waiting: false,
       ended: false,
+      waits: 0,
       die: () => {
         if (target !== undefined) alive.delete(target)
         release?.()
+      },
+      failWait: (error) => {
+        client.waiting = false
+        reject?.(error)
       },
       connect: () => Promise.resolve(),
       query: (text) => {
         if (text.includes('pg_advisory_lock_shared')) {
           client.waiting = true
+          client.waits += 1
           maxWaiting = Math.max(maxWaiting, waitingNow())
           return new Promise((resolve, fail) => {
             release = () => {
@@ -81,7 +95,63 @@ const countingRing = () => {
   }
 }
 
+const lockTimeout = (): Error =>
+  Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
+
+class RecordingLog extends LogPort {
+  readonly entries: LogEntry[] = []
+
+  record(entry: LogEntry): void {
+    this.entries.push(entry)
+  }
+}
+
 describe('pg host watch races', () => {
+  it('a lock-timeout slice re-issues the wait on the same client without logging', async () => {
+    const fleet = makeFleet({ peers: [2] })
+    const counter = countingRing()
+    const log = new RecordingLog()
+    const watch = startHostWatch({
+      url: 'postgres://unused',
+      selfId: () => 1,
+      ring: counter.ring,
+      onHostChange: () => () => undefined,
+      createClient: fleet.createClient,
+      log,
+    })
+    await until(() => fleet.waitingNow() === 1)
+    for (let slice = 1; slice <= 3; slice += 1) {
+      fleet.clients[0]?.failWait(lockTimeout())
+      await until(() => fleet.clients[0]?.waits === slice + 1)
+    }
+    expect(fleet.clients).toHaveLength(1)
+    expect(log.entries).toEqual([])
+
+    fleet.clients[0]?.die()
+    await until(() => counter.rings() === 1)
+    expect(log.entries).toEqual([])
+    await watch.close()
+  })
+
+  it('a wait error other than a lock timeout logs and reconnects', async () => {
+    const fleet = makeFleet({ peers: [2] })
+    const counter = countingRing()
+    const log = new RecordingLog()
+    const watch = startHostWatch({
+      url: 'postgres://unused',
+      selfId: () => 1,
+      ring: counter.ring,
+      onHostChange: () => () => undefined,
+      createClient: fleet.createClient,
+      log,
+    })
+    await until(() => fleet.waitingNow() === 1)
+    fleet.clients[0]?.failWait(new Error('connection reset'))
+    await until(() => fleet.clients.length >= 2 && fleet.waitingNow() === 1)
+    expect(fleet.clients[0]?.waits).toBe(1)
+    expect(log.entries.map((entry) => entry.message)).toContain('host watch wait failed')
+    await watch.close()
+  })
   it('a death whose reap fails half-way still rings', async () => {
     const fleet = makeFleet({ peers: [2], notifyFails: true })
     const counter = countingRing()
