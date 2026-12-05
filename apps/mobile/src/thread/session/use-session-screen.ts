@@ -106,7 +106,7 @@ export function useSessionScreen(args: {
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const reportHidden = useCallback((name: string) => setNotice(clientOnlyReason(name)), [setNotice])
   const commands = useSessionCommands({ api, sessionId, events: snapshot.foldable, reportHidden })
-  const operator = useOperatorRequest({ api, sessionId, events: snapshot.foldable })
+  const operator = useOperatorRequest({ api, sessionId, snapshot })
   const [now, setNow] = useState(() => Date.now())
   const view = useThreadView({ snapshot, now })
   const mcpIcons = useMcpIcons(snapshot.view)

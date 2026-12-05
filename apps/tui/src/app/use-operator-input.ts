@@ -1,3 +1,6 @@
+import { detailsOf, httpStatusOf } from '@dltech/atlas-api-router'
+import type { RecordEvent } from '@dltech/atlas-core'
+import { answerRefusalOf } from '@dltech/atlas-plugin-operator/client'
 import {
   decodePasteBytes,
   type KeyEvent,
@@ -13,7 +16,12 @@ import {
   operatorTextWithPaste,
 } from '../ui/operator-input-text'
 import type { OperatorInputReady, OperatorInputState } from '../ui/operator-input-state'
-import { awaitingStateOf, deliveringStateOf, failedStateOf } from './operator-input-model'
+import {
+  awaitingStateOf,
+  deliveringStateOf,
+  failedStateOf,
+  operatorInputViewOf,
+} from './operator-input-model'
 import type { PendingOperatorRequest } from './operator-request'
 import type { SessionApi } from './session-api'
 
@@ -27,18 +35,29 @@ export type OperatorInputControl = {
   handleCancel: () => void
 }
 
-const messageOf = (failure: unknown): string =>
-  failure instanceof Error ? failure.message : String(failure)
+const refusalOf = (failure: unknown): string =>
+  answerRefusalOf({
+    status: httpStatusOf(failure),
+    reason: [detailsOf(failure)?.message, failure instanceof Error ? failure.message : undefined],
+  })
 
 export function useOperatorInput(args: {
   api: SessionApi
   sessionId: string
   request: PendingOperatorRequest | null
+  events: readonly RecordEvent[]
+  sandboxWaking: boolean
   onProblem: (reason: string) => void
 }): OperatorInputControl {
-  const { api, sessionId, request } = args
+  const { api, sessionId, request, events, sandboxWaking } = args
   const [state, setState] = useState<OperatorInputState | null>(null)
   const current = useRef(state)
+  const view = useMemo(
+    () => operatorInputViewOf({ local: state, events, sandboxWaking }),
+    [state, events, sandboxWaking],
+  )
+  const shown = useRef(view)
+  shown.current = view
   const editor = useRef<TextareaRenderable | null>(null)
   const generation = useRef(0)
   const pasting = useRef(false)
@@ -80,7 +99,7 @@ export function useOperatorInput(args: {
         await api.answerOperator({ sessionId, callId: ready.request.requestId, value })
       } catch (failure) {
         if (attempt !== generation.current) return
-        update(failedStateOf({ request: ready.request, typed: value, reason: messageOf(failure) }))
+        update(failedStateOf({ request: ready.request, typed: value, reason: refusalOf(failure) }))
       }
     },
     [api, sessionId, update],
@@ -126,20 +145,21 @@ export function useOperatorInput(args: {
 
   const handleSubmit = useCallback(() => {
     const ready = current.current
-    if (ready?.kind !== 'awaiting') return
+    if (ready?.kind !== 'awaiting' || shown.current?.kind !== 'awaiting') return
     void submit(ready)
   }, [submit])
 
   const handleCancel = useCallback(() => {
     const ready = current.current
-    if (ready?.kind !== 'awaiting') return
+    if (ready?.kind !== 'awaiting' || shown.current?.kind !== 'awaiting') return
     const attempt = ++generation.current
+    update(deliveringStateOf({ request: ready.request, typed: ready.typed }))
     void api
       .answerOperator({ sessionId, callId: ready.request.requestId, cancel: true })
       .catch((failure: unknown) => {
         if (attempt !== generation.current) return
         update(
-          failedStateOf({ request: ready.request, typed: ready.typed, reason: messageOf(failure) }),
+          failedStateOf({ request: ready.request, typed: ready.typed, reason: refusalOf(failure) }),
         )
       })
   }, [api, sessionId, update])
@@ -158,7 +178,7 @@ export function useOperatorInput(args: {
         handleSubmit()
         return true
       }
-      if (current.current.kind === 'delivering') key.preventDefault()
+      if (shown.current?.kind !== 'awaiting') key.preventDefault()
       return true
     },
     [handleCancel, handleSubmit],
@@ -166,7 +186,7 @@ export function useOperatorInput(args: {
 
   return useMemo(
     () => ({
-      state,
+      state: view,
       editor,
       handleChange,
       handlePaste,
@@ -174,6 +194,6 @@ export function useOperatorInput(args: {
       handleSubmit,
       handleCancel,
     }),
-    [state, handleChange, handlePaste, handleKey, handleSubmit, handleCancel],
+    [view, handleChange, handlePaste, handleKey, handleSubmit, handleCancel],
   )
 }

@@ -29,6 +29,8 @@ const answeringWith = (status: number): ApiClient =>
       )) as unknown as typeof fetch,
   })
 
+const answerSignals: (AbortSignal | undefined)[] = []
+
 const clientOf = (args: { calls: Call[] }): ApiClient => {
   const record = <T>(route: string, input: unknown, reply: T): Promise<T> => {
     args.calls.push({ route, input })
@@ -52,7 +54,12 @@ const clientOf = (args: { calls: Call[] }): ApiClient => {
       },
     },
     operatorRequests: {
-      answer: { mutate: (input: unknown) => record('operatorRequests.answer', input, undefined) },
+      answer: {
+        mutate: (input: unknown, options?: { signal?: AbortSignal }) => {
+          answerSignals.push(options?.signal)
+          return record('operatorRequests.answer', input, undefined)
+        },
+      },
     },
     media: {
       presign: {
@@ -270,6 +277,17 @@ describe('sessionApiOf', () => {
         input: { sessionId: 'session-1', callId: 'call-1', value: 'yes' },
       },
     ])
+  })
+
+  test('answers the operator under a deadline signal', async () => {
+    answerSignals.length = 0
+    const api = apiOf({ calls: [], lost: [] })
+
+    await api.answerOperator({ sessionId: 'session-1', callId: 'call-1', cancel: true })
+
+    expect(answerSignals).toHaveLength(1)
+    expect(answerSignals[0]).toBeInstanceOf(AbortSignal)
+    expect(answerSignals[0]?.aborted).toBe(false)
   })
 
   test('files tree and search go to their routes with the session id', async () => {

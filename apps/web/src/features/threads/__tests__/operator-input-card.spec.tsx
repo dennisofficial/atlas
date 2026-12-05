@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import {
   OPERATOR_INPUT_PRIVACY,
-  OPERATOR_INPUT_WAITING,
   OperatorInputCard,
   type OperatorInputCardProps,
 } from '../operator-input-card'
@@ -41,9 +40,15 @@ describe('OperatorInputCard', () => {
 
   it('starts with Send disabled and locks the field while submitting', () => {
     expect(render()).toContain('disabled=""')
-    const html = render({ submitting: true })
+    const html = render({ submitting: true, progress: 'Sending…' })
     expect(html.match(/disabled=""/g)?.length).toBeGreaterThanOrEqual(2)
-    expect(html).toContain(OPERATOR_INPUT_WAITING)
+    expect(html).toContain('Sending…')
+    expect(html).not.toContain(OPERATOR_INPUT_PRIVACY)
+  })
+
+  it('labels Cancel while the cancel is in flight', () => {
+    const html = render({ submitting: true, cancelling: true, onCancel: () => undefined })
+    expect(html).toContain('Cancelling…')
   })
 
   it('shows an error line only when the host refused the answer', () => {

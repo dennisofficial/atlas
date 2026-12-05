@@ -18,6 +18,8 @@ export const OperatorAnswerSheet = ({
   prompt,
   value,
   sending,
+  declining,
+  progress,
   error,
   onChange,
   onClose,
@@ -28,6 +30,8 @@ export const OperatorAnswerSheet = ({
   prompt: string
   value: string
   sending: boolean
+  declining: boolean
+  progress: string
   error: string | undefined
   onChange: (value: string) => void
   onClose: () => void
@@ -68,7 +72,7 @@ export const OperatorAnswerSheet = ({
               label="Send"
               size={EButtonSize.Sm}
               variant={EButtonVariant.Default}
-              loading={sending}
+              loading={sending && !declining}
               disabled={!canSend}
               onPress={onSend}
             />
@@ -93,7 +97,7 @@ export const OperatorAnswerSheet = ({
           />
         </View>
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-          {sending ? 'Waiting for the session to confirm.' : 'The model never sees what you type.'}
+          {sending ? progress : 'The model never sees what you type.'}
         </Text>
         {error === undefined ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
@@ -104,6 +108,8 @@ export const OperatorAnswerSheet = ({
           label="Decline request"
           size={EButtonSize.Sm}
           variant={EButtonVariant.Destructive}
+          loading={declining}
+          disabled={sending}
           onPress={onDecline}
         />
       </ScrollView>

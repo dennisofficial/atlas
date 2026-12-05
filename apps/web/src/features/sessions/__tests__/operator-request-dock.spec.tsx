@@ -2,8 +2,12 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act, type ReactElement } from 'react'
 
+import type { RecordEvent } from '@dltech/atlas-core'
+import { answerWaitTextOf } from '@dltech/atlas-plugin-operator/client'
+
 import { ETranscriptKind, type RequestItem } from '@/features/threads/data/transcript-items'
 
+import { OPERATOR_ANSWER_SENDING, OPERATOR_ANSWER_SENT } from '../data/use-operator-request'
 import { OperatorRequestDock } from '../operator-request-dock'
 
 const PROMPT = 'Paste the login code from your email'
@@ -20,6 +24,41 @@ const itemOf = (extra: Partial<RequestItem> = {}): RequestItem => ({
   state: 'pending',
   ...extra,
 })
+
+const eventOf = (n: number, body: Record<string, unknown>): RecordEvent =>
+  ({
+    ...body,
+    seq: n,
+    at: '2026-12-05T17:30:00.000Z',
+    threadId: 't1',
+    id: `e${n}`,
+  }) as unknown as RecordEvent
+
+const PARKED = eventOf(1, {
+  type: 'tool-parked',
+  callId: 'call_1',
+  name: 'operator_input',
+  request: { kind: 'input', prompt: PROMPT },
+})
+
+const POSTED = eventOf(2, {
+  type: 'input-posted',
+  inboxId: 12,
+  kind: 'operator-answer',
+  postedAt: '2026-12-05T17:31:00.000Z',
+  callId: 'call_1',
+})
+
+const dockOf = (
+  extra: { events?: readonly RecordEvent[]; sandboxWaking?: boolean } = {},
+): ReactElement => (
+  <OperatorRequestDock
+    sessionId={SESSION}
+    request={itemOf()}
+    events={extra.events ?? [PARKED]}
+    sandboxWaking={extra.sandboxWaking ?? false}
+  />
+)
 
 type FetchCall = { url: string; init: RequestInit | undefined }
 
@@ -57,6 +96,35 @@ const stubFetch = (answer: Answer = { status: 200 }) => {
     calls.push({ url, init })
     if (url === '/api/auth/get-session') return responseOf(200, { session: { token: 'tok_1' } })
     return responseOf(answer.status, tRPCAnswer(answer))
+  }) as typeof fetch
+}
+
+const stubHeldFetch = () => {
+  calls = []
+  const held: Array<() => void> = []
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    calls.push({ url, init })
+    if (url === '/api/auth/get-session') return responseOf(200, { session: { token: 'tok_1' } })
+    await new Promise<void>((resolve) => held.push(resolve))
+    return responseOf(200, tRPCAnswer({ status: 200 }))
+  }) as typeof fetch
+  return {
+    release: () =>
+      act(async () => {
+        for (const resolve of held.splice(0)) resolve()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      }),
+  }
+}
+
+const stubUnreachableFetch = () => {
+  calls = []
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    calls.push({ url, init })
+    if (url === '/api/auth/get-session') return responseOf(200, { session: { token: 'tok_1' } })
+    throw new DOMException('The operation timed out.', 'TimeoutError')
   }) as typeof fetch
 }
 
@@ -100,7 +168,12 @@ const mountLive = async () => {
       root.render(
         <div>
           <textarea aria-label="Message Atlas" defaultValue="half-written line" />
-          <OperatorRequestDock sessionId={SESSION} request={request} />
+          <OperatorRequestDock
+            sessionId={SESSION}
+            request={request}
+            events={[]}
+            sandboxWaking={false}
+          />
         </div>,
       )
       await new Promise((resolve) => setTimeout(resolve, 0))
@@ -141,7 +214,9 @@ const click = (element: Element | null | undefined) =>
 
 describe('the operator request dock', () => {
   it('draws nothing when no request is waiting', async () => {
-    await mount(<OperatorRequestDock sessionId={SESSION} request={null} />)
+    await mount(
+      <OperatorRequestDock sessionId={SESSION} request={null} events={[]} sandboxWaking={false} />,
+    )
 
     expect(document.body.textContent).not.toContain('Atlas needs you')
   })
@@ -167,7 +242,7 @@ describe('the operator request dock', () => {
 
   it('posts exactly the session, the call and the value over trpc', async () => {
     stubFetch()
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 
@@ -180,17 +255,76 @@ describe('the operator request dock', () => {
 
   it('stays submitting until the transcript settles the request', async () => {
     stubFetch()
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 
     expect(buttonNamed('Send')?.hasAttribute('disabled')).toBe(true)
-    expect(document.body.textContent).toContain('Waiting for the session to confirm.')
+    expect(document.body.textContent).toContain(OPERATOR_ANSWER_SENT)
+  })
+
+  it('says Sending while the post is in flight and posts a double tap once', async () => {
+    const fetchStub = stubHeldFetch()
+    await mount(dockOf())
+    await type(ANSWER)
+    await press('Enter')
+
+    expect(document.body.textContent).toContain(OPERATOR_ANSWER_SENDING)
+    expect(buttonNamed('Cancel')?.hasAttribute('disabled')).toBe(true)
+    await press('Enter')
+    await press('Escape')
+    await fetchStub.release()
+
+    expect(answers()).toHaveLength(1)
+    expect(document.body.textContent).toContain(OPERATOR_ANSWER_SENT)
+  })
+
+  it('labels the cancel while it is in flight and sends it once', async () => {
+    const fetchStub = stubHeldFetch()
+    await mount(dockOf())
+    await click(buttonNamed('Cancel'))
+
+    expect(buttonNamed('Cancelling')?.hasAttribute('disabled')).toBe(true)
+    expect(document.body.textContent).toContain(OPERATOR_ANSWER_SENDING)
+    await press('Escape')
+    await fetchStub.release()
+
+    expect(answers()).toHaveLength(1)
+  })
+
+  it('shows the answer received from the log after a remount, with no new post', async () => {
+    stubFetch()
+    await mount(dockOf({ events: [PARKED, POSTED] }))
+
+    expect(document.body.textContent).toContain(answerWaitTextOf({ sandboxWaking: false }))
+    expect(buttonNamed('Send')?.hasAttribute('disabled')).toBe(true)
+    expect(buttonNamed('Cancel')?.hasAttribute('disabled')).toBe(true)
+    expect(answers()).toHaveLength(0)
+  })
+
+  it('names the sandbox wake while a received answer waits for it', async () => {
+    stubFetch()
+    await mount(dockOf({ events: [PARKED, POSTED], sandboxWaking: true }))
+
+    expect(document.body.textContent).toContain(answerWaitTextOf({ sandboxWaking: true }))
+  })
+
+  it('bounds the post with a deadline and shows a failed post on the card', async () => {
+    stubUnreachableFetch()
+    await mount(dockOf())
+    await type(ANSWER)
+    await press('Enter')
+
+    expect(answers()[0]?.init?.signal).toBeInstanceOf(AbortSignal)
+    expect(document.body.textContent).toContain('the agent host could not be reached')
+    expect(field()?.value).toBe(ANSWER)
+    expect(buttonNamed('Send')?.hasAttribute('disabled')).toBe(false)
+    expect(buttonNamed('Cancel')?.hasAttribute('disabled')).toBe(false)
   })
 
   it('cancels with the cancel flag', async () => {
     stubFetch()
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await click(buttonNamed('Cancel'))
 
     expect(bodyOf(answers()[0])).toEqual({ sessionId: SESSION, callId: 'call_1', cancel: true })
@@ -198,7 +332,7 @@ describe('the operator request dock', () => {
 
   it('cancels on Escape', async () => {
     stubFetch()
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Escape')
 
@@ -207,7 +341,7 @@ describe('the operator request dock', () => {
 
   it('says the host does not know the session instead of echoing the wire code', async () => {
     stubFetch({ status: 404 })
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 
@@ -217,7 +351,7 @@ describe('the operator request dock', () => {
 
   it('says the host refused the answer instead of echoing a wire code', async () => {
     stubFetch({ status: 400 })
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 
@@ -229,7 +363,7 @@ describe('the operator request dock', () => {
 
   it('shows the reason the host gave for refusing the answer', async () => {
     stubFetch({ status: 409, details: { message: 'the request was already answered' } })
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 
@@ -239,7 +373,7 @@ describe('the operator request dock', () => {
 
   it('falls back to the transport message when the host sent no detail', async () => {
     stubFetch({ status: 400, message: 'the answer arrived without a value' })
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 
@@ -252,7 +386,7 @@ describe('the operator request dock', () => {
       message: 'the answer was refused (400)',
       details: { message: ['value is too long'] },
     })
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 
@@ -262,7 +396,7 @@ describe('the operator request dock', () => {
 
   it('does not render a serialized validation dump', async () => {
     stubFetch({ status: 400, details: { message: ['{"code":"too_big","maximum":65536}'] } })
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 
@@ -272,7 +406,7 @@ describe('the operator request dock', () => {
 
   it('refuses an answer over the limit locally and keeps it for correction', async () => {
     stubFetch()
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     const oversized = 'x'.repeat(65_537)
     await type(oversized)
     await press('Enter')
@@ -287,7 +421,7 @@ describe('the operator request dock', () => {
 
   it('keeps the refused answer so a retry needs no re-paste', async () => {
     stubFetch({ status: 400, details: { message: 'the request was already answered' } })
-    await mount(<OperatorRequestDock sessionId={SESSION} request={itemOf()} />)
+    await mount(dockOf())
     await type(ANSWER)
     await press('Enter')
 

@@ -14,3 +14,4 @@ export type OperatorInputReady = {
 export type OperatorInputState =
   | OperatorInputReady
   | { kind: 'delivering'; request: OperatorInputRequestView; typed: string }
+  | { kind: 'received'; request: OperatorInputRequestView; typed: string; waitText: string }

@@ -118,17 +118,19 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     [transcript.foldable],
   )
 
-  const operator = useOperatorInput({
-    api: props.client.api,
-    sessionId: props.sessionId,
-    request,
-    onProblem: problemOf,
-  })
-
   const connection = useMemo(
     () => connectionViewOf({ connection: transcript.connection, status: transcript.status }),
     [transcript.connection, transcript.status],
   )
+
+  const operator = useOperatorInput({
+    api: props.client.api,
+    sessionId: props.sessionId,
+    request,
+    events: transcript.foldable,
+    sandboxWaking: connection.waking,
+    onProblem: problemOf,
+  })
 
   const attention = useRunAttention({
     api: props.client.api,

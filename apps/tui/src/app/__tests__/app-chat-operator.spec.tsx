@@ -8,7 +8,7 @@ import type { StreamSessionRow } from '@dltech/atlas-protocol'
 import { toCallId } from '@dltech/atlas-core'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 
-import { OPERATOR_INPUT_HEADING } from '../../ui/components/operator-input'
+import { OPERATOR_ANSWER_SENDING, OPERATOR_INPUT_HEADING } from '../../ui/components/operator-input'
 import { frameShowing, frameWhen } from '../../ui/__tests__/waiting'
 import { teardown } from '../../ui/markdown/__tests__/harness'
 import { ACCOUNT_FILE_VERSION, writeAccount, type AccountFile } from '../account/account-file'
@@ -105,6 +105,32 @@ const park = (mounted: Mounted): void => {
   })
 }
 
+const parkReceived = (mounted: Mounted): void => {
+  clientOf(mounted).pushEvents({
+    sessionId: SESSION_ID,
+    events: mintEvents({
+      bodies: [
+        ...PARKED,
+        {
+          type: 'input-posted',
+          inboxId: 3,
+          kind: 'operator-answer',
+          postedAt: '2026-12-05T00:00:00.000Z',
+          callId: 'call-1',
+        },
+      ] as never,
+    }),
+    live: true,
+  })
+}
+
+const holdAnswers = (client: FakeSessionClient): void => {
+  client.api.answerOperator = async (input) => {
+    client.calls.answerOperator.push(input)
+    await new Promise<never>(() => undefined)
+  }
+}
+
 describe('a parked operator request in a v2 session', () => {
   test('the drawer shows the prompt and return answers it', async () => {
     const mounted = await open()
@@ -154,6 +180,97 @@ describe('a parked operator request in a v2 session', () => {
         sessionId: SESSION_ID,
         callId: 'call-1',
         cancel: true,
+      })
+    } finally {
+      await teardown(mounted.setup)
+    }
+  }, 30_000)
+
+  test('an answer in flight says Sending and offers no dead escape hint', async () => {
+    const mounted = await open()
+    const client = clientOf(mounted)
+    holdAnswers(client)
+
+    try {
+      park(mounted)
+      await frameShowing({ setup: mounted.setup, text: PROMPT, within: WITHIN })
+      await mounted.setup.mockInput.typeText('s3cret')
+      mounted.setup.mockInput.pressEnter()
+
+      const frame = await frameShowing({
+        setup: mounted.setup,
+        text: OPERATOR_ANSWER_SENDING,
+        within: WITHIN,
+      })
+      expect(frame).not.toContain('cancel the request')
+    } finally {
+      await teardown(mounted.setup)
+    }
+  }, 30_000)
+
+  test('escape shows Sending and a second escape posts nothing more', async () => {
+    const mounted = await open()
+    const client = clientOf(mounted)
+    holdAnswers(client)
+
+    try {
+      park(mounted)
+      await frameShowing({ setup: mounted.setup, text: PROMPT, within: WITHIN })
+      mounted.setup.mockInput.pressEscape()
+      await frameShowing({ setup: mounted.setup, text: OPERATOR_ANSWER_SENDING, within: WITHIN })
+      mounted.setup.mockInput.pressEscape()
+      mounted.setup.mockInput.pressEnter()
+      await mounted.setup.renderOnce()
+
+      expect(client.calls.answerOperator).toHaveLength(1)
+    } finally {
+      await teardown(mounted.setup)
+    }
+  }, 30_000)
+
+  test('a receipt in the log shows the answer as received without a local post', async () => {
+    const mounted = await open()
+    const client = clientOf(mounted)
+
+    try {
+      parkReceived(mounted)
+      await frameShowing({
+        setup: mounted.setup,
+        text: 'Answer received. Delivering it to the session.',
+        within: WITHIN,
+      })
+      mounted.setup.mockInput.pressEscape()
+      await mounted.setup.renderOnce()
+
+      expect(client.calls.answerOperator).toHaveLength(0)
+    } finally {
+      await teardown(mounted.setup)
+    }
+  }, 30_000)
+
+  test('a failed post shows the reason on the card and answers again', async () => {
+    const mounted = await open()
+    const client = clientOf(mounted)
+    client.api.answerOperator = async (input) => {
+      client.calls.answerOperator.push(input)
+      throw new Error('fetch failed')
+    }
+
+    try {
+      park(mounted)
+      await frameShowing({ setup: mounted.setup, text: PROMPT, within: WITHIN })
+      mounted.setup.mockInput.pressEscape()
+      await frameShowing({
+        setup: mounted.setup,
+        text: 'the agent host could not be reached',
+        within: WITHIN,
+      })
+      mounted.setup.mockInput.pressEscape()
+
+      await frameWhen({
+        setup: mounted.setup,
+        holds: () => client.calls.answerOperator.length === 2,
+        within: WITHIN,
       })
     } finally {
       await teardown(mounted.setup)

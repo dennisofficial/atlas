@@ -16,7 +16,6 @@ import { Textarea } from '@dltech/atlas-ui/components/textarea'
 
 export const OPERATOR_INPUT_TITLE = 'Atlas needs you'
 export const OPERATOR_INPUT_PRIVACY = 'The model never sees what you paste.'
-export const OPERATOR_INPUT_WAITING = 'Waiting for the session to confirm.'
 
 export type OperatorInputRequest = {
   requestId?: string | undefined
@@ -26,13 +25,15 @@ export type OperatorInputRequest = {
 
 export type OperatorInputCardProps = OperatorInputRequest & {
   submitting: boolean
+  cancelling?: boolean | undefined
+  progress?: string | undefined
   error?: string | undefined
   onSubmit: (value: string) => void
   onCancel?: (() => void) | undefined
 }
 
 export function OperatorInputCard(props: OperatorInputCardProps) {
-  const { description, url, submitting, error, onSubmit, onCancel } = props
+  const { description, url, submitting, cancelling, progress, error, onSubmit, onCancel } = props
   const [value, setValue] = useState('')
   const errorId = useId()
   const canSubmit = value.length > 0 && !submitting
@@ -103,11 +104,11 @@ export function OperatorInputCard(props: OperatorInputCardProps) {
       </CardContent>
       <CardFooter>
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {submitting ? OPERATOR_INPUT_WAITING : OPERATOR_INPUT_PRIVACY}
+          {progress ?? OPERATOR_INPUT_PRIVACY}
         </p>
         {onCancel === undefined ? null : (
           <Button size="sm" variant="ghost" disabled={submitting} onClick={handleCancel}>
-            Cancel
+            {cancelling === true ? 'Cancelling…' : 'Cancel'}
           </Button>
         )}
         <Button size="sm" disabled={!canSubmit} onClick={handleSubmit}>

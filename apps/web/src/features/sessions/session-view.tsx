@@ -442,7 +442,12 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                         <div
                           className={`mx-auto flex w-full ${readingClasses.measure} shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--safe-area-bottom))] ${COMPOSER_MORPH_CLASS}`}
                         >
-                          <OperatorRequestDock sessionId={sessionId} request={operatorRequest} />
+                          <OperatorRequestDock
+                            sessionId={sessionId}
+                            request={operatorRequest}
+                            events={snapshot.foldable}
+                            sandboxWaking={isWakingSandbox(snapshot.status)}
+                          />
                           {snapshot.skipped > 0 ? (
                             <SessionUpdateCard
                               skipped={snapshot.skipped}
