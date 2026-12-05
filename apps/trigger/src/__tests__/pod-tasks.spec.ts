@@ -9,6 +9,7 @@ const { podResizeTask } = await import('../pod-resize/pod-resize.task')
 const { podDiskGrowTask } = await import('../pod-disk/pod-disk-grow.task')
 const { agent37UsageReconcileTask } = await import('../sandbox-cost/agent37-usage-reconcile.task')
 const { orphanPodSweepTask } = await import('../sandbox-provisioning/orphan-pod-sweep.task')
+const { podKeepWarmTask } = await import('../pod-power/pod-keep-warm.task')
 
 describe('the pod tasks this worker registers', () => {
   it('keeps the ids, crons and retries the api project ran', () => {
@@ -36,6 +37,12 @@ describe('the pod tasks this worker registers', () => {
       id: 'orphan-pod-sweep',
       cron: { pattern: '5 * * * *', window: '0m' },
       retry: { maxAttempts: 3 },
+    })
+    expect(podKeepWarmTask).toMatchObject({
+      id: 'pod-keep-warm',
+      cron: { pattern: '35 * * * *', window: '0m' },
+      retry: { maxAttempts: 1 },
+      maxDuration: 1800,
     })
   })
 })

@@ -14,6 +14,10 @@ const pagesOf = async (client: Agent37Client): Promise<Agent37Instance[]> => {
   }
 }
 
+export const listAllAgent37Instances = async (args: {
+  client: Agent37Client
+}): Promise<Agent37Instance[]> => pagesOf(args.client)
+
 const attributedInstanceIdsOf = async (args: {
   client: Agent37Client
   podSessionId: string
