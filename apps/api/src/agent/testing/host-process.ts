@@ -31,7 +31,7 @@ import { createRedisPodCallBus } from '../bus/redis-pod-call-bus'
 import { recordModelOf, scriptedStepsOf, withFirstChunkMarker } from './rig-model-wrappers'
 import { observeGateOf } from './observe-gate'
 import { routedModelOf, scriptRoutesOf } from './script-routing'
-import { rigContextMirrorOf, rigRuntimeFactoryOf } from './rig-session-wiring'
+import { rigContextMirrorOf, rigOperatorOf, rigRuntimeFactoryOf } from './rig-session-wiring'
 import { diskMediaOf } from './disk-media-store'
 import { rigProjectFilesSourceOf } from './rig-project-files'
 import { FixedEndpointSandboxProvider } from './fixed-endpoint-sandbox-provider'
@@ -252,6 +252,7 @@ const main = async (): Promise<void> => {
     log,
     podCallBus: podCalls,
     ...rigContextMirrorOf(sandboxHomeParent),
+    ...rigOperatorOf(sandboxHomeParent),
     ...notifyOf(),
     onHostIdChanged: () => watch?.recompute(),
   })

@@ -22,6 +22,13 @@ export const rigRuntimeFactoryOf = (args: {
     })(claim)
 }
 
+export const rigOperatorOf = (sandboxHomeParent: string) => ({
+  operator: {
+    sessionDir: (sessionId: string) => rigSandboxHomeOf({ parent: sandboxHomeParent, sessionId }),
+    openValue: (sealed: string) => sealed,
+  },
+})
+
 export const rigContextMirrorOf = (sandboxHomeParent: string) => {
   const root = process.env.CONTEXT_MIRROR_DIR
   if (root === undefined || root === '') return {}
