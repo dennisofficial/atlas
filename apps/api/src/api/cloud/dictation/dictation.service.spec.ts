@@ -1,52 +1,85 @@
-import { ServiceUnavailableException } from '@nestjs/common'
-import { DICTATION_MODEL, dictationTokenReplySchema } from '@dltech/atlas-wire'
-import { describe, expect, it } from 'bun:test'
+import { db } from '@dltech/atlas-db'
+import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
+import {
+  DICTATION_MODEL,
+  DICTATION_NEEDS_GATEWAY_KEY_CODE,
+  dictationTokenReplySchema,
+} from '@dltech/atlas-wire'
+import { PreconditionFailedException, ServiceUnavailableException } from '@nestjs/common'
+import { beforeEach, describe, expect, it } from 'bun:test'
+
+import {
+  MINTED,
+  recordingMinter,
+  seedGatewayKey,
+  testCipherService,
+  type MintCall,
+} from './dictation.router.fixture'
 import {
   DictationService,
   dictationUnavailableMessageOf,
   type DictationTokenMinter,
 } from './dictation.service'
 
-const MINTED = {
-  token: 'vcst_abc',
-  url: 'wss://ai-gateway.vercel.sh/v4/ai/transcription-model?ai-model-id=microsoft%2Fmai',
-}
+const USER = 'user-dictation'
 
-const recordingMinter = (
-  calls: Array<{ model: string }>,
-  reply: { token: string; url: string } = MINTED,
-): DictationTokenMinter => {
-  return async (args) => {
-    calls.push(args)
-    return reply
-  }
-}
+const serviceWith = (mint: DictationTokenMinter): DictationService =>
+  new DictationService(testCipherService(), mint)
+
+const refusalOf = (error: unknown): unknown =>
+  error instanceof PreconditionFailedException ? error.getResponse() : error
 
 describe('DictationService', () => {
-  it('mints one token for the streaming MAI model', async () => {
-    const calls: Array<{ model: string }> = []
-    const service = new DictationService(recordingMinter(calls))
+  useTestDatabase()
 
-    const reply = dictationTokenReplySchema.parse(await service.token())
+  beforeEach(async () => {
+    await seedUser({ db, id: USER })
+  })
 
-    expect(calls).toEqual([{ model: DICTATION_MODEL }])
+  it('mints the token with the caller own gateway key', async () => {
+    await seedGatewayKey({ userId: USER, apiKey: 'user-gateway-key' })
+    const calls: MintCall[] = []
+
+    const reply = dictationTokenReplySchema.parse(
+      await serviceWith(recordingMinter(calls)).token({ userId: USER }),
+    )
+
+    expect(calls).toEqual([{ apiKey: 'user-gateway-key', model: DICTATION_MODEL }])
     expect(reply).toEqual({ ...MINTED, model: DICTATION_MODEL })
   })
 
+  it('refuses a caller with no gateway key and never mints', async () => {
+    const calls: MintCall[] = []
+
+    const failure = await serviceWith(recordingMinter(calls))
+      .token({ userId: USER })
+      .catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(PreconditionFailedException)
+    expect(refusalOf(failure)).toMatchObject({ code: DICTATION_NEEDS_GATEWAY_KEY_CODE })
+    expect(calls).toEqual([])
+  })
+
+  it('reports availability from the caller gateway key', async () => {
+    const service = serviceWith(recordingMinter([]))
+
+    expect(await service.availability({ userId: USER })).toEqual({ available: false })
+    await seedGatewayKey({ userId: USER, apiKey: 'user-gateway-key' })
+    expect(await service.availability({ userId: USER })).toEqual({ available: true })
+  })
+
   it('answers service unavailable when minting fails', async () => {
-    const service = new DictationService(async () => {
+    await seedGatewayKey({ userId: USER, apiKey: 'user-gateway-key' })
+    const service = serviceWith(async () => {
       throw new Error('gateway said no')
     })
 
-    const failure = service.token().catch((error: unknown) => error)
+    const failure = service.token({ userId: USER }).catch((error: unknown) => error)
 
     expect(await failure).toBeInstanceOf(ServiceUnavailableException)
     expect(dictationUnavailableMessageOf(new Error('gateway said no'))).toBe(
       'Dictation is unavailable: gateway said no',
     )
-  })
-
-  it('announces an unconfigured gateway without a message', async () => {
     expect(dictationUnavailableMessageOf(undefined)).toBe('Dictation is unavailable.')
   })
 })

@@ -58,7 +58,8 @@ read it.
 - `beginGoogleLinkInputSchema`, `beginGoogleReauthInputSchema`, `beginGoogleReplySchema`: authenticated Google account linking and fresh PKCE confirmation begins. `authorizeDesktopInputSchema.googleReauth` and `exchangeDesktopCodeInputSchema.requireGoogleReauth` are optional so released Mac and TUI sign-in requests remain valid. A Google reveal sets `requireGoogleReauth: true` so a normal login grant cannot be substituted.
 - `identityConfirmationMethodsSchema`, `identityConfirmationInputSchema`, `identityConfirmationSentSchema`, `identityConfirmationConfirmedSchema` and `EIdentityConfirmationMethod`: the identity confirmation contract. `methods` reports `{ password, emailCode, email }`, `sendEmailCode` answers `{ sent: true }`, and `confirm` takes either a password or a six-digit emailed code and answers `{ confirmed: true }`.
 - `dictationTokenReplySchema`: the single-use Gateway transcription token a phone dictates with,
-  with the socket `url` it opens and the `DICTATION_MODEL` it is bound to.
+  with the socket `url` it opens and the `DICTATION_MODEL` it is bound to. The API mints it with the caller's own AI Gateway key. Without one it refuses with `DICTATION_NEEDS_GATEWAY_KEY_CODE` and `DICTATION_NEEDS_GATEWAY_KEY_NOTICE`.
+- `dictationAvailabilityReplySchema`: `{ available }`, true when the caller holds an AI Gateway key. A surface shows dictation only when it is true.
 - `providerSignInBeginInputSchema`, `providerSignInBeginSchema`: begin a provider sign-in. The
   reply is one of the `EProviderSignInFlow` flows: `paste-code`, `device-code` or `loopback`. A
   client asks for `loopback` with a `redirectUri`.
