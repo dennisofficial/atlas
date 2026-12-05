@@ -1,0 +1,25 @@
+plugins/mcp/src/pod/__tests__/support.ts
+  s_adede7886f1b09::t_4f5c1e1a1fa36b 25,139
+plugins/mcp/src/pod/stdio.ts
+  s_adede7886f1b09::t_7d2799fa895446 185
+plugins/mcp/src/pod/proxy.ts
+  ai_agent 115
+plugins/mcp/src/pod/__tests__/stdio.spec.ts
+  s_adede7886f1b09::t_4f5c1e1a1fa36b 72-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c6cfe5db670b02d46b2f66450757badefac0dbbe",
+  "prompts": {},
+  "sessions": {
+    "s_adede7886f1b09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d39b0289-916a-4215-9927-dbf94d3af2cd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dennis Lysenko <dennislysenko@hotmail.com>"
+    }
+  }
+}
