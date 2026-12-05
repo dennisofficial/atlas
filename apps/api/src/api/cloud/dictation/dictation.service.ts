@@ -40,8 +40,8 @@ const needsGatewayKey = (): PreconditionFailedException =>
   })
 
 const ACCOUNT_ROWS = {
-  accounts: (userId: string) => db.orm.public.AgentAccount.where({ userId }).all(),
-  active: (userId: string) => db.orm.public.ActiveAccount.where({ userId }).all(),
+  accounts: async (userId: string) => await db.orm.public.AgentAccount.where({ userId }).all(),
+  active: async (userId: string) => await db.orm.public.ActiveAccount.where({ userId }).all(),
 }
 
 @Injectable()

@@ -16,7 +16,7 @@ export type GatewayAccountRows = {
 const apiKeyOf = (args: {
   accounts: readonly SealedAccountRowLike[]
   active: readonly ActiveAccountRowLike[]
-  cipher: SecretCipher
+  cipher: Pick<SecretCipher, 'decrypt'>
 }): string | undefined => {
   try {
     const credential = providerCredentialOf({
@@ -33,7 +33,7 @@ const apiKeyOf = (args: {
 
 export const gatewayKeyOf = async (args: {
   rows: GatewayAccountRows
-  cipher: SecretCipher
+  cipher: Pick<SecretCipher, 'decrypt'>
   userId: string
 }): Promise<string | undefined> => {
   const [accounts, active] = await Promise.all([

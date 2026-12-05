@@ -6,3 +6,11 @@ export interface IComposerDictation {
   onStart: () => void
   onStop: () => void
 }
+
+export const composerDictationOf = <TDictation extends { active: boolean }>({
+  available,
+  dictation,
+}: {
+  available: boolean
+  dictation: TDictation
+}): TDictation | undefined => (available || dictation.active ? dictation : undefined)

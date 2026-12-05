@@ -188,12 +188,7 @@ export const Composer = ({
       onSend={() => void handleSend()}
       trailing={trailing}
       trailingPressable={trailingPressable}
-      dictation={{
-        active: dictation.active,
-        history: dictation.history,
-        onStart: dictation.start,
-        onStop: dictation.stop,
-      }}
+      dictation={dictation.controls}
     >
       {children}
     </ComposerControls>
