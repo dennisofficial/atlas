@@ -104,6 +104,11 @@ only what it can rebuild or drop.
   over the session's own edits. A sandbox that lost its disk places them again.
 - The holder holds a clean sub-agent ending while a sibling from the same spawn step still runs, then
   wakes the parent once the last member ends. A compacted log cannot lose the group.
+- A sub-agent whose turn finishes while it still owns a background shell does not end: it stays
+  running (`agent_list`, `isRunning`) and its parent waits for it in the background. Its listener
+  stays attached, also after a host takeover and a daemon restart, so the shell ending wakes it once,
+  and it ends after that turn. A stopped or failed sub-agent kills its open shells on the pod and
+  records their endings before it posts `agent-ended`.
 
 ### Call the daemon
 
