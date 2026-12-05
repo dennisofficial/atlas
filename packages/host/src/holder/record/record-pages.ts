@@ -46,7 +46,9 @@ export const readPagesOf = async (args: {
         deferDecode: true,
         timings,
       })
-    return args.meter === undefined ? readFrom() : args.meter.read(readFrom)
+    const page = args.meter === undefined ? readFrom() : args.meter.read(readFrom)
+    page.catch(() => undefined)
+    return page
   }
   let pending = fetchAfter(args.afterSeq)
   for (;;) {
@@ -58,16 +60,8 @@ export const readPagesOf = async (args: {
     const kept =
       throughSeq === undefined ? decoded : decoded.filter((event) => event.seq <= throughSeq)
     events.push(...kept)
-    try {
-      await args.onPage(kept)
-    } catch (error) {
-      pending.catch(() => undefined)
-      throw error
-    }
-    if (next === undefined || kept.length < decoded.length) {
-      if (next !== undefined) pending.catch(() => undefined)
-      return events
-    }
+    await args.onPage(kept)
+    if (next === undefined || kept.length < decoded.length) return events
     if (args.yieldBetween === true) await yieldToLoop()
   }
 }

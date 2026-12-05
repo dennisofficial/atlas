@@ -81,4 +81,34 @@ describe('readPagesOf', () => {
       }),
     ).rejects.toThrow('blob store down')
   })
+
+  it('surfaces a read it started ahead that fails while the page before it is handled', async () => {
+    const { plane, epoch } = await openThread()
+    await appendTo({ plane, epoch, bodies: transcriptOf(6) })
+    const read = plane.readEvents.bind(plane)
+    plane.readEvents = async (params) => {
+      if (params.afterSeq > 0) throw new Error('database gone')
+      return await read(params)
+    }
+    const unhandled: unknown[] = []
+    const handleUnhandledRejection = (reason: unknown): void => {
+      unhandled.push(reason)
+    }
+    process.on('unhandledRejection', handleUnhandledRejection)
+    try {
+      const reading = readPagesOf({
+        plane,
+        threadId: THREAD,
+        afterSeq: 0,
+        visible: true,
+        pageSize: 2,
+        onPage: () => new Promise((resolve) => setTimeout(resolve, 10)),
+      })
+
+      await expect(reading).rejects.toThrow('database gone')
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', handleUnhandledRejection)
+    }
+  })
 })

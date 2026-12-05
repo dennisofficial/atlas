@@ -252,11 +252,14 @@ export class StdioClient implements McpTransportClient {
   }
 
   private async read(): Promise<ReadResult | null> {
-    const result = await this.args.ctx.call({
-      op: 'mcp.read',
-      serverId: this.args.serverId,
-      afterSeq: this.afterSeq,
-    })
+    const result = await this.args.ctx
+      .call({
+        op: 'mcp.read',
+        serverId: this.args.serverId,
+        afterSeq: this.afterSeq,
+      })
+      .catch(() => null)
+    if (result === null) return null
     if (result.status !== ECallStatus.Ok || result.op !== 'mcp.read') return null
     return result.value
   }
