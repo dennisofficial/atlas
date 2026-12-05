@@ -5803,6 +5803,29 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "stealth/tinsel-alpha"
+    },
+    "label": "Tinsel Alpha",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 1048576,
+    "cost": {
+      "inputPerMillion": 0,
+      "outputPerMillion": 0
+    },
+    "effort": {
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "stepfun/step-3.7-flash"
     },
     "label": "Step 3.7 Flash",
@@ -6620,7 +6643,7 @@
     "cost": {
       "inputPerMillion": 1.4,
       "outputPerMillion": 4.4,
-      "cacheReadPerMillion": 0.14
+      "cacheReadPerMillion": 0.18
     },
     "effort": {
       "low": "low",
