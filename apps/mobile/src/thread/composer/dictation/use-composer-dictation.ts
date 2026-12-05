@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { SharedValue } from 'react-native-reanimated'
 
+import { composerDictationOf, type IComposerDictation } from './composer-dictation'
 import { createDictationCursor } from './dictation-cursor'
 import { insertionOf } from './dictation-insertion'
 import { createFinishRequest, type IFinishRequest } from './finish-request'
 import { type ITranscript, transcriptTextOf } from './transcript-model'
 import { useDictation } from './use-dictation'
+import { useDictationAvailability } from './use-dictation-availability'
 import { useGatewayDictationEngine } from './use-gateway-dictation-engine'
 
 export interface IComposerSelection {
@@ -23,6 +25,7 @@ export interface IComposerDictationState {
   after: string
   displayText: string
   selection: IComposerSelection | null
+  controls: IComposerDictation | undefined
   start: () => void
   stop: () => void
   finish: () => Promise<string>
@@ -40,6 +43,7 @@ export const useComposerDictation = ({
   text: string
   onChangeText: (next: string) => void
 }): IComposerDictationState => {
+  const available = useDictationAvailability()
   const engine = useGatewayDictationEngine()
   const dictation = useDictation({ engine })
   const [split, setSplit] = useState({ before: '', after: '' })
@@ -115,6 +119,15 @@ export const useComposerDictation = ({
       ? insertionOf({ before: split.before, spoken, after: split.after }).text
       : text,
     selection,
+    controls: composerDictationOf({
+      available,
+      dictation: {
+        active: dictation.active,
+        history: dictation.history,
+        onStart: start,
+        onStop: stop,
+      },
+    }),
     start,
     stop,
     finish,

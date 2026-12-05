@@ -54,7 +54,7 @@ export const PROVIDER_CATALOGUE: readonly ProviderInfo[] = [
   {
     id: EProviderId.Gateway,
     name: 'Vercel AI Gateway',
-    description: 'Models from every major lab behind one key',
+    description: 'Models from every major lab behind one key. Dictation needs it.',
     keyPrefix: '',
   },
   {

@@ -43,6 +43,11 @@ imports nothing of the agent host. `src/api/cloud/mcp-oauth` uses the agent's MC
 through `src/agent/index.ts`, and the skills API reads built-ins and the catalogue from `@dltech/atlas-plugin-skills`.
 `src/api/architecture.spec.ts` enforces that rule.
 
+**Dictation uses the caller's own AI Gateway key.** `src/api/cloud/dictation` reads the user's active gateway
+account through `gatewayKeyOf` and mints the transcription token with it. The API holds no AI key of its own and
+never falls back to one. `dictation.availability` tells surfaces whether to show the mic. `dictation.token` refuses
+a user with no key with a 412 carrying `DICTATION_NEEDS_GATEWAY_KEY_CODE`.
+
 ## One app: `src/api` and `src/agent`
 
 `main.ts` is the only entry. It hydrates the tier, validates env, asserts that the agent can boot, then
