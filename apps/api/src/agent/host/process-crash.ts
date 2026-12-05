@@ -1,3 +1,4 @@
+import { FencedError } from '@dltech/atlas-host'
 import { type ErrorReporter, type LogPort, logFieldsOf } from '@dltech/atlas-observability'
 
 export enum EProcessCrashSource {
@@ -25,6 +26,17 @@ export const reportProcessCrashes = (args: {
   exit: (code: number) => void
 }): void => {
   let crashing = false
+  const handleFencedRejection = (error: FencedError): void => {
+    args.log.warn({
+      source: EProcessCrashSource.UnhandledRejection,
+      message: 'a fenced session left a rejection unhandled; the process keeps running',
+      ...logFieldsOf({ error }),
+    })
+    args.errors.report({
+      error,
+      properties: { source: EProcessCrashSource.UnhandledRejection, fenced: true },
+    })
+  }
   const handleCrash = (source: EProcessCrashSource, reason: unknown): void => {
     const error = errorOf(reason)
     args.log.error({ source, message: 'the api process crashed', ...logFieldsOf({ error }) })
@@ -39,7 +51,11 @@ export const reportProcessCrashes = (args: {
   args.process.on('uncaughtException', (reason) =>
     handleCrash(EProcessCrashSource.UncaughtException, reason),
   )
-  args.process.on('unhandledRejection', (reason) =>
-    handleCrash(EProcessCrashSource.UnhandledRejection, reason),
-  )
+  args.process.on('unhandledRejection', (reason) => {
+    if (reason instanceof FencedError) {
+      handleFencedRejection(reason)
+      return
+    }
+    handleCrash(EProcessCrashSource.UnhandledRejection, reason)
+  })
 }
