@@ -21,6 +21,7 @@ export type FakeBehaviour = {
   exit?: { exitCode: number | null; signal: string | null }
   stderr?: readonly string[]
   request?: FakeRequest
+  sendFailure?: string
 }
 
 type Line = { seq: number; line: string }
@@ -134,6 +135,13 @@ export const fakeDaemon = (
     }
     if (op.op === 'mcp.send') {
       const serverId = String(op['serverId'])
+      const sendFailure = behaviours[serverId]?.sendFailure
+      if (sendFailure !== undefined)
+        return {
+          status: ECallStatus.Failed,
+          op: 'mcp.send',
+          error: { code: ECallFailure.Internal, message: sendFailure },
+        }
       if (behaviours[serverId]?.exit === undefined) answer(serverId, JSON.parse(String(op['line'])))
       return { status: ECallStatus.Ok, op: 'mcp.send', value: null }
     }

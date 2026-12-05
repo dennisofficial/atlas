@@ -188,6 +188,10 @@ export class StdioClient implements McpTransportClient {
     try {
       await this.send({ jsonrpc: '2.0', id, method: payload.method, params: payload.params })
       return await settled
+    } catch (error) {
+      this.pending.delete(id)
+      settled.catch(() => undefined)
+      throw error
     } finally {
       clearTimeout(timer)
     }

@@ -45,6 +45,28 @@ describe('a stdio connection', () => {
       icons: [{ src: 'https://docs.test/i.png', theme: 'light' }],
     })
   })
+
+  it('leaves no rejection behind when the first write fails and the client then closes', async () => {
+    const unhandled: unknown[] = []
+    const handleRejection = (reason: unknown): void => {
+      unhandled.push(reason)
+    }
+    process.on('unhandledRejection', handleRejection)
+    try {
+      const daemon = fakeDaemon({ [serverId]: { sendFailure: 'pipe closed' } })
+      const client = clientOf({ daemon })
+
+      const error = await thrownOf(client.connect())
+      await client.close()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(error).toBeInstanceOf(McpTransportError)
+      expect((error as Error).message).toContain('pipe closed')
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', handleRejection)
+    }
+  })
 })
 
 describe('a stdio tool call', () => {
