@@ -26,27 +26,27 @@ describe('an operator answer while the sandbox wakes', () => {
     ])
   })
 
-  it('waits for the pod and delivers the value once it is ready', async () => {
-    const pod = Promise.withResolvers<boolean>()
-    const rig = answerRigOf({ kind: 'shell', podReady: () => pod.promise })
+  it('asks the pod port with the turn signal and never waits inside handle', async () => {
+    const signals: AbortSignal[] = []
+    const rig = answerRigOf({
+      kind: 'shell',
+      podReady: async (signal) => {
+        signals.push(signal)
+        return false
+      },
+    })
+    const turn = new AbortController()
 
-    const handling = rig.intake.handle(entryOf())
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    expect(rig.calls).toEqual([])
-    pod.resolve(true)
-
-    expect(await handling).toEqual({ wakesTurn: true })
-    expect(rig.calls.map((op) => op.op)).toEqual(['shells.write'])
+    expect(await rig.intake.podReady(turn.signal)).toBe(false)
+    expect(signals).toEqual([turn.signal])
+    expect(await rig.intake.handle(entryOf())).toEqual({ wakesTurn: true })
+    expect(signals).toHaveLength(1)
   })
 
-  it('keeps the value pending and closes nothing when the wake fails', async () => {
-    const rig = answerRigOf({ kind: 'shell', podReady: async () => false })
+  it('treats a session without a pod port as ready', async () => {
+    const rig = answerRigOf({ kind: 'shell' })
 
-    const outcome = await rig.intake.handle(entryOf())
-
-    expect(outcome).toEqual({ wakesTurn: false, pending: true })
-    expect(rig.calls).toEqual([])
-    expect(rig.appended).toEqual([])
+    expect(await rig.intake.podReady(AbortSignal.abort())).toBe(true)
   })
 })
 

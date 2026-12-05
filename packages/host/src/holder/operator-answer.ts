@@ -38,14 +38,12 @@ export const OPERATOR_ANSWER_KIND = INBOX_KIND_OPERATOR_ANSWER
 
 export type OperatorAnswerOutcome = { wakesTurn: boolean; pending?: boolean }
 
-export type OperatorAnswerHandling = {
-  podless?: boolean | undefined
-  signal?: AbortSignal | undefined
-}
+export type OperatorAnswerHandling = { podless?: boolean | undefined }
 
 export type OperatorAnswerIntake = {
   handle(entry: InboxEntry, handling?: OperatorAnswerHandling): Promise<OperatorAnswerOutcome>
   cancelOpen(args: { reason: string }): Promise<void>
+  podReady(signal: AbortSignal): Promise<boolean>
 }
 
 export type OperatorAnswersArgs = {
@@ -56,7 +54,7 @@ export type OperatorAnswersArgs = {
   openValue: (sealed: string) => string
   record: SessionRecord
   newRunId: () => RunId
-  podReady?: ((signal: AbortSignal | undefined) => Promise<boolean>) | undefined
+  podReady?: ((signal: AbortSignal) => Promise<boolean>) | undefined
 }
 
 const PENDING: OperatorAnswerOutcome = { wakesTurn: false, pending: true }
@@ -80,6 +78,12 @@ const payloadOf = (payload: string): OperatorAnswerPayload | undefined => {
   }
   const answer = operatorAnswerPayloadSchema.safeParse(parsed)
   return answer.success ? answer.data : undefined
+}
+
+export const isCancelAnswer = (entry: InboxEntry): boolean => {
+  if (entry.kind !== OPERATOR_ANSWER_KIND) return false
+  const payload = payloadOf(entry.payload)
+  return payload !== undefined && 'cancel' in payload
 }
 
 const fileNameOf = (callId: string): string =>
@@ -188,10 +192,8 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     }
   }
 
-  const podWaited = async (handling: OperatorAnswerHandling | undefined): Promise<boolean> => {
-    if (handling?.podless === true) return false
-    return args.podReady === undefined ? true : await args.podReady(handling?.signal)
-  }
+  const podReady = async (signal: AbortSignal): Promise<boolean> =>
+    args.podReady === undefined ? true : await args.podReady(signal)
 
   const handle = async (
     entry: InboxEntry,
@@ -214,7 +216,7 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     }
 
     const opened = openOf(payload.sealedValue)
-    if (opened.ok && !(await podWaited(handling))) return PENDING
+    if (opened.ok && handling?.podless === true) return PENDING
     const keys: string[] = []
     const delivery: Delivery = opened.ok
       ? await deliver({ call, value: opened.value, keys })
@@ -257,5 +259,5 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     )
   }
 
-  return { handle, cancelOpen }
+  return { handle, cancelOpen, podReady }
 }

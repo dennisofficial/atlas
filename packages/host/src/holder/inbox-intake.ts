@@ -31,7 +31,8 @@ import {
   isWakeRetryEntry,
 } from './held-inbox'
 import { cancelOpenForMessage, drainEntries, drainLoggedAnswers } from './intake-entries'
-import { OPERATOR_ANSWER_KIND, type OperatorAnswerHandling } from './operator-answer'
+import { OPERATOR_ANSWER_KIND } from './operator-answer'
+import { AnswerPodWait, type AnswerPass, type IntakePreparation } from './answer-pod-wait'
 import { commandIntakeOf, type InboxIntakeArgs } from './inbox-intake-args'
 import { runIntakeCommands } from './inbox-run-commands'
 import { consumedInboxIdsOf, loggedDrainablesOf, skillsForPassOf } from './logged-drainables'
@@ -57,6 +58,7 @@ export class InboxIntake implements AgentIntake {
   private queue: Promise<unknown> = Promise.resolve()
   private staged = new Map<number, InboxEntry>()
   private readonly append: AppendDrafts = (drafts) => this.appendDrafts(drafts)
+  private readonly podWait = new AnswerPodWait()
 
   constructor(private readonly args: InboxIntakeArgs) {
     this.commandIntake = commandIntakeOf({
@@ -71,7 +73,7 @@ export class InboxIntake implements AgentIntake {
     args: { willDrain?: (() => boolean) | undefined; prepared?: (() => boolean) | undefined } = {},
   ): Promise<readonly InboxEntry[] | undefined> {
     const child = this.args.scope === EIntakeScope.Child
-    return await this.serial(async () =>
+    const logged = await this.serial(async () =>
       logStagedInputs({
         fetch: () => this.fetch(),
         willDrain: args.willDrain,
@@ -83,10 +85,16 @@ export class InboxIntake implements AgentIntake {
         log: this.args.log,
       }),
     )
+    this.podWait.interruptFor(logged)
+    return logged
   }
 
-  async prepare(handling: OperatorAnswerHandling = {}): Promise<PendingDrain> {
-    return await this.serial(() => this.drain(handling))
+  async prepare(preparation: IntakePreparation = {}): Promise<PendingDrain> {
+    return await this.podWait.prepare({
+      preparation,
+      answers: this.args.operatorAnswers,
+      drain: (pass) => this.serial(() => this.drain(pass)),
+    })
   }
 
   async stage(): Promise<void> {
@@ -129,7 +137,7 @@ export class InboxIntake implements AgentIntake {
     })
   }
 
-  private async drain(handling: OperatorAnswerHandling): Promise<PendingDrain> {
+  private async drain(pass: AnswerPass): Promise<PendingDrain> {
     const fetched = await this.fetch()
     const entries = await this.holdByRotation(fetched)
     const staged = new Set(fetched.map((entry) => entry.inboxId))
@@ -152,8 +160,7 @@ export class InboxIntake implements AgentIntake {
       appendDrafts: this.append,
       skills,
       release,
-      operatorAnswers: this.args.operatorAnswers,
-      handling,
+      ...pass,
       postAnswer: (entry) => this.appendDrafts(this.postedDraftsOf(entry)),
     })
     const { pending } = this.state()
@@ -161,11 +168,11 @@ export class InboxIntake implements AgentIntake {
       this.args.plane.readInboxEntry({ sessionId: this.args.sessionId, inboxId })
     const answersWake = await drainLoggedAnswers({
       ...this.args,
+      ...pass,
       pending,
       staged,
       readEntry,
       glue: this.commandGlue(),
-      handling,
     })
     const noticesWake = await drainLoggedNotices({
       pending,
@@ -187,12 +194,7 @@ export class InboxIntake implements AgentIntake {
     })
     if (order.length > 0) await cancelOpenForMessage(this.args)
     for (const item of order) await this.appendDrafts(drainDraftsOf(item))
-    await runLoggedCommands({
-      ...this.commandGlue(),
-      pending: pendingBefore,
-      skills,
-      readEntry,
-    })
+    await runLoggedCommands({ ...this.commandGlue(), pending: pendingBefore, skills, readEntry })
     const wakesTurn = drained.wakesTurn || answersWake || noticesWake || order.length > 0
     return { drafts: [], wakesTurn }
   }

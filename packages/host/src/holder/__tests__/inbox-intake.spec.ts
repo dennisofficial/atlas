@@ -815,7 +815,7 @@ const rigOfAnswers = (
     scope: EIntakeScope.Main,
     threadId: toThreadId('thread-1'),
     runId: () => toRunId('run-1'),
-    operatorAnswers: { handle, cancelOpen: async () => undefined },
+    operatorAnswers: { handle, cancelOpen: async () => undefined, podReady: async () => false },
   })
   return { intake, appended, appends }
 }
