@@ -6,14 +6,9 @@ import type { TerminalReadOutput } from '@dltech/atlas-protocol'
 import { ETerminalConnection } from '@dltech/atlas-ui/ai/terminal-states'
 import type { TerminalScreenHandle, TerminalSize } from '@dltech/atlas-ui/ai/terminal-screen'
 
-import { api, cloudCall } from '@/lib/api-client'
-
-import { usePodHold } from '../data/use-pod-hold'
-import { usePodWake } from '../data/use-pod-wake'
 import { podAttached } from '../data/pod-attachment'
 import { useSessionPaneValue } from '../panel/pane-value'
 import { PodDisconnected } from '../panel/pod-disconnected'
-import { usePodWakingLine } from '../panel/use-pod-waking-line'
 import { terminalTransport, type TerminalTransportOf } from './terminal-api'
 import {
   TerminalEmptyBody,
@@ -40,10 +35,9 @@ import { TerminalProblemBar, TerminalStatusBar } from './terminal-status'
 import { TerminalStrip } from './terminal-strip'
 import { bytesOf, type TerminalTransportArgs } from './terminal-transport'
 import { useTerminalStore, useTerminals } from './terminals-store'
+import { useTerminalPodWake } from './use-terminal-pod-wake'
 
 const DEFAULT_SIZE = { cols: 80, rows: 24 }
-
-const requestWake = (sessionId: string) => cloudCall(api.sessions.wake.mutate({ sessionId }))
 
 export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
   const { sessionId, status, checkouts } = useSessionPaneValue()
@@ -51,17 +45,7 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
   const store = useTerminalStore(sessionId)
   const snapshot = useTerminals(sessionId)
   const attached = podAttached(status)
-  usePodHold({ sessionId, active: attached })
-  const {
-    state: wakeState,
-    message: wakeMessage,
-    wakePod,
-  } = usePodWake({
-    sessionId,
-    live: attached,
-    wake: () => requestWake(sessionId).then(() => undefined),
-  })
-  const wakingLine = usePodWakingLine()
+  const wake = useTerminalPodWake({ sessionId, attached })
 
   const screens = useRef(new Map<string, TerminalScreenHandle>())
   const pending = useRef(new Map<string, PendingFrame[]>())
@@ -243,10 +227,10 @@ export function TerminalTab(props: { transportOf?: TerminalTransportOf } = {}) {
     return (
       <PodDisconnected
         tab="Terminal"
-        state={wakeState}
-        message={wakeMessage}
-        wakingLine={wakingLine}
-        onWake={wakePod}
+        state={wake.state}
+        message={wake.message}
+        wakingLine={wake.wakingLine}
+        onWake={wake.wakePod}
       />
     )
   }
