@@ -188,7 +188,11 @@ export default function SessionScreen() {
                 </View>
               )}
               {session.startFailure === undefined ? null : (
-                <StartFailedCard reason={session.startFailure.reason} onRetry={session.retry} />
+                <StartFailedCard
+                  key={session.startFailure.since ?? session.startFailure.reason}
+                  reason={session.startFailure.reason}
+                  onRetry={session.retry}
+                />
               )}
               <Composer
                 working={session.working}

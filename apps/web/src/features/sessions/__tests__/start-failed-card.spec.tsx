@@ -26,35 +26,39 @@ const mount = async (element: ReactElement) => {
   return () => act(async () => root.unmount())
 }
 
-const retryButton = () =>
-  Array.from(document.body.querySelectorAll('button')).find(
-    (button) => button.textContent === 'Retry',
-  )
+const retryButton = () => document.body.querySelector('button')
+
+const deferred = () => {
+  let settle: (accepted: boolean) => void = () => undefined
+  let fail: () => void = () => undefined
+  const promise = new Promise<boolean>((resolve, reject) => {
+    settle = resolve
+    fail = () => reject(new Error('retry failed'))
+  })
+  return { promise, settle, fail }
+}
 
 describe('StartFailedCard', () => {
   it('shows the title and the reason', async () => {
-    await mount(<StartFailedCard reason="no capacity" onRetry={() => Promise.resolve()} />)
+    await mount(<StartFailedCard reason="no capacity" onRetry={() => Promise.resolve(true)} />)
     expect(document.body.textContent).toContain("Atlas couldn't start this session")
     expect(document.body.textContent).toContain('no capacity')
   })
 
   it('omits the reason when there is none', async () => {
-    await mount(<StartFailedCard reason={undefined} onRetry={() => Promise.resolve()} />)
+    await mount(<StartFailedCard reason={undefined} onRetry={() => Promise.resolve(true)} />)
     expect(document.body.textContent).toBe("Atlas couldn't start this sessionRetry")
   })
 
-  it('calls retry once and disables the button while it is in flight', async () => {
+  it('calls retry once and shows Retrying while it is in flight', async () => {
     let calls = 0
-    let finish: () => void = () => undefined
-    const pending = new Promise<void>((resolve) => {
-      finish = resolve
-    })
+    const request = deferred()
     await mount(
       <StartFailedCard
         reason="x"
         onRetry={() => {
           calls += 1
-          return pending
+          return request.promise
         }}
       />,
     )
@@ -62,7 +66,34 @@ describe('StartFailedCard', () => {
     await act(async () => retryButton()?.click())
     expect(calls).toBe(1)
     expect(retryButton()?.disabled).toBe(true)
-    await act(async () => finish())
+    expect(retryButton()?.textContent).toBe('Retrying…')
+    expect(retryButton()?.querySelector('[role="status"], svg')).not.toBeNull()
+  })
+
+  it('stays Retrying after the retry is accepted', async () => {
+    const request = deferred()
+    await mount(<StartFailedCard reason="x" onRetry={() => request.promise} />)
+    await act(async () => retryButton()?.click())
+    await act(async () => request.settle(true))
+    expect(retryButton()?.disabled).toBe(true)
+    expect(retryButton()?.textContent).toBe('Retrying…')
+  })
+
+  it('returns to Retry when the retry is refused', async () => {
+    const request = deferred()
+    await mount(<StartFailedCard reason="x" onRetry={() => request.promise} />)
+    await act(async () => retryButton()?.click())
+    await act(async () => request.settle(false))
     expect(retryButton()?.disabled).toBe(false)
+    expect(retryButton()?.textContent).toBe('Retry')
+  })
+
+  it('returns to Retry when the retry throws', async () => {
+    const request = deferred()
+    await mount(<StartFailedCard reason="x" onRetry={() => request.promise} />)
+    await act(async () => retryButton()?.click())
+    await act(async () => request.fail())
+    expect(retryButton()?.disabled).toBe(false)
+    expect(retryButton()?.textContent).toBe('Retry')
   })
 })

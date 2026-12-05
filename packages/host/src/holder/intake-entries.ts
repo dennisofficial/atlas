@@ -5,6 +5,7 @@ import {
   INBOX_KIND_STOP,
   INBOX_KIND_WAKE_RETRY,
   retryReopenDraftsOf,
+  startRetriedDraftsOf,
   type InboxEntry,
   type PendingInputsState,
   type RecordEvent,
@@ -91,6 +92,7 @@ export const drainEntries = async (args: {
   const drainable: StagedDrainable[] = []
   let wakesTurn = false
   let reopened = false
+  let restarted = false
   for (const entry of args.entries) {
     if (args.scope === EIntakeScope.Child && skipsInChildScope(entry)) continue
     if (args.resolved.has(entry.inboxId)) continue
@@ -109,12 +111,16 @@ export const drainEntries = async (args: {
     }
     if (entry.kind === INBOX_KIND_RETRY) {
       if (childRetryAgentIdOf(entry) !== undefined) continue
+      const retried = restarted
+        ? []
+        : startRetriedDraftsOf({ events: args.events, inboxId: entry.inboxId })
+      if (retried.length > 0) restarted = true
       const reopen = reopened ? [] : retryReopenDraftsOf({ events: args.events })
       if (reopen.length > 0) {
         reopened = true
         wakesTurn = true
       }
-      await consumeQuietly({ ...args.glue, entry, drafts: reopen })
+      await consumeQuietly({ ...args.glue, entry, drafts: [...retried, ...reopen] })
       continue
     }
     if (isResizeEntry(entry)) continue

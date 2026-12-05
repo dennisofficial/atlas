@@ -159,6 +159,18 @@ describe('the client status fold', () => {
     expect(follower.getSnapshot().status?.state).toBe(ESessionStatus.Queued)
   })
 
+  it('leaves start-failed once the operator retried', () => {
+    const { follower } = setup()
+    const first = say({ follower, bodies: [startFailed] })
+    expect(follower.getSnapshot().status?.state).toBe(ESessionStatus.StartFailed)
+    say({
+      follower,
+      bodies: [{ type: 'session-start-retried', inboxId: 4 }],
+      from: headOf(first),
+    })
+    expect(follower.getSnapshot().status?.state).not.toBe(ESessionStatus.StartFailed)
+  })
+
   it('keeps folding after a restore from the log snapshot', async () => {
     const log = memorySessionLog()
     const first = setup(log)

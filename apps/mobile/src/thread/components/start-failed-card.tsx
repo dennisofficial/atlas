@@ -12,28 +12,19 @@ import {
 } from '@dltech/atlas-ui-native'
 import { radius, space } from '@dltech/atlas-ui/tokens'
 import { CircleAlert } from 'lucide-react-native'
-import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+
+import { useRetryPending } from './use-retry-pending'
 
 export const StartFailedCard = ({
   reason,
   onRetry,
 }: {
   reason: string | undefined
-  onRetry: () => Promise<void>
+  onRetry: () => Promise<boolean>
 }) => {
   const theme = useTheme()
-  const [pending, setPending] = useState(false)
-
-  const handleRetry = async () => {
-    if (pending) return
-    setPending(true)
-    try {
-      await onRetry()
-    } finally {
-      setPending(false)
-    }
-  }
+  const { pending, handleRetry } = useRetryPending(onRetry)
 
   return (
     <View
@@ -59,7 +50,7 @@ export const StartFailedCard = ({
         )}
       </View>
       <Button
-        label="Retry"
+        label={pending ? 'Retrying…' : 'Retry'}
         size={EButtonSize.Sm}
         variant={EButtonVariant.Outline}
         loading={pending}

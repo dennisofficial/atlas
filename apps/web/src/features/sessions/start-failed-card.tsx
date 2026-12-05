@@ -4,24 +4,22 @@ import { CircleAlertIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@dltech/atlas-ui/components/button'
+import { Spinner } from '@dltech/atlas-ui/components/spinner'
 
 export function StartFailedCard({
   reason,
   onRetry,
 }: {
   reason: string | undefined
-  onRetry: () => Promise<void>
+  onRetry: () => Promise<boolean>
 }) {
   const [pending, setPending] = useState(false)
 
   const handleRetry = async () => {
     if (pending) return
     setPending(true)
-    try {
-      await onRetry()
-    } finally {
-      setPending(false)
-    }
+    const accepted = await onRetry().catch(() => false)
+    if (!accepted) setPending(false)
   }
 
   return (
@@ -37,7 +35,8 @@ export function StartFailedCard({
         )}
       </div>
       <Button size="sm" variant="outline" disabled={pending} onClick={() => void handleRetry()}>
-        Retry
+        {pending ? <Spinner data-icon="inline-start" /> : null}
+        {pending ? 'Retrying…' : 'Retry'}
       </Button>
     </section>
   )

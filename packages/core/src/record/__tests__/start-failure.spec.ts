@@ -4,7 +4,7 @@ import { chainEvents } from '../chain-events'
 import { recordEventSchema, type RecordEventBody } from '../event'
 import { isRecordOnly } from '../loop-events'
 import { ESessionStatus, sessionStatusOf } from '../session-status'
-import { activeStartFailure } from '../start-failure'
+import { activeStartFailure, startRetriedDraftsOf } from '../start-failure'
 import { NOW, runId, threadId } from './support'
 
 const log = (bodies: RecordEventBody[]) =>
@@ -16,6 +16,8 @@ const failed = (inboxHead: number, permanent = false): RecordEventBody => ({
   inboxHead,
   permanent,
 })
+
+const retried = (inboxId: number): RecordEventBody => ({ type: 'session-start-retried', inboxId })
 
 const status = (args: {
   bodies: RecordEventBody[]
@@ -45,6 +47,33 @@ describe('session-start-failed', () => {
   })
 })
 
+describe('session-start-retried', () => {
+  it('round-trips through the v2 event schema as a record-only event', () => {
+    const [, event] = log([failed(1), retried(2)])
+    const parsed = recordEventSchema.parse(event)
+    expect(parsed).toMatchObject({ type: 'session-start-retried', inboxId: 2 })
+    expect(isRecordOnly(parsed)).toBe(true)
+  })
+})
+
+describe('startRetriedDraftsOf', () => {
+  it('drafts the retry while a start failure is active', () => {
+    expect(startRetriedDraftsOf({ events: log([failed(1)]), inboxId: 3 })).toEqual([
+      { type: 'session-start-retried', inboxId: 3 },
+    ])
+  })
+
+  it('drafts nothing without a start failure', () => {
+    expect(
+      startRetriedDraftsOf({ events: log([{ type: 'workspace-prepared' }]), inboxId: 3 }),
+    ).toEqual([])
+  })
+
+  it('drafts nothing once the failure has ended', () => {
+    expect(startRetriedDraftsOf({ events: log([failed(1), retried(2)]), inboxId: 3 })).toEqual([])
+  })
+})
+
 describe('activeStartFailure', () => {
   it('is the last failure with nothing after it', () => {
     expect(activeStartFailure(log([failed(2, true)]))).toEqual({
@@ -64,6 +93,8 @@ describe('activeStartFailure', () => {
     ['an assistant reply', { type: 'assistant-said', parts: [{ type: 'text', text: 'ok' }] }],
     ['a prepared workspace', { type: 'workspace-prepared' }],
     ['a prepare failure', { type: 'workspace-prepare-failed', reason: 'x', inboxHead: 1 }],
+    ['a retry', { type: 'session-start-retried', inboxId: 2 }],
+    ['a new workspace attempt', { type: 'workspace-attempt-started', attempt: 2 }],
   ])('ends at %s', (_name, ender) => {
     expect(activeStartFailure(log([failed(1), ender]))).toBeUndefined()
   })
@@ -110,5 +141,16 @@ describe('sessionStatusOf with a start failure', () => {
       ],
     })
     expect(result.state).toBe(ESessionStatus.Idle)
+  })
+
+  it('stops reporting failed once the operator retried', () => {
+    expect(status({ bodies: [failed(1), retried(2)] }).state).not.toBe(ESessionStatus.StartFailed)
+  })
+
+  it('reports preparing once a never-prepared session starts a new workspace attempt', () => {
+    const result = status({
+      bodies: [failed(1), { type: 'workspace-attempt-started', attempt: 2 }],
+    })
+    expect(result.state).toBe(ESessionStatus.Preparing)
   })
 })

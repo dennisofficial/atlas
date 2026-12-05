@@ -38,8 +38,12 @@ export const isWakingSandbox = (status: Status): boolean =>
 export const isSessionFailed = (status: Status): boolean =>
   status !== undefined && FAILED.has(status.state)
 
-export const startFailureOf = (status: Status): { reason: string | undefined } | undefined =>
-  status?.state === ESessionStatus.StartFailed ? { reason: status.reason } : undefined
+export type StartFailureView = { reason: string | undefined; since: string | undefined }
+
+export const startFailureOf = (status: Status): StartFailureView | undefined =>
+  status?.state === ESessionStatus.StartFailed
+    ? { reason: status.reason, since: status.since }
+    : undefined
 
 const CONNECTION_LINE: Record<ESessionConnection, string | null> = {
   [ESessionConnection.Live]: null,

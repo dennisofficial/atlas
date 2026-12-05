@@ -163,6 +163,8 @@ const START_FAILURE_ENDERS: ReadonlySet<string> = new Set([
   'workspace-prepared',
   'workspace-prepare-failed',
   'run-failed',
+  'session-start-retried',
+  'workspace-attempt-started',
 ])
 
 const activePrepareFailureOf = (log: readonly StoredEvent[]): number | undefined => {

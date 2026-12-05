@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 
+import { ELastWake, type PrepareResult } from '../ports'
 import { flushUntil, makeRig, seedSession, SESSION, THREAD_ID } from './holder-rig'
+
+const WATCH = {
+  provider: 'agent37',
+  instanceId: async () => 'inst-1',
+  sleptForMs: async () => undefined,
+  lastWake: () => ELastWake.Ok,
+  wakeStartedAtMs: () => undefined,
+}
 
 class PermanentError extends Error {}
 
@@ -78,5 +87,82 @@ describe('a retry inbox entry after a start failure', () => {
           event.type === 'user-said' && (event as { inboxId?: number }).inboxId === retry.inboxId,
       ),
     ).toEqual([])
+  })
+
+  it('records the retry before the sandbox wake ends, in the commit that consumes it', async () => {
+    const first = await makeRig({})
+    await seedSession(first)
+    await first.post('hello')
+    await first.holder.start()
+    await first.wake()
+    const answered = await flushUntil({
+      check: async () => (await first.events()).some((event) => event.type === 'assistant-said'),
+    })
+    expect(answered).toBe(true)
+    await first.holder.drain()
+
+    const wake = Promise.withResolvers<void>()
+    const rig = await makeRig({
+      plane: first.plane,
+      store: first.store,
+      bus: first.bus,
+      clock: first.clock,
+      beforeRuntime: failOnce(),
+      isPermanentStartError: (error) => error instanceof PermanentError,
+      sandboxWake: WATCH,
+      connectGate: wake.promise,
+      prepare: async (): Promise<PrepareResult> => {
+        await wake.promise
+        return { ok: true }
+      },
+    })
+    await rig.holder.start()
+    await rig.post('again')
+    await rig.bus.wake(SESSION)
+    await flushUntil({
+      check: async () =>
+        (await recordedEvents(rig)).some((event) => event.type === 'session-start-failed'),
+    })
+    await rig.flush()
+    const preparedBefore = (await recordedEvents(rig)).filter(
+      (event) => event.type === 'workspace-prepared',
+    ).length
+
+    const retry = await rig.plane.post({ sessionId: SESSION, kind: 'retry', payload: '{}' })
+    await rig.bus.wake(SESSION)
+    const retried = await flushUntil({
+      check: async () =>
+        (await recordedEvents(rig)).some((event) => event.type === 'session-start-retried'),
+    })
+    expect(retried).toBe(true)
+    const events = await recordedEvents(rig)
+    expect(events.filter((event) => event.type === 'workspace-prepared')).toHaveLength(
+      preparedBefore,
+    )
+    const marker = events.findIndex((event) => event.type === 'session-start-retried')
+    expect(events[marker]).toMatchObject({ inboxId: retry.inboxId })
+    expect(events[marker + 1]).toMatchObject({ type: 'input-consumed', inboxId: retry.inboxId })
+    expect(events.filter((event) => event.type === 'session-start-retried')).toHaveLength(1)
+    wake.resolve()
+  })
+
+  it('records no retry marker when no start failure is active', async () => {
+    const rig = await makeRig({})
+    await seedSession(rig)
+    await rig.holder.start()
+    const retry = await rig.plane.post({ sessionId: SESSION, kind: 'retry', payload: '{}' })
+    await rig.wake()
+    const consumed = await flushUntil({
+      check: async () =>
+        (await recordedEvents(rig)).some(
+          (event) =>
+            event.type === 'input-consumed' &&
+            (event as { inboxId?: number }).inboxId === retry.inboxId,
+        ),
+    })
+    expect(consumed).toBe(true)
+    expect((await recordedEvents(rig)).map((event) => event.type)).not.toContain(
+      'session-start-retried',
+    )
   })
 })

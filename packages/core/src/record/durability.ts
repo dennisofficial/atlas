@@ -42,6 +42,7 @@ export const EVENT_DURABILITY = {
   'background-shell-awaiting-input': false,
   'retry-scheduled': false,
   'session-start-failed': false,
+  'session-start-retried': false,
   'user-said': false,
   'assistant-said': false,
   'tool-called': false,
