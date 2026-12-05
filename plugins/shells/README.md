@@ -55,7 +55,8 @@ its roster view.
 ### The slots
 
 `shellsPod` gives the four tools, the after-tool hook, the daemon listener, the reconcile, the
-`/shell-kill` handler and the `shells.background` prompt fragment.
+`/shell-kill` handler and the `shells.background` prompt fragment. For a sub-agent the fragment
+adds that its answer reaches its parent only after its last background shell ends.
 - `shells-adopted-bash` (afterTool): drafts `background-shell-started` when a `bash` call returns
   a backgrounded shell, and records that the shell has a stdin.
 - The thread-local daemon listener records shell endings only for shells owned by that thread.
