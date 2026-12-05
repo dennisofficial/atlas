@@ -11,7 +11,15 @@ import {
   minScaleFor,
   zoomAbout,
 } from './diagram-layout'
-import { hintStyle, type IMermaidColors, THEME_CSS, varsOf } from './mermaid-theme'
+import { mermaidChartThemeVariables } from '@dltech/atlas-ui/lib/mermaid-charts'
+
+import {
+  hintStyle,
+  type IMermaidColors,
+  mermaidColorsKeyOf,
+  THEME_CSS,
+  varsOf,
+} from './mermaid-theme'
 
 const RESTING_TRANSFORM: IDiagramTransform = { scale: 1, x: 0, y: 0 }
 const INTERACTIVE_HINT = 'Pinch to zoom, drag to pan, double-tap to fit'
@@ -79,7 +87,7 @@ export default function MermaidView({
   const transformRef = useRef(transform)
   transformRef.current = transform
   const [touched, setTouched] = useState(false)
-  const themeKey = `${colors.card}|${colors.border}|${colors.foreground}|${colors.mutedForeground}|${colors.nodeFill}|${colors.nodeStroke}|${font}`
+  const themeKey = `${mermaidColorsKeyOf(colors)}|${font}`
 
   const fittedTransform = (): IDiagramTransform => {
     const box = viewport.current?.getBoundingClientRect()
@@ -108,6 +116,7 @@ export default function MermaidView({
           theme: 'base',
           fontFamily: font,
           themeCSS: THEME_CSS,
+          themeVariables: mermaidChartThemeVariables,
         })
         const { svg } = await mermaid.render(renderId.current, source)
         const target = host.current

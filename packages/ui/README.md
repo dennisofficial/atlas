@@ -135,6 +135,9 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
 
 - `lib/mermaid-parse`: `parsesAsMermaid(source)` loads mermaid on demand and reports whether the
   source parses. A repaired diagram is checked with it before it replaces the broken one.
+- `lib/mermaid-charts`: `mermaidChartThemeVariables` and `MERMAID_CHART_CSS` theme xy charts and
+  pie charts from the `--chart-N`, `--foreground`, `--muted-foreground`, `--border`, `--card` and
+  `--background` CSS variables. The web message view and the iOS diagram view both use them.
 
 ### Highlight code
 

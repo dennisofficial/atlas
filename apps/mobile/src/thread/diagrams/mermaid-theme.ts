@@ -1,12 +1,15 @@
+import { MERMAID_CHART_CSS } from '@dltech/atlas-ui/lib/mermaid-charts'
 import type { CSSProperties } from 'react'
 
 export interface IMermaidColors {
+  background: string
   card: string
   border: string
   foreground: string
   mutedForeground: string
   nodeFill: string
   nodeStroke: string
+  chart: string[]
 }
 
 export const THEME_CSS = `
@@ -17,10 +20,24 @@ rect.actor, rect.note, .labelBox { fill: var(--node-fill) !important; stroke: va
 .actor-line { stroke: var(--node-stroke) !important; }
 .flowchart-link, .edgePath path, .messageLine0, .messageLine1 { stroke: var(--muted-foreground) !important; }
 .arrowheadPath, marker path { fill: var(--muted-foreground) !important; stroke: var(--muted-foreground) !important; }
-`
+${MERMAID_CHART_CSS}`
+
+export const mermaidColorsKeyOf = (colors: IMermaidColors): string =>
+  [
+    colors.background,
+    colors.card,
+    colors.border,
+    colors.foreground,
+    colors.mutedForeground,
+    colors.nodeFill,
+    colors.nodeStroke,
+    ...colors.chart,
+  ].join('|')
 
 export const varsOf = ({ colors, font }: { colors: IMermaidColors; font: string }): CSSProperties =>
   ({
+    ...Object.fromEntries(colors.chart.map((color, index) => [`--chart-${index + 1}`, color])),
+    '--background': colors.background,
     '--card': colors.card,
     '--border': colors.border,
     '--foreground': colors.foreground,

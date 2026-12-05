@@ -1,3 +1,5 @@
+import { MERMAID_CHART_CSS, mermaidChartThemeVariables } from '#lib/mermaid-charts'
+
 const THEME_CSS = `
 .node rect, .node polygon, .node circle, .node ellipse, .node path, .cluster rect { fill: var(--card) !important; stroke: var(--border) !important; }
 .nodeLabel, .nodeLabel p, .label, .label text, .edgeLabel, .edgeLabel p, text, text.actor > tspan, .noteText > tspan { fill: var(--foreground) !important; color: var(--foreground) !important; }
@@ -12,6 +14,7 @@ export const mermaidOptions = {
   config: {
     theme: 'base',
     fontFamily: 'var(--font-sans)',
-    themeCSS: THEME_CSS,
+    themeCSS: `${THEME_CSS}${MERMAID_CHART_CSS}`,
+    themeVariables: mermaidChartThemeVariables,
   },
 }
