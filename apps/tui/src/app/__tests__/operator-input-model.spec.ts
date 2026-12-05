@@ -2,7 +2,12 @@ import { describe, expect, test } from 'bun:test'
 
 import type { RecordEvent } from '@dltech/atlas-core'
 
-import { awaitingStateOf, deliveringStateOf, operatorInputViewOf } from '../operator-input-model'
+import {
+  awaitingStateOf,
+  deliveringStateOf,
+  operatorInputViewOf,
+  sentStateOf,
+} from '../operator-input-model'
 
 const REQUEST = { callId: 'call-1', prompt: 'paste the token' }
 
@@ -53,6 +58,15 @@ describe('operatorInputViewOf', () => {
       typed: 's3cret',
       waitText: 'Answer received. Waiting for the sandbox to wake.',
     })
+  })
+
+  test('a sent answer stays sent until the log holds its receipt', () => {
+    const request = awaitingStateOf({ request: REQUEST }).request
+    const local = sentStateOf({ request, typed: 's3cret' })
+    expect(operatorInputViewOf({ local, events: [PARKED], sandboxWaking: false })).toBe(local)
+    expect(
+      operatorInputViewOf({ local, events: [PARKED, RECEIPT], sandboxWaking: false }),
+    ).toMatchObject({ kind: 'received' })
   })
 
   test('a receipt for another call does not count', () => {

@@ -4,11 +4,12 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { ANSWER_POSTING_TEXT, ANSWER_SENT_TEXT } from '@dltech/atlas-plugin-operator/client'
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 import { toCallId } from '@dltech/atlas-core'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
 
-import { OPERATOR_ANSWER_SENDING, OPERATOR_INPUT_HEADING } from '../../ui/components/operator-input'
+import { OPERATOR_INPUT_HEADING } from '../../ui/components/operator-input'
 import { frameShowing, frameWhen } from '../../ui/__tests__/waiting'
 import { teardown } from '../../ui/markdown/__tests__/harness'
 import { ACCOUNT_FILE_VERSION, writeAccount, type AccountFile } from '../account/account-file'
@@ -199,10 +200,25 @@ describe('a parked operator request in a v2 session', () => {
 
       const frame = await frameShowing({
         setup: mounted.setup,
-        text: OPERATOR_ANSWER_SENDING,
+        text: ANSWER_POSTING_TEXT,
         within: WITHIN,
       })
       expect(frame).not.toContain('cancel the request')
+    } finally {
+      await teardown(mounted.setup)
+    }
+  }, 30_000)
+
+  test('a posted answer without a receipt says it was sent, like web and iOS', async () => {
+    const mounted = await open()
+
+    try {
+      park(mounted)
+      await frameShowing({ setup: mounted.setup, text: PROMPT, within: WITHIN })
+      await mounted.setup.mockInput.typeText('s3cret')
+      mounted.setup.mockInput.pressEnter()
+
+      await frameShowing({ setup: mounted.setup, text: ANSWER_SENT_TEXT, within: WITHIN })
     } finally {
       await teardown(mounted.setup)
     }
@@ -217,7 +233,7 @@ describe('a parked operator request in a v2 session', () => {
       park(mounted)
       await frameShowing({ setup: mounted.setup, text: PROMPT, within: WITHIN })
       mounted.setup.mockInput.pressEscape()
-      await frameShowing({ setup: mounted.setup, text: OPERATOR_ANSWER_SENDING, within: WITHIN })
+      await frameShowing({ setup: mounted.setup, text: ANSWER_POSTING_TEXT, within: WITHIN })
       mounted.setup.mockInput.pressEscape()
       mounted.setup.mockInput.pressEnter()
       await mounted.setup.renderOnce()

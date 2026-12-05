@@ -1,3 +1,4 @@
+import { ANSWER_POSTING_TEXT, ANSWER_SENT_TEXT } from '@dltech/atlas-plugin-operator/client'
 import type { PasteEvent, TextareaRenderable } from '@opentui/core'
 import React, { type RefObject } from 'react'
 
@@ -13,8 +14,6 @@ import { Spans, type Span } from './spans'
 
 export const OPERATOR_INPUT_HEADING = 'The agent needs you to paste something'
 
-export const OPERATOR_ANSWER_SENDING = 'Sending…'
-
 export function operatorInputHints(state: OperatorInputState): readonly Hint[] {
   if (state.kind !== 'awaiting') return []
   return [
@@ -25,7 +24,8 @@ export function operatorInputHints(state: OperatorInputState): readonly Hint[] {
 }
 
 const progressTextOf = (state: OperatorInputState): string | null => {
-  if (state.kind === 'delivering') return OPERATOR_ANSWER_SENDING
+  if (state.kind === 'delivering') return ANSWER_POSTING_TEXT
+  if (state.kind === 'sent') return ANSWER_SENT_TEXT
   if (state.kind === 'received') return state.waitText
   return null
 }

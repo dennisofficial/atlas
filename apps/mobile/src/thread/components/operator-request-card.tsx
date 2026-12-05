@@ -23,12 +23,14 @@ const OperatorRequestCard = ({
   request,
   sending,
   label,
+  progress,
   error,
   onOpen,
 }: {
   request: PendingOperatorAnswer
   sending: boolean
   label: string
+  progress: string | undefined
   error: string | undefined
   onOpen: () => void
 }) => {
@@ -54,6 +56,11 @@ const OperatorRequestCard = ({
         <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={3}>
           {request.prompt}
         </Text>
+        {progress === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+            {progress}
+          </Text>
+        )}
         {error === undefined ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
             {error}
@@ -109,6 +116,7 @@ export const OperatorRequestDock = ({ operator }: { operator: OperatorRequestCon
         request={request}
         sending={operator.sending}
         label={operator.label}
+        progress={operator.progress}
         error={operator.error}
         onOpen={handleOpen}
       />
@@ -118,7 +126,7 @@ export const OperatorRequestDock = ({ operator }: { operator: OperatorRequestCon
         value={text}
         sending={operator.sending}
         declining={operator.declining}
-        progress={operator.label}
+        progress={operator.progress}
         error={operator.error}
         onChange={handleChange}
         onClose={handleClose}

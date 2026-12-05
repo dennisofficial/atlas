@@ -3,8 +3,9 @@ import { useMemo, useRef, useState } from 'react'
 import type { Event, RecordEvent } from '@dltech/atlas-core'
 import {
   type AnswerReceipt,
+  answerProgressTextOf,
   answerReceiptOf,
-  answerWaitTextOf,
+  EAnswerProgress,
 } from '@dltech/atlas-plugin-operator/client'
 
 import {
@@ -13,9 +14,6 @@ import {
   type OperatorAnswerKey,
   type OperatorAnswerResult,
 } from '@/features/threads/data/operator-answer'
-
-export const OPERATOR_ANSWER_SENDING = 'Sending…'
-export const OPERATOR_ANSWER_SENT = 'Answer sent. Waiting for the session to confirm.'
 
 export enum EAnswerAction {
   Answer = 'answer',
@@ -48,7 +46,10 @@ export const answerProgressOf = (args: {
     return {
       submitting: true,
       cancelling: false,
-      progress: answerWaitTextOf({ sandboxWaking: args.sandboxWaking }),
+      progress: answerProgressTextOf({
+        progress: EAnswerProgress.Received,
+        sandboxWaking: args.sandboxWaking,
+      }),
       error: undefined,
     }
   }
@@ -60,7 +61,10 @@ export const answerProgressOf = (args: {
   return {
     submitting: true,
     cancelling: local.phase === 'sending' && local.action === EAnswerAction.Cancel,
-    progress: local.phase === 'sending' ? OPERATOR_ANSWER_SENDING : OPERATOR_ANSWER_SENT,
+    progress: answerProgressTextOf({
+      progress: local.phase === 'sending' ? EAnswerProgress.Posting : EAnswerProgress.Sent,
+      sandboxWaking: args.sandboxWaking,
+    }),
     error: undefined,
   }
 }

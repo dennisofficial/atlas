@@ -31,6 +31,11 @@ export const deliveringStateOf = (args: {
   typed: string
 }): OperatorInputState => ({ kind: 'delivering', request: args.request, typed: args.typed })
 
+export const sentStateOf = (args: {
+  request: OperatorInputRequestView
+  typed: string
+}): OperatorInputState => ({ kind: 'sent', request: args.request, typed: args.typed })
+
 export const failedStateOf = (args: {
   request: OperatorInputRequestView
   typed: string

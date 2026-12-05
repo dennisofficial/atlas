@@ -3,11 +3,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act, type ReactElement } from 'react'
 
 import type { RecordEvent } from '@dltech/atlas-core'
-import { answerWaitTextOf } from '@dltech/atlas-plugin-operator/client'
+import {
+  ANSWER_POSTING_TEXT,
+  ANSWER_SENT_TEXT,
+  answerWaitTextOf,
+} from '@dltech/atlas-plugin-operator/client'
 
 import { ETranscriptKind, type RequestItem } from '@/features/threads/data/transcript-items'
 
-import { OPERATOR_ANSWER_SENDING, OPERATOR_ANSWER_SENT } from '../data/use-operator-request'
 import { OperatorRequestDock } from '../operator-request-dock'
 
 const PROMPT = 'Paste the login code from your email'
@@ -260,7 +263,7 @@ describe('the operator request dock', () => {
     await press('Enter')
 
     expect(buttonNamed('Send')?.hasAttribute('disabled')).toBe(true)
-    expect(document.body.textContent).toContain(OPERATOR_ANSWER_SENT)
+    expect(document.body.textContent).toContain(ANSWER_SENT_TEXT)
   })
 
   it('says Sending while the post is in flight and posts a double tap once', async () => {
@@ -269,14 +272,14 @@ describe('the operator request dock', () => {
     await type(ANSWER)
     await press('Enter')
 
-    expect(document.body.textContent).toContain(OPERATOR_ANSWER_SENDING)
+    expect(document.body.textContent).toContain(ANSWER_POSTING_TEXT)
     expect(buttonNamed('Cancel')?.hasAttribute('disabled')).toBe(true)
     await press('Enter')
     await press('Escape')
     await fetchStub.release()
 
     expect(answers()).toHaveLength(1)
-    expect(document.body.textContent).toContain(OPERATOR_ANSWER_SENT)
+    expect(document.body.textContent).toContain(ANSWER_SENT_TEXT)
   })
 
   it('labels the cancel while it is in flight and sends it once', async () => {
@@ -285,7 +288,7 @@ describe('the operator request dock', () => {
     await click(buttonNamed('Cancel'))
 
     expect(buttonNamed('Cancelling')?.hasAttribute('disabled')).toBe(true)
-    expect(document.body.textContent).toContain(OPERATOR_ANSWER_SENDING)
+    expect(document.body.textContent).toContain(ANSWER_POSTING_TEXT)
     await press('Escape')
     await fetchStub.release()
 

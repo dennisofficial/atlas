@@ -3,7 +3,12 @@ import type { ClientSlot } from '@dltech/atlas-plugin-sdk'
 import { operatorRequestEntries } from './request-entry'
 
 export {
+  ANSWER_POSTING_TEXT,
+  ANSWER_SENT_TEXT,
+  EAnswerProgress,
   OPERATOR_ANSWER_POST_TIMEOUT_MS,
+  answerProgressLabelOf,
+  answerProgressTextOf,
   answerReceiptOf,
   answerWaitTextOf,
   type AnswerReceipt,

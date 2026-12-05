@@ -18,6 +18,7 @@ export type OperatorRequestControl = {
   sending: boolean
   declining: boolean
   label: string
+  progress: string | undefined
   error: string | undefined
   handleAnswer: (value: string) => void
   handleDecline: () => void

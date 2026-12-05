@@ -1,8 +1,10 @@
 import type { OperatorRequestEntry } from '@dltech/atlas-client/transcript'
 import type { Event, RecordEvent } from '@dltech/atlas-core'
 import {
+  answerProgressLabelOf,
+  answerProgressTextOf,
   answerReceiptOf,
-  answerWaitTextOf,
+  EAnswerProgress,
   pendingOperatorRequestOf,
 } from '@dltech/atlas-plugin-operator/client'
 
@@ -30,11 +32,11 @@ export type OperatorAnswerView = {
   sending: boolean
   declining: boolean
   label: string
+  progress: string | undefined
   error: string | undefined
 }
 
 const IDLE_LABEL = 'Answer'
-const POSTING_LABEL = 'Sending…'
 
 const requestOf = (entry: OperatorRequestEntry): PendingOperatorAnswer => ({
   callId: entry.callId,
@@ -42,8 +44,15 @@ const requestOf = (entry: OperatorRequestEntry): PendingOperatorAnswer => ({
   shell: entry.shellId !== undefined,
 })
 
-const isPosting = (answer: OperatorAnswerState | null): boolean =>
-  answer?.phase === EAnswerPhase.Sending || answer?.phase === EAnswerPhase.Sent
+const progressOf = (args: {
+  answer: OperatorAnswerState | null
+  received: boolean
+}): EAnswerProgress | null => {
+  if (args.received) return EAnswerProgress.Received
+  if (args.answer?.phase === EAnswerPhase.Sending) return EAnswerProgress.Posting
+  if (args.answer?.phase === EAnswerPhase.Sent) return EAnswerProgress.Sent
+  return null
+}
 
 export const operatorAnswerViewOf = (args: {
   events: readonly (Event | RecordEvent)[]
@@ -52,27 +61,27 @@ export const operatorAnswerViewOf = (args: {
 }): OperatorAnswerView => {
   const entry = pendingOperatorRequestOf({ events: args.events })
   if (entry === null) {
-    return { request: null, sending: false, declining: false, label: IDLE_LABEL, error: undefined }
+    return {
+      request: null,
+      sending: false,
+      declining: false,
+      label: IDLE_LABEL,
+      progress: undefined,
+      error: undefined,
+    }
   }
 
   const request = requestOf(entry)
   const current = args.answer !== null && args.answer.callId === entry.callId ? args.answer : null
-  const receipt = answerReceiptOf({ events: args.events, callId: entry.callId })
-  if (receipt !== null) {
+  const received = answerReceiptOf({ events: args.events, callId: entry.callId }) !== null
+  const progress = progressOf({ answer: current, received })
+  if (progress !== null) {
     return {
       request,
       sending: true,
-      declining: false,
-      label: answerWaitTextOf({ sandboxWaking: args.sandboxWaking }),
-      error: undefined,
-    }
-  }
-  if (isPosting(current)) {
-    return {
-      request,
-      sending: true,
-      declining: current?.cancel === true,
-      label: POSTING_LABEL,
+      declining: progress === EAnswerProgress.Posting && current?.cancel === true,
+      label: answerProgressLabelOf(progress),
+      progress: answerProgressTextOf({ progress, sandboxWaking: args.sandboxWaking }),
       error: undefined,
     }
   }
@@ -81,6 +90,7 @@ export const operatorAnswerViewOf = (args: {
     sending: false,
     declining: false,
     label: IDLE_LABEL,
+    progress: undefined,
     error: current?.phase === EAnswerPhase.Failed ? current.error : undefined,
   }
 }

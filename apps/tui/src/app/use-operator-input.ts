@@ -21,6 +21,7 @@ import {
   deliveringStateOf,
   failedStateOf,
   operatorInputViewOf,
+  sentStateOf,
 } from './operator-input-model'
 import type { PendingOperatorRequest } from './operator-request'
 import type { SessionApi } from './session-api'
@@ -100,7 +101,10 @@ export function useOperatorInput(args: {
       } catch (failure) {
         if (attempt !== generation.current) return
         update(failedStateOf({ request: ready.request, typed: value, reason: refusalOf(failure) }))
+        return
       }
+      if (attempt !== generation.current) return
+      update(sentStateOf({ request: ready.request, typed: value }))
     },
     [api, sessionId, update],
   )
@@ -156,6 +160,10 @@ export function useOperatorInput(args: {
     update(deliveringStateOf({ request: ready.request, typed: ready.typed }))
     void api
       .answerOperator({ sessionId, callId: ready.request.requestId, cancel: true })
+      .then(() => {
+        if (attempt !== generation.current) return
+        update(sentStateOf({ request: ready.request, typed: ready.typed }))
+      })
       .catch((failure: unknown) => {
         if (attempt !== generation.current) return
         update(

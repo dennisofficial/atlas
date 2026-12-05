@@ -31,7 +31,7 @@ export const OperatorAnswerSheet = ({
   value: string
   sending: boolean
   declining: boolean
-  progress: string
+  progress: string | undefined
   error: string | undefined
   onChange: (value: string) => void
   onClose: () => void
@@ -97,7 +97,7 @@ export const OperatorAnswerSheet = ({
           />
         </View>
         <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
-          {sending ? progress : 'The model never sees what you type.'}
+          {progress ?? 'The model never sees what you type.'}
         </Text>
         {error === undefined ? null : (
           <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>

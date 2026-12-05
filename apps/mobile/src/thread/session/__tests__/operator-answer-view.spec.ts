@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { toCallId } from '@dltech/atlas-core'
 import { mintEvents } from '@dltech/atlas-client/stream-fixture'
+import { ANSWER_SENT_TEXT } from '@dltech/atlas-plugin-operator/client'
 
 import { EAnswerPhase, operatorAnswerViewOf } from '../operator-answer-view'
 
@@ -48,6 +49,7 @@ describe('operatorAnswerViewOf', () => {
       sending: false,
       declining: false,
       label: 'Answer',
+      progress: undefined,
       error: undefined,
     })
   })
@@ -72,13 +74,33 @@ describe('operatorAnswerViewOf', () => {
     expect(view.request).toMatchObject({ shell: true })
   })
 
-  it('says Sending while the answer is in flight and before the host logs it', () => {
-    const events = eventsOf([parked()])
+  it('says Sending while the answer is in flight', () => {
+    const view = viewOf({
+      events: eventsOf([parked()]),
+      answer: { callId: 'call_1', phase: EAnswerPhase.Sending, cancel: false },
+    })
 
-    for (const phase of [EAnswerPhase.Sending, EAnswerPhase.Sent]) {
-      const view = viewOf({ events, answer: { callId: 'call_1', phase, cancel: false } })
-      expect(view).toMatchObject({ sending: true, declining: false, label: 'Sending…' })
-    }
+    expect(view).toMatchObject({
+      sending: true,
+      declining: false,
+      label: 'Sending…',
+      progress: 'Sending…',
+    })
+  })
+
+  it('says Sent with the shared wait text once the post succeeds and before the host logs it', () => {
+    const view = viewOf({
+      events: eventsOf([parked()]),
+      answer: { callId: 'call_1', phase: EAnswerPhase.Sent, cancel: true },
+      sandboxWaking: true,
+    })
+
+    expect(view).toMatchObject({
+      sending: true,
+      declining: false,
+      label: 'Sent',
+      progress: ANSWER_SENT_TEXT,
+    })
   })
 
   it('marks a decline in flight as declining', () => {
@@ -95,7 +117,8 @@ describe('operatorAnswerViewOf', () => {
 
     expect(view).toMatchObject({
       sending: true,
-      label: 'Answer received. Delivering it to the session.',
+      label: 'Received',
+      progress: 'Answer received. Delivering it to the session.',
       error: undefined,
     })
   })
@@ -103,7 +126,7 @@ describe('operatorAnswerViewOf', () => {
   it('says the sandbox is waking while a received answer waits for it', () => {
     const view = viewOf({ events: eventsOf([parked(), posted()]), sandboxWaking: true })
 
-    expect(view.label).toBe('Answer received. Waiting for the sandbox to wake.')
+    expect(view.progress).toBe('Answer received. Waiting for the sandbox to wake.')
   })
 
   it('ignores a receipt for another call', () => {
