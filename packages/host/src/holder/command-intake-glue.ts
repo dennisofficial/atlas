@@ -4,6 +4,7 @@ import {
   type EventDraft,
   type InboxEntry,
   type PendingInputsState,
+  type RecordBody,
   type ThreadId,
 } from '@dltech/atlas-core'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
@@ -33,7 +34,7 @@ export type CommandGlue = {
 
 export type CommandEntryArgs = CommandGlue & {
   entry: InboxEntry
-  drafts?: readonly EventDraft[] | undefined
+  drafts?: readonly (EventDraft | RecordBody)[] | undefined
 }
 
 export type LoggedCommandsArgs = CommandGlue & {

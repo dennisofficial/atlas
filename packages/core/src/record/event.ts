@@ -23,7 +23,12 @@ import {
   type SandboxWakeEnded,
   type SandboxWakeStarted,
 } from './sandbox-wake'
-import { sessionStartFailedSchema, type SessionStartFailed } from './start-failure'
+import {
+  sessionStartFailedSchema,
+  sessionStartRetriedSchema,
+  type SessionStartFailed,
+  type SessionStartRetried,
+} from './start-failure'
 import { turnEndedSchema, turnStartedSchema, type TurnEnded, type TurnStarted } from './turns'
 import {
   workspaceAttemptStartedSchema,
@@ -116,6 +121,7 @@ export type RecordBody =
   | SandboxWakeStarted
   | SandboxWakeEnded
   | SessionStartFailed
+  | SessionStartRetried
   | TurnStarted
   | TurnEnded
 
@@ -200,6 +206,7 @@ const recordBodySchema: z.ZodType<RecordBody> = z.discriminatedUnion('type', [
   sandboxWakeStartedSchema,
   sandboxWakeEndedSchema,
   sessionStartFailedSchema,
+  sessionStartRetriedSchema,
   turnStartedSchema,
   turnEndedSchema,
 ])
@@ -224,6 +231,7 @@ const RECORD_TYPE_TABLE = {
   'sandbox-wake-started': true,
   'sandbox-wake-ended': true,
   'session-start-failed': true,
+  'session-start-retried': true,
   'turn-started': true,
   'turn-ended': true,
 } satisfies Record<RecordBody['type'], true>

@@ -104,7 +104,7 @@ const withRetry = (retries: readonly RetryFact[], retry: RetryFact): readonly Re
 const stepWorkspace = (facts: StatusFacts, event: RecordEvent): StatusFacts => {
   const prepared = facts.prepared || countsAsPrepared(event)
   if (event.type === 'workspace-attempt-started') {
-    return { ...facts, attempt: event.attempt, prepared, prepareFailure: null }
+    return { ...facts, attempt: event.attempt, prepared, prepareFailure: null, startFailure: null }
   }
   const currentAttempt = (attemptTagOf(event) ?? facts.attempt) === facts.attempt
   const prepareFailure =

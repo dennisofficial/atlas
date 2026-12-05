@@ -11,6 +11,13 @@ export const sessionStartFailedSchema = z.object({
 
 export type SessionStartFailed = z.infer<typeof sessionStartFailedSchema>
 
+export const sessionStartRetriedSchema = z.object({
+  type: z.literal('session-start-retried'),
+  inboxId: z.number().int().min(0),
+})
+
+export type SessionStartRetried = z.infer<typeof sessionStartRetriedSchema>
+
 export type StartFailure = {
   inboxHead: number
   reason: string
@@ -24,6 +31,8 @@ const ENDS_START_FAILURE: ReadonlySet<RecordEvent['type']> = new Set([
   'workspace-prepared',
   'workspace-prepare-failed',
   'run-failed',
+  'session-start-retried',
+  'workspace-attempt-started',
 ])
 
 export const endsStartFailure = (event: RecordEvent): boolean => ENDS_START_FAILURE.has(event.type)
@@ -40,3 +49,11 @@ export const activeStartFailure = (events: readonly RecordEvent[]): StartFailure
     at: failed.at,
   }
 }
+
+export const startRetriedDraftsOf = (args: {
+  events: readonly RecordEvent[]
+  inboxId: number
+}): readonly SessionStartRetried[] =>
+  activeStartFailure(args.events) === undefined
+    ? []
+    : [{ type: 'session-start-retried', inboxId: args.inboxId }]

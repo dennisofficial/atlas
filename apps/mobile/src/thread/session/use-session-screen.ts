@@ -3,6 +3,7 @@ import {
   type BlockingCommand,
   canReconnectOf,
   startFailureOf,
+  type StartFailureView,
   workHintOf,
 } from '@dltech/atlas-client/stream'
 import type { BootView } from '@dltech/atlas-client/session'
@@ -58,7 +59,7 @@ export type SessionScreen = ThreadView & {
   queued: QueuedTranscript
   sessionNameOf: SessionNameOf
   blocking: BlockingCommand | undefined
-  startFailure: { reason: string | undefined } | undefined
+  startFailure: StartFailureView | undefined
   workHint: string | undefined
   loaded: boolean
   fromCache: boolean
@@ -85,7 +86,7 @@ export type SessionScreen = ThreadView & {
   withdrawRemove: (inboxId: number) => void
   send: (message: { text: string; attachments: Attachment[] }) => Promise<boolean>
   stop: () => void
-  retry: () => Promise<void>
+  retry: () => Promise<boolean>
   reconnect: () => void
 }
 
@@ -224,11 +225,13 @@ export function useSessionScreen(args: {
   }, [api, sessionId])
 
   const retry = useCallback(async () => {
-    if (api === undefined) return
+    if (api === undefined) return false
     try {
       await api.sessions.retry.mutate({ sessionId })
+      return true
     } catch {
       setNotice('Retry failed. Try again.')
+      return false
     }
   }, [api, sessionId])
 

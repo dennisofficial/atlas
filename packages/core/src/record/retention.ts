@@ -25,6 +25,7 @@ export const EVENT_RETENTION = {
   'workspace-prepare-failed': ERetention.All,
   'sandbox-setup-reported': ERetention.All,
   'session-start-failed': ERetention.All,
+  'session-start-retried': ERetention.All,
   'session-archived': ERetention.All,
   'agent-spawned': ERetention.All,
   'agent-restarted': ERetention.All,

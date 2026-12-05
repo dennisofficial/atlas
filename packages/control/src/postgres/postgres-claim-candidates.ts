@@ -38,7 +38,8 @@ const needingHolderIn = (tx: Tx) =>
                     AND NOT EXISTS (SELECT 1 FROM "public"."Event" q
                       WHERE q."threadId" = s."mainThreadId" AND q."seq" > g."seq"
                         AND q."type" IN ('user-said', 'assistant-said', 'workspace-prepared',
-                          'workspace-prepare-failed', 'run-failed'))
+                          'workspace-prepare-failed', 'run-failed', 'session-start-retried',
+                          'workspace-attempt-started'))
                   ORDER BY g."seq" DESC LIMIT 1), 0))))
             OR EXISTS (SELECT 1 FROM "public"."InboxEntry" c
               WHERE c."sessionId" = s."id" AND c."consumedSeq" IS NULL

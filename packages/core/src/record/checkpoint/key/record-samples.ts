@@ -81,6 +81,7 @@ export const RECORD_SAMPLES: RecordSamples = {
     inboxHead: 1,
     permanent: false,
   },
+  'session-start-retried': { type: 'session-start-retried', inboxId: 2 },
   'turn-started': { type: 'turn-started', turnId: 'turn-1', cause: ETurnCause.Input },
   'turn-ended': {
     type: 'turn-ended',

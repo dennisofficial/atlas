@@ -77,6 +77,7 @@ const transcriptEventOf = (args: {
     case 'workspace-prepare-failed':
     case 'workspace-step':
     case 'session-start-failed':
+    case 'session-start-retried':
     case 'sandbox-wake-ended':
       return null
     case 'sandbox-wake-started':

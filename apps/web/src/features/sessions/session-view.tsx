@@ -252,9 +252,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
     onRestoreAttachments: composer.attachments.restore,
   })
 
-  const handleRetry = async () => {
-    await retrySessionNow(sessionId)
-  }
+  const handleRetry = () => retrySessionNow(sessionId)
   const handleStop = () => void stopSession({ api: sessionsApi, sessionId, notify: toast.error })
   const handleOpenPodSize = useCallback(() => {
     pane.openDetails()
@@ -459,7 +457,11 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                             onReconnect={() => sessionStream().reconnect()}
                           />
                           {startFailure === undefined ? null : (
-                            <StartFailedCard reason={startFailure.reason} onRetry={handleRetry} />
+                            <StartFailedCard
+                              key={startFailure.since ?? startFailure.reason}
+                              reason={startFailure.reason}
+                              onRetry={handleRetry}
+                            />
                           )}
                           <RefusalRows refusals={refusals} onDismiss={dismissRefusals} />
                           <RepairSignInDialog {...repair.dialogs.signIn} />

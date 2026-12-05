@@ -17,6 +17,8 @@ const ENDS_FAILURE: ReadonlySet<RecordEvent['type']> = new Set([
   'assistant-said',
   'workspace-prepared',
   'run-failed',
+  'session-start-retried',
+  'workspace-attempt-started',
 ])
 
 export const stepFailureMessage = (

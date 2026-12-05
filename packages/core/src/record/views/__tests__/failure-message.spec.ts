@@ -73,6 +73,12 @@ describe('failure message in the session view', () => {
     expect(afterFailure([...bodies, said('retry')])).toBe(false)
   })
 
+  it('clears the failure head once the operator retried', () => {
+    const retried: RecordEventBody = { type: 'session-start-retried', inboxId: 2 }
+    expect(folded([prepared, posted(1), started(1), retried]).failureHead).toBeNull()
+    expect(afterFailure([prepared, posted(1), started(1), retried, posted(3)])).toBe(false)
+  })
+
   it('recomputes from the visible tail when edits are replayed', () => {
     const list = events([prepared, posted(1), started(1), posted(2)])
     const state = list.reduce(stepSessionView, initialSessionViewState)

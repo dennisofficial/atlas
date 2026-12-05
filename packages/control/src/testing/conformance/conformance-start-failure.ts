@@ -98,5 +98,19 @@ export function describeControlPlaneStartFailures(params: ConformanceParams): vo
       await post('message')
       expect(await claimable()).toEqual([SESSION])
     })
+
+    it('treats a failure ended by a retry as no failure', async () => {
+      await appendAs({
+        bodies: [{ type: 'workspace-prepared' }],
+        wantsHolder: false,
+      })
+      await post('message')
+      await failStart(1)
+      await appendAs({
+        bodies: [{ type: 'session-start-retried', inboxId: 2 }],
+        wantsHolder: false,
+      })
+      expect(await claimable()).toEqual([SESSION])
+    })
   })
 }
