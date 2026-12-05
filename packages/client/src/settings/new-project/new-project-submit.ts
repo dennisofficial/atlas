@@ -1,8 +1,8 @@
-import type { CreateProjectBody } from '@/features/project-settings/data/project-api'
+import type { ProjectSave } from '@dltech/atlas-wire/web'
 
-import type { SecretPair } from './new-project-secrets'
+import type { SecretPair } from '../access/secrets'
 
-export interface SubmissionProgress {
+export interface ProjectSubmission {
   projectId: string | null
   remaining: readonly SecretPair[]
 }
@@ -13,9 +13,9 @@ export async function submitProject({
   createProject,
   putSecret,
 }: {
-  body: CreateProjectBody
-  progress: SubmissionProgress
-  createProject: (body: CreateProjectBody) => Promise<{ id: string }>
+  body: ProjectSave
+  progress: ProjectSubmission
+  createProject: (body: ProjectSave) => Promise<{ id: string }>
   putSecret: (args: SecretPair & { projectId: string }) => Promise<void>
 }): Promise<void> {
   if (progress.projectId === null) {

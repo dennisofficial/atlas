@@ -1,11 +1,8 @@
 import { ENV_NAME_PATTERN } from '@dltech/atlas-wire/web'
 
-export { parseEnvLines } from '@/features/settings/parts/env-secrets-dialogs'
-export type { SecretPair } from '@/features/settings/parts/env-secrets-dialogs'
+import type { SecretPair } from '../access/secrets'
 
-import type { SecretPair } from '@/features/settings/parts/env-secrets-dialogs'
-
-export function secretsErrorOf(pairs: readonly SecretPair[]): string | null {
+export function projectSecretsErrorOf(pairs: readonly SecretPair[]): string | null {
   const seen = new Set<string>()
   for (const pair of pairs) {
     if (!ENV_NAME_PATTERN.test(pair.name)) {

@@ -12,6 +12,24 @@ import {
   DialogTitle,
 } from '@dltech/atlas-ui/components/dialog'
 import { Spinner } from '@dltech/atlas-ui/components/spinner'
+import {
+  canContinueFromRepository,
+  canCreateProject,
+  emptyProjectDraft,
+  ENewProjectStep,
+  type EProjectSource,
+  nextProjectStep,
+  previousProjectStep,
+  type ProjectDraft,
+  type ProjectDraftPatch,
+  projectNameErrorOf,
+  projectNameOf,
+  projectSaveBodyOf,
+  projectStepPosition,
+  type ProjectSubmission,
+  submitProject,
+  visibleProjectNameError,
+} from '@dltech/atlas-client/settings'
 import type { Project } from '@dltech/atlas-wire/web'
 
 import { PROJECTS_KEY } from '@/lib/cloud-keys'
@@ -19,30 +37,9 @@ import { useInvalidateCloud } from '@/lib/use-invalidate-cloud'
 import { createProject } from '@/features/project-settings/data/project-api'
 import { putSecret } from '@/features/settings/data/shared/resource-api'
 
-import { secretsErrorOf } from './new-project-secrets'
-import { submitProject, type SubmissionProgress } from './new-project-submit'
-
 import { DetailsStep } from './new-project-details-step'
-import {
-  additionalReposOf,
-  canContinueFromRepository,
-  createBodyOf,
-  emptyDraft,
-  nameErrorOf,
-  nextStep,
-  previousStep,
-  stepPosition,
-  suggestedName,
-  visibleNameError,
-} from './new-project-draft'
 import { RepositoryStep } from './new-project-repository-step'
 import { SourceStep } from './new-project-source-step'
-import {
-  ENewProjectStep,
-  type DraftPatch,
-  type EProjectSource,
-  type ProjectDraft,
-} from './new-project-types'
 
 export interface NewProjectDialogProps {
   open: boolean
@@ -79,30 +76,30 @@ function NewProjectBody({
   const router = useRouter()
   const invalidateCloud = useInvalidateCloud()
   const [step, setStep] = useState(ENewProjectStep.Source)
-  const [draft, setDraft] = useState<ProjectDraft>(() => emptyDraft())
+  const [draft, setDraft] = useState<ProjectDraft>(() => emptyProjectDraft())
   const [submitting, setSubmitting] = useState(false)
-  const progress = useRef<SubmissionProgress>({ projectId: null, remaining: [] })
+  const progress = useRef<ProjectSubmission>({ projectId: null, remaining: [] })
   const inFlight = useRef(false)
   const [saveError, setSaveError] = useState(false)
-  const patch: DraftPatch = (changes) => setDraft((current) => ({ ...current, ...changes }))
+  const patch: ProjectDraftPatch = (changes) => setDraft((current) => ({ ...current, ...changes }))
 
   const copy = STEP_COPY[step]
-  const position = stepPosition({ step, source: draft.source })
-  const name = draft.nameTouched ? draft.name : suggestedName(draft) || draft.name
-  const nameError = nameErrorOf({ name, projects })
-  const canCreate =
-    !submitting &&
-    (progress.current.projectId !== null ||
-      (nameError === null &&
-        additionalReposOf(draft) !== null &&
-        secretsErrorOf(draft.secrets) === null))
+  const position = projectStepPosition({ step, source: draft.source })
+  const name = projectNameOf(draft)
+  const nameError = projectNameErrorOf({ name, projects })
+  const canCreate = canCreateProject({
+    draft,
+    projects,
+    submission: progress.current,
+    submitting,
+  })
 
   const handleSelectSource = (source: EProjectSource) => {
     patch({ source })
-    setStep(nextStep({ step: ENewProjectStep.Source, source }))
+    setStep(nextProjectStep({ step: ENewProjectStep.Source, source }))
   }
-  const handleBack = () => setStep(previousStep({ step, source: draft.source }))
-  const handleContinue = () => setStep(nextStep({ step, source: draft.source }))
+  const handleBack = () => setStep(previousProjectStep({ step, source: draft.source }))
+  const handleContinue = () => setStep(nextProjectStep({ step, source: draft.source }))
   const handleCreate = async () => {
     if (!canCreate || inFlight.current) return
     inFlight.current = true
@@ -111,7 +108,7 @@ function NewProjectBody({
     try {
       if (progress.current.projectId === null) progress.current.remaining = draft.secrets
       await submitProject({
-        body: createBodyOf({ draft, name }),
+        body: projectSaveBodyOf({ draft, name }),
         progress: progress.current,
         createProject,
         putSecret,
@@ -169,7 +166,10 @@ function NewProjectBody({
               <DetailsStep
                 draft={{ ...draft, name }}
                 patch={patch}
-                nameError={visibleNameError({ error: nameError, touched: draft.nameTouched })}
+                nameError={visibleProjectNameError({
+                  error: nameError,
+                  touched: draft.nameTouched,
+                })}
               />
             ) : null}
           </div>

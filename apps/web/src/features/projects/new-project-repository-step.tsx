@@ -1,5 +1,10 @@
 import { FolderGit2Icon, LockIcon, RefreshCwIcon } from 'lucide-react'
 
+import {
+  draftRepositoryPatchOf,
+  type ProjectDraft,
+  type ProjectDraftPatch,
+} from '@dltech/atlas-client/settings'
 import type { GithubRepoSummary } from '@dltech/atlas-wire/web'
 import { Button } from '@dltech/atlas-ui/components/button'
 import {
@@ -20,7 +25,6 @@ import { RepositoryStepSkeleton } from './project-skeletons'
 import { BranchField } from './new-project-branch-field'
 import { ConnectGithub } from './new-project-connect'
 import { findGithubRepo, repoChoices, repoInputError } from './new-project-repos'
-import type { DraftPatch, ProjectDraft } from './new-project-types'
 import { useGithubRepos } from './use-github-repos'
 
 const RECENT_REPO_COUNT = 4
@@ -28,7 +32,7 @@ const RECENT_REPO_COUNT = 4
 interface PickerProps {
   repos: readonly GithubRepoSummary[]
   draft: ProjectDraft
-  patch: DraftPatch
+  patch: ProjectDraftPatch
 }
 
 export function RecentTiles({ repos, draft, patch }: PickerProps) {
@@ -38,12 +42,7 @@ export function RecentTiles({ repos, draft, patch }: PickerProps) {
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {repos.slice(0, RECENT_REPO_COUNT).map((repo) => {
           const selected = draft.repo === repo.fullName
-          const handleClick = () =>
-            patch({
-              repo: repo.fullName,
-              repoQuery: repo.fullName,
-              branch: null,
-            })
+          const handleClick = () => patch(draftRepositoryPatchOf(repo.fullName))
           return (
             <li key={repo.fullName} className="min-w-0">
               <button
@@ -134,7 +133,13 @@ export function RepoPicker({
   )
 }
 
-export function RepositoryStep({ draft, patch }: { draft: ProjectDraft; patch: DraftPatch }) {
+export function RepositoryStep({
+  draft,
+  patch,
+}: {
+  draft: ProjectDraft
+  patch: ProjectDraftPatch
+}) {
   const query = useGithubRepos()
   return (
     <QueryGate query={query} label="repositories" skeleton={<RepositoryStepSkeleton />}>

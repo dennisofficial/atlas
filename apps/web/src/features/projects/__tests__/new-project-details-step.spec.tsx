@@ -2,13 +2,14 @@ import { describe, expect, it } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { emptyProjectDraft } from '@dltech/atlas-client/settings'
+
 import { DetailsStep } from '../new-project-details-step'
-import { emptyDraft } from '../new-project-draft'
 
 describe('DetailsStep', () => {
   it('asks for a name and description without an owner picker', () => {
     const html = renderToStaticMarkup(
-      <DetailsStep draft={emptyDraft()} patch={() => undefined} nameError={null} />,
+      <DetailsStep draft={emptyProjectDraft()} patch={() => undefined} nameError={null} />,
     )
     expect(html).toContain('Name')
     expect(html).toContain('Description')
@@ -19,7 +20,7 @@ describe('DetailsStep', () => {
 
 describe('DetailsStep with a repository', () => {
   it('offers additional repositories and secrets without runtime settings', () => {
-    const draft = { ...emptyDraft(), repo: 'compai/csa' }
+    const draft = { ...emptyProjectDraft(), repo: 'compai/csa' }
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <DetailsStep draft={draft} patch={() => undefined} nameError={null} />
