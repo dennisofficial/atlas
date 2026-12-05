@@ -2,28 +2,24 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-export const WAKE_TIMEOUT_MS = 300_000
-
-export type PodWakeState = 'asleep' | 'waking' | 'timeout' | 'elsewhere'
+export type PodWakeState = 'asleep' | 'waking' | 'failed' | 'elsewhere'
 
 export function nextPodWakeState(args: {
   previous: PodWakeState
-  event: 'wake' | 'live' | 'timeout' | 'elsewhere' | 'gone'
+  event: 'wake' | 'live' | 'refused' | 'elsewhere' | 'gone'
 }): PodWakeState {
   if (args.event === 'live' || args.event === 'gone') return 'asleep'
-  if (args.event === 'timeout') return args.previous === 'waking' ? 'timeout' : args.previous
+  if (args.event === 'refused') return args.previous === 'waking' ? 'failed' : args.previous
   if (args.event === 'elsewhere') return 'elsewhere'
   return 'waking'
 }
 
-export function usePodWake(args: {
-  sessionId: string
-  live: boolean
-  wake: () => Promise<void>
-  timeoutMs?: number
-}): { state: PodWakeState; message: string | undefined; wakePod: () => void } {
+export function usePodWake(args: { sessionId: string; live: boolean; wake: () => Promise<void> }): {
+  state: PodWakeState
+  message: string | undefined
+  wakePod: () => void
+} {
   const { sessionId, live, wake } = args
-  const timeoutMs = args.timeoutMs ?? WAKE_TIMEOUT_MS
   const [local, setLocal] = useState<PodWakeState | 'idle'>('idle')
   const [message, setMessage] = useState<string | undefined>(undefined)
   const [liveBefore, setLiveBefore] = useState(live)
@@ -43,12 +39,6 @@ export function usePodWake(args: {
     setMessage(undefined)
   }, [sessionId])
 
-  useEffect(() => {
-    if (local !== 'waking') return undefined
-    const timer = setTimeout(() => setLocal('timeout'), timeoutMs)
-    return () => clearTimeout(timer)
-  }, [local, timeoutMs])
-
   const wakePod = useCallback(() => {
     if (local === 'waking') return
     setMessage(undefined)
@@ -57,7 +47,9 @@ export function usePodWake(args: {
       () => undefined,
       (failure: unknown) => {
         setMessage(failure instanceof Error ? failure.message : undefined)
-        setLocal('timeout')
+        setLocal((previous) =>
+          previous === 'idle' ? previous : nextPodWakeState({ previous, event: 'refused' }),
+        )
       },
     )
   }, [local, wake])

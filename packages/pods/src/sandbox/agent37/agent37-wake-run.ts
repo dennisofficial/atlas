@@ -2,7 +2,7 @@ import { SandboxUnavailableError } from '@dltech/atlas-host'
 
 import type { DaemonEndpoint, SandboxTarget } from '../sandbox-provider'
 import { EPodStart } from '../sandbox-provider'
-import { DAEMON_READY_DEADLINE_MS, withinDeadline } from '../wake-deadline'
+import { DAEMON_READY_DEADLINE_MS, withinDeadline, type DeadlineHold } from '../wake-deadline'
 import { EWakeStage, WakeFailedError } from '../wake-failure'
 import type { Agent37Client } from './agent37-client'
 import { agent37SeededEndpointOf } from './agent37-endpoint'
@@ -34,6 +34,7 @@ export type Agent37WakeRequest = {
     client: Agent37Client
     instanceId: string
     signal: AbortSignal
+    hold?: DeadlineHold | undefined
   }): Promise<boolean>
 }
 
@@ -122,12 +123,13 @@ const wakeWithin = async (
     const repairedLater = daemonVersionDeferred
       ? false
       : await withinDeadline({
-          work: (signal) =>
+          work: (signal, hold) =>
             args.ensureDaemon({
               target: args.target,
               client,
               instanceId: resolved.instanceId,
               signal,
+              hold,
             }),
           ms: provider.daemonDeadlineMs ?? DAEMON_READY_DEADLINE_MS,
           signal: args.signal,

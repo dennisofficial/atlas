@@ -5,7 +5,7 @@ import { EWakeFailure, EWakeStage, WakeFailedError } from './wake-failure'
 export { DAEMON_READY_DEADLINE_MS }
 
 export const DAEMON_READY_DEADLINE_MESSAGE =
-  'Agent37 started the pod, but the Atlas daemon in it did not answer within 2 minutes'
+  'Agent37 reports the pod running, but the Atlas daemon in it did not answer within 2 minutes'
 
 export const daemonDeadlineFailureOf = (args: {
   instanceId?: string | undefined
@@ -44,8 +44,10 @@ export const abortedWake = (args: {
     else args.signal.addEventListener('abort', fail, { once: true })
   })
 
+export type DeadlineHold = <T>(work: Promise<T>) => Promise<T>
+
 export const withinDeadline = async <T>(args: {
-  work: (signal: AbortSignal) => Promise<T>
+  work: (signal: AbortSignal, hold: DeadlineHold) => Promise<T>
   ms: number
   onDeadline: () => Error
   signal?: AbortSignal | undefined
@@ -54,16 +56,30 @@ export const withinDeadline = async <T>(args: {
   const workSignal =
     args.signal === undefined ? stopped.signal : AbortSignal.any([args.signal, stopped.signal])
   let timer: ReturnType<typeof setTimeout> | undefined
+  let expire: (failure: Error) => void = () => undefined
   const expired = new Promise<never>((_, reject) => {
+    expire = reject
+  })
+  expired.catch(() => undefined)
+  const arm = (): void => {
+    clearTimeout(timer)
     timer = setTimeout(() => {
-      reject(args.onDeadline())
+      expire(args.onDeadline())
       stopped.abort()
     }, args.ms)
     timer.unref?.()
-  })
-  expired.catch(() => undefined)
+  }
+  const hold: DeadlineHold = async (work) => {
+    clearTimeout(timer)
+    try {
+      return await work
+    } finally {
+      if (!stopped.signal.aborted) arm()
+    }
+  }
+  arm()
   try {
-    return await Promise.race([args.work(workSignal), expired])
+    return await Promise.race([args.work(workSignal, hold), expired])
   } finally {
     clearTimeout(timer)
     stopped.abort()

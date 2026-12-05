@@ -212,7 +212,7 @@ describe('Agent37SandboxProvider.wake with no deadline of its own', () => {
 
       expect(failure).toBeInstanceOf(WakeFailedError)
       expect(failure.message).toContain(
-        'Agent37 started the pod, but the Atlas daemon in it did not answer within 2 minutes',
+        'Agent37 reports the pod running, but the Atlas daemon in it did not answer within 2 minutes',
       )
       expect(failure.report).toMatchObject({
         reason: EWakeFailure.Deadline,
@@ -338,7 +338,7 @@ describe('Agent37SandboxProvider.wake over reads that report a per-instance trut
         stage: EWakeStage.Daemon,
       })
       expect(failure.message).toContain(
-        'Agent37 started the pod, but the Atlas daemon in it did not answer within 2 minutes',
+        'Agent37 reports the pod running, but the Atlas daemon in it did not answer within 2 minutes',
       )
     } finally {
       cleanup()

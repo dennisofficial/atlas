@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, setSystemTime } from 'bun:test'
 
 import { EPodStart } from '../../sandbox-provider'
 import { Agent37Error, type Agent37Client } from '../agent37-client'
@@ -7,85 +7,10 @@ import {
   agent37SleptForMsOf,
   agent37StartOf,
   agent37WedgedOf,
-  repairAgent37IfWedged,
   settleAgent37Instance,
   sleepAgent37Instance,
 } from '../agent37-lifecycle'
-import { readyAgent37Instance, type Agent37RunningReport } from '../agent37-ready'
-import type {
-  Agent37Health,
-  Agent37Logs,
-  Agent37Status,
-  Agent37StatusReason,
-} from '../agent37-types'
-
-const HEALTHY: Agent37Health = {
-  running: true,
-  restart_count: 0,
-  exit_code: null,
-  oom_suspected: false,
-}
-
-const logsOf = (health: Agent37Health | null): Agent37Logs => ({
-  logs: '',
-  truncated: false,
-  health,
-  fetched_at: 0,
-})
-
-const statusesOf = (statuses: readonly Agent37Status[]) => {
-  let reads = 0
-  const get: Agent37Client['get'] = async ({ id }) => {
-    const status = statuses[Math.min(reads, statuses.length - 1)] ?? 'running'
-    reads += 1
-    return { id, status, url: `https://${id}.agent37.app` }
-  }
-  return { get, reads: () => reads }
-}
-
-const clientOf = (args: { get: Agent37Client['get']; logs?: (() => Agent37Logs) | undefined }) => {
-  const updates: string[] = []
-  const slept: string[] = []
-  const started: string[] = []
-  const client: Agent37Client = {
-    create: async () => {
-      throw new Error('unused')
-    },
-    get: args.get,
-    list: async () => ({ data: [] }),
-    remove: async () => undefined,
-    sleep: async ({ id }) => void slept.push(id),
-    start: async ({ id }) => {
-      started.push(id)
-      return { id, status: 'running' }
-    },
-    resize: async ({ id }) => ({ id, status: 'running', url: '' }),
-    update: async ({ id }) => {
-      updates.push(id)
-      return { id, status: 'updating' }
-    },
-    edit: async ({ id, metadata }) => ({
-      id,
-      status: 'running',
-      url: `https://${id}.agent37.app`,
-      metadata,
-    }),
-    logs: async () => (args.logs === undefined ? logsOf(HEALTHY) : args.logs()),
-    exec: async () => ({ exit_code: 0, stdout: '', stderr: '', truncated: false }),
-    probe: async () => ({ status: 200, body: '' }),
-    signedUrl: async ({ id, port }) => `https://${id}-${port}.agent37.app/?a37_token=a37`,
-    usage: async () => ({ from: '', to: '' }),
-    metrics: async () => ({
-      series: {},
-      limits: { cpu_cores: 0, memory_bytes: 0, disk_bytes: 0 },
-      hours: 1,
-      step_seconds: 60,
-      fetched_at: 0,
-    }),
-    events: async () => ({ from: '', to: '', events: [] }),
-  }
-  return { client, updates, slept, started }
-}
+import { HEALTHY, clientOf, logsOf, statusesOf } from './agent37-lifecycle.fixtures'
 
 describe('agent37WedgedOf', () => {
   it('is true only for a stopped container that has crash-looped past the threshold', () => {
@@ -109,7 +34,27 @@ describe('settleAgent37Instance', () => {
     expect(reads()).toBe(3)
   })
 
-  it('fails with the status it stayed in when the instance never settles', async () => {
+  it('keeps waiting on a transient status past any budget of its own until Agent37 settles it', async () => {
+    const startAt = Date.now()
+    let reads = 0
+    const get: Agent37Client['get'] = async ({ id }) => {
+      reads += 1
+      setSystemTime(new Date(startAt + reads * 10 * 60_000))
+      return { id, status: reads <= 4 ? 'updating' : 'running', url: '' }
+    }
+    const { client } = clientOf({ get })
+
+    try {
+      const instance = await settleAgent37Instance({ client, id: 'inst-1', pollMs: 1 })
+
+      expect(instance.status).toBe('running')
+      expect(reads).toBe(5)
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  it('fails with the status it stayed in when the caller gives it a budget', async () => {
     const { get } = statusesOf(['updating'])
     const { client } = clientOf({ get })
 
@@ -178,42 +123,6 @@ describe('sleepAgent37Instance', () => {
   })
 })
 
-describe('repairAgent37IfWedged', () => {
-  it('leaves a healthy container alone', async () => {
-    const { get } = statusesOf(['running'])
-    const { client, updates } = clientOf({ get })
-
-    expect(await repairAgent37IfWedged({ client, id: 'inst-1' })).toBe(false)
-    expect(updates).toEqual([])
-  })
-
-  it('logs why it resets the os layer and waits for the container to run again', async () => {
-    const { get } = statusesOf(['running'])
-    let reads = 0
-    const lines: string[] = []
-    const { client, updates } = clientOf({
-      get,
-      logs: () => {
-        reads += 1
-        return logsOf(reads === 1 ? { ...HEALTHY, running: false, restart_count: 62 } : HEALTHY)
-      },
-    })
-
-    const repaired = await repairAgent37IfWedged({
-      client,
-      id: 'inst-1',
-      pollMs: 1,
-      log: (line) => lines.push(line),
-    })
-
-    expect(repaired).toBe(true)
-    expect(updates).toEqual(['inst-1'])
-    expect(lines).toContain(
-      'agent37 instance inst-1 crash-loops (restart_count 62); resetting its os layer',
-    )
-  })
-})
-
 describe('agent37SleptForMsOf', () => {
   it('measures the sleep from slept_at of an instance that is asleep', () => {
     const instance = { id: 'inst-1', status: 'sleeping' as const, url: '', slept_at: 1_796_107_687 }
@@ -225,149 +134,6 @@ describe('agent37SleptForMsOf', () => {
     const unknown = { id: 'inst-1', status: 'sleeping' as const, url: '' }
     expect(agent37SleptForMsOf({ instance: running, atMs: 1_796_200_000_000 })).toBeUndefined()
     expect(agent37SleptForMsOf({ instance: unknown, atMs: 1_796_200_000_000 })).toBeUndefined()
-  })
-})
-
-describe('readyAgent37Instance', () => {
-  it('starts a sleeping instance and waits for it to run', async () => {
-    const { get } = statusesOf(['sleeping', 'running'])
-    const { client, started } = clientOf({ get })
-
-    expect(await readyAgent37Instance({ client, id: 'inst-1' })).toBe(EPodStart.Woke)
-
-    expect(started).toEqual(['inst-1'])
-  })
-
-  it('reports how long the instance slept before the wake', async () => {
-    const sleptAt = 1_796_107_687
-    const atMs = sleptAt * 1000 + 7 * 3_600_000
-    let reads = 0
-    const get: Agent37Client['get'] = async ({ id }) => {
-      reads += 1
-      return {
-        id,
-        status: reads === 1 ? 'sleeping' : 'running',
-        url: `https://${id}.agent37.app`,
-        slept_at: sleptAt,
-      }
-    }
-    const { client } = clientOf({ get })
-    const reports: Agent37RunningReport[] = []
-
-    const start = await readyAgent37Instance({
-      client,
-      id: 'inst-1',
-      wallNow: () => atMs,
-      onRunning: (report) => void reports.push(report),
-    })
-
-    expect(start).toBe(EPodStart.Woke)
-    expect(reports[0]?.sleptForMs).toBe(7 * 3_600_000)
-  })
-
-  it('reports no sleep for an instance that was already awake', async () => {
-    const { get } = statusesOf(['running'])
-    const { client } = clientOf({ get })
-    const reports: Agent37RunningReport[] = []
-
-    await readyAgent37Instance({
-      client,
-      id: 'inst-1',
-      onRunning: (report) => void reports.push(report),
-    })
-
-    expect(reports[0]?.sleptForMs).toBeUndefined()
-  })
-
-  it('fails an asleep instance Agent37 stamped with a fresh reason, without calling start', async () => {
-    const stampedAt = 1_796_236_934
-    const reason: Agent37StatusReason = {
-      code: 'timeout',
-      operation: 'start',
-      message: 'The operation timed out',
-      at: stampedAt,
-    }
-    const { get } = statusesOf(['sleeping'])
-    const { client, started } = clientOf({
-      get: async (args) => ({ ...(await get(args)), status_reason: reason }),
-    })
-
-    const waking = readyAgent37Instance({
-      client,
-      id: 'inst-1',
-      pollMs: 1,
-      wakeStartedAtMs: stampedAt * 1000 - 1_000,
-    })
-
-    await expect(waking).rejects.toThrow('Agent37 could not start this sandbox (timeout on start)')
-    expect(started).toEqual([])
-  })
-
-  it('starts an asleep instance whose status reason predates the wake', async () => {
-    const stampedAt = 1_796_236_934
-    const reason: Agent37StatusReason = { code: 'timeout', operation: 'start', at: stampedAt }
-    const { get } = statusesOf(['sleeping', 'running'])
-    let reads = 0
-    const { client, started } = clientOf({
-      get: async (args) => {
-        reads += 1
-        return { ...(await get(args)), ...(reads === 1 ? { status_reason: reason } : {}) }
-      },
-    })
-
-    expect(
-      await readyAgent37Instance({
-        client,
-        id: 'inst-1',
-        pollMs: 1,
-        wakeStartedAtMs: stampedAt * 1000 + 60_000,
-      }),
-    ).toBe(EPodStart.Woke)
-    expect(started).toEqual(['inst-1'])
-  })
-
-  it('keeps a start in flight while a read shows waking with an older reason', async () => {
-    const reason: Agent37StatusReason = {
-      code: 'timeout',
-      operation: 'start',
-      message: 'The operation timed out',
-      at: 1_796_236_934,
-    }
-    const { get } = statusesOf(['sleeping', 'waking', 'running'])
-    let reads = 0
-    const { client } = clientOf({
-      get: async (args) => {
-        reads += 1
-        return { ...(await get(args)), ...(reads >= 2 ? { status_reason: reason } : {}) }
-      },
-    })
-    const starting: Agent37Client = { ...client, start: () => new Promise(() => undefined) }
-
-    const waking = readyAgent37Instance({
-      client: starting,
-      id: 'inst-1',
-      pollMs: 1,
-      wakeStartedAtMs: 1_796_236_934_000 + 60_000,
-    })
-
-    expect(await waking).toBe(EPodStart.Woke)
-  })
-
-  it('repairs a wedged running instance instead of probing it', async () => {
-    const { get } = statusesOf(['running'])
-    let reads = 0
-    const { client, updates, started } = clientOf({
-      get,
-      logs: () => {
-        reads += 1
-        return logsOf(reads === 1 ? { ...HEALTHY, running: false, restart_count: 5 } : HEALTHY)
-      },
-    })
-
-    expect(await readyAgent37Instance({ client, id: 'inst-1' })).toBe(EPodStart.Repaired)
-
-    expect(updates).toEqual(['inst-1'])
-    expect(started).toEqual([])
   })
 })
 

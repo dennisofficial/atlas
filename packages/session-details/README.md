@@ -102,7 +102,8 @@ decides nothing.
 - `podSectionViewOf({ pod, live, sandbox, startHint? })`: the `PodSectionView`. `podChipStatusOf` gives the chip
   status it reads. `EPodState` names the state, and `PodShape` the shape. The package defines its own
   types so it never imports the design system. A surface maps `EPodState` to its own. `startHint`
-  is the caller's slow-start line, which it computes from the open wake and the clock
+  is the caller's Agent37 status line for a starting pod (status, elapsed time, and a slow note past
+  two minutes), which it computes from the open wake and the clock
   (`podStartHintOf` in `@dltech/atlas-client/transcript`).
 - A `sleeping` or `stopped` pod that carries a reason is a start Agent37 has given up on, so its
   phase is `failed`: `state` is `EPodState.Failed` and `powerFailure` holds the provider message

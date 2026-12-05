@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EWakeFailure, EWakeStage, WakeFailedError } from '../../wake-failure'
+import {
+  EWakeFailure,
+  EWakeStage,
+  WakeFailedError,
+  type WakeFailureReport,
+} from '../../wake-failure'
+import type { Agent37InstanceIds } from '../agent37-instances'
 import {
   agent37FailedMessageOf,
+  agent37FailedNoteOf,
   agent37StartFailureOf,
   agent37WakeFailureOf,
+  seedFailedStartOf,
 } from '../agent37-provider-failure'
 import type { Agent37Instance, Agent37Status, Agent37StatusReason } from '../agent37-types'
 
@@ -155,6 +163,7 @@ describe('agent37WakeFailureOf', () => {
       error: agent37FailedMessageOf(START_TIMEOUT),
       sandboxReason:
         'The operation timed out before the instance was ready. Try again, and contact support if it persists.',
+      sandboxStatus: 'sleeping',
     })
   })
 
@@ -173,5 +182,42 @@ describe('agent37WakeFailureOf', () => {
         wakeStartedAtMs: START_STAMP_MS,
       }),
     ).toBeNull()
+  })
+})
+
+describe('seedFailedStartOf', () => {
+  const seededOf = async (report: WakeFailureReport) => {
+    const seeded: Array<{ status: Agent37Status; reason?: string | undefined }> = []
+    const instances: Agent37InstanceIds = {
+      find: async () => null,
+      remember: async () => undefined,
+      forget: async () => undefined,
+      seedStatus: async ({ status, reason }) => void seeded.push({ status, reason }),
+    }
+    await seedFailedStartOf({ instances, podSessionId: 'pod-1', report })
+    return seeded
+  }
+
+  const reportOf = (status: Agent37Status): WakeFailureReport => {
+    const failure = agent37WakeFailureOf({
+      instance: instanceOf(status, START_TIMEOUT, 1_796_236_900),
+      elapsedMs: 0,
+      wakeStartedAtMs: START_STAMP_MS - 60_000,
+    })
+    if (failure === null) throw new Error('expected a wake failure')
+    return failure.report
+  }
+
+  it('seeds the status Agent37 reported with the failure', async () => {
+    for (const status of ['failed', 'sleeping', 'stopped'] as const)
+      expect(await seededOf(reportOf(status))).toEqual([
+        { status, reason: agent37FailedNoteOf(START_TIMEOUT) },
+      ])
+  })
+
+  it('seeds nothing when the failure carries no status Agent37 reported', async () => {
+    const report = { ...reportOf('sleeping'), sandboxStatus: undefined }
+    expect(await seededOf(report)).toEqual([])
+    expect(await seededOf({ ...reportOf('sleeping'), sandboxStatus: 'waking' })).toEqual([])
   })
 })

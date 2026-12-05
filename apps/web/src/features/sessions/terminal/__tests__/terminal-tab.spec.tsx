@@ -207,7 +207,7 @@ describe('TerminalTab', () => {
           button.textContent?.includes('Wake pod'),
         ) ?? null,
       )
-      expect(container.textContent).toContain('Waking pod…')
+      expect(container.textContent).toContain('Waking the pod…')
     } finally {
       globalThis.fetch = originalFetch
     }

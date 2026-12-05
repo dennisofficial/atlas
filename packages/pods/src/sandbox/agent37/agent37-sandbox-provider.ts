@@ -1,6 +1,11 @@
 import { EPodResizeProbe, type PodShape } from '@dltech/atlas-core'
 
-import { DAEMON_READY_DEADLINE_MS, daemonDeadlineFailureOf, withinDeadline } from '../wake-deadline'
+import {
+  DAEMON_READY_DEADLINE_MS,
+  daemonDeadlineFailureOf,
+  withinDeadline,
+  type DeadlineHold,
+} from '../wake-deadline'
 import {
   SandboxProvider,
   type DaemonEndpoint,
@@ -44,12 +49,13 @@ export class Agent37SandboxProvider extends SandboxProvider {
     if (instanceId === null) throw new Error(`no agent37 instance is recorded for ${podSessionId}`)
     const startedAt = Date.now()
     await withinDeadline({
-      work: (signal) =>
+      work: (signal, hold) =>
         this.ensureDaemon({
           target: args.target,
           client: this.clientOf(args.target.credentials.apiKey),
           instanceId,
           signal,
+          hold,
           ...(args.hello === undefined ? {} : { hello: args.hello }),
         }),
       ms: this.daemonDeadlineMs,
@@ -63,6 +69,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
     client: Agent37Client
     instanceId: string
     signal: AbortSignal
+    hold?: DeadlineHold | undefined
     hello?: DaemonHello | undefined
   }): Promise<boolean> {
     return await verifyAgent37Daemon({
@@ -78,6 +85,7 @@ export class Agent37SandboxProvider extends SandboxProvider {
       // would race it and answer with a probe error instead of the daemon message
       budgetMs: AGENT37_NO_DEADLINE_MS,
       signal: args.signal,
+      hold: args.hold,
       hello: args.hello,
       ...(this.args.log === undefined ? {} : { log: this.args.log }),
     })

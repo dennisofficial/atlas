@@ -46,7 +46,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `SandboxProvider` has `wake`, `stop`, `keepAlive`, `resize`, `delete` and `list`. A wake has no
   deadline of its own while Agent37 reports an in-progress status (`provisioning`, `starting`,
   `waking`, `restarting`, `updating`, `stopping`): it keeps polling every 500 ms until Agent37
-  settles the instance. Only the signal of the caller that owns the sandbox ends that wait: a lease
+  settles the instance. A read that times out or hits a network error is not an answer: the wait
+  reads again. Only the signal of the caller that owns the sandbox ends that wait: a lease
   loss, a drain or a runtime stop closes it. A turn stop does not, because it ends only that turn's
   wait on the setup gate.
   Once Agent37 reports `running`, the Atlas daemon in the pod must answer within
@@ -54,7 +55,8 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   itself, and a resumed pod's wake returns at `running` with `daemonVersionDeferred`, deferring the
   version probe to the link hello. The same `DAEMON_READY_DEADLINE_MS` bounds the host's first link
   readiness after that wake, so a daemon that never answers fails the prepare as
-  `EWakeFailure.Deadline` at stage `daemon`, whichever path the wake took. A start call that times
+  `EWakeFailure.Deadline` at stage `daemon`, whichever path the wake took. That deadline pauses only
+  while a crash-loop repair waits on a transient Agent37 status such as `updating`. A start call that times
   out or answers `202 starting` is not a failure: the wake reads the instance instead of trusting
   the answer. A start refusal the account cannot change, such as `401` or `capacity_unavailable`,
   fails the wake at once instead of re-issuing the start. An Agent37 capacity failure gets a message
@@ -101,9 +103,10 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
   sleep without a reason Agent37 stamped after it slept is started again rather than failed; while
   that `start` is in flight the wake reads the instance every 500 ms, so the start call's 15 minute
   HTTP timeout never becomes the wake's.
-- On that failure the provider seeds the session's sandbox status as `sleeping` with the
-  `sandboxReason` stamped at `readStartedAt`, so a `running` write that landed after that read wins
-  the guard (`seedFailedStartOf` in `sandbox/agent37/agent37-provider-failure`).
+- On that failure the provider seeds the session's sandbox status with the status Agent37 reported
+  (`failed`, `sleeping` or `stopped`) and the `sandboxReason` stamped at `readStartedAt`, so a
+  `running` write that landed after that read wins the guard (`seedFailedStartOf` in
+  `sandbox/agent37/agent37-provider-failure`). It never seeds a status Agent37 did not report.
 
 ### Read the sandbox config
 

@@ -1,3 +1,4 @@
+import type { DeadlineHold } from '../wake-deadline'
 import type { DaemonHello } from '../sandbox-provider'
 
 import type { Agent37Client } from './agent37-client'
@@ -19,6 +20,7 @@ export const verifyAgent37Daemon = async (args: {
   bundleUrl: string
   budgetMs: number
   signal: AbortSignal
+  hold?: DeadlineHold | undefined
   hello?: DaemonHello | undefined
   log?: ((line: string) => void) | undefined
 }): Promise<boolean> => {
@@ -45,11 +47,12 @@ export const verifyAgent37Daemon = async (args: {
     token: args.token,
     budgetMs: args.budgetMs,
     signal: args.signal,
-    repair: async () =>
+    repair: () =>
       repairAgent37IfWedged({
         client,
         id: args.instanceId,
         signal: args.signal,
+        ...(args.hold === undefined ? {} : { hold: args.hold }),
         ...(args.log === undefined ? {} : { log: args.log }),
       }),
     ...(args.log === undefined ? {} : { log: args.log }),

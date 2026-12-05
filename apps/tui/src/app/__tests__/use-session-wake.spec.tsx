@@ -5,19 +5,18 @@ import type { SessionWakeInput } from '@dltech/atlas-protocol'
 
 import { deferred, mountProbe } from '../../ui/hooks/__tests__/mention-reader-fixture'
 import type { SessionApi } from '../session-api'
-import { EPodWake, WAKE_TIMEOUT_MS, useSessionWake, type PodWake } from '../use-session-wake'
+import { EPodWake, useSessionWake, type PodWake } from '../use-session-wake'
 
 const SESSION_ID = 'session-one'
 
 type Probe = { wake: PodWake | null }
 
-function Screen(props: { probe: Probe; api: Pick<SessionApi, 'wakePod'> }): React.ReactNode {
-  const wake = useSessionWake({
-    api: props.api,
-    sessionId: SESSION_ID,
-    live: true,
-    timeoutMs: WAKE_TIMEOUT_MS,
-  })
+function Screen(props: {
+  probe: Probe
+  api: Pick<SessionApi, 'wakePod'>
+  live: boolean
+}): React.ReactNode {
+  const wake = useSessionWake({ api: props.api, sessionId: SESSION_ID, live: props.live })
   props.probe.wake = wake
   return <text>{wake.state}</text>
 }
@@ -27,17 +26,47 @@ const wakeOf = (probe: Probe): PodWake => {
   return probe.wake
 }
 
-const probing = async (api: Pick<SessionApi, 'wakePod'>) => {
+const probing = async (api: Pick<SessionApi, 'wakePod'>, live = true) => {
   const probe: Probe = { wake: null }
   const mounted = await mountProbe<Probe>({
-    render: (state) => <Screen probe={state} api={api} />,
+    render: (state) => <Screen probe={state} api={api} live={live} />,
     props: probe,
   })
   return { mounted, probe }
 }
 
 describe('useSessionWake', () => {
-  it('presses the provider again after an Agent37 failure, before the wake timeout', async () => {
+  it('stays waking until the pod is live, with no client deadline', async () => {
+    const api: Pick<SessionApi, 'wakePod'> = { wakePod: async () => ({ state: 'waking' }) }
+    const { mounted, probe } = await probing(api, false)
+
+    try {
+      await mounted.act(() => wakeOf(probe).handleWake())
+      expect(wakeOf(probe).state).toBe(EPodWake.Waking)
+      await mounted.act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+      expect(wakeOf(probe).state).toBe(EPodWake.Waking)
+    } finally {
+      await mounted.done()
+    }
+  })
+
+  it('fails only when the wake request itself is refused', async () => {
+    const api: Pick<SessionApi, 'wakePod'> = {
+      wakePod: async () => {
+        throw new Error('network down')
+      },
+    }
+    const { mounted, probe } = await probing(api, false)
+
+    try {
+      await mounted.act(() => wakeOf(probe).handleWake())
+      expect(wakeOf(probe).state).toBe(EPodWake.Failed)
+    } finally {
+      await mounted.done()
+    }
+  })
+
+  it('presses the provider again after an Agent37 failure', async () => {
     const calls: SessionWakeInput[] = []
     const api: Pick<SessionApi, 'wakePod'> = {
       wakePod: async (input) => {

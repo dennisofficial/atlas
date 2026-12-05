@@ -57,7 +57,11 @@ const wakeRowsOf = (bodies: readonly RecordEventBody[]): SandboxWakeEntry[] =>
   }).entries.filter((entry): entry is SandboxWakeEntry => entry.kind === EEntryKind.SandboxWake)
 
 const startMs = Date.parse(WAKE_STARTED_AT)
-const failedStatus = { phase: EPodPowerPhase.Failed, sandboxReason: AGENT37_REASON }
+const failedStatus = {
+  phase: EPodPowerPhase.Failed,
+  sandboxReason: AGENT37_REASON,
+  agent37Status: undefined,
+}
 
 describe('the pod-start row of the 2026-12-04 incident', () => {
   it('shows what the panel shows while Agent37 reports the pod failed and the wake is open', () => {
@@ -93,7 +97,7 @@ describe('the pod-start row of the 2026-12-04 incident', () => {
       now: startMs + 600_000,
     })
     expect(view.state).toBe(ESandboxWakeState.Failed)
-    expect(view.title).toBe('Stopped waiting for the pod after 5 min 0 s')
+    expect(view.title).toBe('Atlas stopped waiting for the pod after 5 min 0 s')
     expect(view.working).toBe(false)
     expect(view.report).toBeUndefined()
   })

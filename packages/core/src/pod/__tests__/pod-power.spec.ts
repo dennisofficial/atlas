@@ -112,4 +112,16 @@ describe('podPowerOf', () => {
       ),
     ).toEqual({ phase: EPodPowerPhase.Starting, since: AT })
   })
+
+  it.each(['provisioning', 'starting', 'waking', 'updating', 'restarting'])(
+    'maps a %s sandbox to starting whatever its reason and however long ago it began',
+    (sandboxStatus) => {
+      const longAgo = '2026-11-01T00:00:00.000Z'
+      for (const sandboxStatusReason of [null, '', 'timeout on start'])
+        for (const sandboxStatusAt of [AT, longAgo])
+          expect(
+            podPowerOf(factsOf({ sandboxStatus, sandboxStatusAt, sandboxStatusReason })),
+          ).toEqual({ phase: EPodPowerPhase.Starting, since: sandboxStatusAt })
+    },
+  )
 })

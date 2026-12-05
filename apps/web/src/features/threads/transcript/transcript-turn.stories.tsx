@@ -16,7 +16,7 @@ const ACTIONS: TranscriptActions = {
   openChanges: null,
   openAgent: () => undefined,
   openPodSize: null,
-  podStart: { phase: undefined, sandboxReason: undefined },
+  podStart: { phase: undefined, sandboxReason: undefined, agent37Status: undefined },
   retryWake: null,
 }
 

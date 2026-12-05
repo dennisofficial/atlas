@@ -23,7 +23,13 @@ import type { TDetailsFeed } from '../use-details-feed'
 import { DetailsSection } from '../primitives/details-section'
 import { useNowEvery } from '../primitives/use-now-every'
 import { PodHeader } from './pod-header'
-import { POD_STOP_BODY, POD_STOP_TITLE, podStartHintForOf, powerFailureTextOf } from './pod-model'
+import {
+  POD_STOP_BODY,
+  POD_STOP_TITLE,
+  podStartClockTicksOf,
+  podStartHintForOf,
+  powerFailureTextOf,
+} from './pod-model'
 import { PodResizeStatus } from './pod-resize-status'
 import { PodSizeMenu } from './pod-size-menu'
 import { EPodSizeTrigger } from './pod-size-menu-props'
@@ -51,7 +57,7 @@ export const PodSection = ({ sessionId, view, status, feed }: TPodSectionProps) 
     sandbox: status?.sandbox,
   })
   const now = useNowEvery({
-    enabled: base.powerPhase === EPodPowerPhase.Starting && feed.openWake !== undefined,
+    enabled: podStartClockTicksOf({ powerPhase: base.powerPhase, openWake: feed.openWake }),
     tickMs: POD_CLOCK_TICK_MS,
   })
   const startHint = podStartHintForOf({ status, openWake: feed.openWake, now })

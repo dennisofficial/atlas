@@ -16,7 +16,7 @@ export const WAKE_RETRY_HINT_WITH_KEY = 'press r or /wake to retry'
 export type PodStartSignal = {
   pod: PodStartFacts
   retryHint: string
-  slowHint: string | undefined
+  startLine: string | undefined
 }
 
 export const latestWakeOf = (entries: readonly TranscriptEntry[]): SandboxWakeEntry | undefined => {
@@ -33,7 +33,7 @@ const openWakeOf = (entries: readonly TranscriptEntry[]): { startedAt: string } 
 }
 
 export const podStartSignalOf = (args: {
-  status: SessionStatusOutput | undefined
+  status: Pick<SessionStatusOutput, 'pod' | 'sandbox'> | undefined
   entries: readonly TranscriptEntry[]
   now: number
   retryHint: string
@@ -42,6 +42,6 @@ export const podStartSignalOf = (args: {
   return {
     pod,
     retryHint: args.retryHint,
-    slowHint: podStartHintOf({ pod, openWake: openWakeOf(args.entries), now: args.now }),
+    startLine: podStartHintOf({ pod, openWake: openWakeOf(args.entries), now: args.now }),
   }
 }

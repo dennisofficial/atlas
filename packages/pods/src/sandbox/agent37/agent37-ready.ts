@@ -1,15 +1,9 @@
 import { EPodStart } from '../sandbox-provider'
 import type { WakeFailedError } from '../wake-failure'
 import { Agent37Error, type Agent37Client } from './agent37-client'
-import {
-  AGENT37_POLL_MS,
-  AGENT37_NO_DEADLINE_MS,
-  AGENT37_REISSUE_POLLS,
-  pollPause,
-} from './agent37-poll'
+import { AGENT37_POLL_MS, AGENT37_REISSUE_POLLS, pollPause } from './agent37-poll'
 import { agent37WakeFailureOf } from './agent37-provider-failure'
 import type { Agent37Instance } from './agent37-types'
-import { agent37WakingLimitOf } from './agent37-waking-limit'
 import {
   ASLEEP_STATUSES,
   TRANSIENT_STATUSES,
@@ -116,14 +110,13 @@ export const readyAgent37Instance = async (args: {
   const pollMs = args.pollMs ?? AGENT37_POLL_MS
   const wakeStartedAtMs = args.wakeStartedAtMs ?? wallNow()
   const reads = stampedReadsOf(args.client)
-  const wakingLimit = agent37WakingLimitOf({ now })
   const failureOf = (seen: Agent37Instance, waitingForMs: number): WakeFailedError | null =>
     agent37WakeFailureOf({
       instance: seen,
       elapsedMs: waitingForMs,
       readStartedAt: reads.lastReadAt(),
       wakeStartedAtMs,
-    }) ?? wakingLimit(seen)
+    })
   const failOnProviderFailure = (seen: Agent37Transient): void => {
     const failure = failureOf(seen.instance, seen.waitingForMs)
     if (failure !== null) throw failure
@@ -132,7 +125,6 @@ export const readyAgent37Instance = async (args: {
     await settleAgent37Instance({
       client: reads.client,
       id: args.id,
-      budgetMs: AGENT37_NO_DEADLINE_MS,
       ...(args.pollMs === undefined ? {} : { pollMs: args.pollMs }),
       ...(args.signal === undefined ? {} : { signal: args.signal }),
       onTransient: failOnProviderFailure,

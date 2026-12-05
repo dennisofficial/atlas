@@ -7,8 +7,8 @@ import {
 } from '@dltech/atlas-core'
 
 import { AGENT37_LONG_CALL_TIMEOUT_MS, type Agent37Client } from './agent37-client'
-import { AGENT37_READY_BUDGET_MS, waitForAgent37Instance } from './agent37-daemon'
-import { AGENT37_SETTLE_BUDGET_MS, settleAgent37Instance } from './agent37-lifecycle'
+import { waitForAgent37Instance } from './agent37-daemon'
+import { settleAgent37Instance } from './agent37-lifecycle'
 
 export type Agent37Shape = { cpu: number; memory: number }
 
@@ -41,12 +41,14 @@ export const grownDiskOf = (args: {
   return wanted
 }
 
+const AGENT37_RESIZE_SETTLE_BUDGET_MS = 10 * 60_000
+const AGENT37_RESIZE_RUNNING_BUDGET_MS = 2 * 60_000
 export const AGENT37_HOST_MOVE_BUDGET_MS = 45 * 60_000
 
 export const AGENT37_RESIZE_BUDGET_MS =
-  AGENT37_SETTLE_BUDGET_MS +
+  AGENT37_RESIZE_SETTLE_BUDGET_MS +
   AGENT37_LONG_CALL_TIMEOUT_MS +
-  AGENT37_READY_BUDGET_MS +
+  AGENT37_RESIZE_RUNNING_BUDGET_MS +
   AGENT37_LONG_CALL_TIMEOUT_MS +
   AGENT37_HOST_MOVE_BUDGET_MS
 
@@ -58,7 +60,12 @@ export const resizeAgent37Instance = async (args: {
   log?: ((line: string) => void) | undefined
 }): Promise<'restarted' | 'unchanged'> => {
   const { client, instanceId, log } = args
-  const instance = await settleAgent37Instance({ client, id: instanceId, log })
+  const instance = await settleAgent37Instance({
+    client,
+    id: instanceId,
+    budgetMs: AGENT37_RESIZE_SETTLE_BUDGET_MS,
+    log,
+  })
   const cpu = args.shape.vcpus
   const memory = args.shape.memoryGb
   const disk = grownDiskOf({
@@ -73,7 +80,12 @@ export const resizeAgent37Instance = async (args: {
   // resized, so a sleeping one is started first and holds the shape once it is running.
   if (instance.status !== 'running') {
     await client.start({ id: instanceId })
-    await waitForAgent37Instance({ client, instanceId, log })
+    await waitForAgent37Instance({
+      client,
+      instanceId,
+      budgetMs: AGENT37_RESIZE_RUNNING_BUDGET_MS,
+      log,
+    })
   }
   await client.resize({
     id: instanceId,
