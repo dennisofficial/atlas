@@ -1,8 +1,8 @@
-import { CallFailureError, ECallFailure } from '@dltech/atlas-protocol'
 import { type DaemonGroupFactory, defineOp } from '@dltech/atlas-protocol/engine'
 
 import type { DaemonOpsDeps } from '../deps'
 import { shellsRegistryOf } from './registry'
+import { shellWriteRefusalOf } from './write'
 
 export const shellsGroup =
   (deps: DaemonOpsDeps): DaemonGroupFactory =>
@@ -36,18 +36,15 @@ export const shellsGroup =
           run: async ({ op }) => {
             registry.shellOf(op.shellId)
             const entry = registry.running.get(op.shellId)
-            if (entry === undefined || !entry.process.acceptsInput()) {
-              throw new CallFailureError({
-                code: ECallFailure.InvalidInput,
-                message: `shell ${op.shellId} was not launched with input`,
-              })
-            }
-            if (entry.inputEnded) {
-              throw new CallFailureError({
-                code: ECallFailure.InvalidInput,
-                message: `shell ${op.shellId} input is already ended`,
-              })
-            }
+            const refusal = shellWriteRefusalOf({
+              shellId: op.shellId,
+              running:
+                entry === undefined
+                  ? undefined
+                  : { acceptsInput: entry.process.acceptsInput(), inputEnded: entry.inputEnded },
+            })
+            if (refusal !== null) throw refusal
+            if (entry === undefined) return null
             if (op.data.length > 0) entry.process.writeInput(new TextEncoder().encode(op.data))
             if (op.end === true) {
               entry.inputEnded = true
