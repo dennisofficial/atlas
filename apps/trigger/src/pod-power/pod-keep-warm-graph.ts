@@ -22,6 +22,7 @@ import {
 import { DAEMON_PORT } from '@dltech/atlas-protocol'
 import { triggerLog } from '../trigger-logger'
 
+const WAKE_BUDGET_MS = 12 * 60_000
 const RUNNING_BUDGET_MS = 10 * 60_000
 const DAEMON_BUDGET_MS = 3 * 60_000
 const DAEMON_POLL_MS = 1000
@@ -98,14 +99,17 @@ const daemonAnswers = async (args: { client: Agent37Client; instanceId: string }
 }
 
 const wakeInstance = async (args: { client: Agent37Client; instanceId: string }) => {
-  await args.client.start({ id: args.instanceId })
+  const signal = AbortSignal.timeout(WAKE_BUDGET_MS)
+  await args.client.start({ id: args.instanceId, retryUntil: signal })
   await waitForAgent37Instance({
     client: args.client,
     instanceId: args.instanceId,
     budgetMs: RUNNING_BUDGET_MS,
+    signal,
   })
   const deadline = Date.now() + DAEMON_BUDGET_MS
   while (!(await daemonAnswers(args))) {
+    signal.throwIfAborted()
     if (Date.now() >= deadline) {
       throw new Error(
         `agent37 instance ${args.instanceId} runs but its daemon did not answer within ${
