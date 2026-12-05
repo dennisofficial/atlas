@@ -3,16 +3,15 @@ import { EInputConsumed, type RecordEvent } from '../../event'
 import type { InboxEntry } from '../../inbox'
 import { isMessageInputKind } from '../../input-events'
 import {
+  pendingInputIdsOf,
   pendingInputsOf,
   pendingMessagesOf,
   pendingNoticesOf,
   type PendingInputsState,
 } from '../../pending-inputs'
 
-export const logPendingInputIdsOf = (events: readonly RecordEvent[]): number[] => {
-  const pending = pendingInputsOf(events)
-  return [...pendingMessagesOf(pending), ...pendingNoticesOf(pending)].map((entry) => entry.inboxId)
-}
+export const logPendingInputIdsOf = (events: readonly RecordEvent[]): number[] =>
+  pendingInputIdsOf(pendingInputsOf(events))
 
 export const logPendingNoticeIdsOf = (events: readonly RecordEvent[]): number[] =>
   pendingNoticesOf(pendingInputsOf(events)).map((entry) => entry.inboxId)

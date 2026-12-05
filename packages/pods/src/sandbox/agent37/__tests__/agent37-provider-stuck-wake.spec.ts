@@ -110,13 +110,13 @@ describe('readyAgent37Instance on a provider-stuck wake', () => {
     expect(updates).toEqual([])
   })
 
-  it('waits through a start that takes far longer than five minutes', async () => {
+  it('waits through a start that takes far longer than the waking limit', async () => {
     let clock = 0
     let reads = 0
     const { client } = clientOf({
       read: () => {
         reads += 1
-        return reads < 4 ? instanceOf('waking') : instanceOf('running')
+        return reads < 4 ? instanceOf('starting') : instanceOf('running')
       },
     })
 

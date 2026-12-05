@@ -6,6 +6,7 @@ import {
   INBOX_KIND_WAKE_RETRY,
   retryReopenDraftsOf,
   type InboxEntry,
+  type PendingInputsState,
   type RecordEvent,
 } from '@dltech/atlas-core'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
@@ -24,11 +25,54 @@ import {
 import { ESkillDrafts, isCommandKind } from './command-intake'
 import { EIntakeScope, skipsInChildScope } from './intake-scope'
 import { drainEventEntry, stagedMessageOf, type DraftRelease } from './notice-drain'
-import type { OperatorAnswerIntake } from './operator-answer'
+import type { OperatorAnswerHandling, OperatorAnswerIntake } from './operator-answer'
 import type { AppendDrafts, StagedDrainable } from './staged-log'
 import { ETextPlan, type SkillNames } from './text-command'
 
 export type EntryDrain = { drainable: StagedDrainable[]; wakesTurn: boolean }
+
+export const cancelOpenForMessage = async (args: {
+  scope: EIntakeScope
+  operatorAnswers?: OperatorAnswerIntake | undefined
+}): Promise<void> => {
+  if (args.scope !== EIntakeScope.Main || args.operatorAnswers === undefined) return
+  await args.operatorAnswers.cancelOpen({
+    reason: 'the operator sent a message instead of answering',
+  })
+}
+
+const drainAnswer = async (args: {
+  entry: InboxEntry
+  glue: CommandGlue
+  operatorAnswers?: OperatorAnswerIntake | undefined
+  handling?: OperatorAnswerHandling | undefined
+  postAnswer?: ((entry: InboxEntry) => Promise<void>) | undefined
+}): Promise<boolean> => {
+  await args.postAnswer?.(args.entry)
+  const outcome = await args.operatorAnswers?.handle(args.entry, args.handling)
+  if (outcome?.pending === true) return false
+  await consumeQuietly({ ...args.glue, entry: args.entry })
+  return outcome?.wakesTurn === true
+}
+
+export const drainLoggedAnswers = async (args: {
+  pending: PendingInputsState
+  staged: ReadonlySet<number>
+  readEntry: (inboxId: number) => Promise<InboxEntry | undefined>
+  glue: CommandGlue
+  operatorAnswers?: OperatorAnswerIntake | undefined
+  handling?: OperatorAnswerHandling | undefined
+}): Promise<boolean> => {
+  if (args.operatorAnswers === undefined) return false
+  let wakesTurn = false
+  for (const input of args.pending.pending) {
+    if (input.kind !== INBOX_KIND_OPERATOR_ANSWER || args.staged.has(input.inboxId)) continue
+    const entry = await args.readEntry(input.inboxId)
+    if (entry === undefined || entry.kind !== INBOX_KIND_OPERATOR_ANSWER) continue
+    if (await drainAnswer({ ...args, entry })) wakesTurn = true
+  }
+  return wakesTurn
+}
 
 export const drainEntries = async (args: {
   entries: readonly InboxEntry[]
@@ -41,6 +85,8 @@ export const drainEntries = async (args: {
   skills?: SkillNames | undefined
   release: DraftRelease
   operatorAnswers?: OperatorAnswerIntake | undefined
+  handling?: OperatorAnswerHandling | undefined
+  postAnswer?: ((entry: InboxEntry) => Promise<void>) | undefined
 }): Promise<EntryDrain> => {
   const drainable: StagedDrainable[] = []
   let wakesTurn = false
@@ -53,8 +99,7 @@ export const drainEntries = async (args: {
       continue
     }
     if (entry.kind === INBOX_KIND_OPERATOR_ANSWER) {
-      if ((await args.operatorAnswers?.handle(entry))?.wakesTurn === true) wakesTurn = true
-      await consumeQuietly({ ...args.glue, entry })
+      if (await drainAnswer({ ...args, entry })) wakesTurn = true
       continue
     }
     if (entry.kind === INBOX_KIND_STOP) continue

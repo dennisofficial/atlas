@@ -1,5 +1,6 @@
 import { EAgentStatus } from '../agents/status'
 import type { EventType } from '../events/body'
+import { isAnswerReceipt } from './answer-receipts'
 import type { RecordBody, RecordEvent, RecordEventType } from './event'
 import { groupStatesOf, isOpenGroupOf, keptGroupsOf, SUPERSEDED_BY } from './retention-groups'
 import { ETurnOutcome } from './turns'
@@ -106,6 +107,9 @@ export const retentionOf = (type: string): ERetention =>
 
 export const isRetained = (type: string): boolean => retentionOf(type) !== ERetention.None
 
+export const eventRetentionOf = (event: RecordEvent): ERetention =>
+  isAnswerReceipt(event) ? ERetention.Open : retentionOf(event.type)
+
 export const RETAINED_TYPES: readonly RecordEventType[] = (
   Object.keys(EVENT_RETENTION) as RecordEventType[]
 ).filter(isRetained)
@@ -147,7 +151,7 @@ const keptOf = (args: {
   open: ReadonlySet<string>
   latest: ReadonlySet<number>
 }): boolean => {
-  const retention = retentionOf(args.event.type)
+  const retention = eventRetentionOf(args.event)
   if (args.event.seq >= args.before) return retention !== ERetention.None
   if (retention === ERetention.All) return true
   if (retention === ERetention.None) return false

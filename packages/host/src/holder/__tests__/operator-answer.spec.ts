@@ -42,7 +42,7 @@ describe('the operator answer intake', () => {
 
     expect(rig.calls.map((op) => op.op)).toEqual(['shells.write'])
     expect(rig.appended[0]).toMatchObject({
-      output: { outcome: EOperatorRequestOutcome.Delivered, bytes: VALUE.length },
+      output: { outcome: EOperatorRequestOutcome.Delivered, bytes: VALUE.length + 1 },
     })
     expect(JSON.stringify(rig.appended)).not.toContain(VALUE)
   })
@@ -176,8 +176,8 @@ describe('the operator answer intake', () => {
     await rig.intake.handle(entryOf({ callId: OTHER, value: 'second-value' }))
 
     expect(rig.calls).toMatchObject([
-      { op: 'shells.write', data: VALUE },
-      { op: 'shells.write', data: 'second-value' },
+      { op: 'shells.write', data: `${VALUE}\n` },
+      { op: 'shells.write', data: 'second-value\n' },
     ])
     expect(rig.unacked()).toEqual([])
   })

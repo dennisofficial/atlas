@@ -15,7 +15,8 @@ import {
   stepSessionViewWith,
   stepVisibility,
   recordEventSchema,
-  isRetained,
+  eventRetentionOf,
+  ERetention,
   type FailureMessageState,
   type PendingInputsState,
   type PluginViewFold,
@@ -138,7 +139,9 @@ const durableAfterPage = (args: {
       before: args.before,
     })
   }
-  const added = args.events.filter((event) => event.seq >= args.before && isRetained(event.type))
+  const added = args.events.filter(
+    (event) => event.seq >= args.before && eventRetentionOf(event) !== ERetention.None,
+  )
   return added.length === 0 ? args.window.durable : [...args.window.durable, ...added]
 }
 

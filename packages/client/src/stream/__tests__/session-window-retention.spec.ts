@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { ERunFailureKind, recordEventSchema, type RecordEventBody } from '@dltech/atlas-core'
+import {
+  ERunFailureKind,
+  recordEventSchema,
+  toCallId,
+  type RecordEventBody,
+} from '@dltech/atlas-core'
 
 import { answersOf, windowOf } from './retention-answers'
 import { EPISODES, logOf } from './retention-log-fixture'
@@ -85,5 +90,37 @@ describe('a superseding message that leaves the window', () => {
     expect(single.durable.map((event) => event.seq)).toEqual(
       whole.durable.map((event) => event.seq),
     )
+  })
+})
+
+describe('an operator answer receipt of a parked call that leaves the window', () => {
+  const padding = Array.from(
+    { length: 201 },
+    (): RecordEventBody => ({ type: 'context-changed', paths: ['pad.md'] }),
+  )
+  const events = mintEvents({
+    bodies: [
+      {
+        type: 'tool-parked',
+        callId: toCallId('call_1'),
+        name: 'operator_input',
+        request: { kind: 'input', prompt: 'code?' },
+      },
+      {
+        type: 'input-posted',
+        inboxId: 7,
+        kind: 'operator-answer',
+        postedAt: '2026-12-05T17:33:14.037Z',
+        callId: 'call_1',
+      },
+      ...padding,
+    ],
+  })
+
+  it('stays foldable whether the log arrives in one page or one event at a time', () => {
+    for (const pageSize of [1, events.length]) {
+      const window = windowOf({ events, pageSize })
+      expect(window.foldable.some((event) => event.type === 'input-posted')).toBe(true)
+    }
   })
 })

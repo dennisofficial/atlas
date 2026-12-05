@@ -1,3 +1,6 @@
+import type { RecordEvent } from '@dltech/atlas-core'
+import { answerReceiptOf, answerWaitTextOf } from '@dltech/atlas-plugin-operator/client'
+
 import type {
   OperatorInputReady,
   OperatorInputState,
@@ -28,6 +31,11 @@ export const deliveringStateOf = (args: {
   typed: string
 }): OperatorInputState => ({ kind: 'delivering', request: args.request, typed: args.typed })
 
+export const sentStateOf = (args: {
+  request: OperatorInputRequestView
+  typed: string
+}): OperatorInputState => ({ kind: 'sent', request: args.request, typed: args.typed })
+
 export const failedStateOf = (args: {
   request: OperatorInputRequestView
   typed: string
@@ -38,6 +46,23 @@ export const failedStateOf = (args: {
   typed: args.typed,
   failure: args.reason,
 })
+
+export const operatorInputViewOf = (args: {
+  local: OperatorInputState | null
+  events: readonly RecordEvent[]
+  sandboxWaking: boolean
+}): OperatorInputState | null => {
+  const { local } = args
+  if (local === null) return null
+  const receipt = answerReceiptOf({ events: args.events, callId: local.request.requestId })
+  if (receipt === null) return local
+  return {
+    kind: 'received',
+    request: local.request,
+    typed: local.typed,
+    waitText: answerWaitTextOf({ sandboxWaking: args.sandboxWaking }),
+  }
+}
 
 export const requestChanged = (args: {
   before: OperatorInputState | null

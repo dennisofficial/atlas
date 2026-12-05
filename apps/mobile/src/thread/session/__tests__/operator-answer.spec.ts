@@ -6,13 +6,16 @@ import { answerOperatorRequest, type OperatorAnswerBody } from '../operator-answ
 
 const apiCapturing = (failure?: unknown) => {
   const bodies: OperatorAnswerBody[] = []
+  const signals: (AbortSignal | undefined)[] = []
   return {
     bodies,
+    signals,
     api: {
       operatorRequests: {
         answer: {
-          mutate: async (body: OperatorAnswerBody) => {
+          mutate: async (body: OperatorAnswerBody, options?: { signal?: AbortSignal }) => {
             bodies.push(body)
+            signals.push(options?.signal)
             if (failure !== undefined) throw failure
           },
         },
@@ -71,6 +74,29 @@ describe('answerOperatorRequest', () => {
     })
 
     expect(bodies).toEqual([{ sessionId: 'ses_1', callId: 'call_1', cancel: true }])
+  })
+
+  it('bounds the post with an abort signal', async () => {
+    const { api, signals } = apiCapturing()
+
+    await answerOperatorRequest({
+      api,
+      body: { sessionId: 'ses_1', callId: 'call_1', value: 'hunter2' },
+    })
+
+    expect(signals[0]).toBeInstanceOf(AbortSignal)
+    expect(signals[0]?.aborted).toBe(false)
+  })
+
+  it('says the host could not be reached when the post timed out', async () => {
+    const { api } = apiCapturing(new DOMException('The operation timed out.', 'TimeoutError'))
+
+    const result = await answerOperatorRequest({
+      api,
+      body: { sessionId: 'ses_1', callId: 'call_1', cancel: true },
+    })
+
+    expect(result).toEqual({ ok: false, reason: 'the agent host could not be reached' })
   })
 
   it('sends an answer that is exactly at the limit', async () => {

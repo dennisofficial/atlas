@@ -1,3 +1,4 @@
+import { ANSWER_POSTING_TEXT, ANSWER_SENT_TEXT } from '@dltech/atlas-plugin-operator/client'
 import type { PasteEvent, TextareaRenderable } from '@opentui/core'
 import React, { type RefObject } from 'react'
 
@@ -14,16 +15,19 @@ import { Spans, type Span } from './spans'
 export const OPERATOR_INPUT_HEADING = 'The agent needs you to paste something'
 
 export function operatorInputHints(state: OperatorInputState): readonly Hint[] {
-  if (state.kind === 'delivering')
-    return [
-      { key: '…', label: 'delivering' },
-      { key: 'esc', label: 'cancel the request' },
-    ]
+  if (state.kind !== 'awaiting') return []
   return [
     { key: '⏎', label: 'send — the model never sees it' },
     { key: 'shift+⏎', label: 'newline' },
     { key: 'esc', label: 'cancel the request' },
   ]
+}
+
+const progressTextOf = (state: OperatorInputState): string | null => {
+  if (state.kind === 'delivering') return ANSWER_POSTING_TEXT
+  if (state.kind === 'sent') return ANSWER_SENT_TEXT
+  if (state.kind === 'received') return state.waitText
+  return null
 }
 
 function Line(props: {
@@ -61,6 +65,7 @@ export function OperatorInputOverlay(props: {
   const send = useClickRegion(props.state.kind === 'awaiting' ? props.onSubmit : undefined)
   const url = useClickRegion(props.onOpenUrl)
   const { state } = props
+  const progress = progressTextOf(state)
 
   return (
     <BottomDrawer overlay>
@@ -104,6 +109,9 @@ export function OperatorInputOverlay(props: {
       {state.kind === 'awaiting' && state.failure !== null ? (
         <Line spans={[{ text: state.failure, fg: theme.warn }]} cells={cells} />
       ) : null}
+      {progress === null ? null : (
+        <Line spans={[{ text: progress, fg: theme.meta }]} cells={cells} />
+      )}
       <box height={1} flexShrink={0} />
       <Line
         spans={hintSpans({

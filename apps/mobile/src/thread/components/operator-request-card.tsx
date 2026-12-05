@@ -22,10 +22,16 @@ import { OperatorAnswerSheet } from './operator-answer-sheet'
 const OperatorRequestCard = ({
   request,
   sending,
+  label,
+  progress,
+  error,
   onOpen,
 }: {
   request: PendingOperatorAnswer
   sending: boolean
+  label: string
+  progress: string | undefined
+  error: string | undefined
   onOpen: () => void
 }) => {
   const theme = useTheme()
@@ -50,9 +56,19 @@ const OperatorRequestCard = ({
         <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={3}>
           {request.prompt}
         </Text>
+        {progress === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Muted}>
+            {progress}
+          </Text>
+        )}
+        {error === undefined ? null : (
+          <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
+            {error}
+          </Text>
+        )}
       </View>
       <Button
-        label={sending ? 'Sending…' : 'Answer'}
+        label={label}
         size={EButtonSize.Sm}
         variant={EButtonVariant.Default}
         disabled={sending}
@@ -81,12 +97,13 @@ export const OperatorRequestDock = ({ operator }: { operator: OperatorRequestCon
   )
 
   const handleSend = useCallback(() => {
-    if (text.trim().length === 0) return
+    if (text.trim().length === 0 || operator.sending) return
     operator.handleAnswer(text)
     setOpen(false)
   }, [operator, text])
 
   const handleDecline = useCallback(() => {
+    if (operator.sending) return
     operator.handleDecline()
     setOpen(false)
   }, [operator])
@@ -95,12 +112,21 @@ export const OperatorRequestDock = ({ operator }: { operator: OperatorRequestCon
 
   return (
     <>
-      <OperatorRequestCard request={request} sending={operator.sending} onOpen={handleOpen} />
+      <OperatorRequestCard
+        request={request}
+        sending={operator.sending}
+        label={operator.label}
+        progress={operator.progress}
+        error={operator.error}
+        onOpen={handleOpen}
+      />
       <OperatorAnswerSheet
         open={open}
         prompt={request.prompt}
         value={text}
         sending={operator.sending}
+        declining={operator.declining}
+        progress={operator.progress}
         error={operator.error}
         onChange={handleChange}
         onClose={handleClose}

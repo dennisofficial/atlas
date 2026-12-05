@@ -1,6 +1,7 @@
 import { httpStatusOf, type ApiClient } from '@dltech/atlas-api-router'
 import type { CommandEntry } from '@dltech/atlas-commands'
 import { EFilesRoot } from '@dltech/atlas-protocol'
+import { OPERATOR_ANSWER_POST_TIMEOUT_MS } from '@dltech/atlas-plugin-operator/client'
 import type {
   FilesReadInput,
   FilesReadOutput,
@@ -179,7 +180,12 @@ export const sessionApiOf = (args: {
     stop: (input) => guarded(() => args.api.sessions.stop.mutate(input)),
     retry: (input) => guarded(() => args.api.sessions.retry.mutate(input)),
     wakePod: (input) => guarded(() => args.api.sessions.wakePod.mutate(input)),
-    answerOperator: (input) => guarded(() => args.api.operatorRequests.answer.mutate(input)),
+    answerOperator: (input) =>
+      guarded(() =>
+        args.api.operatorRequests.answer.mutate(input, {
+          signal: AbortSignal.timeout(OPERATOR_ANSWER_POST_TIMEOUT_MS),
+        }),
+      ),
     presignMedia: (input) => guarded(() => args.api.media.presign.mutate(input)),
     confirmMedia: (input) => guarded(() => args.api.media.confirm.mutate(input)),
     mediaUrl: (input) => guarded(() => args.api.media.url.query(input)),

@@ -1,5 +1,5 @@
-import type { Event, RecordEvent } from '@dltech/atlas-core'
-import { useCallback, useMemo, useState } from 'react'
+import { isWakingSandbox, type SessionSnapshot } from '@dltech/atlas-client/stream'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import {
   answerOperatorRequest,
@@ -16,6 +16,9 @@ import {
 export type OperatorRequestControl = {
   request: PendingOperatorAnswer | null
   sending: boolean
+  declining: boolean
+  label: string
+  progress: string | undefined
   error: string | undefined
   handleAnswer: (value: string) => void
   handleDecline: () => void
@@ -24,26 +27,36 @@ export type OperatorRequestControl = {
 export const useOperatorRequest = (args: {
   api: OperatorAnswerApi | undefined
   sessionId: string
-  events: readonly (Event | RecordEvent)[]
+  snapshot: Pick<SessionSnapshot, 'foldable' | 'status'>
 }): OperatorRequestControl => {
-  const { api, sessionId, events } = args
+  const { api, sessionId } = args
+  const events = args.snapshot.foldable
+  const sandboxWaking = isWakingSandbox(args.snapshot.status)
   const [answer, setAnswer] = useState<OperatorAnswerState | null>(null)
-  const view = useMemo(() => operatorAnswerViewOf({ events, answer }), [events, answer])
+  const inFlight = useRef<string | null>(null)
+  const view = useMemo(
+    () => operatorAnswerViewOf({ events, answer, sandboxWaking }),
+    [events, answer, sandboxWaking],
+  )
   const callId = view.request?.callId
+  const busy = view.sending
 
   const answerWith = useCallback(
     (body: OperatorAnswerBody) => {
-      if (api === undefined) return
-      setAnswer({ callId: body.callId, phase: EAnswerPhase.Sending })
+      if (api === undefined || busy || inFlight.current === body.callId) return
+      const cancel = 'cancel' in body
+      inFlight.current = body.callId
+      setAnswer({ callId: body.callId, phase: EAnswerPhase.Sending, cancel })
       void answerOperatorRequest({ api, body }).then((result) => {
+        inFlight.current = null
         setAnswer(
           result.ok
-            ? { callId: body.callId, phase: EAnswerPhase.Sent }
-            : { callId: body.callId, phase: EAnswerPhase.Failed, error: result.reason },
+            ? { callId: body.callId, phase: EAnswerPhase.Sent, cancel }
+            : { callId: body.callId, phase: EAnswerPhase.Failed, cancel, error: result.reason },
         )
       })
     },
-    [api],
+    [api, busy],
   )
 
   const handleAnswer = useCallback(

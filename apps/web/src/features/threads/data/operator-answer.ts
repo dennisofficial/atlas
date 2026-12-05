@@ -1,5 +1,9 @@
 import { detailsOf, httpStatusOf } from '@dltech/atlas-api-router'
-import { answerLengthErrorOf, answerRefusalOf } from '@dltech/atlas-plugin-operator/client'
+import {
+  OPERATOR_ANSWER_POST_TIMEOUT_MS,
+  answerLengthErrorOf,
+  answerRefusalOf,
+} from '@dltech/atlas-plugin-operator/client'
 import { MAX_OPERATOR_ANSWER_LENGTH } from '@dltech/atlas-wire/web'
 
 import { api } from '@/lib/api-client'
@@ -29,7 +33,9 @@ const answerOf = async (body: AnswerBody): Promise<OperatorAnswerResult> => {
     if (reason !== undefined) return { ok: false, reason }
   }
   try {
-    await api.operatorRequests.answer.mutate(body)
+    await api.operatorRequests.answer.mutate(body, {
+      signal: AbortSignal.timeout(OPERATOR_ANSWER_POST_TIMEOUT_MS),
+    })
     return { ok: true }
   } catch (failure) {
     return { ok: false, reason: refusalReasonOf(failure) }

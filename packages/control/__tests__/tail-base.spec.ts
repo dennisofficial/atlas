@@ -4,6 +4,7 @@ import {
   chainEvents,
   chainHash,
   ECompactionAnchor,
+  EInputKind,
   ERunFailureKind,
   ETurnCause,
   GENESIS_HASH,
@@ -13,6 +14,7 @@ import {
   retainedOf,
   isSurviving,
   isVisible,
+  toCallId,
   toRunId,
   toThreadId,
   type LogHead,
@@ -143,6 +145,31 @@ describe('readTailBase', () => {
     })
 
     expect(base?.durable.map((event) => event.seq)).toEqual([1, 39, 40])
+  })
+
+  test('keeps the answer receipt of a call still parked before the tail', async () => {
+    const { plane } = await worldOf([
+      { type: 'turn-started', turnId: 'turn-1', cause: ETurnCause.Input },
+      { type: 'tool-called', callId: toCallId('ask-1'), name: 'operator_input', ordinal: 0 },
+      { type: 'tool-parked', callId: toCallId('ask-1'), name: 'operator_input' },
+      { type: 'input-posted', inboxId: 1, kind: EInputKind.Message, postedAt: AT },
+      {
+        type: 'input-posted',
+        inboxId: 2,
+        kind: EInputKind.OperatorAnswer,
+        postedAt: AT,
+        callId: 'ask-1',
+      },
+      ...Array.from({ length: 50 }, (_, n) => said(`m${n}`)),
+    ])
+
+    const base = await plane.readTailBase({
+      sessionId: SESSION,
+      threadId: THREAD,
+      tailFrom: TAIL_FROM,
+    })
+
+    expect(base?.durable.map((event) => event.seq)).toEqual([1, 2, 3, 5])
   })
 
   test('refuses a base when the preceding cursor does not exist', async () => {

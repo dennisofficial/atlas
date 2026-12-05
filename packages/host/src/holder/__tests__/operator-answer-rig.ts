@@ -104,6 +104,7 @@ export type AnswerRigOptions = {
   drafts?: readonly EventDraft[] | undefined
   failure?: { code: ECallFailure; op: string } | undefined
   loadLoops?: (() => Promise<void>) | undefined
+  podReady?: ((signal: AbortSignal) => Promise<boolean>) | undefined
 }
 
 export const answerRigOf = (options?: AnswerRigOptions) => {
@@ -166,6 +167,7 @@ export const answerRigOf = (options?: AnswerRigOptions) => {
       openValue,
       record,
       newRunId: () => toRunId('run_2'),
+      ...(options?.podReady === undefined ? {} : { podReady: options.podReady }),
     }),
     appended,
     draftLog: drafts,

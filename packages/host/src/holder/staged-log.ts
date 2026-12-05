@@ -23,6 +23,10 @@ import {
 import { INBOX_KIND_WITHDRAW } from '@dltech/atlas-control'
 import type { Command, CommandHandler } from '@dltech/atlas-commands'
 import { INBOX_KIND_MESSAGE, inboxMessageSchema, type InboxMessage } from '@dltech/atlas-protocol'
+import {
+  INBOX_KIND_OPERATOR_ANSWER,
+  operatorAnswerPayloadSchema,
+} from '@dltech/atlas-plugin-operator/core'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 
 import { isCommandKind } from './command-intake'
@@ -106,6 +110,20 @@ export const postedAndSaidOf = (params: {
   userSaidOf({ inboxId: params.entry.inboxId, message: params.message }),
 ]
 
+export const answerPostedDraftsOf = (entry: InboxEntry): RecordBody[] => {
+  const parsed = operatorAnswerPayloadSchema.safeParse(jsonOf(entry.payload))
+  if (!parsed.success) return []
+  return [
+    {
+      type: 'input-posted',
+      inboxId: entry.inboxId,
+      kind: entry.kind,
+      postedAt: entry.postedAt,
+      callId: parsed.data.callId,
+    },
+  ]
+}
+
 export const postedDraftsOf = (params: {
   entry: InboxEntry
   resolveCommand: (entry: InboxEntry) => ResolvedCommand
@@ -126,6 +144,7 @@ export const postedDraftsOf = (params: {
     ]
   }
   if (entry.kind === INBOX_KIND_WITHDRAW) return []
+  if (entry.kind === INBOX_KIND_OPERATOR_ANSWER) return answerPostedDraftsOf(entry)
   if (entry.kind === INBOX_KIND_MESSAGE) {
     const parsed = inboxMessageSchema.safeParse(jsonOf(entry.payload))
     if (!parsed.success) return []
@@ -173,7 +192,7 @@ export const loggedNoticesOf = (params: {
 }
 
 export const stagesUnprepared = (kind: string): boolean =>
-  kind === INBOX_KIND_MESSAGE || kind === INBOX_KIND_EVENT
+  kind === INBOX_KIND_MESSAGE || kind === INBOX_KIND_EVENT || kind === INBOX_KIND_OPERATOR_ANSWER
 
 export const logStagedInputs = async (params: {
   fetch: () => Promise<InboxEntry[]>

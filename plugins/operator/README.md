@@ -20,12 +20,12 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 
 ## Entry points
 
-| Import                                  | Use it for                                                                                   |
-| --------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-operator/core`    | The tool names, the request and outcome schemas, the two event schemas and the result texts. |
-| `@dltech/atlas-plugin-operator/pod`     | `operatorPod`: the two tools and the prompt fragment.                                        |
-| `@dltech/atlas-plugin-operator/control` | `operatorControl`: an empty control slot.                                                    |
-| `@dltech/atlas-plugin-operator/client`  | `operatorClient`, the request fold, the pending selector and the shared request copy.        |
+| Import                                  | Use it for                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-plugin-operator/core`    | The tool names, the request and outcome schemas, the two event schemas and the result texts.              |
+| `@dltech/atlas-plugin-operator/pod`     | `operatorPod`: the two tools and the prompt fragment.                                                     |
+| `@dltech/atlas-plugin-operator/control` | `operatorControl`: an empty control slot.                                                                 |
+| `@dltech/atlas-plugin-operator/client`  | `operatorClient`, the request fold, the pending selector, the answer receipt and the shared request copy. |
 
 ## Capabilities
 
@@ -82,6 +82,9 @@ its result.
 - `settledRequestTitleOf(state)`: the one-line title of a settled request, such as `The operator answered`.
 - `answerRefusalOf({ status, reason })`: the sentence a surface shows when the answer was refused, from the HTTP status and any readable reason the host gave, and never a wire code. A blank or serialized reason falls back to the status copy.
 - `answerLengthErrorOf({ length, limit })`: the sentence a surface shows when the answer is longer than the limit, naming the actual length, the limit and the correction. It returns `undefined` at or below the limit, so a surface refuses an oversized answer before it reaches the host.
+- `answerReceiptOf({ events, callId })`: the first `input-posted` answer the host logged for the call, or null. A surface shows the answer as received from it, so the state survives a remount.
+- `EAnswerProgress`, `answerProgressTextOf({ progress, sandboxWaking })` and `answerProgressLabelOf(progress)`: the shared posting, sent and received copy, long and short. `answerWaitTextOf({ sandboxWaking })` is the received text.
+- `OPERATOR_ANSWER_POST_TIMEOUT_MS`: the deadline a surface puts on the answer and cancel post.
 
 ### Control tier (`operatorControl`)
 

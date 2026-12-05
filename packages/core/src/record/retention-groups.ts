@@ -1,4 +1,5 @@
 import { shellKey } from '../shells/lifecycle'
+import { isAnswerReceipt } from './answer-receipts'
 import type { RecordEvent } from './event'
 
 export enum EOpenFamily {
@@ -16,6 +17,7 @@ export enum EOpenFamily {
 export type OpenGroup = { family: EOpenFamily; key: string }
 
 const groupOf = (event: RecordEvent): OpenGroup | undefined => {
+  if (isAnswerReceipt(event)) return { family: EOpenFamily.Call, key: event.callId }
   switch (event.type) {
     case 'turn-started':
     case 'turn-ended':
