@@ -9,6 +9,7 @@ import {
 } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
+import { answerReceiptsIn } from './answer-receipts-read'
 import type { ControlTx } from './port'
 import { currentViewIn } from './session-view-read'
 import { supersedingEventsIn } from './superseding-events'
@@ -59,7 +60,11 @@ const retainedBeforeIn = async (args: {
 }): Promise<RecordEvent[]> => {
   const candidates = await typedEventsIn({ ...args, onlyTypes: RETAINED_TYPES })
   const superseding = await supersedingEventsIn({ ...args, candidates })
-  return retainedOf({ events: [...candidates, ...superseding], before: args.tailFrom })
+  const receipts = await answerReceiptsIn({ ...args, candidates })
+  return retainedOf({
+    events: [...candidates, ...superseding, ...receipts],
+    before: args.tailFrom,
+  })
 }
 
 const cursorBeforeIn = async (args: {
