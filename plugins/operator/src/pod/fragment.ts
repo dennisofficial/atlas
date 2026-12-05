@@ -16,7 +16,7 @@ export class OperatorInputFragment extends PromptFragment {
       'the path. Read the value from that file and give it to the command that needs it. Never echo the',
       'value into a message, a command line or a file of your own. `operator_shell_input` takes the same',
       'ask and types the value into the stdin of a shell you already started, for a CLI waiting on a',
-      'prompt.',
+      'prompt. Atlas presses Enter after the value, so do not send another newline.',
     ].join('\n')
   }
 }

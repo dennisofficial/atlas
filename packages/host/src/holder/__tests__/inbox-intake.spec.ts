@@ -746,6 +746,80 @@ describe('InboxIntake in the child scope', () => {
   })
 })
 
+describe('InboxIntake operator answers', () => {
+  const answer = (inboxId: number): InboxEntry =>
+    entry(inboxId, { callId: 'call_9', sealedValue: 'sealed.c2VjcmV0' }, 'operator-answer')
+  const answerPosted = (inboxId: number): AppendBody => ({
+    type: 'input-posted',
+    inboxId,
+    kind: 'operator-answer',
+    postedAt: new Date(NOW).toISOString(),
+    callId: 'call_9',
+  })
+
+  it('records the answer with its call id while the workspace is unprepared, never the value', async () => {
+    const rig = rigOf([answer(1)], { source: async () => [answer(1)] })
+    await rig.intake.logStaged({ willDrain: () => false, prepared: () => false })
+    await rig.intake.logStaged({ willDrain: () => false, prepared: () => false })
+    expect(rig.appends).toEqual([[answerPosted(1)]])
+    expect(JSON.stringify(rig.appends)).not.toContain('sealed.')
+  })
+
+  it('records the answer once before the drain hands it over, and leaves a pending answer unconsumed', async () => {
+    const handled: number[] = []
+    const rows = [answer(1)]
+    const rig = rigOfAnswers(rows, async (row) => {
+      handled.push(row.inboxId)
+      expect(rig.appended).toContainEqual(answerPosted(1))
+      return { wakesTurn: false, pending: true }
+    })
+    await rig.intake.prepare({ podless: true })
+    await rig.intake.prepare()
+    expect(handled).toEqual([1, 1])
+    expect(rig.appends).toEqual([[answerPosted(1)]])
+  })
+})
+
+const rigOfAnswers = (
+  rows: readonly InboxEntry[],
+  handle: (row: InboxEntry) => Promise<{ wakesTurn: boolean; pending?: boolean }>,
+) => {
+  const appended: AppendBody[] = []
+  const appends: AppendBody[][] = []
+  const record = {
+    append: async ({ drafts }: { drafts: readonly AppendBody[] }) => {
+      appends.push([...drafts])
+      appended.push(...drafts)
+    },
+    eventCache: () => ({
+      ready: async () => undefined,
+      loadedEvents: () => eventsOf(appended as unknown as EventDraft[]),
+      hostState: () =>
+        foldHostState({
+          state: initialHostState,
+          events: eventsOf(appended as unknown as EventDraft[]) as unknown as RecordEvent[],
+        }),
+    }),
+  } as unknown as SessionRecord
+  const intake = new InboxIntake({
+    plane: {
+      readInbox: async () =>
+        rows.filter(
+          (row) => !appended.some((draft) => 'inboxId' in draft && draft.inboxId === row.inboxId),
+        ),
+      readInboxEntry: async ({ inboxId }: { inboxId: number }) =>
+        rows.find((row) => row.inboxId === inboxId),
+    } as unknown as ControlPlane,
+    sessionId: 'session-1',
+    record,
+    scope: EIntakeScope.Main,
+    threadId: toThreadId('thread-1'),
+    runId: () => toRunId('run-1'),
+    operatorAnswers: { handle, cancelOpen: async () => undefined },
+  })
+  return { intake, appended, appends }
+}
+
 const renameArgs = z.strictObject({ name: z.string().trim().min(1) })
 
 const renameCommand = defineCommand({

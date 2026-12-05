@@ -36,10 +36,15 @@ const UNDECRYPTABLE_REASON = 'the stored answer could not be decrypted'
 
 export const OPERATOR_ANSWER_KIND = INBOX_KIND_OPERATOR_ANSWER
 
-export type OperatorAnswerOutcome = { wakesTurn: boolean }
+export type OperatorAnswerOutcome = { wakesTurn: boolean; pending?: boolean }
+
+export type OperatorAnswerHandling = {
+  podless?: boolean | undefined
+  signal?: AbortSignal | undefined
+}
 
 export type OperatorAnswerIntake = {
-  handle(entry: InboxEntry): Promise<OperatorAnswerOutcome>
+  handle(entry: InboxEntry, handling?: OperatorAnswerHandling): Promise<OperatorAnswerOutcome>
   cancelOpen(args: { reason: string }): Promise<void>
 }
 
@@ -51,7 +56,12 @@ export type OperatorAnswersArgs = {
   openValue: (sealed: string) => string
   record: SessionRecord
   newRunId: () => RunId
+  podReady?: ((signal: AbortSignal | undefined) => Promise<boolean>) | undefined
 }
+
+const PENDING: OperatorAnswerOutcome = { wakesTurn: false, pending: true }
+
+const typedLineOf = (value: string): string => (value.endsWith('\n') ? value : `${value}\n`)
 
 type OpenCall = { callId: CallId; name: string; request: OperatorRequest }
 
@@ -132,22 +142,23 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     value: string
     keys: string[]
   }): Promise<Delivery> => {
-    const bytes = Buffer.byteLength(params.value, 'utf8')
     const { call, keys } = params
     if (call.request.kind === EOperatorRequestKind.Shell) {
       const shellId = call.request.shellId
+      const data = typedLineOf(params.value)
       const written = await invoke({
         call,
         keys,
-        op: { op: 'shells.write', shellId, data: params.value, end: false },
+        op: { op: 'shells.write', shellId, data, end: false },
       })
       if (written.status === ECallStatus.Failed)
         return {
           ok: false,
           reason: `the value could not be typed into shell ${shellId}: ${written.error.message}`,
         }
-      return { ok: true, shellId, bytes }
+      return { ok: true, shellId, bytes: Buffer.byteLength(data, 'utf8') }
     }
+    const bytes = Buffer.byteLength(params.value, 'utf8')
     const directory = join(args.sessionDir, REQUESTS_DIRECTORY)
     const path = join(directory, fileNameOf(params.call.callId))
     const made = await invoke({ call, keys, op: { op: 'mkdir', path: directory } })
@@ -177,7 +188,15 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     }
   }
 
-  const handle = async (entry: InboxEntry): Promise<OperatorAnswerOutcome> => {
+  const podWaited = async (handling: OperatorAnswerHandling | undefined): Promise<boolean> => {
+    if (handling?.podless === true) return false
+    return args.podReady === undefined ? true : await args.podReady(handling?.signal)
+  }
+
+  const handle = async (
+    entry: InboxEntry,
+    handling?: OperatorAnswerHandling,
+  ): Promise<OperatorAnswerOutcome> => {
     const payload = payloadOf(entry.payload)
     if (payload === undefined) return { wakesTurn: false }
     const call = await openCallOf(payload.callId)
@@ -195,6 +214,7 @@ export const operatorAnswersOf = (args: OperatorAnswersArgs): OperatorAnswerInta
     }
 
     const opened = openOf(payload.sealedValue)
+    if (opened.ok && !(await podWaited(handling))) return PENDING
     const keys: string[] = []
     const delivery: Delivery = opened.ok
       ? await deliver({ call, value: opened.value, keys })

@@ -2,7 +2,7 @@ import type { ThreadId } from '../../events/ids'
 import type { ESetupPhase } from '../../workspace/setup-notice'
 import type { InboxEntry } from '../inbox'
 import { meterOf } from '../views/meter-state'
-import { pendingMessagesOf, pendingNoticesOf } from '../pending-inputs'
+import { pendingInputIdsOf, pendingNoticesOf } from '../pending-inputs'
 import { owedStopScopesOfFold } from './folds/f13-marks'
 import * as f05 from './folds/f05-turn'
 import * as f06 from './folds/f06-workspace'
@@ -22,9 +22,7 @@ import {
 import type { HostState } from './host-state'
 
 export const logPendingInputIdsOfState = (state: HostState): number[] =>
-  [...pendingMessagesOf(state.pending), ...pendingNoticesOf(state.pending)].map(
-    (entry) => entry.inboxId,
-  )
+  pendingInputIdsOf(state.pending)
 
 export const logPendingNoticeIdsOfState = (state: HostState): number[] =>
   pendingNoticesOf(state.pending).map((entry) => entry.inboxId)

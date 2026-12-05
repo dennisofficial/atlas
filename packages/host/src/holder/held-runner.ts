@@ -29,7 +29,7 @@ import { InboxIntake } from './inbox-intake'
 import { EIntakeScope } from './intake-scope'
 import { openChildren, type OpenChild } from './crew/open-children'
 import { modelWaitObserverOf } from './model-wait-observer'
-import { operatorAnswersOf } from './operator-answer'
+import { heldOperatorAnswersOf } from './held-operator-answers'
 import type { PodCrew } from '@dltech/atlas-plugin-sdk'
 
 import type { SessionRuntime } from './ports'
@@ -157,18 +157,7 @@ export const createLoopRunner = (
 ): { runner: LoopTurnRunner; intake: InboxIntake } => {
   const { deps, runtime, record, threadId } = args
   const steps = new InFlightSteps()
-  const operator =
-    deps.operator === undefined
-      ? undefined
-      : operatorAnswersOf({
-          calls: runtime.remoteCalls,
-          sessionId: deps.sessionId,
-          threadId,
-          sessionDir: deps.operator.sessionDir,
-          openValue: deps.operator.openValue,
-          record,
-          newRunId: () => deps.ids.nextRunId(),
-        })
+  const operator = heldOperatorAnswersOf(args)
   const pod = pluginPodOf({
     deps,
     runtime,
@@ -293,7 +282,7 @@ export const wireHeldLoop = (
     recoverCommands: () => intake.recoverUnfinished(),
     runCommands: (entries) => intake.runCommands(entries),
     settleWakeRetries: (entries) => intake.settleWakeRetries(entries),
-    drainInput: () => intake.prepare(),
+    drainInput: () => intake.prepare({ podless: true }),
     logStaged: () =>
       intake.logStaged({ willDrain: () => !args.turns.turnRunning && prepared(), prepared }),
   }
