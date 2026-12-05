@@ -22,6 +22,7 @@ export type FakeBehaviour = {
   stderr?: readonly string[]
   request?: FakeRequest
   sendFailure?: string
+  sendHangs?: boolean
 }
 
 type Line = { seq: number; line: string }
@@ -135,6 +136,7 @@ export const fakeDaemon = (
     }
     if (op.op === 'mcp.send') {
       const serverId = String(op['serverId'])
+      if (behaviours[serverId]?.sendHangs === true) return await new Promise<never>(() => {})
       const sendFailure = behaviours[serverId]?.sendFailure
       if (sendFailure !== undefined)
         return {
