@@ -69,6 +69,29 @@ describe('a stdio connection', () => {
   })
 })
 
+describe('a stdio connection closed while a write is still in flight', () => {
+  it('leaves no rejection behind', async () => {
+    const unhandled: unknown[] = []
+    const handleRejection = (reason: unknown): void => {
+      unhandled.push(reason)
+    }
+    process.on('unhandledRejection', handleRejection)
+    try {
+      const daemon = fakeDaemon({ [serverId]: { sendHangs: true } })
+      const client = clientOf({ daemon })
+
+      void client.connect()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await client.close()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', handleRejection)
+    }
+  })
+})
+
 describe('a stdio tool call', () => {
   it('goes through mcp.request when the daemon advertises it', async () => {
     const daemon = fakeDaemon({}, requestCapable)

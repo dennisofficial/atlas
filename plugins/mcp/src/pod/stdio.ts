@@ -182,6 +182,7 @@ export class StdioClient implements McpTransportClient {
     const settled = new Promise<unknown>((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
     })
+    settled.catch(() => undefined)
     const timer = setTimeout(() => {
       this.settle({ id, error: new McpTransportError(`request ${id} timed out`) })
     }, this.args.timeoutMs ?? REQUEST_TIMEOUT_MS)
@@ -190,7 +191,6 @@ export class StdioClient implements McpTransportClient {
       return await settled
     } catch (error) {
       this.pending.delete(id)
-      settled.catch(() => undefined)
       throw error
     } finally {
       clearTimeout(timer)
