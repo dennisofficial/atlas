@@ -1,8 +1,8 @@
 import { EFontWeight, ETextRole, Text } from '@dltech/atlas-ui-native'
 import type { NativeStackHeaderItem, NativeStackNavigationOptions } from 'expo-router'
 import { router } from 'expo-router'
-import type { ReactNode } from 'react'
-import { Platform } from 'react-native'
+import { Fragment, type ReactNode } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
 
 import { AccountButton } from './account-button'
 import { FittedLeadingTitle } from './fitted-leading-title'
@@ -61,24 +61,45 @@ export const leadingHeaderOptionsOf = ({
   }
 }
 
+export type TabHeaderAction = {
+  key: string
+  item: NativeStackHeaderItem
+  fallback: ReactNode
+}
+
+const TabHeaderFallbackActions = ({ actions }: { actions: readonly TabHeaderAction[] }) => (
+  <View style={styles.fallbackActions}>
+    <NewSessionButton />
+    {actions.map((action) => (
+      <Fragment key={action.key}>{action.fallback}</Fragment>
+    ))}
+  </View>
+)
+
 export const tabHeaderOptionsOf = ({
   title,
   barWidth,
+  actions = [],
 }: {
   title: string
   barWidth: number
+  actions?: readonly TabHeaderAction[]
 }): NativeStackNavigationOptions => ({
   title,
   ...leadingHeaderOptionsOf({
     lead: <AccountButton />,
     title: <TabHeaderTitle title={title} />,
     glassTitle: true,
-    titleButtons: 2,
+    titleButtons: 2 + actions.length,
     barWidth,
   }),
   headerLeft: Platform.OS === 'ios' ? undefined : () => <AccountButton />,
-  headerRight: Platform.OS === 'ios' ? undefined : () => <NewSessionButton />,
-  unstable_headerRightItems: Platform.OS === 'ios' ? () => [newSessionHeaderItemOf()] : undefined,
+  headerRight:
+    Platform.OS === 'ios' ? undefined : () => <TabHeaderFallbackActions actions={actions} />,
+  unstable_headerRightItems:
+    Platform.OS === 'ios'
+      ? () => [newSessionHeaderItemOf(), ...actions.map((action) => action.item)]
+      : undefined,
 })
 
 export const pushedHeaderOptionsOf = ({
@@ -99,4 +120,11 @@ export const pushedHeaderOptionsOf = ({
     titleButtons: buttons,
     barWidth,
   }),
+})
+
+const styles = StyleSheet.create({
+  fallbackActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
 })
