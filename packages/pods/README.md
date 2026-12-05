@@ -166,6 +166,14 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `endPodTerminals({ podSessionIds })` closes the terminal rows of a retired pod.
 - `ARCHIVED_SANDBOX_GRACE_MS` is the six-hour grace both sweeps measure from `archivedAt`.
 
+### Keep sleeping pods warm
+
+- `planKeepWarm({ instances, sessions, nowMs })` picks the Agent37 instances asleep for `KEEP_WARM_AFTER_MS` (4 h) or more whose pod has a live session that records the instance and that no host holds, oldest sleep first, at most `KEEP_WARM_MAX_PER_RUN`.
+- `keepWarmHeldOf({ lease, nowMs })` says whether a lease holds its session: a holder, a wanted holder, a start hold or a claim retry due later.
+- `keepWarmFenceHolds({ planned, current, nowMs })` says whether the sleep fence still holds: every session of the pod has the inbox id and lease epoch it was planned with, and no lease is held.
+- `runPodKeepWarm({ deps, now, budgetMs })` wakes each target, holds it `KEEP_WARM_HOLD_MS`, then puts it back to sleep through `KeepWarmDeps.sleepIfIdle`, which leaves it awake when the fence breaks, and mirrors a warmed sleep through `KeepWarmDeps.settled`. It starts no target past `KEEP_WARM_RUN_BUDGET_MS`, answers a `KeepWarmSummary` and never throws for one pod.
+- `listAllAgent37Instances({ client })` lists every Agent37 instance of the account, page by page.
+
 ### Compose one plugin list
 
 - `registeredPlugins` and `composedPlugins` are the plugin list that the trigger.dev worker builds
