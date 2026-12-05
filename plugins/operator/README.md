@@ -20,12 +20,12 @@ Asks the operator for a value that only they have. The `operator_input` tool wri
 
 ## Entry points
 
-| Import                                  | Use it for                                                                                   |
-| --------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-plugin-operator/core`    | The tool names, the request and outcome schemas, the two event schemas and the result texts. |
-| `@dltech/atlas-plugin-operator/pod`     | `operatorPod`: the two tools and the prompt fragment.                                        |
-| `@dltech/atlas-plugin-operator/control` | `operatorControl`: an empty control slot.                                                    |
-| `@dltech/atlas-plugin-operator/client`  | `operatorClient`, the request fold, the pending selector and the shared request copy.        |
+| Import                                  | Use it for                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `@dltech/atlas-plugin-operator/core`    | The tool names, the request and outcome schemas, the two event schemas and the result texts.              |
+| `@dltech/atlas-plugin-operator/pod`     | `operatorPod`: the two tools and the prompt fragment.                                                     |
+| `@dltech/atlas-plugin-operator/control` | `operatorControl`: an empty control slot.                                                                 |
+| `@dltech/atlas-plugin-operator/client`  | `operatorClient`, the request fold, the pending selector, the answer receipt and the shared request copy. |
 
 ## Capabilities
 
