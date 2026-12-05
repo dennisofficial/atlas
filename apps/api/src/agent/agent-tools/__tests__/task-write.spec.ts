@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { EPlanStatus, PLAN_TASK_LIMIT, toThreadId, type PlanTask } from '@dltech/atlas-core'
 
-import { TaskWriteTool } from '../task-write'
+import { TASK_CHARACTER_BUDGET, TASK_WORD_BUDGET, TaskWriteTool } from '../task-write'
 
 const invoke = (
   tool: TaskWriteTool,
@@ -58,6 +58,22 @@ describe('TaskWriteTool', () => {
     const outcome = await invoke(tool, { tasks })
 
     expect(outcome.ok).toBe(false)
+  })
+
+  it('asks for tasks short enough to read at a glance', () => {
+    expect(tool.description).toContain(
+      `2 to ${TASK_WORD_BUDGET} words and no more than ${TASK_CHARACTER_BUDGET} characters`,
+    )
+    expect(tool.description).toContain('`Fix the token refresh` becomes `Fixing the token refresh`')
+  })
+
+  it('gives good examples that fit the budget', () => {
+    const examples = ['Fix the token refresh', 'Add the retry test', 'Check prod health']
+    for (const example of examples) {
+      expect(example.split(' ').length).toBeLessThanOrEqual(TASK_WORD_BUDGET)
+      expect(example.length).toBeLessThanOrEqual(TASK_CHARACTER_BUDGET)
+      expect(tool.description).toContain(`\`${example}\``)
+    }
   })
 
   it('refuses a task that is a paragraph', async () => {
