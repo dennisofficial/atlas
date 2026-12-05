@@ -38,7 +38,7 @@ import {
 } from './child-progress'
 import { childRunnerOf } from './child-runner'
 import { ChildListeners } from './child-listeners'
-import { killOpenShells, openShellsOf } from './child-shells'
+import { hasRecordedEnding, killOpenShells, openShellsOf } from './child-shells'
 import { ChildTranscript } from './child-transcript'
 import { GroupRunState } from './group-run-state'
 import { driveLifecycle, type DriveArgs } from './child-turns'
@@ -57,6 +57,13 @@ export type { AdoptedChildArgs, ChildRunArgs }
 
 export type AdoptedRun = { ok: true; run: ChildRun } | { ok: false; lost: AgentLost }
 
+type EndArgs = {
+  status: EAgentStatus
+  failure: string | undefined
+  runFailure?: RunFailure | undefined
+  killedBy: EKilledBy | undefined
+}
+
 export class ChildRun {
   readonly agentId: ThreadId
   readonly startedAt: string
@@ -74,6 +81,8 @@ export class ChildRun {
   private awaitingAdoptSettle = false
   private reopened = false
   private waiting = false
+  private closing = false
+  private pendingEnd: EndArgs | undefined
   private readonly posts: (post: () => Promise<void>) => Promise<void>
 
   private constructor(
@@ -196,11 +205,32 @@ export class ChildRun {
   }
 
   async notice(event: EventBody, options: { key: string }): Promise<void> {
+    if (this.pendingEnd !== undefined) {
+      await this.retryPendingEnd()
+      return
+    }
+    if (await this.isStaleShellEnding(event)) return
     await this.inbox.post({
       kind: INBOX_KIND_EVENT,
       payload: inboxEventPayloadOf({ event, clientId: options.key }),
     })
+    if (this.stopInProgress()) return
     if (this.pump === undefined && !this.lifecycle.handingOff) this.begin({ resume: true })
+  }
+
+  private stopInProgress(): boolean {
+    return this.lifecycle.stopping && this.ending === undefined
+  }
+
+  private async isStaleShellEnding(event: EventBody): Promise<boolean> {
+    if (event.type !== 'background-shell-ended') return false
+    return await hasRecordedEnding({ record: this.record, shellId: event.shellId })
+  }
+
+  private async retryPendingEnd(): Promise<void> {
+    const pending = this.pendingEnd
+    if (pending === undefined || this.closing || this.pump !== undefined) return
+    await this.end(pending)
   }
 
   async continueTurn(args: { retry?: boolean; resume?: boolean } = {}): Promise<void> {
@@ -230,7 +260,7 @@ export class ChildRun {
     const owed = this.lifecycle.stop(by)
     const snapshot = this.snapshot()
     await owed
-    if (this.waiting && this.pump === undefined)
+    if (this.waiting && this.pump === undefined && !this.closing)
       await this.end({ status: EAgentStatus.Stopped, failure: undefined, killedBy: by })
     return snapshot
   }
@@ -349,6 +379,7 @@ export class ChildRun {
 
   private async wakeIfOwed(): Promise<void> {
     if (!(await this.inbox.intake.hasQueued())) return
+    if (this.pendingEnd !== undefined || this.closing || this.lifecycle.stopping) return
     if (this.waiting && this.pump === undefined && !this.lifecycle.handingOff)
       this.begin({ resume: true })
   }
@@ -383,6 +414,11 @@ export class ChildRun {
   }
 
   private keepWaitingListeners(listeners: AbortController): void {
+    if (this.waiting && this.lifecycle.stopping && this.pendingEnd === undefined) {
+      listeners.abort()
+      this.endStoppedWhileSettling()
+      return
+    }
     const kept = this.listeners.release({
       listeners,
       keep: this.waiting,
@@ -398,10 +434,25 @@ export class ChildRun {
     })
   }
 
+  private endStoppedWhileSettling(): void {
+    this.end({
+      status: EAgentStatus.Stopped,
+      failure: undefined,
+      killedBy: this.lifecycle.killedBy ?? EKilledBy.Model,
+    }).catch((error: unknown) => {
+      this.args.deps.log?.error({
+        source: 'holder.crew',
+        message: `sub-agent ${this.agentId} could not end after its stop`,
+        ...logFieldsOf({ error }),
+      })
+    })
+  }
+
   private resetDrive(): void {
     this.group.started()
     this.lifecycle.reset()
     this.waiting = false
+    this.pendingEnd = undefined
     this.ending = undefined
     this.endedAt = undefined
     this.failure = undefined
@@ -410,7 +461,12 @@ export class ChildRun {
   private async settle(outcome: TurnOutcome): Promise<void> {
     if (this.lifecycle.handingOff) return
     const status = statusOf(outcome)
-    if (status === EAgentStatus.Finished && (await this.waitsForShells())) return
+    if (
+      status === EAgentStatus.Finished &&
+      !this.lifecycle.stopping &&
+      (await this.waitsForShells())
+    )
+      return
     const failure = failureOf(outcome)
     const killedBy =
       status === EAgentStatus.Stopped ? (this.lifecycle.killedBy ?? EKilledBy.Model) : undefined
@@ -438,29 +494,43 @@ export class ChildRun {
     return this.waiting
   }
 
-  private async killShellsOnEnd(args: {
-    status: EAgentStatus
-    killedBy: EKilledBy | undefined
-  }): Promise<void> {
-    if (args.status !== EAgentStatus.Stopped && args.status !== EAgentStatus.Failed) return
+  private killsShellsOn(status: EAgentStatus): boolean {
+    return (
+      status === EAgentStatus.Stopped || status === EAgentStatus.Failed || this.lifecycle.stopping
+    )
+  }
+
+  private async shellsOutliveEnd(args: EndArgs): Promise<boolean> {
+    if (!this.killsShellsOn(args.status)) return false
     this.listeners.stop()
-    await killOpenShells({
+    const left = await killOpenShells({
       deps: this.args.deps,
       runtime: this.args.runtime,
       record: this.record,
       threadId: this.agentId,
-      killedBy: args.killedBy ?? EKilledBy.Unrecorded,
+      killedBy: args.killedBy ?? this.lifecycle.killedBy ?? EKilledBy.Unrecorded,
     })
+    if (left === 0) return false
+    this.pendingEnd = args
+    this.waiting = true
+    this.listenWhileWaiting()
+    return true
   }
 
-  private async end(args: {
-    status: EAgentStatus
-    failure: string | undefined
-    runFailure?: RunFailure | undefined
-    killedBy: EKilledBy | undefined
-  }): Promise<void> {
+  private async end(args: EndArgs): Promise<void> {
+    if (this.closing) return
+    this.closing = true
+    try {
+      await this.endOnce(args)
+    } finally {
+      this.closing = false
+    }
+  }
+
+  private async endOnce(args: EndArgs): Promise<void> {
     this.waiting = false
-    await this.killShellsOnEnd({ status: args.status, killedBy: args.killedBy })
+    this.pendingEnd = undefined
+    if (await this.shellsOutliveEnd(args)) return
     const events = this.record.eventCache().windowEvents()
     const progress = progressOf({
       events,

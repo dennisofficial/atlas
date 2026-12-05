@@ -10,6 +10,7 @@ import {
   CHILD_WAITING,
   drainPastCap,
   eventsIn,
+  failKillsOnPod,
   freshDaemon,
   killOnDaemon,
   ofType,
@@ -126,6 +127,29 @@ describe('a sub-agent whose turn ends while its background shell runs', () => {
       { shellId, status: EShellStatus.Killed, killedBy: EKilledBy.Model },
     ])
     expect(await endingsOf({ rig, childId })).toMatchObject([{ status: EAgentStatus.Stopped }])
+    expect(await childAnswers({ rig, childId })).toBe(1)
+  }, 20_000)
+
+  it('keeps running after a stop whose kill failed, then ends once when the shell ends', async () => {
+    const { rig, state, childId, shellId } = await startWaitingChild()
+    const restore = failKillsOnPod(rig)
+
+    await state.crew?.stop({ agentId: childId })
+    await settleFor(rig)
+
+    expect(await endingsOf({ rig, childId })).toEqual([])
+    expect(state.crew?.list()).toMatchObject([{ agentId: childId, status: EAgentStatus.Running }])
+    expect(ofType(await eventsIn({ rig, threadId: childId }), 'background-shell-ended')).toEqual([])
+    expect(parentStatusOf(await parentEvents(rig))).toBe(ESessionStatus.WaitingForBackground)
+
+    restore()
+    await killOnDaemon({ rig, shellId })
+    await untilEnded({ rig, childId })
+
+    expect(await endingsOf({ rig, childId })).toMatchObject([{ status: EAgentStatus.Stopped }])
+    expect(
+      ofType(await eventsIn({ rig, threadId: childId }), 'background-shell-ended'),
+    ).toHaveLength(1)
     expect(await childAnswers({ rig, childId })).toBe(1)
   }, 20_000)
 

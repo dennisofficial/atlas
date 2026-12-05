@@ -23,6 +23,7 @@ import { shellsControl } from '@dltech/atlas-plugin-shells/control'
 import { shellsCoreSlots } from '@dltech/atlas-plugin-shells/core'
 import { shellsPod } from '@dltech/atlas-plugin-shells/pod'
 import { createInMemoryDaemon, type InMemoryDaemon } from '@dltech/atlas-protocol/testing'
+import { ECallFailure, ECallStatus } from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
 import { DRAIN_IN_FLIGHT_CAP_MS, DRAIN_STREAM_ABORT_CAP_MS } from '../../drain-cap'
@@ -231,6 +232,22 @@ export const killOnDaemon = async (args: { rig: HolderRig; shellId: string }): P
     key: `test-kill-${args.shellId}`,
     op: { op: 'shells.kill', shellId: args.shellId },
   })
+}
+
+export const failKillsOnPod = (rig: HolderRig): (() => void) => {
+  const calls = lastRuntime(rig).remoteCalls
+  const invoke = calls.invoke.bind(calls)
+  calls.invoke = async (call) =>
+    call.op.op === 'shells.kill'
+      ? {
+          status: ECallStatus.Failed,
+          op: 'shells.kill',
+          error: { code: ECallFailure.Internal, message: 'the link to the pod is down' },
+        }
+      : await invoke(call)
+  return () => {
+    calls.invoke = invoke
+  }
 }
 
 export const watchDaemonEndings = (rig: HolderRig): Map<string, string> => {
