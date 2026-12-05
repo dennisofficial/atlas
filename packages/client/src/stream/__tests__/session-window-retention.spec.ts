@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { ERunFailureKind, recordEventSchema, type RecordEventBody } from '@dltech/atlas-core'
+import {
+  ERunFailureKind,
+  recordEventSchema,
+  toCallId,
+  type RecordEventBody,
+} from '@dltech/atlas-core'
 
 import { answersOf, windowOf } from './retention-answers'
 import { EPISODES, logOf } from './retention-log-fixture'
@@ -97,7 +102,7 @@ describe('an operator answer receipt of a parked call that leaves the window', (
     bodies: [
       {
         type: 'tool-parked',
-        callId: 'call_1',
+        callId: toCallId('call_1'),
         name: 'operator_input',
         request: { kind: 'input', prompt: 'code?' },
       },
