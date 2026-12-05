@@ -2,7 +2,12 @@ import { draftRepositoryPatchOf, repositoryPickerChoices } from '@dltech/atlas-c
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
-import { indexParamOf, takenRepositoriesOf, withItemAt } from '../../../projects/new-project-flow'
+import {
+  indexParamOf,
+  repositoryDetailOf,
+  takenRepositoriesOf,
+  withItemAt,
+} from '../../../projects/new-project-flow'
 import { useNewProject } from '../../../projects/new-project-provider'
 import { EResourceState } from '../../../settings/api-resource-state'
 import { NoteRow } from '../../../settings/note-row'
@@ -79,6 +84,7 @@ export default function NewProjectRepositoryScreen() {
               <PickerRow
                 key={repository}
                 label={repository}
+                detail={repositoryDetailOf({ repos: github.repos ?? [], repository })}
                 mono
                 selected={repository === current}
                 onPress={() => handleSelect(repository)}

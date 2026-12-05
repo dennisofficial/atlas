@@ -106,6 +106,7 @@ export function canCreateProject({
 }): boolean {
   if (submitting) return false
   if (submission.projectId !== null) return true
+  if (draft.source === EProjectSource.Existing && draft.repo === null) return false
   return (
     projectNameErrorOf({ name: projectNameOf(draft), projects }) === null &&
     draftAdditionalReposOf(draft) !== null &&

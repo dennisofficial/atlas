@@ -17,12 +17,14 @@ export const PickerRow = ({
   detail,
   selected,
   mono = false,
+  middleEllipsis = false,
   onPress,
 }: {
   label: string
   detail?: string
   selected: boolean
   mono?: boolean
+  middleEllipsis?: boolean
   onPress: () => void
 }) => {
   const theme = useTheme()
@@ -39,6 +41,7 @@ export const PickerRow = ({
             size={ETextRole.Base}
             family={mono ? EFontFamily.Mono : EFontFamily.Sans}
             numberOfLines={1}
+            ellipsizeMode={middleEllipsis ? 'middle' : 'tail'}
           >
             {label}
           </Text>

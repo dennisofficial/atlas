@@ -1,7 +1,46 @@
-import type { ProjectDraft, SecretPair } from '@dltech/atlas-client/settings'
+import {
+  findGithubRepo,
+  type ProjectDraft,
+  relativeTime,
+  type SecretPair,
+} from '@dltech/atlas-client/settings'
+import type { GithubRepoSummary } from '@dltech/atlas-wire/web'
 import type { Href } from 'expo-router'
 
 export const NEW_PROJECT_ROUTE = '/new-project'
+
+export const PROJECTS_ROUTE = '/projects'
+
+export type NewProjectExit = { back: boolean; target: Href | null }
+
+export const newProjectExitOf = ({
+  canGoBack,
+  target,
+}: {
+  canGoBack: boolean
+  target: Href | null
+}): NewProjectExit =>
+  canGoBack ? { back: true, target } : { back: false, target: target ?? PROJECTS_ROUTE }
+
+export const repositoryDetailOf = ({
+  repos,
+  repository,
+  now,
+}: {
+  repos: readonly GithubRepoSummary[]
+  repository: string
+  now?: number
+}): string => {
+  const repo = findGithubRepo({ repos, fullName: repository })
+  if (repo === undefined) return 'From pasted link'
+  const pushed =
+    repo.pushedAt === null
+      ? 'not pushed yet'
+      : `updated ${relativeTime({ from: repo.pushedAt, now })}`
+  return repo.isPrivate
+    ? `Private, ${pushed}`
+    : `${pushed.charAt(0).toUpperCase()}${pushed.slice(1)}`
+}
 
 export const repositoryPickerRouteOf = (additionalIndex?: number): Href =>
   additionalIndex === undefined
@@ -66,7 +105,7 @@ export const branchValueOf = ({
   defaultBranch: string | null
 }): string => {
   if (branch !== null) return branch
-  return defaultBranch === null ? 'Default' : `Default (${defaultBranch})`
+  return defaultBranch === null ? 'Default' : `${defaultBranch} (default)`
 }
 
 export const maskedValueOf = (value: string): string => '•'.repeat(Math.min(value.length, 8))

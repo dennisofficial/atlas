@@ -57,8 +57,12 @@ export const NewProjectRepositorySection = ({
   children: ReactNode
 }) => {
   const { draft } = useNewProject()
+  const description =
+    draft.repo === null
+      ? 'Threads in this project clone it.'
+      : 'Threads in this project clone it. They start from this branch unless you pick another.'
   return (
-    <Section title="Repository" description="Threads in this project clone it.">
+    <Section title="Repository" description={description}>
       <NavRow label="Repository" value={draft.repo ?? 'Choose'} onPress={onPickRepository} />
       {children}
       <GithubConnectRows locked={locked} />

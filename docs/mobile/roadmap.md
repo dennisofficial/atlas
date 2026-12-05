@@ -97,8 +97,10 @@ in the same PR.
 - Projects tab
   - [x] 1. The project list: avatar, repository and last update, a tap starts a session in the
     project, the gear and the long-press menu open its settings
-  - [ ] 2. New project, as web's New project dialog: source, repository, details and secrets
-    (`projects.create`)
+  - [x] 2. New project, as web's New project dialog: source, repository, details and secrets
+    (`projects.create`). A `folder.badge.plus` bar item on the Projects tab opens one form in a
+    modal; the repository, branch, value and `.env` screens push inside it. The rules are shared
+    with web in `packages/client/src/settings/new-project`
 - [ ] Routines tab
 - [x] Artifacts tab: the list, the artifact detail and the data value editor
 - [x] Services and previews: the Details card lists services with Stop, Restart, Open preview and

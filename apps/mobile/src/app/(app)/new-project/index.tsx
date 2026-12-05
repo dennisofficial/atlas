@@ -12,10 +12,12 @@ import { useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 
 import { useAuth } from '../../../auth/auth-provider'
-import { unsavedValuesMessageOf } from '../../../projects/new-project-flow'
+import { newProjectExitOf, unsavedValuesMessageOf } from '../../../projects/new-project-flow'
 import { NewProjectForm } from '../../../projects/new-project-form'
 import { useNewProject } from '../../../projects/new-project-provider'
 import { newSessionRouteOf } from '../../../projects/project-routes'
+import { useModalDismissLock } from '../../../projects/use-modal-dismiss-lock'
+import { EResourceState } from '../../../settings/api-resource-state'
 import { FormMessage } from '../../../settings/form-message'
 import { HeaderAction } from '../../../settings/header-action'
 import { IOS_PROJECT_SECTION_ROUTES } from '../../../settings/settings-routes'
@@ -29,10 +31,20 @@ const projectAccessRouteOf = (id: string): Href =>
   IOS_PROJECT_SECTION_ROUTES[EProjectSettingsSection.Access]?.({ id }) ??
   `/project-settings/${encodeURIComponent(id)}/access`
 
+const leaveNewProject = (target: Href | null) => {
+  const exit = newProjectExitOf({ canGoBack: router.canGoBack(), target })
+  if (!exit.back) {
+    if (exit.target !== null) router.replace(exit.target)
+    return
+  }
+  router.back()
+  if (exit.target !== null) router.push(exit.target)
+}
+
 export default function NewProjectScreen() {
   const theme = useTheme()
   const { api } = useAuth()
-  const { draft, projects } = useNewProject()
+  const { draft, projects, projectsState } = useNewProject()
   const progress = useRef<ProjectSubmission>({ projectId: null, remaining: [] })
   const inFlight = useRef(false)
   const [submitting, setSubmitting] = useState(false)
@@ -41,12 +53,13 @@ export default function NewProjectScreen() {
   const created = progress.current.projectId !== null
   const canCreate =
     api !== undefined &&
+    (created || projectsState === EResourceState.Ready) &&
     canCreateProject({ draft, projects, submission: progress.current, submitting })
+  useModalDismissLock(submitting || created)
 
   const handleClose = () => {
     const projectId = progress.current.projectId
-    router.back()
-    if (projectId !== null) router.push(projectAccessRouteOf(projectId))
+    leaveNewProject(projectId === null ? null : projectAccessRouteOf(projectId))
   }
 
   const handleCreate = async () => {
@@ -65,8 +78,7 @@ export default function NewProjectScreen() {
         },
       })
       const projectId = progress.current.projectId
-      router.back()
-      if (projectId !== null) router.push(newSessionRouteOf(projectId))
+      leaveNewProject(projectId === null ? null : newSessionRouteOf(projectId))
     } catch (error) {
       if (progress.current.projectId === null) setFailure(messageOf(error))
       else setPartial(true)

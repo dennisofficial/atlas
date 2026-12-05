@@ -1,4 +1,4 @@
-import { projectSecretsErrorOf } from '@dltech/atlas-client/settings'
+import { projectSecretsErrorOf, SECRET_NAME_FORMAT_MESSAGE } from '@dltech/atlas-client/settings'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 
@@ -9,6 +9,7 @@ import { FormMessage } from '../../../settings/form-message'
 import { HeaderAction } from '../../../settings/header-action'
 import { ActionRow, EActionTone, Section } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
+import { SwitchRow } from '../../../settings/switch-row'
 
 export default function NewProjectSecretScreen() {
   const { draft, patch } = useNewProject()
@@ -18,8 +19,10 @@ export default function NewProjectSecretScreen() {
   const index = existing === undefined ? null : parsed
   const [name, setName] = useState(existing?.name ?? '')
   const [value, setValue] = useState(existing?.value ?? '')
+  const [revealed, setRevealed] = useState(false)
   const next = withItemAt({ items: draft.secrets, index, item: { name, value } })
   const error = name === '' && value === '' ? null : projectSecretsErrorOf(next)
+  const nameFormatError = error === SECRET_NAME_FORMAT_MESSAGE
 
   const handleDone = () => {
     if (error !== null || name === '') return
@@ -50,17 +53,20 @@ export default function NewProjectSecretScreen() {
           autoCapitalize="characters"
           autoCorrect={false}
           autoFocus={index === null}
+          hint={nameFormatError ? undefined : SECRET_NAME_FORMAT_MESSAGE}
+          error={nameFormatError ? SECRET_NAME_FORMAT_MESSAGE : undefined}
         />
         <FieldRow
           label="Value"
           value={value}
           onChangeText={setValue}
-          secureTextEntry
+          secureTextEntry={!revealed}
           autoCapitalize="none"
           autoCorrect={false}
         />
+        <SwitchRow label="Show value" value={revealed} onValueChange={setRevealed} />
       </Section>
-      {error === null ? null : <FormMessage error text={error} />}
+      {error === null || nameFormatError ? null : <FormMessage error text={error} />}
       {index === null ? null : (
         <Section>
           <ActionRow label="Remove" tone={EActionTone.Destructive} onPress={handleRemove} />

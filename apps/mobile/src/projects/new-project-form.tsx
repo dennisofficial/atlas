@@ -15,7 +15,8 @@ import { Fragment } from 'react'
 
 import { FieldRow } from '../settings/field-row'
 import { FormMessage } from '../settings/form-message'
-import { ActionRow, EActionTone, NavRow, Section } from '../settings/settings-parts'
+import { ActionRow, EActionTone, NavRow, Section, StatusRows } from '../settings/settings-parts'
+import { EResourceState } from '../settings/api-resource-state'
 import { SelectRows } from '../settings/select-rows'
 import { NewProjectRepositorySection } from './new-project-repository-section'
 import {
@@ -46,7 +47,7 @@ const sourceOf = (value: string): EProjectSource =>
   value === EProjectSource.NoRepo ? EProjectSource.NoRepo : EProjectSource.Existing
 
 export const NewProjectForm = ({ locked }: { locked: boolean }) => {
-  const { draft, patch, projects, github } = useNewProject()
+  const { draft, patch, projects, projectsState, reloadProjects, github } = useNewProject()
   const name = projectNameOf(draft)
   const nameError = visibleProjectNameError({
     error: projectNameErrorOf({ name, projects }),
@@ -88,7 +89,6 @@ export const NewProjectForm = ({ locked }: { locked: boolean }) => {
           {draft.repo === null ? null : (
             <NavRow
               label="Branch"
-              detail="Threads start from this branch unless you pick another."
               value={branchValueOf({ branch: draft.branch, defaultBranch })}
               onPress={() => open(BRANCH_PICKER_ROUTE)}
             />
@@ -104,20 +104,28 @@ export const NewProjectForm = ({ locked }: { locked: boolean }) => {
           editable={!locked}
           autoCapitalize="none"
           autoCorrect={false}
+          error={nameError === null ? undefined : PROJECT_NAME_ERROR_MESSAGES[nameError]}
         />
         <FieldRow
           label="Description"
-          placeholder="What this project is for"
+          placeholder="Optional"
           value={draft.description}
           onChangeText={handleDescription}
           editable={!locked}
         />
       </Section>
-      {nameError === null ? null : (
-        <FormMessage error text={PROJECT_NAME_ERROR_MESSAGES[nameError]} />
-      )}
+      {projectsState === EResourceState.Failed && !locked ? (
+        <StatusRows
+          state={projectsState}
+          onRetry={reloadProjects}
+          failure="Your projects could not be loaded, so the name cannot be checked."
+        />
+      ) : null}
       {draft.source === EProjectSource.Existing && draft.repo !== null ? (
-        <Section title="Additional repositories">
+        <Section
+          title="Additional repositories (optional)"
+          description={`Cloned next to ${draft.repo}, for threads that span repos.`}
+        >
           {repositories.map((repository, index) => (
             <Fragment key={`additional-${String(index)}`}>
               <NavRow
@@ -142,7 +150,7 @@ export const NewProjectForm = ({ locked }: { locked: boolean }) => {
       ) : null}
       {reposValid ? null : <FormMessage error text={BAD_ADDITIONAL_REPOS_MESSAGE} />}
       <Section
-        title="Secrets & env vars"
+        title="Secrets & env vars (optional)"
         description="Encrypted values available to threads in this project."
       >
         {draft.secrets.map((pair, index) => (

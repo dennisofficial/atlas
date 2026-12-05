@@ -21,6 +21,8 @@ type NewProjectContextValue = {
   draft: ProjectDraft
   patch: ProjectDraftPatch
   projects: readonly Project[]
+  projectsState: EResourceState
+  reloadProjects: () => void
   github: GithubReposResource
 }
 
@@ -33,7 +35,7 @@ export const NewProjectProvider = ({ children }: { children: ReactNode }) => {
     (changes) => setDraft((current) => ({ ...current, ...changes })),
     [],
   )
-  const { projects } = useProjectsResource({ api })
+  const projectList = useProjectsResource({ api })
   const github = useApiResource({
     load: async () => {
       if (api === undefined) return null
@@ -47,7 +49,9 @@ export const NewProjectProvider = ({ children }: { children: ReactNode }) => {
       value={{
         draft,
         patch,
-        projects,
+        projects: projectList.projects,
+        projectsState: projectList.state,
+        reloadProjects: projectList.reload,
         github: { repos: github.data, state: github.state, reload: github.reload },
       }}
     >

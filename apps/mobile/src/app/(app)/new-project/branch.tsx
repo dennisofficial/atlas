@@ -43,6 +43,7 @@ export default function NewProjectBranchScreen() {
             key={branch}
             label={branch}
             mono
+            middleEllipsis
             selected={draft.branch === branch}
             onPress={() => handleSelect(branch)}
           />

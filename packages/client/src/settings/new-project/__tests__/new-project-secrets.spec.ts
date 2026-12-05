@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { parseEnvLines } from '../../access/secrets'
-import { projectSecretsErrorOf } from '../new-project-secrets'
+import { projectSecretsErrorOf, SECRET_NAME_FORMAT_MESSAGE } from '../new-project-secrets'
 
 describe('projectSecretsErrorOf', () => {
   it('allows optional values and valid case-sensitive environment names', () => {
@@ -16,7 +16,7 @@ describe('projectSecretsErrorOf', () => {
 
   it('rejects invalid or oversized names, duplicates, and empty values', () => {
     for (const name of ['', '2TOKEN', 'API-KEY', 'x'.repeat(201)]) {
-      expect(projectSecretsErrorOf([{ name, value: 'x' }])).not.toBeNull()
+      expect(projectSecretsErrorOf([{ name, value: 'x' }])).toBe(SECRET_NAME_FORMAT_MESSAGE)
     }
     expect(projectSecretsErrorOf([{ name: 'TOKEN', value: '' }])).toContain('Enter a value')
     expect(

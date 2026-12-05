@@ -5,7 +5,10 @@ import {
   defaultBranchLabelOf,
   indexParamOf,
   maskedValueOf,
+  newProjectExitOf,
+  PROJECTS_ROUTE,
   pasteEnvErrorOf,
+  repositoryDetailOf,
   repositoryPickerRouteOf,
   secretEditorRouteOf,
   takenRepositoriesOf,
@@ -13,6 +16,7 @@ import {
   withItemAt,
   withoutItemAt,
 } from '../new-project-flow'
+import { newSessionRouteOf } from '../project-routes'
 
 describe('new project flow', () => {
   test('the repository picker opens for the main or an additional repository', () => {
@@ -55,9 +59,41 @@ describe('new project flow', () => {
   test('the branch row names the default branch when none is picked', () => {
     expect(defaultBranchLabelOf('main')).toBe('Default branch (main)')
     expect(defaultBranchLabelOf(null)).toBe('Default branch')
-    expect(branchValueOf({ branch: null, defaultBranch: 'main' })).toBe('Default (main)')
+    expect(branchValueOf({ branch: null, defaultBranch: 'main' })).toBe('main (default)')
     expect(branchValueOf({ branch: null, defaultBranch: null })).toBe('Default')
     expect(branchValueOf({ branch: 'dev', defaultBranch: 'main' })).toBe('dev')
+  })
+
+  test('the modal closes when it can, and otherwise replaces itself', () => {
+    const target = newSessionRouteOf('p1')
+    expect(newProjectExitOf({ canGoBack: true, target })).toEqual({ back: true, target })
+    expect(newProjectExitOf({ canGoBack: true, target: null })).toEqual({
+      back: true,
+      target: null,
+    })
+    expect(newProjectExitOf({ canGoBack: false, target })).toEqual({ back: false, target })
+    expect(newProjectExitOf({ canGoBack: false, target: null })).toEqual({
+      back: false,
+      target: PROJECTS_ROUTE,
+    })
+  })
+
+  test('a repository row says whether it is private and when it was pushed', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z')
+    const repos = [
+      {
+        fullName: 'acme/app',
+        isPrivate: true,
+        defaultBranch: 'main',
+        pushedAt: '2026-12-02T12:00:00Z',
+      },
+      { fullName: 'acme/lib', isPrivate: false, defaultBranch: 'main', pushedAt: null },
+    ]
+    expect(repositoryDetailOf({ repos, repository: 'acme/app', now })).toBe(
+      'Private, updated 3d ago',
+    )
+    expect(repositoryDetailOf({ repos, repository: 'ACME/lib', now })).toBe('Not pushed yet')
+    expect(repositoryDetailOf({ repos, repository: 'acme/other', now })).toBe('From pasted link')
   })
 
   test('a secret value is shown as dots', () => {

@@ -102,6 +102,26 @@ describe('canCreateProject', () => {
     expect(canCreateProject({ ...ready, draft, submission: fresh })).toBe(false)
   })
 
+  it('blocks an existing-repository draft with no repository picked', () => {
+    const draft = { ...emptyProjectDraft(), name: 'fresh', nameTouched: true }
+    expect(canCreateProject({ ...ready, draft, submission: fresh })).toBe(false)
+  })
+
+  it('allows a no-repository draft with no repository', () => {
+    const draft = { ...emptyProjectDraft(), source: EProjectSource.NoRepo, name: 'fresh' }
+    expect(canCreateProject({ ...ready, draft, submission: fresh })).toBe(true)
+  })
+
+  it('allows a retry once the project exists, even with no repository', () => {
+    expect(
+      canCreateProject({
+        ...ready,
+        draft: emptyProjectDraft(),
+        submission: { projectId: 'project-1' },
+      }),
+    ).toBe(true)
+  })
+
   it('allows a retry once the project exists, even with a bad name', () => {
     const draft = { ...EXISTING, name: '', nameTouched: true }
     expect(canCreateProject({ ...ready, draft, submission: { projectId: 'project-1' } })).toBe(true)
