@@ -8,7 +8,6 @@ import {
   Text,
   useIsDark,
   useTheme,
-  withAlpha,
 } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import * as Clipboard from 'expo-clipboard'
@@ -19,6 +18,7 @@ import { Platform, ScrollView, Share, StyleSheet, View } from 'react-native'
 import { copyCode } from '../../clipboard/copy-code'
 import { MERMAID_FONT } from '../../thread/diagrams/diagram-layout'
 import { diagramSourceOf } from '../../thread/diagrams/diagram-store'
+import { mermaidColorsOf } from '../../thread/diagrams/mermaid-colors'
 import MermaidView from '../../thread/diagrams/mermaid-view'
 
 enum EDiagramMode {
@@ -154,16 +154,7 @@ export default function DiagramScreen() {
       ) : mode === EDiagramMode.Diagram ? (
         <MermaidView
           source={source}
-          colors={{
-            card: theme.card,
-            border: theme.border,
-            foreground: theme.foreground,
-            mutedForeground: theme.mutedForeground,
-            nodeFill: dark ? withAlpha({ color: theme.foreground, alpha: 0.08 }) : theme.card,
-            nodeStroke: dark
-              ? withAlpha({ color: theme.mutedForeground, alpha: 0.45 })
-              : theme.border,
-          }}
+          colors={mermaidColorsOf({ theme, dark })}
           font={MERMAID_FONT}
           interactive
           dom={{ matchContents: false, scrollEnabled: false, style: { flex: 1 } }}

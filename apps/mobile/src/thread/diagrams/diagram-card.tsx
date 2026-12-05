@@ -17,6 +17,7 @@ import { useCallback, useReducer, useState } from 'react'
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native'
 
 import { copyCode } from '../../clipboard/copy-code'
+import { mermaidColorsOf } from './mermaid-colors'
 import {
   cacheDiagramHeight,
   cachedDiagramHeight,
@@ -50,14 +51,7 @@ const DiagramCardView = ({ source, closed }: IDiagramCardProps) => {
   const [width, setWidth] = useState(0)
   const [state, dispatch] = useReducer(diagramCardReducer, initialDiagramCardState)
 
-  const colors = {
-    card: theme.card,
-    border: theme.border,
-    foreground: theme.foreground,
-    mutedForeground: theme.mutedForeground,
-    nodeFill: dark ? withAlpha({ color: theme.foreground, alpha: 0.08 }) : theme.card,
-    nodeStroke: dark ? withAlpha({ color: theme.mutedForeground, alpha: 0.45 }) : theme.border,
-  }
+  const colors = mermaidColorsOf({ theme, dark })
 
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const next = Math.round(event.nativeEvent.layout.width)
