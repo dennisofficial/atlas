@@ -14,6 +14,7 @@ export function QueuedRowItem({
   waitLabel,
   onEdit,
   onRemove,
+  onRetry,
 }: {
   row: QueuedTurn
   now: number
@@ -22,8 +23,9 @@ export function QueuedRowItem({
   waitLabel?: string | undefined
   onEdit: (inboxId: string) => void
   onRemove: (inboxId: string) => void
+  onRetry?: ((clientId: string) => void) | undefined
 }) {
-  const withdraw = row.withdraw
+  const { withdraw, retryClientId } = row
   const queued: QueuedTurnActions | undefined =
     withdraw === undefined
       ? undefined
@@ -32,6 +34,9 @@ export function QueuedRowItem({
           disabled: withdraw.disabled,
           onEdit: () => onEdit(withdraw.inboxId),
           onRemove: () => onRemove(withdraw.inboxId),
+          ...(retryClientId === undefined || onRetry === undefined
+            ? {}
+            : { onRetry: () => onRetry(retryClientId) }),
         }
   return (
     <section aria-label="Queued" data-queued={row.turn.kind} className={DIM}>

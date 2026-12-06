@@ -505,6 +505,30 @@ describe('ThreadTranscript queued rows', () => {
     expect(removes).toEqual(['3'])
   })
 
+  it('retries a message that was not sent', async () => {
+    const retries: string[] = []
+    const failed: QueuedTurn = {
+      ...queuedMessage,
+      label: 'Not sent',
+      withdraw: { inboxId: 'client-a', disabled: false },
+      retryClientId: 'client-a',
+    }
+    await mountWith({
+      rewind: null,
+      queued: { ...queued, rows: [failed], onRetry: (id) => retries.push(id) },
+    })
+
+    expect(document.body.textContent).toContain('Not sent')
+    await click('Retry')
+    expect(retries).toEqual(['client-a'])
+  })
+
+  it('offers no Retry on a message that is only queued', async () => {
+    await mountWith({ rewind: null, queued: { ...queued, onRetry: () => undefined } })
+
+    expect(document.body.querySelector('button[aria-label="Retry"]')).toBeNull()
+  })
+
   it('labels a queued message with the wait label while a command blocks the session', async () => {
     await mountWith({ rewind: null, queued: { ...queued, waitLabel: 'Waits for the summary' } })
 
