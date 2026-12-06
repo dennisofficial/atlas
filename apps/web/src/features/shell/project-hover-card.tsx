@@ -1,5 +1,5 @@
-import { Settings } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ImagePlus, Settings } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 
 import {
   HoverCard,
@@ -8,6 +8,11 @@ import {
 } from '@dltech/atlas-ui/components/hover-card'
 import { Separator } from '@dltech/atlas-ui/components/separator'
 import type { Project } from '@dltech/atlas-wire/web'
+
+import {
+  EProjectSettingsSection,
+  hrefOfProjectSection,
+} from '@/features/project-settings/project-settings-nav'
 
 import { RowAction } from './shell-row-action'
 
@@ -29,12 +34,23 @@ function ProjectHoverCardBody({ project }: { project: Project }) {
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-medium">{project.name}</p>
-        <RowAction
-          label="Project settings"
-          href={`/projects/${encodeURIComponent(project.id)}/settings`}
-        >
-          <Settings />
-        </RowAction>
+        <span className="flex shrink-0 items-center gap-1">
+          <RowAction
+            label="Change photo"
+            href={hrefOfProjectSection({
+              projectId: project.id,
+              section: EProjectSettingsSection.Overview,
+            })}
+          >
+            <ImagePlus />
+          </RowAction>
+          <RowAction
+            label="Project settings"
+            href={`/projects/${encodeURIComponent(project.id)}/settings`}
+          >
+            <Settings />
+          </RowAction>
+        </span>
       </div>
       {project.description.length === 0 ? null : (
         <p className="line-clamp-2 text-xs text-muted-foreground">{project.description}</p>
@@ -51,14 +67,18 @@ function ProjectHoverCardBody({ project }: { project: Project }) {
 export function ProjectHoverCard({
   project,
   className,
+  suppressed = false,
   children,
 }: {
   project: Project
   className?: string
+  suppressed?: boolean
   children: ReactNode
 }) {
+  const [open, setOpen] = useState(false)
+  const handleOpenChange = (next: boolean) => setOpen(next)
   return (
-    <HoverCard>
+    <HoverCard open={open && !suppressed} onOpenChange={handleOpenChange}>
       <HoverCardTrigger delay={350} closeDelay={100} render={<div className={className} />}>
         {children}
       </HoverCardTrigger>

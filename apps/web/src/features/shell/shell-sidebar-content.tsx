@@ -13,6 +13,7 @@ import type { SessionNode, ShellThreads } from './thread-partition'
 import { ThreadActionsContext } from './thread-actions-context'
 import { useThreadArchive } from './use-thread-archive'
 import { sessionHref } from './session-rows'
+import { useProjectReorder } from './use-project-reorder'
 
 export function ShellSidebarContent({
   query,
@@ -22,6 +23,7 @@ export function ShellSidebarContent({
   activeThreadId: string | null
 }) {
   const router = useRouter()
+  const handleMoveProject = useProjectReorder()
   const handleArchived = useCallback(
     (threadId: string) => {
       if (threadId !== activeThreadId) return
@@ -67,6 +69,7 @@ export function ShellSidebarContent({
         entries={entries ?? query.data.entries}
         counts={query.data.counts}
         activeThreadId={activeThreadId}
+        onMoveProject={handleMoveProject}
       />
     </ThreadActionsContext.Provider>
   )

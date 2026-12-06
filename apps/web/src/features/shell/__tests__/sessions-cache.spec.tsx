@@ -13,6 +13,9 @@ import { agoIso, projectOf } from './fixtures'
 
 mock.module('@/features/projects/data/projects-api', () => ({
   fetchProjects: () => Promise.resolve([projectOf('p1')]),
+  moveProject: () => Promise.resolve([projectOf('p1')]),
+  setProjectPhoto: () => Promise.resolve(projectOf('p1')),
+  removeProjectPhoto: () => Promise.resolve(projectOf('p1')),
 }))
 
 const sessionsApi = await import('@/features/sessions/data/sessions-api')

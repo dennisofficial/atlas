@@ -1,5 +1,5 @@
-import { ChevronRight, FolderGit2, FolderX, Settings, SquarePen } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ChevronRight, GripVertical, Settings, SquarePen } from 'lucide-react'
+import type { ReactNode, Ref } from 'react'
 
 import { SidebarMenu } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
@@ -9,22 +9,60 @@ import {
   hrefOfProjectSection,
 } from '@/features/project-settings/project-settings-nav'
 
+import { ProjectHeaderIcon } from './project-header-icon'
 import { ProjectHoverCard } from './project-hover-card'
+import { ProjectCard } from './shell-project-card'
 import { RowAction } from './shell-row-action'
 import { ThreadRow } from './shell-thread-row'
-import { projectNameOf, type ProjectThreads } from './thread-partition'
+import { hasThread, projectNameOf, type ProjectThreads } from './thread-partition'
+import { UnreadPill } from './unread-pill'
 
 const COUNT_CLASS = 'font-mono text-xs text-muted-foreground tabular-nums'
 
 const HEADER_CLASS =
-  'group/project flex h-7 items-center gap-1.5 rounded-lg px-2 text-muted-foreground hover:bg-sidebar-accent/50 data-popup-open:bg-sidebar-accent/50'
+  'group/project flex h-8 items-center gap-2 rounded-lg px-2 text-muted-foreground'
 
-function GroupHeader({ entry, children }: { entry: ProjectThreads; children: ReactNode }) {
+const HOVER_ONLY_CLASS =
+  'group-hover/project:hidden group-data-popup-open/project:hidden pointer-coarse:hidden'
+
+export interface GroupReorder {
+  cardRef: Ref<HTMLElement>
+  handleRef: Ref<HTMLButtonElement>
+  dragging: boolean
+  suppressHoverCard: boolean
+}
+
+function GroupHeader({
+  entry,
+  suppressHoverCard,
+  children,
+}: {
+  entry: ProjectThreads
+  suppressHoverCard: boolean
+  children: ReactNode
+}) {
   if (entry.project === null) return <div className={HEADER_CLASS}>{children}</div>
   return (
-    <ProjectHoverCard project={entry.project} className={HEADER_CLASS}>
+    <ProjectHoverCard
+      project={entry.project}
+      className={HEADER_CLASS}
+      suppressed={suppressHoverCard}
+    >
       {children}
     </ProjectHoverCard>
+  )
+}
+
+function ReorderHandle({ name, handleRef }: { name: string; handleRef: Ref<HTMLButtonElement> }) {
+  return (
+    <button
+      ref={handleRef}
+      type="button"
+      aria-label={`Reorder ${name}`}
+      className="flex size-5 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:hidden"
+    >
+      <GripVertical className="size-3.5" />
+    </button>
   )
 }
 
@@ -33,39 +71,54 @@ export interface ProjectGroupProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   activeThreadId: string | null
+  unreadCount?: number
+  reorder?: GroupReorder
 }
 
-export function ProjectGroup({ entry, open, onOpenChange, activeThreadId }: ProjectGroupProps) {
+export function ProjectGroup({
+  entry,
+  open,
+  onOpenChange,
+  activeThreadId,
+  unreadCount = 0,
+  reorder,
+}: ProjectGroupProps) {
   const { project, sessions } = entry
+  const name = projectNameOf(project)
+  const dragging = reorder?.dragging ?? false
+  const selected =
+    activeThreadId !== null && hasThread({ entries: [entry], threadId: activeThreadId })
   const handleToggle = () => onOpenChange(!open)
   return (
-    <section className="flex flex-col gap-0.5">
-      <GroupHeader entry={entry}>
+    <ProjectCard selected={selected} dragging={dragging} cardRef={reorder?.cardRef}>
+      <GroupHeader entry={entry} suppressHoverCard={reorder?.suppressHoverCard ?? false}>
         <button
           type="button"
           onClick={handleToggle}
           aria-expanded={open}
-          className="flex min-w-0 items-center gap-1.5 text-xs outline-hidden"
+          className="flex min-w-0 items-center gap-2 text-xs outline-hidden"
         >
-          {project === null ? (
-            <FolderX className="size-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <FolderGit2 className="size-4 shrink-0 text-muted-foreground" />
-          )}
-          <span className="truncate">{projectNameOf(project)}</span>
+          <ProjectHeaderIcon project={project} />
+          <span className="truncate">{name}</span>
         </button>
         <span className="min-w-3 flex-1" />
-        {!open && (
-          <span
-            className={cn(
-              COUNT_CLASS,
-              'shrink-0 group-hover/project:hidden group-data-popup-open/project:hidden pointer-coarse:hidden',
-            )}
-          >
-            {sessions.length}
-          </span>
-        )}
-        <div className="hidden shrink-0 items-center gap-1 group-hover/project:flex group-data-popup-open/project:flex pointer-coarse:flex">
+        <span
+          className={cn(
+            'flex shrink-0 items-center gap-1.5',
+            dragging ? 'hidden' : HOVER_ONLY_CLASS,
+          )}
+        >
+          <UnreadPill count={unreadCount} />
+          {!open && <span className={COUNT_CLASS}>{sessions.length}</span>}
+        </span>
+        <div
+          className={cn(
+            'shrink-0 items-center gap-1',
+            dragging
+              ? 'flex'
+              : 'hidden group-hover/project:flex group-data-popup-open/project:flex pointer-coarse:flex',
+          )}
+        >
           {project !== null && (
             <span className="hidden pointer-coarse:contents">
               <RowAction
@@ -87,6 +140,7 @@ export function ProjectGroup({ entry, open, onOpenChange, activeThreadId }: Proj
               <SquarePen />
             </RowAction>
           )}
+          <UnreadPill count={unreadCount} className="hidden pointer-coarse:inline-flex" />
           <span className={COUNT_CLASS}>{sessions.length}</span>
           <button
             type="button"
@@ -96,6 +150,7 @@ export function ProjectGroup({ entry, open, onOpenChange, activeThreadId }: Proj
           >
             <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
           </button>
+          {reorder !== undefined && <ReorderHandle name={name} handleRef={reorder.handleRef} />}
         </div>
       </GroupHeader>
       {open && (
@@ -104,12 +159,12 @@ export function ProjectGroup({ entry, open, onOpenChange, activeThreadId }: Proj
             <ThreadRow
               key={session.id}
               session={session}
-              projectName={projectNameOf(project)}
+              projectName={name}
               activeThreadId={activeThreadId}
             />
           ))}
         </SidebarMenu>
       )}
-    </section>
+    </ProjectCard>
   )
 }

@@ -9,17 +9,19 @@ const entry = {
   sessions: [sessionOf(threadOf({ id: 'a' })), sessionOf(threadOf({ id: 'b' }))],
 }
 
-const render = (args: { open: boolean; sessions?: typeof entry.sessions }) =>
+const render = (args: { open: boolean; sessions?: typeof entry.sessions; unreadCount?: number }) =>
   renderToString(
     <ProjectGroup
       entry={{ ...entry, sessions: args.sessions ?? entry.sessions }}
       open={args.open}
       onOpenChange={() => {}}
       activeThreadId={null}
+      unreadCount={args.unreadCount ?? 0}
     />,
   )
 
-const visibleCountPattern = /<span class="[^"]*group-hover\/project:hidden[^"]*">\d+<\/span>/
+const visibleCountPattern =
+  /<span class="[^"]*group-hover\/project:hidden[^"]*">(<span[^>]*>\d+<\/span>)*<span class="font-mono[^"]*">\d+<\/span><\/span>/
 
 describe('ProjectGroup', () => {
   it('uses a quiet small header without a divider', () => {
@@ -36,6 +38,42 @@ describe('ProjectGroup', () => {
 
   it('keeps the count hover-only when expanded', () => {
     expect(render({ open: true, sessions: [] })).not.toMatch(visibleCountPattern)
+  })
+
+  it('shows a filled unread pill whether the group is open or not', () => {
+    expect(render({ open: true, sessions: [], unreadCount: 2 })).toContain('aria-label="2 unread"')
+    expect(render({ open: false, unreadCount: 2 })).toContain('aria-label="2 unread"')
+  })
+
+  it('hides the unread pill at zero', () => {
+    expect(render({ open: false })).not.toContain('unread')
+  })
+
+  it('shows the project photo when it has one', () => {
+    const html = renderToString(
+      <ProjectGroup
+        entry={{
+          project: { ...projectOf('p1'), photoUrl: '/v1/project-photos/x.webp' },
+          sessions: [],
+        }}
+        open
+        onOpenChange={() => {}}
+        activeThreadId={null}
+      />,
+    )
+    expect(html).toContain('data-slot="avatar"')
+  })
+
+  it('tints the card of the group that holds the open session', () => {
+    const html = renderToString(
+      <ProjectGroup entry={entry} open={false} onOpenChange={() => {}} activeThreadId="a" />,
+    )
+    expect(html).toContain('data-card="selected"')
+    expect(html).toContain('bg-sidebar-accent/40')
+  })
+
+  it('offers no reorder grip without a reorder binding', () => {
+    expect(render({ open: true, sessions: [] })).not.toContain('Reorder')
   })
 
   it('links to project settings from the header on touch screens', () => {

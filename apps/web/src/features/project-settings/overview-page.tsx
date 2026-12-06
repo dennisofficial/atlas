@@ -11,8 +11,6 @@ import {
   InputGroupText,
 } from '@dltech/atlas-ui/components/input-group'
 
-import { ProjectAvatar } from '@/features/projects/project-avatar'
-
 import { useProjectContext } from './data/project-context'
 import {
   draftsEqual,
@@ -23,6 +21,7 @@ import {
 import { GroupPicker } from './group-picker'
 import { DangerZone } from './overview-danger-zone'
 import { AdditionalRepositories, RepositoryControls } from './overview-repositories'
+import { ProjectPhotoControl, photoDescriptionOf } from './project-photo-control'
 import {
   ERowLayout,
   SettingsRow,
@@ -92,13 +91,9 @@ export function OverviewPage() {
           }
         />
         <SettingsRow
-          title="Project icon"
-          description={
-            identity.repo === null
-              ? 'The first letter of the project name.'
-              : `The GitHub avatar of ${identity.owner}.`
-          }
-          control={<ProjectAvatar name={draft.name || identity.name} repo={identity.repo} />}
+          title="Project photo"
+          description={photoDescriptionOf({ project, identity })}
+          control={<ProjectPhotoControl name={draft.name || identity.name} />}
         />
         <SettingsRow
           title="Description"
