@@ -16,12 +16,13 @@ export function agentReportedContent({
   delivery: DeliveryContext
 }): UserContentPart[] {
   const attachments = attachmentsOf(event)
-  const { shown, named } = attachmentPartsOf({ attachments, delivery })
+  const { shown, named, shownFiles } = attachmentPartsOf({ attachments, delivery })
   const files = filesBlock({
     uploads: uploadsOf(attachments),
     mediaFiles: mediaFilesOf(attachments),
     named,
     placements: delivery.placements,
+    shownFiles,
   })
 
   return [
@@ -36,12 +37,21 @@ function filesBlock({
   mediaFiles,
   named,
   placements,
+  shownFiles,
 }: {
   uploads: readonly SaidUpload[]
   mediaFiles: readonly SaidMediaFile[]
   named: readonly string[]
   placements: ReadonlyMap<string, UploadPlacement> | undefined
+  shownFiles: ReadonlySet<string>
 }): string | undefined {
   if (uploads.length === 0 && mediaFiles.length === 0 && named.length === 0) return undefined
-  return attachedFilesBlock({ uploads, mediaFiles, placements, named, intro: SENDER_ATTACHED })
+  return attachedFilesBlock({
+    uploads,
+    mediaFiles,
+    placements,
+    shownFiles,
+    named,
+    intro: SENDER_ATTACHED,
+  })
 }

@@ -84,6 +84,26 @@ describe('an agent report carrying a file', () => {
     expect(contentOf([PNG])).toHaveLength(2)
   })
 
+  it('marks an uploaded picture it shows as needing no read', () => {
+    const upload: Attachment = {
+      ...PNG,
+      content: {
+        store: EAttachmentStore.Upload,
+        uploadId: 'u2',
+        pathname: 'p',
+        inline: 'iVBORw0KGgo=',
+      },
+    }
+    const content = contentOf(
+      [upload],
+      new Map([['u2', { state: EUploadState.Ready, path: '/s/uploads/u2/shot.png' }]]),
+    )
+
+    expect(JSON.stringify(content)).toContain(
+      '/s/uploads/u2/shot.png (8 B, image/png), shown in this message, so there is no need to read it',
+    )
+  })
+
   it('renders the one plain notice when a report carries no attachments', () => {
     const content = contentOf(undefined)
 
