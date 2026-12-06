@@ -89,6 +89,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 - `GithubSubscriptionTargetStates` reads the current state of a subscription target, and
   `githubAppTargetStatesOf({ appId, appPrivateKey })` builds it from the App credentials.
 - `prStreamFrames` turns a fan-out attachment into the frames of a PR stream, and
+  reports how each stream ended (`onEnded` with an `EPrStreamEnd` reason, lifetime and frame
+  count), and
   `GithubPrEventMailboxService` gives its `replayUndelivered`, `replayForThread` and `acknowledge`
   steps.
 - `buildGithubSweeps({ config, cipher, redis })` builds `pollSweeper`, `hookSweep`, `webhookInbox`,
