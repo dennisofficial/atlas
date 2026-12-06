@@ -222,6 +222,58 @@ describe('requestSizeOf', () => {
     expect(sizes.total).toBe(sizes['tools.builtin']!)
   })
 
+  it('counts user images, image files and images inside tool results', () => {
+    const sizes = requestSizeOf({
+      assembled: assembledWith({
+        system: [],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'image', bytes: { kind: 'inline', data: 'aGk=' }, mediaType: 'image/png' },
+              { type: 'file', data: 'aGk=', mediaType: 'image/jpeg' },
+              { type: 'file', data: 'aGk=', mediaType: 'application/pdf' },
+              { type: 'text', text: 'look' },
+            ],
+          },
+          {
+            role: 'tool',
+            content: [
+              {
+                type: 'tool-result',
+                toolCallId: 'call-1',
+                toolName: 'read',
+                output: {
+                  type: 'content',
+                  value: [
+                    { type: 'text', text: 'a screenshot' },
+                    {
+                      type: 'image',
+                      bytes: { kind: 'url', url: 'https://example.com/a.png' },
+                      mediaType: 'image/png',
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+      tools: [],
+    })
+
+    expect(sizes['messages.images.count']).toBe(3)
+  })
+
+  it('records no image count for a request without images', () => {
+    const sizes = requestSizeOf({
+      assembled: assembledWith({ system: [], messages: [userMessage('plain')] }),
+      tools: [],
+    })
+
+    expect(sizes['messages.images.count']).toBeUndefined()
+  })
+
   it('keys every entry by name only, never by prompt content', () => {
     const sizes = requestSizeOf({
       assembled: assembledWith({
