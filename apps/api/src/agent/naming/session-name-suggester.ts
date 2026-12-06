@@ -83,6 +83,7 @@ export const sessionNameSuggesterOf =
     return deps.namer({
       userId: session.userId,
       projectId: session.projectId,
+      sessionId,
       text,
       modelRef: session.modelRef,
       signal: AbortSignal.timeout(RENAME_TITLING_TIMEOUT_MS),

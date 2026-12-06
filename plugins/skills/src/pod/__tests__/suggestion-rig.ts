@@ -23,9 +23,10 @@ type Answer = (questions: readonly string[], signal: AbortSignal) => Promise<Cla
 export const fakeClassifier = (args: {
   on?: boolean
   answer: Answer
-}): PodClassifier & { calls: number } => {
+}): PodClassifier & { calls: number; purposes: unknown[] } => {
   const fake = {
     calls: 0,
+    purposes: [] as unknown[],
     status: () =>
       args.on === false
         ? { on: false as const, reason: 'off' }
@@ -33,11 +34,14 @@ export const fakeClassifier = (args: {
     classify: async ({
       questions,
       signal,
+      purpose,
     }: {
       questions: Record<string, unknown>
       signal: AbortSignal
+      purpose?: unknown
     }) => {
       fake.calls += 1
+      fake.purposes.push(purpose)
       return await args.answer(Object.keys(questions), signal)
     },
   }

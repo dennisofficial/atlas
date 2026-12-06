@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
+import { TracedModel } from '@dltech/atlas-agent'
 import { EEffort } from '@dltech/atlas-core'
+import { RecordingTracer } from '@dltech/atlas-observability/testing'
 
 import { cipher, sealed } from '../../config/__tests__/config-reader.fixture'
 import { modelSourceOf, type AccountRow, type SessionModelRow } from '../../config/model-config'
@@ -75,5 +77,26 @@ describe('liveSessionModelsOf', () => {
       fast: false,
     }
     expect(models.modelOf(choice)).not.toBe(models.modelOf(choice))
+  })
+
+  it('traces every port it hands out, so a step outside a turn still reports its call', () => {
+    const traced = liveSessionModelsOf({
+      userId: 'user-1',
+      initial: sourceOf({ settings: {} }),
+      read: async () => sourceOf({ settings: {} }),
+      tokens,
+      trace: new RecordingTracer(),
+    })
+    const untraced = modelsOver({ settings: {} })
+
+    expect(traced.main).toBeInstanceOf(TracedModel)
+    expect(
+      traced.modelOf({
+        ref: { providerId: 'openai', modelId: 'gpt-5' },
+        effort: EEffort.Low,
+        fast: false,
+      }),
+    ).toBeInstanceOf(TracedModel)
+    expect(untraced.main).not.toBeInstanceOf(TracedModel)
   })
 })

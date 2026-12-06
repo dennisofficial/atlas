@@ -6,6 +6,7 @@ import {
   type LanguageModel,
   type ModelMessage,
 } from 'ai'
+import type { ModelUsage } from '@dltech/atlas-core'
 import { z } from 'zod'
 
 export enum EGenerateRefusal {
@@ -26,17 +27,27 @@ export type GenerateOutcome =
   | { ok: true; bytes: Uint8Array; mediaType: string }
   | { ok: false; refusal: EGenerateRefusal; reason: string }
 
+export type SdkUsage = {
+  inputTokens: number | undefined
+  outputTokens: number | undefined
+  inputTokenDetails?:
+    | { cacheReadTokens: number | undefined; cacheWriteTokens: number | undefined }
+    | undefined
+}
+
+export type GenerateUsageReport = (usage: Partial<ModelUsage> | undefined) => void
+
 type ImageCall = (args: {
   model: ImageModel
   prompt: string | { images: Uint8Array[]; text: string }
   abortSignal: AbortSignal
-}) => Promise<{ images: readonly SdkPicture[] }>
+}) => Promise<{ images: readonly SdkPicture[]; usage?: SdkUsage | undefined }>
 
 type TextCall = (args: {
   model: LanguageModel
   messages: ModelMessage[]
   abortSignal: AbortSignal
-}) => Promise<{ files: readonly SdkPicture[] }>
+}) => Promise<{ files: readonly SdkPicture[]; usage?: SdkUsage | undefined }>
 
 export type GenerateSdk = { image: ImageCall; text: TextCall }
 
@@ -138,6 +149,19 @@ const messagesOf = (args: {
   },
 ]
 
+export const modelUsageOf = (usage: SdkUsage | undefined): Partial<ModelUsage> | undefined => {
+  if (usage === undefined) return undefined
+  const { inputTokens, outputTokens } = usage
+  const cacheReadTokens = usage.inputTokenDetails?.cacheReadTokens
+  const cacheWriteTokens = usage.inputTokenDetails?.cacheWriteTokens
+  return {
+    ...(inputTokens === undefined ? {} : { inputTokens }),
+    ...(outputTokens === undefined ? {} : { outputTokens }),
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+  }
+}
+
 const promptOf = (args: {
   prompt: string
   images: readonly GenerateImageInput[]
@@ -153,31 +177,30 @@ export async function generateWithGateway(args: {
   images: readonly GenerateImageInput[]
   signal: AbortSignal
   sdk?: GenerateSdk | undefined
+  report?: GenerateUsageReport | undefined
 }): Promise<GenerateOutcome> {
   const sdk = args.sdk ?? DEFAULT_SDK
   const gateway = createGateway({ apiKey: args.apiKey })
 
   try {
-    const picture =
+    const answer =
       routeOf(args.model) === EGenerateRoute.Text
-        ? firstPictureOf(
-            (
-              await sdk.text({
-                model: gateway(args.model),
-                messages: messagesOf({ prompt: args.prompt, images: args.images }),
-                abortSignal: args.signal,
-              })
-            ).files,
-          )
-        : firstPictureOf(
-            (
-              await sdk.image({
-                model: gateway.imageModel(args.model),
-                prompt: promptOf({ prompt: args.prompt, images: args.images }),
-                abortSignal: args.signal,
-              })
-            ).images,
-          )
+        ? await sdk
+            .text({
+              model: gateway(args.model),
+              messages: messagesOf({ prompt: args.prompt, images: args.images }),
+              abortSignal: args.signal,
+            })
+            .then((result) => ({ pictures: result.files, usage: result.usage }))
+        : await sdk
+            .image({
+              model: gateway.imageModel(args.model),
+              prompt: promptOf({ prompt: args.prompt, images: args.images }),
+              abortSignal: args.signal,
+            })
+            .then((result) => ({ pictures: result.images, usage: result.usage }))
+    args.report?.(modelUsageOf(answer.usage))
+    const picture = firstPictureOf(answer.pictures)
 
     if (picture === undefined) {
       return {

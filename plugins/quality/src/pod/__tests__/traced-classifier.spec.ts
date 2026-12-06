@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { CapturedFileChange, ClassifierCallContext } from '@dltech/atlas-core'
-import { EClassifierFault } from '@dltech/atlas-core'
+import { EClassifierFault, EModelPurpose } from '@dltech/atlas-core'
 import { EAnalyticsLinks, type PodClassifier } from '@dltech/atlas-plugin-sdk'
 
 import { JEV_QUALITY_MODEL } from '../../review/request'
@@ -89,6 +89,27 @@ const classifyWith = async ({
 }
 
 describe('the traced classifier', () => {
+  it('hands the call purpose to the inner classifier', async () => {
+    const purposes: unknown[] = []
+    const inner = answeringClassifier()
+    const { traced } = tracingOf({
+      status: inner.status,
+      classify: async (call) => {
+        purposes.push(call.purpose)
+        return await inner.classify(call)
+      },
+    })
+
+    await traced.classify({
+      state: 'the state',
+      questions: {},
+      signal: new AbortController().signal,
+      purpose: EModelPurpose.QualityReview,
+    })
+
+    expect(purposes).toEqual([EModelPurpose.QualityReview])
+  })
+
   it('sends one generation per classify call with the trace id, cost and code', async () => {
     const { captured, traced } = tracingOf()
 

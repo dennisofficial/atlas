@@ -120,6 +120,7 @@ export const qualityReviewHook = (args: {
         reviewId,
         status,
         clock: args.options.clock,
+        threadId: call.threadId,
       }),
       requestedModel: status.model,
       source: { prepareQualityScopes },

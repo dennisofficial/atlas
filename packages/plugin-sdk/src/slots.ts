@@ -3,9 +3,8 @@ import type { TranscriptEntryFold } from '@dltech/atlas-client/transcript'
 import type { CommandHandler, ControlCommandHandler } from '@dltech/atlas-commands'
 import { EClassifierFault, type EDefinitionOrigin } from '@dltech/atlas-core'
 import type {
-  ClassifierCallContext,
   ClassifierOutcome,
-  ClassifierQuestion,
+  ClassifierPort,
   ClassifierStatus,
   EventBody,
   EventDraft,
@@ -24,6 +23,7 @@ import type { PodCrew } from './crew'
 import { MacOfflineError, type PodMcpProxyChannel, type PodMcpProxyTransport } from './mcp-proxy'
 import type { PodMemory } from './memory'
 import type { PodMessages } from './messages'
+import type { PodModelCalls } from './model-calls'
 import type { ECloudSetting, PodResource, PodResources } from './resources'
 import type { PodRoutines } from './routines'
 import type { PodRuntimeScope } from './runtime-scope'
@@ -31,6 +31,7 @@ import type { PodSessions } from './sessions'
 import type { PodSubscriptions } from './subscriptions'
 import type { PodWorktrees } from './worktrees'
 
+export { EMPTY_MODEL_CALLS, modelCallsOf, type PodModelCalls } from './model-calls'
 export type { PodCrew, SubagentSaid, SubagentSnapshot, SubagentWorktree } from './crew'
 export type {
   PodSessions,
@@ -171,12 +172,7 @@ export type PodClassifierStatus = ClassifierStatus
 
 export type PodClassifier = {
   status(): PodClassifierStatus
-  classify(args: {
-    state: string
-    questions: Record<string, ClassifierQuestion>
-    signal: AbortSignal
-    context?: ClassifierCallContext | undefined
-  }): Promise<ClassifierOutcome>
+  classify(args: Parameters<ClassifierPort['classify']>[0]): Promise<ClassifierOutcome>
 }
 
 export const EMPTY_CLASSIFIER: PodClassifier = Object.freeze({
@@ -201,6 +197,7 @@ export type PluginPodContext = {
   crew: PodCrew
   messages: PodMessages
   classifier: PodClassifier
+  modelCalls?: PodModelCalls | undefined
   analytics: PodAnalytics
   sessions: PodSessions
   worktrees: PodWorktrees

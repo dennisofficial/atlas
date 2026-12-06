@@ -1,6 +1,7 @@
 import type {
   Assembled,
   ChunkFilter,
+  ModelCallTag,
   ModelPort,
   ModelStepResult,
   ToolDeclaration,
@@ -20,6 +21,7 @@ export type SteppedTurn =
 
 export async function takeModelStep(args: {
   model: ModelPort
+  call?: ModelCallTag | undefined
   tools: readonly ToolDeclaration[]
   onChunk: ChunkFilter | undefined
   assembled: Assembled
@@ -30,6 +32,7 @@ export async function takeModelStep(args: {
       assembled: args.assembled,
       tools: args.tools,
       signal: args.signal,
+      ...(args.call === undefined ? {} : { call: args.call }),
       ...(args.onChunk === undefined ? {} : { onChunk: args.onChunk }),
     })
     return { ok: true, result }

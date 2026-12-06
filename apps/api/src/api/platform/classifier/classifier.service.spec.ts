@@ -1,6 +1,8 @@
-import { EClassifierFault, encodeSettingValue, ESettingId } from '@dltech/atlas-core'
+import { EClassifierFault, encodeSettingValue, EModelPurpose, ESettingId } from '@dltech/atlas-core'
 import { db } from '@dltech/atlas-db'
 import { seedUser, useTestDatabase } from '@dltech/atlas-db/testing'
+import { ESpan } from '@dltech/atlas-observability'
+import { RecordingTracer } from '@dltech/atlas-observability/testing'
 import { beforeEach, describe, expect, it } from 'bun:test'
 
 import { EnvService } from '../../../_core/config/env/env.service'
@@ -50,10 +52,11 @@ const seedClassifierModel = async (): Promise<void> => {
   })
 }
 
-const serviceWith = (http: typeof fetch): ClassifierService =>
+const serviceWith = (http: typeof fetch, trace = new RecordingTracer()): ClassifierService =>
   new ClassifierService(
     new SecretCipherService(new EnvService({ SECRETS_ENCRYPTION_KEY: HEX_KEY })),
     http,
+    () => trace,
   )
 
 describe('ClassifierService.test', () => {
@@ -73,6 +76,20 @@ describe('ClassifierService.test', () => {
     if (!result.ok) return
     expect(result.model).toBe('typesafe-ai/jev-1.14.0')
     expect(result.ms).toBeGreaterThanOrEqual(0)
+  })
+
+  it('records the check as a classifier model call', async () => {
+    await seedGatewayKey()
+    await seedClassifierModel()
+    const trace = new RecordingTracer()
+
+    await serviceWith(answersWith(0.93), trace).test({ userId: USER })
+
+    const [call] = trace.named(ESpan.ModelCall)
+    expect(call?.fields).toMatchObject({
+      purpose: EModelPurpose.Classifier,
+      model: 'typesafe-ai/jev-1.14.0',
+    })
   })
 
   it('answers Rejected when the provider refuses the key', async () => {

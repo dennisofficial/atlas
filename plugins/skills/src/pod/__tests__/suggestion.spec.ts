@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EClassifierFault } from '@dltech/atlas-core'
+import { EClassifierFault, EModelPurpose } from '@dltech/atlas-core'
 
 import { EMPTY, OPTIONS, confident, fakeClassifier, rig } from './suggestion-rig'
 
@@ -20,6 +20,12 @@ describe('the skill suggestion hook', () => {
     expect(outcome.assembled.messages[0]?.origin.eventId).toBe(outcome.appended[0]?.id)
     expect(outcome.text).toContain('skill: clipper — 0.88')
     expect(outcome.text).toContain('source="skill-suggestion"')
+  })
+
+  it('tags its classifier call as a skill suggestion', async () => {
+    const classifier = fakeClassifier({ answer: confident })
+    await rig({ classifier })
+    expect(classifier.purposes).toEqual([EModelPurpose.SkillSuggest])
   })
 
   it('makes no request while the classifier is off', async () => {

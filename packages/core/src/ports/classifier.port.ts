@@ -1,4 +1,6 @@
 import type { DecisionAnswer, DecisionQuestion } from './decision.port'
+import type { ThreadId } from '../events/ids'
+import type { EModelPurpose } from './model-call'
 
 export type ClassifierQuestion = Extract<DecisionQuestion, { type: 'noul' | 'choice' }>
 
@@ -44,5 +46,7 @@ export abstract class ClassifierPort {
     questions: Record<string, ClassifierQuestion>
     signal: AbortSignal
     context?: ClassifierCallContext | undefined
+    purpose?: EModelPurpose | undefined
+    threadId?: ThreadId | undefined
   }): Promise<ClassifierOutcome>
 }
