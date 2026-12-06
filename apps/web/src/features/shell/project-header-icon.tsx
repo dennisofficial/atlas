@@ -11,7 +11,7 @@ export function ProjectHeaderIcon({ project }: { project: Project | null }) {
   return (
     <Avatar aria-hidden className="size-5 rounded-md after:rounded-md">
       <AvatarImage src={project.photoUrl} alt="" draggable={false} className="rounded-md" />
-      <AvatarFallback className="rounded-md bg-transparent">
+      <AvatarFallback className="rounded-md">
         <FolderGit2 className={ICON_CLASS} />
       </AvatarFallback>
     </Avatar>

@@ -122,6 +122,20 @@ const ALLOWED: AllowedOverride[] = [
     reason:
       "a project icon is the repository owner's avatar drawn as a rounded square, so it reads as a project rather than a person (#2302)",
   })),
+  ...['Avatar', 'AvatarImage', 'AvatarFallback'].map((component) => ({
+    file: 'features/shell/project-header-icon.tsx',
+    component,
+    token: 'rounded-md',
+    reason:
+      'the project photo in a sidebar group header is a rounded square like the project icon, so it reads as a project rather than a person',
+  })),
+  {
+    file: 'features/shell/project-header-icon.tsx',
+    component: 'Avatar',
+    token: 'size-5',
+    reason:
+      'the sidebar header photo is 20px, between the xs and sm avatar sizes, so it lines up with the 16px folder icons and the header text (approved sidebar design D)',
+  },
 ]
 
 const WEB_SRC = join(import.meta.dir, '..')
