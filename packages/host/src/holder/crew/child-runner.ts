@@ -1,6 +1,7 @@
 import { HookChain, LoopTurnRunner, type AgentIntake } from '@dltech/atlas-agent'
 import {
   activeDeclarationsOf,
+  EContextThreadKind,
   selectedToolNamesOfState,
   type EventBody,
   type ThreadId,
@@ -21,6 +22,7 @@ import { modelWaitObserverOf } from '../model-wait-observer'
 import type { RoleModelChoice, SessionRuntime } from '../ports'
 import type { SessionRecord } from '../record/record-adapter'
 import { RecordOnceLedger } from '../record/record-once-ledger'
+import { HeldRotation } from '../rotation'
 import { retryDepsFromTimers } from '../timer-sleep'
 import { childModelOf } from './child-model'
 import { childToolsOf } from './child-tools'
@@ -89,15 +91,27 @@ export const childRunnerOf = (args: {
     cloudSync,
     ...(sync === undefined ? {} : { sync }),
   })
+  const model = childModelOf({
+    runtime,
+    model: args.model,
+    ...(args.onFallback === undefined ? {} : { onFallback: args.onFallback }),
+  })
+  const rotation = new HeldRotation({
+    record: () => record,
+    runtime: () => ({ model, rotation: runtime.rotation, trace: runtime.trace }),
+    ids: deps.ids,
+    runningAgents: () => [],
+    turnRunning: () => false,
+    draining: args.isDraining,
+    log: deps.log,
+    threadKind: EContextThreadKind.SubAgent,
+  })
   return new LoopTurnRunner({
     record,
     modelContext: record,
     ...(runtime.trace === undefined ? {} : { trace: runtime.trace }),
-    model: childModelOf({
-      runtime,
-      model: args.model,
-      ...(args.onFallback === undefined ? {} : { onFallback: args.onFallback }),
-    }),
+    model,
+    contextRelief: rotation.contextRelief(),
     ids: deps.ids,
     assembly: runtime.childAssembly ?? runtime.assembly,
     hooks,

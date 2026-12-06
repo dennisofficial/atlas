@@ -13,6 +13,7 @@ import type {
   PreparedOn,
   PromptSpawner,
   SaidUpload,
+  RotationSettings,
   SpawnFile,
   ThreadId,
   WorkspaceStepReport,
@@ -119,7 +120,7 @@ export type SessionRuntime = {
   model: ModelPort
   classifier: ClassifierPort
   classifierStatus: ClassifierStatus
-  rotation: { autoRotateAtPercent: number }
+  rotation: RotationSettings
   analytics?: PodAnalytics | undefined
   modelChoice: ModelChoice
   choiceFor(request: RoleModelRequest): RoleModelChoice
