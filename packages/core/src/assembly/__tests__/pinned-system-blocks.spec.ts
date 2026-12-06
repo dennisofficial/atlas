@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EPinnedKey, EPinnedSlot } from '../../context/pinned'
+import { contextCarriedAcrossRotation } from '../../context/supersede'
 import { ECompactionAnchor, type EventDraft } from '../../events/body'
+import type { Event } from '../../events/envelope'
+import { projectedEvents } from '../../record/rotation'
 import { toCallId } from '../../events/ids'
 import type { CompiledPrompt } from '../../prompt/compiled'
 import { assemble } from '../assemble'
@@ -52,15 +55,17 @@ const replied = (text: string): EventDraft => ({
   parts: [{ type: 'text', text }],
 })
 
-const assembleLog = (drafts: readonly EventDraft[]) =>
+const assembleEvents = (events: readonly Event[]) =>
   assemble({
     rules: defaultRules({ prompt: () => compiled, launchDirectory: '/repo', repoRoot: '/repo' }),
     annotators: defaultAnnotators(),
     ctx: {
-      ...contextFor({ events: log(drafts) }),
+      ...contextFor({ events }),
       provider: { id: ANTHROPIC_PROVIDER_ID, modelId: 'claude-opus-5' },
     },
   }).assembled
+
+const assembleLog = (drafts: readonly EventDraft[]) => assembleEvents(log(drafts))
 
 type Assembled = ReturnType<typeof assembleLog>
 
@@ -180,5 +185,18 @@ describe('pinned system blocks across mid-thread changes', () => {
     expect(systemTexts(assembled)).toContain('Memory v2.')
     expect(occurrences({ assembled, text: 'Memory v2.' })).toBe(1)
     expect(occurrences({ assembled, text: 'Memory v1.' })).toBe(0)
+  })
+
+  it('keeps every pinned block after a rotation on the projected log the model reads', () => {
+    const before = TURNS.flat()
+    const carried = contextCarriedAcrossRotation(log(before))
+    const rotated: EventDraft = { type: 'rotated', handoff: 'brief' }
+    const drafts = [...before, rotated, ...carried, said('continue'), called('four')]
+    const assembled = assembleEvents(projectedEvents(log(drafts)))
+
+    for (const text of ['Be terse.', 'Rule v2.', 'Memory v2.', 'Sunday, 2026-12-06']) {
+      expect(systemTexts(assembled).some((block) => block.includes(text))).toBe(true)
+      expect(occurrences({ assembled, text })).toBe(1)
+    }
   })
 })

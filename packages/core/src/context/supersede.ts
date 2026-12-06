@@ -76,6 +76,17 @@ export function carriedContextIds(events: readonly Event[]): ReadonlySet<string>
   )
 }
 
+export function contextCarriedAcrossRotation(events: readonly Event[]): readonly EventDraft[] {
+  return currentContextEvents(events)
+    .filter((event) => !isRetirement(event))
+    .map((event) => ({
+      type: 'context-loaded' as const,
+      slot: event.slot,
+      key: event.key,
+      content: event.content,
+    }))
+}
+
 export function withoutRepeatedContext(args: {
   events: readonly Event[]
   drafts: readonly EventDraft[]

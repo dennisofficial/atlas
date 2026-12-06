@@ -1,6 +1,7 @@
 import type { CommandHandler, CommandResult } from '@dltech/atlas-commands'
 import {
   EModelPurpose,
+  contextCarriedAcrossRotation,
   latestRotationOf,
   transcriptOfRange,
   type Event,
@@ -113,6 +114,7 @@ export async function rotateNow(args: {
       ...(args.auto === undefined ? {} : { auto: args.auto }),
       ...(args.inboxId === undefined ? {} : { inboxId: args.inboxId }),
     },
+    ...contextCarriedAcrossRotation(events),
   ])
   args.log?.(`rotated from seq ${fromSeq} through ${head.seq}`)
   return { kind: 'done' }
