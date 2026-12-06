@@ -11,6 +11,7 @@ import {
   type SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 
+import { ADVISOR_TOOL_NAME } from '../../agent-tools/advisor-tool'
 import {
   fakeCloudConfig,
   fakePersonalConfig,
@@ -114,10 +115,21 @@ describe('the tools a child agent inherits', () => {
     await runtime.stop()
   })
 
-  it('denies a child only the plan tool', async () => {
+  it('denies a child the plan tool and the advisor', async () => {
     const runtime = await runtimeOf()
 
-    expect(runtime.childDeny).toEqual([PLAN_TOOL_NAME])
+    expect(runtime.childDeny).toEqual([PLAN_TOOL_NAME, ADVISOR_TOOL_NAME])
+    await runtime.stop()
+  })
+
+  it('declares the advisor to the main thread and not to a child', async () => {
+    const runtime = await runtimeOf()
+    const denied = new Set(runtime.childDeny)
+    const mainTools = runtime.tools.declarations().map((declaration) => declaration.name)
+    const childTools = mainTools.filter((name) => !denied.has(name))
+
+    expect(mainTools).toContain(ADVISOR_TOOL_NAME)
+    expect(childTools).not.toContain(ADVISOR_TOOL_NAME)
     await runtime.stop()
   })
 })

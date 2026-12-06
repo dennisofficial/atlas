@@ -112,6 +112,7 @@ describe('agentHostPrompt for a sub-agent', () => {
     'operator.input',
     'plan.task-list',
     'sessions.peers',
+    'tools.advisor',
   ]
 
   it('drops the guidance for tools a sub-agent does not have', () => {
