@@ -67,6 +67,7 @@ export function useSessionList(args: {
   const heldRows = useRef<readonly StreamSessionRow[]>([])
   const heldProjects = useRef<readonly SessionProject[] | null>(null)
   const listing = useRef<SessionListing | null>(null)
+  const moveSequence = useRef(0)
   const resumed = useRef(false)
   const argsRef = useRef(args)
   argsRef.current = args
@@ -185,13 +186,29 @@ export function useSessionList(args: {
       })
       if (move === null) return
 
+      const sequence = moveSequence.current + 1
+      moveSequence.current = sequence
+      const isLatest = (): boolean => moveSequence.current === sequence
+
       putProjects(reorderedProjects({ projects, move }))
-      port.moveProject(move).then(putProjects, () => {
-        argsRef.current.onProblem?.('could not move the project')
-        handleProjectsShown()
-      })
+      port.moveProject(move).then(
+        (saved) => {
+          if (isLatest()) putProjects(saved)
+        },
+        () => {
+          if (!isLatest()) return
+          putProjects(projects)
+          argsRef.current.onProblem?.('could not move the project')
+          port.listProjects().then(
+            (listed) => {
+              if (isLatest()) putProjects(listed)
+            },
+            () => undefined,
+          )
+        },
+      )
     },
-    [handleProjectsShown, putProjects],
+    [putProjects],
   )
 
   const handleQuery = useCallback(
