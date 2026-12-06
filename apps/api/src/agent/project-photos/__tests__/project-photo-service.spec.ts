@@ -46,7 +46,7 @@ describe('ProjectPhotoService', () => {
     expect(await service.bytesOf(file)).toEqual(store.contents.get(projectPhotoPathnameOf(file)))
   })
 
-  it('deletes the replaced blob when no other project uses it', async () => {
+  it('keeps the replaced blob', async () => {
     const id = await seedProject('atlas')
     const first = fileOfUrl(
       (await service.set({ projectId: id, bytes: new Uint8Array([1]) })).photoUrl,
@@ -54,22 +54,21 @@ describe('ProjectPhotoService', () => {
 
     await service.set({ projectId: id, bytes: new Uint8Array([2]) })
 
-    expect(store.deleted).toEqual([projectPhotoPathnameOf(first)])
+    expect(store.deleted).toEqual([])
+    expect(await service.bytesOf(first)).toBeDefined()
   })
 
-  it('keeps a removed photo blob while another project still uses it', async () => {
-    const a = await seedProject('a')
-    const b = await seedProject('b')
-    const bytes = new Uint8Array([7])
-    const file = fileOfUrl((await service.set({ projectId: a, bytes })).photoUrl)
-    await service.set({ projectId: b, bytes })
+  it('clears the project photo on remove and keeps the blob', async () => {
+    const id = await seedProject('atlas')
+    const file = fileOfUrl(
+      (await service.set({ projectId: id, bytes: new Uint8Array([7]) })).photoUrl,
+    )
 
-    await service.remove({ projectId: a })
-    expect(await photoFileOf(a)).toBeNull()
+    await service.remove({ projectId: id })
+
+    expect(await photoFileOf(id)).toBeNull()
     expect(store.deleted).toEqual([])
-
-    await service.remove({ projectId: b })
-    expect(store.deleted).toEqual([projectPhotoPathnameOf(file)])
+    expect(await service.bytesOf(file)).toBeDefined()
   })
 
   it('does nothing when removing a photo the project does not have', async () => {

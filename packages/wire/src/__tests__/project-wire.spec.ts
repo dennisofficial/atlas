@@ -94,7 +94,10 @@ describe('project wire', () => {
     const encodedOf = (bytes: number) => Buffer.from(new Uint8Array(bytes)).toString('base64')
     const at = (bytes: number) =>
       projectPhotoSetSchema.safeParse({ projectId: 'p', data: encodedOf(bytes) }).success
+    expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES - 1)).toBe(true)
     expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES)).toBe(true)
+    expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES + 1)).toBe(false)
+    expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES + 2)).toBe(false)
     expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES + 3)).toBe(false)
     expect(projectPhotoSetSchema.safeParse({ projectId: 'p', data: 'not base64!' }).success).toBe(
       false,

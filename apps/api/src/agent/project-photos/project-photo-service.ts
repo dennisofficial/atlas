@@ -38,34 +38,16 @@ export class ProjectPhotoService {
       normalizer: this.args.normalizer,
       bytes: args.bytes,
     })
-    const previous = await this.photoFileOf(args.projectId)
     await this.args.db.orm.public.Project.where({ id: args.projectId }).update({ photoFile: file })
-    if (previous !== null && previous !== file) await this.release(previous)
     return { photoUrl: projectPhotoUrlOf({ publicUrl: this.args.publicUrl, file }) }
   }
 
   async remove(args: { projectId: string }): Promise<void> {
-    const previous = await this.photoFileOf(args.projectId)
-    if (previous === null) return
     await this.args.db.orm.public.Project.where({ id: args.projectId }).update({ photoFile: null })
-    await this.release(previous)
   }
 
   async bytesOf(file: string): Promise<Uint8Array | undefined> {
     if (!PROJECT_PHOTO_FILE_PATTERN.test(file) || this.args.media === undefined) return undefined
     return (await this.args.media.read({ pathname: projectPhotoPathnameOf(file) })) ?? undefined
-  }
-
-  private async photoFileOf(projectId: string): Promise<string | null> {
-    const row = await this.args.db.orm.public.Project.select('photoFile').first({ id: projectId })
-    return row?.photoFile ?? null
-  }
-
-  private async release(file: string): Promise<void> {
-    const media = this.args.media
-    if (media === undefined) return
-    const stillUsed = await this.args.db.orm.public.Project.select('id').first({ photoFile: file })
-    if (stillUsed !== null) return
-    await media.delete({ pathnames: [projectPhotoPathnameOf(file)] })
   }
 }

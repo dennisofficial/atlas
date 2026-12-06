@@ -101,7 +101,8 @@ describe('projects router: order and photo', () => {
     }).expect(200)
     expect((dataOf(removed.body) as ListedProject).photoUrl).toBeNull()
     const file = photoUrl.slice(photoUrl.lastIndexOf('/') + 1)
-    expect(store.deleted).toEqual([projectPhotoPathnameOf(file)])
+    expect(store.deleted).toEqual([])
+    expect(store.contents.has(projectPhotoPathnameOf(file))).toBe(true)
   })
 
   it('answers 400 with the reason when the image is refused', async () => {
@@ -117,9 +118,9 @@ describe('projects router: order and photo', () => {
     expect(errorMessageOf(response.body)).toBe('the image could not be decoded')
   })
 
-  it('refuses an upload over the cap and a photo for a project the caller does not own', async () => {
+  it('refuses an upload one byte over the cap and a photo for a project the caller does not own', async () => {
     const theirs = await createNamed('theirs', 'session-b')
-    const oversized = Buffer.from(new Uint8Array(MAX_PROJECT_PHOTO_UPLOAD_BYTES + 3)).toString(
+    const oversized = Buffer.from(new Uint8Array(MAX_PROJECT_PHOTO_UPLOAD_BYTES + 1)).toString(
       'base64',
     )
 
