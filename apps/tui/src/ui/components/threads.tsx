@@ -163,7 +163,7 @@ function ThreadLine(props: {
   }
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box id={props.row.threadId} flexDirection="column" flexShrink={0}>
       <DrawerLine press={props.press} {...(band === undefined ? {} : { band })}>
         <text>
           <Spans
