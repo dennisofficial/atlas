@@ -49,6 +49,7 @@ const waitOn = (args: { gate: WorkspaceGate; trace: RecordingTracer; signal?: Ab
   trace: args.trace,
   watch,
   gate: args.gate,
+  preparedBefore: true,
   signal: args.signal ?? new AbortController().signal,
   timers: clockOf(),
   ids: idsOf(),

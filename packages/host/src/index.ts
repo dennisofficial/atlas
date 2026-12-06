@@ -42,6 +42,7 @@ export {
   type DaemonSocket,
 } from './calls/socket'
 export {
+  EPodWait,
   POD_WAIT_INTERRUPTED,
   WorkspaceGate,
   type WorkspaceGateOutcome,

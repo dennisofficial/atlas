@@ -106,6 +106,17 @@ export const depsOf = (over: Partial<HeldSessionDeps> = {}): HeldSessionDeps =>
     ...over,
   }) as HeldSessionDeps
 
+export const preparedBeforeLog = (): FakeLog =>
+  new FakeLog(THREAD, [
+    {
+      type: 'workspace-prepared',
+      id: toEventId('event-prepared'),
+      seq: 1,
+      at: AT,
+      threadId: THREAD,
+    },
+  ] as RecordEvent[])
+
 export const openTurnIn = (turnId: string): RecordEvent[] =>
   [
     {

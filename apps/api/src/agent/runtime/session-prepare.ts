@@ -130,6 +130,7 @@ export const prepareControllerOf = (args: {
     return timings
       .time(EPrepareWork.Link, () => linkReady({ signal, timings, onLinkUp }))
       .then(async (): Promise<PrepareResult> => {
+        if (!signal.aborted) workspaceGate.markPodUp()
         const { reused, instanceId } = await timings.time(EPrepareWork.Reuse, () => reuseOf(signal))
         if (reused) {
           return { ok: true, reused: true, instanceId, timings: timings.values() }

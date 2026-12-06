@@ -6,7 +6,7 @@ import { WorkspaceGate } from '../../calls/workspace-gate'
 import { HeldTurns } from '../held-turns'
 import { ELastWake, type SessionRuntime } from '../ports'
 import type { AppendBody } from '../record/append-drafts'
-import { FakeLog, THREAD, depsOf } from './turn-log-fixture'
+import { FakeLog, THREAD, depsOf, preparedBeforeLog } from './turn-log-fixture'
 
 const wakingRuntime = (gate: WorkspaceGate): SessionRuntime =>
   ({
@@ -40,7 +40,7 @@ type Rig = {
   }): Promise<void>
 }
 
-const rigOf = (log: FakeLog = new FakeLog()): Rig => {
+const rigOf = (log: FakeLog = preparedBeforeLog()): Rig => {
   const order: string[] = []
   const drains = { count: 0 }
   const runner = {

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'bun:test'
 import { WorkspaceGate } from '../../calls/workspace-gate'
 import { HeldTurns } from '../held-turns'
 import { ELastWake, type PrepareResult, type SessionRuntime } from '../ports'
-import { FakeLog, THREAD, depsOf } from './turn-log-fixture'
+import { FakeLog, THREAD, depsOf, preparedBeforeLog } from './turn-log-fixture'
 
 type Calls = { runs: number }
 
@@ -116,7 +116,7 @@ const typesIn = (log: FakeLog): string[] => log.appended.map((draft) => draft.ty
 describe('a turn on a sandbox that is waking', () => {
   it('runs the model while the workspace gate is still pending', async () => {
     const waking = gateOf()
-    const log = new FakeLog()
+    const log = preparedBeforeLog()
     const calls: Calls = { runs: 0 }
     const { driving } = driveOn({ runtime: wakingRuntime(waking.gate), log, calls })
 
@@ -140,7 +140,7 @@ describe('a turn on a sandbox that is waking', () => {
 
   it('ends the turn failed with the report when the wake fails under a running model', async () => {
     const waking = gateOf()
-    const log = new FakeLog()
+    const log = preparedBeforeLog()
     const reports = new WakeReports()
     const calls: Calls = { runs: 0 }
     const { driving } = driveOn({
@@ -174,7 +174,7 @@ describe('a turn on a sandbox that is waking', () => {
 
   it('waits for the wake before the turn ends when the model finishes first', async () => {
     const waking = gateOf()
-    const log = new FakeLog()
+    const log = preparedBeforeLog()
     const calls: Calls = { runs: 0 }
     const { driving } = driveOn({ runtime: wakingRuntime(waking.gate), log, calls })
     let ended = false
@@ -201,7 +201,7 @@ describe('a turn on a sandbox that is waking', () => {
 
   it('ends a stopped turn as stopped while the wake is still in flight', async () => {
     const waking = gateOf()
-    const log = new FakeLog()
+    const log = preparedBeforeLog()
     const calls: Calls = { runs: 0 }
     const { held, driving } = driveOn({
       runtime: wakingRuntime(waking.gate),
@@ -224,7 +224,7 @@ describe('a turn on a sandbox that is waking', () => {
     gate.arm(Promise.resolve({ ok: false, reason: 'agent37 never answered' }))
     await tick()
     expect(gate.settled).toBe('failed')
-    const log = new FakeLog()
+    const log = preparedBeforeLog()
     const calls: Calls = { runs: 0 }
     await driveOn({ runtime: wakingRuntime(gate), log, calls }).driving
 
@@ -241,7 +241,7 @@ describe('a turn on a sandbox that is waking', () => {
     const gate = new WorkspaceGate()
     gate.arm(Promise.resolve({ ok: false, reason: 'agent37 never answered' }))
     await tick()
-    const log = new FakeLog()
+    const log = preparedBeforeLog()
     await driveOn({
       runtime: wakingRuntime(gate),
       log,
@@ -253,7 +253,7 @@ describe('a turn on a sandbox that is waking', () => {
   })
 
   it('runs straight away when no wake is in flight', async () => {
-    const log = new FakeLog()
+    const log = preparedBeforeLog()
     const calls: Calls = { runs: 0 }
     await driveOn({
       runtime: { workspaceGate: new WorkspaceGate() } as SessionRuntime,
