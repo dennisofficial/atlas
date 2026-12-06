@@ -27,6 +27,9 @@ import { defineRule, type Rule } from '../rule'
  */
 export const MAX_IMAGE_BLOCKS = 20
 
+/** Past the cap the oldest images retire in groups of this size, so the prompt cache survives. */
+export const IMAGE_DROP_BATCH = 10
+
 type VisualPart = UserContentPart
 
 const isPicture = (part: VisualPart): part is ImagePart | FilePart | MediaPart =>
@@ -163,6 +166,14 @@ function downgradedEntry({
   return { ...entry, message: downgradedMessage({ message: entry.message, budget }) }
 }
 
+function batchedAllowance({ total, limit }: { total: number; limit: number }): number {
+  if (total <= limit) return 0
+  if (limit === 0) return total
+
+  const batch = Math.min(IMAGE_DROP_BATCH, limit)
+  return Math.min(total, Math.ceil((total - limit) / batch) * batch)
+}
+
 export function imagesInContext({
   limit = MAX_IMAGE_BLOCKS,
 }: {
@@ -176,8 +187,8 @@ export function imagesInContext({
         0,
       )
 
-      const allowance = total - Math.max(0, limit)
-      if (allowance <= 0) return input
+      const allowance = batchedAllowance({ total, limit: Math.max(0, limit) })
+      if (allowance === 0) return input
 
       const budget = downgrades(allowance)
 
