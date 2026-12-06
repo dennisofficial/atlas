@@ -1,6 +1,7 @@
 import { keptThroughCompaction } from '../../compaction/disposition'
 import { compactionWatermarks, type CompactionWatermark } from '../../compaction/watermark'
 import { systemContext } from '../../context/envelope'
+import { carriedContextIds } from '../../context/supersede'
 import type { Event } from '../../events/envelope'
 import type { AssembledMessage } from '../assembled'
 import { defineRule, type Rule } from '../rule'
@@ -19,8 +20,20 @@ const summaryMessage = (watermark: CompactionWatermark): AssembledMessage => ({
   origin: { eventId: watermark.id, seq: watermark.throughSeq },
 })
 
-const outlivesCompaction = (events: readonly Event[]): ReadonlySet<number> =>
-  new Set(events.flatMap((event) => (keptThroughCompaction(event.type) ? [event.seq] : [])))
+const outlivesCompaction = (args: {
+  events: readonly Event[]
+  watermark: CompactionWatermark
+}): ReadonlySet<number> => {
+  const carried = carriedContextIds(args.events.filter((event) => event.seq <= args.watermark.seq))
+  return new Set(
+    args.events.flatMap((event) =>
+      keptThroughCompaction(event.type) &&
+      (event.type !== 'context-loaded' || carried.has(event.id))
+        ? [event.seq]
+        : [],
+    ),
+  )
+}
 
 const covered = (args: { watermark: CompactionWatermark; seq: number }): boolean =>
   args.seq >= args.watermark.fromSeq &&
@@ -79,13 +92,15 @@ export function compactedHistory(): Rule {
       const watermarks = compactionWatermarks(ctx.events)
       if (watermarks.length === 0) return input
 
-      const spared = outlivesCompaction(ctx.events)
-
       return watermarks.reduce(
         (assembled, watermark) => ({
           system: assembled.system,
           messages: spliced({
-            messages: keptOutside({ messages: assembled.messages, watermark, spared }),
+            messages: keptOutside({
+              messages: assembled.messages,
+              watermark,
+              spared: outlivesCompaction({ events: ctx.events, watermark }),
+            }),
             summary: summaryMessage(watermark),
             throughSeq: watermark.throughSeq,
           }),

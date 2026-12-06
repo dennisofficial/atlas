@@ -6,8 +6,7 @@ import {
   operatorSaid,
   replyHintOf,
 } from '../../context/envelope'
-import { contextBlock } from '../../context/render'
-import { currentContextEvents } from '../../context/supersede'
+import { contextRenderingsOf } from '../../context/supersede'
 import { EMessageOrigin, saidBy, type AssistantPart } from '../../events/body'
 import { callIdsIn, freshCallId } from '../../events/dedupe-call-ids'
 import type { Event, EventOfType, EventRef } from '../../events/envelope'
@@ -41,6 +40,7 @@ import { sessionArchivedBlock } from './session-archived-block'
 import { serviceEndedBlock } from './service-ended-block'
 import { subscriptionBlock, type SubscriptionLabels } from './subscription-block'
 import { attachedFilesBlock, SENDER_ATTACHED } from './attached-files-block'
+import { contextLoadedBlock } from './context-loaded-block'
 import type { UploadPlacement } from '../../uploads/placement'
 import { endingsToldByKill } from './shell-kill-coverage'
 
@@ -208,7 +208,7 @@ function walkEvents({
   const claimedCallIds = new Set<string>()
   const unavailableCallIds = new Set<string>(callIdsIn(events))
   const openCallIds = new Map<string, string[]>()
-  const current = new Set(currentContextEvents(events).map((event) => event.id))
+  const contextRenderings = contextRenderingsOf(events)
   const nudging = liveNudgeIds(events)
   const toldByKill = endingsToldByKill(events)
   const shellContexts = shellEventContextsOf(events)
@@ -264,19 +264,12 @@ function walkEvents({
     }
 
     if (event.type === 'context-loaded') {
-      if (!current.has(event.id)) continue
-      if (event.content.trim() === '') continue
+      const rendering = contextRenderings.get(event.id)
+      if (rendering === undefined) continue
 
+      const text = contextLoadedBlock({ event, rendering })
       groups.push({
-        message: {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: contextBlock({ slot: event.slot, key: event.key, content: event.content }),
-            },
-          ],
-        },
+        message: { role: 'user', content: [{ type: 'text', text }] },
         origin: originOf(event),
       })
       continue

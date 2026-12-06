@@ -21,6 +21,61 @@ export function currentContextEvents(events: readonly Event[]): readonly Context
   return current
 }
 
+export enum EContextRendering {
+  Fresh = 'fresh',
+  Replacement = 'replacement',
+  Retirement = 'retirement',
+}
+
+const isModelStep = (event: Event): boolean =>
+  event.type === 'assistant-said' || event.type === 'tool-called'
+
+const chainOf = (event: ContextLoaded): string => JSON.stringify([event.slot, event.key])
+
+const isRetirement = (event: ContextLoaded): boolean => event.content.trim() === ''
+
+export function contextRenderingsOf(
+  events: readonly Event[],
+): ReadonlyMap<string, EContextRendering> {
+  const renderings = new Map<string, EContextRendering>()
+  const pending = new Map<string, { event: ContextLoaded; stepsBefore: number }>()
+  const shown = new Set<string>()
+  let steps = 0
+
+  const settle = (event: ContextLoaded): void => {
+    const chain = chainOf(event)
+    const replaces = shown.has(chain)
+    if (isRetirement(event)) {
+      shown.delete(chain)
+      if (replaces) renderings.set(event.id, EContextRendering.Retirement)
+      return
+    }
+    shown.add(chain)
+    renderings.set(event.id, replaces ? EContextRendering.Replacement : EContextRendering.Fresh)
+  }
+
+  for (const event of events) {
+    if (isModelStep(event)) steps += 1
+    if (event.type !== 'context-loaded') continue
+    const chain = chainOf(event)
+    const earlier = pending.get(chain)
+    if (earlier !== undefined && steps > earlier.stepsBefore) settle(earlier.event)
+    pending.set(chain, { event, stepsBefore: steps })
+  }
+
+  for (const { event } of pending.values()) settle(event)
+
+  return renderings
+}
+
+export function carriedContextIds(events: readonly Event[]): ReadonlySet<string> {
+  return new Set(
+    currentContextEvents(events)
+      .filter((event) => !isRetirement(event))
+      .map((event) => event.id),
+  )
+}
+
 export function withoutRepeatedContext(args: {
   events: readonly Event[]
   drafts: readonly EventDraft[]
