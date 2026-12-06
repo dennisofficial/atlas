@@ -1,8 +1,6 @@
 import {
-  autoRotateBeforeStep,
-  contextPressure,
   contextWindowOf,
-  EAutoRotate,
+  EReliefDecision,
   projectedRequestTokens,
   requestSizeOf,
   type Assembled,
@@ -22,14 +20,21 @@ export type OpenedStep =
   | { kind: 'failed'; message: string; cause: unknown }
   | { kind: 'handoff-paused' }
   | { kind: 'rotated' }
+  | { kind: 'nudged' }
   | { kind: 'ready'; assembled: Assembled; tools: readonly ToolDeclaration[] }
 
-type Relief = 'ready' | 'rotated' | 'handoff-paused'
+type Relief = 'ready' | 'rotated' | 'nudged' | 'handoff-paused'
+
+const RELIEF_OF_OUTCOME: Readonly<Record<EReliefOutcome, Relief>> = {
+  [EReliefOutcome.Rotated]: 'rotated',
+  [EReliefOutcome.Nudged]: 'nudged',
+  [EReliefOutcome.Held]: 'ready',
+}
 
 const reliefOutcomeOf = async (args: {
   deps: TrackedTurnDeps
   events: readonly Event[]
-  requestChars: number
+  sizes: Readonly<Record<string, number>>
   threadId: ThreadId
   signal: AbortSignal
   pause: PauseSignal | undefined
@@ -39,23 +44,22 @@ const reliefOutcomeOf = async (args: {
   const window = contextWindowOf(args.deps.model)
   const projected = projectedRequestTokens({
     events: args.events,
-    nextRequestChars: args.requestChars,
+    nextRequestChars: args.sizes.total ?? 0,
   })
-  if (projected === null || window <= 0) return 'ready'
-  if (
-    autoRotateBeforeStep({ projected, window, atPercent: relief.atPercent() }) !==
-    EAutoRotate.BeforeStep
-  )
-    return 'ready'
+  const choice = relief.decide({ events: args.events, projected, window })
+  if (choice.kind === EReliefDecision.Hold) return 'ready'
   const release = args.pause?.beginStepSettle()
   try {
     const outcome = await relief.relieve({
       threadId: args.threadId,
-      percent: contextPressure({ used: projected, window }).percent,
+      choice,
+      projected,
+      window,
+      sizes: args.sizes,
       signal: args.signal,
     })
     if (args.pause?.paused === true) return 'handoff-paused'
-    return outcome === EReliefOutcome.Rotated ? 'rotated' : 'ready'
+    return RELIEF_OF_OUTCOME[outcome]
   } catch {
     return args.pause?.paused === true ? 'handoff-paused' : 'ready'
   } finally {
@@ -88,7 +92,7 @@ export async function openStep(args: {
   const relief = await reliefOutcomeOf({
     deps: args.deps,
     events: args.events,
-    requestChars: sizes.total ?? 0,
+    sizes,
     threadId: args.threadId,
     signal: args.signal,
     pause: args.pause,

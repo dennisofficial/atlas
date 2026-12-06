@@ -37,6 +37,7 @@ export type QueuedTurn = {
   turn: Turn
   label?: string
   withdraw?: QueuedWithdraw
+  retryClientId?: string
 }
 
 export type QueuedTranscript = {
@@ -44,6 +45,7 @@ export type QueuedTranscript = {
   waitLabel?: string | undefined
   onEdit: (inboxId: string) => void
   onRemove: (inboxId: string) => void
+  onRetry?: (clientId: string) => void
 }
 
 const QUEUED_NOTICE_ID = 'queued-notice'
@@ -142,14 +144,14 @@ const stagedRowOf = (args: {
     }),
   })
   const turn = turnOfEvent({ event, events: args.events, sessionNameOf: args.sessionNameOf })
-  return turn === null
-    ? null
-    : {
-        id: staged.clientId,
-        turn,
-        ...(staged.sendState === ESendState.Failed ? { label: NOT_SENT_LABEL } : {}),
-        withdraw: { inboxId: staged.clientId, disabled: staged.sendState !== ESendState.Failed },
-      }
+  if (turn === null) return null
+  const failed = staged.sendState === ESendState.Failed
+  return {
+    id: staged.clientId,
+    turn,
+    ...(failed ? { label: NOT_SENT_LABEL, retryClientId: staged.clientId } : {}),
+    withdraw: { inboxId: staged.clientId, disabled: !failed },
+  }
 }
 
 export function queuedRowsOf(args: {

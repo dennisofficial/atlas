@@ -102,7 +102,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `AgentIntake`: `prepare({threadId})` returns the pending drain, and an optional `subscribe`.
 - `composeIntake(sources)`: merge several intake sources into one.
 - `PendingDrain`: the drafts, the wake flag and the optional `acknowledge` and `release` of a drain.
-- `TurnDeps.contextRelief`: the mid-turn relief. `atPercent()` reads the `context.autoRotate` setting, and `relieve({threadId, percent, signal})` rotates the log between two model steps, answering `EReliefOutcome.Rotated` or `EReliefOutcome.Held`. The loop asks it before each model step once the projected request reaches the percent, and goes on from the brief when it rotated.
+- `TurnDeps.contextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled.
 
 ### Record the spend and the failure
 

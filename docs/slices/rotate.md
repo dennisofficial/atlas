@@ -641,7 +641,7 @@ Record the results in `evidence/` with the request and response lines and one sc
   question (architecture P5); the log is the audit trail.
 - Writing the brief to a file in the workspace. The event is the record; a file is a second truth.
 - `/compact` as a manual command, and any change to the summariser.
-- Rotating a sub-agent thread. Only the main thread rotates.
+- Rotating a sub-agent thread. Superseded on 2026-12-06: sub-agents rotate too (§12).
 - Re-parenting live sub-agents or teammates across a boundary.
 - Rotation of the pod, the sandbox or the workspace. v1's `EClientRequest.Rotate` was a context
   rotation; the pod rotate in `apps/api` is unrelated.
@@ -683,3 +683,65 @@ Live check on production, 2026-11-23, main `2fab56ad4` and then `eb0fb54a8`:
 - Step 7 used a 5 % threshold, because the window is 1,000,000 tokens. It rotated at 10 %, and the divider reads `rotated automatically at 10% of the window`.
 - Step 6 failed on `2fab56ad4`. After #2668 (`eb0fb54a8`) it passes: `history-summarised {fromSeq: 40, throughSeq: 49}` after a `rotated` at seq 37, and the divider stays visible.
 - Step 8 is covered by the fault scenario (drain, SIGKILL, pod restart, exactly once), not run live.
+
+## 12. Self-rotation and token thresholds (2026-12-06)
+
+An agent can now rotate its own context, and Atlas rotates sub-agents and teammates by token count.
+Every rotation still goes through one path: `rotateNow`, called by `HeldRotation`.
+
+**The tool.** `rotate_context {instructions?}` is a runtime tool beside `task_write`
+(`apps/api/src/agent/agent-tools/rotate-context-tool.ts`). Main threads, sub-agents, teammates and
+top-level sessions all get it; it is not in `childDeny`. `instructions` holds at most 2,000
+characters and says what the brief must keep. The tool itself does nothing: its successful recorded
+call is the request (`rotateRequestOf` in core), like `task_write` and `planFromEvents`. The next
+`rotated` event consumes it, so the request survives a host handoff and needs no new event type.
+Before the next model step the host rotates with the instructions. A refused self rotation is not
+retried for the same call id.
+
+**The decision.** One pure function in core, `reliefDecisionOf`, picks in this order: a self request,
+then a forced rotation (hard token threshold), then auto (the percent of the window), then a nudge
+(soft token threshold), then hold. The before-step check sits behind the `ContextRelief` port: the
+loop passes the events, the projected tokens, the window and the request sizes, and the host decides
+and acts.
+
+**The nudge.** Past the soft threshold the thread gets one `nudge` event with `contextTokens` set. It
+invites the agent to call `rotate_context` at a natural break. It lives until the next rotation cuts
+it from the projection, and there is at most one per context window: the rotation is the real change
+that re-arms it.
+
+**Forced rotation.** Past the hard threshold Atlas rotates a sub-agent or a teammate main thread
+before its next step. A refused forced rotation is retried only after the context grows 50k tokens
+past the failed attempt. The thresholds apply to sub-agents (in any session) and to teammate main
+threads. Top-level, spawned and routine main threads keep only the percent. The percent now applies
+to sub-agents too, as a safety net for role models with a small window. The session kind comes from
+the `Session` row in `ConfigReader.read`: `routineId` makes a routine, `spawnedBySessionId` with
+`nested` a teammate, `spawnedBySessionId` without `nested` a spawned session, and anything else a
+top-level session.
+
+**The gate.** `auto` keeps the running-sub-agent gate of §11 (`rotation-pending`). `self` and
+`forced` rotate at once, mid-turn and at turn end, even while sub-agents run, and write no
+`rotation-pending`; a live `rotation-pending` is consumed by the `rotated` event. This is safe:
+the gate protects the agent's experience (wait for reports, wake fresh), not data. A report
+reaches the log only through the intake, and the intake never drains during a rotation, so the
+report lands after the boundary. The brief instructions name the sub-agents that still run and tell
+the agent to wait for their reports instead of redoing their work.
+
+**Settings.** Four Range rows in thousands of tokens (unit `k`, 0 to 1000, step 50, 0 is off). Changed
+values reach a session when its runtime reopens.
+
+| Setting                    | Default | Effect                            |
+| -------------------------- | ------- | --------------------------------- |
+| `context.subAgentNudgeAt`  | 300     | Nudge a sub-agent once            |
+| `context.subAgentRotateAt` | 500     | Rotate a sub-agent by itself      |
+| `context.teammateNudgeAt`  | 300     | Nudge a teammate main thread once |
+| `context.teammateRotateAt` | 500     | Rotate a teammate main thread     |
+
+**Spans.** `context.rotation` and `context.nudge` on the agent trace (service `atlas-agent`). A span
+nests under `turn` when it runs before a step, and is a root at turn end. `context.rotation` carries
+`reason` (self, forced, auto or manual), `status`, `threadKind`, `contextTokensBefore`,
+`contextTokensAfter`, `windowTokens`, `thresholdTokens`, `atPercent`, `afterNudge`, `runningAgents`
+and `instructed`. `contextTokensAfter` is an estimate: the system and tool characters of the last
+request plus the brief characters, times the thread's observed tokens per character.
+`context.nudge` carries `threadKind`, `contextTokens`, `thresholdTokens`, `rotateAtTokens` and
+`windowTokens`. No span holds instruction or brief text. `.agents/skills/atlas-traces/SKILL.md` has
+a query.

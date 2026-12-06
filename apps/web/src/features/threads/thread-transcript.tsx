@@ -282,6 +282,7 @@ export function ThreadTranscript({
                   waitLabel={queued.waitLabel}
                   onEdit={queued.onEdit}
                   onRemove={queued.onRemove}
+                  onRetry={queued.onRetry}
                 />
               </ChatItem>
             ))}

@@ -30,6 +30,8 @@ export enum ESpan {
   ResourceAppend = 'resource.append',
   ResourceWait = 'resource.wait',
   ResourceRefresh = 'resource.refresh',
+  ContextRotation = 'context.rotation',
+  ContextNudge = 'context.nudge',
 }
 
 export enum EResourceRefresh {

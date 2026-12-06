@@ -26,12 +26,60 @@ export const CONTEXT_FIELDS: ISettingField[] = [
     key: 'context.autoRotate',
     title: 'Rotate the context automatically at',
     description:
-      'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next turn starts from the brief. Checked when a turn ends, so a turn is never interrupted. Zero rotates only when you ask with /rotate.',
+      'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the thread goes on from the brief. Checked before each model step and when a turn ends. Zero turns off only this percentage: /rotate, rotate_context and the token thresholds below still rotate.',
     fallback: 85,
     min: 0,
     max: 100,
     step: 5,
     unit: '%',
+  },
+  {
+    kind: ESettingFieldKind.Range,
+    key: 'context.subAgentNudgeAt',
+    title: 'Invite a sub-agent to rotate at',
+    description:
+      'Thousands of context tokens at which a sub-agent is told once that it may rotate itself with rotate_context. Told again only after a rotation. Zero never tells it.',
+    fallback: 300,
+    min: 0,
+    max: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    kind: ESettingFieldKind.Range,
+    key: 'context.subAgentRotateAt',
+    title: 'Rotate a sub-agent at',
+    description:
+      'Thousands of context tokens at which Atlas rotates a sub-agent by itself before its next model step, even while other sub-agents run. Zero leaves only the percentage above.',
+    fallback: 500,
+    min: 0,
+    max: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    kind: ESettingFieldKind.Range,
+    key: 'context.teammateNudgeAt',
+    title: 'Invite a teammate to rotate at',
+    description:
+      'Thousands of context tokens at which a teammate session is told once that it may rotate itself with rotate_context. Told again only after a rotation. Zero never tells it.',
+    fallback: 300,
+    min: 0,
+    max: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    kind: ESettingFieldKind.Range,
+    key: 'context.teammateRotateAt',
+    title: 'Rotate a teammate at',
+    description:
+      'Thousands of context tokens at which Atlas rotates a teammate session by itself before its next model step. Its own running sub-agents do not hold it back. Zero leaves only the percentage above.',
+    fallback: 500,
+    min: 0,
+    max: 1000,
+    step: 50,
+    unit: 'k',
   },
 ]
 

@@ -1,4 +1,6 @@
+import { EContextThreadKind, type RotationSettings } from '@dltech/atlas-core'
 import { LogPort } from '@dltech/atlas-observability'
+import { z } from 'zod'
 
 import type { ConfigSource } from '../config/agent-host-config'
 import { fakeModelSourceOf } from './model-source'
@@ -8,6 +10,18 @@ export class JsonLog extends LogPort {
     console.log(JSON.stringify(entry))
   }
 }
+
+const thresholdsSchema = z.object({ nudgeAtTokens: z.number(), rotateAtTokens: z.number() })
+
+const rotationSchema = z.object({
+  autoRotateAtPercent: z.number(),
+  sessionKind: z.enum(EContextThreadKind).optional(),
+  subAgent: thresholdsSchema.optional(),
+  teammate: thresholdsSchema.optional(),
+})
+
+const rotationOf = (raw: string | undefined): RotationSettings =>
+  raw === undefined ? { autoRotateAtPercent: 85 } : rotationSchema.parse(JSON.parse(raw))
 
 export const testSource = (): ConfigSource => ({
   read: async () => {
@@ -19,7 +33,7 @@ export const testSource = (): ConfigSource => ({
       models: fakeModelSourceOf(model),
       classifier: { on: false, reason: 'no classifier model is set' },
       quality: { enabled: false, policies: {} },
-      rotation: { autoRotateAtPercent: 85 },
+      rotation: rotationOf(process.env.ROTATION_SETTINGS),
       sandbox: {
         configured: true,
         credentials: { apiKey: 'test-key' },

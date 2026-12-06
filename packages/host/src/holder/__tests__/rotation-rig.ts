@@ -2,12 +2,14 @@ import { SequentialIds } from '@dltech/atlas-agent/testing'
 import {
   toRunId,
   toThreadId,
+  type EContextThreadKind,
   type EventDraft,
   type ModelPort,
   type RecordEvent,
   type RotationPendingAgent,
+  type RotationSettings,
 } from '@dltech/atlas-core'
-import { ELogSeverity, LogPort, type LogEntry } from '@dltech/atlas-observability'
+import { ELogSeverity, LogPort, type LogEntry, type TracePort } from '@dltech/atlas-observability'
 
 import type { HeldRotationRecord } from '../rotation'
 import { HeldRotation } from '../rotation'
@@ -42,7 +44,7 @@ const userSaidEvent = (): RecordEvent =>
     text: 'do the work',
   }) as unknown as RecordEvent
 
-const usageEvent = (used: number): RecordEvent =>
+const usageEvent = (args: { used: number; window: number }): RecordEvent =>
   ({
     type: 'assistant-said',
     seq: 1,
@@ -52,7 +54,7 @@ const usageEvent = (used: number): RecordEvent =>
     epoch: 1,
     at: EVENT_AT,
     parts: [{ type: 'text', text: 'work so far' }],
-    usage: { inputTokens: used, outputTokens: 0, contextWindow: 1_000 },
+    usage: { inputTokens: args.used, outputTokens: 0, contextWindow: args.window },
   }) as unknown as RecordEvent
 
 const pendingEvent = (over: {
@@ -82,9 +84,17 @@ export const rotationOver = (args: {
     | { instructions?: string | undefined; auto?: { percent: number } | undefined }
     | undefined
   log?: RecordingLog | undefined
+  window?: number | undefined
+  settings?: Partial<RotationSettings> | undefined
+  threadKind?: EContextThreadKind | undefined
+  trace?: TracePort | undefined
+  drafts?: readonly EventDraft[] | undefined
 }): { rotation: HeldRotation; appended: readonly unknown[]; events: RecordEvent[] } => {
   const appended: unknown[] = []
-  const events: RecordEvent[] = [userSaidEvent(), usageEvent(args.used)]
+  const events: RecordEvent[] = [
+    userSaidEvent(),
+    usageEvent({ used: args.used, window: args.window ?? 1_000 }),
+  ]
   if (args.pending !== undefined) events.push(pendingEvent(args.pending))
   const stamped = (draft: EventDraft): RecordEvent =>
     ({
@@ -96,6 +106,7 @@ export const rotationOver = (args: {
       epoch: 1,
       at: EVENT_AT,
     }) as unknown as RecordEvent
+  for (const draft of args.drafts ?? []) events.push(stamped(draft))
   const record: HeldRotationRecord = {
     threadId: THREAD_ID,
     eventCache: () => ({
@@ -114,12 +125,17 @@ export const rotationOver = (args: {
   return {
     rotation: new HeldRotation({
       record: () => record,
-      runtime: () => ({ model: args.model, rotation: { autoRotateAtPercent: args.atPercent } }),
+      runtime: () => ({
+        model: args.model,
+        rotation: { autoRotateAtPercent: args.atPercent, ...args.settings },
+        trace: args.trace,
+      }),
       ids: new SequentialIds(),
       runningAgents: args.runningAgents ?? (() => []),
       turnRunning: () => args.turnRunning === true,
       draining: () => args.draining === true,
       ...(args.log === undefined ? {} : { log: args.log }),
+      ...(args.threadKind === undefined ? {} : { threadKind: args.threadKind }),
     }),
     appended,
     events,
