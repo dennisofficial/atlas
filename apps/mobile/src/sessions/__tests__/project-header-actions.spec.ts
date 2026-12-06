@@ -7,8 +7,10 @@ import {
 } from '../project-header-actions'
 
 describe('projectHeaderActionsOf', () => {
-  it('offers no project actions for the group that has no project', () => {
-    expect(projectHeaderActionsOf({ projectId: null, title: 'No project' })).toEqual([])
+  it('offers only a new session for the group that has no project', () => {
+    expect(projectHeaderActionsOf({ projectId: null, title: 'No project' })).toEqual([
+      { action: EProjectHeaderAction.NewSession, label: 'New session without a project' },
+    ])
   })
 
   it('offers project settings first and a new session in the project', () => {

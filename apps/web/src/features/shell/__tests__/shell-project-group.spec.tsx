@@ -29,7 +29,18 @@ describe('ProjectGroup', () => {
     expect(html).toContain('text-xs outline-hidden')
     expect(html).toContain('px-2 text-muted-foreground')
     expect(html).not.toContain('bg-sidebar-border')
-    expect(html).not.toContain('font-medium')
+    const toggleClass = html.match(
+      /<button type="button" aria-expanded="true" class="([^"]*)"/,
+    )?.[1]
+    expect(toggleClass).toBeDefined()
+    expect(toggleClass).not.toContain('font-medium')
+  })
+
+  it('starts a new thread without a project from the no-project header', () => {
+    const html = render({ open: true, sessions: [] })
+    expect(html).toMatch(
+      /<a[^>]*aria-label="New thread without a project"[^>]*href="\/threads\/new\?project=none"/,
+    )
   })
 
   it('shows the session count without hover when collapsed', () => {

@@ -63,10 +63,15 @@ export function sortSessions(sessions: readonly SessionNode[]): SessionNode[] {
 const withSessions = (entries: ProjectThreads[]): ProjectThreads[] =>
   entries.filter((entry) => entry.sessions.length > 0)
 
+const noProjectFirst = (entries: readonly ProjectThreads[]): ProjectThreads[] => [
+  ...entries.filter((entry) => entry.project === null),
+  ...entries.filter((entry) => entry.project !== null),
+]
+
 export function partitionThreads(args: { entries: readonly ProjectThreads[] }): ThreadPartition {
   const groups: ProjectThreads[] = []
   const archived: ProjectThreads[] = []
-  for (const entry of args.entries) {
+  for (const entry of noProjectFirst(args.entries)) {
     const { project, sessions } = entry
     const byBucket: Record<EPeerBucket, SessionNode[]> = {
       [EPeerBucket.Active]: [],

@@ -101,10 +101,10 @@ describe('mergeSessions', () => {
     expect(merged[2]?.sessions.map((s) => s.id)).toEqual(['loose'])
     const partition = partitionThreads({ entries: merged })
     expect(partition.groups.map((entry) => projectNameOf(entry.project))).toEqual([
-      'project-p1',
       'No project',
+      'project-p1',
     ])
-    expect(partition.groups[1]?.sessions.map((s) => s.id)).toEqual(['loose'])
+    expect(partition.groups[0]?.sessions.map((s) => s.id)).toEqual(['loose'])
   })
 
   it('nests a projectless peer under its projectless creator', () => {

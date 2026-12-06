@@ -44,7 +44,7 @@ export type TProjectHeaderProps = {
   section: ISessionSection
   surface: string
   onToggle: () => void
-  onNewSession: (projectId: string) => void
+  onNewSession: (projectId: string | null) => void
   onOpenSettings: (projectId: string) => void
   onReorder: () => void
   onChangePhoto: (projectId: string) => void
@@ -64,9 +64,11 @@ export const ProjectHeader = ({
   const actions = projectHeaderActionsOf({ projectId, title: section.title })
 
   const handleAction = (action: EProjectHeaderAction) => {
-    if (projectId === null) return
-    if (action === EProjectHeaderAction.Settings) onOpenSettings(projectId)
-    else onNewSession(projectId)
+    if (action === EProjectHeaderAction.NewSession) {
+      onNewSession(projectId)
+      return
+    }
+    if (projectId !== null) onOpenSettings(projectId)
   }
 
   const handleChangePhoto = () => {

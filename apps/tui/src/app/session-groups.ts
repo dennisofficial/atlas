@@ -72,8 +72,8 @@ export const sessionListingOf = (args: {
   const buckets = bucketsOf({ rows: flatRows, projectOf })
 
   const order: { id: string | null; label: string }[] = [
-    ...args.projects.map((project) => ({ id: project.id, label: project.name })),
     { id: null, label: NO_PROJECT_LABEL },
+    ...args.projects.map((project) => ({ id: project.id, label: project.name })),
   ]
 
   const rows: ThreadRow[] = []
