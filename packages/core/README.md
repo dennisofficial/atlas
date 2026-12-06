@@ -71,7 +71,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `defaultPipeline({...})`, `defaultRules(...)`, `defaultAnnotators()`: the pipeline Atlas uses.
 - `ERuleFailurePolicy`, `EAssemblyStage`, `AssemblyTrace`: how the pipeline reports a failed rule.
 - `Assembled`, `ProviderPrompt`, `Chunk`: the request a provider gets and the answer it streams back. `requestSizeOf({assembled, tools})` measures it in characters, and `contextBreakdownOf({sizes, inputTokens, outputTokens})` splits the reported tokens by that measure.
-- `advisorRequestOf({assembled, question, keepReasoning})`, `ADVISOR_INSTRUCTION`: the advisor's request built from the main one. The system, the tools and the message order stay identical; an unsettled call and its placeholder result are dropped, reasoning too unless the advisor is the main model, and the instruction plus the question are appended as the last user message.
+- `advisorRequestOf({assembled, question, keepReasoning})`, `ADVISOR_INSTRUCTION`: the advisor's request built from the main one. The system, the tools and the message order stay identical; an unsettled call and its placeholder result are dropped, reasoning too unless the advisor is the main model, and the instruction plus the question are appended as the last user message. Every Anthropic `cacheControl` marker is stripped, so the advisor call writes no prompt cache.
 
 ### Declare a tool
 
