@@ -1030,9 +1030,9 @@
     ],
     "maxOutputTokens": 384000,
     "cost": {
-      "inputPerMillion": 0.0458,
-      "outputPerMillion": 0.27,
-      "cacheReadPerMillion": 0.035
+      "inputPerMillion": 0.06,
+      "outputPerMillion": 0.18,
+      "cacheReadPerMillion": 0.015
     },
     "effort": {
       "off": "none",
@@ -2545,26 +2545,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "mistralai/devstral-2512"
-    },
-    "label": "Devstral 2",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "pdf"
-    ],
-    "maxOutputTokens": 209715,
-    "cost": {
-      "inputPerMillion": 0.4,
-      "outputPerMillion": 2,
-      "cacheReadPerMillion": 0.04
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "mistralai/ministral-14b-2512"
     },
     "label": "Ministral 3 14B 2512",
@@ -2620,46 +2600,6 @@
       "inputPerMillion": 0.15,
       "outputPerMillion": 0.15,
       "cacheReadPerMillion": 0.015
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "mistralai/mistral-large"
-    },
-    "label": "Mistral Large",
-    "api": "openai-completions",
-    "contextWindow": 128000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "pdf"
-    ],
-    "maxOutputTokens": 102400,
-    "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 6,
-      "cacheReadPerMillion": 0.2
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "mistralai/mistral-large-2407"
-    },
-    "label": "Mistral Large 2407",
-    "api": "openai-completions",
-    "contextWindow": 131072,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "pdf"
-    ],
-    "maxOutputTokens": 104857,
-    "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 6,
-      "cacheReadPerMillion": 0.2
     }
   },
   {
@@ -2729,26 +2669,6 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "mistralai/mistral-saba"
-    },
-    "label": "Saba",
-    "api": "openai-completions",
-    "contextWindow": 32768,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "pdf"
-    ],
-    "maxOutputTokens": 26214,
-    "cost": {
-      "inputPerMillion": 0.2,
-      "outputPerMillion": 0.6,
-      "cacheReadPerMillion": 0.02
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
       "modelId": "mistralai/mistral-small-2603"
     },
     "label": "Mistral Small 4",
@@ -2806,26 +2726,6 @@
     "cost": {
       "inputPerMillion": 0.075,
       "outputPerMillion": 0.2
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "mistralai/mixtral-8x22b-instruct"
-    },
-    "label": "Mixtral 8x22B Instruct",
-    "api": "openai-completions",
-    "contextWindow": 65536,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "pdf"
-    ],
-    "maxOutputTokens": 52428,
-    "cost": {
-      "inputPerMillion": 2,
-      "outputPerMillion": 6,
-      "cacheReadPerMillion": 0.2
     }
   },
   {
@@ -2953,7 +2853,7 @@
     "maxOutputTokens": 1048576,
     "cost": {
       "inputPerMillion": 0.253,
-      "outputPerMillion": 8.8,
+      "outputPerMillion": 8.1,
       "cacheReadPerMillion": 0.18
     },
     "effort": {
@@ -3173,60 +3073,6 @@
     "cost": {
       "inputPerMillion": 0,
       "outputPerMillion": 0
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "openai/gpt-3.5-turbo-0613"
-    },
-    "label": "GPT-3.5 Turbo (older v0613)",
-    "api": "openai-completions",
-    "contextWindow": 4095,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 3685,
-    "cost": {
-      "inputPerMillion": 1,
-      "outputPerMillion": 2
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "openai/gpt-3.5-turbo-16k"
-    },
-    "label": "GPT-3.5 Turbo 16k",
-    "api": "openai-completions",
-    "contextWindow": 16385,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 4096,
-    "cost": {
-      "inputPerMillion": 3,
-      "outputPerMillion": 4
-    }
-  },
-  {
-    "ref": {
-      "providerId": "openrouter",
-      "modelId": "openai/gpt-4"
-    },
-    "label": "GPT-4",
-    "api": "openai-completions",
-    "contextWindow": 8191,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 4096,
-    "cost": {
-      "inputPerMillion": 30,
-      "outputPerMillion": 60
     }
   },
   {
@@ -5141,9 +4987,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.106,
-      "outputPerMillion": 0.794,
-      "cacheReadPerMillion": 0.095
+      "inputPerMillion": 0.117,
+      "outputPerMillion": 0.875,
+      "cacheReadPerMillion": 0.105
     }
   },
   {
