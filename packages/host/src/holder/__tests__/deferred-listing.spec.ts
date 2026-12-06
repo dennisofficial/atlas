@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 
-import { DEFERRED_TOOLS_SOURCE, EToolEffect, type Assembled } from '@dltech/atlas-core'
+import {
+  EPinnedKey,
+  EPinnedSlot,
+  EToolEffect,
+  toThreadId,
+  type HookOutcome,
+} from '@dltech/atlas-core'
 import { z } from 'zod'
 
 import { deferredListingHook } from '../deferred-listing'
-
-const assembled: Assembled = { system: [], messages: [] }
 
 const deferred = (
   name: string,
@@ -23,20 +27,25 @@ const deferred = (
   inputSchema: z.object({}),
 })
 
+const turn = { threadId: toThreadId('thread'), projectDirectory: '/w' }
+
+const listingOf = (outcome: HookOutcome): string => {
+  const [draft] = outcome.drafts ?? []
+  if (draft?.type !== 'context-loaded') throw new Error('expected one context draft')
+  expect(draft.slot).toBe(EPinnedSlot.DeferredTools)
+  expect(draft.key).toBe(EPinnedKey.DeferredTools)
+  return draft.content
+}
+
 const runner = (names: readonly string[]) =>
   deferredListingHook({ declarations: () => names.map((name) => deferred(name)) })
 
 describe('the host deferred listing hook', () => {
-  it('appends one system block that says how to run them, then the names by group', async () => {
-    const next = await runner(['mcp__docs__search', 'mcp__events__list', 'routine']).run({
-      assembled,
-      trace: [],
-      signal: new AbortController().signal,
-    })
+  it('records one context block that says how to run them, then the names by group', async () => {
+    const text = listingOf(
+      await runner(['mcp__docs__search', 'mcp__events__list', 'routine']).run(turn),
+    )
 
-    expect(next.system).toHaveLength(1)
-    expect(next.system[0]?.source).toBe(DEFERRED_TOOLS_SOURCE)
-    const text = next.system[0]?.text ?? ''
     expect(text).toContain('can be found and loaded with tool_search')
     expect(text).toContain('callable on the following step')
     expect(text).toContain('stays callable without another search')
@@ -47,7 +56,7 @@ describe('the host deferred listing hook', () => {
     expect(text).toContain('atlas: routine')
   })
 
-  it('adds nothing when no tool is deferred', async () => {
+  it('records an empty block when no tool is deferred, so an earlier listing retires', async () => {
     const eager = {
       name: 'read',
       description: 'Read a file',
@@ -56,19 +65,16 @@ describe('the host deferred listing hook', () => {
     }
     const hook = deferredListingHook({ declarations: () => [eager] })
 
-    expect(await hook.run({ assembled, trace: [], signal: new AbortController().signal })).toBe(
-      assembled,
-    )
+    expect(listingOf(await hook.run(turn))).toBe('')
   })
 
-  it('lists every deferred name on every step, discovered or not', async () => {
+  it('lists every deferred name on every turn, discovered or not', async () => {
     const hook = runner(['mcp__docs__search', 'mcp__events__list'])
-    const first = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
-    const later = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
+    const first = listingOf(await hook.run(turn))
+    const later = listingOf(await hook.run(turn))
 
-    expect(first.system).toHaveLength(1)
-    expect(later.system[0]).toEqual(first.system[0])
-    expect(later.system[0]?.text).toContain('docs: mcp__docs__search')
-    expect(later.system[0]?.text).toContain('events: mcp__events__list')
+    expect(later).toBe(first)
+    expect(later).toContain('docs: mcp__docs__search')
+    expect(later).toContain('events: mcp__events__list')
   })
 })

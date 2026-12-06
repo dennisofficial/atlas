@@ -9,6 +9,7 @@ import { assemble } from '../assemble'
 import { ANTHROPIC_PROVIDER_ID } from '../annotators/cache-breakpoints'
 import { defaultAnnotators, defaultRules } from '../pipeline'
 import { REPLACES_EARLIER_LINE } from '../rules/context-loaded-block'
+import { withoutCacheControl } from './cache-control-fixture'
 import { contextFor, log } from './log-fixture'
 
 const LAUNCH = '/repo'
@@ -101,23 +102,6 @@ const STEPS: readonly Step[] = [
   },
   { arrivals: [said('thanks')], model: [] },
 ]
-
-const isEmptyRecord = (value: unknown): boolean =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  Object.keys(value).length === 0
-
-const withoutCacheControl = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(withoutCacheControl)
-  if (typeof value !== 'object' || value === null) return value
-  const kept = Object.entries(value).flatMap(([key, inner]): [string, unknown][] => {
-    if (key === 'cacheControl') return []
-    const stripped = withoutCacheControl(inner)
-    return isEmptyRecord(stripped) && isEmptyRecord(inner) === false ? [] : [[key, stripped]]
-  })
-  return Object.fromEntries(kept)
-}
 
 const assembleLog = (drafts: readonly EventDraft[]) =>
   assemble({

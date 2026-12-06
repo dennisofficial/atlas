@@ -1,5 +1,4 @@
-import type { Assembled } from '@dltech/atlas-core'
-import { readResource, type PluginPodContext, type PodResource } from '@dltech/atlas-plugin-sdk'
+import type { PodResource } from '@dltech/atlas-plugin-sdk'
 import { z } from 'zod'
 
 import { memoryIndexOf } from '../core'
@@ -14,16 +13,4 @@ export const memoryIndexResource: PodResource<MemoryIndexSnapshot> = {
   name: MEMORY_INDEX_RESOURCE,
   schema: snapshotSchema,
   load: async ({ ctx }) => ({ text: memoryIndexOf(await ctx.control.memory.list()) }),
-}
-
-export const withMemoryIndex = (args: {
-  assembled: Assembled
-  ctx: Pick<PluginPodContext, 'view'>
-}): Assembled => {
-  const snapshot = readResource({ ctx: args.ctx, resource: memoryIndexResource })
-  if (snapshot === undefined) return args.assembled
-  return {
-    ...args.assembled,
-    system: [...args.assembled.system, { text: snapshot.text, source: MEMORY_INDEX_RESOURCE }],
-  }
 }

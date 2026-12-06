@@ -4,6 +4,7 @@ import {
   INFERENCE_PROVIDER_ID,
   requestCacheKey,
 } from './annotators/request-cache-key'
+import { PINNED_SYSTEM_SLOTS, type PinnedContextSlot } from '../context/pinned'
 import type { Annotator, Rule } from './rule'
 import { agentEndingsBlock } from './rules/agent-endings-block'
 import { compactedHistory } from './rules/compacted-history'
@@ -11,6 +12,7 @@ import { corruptImagesDropped, imagesInContext } from './rules/images'
 import { messagesFromEvents } from './rules/messages-from-events'
 import { noticeOrder } from './rules/notice-order'
 import { opensOnUserTurn } from './rules/opens-on-user-turn'
+import { pinnedSystemContext } from './rules/pinned-system-context'
 import { rotatedHandoff } from './rules/rotated-handoff'
 import { runningAgentsBlock, type RunningAgentsSource } from './rules/running-agents-block'
 import { runningServicesBlock, type RunningServicesSource } from './rules/running-services-block'
@@ -30,6 +32,7 @@ export function defaultRules({
   runningShells,
   runningServices,
   runningAgents,
+  pins = PINNED_SYSTEM_SLOTS,
 }: {
   prompt: PromptSource
   launchDirectory: string
@@ -37,10 +40,12 @@ export function defaultRules({
   runningShells?: RunningShellsSource | undefined
   runningServices?: RunningServicesSource | undefined
   runningAgents?: RunningAgentsSource | undefined
+  pins?: readonly PinnedContextSlot[] | undefined
 }): readonly Rule[] {
   return [
     systemPrompt({ prompt, launchDirectory }),
-    messagesFromEvents(),
+    pinnedSystemContext({ pins }),
+    messagesFromEvents({ pins }),
     rotatedHandoff(),
     agentEndingsBlock(),
     noticeOrder(),

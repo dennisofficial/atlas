@@ -37,7 +37,9 @@ const fullLog = async (rig: Rig): Promise<RecordEvent[]> => {
 }
 
 const noticesOf = async (rig: Rig): Promise<string[]> =>
-  (await fullLog(rig)).flatMap((event) => (event.type === 'context-loaded' ? [event.content] : []))
+  (await fullLog(rig)).flatMap((event) =>
+    event.type === 'context-loaded' && event.slot === 'access' ? [event.content] : [],
+  )
 
 const endedTurns = async (rig: Rig): Promise<number> =>
   (await fullLog(rig)).filter((event) => event.type === 'turn-ended').length

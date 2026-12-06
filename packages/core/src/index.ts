@@ -139,11 +139,13 @@ export * from './assembly/rules/service-ended-block'
 export * from './assembly/rules/pr-event-block'
 export * from './assembly/rules/run-event-block'
 export * from './assembly/rules/system-prompt'
+export * from './assembly/rules/pinned-system-context'
 
 export * from './context/envelope'
 export * from './context/slot'
 export * from './context/render'
 export * from './context/supersede'
+export * from './context/pinned'
 
 export * from './workspace/worktree'
 export * from './workspace/repo-name'

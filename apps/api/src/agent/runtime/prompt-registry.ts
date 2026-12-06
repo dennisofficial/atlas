@@ -8,8 +8,6 @@ import {
   type SkippedFragment,
 } from '@dltech/atlas-core'
 
-import { isVolatilePromptFragment } from './prompt-fragments/volatile'
-
 const compileFragments = (args: {
   fragments: readonly PromptFragment[]
   ctx: PromptContext
@@ -38,8 +36,7 @@ const compileFragments = (args: {
 }
 
 export class PromptFragmentRegistry {
-  private readonly memo = new Map<string, { stamp: string; compiled: CompiledPrompt }>()
-  private readonly volatile: readonly PromptFragment[]
+  private readonly memo = new Map<string, CompiledPrompt>()
 
   constructor(private readonly fragments: readonly PromptFragment[]) {
     const ids = new Set<string>()
@@ -49,21 +46,15 @@ export class PromptFragmentRegistry {
       }
       ids.add(fragment.id)
     }
-    this.volatile = fragments.filter(isVolatilePromptFragment)
   }
 
   compile(ctx: PromptContext): CompiledPrompt {
     const key = promptContextKey(ctx)
-    const stamp = JSON.stringify(
-      this.volatile.map((fragment) =>
-        isVolatilePromptFragment(fragment) ? fragment.stamp(ctx) : '',
-      ),
-    )
     const remembered = this.memo.get(key)
-    if (remembered !== undefined && remembered.stamp === stamp) return remembered.compiled
+    if (remembered !== undefined) return remembered
 
     const compiled = compileFragments({ fragments: this.fragments, ctx })
-    this.memo.set(key, { stamp, compiled })
+    this.memo.set(key, compiled)
     return compiled
   }
 }

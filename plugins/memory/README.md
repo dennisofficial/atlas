@@ -1,6 +1,6 @@
 # @dltech/atlas-plugin-memory
 
-Gives a thread named memory entries that live in Atlas Cloud, and puts the memory index into the system prompt. The `memory` tool writes, reads, edits and deletes an entry in the global, group or project scope.
+Gives a thread named memory entries that live in Atlas Cloud, and records the memory index as pinned context that the system prompt carries. The `memory` tool writes, reads, edits and deletes an entry in the global, group or project scope.
 
 ## Owns
 
@@ -32,7 +32,7 @@ Gives a thread named memory entries that live in Atlas Cloud, and puts the memor
 ### Use the tool
 
 - `MEMORY_TOOLS` (from `/pod`): the list that holds `memory`.
-- `withMemoryIndex({ assembled, ctx })`: adds the index block to an assembled prompt, or adds nothing when no load of the index has been recorded yet.
+- `memoryIndexHook(ctx)` (from `/pod`, via `memoryPod`): records the index as a `context-loaded` draft in the `memory-index` slot at turn start, or nothing when no load of the index has been recorded yet.
 
 ## Plugin contributions
 
@@ -41,7 +41,7 @@ Gives a thread named memory entries that live in Atlas Cloud, and puts the memor
 | Kind       | Name                        | What it adds                                                                             |
 | ---------- | --------------------------- | ---------------------------------------------------------------------------------------- |
 | Tool       | `memory`                    | `write`, `read`, `edit` and `delete` on one entry in the global, group or project scope. |
-| Hook       | `memory-index` (beforeStep) | Adds the index to the system prompt once a load is recorded, and nothing before.         |
+| Hook       | `memory-index` (beforeTurn) | Records the index as pinned context once a load is recorded, and nothing before.         |
 | Resource   | `memory-index`              | The rendered index text for this session.                                                |
 | Prompt     | `memory.instructions`       | Describes the four kinds of memory and the rules for each.                               |
 | Child deny | `memory`                    | A sub-agent cannot call the tool.                                                        |

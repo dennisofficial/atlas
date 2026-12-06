@@ -1,6 +1,6 @@
 import { basename, dirname } from 'node:path'
 
-import { toThreadId, type Assembled, type RecordEvent } from '@dltech/atlas-core'
+import { EContextSlot, toThreadId, type Assembled, type RecordEvent } from '@dltech/atlas-core'
 import {
   type PluginPodContext,
   EMPTY_CREW,
@@ -269,18 +269,34 @@ const withReload = (args: {
   resources: { reload: async () => await refresh(args) },
 })
 
+const listingContentOf = (events: readonly RecordEvent[]): string => {
+  for (const event of [...events].reverse()) {
+    if (event.type === 'context-loaded' && event.slot === EContextSlot.SkillListing) {
+      return event.content
+    }
+  }
+  return ''
+}
+
+const stepBlocks = async (args: {
+  ctx: PluginPodContext
+  hooks: ReturnType<NonNullable<ReturnType<typeof skillsPodOf>['hooks']>> | undefined
+}): Promise<readonly string[]> => {
+  const listing = listingContentOf(args.ctx.events())
+  let assembled: Assembled = { system: [], messages: [] }
+  for (const hook of args.hooks?.beforeStep ?? [])
+    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
+  return [...(listing === '' ? [] : [listing]), ...assembled.system.map((block) => block.text)]
+}
+
 export const step = async (args: {
   ctx: PluginPodContext
   cloud: CloudSkillSource
   writes?: CloudSkillWriter | undefined
 }): Promise<readonly string[]> => {
-  const hooks = skillsPodOf({ cloud: () => args.cloud, writes: () => args.writes }).hooks?.(
-    withReload(args),
-  )
-  let assembled: Assembled = { system: [], messages: [] }
-  for (const hook of hooks?.beforeStep ?? [])
-    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
-  return assembled.system.map((block) => block.text)
+  const ctx = withReload(args)
+  const hooks = skillsPodOf({ cloud: () => args.cloud, writes: () => args.writes }).hooks?.(ctx)
+  return await stepBlocks({ ctx, hooks })
 }
 
 export const turn = async (args: {
@@ -293,18 +309,19 @@ export const turn = async (args: {
   const ctx = withReload(args)
   const pod = skillsPodOf({ cloud: () => args.cloud, writes: () => args.writes })
   const hooks = pod.hooks?.(ctx)
-  for (const hook of hooks?.beforeTurn ?? [])
-    await hook.run({
+  if (args.refresh !== false) await refresh({ ...args, ctx })
+  for (const hook of hooks?.beforeTurn ?? []) {
+    const outcome = await hook.run({
       threadId: toThreadId('t1'),
       projectDirectory: args.projectDirectory ?? '/repo',
     })
-  if (args.refresh !== false) await refresh({ ...args, ctx })
-  const blocks: string[] = []
-  let assembled: Assembled = { system: [], messages: [] }
-  for (const hook of hooks?.beforeStep ?? [])
-    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
-  for (const block of assembled.system) blocks.push(block.text)
-  return blocks
+    const drafts = (outcome.drafts ?? []).filter(
+      (draft) =>
+        draft.type !== 'context-loaded' || draft.content !== listingContentOf(ctx.events()),
+    )
+    await ctx.append(drafts)
+  }
+  return await stepBlocks({ ctx, hooks })
 }
 
 export const skillDir = (name: string, body: string, extra = ''): string =>

@@ -92,6 +92,14 @@ const HOOK_SLOT_PROVENANCE: Record<string, string> = {
   compaction:
     'The Atlas harness compacted earlier turns of this thread to save context. The operator did not write this:',
   access: 'Atlas Cloud access grants and secrets for this session, as set by the operator:',
+  instructions:
+    'Instructions that apply to this session, loaded by the Atlas harness from the instruction files and Cloud settings:',
+  'memory-index':
+    'The index of your long-term memory, as it stands now. The Atlas harness loaded it. The operator did not write this:',
+  'repo-agents': 'The agent types this repository declares under .agents, as they stand now:',
+  'deferred-tools':
+    'The tools you can find and load with tool_search, as they stand now. The Atlas harness listed them:',
+  environment: 'The date at the start of this turn, recorded by the Atlas harness:',
 }
 
 export function provenanceOf({ slot, key }: { slot: string; key: string }): string {

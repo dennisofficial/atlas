@@ -1,13 +1,14 @@
 # @dltech/atlas-plugin-instructions
 
-Puts the instruction files into the system prompt of each step. The plugin reads the personal, project group and project instructions from Atlas Cloud, and the `AGENTS.md` chain from the repository root to the project directory. It also reads the nested `AGENTS.md` files under a directory that a tool touches.
+Records the instruction files as pinned context: the core puts the opening version into the system prompt and appends a later change as a context message. The plugin reads the personal, project group and project instructions from Atlas Cloud, and the `AGENTS.md` chain from the repository root to the project directory. It also reads the nested `AGENTS.md` files under a directory that a tool touches.
 
 ## Owns
 
 - The `instructions` resource: the repository root, the project directory, the personal text, the project group text, the project text and each `AGENTS.md` file.
-- The `instructions-blocks` hook: adds the personal block, the group block, the project block and the `AGENTS.md` chain to the system prompt before a step.
+- The `instructions-blocks` hook: records the personal block, the group block, the project block and each `AGENTS.md` of the chain as `context-loaded` drafts in the `instructions` slot at turn start, and an empty draft for a block that went away.
 - The `instructions-touch` hook: records a nested `AGENTS.md` after a tool touches a directory below the project directory.
-- `context-loaded` event drafts for the slot `NestedInstructions`.
+- `context-loaded` event drafts for the slots `NestedInstructions` and `instructions`.
+- The host view `descentInstructionsView` (`DESCENT_VIEW`): the keys of the descent blocks the log currently shows, so a removed block is retired.
 
 ## Does not own
 
@@ -41,7 +42,7 @@ Puts the instruction files into the system prompt of each step. The plugin reads
 | Kind     | Name                               | What it adds                                                                               |
 | -------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
 | Resource | `instructions`                     | Reads the personal, group and project text, the repository root and each `AGENTS.md` file. |
-| Hook     | `instructions-blocks` (beforeStep) | Adds the personal, group and project blocks and the root-to-project `AGENTS.md` chain.     |
+| Hook     | `instructions-blocks` (beforeTurn) | Records the personal, group and project blocks and the root-to-project `AGENTS.md` chain.  |
 | Hook     | `instructions-touch` (afterTool)   | Records the nested `AGENTS.md` of a directory that the tool touched.                       |
 
 The resource declares the cloud setting `PersonalInstructions`. It watches the project directory for files named `AGENTS.md`.
