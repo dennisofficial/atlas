@@ -1,4 +1,12 @@
-import { ESandboxWakeOutcome, toEventId, toRunId, toThreadId } from '@dltech/atlas-core'
+import {
+  ESandboxWakeOutcome,
+  foldHostState,
+  initialHostState,
+  toEventId,
+  toRunId,
+  toThreadId,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
 import { WorkspaceGate } from '../../calls/workspace-gate'
@@ -42,8 +50,15 @@ const rigOf = () => {
   const prepare = Promise.withResolvers<PrepareResult>()
   gate.arm(prepare.promise)
   const appended: AppendArgs[] = []
+  const preparedBefore = foldHostState({
+    state: { ...initialHostState, threadId: THREAD },
+    events: [
+      { type: 'workspace-prepared', id: toEventId('e-1'), seq: 1, at: '', threadId: THREAD },
+    ] as RecordEvent[],
+  })
   const record = {
     threadId: THREAD,
+    eventCache: () => ({ hostState: () => preparedBefore }),
     append: async (args: AppendArgs) => {
       appended.push(args)
       return []
@@ -154,6 +169,34 @@ describe('recording a wake a holder performs with no turn running', () => {
     expect(await rig.runtime.workspaceGate?.wakeRow).toEqual({ state: EWakeWait.Aborted })
     expect(rig.appended.map((entry) => entry.drafts.map((draft) => draft.type))).toEqual([
       ['sandbox-wake-started'],
+    ])
+  })
+
+  it('writes no failed end for a drain during the setup after the pod woke', async () => {
+    const rig = rigOf()
+    const abandonWake = new AbortController()
+
+    rig.recordWake(abandonWake.signal)
+    await flush()
+    rig.clock.advance(2_000)
+    await flush()
+    rig.runtime.workspaceGate?.markPodUp()
+    await flush()
+    expect(rig.runtime.workspaceGate?.blocked).toBe(true)
+
+    abortCallsWaitingOnTheWorkspace({
+      turns: { turnRunning: false } as unknown as HeldTurns,
+      runtime: rig.runtime,
+      abandonWake,
+    })
+    rig.prepare.resolve({ ok: false, reason: 'session session-1 closed its daemon link' })
+    await flush()
+    await flush()
+
+    expect(await rig.runtime.workspaceGate?.wakeRow).toEqual({ state: EWakeWait.Aborted })
+    expect(rig.appended.map((entry) => entry.drafts.map((draft) => draft.type))).toEqual([
+      ['sandbox-wake-started'],
+      ['sandbox-wake-ended'],
     ])
   })
 })

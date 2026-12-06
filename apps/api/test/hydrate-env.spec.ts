@@ -14,9 +14,12 @@ const SAVED_ENV = { ...process.env }
 
 beforeAll(() => {
   fixtureDir = mkdtempSync(join(tmpdir(), 'atlas-hydrate-'))
-  const childEnv = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('DOTENV_')),
-  )
+  const childEnv = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith('DOTENV_')),
+    ),
+    HOME: fixtureDir,
+  }
   execFileSync(DOTENVX, ['set', 'HYDRATION_PROBE', 'hydrated-value', '-f', '.env.production.enc'], {
     cwd: fixtureDir,
     stdio: 'pipe',

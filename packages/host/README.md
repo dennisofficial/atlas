@@ -116,7 +116,7 @@ only what it can rebuild or drop.
 - `ready()` waits for the link the wake promised under `DAEMON_READY_DEADLINE_MS` (2 minutes), the
   same bound the pod's daemon has in `@dltech/atlas-pods`, and rejects with `ReadyTimeoutError`. A call
   made while the link is down waits `READY_TIMEOUT_MS` (60 s) instead.
-- `WorkspaceGate` (`result` is the current attempt), `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
+- `WorkspaceGate` (`result` is the current attempt; `markPodUp()` and `waitForPod(signal)`, answering `EPodWait`, split the pod being reachable from the whole prepare), `EPodWait`, `POD_WAIT_INTERRUPTED`, `WorkspaceGateOutcome`, `webSocketConnector({url})`,
   `DaemonConnector`, `DaemonSocket`: hold a tool call until the workspace prepare settles, and connect.
 - `newKey()`, `systemTimers`, `CallTimers`, `ScopedToolDispatcher`, `runInCallScope`, `scopeKeyOf`,
   `dispatchableScopeKey`, `markDispatched`, `scopeDispatchedBootId`, `scopeAttachOnly`, `nextKey`: bind a call to one scope. `scopeKeyOf` is the
