@@ -15,6 +15,14 @@ type CachedProjects = { value: Project[] }
 
 const QUERY_KEY = [PROJECTS_KEY]
 
+const latestMoveByClient = new WeakMap<QueryClient, number>()
+
+function startMove(client: QueryClient): () => boolean {
+  const sequence = (latestMoveByClient.get(client) ?? 0) + 1
+  latestMoveByClient.set(client, sequence)
+  return () => latestMoveByClient.get(client) === sequence
+}
+
 export async function moveProjectInCache(args: {
   client: QueryClient
   move: ProjectMove
@@ -22,18 +30,22 @@ export async function moveProjectInCache(args: {
   onError: (error: unknown) => void
 }): Promise<void> {
   const { client, move } = args
+  if (client.getQueryData<CachedProjects>(QUERY_KEY) === undefined) return
+  const isLatestMove = startMove(client)
+  await client.cancelQueries({ queryKey: QUERY_KEY })
   const previous = client.getQueryData<CachedProjects>(QUERY_KEY)
   if (previous === undefined) return
-  await client.cancelQueries({ queryKey: QUERY_KEY })
   client.setQueryData<CachedProjects>(QUERY_KEY, {
     value: reorderedProjects({ projects: previous.value, move }),
   })
   try {
     const projects = await args.send(move)
-    client.setQueryData<CachedProjects>(QUERY_KEY, { value: projects })
+    if (isLatestMove()) client.setQueryData<CachedProjects>(QUERY_KEY, { value: projects })
   } catch (error) {
-    client.setQueryData<CachedProjects>(QUERY_KEY, previous)
     args.onError(error)
+    if (!isLatestMove()) return
+    client.setQueryData<CachedProjects>(QUERY_KEY, previous)
+    void client.invalidateQueries({ queryKey: QUERY_KEY })
   }
 }
 

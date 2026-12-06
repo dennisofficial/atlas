@@ -23,7 +23,10 @@ const HEADER_CLASS =
   'group/project flex h-8 items-center gap-2 rounded-lg px-2 text-muted-foreground'
 
 const HOVER_ONLY_CLASS =
-  'group-hover/project:hidden group-data-popup-open/project:hidden pointer-coarse:hidden'
+  'group-hover/project:hidden group-data-popup-open/project:hidden group-has-[:focus-visible]/project:hidden pointer-coarse:hidden'
+
+const HEADER_ACTIONS_REVEAL_CLASS =
+  'hidden group-hover/project:flex group-data-popup-open/project:flex group-has-[:focus-visible]/project:flex pointer-coarse:flex'
 
 export interface GroupReorder {
   cardRef: Ref<HTMLElement>
@@ -59,7 +62,7 @@ function ReorderHandle({ name, handleRef }: { name: string; handleRef: Ref<HTMLB
       ref={handleRef}
       type="button"
       aria-label={`Reorder ${name}`}
-      className="flex size-5 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:hidden"
+      className="flex size-5 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
     >
       <GripVertical className="size-3.5" />
     </button>
@@ -114,9 +117,7 @@ export function ProjectGroup({
         <div
           className={cn(
             'shrink-0 items-center gap-1',
-            dragging
-              ? 'flex'
-              : 'hidden group-hover/project:flex group-data-popup-open/project:flex pointer-coarse:flex',
+            dragging ? 'flex' : HEADER_ACTIONS_REVEAL_CLASS,
           )}
         >
           {project !== null && (

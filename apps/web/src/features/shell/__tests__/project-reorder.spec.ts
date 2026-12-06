@@ -89,4 +89,52 @@ describe('moveProjectInCache', () => {
     expect(cachedIds(client)).toEqual(['a', 'b', 'c'])
     expect(errors).toHaveLength(1)
   })
+
+  it('keeps the latest move when the server answers in reverse order', async () => {
+    const client = clientWith(['a', 'b', 'c'].map(projectOf))
+    const first = Promise.withResolvers<Project[]>()
+    const second = Promise.withResolvers<Project[]>()
+    const firstMove = moveProjectInCache({
+      client,
+      move: { projectId: 'c', beforeProjectId: 'a' },
+      send: () => first.promise,
+      onError: () => {},
+    })
+    const secondMove = moveProjectInCache({
+      client,
+      move: { projectId: 'b', beforeProjectId: 'c' },
+      send: () => second.promise,
+      onError: () => {},
+    })
+    await Bun.sleep(0)
+    expect(cachedIds(client)).toEqual(['b', 'c', 'a'])
+    second.resolve(['b', 'c', 'a'].map(projectOf))
+    await secondMove
+    first.resolve(['c', 'a', 'b'].map(projectOf))
+    await firstMove
+    expect(cachedIds(client)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('keeps a later successful move when an earlier move fails', async () => {
+    const client = clientWith(['a', 'b', 'c'].map(projectOf))
+    const first = Promise.withResolvers<Project[]>()
+    const errors: unknown[] = []
+    const firstMove = moveProjectInCache({
+      client,
+      move: { projectId: 'c', beforeProjectId: 'a' },
+      send: () => first.promise,
+      onError: (error) => errors.push(error),
+    })
+    const secondMove = moveProjectInCache({
+      client,
+      move: { projectId: 'b', beforeProjectId: 'c' },
+      send: async () => ['b', 'a', 'c'].map(projectOf),
+      onError: (error) => errors.push(error),
+    })
+    await secondMove
+    first.reject(new Error('nope'))
+    await firstMove
+    expect(cachedIds(client)).toEqual(['b', 'a', 'c'])
+    expect(errors).toHaveLength(1)
+  })
 })

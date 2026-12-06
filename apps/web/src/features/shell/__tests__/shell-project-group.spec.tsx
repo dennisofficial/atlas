@@ -76,6 +76,42 @@ describe('ProjectGroup', () => {
     expect(render({ open: true, sessions: [] })).not.toContain('Reorder')
   })
 
+  const renderedGripHtml = () => {
+    const html = renderToString(
+      <ProjectGroup
+        entry={{ project: projectOf('p1'), sessions: [] }}
+        open
+        onOpenChange={() => {}}
+        activeThreadId={null}
+        reorder={{
+          cardRef: () => {},
+          handleRef: () => {},
+          dragging: false,
+          suppressHoverCard: false,
+        }}
+      />,
+    )
+    const grip = html.indexOf('aria-label="Reorder project-p1"')
+    return { html, grip }
+  }
+
+  it('keeps the reorder grip on touch screens and stops touch scrolling on it', () => {
+    const { html, grip } = renderedGripHtml()
+    const gripClass = html.slice(grip).match(/class="([^"]*)"/)?.[1] ?? ''
+    expect(gripClass).toContain('touch-none')
+    expect(gripClass).not.toContain('pointer-coarse:hidden')
+  })
+
+  it('reveals the header actions holding the grip on hover, keyboard focus and touch', () => {
+    const { html, grip } = renderedGripHtml()
+    const beforeGrip = html.slice(0, grip)
+    const actionsClass =
+      beforeGrip.slice(beforeGrip.lastIndexOf('<div ')).match(/class="([^"]*)"/)?.[1] ?? ''
+    expect(actionsClass).toContain('group-hover/project:flex')
+    expect(actionsClass).toContain('group-has-[:focus-visible]/project:flex')
+    expect(actionsClass).toContain('pointer-coarse:flex')
+  })
+
   it('links to project settings from the header on touch screens', () => {
     const html = renderToString(
       <ProjectGroup
