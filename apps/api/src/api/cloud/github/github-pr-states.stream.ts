@@ -4,9 +4,18 @@ import type { GithubPrFanoutService } from '@dltech/atlas-github'
 import { prIdentity } from '@dltech/atlas-github'
 import type { GithubPrStateDto } from '@dltech/atlas-github'
 import type { GithubSubscriptionsService } from '@dltech/atlas-github'
-import type { PrFrameSink } from '@dltech/atlas-github'
+import type { PrFrameSink, PrStreamEnding } from '@dltech/atlas-github'
 
 export const PR_STATES_HEARTBEAT_MS = 30_000
+
+export const prStatesStreamEndedLine = (args: { userId: string; ending: PrStreamEnding }): string =>
+  JSON.stringify({
+    event: 'pr-states-stream-ended',
+    userId: args.userId,
+    reason: args.ending.reason,
+    lifetimeMs: args.ending.lifetimeMs,
+    frames: args.ending.frames,
+  })
 
 export function attachPrStates(args: {
   userId: string
