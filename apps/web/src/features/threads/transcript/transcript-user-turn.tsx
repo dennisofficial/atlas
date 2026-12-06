@@ -17,6 +17,7 @@ export type QueuedTurnActions = {
   disabled: boolean
   onEdit: () => void
   onRemove: () => void
+  onRetry?: () => void
 }
 
 function summariseHandlerOf(args: {
@@ -71,6 +72,7 @@ export function UserTurnView({
         actionsDisabled={queued.disabled}
         onEdit={queued.onEdit}
         onRemove={queued.onRemove}
+        onRetry={queued.onRetry}
       >
         {body}
       </UserMessage>

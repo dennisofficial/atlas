@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { beforeEach, describe, expect, test } from 'bun:test'
 
 import { acknowledgements, exposed, fullScreen, handlers, invoked, sent } from './electron-mock.js'
 
@@ -16,6 +16,10 @@ const listen = (name) => {
 }
 
 describe('the atlasDesktop bridge', () => {
+  beforeEach(() => {
+    acknowledgements.length = 0
+  })
+
   test('acknowledges navigation only when an app listener accepts it', () => {
     const request = { requestId: 1, path: '/sessions/s' }
     emit('atlas-desktop:navigate', request)
@@ -35,7 +39,6 @@ describe('the atlasDesktop bridge', () => {
   })
 
   test('does not acknowledge a rejected or failed route', () => {
-    acknowledgements.length = 0
     const reject = () => false
     const fail = () => {
       throw new Error('router unavailable')
@@ -49,7 +52,6 @@ describe('the atlasDesktop bridge', () => {
   })
 
   test('asks the main process to bring the window to the front', () => {
-    acknowledgements.length = 0
     exposed.atlasDesktop.focusWindow()
     expect(acknowledgements).toEqual([['atlas-desktop:focus-window', undefined]])
   })
