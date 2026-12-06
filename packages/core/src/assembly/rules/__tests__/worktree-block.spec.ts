@@ -41,14 +41,17 @@ const textsOf = (assembled: ReturnType<typeof assembleWith>): string[] =>
 
 const isNote = (text: string): boolean => text.startsWith('<system') && text.includes('workspace')
 
+const notesOf = (assembled: ReturnType<typeof assembleWith>): string[] =>
+  textsOf(assembled).filter(isNote)
+
 const noteOf = (assembled: ReturnType<typeof assembleWith>): string =>
-  textsOf(assembled).find(isNote) ?? ''
+  notesOf(assembled).at(-1) ?? ''
 
 const withoutNote = (assembled: ReturnType<typeof assembleWith>): string[] =>
   textsOf(assembled).filter((text) => !isNote(text))
 
 const noteIndexIn = (assembled: ReturnType<typeof assembleWith>): number =>
-  textsOf(assembled).findIndex(isNote)
+  textsOf(assembled).findLastIndex(isNote)
 
 describe('telling the model the project directory and any active worktree', () => {
   it('states the launch directory even when no worktree was ever entered', () => {
@@ -108,7 +111,8 @@ describe('telling the model the project directory and any active worktree', () =
       ]),
     )
 
-    expect(noteIndexIn(assembled)).toBe(1)
+    expect(noteIndexIn(assembled)).toBe(2)
+    expect(textsOf(assembled)[0]).toContain('Project directory: /w.')
     expect(textsOf(assembled).at(-1)).toEqual(operatorSaidAs('much later'))
   })
 
@@ -134,7 +138,7 @@ describe('telling the model the project directory and any active worktree', () =
     expect(textsOf(second).at(-1)).toEqual(operatorSaidAs('again'))
   })
 
-  it('moves to the newest workspace event and states the branch that event names', () => {
+  it('appends a note at each workspace event and states the branch that event names', () => {
     const assembled = assembleWith(
       log([
         { type: 'user-said', text: 'hello' },
@@ -151,13 +155,43 @@ describe('telling the model the project directory and any active worktree', () =
     )
 
     expect(textsOf(assembled).map((text) => (isNote(text) ? '<note>' : text))).toEqual([
+      '<note>',
       operatorSaidAs('hello'),
+      '<note>',
       operatorSaidAs('between'),
       '<note>',
       operatorSaidAs('later'),
     ])
+    expect(notesOf(assembled)[0]).toContain('Project directory: /w.')
+    expect(notesOf(assembled)[1]).toContain('dennis/eng-327')
     expect(noteOf(assembled)).toContain('dennis/next')
     expect(noteOf(assembled)).not.toContain('dennis/eng-327')
+  })
+
+  it('never changes or moves an earlier note when a later workspace event arrives', () => {
+    const before = [{ type: 'user-said' as const, text: 'hello' }, entered]
+    const first = assembleWith(log(before))
+    const second = assembleWith(
+      log([
+        ...before,
+        { type: 'user-said', text: 'between' },
+        { type: 'worktree-exited', path: TREE, action: EWorktreeExit.Keep, returnTo: '/w' },
+      ]),
+    )
+
+    expect(second.messages.slice(0, first.messages.length)).toEqual([...first.messages])
+    expect(noteOf(second)).toContain('Project directory: /w.')
+  })
+
+  it('folds workspace events that land before any message into the opening note', () => {
+    const assembled = assembleWith(
+      log([relocated(EExecutionLocation.Cloud), entered, { type: 'user-said', text: 'hello' }]),
+    )
+
+    expect(notesOf(assembled)).toHaveLength(1)
+    expect(noteIndexIn(assembled)).toBe(0)
+    expect(noteOf(assembled)).toContain(TREE)
+    expect(noteOf(assembled)).toContain('a cloud sandbox')
   })
 
   it('keeps the main checkout advisory and does not authorise committing or pushing', () => {

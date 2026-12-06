@@ -209,11 +209,14 @@ because deleting it would guarantee the next person re-scopes the query to `wher
 re-earns the finding. Do not implement against it as though reference forking were reachable — see
 "Compaction" in `docs/architecture.md` for why the spawn site cannot fork.
 
-The projection renders only the **latest** event per `(slot, key)`, so a changed file supersedes
-rather than accumulates, and arrives at maximum recency. `core/context/supersede.ts` owns that; the
-storage-level identity lives in the record's append rules (`packages/core/src/record`, applied by
-`packages/control/src/append-ops.ts`), which digest the content rather than
-keying on it directly so the unique index stays narrow.
+The projection renders every version of a `(slot, key)` the model has seen, each at its own
+position, so a changed file appends a new version marked as a replacement (or a short retirement
+block for empty content) and never removes or moves a block the prompt cache already holds. A version
+superseded before any model step (no `assistant-said` or `tool-called` between it and its successor)
+is dropped. `core/context/supersede.ts` owns that (`contextRenderingsOf`); rotation, compaction and
+the client transcript still carry only the latest version. The record does not dedupe content:
+every append is a new row, so a repeated draft is dropped before append by `withoutRepeatedContext`,
+which compares it with the latest version.
 
 ## Log
 

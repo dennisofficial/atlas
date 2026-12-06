@@ -65,7 +65,7 @@ const withoutNote = (assembled: ReturnType<typeof assembledFrom>['assembled']): 
   textsOf(assembled).filter((text) => !isWorkspaceNote(text))
 
 const noteOf = (assembled: ReturnType<typeof assembledFrom>['assembled']): string =>
-  textsOf(assembled).find(isWorkspaceNote) ?? ''
+  textsOf(assembled).findLast(isWorkspaceNote) ?? ''
 
 const endingBlocksOf = (
   assembled: ReturnType<typeof assembledFrom>['assembled'],

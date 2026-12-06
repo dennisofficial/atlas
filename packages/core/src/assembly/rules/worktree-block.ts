@@ -74,6 +74,48 @@ const movesTheWorkspace = (event: Event): boolean =>
 const anchoredAfter = (args: { messages: Assembled['messages']; anchor: Event }): number =>
   args.messages.findLastIndex((entry) => entry.origin.seq <= args.anchor.seq) + 1
 
+type Placement = { at: number; through: Event | undefined }
+
+function placementsOf(args: {
+  messages: Assembled['messages']
+  events: readonly Event[]
+}): readonly Placement[] {
+  const placements: Placement[] = [{ at: 0, through: undefined }]
+  for (const move of args.events.filter(movesTheWorkspace)) {
+    const at = anchoredAfter({ messages: args.messages, anchor: move })
+    const last = placements.at(-1)
+    if (last !== undefined && last.at === at) placements.pop()
+    placements.push({ at, through: move })
+  }
+  return placements
+}
+
+function noteAt({
+  events,
+  through,
+  launchDirectory,
+  repoRoot,
+}: {
+  events: readonly Event[]
+  through: Event | undefined
+  launchDirectory: string
+  repoRoot: string | undefined
+}): string {
+  const seen = through === undefined ? [] : events.filter((event) => event.seq <= through.seq)
+  const home = homeDirectoryOf({ events: seen, launchDirectory })
+  const mainCheckout = repoOf({ events: seen, launchRepo: repoRoot ?? null }) ?? home
+  return systemContext({
+    slot: 'workspace',
+    key: 'directory',
+    content: projectDirectoryNote({
+      directory: home,
+      worktree: activeWorktreeOf(seen),
+      mainCheckout,
+      location: currentLocationOf(seen),
+    }),
+  })
+}
+
 export function worktreeBlock({
   launchDirectory,
   repoRoot,
@@ -87,26 +129,28 @@ export function worktreeBlock({
       const first = ctx.events[0]
       if (first === undefined) return input
 
-      const home = homeDirectoryOf({ events: ctx.events, launchDirectory })
-      const worktree = activeWorktreeOf(ctx.events)
-      const mainCheckout = repoOf({ events: ctx.events, launchRepo: repoRoot ?? null }) ?? home
-      const location = currentLocationOf(ctx.events)
-      const note = systemContext({
-        slot: 'workspace',
-        key: 'directory',
-        content: projectDirectoryNote({ directory: home, worktree, mainCheckout, location }),
-      })
-
-      const anchor = ctx.events.findLast(movesTheWorkspace)
-      const at = anchor === undefined ? 0 : anchoredAfter({ messages: input.messages, anchor })
-      const message: AssembledMessage = {
-        message: { role: 'user', content: [{ type: 'text', text: note }] },
-        origin: { eventId: (anchor ?? first).id, seq: (anchor ?? first).seq },
+      const notes = new Map<number, AssembledMessage[]>()
+      for (const { at, through } of placementsOf({
+        messages: input.messages,
+        events: ctx.events,
+      })) {
+        const anchor = through ?? first
+        const text = noteAt({ events: ctx.events, through, launchDirectory, repoRoot })
+        notes.set(at, [
+          ...(notes.get(at) ?? []),
+          {
+            message: { role: 'user', content: [{ type: 'text', text }] },
+            origin: { eventId: anchor.id, seq: anchor.seq },
+          },
+        ])
       }
 
       return {
         system: input.system,
-        messages: [...input.messages.slice(0, at), message, ...input.messages.slice(at)],
+        messages: [
+          ...input.messages.flatMap((entry, index) => [...(notes.get(index) ?? []), entry]),
+          ...(notes.get(input.messages.length) ?? []),
+        ],
       }
     },
   })
