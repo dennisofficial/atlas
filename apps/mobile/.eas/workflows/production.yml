@@ -16,6 +16,7 @@ on:
       - 'packages/notifications/**'
       - 'packages/plugin-sdk/**'
       - 'packages/protocol/**'
+      - 'packages/schedule/**'
       - 'packages/ui/**'
       - 'packages/ui-native/**'
       - 'packages/wire/**'
