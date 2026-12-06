@@ -8,7 +8,8 @@ export const reposOf = (row: Row<'Project'>): ProjectRepo[] => {
   return parsed.success ? parsed.data : []
 }
 
-export function toProject(row: Row<'Project'>): Project {
+export function toProject(args: { row: Row<'Project'>; photoUrl: string | null }): Project {
+  const { row } = args
   return {
     id: row.id,
     name: row.name,
@@ -17,6 +18,7 @@ export function toProject(row: Row<'Project'>): Project {
     additionalRepos: reposOf(row),
     groupId: row.groupId,
     description: row.description,
+    photoUrl: args.photoUrl,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

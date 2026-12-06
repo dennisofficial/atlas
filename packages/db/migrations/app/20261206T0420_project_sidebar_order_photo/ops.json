@@ -1,0 +1,181 @@
+[
+  {
+    "id": "column.public.Project.photoFile",
+    "label": "Add column \"photoFile\" to \"Project\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "photoFile",
+        "table": "Project"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"photoFile\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "photoFile"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"photoFile\"",
+        "sql": "ALTER TABLE \"public\".\"Project\" ADD COLUMN \"photoFile\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"photoFile\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "photoFile"
+        ]
+      },
+      {
+        "description": "verify column \"photoFile\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "photoFile",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Project.sidebarPosition",
+    "label": "Add column \"sidebarPosition\" to \"Project\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sidebarPosition",
+        "table": "Project"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sidebarPosition\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "sidebarPosition"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sidebarPosition\"",
+        "sql": "ALTER TABLE \"public\".\"Project\" ADD COLUMN \"sidebarPosition\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sidebarPosition\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "sidebarPosition"
+        ]
+      },
+      {
+        "description": "verify column \"sidebarPosition\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "sidebarPosition",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"sidebarPosition\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Project",
+          "sidebarPosition",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.project-sidebar-position-backfill",
+    "label": "Number each owner's projects by creation time, oldest first",
+    "operationClass": "data",
+    "target": {
+      "id": "table.Project",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Project"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Set sidebarPosition to the row number of the project within its owner",
+        "sql": "\nUPDATE \"public\".\"Project\" AS p\nSET \"sidebarPosition\" = ranked.position\nFROM (\n  SELECT id, (row_number() OVER (PARTITION BY \"ownerUserId\" ORDER BY \"createdAt\" ASC, id ASC) - 1)::int4 AS position\n  FROM \"public\".\"Project\"\n) AS ranked\nWHERE p.id = ranked.id;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "index.Project.Project_ownerUserId_sidebarPosition_idx_0cf824ec",
+    "label": "Create index \"Project_ownerUserId_sidebarPosition_idx_0cf824ec\" on \"Project\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Project_ownerUserId_sidebarPosition_idx_0cf824ec",
+        "table": "Project"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Project_ownerUserId_sidebarPosition_idx_0cf824ec\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Project_ownerUserId_sidebarPosition_idx_0cf824ec\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Project_ownerUserId_sidebarPosition_idx_0cf824ec\"",
+        "sql": "CREATE INDEX \"Project_ownerUserId_sidebarPosition_idx_0cf824ec\" ON \"public\".\"Project\" (\"ownerUserId\", \"sidebarPosition\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Project_ownerUserId_sidebarPosition_idx_0cf824ec\" exists on \"Project\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Project_ownerUserId_sidebarPosition_idx_0cf824ec\"",
+          "i",
+          "I",
+          "\"public\".\"Project\"",
+          "btree",
+          "[\"ownerUserId\",\"sidebarPosition\"]"
+        ]
+      }
+    ]
+  }
+]

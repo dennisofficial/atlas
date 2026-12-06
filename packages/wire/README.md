@@ -132,6 +132,10 @@ read it.
 A project group sits between the personal and the project scope: a user-owned set of projects whose
 settings, grants, skills and MCP servers apply to each project in it. `projectSchema` carries
 `groupId`, which is null while the project belongs to no group.
+- `projectSchema.photoUrl`: the public URL of the project's square photo, null or absent when it
+  has none. `projectMoveSchema` moves one project before `beforeProjectId`, or to the end with
+  null. `projectPhotoSetSchema` uploads a photo as base64 `data` of at most
+  `MAX_PROJECT_PHOTO_UPLOAD_BYTES` bytes.
 - `projectGroupSchema`, `projectGroupListSchema`: a group with the ids of its projects.
 - `projectGroupSaveSchema`, `projectGroupKeySchema`, `projectGroupAssignSchema`: create or rename by
   `id`, name one by `id`, and move a project into a group, or out of every group with a null

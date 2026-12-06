@@ -41,6 +41,7 @@ export {
   OPERATOR_ANSWERS,
   POD_METRICS_BUS,
   POD_OPS,
+  PROJECT_PHOTOS,
   SESSION_STREAM,
   TERMINAL_DEMAND,
   USAGE,
@@ -73,6 +74,10 @@ export {
   type OperatorAnswerRequest,
 } from './operator-input/answer-service'
 export { McpIconService } from './mcp-icons/mcp-icon-service'
+export {
+  ProjectPhotoService,
+  ProjectPhotoStorageMissingError,
+} from './project-photos/project-photo-service'
 export { BrowserReturnService } from './browser-return/service'
 export { returnCookieOf } from './browser-return/cookie'
 export type {

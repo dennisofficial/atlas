@@ -11,6 +11,7 @@ import { StartupModule } from './host/startup.module'
 import { UsageModule } from './usage/usage.module'
 import { MacLinkModule } from './mac-link/mac-link.module'
 import { McpIconsModule } from './mcp-icons/mcp-icons.module'
+import { ProjectPhotosModule } from './project-photos/project-photos.module'
 
 @Module({})
 export class AgentModule {
@@ -28,6 +29,7 @@ export class AgentModule {
         UsageModule,
         MacLinkModule,
         McpIconsModule,
+        ProjectPhotosModule,
       ],
     }
   }

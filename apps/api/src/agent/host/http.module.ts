@@ -17,6 +17,7 @@ import { HealthController } from '../http/health.controller'
 import { McpIconController } from '../http/mcp-icon.controller'
 import { McpOauthCallbackController } from '../http/mcp-oauth.controller'
 import { OauthClientMetadataController } from '../http/oauth-client-metadata.controller'
+import { ProjectPhotoController } from '../http/project-photo.controller'
 import { CoreModule } from './core.module'
 import { AGENT_HOST_ENV, BROWSER_RETURN, CIPHER, DB, LOG, MCP_OAUTH_CALLBACK } from './tokens'
 
@@ -66,6 +67,7 @@ const browserReturnProvider: Provider = {
     DaemonBundleController,
     McpOauthCallbackController,
     McpIconController,
+    ProjectPhotoController,
     OauthClientMetadataController,
     BrowserReturnController,
   ],
