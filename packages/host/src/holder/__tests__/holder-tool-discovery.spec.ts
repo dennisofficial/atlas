@@ -4,6 +4,7 @@ import { ScriptedModel, type ScriptedModelStep } from '@dltech/atlas-agent/testi
 import {
   activeDeclarationsOf,
   DEFERRED_TOOLS_SOURCE,
+  EPinnedSlot,
   EToolEffect,
   foldHostState,
   initialHostState,
@@ -183,16 +184,20 @@ describe('the main runner of a session without plugins', () => {
     expect(other.calls).toEqual([])
   })
 
-  it('keeps the deferred catalogue block identical across the discovery step', async () => {
+  it('pins the deferred catalogue for the whole turn and records it once', async () => {
     const probe = new DeferredProbe(BASE_PROBE)
     const other = new DeferredProbe(OTHER_PROBE)
-    const { model } = await runSearchThenUse({ probe, other, withHostHooks: true })
+    const { model, events } = await runSearchThenUse({ probe, other, withHostHooks: true })
 
     const before = catalogueOf(model.requests[0])
     const after = catalogueOf(model.requests[1])
     expect(before).toContain(BASE_PROBE)
     expect(before).toContain(OTHER_PROBE)
     expect(after).toBe(before)
+    const recorded = events.filter(
+      (event) => event.type === 'context-loaded' && event.slot === EPinnedSlot.DeferredTools,
+    )
+    expect(recorded).toHaveLength(1)
   })
 
   it('re-offers the discovered tool from the record alone, as a cold host would', async () => {

@@ -11,7 +11,7 @@ export const instructionsPodOf = (options: InstructionsPodOptions): PodSlot => (
   ...EMPTY_POD,
   resources: [instructionsResource(options)],
   hooks: (ctx) => ({
-    beforeStep: [instructionsBlocks({ ctx, options })],
+    beforeTurn: [instructionsBlocks({ ctx, options })],
     afterTool: [instructionsTouch({ ctx, options })],
   }),
 })

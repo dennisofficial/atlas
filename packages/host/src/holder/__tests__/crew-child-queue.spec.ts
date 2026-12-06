@@ -215,6 +215,7 @@ describe('a message that lands while the child is mid-step', () => {
     expect(userSaidTexts(childEvents)).toEqual([CHILD_BRIEF, STEER])
     expect(childEvents.map((event) => event.type)).toEqual([
       'input-posted',
+      'context-loaded',
       'user-said',
       'input-posted',
       'assistant-said',
@@ -264,6 +265,7 @@ describe('the first prompt of a child', () => {
     const childEvents = await eventsIn(rig, childId)
     expect(childEvents.map((event) => event.type)).toEqual([
       'input-posted',
+      'context-loaded',
       'user-said',
       'assistant-said',
     ])

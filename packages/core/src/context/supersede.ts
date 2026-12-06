@@ -32,7 +32,7 @@ const isModelStep = (event: Event): boolean =>
 
 const chainOf = (event: ContextLoaded): string => JSON.stringify([event.slot, event.key])
 
-const isRetirement = (event: ContextLoaded): boolean => event.content.trim() === ''
+const isRetirement = (event: { content: string }): boolean => event.content.trim() === ''
 
 export function contextRenderingsOf(
   events: readonly Event[],
@@ -76,6 +76,17 @@ export function carriedContextIds(events: readonly Event[]): ReadonlySet<string>
   )
 }
 
+export function contextCarriedAcrossRotation(events: readonly Event[]): readonly EventDraft[] {
+  return currentContextEvents(events)
+    .filter((event) => !isRetirement(event))
+    .map((event) => ({
+      type: 'context-loaded' as const,
+      slot: event.slot,
+      key: event.key,
+      content: event.content,
+    }))
+}
+
 export function withoutRepeatedContext(args: {
   events: readonly Event[]
   drafts: readonly EventDraft[]
@@ -96,6 +107,7 @@ export function withoutRepeatedContext(args: {
     const byKey = recorded.get(draft.slot) ?? new Map<string, string>()
     recorded.set(draft.slot, byKey)
     if (byKey.get(draft.key) === draft.content) continue
+    if (isRetirement(draft) && !byKey.has(draft.key)) continue
     byKey.set(draft.key, draft.content)
     kept.push(draft)
   }

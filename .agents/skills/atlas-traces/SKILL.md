@@ -179,9 +179,11 @@ Durations are nanoseconds (`duration_nano`). The `*_ms` fields are milliseconds.
 The `size.*` keys split the request:
 
 - `size.system.<source>` splits the system prompt by producer: `system-prompt`, `instructions`,
-  `memory-index`, `skills-listing`, `deferred-tools`.
+  `memory-index`, `skills-listing`, `repo-agents`, `deferred-tools`, `environment`. Every source
+  but `system-prompt` is pinned at the thread's opening (and again after a compaction or
+  rotation); a later version reaches the model as a context message instead.
 - `size.system.prompt.<section>` splits the main prompt section by section
-  (`environment.today`, `safety.git-etiquette`, `tools.parallel-calls`, ...).
+  (`safety.git-etiquette`, `tools.parallel-calls`, ...).
 - `size.tools.builtin` and `size.tools.mcp.<server>` split the tool declarations; add `.count`
   for the number of tools.
 - `size.messages` covers the whole thread. `size.messages.context.<source>` splits the envelope

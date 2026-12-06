@@ -1,6 +1,7 @@
 import type { CommandHandler, CommandResult } from '@dltech/atlas-commands'
 import {
   EModelPurpose,
+  contextCarriedAcrossRotation,
   latestRotationOf,
   transcriptOfRange,
   type Event,
@@ -23,13 +24,14 @@ export const REFUSAL_ROTATE_UNCHANGED = 'This thread has nothing since the last 
 
 export const ROTATE_TIMEOUT_MS = 120_000
 
-const BOUNDARY_MARKERS: ReadonlySet<Event['type']> = new Set<Event['type']>([
+const NOT_WORK: ReadonlySet<Event['type']> = new Set<Event['type']>([
   'rotated',
   'history-compacted',
+  'context-loaded',
 ])
 
 const hasWorkSince = (args: { events: readonly Event[]; seq: number }): boolean =>
-  args.events.some((event) => event.seq > args.seq && !BOUNDARY_MARKERS.has(event.type))
+  args.events.some((event) => event.seq > args.seq && !NOT_WORK.has(event.type))
 
 const handoffFrom = async ({
   model,
@@ -113,6 +115,7 @@ export async function rotateNow(args: {
       ...(args.auto === undefined ? {} : { auto: args.auto }),
       ...(args.inboxId === undefined ? {} : { inboxId: args.inboxId }),
     },
+    ...contextCarriedAcrossRotation(events),
   ])
   args.log?.(`rotated from seq ${fromSeq} through ${head.seq}`)
   return { kind: 'done' }

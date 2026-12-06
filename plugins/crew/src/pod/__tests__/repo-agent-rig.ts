@@ -2,7 +2,13 @@ import { hostViewsOf } from '@dltech/atlas-plugin-sdk'
 import { podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { basename, dirname } from 'node:path'
 
-import { EAgentStatus, toThreadId, type Assembled, type RecordEvent } from '@dltech/atlas-core'
+import {
+  EAgentStatus,
+  EPinnedSlot,
+  toThreadId,
+  type Assembled,
+  type RecordEvent,
+} from '@dltech/atlas-core'
 import {
   type PluginPodContext,
   type PodCrew,
@@ -217,6 +223,15 @@ const mainThreadPrompt = (): Assembled => ({
   messages: [],
 })
 
+const listingOf = (events: readonly RecordEvent[]): string => {
+  for (const event of [...events].reverse()) {
+    if (event.type === 'context-loaded' && event.slot === EPinnedSlot.RepoAgents) {
+      return event.content
+    }
+  }
+  return ''
+}
+
 export const turn = async (args: {
   ctx: PluginPodContext
   projectDirectory?: string
@@ -224,14 +239,22 @@ export const turn = async (args: {
   refresh?: boolean
 }): Promise<readonly string[]> => {
   const hooks = crewPod.hooks?.(args.ctx)
-  for (const hook of hooks?.beforeTurn ?? [])
-    await hook.run({
+  if (args.refresh !== false) await refresh(args)
+  for (const hook of hooks?.beforeTurn ?? []) {
+    const outcome = await hook.run({
       threadId: toThreadId('t1'),
       projectDirectory: args.projectDirectory ?? '/work',
     })
-  if (args.refresh !== false) await refresh(args)
+    const listing = listingOf(args.ctx.events())
+    await args.ctx.append(
+      (outcome.drafts ?? []).filter(
+        (draft) => draft.type !== 'context-loaded' || draft.content !== listing,
+      ),
+    )
+  }
+  const listing = listingOf(args.ctx.events())
   let assembled = args.assembled ?? mainThreadPrompt()
   for (const hook of hooks?.beforeStep ?? [])
     assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
-  return assembled.system.map((block) => block.text)
+  return [...assembled.system.map((block) => block.text), ...(listing === '' ? [] : [listing])]
 }

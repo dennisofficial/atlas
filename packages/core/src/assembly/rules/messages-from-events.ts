@@ -6,6 +6,7 @@ import {
   operatorSaid,
   replyHintOf,
 } from '../../context/envelope'
+import { pinnedContextIds, type PinnedContextSlot } from '../../context/pinned'
 import { contextRenderingsOf } from '../../context/supersede'
 import { EMessageOrigin, saidBy, type AssistantPart } from '../../events/body'
 import { callIdsIn, freshCallId } from '../../events/dedupe-call-ids'
@@ -198,10 +199,12 @@ function walkEvents({
   events,
   placements,
   delivery,
+  pinned,
 }: {
   events: readonly Event[]
   placements: ReadonlyMap<string, UploadPlacement> | undefined
   delivery: DeliveryContext
+  pinned: ReadonlySet<string>
 }): Walk {
   const groups: Group[] = []
   const settlements = new Map<string, SettledCall>()
@@ -264,6 +267,7 @@ function walkEvents({
     }
 
     if (event.type === 'context-loaded') {
+      if (pinned.has(event.id)) continue
       const rendering = contextRenderings.get(event.id)
       if (rendering === undefined) continue
 
@@ -502,12 +506,17 @@ function messagesForGroup({
   return [self, { message: { role: 'tool', content }, origin }]
 }
 
-export function messagesFromEvents(): Rule {
+export function messagesFromEvents({
+  pins = [],
+}: {
+  pins?: readonly PinnedContextSlot[]
+} = {}): Rule {
   return defineRule({
     name: 'messagesFromEvents',
     apply: (input, ctx) => {
       const { groups, settlements } = walkEvents({
         events: ctx.events,
+        pinned: pinnedContextIds({ events: ctx.events, pins }),
         placements: ctx.uploads,
         delivery: {
           capabilities: ctx.imageCapabilities,

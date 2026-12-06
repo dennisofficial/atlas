@@ -1,5 +1,5 @@
-import type { RegisteredHook } from '@dltech/atlas-agent'
-import { EStage, type BeforeStep } from '@dltech/atlas-core'
+import type { RegisteredBeforeTurn } from '@dltech/atlas-agent'
+import { EPinnedKey, EPinnedSlot, EStage } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { repoAgentListingOf } from './listing'
@@ -9,15 +9,22 @@ type Ctx = Pick<PluginPodContext, 'view'>
 
 const ORDER = { stage: EStage.Observe, nudge: 0 }
 
-export const repoAgentListingHook = (args: { ctx: Ctx }): RegisteredHook<BeforeStep> => ({
+export const repoAgentListingHook = (args: { ctx: Ctx }): RegisteredBeforeTurn => ({
   name: 'crew-repo-agent-listing',
   order: ORDER,
   awaited: true,
-  run: async ({ assembled }) => {
+  run: async () => {
     const found = repoAgentTypesOf(args.ctx)
-    if (found === undefined) return assembled
-    const listing = repoAgentListingOf(found)
-    if (listing === '') return assembled
-    return { ...assembled, system: [...assembled.system, { text: listing, source: 'repo-agents' }] }
+    if (found === undefined) return {}
+    return {
+      drafts: [
+        {
+          type: 'context-loaded',
+          slot: EPinnedSlot.RepoAgents,
+          key: EPinnedKey.RepoAgents,
+          content: repoAgentListingOf(found),
+        },
+      ],
+    }
   },
 })

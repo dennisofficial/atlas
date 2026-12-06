@@ -43,7 +43,8 @@ export const skillsPodOf = (options: SkillsPodOptions): PodSlot => ({
   resources: [skillsResource(options)],
   tools: (ctx) => [new SkillTool(ctx, options), new SkillManageTool(ctx, options)],
   hooks: (ctx) => ({
-    beforeStep: [skillsListingHook({ ctx, options }), skillsSuggestionHook({ ctx, options })],
+    beforeTurn: [skillsListingHook({ ctx, options })],
+    beforeStep: [skillsSuggestionHook({ ctx, options })],
   }),
   slash: (ctx) => skillsSlashOf({ ctx, options }),
 })

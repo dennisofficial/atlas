@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { toThreadId, type Assembled, type RecordEvent } from '@dltech/atlas-core'
+import { toThreadId, type RecordEvent } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
 import type { Db } from '@dltech/atlas-db'
 import { SKILL_LISTING_HEADING, skillsPodOf } from '@dltech/atlas-plugin-skills/pod'
@@ -39,13 +39,17 @@ const readAs = async (args: {
     ])
   }
   const hooks = pod.hooks?.(ctx)
-  let assembled: Assembled = { system: [], messages: [] }
-  for (const hook of hooks?.beforeStep ?? [])
-    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
+  const listed: string[] = []
+  for (const hook of hooks?.beforeTurn ?? []) {
+    const outcome = await hook.run({ threadId: toThreadId('t-1'), projectDirectory: '/repo' })
+    for (const draft of outcome.drafts ?? []) {
+      if (draft.type === 'context-loaded') listed.push(draft.content)
+    }
+  }
   const tool = pod.tools?.(ctx).find((candidate) => candidate.name === 'skill')
   if (tool === undefined) throw new Error('the pod offers no skill tool')
   return {
-    listing: assembled.system.map((block) => block.text).join('\n'),
+    listing: listed.join('\n'),
     load: async (name) => {
       const outcome = await tool.invoke({
         input: { name },

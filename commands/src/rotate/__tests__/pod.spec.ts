@@ -172,6 +172,49 @@ describe('rotateHandler', () => {
     expect(appended).toHaveLength(1)
   })
 
+  it('carries the current context blocks right after the rotation, so the new window holds them', async () => {
+    const model = new ScriptedModel([{ text: 'the brief' }])
+    const loaded = (content: string): EventDraft => ({
+      type: 'context-loaded',
+      slot: 'memory-index',
+      key: 'index',
+      content,
+    })
+    const { appended, result } = await run({
+      model,
+      visibleEvents: () =>
+        eventsFrom([
+          said('first'),
+          loaded('old index'),
+          replied('one'),
+          loaded('new index'),
+          { type: 'context-loaded', slot: 'access', key: 'current', content: '' },
+        ]),
+    })
+    expect(result).toEqual({ kind: 'done' })
+    expect(appended).toEqual([
+      { type: 'rotated', handoff: 'the brief', inboxId: 7 },
+      { type: 'context-loaded', slot: 'memory-index', key: 'index', content: 'new index' },
+    ])
+  })
+
+  it('refuses a second rotation when only the carried context blocks follow the first', async () => {
+    const model = new ScriptedModel([{ text: 'x' }])
+    const { appended, result } = await run({
+      model,
+      visibleEvents: () =>
+        eventsFrom([
+          said('first'),
+          replied('one'),
+          rotated('the brief'),
+          { type: 'context-loaded', slot: 'memory-index', key: 'index', content: 'the index' },
+        ]),
+    })
+    expect(result).toEqual({ kind: 'refused', reason: REFUSAL_ROTATE_UNCHANGED })
+    expect(appended).toEqual([])
+    expect(model.requests).toHaveLength(0)
+  })
+
   it('refuses a thread without a message', async () => {
     const model = new ScriptedModel([{ text: 'x' }])
     const { appended, result } = await run({

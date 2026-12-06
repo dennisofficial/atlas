@@ -39,6 +39,7 @@ describe('defaultRules', () => {
     expect(assembled.messages.map((entry) => entry.origin.seq)).toEqual([1, 1, 2, 3])
     expect(trace.map((step) => step.name)).toEqual([
       'systemPrompt',
+      'pinnedSystemContext',
       'messagesFromEvents',
       'rotatedHandoff',
       'agentEndingsBlock',
@@ -120,6 +121,7 @@ describe('defaultPipeline', () => {
 
     expect(trace.map((step) => step.name)).toEqual([
       'systemPrompt',
+      'pinnedSystemContext',
       'messagesFromEvents',
       'rotatedHandoff',
       'agentEndingsBlock',
