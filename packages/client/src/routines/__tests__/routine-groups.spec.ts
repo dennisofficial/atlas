@@ -1,21 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
 import type { Routine } from '@dltech/atlas-protocol'
-import type { Project } from '@dltech/atlas-wire/web'
 
 import { routineGroupsOf } from '../routine-groups'
 
-const project = (id: string, name: string): Project => ({
-  id,
-  name,
-  repo: null,
-  baseBranch: null,
-  additionalRepos: [],
-  groupId: null,
-  description: '',
-  createdAt: '2026-11-01T00:00:00Z',
-  updatedAt: '2026-11-01T00:00:00Z',
-})
+const project = (id: string, name: string): { id: string; name: string } => ({ id, name })
 
 const routine = (routineId: string, projectId: string): Routine => ({
   routineId,

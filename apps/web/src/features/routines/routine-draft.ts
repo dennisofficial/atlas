@@ -1,3 +1,4 @@
+import { cronOf, scheduleSummaryOf } from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
 import { parseScheduleText } from '@dltech/atlas-schedule'
 
@@ -7,7 +8,6 @@ import {
   type ModelSelection,
 } from '@/features/threads/data/model-selection'
 
-import { cronOf, scheduleSummaryOf } from './routine-schedule'
 import { cronOfFields, DEFAULT_SCHEDULE_FIELDS } from './routine-schedule-fields'
 
 export interface RoutineDraft {

@@ -1,5 +1,4 @@
 import type { Routine } from '@dltech/atlas-protocol'
-import type { Project } from '@dltech/atlas-wire/web'
 
 export interface RoutineGroup {
   key: string
@@ -9,7 +8,7 @@ export interface RoutineGroup {
 
 export const routineGroupsOf = (args: {
   routines: readonly Routine[]
-  projects: readonly Project[]
+  projects: readonly { id: string; name: string }[]
 }): readonly RoutineGroup[] => {
   const names = new Map(args.projects.map((project) => [project.id, project.name]))
   const order = [

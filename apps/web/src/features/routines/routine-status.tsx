@@ -1,6 +1,5 @@
+import { ERoutineState } from '@dltech/atlas-client/routines'
 import { cn } from '@dltech/atlas-ui/lib/utils'
-
-import { ERoutineState } from './routine-state'
 
 const TONES: Record<ERoutineState, { dot: string; word: string; label: string }> = {
   [ERoutineState.Working]: {
