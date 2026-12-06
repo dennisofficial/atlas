@@ -64,7 +64,7 @@ import { agentHostPrompt } from './prompt'
 import { accessHook } from './access-hook'
 import type { ProjectFileOutcome } from './project-files'
 import { watchWorkspaceRepos } from './git-watch'
-import { AdvisorTool, type AdvisorModel } from '../agent-tools/advisor-tool'
+import { ADVISOR_TOOL_NAME, AdvisorTool, type AdvisorModel } from '../agent-tools/advisor-tool'
 import { RotateContextTool } from '../agent-tools/rotate-context-tool'
 import { TaskWriteTool } from '../agent-tools/task-write'
 import { configToolsOf } from './config-tools'
@@ -453,7 +453,7 @@ export const createSessionRuntimeFactory = (
         prompt: agentHostPrompt({ ...promptArgs, groups: SUB_AGENT_PROMPT_GROUPS }),
         launchDirectory,
       }),
-      childDeny: [PLAN_TOOL_NAME],
+      childDeny: [PLAN_TOOL_NAME, ADVISOR_TOOL_NAME],
       uploads: new SandboxSaidUploads({
         userId: config.userId,
         home: args.sandboxHome ?? SANDBOX_HOME_PATH,

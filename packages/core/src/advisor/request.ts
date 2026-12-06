@@ -3,6 +3,7 @@ import { UNSETTLED_CALL } from '../assembly/rules/messages-from-events'
 import type { EventRef } from '../events/envelope'
 import { toEventId } from '../events/ids'
 import type { ReasoningPart, TextPart, ToolCallPart, ToolResultPart } from '../message/parts'
+import { withoutCacheBreakpoints } from './uncached'
 
 export const ADVISOR_INSTRUCTION =
   'You are the advisor. The agent working in this conversation paused to ask you the question below. You see everything it has seen. You cannot call tools. Your reply goes back to the agent as a tool result. Answer the question directly. Point out mistakes, missed evidence and risks in the current approach. Disagree when the evidence supports it. Say what you would do next and why. Be concise and do not repeat the transcript.'
@@ -101,8 +102,8 @@ export function advisorRequestOf(args: {
   const messages = args.assembled.messages
     .map((entry) => trimmedEntry({ entry, answered, keepReasoning: args.keepReasoning }))
     .filter((entry): entry is AssembledMessage => entry !== undefined)
-  return {
+  return withoutCacheBreakpoints({
     ...args.assembled,
     messages: [...messages, questioned({ messages, question: args.question })],
-  }
+  })
 }
