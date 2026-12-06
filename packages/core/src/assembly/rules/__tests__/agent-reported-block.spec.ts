@@ -34,12 +34,13 @@ describe('handing an agent report to the parent', () => {
     expect(block).toContain('has not ended')
   })
 
-  it('names the id to answer', () => {
+  it('names the id to answer, and asks for no acknowledgement', () => {
     const block = agentReportedBlock(reported())
 
     expect(block).toContain(
-      'Reply by sending a message to brn_child if it needs something from you.',
+      'Reply by sending a message to brn_child only if it needs something from you.',
     )
+    expect(block).toContain('Do not reply to acknowledge or thank it')
   })
 
   it('names no tool, so a reader that lacks send_message is never told to call it', () => {
@@ -75,7 +76,7 @@ describe('a report from a v2 teammate session', () => {
     const block = agentReportedBlock(reported({ senderSessionId: session }))
 
     expect(block).toContain(
-      `Reply by sending a message to ${session} if it needs something from you.`,
+      `Reply by sending a message to ${session} only if it needs something from you.`,
     )
   })
 })

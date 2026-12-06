@@ -1,6 +1,6 @@
 import { isTeammateType } from '../../agents/kind'
 import { agentLabel } from '../../agents/label'
-import { systemNotice } from '../../context/envelope'
+import { replyLineOf, systemNotice } from '../../context/envelope'
 import type { EventOfType } from '../../events/envelope'
 
 const NOT_YOUR_HISTORY =
@@ -21,7 +21,7 @@ const headlineOf = (event: EventOfType<'agent-reported'>): string => {
 }
 
 const adviceOf = (event: EventOfType<'agent-reported'>): string =>
-  `${STILL_RUNNING_LEAD} Reply by sending a message to ${senderOf(event)} if it needs something from you.`
+  `${STILL_RUNNING_LEAD} ${replyLineOf(senderOf(event))}`
 
 export function agentReportedBlock(event: EventOfType<'agent-reported'>): string {
   return systemNotice({

@@ -26,8 +26,10 @@ export class PeerSessionsFragment extends PromptFragment {
       '',
       `The session ${spawner.sessionId}${title} created this one. It is the origin of this session,`,
       'not its owner. Report the outcome to the operator in your own thread. Message it with',
-      '`send_message` to "parent" only when the brief asks for a reply or you need something from it.',
-      'Then carry the whole outcome, none of your steps: none of them are in its history. Never',
+      '`send_message` to "parent" only when the brief asks for a report, when you are blocked on it,',
+      'or when it asked you a question. Send no acknowledgement, thanks or progress update: each',
+      'message wakes it and costs it a turn. Write the outcome in a few lines, none of your steps,',
+      'because none of them are in its history. Link the pull request for the detail. Never',
       'message it after it is archived.',
     ]
   }
