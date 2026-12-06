@@ -28,7 +28,8 @@ const description = [
   '`files` names files of this sandbox to send with it, text or binary such as screenshots.',
   'Their bytes are stored before the message is delivered, so the receiver keeps them after this sandbox is archived or removed.',
   'The message wakes the receiver.',
-  'Use it while you work.',
+  'Send one only when the receiver must act on it or asked for it.',
+  'Send no acknowledgement, thanks or progress update: each one costs the receiver a turn.',
   "A sub-agent's final answer reaches its parent on its own when it ends, so do not also send it.",
   'It cannot reach the operator: answer the operator in your turn.',
 ].join(' ')

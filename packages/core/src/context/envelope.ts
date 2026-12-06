@@ -127,6 +127,9 @@ export function agentSaid(args: { from: string; text: string }): string {
   return envelopeOf({ lane: ELane.Agent, source: args.from, body: args.text })
 }
 
+export const replyLineOf = (sender: string): string =>
+  `Reply by sending a message to ${sender} only if it needs something from you. Do not reply to acknowledge or thank it: every message wakes the receiver.`
+
 export function replyHintOf(args: {
   from: EMessageOrigin
   sender: string | undefined
@@ -134,7 +137,7 @@ export function replyHintOf(args: {
 }): string {
   return args.from !== EMessageOrigin.PeerAgent || args.sender === undefined
     ? args.said
-    : `${args.said}\n\nReply by sending a message to ${args.sender} if it needs something from you.`
+    : `${args.said}\n\n${replyLineOf(args.sender)}`
 }
 
 export type LaneName = { phrase: string; heading: string }
