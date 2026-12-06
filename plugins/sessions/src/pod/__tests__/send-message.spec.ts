@@ -286,9 +286,9 @@ describe('send_message', () => {
     const tool = sessionsPod.tools?.(ctx).find((candidate) => candidate.name === 'send_message')
 
     expect((tool as { deferred?: true } | undefined)?.deferred).toBeUndefined()
-    expect(tool?.description).toContain('The message wakes the receiver.')
+    expect(tool?.description).toContain('A message wakes the receiver')
     expect(tool?.description).toContain('"parent"')
-    expect(tool?.description).toContain('It cannot reach the operator')
+    expect(tool?.description).toContain('this tool reaches agents and sessions only')
     expect(tool?.description).toContain('`files` names files of this sandbox to send with it')
     expect(tool?.description).toContain('the receiver keeps them after this sandbox is archived')
   })
