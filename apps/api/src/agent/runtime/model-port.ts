@@ -7,6 +7,7 @@ import {
   type ModelPort,
 } from '@dltech/atlas-core'
 import type { RoleModelChoice, RoleModelRequest } from '@dltech/atlas-host'
+import { TracedModel } from '@dltech/atlas-agent'
 import { logFieldsOf, type LogPort, type TracePort } from '@dltech/atlas-observability'
 import { generatedCatalogue } from '@dltech/atlas-models'
 
@@ -98,6 +99,11 @@ const readTimeoutLogOf = (
           message: `kept the current model after the config read passed ${timeoutMs} ms`,
         })
 
+const tracedBy =
+  (trace: TracePort | undefined) =>
+  (inner: ModelPort): ModelPort =>
+    trace === undefined ? inner : new TracedModel({ inner, trace })
+
 export const liveSessionModelsOf = (
   args: PortDeps & {
     initial: ModelSource
@@ -113,16 +119,19 @@ export const liveSessionModelsOf = (
   const onReadFailure = readFailureLogOf(args.log)
   const onReadTimeout = readTimeoutLogOf(args.log)
   const rotate = accountRotationFor({ userId: args.userId, log: args.log })
+  const traced = tracedBy(args.trace)
   const liveFor = (pick: (source: ModelSource) => ResolvedRoleModel): ModelPort =>
-    new LiveModelPort({
-      initial: pick(latest),
-      read: async () => pick(await refreshed()),
-      build: (resolved) => modelPortOf({ ...args, resolved }),
-      rotate,
-      ...(onReadFailure === undefined ? {} : { onReadFailure }),
-      ...(onReadTimeout === undefined ? {} : { onReadTimeout }),
-      ...(args.trace === undefined ? {} : { trace: args.trace }),
-    })
+    traced(
+      new LiveModelPort({
+        initial: pick(latest),
+        read: async () => pick(await refreshed()),
+        build: (resolved) => modelPortOf({ ...args, resolved }),
+        rotate,
+        ...(onReadFailure === undefined ? {} : { onReadFailure }),
+        ...(onReadTimeout === undefined ? {} : { onReadTimeout }),
+        ...(args.trace === undefined ? {} : { trace: args.trace }),
+      }),
+    )
   return {
     main: liveFor((source) => source.main),
     modelChoice: () => latest.main.choice,
@@ -157,7 +166,7 @@ export const sessionModelsOf = (args: {
     })
   }
   return fixedSessionModelsOf({
-    port: () => override({ sessionId: args.sessionId }),
+    port: () => tracedBy(args.trace)(override({ sessionId: args.sessionId })),
     source: args.initial,
   })
 }

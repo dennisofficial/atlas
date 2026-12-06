@@ -8,7 +8,7 @@ import {
   SUB_AGENT_PROMPT_GROUPS,
   type ModelPort,
 } from '@dltech/atlas-core'
-import { InMemoryToolRegistry } from '@dltech/atlas-agent'
+import { InMemoryToolRegistry, TracedClassifier } from '@dltech/atlas-agent'
 import { classifierOf, classifierStatusOf } from '@dltech/atlas-classifier'
 import {
   DaemonAgentFileSystemPort,
@@ -65,7 +65,8 @@ import { agentHostPrompt } from './prompt'
 import { accessHook } from './access-hook'
 import type { ProjectFileOutcome } from './project-files'
 import { watchWorkspaceRepos } from './git-watch'
-import { AdvisorTool, type AdvisorModel } from '../agent-tools/advisor-tool'
+import { ADVISOR_TOOL_NAME, AdvisorTool, type AdvisorModel } from '../agent-tools/advisor-tool'
+import { RotateContextTool } from '../agent-tools/rotate-context-tool'
 import { TaskWriteTool } from '../agent-tools/task-write'
 import { configToolsOf } from './config-tools'
 import { daemonToolsOf } from './tools'
@@ -353,6 +354,7 @@ export const createSessionRuntimeFactory = (
     const tools = [
       ...daemonToolList,
       new TaskWriteTool(),
+      new RotateContextTool(),
       ...configTools,
       new AdvisorTool({ models: { main: () => models.main, advisor: advisorModel } }),
     ]
@@ -388,8 +390,12 @@ export const createSessionRuntimeFactory = (
       throw error
     }
 
-    const classifier = classifierOf(config.classifier)
     const classifierStatus = classifierStatusOf(config.classifier)
+    const classifier = new TracedClassifier({
+      inner: classifierOf(config.classifier),
+      trace,
+      status: classifierStatus,
+    })
 
     const keepAlive = startKeepAlive({
       sandbox: provider,
@@ -451,7 +457,7 @@ export const createSessionRuntimeFactory = (
         prompt: agentHostPrompt({ ...promptArgs, groups: SUB_AGENT_PROMPT_GROUPS }),
         launchDirectory,
       }),
-      childDeny: [PLAN_TOOL_NAME],
+      childDeny: [PLAN_TOOL_NAME, ADVISOR_TOOL_NAME],
       uploads: new SandboxSaidUploads({
         userId: config.userId,
         home: args.sandboxHome ?? SANDBOX_HOME_PATH,

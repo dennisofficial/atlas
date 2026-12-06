@@ -114,6 +114,7 @@ const holderProvider: Provider = {
         db,
         cipher: new SecretCipher(env.secretsEncryptionKey),
         tokens,
+        traceFor,
       }),
       github,
       signingKey,

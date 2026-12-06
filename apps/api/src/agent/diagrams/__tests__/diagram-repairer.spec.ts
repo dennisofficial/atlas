@@ -1,4 +1,6 @@
-import { EDiagramRepair } from '@dltech/atlas-core'
+import { EDiagramRepair, EModelPurpose } from '@dltech/atlas-core'
+import { ESpan } from '@dltech/atlas-observability'
+import { RecordingTracer } from '@dltech/atlas-observability/testing'
 import { ControlPlane } from '@dltech/atlas-control'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
@@ -85,5 +87,26 @@ describe('diagramRepairerOf', () => {
     const repair = diagramRepairerOf({ db, cipher })
 
     expect(repair({ sessionId, source: SOURCE, error: ERROR })).rejects.toThrow()
+  })
+
+  it('traces the repair call with its purpose, model, session and usage', async () => {
+    const { db, sessionId } = await seedSessionModel({
+      modelRef: 'anthropic/claude-opus-4-1',
+    })
+    recordFetch(answerWith('graph TD\n  A["one; two"] --> B[done]'))
+    const tracer = new RecordingTracer()
+    const repair = diagramRepairerOf({ db, cipher, traceFor: () => tracer })
+
+    await repair({ sessionId, source: SOURCE, error: ERROR })
+
+    const spans = tracer.named(ESpan.ModelCall)
+    expect(spans).toHaveLength(1)
+    expect(spans[0]?.fields).toMatchObject({
+      purpose: EModelPurpose.DiagramRepair,
+      model: 'claude-opus-4-1',
+      sessionId,
+      inputTokens: 3,
+      outputTokens: 4,
+    })
   })
 })

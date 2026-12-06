@@ -3,6 +3,7 @@ import {
   advisorRequestOf,
   costOf,
   estimateCostUsd,
+  EModelPurpose,
   EToolChoice,
   EToolEffect,
   NOTHING_BILLED,
@@ -40,6 +41,8 @@ export type AdvisorToolArgs = {
 }
 
 export const ADVISOR_TIMEOUT_MS = 300_000
+
+export const ADVISOR_TOOL_NAME = 'advisor'
 
 const inputSchema = z.strictObject({
   question: z.string().min(1),
@@ -138,7 +141,7 @@ const failedOf = (args: {
 })
 
 export class AdvisorTool extends SchemaTool<typeof inputSchema> {
-  readonly name = 'advisor'
+  readonly name = ADVISOR_TOOL_NAME
   readonly description = description
   readonly effect = EToolEffect.Read
   override readonly isConcurrencySafe = (): boolean => true
@@ -191,6 +194,7 @@ export class AdvisorTool extends SchemaTool<typeof inputSchema> {
         tools: request.tools,
         signal: combined,
         toolChoice: EToolChoice.None,
+        call: { purpose: EModelPurpose.Advisor, threadId },
         onChunk: (chunk) => {
           if (chunk.type === 'text-delta') onOutput?.({ stream: 'stdout', text: chunk.text })
           return chunk

@@ -1,4 +1,5 @@
 import {
+  EModelPurpose,
   EQualityReviewStatus,
   EQualitySkipReason,
   type CallId,
@@ -131,6 +132,7 @@ export async function executeUnit({
         questions: classifierQuestionsOf({ questions: unit.request.questions }),
         signal: inner,
         context: callContextOf({ path, scope, unit }),
+        purpose: EModelPurpose.QualityReview,
       }),
   })
   if (raced.kind === 'deadline') return deadlineFailure({ error: raced.error })

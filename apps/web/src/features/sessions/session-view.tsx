@@ -426,6 +426,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                             boot={boot}
                             queued={{
                               ...queuedTranscript.queued,
+                              onRetry: (clientId) => void composer.handleRetry(clientId),
                               waitLabel: blocking?.copy.queued,
                             }}
                             onLoadOlder={loadOlder}

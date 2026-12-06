@@ -204,7 +204,7 @@ export type EventBody =
       content: string
       triggeredBy?: string | undefined
     }
-  | { type: 'nudge'; text: string; lifetimeSteps: number }
+  | { type: 'nudge'; text: string; lifetimeSteps: number; contextTokens?: number | undefined }
   | { type: 'mcp-sign-in-granted'; server: string }
   | {
       type: 'pod-resize-started'

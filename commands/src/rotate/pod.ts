@@ -1,5 +1,6 @@
 import type { CommandHandler, CommandResult } from '@dltech/atlas-commands'
 import {
+  EModelPurpose,
   latestRotationOf,
   transcriptOfRange,
   type Event,
@@ -8,6 +9,7 @@ import {
   type ModelPort,
   type PluginEventBody,
   type RecordBody,
+  type ThreadId,
 } from '@dltech/atlas-core'
 
 import { ROTATE_INSTRUCTION } from './prompt'
@@ -32,12 +34,14 @@ const hasWorkSince = (args: { events: readonly Event[]; seq: number }): boolean 
 const handoffFrom = async ({
   model,
   origin,
+  threadId,
   transcript,
   instructions,
   signal,
 }: {
   model: ModelPort
   origin: EventRef
+  threadId: ThreadId
   transcript: string
   instructions?: string | undefined
   signal: AbortSignal
@@ -53,6 +57,7 @@ const handoffFrom = async ({
     },
     tools: [],
     signal,
+    call: { purpose: EModelPurpose.RotationBrief, threadId },
   })
   return result.parts
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
@@ -90,6 +95,7 @@ export async function rotateNow(args: {
     handoff = await handoffFrom({
       model: args.model,
       origin: { eventId: head.id, seq: head.seq },
+      threadId: head.threadId,
       transcript,
       instructions: args.instructions,
       signal,

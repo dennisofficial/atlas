@@ -3,7 +3,9 @@ import { dirname, isAbsolute, join } from 'node:path'
 
 import {
   decodeBase64,
+  EAuthProvider,
   EImageDelivery,
+  EModelPurpose,
   EToolEffect,
   imageMediaType,
   imageSize,
@@ -17,7 +19,7 @@ import {
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
-import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
+import { modelCallsOf, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 import { ECallStatus } from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
@@ -143,6 +145,7 @@ export class ImageGenerateTool extends SchemaTool<typeof inputSchema> {
   protected override async run({
     input,
     signal,
+    threadId,
   }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
     const apiKey = await this.ctx.control.gateway.apiKey()
     if (apiKey === undefined) return { ok: false, reason: NO_ACCOUNT }
@@ -157,12 +160,12 @@ export class ImageGenerateTool extends SchemaTool<typeof inputSchema> {
     const sources = await this.sourceImages({ paths: input.images ?? [], signal })
     if (!sources.ok) return { ok: false, reason: sources.reason }
 
-    const generated = await this.generate({
-      apiKey,
+    const request = { apiKey, model, prompt: input.prompt, images: sources.images, signal }
+    const generated = await modelCallsOf(this.ctx).traced({
+      call: { purpose: EModelPurpose.ImageGeneration, threadId },
+      provider: EAuthProvider.Gateway,
       model,
-      prompt: input.prompt,
-      images: sources.images,
-      signal,
+      run: (report) => this.generate({ ...request, report }),
     })
 
     if (!generated.ok) {

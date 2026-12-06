@@ -71,7 +71,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `defaultPipeline({...})`, `defaultRules(...)`, `defaultAnnotators()`: the pipeline Atlas uses.
 - `ERuleFailurePolicy`, `EAssemblyStage`, `AssemblyTrace`: how the pipeline reports a failed rule.
 - `Assembled`, `ProviderPrompt`, `Chunk`: the request a provider gets and the answer it streams back. `requestSizeOf({assembled, tools})` measures it in characters, and `contextBreakdownOf({sizes, inputTokens, outputTokens})` splits the reported tokens by that measure.
-- `advisorRequestOf({assembled, question, keepReasoning})`, `ADVISOR_INSTRUCTION`: the advisor's request built from the main one. The system, the tools and the message order stay identical; an unsettled call and its placeholder result are dropped, reasoning too unless the advisor is the main model, and the instruction plus the question are appended as the last user message.
+- `advisorRequestOf({assembled, question, keepReasoning})`, `ADVISOR_INSTRUCTION`: the advisor's request built from the main one. The system, the tools and the message order stay identical; an unsettled call and its placeholder result are dropped, reasoning too unless the advisor is the main model, and the instruction plus the question are appended as the last user message. Every Anthropic `cacheControl` marker is stripped, so the advisor call writes no prompt cache.
 
 ### Declare a tool
 
@@ -104,6 +104,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `EventLogPort`, `ModelPort`, `ProcessPort`, `FileSystemPort`, `ClockPort`, `ClassifierPort`: the contracts.
 - `EToolChoice` (`auto` or `none`) is the optional `toolChoice` of a `ModelPort.step`. It reaches the provider, so a caller can forbid a tool call for that step.
+- `ModelPort.step` takes an optional `call: ModelCallTag` (`purpose: EModelPurpose`, `threadId?`) that names what the call is for in its trace span, and an optional `onUsage(usage)` that receives usage as soon as the provider reports it, also on a call that fails later. `ClassifierPort.classify` takes an optional `purpose` the same way.
 - `ModelPort.failover?({ failure, tried })` is the optional way a port offers another credential after a failure, and it answers `EFailover.Switched` with the account it left, or `EFailover.None`.
 - `IdPort`, `CredentialPort`, `AccountStorePort`, `SecretsPort`, `NoticePort`, `DecisionPort`, `JudgePort`, `WorkspaceFactsPort`, `QualityReviewPort`, `AgentFileSystemPort`: the other contracts.
 - `PortRegistryEntries`, `RegisteredPort`, `PortBindings`: the registry that a composition must fill.
@@ -147,6 +148,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `compactionDisposition`, `ECompactionDisposition`, `compactionTarget`, `compactionWatermark`: what a compaction keeps, summarises and drops, and the range it covers.
 - `planCompaction({events})`, `autoRotateAfterTurn`, `autoRotateBeforeStep`, `projectedRequestTokens({events, nextRequestChars})`: the plan, and when the budget starts one, at a turn end or before a model step.
+- `reliefDecisionOf({ events, used, window, policy, failures, allowNudge })`, `EReliefDecision`, `EReliefTrigger`: whether a thread holds, gets the context nudge or rotates, and why (a `rotate_context` request, the hard token threshold, or the percent). `reliefPolicyOf({ settings, threadKind })`, `mainThreadKindOf(settings)`, `sessionThreadKindOf({ spawnedBySessionId, nested, routineId })`, `EContextThreadKind`: the thresholds that apply to a thread. `rotateRequestOf(events)`, `ROTATE_CONTEXT_TOOL_NAME`, `rotateContextInputSchema`: the agent's own request to rotate. `contextNudgeSince(events)`, `contextNudgeText({ contextTokens, rotateAtTokens })`: the one context nudge of a window.
 - `transcriptOfRange({ events, fromSeq, throughSeq, proseOnly, payloadLimit })`, `proseLinesOf(events)`: the transcript text of a range of events, one line for each event that reaches the model, or the prose lines alone.
 
 ### Read a derived view and the plan of a thread

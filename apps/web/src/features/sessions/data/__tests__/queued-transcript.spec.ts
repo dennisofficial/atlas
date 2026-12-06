@@ -244,9 +244,10 @@ describe('optimistic rows', () => {
     expect(row?.turn.kind).toBe(ETurnKind.User)
     expect(textOf(row?.turn)).toBe('ship the dimmer')
     expect(row?.withdraw).toEqual({ inboxId: 'client-a', disabled: true })
+    expect(row?.retryClientId).toBeUndefined()
   })
 
-  it('labels a failed staged message Not sent and enables edit and remove', () => {
+  it('labels a failed staged message Not sent and enables edit, remove and retry', () => {
     const [row] = queuedRowsOf({
       pending: { pending: [] },
       events: [],
@@ -255,6 +256,7 @@ describe('optimistic rows', () => {
 
     expect(row?.label).toBe('Not sent')
     expect(row?.withdraw).toEqual({ inboxId: 'client-a', disabled: false })
+    expect(row?.retryClientId).toBe('client-a')
   })
 
   it('builds a landed user item that carries the clientId and the send time', () => {

@@ -3,6 +3,7 @@ import {
   toCallId,
   type Assembled,
   type ChunkFilter,
+  type ModelCallTag,
   type ModelPort,
   type ModelStepResult,
   type ModelTraits,
@@ -22,7 +23,11 @@ export type ScriptedModelStep =
     }
   | { throws: unknown }
 
-export type ModelRequest = { assembled: Assembled; tools: readonly ToolDeclaration[] }
+export type ModelRequest = {
+  assembled: Assembled
+  tools: readonly ToolDeclaration[]
+  call?: ModelCallTag | undefined
+}
 
 const abortIfAborted = (signal: AbortSignal): void => {
   if (signal.aborted) throw signal.reason as unknown
@@ -72,8 +77,8 @@ export class ScriptedModel implements ModelPort {
     return this.contextWindow === undefined ? {} : { contextWindow: this.contextWindow }
   }
 
-  step: ModelPort['step'] = async ({ assembled, tools, signal, onChunk }) => {
-    this.requests.push({ assembled, tools })
+  step: ModelPort['step'] = async ({ assembled, tools, signal, onChunk, call }) => {
+    this.requests.push({ assembled, tools, ...(call === undefined ? {} : { call }) })
     const scripted = this.script[this.cursor]
     this.cursor += 1
     if (scripted === undefined) throw new Error('scripted model ran out of steps')

@@ -47,9 +47,15 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 ### Trace a turn
 
-- `tracedTurnDeps(deps)`: wraps the model, the record, the retry, the intake and the loop watch of
-  a `TurnDeps`, so each call is a span, and it sets its own `firstToken` clock. It returns the deps
-  unchanged when `deps.trace` is absent.
+- `tracedTurnDeps(deps)`: wraps the record, the retry, the intake and the loop watch of a
+  `TurnDeps`, so each call is a span, and feeds its own `firstToken` clock from the model's first
+  chunk. The model's `model.call` span comes from the model port itself (`TracedModel`). It returns
+  the deps unchanged when `deps.trace` is absent.
+- `TracedModel({ inner, trace })`: a `ModelPort` that records each step as one `model.call` span
+  with the `purpose` and `threadId` of the step's `call` tag, the request sizes and hashes, the
+  first-chunk marks and the token usage, including usage the port reported before it failed. The
+  agent host wraps every session model in it.
+- The turn loop tags each step `{ purpose: EModelPurpose.Turn, threadId }`.
 - `traceTurn({ trace, model, record, threadId, entry, queuedAt?, firstToken?, run })`: runs one turn as the
   root `turn` span. `entry` is `ETurnEntry.Start` or `ETurnEntry.Resume`. `queuedAt` is the ISO time that
   starts the `queuedMs` wait on the span, when the log holds no prompt time.
@@ -96,7 +102,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 - `AgentIntake`: `prepare({threadId})` returns the pending drain, and an optional `subscribe`.
 - `composeIntake(sources)`: merge several intake sources into one.
 - `PendingDrain`: the drafts, the wake flag and the optional `acknowledge` and `release` of a drain.
-- `TurnDeps.contextRelief`: the mid-turn relief. `atPercent()` reads the `context.autoRotate` setting, and `relieve({threadId, percent, signal})` rotates the log between two model steps, answering `EReliefOutcome.Rotated` or `EReliefOutcome.Held`. The loop asks it before each model step once the projected request reaches the percent, and goes on from the brief when it rotated.
+- `TurnDeps.contextRelief`: the before-step relief. Before each model step the loop calls `decide({events, projected, window})` (sync; `projected` may be `null`) and gets a core `ReliefChoice`. On anything but `Hold` it calls `relieve({threadId, choice, projected, window, sizes, signal})`, which answers `EReliefOutcome.Rotated`, `Nudged` or `Held`. After `Rotated` or `Nudged` the loop re-assembles the step from the record; after `Held` it runs the step as assembled.
 
 ### Record the spend and the failure
 

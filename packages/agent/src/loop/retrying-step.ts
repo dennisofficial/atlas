@@ -9,6 +9,7 @@ import {
   rotatesOn,
   type Assembled,
   type ChunkFilter,
+  type ModelCallTag,
   type ModelPort,
   type ModelStepResult,
   type NormalizedProviderFailure,
@@ -83,13 +84,7 @@ const messageOf = (error: unknown): string =>
  * initial call — arrives as a throw rather than a result. Both are retried; only a throw is
  * rethrown when the retries run out, so a caller that expected an exception still gets one.
  */
-async function attemptModelStep(args: {
-  model: ModelPort
-  tools: readonly ToolDeclaration[]
-  onChunk: ChunkFilter | undefined
-  assembled: Assembled
-  signal: AbortSignal
-}): Promise<StepAttempt> {
+async function attemptModelStep(args: Parameters<typeof takeModelStep>[0]): Promise<StepAttempt> {
   try {
     const stepped = await takeModelStep(args)
     if (stepped.ok) return { ok: true, result: stepped.result, assembled: args.assembled }
@@ -125,6 +120,7 @@ const asksToGiveUp = (failure: NormalizedProviderFailure, spent: boolean): boole
  */
 export async function takeModelStepWithRetry(args: {
   model: ModelPort
+  call?: ModelCallTag | undefined
   tools: readonly ToolDeclaration[]
   onChunk: ChunkFilter | undefined
   streamer?: StepStreamer | undefined
@@ -199,6 +195,7 @@ export async function takeModelStepWithRetry(args: {
         if (args.pause !== undefined && ended === undefined) throw new HandoffAborted()
         return attemptModelStep({
           model: args.model,
+          call: args.call,
           tools: args.tools,
           onChunk,
           assembled,
