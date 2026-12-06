@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 
 import {
   NULL_SPAN_HANDLE,
+  recordsOutsideTrace,
   spanAttributesOf,
   TracePort,
   type ESpan,
@@ -21,9 +22,10 @@ export class LogTracer extends TracePort {
     super()
   }
 
-  async span<T>({ name, fields, root, run }: SpanRequest<T>): Promise<T> {
+  async span<T>(request: SpanRequest<T>): Promise<T> {
+    const { name, fields, run } = request
     const parent = this.active.getStore()
-    if (root !== true && parent === undefined) return run(NULL_SPAN_HANDLE)
+    if (parent === undefined && !recordsOutsideTrace(request)) return run(NULL_SPAN_HANDLE)
     let current: SpanFields = { ...fields }
     const startedAt = Date.now()
     const startedMark = performance.now()
@@ -42,7 +44,7 @@ export class LogTracer extends TracePort {
         message: SPAN_LOG_MESSAGE,
         data: {
           span: name,
-          parent: root === true ? undefined : parent,
+          parent: request.root === true ? undefined : parent,
           startedAt,
           ms: tenthOf(performance.now() - startedMark),
           ...spanAttributesOf(current),

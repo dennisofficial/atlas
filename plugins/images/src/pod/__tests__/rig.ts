@@ -15,6 +15,7 @@ import {
   EMPTY_WORKTREES,
   UNVERSIONED_SETTINGS,
   type PluginPodContext,
+  type PodModelCalls,
 } from '@dltech/atlas-plugin-sdk'
 import { ECallFailure, ECallStatus, type CallOp, type CallResult } from '@dltech/atlas-protocol'
 
@@ -60,6 +61,7 @@ export const rigOf = (
     apiKey?: string | undefined
     imageModel?: string | undefined
     files?: Map<string, Uint8Array>
+    modelCalls?: PodModelCalls | undefined
   } = {},
 ): Rig => {
   const files = args.files ?? new Map<string, Uint8Array>()
@@ -128,6 +130,7 @@ export const rigOf = (
     onDaemonEvent: () => () => undefined,
     log: () => undefined,
     env: async () => ({ ATLAS_SESSION_DIR: SESSION_DIR }),
+    ...(args.modelCalls === undefined ? {} : { modelCalls: args.modelCalls }),
   }
 
   return { ctx, files, made }

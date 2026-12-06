@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common'
 
+import { AnalyticsModule } from '../../../agent'
 import { CLASSIFIER_FETCH, ClassifierService } from './classifier.service'
 import { ClassifierRouter } from './classifier.router'
 
 @Module({
+  imports: [AnalyticsModule],
   providers: [
     ClassifierService,
     ClassifierRouter,

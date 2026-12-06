@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import {
   ECompactionAnchor,
+  EModelPurpose,
   type Event,
   type EventDraft,
   type ModelPort,
@@ -68,6 +69,8 @@ describe('rotateHandler', () => {
     expect(appended).toEqual([{ type: 'rotated', handoff: 'the brief', inboxId: 7 }])
     expect(model.requests).toHaveLength(1)
     expect(model.requests[0]?.tools).toEqual([])
+    expect(model.requests[0]?.call?.purpose).toBe(EModelPurpose.RotationBrief)
+    expect(model.requests[0]?.call?.threadId).toBeDefined()
   })
 
   it('sends the transcript since the previous boundary', async () => {

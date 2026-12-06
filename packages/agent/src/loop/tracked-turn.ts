@@ -2,6 +2,7 @@ import {
   awaitsReplyOf,
   callIdsIn,
   dedupeCallIds,
+  EModelPurpose,
   EMPTY_STEP_RAW_RETRIES,
   openParkedCallOfState,
   projectDirectoryOfState,
@@ -198,6 +199,7 @@ export async function runTrackedTurn(
     const stepOnce = () =>
       takeModelStepWithRetry({
         model: deps.model,
+        call: { purpose: EModelPurpose.Turn, threadId },
         tools,
         onChunk: deps.onChunk,
         streamer: stream,

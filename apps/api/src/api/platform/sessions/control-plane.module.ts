@@ -3,13 +3,14 @@ import { db } from '@dltech/atlas-db'
 import { githubAppTargetStatesOf } from '@dltech/atlas-github'
 import { ContextContentStore, ControlPlane } from '@dltech/atlas-control'
 import { PostgresControlStore } from '@dltech/atlas-control/postgres'
-import type { ProductAnalytics } from '@dltech/atlas-observability'
+import type { ProductAnalytics, TracePort } from '@dltech/atlas-observability'
 import { eventSchemaOf } from '@dltech/atlas-plugin-sdk'
 import {
   AnalyticsModule,
   JsonLog,
   PRODUCT_ANALYTICS,
   SecretCipher,
+  TRACE_FOR,
   analyticsAppendHook,
   diagramRepairerOf,
   podResizeOnIdleOf,
@@ -121,12 +122,13 @@ export const controlPlaneProvider: Provider = {
     DiagramRepairService,
     {
       provide: DIAGRAM_REPAIRER,
-      useFactory: (env: EnvService) =>
+      useFactory: (env: EnvService, traceFor: (distinctId: string) => TracePort) =>
         diagramRepairerOf({
           db,
           cipher: new SecretCipher(env.get('SECRETS_ENCRYPTION_KEY')),
+          traceFor,
         }),
-      inject: [EnvService],
+      inject: [EnvService, TRACE_FOR],
     },
     DiagramsRouter,
     SessionDraftsService,

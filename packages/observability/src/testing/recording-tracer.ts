@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import {
   errorClassOf,
   NULL_SPAN_HANDLE,
+  recordsOutsideTrace,
   TracePort,
   type ESpan,
   type ESpanMark,
@@ -25,9 +26,10 @@ export class RecordingTracer extends TracePort {
   readonly spans: RecordedSpan[] = []
   private readonly active = new AsyncLocalStorage<RecordedSpan>()
 
-  async span<T>({ name, fields, root, run }: SpanRequest<T>): Promise<T> {
+  async span<T>(request: SpanRequest<T>): Promise<T> {
+    const { name, fields, root, run } = request
     const active = this.active.getStore()
-    if (root !== true && active === undefined) return run(NULL_SPAN_HANDLE)
+    if (active === undefined && !recordsOutsideTrace(request)) return run(NULL_SPAN_HANDLE)
     const span: RecordedSpan = {
       name,
       fields: { ...fields },

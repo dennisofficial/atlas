@@ -25,6 +25,7 @@ import { fireLive } from './ports'
 import { pluginCallOf } from './plugin-call'
 import { hostHooksOf, pluginHooksOf, podReadyOf, resourceSyncOf } from './plugin-hooks'
 import { podControlOf } from './pod-control'
+import { podModelCallsOf } from './pod-model-calls'
 import { podResourcesOf } from './plugin-resources'
 import { pluginRuntimeOf } from './plugin-runtime'
 import { watchDaemonReady } from './plugin-ready'
@@ -128,6 +129,7 @@ export const pluginPodContextOf = (args: {
       status: () => runtime.classifierStatus,
       classify: (args) => runtime.classifier.classify(args),
     },
+    modelCalls: podModelCallsOf(runtime.trace),
     analytics: analyticsOf({
       analytics: runtime.analytics,
       sessionId: deps.sessionId,

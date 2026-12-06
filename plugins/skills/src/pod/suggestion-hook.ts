@@ -1,6 +1,7 @@
 import type { RegisteredHook } from '@dltech/atlas-agent'
 import {
   contextBlock,
+  EModelPurpose,
   EStage,
   type Assembled,
   type BeforeStep,
@@ -61,6 +62,7 @@ const draftOf = async (args: {
     state: ask.state,
     questions: ask.questions,
     signal: AbortSignal.any([args.signal, AbortSignal.timeout(SKILL_SUGGEST_DEADLINE_MS)]),
+    purpose: EModelPurpose.SkillSuggest,
   })
   if (!outcome.ok) {
     ctx.log(`skill suggestion skipped: ${outcome.fault}: ${outcome.detail}`)

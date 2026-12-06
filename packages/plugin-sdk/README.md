@@ -106,6 +106,13 @@ read `ctx.events()` after it resolved. `ctx.events()` throws `LogNotHydratedErro
 sandbox paths the host uploads before delivery so the receiver keeps them after the sender is gone.
 `ctx.control` is a `PodControl`: `exposePort({port})`, `settingsVersions()`, `memory`,
 `gateway` (`apiKey()`, `imageModel()`), `mcp`, `routines`, `artifacts`, `subscriptions`.
+`ctx.classifier.classify` takes an optional `purpose` (`EModelPurpose`) that tags the host's
+`model.call` span.
+
+`ctx.modelCalls` is the optional `PodModelCalls` port for a model call the plugin makes itself.
+`traced({call, provider, model, run})` runs `run(report)` inside one `model.call` span with
+`call.purpose` and `call.threadId`; `run` passes the token usage to `report`. Read it through
+`modelCallsOf(ctx)`, which falls back to `EMPTY_MODEL_CALLS` (runs `run` and records nothing).
 
 `ctx.subAgent` is present only for a sub-agent: `agentId` identifies it, and `appendToParent(drafts)` records bookkeeping on the main thread without a notice.
 

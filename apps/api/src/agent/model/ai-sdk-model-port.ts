@@ -1,5 +1,5 @@
 import { ModelStreamError, StreamStallError } from '@dltech/atlas-agent'
-import { getErrorMessage, type LanguageModelV4 } from '@ai-sdk/provider'
+import { getErrorMessage } from '@ai-sdk/provider'
 import { InvalidResponseDataError, stepCountIs, streamText, type LanguageModel } from 'ai'
 
 import {
@@ -14,6 +14,7 @@ import {
   type ModelCard,
   type ModelStepResult,
   type ModelTraits,
+  type ModelUsage,
   type ProviderIdentity,
   type ProviderPrompt,
   type ToolDeclaration,
@@ -23,9 +24,11 @@ import type { LogPort } from '@dltech/atlas-observability'
 
 import { createPartAccumulator } from './accumulator'
 import { toCoreChunk } from './chunk-conversion'
+import { startedUsageOf } from './started-usage'
 import { withDiscoveredTools } from './dynamic-tools'
 import { reportsFastSpeed } from './fast-speed'
-import { requireFinish, StreamEndedWithoutFinish } from './stream-ended-without-finish'
+import { StreamEndedWithoutFinish } from './stream-ended-without-finish'
+import { isV4Model, withResponseDeadline } from './response-deadline'
 import { toInstructions } from './instructions'
 import { providerIdentityOf } from './provider-identity'
 import { mediaHashesOf, type MediaSource } from '../media/media-urls'
@@ -54,49 +57,6 @@ export const DEFAULT_STREAM_TIMEOUT: StreamTimeout = {
   chunkMs: 120_000,
 }
 
-const proxyDoStream = (
-  model: LanguageModelV4,
-  doStream: (options: DoStreamOptions) => ReturnType<LanguageModelV4['doStream']>,
-): LanguageModelV4 =>
-  new Proxy(model, {
-    get: (target, property, receiver) =>
-      property === 'doStream' ? doStream : Reflect.get(target, property, receiver),
-  })
-
-type DoStreamOptions = Parameters<LanguageModelV4['doStream']>[0]
-
-const isV4Model = (model: LanguageModel): model is LanguageModelV4 =>
-  typeof model === 'object' && model.specificationVersion === 'v4'
-
-function withResponseDeadline(args: { model: LanguageModelV4; ttfbMs: number }): LanguageModelV4 {
-  const doStream = (options: DoStreamOptions) => {
-    const deadline = new AbortController()
-    const followCaller = () => deadline.abort(options.abortSignal?.reason)
-    options.abortSignal?.addEventListener('abort', followCaller, { once: true })
-
-    const timer = setTimeout(
-      () => deadline.abort(new StreamStallError('the provider did not answer the request in time')),
-      args.ttfbMs,
-    )
-
-    const answered = args.model.doStream({ ...options, abortSignal: deadline.signal })
-    const unanswered = new Promise<never>((_, reject) =>
-      deadline.signal.addEventListener('abort', () => reject(deadline.signal.reason), {
-        once: true,
-      }),
-    )
-
-    const guarded = answered.then((result) => ({
-      ...result,
-      stream: requireFinish({ stream: result.stream, signal: options.abortSignal }),
-    }))
-
-    return Promise.race([guarded, unanswered]).finally(() => clearTimeout(timer))
-  }
-
-  return proxyDoStream(args.model, doStream)
-}
-
 const isTruncationReport = (error: unknown): boolean =>
   InvalidResponseDataError.isInstance(error) && error.data === undefined
 
@@ -111,6 +71,7 @@ export async function runModelStream(args: {
   mediaUrls?: MediaUrls | undefined
   mediaBytes?: MediaBytes | undefined
   missingMedia?: MissingMedia | undefined
+  onUsage?: ((usage: ModelUsage) => void) | undefined
 }): Promise<ModelStepResult> {
   const discovered = withDiscoveredTools({ prompt: args.prompt, tools: args.tools })
   const instructions = toInstructions(discovered.prompt.instructions)
@@ -152,8 +113,12 @@ export async function runModelStream(args: {
 
       if (part.type === 'finish-step' && reportsFastSpeed(part.providerMetadata)) ranFast = true
 
+      const started = startedUsageOf(part)
+      if (started !== undefined) args.onUsage?.(started)
+
       const chunk = toCoreChunk(part)
       if (chunk === null) continue
+      if (chunk.type === 'finish' && chunk.usage !== undefined) args.onUsage?.(chunk.usage)
 
       const kept = args.onChunk === undefined ? chunk : await args.onChunk(chunk)
       if (kept !== null) accumulator.handle(kept)
@@ -228,6 +193,7 @@ export class AiSdkModelPort extends ModelPort {
     signal,
     onChunk,
     toolChoice,
+    onUsage,
   }: Parameters<ModelPort['step']>[0]): Promise<ModelStepResult> {
     const { prompt, mediaUrls, mediaBytes } = await this.promptFor({ assembled })
     const run = () =>
@@ -241,6 +207,7 @@ export class AiSdkModelPort extends ModelPort {
         signal,
         ...(onChunk === undefined ? {} : { onChunk }),
         ...(toolChoice === undefined ? {} : { toolChoice }),
+        ...(onUsage === undefined ? {} : { onUsage }),
       })
     try {
       return await run()
