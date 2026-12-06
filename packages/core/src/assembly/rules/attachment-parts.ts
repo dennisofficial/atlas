@@ -23,7 +23,11 @@ import type { MediaRef } from '../../media/media-ref'
 import type { FilePart, ImagePart, MediaPart } from '../../message/parts'
 import { EUploadState, type UploadPlacement } from '../../uploads/placement'
 
-export type AttachmentParts = { shown: (ImagePart | FilePart | MediaPart)[]; named: string[] }
+export type AttachmentParts = {
+  shown: (ImagePart | FilePart | MediaPart)[]
+  named: string[]
+  shownFiles: Set<string>
+}
 
 export type DeliveryContext = {
   capabilities?: ImageCapabilities | undefined
@@ -32,6 +36,18 @@ export type DeliveryContext = {
 }
 
 const sourceOf = (attachment: Attachment): string => attachment.source ?? attachment.name
+
+function fileIdOf(attachment: Attachment): string | undefined {
+  const { content } = attachment
+  if (content.store === EAttachmentStore.Upload) return content.uploadId
+  if (content.store === EAttachmentStore.Media) return content.hash
+  return undefined
+}
+
+function markShown({ attachment, parts }: { attachment: Attachment; parts: AttachmentParts }) {
+  const id = fileIdOf(attachment)
+  if (id !== undefined) parts.shownFiles.add(id)
+}
 
 const sizeOf = (attachment: Attachment) => ({
   width: attachment.image?.width,
@@ -130,6 +146,7 @@ function placeImage({
       source,
       ...size,
     })
+    markShown({ attachment, parts })
     return
   }
   if (plan.delivery === EImageDelivery.Inline && data !== undefined) {
@@ -140,6 +157,7 @@ function placeImage({
       source,
       ...size,
     })
+    markShown({ attachment, parts })
     return
   }
 
@@ -150,6 +168,7 @@ function placeImage({
       media,
       ...(attachment.source === undefined ? {} : { source: attachment.source }),
     })
+    markShown({ attachment, parts })
     return
   }
 
@@ -163,7 +182,7 @@ export function attachmentPartsOf({
   attachments: readonly Attachment[]
   delivery?: DeliveryContext
 }): AttachmentParts {
-  const parts: AttachmentParts = { shown: [], named: [] }
+  const parts: AttachmentParts = { shown: [], named: [], shownFiles: new Set() }
   for (const attachment of attachments) {
     if (isImage(attachment)) {
       placeImage({ attachment, parts, delivery: { urls: NO_MEDIA_URLS, ...delivery } })

@@ -149,7 +149,7 @@ function saidContent({
   delivery: DeliveryContext
 }): UserContentPart[] {
   const attachments = attachmentsOf(event)
-  const { shown, named } = attachmentPartsOf({ attachments, delivery })
+  const { shown, named, shownFiles } = attachmentPartsOf({ attachments, delivery })
   const uploads = uploadsOf(attachments)
   const mediaFiles = mediaFilesOf(attachments)
 
@@ -174,6 +174,7 @@ function saidContent({
               uploads,
               mediaFiles,
               placements,
+              shownFiles,
               intro: fromOperator ? undefined : SENDER_ATTACHED,
             }),
           },

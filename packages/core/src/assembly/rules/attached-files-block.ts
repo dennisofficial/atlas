@@ -33,12 +33,16 @@ const mediaFileOf = (file: SaidMediaFile): AttachedFile => ({
   mediaType: file.mediaType,
 })
 
+const SHOWN = ', shown in this message, so there is no need to read it'
+
 function lineOf({
   file,
   placements,
+  shownFiles,
 }: {
   file: AttachedFile
   placements: ReadonlyMap<string, UploadPlacement> | undefined
+  shownFiles: ReadonlySet<string>
 }): string {
   const placement = placements?.get(file.id)
   if (placement?.state === EUploadState.Missing) return `- ${file.name}: no longer available`
@@ -46,7 +50,8 @@ function lineOf({
     placement?.state === EUploadState.Ready
       ? placement.path
       : uploadPathOf({ fileId: file.id, name: file.name })
-  return `- ${path} (${sizeLabel(file.size)}, ${file.mediaType})`
+  const shown = shownFiles.has(file.id) ? SHOWN : ''
+  return `- ${path} (${sizeLabel(file.size)}, ${file.mediaType})${shown}`
 }
 
 const OPERATOR_ATTACHED = 'The operator attached these files:'
@@ -57,17 +62,19 @@ export function attachedFilesBlock({
   uploads,
   mediaFiles,
   placements,
+  shownFiles = new Set(),
   named = [],
   intro = OPERATOR_ATTACHED,
 }: {
   uploads: readonly SaidUpload[]
   mediaFiles: readonly SaidMediaFile[]
   placements: ReadonlyMap<string, UploadPlacement> | undefined
+  shownFiles?: ReadonlySet<string> | undefined
   named?: readonly string[] | undefined
   intro?: string | undefined
 }): string {
   const files = [...uploads.map(uploadFileOf), ...mediaFiles.map(mediaFileOf)]
-  const lines = [...files.map((file) => lineOf({ file, placements })), ...named]
+  const lines = [...files.map((file) => lineOf({ file, placements, shownFiles })), ...named]
   return systemContext({
     slot: 'uploads',
     key: 'uploads',
