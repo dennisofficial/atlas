@@ -198,6 +198,23 @@ describe('rotateHandler', () => {
     ])
   })
 
+  it('refuses a second rotation when only the carried context blocks follow the first', async () => {
+    const model = new ScriptedModel([{ text: 'x' }])
+    const { appended, result } = await run({
+      model,
+      visibleEvents: () =>
+        eventsFrom([
+          said('first'),
+          replied('one'),
+          rotated('the brief'),
+          { type: 'context-loaded', slot: 'memory-index', key: 'index', content: 'the index' },
+        ]),
+    })
+    expect(result).toEqual({ kind: 'refused', reason: REFUSAL_ROTATE_UNCHANGED })
+    expect(appended).toEqual([])
+    expect(model.requests).toHaveLength(0)
+  })
+
   it('refuses a thread without a message', async () => {
     const model = new ScriptedModel([{ text: 'x' }])
     const { appended, result } = await run({
