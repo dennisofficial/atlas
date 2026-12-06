@@ -168,6 +168,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     type: z.literal('nudge'),
     text: z.string(),
     lifetimeSteps: z.number().int().nonnegative(),
+    contextTokens: z.number().int().nonnegative().optional(),
   }),
   z.object({ type: z.literal('mcp-sign-in-granted'), server: z.string().min(1) }),
   z.object({

@@ -1,6 +1,21 @@
-import { ATLAS_SETTINGS, decodeSettingValue, ESettingId, ESettingKind } from '@dltech/atlas-core'
+import {
+  ATLAS_SETTINGS,
+  decodeSettingValue,
+  ESettingId,
+  ESettingKind,
+  type RotationSettings,
+  sessionThreadKindOf,
+  type TokenThresholds,
+  TOKENS_PER_SETTING_UNIT,
+} from '@dltech/atlas-core'
 
-export type RotationConfig = { autoRotateAtPercent: number }
+export type RotationConfig = RotationSettings
+
+export type RotationSessionRow = {
+  spawnedBySessionId: string | null
+  nested: boolean
+  routineId: string | null
+}
 
 const rangeFallbackOf = (id: ESettingId): number => {
   const held = ATLAS_SETTINGS.find((definition) => definition.id === id)
@@ -10,13 +25,45 @@ const rangeFallbackOf = (id: ESettingId): number => {
   return held.fallback
 }
 
-export function rotationConfigOf(args: { settings: ReadonlyMap<string, string> }): RotationConfig {
-  const stored = args.settings.get(ESettingId.AutoRotate)
+const rangeSettingOf = (args: {
+  settings: ReadonlyMap<string, string>
+  id: ESettingId
+}): number => {
+  const stored = args.settings.get(args.id)
   const decoded = stored === undefined ? undefined : decodeSettingValue(stored)
+  return typeof decoded === 'number' && Number.isFinite(decoded)
+    ? decoded
+    : rangeFallbackOf(args.id)
+}
+
+const thresholdsOf = (args: {
+  settings: ReadonlyMap<string, string>
+  nudgeId: ESettingId
+  rotateId: ESettingId
+}): TokenThresholds => ({
+  nudgeAtTokens:
+    rangeSettingOf({ settings: args.settings, id: args.nudgeId }) * TOKENS_PER_SETTING_UNIT,
+  rotateAtTokens:
+    rangeSettingOf({ settings: args.settings, id: args.rotateId }) * TOKENS_PER_SETTING_UNIT,
+})
+
+export function rotationConfigOf(args: {
+  settings: ReadonlyMap<string, string>
+  session: RotationSessionRow
+}): RotationConfig {
+  const { settings } = args
   return {
-    autoRotateAtPercent:
-      typeof decoded === 'number' && Number.isFinite(decoded)
-        ? decoded
-        : rangeFallbackOf(ESettingId.AutoRotate),
+    autoRotateAtPercent: rangeSettingOf({ settings, id: ESettingId.AutoRotate }),
+    sessionKind: sessionThreadKindOf(args.session),
+    subAgent: thresholdsOf({
+      settings,
+      nudgeId: ESettingId.SubAgentNudgeAt,
+      rotateId: ESettingId.SubAgentRotateAt,
+    }),
+    teammate: thresholdsOf({
+      settings,
+      nudgeId: ESettingId.TeammateNudgeAt,
+      rotateId: ESettingId.TeammateRotateAt,
+    }),
   }
 }

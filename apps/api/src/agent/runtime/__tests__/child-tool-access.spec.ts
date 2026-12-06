@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EEffort, PLAN_TOOL_NAME, toThreadId, type PodShape } from '@dltech/atlas-core'
+import {
+  EEffort,
+  PLAN_TOOL_NAME,
+  ROTATE_CONTEXT_TOOL_NAME,
+  toThreadId,
+  type PodShape,
+} from '@dltech/atlas-core'
 import { systemTimers, type HostTimers } from '@dltech/atlas-host'
 import {
   SandboxProvider,
@@ -118,6 +124,15 @@ describe('the tools a child agent inherits', () => {
     const runtime = await runtimeOf()
 
     expect(runtime.childDeny).toEqual([PLAN_TOOL_NAME])
+    await runtime.stop()
+  })
+
+  it('keeps rotate_context for the main thread and every child', async () => {
+    const runtime = await runtimeOf()
+
+    expect(runtime.tools.find(ROTATE_CONTEXT_TOOL_NAME)).toBeDefined()
+    expect(runtime.childDeny).not.toContain(ROTATE_CONTEXT_TOOL_NAME)
+    expect(runtime.daemonTools.has(ROTATE_CONTEXT_TOOL_NAME)).toBe(false)
     await runtime.stop()
   })
 })

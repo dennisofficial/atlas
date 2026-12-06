@@ -74,6 +74,7 @@ export const hostEnv = (args: {
     ...(knobs?.scriptedContextWindow === undefined
       ? {}
       : { SCRIPTED_CONTEXT_WINDOW: String(knobs.scriptedContextWindow) }),
+    ...(knobs?.rotation === undefined ? {} : { ROTATION_SETTINGS: JSON.stringify(knobs.rotation) }),
     ...(knobs?.mediaStoreRoot === undefined ? {} : { MEDIA_STORE_ROOT: knobs.mediaStoreRoot }),
     ...(knobs?.contextMirrorDir === undefined
       ? {}

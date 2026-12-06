@@ -113,7 +113,7 @@ export class ConfigReader implements ConfigSource {
         activeAccounts,
         settings,
       }),
-      rotation: rotationConfigOf({ settings }),
+      rotation: rotationConfigOf({ settings, session }),
       workspace: workspaceOf(project),
       sandbox,
       podSize: {

@@ -65,6 +65,7 @@ import { accessHook } from './access-hook'
 import type { ProjectFileOutcome } from './project-files'
 import { watchWorkspaceRepos } from './git-watch'
 import { AdvisorTool, type AdvisorModel } from '../agent-tools/advisor-tool'
+import { RotateContextTool } from '../agent-tools/rotate-context-tool'
 import { TaskWriteTool } from '../agent-tools/task-write'
 import { configToolsOf } from './config-tools'
 import { daemonToolsOf } from './tools'
@@ -349,6 +350,7 @@ export const createSessionRuntimeFactory = (
     const tools = [
       ...daemonToolList,
       new TaskWriteTool(),
+      new RotateContextTool(),
       ...configTools,
       new AdvisorTool({ models: { main: () => models.main, advisor: advisorModel } }),
     ]

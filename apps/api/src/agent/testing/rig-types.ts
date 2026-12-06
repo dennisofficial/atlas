@@ -1,3 +1,4 @@
+import type { RotationSettings } from '@dltech/atlas-core'
 import type { FaultProxy } from '@dltech/atlas-host/testing'
 
 import type { ToolGate } from './gated-tools'
@@ -37,6 +38,7 @@ export type HostKnobs = {
   mcpServersFile?: string
   modelRequestsFile?: string
   scriptedContextWindow?: number
+  rotation?: RotationSettings
   mediaStoreRoot?: string
   contextMirrorDir?: string
   notifyLog?: boolean

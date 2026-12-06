@@ -72,6 +72,7 @@ const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'web_fetch',
   'web_search',
   'task_write',
+  'rotate_context',
   'worktree_list',
   'shell_list',
   'service_list',

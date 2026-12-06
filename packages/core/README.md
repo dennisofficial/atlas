@@ -147,6 +147,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `compactionDisposition`, `ECompactionDisposition`, `compactionTarget`, `compactionWatermark`: what a compaction keeps, summarises and drops, and the range it covers.
 - `planCompaction({events})`, `autoRotateAfterTurn`, `autoRotateBeforeStep`, `projectedRequestTokens({events, nextRequestChars})`: the plan, and when the budget starts one, at a turn end or before a model step.
+- `reliefDecisionOf({ events, used, window, policy, failures, allowNudge })`, `EReliefDecision`, `EReliefTrigger`: whether a thread holds, gets the context nudge or rotates, and why (a `rotate_context` request, the hard token threshold, or the percent). `reliefPolicyOf({ settings, threadKind })`, `mainThreadKindOf(settings)`, `sessionThreadKindOf({ spawnedBySessionId, nested, routineId })`, `EContextThreadKind`: the thresholds that apply to a thread. `rotateRequestOf(events)`, `ROTATE_CONTEXT_TOOL_NAME`, `rotateContextInputSchema`: the agent's own request to rotate. `contextNudgeSince(events)`, `contextNudgeText({ contextTokens, rotateAtTokens })`: the one context nudge of a window.
 - `transcriptOfRange({ events, fromSeq, throughSeq, proseOnly, payloadLimit })`, `proseLinesOf(events)`: the transcript text of a range of events, one line for each event that reaches the model, or the prose lines alone.
 
 ### Read a derived view and the plan of a thread
