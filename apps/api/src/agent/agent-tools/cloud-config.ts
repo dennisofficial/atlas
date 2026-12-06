@@ -21,21 +21,11 @@ import {
   type ProjectCloudConfigClient,
 } from '../config/cloud-config-store'
 import { encodeCloudSetting, encodeProjectSetting } from '../config/setting-value'
+import { ECloudConfigAction, ECloudConfigKind } from './cloud-config-kinds'
+import { type ProjectPhotoAccess, projectPhoto } from './cloud-config-photo'
 import { done, fail, listing, reasonOf } from './cloud-outcome'
 
-export enum ECloudConfigKind {
-  Setting = 'setting',
-  Secret = 'secret',
-  File = 'file',
-  Grant = 'grant',
-}
-
-export enum ECloudConfigAction {
-  List = 'list',
-  Read = 'read',
-  Set = 'set',
-  Remove = 'remove',
-}
+export { ECloudConfigAction, ECloudConfigKind }
 
 export const cloudConfigInputSchema = z.strictObject({
   scope: z.enum(EAccessScope).default(EAccessScope.Project),
@@ -60,14 +50,16 @@ export type CloudConfigAccess = {
   personal: CloudConfigClient
   project?: ProjectCloudConfigClient | undefined
   group?: CloudConfigClient | undefined
+  photo?: ProjectPhotoAccess | undefined
 }
 
 const description = [
-  'Manage Atlas Cloud configuration. scope is project (the project this session runs in), group (the group that project belongs to) or personal (every project). A project value with the same name or path wins over a group one, which wins over a personal one. kind is setting, secret, file or grant. action is list, read, set or remove.',
+  'Manage Atlas Cloud configuration. scope is project (the project this session runs in), group (the group that project belongs to) or personal (every project). A project value with the same name or path wins over a group one, which wins over a personal one. kind is setting, secret, file, grant or photo. action is list, read, set or remove.',
   'Every secret and file belongs to a grant. Create the grant first with kind grant and give it an instruction that says what the access is for. A new secret or file must name its grant. A secret or file set again without a grant keeps its grant. set with a grant and no value moves an existing secret or file to that grant.',
   'A setting is an Atlas setting key; environment variables are secrets, not settings. A secret is an environment variable exported to the agent shells, named like FOO_BAR. list shows each name with its grant. Values are write-only: read is refused, set replaces.',
   'A file is mounted at path. A project path is relative to the repository. A personal path starts with ~/ or @/. set writes contents (text up to 64 KiB) with mode, an octal string like "0600" (the default) or "644".',
   'A grant is a name, an instruction and its members. read shows one grant with its members. remove deletes the grant with its secrets and files.',
+  "kind photo sets the project's sidebar photo from an image file in the sandbox (path: png, jpeg, gif or webp up to 5 MiB), such as a repo logo or an image_generate result; scope must be project. read shows the photo URL, remove clears it.",
   'A secret is in the environment of every shell this session starts after the call returns; a shell already running keeps its old one. A file mount is written to the sandbox before the call returns. Other sessions get a secret in their next shell and files at their next turn, and a setting applies from the next turn. Without a project, only scope personal works; scope group needs a project that belongs to a group.',
 ].join(' ')
 
@@ -273,7 +265,23 @@ export class CloudConfigTool extends SchemaTool<typeof cloudConfigInputSchema> {
 
   protected override async run({
     input,
+    projectDirectory,
+    threadId,
   }: ToolRun<typeof cloudConfigInputSchema>): Promise<ToolOutcome> {
+    if (input.kind === ECloudConfigKind.Photo) {
+      try {
+        return await projectPhoto({
+          access: this.access.photo,
+          scope: input.scope,
+          action: input.action,
+          path: input.path,
+          projectDirectory,
+          threadId,
+        })
+      } catch (error) {
+        return fail(reasonOf(error))
+      }
+    }
     const client = clientOf({ access: this.access, input })
     if (isOutcome(client)) return client
     try {

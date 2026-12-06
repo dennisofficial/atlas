@@ -42,6 +42,8 @@ import { ControlModule } from './control.module'
 import { contextDirOf } from '../runtime/session-paths'
 import { HostWatchService } from './host-watch-service'
 import type { McpIconService } from '../mcp-icons/mcp-icon-service'
+import { projectPhotoPortOf } from '../project-photos/project-photo-port'
+import type { ProjectPhotoService } from '../project-photos/project-photo-service'
 import type { MediaSignerSource } from './media-signer-source'
 import { RuntimeModule } from './runtime.module'
 import { USAGE } from './tokens'
@@ -61,6 +63,7 @@ import {
   POD_CALL_BUS,
   POD_CONTROL,
   PRESENCE,
+  PROJECT_PHOTOS,
   SANDBOX,
   SIGNING_KEYS,
   WAKE_LISTENER,
@@ -98,6 +101,7 @@ const holderProvider: Provider = {
     usage: UsageService,
     podCallBus: PodCallBus,
     icons: McpIconService,
+    photos: ProjectPhotoService,
   ): SessionHolder =>
     composeAgentHost({
       env,
@@ -122,6 +126,7 @@ const holderProvider: Provider = {
       analytics,
       podCallBus,
       icons,
+      projectPhotos: projectPhotoPortOf({ db, service: photos }),
       notify: notifyDispatchOf({ dispatcher }),
       parkArchived: parkArchivedDispatchOf({ plane, dispatcher, log }),
       podDiskGrow: podDiskGrowOf({ plane, dispatcher }),
@@ -157,6 +162,7 @@ const holderProvider: Provider = {
     USAGE,
     POD_CALL_BUS,
     MCP_ICONS,
+    PROJECT_PHOTOS,
   ],
 }
 

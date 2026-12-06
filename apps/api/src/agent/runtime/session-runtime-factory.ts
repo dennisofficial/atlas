@@ -39,6 +39,7 @@ import { signerUploadBlobs } from '../uploads/upload-blobs'
 import type { ConfigSource } from '../config/agent-host-config'
 import type { AccessSource } from '../config/access-rows'
 import type { CloudConfigStore } from '../config/cloud-config-store'
+import type { ProjectPhotoPort } from '../project-photos/project-photo-port'
 import type { EnvSecretsSource } from '../config/env-secrets'
 import type { ProjectFilesSource } from '../config/project-files'
 import { SANDBOX_HOME_PATH, workspaceDirectoryOf } from '@dltech/atlas-pods/sandbox/constants'
@@ -102,6 +103,7 @@ export type SessionRuntimeFactoryArgs = {
   githubFetch?: typeof fetch | undefined
   plugins?: ComposedPlugins | undefined
   configWrites?: CloudConfigStore | undefined
+  projectPhotos?: ProjectPhotoPort | undefined
   envSecrets?: EnvSecretsSource | undefined
   access?: AccessSource | undefined
   projectFiles?: ProjectFilesSource | undefined
@@ -336,6 +338,8 @@ export const createSessionRuntimeFactory = (
       store: args.configWrites,
       projectId: config.projectId,
       userId: config.userId,
+      files: agentFiles,
+      photos: args.projectPhotos,
     })
     let models: SessionModels
     const advisorModel = (): AdvisorModel => {
