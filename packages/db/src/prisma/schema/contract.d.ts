@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'0996b766d409e1cf996a007fd3ca7b2c9c152e08c5dc5f0cdc02406cbf86fa35'>;
+  StorageHashBase<'72d57abb06a1461d567b04c3fb84f9bd3c61f0ced0b808e3cda53527f27ffa3a'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -931,11 +931,13 @@ export namespace Models {
     id: FieldOutputTypes['public']['Project']['id'];
     name: FieldOutputTypes['public']['Project']['name'];
     ownerUserId: FieldOutputTypes['public']['Project']['ownerUserId'];
+    photoFile: FieldOutputTypes['public']['Project']['photoFile'];
     repo: FieldOutputTypes['public']['Project']['repo'];
     sandboxDiskGb: FieldOutputTypes['public']['Project']['sandboxDiskGb'];
     sandboxMemoryGb: FieldOutputTypes['public']['Project']['sandboxMemoryGb'];
     sandboxVcpus: FieldOutputTypes['public']['Project']['sandboxVcpus'];
     setupScript: FieldOutputTypes['public']['Project']['setupScript'];
+    sidebarPosition: FieldOutputTypes['public']['Project']['sidebarPosition'];
     updatedAt: FieldOutputTypes['public']['Project']['updatedAt'];
     accessGrants: public_ProjectAccessGrant[];
     createdBy: public_User | null;
@@ -5943,6 +5945,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly photoFile: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly repo: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -5977,6 +5985,16 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly sidebarPosition: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
                 readonly updatedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -6004,6 +6022,12 @@ type ContractBase = Omit<
                   readonly name: 'Project_ownerUserId_idx_f93ae154';
                   readonly prefix: 'Project_ownerUserId_idx';
                   readonly columns: readonly ['ownerUserId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Project_ownerUserId_sidebarPosition_idx_0cf824ec';
+                  readonly prefix: 'Project_ownerUserId_sidebarPosition_idx';
+                  readonly columns: readonly ['ownerUserId', 'sidebarPosition'];
                   readonly unique: false;
                 },
               ];
@@ -12769,6 +12793,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly photoFile: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly repo: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -12788,6 +12816,10 @@ type ContractBase = Omit<
               readonly setupScript: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sidebarPosition: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly updatedAt: {
                 readonly nullable: false;
@@ -12921,11 +12953,13 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly ownerUserId: { readonly column: 'ownerUserId' };
+                readonly photoFile: { readonly column: 'photoFile' };
                 readonly repo: { readonly column: 'repo' };
                 readonly sandboxDiskGb: { readonly column: 'sandboxDiskGb' };
                 readonly sandboxMemoryGb: { readonly column: 'sandboxMemoryGb' };
                 readonly sandboxVcpus: { readonly column: 'sandboxVcpus' };
                 readonly setupScript: { readonly column: 'setupScript' };
+                readonly sidebarPosition: { readonly column: 'sidebarPosition' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };

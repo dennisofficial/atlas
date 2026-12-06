@@ -11,6 +11,8 @@ import { ProjectResourcesService } from './project-resources.service'
 import { ProjectSettingsService } from './project-settings.service'
 import { ProjectsRouter } from './projects.router'
 import { ProjectsService } from './projects.service'
+import { fakeProjectPhotos, projectPhotosProvider } from './project-photos.fixture'
+import type { ProjectPhotoService } from '../../../agent'
 
 export const PROJECT_BODY = {
   name: 'atlas',
@@ -22,8 +24,10 @@ export const PROJECT_BODY = {
 export const projectProviders = (
   githubTokens: Record<string, string> = {},
   coordinator: GithubRequestCoordinator = localCoordinator(),
+  photos: ProjectPhotoService = fakeProjectPhotos(),
 ): Provider[] => [
   ProjectsService,
+  projectPhotosProvider(photos),
   ProjectResourcesService,
   ProjectFileMountsService,
   ProjectInstructionsService,
@@ -41,9 +45,10 @@ export const projectProviders = (
 export const buildProjectsApp = (args: {
   githubTokens?: Record<string, string>
   coordinator?: GithubRequestCoordinator
+  photos?: ProjectPhotoService
 }): Promise<INestApplication> =>
   buildSessionTrpcApp({
-    providers: projectProviders(args.githubTokens, args.coordinator),
+    providers: projectProviders(args.githubTokens, args.coordinator, args.photos),
   })
 
 export const createProjectAs = async (args: {

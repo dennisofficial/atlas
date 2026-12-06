@@ -26,6 +26,7 @@ import { projectFilesSourceOf } from './config/project-files'
 import { mcpControlPort } from './config/mcp-control'
 import type { MacLink } from './mac-link/port'
 import type { McpIconService } from './mcp-icons/mcp-icon-service'
+import type { ProjectPhotoPort } from './project-photos/project-photo-port'
 import { SecretCipher } from '@dltech/atlas-pods/config/secret-cipher'
 import { hostFoldVersionOf } from './host-fold-version'
 import { composedPluginsOf, hostViewsOfComposed } from './registered-plugins'
@@ -84,6 +85,7 @@ export type ComposeAgentHostArgs = {
   control: PodControlClient
   macLink: MacLink
   icons?: McpIconService | undefined
+  projectPhotos?: ProjectPhotoPort | undefined
   dispatcher: JobsProjectDispatcher
   notify?: NotifyDispatch | undefined
   parkArchived?: ParkArchivedPod | undefined
@@ -120,6 +122,7 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
       ...(args.mediaStore === undefined ? {} : { mediaStore: args.mediaStore }),
       plugins: composedPlugins,
       configWrites: cloudConfigStore(args.env),
+      projectPhotos: args.projectPhotos,
       envSecrets: envSecretsReader(args.env),
       access: accessSourceOf(args.env),
       projectFiles: projectFilesSourceOf(args.env),

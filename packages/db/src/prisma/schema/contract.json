@@ -6393,6 +6393,13 @@
                   "kind": "scalar"
                 }
               },
+              "photoFile": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "repo": {
                 "nullable": true,
                 "type": {
@@ -6425,6 +6432,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sidebarPosition": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
               },
@@ -6624,6 +6638,9 @@
                 "ownerUserId": {
                   "column": "ownerUserId"
                 },
+                "photoFile": {
+                  "column": "photoFile"
+                },
                 "repo": {
                   "column": "repo"
                 },
@@ -6638,6 +6655,9 @@
                 },
                 "setupScript": {
                   "column": "setupScript"
+                },
+                "sidebarPosition": {
+                  "column": "sidebarPosition"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -16594,6 +16614,11 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "photoFile": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "repo": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -16620,6 +16645,15 @@
                   "default": {
                     "kind": "literal",
                     "value": ""
+                  },
+                  "nullable": false
+                },
+                "sidebarPosition": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
                   },
                   "nullable": false
                 },
@@ -16720,6 +16754,15 @@
                   ],
                   "name": "Project_ownerUserId_idx_f93ae154",
                   "prefix": "Project_ownerUserId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "ownerUserId",
+                    "sidebarPosition"
+                  ],
+                  "name": "Project_ownerUserId_sidebarPosition_idx_0cf824ec",
+                  "prefix": "Project_ownerUserId_sidebarPosition_idx",
                   "unique": false
                 }
               ],
@@ -20001,7 +20044,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "0996b766d409e1cf996a007fd3ca7b2c9c152e08c5dc5f0cdc02406cbf86fa35"
+    "storageHash": "72d57abb06a1461d567b04c3fb84f9bd3c61f0ced0b808e3cda53527f27ffa3a"
   },
   "execution": {
     "executionHash": "c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c",

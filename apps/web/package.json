@@ -33,6 +33,7 @@
     "@dltech/atlas-session-details": "workspace:*",
     "@dltech/atlas-ui": "workspace:*",
     "@dltech/atlas-wire": "workspace:*",
+    "@dnd-kit/react": "0.5.3",
     "@tanstack/react-query": "^5.105.0",
     "ai": "^7.0.180",
     "lucide-react": "^1.59.0",

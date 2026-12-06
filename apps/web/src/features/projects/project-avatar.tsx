@@ -7,15 +7,17 @@ const AVATAR_PIXELS = 80
 export function ProjectAvatar({
   name,
   repo,
+  photoUrl,
   size = 'default',
   className,
 }: {
   name: string
   repo: string | null
+  photoUrl?: string | null | undefined
   size?: 'default' | 'xs' | 'sm' | 'lg'
   className?: string
 }) {
-  const src = ownerAvatarUrlOf({ repo, pixels: AVATAR_PIXELS })
+  const src = photoUrl || ownerAvatarUrlOf({ repo, pixels: AVATAR_PIXELS })
   return (
     <Avatar size={size} aria-hidden className={cn('rounded-md after:rounded-md', className)}>
       {src ? <AvatarImage src={src} alt="" className="rounded-md" /> : null}

@@ -280,6 +280,15 @@ The headless client library that web, the TUI and the mobile app share.
 - `prCommentEditorsOf(values)`, `prCommentEditorChanges({ draft })`, `MUTED_EDITORS_KEY`,
   `URGENT_EDITORS_KEY`, `settingChangeOf`: the muted and urgent pull-request comment editors.
 
+### Order projects and count their unread sessions
+
+- `unreadCountsByProject({ sessions, isUnread })`: a `Map` from project id, or `null` for no
+  project, to the number of rows that `isUnread` accepts. A nested teammate counts under the
+  project of its root spawner, the same nesting as `nestPeers`. Each surface passes its own
+  predicate, so the web can skip the active row.
+- `moveProjectId({ ids, projectId, beforeProjectId })`: the order after `projects.move`, for an
+  optimistic update. `@dltech/atlas-core` owns it, and `/stream` re-exports it.
+
 ### Keep the log and the view
 
 - `memorySessionLog()`, `browserSessionLog(eventSchema)`, `createIndexedDbSessionLog(args)`: the

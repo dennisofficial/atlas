@@ -1,4 +1,6 @@
+export * from './image-normalizer'
 export * from './list-blobs-older-than'
 export * from './media-store'
 export * from './media-validation'
+export * from './project-photo'
 export * from './vercel-media-store'

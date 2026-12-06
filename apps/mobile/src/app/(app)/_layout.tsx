@@ -57,6 +57,18 @@ const AppStack = () => {
       />
       <Stack.Screen name="new-project" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen
+        name="reorder-projects"
+        options={{
+          title: 'Reorder projects',
+          presentation: 'modal',
+          ...barHeaderOptionsOf({
+            glass: usesGlassHeader(),
+            background: theme.background,
+            foreground: theme.foreground,
+          }),
+        }}
+      />
+      <Stack.Screen
         name="model"
         options={{
           presentation: 'formSheet',

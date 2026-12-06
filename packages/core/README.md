@@ -269,6 +269,10 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `nestPeers(rows)`, `PeerRow`, `PeerTreeNode`: session rows as a tree by `spawnedBy`, the same nesting on the sidebar and in `list_sessions`. A row with `nested: false`, a row with no spawner, a row whose spawner is not in the rows and a row whose spawner is archived all become a root.
 - `peerFamilyOf({ root, childrenOf })`, `peerParentOf({ roots, childrenOf, isTarget })`: every teammate below a session, depth first, each with its own parent; and the parent of one session in a forest. Any tree shape works through `childrenOf`.
 
+### Order projects on the sidebar
+
+- `moveProjectId({ ids, projectId, beforeProjectId })`: the ids with `projectId` moved before `beforeProjectId`, or to the end when it is null or not in the list. An unknown `projectId` leaves the order as it is. The API renumbers a user's projects with it, and a surface applies the same move optimistically.
+
 ### Name an MCP server
 
 - `mcpServerTitleOf(name)`: the display name of an MCP server, shared by every surface. A known server gets its brand spelling (`posthog` gives `PostHog`, `wispr-flow` gives `Wispr Flow`), matched without case and without a `-mcp` or `_mcp` suffix. Any other name is title-cased word by word, split on `-`, `_` and spaces. Show it where a reader meets a server. Keep the raw name for keys, icon lookups and actions.

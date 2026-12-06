@@ -1,11 +1,15 @@
 import {
   projectIdInputSchema,
   projectListSchema,
+  projectMoveSchema,
+  projectPhotoSetSchema,
   projectSaveSchema,
   projectSchema,
   projectUpdateSchema,
   type Project,
   type ProjectIdInput,
+  type ProjectMove,
+  type ProjectPhotoSet,
   type ProjectSave,
   type ProjectUpdate,
 } from '@dltech/atlas-wire'
@@ -43,5 +47,28 @@ export class ProjectsRouter {
   @Mutation({ input: projectIdInputSchema, output: z.void() })
   async remove(@Input() input: ProjectIdInput, @Ctx() ctx: SessionTrpcCtx): Promise<void> {
     await this.projects.remove({ userId: ctx.auth.userId, projectId: input.projectId })
+  }
+
+  @Mutation({ input: projectMoveSchema, output: projectListSchema })
+  move(@Input() input: ProjectMove, @Ctx() ctx: SessionTrpcCtx): Promise<Project[]> {
+    return this.projects.move({
+      userId: ctx.auth.userId,
+      projectId: input.projectId,
+      beforeProjectId: input.beforeProjectId,
+    })
+  }
+
+  @Mutation({ input: projectPhotoSetSchema, output: projectSchema })
+  setPhoto(@Input() input: ProjectPhotoSet, @Ctx() ctx: SessionTrpcCtx): Promise<Project> {
+    return this.projects.setPhoto({
+      userId: ctx.auth.userId,
+      projectId: input.projectId,
+      bytes: new Uint8Array(Buffer.from(input.data, 'base64')),
+    })
+  }
+
+  @Mutation({ input: projectIdInputSchema, output: projectSchema })
+  removePhoto(@Input() input: ProjectIdInput, @Ctx() ctx: SessionTrpcCtx): Promise<Project> {
+    return this.projects.removePhoto({ userId: ctx.auth.userId, projectId: input.projectId })
   }
 }

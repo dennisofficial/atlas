@@ -25,8 +25,22 @@ const entry = (id: string): ISessionEntry => ({
 
 const partition: ISessionPartition = {
   groups: [
-    { key: 'atlas', name: 'atlas', projectId: 'atlas', sessions: [entry('a'), entry('b')] },
-    { key: 'rcp', name: 'RCP', projectId: 'rcp', sessions: [entry('c'), entry('d')] },
+    {
+      key: 'atlas',
+      name: 'atlas',
+      projectId: 'atlas',
+      photoUrl: null,
+      unread: 0,
+      sessions: [entry('a'), entry('b')],
+    },
+    {
+      key: 'rcp',
+      name: 'RCP',
+      projectId: 'rcp',
+      photoUrl: null,
+      unread: 0,
+      sessions: [entry('c'), entry('d')],
+    },
   ],
   archived: [],
 }

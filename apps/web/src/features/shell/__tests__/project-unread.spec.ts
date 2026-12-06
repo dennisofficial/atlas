@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'bun:test'
+
+import { ESessionStatus } from '@dltech/atlas-core'
+import type { SessionSummary } from '@dltech/atlas-protocol'
+
+import { unreadByProjectOf } from '../project-unread'
+import { nestPeers, rowOf } from '../session-rows'
+import { agoIso } from './fixtures'
+
+const summaryOf = (args: {
+  id: string
+  projectId: string | null
+  unread: boolean
+  spawnedBy?: string
+}): SessionSummary => ({
+  sessionId: args.id,
+  projectId: args.projectId,
+  title: args.id,
+  naming: false,
+  mainThreadId: `thr-${args.id}`,
+  model: { ref: 'anthropic/claude-opus-5-5', effort: 'high', fast: false },
+  createdAt: agoIso(5),
+  updatedAt: agoIso(2),
+  archivedAt: null,
+  status: { state: ESessionStatus.Idle },
+  lastAssistantSeq: 4,
+  readSeq: args.unread ? 2 : 4,
+  ...(args.spawnedBy === undefined ? {} : { spawnedBy: args.spawnedBy }),
+})
+
+const groupOf = (args: { summaries: SessionSummary[] }) => ({
+  project: null,
+  sessions: nestPeers(args.summaries.map(rowOf)),
+})
+
+describe('unreadByProjectOf', () => {
+  it('counts unread sessions per project, children included', () => {
+    const counts = unreadByProjectOf({
+      groups: [
+        groupOf({
+          summaries: [
+            summaryOf({ id: 'root', projectId: 'p1', unread: true }),
+            summaryOf({ id: 'child', projectId: 'p1', unread: true, spawnedBy: 'root' }),
+            summaryOf({ id: 'read', projectId: 'p1', unread: false }),
+          ],
+        }),
+        groupOf({
+          summaries: [summaryOf({ id: 'loose', projectId: null, unread: true })],
+        }),
+      ],
+      activeThreadId: null,
+    })
+    expect(Object.fromEntries(counts)).toEqual({ p1: 2, null: 1 })
+  })
+
+  it('skips the session that is open now', () => {
+    const counts = unreadByProjectOf({
+      groups: [
+        groupOf({
+          summaries: [summaryOf({ id: 'root', projectId: 'p1', unread: true })],
+        }),
+      ],
+      activeThreadId: 'root',
+    })
+    expect(counts.get('p1')).toBeUndefined()
+  })
+})

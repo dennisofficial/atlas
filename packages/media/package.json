@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./sharp": "./src/sharp-image-normalizer.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
@@ -13,7 +14,8 @@
   },
   "dependencies": {
     "@dltech/atlas-core": "workspace:*",
-    "@vercel/blob": "2.8.2"
+    "@vercel/blob": "2.8.2",
+    "sharp": "0.35.4"
   },
   "devDependencies": {
     "@types/bun": "latest"

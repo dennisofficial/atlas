@@ -1,44 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
-import { ESessionStatus as CoreStatus, podPowerOf } from '@dltech/atlas-core'
-import { ESessionDisplay } from '@dltech/atlas-client/stream'
-import {
-  EChecksSummary,
-  EPullRequestGlyph,
-  EPullRequestStateWord,
-  EPullRequestTone,
-  pullRequestDisplayOf,
-} from '@dltech/atlas-plugin-github/core'
-import { ESandboxStatus, type SessionSummary } from '@dltech/atlas-protocol'
-
-import { EWorkKind, NO_PROJECT_NAME, partitionSessions, type SessionWork } from '../session-groups'
-
-const NOW = Date.parse('2026-11-03T20:00:00.000Z')
-const hoursAgo = (hours: number): string => new Date(NOW - hours * 3_600_000).toISOString()
-
-const projects = [
-  { id: 'neo', name: 'comp-neo', createdAt: hoursAgo(500) },
-  { id: 'atlas', name: 'atlas', createdAt: hoursAgo(900) },
-  { id: 'rcp', name: 'RCP', createdAt: hoursAgo(100) },
-]
-
-const summaryOf = (overrides: Partial<SessionSummary> & { sessionId: string }): SessionSummary => ({
-  projectId: 'atlas',
-  title: null,
-  naming: false,
-  mainThreadId: 'thr',
-  model: { ref: 'anthropic/claude-opus-5-5', effort: 'high', fast: false },
-  createdAt: hoursAgo(100),
-  updatedAt: hoursAgo(1),
-  archivedAt: null,
-  ...overrides,
-})
-
-const entriesOf = (partition: ReturnType<typeof partitionSessions>) =>
-  partition.groups.flatMap((group) => group.sessions)
+import { NO_PROJECT_NAME, partitionSessions } from '../session-groups'
+import { entriesOf, hoursAgo, projects, summaryOf } from './session-summary-fixtures'
 
 describe('partitionSessions', () => {
-  it('orders projects by creation and sessions oldest-created first', () => {
+  it('orders projects as the API lists them and sessions oldest-created first', () => {
     const partition = partitionSessions({
       projects,
       sessions: [
@@ -47,14 +13,18 @@ describe('partitionSessions', () => {
         summaryOf({ sessionId: 'neo', projectId: 'neo' }),
       ],
     })
-    expect(partition.groups.map((group) => group.name)).toEqual(['atlas', 'comp-neo'])
-    expect(partition.groups[0]?.sessions.map((session) => session.id)).toEqual(['early', 'late'])
-    expect(partition.groups[1]?.sessions.map((session) => session.id)).toEqual(['neo'])
+    expect(partition.groups.map((group) => group.name)).toEqual(['comp-neo', 'atlas'])
+    expect(partition.groups[1]?.sessions.map((session) => session.id)).toEqual(['early', 'late'])
+    expect(partition.groups[0]?.sessions.map((session) => session.id)).toEqual(['neo'])
+    expect(partition.groups[1]?.photoUrl).toBe('https://photos.test/atlas.webp')
   })
 
   it('hides a project with no active sessions, however new or recently archived', () => {
     const partition = partitionSessions({
-      projects: [...projects, { id: 'fresh', name: 'fresh', createdAt: hoursAgo(1) }],
+      projects: [
+        ...projects,
+        { id: 'fresh', name: 'fresh', createdAt: hoursAgo(1), photoUrl: null },
+      ],
       sessions: [summaryOf({ sessionId: 'done', projectId: 'neo', archivedAt: hoursAgo(0.1) })],
     })
     expect(partition.groups).toEqual([])
@@ -85,25 +55,6 @@ describe('partitionSessions', () => {
       sessions: [summaryOf({ sessionId: 'gone', projectId: 'deleted' })],
     })
     expect(entriesOf(partition)).toEqual([])
-  })
-
-  it('marks a session unread until its read cursor reaches the last assistant seq', () => {
-    const partition = partitionSessions({
-      projects,
-      sessions: [
-        summaryOf({ sessionId: 'unread', lastAssistantSeq: 6, readSeq: 5 }),
-        summaryOf({ sessionId: 'read', lastAssistantSeq: 6, readSeq: 6 }),
-        summaryOf({
-          sessionId: 'working',
-          lastAssistantSeq: 6,
-          status: { state: CoreStatus.Thinking },
-        }),
-      ],
-    })
-    const entries = entriesOf(partition)
-    expect(entries.find((entry) => entry.id === 'unread')?.unread).toBe(true)
-    expect(entries.find((entry) => entry.id === 'read')?.unread).toBe(false)
-    expect(entries.find((entry) => entry.id === 'working')?.unread).toBe(false)
   })
 
   it('marks a session a routine produced, and only that session', () => {
@@ -173,93 +124,6 @@ describe('partitionSessions', () => {
     expect(partition.groups[0]?.sessions.map((session) => session.id)).toEqual(['stale', 'kept'])
   })
 
-  it('keeps the checks and the mergeability of a session pull request for the row chip', () => {
-    const partition = partitionSessions({
-      projects,
-      sessions: [
-        summaryOf({
-          sessionId: 'pr',
-          pullRequest: {
-            repo: 'dennisofficial/atlas',
-            number: 42,
-            url: 'https://github.com/dennisofficial/atlas/pull/42',
-            state: 'open',
-            checks: { running: 1, passed: 2, failed: 0, expected: 1 },
-            mergeable: false,
-            mergeQueued: true,
-          },
-        }),
-      ],
-    })
-    const work = entriesOf(partition)[0]?.work
-    expect(work?.kind).toBe(EWorkKind.PullRequest)
-    if (work?.kind !== EWorkKind.PullRequest) return
-    expect(pullRequestDisplayOf(work.pullRequest)).toMatchObject({
-      glyph: EPullRequestGlyph.Open,
-      tone: EPullRequestTone.Queued,
-      conflict: true,
-      autoMerge: false,
-      checks: { running: 1, passed: 2, failed: 0, expected: 1 },
-    })
-  })
-
-  it('describes a session by its latest pull request, then its branch', () => {
-    const partition = partitionSessions({
-      projects,
-      sessions: [
-        summaryOf({
-          sessionId: 'pr',
-          pullRequest: {
-            repo: 'dennisofficial/atlas',
-            number: 1755,
-            url: 'https://github.com/dennisofficial/atlas/pull/1755',
-            state: 'merged',
-            checks: null,
-            mergeable: null,
-          },
-        }),
-        summaryOf({ sessionId: 'branch', primaryBranch: 'dennis/expo' }),
-        summaryOf({ sessionId: 'bare', title: '' }),
-      ],
-    })
-    const byId = new Map(entriesOf(partition).map((entry) => [entry.id, entry]))
-    const displayOf = (id: string) => {
-      const work: SessionWork | undefined = byId.get(id)?.work
-      return work?.kind === EWorkKind.PullRequest
-        ? pullRequestDisplayOf(work.pullRequest)
-        : undefined
-    }
-    expect(byId.get('pr')?.work).toMatchObject({
-      kind: EWorkKind.PullRequest,
-      pullRequest: { number: 1755, state: 'merged', checks: null },
-    })
-    expect(displayOf('pr')?.glyph).toBe(EPullRequestGlyph.Merged)
-    expect(displayOf('pr')?.stateWord).toBe(EPullRequestStateWord.Merged)
-    expect(displayOf('pr')?.checks).toBe(EChecksSummary.Unknown)
-    expect(byId.get('branch')?.work).toEqual({ kind: EWorkKind.Branch, branch: 'dennis/expo' })
-    expect(byId.get('bare')?.work).toEqual({ kind: EWorkKind.Branch, branch: null })
-    expect(byId.get('bare')?.title).toBe('Untitled')
-  })
-
-  it('keeps the session model and branch for the details sheet', () => {
-    const partition = partitionSessions({
-      projects,
-      sessions: [
-        summaryOf({ sessionId: 'modeled', primaryBranch: 'dennis/expo' }),
-        summaryOf({
-          sessionId: 'bare',
-          model: { ref: '', effort: 'high', fast: false },
-          primaryBranch: null,
-        }),
-      ],
-    })
-    const byId = new Map(entriesOf(partition).map((entry) => [entry.id, entry]))
-    expect(byId.get('modeled')?.model).toBe('anthropic/claude-opus-5-5')
-    expect(byId.get('modeled')?.branch).toBe('dennis/expo')
-    expect(byId.get('bare')?.model).toBeNull()
-    expect(byId.get('bare')?.branch).toBeNull()
-  })
-
   it('keeps the raw name apart from the display title', () => {
     const partition = partitionSessions({
       projects,
@@ -274,47 +138,5 @@ describe('partitionSessions', () => {
     expect(byId.get('unnamed')?.name).toBeNull()
     expect(byId.get('unnamed')?.title).toBe('Untitled')
     expect(byId.get('literal')?.name).toBe('Untitled')
-  })
-})
-
-describe('session display', () => {
-  const displayOf = (overrides: Partial<SessionSummary>) =>
-    entriesOf(
-      partitionSessions({
-        projects,
-        sessions: [summaryOf({ sessionId: 's', ...overrides })],
-      }),
-    )[0]?.status
-
-  it('maps every session state to one display', () => {
-    expect(displayOf({ status: { state: CoreStatus.Thinking } })).toBe(ESessionDisplay.Working)
-    expect(displayOf({ status: { state: CoreStatus.WaitingForOperator } })).toBe(
-      ESessionDisplay.WaitingForYou,
-    )
-    expect(displayOf({ status: { state: CoreStatus.SetupFailed } })).toBe(
-      ESessionDisplay.StartFailed,
-    )
-    expect(displayOf({ status: { state: CoreStatus.Failed } })).toBe(ESessionDisplay.Failed)
-    expect(displayOf({})).toBeUndefined()
-  })
-
-  it('lets the pod phase override an idle session', () => {
-    const idled = { status: { state: CoreStatus.Idle } }
-    const powerOf = (sandboxStatus: ESandboxStatus) =>
-      podPowerOf({
-        sandboxStatus,
-        sandboxStatusAt: hoursAgo(1),
-        sandboxStatusReason: null,
-        parkError: null,
-      })
-    expect(displayOf({ ...idled, power: powerOf(ESandboxStatus.Sleeping) })).toBe(
-      ESessionDisplay.Parked,
-    )
-    expect(displayOf({ ...idled, power: powerOf(ESandboxStatus.Waking) })).toBe(
-      ESessionDisplay.Starting,
-    )
-    expect(displayOf({ ...idled, power: powerOf(ESandboxStatus.Failed) })).toBe(
-      ESessionDisplay.PodFailed,
-    )
   })
 })

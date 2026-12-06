@@ -6,15 +6,61 @@ import {
 import type { Project, ProjectGroup } from '@dltech/atlas-wire/web'
 import { router } from 'expo-router'
 import { Fragment } from 'react'
+import { StyleSheet } from 'react-native'
+import { CardRow, ETextRole, ETextTone, Text } from '@dltech/atlas-ui-native'
+import { radius } from '@dltech/atlas-ui/tokens'
 
 import { useAuth } from '../auth/auth-provider'
 import { assignProjectGroup } from '../groups/use-groups'
+import { ProjectPhoto } from '../projects/project-photo'
+import { useProjectPhoto } from '../projects/use-project-photo'
 import { ChoiceRow } from '../settings/choice-row'
 import { ActionRow, EActionTone, NavRow, Section } from '../settings/settings-parts'
 
 const NO_GROUP = 'none'
 const GROUP_DESCRIPTION =
   'Projects in a group inherit its secrets, files, settings, skills and MCP servers.'
+const PHOTO_DESCRIPTION = 'Shown beside the project name in the sessions list.'
+const SETTINGS_PHOTO_SIZE = 56
+
+export const ProjectPhotoSection = ({
+  project,
+  onChanged,
+}: {
+  project: Project
+  onChanged: () => void
+}) => {
+  const { busy, failure, handleChangePhoto, handleRemovePhoto } = useProjectPhoto({ onChanged })
+  const photoUrl = project.photoUrl ?? null
+  return (
+    <Section title="Project photo" description={PHOTO_DESCRIPTION}>
+      {photoUrl === null ? null : (
+        <CardRow>
+          <ProjectPhoto uri={photoUrl} size={SETTINGS_PHOTO_SIZE} cornerRadius={radius(1.4)} />
+        </CardRow>
+      )}
+      <ActionRow
+        label={photoUrl === null ? 'Add photo' : 'Change photo'}
+        loading={busy}
+        onPress={() => void handleChangePhoto(project.id)}
+      />
+      {photoUrl === null ? null : (
+        <ActionRow
+          label="Remove photo"
+          tone={EActionTone.Destructive}
+          onPress={() => void handleRemovePhoto(project.id)}
+        />
+      )}
+      {failure === null ? null : (
+        <CardRow>
+          <Text size={ETextRole.Sm} tone={ETextTone.Destructive} style={styles.failure}>
+            {failure}
+          </Text>
+        </CardRow>
+      )}
+    </Section>
+  )
+}
 
 export const GroupChoice = ({
   project,
@@ -107,3 +153,9 @@ export const RepositoryFields = ({
     </Section>
   )
 }
+
+const styles = StyleSheet.create({
+  failure: {
+    flexShrink: 1,
+  },
+})

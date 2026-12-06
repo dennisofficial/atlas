@@ -28,8 +28,18 @@ export type ThreadRow = {
   sandbox?: ECloudSandboxState | undefined
 }
 
+export type ThreadGroup = {
+  key: string
+  label: string
+  unreadCount: number
+  rowCount: number
+  firstThreadId: string
+}
+
 export type ThreadsState = {
   rows: readonly ThreadRow[]
+  groups?: readonly ThreadGroup[] | undefined
+  flatRows?: readonly ThreadRow[] | undefined
   index: number
   query: string
   loading: boolean
@@ -91,7 +101,7 @@ export function matchingThreads(state: ThreadsState): readonly ThreadRow[] {
   const asked = state.query.trim().toLowerCase()
   if (asked.length === 0) return state.rows
 
-  return state.rows.filter(
+  return (state.flatRows ?? state.rows).filter(
     (row) => row.label.toLowerCase().includes(asked) || row.threadId.toLowerCase().includes(asked),
   )
 }
@@ -196,3 +206,6 @@ export function moveSelection(args: { state: ThreadsState; delta: number }): Thr
 
 export const selectedThread = (state: ThreadsState): ThreadRow | undefined =>
   matchingThreads(state)[state.index]
+
+export const shownGroups = (state: ThreadsState): readonly ThreadGroup[] =>
+  state.query.trim().length === 0 ? (state.groups ?? []) : []

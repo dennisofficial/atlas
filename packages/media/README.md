@@ -1,8 +1,9 @@
 # @dltech/atlas-media
 
 The contract for binary attachments: pictures and files that a session uploads and later reads
-back. The package holds the `MediaStore` port, the Vercel Blob implementation, and a fake store
-for specs.
+back. The package holds the `MediaStore` port, the Vercel Blob implementation, the
+`ImageNormalizer` port with its sharp implementation, the project photo helpers, and fakes for
+specs.
 
 ## Owns
 
@@ -12,7 +13,10 @@ for specs.
 - `listBlobsOlderThan`: the pathnames under a prefix that were uploaded before a cutoff.
 - `validateMediaBytes`: the check that an upload is a supported image, matches its hash and fits an
   inline model call.
-- `FakeMediaStore`: an in-memory store for a spec.
+- `ImageNormalizer`: the port that turns an uploaded picture into a square photo.
+- `SharpImageNormalizer`: the sharp implementation, on its own subpath.
+- The project photo file name, pathname, public URL and `storeProjectPhoto`.
+- `FakeMediaStore` and `FakeImageNormalizer`: in-memory doubles for a spec.
 
 ## Does not own
 
@@ -23,10 +27,11 @@ for specs.
 
 ## Entry points
 
-| Import                        | Use it for                                                                                      |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `@dltech/atlas-media`         | `MediaStore`, `ReadDelegation`, `VercelMediaStore`, `listBlobsOlderThan`, `validateMediaBytes`. |
-| `@dltech/atlas-media/testing` | `FakeMediaStore` for a spec.                                                                    |
+| Import                        | Use it for                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `@dltech/atlas-media`         | `MediaStore`, `ReadDelegation`, `VercelMediaStore`, `listBlobsOlderThan`, `validateMediaBytes`, `ImageNormalizer`, the photos. |
+| `@dltech/atlas-media/sharp`   | `SharpImageNormalizer`. It loads the native sharp library, so only a server that resizes imports it.                           |
+| `@dltech/atlas-media/testing` | `FakeMediaStore` and `FakeImageNormalizer` for a spec.                                                                         |
 
 ## Capabilities
 
@@ -58,6 +63,26 @@ for specs.
 - `sha256Hex(bytes)`: the SHA-256 digest of the bytes as lowercase hex, the hash that the client
   sends.
 
+### Normalise a photo
+
+- `ImageNormalizer.squarePhoto({ bytes })`: returns `{ bytes, mediaType: 'image/webp' }`, a
+  center-cropped square of `SQUARE_PHOTO_EDGE` (256) px. A refusal throws `ImageRejectedError` with
+  the reason.
+- `new SharpImageNormalizer()`: checks the input before it decodes: at most
+  `MAX_PHOTO_INPUT_BYTES` (5 MiB), PNG, JPEG, GIF or WebP, each edge at most
+  `MAX_PHOTO_INPUT_EDGE` (8000) px. It keeps the first frame of an animation and applies the EXIF
+  orientation.
+- `assertPhotoInput(bytes)`: the same pre-decode check on its own.
+
+### Store a project photo
+
+- `storeProjectPhoto({ store, normalizer, bytes })`: normalises the bytes, puts them at
+  `project-photos/<sha256>.webp` and returns the file name `<sha256>.webp`.
+- `projectPhotoFileOf(bytes)`, `projectPhotoPathnameOf(file)`: the content-addressed file name and
+  its store pathname.
+- `projectPhotoUrlOf({ publicUrl, file })`: the public URL, `<publicUrl>/v1/project-photos/<file>`.
+- `PROJECT_PHOTO_FILE_PATTERN`: the only file names the public route serves.
+
 ### Sweep old blobs
 
 - `listBlobsOlderThan({ token, prefix, before })`: returns the pathnames under `prefix` whose
@@ -70,6 +95,8 @@ for specs.
 - `put({ pathname, bytes })`: writes a blob, as the port does, and seeds one.
 - `blobs`, `contents`, `deleted`, `issued`: the recorded state.
 - `presignGet` and `presignPut` return a `https://blob.fake/...` URL.
+- `new FakeImageNormalizer()`: returns the input bytes behind a marker as webp. It records
+  `received`, and setting `rejection` makes it throw `ImageRejectedError`.
 
 ## Usage
 
