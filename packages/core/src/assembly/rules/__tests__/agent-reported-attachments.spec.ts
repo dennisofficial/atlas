@@ -9,8 +9,7 @@ import { messagesFromEvents } from '../messages-from-events'
 
 const empty: Assembled = { system: [], messages: [] }
 
-const NOT_THE_OPERATOR =
-  'This is another sub-agent or teammate messaging you, not the operator speaking.'
+const NOT_THE_OPERATOR = 'This message comes from another agent, not from the operator.'
 
 const REPORT = {
   type: 'agent-reported' as const,

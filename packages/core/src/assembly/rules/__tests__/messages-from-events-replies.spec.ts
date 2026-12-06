@@ -28,7 +28,7 @@ describe('messagesFromEvents reply hints', () => {
 
     expect(text).toContain('Sub-agent brn_child general-purpose "port #336" reported:')
     expect(text).toContain(
-      'Reply by sending a message to brn_child only if it needs something from you.',
+      'Reply by sending a message to brn_child when it needs something from you.',
     )
     expect(text).not.toContain('send_message')
   })

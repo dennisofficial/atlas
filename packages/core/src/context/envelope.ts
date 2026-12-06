@@ -128,7 +128,7 @@ export function agentSaid(args: { from: string; text: string }): string {
 }
 
 export const replyLineOf = (sender: string): string =>
-  `Reply by sending a message to ${sender} only if it needs something from you. Do not reply to acknowledge or thank it: every message wakes the receiver.`
+  `Reply by sending a message to ${sender} when it needs something from you. A message wakes the receiver, so skip acknowledgements.`
 
 export function replyHintOf(args: {
   from: EMessageOrigin
