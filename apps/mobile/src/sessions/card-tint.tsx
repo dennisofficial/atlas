@@ -3,10 +3,14 @@ import { radius } from '@dltech/atlas-ui/tokens'
 import type { ReactElement } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import type { ICardEdges } from './selected-card'
+import { cardSurfaceOf, type ICardEdges, SELECTED_CARD_ALPHA } from './selected-card'
 import { LIST_ROW_GAP } from './session-row-layout'
 
-export const SELECTED_CARD_ALPHA = 0.4
+export const useGroupSurface = ({ selected }: { selected: boolean }): string => {
+  const theme = useTheme()
+  if (!selected) return theme.sidebar
+  return cardSurfaceOf({ accent: theme.sidebarAccent, base: theme.sidebar })
+}
 
 export const CardTint = ({
   edges,

@@ -1,5 +1,33 @@
 import type { IProjectGroup, ISessionEntry } from './session-groups'
 
+export const SELECTED_CARD_ALPHA = 0.4
+
+const HEX = /^#([0-9a-f]{6})$/i
+
+const channelsOf = (color: string): number[] | null => {
+  const digits = HEX.exec(color)?.[1]
+  if (digits === undefined) return null
+  return [0, 2, 4].map((at) => Number.parseInt(digits.slice(at, at + 2), 16))
+}
+
+export const cardSurfaceOf = ({
+  accent,
+  base,
+  alpha = SELECTED_CARD_ALPHA,
+}: {
+  accent: string
+  base: string
+  alpha?: number
+}): string => {
+  const over = channelsOf(accent)
+  const under = channelsOf(base)
+  if (over === null || under === null) return base
+  const blended = under.map((channel, index) =>
+    Math.round((over[index] ?? channel) * alpha + channel * (1 - alpha)),
+  )
+  return `#${blended.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+}
+
 export interface ICardEdges {
   top: boolean
   bottom: boolean

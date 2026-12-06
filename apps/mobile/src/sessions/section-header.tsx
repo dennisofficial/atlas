@@ -1,7 +1,7 @@
 import { ETextRole, ETextTone, Rule, Text, useTheme, withAlpha } from '@dltech/atlas-ui-native'
 import { Pressable, View } from 'react-native'
 
-import { CardTint } from './card-tint'
+import { CardTint, useGroupSurface } from './card-tint'
 import { Chevron, Count, headerStyles } from './header-parts'
 import { ProjectHeader } from './project-header'
 import type { ICardEdges } from './selected-card'
@@ -58,12 +58,14 @@ export const SectionHeader = ({
   onChangePhoto: (projectId: string) => void
 }) => {
   const handleToggle = () => onToggle(section.key)
+  const surface = useGroupSurface({ selected: card !== null })
   const header =
     section.kind !== ESectionKind.Project ? (
       <BucketHeader section={section} onToggle={handleToggle} />
     ) : (
       <ProjectHeader
         section={section}
+        surface={surface}
         onToggle={handleToggle}
         onNewSession={onNewSession}
         onOpenSettings={onOpenSettings}

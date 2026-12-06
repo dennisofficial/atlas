@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AnimatedListCell, AnimatedListItem, useFreshKeys } from './animated-list-cell'
 import { ArchiveUndoBar } from './archive-undo-bar'
-import { CardTint } from './card-tint'
+import { CardTint, useGroupSurface } from './card-tint'
 import { ActiveCellProvider, useCenterActiveRow } from './center-active-row'
 import { DoneToggle } from './done-toggle'
 import { EmptyProjectRow } from './empty-project-row'
@@ -89,6 +89,7 @@ export const SessionsList = ({
   showsSearchField: boolean
 }) => {
   const theme = useTheme()
+  const cardSurface = useGroupSurface({ selected: true })
   const insets = useSafeAreaInsets()
   const { partition, loadState, refreshing, refresh, reload, now, setArchiveOverride } =
     useSessions()
@@ -143,7 +144,7 @@ export const SessionsList = ({
     </View>
   )
 
-  const renderItem = (item: SectionItem) => {
+  const renderItem = ({ item, surface }: { item: SectionItem; surface: string }) => {
     if (item.kind === EItemKind.ProjectLabel) return <BucketProjectLabel name={item.name} />
     if (item.kind === EItemKind.EmptyProject) {
       return <EmptyProjectRow onStartSession={() => handleNewSession(item.projectId)} />
@@ -161,8 +162,9 @@ export const SessionsList = ({
     const handleRowDetails = () => handleOpenDetails(item.entry.id)
     return (
       <IndentGuides depth={item.depth}>
-        <SwipeableSessionRow archived={archived} onArchive={handleRowArchive}>
+        <SwipeableSessionRow surface={surface} archived={archived} onArchive={handleRowArchive}>
           <SessionRowMenu
+            surface={surface}
             archived={archived}
             onArchive={handleRowArchive}
             onDetails={handleRowDetails}
@@ -237,7 +239,10 @@ export const SessionsList = ({
                       : null
                   }
                 >
-                  {renderItem(item)}
+                  {renderItem({
+                    item,
+                    surface: section.key === selectedKey ? cardSurface : theme.sidebar,
+                  })}
                 </CardTint>
               </AnimatedListItem>
             )}

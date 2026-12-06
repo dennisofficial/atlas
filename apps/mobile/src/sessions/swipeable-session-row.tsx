@@ -72,15 +72,16 @@ const ArchiveAction = ({
 }
 
 export const SwipeableSessionRow = ({
+  surface,
   archived,
   onArchive,
   children,
 }: {
+  surface: string
   archived: boolean
   onArchive: () => void
   children: ReactNode
 }) => {
-  const theme = useTheme()
   const swipeRef = useRef<SwipeableMethods | null>(null)
 
   const handleOpen = () => {
@@ -100,7 +101,7 @@ export const SwipeableSessionRow = ({
       hitSlop={ROW_SWIPE_HIT_SLOP}
       onSwipeableOpen={handleOpen}
       onSwipeableClose={handleClose}
-      childrenContainerStyle={[styles.row, { backgroundColor: theme.sidebar }]}
+      childrenContainerStyle={[styles.row, { backgroundColor: surface }]}
       renderRightActions={(progress) => (
         <ArchiveAction archived={archived} progress={progress} onPress={onArchive} />
       )}

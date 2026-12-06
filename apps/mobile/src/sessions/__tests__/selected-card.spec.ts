@@ -2,7 +2,12 @@ import { describe, expect, it } from 'bun:test'
 
 import type { IProjectGroup, ISessionEntry } from '../session-groups'
 import { EWorkKind } from '../session-groups'
-import { headerCardEdgesOf, rowCardEdgesOf, selectedGroupKeyOf } from '../selected-card'
+import {
+  cardSurfaceOf,
+  headerCardEdgesOf,
+  rowCardEdgesOf,
+  selectedGroupKeyOf,
+} from '../selected-card'
 
 const entry = (id: string, children: ISessionEntry[] = []): ISessionEntry => ({
   id,
@@ -53,5 +58,16 @@ describe('card edges', () => {
   it('rounds only the bottom of the last row', () => {
     expect(rowCardEdgesOf({ index: 0, rows: 3 })).toEqual({ top: false, bottom: false })
     expect(rowCardEdgesOf({ index: 2, rows: 3 })).toEqual({ top: false, bottom: true })
+  })
+})
+
+describe('cardSurfaceOf', () => {
+  it('blends the accent over the sidebar into one opaque colour', () => {
+    expect(cardSurfaceOf({ accent: '#343434', base: '#141414', alpha: 0.5 })).toBe('#242424')
+    expect(cardSurfaceOf({ accent: '#ffffff', base: '#000000', alpha: 0.4 })).toBe('#666666')
+  })
+
+  it('falls back to the sidebar when a colour is not six-digit hex', () => {
+    expect(cardSurfaceOf({ accent: 'red', base: '#141414' })).toBe('#141414')
   })
 })

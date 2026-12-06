@@ -42,6 +42,7 @@ const ProjectGlyph = ({ section }: { section: ISessionSection }) => {
 
 export type TProjectHeaderProps = {
   section: ISessionSection
+  surface: string
   onToggle: () => void
   onNewSession: (projectId: string) => void
   onOpenSettings: (projectId: string) => void
@@ -51,6 +52,7 @@ export type TProjectHeaderProps = {
 
 export const ProjectHeader = ({
   section,
+  surface,
   onToggle,
   onNewSession,
   onOpenSettings,
@@ -112,7 +114,7 @@ export const ProjectHeader = ({
 
   if (projectId === null) return row
   return (
-    <ProjectHeaderMenu onReorder={onReorder} onChangePhoto={handleChangePhoto}>
+    <ProjectHeaderMenu surface={surface} onReorder={onReorder} onChangePhoto={handleChangePhoto}>
       {row}
     </ProjectHeaderMenu>
   )

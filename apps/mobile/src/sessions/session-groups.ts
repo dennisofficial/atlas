@@ -117,11 +117,18 @@ const isSummaryUnread = (summary: SessionSummary): boolean =>
     readSeq: summary.readSeq ?? null,
   })
 
+const treeRowsOf = (node: PeerTreeNode<SessionSummary>): SessionSummary[] => {
+  const { children, ...summary } = node
+  return [summary, ...children.flatMap(treeRowsOf)]
+}
+
 export const activeUnreadCountsOf = (
   sessions: readonly SessionSummary[],
 ): Map<string | null, number> =>
   unreadCountsByProject({
-    sessions: sessions.filter((summary) => peerBucketOf({ row: summary }) === EPeerBucket.Active),
+    sessions: nestPeers(sessions)
+      .filter((root) => peerBucketOf({ row: root }) === EPeerBucket.Active)
+      .flatMap(treeRowsOf),
     isUnread: isSummaryUnread,
   })
 

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 export type TProjectHeaderMenuProps = {
+  surface: string
   onReorder: () => void
   onChangePhoto: () => void
   children: ReactElement
