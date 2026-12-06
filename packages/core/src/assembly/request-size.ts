@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { ENVELOPE_CONTEXT_TAG } from '../context/envelope'
 import type { Message } from '../message/message'
-import type { MessagePart, ToolResultOutput } from '../message/parts'
+import type { MessagePart, ToolResultOutput, UserContentPart } from '../message/parts'
 import type { ToolDeclaration } from '../tools/tool'
 import type { Assembled } from './assembled'
 
@@ -39,6 +39,22 @@ const partCharsOf = (part: MessagePart): number => {
   return 0
 }
 
+const isImage = (part: UserContentPart): boolean =>
+  part.type === 'image' ||
+  part.type === 'media' ||
+  (part.type === 'file' && part.mediaType.startsWith('image/'))
+
+const imageCountOf = (part: MessagePart): number => {
+  if (part.type === 'tool-result') {
+    if (part.output.type !== 'content') return 0
+    return part.output.value.reduce((count, item) => count + (isImage(item) ? 1 : 0), 0)
+  }
+  if (part.type === 'image' || part.type === 'media' || part.type === 'file') {
+    return isImage(part) ? 1 : 0
+  }
+  return 0
+}
+
 const contextSourceOf = (part: MessagePart): string | undefined => {
   if (part.type !== 'text') return undefined
   if (!part.text.startsWith(CONTEXT_SOURCE_PREFIX)) return undefined
@@ -69,6 +85,8 @@ const messageSizes = (args: { message: Message; sizes: Sizes }): number => {
     const source = args.message.role === 'user' ? contextSourceOf(part) : undefined
     if (source !== undefined) add(args.sizes, `messages.context.${source}`, partChars)
     if (part.type === 'tool-result') add(args.sizes, 'messages.tool-results', partChars)
+    const images = imageCountOf(part)
+    if (images > 0) add(args.sizes, 'messages.images.count', images)
   }
   return chars
 }
