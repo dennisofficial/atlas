@@ -14,7 +14,11 @@ import { Alert, Platform } from 'react-native'
 
 import { useAuth } from '../../../../auth/auth-provider'
 import { useGroupsData } from '../../../../groups/use-groups'
-import { GroupChoice, RepositoryFields } from '../../../../project-settings/overview-parts'
+import {
+  GroupChoice,
+  ProjectPhotoSection,
+  RepositoryFields,
+} from '../../../../project-settings/overview-parts'
 import { EProjectLoad, useProjectSettings } from '../../../../project-settings/use-project-settings'
 import { SESSIONS_HREF } from '../../../../navigation/tabs'
 import { EResourceState } from '../../../../settings/api-resource-state'
@@ -130,6 +134,7 @@ const ProjectForm = ({
           />
         ) : null}
       </Section>
+      <ProjectPhotoSection project={project} onChanged={onReload} />
       <Section title="Repository">
         <Row label="GitHub" value={project.repo ?? 'No repository connected'} mono />
       </Section>

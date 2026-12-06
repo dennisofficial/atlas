@@ -31,10 +31,26 @@ const entry = (id: string, projectName = 'atlas'): ISessionEntry => ({
 
 const partition: ISessionPartition = {
   groups: [
-    { key: 'atlas', name: 'atlas', projectId: 'atlas', sessions: [entry('a'), entry('b')] },
-    { key: 'rcp', name: 'RCP', projectId: 'rcp', sessions: [] },
+    {
+      key: 'atlas',
+      name: 'atlas',
+      projectId: 'atlas',
+      photoUrl: null,
+      unread: 0,
+      sessions: [entry('a'), entry('b')],
+    },
+    { key: 'rcp', name: 'RCP', projectId: 'rcp', photoUrl: null, unread: 0, sessions: [] },
   ],
-  archived: [{ key: 'rcp', name: 'RCP', projectId: 'rcp', sessions: [entry('old', 'RCP')] }],
+  archived: [
+    {
+      key: 'rcp',
+      name: 'RCP',
+      projectId: 'rcp',
+      photoUrl: null,
+      unread: 0,
+      sessions: [entry('old', 'RCP')],
+    },
+  ],
 }
 
 const sessionIds = (data: ReturnType<typeof sectionsOf>[number]['data']) =>
@@ -56,6 +72,8 @@ const partitionWithDone: ISessionPartition = {
       key: 'atlas',
       name: 'atlas',
       projectId: 'atlas',
+      photoUrl: null,
+      unread: 0,
       sessions: [
         {
           ...entry('main'),
@@ -127,6 +145,8 @@ describe('sectionsOf', () => {
           key: 'atlas',
           name: 'atlas',
           projectId: 'atlas',
+          photoUrl: null,
+          unread: 0,
           sessions: [{ ...entry('main'), children: [entry('mate')] }],
         },
       ],
@@ -151,6 +171,8 @@ describe('sectionsOf', () => {
           key: 'atlas',
           name: 'atlas',
           projectId: 'atlas',
+          photoUrl: null,
+          unread: 0,
           sessions: [{ ...entry('main'), children: [entry('mate')] }],
         },
       ],

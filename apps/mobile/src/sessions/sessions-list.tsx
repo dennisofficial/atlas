@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AnimatedListCell, AnimatedListItem, useFreshKeys } from './animated-list-cell'
 import { ArchiveUndoBar } from './archive-undo-bar'
+import { CardTint } from './card-tint'
 import { ActiveCellProvider, useCenterActiveRow } from './center-active-row'
 import { DoneToggle } from './done-toggle'
 import { EmptyProjectRow } from './empty-project-row'
@@ -16,6 +17,7 @@ import { EListStatus, listStatusOf } from './list-status'
 import type { ISessionEntry } from './session-groups'
 import { publishSessionPartition } from './session-info-store'
 import { SectionHeader } from './section-header'
+import { headerCardEdgesOf, rowCardEdgesOf, selectedGroupKeyOf } from './selected-card'
 import { BucketProjectLabel, SessionRow } from './session-row'
 import { LIST_EDGE_INSET, LIST_ROW_GAP } from './session-row-layout'
 import { EItemKind, type SectionItem, sectionsOf } from './session-sections'
@@ -27,12 +29,15 @@ import { useArchiveSession } from './use-archive-session'
 import { useRenameSession } from './use-rename-session'
 import { useToggledSections } from './use-toggled-sections'
 import { ELoadState, useSessions } from './use-sessions'
+import { useProjectPhoto } from '../projects/use-project-photo'
 
 const handleNewSession = (projectId: string) =>
   router.push({ pathname: '/new', params: { project: projectId } })
 
 const handleOpenProjectSettings = (projectId: string) =>
   router.push(`/project-settings/${projectId}`)
+
+const handleReorderProjects = () => router.push('/reorder-projects')
 
 const handleOpenDetails = (sessionId: string) =>
   router.push(`/session-info/${encodeURIComponent(sessionId)}`)
@@ -93,6 +98,7 @@ export const SessionsList = ({
     onReopen: onOpen,
   })
   const { handleRename, failure: renameFailure } = useRenameSession({ reload })
+  const { handleChangePhoto, failure: photoFailure } = useProjectPhoto({ onChanged: reload })
   const { toggled, toggle: handleToggle } = useToggledSections()
   useEffect(() => {
     publishSessionPartition(partition)
@@ -100,6 +106,10 @@ export const SessionsList = ({
   const sections = useMemo(
     () => sectionsOf({ partition, query, toggled }),
     [partition, query, toggled],
+  )
+  const selectedKey = useMemo(
+    () => selectedGroupKeyOf({ groups: partition.groups, activeId }),
+    [partition, activeId],
   )
   const keys = useMemo(
     () => sections.flatMap((section) => section.data.map((item) => item.key)),
@@ -123,15 +133,12 @@ export const SessionsList = ({
   const header = (
     <View style={styles.header}>
       {showsSearchField ? <SearchField value={query} onChangeText={onQueryChange} /> : null}
-      {failure === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {failure}
-        </Text>
-      )}
-      {renameFailure === null ? null : (
-        <Text size={ETextRole.Sm} tone={ETextTone.Destructive}>
-          {renameFailure}
-        </Text>
+      {[failure, renameFailure, photoFailure].map((message) =>
+        message === null ? null : (
+          <Text key={message} size={ETextRole.Sm} tone={ETextTone.Destructive}>
+            {message}
+          </Text>
+        ),
       )}
     </View>
   )
@@ -209,13 +216,30 @@ export const SessionsList = ({
             renderSectionHeader={({ section }) => (
               <SectionHeader
                 section={section}
+                card={
+                  section.key === selectedKey
+                    ? headerCardEdgesOf({ rows: section.data.length })
+                    : null
+                }
                 onToggle={handleToggle}
                 onNewSession={handleNewSession}
                 onOpenSettings={handleOpenProjectSettings}
+                onReorder={handleReorderProjects}
+                onChangePhoto={(projectId) => void handleChangePhoto(projectId)}
               />
             )}
-            renderItem={({ item }) => (
-              <AnimatedListItem fresh={fresh.has(item.key)}>{renderItem(item)}</AnimatedListItem>
+            renderItem={({ item, index, section }) => (
+              <AnimatedListItem fresh={fresh.has(item.key)}>
+                <CardTint
+                  edges={
+                    section.key === selectedKey
+                      ? rowCardEdgesOf({ index, rows: section.data.length })
+                      : null
+                  }
+                >
+                  {renderItem(item)}
+                </CardTint>
+              </AnimatedListItem>
             )}
           />
         </LayoutAnimationConfig>

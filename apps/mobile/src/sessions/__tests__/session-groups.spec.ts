@@ -17,9 +17,14 @@ const NOW = Date.parse('2026-11-03T20:00:00.000Z')
 const hoursAgo = (hours: number): string => new Date(NOW - hours * 3_600_000).toISOString()
 
 const projects = [
-  { id: 'neo', name: 'comp-neo', createdAt: hoursAgo(500) },
-  { id: 'atlas', name: 'atlas', createdAt: hoursAgo(900) },
-  { id: 'rcp', name: 'RCP', createdAt: hoursAgo(100) },
+  { id: 'neo', name: 'comp-neo', createdAt: hoursAgo(500), photoUrl: null },
+  {
+    id: 'atlas',
+    name: 'atlas',
+    createdAt: hoursAgo(900),
+    photoUrl: 'https://photos.test/atlas.webp',
+  },
+  { id: 'rcp', name: 'RCP', createdAt: hoursAgo(100), photoUrl: null },
 ]
 
 const summaryOf = (overrides: Partial<SessionSummary> & { sessionId: string }): SessionSummary => ({
@@ -38,7 +43,7 @@ const entriesOf = (partition: ReturnType<typeof partitionSessions>) =>
   partition.groups.flatMap((group) => group.sessions)
 
 describe('partitionSessions', () => {
-  it('orders projects by creation and sessions oldest-created first', () => {
+  it('orders projects as the API lists them and sessions oldest-created first', () => {
     const partition = partitionSessions({
       projects,
       sessions: [
@@ -47,14 +52,18 @@ describe('partitionSessions', () => {
         summaryOf({ sessionId: 'neo', projectId: 'neo' }),
       ],
     })
-    expect(partition.groups.map((group) => group.name)).toEqual(['atlas', 'comp-neo'])
-    expect(partition.groups[0]?.sessions.map((session) => session.id)).toEqual(['early', 'late'])
-    expect(partition.groups[1]?.sessions.map((session) => session.id)).toEqual(['neo'])
+    expect(partition.groups.map((group) => group.name)).toEqual(['comp-neo', 'atlas'])
+    expect(partition.groups[1]?.sessions.map((session) => session.id)).toEqual(['early', 'late'])
+    expect(partition.groups[0]?.sessions.map((session) => session.id)).toEqual(['neo'])
+    expect(partition.groups[1]?.photoUrl).toBe('https://photos.test/atlas.webp')
   })
 
   it('hides a project with no active sessions, however new or recently archived', () => {
     const partition = partitionSessions({
-      projects: [...projects, { id: 'fresh', name: 'fresh', createdAt: hoursAgo(1) }],
+      projects: [
+        ...projects,
+        { id: 'fresh', name: 'fresh', createdAt: hoursAgo(1), photoUrl: null },
+      ],
       sessions: [summaryOf({ sessionId: 'done', projectId: 'neo', archivedAt: hoursAgo(0.1) })],
     })
     expect(partition.groups).toEqual([])
@@ -104,6 +113,35 @@ describe('partitionSessions', () => {
     expect(entries.find((entry) => entry.id === 'unread')?.unread).toBe(true)
     expect(entries.find((entry) => entry.id === 'read')?.unread).toBe(false)
     expect(entries.find((entry) => entry.id === 'working')?.unread).toBe(false)
+  })
+
+  it('counts unread sessions per project, children under their root, archived ones left out', () => {
+    const partition = partitionSessions({
+      projects,
+      sessions: [
+        summaryOf({ sessionId: 'root', lastAssistantSeq: 2, readSeq: 2 }),
+        summaryOf({
+          sessionId: 'child',
+          projectId: 'neo',
+          spawnedBy: 'root',
+          lastAssistantSeq: 3,
+          readSeq: 1,
+        }),
+        summaryOf({ sessionId: 'loud', projectId: 'neo', lastAssistantSeq: 3, readSeq: 1 }),
+        summaryOf({
+          sessionId: 'shelved',
+          projectId: 'neo',
+          lastAssistantSeq: 3,
+          readSeq: 1,
+          archivedAt: hoursAgo(1),
+        }),
+        summaryOf({ sessionId: 'quiet', projectId: 'rcp', lastAssistantSeq: 3, readSeq: 3 }),
+      ],
+    })
+    const unreadOf = (name: string) => partition.groups.find((group) => group.name === name)?.unread
+    expect(unreadOf('atlas')).toBe(1)
+    expect(unreadOf('comp-neo')).toBe(1)
+    expect(unreadOf('RCP')).toBe(0)
   })
 
   it('marks a session a routine produced, and only that session', () => {
