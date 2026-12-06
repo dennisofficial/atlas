@@ -59,7 +59,8 @@ describe('the sessions pod', () => {
     expect(text).toContain('s0 (the parser) created this one')
     expect(text).toContain('not its owner')
     expect(text).toContain('Report the outcome to the operator in your own thread')
-    expect(text).toContain('only when the brief asks for a reply')
+    expect(text).toContain('only when the brief asks for a report, when you are blocked on it')
+    expect(text).toContain('Send no acknowledgement, thanks or progress update')
   })
 
   it('does not make every spawned session report back', () => {
