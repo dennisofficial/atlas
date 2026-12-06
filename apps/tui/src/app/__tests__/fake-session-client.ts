@@ -44,6 +44,7 @@ import { eventSchema, eventTypes, views } from '../registered-plugins'
 import type { AuthRefusal, SessionClient } from '../session-client'
 import { fakeArtifacts } from './fake-artifacts'
 import type { ProjectChoice } from '../../ui/project-prompt-model'
+import { reorderedProjects } from '../project-reorder'
 import type {
   ArtifactDataKeyBody,
   ArtifactDataListBody,
@@ -71,6 +72,7 @@ import type {
   ModelsReply,
   OperatorAnswerBody,
   PresenceBody,
+  ProjectMoveBody,
   ProjectSaveBody,
   SecretNameBody,
   SecretPutBody,
@@ -107,6 +109,7 @@ export type FakeCalls = {
   createSession: SessionCreateInput[]
   runCommand: SessionCommandInput[]
   createProject: ProjectSaveBody[]
+  moveProject: ProjectMoveBody[]
   listProjects: number
   listModels: number
   commands: number
@@ -330,6 +333,7 @@ export const fakeSessionClient = (args: {
     createSession: [],
     runCommand: [],
     createProject: [],
+    moveProject: [],
     listProjects: 0,
     listModels: 0,
     commands: 0,
@@ -512,6 +516,11 @@ export const fakeSessionClient = (args: {
     },
     listProjects: async () => {
       calls.listProjects += 1
+      return projects
+    },
+    moveProject: async (input) => {
+      calls.moveProject.push(input)
+      projects = reorderedProjects({ projects, move: input })
       return projects
     },
     createProject: async (input) => {

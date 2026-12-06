@@ -9,6 +9,7 @@ import {
   matchingThreads,
   moveSelection,
   selectedThread,
+  shownGroups,
   threadAge,
   threadRows,
   visibleChips,
@@ -272,6 +273,31 @@ describe('the filter the query applies', () => {
 
   it('ignores case', () => {
     expect(matchingThreads({ ...opened(), query: 'AUTH' }).length).toBe(1)
+  })
+
+  it('searches the flat list and hides the group headers while a query is active', () => {
+    const grouped = opened()
+    const state: ThreadsState = {
+      ...grouped,
+      rows: [...grouped.rows].reverse(),
+      flatRows: grouped.rows,
+      groups: [{ key: 'p', label: 'P', unreadCount: 0, rowCount: 3, firstThreadId: 'thread-c' }],
+    }
+
+    expect(matchingThreads(state).map((row) => row.threadId)).toEqual([
+      'thread-c',
+      'thread-b',
+      'thread-a',
+    ])
+    expect(shownGroups(state).map((group) => group.key)).toEqual(['p'])
+
+    const asked = { ...state, query: 'thread' }
+    expect(matchingThreads(asked).map((row) => row.threadId)).toEqual([
+      'thread-a',
+      'thread-b',
+      'thread-c',
+    ])
+    expect(shownGroups(asked)).toEqual([])
   })
 })
 

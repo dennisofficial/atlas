@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 
 import { NoticeStack } from '../ui/components/notice-stack'
 import { Threads } from '../ui/components/threads'
@@ -9,6 +9,12 @@ export function SessionsScreen(props: {
   list: SessionListControl
   onDismiss: () => void
 }): React.ReactNode {
+  const { handleProjectsShown } = props.list
+
+  useEffect(() => {
+    handleProjectsShown()
+  }, [handleProjectsShown])
+
   return (
     <>
       <box flexGrow={1} />

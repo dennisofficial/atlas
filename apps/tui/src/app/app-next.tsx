@@ -140,6 +140,7 @@ export function AppNext(props: AppNextProps): React.ReactNode {
     follow,
     onPick: nav.handlePick,
     now,
+    projects: client?.api ?? null,
     pendingOpen: launch.open,
     lastSessionId: props.initialAccount?.lastSessionId ?? null,
     onProblem: problemOf,
