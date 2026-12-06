@@ -1,6 +1,5 @@
-import { InProgressScreen } from '../../../../navigation/in-progress-screen'
-import { EAppTab } from '../../../../navigation/tabs'
+import { RoutinesScreen } from '../../../../routines/routines-screen'
 
-export default function RoutinesScreen() {
-  return <InProgressScreen tab={EAppTab.Routines} />
+export default function RoutinesTab() {
+  return <RoutinesScreen />
 }

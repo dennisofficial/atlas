@@ -1,7 +1,6 @@
+import { isRoutineSessionLive } from '@dltech/atlas-client/routines'
 import type { ESessionStatus } from '@dltech/atlas-core'
 import type { Routine, SessionSummary } from '@dltech/atlas-protocol'
-
-import { isRoutineSessionLive } from './routine-state'
 
 export type RoutineFeedRun = {
   routineId: string

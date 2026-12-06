@@ -1,0 +1,76 @@
+import { createApiClient } from '@dltech/atlas-api-router'
+import type { Routine } from '@dltech/atlas-protocol'
+import { describe, expect, it } from 'bun:test'
+
+import { routinesApi } from '../routines-api'
+
+const routine: Routine = {
+  routineId: 'rt_1',
+  projectId: 'p1',
+  name: 'Morning triage',
+  prompt: 'Triage the inbox.',
+  cron: '0 7 * * *',
+  timezone: 'Europe/London',
+  enabled: true,
+  model: null,
+  effort: null,
+  fast: null,
+  nextRunAt: '2026-12-07T07:00:00.000Z',
+  lastRunAt: null,
+  lastSessionId: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+}
+
+const setup = () => {
+  const requests: { route: string; input: unknown }[] = []
+  const fetchFn: typeof fetch = Object.assign(
+    async (target: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(target))
+      const route = url.pathname.split('/').at(-1) ?? ''
+      const body = init?.body ? JSON.parse(String(init.body)) : null
+      const input = url.searchParams.has('input')
+        ? JSON.parse(url.searchParams.get('input') ?? '{}')
+        : body?.atlasB64
+          ? JSON.parse(atob(body.atlasB64))
+          : body
+      requests.push({ route, input })
+      if (route === 'routines.list')
+        return Response.json({ result: { data: { routines: [routine] } } })
+      if (route === 'routines.update')
+        return Response.json({ result: { data: { ...routine, enabled: input.enabled } } })
+      if (route === 'routines.runNow')
+        return Response.json({ result: { data: { sessionId: 'ses_1' } } })
+      return Response.json({ result: { data: { ok: true } } })
+    },
+    { preconnect: () => undefined },
+  )
+  return {
+    requests,
+    api: routinesApi({ api: createApiClient({ baseUrl: 'https://test.example', fetchFn }) }),
+  }
+}
+
+describe('mobile routines API', () => {
+  it('lists routines', async () => {
+    const { api, requests } = setup()
+    expect(await api.list()).toEqual([routine])
+    expect(requests).toEqual([{ route: 'routines.list', input: {} }])
+  })
+
+  it('pauses a routine by turning it off', async () => {
+    const { api, requests } = setup()
+    const paused = await api.setEnabled({ routineId: 'rt_1', enabled: false })
+    expect(paused.enabled).toBe(false)
+    expect(requests.at(-1)).toEqual({
+      route: 'routines.update',
+      input: { routineId: 'rt_1', enabled: false },
+    })
+  })
+
+  it('runs a routine now and returns its session', async () => {
+    const { api, requests } = setup()
+    expect(await api.runNow({ routineId: 'rt_1' })).toEqual({ sessionId: 'ses_1' })
+    expect(requests.at(-1)).toEqual({ route: 'routines.runNow', input: { routineId: 'rt_1' } })
+  })
+})

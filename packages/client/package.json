@@ -12,6 +12,7 @@
     "./account": "./src/account/index.ts",
     "./settings": "./src/settings/index.ts",
     "./artifacts": "./src/artifacts/index.ts",
+    "./routines": "./src/routines/index.ts",
     "./browser": "./src/browser/index.ts",
     "./browser-return": "./src/browser-return/index.ts",
     "./loopback": "./src/loopback/index.ts",
@@ -30,6 +31,7 @@
     "@dltech/atlas-core": "workspace:*",
     "@dltech/atlas-models": "workspace:*",
     "@dltech/atlas-protocol": "workspace:*",
+    "@dltech/atlas-schedule": "workspace:*",
     "@dltech/atlas-wire": "workspace:*",
     "ai": "^7.0.180",
     "zod": "^4.4.3"

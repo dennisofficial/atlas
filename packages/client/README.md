@@ -15,6 +15,7 @@ The headless client library that web, the TUI and the mobile app share.
 - The browser return: the PKCE pair, the return store and, for Bun clients, the loopback listeners.
 - The settings logic that web and the mobile app share: the pages, the scopes, the drafts and the copy of each page.
 - The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft of one entry.
+- The routine rules that web and the mobile app share: the schedule summary, the state, the meta line, the project groups and the run outcome words.
 - The chat step types for the AI SDK.
 
 ## Does not own
@@ -35,6 +36,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
 | `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                     |
+| `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the project groups and the run outcome words.                                                                 |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                           |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                             |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                  |
@@ -157,6 +159,15 @@ The headless client library that web, the TUI and the mobile app share.
 - `sortedDataEntries(entries)`, `filteredDataEntries({ entries, query })`: the entries in key order, and the entries whose key holds the query, case-insensitive and in key order too. A blank query keeps every entry. `ArtifactDataEntry` is the wire row.
 - `initialDataEditorState`, `dataEditorReducer`, `EDataEditorAction`, `DataEditorState`, `DataEditorAction`: the draft of one entry, with the actions `Loaded`, `Edited`, `SaveStarted`, `Saved`, `SaveFailed` and `Reverted`. `Saved` takes the text that the server kept, so an edit during the save stays dirty.
 - `isDirty(state)`, `canSave(state)`, `draftError(state)`: whether the draft differs from the saved text, whether a save can start (dirty, valid JSON, not saving), and the problem that the parse of the draft gives.
+
+### Show a routine
+
+- `scheduleSummaryOf(cron)`, `scheduleSummaryIsExact(cron)`, `cronOf(cron)`, `isKnownTimezone(zone)`, `nextOccurrencesOf({ cron, timeZone, from, count })`: the plain-words schedule ("Every weekday at 07:00"), whether it reads back to the same cron, and the next fire times.
+- `ERoutineState`, `routineStateOf({ routine, sessionState })`, `pushedSessionStateOf({ sessionId, sessions })`, `isRoutineSessionLive(state)`: working, idle, skipped or off, from the routine and the state of its last session.
+- `metaLineOf({ routine, state, now, timeZone })`: the one line under a routine name, such as `Every day at 07:00, next in 3h`.
+- `routineGroupsOf({ routines, projects })`: the routines grouped by project, in project order. A project needs only `id` and `name`.
+- `relativeOf({ from, to })`, `dateAt({ iso, timeZone })`, `clockAt({ iso, timeZone })`: the time labels.
+- `ROUTINE_RUN_OUTCOME_WORD`: the word of each run outcome.
 
 ### Read skills
 
