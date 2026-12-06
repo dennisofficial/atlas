@@ -1,12 +1,14 @@
 import type { CommandHandler } from '@dltech/atlas-commands'
 import {
   ECompactionAnchor,
+  EModelPurpose,
   SUMMARY_REFUSAL_NOTHING,
   summaryTargetOf,
   transcriptOfRange,
   type Event,
   type EventRef,
   type ModelPort,
+  type ThreadId,
 } from '@dltech/atlas-core'
 
 import { SUMMARY_INSTRUCTION } from './prompt'
@@ -21,10 +23,12 @@ export const SUMMARY_TIMEOUT_MS = 120_000
 const summaryFrom = async ({
   model,
   origin,
+  threadId,
   transcript,
 }: {
   model: ModelPort
   origin: EventRef
+  threadId: ThreadId
   transcript: string
 }): Promise<string> => {
   const result = await model.step({
@@ -36,6 +40,7 @@ const summaryFrom = async ({
     },
     tools: [],
     signal: AbortSignal.timeout(SUMMARY_TIMEOUT_MS),
+    call: { purpose: EModelPurpose.Summary, threadId },
   })
   return result.parts
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
@@ -72,7 +77,7 @@ export const summariseHandler: CommandHandler<unknown> = async ({
   const transcript = transcriptOfRange({ events, fromSeq, throughSeq })
   let summary: string
   try {
-    summary = await summaryFrom({ model, origin, transcript })
+    summary = await summaryFrom({ model, origin, threadId: last.threadId, transcript })
   } catch (failure) {
     const detail = failure instanceof Error ? failure.message : String(failure)
     return { kind: 'refused', reason: `${REFUSAL_SUMMARY_FAILED}: ${detail}` }

@@ -8,7 +8,7 @@ import {
   SUB_AGENT_PROMPT_GROUPS,
   type ModelPort,
 } from '@dltech/atlas-core'
-import { InMemoryToolRegistry } from '@dltech/atlas-agent'
+import { InMemoryToolRegistry, TracedClassifier } from '@dltech/atlas-agent'
 import { classifierOf, classifierStatusOf } from '@dltech/atlas-classifier'
 import {
   DaemonAgentFileSystemPort,
@@ -384,8 +384,12 @@ export const createSessionRuntimeFactory = (
       throw error
     }
 
-    const classifier = classifierOf(config.classifier)
     const classifierStatus = classifierStatusOf(config.classifier)
+    const classifier = new TracedClassifier({
+      inner: classifierOf(config.classifier),
+      trace,
+      status: classifierStatus,
+    })
 
     const keepAlive = startKeepAlive({
       sandbox: provider,

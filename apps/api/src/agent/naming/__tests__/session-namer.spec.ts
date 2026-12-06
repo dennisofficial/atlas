@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
+import { EModelPurpose } from '@dltech/atlas-core'
 import { useTestDatabase } from '@dltech/atlas-db/testing'
+import { ESpan } from '@dltech/atlas-observability'
+import { RecordingTracer } from '@dltech/atlas-observability/testing'
 
 import { cipher, seedApiKeyAccount, seedOwner } from '../../config/__tests__/config-reader.fixture'
 import { setting } from '../../config/__tests__/model-config.fixture'
@@ -95,6 +98,46 @@ describe('sessionNamerOf', () => {
     expect(seen.map((call) => JSON.parse(call.body).model)).toEqual([
       'claude-haiku-4-5',
       'claude-opus-4-1',
+    ])
+  })
+
+  it('traces each naming call with its purpose, model and session', async () => {
+    const { db } = testDb()
+    await seedOwner(db)
+    await seedApiKeyAccount(db)
+    recordFetch()
+    const tracer = new RecordingTracer()
+    const traceOwners: string[] = []
+
+    await sessionNamerOf({
+      db,
+      cipher,
+      tokens: refusingTokens,
+      traceFor: (distinctId) => {
+        traceOwners.push(distinctId)
+        return tracer
+      },
+    })({
+      userId: 'user-1',
+      projectId: null,
+      sessionId: 's-1',
+      text: 'fix the login bug',
+      modelRef: 'anthropic/claude-opus-4-1',
+    })
+
+    expect(traceOwners).toEqual(['user-1'])
+    expect(tracer.named(ESpan.ModelCall).map((span) => span.fields)).toEqual([
+      expect.objectContaining({
+        purpose: EModelPurpose.Naming,
+        provider: 'anthropic',
+        model: 'claude-haiku-4-5',
+        sessionId: 's-1',
+      }),
+      expect.objectContaining({
+        purpose: EModelPurpose.Naming,
+        model: 'claude-opus-4-1',
+        sessionId: 's-1',
+      }),
     ])
   })
 })

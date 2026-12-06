@@ -1,5 +1,5 @@
 import type { CallId, RunId, ThreadId } from '@dltech/atlas-core'
-import type { EAuthKind } from '@dltech/atlas-core'
+import type { EAuthKind, EModelPurpose } from '@dltech/atlas-core'
 
 export enum ESpan {
   Turn = 'turn',
@@ -110,6 +110,7 @@ export type SpanFields = {
   readonly provider?: string | undefined
   readonly model?: string | undefined
   readonly auth?: EAuthKind | undefined
+  readonly purpose?: EModelPurpose | undefined
   readonly tool?: string | undefined
   readonly hook?: string | undefined
   readonly resource?: string | undefined
@@ -159,12 +160,14 @@ export type SpanRequest<T> = {
   name: ESpan
   fields?: SpanFields | undefined
   root?: boolean | undefined
+  rootWhenOrphan?: boolean | undefined
   run: (span: SpanHandle) => Promise<T>
 }
 
 /**
  * Times one unit of work. The active span follows the async call chain, so `run` nests what it
- * starts. A root span always opens a fresh trace; any other span outside a trace is not recorded.
+ * starts. A root span always opens a fresh trace. Any other span outside a trace is not recorded,
+ * unless it asks for `rootWhenOrphan`: then it opens a fresh trace there and nests everywhere else.
  */
 export abstract class TracePort {
   abstract span<T>(request: SpanRequest<T>): Promise<T>
@@ -177,6 +180,9 @@ export class NullTracer extends TracePort {
     return run(NULL_SPAN_HANDLE)
   }
 }
+
+export const recordsOutsideTrace = (request: SpanRequest<unknown>): boolean =>
+  request.root === true || request.rootWhenOrphan === true
 
 export const spanWith = <T>(trace: TracePort | undefined, request: SpanRequest<T>): Promise<T> =>
   trace === undefined ? request.run(NULL_SPAN_HANDLE) : trace.span(request)

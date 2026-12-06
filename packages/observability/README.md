@@ -50,7 +50,12 @@ spans. The core tiers depend on the ports. Only the node tier imports a vendor S
 - `TracePort.span({ name, fields, root, run })`: runs `run` inside a span. The active span follows
   the async call chain, so a nested call nests its span.
 - Set `root: true` for the first span of a new trace. A non-root span outside an active trace runs
-  the callback with `NULL_SPAN_HANDLE` and records nothing.
+  the callback with `NULL_SPAN_HANDLE` and records nothing, unless it sets `rootWhenOrphan: true`:
+  then it opens a new trace there and nests like any other span inside one.
+- `traceModelCall({ trace, call, provider, model, fields?, run })`: the one `model.call` span every
+  model request goes through, whatever its port. `call` is the `ModelCallTag` (`purpose`,
+  `threadId?`). `run` gets a `ModelCallHandle`, whose `usage(partial)` sets the token fields.
+  `usageFieldsOf(usage)` maps a usage to the span fields.
 - Root spans today: a turn, the API's prompt post, and the holder's take-over, wake wait, prepare,
   drain, idle release, the idle release's final observation and cleanup.
 - `spanWith(trace, request)`: runs a span when a tracer exists, and runs the work alone when it does

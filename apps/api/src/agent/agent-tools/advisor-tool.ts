@@ -3,6 +3,7 @@ import {
   advisorRequestOf,
   costOf,
   estimateCostUsd,
+  EModelPurpose,
   EToolChoice,
   EToolEffect,
   NOTHING_BILLED,
@@ -191,6 +192,7 @@ export class AdvisorTool extends SchemaTool<typeof inputSchema> {
         tools: request.tools,
         signal: combined,
         toolChoice: EToolChoice.None,
+        call: { purpose: EModelPurpose.Advisor, threadId },
         onChunk: (chunk) => {
           if (chunk.type === 'text-delta') onOutput?.({ stream: 'stdout', text: chunk.text })
           return chunk

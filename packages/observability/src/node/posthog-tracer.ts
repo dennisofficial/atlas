@@ -74,7 +74,11 @@ export class PosthogTracer extends TracePort {
 
   span<T>(request: SpanRequest<T>): Promise<T> {
     if (request.root === true) return OUTSIDE_EVERY_TRACE(() => this.exported(request))
-    if (this.client.getActiveSpan() === null) return request.run(NULL_SPAN_HANDLE)
+    if (this.client.getActiveSpan() === null) {
+      return request.rootWhenOrphan === true
+        ? this.exported(request)
+        : request.run(NULL_SPAN_HANDLE)
+    }
     return this.exported(request)
   }
 

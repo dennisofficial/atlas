@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   EFinishReason,
+  EModelPurpose,
   ERetryReason,
   ERunFailureKind,
   toRunId,
@@ -12,12 +13,13 @@ import { RecordingTracer } from '@dltech/atlas-observability/testing'
 
 import { THREAD, rigOf } from '../../__tests__/exit-fixture'
 import { HookChain } from '../../hooks/registry'
-import { FakeTool, fakeToolRegistry } from '../../testing'
+import { FakeTool, fakeToolRegistry, ScriptedModel } from '../../testing'
 import { HookedToolDispatcher } from '../../tools/dispatch'
 import { ModelStreamError } from '../../model/errors'
 import { ETurnStatus } from '../../loop/turn-outcome'
 import type { AgentRecordPort } from '../../record/agent-record.port'
 import { FirstTokenClock } from '../first-token'
+import { FirstTokenModel } from '../first-token-model'
 import { TracedModel } from '../traced-model'
 import { traceTurn } from '../traced-turn-deps'
 
@@ -26,8 +28,13 @@ describe('traced turn', () => {
     const trace = new RecordingTracer()
     const tool = new FakeTool('read', 'contents')
     const registry = fakeToolRegistry([tool])
+    const script = new ScriptedModel([
+      { calls: [{ callId: 'c1', name: 'read', input: {} }] },
+      { text: 'done' },
+    ])
     const { runner } = rigOf({
-      script: [{ calls: [{ callId: 'c1', name: 'read', input: {} }] }, { text: 'done' }],
+      script: [],
+      model: new TracedModel({ inner: script, trace }),
       tools: [tool],
       overrides: {
         trace,
@@ -50,6 +57,7 @@ describe('traced turn', () => {
     const calls = trace.named(ESpan.ModelCall)
     expect(calls).toHaveLength(2)
     expect(calls.every((call) => call.parent === turn)).toBe(true)
+    expect(calls[0]?.fields).toMatchObject({ purpose: EModelPurpose.Turn, threadId: THREAD })
     expect(calls[0]?.fields.toolCalls).toBe(1)
     expect(calls[0]?.fields.sizes?.total).toBeGreaterThan(0)
     expect(calls[0]?.fields.sizes?.messages).toBeGreaterThan(0)
@@ -144,16 +152,18 @@ describe('traced turn', () => {
       { type: 'text-delta', id: 't', text: 'a' },
       { type: 'text-delta', id: 't', text: 'b' },
     ]
-    const model = new TracedModel({
-      trace,
-      firstToken,
-      inner: {
-        identity: { id: 'p', modelId: 'm' },
-        step: async ({ onChunk }) => {
-          for (const chunk of chunks) onChunk?.(chunk)
-          return { parts: [], toolCalls: [], finishReason: EFinishReason.Stop }
+    const model = new FirstTokenModel({
+      clock: firstToken,
+      inner: new TracedModel({
+        trace,
+        inner: {
+          identity: { id: 'p', modelId: 'm' },
+          step: async ({ onChunk }) => {
+            for (const chunk of chunks) onChunk?.(chunk)
+            return { parts: [], toolCalls: [], finishReason: EFinishReason.Stop }
+          },
         },
-      },
+      }),
     })
     const record = {
       ownEvents: async () => [
@@ -196,51 +206,5 @@ describe('traced turn', () => {
     const { runner } = rigOf({ script: [{ text: 'hi' }] })
     const outcome = await runner.say({ threadId: THREAD, text: 'go' })
     expect(outcome.status).toBe(ETurnStatus.Completed)
-  })
-})
-
-describe('TracedModel', () => {
-  it('marks first chunk, reasoning and output once each and keeps the caller filter', async () => {
-    const trace = new RecordingTracer()
-    const seen: string[] = []
-    const model = new TracedModel({
-      trace,
-      inner: {
-        identity: { id: 'p', modelId: 'm' },
-        step: async ({ onChunk }) => {
-          const chunks: Chunk[] = [
-            { type: 'reasoning-delta', id: 'r', text: 'x' },
-            { type: 'text-delta', id: 't', text: 'a' },
-            { type: 'text-delta', id: 't', text: 'b' },
-          ]
-          for (const chunk of chunks) onChunk?.(chunk)
-          return { parts: [], toolCalls: [], finishReason: EFinishReason.Stop, ranFast: true }
-        },
-      },
-    })
-
-    await trace.span({
-      name: ESpan.Turn,
-      root: true,
-      run: () =>
-        model.step({
-          assembled: { system: [], messages: [] },
-          tools: [],
-          signal: new AbortController().signal,
-          onChunk: (chunk) => {
-            seen.push(chunk.type)
-            return chunk
-          },
-        }),
-    })
-
-    const [call] = trace.named(ESpan.ModelCall)
-    expect(call?.marks).toEqual([
-      ESpanMark.FirstChunk,
-      ESpanMark.FirstReasoning,
-      ESpanMark.FirstOutput,
-    ])
-    expect(seen).toEqual(['reasoning-delta', 'text-delta', 'text-delta'])
-    expect(call?.fields.speed).toBe(ESpanSpeed.Fast)
   })
 })

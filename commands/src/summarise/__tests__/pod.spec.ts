@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ScriptedModel } from '@dltech/atlas-agent/testing'
 import {
   ECompactionAnchor,
+  EModelPurpose,
   SUMMARY_REFUSAL_CANNOT,
   SUMMARY_REFUSAL_NOTHING,
   type Event,
@@ -65,6 +66,7 @@ describe('summariseHandler', () => {
     ])
     const request = model.requests[0]
     expect(request?.tools).toEqual([])
+    expect(request?.call?.purpose).toBe(EModelPurpose.Summary)
     expect(request?.assembled.messages).toHaveLength(1)
     expect(JSON.stringify(request?.assembled.messages[0]?.message)).toContain('Operator: first')
     expect(JSON.stringify(request?.assembled.messages[0]?.message)).not.toContain('second')

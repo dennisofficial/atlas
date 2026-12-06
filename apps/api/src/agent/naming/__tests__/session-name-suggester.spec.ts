@@ -64,6 +64,7 @@ describe('sessionNameSuggesterOf', () => {
     expect(asks[0]).toMatchObject({
       userId: 'user-1',
       projectId: 'proj-1',
+      sessionId: SESSION,
       modelRef: session?.modelRef,
       text: 'Operator: fix the login page\nAtlas: Fixed it',
     })

@@ -1,10 +1,12 @@
-import { classifierOf } from '@dltech/atlas-classifier'
+import { classifierOf, classifierStatusOf } from '@dltech/atlas-classifier'
+import { TracedClassifier } from '@dltech/atlas-agent'
 import { EClassifierFault, type ClassifierQuestion } from '@dltech/atlas-core'
 import { db } from '@dltech/atlas-db'
+import type { TracePort } from '@dltech/atlas-observability'
 import { Inject, Injectable } from '@nestjs/common'
 
 import { SecretCipherService } from '../../../_lib/crypto/secret-cipher.service'
-import { classifierConfigOf, scopedSettingsOf } from '../../../agent'
+import { TRACE_FOR, classifierConfigOf, scopedSettingsOf } from '../../../agent'
 
 export const CLASSIFIER_FETCH = Symbol('CLASSIFIER_FETCH')
 
@@ -23,6 +25,7 @@ export class ClassifierService {
   constructor(
     @Inject(SecretCipherService) private readonly cipher: SecretCipherService,
     @Inject(CLASSIFIER_FETCH) private readonly http: typeof globalThis.fetch,
+    @Inject(TRACE_FOR) private readonly traceFor: (distinctId: string) => TracePort,
   ) {}
 
   async test(args: { userId: string }): Promise<ClassifierTestResult> {
@@ -31,10 +34,12 @@ export class ClassifierService {
       db.orm.public.ActiveAccount.where({ userId: args.userId }).all(),
       scopedSettingsOf({ db, userId: args.userId, projectId: null }),
     ])
-    const classifier = classifierOf(
-      classifierConfigOf({ cipher: this.cipher, accounts, activeAccounts, settings }),
-      { fetch: this.http },
-    )
+    const config = classifierConfigOf({ cipher: this.cipher, accounts, activeAccounts, settings })
+    const classifier = new TracedClassifier({
+      inner: classifierOf(config, { fetch: this.http }),
+      trace: this.traceFor(args.userId),
+      status: classifierStatusOf(config),
+    })
     const startedAt = Date.now()
     const outcome = await classifier.classify({
       state: 'Atlas is checking that the classifier answers.',
