@@ -201,9 +201,20 @@ out acquiring it (P1002). `scripts/migrate-deploy.mjs` retries the deploy three 
 backoff. The pre-deploy runs it before the verify step. The verify step sets `DATABASE_URL` to
 `DIRECT_URL` for the same reason.
 
-**Fix forward, never roll back.** A bad deploy is repaired by the next merge. A migration may therefore
-drop or rename in the same deploy as the code that stops using it. Prisma 8 has no down-migrations,
-and nothing here writes down-DDL.
+**Fix forward, never roll back.** A bad deploy is repaired by the next merge. Prisma 8 has no
+down-migrations, and nothing here writes down-DDL.
+
+**Drop or rename a column in two deploys.** The old instances keep serving until the new one is
+live, and `db.orm.public.<Model>` reads select every column in the contract, so a DROP in the same
+deploy fails their reads with "column X does not exist" (`Session.sandboxProvider`, #3242,
+2026-11-30: about 2 minutes of failed claims). Deploy 1 has no migration: it stops writing the
+column and makes every ORM call on the model list its columns with `.select('a', 'b', ...)`
+(`first`, `where().all()` and the RETURNING of `upsert`). Once deploy 1 is live on Render and
+trigger.dev, deploy 2 carries the schema change and the DROP, planned with
+`bunx prisma migration plan --name <slug> --delete Model.column`. The plan does not update
+`packages/db/migrations/app/refs/db.json`: set its `hash` to the new migration's `to` by hand and keep `invariants`
+(`SessionView.version`, #3306 then #3310). After deploy 2, search the Render logs for
+"does not exist".
 
 Lost data comes back from PlanetScale's backups. A restore never happens in place. Pick
 a backup or a point in time (up to 5 minutes ago) under Backups and restore it to a **new
