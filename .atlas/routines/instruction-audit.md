@@ -4,7 +4,7 @@ Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.m
 `apps/web/CLAUDE.md` = its `AGENTS.md`, `packages/*/AGENTS.md`, `evals/**/AGENTS.md`). `deprecated/` is
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
 the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
-R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 added 2026-12-04.
+R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 added 2026-12-04; R29–R30 added 2026-12-07.
 
 ## Rules
 
@@ -29,7 +29,7 @@ R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 adde
 | R17 | Every `packages/*`, `plugins/*`, `commands/` has a template `README.md`          | `AGENTS.md:43`                             | `bun scripts/check-package-readmes.ts`                                             |
 | R18 | Mobile: native stack header, no custom `header`, no JS back button on iOS        | `apps/mobile/AGENTS.md:9,17`               | grep `header:`, `BackButton`, `router.back()` in `apps/mobile/src`                 |
 | R19 | Mobile: no hard-coded status bar or notch size                                   | `apps/mobile/AGENTS.md:29`                 | grep numeric `top`/`paddingTop` insets                                             |
-| R20 | Every `apps/api` env schema key has a line in every tier file                    | `apps/api/AGENTS.md:252`                   | diff Joi keys in `sections/*.ts` against `.env.*.enc` keys                         |
+| R20 | Every `apps/api` env schema key has a line in every tier file                    | `apps/api/AGENTS.md:287`                   | `apps/api/test/env-alignment.spec.ts` (schema keys vs tier keys)                   |
 | R21 | No `.prisma` contract file declares the `v1_archive` schema                      | `packages/db/AGENTS.md:110`                | grep `v1_archive` in `*.prisma`                                                    |
 | R22 | Mobile: loading uses `Spinner`, never `ActivityIndicator`                        | `apps/mobile/AGENTS.md:7`                  | grep `ActivityIndicator` in `apps/mobile/src`                                      |
 | R23 | Mobile: bar colours only via `barHeaderOptionsOf`, no plain `headerStyle` colour | `apps/mobile/AGENTS.md:56`                 | grep `headerStyle` outside `src/navigation/glass-header.ts`                        |
@@ -38,22 +38,21 @@ R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 adde
 | R26 | Mobile: no `SideInsetFrame` around a `Stack`, `SessionsDrawer` or `NativeTabs`   | `apps/mobile/AGENTS.md:81`                 | grep `SideInsetFrame` in `apps/mobile/src`                                         |
 | R27 | Artifacts: only `create` mints a subdomain (`createArtifact`)                    | `apps/api/AGENTS.md:115`                   | grep `createArtifact(` in non-spec `apps/api/src`                                  |
 | R28 | Mobile: MathJax loads on the first formula, never at import                      | `apps/mobile/AGENTS.md:126`                | grep `@mathjax` in `apps/mobile/src` (only `mathjax-engine.ts`, `require`d lazily) |
+| R29 | `packages/db/migrations/app/refs/db.json` keeps a non-empty `invariants` list    | `packages/db/AGENTS.md:50`                 | `src/__tests__/db-ref-tip.spec.ts`                                                 |
+| R30 | The API holds no AI key of its own; dictation uses the caller's gateway key      | `apps/api/AGENTS.md:48`                    | grep `AI_GATEWAY`/provider key names in `apps/api/src` and tier files              |
 
 R3, R4, R6, R8–R12, R14–R16 measured clean 2026-11-20. R17 clean 2026-11-24 (45 packages). R19 clean 2026-11-24.
 R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 (only `iOS 27.1` guards), R26 clean 2026-12-01.
 R27 clean 2026-12-03 (one caller, `artifact-library.service.ts:31`). R28 clean 2026-12-04 (`math-svg.spec.ts` also enforces it).
+R20 clean 2026-12-07 (now a spec). R29 (9 invariants), R30 clean 2026-12-07.
 R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
 
 ## Backlog (ranked)
 
-1. R20 — schema keys with no tier line: `ARTIFACT_DOMAIN` (`sections/artifacts.ts:13`), `CHANGES_S3_BUCKET`,
-   `CHANGES_S3_PREFIX`, `CONTEXT_S3_PREFIX`, `CHANGES_GC_GRACE_MS` (`sections/changes.ts:11,12,15,18`), `EMAIL_FROM`
-   (`sections/email.ts:10`), `PREVIEW_DOMAIN` (`sections/cloudflare.ts:14`). Re-measured 2026-12-01. A commented
-   `<not-deployed>` line needs no key; first confirm production really runs on the default.
-2. R13 — triage the 105 arbitrary values in `apps/web/src`; e.g. `features/sessions/panel/details/rows.tsx:14,16,23`.
-3. R1 — 49 production source files over 300 lines (2026-11-25). Largest: `packages/control/src/control-plane.ts`,
+1. R13 — triage the 105 arbitrary values in `apps/web/src`; e.g. `features/sessions/panel/details/rows.tsx:14,16,23`.
+2. R1 — 49 production source files over 300 lines (2026-11-25). Largest: `packages/control/src/control-plane.ts`,
    `packages/control/src/postgres/postgres-store.ts`, `packages/protocol/src/api.ts`. One split per run.
-4. R5 — comment lines in ~430 package source files; pick per-file alongside R1 splits.
+3. R5 — comment lines in ~430 package source files; pick per-file alongside R1 splits.
 
 ## Ruled out
 
@@ -68,6 +67,16 @@ R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories 
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-07
+
+- Instruction edits since 2026-12-04: `packages/db` (ref `invariants`: added R29), `apps/api` (dictation holds no AI key:
+  added R30; two-deploy column drops: process), root (`ci:local` before push), `docs/architecture.md`: prose. Both clean.
+- Fixed R20: `env-alignment.spec.ts` now fails on any `envConfigValidation` key without a line in every tier. On main it
+  listed the 7 backlog keys. Render's env holds only `APP_TIER`, `DOTENV_PRIVATE_KEY_PRODUCTION_ENC`, `BUN_VERSION`,
+  `NODE_ENV`, so production runs on the Joi defaults: 6 keys got `<not-deployed>` lines in both tiers. `CHANGES_GC_GRACE_MS`
+  was read nowhere in `apps/api` (the GC is `apps/trigger`'s), so it left the schema. Mutations (dropped tier line,
+  re-added schema key) each failed; restored.
 
 ### 2026-12-04
 
