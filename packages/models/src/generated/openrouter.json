@@ -651,9 +651,9 @@
   {
     "ref": {
       "providerId": "openrouter",
-      "modelId": "baidu/ernie-5.5-flash-preview:free"
+      "modelId": "baidu/ernie-5.5-flash-preview"
     },
-    "label": "ERNIE-5.5-Flash-Preview (free)",
+    "label": "ERNIE-5.5-Flash-Preview",
     "api": "openai-completions",
     "contextWindow": 1024000,
     "imageTier": "standard",
@@ -662,8 +662,9 @@
     ],
     "maxOutputTokens": 921600,
     "cost": {
-      "inputPerMillion": 0,
-      "outputPerMillion": 0
+      "inputPerMillion": 0.28,
+      "outputPerMillion": 1.13,
+      "cacheReadPerMillion": 0.028
     },
     "effort": {
       "off": "none",
@@ -875,10 +876,10 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 16000,
+    "maxOutputTokens": 16384,
     "cost": {
-      "inputPerMillion": 0.2574,
-      "outputPerMillion": 1.0287
+      "inputPerMillion": 0.32,
+      "outputPerMillion": 0.89
     }
   },
   {
@@ -1105,9 +1106,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.1307,
+      "inputPerMillion": 0.3,
       "outputPerMillion": 4.4,
-      "cacheReadPerMillion": 0.13
+      "cacheReadPerMillion": 0.3
     },
     "effort": {
       "off": "none",
@@ -1763,11 +1764,10 @@
       "text",
       "image"
     ],
-    "maxOutputTokens": 131072,
+    "maxOutputTokens": 16384,
     "cost": {
       "inputPerMillion": 0.08,
-      "outputPerMillion": 0.45,
-      "cacheReadPerMillion": 0.04
+      "outputPerMillion": 0.16
     }
   },
   {
@@ -1786,9 +1786,9 @@
     ],
     "maxOutputTokens": 32768,
     "cost": {
-      "inputPerMillion": 0.0675,
-      "outputPerMillion": 0.225,
-      "cacheReadPerMillion": 0.0375
+      "inputPerMillion": 0.09,
+      "outputPerMillion": 0.3,
+      "cacheReadPerMillion": 0.05
     }
   },
   {
@@ -4987,9 +4987,9 @@
     ],
     "maxOutputTokens": 65536,
     "cost": {
-      "inputPerMillion": 0.117,
-      "outputPerMillion": 0.875,
-      "cacheReadPerMillion": 0.105
+      "inputPerMillion": 0.12,
+      "outputPerMillion": 0.9,
+      "cacheReadPerMillion": 0.108
     }
   },
   {
@@ -5705,7 +5705,7 @@
     "inputModalities": [
       "text"
     ],
-    "maxOutputTokens": 64000,
+    "maxOutputTokens": 262144,
     "cost": {
       "inputPerMillion": 0.834,
       "outputPerMillion": 2.501,
@@ -6347,8 +6347,8 @@
     ],
     "maxOutputTokens": 131072,
     "cost": {
-      "inputPerMillion": 0.15,
-      "outputPerMillion": 0.5,
+      "inputPerMillion": 0.0356,
+      "outputPerMillion": 0.0815,
       "cacheReadPerMillion": 0.03
     },
     "effort": {
@@ -6689,9 +6689,9 @@
     ],
     "maxOutputTokens": 393216,
     "cost": {
-      "inputPerMillion": 0.1307,
+      "inputPerMillion": 0.3,
       "outputPerMillion": 4.4,
-      "cacheReadPerMillion": 0.13
+      "cacheReadPerMillion": 0.3
     },
     "effort": {
       "off": "none",
