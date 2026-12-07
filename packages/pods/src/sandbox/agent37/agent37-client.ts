@@ -10,6 +10,7 @@ import {
   type Agent37Logs,
   type Agent37Pid,
   type Agent37ResizeArgs,
+  AGENT37_SLEEP_TIMEOUT_MS,
 } from './agent37-types'
 import { agent37UsageClient, type Agent37UsageClient } from './agent37-usage'
 
@@ -192,7 +193,12 @@ export const liveAgent37Client = (args: {
       await call({ url: api(`/v1/instances/${id}`), method: 'DELETE', headers: bearer })
     },
     sleep: async ({ id }) => {
-      await call({ url: api(`/v1/instances/${id}/sleep`), method: 'POST', headers: bearer })
+      await call({
+        url: api(`/v1/instances/${id}/sleep`),
+        method: 'POST',
+        headers: bearer,
+        timeoutMs: AGENT37_SLEEP_TIMEOUT_MS,
+      })
     },
     // https://www.agent37.com/docs/agents-api/instances/start — answers only `id` and `status`.
     start: ({ id, retryUntil }) =>
