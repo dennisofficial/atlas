@@ -33,7 +33,7 @@ This file is the roadmap. It is a snapshot as of 2026-11-24: check each claim ag
 
 ## Next: GitHub repo to `trycompai`, private
 
-Dennis and Mariano agreed on 2026-11-24: move the repo and make it private. Actions minutes then bill the org, so the two macOS jobs move to Dennis's Mac mini (see `infra/mac-mini/`). Dennis is a member of `trycompai`. Members may create private repos but not public ones, so the repo goes private first and then transfers without an owner's approval.
+Dennis and Mariano agreed on 2026-11-24: move the repo and make it private. Actions minutes then bill the org, so the two macOS jobs move to Dennis's Mac mini (runner needs: `infra/mac-mini/README.md`). Dennis is a member of `trycompai`. Members may create private repos but not public ones, so the repo goes private first and then transfers without an owner's approval.
 1. Let installed TUI and Mac apps update to a release that downloads from `install.byatlas.io`. Copy every older tag that must stay downloadable into R2: `bun scripts/mirror-release.ts tui-v<version> --latest`.
 2. Make `dennisofficial/atlas` private, then transfer it to `trycompai`, in one sitting.
 3. In the same sitting:
