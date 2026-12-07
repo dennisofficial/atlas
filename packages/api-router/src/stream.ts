@@ -1,6 +1,7 @@
 import {
   STREAM_PROTOCOL_VERSION,
   streamServerMessageSchema,
+  type EStreamBrowser,
   type EStreamCacheOutcome,
   type EStreamSurface,
   type StreamServerMessage,
@@ -115,6 +116,7 @@ const openSubscription = (args: {
 export const sessionStreamTransport = (args: {
   client: ApiClient
   surface?: EStreamSurface | undefined
+  browser?: EStreamBrowser | undefined
   handleUnauthorized?: (() => void) | undefined
 }): SessionStreamTransport => {
   const { follow, list } = args.client.sessionStream
@@ -129,6 +131,7 @@ export const sessionStreamTransport = (args: {
               ...input,
               protocolVersion: STREAM_PROTOCOL_VERSION,
               ...(args.surface === undefined ? {} : { surface: args.surface }),
+              ...(args.browser === undefined ? {} : { browser: args.browser }),
             },
             observer,
           ),

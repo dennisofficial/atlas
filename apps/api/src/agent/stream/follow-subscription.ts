@@ -71,6 +71,7 @@ export class FollowSubscription implements FollowTarget {
         mainThread: this.main,
         start: this.args.request.afterSeq === undefined ? ECatchupStart.Cold : ECatchupStart.Warm,
         startedAt,
+        browser: this.args.request.browser,
         cache: this.args.request.cache,
         hydrateMs: this.args.request.hydrateMs,
         writeFailures: this.args.request.writeFailures,

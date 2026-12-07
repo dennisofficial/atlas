@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { HostTimers } from '@dltech/atlas-host'
 import { logFieldsOf, type LogPort } from '@dltech/atlas-observability'
 import {
+  EStreamBrowser,
   EStreamCacheOutcome,
   EStreamErrorCode,
   EStreamSubscribeKind,
@@ -45,6 +46,7 @@ export type SessionStreamFollowArgs = {
   threadId?: string | undefined
   protocolVersion?: number | undefined
   surface?: EStreamSurface | undefined
+  browser?: EStreamBrowser | undefined
   afterSeq?: number | undefined
   afterHash?: string | undefined
   tailViewKey?: string | undefined
@@ -191,6 +193,7 @@ export const createSessionStream = (deps: SessionStreamDeps): SessionStream => {
           ...(args.writeError === undefined ? {} : { writeError: args.writeError }),
           ...(args.hydrateError === undefined ? {} : { hydrateError: args.hydrateError }),
           ...(args.threadId === undefined ? {} : { threadId: args.threadId }),
+          ...(args.browser === undefined ? {} : { browser: args.browser }),
           ...(args.afterSeq === undefined ? {} : { afterSeq: args.afterSeq }),
           ...(args.afterHash === undefined ? {} : { afterHash: args.afterHash }),
           ...(args.tailViewKey === undefined ? {} : { tailViewKey: args.tailViewKey }),

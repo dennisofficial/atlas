@@ -1,4 +1,4 @@
-import { EStreamCacheOutcome, EStreamSurface } from '@dltech/atlas-protocol'
+import { EStreamBrowser, EStreamCacheOutcome, EStreamSurface } from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
 export const sessionStreamFollowInputSchema = z
@@ -7,6 +7,7 @@ export const sessionStreamFollowInputSchema = z
     threadId: z.string().min(1).optional(),
     protocolVersion: z.number().int().min(1).optional(),
     surface: z.enum(EStreamSurface).optional(),
+    browser: z.enum(EStreamBrowser).optional(),
     cache: z.enum(EStreamCacheOutcome).optional(),
     hydrateMs: z.number().int().min(0).optional(),
     writeFailures: z.number().int().min(0).optional(),

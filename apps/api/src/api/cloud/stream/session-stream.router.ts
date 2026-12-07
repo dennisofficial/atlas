@@ -61,6 +61,7 @@ export class SessionStreamRouter {
         threadId: input.threadId,
         protocolVersion: input.protocolVersion,
         surface: input.surface,
+        browser: input.browser,
         afterSeq: input.afterSeq,
         afterHash: input.afterHash,
         tailViewKey: input.tailViewKey,

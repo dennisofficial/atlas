@@ -1,5 +1,6 @@
 import { GENESIS_HASH } from '@dltech/atlas-core'
 import {
+  type EStreamBrowser,
   type EStreamCacheOutcome,
   EStreamResetReason,
   STREAM_TAIL_EVENTS,
@@ -12,6 +13,7 @@ export type StartRequest = {
   afterSeq: number | undefined
   afterHash: string | undefined
   tailViewKey?: string | undefined
+  browser?: EStreamBrowser | undefined
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined

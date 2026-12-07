@@ -263,6 +263,12 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `loopbackReplyOf({ method, address, url, port, state })`: the checks a TUI loopback listener makes. It accepts only a `GET` from a loopback address to `/atlas-return` with the same `state`. `loopbackRequestOk({ method, address, url, port, path, hosts? })` is the request check alone. `LOOPBACK_TIMEOUT_MS` (10 minutes) is how long a listener waits.
 - `EReturnResult` (`connected` or `failed`), `ReturnOutcome`: the result that `returnLinkOf` carries. `returnSurfaceOf(value)` and `returnPortOf(value)` parse a surface and a port from 1024 to 65535, or give `undefined`. See `docs/browser-return.md`.
 
+### Name the browser of a stream client
+
+- `EStreamBrowser`, `streamBrowserOf(userAgent)`: the browser family of a web stream client
+  (`safari-ios`, `safari`, `chrome`, `firefox`, `edge`, `other`) from its user agent, for
+  telemetry. Every iOS browser is WebKit, so any iPhone or iPad agent maps to `safari-ios`.
+
 ### Check a provider sign-in loopback
 
 - `openaiLoopbackRedirectOk(uri)`, `anthropicLoopbackRedirectOk(uri)`: whether a redirect URI is a bare `http` loopback URL that the provider accepts. OpenAI takes `127.0.0.1` on `OPENAI_LOOPBACK_PORTS` (1455 or 1457) with the path `/auth/callback`. Anthropic takes `localhost` on a port from 1024 to 65535 with the path `/callback`.

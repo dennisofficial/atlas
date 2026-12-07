@@ -208,6 +208,7 @@ export * from './services/declared-view'
 export * from './services/env'
 export * from './services/fold'
 
+export * from './stream/browser'
 export * from './stream/chunk'
 
 export * from './tools/call-interrupted'

@@ -210,6 +210,30 @@ describe('analytics append hook', () => {
     ])
   })
 
+  it('reports how far out a usage-limit window resets', async () => {
+    const epoch = await seed(plane)
+    await append(plane, epoch, [
+      {
+        type: 'run-failed',
+        failure: {
+          kind: ERunFailureKind.Quota,
+          message: 'usage limit reached',
+          statusCode: 429,
+          resetAt: '2026-11-19T13:00:00.000Z',
+        },
+      },
+      {
+        type: 'run-failed',
+        failure: { kind: ERunFailureKind.RateLimited, message: 'slow down', statusCode: 429 },
+      },
+    ])
+
+    expect(analytics.captured.map((entry) => entry.properties.reset_in_ms)).toEqual([
+      3_600_000,
+      null,
+    ])
+  })
+
   it('maps failures, denials, agents and pull requests', async () => {
     const epoch = await seed(plane)
     await append(plane, epoch, [

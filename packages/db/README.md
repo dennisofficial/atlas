@@ -63,6 +63,13 @@ Atlas Cloud's Postgres contract, migrations and runtime client, on Prisma 8. Ser
 - `DEFAULT_TRANSACTION_TIMEOUT_MS` (30 s), `transactionDeadlineMessage(report)`: the default the
   pool applies, and the message the error and the default reporter share.
 
+### Take an advisory lock
+
+- `lockAdvisoryXact({ tx, key, waitMs?, attempts?, sleep? })`: takes
+  `pg_advisory_xact_lock(hashtextextended(key, 0))` inside the caller's transaction with a bounded
+  wait (`lock_timeout`, default 5 s), retrying a SQLSTATE 55P03/57014 under a savepoint. It throws
+  `AdvisoryLockTimeoutError` when the lock stays taken, well before the transaction deadline.
+
 ### Test against Postgres
 
 - `useTestDatabase()`: registers `beforeAll` and `beforeEach`. It builds one template database per

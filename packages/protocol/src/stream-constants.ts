@@ -69,4 +69,4 @@ export enum EStreamCacheOutcome {
   Resumed = 'resumed',
 }
 
-export { EClientSurface as EStreamSurface } from '@dltech/atlas-core'
+export { EClientSurface as EStreamSurface, EStreamBrowser } from '@dltech/atlas-core'

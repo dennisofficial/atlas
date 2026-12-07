@@ -132,4 +132,10 @@ describe('DesktopAuthService', () => {
       'redirect origin is not trusted',
     )
   })
+
+  it('rejects an unparseable web redirect as a bad request, not a TypeError', async () => {
+    await expect(authorizeAs('https://not a real host/auth/callback')).rejects.toThrow(
+      'redirect uri is not a valid url',
+    )
+  })
 })
