@@ -24,7 +24,6 @@
 - `@dltech/atlas-native-commands` is the name of `commands/` (`commands/package.json:2`), not a stale rename.
 - Decision links named `docs/decisions/00NN-v2-*.md` are real file names.
 - `packages/sandbox`: "cgroup v2 or v1" and `CGROUP_V2_CPU_STAT` name the Linux cgroup versions.
-- `plugins/quality`: "the hook budget is 5 s" is the host `HOOK_BUDGET_MS` (`packages/agent/src/hooks/budget.ts:1`), not the plugin's 1 s review budget.
 - `packages/schedule`: "uses it in the API" holds through `packages/control/src/routine-service.ts:71`.
 - `plugins/instructions`: a group instruction reloads through the `PersonalInstructions` version (`apps/api/src/agent/control/settings-versions.ts:84-90`).
 - `plugins/web`: "the daemon keeps it alive between bash calls" is deliberate text from #2951.
@@ -49,7 +48,6 @@
 - `packages/models`: `CodexModelsCatalogue.readCached()` is left out on purpose; only specs call it.
 - `packages/schedule`: "no occurrence within five years" is exact (`SEARCH_DAYS = 5 * 366`, `src/search.ts:6`).
 - `plugins/instructions`: "100 KiB per file, at most 64 files" (`src/pod/sources.ts:11`, `src/pod/resources.ts:11`).
-- `plugins/quality`: the split guard forbids host, classifier, models and credentials (`scripts/split-guard/rules.ts:48-57`).
 - `packages/host`: the drain constants 1000/10000/20000/260000 (`src/holder/drain-cap.ts:1-9`) and the 10-minute disk grow throttle (`disk-full-observer.ts:10`).
 - `plugins/sessions`, `plugins/routines`: "immediately callable" tools hold; no session or routine tool is `deferred`.
 - `plugins/mcp`: the `retry: true` carry is on the pod snapshot (`src/pod/snapshot.ts:98`), not on `McpServerRow`.

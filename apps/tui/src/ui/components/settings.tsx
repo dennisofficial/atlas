@@ -142,7 +142,6 @@ export function Settings(props: {
   const cells = settingsCells({ width: columnWidth })
   const page = currentPage({ state: props.state, model: props.model })
   const onCloudPage = page?.page.id === ESettingPage.Cloud
-  const onQualityPage = page?.page.id === ESettingPage.CodeQuality
   const rowsActive = !onCloudPage || props.cloudAction === null
   const signInRowHeld = onCloudPage && !props.cloudSignedIn
   const rowIndex = signInRowHeld ? props.state.rowIndex - 1 : props.state.rowIndex
@@ -170,13 +169,9 @@ export function Settings(props: {
   const scroller = useRef<ScrollBoxRenderable | null>(null)
   const selectedKey = selected === undefined ? undefined : settingRowKey(selected)
   useEffect(() => {
-    if (onQualityPage && props.state.rowIndex === 0) {
-      scroller.current?.scrollTo(0)
-      return
-    }
     if (selectedKey === undefined) return
     scroller.current?.scrollChildIntoView(`setting-${selectedKey}`)
-  }, [onQualityPage, props.state.rowIndex, selectedKey])
+  }, [selectedKey])
 
   return (
     <box

@@ -94,11 +94,11 @@ describe('TracedClassifier', () => {
     const thread = toThreadId('thread-q')
     const { spans } = await classifyWith({
       outcome: SUCCESS,
-      purpose: EModelPurpose.QualityReview,
+      purpose: EModelPurpose.SkillSuggest,
       threadId: thread,
     })
 
-    expect(spans[0]?.fields.purpose).toBe(EModelPurpose.QualityReview)
+    expect(spans[0]?.fields.purpose).toBe(EModelPurpose.SkillSuggest)
     expect(spans[0]?.fields.threadId).toBe(thread)
   })
 

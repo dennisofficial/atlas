@@ -1,6 +1,5 @@
 import { AgentStack } from '../../../settings/behaviour/agent-stack'
 import { ClassifierStack } from '../../../settings/behaviour/classifier-stack'
-import { QualityStack } from '../../../settings/behaviour/quality-stack'
 import { EResourceState } from '../../../settings/api-resource-state'
 import { StatusRows } from '../../../settings/settings-parts'
 import { SettingsScroll } from '../../../settings/settings-scroll'
@@ -20,7 +19,6 @@ export default function BehaviourScreen() {
         <>
           <AgentStack />
           <ClassifierStack />
-          <QualityStack />
         </>
       ) : (
         <StatusRows state={state} onRetry={settings.reload} />

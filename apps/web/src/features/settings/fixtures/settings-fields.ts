@@ -1,6 +1,1 @@
-export {
-  CONTEXT_FIELDS,
-  EXPERIMENTAL_FIELDS,
-  QUALITY_FIELDS,
-  qualityFieldsOf,
-} from '@dltech/atlas-client/settings'
+export { CONTEXT_FIELDS, EXPERIMENTAL_FIELDS } from '@dltech/atlas-client/settings'

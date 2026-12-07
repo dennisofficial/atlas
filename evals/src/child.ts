@@ -47,10 +47,6 @@ function devNullWritable(): Writable {
 const LOADER_FILE = 'loader.eval.ts'
 
 const ENTRY_BY_FEATURE: Readonly<Record<string, { file: string; register: string }>> = {
-  'code-quality/single-responsibility': {
-    file: 'entry.code-quality.mjs',
-    register: 'registerCodeQualityEval',
-  },
   calculator: { file: 'entry.calculator.mjs', register: 'registerCalculatorEval' },
 }
 

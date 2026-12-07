@@ -40,17 +40,10 @@ import { EPodResizeNotice } from '../pod/pod-resize-notice'
 import { runFailureSchema } from './run-failure'
 import { threadIdSchema, callIdSchema, eventIdSchema, runIdSchema } from './ids'
 import {
-  codeQualityReviewedSchema,
-  qualityAssessmentSchema,
-  qualityFindingSchema,
-  qualityScopeIdentitySchema,
-} from '../quality/schema'
-import {
   modelWaitCauseSchema,
   waitEpisodeRefSchema,
   waitingForModelSchema,
 } from '../model-recovery/waiting'
-import { EQualityReviewStatus, EQualitySkipReason } from '../quality/policy'
 import {
   subscriptionChangedSchema,
   subscriptionCreatedSchema,
@@ -137,7 +130,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     error: z.object({ message: z.string() }).optional(),
     interrupted: z.boolean().optional(),
     discoveredTools: z.array(z.string()).optional(),
-    qualityReviews: z.array(codeQualityReviewedSchema).optional(),
+    qualityReviews: z.array(z.unknown()).optional(),
     usage: stepUsageSchema.optional(),
   }),
   z.object({
@@ -213,24 +206,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     modelId: z.string().optional(),
     providerId: z.string().optional(),
   }),
-  z.object({
-    type: z.literal('code-quality-reviewed'),
-    callId: callIdSchema,
-    workspaceNamespace: z.string().min(1),
-    path: z.string().min(1),
-    scope: qualityScopeIdentitySchema.optional(),
-    beforeHash: z.string().nullable(),
-    afterHash: z.string().nullable(),
-    status: z.enum(EQualityReviewStatus),
-    reason: z.enum(EQualitySkipReason).optional(),
-    detail: z.string().optional(),
-    assessments: z.array(qualityAssessmentSchema),
-    findings: z.array(qualityFindingSchema),
-    durationMs: z.number().nonnegative(),
-    requestedModel: z.string().min(1).optional(),
-    resolvedModel: z.string().min(1).optional(),
-    evidencePath: z.string().min(1).optional(),
-  }),
+  z.looseObject({ type: z.literal('code-quality-reviewed') }),
   z.object({
     type: z.literal('loop-watch-verdict'),
     consulted: z.boolean(),

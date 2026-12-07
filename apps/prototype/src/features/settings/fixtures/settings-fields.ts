@@ -121,19 +121,3 @@ export const EXPERIMENTAL_FIELDS: SettingField[] = [
     ],
   },
 ]
-
-export const QUALITY_FIELDS: SettingField[] = [
-  toggle({
-    key: 'quality.enabled',
-    title: 'Code quality review',
-    description:
-      'Runs whenever a classifier is set on the Classifier settings page, and is off without one. After a file write, the classifier reviews the changed scope against the enabled policies and may leave the agent a one-time nudge. It never blocks or reverts a write.',
-    fallback: true,
-  }),
-  toggle({
-    key: 'quality.policies.singleResponsibility',
-    title: 'Single responsibility',
-    description: 'Flags classes and functions that mix independently changing responsibilities.',
-    fallback: true,
-  }),
-]

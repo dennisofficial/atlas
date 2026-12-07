@@ -5,7 +5,7 @@ import { Skeleton } from '@dltech/atlas-ui/components/skeleton'
 import { roleKey } from '@dltech/atlas-core'
 import { CardRow } from '@dltech/atlas-ui/components/card'
 
-import { CONTEXT_FIELDS, EXPERIMENTAL_FIELDS, QUALITY_FIELDS } from '../fixtures/settings-fields'
+import { CONTEXT_FIELDS, EXPERIMENTAL_FIELDS } from '../fixtures/settings-fields'
 import { ROLE_GROUPS } from '../parts/models/role-groups'
 import { SettingsSection, SettingsStack } from '../settings-layout'
 import { SettingFieldRowsSkeleton } from './field-rows'
@@ -43,18 +43,6 @@ export function ExperimentalSkeleton() {
   )
 }
 
-export function QualitySkeleton() {
-  return (
-    <FieldsEditorSkeleton
-      title="Review"
-      description="Turn the review on, then choose which policies it applies."
-    >
-      <SettingFieldRowsSkeleton fields={QUALITY_FIELDS} />
-      <SettingsRowSkeleton control={ERowControl.Switch} lines={2} />
-    </FieldsEditorSkeleton>
-  )
-}
-
 export function BehaviourSkeleton() {
   return (
     <>
@@ -73,9 +61,6 @@ export function BehaviourSkeleton() {
         <FieldsEditorSkeleton title="Model">
           <SettingsRowSkeleton control={ERowControl.Buttons} lines={2} />
         </FieldsEditorSkeleton>
-      </SettingsStack>
-      <SettingsStack title="Code quality">
-        <QualitySkeleton />
       </SettingsStack>
     </>
   )

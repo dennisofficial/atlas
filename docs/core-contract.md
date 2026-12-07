@@ -175,12 +175,10 @@ type EventBody =
   transcript must show what the model can read: scrollback past a boundary the model cannot see makes
   "why doesn't it remember that" unanswerable. The cost is that a compaction cannot be undone, which is
   why the guard refuses an unsafe range rather than trimming it.
-- **`code-quality-reviewed` is retained bookkeeping, not turn-taking speech.** Source-free policy
-  assessments and finding episodes survive destructive summary so reopen does not re-notify existing
-  debt. Rewind/fork follow the ordinary event history, and physical-notice replay does not resurrect
-  cut findings. Successful write results precede review records; only a newly notifiable finding adds
-  a finite one-step `nudge`. Review/capture/model faults are visible coverage outcomes, never a reason
-  to fail an already committed write.
+- **`code-quality-reviewed` is a retired type.** The code-quality review that wrote it was removed
+  on 2026-12-07. A stored record still parses with its payload kept as opaque data, so its chain
+  hash does not change; every consumer ignores it and nothing writes it any more. A stored
+  `tool-result` keeps its `qualityReviews` field the same way.
 - **`context-loaded` is the general mechanism** for anything the model sees that is not a message: a
   `CLAUDE.md` pulled in because a tool touched a directory beneath it, a skill body, MCP tool
   descriptions. `(slot, key)` names the thing; the content decides whether it is the same load.

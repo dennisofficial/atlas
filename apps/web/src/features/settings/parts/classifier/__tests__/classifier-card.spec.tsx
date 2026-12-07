@@ -99,7 +99,6 @@ const Card = ({
     accounts={accounts}
     lastTest={lastTest}
     skillsSuggest
-    qualityEnabled={false}
     saving={saving}
     testing={false}
     credentialRow={null}

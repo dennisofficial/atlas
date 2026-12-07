@@ -1,5 +1,7 @@
-import { QualityPage } from '@/features/settings/pages/quality'
+import { redirect } from 'next/navigation'
 
-export default function Page() {
-  return <QualityPage />
+import { ESettingsPage, hrefOfPage } from '@/features/settings/settings-nav'
+
+export default function QualityPage() {
+  redirect(hrefOfPage(ESettingsPage.Agent))
 }

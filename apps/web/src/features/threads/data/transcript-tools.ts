@@ -12,7 +12,6 @@ import {
   type ToolCall,
   type ToolPicture,
 } from '@dltech/atlas-client/transcript'
-import type { CodeQualityReviewedBody } from '@dltech/atlas-core'
 import { EToolKind, EToolState } from '@dltech/atlas-ui/ai/tool'
 
 import { editBodyOf, type EditBody } from './transcript-edit-body'
@@ -52,7 +51,6 @@ export type ToolCallItem = {
   output?: string
   errorText?: string
   elapsed?: string
-  qualityReviews?: readonly CodeQualityReviewedBody[]
 }
 
 const TOOL_KIND_OF_CALL: Partial<Record<ECallKind, EToolKind>> = {
@@ -153,8 +151,5 @@ export function toolCallItemOf(call: ToolCall): ToolCallItem {
     ...(elapsed === undefined ? {} : { elapsed }),
     ...(call.at === null ? {} : { at: call.at }),
     ...(call.settledAt === null ? {} : { settledAt: call.settledAt }),
-    ...(call.qualityReviews === undefined || call.qualityReviews.length === 0
-      ? {}
-      : { qualityReviews: call.qualityReviews }),
   }
 }

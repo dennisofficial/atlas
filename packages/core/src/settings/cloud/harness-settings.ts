@@ -213,12 +213,6 @@ export const HARNESS_SETTING_ENTRIES = [
     fallback: false,
     consumer: ESettingConsumer.Harness,
   }),
-  settingEntry({
-    key: 'quality.enabled',
-    schema: z.boolean(),
-    fallback: false,
-    consumer: ESettingConsumer.Harness,
-  }),
 ]
 
 export const HARNESS_SETTING_PREFIXES = [
@@ -238,12 +232,6 @@ export const HARNESS_SETTING_PREFIXES = [
   prefixEntry({
     prefix: 'agents.type.',
     suffix: '.fast',
-    schema: z.boolean(),
-    fallback: false,
-    consumer: ESettingConsumer.Harness,
-  }),
-  prefixEntry({
-    prefix: 'quality.policies.',
     schema: z.boolean(),
     fallback: false,
     consumer: ESettingConsumer.Harness,

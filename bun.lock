@@ -49,7 +49,6 @@
         "@dltech/atlas-plugin-mcp": "workspace:*",
         "@dltech/atlas-plugin-memory": "workspace:*",
         "@dltech/atlas-plugin-operator": "workspace:*",
-        "@dltech/atlas-plugin-quality": "workspace:*",
         "@dltech/atlas-plugin-routines": "workspace:*",
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-plugin-services": "workspace:*",
@@ -179,7 +178,6 @@
         "@dltech/atlas-plugin-github": "workspace:*",
         "@dltech/atlas-plugin-mcp": "workspace:*",
         "@dltech/atlas-plugin-operator": "workspace:*",
-        "@dltech/atlas-plugin-quality": "workspace:*",
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-plugin-services": "workspace:*",
         "@dltech/atlas-plugin-sessions": "workspace:*",
@@ -365,7 +363,6 @@
         "@dltech/atlas-plugin-github": "workspace:*",
         "@dltech/atlas-plugin-mcp": "workspace:*",
         "@dltech/atlas-plugin-operator": "workspace:*",
-        "@dltech/atlas-plugin-quality": "workspace:*",
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-plugin-services": "workspace:*",
         "@dltech/atlas-plugin-sessions": "workspace:*",
@@ -402,7 +399,6 @@
         "@dltech/atlas-plugin-github": "workspace:*",
         "@dltech/atlas-plugin-mcp": "workspace:*",
         "@dltech/atlas-plugin-operator": "workspace:*",
-        "@dltech/atlas-plugin-quality": "workspace:*",
         "@dltech/atlas-plugin-sdk": "workspace:*",
         "@dltech/atlas-plugin-services": "workspace:*",
         "@dltech/atlas-plugin-sessions": "workspace:*",
@@ -462,7 +458,6 @@
       "version": "0.1.0",
       "devDependencies": {
         "@dltech/atlas-core": "workspace:*",
-        "@dltech/atlas-plugin-quality": "workspace:*",
         "@types/bun": "latest",
         "@types/node": "26.3.0",
         "@typesafe-ai/sdk": "^0.6.0",
@@ -1067,20 +1062,6 @@
       },
       "devDependencies": {
         "@types/bun": "latest",
-      },
-    },
-    "plugins/quality": {
-      "name": "@dltech/atlas-plugin-quality",
-      "version": "0.1.0",
-      "dependencies": {
-        "@dltech/atlas-agent": "workspace:*",
-        "@dltech/atlas-core": "workspace:*",
-        "@dltech/atlas-plugin-sdk": "workspace:*",
-        "typescript": "6.0.3",
-      },
-      "devDependencies": {
-        "@types/bun": "latest",
-        "zod": "^4.4.3",
       },
     },
     "plugins/routines": {
@@ -1689,8 +1670,6 @@
     "@dltech/atlas-plugin-memory": ["@dltech/atlas-plugin-memory@workspace:plugins/memory"],
 
     "@dltech/atlas-plugin-operator": ["@dltech/atlas-plugin-operator@workspace:plugins/operator"],
-
-    "@dltech/atlas-plugin-quality": ["@dltech/atlas-plugin-quality@workspace:plugins/quality"],
 
     "@dltech/atlas-plugin-routines": ["@dltech/atlas-plugin-routines@workspace:plugins/routines"],
 

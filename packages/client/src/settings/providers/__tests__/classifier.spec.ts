@@ -56,7 +56,7 @@ describe('classifierStatusOf', () => {
     const availability = classifierAvailabilityIn({ stored: '', accounts: gatewayKey })
     expect(classifierStatusOf(availability)).toEqual({
       tone: 'off',
-      text: 'No classifier is set. Skill suggestion and the Jev code review are off.',
+      text: 'No classifier is set. Skill suggestion is off.',
     })
   })
 
@@ -137,27 +137,24 @@ describe('classifierTestLineOf', () => {
 })
 
 describe('classifierFeaturesOf', () => {
-  it('reads off for both features when there is no classifier', () => {
-    expect(classifierFeaturesOf({ on: false, skillsSuggest: true, qualityEnabled: true })).toEqual([
+  it('reads off when there is no classifier', () => {
+    expect(classifierFeaturesOf({ on: false, skillsSuggest: true })).toEqual([
       {
         label: 'Skill suggestion',
         state: 'Off: no classifier',
         href: '/settings/skills',
         linkLabel: 'Skills',
       },
-      {
-        label: 'Jev code review',
-        state: 'Off: no classifier',
-        href: '/settings/behaviour',
-        linkLabel: 'Code quality',
-      },
     ])
   })
 
-  it('reads each feature switch once the classifier is on', () => {
-    const rows = classifierFeaturesOf({ on: true, skillsSuggest: true, qualityEnabled: false })
-    expect(rows[0]?.state).toBe('On with the classifier')
-    expect(rows[1]?.state).toBe('Off: its own switch is off')
+  it('reads the feature switch once the classifier is on', () => {
+    expect(classifierFeaturesOf({ on: true, skillsSuggest: true })[0]?.state).toBe(
+      'On with the classifier',
+    )
+    expect(classifierFeaturesOf({ on: true, skillsSuggest: false })[0]?.state).toBe(
+      'Off: its own switch is off',
+    )
   })
 })
 

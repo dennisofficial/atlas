@@ -10,7 +10,6 @@ import {
   PlugIcon,
   ScaleIcon,
   ServerIcon,
-  ShieldCheckIcon,
   UserIcon,
   VariableIcon,
   WrenchIcon,
@@ -34,7 +33,6 @@ export enum ESettingsPage {
   Security = 'security',
   Agent = 'agent',
   Experimental = 'experimental',
-  Quality = 'quality',
 }
 
 export type SettingsNavItem = {
@@ -68,7 +66,6 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
       { page: ESettingsPage.Providers, label: 'Providers', icon: BotIcon },
       { page: ESettingsPage.Classifier, label: 'Classifier', icon: ScaleIcon },
       { page: ESettingsPage.Agent, label: 'Agent', icon: WrenchIcon },
-      { page: ESettingsPage.Quality, label: 'Code Quality', icon: ShieldCheckIcon },
       { page: ESettingsPage.Experimental, label: 'Experimental', icon: FlaskConicalIcon },
     ],
   },

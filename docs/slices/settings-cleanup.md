@@ -76,11 +76,13 @@ different directory is out of scope. A symlinked directory is not walked, as tod
 
 ## 5. Jev examples in PostHog
 
+Removed on 2026-12-07 with the Jev quality review. The PostHog events already sent stay.
+
 Dennis wants to check that Jev flags real problems. The old setting wrote a JSON file into the
 sandbox that nothing in v2 reads. The new design sends each flagged finding to PostHog, where the
 routine "Quality: maintain Jev" labels precision.
 - **Event** `quality example flagged`, one for each finding that produces the advisory note
-  (`NotifiableEntry`, `plugins/quality/src/review/review-records.ts:14-21`), sent through the
+  (`NotifiableEntry` in the removed quality plugin), sent through the
   plugin's `ctx.analytics` (`packages/plugin-sdk/src/analytics.ts:11-13`).
 - **Properties:** `policy_id`, `policy_version`, `status`, `impact`, `transition`, `concern_score`
   (`currentConcernProbability`), `finding_id`, `episode`, `path` (relative to the project
@@ -101,8 +103,7 @@ routine "Quality: maintain Jev" labels precision.
 1. **Registry cleanup** (§2, §3): core registry, cloud registry, the v1 definitions list, web
    fields, the TUI drawer, docs and the built-in `atlas` skill references.
 2. **Symlink-aware watch** (§4): `apps/daemon/src/ops/watch`.
-3. **Jev examples** (§5): `plugins/quality`, `packages/core` exports, `apps/api` wiring, the
-   PostHog insight.
+3. **Jev examples** (§5): removed with the quality review on 2026-12-07.
 
 ## 7. Live check
 

@@ -5,9 +5,9 @@ import {
   AgentFileSystemPort,
   EToolEffect,
   SchemaTool,
-  EQualitySkipReason,
+  EFileCaptureFault,
   type DeclaredPathField,
-  type QualityCoverageDiagnostic,
+  type FileCaptureFault,
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
@@ -80,12 +80,12 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
         }
 
         let before: string | null = null
-        let captureFault: QualityCoverageDiagnostic | null = null
+        let captureFault: FileCaptureFault | null = null
         if (capture && stats !== null) {
           if (stats.size > MAX_CAPTURE_SOURCE_BYTES) {
             captureFault = {
               path,
-              reason: EQualitySkipReason.OversizedSource,
+              reason: EFileCaptureFault.OversizedSource,
               detail: `previous contents are ${stats.size} bytes, past the ${MAX_CAPTURE_SOURCE_BYTES} byte capture bound`,
             }
           } else {

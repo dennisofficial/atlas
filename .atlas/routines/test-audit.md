@@ -227,8 +227,6 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-07.
 - **`no-chrome-overrides.spec.ts` was red on main since #2645** (`rotation-divider.tsx:21`
   `<Collapsible> gap-2`); CI stayed green (backlog 1). Allowlisted with a reason: Collapsible has no layout.
 - **`stream-ended.spec.ts:80`** now asserts the empty result of a caller-aborted stream.
-- **Deleted the `qualityNoticeOf` block in tui `quality-indicator.spec.tsx`**, a byte copy of
-  `packages/client/.../quality-notice.spec.ts`.
 - Mutation checks: 5 product breaks, each turned the owning spec red. They are listed in the PR.
 - Audit of the 980 specs changed since 11-20: no tautologies, no new skips, no order assertions.
 

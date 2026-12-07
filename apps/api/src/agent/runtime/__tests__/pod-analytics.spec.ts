@@ -30,12 +30,12 @@ describe('podAnalyticsOf', () => {
   it('captures under the session user id', () => {
     const { captured, analytics } = recorder()
     podAnalyticsOf({ analytics, userId: 'user-1' })?.capture({
-      event: 'quality review completed',
+      event: 'skill suggested',
       properties: { status: 'completed' },
     })
 
     expect(captured).toEqual([
-      { userId: 'user-1', event: 'quality review completed', properties: { status: 'completed' } },
+      { userId: 'user-1', event: 'skill suggested', properties: { status: 'completed' } },
     ])
   })
 

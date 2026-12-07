@@ -13,7 +13,6 @@ import type { JudgePort } from './judge.port'
 import type { ModelPort } from './model.port'
 import type { NoticePort } from './notice.port'
 import type { ProcessPort } from './process.port'
-import type { QualityReviewPort } from './quality-review.port'
 import type { ThreadReadCursorPort } from './thread-read-cursor.port'
 import type { WorkspaceFactsPort } from './workspace-facts.port'
 import type { WorkspaceIdentityPort } from './workspace-identity.port'
@@ -63,7 +62,6 @@ export interface PortRegistryEntries {
   readonly WorkspaceIdentityPort: PortRegistryEntry<WorkspaceIdentityPort> & {
     readonly transport: 'none'
   }
-  readonly QualityReviewPort: PortRegistryEntry<QualityReviewPort> & { readonly transport: 'none' }
   readonly DecisionPort: PortRegistryEntry<DecisionPort> & { readonly transport: 'none' }
   readonly ClassifierPort: PortRegistryEntry<ClassifierPort> & { readonly transport: 'none' }
   readonly JudgePort: PortRegistryEntry<JudgePort> & { readonly transport: 'none' }

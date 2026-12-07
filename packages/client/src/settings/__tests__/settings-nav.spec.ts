@@ -29,7 +29,7 @@ describe('settings pages', () => {
       ESettingsPage.Access,
       ESettingsPage.Integrations,
     ])
-    for (const query of ['qual', 'classifier', 'agent', 'routines']) {
+    for (const query of ['classifier', 'agent', 'routines']) {
       const found = filterNav({ groups: SETTINGS_NAV, query })
       expect(found.flatMap((group) => group.items.map((item) => item.page))).toContain(
         ESettingsPage.Behaviour,

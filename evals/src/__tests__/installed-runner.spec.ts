@@ -1,13 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { readFile, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { EQualityImpact } from '@dltech/atlas-core'
-
-import { makeTmpDir } from '../../__fixtures__/curation'
-import { runGoldenPipeline } from '../../__fixtures__/golden-pipeline'
-import { writeJsonAtomic } from '../atomic'
+const makeTmpDir = (): Promise<string> => mkdtemp(join(tmpdir(), 'atlas-evals-'))
 
 const evalsRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))))
 const created: string[] = []
@@ -63,52 +60,6 @@ describe('installed runner (compiled children, Node child process, no network)',
     expect(summary.datasetVersion).toBe('1-smoke')
     expect(summary.planned.rows).toBe(8)
     expect(summary.completed).toBe(8)
-  }, 90_000)
-
-  test('real policy + curated golden case run through the compiled child and real Jev client, with strict model parity', async () => {
-    const sessionDir = await makeTmpDir()
-    const work = await makeTmpDir()
-    const parent = await makeTmpDir()
-    created.push(sessionDir, work, parent)
-    const golden = await runGoldenPipeline({ sessionDir, work })
-    const answers = {
-      [`${golden.candidateId}::trial-1::default`]: {
-        'single-responsibility:currentConcern': { noul: 0.9 },
-        'single-responsibility:impact': {
-          choice: EQualityImpact.Introduced,
-          probabilities: { [EQualityImpact.Introduced]: 0.9 },
-        },
-        'single-responsibility:focus': {
-          choice: golden.evidenceId,
-          probabilities: { [golden.evidenceId]: 0.9 },
-        },
-      },
-    }
-    const answersPath = join(work, 'answers.json')
-    await writeJsonAtomic({ path: answersPath, value: answers })
-
-    const matching = await cli({
-      args: [
-        'run',
-        '--suite',
-        'code-quality/single-responsibility',
-        '--fake',
-        '--dataset',
-        golden.goldenManifest,
-        '--answers',
-        answersPath,
-        '--output-parent',
-        parent,
-      ],
-    })
-    expect(matching.code).toBe(0)
-    const directory = await onlyRunDirectory({ parent })
-    const manifest = JSON.parse(await readFile(join(directory, 'invocation.manifest.json'), 'utf8'))
-    expect(manifest.enabledPolicyIds).toEqual(['single-responsibility'])
-    const summary = JSON.parse(await readFile(join(directory, 'summary.json'), 'utf8'))
-    expect(summary.model.resolved).toBe(summary.model.requested)
-    expect(summary.enabledPolicyIds).toEqual(['single-responsibility'])
-    expect(summary.promotable).toBe(false)
   }, 90_000)
 
   test('a non-default requested model is recorded and never promotable', async () => {

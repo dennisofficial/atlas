@@ -1,14 +1,14 @@
 import {
-  EQualitySkipReason,
+  EFileCaptureFault,
   type CapturedFileChange,
-  type QualityCoverageDiagnostic,
+  type FileCaptureFault,
 } from '@dltech/atlas-core'
 
 export const MAX_CAPTURE_SOURCE_BYTES = 1024 * 1024
 
 export type TextCapture =
   | { ok: true; text: string | null }
-  | { ok: false; diagnostic: QualityCoverageDiagnostic }
+  | { ok: false; diagnostic: FileCaptureFault }
 
 export function captureText(args: {
   path: string
@@ -22,7 +22,7 @@ export function captureText(args: {
       ok: false,
       diagnostic: {
         path: args.path,
-        reason: EQualitySkipReason.OversizedSource,
+        reason: EFileCaptureFault.OversizedSource,
         detail: `${bytes} bytes exceeds the ${MAX_CAPTURE_SOURCE_BYTES} byte capture bound`,
       },
     }
@@ -32,7 +32,7 @@ export function captureText(args: {
       ok: false,
       diagnostic: {
         path: args.path,
-        reason: EQualitySkipReason.InvalidText,
+        reason: EFileCaptureFault.InvalidText,
         detail: 'the file is not valid UTF-8, so the captured text is lossy',
       },
     }
@@ -42,7 +42,7 @@ export function captureText(args: {
       ok: false,
       diagnostic: {
         path: args.path,
-        reason: EQualitySkipReason.InvalidText,
+        reason: EFileCaptureFault.InvalidText,
         detail:
           'the backend decode differs from the strict UTF-8 decode, so the captured text is not exact',
       },
@@ -52,11 +52,8 @@ export function captureText(args: {
   return { ok: true, text: args.text }
 }
 
-export function captureUnavailableFault(args: {
-  path: string
-  detail: string
-}): QualityCoverageDiagnostic {
-  return { path: args.path, reason: EQualitySkipReason.SourceUnavailable, detail: args.detail }
+export function captureUnavailableFault(args: { path: string; detail: string }): FileCaptureFault {
+  return { path: args.path, reason: EFileCaptureFault.SourceUnavailable, detail: args.detail }
 }
 
 export function makeChange(args: {

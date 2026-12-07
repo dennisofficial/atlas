@@ -29,15 +29,7 @@ export type INavGroup<TItem extends TSearchableItem> = {
   items: TItem[]
 }
 
-const BEHAVIOUR_KEYWORDS = [
-  'agent',
-  'images',
-  'context',
-  'routines',
-  'classifier',
-  'code quality',
-  'review',
-]
+const BEHAVIOUR_KEYWORDS = ['agent', 'images', 'context', 'routines', 'classifier']
 
 export const SETTINGS_NAV: INavGroup<ISettingsPageItem>[] = [
   {

@@ -55,7 +55,7 @@ describe('ios settings pages', () => {
     }
   })
 
-  it('folds the classifier and code quality screens into Behaviour', () => {
+  it('folds the classifier screen into Behaviour', () => {
     expect(IOS_SETTINGS_ROUTES[ESettingsPage.Behaviour]).toBe('/settings/agent')
     const names = SETTINGS_STACK_SCREENS.map((screen) => screen.name)
     expect(names).toContain('settings/agent')

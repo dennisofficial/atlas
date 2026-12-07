@@ -3,7 +3,6 @@ import { EGrantScope } from '../../../policy/classifier/grant'
 import { EClassifierMode, ETriage } from '../../../policy/classifier/triage'
 import { EJudgment } from '../../../policy/classifier/verdict'
 import { EModelWaitCause } from '../../../model-recovery/waiting'
-import { EQualityReviewStatus } from '../../../quality/policy'
 import { EServiceStatus } from '../../../services/status'
 import { EShellStatus } from '../../../shells/status'
 import {
@@ -138,18 +137,7 @@ export const SAMPLES_B = {
     repaired: 'b',
     modelId: 'fixture-model',
   },
-  'code-quality-reviewed': {
-    type: 'code-quality-reviewed',
-    callId: CALL,
-    workspaceNamespace: '/w',
-    path: 'a.ts',
-    beforeHash: null,
-    afterHash: 'h',
-    status: EQualityReviewStatus.Completed,
-    assessments: [],
-    findings: [],
-    durationMs: 10,
-  },
+  'code-quality-reviewed': { type: 'code-quality-reviewed' },
   'run-failed': {
     type: 'run-failed',
     failure: { kind: ERunFailureKind.Other, message: 'went wrong' },

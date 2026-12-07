@@ -5,14 +5,13 @@ import { definitionsOfPage, ESettingPage } from '../definition'
 import { ESettingKind } from '../value'
 
 describe('the grilling ceremony setting', () => {
-  it('holds the experimental page between appearance and cloud, ahead of code quality', () => {
+  it('holds the experimental page between appearance and cloud', () => {
     expect(SETTING_PAGES.map((page) => page.id)).toEqual([
       ESettingPage.General,
       ESettingPage.Models,
       ESettingPage.Appearance,
       ESettingPage.Experimental,
       ESettingPage.Cloud,
-      ESettingPage.CodeQuality,
     ])
   })
 

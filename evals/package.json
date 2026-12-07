@@ -9,16 +9,7 @@
     "test": "bun --bun vitest run",
     "eval:run": "bun run src/build.ts && bun run src/cli.ts run",
     "eval:validate": "bun run src/cli.ts validate",
-    "eval:export-examples": "bun run src/cli.ts export-examples",
-    "eval:curate": "bun run src/cli.ts curate",
-    "eval:label-review": "bun run src/cli.ts label-review",
-    "eval:import-history": "bun run src/cli.ts import-history",
-    "eval:compare": "bun run src/cli.ts compare",
-    "eval:efficacy": "bun run src/cli.ts efficacy-report",
-    "eval:jev-real": "bun run src/cli.ts jev-real",
-    "eval:jev-label": "bun run src/cli.ts jev-label",
-    "eval:jev-publish": "bun run src/cli.ts jev-publish",
-    "eval:jev-relabel": "bun run src/cli.ts jev-relabel"
+    "eval:compare": "bun run src/cli.ts compare"
   },
   "devDependencies": {
     "@types/bun": "latest",
@@ -29,7 +20,6 @@
     "vitest": "4.0.1",
     "vite": "6.4.1",
     "typescript": "6.0.3",
-    "zod": "^4.4.3",
-    "@dltech/atlas-plugin-quality": "workspace:*"
+    "zod": "^4.4.3"
   }
 }

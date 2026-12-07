@@ -9,7 +9,6 @@ import { registry, resolveSuiteId } from './registry-default'
 import { ERunMode, ERunStatus, type ResultRow, type RunSummary } from './results'
 import { expandPlan } from './run-plan'
 import { assembleSummary, buildRunManifest, failureSummary } from './run-summary'
-import { enabledEvalPolicyIds } from '../code-quality/policies'
 import { sha256Hex } from './hash'
 import { evaluateRun, formatSummaryText, compareRuns } from './summary'
 import { promotionEligible } from './promotion'
@@ -21,6 +20,8 @@ import { writeFileAtomic, writeJsonAtomic } from './atomic'
 const evalsRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 
 const DEFAULT_CONCURRENCY = 4
+
+const enabledEvalPolicyIds: readonly string[] = []
 
 async function artifactDigests(): Promise<{ adapterDigest: string; supervisorDigest: string }> {
   const digestOf = async (path: string): Promise<string> => {

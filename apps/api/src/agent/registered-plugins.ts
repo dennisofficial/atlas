@@ -18,7 +18,6 @@ import { operatorControl } from '@dltech/atlas-plugin-operator/control'
 import { operatorCoreSlots } from '@dltech/atlas-plugin-operator/core'
 import { operatorPod } from '@dltech/atlas-plugin-operator/pod'
 import { instructionsCoreSlots } from '@dltech/atlas-plugin-instructions/core'
-import { qualityNotifiedView } from '@dltech/atlas-plugin-quality/core'
 import {
   configuredPodsOf,
   EVENT_SCHEMA_PODS,
@@ -142,17 +141,6 @@ const pluginsOf = (pods: ConfiguredPods): readonly Plugin[] => [
     control: EMPTY_CONTROL,
     client: skillsClient,
     transport: 'stream',
-  }),
-  definePlugin({
-    name: 'quality',
-    events: [],
-    views: [],
-    hostViews: [qualityNotifiedView],
-    commands: [],
-    pod: pods.quality,
-    control: EMPTY_CONTROL,
-    client: { hooks: [] },
-    transport: 'none',
   }),
   definePlugin({
     name: 'sessions',

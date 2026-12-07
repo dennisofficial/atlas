@@ -25,7 +25,14 @@ export const PROJECT_SETTING_REGISTRY: ReadonlyMap<string, CloudSettingEntry> = 
   ...HARNESS_SETTING_ENTRIES,
 ])
 
+const RETIRED_SETTING_KEYS: ReadonlySet<string> = new Set(['quality.enabled'])
+const RETIRED_SETTING_PREFIXES: readonly string[] = ['quality.policies.']
+
+export const isRetiredSettingKey = (key: string): boolean =>
+  RETIRED_SETTING_KEYS.has(key) || RETIRED_SETTING_PREFIXES.some((prefix) => key.startsWith(prefix))
+
 export const isProjectSettingKey = (key: string): boolean =>
+  isRetiredSettingKey(key) ||
   entryFor({
     registry: PROJECT_SETTING_REGISTRY,
     prefixes: HARNESS_SETTING_PREFIXES,
@@ -57,9 +64,11 @@ export const validateCloudSetting = (args: { key: string; stored: string }): Set
   })
 
 export const validateProjectSetting = (args: { key: string; stored: string }): SettingValidation =>
-  validateAgainst({
-    registry: PROJECT_SETTING_REGISTRY,
-    prefixes: HARNESS_SETTING_PREFIXES,
-    ...args,
-    unknownKeyIsOk: false,
-  })
+  isRetiredSettingKey(args.key)
+    ? { ok: true }
+    : validateAgainst({
+        registry: PROJECT_SETTING_REGISTRY,
+        prefixes: HARNESS_SETTING_PREFIXES,
+        ...args,
+        unknownKeyIsOk: false,
+      })

@@ -32,7 +32,7 @@ import { ClassifierSkeleton } from './classifier-skeleton'
 
 const TITLE = 'Classifier'
 const DESCRIPTION =
-  'One model answers the yes or no questions behind skill suggestion and the Jev code review. It is never your chat model.'
+  'One model answers the yes or no questions behind skill suggestion. It is never your chat model.'
 
 export function ClassifierStack({
   values,
@@ -92,7 +92,6 @@ function ClassifierEditor({
   const model = classifierModelOf(stored)
   const availability = classifierAvailabilityIn({ stored, accounts })
   const skillsSuggest = values.get('skills.suggest') !== false
-  const qualityEnabled = values.get('quality.enabled') === true
   const providerLabel = model === undefined ? '' : (providerLabelOf(model.provider) ?? '')
   const existing =
     model === undefined
@@ -153,7 +152,6 @@ function ClassifierEditor({
       accounts={accounts}
       lastTest={lastTest}
       skillsSuggest={skillsSuggest}
-      qualityEnabled={qualityEnabled}
       saving={saving}
       testing={testing}
       credentialRow={credentialRow}
