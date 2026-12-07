@@ -2,15 +2,18 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   CARD_EDGE_GAP,
+  canCheckInBackground,
   EUpdateCardAction,
   EUpdateCardKind,
+  isReturnToForeground,
   updateCardFrameOf,
   updateCardOf,
 } from '../update-card-state'
 
 const idle = {
   enabled: true,
-  dismissed: false,
+  dismissed: null,
+  updateId: 'update-a',
   isUpdateAvailable: false,
   isUpdatePending: false,
   isDownloading: false,
@@ -21,9 +24,27 @@ describe('updateCardOf', () => {
     expect(updateCardOf(idle)).toBeNull()
   })
 
-  it('shows nothing when updates are disabled or the card was dismissed', () => {
+  it('shows nothing when updates are disabled or this offer was dismissed', () => {
     expect(updateCardOf({ ...idle, enabled: false, isUpdatePending: true })).toBeNull()
-    expect(updateCardOf({ ...idle, dismissed: true, isUpdateAvailable: true })).toBeNull()
+    const dismissed = { kind: EUpdateCardKind.Downloadable, updateId: 'update-a' }
+    expect(updateCardOf({ ...idle, dismissed, isUpdateAvailable: true })).toBeNull()
+  })
+
+  it('offers a newer update again after the previous one was dismissed', () => {
+    const dismissed = { kind: EUpdateCardKind.Ready, updateId: 'update-a' }
+    const model = updateCardOf({
+      ...idle,
+      dismissed,
+      updateId: 'update-b',
+      isUpdatePending: true,
+    })
+    expect(model?.kind).toBe(EUpdateCardKind.Ready)
+  })
+
+  it('asks to restart once a dismissed download is ready', () => {
+    const dismissed = { kind: EUpdateCardKind.Downloadable, updateId: 'update-a' }
+    const model = updateCardOf({ ...idle, dismissed, isUpdatePending: true })
+    expect(model?.kind).toBe(EUpdateCardKind.Ready)
   })
 
   it('prefers the ready state over a download still reported by the hook', () => {
@@ -53,6 +74,25 @@ describe('updateCardOf', () => {
     expect(model?.action).toBe(EUpdateCardAction.Download)
     expect(model?.actionLabel).toBe('Download')
     expect(model?.dismissible).toBe(true)
+  })
+})
+
+describe('isReturnToForeground', () => {
+  it('is true only when the app comes back from the background', () => {
+    expect(isReturnToForeground({ previous: 'background', next: 'active' })).toBe(true)
+    expect(isReturnToForeground({ previous: 'inactive', next: 'active' })).toBe(false)
+    expect(isReturnToForeground({ previous: 'active', next: 'background' })).toBe(false)
+  })
+})
+
+describe('canCheckInBackground', () => {
+  it('keeps checking while a downloaded update waits for a restart', () => {
+    expect(canCheckInBackground({ isChecking: false, isDownloading: false })).toBe(true)
+  })
+
+  it('waits for a check or a download already in flight', () => {
+    expect(canCheckInBackground({ isChecking: true, isDownloading: false })).toBe(false)
+    expect(canCheckInBackground({ isChecking: false, isDownloading: true })).toBe(false)
   })
 })
 
