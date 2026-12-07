@@ -144,6 +144,22 @@ export const StateDiagram: Story = {
   args: { children: STATE_DIAGRAM },
 }
 
+const ER_DIAGRAM = [
+  '```mermaid',
+  'erDiagram',
+  '  SESSION ||--o{ THREAD : holds',
+  '  THREAD ||--o{ MESSAGE : carries',
+  '  SESSION {',
+  '    string id',
+  '    string title',
+  '  }',
+  '```',
+].join('\n')
+
+export const EntityDiagram: Story = {
+  args: { children: ER_DIAGRAM },
+}
+
 const EXTENDED = [
   'Task list:',
   '',

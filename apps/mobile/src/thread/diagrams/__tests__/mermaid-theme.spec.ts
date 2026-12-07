@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { type IMermaidColors, mermaidColorsKeyOf, THEME_CSS, varsOf } from '../mermaid-theme'
 
 const COLORS: IMermaidColors = {
+  dark: true,
   background: '#252525',
   card: '#1b1b1b',
   border: '#363636',
@@ -26,6 +27,10 @@ describe('mermaid theme', () => {
     const rule = THEME_CSS.split('\n').find((line) => line.includes('.statediagram-cluster rect'))
 
     expect(rule).toContain('fill: var(--node-fill)')
+  })
+
+  it('redraws when the scheme flips', () => {
+    expect(mermaidColorsKeyOf({ ...COLORS, dark: false })).not.toBe(mermaidColorsKeyOf(COLORS))
   })
 
   it('redraws when a chart colour changes', () => {

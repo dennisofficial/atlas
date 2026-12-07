@@ -2,6 +2,7 @@ import { MERMAID_CHART_CSS } from '@dltech/atlas-ui/lib/mermaid-charts'
 import type { CSSProperties } from 'react'
 
 export interface IMermaidColors {
+  dark: boolean
   background: string
   card: string
   border: string
@@ -21,10 +22,12 @@ rect.actor, rect.note, .labelBox { fill: var(--node-fill) !important; stroke: va
 .actor-line { stroke: var(--node-stroke) !important; }
 .flowchart-link, .edgePath path, path.transition, .messageLine0, .messageLine1 { stroke: var(--muted-foreground) !important; }
 .arrowheadPath, marker path { fill: var(--muted-foreground) !important; stroke: var(--muted-foreground) !important; }
+marker.zeroOrOne circle, marker.zeroOrMore circle { fill: var(--card) !important; }
 ${MERMAID_CHART_CSS}`
 
 export const mermaidColorsKeyOf = (colors: IMermaidColors): string =>
   [
+    colors.dark ? 'dark' : 'light',
     colors.background,
     colors.card,
     colors.border,

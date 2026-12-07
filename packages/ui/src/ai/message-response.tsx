@@ -39,8 +39,10 @@ import { remarkLocalLinks } from './internal/markdown-local-links'
 import { nestUnderIndentedListItems } from './internal/markdown-lists'
 import { starRuleHandler } from './internal/markdown-rules'
 import { repairTableDelimiters } from './internal/markdown-tables'
-import { mermaidOptions } from './internal/mermaid-theme'
+import { mermaidOptionsOf } from './internal/mermaid-theme'
 import { useDiagramWheelDamping } from './internal/mermaid-wheel'
+import { useColorScheme } from '#hooks/use-color-scheme'
+import { EColorScheme } from '../tokens'
 
 export type LocalImageProps = { path: string; alt: string }
 
@@ -125,9 +127,13 @@ const fileComponentOf = (LocalFile: ComponentType<LocalFileProps>): Components['
 const allowedTags = { blockquote: ['cite', 'dataAlert'] }
 const remendOptions = { handlers: [starRuleHandler] }
 const linkSafety = { enabled: false }
-const messageMermaidOptions = {
-  ...mermaidOptions,
+const messageMermaidOptionsOf = (scheme: EColorScheme) => ({
+  ...mermaidOptionsOf(scheme),
   errorComponent: MermaidErrorView,
+})
+const messageMermaidOptions: Record<EColorScheme, ReturnType<typeof messageMermaidOptionsOf>> = {
+  [EColorScheme.Dark]: messageMermaidOptionsOf(EColorScheme.Dark),
+  [EColorScheme.Light]: messageMermaidOptionsOf(EColorScheme.Light),
 }
 
 export const MessageResponse = memo(
@@ -176,6 +182,7 @@ export const MessageResponse = memo(
       [repairDiagrams, markdown, messageId],
     )
     useDiagramWheelDamping()
+    const colorScheme = useColorScheme()
 
     return (
       <MarkdownLinkClickContext.Provider value={onLinkClick}>
@@ -188,7 +195,7 @@ export const MessageResponse = memo(
             allowedTags={allowedTags}
             components={merged}
             linkSafety={linkSafety}
-            mermaid={messageMermaidOptions}
+            mermaid={messageMermaidOptions[colorScheme]}
             plugins={plugins}
             remarkPlugins={remark}
             remend={remendOptions}
