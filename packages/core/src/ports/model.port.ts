@@ -9,7 +9,12 @@ import type { Chunk, EFinishReason, ModelUsage } from '../stream/chunk'
 import type { ToolDeclaration } from '../tools/tool'
 import type { ModelCallTag } from './model-call'
 
-export type ModelToolCall = { callId: CallId; name: string; input: unknown }
+export type ModelToolCall = {
+  callId: CallId
+  name: string
+  input: unknown
+  precedingParts?: number | undefined
+}
 
 export enum EToolChoice {
   Auto = 'auto',

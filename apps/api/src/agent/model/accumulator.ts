@@ -99,7 +99,12 @@ export function createPartAccumulator(): PartAccumulator {
         return handleClose({ id: chunk.id, providerMetadata: chunk.providerMetadata })
       }
       if (chunk.type === 'tool-call') {
-        toolCalls.push({ callId: chunk.callId, name: chunk.name, input: chunk.input })
+        toolCalls.push({
+          callId: chunk.callId,
+          name: chunk.name,
+          input: chunk.input,
+          precedingParts: parts.length,
+        })
         return
       }
       if (chunk.type === 'finish') {

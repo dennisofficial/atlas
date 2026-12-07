@@ -24,6 +24,7 @@ const calledDraft = (args: {
   name: args.call.name,
   input: args.call.input,
   ordinal: args.ordinal,
+  ...(args.call.precedingParts === undefined ? {} : { precedingParts: args.call.precedingParts }),
   ...(args.cwd === undefined ? {} : { cwd: args.cwd }),
 })
 

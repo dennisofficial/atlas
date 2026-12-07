@@ -93,6 +93,7 @@ export * from './notify'
 
 export * from './message/hoist-tool-files'
 export * from './message/image-bytes'
+export * from './message/latest-reasoning'
 export * from './message/message'
 export * from './message/parts'
 export * from './media/media-ref'
