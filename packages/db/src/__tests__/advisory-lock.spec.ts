@@ -47,6 +47,27 @@ describe('lockAdvisoryXact', () => {
     ).rejects.toBeInstanceOf(RangeError)
   })
 
+  it('rejects a wait budget that would outlast the transaction deadline', async () => {
+    const { db } = getDb()
+    await expect(
+      db.transaction((tx) => lockAdvisoryXact({ tx, key: KEY, waitMs: 25_000, attempts: 4 })),
+    ).rejects.toBeInstanceOf(RangeError)
+  })
+
+  it('restores the previous lock_timeout once it holds the lock', async () => {
+    const { db } = getDb()
+    const setting = await db.transaction(async (tx) => {
+      await tx.execute(tx.raw.sql`SET LOCAL lock_timeout = '7s'`.affectedCount().build())
+      await lockAdvisoryXact({ tx, key: KEY, waitMs: 400 })
+      return tx.query(
+        tx.raw.sql`SELECT current_setting('lock_timeout') AS value`
+          .returnsRow({ value: 'pg/text@1' })
+          .build(),
+      )
+    })
+    expect(setting[0]?.value).toBe('7s')
+  })
+
   it('lets the transaction keep working after a failed first attempt', async () => {
     const { url, db } = getDb()
     const holder = new pg.Client({ connectionString: url })

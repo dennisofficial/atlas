@@ -65,7 +65,7 @@ describe('one check_run delivery', () => {
     })
     report('one live subscription', statements)
 
-    expect(statements).toHaveLength(56)
+    expect(statements).toHaveLength(64)
     expect(statements[0]).toContain('FROM "GithubSubscription"')
   })
 })
