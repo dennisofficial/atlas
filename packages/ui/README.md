@@ -138,6 +138,11 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
 - `lib/mermaid-charts`: `mermaidChartThemeVariables` and `MERMAID_CHART_CSS` theme xy charts and
   pie charts from the `--chart-N`, `--foreground`, `--muted-foreground`, `--border`, `--card` and
   `--background` CSS variables. The web message view and the iOS diagram view both use them.
+- `lib/mermaid-scheme`: `mermaidPaletteOf(scheme)` and `mermaidSchemeVariables(palette)` set
+  mermaid's `base` defaults (`darkMode`, `background`, `primaryColor`, `lineColor`, …) from a
+  scheme's colours, so a diagram part the theme CSS does not cover still matches the scheme.
+- `hooks/use-color-scheme`: `useColorScheme()` returns the `EColorScheme` of the root element and
+  follows its `data-theme` and `class`. `colorSchemeOf(element)` reads one element.
 
 ### Highlight code
 

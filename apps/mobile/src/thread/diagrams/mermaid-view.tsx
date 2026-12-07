@@ -12,6 +12,7 @@ import {
   zoomAbout,
 } from './diagram-layout'
 import { mermaidChartThemeVariables } from '@dltech/atlas-ui/lib/mermaid-charts'
+import { mermaidSchemeVariables } from '@dltech/atlas-ui/lib/mermaid-scheme'
 
 import {
   hintStyle,
@@ -116,7 +117,7 @@ export default function MermaidView({
           theme: 'base',
           fontFamily: font,
           themeCSS: THEME_CSS,
-          themeVariables: mermaidChartThemeVariables,
+          themeVariables: { ...mermaidSchemeVariables(colors), ...mermaidChartThemeVariables },
         })
         const { svg } = await mermaid.render(renderId.current, source)
         const target = host.current

@@ -10,6 +10,7 @@ export const mermaidColorsOf = ({
   theme: SemanticTheme
   dark: boolean
 }): IMermaidColors => ({
+  dark,
   background: theme.background,
   card: theme.card,
   border: theme.border,
