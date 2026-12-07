@@ -5,23 +5,17 @@ import {
   type ResourcesViewState,
 } from '@dltech/atlas-core'
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
-import type {
-  ECloudSetting,
-  PluginPodContext,
-  PodResource,
-  ResourceWatch,
-} from '@dltech/atlas-plugin-sdk'
+import type { ECloudSetting, PluginPodContext, PodResource } from '@dltech/atlas-plugin-sdk'
 
+import { armAhead, armedOf, type Arms, type Watch } from './plugin-resource-arms'
 import { loadedFingerprintOf, loadOf, startInBackground } from './plugin-resource-loads'
-import { armOf, cloudStringOf, statusOf, versionsOf, watchIdOf } from './plugin-resource-probes'
+import { cloudStringOf, statusOf, versionsOf, watchIdOf } from './plugin-resource-probes'
 import { ELoadReason, reasonOf } from './plugin-resource-reason'
 import { resourcesOf, type SharedResources } from './plugin-resource-state'
 
 export const RELOADED = 'reloaded'
 
 type Ctx = PluginPodContext
-
-type Watch = { readonly spec: ResourceWatch; readonly id: string }
 
 type Entry = { readonly resource: PodResource<unknown>; readonly watch: Watch | undefined }
 
@@ -135,31 +129,13 @@ const adoptOf = async (args: {
   })
 }
 
-const armedOf = (args: {
-  ctx: Ctx
-  trace: TracePort | undefined
-  watch: Watch
-  resource: string
-  armed: Map<string, Promise<boolean>>
-}): Promise<boolean> => {
-  const running = args.armed.get(args.watch.id)
-  if (running !== undefined) return running
-  const attempt = spanWith(args.trace, {
-    name: ESpan.ResourceArm,
-    fields: { resource: args.resource },
-    run: () => armOf({ ctx: args.ctx, watchId: args.watch.id, watch: args.watch.spec }),
-  })
-  args.armed.set(args.watch.id, attempt)
-  return attempt
-}
-
 const workOf = async (args: {
   ctx: Ctx
   trace: TracePort | undefined
   candidate: Candidate
   instance: string
   directory: string
-  armed: Map<string, Promise<boolean>>
+  armed: Arms
   unreached: { value: boolean }
   onUnreached: () => void
 }): Promise<void> => {
@@ -210,6 +186,7 @@ export const refresh = async (args: {
   trace: TracePort | undefined
   shared: SharedResources | undefined
   adopt: Adopt
+  armAhead?: boolean | undefined
   loadingOf?: ((resource: string) => boolean) | undefined
   onBackground?: ((background: { resource: string; loading: Promise<void> }) => void) | undefined
   onLoad?: ((load: { resource: string; loading: Promise<void> }) => void) | undefined
@@ -224,14 +201,26 @@ export const refresh = async (args: {
   const watchIds = [
     ...new Set(entries.flatMap((entry) => (entry.watch === undefined ? [] : [entry.watch.id]))),
   ]
-  const [status, versions] = await Promise.all([
-    spanWith(trace, { name: ESpan.ResourceStatus, run: () => statusOf({ ctx, watchIds }) }),
-    spanWith(trace, {
-      name: ESpan.ResourceVersions,
-      run: () =>
-        versionsOf({ ctx, needed: resources.some((resource) => resource.cloud !== undefined) }),
-    }),
-  ])
+  const armed: Arms = new Map()
+  const statusRead = spanWith(trace, {
+    name: ESpan.ResourceStatus,
+    run: () => statusOf({ ctx, watchIds }),
+  })
+  const versionsRead = spanWith(trace, {
+    name: ESpan.ResourceVersions,
+    run: () =>
+      versionsOf({ ctx, needed: resources.some((resource) => resource.cloud !== undefined) }),
+  })
+  if (args.armAhead === true) {
+    armAhead({
+      ctx,
+      trace,
+      entries,
+      armed,
+      recorded: [resourcesOf(ctx), shared?.() ?? EMPTY_RESOURCES_VIEW],
+    })
+  }
+  const [status, versions] = await Promise.all([statusRead, versionsRead])
   if (status.unreachable) {
     ctx.log('plugin resources left as they are: the sandbox did not answer the watch status call')
     args.onUnreached?.()
@@ -264,7 +253,6 @@ export const refresh = async (args: {
     loadable.push(candidate)
   }
 
-  const armed = new Map<string, Promise<boolean>>()
   const unreached = { value: false }
   const awaited: Promise<void>[] = []
   for (const candidate of loadable) {

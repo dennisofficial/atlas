@@ -200,7 +200,7 @@ export const rig = (args: {
         } as CallResult
       }
       if (op.op === 'watch.start') {
-        daemon.seqs.set(op.watchId, 0)
+        if (!daemon.seqs.has(op.watchId)) daemon.seqs.set(op.watchId, 0)
         return { status: ECallStatus.Ok, op: 'watch.start', value: [...op.roots] } as CallResult
       }
       return {
