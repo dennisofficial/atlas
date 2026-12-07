@@ -22,20 +22,20 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-04.
-1. **A change to any core or host file reruns hundreds of specs.** On main 47270078246 and
-   47270381078, 1,125 and 1,182 reruns named `packages/core/src/settings/cloud/harness-settings.ts`;
-   on 47279679276, 792 named `packages/protocol/src/daemon-port.ts`. Earlier: `core/src/events/body.ts`
-   (2,485), `agent-body.ts` (2,287). Specs
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-07.
+1. **A change to any core or host file reruns hundreds of specs.** In the last 5 main runs (to
+   47811628370), 1,411 reruns named `packages/core/src/index.ts` (one run, 1,505 file reruns),
+   229 `packages/pods/src/index.ts`, 284 `agent37-client.ts`. Earlier: `harness-settings.ts`
+   (1,182), `daemon-port.ts` (792). Specs
    import package barrels, and `import-graph.ts` traces whole files, so every file of a package
    is an input of every importer. A fix traces named imports through `export *`/`export {}`
    chains to the defining files. Risk: a module-level side effect in an untraced file goes
    unseen; prove it on a core-only change first. `harness-settings.ts` reaches most specs through
    `settings-registry.ts`, so measure the gain on `daemon-port.ts` before building it.
-2. **Env value reruns: read the names.** Records now store an 8-bit tag per read variable, and a
-   miss says `value changed: X`. 206 env reruns on 4 of 8 shards of main 47273202717 (96 of them
-   "one of 67 variables"). After the first post-merge refill, group `value changed:` names and add
-   per-run ones to `SESSION_ONLY_ENV` or fix the reader.
+2. **The daemon `/bin/sh -c … nice` wrapper keeps ~20 daemon specs uncached** (checkpoints,
+   git, search-files, scan, reap, …; 169 `started a child process` lines in 5 runs). The product
+   spawns it in-process with a repo cwd. Teach `spawn.ts` that this wrapper runs its trailing
+   command, or give the specs a non-repo cwd. Then `bunx prisma db sign` (migration specs, 5–12s each).
 3. **Handoff and lease faults time out (flaky).** F24 stalled pool (`lease-fault-support.ts:23`,
    main 46824933119); `handoff-resume.fault.spec.ts` and the MCP case of
    `handoff-mcp-call.fault.spec.ts` (host B waits for an initialize answer sent to host A, likely a
@@ -46,9 +46,8 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-04.
 5. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
    45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
    or drops while it reads.
-6. **~30 specs are never cached** because they start a child process: `bunx prisma db sign`
-   (39 in the last 5 main runs), a `/bin/sh -c if command -v nice` helper (18), daemon `sleep 30`
-   (4), `bun -e setTimeout` (3), `ssh-keygen`, `tar`. Measure what they cost, then pick the largest.
+6. **Other never-cached specs**: daemon `sleep 30` (4), `bun -e setTimeout` (3), `ssh-keygen`,
+   `tar`, `tunnel-supervisor.spec.ts` (~10s), `previews.spec.ts` (~7s). Measure, then pick the largest.
 7. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
    `performance.now()`), `use-shimmer-clock.spec.tsx:81`, `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
@@ -75,6 +74,7 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-04.
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
 12. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
+13. **Env value reruns.** After the HCA fix, recheck `value changed:` names once a week.
 
 ## Ruled out — do not re-investigate
 
@@ -111,7 +111,19 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-04.
 - **Convention drift:** no `.test.ts(x)`, no Vitest outside `evals/`, `noFocusedTests` blocks
   focused tests. Specs outside `__tests__/` are sanctioned by `apps/api/AGENTS.md`.
 - **Bun.Glob patterns that climb out of their root** (`../x/**`) are not traced; no spec does it.
+- **Daemon conformance caching is sound**: `bun apps/daemon/src/index.ts` traces 761 files; a
+  one-line edit of `branch-set.ts` or `checkpoint-git.ts` reruns the spec (checked 2026-12-07).
 
+## 2026-12-07
+
+- **518 reruns in 5 main runs were one runner variable**, `value changed: HCA_CLOUD_PROVIDER`
+  (Azure vs AWS runners), read by specs that spread `process.env`. It is in `SESSION_ONLY_ENV`.
+  Proof on `sse-compression.spec.ts`: recorded with `aws`, run with `azure`: before rerun, after reused.
+- **`apps/daemon/.../conformance.spec.ts` (53–77s per run) was never cached**: the git helpers
+  in `protocol/src/testing/conformance` used Bun shell. They now `Bun.spawn` git in the temp
+  repo. Local: 4 daemon specs 80s → second incremental run 6.6s, conformance reused.
+- 3 mutations, each red; listed in #3572. All 40 test shards green; release jobs red (not tests).
+- Main test job, last 5 runs: 79s–409s per shard; api is 114–201s of each shard.
 ## 2026-12-04
 
 - **Main 47279679276 went red on `tool-image.spec.tsx:92`**: the picture decodes asynchronously,

@@ -85,6 +85,14 @@ describe('envDigest', () => {
     expect(envDigest(keys, azureRunner)).toBe(envDigest(keys, awsRunner))
     expect(setEnvNames(keys, azureRunner)).toEqual(['A'])
   })
+
+  test('the cloud provider a hosted runner names never invalidates a test that enumerates process.env', () => {
+    const keys = ['A', ENV_NAMES_MARKER]
+    const awsRunner = { A: '1', HCA_CLOUD_PROVIDER: 'aws' }
+    const azureRunner = { A: '1', HCA_CLOUD_PROVIDER: 'azure' }
+    expect(envDigest(keys, azureRunner)).toBe(envDigest(keys, awsRunner))
+    expect(setEnvNames(keys, azureRunner)).toEqual(['A'])
+  })
 })
 
 describe('envValueTags', () => {

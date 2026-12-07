@@ -2,7 +2,6 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { $ } from 'bun'
 import { describe, expect, it } from 'bun:test'
 
 import { ECallFailure, type BranchSet } from '../../ops'
@@ -19,7 +18,7 @@ import { describeGitCheckpointConformance } from './git-checkpoint'
 import {
   collectEvents,
   createBranches,
-  gitEnv,
+  git,
   makeRepo,
   runGitOp,
   tempDirs,
@@ -156,8 +155,7 @@ export const describeGitConformance = (target: DaemonConformanceTarget): void =>
         const session = await connectAt({ handle })
         await runGitOp({ session, key: 'g-watch-wt', op: 'git.watch', repoPath })
         const linked = join(repoPath, '..', `${repoPath.split('/').pop() ?? 'repo'}-wt`)
-        const sh = $.env(gitEnv)
-        await sh`git -C ${repoPath} worktree add ${linked} -b wt-branch`.quiet()
+        await git({ repoPath, argv: ['worktree', 'add', linked, '-b', 'wt-branch'] })
         const deadline = Date.now() + 8000
         let set: BranchSet | null = null
         for (;;) {
@@ -198,12 +196,11 @@ export const describeGitConformance = (target: DaemonConformanceTarget): void =>
         const repoPath = await makeRepo()
         const session = await connectAt({ handle })
         await runGitOp({ session, key: 'g-watch-noop', op: 'git.watch', repoPath })
-        const sh = $.env(gitEnv)
-        await sh`git -C ${repoPath} branch noop`.quiet()
+        await git({ repoPath, argv: ['branch', 'noop'] })
         const first = await waitForBranchSet({ session, contains: 'noop', timeoutMs: 8000 })
         expect(first.branches.some((branch) => branch.name === 'noop')).toBe(true)
         const collecting = collectEvents({ session, ms: 2500 })
-        await sh`git -C ${repoPath} update-ref refs/heads/noop refs/heads/noop`.quiet()
+        await git({ repoPath, argv: ['update-ref', 'refs/heads/noop', 'refs/heads/noop'] })
         writeFileSync(join(repoPath, 'seed.txt'), 'seed again\n')
         const sets = await collecting
         expect(sets.length).toBe(0)

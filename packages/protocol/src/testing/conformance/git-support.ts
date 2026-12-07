@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { $ } from 'bun'
 import { afterAll } from 'bun:test'
 
 import { type BranchSet, type CallOp } from '../../ops'
@@ -24,14 +23,31 @@ afterAll(() => {
   tempDirs.length = 0
 })
 
+export const git = async (args: { repoPath: string; argv: readonly string[] }): Promise<string> => {
+  const child = Bun.spawn({
+    cmd: ['git', ...args.argv],
+    cwd: args.repoPath,
+    env: gitEnv,
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+  if (code !== 0) throw new Error(`git ${args.argv.join(' ')} exited ${code}: ${stderr}`)
+  return stdout
+}
+
 export const makeRepo = async (): Promise<string> => {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-git-conformance-'))
   tempDirs.push(dir)
-  const sh = $.env(gitEnv)
-  await sh`git init -b main ${dir}`.quiet()
+  await git({ repoPath: dir, argv: ['init', '-b', 'main'] })
   writeFileSync(join(dir, 'seed.txt'), 'seed\n')
-  await sh`git -C ${dir} add seed.txt`.quiet()
-  await sh`git -C ${dir} commit -m seed`.quiet()
+  await git({ repoPath: dir, argv: ['add', 'seed.txt'] })
+  await git({ repoPath: dir, argv: ['commit', '-m', 'seed'] })
   return dir
 }
 
@@ -39,8 +55,7 @@ export const createBranches = async (args: {
   repoPath: string
   names: readonly string[]
 }): Promise<void> => {
-  const sh = $.env(gitEnv)
-  for (const name of args.names) await sh`git -C ${args.repoPath} branch ${name}`.quiet()
+  for (const name of args.names) await git({ repoPath: args.repoPath, argv: ['branch', name] })
 }
 
 export const gitOp = (op: 'git.watch' | 'git.unwatch' | 'git.read', repoPath: string): CallOp => ({
@@ -84,8 +99,7 @@ export const runGitOp = async (args: {
 export const gitText = async (args: {
   repoPath: string
   argv: readonly string[]
-}): Promise<string> =>
-  (await $`git -C ${args.repoPath} ${args.argv}`.env(gitEnv).quiet().text()).replace(/\n$/, '')
+}): Promise<string> => (await git(args)).replace(/\n$/, '')
 
 export const writeRepoFile = (args: { repoPath: string; path: string; text: string }): void => {
   const full = join(args.repoPath, args.path)
