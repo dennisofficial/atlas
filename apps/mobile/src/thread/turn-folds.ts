@@ -20,6 +20,8 @@ import {
 
 type RunRow = MessageRow | WorkRow | Extract<ThreadRow, { kind: ERowKind.Images }>
 
+const FOLD_PREFIX = 'fold:'
+
 const isRunRow = (row: ThreadRow): row is RunRow => {
   if (row.kind === ERowKind.Work || row.kind === ERowKind.Images) return true
   return row.kind === ERowKind.Message && row.author === EMessageAuthor.Atlas && row.report !== true
@@ -66,7 +68,7 @@ const foldedRunOf = (args: {
   if (answer === undefined) return args.run
   const span = turnFoldSpanOf({ parts: args.run.map(partOf), running: args.running })
   if (span === null) return args.run
-  const id = `fold:${answer.id}`
+  const id = `${FOLD_PREFIX}${answer.id}`
   const open = args.openFolds.has(id)
   const fold: FoldRow = {
     kind: ERowKind.Fold,
@@ -105,4 +107,21 @@ export function foldedRowsOf(args: {
   }
   flush(true)
   return folded
+}
+
+export const foldHidingRowOf = (args: {
+  rows: readonly ThreadRow[]
+  visible: readonly ThreadRow[]
+  rowId: string
+}): string | undefined => {
+  if (args.visible.some((row) => row.id === args.rowId)) return undefined
+  const positions = new Map(args.rows.map((row, index) => [row.id, index]))
+  const position = positions.get(args.rowId)
+  if (position === undefined) return undefined
+  const fold = args.visible.find((row) => {
+    if (row.kind !== ERowKind.Fold) return false
+    const answer = positions.get(row.id.slice(FOLD_PREFIX.length))
+    return answer !== undefined && answer >= position
+  })
+  return fold?.id
 }

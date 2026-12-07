@@ -4,12 +4,14 @@ import {
   Children,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type Ref,
   type TouchEvent,
   type WheelEvent,
 } from 'react'
@@ -35,12 +37,13 @@ import {
   nextFollow,
   type FollowEvent,
 } from './chat-follow'
-import { useChatRail, type ChatRailApi } from './use-chat-rail'
+import { useChatRail, type ChatHandle, type ChatRailApi } from './use-chat-rail'
 
-export type { ChatRailApi }
+export type { ChatHandle, ChatRailApi }
 
 export interface ChatProps {
   children: ReactNode
+  ref?: Ref<ChatHandle>
   jumpKey?: string | null
   className?: string
   onLoadOlder?: () => Promise<number>
@@ -69,6 +72,7 @@ export function Chat({
   fixedItemCount = 0,
   topInset,
   renderRail,
+  ref,
 }: ChatProps) {
   const listRef = useRef<VListHandle>(null)
   const loadOlderIfNearTop = useLoadOlder({ onLoadOlder })
@@ -106,12 +110,14 @@ export function Chat({
     setDetached(next === EChatFollow.Detached)
   }, [])
 
-  const { rail, noteReading } = useChatRail({
+  const { rail, noteReading, centerWithinItem } = useChatRail({
     listRef,
+    rootRef,
     content: update.content,
     active: renderRail !== undefined,
     onJumpAway: () => dispatch({ type: EFollowEvent.UserScrolledUp }),
   })
+  useImperativeHandle(ref, () => ({ centerWithinItem }))
 
   const followIfAttached = useCallback(() => {
     if (followRef.current !== EChatFollow.Attached) return

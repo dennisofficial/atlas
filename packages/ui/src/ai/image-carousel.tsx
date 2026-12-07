@@ -1,0 +1,162 @@
+'use client'
+
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
+
+import { Button } from '#components/button'
+import { Dialog, DialogContent, DialogTitle } from '#components/dialog'
+import { Spinner } from '#components/spinner'
+
+import { ImageZoom } from './image-zoom'
+import {
+  canStep,
+  counterLabelOf,
+  keyDeltaOf,
+  steppedIndex,
+  swipeDeltaOf,
+} from './image-carousel-model'
+
+export interface CarouselImage {
+  id: string
+  alt: string
+  src?: string | undefined
+  failed?: boolean | undefined
+}
+
+export interface ImageCarouselDialogProps {
+  images: readonly CarouselImage[]
+  index: number
+  open: boolean
+  onIndexChange: (index: number) => void
+  onOpenChange: (open: boolean) => void
+  restoreFocus?: boolean
+}
+
+type SwipeStart = { x: number; y: number; pointers: number }
+
+function CarouselStage({
+  image,
+  onZoomedChange,
+}: {
+  image: CarouselImage
+  onZoomedChange: (zoomed: boolean) => void
+}) {
+  if (image.src !== undefined)
+    return (
+      <ImageZoom key={image.id} src={image.src} alt={image.alt} onZoomedChange={onZoomedChange} />
+    )
+  if (image.failed === true)
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+        Image could not load
+      </div>
+    )
+  return (
+    <div className="flex h-full items-center justify-center text-muted-foreground">
+      <Spinner />
+    </div>
+  )
+}
+
+export function ImageCarouselDialog({
+  images,
+  index,
+  open,
+  onIndexChange,
+  onOpenChange,
+  restoreFocus = true,
+}: ImageCarouselDialogProps) {
+  const [zoomed, setZoomed] = useState(false)
+  const swipe = useRef<SwipeStart | null>(null)
+  const count = images.length
+  const current = images[index]
+  const counter = counterLabelOf({ index, count })
+
+  const step = (delta: number) => {
+    if (!canStep({ index, count, delta })) return
+    setZoomed(false)
+    onIndexChange(steppedIndex({ index, count, delta }))
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const delta = keyDeltaOf(event.key)
+    if (delta === 0) return
+    event.preventDefault()
+    step(delta)
+  }
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse') return
+    const held = swipe.current
+    if (held !== null) {
+      swipe.current = { ...held, pointers: held.pointers + 1 }
+      return
+    }
+    swipe.current = { x: event.clientX, y: event.clientY, pointers: 1 }
+  }
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const held = swipe.current
+    if (held === null || event.pointerType === 'mouse') return
+    swipe.current = null
+    if (held.pointers > 1) return
+    step(swipeDeltaOf({ dx: event.clientX - held.x, dy: event.clientY - held.y, zoomed }))
+  }
+
+  const handlePointerCancel = () => {
+    swipe.current = null
+  }
+
+  return (
+    <Dialog open={open && current !== undefined} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="sm:max-w-[min(90vw,64rem)]"
+        finalFocus={restoreFocus}
+        onKeyDown={handleKeyDown}
+      >
+        <DialogTitle className="sr-only">{current?.alt ?? 'Image'}</DialogTitle>
+        {counter === null ? null : (
+          <p
+            data-carousel-counter
+            className="absolute top-3.5 left-4 text-xs text-muted-foreground tabular-nums"
+          >
+            {counter}
+          </p>
+        )}
+        <div
+          data-carousel-stage
+          className="relative mt-6 h-[75vh]"
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+        >
+          {current === undefined ? null : (
+            <CarouselStage image={current} onZoomedChange={setZoomed} />
+          )}
+          {canStep({ index, count, delta: -1 }) ? (
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Previous image"
+              onClick={() => step(-1)}
+              className="absolute top-1/2 left-2 -translate-y-1/2"
+            >
+              <ChevronLeftIcon />
+            </Button>
+          ) : null}
+          {canStep({ index, count, delta: 1 }) ? (
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Next image"
+              onClick={() => step(1)}
+              className="absolute top-1/2 right-2 -translate-y-1/2"
+            >
+              <ChevronRightIcon />
+            </Button>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

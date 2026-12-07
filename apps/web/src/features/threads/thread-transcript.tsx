@@ -8,7 +8,7 @@ import { bootViewAt } from '@dltech/atlas-client/session'
 import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
 import { railFocusOf, type PodStartFacts } from '@dltech/atlas-client/transcript'
 import { SandboxBoot } from '@dltech/atlas-ui/ai/sandbox-boot'
-import { Chat, ChatItem, type ChatRailApi } from '@dltech/atlas-ui/ai/chat'
+import { Chat, ChatItem, type ChatHandle, type ChatRailApi } from '@dltech/atlas-ui/ai/chat'
 import { TranscriptRail } from '@dltech/atlas-ui/ai/transcript-rail'
 import { RunFailedMarker } from '@dltech/atlas-ui/ai/run-failed-marker'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '@dltech/atlas-ui/components/trace'
@@ -39,6 +39,7 @@ import {
 } from './transcript/transcript-turn'
 import type { TranscriptResume } from './transcript/stopped-line'
 import { ToolPictureSessionProvider } from './transcript/tool-picture-session'
+import { GalleryTurn, TranscriptGallery } from './transcript/transcript-gallery'
 
 export type { TranscriptResume, TranscriptRewind, TranscriptSummarise }
 
@@ -154,6 +155,7 @@ export function ThreadTranscript({
   )
   const markByKey = useMemo(() => new Map(marks.map((mark) => [mark.key, mark])), [marks])
   const railPositions = useRef<{ key: string; positions: number[] }>({ key: '', positions: [] })
+  const chatRef = useRef<ChatHandle | null>(null)
   const handleJumpMark = async (args: { rail: ChatRailApi; key: string }): Promise<void> => {
     const mark = markByKey.get(args.key)
     if (mark !== undefined && !mark.loaded) await onRevealMark?.(mark)
@@ -227,66 +229,71 @@ export function ThreadTranscript({
     (sessionBoot == null ? 0 : 1) + boot.filter((entry) => entry.afterIndex === -1).length
   return (
     <ToolPictureSessionProvider value={sessionId}>
-      <Chat
-        topInset={topInset}
-        jumpKey={lastSentClientId}
-        fixedItemCount={fixedItemCount}
-        {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
-        {...(renderRail === undefined ? {} : { renderRail })}
-      >
-        {sessionBoot === undefined || sessionBoot === null ? null : (
-          <ChatItem key="session-boot" id="session-boot">
-            <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
-          </ChatItem>
-        )}
-        {bootAfter(-1)}
-        {turns.flatMap((turn, index) => [
-          <ChatItem key={chatKeyOf(turn)} id={turn.id}>
-            <TurnView
-              turn={turn}
-              now={isLiveTurn(turn) || turn.kind === ETurnKind.Notice ? now : 0}
-              userName={userName}
-              actions={actions}
-            />
-          </ChatItem>,
-          ...bootAfter(index),
-        ])}
-        {repairCard === undefined || repairCard === null ? null : (
-          <ChatItem id="turn-failure">
-            <RepairCard {...repairCard} />
-          </ChatItem>
-        )}
-        {failureCard !== null ? (
-          <ChatItem id="turn-failure">
-            <RunFailureCard {...failureCard} />
-          </ChatItem>
-        ) : failedLabel === null ? null : (
-          <ChatItem id="turn-failure">
-            <RunFailedMarker label={failedLabel} />
-          </ChatItem>
-        )}
-        {working || !isWaiting(background) ? null : (
-          <ChatItem id="background-wait">
-            <BackgroundWaitLine work={background} settledAt={settledAt} />
-          </ChatItem>
-        )}
-        {queued === undefined
-          ? null
-          : queued.rows.map((row) => (
-              <ChatItem key={row.id} id={row.id}>
-                <QueuedRowItem
-                  row={row}
-                  now={now}
+      <TranscriptGallery sessionId={sessionId} turns={turns} chatRef={chatRef}>
+        <Chat
+          ref={chatRef}
+          topInset={topInset}
+          jumpKey={lastSentClientId}
+          fixedItemCount={fixedItemCount}
+          {...(onLoadOlder === undefined ? {} : { onLoadOlder })}
+          {...(renderRail === undefined ? {} : { renderRail })}
+        >
+          {sessionBoot === undefined || sessionBoot === null ? null : (
+            <ChatItem key="session-boot" id="session-boot">
+              <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
+            </ChatItem>
+          )}
+          {bootAfter(-1)}
+          {turns.flatMap((turn, index) => [
+            <ChatItem key={chatKeyOf(turn)} id={turn.id}>
+              <GalleryTurn turnId={turn.id}>
+                <TurnView
+                  turn={turn}
+                  now={isLiveTurn(turn) || turn.kind === ETurnKind.Notice ? now : 0}
                   userName={userName}
                   actions={actions}
-                  waitLabel={queued.waitLabel}
-                  onEdit={queued.onEdit}
-                  onRemove={queued.onRemove}
-                  onRetry={queued.onRetry}
                 />
-              </ChatItem>
-            ))}
-      </Chat>
+              </GalleryTurn>
+            </ChatItem>,
+            ...bootAfter(index),
+          ])}
+          {repairCard === undefined || repairCard === null ? null : (
+            <ChatItem id="turn-failure">
+              <RepairCard {...repairCard} />
+            </ChatItem>
+          )}
+          {failureCard !== null ? (
+            <ChatItem id="turn-failure">
+              <RunFailureCard {...failureCard} />
+            </ChatItem>
+          ) : failedLabel === null ? null : (
+            <ChatItem id="turn-failure">
+              <RunFailedMarker label={failedLabel} />
+            </ChatItem>
+          )}
+          {working || !isWaiting(background) ? null : (
+            <ChatItem id="background-wait">
+              <BackgroundWaitLine work={background} settledAt={settledAt} />
+            </ChatItem>
+          )}
+          {queued === undefined
+            ? null
+            : queued.rows.map((row) => (
+                <ChatItem key={row.id} id={row.id}>
+                  <QueuedRowItem
+                    row={row}
+                    now={now}
+                    userName={userName}
+                    actions={actions}
+                    waitLabel={queued.waitLabel}
+                    onEdit={queued.onEdit}
+                    onRemove={queued.onRemove}
+                    onRetry={queued.onRetry}
+                  />
+                </ChatItem>
+              ))}
+        </Chat>
+      </TranscriptGallery>
     </ToolPictureSessionProvider>
   )
 }

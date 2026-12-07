@@ -33,5 +33,9 @@ export const useTurnFolds = ({
     })
   }, [])
 
-  return { rows: folded, handleToggleFold }
+  const handleOpenFold = useCallback((id: string) => {
+    setOpenFolds((current) => (current.has(id) ? current : new Set(current).add(id)))
+  }, [])
+
+  return { rows: folded, handleToggleFold, handleOpenFold }
 }

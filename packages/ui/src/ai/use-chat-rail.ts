@@ -10,11 +10,17 @@ import {
 } from 'react'
 import type { VListHandle } from 'virtua'
 
+import { centerWhenMounted } from './chat-internals/center-when-mounted'
+
 export interface ChatRailApi {
   anchor: number
   offsetsOf: (ids: readonly string[]) => readonly (number | null)[]
   scrollSizeOf: () => number
   jumpToId: (id: string) => boolean
+}
+
+export interface ChatHandle {
+  centerWithinItem: (args: { itemId: string; selector: string }) => boolean
 }
 
 export const RAIL_READ_SHARE = 1 / 2
@@ -24,11 +30,12 @@ const RAIL_ANCHOR_STEP_PX = 4
 
 export function useChatRail(params: {
   listRef: RefObject<VListHandle | null>
+  rootRef: RefObject<HTMLDivElement | null>
   content: readonly ReactNode[]
   active: boolean
   onJumpAway: () => void
 }) {
-  const { listRef, content, active, onJumpAway } = params
+  const { listRef, rootRef, content, active, onJumpAway } = params
   const [anchor, setAnchor] = useState(0)
   const anchorRef = useRef(0)
   const itemIdsRef = useRef<readonly (string | null)[]>([])
@@ -72,7 +79,27 @@ export function useChatRail(params: {
 
   const rail: ChatRailApi = { anchor, offsetsOf, scrollSizeOf, jumpToId }
 
-  return { rail, noteReading }
+  const centerWithinItem = (args: { itemId: string; selector: string }): boolean => {
+    const index = itemIdsRef.current.indexOf(args.itemId)
+    if (listRef.current === null || index < 0) return false
+    onJumpAway()
+    centerWhenMounted({
+      find: () => {
+        const root = rootRef.current
+        const target = root?.querySelector(
+          `[data-chat-item-id="${CSS.escape(args.itemId)}"] ${args.selector}`,
+        )
+        const viewport = root?.querySelector('[data-slot="chat-viewport"]')
+        if (target == null || viewport == null) return null
+        return { target, viewport }
+      },
+      reveal: () => listRef.current?.scrollToIndex(index + 1, { align: 'center' }),
+      scrollBy: (delta) => listRef.current?.scrollBy(delta),
+    })
+    return true
+  }
+
+  return { rail, noteReading, centerWithinItem }
 }
 
 const anchorStepOf = (offsets: readonly (number | null)[]): number => {

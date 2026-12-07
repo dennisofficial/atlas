@@ -15,7 +15,7 @@ import {
   type WorkItem,
   type WorkRow,
 } from '../rows'
-import { foldedRowsOf } from '../turn-folds'
+import { foldedRowsOf, foldHidingRowOf } from '../turn-folds'
 
 const NONE: ReadonlySet<string> = new Set()
 
@@ -265,5 +265,22 @@ describe('foldedRowsOf', () => {
       'caption',
       'answer',
     ])
+  })
+})
+
+describe('foldHidingRowOf', () => {
+  const rows = [...turn(), you('u2'), work('c', 300), message('second', 400)]
+
+  it('names the closed fold that hides a row', () => {
+    const visible = foldedRowsOf({ rows, running: false, openFolds: NONE })
+    expect(foldHidingRowOf({ rows, visible, rowId: 'mid' })).toBe('fold:answer')
+    expect(foldHidingRowOf({ rows, visible, rowId: 'work:c' })).toBe('fold:second')
+  })
+
+  it('names no fold for a row in view or one the thread lacks', () => {
+    const visible = foldedRowsOf({ rows, running: false, openFolds: new Set(['fold:answer']) })
+    expect(foldHidingRowOf({ rows, visible, rowId: 'mid' })).toBeUndefined()
+    expect(foldHidingRowOf({ rows, visible, rowId: 'answer' })).toBeUndefined()
+    expect(foldHidingRowOf({ rows, visible, rowId: 'gone' })).toBeUndefined()
   })
 })
