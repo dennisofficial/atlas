@@ -31,7 +31,8 @@ import { agentReportedContent } from './agent-reported-content'
 import { rotationPendingBlock } from './rotation-pending-block'
 import { nudgeBlock } from './nudge-block'
 import { mcpSignInGrantedBlock } from './mcp-sign-in-granted-block'
-import { operatorStopBlock, spokenPartsOf } from './operator-stop-block'
+import { isSpokenPart, operatorStopBlock } from './operator-stop-block'
+import { keptPartCountsOf, placeToolCall, type KeptPartCounts } from './assistant-layout'
 import { podOomBlock } from './pod-oom-block'
 import { podResizedBlock } from './pod-resized-block'
 import { prEventBlock } from './pr-event-block'
@@ -50,7 +51,7 @@ type OpenMessage =
   | { role: 'assistant'; content: (AssistantPart | ToolCallPart)[] }
   | { role: 'tool'; content: ToolResultPart[] }
 
-type Group = { message: OpenMessage; origin: EventRef }
+type Group = { message: OpenMessage; origin: EventRef; keptCounts?: KeptPartCounts }
 
 const originOf = (event: Event): EventRef => ({ eventId: event.id, seq: event.seq })
 
@@ -127,7 +128,12 @@ function appendCall({
   const part = toolCallPart(event, callId)
 
   if (open !== undefined && open.message.role === 'assistant') {
-    open.message.content.push(part)
+    placeToolCall({
+      content: open.message.content,
+      call: part,
+      precedingParts: event.precedingParts,
+      keptCounts: open.keptCounts,
+    })
     return open
   }
 
@@ -229,9 +235,11 @@ function walkEvents({
         continue
       }
       const stopped = event.stopped === true
+      const keeps = stopped ? isSpokenPart : () => true
       openAssistant = {
-        message: { role: 'assistant', content: stopped ? spokenPartsOf(event) : [...event.parts] },
+        message: { role: 'assistant', content: event.parts.filter(keeps) },
         origin: originOf(event),
+        keptCounts: keptPartCountsOf({ parts: event.parts, keeps }),
       }
       groups.push(openAssistant)
       if (stopped) {

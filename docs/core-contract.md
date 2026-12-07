@@ -50,7 +50,14 @@ depth is capped at one by the tool registry it is handed, not by a counter read 
 type EventBody =
   | { type: 'user-said'; text: string; via?: EMessageOrigin }
   | { type: 'assistant-said'; parts: AssistantPart[]; interrupted?: boolean }
-  | { type: 'tool-called'; callId: string; name: string; input: unknown; ordinal: number }
+  | {
+      type: 'tool-called'
+      callId: string
+      name: string
+      input: unknown
+      ordinal: number
+      precedingParts?: number
+    }
   | {
       type: 'tool-result'
       callId: string
@@ -106,6 +113,11 @@ type EventBody =
   can emit a malformed prompt.
 - **`tool-called.ordinal` fixes intra-step ordering.** `seq` alone across two event kinds collapses
   text → tool-call → text into (all text)(all calls).
+- **`tool-called.precedingParts` fixes where a call sits among the step's parts.** It counts the
+  `assistant-said` parts that closed before the call streamed. Anthropic rejects a latest assistant
+  message whose thinking blocks moved relative to its tool calls, so `messagesFromEvents` puts each
+  call back after that many parts. A call without it, recorded before the field existed, goes after
+  every part.
 - **`background-shell-ended` carries an excerpt and an optional full-output path.** Modern shells
   carry `outputPath` and optional byte-range fields from their append-only spool; the model can Read
   or Grep that path for complete output. Historical no-path events keep their original rendering. A shell that outlives

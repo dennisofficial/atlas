@@ -39,6 +39,7 @@ import {
   type MissingMedia,
 } from './message-conversion'
 import { isMediaUnavailable } from './media-unavailable'
+import { isRejectedThinking, rerunWithoutLatestThinking } from './rejected-thinking'
 import { logProviderRefusal } from './refusal-log'
 import { toProviderPrompt } from './provider-prompt'
 import { toToolSet } from './tool-set'
@@ -196,10 +197,10 @@ export class AiSdkModelPort extends ModelPort {
     onUsage,
   }: Parameters<ModelPort['step']>[0]): Promise<ModelStepResult> {
     const { prompt, mediaUrls, mediaBytes } = await this.promptFor({ assembled })
-    const run = () =>
+    const run = (sent: ProviderPrompt) =>
       runModelStream({
         model: this.model,
-        prompt,
+        prompt: sent,
         mediaUrls,
         mediaBytes,
         missingMedia: this.missingMedia,
@@ -210,12 +211,14 @@ export class AiSdkModelPort extends ModelPort {
         ...(onUsage === undefined ? {} : { onUsage }),
       })
     try {
-      return await run()
+      return await run(prompt)
     } catch (error) {
       logProviderRefusal({ log: this.log, error, prompt, tools })
+      if (isRejectedThinking(error))
+        return await rerunWithoutLatestThinking({ error, prompt, run, log: this.log })
       const sent = [...mediaUrls.keys(), ...mediaBytes.keys()]
       if (!(await this.droppedMissingMedia({ error, hashes: sent }))) throw error
-      return await run()
+      return await run(prompt)
     }
   }
 
