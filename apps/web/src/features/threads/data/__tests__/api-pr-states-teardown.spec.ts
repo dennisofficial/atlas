@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test'
 
 import { EGithubPrStatesFrame } from '@dltech/atlas-wire/web'
 
@@ -10,6 +10,7 @@ import {
 
 import {
   EPrStatesTeardown,
+  PR_STATES_LINGER_MS,
   PR_STATES_STREAM_ENDED_EVENT,
   subscribeApiPrStates,
 } from '../api-pr-states-source'
@@ -42,9 +43,13 @@ describe('subscribeApiPrStates teardown report', () => {
     const rig = capturing()
     captured = rig.captured
     initAnalytics({ enabled: true, client: rig.client })
+    jest.useFakeTimers()
   })
 
-  afterEach(() => resetAnalyticsForTests())
+  afterEach(() => {
+    jest.useRealTimers()
+    resetAnalyticsForTests()
+  })
 
   it('reports once when the last consumer unsubscribes, with the frames it saw', () => {
     const rig = prStatesSourceRig()
@@ -53,6 +58,8 @@ describe('subscribeApiPrStates teardown report', () => {
     rig.latest()?.onData(prStateFrameOf(1))
     stop()
     stop()
+    expect(teardownsOf(captured)).toEqual([])
+    jest.advanceTimersByTime(PR_STATES_LINGER_MS)
 
     expect(teardownsOf(captured)).toEqual([
       {
@@ -70,6 +77,7 @@ describe('subscribeApiPrStates teardown report', () => {
     rig.latest()?.onData({ type: EGithubPrStatesFrame.Heartbeat })
     rig.latest()?.onComplete()
     stop()
+    jest.advanceTimersByTime(PR_STATES_LINGER_MS)
 
     expect(teardownsOf(captured).map((props) => props.reason)).toEqual([EPrStatesTeardown.Complete])
   })
@@ -80,6 +88,7 @@ describe('subscribeApiPrStates teardown report', () => {
     rig.latest()?.onError(new Error('offline'))
     rig.latest()?.onComplete()
     stop()
+    jest.advanceTimersByTime(PR_STATES_LINGER_MS)
 
     expect(teardownsOf(captured)).toEqual([
       {

@@ -34,6 +34,8 @@ export enum EPrStatesTeardown {
 
 export const PR_STATES_STREAM_ENDED_EVENT = 'pr_states_stream_ended'
 
+export const PR_STATES_LINGER_MS = 5_000
+
 type LiveStream = { openedAt: number; frames: number }
 
 const reportTeardown = (args: {
@@ -69,6 +71,7 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
   let current: { unsubscribe: () => void } | undefined
   let live: LiveStream | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
+  let linger: ReturnType<typeof setTimeout> | undefined
 
   const recordEnding = () => {
     failures += 1
@@ -91,7 +94,8 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
   }
 
   const open = () => {
-    if (stopped) return
+    retry = undefined
+    if (stopped || consumers.size === 0) return
     generation += 1
     const mine = generation
     const isCurrent = () => !stopped && mine === generation
@@ -143,20 +147,28 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
     else retry = setTimeout(open, reconnectDelayMs(failures))
   }
 
+  const stop = () => {
+    linger = undefined
+    if (consumers.size > 0) return
+    if (!proven && current !== undefined) recordEnding()
+    if (current !== undefined && live !== undefined)
+      reportTeardown({ stream: live, reason: EPrStatesTeardown.Unsubscribe, proven })
+    stopped = true
+    close()
+    sources.delete(subscribe)
+  }
+
   return {
     add: (consumer: Consumer): (() => void) => {
       consumers.add(consumer)
       if (states.length > 0) consumer.onStates(states)
-      if (consumers.size === 1) openSoon()
+      clearTimeout(linger)
+      linger = undefined
+      if (consumers.size === 1 && current === undefined && retry === undefined) openSoon()
       return () => {
         if (!consumers.delete(consumer)) return
         if (consumers.size > 0) return
-        if (!proven && current !== undefined) recordEnding()
-        if (current !== undefined && live !== undefined)
-          reportTeardown({ stream: live, reason: EPrStatesTeardown.Unsubscribe, proven })
-        stopped = true
-        close()
-        sources.delete(subscribe)
+        linger = setTimeout(stop, PR_STATES_LINGER_MS)
       }
     },
   }

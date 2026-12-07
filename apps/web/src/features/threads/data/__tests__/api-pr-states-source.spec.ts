@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test'
 
 import { EGithubPrStatesFrame, type PrStateWire } from '@dltech/atlas-wire/web'
 
-import { subscribeApiPrStates, type ApiPrStatesSubscribe } from '../api-pr-states-source'
+import {
+  PR_STATES_LINGER_MS,
+  subscribeApiPrStates,
+  type ApiPrStatesSubscribe,
+} from '../api-pr-states-source'
+
+const outlastLinger = () => jest.advanceTimersByTime(PR_STATES_LINGER_MS)
 
 function frameOf({
   checksPassed,
@@ -48,6 +54,30 @@ function sourceRig() {
 }
 
 describe('subscribeApiPrStates', () => {
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
+  it('keeps one stream across a remount inside the linger window and closes after it', () => {
+    const rig = sourceRig()
+    const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
+    rig.push()?.onData(frameOf({ checksPassed: 1 }))
+    stop()
+    jest.advanceTimersByTime(PR_STATES_LINGER_MS - 1)
+    expect(rig.subscriptions[0]?.stops).toBe(0)
+    const seen: (readonly PrStateWire[])[] = []
+    const again = subscribeApiPrStates({
+      subscribe: rig.subscribe,
+      onStates: (states) => seen.push(states),
+    })
+    expect(seen.map((states) => states.map((state) => state.checksPassed))).toEqual([[1]])
+    rig.push()?.onData(frameOf({ checksPassed: 2 }))
+    expect(seen.at(-1)?.[0]?.checksPassed).toBe(2)
+    again()
+    outlastLinger()
+    expect(rig.subscriptions).toHaveLength(1)
+    expect(rig.subscriptions[0]?.stops).toBe(1)
+  })
+
   it('accumulates and replaces api states by normalized repo and number', () => {
     const rig = sourceRig()
     const seen: (readonly PrStateWire[])[] = []
@@ -60,6 +90,7 @@ describe('subscribeApiPrStates', () => {
     rig.push()?.onData(frameOf({ checksPassed: 2, repo: 'github.com/O/R' }))
     rig.push()?.onData(frameOf({ checksPassed: 3, repo: 'other/repo' }))
     stop()
+    outlastLinger()
     expect(seen.map((states) => states.map((state) => state.checksPassed))).toEqual([
       [1],
       [2],
@@ -107,6 +138,7 @@ describe('subscribeApiPrStates', () => {
     expect(first.at(-1)?.[0]?.checksPassed).toBe(2)
     expect(second.at(-1)?.[0]?.checksPassed).toBe(3)
     stopSecond()
+    outlastLinger()
     expect(rig.subscriptions[0]?.stops).toBe(1)
     rig.push()?.onData(frameOf({ checksPassed: 4 }))
     expect(second.at(-1)?.[0]?.checksPassed).toBe(3)
@@ -128,12 +160,13 @@ describe('subscribeApiPrStates', () => {
     firstRig.push()?.onData(frameOf({ checksPassed: 1 }))
     expect(other).toEqual([])
     stopFirst()
+    outlastLinger()
     const remounted: (readonly PrStateWire[])[] = []
     const stopRemounted = subscribeApiPrStates({
       subscribe: firstRig.subscribe,
       onStates: (states) => remounted.push(states),
     })
-    await Bun.sleep(1100)
+    jest.advanceTimersByTime(1100)
     expect(firstRig.subscriptions).toHaveLength(2)
     expect(remounted).toEqual([])
     stopRemounted()
@@ -146,12 +179,13 @@ describe('subscribeApiPrStates', () => {
       const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
       rig.push()?.onData(frameOf({ checksPassed: 1 }))
       stop()
+      outlastLinger()
     }
     churn()
     expect(rig.subscriptions).toHaveLength(1)
     const restop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
     expect(rig.subscriptions).toHaveLength(1)
-    await Bun.sleep(1100)
+    jest.advanceTimersByTime(1100)
     expect(rig.subscriptions).toHaveLength(2)
     restop()
   })
@@ -161,15 +195,17 @@ describe('subscribeApiPrStates', () => {
     const churn = () => {
       const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
       stop()
+      outlastLinger()
     }
     churn()
     const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
-    await Bun.sleep(1100)
+    jest.advanceTimersByTime(1100)
     expect(rig.subscriptions).toHaveLength(2)
     rig.push()?.onData({ type: EGithubPrStatesFrame.Heartbeat })
     rig.push()?.onData(frameOf({ checksPassed: 1 }))
     rig.push()?.onData({ type: EGithubPrStatesFrame.Heartbeat })
     stop()
+    outlastLinger()
     const remounted = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => undefined })
     expect(rig.subscriptions).toHaveLength(3)
     remounted()
@@ -193,7 +229,7 @@ describe('subscribeApiPrStates', () => {
     old?.onComplete()
     old?.onData(frameOf({ checksPassed: 99 }))
     expect(rig.subscriptions[0]?.stops).toBe(1)
-    await Bun.sleep(1100)
+    jest.advanceTimersByTime(1100)
     expect(rig.subscriptions).toHaveLength(2)
     rig.push()?.onData(frameOf({ checksPassed: 2 }))
     expect(first.at(-1)?.[0]?.checksPassed).toBe(2)
@@ -201,7 +237,7 @@ describe('subscribeApiPrStates', () => {
     rig.push()?.onComplete()
     stopFirst()
     stopSecond()
-    await Bun.sleep(1100)
+    outlastLinger()
     expect(rig.subscriptions).toHaveLength(2)
   })
 
@@ -219,6 +255,7 @@ describe('subscribeApiPrStates', () => {
       onStates: () => undefined,
     })
     stop()
+    outlastLinger()
     expect(stops).toBe(1)
   })
 })

@@ -1,11 +1,14 @@
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from 'bun:test'
 import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { EGithubPrStatesFrame } from '@dltech/atlas-wire/web'
 
-import type { ApiPrStatesSubscribe } from '@/features/threads/data/api-pr-states-source'
+import {
+  type ApiPrStatesSubscribe,
+  PR_STATES_LINGER_MS,
+} from '@/features/threads/data/api-pr-states-source'
 import { useApiPrStates } from '@/features/threads/data/use-api-pr-states'
 
 import { SidebarPrStatesProvider, useSidebarPrStates } from '../shell-sidebar-pr-states'
@@ -18,6 +21,9 @@ beforeAll(() => {
 afterAll(async () => {
   await unregisterDom()
 })
+
+beforeEach(() => jest.useFakeTimers())
+afterEach(() => jest.useRealTimers())
 
 function Row({ label }: { label: string }) {
   const states = useSidebarPrStates()
@@ -104,6 +110,8 @@ describe('sidebar PR state context', () => {
       await act(async () => detailsRoot.unmount())
       await act(async () => root.unmount())
     }
+    expect(closes).toBe(0)
+    jest.advanceTimersByTime(PR_STATES_LINGER_MS)
     expect(closes).toBe(1)
   })
 })

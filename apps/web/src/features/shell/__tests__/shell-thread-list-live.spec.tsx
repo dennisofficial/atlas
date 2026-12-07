@@ -1,11 +1,14 @@
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from 'bun:test'
 import { act } from 'react'
 
 import { SidebarProvider } from '@dltech/atlas-ui/components/sidebar'
 import { EGithubPrStatesFrame } from '@dltech/atlas-wire/web'
 
-import type { ApiPrStatesSubscribe } from '@/features/threads/data/api-pr-states-source'
+import {
+  type ApiPrStatesSubscribe,
+  PR_STATES_LINGER_MS,
+} from '@/features/threads/data/api-pr-states-source'
 
 import { ThreadList } from '../shell-thread-list'
 import { ThreadActionsContext } from '../thread-actions-context'
@@ -19,6 +22,9 @@ beforeAll(() => {
 afterAll(async () => {
   await unregisterDom()
 })
+
+beforeEach(() => jest.useFakeTimers())
+afterEach(() => jest.useRealTimers())
 
 describe('ThreadList live PR state', () => {
   it('subscribes once and updates visible main and teammate CI from the API stream', async () => {
@@ -103,6 +109,7 @@ describe('ThreadList live PR state', () => {
       await act(async () => root.unmount())
       host.remove()
     }
+    jest.advanceTimersByTime(PR_STATES_LINGER_MS)
     expect(closes).toBe(1)
   })
 })

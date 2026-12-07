@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test'
 
 import { EGithubPrStatesFrame, type PrStateWire } from '@dltech/atlas-wire/web'
 
-import { subscribeApiPrStates, type ApiPrStatesSubscribe } from '../api-pr-states-source'
+import {
+  PR_STATES_LINGER_MS,
+  subscribeApiPrStates,
+  type ApiPrStatesSubscribe,
+} from '../api-pr-states-source'
 import { prStateFrameOf, prStatesSourceRig } from './api-pr-states.fixture'
 
 const attachAndDrop = (handlers: Parameters<ApiPrStatesSubscribe>[0] | undefined) => {
@@ -12,6 +16,9 @@ const attachAndDrop = (handlers: Parameters<ApiPrStatesSubscribe>[0] | undefined
 }
 
 describe('subscribeApiPrStates reconnect', () => {
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
   it('shares one subscription between consumers and replays cached states to a newcomer', () => {
     const rig = prStatesSourceRig()
     const sidebar: (readonly PrStateWire[])[] = []
@@ -40,6 +47,7 @@ describe('subscribeApiPrStates reconnect', () => {
     expect(remounted.at(-1)?.[0]?.checksPassed).toBe(4)
     stopRemounted()
     stopDetails()
+    jest.advanceTimersByTime(PR_STATES_LINGER_MS)
     expect(rig.active()).toBe(0)
   })
 
@@ -56,12 +64,13 @@ describe('subscribeApiPrStates reconnect', () => {
     dropped?.onComplete()
     expect(rig.connections[0]?.stops).toBe(1)
     expect(seen.at(-1)?.[0]?.checksPassed).toBe(2)
-    await Bun.sleep(1100)
+    jest.advanceTimersByTime(1100)
     expect(rig.connections).toHaveLength(2)
     rig.latest()?.onData(prStateFrameOf(5))
     expect(seen.at(-1)?.[0]?.checksPassed).toBe(5)
     expect(rig.peak()).toBe(1)
     stop()
+    jest.advanceTimersByTime(PR_STATES_LINGER_MS)
     expect(rig.active()).toBe(0)
   })
 
@@ -69,10 +78,10 @@ describe('subscribeApiPrStates reconnect', () => {
     const rig = prStatesSourceRig()
     const stop = subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => {} })
     attachAndDrop(rig.latest())
-    await Bun.sleep(1100)
+    jest.advanceTimersByTime(1100)
     expect(rig.connections).toHaveLength(2)
     attachAndDrop(rig.latest())
-    await Bun.sleep(1100)
+    jest.advanceTimersByTime(1100)
     expect(rig.connections).toHaveLength(2)
     stop()
   })
@@ -85,7 +94,7 @@ describe('subscribeApiPrStates reconnect', () => {
     stream?.onData(prStateFrameOf(2))
     stream?.onData({ type: EGithubPrStatesFrame.Heartbeat })
     attachAndDrop(rig.latest())
-    await Bun.sleep(1100)
+    jest.advanceTimersByTime(1100)
     expect(rig.connections).toHaveLength(2)
     stop()
   })

@@ -1,9 +1,10 @@
 import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from 'bun:test'
 import { act } from 'react'
 
 import type { PrStateWire } from '@dltech/atlas-wire/web'
 
+import { PR_STATES_LINGER_MS } from '../api-pr-states-source'
 import { useApiPrStates } from '../use-api-pr-states'
 import { prStateFrameOf, prStatesSourceRig } from './api-pr-states.fixture'
 
@@ -14,6 +15,8 @@ beforeAll(() => {
 afterAll(async () => {
   await unregisterDom()
 })
+beforeEach(() => jest.useFakeTimers())
+afterEach(() => jest.useRealTimers())
 
 describe('API PR state enabled gate', () => {
   it('does not register or open while disabled and releases the channel and cached array on disable', async () => {
@@ -39,6 +42,7 @@ describe('API PR state enabled gate', () => {
       expect(container.textContent).toBe('3')
       const old = source.latest()
       await act(async () => root.render(<Probe enabled={false} />))
+      jest.advanceTimersByTime(PR_STATES_LINGER_MS)
       expect(source.active()).toBe(0)
       expect(container.textContent).toBe('unknown')
       expect(seen.at(-1)).toBe(empty)
