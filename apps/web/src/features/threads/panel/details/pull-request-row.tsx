@@ -1,8 +1,6 @@
 'use client'
 
 import {
-  BellIcon,
-  BellOffIcon,
   GitMergeIcon,
   GitPullRequestClosedIcon,
   GitPullRequestDraftIcon,
@@ -13,7 +11,6 @@ import {
 import type { ReactNode } from 'react'
 
 import { TableCell, TableRow } from '@dltech/atlas-ui/components/table'
-import { Button } from '@dltech/atlas-ui/components/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@dltech/atlas-ui/components/tooltip'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
@@ -22,7 +19,6 @@ import { Row } from '@/features/sessions/panel/details/rows'
 import { ChecksTally } from '../../checks-tally'
 import { PullRequestMergeMarker, mergeMarkerOf } from '../../pull-request-merge-marker'
 import type { PullRequestRow } from '@dltech/atlas-session-details'
-import type { PullRequestBell } from '../../data/subscription-model'
 import { BODY_CELL, MID_COLUMN } from './table-parts'
 
 const STATE_ICON: Record<string, { icon: LucideIcon; tone: string; label: string }> = {
@@ -61,34 +57,6 @@ function ConflictIndicator() {
         <TriangleAlertIcon role="img" aria-label="Merge conflicts" className="size-3 shrink-0" />
       </TooltipTrigger>
       <TooltipContent side="bottom">Merge conflicts</TooltipContent>
-    </Tooltip>
-  )
-}
-
-export function BellToggle(props: {
-  bell: PullRequestBell
-  label: string
-  size: 'icon-sm' | 'icon-xs'
-  onToggle: () => void
-}) {
-  const { bell, label, size, onToggle } = props
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size={size}
-            aria-label={label}
-            aria-pressed={bell.watching}
-            disabled={bell.busy}
-            onClick={onToggle}
-          />
-        }
-      >
-        {bell.watching ? <BellIcon /> : <BellOffIcon />}
-      </TooltipTrigger>
-      <TooltipContent side="bottom">{bell.label}</TooltipContent>
     </Tooltip>
   )
 }

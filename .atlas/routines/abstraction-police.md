@@ -2,16 +2,15 @@
 
 ## Backlog (ranked)
 
-1. Web `subscription-model.ts`: `pullRequestTargetOf`, `pullRequestBellsOf`, `subscriptionForPullRequest`, `detailOf` have no production caller since `usePullRequests` went (2026-12-02); only the `PullRequestBell` type is used (`panel/details/pull-request-row.tsx`). Delete with its spec cases.
-2. Web `features/threads/context-viewer/*` may be dead since `ContextViewer` lost its caller (2026-12-01); `file-body.spec.tsx` still imports it. Check reachability.
-3. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
-4. Remaining `packages/client` wire imports (50 production files): `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*`. `channel-wire.ts` still exports `EClientRequest`, used by web `web-command-handlers.ts`. Move live vocabularies to core in small slices.
-5. `apps/web` and `apps/mobile` import `EBootStep*` from `@dltech/atlas-wire/web` (`boot-view.ts`, `sandbox-boot-props.ts`, `boot-display.ts`); core owns them since 2026-11-27. Retarget.
-6. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
-7. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
-8. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
-9. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
-10. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing`.
+1. Web `features/threads/context-viewer/*` may be dead since `ContextViewer` lost its caller (2026-12-01); `file-body.spec.tsx` still imports it. Check reachability.
+2. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
+3. Remaining `packages/client` wire imports (50 production files): `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*`. `channel-wire.ts` still exports `EClientRequest`, used by web `web-command-handlers.ts`. Move live vocabularies to core in small slices.
+4. `apps/web` and `apps/mobile` import `EBootStep*` from `@dltech/atlas-wire/web` (`boot-view.ts`, `sandbox-boot-props.ts`, `boot-display.ts`); core owns them since 2026-11-27. Retarget.
+5. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
+6. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
+7. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
+8. Test-only deep relative imports across package roots: `apps/api` specs → `packages/api-router/src/generated/server`, `apps/tui/scripts`, `apps/mac/scripts/pack-host.ts:4`. Add `exports` subpaths.
+9. `packages/host/__tests__/remote-calls-real.spec.ts:7` imports app `@dltech/atlas-daemon/testing`.
 
 ## Ruled out
 
@@ -26,6 +25,12 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-07
+
+- Fixed: web `threads/data/subscription-model.ts` (v1 `SubscriptionWire`/`WireThread` bell model) had no production caller; its only importer was `BellToggle` in `pull-request-row.tsx`, which nothing rendered. The live bell is `sessions/panel/details/pull-request-bell.tsx` on `@dltech/atlas-session-details`. Deleted the model, its spec and `BellToggle`.
+- Pinned in `pull-request-bell.spec.tsx` (passed on main first): unwatched label and pressed state, disabled until the command settles. Mutations: busy never cleared, label always "Unsubscribe from", `disabled={false}` (each fails 1 spec).
+- `terminal-tab.spec.tsx` fails once in a full `threads`+`sessions` run and passes alone on main and branch: order flake, not this change.
 
 ### 2026-12-04
 
