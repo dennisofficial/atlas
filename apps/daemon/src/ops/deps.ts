@@ -13,6 +13,7 @@ export type DaemonOpsDeps = {
   previewHeartbeatMs?: number | undefined
   previewSuspendGapMs?: number | undefined
   previewsFile?: string | undefined
+  fileReadDeadlineMs?: number | undefined
 }
 
 export const ripgrepOf = (deps: DaemonOpsDeps): string => deps.env[RG_PATH_ENV] ?? 'rg'

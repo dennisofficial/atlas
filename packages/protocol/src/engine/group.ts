@@ -9,6 +9,7 @@ export type CallContext = {
 
 export type RegisteredOp = {
   op: OpName
+  deadlineMs?: number | undefined
   run(args: { op: CallOp; ctx: CallContext }): Promise<unknown>
 }
 
@@ -22,9 +23,11 @@ const isOp = <K extends OpName>(args: {
 
 export const defineOp = <K extends OpName>(args: {
   op: K
+  deadlineMs?: number | undefined
   run(args: { op: OpOf<K>; ctx: CallContext }): Promise<OpValue<K>>
 }): RegisteredOp => ({
   op: args.op,
+  deadlineMs: args.deadlineMs,
   run: async ({ op, ctx }) => {
     const narrowed = { op, name: args.op }
     if (!isOp(narrowed)) throw new Error(`${args.op} handler received ${op.op}`)
