@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { contextTone } from '../context-bar'
+import { contextToneColorOf } from '../context-bar'
 import type { FooterItem } from '../footer-item'
 import {
   FOOTER_GUTTER,
@@ -41,7 +41,7 @@ function readoutSpans(args: { readout: FooterReadout; context: FooterContext }):
     args.context.percent === null
       ? theme.meta
       : isMeasured(args.context)
-        ? contextTone({ percent: args.context.percent, tokens: args.context.tokensUsed })
+        ? contextToneColorOf(args.context.tone)
         : theme.warn
   return [{ text: args.readout.text, fg }, ...meterSpans(args.readout.meters)]
 }

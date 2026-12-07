@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { blockingCopyOf, type BlockingCommand } from '@dltech/atlas-client/stream'
-import { Context } from '@dltech/atlas-ui/ai/context'
+import { Context, EContextRingTone } from '@dltech/atlas-ui/ai/context'
 import { UserMessage } from '@dltech/atlas-ui/ai/message'
 import { EEffort, ModelSelector } from '@dltech/atlas-ui/ai/model-selector'
 import { MODELS } from '@dltech/atlas-ui/fixtures/agent'
@@ -76,7 +76,7 @@ const Scene = ({ queued }: { queued?: string }) => {
               onFastChange={setFast}
             />
             <div className="ml-auto flex min-w-0">
-              <Context used={80_000} limit={200_000} />
+              <Context used={80_000} limit={200_000} tone={EContextRingTone.Neutral} />
             </div>
           </ThreadComposer>
         </BlockingDock>

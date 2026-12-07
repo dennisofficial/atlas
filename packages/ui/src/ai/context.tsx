@@ -10,9 +10,18 @@ export interface ContextBreakdownRow {
   tokens: number
 }
 
+export enum EContextRingTone {
+  Unknown = 'unknown',
+  Neutral = 'neutral',
+  Warning = 'warning',
+  Danger = 'danger',
+}
+
 export interface ContextProps {
   used: number | null
   limit: number
+  tone: EContextRingTone
+  caption?: string | null
   breakdown?: ContextBreakdownRow[]
   trigger?: ReactNode
   className?: string
@@ -30,26 +39,28 @@ export function contextPercent({ used, limit }: UsageInput): number | null {
 }
 
 const NOT_MEASURED = '—'
-const WARN_PERCENT = 70
-const DANGER_PERCENT = 90
 const RING_RADIUS = 6
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
-export function contextToneOf(percent: number | null): string {
-  if (percent === null) return 'text-muted-foreground'
-  if (percent >= DANGER_PERCENT) return 'text-destructive'
-  if (percent >= WARN_PERCENT) return 'text-warning'
-  return 'text-foreground'
+const TONE_CLASS: Record<EContextRingTone, string> = {
+  [EContextRingTone.Unknown]: 'text-muted-foreground',
+  [EContextRingTone.Neutral]: 'text-foreground',
+  [EContextRingTone.Warning]: 'text-warning',
+  [EContextRingTone.Danger]: 'text-destructive',
 }
 
-export function ContextRing({ percent }: { percent: number | null }) {
+export function contextToneClassOf(tone: EContextRingTone): string {
+  return TONE_CLASS[tone]
+}
+
+export function ContextRing({ percent, tone }: { percent: number | null; tone: EContextRingTone }) {
   const filled = ((percent ?? 0) / 100) * RING_CIRCUMFERENCE
   return (
     <svg
       viewBox="0 0 16 16"
       aria-hidden
       data-slot="context-ring"
-      className={cn('size-4 shrink-0 -rotate-90', contextToneOf(percent))}
+      className={cn('size-4 shrink-0 -rotate-90', contextToneClassOf(tone))}
     >
       <circle
         cx="8"
@@ -111,9 +122,20 @@ export function ContextBreakdown({
   )
 }
 
+export function contextUsageLabelOf({
+  used,
+  limit,
+  caption,
+}: UsageInput & { caption: string | null }): string {
+  if (used === null) return `not measured yet / ${formatTokens(limit)}`
+  return caption ?? `${formatTokens(used)} / ${formatTokens(limit)}`
+}
+
 export function Context({
   used,
   limit,
+  tone,
+  caption = null,
   breakdown = [],
   trigger,
   className,
@@ -140,7 +162,7 @@ export function Context({
       >
         {trigger ?? (
           <>
-            <ContextRing percent={percent} />
+            <ContextRing percent={percent} tone={tone} />
             {reading}
           </>
         )}
@@ -149,7 +171,7 @@ export function Context({
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="font-medium">Context</span>
           <span className="text-muted-foreground tabular-nums">
-            {used === null ? 'not measured yet' : formatTokens(used)} / {formatTokens(limit)}
+            {contextUsageLabelOf({ used, limit, caption })}
           </span>
         </div>
         {percent === null ? null : <Progress value={percent} aria-label="Context used" />}

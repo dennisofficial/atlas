@@ -6,9 +6,13 @@ import {
   ContextBreakdown,
   breakdownPercentOf,
   contextPercent,
-  contextToneOf,
+  contextToneClassOf,
+  contextUsageLabelOf,
+  EContextRingTone,
   formatTokens,
 } from '../context'
+
+const NEUTRAL = EContextRingTone.Neutral
 
 describe('Context', () => {
   it('computes the usage percentage', () => {
@@ -32,35 +36,70 @@ describe('Context', () => {
   })
 
   it('shows only the percentage in the trigger and names it for screen readers', () => {
-    const html = renderToStaticMarkup(<Context used={50_000} limit={200_000} />)
+    const html = renderToStaticMarkup(<Context used={50_000} limit={200_000} tone={NEUTRAL} />)
 
     expect(html.replace(/<[^>]+>/g, '').trim()).toBe('25%')
     expect(html).toContain('aria-label="25% of context used"')
   })
 
   it('draws a ring beside the percentage', () => {
-    const html = renderToStaticMarkup(<Context used={50_000} limit={200_000} />)
+    const html = renderToStaticMarkup(<Context used={50_000} limit={200_000} tone={NEUTRAL} />)
 
     expect(html).toContain('data-slot="context-ring"')
     expect(html).toContain('stroke-dasharray')
   })
 
   it('draws an empty ring when nothing measured the window', () => {
-    const html = renderToStaticMarkup(<Context used={null} limit={200_000} />)
+    const html = renderToStaticMarkup(
+      <Context used={null} limit={200_000} tone={EContextRingTone.Unknown} />,
+    )
 
     expect(html).toContain('data-slot="context-ring"')
     expect(html).not.toContain('stroke-dasharray')
   })
 
-  it('warns as the window fills', () => {
-    expect(contextToneOf(null)).toBe('text-muted-foreground')
-    expect(contextToneOf(69)).toBe('text-foreground')
-    expect(contextToneOf(70)).toBe('text-warning')
-    expect(contextToneOf(90)).toBe('text-destructive')
+  it('colours the ring by the tone it is given', () => {
+    expect(contextToneClassOf(EContextRingTone.Unknown)).toBe('text-muted-foreground')
+    expect(contextToneClassOf(EContextRingTone.Neutral)).toBe('text-foreground')
+    expect(contextToneClassOf(EContextRingTone.Warning)).toBe('text-warning')
+    expect(contextToneClassOf(EContextRingTone.Danger)).toBe('text-destructive')
+  })
+
+  it('paints the ring with the tone, not the percent', () => {
+    const html = renderToStaticMarkup(
+      <Context used={412_000} limit={1_000_000} tone={EContextRingTone.Danger} />,
+    )
+
+    expect(html).toContain('text-destructive')
+    expect(html.replace(/<[^>]+>/g, '').trim()).toBe('41%')
+  })
+
+  it('explains the colour with the caption in the hover card', () => {
+    expect(
+      contextUsageLabelOf({
+        used: 412_000,
+        limit: 1_000_000,
+        caption: '412k of 1M, red from 400k',
+      }),
+    ).toBe('412k of 1M, red from 400k')
+  })
+
+  it('falls back to used over limit without a caption', () => {
+    expect(contextUsageLabelOf({ used: 50_000, limit: 200_000, caption: null })).toBe(
+      '50.0k / 200.0k',
+    )
+  })
+
+  it('says not measured yet even with a caption', () => {
+    expect(contextUsageLabelOf({ used: null, limit: 200_000, caption: 'ignored' })).toBe(
+      'not measured yet / 200.0k',
+    )
   })
 
   it('shows an em dash and says so when nothing measured the window', () => {
-    const html = renderToStaticMarkup(<Context used={null} limit={200_000} />)
+    const html = renderToStaticMarkup(
+      <Context used={null} limit={200_000} tone={EContextRingTone.Unknown} />,
+    )
 
     expect(html.replace(/<[^>]+>/g, '').trim()).toBe('—')
     expect(html).toContain('Context not measured yet')

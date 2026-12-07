@@ -1,7 +1,8 @@
+import type { ContextToneThresholds } from '@dltech/atlas-core'
 import { useTheme, withAlpha } from '@dltech/atlas-ui-native'
 import { Circle, Svg } from 'react-native-svg'
 
-import { type ContextMeter, contextToneOf, EPopoverTone, ringPercentOf } from './context-reading'
+import { type ContextMeter, EPopoverTone, ringPercentOf, ringToneOf } from './context-reading'
 
 const RING_SIZE = 16
 const RING_CENTRE = 8
@@ -22,10 +23,16 @@ export const toneColorOf = ({
   return theme.foreground
 }
 
-export const ContextRingGlyph = ({ context }: { context: ContextMeter | null }) => {
+export const ContextRingGlyph = ({
+  context,
+  thresholds,
+}: {
+  context: ContextMeter | null
+  thresholds: ContextToneThresholds
+}) => {
   const theme = useTheme()
   const percent = ringPercentOf(context)
-  const tone = contextToneOf(percent)
+  const tone = ringToneOf({ context, thresholds })
   const filled = ((percent ?? 0) / 100) * RING_CIRCUMFERENCE
   return (
     <Svg width={RING_SIZE} height={RING_SIZE} viewBox="0 0 16 16">
