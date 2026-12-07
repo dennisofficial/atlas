@@ -32,7 +32,7 @@ import { ClassifierSkeleton } from './classifier-skeleton'
 
 const TITLE = 'Classifier'
 const DESCRIPTION =
-  'One model answers the yes or no questions behind skill suggestion and the tool-call judge. It is never your chat model.'
+  'One model answers the yes or no questions behind skill suggestion. It is never your chat model.'
 
 export function ClassifierStack({
   values,

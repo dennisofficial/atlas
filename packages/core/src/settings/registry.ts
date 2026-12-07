@@ -539,8 +539,7 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     page: ESettingPage.Models,
     group: 'Classifier',
     label: 'Classifier',
-    description:
-      'The decision model behind skill suggestion and the tool-call judge. Never a chat model. Empty means off.',
+    description: 'The decision model behind skill suggestion. Never a chat model. Empty means off.',
     kind: ESettingKind.Model,
     fallback: '',
     unsetLabel: 'off',

@@ -50,7 +50,7 @@ export function ClassifierCard({
     <>
       <SettingsSection
         title="Model"
-        description="One model answers the yes/no questions behind skill suggestion and the tool-call judge. It is never your chat model."
+        description="One model answers the yes/no questions behind skill suggestion. It is never your chat model."
       >
         <SettingsCard footer={<SaveFooter dirty={dirty} onDiscard={onDiscard} onSave={onSave} />}>
           <SettingsRow

@@ -9,7 +9,7 @@ import { ClassifierFeaturesSection } from './classifier-features-section'
 import { ClassifierModelSection } from './classifier-model-section'
 
 const DESCRIPTION =
-  'One model answers the yes or no questions behind skill suggestion and the tool-call judge. It is never your chat model.'
+  'One model answers the yes or no questions behind skill suggestion. It is never your chat model.'
 
 export const ClassifierStack = () => {
   const { api } = useAuth()

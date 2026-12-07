@@ -372,7 +372,7 @@ keeps one protocol.
 | 12 000 tokens (a large quality scope) | ≈ $0.0005  | ≈ $0.0000012 |
 
 Transport timeouts are 2 000 ms (Jev) and 10 000 ms (OpenAI). Each caller sets a tighter deadline
-(skill suggestion 1 200 ms, quality review 1 000 ms) and aborts at it: a slow provider costs one
+(skill suggestion 1 200 ms) and aborts at it: a slow provider costs one
 aborted request, never a stalled turn.
 
 **No durable state, no cache.** One `classify` call is one HTTP request. A memo keyed by scope or
@@ -541,7 +541,6 @@ flowchart TD
   E --> F["SessionRuntime.classifier"]
   E --> G["pluginPodContextOf: ctx.classifier"]
   G --> H["plugins/skills suggestion hook"]
-  F --> I["quality stage"]
 ```
 
 - `AgentHostConfig` (`apps/api/src/agent/config/agent-host-config.ts:49-58`) gains
@@ -642,8 +641,8 @@ patterns: `SettingsPage` / `SettingsSection` / `SettingsCard` / `SettingsRow` fr
 
 ```
 ┌─ Classifier ─────────────────────────────────────────────────────┐
-│ One model answers the yes/no questions behind skill suggestion    │
-│ and the tool-call judge. It is never your chat model.            │
+│ One model answers the yes/no questions behind skill suggestion.   │
+│ It is never your chat model.                                     │
 │                                                                  │
 │  Model                                                            │
 │    [ Jev through Vercel AI Gateway            ▾ ]                 │

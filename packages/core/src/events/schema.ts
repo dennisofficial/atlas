@@ -130,6 +130,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     error: z.object({ message: z.string() }).optional(),
     interrupted: z.boolean().optional(),
     discoveredTools: z.array(z.string()).optional(),
+    qualityReviews: z.array(z.unknown()).optional(),
     usage: stepUsageSchema.optional(),
   }),
   z.object({
@@ -205,7 +206,7 @@ const coreEventBodySchema = z.discriminatedUnion('type', [
     modelId: z.string().optional(),
     providerId: z.string().optional(),
   }),
-  z.object({ type: z.literal('code-quality-reviewed') }),
+  z.looseObject({ type: z.literal('code-quality-reviewed') }),
   z.object({
     type: z.literal('loop-watch-verdict'),
     consulted: z.boolean(),

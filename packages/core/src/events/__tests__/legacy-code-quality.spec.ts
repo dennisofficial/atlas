@@ -45,8 +45,8 @@ const envelope = {
 }
 
 describe('a stored code-quality-reviewed event from before the review was removed', () => {
-  it('still parses as an event body', () => {
-    expect(eventBodySchema.parse(storedReview)).toEqual({ type: 'code-quality-reviewed' })
+  it('parses as an event body and keeps its payload untouched', () => {
+    expect<unknown>(eventBodySchema.parse(storedReview)).toEqual(storedReview)
   })
 
   it('still parses as a stored record', () => {
@@ -60,7 +60,7 @@ describe('a stored code-quality-reviewed event from before the review was remove
 })
 
 describe('a stored tool-result that carries quality reviews', () => {
-  it('parses and drops the reviews', () => {
+  it('parses and keeps the reviews as opaque data', () => {
     const stored = {
       type: 'tool-result',
       callId: 'call-1',
@@ -68,11 +68,12 @@ describe('a stored tool-result that carries quality reviews', () => {
       output: 'ok',
       qualityReviews: [storedReview],
     }
-    expect(eventBodySchema.parse(stored)).toEqual({
+    expect<unknown>(eventBodySchema.parse(stored)).toEqual({
       type: 'tool-result',
       callId: toCallId('call-1'),
       name: 'write',
       output: 'ok',
+      qualityReviews: [storedReview],
     })
     expect(recordEventSchema.safeParse({ ...envelope, ...stored }).success).toBe(true)
   })

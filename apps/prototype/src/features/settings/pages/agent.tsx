@@ -48,7 +48,7 @@ export function AgentPage() {
     >
       <SettingsSection
         title="Decisions"
-        description="Typed decisions answer the yes-or-no questions behind the tool-call judge and skill suggestion."
+        description="Typed decisions answer the yes-or-no questions behind skill suggestion."
       >
         <SettingsCard>
           <SettingsRow

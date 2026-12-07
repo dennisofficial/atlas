@@ -4,7 +4,13 @@ import { ATLAS_SETTINGS, ESettingId } from '../../registry'
 import { ESettingsLayer } from '../../layers'
 import { resolveSettings } from '../../resolve'
 import { encodeSettingValue } from '../setting-codec'
-import { isProjectSettingKey, validateCloudSetting } from '../settings-registry'
+import {
+  isProjectSettingKey,
+  isRetiredSettingKey,
+  PROJECT_SETTING_REGISTRY,
+  validateCloudSetting,
+  validateProjectSetting,
+} from '../settings-registry'
 
 const STORED_KEY = 'quality.enabled'
 
@@ -18,8 +24,18 @@ describe('a stored quality.enabled setting from before the review was removed', 
     ).toBe(true)
   })
 
-  it('is no longer a project setting or a settings row', () => {
-    expect(isProjectSettingKey(STORED_KEY)).toBe(false)
+  it('is accepted by project and group validation, so old rows can be set or reset', () => {
+    for (const key of [STORED_KEY, 'quality.policies.srp']) {
+      expect(isRetiredSettingKey(key)).toBe(true)
+      expect(isProjectSettingKey(key)).toBe(true)
+      expect(validateProjectSetting({ key, stored: encodeSettingValue(true) }).ok).toBe(true)
+      expect(validateProjectSetting({ key, stored: 'not json' }).ok).toBe(true)
+    }
+    expect(isProjectSettingKey('quality.other')).toBe(false)
+  })
+
+  it('is no longer a registered setting or a settings row', () => {
+    expect(PROJECT_SETTING_REGISTRY.has(STORED_KEY)).toBe(false)
     expect(ATLAS_SETTINGS.some((definition) => String(definition.id) === STORED_KEY)).toBe(false)
   })
 

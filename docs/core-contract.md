@@ -176,9 +176,9 @@ type EventBody =
   "why doesn't it remember that" unanswerable. The cost is that a compaction cannot be undone, which is
   why the guard refuses an unsafe range rather than trimming it.
 - **`code-quality-reviewed` is a retired type.** The code-quality review that wrote it was removed
-  on 2026-12-07. A stored record still parses as `{ type: 'code-quality-reviewed' }` and every
-  consumer ignores it; nothing writes it any more. A stored `tool-result` that carries
-  `qualityReviews` parses with the field dropped.
+  on 2026-12-07. A stored record still parses with its payload kept as opaque data, so its chain
+  hash does not change; every consumer ignores it and nothing writes it any more. A stored
+  `tool-result` keeps its `qualityReviews` field the same way.
 - **`context-loaded` is the general mechanism** for anything the model sees that is not a message: a
   `CLAUDE.md` pulled in because a tool touched a directory beneath it, a skill body, MCP tool
   descriptions. `(slot, key)` names the thing; the content decides whether it is the same load.
