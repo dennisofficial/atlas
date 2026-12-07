@@ -9,6 +9,7 @@ import {
   getDesktopUpdate,
   restartForUpdate,
 } from './update-wire'
+import { isOfferDismissed, type UpdateOffer } from './update-offer'
 import { useIsDesktop } from './use-is-desktop'
 
 export const UPDATE_POLL_MS = 60 * 1000
@@ -58,7 +59,7 @@ export function useDesktopUpdate(): DesktopUpdateView {
   const [requested, setRequested] = useState(false)
   const [requestedFor, setRequestedFor] = useState<EDesktopUpdateKind | undefined>(undefined)
   const [requestError, setRequestError] = useState<string | undefined>(undefined)
-  const [dismissed, setDismissed] = useState(false)
+  const [dismissedOffer, setDismissedOffer] = useState<UpdateOffer | null>(null)
 
   const restarting = requested || update.state === EDesktopUpdateState.Restarting
   const pollMs = restarting ? RESTART_POLL_MS : UPDATE_POLL_MS
@@ -73,6 +74,10 @@ export function useDesktopUpdate(): DesktopUpdateView {
       ? EDesktopUpdateKind.Interface
       : undefined
   const kind = requested ? (requestedFor ?? liveKind) : liveKind
+  const offerId = kind === EDesktopUpdateKind.Interface ? interfaceHash : update.version
+  const dismissed =
+    kind !== undefined &&
+    isOfferDismissed({ dismissed: dismissedOffer, offer: { kind, id: offerId } })
 
   useEffect(() => {
     if (!isDesktop) return undefined
@@ -87,13 +92,17 @@ export function useDesktopUpdate(): DesktopUpdateView {
         () => undefined,
       )
     }
+    const handleFocus = () => {
+      setDismissedOffer(null)
+      refresh()
+    }
     refresh()
     const timer = setInterval(refresh, pollMs)
-    window.addEventListener('focus', refresh)
+    window.addEventListener('focus', handleFocus)
     return () => {
       current = false
       clearInterval(timer)
-      window.removeEventListener('focus', refresh)
+      window.removeEventListener('focus', handleFocus)
     }
   }, [isDesktop, pollMs])
 
@@ -124,7 +133,10 @@ export function useDesktopUpdate(): DesktopUpdateView {
       setRequestError(error instanceof Error ? error.message : String(error))
     })
   }, [kind])
-  const dismiss = useCallback(() => setDismissed(true), [])
+  const dismiss = useCallback(() => {
+    if (kind === undefined) return
+    setDismissedOffer({ kind, id: offerId })
+  }, [kind, offerId])
 
   return {
     ready: isDesktop && kind !== undefined,
