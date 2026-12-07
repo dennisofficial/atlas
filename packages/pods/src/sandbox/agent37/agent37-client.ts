@@ -1,6 +1,7 @@
 import { retrySleep } from '../constants'
 import { agent37ExecRetry, agent37RetryDelayOf, type Agent37RetryPolicy } from './agent37-retry'
 import { agent37MetricsClient, type Agent37MetricsClient } from './agent37-metrics'
+import { errorCodeOf, errorDetailOf, refusalBodyOf } from './agent37-refusal'
 import {
   type Agent37Answer,
   type Agent37CreateArgs,
@@ -82,31 +83,6 @@ export { agent37ExecRetry }
 export type Agent37RetryReport = { attempt: number; status: number; code: string }
 
 const TRANSPORT_STATUSES = new Set([502, 503])
-
-// https://www.agent37.com/docs/agents-api/errors — sandbox.agent37.app answers a flat
-// `{"error": "not_found"}` instead of the `{"error": {"code": …}}` envelope.
-const errorCodeOf = (body: unknown): string | undefined => {
-  if (typeof body !== 'object' || body === null || !('error' in body)) return undefined
-  const error = body.error
-  if (typeof error === 'string') return error
-  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
-  return typeof error.code === 'string' ? error.code : undefined
-}
-
-const errorDetailOf = (body: unknown): string | undefined => {
-  if (typeof body !== 'object' || body === null || !('error' in body)) return undefined
-  const error = body.error
-  if (typeof error !== 'object' || error === null || !('message' in error)) return undefined
-  return typeof error.message === 'string' ? error.message : undefined
-}
-
-const refusalBodyOf = (text: string): unknown => {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
 
 // Only a 409 `try_again` clears on its own: `instance_limit_reached` and `capacity_unavailable`
 // are answers about the account, so retrying them for a minute spends the wake without changing it.
