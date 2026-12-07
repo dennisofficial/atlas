@@ -4,7 +4,8 @@ import { useCallback, useMemo } from 'react'
 import { useAuth } from '../../auth/auth-provider'
 import { type AttachmentView, sourceOf } from '../attachment-views'
 import { openFile, openStoredFile } from '../files/open-file'
-import { openPhoto } from '../photos/open-photo'
+import { attachmentImageKeyOf } from '../photos/gallery'
+import { useImageOpener } from './transcript-gallery'
 
 export type AttachmentOpen = {
   open: (view: AttachmentView) => void
@@ -17,6 +18,7 @@ export const useAttachmentOpen = (args: {
 }): AttachmentOpen => {
   const { api } = useAuth()
   const { threadId } = args
+  const openGalleryImage = useImageOpener()
   const attachmentOf = useMemo(
     () => new Map(args.attachments.map((attachment) => [attachment.id, attachment])),
     [args.attachments],
@@ -39,15 +41,16 @@ export const useAttachmentOpen = (args: {
     [api, attachmentOf, threadId],
   )
 
-  const openImage = useCallback((view: AttachmentView): void => {
-    if (view.uri === undefined) return
-    openPhoto({
-      uri: view.uri,
-      name: view.name,
-      mediaType: view.mediaType,
-      size: view.size,
-    })
-  }, [])
+  const openImage = useCallback(
+    (view: AttachmentView): void => {
+      if (view.uri === undefined) return
+      openGalleryImage({
+        id: attachmentImageKeyOf(view.id),
+        photo: { uri: view.uri, name: view.name, mediaType: view.mediaType, size: view.size },
+      })
+    },
+    [openGalleryImage],
+  )
 
   return { open, openImage }
 }

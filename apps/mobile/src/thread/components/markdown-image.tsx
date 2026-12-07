@@ -4,8 +4,8 @@ import { Image, type ImageLoadEventData } from 'expo-image'
 import { useState } from 'react'
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native'
 
-import { openPhoto } from '../photos/open-photo'
 import { type IImageFrame, imageFrameOf } from './markdown-image-frame'
+import { useImageOpener } from './transcript-gallery'
 
 export const ImageNotAvailable = () => (
   <Text size={ETextRole.Sm} tone={ETextTone.Muted} style={styles.failed}>
@@ -13,8 +13,17 @@ export const ImageNotAvailable = () => (
   </Text>
 )
 
-export const MarkdownImage = ({ source, alt }: { source: string; alt: string }) => {
+export const MarkdownImage = ({
+  source,
+  alt,
+  galleryId,
+}: {
+  source: string
+  alt: string
+  galleryId: string
+}) => {
   const theme = useTheme()
+  const openImage = useImageOpener()
   const [boxWidth, setBoxWidth] = useState(0)
   const [natural, setNatural] = useState<IImageFrame | null>(null)
   const [failed, setFailed] = useState(false)
@@ -41,7 +50,7 @@ export const MarkdownImage = ({ source, alt }: { source: string; alt: string }) 
 
   const handleError = () => setFailed(true)
 
-  const handlePress = () => openPhoto({ uri: source, name: label })
+  const handlePress = () => openImage({ id: galleryId, photo: { uri: source, name: label } })
 
   if (failed) return <ImageNotAvailable />
 

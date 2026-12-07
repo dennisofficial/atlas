@@ -24,9 +24,10 @@ palette and one type scale. `apps/mobile` is the only consumer.
 
 ## Entry points
 
-| Import                    | Use it for                                        |
-| ------------------------- | ------------------------------------------------- |
-| `@dltech/atlas-ui-native` | Every native component, theme hook and type enum. |
+| Import                                    | Use it for                                           |
+| ----------------------------------------- | ---------------------------------------------------- |
+| `@dltech/atlas-ui-native`                 | Every native component, theme hook and type enum.    |
+| `@dltech/atlas-ui-native/markdown-images` | `markdownImagesOf`, pure and free of `react-native`. |
 
 ## Capabilities
 
@@ -56,6 +57,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
   `IRenderDiagramArgs`, `{ source, closed }`, for a fenced block whose language is `mermaid`, so the
   app can draw a real diagram in place of the code. Without it, a mermaid fence draws as code.
   `sources` with `IMarkdownSources` routes captured destinations: `isCaptured` marks a destination the caller holds a durable copy of, `image` takes `IMdImageArgs` `{ source, alt }`, `math` takes `IMdMathArgs` `{ source, display }`, and `file` takes `IMdFileArgs` `{ source, children }`. Each returns the node to draw; `undefined` keeps the parser's fallback. Only `$$…$$` is math and a single `$` stays money; `$$x$$` inside a line is inline math, as on web, and a block comes only from a line that opens with `$$` (optional metadata after it, ignored, as in remark-math) and closes on a line of only `$$` (at least as long). `display` is true for a block, and without `math` the formula draws as its `$$…$$` source. An image inside a paragraph leaves the prose run and draws on its own line, so a selectable run splits around it; without `image` that line draws the alt text. Inline and reference-style links share the definition table, and a destination without a safe scheme or `isCaptured` stays plain text.
+  `markdownImagesOf(text)` from `/markdown-images` lists the `{ source, alt }` of every image `Markdown` would draw, in order, with the same grammar: images inside code are skipped and reference-style images resolve.
   `onCopyCode` is the copy handler every fenced block offers; without it a code block shows no Copy button.
   `onLinkPress` receives the raw `href` of a pressed link and returns whether the app handled it. When it
   returns `true` the link does nothing more. When it returns `false` or is absent, an `http`, `mailto` or

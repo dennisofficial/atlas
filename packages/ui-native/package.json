@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./markdown-images": "./src/markdown/images.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

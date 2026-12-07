@@ -34,8 +34,10 @@ const shareItemOf = (onPress: () => void): NativeStackHeaderItem => ({
   hidesSharedBackground: false,
 })
 
-const PhotoTitle = ({ photo }: { photo: Photo }) => {
-  const detail = photoDetailOf(photo)
+const PhotoTitle = ({ photo, counter }: { photo: Photo; counter: string | undefined }) => {
+  const detail = [counter, photoDetailOf(photo)]
+    .filter((part): part is string => part !== undefined)
+    .join(', ')
   return (
     <View style={styles.title} accessibilityRole="header">
       <Text
@@ -46,7 +48,7 @@ const PhotoTitle = ({ photo }: { photo: Photo }) => {
       >
         {photo.name}
       </Text>
-      {detail === undefined ? null : (
+      {detail === '' ? null : (
         <Text size={ETextRole.Xs} tone={ETextTone.Muted} numberOfLines={1}>
           {detail}
         </Text>
@@ -57,6 +59,7 @@ const PhotoTitle = ({ photo }: { photo: Photo }) => {
 
 export const photoHeaderOptionsOf = ({
   photo,
+  counter,
   visible,
   windowWidth,
   tint,
@@ -64,6 +67,7 @@ export const photoHeaderOptionsOf = ({
   onShare,
 }: {
   photo: Photo | undefined
+  counter?: string | undefined
   visible: boolean
   windowWidth: number
   tint: string
@@ -114,7 +118,7 @@ export const photoHeaderOptionsOf = ({
     title: photo.name,
     ...leadingHeaderOptionsOf({
       leading: [closeItemOf(onClose)],
-      title: <PhotoTitle photo={photo} />,
+      title: <PhotoTitle photo={photo} counter={counter} />,
       glassTitle: true,
       titleButtons: 3,
       barWidth: windowWidth,

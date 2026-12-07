@@ -19,6 +19,7 @@ import {
   type Size,
   shouldDismiss,
   zoomedInBy,
+  zoomedOutBy,
   zoomRectOf,
 } from './photo-zoom'
 
@@ -28,12 +29,14 @@ export const ZoomablePhoto = ({
   onDismiss,
   onTap,
   onZoomIn,
+  onZoomOut,
 }: {
   uri: string
   name: string
   onDismiss: () => void
   onTap: () => void
   onZoomIn: () => void
+  onZoomOut?: (() => void) | undefined
 }) => {
   const scrollRef = useRef<ScrollViewInstance>(null)
   const zoomScale = useRef(1)
@@ -49,6 +52,7 @@ export const ZoomablePhoto = ({
     const previousScale = zoomScale.current
     zoomScale.current = nextScale
     if (zoomedInBy({ previousScale, nextScale })) onZoomIn()
+    if (zoomedOutBy({ previousScale, nextScale })) onZoomOut?.()
   }
 
   const handleScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {

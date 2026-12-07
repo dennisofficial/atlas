@@ -35,6 +35,17 @@ export const shouldDismiss = (args: { pullY: number; zoomScale: number }): boole
 export const zoomedInBy = (args: { previousScale: number; nextScale: number }): boolean =>
   !isZoomed(args.previousScale) && isZoomed(args.nextScale)
 
+export const zoomedOutBy = (args: { previousScale: number; nextScale: number }): boolean =>
+  isZoomed(args.previousScale) && !isZoomed(args.nextScale)
+
+export type PagerZoom = { width: number; photoId: string }
+
+export const isPagerZoomed = (args: {
+  zoom: PagerZoom | undefined
+  width: number
+  photoId: string | undefined
+}): boolean => args.zoom?.width === args.width && args.zoom.photoId === args.photoId
+
 export enum EPhotoChromeEvent {
   Tap = 'tap',
   ZoomedIn = 'zoomed-in',
