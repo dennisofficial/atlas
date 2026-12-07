@@ -37,11 +37,15 @@ export class DesktopAuthService {
   }
 
   private checkRedirect(redirectUri: string): void {
-    if (needsTrustedOrigin(redirectUri)) {
-      const origin = new URL(redirectUri).origin
-      if (!trustedOriginsOf(this.env).has(origin)) {
-        throw new BadRequestException('redirect origin is not trusted')
-      }
+    if (!needsTrustedOrigin(redirectUri)) return
+    let origin: string
+    try {
+      origin = new URL(redirectUri).origin
+    } catch {
+      throw new BadRequestException('redirect uri is not a valid url')
+    }
+    if (!trustedOriginsOf(this.env).has(origin)) {
+      throw new BadRequestException('redirect origin is not trusted')
     }
   }
 

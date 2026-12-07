@@ -1,4 +1,5 @@
 import { sessionStreamTransport } from '@dltech/atlas-api-router'
+import { streamBrowserOf } from '@dltech/atlas-core'
 import { EStreamSurface } from '@dltech/atlas-protocol'
 import {
   browserSessionLog,
@@ -45,6 +46,7 @@ export function sessionStream(): StreamConnection {
     transport: sessionStreamTransport({
       client: api,
       surface: isDesktopHost(window) ? EStreamSurface.Desktop : EStreamSurface.Web,
+      browser: streamBrowserOf(window.navigator.userAgent),
       handleUnauthorized: handleSignedOut,
     }),
     scheduler: systemStreamScheduler,

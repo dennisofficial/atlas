@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import {
+  EStreamBrowser,
   EStreamCacheOutcome,
   EStreamSubscribeKind,
   EStreamSurface,
@@ -14,6 +15,7 @@ const subscribeSessionSchema = z
     kind: z.literal(EStreamSubscribeKind.Session),
     sessionId: z.string().min(1),
     threadId: z.string().min(1).optional(),
+    browser: z.enum(EStreamBrowser).optional(),
     cache: z.enum(EStreamCacheOutcome).optional(),
     hydrateMs: z.number().int().min(0).optional(),
     writeFailures: z.number().int().min(0).optional(),

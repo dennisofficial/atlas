@@ -1,4 +1,4 @@
-import type { Tx } from '@dltech/atlas-db'
+import { lockAdvisoryXact, type Tx } from '@dltech/atlas-db'
 
 export type BranchProtectionRead = {
   acquiredAt: Date
@@ -26,11 +26,7 @@ export async function rememberBranchProtection(args: {
   if (contexts === null || args.protection.baseBranch === '') return null
   const baseBranch = args.protection.baseBranch
   const key = `${LOCK_NAMESPACE}${args.repoFullName}:${baseBranch}`
-  await args.tx.execute(
-    args.tx.raw.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`
-      .affectedCount()
-      .build(),
-  )
+  await lockAdvisoryXact({ tx: args.tx, key })
   const stored = await args.tx.orm.public.GithubBranchProtection.where({
     repoFullName: args.repoFullName,
     baseBranch,

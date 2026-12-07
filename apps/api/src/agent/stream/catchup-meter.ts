@@ -1,5 +1,6 @@
 import type { ProductAnalytics } from '@dltech/atlas-observability'
 import type {
+  EStreamBrowser,
   EStreamCacheOutcome,
   EStreamResetReason,
   EStreamSurface,
@@ -23,6 +24,7 @@ export type CatchupMeterArgs = {
   client: EStreamSurface
   mainThread: boolean
   start: ECatchupStart
+  browser?: EStreamBrowser | undefined
   cache?: EStreamCacheOutcome | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined
@@ -122,6 +124,7 @@ export class CatchupMeter {
         view_key_match: this.args.viewKeyMatch ?? null,
         reset_reason: this.resetReason ?? null,
         client: this.args.client,
+        browser: this.args.browser ?? null,
         main_thread: this.args.mainThread,
         reached_live: reachedLive,
         behind_events: this.behindEvents ?? 0,

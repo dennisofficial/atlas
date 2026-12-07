@@ -74,6 +74,7 @@ const mappedOf = (event: RecordEvent): Mapped | undefined => {
           model_id: event.failure.modelId,
           status_code: event.failure.statusCode,
           retry_after_ms: retryAfterMsOf({ retryAt: event.failure.retryAt, at: event.at }),
+          reset_in_ms: retryAfterMsOf({ retryAt: event.failure.resetAt, at: event.at }),
         },
       }
     case 'tool-denied':

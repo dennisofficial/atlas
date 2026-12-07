@@ -1,4 +1,4 @@
-import type { Db, Tx } from '@dltech/atlas-db'
+import { lockAdvisoryXact, type Db, type Tx } from '@dltech/atlas-db'
 import { ESandboxCostProvider, ESandboxCostSource, type SandboxRunRow } from '@dltech/atlas-core'
 
 import type {
@@ -54,13 +54,8 @@ const rowOf = (row: RunRow): SandboxRunRow => ({
   costSource: costSourceOf(row.costSource),
 })
 
-const lockSessionRuns = async (args: { tx: Tx; sessionId: string }): Promise<void> => {
-  const statement = args.tx.raw
-    .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`sandbox-run:${args.sessionId}`}, 0))`
-    .affectedCount()
-    .build()
-  await args.tx.query(statement)
-}
+const lockSessionRuns = (args: { tx: Tx; sessionId: string }): Promise<void> =>
+  lockAdvisoryXact({ tx: args.tx, key: `sandbox-run:${args.sessionId}` })
 
 export class PostgresSandboxRunStore implements SandboxRunStore {
   constructor(private readonly db: Db) {}
