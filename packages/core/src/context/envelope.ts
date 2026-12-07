@@ -92,6 +92,14 @@ const HOOK_SLOT_PROVENANCE: Record<string, string> = {
   compaction:
     'The Atlas harness compacted earlier turns of this thread to save context. The operator did not write this:',
   access: 'Atlas Cloud access grants and secrets for this session, as set by the operator:',
+  instructions:
+    'Instructions that apply to this session, loaded by the Atlas harness from the instruction files and Cloud settings:',
+  'memory-index':
+    'The index of your long-term memory, as it stands now. The Atlas harness loaded it. The operator did not write this:',
+  'repo-agents': 'The agent types this repository declares under .agents, as they stand now:',
+  'deferred-tools':
+    'The tools you can find and load with tool_search, as they stand now. The Atlas harness listed them:',
+  environment: 'The date at the start of this turn, recorded by the Atlas harness:',
 }
 
 export function provenanceOf({ slot, key }: { slot: string; key: string }): string {
@@ -127,6 +135,9 @@ export function agentSaid(args: { from: string; text: string }): string {
   return envelopeOf({ lane: ELane.Agent, source: args.from, body: args.text })
 }
 
+export const replyLineOf = (sender: string): string =>
+  `Reply by sending a message to ${sender} when it needs something from you. A message wakes the receiver, so skip acknowledgements.`
+
 export function replyHintOf(args: {
   from: EMessageOrigin
   sender: string | undefined
@@ -134,7 +145,7 @@ export function replyHintOf(args: {
 }): string {
   return args.from !== EMessageOrigin.PeerAgent || args.sender === undefined
     ? args.said
-    : `${args.said}\n\nReply by sending a message to ${args.sender} if it needs something from you.`
+    : `${args.said}\n\n${replyLineOf(args.sender)}`
 }
 
 export type LaneName = { phrase: string; heading: string }

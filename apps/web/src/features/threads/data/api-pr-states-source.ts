@@ -5,6 +5,7 @@ import {
 } from '@dltech/atlas-wire/web'
 
 import { api } from '@/lib/api-client'
+import { track } from '@/lib/analytics/analytics'
 
 import { prStateWireOfApi } from './pr-state-of-api'
 import { pullRequestKeyOf } from '@dltech/atlas-session-details'
@@ -25,6 +26,28 @@ type Consumer = {
 
 type UnprovenEnding = { failures: number; at: number }
 
+export enum EPrStatesTeardown {
+  Error = 'error',
+  Complete = 'complete',
+  Unsubscribe = 'unsubscribe',
+}
+
+export const PR_STATES_STREAM_ENDED_EVENT = 'pr_states_stream_ended'
+
+type LiveStream = { openedAt: number; frames: number }
+
+const reportTeardown = (args: {
+  stream: LiveStream
+  reason: EPrStatesTeardown
+  proven: boolean
+}): void =>
+  track(PR_STATES_STREAM_ENDED_EVENT, {
+    reason: args.reason,
+    lifetime_ms: Date.now() - args.stream.openedAt,
+    frames: args.stream.frames,
+    proven: args.proven,
+  })
+
 const sources = new WeakMap<ApiPrStatesSubscribe, ReturnType<typeof createSource>>()
 const unprovenEndings = new WeakMap<ApiPrStatesSubscribe, UnprovenEnding>()
 
@@ -44,6 +67,7 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
   let failures = retainedFailures(subscribe)
   let proven = false
   let current: { unsubscribe: () => void } | undefined
+  let live: LiveStream | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
 
   const recordEnding = () => {
@@ -73,9 +97,12 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
     const isCurrent = () => !stopped && mine === generation
     let attachFrameSeen = false
     proven = false
+    const stream: LiveStream = { openedAt: Date.now(), frames: 0 }
+    live = stream
 
-    const handleEnded = () => {
+    const handleEnded = (reason: EPrStatesTeardown) => {
       if (!isCurrent()) return
+      reportTeardown({ stream, reason, proven })
       close()
       recordEnding()
       retry = setTimeout(open, reconnectDelayMs(failures))
@@ -83,6 +110,7 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
 
     const handleData = (frame: GithubPrStatesFrame) => {
       if (!isCurrent()) return
+      stream.frames += 1
       if (frame.type === EGithubPrStatesFrame.Heartbeat && attachFrameSeen) recordHealthy()
       attachFrameSeen = true
       if (frame.type !== EGithubPrStatesFrame.PrState) return
@@ -100,13 +128,13 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
     try {
       const subscription = subscribe({
         onData: handleData,
-        onError: handleEnded,
-        onComplete: handleEnded,
+        onError: () => handleEnded(EPrStatesTeardown.Error),
+        onComplete: () => handleEnded(EPrStatesTeardown.Complete),
       })
       if (isCurrent()) current = subscription
       else subscription.unsubscribe()
     } catch {
-      handleEnded()
+      handleEnded(EPrStatesTeardown.Error)
     }
   }
 
@@ -124,6 +152,8 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
         if (!consumers.delete(consumer)) return
         if (consumers.size > 0) return
         if (!proven && current !== undefined) recordEnding()
+        if (current !== undefined && live !== undefined)
+          reportTeardown({ stream: live, reason: EPrStatesTeardown.Unsubscribe, proven })
         stopped = true
         close()
         sources.delete(subscribe)

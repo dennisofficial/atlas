@@ -29,6 +29,7 @@ import type {
 } from '../message-actions'
 import { capturedReferencesOf } from '../captured-references'
 import { MathSource, MathView } from '../math/math-view'
+import { markdownImageKeyOf } from '../photos/gallery'
 import {
   EMessageAuthor,
   senderLabelOf,
@@ -141,7 +142,11 @@ export const MessageRowView = ({
         if (!isRemoteImageSource(source)) return undefined
         return (
           <ContentBoundary fallback={<ImageNotAvailable />}>
-            <MarkdownImage source={source} alt={alt} />
+            <MarkdownImage
+              source={source}
+              alt={alt}
+              galleryId={markdownImageKeyOf({ rowId: row.id, source })}
+            />
           </ContentBoundary>
         )
       },
@@ -164,7 +169,7 @@ export const MessageRowView = ({
         )
       },
     }),
-    [bySource, open, openImage, theme.link],
+    [bySource, open, openImage, row.id, theme.link],
   )
   const linkProps =
     ownsSessionFileLinks({ senderSessionId: row.senderSessionId, sessionId }) &&

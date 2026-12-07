@@ -13,7 +13,7 @@ import { SessionMiddleware, type SessionTrpcCtx } from '../../../_module/session
 import { prStreamFrames } from '@dltech/atlas-github'
 import { GithubPrFanoutService } from '@dltech/atlas-github'
 import { GithubSubscriptionsService } from '@dltech/atlas-github'
-import { attachPrStates } from './github-pr-states.stream'
+import { attachPrStates, prStatesStreamEndedLine } from './github-pr-states.stream'
 
 export const PR_STREAM_HEARTBEAT_INTERVAL_MS = 30_000
 
@@ -48,6 +48,7 @@ export class GithubPrStreamRouter {
           fanout: this.fanout,
           logger: this.logger,
         }),
+      onEnded: (ending) => this.logger.log(prStatesStreamEndedLine({ userId, ending })),
     })
   }
 }

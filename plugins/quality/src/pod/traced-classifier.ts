@@ -8,6 +8,7 @@ import {
   type ClassifierQuestion,
   type ClassifierStatus,
   type DecisionAnswer,
+  type ThreadId,
 } from '@dltech/atlas-core'
 import {
   EAnalyticsLinks,
@@ -24,6 +25,7 @@ export type TracedClassifierArgs = {
   reviewId: string
   status: Extract<ClassifierStatus, { on: true }>
   clock: () => number
+  threadId?: ThreadId | undefined
 }
 
 const PROVIDER_LABELS: Readonly<Record<string, string>> = {
@@ -134,6 +136,8 @@ export const tracedClassifier = (args: TracedClassifierArgs): PodClassifier => (
         state: call.state,
         questions: call.questions,
         signal: call.signal,
+        ...(call.purpose === undefined ? {} : { purpose: call.purpose }),
+        ...(args.threadId === undefined ? {} : { threadId: args.threadId }),
       })
       return outcome
     } catch (error) {

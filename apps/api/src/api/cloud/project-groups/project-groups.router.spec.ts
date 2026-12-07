@@ -7,6 +7,7 @@ import type { ProjectGroup, ProjectGroupList, SandboxUsage } from '@dltech/atlas
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { seedProject, seedSessionUsers } from '../../../test/web-settings.fake-db'
 import { ProjectsService } from '../projects/projects.service'
+import { projectPhotosProvider } from '../projects/project-photos.fixture'
 import { buildSessionTrpcApp, dataOf, trpcMutation, trpcQuery } from '../session-trpc-test-app'
 import { ProjectGroupsRouter } from './project-groups.router'
 import { GroupsService } from './project-groups.service'
@@ -15,6 +16,7 @@ const providers: Provider[] = [
   GroupsService,
   ProjectGroupsRouter,
   ProjectsService,
+  projectPhotosProvider(),
   { provide: GithubService, useValue: { findToken: async () => undefined } },
 ]
 

@@ -120,9 +120,24 @@ describe('createPartAccumulator', () => {
     ])
 
     expect(result.toolCalls).toEqual([
-      { callId: toCallId('call-1'), name: 'read_file', input: { path: 'a.ts' } },
+      { callId: toCallId('call-1'), name: 'read_file', input: { path: 'a.ts' }, precedingParts: 0 },
     ])
     expect(result.finishReason).toBe(EFinishReason.ToolCalls)
+  })
+
+  it('records how many parts closed before each tool call, so interleaving survives', () => {
+    const result = drive([
+      { type: 'reasoning-start', id: '0' },
+      { type: 'reasoning-end', id: '0' },
+      { type: 'tool-call', callId: toCallId('call-1'), name: 'read', input: {} },
+      { type: 'tool-call', callId: toCallId('call-2'), name: 'read', input: {} },
+      { type: 'reasoning-start', id: '3' },
+      { type: 'reasoning-end', id: '3' },
+      { type: 'tool-call', callId: toCallId('call-3'), name: 'grep', input: {} },
+      { type: 'finish', reason: EFinishReason.ToolCalls },
+    ])
+
+    expect(result.toolCalls.map((call) => call.precedingParts)).toEqual([1, 1, 2])
   })
 
   it('ignores deltas for a block that never opened rather than inventing one', () => {

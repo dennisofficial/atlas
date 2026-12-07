@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
+import { replyLineOf } from '../../../context/envelope'
 import { toThreadId } from '../../../events/ids'
 import { EMessageOrigin } from '../../../events/body'
 import type { Assembled } from '../../assembled'
@@ -27,7 +28,7 @@ describe('messagesFromEvents reply hints', () => {
 
     expect(text).toContain('Sub-agent brn_child general-purpose "port #336" reported:')
     expect(text).toContain(
-      'Reply by sending a message to brn_child if it needs something from you.',
+      'Reply by sending a message to brn_child when it needs something from you.',
     )
     expect(text).not.toContain('send_message')
   })
@@ -51,7 +52,7 @@ describe('messagesFromEvents reply hints', () => {
           type: 'text',
           text: agentSaidAs({
             from: 'session ses_2',
-            text: 'carrying a steer\n\nReply by sending a message to ses_2 if it needs something from you.',
+            text: `carrying a steer\n\n${replyLineOf('ses_2')}`,
           }),
         },
       ],

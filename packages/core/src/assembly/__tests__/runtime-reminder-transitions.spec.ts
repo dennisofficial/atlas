@@ -86,7 +86,7 @@ const shapeOf = (messages: Assembled['messages']): readonly { role: string; text
 const notesOf = (messages: Assembled['messages']): readonly AssembledMessage[] =>
   messages.filter((entry) => isWorkspaceNote(textOf(entry)))
 
-const noteOf = (assembled: Assembled): string => textOf(notesOf(assembled.messages)[0])
+const noteOf = (assembled: Assembled): string => textOf(notesOf(assembled.messages).at(-1))
 
 const conversationOf = (pairs: number): EventDraft[] => [
   ...Array.from({ length: pairs }, (_unused, index): EventDraft[] => [
@@ -141,8 +141,9 @@ describe('runtime reminders across transitions', () => {
 
     expect(noteOf(inTree)).toContain(`Project directory: ${TREE}`)
     expect(noteOf(inDocker)).toContain('Execution location: a Docker sandbox')
+    expect(noteOf(backOnHost)).not.toContain('Execution location')
+    expect(inTree.messages.map(textOf).join('\n')).not.toContain('Execution location')
     for (const assembled of [inTree, backOnHost]) {
-      expect(assembled.messages.map(textOf).join('\n')).not.toContain('Execution location')
       expect(assembled.messages.map(textOf).join('\n')).not.toContain('Docker container')
     }
     for (const entry of withoutNote(inDocker.messages)) {
@@ -175,11 +176,14 @@ describe('runtime reminders across transitions', () => {
     )
   })
 
-  it('sends the workspace note once, and the same list twice, for one log', () => {
+  it('sends one workspace note per state, and the same list twice, for one log', () => {
     const first = assembleWith({ drafts: [...BASE, ENTERED] })
     const second = assembleWith({ drafts: [...BASE, ENTERED] })
 
-    expect(notesOf(first.messages)).toHaveLength(1)
+    expect(notesOf(first.messages).map(textOf)).toEqual([
+      expect.stringContaining(`Project directory: ${LAUNCH}.`),
+      expect.stringContaining(`Project directory: ${TREE}`),
+    ])
     expect(second.messages).toEqual(first.messages)
   })
 })
@@ -211,7 +215,7 @@ describe('the cache prefix across Host to Docker to Host', () => {
     expect(prefixOf(backOnHost)).toBe(prefixOf(onHost))
   })
 
-  it('keeps every conversation message identical when the location changes, leaving the note as the only difference', () => {
+  it('keeps every conversation message and the earlier note identical when the location changes, appending a new note', () => {
     const onHost = assembleWith({ drafts: conversation, provider: CACHING_PROVIDER })
     const inDocker = assembleWith({
       drafts: [...conversation, TO_DOCKER],
@@ -219,7 +223,8 @@ describe('the cache prefix across Host to Docker to Host', () => {
     })
 
     expect(shapeOf(inDocker.messages)).toEqual(shapeOf(onHost.messages))
-    expect(notesOf(inDocker.messages)).toHaveLength(1)
+    expect(notesOf(inDocker.messages)).toHaveLength(2)
+    expect(textOf(notesOf(inDocker.messages)[0])).toBe(textOf(notesOf(onHost.messages)[0]))
     expect(noteOf(inDocker)).toContain('Execution location: a Docker sandbox')
     expect(noteOf(onHost)).not.toContain('Execution location')
   })

@@ -9,7 +9,7 @@ frontmatter. The model sees the model-invocable skills in its system prompt and 
 - The `skill` and `skill_manage` tools.
 - The skills catalogue: repo skills under `.agents/skills`, cloud skills from the `Skills` setting
   and the built-in skills compiled into this package.
-- The listing of model-invocable skills in the system prompt, before each step.
+- The listing of model-invocable skills, recorded as pinned context at turn start.
 - The skill suggestion for a turn's prompt: at most one skill named to the model, scored by the
   classifier role. The first step starts the classifier in the background and does not wait for it.
   The first step of the same turn that finds the answer ready shows it. An answer that is not ready
@@ -109,8 +109,9 @@ answer ready, so the model sees it on a later step of the turn. A step that runs
 ready adds nothing. A later turn finds the reply and stays quiet. Any fault is logged and the step
 goes on with no suggestion.
 
-`skills-listing` runs before each step. It appends the model-invocable skills to the system prompt
-within `SKILL_LISTING_BUDGET_CHARS`. A skill that sets `disable-model-invocation` stays out.
+`skills-listing` runs at turn start. It records the model-invocable skills as a `skill-listing`
+context draft within `SKILL_LISTING_BUDGET_CHARS`. The core pins the opening version in the system
+prompt; a later version reaches the model as a context message. A skill that sets `disable-model-invocation` stays out.
 
 The pod entry also exports `REPO_SKILL_ROOTS` (the repo directories that the resource watches), `SKILL_LISTING_HEADING` (the first line of the listing), `ESkillWriteLayer` and the port types `CloudSkillEntry`, `CloudSkillSource`, `CloudSkillWriter`, `CloudSkillWriteRequest`, `CloudSkillWriteResult` and `SkillScopeName`.
 

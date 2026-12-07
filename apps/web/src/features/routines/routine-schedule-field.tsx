@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 
+import { scheduleSummaryIsExact, scheduleSummaryOf } from '@dltech/atlas-client/routines'
 import { parseScheduleText } from '@dltech/atlas-schedule'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Field, FieldDescription, FieldLabel } from '@dltech/atlas-ui/components/field'
@@ -14,7 +15,6 @@ import {
   SelectValue,
 } from '@dltech/atlas-ui/components/select'
 
-import { scheduleSummaryIsExact, scheduleSummaryOf } from './routine-schedule'
 import {
   cronOfFields,
   DEFAULT_SCHEDULE_FIELDS,

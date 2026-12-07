@@ -26,6 +26,8 @@ export interface ISessionSection {
   hint: string | null
   kind: ESectionKind
   projectId: string | null
+  photoUrl: string | null
+  unread: number
   count: number
   expanded: boolean
   gapBefore: number
@@ -172,6 +174,8 @@ export const sectionsOf = ({
         hint: null,
         kind: ESectionKind.Project,
         projectId: group.projectId,
+        photoUrl: group.photoUrl,
+        unread: group.unread,
         count: countOfGroup(group),
         expanded,
         gapBefore: index === 0 ? 0 : GROUP_GAP,
@@ -199,6 +203,8 @@ export const sectionsOf = ({
       hint,
       kind,
       projectId: null,
+      photoUrl: null,
+      unread: 0,
       count: kept.reduce((total, group) => total + countOfGroup(group), 0),
       expanded,
       gapBefore: 0,

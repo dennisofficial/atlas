@@ -66,16 +66,16 @@ describe('telling the model what it still has out', () => {
 
     expect(tail).toContain('end-turn message arrives on its own')
     expect(tail).not.toMatch(/never poll|no sleeping|no polling|agent_list/)
-    expect(tail).not.toContain('explicit report')
+    expect(tail).not.toContain('A teammate reports')
   })
 
-  it('adds the explicit-report rule only when a teammate is running', () => {
+  it('adds the teammate report rule only when a teammate is running', () => {
     const tail =
       textsOf(assembleWith({ events: SPOKEN, agents: [anAgent({ agentType: 'teammate' })] })).at(
         -1,
       ) ?? ''
 
-    expect(tail).toContain('reports only when it sends an explicit report')
+    expect(tail).toContain('A teammate reports only when it sends you a message')
   })
 
   it('names ending the turn as the way to wait, rather than leaving waiting undefined', () => {

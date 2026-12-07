@@ -6,7 +6,11 @@ import {
   githubRepoSchema,
   MAX_ADDITIONAL_REPOS,
   MAX_PROJECT_NAME_LENGTH,
+  MAX_PROJECT_PHOTO_UPLOAD_BYTES,
+  projectMoveSchema,
+  projectPhotoSetSchema,
   projectRepoSchema,
+  projectSchema,
   projectWorkspaceSchema,
 } from '../project-wire'
 
@@ -61,6 +65,43 @@ describe('project wire', () => {
     )
     expect(MAX_ADDITIONAL_REPOS).toBe(10)
     expect(MAX_PROJECT_NAME_LENGTH).toBe(100)
+  })
+
+  it('parses a project from an older server without photoUrl', () => {
+    const base = {
+      id: 'p',
+      name: 'atlas',
+      repo: null,
+      baseBranch: null,
+      additionalRepos: [],
+      groupId: null,
+      createdAt: '2026-12-06T00:00:00.000Z',
+      updatedAt: '2026-12-06T00:00:00.000Z',
+    }
+    expect(projectSchema.parse(base).photoUrl).toBeUndefined()
+    expect(projectSchema.parse({ ...base, photoUrl: null }).photoUrl).toBeNull()
+  })
+
+  it('moves a project before another or to the end', () => {
+    expect(projectMoveSchema.safeParse({ projectId: 'a', beforeProjectId: null }).success).toBe(
+      true,
+    )
+    expect(projectMoveSchema.safeParse({ projectId: 'a', beforeProjectId: 'b' }).success).toBe(true)
+    expect(projectMoveSchema.safeParse({ projectId: 'a' }).success).toBe(false)
+  })
+
+  it('takes a base64 photo up to the upload cap', () => {
+    const encodedOf = (bytes: number) => Buffer.from(new Uint8Array(bytes)).toString('base64')
+    const at = (bytes: number) =>
+      projectPhotoSetSchema.safeParse({ projectId: 'p', data: encodedOf(bytes) }).success
+    expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES - 1)).toBe(true)
+    expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES)).toBe(true)
+    expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES + 1)).toBe(false)
+    expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES + 2)).toBe(false)
+    expect(at(MAX_PROJECT_PHOTO_UPLOAD_BYTES + 3)).toBe(false)
+    expect(projectPhotoSetSchema.safeParse({ projectId: 'p', data: 'not base64!' }).success).toBe(
+      false,
+    )
   })
 })
 

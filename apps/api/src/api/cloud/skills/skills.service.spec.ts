@@ -8,6 +8,7 @@ import type { INestApplication } from '@nestjs/common'
 import { buildSessionTrpcApp } from '../session-trpc-test-app'
 import { GroupsService } from '../project-groups/project-groups.service'
 import { ProjectsService } from '../projects/projects.service'
+import { projectPhotosProvider } from '../projects/project-photos.fixture'
 import { SkillUsageService } from './skill-usage.service'
 import { SkillsService } from './skills.service'
 
@@ -27,6 +28,7 @@ describe('SkillsService separate usage', () => {
         SkillsService,
         { provide: SkillUsageService, useValue: usage },
         ProjectsService,
+        projectPhotosProvider(),
         GroupsService,
         { provide: GithubService, useValue: { findToken: async () => undefined } },
       ],

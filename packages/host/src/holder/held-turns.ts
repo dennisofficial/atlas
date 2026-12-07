@@ -7,6 +7,7 @@ import {
 import {
   ETurnCause,
   openTurnOfState,
+  preparedBeforeOfState,
   turnNotifyFactsOfState,
   type Event,
   type RunId,
@@ -102,6 +103,7 @@ export class HeldTurns {
           trace: args.runtime?.trace,
           watch: args.runtime?.sandboxWake,
           gate: args.runtime?.workspaceGate,
+          preparedBefore: preparedBeforeOfState(args.record.eventCache().hostState()),
           signal: turnAbort.signal,
           timers: this.deps.timers,
           ids: this.deps.ids,

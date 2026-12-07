@@ -47,7 +47,7 @@ export const crewPod: PodSlot = {
   ],
   resources: [repoAgentTypesResource],
   hooks: (ctx) => ({
-    beforeStep: [repoAgentListingHook({ ctx })],
+    beforeTurn: [repoAgentListingHook({ ctx })],
     afterTool: [worktreeTrackHook],
   }),
   prompts: [new CrewFragment()],

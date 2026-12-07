@@ -1,5 +1,5 @@
-import type { RegisteredHook } from '@dltech/atlas-agent'
-import { EStage, type BeforeStep } from '@dltech/atlas-core'
+import type { RegisteredBeforeTurn } from '@dltech/atlas-agent'
+import { EContextSlot, EPinnedKey, EStage } from '@dltech/atlas-core'
 import type { PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import { SKILL_LISTING_BUDGET_CHARS } from '../core'
@@ -14,18 +14,22 @@ const ORDER = { stage: EStage.Observe, nudge: 0 }
 export const skillsListingHook = (args: {
   ctx: Ctx
   options: SkillsPodOptions
-}): RegisteredHook<BeforeStep> => ({
+}): RegisteredBeforeTurn => ({
   name: 'skills-listing',
   order: ORDER,
   awaited: true,
-  run: async ({ assembled }) => {
+  run: async () => {
     const catalogue = await catalogueOf({ ctx: args.ctx, options: args.options })
-    if (catalogue === null) return assembled
-    const listing = skillListingOf({ catalogue, budgetChars: SKILL_LISTING_BUDGET_CHARS })
-    if (listing === '') return assembled
+    if (catalogue === null) return {}
     return {
-      ...assembled,
-      system: [...assembled.system, { text: listing, source: 'skills-listing' }],
+      drafts: [
+        {
+          type: 'context-loaded',
+          slot: EContextSlot.SkillListing,
+          key: EPinnedKey.SkillListing,
+          content: skillListingOf({ catalogue, budgetChars: SKILL_LISTING_BUDGET_CHARS }),
+        },
+      ],
     }
   },
 })

@@ -1,11 +1,18 @@
 import { EGithubPrStreamFrame, type GithubPrStreamFrame } from '@dltech/atlas-core'
 import { describe, expect, it, vi } from 'bun:test'
-import { type PrFrameSink, prStreamFrames } from './github-pr-stream.frames'
+import {
+  EPrStreamEnd,
+  type PrFrameSink,
+  type PrStreamEnding,
+  prStreamFrames,
+} from './github-pr-stream.frames'
 
 const HEARTBEAT: GithubPrStreamFrame = { type: EGithubPrStreamFrame.Heartbeat }
 
 const harness = (signal?: AbortSignal) => {
   const detach = vi.fn()
+  const endings: PrStreamEnding[] = []
+  let clock = 1_000
   let sink: PrFrameSink | undefined
   const frames = prStreamFrames({
     signal,
@@ -13,12 +20,17 @@ const harness = (signal?: AbortSignal) => {
       sink = attached
       return detach
     },
+    onEnded: (ending) => endings.push(ending),
+    now: () => clock,
   })
+  const advance = (ms: number): void => {
+    clock += ms
+  }
   const opened = (): PrFrameSink => {
     if (sink === undefined) throw new Error('the generator has not attached yet')
     return sink
   }
-  return { frames, detach, opened }
+  return { frames, detach, opened, endings, advance }
 }
 
 describe('prStreamFrames', () => {
@@ -127,6 +139,51 @@ describe('prStreamFrames', () => {
     await frames.next()
 
     expect(detach).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a fan-out close with its lifetime and yielded frames', async () => {
+    const { frames, opened, endings, advance } = harness()
+    const first = frames.next()
+    opened().push(HEARTBEAT)
+    opened().push(HEARTBEAT)
+    await first
+    await frames.next()
+    advance(77)
+    opened().close()
+    await frames.next()
+
+    expect(endings).toEqual([{ reason: EPrStreamEnd.SinkClosed, lifetimeMs: 77, frames: 2 }])
+  })
+
+  it('reports a client signal abort', async () => {
+    const controller = new AbortController()
+    const { frames, endings } = harness(controller.signal)
+    const pending = frames.next()
+    await Promise.resolve()
+    controller.abort()
+    await pending
+
+    expect(endings.map((ending) => ending.reason)).toEqual([EPrStreamEnd.SignalAborted])
+  })
+
+  it('reports a consumer that stops iterating', async () => {
+    const { frames, opened, endings } = harness()
+    const first = frames.next()
+    opened().push(HEARTBEAT)
+    await first
+    await frames.return(undefined)
+
+    expect(endings).toEqual([{ reason: EPrStreamEnd.ConsumerReturned, lifetimeMs: 0, frames: 1 }])
+  })
+
+  it('reports a consumer that throws into the stream', async () => {
+    const { frames, opened, endings } = harness()
+    const first = frames.next()
+    opened().push(HEARTBEAT)
+    await first
+
+    await expect(frames.throw(new Error('output failed'))).rejects.toThrow('output failed')
+    expect(endings.map((ending) => ending.reason)).toEqual([EPrStreamEnd.Threw])
   })
 
   it('removes its abort listener once finished', async () => {

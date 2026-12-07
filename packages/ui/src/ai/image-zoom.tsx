@@ -78,7 +78,12 @@ function useWheelZoom(args: {
   }, [stage, onZoom])
 }
 
-export function ImageZoom(props: { src: string; alt: string; className?: string }) {
+export function ImageZoom(props: {
+  src: string
+  alt: string
+  className?: string
+  onZoomedChange?: (zoomed: boolean) => void
+}) {
   const stage = useRef<HTMLDivElement | null>(null)
   const image = useRef<HTMLImageElement | null>(null)
   const pointers = useRef(new Map<number, ZoomPoint>())
@@ -156,6 +161,8 @@ export function ImageZoom(props: { src: string; alt: string; className?: string 
   }
 
   const zoomed = view.scale > 1
+  const { onZoomedChange } = props
+  useEffect(() => onZoomedChange?.(zoomed), [zoomed, onZoomedChange])
 
   return (
     <div className={cn('relative flex h-full min-h-0 w-full', props.className)}>

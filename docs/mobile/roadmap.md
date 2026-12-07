@@ -9,8 +9,7 @@ in the same PR.
 - **Native, not a web port.** Use iOS patterns: native-stack headers with large titles, sheets,
   context menus, swipe actions, SF Symbols where Expo exposes them.
 - **Navigation.** A native tab bar (`expo-router/native-tabs`) with the four tabs: Sessions,
-  Routines, Projects, Artifacts. Routines shows an in-progress placeholder until its feature
-  ships. Settings and sign-out open from the avatar button in every tab's
+  Routines, Projects, Artifacts. Settings and sign-out open from the avatar button in every tab's
   header.
 - **v2 only.** Use `@dltech/atlas-client` (stream, session follower, sessions feed) and the API
   through `@dltech/atlas-api-router`. Never import v1 (`@dltech/atlas-client/channel`, v1 tRPC
@@ -101,7 +100,20 @@ in the same PR.
     (`projects.create`). A `folder.badge.plus` bar item on the Projects tab opens one form in a
     modal; the repository, branch, value and `.env` screens push inside it. The rules are shared
     with web in `packages/client/src/settings/new-project`
-- [ ] Routines tab
+- Routines tab
+  - [x] 1. The routine list, grouped by project as web's sidebar list: name, schedule and next
+    run line, and the working, idle, skipped or off word (`@dltech/atlas-client/routines`, shared
+    with web). The row's long-press menu has Run now, which opens the new session, and Pause or
+    Resume
+  - [ ] 2. Routine detail, as web's `routine-detail.tsx`: schedule, next run, project, model, the
+    prompt, the current run and the recent runs (`routines.runs`), each run opening its session
+  - [ ] 3. Delete a routine from the detail screen and the row menu, with a confirmation
+  - [ ] 4. Create and edit a routine in a modal form: name, project, schedule text with a time
+    zone, model and prompt. Move web's `routine-draft.ts` rules into `packages/client` first
+  - [ ] 5. Live state: a row turns to working and the list refreshes when a run starts or
+    settles, as web's `useRoutineRunWatch` does
+  - [ ] 6. Group headers as web's: the routine count beside the project name, and a tap that
+    folds the group and keeps it folded
 - [x] Artifacts tab: the list, the artifact detail and the data value editor
 - [x] Services and previews: the Details card lists services with Stop, Restart, Open preview and
   the service log

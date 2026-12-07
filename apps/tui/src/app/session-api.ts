@@ -41,12 +41,14 @@ import type {
   ServicesLogOutput,
 } from '@dltech/atlas-protocol'
 
-import type { ProjectChoice } from '../ui/project-prompt-model'
 import type { AuthRefusal } from './session-client'
 import { sessionAccountApiOf, type SessionAccountApi } from './session-account-api'
 import { sessionArtifactsApiOf, type SessionArtifactsApi } from './session-artifacts-api'
 import { sessionGithubApiOf, type SessionGithubApi } from './session-github-api'
 import { sessionMcpOauthApiOf, type SessionMcpOauthApi } from './session-mcp-oauth-api'
+import { sessionProjectsApiOf, type SessionProjectsApi } from './session-projects-api'
+
+export type { ProjectMoveBody, ProjectSaveBody } from './session-projects-api'
 
 export type OperatorAnswerBody = Parameters<ApiClient['operatorRequests']['answer']['mutate']>[0]
 export type PresenceBody = Parameters<ApiClient['notifications']['reportPresence']['mutate']>[0]
@@ -59,7 +61,6 @@ export type UploadDownloadReply = Awaited<
 export type UploadPresignReply = Awaited<
   ReturnType<ApiClient['composerUploads']['presign']['mutate']>
 >
-export type ProjectSaveBody = Parameters<ApiClient['projects']['create']['mutate']>[0]
 export type ModelsReply = Awaited<ReturnType<ApiClient['models']['list']['query']>>
 export type SkillCatalogueReply = Awaited<ReturnType<ApiClient['skillCatalogue']['list']['query']>>
 export type ModelsEntry = ModelsReply['providers'][number]['models'][number]
@@ -106,6 +107,7 @@ export type {
 } from './session-mcp-oauth-api'
 
 export type SessionApi = SessionMcpOauthApi &
+  SessionProjectsApi &
   SessionArtifactsApi &
   SessionAccountApi &
   SessionGithubApi & {
@@ -131,8 +133,6 @@ export type SessionApi = SessionMcpOauthApi &
     browseContext(input: FilesTreeInput): Promise<FilesTreeOutput>
     readContext(input: FilesReadInput): Promise<FilesReadOutput>
     createSession(input: SessionCreateInput): Promise<SessionCreateOutput>
-    listProjects(): Promise<readonly ProjectChoice[]>
-    createProject(input: ProjectSaveBody): Promise<ProjectChoice>
     listModels(): Promise<ModelsReply>
     runCommand(input: SessionCommandInput): Promise<SessionCommandOutput>
     commands(): Promise<readonly CommandEntry[]>
@@ -221,24 +221,6 @@ export const sessionApiOf = (args: {
     readContext: (input) =>
       guarded(() => args.api.files.read.query({ ...input, root: EFilesRoot.Context })),
     createSession: (input) => guarded(() => args.api.sessions.create.mutate(input)),
-    listProjects: async () => {
-      const reply = await guarded(() => args.api.projects.list.query())
-      return reply.map((project) => ({
-        id: project.id,
-        name: project.name,
-        repo: project.repo,
-        updatedAt: project.updatedAt,
-      }))
-    },
-    createProject: async (input) => {
-      const project = await guarded(() => args.api.projects.create.mutate(input))
-      return {
-        id: project.id,
-        name: project.name,
-        repo: project.repo,
-        updatedAt: project.updatedAt,
-      }
-    },
     listModels: () => guarded(() => args.api.models.list.query()),
     runCommand: (input) => guarded(() => args.api.sessions.command.mutate(input)),
     commands: async () => {
@@ -289,6 +271,7 @@ export const sessionApiOf = (args: {
       const reply = await guarded(() => args.api.mcpOauth.servers.query({}))
       return reply.servers
     },
+    ...sessionProjectsApiOf({ api: args.api, guarded }),
     ...sessionGithubApiOf({ api: args.api, guarded }),
     ...sessionAccountApiOf({ api: args.api, guarded }),
     ...sessionMcpOauthApiOf({ api: args.api, guarded }),

@@ -27,10 +27,10 @@ const description = [
   '`to` is an id from agent_spawn, spawn_teammate, spawn_session, agent_list, list_sessions or list_teammates, or "parent" for whoever started you.',
   '`files` names files of this sandbox to send with it, text or binary such as screenshots.',
   'Their bytes are stored before the message is delivered, so the receiver keeps them after this sandbox is archived or removed.',
-  'The message wakes the receiver.',
-  'Use it while you work.',
-  "A sub-agent's final answer reaches its parent on its own when it ends, so do not also send it.",
-  'It cannot reach the operator: answer the operator in your turn.',
+  'A message wakes the receiver and costs it a turn.',
+  'Send one when the receiver must act on it or asked for it.',
+  "A sub-agent's final answer reaches its parent on its own when it ends.",
+  'Answer the operator in your own turn: this tool reaches agents and sessions only.',
 ].join(' ')
 
 type Delivered = Extract<MessageSent, { delivered: true }>

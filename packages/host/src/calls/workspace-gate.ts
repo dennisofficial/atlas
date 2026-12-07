@@ -11,6 +11,20 @@ export const POD_WAIT_INTERRUPTED = 'interrupted while waiting for the pod'
 
 export type WorkspaceGateSettled = 'pending' | 'prepared' | 'failed'
 
+export enum EPodWait {
+  Up = 'up',
+  Settled = 'settled',
+  Aborted = 'aborted',
+}
+
+type PodReached = { promise: Promise<void>; resolve(): void }
+
+const podReachedOf = (): PodReached => {
+  const reached = Promise.withResolvers<void>()
+  reached.resolve()
+  return reached
+}
+
 const ABORTED = Symbol('aborted')
 
 const PREPARED: PrepareResult = { ok: true }
@@ -61,6 +75,7 @@ export class WorkspaceGate {
   private waiting = 0
   private holds: Promise<void> = Promise.resolve()
   private checks: Promise<PrepareResult> = Promise.resolve(PREPARED)
+  private podReached: PodReached = podReachedOf()
   wakeRow: Promise<WakeWaitResult> | undefined
 
   get blocked(): boolean {
@@ -79,6 +94,7 @@ export class WorkspaceGate {
     this.attempt = attempt
     this.phase = 'pending'
     this.wakeRow = undefined
+    this.podReached = Promise.withResolvers<void>()
     void attempt.then(
       (outcome) => {
         this.phase = outcome.ok ? 'prepared' : 'failed'
@@ -87,6 +103,27 @@ export class WorkspaceGate {
         this.phase = 'failed'
       },
     )
+  }
+
+  markPodUp(): void {
+    this.podReached.resolve()
+  }
+
+  waitForPod(signal?: AbortSignal | undefined): Promise<EPodWait> {
+    if (signal?.aborted === true) return Promise.resolve(EPodWait.Aborted)
+    return new Promise<EPodWait>((resolve) => {
+      const finish = (state: EPodWait): void => {
+        signal?.removeEventListener('abort', handleAbort)
+        resolve(state)
+      }
+      const handleAbort = (): void => finish(EPodWait.Aborted)
+      signal?.addEventListener('abort', handleAbort, { once: true })
+      void this.podReached.promise.then(() => finish(EPodWait.Up))
+      void this.attempt.then(
+        () => finish(EPodWait.Settled),
+        () => finish(EPodWait.Settled),
+      )
+    })
   }
 
   hold(until: Promise<void>): void {

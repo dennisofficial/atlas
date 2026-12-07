@@ -23,7 +23,9 @@ type TRailList = {
   current: Pick<FlatList<ThreadRow>, 'scrollToIndex' | 'scrollToOffset'> | null
 }
 
-type TJump = { index: number; attempt: number }
+type TJump = { index: number; attempt: number; animated: boolean; focusY?: number | undefined }
+
+type TPending = { keys: readonly string[]; animated: boolean; focusY?: number | undefined }
 
 export const useTranscriptRail = ({
   scrollRows,
@@ -54,20 +56,30 @@ export const useTranscriptRail = ({
 }) => {
   const railRef = useRef<TranscriptRailHandle | null>(null)
   const [visible, setVisible] = useState(false)
-  const [pending, setPending] = useState<readonly string[] | null>(null)
+  const [pending, setPending] = useState<TPending | null>(null)
   const jump = useRef<TJump | null>(null)
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const heights = useRef(new Map<string, number>())
   const viewportHeight = useRef(0)
 
   const scrollToIndexAt = useCallback(
-    (args: { index: number; animated: boolean }) => {
+    (args: { index: number; animated: boolean; focusY?: number | undefined }) => {
       const rowId = scrollRows[args.index]?.id
+      const viewport = viewportHeight.current
+      if (args.focusY !== undefined && viewport > 0) {
+        listRef.current?.scrollToIndex({
+          index: args.index,
+          viewPosition: 0,
+          viewOffset: viewport / 2 - args.focusY,
+          animated: args.animated,
+        })
+        return
+      }
       listRef.current?.scrollToIndex({
         index: args.index,
         viewPosition: railViewPositionOf({
           rowHeight: rowId === undefined ? undefined : heights.current.get(rowId),
-          viewportHeight: viewportHeight.current,
+          viewportHeight: viewport,
         }),
         animated: args.animated,
       })
@@ -77,15 +89,16 @@ export const useTranscriptRail = ({
 
   useEffect(() => {
     if (pending === null) return
-    const step = railJumpStepOf({ keys: pending, rows: scrollRows, allRows })
+    const step = railJumpStepOf({ keys: pending.keys, rows: scrollRows, allRows })
     if (step === null) return
     if (step.kind === ERailJumpStep.Reveal) {
       revealRow(step.revealKey)
       return
     }
     setPending(null)
-    jump.current = { index: step.index, attempt: 0 }
-    scrollToIndexAt({ index: step.index, animated: true })
+    const target = { index: step.index, animated: pending.animated, focusY: pending.focusY }
+    jump.current = { ...target, attempt: 0 }
+    scrollToIndexAt(target)
   }, [allRows, pending, revealRow, scrollRows, scrollToIndexAt])
 
   useEffect(
@@ -99,7 +112,7 @@ export const useTranscriptRail = ({
     (args: { key: string }) => {
       detachTail()
       const plan = railJumpPlanOf({ marks, key: args.key })
-      setPending(plan.keys)
+      setPending({ keys: plan.keys, animated: true })
       const release = plan.release
       if (release === undefined) return
       void onRevealMark?.(release)
@@ -107,21 +120,35 @@ export const useTranscriptRail = ({
     [detachTail, marks, onRevealMark],
   )
 
+  const centreRow = useCallback(
+    (args: { rowId: string; focusY?: number | undefined }) => {
+      detachTail()
+      setPending({ keys: [args.rowId], animated: false, focusY: args.focusY })
+    },
+    [detachTail],
+  )
+
   const handleScrollToIndexFailed = useCallback(
     (failure: RailScrollFailure) => {
-      const attempt = jump.current?.index === failure.index ? jump.current.attempt : 0
+      const current = jump.current?.index === failure.index ? jump.current : undefined
+      const attempt = current?.attempt ?? 0
       const retry = railScrollRetryOf({ failure, attempt, viewportHeight: viewportHeight.current })
       if (retry === null) {
         jump.current = null
         return
       }
-      jump.current = { index: retry.index, attempt: retry.attempt }
+      const target = {
+        index: retry.index,
+        animated: current?.animated ?? true,
+        focusY: current?.focusY,
+      }
+      jump.current = { ...target, attempt: retry.attempt }
       if (retry.offset > 0)
         listRef.current?.scrollToOffset({ offset: retry.offset, animated: false })
       if (retryTimer.current !== null) clearTimeout(retryTimer.current)
       retryTimer.current = setTimeout(() => {
         retryTimer.current = null
-        scrollToIndexAt({ index: retry.index, animated: true })
+        scrollToIndexAt(target)
       }, RAIL_SCROLL_RETRY_MS)
     },
     [listRef, scrollToIndexAt],
@@ -160,6 +187,7 @@ export const useTranscriptRail = ({
 
   return {
     visible,
+    centreRow,
     handleScroll,
     handleScrollBeginDrag,
     handleMomentumScrollBegin,

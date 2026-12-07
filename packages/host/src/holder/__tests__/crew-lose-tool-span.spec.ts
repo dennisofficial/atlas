@@ -158,6 +158,7 @@ describe('a holder that loses its lease with a sub-agent call in flight', () => 
     const childEvents = await eventsIn({ rig, threadId: childId })
     expect(childEvents.map((event) => event.type)).toEqual([
       'input-posted',
+      'context-loaded',
       'user-said',
       'tool-called',
       'tool-dispatched',

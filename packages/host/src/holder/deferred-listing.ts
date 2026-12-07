@@ -1,11 +1,11 @@
-import type { RegisteredHook } from '@dltech/atlas-agent'
+import type { RegisteredBeforeTurn } from '@dltech/atlas-agent'
 import {
-  DEFERRED_TOOLS_SOURCE,
+  EPinnedKey,
+  EPinnedSlot,
   EStage,
   TOOL_SEARCH_NAME,
   serverListingTextOf,
   toolNamesByServerOf,
-  type BeforeStep,
   type ToolDeclaration,
 } from '@dltech/atlas-core'
 
@@ -15,16 +15,26 @@ const LISTING_INTRO = [
   'A tool you discovered stays callable without another search.',
 ].join(' ')
 
+export const deferredListingTextOf = (declarations: readonly ToolDeclaration[]): string => {
+  const groups = toolNamesByServerOf(declarations)
+  if (groups.size === 0) return ''
+  return [LISTING_INTRO, serverListingTextOf(groups)].join('\n\n')
+}
+
 export const deferredListingHook = (args: {
   declarations: () => readonly ToolDeclaration[]
-}): RegisteredHook<BeforeStep> => ({
+}): RegisteredBeforeTurn => ({
   name: 'deferred-listing',
   awaited: true,
   order: { stage: EStage.Observe, nudge: 30 },
-  run: async ({ assembled }) => {
-    const groups = toolNamesByServerOf(args.declarations())
-    if (groups.size === 0) return assembled
-    const text = [LISTING_INTRO, serverListingTextOf(groups)].join('\n\n')
-    return { ...assembled, system: [...assembled.system, { text, source: DEFERRED_TOOLS_SOURCE }] }
-  },
+  run: async () => ({
+    drafts: [
+      {
+        type: 'context-loaded',
+        slot: EPinnedSlot.DeferredTools,
+        key: EPinnedKey.DeferredTools,
+        content: deferredListingTextOf(args.declarations()),
+      },
+    ],
+  }),
 })

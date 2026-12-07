@@ -1,6 +1,6 @@
 # Atlas Cloud configuration
 
-Use the `cloud_config` tool for Atlas Cloud settings, secret values, file mounts and access grants.
+Use the `cloud_config` tool for Atlas Cloud settings, secret values, file mounts, access grants and the project photo.
 Use it only when the operator asks for a change.
 
 ## Scopes and kinds
@@ -11,6 +11,7 @@ Use it only when the operator asks for a change.
 | `secret` | Environment variables | project, group, personal |
 | `file` | Files written into the sandbox | project, group, personal |
 | `grant` | A named group of secrets and files, plus an instruction | project, group, personal |
+| `photo` | The project's sidebar photo | project |
 
 - `scope` is `project` (the project of this session), `group` (the group that project belongs to) or `personal` (every project the operator runs).
 - Precedence on the same name or path: project, then group, then personal.
@@ -41,6 +42,14 @@ Use it only when the operator asks for a change.
 - `contents` is text, 64 KiB at most. `mode` is an octal string such as `"0600"` (the default) or `"644"`.
 - A change to a file reaches the sandbox at the start of the next turn. Atlas writes only changed files, so an edit made in a session stays until its file changes in Cloud.
 - For a project repository path, Atlas checks git first: an ignored file is written; an untracked one is written and added to `.git/info/exclude` with a notice; a tracked one is skipped with a notice. Home paths skip the git checks.
+
+## Project photo
+
+- `kind: photo, action: set, path: /atlas/home/logo.png` sets the project's sidebar photo from an image file in the sandbox, such as a repo logo or an `image_generate` result. A relative path is relative to the repository.
+- The file is a PNG, JPEG, GIF or WebP of 5 MiB at most. Atlas crops it to a square and re-encodes it, then returns the photo URL.
+- `read` (or `list`) shows the photo URL, or says there is none. `remove` clears the photo.
+- Only scope `project` works, and only in a session with a project that the operator owns.
+- Clients show the new photo when they next load the project list.
 
 ## Worked example
 

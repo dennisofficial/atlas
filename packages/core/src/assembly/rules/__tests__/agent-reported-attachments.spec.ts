@@ -9,8 +9,7 @@ import { messagesFromEvents } from '../messages-from-events'
 
 const empty: Assembled = { system: [], messages: [] }
 
-const NOT_THE_OPERATOR =
-  'This is another sub-agent or teammate messaging you, not the operator speaking.'
+const NOT_THE_OPERATOR = 'This message comes from another agent, not from the operator.'
 
 const REPORT = {
   type: 'agent-reported' as const,
@@ -83,6 +82,26 @@ describe('an agent report carrying a file', () => {
       height: 3,
     })
     expect(contentOf([PNG])).toHaveLength(2)
+  })
+
+  it('marks an uploaded picture it shows as needing no read', () => {
+    const upload: Attachment = {
+      ...PNG,
+      content: {
+        store: EAttachmentStore.Upload,
+        uploadId: 'u2',
+        pathname: 'p',
+        inline: 'iVBORw0KGgo=',
+      },
+    }
+    const content = contentOf(
+      [upload],
+      new Map([['u2', { state: EUploadState.Ready, path: '/s/uploads/u2/shot.png' }]]),
+    )
+
+    expect(JSON.stringify(content)).toContain(
+      '/s/uploads/u2/shot.png (8 B, image/png), shown in this message, so there is no need to read it',
+    )
   })
 
   it('renders the one plain notice when a report carries no attachments', () => {

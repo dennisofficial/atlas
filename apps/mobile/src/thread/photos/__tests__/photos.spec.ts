@@ -2,11 +2,16 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   dataUriBytesOf,
+  galleryOfId,
+  galleryPositionOf,
   PHOTO_STORE_LIMIT,
-  photoOf,
-  putPhoto,
+  putGallery,
   shareFileNameOf,
+  singlePhotoGalleryOf,
+  subscribeGalleries,
+  updateGalleryPhotos,
 } from '../photo-store'
+import { EGallerySource, type GalleryPhoto } from '../gallery'
 import {
   chromeVisibleAfter,
   DISMISS_PULL,
@@ -14,12 +19,21 @@ import {
   DOUBLE_TAP_SCALE,
   EPhotoChromeEvent,
   isDoubleTap,
+  isPagerZoomed,
   shouldDismiss,
   zoomedInBy,
+  zoomedOutBy,
   zoomRectOf,
 } from '../photo-zoom'
 
 const viewport = { width: 400, height: 800 }
+
+const photoOf = (id: string): GalleryPhoto => ({
+  id,
+  rowId: 'row',
+  name: `${id}.png`,
+  source: { kind: EGallerySource.Ready, uri: `https://x/${id}.png` },
+})
 
 describe('zoomRectOf', () => {
   it('zooms in around the tapped point', () => {
@@ -56,13 +70,15 @@ describe('shouldDismiss', () => {
 })
 
 describe('photo store', () => {
-  it('hands back a photo by its id and forgets the oldest past the limit', () => {
-    const first = putPhoto({ uri: 'https://x/a.png', name: 'a.png' })
-    expect(photoOf(first)).toEqual({ uri: 'https://x/a.png', name: 'a.png' })
+  it('hands back a gallery by its id and forgets the oldest past the limit', () => {
+    const gallery = singlePhotoGalleryOf({ uri: 'https://x/a.png', name: 'a.png' })
+    const first = putGallery(gallery)
+    expect(galleryOfId(first)?.photos.map((photo) => photo.name)).toEqual(['a.png'])
+    expect(galleryOfId(first)?.index).toBe(0)
     for (let index = 0; index < PHOTO_STORE_LIMIT; index += 1)
-      putPhoto({ uri: `https://x/${index}.png`, name: `${index}.png` })
-    expect(photoOf(first)).toBeUndefined()
-    expect(photoOf(undefined)).toBeUndefined()
+      putGallery(singlePhotoGalleryOf({ uri: `https://x/${index}.png`, name: `${index}.png` }))
+    expect(galleryOfId(first)).toBeUndefined()
+    expect(galleryOfId(undefined)).toBeUndefined()
   })
 
   it('names a shared file safely', () => {
@@ -74,6 +90,49 @@ describe('photo store', () => {
     expect(dataUriBytesOf('data:image/png;base64,AQID')).toEqual(new Uint8Array([1, 2, 3]))
     expect(dataUriBytesOf('https://x/a.png')).toBeUndefined()
   })
+
+  it('replaces the photos of an open gallery and tells each subscriber', () => {
+    const id = putGallery({ photos: [photoOf('a')], index: 0 })
+    const before = galleryOfId(id)
+    let heard = 0
+    const unsubscribe = subscribeGalleries(() => {
+      heard += 1
+    })
+    before?.uris.set('a', 'https://x/a.png')
+    updateGalleryPhotos({ id, photos: [photoOf('a'), photoOf('b')] })
+    updateGalleryPhotos({ id: 'gallery-missing', photos: [] })
+    unsubscribe()
+    updateGalleryPhotos({ id, photos: [photoOf('a')] })
+
+    expect(heard).toBe(1)
+    expect(galleryOfId(id)).not.toBe(before)
+    expect(galleryOfId(id)?.photos.map((photo) => photo.id)).toEqual(['a'])
+    expect(galleryOfId(id)?.uris.get('a')).toBe('https://x/a.png')
+  })
+})
+
+describe('galleryPositionOf', () => {
+  const photos = ['older', 'a', 'b', 'c'].map(photoOf)
+
+  it('keeps the viewed image when images arrive before it', () => {
+    expect(galleryPositionOf({ photos, photoId: 'b', fallback: 1 })).toBe(2)
+  })
+
+  it('falls back to the last index, inside the gallery, when the image is gone', () => {
+    expect(galleryPositionOf({ photos, photoId: 'gone', fallback: 1 })).toBe(1)
+    expect(galleryPositionOf({ photos, photoId: 'gone', fallback: 9 })).toBe(3)
+    expect(galleryPositionOf({ photos: [], photoId: undefined, fallback: 2 })).toBe(0)
+  })
+})
+
+describe('isPagerZoomed', () => {
+  it('holds a zoom only for the photo and width it started on', () => {
+    const zoom = { width: 400, photoId: 'a' }
+    expect(isPagerZoomed({ zoom, width: 400, photoId: 'a' })).toBe(true)
+    expect(isPagerZoomed({ zoom, width: 800, photoId: 'a' })).toBe(false)
+    expect(isPagerZoomed({ zoom, width: 400, photoId: 'b' })).toBe(false)
+    expect(isPagerZoomed({ zoom: undefined, width: 400, photoId: 'a' })).toBe(false)
+  })
 })
 
 describe('zoomedInBy', () => {
@@ -82,6 +141,12 @@ describe('zoomedInBy', () => {
     expect(zoomedInBy({ previousScale: 1.5, nextScale: 2 })).toBe(false)
     expect(zoomedInBy({ previousScale: 2, nextScale: 1 })).toBe(false)
     expect(zoomedInBy({ previousScale: 1, nextScale: 1.005 })).toBe(false)
+  })
+
+  it('reports the return to fit size once', () => {
+    expect(zoomedOutBy({ previousScale: 2, nextScale: 1 })).toBe(true)
+    expect(zoomedOutBy({ previousScale: 1, nextScale: 1 })).toBe(false)
+    expect(zoomedOutBy({ previousScale: 3, nextScale: 2 })).toBe(false)
   })
 })
 

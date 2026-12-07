@@ -13,6 +13,8 @@ model Project {
   ownerUserId     String
   groupId         String?
   createdById     String?
+  sidebarPosition Int                  @default(0)
+  photoFile       String?
   createdAt       TimestamptzJsDate(3) @default(now())
   updatedAt       TimestamptzJsDate(3) @onCreate(now()) @onUpdate(now())
   mcpServers      McpServer[]
@@ -29,4 +31,5 @@ model Project {
   @@index([ownerUserId])
   @@index([createdById])
   @@index([groupId])
+  @@index([ownerUserId, sidebarPosition])
 }

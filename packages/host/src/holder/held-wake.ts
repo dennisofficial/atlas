@@ -9,7 +9,7 @@ import {
 } from '@dltech/atlas-core'
 import type { LogPort } from '@dltech/atlas-observability'
 
-import type { WorkspaceGate } from '../calls/workspace-gate'
+import { EPodWait, type WorkspaceGate } from '../calls/workspace-gate'
 import { ELastWake, type HostTimers, type SandboxWakeWatch } from './ports'
 import type { AppendBody } from './record/append-drafts'
 import { FAILED_BY_HOST, turnEndingOf, type ETurnAborted, type TurnEnding } from './turn-boundary'
@@ -58,7 +58,7 @@ const lingersPast = (args: {
     const handleAbort = (): void => finish(false)
     const timer = args.timers.setTimeout(() => finish(true), WAKE_VISIBLE_AFTER_MS)
     args.signal.addEventListener('abort', handleAbort, { once: true })
-    void args.gate.wait(args.signal).then(() => finish(false))
+    void args.gate.waitForPod(args.signal).then(() => finish(false))
   })
 
 const within = <T>(args: {
@@ -140,6 +140,7 @@ export type SandboxWakeArgs = {
   sessionId: string
   watch: SandboxWakeWatch | undefined
   gate: WorkspaceGate | undefined
+  preparedBefore: boolean
   signal: AbortSignal
   timers: HostTimers
   ids: IdPort
@@ -159,19 +160,19 @@ const sandboxWakeWaitOf = async (args: SandboxWakeArgs): Promise<WakeWaitResult>
   if (watch === undefined || gate === undefined) return READY
   if (gate.settled === 'prepared') return READY
   const startedAtMs = watch.wakeStartedAtMs() ?? args.timers.now()
-  const wakeId = `wake-${String(args.ids.nextEventId())}`
   const instanceIdPending = instanceIdWithin({ watch, timers: args.timers, signal: args.signal })
   let sleptPending: Promise<number | undefined> | undefined
   const sleptForMs = (): Promise<number | undefined> => {
     sleptPending ??= sleptForMsWithin({ watch, timers: args.timers, signal: args.signal })
     return sleptPending
   }
-  let announced = false
-  const announce = async (): Promise<void> => {
-    announced = true
+  let openWakeId: string | undefined
+  const startedDraft = async (): Promise<{ wakeId: string; draft: AppendBody }> => {
+    const wakeId = `wake-${String(args.ids.nextEventId())}`
     const [instanceId, sleptMs] = await Promise.all([instanceIdPending, sleptForMs()])
-    await args.append([
-      {
+    return {
+      wakeId,
+      draft: {
         type: 'sandbox-wake-started',
         wakeId,
         provider: watch.provider,
@@ -179,25 +180,39 @@ const sandboxWakeWaitOf = async (args: SandboxWakeArgs): Promise<WakeWaitResult>
         ...(instanceId === undefined ? {} : { instanceId }),
         ...(sleptMs === undefined ? {} : { sleptForMs: Math.round(sleptMs) }),
       },
+    }
+  }
+  const endReady = async (): Promise<void> => {
+    const wakeId = openWakeId
+    if (wakeId === undefined) return
+    openWakeId = undefined
+    const durationMs = Math.max(0, args.timers.now() - startedAtMs)
+    await args.append([
+      { type: 'sandbox-wake-ended', wakeId, outcome: ESandboxWakeOutcome.Ready, durationMs },
     ])
   }
+  const settled = gate.wait(args.signal)
   const lingers =
+    args.preparedBefore &&
     gate.settled === 'pending' &&
     (await lingersPast({ gate, timers: args.timers, signal: args.signal }))
-  if (lingers) await announce()
-  const outcome = await gate.wait(args.signal)
+  if (lingers) {
+    const started = await startedDraft()
+    openWakeId = started.wakeId
+    await args.append([started.draft])
+    if ((await gate.waitForPod(args.signal)) === EPodWait.Up) await endReady()
+  }
+  const outcome = await settled
   if (outcome.state === 'aborted') return { state: EWakeWait.Aborted }
   const endedAtMs = args.timers.now()
   const durationMs = Math.max(0, endedAtMs - startedAtMs)
   if (outcome.state === 'prepared') {
-    if (announced) {
-      await args.append([
-        { type: 'sandbox-wake-ended', wakeId, outcome: ESandboxWakeOutcome.Ready, durationMs },
-      ])
-    }
+    await endReady()
     return READY
   }
-  if (!announced) await announce()
+  const opened: { wakeId: string; draft?: AppendBody } =
+    openWakeId === undefined ? await startedDraft() : { wakeId: openWakeId }
+  const { wakeId } = opened
   const stage = stageOf(watch)
   const instanceId = await instanceIdPending
   const slept = await sleptForMs()
@@ -213,6 +228,7 @@ const sandboxWakeWaitOf = async (args: SandboxWakeArgs): Promise<WakeWaitResult>
     reason: outcome.message,
   })
   await args.append([
+    ...(opened.draft === undefined ? [] : [opened.draft]),
     {
       type: 'sandbox-wake-ended',
       wakeId,

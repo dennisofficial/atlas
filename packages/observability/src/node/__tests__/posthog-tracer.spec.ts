@@ -70,6 +70,21 @@ describe('PosthogTracer', () => {
     expect(spans().every((span) => span.parentSpanId === undefined)).toBe(true)
   })
 
+  it('records a root-when-orphan span as a root outside a trace and as a child inside one', async () => {
+    const { client, spans } = capturingClient()
+    const trace = new PosthogTracer({ client, distinctId: 'anon-1' })
+    const orphanable = { name: ESpan.ModelCall, rootWhenOrphan: true, run: async () => {} }
+
+    await trace.span(orphanable)
+    await trace.span({ name: ESpan.Turn, root: true, run: () => trace.span(orphanable) })
+    await client.shutdown(2000)
+
+    const calls = spans().filter((span) => span.name === ESpan.ModelCall)
+    const turn = spans().find((span) => span.name === ESpan.Turn)
+    expect(calls).toHaveLength(2)
+    expect(calls.map((span) => span.parentSpanId)).toEqual([undefined, turn?.spanId])
+  })
+
   it('exports nested spans with fields, marks and the anonymous id', async () => {
     const { client, spans } = capturingClient()
     const trace = new PosthogTracer({ client, distinctId: 'anon-1' })

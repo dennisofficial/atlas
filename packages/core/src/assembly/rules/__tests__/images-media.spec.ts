@@ -5,7 +5,12 @@ import { toEventId } from '../../../events/ids'
 import type { MediaPart } from '../../../message/parts'
 import type { Assembled, AssembledMessage } from '../../assembled'
 import { contextFor, log } from '../../__tests__/log-fixture'
-import { MAX_IMAGE_BLOCKS, corruptImagesDropped, imagesInContext } from '../images'
+import {
+  IMAGE_DROP_BATCH,
+  MAX_IMAGE_BLOCKS,
+  corruptImagesDropped,
+  imagesInContext,
+} from '../images'
 
 const ctx = contextFor({ events: log([]) })
 
@@ -31,7 +36,7 @@ const texts = (assembled: Assembled): string[] =>
   )
 
 describe('media parts under the image cap', () => {
-  it('retires the oldest of twenty-one media parts as text, without decoding anything', () => {
+  it('retires the oldest batch of twenty-one media parts as text, without decoding anything', () => {
     const input = assembledOf(
       Array.from({ length: MAX_IMAGE_BLOCKS + 1 }, (_, index) => userWith(index, media(index))),
     )
@@ -42,8 +47,9 @@ describe('media parts under the image cap', () => {
     const kept = output.messages.filter((entry) =>
       entry.message.content.some((part) => part.type === 'media'),
     )
-    expect(kept.length).toBe(MAX_IMAGE_BLOCKS)
-    expect(output.messages[0]?.message.content[1]?.type).toBe('text')
+    expect(kept.length).toBe(MAX_IMAGE_BLOCKS + 1 - IMAGE_DROP_BATCH)
+    expect(output.messages[IMAGE_DROP_BATCH - 1]?.message.content[1]?.type).toBe('text')
+    expect(output.messages[IMAGE_DROP_BATCH]?.message.content[1]?.type).toBe('media')
   })
 
   it('names the source when the media part has one', () => {

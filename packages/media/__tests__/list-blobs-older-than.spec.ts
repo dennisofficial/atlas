@@ -9,7 +9,10 @@ type BlobPage = {
 const pages: BlobPage[] = []
 const calls: Array<{ prefix: string; token: string; cursor?: string }> = []
 
+const actualBlob = await import('@vercel/blob')
+
 mock.module('@vercel/blob', () => ({
+  ...actualBlob,
   list: async (args: { prefix: string; token: string; cursor?: string }) => {
     calls.push(args)
     return pages.shift() ?? { blobs: [], hasMore: false }

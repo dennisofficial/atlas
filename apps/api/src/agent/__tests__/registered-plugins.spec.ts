@@ -123,6 +123,6 @@ describe('the agent host plugin composition', () => {
     expect(names).toContain('skill_manage')
     expect(composedPlugins.pod.resources.map((resource) => resource.name)).toContain('skills')
     expect(hooks.beforeTurn?.map((hook) => hook.name) ?? []).not.toContain('skills-catalogue')
-    expect(hooks.beforeStep?.map((hook) => hook.name)).toContain('skills-listing')
+    expect(hooks.beforeTurn?.map((hook) => hook.name)).toContain('skills-listing')
   })
 })

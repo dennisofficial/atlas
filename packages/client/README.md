@@ -15,6 +15,7 @@ The headless client library that web, the TUI and the mobile app share.
 - The browser return: the PKCE pair, the return store and, for Bun clients, the loopback listeners.
 - The settings logic that web and the mobile app share: the pages, the scopes, the drafts and the copy of each page.
 - The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft of one entry.
+- The routine rules that web and the mobile app share: the schedule summary, the state, the meta line, the project groups and the run outcome words.
 - The chat step types for the AI SDK.
 
 ## Does not own
@@ -35,6 +36,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
 | `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                     |
+| `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the project groups and the run outcome words.                                                                 |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                           |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                             |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                  |
@@ -158,6 +160,15 @@ The headless client library that web, the TUI and the mobile app share.
 - `initialDataEditorState`, `dataEditorReducer`, `EDataEditorAction`, `DataEditorState`, `DataEditorAction`: the draft of one entry, with the actions `Loaded`, `Edited`, `SaveStarted`, `Saved`, `SaveFailed` and `Reverted`. `Saved` takes the text that the server kept, so an edit during the save stays dirty.
 - `isDirty(state)`, `canSave(state)`, `draftError(state)`: whether the draft differs from the saved text, whether a save can start (dirty, valid JSON, not saving), and the problem that the parse of the draft gives.
 
+### Show a routine
+
+- `scheduleSummaryOf(cron)`, `scheduleSummaryIsExact(cron)`, `cronOf(cron)`, `isKnownTimezone(zone)`, `nextOccurrencesOf({ cron, timeZone, from, count })`: the plain-words schedule ("Every weekday at 07:00"), whether it reads back to the same cron, and the next fire times.
+- `ERoutineState`, `routineStateOf({ routine, sessionState })`, `pushedSessionStateOf({ sessionId, sessions })`, `isRoutineSessionLive(state)`: working, idle, skipped or off, from the routine and the state of its last session.
+- `metaLineOf({ routine, state, now, timeZone })`: the one line under a routine name, such as `Every day at 07:00, next in 3h`.
+- `routineGroupsOf({ routines, projects })`: the routines grouped by project, in project order. A project needs only `id` and `name`.
+- `relativeOf({ from, to })`, `dateAt({ iso, timeZone })`, `clockAt({ iso, timeZone })`: the time labels.
+- `ROUTINE_RUN_OUTCOME_WORD`: the word of each run outcome.
+
 ### Read skills
 
 - `matchesSkill({ skill, query })`, `orderSkills({ skills, sort })`, `cycleSkillSort({ current, key })`,
@@ -268,6 +279,15 @@ The headless client library that web, the TUI and the mobile app share.
   account default. `DEFAULT_SANDBOX_SIZE`, `defaultDiskGbOf`, `sizeKeyOf`, `INHERIT_VALUE`.
 - `prCommentEditorsOf(values)`, `prCommentEditorChanges({ draft })`, `MUTED_EDITORS_KEY`,
   `URGENT_EDITORS_KEY`, `settingChangeOf`: the muted and urgent pull-request comment editors.
+
+### Order projects and count their unread sessions
+
+- `unreadCountsByProject({ sessions, isUnread })`: a `Map` from project id, or `null` for no
+  project, to the number of rows that `isUnread` accepts. A nested teammate counts under the
+  project of its root spawner, the same nesting as `nestPeers`. Each surface passes its own
+  predicate, so the web can skip the active row.
+- `moveProjectId({ ids, projectId, beforeProjectId })`: the order after `projects.move`, for an
+  optimistic update. `@dltech/atlas-core` owns it, and `/stream` re-exports it.
 
 ### Keep the log and the view
 
@@ -408,7 +428,7 @@ The headless client library that web, the TUI and the mobile app share.
 - `EAttachmentStatus`, `HeldStatus`, `OCTET_STREAM`, `MAX_UPLOAD_MB`: the held attachment type and
   its limits. `planAttach({ files, held })`: `accepted`, `oversize` and `droppedOverflow`.
   `withProgress`, `withFailed`, `withoutAttachment`, `readyAttachments`, `isUploading`, `hasFailed`: the holder updates. `TOO_MANY_FILES`, `REMOVE_FAILED_FILES`, `tooLargeNotice(name)`, `uploadFailedNotice(name)`: the notices.
-- `sessionCreateInputOf(args)`, `initialProjectIdOf(args)`: a new session's create input and project. `sessionBootViewOf(args)` gives the sandbox start steps, `bootViewAt(args)` ticks a running start to `now`, and `BootView` types them.
+- `sessionCreateInputOf(args)`, `initialProjectIdOf(args)`: a new session's create input and project. A `preselected` of `NO_PROJECT_PRESELECTION` starts the session without a project. `sessionBootViewOf(args)` gives the sandbox start steps, `bootViewAt(args)` ticks a running start to `now`, and `BootView` types them.
 - `composerSendStateOf`, `contextPercentOf`, `createDraftSync(args)`: send, context, draft write.
 - `queuedMessagesOf`, `queuedNoticesOf`, `stagedQueuedMessagesOf`, `optimisticPlacementOf(args)`: the queued rows. `ESendState` and `withSendState(args)` mark a staged message as sending or failed: it shows before its POST returns, reconciles by `clientId` with the durable rows, and a failed one moves to the queue. `WithdrawTarget`, `WithdrawIntent` (a target plus the request id it was minted for), `WithdrawSettlement`, `withdrawSettlementsOf(args)`, `withdrawRefusalNoticeOf(reason)`: the Edit or Remove of one queued row, settled by the durable `input-withdrawn` or `input-refused`. `requestWithdraw(args)`, `createWithdrawStore()`, `withdrawStore`: the withdraw request and the in-memory per-session intents that hide a row until the settlement for its target arrives; an answer that belongs to an older request for the same target leaves the newer intent held. `operatorSaidOf(said)`, `withdrawOwnedInboxIdsOf(args)`: the messages the operator owns, so the withdraw path alone restores the text and reports a refusal. `ToolPicture` and `firstPictureIn(args)` (in `transcript`) read the media ref a tool result carried.
 

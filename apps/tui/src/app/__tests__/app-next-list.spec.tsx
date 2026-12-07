@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import type { StreamSessionRow } from '@dltech/atlas-protocol'
 
-import { frameShowing } from '../../ui/__tests__/waiting'
+import { frameShowing, frameWhen } from '../../ui/__tests__/waiting'
 import { teardown } from '../../ui/markdown/__tests__/harness'
 import {
   ACCOUNT_FILE_VERSION,
@@ -33,9 +33,10 @@ const rowOf = (args: {
   sessionId: string
   title: string
   updatedAt: string
+  projectId?: string
 }): StreamSessionRow => ({
   sessionId: args.sessionId,
-  projectId: null,
+  projectId: args.projectId ?? null,
   title: args.title,
   naming: false,
   mainThreadId: 'thread-1',
@@ -51,7 +52,9 @@ type Mounted = {
   accountPath: string
 }
 
-const mount = async (args: { fetchFn?: typeof fetch } = {}): Promise<Mounted> => {
+const mount = async (
+  args: { fetchFn?: typeof fetch; configure?: (client: FakeSessionClient) => void } = {},
+): Promise<Mounted> => {
   const home = mkdtempSync(join(tmpdir(), 'atlas-app-next-'))
   const accountPath = join(home, 'account.json')
   writeAccount({ path: accountPath, account: ACCOUNT })
@@ -59,6 +62,7 @@ const mount = async (args: { fetchFn?: typeof fetch } = {}): Promise<Mounted> =>
   let held: FakeSessionClient | null = null
   const createClient: SessionClientFactory = (clientArgs) => {
     held = fakeSessionClient({ onAuthLost: clientArgs.onAuthLost })
+    args.configure?.(held)
     return held
   }
 
@@ -102,6 +106,64 @@ describe('the session list', () => {
       const frame = await frameShowing({ setup: mounted.setup, text: 'newer work', within: WITHIN })
       expect(frame).toContain('older work')
       expect(frame.indexOf('newer work')).toBeLessThan(frame.indexOf('older work'))
+    } finally {
+      await teardown(mounted.setup)
+    }
+  })
+
+  test('groups sessions under project headers and moves a project with shift+down', async () => {
+    const mounted = await mount({
+      configure: (client) =>
+        client.setProjects([
+          { id: 'beta', name: 'Beta project', repo: null, updatedAt: '2026-11-01T00:00:00.000Z' },
+          { id: 'alpha', name: 'Alpha project', repo: null, updatedAt: '2026-11-01T00:00:00.000Z' },
+        ]),
+    })
+
+    try {
+      mounted.client()?.pushRows([
+        rowOf({
+          sessionId: 'session-a',
+          title: 'alpha work',
+          updatedAt: '2026-11-20T00:00:00.000Z',
+          projectId: 'alpha',
+        }),
+        rowOf({
+          sessionId: 'session-b',
+          title: 'beta work',
+          updatedAt: '2026-11-01T00:00:00.000Z',
+          projectId: 'beta',
+        }),
+        rowOf({
+          sessionId: 'session-loose',
+          title: 'loose work',
+          updatedAt: '2026-11-10T00:00:00.000Z',
+        }),
+      ])
+
+      const frame = await frameWhen({
+        setup: mounted.setup,
+        holds: (next) => next.includes('Beta project') && next.includes('No project'),
+        within: WITHIN,
+      })
+      expect(frame.indexOf('No project')).toBeLessThan(frame.indexOf('loose work'))
+      expect(frame.indexOf('loose work')).toBeLessThan(frame.indexOf('Beta project'))
+      expect(frame.indexOf('Beta project')).toBeLessThan(frame.indexOf('beta work'))
+      expect(frame.indexOf('beta work')).toBeLessThan(frame.indexOf('Alpha project'))
+      expect(frame).toContain('move project')
+
+      mounted.setup.mockInput.pressArrow('down')
+      mounted.setup.mockInput.pressArrow('down', { shift: true })
+
+      const moved = await frameWhen({
+        setup: mounted.setup,
+        holds: (next) => next.indexOf('Alpha project') < next.indexOf('Beta project'),
+        within: WITHIN,
+      })
+      expect(moved.indexOf('Alpha project')).toBeLessThan(moved.indexOf('Beta project'))
+      expect(mounted.client()?.calls.moveProject).toEqual([
+        { projectId: 'beta', beforeProjectId: null },
+      ])
     } finally {
       await teardown(mounted.setup)
     }

@@ -61,16 +61,47 @@ const DOWNLOADABLE: UpdateCardModel = {
   dismissible: true,
 }
 
-export const updateCardOf = (args: {
-  enabled: boolean
-  dismissed: boolean
+export type UpdateOffer = { kind: EUpdateCardKind; updateId: string | undefined }
+
+const liveCardOf = (args: {
   isUpdateAvailable: boolean
   isUpdatePending: boolean
   isDownloading: boolean
 }): UpdateCardModel | null => {
-  if (!args.enabled || args.dismissed) return null
   if (args.isUpdatePending) return READY
   if (args.isDownloading) return DOWNLOADING
   if (args.isUpdateAvailable) return DOWNLOADABLE
   return null
 }
+
+export const updateCardOf = (args: {
+  enabled: boolean
+  dismissed: UpdateOffer | null
+  updateId: string | undefined
+  isUpdateAvailable: boolean
+  isUpdatePending: boolean
+  isDownloading: boolean
+}): UpdateCardModel | null => {
+  if (!args.enabled) return null
+  const model = liveCardOf(args)
+  if (model === null) return null
+  const dismissedThisOffer =
+    args.dismissed?.kind === model.kind && args.dismissed.updateId === args.updateId
+  return dismissedThisOffer ? null : model
+}
+
+export const isReturnToForeground = ({
+  previous,
+  next,
+}: {
+  previous: string | null | undefined
+  next: string
+}): boolean => previous === 'background' && next === 'active'
+
+export const canCheckInBackground = ({
+  isChecking,
+  isDownloading,
+}: {
+  isChecking: boolean
+  isDownloading: boolean
+}): boolean => !isChecking && !isDownloading

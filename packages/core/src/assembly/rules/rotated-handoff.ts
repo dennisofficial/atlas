@@ -1,5 +1,5 @@
 import { systemContext } from '../../context/envelope'
-import { currentContextEvents } from '../../context/supersede'
+import { carriedContextIds } from '../../context/supersede'
 import { latestRotationOf } from '../../record/rotation'
 import { defineRule, type Rule } from '../rule'
 
@@ -12,7 +12,7 @@ export function rotatedHandoff(): Rule {
     apply: (input, ctx) => {
       const point = latestRotationOf(ctx.events)
       if (point === undefined) return input
-      const current = new Set(currentContextEvents(ctx.events).map((event) => event.id))
+      const current = carriedContextIds(ctx.events)
       const carried = input.messages.filter(
         (entry) => entry.origin.seq < point.seq && current.has(entry.origin.eventId),
       )

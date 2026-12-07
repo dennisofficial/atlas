@@ -139,6 +139,52 @@ describe('generateWithGateway', () => {
     expect(outcome.ok ? '' : outcome.reason).toBe('upstream returned 500')
   })
 
+  it('reports the usage of the text route, cache tokens included', async () => {
+    const reported: unknown[] = []
+    await generateWithGateway({
+      apiKey: 'vck_test',
+      model: 'google/gemini-3.1-flash-image',
+      prompt: 'a lighthouse',
+      images: [],
+      signal: new AbortController().signal,
+      sdk: {
+        image: async () => ({ images: [] }),
+        text: async () => ({
+          files: [pictureOf()],
+          usage: {
+            inputTokens: 30,
+            outputTokens: 1290,
+            inputTokenDetails: { cacheReadTokens: 10, cacheWriteTokens: undefined },
+          },
+        }),
+      },
+      report: (usage) => reported.push(usage),
+    })
+
+    expect(reported).toEqual([{ inputTokens: 30, outputTokens: 1290, cacheReadTokens: 10 }])
+  })
+
+  it('reports the usage of the image route', async () => {
+    const reported: unknown[] = []
+    await generateWithGateway({
+      apiKey: 'vck_test',
+      model: 'microsoft/mai-image-2.7',
+      prompt: 'a lighthouse',
+      images: [],
+      signal: new AbortController().signal,
+      sdk: {
+        image: async () => ({
+          images: [pictureOf()],
+          usage: { inputTokens: 8, outputTokens: undefined },
+        }),
+        text: async () => ({ files: [] }),
+      },
+      report: (usage) => reported.push(usage),
+    })
+
+    expect(reported).toEqual([{ inputTokens: 8 }])
+  })
+
   it('refuses when the gateway answers with no image', async () => {
     const outcome = await generateWithGateway({
       apiKey: 'vck_test',

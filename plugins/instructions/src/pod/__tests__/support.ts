@@ -1,8 +1,8 @@
 import {
+  EPinnedSlot,
   EToolEffect,
   toCallId,
   toThreadId,
-  type Assembled,
   type EventDraft,
   type ToolOutcome,
   type RecordEvent,
@@ -145,24 +145,40 @@ export const refresh = async (args: {
   }
 }
 
+const shownDescentOf = (events: readonly RecordEvent[]): ReadonlyMap<string, string> => {
+  const shown = new Map<string, string>()
+  for (const event of events) {
+    if (event.type !== 'context-loaded' || event.slot !== EPinnedSlot.Instructions) continue
+    shown.delete(event.key)
+    shown.set(event.key, event.content)
+  }
+  return shown
+}
+
 export const startTurn = async (args: {
   ctx: PluginPodContext
   options: InstructionsPodOptions
   projectDirectory: string
 }): Promise<void> => {
   await refresh(args)
+  const drafts: EventDraft[] = []
+  for (const hook of hooksOf(args)?.beforeTurn ?? []) {
+    const outcome = await hook.run({ threadId: THREAD, projectDirectory: args.projectDirectory })
+    drafts.push(...(outcome.drafts ?? []))
+  }
+  const shown = shownDescentOf(args.ctx.events())
+  await args.ctx.append(
+    drafts.filter(
+      (draft) => draft.type !== 'context-loaded' || shown.get(draft.key) !== draft.content,
+    ),
+  )
 }
 
 export const step = async (args: {
   ctx: PluginPodContext
   options: InstructionsPodOptions
-}): Promise<readonly string[]> => {
-  const hooks = hooksOf(args)
-  let assembled: Assembled = { system: [], messages: [] }
-  for (const hook of hooks?.beforeStep ?? [])
-    assembled = await hook.run({ assembled, trace: [], signal: new AbortController().signal })
-  return assembled.system.map((block) => block.text)
-}
+}): Promise<readonly string[]> =>
+  [...shownDescentOf(args.ctx.events()).values()].filter((content) => content !== '')
 
 export const turn = async (args: {
   ctx: PluginPodContext

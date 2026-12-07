@@ -31,6 +31,8 @@ turn                            root, one fresh trace per turn
 ├ loop.watch                    the loop-watch judge, only when it runs
 ├ context.prepare               assembling the step's context (threadId, step)
 │ └ uploads.place               fetching attached files into the sandbox (files, fetched)
+├ context.rotation              a rotation before a step (reason self, forced or auto)
+├ context.nudge                 the once-per-window invitation to call rotate_context
 ├ model.call                    one per attempt, retries included
 │ └ model.resolve               the branch-model read (provider, model, phase)
 ├ model.backoff                 the retry wait between attempts (delayMs, reason, attempt)
@@ -68,6 +70,7 @@ These root spans carry the same service:
 
 ```
 prompt.post                     one per tRPC send, from apps/api
+model.call                      a model call made outside any trace (see "Every model call")
 holder.takeover                 one per take-over of a session in the holder
 holder.wake-wait                one per turn that starts while the workspace gate is pending
 holder.prepare                  one per workspace prepare attempt (sandbox wake to setup start)
@@ -75,7 +78,12 @@ holder.release                  one per idle release of a session's lease, its l
 holder.release.prepare          one per final observation of an idle release, started before the release and awaited by it
 holder.cleanup                  one per holder's post-scope cleanup before teardown
 resource.refresh                one per plugin-resource refresh that no turn started (reason)
+context.rotation                one per rotation at turn end or on a pending release, outside any turn
 ```
+
+A rotation or nudge before a model step nests under `turn`, in the turn of the thread it
+relieves; a sub-agent's sits in the sub-agent's own turn trace. A rotation at turn end, or the
+release of a `rotation-pending`, is a root `context.rotation`.
 
 A new session's first prompt waits for `holder.prepare`, so it dominates cold `queuedMs`.
 `prepareMs` minus the step laps is work the steps do not cover (token, signing, secrets, Cloud
@@ -91,8 +99,20 @@ because there is no wait.
 A sub-agent's turn is its own trace, not a child of the tool call that spawned it. Join them on
 the `turn` span's `threadId`.
 
-`model.call` carries no `threadId`. To reach a thread's calls, take the `trace_id` of its turns
-first. `tool` carries `threadId` and `runId`, so it needs no join.
+`model.call` carries `threadId` and `purpose` from the release that added them (2026-12-06). On
+older rows it carries neither: take the `trace_id` of the thread's turns first. `tool` carries
+`threadId` and `runId`, so it needs no join.
+
+**Every model call.** Every model request Atlas makes is one `model.call` span, whatever made it.
+`purpose` says what it was for: `turn` (main thread and sub-agent steps), `advisor`,
+`rotation-brief`, `summary`, `naming`, `diagram-repair`, `classifier`, `skill-suggest`,
+`quality-review`, `image-generation`; `unspecified` is a call site that names no purpose and is a
+bug to fix. A call inside a turn or tool nests there. A call outside every trace (an automatic
+rotation, session naming, diagram repair, a hook's classifier call) opens its own trace with
+`model.call` as the root. A failed or aborted Anthropic call keeps the prompt tokens Anthropic
+reported at `message_start`; other providers report nothing before `finish`, so their failed
+calls carry no tokens. The classifier reports no cache tiers. Older releases traced only `turn`
+calls, so spend before 2026-12-06 has no auxiliary rows.
 
 Ignore these names when rows show them. The code no longer emits them, but PostHog keeps rows
 from older releases: `record.load`, `record.read`, `tool.quality`, `pod.boot`, `pod.boot.*`,
@@ -104,7 +124,8 @@ one back.
 | Field | On | Meaning |
 | --- | --- | --- |
 | `sessionId` | every span of a held session, `prompt.post` | The Atlas session. The host's tracer for a session stamps it on every span, so a sub-agent's spans carry the parent session too |
-| `threadId` | `turn`, `step.intake`, `context.prepare`, `record.append`, `tool` | Join key into the session's event log |
+| `threadId` | `turn`, `model.call`, `step.intake`, `context.prepare`, `record.append`, `tool` | Join key into the session's event log. Absent on a `model.call` with no thread (naming, diagram repair, classifier) |
+| `purpose` | `model.call` | What the call was for (see "Every model call") |
 | `runId` | `turn`, `tool` | The run that wrote the events |
 | `callId` | `tool` | The tool call id in the event log; the full command or input lives there, never in the span |
 | `status` | `turn` | How the turn ended: `completed`, `failed`, `interrupted`, `idle`, `parked`, `relocation-paused` |
@@ -140,6 +161,12 @@ one back.
 | `contextRescanMs`, `branchesRefreshMs` | `holder.release.prepare` | The final observation as a snapshot in the background, while the holder still owns the lease and the runtime: mirroring the context directory once more and refreshing the branch observation the release publishes. It runs beside an arriving turn, so a large value here is not a large `holder.release`. No paths, command text or file content are exported |
 | `currentLeaseMs`, `beforeReleaseMs`, `closeTurnMs`, `markSettledMs`, `checkpointMs`, `runtimeReleaseMs`, `outcome` | `holder.release` | The idle release end to end: reading the lease and its epoch fence, the context rescan and branch refresh before release, closing a turn left open, recording the idle release, flushing the checkpoint, and the runtime release itself. `outcome` is `idle` for a release and `fenced` when the epoch had moved and the holder fenced instead. The rescan and refresh are awaited here only when a snapshot was prepared before the release, so `beforeReleaseMs` is the cheap finalisation, not the observation work |
 | `observationStopMs`, `crewCloseMs`, `teardownMs`, `outcome` | `holder.cleanup` | The holder's cleanup after the scope ends, before and during teardown: stopping the observation, closing the sub-agent crew, and the teardown write. A gap here between the turn end and the next claim is time the holder spent releasing |
+| `reason`, `status` | `context.rotation` | Why it rotated: `self` (the agent called `rotate_context`), `forced` (the hard token threshold), `auto` (the percent of the window) or `manual` (`/rotate`); and how it ended: `rotated`, `refused`, `pending` or `held` |
+| `threadKind` | `context.rotation`, `context.nudge` | `top-level`, `teammate`, `spawned`, `routine` or `sub-agent` |
+| `contextTokensBefore`, `contextTokensAfter` | `context.rotation` | Context tokens before the rotation, and an estimate after it (system and tool characters of the last request plus the brief, times the thread's tokens per character). `contextTokensAfter` is present only when it rotated |
+| `windowTokens`, `thresholdTokens`, `atPercent` | `context.rotation`, `context.nudge` | The model's window, the token threshold that applied (`rotateAtTokens` for forced, `nudgeAtTokens` on a nudge) and the percent for auto |
+| `afterNudge`, `runningAgents`, `instructed` | `context.rotation` | Whether a context nudge was live in this window, how many sub-agents still ran, and whether the brief got instructions. Instruction and brief text are never on a span |
+| `contextTokens`, `rotateAtTokens` | `context.nudge` | Context tokens when the nudge was sent, and the hard threshold that follows it |
 | `error.class` | any failed span | Error constructor name only; the message is never exported |
 | `service.version` | resource | The Atlas release. Read it as `resource_attributes['service.version']` |
 
@@ -152,9 +179,11 @@ Durations are nanoseconds (`duration_nano`). The `*_ms` fields are milliseconds.
 The `size.*` keys split the request:
 
 - `size.system.<source>` splits the system prompt by producer: `system-prompt`, `instructions`,
-  `memory-index`, `skills-listing`, `deferred-tools`.
+  `memory-index`, `skills-listing`, `repo-agents`, `deferred-tools`, `environment`. Every source
+  but `system-prompt` is pinned at the thread's opening (and again after a compaction or
+  rotation); a later version reaches the model as a context message instead.
 - `size.system.prompt.<section>` splits the main prompt section by section
-  (`environment.today`, `safety.git-etiquette`, `tools.parallel-calls`, ...).
+  (`safety.git-etiquette`, `tools.parallel-calls`, ...).
 - `size.tools.builtin` and `size.tools.mcp.<server>` split the tool declarations; add `.count`
   for the number of tools.
 - `size.messages` covers the whole thread. `size.messages.context.<source>` splits the envelope
@@ -270,8 +299,8 @@ ratio holds best on English prose and drifts on JSON, code and system text. A pa
 but keeps the same `hash.*` between steps is a caching candidate. A part whose size grows every
 step is a budget problem.
 
-**Prompt-cache health.** Order a thread's `model.call` spans by time. The join goes through the
-thread's turns, because `model.call` has no `threadId`:
+**Prompt-cache health.** Order a thread's `model.call` spans by time. Rows from 2026-12-06 on carry
+`threadId`; this join through the thread's turns also reaches older rows:
 
 ```sql
 SELECT m.timestamp, m.attributes['inputTokens'] AS input,
@@ -318,6 +347,39 @@ FROM posthog.trace_spans
 WHERE service_name = 'atlas-agent' AND name = 'tool' AND attributes['tool'] = 'advisor'
   AND timestamp > now() - INTERVAL 30 DAY
 GROUP BY session ORDER BY advisor_calls DESC LIMIT 50
+```
+
+**Context rotations and nudges.** Count them by thread kind and reason over 7 days, and how many
+self rotations followed a nudge:
+
+```sql
+SELECT name, attributes['threadKind'] AS thread_kind, attributes['reason'] AS reason,
+       attributes['status'] AS status, count() AS spans,
+       countIf(attributes['afterNudge'] = 'true') AS after_nudge,
+       round(avg(toFloat64OrNull(attributes['contextTokensBefore'])), 0) AS avg_before,
+       round(avg(toFloat64OrNull(attributes['contextTokensAfter'])), 0) AS avg_after
+FROM posthog.trace_spans
+WHERE service_name = 'atlas-agent' AND name IN ('context.rotation', 'context.nudge')
+  AND timestamp > now() - INTERVAL 7 DAY
+GROUP BY name, thread_kind, reason, status ORDER BY spans DESC LIMIT 50
+```
+
+A nudge row has no `reason`. Nudges with few `self` rotations `after_nudge` mean agents ignore the
+invitation; many `forced` rotations mean the hard threshold does the work.
+
+**Token spend by purpose.** `inputTokens` already includes both cache tiers, so the uncached part
+is `inputTokens - cacheReadTokens - cacheWriteTokens`. Weight the tiers as the audit needs:
+
+```sql
+SELECT attributes['purpose'] AS purpose, count() AS calls,
+       sum(toFloat64OrZero(attributes['inputTokens'])) AS input,
+       sum(toFloat64OrZero(attributes['cacheReadTokens'])) AS cache_read,
+       sum(toFloat64OrZero(attributes['cacheWriteTokens'])) AS cache_write,
+       sum(toFloat64OrZero(attributes['outputTokens'])) AS output,
+       countIf(attributes['error.class'] IS NOT NULL) AS failed
+FROM posthog.trace_spans
+WHERE service_name = 'atlas-agent' AND name = 'model.call' AND timestamp > now() - INTERVAL 24 HOUR
+GROUP BY purpose ORDER BY input DESC LIMIT 20
 ```
 
 **Compare releases.** Group on the resource attribute:

@@ -1,4 +1,10 @@
-import { EContextSlot, type Event, type EventId, type EventOfType } from '@dltech/atlas-core'
+import {
+  EContextSlot,
+  EPinnedSlot,
+  type Event,
+  type EventId,
+  type EventOfType,
+} from '@dltech/atlas-core'
 
 import {
   EAuthor,
@@ -41,12 +47,17 @@ export function contextLoadedWith(events: readonly Event[]): {
   return { attached, folded }
 }
 
-const KNOWN_SLOT_LABELS: ReadonlyMap<string, string> = new Map([
+const KNOWN_SLOT_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
   [EContextSlot.UserInstructions, 'global instructions'],
   [EContextSlot.ProjectInstructions, 'project instructions'],
   [EContextSlot.NestedInstructions, 'directory instructions'],
   [EContextSlot.SkillListing, 'skill listing'],
   [EContextSlot.McpInstructions, 'MCP server instructions'],
+  [EPinnedSlot.Instructions, 'instructions'],
+  [EPinnedSlot.MemoryIndex, 'memory index'],
+  [EPinnedSlot.RepoAgents, 'repo agent types'],
+  [EPinnedSlot.DeferredTools, 'deferred tools'],
+  [EPinnedSlot.Environment, 'date'],
 ])
 
 const SKILL_SUGGESTION_NAME = /^skill: ([a-z0-9][a-z0-9-]*)/

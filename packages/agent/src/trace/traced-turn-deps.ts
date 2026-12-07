@@ -15,7 +15,7 @@ import type { LoopWatch } from '../loop/loop-watchdog'
 import { sleepUnlessAborted, type RetryDeps } from '../loop/retrying-step'
 import type { TurnDeps } from '../loop/run-turn'
 import { ETurnStatus, type TurnOutcome } from '../loop/turn-outcome'
-import { TracedModel } from './traced-model'
+import { FirstTokenModel } from './first-token-model'
 import { TracedRecord } from './traced-record'
 import type { AgentRecordPort } from '../record/agent-record.port'
 
@@ -77,7 +77,7 @@ const tracedRetry = ({
   }
 }
 
-/** Wraps the loop's collaborators so every model call, read, append, drain and watch is a span. */
+/** Wraps the loop's collaborators in spans; the model's own span comes from `TracedModel`. */
 export function tracedTurnDeps(deps: TurnDeps): TurnDeps {
   const { trace } = deps
   if (trace === undefined) return deps
@@ -86,7 +86,7 @@ export function tracedTurnDeps(deps: TurnDeps): TurnDeps {
     ...deps,
     firstToken,
     record: new TracedRecord({ inner: deps.record, trace }),
-    model: new TracedModel({ inner: deps.model, trace, firstToken }),
+    model: new FirstTokenModel({ inner: deps.model, clock: firstToken }),
     retry: tracedRetry({ retry: deps.retry, trace }),
     ...(deps.intake === undefined ? {} : { intake: tracedIntake({ intake: deps.intake, trace }) }),
     ...(deps.watchLoop === undefined

@@ -75,7 +75,7 @@ The package ships TypeScript source with no build step.
 ### Compose an AI pattern
 
 - `ai/message`, `ai/message-response`, `ai/tool`, `ai/reasoning`, `ai/chain-of-thought`.
-- `ai/message-images`: `MessageAttachments` shows image previews when an attachment has `src`; a file with `onActivate` renders an accessible opening button, a file with `href` renders a link, and a file without either remains a static card. `MessageImageThumb({ image, size })` draws one image at `EMessageImageSize.Thumb` or `Preview`, and opens it in a dialog. Use it when a surface renders its own image.
+- `ai/message-images`: `MessageAttachments` shows image previews when an attachment has `src`; a file with `onActivate` renders an accessible opening button, a file with `href` renders a link, and a file without either remains a static card. `MessageImageThumb({ image, size })` draws one image at `EMessageImageSize.Thumb` or `Preview`, and opens it in a dialog. Use it when a surface renders its own image. Its button carries `data-gallery-image={image.id}`. With `onOpen`, or below a `MessageImageOpenProvider`, a click calls that opener and the thumb mounts no dialog of its own, so a host can open its own viewer such as `ai/image-carousel`.
 - `ai/subagent-report`: each `SubagentReportEntry` can supply a `tail` node after its report body inside the expanded row, such as attachment controls.
 - `ai/subagent`: the card reads "Ran the {name} agent" with the elapsed time, and an ended card carries an optional `files` summary (`count`, `added`, `removed`) at the end of that row. A running card shows no summary.
 - `ai/prompt-input`, `ai/confirmation`, `ai/diff-viewer`, `ai/code-viewer`, `ai/file-tree`.
@@ -89,6 +89,7 @@ The package ships TypeScript source with no build step.
 - `ai/chat` `onLoadOlder` returns the count of rows it loaded. Chat calls it when the viewport is within 400 px of the top. A load of 0 rows or a failure delays the next call by 1 s.
 - `ai/chat` `jumpKey`: a change to a non-null value reattaches the follow and scrolls to the end.
 - `ai/chat` sets `data-settling` on its root, which hides the viewport with `visibility`, from the first commit that has rows until the rows are measured and scrolled to the end (at most 8 frames), so the first visible frame is the newest message.
+- `ai/chat` `ref` takes a `ChatHandle`. `centerWithinItem({ itemId, selector })` brings the row with that id into view, then scrolls so the first element under it that matches `selector` sits in the middle of the viewport and takes focus. It retries for up to 10 frames while the row mounts, and returns `false` when no row has that id.
 - `ai/chat` `renderRail` receives `anchor`, `jumpToId(id)`, `offsetsOf(ids)` with one offset per id (`null` when that row is not in the list) and `scrollSizeOf()` for the whole list, so a surface can place its marks on a minimap of the transcript.
 - `ai/transcript-rail` draws the marks of one transcript on its right edge as one slider. A mark holds a `key` (the row to jump to), a `preview` (the slider's name) and the `text` its card shows. `positions` gives each mark its share of the scroll size, and `focus` sets its opacity. Hover or the arrow keys select the nearest mark, and a click or Enter jumps to it. The rail hides when the pane has no room for its gutter, and `topInset` starts it below an overlaid header.
 - `ai/diagram-repair`: `DiagramRepairProvider` gives every `ai/message-response` below it a repair
@@ -100,7 +101,8 @@ The package ships TypeScript source with no build step.
 - `ai/message-response` `cacheAllImages`: route every image destination to `localImage`, with no restyle of the model text, so a surface that keeps a captured snapshot of every image can render it. It covers the local sources above plus `http:`, `https:`, `data:image` and `blob:`; a link keeps its own URL, including a reference definition shared by an image and a normal link. `isRemoteImageSource` is the predicate a surface uses to tell a reference the host never captured from an uncaptured historical path.
 - `ai/mcp-server-mark`: `McpServerMark({ server, icon })` draws an MCP server's icon, or a letter tile when the server has none. `server` is the roster name. `icon` takes the `light`, `dark`, `lightEdge` and `darkEdge` fields of the server's icon.
 
-- `ai/image-zoom`: `ImageZoom({ src, alt })` shows one image centred and fitted to its container. Wheel or trackpad pinch zooms at the cursor, a drag pans, a touch pinch zooms, and a double-click toggles fit and 250%. `+`, `-` and `0` work while the stage has focus. A floating toolbar offers zoom out, the level, zoom in and fit. Zoom runs from fit (100%) to 800%, panning stops at the image edges, and a new `src` resets to fit.
+- `ai/image-zoom`: `ImageZoom({ src, alt })` shows one image centred and fitted to its container. Wheel or trackpad pinch zooms at the cursor, a drag pans, a touch pinch zooms, and a double-click toggles fit and 250%. `+`, `-` and `0` work while the stage has focus. A floating toolbar offers zoom out, the level, zoom in and fit. Zoom runs from fit (100%) to 800%, panning stops at the image edges, and a new `src` resets to fit. `onZoomedChange(zoomed)` reports when the image leaves or returns to fit.
+- `ai/image-carousel`: `ImageCarouselDialog({ images, index, open, onIndexChange, onOpenChange, restoreFocus })` is a controlled dialog that pages through `CarouselImage`s (`id`, `alt`, optional `src`, optional `failed`). It shows the current image in `ImageZoom`, a spinner while `src` is missing and a notice when `failed` is set. Prev and next buttons sit at the edges and hide at the first and last image, `ArrowLeft` and `ArrowRight` page, and a horizontal touch swipe pages while the image is at fit. A counter (`3 / 20`) shows when there is more than one image. `restoreFocus={false}` leaves focus to the host on close.
 
 ### Show a file type icon
 
@@ -138,6 +140,11 @@ import { FileIconsProvider, FileTypeIcon } from '@dltech/atlas-ui/ai/file-type-i
 - `lib/mermaid-charts`: `mermaidChartThemeVariables` and `MERMAID_CHART_CSS` theme xy charts and
   pie charts from the `--chart-N`, `--foreground`, `--muted-foreground`, `--border`, `--card` and
   `--background` CSS variables. The web message view and the iOS diagram view both use them.
+- `lib/mermaid-scheme`: `mermaidPaletteOf(scheme)` and `mermaidSchemeVariables(palette)` set
+  mermaid's `base` defaults (`darkMode`, `background`, `primaryColor`, `lineColor`, …) from a
+  scheme's colours, so a diagram part the theme CSS does not cover still matches the scheme.
+- `hooks/use-color-scheme`: `useColorScheme()` returns the `EColorScheme` of the root element and
+  follows its `data-theme` and `class`. `colorSchemeOf(element)` reads one element.
 
 ### Highlight code
 

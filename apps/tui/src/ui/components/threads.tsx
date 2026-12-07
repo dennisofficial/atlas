@@ -11,6 +11,7 @@ import { glyph, theme } from '../theme'
 import {
   matchingThreads,
   selectedThread,
+  shownGroups,
   threadAge,
   visibleChips,
   type ThreadRow,
@@ -26,6 +27,7 @@ import {
 } from './drawer'
 import { clipSpans, spanCells } from './sidebar/cells'
 import { Spans, type Span } from './spans'
+import { ThreadGroupLine } from './thread-group-line'
 
 export const THREADS_HEADING = 'Conversations'
 
@@ -58,6 +60,12 @@ const HINTS: readonly Hint[] = [
   { key: '⏎', label: 'open' },
   { key: 'type', label: 'filter' },
   { key: 'esc', label: 'close' },
+]
+
+const GROUPED_HINTS: readonly Hint[] = [
+  ...HINTS.slice(0, 2),
+  { key: '⇧↑↓', label: 'move project' },
+  ...HINTS.slice(2),
 ]
 
 function TextLine(props: {
@@ -155,7 +163,7 @@ function ThreadLine(props: {
   }
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box id={props.row.threadId} flexDirection="column" flexShrink={0}>
       <DrawerLine press={props.press} {...(band === undefined ? {} : { band })}>
         <text>
           <Spans
@@ -197,6 +205,9 @@ export function Threads(props: {
   const selected = selectedThread(state)
   const empty = state.rows.length === 0
   const filteredOut = !empty && matches.length === 0
+  const groups = shownGroups(state)
+  const groupAt = new Map(groups.map((group) => [group.firstThreadId, group]))
+  const hints = state.groups === undefined ? HINTS : GROUPED_HINTS
 
   useEffect(() => {
     const box = scroller.current
@@ -207,7 +218,7 @@ export function Threads(props: {
   return (
     <BottomDrawer
       overlay={props.overlay === true}
-      footer={<DrawerHints hints={HINTS} cells={cells} onDismiss={props.onDismiss} />}
+      footer={<DrawerHints hints={hints} cells={cells} onDismiss={props.onDismiss} />}
     >
       <box flexDirection="column" flexShrink={0}>
         <DrawerHeading label={THREADS_HEADING} />
@@ -226,16 +237,21 @@ export function Threads(props: {
         {state.loading ? (
           <TextLine spans={[{ text: 'listing…', fg: theme.hint }]} cells={cells} />
         ) : null}
-        {matches.map((row) => (
-          <ThreadLine
-            key={row.threadId}
-            row={row}
-            cells={cells}
-            now={state.openedAt}
-            selected={selected?.threadId === row.threadId}
-            press={press(() => props.onPick(row))}
-          />
-        ))}
+        {matches.map((row) => {
+          const group = groupAt.get(row.threadId)
+          return (
+            <React.Fragment key={row.threadId}>
+              {group === undefined ? null : <ThreadGroupLine group={group} cells={cells} />}
+              <ThreadLine
+                row={row}
+                cells={cells}
+                now={state.openedAt}
+                selected={selected?.threadId === row.threadId}
+                press={press(() => props.onPick(row))}
+              />
+            </React.Fragment>
+          )
+        })}
         {!state.loading && empty ? (
           <TextLine spans={[{ text: NO_THREADS, fg: theme.hint }]} cells={cells} />
         ) : null}

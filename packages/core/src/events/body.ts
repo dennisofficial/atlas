@@ -159,6 +159,7 @@ export type EventBody =
       name: string
       input?: unknown
       ordinal: number
+      precedingParts?: number | undefined
       cwd?: string | undefined
       usage?: StepReading | undefined
     }
@@ -204,7 +205,7 @@ export type EventBody =
       content: string
       triggeredBy?: string | undefined
     }
-  | { type: 'nudge'; text: string; lifetimeSteps: number }
+  | { type: 'nudge'; text: string; lifetimeSteps: number; contextTokens?: number | undefined }
   | { type: 'mcp-sign-in-granted'; server: string }
   | {
       type: 'pod-resize-started'

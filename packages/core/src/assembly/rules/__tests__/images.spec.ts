@@ -4,7 +4,12 @@ import type { Assembled, AssembledMessage } from '../../assembled'
 import { toEventId } from '../../../events/ids'
 import type { ImagePart } from '../../../message/parts'
 import { contextFor, log } from '../../__tests__/log-fixture'
-import { MAX_IMAGE_BLOCKS, corruptImagesDropped, imagesInContext } from '../images'
+import {
+  IMAGE_DROP_BATCH,
+  MAX_IMAGE_BLOCKS,
+  corruptImagesDropped,
+  imagesInContext,
+} from '../images'
 
 const png = ({ width, height }: { width: number; height: number }): string => {
   const bytes = new Uint8Array(24)
@@ -108,12 +113,61 @@ describe('imagesInContext', () => {
     expect(imagesInContext()(input, ctx)).toBe(input)
   })
 
-  it('retires only the overflow once the block limit is passed', () => {
-    const input = assembledOf(manyShownByUser(MAX_IMAGE_BLOCKS + 3))
+  const keptAndDropped = (count: number) => {
+    const parts = partsOf(imagesInContext()(assembledOf(manyShownByUser(count)), ctx))
+    return {
+      kept: parts.filter((part) => part === 'image').length,
+      dropped: parts.filter((part) => part.startsWith('[image dropped')).length,
+    }
+  }
+
+  it('retires a whole batch of the oldest once the block limit is passed', () => {
+    const input = assembledOf(manyShownByUser(MAX_IMAGE_BLOCKS + 1))
 
     const parts = partsOf(imagesInContext()(input, ctx))
 
-    expect(parts.filter((part) => part === 'image').length).toBe(MAX_IMAGE_BLOCKS)
+    expect(keptAndDropped(MAX_IMAGE_BLOCKS + 1)).toEqual({ kept: 11, dropped: IMAGE_DROP_BATCH })
+    expect(parts.slice(0, 2 * IMAGE_DROP_BATCH).filter((part) => part === 'image')).toEqual([])
+    expect(parts.slice(2 * IMAGE_DROP_BATCH).filter((part) => part.startsWith('[image'))).toEqual(
+      [],
+    )
+  })
+
+  it('retires the next batch only once the kept images pass the limit again', () => {
+    expect(keptAndDropped(MAX_IMAGE_BLOCKS + IMAGE_DROP_BATCH)).toEqual({
+      kept: MAX_IMAGE_BLOCKS,
+      dropped: IMAGE_DROP_BATCH,
+    })
+    expect(keptAndDropped(MAX_IMAGE_BLOCKS + IMAGE_DROP_BATCH + 1)).toEqual({
+      kept: 11,
+      dropped: 2 * IMAGE_DROP_BATCH,
+    })
+  })
+
+  it('keeps the earlier messages byte-identical while new images arrive inside one batch', () => {
+    for (let count = MAX_IMAGE_BLOCKS + 1; count < MAX_IMAGE_BLOCKS + IMAGE_DROP_BATCH; count++) {
+      const before = imagesInContext()(assembledOf(manyShownByUser(count)), ctx)
+      const after = imagesInContext()(assembledOf(manyShownByUser(count + 1)), ctx)
+
+      expect(after.messages.slice(0, count)).toEqual([...before.messages])
+    }
+  })
+
+  it('keeps exactly the newest image under a limit of one, since a batch never exceeds the limit', () => {
+    const input = assembledOf(manyShownByUser(MAX_IMAGE_BLOCKS + 5))
+
+    const parts = partsOf(imagesInContext({ limit: 1 })(input, ctx))
+
+    expect(parts.filter((part) => part === 'image').length).toBe(1)
+    expect(parts.at(-1)).toBe('image')
+  })
+
+  it('retires every image under a limit of zero', () => {
+    const input = assembledOf(manyShownByUser(3))
+
+    const parts = partsOf(imagesInContext({ limit: 0 })(input, ctx))
+
+    expect(parts.filter((part) => part === 'image')).toEqual([])
     expect(parts.filter((part) => part.startsWith('[image dropped')).length).toBe(3)
   })
 

@@ -59,7 +59,9 @@ describe('the sessions pod', () => {
     expect(text).toContain('s0 (the parser) created this one')
     expect(text).toContain('not its owner')
     expect(text).toContain('Report the outcome to the operator in your own thread')
-    expect(text).toContain('only when the brief asks for a reply')
+    expect(text).toContain('in three cases: the brief asks for a')
+    expect(text).toContain('Send news that another teammate needs')
+    expect(text).toContain('straight to that teammate by its session id')
   })
 
   it('does not make every spawned session report back', () => {

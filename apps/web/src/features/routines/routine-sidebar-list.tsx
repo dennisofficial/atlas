@@ -3,6 +3,13 @@
 import { ChevronRight, FolderGit2 } from 'lucide-react'
 import Link from 'next/link'
 
+import {
+  metaLineOf,
+  pushedSessionStateOf,
+  type RoutineGroup,
+  routineGroupsOf,
+  routineStateOf,
+} from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
@@ -15,9 +22,6 @@ import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
 import { useRoutineRunWatch } from './data/use-routine-run-watch'
 import { useRoutines } from './data/routines-api'
-import { metaLineOf } from './routine-meta'
-import { type RoutineGroup, routineGroupsOf } from './routine-groups'
-import { pushedSessionStateOf, routineStateOf } from './routine-state'
 import { RoutineStatusWord } from './routine-status'
 
 function RoutineRow({ routine, active, now }: { routine: Routine; active: boolean; now: number }) {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { WorkedDivider } from '@dltech/atlas-ui/ai/worked-divider'
 import { formatElapsed } from '@dltech/atlas-client/transcript'
@@ -8,6 +8,7 @@ import { formatElapsed } from '@dltech/atlas-client/transcript'
 import type { TurnFold } from '../data/turn-fold'
 import type { TranscriptResume } from './stopped-line'
 import { SegmentView } from './transcript-segment'
+import { useFoldReveal } from './transcript-gallery'
 
 export function EndedTurnFold({
   fold,
@@ -23,6 +24,12 @@ export function EndedTurnFold({
   resume: TranscriptResume | null
 }) {
   const [open, setOpen] = useState(false)
+  const reveal = useFoldReveal()
+  useEffect(() => {
+    if (reveal === null || !reveal.pending) return
+    setOpen(true)
+    reveal.settle()
+  }, [reveal])
   const handleToggle = () => setOpen((value) => !value)
   const duration = formatElapsed(fold.durationMs)
   const visible = open ? fold.body : fold.shownWhenFolded

@@ -20,6 +20,7 @@ import { QueuedTurns, type QueuedTurnsProps } from './queued-turns'
 import { ScrollToEndButton } from './scroll-to-end-button'
 import { showWorkingOf } from './show-working'
 import { EmptyTranscript, WorkingFooter } from './transcript-placeholders'
+import { TranscriptGalleryProvider, useTranscriptGallery } from './transcript-gallery'
 import { TranscriptRail } from './transcript-rail'
 import { railRowMarksOf } from './transcript-rail-model'
 import { ThreadRowView } from './thread-row'
@@ -83,7 +84,11 @@ export const Transcript = ({
   onRevealMark?: ((mark: RailPromptMark) => Promise<void>) | undefined
   onRetryWake?: (() => void) | undefined
 }) => {
-  const { rows: foldedRows, handleToggleFold } = useTurnFolds({
+  const {
+    rows: foldedRows,
+    handleToggleFold,
+    handleOpenFold,
+  } = useTurnFolds({
     rows: allRows,
     running: working,
     threadId,
@@ -138,6 +143,14 @@ export const Transcript = ({
     onScroll: handleTailScroll,
     onScrollBeginDrag: handleTailScrollBeginDrag,
     onMomentumScrollBegin: handleTailMomentumScrollBegin,
+  })
+  const gallery = useTranscriptGallery({
+    rows: allRows,
+    visibleRows: foldedRows,
+    sessionId,
+    threadId,
+    onOpenFold: handleOpenFold,
+    onCentre: rail.centreRow,
   })
   const insets = useMemo(() => {
     const padding = listBottomPaddingOf({ clearance: bottomInset, nativeBottom })
@@ -215,46 +228,48 @@ export const Transcript = ({
     ))
 
   return (
-    <View style={styles.root}>
-      <FlatList
-        ref={listRef}
-        data={rows}
-        keyExtractor={keyOf}
-        // iOS 27 scrolls this list to the top on any tap on the native bar, header buttons included.
-        // ScrollToTopGuard and a UIControl overlay both failed on the iPhone Duo; only this holds.
-        // Do not remove. https://github.com/react/react-native/issues/56061
-        scrollsToTop={false}
-        renderItem={renderRow}
-        contentInsetAdjustmentBehavior="automatic"
-        scrollToOverflowEnabled
-        style={awaitingFirstReveal && !revealed ? styles.unrevealed : undefined}
-        contentContainerStyle={insets.content}
-        scrollIndicatorInsets={insets.indicator}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={!rail.visible}
-        onScroll={rail.handleScroll}
-        onScrollToIndexFailed={rail.handleScrollToIndexFailed}
-        onScrollBeginDrag={rail.handleScrollBeginDrag}
-        onScrollEndDrag={handleScrollEndDrag}
-        onMomentumScrollBegin={rail.handleMomentumScrollBegin}
-        onMomentumScrollEnd={handleMomentumScrollEnd}
-        scrollEventThrottle={16}
-        initialNumToRender={TAIL_WINDOW_ROWS}
-        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-        onContentSizeChange={handleTailContentSizeChange}
-        onLayout={handleLayout}
-        ListHeaderComponent={header ?? undefined}
-        ListEmptyComponent={emptyView}
-        ListFooterComponent={footer}
-      />
-      <ScrollToEndButton
-        bottom={Math.max(bottomInset, nativeBottom) + space(4)}
-        onPress={handleJumpToTail}
-        visible={scrollToEndVisible}
-      />
-      <TranscriptRail {...rail.railProps} />
-    </View>
+    <TranscriptGalleryProvider value={gallery}>
+      <View style={styles.root}>
+        <FlatList
+          ref={listRef}
+          data={rows}
+          keyExtractor={keyOf}
+          // iOS 27 scrolls this list to the top on any tap on the native bar, header buttons included.
+          // ScrollToTopGuard and a UIControl overlay both failed on the iPhone Duo; only this holds.
+          // Do not remove. https://github.com/react/react-native/issues/56061
+          scrollsToTop={false}
+          renderItem={renderRow}
+          contentInsetAdjustmentBehavior="automatic"
+          scrollToOverflowEnabled
+          style={awaitingFirstReveal && !revealed ? styles.unrevealed : undefined}
+          contentContainerStyle={insets.content}
+          scrollIndicatorInsets={insets.indicator}
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={!rail.visible}
+          onScroll={rail.handleScroll}
+          onScrollToIndexFailed={rail.handleScrollToIndexFailed}
+          onScrollBeginDrag={rail.handleScrollBeginDrag}
+          onScrollEndDrag={handleScrollEndDrag}
+          onMomentumScrollBegin={rail.handleMomentumScrollBegin}
+          onMomentumScrollEnd={handleMomentumScrollEnd}
+          scrollEventThrottle={16}
+          initialNumToRender={TAIL_WINDOW_ROWS}
+          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+          onContentSizeChange={handleTailContentSizeChange}
+          onLayout={handleLayout}
+          ListHeaderComponent={header ?? undefined}
+          ListEmptyComponent={emptyView}
+          ListFooterComponent={footer}
+        />
+        <ScrollToEndButton
+          bottom={Math.max(bottomInset, nativeBottom) + space(4)}
+          onPress={handleJumpToTail}
+          visible={scrollToEndVisible}
+        />
+        <TranscriptRail {...rail.railProps} />
+      </View>
+    </TranscriptGalleryProvider>
   )
 }
 

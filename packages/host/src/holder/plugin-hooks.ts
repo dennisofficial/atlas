@@ -4,6 +4,7 @@ import { mergeHooks, type PluginPodContext } from '@dltech/atlas-plugin-sdk'
 
 import type { CloudSyncHooks } from './cloud-sync-hook'
 import { deferredListingHook } from './deferred-listing'
+import { todayHook } from './today-hook'
 import { MirrorPlanHook } from './plan-mirror'
 import {
   pluginResourcesClosedHook,
@@ -29,8 +30,11 @@ export const hostHooksOf = (args: {
   tools: Pick<ToolRegistry, 'declarations' | 'find'>
   cloudSync?: CloudSyncHooks | undefined
 }): HookChainArgs => ({
-  ...(args.cloudSync === undefined ? {} : { beforeTurn: [args.cloudSync.beforeTurn] }),
-  beforeStep: [deferredListingHook({ declarations: () => args.tools.declarations() })],
+  beforeTurn: [
+    ...(args.cloudSync === undefined ? [] : [args.cloudSync.beforeTurn]),
+    deferredListingHook({ declarations: () => args.tools.declarations() }),
+    todayHook(),
+  ],
   afterTool: [
     new MirrorPlanHook(),
     ...(args.cloudSync === undefined

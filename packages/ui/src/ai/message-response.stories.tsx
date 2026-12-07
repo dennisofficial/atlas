@@ -126,6 +126,40 @@ export const LargeDiagram: Story = {
   args: { children: LARGE_DIAGRAM },
 }
 
+const STATE_DIAGRAM = [
+  '```mermaid',
+  'stateDiagram-v2',
+  '  state "Job (technician)" as Job {',
+  '    [*] --> Scheduled: office creates',
+  '    Scheduled --> InProgress: first ticket',
+  '    Scheduled --> Cancelled: office',
+  '    InProgress --> Completed: work finished',
+  '    InProgress --> Cancelled: office',
+  '    Completed --> [*]',
+  '  }',
+  '```',
+].join('\n')
+
+export const StateDiagram: Story = {
+  args: { children: STATE_DIAGRAM },
+}
+
+const ER_DIAGRAM = [
+  '```mermaid',
+  'erDiagram',
+  '  SESSION ||--o{ THREAD : holds',
+  '  THREAD ||--o{ MESSAGE : carries',
+  '  SESSION {',
+  '    string id',
+  '    string title',
+  '  }',
+  '```',
+].join('\n')
+
+export const EntityDiagram: Story = {
+  args: { children: ER_DIAGRAM },
+}
+
 const EXTENDED = [
   'Task list:',
   '',

@@ -6,8 +6,8 @@ import {
   operatorSaid,
   replyHintOf,
 } from '../../context/envelope'
-import { contextBlock } from '../../context/render'
-import { currentContextEvents } from '../../context/supersede'
+import { pinnedContextIds, type PinnedContextSlot } from '../../context/pinned'
+import { contextRenderingsOf } from '../../context/supersede'
 import { EMessageOrigin, saidBy, type AssistantPart } from '../../events/body'
 import { callIdsIn, freshCallId } from '../../events/dedupe-call-ids'
 import type { Event, EventOfType, EventRef } from '../../events/envelope'
@@ -31,7 +31,8 @@ import { agentReportedContent } from './agent-reported-content'
 import { rotationPendingBlock } from './rotation-pending-block'
 import { nudgeBlock } from './nudge-block'
 import { mcpSignInGrantedBlock } from './mcp-sign-in-granted-block'
-import { operatorStopBlock, spokenPartsOf } from './operator-stop-block'
+import { isSpokenPart, operatorStopBlock } from './operator-stop-block'
+import { keptPartCountsOf, placeToolCall, type KeptPartCounts } from './assistant-layout'
 import { podOomBlock } from './pod-oom-block'
 import { podResizedBlock } from './pod-resized-block'
 import { prEventBlock } from './pr-event-block'
@@ -41,6 +42,7 @@ import { sessionArchivedBlock } from './session-archived-block'
 import { serviceEndedBlock } from './service-ended-block'
 import { subscriptionBlock, type SubscriptionLabels } from './subscription-block'
 import { attachedFilesBlock, SENDER_ATTACHED } from './attached-files-block'
+import { contextLoadedBlock } from './context-loaded-block'
 import type { UploadPlacement } from '../../uploads/placement'
 import { endingsToldByKill } from './shell-kill-coverage'
 
@@ -49,7 +51,7 @@ type OpenMessage =
   | { role: 'assistant'; content: (AssistantPart | ToolCallPart)[] }
   | { role: 'tool'; content: ToolResultPart[] }
 
-type Group = { message: OpenMessage; origin: EventRef }
+type Group = { message: OpenMessage; origin: EventRef; keptCounts?: KeptPartCounts }
 
 const originOf = (event: Event): EventRef => ({ eventId: event.id, seq: event.seq })
 
@@ -126,7 +128,12 @@ function appendCall({
   const part = toolCallPart(event, callId)
 
   if (open !== undefined && open.message.role === 'assistant') {
-    open.message.content.push(part)
+    placeToolCall({
+      content: open.message.content,
+      call: part,
+      precedingParts: event.precedingParts,
+      keptCounts: open.keptCounts,
+    })
     return open
   }
 
@@ -149,7 +156,7 @@ function saidContent({
   delivery: DeliveryContext
 }): UserContentPart[] {
   const attachments = attachmentsOf(event)
-  const { shown, named } = attachmentPartsOf({ attachments, delivery })
+  const { shown, named, shownFiles } = attachmentPartsOf({ attachments, delivery })
   const uploads = uploadsOf(attachments)
   const mediaFiles = mediaFilesOf(attachments)
 
@@ -174,6 +181,7 @@ function saidContent({
               uploads,
               mediaFiles,
               placements,
+              shownFiles,
               intro: fromOperator ? undefined : SENDER_ATTACHED,
             }),
           },
@@ -197,17 +205,19 @@ function walkEvents({
   events,
   placements,
   delivery,
+  pinned,
 }: {
   events: readonly Event[]
   placements: ReadonlyMap<string, UploadPlacement> | undefined
   delivery: DeliveryContext
+  pinned: ReadonlySet<string>
 }): Walk {
   const groups: Group[] = []
   const settlements = new Map<string, SettledCall>()
   const claimedCallIds = new Set<string>()
   const unavailableCallIds = new Set<string>(callIdsIn(events))
   const openCallIds = new Map<string, string[]>()
-  const current = new Set(currentContextEvents(events).map((event) => event.id))
+  const contextRenderings = contextRenderingsOf(events)
   const nudging = liveNudgeIds(events)
   const toldByKill = endingsToldByKill(events)
   const shellContexts = shellEventContextsOf(events)
@@ -225,9 +235,11 @@ function walkEvents({
         continue
       }
       const stopped = event.stopped === true
+      const keeps = stopped ? isSpokenPart : () => true
       openAssistant = {
-        message: { role: 'assistant', content: stopped ? spokenPartsOf(event) : [...event.parts] },
+        message: { role: 'assistant', content: event.parts.filter(keeps) },
         origin: originOf(event),
+        keptCounts: keptPartCountsOf({ parts: event.parts, keeps }),
       }
       groups.push(openAssistant)
       if (stopped) {
@@ -263,19 +275,13 @@ function walkEvents({
     }
 
     if (event.type === 'context-loaded') {
-      if (!current.has(event.id)) continue
-      if (event.content.trim() === '') continue
+      if (pinned.has(event.id)) continue
+      const rendering = contextRenderings.get(event.id)
+      if (rendering === undefined) continue
 
+      const text = contextLoadedBlock({ event, rendering })
       groups.push({
-        message: {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: contextBlock({ slot: event.slot, key: event.key, content: event.content }),
-            },
-          ],
-        },
+        message: { role: 'user', content: [{ type: 'text', text }] },
         origin: originOf(event),
       })
       continue
@@ -508,12 +514,17 @@ function messagesForGroup({
   return [self, { message: { role: 'tool', content }, origin }]
 }
 
-export function messagesFromEvents(): Rule {
+export function messagesFromEvents({
+  pins = [],
+}: {
+  pins?: readonly PinnedContextSlot[]
+} = {}): Rule {
   return defineRule({
     name: 'messagesFromEvents',
     apply: (input, ctx) => {
       const { groups, settlements } = walkEvents({
         events: ctx.events,
+        pinned: pinnedContextIds({ events: ctx.events, pins }),
         placements: ctx.uploads,
         delivery: {
           capabilities: ctx.imageCapabilities,

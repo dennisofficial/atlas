@@ -6,6 +6,7 @@ import type { GithubService } from '@dltech/atlas-github'
 import type { ProjectSave } from '@dltech/atlas-wire'
 import { ERepoTracking } from '@dltech/atlas-wire'
 import { ProjectsService } from './projects.service'
+import { fakeProjectPhotos } from './project-photos.fixture'
 
 const USER_A = 'user-a'
 const USER_B = 'user-b'
@@ -34,7 +35,7 @@ describe('ProjectsService', () => {
     for (const id of [USER_A, USER_B, USER_C]) await seedUser({ db: database().db, id })
     tokens = { [USER_A]: 'gho_user-a' }
     const github = { findToken: vi.fn(async (args: { userId: string }) => tokens[args.userId]) }
-    service = new ProjectsService(github as unknown as GithubService)
+    service = new ProjectsService(github as unknown as GithubService, fakeProjectPhotos())
   })
 
   it('creates, reads, lists, replaces and removes a project', async () => {
@@ -86,7 +87,7 @@ describe('ProjectsService', () => {
     ])
   })
 
-  it('lists oldest-created first, ignoring edits, and only the caller’s own projects', async () => {
+  it('lists newest-created first, ignoring edits, and only the caller’s own projects', async () => {
     const first = await service.create({ userId: USER_A, input: input({ name: 'first' }) })
     await tick()
     const second = await service.create({
@@ -101,7 +102,7 @@ describe('ProjectsService', () => {
       input: input({ name: 'first-renamed' }),
     })
 
-    expect((await service.list({ userId: USER_A })).map((p) => p.id)).toEqual([first.id, second.id])
+    expect((await service.list({ userId: USER_A })).map((p) => p.id)).toEqual([second.id, first.id])
   })
 
   it("answers 404 for another user's project on read, replace, remove and workspace", async () => {

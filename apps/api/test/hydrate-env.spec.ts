@@ -17,11 +17,11 @@ beforeAll(() => {
   const childEnv = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith('DOTENV_')),
   )
-  execFileSync(DOTENVX, ['set', 'HYDRATION_PROBE', 'hydrated-value', '-f', '.env.production.enc'], {
-    cwd: fixtureDir,
-    stdio: 'pipe',
-    env: childEnv,
-  })
+  execFileSync(
+    DOTENVX,
+    ['set', 'HYDRATION_PROBE', 'hydrated-value', '-f', '.env.production.enc', '--no-armor'],
+    { cwd: fixtureDir, stdio: 'pipe', env: childEnv },
+  )
   const keys = readFileSync(join(fixtureDir, '.env.keys'), 'utf8')
   const match = /DOTENV_PRIVATE_KEY[A-Z_]*="?([0-9a-f]{64})"?/.exec(keys)
   if (match === null) throw new Error('no private key in generated .env.keys')

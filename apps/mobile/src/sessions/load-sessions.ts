@@ -15,7 +15,12 @@ export const loadSessions = async (args: { api: ApiClient }): Promise<LoadedSess
     listSessions({ api: args.api }),
   ])
   return {
-    projects: projects.map(({ id, name, createdAt }) => ({ id, name, createdAt })),
+    projects: projects.map(({ id, name, createdAt, photoUrl }) => ({
+      id,
+      name,
+      createdAt,
+      photoUrl: photoUrl ?? null,
+    })),
     sessions,
   }
 }

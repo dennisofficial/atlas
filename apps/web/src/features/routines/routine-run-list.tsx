@@ -1,18 +1,10 @@
 import Link from 'next/link'
 
+import { dateAt, ROUTINE_RUN_OUTCOME_WORD } from '@dltech/atlas-client/routines'
 import type { RoutineRunRow } from '@dltech/atlas-protocol'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
-import { dateAt } from './routine-format'
-
 type Outcome = RoutineRunRow['outcome']
-
-const OUTCOME_WORD: Record<Outcome, string> = {
-  started: 'started',
-  'skipped-busy': 'skipped, busy',
-  skipped: 'skipped',
-  failed: 'failed',
-}
 
 const OUTCOME_TONE: Record<Outcome, string> = {
   started: 'text-clay-600 dark:text-clay-400',
@@ -28,7 +20,7 @@ export function RoutineRunRow({ run, timeZone }: { run: RoutineRunRow; timeZone:
       className="flex min-w-0 items-baseline gap-3 border-b border-border/60 py-2 last:border-b-0"
     >
       <span className={cn('w-28 shrink-0 text-xs', OUTCOME_TONE[run.outcome])}>
-        {OUTCOME_WORD[run.outcome]}
+        {ROUTINE_RUN_OUTCOME_WORD[run.outcome]}
       </span>
       <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
         {dateAt({ iso: run.at, timeZone })}

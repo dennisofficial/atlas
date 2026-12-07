@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
 import { EExecutionLocation } from '@dltech/atlas-core'
-import { ECloudSandboxState } from '../thread-badges'
 
 import {
   failedToList,
@@ -9,42 +8,13 @@ import {
   matchingThreads,
   moveSelection,
   selectedThread,
+  shownGroups,
   threadAge,
   threadRows,
-  visibleChips,
-  withChips,
-  withSandboxStates,
   withThreads,
-  type ThreadListing,
   type ThreadsState,
 } from '../threads-model'
-
-const AT = '2026-08-25T12:00:00.000Z'
-
-const NOW = new Date(AT).getTime()
-
-const listing = (args: { id: string; title?: string; minutesAgo?: number }): ThreadListing => ({
-  id: args.id,
-  updatedAt: new Date(NOW - (args.minutesAgo ?? 0) * 60_000).toISOString(),
-  ...(args.title === undefined ? {} : { title: args.title }),
-})
-
-const SPAWNED = { spawnedBy: 'thread-a', type: 'explore' }
-
-const THREE: readonly ThreadListing[] = [
-  listing({ id: 'thread-a', title: 'the auth overlay', minutesAgo: 2 }),
-  listing({ id: 'thread-b', minutesAgo: 90 }),
-  listing({ id: 'thread-c', title: 'shell teardown', minutesAgo: 4000 }),
-]
-
-const opened = (args: { threads?: readonly ThreadListing[]; active?: string } = {}): ThreadsState =>
-  withThreads({
-    state: loadingThreads({ now: NOW }),
-    rows: threadRows({
-      threads: args.threads ?? THREE,
-      activeThreadId: args.active ?? 'thread-b',
-    }),
-  })
+import { listing, NOW, opened, SPAWNED, THREE } from './threads-model-fixtures'
 
 describe('the rows a listing becomes', () => {
   it('shows a titled thread by its title and an untitled one by its id', () => {
@@ -124,91 +94,6 @@ describe('the rows a listing becomes', () => {
   })
 })
 
-describe('the sandbox states that land after the rows', () => {
-  it('attaches a state to the thread it belongs to', () => {
-    const state = withSandboxStates({
-      state: opened(),
-      states: new Map([['thread-b', ECloudSandboxState.Parked]]),
-    })
-
-    expect(state.rows.find((row) => row.threadId === 'thread-b')?.sandbox).toBe(
-      ECloudSandboxState.Parked,
-    )
-    expect(state.rows.find((row) => row.threadId === 'thread-a')?.sandbox).toBeUndefined()
-  })
-
-  it('leaves the selection where it was, because no row came or went', () => {
-    const moved = moveSelection({ state: opened(), delta: 1 })
-    const stated = withSandboxStates({
-      state: moved,
-      states: new Map([['thread-a', ECloudSandboxState.Running]]),
-    })
-
-    expect(selectedThread(stated)?.threadId).toBe('thread-c')
-  })
-
-  it('does nothing when no sandbox answered', () => {
-    const state = opened()
-
-    expect(withSandboxStates({ state, states: new Map() })).toBe(state)
-  })
-})
-
-describe('the pull request chips that land after the rows', () => {
-  const CHIP = { label: '#401', ground: '#000', ink: '#fff' }
-
-  it('attaches chips to the thread they belong to', () => {
-    const state = withChips({ state: opened(), chips: new Map([['thread-b', [CHIP]]]) })
-
-    expect(state.rows.find((row) => row.threadId === 'thread-b')?.chips).toEqual([CHIP])
-    expect(state.rows.find((row) => row.threadId === 'thread-a')?.chips).toBeUndefined()
-  })
-
-  it('leaves the selection where it was, because no row came or went', () => {
-    const moved = moveSelection({ state: opened(), delta: 1 })
-    const chipped = withChips({ state: moved, chips: new Map([['thread-a', [CHIP]]]) })
-
-    expect(selectedThread(chipped)?.threadId).toBe('thread-c')
-  })
-
-  it('does nothing when no badge answered', () => {
-    const state = opened()
-
-    expect(withChips({ state, chips: new Map() })).toBe(state)
-  })
-})
-
-describe('how many chips a row can hold', () => {
-  const chips = (count: number) =>
-    Array.from({ length: count }, (_, index) => ({
-      label: `#${401 + index}`,
-      ground: '#000',
-      ink: '#fff',
-    }))
-
-  it('shows them all when they fit', () => {
-    const { shown, overflow } = visibleChips({ chips: chips(3), cells: 30 })
-
-    expect(shown.map((chip) => chip.label)).toEqual(['#401', '#402', '#403'])
-    expect(overflow).toBe(0)
-  })
-
-  it('counts what the width denied rather than clipping mid-chip', () => {
-    // Each chip is its label plus a cell of padding either side: '#401' is 6, gaps are 2.
-    const { shown, overflow } = visibleChips({ chips: chips(3), cells: 16 })
-
-    expect(shown.map((chip) => chip.label)).toEqual(['#401'])
-    expect(overflow).toBe(2)
-  })
-
-  it('shows only the counter when even one chip would not fit beside it', () => {
-    const { shown, overflow } = visibleChips({ chips: chips(4), cells: 6 })
-
-    expect(shown).toEqual([])
-    expect(overflow).toBe(4)
-  })
-})
-
 describe('opening the picker', () => {
   it('starts on the thread already open, so enter changes nothing', () => {
     expect(selectedThread(opened())?.threadId).toBe('thread-b')
@@ -272,6 +157,31 @@ describe('the filter the query applies', () => {
 
   it('ignores case', () => {
     expect(matchingThreads({ ...opened(), query: 'AUTH' }).length).toBe(1)
+  })
+
+  it('searches the flat list and hides the group headers while a query is active', () => {
+    const grouped = opened()
+    const state: ThreadsState = {
+      ...grouped,
+      rows: [...grouped.rows].reverse(),
+      flatRows: grouped.rows,
+      groups: [{ key: 'p', label: 'P', unreadCount: 0, rowCount: 3, firstThreadId: 'thread-c' }],
+    }
+
+    expect(matchingThreads(state).map((row) => row.threadId)).toEqual([
+      'thread-c',
+      'thread-b',
+      'thread-a',
+    ])
+    expect(shownGroups(state).map((group) => group.key)).toEqual(['p'])
+
+    const asked = { ...state, query: 'thread' }
+    expect(matchingThreads(asked).map((row) => row.threadId)).toEqual([
+      'thread-a',
+      'thread-b',
+      'thread-c',
+    ])
+    expect(shownGroups(asked)).toEqual([])
   })
 })
 

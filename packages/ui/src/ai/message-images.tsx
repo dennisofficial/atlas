@@ -1,6 +1,7 @@
 'use client'
 
 import { FileTextIcon } from 'lucide-react'
+import { createContext, useContext } from 'react'
 
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '#components/dialog'
 
@@ -27,13 +28,38 @@ const IMAGE_SIZE_CLASS: Record<EMessageImageSize, string> = {
   [EMessageImageSize.Preview]: 'h-auto max-h-80 w-auto max-w-full object-contain',
 }
 
+export type MessageImageOpen = (image: MessageImage) => void
+
+const MessageImageOpenContext = createContext<MessageImageOpen | null>(null)
+
+export const MessageImageOpenProvider = MessageImageOpenContext.Provider
+
+const THUMB_BUTTON_CLASS =
+  'w-fit overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10 transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring'
+
 export function MessageImageThumb({
   image,
   size = EMessageImageSize.Thumb,
+  onOpen,
 }: {
   image: MessageImage
   size?: EMessageImageSize
+  onOpen?: MessageImageOpen | undefined
 }) {
+  const contextOpen = useContext(MessageImageOpenContext)
+  const open = onOpen ?? contextOpen
+  if (open !== null)
+    return (
+      <button
+        type="button"
+        aria-label={`Open ${image.alt}`}
+        data-gallery-image={image.id}
+        onClick={() => open(image)}
+        className={THUMB_BUTTON_CLASS}
+      >
+        <img src={image.src} alt={image.alt} className={IMAGE_SIZE_CLASS[size]} />
+      </button>
+    )
   return (
     <Dialog>
       <DialogTrigger
@@ -41,7 +67,8 @@ export function MessageImageThumb({
           <button
             type="button"
             aria-label={`Open ${image.alt}`}
-            className="w-fit overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10 transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring"
+            data-gallery-image={image.id}
+            className={THUMB_BUTTON_CLASS}
           />
         }
       >

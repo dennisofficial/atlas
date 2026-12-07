@@ -195,6 +195,12 @@ describe('withoutRepeatedContext', () => {
     expect(repeated({ events, drafts: [tombstone] })).toEqual([tombstone])
   })
 
+  it('drops a tombstone for a key the log never loaded', () => {
+    const tombstone = loaded({ slot: EContextSlot.McpInstructions, key: 'acme', content: '' })
+
+    expect(repeated({ events: log([]), drafts: [tombstone] })).toEqual([])
+  })
+
   it('drops a tombstone for a key that is already empty', () => {
     const events = log([loaded({ slot: EContextSlot.McpInstructions, key: 'acme', content: '' })])
 

@@ -14,6 +14,7 @@ import { GithubService } from '@dltech/atlas-github'
 import { EConfigLayer, type SkillLayers } from '@dltech/atlas-wire'
 import { GroupsService } from '../project-groups/project-groups.service'
 import { ProjectsService } from '../projects/projects.service'
+import { projectPhotosProvider } from '../projects/project-photos.fixture'
 import { SkillUsageService } from './skill-usage.service'
 import { SkillsRouter } from './skills.router'
 import { SkillsService } from './skills.service'
@@ -109,6 +110,7 @@ describe('SkillsRouter', () => {
         SkillsService,
         SkillUsageService,
         ProjectsService,
+        projectPhotosProvider(),
         GroupsService,
         { provide: GithubService, useValue: { findToken: async () => undefined } },
       ],

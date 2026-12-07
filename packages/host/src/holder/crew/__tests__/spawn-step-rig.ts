@@ -45,7 +45,7 @@ const timers: HostTimers = {
 
 const childModelOf = (): ModelPort => new ScriptedModel([{ text: CHILD_TEXT }])
 
-const runtimeOf = (model: ModelPort): SessionRuntime =>
+export const runtimeOf = (model: ModelPort): SessionRuntime =>
   ({
     model,
     modelOf: () => model,
@@ -136,10 +136,11 @@ export const roomOf = (args: {
   plane: ControlPlane
   parent: ParentRecord
   epoch: number
+  runtime?: SessionRuntime | undefined
 }): CrewRoom =>
   new CrewRoom({
     deps: depsOf(args.plane),
-    runtime: runtimeOf(childModelOf()),
+    runtime: args.runtime ?? runtimeOf(childModelOf()),
     parentRecord: args.parent.record,
     parentThreadId: PARENT,
     epoch: args.epoch,

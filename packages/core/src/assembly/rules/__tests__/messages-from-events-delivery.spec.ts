@@ -64,6 +64,27 @@ const contentOf = ({
     mediaUrls,
   }).messages[0]?.message.content
 
+const filesBlockOf = ({
+  attachment,
+  imageCapabilities,
+}: {
+  attachment: Attachment
+  imageCapabilities: ImageCapabilities
+}): string | undefined => {
+  const content = messagesFromEvents()(empty, {
+    ...contextFor({
+      events: log([{ type: 'user-said', text: 'look', attachments: [attachment] }]),
+    }),
+    imageCapabilities,
+    uploads: new Map([
+      [UPLOAD_ID, READY_AT],
+      [HASH, READY_AT],
+    ]),
+  }).messages[0]?.message.content
+  const block = content?.[1]
+  return block?.type === 'text' ? block.text : undefined
+}
+
 const shown = { mediaType: 'image/png', width: 4, height: 3 }
 
 describe('delivering one picture per the model that reads it', () => {
@@ -143,6 +164,35 @@ describe('delivering one picture per the model that reads it', () => {
       type: 'media',
       media: { hash: HASH },
     })
+  })
+
+  it('tells a model that was shown a picture that its file needs no read', () => {
+    const block = filesBlockOf({ attachment: upload, imageCapabilities: inlineModel })
+
+    expect(block).toContain(
+      '- /atlas/home/uploads/shot.png (8 B, image/png), shown in this message, so there is no need to read it',
+    )
+  })
+
+  it('marks a stored picture the host delivers as shown', () => {
+    expect(filesBlockOf({ attachment: media, imageCapabilities: inlineModel })).toContain(
+      'shown in this message',
+    )
+  })
+
+  it('leaves the path plain for a model that takes no pictures', () => {
+    const block = filesBlockOf({ attachment: upload, imageCapabilities: blindModel })
+
+    expect(block).toContain('- /atlas/home/uploads/shot.png (8 B, image/png)')
+    expect(block).not.toContain('shown in this message')
+  })
+
+  it('leaves the path plain for a file that is not a picture', () => {
+    const pdf: Attachment = { ...upload, name: 'spec.pdf', mediaType: 'application/pdf' }
+
+    expect(filesBlockOf({ attachment: pdf, imageCapabilities: inlineModel })).not.toContain(
+      'shown in this message',
+    )
   })
 
   it('keeps today’s inline behaviour when no capabilities are given', () => {

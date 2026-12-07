@@ -15,7 +15,6 @@ import { AdvisorFragment } from './prompt-fragments/advisor'
 import { DelegationFragment } from './prompt-fragments/agents'
 import { EnvelopeContractFragment } from './prompt-fragments/envelope-contract'
 import { ContextFolderFragment } from './prompt-fragments/context-folder'
-import { TodayFragment } from './prompt-fragments/environment'
 import { AnswerInTextFragment } from './prompt-fragments/models'
 import { CiteFileAndLineFragment, OutputShapeFragment } from './prompt-fragments/output'
 import { TaskListFragment } from './prompt-fragments/plan'
@@ -42,7 +41,6 @@ const registryOf = (extraFragments: readonly PromptFragment[]): PromptFragmentRe
     new WorkLoopFragment(),
     new EndTurnMessageFragment(),
     new TaskListFragment(),
-    new TodayFragment(),
     new ContextFolderFragment(),
     new PreferDedicatedToolsFragment(),
     new AdvisorFragment(),

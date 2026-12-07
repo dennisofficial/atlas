@@ -17,9 +17,12 @@ import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
+  canCheckInBackground,
   EUpdateCardAction,
   EUpdateCardKind,
+  isReturnToForeground,
   type UpdateCardModel,
+  type UpdateOffer,
   updateCardFrameOf,
   updateCardOf,
 } from './update-card-state'
@@ -107,17 +110,25 @@ export const UpdateCardView = ({
 
 const LiveUpdateCard = () => {
   const insets = useSafeAreaInsets()
-  const { isUpdateAvailable, isUpdatePending, isChecking, isDownloading } = Updates.useUpdates()
-  const [dismissed, setDismissed] = useState(false)
+  const {
+    availableUpdate,
+    downloadedUpdate,
+    isUpdateAvailable,
+    isUpdatePending,
+    isChecking,
+    isDownloading,
+  } = Updates.useUpdates()
+  const [dismissed, setDismissed] = useState<UpdateOffer | null>(null)
   const [downloaded, setDownloaded] = useState(false)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const lastCheckedAt = useRef(0)
-  const busy = isChecking || isUpdatePending || isDownloading || downloaded
+  const appState = useRef(AppState.currentState)
+  const canCheck = canCheckInBackground({ isChecking, isDownloading })
+  const updateId = (downloadedUpdate ?? availableUpdate)?.updateId ?? undefined
 
   useEffect(() => {
     if (!isUpdatePending) return
-    setDismissed(false)
     setError(null)
   }, [isUpdatePending])
 
@@ -132,14 +143,18 @@ const LiveUpdateCard = () => {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && !busy) checkInBackground()
+      const previous = appState.current
+      appState.current = state
+      if (isReturnToForeground({ previous, next: state })) setDismissed(null)
+      if (state === 'active' && canCheck) checkInBackground()
     })
     return () => subscription.remove()
-  }, [busy, checkInBackground])
+  }, [canCheck, checkInBackground])
 
   const model = updateCardOf({
     enabled: updatesEnabled,
     dismissed,
+    updateId,
     isUpdateAvailable,
     isUpdatePending: isUpdatePending || downloaded,
     isDownloading,
@@ -175,7 +190,7 @@ const LiveUpdateCard = () => {
       working={working}
       error={error}
       onAction={handleAction}
-      onDismiss={() => setDismissed(true)}
+      onDismiss={() => setDismissed({ kind: model.kind, updateId })}
     />
   )
 }

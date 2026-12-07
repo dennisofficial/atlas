@@ -188,4 +188,15 @@ describe('UpdateCard', () => {
     expect(document.body.textContent).toBe('')
     await unmount()
   })
+
+  it('shows the card again when the window comes back into focus after a dismiss', async () => {
+    asDesktop()
+    body = { state: 'ready', version: '1.2.3' }
+    const unmount = await mount(<UpdateCard />)
+    await act(async () => button('Dismiss')?.click())
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    await act(async () => undefined)
+    expect(document.body.textContent).toContain('App update ready')
+    await unmount()
+  })
 })

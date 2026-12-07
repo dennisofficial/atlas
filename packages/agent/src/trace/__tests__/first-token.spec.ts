@@ -2,10 +2,9 @@ import { describe, expect, it } from 'bun:test'
 
 import { EFinishReason, type Chunk, type ModelStepResult } from '@dltech/atlas-core'
 import type { SpanFields, SpanHandle } from '@dltech/atlas-observability'
-import { RecordingTracer } from '@dltech/atlas-observability/testing'
 
 import { FirstTokenClock } from '../first-token'
-import { TracedModel } from '../traced-model'
+import { FirstTokenModel } from '../first-token-model'
 
 const TEXT_CHUNK: Chunk = { type: 'text-delta', id: 't', text: 'a' }
 
@@ -23,11 +22,10 @@ const handleOf = (): { handle: SpanHandle; sets: SpanFields[] } => {
 const modelOf = (args: {
   firstToken: FirstTokenClock
   steps: ((onChunk?: (chunk: Chunk) => void) => void)[]
-}): TracedModel => {
+}): FirstTokenModel => {
   let calls = 0
-  return new TracedModel({
-    trace: new RecordingTracer(),
-    firstToken: args.firstToken,
+  return new FirstTokenModel({
+    clock: args.firstToken,
     inner: {
       identity: { id: 'p', modelId: 'm' },
       step: async ({ onChunk }) => {
@@ -40,7 +38,7 @@ const modelOf = (args: {
   })
 }
 
-const stepOf = (model: TracedModel): Promise<ModelStepResult> =>
+const stepOf = (model: FirstTokenModel): Promise<ModelStepResult> =>
   model.step({
     assembled: { system: [], messages: [] },
     tools: [],

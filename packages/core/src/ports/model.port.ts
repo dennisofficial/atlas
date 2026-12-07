@@ -7,8 +7,14 @@ import type { ProviderIdentity } from '../provider'
 import type { ModelCost } from '../models/card'
 import type { Chunk, EFinishReason, ModelUsage } from '../stream/chunk'
 import type { ToolDeclaration } from '../tools/tool'
+import type { ModelCallTag } from './model-call'
 
-export type ModelToolCall = { callId: CallId; name: string; input: unknown }
+export type ModelToolCall = {
+  callId: CallId
+  name: string
+  input: unknown
+  precedingParts?: number | undefined
+}
 
 export enum EToolChoice {
   Auto = 'auto',
@@ -74,5 +80,7 @@ export abstract class ModelPort {
     signal: AbortSignal
     onChunk?: ChunkFilter
     toolChoice?: EToolChoice | undefined
+    call?: ModelCallTag | undefined
+    onUsage?: ((usage: ModelUsage) => void) | undefined
   }): Promise<ModelStepResult>
 }

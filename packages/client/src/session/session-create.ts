@@ -14,10 +14,13 @@ export const sessionCreateInputOf = (args: {
   firstMessage: args.firstMessage,
 })
 
+export const NO_PROJECT_PRESELECTION = 'none'
+
 export const initialProjectIdOf = (args: {
   projects: readonly { id: string }[]
   preselected: string | null | undefined
 }): string | null => {
+  if (args.preselected === NO_PROJECT_PRESELECTION) return null
   const preselected = args.projects.find((project) => project.id === args.preselected)
   return preselected?.id ?? args.projects[0]?.id ?? null
 }

@@ -132,6 +132,7 @@ export type McpOpen = {
   serverInfo: PodMcpServerInfo | undefined
   reason: string | undefined
   retry: boolean
+  transient: boolean
 }
 
 export const connectOf = async (args: {
@@ -154,6 +155,7 @@ export const connectOf = async (args: {
       serverInfo: undefined,
       reason: opened.blocked,
       retry: true,
+      transient: true,
     }
   }
   const client = opened.client
@@ -166,6 +168,7 @@ export const connectOf = async (args: {
       serverInfo: undefined,
       reason: 'the server has no transport',
       retry: false,
+      transient: false,
     }
   }
   try {
@@ -182,15 +185,17 @@ export const connectOf = async (args: {
       serverInfo: connection.serverInfo,
       reason: undefined,
       retry: false,
+      transient: false,
     }
   } catch (error) {
     await client.close().catch(() => undefined)
+    const signedOut = error instanceof McpUnauthorizedError
     return {
       client,
       status:
         error instanceof MacOfflineError
           ? EMcpServerStatus.Unavailable
-          : error instanceof McpUnauthorizedError
+          : signedOut
             ? EMcpServerStatus.NeedsAuth
             : EMcpServerStatus.Failed,
       tools: [],
@@ -198,6 +203,7 @@ export const connectOf = async (args: {
       serverInfo: undefined,
       reason: reasonOf(error),
       retry: false,
+      transient: !signedOut,
     }
   }
 }
@@ -251,6 +257,10 @@ export class McpClients {
     if (opened.retry)
       throw new McpUnavailableError(
         opened.reason ?? `the '${entry.name}' MCP server is unavailable for now`,
+      )
+    if (opened.transient)
+      throw new McpUnavailableError(
+        `the '${entry.name}' MCP server is unreachable right now, so the call did not run: ${opened.reason ?? 'no reason given'}. Retry shortly`,
       )
     if (opened.client === null || opened.status !== EMcpServerStatus.Connected) {
       throw new McpTransportError(

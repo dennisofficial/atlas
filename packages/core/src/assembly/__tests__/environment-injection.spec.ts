@@ -90,15 +90,20 @@ describe('environment injection at the default pipeline', () => {
     }
   })
 
-  it('lets only the project-directory note name the execution location, anchored to the last logged event', () => {
+  it('names the execution location only in project-directory notes, the newest anchored to the last logged event', () => {
     const { events, assembled } = assembleThrough(HISTORY.length)
     const mentions = assembled.messages.filter((entry) =>
       textsOfEntry(entry.message).includes('Execution location'),
     )
 
-    expect(mentions).toHaveLength(1)
-    expect(mentions[0]?.origin.eventId).toBe(events.at(-1)?.id)
-    expect(textsOfEntry(mentions[0]!.message)).toContain('Project directory')
+    expect(mentions.map((entry) => textsOfEntry(entry.message))).toEqual([
+      expect.stringContaining('a Docker sandbox'),
+      expect.stringContaining('a cloud sandbox'),
+    ])
+    expect(mentions.at(-1)?.origin.eventId).toBe(events.at(-1)?.id)
+    for (const mention of mentions) {
+      expect(textsOfEntry(mention.message)).toContain('Project directory')
+    }
   })
 
   it('moves only the project-directory note as the log grows across repeated assemblies', () => {

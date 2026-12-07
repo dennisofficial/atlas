@@ -81,6 +81,56 @@ describe('compactedHistory', () => {
     expect(prompt[2]).toEqual({ role: 'user', text: operatorSaidAs('now the lexer') })
   })
 
+  it('carries only the latest version of a context block the compacted range replaced', () => {
+    const events = eventsFrom([
+      loaded('plan', 'additional-context', 'old plan'),
+      replied('working'),
+      loaded('plan', 'additional-context', 'new plan'),
+      said('build the parser'),
+      compactedRange({ fromSeq: 1, throughSeq: 4, summary: 'A parser was written.' }),
+      said('now the lexer'),
+    ])
+
+    const text = promptOf(events)
+      .map((entry) => entry.text)
+      .join('\n')
+
+    expect(text).not.toContain('old plan')
+    expect(text).toContain('new plan')
+  })
+
+  it('keeps a block the compaction carried even after a later version arrives', () => {
+    const events = eventsFrom([
+      loaded('plan', 'additional-context', 'old plan'),
+      said('build the parser'),
+      compactedRange({ fromSeq: 1, throughSeq: 2, summary: 'A parser was written.' }),
+      replied('working'),
+      loaded('plan', 'additional-context', 'new plan'),
+    ])
+
+    const text = promptOf(events)
+      .map((entry) => entry.text)
+      .join('\n')
+
+    expect(text.indexOf('old plan')).toBeGreaterThanOrEqual(0)
+    expect(text.indexOf('new plan')).toBeGreaterThan(text.indexOf('old plan'))
+  })
+
+  it('carries nothing for a block retired inside the compacted range', () => {
+    const events = eventsFrom([
+      loaded('plan', 'additional-context', 'old plan'),
+      replied('working'),
+      loaded('plan', 'additional-context', ''),
+      compactedRange({ fromSeq: 1, throughSeq: 3, summary: 'A parser was written.' }),
+      said('now the lexer'),
+    ])
+
+    const prompt = promptOf(events)
+
+    expect(prompt.map((entry) => entry.text).join('\n')).not.toContain('plan')
+    expect(prompt).toHaveLength(2)
+  })
+
   it('renders a prefix and a suffix summary each at its own position', () => {
     const events = eventsFrom([
       said('one'),

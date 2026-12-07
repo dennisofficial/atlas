@@ -34,6 +34,8 @@ const partition: ISessionPartition = {
       key: 'atlas',
       name: 'atlas',
       projectId: 'atlas',
+      photoUrl: null,
+      unread: 0,
       sessions: [
         entryOf({
           id: 'main',
@@ -43,7 +45,14 @@ const partition: ISessionPartition = {
     },
   ],
   archived: [
-    { key: 'atlas', name: 'atlas', projectId: 'atlas', sessions: [entryOf({ id: 'old' })] },
+    {
+      key: 'atlas',
+      name: 'atlas',
+      projectId: 'atlas',
+      photoUrl: null,
+      unread: 0,
+      sessions: [entryOf({ id: 'old' })],
+    },
   ],
 }
 

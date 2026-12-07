@@ -13,6 +13,7 @@ Connects a session to the MCP servers that the operator configures in Atlas Clou
 - The events `mcp-server-changed`, `mcp-server-removed`, `mcp-sign-in-started` and `mcp-sign-in-resolved`.
 - The MCP instructions in the context slot `McpInstructions`.
 - A handoff that is invisible: a token the API could not fetch keeps the last recorded row and tools, marked `retry: true`, instead of showing `needs-auth`.
+- An outage that leaves the tools declared: a reload of a connected server that times out, answers 5xx or cannot be reached keeps the last recorded row and tools with the same `configHash`, marked `retry: true`. The declarations sent to the model stay byte-identical, and a call during the outage answers that the server is unreachable and to retry. Only a real sign-out, a config change or a removal drops the tools.
 - A live `http` connection that answers 401: the client asks `PodMcpControl` for a current token once, retries the request once, and reports a sign-in only when that second attempt also fails.
 - A refused sign-in that stays visible: the API keeps the provider's reason on the server row, so the row reads `failed` with that reason, and a new attempt clears it.
 

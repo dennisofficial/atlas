@@ -6,6 +6,7 @@ import {
   type PeerTreeNode,
   peerBucketOf,
   sessionDisplayOf,
+  unreadCountsByProject,
 } from '@dltech/atlas-client/stream'
 import type { SessionSummary } from '@dltech/atlas-protocol'
 
@@ -27,6 +28,7 @@ export interface IProjectSummary {
   id: string
   name: string
   createdAt: string
+  photoUrl: string | null
 }
 
 export interface ISessionEntry {
@@ -50,6 +52,8 @@ export interface IProjectGroup {
   key: string
   name: string
   projectId: string | null
+  photoUrl: string | null
+  unread: number
   sessions: ISessionEntry[]
 }
 
@@ -106,6 +110,28 @@ export const sessionWorkOf = (
   return { kind: EWorkKind.Branch, branch: summary.primaryBranch ?? null }
 }
 
+const isSummaryUnread = (summary: SessionSummary): boolean =>
+  isSessionUnreadOf({
+    display: sessionDisplayOf({ state: summary.status?.state, power: summary.power }),
+    lastAssistantSeq: summary.lastAssistantSeq ?? 0,
+    readSeq: summary.readSeq ?? null,
+  })
+
+const treeRowsOf = (node: PeerTreeNode<SessionSummary>): SessionSummary[] => {
+  const { children, ...summary } = node
+  return [summary, ...children.flatMap(treeRowsOf)]
+}
+
+export const activeUnreadCountsOf = (
+  sessions: readonly SessionSummary[],
+): Map<string | null, number> =>
+  unreadCountsByProject({
+    sessions: nestPeers(sessions)
+      .filter((root) => peerBucketOf({ row: root }) === EPeerBucket.Active)
+      .flatMap(treeRowsOf),
+    isUnread: isSummaryUnread,
+  })
+
 const entryOf = ({
   node,
   projectName,
@@ -153,11 +179,9 @@ export const partitionSessions = ({
   projects: readonly IProjectSummary[]
   sessions: readonly SessionSummary[]
 }): ISessionPartition => {
-  const ordered = [...projects].sort(
-    (left, right) => timeOf(left.createdAt) - timeOf(right.createdAt),
-  )
-  const nameOf = new Map(ordered.map((project) => [project.id, project.name]))
+  const nameOf = new Map(projects.map((project) => [project.id, project.name]))
   const placed = placedOf({ sessions, nameOf })
+  const unreadOf = activeUnreadCountsOf(sessions)
   const entriesOfBucket: Record<EPeerBucket, Map<string, ISessionEntry[]>> = {
     [EPeerBucket.Active]: new Map(),
     [EPeerBucket.Archived]: new Map(),
@@ -169,18 +193,22 @@ export const partitionSessions = ({
     }
   }
   const groupsOf = (bucket: EPeerBucket): IProjectGroup[] => [
-    ...ordered.map((project) => ({
-      key: project.id,
-      name: project.name,
-      projectId: project.id,
-      sessions: sortSessions(entriesOfBucket[bucket].get(project.id) ?? []),
-    })),
     {
       key: NO_PROJECT_KEY,
       name: NO_PROJECT_NAME,
       projectId: null,
+      photoUrl: null,
+      unread: unreadOf.get(null) ?? 0,
       sessions: sortSessions(entriesOfBucket[bucket].get(NO_PROJECT_KEY) ?? []),
     },
+    ...projects.map((project) => ({
+      key: project.id,
+      name: project.name,
+      projectId: project.id,
+      photoUrl: project.photoUrl,
+      unread: unreadOf.get(project.id) ?? 0,
+      sessions: sortSessions(entriesOfBucket[bucket].get(project.id) ?? []),
+    })),
   ]
   const nonEmpty = (group: IProjectGroup) => group.sessions.length > 0
   return {

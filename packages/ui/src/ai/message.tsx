@@ -46,6 +46,7 @@ export interface UserMessageProps extends SummariseActions {
   actionsDisabled?: boolean
   onEdit?: () => void
   onRemove?: () => void
+  onRetry?: () => void
   onRewind?: () => void
 }
 
@@ -149,13 +150,14 @@ export function UserMessage({
   actionsDisabled = false,
   onEdit,
   onRemove,
+  onRetry,
   onRewind,
   onSummariseUpTo,
 }: UserMessageProps) {
   const userCopyText = copyText?.trim() ? copyText : undefined
   const summarise = { onSummariseUpTo }
   const hasActions = Boolean(
-    onEdit || onRemove || userCopyText || onRewind || hasSummariseAction(summarise),
+    onEdit || onRemove || onRetry || userCopyText || onRewind || hasSummariseAction(summarise),
   )
 
   return (
@@ -174,6 +176,11 @@ export function UserMessage({
               {timestamp ? <Timestamp>{timestamp}</Timestamp> : null}
               {hasActions ? (
                 <ActionGroup>
+                  {onRetry ? (
+                    <ActionButton label="Retry" disabled={actionsDisabled} onClick={onRetry}>
+                      <RefreshCcwIcon />
+                    </ActionButton>
+                  ) : null}
                   {onEdit ? (
                     <ActionButton label="Edit" disabled={actionsDisabled} onClick={onEdit}>
                       <PencilIcon />

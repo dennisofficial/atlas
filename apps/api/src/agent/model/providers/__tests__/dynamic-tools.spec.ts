@@ -97,7 +97,12 @@ describe('the openai wire payload with durably selected MCP tools', () => {
     })
 
     expect(result.toolCalls).toEqual([
-      { callId: toCallId('call-model-9'), name: 'mcp_lookup', input: { query: 'needle' } },
+      {
+        callId: toCallId('call-model-9'),
+        name: 'mcp_lookup',
+        input: { query: 'needle' },
+        precedingParts: 0,
+      },
     ])
   })
 

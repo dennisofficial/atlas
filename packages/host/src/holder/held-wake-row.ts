@@ -1,4 +1,4 @@
-import type { ThreadId } from '@dltech/atlas-core'
+import { preparedBeforeOfState, type ThreadId } from '@dltech/atlas-core'
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import type { HeldSessionDeps } from './held-session-deps'
@@ -35,6 +35,7 @@ export const recordHeldWake = (args: {
     trace: args.runtime.trace,
     watch: args.runtime.sandboxWake,
     gate: args.runtime.workspaceGate,
+    preparedBefore: preparedBeforeOfState(args.record.eventCache().hostState()),
     signal: args.signal,
     timers: args.deps.timers,
     ids: args.deps.ids,

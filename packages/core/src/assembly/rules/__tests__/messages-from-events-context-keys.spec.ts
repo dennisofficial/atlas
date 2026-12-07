@@ -5,6 +5,7 @@ import { toCallId } from '../../../events/ids'
 import type { Assembled } from '../../assembled'
 import { contextFor, log } from '../../__tests__/log-fixture'
 import { messagesFromEvents } from '../messages-from-events'
+import { EARLIER_NO_LONGER_APPLIES_LINE, REPLACES_EARLIER_LINE } from '../context-loaded-block'
 
 const empty: Assembled = { system: [], messages: [] }
 
@@ -82,15 +83,28 @@ describe('context keyed to the call it belongs to', () => {
     expect(text).toContain('finding B')
   })
 
-  it('projects only the later context when two share a slot and a key', () => {
+  it('keeps the earlier context in place and appends the later one as its replacement', () => {
     const text = projected([
       findingOn({ call: 'call-a', content: 'first finding' }),
       ...steps(3),
       findingOn({ call: 'call-a', content: 'second finding' }),
     ])
 
+    expect(text.indexOf('first finding')).toBeGreaterThanOrEqual(0)
+    expect(text.indexOf('second finding')).toBeGreaterThan(text.indexOf('first finding'))
+    expect(text.split('\n').at(-1)).toContain(REPLACES_EARLIER_LINE)
+  })
+
+  it('projects only the later context when no model step came between the two', () => {
+    const text = projected([
+      findingOn({ call: 'call-a', content: 'first finding' }),
+      { type: 'user-said' as const, text: 'go' },
+      findingOn({ call: 'call-a', content: 'second finding' }),
+    ])
+
     expect(text).toContain('second finding')
     expect(text).not.toContain('first finding')
+    expect(text).not.toContain(REPLACES_EARLIER_LINE)
   })
 })
 
@@ -104,5 +118,16 @@ describe('context that a later event emptied', () => {
 
     expect(text).not.toContain('a finding')
     expect(text).not.toContain('source=\\"review\\"')
+  })
+
+  it('says the earlier block no longer applies once the model has seen it', () => {
+    const text = projected([
+      findingOn({ call: 'src/a.ts', content: 'a finding' }),
+      ...steps(1),
+      findingOn({ call: 'src/a.ts', content: '' }),
+    ])
+
+    expect(text).toContain('a finding')
+    expect(text.split('\n').at(-1)).toContain(EARLIER_NO_LONGER_APPLIES_LINE)
   })
 })

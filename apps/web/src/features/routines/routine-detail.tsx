@@ -6,6 +6,15 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import {
+  clockAt,
+  dateAt,
+  isRoutineSessionLive,
+  pushedSessionStateOf,
+  relativeOf,
+  routineStateOf,
+  scheduleSummaryOf,
+} from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 
@@ -16,11 +25,8 @@ import { messageOf } from '@/features/threads/data/message-of'
 import { EQueryState } from '@/lib/use-cloud-query'
 
 import { useRoutineRuns, useRunRoutineNow, useUpdateRoutine } from './data/routines-api'
-import { clockAt, dateAt, relativeOf } from './routine-format'
 import { RoutineCreateSheet } from './routine-create-sheet'
 import { RoutineRunList } from './routine-run-list'
-import { scheduleSummaryOf } from './routine-schedule'
-import { isRoutineSessionLive, pushedSessionStateOf, routineStateOf } from './routine-state'
 import { RoutineStatusWord } from './routine-status'
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {

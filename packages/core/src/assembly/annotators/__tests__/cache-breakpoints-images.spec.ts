@@ -7,7 +7,7 @@ import type { ProviderOptions } from '../../../provider'
 import type { Assembled, AssembledMessage } from '../../assembled'
 import type { RuleContext } from '../../rule'
 import { contextFor } from '../../__tests__/log-fixture'
-import { MAX_IMAGE_BLOCKS, imagesInContext } from '../../rules/images'
+import { IMAGE_DROP_BATCH, MAX_IMAGE_BLOCKS, imagesInContext } from '../../rules/images'
 import {
   ANTHROPIC_PROVIDER_ID,
   CACHE_LOOKBACK_BLOCKS,
@@ -124,6 +124,19 @@ describe('cache breakpoints around image blocks', () => {
 
     expect(retired.messages).not.toEqual(messages)
     expect(markedPositions(apply(retired.messages))).toEqual(markedPositions(apply(messages)))
+  })
+
+  it('keeps the retired prefix stable while new images arrive inside one batch', () => {
+    const retiredAt = (turns: number): readonly AssembledMessage[] =>
+      imagesInContext()(
+        { system: [], messages: conversation({ turns, images: 1 }) },
+        anthropicContext(),
+      ).messages
+
+    for (let turns = MAX_IMAGE_BLOCKS + 1; turns < MAX_IMAGE_BLOCKS + IMAGE_DROP_BATCH; turns++) {
+      const before = retiredAt(turns)
+      expect(retiredAt(turns + 1).slice(0, before.length)).toEqual([...before])
+    }
   })
 
   it('keeps a transcript at the image limit within one lookback window of its last anchor', () => {

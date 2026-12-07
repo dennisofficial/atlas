@@ -532,9 +532,12 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   (a tool, a resource load) waits on the workspace gate, so the first model call does not wait for the wake.
   The turn end still waits for the wake, so the wake is recorded inside the turn it belongs to. A gate that
   already failed when the turn starts runs no model call and ends the turn as failed at once. A wake that is
-  still running after two seconds is recorded as
+  still running after two seconds, on a session that prepared before, is recorded as
   `sandbox-wake-started{wakeId, provider, instanceId, wakeStartedAt, sleptForMs}`, and `sandbox-wake-ended{wakeId, outcome, durationMs}`
-  closes it, so clients count "Waking sandbox… N s" from that start and then show "Woke sandbox in N s". `sleptForMs` is how long
+  closes it as soon as the pod is reachable (the daemon link is verified, `WorkspaceGate.markPodUp`), not
+  when the whole prepare ends. A clone or setup script that runs after the wake is not counted as waking.
+  A session that never prepared records no wake row: its first boot shows the boot checklist instead, and
+  only a failed first boot records the failed pair with its report. Clients count "Waking sandbox… N s" from that start and then show "Woke sandbox in N s". `sleptForMs` is how long
   the sandbox slept before this wake, read from the provider's own record (`slept_at`) while the pod is
   still asleep. A sandbox that slept 6 hours or more restores slowly on Agent37 (1 to 15 minutes, not
   a hang), so its live row says "Waking sandbox after 7 h asleep, this can take a few minutes… N s". No row

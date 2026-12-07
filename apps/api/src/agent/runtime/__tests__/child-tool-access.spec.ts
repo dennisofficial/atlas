@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EEffort, PLAN_TOOL_NAME, toThreadId, type PodShape } from '@dltech/atlas-core'
+import {
+  EEffort,
+  PLAN_TOOL_NAME,
+  ROTATE_CONTEXT_TOOL_NAME,
+  toThreadId,
+  type PodShape,
+} from '@dltech/atlas-core'
 import { systemTimers, type HostTimers } from '@dltech/atlas-host'
 import {
   SandboxProvider,
@@ -11,6 +17,7 @@ import {
   type SandboxTarget,
 } from '@dltech/atlas-pods/sandbox/sandbox-provider'
 
+import { ADVISOR_TOOL_NAME } from '../../agent-tools/advisor-tool'
 import {
   fakeCloudConfig,
   fakePersonalConfig,
@@ -114,10 +121,30 @@ describe('the tools a child agent inherits', () => {
     await runtime.stop()
   })
 
-  it('denies a child only the plan tool', async () => {
+  it('denies a child the plan tool and the advisor', async () => {
     const runtime = await runtimeOf()
 
-    expect(runtime.childDeny).toEqual([PLAN_TOOL_NAME])
+    expect(runtime.childDeny).toEqual([PLAN_TOOL_NAME, ADVISOR_TOOL_NAME])
+    await runtime.stop()
+  })
+
+  it('declares the advisor to the main thread and not to a child', async () => {
+    const runtime = await runtimeOf()
+    const denied = new Set(runtime.childDeny)
+    const mainTools = runtime.tools.declarations().map((declaration) => declaration.name)
+    const childTools = mainTools.filter((name) => !denied.has(name))
+
+    expect(mainTools).toContain(ADVISOR_TOOL_NAME)
+    expect(childTools).not.toContain(ADVISOR_TOOL_NAME)
+    await runtime.stop()
+  })
+
+  it('keeps rotate_context for the main thread and every child', async () => {
+    const runtime = await runtimeOf()
+
+    expect(runtime.tools.find(ROTATE_CONTEXT_TOOL_NAME)).toBeDefined()
+    expect(runtime.childDeny).not.toContain(ROTATE_CONTEXT_TOOL_NAME)
+    expect(runtime.daemonTools.has(ROTATE_CONTEXT_TOOL_NAME)).toBe(false)
     await runtime.stop()
   })
 })
