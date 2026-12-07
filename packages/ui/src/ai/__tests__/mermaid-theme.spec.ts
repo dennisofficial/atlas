@@ -21,6 +21,25 @@ describe('mermaid theme', () => {
     expect(cardFills).toContain('rect.note')
   })
 
+  it('paints state diagram composites with the card surface instead of the light base theme', () => {
+    const cardFills = selectorsDeclaring('fill: var(--card)')
+
+    expect(cardFills).toContain('.statediagram-cluster rect')
+    expect(cardFills).toContain('.statediagram-state rect.divider')
+  })
+
+  it('draws start, end and fork markers in the muted ink so they show on the card surface', () => {
+    const mutedFills = selectorsDeclaring('fill: var(--muted-foreground)')
+
+    expect(mutedFills).toContain('.node circle.state-start')
+    expect(mutedFills).toContain('.node .fork-join')
+    expect(mutedFills).toContain('.statediagram .outer-path > g > path')
+  })
+
+  it('strokes state transitions like flowchart links', () => {
+    expect(selectorsDeclaring('stroke: var(--muted-foreground)')).toContain('path.transition')
+  })
+
   it('keeps sequence actor names readable on the card surface', () => {
     expect(selectorsDeclaring('fill: var(--foreground)')).toContain('text.actor > tspan')
   })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { type IMermaidColors, mermaidColorsKeyOf, varsOf } from '../mermaid-theme'
+import { type IMermaidColors, mermaidColorsKeyOf, THEME_CSS, varsOf } from '../mermaid-theme'
 
 const COLORS: IMermaidColors = {
   background: '#252525',
@@ -20,6 +20,12 @@ describe('mermaid theme', () => {
     expect(vars['--chart-1']).toBe('#111111')
     expect(vars['--chart-5']).toBe('#555555')
     expect(vars['--background']).toBe('#252525')
+  })
+
+  it('paints state diagram composites with the node fill instead of the light base theme', () => {
+    const rule = THEME_CSS.split('\n').find((line) => line.includes('.statediagram-cluster rect'))
+
+    expect(rule).toContain('fill: var(--node-fill)')
   })
 
   it('redraws when a chart colour changes', () => {
