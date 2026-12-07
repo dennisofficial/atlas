@@ -1,6 +1,7 @@
 import { ChevronRight, GripVertical, Settings, SquarePen } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 
+import { NO_PROJECT_PRESELECTION } from '@dltech/atlas-client/session'
 import { SidebarMenu } from '@dltech/atlas-ui/components/sidebar'
 import { cn } from '@dltech/atlas-ui/lib/utils'
 
@@ -27,6 +28,12 @@ const HOVER_ONLY_CLASS =
 
 const HEADER_ACTIONS_REVEAL_CLASS =
   'hidden group-hover/project:flex group-data-popup-open/project:flex group-has-[:focus-visible]/project:flex pointer-coarse:flex'
+
+const newThreadHrefOf = (project: ProjectThreads['project']): string =>
+  `/threads/new?project=${encodeURIComponent(project?.id ?? NO_PROJECT_PRESELECTION)}`
+
+const newThreadLabelOf = (project: ProjectThreads['project']): string =>
+  project === null ? 'New thread without a project' : `New thread in ${project.name}`
 
 export interface GroupReorder {
   cardRef: Ref<HTMLElement>
@@ -133,14 +140,9 @@ export function ProjectGroup({
               </RowAction>
             </span>
           )}
-          {project !== null && (
-            <RowAction
-              label="New thread in project"
-              href={`/threads/new?project=${encodeURIComponent(project.id)}`}
-            >
-              <SquarePen />
-            </RowAction>
-          )}
+          <RowAction label={newThreadLabelOf(project)} href={newThreadHrefOf(project)}>
+            <SquarePen />
+          </RowAction>
           <UnreadPill count={unreadCount} className="hidden pointer-coarse:inline-flex" />
           <span className={COUNT_CLASS}>{sessions.length}</span>
           <button

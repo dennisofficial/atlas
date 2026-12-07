@@ -1,3 +1,4 @@
+import { NO_PROJECT_PRESELECTION } from '@dltech/atlas-client/session'
 import { ETextRole, ETextTone, Text, useTheme, Spinner } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
 import { router } from 'expo-router'
@@ -31,8 +32,8 @@ import { useToggledSections } from './use-toggled-sections'
 import { ELoadState, useSessions } from './use-sessions'
 import { useProjectPhoto } from '../projects/use-project-photo'
 
-const handleNewSession = (projectId: string) =>
-  router.push({ pathname: '/new', params: { project: projectId } })
+const handleNewSession = (projectId: string | null) =>
+  router.push({ pathname: '/new', params: { project: projectId ?? NO_PROJECT_PRESELECTION } })
 
 const handleOpenProjectSettings = (projectId: string) =>
   router.push(`/project-settings/${projectId}`)

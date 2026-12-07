@@ -111,6 +111,21 @@ describe('projectless threads', () => {
     expect(shown.groups.map((group) => group.project?.id ?? null)).toEqual([null])
     expect(idsOf(shown.groups)).toEqual([['loose', 'stale']])
   })
+
+  it('puts the no-project group above every project, active and archived', () => {
+    const live = sessionOf(threadOf({ id: 'live', updatedAt: agoIso(1) }))
+    const loose = sessionOf(threadOf({ id: 'loose', updatedAt: agoIso(1) }))
+    const gone = sessionOf(threadOf({ id: 'gone', updatedAt: agoIso(2), archivedAt: agoIso(1) }))
+    const lost = sessionOf(threadOf({ id: 'lost', updatedAt: agoIso(2), archivedAt: agoIso(1) }))
+    const shown = partitionThreads({
+      entries: [
+        { project: projectOf('p1'), sessions: [live, gone] },
+        { project: null, sessions: [loose, lost] },
+      ],
+    })
+    expect(shown.groups.map((group) => group.project?.id ?? null)).toEqual([null, 'p1'])
+    expect(shown.archived.map((group) => group.project?.id ?? null)).toEqual([null, 'p1'])
+  })
 })
 
 describe('project visibility', () => {

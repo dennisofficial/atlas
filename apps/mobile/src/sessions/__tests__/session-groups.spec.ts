@@ -39,14 +39,18 @@ describe('partitionSessions', () => {
     expect(partition.groups.map((group) => group.name)).toEqual(['RCP'])
   })
 
-  it('shows a No project group only when it has sessions', () => {
+  it('shows a No project group only when it has sessions, above every project', () => {
     const empty = partitionSessions({ projects, sessions: [] })
     expect(empty.groups.some((group) => group.projectId === null)).toBe(false)
     const loose = partitionSessions({
       projects,
-      sessions: [summaryOf({ sessionId: 'loose', projectId: null })],
+      sessions: [
+        summaryOf({ sessionId: 'placed', projectId: projects[0]?.id ?? null }),
+        summaryOf({ sessionId: 'loose', projectId: null }),
+      ],
     })
-    expect(loose.groups.at(-1)).toMatchObject({ name: NO_PROJECT_NAME, projectId: null })
+    expect(loose.groups.at(0)).toMatchObject({ name: NO_PROJECT_NAME, projectId: null })
+    expect(loose.groups).toHaveLength(2)
   })
 
   it('files a session of a deleted project nowhere', () => {

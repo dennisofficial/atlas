@@ -1,4 +1,4 @@
-import { initialProjectIdOf } from '@dltech/atlas-client/session'
+import { initialProjectIdOf, NO_PROJECT_PRESELECTION } from '@dltech/atlas-client/session'
 import type { Attachment } from '@dltech/atlas-core'
 import { EFontWeight, ETextRole, Text, useTheme } from '@dltech/atlas-ui-native'
 import { space } from '@dltech/atlas-ui/tokens'
@@ -53,7 +53,9 @@ const NewSession = () => {
     [],
   )
   const [projects, setProjects] = useState<IProjectOption[]>([])
-  const [projectId, setProjectId] = useState<string | null>(project ?? null)
+  const [projectId, setProjectId] = useState<string | null>(
+    project === NO_PROJECT_PRESELECTION ? null : (project ?? null),
+  )
   const [modelId, setModelId] = useState<string | null>(null)
   const [effort, setEffort] = useState<string | null>(null)
   const [fast, setFast] = useState<boolean | null>(null)
@@ -75,10 +77,13 @@ const NewSession = () => {
     void Promise.all([api.projects.list.query(), projectStore.load()]).then(([list, stored]) => {
       setProjects(list.map(({ id, name }) => ({ id, name })))
       setProjectId((current) =>
-        initialProjectIdOf({ projects: list, preselected: current ?? stored }),
+        initialProjectIdOf({
+          projects: list,
+          preselected: project === NO_PROJECT_PRESELECTION ? project : (current ?? stored),
+        }),
       )
     })
-  }, [api, projectStore])
+  }, [api, project, projectStore])
 
   const handleModelSelect = (next: IModelSelection) => {
     setModelId(next.model.id)

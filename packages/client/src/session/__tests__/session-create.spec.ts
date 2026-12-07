@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
-import { initialProjectIdOf, sessionCreateInputOf } from '../session-create'
+import {
+  initialProjectIdOf,
+  NO_PROJECT_PRESELECTION,
+  sessionCreateInputOf,
+} from '../session-create'
 
 const projects = [{ id: 'p1' }, { id: 'p2' }]
 
@@ -46,6 +50,10 @@ describe('initialProjectIdOf', () => {
 
   it('starts on the first project when nothing is preselected', () => {
     expect(initialProjectIdOf({ projects, preselected: undefined })).toBe('p1')
+  })
+
+  it('starts without a project when No project is preselected', () => {
+    expect(initialProjectIdOf({ projects, preselected: NO_PROJECT_PRESELECTION })).toBeNull()
   })
 
   it('starts without a project when the operator has none', () => {

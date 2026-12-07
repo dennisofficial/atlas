@@ -146,11 +146,13 @@ describe('the session list', () => {
         holds: (next) => next.includes('Beta project') && next.includes('No project'),
         within: WITHIN,
       })
+      expect(frame.indexOf('No project')).toBeLessThan(frame.indexOf('loose work'))
+      expect(frame.indexOf('loose work')).toBeLessThan(frame.indexOf('Beta project'))
       expect(frame.indexOf('Beta project')).toBeLessThan(frame.indexOf('beta work'))
       expect(frame.indexOf('beta work')).toBeLessThan(frame.indexOf('Alpha project'))
-      expect(frame.indexOf('alpha work')).toBeLessThan(frame.indexOf('No project'))
       expect(frame).toContain('move project')
 
+      mounted.setup.mockInput.pressArrow('down')
       mounted.setup.mockInput.pressArrow('down', { shift: true })
 
       const moved = await frameWhen({

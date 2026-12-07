@@ -52,7 +52,7 @@ export const SectionHeader = ({
   section: ISessionSection
   card: ICardEdges | null
   onToggle: (key: string) => void
-  onNewSession: (projectId: string) => void
+  onNewSession: (projectId: string | null) => void
   onOpenSettings: (projectId: string) => void
   onReorder: () => void
   onChangePhoto: (projectId: string) => void

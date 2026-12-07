@@ -16,7 +16,7 @@ export const projectHeaderActionsOf = ({
   title: string
 }): readonly IProjectHeaderAction[] =>
   projectId === null
-    ? []
+    ? [{ action: EProjectHeaderAction.NewSession, label: 'New session without a project' }]
     : [
         { action: EProjectHeaderAction.Settings, label: 'Project settings' },
         { action: EProjectHeaderAction.NewSession, label: `New session in ${title}` },

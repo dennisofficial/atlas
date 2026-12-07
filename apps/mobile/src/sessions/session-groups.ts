@@ -193,14 +193,6 @@ export const partitionSessions = ({
     }
   }
   const groupsOf = (bucket: EPeerBucket): IProjectGroup[] => [
-    ...projects.map((project) => ({
-      key: project.id,
-      name: project.name,
-      projectId: project.id,
-      photoUrl: project.photoUrl,
-      unread: unreadOf.get(project.id) ?? 0,
-      sessions: sortSessions(entriesOfBucket[bucket].get(project.id) ?? []),
-    })),
     {
       key: NO_PROJECT_KEY,
       name: NO_PROJECT_NAME,
@@ -209,6 +201,14 @@ export const partitionSessions = ({
       unread: unreadOf.get(null) ?? 0,
       sessions: sortSessions(entriesOfBucket[bucket].get(NO_PROJECT_KEY) ?? []),
     },
+    ...projects.map((project) => ({
+      key: project.id,
+      name: project.name,
+      projectId: project.id,
+      photoUrl: project.photoUrl,
+      unread: unreadOf.get(project.id) ?? 0,
+      sessions: sortSessions(entriesOfBucket[bucket].get(project.id) ?? []),
+    })),
   ]
   const nonEmpty = (group: IProjectGroup) => group.sessions.length > 0
   return {
