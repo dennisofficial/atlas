@@ -30,7 +30,7 @@ specs.
 | Import                        | Use it for                                                                                                                     |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `@dltech/atlas-media`         | `MediaStore`, `ReadDelegation`, `VercelMediaStore`, `listBlobsOlderThan`, `validateMediaBytes`, `ImageNormalizer`, the photos. |
-| `@dltech/atlas-media/sharp`   | `SharpImageNormalizer`. It loads the native sharp library, so only a server that resizes imports it.                           |
+| `@dltech/atlas-media/sharp`   | `SharpImageNormalizer`, `assertPhotoInput`. It loads the native sharp library, so only a server that resizes imports it.       |
 | `@dltech/atlas-media/testing` | `FakeMediaStore` and `FakeImageNormalizer` for a spec.                                                                         |
 
 ## Capabilities

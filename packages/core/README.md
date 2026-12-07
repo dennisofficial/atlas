@@ -70,6 +70,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `defineRule({name, apply})`, `defineAnnotator({name, apply})`: name one step of the pipeline.
 - `defaultPipeline({...})`, `defaultRules(...)`, `defaultAnnotators()`: the pipeline Atlas uses.
 - `PINNED_SYSTEM_SLOTS`, `EPinnedSlot`, `EPinnedKey`, `pinnedContextOf({events, pins})`, `pinnedContextIds(...)`, `pinnedSystemContext({pins})`: pinned context. Per slot and key, the version recorded before the first model step after the latest compaction or rotation renders as a system block with the pin's `source`; `messagesFromEvents({pins})` leaves that version out, so later versions append as context messages and the system prompt stays byte-identical.
+- `currentContextEvents(events)`: the newest `context-loaded` row of each slot and key. `withoutRepeatedContext({events, drafts})`: the drafts with each `context-loaded` draft removed that repeats the current content of its slot and key, or that retires a key that has no content.
 - `ERuleFailurePolicy`, `EAssemblyStage`, `AssemblyTrace`: how the pipeline reports a failed rule.
 - `messagesFromEvents` puts each `tool-called` back among the parts of its `assistant-said` after `precedingParts` parts, so a reply that interleaved reasoning and calls is resent in its original order. A call without `precedingParts` goes after every part.
 - `withoutLatestReasoning(messages)`, `latestAssistantLayoutOf(messages)`: the request again with the reasoning of the latest assistant message dropped (`undefined` when it has none), and the part types of that message, for a provider that refuses its thinking blocks.
@@ -122,6 +123,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   leaves the percent. `contextToneCaptionOf` explains it (`412k of 1M, red from 400k`).
   `contextToneThresholdsOfSettings(values)` reads `context.warnAt` and `context.dangerAt`
   (thousands of tokens, defaults 200 and 400) from a personal settings map.
+  `DEFAULT_CONTEXT_TONE_THRESHOLDS` holds those defaults in tokens.
 - `resolveModelChoice`, `resolveModelChoices`, `EStalePolicy`, `ROLE_DEFAULT_REFS`: that resolution.
   A role with a default ref (the advisor, on Claude Fable 5.2) runs on it while its setting is
   empty, and a default that cannot run falls back to Main under `EStalePolicy.Follow`.
@@ -144,6 +146,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
   while it does, and the holder stops waiting on a shell count once it has passed.
   `clearHoldIfEpoch` drops the instant, and refuses with a stale epoch when the lease has moved
   on since the holder read it.
+- `activeStartFailure(events)`: the latest `session-start-failed` row that no later message, prepare, run failure or `session-start-retried` row ends, or `undefined`. `startRetriedDraftsOf({events, inboxId})`: the `session-start-retried` draft that a new inbox entry records while a start failure is active.
 - `consume({entry, seq})`, `InboxEntry`, `InboxRefusal`: the inbox rules. A consumed entry is refused. `INBOX_KIND_WAKE_RETRY` marks the entry that retries a sandbox wake which the provider could not start, so the holder wakes again with no message.
 - `decideHeldAction({...})`, `HeldOutcome`, `EExecutionLocation`: the host's next action. `resumePointOf({events})`, `EResumePoint`: how a stopped turn resumes, or the reason it cannot; `resumeMarkedDraft({...})` stamps the resume.
 - `retryReopenDraftsOf({events})`: the drafts that reopen a turn that a provider error cut. It returns one `resume-marked` draft that discards the cut reply, or no draft. It returns no draft when a `user-said`, `assistant-said`, `nudge` or `resume-marked` row follows the failure, when the loop waits for a reply, or when no reply was cut.
@@ -157,7 +160,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `compactionDisposition`, `ECompactionDisposition`, `compactionTarget`, `compactionWatermark`: what a compaction keeps, summarises and drops, and the range it covers.
 - `planCompaction({events})`, `autoRotateAfterTurn`, `autoRotateBeforeStep`, `projectedRequestTokens({events, nextRequestChars})`: the plan, and when the budget starts one, at a turn end or before a model step.
-- `reliefDecisionOf({ events, used, window, policy, failures, allowNudge })`, `EReliefDecision`, `EReliefTrigger`: whether a thread holds, gets the context nudge or rotates, and why (a `rotate_context` request, the hard token threshold, or the percent). `reliefPolicyOf({ settings, threadKind })`, `mainThreadKindOf(settings)`, `sessionThreadKindOf({ spawnedBySessionId, nested, routineId })`, `EContextThreadKind`: the thresholds that apply to a thread. `rotateRequestOf(events)`, `ROTATE_CONTEXT_TOOL_NAME`, `rotateContextInputSchema`: the agent's own request to rotate. `contextNudgeSince(events)`, `contextNudgeText({ contextTokens, rotateAtTokens })`: the one context nudge of a window.
+- `reliefDecisionOf({ events, used, window, policy, failures, allowNudge })`, `EReliefDecision`, `EReliefTrigger`: whether a thread holds, gets the context nudge or rotates, and why (a `rotate_context` request, the hard token threshold, or the percent). `reliefPolicyOf({ settings, threadKind })`, `mainThreadKindOf(settings)`, `sessionThreadKindOf({ spawnedBySessionId, nested, routineId })`, `EContextThreadKind`: the thresholds that apply to a thread. `RotationSettings` holds the sub-agent and teammate thresholds in tokens; multiply a setting value by `TOKENS_PER_SETTING_UNIT` (1000). `rotateRequestOf(events)`, `ROTATE_CONTEXT_TOOL_NAME`, `rotateContextInputSchema`: the agent's own request to rotate. `contextNudgeSince(events)`, `contextNudgeText({ contextTokens, rotateAtTokens })`: the one context nudge of a window.
 - `transcriptOfRange({ events, fromSeq, throughSeq, proseOnly, payloadLimit })`, `proseLinesOf(events)`: the transcript text of a range of events, one line for each event that reaches the model, or the prose lines alone.
 
 ### Read a derived view and the plan of a thread

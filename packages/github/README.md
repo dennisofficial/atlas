@@ -47,8 +47,8 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
 
 ### Webhooks and delivery
 
-- `verifyGithubSignature` decides whether a delivery is authentic. Every subscriber of a pull
-  request gets every notice for it; there is no event filter.
+- `verifyGithubSignature` decides whether a delivery is authentic.
+- Every subscriber of a pull request gets every notice for it.
 - `GithubDeliveryService` turns a webhook payload into store writes and queued outbox rows. Its
   `handle` can return a `followUp` promise: work that already sits durable in the outbox, such as
   the mergeability re-reads after a base-branch push. The webhook controller answers GitHub at once
@@ -88,11 +88,11 @@ track a repository or a pull request. `apps/api` drives it through thin Nest ada
   selector takes the first run that is not cancelled and that covers its pinned commit.
 - `GithubSubscriptionTargetStates` reads the current state of a subscription target, and
   `githubAppTargetStatesOf({ appId, appPrivateKey })` builds it from the App credentials.
-- `prStreamFrames` turns a fan-out attachment into the frames of a PR stream, and
-  reports how each stream ended (`onEnded` with an `EPrStreamEnd` reason, lifetime and frame
-  count), and
-  `GithubPrEventMailboxService` gives its `replayUndelivered`, `replayForThread` and `acknowledge`
-  steps.
+- `prStreamFrames({ signal, attach, onEnded? })` turns a fan-out attachment into the frames of a
+  PR stream. `onEnded` gets how the stream ended: an `EPrStreamEnd` reason, the lifetime and the
+  frame count.
+- `GithubPrEventMailboxService` gives the `replayUndelivered`, `replayForThread` and
+  `acknowledge` steps of a stream.
 - `buildGithubSweeps({ config, cipher, redis })` builds `pollSweeper`, `hookSweep`, `webhookInbox`,
   `deliveries`, `outbox`, `store` and `fanout` over one request coordinator. `dispose` tears the
   fan-out down.

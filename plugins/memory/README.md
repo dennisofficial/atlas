@@ -32,7 +32,7 @@ Gives a thread named memory entries that live in Atlas Cloud, and records the me
 ### Use the tool
 
 - `MEMORY_TOOLS` (from `/pod`): the list that holds `memory`.
-- `memoryIndexHook(ctx)` (from `/pod`, via `memoryPod`): records the index as a `context-loaded` draft in the `memory-index` slot at turn start, or nothing when no load of the index has been recorded yet.
+- `memoryIndexResource` and `MEMORY_INDEX_RESOURCE` (from `/pod`): the pod resource that holds the memory index text, and its name.
 
 ## Plugin contributions
 
