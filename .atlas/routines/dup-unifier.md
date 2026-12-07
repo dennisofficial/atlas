@@ -11,6 +11,7 @@
 - `repoFullNameOf` (case-sensitive `github.com/` strip): core `assembly/rules/pr-failed-checks-lines.ts`, `plugins/github` `core/target-state.ts` (still re-exports it for `packages/github`) and web `threads/data/subscription-model.ts` (`ownerRepoOf`) now use core `repoFullNameOf` (`packages/core/src/github/pr-repo.ts`).
 - Skill listing: core `skills/listing.ts` (same code as the plugin) and core `skills/suggestion.ts` (old gate/rerank classifier, no callers) are deleted; `plugins/skills/src/core/listing.ts` is the one copy and now owns `SKILL_LISTING_BUDGET_CHARS`.
 - `clipText`, last copies: tui `crash-report` `clipped`, web `error-report` `truncate` (deleted; `summaryOf` calls core), web `preview-ports` and plugin services client `labelOf` clips, `packages/github` annotation `clipped`, and the clip inside core `clipCheckText` (its trim/blank wrapper stays).
+- `normalizedPrRepo` (case-insensitive `github.com/` strip, then lowercase): control `postgres/postgres-subscriptions.ts` lease key now calls core instead of its inline copy.
 - Skill spec/parse/validate/roots: the core `skills/` folder is gone. The api's two name checks import `SKILL_NAME_MAX_LENGTH` from `@dltech/atlas-plugin-skills/core`, the one copy. Core `yaml/` stays (core `commands/frontmatter` and `yaml/parse` use it).
 
 ## Ruled out (intentional divergence — do not re-investigate)
@@ -34,8 +35,7 @@
 4. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64` (first+last vs first two words; `?` vs `''` for empty). Not behaviour-preserving, so it needs a product call.
 5. PR state → icon/label/tone tables (5 web copies plus mobile and tui): aria labels and unknown-state handling diverge.
 6. `trpcBodyOf` test decoder: harness and serve are deleted; re-check tui `composition/__tests__/trpc-body.ts` against the `api-router` spec's inline variant.
-7. control `postgres/postgres-subscriptions.ts:15-19` inlines core `normalizedPrRepo` (same regex and lowercase); pin it with a Postgres spec first (`bun run --cwd packages/db db:test:up`).
-8. Code-point-safe clips: tui `list-panel.tsx:78` (`Math.max(0, cells - 1)`, spreads code points) vs client `transcript/tools/reading.ts:44`; check whether one helper serves both.
+7. Code-point-safe clips: tui `list-panel.tsx:78` (`Math.max(0, cells - 1)`, spreads code points) vs client `transcript/tools/reading.ts:44`; check whether one helper serves both.
 
 ## Runs
 
@@ -124,3 +124,10 @@
 - Pinned first: exact-limit and limit+1 cases in every caller spec plus a new core `clipCheckText` spec; all green on main.
 - Mutation-checked 5 ways (`<` for `<=`, keep `limit` chars, `...` for `…`, no trim, blank → `''`); each fails; restored byte for byte.
 - harness and serve no longer exist, so backlog item 6 shrank; added item 8 (code-point-safe clips).
+
+### 2026-12-07
+
+- Open PR #3562 (model catalogue) touches none of these files. #3565 is this run.
+- Backlog item 7: control `postgres-subscriptions.ts` `rowOf` inlined `normalizedPrRepo` (same anchored case-insensitive regex, then lowercase) → core call. Same expression, so the truth table matches for every input.
+- Pinned first: a Postgres spec upserts leases for `GitHub.COM/…`, `GitLab.com/…` and `…/github.com/…` and reads back the key, then deletes by a different-case repo; green on main.
+- Mutation-checked 4 ways (no lowercase, case-sensitive strip, unanchored strip, raw repo at the call site); each fails; restored byte for byte.
