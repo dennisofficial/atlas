@@ -1,5 +1,5 @@
 import { createApiClient } from '@dltech/atlas-api-router'
-import type { Routine } from '@dltech/atlas-protocol'
+import type { Routine, RoutineRunRow } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
 import { routinesApi } from '../routines-api'
@@ -22,6 +22,15 @@ const routine: Routine = {
   updatedAt: '2026-12-01T00:00:00.000Z',
 }
 
+const run: RoutineRunRow = {
+  runId: 'run_1',
+  scheduledFor: '2026-12-06T07:00:00.000Z',
+  outcome: 'started',
+  reason: null,
+  sessionId: 'ses_0',
+  at: '2026-12-06T07:00:02.000Z',
+}
+
 const setup = () => {
   const requests: { route: string; input: unknown }[] = []
   const fetchFn: typeof fetch = Object.assign(
@@ -37,6 +46,8 @@ const setup = () => {
       requests.push({ route, input })
       if (route === 'routines.list')
         return Response.json({ result: { data: { routines: [routine] } } })
+      if (route === 'routines.get') return Response.json({ result: { data: routine } })
+      if (route === 'routines.runs') return Response.json({ result: { data: { runs: [run] } } })
       if (route === 'routines.update')
         return Response.json({ result: { data: { ...routine, enabled: input.enabled } } })
       if (route === 'routines.runNow')
@@ -56,6 +67,18 @@ describe('mobile routines API', () => {
     const { api, requests } = setup()
     expect(await api.list()).toEqual([routine])
     expect(requests).toEqual([{ route: 'routines.list', input: {} }])
+  })
+
+  it('reads one routine', async () => {
+    const { api, requests } = setup()
+    expect(await api.get({ routineId: 'rt_1' })).toEqual(routine)
+    expect(requests).toEqual([{ route: 'routines.get', input: { routineId: 'rt_1' } }])
+  })
+
+  it('reads the recent runs of a routine', async () => {
+    const { api, requests } = setup()
+    expect(await api.runs({ routineId: 'rt_1', limit: 6 })).toEqual([run])
+    expect(requests).toEqual([{ route: 'routines.runs', input: { routineId: 'rt_1', limit: 6 } }])
   })
 
   it('pauses a routine by turning it off', async () => {

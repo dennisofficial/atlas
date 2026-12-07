@@ -6,7 +6,6 @@ import {
 } from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
 import { router } from 'expo-router'
-import { useCallback, useEffect, useState } from 'react'
 import { Alert } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
@@ -16,6 +15,8 @@ import { NoteRow } from '../settings/note-row'
 import { Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { RoutineRow } from './routine-row'
+import { routineDetailRouteOf, sessionRouteOf } from './routine-routes'
+import { usePullRefresh } from './use-pull-refresh'
 import { useRoutinesResource } from './use-routines'
 
 const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
@@ -24,25 +25,16 @@ const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
 export const RoutinesScreen = () => {
   const { api } = useAuth()
   const { routines, projects, sessions, client, state, reload } = useRoutinesResource({ api })
-  const [refreshing, setRefreshing] = useState(false)
+  const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
   const now = Date.now()
 
   useReloadOnFocus(reload)
-
-  useEffect(() => {
-    if (refreshing && state !== EResourceState.Loading) setRefreshing(false)
-  }, [refreshing, state])
-
-  const handleRefresh = useCallback(() => {
-    setRefreshing(true)
-    reload()
-  }, [reload])
 
   const handleRunNow = async (routine: Routine) => {
     if (client === null) return
     try {
       const { sessionId } = await client.runNow({ routineId: routine.routineId })
-      router.push({ pathname: '/sessions/[id]', params: { id: sessionId } })
+      router.push(sessionRouteOf({ sessionId }))
     } catch (error) {
       alertFailure({ title: `Could not run ${routine.name}`, error })
     }
@@ -70,6 +62,7 @@ export const RoutinesScreen = () => {
             sessionState: pushedSessionStateOf({ sessionId: routine.lastSessionId, sessions }),
           })}
           now={now}
+          onOpen={() => router.push(routineDetailRouteOf({ routineId: routine.routineId }))}
           onRunNow={() => void handleRunNow(routine)}
           onToggleEnabled={() => void handleToggleEnabled(routine)}
         />

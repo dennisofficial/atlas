@@ -36,7 +36,7 @@ The headless client library that web, the TUI and the mobile app share.
 | `@dltech/atlas-client/account`                  | The Atlas Cloud device-code login and the PKCE pair a browser sign-in needs.                                                                                                  |
 | `@dltech/atlas-client/settings`                 | The settings pages and scopes, and the logic of each page: account, access, models, providers, instructions, memory, skills, MCP, GitHub, notifications, projects and groups. |
 | `@dltech/atlas-client/artifacts`                | The artifact data editor: the value text, its parse, the key rule, the size label, the entry order and the draft reducer.                                                     |
-| `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the project groups and the run outcome words.                                                                 |
+| `@dltech/atlas-client/routines`                 | The routine schedule summary, the routine state, the meta line, the detail lines, the project groups and the run outcome words.                                               |
 | `@dltech/atlas-client/browser`                  | The browser workspace state, its durable sync, the tab selection of its shortcuts, and the API it reads and writes.                                                           |
 | `@dltech/atlas-client/browser-return`           | The outcomes a browser sign-in brought back, held by the state of its start link.                                                                                             |
 | `@dltech/atlas-client/loopback`                 | Bun-only browser-return and provider loopback listeners, shared by the TUI and the Mac host.                                                                                  |
@@ -168,6 +168,9 @@ The headless client library that web, the TUI and the mobile app share.
 - `routineGroupsOf({ routines, projects })`: the routines grouped by project, in project order. A project needs only `id` and `name`.
 - `relativeOf({ from, to })`, `dateAt({ iso, timeZone })`, `clockAt({ iso, timeZone })`: the time labels.
 - `ROUTINE_RUN_OUTCOME_WORD`: the word of each run outcome.
+- `routineModelLineOf({ routine, models })`: the model label ("Account default" when none is pinned) and its effort and fast details.
+- `routineCurrentRunOf({ routine, sessionState, now, timeZone })`: the live last session and its "started 07:00, 3m ago" line, or `null`.
+- `ROUTINE_RECENT_RUN_LIMIT`: how many recent runs a routine detail shows.
 
 ### Read skills
 

@@ -7,11 +7,12 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import {
-  clockAt,
   dateAt,
-  isRoutineSessionLive,
   pushedSessionStateOf,
+  ROUTINE_RECENT_RUN_LIMIT,
   relativeOf,
+  routineCurrentRunOf,
+  routineModelLineOf,
   routineStateOf,
   scheduleSummaryOf,
 } from '@dltech/atlas-client/routines'
@@ -49,13 +50,9 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
   const runNow = useRunRoutineNow()
   const models = useModelPicker()
   const [editOpen, setEditOpen] = useState(false)
-  const modelLabel =
-    routine.model === null
-      ? 'Account default'
-      : (models.options.models.find((option) => option.id === routine.model)?.label ??
-        routine.model)
+  const modelLine = routineModelLineOf({ routine, models: models.options.models })
   const state = routineStateOf({ routine, sessionState })
-  const running = isRoutineSessionLive(sessionState) && routine.lastSessionId !== null
+  const currentRun = routineCurrentRunOf({ routine, sessionState, now, timeZone })
 
   const handleEditOpenChange = (open: boolean) => setEditOpen(open)
 
@@ -115,37 +112,31 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
             </Fact>
             <Fact label="Project">{routine.projectId}</Fact>
             <Fact label="Model">
-              {modelLabel}
-              {routine.effort === null ? null : (
-                <span className="ml-1.5 text-xs text-muted-foreground">
-                  {routine.effort} effort
+              {modelLine.label}
+              {modelLine.details.map((detail) => (
+                <span key={detail} className="ml-1.5 text-xs text-muted-foreground">
+                  {detail}
                 </span>
-              )}
-              {routine.fast === true ? (
-                <span className="ml-1.5 text-xs text-muted-foreground">fast</span>
-              ) : null}
+              ))}
             </Fact>
           </dl>
 
-          {running && routine.lastSessionId !== null ? (
+          {currentRun === null ? null : (
             <section className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm">Current run</span>
-                <span className="text-xs text-muted-foreground">
-                  started {clockAt({ iso: routine.lastRunAt ?? routine.lastSessionId, timeZone })},{' '}
-                  {relativeOf({ from: now, to: routine.lastRunAt ?? routine.lastSessionId })}
-                </span>
+                <span className="text-xs text-muted-foreground">{currentRun.startedLine}</span>
               </div>
               <Button
                 variant="outline"
                 size="sm"
                 nativeButton={false}
-                render={<Link href={`/sessions/${encodeURIComponent(routine.lastSessionId)}`} />}
+                render={<Link href={`/sessions/${encodeURIComponent(currentRun.sessionId)}`} />}
               >
                 Open session
               </Button>
             </section>
-          ) : null}
+          )}
 
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between">
@@ -168,7 +159,11 @@ export function RoutineDetail({ routine }: { routine: Routine }) {
             {runs.state === EQueryState.Failed ? (
               <p className="py-2 text-xs text-destructive">{runs.error.message}</p>
             ) : (
-              <RoutineRunList runs={runs.data ?? []} timeZone={timeZone} limit={6} />
+              <RoutineRunList
+                runs={runs.data ?? []}
+                timeZone={timeZone}
+                limit={ROUTINE_RECENT_RUN_LIMIT}
+              />
             )}
           </section>
         </div>
