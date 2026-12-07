@@ -101,9 +101,13 @@ const carriedOf = (args: {
   previous: McpToolsSnapshot | undefined
   name: string
   configHash: string
+  opened: McpOpen
 }): McpServerTools | undefined => {
+  if (!args.opened.transient) return undefined
   const kept = keptOf(args)
-  return kept === undefined ? undefined : { ...kept, retry: true }
+  if (kept === undefined) return undefined
+  if (!args.opened.retry && kept.status !== EMcpServerStatus.Connected) return undefined
+  return { ...kept, retry: true }
 }
 
 const askedIconOf = async (args: {
@@ -192,9 +196,7 @@ export const mcpToolsResource = (args: {
         })
         await releaseOf(opened)
         const configHash = configHashOf(entry)
-        const carried = opened.retry
-          ? carriedOf({ previous, name: entry.name, configHash })
-          : undefined
+        const carried = carriedOf({ previous, name: entry.name, configHash, opened })
         if (carried !== undefined) return carried
         const identity = await identityOf({
           ctx,
