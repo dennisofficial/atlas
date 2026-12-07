@@ -1,0 +1,129 @@
+import {
+  pushedSessionStateOf,
+  routineCurrentRunOf,
+  routineModelLineOf,
+  routineStateOf,
+} from '@dltech/atlas-client/routines'
+import { router, Stack } from 'expo-router'
+import { useState } from 'react'
+import { Alert } from 'react-native'
+
+import { useAuth } from '../auth/auth-provider'
+import { useModels } from '../composer/use-models'
+import { TabScroll } from '../layout/tab-scroll'
+import { useContentWidth } from '../layout/use-content-width'
+import { pushedHeaderOptionsOf } from '../navigation/header-options'
+import { StatusRows } from '../settings/settings-parts'
+import { useReloadOnFocus } from '../skills/use-reload-on-focus'
+import {
+  RoutineActionsSection,
+  RoutineCurrentRunSection,
+  RoutineFactsSection,
+  RoutinePromptSection,
+  RoutineRunsSection,
+} from './routine-detail-sections'
+import { sessionRouteOf } from './routine-routes'
+import { usePullRefresh } from './use-pull-refresh'
+import { useRoutineDetailResource } from './use-routine-detail'
+
+const alertFailure = ({ title, error }: { title: string; error: unknown }) =>
+  Alert.alert(title, error instanceof Error ? error.message : undefined)
+
+const handleOpenSession = (sessionId: string) => router.push(sessionRouteOf({ sessionId }))
+
+export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
+  const barWidth = useContentWidth()
+  const { api } = useAuth()
+  const { models } = useModels()
+  const { detail, runs, state, runsState, client, reload } = useRoutineDetailResource({
+    api,
+    routineId,
+  })
+  const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
+  const [starting, setStarting] = useState(false)
+  const now = Date.now()
+
+  useReloadOnFocus(reload)
+
+  const routine = detail?.routine ?? null
+
+  const handleRunNow = async () => {
+    if (client === null || routine === null) return
+    setStarting(true)
+    try {
+      const { sessionId } = await client.runNow({ routineId })
+      handleOpenSession(sessionId)
+    } catch (error) {
+      alertFailure({ title: `Could not run ${routine.name}`, error })
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  const handleToggleEnabled = async () => {
+    if (client === null || routine === null) return
+    try {
+      await client.setEnabled({ routineId, enabled: !routine.enabled })
+      reload()
+    } catch (error) {
+      const verb = routine.enabled ? 'pause' : 'resume'
+      alertFailure({ title: `Could not ${verb} ${routine.name}`, error })
+    }
+  }
+
+  const renderDetail = () => {
+    if (detail === null || routine === null) return null
+    const sessionState = pushedSessionStateOf({
+      sessionId: routine.lastSessionId,
+      sessions: detail.sessions,
+    })
+    const projectName =
+      detail.projects.find((project) => project.id === routine.projectId)?.name ?? routine.projectId
+    return (
+      <>
+        <RoutineFactsSection
+          routine={routine}
+          state={routineStateOf({ routine, sessionState })}
+          projectName={projectName}
+          modelLine={routineModelLineOf({ routine, models })}
+          now={now}
+        />
+        <RoutineCurrentRunSection
+          currentRun={routineCurrentRunOf({
+            routine,
+            sessionState,
+            now,
+            timeZone: routine.timezone,
+          })}
+          onOpenSession={handleOpenSession}
+        />
+        <RoutineActionsSection
+          enabled={routine.enabled}
+          running={starting}
+          onRunNow={() => void handleRunNow()}
+          onToggleEnabled={() => void handleToggleEnabled()}
+        />
+        <RoutineRunsSection
+          runs={runs}
+          state={runsState}
+          timeZone={routine.timezone}
+          onRetry={reload}
+          onOpenSession={handleOpenSession}
+        />
+        <RoutinePromptSection prompt={routine.prompt} />
+      </>
+    )
+  }
+
+  return (
+    <TabScroll refreshing={refreshing} onRefresh={handleRefresh}>
+      <Stack.Screen
+        options={pushedHeaderOptionsOf({ title: routine?.name ?? 'Routine', barWidth })}
+      />
+      {routine === null ? (
+        <StatusRows state={state} onRetry={reload} failure="This routine could not be loaded." />
+      ) : null}
+      {renderDetail()}
+    </TabScroll>
+  )
+}

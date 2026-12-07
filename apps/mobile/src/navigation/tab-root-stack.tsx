@@ -9,9 +9,11 @@ import { type TabHeaderAction, tabHeaderOptionsOf } from './header-options'
 export const TabRootStack = ({
   title,
   actions,
+  pushed = [],
 }: {
   title: string
   actions?: readonly TabHeaderAction[]
+  pushed?: readonly string[]
 }) => {
   const theme = useTheme()
   const contentWidth = useContentWidth()
@@ -34,6 +36,9 @@ export const TabRootStack = ({
           animation: 'none',
         }}
       />
+      {pushed.map((name) => (
+        <Stack.Screen key={name} name={name} options={{ animation: 'default' }} />
+      ))}
     </Stack>
   )
 }

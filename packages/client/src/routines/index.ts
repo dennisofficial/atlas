@@ -1,3 +1,4 @@
+export * from './routine-detail'
 export * from './routine-format'
 export * from './routine-groups'
 export * from './routine-meta'
