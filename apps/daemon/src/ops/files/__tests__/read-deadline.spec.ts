@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -8,15 +8,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { ECallFailure, ECallStatus, type CallOp, type OpName } from '@dltech/atlas-protocol'
 import { deadlineMessage, invokeOp, type RegisteredOp } from '@dltech/atlas-protocol/engine'
 
+import { RG_PATH_ENV } from '../../deps'
 import { FILE_READ_DEADLINE_MS, filesGroup } from '..'
 
 const DEADLINE_MS = 300
 
-const opsOf = (deadlineMs?: number): Map<OpName, RegisteredOp> => {
+const BLOCKING_RG = '#!/bin/sh\nfor last; do :; done\nexec cat "$last"\n'
+
+const opsOf = (args?: { deadlineMs?: number; rg?: string }): Map<OpName, RegisteredOp> => {
   const group = filesGroup({
-    env: process.env,
+    env: args?.rg === undefined ? process.env : { ...process.env, [RG_PATH_ENV]: args.rg },
     home: tmpdir(),
-    ...(deadlineMs === undefined ? {} : { fileReadDeadlineMs: deadlineMs }),
+    ...(args?.deadlineMs === undefined ? {} : { fileReadDeadlineMs: args.deadlineMs }),
   })({ publish: () => {} })
   return new Map(group.ops.map((registered) => [registered.op, registered]))
 }
@@ -53,9 +56,11 @@ describe('file read deadline', () => {
   it('stops a grep whose ripgrep never exits and reports why', async () => {
     const pipe = join(root, 'never-written')
     execFileSync('mkfifo', [pipe])
+    const rg = join(root, 'blocking-rg')
+    await writeFile(rg, BLOCKING_RG, { mode: 0o755 })
 
     const result = await invoke({
-      ops: opsOf(DEADLINE_MS),
+      ops: opsOf({ deadlineMs: DEADLINE_MS, rg }),
       op: { op: 'grep', pattern: 'x', path: pipe },
     })
 
