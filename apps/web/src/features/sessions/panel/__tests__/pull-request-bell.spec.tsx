@@ -86,4 +86,33 @@ describe('PullRequestBell', () => {
       { sessionId: 'ses-1', command: { name: 'unsubscribe', subscriptionId: 'sub_7' } },
     ])
   })
+
+  it('labels the bell by whether the session follows the pull request', async () => {
+    await clickBell(
+      paneValueFixture({ view: { ...populatedPaneValue().view, subscriptionRows: [] } }),
+    )
+    const button = container.querySelector('button')
+    expect(button?.getAttribute('aria-pressed')).toBe('false')
+    expect(button?.getAttribute('aria-label')).toBe('Subscribe to #7')
+  })
+
+  it('stays disabled until the command settles', async () => {
+    let settle = () => {}
+    const pending = new Promise<void>((resolve) => {
+      settle = resolve
+    })
+    await act(async () =>
+      root.render(
+        <SessionPaneProvider value={populatedPaneValue()}>
+          <PullRequestBell entry={pullRequestFixture} run={() => pending} />
+        </SessionPaneProvider>,
+      ),
+    )
+    const button = () => container.querySelector('button') as HTMLButtonElement
+    expect(button().getAttribute('aria-label')).toBe('Unsubscribe from #7')
+    await act(async () => button().click())
+    expect(button().disabled).toBe(true)
+    await act(async () => settle())
+    expect(button().disabled).toBe(false)
+  })
 })
