@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { NO_VISITS, lastVisitOf, recordDeparture } from '../crew-visits'
+import { NO_VISITS, lastVisitOf, recordDeparture } from '../visits'
 
 const CHILD = 'thr_child'
 

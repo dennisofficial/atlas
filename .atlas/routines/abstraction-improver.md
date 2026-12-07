@@ -2,11 +2,11 @@
 
 ## Backlog (ranked)
 
-1. `apps/tui/src/store/crew-visits.ts` re-export barrel of `@dltech/atlas-client/crew` (2 importers, one a spec); `apps/api/.../pod-sizing.service.ts` `PodSizing` type (one impl, injected by the class token, fixture builds the real class).
-2. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
+1. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
 
 ## Ruled out (earn their keep)
 
+- `apps/api/src/api/platform/sessions/pod-sizing.service.ts` `PodSizing` type — test seam: `sessions.blob.spec.ts` and `sessions.naming.fixture.ts` pass stub objects through it.
 - `plugins/services/src/pod/status.ts` `hasEvent` — private, both callers vary `type`; inlining only duplicates the predicate.
 - Core `podBusyOf` — `apps/web` `thread-pod-chip.tsx` uses it.
 - Core `repoFullNameOf` (`packages/core/src/github/pr-repo.ts`, unified by #3317) — not `normalizedPrRepo`: it keeps case, and `pr-failed-checks-lines.ts` gets webhook `full_name` repos (mixed case possible), so a swap changes the `gh` commands shown.
@@ -103,3 +103,11 @@
 - Deleted `fieldChanges` (`packages/client/src/settings/setting-fields.ts`), a pass-through to `diffChanges`, and its web re-export; 2 web and 3 mobile callers call `diffChanges`. README updated.
 - Pinned `fieldValuesFrom` and the field diff in new `client/src/settings/__tests__/setting-fields.spec.ts`; mutation-checked diff keeping unchanged keys (1 fail) and no type fallback (1 fail).
 - Open PRs #3494/#3493 touched none of these files.
+
+### 2026-12-07
+
+- Deleted `apps/tui/src/store/crew-visits.ts`, a re-export barrel of `@dltech/atlas-client/crew`; `use-crew.ts` imports from the client package.
+- Moved its spec next to the code as `packages/client/src/crew/__tests__/visits.spec.ts` (client had none for visits).
+- Mutation-checked: in-place mutate (1 fail), null guard (1), `lastVisitOf` always null (4), swapped key (4).
+- Ruled out `PodSizing`: typing the field as the class broke two specs that inject stubs.
+- Open PRs #3564/#3562 touched none of these files.
