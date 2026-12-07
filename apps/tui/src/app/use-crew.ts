@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { isTeammateType, standingsOfCrew, type ECrewStanding } from '@dltech/atlas-core'
-import { isSubagentWorking } from '@dltech/atlas-client/crew'
+import {
+  isSubagentWorking,
+  lastVisitOf,
+  NO_VISITS,
+  recordDeparture,
+  type CrewVisits,
+} from '@dltech/atlas-client/crew'
 import type { CrewRow } from '@dltech/atlas-plugin-crew/client'
 
-import { lastVisitOf, NO_VISITS, recordDeparture, type CrewVisits } from '../store/crew-visits'
 import type { SidebarSubagent } from '../store/subagent-row'
 import { crewMemberRowsOf, crewRowsetOf, crewSidebarRowsOf } from './crew-rows'
 
