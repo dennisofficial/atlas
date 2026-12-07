@@ -75,12 +75,12 @@ describe('the footer tone in a 1M window', () => {
 
   test('warns from 200k and spells out the rotate hint', () => {
     expect(toneAt(200_000)).toBe(EContextTone.Warning)
-    expect(textOf({ used: 200_000, limit: MILLION })).toBe('context 20% — /rotate to rotate')
+    expect(textOf({ used: 200_000, limit: MILLION })).toBe('context 200.0k 20% — /rotate to rotate')
   })
 
   test('turns red from 400k', () => {
     expect(toneAt(400_000)).toBe(EContextTone.Danger)
-    expect(textOf({ used: 400_000, limit: MILLION })).toBe('context 40% — /rotate to rotate')
+    expect(textOf({ used: 400_000, limit: MILLION })).toBe('context 400.0k 40% — /rotate to rotate')
   })
 })
 
@@ -99,7 +99,7 @@ describe('thresholds from the preferences', () => {
     const preferences = { 'context.warnAt': 100, 'context.dangerAt': 150 }
     expect(textOf({ used: 99_000, limit: MILLION, preferences })).toBe('99.0k 10%')
     expect(textOf({ used: 120_000, limit: MILLION, preferences })).toBe(
-      'context 12% — /rotate to rotate',
+      'context 120.0k 12% — /rotate to rotate',
     )
     const tone = footerContextOf({
       reading: reading({ used: 150_000, limit: MILLION }),

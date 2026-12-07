@@ -133,10 +133,10 @@ describe('the footer', () => {
     expect(await readingInkOf({ tone: EContextTone.Neutral, reading: '400.0k 40%' })).toBe(
       rgbOf(parseColor(theme.meta)),
     )
-    expect(await readingInkOf({ tone: EContextTone.Warning, reading: 'context 40%' })).toBe(
+    expect(await readingInkOf({ tone: EContextTone.Warning, reading: 'context 400.0k 40%' })).toBe(
       rgbOf(parseColor(theme.warn)),
     )
-    expect(await readingInkOf({ tone: EContextTone.Danger, reading: 'context 40%' })).toBe(
+    expect(await readingInkOf({ tone: EContextTone.Danger, reading: 'context 400.0k 40%' })).toBe(
       rgbOf(parseColor(theme.error)),
     )
   })

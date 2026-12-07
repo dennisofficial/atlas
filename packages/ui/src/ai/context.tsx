@@ -168,9 +168,9 @@ export function Context({
         )}
       </HoverCardTrigger>
       <HoverCardContent className="flex w-64 flex-col gap-3">
-        <div className="flex items-center justify-between gap-3 text-sm">
+        <div className="flex flex-col gap-0.5 text-sm">
           <span className="font-medium">Context</span>
-          <span className="text-muted-foreground tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {contextUsageLabelOf({ used, limit, caption })}
           </span>
         </div>

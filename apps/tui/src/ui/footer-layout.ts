@@ -79,20 +79,21 @@ export function readouts(context: FooterContext): readonly FooterReadout[] {
   }
 
   const percent = `${Math.round(context.percent)}%`
+  const used = context.tokensUsed === undefined ? null : formatTokens(context.tokensUsed)
+  const head = used === null ? percent : `${used} ${percent}`
 
   if (isContextWarning(context.tone)) {
-    const spelled = `context ${percent} — ${ROTATE_COMMAND} to rotate`
+    const spelled = `context ${head} — ${ROTATE_COMMAND} to rotate`
     return [
       ...(meters.length === 0 ? [] : [{ full: true, text: spelled, meters }]),
       { full: true, text: spelled, meters: [] },
       { full: false, text: spelled, meters: [] },
-      { full: false, text: `context ${percent}`, meters: [] },
+      { full: false, text: `context ${head}`, meters: [] },
+      { full: false, text: head, meters: [] },
       { full: false, text: percent, meters: [] },
     ]
   }
 
-  const used = context.tokensUsed === undefined ? null : formatTokens(context.tokensUsed)
-  const head = used === null ? percent : `${used} ${percent}`
   const withMeters = meters.map((unused, index) => ({
     full: true,
     text: head,
