@@ -66,6 +66,11 @@ watch-change reload, an after-turn refresh. The span is recorded in the waiting 
 appears under the `turn` or `hook` that waited even when the refresh itself started before that
 turn, outside any trace.
 
+On an `initial` or `reconnect` refresh, each `resource.arm` starts beside `resource.status`
+(from the release that added it, 2026-12-07), so on a waking pod its duration covers the wake.
+Measure the arm's cost on the turn as `max(arm end) - status end`, never as the arm's duration.
+An after-turn refresh arms only a watch the status call did not report.
+
 These root spans carry the same service:
 
 ```

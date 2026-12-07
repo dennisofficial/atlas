@@ -172,6 +172,7 @@ export class ResourceSync {
           trace: this.args.trace,
           shared: this.args.shared,
           adopt: (adoption) => this.adoptOf(adoption),
+          armAhead: reason !== undefined,
           loadingOf: (resource) => this.backgroundLoads.has(resource),
           onBackground: (background) => this.trackBackground(background),
           onLoad: (load) => this.trackRefreshLoad(load),

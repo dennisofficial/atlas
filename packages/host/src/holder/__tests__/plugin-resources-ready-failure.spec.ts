@@ -31,7 +31,7 @@ const daemonResourceOf = (args: { name: string; loads: string[] }): PodResource<
 })
 
 describe('a refresh against a sandbox that never answers', () => {
-  it('stops issuing pod calls after the first ready failure', async () => {
+  it('stops issuing pod calls after the first round of ready failures', async () => {
     const attempts = { count: 0 }
     const loads: string[] = []
     const turn = rig({
@@ -47,7 +47,7 @@ describe('a refresh against a sandbox that never answers', () => {
     await turn.run()
     const elapsed = performance.now() - startedAt
 
-    expect(attempts.count).toBe(1)
+    expect(attempts.count).toBe(2)
     expect(loads).toEqual([])
     expect(elapsed).toBeLessThan(FAILURE_MS * 2)
   })
