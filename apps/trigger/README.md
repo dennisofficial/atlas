@@ -65,6 +65,10 @@ writes a row, so this task is the backstop, the sweep, and the executor of a tea
 holds. `PREVIEW_SWEEP_DRY_RUN=1` makes the sweep log its plan without deleting, which is the first
 pass to run against the existing leaked tunnels.
 
+## Keeping sleeping pods warm
+
+`pod-keep-warm` runs hourly at :35. It wakes each Agent37 pod of a live session that slept 4 hours or more, holds it 30 seconds, and puts it back to sleep under a fence on its session and lease rows, so a later wake restores fast; a pod that got a message or a host meanwhile stays awake. After the sleep it records the session as sleeping and closes its sandbox run, in case the Agent37 webhook is lost.
+
 ## How the API starts a task
 
 The API starts `pod-sleep` and `pod-resize` by id with this project's key,

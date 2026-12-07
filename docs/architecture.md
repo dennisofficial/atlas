@@ -541,7 +541,9 @@ backoff is not an in-memory timer: it is a recorded deadline (0021).
   the sandbox slept before this wake, read from the provider's own record (`slept_at`) while the pod is
   still asleep. A sandbox that slept 6 hours or more restores slowly on Agent37 (1 to 15 minutes, not
   a hang), so its live row says "Waking sandbox after 7 h asleep, this can take a few minutes… N s". No row
-  claims cold storage: Agent37 answers the sleep age and nothing about where the image lives. The same
+  claims cold storage: Agent37 answers the sleep age and nothing about where the image lives. The
+  hourly `pod-keep-warm` trigger.dev task wakes and re-sleeps every pod of a live session asleep 4 hours
+  or more, so it stays on a fast checkpoint restore. The same
   age rides on the wake's `pod_started` stages as `slept_for_ms`, so wake time can be charted against
   the sleep that preceded it. A quicker wake, or a pod that
   was already running, records nothing. The wait is bounded by the 5-minute wake deadline. A failed wake
