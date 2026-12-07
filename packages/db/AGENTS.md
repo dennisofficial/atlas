@@ -47,7 +47,9 @@ Prisma 8 packages live under `migrations/app/<ts>_<slug>/` (`migration.ts`, `mig
 - Plan a migration with `bun run contract:emit && bunx prisma migration plan --name <slug>`.
   `migration plan` chains from the `db` ref, not from the newest directory on disk. After planning,
   keep the ref at the graph tip with `bunx prisma migration ref set db <hash>`. Otherwise pass
-  `--from <tip hash>`.
+  `--from <tip hash>`. `ref set` writes an empty `invariants` list. Put the old list back, or a
+  fresh database skips every data-only migration. `src/__tests__/db-ref-tip.spec.ts` fails until
+  you do.
 - Never hand-edit `ops.json` or `migration.json`. Edit `migration.ts`, or a sibling module it
   imports such as `data-steps.ts`. Then self-emit with `bun migrations/app/<dir>/migration.ts`.
   `MIGRATION.HASH_MISMATCH` means you forgot the self-emit.
@@ -65,6 +67,8 @@ Prisma 8 packages live under `migrations/app/<ts>_<slug>/` (`migration.ts`, `mig
 - A data-only migration has the same `from` and `to` hash. A bare `db migrate` treats that edge as
   already applied. Give its `rawSql` an `invariantId`. Add that id to `refs/db.json`'s
   `invariants`. Migrate with `--to db`, which every script here does, so the run takes the edge.
+  `src/__tests__/fresh-database-migrate.spec.ts` migrates an empty database with the CLI and runs
+  `db verify --strict`. The other specs apply each `ops.json` in order and do not see the ref.
 - Never plan against, reset or `db update` a production database.
 
 ### Adopting an existing database
