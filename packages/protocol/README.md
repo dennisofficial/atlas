@@ -209,7 +209,10 @@ that serves it advertises `EDaemonCapability.McpRequest`.
 ### Run the daemon side of the link
 
 - `DaemonEngine`: the engine that holds a connection, replays the journal and runs the ops.
-- `defineOp({op, run})`, `DaemonGroup`, `DaemonGroupFactory`, `CallContext`: one op in one group.
+- `defineOp({op, deadlineMs?, run})`, `DaemonGroup`, `DaemonGroupFactory`, `CallContext`: one op in
+  one group. With `deadlineMs`, a call that runs longer fails with `deadlineMessage({op, deadlineMs})`
+  and its `ctx.signal` aborts, so the op stops its process.
+- `invokeOp({handler, op, ctx})`: runs one registered op to a `CallResult`, deadline included.
 - `MemoryCallStore`, `CallStore`, `CallJournal`, `parseCallJournal`, `ECallJournalState`: the journal
   a restart replays, the port of a stored one, and the parse of a stored one.
 - `daemonToken({secret, sandboxName})`, `daemonTokenMatches({want, token})`: the token the host

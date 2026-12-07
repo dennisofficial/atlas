@@ -28,7 +28,51 @@ export const interruptedByRestart = (op: OpName): CallResult =>
     message: interruptedByRestartMessage(op),
   })
 
+export const deadlineMessage = (args: { op: OpName; deadlineMs: number }): string =>
+  `${args.op} did not finish within ${Math.ceil(args.deadlineMs / 1000)} s, so the pod stopped it. Narrow the path, glob or pattern and try again.`
+
+const runUntilDeadline = async (args: {
+  handler: RegisteredOp
+  op: CallOp
+  ctx: CallContext
+  deadlineMs: number
+}): Promise<CallResult> => {
+  const expiry = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<CallResult>((resolve) => {
+    timer = setTimeout(() => {
+      expiry.abort()
+      resolve(
+        failedResult({
+          op: args.op.op,
+          code: ECallFailure.Internal,
+          message: deadlineMessage({ op: args.op.op, deadlineMs: args.deadlineMs }),
+        }),
+      )
+    }, args.deadlineMs)
+  })
+  const signal = AbortSignal.any([args.ctx.signal, expiry.signal])
+  try {
+    return await Promise.race([
+      invokeHandler({ handler: args.handler, op: args.op, ctx: { ...args.ctx, signal } }),
+      expired,
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export const invokeOp = async (args: {
+  handler: RegisteredOp
+  op: CallOp
+  ctx: CallContext
+}): Promise<CallResult> => {
+  const { deadlineMs } = args.handler
+  if (deadlineMs === undefined) return await invokeHandler(args)
+  return await runUntilDeadline({ ...args, deadlineMs })
+}
+
+const invokeHandler = async (args: {
   handler: RegisteredOp
   op: CallOp
   ctx: CallContext

@@ -31,3 +31,4 @@ export {
   type GroupContext,
   type RegisteredOp,
 } from './group'
+export { deadlineMessage, invokeOp } from './results'
