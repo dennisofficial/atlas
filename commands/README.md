@@ -70,6 +70,9 @@ command registry of every session.
   model for a handoff brief, then append one `rotated` event. The automatic rotation after a turn
   calls it too, and so does the pre-step relief of a running turn, which passes its abort `signal`.
   A manual `/rotate` passes its `inboxId`, which lands on the event so it closes that command.
+  After the `rotated` event it appends one `context-loaded` event for each current context block, so
+  the blocks stay after the rotation. A `context-loaded` event alone does not count as work for a
+  new rotation.
 - `REFUSAL_ROTATE_NOTHING`, `REFUSAL_ROTATE_NO_MODEL`, `REFUSAL_ROTATE_UNCHANGED`,
   `REFUSAL_ROTATE_EMPTY`, `REFUSAL_ROTATE_FAILED`: the refusal sentences of the handler.
 - A run while a sub-agent works appends one `rotation-pending` with the running agents, the

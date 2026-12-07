@@ -33,8 +33,9 @@ The package ships TypeScript source with no build step.
 | `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                        |
 | `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                  |
 |                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`, `lib/diff-sides`.                    |
+|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`.                                                              |
 | `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                              |
-| `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`.                                                        |
+| `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`, `hooks/use-color-scheme`.                              |
 | `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                     |
 | `@dltech/atlas-ui/fixtures/*.json`   | Raw recorded data, such as `real-transcript.json`.                                                       |
 | `@dltech/atlas-ui/theme.css`         | The generated color variables.                                                                           |
@@ -75,6 +76,8 @@ The package ships TypeScript source with no build step.
 ### Compose an AI pattern
 
 - `ai/message`, `ai/message-response`, `ai/tool`, `ai/reasoning`, `ai/chain-of-thought`.
+- `ai/message` `UserMessage` `onRetry`: the row shows a Retry action for a message that was not sent.
+- `ai/context`: `Context({ used, limit, tone })` draws the context ring and its usage card. The caller decides `tone` (`EContextRingTone`); the ring does not derive it from the percent. `caption` replaces the `used / limit` label. `contextToneClassOf(tone)` gives the text color class.
 - `ai/message-images`: `MessageAttachments` shows image previews when an attachment has `src`; a file with `onActivate` renders an accessible opening button, a file with `href` renders a link, and a file without either remains a static card. `MessageImageThumb({ image, size })` draws one image at `EMessageImageSize.Thumb` or `Preview`, and opens it in a dialog. Use it when a surface renders its own image. Its button carries `data-gallery-image={image.id}`. With `onOpen`, or below a `MessageImageOpenProvider`, a click calls that opener and the thumb mounts no dialog of its own, so a host can open its own viewer such as `ai/image-carousel`.
 - `ai/subagent-report`: each `SubagentReportEntry` can supply a `tail` node after its report body inside the expanded row, such as attachment controls.
 - `ai/subagent`: the card reads "Ran the {name} agent" with the elapsed time, and an ended card carries an optional `files` summary (`count`, `added`, `removed`) at the end of that row. A running card shows no summary.

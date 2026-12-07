@@ -73,6 +73,11 @@
 - `packages/session-details`: `POD_METRICS_WINDOW_MS` (900 000 ms) equals `POD_SPARK_WINDOW_MS` (`src/pod-metrics-series.ts:4`).
 - `plugins/github`: the usage example's `client: { hooks: [] }` is right; the API composes no client slot.
 - `packages/control`: exports with no consumer outside the package (`routineOf`, `readPromptsIn`, `subscribeIn` and the like) stay unlisted.
+- `packages/core`: pins render "after the latest compaction or rotation"; `latestReliefSeq` counts `rotated` and `history-compacted` (`src/record/rotation.ts:25-28`).
+- `packages/media`: "seven methods" of `MediaStore` (`src/media-store.ts:8-33`); 5 MiB and 8000 px are `MAX_INLINE_BYTES`, `MAX_API_EDGE` (`packages/core/src/images/limits.ts:13,16`).
+- `packages/ui`: image zoom "100% to 800%" is `MIN_SCALE = 1`, `MAX_SCALE = 8` (`src/ai/image-zoom-model.ts:13-14`).
+- `packages/session-details`: the `failed` rule for a sleeping or stopped pod with a reason lives in core (`packages/core/src/pod/pod-power.ts:40-50`).
+- `packages/session-details`: `CHECKS_INCOMPLETE`, `PULL_REQUEST_STATE_UNKNOWN`, `CheckCountPart`, `PullRequestStatus` have no outside consumer; they stay unlisted.
 
 ## Runs
 
@@ -147,3 +152,11 @@
 - Corrected 17 READMEs. Most fixes: omitted #3471 pod power and status-refresh exports (core), #3483/#3484 `EToolChoice` and `ToolOutcome.usage` (core), #3490 terminal exit and socket env exports (protocol, pods), stream `writeError`/`hydrateError` (wire, api-router), rail `jumpToId`/`topInset` (ui), mcp `McpCloudRow`, `MCP_VIEW`.
 - Wrong claims: previews reconcile always writes ingress, session-details lease fallback, `/summarise` default boundary, `runningAgents()` count, hook budget per phase, host provider owner.
 - Possible bugs: github ci-watch refusal names a `subscribe` tool (`plugins/github/src/pod/ci-watch-hook.ts:22`); `SUBSCRIPTIONS_VIEW`, `ApiCredentials` still open; `filteredToolRegistry` `maxEffect` unused.
+
+### 2026-12-07
+
+- Window: 74 h (Monday). 20 changed READMEs. Rotation: `packages/schedule` (no drift), `packages/session-details`.
+- Corrected 9 READMEs. Most fixes: omitted exports (agent `TracedClassifier`, core `currentContextEvents`, `RotationSettings`, `activeStartFailure`, `DEFAULT_CONTEXT_TONE_THRESHOLDS`, ui `ai/context` tone, `lib/mermaid-*`, `hooks/use-color-scheme`, media `/sharp` `assertPhotoInput`), and rotate `context-loaded` carry (commands).
+- Wrong claims: memory `memoryIndexHook` not exported, github `prStreamFrames` merged with mailbox steps, session-details `sandbox` optional.
+- Removed bloat: api-router web-internal skills client and history, github filter history, session-details reason line.
+- Possible bugs: `ApiCredentials` and `SessionStreamOlderPage` still not exported from api-router.

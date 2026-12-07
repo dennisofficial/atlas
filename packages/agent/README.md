@@ -55,6 +55,8 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   with the `purpose` and `threadId` of the step's `call` tag, the request sizes and hashes, the
   first-chunk marks and the token usage, including usage the port reported before it failed. The
   agent host wraps every session model in it.
+- `TracedClassifier({ inner, trace, status })`: a `ClassifierPort` that records each classify call
+  as one `model.call` span while `status.on` is true. The API wraps the session classifier in it.
 - The turn loop tags each step `{ purpose: EModelPurpose.Turn, threadId }`.
 - `traceTurn({ trace, model, record, threadId, entry, queuedAt?, firstToken?, run })`: runs one turn as the
   root `turn` span. `entry` is `ETurnEntry.Start` or `ETurnEntry.Resume`. `queuedAt` is the ISO time that
