@@ -1,12 +1,16 @@
+import { parseColor } from '@opentui/core'
+import { testRender } from '@opentui/react/test-utils'
 import { describe, expect, it } from 'bun:test'
 import React from 'react'
 
-import { EEffort, EMeterBand } from '@dltech/atlas-core'
+import { EContextTone, EEffort, EMeterBand } from '@dltech/atlas-core'
 
 import { Footer } from '../components/footer'
 import { FOOTER_GUTTER } from '../footer-layout'
 import { cellsOf } from '../hint-layout'
-import { frameOf } from './transcript-fixture'
+import { teardown } from '../markdown/__tests__/harness'
+import { theme } from '../theme'
+import { frameOf, HEIGHT } from './transcript-fixture'
 
 const MODEL = 'haiku-4-5'
 
@@ -21,6 +25,7 @@ const footer = (props: {
   width: number
   percent?: number
   tokensUsed?: number
+  tone?: EContextTone
   meters?: readonly { label: string; band: EMeterBand; text: string }[]
 }): React.ReactNode => (
   <Footer
@@ -32,12 +37,35 @@ const footer = (props: {
       : {
           context: {
             percent: props.percent,
+            tone: props.tone ?? EContextTone.Neutral,
             ...(props.tokensUsed === undefined ? {} : { tokensUsed: props.tokensUsed }),
             ...(props.meters === undefined ? {} : { meters: props.meters }),
           },
         })}
   />
 )
+
+const rgbOf = (colour: { r: number; g: number; b: number }): string =>
+  [colour.r, colour.g, colour.b].map((channel) => Math.round(channel * 255)).join(',')
+
+const readingInkOf = async (args: { tone: EContextTone; reading: string }): Promise<string> => {
+  const setup = await testRender(
+    <box flexDirection="column" width={140} height={HEIGHT}>
+      {footer({ width: 140, percent: 40, tokensUsed: 400_000, tone: args.tone })}
+    </box>,
+    { width: 140, height: HEIGHT },
+  )
+  try {
+    await setup.renderOnce()
+    const span = setup
+      .captureSpans()
+      .lines.flatMap((line) => line.spans)
+      .find((one) => one.text.includes(args.reading))
+    return span === undefined ? 'missing' : rgbOf(span.fg)
+  } finally {
+    await teardown(setup)
+  }
+}
 
 const rowsOf = (frame: string): string[] =>
   frame
@@ -94,8 +122,23 @@ describe('the footer', () => {
   })
 
   it('spells out the consequence once the window is under pressure', async () => {
-    const frame = await frameOf(footer({ width: 100, percent: 86 }), 100)
-    expect(frame).toContain('context 86% — /compact to compact')
+    const frame = await frameOf(
+      footer({ width: 100, percent: 86, tone: EContextTone.Warning }),
+      100,
+    )
+    expect(frame).toContain('context 86% — /rotate to rotate')
+  })
+
+  it('inks the reading by the tone the model decided', async () => {
+    expect(await readingInkOf({ tone: EContextTone.Neutral, reading: '400.0k 40%' })).toBe(
+      rgbOf(parseColor(theme.meta)),
+    )
+    expect(await readingInkOf({ tone: EContextTone.Warning, reading: 'context 400.0k 40%' })).toBe(
+      rgbOf(parseColor(theme.warn)),
+    )
+    expect(await readingInkOf({ tone: EContextTone.Danger, reading: 'context 400.0k 40%' })).toBe(
+      rgbOf(parseColor(theme.error)),
+    )
   })
 
   it('keeps to one row with no meter at all when there is nothing to report', async () => {

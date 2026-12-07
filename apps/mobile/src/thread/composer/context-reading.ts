@@ -1,6 +1,10 @@
 import { contextPercentOf } from '@dltech/atlas-client/session'
 import {
   type AccountUsage,
+  type ContextToneThresholds,
+  contextToneCaptionOf,
+  contextToneOf,
+  EContextTone,
   EMeterBand,
   formatCountdown,
   formatUtilization,
@@ -41,8 +45,12 @@ export type ContextRingProps = {
   usage: UsageReportDto | null
 }
 
-const CONTEXT_WARN_PERCENT = 70
-const CONTEXT_DANGER_PERCENT = 90
+const TONE_OF_CONTEXT: Record<EContextTone, EPopoverTone> = {
+  [EContextTone.Unknown]: EPopoverTone.Muted,
+  [EContextTone.Neutral]: EPopoverTone.Foreground,
+  [EContextTone.Warning]: EPopoverTone.Warning,
+  [EContextTone.Danger]: EPopoverTone.Destructive,
+}
 
 const TONE_OF_BAND: Record<EMeterBand, EPopoverTone> = {
   [EMeterBand.Unknown]: EPopoverTone.Muted,
@@ -56,12 +64,16 @@ const TONE_OF_BAND: Record<EMeterBand, EPopoverTone> = {
 export const ringPercentOf = (context: ContextMeter | null): number | null =>
   context === null ? null : contextPercentOf({ used: context.used, window: context.window })
 
-export const contextToneOf = (percent: number | null): EPopoverTone => {
-  if (percent === null) return EPopoverTone.Muted
-  if (percent >= CONTEXT_DANGER_PERCENT) return EPopoverTone.Destructive
-  if (percent >= CONTEXT_WARN_PERCENT) return EPopoverTone.Warning
-  return EPopoverTone.Foreground
-}
+export const ringToneOf = ({
+  context,
+  thresholds,
+}: {
+  context: ContextMeter | null
+  thresholds: ContextToneThresholds
+}): EPopoverTone =>
+  TONE_OF_CONTEXT[
+    contextToneOf({ used: context?.used ?? null, window: context?.window ?? null, ...thresholds })
+  ]
 
 export const contextLabelOf = (context: ContextMeter | null): string => {
   const percent = ringPercentOf(context)
@@ -71,32 +83,29 @@ export const contextLabelOf = (context: ContextMeter | null): string => {
 export const shownUsageOf = (usage: UsageReportDto | null): AccountUsage | null =>
   usage === null || usage.metered === false ? null : usage
 
-const THOUSAND = 1_000
-const MILLION = 1_000_000
-
-const compactTokensOf = (tokens: number): string => {
-  if (tokens < THOUSAND) return String(tokens)
-  if (tokens < MILLION) return `${Math.round(tokens / THOUSAND)}k`
-  return `${Number((tokens / MILLION).toFixed(1))}M`
-}
-
 const fractionOf = (percent: number | null): number =>
   percent === null ? 0 : Math.min(1, Math.max(0, percent / 100))
 
-const contextDetailOf = (context: ContextMeter | null): string => {
-  if (context?.used == null || context.window === null) return 'Not measured yet'
-  return `${compactTokensOf(context.used)} of ${compactTokensOf(context.window)} tokens`
-}
-
-const contextMeterOf = (context: ContextMeter | null): PopoverMeter => {
+const contextMeterOf = ({
+  context,
+  thresholds,
+}: {
+  context: ContextMeter | null
+  thresholds: ContextToneThresholds
+}): PopoverMeter => {
   const percent = ringPercentOf(context)
+  const caption = contextToneCaptionOf({
+    used: context?.used ?? null,
+    window: context?.window ?? null,
+    ...thresholds,
+  })
   return {
     key: 'context',
     label: 'Context window',
     value: percent === null ? '—' : `${percent}%`,
     fraction: fractionOf(percent),
-    detail: contextDetailOf(context),
-    tone: contextToneOf(percent),
+    detail: caption ?? 'Not measured yet',
+    tone: ringToneOf({ context, thresholds }),
   }
 }
 
@@ -118,17 +127,19 @@ const usageMetersOf = (args: { usage: AccountUsage; now: number }): readonly Pop
 
 export const popoverSectionsOf = ({
   context,
+  thresholds,
   usage,
   now,
 }: {
   context: ContextMeter | null
+  thresholds: ContextToneThresholds
   usage: AccountUsage | null
   now: number
 }): readonly PopoverSection[] => {
   const contextSection: PopoverSection = {
     key: 'context',
     title: null,
-    meters: [contextMeterOf(context)],
+    meters: [contextMeterOf({ context, thresholds })],
   }
   if (usage === null) return [contextSection]
   return [

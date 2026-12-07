@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 
-import { Context } from './context'
+import { Context, EContextRingTone } from './context'
 import { EEffort, ModelSelector } from './model-selector'
 import { EPromptAttachmentStatus, PromptInput, type PromptAttachment } from './prompt-input'
 
@@ -116,7 +116,12 @@ function ComposedPrompt() {
           effort={effort}
           onEffortChange={setEffort}
         />
-        <Context used={52_400} limit={200_000} className="ml-auto" />
+        <Context
+          used={52_400}
+          limit={200_000}
+          tone={EContextRingTone.Neutral}
+          className="ml-auto"
+        />
       </PromptInput>
     </div>
   )
@@ -144,7 +149,7 @@ export const ComposedWhileBusy: Story = {
         fast={false}
         onFastChange={() => undefined}
       />
-      <Context used={88_000} limit={200_000} className="ml-auto" />
+      <Context used={88_000} limit={200_000} tone={EContextRingTone.Neutral} className="ml-auto" />
     </PromptInput>
   ),
 }

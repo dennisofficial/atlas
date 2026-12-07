@@ -1,6 +1,6 @@
-import type { EEffort } from '@dltech/atlas-core'
+import type { EContextTone, EEffort } from '@dltech/atlas-core'
 
-import { COMPACT_COMMAND, isContextWarning } from './context-bar'
+import { isContextWarning, ROTATE_COMMAND } from './context-bar'
 import { EFFORT_ABBREVIATION } from './effort-label'
 import { footerItemCells, itemLadder, NO_FOOTER_ITEMS, type FooterItem } from './footer-item'
 import { cellsOf, HINT_SEPARATOR } from './hint-layout'
@@ -13,6 +13,7 @@ export type FooterEffort = EEffort
 
 export type FooterContext = {
   percent: number | null
+  tone: EContextTone
   tokensUsed?: number
   meters?: readonly FooterMeter[]
   measured?: boolean
@@ -78,20 +79,21 @@ export function readouts(context: FooterContext): readonly FooterReadout[] {
   }
 
   const percent = `${Math.round(context.percent)}%`
+  const used = context.tokensUsed === undefined ? null : formatTokens(context.tokensUsed)
+  const head = used === null ? percent : `${used} ${percent}`
 
-  if (isContextWarning(context.percent)) {
-    const spelled = `context ${percent} — ${COMPACT_COMMAND} to compact`
+  if (isContextWarning(context.tone)) {
+    const spelled = `context ${head} — ${ROTATE_COMMAND} to rotate`
     return [
       ...(meters.length === 0 ? [] : [{ full: true, text: spelled, meters }]),
       { full: true, text: spelled, meters: [] },
       { full: false, text: spelled, meters: [] },
-      { full: false, text: `context ${percent}`, meters: [] },
+      { full: false, text: `context ${head}`, meters: [] },
+      { full: false, text: head, meters: [] },
       { full: false, text: percent, meters: [] },
     ]
   }
 
-  const used = context.tokensUsed === undefined ? null : formatTokens(context.tokensUsed)
-  const head = used === null ? percent : `${used} ${percent}`
   const withMeters = meters.map((unused, index) => ({
     full: true,
     text: head,

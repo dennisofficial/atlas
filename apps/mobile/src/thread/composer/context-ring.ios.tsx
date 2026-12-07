@@ -35,6 +35,7 @@ import {
   shownUsageOf,
 } from './context-reading'
 import { ContextRingGlyph, toneColorOf } from './context-ring-glyph'
+import { useContextToneThresholds } from './use-context-tone-thresholds'
 
 const TRIGGER_HEIGHT = 28
 const POPOVER_CONTENT_WIDTH = 228
@@ -114,7 +115,13 @@ export const ContextRing = ({ context, usage }: ContextRingProps) => {
   const theme = useTheme()
   const dark = useIsDark()
   const [open, setOpen] = useState(false)
-  const sections = popoverSectionsOf({ context, usage: shownUsageOf(usage), now: Date.now() })
+  const thresholds = useContextToneThresholds()
+  const sections = popoverSectionsOf({
+    context,
+    thresholds,
+    usage: shownUsageOf(usage),
+    now: Date.now(),
+  })
 
   const handleOpen = () => setOpen(true)
 
@@ -144,7 +151,7 @@ export const ContextRing = ({ context, usage }: ContextRingProps) => {
                 pressed ? { backgroundColor: theme.muted } : null,
               ]}
             >
-              <ContextRingGlyph context={context} />
+              <ContextRingGlyph context={context} thresholds={thresholds} />
             </Pressable>
           </RNHostView>
         </Popover.Trigger>

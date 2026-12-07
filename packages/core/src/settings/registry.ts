@@ -1,3 +1,9 @@
+import {
+  CONTEXT_DANGER_PERCENT,
+  CONTEXT_WARN_PERCENT,
+  DEFAULT_CONTEXT_DANGER_AT_K,
+  DEFAULT_CONTEXT_WARN_AT_K,
+} from '../models/context-tone'
 import { EFFORT_LADDER, EEffort } from '../models/effort-ladder'
 import {
   PR_EDIT_MUTED_AUTHORS_FALLBACK,
@@ -38,6 +44,8 @@ export enum ESettingId {
   SubAgentRotateAt = 'context.subAgentRotateAt',
   TeammateNudgeAt = 'context.teammateNudgeAt',
   TeammateRotateAt = 'context.teammateRotateAt',
+  ContextWarnAt = 'context.warnAt',
+  ContextDangerAt = 'context.dangerAt',
   ImageRows = 'transcript.imageRows',
   FenceWrap = 'transcript.fenceWrap',
   Accent = 'appearance.accent',
@@ -145,7 +153,7 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     id: ESettingId.AutoRotate,
     page: ESettingPage.General,
     group: 'Context window',
-    label: 'Rotate the context automatically at',
+    label: 'Rotate automatically at',
     description:
       'How full the context window may get before Atlas rotates the thread by itself: one model call writes a handoff brief, a marker goes into the transcript, and the next step of the turn starts from the brief. It checks before each model step and when a turn ends, so the turn goes on from the brief. Zero turns off only this percentage: you can still rotate with /rotate, an agent can still rotate itself with rotate_context, and the token thresholds below still rotate sub-agents and teammates. Rotation is the v2 safety net; a summary of the old turns is the manual /summarise.',
     kind: ESettingKind.Range,
@@ -159,7 +167,7 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     id: ESettingId.SubAgentNudgeAt,
     page: ESettingPage.General,
     group: 'Context window',
-    label: 'Invite a sub-agent to rotate at',
+    label: 'Nudge a sub-agent at',
     description:
       'Thousands of context tokens at which a sub-agent is told once, as a system notice, that its context is large and that it may rotate itself with the rotate_context tool: a handoff brief replaces its history and it goes on from the brief. Told again only after a rotation. Zero never tells it.',
     kind: ESettingKind.Range,
@@ -187,7 +195,7 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     id: ESettingId.TeammateNudgeAt,
     page: ESettingPage.General,
     group: 'Context window',
-    label: 'Invite a teammate to rotate at',
+    label: 'Nudge a teammate at',
     description:
       'Thousands of context tokens at which a teammate session is told once, as a system notice, that its context is large and that it may rotate itself with the rotate_context tool: a handoff brief replaces its history and it goes on from the brief. Told again only after a rotation. Zero never tells it.',
     kind: ESettingKind.Range,
@@ -206,6 +214,32 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
       'Thousands of context tokens at which Atlas rotates a teammate session by itself before its next model step: one model call writes a handoff brief and the teammate goes on from it. Its own running sub-agents do not hold the rotation back. Zero leaves only the percentage above.',
     kind: ESettingKind.Range,
     fallback: 500,
+    minimum: 0,
+    maximum: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    id: ESettingId.ContextWarnAt,
+    page: ESettingPage.General,
+    group: 'Context window',
+    label: 'Context ring yellow at',
+    description: `Thousands of context tokens at which the context ring of a thread turns yellow, so a large context, which makes every call cost more, is seen before it grows further. The ring also turns yellow at ${CONTEXT_WARN_PERCENT}% of the model's window, whichever comes first. Zero leaves only the percentage.`,
+    kind: ESettingKind.Range,
+    fallback: DEFAULT_CONTEXT_WARN_AT_K,
+    minimum: 0,
+    maximum: 1000,
+    step: 50,
+    unit: 'k',
+  },
+  {
+    id: ESettingId.ContextDangerAt,
+    page: ESettingPage.General,
+    group: 'Context window',
+    label: 'Context ring red at',
+    description: `Thousands of context tokens at which the context ring of a thread turns red: time to /summarise or /rotate. The ring also turns red at ${CONTEXT_DANGER_PERCENT}% of the model's window, whichever comes first. Keep it above the yellow size; a lower value turns the ring straight from neutral to red. Zero leaves only the percentage.`,
+    kind: ESettingKind.Range,
+    fallback: DEFAULT_CONTEXT_DANGER_AT_K,
     minimum: 0,
     maximum: 1000,
     step: 50,

@@ -8,6 +8,7 @@ import type {
 
 import type { FooterItem } from '../ui/footer-item'
 import type { FooterContext, FooterLayout } from '../ui/footer-layout'
+import { useContextToneThresholds } from '../ui/context-tone-thresholds'
 import type { DraftControls } from '../ui/hooks/use-draft'
 import { modelLabel } from '../ui/model-label'
 import type { SidebarSection } from '../ui/sidebar-section'
@@ -66,6 +67,7 @@ export function useSessionChrome(args: {
     [at, row, view],
   )
   const context = useMemo(() => contextReadingOf(view), [at, view])
+  const thresholds = useContextToneThresholds()
   const repo = useMemo(() => repoOf(view), [at, view])
 
   const changes = useChanges({ api, sessionId, working })
@@ -125,7 +127,7 @@ export function useSessionChrome(args: {
   const items: FooterItem[] = [pod, prItem, bellItem].filter(
     (item): item is FooterItem => item !== undefined && item !== null,
   )
-  const footerContext = footerContextOf(context)
+  const footerContext = footerContextOf({ reading: context, thresholds })
   const footer = footerLayoutOf({
     width,
     model: modelLabel(row?.model.ref ?? ''),

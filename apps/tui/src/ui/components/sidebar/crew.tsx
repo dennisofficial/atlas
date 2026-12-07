@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 
-import { foldCrew, oneLine, type ECrewStanding } from '@dltech/atlas-core'
+import { contextToneOf, foldCrew, oneLine, type ECrewStanding } from '@dltech/atlas-core'
 
 import { pullRequestChip } from '../../pull-request-pill'
 import { crewTiersOf, type SidebarTeammate } from '../../../store/sidebar-model'
@@ -12,7 +12,8 @@ import {
   type SidebarSubagent,
 } from '../../../store/subagent-row'
 import { plural } from '@dltech/atlas-client/transcript'
-import { contextUsageTone } from '../../context-bar'
+import { contextToneColorOf } from '../../context-bar'
+import { useContextToneThresholds } from '../../context-tone-thresholds'
 import { useClickRegion } from '../../hooks/use-click-region'
 import { usePress } from '../../hooks/use-press'
 import { MARK_OF, NAME_INK_OF, STATE_INK_OF } from '../../subagent-ink'
@@ -104,6 +105,7 @@ const pullRequestSpanOf = (subagent: SidebarSubagent): Span | null => {
 }
 
 function FiguresLine(props: { subagent: SidebarSubagent; cells: number }): React.ReactNode {
+  const thresholds = useContextToneThresholds()
   const context = subagentContextLabel(props.subagent.context)
   const pill = pullRequestSpanOf(props.subagent)
   if (props.subagent.model === null && context === null && pill === null) return null
@@ -115,7 +117,18 @@ function FiguresLine(props: { subagent: SidebarSubagent; cells: number }): React
   const usage: readonly Span[] =
     context === null || props.subagent.context === undefined
       ? []
-      : [{ text: context, fg: contextUsageTone(props.subagent.context.tokens) }]
+      : [
+          {
+            text: context,
+            fg: contextToneColorOf(
+              contextToneOf({
+                used: props.subagent.context.tokens,
+                window: props.subagent.context.window,
+                ...thresholds,
+              }),
+            ),
+          },
+        ]
   const reading: readonly Span[] =
     pill === null ? usage : usage.length === 0 ? [pill] : [pill, { text: ' ' }, ...usage]
 

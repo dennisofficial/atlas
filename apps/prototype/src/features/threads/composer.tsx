@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 
-import { Context } from '@dltech/atlas-ui/ai/context'
+import { Context, EContextRingTone } from '@dltech/atlas-ui/ai/context'
 import { EEffort, ModelSelector } from '@dltech/atlas-ui/ai/model-selector'
 import type { PlanStep } from '@dltech/atlas-ui/ai/plan'
 import { PlanSummary } from '@dltech/atlas-ui/ai/plan-summary'
@@ -111,6 +111,8 @@ export function Composer({
               className="ml-auto"
               used={52_400}
               limit={200_000}
+              tone={EContextRingTone.Neutral}
+              caption="52k of 200k, yellow from 140k"
               breakdown={CONTEXT_BREAKDOWN}
             />
           ) : null}

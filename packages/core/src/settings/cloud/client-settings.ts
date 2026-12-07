@@ -14,6 +14,8 @@ export const CLIENT_SETTING_IDS: readonly ESettingId[] = [
   ESettingId.BlockPadding,
   ESettingId.ComposerEdge,
   ESettingId.Logo,
+  ESettingId.ContextWarnAt,
+  ESettingId.ContextDangerAt,
 ]
 
 const CLIENT_SETTING_ID_SET: ReadonlySet<string> = new Set(CLIENT_SETTING_IDS)

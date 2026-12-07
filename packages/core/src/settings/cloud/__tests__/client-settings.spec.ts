@@ -30,8 +30,8 @@ describe('CLIENT_SETTING_IDS', () => {
       expect(validateCloudSetting({ key: accent.id, stored: encoded(option.value) }).ok).toBe(true)
     }
   })
-  it('names the seven look keys the new TUI reads, each with a definition the registry keeps', () => {
-    expect(CLIENT_SETTING_IDS).toHaveLength(7)
+  it('names the nine keys the clients read, each with a definition the registry keeps', () => {
+    expect(CLIENT_SETTING_IDS).toHaveLength(9)
     for (const id of CLIENT_SETTING_IDS) {
       const definition = definitionOf(id)
       expect(definition.id).toBe(id)

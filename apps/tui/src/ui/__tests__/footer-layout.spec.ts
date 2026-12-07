@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
-import { EEffort, EMeterBand } from '@dltech/atlas-core'
+import { EContextTone, EEffort, EMeterBand } from '@dltech/atlas-core'
 
-import { CONTEXT_WARN_PERCENT } from '../context-bar'
 import { EFooterItemReach, type FooterItem } from '../footer-item'
 import {
   FOOTER_GUTTER,
@@ -26,7 +25,7 @@ const at = (width: number): FooterLayout =>
     width,
     model: MODEL,
     effort: EEffort.Medium,
-    context: { percent: 62, tokensUsed: 124_000, meters: METERS },
+    context: { percent: 62, tokensUsed: 124_000, meters: METERS, tone: EContextTone.Neutral },
   })
 
 const meterLabels = (layout: FooterLayout): readonly string[] =>
@@ -86,13 +85,22 @@ describe('footerLayout at ease', () => {
       width: 200,
       model: MODEL,
       effort: EEffort.Medium,
-      context: { percent: 86 },
+      context: { percent: 86, tone: EContextTone.Warning },
     })
     expect(layout.instruments.context).toEqual({
       full: true,
-      text: 'context 86% — /compact to compact',
+      text: 'context 86% — /rotate to rotate',
       meters: [],
     })
+  })
+
+  it('keeps a high percent quiet while the tone is neutral', () => {
+    const layout = footerLayout({
+      width: 200,
+      model: MODEL,
+      context: { percent: 86, tokensUsed: 172_000, tone: EContextTone.Neutral },
+    })
+    expect(layout.instruments.context?.text).toBe('172.0k 86%')
   })
 
   it('shows no read-out at all when there is no context to report', () => {
@@ -122,7 +130,7 @@ describe('footerLayout meters', () => {
     const layout = footerLayout({
       width: 200,
       model: MODEL,
-      context: { percent: 62, tokensUsed: 124_000 },
+      context: { percent: 62, tokensUsed: 124_000, tone: EContextTone.Neutral },
     })
     expect(layout.instruments.context).toEqual({
       full: true,
@@ -136,9 +144,9 @@ describe('footerLayout meters', () => {
       width: 200,
       model: MODEL,
       effort: EEffort.Medium,
-      context: { percent: 86, meters: METERS },
+      context: { percent: 86, meters: METERS, tone: EContextTone.Warning },
     })
-    expect(warned.instruments.context?.text).toBe('context 86% — /compact to compact')
+    expect(warned.instruments.context?.text).toBe('context 86% — /rotate to rotate')
     expect(meterLabels(warned)).toEqual(['5h', 'wk'])
   })
 })
@@ -163,7 +171,7 @@ describe('footerLayout under pressure', () => {
         model: MODEL,
         effort: EEffort.Medium,
         fast: true,
-        context: { percent: 62, tokensUsed: 124_000, meters: METERS },
+        context: { percent: 62, tokensUsed: 124_000, meters: METERS, tone: EContextTone.Neutral },
       })
     for (const width of WIDTHS) {
       const effort = fastAt(width).instruments.effort
@@ -216,10 +224,10 @@ describe('footerLayout under pressure', () => {
         width,
         model: MODEL,
         effort: EEffort.Medium,
-        context: { percent: CONTEXT_WARN_PERCENT + 11 },
+        context: { percent: 86, tone: EContextTone.Danger },
       })
     const spelled = (layout: FooterLayout): boolean =>
-      layout.instruments.context?.text.includes('/compact to compact') === true
+      layout.instruments.context?.text.includes('/rotate to rotate') === true
     for (let width = 200; width >= 40; width -= 1) {
       const layout = warned(width)
       if (!spelled(layout)) {
@@ -250,7 +258,7 @@ const withItems = (width: number): FooterLayout =>
     model: MODEL,
     effort: EEffort.Medium,
     items: PILLS,
-    context: { percent: 62, tokensUsed: 124_000, meters: METERS },
+    context: { percent: 62, tokensUsed: 124_000, meters: METERS, tone: EContextTone.Neutral },
   })
 
 const itemIds = (layout: FooterLayout): readonly string[] =>
@@ -359,7 +367,7 @@ describe('footerLayout carrying items', () => {
 
 describe('a context window nothing measured', () => {
   it('says the slot is unknown rather than reading zero', () => {
-    const forms = readouts({ percent: 0, measured: false, meters: [] })
+    const forms = readouts({ percent: 0, measured: false, meters: [], tone: EContextTone.Unknown })
     for (const form of forms) expect(form.text).toContain(UNMEASURED_CONTEXT)
     expect(forms.some((form) => form.text.includes('0%'))).toBe(false)
   })
@@ -369,7 +377,7 @@ describe('a context window nothing measured', () => {
       width: 40,
       model: MODEL,
       effort: EEffort.Medium,
-      context: { percent: 0, measured: false, meters: [] },
+      context: { percent: 0, measured: false, meters: [], tone: EContextTone.Unknown },
     })
     expect(laid.instruments.context?.text).toContain(UNMEASURED_CONTEXT)
   })
@@ -378,19 +386,24 @@ describe('a context window nothing measured', () => {
     const laid = footerLayout({
       width: FOOTER_GUTTER * 2 + UNMEASURED_CONTEXT.length,
       model: MODEL,
-      context: { percent: 0, measured: false, meters: [] },
+      context: { percent: 0, measured: false, meters: [], tone: EContextTone.Unknown },
     })
     expect(laid.instruments.context?.text).toBe(UNMEASURED_CONTEXT)
     expect(laid.instrumentCells).toBeLessThanOrEqual(UNMEASURED_CONTEXT.length)
   })
 
   it('leaves an ordinary reading alone', () => {
-    const forms = readouts({ percent: 42, tokensUsed: 1200, meters: [] })
+    const forms = readouts({
+      percent: 42,
+      tokensUsed: 1200,
+      meters: [],
+      tone: EContextTone.Neutral,
+    })
     for (const form of forms) expect(form.text).not.toContain(UNMEASURED_CONTEXT)
   })
 
   it('shows an em dash while no call has reported usage', () => {
-    const forms = readouts({ percent: null, meters: [] })
+    const forms = readouts({ percent: null, meters: [], tone: EContextTone.Unknown })
     for (const form of forms) expect(form.text).toBe(UNMEASURED_READING)
   })
 })

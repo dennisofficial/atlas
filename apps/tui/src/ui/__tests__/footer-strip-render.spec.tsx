@@ -4,7 +4,7 @@ import { testRender } from '@opentui/react/test-utils'
 import { act } from 'react'
 import React from 'react'
 
-import { EEffort } from '@dltech/atlas-core'
+import { EContextTone, EEffort } from '@dltech/atlas-core'
 
 import { Footer } from '../components/footer'
 import { hoverGround } from '../components/footer-strip'
@@ -48,7 +48,7 @@ const footer = (props: {
     effort={EEffort.Medium}
     items={props.items}
     strip={props.strip ?? null}
-    context={{ percent: 62, tokensUsed: 124_000 }}
+    context={{ percent: 62, tokensUsed: 124_000, tone: EContextTone.Neutral }}
     {...(props.onActivateItem === undefined ? {} : { onActivateItem: props.onActivateItem })}
   />
 )

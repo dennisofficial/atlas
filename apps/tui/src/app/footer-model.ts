@@ -1,4 +1,10 @@
-import { EEffort, contextPressure } from '@dltech/atlas-core'
+import {
+  EContextTone,
+  EEffort,
+  contextPressure,
+  contextToneOf,
+  type ContextToneThresholds,
+} from '@dltech/atlas-core'
 
 import type { FooterItem } from '../ui/footer-item'
 import {
@@ -12,11 +18,18 @@ import type { SessionContextReading } from './session-view'
 export const effortOf = (name: string): EEffort =>
   Object.values(EEffort).find((one) => one === name) ?? EEffort.Medium
 
-export const footerContextOf = (reading: SessionContextReading | null): FooterContext => {
-  if (reading === null || reading.used === null) return { percent: null }
+export const footerContextOf = (args: {
+  reading: SessionContextReading | null
+  thresholds: ContextToneThresholds
+}): FooterContext => {
+  const { reading } = args
+  if (reading === null || reading.used === null) {
+    return { percent: null, tone: EContextTone.Unknown }
+  }
 
   const pressure = contextPressure({ used: reading.used, window: reading.limit })
-  return { percent: pressure.percent, tokensUsed: pressure.used }
+  const tone = contextToneOf({ used: reading.used, window: reading.limit, ...args.thresholds })
+  return { percent: pressure.percent, tokensUsed: pressure.used, tone }
 }
 
 export const footerLayoutOf = (args: {

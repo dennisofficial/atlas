@@ -21,6 +21,7 @@ import {
 import { AccessScreen } from './access-screen'
 import { OverlaysScreen } from './app-overlays'
 import { ChatScreenHost } from './chat-screen-host'
+import { ContextToneProvider } from './context-tone-provider'
 import { ModelSwitcher } from './model-switcher'
 import { NewSessionHost } from './new-session-host'
 import { createSessionClient, type SessionClient } from './session-client'
@@ -156,7 +157,6 @@ export function AppNext(props: AppNextProps): React.ReactNode {
   })
 
   const openedSessionId = screen.screen === EScreen.Transcript ? screen.sessionId : null
-
   useEffect(() => {
     if (openedSessionId !== null) handleRememberSession(openedSessionId)
   }, [handleRememberSession, openedSessionId])
@@ -172,7 +172,6 @@ export function AppNext(props: AppNextProps): React.ReactNode {
       }
 
       if (pick.choice.handleKey(key)) return
-
       if (overlays.handleKey(key)) return
 
       if (key.ctrl && key.name === 'p' && pick.canPickModel) {
@@ -225,18 +224,20 @@ export function AppNext(props: AppNextProps): React.ReactNode {
   const switcher = <ModelSwitcher choice={pick.choice} width={width} />
 
   const withOverlay = (body: React.ReactNode): React.ReactNode => (
-    <box flexDirection="column" flexGrow={1} width={width}>
-      {body}
-      <OverlaysScreen
-        width={width}
-        cwd={cwd}
-        drawer={panel.drawer}
-        sidebarWidth={panel.sidebarWidth}
-        accounts={overlays.accounts}
-        onboarding={overlays.onboarding}
-        shown={overlays.shown}
-      />
-    </box>
+    <ContextToneProvider preferences={account?.preferences}>
+      <box flexDirection="column" flexGrow={1} width={width}>
+        {body}
+        <OverlaysScreen
+          width={width}
+          cwd={cwd}
+          drawer={panel.drawer}
+          sidebarWidth={panel.sidebarWidth}
+          accounts={overlays.accounts}
+          onboarding={overlays.onboarding}
+          shown={overlays.shown}
+        />
+      </box>
+    </ContextToneProvider>
   )
 
   if (screen.screen === EScreen.Transcript) {

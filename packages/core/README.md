@@ -116,6 +116,12 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `EModelRole`, `ModelCard`, `EEffort`: the model a role resolves to. `contextWindowLabel(tokens)`:
   the label of a context window in a picker, such as `200k` or `1.5M`.
+- `contextToneOf({ used, window, warnAtTokens, dangerAtTokens })` → `EContextTone` (unknown,
+  neutral, warning, danger): the colour of every context ring. Warning at the token threshold or
+  70% of the window, danger at the token threshold or 90%, whichever comes first; a threshold of 0
+  leaves the percent. `contextToneCaptionOf` explains it (`412k of 1M, red from 400k`).
+  `contextToneThresholdsOfSettings(values)` reads `context.warnAt` and `context.dangerAt`
+  (thousands of tokens, defaults 200 and 400) from a personal settings map.
 - `resolveModelChoice`, `resolveModelChoices`, `EStalePolicy`, `ROLE_DEFAULT_REFS`: that resolution.
   A role with a default ref (the advisor, on Claude Fable 5.2) runs on it while its setting is
   empty, and a default that cannot run falls back to Main under `EStalePolicy.Follow`.
