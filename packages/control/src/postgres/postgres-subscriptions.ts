@@ -1,5 +1,5 @@
 import type { Tx } from '@dltech/atlas-db'
-import { jsonValueSchema, type JsonValue } from '@dltech/atlas-core'
+import { jsonValueSchema, normalizedPrRepo, type JsonValue } from '@dltech/atlas-core'
 
 import { expiresAtOf, expiryInstantOf } from './no-expiry'
 import {
@@ -12,11 +12,9 @@ import {
   type WrittenSubscriptionRow,
 } from '../port'
 
-const GITHUB_PREFIX = /^github\.com\//i
-
 const rowOf = (params: SubscriptionLeaseKey) => ({
   userId: params.userId,
-  repoFullName: params.repo.replace(GITHUB_PREFIX, '').toLowerCase(),
+  repoFullName: normalizedPrRepo(params.repo),
   branch: subscriptionSubjectKey(params.subject),
   threadId: params.threadId,
 })

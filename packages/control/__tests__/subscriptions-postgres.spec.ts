@@ -122,6 +122,58 @@ describe('subscription rows on postgres', () => {
     ])
   })
 
+  it('keys a lease on the lowercased repo without its github.com prefix', async () => {
+    const { userId, threadId } = await seeded()
+    const store = new PostgresControlStore(testDb().db)
+    const leaseOf = (params: { repo: string; number: number }) => ({
+      userId,
+      threadId,
+      repo: params.repo,
+      subject: { kind: 'pull-request' as const, number: params.number },
+    })
+    const repoOf = async (number: number) =>
+      (
+        await testDb()
+          .db.orm.public.GithubSubscription.where({ threadId, prNumber: number })
+          .first()
+      )?.repoFullName
+
+    await store.transact(async (tx) => {
+      await tx.upsertSubscriptionLease({
+        ...leaseOf({ repo: 'GitHub.COM/Acme/Atlas', number: 21 }),
+        events: [],
+        expiresAt: '2100-01-01T00:00:00.000Z',
+      })
+      await tx.upsertSubscriptionLease({
+        ...leaseOf({ repo: 'GitLab.com/Acme/Atlas', number: 22 }),
+        events: [],
+        expiresAt: '2100-01-01T00:00:00.000Z',
+      })
+      await tx.upsertSubscriptionLease({
+        ...leaseOf({ repo: 'Acme/github.com/Atlas', number: 23 }),
+        events: [],
+        expiresAt: '2100-01-01T00:00:00.000Z',
+      })
+    })
+
+    expect([await repoOf(21), await repoOf(22), await repoOf(23)]).toEqual([
+      'acme/atlas',
+      'gitlab.com/acme/atlas',
+      'acme/github.com/atlas',
+    ])
+    expect(
+      await store.transact((tx) =>
+        tx.deleteSubscriptionLease(leaseOf({ repo: 'acme/ATLAS', number: 21 })),
+      ),
+    ).toBe(true)
+    expect(
+      await store.transact((tx) =>
+        tx.deleteSubscriptionLease(leaseOf({ repo: 'Acme/Atlas', number: 22 })),
+      ),
+    ).toBe(false)
+    expect(await repoOf(21)).toBeUndefined()
+  })
+
   it('lets only one of two concurrent subscribes insert the row', async () => {
     const { plane: control, sessionId, threadId } = await seeded()
     const subscribe = () =>
