@@ -1,3 +1,6 @@
+// https://www.agent37.com/docs/agents-api/instances/sleep answers once the instance is asleep, which takes longer for a large-memory one.
+export const AGENT37_SLEEP_TIMEOUT_MS = 5 * 60_000
+
 export type Agent37Status =
   | 'provisioning'
   | 'starting'
