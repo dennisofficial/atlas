@@ -33,7 +33,6 @@ export const SETTING_PAGES: readonly SettingPage[] = [
   { id: ESettingPage.Appearance, label: 'appearance' },
   { id: ESettingPage.Experimental, label: 'experimental' },
   { id: ESettingPage.Cloud, label: 'cloud' },
-  { id: ESettingPage.CodeQuality, label: 'quality' },
 ]
 
 export enum ESettingId {
@@ -82,7 +81,6 @@ export enum ESettingId {
   PrVerdictTiming = 'github.prEvents.verdictTiming',
   PrEditMutedAuthors = 'github.prEvents.editMutedAuthors',
   PrEditUrgentAuthors = 'github.prEvents.editUrgentAuthors',
-  QualityEnabled = 'quality.enabled',
 }
 
 export const DEFAULT_EFFORT = EEffort.Medium
@@ -542,7 +540,7 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
     group: 'Classifier',
     label: 'Classifier',
     description:
-      'The decision model behind skill suggestion and the Jev code review. Never a chat model. Empty means off.',
+      'The decision model behind skill suggestion and the tool-call judge. Never a chat model. Empty means off.',
     kind: ESettingKind.Model,
     fallback: '',
     unsetLabel: 'off',
@@ -600,16 +598,6 @@ export const ATLAS_SETTINGS: readonly SettingDefinition[] = [
       'Edits to pull request comments by these authors wake a subscribed thread at once instead of arriving with the next batch of routine updates. Use it for review bots that report by editing one comment, such as chatgpt-codex-connector.',
     kind: ESettingKind.Text,
     fallback: PR_EDIT_URGENT_AUTHORS_FALLBACK,
-  },
-  {
-    id: ESettingId.QualityEnabled,
-    page: ESettingPage.CodeQuality,
-    group: 'code-quality',
-    label: 'Code quality review',
-    description:
-      'Runs whenever a classifier is set on the Classifier settings page, and is off without one. After a successful file write, the classifier reviews the changed scope against the enabled code-quality policies and may leave the agent a one-time nudge. Advisory only: it never blocks or reverts a write, and a review that is skipped, late or inconclusive says nothing. A review sends metadata to PostHog for every account, with a hashed session link and no conversation text.',
-    kind: ESettingKind.Toggle,
-    fallback: true,
   },
 ]
 

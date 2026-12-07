@@ -69,7 +69,6 @@ describe('port registry', () => {
       WorkspacePort: true,
       WorkspaceFactsPort: true,
       WorkspaceIdentityPort: true,
-      QualityReviewPort: true,
       DecisionPort: true,
       ClassifierPort: true,
       JudgePort: true,

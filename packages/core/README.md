@@ -110,7 +110,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - `EToolChoice` (`auto` or `none`) is the optional `toolChoice` of a `ModelPort.step`. It reaches the provider, so a caller can forbid a tool call for that step.
 - `ModelPort.step` takes an optional `call: ModelCallTag` (`purpose: EModelPurpose`, `threadId?`) that names what the call is for in its trace span, and an optional `onUsage(usage)` that receives usage as soon as the provider reports it, also on a call that fails later. `ClassifierPort.classify` takes an optional `purpose` the same way.
 - `ModelPort.failover?({ failure, tried })` is the optional way a port offers another credential after a failure, and it answers `EFailover.Switched` with the account it left, or `EFailover.None`.
-- `IdPort`, `CredentialPort`, `AccountStorePort`, `SecretsPort`, `NoticePort`, `DecisionPort`, `JudgePort`, `WorkspaceFactsPort`, `QualityReviewPort`, `AgentFileSystemPort`: the other contracts.
+- `IdPort`, `CredentialPort`, `AccountStorePort`, `SecretsPort`, `NoticePort`, `DecisionPort`, `JudgePort`, `WorkspaceFactsPort`, `AgentFileSystemPort`: the other contracts.
 - `PortRegistryEntries`, `RegisteredPort`, `PortBindings`: the registry that a composition must fill.
 
 ### Describe a model, its spend, a secret, and an account

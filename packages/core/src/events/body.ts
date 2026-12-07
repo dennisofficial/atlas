@@ -4,7 +4,6 @@ import type { DiagramRepairedBody } from '../diagrams/diagram-body'
 import type { EExecutionLocation } from '../execution/location'
 import type { JsonValue } from '../json/value'
 import type { ReasoningPart, TextPart, UserContentPart } from '../message/parts'
-import type { CodeQualityReviewedBody } from '../quality/schema'
 import type { EOomScope, OomMemory } from '../pod/pod-oom'
 import type { EPodResizeNotice } from '../pod/pod-resize-notice'
 import type { EServiceStatus } from '../services/status'
@@ -116,6 +115,8 @@ export enum EResumePoint {
 
 export type ResumeDiscard = { fromSeq: number; throughSeq: number }
 
+export type LegacyCodeQualityReviewedBody = { type: 'code-quality-reviewed' }
+
 export type AssistantPart = TextPart | ReasoningPart
 
 import type { SaidFile, SaidImage, SaidMedia, SaidUpload } from '../attachments/legacy-said'
@@ -186,7 +187,6 @@ export type EventBody =
       error?: { message: string } | undefined
       interrupted?: boolean | undefined
       discoveredTools?: readonly string[] | undefined
-      qualityReviews?: readonly CodeQualityReviewedBody[] | undefined
       usage?: StepReading | undefined
     }
   | {
@@ -366,7 +366,7 @@ export type EventBody =
       replaced: number
     }
   | { type: 'permission-revoked'; grantId: string }
-  | CodeQualityReviewedBody
+  | LegacyCodeQualityReviewedBody
   | {
       type: 'tldr-written'
       anchorSeq: number

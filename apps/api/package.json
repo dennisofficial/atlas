@@ -57,7 +57,6 @@
     "@dltech/atlas-plugin-images": "workspace:*",
     "@dltech/atlas-plugin-mcp": "workspace:*",
     "@dltech/atlas-plugin-memory": "workspace:*",
-    "@dltech/atlas-plugin-quality": "workspace:*",
     "@dltech/atlas-plugin-operator": "workspace:*",
     "@dltech/atlas-plugin-routines": "workspace:*",
     "@dltech/atlas-plugin-sdk": "workspace:*",

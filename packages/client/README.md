@@ -108,8 +108,8 @@ The headless client library that web, the TUI and the mobile app share.
   without `EProjectSettingsSection.PullRequests`.
 - `ESettingFieldKind`, `ISettingField`, `fieldValuesFrom({ fields, values })`:
   the toggle, choice, range and text rows a settings page renders, read from flat setting keys.
-  `diffChanges` turns a field draft into the keys to patch. `CONTEXT_FIELDS`, `EXPERIMENTAL_FIELDS`, `QUALITY_FIELDS` and
-  `qualityFieldsOf(policies)` are the field lists the Behaviour and Experimental pages share.
+  `diffChanges` turns a field draft into the keys to patch. `CONTEXT_FIELDS` and `EXPERIMENTAL_FIELDS`
+  are the field lists the Behaviour and Experimental pages share.
 - `appearanceFrom(values)`, `appearanceChanges({ saved, draft })`, `colorSchemeOf(theme)`:
   the `web.appearance.*` settings, the changes to write, and the colour scheme a theme asks for.
   `THEMES` and `FILE_ICON_STYLES` are their options.

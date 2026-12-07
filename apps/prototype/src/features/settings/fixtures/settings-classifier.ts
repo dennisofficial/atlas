@@ -48,8 +48,6 @@ export const CLASSIFIER_ACCOUNTS: Accounts = SEVERAL_KEYS_PROVIDERS.accounts
 
 export const SKILLS_SUGGEST_ENABLED = true
 
-export const QUALITY_ENABLED = true
-
 export const providerNameOf = (provider: EProvider): string =>
   PROVIDERS.find((info) => info.id === provider)?.name ?? provider
 
@@ -93,7 +91,7 @@ export const classifierStatusOf = (availability: ClassifierAvailability): Classi
     case EClassifierOffReason.NoModel:
       return {
         tone: 'off',
-        text: 'No classifier is set. Skill suggestion and the Jev code review are off.',
+        text: 'No classifier is set. Skill suggestion is off.',
       }
     case EClassifierOffReason.PlanHasNoKey:
       return {
@@ -135,18 +133,11 @@ const featureStateOf = (args: { on: boolean; own: boolean }): string => {
 export const classifierFeaturesOf = (args: {
   on: boolean
   skillsSuggest: boolean
-  qualityEnabled: boolean
 }): ClassifierFeatureRow[] => [
   {
     label: 'Skill suggestion',
     state: featureStateOf({ on: args.on, own: args.skillsSuggest }),
     href: '/settings/skills',
     linkLabel: 'Skills',
-  },
-  {
-    label: 'Jev code review',
-    state: featureStateOf({ on: args.on, own: args.qualityEnabled }),
-    href: '/settings/quality',
-    linkLabel: 'Code Quality',
   },
 ]

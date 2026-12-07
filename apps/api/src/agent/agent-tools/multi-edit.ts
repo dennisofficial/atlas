@@ -6,7 +6,7 @@ import {
   EToolEffect,
   SchemaTool,
   type DeclaredPathField,
-  type QualityCoverageDiagnostic,
+  type FileCaptureFault,
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
@@ -92,7 +92,7 @@ export class MultiEditTool extends SchemaTool<typeof inputSchema> {
         if (!stats.isFile()) return { ok: false, reason: `${path} is not a regular file.` }
 
         let raw: string
-        let captureFault: QualityCoverageDiagnostic | null = null
+        let captureFault: FileCaptureFault | null = null
         let before: string | null = null
         if (capture) {
           const read = await this.files.readTextForEdit({ path, threadId })

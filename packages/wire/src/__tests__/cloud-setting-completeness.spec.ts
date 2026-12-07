@@ -12,9 +12,8 @@ const check = (key: string, value: unknown): boolean =>
   validateProjectSetting({ key, stored: encodeSettingValue(value) }).ok
 
 describe('dynamic project setting keys', () => {
-  it('accepts agent type and quality policy keys at project scope', () => {
+  it('accepts agent type keys at project scope', () => {
     expect(isProjectSettingKey('agents.type.explore')).toBe(true)
-    expect(isProjectSettingKey('quality.policies.singleResponsibility')).toBe(true)
     expect(isProjectSettingKey('agents.type.')).toBe(false)
     expect(isProjectSettingKey('nope.thing')).toBe(false)
   })
@@ -22,8 +21,6 @@ describe('dynamic project setting keys', () => {
   it('validates dynamic keys by their prefix schema', () => {
     expect(check('agents.type.explore', 'openai/gpt-5')).toBe(true)
     expect(check('agents.type.explore', 'gpt-5')).toBe(false)
-    expect(check('quality.policies.x', true)).toBe(true)
-    expect(check('quality.policies.x', 'yes')).toBe(false)
   })
 })
 

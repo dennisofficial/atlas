@@ -63,7 +63,6 @@ const sourceWithRepo = (remoteUrl: string): ConfigSource => ({
       model,
       models: fakeModelSourceOf(model),
       classifier: { on: false, reason: 'no classifier model is set' },
-      quality: { enabled: false, policies: {} },
       rotation: { autoRotateAtPercent: 85 },
       sandbox: {
         configured: true,

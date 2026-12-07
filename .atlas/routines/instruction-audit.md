@@ -122,7 +122,7 @@ R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories 
 - Instruction edits since 2026-11-27: `apps/mobile` (`scrollsToTop={false}` on every scroll view: added R24, clean via its
   spec), `apps/api` (GitHub browser connect, 8 MB body cap, Render WAF), agent env table (Vercel rows gone), db, ui, evals:
   prose. New R7 hit: `main.ts:25` loop watchdog (#3233), ranked first.
-- Fixed R7 for the plugin config ports: `instructionsPort`, `skillCloudPort`, `qualitySettingsPort` (`sessionDataOf`) and
+- Fixed R7 for the plugin config ports: `instructionsPort`, `skillCloudPort` (`sessionDataOf`) and
   `mcpServerPort` take the host env; `configuredPodsOf(env)` (`agent/configured-pods.ts`) builds them in
   `composedPluginsOf`; `registeredPlugins` uses `EMPTY_POD`s for event schemas only. Pinned on main via `process.env` in
   `database-ports-env.spec.ts`; mutations back to `process.env` (shared lazy db, mcp reader) and a dropped plugin in

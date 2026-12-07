@@ -23,7 +23,6 @@ export function ClassifierCard({
   accounts,
   lastTest,
   skillsSuggest,
-  qualityEnabled,
   dirty,
   credentialRow,
   onPickModel,
@@ -35,7 +34,6 @@ export function ClassifierCard({
   accounts: Accounts
   lastTest: ClassifierTest | null
   skillsSuggest: boolean
-  qualityEnabled: boolean
   dirty: boolean
   credentialRow: ReactNode
   onPickModel: (model: string) => void
@@ -46,13 +44,13 @@ export function ClassifierCard({
   const availability = classifierAvailabilityIn({ stored, accounts })
   const status = classifierStatusOf(availability)
   const suggestion = stored.length === 0 ? classifierSuggestionOf(accounts) : undefined
-  const features = classifierFeaturesOf({ on: availability.on, skillsSuggest, qualityEnabled })
+  const features = classifierFeaturesOf({ on: availability.on, skillsSuggest })
 
   return (
     <>
       <SettingsSection
         title="Model"
-        description="One model answers the yes/no questions behind skill suggestion and the Jev code review. It is never your chat model."
+        description="One model answers the yes/no questions behind skill suggestion and the tool-call judge. It is never your chat model."
       >
         <SettingsCard footer={<SaveFooter dirty={dirty} onDiscard={onDiscard} onSave={onSave} />}>
           <SettingsRow

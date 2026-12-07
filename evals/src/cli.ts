@@ -1,5 +1,3 @@
-import { JEV_QUALITY_MODEL } from '@dltech/atlas-plugin-quality/review'
-
 import {
   parseArgs,
   parseTrials,
@@ -27,13 +25,15 @@ const RUN_SPEC = {
   '--live': 'flag',
 } as const
 
+const DEFAULT_EVAL_MODEL = 'fixture-model'
+
 const COMPARE_SPEC = { '--baseline': 'value', '--candidate': 'value' } as const
 const VALIDATE_SPEC = { '--manifest': 'value' } as const
 
 async function handleRunCommand({ argv }: { argv: readonly string[] }): Promise<number> {
   const args = parseArgs({ argv, spec: RUN_SPEC })
   const mode = resolveRunMode({ args, env: process.env })
-  const model = resolveModel({ args, defaultModel: JEV_QUALITY_MODEL })
+  const model = resolveModel({ args, defaultModel: DEFAULT_EVAL_MODEL })
 
   let liveConfig: RunRequest['liveConfig']
   if (mode === ERunMode.Live) {
@@ -115,37 +115,8 @@ async function handleDispatch(): Promise<number> {
       return handleValidateCommand({ argv: rest })
     case 'compare':
       return handleCompareCommand({ argv: rest })
-    case 'efficacy-report': {
-      const { handleEfficacyCommand } = await import('./efficacy-cli')
-      return handleEfficacyCommand({ argv: rest })
-    }
-    case 'jev-real': {
-      const { handleJevRealCommand } = await import('./jev-real-cli')
-      return handleJevRealCommand({ argv: rest })
-    }
-    case 'jev-label': {
-      const { handleJevLabelCommand } = await import('./jev-label-cli')
-      return handleJevLabelCommand({ argv: rest })
-    }
-    case 'jev-publish': {
-      const { handleJevPublishCommand } = await import('./jev-publish-cli')
-      return handleJevPublishCommand({ argv: rest })
-    }
-    case 'jev-relabel': {
-      const { handleJevRelabelCommand } = await import('./jev-relabel-cli')
-      return handleJevRelabelCommand({ argv: rest })
-    }
-    case 'export-examples':
-    case 'curate':
-    case 'label-review':
-    case 'import-history': {
-      const { handleCurationCommand } = await import('./curation-cli')
-      return handleCurationCommand({ command, argv: rest })
-    }
     default:
-      throw new ArgParseError(
-        `unknown command "${command ?? ''}"; expected run|validate|compare|efficacy-report|jev-real|jev-label|jev-publish|jev-relabel|export-examples|curate|label-review|import-history`,
-      )
+      throw new ArgParseError(`unknown command "${command ?? ''}"; expected run|validate|compare`)
   }
 }
 

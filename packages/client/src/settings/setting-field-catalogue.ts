@@ -1,8 +1,4 @@
-import {
-  DEFAULT_CONTEXT_DANGER_AT_K,
-  DEFAULT_CONTEXT_WARN_AT_K,
-  type QualityPolicyDescriptor,
-} from '@dltech/atlas-core'
+import { DEFAULT_CONTEXT_DANGER_AT_K, DEFAULT_CONTEXT_WARN_AT_K } from '@dltech/atlas-core'
 import { EVerdictTiming } from '@dltech/atlas-wire/web'
 
 import { ESettingFieldKind, type ISettingField } from './setting-fields'
@@ -131,27 +127,4 @@ export const EXPERIMENTAL_FIELDS: ISettingField[] = [
       { value: EVerdictTiming.Settled, label: 'Settled' },
     ],
   },
-]
-
-export const QUALITY_FIELDS: ISettingField[] = [
-  toggle({
-    key: 'quality.enabled',
-    title: 'Code quality review',
-    description:
-      'Runs whenever a classifier is set in the Classifier section of Behaviour, and is off without one. After a file write, the classifier reviews the changed scope against the enabled policies and may leave the agent a one-time nudge. It never blocks or reverts a write. A review sends metadata to PostHog for every account, with a hashed session link and no conversation text.',
-    fallback: true,
-  }),
-]
-
-export const policyFieldOf = (policy: QualityPolicyDescriptor): ISettingField => ({
-  kind: ESettingFieldKind.Toggle,
-  key: policy.settingKey,
-  title: policy.title,
-  description: policy.description,
-  fallback: policy.defaultEnabled,
-})
-
-export const qualityFieldsOf = (policies: readonly QualityPolicyDescriptor[]): ISettingField[] => [
-  ...QUALITY_FIELDS,
-  ...policies.map(policyFieldOf),
 ]

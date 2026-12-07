@@ -8,8 +8,7 @@ import type { ImageCapabilities } from '../images/delivery'
 import type { JsonValue } from '../json/value'
 import type { UserContentPart } from '../message/parts'
 import type { ProviderIdentity } from '../provider'
-import type { CapturedFileChange } from '../quality/change'
-import type { QualityCoverageDiagnostic } from '../quality/policy'
+import type { CapturedFileChange, FileCaptureFault } from './file-change'
 import type { EDeed, DeedTarget } from '../policy/classifier/deed'
 import type { ActiveWorktree } from '../workspace/worktree'
 import type { ECloudSetting } from './cloud-edits'
@@ -98,7 +97,7 @@ export type ToolOutcome =
       modelText: string
       modelParts?: readonly ModelPart[] | undefined
       fileChanges?: readonly CapturedFileChange[] | undefined
-      fileChangeFaults?: readonly QualityCoverageDiagnostic[] | undefined
+      fileChangeFaults?: readonly FileCaptureFault[] | undefined
       spanDetail?: ToolSpanDetail | undefined
       discoveredTools?: readonly string[] | undefined
       usage?: StepReading | undefined

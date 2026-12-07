@@ -18,7 +18,6 @@ export const ClassifierFeaturesSection = ({ accounts }: { accounts: readonly Acc
   const features = classifierFeaturesOf({
     on: availability.on,
     skillsSuggest: settings.values.get('skills.suggest') !== false,
-    qualityEnabled: settings.values.get('quality.enabled') === true,
   })
   return (
     <Section title="Features that use it">

@@ -60,7 +60,7 @@ export const classifierStatusOf = (availability: ClassifierAvailability): Classi
   if (availability.reason === EClassifierOffReason.NoModel)
     return {
       tone: 'off',
-      text: 'No classifier is set. Skill suggestion and the Jev code review are off.',
+      text: 'No classifier is set. Skill suggestion is off.',
     }
   if (availability.reason === EClassifierOffReason.PlanHasNoKey && provider !== undefined)
     return {
@@ -95,19 +95,12 @@ const featureStateOf = (args: { on: boolean; own: boolean }): string => {
 export const classifierFeaturesOf = (args: {
   on: boolean
   skillsSuggest: boolean
-  qualityEnabled: boolean
 }): ClassifierFeatureRow[] => [
   {
     label: 'Skill suggestion',
     state: featureStateOf({ on: args.on, own: args.skillsSuggest }),
     href: '/settings/skills',
     linkLabel: 'Skills',
-  },
-  {
-    label: 'Jev code review',
-    state: featureStateOf({ on: args.on, own: args.qualityEnabled }),
-    href: '/settings/behaviour',
-    linkLabel: 'Code quality',
   },
 ]
 export const providerIdOf = (provider: string): EProviderId => {

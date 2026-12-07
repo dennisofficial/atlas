@@ -8,7 +8,6 @@ import { SaveStatus } from '../layout/save-status'
 import { useAutosave } from '../layout/use-autosave'
 import { AgentStack } from '../parts/behaviour/agent-stack'
 import { ClassifierStack } from '../parts/behaviour/classifier-stack'
-import { QualityStack } from '../parts/behaviour/quality-stack'
 import { SettingsPage } from '../settings-layout'
 import { BehaviourSkeleton } from '../skeletons/agent-skeletons'
 
@@ -35,7 +34,6 @@ function BehaviourEditor({
     <SettingsPage actions={<SaveStatus status={status} />}>
       <AgentStack values={values} save={save} run={run} />
       <ClassifierStack values={values} save={save} run={run} status={status} />
-      <QualityStack values={values} save={save} run={run} />
     </SettingsPage>
   )
 }

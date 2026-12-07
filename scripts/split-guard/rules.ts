@@ -46,16 +46,6 @@ export const SPLIT_RULES: readonly SplitRule[] = [
     forbidden: ['@dltech/atlas-models', '@dltech/atlas-credentials'],
   },
   {
-    name: 'the quality review never depends on a host, a classifier or a network client',
-    roots: ['plugins/quality'],
-    forbidden: [
-      '@dltech/atlas-host',
-      '@dltech/atlas-classifier',
-      '@dltech/atlas-models',
-      '@dltech/atlas-credentials',
-    ],
-  },
-  {
     name: 'the model catalogue never depends on the classifier',
     roots: ['packages/models'],
     forbidden: ['@dltech/atlas-classifier'],

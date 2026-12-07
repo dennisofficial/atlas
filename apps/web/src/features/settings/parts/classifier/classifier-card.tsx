@@ -24,7 +24,6 @@ export function ClassifierCard({
   accounts,
   lastTest,
   skillsSuggest,
-  qualityEnabled,
   saving,
   testing,
   credentialRow,
@@ -35,7 +34,6 @@ export function ClassifierCard({
   accounts: readonly Account[]
   lastTest: ClassifierTestLine | null
   skillsSuggest: boolean
-  qualityEnabled: boolean
   saving: boolean
   testing: boolean
   credentialRow: ReactNode
@@ -46,7 +44,7 @@ export function ClassifierCard({
   const status = classifierStatusOf(availability)
   const suggestion = stored.length === 0 ? classifierSuggestionOf(accounts) : undefined
   const testLine = classifierTestLineOf(lastTest)
-  const features = classifierFeaturesOf({ on: availability.on, skillsSuggest, qualityEnabled })
+  const features = classifierFeaturesOf({ on: availability.on, skillsSuggest })
 
   return (
     <>

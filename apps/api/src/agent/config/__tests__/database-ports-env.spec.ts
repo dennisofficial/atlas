@@ -9,7 +9,6 @@ import { mcpServerPort } from '../mcp-servers'
 import { mcpControlPort, offlineMacLink } from '../mcp-control'
 import { operatorRequestRegistry } from '../operator-control'
 import { projectFilesSourceOf } from '../project-files'
-import { qualitySettingsPort } from '../quality-settings'
 import { skillCloudPort } from '../skills'
 
 const insecureUrlOf = (host: string): string => `postgres://u:p@${host}/atlas?sslmode=disable`
@@ -103,12 +102,6 @@ describe('database-backed config ports', () => {
   it('opens the skills port on the host env database', async () => {
     expectOpensHostEnvDatabase(
       await failureOf(() => skillCloudPort({ env: hostEnv }).suggests('s-1')),
-    )
-  })
-
-  it('opens the quality settings port on the host env database', async () => {
-    expectOpensHostEnvDatabase(
-      await failureOf(() => qualitySettingsPort({ env: hostEnv }).settings('s-1')),
     )
   })
 

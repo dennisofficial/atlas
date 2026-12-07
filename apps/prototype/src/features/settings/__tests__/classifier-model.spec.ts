@@ -76,11 +76,11 @@ describe('classifier status', () => {
     })
   })
 
-  test('says both features are off without a classifier', () => {
+  test('says skill suggestion is off without a classifier', () => {
     const availability = classifierAvailabilityIn({ stored: MODEL_OFF, accounts: KEYED })
     expect(classifierStatusOf(availability)).toEqual({
       tone: 'off',
-      text: 'No classifier is set. Skill suggestion and the Jev code review are off.',
+      text: 'No classifier is set. Skill suggestion is off.',
     })
   })
 
@@ -135,25 +135,19 @@ describe('classifier key label', () => {
 })
 
 describe('classifier features', () => {
-  test('both features follow the classifier when their own switch is on', () => {
-    const rows = classifierFeaturesOf({ on: true, skillsSuggest: true, qualityEnabled: true })
-    expect(rows.map((row) => row.state)).toEqual([
-      'On with the classifier',
-      'On with the classifier',
-    ])
-    expect(rows.map((row) => row.href)).toEqual(['/settings/skills', '/settings/quality'])
+  test('skill suggestion follows the classifier when its own switch is on', () => {
+    const rows = classifierFeaturesOf({ on: true, skillsSuggest: true })
+    expect(rows.map((row) => row.state)).toEqual(['On with the classifier'])
+    expect(rows.map((row) => row.href)).toEqual(['/settings/skills'])
   })
 
-  test('an off classifier turns both features off', () => {
-    const rows = classifierFeaturesOf({ on: false, skillsSuggest: true, qualityEnabled: true })
-    expect(rows.map((row) => row.state)).toEqual(['Off — no classifier', 'Off — no classifier'])
+  test('an off classifier turns skill suggestion off', () => {
+    const rows = classifierFeaturesOf({ on: false, skillsSuggest: true })
+    expect(rows.map((row) => row.state)).toEqual(['Off — no classifier'])
   })
 
-  test('an own switch that is off keeps its feature off', () => {
-    const rows = classifierFeaturesOf({ on: true, skillsSuggest: false, qualityEnabled: true })
-    expect(rows.map((row) => row.state)).toEqual([
-      'Off — its own switch is off',
-      'On with the classifier',
-    ])
+  test('an own switch that is off keeps skill suggestion off', () => {
+    const rows = classifierFeaturesOf({ on: true, skillsSuggest: false })
+    expect(rows.map((row) => row.state)).toEqual(['Off — its own switch is off'])
   })
 })

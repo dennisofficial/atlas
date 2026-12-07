@@ -24,7 +24,6 @@ import {
   type Read,
   type Segment,
 } from '@dltech/atlas-client/transcript'
-import { qualityNoticeOf } from '@dltech/atlas-plugin-quality/core'
 import { useClickRegion } from '../../hooks/use-click-region'
 import { useHighWater } from '../../hooks/use-high-water'
 import { tailOfPath } from '../../paths'
@@ -33,7 +32,6 @@ import { markPaint, SHIPPED_MARK, type EMark } from '../../tool-marks'
 import { SpinnerGlyph } from '../shimmer-line'
 import { ElapsedNote, elapsedCellsOf } from './tool-elapsed'
 import { Attachments } from './tool-run-attachments'
-import { QualityIndicator, qualityNoticeText } from './quality-indicator'
 import { moreKey, sentenceKey } from './tool-run-expansion'
 import { MergedBlock } from './tool-run-merged'
 import { GAP, Row, RunDetail, STREAM_TAIL, Streaming } from './tool-run-rows'
@@ -132,16 +130,9 @@ const AloneBlock = React.memo(function AloneBlock(props: {
     ...(running ? { spinner: RUNNING } : {}),
   })
   const separator = reading.note === '' ? '' : '   '
-  const notice = running ? null : qualityNoticeOf(call.qualityReviews)
-  const noticeText = notice === null ? '' : qualityNoticeText(notice).text
   const room = Math.max(
     8,
-    props.inner -
-      2 -
-      reading.note.length -
-      elapsedCellsOf({ call, separator }) -
-      GAP -
-      [...noticeText].length,
+    props.inner - 2 - reading.note.length - elapsedCellsOf({ call, separator }) - GAP,
   )
   const label = tailOfPath({ path: said, cells: room })
   const pad = ' '.repeat(Math.max(0, room - [...label].length))
@@ -178,7 +169,6 @@ const AloneBlock = React.memo(function AloneBlock(props: {
         )}
         <span fg={paint.text} {...region.wash}>{`${label}${pad}`}</span>
         <span fg={paint.note} {...region.wash}>{`${' '.repeat(GAP)}${reading.note}`}</span>
-        {notice === null ? null : <QualityIndicator notice={notice} />}
         <ElapsedNote call={call} separator={separator} fg={theme.rule} wash={region.wash} />
       </text>
       {running && !dictating ? <Streaming call={call} inner={props.inner} /> : null}

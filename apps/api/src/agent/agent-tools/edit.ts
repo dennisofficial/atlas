@@ -7,7 +7,7 @@ import {
   SchemaTool,
   type ThreadId,
   type DeclaredPathField,
-  type QualityCoverageDiagnostic,
+  type FileCaptureFault,
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
@@ -47,7 +47,7 @@ async function createFile(args: {
   files: AgentFileSystemPort
   threadId: ThreadId
   capture: boolean
-  captureFault: QualityCoverageDiagnostic | null
+  captureFault: FileCaptureFault | null
   capturedBefore: string | null
 }): Promise<ToolOutcome> {
   if (args.newString === '') {
@@ -105,7 +105,7 @@ async function replaceInFile(args: {
   capture: boolean
 }): Promise<ToolOutcome> {
   let raw: string
-  let captureFault: QualityCoverageDiagnostic | null = null
+  let captureFault: FileCaptureFault | null = null
   let before: string | null = null
   if (args.capture) {
     const read = await args.files.readTextForEdit({ path: args.path, threadId: args.threadId })
@@ -201,7 +201,7 @@ export class EditTool extends SchemaTool<typeof inputSchema> {
 
         if (oldString === '') {
           const existing = stats === null ? null : await this.files.readFile({ path, threadId })
-          let createFault: QualityCoverageDiagnostic | null = null
+          let createFault: FileCaptureFault | null = null
           let capturedBefore: string | null = existing
           if (capture && existing !== null) {
             const read = await this.files.readTextForEdit({ path, threadId }).catch(nullIfMissing)

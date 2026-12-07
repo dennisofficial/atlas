@@ -95,7 +95,7 @@ _Updated at the end of every slice. Last update: 2026-11-25._
   [slash commands](slices/slash-commands.md), [notifications](slices/notifications.md) (in-app, Web Push,
   iOS and Mac native behind one package), the [classifier role](slices/classifier.md) (new credentials and
   classifier packages, a Classifier settings page), [skill suggestion](slices/skill-suggestion.md) and
-  [Jev quality review](slices/jev-quality.md). Shared code that lived in v1 places moved to v2 homes on
+  the Jev quality review (removed 2026-12-07). Shared code that lived in v1 places moved to v2 homes on
   2026-11-22/23 (#2556, #2557, #2560, #2562, #2567, #2569). Mobile parity runs in its own session.
 - **Built 2026-11-23: plan usage meters** ([spec](slices/usage-meters.md), #2606, #2618, #2619, #2637).
   The Claude and Codex usage readers live in `@dltech/atlas-credentials/usage`, the parsers in core.
@@ -112,17 +112,12 @@ _Updated at the end of every slice. Last update: 2026-11-25._
   the key stays on the agent host. Settings → Classifier picks the model (`classifier.model`, empty
   is off), adds a key inline, and runs `classifier.test`. Every provider key, TypeSafe AI included,
   is checked with one free read call before it is saved. The v1 `decisions.*` and
-  `classifier.mode` rows stay until v1 is deleted. Skill suggestion and the Jev quality review call
-  the port next.
-- **Built 2026-11-23: the Jev quality review** ([spec](slices/jev-quality.md), #2597 and this PR).
-  After a successful file write, the classifier answers the enabled code-quality policies' typed
-  questions about the changed scopes, and the agent gets one advisory note on its next step: nothing
-  is blocked or reverted. The engine is `@dltech/atlas-plugin-quality` (`plugins/quality`) on the
-  agent host; the tool result carries `code-quality-reviewed`. The master switch
-  (`quality.enabled`) now defaults on, which means on whenever a classifier is set, and example
-  recording is dropped in v2. TUI and web draw the same one-line indicator on the tool call, worded
-  in `@dltech/atlas-plugin-quality/core`. Live check passed on production 2026-11-23; a cold first
-  review can miss the 1 s budget.
+  `classifier.mode` rows stay until v1 is deleted. Skill suggestion calls the port next.
+- **Removed 2026-12-07: the Jev quality review.** It was built on 2026-11-23 (#2597) and removed
+  because it did not help: on real code its precision was 0.077, and agents fixed none of the 147
+  findings they were nudged about in 7 days. The Jev classifier stays for the permission classifier
+  and the skill suggester. Stored `code-quality-reviewed` events and `quality.enabled` settings still
+  load and are ignored.
 - **Built 2026-11-17: Stop** ([audit](research/slice-3/recovery-audit.md) F-13). `sessions.stop` takes
   `{sessionId}`, checks the caller owns the session and posts a `stop` inbox entry — the same durable
   input a message is, so it reaches a parked pod and needs no live connection. A turn in flight is

@@ -83,7 +83,7 @@ describe('pluginPodContextOf analytics', () => {
     const ctx = contextOf({ analytics })
 
     ctx.analytics.capture({
-      event: 'quality review completed',
+      event: 'preview redialed',
       properties: {
         status: 'completed',
         policies: [
@@ -94,7 +94,7 @@ describe('pluginPodContextOf analytics', () => {
 
     expect(captured).toEqual([
       {
-        event: 'quality review completed',
+        event: 'preview redialed',
         properties: {
           status: 'completed',
           policies: [{ policy_id: 'srp', verdict: 'clean', max_concern: null }],
@@ -110,7 +110,7 @@ describe('pluginPodContextOf analytics', () => {
     const ctx = contextOf({ analytics })
 
     ctx.analytics.capture({
-      event: 'quality review completed',
+      event: 'preview redialed',
       properties: { status: 'completed' },
       links: EAnalyticsLinks.Hashed,
     })
