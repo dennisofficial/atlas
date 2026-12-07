@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'bun:test'
 import { ELineFault, lineFaultsOf } from '../scripts/env-tier-lines'
+import { envConfigValidation } from '../src/_core/config/env/validation'
 
 const TIERS = ['local', 'production'] as const
 const RECOGNIZED_PLACEHOLDERS =
@@ -46,6 +47,17 @@ describe('env tier alignment', () => {
     for (const entry of parseTier('production')) {
       if (!entry.commented) continue
       expect(entry.value, `production:${entry.key}`).toMatch(RECOGNIZED_PLACEHOLDERS)
+    }
+  })
+
+  it('holds a line for every key the env schema validates', () => {
+    const schemaKeys = Object.keys(envConfigValidation.describe().keys ?? {})
+    for (const tier of TIERS) {
+      const tierKeys = new Set(parseTier(tier).map((entry) => entry.key))
+      expect(
+        schemaKeys.filter((key) => !tierKeys.has(key)),
+        tier,
+      ).toEqual([])
     }
   })
 
