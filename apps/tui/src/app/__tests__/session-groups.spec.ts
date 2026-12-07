@@ -55,14 +55,14 @@ const ROWS = [
 const NOW = 1_800_000_000_000
 
 describe('sessionListingOf', () => {
-  test('groups sessions under projects in API order, newest first, no project last', () => {
+  test('groups sessions under projects in API order, newest first, no project first', () => {
     const listing = sessionListingOf({ rows: ROWS, projects: PROJECTS, now: NOW })
 
-    expect(listing.rows.map((row) => row.threadId)).toEqual(['b-one', 'a-new', 'a-old', 'loose'])
+    expect(listing.rows.map((row) => row.threadId)).toEqual(['loose', 'b-one', 'a-new', 'a-old'])
     expect(listing.groups?.map((group) => [group.label, group.firstThreadId])).toEqual([
+      [NO_PROJECT_LABEL, 'loose'],
       ['Beta', 'b-one'],
       ['Alpha', 'a-new'],
-      [NO_PROJECT_LABEL, 'loose'],
     ])
     expect(listing.shownProjectIds).toEqual(['beta', 'alpha'])
   })
@@ -71,9 +71,9 @@ describe('sessionListingOf', () => {
     const listing = sessionListingOf({ rows: ROWS, projects: PROJECTS, now: NOW })
 
     expect(listing.groups?.map((group) => [group.key, group.rowCount, group.unreadCount])).toEqual([
+      ['no-project', 1, 0],
       ['beta', 1, 1],
       ['alpha', 2, 1],
-      ['no-project', 1, 0],
     ])
   })
 
