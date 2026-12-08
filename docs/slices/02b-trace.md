@@ -7,7 +7,7 @@ file.** Sibling to [roadmap.md](../roadmap.md); the package is fixed by
 ## Goal
 
 Answer "where did this slow turn spend its time" from data: model time to first chunk and first
-output, streaming, retry backoff, tool hooks, tool execution, quality review, intake, the loop
+output, streaming, retry backoff, tool hooks, tool execution, intake, the loop
 watch, context preparation and record reads and appends. Every session sends its spans to
 PostHog's distributed tracing, so the questions can be asked later across sessions.
 
@@ -53,7 +53,6 @@ changes:
 | `record.read`     | `composedEvents` / `ownEvents`                                                               | threadId, events                                                    |
 | `tool`            | `HookedToolDispatcher.dispatch` (takes `trace` in its constructor)                           | threadId, runId, callId, tool, outcome, beforeHooksMs, afterHooksMs |
 | `tool.invoke`     | the tool itself                                                                              |                                                                     |
-| `tool.quality`    | quality review                                                                               |                                                                     |
 
 Harness wiring: `create-harness-container.ts` registers one `Observability` (PostHog when
 telemetry is enabled, null otherwise) and resolves `TelemetryPort` and `TracePort` from it;

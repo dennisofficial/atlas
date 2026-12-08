@@ -11,9 +11,9 @@ Status: **draft for Dennis**, 2026-11-23, second revision. Owner: `packages/clas
 Anchors read at `ee5fdfdef` (repo `/atlas/workspaces/atlas`); the `#2560` move is quoted from
 `origin/main` because this checkout is 13 commits behind it.
 
-Two v2 features ask a classifier yes/no questions about a piece of text: **skill suggestion**
-(`skill-suggestion.md`) and the **Jev quality review**, which was removed on 2026-12-07.
-This spec gives them one role: one model table, one port, one
+A v2 feature that asks a classifier yes/no questions about a piece of text is **skill suggestion**
+(`skill-suggestion.md`).
+This spec gives classifier callers one role: one model table, one port, one
 setting, one availability rule. A feature that reads the port and finds it off does nothing.
 
 Dennis's direction (2026-11-23, binding):
@@ -366,10 +366,10 @@ keeps one protocol.
 
 ### 4.5 Cost and latency
 
-| State                                 | Jev direct | OpenAI       |
-| ------------------------------------- | ---------- | ------------ |
-| 3 000 tokens                          | ≈ $0.00013 | ≈ $0.0000003 |
-| 12 000 tokens (a large quality scope) | ≈ $0.0005  | ≈ $0.0000012 |
+| State                         | Jev direct | OpenAI       |
+| ----------------------------- | ---------- | ------------ |
+| 3 000 tokens                  | ≈ $0.00013 | ≈ $0.0000003 |
+| 12 000 tokens (a large scope) | ≈ $0.0005  | ≈ $0.0000012 |
 
 Transport timeouts are 2 000 ms (Jev) and 10 000 ms (OpenAI). Each caller sets a tighter deadline
 (skill suggestion 1 200 ms) and aborts at it: a slow provider costs one
@@ -672,10 +672,9 @@ slice 3.
 | 2   | `feat(classifier): add the classifier role and its port`                      | Core: port, registry entry, `classifier.model` row, `EAuthProvider.Typesafe` + spec. New `@dltech/atlas-classifier`: table, translation, availability, two transports, `classifierOf`. Host: `SessionRuntime.classifier`, pod context. API: `classifier-config.ts`, `config-reader.ts`, `session-runtime-factory.ts`, READMEs. | `packages/core/src/ports/classifier.port.ts`, `packages/core/src/ports/registry.ts:69-71`, `packages/core/src/settings/registry.ts` (new row in `ESettingId`), `packages/core/src/credentials/account.ts:8-14`, `providers.ts:16-71`, `packages/core/src/index.ts`, new `packages/classifier/**`, `packages/host/src/holder/ports.ts:83-115`, `packages/host/src/holder/plugin-pod.ts:152`, `packages/plugin-sdk/src/slots.ts:94-157`, `apps/api/src/agent/config/{agent-host-config.ts:49-58,classifier-config.ts,config-reader.ts:88-124}`, `apps/api/src/agent/runtime/session-runtime-factory.ts:300-330`, `packages/core/README.md`, `packages/host/README.md`, `packages/plugin-sdk/README.md`                                                                                                                                                                                                                                                                            |
 | 3   | `feat(settings): a Classifier page and its test`                              | The page and its four states, the nav item, the route, the status entry, the `typesafe` Providers row, the `classifier.test` router, and the removal of the dead Decisions rows, Agent card and fixtures.                                                                                                                      | `apps/web/src/features/settings/settings-nav.ts:20-72`, `apps/web/src/app/(private)/settings/classifier/page.tsx`, `apps/web/src/features/settings/pages/classifier.tsx`, `apps/web/src/features/settings/parts/classifier/{classifier-card.tsx,classifier-copy.ts,classifier-credential-row.tsx}` + spec, `apps/web/src/features/settings/status/personal-page-status.ts:4-59`, `apps/web/src/features/settings/fixtures/settings-agent.ts:13-69`, `apps/web/src/features/settings/data/personal/accounts-api.ts:14-20`, `apps/web/src/features/settings/pages/providers.tsx:174-199`, `apps/web/src/features/settings/pages/agent.tsx:113-171`, `apps/web/src/features/settings/data/personal/agent-settings.ts`, `apps/web/src/features/settings/fixtures/settings-decisions.ts`, `packages/core/src/settings/registry.ts:61-65,412-441,690-760`, `apps/api/src/api/platform/classifier/*`, `apps/api/src/api/api.module.ts:88-91`, `packages/core/src/settings/__tests__/*` |
 | 4   | Skill suggestion on the port                                                  | See its own spec.                                                                                                                                                                                                                                                                                                              | `plugins/skills/**`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 5   | Jev quality review on the port (removed 2026-12-07)                           | Built, then removed: precision 0.077 on real code.                                                                                                                                                                                                                                                                             | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Integration owner: slice 1 owns the package boundary; slice 3 owns the page and the dead-code
-removal; slices 4 and 5 touch no file of slices 1–3 beyond the ones listed.
+removal; slice 4 touches no file of slices 1–3 beyond the ones listed.
 
 ### Test plan
 

@@ -42,7 +42,7 @@ Follow-ups this work found and did not fix:
   `.atlas/relocation-redesign-contract.md` is a v1 design. Each needs a decision, not an edit.
 - The v1 artifact tools `artifact_push` and `artifact_pull` have no v2 tool; the API and storage stay.
 - `apps/api` boundary specs fail on main: `_module/trpc/api-latency.middleware.spec.ts:7` imports a
-  feature folder, and four `src/agent` files imported the quality plugin (removed 2026-12-07).
+  feature folder.
 - Dennis has to confirm on his Mac that the app stayed signed in after the token-store change (#2877).
 
 ## 1. Product contract

@@ -19,7 +19,6 @@ If v2 does not need the setting, Atlas deletes it. The v1 readers stay until the
 | 4   | TUI look settings that `apps/tui` does not read: `transcript.smoothStreaming`, `transcript.thinkingBlocks`, `tldr.footer`, `tldr.status`, `sidebar.foldBelow`, `usage.meters`, `usage.warnFiveHour`, `usage.warnWeekly`, `notifications.seconds`    | Delete.                                                                                                                                                                                     |
 | 4   | TUI look settings that `apps/tui` reads: `sidebar.width`, `transcript.imageRows`, `transcript.fenceWrap`, `appearance.accent`, `appearance.blockPadding`, `appearance.composerEdge`, `appearance.logo`                                              | Keep (`apps/tui/src/ui/appearance.ts:43-93`, `apps/tui/src/app/use-settings-panel.ts:65-77`).                                                                                               |
 | 5   | `web.searchKey`                                                                                                                                                                                                                                     | No change in this spec. It waits for the web-search provider decision.                                                                                                                      |
-| 6   | `quality.recordExamples`                                                                                                                                                                                                                            | Delete. Replace it with a PostHog event for each flagged Jev finding (§5).                                                                                                                  |
 
 ### v1 readers
 
@@ -74,40 +73,14 @@ When `AGENTS.md` is a symlink to `CLAUDE.md` and you edit `CLAUDE.md`, the event
 a watched basename in the same directory is a symlink that resolves to that path. A target in a
 different directory is out of scope. A symlinked directory is not walked, as today.
 
-## 5. Jev examples in PostHog
-
-Removed on 2026-12-07 with the Jev quality review. The PostHog events already sent stay.
-
-Dennis wants to check that Jev flags real problems. The old setting wrote a JSON file into the
-sandbox that nothing in v2 reads. The new design sends each flagged finding to PostHog, where the
-routine "Quality: maintain Jev" labels precision.
-- **Event** `quality example flagged`, one for each finding that produces the advisory note
-  (`NotifiableEntry` in the removed quality plugin), sent through the
-  plugin's `ctx.analytics` (`packages/plugin-sdk/src/analytics.ts:11-13`).
-- **Properties:** `policy_id`, `policy_version`, `status`, `impact`, `transition`, `concern_score`
-  (`currentConcernProbability`), `finding_id`, `episode`, `path` (relative to the project
-  directory), `scope_name`, `scope_kind`, `language`, `line_start`, `line_end`, `excerpt` (the
-  scope's after text), `excerpt_truncated`, `classifier_model`.
-- **Bounds:** the excerpt is at most 4 000 characters. No event for a path that `looksSecretShaped`
-  matches (`.env`, keys, `.ssh` and more, `packages/core/src/policy/classifier/shapes.ts:62-69`),
-  and no event when the excerpt `namesASecretLiteral`.
-- **Only Dennis's code:** the API passes an allowlist of user ids from the env var
-  `ATLAS_QUALITY_EXAMPLE_USERS` (comma separated, empty by default). A session whose owner is not
-  on the list sends no example event. Production sets Dennis's user id.
-- **Dashboard:** a "Jev examples" insight on the "Jev quality" dashboard
-  (<https://us.posthog.com/project/411591/dashboard/2407147>) lists the recent events with these
-  properties.
-
-## 6. Slices
+## 5. Slices
 
 1. **Registry cleanup** (§2, §3): core registry, cloud registry, the v1 definitions list, web
    fields, the TUI drawer, docs and the built-in `atlas` skill references.
 2. **Symlink-aware watch** (§4): `apps/daemon/src/ops/watch`.
-3. **Jev examples** (§5): removed with the quality review on 2026-12-07.
 
-## 7. Live check
+## 6. Live check
 
 On production: a session with personal instructions and a repository with a symlinked `AGENTS.md`
 quotes both; an edit to the symlink target reaches the next step; the deleted settings are gone
-from byatlas.io settings and the TUI drawer; a Jev review that flags a finding sends one
-`quality example flagged` event.
+from byatlas.io settings and the TUI drawer.

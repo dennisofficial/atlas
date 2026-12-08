@@ -60,7 +60,6 @@ describe('ios settings pages', () => {
     const names = SETTINGS_STACK_SCREENS.map((screen) => screen.name)
     expect(names).toContain('settings/agent')
     expect(names).not.toContain('settings/classifier')
-    expect(names).not.toContain('settings/quality')
   })
 
   it('routes Access at all scopes and the personal sandbox page', () => {

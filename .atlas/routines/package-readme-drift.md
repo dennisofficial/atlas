@@ -89,7 +89,7 @@
 ### 2026-11-24
 
 - Window: 26 h. 31 changed READMEs. Rotation: `packages/models`, `packages/notifications`.
-- Corrected 27 READMEs. Most fixes: omitted public exports, three usage examples that did not compile (previews, quality, protocol) and one that cited a deleted file (observability).
+- Corrected 27 READMEs. Most fixes: omitted public exports, two usage examples that did not compile (previews, protocol) and one that cited a deleted file (observability).
 - Removed names that no longer exist or are not exported: `CONTEXT_MIRROR_MAX_BYTES`, `ContextMirror`, `describeControlPlaneContextFiles`, `buildRoutineGraph`.
 - Possible bugs: `plugins/github` `SUBSCRIPTIONS_VIEW` still unregistered; `operator.input` fragment reaches sub-agents that cannot call the tool; `composePodCommands` returns no commands without `ctx`.
 
@@ -97,7 +97,7 @@
 
 - Window: 26 h. 40 changed READMEs (v1 deletion, `v2` prefix removal, `apps/trigger` flatten). Rotation: `packages/observability`, `packages/plugin-sdk`.
 - Corrected 28 READMEs. Most fixes: paths under the deleted `apps/trigger/src/trigger/` and `apps/api/src/trigger`, omitted public exports, and `v2` wording.
-- Usage examples that did not compile: previews (`livePreviewPeersOf`), web (`jinaKey` is a function), classifier, wire. Removed `takeBack`, `qualityNoticeOf`, `serve-env`.
+- Usage examples that did not compile: previews (`livePreviewPeersOf`), web (`jinaKey` is a function), classifier, wire. Removed `takeBack`, `serve-env`.
 - Possible bugs: `SUBSCRIPTIONS_VIEW` still unregistered; github subscribe reasons name a `subscribe` tool; `applyServePriority` has no caller; `SessionStreamOlderPage` is not exported.
 
 ### 2026-11-26
@@ -120,7 +120,7 @@
 - Window: 74 h (Monday). 29 changed READMEs. Rotation: `packages/schedule`, `packages/syntax`.
 - Corrected 30 READMEs (`packages/db` had no drift). Most fixes: omitted public exports (client settings scopes, core browser-return and naming, control `/postgres` and `/s3`, wire boot and sign-in schemas, pods sandbox names) and wrong signatures (`traceTurn`, `serverObservability`, `mcpServersInputOf`, `createPkcePair`).
 - Wrong claims: host disk grow throttle (10 min), sessions spawn limits (2 MB, 4 MB), instructions `project` option, pods `uniqueScopes`, client `pollUntilSettled`, wire sandbox wrapper.
-- Possible bugs: services `previews-ready` has no producer; services resume can start a `needs` service twice; quality debt nudge gives no indicator; `SUBSCRIPTIONS_VIEW` still unregistered.
+- Possible bugs: services `previews-ready` has no producer; services resume can start a `needs` service twice; `SUBSCRIPTIONS_VIEW` still unregistered.
 
 ### 2026-12-01
 
@@ -140,7 +140,7 @@
 ### 2026-12-03
 
 - Window: 26 h. 38 changed READMEs; skipped `packages/client` (#3444). Rotation: `packages/db`, `packages/github`.
-- Corrected 20 READMEs. Most fixes: omitted #3410 rewind surface (core, commands), #3429 artifacts surface (artifacts, wire, plugin), mcp reconnect and sign-in wake, `CREW_TOOLS`/`MEMORY_TOOLS` tier, quality `/pod` vs `/review`.
+- Corrected 20 READMEs. Most fixes: omitted #3410 rewind surface (core, commands), #3429 artifacts surface (artifacts, wire, plugin), mcp reconnect and sign-in wake, `CREW_TOOLS`/`MEMORY_TOOLS` tier.
 - Wrong claims: artifacts tools "deleted with v1", host `SessionHolder` example without `foldVersion`, commands surface profiles, `tracedTurnDeps` `firstToken`. Left the core `skills` line to #3451.
 - Possible bugs: a second mcp sign-in for one server overwrites the open card; `POD_START_FAILED_TITLE` defined twice (ui, session-details); `ApiCredentials`, `previews-ready` still open.
 

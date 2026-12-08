@@ -26,7 +26,6 @@ export async function invokeTool(args: {
   activeWorktree: ActiveWorktree | undefined
   threadId: ThreadId
   onOutput: OnToolOutput | undefined
-  captureFileChanges: boolean
   threadRequest?: ThreadRequestPort | undefined
   logPort: LogPort | undefined
 }): Promise<ToolOutcome> {
@@ -40,7 +39,6 @@ export async function invokeTool(args: {
       activeWorktree: args.activeWorktree,
       threadId: args.threadId,
       onOutput: args.onOutput,
-      ...(args.captureFileChanges ? { captureFileChanges: true } : {}),
       ...(args.threadRequest === undefined ? {} : { threadRequest: args.threadRequest }),
     })
   } catch (error) {

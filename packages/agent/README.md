@@ -79,17 +79,13 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
   hook can start work on one step, collect it on a later step of that turn, and drop it when the
   signal changes or aborts. A hook keeps such work in its own closure: it lives as long as the held
   session and is lost on a handoff.
-- `AfterToolHook`: a registered `afterTool` hook with an optional async `capturesFileChanges({call,
-  signal})` predicate. `HookChain.capturesFileChanges({call, signal})` answers whether any hook
-  wants the tool to capture the file's before and after, under the same budget as the hooks; a
-  predicate that throws or overruns counts as no.
 
 ### Dispatch a tool call
 
 - `ToolRegistry`, `InMemoryToolRegistry`: find a tool by name and declare it to the model.
 - `filteredToolRegistry({registry, allow, deny})`: a registry that hides some tools.
 - `ToolDispatcher`: the abstract dispatcher. `HookedToolDispatcher` runs the hook phases around
-  each call, and asks the tool to capture file changes when an after-tool hook wants them.
+  each call.
 - `DispatchArgs`, `DispatchableCall`: what a dispatcher receives for one call.
 - `DispatchArgs.threadRequest`, `ThreadRequestPort`: a dispatcher hands each tool a port that
   reassembles this thread's own request for the provider identity the tool names, from the same
