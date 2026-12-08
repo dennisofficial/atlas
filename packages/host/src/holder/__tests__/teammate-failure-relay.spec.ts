@@ -13,7 +13,7 @@ import {
 } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
-import { relayOwedTeammateFailuresOf } from '../teammate-failure-relay'
+import { relayOwedTeammateFailuresOf, settleTeammateRelaysOf } from '../teammate-failure-relay'
 import { AT, FakeLog, THREAD, depsOf } from './turn-log-fixture'
 
 type Report = { sessionId: string; text: string; clientId?: string | undefined }
@@ -65,8 +65,21 @@ const setup = (args: {
     },
   } as unknown as ControlPlane
   const log = new FakeLog(THREAD, eventsOf(args.bodies))
-  const deps = depsOf({ plane })
-  return { reports, log, relay: () => relayOwedTeammateFailuresOf({ deps, record: log }) }
+  const deps = depsOf({
+    plane,
+    timers: {
+      now: () => Date.parse(AT),
+      setTimeout: (handler: () => void, ms: number) => setTimeout(handler, ms),
+      clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+      random: () => 0,
+    },
+  })
+  return {
+    reports,
+    log,
+    deps,
+    relay: () => relayOwedTeammateFailuresOf({ deps, record: log }),
+  }
 }
 
 const paidKeysOf = (log: FakeLog): string[] =>
@@ -169,5 +182,38 @@ describe('relay the owed teammate failures', () => {
     await tick()
 
     expect(paidKeysOf(log)).toEqual([])
+  })
+})
+
+describe('settle the teammate relays before a release', () => {
+  it('waits for an owed relay to be paid', async () => {
+    let deliver: (sent: Sent) => void = () => {}
+    const { log, relay, deps } = setup({
+      bodies: failedTurn('turn-9'),
+      send: () => new Promise<Sent>((resolve) => (deliver = resolve)),
+    })
+    relay()
+    await tick()
+    let settled = false
+    const settling = settleTeammateRelaysOf({ deps }).then(() => {
+      settled = true
+    })
+    await tick()
+    expect(settled).toBe(false)
+
+    deliver({ inboxId: 1 })
+    await settling
+
+    expect(paidKeysOf(log)).toEqual(['teammate-relay-paid:turn-9'])
+  })
+
+  it('stops waiting for a relay that never settles', async () => {
+    const { relay, deps } = setup({
+      bodies: failedTurn('turn-9'),
+      send: () => new Promise<never>(() => {}),
+    })
+    relay()
+
+    await settleTeammateRelaysOf({ deps, waitMs: 5 })
   })
 })

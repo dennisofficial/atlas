@@ -1,7 +1,7 @@
 import { TEAMMATE_RELAY_PAID_KIND } from '@dltech/atlas-core'
 import { expect } from 'bun:test'
 
-import type { HostProcess, ReadEvent } from '../../testing/fault-rig'
+import type { HostProcess, PanelBeats, ReadEvent } from '../../testing/fault-rig'
 import { waitUntil, type HandoffContext } from '../../testing/handoff-suite'
 import type { EHostFault } from '../../testing/host-faults'
 import { spawnerSessionIdOf } from '../../testing/rig-seed'
@@ -60,6 +60,20 @@ export const relayRowsOf = async (ctx: HandoffContext): Promise<Report[]> => {
     if (after.length === before.length) return [...after, ...pending]
   }
   throw new Error('the spawner record kept moving while the reports were counted')
+}
+
+const takeOverHolds = new Map<string, PanelBeats>()
+
+export const holdTakeOver = async (ctx: HandoffContext): Promise<void> => {
+  takeOverHolds.set(
+    ctx.sessionId,
+    ctx.rig.panelBeats({ sessionId: ctx.sessionId, ttlMs: 5_000, everyMs: 250 }),
+  )
+}
+
+export const releaseTakeOver = async (ctx: HandoffContext): Promise<void> => {
+  await takeOverHolds.get(ctx.sessionId)?.stop()
+  takeOverHolds.delete(ctx.sessionId)
 }
 
 export const startFailingTeammate = async (args: {
