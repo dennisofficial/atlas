@@ -12,12 +12,14 @@ import type { TurnLog } from './held-turns'
 
 type RelayArgs = { deps: HeldSessionDeps; record: TurnLog }
 
-const inFlightBySession = new WeakMap<HeldSessionDeps, Set<string>>()
+export const TEAMMATE_RELAY_RELEASE_WAIT_MS = 15_000
 
-const inFlightOf = (deps: HeldSessionDeps): Set<string> => {
+const inFlightBySession = new WeakMap<HeldSessionDeps, Map<string, Promise<void>>>()
+
+const inFlightOf = (deps: HeldSessionDeps): Map<string, Promise<void>> => {
   const known = inFlightBySession.get(deps)
   if (known !== undefined) return known
-  const created = new Set<string>()
+  const created = new Map<string, Promise<void>>()
   inFlightBySession.set(deps, created)
   return created
 }
@@ -68,8 +70,7 @@ export const relayOwedTeammateFailuresOf = (args: RelayArgs): void => {
   const inFlight = inFlightOf(args.deps)
   for (const turnId of owedTeammateRelaysOfState(args.record.eventCache().hostState())) {
     if (inFlight.has(turnId)) continue
-    inFlight.add(turnId)
-    void relayOne({ ...args, turnId })
+    const relayed = relayOne({ ...args, turnId })
       .catch((error: unknown) => {
         args.deps.log?.warn({
           source: 'holder.turn',
@@ -78,5 +79,24 @@ export const relayOwedTeammateFailuresOf = (args: RelayArgs): void => {
         })
       })
       .finally(() => inFlight.delete(turnId))
+    inFlight.set(turnId, relayed)
   }
+}
+
+export const settleTeammateRelaysOf = async (args: {
+  deps: HeldSessionDeps
+  waitMs?: number
+}): Promise<void> => {
+  const pending = [...(inFlightBySession.get(args.deps)?.values() ?? [])]
+  if (pending.length === 0) return
+  await new Promise<void>((resolve) => {
+    const timer = args.deps.timers.setTimeout(
+      resolve,
+      args.waitMs ?? TEAMMATE_RELAY_RELEASE_WAIT_MS,
+    )
+    void Promise.allSettled(pending).then(() => {
+      args.deps.timers.clearTimeout(timer)
+      resolve()
+    })
+  })
 }

@@ -3,7 +3,9 @@ import { EHostFault } from '../../testing/host-faults'
 import {
   expectOneFailedTurn,
   expectReportedOnceAndPaid,
+  holdTakeOver,
   relayRowsOf,
+  releaseTakeOver,
   startFailingTeammate,
 } from './teammate-relay-support'
 
@@ -22,7 +24,9 @@ describeHandoff({
 
   inFlight: expectOneFailedTurn,
 
-  async release() {},
+  beforeClaim: holdTakeOver,
+
+  release: releaseTakeOver,
 
   settled: expectReportedOnceAndPaid,
 

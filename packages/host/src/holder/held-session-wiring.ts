@@ -18,6 +18,7 @@ import type { SessionRuntime } from './ports'
 import type { Reconciler } from './reconciler'
 import type { SessionRecord } from './record/record-adapter'
 import { HeldRotation } from './rotation'
+import { settleTeammateRelaysOf } from './teammate-failure-relay'
 
 export type HeldSessionWiring = {
   turns: HeldTurns
@@ -95,7 +96,12 @@ export const heldSessionWiringOf = (args: {
     record: args.record,
     runtime: args.runtime,
     reconciler: args.reconciler,
-    beforeRelease: () => args.observation()?.observeBeforeRelease() ?? Promise.resolve(),
+    beforeRelease: async () => {
+      await Promise.all([
+        args.observation()?.observeBeforeRelease(),
+        settleTeammateRelaysOf({ deps: args.deps }),
+      ])
+    },
   })
   const hold = new HeldStartHold({
     deps: args.deps,
