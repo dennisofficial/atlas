@@ -52,15 +52,11 @@ const codeOf = async (promise: Promise<unknown>): Promise<string | undefined> =>
 }
 
 describe('daemon-backed ports over the fake daemon', () => {
-  it('round-trips write, read, readTextForEdit, readLink, stat, rename, readDirectory and glob', async () => {
+  it('round-trips write, read, readLink, stat, rename, readDirectory and glob', async () => {
     const { files, agentFiles, calls, daemon } = await openPorts()
     await files.mkdir({ path: '/work' })
     await files.writeFile({ path: '/work/a.txt', content: 'alpha' })
     expect(await files.readFile({ path: '/work/a.txt' })).toBe('alpha')
-    expect(await agentFiles.readTextForEdit({ path: '/work/a.txt' })).toEqual({
-      text: 'alpha',
-      strict: 'alpha',
-    })
     expect(await files.readLink({ path: '/work/a.txt' })).toBeNull()
     const stat = await agentFiles.stat({ path: '/work/a.txt' })
     expect(stat.isFile()).toBe(true)

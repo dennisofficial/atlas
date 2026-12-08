@@ -56,7 +56,6 @@ const READ_ONLY_OPS = new Set([
   'stat',
   'readFile',
   'readBytes',
-  'readTextForEdit',
   'readLink',
   'readDirectory',
   'glob',

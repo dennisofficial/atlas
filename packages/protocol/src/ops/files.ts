@@ -17,10 +17,6 @@ export const readBytesOpSchema = z
   .object({ op: z.literal('readBytes'), path: z.string().min(1) })
   .strict()
 
-export const readTextForEditOpSchema = z
-  .object({ op: z.literal('readTextForEdit'), path: z.string().min(1) })
-  .strict()
-
 export const writeFileOpSchema = z
   .object({
     op: z.literal('writeFile'),
@@ -124,11 +120,6 @@ export const statResultSchema = z.object({
   isDirectory: z.boolean(),
 })
 
-export const readTextForEditResultSchema = z.object({
-  text: z.string(),
-  strict: z.string().nullable(),
-})
-
 export const directoryEntrySchema = z.object({
   name: z.string(),
   isFile: z.boolean(),
@@ -147,7 +138,6 @@ export const filesOpSchemas = [
   readLinkOpSchema,
   readFileOpSchema,
   readBytesOpSchema,
-  readTextForEditOpSchema,
   writeFileOpSchema,
   removeOpSchema,
   mkdirOpSchema,
@@ -166,7 +156,6 @@ export const filesResultSchemas = [
   okResultSchema({ op: 'readLink', value: z.string().nullable() }),
   okResultSchema({ op: 'readFile', value: z.string() }),
   okResultSchema({ op: 'readBytes', value: z.base64() }),
-  okResultSchema({ op: 'readTextForEdit', value: readTextForEditResultSchema }),
   okResultSchema({ op: 'writeFile', value: z.null() }),
   okResultSchema({ op: 'remove', value: z.null() }),
   okResultSchema({ op: 'mkdir', value: z.null() }),
@@ -186,7 +175,6 @@ export type StatOp = z.infer<typeof statOpSchema>
 export type ReadLinkOp = z.infer<typeof readLinkOpSchema>
 export type ReadFileOp = z.infer<typeof readFileOpSchema>
 export type ReadBytesOp = z.infer<typeof readBytesOpSchema>
-export type ReadTextForEditOp = z.infer<typeof readTextForEditOpSchema>
 export type WriteFileOp = z.infer<typeof writeFileOpSchema>
 export type RemoveOp = z.infer<typeof removeOpSchema>
 export type MkdirOp = z.infer<typeof mkdirOpSchema>
@@ -201,6 +189,5 @@ export type GlobOp = z.infer<typeof globOpSchema>
 export type SearchFilesOp = z.infer<typeof searchFilesOpSchema>
 export type GrepOp = z.infer<typeof grepOpSchema>
 export type StatResult = z.infer<typeof statResultSchema>
-export type ReadTextForEditResult = z.infer<typeof readTextForEditResultSchema>
 export type DirectoryEntry = z.infer<typeof directoryEntrySchema>
 export type GrepMatch = z.infer<typeof grepMatchSchema>

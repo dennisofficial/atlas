@@ -97,10 +97,6 @@ class RecordingFiles extends FileSystemPort {
     throw new Error('the checkouts spec reads no bytes')
   }
 
-  async readTextForEdit(): Promise<{ text: string; strict: string | null }> {
-    throw new Error('the checkouts spec edits no files')
-  }
-
   async removeFile(): Promise<void> {
     throw new Error('the checkouts spec removes no files')
   }

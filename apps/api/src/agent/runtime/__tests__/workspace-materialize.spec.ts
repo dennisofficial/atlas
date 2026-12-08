@@ -48,12 +48,6 @@ class MemoryFiles extends FileSystemPort {
     return this.readFile(args).then((text) => new TextEncoder().encode(text))
   }
 
-  override readTextForEdit(args: {
-    path: string
-  }): Promise<{ text: string; strict: string | null }> {
-    return this.readFile(args).then((text) => ({ text, strict: text }))
-  }
-
   override writeFile(args: { path: string; content: string | Uint8Array }): Promise<void> {
     this.writes.push(args.path)
     if (args.path === this.failingWrite) return Promise.reject(new Error('disk full'))

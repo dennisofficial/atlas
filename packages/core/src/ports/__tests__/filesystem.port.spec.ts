@@ -57,12 +57,6 @@ const fakeFileSystem = (): FileSystemPort => {
         ? new TextEncoder().encode(file.content)
         : file.content
     },
-    readTextForEdit: async ({ path }) => {
-      const file = files.get(path)
-      if (file === undefined) throw enoent('open', path)
-      const text = textOf(file.content)
-      return { text, strict: text }
-    },
     writeFile: async ({ path, content, mode }) => {
       const existing = files.get(path)
       files.set(path, { content, mode: mode ?? existing?.mode ?? 0o644, mtimeMs: ++ticks })
