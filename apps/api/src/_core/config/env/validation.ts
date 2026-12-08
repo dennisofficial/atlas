@@ -19,6 +19,8 @@ import type { IDatabaseEnv } from './sections/database'
 import { databaseEnvSchema } from './sections/database'
 import type { IEmailEnv } from './sections/email'
 import { emailEnvSchema } from './sections/email'
+import type { IAppStoreConnectEnv } from './sections/app-store-connect'
+import { appStoreConnectEnvSchema } from './sections/app-store-connect'
 import type { IGithubEnv } from './sections/github'
 import { githubEnvSchema } from './sections/github'
 import type { ILoopWatchdogEnv } from './sections/loop-watchdog'
@@ -49,6 +51,7 @@ export interface IEnvConfig
     ICryptoEnv,
     IEmailEnv,
     IGithubEnv,
+    IAppStoreConnectEnv,
     ILoopWatchdogEnv,
     IRedisEnv,
     ISandboxEnv,
@@ -69,6 +72,7 @@ export const envConfigValidation = Joi.object({
   ...cryptoEnvSchema,
   ...emailEnvSchema,
   ...githubEnvSchema,
+  ...appStoreConnectEnvSchema,
   ...loopWatchdogEnvSchema,
   ...redisEnvSchema,
   ...sandboxEnvSchema,

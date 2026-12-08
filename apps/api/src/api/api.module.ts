@@ -41,6 +41,7 @@ import { ProjectsModule } from './cloud/projects/projects.module'
 import { AccessGrantsModule } from './cloud/access-grants/access-grants.module'
 import { ComposerUploadsModule } from './cloud/composer-uploads/composer-uploads.module'
 import { DictationModule } from './cloud/dictation/dictation.module'
+import { TestflightModule } from './cloud/testflight/testflight.module'
 import { SecretsModule } from './cloud/secrets/secrets.module'
 import { HarnessSecretsModule } from './cloud/harness-secrets/harness-secrets.module'
 import { SettingsModule } from './cloud/settings/settings.module'
@@ -102,6 +103,7 @@ import { IdentityConfirmationModule } from './platform/auth/identity-confirmatio
     ArtifactsModule,
     ComposerUploadsModule,
     DictationModule,
+    TestflightModule,
     GithubRealtimeModule,
     Agent37WebhookModule,
     ControlPlaneModule,
