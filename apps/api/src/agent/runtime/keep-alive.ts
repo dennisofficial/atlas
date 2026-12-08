@@ -8,7 +8,7 @@ export const POD_IDLE_WINDOW_MS = 30 * 60_000
 
 export type PodKeepAlive = {
   stop(): void
-  release(): Promise<void>
+  release(): void
 }
 
 export const startKeepAlive = (args: {
@@ -46,9 +46,9 @@ export const startKeepAlive = (args: {
   }
   return {
     stop,
-    release: async () => {
+    release: () => {
       stop()
-      await pushDeadline()
+      void pushDeadline()
     },
   }
 }
