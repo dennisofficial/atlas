@@ -110,7 +110,9 @@ in the same PR.
     A tap on a routine row pushes it. The recent runs sit above the prompt, because a long prompt
     would push them off the screen. The model line and the current run come from
     `routineModelLineOf` and `routineCurrentRunOf` in `packages/client`, shared with web
-  - [ ] 3. Delete a routine from the detail screen and the row menu, with a confirmation
+  - [x] 3. Delete a routine from the detail screen and the row menu, with a confirmation. Delete
+    routine in the detail's Actions and a destructive Delete in the row's long-press menu ask in
+    an iOS alert; the detail pops back to the list after the delete
   - [ ] 4. Create and edit a routine in a modal form: name, project, schedule text with a time
     zone, model and prompt. Move web's `routine-draft.ts` rules into `packages/client` first
   - [ ] 5. Live state: a row turns to working and the list refreshes when a run starts or
