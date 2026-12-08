@@ -2,10 +2,10 @@ import { act } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 
 import { NOTHING_IN_BACKGROUND, type BackgroundWork } from '@dltech/atlas-client/crew'
+import type { BootView } from '@dltech/atlas-client/session'
 
 import { createTestQueryClient, TestQueryProvider } from '@/lib/__tests__/query-test-provider'
 import type { QueuedTranscript } from '@/features/sessions/data/queued-transcript'
-import type { BootView } from '../data/boot-view'
 import { ETranscriptKind, type TranscriptRow } from '../data/transcript-items'
 import { ThreadPanelProvider, type ThreadPanelValue } from '../panel/thread-panel-context'
 import {
@@ -68,7 +68,6 @@ export const treeOf = (args: MountArgs) => (
         items={args.rows ?? items}
         failureCard={args.failureCard ?? null}
         failedLabel={args.failedLabel ?? null}
-        pod={null}
         working={args.working ?? false}
         background={args.background ?? NOTHING_IN_BACKGROUND}
         onRetryBoot={args.onRetryBoot ?? (() => undefined)}

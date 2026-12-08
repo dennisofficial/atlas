@@ -16,7 +16,7 @@ import {
   transcriptViewOf,
   type TranscriptRow,
 } from '../data/transcript-items'
-import type { BootView } from '../data/boot-view'
+import type { BootView } from '@dltech/atlas-client/session'
 import { items, mount, mountLive, mountWith, rewindButton } from './transcript-mount'
 import { installVirtuaViewport } from './virtua-viewport'
 
@@ -608,6 +608,23 @@ describe('ThreadTranscript sandbox boot', () => {
     expect(document.body.textContent).not.toContain('Sandbox failed to start')
     expect(document.body.querySelector('[data-slot="sandbox-boot-error"]')).toBeNull()
     expect(retryButton()).toBeNull()
+  })
+
+  it('draws the session boot once, above the first message, with no parked line', async () => {
+    await mountWith({ rewind: null, boot: failedBoot })
+
+    const ids = [...document.body.querySelectorAll('[data-slot="chat-item"]')].map((item) =>
+      item.getAttribute('data-chat-item-id'),
+    )
+    expect(ids.slice(0, 2)).toEqual(['session-boot', 'evt_2'])
+    expect(document.body.querySelectorAll('[data-slot="sandbox-boot"]')).toHaveLength(1)
+    expect(document.body.textContent).not.toContain('Sandbox parked')
+  })
+
+  it('draws no sandbox boot without a session boot', async () => {
+    await mountWith({ rewind: null })
+
+    expect(document.body.querySelector('[data-slot="sandbox-boot"]')).toBeNull()
   })
 
   it('shows the startup error in a labelled card under the failed row', async () => {

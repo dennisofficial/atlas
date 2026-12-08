@@ -2,10 +2,10 @@
 
 ## Backlog (ranked)
 
-1. Web `features/threads/context-viewer/*` may be dead since `ContextViewer` lost its caller (2026-12-01); `file-body.spec.tsx` still imports it. Check reachability.
+1. Web `ThreadPanelValue.pod` is always `null` and `refreshPod` a no-op (`sessions/data/panel-value.ts:21,43`). Drop the fields and their dead `PodStatus` consumers.
 2. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
 3. Remaining `packages/client` wire imports (50 production files): `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*`. `channel-wire.ts` still exports `EClientRequest`, used by web `web-command-handlers.ts`. Move live vocabularies to core in small slices.
-4. `apps/web` and `apps/mobile` import `EBootStep*` from `@dltech/atlas-wire/web` (`boot-view.ts`, `sandbox-boot-props.ts`, `boot-display.ts`); core owns them since 2026-11-27. Retarget.
+4. `apps/mobile/src/thread/session/boot-display.ts:12` imports `EBootStepState` from `@dltech/atlas-wire/web`; core owns it since 2026-11-27. Retarget (web done 2026-12-08).
 5. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
 6. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
 7. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
@@ -14,6 +14,7 @@
 
 ## Ruled out
 
+- Web `features/threads/context-viewer/*`: live; `sessions/files/{context,workspace}-file-view.tsx` render it (2026-12-08).
 - `packages/github` → wire: gone since 2026-11-26; github depends on core only for its vocabulary.
 - `apps/api/src/_module/trpc` importing `api/platform`: gone; `architecture.spec.ts` passes on main (2026-11-25).
 - `packages/core` purity, `packages/ui` Atlas imports, plugin→plugin imports, clients importing `apps/api`: all clean (2026-11-19 sweep).
@@ -25,6 +26,12 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-08
+
+- Fixed: web `ThreadTranscript` folded a v1 `PodStatus` (from `@dltech/atlas-wire/web`) into boot entries and a parked line, but both callers pass `pod={null}`. Dropped the `pod` prop, `BootEntryItem`/`ParkedLine`, and deleted `data/boot-timeline.ts`, `data/boot-view.ts` and their 5 specs. The live boot is the v2 `boot` prop (`BootView` from `@dltech/atlas-client/session`); `sandbox-boot-props.ts` takes `EBootStepState` from core.
+- Pinned in `thread-transcript.spec.tsx` (passed on main first): one session boot above the first message and no parked line; no boot without a session boot. Mutations: boot drawn twice, boot below the turns, fallback boot without a session boot (each fails 1 spec).
+- Found backlog 1 (`ThreadPanelValue.pod` always null) while checking `pod` callers.
 
 ### 2026-12-07
 
