@@ -12,7 +12,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 - The tool contract, the prompt fragment, the hook order, and the policy decisions.
 - The context envelope, the compaction plan, the plan of a thread, the commands and the memory.
 - The folds of the workspace (including which pod instance prepared it, and which Cloud file and signing key versions reached it), the sandbox boot step vocabulary, the pod, the services, the shells, the pull request, the GitHub repo, sign-in and stream schemas, the diff and the review.
-- The notices, the subscriptions, the notify moment, the provider account and the usage window.
+- The notices, the subscriptions, the notify moment, the report a failed teammate turn sends its spawner (`teammateFailureReportOf`), the provider account and the usage window.
 
 ## Does not own
 

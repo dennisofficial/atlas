@@ -16,7 +16,7 @@ import {
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { drainInputBeforeWake, type DrainInput } from './held-early-intake'
-import { notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
+import { announceTurnEndOf, notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
 import { abandonTurnWake, startTurnWake, type SettledWake, type TurnWake } from './held-turn-wake'
 import { EWakeWait, wakeEndingOf } from './held-wake'
 import type { SessionRuntime } from './ports'
@@ -278,7 +278,7 @@ export class HeldTurns {
       })
       return
     }
-    notifyTurnOf({ deps: this.deps, record: args.record, ending: args.ending, facts })
+    announceTurnEndOf({ deps: this.deps, ...args, ending: args.ending, facts })
     args.record.checkpoint?.().request(ECheckpointReason.TurnEnd)
     this.reportTurnEnded({ record: args.record })
   }
