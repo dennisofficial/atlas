@@ -35,10 +35,10 @@ export const previewShiftOf = (args: {
   before: EPreviewWait | undefined
   now: EPreviewWait
 }): EPreviewShift => {
-  if (args.before === undefined) return EPreviewShift.None
   if (args.now === EPreviewWait.Asleep) {
     return args.before === EPreviewWait.Asleep ? EPreviewShift.None : EPreviewShift.Slept
   }
+  if (args.before === undefined) return EPreviewShift.None
   if (args.now === EPreviewWait.Waking) return EPreviewShift.None
   if (args.before === EPreviewWait.Awake) return EPreviewShift.None
   return EPreviewShift.Woke

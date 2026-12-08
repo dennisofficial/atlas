@@ -84,7 +84,13 @@ describe('previewShiftOf', () => {
     )
   })
 
-  it('reports nothing for an awake pod, a pod that stays away, or a first look', () => {
+  it('marks the sleep when the first look finds the pod asleep', () => {
+    expect(previewShiftOf({ before: undefined, now: EPreviewWait.Asleep })).toBe(
+      EPreviewShift.Slept,
+    )
+  })
+
+  it('reports nothing for an awake pod, a pod that stays away, or a first look at a pod that is not asleep', () => {
     expect(previewShiftOf({ before: EPreviewWait.Awake, now: EPreviewWait.Awake })).toBe(
       EPreviewShift.None,
     )
@@ -94,7 +100,8 @@ describe('previewShiftOf', () => {
     expect(previewShiftOf({ before: EPreviewWait.Asleep, now: EPreviewWait.Asleep })).toBe(
       EPreviewShift.None,
     )
-    expect(previewShiftOf({ before: undefined, now: EPreviewWait.Asleep })).toBe(EPreviewShift.None)
+    expect(previewShiftOf({ before: undefined, now: EPreviewWait.Awake })).toBe(EPreviewShift.None)
+    expect(previewShiftOf({ before: undefined, now: EPreviewWait.Waking })).toBe(EPreviewShift.None)
   })
 })
 
@@ -151,10 +158,27 @@ describe('previewsShifted', () => {
     expect(seqsOf(woke)).toEqual([0, 1])
   })
 
-  it('leaves a tab that never saw the pod awake alone', () => {
+  it('reloads a tab that mounted on a sleeping pod once the pod wakes', () => {
+    const state = stateWith(WEB.url)
+    const woke = drive({
+      state,
+      phases: [EPodPowerPhase.Asleep, EPodPowerPhase.Starting, EPodPowerPhase.Running],
+    })
+    expect(seqsOf(woke)).toEqual([0, 1])
+  })
+
+  it('leaves a tab that mounted on a sleeping pod alone when its open woke the pod', () => {
+    const state = stateWith(WEB.url)
+    const mounted = drive({ state, phases: [EPodPowerPhase.Asleep] })
+    const opened = revealedPreview({ state: mounted, url: WEB.url, ports: [WEB] }) ?? mounted
+    const woke = drive({ state: opened, phases: [EPodPowerPhase.Starting, EPodPowerPhase.Running] })
+    expect(seqsOf(woke)).toEqual([0, 1])
+  })
+
+  it('leaves a tab that mounted on a waking pod alone', () => {
     const state = stateWith(WEB.url)
     expect(
-      seqsOf(drive({ state, phases: [EPodPowerPhase.Asleep, EPodPowerPhase.Running] })),
+      seqsOf(drive({ state, phases: [EPodPowerPhase.Starting, EPodPowerPhase.Running] })),
     ).toEqual([0, 0])
   })
 
