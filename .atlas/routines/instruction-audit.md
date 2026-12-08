@@ -5,6 +5,7 @@ Checkable rules taken from the repo's instruction files (`AGENTS.md` = `CLAUDE.m
 out of scope. Layering/import boundaries belong to the Abstraction police routine; test conventions to
 the Test audit routine. Rule list rebuilt 2026-11-25 after the v1 retirement edits (#2887–#2908, `packages/harness` deleted);
 R24 added 2026-11-30; R25–R26 added 2026-12-01; R27 added 2026-12-03; R28 added 2026-12-04; R29–R30 added 2026-12-07.
+Checked unchanged 2026-12-08 (`evals/code-quality/AGENTS.md` deleted, `evals/AGENTS.md` trimmed: prose).
 
 ## Rules
 
@@ -45,14 +46,19 @@ R3, R4, R6, R8–R12, R14–R16 measured clean 2026-11-20. R17 clean 2026-11-24 
 R21 clean 2026-11-25. R18, R22, R23 clean 2026-11-27. R24 clean 2026-11-30. R25 (only `iOS 27.1` guards), R26 clean 2026-12-01.
 R27 clean 2026-12-03 (one caller, `artifact-library.service.ts:31`). R28 clean 2026-12-04 (`math-svg.spec.ts` also enforces it).
 R20 clean 2026-12-07 (now a spec). R29 (9 invariants), R30 clean 2026-12-07.
-R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories included).
+R2, R3, R4, R7 re-measured clean 2026-12-08 (R2 hits are string fixtures only; R7 has no `process.env` read left).
+R13 (2026-12-08): 0 raw hex; 73 arbitrary values in 58 `apps/web/src` files once variant selectors are excluded.
 
 ## Backlog (ranked)
 
-1. R13 — triage the 105 arbitrary values in `apps/web/src`; e.g. `features/sessions/panel/details/rows.tsx:14,16,23`.
-2. R1 — 49 production source files over 300 lines (2026-11-25). Largest: `packages/control/src/control-plane.ts`,
-   `packages/control/src/postgres/postgres-store.ts`, `packages/protocol/src/api.ts`. One split per run.
+1. R1 — 48 production source files over 300 lines (2026-12-08). Largest: `packages/control/src/control-plane.ts` (1173),
+   `packages/control/src/postgres/postgres-store.ts` (977), `packages/protocol/src/api.ts` (741). One split per run.
+2. R13 — needs a type-scale decision first: 27 `text-[10px]`/`text-[11px]` hits (e.g. `sessions/panel/details/rows.tsx:32`,
+   `sessions/terminal/terminal-strip.tsx:142`) have no `--text-*` token in `packages/ui/src/styles/theme.css`. Proposed to
+   Dennis 2026-12-08: add `text-2xs`/`text-3xs` tokens there, then replace. Remaining 46 are layout values (grid, calc, dvh).
 3. R5 — comment lines in ~430 package source files; pick per-file alongside R1 splits.
+4. Dead code: `ESettingId.Sandbox{Image,Vcpus,MemoryGb,DiskGb}` and `CloudUrl` (`settings/setting-id.ts:37-41`) have no
+   row and no reader; `registry-ids.spec.ts` lists them as rowless. Removing them is a separate cleanup.
 
 ## Ruled out
 
@@ -63,10 +69,21 @@ R13: 0 raw hex, 105 arbitrary-value `className` hits in `apps/web/src` (stories 
   `process.env` before anything validated exists. `apps/api/AGENTS.md:256` lists the loaders.
 - R7 for `src/agent/testing/*`: child-process test rigs configured through env by their specs.
 - R7 for `src/api/hydrate-env.ts` returning `process.env`: the loader hands the hydrated source to both validators.
+- R13 for variant selectors (`data-[…]`, `group-data-[…]`, `group-has-[…]`, `in-data-[…]`): they select state, not a value.
 - `apps/tui` import list (`AGENTS.md:36`, `apps/tui/AGENTS.md:27`): a boundary rule, owned by Abstraction police and
   enforced by `apps/tui/src/__tests__/package.spec.ts`.
 
 ## Runs
+
+### 2026-12-08
+
+- Instruction edits since 2026-12-07: only the code-quality eval docs went away (#3576, #3579). Rule list unchanged.
+- R13 moved below R1: its font-size hits need a design-system token first (proposed in the run reply).
+- Fixed R1 for `packages/core/src/settings/registry.ts` (606 lines): rows moved to `general-rows`, `tool-rows`,
+  `appearance-rows`, `model-page-rows`, `experimental-rows`, and `ESettingId` to `setting-id.ts` (which also ends the
+  `model-role-rows`/`agent-type-rows` ↔ `registry` import cycle). A scratch spec showed every registry export JSON-equal
+  to main. New `registry-ids.spec.ts` passed on main; mutations (dropped row group, reordered groups, wrong non-chat id)
+  each failed, restored byte for byte.
 
 ### 2026-12-07
 
