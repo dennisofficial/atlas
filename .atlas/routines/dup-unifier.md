@@ -13,7 +13,7 @@
 - `clipText`, last copies: tui `crash-report` `clipped`, web `error-report` `truncate` (deleted; `summaryOf` calls core), web `preview-ports` and plugin services client `labelOf` clips, `packages/github` annotation `clipped`, and the clip inside core `clipCheckText` (its trim/blank wrapper stays).
 - `normalizedPrRepo` (case-insensitive `github.com/` strip, then lowercase): control `postgres/postgres-subscriptions.ts` lease key now calls core instead of its inline copy.
 - Skill spec/parse/validate/roots: the core `skills/` folder is gone. The api's two name checks import `SKILL_NAME_MAX_LENGTH` from `@dltech/atlas-plugin-skills/core`, the one copy. Core `yaml/` stays (core `commands/frontmatter` and `yaml/parse` use it).
-- `oneLine`, last v2 copies: core `promptPreviewOf` (deleted, `promptMarkOf` calls core), core `sinkNoticeText`, client `prompt-rail` `promptPreviewOf` (deleted), plugin web `titleOf`, tui `services.tsx` heading command.
+- `oneLine`, last v2 copies: core `promptPreviewOf` (deleted, `promptMarkOf` calls core), core `sinkNoticeText`, client `prompt-rail` `promptPreviewOf` (deleted; mobile `transcript-rail-model` calls core), plugin web `titleOf`, tui `services.tsx` heading command.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -137,6 +137,7 @@
 ### 2026-12-08
 
 - No open PRs at claim time (#3588 is this run).
-- Backlog item 1 plus 4 new copies: 5 inline `\s+` → space + trim folders (core prompt marks, core sink notice, client prompt rail, plugin web title, tui service heading) now call core `oneLine`. `replaceAll` with a global regex equals `replace`, so the truth table matches for every input. Both `promptPreviewOf` exports had no outside callers and are gone.
+- Backlog item 1 plus 4 new copies: 5 inline `\s+` → space + trim folders (core prompt marks, core sink notice, client prompt rail, plugin web title, tui service heading) now call core `oneLine`. `replaceAll` with a global regex equals `replace`, so the truth table matches for every input. Both `promptPreviewOf` exports are gone; mobile `transcript-rail-model` was the one outside caller and now calls `oneLine`.
 - Pinned first: sink whitespace-only → `…` and payload-trim cases, client tab/blank-line preview, web whitespace-only title → undefined, tui heading render of a multi-line command; all green on main.
-- Mutation-checked 7 ways (`oneLine` no trim, spaces-only fold; web blank check, raw tui command, sink untrimmed source, raw client and core previews); each fails; restored byte for byte.
+- Mutation-checked 8 ways (`oneLine` no trim, spaces-only fold; web blank check, raw tui command, sink untrimmed source, raw client, core and mobile previews); each fails; restored byte for byte.
+- First `ci:local` caught the mobile caller (a `head -30` grep cut it off): grep callers without a line cap.
