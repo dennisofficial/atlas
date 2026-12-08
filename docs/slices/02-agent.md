@@ -68,8 +68,7 @@ behaviour, including the teammate/main wrapper differences that 0020 deletes lat
 | `logFieldsOf` out of `store/logs.ts`; `ApplyLoopCut`/`LoopCut` types out of `cut-loop.ts`; the `TurnSpendTally` contract out of `ledger/record-turn-spend.ts` | Types and pure helpers only; the JSONL log, the truncating cut and the ledger stay               |
 
 **Stays in `harness`**: `buildHarness`, the AI SDK model port and provider adapters,
-`model/failure.ts` normalization (injected, point 5), `quality/*` (the quality stage enters the
-dispatcher through its existing port), the tl;dr, titling, turn-policy, publishing and activity
+`model/failure.ts` normalization (injected, point 5), the tl;dr, titling, turn-policy, publishing and activity
 wrappers, pending queues, intake source adapters, every tool and hook implementation, the JSONL
 store. The builder adjusts this list where an import closure forces it, and records why in the PR.
 
@@ -131,7 +130,7 @@ Today's paths and where each goes:
 | `agent_say` to a running child without shared intake (`say.ts:90-96`)                   | Unchanged: production always wires intake (`container/register-agents.ts:105-108`), so this fallback only feeds the steering source | Deleted                                   |
 | `say` / idle `agent_say` / spawn brief append directly, then run                        | Unchanged (they are outside the loop: commit, then start a turn)                                                                    | Inbox entry, then the pod wakes the agent |
 | Teammate progress report, lost-child/service synthetic endings, serve history hydration | Unchanged (producer-side, outside `agent`)                                                                                          | Inbox or pod-logged events                |
-| Hooks (before-turn/step/tool, after-turn), loop-guard and silent nudges, quality nudge  | Not input: phases of the loop or the dispatcher; unchanged                                                                          | Unchanged                                 |
+| Hooks (before-turn/step/tool, after-turn), loop-guard and silent nudges                 | Not input: phases of the loop or the dispatcher; unchanged                                                                          | Unchanged                                 |
 | `operator_input` reply                                                                  | Not input: a correlated reply to an in-flight tool call; unchanged                                                                  | Pod tool port                             |
 | Stop, pause, machine wake, model-wait                                                   | Not input: execution signals; unchanged                                                                                             | Inbox stop entry + direct hint (P7)       |
 

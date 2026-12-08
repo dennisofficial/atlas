@@ -58,8 +58,8 @@ describe('settings route paths', () => {
     }
   })
 
-  it('redirects the retired agent, classifier and quality pages to behaviour', () => {
-    for (const retired of ['agent', 'classifier', 'quality']) {
+  it('redirects the retired agent and classifier pages to behaviour', () => {
+    for (const retired of ['agent', 'classifier']) {
       const source = readFileSync(join(SETTINGS_APP_DIR, retired, 'page.tsx'), 'utf8')
       expect(source).toContain('<SettingsRedirect to={ESettingsPage.Behaviour} />')
     }

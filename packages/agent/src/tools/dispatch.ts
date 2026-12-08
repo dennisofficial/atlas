@@ -232,7 +232,6 @@ export class HookedToolDispatcher extends ToolDispatcher {
         markerFailureDraft({ callId: call.callId, name: call.name, failure: markerFailure }),
       ]
     }
-    const captureFileChanges = await this.hooks.capturesFileChanges({ call: allowed, signal })
 
     const result = await spanWith(this.trace, {
       name: ESpan.ToolInvoke,
@@ -248,7 +247,6 @@ export class HookedToolDispatcher extends ToolDispatcher {
           activeWorktree,
           threadId: call.threadId,
           onOutput,
-          captureFileChanges,
           threadRequest,
         }),
     })

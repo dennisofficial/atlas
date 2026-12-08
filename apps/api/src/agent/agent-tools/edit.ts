@@ -7,7 +7,6 @@ import {
   SchemaTool,
   type ThreadId,
   type DeclaredPathField,
-  type FileCaptureFault,
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
@@ -16,7 +15,6 @@ import { z } from 'zod'
 import { nullIfMissing } from './interrupted'
 import { writeFileAtomically } from './atomic-write'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
-import { captureText, captureUnavailableFault, makeChange } from './capture-text'
 import { filePathSchema, resolveToolPath, toLf } from './file-text'
 import type { PathEnvironment } from '../runtime/session-paths'
 import { replaceInContent } from './replace-text'
@@ -46,9 +44,6 @@ async function createFile(args: {
   mode: number | undefined
   files: AgentFileSystemPort
   threadId: ThreadId
-  capture: boolean
-  captureFault: FileCaptureFault | null
-  capturedBefore: string | null
 }): Promise<ToolOutcome> {
   if (args.newString === '') {
     return {
@@ -81,16 +76,6 @@ async function createFile(args: {
       }),
     },
     modelText: args.existing === null ? created(args.path) : updated(args.path),
-    ...(args.capture && args.captureFault === null
-      ? {
-          fileChanges: makeChange({
-            path: args.path,
-            before: args.capturedBefore,
-            after: args.newString,
-          }),
-        }
-      : {}),
-    ...(args.captureFault !== null ? { fileChangeFaults: [args.captureFault] } : {}),
   }
 }
 
@@ -102,25 +87,8 @@ async function replaceInFile(args: {
   mode: number
   files: AgentFileSystemPort
   threadId: ThreadId
-  capture: boolean
 }): Promise<ToolOutcome> {
-  let raw: string
-  let captureFault: FileCaptureFault | null = null
-  let before: string | null = null
-  if (args.capture) {
-    const read = await args.files.readTextForEdit({ path: args.path, threadId: args.threadId })
-    raw = read.text
-    const captured = captureText({
-      path: args.path,
-      text: read.text,
-      strict: read.strict,
-      changed: true,
-    })
-    if (!captured.ok) captureFault = captured.diagnostic
-    else before = captured.text
-  } else {
-    raw = await args.files.readFile({ path: args.path, threadId: args.threadId })
-  }
+  const raw = await args.files.readFile({ path: args.path, threadId: args.threadId })
 
   const replaced = replaceInContent({
     content: raw,
@@ -149,10 +117,6 @@ async function replaceInFile(args: {
       }),
     },
     modelText: updated(args.path),
-    ...(args.capture && captureFault === null && before !== null
-      ? { fileChanges: makeChange({ path: args.path, before, after: replaced.content }) }
-      : {}),
-    ...(captureFault !== null ? { fileChangeFaults: [captureFault] } : {}),
   }
 }
 
@@ -182,13 +146,11 @@ export class EditTool extends SchemaTool<typeof inputSchema> {
     input,
     threadId,
     projectDirectory,
-    captureFileChanges,
   }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
     const resolved = resolveToolPath({ projectDirectory, path: input.path, env: this.pathEnv })
     if (!resolved.ok) return { ok: false, reason: resolved.reason }
     const path = resolved.path
     const { oldString, newString, replaceAll } = input
-    const capture = captureFileChanges === true
 
     const guarded = await this.guard.underLock({
       threadId,
@@ -201,26 +163,6 @@ export class EditTool extends SchemaTool<typeof inputSchema> {
 
         if (oldString === '') {
           const existing = stats === null ? null : await this.files.readFile({ path, threadId })
-          let createFault: FileCaptureFault | null = null
-          let capturedBefore: string | null = existing
-          if (capture && existing !== null) {
-            const read = await this.files.readTextForEdit({ path, threadId }).catch(nullIfMissing)
-            if (read === null) {
-              createFault = captureUnavailableFault({
-                path,
-                detail: 'the previous contents could not be read',
-              })
-            } else {
-              const captured = captureText({
-                path,
-                text: read.text,
-                strict: read.strict,
-                changed: true,
-              })
-              if (!captured.ok) createFault = captured.diagnostic
-              else capturedBefore = captured.text
-            }
-          }
           return await createFile({
             path,
             newString,
@@ -228,9 +170,6 @@ export class EditTool extends SchemaTool<typeof inputSchema> {
             mode: stats?.mode,
             files: this.files,
             threadId,
-            capture,
-            captureFault: createFault,
-            capturedBefore,
           })
         }
 
@@ -244,7 +183,6 @@ export class EditTool extends SchemaTool<typeof inputSchema> {
           mode: stats.mode,
           files: this.files,
           threadId,
-          capture,
         })
       },
     })

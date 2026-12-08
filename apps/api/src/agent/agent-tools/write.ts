@@ -5,9 +5,7 @@ import {
   AgentFileSystemPort,
   EToolEffect,
   SchemaTool,
-  EFileCaptureFault,
   type DeclaredPathField,
-  type FileCaptureFault,
   type ToolOutcome,
   type ToolRun,
 } from '@dltech/atlas-core'
@@ -16,12 +14,6 @@ import { z } from 'zod'
 import { nullIfMissing } from './interrupted'
 import { writeFileAtomically } from './atomic-write'
 import { FileWriteGuardPort, SerializedWrites } from './write-guard'
-import {
-  MAX_CAPTURE_SOURCE_BYTES,
-  captureText,
-  captureUnavailableFault,
-  makeChange,
-} from './capture-text'
 import { filePathSchema, resolveToolPath } from './file-text'
 import type { PathEnvironment } from '../runtime/session-paths'
 
@@ -62,13 +54,11 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
     input,
     threadId,
     projectDirectory,
-    captureFileChanges,
   }: ToolRun<typeof inputSchema>): Promise<ToolOutcome> {
     const resolved = resolveToolPath({ projectDirectory, path: input.path, env: this.pathEnv })
     if (!resolved.ok) return { ok: false, reason: resolved.reason }
     const path = resolved.path
     const { content } = input
-    const capture = captureFileChanges === true
 
     const guarded = await this.guard.underLock({
       threadId,
@@ -79,37 +69,6 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
           return { ok: false, reason: `${path} already exists and is not a regular file.` }
         }
 
-        let before: string | null = null
-        let captureFault: FileCaptureFault | null = null
-        if (capture && stats !== null) {
-          if (stats.size > MAX_CAPTURE_SOURCE_BYTES) {
-            captureFault = {
-              path,
-              reason: EFileCaptureFault.OversizedSource,
-              detail: `previous contents are ${stats.size} bytes, past the ${MAX_CAPTURE_SOURCE_BYTES} byte capture bound`,
-            }
-          } else {
-            const existing = await this.files
-              .readTextForEdit({ path, threadId })
-              .catch(nullIfMissing)
-            if (existing === null) {
-              captureFault = captureUnavailableFault({
-                path,
-                detail: 'the previous contents could not be read',
-              })
-            } else {
-              const captured = captureText({
-                path,
-                text: existing.text,
-                strict: existing.strict,
-                changed: existing.text !== content,
-              })
-              if (!captured.ok) captureFault = captured.diagnostic
-              else before = captured.text
-            }
-          }
-        }
-
         const bytes = await writeFileAtomically({
           path,
           content,
@@ -118,7 +77,6 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
           threadId,
         })
         const created = stats === null
-        const emitChange = capture && captureFault === null && (created || before !== null)
 
         return {
           ok: true,
@@ -126,10 +84,6 @@ export class WriteTool extends SchemaTool<typeof inputSchema> {
           modelText: created
             ? `File created successfully at: ${path}`
             : `The file ${path} has been updated successfully.`,
-          ...(emitChange
-            ? { fileChanges: makeChange({ path, before: created ? null : before, after: content }) }
-            : {}),
-          ...(captureFault !== null ? { fileChangeFaults: [captureFault] } : {}),
         }
       },
     })

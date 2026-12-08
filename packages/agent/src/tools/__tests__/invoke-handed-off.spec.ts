@@ -49,7 +49,6 @@ const invoke = (failure: unknown): Promise<ToolOutcome> =>
     activeWorktree: undefined,
     threadId: THREAD,
     onOutput: undefined,
-    captureFileChanges: false,
     logPort: undefined,
   })
 

@@ -64,8 +64,7 @@ export const probeObservedSchema = z.object({
 
 A `PodSlot` declares:
 - `tools(ctx)` and `hooks(ctx)`: the `ToolDefinition` values and the `HookChainArgs` of each phase.
-  An `afterTool` hook may opt into captured file changes with `capturesFileChanges({call, signal})`,
-  read `result.fileChanges`, and key its `additionalContext` with `contextKey: call.callId`.
+  An `afterTool` hook may key its `additionalContext` with `contextKey: call.callId`.
 - `prompts`: the `PromptFragment` values the plugin adds to the system prompt.
 - `commands(ctx)`: a map from inbox kind to `CommandHandler`, each closing over the pod context; a duplicate kind throws.
 - `resources`: the `PodResource` values the plugin loads, such as a skill directory.

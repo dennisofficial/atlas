@@ -111,7 +111,7 @@ older rows it carries neither: take the `trace_id` of the thread's turns first. 
 **Every model call.** Every model request Atlas makes is one `model.call` span, whatever made it.
 `purpose` says what it was for: `turn` (main thread and sub-agent steps), `advisor`,
 `rotation-brief`, `summary`, `naming`, `diagram-repair`, `classifier`, `skill-suggest`,
-`quality-review`, `image-generation`; `unspecified` is a call site that names no purpose and is a
+`image-generation`; `unspecified` is a call site that names no purpose and is a
 bug to fix. A call inside a turn or tool nests there. A call outside every trace (an automatic
 rotation, session naming, diagram repair, a hook's classifier call) opens its own trace with
 `model.call` as the root. A failed or aborted Anthropic call keeps the prompt tokens Anthropic

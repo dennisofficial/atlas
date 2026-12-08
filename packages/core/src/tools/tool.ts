@@ -8,7 +8,6 @@ import type { ImageCapabilities } from '../images/delivery'
 import type { JsonValue } from '../json/value'
 import type { UserContentPart } from '../message/parts'
 import type { ProviderIdentity } from '../provider'
-import type { CapturedFileChange, FileCaptureFault } from './file-change'
 import type { EDeed, DeedTarget } from '../policy/classifier/deed'
 import type { ActiveWorktree } from '../workspace/worktree'
 import type { ECloudSetting } from './cloud-edits'
@@ -96,8 +95,6 @@ export type ToolOutcome =
       output: unknown
       modelText: string
       modelParts?: readonly ModelPart[] | undefined
-      fileChanges?: readonly CapturedFileChange[] | undefined
-      fileChangeFaults?: readonly FileCaptureFault[] | undefined
       spanDetail?: ToolSpanDetail | undefined
       discoveredTools?: readonly string[] | undefined
       usage?: StepReading | undefined
@@ -219,7 +216,6 @@ export type ToolInvocation = {
   activeWorktree?: ActiveWorktree | undefined
   threadId: ThreadId
   onOutput?: OnToolOutput | undefined
-  captureFileChanges?: boolean | undefined
   threadRequest?: ThreadRequestPort | undefined
 }
 
@@ -232,7 +228,6 @@ export type ToolRun<TSchema extends ZodType> = {
   activeWorktree: ActiveWorktree | undefined
   threadId: ThreadId
   onOutput?: OnToolOutput | undefined
-  captureFileChanges?: boolean | undefined
   threadRequest?: ThreadRequestPort | undefined
 }
 
@@ -267,7 +262,6 @@ export abstract class SchemaTool<
     activeWorktree,
     threadId,
     onOutput,
-    captureFileChanges,
     threadRequest,
   }: ToolInvocation): Promise<ToolOutcome> {
     const parsed = this.inputSchema.safeParse(input)
@@ -287,7 +281,6 @@ export abstract class SchemaTool<
       activeWorktree,
       threadId,
       onOutput,
-      captureFileChanges,
       threadRequest,
     })
   }

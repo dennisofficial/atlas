@@ -19,12 +19,10 @@ import {
   type OnChunk,
   type OnThreadOpen,
   type ProviderPrompt,
-  type ToolCall,
 } from '@dltech/atlas-core'
 import { ESpan, spanWith, type TracePort } from '@dltech/atlas-observability'
 
 import { withinBudget, type OnHookMishap } from './budget'
-import { capturesFileChangesOf } from './capture'
 
 export enum EHookPhase {
   BeforeTurn = 'before-turn',
@@ -49,11 +47,7 @@ export type RegisteredBeforeTurn = RegisteredHook<BeforeTurn> & {
   prepare?: ((args: BeforeTurnArgs) => BeforeTurn) | undefined
 }
 
-export type AfterToolHook = RegisteredHook<AfterTool> & {
-  capturesFileChanges?:
-    | ((args: { call: ToolCall; signal: AbortSignal }) => Promise<boolean>)
-    | undefined
-}
+export type AfterToolHook = RegisteredHook<AfterTool>
 
 /**
  * Anything the chain itself can depend on must hold it as a thunk: the chain resolves hooks, which
@@ -195,16 +189,6 @@ export class HookChain {
     this.onChunkHooks = orderHooks(args.onChunk ?? [])
     this.afterTurnHooks = orderHooks(args.afterTurn ?? [])
     this.onThreadOpenHooks = orderHooks(args.onThreadOpen ?? [])
-  }
-
-  capturesFileChanges(args: { call: ToolCall; signal: AbortSignal }): Promise<boolean> {
-    return capturesFileChangesOf({
-      hooks: this.afterTool,
-      call: args.call,
-      signal: args.signal,
-      budgetMs: this.bounds.budgetMs,
-      onMishap: this.bounds.onMishap,
-    })
   }
 
   async beforeTurn(args: {
