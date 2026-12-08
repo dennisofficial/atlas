@@ -39,19 +39,23 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-08.
    `cloudflared` in `/tmp` spawned with a repo cwd (`tunnel-supervisor` 10s, `previews` 7.4s);
    `blocking-rg` (`read-deadline`); `tar` (2 mac payload specs); `cat` on stdin (`managed`,
    `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); a test script in `process-exit`.
-3. **Handoff and lease faults time out (flaky).** New: `handoff-context-restore.fault.spec.ts`
+3. **`core/src/record/calls/__tests__/simulation.spec.ts` "exhaustive 2 calls" takes 57s alone
+   and 103s on CI (main 48010273789) against its 120s timeout**; it timed out at 137s under
+   `ci:local` load on 2026-12-08. It reruns on every core change. Profile `runExploration` (state
+   dedup, per-path copies) before touching the bound.
+4. **Handoff and lease faults time out (flaky).** New: `handoff-context-restore.fault.spec.ts`
    "survives host A being SIGKILLed mid-work" (main 48010273789 shard 3, 64s; restore hit
    `FencedError … closed its daemon link` at `context-restore.ts:45`, then `handoff-suite.ts:199`). F24 stalled pool (`lease-fault-support.ts:23`,
    main 46824933119); `handoff-resume.fault.spec.ts` and the MCP case of
    `handoff-mcp-call.fault.spec.ts` (host B waits for an initialize answer sent to host A, likely a
    product bug); new on PR run 47295531532 shard 1 (a version-constant bump): `agent-host.e2e.spec.ts:181`
    drained mid-turn handoff (61s) and F37 poison session (`fault-rig.ts:125`, 62s).
-4. **`github-subscriptions` "heartbeat pushes the expiry out five minutes" hit the 5s timeout** on PR
+5. **`github-subscriptions` "heartbeat pushes the expiry out five minutes" hit the 5s timeout** on PR
    run 47277346704 shard 1. First seen.
-5. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
+6. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
    45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
    or drops while it reads.
-6. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
+7. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
    `performance.now()`), `use-shimmer-clock.spec.tsx:81`, `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
    `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
@@ -59,7 +63,7 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-08.
    `ops/services/__tests__/port-probe.spec.ts:67`, new `plugin-resources-ready-failure.spec.ts:46-52`
    and `fold-key.spec.ts:90-97` (<100 ms budget, min of 5). Same shape: a fixed tick budget against an
    async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
-7. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
+8. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
    `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
    `agent-tools/bash.spec.ts:106-121` (3.3s), `use-preview-origins.spec.tsx:102` (5.7s),
    `agent37-wake-abort.spec.ts:183,199`, `handoff-bash-deadline.fault.spec.ts:74` (2s),
@@ -68,17 +72,17 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-08.
    `pg-host-watch.spec.ts:158-219`, daemon `quiet()` 900 ms in `ops/watch/tree.spec.ts:16` and
    `ops/git/git.spec.ts:47`, `previews.spec.ts:332` (1.4s), `context-mirror.spec.ts:209-228`,
    `held-observation-context.spec.ts:95`. Production seam: `sign-in-flow.spec.tsx:63` (6.1s).
-8. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
+9. **Duplicates.** `registered-plugins.spec.ts` in api, mobile, web and `packages/pods/src/control`;
    `passes prisma db verify --strict` byte-identical in `drop-v2-views.spec.ts:177` and
    `move-v2-tables.spec.ts:221` (180s each); the web prototype mirror pairs.
-9. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
-   `holder/held-runner.ts:57` `ranQueuedCommand`, `control/src/inbox-ops.ts`,
-   `holder/staged-log.ts`, `postgres-digests.ts:12` `likePatternOf`.
-10. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
+10. **Missing specs, by churn × importers:** `packages/control/src/postgres/postgres-rows.ts`,
+    `holder/held-runner.ts:57` `ranQueuedCommand`, `control/src/inbox-ops.ts`,
+    `holder/staged-log.ts`, `postgres-digests.ts:12` `likePatternOf`.
+11. **Drift:** specs outside `__tests__/` in `apps/web/.../data/use-pod-power{,-stop}.spec.ts` and
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
-11. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-12. **Env value reruns.** 0 `changed: env` in 5 main runs to 48015452113; recheck weekly.
+12. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
+13. **Env value reruns.** 0 `changed: env` in 5 main runs to 48015452113; recheck weekly.
 
 ## Ruled out — do not re-investigate
 
@@ -129,6 +133,7 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-08.
 - Local proof, second incremental run reused: daemon git, checkpoint, search-files, changes read
   and scan, reap, process-stale-boxes; sandbox workload-priority; artifacts select-files, walk-tree.
 - 6 breaks in 5 mutation runs, each red; listed in #3593. 0 env reruns in 5 main runs.
+- First `ci:local` went red only on the core simulation timeout (backlog 3); alone it passes.
 - Main test job, last 5 runs: 1m45s–7m07s per shard; api slowest in 36 of 40 shards (105–207s).
 
 ## 2026-12-07
