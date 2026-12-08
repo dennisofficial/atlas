@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
+import { ETurnEndedBy, ETurnOutcome } from '../../record/turns'
 import { ENotifyMoment } from '../moment'
-import { teammateFailureReportOf } from '../teammate-failure'
+import { owedTeammateFailureOf, teammateFailureReportOf } from '../teammate-failure'
 
 const base = {
   moment: ENotifyMoment.TurnFailed,
@@ -40,5 +41,46 @@ describe('teammateFailureReportOf', () => {
   it('reports nothing for a session that is not a nested teammate', () => {
     expect(teammateFailureReportOf({ ...base, nested: false })).toBeNull()
     expect(teammateFailureReportOf({ ...base, spawnedBySessionId: null })).toBeNull()
+  })
+})
+
+const ended = {
+  turnId: 'turn-7',
+  outcome: ETurnOutcome.Failed,
+  by: ETurnEndedBy.Agent,
+  operatorTurn: false,
+}
+
+describe('owedTeammateFailureOf', () => {
+  it('owes the relay of a failed turn the operator did not start', () => {
+    expect(owedTeammateFailureOf(ended)).toEqual({
+      turnId: 'turn-7',
+      ending: { outcome: ETurnOutcome.Failed, by: ETurnEndedBy.Agent },
+    })
+  })
+
+  it('owes the relay of a turn the host interrupted', () => {
+    const interrupted = { ...ended, outcome: ETurnOutcome.Interrupted, by: ETurnEndedBy.Host }
+
+    expect(owedTeammateFailureOf(interrupted)?.ending).toEqual({
+      outcome: ETurnOutcome.Interrupted,
+      by: ETurnEndedBy.Host,
+    })
+  })
+
+  it('owes nothing for a completed or stopped turn', () => {
+    expect(owedTeammateFailureOf({ ...ended, outcome: ETurnOutcome.Completed })).toBeNull()
+    expect(owedTeammateFailureOf({ ...ended, outcome: ETurnOutcome.Stopped })).toBeNull()
+  })
+
+  it('owes nothing for an operator turn', () => {
+    expect(owedTeammateFailureOf({ ...ended, operatorTurn: true })).toBeNull()
+  })
+
+  it('owes nothing for an ending recorded without notify facts or no ending at all', () => {
+    const { operatorTurn: _, ...unrecorded } = ended
+
+    expect(owedTeammateFailureOf(unrecorded)).toBeNull()
+    expect(owedTeammateFailureOf(undefined)).toBeNull()
   })
 })

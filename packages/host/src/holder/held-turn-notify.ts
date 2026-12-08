@@ -1,7 +1,9 @@
 import {
   deriveStatus,
   type ENotifyMoment,
+  lastTurnEndedOfState,
   notifyDecisionOf,
+  owedTeammateFailureOf,
   type TurnNotifyFacts,
   notifyMomentOf,
   type ESessionStatus,
@@ -90,5 +92,21 @@ export const announceTurnEndOf = (args: {
     ...args,
     operatorTurn: args.facts.operatorTurn,
     momentOf: () => turnMomentOf(args),
+  })
+}
+
+export const replayOwedTeammateFailureOf = (args: {
+  deps: HeldSessionDeps
+  record: TurnLog
+}): void => {
+  const owed = owedTeammateFailureOf(lastTurnEndedOfState(args.record.eventCache().hostState()))
+  if (owed === null) return
+  relayTeammateFailureOf({
+    deps: args.deps,
+    record: args.record,
+    ending: owed.ending,
+    turnId: owed.turnId,
+    operatorTurn: false,
+    momentOf: () => turnMomentOf({ ...args, ending: owed.ending }),
   })
 }

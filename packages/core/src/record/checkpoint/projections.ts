@@ -78,6 +78,9 @@ export const turnNotifyFactsOfState = (state: HostState): TurnNotifyFacts => ({
   operatorTurn: f05.operatorTurnOfFold(state.turn),
 })
 
+export const lastTurnEndedOfState = (state: HostState): f05.LastTurnEnded | undefined =>
+  f05.lastTurnEndedOfFold(state.turn)
+
 export const repairHoldsResumeOfState = (state: HostState): boolean =>
   state.threadId !== undefined &&
   f08.repairHoldsResumeOfFold({ fold: state.repair, mainThreadId: state.threadId as ThreadId })

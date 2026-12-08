@@ -2,6 +2,7 @@ import type { ThreadId } from '@dltech/atlas-core'
 
 import type { OpenChild } from './crew/open-children'
 import { adoptChildrenOf, settleCrashedOf } from './held-runner'
+import { replayOwedTeammateFailureOf } from './held-turn-notify'
 import { wireStopDebts } from './stop-debts'
 import type { HeldSessionDeps } from './held-session-deps'
 import { ETakeoverLap, type TakeOver } from './held-takeover'
@@ -23,6 +24,7 @@ export const settleAndAdoptOf = async (args: {
     ...(args.deps.log === undefined ? {} : { log: args.deps.log }),
   })
   await args.crew.adoptAll(await adoptChildrenOf(args))
+  replayOwedTeammateFailureOf({ deps: args.deps, record: args.record })
 }
 
 export const runTurnPrelude = async (args: {

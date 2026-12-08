@@ -13,6 +13,7 @@ export enum EHostFault {
   SpyWake = 'spy-wake',
   CommandOutcomeHangs = 'command-outcome-hangs',
   ToolResultHangs = 'tool-result-hangs',
+  ReportToSpawnerHangs = 'report-to-spawner-hangs',
 }
 
 export const hostFaultOf = (raw: string | undefined): EHostFault | undefined => {
@@ -115,6 +116,15 @@ const overridesOf = (args: {
   }
   if (fault === EHostFault.ToolResultHangs) {
     return { ...spyWake, append: toolResultHangs(args) }
+  }
+  if (fault === EHostFault.ReportToSpawnerHangs) {
+    return {
+      ...spyWake,
+      reportToSpawner: async () => {
+        announce({ log, message: 'fault: report to spawner hangs' })
+        return new Promise<never>(() => {})
+      },
+    }
   }
   if (fault === EHostFault.RevokeThrowsTwice) return { ...spyWake, revoke: revokeThrowsTwice(args) }
   if (fault === EHostFault.PostDuringRevoke) return { ...spyWake, revoke: postDuringRevoke(args) }
