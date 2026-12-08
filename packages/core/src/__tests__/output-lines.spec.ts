@@ -96,6 +96,16 @@ describe('sinkNoticeText', () => {
     expect(sinkNoticeText({ text: 'one\n\t two  three\r\n' })).toBe('one two three')
   })
 
+  it('shows an ellipsis for a warning that is only whitespace', () => {
+    expect(sinkNoticeText({ text: ' \n\t ' })).toBe('…')
+  })
+
+  it('trims the whitespace before a reasoning payload', () => {
+    expect(sinkNoticeText({ text: '  odd\n  warning\n Skipping reasoning part: {}' })).toBe(
+      'odd warning …',
+    )
+  })
+
   it('preserves short warnings verbatim', () => {
     expect(sinkNoticeText({ text: 'a package is unhappy' })).toBe('a package is unhappy')
   })

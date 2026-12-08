@@ -1,3 +1,5 @@
+import { oneLine } from '../text/one-line'
+
 export enum ESinkLevel {
   Log = 'log',
   Info = 'info',
@@ -31,7 +33,7 @@ const REASONING_PAYLOAD_MARKER = 'Skipping reasoning part:'
 export function sinkNoticeText({ text }: { text: string }): string {
   const payloadAt = text.indexOf(REASONING_PAYLOAD_MARKER)
   const headed = payloadAt < 0 ? text : text.slice(0, payloadAt)
-  const preview = headed.replaceAll(/\s+/g, ' ').trim()
+  const preview = oneLine(headed)
   if (preview.length === 0) return '…'
   if (preview.length <= SINK_NOTICE_TEXT_LIMIT) return payloadAt >= 0 ? `${preview} …` : preview
   return `${preview.slice(0, SINK_NOTICE_TEXT_LIMIT).trimEnd()}…`

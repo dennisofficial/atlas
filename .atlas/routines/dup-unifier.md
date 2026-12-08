@@ -13,6 +13,7 @@
 - `clipText`, last copies: tui `crash-report` `clipped`, web `error-report` `truncate` (deleted; `summaryOf` calls core), web `preview-ports` and plugin services client `labelOf` clips, `packages/github` annotation `clipped`, and the clip inside core `clipCheckText` (its trim/blank wrapper stays).
 - `normalizedPrRepo` (case-insensitive `github.com/` strip, then lowercase): control `postgres/postgres-subscriptions.ts` lease key now calls core instead of its inline copy.
 - Skill spec/parse/validate/roots: the core `skills/` folder is gone. The api's two name checks import `SKILL_NAME_MAX_LENGTH` from `@dltech/atlas-plugin-skills/core`, the one copy. Core `yaml/` stays (core `commands/frontmatter` and `yaml/parse` use it).
+- `oneLine`, last v2 copies: core `promptPreviewOf` (deleted, `promptMarkOf` calls core), core `sinkNoticeText`, client `prompt-rail` `promptPreviewOf` (deleted), plugin web `titleOf`, tui `services.tsx` heading command.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -20,7 +21,8 @@
 - Relative time: web/client `relativeTimeOf` (7-day weeks, years, `—` for invalid input) and prototype `new-project-repos.ts` (no week tier) differ on ages callers actually hit.
 - `clip` variants `core/compaction/render-range.ts` (keeps `limit` chars), `core/web/render.ts` (trimEnd) and `client/transcript/tools/reading.ts` (code-point safe) do different jobs.
 - `oneLine` in `core/memory/index-render.ts` (newlines only, no trim) does a different job from the `\s+` collapsers.
-- `\s+` folders that cannot call core: `packages/db` `transaction-deadline.ts` (no core dependency), `packages/ui` fixtures (no Atlas imports), `packages/github` query-count spec (no trim, test-only).
+- `\s+` folders that cannot call core: `packages/db` `transaction-deadline.ts` and `packages/schedule` `text.ts` (no core dependency), `packages/ui` fixtures (no Atlas imports), `packages/github` query-count spec (no trim, test-only).
+- Whitespace strippers (`\s+` → `''`): core `files/fuzzy-path-match`, ui `model-selector-groups`, api `openssh-key` remove all whitespace; a different job from `oneLine`.
 - Byte formatters (tui `transfer-meter`, tui `push-text`, web `skill-format`, ui `queued-message-ops`): units, divisors and rounding all differ, so no single copy preserves every caller's output.
 - Agent status labels (web `crew-panel`, client `readout` `STATE_LABEL`, client `tools/agents` `STOP_NOTE`): different vocabularies on purpose.
 - Shell-name lookalikes that do a different job: web `preview-ports.ts` `labelOf` (trims the command but does not fold it, clips at 28), core `loop-watch.ts` `labelOf` (no trim, `??`, clips at 80), core `fallbackShellName` (clips at 80, feeds a schema), tui `shells.tsx` `named` (a boolean).
@@ -29,7 +31,7 @@
 
 ## Backlog (ranked)
 
-1. Last inline `\s+` folders: tui `ui/components/services.tsx:67` (`snapshot?.command` fold; needs a render spec to pin it first) and wire `upload-name.ts:15` (inside a longer cleaner chain; v1 side).
+1. wire `upload-name.ts:15` `\s+` fold, inside a longer cleaner chain (v1 side; wire already depends on core).
 2. Relative time, two ladders: client `relativeTime` (ms, weeks from 14 d, months from 8 w, no years, invalid → `just now`) vs client `relativeTimeOf` (rounded seconds, weeks from 7 d, years, invalid → `—`). Labels differ on ages callers hit, so merging them is a product call.
 3. `parseRepoInput`, identical in web and prototype `new-project-repos.ts`; no package is shared by both apps yet, so it needs a home decision.
 4. `initialsOf`: web `settings/session/initials.ts` vs mobile `drawer-content.tsx:64` (first+last vs first two words; `?` vs `''` for empty). Not behaviour-preserving, so it needs a product call.
@@ -131,3 +133,10 @@
 - Backlog item 7: control `postgres-subscriptions.ts` `rowOf` inlined `normalizedPrRepo` (same anchored case-insensitive regex, then lowercase) → core call. Same expression, so the truth table matches for every input.
 - Pinned first: a Postgres spec upserts leases for `GitHub.COM/…`, `GitLab.com/…` and `…/github.com/…` and reads back the key, then deletes by a different-case repo; green on main.
 - Mutation-checked 4 ways (no lowercase, case-sensitive strip, unanchored strip, raw repo at the call site); each fails; restored byte for byte.
+
+### 2026-12-08
+
+- No open PRs at claim time (#3588 is this run).
+- Backlog item 1 plus 4 new copies: 5 inline `\s+` → space + trim folders (core prompt marks, core sink notice, client prompt rail, plugin web title, tui service heading) now call core `oneLine`. `replaceAll` with a global regex equals `replace`, so the truth table matches for every input. Both `promptPreviewOf` exports had no outside callers and are gone.
+- Pinned first: sink whitespace-only → `…` and payload-trim cases, client tab/blank-line preview, web whitespace-only title → undefined, tui heading render of a multi-line command; all green on main.
+- Mutation-checked 7 ways (`oneLine` no trim, spaces-only fold; web blank check, raw tui command, sink untrimmed source, raw client and core previews); each fails; restored byte for byte.
