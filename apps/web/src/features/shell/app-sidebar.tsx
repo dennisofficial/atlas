@@ -53,7 +53,7 @@ export function AppSidebar({
     <>
       <Sidebar collapsible="icon" variant="inset">
         <ShellTopBar nav={activeNav} onSearch={handleOpenSearch} />
-        <SidebarContent className="group-data-[collapsible=icon]:hidden">
+        <SidebarContent className="overflow-x-hidden group-data-[collapsible=icon]:hidden">
           {activeNav === EAppNav.Routines ? (
             <RoutineSidebarList activeRoutineId={activeRoutineId} />
           ) : (
