@@ -76,6 +76,7 @@ export class FollowSession implements SubscriptionSession {
         tailViewKey: message.tailViewKey,
         browser: message.browser,
         cache: message.cache,
+        cacheStore: message.cacheStore,
         hydrateMs: message.hydrateMs,
         writeFailures: message.writeFailures,
         degraded: message.degraded,

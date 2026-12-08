@@ -143,6 +143,7 @@ describe('session_catchup telemetry', () => {
       main_thread: true,
       cache: 'unknown',
       hydrate_ms: null,
+      cache_store: null,
       cache_write_failures: 0,
       cache_degraded: false,
       skipped_events: 0,

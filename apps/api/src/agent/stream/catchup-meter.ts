@@ -26,6 +26,7 @@ export type CatchupMeterArgs = {
   start: ECatchupStart
   browser?: EStreamBrowser | undefined
   cache?: EStreamCacheOutcome | undefined
+  cacheStore?: string | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined
   degraded?: boolean | undefined
@@ -113,6 +114,7 @@ export class CatchupMeter {
         pages: this.pages,
         start: this.start,
         cache: this.args.cache ?? 'unknown',
+        cache_store: this.args.cacheStore ?? null,
         hydrate_ms: this.args.hydrateMs ?? null,
         cache_write_failures: this.args.writeFailures ?? 0,
         cache_degraded: this.args.degraded ?? false,

@@ -3,6 +3,7 @@ import {
   memorySessionLog,
   type SessionLog,
 } from '@dltech/atlas-client/stream'
+import { randomUUID } from 'expo-crypto'
 
 import { openSqliteExecutor } from '../../storage/sqlite-executor'
 import { eventSchema } from './registered-plugins'
@@ -16,7 +17,7 @@ let opening: Promise<QueuedSessionLog> | undefined
 const open = async (): Promise<SessionLog> => {
   try {
     const db = await openSqliteExecutor(SESSION_LOG_DATABASE)
-    const stored = createSqliteSessionLog({ db, eventSchema: eventSchema })
+    const stored = createSqliteSessionLog({ db, eventSchema, createStoreId: randomUUID })
     await stored.prepare()
     return stored
   } catch {
@@ -44,6 +45,7 @@ export const sessionLog = (): SessionLog => ({
   deleteSession: (sessionId) => deferred((log) => log.deleteSession(sessionId)),
   listSessions: () => deferred((log) => log.listSessions()),
   clear: () => deferred((log) => log.clear()),
+  storeId: () => deferred((log) => log.storeId?.() ?? Promise.resolve(undefined)),
 })
 
 export const clearSessionLog = async (): Promise<void> => {

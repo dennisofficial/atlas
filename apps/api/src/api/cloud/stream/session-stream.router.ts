@@ -66,6 +66,7 @@ export class SessionStreamRouter {
         afterHash: input.afterHash,
         tailViewKey: input.tailViewKey,
         cache: input.cache,
+        cacheStore: input.cacheStore,
         hydrateMs: input.hydrateMs,
         writeFailures: input.writeFailures,
         degraded: input.degraded,

@@ -49,7 +49,10 @@ export type SessionLog = {
   deleteSession(sessionId: string): Promise<void>
   listSessions(): Promise<readonly string[]>
   clear(): Promise<void>
+  storeId?(): Promise<string | undefined>
 }
+
+export const newStoreId = (): string => globalThis.crypto.randomUUID()
 
 export const higherCursorOf = (
   left: SessionCursor | undefined,

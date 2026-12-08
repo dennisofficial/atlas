@@ -12,7 +12,8 @@ import {
   type IdbTransaction,
 } from './indexed-db-types'
 import { logSnapshotOf } from './session-log-record'
-import { type SessionLog, higherCursorOf, type SessionLogSnapshot } from './session-log'
+import { type SessionLog, higherCursorOf, newStoreId, type SessionLogSnapshot } from './session-log'
+import { readOrCreateStoreId } from './indexed-db-store-id'
 import {
   createSessionLogDatabase,
   SESSION_LOG_EVENTS_STORE,
@@ -21,7 +22,9 @@ import {
 
 export {
   SESSION_LOG_DB,
+  SESSION_LOG_DB_VERSION,
   SESSION_LOG_EVENTS_STORE,
+  SESSION_LOG_META_STORE,
   SESSION_LOG_SNAPSHOTS_STORE,
   SESSION_LOG_LEGACY_STORES,
 } from './indexed-db-connection'
@@ -98,6 +101,7 @@ export function createIndexedDbSessionLog(args: {
   factory: IdbFactory | undefined
   keyRanges?: IdbKeyRangeFactory | undefined
   eventSchema?: z.ZodType<RecordEvent> | undefined
+  createStoreId?: (() => string) | undefined
 }): SessionLog {
   const { factory } = args
   const keyRanges = args.keyRanges ?? defaultKeyRangeFactory()
@@ -108,6 +112,7 @@ export function createIndexedDbSessionLog(args: {
       : keyRanges.bound([sessionId, 0], [sessionId, Number.MAX_SAFE_INTEGER])
 
   const database = factory === undefined ? undefined : createSessionLogDatabase(factory)
+  const storeIds = new WeakMap<IdbDatabase, Promise<string | undefined>>()
 
   const withDatabase = async <T>({
     fallback,
@@ -273,6 +278,21 @@ export function createIndexedDbSessionLog(args: {
           await done
         },
       }),
+    storeId: async () => {
+      if (database === undefined) return undefined
+      const db = await database().catch(() => undefined)
+      if (db === undefined) return undefined
+      const held = storeIds.get(db)
+      if (held !== undefined) return held
+      const pending = readOrCreateStoreId({ db, create: args.createStoreId ?? newStoreId }).catch(
+        () => {
+          storeIds.delete(db)
+          return undefined
+        },
+      )
+      storeIds.set(db, pending)
+      return pending
+    },
   }
 }
 

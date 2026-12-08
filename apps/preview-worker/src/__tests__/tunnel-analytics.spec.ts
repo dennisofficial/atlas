@@ -1,5 +1,6 @@
 import { describe, expect, it, spyOn } from 'bun:test'
 
+import { RAW_ERROR_WINDOW_MS, RawErrorSampler } from '../raw-error-sampler'
 import { DEFAULT_TUNNEL_WAIT } from '../tunnel-wait'
 import worker, { handlePreviewRequest } from '../worker'
 
@@ -11,13 +12,16 @@ async function run(args: {
   answers: readonly (() => Response)[]
   document?: boolean
   captureFails?: boolean
+  rawErrors?: RawErrorSampler
+  hostname?: string | undefined
 }) {
+  const hostname = args.hostname ?? HOSTNAME
   let now = 0
   let calls = 0
   const events: { url: string; body: unknown }[] = []
   const pending: Promise<unknown>[] = []
   const response = await handlePreviewRequest({
-    request: new Request(`https://${HOSTNAME}/`, {
+    request: new Request(`https://${hostname}/`, {
       headers: { 'sec-fetch-dest': args.document ? 'iframe' : 'script' },
     }),
     upstream: async () => {
@@ -37,6 +41,7 @@ async function run(args: {
     },
     analytics: {
       key: 'public-key',
+      rawErrors: args.rawErrors ?? new RawErrorSampler(),
       waitUntil: (promise) => {
         pending.push(promise)
       },
@@ -143,5 +148,39 @@ describe('preview tunnel hold analytics', () => {
     expect(response.status).toBe(200)
     expect(await response.text()).toBe('ready')
     expect(events).toHaveLength(1)
+  })
+
+  it('captures a raw_error hold once per hostname per window and carries the suppressed count', async () => {
+    let clock = 0
+    const rawErrors = new RawErrorSampler(() => clock)
+    const rawError = (hostname?: string) =>
+      run({ answers: [edgeError], rawErrors, hostname }).then(({ events }) => events)
+
+    expect(await rawError()).toHaveLength(1)
+    clock = RAW_ERROR_WINDOW_MS - 1
+    expect(await rawError()).toEqual([])
+    expect(await rawError('4000-abcdefghij.byatlas.dev')).toHaveLength(1)
+    clock = RAW_ERROR_WINDOW_MS
+    const [next] = await rawError()
+    expect(next?.body).toMatchObject({ properties: { outcome: 'raw_error', suppressed: 1 } })
+  })
+
+  it('never suppresses ok holds', async () => {
+    const rawErrors = new RawErrorSampler(() => 0)
+    for (const _ of [1, 2, 3]) {
+      const { events } = await run({
+        answers: [edgeError, () => new Response('ready')],
+        document: true,
+        rawErrors,
+      })
+      expect(events).toHaveLength(1)
+    }
+  })
+
+  it('bounds the hostnames it remembers', () => {
+    const sampler = new RawErrorSampler(() => 0)
+    sampler.admit('first')
+    for (let index = 0; index < 500; index += 1) sampler.admit(`host-${index}`)
+    expect(sampler.admit('first')).toEqual({ suppressed: 0 })
   })
 })

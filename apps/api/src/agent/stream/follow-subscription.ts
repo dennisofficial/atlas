@@ -73,6 +73,7 @@ export class FollowSubscription implements FollowTarget {
         startedAt,
         browser: this.args.request.browser,
         cache: this.args.request.cache,
+        cacheStore: this.args.request.cacheStore,
         hydrateMs: this.args.request.hydrateMs,
         writeFailures: this.args.request.writeFailures,
         degraded: this.args.request.degraded,

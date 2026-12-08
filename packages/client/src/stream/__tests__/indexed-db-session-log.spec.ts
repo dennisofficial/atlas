@@ -10,6 +10,7 @@ import { IDBFactory, IDBKeyRange, IDBVersionChangeEvent } from 'fake-indexeddb'
 import {
   createIndexedDbSessionLog,
   SESSION_LOG_DB,
+  SESSION_LOG_DB_VERSION,
   SESSION_LOG_EVENTS_STORE,
   SESSION_LOG_SNAPSHOTS_STORE,
 } from '../indexed-db-session-log'
@@ -47,7 +48,7 @@ const putSnapshotRow = (args: {
   row: unknown
 }): Promise<void> =>
   new Promise((resolve, reject) => {
-    const request = args.factory.open(SESSION_LOG_DB, SESSION_LOG_STRUCTURE_VERSION)
+    const request = args.factory.open(SESSION_LOG_DB, SESSION_LOG_DB_VERSION)
     request.onsuccess = () => {
       const db = request.result
       const tx = db.transaction(SESSION_LOG_SNAPSHOTS_STORE, 'readwrite')
@@ -226,4 +227,58 @@ describe('the indexeddb session log', () => {
 it('names the events store separately from snapshots', () => {
   expect(SESSION_LOG_EVENTS_STORE).toBe('events')
   expect(SESSION_LOG_SNAPSHOTS_STORE).toBe('snapshots')
+})
+
+describe('the indexeddb cache store id', () => {
+  it('creates one id inside the database and returns it again on reopen', async () => {
+    const factory = new IDBFactory()
+    let minted = 0
+    const open = () =>
+      createIndexedDbSessionLog({
+        factory: factory as unknown as IdbFactory,
+        keyRanges: IDBKeyRange as unknown as IdbKeyRangeFactory,
+        createStoreId: () => `store-${++minted}`,
+      })
+    const first = open()
+    expect(await Promise.all([first.storeId?.(), first.storeId?.()])).toEqual([
+      'store-1',
+      'store-1',
+    ])
+    expect(await open().storeId?.()).toBe('store-1')
+    expect(minted).toBe(1)
+  })
+
+  it('mints a new id when the database is evicted under a live log', async () => {
+    const factory = new IDBFactory()
+    const opens = spyOn(factory, 'open')
+    let minted = 0
+    const log = createIndexedDbSessionLog({
+      factory: factory as unknown as IdbFactory,
+      keyRanges: IDBKeyRange as unknown as IdbKeyRangeFactory,
+      createStoreId: () => `store-${++minted}`,
+    })
+    expect(await log.storeId?.()).toBe('store-1')
+    const db = (opens.mock.results[0]?.value as ReturnType<IDBFactory['open']> | undefined)?.result
+    db?.close()
+    db?.onclose?.(new Event('close'))
+    await new Promise<void>((resolve) => {
+      const request = factory.deleteDatabase(SESSION_LOG_DB)
+      request.onsuccess = () => resolve()
+    })
+    expect(await log.storeId?.()).toBe('store-2')
+  })
+
+  it('mints a new id when the browser evicted the database', async () => {
+    const ids = await Promise.all(
+      [new IDBFactory(), new IDBFactory()].map((factory) =>
+        createIndexedDbSessionLog({ factory: factory as unknown as IdbFactory }).storeId?.(),
+      ),
+    )
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(ids[1]).not.toBe(ids[0])
+  })
+
+  it('answers no id when there is no indexeddb', async () => {
+    expect(await createIndexedDbSessionLog({ factory: undefined }).storeId?.()).toBeUndefined()
+  })
 })

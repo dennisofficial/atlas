@@ -5,11 +5,19 @@ import {
 } from '@dltech/atlas-wire/web'
 
 import { api } from '@/lib/api-client'
-import { track } from '@/lib/analytics/analytics'
 
 import { prStateWireOfApi } from './pr-state-of-api'
 import { pullRequestKeyOf } from '@dltech/atlas-session-details'
+import { EPrStatesTeardown, type LiveStream, reportTeardown } from './pr-states-teardown-report'
 import { RECONNECT_CEILING_MS, reconnectDelayMs } from './reconnect'
+
+export {
+  EPrStatesTeardown,
+  PR_STATES_STREAM_ENDED_EVENT,
+  PR_STATES_TEARDOWN_REPORTS_PER_WINDOW,
+  PR_STATES_TEARDOWN_WINDOW_MS,
+  resetPrStatesTeardownReportsForTests,
+} from './pr-states-teardown-report'
 
 export const subscribePrStatesFromApi: ApiPrStatesSubscribe = (handlers) =>
   api.githubPrs.states.subscribe(undefined, handlers)
@@ -26,35 +34,17 @@ type Consumer = {
 
 type UnprovenEnding = { failures: number; at: number }
 
-export enum EPrStatesTeardown {
-  Error = 'error',
-  Complete = 'complete',
-  Unsubscribe = 'unsubscribe',
-}
-
-export const PR_STATES_STREAM_ENDED_EVENT = 'pr_states_stream_ended'
-
 export const PR_STATES_LINGER_MS = 5_000
 
-type LiveStream = { openedAt: number; frames: number }
-
-const reportTeardown = (args: {
-  stream: LiveStream
-  reason: EPrStatesTeardown
-  proven: boolean
-}): void =>
-  track(PR_STATES_STREAM_ENDED_EVENT, {
-    reason: args.reason,
-    lifetime_ms: Date.now() - args.stream.openedAt,
-    frames: args.stream.frames,
-    proven: args.proven,
-  })
+export const PR_STATES_SILENCE_MS = 75_000
 
 type SourceKey = object
 
 const API_SOURCE_KEY: SourceKey = Object.freeze({ source: 'githubPrs.states' })
 
-const sources = new WeakMap<SourceKey, ReturnType<typeof createSource>>()
+type PrStatesSource = { add: (consumer: Consumer) => () => void }
+
+const sources = new WeakMap<SourceKey, PrStatesSource>()
 const unprovenEndings = new WeakMap<SourceKey, UnprovenEnding>()
 
 const retainedFailures = (key: SourceKey): number => {
@@ -63,7 +53,13 @@ const retainedFailures = (key: SourceKey): number => {
   return Date.now() - held.at < RECONNECT_CEILING_MS ? held.failures : 0
 }
 
-function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStatesSubscribe }) {
+function createSource({
+  key,
+  subscribe,
+}: {
+  key: SourceKey
+  subscribe: ApiPrStatesSubscribe
+}): PrStatesSource {
   const byKey = new Map<string, PrStateWire>()
   const versions = new Map<string, number>()
   const consumers = new Set<Consumer>()
@@ -76,6 +72,7 @@ function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStat
   let live: LiveStream | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let linger: ReturnType<typeof setTimeout> | undefined
+  let silence: ReturnType<typeof setTimeout> | undefined
 
   const recordEnding = () => {
     failures += 1
@@ -92,6 +89,8 @@ function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStat
     generation += 1
     clearTimeout(retry)
     retry = undefined
+    clearTimeout(silence)
+    silence = undefined
     const previous = current
     current = undefined
     previous?.unsubscribe()
@@ -99,13 +98,13 @@ function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStat
 
   const open = () => {
     retry = undefined
-    if (stopped || consumers.size === 0) return
+    if (stopped || consumers.size === 0 || current !== undefined) return
     generation += 1
     const mine = generation
     const isCurrent = () => !stopped && mine === generation
     let attachFrameSeen = false
     proven = false
-    const stream: LiveStream = { openedAt: Date.now(), frames: 0 }
+    const stream: LiveStream = { openedAt: Date.now(), frames: 0, reported: false }
     live = stream
 
     const handleEnded = (reason: EPrStatesTeardown) => {
@@ -116,8 +115,14 @@ function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStat
       retry = setTimeout(open, reconnectDelayMs(failures))
     }
 
+    const armSilence = () => {
+      clearTimeout(silence)
+      silence = setTimeout(() => handleEnded(EPrStatesTeardown.Silent), PR_STATES_SILENCE_MS)
+    }
+
     const handleData = (frame: GithubPrStatesFrame) => {
       if (!isCurrent()) return
+      armSilence()
       stream.frames += 1
       if (frame.type === EGithubPrStatesFrame.Heartbeat && attachFrameSeen) recordHealthy()
       attachFrameSeen = true
@@ -139,8 +144,10 @@ function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStat
         onError: () => handleEnded(EPrStatesTeardown.Error),
         onComplete: () => handleEnded(EPrStatesTeardown.Complete),
       })
-      if (isCurrent()) current = subscription
-      else subscription.unsubscribe()
+      if (isCurrent()) {
+        current = subscription
+        armSilence()
+      } else subscription.unsubscribe()
     } catch {
       handleEnded(EPrStatesTeardown.Error)
     }
@@ -153,16 +160,17 @@ function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStat
 
   const stop = () => {
     linger = undefined
-    if (consumers.size > 0) return
+    if (stopped || consumers.size > 0) return
     if (!proven && current !== undefined) recordEnding()
     if (current !== undefined && live !== undefined)
       reportTeardown({ stream: live, reason: EPrStatesTeardown.Unsubscribe, proven })
     stopped = true
     close()
-    sources.delete(key)
+    live = undefined
+    if (sources.get(key) === source) sources.delete(key)
   }
 
-  return {
+  const source: PrStatesSource = {
     add: (consumer: Consumer): (() => void) => {
       consumers.add(consumer)
       if (states.length > 0) consumer.onStates(states)
@@ -172,10 +180,12 @@ function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStat
       return () => {
         if (!consumers.delete(consumer)) return
         if (consumers.size > 0) return
+        clearTimeout(linger)
         linger = setTimeout(stop, PR_STATES_LINGER_MS)
       }
     },
   }
+  return source
 }
 
 export function subscribeApiPrStates(args: {

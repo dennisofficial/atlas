@@ -38,7 +38,7 @@ const executorOf = (): SqliteExecutor => {
 
 const setup = async () => {
   const db = executorOf()
-  const log = createSqliteSessionLog({ db })
+  const log = createSqliteSessionLog({ db, createStoreId: () => 'store-1' })
   await log.prepare()
   return { log, db }
 }
@@ -182,5 +182,19 @@ describe('the sqlite session log', () => {
 
     await log.clear()
     expect(await log.listSessions()).toEqual([])
+  })
+
+  it('creates the cache store id once and keeps it across a reopen and a clear', async () => {
+    const db = executorOf()
+    let minted = 0
+    const createStoreId = () => `store-${++minted}`
+    const first = createSqliteSessionLog({ db, createStoreId })
+    await first.prepare()
+    expect(await first.storeId?.()).toBe('store-1')
+    await first.clear()
+    const reopened = createSqliteSessionLog({ db, createStoreId })
+    await reopened.prepare()
+    expect(await reopened.storeId?.()).toBe('store-1')
+    expect(minted).toBe(1)
   })
 })

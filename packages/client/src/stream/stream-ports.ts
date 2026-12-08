@@ -10,6 +10,7 @@ export type CacheHealth = {
   skippedEvents: number
   unreadableBase: number
   writeError?: string | undefined
+  cacheStore?: string | undefined
 }
 
 export type StreamFollowInput = {
@@ -19,6 +20,7 @@ export type StreamFollowInput = {
   afterHash?: string | undefined
   tailViewKey?: string | undefined
   cache?: EStreamCacheOutcome | undefined
+  cacheStore?: string | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined
   degraded?: boolean | undefined

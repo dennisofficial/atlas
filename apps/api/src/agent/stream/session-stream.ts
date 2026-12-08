@@ -51,6 +51,7 @@ export type SessionStreamFollowArgs = {
   afterHash?: string | undefined
   tailViewKey?: string | undefined
   cache?: EStreamCacheOutcome | undefined
+  cacheStore?: string | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined
   degraded?: boolean | undefined
@@ -185,6 +186,7 @@ export const createSessionStream = (deps: SessionStreamDeps): SessionStream => {
           kind: EStreamSubscribeKind.Session,
           sessionId: args.sessionId,
           ...(args.cache === undefined ? {} : { cache: args.cache }),
+          ...(args.cacheStore === undefined ? {} : { cacheStore: args.cacheStore }),
           ...(args.hydrateMs === undefined ? {} : { hydrateMs: args.hydrateMs }),
           ...(args.writeFailures === undefined ? {} : { writeFailures: args.writeFailures }),
           ...(args.degraded === undefined ? {} : { degraded: args.degraded }),

@@ -123,7 +123,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
 
   const subscribeWhenHydrated = (entry: Followed): void => {
     const born = generation
-    void entry.follower.hydrated.then((result) => {
+    void Promise.all([entry.follower.hydrated, entry.health.cacheStoreReady]).then(([result]) => {
       if (!live() || born !== generation || followed.get(entry.id) !== entry) return
       if (entry.cache === undefined) {
         entry.cache = result.outcome
@@ -233,7 +233,7 @@ export const createStreamConnection = (args: StreamConnectionArgs): StreamConnec
       }),
       cache: undefined,
       hydration: undefined,
-      health: createFollowHealth(() => entry.follower.takeHealth()),
+      health: createFollowHealth({ takeHealth: () => entry.follower.takeHealth(), log }),
       subscription: undefined,
       epoch: 0,
       watchdog: undefined,

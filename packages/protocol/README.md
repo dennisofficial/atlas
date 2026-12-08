@@ -205,6 +205,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   the frame.
 - `EStreamBrowser`: the browser family that a session subscribe can declare in `browser`. It is the
   `@dltech/atlas-core` enum, re-exported.
+- `streamCacheStoreSchema`: the optional `cacheStore` of a session subscribe, the UUID of the
+  client's local cache store. A value that is not UUID-shaped is dropped, not refused.
 
 ### Run the daemon side of the link
 

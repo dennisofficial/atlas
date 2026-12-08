@@ -8,6 +8,12 @@ import {
   STREAM_PROTOCOL_MIN_VERSION,
 } from './stream-constants'
 
+export const streamCacheStoreSchema = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+  .optional()
+  .catch(undefined)
+
 const subscribeSessionSchema = z
   .strictObject({
     type: z.literal('subscribe'),
@@ -17,6 +23,7 @@ const subscribeSessionSchema = z
     threadId: z.string().min(1).optional(),
     browser: z.enum(EStreamBrowser).optional(),
     cache: z.enum(EStreamCacheOutcome).optional(),
+    cacheStore: streamCacheStoreSchema,
     hydrateMs: z.number().int().min(0).optional(),
     writeFailures: z.number().int().min(0).optional(),
     degraded: z.boolean().optional(),
