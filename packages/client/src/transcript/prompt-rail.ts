@@ -1,4 +1,4 @@
-import type { PromptMark } from '@dltech/atlas-core'
+import { oneLine, type PromptMark } from '@dltech/atlas-core'
 
 import { EEntryKind, type TranscriptEntry } from './transcript-model'
 
@@ -9,14 +9,10 @@ export enum EPromptStep {
   Next = 'next',
 }
 
-export function promptPreviewOf(text: string): string {
-  return text.replace(/\s+/g, ' ').trim()
-}
-
 export function promptMarksOf(entries: readonly TranscriptEntry[]): PromptMark[] {
   return entries.flatMap((entry) => {
     if (entry.kind !== EEntryKind.OperatorSaid) return []
-    const preview = promptPreviewOf(entry.text)
+    const preview = oneLine(entry.text)
     if (preview === '') return []
     return [{ key: entry.key, seq: 0, preview, text: entry.text.trim() }]
   })

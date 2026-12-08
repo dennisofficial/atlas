@@ -1,3 +1,4 @@
+import { oneLine } from '@dltech/atlas-core'
 import React from 'react'
 
 import { type Hint } from '../hint-layout'
@@ -53,7 +54,8 @@ const TONE_MARK: Record<EServiceTone, string> = {
 function ServiceHeading(props: { row: ServiceRow; now: number; cells: number }): React.ReactNode {
   const { row } = props
   const url = rowUrl(row)
-  const command = row.snapshot?.command.replace(/\s+/g, ' ').trim()
+  const snapshotCommand = row.snapshot?.command
+  const command = snapshotCommand === undefined ? undefined : oneLine(snapshotCommand)
 
   const spans: Span[] = [
     { text: glyph.active, fg: TONE_MARK[rowTone(row)] },
