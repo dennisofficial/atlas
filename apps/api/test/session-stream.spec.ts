@@ -118,6 +118,7 @@ const appOf = (providers: Parameters<typeof createMiddlewareApp>[0]['providers']
   createMiddlewareApp({ rateLimit: UNTHROTTLED_RATE_LIMIT, providers })
 
 describe('sessionStream over a real http server', () => {
+  const CACHE_STORE = '0b6f3c1e-7d2a-4c59-9e3f-2a1b4c5d6e7f'
   let app: NestExpressApplication
   let base: string
   const messages: StreamClientMessage[] = []
@@ -162,6 +163,7 @@ describe('sessionStream over a real http server', () => {
       unreadableBase: 1,
       writeError: 'QuotaExceededError',
       hydrateError: 'DataCloneError',
+      cacheStore: CACHE_STORE,
     }
     await sseFrames({ base, input })
 
@@ -171,6 +173,12 @@ describe('sessionStream over a real http server', () => {
       kind: EStreamSubscribeKind.Session,
       ...input,
     })
+  })
+
+  it('drops a cache store id that is not uuid-shaped', async () => {
+    await sseFrames({ base, input: { sessionId: SESSION, cacheStore: 'not a uuid' } })
+
+    expect(messages.at(-1)).not.toHaveProperty('cacheStore')
   })
 
   it('refuses an unauthorized follower with an UNAUTHORIZED error event', async () => {

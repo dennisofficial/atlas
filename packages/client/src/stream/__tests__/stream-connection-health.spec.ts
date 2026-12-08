@@ -3,6 +3,7 @@ import type { StreamServerMessage } from '@dltech/atlas-protocol'
 
 import { memorySessionLog } from '../session-log'
 import { createStreamConnection } from '../stream-connection'
+import { CACHE_STORE_WAIT_MS } from '../stream-follow'
 import {
   createFakeScheduler,
   createFakeTransport,
@@ -39,6 +40,31 @@ const unreadableBase = (): StreamServerMessage => {
 }
 
 describe('stream connection cache health', () => {
+  it('carries the cache store id of the session log on every follow', async () => {
+    const { connection, follows } = setup()
+    const log = { ...memorySessionLog(), storeId: async () => 'store-1' }
+    connection.follow({ sessionId: SESSION, log })
+    await settle()
+    expect(follows[0]?.input?.cacheStore).toBe('store-1')
+  })
+
+  it('sends no cache store id for a log without a store', async () => {
+    const { connection, follows } = setup()
+    connection.follow({ sessionId: SESSION })
+    await settle()
+    expect(follows[0]?.input).not.toHaveProperty('cacheStore')
+  })
+
+  it('follows without the cache store id when the store never answers', async () => {
+    const { connection, follows } = setup()
+    const log = { ...memorySessionLog(), storeId: () => new Promise<string>(() => undefined) }
+    connection.follow({ sessionId: SESSION, log })
+    await Bun.sleep(CACHE_STORE_WAIT_MS + 50)
+    await settle()
+    expect(follows).toHaveLength(1)
+    expect(follows[0]?.input).not.toHaveProperty('cacheStore')
+  })
+
   it('omits healthy zero counts on the first follow', async () => {
     const { connection, follows } = setup()
     connection.follow({ sessionId: SESSION })

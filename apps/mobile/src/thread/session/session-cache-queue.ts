@@ -30,6 +30,7 @@ export const queuedSessionLog = (log: SessionLog): QueuedSessionLog => {
       run({ operation: () => log.deleteSession(sessionId), fallback: undefined }),
     listSessions: () => run({ operation: () => log.listSessions(), fallback: [] }),
     clear: () => run({ operation: () => log.clear(), fallback: undefined }),
+    storeId: () => log.storeId?.() ?? Promise.resolve(undefined),
     drain: () => chain,
     stop: () => {
       stopped = true

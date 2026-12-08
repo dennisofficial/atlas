@@ -205,6 +205,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   the frame.
 - `EStreamBrowser`: the browser family a session subscribe may declare (`EClientSurface` from core,
   re-exported beside it), so the catch-up telemetry can split the web surface by browser.
+- `streamCacheStoreSchema`: the optional `cacheStore` of a session subscribe, the UUID of the
+  client's local cache store. A value that is not UUID-shaped is dropped, not refused.
 
 ### Run the daemon side of the link
 

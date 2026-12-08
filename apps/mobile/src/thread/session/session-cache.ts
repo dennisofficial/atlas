@@ -44,6 +44,7 @@ export const sessionLog = (): SessionLog => ({
   deleteSession: (sessionId) => deferred((log) => log.deleteSession(sessionId)),
   listSessions: () => deferred((log) => log.listSessions()),
   clear: () => deferred((log) => log.clear()),
+  storeId: () => deferred((log) => log.storeId?.() ?? Promise.resolve(undefined)),
 })
 
 export const clearSessionLog = async (): Promise<void> => {

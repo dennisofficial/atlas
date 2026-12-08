@@ -4,7 +4,9 @@ import type { IdbDatabase, IdbFactory } from './indexed-db-types'
 export const SESSION_LOG_DB = 'atlas-stream'
 export const SESSION_LOG_EVENTS_STORE = 'events'
 export const SESSION_LOG_SNAPSHOTS_STORE = 'snapshots'
+export const SESSION_LOG_META_STORE = 'meta'
 export const SESSION_LOG_LEGACY_STORES = ['windows'] as const
+export const SESSION_LOG_DB_VERSION = SESSION_LOG_STRUCTURE_VERSION * 10 + 1
 
 type StorageManagerLike = { persist(): Promise<boolean> }
 
@@ -25,7 +27,7 @@ export const requestPersistentStorage = async (): Promise<void> => {
 
 const openDatabase = (factory: IdbFactory): Promise<IdbDatabase> =>
   new Promise((resolve, reject) => {
-    const request = factory.open(SESSION_LOG_DB, SESSION_LOG_STRUCTURE_VERSION)
+    const request = factory.open(SESSION_LOG_DB, SESSION_LOG_DB_VERSION)
     let failed = false
     request.onupgradeneeded = () => {
       const db = request.result
@@ -37,6 +39,9 @@ const openDatabase = (factory: IdbFactory): Promise<IdbDatabase> =>
       }
       if (!db.objectStoreNames.contains(SESSION_LOG_SNAPSHOTS_STORE)) {
         db.createObjectStore(SESSION_LOG_SNAPSHOTS_STORE, { keyPath: 'sessionId' })
+      }
+      if (!db.objectStoreNames.contains(SESSION_LOG_META_STORE)) {
+        db.createObjectStore(SESSION_LOG_META_STORE, { keyPath: 'key' })
       }
     }
     request.onsuccess = () => {

@@ -17,6 +17,7 @@ export type SessionStreamFollowInput = {
   afterHash?: string | undefined
   tailViewKey?: string | undefined
   cache?: EStreamCacheOutcome | undefined
+  cacheStore?: string | undefined
   hydrateMs?: number | undefined
   writeFailures?: number | undefined
   degraded?: boolean | undefined
