@@ -1,5 +1,7 @@
 import { mkdir, rm } from 'node:fs/promises'
 
+import { r2ApiFromEnv, RETAINED_RELEASES, retireOldReleases } from './release-retention'
+
 const REPO = 'dennisofficial/atlas'
 const BUCKET = 'atlas-releases'
 const MIRROR = 'https://install.byatlas.io'
@@ -198,6 +200,7 @@ async function main(): Promise<void> {
     const index = (await (await fetch(`${MIRROR}/releases/tags`)).json()) as { tags?: string[] }
     if (!index.tags?.includes(mirror.tag))
       throw new Error(`${MIRROR}/releases/tags omits ${mirror.tag}`)
+    await retireOldReleases({ api: r2ApiFromEnv(), keep: RETAINED_RELEASES, protect: [mirror.tag] })
   }
   console.log(`mirrored ${mirror.tag} to ${MIRROR}`)
 }
