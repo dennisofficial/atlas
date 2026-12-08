@@ -14,6 +14,7 @@ import { EResourceState } from '../settings/api-resource-state'
 import { NoteRow } from '../settings/note-row'
 import { Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
+import { confirmDeleteRoutine } from './confirm-delete-routine'
 import { RoutineRow } from './routine-row'
 import { routineDetailRouteOf, sessionRouteOf } from './routine-routes'
 import { usePullRefresh } from './use-pull-refresh'
@@ -51,6 +52,20 @@ export const RoutinesScreen = () => {
     }
   }
 
+  const handleDelete = (routine: Routine) =>
+    confirmDeleteRoutine({
+      name: routine.name,
+      onConfirm: () => {
+        if (client === null) return
+        client
+          .remove({ routineId: routine.routineId })
+          .then(reload)
+          .catch((error: unknown) =>
+            alertFailure({ title: `Could not delete ${routine.name}`, error }),
+          )
+      },
+    })
+
   const renderGroup = (group: RoutineGroup) => (
     <Section key={group.key} title={group.name}>
       {group.routines.map((routine) => (
@@ -65,6 +80,7 @@ export const RoutinesScreen = () => {
           onOpen={() => router.push(routineDetailRouteOf({ routineId: routine.routineId }))}
           onRunNow={() => void handleRunNow(routine)}
           onToggleEnabled={() => void handleToggleEnabled(routine)}
+          onDelete={() => handleDelete(routine)}
         />
       ))}
     </Section>

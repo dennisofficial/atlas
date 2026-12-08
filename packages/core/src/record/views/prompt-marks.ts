@@ -1,5 +1,6 @@
 import { EMessageOrigin, saidBy } from '../../events/body'
 import type { RecordEvent, RecordEventType } from '../event'
+import { oneLine } from '../../text/one-line'
 import { EMPTY_VISIBILITY, isVisible, stepVisibility, type VisibilityState } from '../visibility'
 
 export type PromptMark = { key: string; seq: number; preview: string; text: string }
@@ -21,11 +22,9 @@ export const PROMPT_EVENT_TYPES: readonly RecordEventType[] = [
 
 export const EMPTY_PROMPT_FOLD: PromptMarkFold = { marks: [], visibility: EMPTY_VISIBILITY }
 
-export const promptPreviewOf = (text: string): string => text.replace(/\s+/g, ' ').trim()
-
 export const promptMarkOf = (event: RecordEvent): PromptMark | undefined => {
   if (event.type !== 'user-said' || saidBy(event) !== EMessageOrigin.Operator) return undefined
-  const preview = promptPreviewOf(event.text)
+  const preview = oneLine(event.text)
   if (preview === '') return undefined
   return {
     key: event.id,

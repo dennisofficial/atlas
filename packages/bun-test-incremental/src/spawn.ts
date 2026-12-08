@@ -5,7 +5,9 @@
  *    name no repo path (ssh-keygen -f /tmp/k, git in a temp dir), cannot read repo inputs;
  *    binaries and files under node_modules are covered by the lockfile in the global key;
  *  - `bun|node <repo script>` reads that script's static import graph, which is recorded;
- *  - `setsid` and `nohup` are classified by the command they wrap;
+ *  - `setsid`, `nohup`, the sandbox workload prelude (`sh -c '…exec "$@"' sh cmd`) and a
+ *    `sh -c` of plain words are classified by the command they wrap;
+ *  - `git -C <dir>` runs in `<dir>`; `ln`, `mkdir`, `touch` and `cp` read only the paths they name;
  *  - anything else, including any unknown program run with a repo cwd, makes the test file
  *    uncacheable.
  * Runtime reads inside a child script stay invisible; the nightly full run guards that gap.
@@ -13,6 +15,7 @@
 import fs from 'node:fs'
 import { basename, isAbsolute, resolve } from 'node:path'
 import { traceImports } from './import-graph'
+import { unwrapShell } from './shell-wrappers'
 
 const realpathSync = fs.realpathSync.bind(fs)
 
@@ -30,6 +33,7 @@ const NO_FILESYSTEM = new Set([
   'pgrep',
   'pkill',
 ])
+const NAMED_PATHS_ONLY = new Set(['ln', 'mkdir', 'touch', 'cp'])
 const PROCESS_WRAPPERS = new Set(['setsid', 'nohup'])
 const SCRIPT_RUNNERS = new Set(['bun', 'node'])
 const SCRIPT = /\.[cm]?[jt]sx?$/
@@ -55,8 +59,7 @@ function spawnShape(args: unknown[]) {
     : Array.isArray(options?.cmd)
       ? options.cmd
       : [first, ...(Array.isArray(second) ? second : [])]
-  const argv = raw
-    .map(String)
+  const argv = unwrapShell({ argv: raw.map(String), basename })
     .flatMap((part) => part.split(/\s+/))
     .filter(Boolean)
   const wrapped = argv.findIndex(
@@ -64,6 +67,19 @@ function spawnShape(args: unknown[]) {
   )
   const cwd = typeof options?.cwd === 'string' ? options.cwd : process.cwd()
   return { argv: wrapped > 0 ? argv.slice(wrapped) : argv, cwd }
+}
+
+function gitDirectory(params: { argv: string[]; cwd: string }) {
+  const { argv, cwd } = params
+  let directory = cwd
+  let index = 1
+  while (index < argv.length && argv[index]?.startsWith('-')) {
+    const option = argv[index]
+    const value = argv[index + 1]
+    if (option === '-C' && value !== undefined) directory = resolve(directory, value)
+    index += option === '-C' || option === '-c' ? 2 : 1
+  }
+  return directory
 }
 
 export function createSpawnClassifier(params: {
@@ -90,10 +106,17 @@ export function createSpawnClassifier(params: {
   }
 
   const classifyOrThrow = (args: unknown[]): SpawnVerdict => {
-    const { argv, cwd } = spawnShape(args)
-    const command = `${argv.join(' ').slice(0, 300)} @ ${cwd}`
+    const shape = spawnShape(args)
+    const { argv } = shape
+    const command = `${argv.join(' ').slice(0, 300)} @ ${shape.cwd}`
     const program = basename(argv[0] ?? '')
     if (NO_FILESYSTEM.has(program)) return { command, uncacheable: false }
+    const cwd = program === 'git' ? gitDirectory(shape) : shape.cwd
+    if (NAMED_PATHS_ONLY.has(program)) {
+      const operands = argv.slice(1).filter((token) => !token.startsWith('-'))
+      const readsRepo = operands.some((token) => insideRepo(resolve(cwd, token)))
+      return { command, uncacheable: readsRepo || operands.length === 0 }
+    }
     const named = repoPathsIn(argv.slice(1), cwd).filter((path) => !path.includes('/node_modules/'))
     if (named.length === 0 && !insideRepo(cwd)) return { command, uncacheable: false }
     const script = named.find((path) => SCRIPT.test(path))

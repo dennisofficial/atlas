@@ -14,30 +14,33 @@ const LOG_CELLS = 34
 
 const STARTED_AT = '2026-08-27T12:00:00.000Z'
 
-const [ROW] = buildServiceRows({
-  declared: null,
-  services: [
-    {
-      serviceId: 'svc_1',
-      command: 'bun run dev',
-      description: 'bun run dev',
-      status: EServiceStatus.Running,
-      logPath: '/tmp/svc.log',
-      startedAt: STARTED_AT,
-    },
-  ],
-})
+const rowOf = (command: string) =>
+  buildServiceRows({
+    declared: null,
+    services: [
+      {
+        serviceId: 'svc_1',
+        command,
+        description: 'web',
+        status: EServiceStatus.Running,
+        logPath: '/tmp/svc.log',
+        startedAt: STARTED_AT,
+      },
+    ],
+  })[0]
+
+const ROW = rowOf('bun run dev')
 
 const LOG_LINE = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ'
 
-async function rowsOf(log: string): Promise<string[]> {
+async function rowsOf(log: string, row = ROW): Promise<string[]> {
   const setup = await testRender(
     <box flexDirection="row" width={WIDTH} height={HEIGHT}>
       <Services
         width={WIDTH}
-        rows={ROW === undefined ? [] : [ROW]}
+        rows={row === undefined ? [] : [row]}
         now={Date.parse(STARTED_AT) + 5_000}
-        selected={ROW}
+        selected={row}
         log={log}
         onStart={() => undefined}
         onRestart={() => undefined}
@@ -55,6 +58,15 @@ async function rowsOf(log: string): Promise<string[]> {
     await teardown(setup)
   }
 }
+
+describe('the services drawer heading', () => {
+  it('shows a multi-line command on one trimmed line', async () => {
+    const rows = await rowsOf('', rowOf('  bun\n\trun   dev  '))
+
+    const heading = rows.find((row) => row.includes('web'))
+    expect(heading).toContain('web  running   5s  bun run dev ')
+  })
+})
 
 describe('the services drawer log', () => {
   it('wraps a long log line inside the drawer, beside the scrollbar column', async () => {

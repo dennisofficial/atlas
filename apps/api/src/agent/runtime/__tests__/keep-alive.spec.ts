@@ -18,6 +18,7 @@ class RecordingSandbox extends SandboxProvider {
   pushed: number[] = []
   stopped: string[] = []
   failure: Error | undefined
+  hangs = false
 
   wake(_args: { target: SandboxTarget; signal: AbortSignal }): Promise<DaemonEndpoint> {
     return new Promise(() => {})
@@ -30,6 +31,7 @@ class RecordingSandbox extends SandboxProvider {
   async keepAlive(args: { target: SandboxTarget; until: number }): Promise<void> {
     if (this.failure !== undefined) throw this.failure
     this.pushed.push(args.until)
+    if (this.hangs) await new Promise(() => {})
   }
 
   async resize(_args: { target: SandboxTarget; shape: PodShape }): Promise<PodResizeOutcome> {
@@ -115,18 +117,29 @@ describe('the pod deadline while a host holds a session', () => {
     const sandbox = new RecordingSandbox()
     const { keepAlive, fire } = keepAliveOf({ sandbox })
     await flush()
-    await keepAlive.release()
+    keepAlive.release()
     fire()
     await flush()
     expect(sandbox.pushed).toEqual([NOW + POD_IDLE_WINDOW_MS, NOW + POD_IDLE_WINDOW_MS])
     expect(sandbox.stopped).toEqual([])
   })
 
+  it('releases without waiting for a final push the provider never answers', async () => {
+    const sandbox = new RecordingSandbox()
+    const { keepAlive } = keepAliveOf({ sandbox })
+    await flush()
+    sandbox.hangs = true
+    keepAlive.release()
+    await flush()
+    expect(sandbox.pushed).toEqual([NOW + POD_IDLE_WINDOW_MS, NOW + POD_IDLE_WINDOW_MS])
+  })
+
   it('logs a failed final renewal instead of throwing', async () => {
     const sandbox = new RecordingSandbox()
     const { keepAlive, log } = keepAliveOf({ sandbox })
     sandbox.failure = new Error('deadline refused')
-    await expect(keepAlive.release()).resolves.toBeUndefined()
+    expect(() => keepAlive.release()).not.toThrow()
+    await flush()
     expect(log.entries.map((entry) => entry.source)).toEqual(['runtime.keep-alive'])
   })
 

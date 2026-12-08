@@ -69,7 +69,6 @@ describe('subscribeApiPrStates teardown report', () => {
         lifetime_ms: expect.any(Number),
         frames: 2,
         proven: false,
-        module_copies: expect.any(Number),
       },
     ])
   })
@@ -99,7 +98,6 @@ describe('subscribeApiPrStates teardown report', () => {
         lifetime_ms: expect.any(Number),
         frames: 0,
         proven: false,
-        module_copies: expect.any(Number),
       },
     ])
   })

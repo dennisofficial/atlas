@@ -22,38 +22,46 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-07.
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-08.
 1. **A change to any core or host file reruns hundreds of specs.** In the last 5 main runs (to
-   47811628370), 1,411 reruns named `packages/core/src/index.ts` (one run, 1,505 file reruns),
-   229 `packages/pods/src/index.ts`, 284 `agent37-client.ts`. Earlier: `harness-settings.ts`
-   (1,182), `daemon-port.ts` (792). Specs
+   48015452113), 6,758 of 11,238 reruns were `changed: f:`; top files `core/src/notify/index.ts`
+   (2,269), `core/src/ports/agent-filesystem.port.ts` (2,204), `core/src/index.ts` (1,472),
+   `agent/src/hooks/capture.ts` (324). Earlier: `harness-settings.ts` (1,182), `daemon-port.ts`
+   (792). Specs
    import package barrels, and `import-graph.ts` traces whole files, so every file of a package
    is an input of every importer. A fix traces named imports through `export *`/`export {}`
    chains to the defining files. Risk: a module-level side effect in an untraced file goes
    unseen; prove it on a core-only change first. `harness-settings.ts` reaches most specs through
    `settings-registry.ts`, so measure the gain on `daemon-port.ts` before building it.
-2. **The daemon `/bin/sh -c … nice` wrapper keeps ~20 daemon specs uncached** (checkpoints,
-   git, search-files, scan, reap, …; 169 `started a child process` lines in 5 runs). The product
-   spawns it in-process with a repo cwd. Teach `spawn.ts` that this wrapper runs its trailing
-   command, or give the specs a non-repo cwd. Then `bunx prisma db sign` (migration specs, 5–12s each).
-3. **Handoff and lease faults time out (flaky).** F24 stalled pool (`lease-fault-support.ts:23`,
+2. **Never-cached specs, by cost** (190 `not caching` lines in 5 runs, all `started a child
+   process`): `bunx prisma db sign`/`migrate` (55+5: the 4 `packages/db` migration specs, 11–17s
+   each, and ~12 api Postgres specs); `ssh-keygen` (6 api ssh-signing-key specs, 1–4s); fake
+   `cloudflared` in `/tmp` spawned with a repo cwd (`tunnel-supervisor` 10s, `previews` 7.4s);
+   `blocking-rg` (`read-deadline`); `tar` (2 mac payload specs); `cat` on stdin (`managed`,
+   `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); a test script in `process-exit`.
+3. **`core/src/record/calls/__tests__/simulation.spec.ts` "exhaustive 2 calls" takes 57s alone
+   and 103s on CI (main 48010273789) against its 120s timeout**; it timed out at 137s under
+   `ci:local` load on 2026-12-08. It reruns on every core change. Profile `runExploration` (state
+   dedup, per-path copies) before touching the bound.
+4. **Handoff and lease faults time out (flaky).** New: `handoff-context-restore.fault.spec.ts`
+   "survives host A being SIGKILLed mid-work" (main 48010273789 shard 3, 64s; restore hit
+   `FencedError … closed its daemon link` at `context-restore.ts:45`, then `handoff-suite.ts:199`). F24 stalled pool (`lease-fault-support.ts:23`,
    main 46824933119); `handoff-resume.fault.spec.ts` and the MCP case of
    `handoff-mcp-call.fault.spec.ts` (host B waits for an initialize answer sent to host A, likely a
    product bug); new on PR run 47295531532 shard 1 (a version-constant bump): `agent-host.e2e.spec.ts:181`
    drained mid-turn handoff (61s) and F37 poison session (`fault-rig.ts:125`, 62s).
-4. **`github-subscriptions` "heartbeat pushes the expiry out five minutes" hit the 5s timeout** on PR
+5. **`github-subscriptions` "heartbeat pushes the expiry out five minutes" hit the 5s timeout** on PR
    run 47277346704 shard 1. First seen.
-5. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
+6. **`follow-live.spec.ts` "resumes after reconnect" hit `deadlock detected` (40P01)** on main run
    45988514717, shard 6: two specs share tables in the test database. Find the spec that truncates
    or drops while it reads.
-6. **Other never-cached specs**: daemon `sleep 30` (4), `bun -e setTimeout` (3), `ssh-keygen`,
-   `tar`, `tunnel-supervisor.spec.ts` (~10s), `previews.spec.ts` (~7s). Measure, then pick the largest.
 7. **Real-clock upper bounds (flaky).** `wake-wait-span.spec.ts:83-85` (1 ms slack on real
    `performance.now()`), `use-shimmer-clock.spec.tsx:81`, `plugin-resources-turn-start-ready.spec.ts:76,120,173`,
    `follow-live.spec.ts:169` (<1s), `transaction-deadline.spec.ts:67`, `crew-takeover.spec.ts:228`,
    `live-model-port.spec.ts:186-188`, `quality/deadline.spec.ts:139-146`,
    `plugin-resources-turn-start.spec.ts:105,136`, daemon `service-ready-exit.spec.ts:36`,
-   `ops/services/__tests__/port-probe.spec.ts:67`. Same shape: a fixed tick budget against an
+   `ops/services/__tests__/port-probe.spec.ts:67`, new `plugin-resources-ready-failure.spec.ts:46-52`
+   and `fold-key.spec.ts:90-97` (<100 ms budget, min of 5). Same shape: a fixed tick budget against an
    async decode or load (fixed in `tool-image.spec.tsx` on 2026-12-04); grep `pass < 8` siblings.
 8. **Real sleeps.** Test-only: `packages/control/__tests__/postgres.spec.ts:66` (150 ms per poll),
    `handoff-context-files.fault.spec.ts:107,211`, `workspace-setup.spec.ts` (23s; 15s poll helpers),
@@ -74,7 +82,7 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-07.
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
 12. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-13. **Env value reruns.** After the HCA fix, recheck `value changed:` names once a week.
+13. **Env value reruns.** 0 `changed: env` in 5 main runs to 48015452113; recheck weekly.
 
 ## Ruled out — do not re-investigate
 
@@ -113,6 +121,20 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-07.
 - **Bun.Glob patterns that climb out of their root** (`../x/**`) are not traced; no spec does it.
 - **Daemon conformance caching is sound**: `bun apps/daemon/src/index.ts` traces 761 files; a
   one-line edit of `branch-set.ts` or `checkpoint-git.ts` reruns the spec (checked 2026-12-07).
+- **Main reds of 2026-12-08 outside tests:** `mac-release` and `release` jobs failed on 4 of 5
+  main runs; every test shard passed except the backlog 3 flake.
+
+## 2026-12-08
+
+- **10 specs that spawn through the sandbox workload prelude are now cached.** `spawn.ts` reads
+  `sh -c '<prelude>…exec "$@"' sh cmd` as `cmd` (only the exact cgroup, oom and nice steps),
+  `sh -c` of plain words as those words, `git -C <dir>` as running in `<dir>`, and `ln`, `mkdir`,
+  `touch`, `cp` by the paths they name. `scan.spec.ts` clones with a temp cwd.
+- Local proof, second incremental run reused: daemon git, checkpoint, search-files, changes read
+  and scan, reap, process-stale-boxes; sandbox workload-priority; artifacts select-files, walk-tree.
+- 6 breaks in 5 mutation runs, each red; listed in #3593. 0 env reruns in 5 main runs.
+- First `ci:local` went red only on the core simulation timeout (backlog 3); alone it passes.
+- Main test job, last 5 runs: 1m45s–7m07s per shard; api slowest in 36 of 40 shards (105–207s).
 
 ## 2026-12-07
 

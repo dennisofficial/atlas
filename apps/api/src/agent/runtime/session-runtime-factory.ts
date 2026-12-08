@@ -527,7 +527,7 @@ export const createSessionRuntimeFactory = (
         calls.close('detached')
       },
       release: async () => {
-        await keepAlive.release()
+        keepAlive.release()
         calls.close('detached')
       },
     }

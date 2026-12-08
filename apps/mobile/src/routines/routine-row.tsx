@@ -16,6 +16,7 @@ export const RoutineRow = ({
   onOpen,
   onRunNow,
   onToggleEnabled,
+  onDelete,
 }: {
   routine: Routine
   state: ERoutineState
@@ -23,8 +24,14 @@ export const RoutineRow = ({
   onOpen: () => void
   onRunNow: () => void
   onToggleEnabled: () => void
+  onDelete: () => void
 }) => (
-  <RoutineRowMenu enabled={routine.enabled} onRunNow={onRunNow} onToggleEnabled={onToggleEnabled}>
+  <RoutineRowMenu
+    enabled={routine.enabled}
+    onRunNow={onRunNow}
+    onToggleEnabled={onToggleEnabled}
+    onDelete={onDelete}
+  >
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${routine.name}, ${state}`}

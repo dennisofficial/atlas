@@ -411,7 +411,6 @@ export function SessionView({ sessionId }: { sessionId: string }) {
                             failureCard={failure.card}
                             repairCard={failure.repairCard}
                             failedLabel={failure.failedLabel}
-                            pod={null}
                             podStart={podStart}
                             working={isTurnRunning(snapshot.status)}
                             waking={isWakingSandbox(snapshot.status)}

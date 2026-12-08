@@ -34,6 +34,10 @@ describe('titleOf', () => {
     expect(titleOf('<html><head><title>  Atlas\n v2 </title></head></html>')).toBe('Atlas v2')
   })
 
+  it('answers undefined when the title is only whitespace', () => {
+    expect(titleOf('<html><head><title> \n\t </title></head></html>')).toBeUndefined()
+  })
+
   it('answers undefined when there is no title', () => {
     expect(titleOf('<html><body><p>no title</p></body></html>')).toBeUndefined()
   })

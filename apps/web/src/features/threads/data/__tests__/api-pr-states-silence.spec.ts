@@ -1,6 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, jest } from 'bun:test'
-
-import { copyFileSync, rmSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test'
 
 import { EGithubPrStatesFrame } from '@dltech/atlas-wire/web'
 
@@ -12,30 +10,13 @@ import {
 
 import {
   EPrStatesTeardown,
-  PR_STATES_LINGER_MS,
   PR_STATES_SILENCE_MS,
   PR_STATES_STREAM_ENDED_EVENT,
-  resetPrStatesRegistryForTests,
+  resetPrStatesTeardownReportsForTests,
   subscribeApiPrStates,
 } from '../api-pr-states-source'
 import { RECONNECT_CEILING_MS } from '../reconnect'
 import { prStateFrameOf, prStatesSourceRig } from './api-pr-states.fixture'
-
-type SourceModule = typeof import('../api-pr-states-source')
-
-const sourcePath = Bun.resolveSync('../api-pr-states-source', import.meta.dir)
-const copyPaths: string[] = []
-
-const evaluateCopy = async (tag: string): Promise<SourceModule> => {
-  const copyPath = sourcePath.replace(/\.ts$/, `.copy-${tag}-${process.pid}.ts`)
-  copyFileSync(sourcePath, copyPath)
-  copyPaths.push(copyPath)
-  return import(copyPath)
-}
-
-afterAll(() => {
-  for (const copyPath of copyPaths) rmSync(copyPath, { force: true })
-})
 
 const recordTeardowns = () => {
   const teardowns: Record<string, unknown>[] = []
@@ -51,11 +32,11 @@ const recordTeardowns = () => {
   return teardowns
 }
 
-describe('pr-states source across module copies and silent streams', () => {
+describe('pr-states silent streams', () => {
   let teardowns: Record<string, unknown>[] = []
 
   beforeEach(() => {
-    resetPrStatesRegistryForTests()
+    resetPrStatesTeardownReportsForTests()
     teardowns = recordTeardowns()
     jest.useFakeTimers()
   })
@@ -63,26 +44,6 @@ describe('pr-states source across module copies and silent streams', () => {
   afterEach(() => {
     jest.useRealTimers()
     resetAnalyticsForTests()
-  })
-
-  it('shares one stream between two module evaluations', async () => {
-    const first = await evaluateCopy('a')
-    const second = await evaluateCopy('b')
-    expect(first).not.toBe(second)
-    const rig = prStatesSourceRig()
-    const stopFirst = first.subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => {} })
-    const stopSecond = second.subscribeApiPrStates({ subscribe: rig.subscribe, onStates: () => {} })
-
-    expect(rig.active()).toBe(1)
-    expect(rig.connections).toHaveLength(1)
-
-    stopFirst()
-    stopSecond()
-    jest.advanceTimersByTime(PR_STATES_LINGER_MS)
-
-    expect(rig.active()).toBe(0)
-    expect(teardowns).toHaveLength(1)
-    expect(teardowns[0]?.module_copies).toBeGreaterThanOrEqual(2)
   })
 
   it('recycles a stream that falls silent after the attach replay', () => {

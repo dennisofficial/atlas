@@ -52,6 +52,7 @@ const setup = () => {
         return Response.json({ result: { data: { ...routine, enabled: input.enabled } } })
       if (route === 'routines.runNow')
         return Response.json({ result: { data: { sessionId: 'ses_1' } } })
+      if (route === 'routines.remove') return Response.json({ result: { data: { removed: true } } })
       return Response.json({ result: { data: { ok: true } } })
     },
     { preconnect: () => undefined },
@@ -95,5 +96,11 @@ describe('mobile routines API', () => {
     const { api, requests } = setup()
     expect(await api.runNow({ routineId: 'rt_1' })).toEqual({ sessionId: 'ses_1' })
     expect(requests.at(-1)).toEqual({ route: 'routines.runNow', input: { routineId: 'rt_1' } })
+  })
+
+  it('deletes a routine', async () => {
+    const { api, requests } = setup()
+    expect(await api.remove({ routineId: 'rt_1' })).toEqual({ removed: true })
+    expect(requests.at(-1)).toEqual({ route: 'routines.remove', input: { routineId: 'rt_1' } })
   })
 })

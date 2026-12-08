@@ -8,18 +8,8 @@ import { api } from '@/lib/api-client'
 
 import { prStateWireOfApi } from './pr-state-of-api'
 import { pullRequestKeyOf } from '@dltech/atlas-session-details'
-import { RECONNECT_CEILING_MS, reconnectDelayMs } from './reconnect'
 import { EPrStatesTeardown, type LiveStream, reportTeardown } from './pr-states-teardown-report'
-import {
-  countPrStatesModuleCopy,
-  type PrStatesConsumer,
-  type PrStatesSourceHandle,
-  prStatesRegistry,
-} from './pr-states-registry'
-
-export { resetPrStatesRegistryForTests } from './pr-states-registry'
-
-countPrStatesModuleCopy()
+import { RECONNECT_CEILING_MS, reconnectDelayMs } from './reconnect'
 
 export {
   EPrStatesTeardown,
@@ -38,26 +28,45 @@ export type ApiPrStatesSubscribe = (handlers: {
   onComplete: () => void
 }) => { unsubscribe: () => void }
 
-type Consumer = PrStatesConsumer
+type Consumer = {
+  onStates: (states: readonly PrStateWire[]) => void
+}
+
+type UnprovenEnding = { failures: number; at: number }
 
 export const PR_STATES_LINGER_MS = 5_000
 
 export const PR_STATES_SILENCE_MS = 75_000
 
-const retainedFailures = (subscribe: ApiPrStatesSubscribe): number => {
-  const held = prStatesRegistry().unprovenEndings.get(subscribe)
+type SourceKey = object
+
+const API_SOURCE_KEY: SourceKey = Object.freeze({ source: 'githubPrs.states' })
+
+type PrStatesSource = { add: (consumer: Consumer) => () => void }
+
+const sources = new WeakMap<SourceKey, PrStatesSource>()
+const unprovenEndings = new WeakMap<SourceKey, UnprovenEnding>()
+
+const retainedFailures = (key: SourceKey): number => {
+  const held = unprovenEndings.get(key)
   if (held === undefined) return 0
   return Date.now() - held.at < RECONNECT_CEILING_MS ? held.failures : 0
 }
 
-function createSource(subscribe: ApiPrStatesSubscribe): PrStatesSourceHandle {
+function createSource({
+  key,
+  subscribe,
+}: {
+  key: SourceKey
+  subscribe: ApiPrStatesSubscribe
+}): PrStatesSource {
   const byKey = new Map<string, PrStateWire>()
   const versions = new Map<string, number>()
   const consumers = new Set<Consumer>()
   let states: readonly PrStateWire[] = []
   let stopped = false
   let generation = 0
-  let failures = retainedFailures(subscribe)
+  let failures = retainedFailures(key)
   let proven = false
   let current: { unsubscribe: () => void } | undefined
   let live: LiveStream | undefined
@@ -67,13 +76,13 @@ function createSource(subscribe: ApiPrStatesSubscribe): PrStatesSourceHandle {
 
   const recordEnding = () => {
     failures += 1
-    prStatesRegistry().unprovenEndings.set(subscribe, { failures, at: Date.now() })
+    unprovenEndings.set(key, { failures, at: Date.now() })
   }
 
   const recordHealthy = () => {
     failures = 0
     proven = true
-    prStatesRegistry().unprovenEndings.delete(subscribe)
+    unprovenEndings.delete(key)
   }
 
   const close = () => {
@@ -158,11 +167,10 @@ function createSource(subscribe: ApiPrStatesSubscribe): PrStatesSourceHandle {
     stopped = true
     close()
     live = undefined
-    const { sources } = prStatesRegistry()
-    if (sources.get(subscribe) === source) sources.delete(subscribe)
+    if (sources.get(key) === source) sources.delete(key)
   }
 
-  const source: PrStatesSourceHandle = {
+  const source: PrStatesSource = {
     add: (consumer: Consumer): (() => void) => {
       consumers.add(consumer)
       if (states.length > 0) consumer.onStates(states)
@@ -181,14 +189,14 @@ function createSource(subscribe: ApiPrStatesSubscribe): PrStatesSourceHandle {
 }
 
 export function subscribeApiPrStates(args: {
-  subscribe: ApiPrStatesSubscribe
+  subscribe?: ApiPrStatesSubscribe | undefined
   onStates: Consumer['onStates']
 }): () => void {
-  const { sources } = prStatesRegistry()
-  let source = sources.get(args.subscribe)
+  const key = args.subscribe ?? API_SOURCE_KEY
+  let source = sources.get(key)
   if (source === undefined) {
-    source = createSource(args.subscribe)
-    sources.set(args.subscribe, source)
+    source = createSource({ key, subscribe: args.subscribe ?? subscribePrStatesFromApi })
+    sources.set(key, source)
   }
   return source.add({ onStates: args.onStates })
 }

@@ -4,5 +4,6 @@ export type TRoutineRowMenuProps = {
   enabled: boolean
   onRunNow: () => void
   onToggleEnabled: () => void
+  onDelete: () => void
   children: ReactElement
 }

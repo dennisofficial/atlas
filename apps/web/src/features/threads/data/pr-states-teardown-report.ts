@@ -1,7 +1,5 @@
 import { track } from '@/lib/analytics/analytics'
 
-import { prStatesRegistry, resetPrStatesRegistryForTests } from './pr-states-registry'
-
 export enum EPrStatesTeardown {
   Error = 'error',
   Complete = 'complete',
@@ -17,7 +15,19 @@ export const PR_STATES_TEARDOWN_WINDOW_MS = 60_000
 
 export type LiveStream = { openedAt: number; frames: number; reported: boolean }
 
-export const resetPrStatesTeardownReportsForTests = resetPrStatesRegistryForTests
+type TeardownCap = { windowStartedAt: number; sentInWindow: number; suppressed: number }
+
+const freshCap = (): TeardownCap => ({
+  windowStartedAt: Number.NEGATIVE_INFINITY,
+  sentInWindow: 0,
+  suppressed: 0,
+})
+
+let cap = freshCap()
+
+export const resetPrStatesTeardownReportsForTests = (): void => {
+  cap = freshCap()
+}
 
 export const reportTeardown = (args: {
   stream: LiveStream
@@ -26,8 +36,6 @@ export const reportTeardown = (args: {
 }): void => {
   if (args.stream.reported) return
   args.stream.reported = true
-  const registry = prStatesRegistry()
-  const cap = registry.cap
   const now = Date.now()
   if (now - cap.windowStartedAt >= PR_STATES_TEARDOWN_WINDOW_MS) {
     cap.windowStartedAt = now
@@ -45,7 +53,6 @@ export const reportTeardown = (args: {
     lifetime_ms: now - args.stream.openedAt,
     frames: args.stream.frames,
     proven: args.proven,
-    module_copies: registry.moduleCopies,
     ...(carried > 0 ? { suppressed: carried } : {}),
   })
 }

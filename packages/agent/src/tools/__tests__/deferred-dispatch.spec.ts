@@ -18,7 +18,6 @@ import { z } from 'zod'
 import { HookChain } from '../../hooks/registry'
 import { fakeToolRegistry } from '../../testing'
 import { HookedToolDispatcher, type DispatchArgs } from '../dispatch'
-import { filteredToolRegistry } from '../registry'
 
 class DeferredTool extends ToolDefinition {
   readonly description = 'search meetings'
@@ -128,13 +127,10 @@ describe('a direct call to a deferred tool', () => {
     })
   })
 
-  it('refuses a target the filtered registry denies', async () => {
+  it('refuses a target the registry does not hold', async () => {
     const target = new DeferredTool('mcp__meetings__search')
     const dispatcher = new HookedToolDispatcher({
-      registry: filteredToolRegistry({
-        registry: fakeToolRegistry([target]),
-        deny: [target.name],
-      }),
+      registry: fakeToolRegistry([]),
       hooks: new HookChain({}),
     })
 

@@ -1,3 +1,4 @@
+import { oneLine } from '@dltech/atlas-core'
 import { Parser } from 'htmlparser2'
 import TurndownService from 'turndown'
 
@@ -71,6 +72,6 @@ export function titleOf(html: string): string | undefined {
   parser.write(html)
   parser.end()
 
-  const trimmed = found?.replaceAll(/\s+/g, ' ').trim()
-  return trimmed === undefined || trimmed.length === 0 ? undefined : trimmed
+  const title = found === undefined ? '' : oneLine(found)
+  return title.length === 0 ? undefined : title
 }

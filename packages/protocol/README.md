@@ -203,8 +203,8 @@ that serves it advertises `EDaemonCapability.McpRequest`.
   `events` frame carries `cursor`, the stored `{seq, hash}` of its last event, and `head`, the stored
   position at the head of the thread. A client resumes from `cursor` or `head`, not from a hash of
   the frame.
-- `EStreamBrowser`: the browser family a session subscribe may declare (`EClientSurface` from core,
-  re-exported beside it), so the catch-up telemetry can split the web surface by browser.
+- `EStreamBrowser`: the browser family that a session subscribe can declare in `browser`. It is the
+  `@dltech/atlas-core` enum, re-exported.
 - `streamCacheStoreSchema`: the optional `cacheStore` of a session subscribe, the UUID of the
   client's local cache store. A value that is not UUID-shaped is dropped, not refused.
 

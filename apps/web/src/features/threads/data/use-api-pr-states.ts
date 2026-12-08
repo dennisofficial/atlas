@@ -4,19 +4,15 @@ import { useEffect, useState } from 'react'
 
 import type { PrStateWire } from '@dltech/atlas-wire/web'
 
-import {
-  subscribeApiPrStates,
-  subscribePrStatesFromApi,
-  type ApiPrStatesSubscribe,
-} from './api-pr-states-source'
+import { subscribeApiPrStates, type ApiPrStatesSubscribe } from './api-pr-states-source'
 
 const NONE: readonly PrStateWire[] = []
 
 export function useApiPrStates({
-  subscribe = subscribePrStatesFromApi,
+  subscribe,
   enabled = true,
 }: {
-  subscribe?: ApiPrStatesSubscribe
+  subscribe?: ApiPrStatesSubscribe | undefined
   enabled?: boolean
 } = {}): readonly PrStateWire[] {
   const [states, setStates] = useState<readonly PrStateWire[]>(NONE)

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'bun:test'
 import {
   EPromptStep,
   promptMarksOf,
-  promptPreviewOf,
   railFocusOf,
   railPlaceOf,
   railPositionsOf,
@@ -48,18 +47,14 @@ describe('prompt marks', () => {
     ])
   })
 
+  it('folds tabs, blank lines and runs of spaces in the preview and trims it', () => {
+    const [mark] = promptMarksOf([operator('a', '  first\n\n\tline   two  ')])
+
+    expect(mark?.preview).toBe('first line two')
+  })
+
   it('skips an operator message with no text', () => {
     expect(promptMarksOf([operator('a', '  \n ')])).toEqual([])
-  })
-})
-
-describe('prompt preview', () => {
-  it('collapses a multi-line message onto one trimmed line', () => {
-    expect(promptPreviewOf('  first\n\n\tline   two  ')).toBe('first line two')
-  })
-
-  it('is empty for a message that holds only whitespace', () => {
-    expect(promptPreviewOf(' \n\t ')).toBe('')
   })
 })
 

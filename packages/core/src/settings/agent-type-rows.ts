@@ -10,7 +10,7 @@ import {
   type ToggleDefinition,
 } from './definition'
 import { EFFORT_OPTIONS_WITH_INHERIT, INHERIT_EFFORT, withInherit } from './effort-rows'
-import { ESettingId } from './registry'
+import { ESettingId } from './setting-id'
 import { textValueOf, type SettingsResolution } from './resolve'
 import { ESettingKind, type SettingOption } from './value'
 
