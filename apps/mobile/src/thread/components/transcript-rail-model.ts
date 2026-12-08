@@ -1,10 +1,6 @@
-import type { PromptMark, RecordEvent } from '@dltech/atlas-core'
+import { oneLine, type PromptMark, type RecordEvent } from '@dltech/atlas-core'
 import { type RailPromptMark, railPromptMarksOf } from '@dltech/atlas-client/stream'
-import {
-  promptPreviewOf,
-  railFocusOf as railFocusAround,
-  railPositionsOf,
-} from '@dltech/atlas-client/transcript'
+import { railFocusOf as railFocusAround, railPositionsOf } from '@dltech/atlas-client/transcript'
 
 import { EMessageAuthor, ERowKind, type ThreadRow } from '../row-types'
 
@@ -40,7 +36,7 @@ const ROW_MARK_SEQ = 0
 
 const rowMarkOf = (row: ThreadRow): RailPromptMark | undefined => {
   if (row.kind !== ERowKind.Message || row.author !== EMessageAuthor.You) return undefined
-  const preview = promptPreviewOf(row.text)
+  const preview = oneLine(row.text)
   if (preview === '') return undefined
   return { key: row.id, seq: ROW_MARK_SEQ, preview, text: row.text.trim(), loaded: true }
 }
