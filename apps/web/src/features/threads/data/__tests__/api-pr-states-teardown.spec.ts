@@ -12,6 +12,7 @@ import {
   EPrStatesTeardown,
   PR_STATES_LINGER_MS,
   PR_STATES_STREAM_ENDED_EVENT,
+  resetPrStatesTeardownReportsForTests,
   subscribeApiPrStates,
 } from '../api-pr-states-source'
 import { prStateFrameOf, prStatesSourceRig } from './api-pr-states.fixture'
@@ -42,6 +43,7 @@ describe('subscribeApiPrStates teardown report', () => {
   beforeEach(() => {
     const rig = capturing()
     captured = rig.captured
+    resetPrStatesTeardownReportsForTests()
     initAnalytics({ enabled: true, client: rig.client })
     jest.useFakeTimers()
   })
@@ -67,6 +69,7 @@ describe('subscribeApiPrStates teardown report', () => {
         lifetime_ms: expect.any(Number),
         frames: 2,
         proven: false,
+        module_copies: expect.any(Number),
       },
     ])
   })
@@ -96,6 +99,7 @@ describe('subscribeApiPrStates teardown report', () => {
         lifetime_ms: expect.any(Number),
         frames: 0,
         proven: false,
+        module_copies: expect.any(Number),
       },
     ])
   })
