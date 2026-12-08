@@ -25,6 +25,11 @@ Every release uploads itself: `.github/workflows/ci.yml` (binaries and Mac app),
 `scripts/mirror-release.ts`, which uploads the GitHub release's assets, moves `index.json`, and
 verifies each asset answers at the mirror URL with the same bytes.
 
+The bucket keeps only the newest 10 `tui-v*` releases (`scripts/release-retention.ts`). Each run
+with `--latest` deletes the older ones once the new release verifies; an older tag still downloads,
+through the GitHub fallback above. `bun scripts/release-retention.ts` under the same `dotenvx run`
+applies the rule by hand.
+
 ## Deploy
 
 `scripts/install-worker/deploy.ts` uploads `worker.js` over the API with the R2 binding, reads its
