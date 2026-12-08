@@ -336,7 +336,6 @@ describe('analytics append hook', () => {
         project_id: PROJECT,
         scope: EOomScope.Pod,
         processes: 3,
-        command_limit_bytes: 4 * 1024 ** 3,
         pod_bytes: 16 * 1024 ** 3,
       },
     })

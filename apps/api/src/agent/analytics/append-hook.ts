@@ -105,7 +105,6 @@ const mappedOf = (event: RecordEvent): Mapped | undefined => {
         properties: {
           scope: event.scope,
           processes: event.processes,
-          command_limit_bytes: event.memory.commandLimitBytes,
           pod_bytes: event.memory.podBytes,
           ...(event.command === undefined ? {} : { program: programNameOf(event.command) }),
         },

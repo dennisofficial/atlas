@@ -1,9 +1,13 @@
+import { RawErrorSampler } from './raw-error-sampler'
 import type { TunnelAnswer } from './tunnel-wait'
+
+const defaultRawErrorSampler = new RawErrorSampler()
 
 export type PreviewAnalytics = {
   key: string
   waitUntil: (promise: Promise<unknown>) => void
   capture?: (url: string, init: RequestInit) => Promise<Response>
+  rawErrors?: RawErrorSampler
 }
 
 export enum ETunnelHoldOutcome {
@@ -26,6 +30,11 @@ export function trackTunnelHold(args: {
     : args.document
       ? ETunnelHoldOutcome.StartingPage
       : ETunnelHoldOutcome.RawError
+  const admitted =
+    outcome === ETunnelHoldOutcome.RawError
+      ? (analytics.rawErrors ?? defaultRawErrorSampler).admit(args.hostname)
+      : { suppressed: 0 }
+  if (admitted === undefined) return
   const send = async () => {
     const response = await (analytics.capture ?? fetch)('https://us.i.posthog.com/i/v0/e/', {
       method: 'POST',
@@ -41,6 +50,7 @@ export function trackTunnelHold(args: {
           outcome,
           method: args.request.method,
           document: args.document,
+          ...(admitted.suppressed > 0 ? { suppressed: admitted.suppressed } : {}),
           $process_person_profile: false,
         },
       }),
