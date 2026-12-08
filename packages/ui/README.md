@@ -33,7 +33,7 @@ The package ships TypeScript source with no build step.
 | `@dltech/atlas-ui/ai/*`              | An AI pattern, such as `ai/message` or `ai/tool`.                                                        |
 | `@dltech/atlas-ui/lib/*`             | `lib/utils` (`cn`), `lib/language-of-path`, `lib/shiki-languages`, `lib/mermaid-parse`.                  |
 |                                      | `lib/popup-motion`, `lib/chrome-overrides`, `lib/highlight-tokens`, `lib/diff-sides`.                    |
-|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`.                                                              |
+|                                      | `lib/mermaid-charts`, `lib/mermaid-scheme`, `lib/shiki-core`.                                            |
 | `@dltech/atlas-ui/lib/highlighter`   | The lazy shiki highlighter.                                                                              |
 | `@dltech/atlas-ui/hooks/*`           | `hooks/use-highlighted-code`, `hooks/use-mobile`, `hooks/use-color-scheme`.                              |
 | `@dltech/atlas-ui/fixtures/*`        | Development data, such as `fixtures/settings-agent`.                                                     |

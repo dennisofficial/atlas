@@ -76,6 +76,8 @@
 - `packages/ui`: image zoom "100% to 800%" is `MIN_SCALE = 1`, `MAX_SCALE = 8` (`src/ai/image-zoom-model.ts:13-14`).
 - `packages/session-details`: the `failed` rule for a sleeping or stopped pod with a reason lives in core (`packages/core/src/pod/pod-power.ts:40-50`).
 - `packages/session-details`: `CHECKS_INCOMPLETE`, `PULL_REQUEST_STATE_UNKNOWN`, `CheckCountPart`, `PullRequestStatus` have no outside consumer; they stay unlisted.
+- `packages/ui`: `lib/markdown-fences` has no consumer outside the package; it stays unlisted.
+- `packages/pods`: `retireAgent37Instance`, `Agent37StillAttributedError`, `agent37RetiredNameOf`, `AGENT37_RETIRED_POD_SESSION_KEY` have no outside consumer; they stay unlisted.
 
 ## Runs
 
@@ -158,3 +160,9 @@
 - Wrong claims: memory `memoryIndexHook` not exported, github `prStreamFrames` merged with mailbox steps, session-details `sandbox` optional.
 - Removed bloat: api-router web-internal skills client and history, github filter history, session-details reason line.
 - Possible bugs: `ApiCredentials` and `SessionStreamOlderPage` still not exported from api-router.
+
+### 2026-12-08
+
+- Window: 26 h. 20 changed READMEs (`plugins/quality` deleted). Rotation: `packages/syntax` (no drift), `packages/ui`.
+- Corrected 3 READMEs: agent after-tool capture removed with the quality plugin, protocol `EStreamBrowser` source and reason clause, ui `lib/shiki-core` entry point.
+- No possible bugs found.

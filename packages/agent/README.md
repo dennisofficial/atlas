@@ -7,7 +7,7 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 
 - The turn runner: `say`, `runTurn` and `resume`, and the outcome of each.
 - The step loop: the model step, the chunk stream, the loop guard, the retry and the recovery.
-- Tool dispatch and the tool registry, including the capture that an after-tool hook asks for.
+- Tool dispatch and the tool registry.
 - The hook chain: the order of hooks and the budget of each hook call.
 - Intake: how a pending input becomes part of the next step.
 - The trace of a turn: the root span, and one span for each collaborator that the loop calls.
