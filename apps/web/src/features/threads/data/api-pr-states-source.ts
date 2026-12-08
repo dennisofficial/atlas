@@ -50,23 +50,27 @@ const reportTeardown = (args: {
     proven: args.proven,
   })
 
-const sources = new WeakMap<ApiPrStatesSubscribe, ReturnType<typeof createSource>>()
-const unprovenEndings = new WeakMap<ApiPrStatesSubscribe, UnprovenEnding>()
+type SourceKey = object
 
-const retainedFailures = (subscribe: ApiPrStatesSubscribe): number => {
-  const held = unprovenEndings.get(subscribe)
+const API_SOURCE_KEY: SourceKey = Object.freeze({ source: 'githubPrs.states' })
+
+const sources = new WeakMap<SourceKey, ReturnType<typeof createSource>>()
+const unprovenEndings = new WeakMap<SourceKey, UnprovenEnding>()
+
+const retainedFailures = (key: SourceKey): number => {
+  const held = unprovenEndings.get(key)
   if (held === undefined) return 0
   return Date.now() - held.at < RECONNECT_CEILING_MS ? held.failures : 0
 }
 
-function createSource(subscribe: ApiPrStatesSubscribe) {
+function createSource({ key, subscribe }: { key: SourceKey; subscribe: ApiPrStatesSubscribe }) {
   const byKey = new Map<string, PrStateWire>()
   const versions = new Map<string, number>()
   const consumers = new Set<Consumer>()
   let states: readonly PrStateWire[] = []
   let stopped = false
   let generation = 0
-  let failures = retainedFailures(subscribe)
+  let failures = retainedFailures(key)
   let proven = false
   let current: { unsubscribe: () => void } | undefined
   let live: LiveStream | undefined
@@ -75,13 +79,13 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
 
   const recordEnding = () => {
     failures += 1
-    unprovenEndings.set(subscribe, { failures, at: Date.now() })
+    unprovenEndings.set(key, { failures, at: Date.now() })
   }
 
   const recordHealthy = () => {
     failures = 0
     proven = true
-    unprovenEndings.delete(subscribe)
+    unprovenEndings.delete(key)
   }
 
   const close = () => {
@@ -155,7 +159,7 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
       reportTeardown({ stream: live, reason: EPrStatesTeardown.Unsubscribe, proven })
     stopped = true
     close()
-    sources.delete(subscribe)
+    sources.delete(key)
   }
 
   return {
@@ -175,13 +179,14 @@ function createSource(subscribe: ApiPrStatesSubscribe) {
 }
 
 export function subscribeApiPrStates(args: {
-  subscribe: ApiPrStatesSubscribe
+  subscribe?: ApiPrStatesSubscribe | undefined
   onStates: Consumer['onStates']
 }): () => void {
-  let source = sources.get(args.subscribe)
+  const key = args.subscribe ?? API_SOURCE_KEY
+  let source = sources.get(key)
   if (source === undefined) {
-    source = createSource(args.subscribe)
-    sources.set(args.subscribe, source)
+    source = createSource({ key, subscribe: args.subscribe ?? subscribePrStatesFromApi })
+    sources.set(key, source)
   }
   return source.add({ onStates: args.onStates })
 }
