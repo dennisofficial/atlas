@@ -3,7 +3,7 @@ import { ATLAS_SETTINGS, ESettingId, isChatModelSetting } from '../registry'
 import { ESettingPage } from '../definition'
 import { ESettingKind } from '../value'
 
-const ROWLESS_IDS: readonly string[] = [
+const ROWLESS_IDS = [
   ESettingId.SandboxImage,
   ESettingId.SandboxVcpus,
   ESettingId.SandboxMemoryGb,
