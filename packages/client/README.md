@@ -285,10 +285,11 @@ The headless client library that web, the TUI and the mobile app share.
 
 ### Order projects and count their unread sessions
 
-- `unreadCountsByProject({ sessions, isUnread })`: a `Map` from project id, or `null` for no
-  project, to the number of rows that `isUnread` accepts. A nested teammate counts under the
-  project of its root spawner, the same nesting as `nestPeers`. Each surface passes its own
-  predicate, so the web can skip the active row.
+- `unreadCountsByProject({ sessions, isUnread, isWaitingForOperator })`: a `Map` from project id,
+  or `null` for no project, to the number of rows that `isUnread` accepts. An archived row never
+  counts. A nested teammate counts only while `isWaitingForOperator` accepts it, and then under
+  the project of its root spawner, the same nesting as `nestPeers`. Each surface passes its own
+  predicates, so the web can skip the active row.
 - `moveProjectId({ ids, projectId, beforeProjectId })`: the order after `projects.move`, for an
   optimistic update. `@dltech/atlas-core` owns it, and `/stream` re-exports it.
 

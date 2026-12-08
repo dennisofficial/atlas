@@ -1,5 +1,5 @@
 import {
-  type ESessionDisplay,
+  ESessionDisplay,
   EPeerBucket,
   isSessionUnreadOf,
   nestPeers,
@@ -110,12 +110,18 @@ export const sessionWorkOf = (
   return { kind: EWorkKind.Branch, branch: summary.primaryBranch ?? null }
 }
 
+const summaryDisplayOf = (summary: SessionSummary) =>
+  sessionDisplayOf({ state: summary.status?.state, power: summary.power })
+
 const isSummaryUnread = (summary: SessionSummary): boolean =>
   isSessionUnreadOf({
-    display: sessionDisplayOf({ state: summary.status?.state, power: summary.power }),
+    display: summaryDisplayOf(summary),
     lastAssistantSeq: summary.lastAssistantSeq ?? 0,
     readSeq: summary.readSeq ?? null,
   })
+
+const isSummaryWaiting = (summary: SessionSummary): boolean =>
+  summaryDisplayOf(summary) === ESessionDisplay.WaitingForYou
 
 const treeRowsOf = (node: PeerTreeNode<SessionSummary>): SessionSummary[] => {
   const { children, ...summary } = node
@@ -130,6 +136,7 @@ export const activeUnreadCountsOf = (
       .filter((root) => peerBucketOf({ row: root }) === EPeerBucket.Active)
       .flatMap(treeRowsOf),
     isUnread: isSummaryUnread,
+    isWaitingForOperator: isSummaryWaiting,
   })
 
 const entryOf = ({

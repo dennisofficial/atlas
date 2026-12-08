@@ -125,11 +125,36 @@ describe('inAppDueOf', () => {
         lastTurn: { at: AT, notify: { pending: [EPendingWork.Shell], operatorTurn: false } },
       }),
     ).toEqual({ show: false })
+    expect(
+      due({
+        nested: true,
+        moment: ENotifyMoment.TurnFailed,
+        lastTurn: { at: AT, notify: { pending: [], operatorTurn: false } },
+      }),
+    ).toEqual({ show: false })
+    expect(due({ nested: true, lastTurn: null })).toEqual({ show: false })
+  })
+
+  it('shows a nested session that waits for the operator', () => {
+    expect(
+      due({
+        nested: true,
+        moment: ENotifyMoment.WaitingForYou,
+        lastTurn: { at: AT, notify: { pending: [], operatorTurn: false } },
+      }),
+    ).toEqual({ show: true })
   })
 
   it('shows a nested turn the operator caused', () => {
     expect(
       due({ nested: true, lastTurn: { at: AT, notify: { pending: [], operatorTurn: true } } }),
+    ).toEqual({ show: true })
+    expect(
+      due({
+        nested: true,
+        moment: ENotifyMoment.TurnFailed,
+        lastTurn: { at: AT, notify: { pending: [], operatorTurn: true } },
+      }),
     ).toEqual({ show: true })
   })
 

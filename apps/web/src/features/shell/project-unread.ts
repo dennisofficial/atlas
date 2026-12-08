@@ -1,6 +1,6 @@
 import { unreadCountsByProject, type ProjectUnreadRow } from '@dltech/atlas-client/stream'
 
-import { isSessionUnread, type RowView } from './row-status'
+import { isSessionUnread, isSessionWaiting, type RowView } from './row-status'
 import type { ProjectThreads, ShellSessionNode } from './thread-partition'
 
 type UnreadRow = ProjectUnreadRow & { view: RowView | undefined }
@@ -33,5 +33,6 @@ export function unreadByProjectOf(args: {
     isUnread: (row) =>
       row.view !== undefined &&
       isSessionUnread({ view: row.view, active: row.sessionId === args.activeThreadId }),
+    isWaitingForOperator: (row) => row.view !== undefined && isSessionWaiting(row.view),
   })
 }

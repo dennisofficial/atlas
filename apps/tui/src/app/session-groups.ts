@@ -1,4 +1,5 @@
 import {
+  ESessionDisplay,
   isSessionUnreadOf,
   sessionDisplayOf,
   unreadCountsByProject,
@@ -22,16 +23,21 @@ export type SessionListing = {
   projectOf: ReadonlyMap<string, string | null>
 }
 
+const rowDisplayOf = (row: StreamSessionRow) =>
+  sessionDisplayOf({
+    state: row.status?.state,
+    power: row.power === undefined ? undefined : { phase: row.power.phase },
+  })
+
 const isRowUnread = (row: StreamSessionRow): boolean =>
-  row.archivedAt === null &&
   isSessionUnreadOf({
-    display: sessionDisplayOf({
-      state: row.status?.state,
-      power: row.power === undefined ? undefined : { phase: row.power.phase },
-    }),
+    display: rowDisplayOf(row),
     lastAssistantSeq: row.lastAssistantSeq ?? 0,
     readSeq: row.readSeq ?? null,
   })
+
+const isRowWaiting = (row: StreamSessionRow): boolean =>
+  rowDisplayOf(row) === ESessionDisplay.WaitingForYou
 
 const bucketsOf = (args: {
   rows: readonly ThreadRow[]
@@ -67,7 +73,11 @@ export const sessionListingOf = (args: {
     ...row,
     projectId: row.projectId !== null && known.has(row.projectId) ? row.projectId : null,
   }))
-  const unread = unreadCountsByProject({ sessions: placed, isUnread: isRowUnread })
+  const unread = unreadCountsByProject({
+    sessions: placed,
+    isUnread: isRowUnread,
+    isWaitingForOperator: isRowWaiting,
+  })
   const projectOf = new Map(placed.map((row) => [row.sessionId, row.projectId]))
   const buckets = bucketsOf({ rows: flatRows, projectOf })
 
