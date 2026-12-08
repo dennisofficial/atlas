@@ -13,7 +13,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 
 import { EResourceState } from '../settings/api-resource-state'
 import { NoteRow } from '../settings/note-row'
-import { ActionRow, NavRow, Section } from '../settings/settings-parts'
+import { ActionRow, EActionTone, NavRow, Section } from '../settings/settings-parts'
 import { FactRow } from './fact-row'
 import { RoutineRunItem } from './routine-run-item'
 import { RoutineStateBadge } from './routine-state-badge'
@@ -70,17 +70,27 @@ export const RoutineCurrentRunSection = ({
 export const RoutineActionsSection = ({
   enabled,
   running,
+  deleting,
   onRunNow,
   onToggleEnabled,
+  onDelete,
 }: {
   enabled: boolean
   running: boolean
+  deleting: boolean
   onRunNow: () => void
   onToggleEnabled: () => void
+  onDelete: () => void
 }) => (
   <Section title="Actions" description={RUN_NOW_NOTE}>
     <ActionRow label="Run now" loading={running} onPress={onRunNow} />
     <ActionRow label={enabled ? 'Pause' : 'Resume'} onPress={onToggleEnabled} />
+    <ActionRow
+      label="Delete routine"
+      tone={EActionTone.Destructive}
+      loading={deleting}
+      onPress={onDelete}
+    />
   </Section>
 )
 

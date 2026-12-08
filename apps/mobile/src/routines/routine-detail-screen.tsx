@@ -15,6 +15,7 @@ import { useContentWidth } from '../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../navigation/header-options'
 import { StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
+import { confirmDeleteRoutine } from './confirm-delete-routine'
 import {
   RoutineActionsSection,
   RoutineCurrentRunSection,
@@ -41,6 +42,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
   })
   const { refreshing, handleRefresh } = usePullRefresh({ state, reload })
   const [starting, setStarting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const now = Date.now()
 
   useReloadOnFocus(reload)
@@ -69,6 +71,23 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
       const verb = routine.enabled ? 'pause' : 'resume'
       alertFailure({ title: `Could not ${verb} ${routine.name}`, error })
     }
+  }
+
+  const deleteRoutine = async () => {
+    if (client === null || routine === null) return
+    setDeleting(true)
+    try {
+      await client.remove({ routineId })
+      router.back()
+    } catch (error) {
+      alertFailure({ title: `Could not delete ${routine.name}`, error })
+      setDeleting(false)
+    }
+  }
+
+  const handleDelete = () => {
+    if (routine === null) return
+    confirmDeleteRoutine({ name: routine.name, onConfirm: () => void deleteRoutine() })
   }
 
   const renderDetail = () => {
@@ -100,8 +119,10 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
         <RoutineActionsSection
           enabled={routine.enabled}
           running={starting}
+          deleting={deleting}
           onRunNow={() => void handleRunNow()}
           onToggleEnabled={() => void handleToggleEnabled()}
+          onDelete={handleDelete}
         />
         <RoutineRunsSection
           runs={runs}
