@@ -1,5 +1,6 @@
 import {
   deriveStatus,
+  type ENotifyMoment,
   notifyDecisionOf,
   type TurnNotifyFacts,
   notifyMomentOf,
@@ -10,6 +11,7 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import type { HeldSessionDeps } from './held-session-deps'
 import type { TurnLog } from './held-turns'
+import { relayTeammateFailureOf } from './teammate-failure-relay'
 import type { TurnEnding } from './turn-boundary'
 
 export { turnNotifyFactsOfState, type TurnNotifyFacts } from '@dltech/atlas-core'
@@ -34,6 +36,16 @@ const statusOf = (args: { deps: HeldSessionDeps; record: TurnLog }): ESessionSta
 const turnEndedAtOf = (args: { record: TurnLog; ending: TurnEnding | null }): string | undefined =>
   args.ending === null ? undefined : args.record.eventCache().hostState().turn.lastAt
 
+export const turnMomentOf = (args: {
+  deps: HeldSessionDeps
+  record: TurnLog
+  ending: TurnEnding | null
+}): ENotifyMoment | null =>
+  notifyMomentOf({
+    ending: args.ending,
+    status: statusOf({ deps: args.deps, record: args.record }),
+  })
+
 export const notifyTurnOf = (args: {
   deps: HeldSessionDeps
   record: TurnLog
@@ -42,10 +54,7 @@ export const notifyTurnOf = (args: {
 }): void => {
   const notify = args.deps.notify
   if (notify === undefined) return
-  const moment = notifyMomentOf({
-    ending: args.ending,
-    status: statusOf({ deps: args.deps, record: args.record }),
-  })
+  const moment = turnMomentOf(args)
   if (moment === null) return
   const decision = notifyDecisionOf({
     moment,
@@ -66,5 +75,20 @@ export const notifyTurnOf = (args: {
       message: `notifying about the turn on ${args.deps.sessionId} failed`,
       ...logFieldsOf({ error }),
     })
+  })
+}
+
+export const announceTurnEndOf = (args: {
+  deps: HeldSessionDeps
+  record: TurnLog
+  ending: TurnEnding
+  turnId: string
+  facts: TurnNotifyFacts
+}): void => {
+  notifyTurnOf(args)
+  relayTeammateFailureOf({
+    ...args,
+    operatorTurn: args.facts.operatorTurn,
+    momentOf: () => turnMomentOf(args),
   })
 }

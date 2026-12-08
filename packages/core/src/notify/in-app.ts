@@ -22,10 +22,11 @@ export const inAppDueOf = (args: {
   lastTurn: InAppEnding | null
   nested: boolean
 }): InAppDue => {
-  if (args.moment !== ENotifyMoment.TurnFinished) return { show: true }
+  if (args.moment === ENotifyMoment.WaitingForYou) return { show: true }
   const notify = args.lastTurn?.notify ?? null
+  if (args.nested && notify?.operatorTurn !== true) return { show: false }
+  if (args.moment !== ENotifyMoment.TurnFinished) return { show: true }
   if (notify === null) return { show: true }
-  if (args.nested && !notify.operatorTurn) return { show: false }
   const decision = notifyDecisionOfKinds({
     moment: args.moment,
     pending: notify.pending,

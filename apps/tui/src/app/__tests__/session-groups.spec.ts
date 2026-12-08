@@ -11,6 +11,7 @@ const rowOf = (args: {
   updatedAt: string
   spawnedBy?: string
   unread?: boolean
+  waiting?: boolean
 }): StreamSessionRow => ({
   sessionId: args.sessionId,
   projectId: args.projectId,
@@ -21,7 +22,9 @@ const rowOf = (args: {
   updatedAt: args.updatedAt,
   archivedAt: null,
   model: { ref: 'claude-sonnet-4-5', effort: 'high', fast: false },
-  status: { state: ESessionStatus.Idle },
+  status: {
+    state: args.waiting === true ? ESessionStatus.WaitingForOperator : ESessionStatus.Idle,
+  },
   lastAssistantSeq: 5,
   readSeq: args.unread === true ? 1 : 5,
   ...(args.spawnedBy === undefined ? {} : { spawnedBy: args.spawnedBy }),
@@ -49,6 +52,7 @@ const ROWS = [
     updatedAt: '2026-11-04T00:00:00.000Z',
     spawnedBy: 'b-one',
     unread: true,
+    waiting: true,
   }),
 ]
 
@@ -67,7 +71,7 @@ describe('sessionListingOf', () => {
     expect(listing.shownProjectIds).toEqual(['beta', 'alpha'])
   })
 
-  test('drops empty projects and counts rows and unread sessions, children included', () => {
+  test('drops empty projects and counts rows and unread sessions, waiting children included', () => {
     const listing = sessionListingOf({ rows: ROWS, projects: PROJECTS, now: NOW })
 
     expect(listing.groups?.map((group) => [group.key, group.rowCount, group.unreadCount])).toEqual([
@@ -75,6 +79,22 @@ describe('sessionListingOf', () => {
       ['beta', 1, 1],
       ['alpha', 2, 1],
     ])
+  })
+
+  test('leaves out an unread child that does not wait for the operator', () => {
+    const rows = [
+      rowOf({ sessionId: 'root', projectId: 'beta', updatedAt: '2026-11-02T00:00:00.000Z' }),
+      rowOf({
+        sessionId: 'child',
+        projectId: 'beta',
+        updatedAt: '2026-11-04T00:00:00.000Z',
+        spawnedBy: 'root',
+        unread: true,
+      }),
+    ]
+    const listing = sessionListingOf({ rows, projects: PROJECTS, now: NOW })
+
+    expect(listing.groups?.map((group) => [group.key, group.unreadCount])).toEqual([['beta', 0]])
   })
 
   test('files a session of an unknown project under no project', () => {

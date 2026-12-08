@@ -208,9 +208,17 @@ describe('notifyPlanOf nested sessions', () => {
     )
   })
 
-  it('pushes a nested failed turn without an operator turn', () => {
+  it('stays silent for a nested failed turn the operator did not start', () => {
     const plan = notifyPlanOf({
       facts: facts({ nested: true, operatorTurn: false, moment: ENotifyMoment.TurnFailed }),
+    })
+
+    expect(plan).toEqual({ mode: ENotifyMode.Silent, reason: ENotifySkip.NestedAgentTurn })
+  })
+
+  it('pushes a nested failed turn the operator started', () => {
+    const plan = notifyPlanOf({
+      facts: facts({ nested: true, operatorTurn: true, moment: ENotifyMoment.TurnFailed }),
     })
 
     expect(plan.mode).toBe(ENotifyMode.Push)

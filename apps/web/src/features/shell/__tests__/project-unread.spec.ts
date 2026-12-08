@@ -12,6 +12,7 @@ const summaryOf = (args: {
   projectId: string | null
   unread: boolean
   spawnedBy?: string
+  waiting?: boolean
 }): SessionSummary => ({
   sessionId: args.id,
   projectId: args.projectId,
@@ -22,7 +23,9 @@ const summaryOf = (args: {
   createdAt: agoIso(5),
   updatedAt: agoIso(2),
   archivedAt: null,
-  status: { state: ESessionStatus.Idle },
+  status: {
+    state: args.waiting === true ? ESessionStatus.WaitingForOperator : ESessionStatus.Idle,
+  },
   lastAssistantSeq: 4,
   readSeq: args.unread ? 2 : 4,
   ...(args.spawnedBy === undefined ? {} : { spawnedBy: args.spawnedBy }),
@@ -34,13 +37,20 @@ const groupOf = (args: { summaries: SessionSummary[] }) => ({
 })
 
 describe('unreadByProjectOf', () => {
-  it('counts unread sessions per project, children included', () => {
+  it('counts unread sessions per project, and a teammate only while it waits', () => {
     const counts = unreadByProjectOf({
       groups: [
         groupOf({
           summaries: [
             summaryOf({ id: 'root', projectId: 'p1', unread: true }),
             summaryOf({ id: 'child', projectId: 'p1', unread: true, spawnedBy: 'root' }),
+            summaryOf({
+              id: 'asks',
+              projectId: 'p1',
+              unread: true,
+              spawnedBy: 'root',
+              waiting: true,
+            }),
             summaryOf({ id: 'read', projectId: 'p1', unread: false }),
           ],
         }),

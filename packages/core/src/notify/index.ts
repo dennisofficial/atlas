@@ -1,5 +1,6 @@
 export * from './surface'
 export * from './moment'
+export * from './teammate-failure'
 export * from './model'
 export * from './copy'
 export * from './presence'

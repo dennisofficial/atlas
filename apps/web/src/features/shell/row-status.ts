@@ -36,6 +36,9 @@ export const statusIconOf = (view: RowView | undefined): EThreadStatus | undefin
   return display === undefined ? undefined : ICON[display]
 }
 
+export const isSessionWaiting = (view: RowView): boolean =>
+  displayOf(view) === ESessionDisplay.WaitingForYou
+
 export const isSessionUnread = (args: { view: RowView; active: boolean }): boolean => {
   if (args.active) return false
   return isSessionUnreadOf({

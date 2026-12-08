@@ -25,7 +25,7 @@ describe('session unread', () => {
     expect(entries.find((entry) => entry.id === 'working')?.unread).toBe(false)
   })
 
-  it('counts unread sessions per project, children under their root, archived roots left out', () => {
+  it('counts unread sessions per project, waiting children under their root, archived left out', () => {
     const partition = partitionSessions({
       projects,
       sessions: [
@@ -33,6 +33,13 @@ describe('session unread', () => {
         summaryOf({
           sessionId: 'child',
           projectId: 'neo',
+          spawnedBy: 'root',
+          lastAssistantSeq: 3,
+          readSeq: 1,
+          status: { state: CoreStatus.WaitingForOperator },
+        }),
+        summaryOf({
+          sessionId: 'busy-mate',
           spawnedBy: 'root',
           lastAssistantSeq: 3,
           readSeq: 1,
@@ -54,7 +61,7 @@ describe('session unread', () => {
     expect(unreadOf('RCP')).toBe(0)
   })
 
-  it('counts an archived unread teammate nested under an active root', () => {
+  it('leaves out an archived unread teammate nested under an active root', () => {
     const partition = partitionSessions({
       projects,
       sessions: [
@@ -66,9 +73,10 @@ describe('session unread', () => {
           lastAssistantSeq: 3,
           readSeq: 1,
           archivedAt: hoursAgo(1),
+          status: { state: CoreStatus.WaitingForOperator },
         }),
       ],
     })
-    expect(partition.groups.find((group) => group.name === 'atlas')?.unread).toBe(1)
+    expect(partition.groups.find((group) => group.name === 'atlas')?.unread).toBe(0)
   })
 })

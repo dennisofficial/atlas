@@ -47,7 +47,7 @@ const alreadyRead = (facts: NotifyFacts): boolean =>
   facts.readSeq !== null && facts.readSeq >= facts.seq
 
 const nestedAgentTurn = (facts: NotifyFacts): boolean =>
-  facts.nested && facts.moment === ENotifyMoment.TurnFinished && !facts.operatorTurn
+  facts.nested && facts.moment !== ENotifyMoment.WaitingForYou && !facts.operatorTurn
 
 const notificationOf = (facts: NotifyFacts): AtlasNotification => ({
   sessionId: facts.sessionId,
