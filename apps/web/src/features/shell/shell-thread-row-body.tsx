@@ -17,7 +17,7 @@ import { useThreadActions } from './thread-actions-context'
 import { ThreadHoverCard } from './thread-hover-card'
 import { latestThreadPullRequestOf, threadPullRequestsOf } from './thread-pull-requests'
 import { PullRequestMergeMarker } from '@/features/threads/pull-request-merge-marker'
-import { CompactWorkIcon, ThreadWorkSummary } from './thread-pr-presentation'
+import { CompactWorkIcon, showsLiveChecks, ThreadWorkSummary } from './thread-pr-presentation'
 import { EThreadStatus, isUnread, isWorking, threadStatusOf } from './thread-status'
 import { sessionHref } from './session-rows'
 import { isSessionUnread, statusIconOf, type RowView } from './row-status'
@@ -62,6 +62,7 @@ export function ThreadRowBody({
   const branch = view === undefined ? currentBranchOf(thread) : view.branch
   const working = view === undefined ? isWorking(thread) : statusIcon === EThreadStatus.Running
   const latest = latestThreadPullRequestOf(entries)
+  const liveChecks = latest !== undefined && showsLiveChecks(latest)
   const pinned = thread.pinnedAt !== null && thread.pinnedAt !== undefined
   const archived = thread.archivedAt !== null && thread.archivedAt !== undefined
   const unread =
@@ -171,7 +172,11 @@ export function ThreadRowBody({
         {!compact ? (
           <span
             data-thread-line="secondary"
-            className="col-span-2 mt-1 flex min-w-0 items-center gap-1.5 px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden"
+            data-drops-overflow={liveChecks || undefined}
+            className={cn(
+              'col-span-2 mt-1 flex min-w-0 items-center gap-1.5 px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden',
+              liveChecks && 'h-4 flex-wrap overflow-hidden',
+            )}
           >
             {view !== undefined && branch === undefined && latest === undefined ? null : (
               <ThreadWorkSummary entries={entries} branch={branch} />

@@ -68,6 +68,9 @@ export function PullRequestIcon({ entry }: { entry: PullRequestEntry }) {
   )
 }
 
+export const showsLiveChecks = (entry: PullRequestEntry): boolean =>
+  !pullRequestDisplayOf(pullRequestFactsOf(entry)).settled
+
 export function PullRequestChecks({
   entry,
   detailed = false,
@@ -76,7 +79,7 @@ export function PullRequestChecks({
   detailed?: boolean
 }) {
   const display = pullRequestDisplayOf(pullRequestFactsOf(entry))
-  if (!detailed && display.settled) return null
+  if (!detailed && !showsLiveChecks(entry)) return null
   if (!detailed) {
     if (isChecksTally(display.checks)) return <ChecksTally checks={display.checks} />
     return (
