@@ -109,3 +109,71 @@ describe('spawn classifier', () => {
     expect(classify([['bun', 'test'], { cwd: repoRoot }]).uncacheable).toBe(true)
   })
 })
+
+const NICE_STEP =
+  'if command -v nice >/dev/null 2>&1; then d=$((10 - $(nice 2>/dev/null || echo 0))); [ "$d" -gt 0 ] && exec nice -n "$d" "$@"; fi'
+const OOM_STEP = '{ echo 800 > /proc/self/oom_score_adj; } 2>/dev/null'
+const BOX_STEP =
+  '{ b=/tmp/box/atlas-work/w-$$-0f0b91b9556a; mkdir "$b" && { echo 1 > "$b/memory.oom.group"; echo $$ > "$b/cgroup.procs"; }; } 2>/dev/null'
+const prelude = (...steps: string[]) => [...steps, 'exec "$@"'].join('\n')
+
+describe('spawn classifier: shell wrappers', () => {
+  test('the workload prelude is classified by the command it execs', () => {
+    const { repoRoot, outside, classify } = setup({ 'package.json': '{}' })
+    const script = prelude(BOX_STEP, OOM_STEP, NICE_STEP)
+    const run = (command: string[]) =>
+      classify([['/bin/sh', '-c', script, 'sh', ...command], { cwd: repoRoot }]).uncacheable
+    expect(run(['true'])).toBe(false)
+    expect(run(['/bin/sh', '-c', 'sleep 30'])).toBe(false)
+    expect(run(['git', '-C', outside, 'status'])).toBe(false)
+    expect(run(['cat', 'package.json'])).toBe(true)
+  })
+
+  test('a prelude with any other step stays opaque', () => {
+    const { repoRoot, classify } = setup({ 'package.json': '{}' })
+    const script = prelude(NICE_STEP, 'cat package.json')
+    expect(classify([['/bin/sh', '-c', script, 'sh', 'true'], { cwd: repoRoot }]).uncacheable).toBe(
+      true,
+    )
+  })
+
+  test('a script that does not end in an exec of its arguments stays opaque', () => {
+    const { repoRoot, classify } = setup({})
+    expect(
+      classify([['/bin/sh', '-c', NICE_STEP, 'sh', 'true'], { cwd: repoRoot }]).uncacheable,
+    ).toBe(true)
+  })
+
+  test('sh -c of plain words is classified by those words', () => {
+    const { repoRoot, classify } = setup({ 'package.json': '{}' })
+    expect(classify([['/bin/sh', '-c', 'sleep 30'], { cwd: repoRoot }]).uncacheable).toBe(false)
+    expect(classify([['sh', '-c', 'cat package.json'], { cwd: repoRoot }]).uncacheable).toBe(true)
+    expect(classify([['sh', '-c', 'sleep 1; cat x'], { cwd: repoRoot }]).uncacheable).toBe(true)
+  })
+})
+
+describe('spawn classifier: programs that read only what they name', () => {
+  test('git -C runs in the named directory', () => {
+    const { repoRoot, outside, classify } = setup({})
+    const inRepo = { cwd: repoRoot }
+    expect(classify([['git', '-C', outside, 'init', '-q'], inRepo]).uncacheable).toBe(false)
+    expect(
+      classify([['git', '-C', outside, '-c', 'core.quotepath=off', 'ls-files'], inRepo])
+        .uncacheable,
+    ).toBe(false)
+    expect(classify([['git', '-C', repoRoot, 'status'], { cwd: outside }]).uncacheable).toBe(true)
+    expect(classify([['git', 'status'], inRepo]).uncacheable).toBe(true)
+  })
+
+  test('ln, mkdir, touch and cp are uncacheable only when they name a repo path', () => {
+    const { repoRoot, outside, classify } = setup({ 'data.json': '{}' })
+    const inRepo = { cwd: repoRoot }
+    const linked = join(outside, 'linked')
+    expect(classify([['ln', '-s', join(outside, 'src'), linked], inRepo]).uncacheable).toBe(false)
+    expect(classify([['cp', join(outside, 'a'), join(outside, 'b')], inRepo]).uncacheable).toBe(
+      false,
+    )
+    expect(classify([['cp', 'data.json', linked], inRepo]).uncacheable).toBe(true)
+    expect(classify([['mkdir', '-p'], inRepo]).uncacheable).toBe(true)
+  })
+})

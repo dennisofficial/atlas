@@ -129,7 +129,7 @@ describe('changes.scan', () => {
     writeFileSync(join(upstream, 'readme.txt'), 'start\n')
     commit(upstream, 'start')
     const dir = repoDir()
-    execFileSync('git', ['clone', '-q', upstream, dir])
+    execFileSync('git', ['clone', '-q', upstream, dir], { cwd: upstream })
 
     writeFileSync(join(upstream, 'merged.txt'), 'someone else\n')
     commit(upstream, 'merged before the branch')
