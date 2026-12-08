@@ -45,7 +45,7 @@ const buildsResponseSchema = z.object({
     .optional(),
 })
 
-export const compareVersions = (left: string, right: string): number => {
+export const compareVersions = ({ left, right }: { left: string; right: string }): number => {
   const leftParts = left.split('.').map(Number)
   const rightParts = right.split('.').map(Number)
   for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index++) {
@@ -74,7 +74,7 @@ export const newestTesterBuildOf = (body: unknown): string | null => {
     .map((build) => build.attributes.version)
   return versions.reduce<string | null>(
     (newest, version) =>
-      newest === null || compareVersions(version, newest) > 0 ? version : newest,
+      newest === null || compareVersions({ left: version, right: newest }) > 0 ? version : newest,
     null,
   )
 }

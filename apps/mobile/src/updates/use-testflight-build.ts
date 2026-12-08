@@ -1,5 +1,5 @@
 import * as Application from 'expo-application'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
@@ -17,33 +17,40 @@ const isTestflightInstall = async (): Promise<boolean> => {
 export const useTestflightBuild = (): TestflightBuild => {
   const { api } = useAuth()
   const [latest, setLatest] = useState<string | null>(null)
-  const [foregrounds, setForegrounds] = useState(0)
   const lastCheckedAt = useRef(0)
+  const mounted = useRef(true)
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setForegrounds((count) => count + 1)
-    })
-    return () => subscription.remove()
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
   }, [])
 
+  const check = useCallback(
+    ({ force }: { force: boolean }) => {
+      if (api === undefined) return
+      const now = Date.now()
+      if (!force && now - lastCheckedAt.current < CHECK_INTERVAL_MS) return
+      lastCheckedAt.current = now
+      void isTestflightInstall()
+        .then((testflight) => (testflight ? api.testflight.latestBuild.query({}) : null))
+        .then((reply) => {
+          if (!mounted.current || reply === null) return
+          setLatest(reply.buildNumber)
+        })
+        .catch(() => undefined)
+    },
+    [api],
+  )
+
   useEffect(() => {
-    if (api === undefined) return
-    const now = Date.now()
-    if (foregrounds > 0 && now - lastCheckedAt.current < CHECK_INTERVAL_MS) return
-    lastCheckedAt.current = now
-    let cancelled = false
-    void isTestflightInstall()
-      .then((testflight) => (testflight ? api.testflight.latestBuild.query({}) : null))
-      .then((reply) => {
-        if (cancelled || reply === null) return
-        setLatest(reply.buildNumber)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [api, foregrounds])
+    check({ force: true })
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check({ force: false })
+    })
+    return () => subscription.remove()
+  }, [check])
 
   return {
     latest,

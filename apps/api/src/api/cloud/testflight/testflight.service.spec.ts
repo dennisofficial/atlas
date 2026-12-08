@@ -88,9 +88,9 @@ describe('newestTesterBuildOf', () => {
   })
 
   it('compares dotted versions segment by segment', () => {
-    expect(compareVersions('1.10.0', '1.9.3')).toBeGreaterThan(0)
-    expect(compareVersions('1.2', '1.2.0')).toBe(0)
-    expect(compareVersions('2', '10')).toBeLessThan(0)
+    expect(compareVersions({ left: '1.10.0', right: '1.9.3' })).toBeGreaterThan(0)
+    expect(compareVersions({ left: '1.2', right: '1.2.0' })).toBe(0)
+    expect(compareVersions({ left: '2', right: '10' })).toBeLessThan(0)
   })
 })
 
