@@ -83,7 +83,6 @@ A main agent, a sub-agent and a teammate all run this loop. It knows nothing of 
 ### Dispatch a tool call
 
 - `ToolRegistry`, `InMemoryToolRegistry`: find a tool by name and declare it to the model.
-- `filteredToolRegistry({registry, allow, deny})`: a registry that hides some tools.
 - `ToolDispatcher`: the abstract dispatcher. `HookedToolDispatcher` runs the hook phases around
   each call.
 - `DispatchArgs`, `DispatchableCall`: what a dispatcher receives for one call.

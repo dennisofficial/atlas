@@ -2,7 +2,10 @@
 
 ## Backlog (ranked)
 
-1. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`.
+1. Dead or spec-only aliases, one PR: core `parsePinnedModels`/`encodePinnedModels` (+ wire re-export), wire `contextFilesListReplySchema`/`contextFileReadReplySchema`, `readMentionFileParamsSchema`, `admitAvailabilityInputSchema` (grep their types first), mcp `mcpRosterRows` (+ README).
+2. Single-file renames: github `HOOK_EVENTS` re-alias (`github-hook-lifecycle.service.ts:21`), pods `AGENT37_DAEMON_PORT`, web `buildGroups` (`memory-api.ts:16`), web `MAX_HISTORY` (`browser-model.ts:11`), api `assertMcpServerName` (`mcp-sealed.ts:22`).
+3. pods `sandboxRetirerOf` (`sandbox-retirer.ts:15`): one caller, no spec; inline into `podRetirerOf` after pinning it.
+4. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -21,6 +24,9 @@
 - `thread-stream-adapter.ts` — adds cursor emission.
 - `pluginViewOf` — 4 plugin callers, safe own-key lookup + parse.
 - `plugins/web` `readerPortOf`/`searchPortOf` — README names them the second-backend seam.
+- Wire route-contract schema aliases (`harnessSecretListSchema`, `projectSecretValueSchema`, `skillListRequestSchema`, …) — names are the route contract; feed api-router.
+- api `_lib/**/*.contract.ts` `export *` barrels — `apps/api/AGENTS.md` caller-owned contract pattern.
+- pods `sandboxResizerOf`/`sandboxSleeperOf` — specs inject through them.
 - Web personal-settings API one-liners (`putSecret`, `deleteMcpServer`, …) — each pairs a named request with `cloudCall`; inlining churns specs for little gain.
 
 ## Log
@@ -111,3 +117,11 @@
 - Mutation-checked: in-place mutate (1 fail), null guard (1), `lastVisitOf` always null (4), swapped key (4).
 - Ruled out `PodSizing`: typing the field as the class broke two specs that inject stubs.
 - Open PRs #3564/#3562 touched none of these files.
+
+### 2026-12-08
+
+- Deleted `filteredToolRegistry` / `FilteredToolRegistry` (`packages/agent/src/tools/registry.ts`): no production caller; one spec and the README used it.
+- That left core `permitsEffect` (`tools/effect-order.ts`) with no caller; deleted it and its spec block.
+- `deferred-dispatch.spec.ts` now pins the unknown-tool refusal with an empty registry; mutation-checked (name dropped from message: 1 fail). `toToolEffect` spec mutation-checked (lowercasing: 1 fail).
+- Swept packages, plugins and apps with three explore agents; backlog rebuilt from their findings.
+- No other open PRs at claim time.
