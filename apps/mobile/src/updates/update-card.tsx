@@ -26,6 +26,8 @@ import {
   updateCardFrameOf,
   updateCardOf,
 } from './update-card-state'
+import { openTestflight } from './open-testflight'
+import { useTestflightBuild } from './use-testflight-build'
 
 const HEADER_HEIGHT = 48
 const CARD_TOP_GAP = space(2)
@@ -125,7 +127,8 @@ const LiveUpdateCard = () => {
   const lastCheckedAt = useRef(0)
   const appState = useRef(AppState.currentState)
   const canCheck = canCheckInBackground({ isChecking, isDownloading })
-  const updateId = (downloadedUpdate ?? availableUpdate)?.updateId ?? undefined
+  const testflight = useTestflightBuild()
+  const otaUpdateId = (downloadedUpdate ?? availableUpdate)?.updateId ?? undefined
 
   useEffect(() => {
     if (!isUpdatePending) return
@@ -151,17 +154,25 @@ const LiveUpdateCard = () => {
     return () => subscription.remove()
   }, [canCheck, checkInBackground])
 
-  const model = updateCardOf({
+  const offer = {
     enabled: updatesEnabled,
-    dismissed,
-    updateId,
     isUpdateAvailable,
     isUpdatePending: isUpdatePending || downloaded,
     isDownloading,
-  })
+    nativeUpdate: testflight.behind,
+  }
+  const liveKind = updateCardOf({ ...offer, dismissed: null, updateId: otaUpdateId })?.kind
+  const updateId =
+    liveKind === EUpdateCardKind.Store ? (testflight.latest ?? undefined) : otaUpdateId
+  const model = updateCardOf({ ...offer, dismissed, updateId })
   if (model === null) return null
 
   const handleAction = () => {
+    if (model.action === EUpdateCardAction.OpenTestflight) {
+      setError(null)
+      void openTestflight().catch(() => setError('Open TestFlight to update Atlas.'))
+      return
+    }
     if (model.action === EUpdateCardAction.Restart) {
       setWorking(true)
       void Updates.reloadAsync().catch(() => {

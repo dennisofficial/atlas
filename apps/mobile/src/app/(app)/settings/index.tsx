@@ -8,6 +8,7 @@ import {
   ETextTone,
   Text,
 } from '@dltech/atlas-ui-native'
+import * as Application from 'expo-application'
 import { router } from 'expo-router'
 import { Alert, Platform } from 'react-native'
 
@@ -15,6 +16,8 @@ import { useAuth } from '../../../auth/auth-provider'
 import { ScopeHub } from '../../../settings/scope-hub'
 import { ActionRow, EActionTone, NavRow, Row, Section } from '../../../settings/settings-parts'
 import { useUpdateInfo } from '../../../settings/use-settings'
+import { openTestflight } from '../../../updates/open-testflight'
+import { useTestflightBuild } from '../../../updates/use-testflight-build'
 
 const PERSONAL_SCOPE = { kind: ESettingsScopeKind.Personal } as const
 
@@ -32,9 +35,11 @@ const confirmSignOut = (signOut: () => void) => {
 const PersonalFooter = () => {
   const { signOut } = useAuth()
   const update = useUpdateInfo()
+  const testflight = useTestflightBuild()
 
   const handleOpenDictationLab = () => router.push('/dictation-lab')
   const handleOpenLayoutLab = () => router.push('/layout-lab')
+  const handleOpenTestflight = () => void openTestflight().catch(() => undefined)
   const handleSignOut = () => confirmSignOut(() => void signOut())
 
   return (
@@ -43,6 +48,10 @@ const PersonalFooter = () => {
         <Row label="Channel" value={update.channel || 'unavailable'} mono />
         <Row label="Update" value={update.updateId} mono />
         <Row label="Runtime version" value={update.runtimeVersion || 'unavailable'} mono />
+        <Row label="Build" value={Application.nativeBuildVersion ?? 'unavailable'} mono />
+        {testflight.behind ? (
+          <ActionRow label="Update in TestFlight" onPress={handleOpenTestflight} />
+        ) : null}
         <CardRow>
           <Text size={ETextRole.Sm} tone={ETextTone.Muted}>
             {update.status}

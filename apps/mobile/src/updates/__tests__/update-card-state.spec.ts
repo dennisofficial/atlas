@@ -17,6 +17,7 @@ const idle = {
   isUpdateAvailable: false,
   isUpdatePending: false,
   isDownloading: false,
+  nativeUpdate: false,
 }
 
 describe('updateCardOf', () => {
@@ -74,6 +75,30 @@ describe('updateCardOf', () => {
     expect(model?.action).toBe(EUpdateCardAction.Download)
     expect(model?.actionLabel).toBe('Download')
     expect(model?.dismissible).toBe(true)
+  })
+})
+
+describe('updateCardOf with a newer TestFlight build', () => {
+  it('offers TestFlight with its action', () => {
+    const model = updateCardOf({ ...idle, updateId: '45', nativeUpdate: true })
+    expect(model?.kind).toBe(EUpdateCardKind.Store)
+    expect(model?.action).toBe(EUpdateCardAction.OpenTestflight)
+    expect(model?.actionLabel).toBe('Update in TestFlight')
+    expect(model?.dismissible).toBe(true)
+  })
+
+  it('ranks below a ready or downloading update and above a downloadable one', () => {
+    const both = { ...idle, nativeUpdate: true }
+    expect(updateCardOf({ ...both, isUpdatePending: true })?.kind).toBe(EUpdateCardKind.Ready)
+    expect(updateCardOf({ ...both, isDownloading: true })?.kind).toBe(EUpdateCardKind.Downloading)
+    expect(updateCardOf({ ...both, isUpdateAvailable: true })?.kind).toBe(EUpdateCardKind.Store)
+  })
+
+  it('stays dismissed for that build and returns for a newer one', () => {
+    const dismissed = { kind: EUpdateCardKind.Store, updateId: '45' }
+    const store = { ...idle, dismissed, nativeUpdate: true }
+    expect(updateCardOf({ ...store, updateId: '45' })).toBeNull()
+    expect(updateCardOf({ ...store, updateId: '46' })?.kind).toBe(EUpdateCardKind.Store)
   })
 })
 

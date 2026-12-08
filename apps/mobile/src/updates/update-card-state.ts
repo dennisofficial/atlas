@@ -18,11 +18,13 @@ export enum EUpdateCardKind {
   Downloading = 'downloading',
   Downloadable = 'downloadable',
   Ready = 'ready',
+  Store = 'store',
 }
 
 export enum EUpdateCardAction {
   Download = 'download',
   Restart = 'restart',
+  OpenTestflight = 'open-testflight',
 }
 
 export type UpdateCardModel = {
@@ -61,15 +63,26 @@ const DOWNLOADABLE: UpdateCardModel = {
   dismissible: true,
 }
 
+const STORE: UpdateCardModel = {
+  kind: EUpdateCardKind.Store,
+  title: 'New version in TestFlight',
+  detail: 'Update Atlas in TestFlight to get the newest features and fixes.',
+  action: EUpdateCardAction.OpenTestflight,
+  actionLabel: 'Update in TestFlight',
+  dismissible: true,
+}
+
 export type UpdateOffer = { kind: EUpdateCardKind; updateId: string | undefined }
 
 const liveCardOf = (args: {
   isUpdateAvailable: boolean
   isUpdatePending: boolean
   isDownloading: boolean
+  nativeUpdate: boolean
 }): UpdateCardModel | null => {
   if (args.isUpdatePending) return READY
   if (args.isDownloading) return DOWNLOADING
+  if (args.nativeUpdate) return STORE
   if (args.isUpdateAvailable) return DOWNLOADABLE
   return null
 }
@@ -81,6 +94,7 @@ export const updateCardOf = (args: {
   isUpdateAvailable: boolean
   isUpdatePending: boolean
   isDownloading: boolean
+  nativeUpdate: boolean
 }): UpdateCardModel | null => {
   if (!args.enabled) return null
   const model = liveCardOf(args)
