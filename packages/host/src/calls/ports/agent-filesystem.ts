@@ -31,13 +31,6 @@ export class DaemonAgentFileSystemPort extends AgentFileSystemPort {
     return this.files.readBytes(args)
   }
 
-  readTextForEdit(args: {
-    path: string
-    threadId?: ThreadId | undefined
-  }): Promise<{ text: string; strict: string | null }> {
-    return this.files.readTextForEdit(args)
-  }
-
   writeFile(args: {
     path: string
     content: string | Uint8Array

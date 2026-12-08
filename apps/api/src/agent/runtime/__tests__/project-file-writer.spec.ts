@@ -42,10 +42,6 @@ class RecordingFileSystemPort extends FileSystemPort {
     return this.readFile(args).then((text) => new TextEncoder().encode(text))
   }
 
-  override readTextForEdit(): Promise<{ text: string; strict: string | null }> {
-    return Promise.reject(new Error('missing'))
-  }
-
   override writeFile(args: {
     path: string
     content: string | Uint8Array

@@ -83,7 +83,6 @@ describe('file read deadline', () => {
       'readLink',
       'readFile',
       'readBytes',
-      'readTextForEdit',
       'readDirectory',
       'glob',
       'searchFiles',

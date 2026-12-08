@@ -550,17 +550,17 @@ agent host can work it out and nothing is stored.
 
 **Operations** (schemas in `protocol`):
 
-| Group    | Operations                                                                                                      | Backs                                       |
-| -------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Calls    | `run(key, op)` (idempotent), `ack(key)`, `cancel(key)`; output streams as base64 chunks with a byte offset      | Every tool call                             |
-| Exec     | `exec` (argv, cwd, env, timeout, streamed output)                                                               | `ProcessPort`, `bash`                       |
-| Files    | stat, readFile/readBytes/readTextForEdit, writeFile, remove, mkdir, rename, readDirectory, glob, grep (ripgrep) | `FileSystemPort`, read/write/edit/grep/glob |
-| Shells   | launch, read, write input, kill, list, endings                                                                  | `ShellLauncherPort` / `ShellRegistryPort`   |
-| Services | start, stop, list, exposed port URL                                                                             | Declared services                           |
-| MCP      | spawn a stdio server; frames relayed both ways                                                                  | MCP stdio (closes the gap above)            |
-| Terminal | open, write, resize, close, output                                                                              | `TerminalPort`                              |
-| Git refs | a watch on `refs/heads`, `packed-refs` and the worktree list of every clone; pushes changes                     | Branch tracking (point 11)                  |
-| Health   | ping, `bootId`, daemon version, cgroup memory and OOM events                                                    | Liveness, the watchdog (point 10)           |
+| Group    | Operations                                                                                                 | Backs                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Calls    | `run(key, op)` (idempotent), `ack(key)`, `cancel(key)`; output streams as base64 chunks with a byte offset | Every tool call                             |
+| Exec     | `exec` (argv, cwd, env, timeout, streamed output)                                                          | `ProcessPort`, `bash`                       |
+| Files    | stat, readFile/readBytes, writeFile, remove, mkdir, rename, readDirectory, glob, grep (ripgrep)            | `FileSystemPort`, read/write/edit/grep/glob |
+| Shells   | launch, read, write input, kill, list, endings                                                             | `ShellLauncherPort` / `ShellRegistryPort`   |
+| Services | start, stop, list, exposed port URL                                                                        | Declared services                           |
+| MCP      | spawn a stdio server; frames relayed both ways                                                             | MCP stdio (closes the gap above)            |
+| Terminal | open, write, resize, close, output                                                                         | `TerminalPort`                              |
+| Git refs | a watch on `refs/heads`, `packed-refs` and the worktree list of every clone; pushes changes                | Branch tracking (point 11)                  |
+| Health   | ping, `bootId`, daemon version, cgroup memory and OOM events                                               | Liveness, the watchdog (point 10)           |
 
 **Results survive.** The daemon writes each call's state and result to disk under its key, so a
 finished result survives an agent host death and a reconnect. It deletes it on `ack`; unacknowledged results are pruned only at daemon boot (rule 3). A second `run` with a known key never runs it again; it returns or attaches.

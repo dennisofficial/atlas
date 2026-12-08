@@ -61,11 +61,6 @@ export const describeFilesConformance = (target: DaemonConformanceTarget): void 
           expect(stat.size).toBe(12)
           const read = await run({ session, op: { op: 'readFile', path: file } })
           expect(okValue({ result: read, op: 'readFile' })).toBe('hello daemon')
-          const edit = await run({ session, op: { op: 'readTextForEdit', path: file } })
-          expect(okValue({ result: edit, op: 'readTextForEdit' })).toEqual({
-            text: 'hello daemon',
-            strict: 'hello daemon',
-          })
           const listing = await run({ session, op: { op: 'readDirectory', path: dir } })
           expect(
             okValue({ result: listing, op: 'readDirectory' }).map((entry) => entry.name),

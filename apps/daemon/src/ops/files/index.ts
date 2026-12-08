@@ -12,14 +12,6 @@ import { writeFileOp } from './write-file'
 
 export const FILE_READ_DEADLINE_MS = 60_000
 
-const decodeStrict = (bytes: Uint8Array): string | null => {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return null
-  }
-}
-
 const globPaths = async (args: {
   pattern: string
   cwd: string
@@ -74,17 +66,6 @@ export const filesGroup =
           op: 'readBytes',
           deadlineMs,
           run: async ({ op }) => Buffer.from(await readFile(op.path)).toString('base64'),
-        }),
-        defineOp({
-          op: 'readTextForEdit',
-          deadlineMs,
-          run: async ({ op }) => {
-            const bytes = new Uint8Array(await readFile(op.path))
-            return {
-              text: new TextDecoder('utf-8', { fatal: false }).decode(bytes),
-              strict: decodeStrict(bytes),
-            }
-          },
         }),
         defineOp({
           op: 'writeFile',

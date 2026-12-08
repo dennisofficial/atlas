@@ -59,13 +59,6 @@ export class DaemonFileSystemPort extends FileSystemPort {
     return new Uint8Array(Buffer.from(base64, 'base64'))
   }
 
-  async readTextForEdit(args: { path: string }): Promise<{ text: string; strict: string | null }> {
-    return await invoke({
-      calls: this.args.calls,
-      op: { op: 'readTextForEdit', path: args.path },
-    })
-  }
-
   async writeFile(args: {
     path: string
     content: string | Uint8Array

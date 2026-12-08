@@ -40,7 +40,7 @@ share. Every frame and every call is a `zod` schema here, and the daemon engine 
 - `daemonEventSchema`, `DaemonEvent`: an event that arrives during a call, such as shell output.
 
 The ops are `exec` (`deadlineMs` and `shellId` background it at the deadline), `exec.background`,
-`stat`, `readFile`, `readBytes`, `readTextForEdit`, `readLink`, `readDirectory`, `writeFile`,
+`stat`, `readFile`, `readBytes`, `readLink`, `readDirectory`, `writeFile`,
 `fetchToFile`, `digestFile`, `putFile`, `remove`, `mkdir`, `rename`, `glob`, `searchFiles`, `grep` and the groups
 `changes.*`, `git.*`, `mcp.*`, `metrics.*`, `oom.*`, `previews.*`, `services.*`, `shells.*`, `terminal.*`, `watch.*`.
 `metrics.sample` events carry `podSampleSchema`: CPU, memory and OOM counters, plus the `/atlas` disk bytes and the optional inode figures `diskUsedInodes` and `diskInodeLimit`, and `diskFullAt` (epoch ms of the daemon's last ENOSPC write).

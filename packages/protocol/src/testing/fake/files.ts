@@ -15,14 +15,6 @@ import type { MemoryFileSystem } from '../memory-files'
 const decodeLenient = (bytes: Uint8Array): string =>
   new TextDecoder('utf-8', { fatal: false }).decode(bytes)
 
-const decodeStrict = (bytes: Uint8Array): string | null => {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return null
-  }
-}
-
 const searchMemory = (args: { op: SearchFilesOp; fs: MemoryFileSystem }) => {
   const { op, fs } = args
   const paths = fs
@@ -138,13 +130,6 @@ export const fakeFilesGroup =
         defineOp({
           op: 'readBytes',
           run: async ({ op }) => Buffer.from(fs.readBytes({ path: op.path })).toString('base64'),
-        }),
-        defineOp({
-          op: 'readTextForEdit',
-          run: async ({ op }) => {
-            const bytes = fs.readBytes({ path: op.path })
-            return { text: decodeLenient(bytes), strict: decodeStrict(bytes) }
-          },
         }),
         defineOp({
           op: 'writeFile',
