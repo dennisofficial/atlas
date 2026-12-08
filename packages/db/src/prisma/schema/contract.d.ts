@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'72d57abb06a1461d567b04c3fb84f9bd3c61f0ced0b808e3cda53527f27ffa3a'>;
+  StorageHashBase<'5587478fa8ff48a526a99b3b88f088b894cf596fc08279d4b9657e5501c3aa3c'>;
 export type ExecutionHash =
   ExecutionHashBase<'c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c'>;
 export type ProfileHash =
@@ -1119,6 +1119,7 @@ export namespace Models {
   };
   export type public_Session = {
     archivedAt: FieldOutputTypes['public']['Session']['archivedAt'];
+    contextRestorePendingAt: FieldOutputTypes['public']['Session']['contextRestorePendingAt'];
     createdAt: FieldOutputTypes['public']['Session']['createdAt'];
     credentialSource: FieldOutputTypes['public']['Session']['credentialSource'];
     deletedAt: FieldOutputTypes['public']['Session']['deletedAt'];
@@ -7081,6 +7082,13 @@ type ContractBase = Omit<
             readonly Session: {
               columns: {
                 readonly archivedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly contextRestorePendingAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: true;
@@ -13894,6 +13902,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly contextRestorePendingAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -14216,6 +14232,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly archivedAt: { readonly column: 'archivedAt' };
+                readonly contextRestorePendingAt: { readonly column: 'contextRestorePendingAt' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly credentialSource: { readonly column: 'credentialSource' };
                 readonly deletedAt: { readonly column: 'deletedAt' };

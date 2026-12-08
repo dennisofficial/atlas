@@ -6,7 +6,7 @@ The worker registers the tasks. This package only names them and validates their
 ## Owns
 
 - The task ids: `HEARTBEAT_TASK_ID`, `ROUTINE_SWEEP_TASK_ID`, `ROUTINE_RUN_TASK_ID`,
-  `POD_SLEEP_TASK_ID`, `POD_RESIZE_TASK_ID`, `NOTIFY_SEND_TASK_ID`, `NOTIFY_TEST_TASK_ID` and
+  `POD_SLEEP_TASK_ID`, `POD_RESIZE_TASK_ID`, `POD_REPLACE_TASK_ID`, `NOTIFY_SEND_TASK_ID`, `NOTIFY_TEST_TASK_ID` and
   `NOTIFY_CLEAR_TASK_ID`.
 - The pod payload schemas, their outcome enums and their idempotency keys.
 - The payload schemas and their types for each task.
@@ -20,12 +20,13 @@ The worker registers the tasks. This package only names them and validates their
 
 ## Entry points
 
-| Import                          | Use it for                                                           |
-| ------------------------------- | -------------------------------------------------------------------- |
-| `@dltech/atlas-jobs`            | Every task id, schema and key.                                       |
-| `@dltech/atlas-jobs/pod-sleep`  | The pod-sleep id, payload schema, outcome and key.                   |
-| `@dltech/atlas-jobs/pod-resize` | The pod-resize id, payload schema, outcome and key.                  |
-| `@dltech/atlas-jobs/notify`     | The notify-send, notify-test and notify-clear ids, schemas and keys. |
+| Import                           | Use it for                                                           |
+| -------------------------------- | -------------------------------------------------------------------- |
+| `@dltech/atlas-jobs`             | Every task id, schema and key.                                       |
+| `@dltech/atlas-jobs/pod-sleep`   | The pod-sleep id, payload schema, outcome and key.                   |
+| `@dltech/atlas-jobs/pod-resize`  | The pod-resize id, payload schema, outcome and key.                  |
+| `@dltech/atlas-jobs/pod-replace` | The pod-replace id, payload schema, outcome and key.                 |
+| `@dltech/atlas-jobs/notify`      | The notify-send, notify-test and notify-clear ids, schemas and keys. |
 
 ## Capabilities
 
@@ -54,6 +55,9 @@ The worker registers the tasks. This package only names them and validates their
   payload, its outcome and its output.
 - `podResizePayloadSchema`, `PodResizePayload`, `EPodResizeOutcome`, `PodResizeOutput`: the resize
   payload, its outcome and its output.
+- `POD_REPLACE_TASK_ID`: `pod-replace`, a payload of a `podSessionId` and the `instanceId` to retire.
+- `podReplacePayloadSchema`, `PodReplacePayload`, `EPodReplaceOutcome`, `PodReplaceOutput`: the
+  replace payload, its outcome and its output.
 
 ### Name a notify task
 
@@ -81,6 +85,8 @@ The worker registers the tasks. This package only names them and validates their
 - `podResizeIdempotencyKey(payload)`: gives `pod-resize:<sessionId>:<generation>`. A run the idle
   push resumes carries `waitedSince` and gets `pod-resize:<sessionId>:<generation>:idle:<waitedSince>`,
   so every push for one wait starts one run.
+- `podReplaceIdempotencyKey(payload)`: gives `pod-replace:<podSessionId>:<instanceId>`, so one
+  linked instance is replaced once.
 - `notifyClearIdempotencyKey({ sessionId, momentSeq })`: gives `notify-clear:<sessionId>:<momentSeq>`,
   so one moment clears the devices once.
 

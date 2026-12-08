@@ -19,6 +19,7 @@ export function useTuiCommands(args: {
   onHelp: () => void
   onRewind: () => void
   onWake: () => void
+  onReplacePod: () => void
   onShells: () => void
   onSkills: () => void
   onMcp: () => void
@@ -29,7 +30,7 @@ export function useTuiCommands(args: {
 }): TuiCommands {
   const { sessionId, cwd, onProblem } = args
   const { onNew, onSessions, onQuit, onModel, onHelp, onRewind, onWake, onShells } = args
-  const { onSkills, onMcp, onArtifacts, onSettings, onAuth } = args
+  const { onSkills, onMcp, onArtifacts, onSettings, onAuth, onReplacePod } = args
 
   const run = useCallback(
     (name: string) => {
@@ -86,9 +87,30 @@ export function useTuiCommands(args: {
         return
       }
 
+      if (name === 'replace-pod') {
+        if (sessionId === null) {
+          onProblem('there is no pod to replace yet')
+          return
+        }
+        onReplacePod()
+        return
+      }
+
       onProblem(`/${name} is not a command in this build`)
     },
-    [cwd, onAuth, onNew, onProblem, onQuit, onRewind, onSessions, onSettings, onWake, sessionId],
+    [
+      cwd,
+      onAuth,
+      onNew,
+      onProblem,
+      onQuit,
+      onReplacePod,
+      onRewind,
+      onSessions,
+      onSettings,
+      onWake,
+      sessionId,
+    ],
   )
 
   const action = useCallback(

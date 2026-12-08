@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -41,7 +42,16 @@ export class DiskContextContentStore extends ContextContentStore {
   }
 
   async presignGet(args: PresignGetArgs): Promise<string> {
+    const hold = DiskContextContentStore.holdOf({ root: this.root, hash: args.hash })
+    if (existsSync(hold)) {
+      appendFileSync(`${hold}.asked`, 'asked\n')
+      while (existsSync(hold)) await Bun.sleep(50)
+    }
     return `file://${this.pathOf(args.hash)}`
+  }
+
+  static holdOf(args: { root: string; hash: string }): string {
+    return join(`${args.root}.holds`, args.hash)
   }
 
   async presignPut(args: PresignPutArgs): Promise<string> {

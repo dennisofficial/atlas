@@ -80,6 +80,7 @@ export type WakeRowView = {
   working: boolean
   startedAt: string | undefined
   action: EWakeRowAction | undefined
+  replacePod: boolean
   report: string | undefined
   tone: EWakeRowTone
 }
@@ -95,11 +96,13 @@ const retryOf = (args: { latest: boolean; pod: PodStartFacts }): EWakeRowAction 
 
 const rowOf = (args: {
   entry: SandboxWakeEntry
-  fields: Omit<WakeRowView, 'report' | 'startedAt' | 'working'>
+  fields: Omit<WakeRowView, 'report' | 'startedAt' | 'working' | 'replacePod'>
+  replacePod?: boolean | undefined
 }): WakeRowView => ({
   ...args.fields,
   working: false,
   startedAt: undefined,
+  replacePod: args.replacePod === true,
   report: args.entry.report,
 })
 
@@ -125,15 +128,18 @@ const wakingRowOf = (args: {
         tone: EWakeRowTone.Failed,
         action: EWakeRowAction.Retry,
       },
+      replacePod: true,
     })
   }
+  const elapsedMs = elapsedOf({ startedAt: entry.startedAt, now })
   return {
     state: ESandboxWakeState.Waking,
     title: wakingLabelOf({ label: entry.text, startedAt: entry.startedAt, now }),
-    body: podStartStatusLineOf({ pod, elapsedMs: elapsedOf({ startedAt: entry.startedAt, now }) }),
+    body: podStartStatusLineOf({ pod, elapsedMs }),
     working: true,
     startedAt: entry.startedAt,
     action: undefined,
+    replacePod: args.latest && elapsedMs !== undefined && elapsedMs >= POD_START_SLOW_AFTER_MS,
     report: entry.report,
     tone: EWakeRowTone.Quiet,
   }
@@ -146,6 +152,7 @@ const failedRowOf = (args: {
 }): WakeRowView => {
   const { entry, pod, latest } = args
   const action = retryOf({ latest, pod })
+  const replacePod = action !== undefined
   if (entry.stage === ESandboxWakeStage.Setup) {
     return rowOf({
       entry,
@@ -156,6 +163,7 @@ const failedRowOf = (args: {
         tone: EWakeRowTone.Failed,
         action,
       },
+      replacePod,
     })
   }
   if (entry.failure === 'provider' || entry.sandboxReason !== undefined) {
@@ -168,6 +176,7 @@ const failedRowOf = (args: {
         tone: EWakeRowTone.Failed,
         action,
       },
+      replacePod,
     })
   }
   if (entry.failure === 'deadline') {
@@ -183,6 +192,7 @@ const failedRowOf = (args: {
         tone: EWakeRowTone.Attention,
         action,
       },
+      replacePod,
     })
   }
   return rowOf({
@@ -194,6 +204,7 @@ const failedRowOf = (args: {
       tone: EWakeRowTone.Failed,
       action,
     },
+    replacePod,
   })
 }
 

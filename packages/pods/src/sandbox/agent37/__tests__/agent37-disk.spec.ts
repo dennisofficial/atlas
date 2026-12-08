@@ -45,7 +45,7 @@ const fakeClient = (args: {
 }) => {
   const resized: Agent37ResizeArgs[] = []
   const metricsRead: string[] = []
-  const edits: Array<{ id: string; metadata: Record<string, string> }> = []
+  const edits: Array<{ id: string; metadata: Record<string, string> | null }> = []
   const client: Agent37Client = {
     create: async () => instanceOf({ id: 'created' }),
     get: async ({ id }) => instanceOf({ id }),
@@ -60,7 +60,7 @@ const fakeClient = (args: {
     update: async ({ id }) => ({ id, status: 'running' }),
     edit: async ({ id, metadata }) => {
       edits.push({ id, metadata })
-      const podSessionId = metadata.atlasPodSessionId
+      const podSessionId = metadata?.atlasPodSessionId
       return instanceOf({ id, ...(podSessionId === undefined ? {} : { podSessionId }) })
     },
     logs: async () => ({ logs: '', truncated: false, health: null, fetched_at: 0 }),
@@ -228,17 +228,17 @@ describe('agent37DiskOf', () => {
     ])
   })
 
-  it('writes the nudge level beside the pod session, since metadata replaces the whole map', async () => {
+  it('writes only the nudge key, and an empty value to clear it, since metadata merges', async () => {
     const { client, edits } = fakeClient({
       pages: [],
       metrics: async () => metricsOf({ limitGb: 20 }),
     })
     const disk = agent37DiskOf({ client })
-    await disk.markNudged({ instanceId: 'inst-1', podSessionId: 'pod-1', percent: 95 })
-    await disk.markNudged({ instanceId: 'inst-2', podSessionId: 'pod-2', percent: undefined })
+    await disk.markNudged({ instanceId: 'inst-1', percent: 95 })
+    await disk.markNudged({ instanceId: 'inst-2', percent: undefined })
     expect(edits).toEqual([
-      { id: 'inst-1', metadata: { atlasPodSessionId: 'pod-1', atlasDiskNudgedPercent: '95' } },
-      { id: 'inst-2', metadata: { atlasPodSessionId: 'pod-2' } },
+      { id: 'inst-1', metadata: { atlasDiskNudgedPercent: '95' } },
+      { id: 'inst-2', metadata: { atlasDiskNudgedPercent: '' } },
     ])
   })
 

@@ -36,6 +36,7 @@ import { modelWithAttentionFailure, type RunAttentionControl } from './use-run-a
 import { EPodWake, type PodWake } from './use-session-wake'
 import { podStartSignalOf, WAKE_RETRY_HINT, WAKE_RETRY_HINT_WITH_KEY } from '../ui/pod-start-signal'
 import { ComposerPane } from './composer-pane'
+import { ReplacePodConfirm } from './replace-pod-confirm'
 
 const BACK_HINT = '   esc back'
 
@@ -56,6 +57,7 @@ export function ChatScreen(props: {
   attention: RunAttentionControl
   connection: ConnectionView
   wake: PodWake
+  replacing: boolean
   archive: SessionArchiveControl
   width: number
   height: number
@@ -201,6 +203,7 @@ export function ChatScreen(props: {
                 onDismiss={rewind.handleDismiss}
               />
             )}
+            {props.replacing ? <ReplacePodConfirm width={contentWidth} /> : null}
             {menu.state === null ? null : (
               <SlashMenu width={contentWidth} state={menu.state} onSelect={props.onMenuSelect} />
             )}

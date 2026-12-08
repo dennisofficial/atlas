@@ -8,7 +8,7 @@ import {
   Optional,
 } from '@nestjs/common'
 import type { CommandRegistry } from '@dltech/atlas-commands'
-import { cancelResize, resize } from '@dltech/atlas-native-commands'
+import { cancelResize, replacePod, resize } from '@dltech/atlas-native-commands'
 import {
   ControlPlane,
   emptyDigestTimings,
@@ -606,6 +606,7 @@ export class SessionsService {
         ...modelSetHandlers({ plane: this.plane, session, suggestName }),
         [resize.spec.name, this.podSizing.resizeHandler()],
         [cancelResize.spec.name, this.podSizing.cancelHandler()],
+        [replacePod.spec.name, this.podSizing.replaceHandler()],
       ]),
       ...args,
     })

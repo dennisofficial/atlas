@@ -97,6 +97,11 @@ import {
   removeContextFilesIn,
   upsertContextFilesIn,
 } from './memory-context-files'
+import {
+  consumeContextRestorePendingIn,
+  markContextRestorePendingIn,
+  readContextRestorePendingIn,
+} from './memory-context-restore'
 import { commitAppendIn, openAppendIn } from './memory-append'
 import { insertEventsIn, readEventsIn } from './memory-events'
 import { claimNeedingIn } from './memory-claim-next'
@@ -471,6 +476,21 @@ export class MemoryTx extends MemoryTxViews implements ControlTx {
 
   async listContextFiles(params: { sessionId: string }): Promise<readonly ContextFileRow[]> {
     return listContextFilesIn({ state: this.state, ...params })
+  }
+
+  async markContextRestorePending(params: { sessionId: string; at: string }): Promise<boolean> {
+    return markContextRestorePendingIn({ state: this.state, ...params })
+  }
+
+  async readContextRestorePending(params: { sessionId: string }): Promise<string | undefined> {
+    return readContextRestorePendingIn({ state: this.state, ...params })
+  }
+
+  async consumeContextRestorePending(params: {
+    sessionId: string
+    pendingAt: string
+  }): Promise<boolean> {
+    return consumeContextRestorePendingIn({ state: this.state, ...params })
   }
 
   async contextFileOf(params: { sessionId: string; path: string }): Promise<ContextFileRow | null> {

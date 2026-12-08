@@ -18,6 +18,7 @@ import {
   fakeFs,
   HEAD_BYTES,
   NOW,
+  parentOf,
   SESSION,
   statOf,
 } from './context-mirror-fs'
@@ -84,6 +85,23 @@ const filesGroup =
             size: file.size ?? file.bytes.byteLength,
             head: Buffer.from(file.bytes.subarray(0, HEAD_BYTES)).toString('base64'),
           }
+        },
+      }),
+      defineOp({
+        op: 'fetchToFile',
+        run: async ({ op }) => {
+          fs.fetches.push(op.path)
+          if (fs.files.has(op.path)) return null
+          const bytes = await fs.download?.(op.url)
+          if (bytes === undefined || bytes === null) throw new Error(`no object at ${op.url}`)
+          if (bytes.byteLength !== op.size) throw new Error(`fetched ${bytes.byteLength} bytes`)
+          let directory = parentOf(op.path)
+          while (directory.startsWith(fs.root) && !fs.dirs.has(directory)) {
+            fs.dirs.add(directory)
+            directory = parentOf(directory)
+          }
+          fs.files.set(op.path, { bytes, mtimeMs: NOW })
+          return null
         },
       }),
       defineOp({
@@ -205,6 +223,7 @@ export const rig = async (args: {
     return committed
   }
   const content = new RecordingContextContentStore(order)
+  fs.download = (url) => content.read({ hash: new URL(url).pathname.replace(/^\//, '') })
   const calls = await connect(fs)
   const announces: string[][] = []
   const errors: string[] = []

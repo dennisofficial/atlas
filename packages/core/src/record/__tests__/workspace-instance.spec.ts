@@ -109,6 +109,13 @@ describe('reusesPreparedWorkspace', () => {
     expect(reuses({ preparedOn, instanceId: 'i-9', origin: EPodOrigin.Unknown })).toBe(false)
   })
 
+  it('sets up again on a replaced pod, whether the wake created or resumed it', () => {
+    const preparedOn = { instanceId: 'i-old' }
+    const instanceId = 'i-new'
+    expect(reuses({ preparedOn, instanceId, origin: EPodOrigin.Created })).toBe(false)
+    expect(reuses({ preparedOn, instanceId, origin: EPodOrigin.Resumed })).toBe(false)
+  })
+
   it('sets up a workspace that was never prepared', () => {
     expect(reuses({ preparedOn: undefined, instanceId: 'i-1' })).toBe(false)
   })

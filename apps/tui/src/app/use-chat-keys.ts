@@ -11,6 +11,8 @@ import { dispatchPaneKey } from './pane-keys'
 import type { CommandMenu } from './use-command-menu'
 import type { OperatorInputControl } from './use-operator-input'
 import type { RewindControl } from './use-rewind'
+import type { ReplacePodControl } from './use-replace-pod'
+import { replacePodBindingsOf } from './replace-pod-binding'
 import type { RunAttentionControl } from './use-run-attention'
 import type { SessionComposer } from './use-session-composer'
 import type { SessionPanesControl } from './use-session-panes'
@@ -27,6 +29,8 @@ export function useChatKeys(args: {
   handleTakeBack: () => boolean
   attention: RunAttentionControl
   wake: PodWake
+  replace: ReplacePodControl
+  replaceOffered: boolean
   connection: ConnectionView
   operator: OperatorInputControl
   menu: CommandMenu
@@ -38,7 +42,8 @@ export function useChatKeys(args: {
   onBack: () => void
   onStop: () => void
 }): (key: KeyEvent) => boolean {
-  const { composer, operator, menu, rewind, panes, wake, attention, connection } = args
+  const { composer, operator, menu, rewind, panes, wake, attention, connection, replace } = args
+  const { replaceOffered } = args
 
   const handleEscape = useCallback(() => {
     if (args.working) {
@@ -81,6 +86,13 @@ export function useChatKeys(args: {
         }),
       )
     }
+    list.push(
+      ...replacePodBindingsOf({
+        offered: replaceOffered,
+        draftIsEmpty: composer.draftIsEmpty,
+        onOpen: replace.handleOpen,
+      }),
+    )
     if (wake.state !== EPodWake.Asleep) {
       list.push(
         global({
@@ -97,7 +109,15 @@ export function useChatKeys(args: {
       )
     }
     return list
-  }, [attention.handleResume, attention.handleRetry, composer, connection.cloudConnected, wake])
+  }, [
+    attention.handleResume,
+    attention.handleRetry,
+    composer,
+    connection.cloudConnected,
+    replace,
+    replaceOffered,
+    wake,
+  ])
 
   const bindings = useMemo(
     () => [
@@ -141,6 +161,7 @@ export function useChatKeys(args: {
         return true
       }
 
+      if (replace.handleKey(key)) return true
       if (operator.state !== null) return operator.handleKey(key)
       if (menu.handleKey(key)) return true
       if (args.footerStrip.handleEnter()) return true
@@ -148,6 +169,6 @@ export function useChatKeys(args: {
       if (rewind.handleKey(key)) return true
       return chatPressHandled({ press: key, bindings, match: chordMatches })
     },
-    [args, bindings, composer, menu, operator, panes, rewind],
+    [args, bindings, composer, menu, operator, panes, replace, rewind],
   )
 }

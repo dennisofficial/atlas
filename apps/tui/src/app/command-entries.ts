@@ -16,6 +16,7 @@ export const TUI_LOCAL_NAMES: readonly string[] = [
   'exit',
   'restart',
   'wake',
+  'replace-pod',
   'settings',
   'auth',
 ]
@@ -46,6 +47,7 @@ export const tuiLocalEntries = (): readonly CommandEntry[] => [
   local({ name: 'exit', summary: 'quit — the session keeps running' }),
   local({ name: 'restart', summary: 'restart atlas on the latest build' }),
   local({ name: 'wake', summary: "wake this session's pod" }),
+  local({ name: 'replace-pod', summary: 'start a new pod for this session' }),
   local({ name: 'settings', summary: "your account's settings" }),
   local({ name: 'auth', summary: 'model provider accounts' }),
 ]

@@ -1,5 +1,4 @@
 import {
-  EWakeRowAction,
   EWakeRowTone,
   type PodStartFacts,
   type SandboxWakeEntry,
@@ -9,7 +8,7 @@ import { EPodPowerPhase, ESandboxWakeState } from '@dltech/atlas-core'
 import React from 'react'
 
 import { useShimmerClock } from '../../hooks/use-shimmer-clock'
-import type { PodStartSignal } from '../../pod-start-signal'
+import { type PodStartSignal, REPLACE_POD_HINT, wakeActionHintOf } from '../../pod-start-signal'
 import { theme, TRANSCRIPT_INSET } from '../../theme'
 import { SpinnerGlyph } from '../shimmer-line'
 import { NoticeBlock } from './notice-block'
@@ -61,6 +60,11 @@ export function SandboxWakeBlock(props: {
             <span fg={theme.hint}>{row.body}</span>
           </text>
         )}
+        {row.replacePod ? (
+          <text wrapMode="none" flexShrink={0}>
+            <span fg={theme.hint}>{REPLACE_POD_HINT}</span>
+          </text>
+        ) : null}
       </box>
     )
   }
@@ -73,7 +77,7 @@ export function SandboxWakeBlock(props: {
       attention={row.tone === EWakeRowTone.Attention}
       width={props.width}
       openHint={REPORT_HINT}
-      actionHint={row.action === EWakeRowAction.Retry ? (props.podStart?.retryHint ?? '') : ''}
+      actionHint={wakeActionHintOf({ row, retryHint: props.podStart?.retryHint ?? '' })}
       expanded={props.expanded}
       {...(props.onToggle === undefined ? {} : { onToggle: props.onToggle })}
     />

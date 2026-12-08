@@ -17,6 +17,7 @@ import {
   nativeCommands,
   nativeControlHandlersOf,
   cancelResize,
+  replacePod,
   resize,
 } from '@dltech/atlas-native-commands'
 import { cloudConfigStore } from './config/cloud-config-store'
@@ -47,6 +48,7 @@ import { systemTimers, type HostBus, type HostTimers } from '@dltech/atlas-host'
 import { SessionNotFoundError } from './config/config-reader'
 import { CredentialsUnavailableError } from './config/agent-host-credential-port'
 import type { JobsProjectDispatcher } from '../_core/ports/job-dispatcher'
+import { podReplaceHandlerOf } from '../_lib/pod-replace/pod-replace-handler'
 import { podResizeCancelHandlerOf } from '../_lib/pod-resize/pod-resize-cancel-handler'
 import { podResizeHandlerOf } from '../_lib/pod-resize/pod-resize-handler'
 import { SANDBOX_HOME_PATH } from '@dltech/atlas-pods/sandbox/constants'
@@ -152,6 +154,10 @@ export const composeAgentHost = (args: ComposeAgentHostArgs): SessionHolder => {
       }),
       [resize.spec.name, podResizeHandlerOf({ plane: args.plane, dispatcher: args.dispatcher })],
       [cancelResize.spec.name, podResizeCancelHandlerOf({ plane: args.plane })],
+      [
+        replacePod.spec.name,
+        podReplaceHandlerOf({ plane: args.plane, dispatcher: args.dispatcher }),
+      ],
     ]),
     control: args.control,
     mcp: (sessionId) => mcpControl.of(sessionId),

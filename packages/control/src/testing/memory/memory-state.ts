@@ -54,6 +54,7 @@ export type State = {
   blobRefs: Set<string>
   changeBlobs: Map<string, ChangeBlobState>
   contextFiles: Map<string, ContextFileRow>
+  contextRestorePending: Map<string, string>
   worktreeChanges: Map<string, WorktreeChangesWrite>
   notifications: string[]
   views: Map<string, SessionViewRow>
@@ -91,6 +92,7 @@ export const emptyState = (): State => ({
   blobRefs: new Set(),
   changeBlobs: new Map(),
   contextFiles: new Map(),
+  contextRestorePending: new Map(),
   worktreeChanges: new Map(),
   notifications: [],
   views: new Map(),
@@ -118,6 +120,7 @@ export const cloneState = (state: State): State => ({
   blobRefs: new Set(state.blobRefs),
   changeBlobs: new Map([...state.changeBlobs].map(([key, value]) => [key, { ...value }])),
   contextFiles: new Map([...state.contextFiles].map(([key, value]) => [key, { ...value }])),
+  contextRestorePending: new Map(state.contextRestorePending),
   worktreeChanges: new Map(
     [...state.worktreeChanges].map(([key, value]) => [
       key,

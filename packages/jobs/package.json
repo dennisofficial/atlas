@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./pod-sleep": "./src/pod-sleep.ts",
     "./pod-resize": "./src/pod-resize.ts",
+    "./pod-replace": "./src/pod-replace.ts",
     "./notify": "./src/notify.ts"
   },
   "scripts": {

@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
 
-import { cancelPodResize, resizePod } from '../pod-resources'
+import { cancelPodResize, replacePod, resizePod } from '../pod-resources'
 
 describe('resizePod', () => {
   it('posts the shape and the wait choice', async () => {
@@ -42,5 +42,17 @@ describe('cancelPodResize', () => {
     const command = mock(() => Promise.resolve({}))
     await cancelPodResize({ api: { command }, sessionId: 'ses-1' })
     expect(command).toHaveBeenCalledWith({ sessionId: 'ses-1', name: 'cancel-resize', args: {} })
+  })
+})
+
+describe('replacePod', () => {
+  it('sends the replace-pod command for the session', async () => {
+    const command = mock(() => Promise.resolve({}))
+    await replacePod({ api: { command }, sessionId: 'ses-1' })
+    expect(command).toHaveBeenCalledWith({
+      sessionId: 'ses-1',
+      name: 'replace-pod',
+      args: { confirmed: true },
+    })
   })
 })

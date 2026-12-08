@@ -33,11 +33,7 @@ export type PodDiskGrowDeps = {
     limitBytes: number
     percent: number
   }): Promise<void>
-  markNudged(args: {
-    instanceId: string
-    podSessionId: string
-    percent: number | undefined
-  }): Promise<void>
+  markNudged(args: { instanceId: string; percent: number | undefined }): Promise<void>
   log(line: string): void
 }
 
@@ -109,7 +105,6 @@ const markNudged = async (args: {
   try {
     await args.deps.markNudged({
       instanceId: args.pod.instanceId,
-      podSessionId: args.pod.podSessionId,
       percent: args.percent,
     })
   } catch (failure) {

@@ -22,6 +22,12 @@ const EXEC_BASE = 'https://sandbox.agent37.app'
 const QUICK_TIMEOUT_MS = 30_000
 export const AGENT37_LONG_CALL_TIMEOUT_MS = 15 * 60_000
 
+export type Agent37EditArgs = {
+  id: string
+  name?: string | undefined
+  metadata: Record<string, string> | null
+}
+
 export type Agent37Client = Agent37UsageClient &
   Agent37MetricsClient & {
     create(args: Agent37CreateArgs): Promise<Agent37Instance>
@@ -38,7 +44,7 @@ export type Agent37Client = Agent37UsageClient &
       id: string
       retryUntil?: AbortSignal | undefined
     }): Promise<Pick<Agent37Instance, 'id' | 'status'>>
-    edit(args: { id: string; metadata: Record<string, string> }): Promise<Agent37Instance>
+    edit(args: Agent37EditArgs): Promise<Agent37Instance>
     logs(args: { id: string; retryUntil?: AbortSignal | undefined }): Promise<Agent37Logs>
     exec(args: Agent37ExecArgs): Promise<Agent37ExecResult | Agent37Pid>
     probe(args: {
@@ -209,14 +215,15 @@ export const liveAgent37Client = (args: {
         timeoutMs: AGENT37_LONG_CALL_TIMEOUT_MS,
         retryUntil,
       }) as Promise<Pick<Agent37Instance, 'id' | 'status'>>,
-    // https://www.agent37.com/docs/agents-api/instances/edit.md — metadata replaces the stored map
-    // rather than merging into it, never touches the container, and keeps the vm running.
-    edit: ({ id, metadata }) =>
+    // https://www.agent37.com/docs/agents-api/instances/edit.md — never touches the container and
+    // keeps the vm running. The docs say metadata replaces the stored map, but on 2026-12-08 a
+    // live PATCH merged it; null clears the map.
+    edit: ({ id, name, metadata }) =>
       call({
         url: api(`/v1/instances/${id}`),
         method: 'PATCH',
         headers: bearer,
-        body: { metadata },
+        body: { ...(name === undefined ? {} : { name }), metadata },
       }) as Promise<Agent37Instance>,
     // https://www.agent37.com/docs/agents-api/logs.md — answers in any instance state, including
     // one whose container crash-loops, which is the only read that shows why it is wedged.

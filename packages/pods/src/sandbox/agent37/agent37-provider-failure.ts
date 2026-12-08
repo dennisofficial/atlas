@@ -105,6 +105,7 @@ export const seedFailedStartOf = async (args: {
   if (status === undefined) return
   await args.instances.seedStatus({
     podSessionId: args.podSessionId,
+    instanceId: args.report.instanceId,
     status,
     at: args.report.readStartedAt ?? new Date().toISOString(),
     reason,

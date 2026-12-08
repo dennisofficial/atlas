@@ -2,6 +2,7 @@ import { PauseSignal } from '@dltech/atlas-agent'
 import { EHeldOutcome } from '@dltech/atlas-core'
 
 import { ContextSeedGate } from './context-seed'
+import { ContextRestoreGate } from './context/context-restore-gate'
 import type { CrewRoom } from './crew'
 import { FencedSettlement } from './fenced-settlement'
 import { HeldActions } from './held-actions'
@@ -22,6 +23,7 @@ export type HeldSessionWiring = {
   turns: HeldTurns
   prepare: HeldPrepare
   seed: ContextSeedGate
+  restore: ContextRestoreGate
   actions: HeldActions
   drain: HeldDrain
   rotation: HeldRotation
@@ -47,6 +49,11 @@ export const heldSessionWiringOf = (args: {
   const request = (): void => args.reconciler()?.request()
   const turns = new HeldTurns(args.deps)
   const seed = new ContextSeedGate({ deps: args.deps, runtime: args.runtime, record: args.record })
+  const restore = new ContextRestoreGate({
+    deps: args.deps,
+    runtime: args.runtime,
+    stopped: () => args.draining() || ending.outcome !== undefined,
+  })
   const rotation = new HeldRotation({
     record: args.record,
     runtime: args.runtime,
@@ -56,7 +63,10 @@ export const heldSessionWiringOf = (args: {
     draining: args.draining,
     log: args.deps.log,
   })
-  turns.onTurnStart = () => void args.observation()?.turnStarted()
+  turns.onTurnStart = () => {
+    restore.retryAtTurnStart()
+    void args.observation()?.turnStarted()
+  }
   turns.onTurnEnd = async () => {
     void args.observation()?.turnEnded()
     await rotation.maybeAutoRotate()
@@ -65,6 +75,7 @@ export const heldSessionWiringOf = (args: {
   const prepare = new HeldPrepare({
     deps: args.deps,
     seed,
+    restore,
     abandoned: () => args.draining() || ending.outcome !== undefined,
     onSettled: ({ failed }) => {
       if (failed && !prepare.resumed) ending.finish(EHeldOutcome.Idle)
@@ -129,5 +140,5 @@ export const heldSessionWiringOf = (args: {
     trace: () => args.runtime()?.trace,
   })
 
-  return { turns, prepare, seed, actions, drain, rotation, fenced, ending, hold }
+  return { turns, prepare, seed, restore, actions, drain, rotation, fenced, ending, hold }
 }

@@ -57,6 +57,7 @@ export const setupNaming = () => {
     {
       resizeHandler: () => async () => undefined,
       cancelHandler: () => async () => undefined,
+      replaceHandler: () => async () => undefined,
     },
     { sleep: async () => ({ state: 'sleeping' }), parkArchived: async () => undefined },
     new NoJobsDispatcher(),

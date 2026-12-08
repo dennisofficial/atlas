@@ -24,6 +24,7 @@ export function useSessionCommands(args: {
   onModel: () => void
   onRewind: () => void
   onWake: () => void
+  onReplacePod: () => void
   onShells: () => void
   onSkills: () => void
   onMcp: () => void
@@ -57,6 +58,7 @@ export function useSessionCommands(args: {
     onHelp: menu.handleOpen,
     onRewind: args.onRewind,
     onWake: args.onWake,
+    onReplacePod: args.onReplacePod,
     onShells: args.onShells,
     onSkills: args.onSkills,
     onMcp: args.onMcp,

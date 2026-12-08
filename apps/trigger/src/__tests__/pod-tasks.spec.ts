@@ -6,6 +6,7 @@ mock.module('@trigger.dev/sdk', () => triggerSdkFake)
 
 const { podSleepTask } = await import('../pod-power/pod-sleep.task')
 const { podResizeTask } = await import('../pod-resize/pod-resize.task')
+const { podReplaceTask } = await import('../pod-replace/pod-replace.task')
 const { podDiskGrowTask } = await import('../pod-disk/pod-disk-grow.task')
 const { agent37UsageReconcileTask } = await import('../sandbox-cost/agent37-usage-reconcile.task')
 const { orphanPodSweepTask } = await import('../sandbox-provisioning/orphan-pod-sweep.task')
@@ -23,6 +24,7 @@ describe('the pod tasks this worker registers', () => {
       retry: { maxAttempts: 3 },
       maxDuration: POD_RESIZE_MAX_DURATION_SECONDS,
     })
+    expect(podReplaceTask).toMatchObject({ id: 'pod-replace', retry: { maxAttempts: 5 } })
     expect(podDiskGrowTask).toMatchObject({
       id: 'pod-disk-grow',
       cron: { pattern: '* * * * *', window: '0m' },

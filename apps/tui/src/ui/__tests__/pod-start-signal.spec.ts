@@ -1,4 +1,9 @@
-import { EAuthor, EEntryKind, type SandboxWakeEntry } from '@dltech/atlas-client/transcript'
+import {
+  EWakeRowAction,
+  EAuthor,
+  EEntryKind,
+  type SandboxWakeEntry,
+} from '@dltech/atlas-client/transcript'
 import {
   EPodPowerPhase,
   ESandboxWakeStage,
@@ -8,7 +13,13 @@ import {
 import { ESandboxStatus } from '@dltech/atlas-protocol'
 import { describe, expect, test } from 'bun:test'
 
-import { latestWakeOf, podStartSignalOf, WAKE_RETRY_HINT } from '../pod-start-signal'
+import {
+  latestWakeOf,
+  podStartSignalOf,
+  WAKE_RETRY_HINT,
+  WAKE_RETRY_HINT_WITH_KEY,
+  wakeActionHintOf,
+} from '../pod-start-signal'
 
 const wakeOf = (key: string, state: ESandboxWakeState): SandboxWakeEntry => ({
   kind: EEntryKind.SandboxWake,
@@ -58,5 +69,44 @@ describe('the pod start line under the waking shimmer', () => {
     })
     expect(signal.pod.phase).toBe(EPodPowerPhase.Stopping)
     expect(signal.startLine).toBe('Agent37 reports the pod stopping for 30 s.')
+  })
+})
+
+describe('the replace pod offer', () => {
+  const at = Date.parse('2026-11-30T10:00:00.000Z')
+
+  test('opens on a waking pod once the wake has run two minutes', () => {
+    const entries = [wakeOf('w1', ESandboxWakeState.Waking)]
+    const after = (elapsedMs: number) =>
+      podStartSignalOf({ status: undefined, entries, now: at + elapsedMs, retryHint: '' })
+        .replacePod
+    expect(after(119_000)).toBe(false)
+    expect(after(120_000)).toBe(true)
+  })
+
+  test('opens on the latest failed wake', () => {
+    const entries = [wakeOf('w1', ESandboxWakeState.Failed)]
+    expect(
+      podStartSignalOf({ status: undefined, entries, now: at, retryHint: '' }).replacePod,
+    ).toBe(true)
+  })
+
+  test('stays closed without a wake', () => {
+    expect(
+      podStartSignalOf({ status: undefined, entries: [], now: at, retryHint: '' }).replacePod,
+    ).toBe(false)
+  })
+
+  test('joins the retry and replace hints on a failed row', () => {
+    const hint = wakeActionHintOf({
+      row: { action: EWakeRowAction.Retry, replacePod: true },
+      retryHint: WAKE_RETRY_HINT_WITH_KEY,
+    })
+    expect(hint).toBe('press r or /wake to retry, R to replace the pod')
+  })
+
+  test('keeps the plain retry hint when replace is not offered', () => {
+    const row = { action: EWakeRowAction.Retry, replacePod: false }
+    expect(wakeActionHintOf({ row, retryHint: WAKE_RETRY_HINT })).toBe(WAKE_RETRY_HINT)
   })
 })
