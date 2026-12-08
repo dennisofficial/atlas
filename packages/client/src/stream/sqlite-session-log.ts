@@ -2,12 +2,7 @@ import { recordEventSchema, type RecordEvent } from '@dltech/atlas-core'
 import type { z } from 'zod'
 
 import { logSnapshotOf } from './session-log-record'
-import {
-  SESSION_LOG_STRUCTURE_VERSION,
-  higherCursorOf,
-  newStoreId,
-  type SessionLog,
-} from './session-log'
+import { SESSION_LOG_STRUCTURE_VERSION, higherCursorOf, type SessionLog } from './session-log'
 import type { SessionCursor } from './session-window'
 import type { SqliteExecutor } from './sqlite-executor'
 
@@ -91,7 +86,7 @@ const snapshotRowOf = (row: Record<string, unknown>): unknown => ({
 export const createSqliteSessionLog = (args: {
   db: SqliteExecutor
   eventSchema?: z.ZodType<RecordEvent> | undefined
-  createStoreId?: (() => string) | undefined
+  createStoreId: () => string
 }): SessionLog & { prepare(): Promise<void> } => {
   const { db } = args
   const schema = args.eventSchema ?? recordEventSchema
@@ -237,7 +232,7 @@ export const createSqliteSessionLog = (args: {
       if (stored !== undefined) return stored
       await db.runAsync(
         "INSERT OR IGNORE INTO session_log_meta (key, value) VALUES ('store-id', ?)",
-        (args.createStoreId ?? newStoreId)(),
+        args.createStoreId(),
       )
       return read()
     },

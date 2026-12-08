@@ -38,7 +38,7 @@ const executorOf = (): SqliteExecutor => {
 
 const setup = async () => {
   const db = executorOf()
-  const log = createSqliteSessionLog({ db })
+  const log = createSqliteSessionLog({ db, createStoreId: () => 'store-1' })
   await log.prepare()
   return { log, db }
 }

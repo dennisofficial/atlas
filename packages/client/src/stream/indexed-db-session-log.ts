@@ -112,7 +112,7 @@ export function createIndexedDbSessionLog(args: {
       : keyRanges.bound([sessionId, 0], [sessionId, Number.MAX_SAFE_INTEGER])
 
   const database = factory === undefined ? undefined : createSessionLogDatabase(factory)
-  let storeId: Promise<string | undefined> | undefined
+  const storeIds = new WeakMap<IdbDatabase, Promise<string | undefined>>()
 
   const withDatabase = async <T>({
     fallback,
@@ -278,15 +278,20 @@ export function createIndexedDbSessionLog(args: {
           await done
         },
       }),
-    storeId: () => {
-      storeId ??= withDatabase<string | undefined>({
-        fallback: undefined,
-        use: (db) => readOrCreateStoreId({ db, create: args.createStoreId ?? newStoreId }),
-      }).catch(() => {
-        storeId = undefined
-        return undefined
-      })
-      return storeId
+    storeId: async () => {
+      if (database === undefined) return undefined
+      const db = await database().catch(() => undefined)
+      if (db === undefined) return undefined
+      const held = storeIds.get(db)
+      if (held !== undefined) return held
+      const pending = readOrCreateStoreId({ db, create: args.createStoreId ?? newStoreId }).catch(
+        () => {
+          storeIds.delete(db)
+          return undefined
+        },
+      )
+      storeIds.set(db, pending)
+      return pending
     },
   }
 }

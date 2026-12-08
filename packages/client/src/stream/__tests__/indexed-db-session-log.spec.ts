@@ -248,6 +248,26 @@ describe('the indexeddb cache store id', () => {
     expect(minted).toBe(1)
   })
 
+  it('mints a new id when the database is evicted under a live log', async () => {
+    const factory = new IDBFactory()
+    const opens = spyOn(factory, 'open')
+    let minted = 0
+    const log = createIndexedDbSessionLog({
+      factory: factory as unknown as IdbFactory,
+      keyRanges: IDBKeyRange as unknown as IdbKeyRangeFactory,
+      createStoreId: () => `store-${++minted}`,
+    })
+    expect(await log.storeId?.()).toBe('store-1')
+    const db = (opens.mock.results[0]?.value as ReturnType<IDBFactory['open']> | undefined)?.result
+    db?.close()
+    db?.onclose?.(new Event('close'))
+    await new Promise<void>((resolve) => {
+      const request = factory.deleteDatabase(SESSION_LOG_DB)
+      request.onsuccess = () => resolve()
+    })
+    expect(await log.storeId?.()).toBe('store-2')
+  })
+
   it('mints a new id when the browser evicted the database', async () => {
     const ids = await Promise.all(
       [new IDBFactory(), new IDBFactory()].map((factory) =>
