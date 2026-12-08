@@ -2536,6 +2536,34 @@
   {
     "ref": {
       "providerId": "gateway",
+      "modelId": "meta/muse-ember-1.1"
+    },
+    "label": "Muse Ember 1.1",
+    "api": "ai-gateway",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "maxOutputTokens": 1048576,
+    "cost": {
+      "inputPerMillion": 0,
+      "outputPerMillion": 0
+    },
+    "effort": {
+      "minimal": "minimal",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "gateway",
       "modelId": "meta/muse-glimmer-30b"
     },
     "label": "Muse Glimmer 30B",
@@ -5798,29 +5826,6 @@
       "medium": "medium",
       "high": "high",
       "xhigh": "xhigh"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "gateway",
-      "modelId": "stealth/tinsel-alpha"
-    },
-    "label": "Tinsel Alpha",
-    "api": "ai-gateway",
-    "contextWindow": 1048576,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "pdf"
-    ],
-    "maxOutputTokens": 1048576,
-    "cost": {
-      "inputPerMillion": 0,
-      "outputPerMillion": 0
-    },
-    "effort": {
-      "max": "max"
     }
   },
   {
