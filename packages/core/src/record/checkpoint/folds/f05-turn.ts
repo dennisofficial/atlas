@@ -1,21 +1,13 @@
 import { EInputConsumed } from '../../event'
 import { EMessageOrigin, saidBy } from '../../../events/body'
-import type { ETurnEndedBy, ETurnOutcome, OpenTurn } from '../../turns'
+import type { OpenTurn } from '../../turns'
 import { isCached, type StepInput } from '../types'
 import * as work from './f05-work'
 
 export type OpenTurnFold = OpenTurn & { seq: number; prevEndSeq: number }
 
-export type LastTurnEnded = {
-  turnId: string
-  outcome: ETurnOutcome
-  by: ETurnEndedBy
-  operatorTurn?: boolean
-}
-
 export type TurnFold = {
   open: readonly OpenTurnFold[]
-  lastEnded?: LastTurnEnded
   lastPromptSeq: number
   lastStopSeq: number
   lastAt: string | undefined
@@ -55,14 +47,7 @@ const withTurnBoundary = (fold: TurnFold, input: StepInput): TurnFold => {
     operatorBeforeLastEnd: fold.operatorSinceLastEnd,
     operatorSinceLastEnd: false,
   }
-  if (!input.visible) return ended
-  const lastEnded: LastTurnEnded = {
-    turnId: event.turnId,
-    outcome: event.outcome,
-    by: event.by,
-    ...(event.notify === undefined ? {} : { operatorTurn: event.notify.operatorTurn }),
-  }
-  return { ...ended, lastEndSeq: event.seq, lastEnded }
+  return input.visible ? { ...ended, lastEndSeq: event.seq } : ended
 }
 
 const withPrompts = (fold: TurnFold, event: StepInput['event']): TurnFold => {
@@ -98,8 +83,6 @@ export const openTurnOfFold = (fold: TurnFold): OpenTurn | null => {
 
 export const stopSettledPromptOfFold = (fold: TurnFold): boolean =>
   fold.lastPromptSeq >= 0 && fold.lastStopSeq > fold.lastPromptSeq
-
-export const lastTurnEndedOfFold = (fold: TurnFold): LastTurnEnded | undefined => fold.lastEnded
 
 export const operatorTurnOfFold = (fold: TurnFold): boolean =>
   fold.operatorBeforeLastEnd || fold.operatorSinceLastEnd

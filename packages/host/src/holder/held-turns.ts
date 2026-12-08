@@ -16,11 +16,10 @@ import {
 import { logFieldsOf } from '@dltech/atlas-observability'
 
 import { drainInputBeforeWake, type DrainInput } from './held-early-intake'
-import { announceTurnEndOf, notifyTurnOf, turnNotifyRowOf } from './held-turn-notify'
+import { announceTurnEndOf, notifyTurnOf, turnEndBodiesOf } from './held-turn-notify'
 import { abandonTurnWake, startTurnWake, type SettledWake, type TurnWake } from './held-turn-wake'
 import { EWakeWait, wakeEndingOf } from './held-wake'
 import type { SessionRuntime } from './ports'
-import { turnEndDraftsFrom } from './turn-end-drafts'
 import { liveOutputOf } from './live-output'
 import type { HeldSessionDeps } from './held-session-deps'
 import { beginTurnCheckpoint } from './turn-checkpoint'
@@ -263,11 +262,12 @@ export class HeldTurns {
       await args.record.append({
         threadId: args.record.threadId,
         runId: this.deps.ids.nextRunId(),
-        drafts: await turnEndDraftsFrom({
-          cache,
+        drafts: await turnEndBodiesOf({
+          deps: this.deps,
+          record: args.record,
           turnId: args.turnId,
           ending: args.ending,
-          notify: turnNotifyRowOf(facts),
+          facts,
         }),
       })
     } catch (error) {

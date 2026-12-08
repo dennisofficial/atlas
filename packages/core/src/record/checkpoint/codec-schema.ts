@@ -70,14 +70,6 @@ export const hostStateSchema = z.object({
     lastStopSeq: z.number().int(),
     lastAt: z.string().optional(),
     lastEndSeq: seqSchema,
-    lastEnded: z
-      .object({
-        turnId: z.string(),
-        outcome: z.string(),
-        by: z.string(),
-        operatorTurn: z.boolean().optional(),
-      })
-      .optional(),
     operatorBeforeLastEnd: z.boolean(),
     operatorSinceLastEnd: z.boolean(),
     work: z.object({
@@ -123,6 +115,7 @@ export const hostStateSchema = z.object({
     oomIncidentIds: z.array(z.string()),
     fellBackAgents: z.array(z.string()),
     owedStopScopes: mapOf,
+    owedTeammateRelays: mapOf,
   }),
   waits: waitsSchema,
   postedAt: z.object({ recent: z.array(z.tuple([seqSchema, z.string()])) }),

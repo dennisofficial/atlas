@@ -5,7 +5,7 @@ import {
   type TurnOutcome,
 } from '@dltech/atlas-agent'
 import type { ControlPlane } from '@dltech/atlas-control'
-import { toRunId } from '@dltech/atlas-core'
+import { TEAMMATE_RELAY_OWED_KIND, toRunId } from '@dltech/atlas-core'
 import { describe, expect, it } from 'bun:test'
 
 import { HeldTurns } from '../held-turns'
@@ -19,74 +19,55 @@ const FAILED: TurnOutcome = {
   cause: 'boom',
 }
 
-type Report = { sessionId: string; text: string; clientId?: string | undefined }
-
 const runnerOf = (outcome: TurnOutcome): LoopTurnRunner =>
   ({
     runTurn: () => Promise.resolve(outcome),
     resume: () => Promise.resolve(outcome),
   }) as unknown as LoopTurnRunner
 
-const setup = (row: { nested: boolean; spawnedBySessionId: string | null }) => {
-  const reports: Report[] = []
+const appendedOf = async (outcome: TurnOutcome) => {
+  const reports: unknown[] = []
   const plane = {
-    readSession: async ({ sessionId }: { sessionId: string }) => ({
-      sessionId,
-      title: 'Fix login',
-      ...row,
-    }),
-    reportToSpawner: async (report: Report) => {
+    readSession: async () => undefined,
+    reportToSpawner: async (report: unknown) => {
       reports.push(report)
       return { inboxId: 1 }
     },
   } as unknown as ControlPlane
-  const turns = new HeldTurns(depsOf({ plane }))
-  return { reports, turns, log: new FakeLog(THREAD, []) }
-}
-
-const drive = async (args: {
-  turns: HeldTurns
-  log: FakeLog
-  outcome: TurnOutcome
-}): Promise<void> => {
-  await args.turns.drive({
-    runner: runnerOf(args.outcome),
-    record: args.log,
+  const log = new FakeLog(THREAD, [])
+  await new HeldTurns(depsOf({ plane })).drive({
+    runner: runnerOf(outcome),
+    record: log,
     threadId: THREAD,
     pause: new PauseSignal(),
     resume: false,
   })
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  return log.appended
 }
 
-describe('relay a failed teammate turn to the spawner', () => {
-  it('reports once with a key of the session and turn', async () => {
-    const { reports, turns, log } = setup({ nested: true, spawnedBySessionId: 'parent-1' })
+const owedFactsIn = (appended: Awaited<ReturnType<typeof appendedOf>>) =>
+  appended.filter(
+    (draft) => draft.type === 'fact-recorded' && draft.kind === TEAMMATE_RELAY_OWED_KIND,
+  )
 
-    await drive({ turns, log, outcome: FAILED })
+describe('owe the spawner a failed teammate turn', () => {
+  it('records the relay as owed in the same append as the turn end', async () => {
+    const appended = await appendedOf(FAILED)
 
-    expect(reports).toEqual([
+    const ended = appended.findIndex((draft) => draft.type === 'turn-ended')
+    expect(ended).toBeGreaterThanOrEqual(0)
+    expect(owedFactsIn(appended)).toEqual([
       {
-        sessionId: 'session-turns',
-        text: 'Teammate Fix login stopped: its turn failed. Check it, then restart it or take over its work.',
-        clientId: 'teammate-turn-failed:session-turns:turn-event-1',
+        type: 'fact-recorded',
+        key: 'teammate-relay-owed:turn-event-1',
+        kind: TEAMMATE_RELAY_OWED_KIND,
       },
     ])
   })
 
-  it('reports nothing when the turn completed', async () => {
-    const { reports, turns, log } = setup({ nested: true, spawnedBySessionId: 'parent-1' })
+  it('owes nothing when the turn completed', async () => {
+    const appended = await appendedOf({ status: ETurnStatus.Completed, runId: RUN })
 
-    await drive({ turns, log, outcome: { status: ETurnStatus.Completed, runId: RUN } })
-
-    expect(reports).toEqual([])
-  })
-
-  it('reports nothing for a session that is not nested', async () => {
-    const { reports, turns, log } = setup({ nested: false, spawnedBySessionId: 'parent-1' })
-
-    await drive({ turns, log, outcome: FAILED })
-
-    expect(reports).toEqual([])
+    expect(owedFactsIn(appended)).toEqual([])
   })
 })

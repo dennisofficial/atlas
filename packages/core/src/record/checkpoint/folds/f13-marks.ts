@@ -2,6 +2,7 @@ import { EInputKind } from '../../input-events'
 import { isCached, type StepInput } from '../types'
 import { callScopeKeyOf } from '../scope-key'
 import { STOP_OWED_KIND, STOP_PAID_KIND } from '../../stop-debts'
+import { TEAMMATE_RELAY_OWED_KIND, TEAMMATE_RELAY_PAID_KIND } from '../../teammate-relay-debts'
 
 export const MARK_SET_LIMIT = 256
 
@@ -11,6 +12,7 @@ export type MarksFold = {
   oomIncidentIds: readonly string[]
   fellBackAgents: readonly string[]
   owedStopScopes: ReadonlyMap<string, number>
+  owedTeammateRelays: ReadonlyMap<string, number>
 }
 
 export const initial: MarksFold = {
@@ -19,6 +21,7 @@ export const initial: MarksFold = {
   oomIncidentIds: [],
   fellBackAgents: [],
   owedStopScopes: new Map(),
+  owedTeammateRelays: new Map(),
 }
 
 const newest = (values: readonly string[], value: string): readonly string[] =>
@@ -35,6 +38,21 @@ const withoutScope = (scopes: ReadonlyMap<string, number>, scope: string) => {
   next.delete(scope)
   return next
 }
+
+const withRelayFact = (args: {
+  fold: MarksFold
+  event: { key: string; kind: string; seq: number }
+}): MarksFold => {
+  const turnId = scopeOfFact(args.event)
+  if (turnId === undefined) return args.fold
+  const owed = args.fold.owedTeammateRelays
+  if (args.event.kind === TEAMMATE_RELAY_PAID_KIND) {
+    return { ...args.fold, owedTeammateRelays: withoutScope(owed, turnId) }
+  }
+  return { ...args.fold, owedTeammateRelays: new Map(owed).set(turnId, args.event.seq) }
+}
+
+const RELAY_KINDS: readonly string[] = [TEAMMATE_RELAY_OWED_KIND, TEAMMATE_RELAY_PAID_KIND]
 
 export const step = (fold: MarksFold, input: StepInput): MarksFold => {
   if (!isCached(input)) return fold
@@ -56,6 +74,7 @@ export const step = (fold: MarksFold, input: StepInput): MarksFold => {
         owedStopScopes: withoutScope(fold.owedStopScopes, callScopeKeyOf(event.callId)),
       }
     case 'fact-recorded': {
+      if (RELAY_KINDS.includes(event.kind)) return withRelayFact({ fold, event })
       if (event.kind !== STOP_OWED_KIND && event.kind !== STOP_PAID_KIND) return fold
       const scope = scopeOfFact(event)
       if (scope === undefined) return fold
@@ -71,4 +90,8 @@ export const step = (fold: MarksFold, input: StepInput): MarksFold => {
 
 export const owedStopScopesOfFold = (fold: MarksFold): readonly string[] => [
   ...fold.owedStopScopes.keys(),
+]
+
+export const owedTeammateRelaysOfFold = (fold: MarksFold): readonly string[] => [
+  ...fold.owedTeammateRelays.keys(),
 ]

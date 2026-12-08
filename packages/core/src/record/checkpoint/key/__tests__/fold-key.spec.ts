@@ -146,7 +146,7 @@ describe('the fold corpus', () => {
 describe('the host key through the generalised fold', () => {
   it('is the pinned host key, which moves only when a fold or the corpus changes', () => {
     expect(foldKeyOf({ views: [] })).toBe(
-      '0776bd7018a51b8b52359d3171a1390e33c936a83334480ca90f814898931d29',
+      '7b599eae6fc41b5fd7b16e72567fd3d97c5223b149e9c974f4ad65e04c2aa185',
     )
   })
 })
