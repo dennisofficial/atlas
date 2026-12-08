@@ -179,7 +179,7 @@ describe('HeldTurns turn boundaries', () => {
     })
 
     await expect(failed).rejects.toThrow('runner blew up')
-    expect(log.appended.at(-1)).toMatchObject({
+    expect(log.appended.findLast((draft) => draft.type === 'turn-ended')).toMatchObject({
       type: 'turn-ended',
       outcome: ETurnOutcome.Failed,
       by: ETurnEndedBy.Host,

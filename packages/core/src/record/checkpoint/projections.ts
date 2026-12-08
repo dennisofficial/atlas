@@ -3,7 +3,7 @@ import type { ESetupPhase } from '../../workspace/setup-notice'
 import type { InboxEntry } from '../inbox'
 import { meterOf } from '../views/meter-state'
 import { pendingInputIdsOf, pendingNoticesOf } from '../pending-inputs'
-import { owedStopScopesOfFold } from './folds/f13-marks'
+import { owedStopScopesOfFold, owedTeammateRelaysOfFold } from './folds/f13-marks'
 import * as f05 from './folds/f05-turn'
 import * as f06 from './folds/f06-workspace'
 import * as f07 from './folds/f07-resize'
@@ -90,6 +90,9 @@ export const unfinishedCommandIdsOfState = (state: HostState): readonly number[]
 
 export const owedStopScopesOfState = (state: HostState): readonly string[] =>
   owedStopScopesOfFold(state.marks)
+
+export const owedTeammateRelaysOfState = (state: HostState): readonly string[] =>
+  owedTeammateRelaysOfFold(state.marks)
 
 export type CrewChild = SpawnedChild & { answered: boolean }
 

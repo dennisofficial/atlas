@@ -2,6 +2,9 @@ import {
   deriveStatus,
   type ENotifyMoment,
   notifyDecisionOf,
+  TEAMMATE_RELAY_OWED_KIND,
+  teammateRelayOwedAtEnd,
+  teammateRelayOwedKeyOf,
   type TurnNotifyFacts,
   notifyMomentOf,
   type ESessionStatus,
@@ -11,8 +14,10 @@ import { logFieldsOf } from '@dltech/atlas-observability'
 
 import type { HeldSessionDeps } from './held-session-deps'
 import type { TurnLog } from './held-turns'
-import { relayTeammateFailureOf } from './teammate-failure-relay'
+import type { AppendBody } from './record/append-drafts'
+import { relayOwedTeammateFailuresOf } from './teammate-failure-relay'
 import type { TurnEnding } from './turn-boundary'
+import { turnEndDraftsFrom } from './turn-end-drafts'
 
 export { turnNotifyFactsOfState, type TurnNotifyFacts } from '@dltech/atlas-core'
 
@@ -78,6 +83,51 @@ export const notifyTurnOf = (args: {
   })
 }
 
+const relayOwedDraftsOf = (args: {
+  deps: HeldSessionDeps
+  record: TurnLog
+  turnId: string
+  ending: TurnEnding
+  facts: TurnNotifyFacts
+}): AppendBody[] => {
+  const cache = args.record.eventCache()
+  const owed = teammateRelayOwedAtEnd({
+    state: cache.hostState(),
+    threadId: args.record.threadId,
+    turnId: args.turnId,
+    ending: args.ending,
+    operatorTurn: args.facts.operatorTurn,
+    seq: cache.currentHead().seq + 1,
+    queuedSince: cache.queuedSince(),
+    now: new Date(args.deps.timers.now()).toISOString(),
+  })
+  if (!owed) return []
+  return [
+    {
+      type: 'fact-recorded',
+      key: teammateRelayOwedKeyOf(args.turnId),
+      kind: TEAMMATE_RELAY_OWED_KIND,
+    },
+  ]
+}
+
+export const turnEndBodiesOf = async (args: {
+  deps: HeldSessionDeps
+  record: TurnLog
+  turnId: string
+  ending: TurnEnding
+  facts: TurnNotifyFacts
+}): Promise<AppendBody[]> => {
+  const owed = relayOwedDraftsOf(args)
+  const ended = await turnEndDraftsFrom({
+    cache: args.record.eventCache(),
+    turnId: args.turnId,
+    ending: args.ending,
+    notify: turnNotifyRowOf(args.facts),
+  })
+  return [...ended, ...owed]
+}
+
 export const announceTurnEndOf = (args: {
   deps: HeldSessionDeps
   record: TurnLog
@@ -86,9 +136,5 @@ export const announceTurnEndOf = (args: {
   facts: TurnNotifyFacts
 }): void => {
   notifyTurnOf(args)
-  relayTeammateFailureOf({
-    ...args,
-    operatorTurn: args.facts.operatorTurn,
-    momentOf: () => turnMomentOf(args),
-  })
+  relayOwedTeammateFailuresOf({ deps: args.deps, record: args.record })
 }

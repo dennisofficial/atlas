@@ -115,6 +115,7 @@ export const hostStateSchema = z.object({
     oomIncidentIds: z.array(z.string()),
     fellBackAgents: z.array(z.string()),
     owedStopScopes: mapOf,
+    owedTeammateRelays: mapOf,
   }),
   waits: waitsSchema,
   postedAt: z.object({ recent: z.array(z.tuple([seqSchema, z.string()])) }),

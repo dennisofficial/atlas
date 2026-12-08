@@ -58,6 +58,8 @@ export type HandoffScenario = {
   preparedInstanceId?: string
   /** what the pod runs as the setup script; the work under test when the scenario is a setup */
   setupScript?: string
+  /** seeds the session as a teammate whose spawner is `spawnerSessionIdOf(sessionId)` */
+  teammate?: boolean
   /** host knobs both hosts get, so the handover runs the same configuration */
   knobs?: HostKnobs
   takeOverScripts?(args: {
@@ -118,6 +120,7 @@ export const describeHandoff = (scenario: HandoffScenario): void => {
           ? {}
           : { preparedInstanceId: scenario.preparedInstanceId }),
         ...(scenario.files === undefined ? {} : { files: scenario.files }),
+        ...(scenario.teammate === true ? { teammate: true } : {}),
       })
       if (prompt === null) await args.rig.wakePod(sessionId)
       const daemon = await args.rig.spawnDaemonFor({ sessionId })

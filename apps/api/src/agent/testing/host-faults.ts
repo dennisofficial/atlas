@@ -1,5 +1,9 @@
 import { ControlPlane, RecordCorruptError } from '@dltech/atlas-control'
-import { COMMAND_OUTCOME_EVENT_TYPES, EMessageOrigin } from '@dltech/atlas-core'
+import {
+  COMMAND_OUTCOME_EVENT_TYPES,
+  EMessageOrigin,
+  TEAMMATE_RELAY_PAID_KIND,
+} from '@dltech/atlas-core'
 import type { LogPort } from '@dltech/atlas-observability'
 import { INBOX_KIND_MESSAGE } from '@dltech/atlas-protocol'
 
@@ -13,6 +17,8 @@ export enum EHostFault {
   SpyWake = 'spy-wake',
   CommandOutcomeHangs = 'command-outcome-hangs',
   ToolResultHangs = 'tool-result-hangs',
+  ReportToSpawnerHangs = 'report-to-spawner-hangs',
+  RelayPaidHangs = 'relay-paid-hangs',
 }
 
 export const hostFaultOf = (raw: string | undefined): EHostFault | undefined => {
@@ -71,6 +77,21 @@ const toolResultHangs = (args: { plane: ControlPlane; log: LogPort }): Append =>
   }
 }
 
+const relayPaidHangs = (args: { plane: ControlPlane; log: LogPort }): Append => {
+  return async (params) => {
+    const isPaid = params.events.some(
+      (event) =>
+        typeof event === 'object' &&
+        event !== null &&
+        'kind' in event &&
+        event.kind === TEAMMATE_RELAY_PAID_KIND,
+    )
+    if (!isPaid) return args.plane.append(params)
+    announce({ log: args.log, message: 'fault: relay paid append hangs' })
+    return new Promise<never>(() => {})
+  }
+}
+
 const revokeThrowsTwice = (args: { plane: ControlPlane; log: LogPort }): Revoke => {
   let thrown = 0
   return async (params) => {
@@ -116,6 +137,16 @@ const overridesOf = (args: {
   if (fault === EHostFault.ToolResultHangs) {
     return { ...spyWake, append: toolResultHangs(args) }
   }
+  if (fault === EHostFault.ReportToSpawnerHangs) {
+    return {
+      ...spyWake,
+      reportToSpawner: async () => {
+        announce({ log, message: 'fault: report to spawner hangs' })
+        return new Promise<never>(() => {})
+      },
+    }
+  }
+  if (fault === EHostFault.RelayPaidHangs) return { ...spyWake, append: relayPaidHangs(args) }
   if (fault === EHostFault.RevokeThrowsTwice) return { ...spyWake, revoke: revokeThrowsTwice(args) }
   if (fault === EHostFault.PostDuringRevoke) return { ...spyWake, revoke: postDuringRevoke(args) }
   return spyWake

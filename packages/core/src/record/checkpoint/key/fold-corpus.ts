@@ -1,4 +1,5 @@
 import { EInputConsumed, RECORD_ONLY_TYPES, type RecordEventBody } from '../../event'
+import { TEAMMATE_RELAY_OWED_KIND, teammateRelayOwedKeyOf } from '../../teammate-relay-debts'
 import { TOOL_SEARCH_NAME } from '../../../tools/deferred'
 import { CORE_SAMPLES } from './core-samples'
 import type { FoldCase } from './fold-case'
@@ -191,6 +192,18 @@ const SCENARIOS: readonly Scenario[] = [
       { ...RECORD_SAMPLES['input-posted'], inboxId: 2, kind: 'stop', message: undefined },
       { type: 'input-consumed', inboxId: 2, consumed: EInputConsumed.Stop },
       RECORD_SAMPLES['turn-ended'],
+    ],
+  },
+  {
+    name: 'interaction:teammate-relay-owed',
+    events: [
+      ...OPEN_TURN,
+      RECORD_SAMPLES['turn-ended'],
+      {
+        type: 'fact-recorded',
+        key: teammateRelayOwedKeyOf('turn-1'),
+        kind: TEAMMATE_RELAY_OWED_KIND,
+      },
     ],
   },
   {

@@ -117,6 +117,40 @@ export type SeedSessionArgs = {
   prepared: boolean
   preparedInstanceId?: string | undefined
   files?: readonly SpawnFile[] | undefined
+  teammate?: boolean | undefined
+}
+
+export const spawnerSessionIdOf = (sessionId: string): string => `${sessionId}-spawner`
+
+const createSeededSession = async (args: {
+  plane: ControlPlane
+  sessionId: string
+  mainThreadId: string
+  teammate: boolean
+}): Promise<void> => {
+  if (!args.teammate) {
+    await args.plane.createSession({
+      sessionId: args.sessionId,
+      userId: 'user-1',
+      projectId: 'proj-1',
+      mainThreadId: args.mainThreadId,
+    })
+    return
+  }
+  const spawnerSessionId = spawnerSessionIdOf(args.sessionId)
+  await args.plane.createSession({
+    sessionId: spawnerSessionId,
+    userId: 'user-1',
+    projectId: 'proj-1',
+    mainThreadId: `thread-${spawnerSessionId}`,
+  })
+  const spawned = await args.plane.spawnPeer({
+    spawnerSessionId,
+    sessionId: args.sessionId,
+    mainThreadId: args.mainThreadId,
+    nested: true,
+  })
+  if ('refused' in spawned) throw new Error(`seeding teammate refused: ${spawned.refused}`)
 }
 
 export type NewSessionArgs = Omit<SeedSessionArgs, 'store' | 'prepared'> & {
@@ -127,11 +161,11 @@ export const seedSession = async (args: SeedSessionArgs): Promise<string> => {
   const mainThreadId = `thread-${args.sessionId}`
   await args.store.transact(async (tx) => {
     const plane = new ControlPlane({ store: new JoinedStore(args.store, tx) })
-    await plane.createSession({
+    await createSeededSession({
+      plane,
       sessionId: args.sessionId,
-      userId: 'user-1',
-      projectId: 'proj-1',
       mainThreadId,
+      teammate: args.teammate === true,
     })
     if (args.prepared) {
       await seedPrepared({
@@ -147,7 +181,7 @@ export const seedSession = async (args: SeedSessionArgs): Promise<string> => {
       kind: INBOX_KIND_MESSAGE,
       payload: JSON.stringify({
         text: args.text,
-        via: EMessageOrigin.Operator,
+        via: args.teammate === true ? EMessageOrigin.PeerAgent : EMessageOrigin.Operator,
         ...(args.files === undefined ? {} : { files: args.files }),
       }),
     })
