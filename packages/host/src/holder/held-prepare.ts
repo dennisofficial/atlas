@@ -27,6 +27,7 @@ import { PreparedInstance } from './prepared-instance'
 import { setupNoticesOf } from './prepare-notices'
 import { recordPrepare } from './prepare-record'
 import { preparedWithContextFiles, type ContextSeedGate } from './context-seed'
+import type { ContextRestoreGate } from './context/context-restore-gate'
 import type { SessionRecord } from './record/record-adapter'
 
 const appendFailureReporter =
@@ -62,6 +63,7 @@ export class HeldPrepare {
     private readonly args: {
       deps: HeldSessionDeps
       seed: ContextSeedGate
+      restore: ContextRestoreGate
       abandoned(): boolean
       onSettled(args: { failed: boolean }): void
       onSetupEnded(): void
@@ -194,6 +196,7 @@ export class HeldPrepare {
           sessionId: deps.sessionId,
         }),
       )
+      if (recorded.ok) await this.restoreContext()
       await this.timed(EPreparePhase.Record, () =>
         this.record({ ...start, runId, result: recorded }),
       )
@@ -208,6 +211,16 @@ export class HeldPrepare {
       })
       return { failed: false }
     }
+  }
+
+  private async restoreContext(): Promise<void> {
+    await this.args.restore.restore().catch((error: unknown) =>
+      this.args.deps.log?.error({
+        source: 'holder.prepare',
+        message: `restoring the context folder of ${this.args.deps.sessionId} failed`,
+        ...logFieldsOf({ error }),
+      }),
+    )
   }
 
   private async timed<T>(name: EPreparePhase, work: () => Promise<T>): Promise<T> {

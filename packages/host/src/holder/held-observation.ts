@@ -95,6 +95,9 @@ export class HeldObservation {
   private readonly changes: ChangesSnapshotter | undefined
   private readonly context: ContextMirror | undefined
   private readonly preparation: IdleReleasePreparation
+  private readonly contextReady: (() => Promise<void>) | undefined
+  private ended = false
+  private contextOpen = false
   private unsubscribeCheckouts: (() => void) | undefined
 
   constructor(args: {
@@ -105,6 +108,7 @@ export class HeldObservation {
     branches: BranchObserver
     oom?: OomObserver | undefined
     podSamples?: PodSampleObserver | undefined
+    contextReady?: (() => Promise<void>) | undefined
     request(): void
   }) {
     this.deps = args.deps
@@ -118,6 +122,7 @@ export class HeldObservation {
     this.podSamples = args.podSamples
     this.changes = createChangesSnapshotter(args)
     this.context = createContextMirror(args)
+    this.contextReady = args.contextReady
     this.preparation = new IdleReleasePreparation({
       work: () => this.preparedObservation(),
       faulted: (error: unknown) => this.faulted(error),
@@ -133,7 +138,28 @@ export class HeldObservation {
     this.unsubscribeCheckouts = this.runtime.onCheckout?.(() => this.changes?.rearm())
     this.diskFull?.start()
     this.changes?.start()
-    this.context?.start()
+    this.startContext()
+  }
+
+  private startContext(): void {
+    const context = this.context
+    if (context === undefined) return
+    if (this.contextReady === undefined) return this.openContext(context)
+    void this.contextReady()
+      .then(() => {
+        if (!this.ended) this.openContext(context)
+      })
+      .catch((error: unknown) => this.faulted(error))
+  }
+
+  private openContext(context: ContextMirror): void {
+    this.contextOpen = true
+    context.start()
+  }
+
+  private rescanContext(): Promise<void> {
+    if (!this.contextOpen) return Promise.resolve()
+    return this.context?.rescanNow() ?? Promise.resolve()
   }
 
   turnStarted(): Promise<void> {
@@ -143,7 +169,7 @@ export class HeldObservation {
 
   async turnEnded(): Promise<void> {
     void this.changes?.snapshotNow(ESnapshotTrigger.TurnEnd)
-    void this.context?.rescanNow()
+    void this.rescanContext()
     await this.podSamples?.turnEnded()
   }
 
@@ -152,6 +178,7 @@ export class HeldObservation {
   }
 
   drain(): void {
+    this.ended = true
     this.preparation.stop()
     this.branches.stop()
     this.oom?.stop()
@@ -163,6 +190,7 @@ export class HeldObservation {
   }
 
   async stop(): Promise<void> {
+    this.ended = true
     this.preparation.stop()
     this.branches.stop()
     this.oom?.stop()
@@ -225,7 +253,7 @@ export class HeldObservation {
           await laps.time({
             name: 'contextRescan',
             work: async () => {
-              await this.context?.rescanNow().catch((error: unknown) => this.faulted(error))
+              await this.rescanContext().catch((error: unknown) => this.faulted(error))
             },
           })
           await laps.time({

@@ -6,7 +6,7 @@ import { sandboxWaitLabelOf } from '@dltech/atlas-client/stream'
 import { EPodPowerPhase } from '@dltech/atlas-core'
 import { useClickRegion } from '../hooks/use-click-region'
 import { EKeyGroup, EKeyLayer, useKeyBindings } from '../keys'
-import type { PodStartSignal } from '../pod-start-signal'
+import { type PodStartSignal, REPLACE_POD_HINT } from '../pod-start-signal'
 import { retryLabel, type RetryWait } from '../retry-countdown'
 import { formatElapsed, formatTokens, glyph, theme } from '../theme'
 import { ShimmerLine, SpinnerGlyph } from './shimmer-line'
@@ -136,6 +136,11 @@ export function WorkingLine(props: {
             <span fg={theme.hint}>{startLine}</span>
           </text>
         )}
+        {props.podStart?.replacePod === true ? (
+          <text wrapMode="none" flexShrink={0}>
+            <span fg={theme.hint}>{REPLACE_POD_HINT}</span>
+          </text>
+        ) : null}
       </box>
     )
   }

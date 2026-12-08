@@ -30,3 +30,11 @@ export const cancelPodResize = async (args: {
 }): Promise<void> => {
   await args.api.command({ sessionId: args.sessionId, name: 'cancel-resize', args: {} })
 }
+
+export const replacePod = async (args: { api: PodResizeApi; sessionId: string }): Promise<void> => {
+  await args.api.command({
+    sessionId: args.sessionId,
+    name: 'replace-pod',
+    args: { confirmed: true },
+  })
+}

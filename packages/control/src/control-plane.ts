@@ -848,6 +848,21 @@ export class ControlPlane {
     return this.store.transact((tx) => tx.listContextFiles(params))
   }
 
+  async markContextRestorePending(params: { sessionId: string; at: string }): Promise<boolean> {
+    return this.store.transact((tx) => tx.markContextRestorePending(params))
+  }
+
+  async readContextRestorePending(params: { sessionId: string }): Promise<string | undefined> {
+    return this.store.transact((tx) => tx.readContextRestorePending(params))
+  }
+
+  async consumeContextRestorePending(params: {
+    sessionId: string
+    pendingAt: string
+  }): Promise<boolean> {
+    return this.store.transact((tx) => tx.consumeContextRestorePending(params))
+  }
+
   async contextFileOf(params: { sessionId: string; path: string }): Promise<ContextFileRow | null> {
     return this.store.transact((tx) => tx.contextFileOf(params))
   }

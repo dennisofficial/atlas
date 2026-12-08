@@ -93,6 +93,11 @@ import {
   upsertContextFilesIn,
 } from './postgres-context-files'
 import {
+  consumeContextRestorePendingIn,
+  markContextRestorePendingIn,
+  readContextRestorePendingIn,
+} from './postgres-context-restore'
+import {
   blobHashesPresent,
   blobReferencedIn,
   insertBlobRefRows,
@@ -556,6 +561,21 @@ export class PostgresTx implements ControlTx {
 
   async listContextFiles(params: { sessionId: string }): Promise<readonly ContextFileRow[]> {
     return listContextFilesIn({ tx: this.tx, ...params })
+  }
+
+  async markContextRestorePending(params: { sessionId: string; at: string }): Promise<boolean> {
+    return markContextRestorePendingIn({ tx: this.tx, ...params })
+  }
+
+  async readContextRestorePending(params: { sessionId: string }): Promise<string | undefined> {
+    return readContextRestorePendingIn({ tx: this.tx, ...params })
+  }
+
+  async consumeContextRestorePending(params: {
+    sessionId: string
+    pendingAt: string
+  }): Promise<boolean> {
+    return consumeContextRestorePendingIn({ tx: this.tx, ...params })
   }
 
   async contextFileOf(params: { sessionId: string; path: string }): Promise<ContextFileRow | null> {

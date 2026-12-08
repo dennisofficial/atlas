@@ -11,12 +11,16 @@ import {
   type HarnessNoticeAction,
 } from '@dltech/atlas-ui/ai/harness-notice'
 
+import { ReplacePodDialog } from '@/features/pods/replace-pod-dialog'
+import { useReplacePod } from '@/features/pods/use-replace-pod'
+
 import {
   ENoticeAction,
   ENoticeTone,
   type NoticeContext,
   type NoticeItem,
 } from '../data/transcript-items'
+import { useToolPictureSession } from './tool-picture-session'
 
 const SUPERSEDED = 'superseded'
 
@@ -66,10 +70,14 @@ function actionsOf(args: {
   row: WakeRowView | undefined
   onChangePodSize: (() => void) | null
   onRetryWake: (() => void) | null
+  onReplacePod: (() => void) | null
 }): HarnessNoticeAction[] {
   const actions: HarnessNoticeAction[] = []
   if (args.row?.action === EWakeRowAction.Retry && args.onRetryWake !== null) {
     actions.push({ label: 'Retry', onClick: args.onRetryWake })
+  }
+  if (args.row?.replacePod === true && args.onReplacePod !== null) {
+    actions.push({ label: 'Replace pod', onClick: args.onReplacePod })
   }
   const action = actionOf({ item: args.item, onChangePodSize: args.onChangePodSize })
   if (action !== undefined) actions.push(action)
@@ -89,6 +97,8 @@ export function TranscriptNotice({
   onChangePodSize?: (() => void) | null
   onRetryWake?: (() => void) | null
 }) {
+  const sessionId = useToolPictureSession()
+  const replace = useReplacePod(sessionId ?? '')
   const row =
     item.wake === undefined
       ? undefined
@@ -103,21 +113,26 @@ export function TranscriptNotice({
     row,
     onChangePodSize: onChangePodSize ?? null,
     onRetryWake: onRetryWake ?? null,
+    onReplacePod: sessionId === null ? null : replace.handleRequest,
   })
+  const body = row?.body ?? item.body
   return (
-    <HarnessNotice
-      title={row?.title ?? item.title}
-      tone={row === undefined ? TONE[item.tone] : WAKE_TONE[row.tone]}
-      body={row?.body ?? item.body}
-      emptyNote={item.emptyNote}
-      working={row?.working ?? item.working === true}
-      sections={item.contexts?.map((context) => ({
-        id: context.id,
-        label: context.label,
-        content: context.content,
-        ...noteOf(context),
-      }))}
-      {...(actions.length === 0 ? {} : { actions })}
-    />
+    <>
+      <HarnessNotice
+        title={row?.title ?? item.title}
+        tone={row === undefined ? TONE[item.tone] : WAKE_TONE[row.tone]}
+        body={replace.error === undefined ? body : [body, replace.error].filter(Boolean).join(' ')}
+        emptyNote={item.emptyNote}
+        working={row?.working ?? item.working === true}
+        sections={item.contexts?.map((context) => ({
+          id: context.id,
+          label: context.label,
+          content: context.content,
+          ...noteOf(context),
+        }))}
+        {...(actions.length === 0 ? {} : { actions })}
+      />
+      <ReplacePodDialog confirmation={replace} />
+    </>
   )
 }

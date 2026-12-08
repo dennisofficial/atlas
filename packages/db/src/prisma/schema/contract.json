@@ -8131,6 +8131,16 @@
                   }
                 }
               },
+              "contextRestorePendingAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -8606,6 +8616,9 @@
               "fields": {
                 "archivedAt": {
                   "column": "archivedAt"
+                },
+                "contextRestorePendingAt": {
+                  "column": "contextRestorePendingAt"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -18004,6 +18017,14 @@
                     "precision": 3
                   }
                 },
+                "contextRestorePendingAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -20044,7 +20065,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "72d57abb06a1461d567b04c3fb84f9bd3c61f0ced0b808e3cda53527f27ffa3a"
+    "storageHash": "5587478fa8ff48a526a99b3b88f088b894cf596fc08279d4b9657e5501c3aa3c"
   },
   "execution": {
     "executionHash": "c28bcff148c7a477c8d9410d70eb0379948e3d87efeca932761866399bd5f74c",

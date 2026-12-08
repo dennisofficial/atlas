@@ -10,7 +10,7 @@ import {
   nativeControlHandlersOf,
 } from '..'
 
-const CONTROL_HANDLERS_IN_API = new Set(['resize', 'cancel-resize'])
+const CONTROL_HANDLERS_IN_API = new Set(['resize', 'cancel-resize', 'replace-pod'])
 
 const nativeControlHandlers = nativeControlHandlersOf({ suggestName: async () => null })
 
@@ -24,6 +24,7 @@ describe('native commands', () => {
       'mcp',
       'model',
       'rename',
+      'replace-pod',
       'resize',
       'resume',
       'rewind',

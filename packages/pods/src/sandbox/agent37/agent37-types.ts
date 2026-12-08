@@ -31,7 +31,7 @@ export type Agent37Instance = {
   url: string
   status_reason?: Agent37StatusReason | null | undefined
   name?: string | undefined
-  metadata?: Record<string, string> | undefined
+  metadata?: Record<string, string> | null | undefined
   /** Creation time in epoch seconds. */
   created?: number | undefined
   /** When the instance went to sleep, in epoch seconds; null or absent while it never slept. */

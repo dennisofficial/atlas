@@ -162,6 +162,7 @@ describe('noticeFieldsOf for a sandbox wake', () => {
       tone: ENoticeTone.Failed,
       copyText: 'session s1',
       retry: true,
+      replacePod: true,
     })
   })
 
@@ -188,6 +189,7 @@ describe('noticeFieldsOf for a sandbox wake', () => {
       body: 'Agent37 reports the pod running, but Atlas could not reach it. Send a message or press Start pod to try again.',
       tone: ENoticeTone.Attention,
       retry: true,
+      replacePod: true,
     })
   })
 
@@ -216,6 +218,7 @@ describe('noticeFieldsOf for a sandbox wake', () => {
       body: 'Agent37 reports the pod waking for 2 min 30 s. This is taking longer than usual.',
       tone: ENoticeTone.Quiet,
       working: true,
+      replacePod: true,
     })
   })
 })

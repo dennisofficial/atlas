@@ -72,6 +72,14 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 - `podSleeperOf({ env, db })` and `podResizerOf({ env, db })` wire the provider and the config
   source for a pod. Both throw `SandboxNotConfiguredError` when the session has no usable
   credential.
+- `podRetirerOf({ env, db, log? })` (or `sandboxRetirerOf({ client, unlink, log? })`) gives a
+  `SandboxRetirer`. `retire` renames the Agent37 instance `atlas-retired-<podSessionId>`, clears its
+  metadata, sets `{ atlasRetiredPodSessionId }` and reads it back, so no sweep attributes, sleeps or
+  deletes it; it throws while the pod key is still there, and a 404 counts as retired. `unlink`
+  (`unlinkAgent37Instance`) clears the session's instance link and
+  status only while it still names that instance, marks `contextRestorePendingAt`, and announces.
+- `seedStatus` takes an optional `instanceId`; with it, a seed lands only while the row links that
+  instance, so a late wake of a retired instance cannot re-status the row.
 - A `DaemonEndpoint` carries `start`: `EPodStart` says the wake created the pod, woke it,
   repaired a crash loop, or found it already `running`. Agent37 also returns optional `stages`:
   `instanceStartMs` measures start to running (zero if already running), and `daemonReadyMs`
@@ -130,8 +138,11 @@ they read. `apps/api` and `apps/trigger` both use it. It has no framework import
 
 ### Run a pod job
 
-- `runPodSleep`, `runPodResize`, `runPodDiskGrow`, `growPodDisk` are plain
+- `runPodSleep`, `runPodResize`, `runPodReplace`, `runPodDiskGrow`, `growPodDisk` are plain
   functions over injected deps: no database, clock or network of their own.
+- `runPodReplace({ deps, podSessionId, instanceId })` retires the instance, unlinks it, then
+  revokes the lease of the pod session and each session placed on it at the current epoch with
+  `wantsHolder`, re-reading a moved epoch up to `POD_REPLACE_REVOKE_TRIES` times. A rerun is safe.
 - `readPodRebootFacts` reads a session's reboot facts from a `ControlPlane`.
 - `readPodStopBusy` reads what holds a stop: the setup script and an agent turn. The stop waits for
   them and then sleeps the pod.

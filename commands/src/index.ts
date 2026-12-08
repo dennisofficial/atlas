@@ -12,6 +12,7 @@ import { resumeHandler } from './resume/pod'
 import { rotate } from './rotate/spec'
 import { rotateHandler } from './rotate/pod'
 import { rename } from './rename/spec'
+import { REFUSAL_REPLACE_POD_TEXT, replacePod, replacePodArgs } from './replace-pod/spec'
 import { shells } from './shells/spec'
 import { skills } from './skills/spec'
 import { rewindHandler } from './rewind/pod'
@@ -27,6 +28,7 @@ export const nativeCommands: readonly Command[] = [
   resume,
   resize,
   cancelResize,
+  replacePod,
   model,
   help,
   skills,
@@ -57,6 +59,9 @@ export {
   mcp,
   model,
   rename,
+  replacePod,
+  replacePodArgs,
+  REFUSAL_REPLACE_POD_TEXT,
   RESIZE_MAX_DISK_GB,
   resize,
   resizeArgs,

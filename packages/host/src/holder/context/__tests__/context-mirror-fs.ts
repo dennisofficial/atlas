@@ -19,6 +19,8 @@ export type FakeFs = {
   watchRoots: string[][]
   armed: string[]
   stopped: string[]
+  fetches: string[]
+  download: ((url: string) => Promise<Uint8Array | null>) | undefined
   changed: ((event: { watchId: string; paths: string[] }) => void) | undefined
 }
 
@@ -40,6 +42,8 @@ export const fakeFs = (): FakeFs => ({
   watchRoots: [],
   armed: [],
   stopped: [],
+  fetches: [],
+  download: undefined,
   changed: undefined,
 })
 

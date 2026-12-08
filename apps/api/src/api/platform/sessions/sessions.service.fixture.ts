@@ -4,7 +4,7 @@ import {
   ECommandGroup,
   ECommandRunsIn,
 } from '@dltech/atlas-commands'
-import { rename, resize } from '@dltech/atlas-native-commands'
+import { rename, replacePod, resize } from '@dltech/atlas-native-commands'
 import { chainEvents, toRunId, toThreadId, type RecordEventBody } from '@dltech/atlas-core'
 import { z } from 'zod'
 import { FakeMediaStore } from '@dltech/atlas-media/testing'
@@ -162,7 +162,7 @@ export const setupSessionsService = (
     new NoBackgroundWork(),
     registry,
     mediaStore,
-    composeCommands([TEST_COMMAND, rename, modelSet, resize]),
+    composeCommands([TEST_COMMAND, rename, modelSet, resize, replacePod]),
     podSizing,
     podPower,
     dispatcher as unknown as JobsProjectDispatcher,

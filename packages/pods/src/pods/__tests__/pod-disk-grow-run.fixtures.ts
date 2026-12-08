@@ -31,11 +31,7 @@ type FakeArgs = {
     limitBytes: number
     percent: number
   }) => Promise<void>
-  markNudged?: (args: {
-    instanceId: string
-    podSessionId: string
-    percent: number | undefined
-  }) => Promise<void>
+  markNudged?: (args: { instanceId: string; percent: number | undefined }) => Promise<void>
 }
 
 export const factsOf = (over: {

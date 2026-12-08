@@ -517,6 +517,9 @@ export interface ControlTx {
   }): Promise<void>
   removeContextFiles(params: { sessionId: string; paths: readonly string[] }): Promise<void>
   listContextFiles(params: { sessionId: string }): Promise<readonly ContextFileRow[]>
+  markContextRestorePending(params: { sessionId: string; at: string }): Promise<boolean>
+  readContextRestorePending(params: { sessionId: string }): Promise<string | undefined>
+  consumeContextRestorePending(params: { sessionId: string; pendingAt: string }): Promise<boolean>
   contextFileOf(params: { sessionId: string; path: string }): Promise<ContextFileRow | null>
   contextDigestsReferenced(params: { digests: readonly string[] }): Promise<ReadonlySet<string>>
   lockContextDigest(params: { digest: string }): Promise<void>

@@ -29,6 +29,7 @@ export type NoticeFields = {
   working?: true
   copyText?: string
   retry?: true
+  replacePod?: true
   files?: FilesChanged
 }
 
@@ -64,6 +65,7 @@ const wakeNoticeFieldsOf = (args: {
     ...(row.working ? { working: true as const } : {}),
     ...(row.report === undefined || row.report === '' ? {} : { copyText: row.report }),
     ...(row.action === EWakeRowAction.Retry ? { retry: true as const } : {}),
+    ...(row.replacePod ? { replacePod: true as const } : {}),
   }
 }
 

@@ -1,12 +1,12 @@
 # @dltech/atlas-native-commands
 
-The native session commands: `rewind`, `summarise`, `rename`, `resize`, `cancel-resize`, `rotate`,
-`resume`, `model`, `help`, `skills`, `mcp`, `shells` and `artifacts`. The API adds them to the
-command registry of every session.
+The native session commands: `rewind`, `summarise`, `rename`, `resize`, `cancel-resize`,
+`replace-pod`, `rotate`, `resume`, `model`, `help`, `skills`, `mcp`, `shells` and `artifacts`. The API
+adds them to the command registry of every session.
 
 ## Owns
 
-- The thirteen command specs, their zod arguments, their argument hints and the text form of `rewind`,
+- The fourteen command specs, their zod arguments, their argument hints and the text form of `rewind`,
   `summarise`, `rename`, `resize`, `rotate` and `resume`.
 - The holder handlers for `rewind`, `summarise`, `rotate` and `resume`, which run in the agent host.
 - The control handler for `rename`, which sets the session title. A bare `/rename` asks the caller's
@@ -17,7 +17,8 @@ command registry of every session.
 
 - The command contract, the registry, the catalogue and the parser. `@dltech/atlas-commands` owns
   them.
-- The handler that applies a resize. The control plane supplies it for each session.
+- The handlers that apply a resize and a pod replace. The control plane supplies them for each
+  session.
 - The commands of a feature, such as `/shell-kill`, `/agent` and `/service`. They live in that plugin.
 
 ## Entry points
@@ -31,7 +32,8 @@ command registry of every session.
 ### The command list
 
 - `nativeCommands`: the specs, in declaration order — `rewind`, `rename`, `summarise`, `rotate`,
-  `resume`, `resize`, `cancel-resize`, `model`, `help`, `skills`, `mcp`, `shells`, `artifacts`.
+  `resume`, `resize`, `cancel-resize`, `replace-pod`, `model`, `help`, `skills`, `mcp`, `shells`,
+  `artifacts`.
 - `nativeCommandHandlers`: one holder handler for each `host` command, keyed by `inboxKind`.
 - `nativeControlHandlersOf({suggestName})`: the `rename` handler, keyed by the command name.
   `suggestName({sessionId})` answers a name for a bare `/rename`, or `null` to refuse.
@@ -41,6 +43,11 @@ command registry of every session.
   none for it.
 - `cancelResize`, `cancelResizeArgs`: the cancel spec, which takes an empty argument object and
   cancels a resize that waits for the pod to go idle.
+- `replacePod`, `replacePodArgs`: the replace spec, which takes `{ confirmed: true }`. It
+  retires the pod's Agent37 instance and lets the next wake create a fresh one with a full setup.
+  It is `listed: false`, so no slash catalogue offers it. A surface sends it after a confirmation;
+  typed `/replace-pod` text is always refused and points at the Replace pod button. The API
+  supplies its handler.
 - `model`, `help`, `skills`, `mcp`, `shells`, `artifacts`: the client commands. Each opens one
   `EClientAction` (`ModelPicker`, `CommandList`, `Skills`, `Mcp`, `Shells`, `Artifacts`) and none runs
   anywhere on the server. A surface without the panel hides the name. The TUI opens all six.

@@ -73,7 +73,12 @@ export const resolveAgent37Instance = async (args: {
   args.signal.throwIfAborted()
   const readAt = new Date().toISOString()
   const declared = await client.get({ id: instance.id })
-  await args.instances.seedStatus({ podSessionId, status: declared.status, at: readAt })
+  await args.instances.seedStatus({
+    podSessionId,
+    instanceId: instance.id,
+    status: declared.status,
+    at: readAt,
+  })
   return {
     instanceId: instance.id,
     sandboxName,

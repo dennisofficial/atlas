@@ -4,6 +4,7 @@ import { PauseSignal } from '@dltech/atlas-agent'
 import { FencedSettlement } from './fenced-settlement'
 import type { SessionRuntime } from './ports'
 import { ContextSeedGate } from './context-seed'
+import type { ContextRestoreGate } from './context/context-restore-gate'
 import type { CrewRoom } from './crew'
 import { logDriveFault } from './held-runner'
 import { runTurnPrelude, settleAndAdoptOf } from './takeover-work'
@@ -39,6 +40,7 @@ export class HeldSession {
   private readonly turns: HeldTurns
   private readonly prepare: HeldPrepare
   private readonly seed: ContextSeedGate
+  private readonly restore: ContextRestoreGate
   private readonly actions: HeldActions
   private readonly drain: HeldDrain
   private readonly rotation: HeldRotation
@@ -79,6 +81,7 @@ export class HeldSession {
     this.turns = wiring.turns
     this.prepare = wiring.prepare
     this.seed = wiring.seed
+    this.restore = wiring.restore
     this.actions = wiring.actions
     this.drain = wiring.drain
     this.rotation = wiring.rotation
@@ -191,6 +194,7 @@ export class HeldSession {
       rotation: this.rotation,
       actions: this.actions,
       draining: () => this.draining,
+      contextReady: () => this.restore.opened(),
       request: () => this.reconciler?.request(),
       onLeaseLost: (error) => this.ending.lose(lostOutcome(error)),
     })
@@ -206,6 +210,7 @@ export class HeldSession {
       this.prepare.followWorkspace({ record, threadId, attempt: runtime.workspaceGate.result })
     }
     runtime.workspaceGate?.hold(wired.branchesStarted)
+    this.restore.afterWorkspace({ gate: runtime.workspaceGate, target: { record, threadId } })
     void wired.branchesStarted.then(() => takeOver.branchesSettled())
     const completion = this.ending.waitForDrive()
     if (this.lifetimeAbort.signal.aborted || this.ending.outcome !== undefined) return

@@ -133,6 +133,9 @@ a thread's event log.
   `CONTEXT_FILES_GC_GRACE_MS` and `CONTEXT_FILES_GC_ROW_LIMIT` set the default of the second.
 - Context mirror: `upsertContextFiles`, `removeContextFiles`, `listContextFiles`, `contextFileOf`,
   `contextDigestsReferenced`, `commitContextFile` (locked), `removeContextBytesIfUnreferenced`.
+- Context restore after a pod replace: `markContextRestorePending({ sessionId, at })`,
+  `readContextRestorePending({ sessionId })` and `consumeContextRestorePending({ sessionId,
+  pendingAt })`, which clears the marker only when it still holds the value read.
 
 ### Record a sandbox run
 

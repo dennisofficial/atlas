@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 
 import { AgentTranscriptScreen } from './agent-transcript'
 import { useAgentMessage } from './use-agent-message'
@@ -6,8 +6,7 @@ import { useKeyHandlerStack } from './use-key-handler-stack'
 import type { ChatScreenHostProps } from './chat-screen-host-props'
 import { ChatScreen } from './chat-screen'
 import { composerRestoreOf, type ComposerRestore } from './composer-restore'
-import { connectionViewOf } from './connection-view'
-import { pendingOperatorRequestOf } from './operator-request'
+import { useSessionConnection } from './use-session-connection'
 import { usePendingRows } from './use-pending-rows'
 import { useStagedMessages } from './staged-messages'
 import { useOperatorInput } from './use-operator-input'
@@ -24,7 +23,7 @@ import { useSessionChrome } from './use-session-chrome'
 import { useChatPanes } from './use-chat-panes'
 import { useSessionTranscript } from './use-session-transcript'
 import { useSessionCommands } from './use-session-commands'
-import { useSessionWake } from './use-session-wake'
+import { usePodRecovery } from './use-pod-recovery'
 import { useTranscriptPanels } from './use-transcript-panels'
 import { useToolPictureSession } from '../ui/use-tool-picture-session'
 import { useAttachmentDownloadSession } from '../ui/use-attachment-download-session'
@@ -97,11 +96,8 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     openUrl: props.openUrl,
     onProblem: problemOf,
   })
-
   const actions = useCommandRunner({ api: props.client.api, sessionId: props.sessionId })
-
   const panes = useChatPanes({ props, transcript, chrome, actions })
-
   const signIn = useSignInActions({ api: props.client.api })
   const takeBack = usePendingTakeBack({
     api: props.client.api,
@@ -113,15 +109,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onProblem: problemOf,
   })
 
-  const request = useMemo(
-    () => pendingOperatorRequestOf({ events: transcript.foldable }),
-    [transcript.foldable],
-  )
-
-  const connection = useMemo(
-    () => connectionViewOf({ connection: transcript.connection, status: transcript.status }),
-    [transcript.connection, transcript.status],
-  )
+  const { request, connection } = useSessionConnection(transcript)
 
   const operator = useOperatorInput({
     api: props.client.api,
@@ -143,10 +131,14 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onProblem: problemOf,
   })
 
-  const wake = useSessionWake({
+  const { wake, replace, replaceOffered } = usePodRecovery({
     api: props.client.api,
     sessionId: props.sessionId,
     live: connection.cloudConnected,
+    status: transcript.status,
+    entries: transcript.model.entries,
+    now: props.now(),
+    onProblem: problemOf,
   })
 
   const archive = useSessionArchive({
@@ -193,6 +185,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     onModel: props.onModel,
     onRewind: rewind.handleOpen,
     onWake: wake.handleWake,
+    onReplacePod: replace.handleOpen,
     onShells: panes.shells.handleToggle,
     onSkills: panels.skills.handleOpen,
     onMcp: panels.mcp.handleOpen,
@@ -216,6 +209,8 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
     handleTakeBack: takeBack.handleTakeBack,
     attention,
     wake,
+    replace,
+    replaceOffered,
     connection,
     operator,
     menu,
@@ -265,6 +260,7 @@ export function ChatScreenHost(props: ChatScreenHostProps): React.ReactNode {
         attention={attention}
         connection={connection}
         wake={wake}
+        replacing={replace.confirming}
         archive={archive}
         width={props.width}
         height={props.height}

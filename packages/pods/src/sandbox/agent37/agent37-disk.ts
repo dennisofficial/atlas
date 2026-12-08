@@ -9,6 +9,8 @@ export const AGENT37_MAX_DISK_GB = 100
 
 export const AGENT37_DISK_METRICS_HOURS = 1
 
+export const AGENT37_DISK_NUDGE_CLEARED = ''
+
 export const AGENT37_DISK_SAMPLE_MAX_AGE_SECONDS = 300
 
 export type Agent37PodDisk = {
@@ -26,7 +28,7 @@ const podSessionIdOf = (instance: Agent37Instance): string | undefined =>
 
 const nudgedPercentOf = (instance: Agent37Instance): number | undefined => {
   const raw = instance.metadata?.[AGENT37_DISK_NUDGED_KEY]
-  if (raw === undefined) return undefined
+  if (raw === undefined || raw === AGENT37_DISK_NUDGE_CLEARED) return undefined
   const percent = Number.parseInt(raw, 10)
   return Number.isNaN(percent) ? undefined : percent
 }
@@ -102,18 +104,16 @@ export const agent37DiskOf = (args: { client: Agent37Client }) => ({
   },
   markNudged: async (markArgs: {
     instanceId: string
-    podSessionId: string
     percent: number | undefined
   }): Promise<void> => {
-    // https://www.agent37.com/docs/agents-api/instances/edit.md — editing metadata keeps the vm
-    // running, but the map replaces the stored one, so the pod session id goes with it.
+    // https://www.agent37.com/docs/agents-api/instances/edit.md — on 2026-12-08 a live PATCH merged
+    // metadata into the stored map, so this writes only the nudge key and never re-adds the pod key
+    // of an instance a replace retired after the sweep listed it.
     await args.client.edit({
       id: markArgs.instanceId,
       metadata: {
-        [AGENT37_POD_SESSION_KEY]: markArgs.podSessionId,
-        ...(markArgs.percent === undefined
-          ? {}
-          : { [AGENT37_DISK_NUDGED_KEY]: String(markArgs.percent) }),
+        [AGENT37_DISK_NUDGED_KEY]:
+          markArgs.percent === undefined ? AGENT37_DISK_NUDGE_CLEARED : String(markArgs.percent),
       },
     })
   },

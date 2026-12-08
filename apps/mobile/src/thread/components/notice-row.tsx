@@ -5,9 +5,14 @@ import {
   EHarnessNoticeTone,
   FilesChangedSummary,
   HarnessNotice,
+  Text,
+  ETextRole,
+  ETextTone,
 } from '@dltech/atlas-ui-native'
 import * as Clipboard from 'expo-clipboard'
 
+import { REPLACE_POD_LABEL } from '../replace-pod/replace-pod-copy'
+import { useReplacePod } from '../replace-pod/use-replace-pod'
 import { ENoticeTone, type NoticeRow } from '../rows'
 import { AgentOpenLink } from './agent-open-link'
 import { MessageAttachments } from './message-attachments'
@@ -44,6 +49,7 @@ export const NoticeRowView = ({
   }
 
   const { copyText } = row
+  const replace = useReplacePod(sessionId)
   const handleCopy = () => {
     if (copyText === undefined) return
     void Clipboard.setStringAsync(copyText)
@@ -73,6 +79,19 @@ export const NoticeRowView = ({
           size={EButtonSize.Sm}
         />
       ) : null}
+      {row.replacePod === true && sessionId !== undefined ? (
+        <Button
+          label={REPLACE_POD_LABEL}
+          onPress={replace.handleReplace}
+          variant={EButtonVariant.Outline}
+          size={EButtonSize.Sm}
+        />
+      ) : null}
+      {replace.error === undefined ? null : (
+        <Text size={ETextRole.Xs} tone={ETextTone.Destructive}>
+          {replace.error}
+        </Text>
+      )}
       {copyText === undefined ? null : (
         <Button
           label={COPY_REPORT}

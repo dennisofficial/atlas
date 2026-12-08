@@ -44,6 +44,7 @@ const signalOf = (extra: Partial<PodStartSignal>): PodStartSignal => ({
   pod: { phase: undefined, sandboxReason: undefined, agent37Status: undefined },
   retryHint: 'press /wake to retry',
   startLine: undefined,
+  replacePod: false,
   ...extra,
 })
 
@@ -87,6 +88,30 @@ describe('the wake row in the TUI', () => {
   test('counts the wake from the instant the record carries', async () => {
     const startedAt = new Date(Date.now() - 12_000).toISOString()
     expect(await frameOf({ entry: entryOf({ startedAt }) })).toMatch(/Waking sandbox… \d+ s/)
+  })
+
+  test('offers to replace the pod once the wake has run two minutes', async () => {
+    const slow = new Date(Date.now() - 125_000).toISOString()
+    const fresh = new Date(Date.now() - 5_000).toISOString()
+    expect(await frameOf({ entry: entryOf({ startedAt: slow }), latest: true })).toContain(
+      'press R to replace the pod',
+    )
+    expect(await frameOf({ entry: entryOf({ startedAt: fresh }), latest: true })).not.toContain(
+      'press R to replace the pod',
+    )
+  })
+
+  test('shows the replace hint under the waking line when the signal offers it', async () => {
+    const frame = await frameOfNode(
+      <WorkingLine
+        verb={EWorkingVerb.Waking}
+        elapsedMs={125_000}
+        outputTokens={0}
+        interrupting={false}
+        podStart={signalOf({ replacePod: true })}
+      />,
+    )
+    expect(frame).toContain('press R to replace the pod')
   })
 
   test('says how long the wake took once ready', async () => {

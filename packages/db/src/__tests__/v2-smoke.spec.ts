@@ -37,6 +37,7 @@ const sessionRow = () => ({
   podActualVcpus: null,
   podActualMemoryGb: null,
   sandboxStatusReason: null,
+  contextRestorePendingAt: null,
   podAppliedGeneration: null,
   podResizeError: null,
   podWaitingSince: null,

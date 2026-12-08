@@ -56,6 +56,7 @@ export const agent37SeededEndpointOf = async (args: {
       ? undefined
       : args.instances.seedStatus({
           podSessionId: args.podSessionId,
+          instanceId: resolved.instanceId,
           status: instance.status,
           at: args.readAt,
         }),

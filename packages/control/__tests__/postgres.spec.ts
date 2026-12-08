@@ -15,6 +15,7 @@ import {
   describeControlPlaneCheckpoints,
   describeControlPlaneChanges,
   describeControlPlaneContextFiles,
+  describeControlPlaneContextRestore,
   describeControlPlaneClaimCommands,
   describeControlPlaneClaimNext,
   describeControlPlaneClaims,
@@ -157,6 +158,7 @@ describeControlPlaneCheckpoints(conformanceParams)
 describeControlPlaneWakes(conformanceParams)
 describeControlPlaneChanges(conformanceParams)
 describeControlPlaneContextFiles(conformanceParams)
+describeControlPlaneContextRestore(conformanceParams)
 describeControlPlaneViews(conformanceParams)
 describeControlPlaneWorktreeChanges(conformanceParams)
 

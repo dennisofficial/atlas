@@ -126,6 +126,8 @@ decides nothing.
 - `resizePod({ api, sessionId, vcpus, memoryGb, diskGb?, whenIdle })`, `cancelPodResize({ api,
   sessionId })`: send the `resize` and `cancel-resize` commands through the injected
   `PodResizeApi`, which only needs `command(input)`.
+- `replacePod({ api, sessionId })`: sends the `replace-pod` command with `{ confirmed: true }`,
+  which gives the session a new pod and keeps the old one. Call it only after the operator confirms.
 - `podShapeKey(shape)`, `podShapeOptionsOf({ shapes, unavailable, current, pending? })`: the
   stable key of a shape and the `PodShapeOption` list a size picker shows.
 - `podCanResize(state)`: whether the pod state allows a resize.

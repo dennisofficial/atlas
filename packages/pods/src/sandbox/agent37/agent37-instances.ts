@@ -23,5 +23,6 @@ export type Agent37InstanceIds = {
     status: Agent37Status
     at: string
     reason?: string | undefined
+    instanceId?: string | undefined
   }): Promise<void>
 }

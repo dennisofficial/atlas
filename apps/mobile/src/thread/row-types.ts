@@ -82,6 +82,7 @@ export type NoticeRow = {
   working?: true
   copyText?: string
   retry?: true
+  replacePod?: true
   attachments?: readonly Attachment[]
   files?: FilesChanged
 }

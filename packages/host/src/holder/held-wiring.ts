@@ -22,6 +22,7 @@ export const wireHeldRun = (args: {
   rotation: HeldRotation
   actions: HeldActions
   draining(): boolean
+  contextReady?(): Promise<void>
   request(): void
   onLeaseLost(error: LeaseLostError): void
 }): { crew: CrewRoom; observation: HeldObservation; wired: ReturnType<typeof wireHeldLoop> } => {
@@ -56,6 +57,7 @@ export const wireHeldRun = (args: {
     branches: wired.branches,
     oom: wired.oom,
     podSamples: wired.podSamples,
+    ...(args.contextReady === undefined ? {} : { contextReady: args.contextReady }),
     request: args.request,
   })
   observation.start()
