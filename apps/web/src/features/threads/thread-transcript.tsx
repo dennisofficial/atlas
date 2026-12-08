@@ -1,25 +1,20 @@
 'use client'
 
-import { useCallback, useMemo, useRef, type ReactNode } from 'react'
-import { CirclePauseIcon } from 'lucide-react'
+import { useCallback, useMemo, useRef } from 'react'
 
 import { isWaiting, type BackgroundWork } from '@dltech/atlas-client/crew'
-import { bootViewAt } from '@dltech/atlas-client/session'
+import { bootViewAt, type BootView } from '@dltech/atlas-client/session'
 import { railJumpKeysOf, type RailPromptMark } from '@dltech/atlas-client/stream'
 import { railFocusOf, type PodStartFacts } from '@dltech/atlas-client/transcript'
 import { SandboxBoot } from '@dltech/atlas-ui/ai/sandbox-boot'
 import { Chat, ChatItem, type ChatHandle, type ChatRailApi } from '@dltech/atlas-ui/ai/chat'
 import { TranscriptRail } from '@dltech/atlas-ui/ai/transcript-rail'
 import { RunFailedMarker } from '@dltech/atlas-ui/ai/run-failed-marker'
-import { Trace, TraceIcon, TraceLine, TraceTitle } from '@dltech/atlas-ui/components/trace'
-import type { PodStatus } from '@dltech/atlas-wire/web'
 
 import { useSessionUser } from '@/features/settings/session/use-session-identity'
 import { requestPodWake } from '@/features/sessions/data/use-pod-power'
 import type { QueuedTranscript } from '@/features/sessions/data/queued-transcript'
 
-import { bootTimelineOf, EBootEntryKind, type BootEntry } from './data/boot-timeline'
-import type { BootView } from './data/boot-view'
 import type { TranscriptRow } from './data/transcript'
 import { isLiveTurn } from './data/is-live-turn'
 import { railMarkPositionsOf } from './data/rail-positions'
@@ -50,19 +45,6 @@ const JUMP_RETRY_FRAMES = 20
 const chatKeyOf = (turn: Turn): string =>
   turn.kind === ETurnKind.User && turn.item.clientId !== undefined ? turn.item.clientId : turn.id
 
-function ParkedLine() {
-  return (
-    <Trace>
-      <TraceLine>
-        <TraceIcon>
-          <CirclePauseIcon />
-        </TraceIcon>
-        <TraceTitle>Sandbox parked</TraceTitle>
-      </TraceLine>
-    </Trace>
-  )
-}
-
 function TickingSandboxBoot({ view, onRetry }: { view: BootView; onRetry?: () => void }) {
   const { startedAtMs } = view
   const now = useNowEvery({
@@ -77,27 +59,12 @@ function TickingSandboxBoot({ view, onRetry }: { view: BootView; onRetry?: () =>
   )
 }
 
-function BootEntryItem({ entry, onRetry }: { entry: BootEntry; onRetry: () => void }) {
-  return (
-    <ChatItem id={entry.id}>
-      {entry.kind === EBootEntryKind.Parked ? (
-        <ParkedLine />
-      ) : entry.live ? (
-        <TickingSandboxBoot view={entry.view} onRetry={onRetry} />
-      ) : (
-        <SandboxBoot {...sandboxBootPropsOf(entry.view)} onRetry={onRetry} />
-      )}
-    </ChatItem>
-  )
-}
-
 export function ThreadTranscript({
   sessionId,
   items,
   failureCard,
   repairCard,
   failedLabel,
-  pod,
   podStart,
   working,
   waking = false,
@@ -124,7 +91,6 @@ export function ThreadTranscript({
   failureCard: RunFailureCardProps | null
   repairCard?: RepairCardProps | null
   failedLabel: string | null
-  pod: PodStatus | null
   podStart: PodStartFacts
   working: boolean
   waking?: boolean
@@ -195,7 +161,6 @@ export function ThreadTranscript({
           )
         }
   const settledAt = useMemo(() => lastTurnEndedAt(turns), [turns])
-  const boot = useMemo(() => bootTimelineOf({ turns, pod, now: 0 }), [turns, pod])
   const userName = user?.name
   const actions = useMemo(
     () => ({
@@ -221,12 +186,7 @@ export function ThreadTranscript({
       workHint,
     ],
   )
-  const bootAfter = (index: number): ReactNode[] =>
-    boot
-      .filter((entry) => entry.afterIndex === index)
-      .map((entry) => <BootEntryItem key={entry.id} entry={entry} onRetry={onRetryBoot} />)
-  const fixedItemCount =
-    (sessionBoot == null ? 0 : 1) + boot.filter((entry) => entry.afterIndex === -1).length
+  const fixedItemCount = sessionBoot == null ? 0 : 1
   return (
     <ToolPictureSessionProvider value={sessionId}>
       <TranscriptGallery sessionId={sessionId} turns={turns} chatRef={chatRef}>
@@ -243,8 +203,7 @@ export function ThreadTranscript({
               <TickingSandboxBoot view={sessionBoot} onRetry={onRetryBoot} />
             </ChatItem>
           )}
-          {bootAfter(-1)}
-          {turns.flatMap((turn, index) => [
+          {turns.map((turn) => (
             <ChatItem key={chatKeyOf(turn)} id={turn.id}>
               <GalleryTurn turnId={turn.id}>
                 <TurnView
@@ -254,9 +213,8 @@ export function ThreadTranscript({
                   actions={actions}
                 />
               </GalleryTurn>
-            </ChatItem>,
-            ...bootAfter(index),
-          ])}
+            </ChatItem>
+          ))}
           {repairCard === undefined || repairCard === null ? null : (
             <ChatItem id="turn-failure">
               <RepairCard {...repairCard} />

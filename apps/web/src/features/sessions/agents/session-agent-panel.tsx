@@ -218,7 +218,6 @@ function AgentPanelBody({
                 items={transcriptItems}
                 failureCard={null}
                 failedLabel={null}
-                pod={null}
                 podStart={podStartFactsOf(status)}
                 working={identity.working}
                 background={NOTHING_IN_BACKGROUND}
