@@ -777,7 +777,7 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.084,
+      "inputPerMillion": 0.277,
       "outputPerMillion": 3
     },
     "effort": {
@@ -825,7 +825,7 @@
     ],
     "maxOutputTokens": 943718,
     "cost": {
-      "inputPerMillion": 0.0798,
+      "inputPerMillion": 0.26315,
       "outputPerMillion": 2.85
     },
     "effort": {
@@ -1366,6 +1366,31 @@
   {
     "ref": {
       "providerId": "inference",
+      "modelId": "kimi-k3.1-pro-cyber"
+    },
+    "label": "kimi-k3.1-pro-cyber",
+    "api": "openai-completions",
+    "contextWindow": 1048576,
+    "imageTier": "standard",
+    "inputModalities": [
+      "text",
+      "image"
+    ],
+    "maxOutputTokens": 1048576,
+    "cost": {
+      "inputPerMillion": 2,
+      "outputPerMillion": 10
+    },
+    "effort": {
+      "off": "none",
+      "low": "low",
+      "high": "high",
+      "max": "max"
+    }
+  },
+  {
+    "ref": {
+      "providerId": "inference",
       "modelId": "llama-3.2-1b-instruct"
     },
     "label": "llama-3.2-1b-instruct",
@@ -1458,7 +1483,7 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 0.245,
+      "inputPerMillion": 1.07,
       "outputPerMillion": 15
     },
     "effort": {
@@ -1483,7 +1508,7 @@
     ],
     "maxOutputTokens": 1048576,
     "cost": {
-      "inputPerMillion": 0.45,
+      "inputPerMillion": 1.87,
       "outputPerMillion": 18
     },
     "effort": {
