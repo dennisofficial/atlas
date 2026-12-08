@@ -5,7 +5,7 @@ import {
   type ToggleDefinition,
 } from './definition'
 import { EFFORT_OPTIONS_WITH_INHERIT, INHERIT_EFFORT } from './effort-rows'
-import { ESettingId } from './registry'
+import { ESettingId } from './setting-id'
 import { ESettingKind } from './value'
 
 const GROUP = 'Background processes'
