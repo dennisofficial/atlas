@@ -18,9 +18,10 @@ reaches the API through this package. No client imports `apps/api`.
 
 ## Entry points
 
-| Import                     | Use it for                                                                     |
-| -------------------------- | ------------------------------------------------------------------------------ |
-| `@dltech/atlas-api-router` | The router type, the API client, the failure helpers and the stream transport. |
+| Import                             | Use it for                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| `@dltech/atlas-api-router`         | The router type, the API client, the failure helpers and the stream transport. |
+| `@dltech/atlas-api-router/testing` | Spec helpers that read the body a client sent, as the API reads it.            |
 
 ## Capabilities
 
@@ -58,6 +59,13 @@ reaches the API through this package. No client imports `apps/api`.
 - `SessionStreamHandlers`: `handleFrame`, `handleFailure` and `handleEnd`.
 - `SessionStreamSubscription`: `close()`.
 - The transport parses every frame with `streamServerMessageSchema` before it calls the handler.
+
+### Read a sent body in a spec
+
+- `trpcBodyOf(text)`: the input that a `createApiClient` request body carries. It parses the JSON
+  and unwraps the base64 body. An empty text is `undefined`.
+- `unwrappedBodyOf(parsed)`: unwraps a parsed `{ atlasB64 }` body. Any other value comes back
+  unchanged.
 
 ## Usage
 

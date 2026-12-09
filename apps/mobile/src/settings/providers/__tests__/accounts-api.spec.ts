@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { createApiClient } from '@dltech/atlas-api-router'
+import { unwrappedBodyOf } from '@dltech/atlas-api-router/testing'
 import { EProviderId } from '@dltech/atlas-client/settings'
 import { createProviderAccountsApi } from '../accounts-api'
 
@@ -10,10 +11,7 @@ const setup = () => {
       const url = new URL(String(target))
       const route = url.pathname.split('/').at(-1) ?? ''
       const body: unknown = init?.body === undefined ? undefined : JSON.parse(String(init.body))
-      const decoded: unknown =
-        typeof body === 'object' && body !== null && 'atlasB64' in body
-          ? JSON.parse(atob(String(body.atlasB64)))
-          : body
+      const decoded = unwrappedBodyOf(body)
       const input: unknown = url.searchParams.has('input')
         ? JSON.parse(url.searchParams.get('input') ?? 'null')
         : decoded

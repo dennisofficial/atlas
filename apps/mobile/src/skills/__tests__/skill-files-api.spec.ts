@@ -1,4 +1,5 @@
 import { createApiClient } from '@dltech/atlas-api-router'
+import { unwrappedBodyOf } from '@dltech/atlas-api-router/testing'
 import { groupSkillTarget, toBase64Utf8 } from '@dltech/atlas-client/settings'
 import { describe, expect, it } from 'bun:test'
 import { skillFilesApi } from '../skill-files-api'
@@ -39,9 +40,7 @@ const setup = () => {
       const body = init?.body ? JSON.parse(String(init.body)) : null
       const input = url.searchParams.has('input')
         ? JSON.parse(url.searchParams.get('input') ?? '{}')
-        : body?.atlasB64
-          ? JSON.parse(atob(body.atlasB64))
-          : body
+        : unwrappedBodyOf(body)
       requests.push({ route, input })
       if (conflict && route === 'skills.put')
         return Response.json(
@@ -90,6 +89,14 @@ describe('mobile skill files API', () => {
         content: toBase64Utf8('mine'),
         contentHash: 'hash',
       },
+    })
+  })
+  it('sends a non-ASCII path as the operator typed it', async () => {
+    const { files, requests } = setup()
+    await files.save({ path: 'refs/café ✓.md', text: 'mine', baseRevision: 2 })
+    expect(requests.at(-1)).toMatchObject({
+      route: 'skills.put',
+      input: { path: 'refs/café ✓.md' },
     })
   })
   it('keeps a conflict response distinct from a successful save', async () => {

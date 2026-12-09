@@ -2,9 +2,9 @@ import { mock } from 'bun:test'
 
 import { createApiClient } from '@dltech/atlas-api-router'
 
-import { cloudCall } from '@/lib/api-client'
+import { trpcBodyOf } from '@dltech/atlas-api-router/testing'
 
-import { trpcBodyOf } from './trpc-body'
+import { cloudCall } from '@/lib/api-client'
 
 const liveFetch: typeof fetch = Object.assign(
   (input: Parameters<typeof fetch>[0], init?: RequestInit) => globalThis.fetch(input, init),

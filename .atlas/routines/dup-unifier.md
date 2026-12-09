@@ -14,6 +14,7 @@
 - `normalizedPrRepo` (case-insensitive `github.com/` strip, then lowercase): control `postgres/postgres-subscriptions.ts` lease key now calls core instead of its inline copy.
 - Skill spec/parse/validate/roots: the core `skills/` folder is gone. The api's two name checks import `SKILL_NAME_MAX_LENGTH` from `@dltech/atlas-plugin-skills/core`, the one copy. Core `yaml/` stays (core `commands/frontmatter` and `yaml/parse` use it).
 - `oneLine`, last v2 copies: core `promptPreviewOf` (deleted, `promptMarkOf` calls core), core `sinkNoticeText`, client `prompt-rail` `promptPreviewOf` (deleted; mobile `transcript-rail-model` calls core), plugin web `titleOf`, tui `services.tsx` heading command.
+- `atlasB64` request-body decoders in specs: web `lib/__tests__/trpc-body.ts` and mac `host/__tests__/trpc-body.ts` (deleted), web `cloud-settings` and `operator-request-dock` `bodyOf`, and 4 mobile `*-api.spec.ts` inline decoders now use `@dltech/atlas-api-router/testing` (`trpcBodyOf`, `unwrappedBodyOf`), beside the encoder in `api-router/src/atlas-b64-body.ts`.
 
 ## Ruled out (intentional divergence — do not re-investigate)
 
@@ -28,6 +29,7 @@
 - Shell-name lookalikes that do a different job: web `preview-ports.ts` `labelOf` (trims the command but does not fold it, clips at 28), core `loop-watch.ts` `labelOf` (no trim, `??`, clips at 80), core `fallbackShellName` (clips at 80, feeds a schema), tui `shells.tsx` `named` (a boolean).
 - `repoFullNameOf` vs core `normalizedPrRepo` (case-insensitive strip, then lowercase): different jobs (display name vs match key); folding them changes the case callers show.
 - Any pair across tiers that only looks similar (`agent` retry-ledger vs `client` connection-machine).
+- `atlasB64` decoders that stay: api `_lib/atlas-b64-body.ts` (Express middleware with a 400 path; the api does not depend on api-router, which is generated from it), api-router `client.spec` `decodedBody` (an independent Buffer oracle for the encoder; using the shared decoder there would make the round trip circular), api specs' `encoded` (encoders, not decoders).
 
 ## Backlog (ranked)
 
@@ -141,3 +143,10 @@
 - Pinned first: sink whitespace-only → `…` and payload-trim cases, client tab/blank-line preview, web whitespace-only title → undefined, tui heading render of a multi-line command; all green on main.
 - Mutation-checked 8 ways (`oneLine` no trim, spaces-only fold; web blank check, raw tui command, sink untrimmed source, raw client, core and mobile previews); each fails; restored byte for byte.
 - First `ci:local` caught the mobile caller (a `head -30` grep cut it off): grep callers without a line cap.
+
+### 2026-12-09
+
+- Open PRs #3602 (core messages-from-events), #3601, #3600 (models) touch none of these files. #3603 is this run.
+- New item: 9 spec-side decoders of the `atlasB64` request body (web 4, mac 1, mobile 4) → `@dltech/atlas-api-router/testing`, next to the encoder it inverts. On every body a client sends (one `atlasB64` key, non-empty string) all copies agree, except mobile's `atob`, which read UTF-8 as Latin-1: a latent spec bug, now fixed.
+- Pinned: client.spec already round-trips non-ASCII through an independent Buffer decoder; new decoder table spec; new mobile non-ASCII path case.
+- Mutation-checked 5 ways (Latin-1 decode, extra keys allowed, never unwrap, empty text parsed, encoder without UTF-8); each fails; restored byte for byte (sha256).

@@ -5,6 +5,7 @@ import {
   splitLink,
   TRPCClientError,
 } from '@trpc/client'
+import { wrappedBodyOf } from './atlas-b64-body'
 import type { AppRouter } from './generated/server'
 
 type SubscriptionEventSource = NonNullable<
@@ -40,24 +41,11 @@ const deadlineSignalOf = (args: {
 
 const trpcUrlOf = (baseUrl: string): string => `${baseUrl.replace(/\/+$/, '')}/v1/trpc`
 
-const BASE64_CHUNK_BYTES = 0x8000
-
-const base64OfUtf8 = (text: string): string => {
-  const bytes = new TextEncoder().encode(text)
-  let binary = ''
-  for (let index = 0; index < bytes.length; index += BASE64_CHUNK_BYTES) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + BASE64_CHUNK_BYTES))
-  }
-  return btoa(binary)
-}
-
 // Render's edge WAF blocks request bodies by content (shell commands, paths), so the JSON body
 // travels base64-wrapped and the API unwraps it before tRPC parses it.
 const encodeBody = (init: RequestInit): RequestInit => {
   const body = init.body
-  return typeof body === 'string'
-    ? { ...init, body: JSON.stringify({ atlasB64: base64OfUtf8(body) }) }
-    : init
+  return typeof body === 'string' ? { ...init, body: wrappedBodyOf(body) } : init
 }
 
 const credentialsOf = (options: ApiClientOptions): ApiCredentials =>

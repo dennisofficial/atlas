@@ -1,4 +1,5 @@
 import { createApiClient } from '@dltech/atlas-api-router'
+import { unwrappedBodyOf } from '@dltech/atlas-api-router/testing'
 import { describe, expect, it } from 'bun:test'
 
 import { artifactsApi } from '../artifacts-api'
@@ -22,9 +23,7 @@ const setup = () => {
       const body = init?.body ? JSON.parse(String(init.body)) : null
       const input = url.searchParams.has('input')
         ? JSON.parse(url.searchParams.get('input') ?? '{}')
-        : body?.atlasB64
-          ? JSON.parse(atob(body.atlasB64))
-          : body
+        : unwrappedBodyOf(body)
       requests.push({ route, input })
       if (route === 'artifacts.list')
         return Response.json({ result: { data: { artifacts: [summary] } } })
