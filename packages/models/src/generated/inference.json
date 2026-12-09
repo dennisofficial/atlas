@@ -1596,28 +1596,6 @@
   {
     "ref": {
       "providerId": "inference",
-      "modelId": "nemotron-3-super"
-    },
-    "label": "nemotron-3-super",
-    "api": "openai-completions",
-    "contextWindow": 262144,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text"
-    ],
-    "maxOutputTokens": 262144,
-    "cost": {
-      "inputPerMillion": 0.102,
-      "outputPerMillion": 0.48
-    },
-    "effort": {
-      "off": "none",
-      "high": "high"
-    }
-  },
-  {
-    "ref": {
-      "providerId": "inference",
       "modelId": "qwen3-14b"
     },
     "label": "qwen3-14b",
@@ -1649,30 +1627,6 @@
     "cost": {
       "inputPerMillion": 0.12,
       "outputPerMillion": 0.5
-    }
-  },
-  {
-    "ref": {
-      "providerId": "inference",
-      "modelId": "qwen3.7-plus"
-    },
-    "label": "qwen3.7-plus",
-    "api": "openai-completions",
-    "contextWindow": 1000000,
-    "imageTier": "standard",
-    "inputModalities": [
-      "text",
-      "image",
-      "video"
-    ],
-    "maxOutputTokens": 128000,
-    "cost": {
-      "inputPerMillion": 0.4,
-      "outputPerMillion": 1.6
-    },
-    "effort": {
-      "off": "none",
-      "high": "high"
     }
   }
 ]
