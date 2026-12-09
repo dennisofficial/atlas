@@ -372,6 +372,10 @@ The headless client library that web, the TUI and the mobile app share.
 - `sessionAttentionOf({ events, working })`: the run failure of a session's latest run, with its remedies, or `null`. `runFailureViewOf({ attention, accountLabelOf, pending? })`: the title, detail, meta and the labelled, ordered actions of the run failure card (`RunFailureAction`, `runFailureActionsOf(args)`). Switch model is always offered. `attentionKeyOf(args)`, `activePendingOf(args)`, `PendingRemedy`, `PENDING_LABELS`: the pending Retry or Resume of one failure.
 - `revealedText({ key, text, gate })`, `runAttentionOf(args)`, `plural(many, one, rest?)`,
   `formatElapsed(ms)`: the revealed text and the helpers that a surface also uses. `stabilisedEntries(args)`: an unchanged entry carried onto its previous identity, and `stabilisedBy(args)` for a row.
+- `promptMarksOf(entries)`: a `PromptMark` for each operator message with text, its preview on one
+  line. `railPositionsOf({ offsets, total })`, `railRowsOf({ positions, rows })`,
+  `railFocusOf({ offsets, anchor, reach? })` and `steppedMarkKey({ marks, offsets, ends, anchor, step })`
+  place the marks on a transcript rail and give the mark that an `EPromptStep` moves to.
 - `entryKeyOf({ eventId, part })`, `eventIdOfEntryKey(key)`: the key of one part of an event's
   entries, and the event id back from a key.
 - `turnFoldSpanOf({ parts, running })`: where an ended agent turn folds, as a `TurnFoldSpan`

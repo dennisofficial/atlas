@@ -78,6 +78,10 @@
 - `packages/session-details`: `CHECKS_INCOMPLETE`, `PULL_REQUEST_STATE_UNKNOWN`, `CheckCountPart`, `PullRequestStatus` have no outside consumer; they stay unlisted.
 - `packages/ui`: `lib/markdown-fences` has no consumer outside the package; it stays unlisted.
 - `packages/pods`: `retireAgent37Instance`, `Agent37StillAttributedError`, `agent37RetiredNameOf`, `AGENT37_RETIRED_POD_SESSION_KEY` have no outside consumer; they stay unlisted.
+- `packages/host`: `ThreadCheckpoint` is the database table name, not an export (`packages/control/src/postgres/postgres-checkpoints.ts`).
+- `plugins/web`: without a reader key `web_fetch` reads the page directly (`src/pod/read/jina-reader.ts:15`, `src/pod/fetch-tool.ts:263`).
+- `packages/api-router`: the `follow` input list omits `protocolVersion`; the transport sets it (`src/stream.ts:133`).
+- `packages/core`: the long `HostState` line names only exports, `FOLD_CASES` and `ADVANCED_BY_EVERY_EVENT` included.
 
 ## Runs
 
@@ -166,3 +170,10 @@
 - Window: 26 h. 20 changed READMEs (`plugins/quality` deleted). Rotation: `packages/syntax` (no drift), `packages/ui`.
 - Corrected 3 READMEs: agent after-tool capture removed with the quality plugin, protocol `EStreamBrowser` source and reason clause, ui `lib/shiki-core` entry point.
 - No possible bugs found.
+
+### 2026-12-09
+
+- Window: 26 h. 10 changed READMEs. Rotation: `packages/ui-native`, `packages/wire` (no drift).
+- Corrected 3 READMEs: client prompt rail exports, ui-native `TextSpan` props, web `web_fetch` render timeout (90 s).
+- Left to #3603 (claims the README): api-router `follow` input omits `cacheStore?` (`src/stream.ts:20`).
+- Possible bugs: `ApiCredentials` and `SessionStreamOlderPage` still not exported from api-router.
