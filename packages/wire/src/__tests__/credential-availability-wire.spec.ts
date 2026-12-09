@@ -4,7 +4,6 @@ import {
   admissionCompletionSchema,
   admissionDecisionSchema,
   admissionPermitSchema,
-  admitAvailabilityInputSchema,
   availabilityKeySchema,
   completeAvailabilityInputSchema,
   controlAvailabilityInputSchema,
@@ -15,6 +14,7 @@ import {
   EProviderFailureKind,
   EProviderFailureScope,
   EProviderRetry,
+  inspectAvailabilityInputSchema,
   promoteProbeInputSchema,
 } from '../credential-availability-wire'
 
@@ -97,7 +97,7 @@ describe('credential availability wire', () => {
   })
 
   it('rejects unknown fields on every input', () => {
-    expect(admitAvailabilityInputSchema.safeParse({ key, revision, userId: 'x' }).success).toBe(
+    expect(inspectAvailabilityInputSchema.safeParse({ key, revision, userId: 'x' }).success).toBe(
       false,
     )
     expect(
