@@ -1,6 +1,7 @@
 import {
   DEFAULT_SCHEDULE_FIELDS,
   dateAt,
+  type DraftSchedule,
   ESchedulePreset,
   ESchedulePreview,
   fieldsOfCron,
@@ -16,6 +17,7 @@ import {
   takesTimeOfDay,
 } from '@dltech/atlas-client/routines'
 import { router } from 'expo-router'
+import { useState } from 'react'
 
 import { ChoiceRow } from '../../settings/choice-row'
 import { FieldRow } from '../../settings/field-row'
@@ -30,8 +32,26 @@ const APPROXIMATION_NOTE =
 
 const UNKNOWN_CRON_NOTE = 'Atlas does not understand this schedule yet'
 
+const EXAMPLES_NOTE =
+  'Say it the way you would say it: “every weekday at 7am”, “every Monday at 9”, “every 15 minutes”, “first of the month at 8”. Runs start at the same wall-clock time in the time zone below.'
+
 const presetOf = (value: string): ESchedulePreset | undefined =>
   Object.values(ESchedulePreset).find((preset) => preset === value)
+
+const scheduleFieldsOf = ({
+  draft,
+  schedule,
+  keepsCustom,
+}: {
+  draft: RoutineDraft
+  schedule: DraftSchedule
+  keepsCustom: boolean
+}): ScheduleFields => {
+  if (keepsCustom) {
+    return { ...DEFAULT_SCHEDULE_FIELDS, preset: ESchedulePreset.Custom, custom: draft.when }
+  }
+  return schedule.ok ? fieldsOfCron(schedule.cron) : DEFAULT_SCHEDULE_FIELDS
+}
 
 const previewTextOf = ({ cron, timezone }: { cron: string; timezone: string }) => {
   const preview = schedulePreviewOf({ cron, timezone, from: Date.now() })
@@ -134,12 +154,18 @@ export const RoutineScheduleSection = ({
   draft: RoutineDraft
   patch: (changes: Partial<RoutineDraft>) => void
 }) => {
+  const [customWhen, setCustomWhen] = useState<string | null>(null)
   const schedule = scheduleOfDraft(draft)
-  const fields = schedule.ok ? fieldsOfCron(schedule.cron) : DEFAULT_SCHEDULE_FIELDS
+  const fields = scheduleFieldsOf({ draft, schedule, keepsCustom: customWhen === draft.when })
   const preview = schedule.ok
     ? previewTextOf({ cron: schedule.cron, timezone: draft.timezone })
     : null
-  const handleFields = (next: ScheduleFields) => patch({ when: schedulePhraseOf(next), cron: null })
+  const handleFields = (next: ScheduleFields) => {
+    const custom = next.preset === ESchedulePreset.Custom
+    const when = custom ? next.custom : schedulePhraseOf(next)
+    setCustomWhen(custom ? when : null)
+    patch({ when, cron: null })
+  }
   return (
     <>
       <Section title="Schedule">
@@ -153,7 +179,9 @@ export const RoutineScheduleSection = ({
           maxLength={120}
           error={schedule.ok ? undefined : schedule.reason}
           hint={
-            schedule.ok && !scheduleSummaryIsExact(schedule.cron) ? APPROXIMATION_NOTE : undefined
+            schedule.ok && !scheduleSummaryIsExact(schedule.cron)
+              ? APPROXIMATION_NOTE
+              : EXAMPLES_NOTE
           }
         />
         <ScheduleRows fields={fields} onChange={handleFields} />

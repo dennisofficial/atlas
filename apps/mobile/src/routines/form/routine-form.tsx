@@ -20,7 +20,10 @@ export const RoutineForm = ({ failure }: { failure: string | null }) => {
   return (
     <>
       {failure === null ? null : <FormMessage error text={failure} />}
-      <Section title="Routine">
+      <Section
+        title="Routine"
+        description="A saved prompt on a schedule. Each run is a fresh session, on this project."
+      >
         <FieldRow
           label="Name"
           placeholder="Morning triage"

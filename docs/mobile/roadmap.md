@@ -113,8 +113,13 @@ in the same PR.
   - [x] 3. Delete a routine from the detail screen and the row menu, with a confirmation. Delete
     routine in the detail's Actions and a destructive Delete in the row's long-press menu ask in
     an iOS alert; the detail pops back to the list after the delete
-  - [ ] 4. Create and edit a routine in a modal form: name, project, schedule text with a time
-    zone, model and prompt. Move web's `routine-draft.ts` rules into `packages/client` first
+  - [x] 4. Create and edit a routine in a modal form: name, project, schedule text with a time
+    zone, model and prompt. The draft, schedule picker, preview and save rules moved from web into
+    `packages/client/src/routines` (`routine-draft.ts`, `routine-schedule-fields.ts`,
+    `routine-schedule-preview.ts`), and web uses them. A `plus` bar item on the Routines tab opens
+    the modal; Edit sits in the detail bar, the detail's Actions and the row's long-press menu. The
+    schedule rows (Repeat, On, At, How often) sit under the "When" sentence, and the time of day
+    is a native SwiftUI time picker
   - [ ] 5. Live state: a row turns to working and the list refreshes when a run starts or
     settles, as web's `useRoutineRunWatch` does
   - [ ] 6. Group headers as web's: the routine count beside the project name, and a tap that
