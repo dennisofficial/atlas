@@ -26,7 +26,11 @@ import { podControlStub, podLogOf } from '@dltech/atlas-plugin-sdk/testing'
 import { ECallFailure, ECallStatus, type CallOp, type CallResult } from '@dltech/atlas-protocol'
 import { z } from 'zod'
 
-import { pluginResourcesClosedHook, pluginResourcesHook } from '../plugin-resources'
+import {
+  pluginResourcesClosedHook,
+  pluginResourcesFollowHook,
+  pluginResourcesHook,
+} from '../plugin-resources'
 import { ResourceSync } from '../plugin-resource-sync'
 
 export const THREAD = toThreadId('t1')
@@ -96,6 +100,7 @@ export type Rig = {
   sync: ResourceSync
   start(): void
   run(directory?: string): Promise<void>
+  moved(directory: string): Promise<void>
   closed(): Promise<void>
   changed(watchId: string): void
   reconnect(restart: boolean): void
@@ -228,6 +233,7 @@ export const rig = (args: {
   })
   const hook = pluginResourcesHook({ sync })
   const closing = pluginResourcesClosedHook({ sync })
+  const following = pluginResourcesFollowHook({ sync })
   return {
     ctx,
     events,
@@ -241,6 +247,14 @@ export const rig = (args: {
       sync.start()
       await hook.run({ threadId: THREAD, projectDirectory: next })
       await sync.settled()
+    },
+    moved: async (next) => {
+      directory = next
+      await following.run({
+        assembled: { system: [], messages: [] },
+        trace: [],
+        signal: new AbortController().signal,
+      })
     },
     closed: async () => {
       await closing.run({ threadId: THREAD })
