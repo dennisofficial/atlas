@@ -18,7 +18,6 @@ export const panelValueOf = (args: {
   const openPaneFile = (kind: EPaneOpen, path: string) => args.requestOpen({ kind, path })
   return {
     threadId: args.sessionId,
-    pod: null,
     loaded: true,
     error: null,
     working: args.working,
@@ -40,6 +39,5 @@ export const panelValueOf = (args: {
     openFile: (path: string) => openPaneFile(EPaneOpen.File, path),
     closeFile: noop,
     closePanel: noop,
-    refreshPod: noop,
   }
 }

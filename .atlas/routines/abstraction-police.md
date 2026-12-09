@@ -2,10 +2,10 @@
 
 ## Backlog (ranked)
 
-1. Web `ThreadPanelValue.pod` is always `null` and `refreshPod` a no-op (`sessions/data/panel-value.ts:21,43`). Drop the fields and their dead `PodStatus` consumers.
+1. `apps/mobile/src/thread/session/boot-display.ts:12` imports `EBootStepState` from `@dltech/atlas-wire/web`; core owns it since 2026-11-27. Retarget (web done 2026-12-08).
 2. `packages/plugin-sdk` type-depends upward on `agent` (`slots.ts:1`, `compose-pod.ts:1`), `client/transcript` (`slots.ts:2`), `control` (`slots.ts:18`). Move the shapes down or make slots generic. Needs a design choice.
 3. Remaining `packages/client` wire imports (50 production files): `channel/{channel-wire,signal,turn-outcome}.ts`, `transcript/events-from-wire.ts`, `settings/*`. `channel-wire.ts` still exports `EClientRequest`, used by web `web-command-handlers.ts`. Move live vocabularies to core in small slices.
-4. `apps/mobile/src/thread/session/boot-display.ts:12` imports `EBootStepState` from `@dltech/atlas-wire/web`; core owns it since 2026-11-27. Retarget (web done 2026-12-08).
+4. `apps/prototype` imports `PodStatus`/`EPodState` from `@dltech/atlas-ui/ai/pod-status-chip` (`threads/pod-status.ts:1`); check whether prototype is still live before touching.
 5. `packages/wire/src/runtime-checkpoint.ts` has no consumer outside wire since 2026-11-30. Delete with wire's serve frames.
 6. `apps/tui` imports `@dltech/atlas-wire` in 12 production files. Retarget onto `protocol`. Low value.
 7. `packages/api-router/src/generated/server.ts:16` pulls ~200 wire schemas.
@@ -26,6 +26,12 @@
 - `startShell`/`killShell`/`stopService`/`restartService`/`listSubscriptions`/`subscribeTo` outside `packages/client`: own implementations, not client imports (2026-12-04).
 
 ## Log
+
+### 2026-12-09
+
+- Fixed: web `ThreadPanelValue.pod` (v1 `PodStatus` from `@dltech/atlas-wire/web`) was always `null` and `refreshPod` a no-op; nothing read either. Dropped both fields. Deleted `ThreadPodChip` (`threads/thread-pod-chip.tsx`) and `threads/data/pod-chip-model.ts` with their 2 specs: no production caller. Web no longer imports `PodStatus` from wire.
+- Pinned in `panel-value.spec.ts` (passed on main first): loaded, no error, nothing open. Mutations: `loaded: false`, `filePath` set (each fails 1 spec).
+- `sessions`+`threads` run failed 1 spec once in 4 runs, green 3 times: the known order flake.
 
 ### 2026-12-08
 

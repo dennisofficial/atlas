@@ -19,7 +19,6 @@ const panel: ThreadPanelValue = {
   threadId: 'thr_1',
   loaded: true,
   error: null,
-  pod: null,
   working: false,
   changesPath: undefined,
   agentId: undefined,
@@ -31,7 +30,6 @@ const panel: ThreadPanelValue = {
   openContextFile: () => undefined,
   closeContextFile: () => undefined,
   closePanel: () => undefined,
-  refreshPod: () => undefined,
 }
 
 export const items: TranscriptRow[] = [

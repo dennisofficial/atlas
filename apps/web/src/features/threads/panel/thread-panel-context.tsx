@@ -2,11 +2,8 @@
 
 import { createContext, useContext } from 'react'
 
-import type { PodStatus } from '@dltech/atlas-wire/web'
-
 export type ThreadPanelValue = {
   threadId: string
-  pod: PodStatus | null
   loaded: boolean
   error: Error | null
   working: boolean
@@ -25,7 +22,6 @@ export type ThreadPanelValue = {
   openFile: (path: string) => void
   closeFile: () => void
   closePanel: () => void
-  refreshPod: () => void
 }
 
 const ThreadPanelContext = createContext<ThreadPanelValue | null>(null)
