@@ -2,7 +2,20 @@
 
 import { useMemo, useState } from 'react'
 
-import { scheduleSummaryIsExact, scheduleSummaryOf } from '@dltech/atlas-client/routines'
+import {
+  DEFAULT_SCHEDULE_FIELDS,
+  ESchedulePreset,
+  fieldsOfCron,
+  fieldsWithPreset,
+  fieldsWithTime,
+  scheduleChoiceItems,
+  scheduleNumberOf,
+  schedulePhraseOf,
+  scheduleSummaryIsExact,
+  takesTimeOfDay,
+  timeOfFields,
+  type ScheduleFields,
+} from '@dltech/atlas-client/routines'
 import { parseScheduleText } from '@dltech/atlas-schedule'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Field, FieldDescription, FieldLabel } from '@dltech/atlas-ui/components/field'
@@ -15,51 +28,17 @@ import {
   SelectValue,
 } from '@dltech/atlas-ui/components/select'
 
-import {
-  cronOfFields,
-  DEFAULT_SCHEDULE_FIELDS,
-  ESchedulePreset,
-  fieldsOfCron,
-  fieldsWithPreset,
-  fieldsWithTime,
-  HOUR_INTERVALS,
-  MINUTE_INTERVALS,
-  presetItemsOf,
-  takesTimeOfDay,
-  timeOfFields,
-  WEEKDAY_NAMES,
-  type ScheduleFields,
-} from './routine-schedule-fields'
 import { RoutineSchedulePreview } from './routine-schedule-preview'
 import { RoutineTimezoneField } from './routine-timezone-field'
 
-const PRESET_ITEMS = presetItemsOf()
-const WEEKDAY_ITEMS = WEEKDAY_NAMES.map((label, index) => ({ value: String(index), label }))
-const DAY_ITEMS = Array.from({ length: 31 }, (_, index) => ({
-  value: String(index + 1),
-  label: `Day ${index + 1}`,
-}))
-const MINUTE_ITEMS = MINUTE_INTERVALS.map((value) => ({
-  value: String(value),
-  label: `Every ${value} minutes`,
-}))
-const HOUR_ITEMS = HOUR_INTERVALS.map((value) => ({
-  value: String(value),
-  label: value === 1 ? 'Every hour' : `Every ${value} hours`,
-}))
+const PRESET_ITEMS = scheduleChoiceItems.presets
+const WEEKDAY_ITEMS = scheduleChoiceItems.weekdays
+const DAY_ITEMS = scheduleChoiceItems.days
+const MINUTE_ITEMS = scheduleChoiceItems.minuteIntervals
+const HOUR_ITEMS = scheduleChoiceItems.hourIntervals
 
 const EXAMPLES =
   '“every weekday at 7am”, “every Monday at 9”, “every 15 minutes”, “first of the month at 8”'
-
-const numberChosen = (next: unknown, fallback: number): number => {
-  const value = Number(next)
-  return Number.isInteger(value) && value > 0 ? value : fallback
-}
-
-const phraseOf = (fields: ScheduleFields): string =>
-  fields.preset === ESchedulePreset.Custom
-    ? fields.custom.trim()
-    : scheduleSummaryOf(cronOfFields(fields))
 
 function ChoiceRow({
   label,
@@ -104,7 +83,7 @@ function SchedulePicker({
 }) {
   const patch = (next: Partial<ScheduleFields>) => onChange({ ...fields, ...next })
   const handlePresetChange = (next: unknown) => {
-    const preset = PRESET_ITEMS.find((item) => item.value === next)?.value
+    const preset = Object.values(ESchedulePreset).find((value) => value === next)
     if (preset !== undefined) onChange(fieldsWithPreset(fields, preset))
   }
   const handleTimeChange = (event: React.ChangeEvent<HTMLInputElement>) =>
@@ -130,7 +109,9 @@ function SchedulePicker({
               label="On"
               items={WEEKDAY_ITEMS}
               value={String(fields.weekday)}
-              onChange={(next) => patch({ weekday: numberChosen(next, fields.weekday) })}
+              onChange={(next) =>
+                patch({ weekday: scheduleNumberOf({ next, fallback: fields.weekday }) })
+              }
             />
           ) : null}
           {fields.preset === ESchedulePreset.Monthly ? (
@@ -139,7 +120,9 @@ function SchedulePicker({
               label="On"
               items={DAY_ITEMS}
               value={String(fields.dayOfMonth)}
-              onChange={(next) => patch({ dayOfMonth: numberChosen(next, fields.dayOfMonth) })}
+              onChange={(next) =>
+                patch({ dayOfMonth: scheduleNumberOf({ next, fallback: fields.dayOfMonth }) })
+              }
             />
           ) : null}
           <Field>
@@ -162,7 +145,7 @@ function SchedulePicker({
           items={MINUTE_ITEMS}
           value={String(fields.intervalMinutes)}
           onChange={(next) =>
-            patch({ intervalMinutes: numberChosen(next, fields.intervalMinutes) })
+            patch({ intervalMinutes: scheduleNumberOf({ next, fallback: fields.intervalMinutes }) })
           }
         />
       ) : null}
@@ -173,7 +156,9 @@ function SchedulePicker({
           label="How often"
           items={HOUR_ITEMS}
           value={String(fields.intervalHours)}
-          onChange={(next) => patch({ intervalHours: numberChosen(next, fields.intervalHours) })}
+          onChange={(next) =>
+            patch({ intervalHours: scheduleNumberOf({ next, fallback: fields.intervalHours }) })
+          }
         />
       ) : null}
 
@@ -214,7 +199,7 @@ export function RoutineScheduleField({
   const fields = parsed.ok ? fieldsOfCron(parsed.cron.expression) : DEFAULT_SCHEDULE_FIELDS
   const handleWhenChange = (event: React.ChangeEvent<HTMLInputElement>) =>
     onWhenChange(event.target.value)
-  const handlePickerChange = (next: ScheduleFields) => onWhenChange(phraseOf(next))
+  const handlePickerChange = (next: ScheduleFields) => onWhenChange(schedulePhraseOf(next))
   const handleTogglePicking = () => setPicking((current) => !current)
 
   return (

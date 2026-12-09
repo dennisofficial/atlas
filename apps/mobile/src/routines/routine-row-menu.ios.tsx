@@ -10,6 +10,7 @@ const DESTRUCTIVE: ComponentProps<typeof Button>['role'] = 'destructive'
 
 export const RoutineRowMenu = ({
   enabled,
+  onEdit,
   onRunNow,
   onToggleEnabled,
   onDelete,
@@ -26,6 +27,7 @@ export const RoutineRowMenu = ({
           </RNHostView>
         </ContextMenu.Trigger>
         <ContextMenu.Items>
+          <Button label="Edit" systemImage="pencil" onPress={onEdit} />
           <Button label="Run now" systemImage="play.fill" onPress={onRunNow} />
           {enabled ? (
             <Button label="Pause" systemImage="pause.fill" onPress={onToggleEnabled} />

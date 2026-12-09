@@ -129,4 +129,15 @@ describe('field edits', () => {
     expect(read.preset).toBe(ESchedulePreset.Daily)
     expect(timeOfFields(read)).toBe('21:30')
   })
+
+  it('starts a custom expression from the schedule picked so far', () => {
+    const read = fieldsWithPreset(fields({ hour: 21, minute: 30 }), ESchedulePreset.Custom)
+    expect(read.preset).toBe(ESchedulePreset.Custom)
+    expect(read.custom).toBe('30 21 * * 1-5')
+  })
+
+  it('keeps a custom expression already typed', () => {
+    const typed = { ...DEFAULT_SCHEDULE_FIELDS, custom: '0 9 * * 1' }
+    expect(fieldsWithPreset(typed, ESchedulePreset.Custom).custom).toBe('0 9 * * 1')
+  })
 })

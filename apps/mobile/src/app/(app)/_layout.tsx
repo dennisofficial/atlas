@@ -56,6 +56,7 @@ const AppStack = () => {
         }}
       />
       <Stack.Screen name="new-project" options={{ presentation: 'modal', headerShown: false }} />
+      <Stack.Screen name="routine-form" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen
         name="reorder-projects"
         options={{

@@ -7,6 +7,7 @@ import { loadSessions } from '../sessions/load-sessions'
 import type { IProjectSummary } from '../sessions/session-groups'
 import type { EResourceState } from '../settings/api-resource-state'
 import { useApiResource } from '../settings/use-api-resource'
+import { useRoutinesVersion } from './routine-changes'
 import { type RoutinesApi, routinesApi } from './routines-api'
 
 type RoutineDetailLoad = {
@@ -31,6 +32,7 @@ export const useRoutineDetailResource = ({
   api: ApiClient | undefined
   routineId: string
 }): IRoutineDetailResource => {
+  const version = useRoutinesVersion()
   const client = useMemo(() => (api === undefined ? null : routinesApi({ api })), [api])
   const loadDetail = useCallback(async (): Promise<RoutineDetailLoad | null> => {
     if (client === null || api === undefined) return null
@@ -41,8 +43,8 @@ export const useRoutineDetailResource = ({
     if (client === null) return []
     return client.runs({ routineId, limit: ROUTINE_RECENT_RUN_LIMIT })
   }, [client, routineId])
-  const detail = useApiResource({ load: loadDetail, deps: [loadDetail] })
-  const runs = useApiResource({ load: loadRuns, deps: [loadRuns] })
+  const detail = useApiResource({ load: loadDetail, deps: [loadDetail, version] })
+  const runs = useApiResource({ load: loadRuns, deps: [loadRuns, version] })
   const reloadDetail = detail.reload
   const reloadRuns = runs.reload
   const reload = useCallback(() => {

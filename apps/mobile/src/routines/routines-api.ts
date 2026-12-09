@@ -1,9 +1,11 @@
 import type { ApiClient } from '@dltech/atlas-api-router'
 import type {
   Routine,
+  RoutineCreateInput,
   RoutineRemoveOutput,
   RoutineRunOutput,
   RoutineRunRow,
+  RoutineUpdateInput,
 } from '@dltech/atlas-protocol'
 
 export type RoutinesApi = {
@@ -13,6 +15,8 @@ export type RoutinesApi = {
   setEnabled: (args: { routineId: string; enabled: boolean }) => Promise<Routine>
   runNow: (args: { routineId: string }) => Promise<RoutineRunOutput>
   remove: (args: { routineId: string }) => Promise<RoutineRemoveOutput>
+  create: (input: RoutineCreateInput) => Promise<Routine>
+  update: (input: RoutineUpdateInput) => Promise<Routine>
 }
 
 export const routinesApi = ({ api }: { api: ApiClient }): RoutinesApi => ({
@@ -24,4 +28,6 @@ export const routinesApi = ({ api }: { api: ApiClient }): RoutinesApi => ({
   setEnabled: ({ routineId, enabled }) => api.routines.update.mutate({ routineId, enabled }),
   runNow: ({ routineId }) => api.routines.runNow.mutate({ routineId }),
   remove: ({ routineId }) => api.routines.remove.mutate({ routineId }),
+  create: (input) => api.routines.create.mutate(input),
+  update: (input) => api.routines.update.mutate(input),
 })

@@ -1,5 +1,7 @@
 import { parseCron, type Cron } from '@dltech/atlas-schedule'
 
+import { scheduleSummaryOf } from './routine-schedule'
+
 const MINUTES_PER_HOUR = 60
 const HOURS_PER_DAY = 24
 const DAYS_PER_MONTH = 31
@@ -116,7 +118,13 @@ export const fieldsWithTime = (fields: ScheduleFields, time: string): ScheduleFi
 export const fieldsWithPreset = (
   fields: ScheduleFields,
   preset: ESchedulePreset,
-): ScheduleFields => (preset === fields.preset ? fields : { ...fields, preset })
+): ScheduleFields => {
+  if (preset === fields.preset) return fields
+  if (preset === ESchedulePreset.Custom && fields.custom.trim() === '') {
+    return { ...fields, preset, custom: cronOfFields(fields) }
+  }
+  return { ...fields, preset }
+}
 
 const covers = (values: readonly number[], size: number): boolean => values.length === size
 
@@ -189,3 +197,44 @@ export const fieldsOfCron = (expression: string): ScheduleFields => {
 
 export const presetItemsOf = (): { value: ESchedulePreset; label: string }[] =>
   SCHEDULE_PRESET_ORDER.map((preset) => ({ value: preset, label: SCHEDULE_PRESET_LABELS[preset] }))
+
+export const schedulePhraseOf = (fields: ScheduleFields): string =>
+  fields.preset === ESchedulePreset.Custom
+    ? fields.custom.trim()
+    : scheduleSummaryOf(cronOfFields(fields))
+
+export type ScheduleChoiceItem = { value: string; label: string }
+
+export const scheduleChoiceItems: {
+  presets: readonly ScheduleChoiceItem[]
+  weekdays: readonly ScheduleChoiceItem[]
+  days: readonly ScheduleChoiceItem[]
+  minuteIntervals: readonly ScheduleChoiceItem[]
+  hourIntervals: readonly ScheduleChoiceItem[]
+} = {
+  presets: presetItemsOf(),
+  weekdays: WEEKDAY_NAMES.map((label, index) => ({ value: String(index), label })),
+  days: Array.from({ length: DAYS_PER_MONTH }, (_, index) => ({
+    value: String(index + 1),
+    label: `Day ${index + 1}`,
+  })),
+  minuteIntervals: MINUTE_INTERVALS.map((value) => ({
+    value: String(value),
+    label: `Every ${value} minutes`,
+  })),
+  hourIntervals: HOUR_INTERVALS.map((value) => ({
+    value: String(value),
+    label: value === 1 ? 'Every hour' : `Every ${value} hours`,
+  })),
+}
+
+export const scheduleNumberOf = ({
+  next,
+  fallback,
+}: {
+  next: string
+  fallback: number
+}): number => {
+  const value = Number(next)
+  return Number.isInteger(value) && value > 0 ? value : fallback
+}

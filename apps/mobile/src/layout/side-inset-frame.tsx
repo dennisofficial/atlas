@@ -10,6 +10,7 @@ const OWN_INSET_ROUTES: ReadonlySet<string> = new Set([
   '(tabs)',
   'new',
   'new-project',
+  'routine-form',
   'model',
   'photo',
   'layout-lab',

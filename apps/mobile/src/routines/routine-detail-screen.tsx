@@ -13,6 +13,7 @@ import { useModels } from '../composer/use-models'
 import { TabScroll } from '../layout/tab-scroll'
 import { useContentWidth } from '../layout/use-content-width'
 import { pushedHeaderOptionsOf } from '../navigation/header-options'
+import { HeaderAction } from '../settings/header-action'
 import { StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { confirmDeleteRoutine } from './confirm-delete-routine'
@@ -23,7 +24,7 @@ import {
   RoutinePromptSection,
   RoutineRunsSection,
 } from './routine-detail-sections'
-import { sessionRouteOf } from './routine-routes'
+import { editRoutineRouteOf, sessionRouteOf } from './routine-routes'
 import { usePullRefresh } from './use-pull-refresh'
 import { useRoutineDetailResource } from './use-routine-detail'
 
@@ -90,6 +91,8 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
     confirmDeleteRoutine({ name: routine.name, onConfirm: () => void deleteRoutine() })
   }
 
+  const handleEdit = () => router.push(editRoutineRouteOf({ routineId }))
+
   const renderDetail = () => {
     if (detail === null || routine === null) return null
     const sessionState = pushedSessionStateOf({
@@ -122,6 +125,7 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
           deleting={deleting}
           onRunNow={() => void handleRunNow()}
           onToggleEnabled={() => void handleToggleEnabled()}
+          onEdit={handleEdit}
           onDelete={handleDelete}
         />
         <RoutineRunsSection
@@ -139,8 +143,20 @@ export const RoutineDetailScreen = ({ routineId }: { routineId: string }) => {
   return (
     <TabScroll refreshing={refreshing} onRefresh={handleRefresh}>
       <Stack.Screen
-        options={pushedHeaderOptionsOf({ title: routine?.name ?? 'Routine', barWidth })}
+        options={pushedHeaderOptionsOf({
+          title: routine?.name ?? 'Routine',
+          barWidth,
+          buttons: routine === null ? 1 : 2,
+        })}
       />
+      {routine === null ? null : (
+        <HeaderAction
+          label="Edit"
+          symbol="pencil"
+          accessibilityLabel="Edit routine"
+          onPress={handleEdit}
+        />
+      )}
       {routine === null ? (
         <StatusRows state={state} onRetry={reload} failure="This routine could not be loaded." />
       ) : null}
