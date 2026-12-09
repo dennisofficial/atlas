@@ -7,7 +7,6 @@ const value: ThreadPanelValue = {
   threadId: 'thr_1',
   loaded: true,
   error: null,
-  pod: null,
   working: true,
   changesPath: undefined,
   agentId: undefined,
@@ -20,7 +19,6 @@ const value: ThreadPanelValue = {
   toggleContextFile: () => undefined,
   closeContextFile: () => undefined,
   closePanel: () => undefined,
-  refreshPod: () => undefined,
 }
 
 function Probe() {

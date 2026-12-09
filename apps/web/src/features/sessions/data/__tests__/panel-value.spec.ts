@@ -71,6 +71,15 @@ describe('panelValueOf', () => {
     ])
   })
 
+  it('reports the panel as loaded with no error and nothing open', () => {
+    const panel = panelValueOf(wiring())
+    expect(panel.loaded).toBe(true)
+    expect(panel.error).toBeNull()
+    expect(panel.changesPath).toBeUndefined()
+    expect(panel.contextPath).toBeUndefined()
+    expect(panel.filePath).toBeUndefined()
+  })
+
   it('keeps the closing actions that v2 has no viewer for as no-ops', () => {
     const panel = panelValueOf(wiring())
     expect(panel.closePanel()).toBeUndefined()

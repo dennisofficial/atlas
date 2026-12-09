@@ -54,7 +54,6 @@ afterAll(async () => {
 
 const panel = {
   threadId: 'thr_1',
-  pod: null,
   working: false,
   changesPath: undefined,
   agentId: undefined,
@@ -66,7 +65,6 @@ const panel = {
   openContextFile: () => undefined,
   closeContextFile: () => undefined,
   closePanel: () => undefined,
-  refreshPod: () => undefined,
 }
 
 const at = (second: number) => `2026-10-28T10:00:${String(second).padStart(2, '0')}.000Z`

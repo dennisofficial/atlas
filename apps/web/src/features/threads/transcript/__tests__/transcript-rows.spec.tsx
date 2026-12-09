@@ -34,7 +34,6 @@ const panelOf = (overrides: Partial<ThreadPanelValue>): ThreadPanelValue => ({
   threadId: 'thr_1',
   loaded: true,
   error: null,
-  pod: null,
   working: false,
   changesPath: undefined,
   agentId: undefined,
@@ -46,7 +45,6 @@ const panelOf = (overrides: Partial<ThreadPanelValue>): ThreadPanelValue => ({
   openContextFile: () => undefined,
   closeContextFile: () => undefined,
   closePanel: () => undefined,
-  refreshPod: () => undefined,
   ...overrides,
 })
 
