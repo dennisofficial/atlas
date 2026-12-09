@@ -58,10 +58,10 @@ The reader has the same shape. `ReaderPort { read(args) }` is the seam and
 
 ### The tools the model sees
 
-| Tool         | What it does                                                                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web_search` | `query`, `count` (default 8, maximum 20), `site`, `fresh` (`hour`…`year`) and `gl`. Ranked results with a title, a url and a snippet.           |
-| `web_fetch`  | `url`, `format` (default `markdown`), `pattern`, `timeout` (default 30 s, maximum 120 s), `selector`, `remove`, `waitFor`, `render` and `page`. |
+| Tool         | What it does                                                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web_search` | `query`, `count` (default 8, maximum 20), `site`, `fresh` (`hour`…`year`) and `gl`. Ranked results with a title, a url and a snippet.                               |
+| `web_fetch`  | `url`, `format` (default `markdown`), `pattern`, `timeout` (default 30 s, 90 s with `render`, maximum 120 s), `selector`, `remove`, `waitFor`, `render` and `page`. |
 
 `web_fetch` reads `pattern` as a case-insensitive regular expression and matches it line by line. It
 applies after whichever reader answered. `render` renders the page in a browser and can take over a

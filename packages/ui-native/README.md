@@ -49,7 +49,7 @@ palette and one type scale. `apps/mobile` is the only consumer.
   and the tone color. A `selectable` Text on iOS is a `UITextView`
   (`@bsky.app/react-native-uitextview`): a long press selects a word, handles extend the range and
   the native edit menu acts on it. Nested Text spans keep their style and `onPress`. `TextSpan` is
-  that inheriting span: it takes the same `TextProps`, so an inline node can carry its own press
+  that inheriting span: it takes the React Native `TextProps`, so an inline node can carry its own press
   without changing the size or colour of the prose around it.
 - `ETextRole`, `ETextTone`, `EFontFamily`, `EFontWeight`: the values of those props.
 - `Markdown` with `IMarkdownProps`: a markdown `value` as native blocks, including code and tables.
