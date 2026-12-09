@@ -8,6 +8,7 @@ import { todayHook } from './today-hook'
 import { MirrorPlanHook } from './plan-mirror'
 import {
   pluginResourcesClosedHook,
+  pluginResourcesFollowHook,
   pluginResourcesHook,
   pluginResourcesNotifiedHook,
 } from './plugin-resources'
@@ -92,6 +93,7 @@ export const pluginHooksOf = (args: {
 
   const plugin = plugins.pod.hooks(args.ctx)
   const resources = args.sync === undefined ? [] : [pluginResourcesHook({ sync: args.sync })]
+  const followed = args.sync === undefined ? [] : [pluginResourcesFollowHook({ sync: args.sync })]
   const closed = args.sync === undefined ? [] : [pluginResourcesClosedHook({ sync: args.sync })]
   const edited =
     args.sync === undefined
@@ -102,6 +104,7 @@ export const pluginHooksOf = (args: {
   return new HookChain({
     ...merged,
     beforeTurn: [...resources, ...(merged.beforeTurn ?? [])],
+    beforeStep: [...followed, ...(merged.beforeStep ?? [])],
     afterTool: [...edited, ...notified, ...(merged.afterTool ?? [])],
     afterTurn: [...closed, ...(merged.afterTurn ?? [])],
     trace: args.runtime.trace,

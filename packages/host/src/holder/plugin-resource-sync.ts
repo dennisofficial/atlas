@@ -39,6 +39,7 @@ export class ResourceSync {
   private readonly offs: (() => void)[] = []
   private readonly waitOn: ResourceWait
   private initial: Promise<void> | undefined
+  private refreshedIn: string | undefined
   private refreshing: Promise<void> | undefined
   private planned: Promise<void> | undefined
   private retryOnReady = false
@@ -93,6 +94,12 @@ export class ResourceSync {
 
   refreshInBackground(): void {
     void this.refreshStart()
+  }
+
+  followDirectory(): void {
+    if (!this.started || this.refreshedIn === undefined) return
+    if (this.refreshedIn === this.args.directory()) return
+    this.refreshInBackground()
   }
 
   async reloadEdited(changed: readonly ECloudSetting[]): Promise<void> {
@@ -161,6 +168,8 @@ export class ResourceSync {
       planned = resolve
     })
     this.planned = decided
+    const directory = this.args.directory()
+    this.refreshedIn = directory
     const attempt = refreshSpanOf({
       trace: this.args.trace,
       reason,
@@ -168,7 +177,7 @@ export class ResourceSync {
         refresh({
           ctx: this.args.ctx,
           resources: this.args.resources,
-          projectDirectory: this.args.directory(),
+          projectDirectory: directory,
           trace: this.args.trace,
           shared: this.args.shared,
           adopt: (adoption) => this.adoptOf(adoption),

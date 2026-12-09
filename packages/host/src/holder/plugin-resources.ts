@@ -3,6 +3,7 @@ import {
   EStage,
   projectDirectoryOfState,
   type AfterTurn,
+  type BeforeStep,
   type BeforeTurn,
   type ThreadId,
 } from '@dltech/atlas-core'
@@ -72,6 +73,17 @@ export const pluginResourcesHook = (args: { sync: ResourceSync }): RegisteredHoo
   run: async () => {
     await args.sync.turnStart()
     return {}
+  },
+})
+
+export const pluginResourcesFollowHook = (args: {
+  sync: ResourceSync
+}): RegisteredHook<BeforeStep> => ({
+  name: 'plugin-resources-follow',
+  order: { stage: EStage.Guard, nudge: 0 },
+  run: async ({ assembled }) => {
+    args.sync.followDirectory()
+    return assembled
   },
 })
 
