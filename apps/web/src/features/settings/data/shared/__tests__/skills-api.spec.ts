@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 
 import { ESkillScope, ESkillUsagePeriod } from '@dltech/atlas-wire/web'
 
-import { trpcBodyOf } from '@/lib/__tests__/trpc-body'
+import { trpcBodyOf } from '@dltech/atlas-api-router/testing'
 
 let calls: { url: string; init?: RequestInit }[]
 let reply: () => Response

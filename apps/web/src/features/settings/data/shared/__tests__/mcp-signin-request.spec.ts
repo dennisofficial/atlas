@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 
-import { trpcBodyOf } from '@/lib/__tests__/trpc-body'
+import { trpcBodyOf } from '@dltech/atlas-api-router/testing'
 
 type Call = { url: string; method: string; body: string }
 

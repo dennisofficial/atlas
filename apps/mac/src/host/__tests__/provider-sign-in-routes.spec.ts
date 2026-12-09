@@ -5,7 +5,7 @@ import { EOauthProvider } from '@dltech/atlas-wire'
 
 import { createDesktopHost } from '../index'
 import { SESSION_COOKIE } from '../guard'
-import { trpcBodyOf } from './trpc-body'
+import { trpcBodyOf } from '@dltech/atlas-api-router/testing'
 import { createProviderSignInRoutes } from '../provider-sign-in-routes'
 
 const PREFIX = '/desktop/provider-sign-in'
@@ -129,7 +129,7 @@ describe('Mac provider sign-in routes', () => {
       fetch: async (request) => {
         const path = new URL(request.url).pathname
         if (!path.includes('providerSignIn.')) return Response.json({ result: { data: {} } })
-        const body = await trpcBodyOf(request)
+        const body = trpcBodyOf(await request.text())
         seen.push({ path, authorization: request.headers.get('authorization'), body })
         if (path.endsWith('.begin')) {
           if (

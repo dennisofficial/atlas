@@ -2,7 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act } from 'react'
 
-import { trpcBodyOf } from '@/lib/__tests__/trpc-body'
+import { trpcBodyOf } from '@dltech/atlas-api-router/testing'
 
 const replace = mock((_href: string) => {})
 const assign = mock((_href: string) => {})

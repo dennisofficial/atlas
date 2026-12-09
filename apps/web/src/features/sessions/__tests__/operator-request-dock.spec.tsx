@@ -2,6 +2,7 @@ import { registerDom, unregisterDom } from '@/lib/__tests__/happy-dom-globals'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { act, type ReactElement } from 'react'
 
+import { trpcBodyOf } from '@dltech/atlas-api-router/testing'
 import type { RecordEvent } from '@dltech/atlas-core'
 import {
   ANSWER_POSTING_TEXT,
@@ -132,11 +133,7 @@ const stubUnreachableFetch = () => {
 }
 
 const answers = () => calls.filter((call) => call.url.endsWith('/v1/trpc/operatorRequests.answer'))
-const bodyOf = (call: FetchCall | undefined): unknown => {
-  const body = JSON.parse(String(call?.init?.body)) as { atlasB64?: string }
-  if (typeof body.atlasB64 !== 'string') return body
-  return JSON.parse(Buffer.from(body.atlasB64, 'base64').toString('utf8')) as unknown
-}
+const bodyOf = (call: FetchCall | undefined): unknown => trpcBodyOf(String(call?.init?.body))
 
 beforeAll(() => {
   registerDom()

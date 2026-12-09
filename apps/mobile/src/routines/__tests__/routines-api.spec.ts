@@ -1,4 +1,5 @@
 import { createApiClient } from '@dltech/atlas-api-router'
+import { unwrappedBodyOf } from '@dltech/atlas-api-router/testing'
 import type { Routine, RoutineRunRow } from '@dltech/atlas-protocol'
 import { describe, expect, it } from 'bun:test'
 
@@ -40,9 +41,7 @@ const setup = () => {
       const body = init?.body ? JSON.parse(String(init.body)) : null
       const input = url.searchParams.has('input')
         ? JSON.parse(url.searchParams.get('input') ?? '{}')
-        : body?.atlasB64
-          ? JSON.parse(atob(body.atlasB64))
-          : body
+        : unwrappedBodyOf(body)
       requests.push({ route, input })
       if (route === 'routines.list')
         return Response.json({ result: { data: { routines: [routine] } } })
