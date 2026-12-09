@@ -170,7 +170,6 @@ export class PodSampleObserver {
           ...(window.ramPeakRatio === undefined ? {} : { ram_peak_ratio: window.ramPeakRatio }),
           cpu_peak_percent: window.cpuPeakPercent,
           cpu_avg_percent: window.cpuAvgPercent,
-          throttled_ratio: window.throttledRatio,
           ...(window.diskUsedBytes === undefined ? {} : { disk_used_bytes: window.diskUsedBytes }),
           ...(window.diskLimitBytes === undefined
             ? {}
