@@ -172,6 +172,15 @@ The headless client library that web, the TUI and the mobile app share.
 - `routineCurrentRunOf({ routine, sessionState, now, timeZone })`: the live last session and its "started 07:00, 3m ago" line, or `null`.
 - `ROUTINE_RECENT_RUN_LIMIT`: how many recent runs a routine detail shows.
 
+### Edit a routine
+
+- `RoutineDraft`, `RoutineModelChoice`, `UNSET_ROUTINE_MODEL`, `NEW_ROUTINE_WHEN`, `draftOf(routine, { projectId, defaultTimezone })`: the form state of a new or existing routine.
+- `scheduleOfDraft(draft)`, `modelPatchOf(choice)`, `routineSaveOf(draft)`: the cron to save, the model fields, and the checked save body or the reason the form cannot save.
+- `ESchedulePreset`, `ScheduleFields`, `fieldsOfCron(cron)`, `cronOfFields(fields)`, `fieldsWithPreset`, `fieldsWithTime`, `timeOfFields`, `takesTimeOfDay`: the pick-from-a-list schedule.
+- `schedulePhraseOf(fields)`, `scheduleChoiceItems`, `scheduleNumberOf(next, fallback)`: the sentence a pick writes, the labelled choice lists, and the number a choice gives.
+- `ESchedulePreview`, `schedulePreviewOf({ cron, timezone, from, count })`: the summary and next runs, or why there are none.
+- `routineTimezoneOf(stored)` (from `./settings`): the stored default routine timezone, or this device's.
+
 ### Read skills
 
 - `matchesSkill({ skill, query })`, `orderSkills({ skills, sort })`, `cycleSkillSort({ current, key })`,

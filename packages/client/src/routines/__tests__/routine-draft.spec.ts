@@ -28,7 +28,7 @@ describe('draftOf', () => {
     const draft = draftOf(undefined, { projectId: 'project-1', defaultTimezone: 'Asia/Tokyo' })
     expect(draft.timezone).toBe('Asia/Tokyo')
     expect(draft.when).toBe('Every weekday at 07:00')
-    expect(draft.selection.id).toBe('')
+    expect(draft.model.id).toBe('')
   })
 
   it('opens an existing routine as the sentence its cron means', () => {
@@ -56,7 +56,7 @@ describe('draftOf', () => {
       projectId: '',
       defaultTimezone: 'UTC',
     })
-    expect(draft.selection).toEqual({ id: 'fable-5.5', effort: 'high', fast: true })
+    expect(draft.model).toEqual({ id: 'fable-5.5', effort: 'high', fast: true })
   })
 })
 

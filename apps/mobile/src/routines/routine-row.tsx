@@ -14,6 +14,7 @@ export const RoutineRow = ({
   state,
   now,
   onOpen,
+  onEdit,
   onRunNow,
   onToggleEnabled,
   onDelete,
@@ -22,12 +23,14 @@ export const RoutineRow = ({
   state: ERoutineState
   now: number
   onOpen: () => void
+  onEdit: () => void
   onRunNow: () => void
   onToggleEnabled: () => void
   onDelete: () => void
 }) => (
   <RoutineRowMenu
     enabled={routine.enabled}
+    onEdit={onEdit}
     onRunNow={onRunNow}
     onToggleEnabled={onToggleEnabled}
     onDelete={onDelete}

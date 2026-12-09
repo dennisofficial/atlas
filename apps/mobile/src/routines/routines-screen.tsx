@@ -10,13 +10,14 @@ import { Alert } from 'react-native'
 
 import { useAuth } from '../auth/auth-provider'
 import { TabScroll } from '../layout/tab-scroll'
+import { handleNewRoutine } from '../navigation/new-routine-button'
 import { EResourceState } from '../settings/api-resource-state'
 import { NoteRow } from '../settings/note-row'
-import { Section, StatusRows } from '../settings/settings-parts'
+import { ActionRow, Section, StatusRows } from '../settings/settings-parts'
 import { useReloadOnFocus } from '../skills/use-reload-on-focus'
 import { confirmDeleteRoutine } from './confirm-delete-routine'
 import { RoutineRow } from './routine-row'
-import { routineDetailRouteOf, sessionRouteOf } from './routine-routes'
+import { editRoutineRouteOf, routineDetailRouteOf, sessionRouteOf } from './routine-routes'
 import { usePullRefresh } from './use-pull-refresh'
 import { useRoutinesResource } from './use-routines'
 
@@ -78,6 +79,7 @@ export const RoutinesScreen = () => {
           })}
           now={now}
           onOpen={() => router.push(routineDetailRouteOf({ routineId: routine.routineId }))}
+          onEdit={() => router.push(editRoutineRouteOf({ routineId: routine.routineId }))}
           onRunNow={() => void handleRunNow(routine)}
           onToggleEnabled={() => void handleToggleEnabled(routine)}
           onDelete={() => handleDelete(routine)}
@@ -91,7 +93,8 @@ export const RoutinesScreen = () => {
       <StatusRows state={state} onRetry={reload} failure="Routines could not be loaded." />
       {state === EResourceState.Ready && routines.length === 0 ? (
         <Section title="Routines">
-          <NoteRow text="No routines yet. Agents create them with the routine tool, or create one on web." />
+          <NoteRow text="No routines yet. Agents create them with the routine tool, or create one here." />
+          <ActionRow label="New routine" onPress={handleNewRoutine} />
         </Section>
       ) : null}
       {routineGroupsOf({ routines, projects }).map(renderGroup)}

@@ -73,6 +73,7 @@ export const RoutineActionsSection = ({
   deleting,
   onRunNow,
   onToggleEnabled,
+  onEdit,
   onDelete,
 }: {
   enabled: boolean
@@ -80,11 +81,13 @@ export const RoutineActionsSection = ({
   deleting: boolean
   onRunNow: () => void
   onToggleEnabled: () => void
+  onEdit: () => void
   onDelete: () => void
 }) => (
   <Section title="Actions" description={RUN_NOW_NOTE}>
     <ActionRow label="Run now" loading={running} onPress={onRunNow} />
     <ActionRow label={enabled ? 'Pause' : 'Resume'} onPress={onToggleEnabled} />
+    <ActionRow label="Edit routine" onPress={onEdit} />
     <ActionRow
       label="Delete routine"
       tone={EActionTone.Destructive}

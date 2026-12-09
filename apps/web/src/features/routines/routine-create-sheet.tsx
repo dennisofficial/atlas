@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { z } from 'zod'
 
+import { draftOf, routineSaveOf, type RoutineDraft } from '@dltech/atlas-client/routines'
 import type { Routine } from '@dltech/atlas-protocol'
 import { Button } from '@dltech/atlas-ui/components/button'
 import { Field, FieldDescription, FieldLabel } from '@dltech/atlas-ui/components/field'
@@ -23,6 +24,7 @@ import {
   ROUTINE_TIMEZONE_KEY,
   routineTimezoneOf,
 } from '@/features/settings/data/personal/routine-settings'
+import { effortOfName } from '@/features/threads/data/model-selection'
 import { useModelPicker } from '@/features/threads/data/use-model-picker'
 import { fetchProjects } from '@/features/projects/data/projects-api'
 import { messageOf } from '@/features/threads/data/message-of'
@@ -32,7 +34,6 @@ import { PROJECTS_KEY } from '@/lib/cloud-keys'
 import { EQueryState, useCloudQuery } from '@/lib/use-cloud-query'
 
 import { useCreateRoutine, useRemoveRoutine, useUpdateRoutine } from './data/routines-api'
-import { draftOf, modelPatchOf, scheduleOfDraft, type RoutineDraft } from './routine-draft'
 import { RoutineScheduleField } from './routine-schedule-field'
 
 const LABEL = 'flex flex-col gap-1.5 text-sm font-medium'
@@ -71,18 +72,12 @@ function RoutineForm({
 
   const submit = async () => {
     setFailure(null)
-    const schedule = scheduleOfDraft(draft)
-    if (!schedule.ok) {
-      setFailure(schedule.reason)
+    const save = routineSaveOf(draft)
+    if (!save.ok) {
+      setFailure(save.reason)
       return
     }
-    const body = {
-      name: draft.name.trim(),
-      prompt: draft.prompt,
-      cron: schedule.cron,
-      timezone: draft.timezone.trim(),
-      ...modelPatchOf(draft.selection),
-    }
+    const body = save.body
     try {
       if (routine === undefined) {
         const created = await create.mutateAsync({ ...body, projectId })
@@ -157,8 +152,8 @@ function RoutineForm({
           <FieldLabel>Model</FieldLabel>
           <ModelPickerControls
             picker={models}
-            selection={draft.selection}
-            onSelectionChange={(selection) => patch({ selection })}
+            selection={{ ...draft.model, effort: effortOfName(draft.model.effort || undefined) }}
+            onSelectionChange={(selection) => patch({ model: selection })}
           />
           <FieldDescription>
             Account default follows your model setting at the moment each run starts.
