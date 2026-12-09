@@ -49,14 +49,14 @@ export type Step =
   | { kind: 'daemonReboot' }
 
 export type Sim = {
-  calls: readonly CallSpec[]
-  flags: EFlags
-  spawns: Record<string, number[]>
-  journaled: Record<string, number[]>
-  errors: Record<string, ECallError[]>
-  writes: RecordWrite[]
+  readonly calls: readonly Readonly<CallSpec>[]
+  readonly flags: Readonly<EFlags>
+  spawns: Record<string, readonly number[]>
+  journaled: Record<string, readonly number[]>
+  errors: Record<string, readonly ECallError[]>
+  writes: Readonly<RecordWrite>[]
   leaseEpoch: number
-  leaseHistory: { atWrite: number; epoch: number }[]
+  leaseHistory: Readonly<{ atWrite: number; epoch: number }>[]
   holder: number
   everHeld: boolean[]
   hostEpochs: number[]
@@ -264,7 +264,7 @@ export function settle(sim: Sim): void {
   }
 }
 
-function leaseEpochAtWrite(sim: Sim, target: RecordWrite): number {
+function leaseEpochAtWrite(sim: Sim, target: Readonly<RecordWrite>): number {
   const position = sim.writes.indexOf(target)
   let lease = 1
   for (const bump of sim.leaseHistory) {
@@ -276,9 +276,9 @@ function leaseEpochAtWrite(sim: Sim, target: RecordWrite): number {
 
 export function historyOf(sim: Sim): CallHistory {
   return {
-    errors: sim.errors as CallHistory['errors'],
-    spawns: sim.spawns as CallHistory['spawns'],
-    journaled: sim.journaled as CallHistory['journaled'],
+    errors: sim.errors,
+    spawns: sim.spawns,
+    journaled: sim.journaled,
     readOnly: Object.fromEntries(sim.calls.map((one) => [one.key, one.readOnly])),
     writes: sim.writes.filter((write) => write.committed),
     keys: sim.calls.map((one) => one.key),

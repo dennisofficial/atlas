@@ -22,27 +22,28 @@ A spec earns its place by failing when the behaviour it names breaks. A good uni
 
 ## Backlog
 
-Ordered by value. Each item fits in one sitting. Rechecked 2026-12-08.
+Ordered by value. Each item fits in one sitting. Rechecked 2026-12-09.
 1. **A change to any core or host file reruns hundreds of specs.** In the last 5 main runs (to
-   48015452113), 6,758 of 11,238 reruns were `changed: f:`; top files `core/src/notify/index.ts`
-   (2,269), `core/src/ports/agent-filesystem.port.ts` (2,204), `core/src/index.ts` (1,472),
-   `agent/src/hooks/capture.ts` (324). Earlier: `harness-settings.ts` (1,182), `daemon-port.ts`
-   (792). Specs
+   48104226437) the top `changed: f:` files were `core/src/record/views/prompt-marks.ts` (3,079),
+   `protocol/src/stream-client.ts` (1,143), `client/src/transcript/prompt-rail.ts` (863),
+   `host/src/holder/held-session-wiring.ts` (483). Earlier: `core/src/notify/index.ts` (2,269),
+   `harness-settings.ts` (1,182), `daemon-port.ts` (792). Specs
    import package barrels, and `import-graph.ts` traces whole files, so every file of a package
    is an input of every importer. A fix traces named imports through `export *`/`export {}`
    chains to the defining files. Risk: a module-level side effect in an untraced file goes
    unseen; prove it on a core-only change first. `harness-settings.ts` reaches most specs through
    `settings-registry.ts`, so measure the gain on `daemon-port.ts` before building it.
-2. **Never-cached specs, by cost** (190 `not caching` lines in 5 runs, all `started a child
-   process`): `bunx prisma db sign`/`migrate` (55+5: the 4 `packages/db` migration specs, 11–17s
-   each, and ~12 api Postgres specs); `ssh-keygen` (6 api ssh-signing-key specs, 1–4s); fake
+2. **Never-cached specs, by cost** (139 `not caching` lines in 5 runs to 48104226437, 28 files,
+   all `started a child process`). Per run: `fresh-database-migrate` ~9.7s, `pg-host-watch` ~9.5s,
+   `f13-kill-before-run` ~6.3s, `branches.e2e` ~4.4s. `bunx prisma db sign`/`migrate` (the 4
+   `packages/db` migration specs and ~12 api Postgres specs); `ssh-keygen` (6 api ssh-signing-key specs, 1–4s); fake
    `cloudflared` in `/tmp` spawned with a repo cwd (`tunnel-supervisor` 10s, `previews` 7.4s);
    `blocking-rg` (`read-deadline`); `tar` (2 mac payload specs); `cat` on stdin (`managed`,
    `mcp/spawn`); `bun -e` (`mcp/request`, `stdio-channel`); a test script in `process-exit`.
-3. **`core/src/record/calls/__tests__/simulation.spec.ts` "exhaustive 2 calls" takes 57s alone
-   and 103s on CI (main 48010273789) against its 120s timeout**; it timed out at 137s under
-   `ci:local` load on 2026-12-08. It reruns on every core change. Profile `runExploration` (state
-   dedup, per-path copies) before touching the bound.
+3. **Handoff fault specs are the slowest files** (5 main runs to 48104226437, summed):
+   `handoff-long-wake` 383s (one test 33s), `handoff-pod-replaced` 244s, `handoff-wake` 229s,
+   `handoff-prepared-reuse` 229s, `f37-crash-quarantine` 140s (one test 34–36s). They rerun on
+   real input changes; measure where one test spends its 30s before touching it.
 4. **Handoff and lease faults time out (flaky).** New: `handoff-context-restore.fault.spec.ts`
    "survives host A being SIGKILLed mid-work" (main 48010273789 shard 3, 64s; restore hit
    `FencedError … closed its daemon link` at `context-restore.ts:45`, then `handoff-suite.ts:199`). F24 stalled pool (`lease-fault-support.ts:23`,
@@ -82,7 +83,9 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-08.
     the `packages/github/src` top-level specs; unreset `let pathname` in `in-app-notices.spec.tsx:35`;
     `prose-stream.bench.spec.tsx` is an env-gated `console.log` bench with no assertion.
 12. **Over-300-line specs** (~120 files). Split as touched, from `remote-delta-channel.spec.ts`.
-13. **Env value reruns.** 0 `changed: env` in 5 main runs to 48015452113; recheck weekly.
+13. **Env value reruns.** 0 `changed: env` in 5 main runs to 48104226437; recheck weekly.
+14. **The call simulation explorer** (`record/calls/__tests__/sim-explore.ts`) now spends its
+    time in `JSON.stringify` of `stateHash` (29%) and the `seen` set (9%); 8.4s locally.
 
 ## Ruled out — do not re-investigate
 
@@ -122,7 +125,20 @@ Ordered by value. Each item fits in one sitting. Rechecked 2026-12-08.
 - **Daemon conformance caching is sound**: `bun apps/daemon/src/index.ts` traces 761 files; a
   one-line edit of `branch-set.ts` or `checkpoint-git.ts` reruns the spec (checked 2026-12-07).
 - **Main reds of 2026-12-08 outside tests:** `mac-release` and `release` jobs failed on 4 of 5
-  main runs; every test shard passed except the backlog 3 flake.
+  main runs (`mirror-release.ts`: install.byatlas.io lags the tag); every test shard passed.
+- **Unreachable call mutations:** with `PERFECT_FLAGS` the simulator never sends a stale `hello`
+  (`daemonRun` checks the epoch first) or an ack without a recorded result, so breaking those
+  branches of `step.ts` keeps the exhaustive cases green by design.
+
+## 2026-12-09
+
+- **`simulation.spec.ts` "exhaustive 2 calls": 54s → 8.6s** (former backlog 3; 103s on CI against
+  a 120s timeout). 80% was `structuredClone` of 2.46M child states. `cloneSim` now copies the
+  containers and shares the values, which `Sim` types as readonly. Same 2,458,072 paths and
+  300,071 states as before. Timeout 120s → 60s.
+- Mutations: double spawn in `step.ts` run and "done → run" in `recover.ts`, each red; listed in #3606.
+- Main test job, last 5 runs: 114–424s per shard, all shards green; api slowest (87–185s) except
+  on the cached run 48104226437. 0 env reruns.
 
 ## 2026-12-08
 

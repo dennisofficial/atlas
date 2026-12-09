@@ -1,4 +1,4 @@
-import { checkCallHistory, type CallHistory } from '../index'
+import { checkCallHistory } from '../index'
 import {
   applyStep,
   answerOf,
@@ -48,7 +48,24 @@ export function stateHash(sim: Sim, budgets: { crashes: number; reboots: number 
 }
 
 export function cloneSim(sim: Sim): Sim {
-  return structuredClone(sim)
+  return {
+    calls: sim.calls,
+    flags: sim.flags,
+    spawns: { ...sim.spawns },
+    journaled: { ...sim.journaled },
+    errors: { ...sim.errors },
+    writes: [...sim.writes],
+    leaseEpoch: sim.leaseEpoch,
+    leaseHistory: [...sim.leaseHistory],
+    holder: sim.holder,
+    everHeld: [...sim.everHeld],
+    hostEpochs: [...sim.hostEpochs],
+    recordDispatched: { ...sim.recordDispatched },
+    recordBootId: { ...sim.recordBootId },
+    recordResult: { ...sim.recordResult },
+    collected: { ...sim.collected },
+    daemon: { ...sim.daemon },
+  }
 }
 
 export function checkState(sim: Sim): string[] {

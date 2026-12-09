@@ -5,7 +5,6 @@ import { EDaemonAnswer, recoverCall } from '../index'
 import {
   actionsFor,
   checkState,
-  cloneSim,
   explore,
   newSimulation,
   PERFECT_FLAGS,
@@ -56,7 +55,7 @@ describe('call protocol simulation', () => {
     expect(failures).toEqual([])
     expect(states).toBeGreaterThan(0)
     expect(paths).toBeGreaterThan(0)
-  }, 120_000)
+  }, 60_000)
 
   it('fast-check: well-formed random plays hold the invariants', () => {
     fc.assert(
