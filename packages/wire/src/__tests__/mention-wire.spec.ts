@@ -7,7 +7,6 @@ import {
   listMentionFilesReplySchema,
   mentionFileExistsParamsSchema,
   mentionFileExistsReplySchema,
-  readMentionFileParamsSchema,
   readMentionFileReplySchema,
 } from '../index'
 
@@ -34,9 +33,9 @@ describe('mention wire schemas', () => {
     expect(mentionFileExistsParamsSchema.safeParse({ threadId: 't', directory: 'a' }).success).toBe(
       false,
     )
-    expect(readMentionFileParamsSchema.safeParse({ path: 'a' }).success).toBe(false)
+    expect(mentionFileExistsParamsSchema.safeParse({ path: 'a' }).success).toBe(false)
     expect(
-      readMentionFileParamsSchema.safeParse({ threadId: 't', path: 'a', more: true }).success,
+      mentionFileExistsParamsSchema.safeParse({ threadId: 't', path: 'a', more: true }).success,
     ).toBe(false)
   })
 

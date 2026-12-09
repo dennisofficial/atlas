@@ -14,9 +14,6 @@ export const mentionFileExistsParamsSchema = z.strictObject({
 })
 export type MentionFileExistsParams = z.infer<typeof mentionFileExistsParamsSchema>
 
-export const readMentionFileParamsSchema = mentionFileExistsParamsSchema
-export type ReadMentionFileParams = MentionFileExistsParams
-
 export const mentionFileWireSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('text'),

@@ -21,7 +21,3 @@ export const decodeModelFavourites = (raw: unknown): string[] =>
 
 export const encodeModelFavourites = (ids: readonly string[]): string =>
   ids.length === 0 ? '' : JSON.stringify([...new Set(ids)])
-
-export const parsePinnedModels = decodeModelFavourites
-
-export const encodePinnedModels = encodeModelFavourites

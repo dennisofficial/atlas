@@ -9,7 +9,6 @@ import {
 import type { LoadedMcpEntry } from '../core'
 import type { McpConfigPort } from './config'
 import { mcpConfigResource, mcpToolsResource, resolveMcpServers } from './resources'
-import { rowsOf } from './roster'
 import { McpSignInBook } from './sign-in-book'
 import { McpSignInTool } from './sign-in'
 import { CONNECT_TIMEOUT_MS, McpClients } from './clients'
@@ -102,5 +101,3 @@ export const mcpPod = (args: McpPodArgs): PodSlot => {
     },
   }
 }
-
-export const mcpRosterRows = rowsOf

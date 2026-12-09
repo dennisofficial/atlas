@@ -130,8 +130,6 @@ export const inspectAvailabilityInputSchema = z.strictObject({
   revision: credentialRevisionSchema,
 })
 
-export const admitAvailabilityInputSchema = inspectAvailabilityInputSchema
-
 export const completeAvailabilityInputSchema = z.strictObject({
   permit: admissionPermitSchema,
   completion: admissionCompletionSchema,
@@ -155,7 +153,6 @@ export type AdmissionPermit = z.infer<typeof admissionPermitSchema>
 export type AdmissionCompletion = z.infer<typeof admissionCompletionSchema>
 export type AdmissionDecision = z.infer<typeof admissionDecisionSchema>
 export type InspectAvailabilityInput = z.infer<typeof inspectAvailabilityInputSchema>
-export type AdmitAvailabilityInput = z.infer<typeof admitAvailabilityInputSchema>
 export type CompleteAvailabilityInput = z.infer<typeof completeAvailabilityInputSchema>
 export type PromoteProbeInput = z.infer<typeof promoteProbeInputSchema>
 export type ControlAvailabilityInput = z.infer<typeof controlAvailabilityInputSchema>

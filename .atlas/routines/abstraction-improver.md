@@ -2,10 +2,9 @@
 
 ## Backlog (ranked)
 
-1. Dead or spec-only aliases, one PR: core `parsePinnedModels`/`encodePinnedModels` (+ wire re-export), wire `contextFilesListReplySchema`/`contextFileReadReplySchema`, `readMentionFileParamsSchema`, `admitAvailabilityInputSchema` (grep their types first), mcp `mcpRosterRows` (+ README).
-2. Single-file renames: github `HOOK_EVENTS` re-alias (`github-hook-lifecycle.service.ts:21`), pods `AGENT37_DAEMON_PORT`, web `buildGroups` (`memory-api.ts:16`), web `MAX_HISTORY` (`browser-model.ts:11`), api `assertMcpServerName` (`mcp-sealed.ts:22`).
-3. pods `sandboxRetirerOf` (`sandbox-retirer.ts:15`): one caller, no spec; inline into `podRetirerOf` after pinning it.
-4. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
+1. Single-file renames: github `HOOK_EVENTS` re-alias (`github-hook-lifecycle.service.ts:21`), pods `AGENT37_DAEMON_PORT`, web `buildGroups` (`memory-api.ts:16`), web `MAX_HISTORY` (`browser-model.ts:11`), api `assertMcpServerName` (`mcp-sealed.ts:22`).
+2. pods `sandboxRetirerOf` (`sandbox-retirer.ts:15`): one caller, no spec; inline into `podRetirerOf` after pinning it.
+3. Low: tui `clientVersionHeader`/`versionLabel`; `useScheme` (ui-native); tui `*_MENU_ROWS` alias chain; `screenOnReturn`; control `podDiskGbOf`.
 
 ## Ruled out (earn their keep)
 
@@ -125,3 +124,9 @@
 - `deferred-dispatch.spec.ts` now pins the unknown-tool refusal with an empty registry; mutation-checked (name dropped from message: 1 fail). `toToolEffect` spec mutation-checked (lowercasing: 1 fail).
 - Swept packages, plugins and apps with three explore agents; backlog rebuilt from their findings.
 - No other open PRs at claim time.
+
+### 2026-12-09
+
+- Deleted six dead or spec-only aliases: core `parsePinnedModels`/`encodePinnedModels` (+ wire re-export), wire `contextFilesListReplySchema`/`contextFileReadReplySchema`, `readMentionFileParamsSchema`/`ReadMentionFileParams`, `admitAvailabilityInputSchema`/`AdmitAvailabilityInput`, mcp `mcpRosterRows` (README now names `rowsOf`).
+- Three wire specs now assert through the canonical names; mutation-checked each (strictObject→object: 1 fail each; decode fallback `['x']`: 1 fail).
+- Open PRs #3603/#3602/#3601/#3600 touched none of these files.

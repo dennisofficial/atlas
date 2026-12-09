@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-import { listContextFilesReplySchema, readContextFileReplySchema } from './request-wire'
-
 export const contextFilePutSchema = z.strictObject({
   threadId: z.string().min(1).optional(),
   path: z.string().min(1),
@@ -32,6 +30,3 @@ export const contextFileReadInputSchema = z.strictObject({
   path: z.string().min(1),
 })
 export type ContextFileReadInput = z.infer<typeof contextFileReadInputSchema>
-
-export const contextFilesListReplySchema = listContextFilesReplySchema
-export const contextFileReadReplySchema = readContextFileReplySchema

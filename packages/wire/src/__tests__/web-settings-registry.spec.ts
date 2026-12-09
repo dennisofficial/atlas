@@ -2,10 +2,10 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   CLOUD_SETTING_REGISTRY,
+  decodeModelFavourites,
   decodeSettingValue,
   encodeSettingValue,
   ESettingConsumer,
-  parsePinnedModels,
   validateCloudSetting,
 } from '../web'
 
@@ -109,12 +109,12 @@ describe('cloud setting registry', () => {
   })
 
   it('parses pinned models and falls back to an empty list', () => {
-    expect(parsePinnedModels('["a/b","c/d"]')).toEqual(['a/b', 'c/d'])
-    expect(parsePinnedModels(undefined)).toEqual([])
-    expect(parsePinnedModels('')).toEqual([])
-    expect(parsePinnedModels('nope')).toEqual([])
-    expect(parsePinnedModels('[1,"a/b"]')).toEqual([])
-    expect(parsePinnedModels(7)).toEqual([])
+    expect(decodeModelFavourites('["a/b","c/d"]')).toEqual(['a/b', 'c/d'])
+    expect(decodeModelFavourites(undefined)).toEqual([])
+    expect(decodeModelFavourites('')).toEqual([])
+    expect(decodeModelFavourites('nope')).toEqual([])
+    expect(decodeModelFavourites('[1,"a/b"]')).toEqual([])
+    expect(decodeModelFavourites(7)).toEqual([])
   })
 
   it('has 18 notification event keys and tags consumers', () => {
