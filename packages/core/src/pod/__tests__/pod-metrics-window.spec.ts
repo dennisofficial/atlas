@@ -66,16 +66,6 @@ describe('podMetricsWindowOf', () => {
     expect(window?.ramPeakRatio).toBeUndefined()
   })
 
-  it('reports the share of throttled samples', () => {
-    const samples = [
-      sampleOf({ at: 1, throttled: true }),
-      sampleOf({ at: 2, throttled: false }),
-      sampleOf({ at: 3, throttled: false }),
-    ]
-    const window = podMetricsWindowOf({ samples, from: 0, to: 10, oomKillsBefore: null })
-    expect(window?.throttledRatio).toBe(0.333)
-  })
-
   it('reads the latest disk figures that the pod reported', () => {
     const samples = [
       sampleOf({ at: 1, diskUsedBytes: 10, diskLimitBytes: 100 }),

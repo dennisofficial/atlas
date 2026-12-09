@@ -9,7 +9,6 @@ export type PodMetricsWindow = {
   ramPeakRatio?: number | undefined
   cpuPeakPercent: number
   cpuAvgPercent: number
-  throttledRatio: number
   diskUsedBytes?: number | undefined
   diskLimitBytes?: number | undefined
   oomKills: number
@@ -69,10 +68,6 @@ export const podMetricsWindowOf = (args: {
     cpuAvgPercent: rounded(
       averageOf((sample) => sample.cpuPercent),
       1,
-    ),
-    throttledRatio: rounded(
-      inWindow.filter((sample) => sample.throttled).length / inWindow.length,
-      3,
     ),
     ...(diskUsedBytes === undefined ? {} : { diskUsedBytes }),
     ...(diskLimitBytes === undefined ? {} : { diskLimitBytes }),

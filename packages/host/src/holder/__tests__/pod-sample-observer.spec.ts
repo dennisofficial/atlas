@@ -147,7 +147,6 @@ describe('PodSampleObserver', () => {
           ram_peak_ratio: 0.5,
           cpu_peak_percent: 60,
           cpu_avg_percent: 50,
-          throttled_ratio: 0.5,
           oom_kills: 0,
         },
       },
