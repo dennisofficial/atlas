@@ -79,7 +79,7 @@ import { fastRefusalHandler, type FastRefusalSessions } from './fast-refusal'
 import { sessionModelsOf, type SessionModels } from './model-port'
 import { modelLabelOf } from '../config/model-labels'
 import { podAnalyticsOf, podLifecycleCaptureOf } from './pod-analytics'
-import { workspaceRepoMap } from './workspace-repo-map'
+import { additionalReposOf, workspaceRepoMap } from './workspace-repo-map'
 
 export { SandboxNotConfiguredError }
 
@@ -322,6 +322,7 @@ export const createSessionRuntimeFactory = (
       workspace: config.workspace,
     })
     const repoAt = (path: string) => repoMap.find((entry) => entry.path === path)
+    const additionalRepos = additionalReposOf({ launchDirectory, workspace: config.workspace })
     const sessionShellEnv = async (): Promise<Record<string, string>> => {
       await Promise.all([refreshSecrets(), refreshSigning().then(() => refreshGithubToken())])
       return shellEnvironmentOf({ paths, base: shellEnv.current() })
@@ -452,10 +453,12 @@ export const createSessionRuntimeFactory = (
       assembly: defaultPipeline({
         prompt: agentHostPrompt({ ...promptArgs }),
         launchDirectory,
+        additionalRepos,
       }),
       childAssembly: defaultPipeline({
         prompt: agentHostPrompt({ ...promptArgs, groups: SUB_AGENT_PROMPT_GROUPS }),
         launchDirectory,
+        additionalRepos,
       }),
       childDeny: [PLAN_TOOL_NAME, ADVISOR_TOOL_NAME],
       uploads: new SandboxSaidUploads({
@@ -487,6 +490,7 @@ export const createSessionRuntimeFactory = (
       }),
       normalizeFailure: normalizeProviderFailure,
       launchDirectory,
+      additionalRepoDirectories: additionalRepos.map((entry) => entry.path),
       watchedRepos: () => gitWatch.watchedRepos(),
       onRepo: (listener) => gitWatch.onRepo(listener),
       watchedCheckouts: () => gitWatch.watchedCheckouts(),

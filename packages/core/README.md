@@ -69,7 +69,7 @@ assembly, settings, ports, and the record folds. It imports `zod` and nothing el
 
 - `assemble({rules, annotators, ctx})`: apply the rules in order and return `{ assembled, trace }`.
 - `defineRule({name, apply})`, `defineAnnotator({name, apply})`: name one step of the pipeline.
-- `defaultPipeline({...})`, `defaultRules(...)`, `defaultAnnotators()`: the pipeline Atlas uses.
+- `defaultPipeline({...})`, `defaultRules(...)`, `defaultAnnotators()`: the pipeline Atlas uses. `additionalRepos` (an `AdditionalRepo[]` of path, `owner/name` and base branch) lists the project's additional repositories in the workspace note; `additionalReposLine(repos)` renders that line.
 - `PINNED_SYSTEM_SLOTS`, `EPinnedSlot`, `EPinnedKey`, `pinnedContextOf({events, pins})`, `pinnedContextIds(...)`, `pinnedSystemContext({pins})`: pinned context. Per slot and key, the version recorded before the first model step after the latest compaction or rotation renders as a system block with the pin's `source`; `messagesFromEvents({pins})` leaves that version out, so later versions append as context messages and the system prompt stays byte-identical.
 - `currentContextEvents(events)`: the newest `context-loaded` row of each slot and key. `withoutRepeatedContext({events, drafts})`: the drafts with each `context-loaded` draft removed that repeats the current content of its slot and key, or that retires a key that has no content.
 - `ERuleFailurePolicy`, `EAssemblyStage`, `AssemblyTrace`: how the pipeline reports a failed rule.

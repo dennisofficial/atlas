@@ -147,6 +147,7 @@ export type SessionRuntime = {
     | undefined
   normalizeFailure: NormalizeFailure
   launchDirectory: string
+  additionalRepoDirectories?: readonly string[] | undefined
   watchedRepos(): Promise<readonly string[]>
   onRepo?: ((listener: (repoPath: string) => void) => () => void) | undefined
   watchedCheckouts(): Promise<readonly string[]>

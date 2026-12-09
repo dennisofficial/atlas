@@ -93,6 +93,8 @@ only what it can rebuild or drop.
 - `SessionRuntime.hooks`: session-owned hooks (the access notice), merged into the plugin hook chain.
 - `SessionRuntime.env`: the environment variables the host adds to an `exec` op, to each `git` call
   and to `ctx.env()` in a plugin, such as the session's git credentials.
+- `SessionRuntime.additionalRepoDirectories`: the clones of the project's additional repositories,
+  handed to plugins as `ctx.additionalRepoDirectories`.
 - `SessionRuntime.childAssembly` and `SessionRuntime.childDeny`: the assembly a sub-agent runs with,
   which defaults to `assembly`, and the tool names it cannot call, which add to the plugin `childDeny`.
 - `SessionRuntime.uploadMessageFiles`: store local sandbox files in the upload blob store and answer

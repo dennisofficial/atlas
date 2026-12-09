@@ -72,7 +72,7 @@ A `PodSlot` declares:
 - `childDeny`: tool names a sub-agent may not call.
 - `onDaemonEvent(frame)` handles a daemon event; `onDaemonReady({ctx, hello})` runs once per daemon boot, and `hello` holds `bootId` and `restart`.
 
-`ctx` is a `PluginPodContext`. It gives `sessionId`, `workspaceDirectory`, `env()`, `append(drafts)`,
+`ctx` is a `PluginPodContext`. It gives `sessionId`, `workspaceDirectory`, `additionalRepoDirectories` (the clones of the project's additional repositories), `env()`, `append(drafts)`,
 `notify(event, {key})`, `view(name)`, `history()`, `events()`, `call(op)`, `live(frame)`, `onDaemonEvent(listener)`,
 `daemonCapabilities()`, `log`, and the capabilities `control`, `crew`, `messages`, `classifier`,
 `analytics`, `sessions`, `worktrees`, `resources`. `ctx.daemonCapabilities()` names the op groups the

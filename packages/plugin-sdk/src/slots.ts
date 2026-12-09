@@ -193,6 +193,7 @@ export type PluginPodContext = {
   subAgent?: PodSubAgent | undefined
   sessionId: string
   workspaceDirectory?: string | null | undefined
+  additionalRepoDirectories?: readonly string[] | undefined
   control: PodControl
   crew: PodCrew
   messages: PodMessages

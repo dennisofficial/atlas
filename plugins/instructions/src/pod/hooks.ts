@@ -16,6 +16,7 @@ import {
   type DescentInstructionsState,
   type NestedInstructionsState,
 } from '../core'
+import { additionalRepoDraftsOf } from './additional-repos'
 import {
   blockOf,
   GROUP_HEADER,
@@ -31,7 +32,7 @@ import {
 } from './resources'
 import { descentOf, nestedDirectoriesOf, touchedDirectoriesOf } from './sources'
 
-type Ctx = Pick<PluginPodContext, 'view' | 'log'>
+type Ctx = Pick<PluginPodContext, 'view' | 'log' | 'call' | 'additionalRepoDirectories'>
 
 const ORDER = { stage: EStage.Observe, nudge: 0 } as const
 
@@ -73,13 +74,12 @@ export const instructionsTouch = (args: {
     if (!result.ok) return {}
     const touched = touchedDirectoriesOf({ input: call.input, projectDirectory })
     if (touched.length === 0) return {}
+    const recorded = args.ctx.view<NestedInstructionsState>(NESTED_VIEW)
     const snapshot = snapshotOf(args)
-    if (snapshot === undefined) return {}
-    const drafts = nestedDraftsOf({
-      snapshot,
-      touched,
-      recorded: args.ctx.view<NestedInstructionsState>(NESTED_VIEW),
-    })
+    const drafts = [
+      ...(snapshot === undefined ? [] : nestedDraftsOf({ snapshot, touched, recorded })),
+      ...(await additionalRepoDraftsOf({ ctx: args.ctx, touched, recorded })),
+    ]
     return drafts.length === 0 ? {} : { drafts }
   },
 })

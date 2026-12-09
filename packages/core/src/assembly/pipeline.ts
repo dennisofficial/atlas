@@ -5,6 +5,7 @@ import {
   requestCacheKey,
 } from './annotators/request-cache-key'
 import { PINNED_SYSTEM_SLOTS, type PinnedContextSlot } from '../context/pinned'
+import type { AdditionalRepo } from '../workspace/additional-repos'
 import type { Annotator, Rule } from './rule'
 import { agentEndingsBlock } from './rules/agent-endings-block'
 import { compactedHistory } from './rules/compacted-history'
@@ -29,6 +30,7 @@ export function defaultRules({
   prompt,
   launchDirectory,
   repoRoot,
+  additionalRepos,
   runningShells,
   runningServices,
   runningAgents,
@@ -37,6 +39,7 @@ export function defaultRules({
   prompt: PromptSource
   launchDirectory: string
   repoRoot?: string | undefined
+  additionalRepos?: readonly AdditionalRepo[] | undefined
   runningShells?: RunningShellsSource | undefined
   runningServices?: RunningServicesSource | undefined
   runningAgents?: RunningAgentsSource | undefined
@@ -53,7 +56,7 @@ export function defaultRules({
     opensOnUserTurn(),
     corruptImagesDropped(),
     imagesInContext(),
-    worktreeBlock({ launchDirectory, repoRoot }),
+    worktreeBlock({ launchDirectory, repoRoot, additionalRepos }),
     runningShellsBlock({ runningShells }),
     ...(runningServices === undefined ? [] : [runningServicesBlock({ runningServices })]),
     ...(runningAgents === undefined ? [] : [runningAgentsBlock({ runningAgents })]),
@@ -73,6 +76,7 @@ export function defaultPipeline({
   prompt,
   launchDirectory,
   repoRoot,
+  additionalRepos,
   runningShells,
   runningServices,
   runningAgents,
@@ -80,6 +84,7 @@ export function defaultPipeline({
   prompt: PromptSource
   launchDirectory: string
   repoRoot?: string | undefined
+  additionalRepos?: readonly AdditionalRepo[] | undefined
   runningShells?: RunningShellsSource | undefined
   runningServices?: RunningServicesSource | undefined
   runningAgents?: RunningAgentsSource | undefined
@@ -89,6 +94,7 @@ export function defaultPipeline({
       prompt,
       launchDirectory,
       repoRoot,
+      additionalRepos,
       runningShells,
       runningServices,
       runningAgents,
