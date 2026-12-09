@@ -36,7 +36,7 @@ export const repoRootOf = async (args: { ctx: Ctx; directory: string }): Promise
   return (found === -1 ? undefined : candidates[found]) ?? args.directory
 }
 
-const segmentsBelow = (args: { root: string; path: string }): readonly string[] | null => {
+export const segmentsBelow = (args: { root: string; path: string }): readonly string[] | null => {
   if (args.path === args.root) return []
   const prefix = args.root.endsWith('/') ? args.root : `${args.root}/`
   if (!args.path.startsWith(prefix)) return null
@@ -45,7 +45,7 @@ const segmentsBelow = (args: { root: string; path: string }): readonly string[] 
   return rest.split('/').filter((segment) => segment !== '')
 }
 
-const ancestorsOf = (args: { root: string; path: string }): readonly string[] => {
+export const ancestorsOf = (args: { root: string; path: string }): readonly string[] => {
   const segments = segmentsBelow(args)
   if (segments === null) return []
   const directories: string[] = []
@@ -79,7 +79,8 @@ export const nestedDirectoriesOf = (args: {
   )
 }
 
-const depthOf = (path: string): number => path.split('/').filter((part) => part !== '').length
+export const depthOf = (path: string): number =>
+  path.split('/').filter((part) => part !== '').length
 
 export const touchedDirectoriesOf = (args: {
   input: unknown

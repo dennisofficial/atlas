@@ -1,12 +1,12 @@
 # @dltech/atlas-plugin-instructions
 
-Records the instruction files as pinned context: the core puts the opening version into the system prompt and appends a later change as a context message. The plugin reads the personal, project group and project instructions from Atlas Cloud, and the `AGENTS.md` chain from the repository root to the project directory. It also reads the nested `AGENTS.md` files under a directory that a tool touches.
+Records the instruction files as pinned context: the core puts the opening version into the system prompt and appends a later change as a context message. The plugin reads the personal, project group and project instructions from Atlas Cloud, and the `AGENTS.md` chain from the repository root to the project directory. It also reads the nested `AGENTS.md` files under a directory that a tool touches, and the `AGENTS.md` chain of an additional repository of the project when a tool touches a path inside it.
 
 ## Owns
 
 - The `instructions` resource: the repository root, the project directory, the personal text, the project group text, the project text and each `AGENTS.md` file.
 - The `instructions-blocks` hook: records the personal block, the group block, the project block and each `AGENTS.md` of the chain as `context-loaded` drafts in the `instructions` slot at turn start, and an empty draft for a block that went away.
-- The `instructions-touch` hook: records a nested `AGENTS.md` after a tool touches a directory below the project directory.
+- The `instructions-touch` hook: records a nested `AGENTS.md` after a tool touches a directory below the project directory, or inside one of `ctx.additionalRepoDirectories`.
 - `context-loaded` event drafts for the slots `NestedInstructions` and `instructions`.
 - The host view `descentInstructionsView` (`DESCENT_VIEW`): the keys of the descent blocks the log currently shows, so a removed block is retired.
 

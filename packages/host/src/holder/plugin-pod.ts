@@ -102,6 +102,7 @@ export const pluginPodContextOf = (args: {
     },
     sessionId: deps.sessionId,
     workspaceDirectory: runtime.launchDirectory,
+    additionalRepoDirectories: runtime.additionalRepoDirectories,
     control: podControlOf({
       client: deps.control,
       threadId,

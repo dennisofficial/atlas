@@ -1,6 +1,7 @@
 import { systemContext } from '../../context/envelope'
 import type { Event } from '../../events/envelope'
 import { EExecutionLocation } from '../../execution/location'
+import { additionalReposLine, type AdditionalRepo } from '../../workspace/additional-repos'
 import {
   activeWorktreeOf,
   currentLocationOf,
@@ -45,11 +46,13 @@ export function projectDirectoryNote(args: {
   worktree?: ActiveWorktree | undefined
   mainCheckout: string
   location?: EExecutionLocation | undefined
+  additionalRepos?: readonly AdditionalRepo[] | undefined
 }): string {
   const { worktree } = args
   const locationLine = locationLineOf(args.location ?? EExecutionLocation.Host)
+  const reposLine = additionalReposLine(args.additionalRepos ?? [])
   if (worktree === undefined) {
-    return [`Project directory: ${args.directory}. ${RESOLUTION_LINE}`, locationLine]
+    return [`Project directory: ${args.directory}. ${RESOLUTION_LINE}`, reposLine, locationLine]
       .filter((line) => line !== undefined)
       .join(' ')
   }
@@ -59,6 +62,7 @@ export function projectDirectoryNote(args: {
     RESOLUTION_LINE,
     `The repository's main checkout is at ${args.mainCheckout}. It stays unchanged unless the operator asks for changes there. You reach it only with absolute paths.`,
     leavingLineOf(worktree),
+    reposLine,
     locationLine,
   ]
     .filter((line) => line !== undefined)
@@ -95,11 +99,13 @@ function noteAt({
   through,
   launchDirectory,
   repoRoot,
+  additionalRepos,
 }: {
   events: readonly Event[]
   through: Event | undefined
   launchDirectory: string
   repoRoot: string | undefined
+  additionalRepos: readonly AdditionalRepo[]
 }): string {
   const seen = through === undefined ? [] : events.filter((event) => event.seq <= through.seq)
   const home = homeDirectoryOf({ events: seen, launchDirectory })
@@ -112,6 +118,7 @@ function noteAt({
       worktree: activeWorktreeOf(seen),
       mainCheckout,
       location: currentLocationOf(seen),
+      additionalRepos,
     }),
   })
 }
@@ -119,9 +126,11 @@ function noteAt({
 export function worktreeBlock({
   launchDirectory,
   repoRoot,
+  additionalRepos = [],
 }: {
   launchDirectory: string
   repoRoot?: string | undefined
+  additionalRepos?: readonly AdditionalRepo[] | undefined
 }): Rule {
   return defineRule({
     name: 'worktreeBlock',
@@ -135,7 +144,13 @@ export function worktreeBlock({
         events: ctx.events,
       })) {
         const anchor = through ?? first
-        const text = noteAt({ events: ctx.events, through, launchDirectory, repoRoot })
+        const text = noteAt({
+          events: ctx.events,
+          through,
+          launchDirectory,
+          repoRoot,
+          additionalRepos,
+        })
         notes.set(at, [
           ...(notes.get(at) ?? []),
           {
